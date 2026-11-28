@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { stripLeadingDotSlash, toPosixPath } from "@seanhogg/builderforce-code/walk";
 import {
   applyTemporalDecayToScore,
   calculateTemporalDecayMultiplier,
@@ -22,7 +23,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const DATED_MEMORY_PATH_RE = /(?:^|\/)memory\/(\d{4})-(\d{2})-(\d{2})\.md$/;
 
 function parseMemoryDateFromPath(filePath: string): Date | null {
-  const normalized = filePath.replaceAll("\\", "/").replace(/^\.\//, "");
+  const normalized = stripLeadingDotSlash(toPosixPath(filePath));
   const match = DATED_MEMORY_PATH_RE.exec(normalized);
   if (!match) {
     return null;
@@ -49,7 +50,7 @@ function parseMemoryDateFromPath(filePath: string): Date | null {
 }
 
 function isEvergreenMemoryPath(filePath: string): boolean {
-  const normalized = filePath.replaceAll("\\", "/").replace(/^\.\//, "");
+  const normalized = stripLeadingDotSlash(toPosixPath(filePath));
   if (
     normalized === "MEMORY.md" ||
     normalized === "memory.md" ||

@@ -354,6 +354,7 @@ async function openSandbox(spec) {
   if (shellUser()) {
     try {
       verifyShellIsolation({ user: shellUser(), workdir });
+      localServiceEvent(spec, 'runtime.isolation', { phase: 'verified', user: shellUser() }, 'Sandbox shell isolation verified at startup.');
     } catch (e) {
       localServiceEvent(spec, 'runtime.isolation', { phase: 'failed' }, e.message);
       return abandon(e.message);

@@ -95,9 +95,7 @@ export async function resolveSandboxWorkdir(params: {
     if (!stats.isDirectory()) {
       throw new Error("workdir is not a directory");
     }
-    const relative = resolved.relative
-      ? resolved.relative.split(path.sep).join(path.posix.sep)
-      : "";
+    const relative = resolved.relative ? toPosixPath(resolved.relative) : "";
     const containerWorkdir = relative
       ? path.posix.join(params.sandbox.containerWorkdir, relative)
       : params.sandbox.containerWorkdir;

@@ -26,7 +26,7 @@ import { buildFollowUpPayload } from './cloudDispatch';
 import { evaluateExecutionApprovalGate } from './executionApprovalGate';
 import { checkTenantTokenGate } from '../llm/tenantTokenAvailability';
 import { enforceCloudRunCap, type CloudRunCapResult } from './cloudRunLedger';
-import { cloudStartRefusalOf, startDispatchedExecution, type ExecutionTaskRow, type SubmittedExecution } from './dispatchCloudRun';
+import { cloudStartRefusalOf, startDispatchedExecution, type CloudStartRefusal, type ExecutionTaskRow, type SubmittedExecution } from './dispatchCloudRun';
 import { admissionRefusalOf, preAdmitRun, type AdmissionRefusal } from './dispatchAdmission';
 import { enqueueExecutionMessage } from './executionSteering';
 import { recordPrdDirective } from './cloudAgent/prd';
@@ -79,7 +79,7 @@ export type FollowUpRunOutcome =
   | { kind: 'awaiting_approval'; approvalId: string; reason: string }
   /** `admission` is set when the refusal is run admission (a live run on the ticket, the
    *  concurrent cap) rather than a billing entitlement - the route answers 409 / 429, not 402. */
-  | { kind: 'refused'; reason: FollowUpEntitlementRefusal | AdmissionRefusal['code']; message: string; admission?: AdmissionRefusal };
+  | { kind: 'refused'; reason: FollowUpEntitlementRefusal | AdmissionRefusal['code'] | CloudStartRefusal['reason']; message: string; admission?: AdmissionRefusal };
 
 const refusedByAdmission = (admission: AdmissionRefusal): FollowUpRunOutcome =>
   ({ kind: 'refused', reason: admission.code, message: admission.message, admission });

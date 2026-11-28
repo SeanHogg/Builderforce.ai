@@ -20,10 +20,11 @@
  */
 
 import * as fs from "fs/promises";
+import * as nodeFs from "node:fs";
+import { FileFactArchive, SharedJsonFile } from "@seanhogg/builderforce-memory-mcp";
 import {
   defaultArchiveFile,
   isStub,
-  mergeArchive,
   type ArchivedFact,
   type CompactionSkip,
   type RecallProbe,
@@ -129,7 +130,7 @@ export async function compactMemoryFiles(
   version: number,
   probe: RecallProbe | null,
 ): Promise<CompactOutcome> {
-  const writes: Array<{ path: string; next: string }> = [];
+  const writes: Array<{ path: string; before: string; next: string }> = [];
   const archives = new Map<string, ArchivedFact[]>();
   const unreadable: string[] = [];
   const skipped = emptySkipTally();
@@ -154,7 +155,7 @@ export async function compactMemoryFiles(
         skipped[result.skipped.reason] += 1;
         continue;
       }
-      writes.push({ path: target.path, next: result.next });
+      writes.push({ path: target.path, before: text, next: result.next });
       archiveInto(markdownArchiveFile(target.path), [result.archive]);
       compacted += 1;
       bytesSaved += result.bytesSaved;
@@ -165,7 +166,7 @@ export async function compactMemoryFiles(
         continue;
       }
       for (const s of result.skipped) skipped[s.reason] += 1;
-      if (result.compacted > 0) writes.push({ path: target.path, next: result.next });
+      if (result.compacted > 0) writes.push({ path: target.path, before: text, next: result.next });
       archiveInto(defaultArchiveFile(target.path), result.archive);
       compacted += result.compacted;
       bytesSaved += result.bytesSaved;
@@ -173,17 +174,22 @@ export async function compactMemoryFiles(
   }
 
   if (unreadable.length > 0) return { ok: false, unreadable };
-  // ARCHIVE FIRST. A stub written without its original on disk is a fact destroyed —
-  // which is exactly how the earlier in-place compactor lost a user's memories.
-  for (const [file, facts] of archives) {
-    let existing: string | null = null;
-    try {
-      existing = await fs.readFile(file, "utf8");
-    } catch {
-      existing = null; // first compaction: no archive yet
+  // The recall probe is asynchronous. A server or editor may have changed the
+  // source while it ran, so discard plans based on a stale snapshot.
+  for (const write of writes) {
+    if (new SharedJsonFile(write.path, nodeFs).readIfChanged()?.text !== write.before) {
+      unreadable.push(write.path);
     }
-    await fs.writeFile(file, mergeArchive(existing, facts));
   }
-  for (const w of writes) await fs.writeFile(w.path, w.next);
+  if (unreadable.length > 0) return { ok: false, unreadable };
+
+  // Archive original facts before replacing any source, using the same
+  // persistence and rolling backups as the MCP compactor.
+  for (const [file, facts] of archives) new FileFactArchive(file, nodeFs).putMany(facts);
+  for (const write of writes) {
+    const file = new SharedJsonFile(write.path, nodeFs);
+    if (file.readIfChanged()?.text !== write.before) throw new Error("Memory source changed during compaction");
+    file.write(write.next);
+  }
   return { ok: true, compacted, bytesSaved, skipped };
 }

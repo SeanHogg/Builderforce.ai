@@ -316,6 +316,25 @@ describe('multi-path compaction', () => {
     await expect(fs.stat(path.join(memDir, 'MEMORY.archive.json'))).rejects.toThrow();
   });
 
+  it('preserves a snapshot updated while a recall probe was running', async () => {
+    const snapshot = path.join(dir, 'concurrent.json');
+    const content = 'Lock token format. The original contains a longer description and the full instructions.';
+    const initial = JSON.stringify([{ key: 'lock-token', content }]);
+    const updated = JSON.stringify([{ key: 'lock-token', content }, { key: 'new-fact', content: 'Written by MCP.' }]);
+    await fs.writeFile(snapshot, initial);
+
+    const outcome = await compactMemoryFiles(compactionTargets({ path: snapshot, absorbedKeys: ['lock-token'] }), 2, {
+      answer: async () => {
+        await fs.writeFile(snapshot, updated);
+        return content;
+      },
+    });
+
+    expect(outcome).toEqual({ ok: false, unreadable: [snapshot] });
+    expect(await fs.readFile(snapshot, 'utf8')).toBe(updated);
+    await expect(fs.stat(path.join(dir, 'concurrent.archive.json'))).rejects.toThrow();
+  });
+
   it('reports zero rather than failing when nothing was absorbed', async () => {
     const outcome = await compactMemoryFiles(compactionTargets({ files: [] }), 1, knows(''));
     expect(outcome).toEqual({ ok: true, compacted: 0, bytesSaved: 0, skipped: NO_SKIPS });

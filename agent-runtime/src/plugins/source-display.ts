@@ -1,4 +1,5 @@
 import path from "node:path";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { resolveConfigDir, shortenHomeInString } from "../utils.js";
 import { resolveBundledPluginsDir } from "./bundled-dir.js";
 import type { PluginRecord } from "./registry.js";
@@ -24,7 +25,7 @@ function tryRelative(root: string, filePath: string): string | null {
     return null;
   }
   // Normalize to forward slashes for display (path.relative uses backslashes on Windows)
-  return rel.replaceAll("\\", "/");
+  return toPosixPath(rel);
 }
 
 export function resolvePluginSourceRoots(params: { workspaceDir?: string }): PluginSourceRoots {

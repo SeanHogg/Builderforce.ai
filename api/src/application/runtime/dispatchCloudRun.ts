@@ -439,7 +439,7 @@ export async function dispatchCloudRunForTask(
 }
 
 
-type CloudStartRefusal = {
+export type CloudStartRefusal = {
   reason: 'model_not_entitled' | 'agent_budget_exhausted' | 'ticket_branch_unavailable';
   message: string;
 };

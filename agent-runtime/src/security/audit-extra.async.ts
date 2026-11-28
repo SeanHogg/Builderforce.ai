@@ -32,6 +32,7 @@ import {
 } from "./audit-fs.js";
 import { pickSandboxToolPolicy } from "./audit-tool-policy.js";
 import { isPathInside } from "@builderforce/agent-tools/node-path.js";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { extensionUsesSkippedScannerPath } from "./scan-paths.js";
 import type { SkillScanFinding } from "./skill-scanner.js";
 import * as skillScanner from "./skill-scanner.js";
@@ -94,7 +95,7 @@ function formatCodeSafetyDetails(findings: SkillScanFinding[], rootDir: string):
         relPath && relPath !== "." && !relPath.startsWith("..")
           ? relPath
           : path.basename(finding.file);
-      const normalizedPath = filePath.replaceAll("\\", "/");
+      const normalizedPath = toPosixPath(filePath);
       return `  - [${finding.ruleId}] ${finding.message} (${normalizedPath}:${finding.line})`;
     })
     .join("\n");
