@@ -90,7 +90,6 @@ presentation/routes/teamRoutes.ts
 presentation/routes/telemetryRoutes.ts
 presentation/routes/tenantRoutes.ts
 presentation/routes/timeRoutes.ts
-presentation/routes/vscodeRoutes.ts
 presentation/routes/webhookRoutes.ts
 presentation/routes/workflowDefinitionRoutes.ts
 presentation/routes/workflowRoutes.ts

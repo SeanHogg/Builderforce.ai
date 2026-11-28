@@ -4,6 +4,9 @@ import * as path from "path";
 import * as crypto from "crypto";
 import { gitIgnoredMatcher } from "@builderforce/agent-tools/node-git-ignore";
 import { isIndexedDirName } from "@seanhogg/builderforce-code/walk";
+import { walkWorkspace } from "@builderforce/agent-tools/workspace";
+import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
+import { hostLog } from "../host/hostLog";
 import { routeComplete, type ModelRoute } from "../models/modelRouting";
 import { HOST_EXTRA_SKIP_DIRS } from "../workspace/hostSkipDirs";
 
@@ -91,59 +94,69 @@ async function stampFileContent(abs: string, rel: string): Promise<string | unde
   }
 }
 
-async function scanTree(root: string): Promise<ScanData> {
-  const dirs: string[] = [];
+/** Files fingerprinted at once: bounded so a big tree cannot exhaust file handles. */
+const STAMP_CONCURRENCY = 64;
+
+/** Depth-first, name order within a folder: the order the map's file lists have always been built in. */
+function depthFirstCompare(a: string, b: string): number {
+  const x = a.split("/");
+  const y = b.split("/");
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    if (x[i] !== y[i]) return x[i]! < y[i]! ? -1 : 1;
+  }
+  return x.length - y.length;
+}
+
+export async function scanTree(root: string): Promise<ScanData> {
   const manifests: string[] = [];
   const rootFiles: string[] = [];
-  const contentParts: string[] = [];
   const extCounts = new Map<string, number>();
-  let fileCount = 0;
-  let truncated = false;
   // The map lands in `.builderforce/`, which teams commit — a gitignored path never goes in it.
   const isIgnored = await gitIgnoredMatcher(root);
+  const report = (dir: string, error: unknown): void =>
+    hostLog(`[codebase-scan] cannot list ${dir || "."}: ${error instanceof Error ? error.message : String(error)}`);
 
-  async function rec(abs: string, rel: string, depth: number): Promise<void> {
-    if (dirs.length > MAX_DIRS) {
-      truncated = true;
-      return;
-    }
-    let entries: import("fs").Dirent[];
-    try {
-      entries = await fs.readdir(abs, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const e of entries) {
-      const childRel = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) {
-        if (!isIndexedDirName(e.name) || HOST_EXTRA_SKIP_DIRS.has(e.name) || isIgnored(childRel)) continue;
-        dirs.push(childRel);
-        if (depth < MAX_DEPTH) await rec(path.join(abs, e.name), childRel, depth + 1);
-      } else if (e.isFile()) {
-        if (isIgnored(childRel)) continue;
-        fileCount++;
-        const ext = path.extname(e.name).toLowerCase() || "(none)";
-        extCounts.set(ext, (extCounts.get(ext) ?? 0) + 1);
-        if (isManifest(e.name)) manifests.push(childRel);
-        // Index every root file, plus docs (*.md) one level down, so top-level
-        // documents are named in the map (not just counted).
-        if (rootFiles.length < MAX_ROOT_FILES && (depth === 0 || (depth === 1 && ext === ".md"))) {
-          rootFiles.push(childRel);
-        }
-        // Fingerprint every walked file, including nested sources. A rewrite
-        // that keeps the name and the length changes neither the name list nor
-        // the counts, and a stamp limited to manifests and the workspace root
-        // misses exactly that edit — the cache then serves a map of a file
-        // that no longer says what the map claims.
-        const stamp = await stampFileContent(path.join(abs, e.name), childRel);
-        if (stamp) contentParts.push(stamp);
-      }
-    }
+  let found: { paths: string[]; dirs: string[]; truncated: boolean };
+  try {
+    found = await walkWorkspace(nodeWorkspaceFs(root), {
+      start: "",
+      unbounded: true,
+      // Folders up to MAX_DEPTH + 1 segments are named; files are kept down to that same depth.
+      maxDepth: MAX_DEPTH + 1,
+      maxDirs: MAX_DIRS + 1,
+      dirFilter: (name, rel) => isIndexedDirName(name) && !HOST_EXTRA_SKIP_DIRS.has(name) && !isIgnored(rel),
+      fileFilter: (rel) => rel.split("/").length <= MAX_DEPTH + 1 && !isIgnored(rel),
+      onError: report,
+    });
+  } catch (error) {
+    report("", error);
+    return { dirs: [], manifests, rootFiles, contentStamp: crypto.createHash("sha256").update("").digest("hex").slice(0, 32), extCounts, fileCount: 0, truncated: false };
   }
 
-  await rec(root, "", 0);
+  const files = found.paths.sort(depthFirstCompare);
+  for (const rel of files) {
+    const name = rel.slice(rel.lastIndexOf("/") + 1);
+    const ext = path.extname(name).toLowerCase() || "(none)";
+    extCounts.set(ext, (extCounts.get(ext) ?? 0) + 1);
+    if (isManifest(name)) manifests.push(rel);
+    // Index every root file, plus docs (*.md) one level down, so top-level
+    // documents are named in the map (not just counted).
+    const depth = rel.split("/").length - 1;
+    if (rootFiles.length < MAX_ROOT_FILES && (depth === 0 || (depth === 1 && ext === ".md"))) rootFiles.push(rel);
+  }
+
+  // Fingerprint every walked file, including nested sources. A rewrite
+  // that keeps the name and the length changes neither the name list nor
+  // the counts, and a stamp limited to manifests and the workspace root
+  // misses exactly that edit — the cache then serves a map of a file
+  // that no longer says what the map claims.
+  const contentParts: string[] = [];
+  for (let i = 0; i < files.length; i += STAMP_CONCURRENCY) {
+    const stamps = await Promise.all(files.slice(i, i + STAMP_CONCURRENCY).map((rel) => stampFileContent(path.join(root, ...rel.split("/")), rel)));
+    for (const s of stamps) if (s) contentParts.push(s);
+  }
   const contentStamp = crypto.createHash("sha256").update(contentParts.sort().join("\n")).digest("hex").slice(0, 32);
-  return { dirs, manifests, rootFiles, contentStamp, extCounts, fileCount, truncated };
+  return { dirs: found.dirs, manifests, rootFiles, contentStamp, extCounts, fileCount: files.length, truncated: found.truncated };
 }
 
 /**
@@ -328,7 +341,4 @@ export async function scanCodebase(
   );
   await fs.writeFile(path.join(bfDir, "memory", ".gitkeep"), "", "utf-8");
 
-  const cache: ScanCache = { versionToken, grounding, overview: overview.trim(), overviewStatus, generatedAt: new Date().toISOString() };
-  await fs.writeFile(cachePath, JSON.stringify(cache, null, 2), "utf-8");
-  return { grounding, manifests: data.manifests, overview: overview.trim(), overviewStatus };
-}
+  const cache: ScanCache = { versionToken, grounding, overview: overview.trim(), overviewStatus, generatedAt: new Date().

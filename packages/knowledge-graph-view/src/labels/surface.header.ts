@@ -5,7 +5,6 @@ import type { NoteKey, QuestionId } from '../surface/questions';
 
 export interface HeaderLabels {
     spineLabel: string;
-    panelsLabel: string;
     /** Collapse / expand names for the lines dock. The chevron on its edge uses these. */
     panelToggles: Record<'label' | 'showLeft' | 'hideLeft', string>;
     overlaysButton: string;

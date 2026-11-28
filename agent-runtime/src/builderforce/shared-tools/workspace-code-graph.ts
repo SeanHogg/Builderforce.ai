@@ -9,6 +9,9 @@
 import { matchGlob, isIndexedDirName } from "@seanhogg/builderforce-code/walk";
 import { extractSymbols, symbolLanguageOf, type CodeSymbol } from "@seanhogg/builderforce-code/parse";
 import { isMapCandidate, RepoGraph, repoMapPort } from "@seanhogg/builderforce-code/graph";
+import { walkWorkspace } from "@builderforce/agent-tools/workspace";
+import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
+import { logWarn } from "../../logger.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -43,26 +46,31 @@ export interface WorkspaceCodeGraph {
 }
 
 /** Every file under `root` (repo-relative, `/`-separated) matching any of `patterns`. */
-async function matchingFiles(root: string, patterns: readonly string[]): Promise<string[]> {
-  const found = new Set<string>();
-  async function walk(dirRel: string): Promise<void> {
-    let entries;
-    try {
-      entries = await fs.readdir(path.join(root, dirRel), { withFileTypes: true });
-    } catch {
-      return; // an unreadable directory is skipped, as the walk always did
-    }
-    for (const entry of entries) {
-      const rel = dirRel ? `${dirRel}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) {
-        if (isIndexedDirName(entry.name)) await walk(rel);
-      } else if (entry.isFile() && patterns.some((p) => matchGlob(rel, p))) {
-        found.add(rel);
+export async function matchingFiles(root: string, patterns: readonly string[]): Promise<string[]> {
+  const report = (dir: string, error: unknown): void =>
+    logWarn(`[code_analysis] cannot list ${dir || "."}: ${error instanceof Error ? error.message : String(error)}`);
+  try {
+    const found = await walkWorkspace(nodeWorkspaceFs(root), {
+      start: "",
+      unbounded: true,
+      dirFilter: isIndexedDirName,
+      fileFilter: (rel) => patterns.some((p) => matchGlob(rel, p)),
+      onError: report,
+    });
+    // Depth-first, name order within a directory: the order the files have always been read in.
+    const segs = (p: string): string[] => p.split("/");
+    return found.paths.sort((a, b) => {
+      const x = segs(a);
+      const y = segs(b);
+      for (let i = 0; i < Math.min(x.length, y.length); i++) {
+        if (x[i] !== y[i]) return x[i]! < y[i]! ? -1 : 1;
       }
-    }
+      return x.length - y.length;
+    });
+  } catch (error) {
+    report("", error); // the root itself cannot be listed: nothing to analyse
+    return [];
   }
-  await walk("");
-  return [...found];
 }
 
 const isTopLevelExport = (s: CodeSymbol): boolean => s.exported && !s.container && s.kind !== "method";

@@ -17,6 +17,9 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { isSkippedDirName } from "@seanhogg/builderforce-code/walk";
+import { walkWorkspace } from "@builderforce/agent-tools/workspace";
+import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
+import { hostLog } from "../host/hostLog";
 import { LOCKFILE_MANAGERS, PNPM_WORKSPACE_FILE, readPackageJson, renderWorkspaceMap, type PackageDir } from "./workspaceMap";
 
 /** Folder levels below the root the walk descends. `a/b/extensions/x` is 4. */
@@ -42,51 +45,73 @@ async function statStamp(abs: string): Promise<string | undefined> {
   }
 }
 
-/** One folder: what it holds of interest, and the child folders to walk next. */
-async function visit(root: string, rel: string, stamps: Map<string, string>): Promise<{ dir?: PackageDir; children: string[] }> {
-  const abs = rel ? path.join(root, ...rel.split("/")) : root;
-  let entries: import("node:fs").Dirent[];
-  try {
-    entries = await fs.readdir(abs, { withFileTypes: true });
-  } catch {
-    return { children: [] };
-  }
-  const stamp = await statStamp(abs);
-  if (stamp) stamps.set(abs, stamp);
-  const files = new Set(entries.filter((e) => e.isFile()).map((e) => e.name));
-  const hasManifest = files.has("package.json");
-  const lockfiles = Object.keys(LOCKFILE_MANAGERS).filter((l) => files.has(l));
-  const pnpmWorkspace = files.has(PNPM_WORKSPACE_FILE);
-  const children = entries
-    .filter((e) => e.isDirectory() && !e.name.startsWith(".") && !isSkippedDirName(e.name) && !(hasManifest && PACKAGE_INTERNAL_DIRS.has(e.name)))
-    .map((e) => (rel ? `${rel}/${e.name}` : e.name));
-  if (!hasManifest && lockfiles.length === 0 && !pnpmWorkspace) return { children };
+const LOCKFILE_NAMES: readonly string[] = Object.keys(LOCKFILE_MANAGERS);
+const TRACKED_FILES: ReadonlySet<string> = new Set(["package.json", PNPM_WORKSPACE_FILE, ...LOCKFILE_NAMES]);
+const baseName = (p: string): string => p.slice(p.lastIndexOf("/") + 1);
+const dirName = (p: string): string => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
+const absOf = (root: string, rel: string): string => (rel ? path.join(root, ...rel.split("/")) : root);
 
+/** One folder's package facts, from the tracked file names the walk found in it. */
+async function packageDirOf(root: string, rel: string, names: ReadonlySet<string>, stamps: Map<string, string>): Promise<PackageDir | undefined> {
+  const hasManifest = names.has("package.json");
+  const lockfiles = LOCKFILE_NAMES.filter((l) => names.has(l));
+  const pnpmWorkspace = names.has(PNPM_WORKSPACE_FILE);
+  if (!hasManifest && lockfiles.length === 0 && !pnpmWorkspace) return undefined;
+  const abs = absOf(root, rel);
   const tracked = [...(hasManifest ? ["package.json"] : []), ...lockfiles, ...(pnpmWorkspace ? [PNPM_WORKSPACE_FILE] : [])];
-  await Promise.all(tracked.map(async (f) => {
-    const s = await statStamp(path.join(abs, f));
-    if (s) stamps.set(path.join(abs, f), s);
-  }));
-  const pkg = hasManifest
-    ? readPackageJson(await fs.readFile(path.join(abs, "package.json"), "utf8").catch(() => ""))
-    : { scripts: [], declaresWorkspaces: false };
-  return { dir: { path: rel, hasManifest, ...pkg, lockfiles, pnpmWorkspace }, children };
+  const [pkg] = await Promise.all([
+    hasManifest
+      ? fs.readFile(path.join(abs, "package.json"), "utf8").catch(() => "").then(readPackageJson)
+      : Promise.resolve({ scripts: [], declaresWorkspaces: false }),
+    ...tracked.map(async (f) => {
+      const s = await statStamp(path.join(abs, f));
+      if (s) stamps.set(path.join(abs, f), s);
+    }),
+  ]);
+  return { path: rel, hasManifest, ...pkg, lockfiles, pnpmWorkspace };
 }
 
 /** Walk `root` for its package folders, breadth-first, bounded by depth and folder count. */
 export async function scanWorkspacePackages(root: string, maxDepth: number = WORKSPACE_MAP_MAX_DEPTH): Promise<WorkspaceMapSnapshot> {
   const stamps = new Map<string, string>();
-  const dirs: PackageDir[] = [];
-  let level = [""];
-  let visited = 0;
-  for (let d = 0; d <= maxDepth && level.length > 0 && visited < MAX_DIRS; d++) {
-    const batch = level.slice(0, MAX_DIRS - visited);
-    visited += batch.length;
-    const results = await Promise.all(batch.map((rel) => visit(root, rel, stamps)));
-    for (const r of results) if (r.dir) dirs.push(r.dir);
-    level = results.flatMap((r) => r.children);
+  let found: { paths: string[]; dirs: string[] };
+  try {
+    found = await walkWorkspace(nodeWorkspaceFs(root), {
+      start: "",
+      unbounded: true,
+      maxDepth,
+      maxDirs: MAX_DIRS,
+      dirFilter: (name) => !name.startsWith(".") && !isSkippedDirName(name),
+      // A package's own source/test folders hold its code, never another package.
+      filterEntries: (_dir, entries) => {
+        const hasManifest = entries.some((e) => e.kind !== "dir" && baseName(e.path) === "package.json");
+        return hasManifest ? entries.filter((e) => !(e.kind === "dir" && PACKAGE_INTERNAL_DIRS.has(baseName(e.path)))) : entries;
+      },
+      fileFilter: (rel) => TRACKED_FILES.has(baseName(rel)),
+      onError: (dir, error) => hostLog(`[workspace-map] cannot list ${dir || "."}: ${error instanceof Error ? error.message : String(error)}`),
+    });
+  } catch (error) {
+    hostLog(`[workspace-map] cannot walk ${root}: ${error instanceof Error ? error.message : String(error)}`);
+    return { dirs: [], stamps };
   }
-  return { dirs, stamps };
+  const names = new Map<string, Set<string>>();
+  for (const p of found.paths) {
+    const d = dirName(p);
+    const set = names.get(d) ?? new Set<string>();
+    set.add(baseName(p));
+    names.set(d, set);
+  }
+  // Breadth-first discovery order, the root first.
+  const walked = ["", ...found.dirs];
+  const [packageDirs] = await Promise.all([
+    Promise.all(walked.map((rel) => (names.has(rel) ? packageDirOf(root, rel, names.get(rel)!, stamps) : Promise.resolve(undefined)))),
+    ...walked.map(async (rel) => {
+      const abs = absOf(root, rel);
+      const s = await statStamp(abs);
+      if (s) stamps.set(abs, s);
+    }),
+  ]);
+  return { dirs: packageDirs.filter((d): d is PackageDir => d !== undefined), stamps };
 }
 
 /** True when nothing the walk saw has changed since. */
