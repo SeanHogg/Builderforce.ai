@@ -20,6 +20,7 @@ import { addSyncSummary, countReceipt, emptySyncSummary, type SyncSummary } from
 import { parseSyncId, type SyncId } from './entityId.js';
 import { isAlreadySatisfiedDelete, isPermanentRefusal } from './permanentRefusals.js';
 import { applyPulledLinkTombstone, derivedIdOfPulledLink, hasLivePendingOfRow, mappingCarriesServerKey, PulledLinkIndex, pulledLinkPayload, repairLegacyLinksOnce } from './pulledChatTicketLink.js';
+import { PROJECT_MEMORY_FACT_KIND, projectMemoryFactId, readProjectMemoryFact } from './projectMemoryFact.js';
 
 export const SYNC_PROTOCOL_VERSION = 1;
 
@@ -227,6 +228,26 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
       // The live-link index of the page's tombstones: built once, dropped when a link is merged.
       const linkIndex = new PulledLinkIndex();
       for (const record of [...result.records.filter((r) => !isLink(r)), ...result.records.filter(isLink)]) {
+        if (record.entityType === PROJECT_MEMORY_FACT_KIND) {
+          const fact = readProjectMemoryFact(record.payload, !!record.deletedAt);
+          if (!fact || destination.kind !== 'bound' || !destination.projectId
+            || destinationKey(destination) !== destinationKey(record.destination)
+            || record.id !== projectMemoryFactId(destination, fact.key)) {
+            skipped += 1;
+            continue;
+          }
+          const local = await tx.get(PROJECT_MEMORY_FACT_KIND, record.id);
+          const mapping = await tx.mapping(PROJECT_MEMORY_FACT_KIND, record.id, destination);
+          const serverVersion = Math.max(local?.baseVersion ?? 0, mapping?.serverVersion ?? 0);
+          if (local && record.version <= serverVersion) {
+            skipped += 1;
+            continue;
+          }
+          // Merge live facts and tombstones through the same pending-write conflict check.
+          // Keeping the tombstone and its version lets an explicit re-create name it later.
+          if ((await mergePulled(tx, { ...record, payload: fact }, destination, now())) === 'conflict') count += 1;
+          continue;
+        }
         // G18: a tombstone is a deletion, not a row to merge. Writing it back
         // with `mergePulled` would resurrect the entity the server deleted.
         // A non-blank `deletedAt` is the same signal `applyServerCursor` uses.

@@ -43,7 +43,7 @@ import { isStoppedTurn } from './stoppedTurn';
 import { parseMessageProvenance } from './provenance';
 import { queueRunSteering } from './runSteering';
 import { parseSubagentOrigin } from './runLineage';
-import { newBrainRunRef } from './runOutcomeReport';
+import { newBrainRunRef } from '@builderforce/agent-run';
 import { DEFAULT_TOOL_FAILURE_STREAK, parseAskUser, selectPendingAskUser, answerTextOf, thoughtTextOf, isMidTurnMetadata } from '@builderforce/agent-loop';
 
 // These tests pin the memory-eviction contract. They assume MAX_CELLS = 50

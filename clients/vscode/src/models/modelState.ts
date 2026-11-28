@@ -44,11 +44,13 @@ export const onModelChange = emitter.event;
  * failed `no_specific_model` while the `/` menu still named the model.
  */
 const PICK_KEY = "builderforce.modelPick";
+const PICK_SCHEMA_VERSION = 1;
 let pickStore: vscode.Memento | undefined;
 
 function isModelPick(value: unknown): value is ModelPick {
   if (!value || typeof value !== "object") return false;
-  const { mode, model } = value as ModelPick;
+  const { mode, model, schemaVersion } = value as ModelPick & { schemaVersion?: number };
+  if (schemaVersion !== undefined && schemaVersion !== PICK_SCHEMA_VERSION) return false;
   return mode === "auto" || mode === "byo_pool" || (mode === "model" && typeof model === "string" && model.length > 0);
 }
 
@@ -61,7 +63,7 @@ export function bindModelPickStore(store: vscode.Memento): void {
 
 function choose(pick: ModelPick): void {
   selected = pick;
-  void pickStore?.update(PICK_KEY, pick);
+  void pickStore?.update(PICK_KEY, { ...pick, schemaVersion: PICK_SCHEMA_VERSION });
   emitter.fire(pick.mode === "model" ? pick.model : undefined);
 }
 

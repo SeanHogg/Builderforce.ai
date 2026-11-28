@@ -4,7 +4,6 @@ import { invalidateProjectNames } from "../project/projectNames";
 import { setSelectedProject } from "../project/projectState";
 import { handlePlanLimit } from "./planLimit";
 import { createLocalWorkRepository } from "../localWork/localWorkRepository";
-import { localBrainApplication } from "../localFirst/localFirstStore";
 
 export async function promptForProjectName(title = vscode.l10n.t("Create BuilderForce project")): Promise<string | undefined> {
   const name = await vscode.window.showInputBox({
@@ -20,8 +19,9 @@ export async function promptForProjectName(title = vscode.l10n.t("Create Builder
 export async function createLocalProjectInteractive(context: vscode.ExtensionContext): Promise<void> {
   const name = await promptForProjectName(vscode.l10n.t("Create a local project"));
   if (!name) return;
-  const { store, deviceId } = localBrainApplication(context);
   try {
+    const { localBrainApplication } = await import("../localFirst/localFirstStore");
+    const { store, deviceId } = localBrainApplication(context);
     await createLocalWorkRepository({ store, deviceId }).createProject({ name });
     void vscode.window.showInformationMessage(vscode.l10n.t("BuilderForce: created project “{0}”.", name));
   } catch (error) {

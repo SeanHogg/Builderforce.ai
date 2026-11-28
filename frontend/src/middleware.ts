@@ -10,6 +10,7 @@ import { canvasAppPath, STUDIO_ROUTE } from '@/lib/studio/studioHost';
 import { productHostRedirect } from '@/lib/productHosts';
 import { HSTS_HEADERS, isLocalHost, secureCanonicalRedirect } from '@/lib/secureTransport';
 import { markLegacyCreationRoute } from '@/lib/canvas/legacyCreationRoute';
+import { LOCAL_WORK_ROUTE, localWorkRouteLocale } from '@/lib/localFirst/localWorkRoute';
 
 /**
  * Route protection rules:
@@ -192,6 +193,16 @@ async function route(request: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(url);
   }
 
+  // A locale-specific deep link uses the same standalone device work page.
+  const workLocale = localWorkRouteLocale(pathname);
+  if (workLocale) {
+    const target = request.nextUrl.clone();
+    target.pathname = LOCAL_WORK_ROUTE;
+    const res = NextResponse.rewrite(target);
+    res.cookies.set(LOCALE_COOKIE, workLocale, { path: '/', sameSite: 'lax' });
+    return res;
+  }
+
   // After the host redirect, so a redirected request spends no API fetch.
   const gated = await websitePageGate(request);
   if (gated) return gated;
@@ -353,6 +364,7 @@ export const config = {
     '/training/:path*',
     '/tasks/:path*',
     '/workforce/:path*',
+    '/:locale/work/local',
     '/contributors/:path*',
     '/brainstorm/:path*',
     '/content-manager/:path*',

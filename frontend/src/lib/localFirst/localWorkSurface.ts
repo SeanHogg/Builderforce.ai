@@ -28,39 +28,46 @@ export function canSyncDeviceWork(): boolean {
   return !!accountDestination() && webInferencePolicyFor(webSignedIn()).snapshot.synchronize;
 }
 
-function visibleInAccount(destination: EntityDestination): boolean {
-  const current = accountDestination();
+export function hasDeviceWorkAccount(): boolean {
+  return !!accountDestination();
+}
+
+function visibleInAccount(destination: EntityDestination, current: Destination | undefined): boolean {
   return destination.kind === 'unbound' || (!!current && destinationKey(current) === destinationKey(destination));
 }
 
 export interface DeviceTicketRow {
   ticket: LocalWorkTicket;
-  status: ReturnType<typeof deriveRecordSyncStatus>;
+  status: Exclude<ReturnType<typeof deriveRecordSyncStatus>, 'local' | 'syncing'> | 'pending';
 }
 
 export async function readDeviceWork(runtime: Runtime): Promise<{ projects: LocalProject[]; tickets: DeviceTicketRow[] }> {
-  const [projects, tickets, view] = await Promise.all([
-    runtime.work.listProjects(), runtime.work.listTickets(), runtime.store.export(),
-  ]);
+  const view = await runtime.store.export();
+  const account = accountDestination();
+  const visible = view.records.filter((record) => !record.deletedAt && visibleInAccount(record.destination, account));
+  const projects = visible.filter((record): record is LocalProject => record.entityType === 'project');
+  const tickets = visible.filter((record): record is LocalWorkTicket => record.entityType === 'ticket');
   return {
-    projects: projects.filter((project) => visibleInAccount(project.destination)),
-    tickets: tickets.filter((ticket) => visibleInAccount(ticket.destination)).map((ticket) => ({
-      ticket,
-      status: deriveRecordSyncStatus({ record: ticket, events: view.events, receipts: view.receipts, conflicts: view.conflicts, mapped: hasServerMapping(ticket, view.mappings) }),
-    })),
+    projects,
+    tickets: tickets.filter((ticket) => !ticket.payload.archived).map((ticket) => {
+      const status = deriveRecordSyncStatus({
+        record: ticket, events: view.events, receipts: view.receipts, conflicts: view.conflicts, mapped: hasServerMapping(ticket, view.mappings),
+      });
+      return { ticket, status: status === 'local' || status === 'syncing' ? 'pending' : status };
+    }),
   };
 }
 
 export async function createDeviceTicketWithChat(runtime: Runtime, project: LocalProject, title: string, summarizeUnavailable: string) {
-  if (!visibleInAccount(project.destination)) throw new Error('work_destination_changed');
+  if (!visibleInAccount(project.destination, accountDestination())) throw new Error('work_destination_changed');
   const { createLocalBrainPersistence } = await import('@seanhogg/builderforce-brain-embedded');
+  const chatClientId = crypto.randomUUID();
   const chats = createLocalBrainPersistence({
-    store: runtime.store, deviceId: runtime.deviceId, destination: project.destination, summarizeUnavailable,
+    store: runtime.store, deviceId: runtime.deviceId, destination: project.destination, summarizeUnavailable, newId: () => chatClientId,
   });
   const chat = await chats.createChat({ title, mode: 'work' });
-  if (!chat.clientId) throw new Error('work_chat_client_id_required');
   try {
-    return await runtime.work.createTicket({ title, projectId: project.id, chatClientId: chat.clientId, destination: project.destination });
+    return await runtime.work.createTicket({ title, projectId: project.id, chatClientId, destination: project.destination });
   } catch (error) {
     await chats.deleteChat?.(chat.id).catch(() => undefined);
     throw error;
@@ -91,6 +98,14 @@ export async function syncDeviceWork(runtime: Runtime): Promise<boolean> {
       return headers;
     },
   });
-  const status = await driver.syncNow();
-  return status.state === 'idle' && status.pending === 0;
+  let previous = Infinity;
+  while (sameAccount()) {
+    const status = await driver.syncNow();
+    if (status.state !== 'idle') return false;
+    if (status.pending === 0) return true;
+    const accepted = (status.lastSummary?.pushed ?? 0) + (status.lastSummary?.duplicates ?? 0);
+    if (!accepted || status.pending >= previous) return false;
+    previous = status.pending;
+  }
+  return false;
 }

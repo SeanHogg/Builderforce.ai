@@ -15,9 +15,8 @@
 import { symbolSnapshotLocation } from "@builderforce/agent-tools/node-index-layout";
 import { sharedSymbolIndex, type SymbolExtractor, type WorkspaceSymbolIndex } from "@builderforce/agent-tools/node-symbols";
 import { treeSitterSymbolExtractor } from "@seanhogg/builderforce-code/parse/node";
-import { WORKSPACE_SKIP_DIRS } from "@seanhogg/builderforce-code/walk";
 import { knowledgeRootId } from "../knowledge/knowledgeRoots";
-import { HOST_EXTRA_SKIP_DIRS } from "./hostSkipDirs";
+import { EDITOR_WORKSPACE_SKIP_DIRS } from "./hostSkipDirs";
 
 /** Watcher-backed, so the full re-walk is a 10-minute backstop rather than per query. */
 const FULL_REFRESH_MS = 10 * 60_000;
@@ -31,7 +30,7 @@ const FULL_REFRESH_MS = 10 * 60_000;
  * checkout name needs naming here.
  */
 
-const skipDirs: ReadonlySet<string> = new Set([...WORKSPACE_SKIP_DIRS, ...HOST_EXTRA_SKIP_DIRS]);
+const skipDirs = EDITOR_WORKSPACE_SKIP_DIRS;
 
 /** Where the bundle ships the tree-sitter wasm (`out/tree-sitter`), set at activation.
  *  Unset (tests, the harness) ⇒ the grammars resolve from the installed packages. */

@@ -31,6 +31,10 @@ import {
   countLivePending,
   createDeviceStoreCoordinatorLease,
   createHttpSyncTransport,
+  destinationKey,
+  PROJECT_MEMORY_FACT_KIND,
+  type EntityDestination,
+  type LocalFirstTransaction,
   type LocalFirstChange,
   type SyncRateLimit,
 } from "@builderforce/local-first";
@@ -44,11 +48,23 @@ import { drainSync } from "../sync/syncDrain";
 import { createPassScheduler, type PassOutcome } from "../sync/syncPassScheduler";
 import { localBrainApplication } from "../localFirst/localFirstStore";
 import { platformFetch, platformPolicy } from "../platform/platformPolicy";
+import { getSelectedProject, onProjectChange } from "../project/projectState";
 
 /** How often a granted editor retries what is still pending (and pulls receipts). */
 const HEARTBEAT_MS = 5 * 60_000;
 /** Writes arrive in bursts (a turn's messages, its usage rows); one pass covers them. */
 const DEBOUNCE_MS = 2_000;
+
+async function pendingProjectMemory(tx: LocalFirstTransaction, account: EntityDestination): Promise<EntityDestination[]> {
+  const destinations = new Map<string, EntityDestination>();
+  const accountKey = destinationKey(account);
+  await tx.scanPending((event) => {
+    const scope = event.destination;
+    if (event.deadLetter || event.entityType !== PROJECT_MEMORY_FACT_KIND || scope.kind !== "bound" || !scope.projectId) return;
+    if (destinationKey({ ...scope, projectId: undefined }) === accountKey) destinations.set(destinationKey(scope), scope);
+  });
+  return [...destinations.values()];
+}
 
 export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable {
   const local = localBrainApplication(ctx);
@@ -101,7 +117,23 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
     // A receipt moved usage onto the platform: re-read its figure rather than serve the
     // cached one, which the device's own estimate no longer covers for those rows.
     invalidateServerChatSpend();
-    return drained.more ? { resumeAt: Date.now() + (drained.resumeAfterMs ?? 0) } : undefined;
+    if (drained.more) return { resumeAt: Date.now() + (drained.resumeAfterMs ?? 0) };
+
+    const pendingScopes = await local.store.read((tx) => pendingProjectMemory(tx, destination));
+    const project = getSelectedProject();
+    if (project && destination.kind === "bound" && !pendingScopes.some((scope) => scope.kind === "bound" && scope.projectId === String(project.id))) {
+      pendingScopes.push({ ...destination, projectId: String(project.id) });
+    }
+    for (const scope of pendingScopes) {
+      const active = chatAccountDestination();
+      if (disposed || !active || destinationKey(active) !== destinationKey(destination)) break;
+      try {
+        await installed.coordinator.synchronize(scope);
+      } catch (error) {
+        hostLog(`[project memory sync] pass failed: ${messageOf(error)}`);
+      }
+    }
+    return undefined;
   };
 
   // Single-flight, debounced, and never before a deferred pass's `resumeAt` (`syncPassScheduler.ts`).
@@ -137,6 +169,7 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
       if (!pending) {
         await tx.scanPending((event) => { if (!event.deadLetter && SYNC_PASS_BIND_TYPES.has(event.entityType)) { pending = true; return SCAN_STOP; } }, { kind: "unbound" });
       }
+      if (!pending) pending = (await pendingProjectMemory(tx, destination)).length > 0;
       return pending;
     })
       .then((pending) => {
@@ -150,6 +183,7 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
 
   const offStore = local.store.subscribe(onStoreChange);
   const offPolicy = policy.subscribe(() => schedule());
+  const projectChanges = onProjectChange(schedule);
   const heartbeat = setInterval(schedule, HEARTBEAT_MS);
   schedule();
 
@@ -158,6 +192,7 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
       disposed = true;
       offStore();
       offPolicy();
+      projectChanges.dispose();
       clearInterval(heartbeat);
       scheduler.dispose();
     },

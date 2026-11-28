@@ -20,6 +20,7 @@ import {
 import { getTenantTokenAvailability, tokenGateUpgradeHint } from '../../../application/llm/tenantTokenAvailability';
 import { getMemberSpendAvailability, maybeEmitSpendNotification, millicentsToUsd } from '../../../application/consumption/memberSpend';
 import { resolveImageCreditsDailyLimit } from '../../../domain/tenant/PlanLimits';
+import { isReservedClientRunId } from '../../../domain/execution/cloudRunId';
 import { freePlanUpgradeHint, type MediaCreditPolicy } from '../mediaCreditGate';
 import type { TenantAccess } from './access';
 
@@ -87,7 +88,12 @@ export async function resolveCallerAttribution(
 ): Promise<{ workHints: UsageWorkHints; callerMetadata: Record<string, unknown> | null }> {
   const raw = (body.metadata as Record<string, unknown> | undefined) ?? null;
   const workHints = await resolveWorkHints(c, access, raw);
-  const callerMetadata = withVerifiedChat(raw, workHints);
+  let callerMetadata = withVerifiedChat(raw, workHints);
+  // Cloud usage is recorded in-process. An HTTP caller cannot attribute a model call to it.
+  if (callerMetadata && typeof callerMetadata.runId === 'string' && isReservedClientRunId(callerMetadata.runId)) {
+    const { runId: _reserved, ...verified } = callerMetadata;
+    callerMetadata = Object.keys(verified).length ? verified : null;
+  }
   if (callerMetadata !== raw) body.metadata = callerMetadata;
   return { workHints, callerMetadata };
 }

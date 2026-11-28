@@ -488,6 +488,7 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - Tests for the skip rule, `toRung` (now in `stage/drill/useLevelSteps.ts`) and `levelChildren` drills. vitest has not been run since the change; `level.test.ts` may assert the old `TIER_Z` sign and `dir:` keys.
   - The Map/3D scene no longer draws the describes-links to docs or the HTTP walls. Re-add them as level links if they are wanted.
   - In the other 3D cameras, source/system/unit marks now stand on the square outline instead of their silhouettes.
+- `AE-G072` **Traces "Turn on" cannot record Jest projects (VSIX .241, 2026-11-28).** The host recorder runs node-loader runners (`node --test`, mocha, tsx) and vitest via a wrapper config; Jest (incl. `react-scripts`/`craco test`) is detected and the row says it is not supported yet. Also not covered: vitest `test.projects`/workspace configs (root plugins aren't inherited) and an indirect test script (`"test": "npm run test:unit"`), which record nothing. Fix: a Jest `transform` wrapper that chains the project's transformer then `instrumentSource`, plus following one level of `npm run` indirection. Unblocks traces for Jest/CRA codebases.
 - `AE-G071` **Visualizer mockup update (`.builderforce/design/code-visualizer.src.html`, 2026-11-27) is not yet in the live view.** This is in flight on 2026-11-28.
   - **Being built:**
     - collapsible stage card (`NoteCard`)
@@ -748,21 +749,21 @@ The fact engine, Memory MCP, experience model, `EvermindConsole`, and `memory_*`
 
 Gaps:
 
-- `MEM-G101` The fact-store audit identifies the cloud and local owners. Local and cloud durable facts still need a scoped sync contract.
+- `MEM-G101` The scoped project-memory outbox now connects explicit project imports to the cloud owner. The remaining durable fact scopes and shared Memory MCP snapshot still need to adopt that contract.
 - `MEM-G102` Implemented in source. Cloud and local durable facts share weighted fusion and use importance and recency when serving hosted recall.
 - `MEM-G103` **Implemented.** VS Code advertises `memory__recall` and `memory__remember` through the shared `MemoryCapability` tools. Saved calls retain their existing dispatch IDs.
-- `MEM-G104` **agent-runtime keeps a second memory index.**
+- `MEM-G104` **agent-runtime keeps a second memory index.** Markdown discovery now uses the shared disk walker. Index retirement still needs Markdown support in the shared index and a migration of the runtime entry points.
   - It uses sqlite-vec with provider embedders, and exposes `memory_search`/`memory_get`.
   - Location: `agent-runtime/src/memory/*`.
 - `MEM-G105` Implemented in source. The Rust wire binding generates from the TypeScript Train Once contract. The release checks the binding and fixture against its pinned memory engine.
 - `MEM-G107` Implemented in source. Train Once uses Procedure in VS Code and on the shared Memory MCP catalog. Saved tool names remain valid.
-- `MEM-G108` Editor runs now correlate outcomes, model calls, deltas and persisted Brain steps by the host execution ID. The wider run reference contract remains open.
-- `MEM-G109` VS Code and Memory MCP share archive and backup persistence for lossless fact compaction. The agent kernel owns run-end working memory and codemaps. Cloud summaries share the learning-text policy. Cloud summary consolidation and runtime flush still have separate policies.
-- `MEM-G110` Explicit imports now write accepted facts into the selected cloud project. Bidirectional fact sync through the outbox remains open.
+- `MEM-G108` Implemented in source. Hosted and guest Brain, VS Code, Canvas, cloud and on-prem runs share their execution references across the records they produce. Train Once retains its persisted replay IDs.
+- `MEM-G109` Implemented in source. VS Code and Memory MCP share lossless fact compaction and archive persistence. Shared agent-run policies build hosted summary requests and govern the runtime flush window. The agent kernel owns run-end working memory and codemaps.
+- `MEM-G110` Explicit editor import supports scoped outbox writes, versioned revisions and tombstones, and an offline device projection. Existing projections receive edits and deletes from cloud project-fact routes. General Memory MCP sync and other cloud writers remain open.
 - `MEM-G111` Implemented in source. Memory MCP uses the canonical per-machine snapshot and imports legacy facts, archives and experience when the canonical files are absent. Older host configurations that pin the legacy path need an installer refresh.
 - `MEM-G112` Implemented. A shared platform registry owns the `team:` and `run-outcome:` namespaces and uses the memory package's existing `codemap:` prefix. Compaction owns the absorbed content marker.
 - `MEM-G113` Implemented in source. The memory audit lists each store and its fingerprint. Learned-memory vectors now carry the current Evermind artifact stamp and can be refreshed through reindex.
-- `MEM-G114` **There are 2 brain-map UIs**: `EvermindBrainMap` and `EvermindBrain3D`. Merge them onto the shared 3D stage (`AE-G059`).
+- `MEM-G114` Studio and the canvas room share one Evermind brain scene. Moving both mounts to the common viewport and camera rig still follows the shared 3D stage work (`AE-G059`).
 - `MEM-G115` Implemented in source. Browser RAM management lives under `src/residency`, and the memory audit documents the product terminology.
 - `MEM-G116` Implemented in webcontainers source. Browser memory uses the shared chunker, BM25 scoring, RRF and decay. The code ships with the next webcontainers release.
 

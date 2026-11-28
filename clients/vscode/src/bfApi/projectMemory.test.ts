@@ -1,16 +1,19 @@
-import { createMemoryLocalFirstStore } from "@builderforce/local-first";
+import { createMemoryLocalFirstStore, writeLocalProjectMemoryFacts, type EntityDestination } from "@builderforce/local-first";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { claimProjectRunLearning, createProjectDataSnapshots, projectDataSnapshotKey, type ProjectDataSnapshots } from "../localFirst/projectDataSnapshots";
 
 const host = vi.hoisted(() => ({
   online: true,
+  synchronize: true,
   key: "one",
   store: undefined as ProjectDataSnapshots | undefined,
+  destination: undefined as EntityDestination | undefined,
   transport: vi.fn(),
 }));
 vi.mock("./projectSnapshotScope", () => ({
   projectSnapshotNetworkAllowed: () => host.online,
-  projectSnapshotScope: async () => ({ key: host.key, store: host.store }),
+  projectSnapshotSyncAllowed: () => host.online && host.synchronize,
+  projectSnapshotScope: async () => ({ key: host.key, store: host.store, destination: host.destination }),
   projectSnapshotUnavailable: (error: unknown) => error instanceof TypeError,
 }));
 vi.mock("./transport", () => ({ authed: host.transport }));
@@ -23,12 +26,34 @@ const secrets = {} as never;
 
 beforeEach(() => {
   host.online = true;
+  host.synchronize = true;
   host.key = "one";
+  host.destination = undefined;
   host.store = createProjectDataSnapshots(createMemoryLocalFirstStore(), "device");
   host.transport.mockReset();
 });
 
 describe("project fact snapshots", () => {
+  it("recalls the scoped outbox projection offline and masks cached content after a tombstone", async () => {
+    const store = createMemoryLocalFirstStore();
+    const destination = { kind: "bound", tenantId: "8", projectId: "7" } as const;
+    host.destination = destination;
+    host.store = createProjectDataSnapshots(store, "device");
+    const write = (statement?: string) => writeLocalProjectMemoryFacts(store, {
+      destination, deviceId: "device", occurredAt: "2026-11-28T12:00:00Z", changes: [{ key: "build", statement }],
+    });
+    await write("The build uses a signed artifact.");
+    host.online = false;
+    const facts = await recallProjectFacts(secrets, 7, "artifact");
+    expect(facts).toMatchObject([{ key: expect.stringMatching(/^imported-memory:/), content: "The build uses a signed artifact." }]);
+    host.online = true;
+    host.transport.mockResolvedValue({ facts });
+    await recallProjectFacts(secrets, 7);
+    await write();
+    host.online = false;
+    expect(await recallProjectFacts(secrets, 7)).toEqual([]);
+  });
+
   it("recalls a previously seen fact with network denied and isolates workspace scope", async () => {
     const facts = [{ key: "startup", content: "Use the signed-off boot sequence." }];
     host.transport.mockResolvedValue({ facts });
@@ -54,6 +79,19 @@ describe("project fact snapshots", () => {
     expect(host.transport.mock.calls.slice(1, 3).map(([, path, options]) => [path, options.method])).toEqual([
       ["/api/projects/7/facts", "POST"], ["/api/projects/7/facts/old", "DELETE"],
     ]);
+  });
+
+  it("reopens a pending edit and holds it while sync is disabled", async () => {
+    const store = createMemoryLocalFirstStore();
+    host.store = createProjectDataSnapshots(store, "device");
+    host.online = false;
+    expect(await rememberProjectFact(secrets, 7, "note", "shelved")).toEqual({ ok: true });
+    host.store = createProjectDataSnapshots(createMemoryLocalFirstStore(await store.export()), "device");
+    host.online = true;
+    host.synchronize = false;
+    host.transport.mockResolvedValue({ facts: [{ key: "note", content: "old version" }] });
+    expect(await recallProjectFacts(secrets, 7)).toEqual([{ key: "note", content: "shelved" }]);
+    expect(host.transport.mock.calls).toEqual([[secrets, "/api/projects/7/facts?limit=5"]]);
   });
 
   it("keeps credentials out of snapshot keys and claims each completed run and policy once after reopening", async () => {

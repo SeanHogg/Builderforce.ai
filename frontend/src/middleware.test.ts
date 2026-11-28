@@ -33,6 +33,13 @@ describe('legacy Create redirects', () => {
   });
 });
 
+it('routes a localized device work link to the standalone page', async () => {
+  const response = await middleware(new NextRequest('https://builderforce.ai/de/work/local'));
+  expect(new URL(response.headers.get('x-middleware-rewrite')!).pathname).toBe('/work/local');
+  expect(response.cookies.get('NEXT_LOCALE')?.value).toBe('de');
+  expect(response.headers.get('location')).toBeNull();
+});
+
 /**
  * `LOCALE_ENTRY_ROOTS` (middleware) and `run_worker_first` (wrangler.toml) must name the
  * same marketing entry pages: a root missing from the wrangler list is answered by the

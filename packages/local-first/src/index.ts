@@ -192,7 +192,7 @@ export {
   type LinkChatTicketInput,
 } from './chatTicketLink.js';
 export { stableEntityId } from './stableEntityId.js';
-export { PROJECT_MEMORY_FACT_KIND, isProjectMemoryFactPayload, projectMemoryFactId, readProjectMemoryFact, writeLocalProjectMemoryFacts, type ProjectMemoryFact } from './projectMemoryFact.js';
+export { MAX_PROJECT_MEMORY_STATEMENT_CHARS, PROJECT_MEMORY_FACT_KIND, projectMemoryFactId, readProjectMemoryFact, writeLocalProjectMemoryFacts, type ProjectMemoryFact } from './projectMemoryFact.js';
 export {
   DESTINATION_FORGED,
   DESTINATION_REQUIRED,

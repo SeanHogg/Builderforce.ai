@@ -13,7 +13,7 @@ import { HTTP_SYNC_PULL_PATH, HTTP_SYNC_PUSH_PATH } from '../../packages/local-f
 import { accountBrowserRequests, browserRecorderArgs } from '../src/offline/browserRecorder.js';
 
 const API = 'https://api.builderforce.ai';
-const WORK_PATH = '/work/local';
+const WORK_PATH = '/en/work/local';
 const PROJECT = 'Packaged offline project';
 const TICKET = 'Packaged offline ticket';
 const SYNC_ROUTES = new Set([HTTP_SYNC_PULL_PATH, HTTP_SYNC_PUSH_PATH]);
@@ -37,7 +37,7 @@ async function runWebScenario(inject: boolean): Promise<OfflineWorkState> {
   const origin = webOrigin();
   const profile = await mkdtemp(join(tmpdir(), 'bf-web-offline-'));
   const server = await startFakeSyncServer().catch(async (error: unknown) => {
-    await rm(profile, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true, maxRetries: 6 });
     throw error;
   });
   let context: BrowserContext | undefined;
@@ -73,9 +73,12 @@ async function runWebScenario(inject: boolean): Promise<OfflineWorkState> {
       await page.getByTestId('local-ticket-title').fill(TICKET);
       await page.getByTestId('local-ticket-create').click();
       const identity = await read();
-      if (inject) await page.evaluate(async (url) => {
-        await fetch(url, { mode: 'no-cors' }).catch(() => undefined);
-      }, `${API}/api/offline-acceptance-probe`);
+      if (inject) {
+        await page.evaluate(async (url) => {
+          await fetch(url, { mode: 'no-cors' }).catch(() => undefined);
+        }, `${API}/api/offline-acceptance-probe`);
+        await expect.poll(() => server.observed().platformConnections).toBeGreaterThan(0);
+      }
       return identity;
     },
     async restart() {
@@ -85,7 +88,7 @@ async function runWebScenario(inject: boolean): Promise<OfflineWorkState> {
     read,
     async account() { return { attempted: attempted() }; },
     async observed() { return server.observed(); },
-    async grant() {
+    async grant(identity) {
       // Only the two sync routes are granted and forwarded. The built artifact's endpoint stays unchanged.
       await context!.route(`${API}/api/sync/v1/*`, async (route) => {
         const url = new URL(route.request().url());
@@ -108,6 +111,14 @@ async function runWebScenario(inject: boolean): Promise<OfflineWorkState> {
       await page.reload();
       await page.getByTestId('local-work-sync').click();
       await expect(page.getByTestId('local-ticket').filter({ hasText: TICKET })).toHaveAttribute('data-sync-status', 'synced');
+      const events = server.batches().flatMap((batch) => batch.events);
+      expect(events).toEqual(expect.arrayContaining([
+        expect.objectContaining({ entityType: 'ticket', clientEntityId: identity.ticketId }),
+        expect.objectContaining({ entityType: 'chat', clientEntityId: identity.chatId }),
+        expect.objectContaining({ entityType: 'chat-ticket-link', payload: expect.objectContaining({
+          ticketClientId: identity.ticketId, chatClientId: identity.chatId,
+        }) }),
+      ]));
     },
   };
   try {
@@ -115,7 +126,7 @@ async function runWebScenario(inject: boolean): Promise<OfflineWorkState> {
   } finally {
     await context?.close().catch(() => undefined);
     await server.close();
-    await rm(profile, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true, maxRetries: 6 });
   }
 }
 

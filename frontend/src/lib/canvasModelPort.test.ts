@@ -3,12 +3,16 @@ import type { ModelRequest } from '@builderforce/agent-run';
 import { canvasModelTransport } from './canvasModelPort';
 import type { CanvasRun } from './canvasAiRun';
 
+// These assertions inspect the gateway fallback. The browser inference runtime is outside this port test.
+vi.mock('@/lib/brain/onDeviceTasks', () => ({ browserOnDeviceTasks: () => undefined }));
+
 /** A canvas run with only what the transport's summary path reads. */
 function runWith(text: string | undefined) {
   const stream = vi.fn(async (..._args: unknown[]) => ({ text }));
   const run = {
-    options: { prompt: 'p', routingMode: 'hybrid', signal: undefined },
+    options: { prompt: 'p', routingMode: 'hybrid', persistence: 'server', signal: undefined },
     stream,
+    runId: 'canvas:turn-1:brain',
     guestTurnId: 'turn-1',
   } as unknown as CanvasRun;
   return { run, stream };
@@ -99,7 +103,10 @@ describe('canvasModelTransport.summarize', () => {
     const completion = await canvasModelTransport(run).summarize!(request({ model: 'vendor/pinned', strict: true, excludeModels: ['vendor/disabled'] }));
 
     expect(completion.content).toBe('A short memory.');
-    expect(stream.mock.calls[0]?.[0]).toMatchObject({ model: 'vendor/pinned', excludeModels: ['vendor/disabled'] });
+    expect(stream.mock.calls[0]?.[0]).toMatchObject({
+      model: 'vendor/pinned', excludeModels: ['vendor/disabled'],
+      metadata: { runId: 'canvas:turn-1:brain', guestTurnId: 'turn-1' },
+    });
   });
 
   it('asks for nothing it was not given: no strictness without a pin, no exclusions without any', async () => {

@@ -9,6 +9,7 @@
  * prose and falls back to the original on any failure.
  */
 
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { compressLargeContext, type CompressFn, type CompressLargeContextResult } from "./compress.js";
 
 /** What a text is, for compression. `code` is never compressed. */
@@ -25,7 +26,7 @@ export const PROSE_EXTENSIONS: readonly string[] = Object.keys(PROSE_BY_EXT).map
 
 /** The kind a path's extension names — anything that is not a known prose extension is code. */
 export function proseKindOf(path: string): ProseKind {
-  const base = path.replace(/\\/g, "/").split("/").pop() ?? "";
+  const base = toPosixPath(path).split("/").pop() ?? "";
   const dot = base.lastIndexOf(".");
   const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
   return PROSE_BY_EXT[ext] ?? "code";

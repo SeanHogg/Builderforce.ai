@@ -355,6 +355,7 @@ export async function deleteProjectFact(
   tenantId: number,
   projectId: number,
   key: string,
+  options?: { inOwnerTransaction?: boolean },
 ): Promise<boolean> {
   const k = (key ?? '').trim().slice(0, 255);
   if (!k || !Number.isInteger(projectId) || projectId <= 0) return false;
@@ -363,6 +364,7 @@ export async function deleteProjectFact(
     .where(and(eq(projectFacts.tenantId, tenantId), eq(projectFacts.projectId, projectId), eq(projectFacts.key, k)))
     .returning({ id: projectFacts.id })
     .catch((err: unknown) => {
+      if (options?.inOwnerTransaction) throw err;
       // Returning `false` on a FAILED DELETE would tell the caller the belief is gone
       // when it is still stored and will be recalled again — the one outcome worse
       // than an error. So the rejection is reported as an error (not a warning) and
@@ -370,6 +372,6 @@ export async function deleteProjectFact(
       reportCaughtError(err, { source: 'project-facts', operation: 'delete-project-fact', level: 'error', context: { tenantId, projectId } });
       return [] as Array<{ id: string }>;
     });
-  if (removed.length > 0) await bumpProjectFactsVersion(env, tenantId, projectId);
+  if (removed.length > 0 && !options?.inOwnerTransaction) await bumpProjectFactsVersion(env, tenantId, projectId);
   return removed.length > 0;
 }

@@ -5,6 +5,7 @@ import { createPlatformPolicy } from './policy.js';
 import { createMemoryLocalFirstStore, newLocalRecord } from './store.js';
 import { createSyncCoordinator } from './sync.js';
 import type { EntityDestination } from './records.js';
+import { bindWorkForSync } from './workBinding.js';
 
 /** The in-process driver crosses the shared journal and coordinator, never the network. */
 function memoryDriver(host: NetworkDenialHost, injection: 'none' | 'attempt' | 'connection' = 'none'): NetworkDenialDriver {
@@ -21,7 +22,7 @@ function memoryDriver(host: NetworkDenialHost, injection: 'none' | 'attempt' | '
     async boot() {},
     async act() {
       const work = createLocalWork(store);
-      const project = await work.createProject({ name: 'Local project', deviceId, destination });
+      const project = await work.createProject({ name: 'Local project', deviceId });
       const ticket = await work.createTicket({ projectId: project.id, title: 'Local ticket', deviceId });
       const chat = newLocalRecord({ entityType: 'chat', id: crypto.randomUUID(), payload: { ticketId: ticket.id }, deviceId, destination });
       await store.transact(async (tx) => {
@@ -40,7 +41,7 @@ function memoryDriver(host: NetworkDenialHost, injection: 'none' | 'attempt' | '
       return store.read(async (tx) => {
         const ticket = await tx.get('ticket', identity.ticketId);
         const chat = await tx.get<{ ticketId: string }>('chat', identity.chatId);
-        const pending = await tx.pending(destination);
+        const pending = await tx.pending();
         return {
           ticketId: ticket?.id ?? '',
           chatId: chat?.payload.ticketId === ticket?.id ? chat?.id ?? '' : '',
@@ -52,6 +53,7 @@ function memoryDriver(host: NetworkDenialHost, injection: 'none' | 'attempt' | '
     async observed() { return { platformConnections, syncPushes }; },
     async grant() {
       policy.set({ synchronize: true });
+      await bindWorkForSync(store, deviceId, destination);
       const coordinator = createSyncCoordinator({
         policy,
         store,

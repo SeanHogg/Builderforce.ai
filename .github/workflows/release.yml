@@ -505,7 +505,9 @@ jobs:
 
       - name: Verify the extension activates in a real VS Code
         working-directory: clients/vscode
-        run: xvfb-run -a npm run test:integration
+        run: |
+          node esbuild.mjs --integration
+          xvfb-run -a node out-integration/runTests.cjs --vsix builderforce.vsix
 
       - uses: actions/upload-artifact@v4
         with:
@@ -513,6 +515,96 @@ jobs:
           path: clients/vscode/builderforce.vsix
           if-no-files-found: error
           retention-days: 7
+
+  package-rovr:
+    name: Package Rovr browser extension
+    runs-on: ubuntu-latest
+    needs: plan
+    if: ${{ needs.plan.outputs.extension == 'true' || needs.plan.outputs.frontend == 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: ./.github/actions/prepare-brain
+        with:
+          mode: restore
+      - name: Package Chrome extension
+        working-directory: clients/chrome
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rovr-zip
+          path: clients/chrome/dist/builderforce-rovr-*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  offline-work-acceptance:
+    name: Packaged offline work (denial and restart)
+    runs-on: ubuntu-latest
+    needs: [plan, package-extension, package-rovr, build-frontend]
+    # This verifies the denied phase on desktop and Rovr, and the complete scenario on Web.
+    # The release jobs can require G27 after all three also demonstrate the shared sync grant.
+    if: ${{ !cancelled() && needs.package-rovr.result == 'success' && (needs.package-extension.result == 'success' || needs.build-frontend.result == 'success') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: rovr-zip
+          path: acceptance/rovr
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.package-extension.result == 'success' }}
+        with:
+          name: builderforce-vsix
+          path: acceptance/vsix
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.build-frontend.result == 'success' }}
+        with:
+          name: frontend-output
+          path: frontend/.vercel/output/static
+      - name: Install browser test runtime
+        working-directory: qa-e2e
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Run packaged Rovr denial and restart
+        working-directory: qa-e2e
+        env:
+          BF_OFFLINE_ROVR_DIR: ${{ github.workspace }}/acceptance/rovr/extension
+        run: |
+          unzip ../acceptance/rovr/*.zip -d "$BF_OFFLINE_ROVR_DIR"
+          pnpm exec playwright test --config playwright.offline.config.ts rovr-offline-work.spec.ts
+      - name: Run packaged VSIX denial and restart in a network namespace
+        if: ${{ needs.package-extension.result == 'success' }}
+        run: |
+          pnpm --dir clients/vscode install --frozen-lockfile
+          (cd clients/vscode && node esbuild.mjs --integration)
+          bash .github/scripts/run-isolated-offline-vsix.sh acceptance/vsix/builderforce.vsix
+      - name: Run offline work and sync on the built Web artifact
+        if: ${{ needs.build-frontend.result == 'success' }}
+        env:
+          BF_OFFLINE_WEB_URL: http://127.0.0.1:8788
+        run: |
+          pnpm --dir frontend install --frozen-lockfile
+          (cd frontend && pnpm dlx wrangler@4.87.0 dev --local --no-bundle --port 8788) > "$RUNNER_TEMP/offline-wrangler.log" 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true' EXIT
+          if ! curl --silent --show-error --fail --retry 30 --retry-connrefused --retry-delay 2 "$BF_OFFLINE_WEB_URL/en/work/local" -o /dev/null; then
+            cat "$RUNNER_TEMP/offline-wrangler.log"
+            exit 1
+          fi
+          pnpm --dir qa-e2e exec playwright test --config playwright.offline.config.ts web-offline-work.spec.ts
 
   publish-extension:
     name: Publish VS Code extension

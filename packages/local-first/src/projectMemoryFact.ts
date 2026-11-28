@@ -2,8 +2,10 @@ import { stableEntityId } from './stableEntityId.js';
 import { destinationKey, type EntityDestination } from './records.js';
 import { newLocalRecord } from './store.js';
 import type { LocalFirstStore } from './storeContract.js';
+import { selectPendingOf } from './pendingQueries.js';
 
 export const PROJECT_MEMORY_FACT_KIND = 'project-memory-fact' as const;
+export const MAX_PROJECT_MEMORY_STATEMENT_CHARS = 16_000;
 
 export type ProjectMemoryFact = {
   readonly kind: typeof PROJECT_MEMORY_FACT_KIND;
@@ -16,7 +18,7 @@ export function projectMemoryFactId(destination: EntityDestination, key: string)
   return stableEntityId(JSON.stringify([PROJECT_MEMORY_FACT_KIND, destinationKey(destination), key]));
 }
 
-export function isProjectMemoryFactPayload(payload: unknown): boolean {
+function isProjectMemoryFactPayload(payload: unknown): boolean {
   return !!payload && typeof payload === 'object' && 'kind' in payload && payload.kind === PROJECT_MEMORY_FACT_KIND;
 }
 
@@ -26,7 +28,7 @@ export function readProjectMemoryFact(payload: unknown, deleted: boolean): Proje
   const { key, statement } = payload as Record<string, unknown>;
   if (typeof key !== 'string' || !key.trim() || key !== key.trim() || key.length > 255) return undefined;
   if (deleted) return { kind: PROJECT_MEMORY_FACT_KIND, key };
-  if (typeof statement !== 'string' || !statement.trim() || statement.length > 16_000) return undefined;
+  if (typeof statement !== 'string' || !statement.trim() || statement.length > MAX_PROJECT_MEMORY_STATEMENT_CHARS) return undefined;
   return { kind: PROJECT_MEMORY_FACT_KIND, key, statement: statement.trim() };
 }
 
@@ -54,9 +56,16 @@ export async function writeLocalProjectMemoryFacts(
       if (current && destinationKey(current.destination) !== destinationKey(destination)) throw new Error('destination_mismatch');
       if (deleting ? !current || current.deletedAt : current && !current.deletedAt && current.payload.statement === fact.statement) continue;
       const mapping = await tx.mapping(PROJECT_MEMORY_FACT_KIND, id, destination);
+      const writes = await selectPendingOf(tx, PROJECT_MEMORY_FACT_KIND, id, undefined, destination);
+      const previous = writes.at(-1);
       const version = Math.max(current?.version ?? 0, mapping?.serverVersion ?? 0) + 1;
       const record = newLocalRecord({ id, entityType: PROJECT_MEMORY_FACT_KIND, destination, deviceId, occurredAt, payload: fact });
-      await tx.put({ ...record, version, ...(deleting ? { deletedAt: occurredAt } : {}) });
+      const knownServerVersion = Math.max(current?.baseVersion ?? 0, mapping?.serverVersion ?? 0);
+      await tx.put({
+        ...record, version,
+        ...(knownServerVersion ? { baseVersion: knownServerVersion } : {}),
+        ...(deleting ? { deletedAt: occurredAt } : {}),
+      });
       await tx.append({
         idempotencyKey: `${PROJECT_MEMORY_FACT_KIND}:${id}:${version}`,
         entityType: PROJECT_MEMORY_FACT_KIND,
@@ -65,7 +74,7 @@ export async function writeLocalProjectMemoryFacts(
         schemaVersion: record.schemaVersion,
         occurredAt,
         ...(version > 1 ? { baseVersion: version - 1 } : {}),
-        dependsOn: [],
+        dependsOn: previous ? [previous.eventId] : [],
         destination,
         payload: fact,
       });

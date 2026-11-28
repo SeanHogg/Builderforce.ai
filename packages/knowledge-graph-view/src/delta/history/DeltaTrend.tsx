@@ -98,6 +98,9 @@ export function DeltaTrend({ items, labels, historyLabels, formatTime = defaultF
                 <figcaption style={chartHeading}>{historyLabels.blastTrend}</figcaption>
                 <svg role="img" aria-label={blastSummary} viewBox={`0 0 ${LINE_W} ${LINE_H}`} width="100%" style={{ display: 'block', maxWidth: LINE_W * 2, height: 'auto' }}>
                     <line x1={PAD} x2={LINE_W - PAD} y1={LINE_H - PAD} y2={LINE_H - PAD} stroke={cssVar('border')} strokeWidth={1} />
+                    {blast.shiftIndex !== undefined && (
+                        <line data-trend-shift x1={x(blast.shiftIndex)} x2={x(blast.shiftIndex)} y1={PAD} y2={LINE_H - PAD} stroke={cssVar('muted')} strokeDasharray="3 3" />
+                    )}
                     <path d={path} fill="none" stroke={cssVar('muted')} strokeWidth={1.5} strokeLinejoin="round" />
                     {runs.map((r, i) => (
                         <circle key={`${r.runId}:${r.repoKey}`} data-point={r.blastRadius.band} cx={x(i)} cy={y(r.blastRadius.score)} r={3.5} fill={BAND_TONE[r.blastRadius.band]} stroke={cssVar('bg')} strokeWidth={1}>
@@ -106,6 +109,10 @@ export function DeltaTrend({ items, labels, historyLabels, formatTime = defaultF
                     ))}
                 </svg>
                 <p style={{ ...TYPE.meta, margin: 0, overflowWrap: 'anywhere' }}>{blastSummary}</p>
+                {blast.learningBaseline && <p style={{ ...TYPE.meta, margin: 0 }}>{historyLabels.blastLearningBaseline}</p>}
+                {blast.shiftIndex !== undefined && (
+                    <p style={{ ...TYPE.meta, margin: 0 }}>{fillTemplate(historyLabels.blastShift, { time: times[blast.shiftIndex] })}</p>
+                )}
             </figure>
         </div>
     );

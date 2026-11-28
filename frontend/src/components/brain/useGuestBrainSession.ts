@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { routingModeForSelection, type ChatModelSelection } from '@seanhogg/builderforce-brain-embedded';
+import { newBrainRunRef } from '@builderforce/agent-run';
 import { useInferenceModeGate } from '@seanhogg/builderforce-brain-ui';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { useLatestRef } from '@/components/creation-canvas/hooks/useLatestRef';
@@ -34,6 +35,8 @@ import {
 
 /** How often the short-lived guest token is renewed (it expires after an hour). */
 const CREDENTIAL_REFRESH_MS = 45 * 60 * 1000;
+
+const prepareGuestRun = async () => ({ runId: newBrainRunRef() });
 
 export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPrompt?: string; inviteCode?: string | null }) {
   const t = useTranslations('guestBrain');
@@ -90,6 +93,7 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
   const activeChatId = inRoom ? GUEST_ROOM_CHAT_ID : chats.activeChatId;
   const conv = useBrainConversation({
     entryPoint: 'web',
+    prepareRun: prepareGuestRun,
     chatId: activeChatId,
     modality: 'llm',
     extraSystem: capabilityPrompt,

@@ -1,4 +1,25 @@
 {
+  "localWork": {
+    "heading": "Arbeit auf diesem Gerät",
+    "opening": "Lokale Arbeit wird geöffnet…",
+    "storageUnavailable": "Dieser Browser konnte den dauerhaften Speicher nicht öffnen.",
+    "writeFailed": "Die Änderung konnte nicht gespeichert werden. Versuchen Sie es erneut.",
+    "syncHeld": "Änderungen warten auf Synchronisierung. Versuchen Sie es erneut, sobald Sie verbunden sind.",
+    "projectName": "Projektname",
+    "createProject": "Projekt erstellen",
+    "project": "Projekt",
+    "ticketTitle": "Tickettitel",
+    "createTicket": "Ticket mit Chat erstellen",
+    "sync": "Arbeit und Chats dieses Geräts synchronisieren",
+    "signInToSync": "Zum Synchronisieren anmelden",
+    "chatUnavailable": "Chat-Zusammenfassungen benötigen ein Modell.",
+    "status": {
+      "pending": "Ausstehend",
+      "synced": "Synchronisiert",
+      "conflict": "Konflikt",
+      "dead-letter": "Synchronisierung abgelehnt"
+    }
+  },
   "projectType": {
     "movie": {
       "label": "Film oder Video",
@@ -41046,6 +41067,8 @@
       "blastSummary": "Letzter Auswirkungsradius-Wert {score} ({band}); Bereich {min} bis {max}",
       "cellTitle": "{dimension}: {verdict} ({time})",
       "pointTitle": "Auswirkungsradius-Wert {score}, {band} ({time})",
+      "blastLearningBaseline": "Der Referenzwert für den Auswirkungsradius wird ermittelt.",
+      "blastShift": "Der Auswirkungsradius hat seinen üblichen Bereich verlassen ({time}).",
       "tooFewRuns": "Der Verlauf erscheint ab zwei Läufen.",
       "empty": "Noch keine Lauf-Deltas. Nach jedem abgeschlossenen Agentenlauf wird eines erfasst.",
       "loading": "Lauf-Deltas werden geladen…",

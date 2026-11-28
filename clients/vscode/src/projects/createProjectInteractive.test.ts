@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { bindWorkForSync, createMemoryLocalFirstStore, UNBOUND_DESTINATION } from "@builderforce/local-first";
 
 const showInputBox = vi.fn();
 const showInformationMessage = vi.fn();
@@ -7,6 +8,7 @@ const executeCommand = vi.fn();
 const createProject = vi.fn();
 const handlePlanLimit = vi.fn(async (_message: string) => undefined);
 const setSelectedProject = vi.fn();
+const localBrainApplication = vi.fn();
 
 vi.mock("vscode", () => ({
   window: {
@@ -21,8 +23,9 @@ vi.mock("../bfApi", () => ({ createProject: (...a: unknown[]) => createProject(.
 vi.mock("../project/projectNames", () => ({ invalidateProjectNames: vi.fn() }));
 vi.mock("../project/projectState", () => ({ setSelectedProject: (...a: unknown[]) => setSelectedProject(...a) }));
 vi.mock("./planLimit", () => ({ handlePlanLimit: (message: string) => handlePlanLimit(message) }));
+vi.mock("../localFirst/localFirstStore", () => ({ localBrainApplication: () => localBrainApplication() }));
 
-import { createProjectInteractive } from "./createProjectInteractive";
+import { createLocalProjectInteractive, createProjectInteractive } from "./createProjectInteractive";
 
 const secrets = {};
 const context = { secrets } as never;
@@ -30,6 +33,26 @@ const context = { secrets } as never;
 beforeEach(() => vi.clearAllMocks());
 
 describe("createProjectInteractive", () => {
+  it("files a signed-out project locally and later binds its original client id", async () => {
+    const store = createMemoryLocalFirstStore();
+    const deviceId = "test-device";
+    localBrainApplication.mockReturnValue({ store, deviceId });
+    showInputBox.mockResolvedValue("  Offline project ");
+    await createLocalProjectInteractive(context);
+
+    const saved = (await store.export()).records[0]!;
+    expect(saved).toMatchObject({ entityType: "project", destination: UNBOUND_DESTINATION, payload: { name: "Offline project" } });
+    expect(createProject).not.toHaveBeenCalled();
+
+    const afterRestart = createMemoryLocalFirstStore(await store.export());
+    const destination = { kind: "bound", accountId: "account-1", tenantId: "1" } as const;
+    expect(await bindWorkForSync(afterRestart, deviceId, destination)).toBe(1);
+    await expect(afterRestart.read((tx) => tx.get("project", saved.id))).resolves.toMatchObject({ id: saved.id, destination });
+    await expect(afterRestart.read(async (tx) => (await tx.pending(destination)).filter((event) => event.entityType === "project"))).resolves.toEqual([
+      expect.objectContaining({ entityType: "project", clientEntityId: saved.id, operation: "import" }),
+    ]);
+  });
+
   it("creates with the modality, selects the project and says so", async () => {
     showInputBox.mockResolvedValue("  Demo ");
     createProject.mockResolvedValue({ id: 9, name: "Demo" });

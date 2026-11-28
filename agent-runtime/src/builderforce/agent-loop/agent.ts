@@ -72,6 +72,7 @@ export class Agent {
   private followUpQueue: AgentMessage[] = [];
   getApiKey?: (provider: string) => Promise<string | undefined> | string | undefined;
   sessionId?: string;
+  runId?: AgentLoopConfig["runId"];
   /** THE run's record (see {@link AgentLoopConfig.knowledge}); set by the host per run. */
   knowledge?: RunKnowledgeLog;
   /** The PreFetch port (see {@link AgentLoopConfig.prefetch}); set by the host per run. */
@@ -157,6 +158,7 @@ export class Agent {
     this._state.isStreaming = true;
     const config: AgentLoopConfig = {
       model: this._state.model,
+      runId: this.runId,
       convertToLlm: this.convertToLlm,
       transformContext: this.transformContext,
       getApiKey: this.getApiKey,

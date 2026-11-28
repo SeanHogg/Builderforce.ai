@@ -13,7 +13,7 @@
 
 /** Workspace-relative, forward slashes, no leading `./` and no trailing slash. */
 export function normalizeScopePath(path: string): string {
-  return path.trim().replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+  return normalizeRelPathKey(path);
 }
 
 /** Whether `path` falls inside one of `scope`'s entries. */

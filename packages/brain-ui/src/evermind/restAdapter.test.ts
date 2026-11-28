@@ -116,6 +116,24 @@ describe('createEvermindRestAdapter', () => {
     expect(calls[0].body).toEqual({ entries: [{ key: 'k1', text: 'one' }, { key: 'k2', text: 'two' }, { key: 'k3', text: 'three' }], persistProjectFacts: true });
     expect(compacted).toEqual({ files: [{ path: 'store', absorbedKeys: ['k1', 'k3'] }], version: 9 });
   });
+
+  it.each([undefined, 'outbox'] as const)('uses the host journal only after the API confirms %s delivery', async (projectFactDelivery) => {
+    const { calls, request } = recorder({
+      '/api/projects/3/evermind/extract-memories': { absorbed: ['k'], skipped: [], merged: 1, version: 9, projectFactDelivery },
+    });
+    let compacted: unknown;
+    const adapter = createEvermindRestAdapter({
+      request, projectId: 3,
+      pickMemory: async () => ({ path: 'store', fileName: 'Synapse', importId: 'picked', entries: [{ key: 'k', text: 'one', path: 'store/k.md' }] }),
+      compactMemory: async (req) => { compacted = req; return { compacted: 1, bytesSaved: 1 }; },
+    });
+    await adapter.importMemory!();
+    expect(calls[0].body).toEqual({ entries: [{ key: 'k', text: 'one' }], persistProjectFacts: true, syncProjectFacts: true });
+    expect(compacted).toEqual({
+      files: [{ path: 'store/k.md', absorbedKeys: ['k'] }], version: 9,
+      ...(projectFactDelivery ? { importId: 'picked' } : {}),
+    });
+  });
 });
 
 describe('groupAbsorbed', () => {

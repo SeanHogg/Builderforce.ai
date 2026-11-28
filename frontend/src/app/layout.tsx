@@ -253,8 +253,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {/* Chunk-load crashes self-heal (purge stale SW cache + reload onto
                 the current build) instead of hitting the generic crash page; any
                 non-chunk error re-throws up to ErrorBoundary above. */}
-            <ChunkErrorBoundary>
-              <LocalWorkShellBoundary local={children}>
+            <LocalWorkShellBoundary local={<ChunkErrorBoundary>{children}</ChunkErrorBoundary>}>
+              <ChunkErrorBoundary>
               <AuthProvider>
                 {/*
                   The third of the three anonymous recorders — next to the error
@@ -320,14 +320,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   </ToastProvider>
                 </ConfirmProvider>
               </AuthProvider>
+              </ChunkErrorBoundary>
               <GlobalErrorHandler />
               <QualityErrorReporter
                 apiKey={QUALITY_ERROR_KEY}
                 endpoint={QUALITY_INGEST_ENDPOINT}
                 environment={QUALITY_ENVIRONMENT}
               />
-              </LocalWorkShellBoundary>
-            </ChunkErrorBoundary>
+            </LocalWorkShellBoundary>
           </ErrorBoundary>
 
           <ChunkErrorRecovery />

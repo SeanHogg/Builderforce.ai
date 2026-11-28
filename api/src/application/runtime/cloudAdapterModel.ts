@@ -18,6 +18,7 @@ import { isModelRole, type AgentExecParams } from '@builderforce/agent-tools';
 import type { ModelFallbackSurface } from '@builderforce/agent-stall';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
+import { cloudRunId } from '../../domain/execution/cloudRunId';
 import type { ChatMessage, LlmProxyService } from '../llm/LlmProxyService';
 import { reasoningParamsForModel } from '../llm/reasoningCapability';
 import { catalogEntry } from '../llm/vendors/registry';
@@ -92,6 +93,7 @@ export function cloudModelPort(a: CloudModelPortArgs): CloudModelPort {
   let served: string | undefined;
   let pending: (() => Promise<string | undefined>) | undefined;
   const { run } = a;
+  const runId = cloudRunId(run.executionId);
 
   return {
     servedModel: () => served,
@@ -136,7 +138,7 @@ export function cloudModelPort(a: CloudModelPortArgs): CloudModelPort {
               }) ?? {}
             : {}),
           useCase: 'task_execution',
-          prompt_cache_key: `cloud:${run.executionId}`,
+          prompt_cache_key: runId,
         } as never,
         undefined,
         undefined,
@@ -146,7 +148,7 @@ export function cloudModelPort(a: CloudModelPortArgs): CloudModelPort {
       const record = async (): Promise<Awaited<ReturnType<typeof recordCloudLlmTurn>>> => {
         await a.cost.recordTurn(result);
         return recordCloudLlmTurn(result, {
-          env: a.env, db: a.db, tenantId: run.tenantId, cloudAgentRef: run.cloudAgentRef, executionId: run.meterExecutionId, taskId: run.taskId, projectId: run.projectId,
+          env: a.env, db: a.db, tenantId: run.tenantId, cloudAgentRef: run.cloudAgentRef, executionId: run.meterExecutionId, runId, taskId: run.taskId, projectId: run.projectId,
           requestedModel: a.pickedModel, fallbackModel: request.model,
           effectivePlan: a.routing.effectivePlan, premiumOverride: a.routing.premiumOverride,
           role,

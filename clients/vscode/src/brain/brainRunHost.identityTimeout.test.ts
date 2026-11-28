@@ -6,6 +6,8 @@
  * on the local path instead of hanging.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryLocalFirstStore, type EntityDestination } from "@builderforce/local-first";
+import { recordRunStarted } from "../run/runRecovery";
 
 const seen = vi.hoisted(() => ({ requests: [] as Array<Record<string, unknown>> }));
 
@@ -20,7 +22,7 @@ vi.mock("@seanhogg/builderforce-brain-embedded", async (importOriginal) => {
   };
 });
 
-const { resetBrainRunStore } = await import("@seanhogg/builderforce-brain-embedded");
+const { createLocalBrainPersistence, createLocalChatIdentity, getRunSnapshot, resetBrainRunStore } = await import("@seanhogg/builderforce-brain-embedded");
 const { fakeGateway } = await import("../../harness/fakeGateway");
 const { createBrainRunHost, CHAT_IDENTITY_TIMEOUT_MS } = await import("./brainRunHost");
 const { transientRunPersistence } = await import("../native/nativeRunStream");
@@ -43,7 +45,66 @@ function hostFor(chatIdentity: (chatId: number) => Promise<{ serverChatId: numbe
   } as never);
 }
 
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
 describe("the identity bind a run awaits before turn 1", () => {
+  it("keeps the live VS Code run key when its chat and execution receive server mappings", async () => {
+    const store = createMemoryLocalFirstStore();
+    const deviceId = "editor-identity-test";
+    const destination: EntityDestination = { kind: "bound", accountId: "owner", tenantId: "tenant" };
+    const persistence = createLocalBrainPersistence({ store, deviceId, summarizeUnavailable: "unavailable" });
+    const chat = await persistence.createChat({ title: "Offline run" });
+    const chatId = Number(chat.id);
+    const runId = crypto.randomUUID();
+    await recordRunStarted(store, { deviceId }, { runId, chatId: String(chatId), destination });
+
+    const gateway = fakeGateway([{ text: "Still the same run." }]);
+    const entered = deferred();
+    const finish = deferred();
+    const identity = createLocalChatIdentity({
+      store, deviceId, port: { destination: () => destination, allowed: () => true, createServerChat: async () => 991 },
+    });
+    const host = createBrainRunHost({
+      tools: async () => [],
+      workspaceRoot: () => "/workspace",
+      stream: async () => async (options, handlers) => {
+        entered.resolve();
+        await finish.promise;
+        return gateway.stream(options, handlers);
+      },
+      persistence,
+      evermind: () => undefined,
+      labels: { blockedByPolicy: (reason) => reason },
+    });
+    const started = host.start({ chatId, systemPrompt: "s", userTurn: "hello", autoApprove: true, evermind: false });
+    try {
+      await entered.promise;
+      expect(getRunSnapshot(chatId).running).toBe(true);
+      expect(await identity.bind(chatId)).toBe(991);
+      await store.transact(async (tx) => {
+        await tx.putMapping({ entityType: "execution", clientEntityId: runId, serverId: "992", serverVersion: 1, destination });
+      });
+      expect(getRunSnapshot(chatId).running).toBe(true);
+      expect(getRunSnapshot(991).running).toBe(false);
+      expect(getRunSnapshot(992).running).toBe(false);
+    } finally {
+      finish.resolve();
+      await started;
+    }
+
+    const restarted = createMemoryLocalFirstStore(await store.export());
+    const restartedIdentity = createLocalChatIdentity({
+      store: restarted, deviceId, port: { destination: () => destination, allowed: () => false, createServerChat: async () => null },
+    });
+    expect(await restartedIdentity.localIdFor(991)).toBe(chatId);
+    await expect(restarted.read((tx) => tx.mapping("execution", runId, destination))).resolves.toMatchObject({ clientEntityId: runId, serverId: "992" });
+    await expect(persistence.getMessages(chatId)).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ role: "assistant", content: "Still the same run." })]));
+  });
+
   it("names the bound server chat when the bind resolves in time", async () => {
     const host = hostFor(async () => ({ serverChatId: 991, clientChatId: "client-abc" }));
     await host.start({ chatId: 7201, systemPrompt: "s", userTurn: "hi", autoApprove: true, evermind: false });

@@ -5,6 +5,8 @@
  * marks the reported files dirty, the code index drops its warm snapshot. Pure: no host API.
  */
 
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+
 export interface WatchPort {
   /**
    * Call `onChange` with the absolute paths that changed under `root`, until the returned
@@ -20,7 +22,7 @@ export interface WatchPort {
 
 /** Whether `abs` is inside `<root>/.builderforce/` — the indexes' own generated files, whose writes are never a source change. */
 export function isIndexStatePath(root: string, abs: string): boolean {
-  const norm = (p: string): string => p.replace(/\\/g, "/").replace(/\/+$/, "");
+  const norm = (p: string): string => toPosixPath(p).replace(/\/+$/, "");
   const prefix = `${norm(root)}/.builderforce`;
   const target = norm(abs);
   const fold = (s: string): string => (/^[a-z]:/i.test(s) ? s.toLowerCase() : s);

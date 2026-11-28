@@ -1,6 +1,7 @@
 import { projectMemoryFactId, readProjectMemoryFact } from '@builderforce/local-first';
 import { stripReasoningScratchpad } from '@builderforce/agent-loop';
 import { parseSyncId } from '../../domain/sync/syncProtocol';
+import { hasMinRole, TenantRole } from '../../domain/shared/types';
 import type { Env } from '../../env';
 import type { Db, Tx } from '../../infrastructure/database/connection';
 import { drizzleLedger } from '../knowledge/knowledgeLedger';
@@ -12,6 +13,7 @@ import {
 } from '../sync/importers';
 import type { SyncMutationImporter } from '../sync/syncPorts';
 import { importedProjectMemoryKey, IMPORTED_PROJECT_MEMORY_SOURCE } from './importProjectMemoryFacts';
+import { projectMemoryOwnerId } from './projectMemoryFactProjection';
 
 /** Project memory writes and their outbox receipts commit on the same transaction. */
 export function projectMemoryFactImporter(tx: Tx, env: Env): SyncMutationImporter {
@@ -19,6 +21,7 @@ export function projectMemoryFactImporter(tx: Tx, env: Env): SyncMutationImporte
   return async (event, ctx, sync) => {
     const prelude = preludeRejection(event, ctx);
     if (prelude) return prelude;
+    if (!hasMinRole(ctx.auth.role, TenantRole.MANAGER)) return rejected('project_memory_manager_required');
     const projectId = ctx.destination.kind === 'bound' ? parseSyncId(ctx.destination.projectId) : null;
     if (projectId == null || ctx.destination.kind !== 'bound' || ctx.destination.accountId || ctx.destination.repository) {
       return rejected('project_destination_required');
@@ -42,7 +45,9 @@ export function projectMemoryFactImporter(tx: Tx, env: Env): SyncMutationImporte
         return conflict(mapping, 'entity_already_imported');
       }
     } else {
-      const gate = mutateGate(event, ctx, mapping, fact);
+      const intentionalRecreate = event.operation === 'update' && mapping?.deletedAt
+        && event.baseVersion === mapping.serverVersion;
+      const gate = intentionalRecreate ? null : mutateGate(event, ctx, mapping, fact);
       if (gate) return gate;
       if (mapping && !deleting && sameCanonical(mapping, fact)) return appliedExisting(mapping, fact);
     }
@@ -61,6 +66,6 @@ export function projectMemoryFactImporter(tx: Tx, env: Env): SyncMutationImporte
       if (result.factsWritten !== 1) return rejected('project_memory_fact_owned_elsewhere');
     }
     ctx.afterCommit(() => bumpKnowledgeVersion(env, tenantId, projectId));
-    return appliedNew(event.clientEntityId, (mapping?.serverVersion ?? 0) + 1, ctx.destinationKey, fact);
+    return appliedNew(projectMemoryOwnerId(projectId, key), (mapping?.serverVersion ?? 0) + 1, ctx.destinationKey, fact);
   };
 }

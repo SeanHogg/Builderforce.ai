@@ -5,7 +5,7 @@
  * size limit; WS6 owns the row and the fields it adds.
  */
 
-import type { RunRef } from "../contract.js";
+import type { RunRef } from "../runRef.js";
 
 /** The uniform outcome row (§8.2): ONE per run, every entry point, built by `telemetry/outcomeRow`
  *  when the run ends. `entryPoint` is a telemetry label — never a behaviour branch (§5 rule 3). */

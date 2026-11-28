@@ -80,7 +80,7 @@ export async function persistCloudRunDelta(db: Db, args: PersistCloudRunDeltaArg
     runId,
     repoKey,
     repository,
-    changeSetId: `cloud:${executionId}`,
+    changeSetId: runId,
     chatId: args.chatId ?? null,
     mode: args.mode ?? 'autonomous',
     delta,

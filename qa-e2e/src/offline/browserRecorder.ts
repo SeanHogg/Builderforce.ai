@@ -10,8 +10,9 @@ export function isPlatformHost(hostname: string): boolean {
 export function browserRecorderArgs(port: number): string[] {
   const mappings = PLATFORM_DOMAINS.map((host) => `MAP ${host} 127.0.0.1:${port}`);
   return [
-    `--host-resolver-rules=${mappings.join(',')},MAP *.builderforce.ai 127.0.0.1:${port}`,
+    `--host-resolver-rules=${mappings.join(',')},MAP *.builderforce.ai 127.0.0.1:${port},MAP * ~NOTFOUND,EXCLUDE localhost,EXCLUDE 127.0.0.1`,
     '--no-proxy-server',
+    '--disable-quic',
     '--disable-background-networking',
   ];
 }

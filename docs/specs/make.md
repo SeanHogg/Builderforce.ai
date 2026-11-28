@@ -1420,8 +1420,8 @@ This test is the gate for claiming offline in release notes.
 
 **Failure is recorded, never swallowed.** (built.) The L3 cache key includes the scope, and the result is cached in THE L3 result cache that the indexer's own L3 pass shares.
 
-**Remaining (verified 2026-11-17):**
-- L3 tier (`packages/agent-tools/src/delta/adapters/{l3Cache,sarifTools}.ts`, `VS/runDelta/l3*`): a tree-hash equality test, the `interrupted` label, checking the CodeQL flags against the docs, and a re-review.
+- The L3 tree-hash tests compare a clean tree with the reconstructed before side. Interrupted runs settle their pending analyzer state and use the translated `interrupted` label. CodeQL pins SARIF 2.1.0, uses installed query packs, and treats a failing invocation as failed even if it wrote a report. [CodeQL database create](https://docs.github.com/en/code-security/reference/code-scanning/codeql/codeql-cli-manual/database-create) · [CodeQL database analyze](https://docs.github.com/en/code-security/reference/code-scanning/codeql/codeql-cli-manual/database-analyze)
+- The independent review and a run with the installed CodeQL CLI remain open.
 
 ### §B8 Determinism rules — rule 6, the oracle test
 
@@ -1432,8 +1432,7 @@ For a fixture repo and random sequences of edits, renames and deletes (property-
 
 This test gates every workstream in Part B.
 
-**Remaining (verified 2026-11-17):**
-- Single-OS oracles exist (`MEM/knowledge/rules/factGraph.oracle.test.ts`, `VS/knowledge/factIndex.oracle.test.ts`). No CI job compares the dump across Windows (autocrlf) and Linux over 500 seeded sequences.
+- The Windows fixture passed 500 seeds on both the LF and CRLF variants. The reproducibility workflow compares the canonical fact stream hash, run-delta digest, and prediction across Linux and Windows. The first CI comparison remains open. [Reproducibility workflow](../../.github/workflows/run-delta-reproducibility.yml)
 
 ### §B9 Consolidation: one understanding
 
@@ -1447,9 +1446,9 @@ This test gates every workstream in Part B.
   B3 shape so a Worker-built graph and a VSIX-built graph differ only in the `extractor` tag.
   The VSIX stops importing repo-map's regex extract.
 
-**Remaining (verified 2026-11-17):**
-- Not started (WS5). `VS/codebaseScan.ts:262-270` still writes `scan.json` keyed by a whole-workspace `versionToken` (`:50`); the generated README (`:329`) still documents it.
-- repo-map `FileFacts` convergence not done; `kind: 'consolidation'` has no producer.
+The editor scanner uses the shared knowledge plan and matching fact-store generation for grounding. It retires the generated `scan.json` and caches a successful overview in SQLite by input digest. The workspace scan consumer tests passed with the existing contract.
+
+Worker repo-map `FileFacts` convergence and a producer for `kind: 'consolidation'` remain open.
 
 ### §B10 Who reads it
 
@@ -1462,8 +1461,7 @@ This test gates every workstream in Part B.
 
 ### §C1 / §C4 — contract size
 
-**Remaining (verified 2026-11-17):**
-- `RD/contract.ts` is 490 lines; split it (code-map cap ~400 lines).
+`RD/contract.ts` re-exports the analyzer, card, input, result, rule, and registry contracts from focused modules.
 
 ### §C5 Dimension: Security (WS8)
 
@@ -1471,7 +1469,7 @@ The security dimension's rules, registries, taint-lite, capability delta, osv/gi
 
 **Remaining (verified 2026-11-17):**
 - Close the WS8 fix round: 3 taint fixes, 5 config false positives, 7 cleanups, `tagStride`, the `unsafeRegex` adjacent-quantifier case, the CORS test; then an Opus re-review (security).
-- Done-check still unproven by a recorded run: a fixture that removes `requireAuth` from a route gives security `worse` with `guard-removed` and the route key in evidence.
+- The Part C fixture that removes `requireAuth` passed locally. It reports a `worse` security verdict with `guard-removed` and the route key in evidence.
 
 ### §C6–§C8 Performance, -ilities, quality (WS9)
 
@@ -1482,8 +1480,7 @@ Rules are on main (`RD/rules/{performance,ilities,quality}/`, `ioInLoop.ts`, `ap
 
 ### §C11 Presentation — telemetry
 
-**Remaining (verified 2026-11-17):**
-- `delta.card_opened` and `delta.finding_action` (§4 telemetry) are not emitted anywhere (`git grep` none); §10 "cards opened" and "Fix-with-agent clicks" cannot be measured without them.
+VS Code emits card-open and finding-action events. See §10 for ingestion and measurement status.
 
 ### §C13 Narrative (optional)
 
@@ -1539,8 +1536,7 @@ A heuristic score *s* becomes a calibrated probability: Platt scaling below 1,00
 
 Applied per repo and per metric in the trend view (C11.3): EWMA (λ = 0.2, `μ ± 3σ√(λ/(2 − λ))`), CUSUM (`k = 0.5σ`, `h = 5σ`), Bayesian online change-point detection (hazard 1/100). Each needs at least 20 runs of history and shows "learning baseline" before that. A signal is a trend annotation, with an optional notification. It is not a verdict.
 
-**Remaining (verified 2026-11-17):**
-- `RD/predict/spc.ts` is a library with no consumer; the trend view shows no annotations.
+The blast-radius series shows a learning baseline and annotates a shift when the series crosses its control limits. Per-metric series beyond blast radius remain open.
 
 ### §D8 Reliability growth: is the debt really going down?
 
@@ -1664,7 +1660,7 @@ This design closes three ROADMAP › Local-first entries. Sources: the [Web, Rov
   [R16].
 - There is no Rovr package job in CI [R17].
 
-(Re-checked 2026-11-18: all still true. The self-check, `clients/vscode/src/networkDenialSelfCheck.ts:35-36`, now probes the sync push URL as well as `example.com`; it is still not a command. The web boot module `frontend/src/lib/localFirst/workManagementBoot.ts` exists but only tests import it.)
+The shared driver scenario and loopback recorder can run against packaged clients. The Web local-work route uses the real IndexedDB repository and an explicit sync grant. Packaged Rovr passed the offline restart and injected service-worker request cases locally. The CI job exercises built artifacts. Rovr still needs canonical batch sync, VSIX still needs a packaged grant-and-replay check, and the job is not yet a release dependency.
 
 #### End state
 
@@ -1817,9 +1813,9 @@ P0 blocks the requested offline contract or trustworthy synchronization. P1 is r
 
 **Remaining (verified 2026-11-18):**
 - **G02.** The host `fetch` gate (`clients/vscode/src/platformPolicy.ts:79`, `classifyPlatformRequest`) and the webview realm's `fetch` + `WebSocket` gate (`clients/vscode/webview/src/platformPolicy.ts`, installed at `webview/src/main.tsx:35`, tested in `webview/src/platformPolicy.test.ts:65-136`) are built, and Web (`frontend/src/components/PlatformPolicyBoot.tsx`) and Rovr (`clients/chrome/src/background/serviceWorker.ts`, `clients/chrome/src/platform/guardedFetch.ts`) compose their policies. Still unclassified: `vscode` request APIs, child-process network, and the native meeting panel's own socket (`clients/vscode/src/meetings.ts:233` opens `new WebSocket(CFG.wsUrl)` in a separate webview without the gate; today it is reached only after the gated host `bfApi.joinMeeting` call, `meetings.ts:83`). Classify each or log it.
-- **G04.** Stable client ids, mappings and the typed id rule shipped (`packages/local-first/src/entityId.ts`, [Typed entity ids](./platform.md#design--typed-entity-ids)). Open only for chats across devices: `isOwnRecord` (`packages/local-first/src/journalRules.ts:64`) filters other devices' records and `openableLocalChat` (`clients/vscode/src/sessionChats.ts:49`) does not pull the transcript. ROADMAP "VS Code chat history doesn't follow the person" (blocked on an operator decision).
-- **G05.** Local repositories and the VSIX tree (`builderforce.localWork`, `clients/vscode/package.json:103`) exist, but three local ticket writers remain: `frontend/src/lib/localFirst/workManagement.ts` (320 lines), `packages/local-first/src/localWork.ts` (156), `clients/vscode/src/localTicketRepository.ts` (232). ROADMAP "Three local ticket writers".
-- **G20.** `clients/vscode/src/cognition.ts:13` still recalls/remembers through `bfApi` (`recallProjectFacts`, `rememberProjectFact`); `brain-embedded/src/evermindMemory.ts:178,185` binds recall and answer to `/api/projects/:id/evermind/recall` and `/answer`.
+- **G04.** Stable client ids, mappings and the typed id rule shipped (`packages/local-first/src/entityId.ts`, [Typed entity ids](./platform.md#design--typed-entity-ids)). A live Brain host regression verifies that the runtime key survives binding. Cross-device chats still depend on the decision in ROADMAP "VS Code chat history doesn't follow the person".
+- **G05.** The VSIX local-work tree, the Web local-work route, and local domain tools use the shared project and ticket repository. The signed-out VSIX project and later binding check passed locally. Rovr's legacy task sync path still needs migration.
+- **G20.** VSIX uses versioned local fact, Evermind head, model-selection, and Insights snapshots. Offline edits and deletions survive restart, and learning uses a durable receipt per completed run and policy. Web and Rovr integration, canonical batch conflict handling, and Brain's direct Evermind answer hooks remain open.
 - **G27.** See [Local-first closure §3](#3-g27-one-scenario-three-packaged-drivers-the-network-denied-at-the-os) above.
 
 ### Shared offline memory scope — still open
@@ -1869,8 +1865,9 @@ kept behind sync and explicit connected features.
 - M01, M02 and M06 are built and archived (builderforce-memory `packages/memory/src/storage/{types,idbAdapter,nodeFileAdapter,fileTransaction,syncJournal}.ts`; `storage/factRetention.ts` evicts synced records only and purges TTL expiries through `deleteWithTombstone`).
 - Partial: M03 (`memory/types.ts` `MemoryScope`, `storage/ScopedFactRepository.ts`), M04 (tombstones and the sync journal in `storage/factMutations.ts`; fact operations do not yet join the product's `/api/sync/v1` protocol), M05 (compare-and-set with `STORAGE_CONFLICT`, `ScopedFactRepository.ts:187-201`; no cross-context invalidation), M09.
 - M08 partial. The memory package's session asset policy resolves installed tokenizer files and checkpoints, and refuses downloads without the host's grant. Host adoption and policy coverage for remote inference and embeddings remain open.
-- Open: M07 (`cache/SemanticCache.ts` L1 is still an in-process vector list with an injected remote L2), M10 (the package still carries its own `agent/SSMAgent.ts` and `bridges/*`), M11.
-- Product bindings still server-bound: `clients/vscode/src/cognition.ts:13`, `brain-embedded/src/evermindMemory.ts:178,185`. Acceptance 5–7 have no product-level test.
+- M07 and M11 partial. The memory package supports a version-scoped IndexedDB L1, a permission check on remote cache operations, and bypasses for tool requests and caller-marked mutations. Production callers still need to adopt those options.
+- M10 remains open. The memory package can gate inference bridges and teachers, and it still includes its legacy agent and bridges.
+- VS Code fact recall uses local snapshots when disconnected. Brain's direct Evermind answer integration and product-level acceptance 5–7 remain open.
 
 ### API chatter inventory — still open
 
@@ -1895,8 +1892,8 @@ Evidence: [activation timers](../../clients/vscode/src/extension.ts), [attention
 6. **Remove residual chatter and ship with evidence.** Eliminate redundant pollers/refreshes in default mode; add sync operations UI, export/recovery, data retention, and request budgets. Reuse existing domain and outbox tests while adding failure-injection coverage.
 
 **Remaining (verified 2026-11-18):**
-- The cadences are still the 2026-10-18 ones: attention 10 s / 60 s / 5 min (`clients/vscode/src/attention.ts:178-182`); the 15-minute connection beat and assigned-task poll (`clients/vscode/src/extension.ts:807-816`). With the platform denied they are refused at the host fetch gate rather than not scheduled, and assignments are not part of delta sync.
-- No request budget is enforced anywhere (no `requestBudget` in `clients/vscode/src`, `packages/local-first/src`).
+- VS Code starts the attention, connection, and assignment timers only while signed in with connected features allowed. The timers stop when that grant is revoked. Requests share an in-flight limit and a minimum gap per operation. Assignments still need delta sync.
+- Cross-client budgets for attempted requests, bytes, retries, and server writes need agreed limits and measurements.
 - Sync operations UI shipped (`clients/vscode/src/sync/syncSummary.ts`); data retention for the server journal shipped (`api/src/application/maintenance/sweptTables.ts:602-607`).
 
 ### Proposed target contracts (reference)
@@ -2006,8 +2003,8 @@ Suggested connected sync cadence: a configurable coarse interval plus run-comple
 
 **Remaining (verified 2026-11-18):**
 - Unit and in-process acceptance layers exist per host (`clients/vscode/src/deniedNetworkAcceptance.test.ts` (mocks `vscode`), `clients/chrome/src/platform/deniedNetworkAcceptance.test.ts`, `frontend/src/lib/localFirst/deniedNetworkAcceptance.test.ts`, `packages/local-first/src/networkDenialScenario.ts`), plus the separate packaged-VSIX harness `qa-e2e/tests/vsix-offline-acceptance.spec.ts`, which no CI job runs.
-- None of the gates above runs against a packaged artifact in CI; that is the G27 work in [Local-first closure §3](#3-g27-one-scenario-three-packaged-drivers-the-network-denied-at-the-os).
-- No request-budget measurement exists (last gate).
+- The packaged offline-work CI job covers part of G27. Its first full run, the remaining packaged grant-and-replay phases, and the publication and deployment dependencies remain open. [Local-first closure §3](#3-g27-one-scenario-three-packaged-drivers-the-network-denied-at-the-os)
+- The host has local request accounting and background scheduling limits. The four production measurement scenarios in the last gate still need evidence.
 
 ---
 

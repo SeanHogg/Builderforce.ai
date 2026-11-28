@@ -16,6 +16,7 @@
  */
 
 import { MID_TURN_META_KEY } from '@builderforce/agent-loop';
+import type { RunRef } from '@builderforce/agent-run';
 import { AUTHORED_BY_META_KEY } from './directedMessage';
 import type { BrainMessage } from './types';
 
@@ -25,6 +26,8 @@ export interface RunLineage {
   rootChatId: number;
   /** The run key of the run that spawned this one (the root chat id for a top-level owner). */
   ownerKey: number;
+  /** The spawning execution's id, kept separate from its reusable cell key. */
+  ownerRunId?: RunRef;
   /** The owner's display name, as the chat shows it. */
   ownerName: string;
   /** Short handle the owner and the person address this child by (`a1`, `a2`, …). */

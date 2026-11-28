@@ -4,7 +4,8 @@
  * clock: the same summaries always give the same model.
  */
 
-import { HEADLINE_ORDER, type DimensionId, type Verdict } from '@builderforce/run-delta/contract';
+import { BLAST_RADIUS_STEP, HEADLINE_ORDER, type DimensionId, type Verdict } from '@builderforce/run-delta/contract';
+import { detectTrendShift, SPC_MIN_HISTORY } from '@builderforce/run-delta/predict';
 import type { RunDeltaSummary } from '@builderforce/run-delta';
 
 /** The trend shows at most this many runs, the most recent ones. */
@@ -58,7 +59,31 @@ export interface DeltaTrendModel {
     /** `cells[d][r]`: dimension `d`'s verdict in run `r`, or null when that run does not report it. */
     cells: Array<Array<Verdict | null>>;
     counts: { worse: number; better: number };
-    blast: { min: number; max: number; latest: RunDeltaSummary | undefined };
+    blast: { min: number; max: number; latest: RunDeltaSummary | undefined; learningBaseline: boolean; shiftIndex?: number };
+}
+
+function blastShift(scores: readonly number[]): number | undefined {
+    if (scores.length <= SPC_MIN_HISTORY || scores.some((value) => !Number.isFinite(value))) return undefined;
+    const baseline = scores.slice(0, SPC_MIN_HISTORY);
+    const mean = baseline.reduce((sum, value) => sum + value, 0) / baseline.length;
+    const variance = baseline.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (baseline.length - 1);
+    // A flat history still has the resolution of a quantized blast radius.
+    const sigma = Math.max(BLAST_RADIUS_STEP, Math.sqrt(variance));
+    const centered = scores.map((value) => value - mean);
+    const { signal } = detectTrendShift({ values: centered, sigma });
+    const alarm = signal?.kind === 'cusum'
+        ? signal.alarmIndex
+        : signal?.kind === 'change-point' && signal.probability >= 0.5 ? signal.index : undefined;
+    if (alarm !== undefined && alarm >= SPC_MIN_HISTORY) return alarm;
+
+    const lambda = 0.2;
+    const limit = 3 * sigma * Math.sqrt(lambda / (2 - lambda));
+    let ewma = 0;
+    for (let i = SPC_MIN_HISTORY; i < centered.length; i++) {
+        ewma = lambda * centered[i]! + (1 - lambda) * ewma;
+        if (Math.abs(ewma) > limit) return i;
+    }
+    return undefined;
 }
 
 export function trendModel(items: readonly RunDeltaSummary[], maxRuns: number = TREND_MAX_RUNS): DeltaTrendModel {
@@ -66,11 +91,18 @@ export function trendModel(items: readonly RunDeltaSummary[], maxRuns: number = 
     const dimensions = [...new Set(runs.flatMap((r) => Object.keys(r.verdicts) as DimensionId[]))].sort();
     const cells = dimensions.map((d) => runs.map((r) => r.verdicts[d] ?? null));
     const scores = runs.map((r) => r.blastRadius.score);
+    const shiftIndex = blastShift(scores);
     return {
         runs,
         dimensions,
         cells,
         counts: { worse: runs.filter((r) => r.headline === 'worse').length, better: runs.filter((r) => r.headline === 'better').length },
-        blast: { min: scores.length ? Math.min(...scores) : 0, max: scores.length ? Math.max(...scores) : 0, latest: runs[runs.length - 1] },
+        blast: {
+            min: scores.length ? Math.min(...scores) : 0,
+            max: scores.length ? Math.max(...scores) : 0,
+            latest: runs[runs.length - 1],
+            learningBaseline: scores.length < SPC_MIN_HISTORY,
+            ...(shiftIndex !== undefined ? { shiftIndex } : {}),
+        },
     };
 }

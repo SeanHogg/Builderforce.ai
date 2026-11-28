@@ -16,6 +16,9 @@ export interface RunDeltaHistoryLabels {
     /** The verdict matrix: one row per dimension, one column per run. */
     verdictTrend: string;
     blastTrend: string;
+    blastLearningBaseline: string;
+    /** `{time}`: the run at which the blast radius signaled a shift. */
+    blastShift: string;
     /** `{runs}`, `{worse}`, `{better}`: the matrix's accessible summary. */
     trendSummary: string;
     /** `{score}`, `{band}`, `{min}`, `{max}`: the blast-radius line's accessible summary. */
@@ -46,6 +49,8 @@ export const DEFAULT_RUN_DELTA_HISTORY_LABELS: RunDeltaHistoryLabels = {
     trendHeading: 'Trend',
     verdictTrend: 'Verdict by dimension, oldest run first',
     blastTrend: 'Blast radius score per run',
+    blastLearningBaseline: 'Learning the blast radius baseline.',
+    blastShift: 'Blast radius changed beyond its usual range ({time}).',
     trendSummary: '{runs} runs: {worse} worse, {better} better',
     blastSummary: 'Latest blast radius score {score} ({band}); range {min} to {max}',
     cellTitle: '{dimension}: {verdict} ({time})',

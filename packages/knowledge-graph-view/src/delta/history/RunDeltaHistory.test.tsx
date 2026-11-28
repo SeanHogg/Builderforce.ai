@@ -125,6 +125,22 @@ describe('DeltaHistoryList', () => {
 });
 
 describe('DeltaTrend', () => {
+    it('shows a learning baseline on short history and annotates a measured blast-radius shift', () => {
+        const scores = Array.from({ length: 24 }, (_, i) => i < 20 ? 3 + i % 2 / 10 : 8);
+        const history = scores.map((score, i) => summary({
+            runId: `r${i}`,
+            computedAt: new Date(Date.UTC(2026, 10, i + 1)).toISOString(),
+            blastRadius: { score, band: 'low' },
+        }));
+        const view = render(<DeltaTrend items={history.slice(0, 19)} labels={L} historyLabels={H} formatTime={time} />);
+        expect(view.getByText(H.blastLearningBaseline)).toBeTruthy();
+        expect(view.container.querySelector('[data-trend-shift]')).toBeNull();
+        view.rerender(<DeltaTrend items={history} labels={L} historyLabels={H} formatTime={time} />);
+        expect(view.container.querySelector('[data-trend-shift]')).toBeTruthy();
+        expect(view.getByText('Blast radius changed beyond its usual range (t(2026-11-21)).')).toBeTruthy();
+        expect(trendModel(history).runs.at(-1)?.headline).toBe('same');
+    });
+
     it('draws one named, shaped cell per reported verdict and a blast point per run', () => {
         const { container, getByRole } = render(<DeltaTrend items={RUNS} labels={L} historyLabels={H} formatTime={time} />);
         expect(getByRole('img', { name: '3 runs: 1 worse, 1 better' })).toBeTruthy();

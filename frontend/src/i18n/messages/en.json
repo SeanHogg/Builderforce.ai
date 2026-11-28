@@ -1,4 +1,25 @@
 {
+  "localWork": {
+    "heading": "Work on this device",
+    "opening": "Opening local work…",
+    "storageUnavailable": "This browser could not open durable storage.",
+    "writeFailed": "The change could not be saved. Please try again.",
+    "syncHeld": "Changes are still queued. Try syncing again when connected.",
+    "projectName": "Project name",
+    "createProject": "Create project",
+    "project": "Project",
+    "ticketTitle": "Ticket title",
+    "createTicket": "Create ticket with chat",
+    "sync": "Sync this device’s work and chats",
+    "signInToSync": "Sign in to sync",
+    "chatUnavailable": "Chat summaries require a model.",
+    "status": {
+      "pending": "Pending",
+      "synced": "Synced",
+      "conflict": "Conflict",
+      "dead-letter": "Sync rejected"
+    }
+  },
   "projectType": {
     "movie": {
       "label": "Movie or video",
@@ -40117,6 +40138,8 @@
       "blastSummary": "Latest blast radius score {score} ({band}); range {min} to {max}",
       "cellTitle": "{dimension}: {verdict} ({time})",
       "pointTitle": "Blast radius score {score}, {band} ({time})",
+      "blastLearningBaseline": "Learning the blast radius baseline.",
+      "blastShift": "Blast radius changed beyond its usual range ({time}).",
       "tooFewRuns": "The trend appears after two runs.",
       "empty": "No run deltas yet. One is recorded each time an agent run finishes.",
       "loading": "Loading run deltas…",

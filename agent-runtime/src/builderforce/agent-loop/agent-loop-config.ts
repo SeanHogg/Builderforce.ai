@@ -5,6 +5,7 @@
  */
 
 import type { PolicyGate, RunKnowledgeLog } from "@builderforce/agent-tools";
+import type { RunRef } from "@builderforce/agent-run";
 import type { PrefetchPort } from "@builderforce/prefetch";
 import type { AgentMessage } from "../model/agent-types.js";
 import type { Message, Model } from "../model/types.js";
@@ -12,6 +13,8 @@ import type { RunGovernance } from "./run-governance.js";
 
 export interface AgentLoopConfig {
   model: Model;
+  /** Host execution referenced by its lifecycle and memory ledger. */
+  runId?: RunRef;
   /** The bound session was started as a sub-agent. */
   subagent?: boolean;
   /**

@@ -15,6 +15,9 @@ import {
 import { getSelectedProject, onProjectChange } from "../project/projectState";
 import { NOT_SIGNED_IN } from "@seanhogg/builderforce-brain-embedded";
 import { messageOf } from "../shared/messageOf";
+import { projectSnapshotNetworkAllowed, projectSnapshotScope } from "../bfApi/projectSnapshotScope";
+import { platformPolicy } from "../platform/platformPolicy";
+import { platformHealth } from "../bfApi/platformHealth";
 
 /** One row in the Insights tree. */
 interface InsightRow {
@@ -51,6 +54,8 @@ export class InsightsController implements vscode.Disposable {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
   private snapshot: BuilderInsightsSnapshot | undefined;
+  private storage: Awaited<ReturnType<typeof projectSnapshotScope>>;
+  private starting = false;
   private signedIn = false;
   private viewVisible = false;
   private mode: InsightsMode = "off";
@@ -70,6 +75,8 @@ export class InsightsController implements vscode.Disposable {
       onProjectChange(() => void this.start()),
       // Leaving the window closes the stream; coming back reopens it (or refetches).
       vscode.window.onDidChangeWindowState(() => this.reconcile(false)),
+      { dispose: platformPolicy().subscribe(() => this.reconcile(false)) },
+      { dispose: platformHealth.subscribe(() => this.reconcile(false)) },
     ];
     void this.start();
   }
@@ -98,22 +105,38 @@ export class InsightsController implements vscode.Disposable {
   async start(): Promise<void> {
     if (this.disposed) return;
     this.stop();
+    const generation = this.generation;
+    this.starting = true;
     this.mode = "off";
-    this.signedIn = !!(await this.ctx.secrets.get(SECRET_KEY));
-    if (this.disposed) return;
+    const signedIn = !!(await this.ctx.secrets.get(SECRET_KEY));
+    if (this.disposed || generation !== this.generation) return;
+    this.signedIn = signedIn;
     if (!this.signedIn) {
+      this.starting = false;
       this.showSignedOut();
       return;
     }
+    const scope = await projectSnapshotScope(this.ctx.secrets, this.projectId ?? 0);
+    if (this.disposed || generation !== this.generation) return;
+    if (this.storage?.key !== scope?.key) {
+      this.snapshot = undefined;
+      this.statusBar.hide();
+      this.treeProvider.setSnapshot(undefined, true);
+    }
+    this.storage = scope;
+    const cached = scope && await scope.store.read<BuilderInsightsSnapshot>(scope.key, "insights").catch(() => undefined);
+    if (this.disposed || generation !== this.generation) return;
+    if (cached) this.applySnapshot(cached);
+    this.starting = false;
     this.reconcile(true);
   }
 
   /** Bring the transport in line with who is looking. `fresh` skips the min-gap and
    *  error waits (sign-in, project switch). */
   private reconcile(fresh: boolean): void {
-    if (this.disposed) return;
+    if (this.disposed || this.starting) return;
     const { focused, active } = vscode.window.state;
-    const next = insightsMode({ signedIn: this.signedIn, attended: focused && active, viewVisible: this.viewVisible });
+    const next = insightsMode({ signedIn: this.signedIn && projectSnapshotNetworkAllowed(), attended: focused && active, viewVisible: this.viewVisible });
     const running = !!this.controller || !!this.timer;
     if (!fresh && next === this.mode && (running || next === "off")) return;
 
@@ -134,7 +157,7 @@ export class InsightsController implements vscode.Disposable {
     try {
       await streamBuilderInsights(
         this.ctx.secrets,
-        (s) => this.applySnapshot(s),
+        (s) => { if (!controller.signal.aborted) this.applyRemoteSnapshot(s); },
         controller.signal,
         this.projectId,
       );
@@ -155,7 +178,7 @@ export class InsightsController implements vscode.Disposable {
     try {
       const s = await getBuilderInsights(this.ctx.secrets, this.projectId);
       if (this.disposed || gen !== this.generation) return;
-      this.applySnapshot(s);
+      this.applyRemoteSnapshot(s);
       this.schedule(INSIGHTS_CADENCE.POLL_MS, () => void this.pollOnce());
     } catch (err) {
       if (this.disposed || gen !== this.generation) return;
@@ -203,9 +226,11 @@ export class InsightsController implements vscode.Disposable {
       await this.start();
       return;
     }
+    if (!projectSnapshotNetworkAllowed()) return;
+    const generation = this.generation;
     try {
       const s = await getBuilderInsights(this.ctx.secrets, this.projectId);
-      this.applySnapshot(s);
+      if (generation === this.generation) this.applyRemoteSnapshot(s);
     } catch {
       /* keep last-known; the transport will recover */
     }
@@ -214,7 +239,18 @@ export class InsightsController implements vscode.Disposable {
   private showSignedOut(): void {
     this.statusBar.hide();
     this.snapshot = undefined;
+    this.storage = undefined;
     this.treeProvider.setSnapshot(undefined, false);
+  }
+
+  private applyRemoteSnapshot(snapshot: BuilderInsightsSnapshot): void {
+    const scope = this.storage;
+    this.applySnapshot(snapshot);
+    if (scope) {
+      void scope.store.update<BuilderInsightsSnapshot>(scope.key, "insights", (previous) =>
+        previous && JSON.stringify(previous) === JSON.stringify(snapshot) ? previous : snapshot,
+      ).catch(() => {});
+    }
   }
 
   private applySnapshot(s: BuilderInsightsSnapshot): void {

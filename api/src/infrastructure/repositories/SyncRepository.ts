@@ -34,7 +34,7 @@ import { createSyncPullStore } from './SyncPullRepository';
 export type SyncImportersFor = (tx: Tx) => SyncNamedImporters;
 
 /** The sync stores bound to one transaction. Writes exist only here. */
-function storeSetFor(tx: Tx): SyncStoreSet {
+export function storeSetFor(tx: Tx): SyncStoreSet {
   return {
     findEvent: (tenantId, deviceId, eventId) => findEvent(tx, tenantId, deviceId, eventId),
     acceptedEventIds: (tenantId, eventIds) => acceptedEventIds(tx, tenantId, eventIds),

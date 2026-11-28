@@ -1,2 +1,4 @@
-/** Directories only this host's own tooling creates (the verifier's scratch tree): skipped by the definition index and the codebase scan alike, on top of the shared `WORKSPACE_SKIP_DIRS`. */
-export const HOST_EXTRA_SKIP_DIRS: ReadonlySet<string> = new Set(["bf-verify-fdc"]);
+import { WORKSPACE_SKIP_DIRS } from "@seanhogg/builderforce-code/walk";
+
+/** Common walk exclusions plus the editor verifier's scratch tree. */
+export const EDITOR_WORKSPACE_SKIP_DIRS: ReadonlySet<string> = new Set([...WORKSPACE_SKIP_DIRS, "bf-verify-fdc"]);

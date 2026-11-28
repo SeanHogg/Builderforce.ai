@@ -1,4 +1,25 @@
 {
+  "localWork": {
+    "heading": "Travail sur cet appareil",
+    "opening": "Ouverture du travail local…",
+    "storageUnavailable": "Ce navigateur n’a pas pu ouvrir le stockage persistant.",
+    "writeFailed": "La modification n’a pas pu être enregistrée. Réessayez.",
+    "syncHeld": "Les modifications sont en attente. Relancez la synchronisation une fois connecté.",
+    "projectName": "Nom du projet",
+    "createProject": "Créer un projet",
+    "project": "Projet",
+    "ticketTitle": "Titre du ticket",
+    "createTicket": "Créer un ticket avec une conversation",
+    "sync": "Synchroniser le travail et les conversations de cet appareil",
+    "signInToSync": "Se connecter pour synchroniser",
+    "chatUnavailable": "Les résumés de conversation nécessitent un modèle.",
+    "status": {
+      "pending": "En attente",
+      "synced": "Synchronisé",
+      "conflict": "Conflit",
+      "dead-letter": "Synchronisation refusée"
+    }
+  },
   "projectType": {
     "movie": {
       "label": "Film ou vidéo",
@@ -41046,6 +41067,8 @@
       "blastSummary": "Dernier score du rayon d'impact {score} ({band}) ; plage de {min} à {max}",
       "cellTitle": "{dimension} : {verdict} ({time})",
       "pointTitle": "Score du rayon d'impact {score}, {band} ({time})",
+      "blastLearningBaseline": "Calcul de la référence pour le rayon d’impact.",
+      "blastShift": "Le rayon d’impact est sorti de sa plage habituelle ({time}).",
       "tooFewRuns": "La tendance s'affiche à partir de deux exécutions.",
       "empty": "Aucun écart d'exécution pour l'instant. Un écart est enregistré à la fin de chaque exécution d'agent.",
       "loading": "Chargement des écarts d'exécution…",

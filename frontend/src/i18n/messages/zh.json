@@ -1,4 +1,25 @@
 {
+  "localWork": {
+    "heading": "此设备上的工作",
+    "opening": "正在打开本地工作…",
+    "storageUnavailable": "此浏览器无法打开持久存储。",
+    "writeFailed": "无法保存更改，请重试。",
+    "syncHeld": "更改仍在排队，联网后请重试同步。",
+    "projectName": "项目名称",
+    "createProject": "创建项目",
+    "project": "项目",
+    "ticketTitle": "工单标题",
+    "createTicket": "创建工单和聊天",
+    "sync": "同步此设备上的工作和聊天",
+    "signInToSync": "登录后同步",
+    "chatUnavailable": "聊天摘要需要模型。",
+    "status": {
+      "pending": "待同步",
+      "synced": "已同步",
+      "conflict": "冲突",
+      "dead-letter": "同步被拒绝"
+    }
+  },
   "projectType": {
     "movie": {
       "label": "电影或视频",
@@ -41051,6 +41072,8 @@
       "blastSummary": "最新影响范围得分 {score}（{band}）；范围 {min} 至 {max}",
       "cellTitle": "{dimension}：{verdict}（{time}）",
       "pointTitle": "影响范围得分 {score}，{band}（{time}）",
+      "blastLearningBaseline": "正在建立影响范围的基线。",
+      "blastShift": "影响范围超出了通常的区间（{time}）。",
       "tooFewRuns": "有两次运行后才会显示趋势。",
       "empty": "还没有运行变化。每次智能体运行结束时都会记录一条。",
       "loading": "正在加载运行变化…",

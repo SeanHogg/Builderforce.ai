@@ -9,9 +9,11 @@
  * The engine re-exports the public names so every existing importer keeps working.
  */
 import { splitVendorReasoning, type ChoiceMessageLike } from '@builderforce/agent-loop';
+import type { RunRef } from '@builderforce/agent-run';
 import type { ModelRole } from '@builderforce/agent-tools';
 import type { Env } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
+import { cloudRunId } from '../../../domain/execution/cloudRunId';
 import { isPremiumModelSelection, llmProxyForPlan } from '../../llm/LlmProxyService';
 import { logTrace } from '../../llm/traceLogger';
 import { clampTokenCount, normalizeByoProvider, recordUsageRow } from '../../llm/usageLedger';
@@ -28,6 +30,8 @@ export async function recordCloudUsage(
   db: Db,
   args: {
     tenantId: number; cloudAgentRef?: string; executionId: number; taskId: number;
+    /** Child execution identity when metering is attributed to the owner. */
+    runId?: RunRef;
     projectId?: number | null; model: string; inputTokens: number; outputTokens: number;
     /** Provider-reported prompt-cache tiers (subsets of `inputTokens`). Dropping them
      *  priced every cloud turn as fully uncached — the 0.1× read / 1.25× write
@@ -74,7 +78,7 @@ export async function recordCloudUsage(
     model:      args.model,
     usage,
     metadata:   {
-      engine: 'cloud', executionId: args.executionId, taskId: args.taskId, projectId: args.projectId ?? null, phase: args.phase ?? null,
+      engine: 'cloud', runId: args.runId ?? cloudRunId(args.executionId), executionId: args.executionId, taskId: args.taskId, projectId: args.projectId ?? null, phase: args.phase ?? null,
       ...(args.context ? { [CONTEXT_CATEGORIES_KEY]: args.context } : {}),
     },
     turnIndex:        args.turnIndex ?? null,
@@ -118,6 +122,7 @@ type CloudLlmTurn =
 interface CloudLlmTurnCtx {
   env: Env; db: Db;
   tenantId: number; cloudAgentRef?: string; executionId: number;
+  runId?: RunRef;
   taskId: number; projectId?: number | null;
   /** The run's seed/pin, for the coding-degraded comparison (NOT the resolved model). */
   requestedModel?: string;
@@ -162,6 +167,7 @@ export async function recordCloudLlmTurn(
   opts: { tGen0: number; step?: number; notify: boolean },
 ): Promise<CloudLlmTurn> {
   const evtBase = { tenantId: rc.tenantId, cloudAgentRef: rc.cloudAgentRef, executionId: rc.executionId };
+  const runId = rc.runId ?? cloudRunId(rc.executionId);
   const resolvedModel = result.resolvedModel ?? rc.fallbackModel ?? 'default';
   /**
    * The run's OWN `llm_traces` row (0949).
@@ -189,6 +195,7 @@ export async function recordCloudLlmTurn(
       streamed: false,
       useCase: 'task_execution',
       callerMetadata: {
+        runId,
         taskId: rc.taskId,
         ...(rc.projectId != null ? { projectId: rc.projectId } : {}),
         ...(rc.cloudAgentRef ? { cloudAgentRef: rc.cloudAgentRef } : {}),
@@ -200,7 +207,7 @@ export async function recordCloudLlmTurn(
   };
   if (result.usage) {
     await recordCloudUsage(rc.env, rc.db, {
-      ...evtBase, taskId: rc.taskId, projectId: rc.projectId, model: resolvedModel,
+      ...evtBase, runId, taskId: rc.taskId, projectId: rc.projectId, model: resolvedModel,
       ...(rc.role ? { role: rc.role } : {}),
       ...(rc.phase ? { phase: rc.phase } : {}),
       ...(rc.effectivePlan ? { effectivePlan: rc.effectivePlan, premiumOverride: rc.premiumOverride ?? false } : {}),

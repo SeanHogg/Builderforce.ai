@@ -35,6 +35,7 @@ import type { EntryPoint } from "@builderforce/learned-routing";
 import type { ShipPolicy } from "@builderforce/run-guards";
 import type { DeliveryLedger, PlatformTools } from "./surface.js";
 import type { RunEvent } from "./runEvents.js";
+import type { RunRef } from "./runRef.js";
 import type { RunState } from "./runStateTypes.js";
 import type { ModelTransport, RunMessage, RunPart } from "./contractModel.js";
 
@@ -42,6 +43,7 @@ import type { ModelTransport, RunMessage, RunPart } from "./contractModel.js";
 export * from "./runEvents.js";
 export * from "./runStateTypes.js";
 export * from "./contractModel.js";
+export { newBrainRunRef, type RunRef } from "./runRef.js";
 
 // The reused types, re-exported so one import gives a consumer the whole contract.
 export type { CapabilityProvider, PolicyGate, RunKnowledgeState } from "@builderforce/agent-tools";
@@ -64,9 +66,6 @@ export interface RunAttachment {
   /** The size in bytes, when the surface knows it. */
   bytes?: number;
 }
-
-/** Opaque, host-issued run identity. Reuse it across steps, model usage, outcomes and deltas. */
-export type RunRef = string;
 
 export interface RunTask {
   runId?: RunRef;

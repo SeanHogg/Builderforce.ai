@@ -181,6 +181,7 @@ describe('SARIF tools (Semgrep, CodeQL)', () => {
     const files: Record<string, string> = {};
     const seen: string[][] = [];
     let built = false;
+    let analysisExitCode = 0;
     const exec: AnalyzerExec = {
       ...fakeExec(() => ({}), files),
       mtime: async (p) => (p.endsWith('codeql-database.yml') && built ? 1 : undefined),
@@ -189,7 +190,7 @@ describe('SARIF tools (Semgrep, CodeQL)', () => {
         if (argv.includes('--version')) return { started: true, exitCode: 0, stdout: 'CodeQL command-line toolchain release 2.19.0.', stderr: '' };
         if (argv[1] === 'database' && argv[2] === 'create') { built = true; return { started: true, exitCode: 0, stdout: '', stderr: '' }; }
         files['scratch/codeql.sarif'] = JSON.stringify(log).replaceAll('C:/tmp/src/', 'C:/repo/');
-        return { started: true, exitCode: 0, stdout: '', stderr: '' };
+        return { started: true, exitCode: analysisExitCode, stdout: '', stderr: '' };
       },
     };
     const s = side({ codeql: { create: { dbDir: 'C:/repo/.builderforce/cache/run-delta-analyzers/codeql-k', language: 'javascript-typescript' } } });
@@ -203,10 +204,12 @@ describe('SARIF tools (Semgrep, CodeQL)', () => {
     ]);
     expect(seen.find((a) => a[2] === 'analyze')).toEqual([
       '/usr/bin/codeql', 'database', 'analyze', 'C:/repo/.builderforce/cache/run-delta-analyzers/codeql-k',
-      '--format=sarif-latest', '--output=/tmp/scratch/codeql.sarif', '--no-download',
+      '--format=sarifv2.1.0', '--output=/tmp/scratch/codeql.sarif', '--no-download',
     ]);
     seen.length = 0;
-    await codeqlAnalyzer.run(s, exec); // the same tree: the database is reused
+    analysisExitCode = 1;
+    // A failing invocation may leave a report behind. That report is not a measurement.
+    expect(await codeqlAnalyzer.run(s, exec)).toMatchObject({ status: 'failed', reason: 'exit-failed', findings: [] });
     expect(seen.some((a) => a[2] === 'create')).toBe(false);
   });
 

@@ -41,6 +41,7 @@ import {
   subscribeRunStore,
   type BrainRunOutcome,
 } from "@seanhogg/builderforce-brain-embedded";
+import { newBrainRunRef } from "@builderforce/agent-run";
 import type { ToolDef } from "../tools/fileTools";
 import type { ShipPolicy } from "@builderforce/run-guards";
 import { approvalRequestFor, argsRecord, createNativeRunTool, nativeNeedsConfirm, nativeToolSpecs, toolLabel } from "../native/nativeRunTool";
@@ -173,7 +174,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
    * ONE run entry for every run: a chat's turn, a sub-agent (its key is its own, its
    * chat is its owner's), and an idle owner woken by a child's report.
    */
-  const run = async (p: RunSpec, runId?: string): Promise<void> => {
+  const run = async (p: RunSpec, runId = newBrainRunRef()): Promise<void> => {
     if (disposed) return;
     const key = p.chatId;
     watches.watch(key);

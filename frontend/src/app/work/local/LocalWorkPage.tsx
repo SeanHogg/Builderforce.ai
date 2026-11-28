@@ -2,10 +2,13 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import type { LocalWorkManagementBoot } from '@/lib/localFirst/workManagementBoot';
+import { LOCAL_WORK_ROUTE } from '@/lib/localFirst/localWorkRoute';
 import {
   canSyncDeviceWork,
   createDeviceTicketWithChat,
+  hasDeviceWorkAccount,
   readDeviceWork,
   syncDeviceWork,
 } from '@/lib/localFirst/localWorkSurface';
@@ -24,6 +27,7 @@ export function LocalWorkPage() {
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState(false);
   const [syncAllowed, setSyncAllowed] = useState(false);
+  const [hasAccount, setHasAccount] = useState(false);
   const [syncHeld, setSyncHeld] = useState(false);
 
   useEffect(() => {
@@ -34,6 +38,7 @@ export function LocalWorkPage() {
     const refresh = () => {
       const seq = ++reading;
       setSyncAllowed(canSyncDeviceWork());
+      setHasAccount(hasDeviceWorkAccount());
       if (!handle?.store || !handle.work) return;
       const { store, work, deviceId } = handle;
       void readDeviceWork({ store, work, deviceId }).then((next) => {
@@ -116,18 +121,17 @@ export function LocalWorkPage() {
             </form>
           )}
           <ul className="grid gap-2">
-            {view.tickets.filter(({ ticket }) => ticket.payload.projectId === selected?.id).map(({ ticket, status }) => {
-              const presented = status === 'local' || status === 'syncing' ? 'pending' : status;
-              return (
+            {view.tickets.filter(({ ticket }) => ticket.payload.projectId === selected?.id).map(({ ticket, status }) => (
                 <li key={ticket.id} data-testid="local-ticket" data-ticket-id={ticket.id} data-chat-id={ticket.payload.chatClientId}
-                  data-sync-status={presented} className="flex items-center justify-between gap-3 rounded border border-[var(--border)] px-3 py-2">
-                  <span>{ticket.payload.title}</span><span>{t(`status.${presented}`)}</span>
+                  data-sync-status={status} className="flex items-center justify-between gap-3 rounded border border-[var(--border)] px-3 py-2">
+                  <span>{ticket.payload.title}</span><span>{t(`status.${status}`)}</span>
                 </li>
-              );
-            })}
+            ))}
           </ul>
           {syncAllowed && <button data-testid="local-work-sync" type="button" onClick={synchronize} disabled={working}
             className={`${buttonClass} self-start`}>{t('sync')}</button>}
+          {!hasAccount && <Link href={`/login?next=${encodeURIComponent(LOCAL_WORK_ROUTE)}`} prefetch={false}
+            className="self-start underline">{t('signInToSync')}</Link>}
         </>
       )}
     </main>

@@ -70,12 +70,6 @@ export function askedModelOf(requested: string | undefined, trace: readonly Brai
 /** A turn that reported its own cost as exactly 0 (served on this device - `servedOnDevice`). */
 const reportedFree = (e: BrainTraceEvent): boolean => (e.args as { costMc?: unknown } | null | undefined)?.costMc === 0;
 
-/** A chat may run in multiple processes. Generate its execution id independently of the chat id and clock. */
-export function newBrainRunRef(): import('@builderforce/agent-run').RunRef {
-  const suffix = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  return `ide:${suffix}`;
-}
-
 /** The outcome key used by legacy callers that supply no execution reference. */
 export function runOutcomeId(chatId: number, startedAtMs: number): string {
   return `ide:${chatId}:${startedAtMs}`;

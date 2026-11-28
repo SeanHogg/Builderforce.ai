@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createLocalWork } from './localWork.js';
+import { chatTicketLinkId } from './chatTicketLink.js';
 import type { EntityDestination } from './records.js';
-import { createMemoryLocalFirstStore } from './store.js';
+import { createMemoryLocalFirstStore, newLocalRecord } from './store.js';
 
 const DEVICE = 'device-1';
 const AT = '2026-10-19T00:00:00.000Z';
@@ -90,13 +91,13 @@ describe('local work', () => {
     expect(ticket.destination).toEqual(destination);
 
     const snapshot = await store.export();
-    // A dependency on a pending event is stored as that event's wire id.
+    // The repository names the pending project by its stable journal key.
     const projectEvent = snapshot.events.find((event) => event.clientEntityId === 'project-1');
     const ticketEvent = snapshot.events.find((event) => event.clientEntityId === 'ticket-1');
     expect(ticketEvent).toEqual(expect.objectContaining({
       entityType: 'ticket',
       operation: 'create',
-      dependsOn: [projectEvent?.eventId],
+      dependsOn: [projectEvent?.idempotencyKey],
     }));
     expect(snapshot.records.filter((record) => record.entityType === 'ticket')).toHaveLength(1);
   });
@@ -123,5 +124,22 @@ describe('local work', () => {
     const after = await store.export();
     expect(after.records.some((record) => record.id === 'ticket-missing')).toBe(false);
     expect(after.events.some((event) => event.clientEntityId === 'ticket-missing')).toBe(false);
+  });
+
+  it('records the chat link and ticket tier for a ticket created through the domain-tool adapter', async () => {
+    const store = createMemoryLocalFirstStore();
+    const work = createLocalWork(store);
+    const project = await work.createProject({ name: 'Offline', deviceId: DEVICE });
+    const chat = newLocalRecord({ id: crypto.randomUUID(), entityType: 'chat', payload: {}, deviceId: DEVICE, occurredAt: AT });
+    await store.transact((tx) => tx.put(chat));
+
+    const ticket = await work.createTicket({
+      projectId: project.id, title: 'Plan repairs', taskType: 'epic', chatClientId: chat.id, deviceId: DEVICE,
+    });
+    expect(ticket.payload).toMatchObject({ taskType: 'epic', chatClientId: chat.id });
+    const restarted = createMemoryLocalFirstStore(await store.export());
+    await expect(restarted.read((tx) => tx.get('chat-ticket-link', chatTicketLinkId(chat.id, ticket.id)))).resolves.toMatchObject({
+      payload: { chatClientId: chat.id, ticketClientId: ticket.id, linkType: 'created' },
+    });
   });
 });

@@ -105,18 +105,16 @@ const NO_BUILD: ReadonlySet<string> = new Set(['javascript-typescript', 'javascr
 /**
  * `codeql database create <database> --language=<lang> --source-root=<dir> --build-mode=<mode> --overwrite` — every
  * option as the CodeQL CLI manual spells it (`-l, --language`, `-s, --source-root`, `--build-mode`, `--[no-]overwrite`).
- * Extraction is local: nothing is downloaded.
+ * The explicit language avoids remote language detection. Compiled-language autobuild may run the repository's build.
  */
 export const codeqlCreateArgv = (program: string, dbDir: string, language: string, sourceRoot: string): string[] =>
   [program, 'database', 'create', dbDir, `--language=${language}`, `--source-root=${sourceRoot}`, `--build-mode=${NO_BUILD.has(language) ? 'none' : 'autobuild'}`, '--overwrite'];
 
 /**
- * `codeql database analyze <database> --format=sarif-latest --output=<file> --no-download` — OFFLINE: `--[no-]download`
- * ("download any missing queries before analyzing") is off, so only the query packs already in this machine's package
- * cache are used; with none, the analysis fails and is reported `failed`.
+ * Pin the SARIF schema read by the importer and use query packs already installed on this machine.
  */
 export const codeqlAnalyzeArgv = (program: string, db: string, out: string): string[] =>
-  [program, 'database', 'analyze', db, '--format=sarif-latest', `--output=${out}`, '--no-download'];
+  [program, 'database', 'analyze', db, '--format=sarifv2.1.0', `--output=${out}`, '--no-download'];
 
 /** CodeQL analyses a DATABASE of one tree state: it measures a side only when the host names that side's database. */
 export const codeqlAnalyzer: DeltaAnalyzer = {
@@ -143,7 +141,7 @@ export const codeqlAnalyzer: DeltaAnalyzer = {
       const out = `${scratch.path}/codeql.sarif`;
       const r = await exec.run(codeqlAnalyzeArgv(tool.argv0, db!, out),
         { cwd: exec.neutralCwd(), timeoutMs: ANALYZER_TIMEOUT_MS, ...(signal ? { signal } : {}) });
-      if (!r.started || cutShort(r)) return failed(CODEQL_TOOL, r.started ? runFailure(r) : 'exit-failed', tool.version);
+      if (!r.started || cutShort(r) || r.exitCode !== 0) return failed(CODEQL_TOOL, r.started ? runFailure(r) : 'exit-failed', tool.version);
       const text = await exec.readText(out);
       let log: unknown;
       try { log = text ? JSON.parse(text) : undefined; } catch { log = undefined; }

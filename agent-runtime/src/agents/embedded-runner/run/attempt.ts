@@ -795,6 +795,7 @@ export async function runEmbeddedAttempt(
       // THE run's record (`run-knowledge-registry.ts`): this loop feeds it and restates
       // it before every turn, and the knowledge loop writes the run's note and code map
       // from the same recorder. Keyed by run, so a retry attempt continues one record.
+      activeSession.agent.runId = params.runId;
       activeSession.agent.knowledge = claimRunKnowledge(params.runId, params.prompt);
       activeSession.agent.subagent = Boolean(params.spawnedBy) || isSubagentSessionKey(params.sessionKey);
       // The deterministic-first PreFetch gate (`onprem-prefetch-port.ts`): the SAME shared

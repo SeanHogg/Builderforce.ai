@@ -107,16 +107,43 @@ const jsoncParserEsmResolve = {
   },
 };
 
+// Resolve the published memory MCP SDK's package-version lookup before its import.meta.url
+// becomes out/extension.js. The relative lookup would otherwise leave the installed VSIX.
+const memoryMcpPackageVersion = {
+  name: "memory-mcp-package-version",
+  setup(build) {
+    build.onLoad({ filter: /[\\/]transports[\\/](sdk|version)\.js$/ }, (args) => {
+      const normalized = args.path.replaceAll("\\", "/");
+      if (!/\/@seanhogg\/builderforce-memory-mcp\/dist\/transports\/(sdk|version)\.js$/.test(normalized)) return;
+      const source = fs.readFileSync(args.path, "utf8");
+      if (!source.includes("../../package.json")) return;
+      const packageFile = path.resolve(path.dirname(args.path), "../../package.json");
+      const { name, version } = JSON.parse(fs.readFileSync(packageFile, "utf8"));
+      if (name !== "@seanhogg/builderforce-memory-mcp" || typeof version !== "string" || !version) {
+        throw new Error(`[esbuild] Missing memory MCP version in ${packageFile}`);
+      }
+      const contents = source.replace(/\brequire\(["']\.\.\/\.\.\/package\.json["']\)\.version\b/g, JSON.stringify(version));
+      if (contents.includes("../../package.json")) {
+        throw new Error(`[esbuild] Unrecognized memory MCP package lookup in ${args.path}`);
+      }
+      return { contents, loader: "js", resolveDir: path.dirname(args.path) };
+    });
+  },
+};
+
 /**
  * Post-build guard: a bundle containing an unbundled UMD factory (`define(["require","exports","./x"]`
  * or `require("./impl/…")`) loads fine in the build but throws `Cannot find module` in the host.
- * Cheap string search over every extension/worker bundle; fails the build naming the file.
+ * The same applies to metadata lookups that leave the package from the out/ directory.
  */
-function assertNoUmdRelativeRequires(files) {
+function assertBundledRuntimePaths(files) {
   const patterns = [/define\(\["require",\s*"exports",\s*"\.\//, /require\("\.\/impl\//];
   for (const file of files) {
     if (!fs.existsSync(file)) continue;
     const text = fs.readFileSync(file, "utf8");
+    if (/["']\.\.\/\.\.\/package\.json["']/.test(text)) {
+      throw new Error(`[esbuild] ${file} contains a runtime package-version lookup outside the bundle`);
+    }
     const hit = patterns.find((p) => p.test(text));
     if (hit) throw new Error(`[esbuild] ${file} contains an unbundled UMD module (${hit}) that requires relative files at runtime and would throw "Cannot find module" on load. A dependency resolved its UMD \`main\` build: alias it to its ESM build (see jsoncParserEsmResolve).`);
   }
@@ -188,7 +215,7 @@ const options = integration
       external: ["vscode", "react", "react-dom"],
       alias: sharedPackageAliases,
       nodePaths: peerNodePaths,
-      plugins: [agentToolsTsResolve, pinnedMemoryResolve, jsoncParserEsmResolve],
+      plugins: [agentToolsTsResolve, pinnedMemoryResolve, jsoncParserEsmResolve, memoryMcpPackageVersion],
       ...importMetaUrlShim,
       define: { ...importMetaUrlShim.define, ...buildIdentity.define },
       sourcemap: true,
@@ -204,7 +231,7 @@ const options = integration
       external: ["vscode"],
       alias: sharedPackageAliases,
       nodePaths: peerNodePaths,
-      plugins: [agentToolsTsResolve, pinnedMemoryResolve, jsoncParserEsmResolve],
+      plugins: [agentToolsTsResolve, pinnedMemoryResolve, jsoncParserEsmResolve, memoryMcpPackageVersion],
       ...importMetaUrlShim,
       define: { ...importMetaUrlShim.define, ...buildIdentity.define },
       sourcemap: !production,
@@ -271,7 +298,7 @@ function traceRecorderBuild(outdir = "out") {
     external: ["vitest", "vite", "vitest/*", "vite/*"],
     alias: sharedPackageAliases,
     nodePaths: peerNodePaths,
-    plugins: [agentToolsTsResolve, pinnedMemoryResolve],
+    plugins: [agentToolsTsResolve, pinnedMemoryResolve, memoryMcpPackageVersion],
     banner: { js: `import { createRequire as __bfCreateRequire } from "node:module"; const require = __bfCreateRequire(import.meta.url);` },
     logLevel: "warning",
   };
@@ -401,7 +428,7 @@ async function treeSitterManifest(codePackage) {
     format: "esm",
     platform: "node",
     target: "node20",
-    plugins: [agentToolsTsResolve, pinnedMemoryResolve],
+    plugins: [agentToolsTsResolve, pinnedMemoryResolve, memoryMcpPackageVersion],
     logLevel: "silent",
   });
   return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);
@@ -491,7 +518,7 @@ if (traceOnlyDir !== undefined) {
     traceRecorder ? esbuild.build(traceRecorder) : null,
   ]);
   if (!harness && !integration) {
-    assertNoUmdRelativeRequires([
+    assertBundledRuntimePaths([
       "out/extension.js",
       ...["bfiHostWorker", "knowledgeExtractWorker", "runDeltaWorker", "runOutcomeWorker", "knowledgeL3Worker", "knowledgeGraphWorker"].map((n) => `out/${n}.js`),
     ]);

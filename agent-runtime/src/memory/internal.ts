@@ -3,6 +3,8 @@ import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
+import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
+import { walkWorkspace } from "@builderforce/agent-tools/workspace";
 import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { resolveAgentRuntimeDir, resolveWorkspaceFilePath } from "../agents/workspace.js";
 import { runTasksWithConcurrency } from "../utils/run-with-concurrency.js";
@@ -113,25 +115,15 @@ export function isMemoryPath(relPath: string): boolean {
   );
 }
 
-async function walkDir(dir: string, files: string[]) {
-  const entries = await fs.readdir(dir, { withFileTypes: true });
-  for (const entry of entries) {
-    const full = path.join(dir, entry.name);
-    if (entry.isSymbolicLink()) {
-      continue;
-    }
-    if (entry.isDirectory()) {
-      await walkDir(full, files);
-      continue;
-    }
-    if (!entry.isFile()) {
-      continue;
-    }
-    if (!entry.name.endsWith(".md")) {
-      continue;
-    }
-    files.push(full);
-  }
+async function walkMarkdownDirectory(dir: string, files: string[]) {
+  const found = await walkWorkspace(nodeWorkspaceFs(dir), {
+    start: "",
+    unbounded: true,
+    // Each configured memory directory is its own corpus, including its hidden folders.
+    dirFilter: () => true,
+    fileFilter: (rel) => rel.endsWith(".md"),
+  });
+  for (const rel of found.paths) files.push(path.join(dir, rel));
 }
 
 export async function listMemoryFiles(
@@ -164,7 +156,7 @@ export async function listMemoryFiles(
     try {
       const dirStat = await fs.lstat(dir);
       if (!dirStat.isSymbolicLink() && dirStat.isDirectory()) {
-        await walkDir(dir, result);
+        await walkMarkdownDirectory(dir, result);
       }
     } catch {}
   }
@@ -178,7 +170,7 @@ export async function listMemoryFiles(
           continue;
         }
         if (stat.isDirectory()) {
-          await walkDir(inputPath, result);
+          await walkMarkdownDirectory(inputPath, result);
           continue;
         }
         if (stat.isFile() && inputPath.endsWith(".md")) {

@@ -56,7 +56,7 @@ export async function factViewer(env: Env, actor: FactDeleteActor): Promise<Fact
 }
 
 export async function deleteKnowledgeFact(
-  deps: { env: Env; db: Db; tenantId: number; projectId: number; store: KnowledgeStorePort },
+  deps: { env: Env; db: Db; tenantId: number; projectId: number; store: KnowledgeStorePort; inOwnerTransaction?: boolean },
   actor: FactDeleteActor,
   key: string,
 ): Promise<FactDeleteResult> {
@@ -69,8 +69,10 @@ export async function deleteKnowledgeFact(
   }
   // Relations first: a fact gone with its edges left behind would draw them dangling.
   const relationsRemoved = await deps.store.deleteRelationsOf(factRef(k));
-  const removed = await deleteProjectFact(deps.env, deps.db, deps.tenantId, deps.projectId, k);
+  const removed = deps.inOwnerTransaction
+    ? await deleteProjectFact(deps.env, deps.db, deps.tenantId, deps.projectId, k, { inOwnerTransaction: true })
+    : await deleteProjectFact(deps.env, deps.db, deps.tenantId, deps.projectId, k);
   // deleteProjectFact bumps on a removal; relations removed without a fact still need one.
-  if (!removed && relationsRemoved > 0) await bumpKnowledgeVersion(deps.env, deps.tenantId, deps.projectId);
+  if (!removed && relationsRemoved > 0 && !deps.inOwnerTransaction) await bumpKnowledgeVersion(deps.env, deps.tenantId, deps.projectId);
   return { ok: true, removed, relationsRemoved };
 }

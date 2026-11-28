@@ -13,6 +13,7 @@
  */
 
 import { execFile, spawn } from "node:child_process";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { churnCapWarning, type HistoryCommit, type HistoryPort } from "./knowledge/historyPort.js";
 
 const MAX_BUFFER = 256 * 1024 * 1024;
@@ -110,7 +111,7 @@ export function parseRecentCommits(log: string): RecentCommit[] {
       commits.push(current);
       continue;
     }
-    current?.paths.push(line.replace(/\\/g, "/"));
+    current?.paths.push(toPosixPath(line));
   }
   return commits;
 }

@@ -27,6 +27,9 @@ import { recallProjectFacts } from '../../application/llm/projectFactsRecall';
 import { knowledgeWritePortsFor } from '../../application/knowledge/knowledgeWritePorts';
 import { writeKnowledge } from '../../application/knowledge/writeKnowledge';
 import { deleteKnowledgeFact } from '../../application/knowledge/deleteKnowledgeFact';
+import { isImportedProjectMemoryKey, mutateProjectMemoryFact } from '../../application/memory/projectMemoryFactProjection';
+import { IMPORTED_PROJECT_MEMORY_SOURCE } from '../../application/memory/importProjectMemoryFacts';
+import { MAX_PROJECT_MEMORY_STATEMENT_CHARS } from '@builderforce/local-first';
 import { chatAnswerOrigin, parseAnswerChatId, resolveAnswerChat } from '../../application/llm/memoryAnswerChat';
 import { cloudExecutionIdFromRequest } from '../../application/llm/cloudByoPolicy';
 import { resolveMemoryAnswer, cacheProjectAnswer } from '../../application/llm/projectMemory';
@@ -118,6 +121,9 @@ async function rememberCore(env: Env, db: Db, tenantId: number, projectId: numbe
   const key = typeof body.key === 'string' ? body.key : '';
   const content = typeof body.content === 'string' ? body.content : '';
   if (!key.trim() || !content.trim()) return json({ error: 'key and content are required' }, 400);
+  if (isImportedProjectMemoryKey(key) && content.trim().length > MAX_PROJECT_MEMORY_STATEMENT_CHARS) {
+    return json({ error: `project memory facts are limited to ${MAX_PROJECT_MEMORY_STATEMENT_CHARS} characters` }, 400);
+  }
   const gate = await gateChat(db, tenantId, userId, body.chatId, () => json({ ok: false, key: key.trim(), reason: 'memory-off' }));
   if (gate.kind === 'refused') return gate.response;
   const fileAnchors = parseFactFileAnchors(body.fileAnchors);
@@ -127,11 +133,20 @@ async function rememberCore(env: Env, db: Db, tenantId: number, projectId: numbe
   const origin = await serverOrigin(db, tenantId, userId, gate);
   // Through the ONE knowledge writer (PRD 38 §4.2), with this route's long-standing fact
   // semantics: server-side provenance and the single-subject anchor correction.
-  const ports = knowledgeWritePortsFor(env, db, tenantId, projectId);
-  const written = await writeKnowledge(
-    { env, db, tenantId, projectId, store: ports.store, blobs: ports.extracted, userId, legacyFact: { originExecutionId, origin, retireByAnchor: true } },
-    { facts: [{ key, content, source: typeof body.source === 'string' ? body.source : 'agent', fileAnchors: fileAnchors ?? [] }] },
-  );
+  const written = await mutateProjectMemoryFact({ db, env, tenantId, projectId, key, actorId: userId }, async (handle, inMemoryTransaction) => {
+    const ports = knowledgeWritePortsFor(env, handle, tenantId, projectId);
+    const importedSource = inMemoryTransaction && (await ports.store.factSources([key.trim()])).get(key.trim()) === IMPORTED_PROJECT_MEMORY_SOURCE;
+    const source = importedSource ? IMPORTED_PROJECT_MEMORY_SOURCE : typeof body.source === 'string' ? body.source : 'agent';
+    const result = await writeKnowledge(
+      {
+        env, db: handle, tenantId, projectId, store: ports.store, blobs: ports.extracted, userId,
+        legacyFact: { originExecutionId, origin, retireByAnchor: true },
+        ...(inMemoryTransaction ? { skipVersionBump: true, embedFacts: false } : {}),
+      },
+      { facts: [{ key, content, source, fileAnchors: fileAnchors ?? [] }] },
+    );
+    return { result, changed: result.factsWritten > 0 };
+  });
   return json({ ok: written.factsWritten > 0, key: key.trim() });
 }
 
@@ -145,12 +160,15 @@ async function forgetCore(env: Env, db: Db, tenantId: number, projectId: number,
   if (!(await projectInTenantCached(env, db, tenantId, projectId))) return json({ error: 'project not found' }, 404);
   const key = decodeURIComponent(c.req.param('key') ?? '');
   if (!key.trim()) return json({ error: 'key is required' }, 400);
-  const { store } = knowledgeWritePortsFor(env, db, tenantId, projectId);
-  const result = await deleteKnowledgeFact(
-    { env, db, tenantId, projectId, store },
-    { userId, role: (c.get('role') as string | undefined) ?? null },
-    key,
-  );
+  const result = await mutateProjectMemoryFact({ db, env, tenantId, projectId, key, actorId: userId }, async (handle, inOwnerTransaction) => {
+    const { store } = knowledgeWritePortsFor(env, handle, tenantId, projectId);
+    const result = await deleteKnowledgeFact(
+      { env, db: handle, tenantId, projectId, store, ...(inOwnerTransaction ? { inOwnerTransaction: true } : {}) },
+      { userId, role: (c.get('role') as string | undefined) ?? null },
+      key,
+    );
+    return { result, changed: result.ok && (result.removed || result.relationsRemoved > 0) };
+  });
   if (!result.ok) return json({ error: result.error }, result.status);
   return json({ ok: true, removed: result.removed, relationsRemoved: result.relationsRemoved, key: key.trim() });
 }

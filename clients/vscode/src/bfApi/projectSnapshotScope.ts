@@ -3,7 +3,7 @@ import { getApiKey, getBaseUrl } from "../gateway/gateway";
 import { projectDataSnapshotKey, type ProjectDataSnapshots } from "../localFirst/projectDataSnapshots";
 import { platformCapabilityAllows } from "../platform/platformPolicy";
 import { platformHealth } from "./platformHealth";
-import { selectedWorkspaceHint } from "./session";
+import { selectedWorkspaceHint, workspaceTenantId } from "./session";
 
 let store: ProjectDataSnapshots | undefined;
 
@@ -13,14 +13,27 @@ export function bindProjectDataSnapshots(snapshots: ProjectDataSnapshots): void 
 
 export async function projectSnapshotScope(secrets: vscode.SecretStorage, projectId: number) {
   if (!store) return undefined;
-  const credential = await getApiKey(secrets);
+  const credential = await Promise.resolve(getApiKey(secrets)).catch(() => undefined);
   if (!credential) return undefined;
-  const key = projectDataSnapshotKey({ platform: getBaseUrl(), credential, workspace: selectedWorkspaceHint(), projectId });
+  const platform = getBaseUrl();
+  const key = projectDataSnapshotKey({ platform, credential, workspace: selectedWorkspaceHint(), projectId });
+  const tenantId = workspaceTenantId();
+  if (tenantId !== undefined) {
+    try {
+      return { store, key, destination: {
+        kind: "bound" as const, platformInstance: new URL(platform).origin, tenantId: String(tenantId), projectId: String(projectId),
+      } };
+    } catch { /* The credential-scoped snapshot can still serve an offline read. */ }
+  }
   return { store, key };
 }
 
 export function projectSnapshotNetworkAllowed(): boolean {
   return platformCapabilityAllows("connected-feature") && platformHealth.state() === "online";
+}
+
+export function projectSnapshotSyncAllowed(): boolean {
+  return projectSnapshotNetworkAllowed() && platformCapabilityAllows("synchronize");
 }
 
 export function projectSnapshotUnavailable(error: unknown): boolean {

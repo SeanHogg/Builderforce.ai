@@ -1,5 +1,5 @@
 /** Limits one background operation independently of how many triggers wake it. */
-export function createBackgroundRequestBudget(now = Date.now) {
+export function createBackgroundRequestBudget(now = () => performance.now()) {
   let lastStarted: number | undefined;
   let inFlight = false;
   return {

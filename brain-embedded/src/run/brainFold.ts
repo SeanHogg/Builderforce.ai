@@ -13,12 +13,21 @@ export { foldLimits } from '@builderforce/agent-run';
 
 export function brainCompaction(run: BrainRunContext): { options: CompactionHookOptions; savedTokens(): number } {
   const { c, systemPrompt, req } = run;
+  const stream = req.runId ? (options: Parameters<typeof req.stream>[0]) => req.stream({
+    ...options,
+    metadata: {
+      ...options.metadata,
+      runId: req.runId,
+      guestTurnId: run.metadata.guestTurnId,
+      guestTurnInput: run.metadata.guestTurnInput,
+    },
+  }) : req.stream;
   let saved = 0;
   return {
     savedTokens: () => saved,
     options: { history: {
       state: c, systemPrompt, signal: c.abort?.signal,
-      summarize: (messages, signal) => summarizeTranscript(streamSummaryCompletion(req.stream, run.policy.model, req.onDeviceTasks), messages, signal),
+      summarize: (messages, signal) => summarizeTranscript(streamSummaryCompletion(stream, run.policy.model, req.onDeviceTasks), messages, signal),
       // The state above is Brain-owned. Memory preserves its native rows and creates only plain text summary rows.
       toRunMessage: (row) => toRunMessage(row as ChatCompletionMessage),
       recordFold: (fold) => recordFold(run, fold),

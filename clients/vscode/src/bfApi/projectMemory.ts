@@ -5,8 +5,8 @@ import { projectMemoryHooks } from "@seanhogg/builderforce-brain-embedded";
 import { ttlCache } from "../localFirst/ttlCache";
 import { onSessionChange } from "./session";
 import { authed } from "./transport";
-import { cacheProjectFacts, overlayPendingProjectFacts, readProjectFactSnapshot, recallFactSnapshot, settleProjectFact, stageProjectFact, type FactSnapshotScope, type ProjectFact, type ProjectFactChange, type ProjectFactMeta } from "./projectFactSnapshot";
-import { projectSnapshotNetworkAllowed, projectSnapshotScope, projectSnapshotUnavailable } from "./projectSnapshotScope";
+import { cacheProjectFacts, discardProjectFact, overlayPendingProjectFacts, readOfflineProjectFacts, readProjectFactSnapshot, recallFactSnapshot, settleProjectFact, stageProjectFact, type FactSnapshotScope, type ProjectFact, type ProjectFactChange, type ProjectFactMeta } from "./projectFactSnapshot";
+import { projectSnapshotNetworkAllowed, projectSnapshotScope, projectSnapshotSyncAllowed, projectSnapshotUnavailable } from "./projectSnapshotScope";
 
 /**
  * The per-project Evermind head — the self-learning model assigned to a project.
@@ -70,11 +70,9 @@ export function invalidateProjectEvermind(projectId?: number): void {
   evermindHeadCache.invalidate(projectId);
 }
 
-/** One durable belief in the SHARED per-project facts store (server-side, not local disk). */
 /**
- * Recall the project's shared facts (GET /api/projects/:id/facts). The SAME store the
- * cloud + on-prem agents read, so the editor recalls beliefs any surface wrote.
- * Degrades to [] when signed out / not deployed / project not owned.
+ * Recall project facts from the shared project endpoint when connected. A
+ * credential-scoped snapshot and its pending edits serve the offline read.
  */
 export async function recallProjectFacts(
   secrets: vscode.SecretStorage,
@@ -83,16 +81,23 @@ export async function recallProjectFacts(
   limit = 5,
 ): Promise<ProjectFact[]> {
   const scope = await projectSnapshotScope(secrets, projectId);
-  const offline = async () => recallFactSnapshot(await readProjectFactSnapshot(scope), query, limit);
+  const offline = async () => {
+    const snapshot = await readOfflineProjectFacts(scope);
+    return scope?.key === (await projectSnapshotScope(secrets, projectId))?.key ? recallFactSnapshot(snapshot, query, limit) : [];
+  };
   if (scope && !projectSnapshotNetworkAllowed()) return offline();
   try {
-    if (scope) await flushProjectFacts(secrets, projectId, scope);
+    if (scope) {
+      await flushProjectFacts(secrets, projectId, scope).catch(() => {});
+      if (scope.key !== (await projectSnapshotScope(secrets, projectId))?.key) return [];
+      if (!projectSnapshotNetworkAllowed()) return offline();
+    }
     const qs = new URLSearchParams();
     if (query) qs.set('query', query);
     qs.set('limit', String(limit));
     const r = await authed<{ facts: ProjectFact[] }>(secrets, `/api/projects/${projectId}/facts?${qs.toString()}`);
     if (scope && scope.key !== (await projectSnapshotScope(secrets, projectId))?.key) return [];
-    if (!r) return [];
+    if (!r) return scope && !projectSnapshotNetworkAllowed() ? offline() : [];
     await cacheProjectFacts(scope, r.facts);
     return overlayPendingProjectFacts(await readProjectFactSnapshot(scope), r.facts, query, limit);
   } catch (error) {
@@ -123,15 +128,18 @@ async function sendProjectFact(
 }
 
 const factFlushes = new Map<string, Promise<void>>();
+const MAX_FACT_REPLAY = 25;
 
 function flushProjectFacts(secrets: vscode.SecretStorage, projectId: number, scope: FactSnapshotScope): Promise<void> {
   const active = factFlushes.get(scope.key);
   if (active) return active;
   const flush = (async () => {
-    for (const change of (await readProjectFactSnapshot(scope)).pending) {
-      if (!projectSnapshotNetworkAllowed() || scope.key !== (await projectSnapshotScope(secrets, projectId))?.key) return;
-      if (!(await sendProjectFact(secrets, projectId, change)).ok) continue;
-      await settleProjectFact(scope, change);
+    for (const change of (await readProjectFactSnapshot(scope)).pending.slice(0, MAX_FACT_REPLAY)) {
+      if (!projectSnapshotSyncAllowed() || scope.key !== (await projectSnapshotScope(secrets, projectId))?.key) return;
+      const result = await sendProjectFact(secrets, projectId, change);
+      if (result.ok) await settleProjectFact(scope, change);
+      else if (result.reason === "memory-off") await discardProjectFact(scope, change.id);
+      else return;
     }
   })().finally(() => factFlushes.delete(scope.key));
   factFlushes.set(scope.key, flush);
@@ -139,14 +147,19 @@ function flushProjectFacts(secrets: vscode.SecretStorage, projectId: number, sco
 }
 
 async function changeProjectFact(secrets: vscode.SecretStorage, projectId: number, input: Pick<ProjectFactChange, "key" | "content" | "meta">): Promise<{ ok: boolean; reason?: string }> {
+  const key = input.key.trim();
+  const content = input.content?.trim() ?? null;
+  if (!key || key.length > 255 || (content !== null && (!content || content.length > 16_000))) return { ok: false };
   const scope = await projectSnapshotScope(secrets, projectId);
-  const change = { ...input, id: randomUUID(), changedAt: new Date().toISOString() };
+  const change = { ...input, key, content, id: randomUUID(), changedAt: new Date().toISOString() };
   const offline = async () => ({ ok: scope ? await stageProjectFact(scope, change) : false });
   if (scope && !projectSnapshotNetworkAllowed()) return offline();
   try {
     if (scope) {
-      await flushProjectFacts(secrets, projectId, scope);
+      await flushProjectFacts(secrets, projectId, scope).catch(() => {});
       if (scope.key !== (await projectSnapshotScope(secrets, projectId))?.key) return { ok: false };
+      const snapshot = await readProjectFactSnapshot(scope);
+      if (!projectSnapshotNetworkAllowed() || snapshot.pending.some((pending) => pending.key === key)) return offline();
     }
     const result = await sendProjectFact(secrets, projectId, change);
     if (result.ok) await settleProjectFact(scope, change);
@@ -157,8 +170,8 @@ async function changeProjectFact(secrets: vscode.SecretStorage, projectId: numbe
 }
 
 /**
- * Write-through a belief to the project's SHARED facts store (POST …/facts). Replaces
- * by stable key server-side, so cloud/on-prem/editor runs all see it. Best-effort.
+ * Remember a belief by stable key. An offline change is journaled to the
+ * credential-scoped project snapshot and replayed when sync permits it.
  *
  * `meta` carries what the route records beside the fact (`RememberFactBody`): the server
  * `chatId` it came from (its origin cost, and the chat's Memory gate — a chat with memory

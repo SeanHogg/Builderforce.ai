@@ -13,8 +13,8 @@ export function EvermindBrainViewport({ label, ...scene }: EvermindBrainViewport
   // The surrounding panel keeps the keyboard-operable region legend and learnings.
   if (!available) return null;
   return (
-    <div style={{ position: 'relative', flex: '1 1 300px', minHeight: 260 }}>
-      <Canvas aria-label={label} orthographic frameloop="demand" dpr={[1, 2]}
+    <div role="group" aria-label={label} style={{ position: 'relative', flex: '1 1 300px', minHeight: 260 }}>
+      <Canvas orthographic frameloop="demand" dpr={[1, 2]}
         camera={{ position: [1.2, 0.65, 3], zoom: 200, near: 0.1, far: 20 }}
         style={{ position: 'absolute', inset: 0 }}>
         <ambientLight intensity={1.35} />

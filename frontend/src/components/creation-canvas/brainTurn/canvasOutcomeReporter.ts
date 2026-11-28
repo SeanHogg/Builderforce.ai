@@ -27,7 +27,7 @@ export function canvasOutcomeReporter(turn: {
     if (turn.persistence !== 'server') return note('a guest board has no session to report under');
     if (!getStoredTenantToken()) return note('there is no signed-in session');
     if (webInferenceModeNow() === 'local-only') return note('inference is Local only');
-    if (!row.runId) return note('the run has no identity');
+    if (!row.runId) return;
     const body = canvasOutcomeRequest(row, {
       clientRunId: row.runId,
       stopped: turn.signal.aborted,

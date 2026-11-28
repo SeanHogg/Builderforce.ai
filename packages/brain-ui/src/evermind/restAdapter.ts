@@ -106,7 +106,7 @@ export function resolveTeacherOptions(models: TeacherModelsPayload | null | unde
   const isPaid = models?.canUseFrontierModels === true || planIsPaid(plan);
   return { models: models?.teacherModels ?? (isPaid ? models?.codingModels ?? [] : []), isPaid };
 }
-interface ExtractResponse { absorbed: string[]; skipped: Array<{ key: string; reason: string }>; merged: number; version: number }
+interface ExtractResponse { absorbed: string[]; skipped: Array<{ key: string; reason: string }>; merged: number; version: number; projectFactDelivery?: 'outbox' }
 
 /** The plan snapshot fields the paid-plan rule reads (`GET /api/consumption`). */
 export interface PlanTier { plan?: { effective?: string } | null }
@@ -179,10 +179,14 @@ export function createEvermindRestAdapter(opts: EvermindRestOptions): EvermindCo
     adapter.importMemory = async (): Promise<MemoryImportReport | null> => {
       const picked = await pickMemory();
       if (!picked || picked.entries.length === 0) return null;
-      const res = await post<ExtractResponse>('/extract-memories', { entries: picked.entries, persistProjectFacts: picked.importId === undefined });
+      const entries = picked.entries.map(({ path: _localPath, ...entry }) => entry);
+      const res = await post<ExtractResponse>('/extract-memories', {
+        entries, persistProjectFacts: true,
+        ...(picked.importId ? { syncProjectFacts: true } : {}),
+      });
       const comp = await compactMemory({
         files: groupAbsorbed(picked, res.absorbed), version: res.version,
-        ...(picked.importId ? { importId: picked.importId } : {}),
+        ...(res.projectFactDelivery === 'outbox' && picked.importId ? { importId: picked.importId } : {}),
       });
       return {
         fileName: picked.fileName,

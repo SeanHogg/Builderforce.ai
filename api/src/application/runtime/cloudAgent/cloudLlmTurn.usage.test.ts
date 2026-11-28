@@ -52,6 +52,7 @@ describe('recordCloudUsage — cache tiers', () => {
     });
     const [row] = usageRows();
     expect(row).toMatchObject({ cacheReadTokens: 8_000, cacheCreationTokens: 1_000, reasoningTokens: 300, turnIndex: 4, toolSchemaTokens: 1_200 });
+    expect(row?.metadata).toMatchObject({ runId: 'cloud:5', executionId: 5 });
     expect(row!.costUsdMillicents).toBe(computeCostMillicents(pricing, usage));
     const uncached = computeCostMillicents(pricing, { promptTokens: 10_000, completionTokens: 1_000, totalTokens: 11_000 });
     expect(row!.costUsdMillicents).toBeLessThan(uncached);
@@ -75,7 +76,7 @@ describe('recordCloudLlmTurn — forwards the turn result usage', () => {
       resolvedVendor: 'openrouter',
     } as unknown as Parameters<typeof recordCloudLlmTurn>[0];
     const turn = await recordCloudLlmTurn(result, {
-      env, db, tenantId: 1, executionId: 9, taskId: 3,
+      env, db, tenantId: 1, executionId: 9, runId: 'cloud:10', taskId: 3,
       turnInput: { messages: [{ role: 'system', content: 'x'.repeat(40) }, { role: 'tool', content: 'y'.repeat(80) }], tools },
     }, { tGen0: Date.now(), step: 2, notify: false });
     expect(turn.ok).toBe(true);
@@ -84,6 +85,7 @@ describe('recordCloudLlmTurn — forwards the turn result usage', () => {
     expect(row!.toolSchemaTokens).toBeGreaterThan(0);
     expect(row!.costUsdMillicents).toBe(computeCostMillicents(pricing, usage));
     const meta = row!.metadata as Record<string, unknown>;
+    expect(meta).toMatchObject({ runId: 'cloud:10', executionId: 9 });
     expect(meta.context).toMatchObject({ system: 10, toolOutputs: 20, tools: row!.toolSchemaTokens, estimated: true });
     expect(meta.costLevers).toMatchObject({ on: expect.any(Array), off: expect.any(Array) });
   });

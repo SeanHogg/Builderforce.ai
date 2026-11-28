@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createOutbox } from "@builderforce/write-outbox";
 import { apiConnectivity, trackReachability } from "../sync/outboxStorage";
+import { PlatformAccessDenied } from "@builderforce/local-first";
 import { BAD_SUSTAINED_MS, RECOVERY_MS, classifyPlatformStatus, createPlatformHealth, platformHealth } from "./platformHealth";
 
 const respond = (status: number, body = ""): Response => new Response(body, { status });
@@ -112,6 +113,16 @@ describe("trackReachability", () => {
     resetPlatformHealth();
   });
   afterEach(() => vi.useRealTimers());
+
+  it("does not count policy refusals as network failures", async () => {
+    for (let i = 0; i < 2; i++) {
+      await expect(trackReachability(Promise.reject(new PlatformAccessDenied("connected-feature")))).rejects.toMatchObject({
+        code: "PLATFORM_ACCESS_DENIED",
+      });
+    }
+    expect(platformHealth.state()).toBe("online");
+    expect(apiConnectivity.isOnline()).toBe(true);
+  });
 
   it("never consumes the caller's body", async () => {
     const res = respond(503, JSON.stringify({ code: "database_unavailable" }));

@@ -13,6 +13,7 @@
  * Pure apart from that per-shell verdict; the command TEXT stays in `git-tools.ts`.
  */
 
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import type { ShellCapability } from "./capabilities.js";
 import type { ToolResult } from "./tool.js";
 
@@ -41,7 +42,7 @@ export function shellQuote(v: string): string {
 export function safeRepoArg(repo: unknown): string | null {
   // A Windows-style separator is the same directory (`apps\\web` = `apps/web`), so it is
   // normalised rather than refused with a message about `..` that does not apply.
-  const arg = safeGitArg(typeof repo === "string" ? repo.replace(/\\/g, "/") : repo);
+  const arg = safeGitArg(typeof repo === "string" ? toPosixPath(repo) : repo);
   return arg && !arg.split("/").includes("..") && !arg.startsWith("/") ? arg : null;
 }
 

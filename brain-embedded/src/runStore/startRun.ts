@@ -10,14 +10,14 @@ import { chatErrorAction } from '../chatError';
 import { asksForChange } from '@builderforce/agent-stall';
 import { isChildReportText } from '@builderforce/agent-tools';
 import { contentText } from '../localSuccess/turnFeatures';
-import { askedModelOf, codeRunOutcome, completedTurns, runOutcomeId } from '../runOutcomeReport';
+import { askedModelOf, codeRunOutcome, completedTurns } from '../runOutcomeReport';
 import { attemptedDelegation, runOutcomeRequestOf, workSupportsRoutingSample, type RunOutcomeRow } from '@builderforce/agent-run';
 import { parseRunOutcomeTelemetry } from '@builderforce/learned-routing';
 import { shippedToBaseBranch } from '../shipVerification';
 
 import { lineagePersistence, savedChatOf } from '../runLineage';
 import { emptyRunUsage } from '../memorySavings';
-import { emit, getCell, recordRunFailure, runTrace } from './runCells';
+import { cells, emit, getCell, recordRunFailure, runTrace } from './runCells';
 import { appendRunMessage } from './runControl';
 import { keepStoppedTurn, persistStep } from './turnPersistence';
 
@@ -75,7 +75,11 @@ export async function startRun(runKey: number, request: BrainRunRequest, claim?:
   // are the same number for a top-level run. A sub-agent has its own cell and lives in
   // its owner's chat, so from here on `chatId` is the server chat, and every message it
   // persists is attributed to the child and spliced into the owner's live view.
-  const lineage = request.lineage;
+  let lineage = request.lineage;
+  if (lineage && request.runId && !lineage.ownerRunId) {
+    const ownerRunId = cells.get(lineage.ownerKey)?.runId;
+    if (ownerRunId) lineage = { ...lineage, ownerRunId };
+  }
   const chatId = savedChatOf(runKey, lineage);
   // Step rows are batched (see `stepOutbox.ts`) INSIDE the lineage wrap: a row is
   // attributed to the child before it is queued, so a queue replayed after a restart —
@@ -90,13 +94,13 @@ export async function startRun(runKey: number, request: BrainRunRequest, claim?:
   // so the door hears one outcome per run, carrying the entry point (`req.entryPoint`) the host declared.
   let agentRow: RunOutcomeRow | undefined;
   const holdRunRow = (row: RunOutcomeRow): void => { agentRow = row; };
-  const req: BrainRunRequest = { ...request, persistence: runPersistence };
-  beginRun(c, request.runId ?? runOutcomeId(chatId, Date.now()));
+  const req: BrainRunRequest = { ...request, lineage, persistence: runPersistence };
+  beginRun(c, chatId, request.runId);
   c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);
   // What the chat re-runs with when direction arrives after the run ended: the run's wiring, not the
   // turn it carried - the turn, its row and the history it was seeded from are this run's alone.
   const { runId: _runId, userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request;
-  c.lastRequest = rerun;
+  c.lastRequest = lineage ? { ...rerun, lineage } : rerun;
 
   // Seed the rich transcript from prior persisted history the FIRST time we
   // touch this chat this session, then append the triggering user turn — done

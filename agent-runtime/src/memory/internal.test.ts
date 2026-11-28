@@ -117,6 +117,19 @@ describe("listMemoryFiles", () => {
     expect(files.some((f) => f === note)).toBe(true);
   });
 
+  it("keeps explicitly configured Markdown in external and hidden directories", async () => {
+    const workspace = path.join(tmpDir, "workspace");
+    const extra = path.join(tmpDir, "shared");
+    const hidden = path.join(extra, ".notes");
+    await fs.mkdir(workspace);
+    await fs.mkdir(hidden, { recursive: true });
+    const note = path.join(hidden, "decision.md");
+    await fs.writeFile(note, "# Decision");
+    await fs.writeFile(path.join(hidden, "ignore.txt"), "Not Markdown");
+
+    expect(await listMemoryFiles(workspace, [extra, hidden])).toEqual([note]);
+  });
+
   it("ignores symlinked files and directories", async () => {
     await fs.writeFile(path.join(tmpDir, ".builderforce", "MEMORY.md"), "# Default memory");
     const extraDir = path.join(tmpDir, "extra");

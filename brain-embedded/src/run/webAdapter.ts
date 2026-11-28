@@ -107,7 +107,7 @@ export function brainRunTask(b: Pick<BrainRunBinding, 'req' | 'request'>): RunTa
     ...(req.work ? { assignedWork: req.work.assigned } : {}),
     ...(req.serverChatId != null ? { chatId: req.serverChatId } : {}),
     ...(req.projectId != null ? { projectId: req.projectId } : {}),
-    dispatch: req.lineage ? { source: 'subagent', parentRunId: String(req.lineage.ownerKey) } : { source: 'chat' },
+    dispatch: req.lineage ? { source: 'subagent', parentRunId: req.lineage.ownerRunId ?? String(req.lineage.ownerKey) } : { source: 'chat' },
   };
 }
 

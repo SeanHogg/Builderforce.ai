@@ -11,6 +11,7 @@ import fr from './messages/fr.json';
 import de from './messages/de.json';
 import { DIAGRAM_IDS } from '../../../packages/knowledge-graph-view/src/surface/diagrams/catalog';
 import { VIEWPOINT_LABELS } from '../../../packages/knowledge-graph-view/src/stage/host/DiagramPicker';
+import { DEFAULT_RUN_DELTA_HISTORY_LABELS, RUN_DELTA_HISTORY_NAMESPACE } from '../../../packages/knowledge-graph-view/src/delta/history/historyLabels';
 import { LOCALES, DEFAULT_LOCALE, type Locale } from './config';
 
 import {
@@ -99,6 +100,13 @@ const MENU_COLUMNS = [...PRODUCT_COLUMNS, ...LEARN_COLUMNS];
  */
 
 const CATALOGS: Record<Locale, Record<string, unknown>> = { en, zh, es, fr, de } as never;
+
+it.each(LOCALES)('resolves every run-delta history label in %s', (locale) => {
+  const t = createTranslator({ locale, messages: CATALOGS[locale] });
+  for (const { path } of leaves({ ...DEFAULT_RUN_DELTA_HISTORY_LABELS })) {
+    expect(t.has(`${RUN_DELTA_HISTORY_NAMESPACE}.${path}` as never)).toBe(true);
+  }
+});
 
 it.each(LOCALES)('resolves canvas project starters in %s', (locale) => {
   const t = createTranslator({ locale, messages: CATALOGS[locale] });

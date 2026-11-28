@@ -45,6 +45,9 @@ jobs:
       - uses: ./.github/actions/prepare-brain
         with:
           mode: restore
+      - name: Install VS Code test dependencies
+        working-directory: clients/vscode
+        run: pnpm install --frozen-lockfile
       - name: Install run-delta test dependencies
         working-directory: packages/run-delta
         run: pnpm install --frozen-lockfile

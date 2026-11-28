@@ -11,6 +11,7 @@
 
 import { createFsDirectorySource, type FsDirectorySource, type FsDirectorySourceOptions, type KnowledgeFs } from "@builderforce/agent-tools/knowledge";
 import { CONTENT_HASH_RULE, DEFAULT_MAX_FILE_BYTES, type HashCache } from "@seanhogg/builderforce-memory/knowledge";
+import { EDITOR_WORKSPACE_SKIP_DIRS } from "../workspace/hostSkipDirs";
 import { nodeContentHash } from "./nodeSha256";
 
 export type { KnowledgeFs };
@@ -62,7 +63,7 @@ export function createDirectorySource(opts: DirectorySourceOptions): FsDirectory
   const { yieldEvery, yieldDelay, ...rest } = opts;
   return withEventLoopYield(
     // The hash and its rule go together: the stat manifest never reuses a hash made under another rule.
-    createFsDirectorySource({ ...rest, hash: nodeContentHash, hashRule: CONTENT_HASH_RULE, skipHashAbove: DEFAULT_MAX_FILE_BYTES }),
+    createFsDirectorySource({ ...rest, skipDirs: EDITOR_WORKSPACE_SKIP_DIRS, hash: nodeContentHash, hashRule: CONTENT_HASH_RULE, skipHashAbove: DEFAULT_MAX_FILE_BYTES }),
     yieldEvery ?? EVENT_LOOP_YIELD_EVERY,
     yieldDelay ?? eventLoopYield,
   );

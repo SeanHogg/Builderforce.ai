@@ -198,13 +198,13 @@ describe('denied domain tools write the local store', () => {
     expect(spies.fetchCalls).toEqual([]);
     expect(spies.platformCalls).toEqual([]);
     const snapshot = await store.export();
-    // A dependency on a pending event is stored as that event's wire id.
+    // The repository names the pending project by its stable journal key.
     const projectEvent = snapshot.events.find((event) => event.clientEntityId === 'project-1');
     expect(snapshot.events.find((event) => event.clientEntityId === 'ticket-1')).toEqual(
       expect.objectContaining({
         entityType: 'ticket',
         operation: 'create',
-        dependsOn: [projectEvent?.eventId],
+        dependsOn: [projectEvent?.idempotencyKey],
       }),
     );
   });

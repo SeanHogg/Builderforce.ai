@@ -1,4 +1,25 @@
 {
+  "localWork": {
+    "heading": "Trabajo en este dispositivo",
+    "opening": "Abriendo el trabajo local…",
+    "storageUnavailable": "Este navegador no pudo abrir el almacenamiento persistente.",
+    "writeFailed": "No se pudo guardar el cambio. Inténtalo de nuevo.",
+    "syncHeld": "Los cambios siguen en cola. Vuelve a sincronizar cuando tengas conexión.",
+    "projectName": "Nombre del proyecto",
+    "createProject": "Crear proyecto",
+    "project": "Proyecto",
+    "ticketTitle": "Título del ticket",
+    "createTicket": "Crear ticket con chat",
+    "sync": "Sincronizar el trabajo y los chats de este dispositivo",
+    "signInToSync": "Iniciar sesión para sincronizar",
+    "chatUnavailable": "Los resúmenes de chat requieren un modelo.",
+    "status": {
+      "pending": "Pendiente",
+      "synced": "Sincronizado",
+      "conflict": "Conflicto",
+      "dead-letter": "Sincronización rechazada"
+    }
+  },
   "projectType": {
     "movie": {
       "label": "Película o vídeo",
@@ -41046,6 +41067,8 @@
       "blastSummary": "Última puntuación del radio de impacto {score} ({band}); rango de {min} a {max}",
       "cellTitle": "{dimension}: {verdict} ({time})",
       "pointTitle": "Puntuación del radio de impacto {score}, {band} ({time})",
+      "blastLearningBaseline": "Calculando el valor de referencia del radio de impacto.",
+      "blastShift": "El radio de impacto salió de su intervalo habitual ({time}).",
       "tooFewRuns": "La tendencia aparece a partir de dos ejecuciones.",
       "empty": "Aún no hay cambios de ejecuciones. Se registra uno cada vez que termina una ejecución de un agente.",
       "loading": "Cargando los cambios de las ejecuciones…",

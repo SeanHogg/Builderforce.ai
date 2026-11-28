@@ -19,6 +19,7 @@ import { startFakeSyncServer } from '../../../packages/local-first/src/acceptanc
 
 const exec = promisify(execFile);
 const EXTENSION_ID = 'builderforce.builderforce-ai';
+const INSTALL_TIMEOUT_MS = 20 * 60_000;
 
 /** Waits between attempts to resolve VS Code; one fewer than the attempts made. */
 const RESOLVE_BACKOFF_MS = [10_000, 30_000, 60_000];
@@ -106,6 +107,16 @@ async function assertIsolatedNetwork(): Promise<void> {
   }
 }
 
+async function windowsCliScript(executable: string): Promise<string> {
+  const folder = path.dirname(executable);
+  const entries = await fs.readdir(folder, { withFileTypes: true });
+  for (const root of [folder, ...entries.filter((entry) => entry.isDirectory()).map((entry) => path.join(folder, entry.name))]) {
+    const script = path.join(root, 'resources', 'app', 'out', 'cli.js');
+    if (await fs.stat(script).then((stat) => stat.isFile(), () => false)) return script;
+  }
+  throw new Error('could not locate the CLI script inside the VS Code archive');
+}
+
 async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: string, vsix: string, offline: boolean, inject: boolean): Promise<void> {
   if (offline) await assertIsolatedNetwork();
   const profile = await fs.mkdtemp(path.join(tmpdir(), 'bf-vsix-integration-'));
@@ -125,10 +136,13 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
     const cli = resolveCliPathFromVSCodeExecutablePath(vscodeExecutablePath);
     // VS Code's Windows CLI is a cmd wrapper. Use Electron's bundled Node and cli.js directly.
     if (process.platform === 'win32') {
-      const cliJs = path.join(path.dirname(vscodeExecutablePath), 'resources', 'app', 'out', 'cli.js');
-      await exec(vscodeExecutablePath, [cliJs, ...install], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+      const cliJs = await windowsCliScript(vscodeExecutablePath);
+      await exec(vscodeExecutablePath, [cliJs, ...install], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+        timeout: INSTALL_TIMEOUT_MS,
+      });
     } else {
-      await exec(cli, install);
+      await exec(cli, install, { timeout: INSTALL_TIMEOUT_MS });
     }
 
     const launch = (phase?: 'act' | 'read', ticketId?: string) => runTests({
@@ -153,6 +167,7 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
       let output: { work: OfflineWorkState; attempted: number };
       let identity: OfflineWorkIdentity;
       const runPhase = async (phase: 'act' | 'read', ticketId?: string): Promise<OfflineWorkState> => {
+        await fs.rm(phaseOutput, { force: true });
         await launch(phase, ticketId);
         output = JSON.parse(await fs.readFile(phaseOutput, 'utf8')) as typeof output;
         return output.work;
@@ -176,7 +191,7 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
       await fake.close();
     }
   } finally {
-    await fs.rm(profile, { force: true, recursive: true });
+    await fs.rm(profile, { force: true, recursive: true, maxRetries: 6 });
   }
 }
 
@@ -188,7 +203,7 @@ async function main(): Promise<void> {
   const extensionTestsPath = path.resolve(__dirname, './suite.cjs');
   const cachePath = path.join(extensionDevelopmentPath, '.vscode-test');
   const suppliedExecutable = option('--vscode-executable');
-  const vscodeExecutablePath = suppliedExecutable ?? await resolveVSCode(extensionDevelopmentPath, cachePath);
+  const vscodeExecutablePath = suppliedExecutable ? path.resolve(suppliedExecutable) : await resolveVSCode(extensionDevelopmentPath, cachePath);
   if (!suppliedExecutable) {
     await pruneStaleInstalls(cachePath, vscodeExecutablePath).catch((err) =>
       console.warn('could not prune stale VS Code installs:', err),

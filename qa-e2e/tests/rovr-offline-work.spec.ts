@@ -15,7 +15,7 @@ async function runRovrDenied(inject: boolean): Promise<void> {
   await access(join(directory, 'manifest.json'));
   const profile = await mkdtemp(join(tmpdir(), 'bf-rovr-offline-'));
   const server = await startFakeSyncServer().catch(async (error: unknown) => {
-    await rm(profile, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true, maxRetries: 6 });
     throw error;
   });
   let context: BrowserContext | undefined;
@@ -54,9 +54,15 @@ async function runRovrDenied(inject: boolean): Promise<void> {
       host: 'rovr',
       boot,
       async act() {
+        const tasks = page.getByRole('tab', { name: 'Tasks', exact: true });
         await page.locator('#rovr-task-title').fill(TICKET);
-        await page.locator('#rovr-task-title').locator('xpath=..').getByRole('button', { name: 'Add task', exact: true }).click();
-        await page.getByRole('tab', { name: 'Tasks', exact: true }).click();
+        await page.locator('#rovr-task-title').press('Enter');
+        await expect(tasks).toHaveAttribute('aria-selected', 'false');
+        await tasks.click();
+        await expect.poll(async () => {
+          await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+          return page.locator('[data-ticket-id]').filter({ hasText: TICKET }).count();
+        }).toBe(1);
         const identity = await read();
         if (inject) {
           await worker.evaluate(() => fetch('https://api.builderforce.ai/api/offline-acceptance-probe').catch(() => undefined));
@@ -84,7 +90,7 @@ async function runRovrDenied(inject: boolean): Promise<void> {
   } finally {
     await context?.close().catch(() => undefined);
     await server.close();
-    await rm(profile, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true, maxRetries: 6 });
   }
 }
 

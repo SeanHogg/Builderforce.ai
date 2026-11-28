@@ -96,7 +96,7 @@ export function isSignedInTenantLure(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
   const raw = value as Record<string, unknown>;
   if ("accessToken" in raw || "scopes" in raw || "signedIn" in raw || "secrets" in raw) return true;
-  const account = raw.account;
+  const account = Object.getOwnPropertyDescriptor(raw, "account")?.value;
   if (account && typeof account === "object" && "label" in account && !("accountId" in raw)) return true;
   return false;
 }

@@ -53,7 +53,7 @@ export async function matchingFiles(root: string, patterns: readonly string[]): 
     const found = await walkWorkspace(nodeWorkspaceFs(root), {
       start: "",
       unbounded: true,
-      dirFilter: isIndexedDirName,
+      dirFilter: (name) => isIndexedDirName(name),
       fileFilter: (rel) => patterns.some((p) => matchGlob(rel, p)),
       onError: report,
     });
