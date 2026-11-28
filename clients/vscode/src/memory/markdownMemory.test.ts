@@ -318,7 +318,7 @@ describe('multi-path compaction', () => {
 
   it('preserves a snapshot updated while a recall probe was running', async () => {
     const snapshot = path.join(dir, 'concurrent.json');
-    const content = 'Lock token format. The original contains a longer description and the full instructions.';
+    const content = 'Lock token format.\n\nThe original contains a longer description and the full instructions.';
     const initial = JSON.stringify([{ key: 'lock-token', content }]);
     const updated = JSON.stringify([{ key: 'lock-token', content }, { key: 'new-fact', content: 'Written by MCP.' }]);
     await fs.writeFile(snapshot, initial);

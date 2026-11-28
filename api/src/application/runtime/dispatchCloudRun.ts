@@ -173,6 +173,8 @@ function refuse(reason: CloudDispatchRefusalReason, detail?: string | null): Clo
           ? 'No run: the pinned model is not entitled for this workspace.'
           : reason === 'agent_budget_exhausted'
             ? 'No run: this cloud agent has spent its own budget ceiling.'
+            : reason === 'ticket_branch_unavailable'
+            ? 'No run: the ticket branch could not be reserved.'
             : AUTO_RUN_REASON_TEXT[reason];
   return { executionId: null, refusal: { reason, message: detail?.trim() ? `${detail.trim()} ${base}` : base } };
 }

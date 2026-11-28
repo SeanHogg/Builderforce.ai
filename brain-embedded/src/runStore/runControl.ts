@@ -165,14 +165,14 @@ export function getRunWorkflow(chatId: RunKey | null): BrainTraceEvent[] {
  *    chat (the auto-reply on load, Retry) would start that work after all.
  * Best-effort: the run did not start either way. Resolves to the saved row, if any.
  */
-export async function stopBeforeStart(runKey: RunKey, chatId: number, persistence: Pick<BrainRunPersistence, 'sendMessages'>, still: () => boolean = () => true): Promise<BrainMessage | undefined> {
+export async function stopBeforeStart(runKey: RunKey, chatId: number, persistence: Pick<BrainRunPersistence, 'sendMessages'>, still: () => boolean = () => true, runId?: string): Promise<BrainMessage | undefined> {
   const c = getCell(runKey);
   const step: BrainTraceEvent = { ts: nowIso(), category: 'message', label: STOPPED_TURN_STEP, result: 'Stopped by user before the run started.' };
   pushTrace(c, step);
   try {
     // The step is durable too (no run is persisting steps yet), so a reopened chat's
     // diagnostics count the stop; the answer row comes last, after the person's turn.
-    const rows = await persistence.sendMessages(chatId, [stepRow(step), stoppedBeforeStartRow()]);
+    const rows = await persistence.sendMessages(chatId, [stepRow(step, runId), stoppedBeforeStartRow()]);
     const row = rows[rows.length - 1];
     // Mirrored like every row a run persists, so a host-run panel sees it on `run.sync`.
     // Late (the caller stopped waiting): the row is saved, but the cell may already be a newer turn's.

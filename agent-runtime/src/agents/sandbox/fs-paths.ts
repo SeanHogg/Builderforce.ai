@@ -1,5 +1,6 @@
 import path from "node:path";
-import { isPathInside } from "@builderforce/agent-tools/node-path.js";
+import { isPathInside, toPosixRel } from "@builderforce/agent-tools/node-path.js";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { resolveSandboxInputPath, resolveSandboxPath } from "../sandbox-paths.js";
 import { SANDBOX_AGENT_WORKSPACE_MOUNT } from "./constants.js";
 import type { SandboxContext } from "./types.js";
@@ -168,8 +169,7 @@ export function resolveSandboxFsPathWithMounts(params: {
   const hostResolved = resolveSandboxInputPath(input, params.cwd);
   const hostMount = findMountByHostPath(mountsByHost, hostResolved);
   if (hostMount) {
-    const relHost = path.relative(hostMount.hostRoot, hostResolved);
-    const relPosix = relHost ? relHost.split(path.sep).join(path.posix.sep) : "";
+    const relPosix = toPosixRel(hostMount.hostRoot, hostResolved);
     const containerPath = relPosix
       ? path.posix.join(hostMount.containerRoot, relPosix)
       : hostMount.containerRoot;
@@ -257,5 +257,5 @@ function normalizeContainerPath(value: string): string {
 }
 
 function normalizePosixInput(value: string): string {
-  return value.replace(/\\/g, "/").trim();
+  return toPosixPath(value).trim();
 }

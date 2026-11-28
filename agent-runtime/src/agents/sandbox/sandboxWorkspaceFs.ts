@@ -14,6 +14,7 @@
 import { readdir } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { tryResolveInsideRootReal } from "@builderforce/agent-tools/node-path.js";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { scrubRoot } from "@builderforce/agent-tools/node-workspace";
 import { WorkspaceError, type WorkspaceEntry, type WorkspaceFs, type WorkspaceRead } from "@builderforce/agent-tools/workspace";
 import type { SandboxFsBridge } from "./fs-bridge.js";
@@ -67,7 +68,7 @@ export function sandboxWorkspaceFs(bridge: SandboxFsBridge, root: string, option
     const rel = relative(rootResolved, hostPath);
     if (rel === "") return "";
     if (rel === ".." || rel.startsWith(`..${sep}`) || rel.startsWith("../") || isAbsolute(rel)) return undefined;
-    return rel.split(sep).join("/");
+    return toPosixPath(rel);
   };
 
   async function* list(dir: string): AsyncIterable<WorkspaceEntry> {

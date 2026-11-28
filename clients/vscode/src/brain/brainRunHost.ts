@@ -303,7 +303,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     const runSettings = runRequestFields(settings);
     try {
       // Stopped during the setup above: the loop never starts (`settled` drops what waits).
-      if (steering.stopped(key)) return void (await stopBeforeStart(key, chatId, ports.persistence));
+      if (steering.stopped(key)) return void (await stopBeforeStart(key, chatId, ports.persistence, undefined, runId));
       // Gates, the workspace's rules and the grounding map go to the run as DATA; the brain
       // assembles the one opening prompt (`openingSections.ts`). They are the host's: whatever
       // the panel posted under these keys is overwritten.

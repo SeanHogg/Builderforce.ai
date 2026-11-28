@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { truncateMiddle as truncateMiddleText } from "@builderforce/tool-output-policy";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { assertSandboxPath } from "./sandbox-paths.js";
 
 const CHUNK_LIMIT = 8 * 1024;

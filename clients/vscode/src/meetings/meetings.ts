@@ -253,4 +253,3 @@ document.getElementById('leave').onclick = () => { try{ws&&ws.close();}catch{} p
 start();
 </script></body></html>`;
 }
-

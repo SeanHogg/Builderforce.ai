@@ -78,6 +78,25 @@ describe('a user Stop keeps what it cut off', () => {
     } as never;
     return { sent, persistence };
   };
+  it('uses the host run ID for model calls, steps and the outcome', async () => {
+    const runId = 'host-run:9001:fixed';
+    const { sent, persistence } = recorder();
+    const options: Array<Parameters<BrainStreamFn>[0]> = [];
+    const recordRunOutcome = vi.fn();
+    const stream: BrainStreamFn = async (request) => {
+      options.push(request);
+      return { text: 'Done.', toolCalls: [], finishReason: 'stop' } as never;
+    };
+
+    await startRun(9001, { runId, resolvedSystemPrompt: 'You are the IDE agent.', userTurn: 'Hello', stream, persistence, recordRunOutcome });
+
+    expect(options[0]?.metadata?.guestTurnId).toBe(runId);
+    expect(recordRunOutcome).toHaveBeenCalledWith({ runId, outcome: 'succeeded' });
+    const steps = sent.filter((row) => row.role === 'tool').map((row) => JSON.parse(row.metadata!));
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps.every((step) => step.runId === runId)).toBe(true);
+  });
+
   /** A model that streams until it is stopped — the looping turn a reader ends with Stop. */
   const loopsUntilStopped = (model: string | null, deltas: string[]) => {
     let streaming!: () => void;

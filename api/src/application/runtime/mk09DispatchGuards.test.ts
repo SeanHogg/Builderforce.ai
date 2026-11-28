@@ -2,7 +2,7 @@
  * MK-09 D2 / W6 / W7 / E6 / B1 — the decision modules, including the dropped-handoff race.
  * The 15-minute queued reaper deadline is not the D2 test.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { QUEUED_DEADLINE_MS } from './staleExecutionReaper';
 import {
   DROPPED_HANDOFF_REASON,
@@ -22,6 +22,7 @@ import {
   agentBudgetCeiling,
   agentBudgetRefusal,
   modelEntitlementRefusal,
+  preflightDispatchEntitlements,
 } from './dispatchEntitlements';
 
 const T = Date.parse('2026-11-21T12:00:00.000Z');
@@ -107,4 +108,15 @@ describe('MK-09-B1 per-agent budget', () => {
     expect(agentBudgetCeiling({})).toBe(DEFAULT_CLOUD_AGENT_BUDGET_MILLICENTS);
     expect(agentBudgetCeiling({ CLOUD_AGENT_BUDGET_MILLICENTS: '10' })).toBe(10);
   });
+});
+
+
+it('uses the selected agent’s cumulative ledger spend as a dispatch refusal', async () => {
+  const limit = vi.fn(async () => [{ spent: '250' }]);
+  const where = vi.fn(() => ({ limit }));
+  const db = { select: () => ({ from: () => ({ where }) }) };
+  await expect(preflightDispatchEntitlements({ CLOUD_AGENT_BUDGET_MILLICENTS: '250' } as never, db as never, {
+    tenantId: 12, cloudAgentRef: 'engineer-qa',
+  })).resolves.toMatchObject({ reason: AGENT_BUDGET_EXHAUSTED, message: expect.stringContaining('250/250') });
+  expect(where).toHaveBeenCalledOnce();
 });

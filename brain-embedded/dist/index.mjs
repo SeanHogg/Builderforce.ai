@@ -61,7 +61,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-P7CQYU5O.mjs";
+} from "./chunk-FWS6K2K3.mjs";
 import {
   BrainRequestError,
   LOCAL_ENGINE_FAILURE_CODES,
@@ -316,6 +316,8 @@ import {
   newSteerKey,
   nextFallbackModel,
   normalizeEvidencePath,
+  normalizeRelPath,
+  normalizeRelPathKey,
   offersHandOff,
   onBaseBranch,
   openRun,
@@ -396,7 +398,6 @@ import {
   syncIdText,
   ticketStatusMove,
   ticketToolVocabulary,
-  toPosixPath,
   toolActivity,
   toolCallArgBytes,
   toolCallPaths,
@@ -417,7 +418,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-QXFXX6JK.mjs";
+} from "./chunk-EB2NREWY.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -446,7 +447,7 @@ import {
   stripAskUser,
   stripReasoningTagsFromText,
   thoughtTextOf
-} from "./chunk-3DTCUCDH.mjs";
+} from "./chunk-4VGDXZAU.mjs";
 import {
   HELP_COMMAND_ID,
   createComposerCommandRegistry,
@@ -9307,8 +9308,8 @@ function canonicalTurnText(text2) {
   const { content, reasoning } = splitVendorReasoning({ content: text2 });
   return canonicalReasoningText(content, reasoning);
 }
-function persistStep(chatId, persistence, ev) {
-  void persistence.sendMessages(chatId, [stepRow(ev)]).catch(() => {
+function persistStep(chatId, persistence, ev, runId) {
+  void persistence.sendMessages(chatId, [stepRow(ev, runId)]).catch(() => {
   });
 }
 function stoppedTurnOf(c) {
@@ -9426,12 +9427,12 @@ function getRunWorkflow(chatId) {
   if (chatId == null) return [];
   return cells.get(chatId)?.workflow ?? [];
 }
-async function stopBeforeStart(runKey, chatId, persistence, still = () => true) {
+async function stopBeforeStart(runKey, chatId, persistence, still = () => true, runId) {
   const c = getCell(runKey);
   const step = { ts: nowIso(), category: "message", label: STOPPED_TURN_STEP, result: "Stopped by user before the run started." };
   pushTrace(c, step);
   try {
-    const rows = await persistence.sendMessages(chatId, [stepRow(step), stoppedBeforeStartRow()]);
+    const rows = await persistence.sendMessages(chatId, [stepRow(step, runId), stoppedBeforeStartRow()]);
     const row = rows[rows.length - 1];
     if (row && still()) {
       recordAppended(c, row);
@@ -11968,14 +11969,6 @@ function seedConfigLog(c, snap) {
 import { formatEvermindMemoryBlock as formatEvermindMemoryBlock2, countReconciledMemories } from "@seanhogg/builderforce-memory/evermind";
 import { transcriptTokens } from "@seanhogg/builderforce-memory/working";
 
-// src/run/normalizeRelPath.ts
-function normalizeRelPath(value) {
-  return toPosixPath(value.trim()).replace(/^\.\/+/, "");
-}
-function normalizeRelPathKey(value) {
-  return normalizeRelPath(value).replace(/\/+$/, "");
-}
-
 // src/runStore/answerAnchors.ts
 var FILE_READ_TOOLS = /* @__PURE__ */ new Set(["read_file", "view_file", "open_file", "read_files"]);
 var PATH_KEYS = ["path", "file", "filePath"];
@@ -13028,7 +13021,7 @@ async function prepareBrainRun(chatId, c, req, runKey, reportRunRow) {
   const metadata = {
     ...serverChatId != null ? { chatId: serverChatId } : {},
     ...req.clientChatId ? { clientChatId: req.clientChatId } : {},
-    guestTurnId: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    guestTurnId: req.runId ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     guestTurnInput: latestUserText(convo),
     mode: runMode,
     ...req.projectId != null ? { projectId: req.projectId } : {},
@@ -16310,7 +16303,7 @@ async function runPrepared(run) {
 }
 
 // src/runStore/beginRun.ts
-function beginRun(c, outcomeKey) {
+function beginRun(c, outcomeKey, runId) {
   c.running = true;
   c.claim = null;
   c.error = "";
@@ -16333,7 +16326,8 @@ function beginRun(c, outcomeKey) {
   c.stoppedTurn = null;
   c.turn = null;
   c.pendingQuestion = null;
-  if (typeof outcomeKey === "number") c.runId = runOutcomeId(outcomeKey, Date.now());
+  if (runId) c.runId = runId;
+  else if (typeof outcomeKey === "number") c.runId = runOutcomeId(outcomeKey, Date.now());
   c.abort = new AbortController();
   c.activity = { phase: "starting", startedAt: Date.now(), step: 0 };
 }
@@ -16374,9 +16368,9 @@ async function startRun(runKey, request, claim) {
     agentRow = row;
   };
   const req = { ...request, persistence: runPersistence };
-  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev);
-  beginRun(c, chatId);
-  const { userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request;
+  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);
+  beginRun(c, chatId, request.runId);
+  const { runId: _runId, userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request;
   c.lastRequest = rerun;
   const opening = personMarkedRunTurns(req);
   if (opening.seed && c.transcript.length === 0) {

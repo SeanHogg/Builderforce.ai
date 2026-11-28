@@ -1,4 +1,5 @@
 import path from "node:path";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import type { AgentTool } from "../builderforce/model/agent-types.js";
 import type { SessionSystemPromptReport } from "../config/sessions/types.js";
 import type { EmbeddedContextFile } from "./embedded-helpers.js";
@@ -43,7 +44,7 @@ function buildInjectedWorkspaceFiles(params: {
   const injectedByPath = new Map(params.injectedFiles.map((f) => [f.path, f.content]));
   const injectedByBaseName = new Map<string, string>();
   for (const file of params.injectedFiles) {
-    const normalizedPath = file.path.replace(/\\/g, "/");
+    const normalizedPath = toPosixPath(file.path);
     const baseName = path.posix.basename(normalizedPath);
     if (!injectedByBaseName.has(baseName)) {
       injectedByBaseName.set(baseName, file.content);

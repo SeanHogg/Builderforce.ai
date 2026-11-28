@@ -8,6 +8,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 export type StagedEdit = {
   filePath: string;
@@ -64,10 +65,10 @@ export function resolveStagedTarget(input: string): StagedEdit | undefined {
   if (!trimmed) return undefined;
   const exact = getStagedEdit(trimmed);
   if (exact) return exact;
-  const needle = trimmed.replace(/\\/g, "/").toLowerCase();
+  const needle = toPosixPath(trimmed).toLowerCase();
   const edits = getStagedEdits();
   const bySuffix = edits.filter((e) =>
-    e.filePath.replace(/\\/g, "/").toLowerCase().endsWith(needle),
+    toPosixPath(e.filePath).toLowerCase().endsWith(needle),
   );
   if (bySuffix.length === 1) return bySuffix[0];
   const base = path.basename(trimmed).toLowerCase();
@@ -272,6 +273,4 @@ export function buildStagedSummary(): string {
   }
   lines.push("");
   lines.push("Run /diff to review, /accept to apply all, /reject to discard all.");
-  lines.push("Run /diff <file>, /accept <file>, or /reject <file> for a single file.");
-  return lines.join("\n");
-}
+  lines.push("Run /diff <file>, /accept <file>, or /r

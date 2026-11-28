@@ -4,6 +4,7 @@ import {
   classifyPlatformRequest,
   createGuardedPlatformFetch,
   createPlatformPolicy,
+  createPlatformRequestAccount,
   platformApiPath,
   platformHttpUrl,
   platformRequestMethod,
@@ -13,7 +14,6 @@ import {
   type InferenceMode,
   type PlatformCapability,
   type PlatformPolicySnapshot,
-  type PlatformRequestRecord,
 } from "@builderforce/local-first";
 import { bindInferenceMode, inferenceModeState, onDidChangeInferenceMode } from "../models/inferenceModeSetting";
 
@@ -33,8 +33,7 @@ export function platformInferenceMode(): InferenceMode {
 export function platformCapabilityAllows(capability: PlatformCapability): boolean {
   return policy.allows(capability);
 }
-const requests: PlatformRequestRecord[] = [];
-const totals = { attempted: 0, blocked: 0 };
+const requests = createPlatformRequestAccount();
 const nativeFetch = globalThis.fetch.bind(globalThis);
 const defaultGateway = new URL(EDITOR_GATEWAY_BASE);
 let restoreFetch: (() => void) | undefined;
@@ -43,9 +42,7 @@ export function platformPolicy() {
   return policy;
 }
 
-export function platformRequestAccount(): { attempted: number; blocked: number; recent: readonly PlatformRequestRecord[] } {
-  return { ...totals, recent: [...requests] };
-}
+export const platformRequestAccount = requests.snapshot;
 
 /** Resolve the same origins and gateway mount the editor's transports use. */
 function platformPath(input: string | URL | Request): string | null {
@@ -79,19 +76,12 @@ export function platformRequestRefusalFor(input: string | URL | Request, init?: 
   return platformRequestRefusal({ pathname, method: platformRequestMethod(input, init) }, { mode, snapshot: policy.snapshot() });
 }
 
-const recordRequest = (record: PlatformRequestRecord): void => {
-  totals[record.outcome]++;
-  const url = platformHttpUrl(record.url);
-  requests.push({ ...record, url: url ? `${url.origin}${url.pathname}` : "" });
-  if (requests.length > 1_000) requests.splice(0, requests.length - 1_000);
-};
-
 /** Account for a platform signalling socket at the host-to-webview handoff. */
 export function allowPlatformSocket(input: string): boolean {
   const capability = platformCapabilityFor(input);
   if (!capability) return false;
   const refused = platformRequestRefusalFor(input);
-  recordRequest({
+  requests.record({
     capability: refused ?? capability,
     url: input,
     outcome: refused ? "blocked" : "attempted",
@@ -104,14 +94,14 @@ export function allowPlatformSocket(input: string): boolean {
 const guarded = createGuardedPlatformFetch({
   policy,
   fetch: (input, init) => nativeFetch(input, init),
-  onRequest: recordRequest,
+  onRequest: requests.record,
 });
 
 /** Every other platform request (the global `fetch`): the shared request gate. */
 const gatedGlobal = createGuardedPlatformFetch<string | URL | Request>({
   policy,
   fetch: (input, init) => nativeFetch(input, init),
-  onRequest: recordRequest,
+  onRequest: requests.record,
   decide: (_capability, input, init) => platformRequestRefusalFor(input, init),
 });
 

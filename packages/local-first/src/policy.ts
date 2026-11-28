@@ -1,4 +1,4 @@
-import { platformRequestUrl } from './platformRoutes.js';
+import { platformHttpUrl, platformRequestUrl } from './platformRoutes.js';
 
 export type PlatformCapability =
   | 'synchronize'
@@ -85,7 +85,6 @@ export function createPlatformPolicy(initial: Partial<PlatformPolicySnapshot> = 
     },
   };
 }
-
 /** Whether the person's mode reaches the platform at all (not Local only): gateway,
  *  connected features or sync is on. */
 export function platformReachable(snapshot: Readonly<PlatformPolicySnapshot>): boolean {
@@ -119,6 +118,22 @@ export interface PlatformRequestRecord {
   at: string;
 }
 
+export function createPlatformRequestAccount(baseUrl?: () => string | undefined) {
+  const recent: PlatformRequestRecord[] = [];
+  const totals = { attempted: 0, blocked: 0 };
+  return {
+    record(request: PlatformRequestRecord): void {
+      totals[request.outcome]++;
+      const url = platformHttpUrl(request.url, baseUrl?.());
+      recent.push({ ...request, url: url ? `${url.origin}${url.pathname}` : '' });
+      if (recent.length > 1_000) recent.splice(0, recent.length - 1_000);
+    },
+    snapshot(): { attempted: number; blocked: number; recent: readonly PlatformRequestRecord[] } {
+      return { ...totals, recent: [...recent] };
+    },
+  };
+}
+
 export function createGuardedPlatformFetch<Input extends string | URL | Request = string>(options: {
   policy: PlatformPolicy;
   fetch: (input: Input, init?: RequestInit) => Promise<Response>;
@@ -145,4 +160,3 @@ export function createGuardedPlatformFetch<Input extends string | URL | Request 
     return options.fetch(input, { ...init, redirect: 'error' });
   };
 }
-

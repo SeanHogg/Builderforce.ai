@@ -18,43 +18,80 @@ export interface WalkOptions {
   /** The scope the glob resolves against (the raw `subdir` argument). */
   scope?: string;
   unbounded?: boolean;
-  dirFilter: (name: string) => boolean;
+  /** Which directories are entered. Receives the entry's name and its root-relative path. */
+  dirFilter: (name: string, path: string) => boolean;
+  /** Which files are collected (root-relative path), after the glob. */
+  fileFilter?: (path: string) => boolean;
+  /** A per-caller file cap, in place of `LIST_MAX_FILES` (`unbounded` still lifts it). */
+  maxFiles?: number;
+  /** Directories more than this many levels below `start` are neither collected nor entered. */
+  maxDepth?: number;
+  /** At most this many directories are listed (the start counts); more queued ⇒ `truncated`. */
+  maxDirs?: number;
+  /**
+   * Called with each listed directory's entries; returns the entries to process. Returning `[]` drops
+   * the directory wholesale (a nested checkout); dropping only its subdirectories prunes the descent.
+   */
+  filterEntries?: (dir: string, entries: WorkspaceEntry[]) => WorkspaceEntry[];
+  /** A NESTED directory that could not be listed (the start failing always throws). Absent: skipped. */
+  onError?: (dir: string, error: unknown) => void;
 }
 
+/** What a walk found: the files (sorted), the directories entered (breadth-first discovery order), and whether a cap stopped it. */
+export interface WalkResult {
+  paths: string[];
+  dirs: string[];
+  truncated: boolean;
+}
+
+const depthOf = (p: string): number => (p === "" ? 0 : p.split("/").length);
+const byPath = (a: WorkspaceEntry, b: WorkspaceEntry): number => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+
 /** Collect root-relative file paths from `start`, bounded and sorted. */
-export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<{ paths: string[]; truncated: boolean }> {
-  const cap = o.unbounded ? Number.POSITIVE_INFINITY : LIST_MAX_FILES;
+export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<WalkResult> {
+  const cap = o.unbounded ? Number.POSITIVE_INFINITY : (o.maxFiles ?? LIST_MAX_FILES);
+  const maxDirs = o.maxDirs ?? Number.POSITIVE_INFINITY;
+  const startDepth = depthOf(o.start);
   const out: string[] = [];
+  const dirs: string[] = [];
   const queue: string[] = [o.start];
   let truncated = false;
+  let listed = 0;
   let first = true;
   while (queue.length > 0) {
-    if (out.length >= cap) { truncated = true; break; }
+    if (out.length >= cap || listed >= maxDirs) { truncated = true; break; }
     const dir = queue.shift() ?? "";
-    const entries: Array<{ path: string; kind: "file" | "dir" }> = [];
+    let entries: WorkspaceEntry[] = [];
     try {
       for await (const e of fs.list(dir, {})) entries.push(e);
     } catch (e) {
-      // The directory the caller NAMED failing is the caller's answer; a nested one is skipped.
+      // The directory the caller NAMED failing is the caller's answer; a nested one is reported and skipped.
       if (first) throw e;
+      o.onError?.(dir, e);
       continue;
     }
     first = false;
+    listed++;
+    entries.sort(byPath);
+    if (o.filterEntries) entries = o.filterEntries(dir, entries);
     for (const entry of entries) {
       if (entry.kind === "dir") {
         const name = entry.path.split("/").pop() ?? entry.path;
-        if (!o.dirFilter(name)) continue;
+        if (!o.dirFilter(name, entry.path)) continue;
+        if (o.maxDepth !== undefined && depthOf(entry.path) - startDepth > o.maxDepth) continue;
         // Prune directories the glob cannot reach so the match budget is not spent on unrelated trees.
         if (o.glob && !dirMayContainGlobMatch(entry.path, o.glob, o.scope)) continue;
+        dirs.push(entry.path);
         queue.push(entry.path);
       } else {
         if (o.glob && !matchGlobInScope(entry.path, o.glob, o.scope)) continue;
+        if (o.fileFilter && !o.fileFilter(entry.path)) continue;
         if (out.length >= cap) { truncated = true; break; }
         out.push(entry.path);
       }
     }
   }
-  return { paths: out.sort((a, b) => a.localeCompare(b)), truncated };
+  return { paths: out.sort((a, b) => a.localeCompare(b)), dirs, truncated };
 }
 
 /**

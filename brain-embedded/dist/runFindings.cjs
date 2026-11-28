@@ -11068,6 +11068,7 @@ function parseStepMessage(metadata) {
     if (m.kind !== "step" || typeof m.category !== "string") return null;
     return {
       step: {
+        ...typeof m.runId === "string" ? { runId: m.runId } : {},
         category: m.category,
         label: typeof m.label === "string" ? m.label : m.category,
         args: m.args,

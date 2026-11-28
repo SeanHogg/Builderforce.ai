@@ -1145,9 +1145,10 @@ function capped(value) {
   }
   return s.length > STEP_RESULT_CAP ? `${s.slice(0, STEP_RESULT_CAP)}\u2026[${s.length - STEP_RESULT_CAP} more chars]` : value ?? null;
 }
-function stepRow(step) {
+function stepRow(step, runId) {
   const metadata = JSON.stringify({
     kind: "step",
+    ...runId ? { runId } : {},
     category: step.category,
     label: step.label,
     args: step.args ?? null,
@@ -10304,6 +10305,15 @@ function matchGlob(pathPosix, pattern) {
 }
 function toPosixPath(p) {
   return p.split("\\").join("/");
+}
+function stripLeadingDotSlash(p) {
+  return p.replace(/^(?:\.\/+)+/, "");
+}
+function normalizeRelPath(value) {
+  return stripLeadingDotSlash(toPosixPath(value.trim()));
+}
+function normalizeRelPathKey(value) {
+  return normalizeRelPath(value).replace(/\/+$/, "");
 }
 function normalizeScopeDir(raw) {
   return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
@@ -31123,8 +31133,8 @@ function canonicalTurnText(text2) {
   const { content, reasoning } = splitVendorReasoning({ content: text2 });
   return canonicalReasoningText(content, reasoning);
 }
-function persistStep(chatId, persistence, ev) {
-  void persistence.sendMessages(chatId, [stepRow(ev)]).catch(() => {
+function persistStep(chatId, persistence, ev, runId) {
+  void persistence.sendMessages(chatId, [stepRow(ev, runId)]).catch(() => {
   });
 }
 function stoppedTurnOf(c) {
@@ -31242,12 +31252,12 @@ function getRunWorkflow(chatId) {
   if (chatId == null) return [];
   return cells.get(chatId)?.workflow ?? [];
 }
-async function stopBeforeStart(runKey, chatId, persistence, still = () => true) {
+async function stopBeforeStart(runKey, chatId, persistence, still = () => true, runId) {
   const c = getCell(runKey);
   const step = { ts: nowIso(), category: "message", label: STOPPED_TURN_STEP, result: "Stopped by user before the run started." };
   pushTrace(c, step);
   try {
-    const rows = await persistence.sendMessages(chatId, [stepRow(step), stoppedBeforeStartRow()]);
+    const rows = await persistence.sendMessages(chatId, [stepRow(step, runId), stoppedBeforeStartRow()]);
     const row = rows[rows.length - 1];
     if (row && still()) {
       recordAppended(c, row);
@@ -33038,6 +33048,7 @@ function parseStepMessage(metadata) {
     if (m.kind !== "step" || typeof m.category !== "string") return null;
     return {
       step: {
+        ...typeof m.runId === "string" ? { runId: m.runId } : {},
         category: m.category,
         label: typeof m.label === "string" ? m.label : m.category,
         args: m.args,
@@ -36359,14 +36370,6 @@ function seedConfigLog(c, snap) {
 var import_evermind2 = require("@seanhogg/builderforce-memory/evermind");
 var import_working17 = require("@seanhogg/builderforce-memory/working");
 
-// src/run/normalizeRelPath.ts
-function normalizeRelPath(value) {
-  return toPosixPath(value.trim()).replace(/^\.\/+/, "");
-}
-function normalizeRelPathKey(value) {
-  return normalizeRelPath(value).replace(/\/+$/, "");
-}
-
 // src/runStore/answerAnchors.ts
 var FILE_READ_TOOLS = /* @__PURE__ */ new Set(["read_file", "view_file", "open_file", "read_files"]);
 var PATH_KEYS = ["path", "file", "filePath"];
@@ -37419,7 +37422,7 @@ async function prepareBrainRun(chatId, c, req, runKey, reportRunRow) {
   const metadata = {
     ...serverChatId != null ? { chatId: serverChatId } : {},
     ...req.clientChatId ? { clientChatId: req.clientChatId } : {},
-    guestTurnId: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    guestTurnId: req.runId ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     guestTurnInput: latestUserText(convo),
     mode: runMode,
     ...req.projectId != null ? { projectId: req.projectId } : {},
@@ -40701,7 +40704,7 @@ async function runPrepared(run) {
 }
 
 // src/runStore/beginRun.ts
-function beginRun(c, outcomeKey) {
+function beginRun(c, outcomeKey, runId) {
   c.running = true;
   c.claim = null;
   c.error = "";
@@ -40724,7 +40727,8 @@ function beginRun(c, outcomeKey) {
   c.stoppedTurn = null;
   c.turn = null;
   c.pendingQuestion = null;
-  if (typeof outcomeKey === "number") c.runId = runOutcomeId(outcomeKey, Date.now());
+  if (runId) c.runId = runId;
+  else if (typeof outcomeKey === "number") c.runId = runOutcomeId(outcomeKey, Date.now());
   c.abort = new AbortController();
   c.activity = { phase: "starting", startedAt: Date.now(), step: 0 };
 }
@@ -40765,9 +40769,9 @@ async function startRun(runKey, request, claim) {
     agentRow = row;
   };
   const req = { ...request, persistence: runPersistence };
-  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev);
-  beginRun(c, chatId);
-  const { userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request;
+  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);
+  beginRun(c, chatId, request.runId);
+  const { runId: _runId, userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request;
   c.lastRequest = rerun;
   const opening = personMarkedRunTurns(req);
   if (opening.seed && c.transcript.length === 0) {

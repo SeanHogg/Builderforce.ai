@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, isNotNull, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { executionRollbacks, projectRepositories, pullRequests } from '../../infrastructure/database/schema';
@@ -14,10 +14,10 @@ export async function refreshPrExecutionMergeability(
 ): Promise<void> {
   const runs = await db.selectDistinct({ executionId: executionRollbacks.executionId })
     .from(executionRollbacks)
-    .where(scopedToTenant(executionRollbacks, tenantId, eq(executionRollbacks.prRowId, prId)));
+    .where(scopedToTenant(executionRollbacks, tenantId, eq(executionRollbacks.prRowId, prId), isNotNull(executionRollbacks.executionId)));
   if (!runs.length) return;
   const record = mergeabilityRecord(verdict ?? await getLivePullRequestMergeability(coords));
-  await Promise.all(runs.map(({ executionId }) => stampExecutionPrMergeability(db, tenantId, executionId, record)));
+  await Promise.all(runs.flatMap(({ executionId }) => executionId == null ? [] : [stampExecutionPrMergeability(db, tenantId, executionId, record)]));
 }
 
 /** GitHub PR edits and pushes can change mergeability after a cloud run has landed. */

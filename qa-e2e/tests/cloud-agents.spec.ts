@@ -119,7 +119,10 @@ for (const variant of ['steer', 'no-repository', 'cancel'] as const) {
         await expect.poll(async () => (await trace(run.id)).trace.toolEvents
           .some((e) => e.toolName === 'steer.applied' && object(e.args).text === text), poll).toBe(true);
       } else if (variant === 'cancel') {
-        await expect.poll(async () => (await trace(run.id)).execution.status, poll).toBe('running');
+        await expect.poll(async () => {
+          const current = await trace(run.id);
+          return current.execution.status === 'running' && current.trace.usageSnapshots.length > 0;
+        }, poll).toBe(true);
         await request(`${executionUrl(run.id)}/cancel`, 'POST');
       }
 
@@ -133,7 +136,11 @@ for (const variant of ['steer', 'no-repository', 'cancel'] as const) {
         const snapshot = ended.trace.usageSnapshots;
         expect(snapshot.length).toBeGreaterThan(0);
         expect(snapshot.every((point) => point.executionId === run.id && point.cloudAgentRef === agentRef)).toBe(true);
-        expect(snapshot.reduce((sum, point) => sum + point.inputTokens + point.outputTokens, 0)).toBe(ended.trace.cost.totalTokens);
+        await expect.poll(async () => {
+          const { trace: current } = await trace(run.id);
+          const total = current.usageSnapshots.reduce((sum, point) => sum + point.inputTokens + point.outputTokens, 0);
+          return current.cost.totalTokens === total;
+        }, poll).toBe(true);
       }
       if (variant === 'no-repository') {
         expect(ended.trace.toolEvents.some((e) => e.toolName === 'pr_skipped' && object(e.args).reason === 'no_repository')).toBe(true);

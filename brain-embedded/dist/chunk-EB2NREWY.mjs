@@ -4,7 +4,7 @@ import {
   malformedCallOutcome,
   runAgentLoop,
   trimRepetitionLoop
-} from "./chunk-3DTCUCDH.mjs";
+} from "./chunk-4VGDXZAU.mjs";
 
 // src/streamFailureDetail.ts
 function hostOf(url) {
@@ -3648,6 +3648,15 @@ function matchGlob(pathPosix, pattern) {
 }
 function toPosixPath(p) {
   return p.split("\\").join("/");
+}
+function stripLeadingDotSlash(p) {
+  return p.replace(/^(?:\.\/+)+/, "");
+}
+function normalizeRelPath(value) {
+  return stripLeadingDotSlash(toPosixPath(value.trim()));
+}
+function normalizeRelPathKey(value) {
+  return normalizeRelPath(value).replace(/\/+$/, "");
 }
 function normalizeScopeDir(raw) {
   return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
@@ -19431,6 +19440,7 @@ function parseStepMessage(metadata) {
     if (m.kind !== "step" || typeof m.category !== "string") return null;
     return {
       step: {
+        ...typeof m.runId === "string" ? { runId: m.runId } : {},
         category: m.category,
         label: typeof m.label === "string" ? m.label : m.category,
         args: m.args,
@@ -21711,7 +21721,8 @@ export {
   resolveCallName,
   toolNameSet,
   toolCallPaths,
-  toPosixPath,
+  normalizeRelPath,
+  normalizeRelPathKey,
   isMutatingTool,
   renderPolicyDirectives,
   stableStringify,
@@ -21964,4 +21975,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-QXFXX6JK.mjs.map
+//# sourceMappingURL=chunk-EB2NREWY.mjs.map

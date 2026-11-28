@@ -3,6 +3,7 @@ import {
   classifyPlatformRequest,
   createGuardedPlatformFetch,
   createPlatformPolicy,
+  createPlatformRequestAccount,
   isInferenceMode,
   PlatformAccessDenied,
   platformApiPath,
@@ -12,7 +13,6 @@ import {
   type InferenceMode,
   type PlatformCapability,
   type PlatformPolicySnapshot,
-  type PlatformRequestRecord,
 } from '@builderforce/local-first';
 import type { CapabilityInputs } from '../../../src/tools/capabilityStates';
 import { handleFrame } from '../bridge/bridgeTransport';
@@ -27,7 +27,7 @@ import { onInit } from '../bridge/bridgeState';
 const policy = createPlatformPolicy();
 /** Refused (`local-only`) until the host names the mode. */
 let mode: InferenceMode = 'local-only';
-const requests: PlatformRequestRecord[] = [];
+const requests = createPlatformRequestAccount(() => globalThis.location?.href);
 const origins = new Set<string>(BUILDERFORCE_PLATFORM_ORIGINS);
 const defaultGateway = new URL(EDITOR_GATEWAY_BASE);
 let gateway = defaultGateway;
@@ -71,13 +71,7 @@ export function subscribeWebviewPolicy(listener: () => void): () => void {
   return () => policyListeners.delete(listener);
 }
 
-export function webviewPlatformRequestAccount(): { attempted: number; blocked: number; recent: readonly PlatformRequestRecord[] } {
-  return {
-    attempted: requests.filter((record) => record.outcome === 'attempted').length,
-    blocked: requests.filter((record) => record.outcome === 'blocked').length,
-    recent: [...requests],
-  };
-}
+export const webviewPlatformRequestAccount = requests.snapshot;
 
 function rememberOrigin(value: string | undefined): void {
   if (!value) return;
@@ -122,10 +116,7 @@ export function installWebviewPlatformPolicy(): void {
       const parsed = platformHttpUrl(input, globalThis.location?.href);
       return parsed ? refusalFor(parsed, platformRequestMethod(input, init)) : null;
     },
-    onRequest(record) {
-      requests.push(record);
-      if (requests.length > 1_000) requests.splice(0, requests.length - 1_000);
-    },
+    onRequest: requests.record,
   });
   globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
     const parsed = platformHttpUrl(input, globalThis.location?.href);
@@ -140,9 +131,16 @@ export function installWebviewPlatformPolicy(): void {
     globalThis.WebSocket = class extends NativeWebSocket {
       constructor(url: string | URL, protocols?: string | string[]) {
         const parsed = platformHttpUrl(url, globalThis.location?.href);
-        // Throw before super() so a denied platform socket is never opened.
-        const refused = parsed ? refusalFor(parsed, 'GET') : null;
-        if (refused) throw new PlatformAccessDenied(refused);
+        if (parsed && origins.has(parsed.origin)) {
+          const refused = refusalFor(parsed, 'GET');
+          requests.record({
+            capability: refused ?? classifyPlatformRequest(platformApiPath(parsed, gateway, defaultGateway)),
+            url: parsed.href,
+            outcome: refused ? 'blocked' : 'attempted',
+            at: new Date().toISOString(),
+          });
+          if (refused) throw new PlatformAccessDenied(refused);
+        }
         super(url, protocols);
       }
     };

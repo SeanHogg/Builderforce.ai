@@ -63,8 +63,9 @@ export async function cloudAgentSpentMillicents(
       .from(llmUsageLog)
       .where(and(
         eq(llmUsageLog.tenantId, tenantId),
-        cloudAgentRef ? eq(llmUsageLog.cloudAgentRef, cloudAgentRef) : isNull(llmUsageLog.cloudAgentRef),
-        isNotNull(llmUsageLog.executionId),
+        cloudAgentRef
+          ? eq(llmUsageLog.cloudAgentRef, cloudAgentRef)
+          : and(isNull(llmUsageLog.cloudAgentRef), isNull(llmUsageLog.agentHostId), isNotNull(llmUsageLog.executionId)),
       ))
       .limit(1);
     const n = Number(row?.spent ?? 0);

@@ -12,9 +12,10 @@ function capped(value) {
   }
   return s.length > STEP_RESULT_CAP ? `${s.slice(0, STEP_RESULT_CAP)}\u2026[${s.length - STEP_RESULT_CAP} more chars]` : value ?? null;
 }
-function stepRow(step) {
+function stepRow(step, runId) {
   const metadata = JSON.stringify({
     kind: "step",
+    ...runId ? { runId } : {},
     category: step.category,
     label: step.label,
     args: step.args ?? null,
@@ -831,4 +832,4 @@ export {
   askUserAnchorId,
   selectPendingAskUser
 };
-//# sourceMappingURL=chunk-3DTCUCDH.mjs.map
+//# sourceMappingURL=chunk-4VGDXZAU.mjs.map

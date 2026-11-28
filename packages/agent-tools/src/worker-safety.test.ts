@@ -10,7 +10,8 @@
 
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { isBuiltin } from "node:module";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SRC = dirname(fileURLToPath(import.meta.url));
@@ -31,25 +32,44 @@ const CODE_NODE_ONLY_DIR = join(CODE_SRC, "parse", "node");
 function codeSourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) return full === CODE_NODE_ONLY_DIR ? [] : codeSourceFiles(full);
+    if (entry.isDirectory()) return codeSourceFiles(full);
     return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [full] : [];
   });
 }
 
+function isWithin(root: string, target: string): boolean {
+  const path = relative(root, target);
+  return path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+}
+
+function codeImports(file: string): string[] {
+  const source = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  return Array.from(source.matchAll(/\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)["']([^"']+)["']/g), ([, specifier]) => specifier!);
+}
+
 describe("worker safety: @seanhogg/builderforce-code", () => {
-  it("has no `node:` import outside the node-only `./parse/node` subpath", () => {
+  it("keeps the Node parser and builtins out of every Worker-safe subpath", () => {
     const offenders: string[] = [];
     for (const file of codeSourceFiles(CODE_SRC)) {
-      const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-      if (/from\s+["']node:/.test(code) || /require\(\s*["']node:/.test(code)) offenders.push(file);
+      if (isWithin(CODE_NODE_ONLY_DIR, file)) continue;
+      for (const specifier of codeImports(file)) {
+        const usesNodeParser = specifier === "@seanhogg/builderforce-code/parse/node"
+          || (specifier.startsWith(".") && isWithin(CODE_NODE_ONLY_DIR, resolve(dirname(file), specifier)));
+        if (isBuiltin(specifier) || usesNodeParser) offenders.push(`${file}: ${specifier}`);
+      }
     }
     expect(offenders).toEqual([]);
   });
 
   it("imports nothing from agent-tools, workspace-mcp or a host (it sits below them)", () => {
     const offenders: string[] = [];
-    for (const file of [...codeSourceFiles(CODE_SRC), ...readdirSync(CODE_NODE_ONLY_DIR).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).map((f) => join(CODE_NODE_ONLY_DIR, f))]) {
-      if (/from\s+["']@builderforce\/(?:agent-tools|workspace-mcp)/.test(readFileSync(file, "utf8"))) offenders.push(file);
+    for (const file of codeSourceFiles(CODE_SRC)) {
+      for (const specifier of codeImports(file)) {
+        if (/^@builderforce\/(?:agent-tools|workspace-mcp)(?:\/|$)/.test(specifier)
+          || (specifier.startsWith(".") && !isWithin(CODE_SRC, resolve(dirname(file), specifier)))) {
+          offenders.push(`${file}: ${specifier}`);
+        }
+      }
     }
     expect(offenders).toEqual([]);
   });
