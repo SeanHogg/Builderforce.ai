@@ -152,7 +152,8 @@ export default function StageHost({ fallback: Fallback, ...p }: StageHostProps) 
     }, [trace, location]);
     const onRenderError = useCallback((error: Error) => { trace('frame failed', location, error); setFailedAt(location); }, [trace, location]);
     useEffect(() => {
-        if (renderer !== null) trace('renderer', `${location} renderer=${renderer === false ? 'list (WebGL 2 unavailable)' : renderer.kind}`);
+        if (renderer === false) trace('webgl unavailable', location);
+        else if (renderer) trace('renderer', `${location} renderer=${renderer.kind}`);
     }, [trace, renderer, location]);
     const fallback = <StageFallback key={p.graph.scope.rootId} {...p} fallback={Fallback} />;
     if (renderer === false || failedAt === location) return fallback;

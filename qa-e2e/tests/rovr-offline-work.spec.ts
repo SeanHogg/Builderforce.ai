@@ -187,9 +187,16 @@ async function runRovr(inject: boolean): Promise<void> {
           'session.key': 'offline-fixture-key', 'session.tenantId': 7, 'session.userId': 'offline-account',
           'policy.inferenceMode': 'hybrid', 'policy.synchronize': true,
         });
+        await expect.poll(() => server.batches().length, { timeout: 20_000 }).toBe(1);
+        // The sign-in changes workspace and resets the selected chat. Reopen it from
+        // the packaged panel's history to check the same durable task after replay.
+        const historyToggle = page.getByRole('button', { name: 'Chat history', exact: true });
+        const historyId = await historyToggle.getAttribute('aria-controls');
+        await historyToggle.click();
+        await page.locator(`[id="${historyId}"]`).getByText('New chat', { exact: true }).click();
         await expect.poll(async () => {
           await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-          return (await read()).status;
+          return page.locator('[data-ticket-id]').filter({ hasText: TICKET }).getAttribute('data-sync-status', { timeout: 1000 }).catch(() => null);
         }, { timeout: 15_000 }).toBe('synced');
       },
     };
@@ -203,9 +210,11 @@ async function runRovr(inject: boolean): Promise<void> {
     }
   } finally {
     await context?.close().catch(() => undefined);
-    await gateway?.close();
-    await server.close();
-    await rm(profile, { recursive: true, force: true, maxRetries: 6 });
+    try {
+      await Promise.all([gateway?.close(), server.close()]);
+    } finally {
+      await rm(profile, { recursive: true, force: true, maxRetries: 6 });
+    }
   }
 }
 

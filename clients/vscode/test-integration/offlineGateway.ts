@@ -28,6 +28,7 @@ export async function startVsixOfflineGateway(syncBaseUrl: string) {
   let codeIssued = false;
   let deviceApproved = false;
   let tenantMinted = false;
+  const exchanges: string[] = [];
 
   const handle = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     if (request.method === 'GET' && request.url === '/activate') {
@@ -68,6 +69,10 @@ export async function startVsixOfflineGateway(syncBaseUrl: string) {
     json(response, 404, { error: 'unknown_acceptance_route' });
   };
   const server = createServer((request, response) => {
+    response.once('finish', () => {
+      const pathname = new URL(request.url ?? '/', baseUrl).pathname;
+      exchanges.push(`${request.method} ${pathname} ${response.statusCode}`);
+    });
     void handle(request, response).catch(() => json(response, 400, { error: 'invalid_acceptance_request' }));
   });
   await new Promise<void>((resolve, reject) => {
@@ -83,6 +88,7 @@ export async function startVsixOfflineGateway(syncBaseUrl: string) {
   return {
     baseUrl: baseUrl!,
     authenticated: () => codeIssued && deviceApproved && tenantMinted,
+    exchanges: () => [...exchanges],
     close: async () => {
       server.closeAllConnections();
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));

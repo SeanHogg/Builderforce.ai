@@ -7,6 +7,14 @@ import { selectPendingOf } from './pendingQueries.js';
 export const PROJECT_MEMORY_FACT_KIND = 'project-memory-fact' as const;
 export const MAX_PROJECT_MEMORY_STATEMENT_CHARS = 16_000;
 
+/** The historical record kind is shared across the three governed fact scopes. */
+export function memoryFactDestinationKind(destination: EntityDestination): 'tenant' | 'project' | 'ticket' | undefined {
+  if (destination.kind !== 'bound' || !destination.tenantId || destination.accountId || destination.repository) return undefined;
+  if (destination.ticketId !== undefined) return destination.ticketId && destination.projectId === undefined ? 'ticket' : undefined;
+  if (destination.projectId !== undefined) return destination.projectId ? 'project' : undefined;
+  return 'tenant';
+}
+
 export type ProjectMemoryFact = {
   readonly kind: typeof PROJECT_MEMORY_FACT_KIND;
   readonly key: string;
@@ -14,7 +22,7 @@ export type ProjectMemoryFact = {
   readonly expiresAt?: string;
 };
 
-/** Project identity is immutable. The same key in a second project gets a separate record. */
+/** Scope identity is immutable. The same key in another scope gets a separate record. */
 export function projectMemoryFactId(destination: EntityDestination, key: string): string {
   return stableEntityId(JSON.stringify([PROJECT_MEMORY_FACT_KIND, destinationKey(destination), key]));
 }
@@ -39,19 +47,22 @@ export function isProjectMemoryFactExpired(fact: ProjectMemoryFact, now = Date.n
 }
 
 /** Journal an explicit project import or edit with its original destination. */
-export async function writeLocalProjectMemoryFacts(
-  store: LocalFirstStore,
-  input: {
-    destination: EntityDestination;
-    deviceId: string;
-    changes: readonly { key: string; statement?: string }[];
-    occurredAt: string;
-  },
-): Promise<void> {
+export async function writeLocalProjectMemoryFacts(store: LocalFirstStore, input: LocalScopedMemoryWrite): Promise<void> {
+  if (memoryFactDestinationKind(input.destination) !== 'project') throw new Error('project_destination_required');
+  await writeLocalScopedMemoryFacts(store, input);
+}
+
+interface LocalScopedMemoryWrite {
+  destination: EntityDestination;
+  deviceId: string;
+  changes: readonly { key: string; statement?: string }[];
+  occurredAt: string;
+}
+
+/** Journal a fact only under the explicitly supplied, resolved memory destination. */
+export async function writeLocalScopedMemoryFacts(store: LocalFirstStore, input: LocalScopedMemoryWrite): Promise<void> {
   const { destination, deviceId, occurredAt } = input;
-  if (destination.kind !== 'bound' || !destination.tenantId || !destination.projectId || destination.accountId || destination.repository) {
-    throw new Error('project_destination_required');
-  }
+  if (!memoryFactDestinationKind(destination)) throw new Error('memory_destination_required');
   await store.transact(async (tx) => {
     for (const change of input.changes) {
       const deleting = change.statement === undefined;

@@ -33,7 +33,7 @@ import type { SyncEventInput } from './syncPorts';
 export const MAX_PUSH_EVENTS = 100;
 export const MAX_PULL_RECORDS = 500;
 const OPERATIONS = new Set(['create', 'update', 'delete', 'import']);
-const DESTINATION_FIELDS = ['platformInstance', 'accountId', 'tenantId', 'projectId', 'repository'] as const;
+const DESTINATION_FIELDS = ['platformInstance', 'accountId', 'tenantId', 'projectId', 'repository', 'ticketId'] as const;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

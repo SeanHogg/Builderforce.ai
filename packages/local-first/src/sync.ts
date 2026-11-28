@@ -20,7 +20,7 @@ import { addSyncSummary, countReceipt, emptySyncSummary, type SyncSummary } from
 import { parseSyncId, type SyncId } from './entityId.js';
 import { isAlreadySatisfiedDelete, isPermanentRefusal } from './permanentRefusals.js';
 import { applyPulledLinkTombstone, derivedIdOfPulledLink, hasLivePendingOfRow, mappingCarriesServerKey, PulledLinkIndex, pulledLinkPayload, repairLegacyLinksOnce } from './pulledChatTicketLink.js';
-import { PROJECT_MEMORY_FACT_KIND, projectMemoryFactId, readProjectMemoryFact } from './projectMemoryFact.js';
+import { PROJECT_MEMORY_FACT_KIND, memoryFactDestinationKind, projectMemoryFactId, readProjectMemoryFact } from './projectMemoryFact.js';
 
 export const SYNC_PROTOCOL_VERSION = 1;
 
@@ -230,7 +230,7 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
       for (const record of [...result.records.filter((r) => !isLink(r)), ...result.records.filter(isLink)]) {
         if (record.entityType === PROJECT_MEMORY_FACT_KIND) {
           const fact = readProjectMemoryFact(record.payload, !!record.deletedAt);
-          if (!fact || destination.kind !== 'bound' || !destination.projectId
+          if (!fact || !memoryFactDestinationKind(destination)
             || destinationKey(destination) !== destinationKey(record.destination)
             || record.id !== projectMemoryFactId(destination, fact.key)) {
             skipped += 1;
@@ -246,6 +246,12 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
           // Merge live facts and tombstones through the same pending-write conflict check.
           // Keeping the tombstone and its version lets an explicit re-create name it later.
           if ((await mergePulled(tx, { ...record, payload: fact }, destination, now())) === 'conflict') count += 1;
+          continue;
+        }
+        // Old servers do not recognize ticket destinations. Never adopt ordinary work records
+        // into a partition reserved for ticket memory, even when an older server sends them.
+        if (destination.kind === 'bound' && destination.ticketId !== undefined) {
+          skipped += 1;
           continue;
         }
         // G18: a tombstone is a deletion, not a row to merge. Writing it back

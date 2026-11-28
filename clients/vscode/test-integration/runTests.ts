@@ -213,6 +213,8 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
                 const link = event.payload as Partial<ChatTicketLinkValue> | null;
                 return link?.ticketClientId === work.ticketId && link.chatClientId === work.chatId;
               })) throw new Error('the VSIX did not replay the same chat-ticket link');
+            } catch (error) {
+              throw new Error(`VSIX grant failed. Local gateway responses: ${gateway.exchanges().join(', ') || 'none'}`, { cause: error });
             } finally {
               await gateway.close();
             }

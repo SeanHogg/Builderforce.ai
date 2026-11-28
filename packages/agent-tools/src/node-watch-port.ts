@@ -23,6 +23,7 @@ interface Subscriber {
   root: string;
   onChange: (absPaths: string[]) => void;
   onLost?: () => void;
+  workspaceNotes?: boolean;
 }
 
 interface RootWatch {
@@ -53,11 +54,14 @@ function rebase(key: string, root: string, abs: string): string {
 /** Open a watcher over `key` for `subscribers`. Throws when the host cannot watch it. */
 function openRootWatch(key: string, subscribers: Set<Subscriber>): RootWatch {
   const emit = (absPaths: string[]): void => {
-    for (const sub of [...subscribers]) sub.onChange(absPaths.map((abs) => rebase(key, sub.root, abs)));
+    for (const sub of [...subscribers]) {
+      const relevant = absPaths.filter((abs) => !isIndexStatePath(key, abs, sub.workspaceNotes));
+      if (relevant.length > 0) sub.onChange(relevant.map((abs) => rebase(key, sub.root, abs)));
+    }
   };
   const watcher = watch(key, { recursive: true, persistent: false }, (_event, file) => {
     const abs = file ? path.resolve(key, file.toString()) : key;
-    if (!isIndexStatePath(key, abs)) emit([abs]);
+    emit([abs]);
   });
   const entry: RootWatch = { watcher, subscribers };
   watcher.on("error", () => {
@@ -80,7 +84,7 @@ function openRootWatch(key: string, subscribers: Set<Subscriber>): RootWatch {
 }
 
 const port: WatchPort = {
-  subscribe(root, onChange, onLost) {
+  subscribe(root, onChange, onLost, options) {
     const key = watchKey(root);
     let entry = watches.get(key);
     if (!entry) {
@@ -88,7 +92,7 @@ const port: WatchPort = {
       watches.set(key, entry);
     }
     const subscribers = entry.subscribers;
-    const sub: Subscriber = { root: path.resolve(root), onChange, ...(onLost ? { onLost } : {}) };
+    const sub: Subscriber = { root: path.resolve(root), onChange, ...(onLost ? { onLost } : {}), workspaceNotes: options?.workspaceNotes };
     subscribers.add(sub);
     return () => {
       subscribers.delete(sub);

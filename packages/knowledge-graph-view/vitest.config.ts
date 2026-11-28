@@ -29,6 +29,7 @@ const FRONTEND = path.resolve(HERE, '../../frontend');
 const FRONTEND_IMPORTER = path.join(FRONTEND, 'package.json');
 
 const norm = (p: string): string => p.replace(/\\/g, '/').toLowerCase();
+const PEER_SOURCE_ROOTS = [HERE, path.resolve(HERE, '../stage3d')].map((root) => norm(root) + '/');
 const isBare = (id: string): boolean => !/^(\.|\/|\\|\0|[A-Za-z]:|virtual:|node:)/.test(id);
 
 interface ResolveContext {
@@ -40,7 +41,7 @@ export const peersFromHost = {
   name: 'knowledge-graph-view:peers-from-host',
   enforce: 'pre' as const,
   async resolveId(this: ResolveContext, source: string, importer: string | undefined, options: Record<string, unknown>) {
-    if (!importer || !isBare(source) || !norm(importer).startsWith(norm(HERE))) return null;
+    if (!importer || !isBare(source) || !PEER_SOURCE_ROOTS.some((root) => norm(importer).startsWith(root))) return null;
     return this.resolve(source, FRONTEND_IMPORTER, { ...options, skipSelf: true });
   },
 };

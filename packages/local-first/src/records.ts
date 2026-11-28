@@ -63,6 +63,8 @@ export interface DestinationBinding {
   tenantId?: string;
   projectId?: string;
   repository?: string;
+  /** An explicitly bound ticket-memory partition. Omitted from existing destination keys. */
+  ticketId?: string;
 }
 
 export type EntityDestination =
@@ -119,8 +121,9 @@ export function destinationKey(destination: EntityDestination): string {
     destination.projectId ?? '',
     destination.repository ?? '',
   ];
+  if (destination.ticketId !== undefined) parts.push(destination.ticketId);
   // Every pending event names its destination, and a sync round keys tens of thousands of them:
-  // the five `encodeURIComponent`s are computed once per distinct destination, not per call.
+  // `encodeURIComponent`s are computed once per distinct destination, not per call.
   const raw = parts.join('\u0000');
   let key = DESTINATION_KEYS.get(raw);
   if (key === undefined) {

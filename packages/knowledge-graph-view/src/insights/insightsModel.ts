@@ -52,13 +52,17 @@ function tally(items: Iterable<{ id: string; ref: string }>): Bar[] {
     return [...m.entries()].map(([id, refs]) => ({ id, value: refs.length, refs })).sort(byValue);
 }
 
-export function insightsOf(graph: KnowledgeGraph): Insights {
+const INSIGHT_SLICE = 2048;
+
+/** Each yield is a scheduling point for the compute worker and the idle fallback. */
+export function* insightSteps(graph: KnowledgeGraph): Generator<void, Insights> {
     const index = nodeIndex(graph);
     const nodes = graph.nodes;
 
     // ONE pass over the findings: the headline counts and the per-kind tally together.
     let errors = 0, warnings = 0, notes = 0, cycles = 0, violations = 0, cloneGroups = 0, brokenLinks = 0;
     const byKind = new Map<string, { count: number; nodes: Set<string> }>();
+    let scanned = 0;
     for (const f of graph.findings) {
         // A violation folded by the build's bound (one per layer pair and area pair) stands for `params.count` of them.
         const weight = f.kind === 'partition-violation' ? Number(f.params.count) || 1 : 1;
@@ -71,6 +75,7 @@ export function insightsOf(graph: KnowledgeGraph): Insights {
         if (!row) { row = { count: 0, nodes: new Set() }; byKind.set(f.kind, row); }
         row.count += weight;
         for (const ref of f.nodes) row.nodes.add(ref);
+        if (++scanned % INSIGHT_SLICE === 0) yield;
     }
 
     // ONE pass over the nodes: the counts, the kinds, and the files.
@@ -89,6 +94,7 @@ export function insightsOf(graph: KnowledgeGraph): Insights {
         }
         if (n.stale) stale++;
         (nodeKinds.get(n.kind) ?? nodeKinds.set(n.kind, []).get(n.kind)!).push(n.ref);
+        if (++scanned % INSIGHT_SLICE === 0) yield;
     }
 
     const values: Record<MetricId, number> = {
@@ -108,10 +114,12 @@ export function insightsOf(graph: KnowledgeGraph): Insights {
         bars: tally(files.map((n, i) => ({ id: (partitioned ? placed[i] : n.area) ?? '', ref: n.ref }))).map((b) =>
             (partitioned || b.id === '' ? b : { ...b, text: labelFor(index, b.id) })),
     };
+    if (graph.edges.length >= INSIGHT_SLICE) yield;
 
     // Distinct neighbours per node: two edge kinds between the same pair count once, so the bar's value is exactly the number of refs it opens.
     const hot = hotspotsOf(graph.edges, DEPENDS, HOTSPOTS);
     const hotspots = (list: readonly Hotspot[]): Bar[] => list.map((h) => ({ id: h.id, text: labelFor(index, h.id), value: h.value, refs: h.refs }));
+    if (graph.edges.length >= INSIGHT_SLICE) yield;
 
     const { cells } = partitionMatrix(graph);
     const coupling = [...cells.entries()]
@@ -129,4 +137,11 @@ export function insightsOf(graph: KnowledgeGraph): Insights {
         coupling,
         findingKinds: [...byKind.entries()].map(([id, row]) => ({ id, value: row.count, refs: [...row.nodes].sort() })).sort(byValue),
     };
+}
+
+export function insightsOf(graph: KnowledgeGraph): Insights {
+    const steps = insightSteps(graph);
+    let next = steps.next();
+    while (!next.done) next = steps.next();
+    return next.value;
 }

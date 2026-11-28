@@ -1,12 +1,22 @@
 /** The whole-graph readings: insights, the partition matrix, the anti-pattern groups and the focused node set. */
 
 import { focusGraph, partitionMatrix } from '../../graphModel';
-import { insightsOf } from '../../insights/insightsModel';
+import { insightSteps } from '../../insights/insightsModel';
 import { groupAntiPatterns } from '../../surface/drawers/antiPatternGroups';
 import { modelOf } from '../stationLookup';
 import { once, type Handler } from './handler';
 
-export const insights: Handler<'insights'> = (store, { graph }) => once(() => insightsOf(store.graph(graph)));
+export const insights: Handler<'insights'> = (store, { graph }) => {
+    const steps = insightSteps(store.graph(graph));
+    let state: ReturnType<typeof steps.next> | undefined;
+    return {
+        step() { state = steps.next(); return state.done === true; },
+        result() {
+            if (!state?.done) throw new Error('insights: result() read before step() returned true');
+            return state.value;
+        },
+    };
+};
 
 export const matrix: Handler<'partitionMatrix'> = (store, { graph }) => once(() => partitionMatrix(store.graph(graph)));
 

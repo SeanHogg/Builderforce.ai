@@ -248,10 +248,11 @@ async function readSharedIndex(input: SearchInput, root: string): Promise<CodeSn
     if (warm.get(cacheKey)?.unsubscribe === unsubscribe) evictWarm(cacheKey);
   };
   try {
+    const workspaceNotes = input.corpus === "notes";
     unsubscribe = (input.watch ?? nodeWatchPort()).subscribe(root, (paths) => {
       // The root index and its lock are generated under a directory the scanner skips.
-      if (paths.some((path) => !isIndexStatePath(root, path))) invalidate();
-    });
+      if (paths.some((path) => !isIndexStatePath(root, path, workspaceNotes))) invalidate();
+    }, undefined, { workspaceNotes });
   } catch {
     // Filesystems without recursive watch can still use the shared on-disk snapshot.
   }

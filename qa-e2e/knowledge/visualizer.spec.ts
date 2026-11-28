@@ -103,15 +103,18 @@ test('synthetic workspace startup, camera switches and gestures', async ({ page 
   console.info('Knowledge graph gestures', { frames: intervals.length, p95Ms });
   expect(intervals.length).toBeGreaterThan(20);
   expect(p95Ms).toBeLessThanOrEqual(1000 / 60 + 1);
+  await page.getByRole('group', { name: 'View', exact: true }).getByRole('button', { name: 'List', exact: true }).click();
+  await expect(page.locator(canvas)).toHaveCount(0);
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const deviceScaleFactor of [1, 2]) {
     test(`360 px preview, ${colorScheme}, DPR ${deviceScaleFactor}`, async ({ browser }, info) => {
-      const page = await browser.newPage({ viewport: { width: 360, height: 820 }, colorScheme, deviceScaleFactor });
+      const page = await browser.newPage({ viewport: { width: 360, height: 820 }, colorScheme, deviceScaleFactor, reducedMotion: 'reduce' });
       try {
         await page.goto(harness.href);
         await paintedAfter(page, 0);
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
         await page.screenshot({ path: info.outputPath('visualizer.png'), fullPage: true });
       } finally {
         await page.close();

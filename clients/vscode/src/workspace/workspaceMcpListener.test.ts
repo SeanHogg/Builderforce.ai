@@ -45,11 +45,14 @@ it("advertises scoped memory tools and writes through the authenticated Workspac
       name: "memory__remember", arguments: { projectId: 42, key: "deploy", content: "Keep signed artifacts." },
     });
     expect(wrong.result?.isError === true || wrong.error !== undefined).toBe(true);
+    const invalid = await rpc("tools/call", {
+      name: "memory__remember", arguments: { projectId: 41, key: "deploy", content: "" },
+    });
+    expect(invalid.result?.isError === true || invalid.error !== undefined).toBe(true);
     const accepted = await rpc("tools/call", {
       name: "memory__remember", arguments: { projectId: 41, key: "deploy", content: "Keep signed artifacts." },
     });
-    expect(accepted.result).toBeDefined();
-    expect(accepted.result.isError).not.toBe(true);
+    expect(accepted.result).toMatchObject({ content: [{ type: "text", text: 'Remembered "deploy".' }] });
     expect(await store.read((tx) => tx.pending())).toMatchObject([{ destination, payload: { key: "deploy" } }]);
   } finally {
     server.dispose();

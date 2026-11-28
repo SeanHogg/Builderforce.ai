@@ -200,6 +200,8 @@ export interface SyncPullStore {
 export interface SyncReferenceReader {
   projectInTenant(tenantId: number, projectId: number): Promise<boolean>;
   taskInTenant(tenantId: number, taskId: number): Promise<boolean>;
+  /** A real ticket visible to this caller. Ticket memory cannot use the tenant-only membership gate. */
+  ticketMemoryAccessible?(auth: SyncAuthContext, ticketId: number): Promise<boolean>;
   /** An ACTIVE membership of `userId` in the tenant. */
   tenantMember(tenantId: number, userId: string): Promise<boolean>;
   /** Whether the chat is `userId`'s own chat in the tenant (PRD 36.4). */

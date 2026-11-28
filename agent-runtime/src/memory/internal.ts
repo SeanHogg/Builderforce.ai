@@ -32,8 +32,7 @@ export function ensureDir(dir: string): string {
 }
 
 export function normalizeRelPath(value: string): string {
-  const trimmed = value.trim().replace(/^[./]+/, "");
-  return toPosixPath(trimmed);
+  return toPosixPath(value.trim()).replace(/^(?:\.\/)+/, "").replace(/^\/+/, "");
 }
 
 export function normalizeExtraMemoryPaths(workspaceDir: string, extraPaths?: string[]): string[] {
@@ -104,7 +103,8 @@ export function isMemoryPath(relPath: string): boolean {
   if (!normalized) {
     return false;
   }
-  if (normalized === "MEMORY.md" || normalized === "memory.md") {
+  if (normalized === "MEMORY.md" || normalized === "memory.md"
+    || normalized === ".builderforce/MEMORY.md" || normalized === ".builderforce/memory.md") {
     return true;
   }
   // Daily logs are in .builderforce/memory/*.md

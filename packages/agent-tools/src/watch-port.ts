@@ -17,15 +17,17 @@ export interface WatchPort {
    * `onLost` is called when the host drops this subscription (its watcher died and could not be
    * re-created): the caller then re-subscribes on its next use.
    */
-  subscribe(root: string, onChange: (absPaths: string[]) => void, onLost?: () => void): () => void;
+  subscribe(root: string, onChange: (absPaths: string[]) => void, onLost?: () => void, options?: { workspaceNotes?: boolean }): () => void;
 }
 
-/** Whether `abs` is inside `<root>/.builderforce/` — the indexes' own generated files, whose writes are never a source change. */
-export function isIndexStatePath(root: string, abs: string): boolean {
+/** Exclude generated runtime state. The note corpus also listens to authored notes there. */
+export function isIndexStatePath(root: string, abs: string, workspaceNotes = false): boolean {
   const norm = (p: string): string => toPosixPath(p).replace(/\/+$/, "");
   const prefix = `${norm(root)}/.builderforce`;
   const target = norm(abs);
   const fold = (s: string): string => (/^[a-z]:/i.test(s) ? s.toLowerCase() : s);
   const [head, path] = [fold(prefix), fold(target)];
+  if (workspaceNotes && (path === `${head}/memory` || path.startsWith(`${head}/memory/`)
+    || path === fold(`${head}/MEMORY.md`) || path === `${head}/memory.md`)) return false;
   return path === head || path.startsWith(`${head}/`);
 }

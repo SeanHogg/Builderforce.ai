@@ -10,15 +10,15 @@ describe("Workspace Memory MCP", () => {
     const tools = createProjectMemoryMcpTools({ store, deviceId: "device", activeProject: () => destination, mayWrite: async () => true });
     const tool = (legacyName: string) => tools.find((candidate) => candidate.legacyName === legacyName)!;
     const args = { projectId: 41, key: "build", content: "The project compiles a signed artifact." };
-    expect(await tool("memory_remember").run(args)).toMatchObject({ content: [{ text: 'Remembered "build".' }] });
-    expect(await tool("memory_recall").run({ projectId: 41, query: "artifact" })).toMatchObject({ content: [{ text: expect.stringContaining(args.content) }] });
-    expect(await tool("memory_get").run({ projectId: 41, key: "build" })).toMatchObject({ content: [{ text: expect.stringContaining(args.content) }] });
+    expect(await tool("memory_remember").run(args)).toBe('Remembered "build".');
+    expect(await tool("memory_recall").run({ projectId: 41, query: "artifact" })).toEqual(expect.stringContaining(args.content));
+    expect(await tool("memory_get").run({ projectId: 41, key: "build" })).toEqual(expect.stringContaining(args.content));
     await tool("memory_forget").run({ projectId: 41, key: "build" });
     expect(await store.read((tx) => tx.pending(destination))).toMatchObject([
       { entityType: PROJECT_MEMORY_FACT_KIND, operation: "import", destination, payload: { key: "build", statement: args.content } },
       { entityType: PROJECT_MEMORY_FACT_KIND, operation: "delete", destination, payload: { key: "build" } },
     ]);
-    expect(await tool("memory_get").run({ projectId: 41, key: "build" })).toMatchObject({ content: [{ text: expect.stringContaining("No memory found") }] });
+    expect(await tool("memory_get").run({ projectId: 41, key: "build" })).toEqual(expect.stringContaining("No memory found"));
   });
 
   it("checks the explicitly named project and rechecks a write after resolving the manager role", async () => {

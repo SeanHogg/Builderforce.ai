@@ -2,6 +2,7 @@ import {
   destinationKey, isProjectMemoryFactExpired, PROJECT_MEMORY_FACT_KIND, projectMemoryFactId, writeLocalProjectMemoryFacts,
   type EntityDestination, type LocalFirstStore, type LocalRecord, type ProjectMemoryFact,
 } from "@builderforce/local-first";
+import { stripReasoningScratchpad } from "@builderforce/agent-loop";
 import type { WorkspaceMcpTool } from "@builderforce/workspace-mcp";
 import { advertiseName, normalizeInputSchema } from "@seanhogg/builderforce-mcp";
 import { createMemoryMcpCatalog, type MemoryBackend, type RecallHit } from "@seanhogg/builderforce-memory-mcp";
@@ -34,7 +35,7 @@ function projectMemoryBackend(store: LocalFirstStore, deviceId: string, destinat
     async recallRanked(query, topK) { return { method: "lexical", hits: await recall(query, topK) }; },
     get: (key) => store.read(async (tx) => asHit(await tx.get<ProjectMemoryFact>(PROJECT_MEMORY_FACT_KIND, projectMemoryFactId(destination, key)), scope)),
     async recallByTag() { return []; },
-    remember: ({ key, content }) => write(key, content),
+    remember: ({ key, content }) => write(key, stripReasoningScratchpad(content)),
     forget: (key) => write(key),
   };
 }
@@ -57,7 +58,9 @@ export function createProjectMemoryMcpTools(input: {
     return {
       name: advertiseName("memory", entry.legacyName.slice("memory_".length)),
       legacyName: entry.legacyName,
-      description: `Project memory. ${entry.description}`,
+      description: entry.effect === "write"
+        ? `Write only durable facts intended for the selected project. Changes sync when enabled. ${entry.description}`
+        : `Read facts in the selected project. ${entry.description}`,
       effect: entry.effect,
       surfaces: ["workspace"],
       inputSchema: normalizeInputSchema({
@@ -81,7 +84,10 @@ export function createProjectMemoryMcpTools(input: {
         const scoped = createMemoryMcpCatalog(projectMemoryBackend(store, deviceId, destination));
         const tool = scoped.resolve(scoped.list(), entry.legacyName);
         if (!tool) throw new Error("Unknown project memory tool.");
-        return scoped.callPrepared(tool, args);
+        const result = await scoped.callPrepared(tool, args);
+        const content = result.content.map((block) => block.text).join("\n");
+        if (result.isError) throw new Error(content);
+        return content;
       },
     };
   });
