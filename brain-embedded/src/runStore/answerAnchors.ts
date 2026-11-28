@@ -10,7 +10,7 @@
 
 import type { BrainTraceEvent } from '../brainTriage';
 import type { AnswerFileAnchor } from '../evermindMemory';
-import { normalizeRelPath } from '../run/normalizeRelPath';
+import { normalizeRelPath } from '@seanhogg/builderforce-code/walk';
 
 /** Tools whose successful call returned a file's content. */
 const FILE_READ_TOOLS: ReadonlySet<string> = new Set(['read_file', 'view_file', 'open_file', 'read_files']);

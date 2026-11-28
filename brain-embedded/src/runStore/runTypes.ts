@@ -125,6 +125,8 @@ export interface BrainRunPersistence {
 
 /** Everything a single run needs, captured at start time (survives navigation). */
 export interface BrainRunRequest {
+  /** Identity minted by the host for the execution and its durable evidence. */
+  runId?: string;
   /** The native host applies opening gates after it resolves the actual tool and workspace path. */
   hostEnforcesGovernance?: true;
   /** Host-scoped work assignments and evidence. */

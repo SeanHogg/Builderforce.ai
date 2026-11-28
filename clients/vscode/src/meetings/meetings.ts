@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import * as bfApi from "../bfApi";
 import { getBaseUrl, getWebBaseUrl, SECRET_KEY } from "../gateway/gateway";
+import { platformRequestRefusalFor } from "../platform/platformPolicy";
 
 /**
  * Meetings surface for the editor: a tree of upcoming/live meetings fed by the
@@ -92,15 +93,14 @@ export async function joinMeetingNative(ctx: vscode.ExtensionContext, item: Meet
   const panel = vscode.window.createWebviewPanel("builderforceMeeting", `📹 ${title}`, vscode.ViewColumn.Active, {
     enableScripts: true, retainContextWhenHidden: true,
   });
-  panel.webview.html = meetingHtml(panel.webview, {
-    wsUrl,
-    iceServers: join.iceServers,
-    videoEnabled: join.videoEnabled,
-    title,
-    me: { ref: userId, name: vscode.l10n.t("You") },
-  });
+  let respondingToConnect = false;
   panel.webview.onDidReceiveMessage((msg) => {
-    if (msg?.type === "leave") {
+    if (msg?.type === "connect") {
+      if (respondingToConnect) return;
+      respondingToConnect = true;
+      const refusal = platformRequestRefusalFor(wsUrl);
+      void panel.webview.postMessage({ type: "connection", url: refusal ? null : wsUrl });
+    } else if (msg?.type === "leave") {
       // Best-effort presence leave (mirrors the web MeetingRoom).
       void fetch(`${getBaseUrl()}/api/meetings/${encodeURIComponent(id)}/leave`, {
         method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -124,16 +124,23 @@ export async function joinMeetingNative(ctx: vscode.ExtensionContext, item: Meet
         });
     }
   });
+  panel.webview.html = meetingHtml(panel.webview, {
+    socketOrigin: new URL(wsUrl).origin,
+    iceServers: join.iceServers,
+    videoEnabled: join.videoEnabled,
+    title,
+    me: { ref: userId, name: vscode.l10n.t("You") },
+  });
 }
 
 /** The self-contained mesh WebRTC client HTML for the native meeting webview. */
 function meetingHtml(
   webview: vscode.Webview,
-  cfg: { wsUrl: string; iceServers: unknown[]; videoEnabled: boolean; title: string; me: { ref: string; name: string } },
+  cfg: { socketOrigin: string; iceServers: unknown[]; videoEnabled: boolean; title: string; me: { ref: string; name: string } },
 ): string {
-  const nonce = String(Math.abs(hashStr(cfg.wsUrl + cfg.me.ref)));
+  const nonce = crypto.randomUUID();
   const data = JSON.stringify(cfg).replace(/</g, "\\u003c");
-  const csp = `default-src 'none'; img-src ${webview.cspSource} data:; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; media-src blob: mediastream:; connect-src ws: wss:;`;
+  const csp = `default-src 'none'; img-src ${webview.cspSource} data:; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; media-src blob: mediastream:; connect-src ${cfg.socketOrigin};`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="${csp}" />
 <style>
@@ -230,11 +237,20 @@ async function start(){
     // Tell the host so it can also surface a native prompt (a denied webview is easy to miss).
     vscodeApi.postMessage({ type: 'media-denied', message: msg });
   }
-  ws = new WebSocket(CFG.wsUrl);
+  vscodeApi.postMessage({ type: 'connect' });
+}
+window.addEventListener('message', ({ data }) => {
+  if (data?.type !== 'connection' || ws) return;
+  if (!data.url) {
+    (local?.getTracks() || []).forEach(t => t.stop());
+    showError('Disconnected.');
+    return;
+  }
+  ws = new WebSocket(data.url);
   ws.onopen = () => send({ type:'join', name: CFG.me.name, kind:'human', ref: CFG.me.ref });
   ws.onmessage = ev => { let m; try{ m=JSON.parse(ev.data); }catch{ return; } if(m&&m.type) onFrame(m); };
   ws.onclose = () => showError('Disconnected.');
-}
+});
 document.getElementById('mic').onclick = e => { micOn=!micOn; (local?.getAudioTracks()||[]).forEach(t=>t.enabled=micOn); e.target.classList.toggle('off',!micOn); };
 document.getElementById('cam').onclick = e => { camOn=!camOn; (local?.getVideoTracks()||[]).forEach(t=>t.enabled=camOn); e.target.classList.toggle('off',!camOn); };
 document.getElementById('leave').onclick = () => { try{ws&&ws.close();}catch{} peers.forEach((_,id)=>closePeer(id)); (local?.getTracks()||[]).forEach(t=>t.stop()); vscodeApi.postMessage({type:'leave'}); };
@@ -242,4 +258,3 @@ start();
 </script></body></html>`;
 }
 
-function hashStr(s: string): number { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }

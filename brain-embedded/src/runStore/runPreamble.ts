@@ -106,7 +106,7 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
   const metadata: CompletionMetadata = {
     ...(serverChatId != null ? { chatId: serverChatId } : {}),
     ...(req.clientChatId ? { clientChatId: req.clientChatId } : {}),
-    guestTurnId: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    guestTurnId: req.runId ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     guestTurnInput: latestUserText(convo),
     mode: runMode,
     ...(req.projectId != null ? { projectId: req.projectId } : {}),

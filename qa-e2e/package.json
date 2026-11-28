@@ -14,6 +14,7 @@
     "canvas:capacity": "tsx src/canvas-capacity.ts",
     "canvas:audit": "tsx src/canvas-release-audit.ts",
     "a6:offline": "tsx src/a6-offline.ts",
+    "qa:cloud-agents": "playwright test --config playwright.cloud-agents.config.ts",
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {

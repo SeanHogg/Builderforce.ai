@@ -86,7 +86,7 @@ describe('FirstReviewCard', () => {
 
     it('binds "keep it current" to the host\'s schedule when the port has it', () => {
         const choose = vi.fn();
-        card({ schedule: { state: { status: 'ready', keep: 'ask', saved: false, failed: false }, choose } });
+        card({ schedule: { state: { status: 'ready', keep: 'ask', saved: false, readFailed: false, saveFailed: false, noRepository: false }, choose } });
         fireEvent.change(screen.getByRole('combobox'), { target: { value: 'night' } });
         expect(choose).toHaveBeenCalledWith('night');
     });

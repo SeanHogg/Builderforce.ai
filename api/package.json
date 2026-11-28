@@ -59,6 +59,7 @@
     "pre-push": "node ../scripts/pre-push-check.mjs",
     "pretest": "npm run check",
     "test": "node scripts/vitest-run.mjs",
+    "qa:cloud-agents:live": "pnpm --dir ../qa-e2e qa:cloud-agents",
     "qa:cloud-agents": "vitest run src/application/runtime/cloudRunReconstruction.test.ts src/application/runtime/cloudLoopControl.test.ts src/application/runtime/cloudTelemetry.test.ts src/application/runtime/cloudRunLedger.test.ts src/application/runtime/cloudAgentEngine.test.ts src/application/llm/cloudByoPolicy.test.ts",
     "check:table-adoption": "node scripts/check-table-adoption.mjs",
     "models:refresh": "node scripts/refresh-model-snapshot.mjs",

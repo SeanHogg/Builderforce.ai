@@ -59,9 +59,10 @@ export function isStepRow(m: { role: string; metadata?: string | null }): boolea
 }
 
 /** The `role:'tool'` message that stores one step. */
-export function stepRow(step: StepRowInput): { role: "tool"; content: ""; metadata: string } {
+export function stepRow(step: StepRowInput, runId?: string): { role: "tool"; content: ""; metadata: string } {
   const metadata = JSON.stringify({
     kind: "step",
+    ...(runId ? { runId } : {}),
     category: step.category,
     label: step.label,
     args: step.args ?? null,

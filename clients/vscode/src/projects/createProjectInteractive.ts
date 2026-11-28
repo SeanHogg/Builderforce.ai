@@ -3,6 +3,31 @@ import * as bfApi from "../bfApi";
 import { invalidateProjectNames } from "../project/projectNames";
 import { setSelectedProject } from "../project/projectState";
 import { handlePlanLimit } from "./planLimit";
+import { createLocalWorkRepository } from "../localWork/localWorkRepository";
+import { localBrainApplication } from "../localFirst/localFirstStore";
+
+export async function promptForProjectName(title = vscode.l10n.t("Create BuilderForce project")): Promise<string | undefined> {
+  const name = await vscode.window.showInputBox({
+    title,
+    prompt: vscode.l10n.t("Name your project"),
+    placeHolder: vscode.l10n.t("e.g. Mobile App, Website Redesign"),
+    ignoreFocusOut: true,
+    validateInput: (value) => (value.trim() ? undefined : vscode.l10n.t("A project name is required")),
+  });
+  return name?.trim() || undefined;
+}
+
+export async function createLocalProjectInteractive(context: vscode.ExtensionContext): Promise<void> {
+  const name = await promptForProjectName(vscode.l10n.t("Create a local project"));
+  if (!name) return;
+  const { store, deviceId } = localBrainApplication(context);
+  try {
+    await createLocalWorkRepository({ store, deviceId }).createProject({ name });
+    void vscode.window.showInformationMessage(vscode.l10n.t("BuilderForce: created project “{0}”.", name));
+  } catch (error) {
+    void vscode.window.showErrorMessage(vscode.l10n.t("BuilderForce: could not create project ({0}).", (error as Error).message));
+  }
+}
 
 export interface CreateProjectOptions {
   /** The IDE project type the API creates the project with (`CreateProjectBody.modality`). */
@@ -22,16 +47,10 @@ export async function createProjectInteractive(
   context: vscode.ExtensionContext,
   options: CreateProjectOptions = {},
 ): Promise<bfApi.BfProject | undefined> {
-  const name = await vscode.window.showInputBox({
-    title: options.title ?? vscode.l10n.t("Create BuilderForce project"),
-    prompt: vscode.l10n.t("Name your project"),
-    placeHolder: vscode.l10n.t("e.g. Mobile App, Website Redesign"),
-    ignoreFocusOut: true,
-    validateInput: (value) => (value.trim() ? undefined : vscode.l10n.t("A project name is required")),
-  });
-  if (!name?.trim()) return undefined;
+  const name = await promptForProjectName(options.title);
+  if (!name) return undefined;
   try {
-    const project = await bfApi.createProject(context.secrets, name.trim(), options.modality);
+    const project = await bfApi.createProject(context.secrets, name, options.modality);
     invalidateProjectNames(); // a new project must appear in the Sessions/Inbox labels
     setSelectedProject({ id: project.id, name: project.name });
     bfApi.invalidateTasks(project.id);

@@ -36,7 +36,7 @@ import type { BrainTraceEvent } from '../brainTriage';
 import { readFileAnchors } from './answerAnchors';
 import type { BrainRunContext } from './brainRunContext';
 import { isCodeChangeTool } from '../localWorkspaceTools';
-import { normalizeRelPath } from '../run/normalizeRelPath';
+import { normalizeRelPath } from '@seanhogg/builderforce-code/walk';
 import { latestStatus, listChatTickets, listingScopeOf, stepSucceeded, ticketMovesInRun, ticketsCreatedInRun } from './chatTickets';
 import { bounded, continuationLimits } from './deadline';
 import { asksThePerson } from './openLinkedWorkHold';

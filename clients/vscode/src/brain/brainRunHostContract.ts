@@ -240,7 +240,7 @@ export interface RunContextPack {
 
 export interface BrainRunHost {
   /** Run one turn. Resolves when the loop has settled (like `startRun`). */
-  start(payload: WebviewRunStart): Promise<void>;
+  start(payload: WebviewRunStart, runId?: string): Promise<void>;
   stop(chatId: number): void;
   confirm(chatId: number, ok: boolean): void;
   clearError(chatId: number): void;

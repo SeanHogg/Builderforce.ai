@@ -103,6 +103,21 @@ describe('expired credential retention entries', () => {
     }
   });
 
+  it('shortens retention only for superseded tokens from sessions that cannot renew', () => {
+    const q = toSQL(byName('auth_tokens').purge(realDb, CUTOFF));
+    expect(q.params).toEqual(expect.arrayContaining([
+      CUTOFF.toISOString(),
+      '2026-01-07T00:00:00.000Z',
+      '2026-01-08T00:00:00.000Z',
+    ]));
+    expect(q.sql).toContain('"auth_tokens"."superseded_by" is not null');
+    expect(q.sql).toContain('"auth_tokens"."session_id" is not null');
+    expect(q.sql).toContain('"auth_user_sessions"."user_id" = "auth_tokens"."user_id"');
+    expect(q.sql).toContain('"current_web_token"."token_type" = \'web\'');
+    expect(q.sql).toContain('"current_web_token"."revoked_at" is null');
+    expect(q.sql).toContain('"current_web_token"."expires_at" >');
+  });
+
   it('removes sessions revoked, or deactivated, more than 90 days ago and no live ones', () => {
     const entry = byName('auth_user_sessions');
     expect(entry.retentionDays).toBe(90);

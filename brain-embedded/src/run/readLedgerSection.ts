@@ -18,7 +18,7 @@
 import { perFileResults, singleReadsOf } from '@builderforce/run-guards';
 import { isCodeChangeTool } from '../localWorkspaceTools';
 import { isUnscopedMutation } from '../readCoverage';
-import { normalizeRelPathKey } from './normalizeRelPath';
+import { normalizeRelPathKey } from '@seanhogg/builderforce-code/walk';
 import type { ProgressTraceEvent } from './progressLine';
 
 /** The trace-event slice this module reads — structural; `BrainTraceEvent` satisfies it. `truncated`: the host trimmed the

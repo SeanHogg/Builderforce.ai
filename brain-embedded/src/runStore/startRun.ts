@@ -91,11 +91,11 @@ export async function startRun(runKey: number, request: BrainRunRequest, claim?:
   let agentRow: RunOutcomeRow | undefined;
   const holdRunRow = (row: RunOutcomeRow): void => { agentRow = row; };
   const req: BrainRunRequest = { ...request, persistence: runPersistence };
-  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev);
-  beginRun(c, chatId);
+  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);
+  beginRun(c, chatId, request.runId);
   // What the chat re-runs with when direction arrives after the run ended: the run's wiring, not the
   // turn it carried - the turn, its row and the history it was seeded from are this run's alone.
-  const { userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request;
+  const { runId: _runId, userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request;
   c.lastRequest = rerun;
 
   // Seed the rich transcript from prior persisted history the FIRST time we

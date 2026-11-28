@@ -109,8 +109,8 @@ export function canonicalTurnText(text: string): string {
  * so a persisted step never re-enters the model transcript (an orphaned tool message
  * 400s strict vendors). Fire-and-forget — durability must never block or fail the run.
  */
-export function persistStep(chatId: number, persistence: BrainRunPersistence, ev: BrainTraceEvent): void {
-  void persistence.sendMessages(chatId, [stepRow(ev)]).catch(() => {
+export function persistStep(chatId: number, persistence: BrainRunPersistence, ev: BrainTraceEvent, runId?: string): void {
+  void persistence.sendMessages(chatId, [stepRow(ev, runId)]).catch(() => {
     /* best-effort durability — the live trace already showed the step */
   });
 }

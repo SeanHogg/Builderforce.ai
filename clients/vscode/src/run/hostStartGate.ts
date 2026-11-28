@@ -26,7 +26,7 @@ export class HostStartSetupError extends Error {
  * `host` with its start routed through `around` (which must call `start` exactly once) and
  * a Stop asked meanwhile — the button or a typed stop — delivered once the host has the key.
  */
-export function gateStarts(host: Gated, around: (payload: StartPayload, start: () => Promise<void>) => Promise<void>): Gated {
+export function gateStarts(host: Gated, around: (payload: StartPayload, start: (runId?: string) => Promise<void>) => Promise<void>): Gated {
   /** Chats whose start has not reached the host yet. */
   const starting = new Set<number>();
   /** Of those, the ones a Stop was asked for. */
@@ -40,11 +40,11 @@ export function gateStarts(host: Gated, around: (payload: StartPayload, start: (
       starting.add(key);
       let enteredHost = false;
       try {
-        await around(payload, () => {
+        await around(payload, (runId) => {
           enteredHost = true;
           starting.delete(key);
           // `host.start` claims the key before its first await, so the Stop is heard now.
-          const started = host.start(payload);
+          const started = runId ? host.start(payload, runId) : host.start(payload);
           if (stopAsked.delete(key)) host.stop(key);
           return started;
         });

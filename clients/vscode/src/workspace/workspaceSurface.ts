@@ -25,6 +25,7 @@ import { hostAttachmentDownload } from "../attachments/hostAttachmentDownload";
 import type { AttachmentDownloadRequest } from "../attachments/attachmentDownload";
 import { testAccountFromEditor } from "../auth/localAccountTest";
 import { handleRunDeltaRequest } from "../runDelta/runDeltaSurface";
+import { emitProductEvent } from "../telemetry/productEvents";
 import type { AttachmentIngressRequest } from "../attachments/attachmentIngress";
 import { composerCommandHost } from "../composerCommands/host";
 import type { ComposerCommandsInit } from "../composerCommands/reply";
@@ -333,9 +334,12 @@ export class WorkspaceSurface implements vscode.Disposable {
       case "run-delta/release":
       case "run-delta/get":
       case "run-delta/prediction-shown":
+      case "run-delta/card-opened":
+      case "run-delta/resolve":
         await handleRunDeltaRequest(msg.type, msg as unknown as Record<string, unknown>, {
           ...(hooks.runHost ? { runHost: hooks.runHost } : {}),
           openFile: (file, line) => openCapturedFile(file, line ? { startLine: line, startColumn: 1, endLine: line, endColumn: 1 } : undefined),
+          emitProductEvent,
           respond: (ok, result, error) => this.respond(msg.id, ok, result, error),
         });
         break;

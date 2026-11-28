@@ -386,8 +386,17 @@ async function closeSandbox(executionId) {
   // This box's background jobs die with the run (a live preview is a separate process, not a job, and is not swept).
   // A live preview serves out of the workspace, so it outlives the run and the workspace stays; the preview sweep
   // stops the whole instance when it goes idle.
-  await closeSandboxBox(box, { destroy: !box.previewStarted }).catch((e) => console.error(`[container] close failed: ${e instanceof Error ? e.message : String(e)}`));
-  return { ok: true };
+  try {
+    await closeSandboxBox(box, { destroy: !box.previewStarted });
+    localServiceEvent(box.spec, 'runtime.sandbox_closed', { workspaceDestroyed: !box.previewStarted, jobsClosed: true },
+      'Closed the run sandbox.');
+    return { ok: true };
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    console.error(`[container] close failed: ${error}`);
+    localServiceEvent(box.spec, 'runtime.sandbox_closed', { failed: true }, 'Run sandbox cleanup failed.');
+    return { ok: false };
+  }
 }
 
 /** Route one `/sandbox/*` request. Every body names its execution. */

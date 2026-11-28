@@ -32,7 +32,7 @@ describe('ReviewRunButton', () => {
     const machine = (state: ReviewState = { status: 'idle' }): ReviewRun => ({ state, available: true, start: vi.fn(), answer: vi.fn(), rereviewAll: vi.fn(), stop: vi.fn(), forceStop: vi.fn(), dismiss: vi.fn() });
     const mount = (review: ReviewRun, over: { reviewed?: boolean; changed?: number } = {}) => {
         const pill = syncPill({ labels: L, review: review.state, stale: false, refreshFailed: false, sync: null });
-        render(<ReviewRunButton labels={L} review={review} pill={pill} rootId="proj" reviewed={over.reviewed ?? false} changed={over.changed ?? 0} run={null} source={{} as KnowledgeGraphSource} />);
+        render(<ReviewRunButton targets={[]} labels={L} review={review} pill={pill} rootId="proj" reviewed={over.reviewed ?? false} changed={over.changed ?? 0} run={null} source={{} as KnowledgeGraphSource} />);
         return screen.getByTestId('kg-run-button');
     };
 
@@ -63,7 +63,7 @@ describe('ReviewRunButton', () => {
     it('is absent where the host cannot review', () => {
         const review = { ...machine(), available: false };
         const pill = syncPill({ labels: L, review: review.state, stale: false, refreshFailed: false, sync: null });
-        render(<ReviewRunButton labels={L} review={review} pill={pill} rootId="proj" reviewed={false} changed={0} run={null} source={{} as KnowledgeGraphSource} />);
+        render(<ReviewRunButton targets={[]} labels={L} review={review} pill={pill} rootId="proj" reviewed={false} changed={0} run={null} source={{} as KnowledgeGraphSource} />);
         expect(screen.queryByTestId('kg-run-button')).toBeNull();
     });
 });

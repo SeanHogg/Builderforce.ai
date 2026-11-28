@@ -97,6 +97,7 @@ import { registerKnowledgeCommands } from "./knowledge/knowledgeCommands";
 import { shutdownKnowledge } from "./knowledge/folderKnowledge";
 import { bindPlatformPolicy, platformPolicy, platformPolicyResolved, withPlatformAuthentication, outboxSendPermission as platformOutboxSendPermission } from "./platform/platformPolicy";
 import { runNetworkDenialSelfCheck } from "./platform/networkDenialSelfCheck";
+import { trackOfflineSession } from "./telemetry/offlineSession";
 import { localBrainApplication } from "./localFirst/localFirstStore";
 import { isTokenLimitError, showTokenLimitNotice } from "./dispatch/tokenLimitNotice";
 import { installChatSync } from "./chat/chatSyncHost";
@@ -387,6 +388,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   // Storage + credential for the durable write outboxes (activity, error reports,
   // unsaved chat turns, run outcomes) — a backlog from the last session replays now.
   bindOutboxStorage(context);
+  trackOfflineSession(context);
   // Where Hybrid's local-success predictor is kept (machine-wide: the models are this machine's),
   // and the authed transport its head federates over with the turn's project.
   bindLocalSuccessStorage(context, bfApi.bfApiRequest(context.secrets));

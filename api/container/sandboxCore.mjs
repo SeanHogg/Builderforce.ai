@@ -246,9 +246,10 @@ export function createSandboxBox({ spec, workdir, branch = null, emit = () => {}
  *  from its close path, so no job outlives its run. */
 export async function closeSandboxBox(box, { destroy = false } = {}) {
   await box.jobs.closeAll();
-  if (destroy) await box.workspace.call({ op: 'destroy' });
+  const workspace = destroy ? await box.workspace.call({ op: 'destroy' }) : null;
   box.workspace.close();
   await disposeMirror(box.mirror);
+  if (workspace && !workspace.ok) throw new Error(workspace.error ?? 'Could not destroy the sandbox workspace');
 }
 
 /** A job reply's `output` fitted like a foreground command's, so the verdict (printed last)

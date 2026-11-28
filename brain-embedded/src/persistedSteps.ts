@@ -21,6 +21,8 @@ import { isStepMessage, type BrainMessage } from './types';
 /** A tool/memory step in the shape shared by a live `trace` event and its durable
  *  persisted copy — so ONE builder covers both sources. */
 export interface PersistedStep {
+  /** Host execution identity, when recorded by the writer. */
+  runId?: string;
   category: string;
   label: string;
   args?: unknown;
@@ -63,6 +65,7 @@ export function parseStepMessage(metadata: string | null): { step: PersistedStep
     if (m.kind !== 'step' || typeof m.category !== 'string') return null;
     return {
       step: {
+        ...(typeof m.runId === 'string' ? { runId: m.runId } : {}),
         category: m.category,
         label: typeof m.label === 'string' ? m.label : m.category,
         args: m.args,

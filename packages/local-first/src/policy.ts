@@ -145,3 +145,4 @@ export function createGuardedPlatformFetch<Input extends string | URL | Request 
     return options.fetch(input, { ...init, redirect: 'error' });
   };
 }
+

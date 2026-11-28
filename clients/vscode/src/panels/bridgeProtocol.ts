@@ -140,6 +140,8 @@ export const BRAIN_HOST_MESSAGES = [
   /** A run delta card rendered a prediction (PRD 41 §D11, §4 `prediction.shown`) — `{ prediction }` (an `ok` `Prediction`);
    *  answers whether it was counted. Sent once per prediction per card render; the host emits the product event. */
   'run-delta/prediction-shown',
+  'run-delta/card-opened',
+  'run-delta/resolve',
   'llm.fetch',
   'llm.abort',
   'model.set',

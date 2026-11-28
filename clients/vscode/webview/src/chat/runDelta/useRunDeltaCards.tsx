@@ -179,22 +179,30 @@ export function useRunDeltaCards(
     for (const c of cards) if (!isProgress(c)) counts.set(c.runId, (counts.get(c.runId) ?? 0) + 1);
     return counts;
   }, [cards]);
+  const onResolve = options?.onResolve;
+  const resolve = useMemo(() => onResolve && ((text: string) => {
+    onResolve(text);
+    void request('run-delta/resolve', {}).catch(() => {});
+  }), [onResolve]);
   const footers = useMemo<RunDeltaFooters>(
     () => ({
       placed,
       reposPerRun,
       labels,
-      openDetails: setOpenKey,
+      openDetails: (key) => {
+        setOpenKey(key);
+        void request('run-delta/card-opened', {}).catch(() => {});
+      },
       release,
       resolveText: (delta) => resolveDirectiveText(labels, delta),
-      onResolve: options?.onResolve,
+      onResolve: resolve,
       copyDiagnostics: (delta) => {
         const text = runDeltaDiagnosticsText(labels, delta, new Date().toISOString());
         setLastCopied((cur) => ({ text, key: cur?.key ?? '' }));
         void copier.copy(text);
       },
     }),
-    [placed, reposPerRun, labels, release, copier, options?.onResolve],
+    [placed, reposPerRun, labels, release, copier, resolve],
   );
 
   const found = openKey ? cards.find((c) => cardKey(c) === openKey) : undefined;
@@ -219,7 +227,7 @@ export function useRunDeltaCards(
           compact={compact}
           onClose={() => setOpenKey(null)}
           onOpenCode={openCode}
-          onResolve={options?.onResolve ? () => options.onResolve?.(resolveDirectiveText(labels, open.delta)) : undefined}
+          onResolve={resolve ? () => resolve(resolveDirectiveText(labels, open.delta)) : undefined}
           onCopyDiagnostics={() => {
             const text = runDeltaDiagnosticsText(labels, open.delta, new Date().toISOString());
             setLastCopied({ text, key: cardKey(open) });

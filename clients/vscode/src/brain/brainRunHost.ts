@@ -173,7 +173,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
    * ONE run entry for every run: a chat's turn, a sub-agent (its key is its own, its
    * chat is its owner's), and an idle owner woken by a child's report.
    */
-  const run = async (p: RunSpec): Promise<void> => {
+  const run = async (p: RunSpec, runId?: string): Promise<void> => {
     if (disposed) return;
     const key = p.chatId;
     watches.watch(key);
@@ -308,6 +308,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       // assembles the one opening prompt (`openingSections.ts`). They are the host's: whatever
       // the panel posted under these keys is overwritten.
       await startRun(key, {
+        ...(runId ? { runId } : {}),
         // The surface this run came in through: the label its uniform outcome row carries (telemetry only; nothing branches on it).
         entryPoint: "vscode",
         hostEnforcesGovernance: true,
@@ -391,9 +392,9 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     }
   };
 
-  const start = async (payload: RunSpec): Promise<void> => {
+  const start = async (payload: RunSpec, runId?: string): Promise<void> => {
     try {
-      await run(payload);
+      await run(payload, runId);
       broadcast({ type: "run.settled", chatId: payload.chatId });
     } catch (e) {
       // The loop reports its own failures on the run cell; this is the rarer case of

@@ -350,7 +350,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
           ...(typeof payload.projectId === "number" ? { projectId: payload.projectId } : {}),
         }),
       },
-      start,
+      () => start(runId),
     );
     if (mode !== "autonomous") return void (await recorded);
     try {

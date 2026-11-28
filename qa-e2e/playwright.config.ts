@@ -28,6 +28,7 @@ const isProjectMode = projectId() != null;
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: '**/cloud-agents.spec.ts',
   globalSetup: './global-setup.ts',
   timeout: 45_000,
   expect: { timeout: 10_000 },

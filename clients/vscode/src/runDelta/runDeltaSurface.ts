@@ -15,7 +15,10 @@ import type { BrainRunHost } from "../brain/brainRunHost";
 import { messageOf } from "../shared/messageOf";
 
 /** The request types this module answers. */
-export const RUN_DELTA_SURFACE_REQUESTS = ["run-delta/open", "run-delta/release", "run-delta/get", "run-delta/prediction-shown"] as const;
+export const RUN_DELTA_SURFACE_REQUESTS = [
+  "run-delta/open", "run-delta/release", "run-delta/get", "run-delta/prediction-shown",
+  "run-delta/card-opened", "run-delta/resolve",
+] as const;
 export type RunDeltaSurfaceRequest = (typeof RUN_DELTA_SURFACE_REQUESTS)[number];
 
 export const isRunDeltaSurfaceRequest = (type: string): type is RunDeltaSurfaceRequest =>
@@ -25,6 +28,7 @@ export interface RunDeltaSurfaceDeps {
   runHost?: Pick<BrainRunHost, "openRunDeltaFile" | "releaseHeldRun" | "runDeltas" | "predictionShown">;
   /** Opens a confined absolute file at a line (`canvasHostActions.openCapturedFile`). */
   openFile(file: string, line?: number): Promise<void>;
+  emitProductEvent?(name: string, props: Readonly<Record<string, unknown>>): void;
   respond(ok: boolean, result?: unknown, error?: string): void;
 }
 
@@ -38,6 +42,15 @@ export async function handleRunDeltaRequest(type: RunDeltaSurfaceRequest, msg: R
       if (!file) return deps.respond(false, undefined, RUN_DELTA_OPEN_REFUSED);
       const line = typeof msg.line === "number" && msg.line > 0 ? Math.floor(msg.line) : undefined;
       await deps.openFile(file, line);
+      deps.emitProductEvent?.("delta.finding_action", { surface: "vscode", action: "open_code" });
+      return deps.respond(true, true);
+    }
+    if (type === "run-delta/card-opened") {
+      deps.emitProductEvent?.("delta.card_opened", { surface: "vscode" });
+      return deps.respond(true, true);
+    }
+    if (type === "run-delta/resolve") {
+      deps.emitProductEvent?.("delta.finding_action", { surface: "vscode", action: "resolve" });
       return deps.respond(true, true);
     }
     if (type === "run-delta/release") {
