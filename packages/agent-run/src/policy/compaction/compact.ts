@@ -317,22 +317,4 @@ export async function compactMessages(
   };
 }
 
-/** The summary job's system instruction — one definition for the call and its eval cases. */
-export const COMPACTION_SUMMARY_SYSTEM = 'You compress an in-progress coding agent transcript into a concise memory. Preserve, as terse bullet points: files read/edited and the key facts learned from them, decisions made, commands/checks run and their outcomes, and anything still TODO. Drop chatter and raw file dumps. Output ONLY the memory, no preamble.';
-
-/** The dropped-middle summary request shape (a host turns this into its gateway call). */
-export interface CompactionSummaryRequest {
-  messages: Array<{ role: 'system' | 'user'; content: string }>;
-  max_tokens: number;
-}
-
-/** The dropped-middle summary request — the same shape the cloud gateway summarizer sends. */
-export function compactionSummaryRequest(conversationText: string): CompactionSummaryRequest {
-  return {
-    messages: [
-      { role: 'system', content: COMPACTION_SUMMARY_SYSTEM },
-      { role: 'user', content: conversationText },
-    ],
-    max_tokens: 700,
-  };
-}
+export { COMPACTION_SUMMARY_SYSTEM, compactionSummaryRequest, type CompactionSummaryRequest } from "./summary.js";

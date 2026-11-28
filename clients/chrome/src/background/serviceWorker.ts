@@ -191,8 +191,9 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
     });
 
     chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
-      // Only the extension's own pages talk to the worker; a content script never does.
-      if (sender.id !== chrome.runtime.id || sender.tab || !isRovrRuntimeMessage(message)) return false;
+      // A tab can display our side panel document. Content scripts still have the tab's web URL.
+      if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL('/'))
+        || !isRovrRuntimeMessage(message)) return false;
       switch (message.type) {
         case 'rovr.sync.enqueue':
           void records.getChat(message.chatId).then((chat) => {
@@ -206,6 +207,9 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
           return true;
         case 'rovr.sync.stats':
           sendResponse(stats());
+          return false;
+        case 'rovr.diagnostics.networkAccount':
+          sendResponse({ ...requestAccount });
           return false;
         case 'rovr.error.report':
           void settings.reportErrors().then((on) => {

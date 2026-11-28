@@ -105,6 +105,8 @@ export type ExecuteDomainToolInput = DomainToolContext & (
       readonly status?: string;
       readonly priority?: string;
       readonly parentTicketId?: string;
+      readonly taskType?: import('./records.js').TicketTaskType;
+      readonly chatClientId?: string;
       readonly id?: string;
     }
   | {
@@ -174,6 +176,8 @@ function domainArgs(input: ExecuteDomainToolInput): Readonly<Record<string, unkn
         ...(input.status !== undefined ? { status: input.status } : {}),
         ...(input.priority !== undefined ? { priority: input.priority } : {}),
         ...(input.parentTicketId !== undefined ? { parentTicketId: input.parentTicketId } : {}),
+        ...(input.taskType !== undefined ? { taskType: input.taskType } : {}),
+        ...(input.chatClientId !== undefined ? { chatClientId: input.chatClientId } : {}),
         ...(input.id !== undefined ? { id: input.id } : {}),
         ...(input.occurredAt !== undefined ? { occurredAt: input.occurredAt } : {}),
       });
@@ -235,6 +239,8 @@ async function writeLocal(input: ExecuteDomainToolInput): Promise<LocalDomainToo
         ...(input.status !== undefined ? { status: input.status } : {}),
         ...(input.priority !== undefined ? { priority: input.priority } : {}),
         ...(input.parentTicketId !== undefined ? { parentTicketId: input.parentTicketId } : {}),
+        ...(input.taskType !== undefined ? { taskType: input.taskType } : {}),
+        ...(input.chatClientId !== undefined ? { chatClientId: input.chatClientId } : {}),
         ...(input.id !== undefined ? { id: input.id } : {}),
         ...(input.occurredAt !== undefined ? { occurredAt: input.occurredAt } : {}),
       });

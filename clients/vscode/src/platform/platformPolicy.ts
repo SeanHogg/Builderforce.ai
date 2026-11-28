@@ -11,6 +11,7 @@ import {
   platformRequestRefusal,
   platformSendPermission,
   resolveInferencePolicy,
+  PlatformAccessDenied,
   type InferenceMode,
   type PlatformCapability,
   type PlatformPolicySnapshot,
@@ -32,6 +33,11 @@ export function platformInferenceMode(): InferenceMode {
  *  self-check uses it to decide whether a denial is currently in force. */
 export function platformCapabilityAllows(capability: PlatformCapability): boolean {
   return policy.allows(capability);
+}
+
+/** Automatic editor polling requires both an account and a connected-feature grant. */
+export function allowsBackgroundPlatformRequests(): boolean {
+  return mode !== "local-only" && inferenceModeState().signedIn && policy.allows("connected-feature");
 }
 const requests = createPlatformRequestAccount();
 const nativeFetch = globalThis.fetch.bind(globalThis);
@@ -74,6 +80,14 @@ export function platformRequestRefusalFor(input: string | URL | Request, init?: 
   const pathname = platformPath(input);
   if (pathname === null) return null;
   return platformRequestRefusal({ pathname, method: platformRequestMethod(input, init) }, { mode, snapshot: policy.snapshot() });
+}
+
+/** Preflight an authenticated request before a token exchange can open the network. */
+export function assertPlatformRequestAllowed(url: string, init?: RequestInit): void {
+  const refused = platformRequestRefusalFor(url, init);
+  if (!refused) return;
+  requests.record({ capability: refused, url, outcome: "blocked", at: new Date().toISOString() });
+  throw new PlatformAccessDenied(refused);
 }
 
 /** Account for a platform signalling socket at the host-to-webview handoff. */

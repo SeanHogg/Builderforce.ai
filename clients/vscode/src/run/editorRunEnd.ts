@@ -33,7 +33,10 @@ export interface RunEndUsage {
   runKey: number;
   /** Names the call's server chat on the wire, as the run's own turns do (PRD 36). */
   identity: Pick<LocalChatIdentity, "serverIdFor">;
+  claimLearning?(runId: string, policy: string): Promise<boolean>;
 }
+
+const LEARNING_POLICY = "editor-project-knowledge-v1";
 
 export async function recordEditorRunEnd(
   secrets: vscode.SecretStorage,
@@ -50,9 +53,12 @@ export async function recordEditorRunEnd(
   const projectId = opts.projectId;
   // The run's server chat rides every fact write (PRD 35 E8): its usage row is the fact's
   // origin cost, and the server applies the chat's own Memory gate to it.
-  const chatMeta = async (): Promise<{ chatId?: number }> => {
+  const chatMeta = async (): Promise<{ chatId?: number; sourceRunId?: string }> => {
     const id = await usage.identity.serverIdFor(usage.chatId).catch(() => undefined);
-    return typeof id === "number" ? { chatId: id } : {};
+    return {
+      ...(typeof id === "number" ? { chatId: id } : {}),
+      ...(opts.runId ? { sourceRunId: opts.runId } : {}),
+    };
   };
   // Memory off: one line on the run's trace saying so, so "0 facts written" reads as the
   // switch, not a fault. Said synchronously, before the host stops relaying the run.
@@ -62,6 +68,7 @@ export async function recordEditorRunEnd(
       ? undefined
       : {
           complete: async (user) => {
+            if (opts.runId && usage.claimLearning && !await usage.claimLearning(opts.runId, LEARNING_POLICY)) return "";
             const [route, serverChatId] = await Promise.all([resolveModelRoute(secrets), usage.identity.serverIdFor(usage.chatId)]);
             const stream = withRunUsage(routeStream(route, await getApiKey(secrets)), usage.ledger, {
               chatId: usage.chatId,

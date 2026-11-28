@@ -1,9 +1,12 @@
 import type * as vscode from "vscode";
+import { randomUUID } from "node:crypto";
 import type { EvermindRunHooks, ProjectMemoryRequest } from "@seanhogg/builderforce-brain-embedded";
 import { projectMemoryHooks } from "@seanhogg/builderforce-brain-embedded";
 import { ttlCache } from "../localFirst/ttlCache";
 import { onSessionChange } from "./session";
 import { authed } from "./transport";
+import { cacheProjectFacts, overlayPendingProjectFacts, readProjectFactSnapshot, recallFactSnapshot, settleProjectFact, stageProjectFact, type FactSnapshotScope, type ProjectFact, type ProjectFactChange, type ProjectFactMeta } from "./projectFactSnapshot";
+import { projectSnapshotNetworkAllowed, projectSnapshotScope, projectSnapshotUnavailable } from "./projectSnapshotScope";
 
 /**
  * The per-project Evermind head — the self-learning model assigned to a project.
@@ -30,7 +33,7 @@ interface BfProjectEvermindHead {
 // so an unreachable/unowned project isn't refetched every turn. Busted on sign-out
 // (clearJwt) and via invalidateProjectEvermind.
 const evermindHeadCache = ttlCache<number, BfProjectEvermindHead | undefined>(60_000);
-onSessionChange((change) => { if (change === "reset") evermindHeadCache.invalidate(); });
+onSessionChange(() => { evermindHeadCache.invalidate(); });
 
 /**
  * The project's Evermind head (GET /api/projects/:id/evermind/head). Used to decide
@@ -46,11 +49,17 @@ export async function getProjectEvermindHead(
 ): Promise<BfProjectEvermindHead | undefined> {
   const cached = evermindHeadCache.get(projectId);
   if (!force && cached) return cached.value;
+  const scope = await projectSnapshotScope(secrets, projectId);
+  const offline = () => scope?.store.read<BfProjectEvermindHead>(scope.key, "evermind-head").catch(() => undefined);
+  if (scope && !projectSnapshotNetworkAllowed()) return offline();
   let head: BfProjectEvermindHead | undefined;
   try {
     head = await authed<BfProjectEvermindHead>(secrets, `/api/projects/${projectId}/evermind/head`);
-  } catch {
-    head = undefined; // not deployed / not owned / offline — chat falls back to default
+    if (scope && scope.key !== (await projectSnapshotScope(secrets, projectId))?.key) return undefined;
+    if (scope && head) await scope.store.update(scope.key, "evermind-head", () => head).catch(() => {});
+  } catch (error) {
+    if (scope && projectSnapshotUnavailable(error)) return offline();
+    head = undefined;
   }
   evermindHeadCache.set(projectId, head);
   return head;
@@ -62,11 +71,6 @@ export function invalidateProjectEvermind(projectId?: number): void {
 }
 
 /** One durable belief in the SHARED per-project facts store (server-side, not local disk). */
-interface BfProjectFact {
-  key: string;
-  content: string;
-}
-
 /**
  * Recall the project's shared facts (GET /api/projects/:id/facts). The SAME store the
  * cloud + on-prem agents read, so the editor recalls beliefs any surface wrote.
@@ -77,15 +81,78 @@ export async function recallProjectFacts(
   projectId: number,
   query?: string,
   limit = 5,
-): Promise<BfProjectFact[]> {
+): Promise<ProjectFact[]> {
+  const scope = await projectSnapshotScope(secrets, projectId);
+  const offline = async () => recallFactSnapshot(await readProjectFactSnapshot(scope), query, limit);
+  if (scope && !projectSnapshotNetworkAllowed()) return offline();
   try {
+    if (scope) await flushProjectFacts(secrets, projectId, scope);
     const qs = new URLSearchParams();
     if (query) qs.set('query', query);
     qs.set('limit', String(limit));
-    const r = await authed<{ facts: BfProjectFact[] }>(secrets, `/api/projects/${projectId}/facts?${qs.toString()}`);
-    return r?.facts ?? [];
-  } catch {
-    return [];
+    const r = await authed<{ facts: ProjectFact[] }>(secrets, `/api/projects/${projectId}/facts?${qs.toString()}`);
+    if (scope && scope.key !== (await projectSnapshotScope(secrets, projectId))?.key) return [];
+    if (!r) return [];
+    await cacheProjectFacts(scope, r.facts);
+    return overlayPendingProjectFacts(await readProjectFactSnapshot(scope), r.facts, query, limit);
+  } catch (error) {
+    return scope && projectSnapshotUnavailable(error) ? offline() : [];
+  }
+}
+
+async function sendProjectFact(
+  secrets: vscode.SecretStorage,
+  projectId: number,
+  { key, content, meta }: ProjectFactChange,
+): Promise<{ ok: boolean; reason?: string }> {
+  const base = `/api/projects/${projectId}/facts`;
+  const r = content === null
+    ? await authed<{ ok?: boolean }>(secrets, `${base}/${encodeURIComponent(key)}`, { method: 'DELETE' })
+    : await authed<{ ok?: boolean; reason?: string }>(secrets, base, {
+        method: 'POST',
+        body: JSON.stringify({
+          key,
+          content,
+          source: 'vscode',
+          ...(meta?.chatId != null ? { chatId: meta.chatId } : {}),
+          ...(meta?.fileAnchors?.length ? { fileAnchors: meta.fileAnchors } : {}),
+        }),
+      });
+  const reason = r && "reason" in r && typeof r.reason === "string" ? r.reason : undefined;
+  return { ok: !!r?.ok, ...(reason ? { reason } : {}) };
+}
+
+const factFlushes = new Map<string, Promise<void>>();
+
+function flushProjectFacts(secrets: vscode.SecretStorage, projectId: number, scope: FactSnapshotScope): Promise<void> {
+  const active = factFlushes.get(scope.key);
+  if (active) return active;
+  const flush = (async () => {
+    for (const change of (await readProjectFactSnapshot(scope)).pending) {
+      if (!projectSnapshotNetworkAllowed() || scope.key !== (await projectSnapshotScope(secrets, projectId))?.key) return;
+      if (!(await sendProjectFact(secrets, projectId, change)).ok) continue;
+      await settleProjectFact(scope, change);
+    }
+  })().finally(() => factFlushes.delete(scope.key));
+  factFlushes.set(scope.key, flush);
+  return flush;
+}
+
+async function changeProjectFact(secrets: vscode.SecretStorage, projectId: number, input: Pick<ProjectFactChange, "key" | "content" | "meta">): Promise<{ ok: boolean; reason?: string }> {
+  const scope = await projectSnapshotScope(secrets, projectId);
+  const change = { ...input, id: randomUUID(), changedAt: new Date().toISOString() };
+  const offline = async () => ({ ok: scope ? await stageProjectFact(scope, change) : false });
+  if (scope && !projectSnapshotNetworkAllowed()) return offline();
+  try {
+    if (scope) {
+      await flushProjectFacts(secrets, projectId, scope);
+      if (scope.key !== (await projectSnapshotScope(secrets, projectId))?.key) return { ok: false };
+    }
+    const result = await sendProjectFact(secrets, projectId, change);
+    if (result.ok) await settleProjectFact(scope, change);
+    return result;
+  } catch (error) {
+    return scope && projectSnapshotUnavailable(error) ? offline() : { ok: false };
   }
 }
 
@@ -102,23 +169,9 @@ export async function rememberProjectFact(
   projectId: number,
   key: string,
   content: string,
-  meta?: { chatId?: number; fileAnchors?: Array<{ path: string }> },
+  meta?: ProjectFactMeta,
 ): Promise<{ ok: boolean; reason?: string }> {
-  try {
-    const r = await authed<{ ok?: boolean; reason?: string }>(secrets, `/api/projects/${projectId}/facts`, {
-      method: 'POST',
-      body: JSON.stringify({
-        key,
-        content,
-        source: 'vscode',
-        ...(meta?.chatId != null ? { chatId: meta.chatId } : {}),
-        ...(meta?.fileAnchors?.length ? { fileAnchors: meta.fileAnchors } : {}),
-      }),
-    });
-    return { ok: !!r?.ok, ...(r?.reason ? { reason: r.reason } : {}) };
-  } catch {
-    return { ok: false };
-  }
+  return changeProjectFact(secrets, projectId, { key, content, ...(meta ? { meta } : {}) });
 }
 
 /**
@@ -131,14 +184,7 @@ export async function forgetProjectFact(
   projectId: number,
   key: string,
 ): Promise<boolean> {
-  try {
-    const r = await authed<{ ok?: boolean }>(secrets, `/api/projects/${projectId}/facts/${encodeURIComponent(key)}`, {
-      method: 'DELETE',
-    });
-    return !!r?.ok;
-  } catch {
-    return false;
-  }
+  return (await changeProjectFact(secrets, projectId, { key, content: null })).ok;
 }
 
 /**

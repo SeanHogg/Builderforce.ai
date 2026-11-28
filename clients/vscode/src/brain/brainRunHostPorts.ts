@@ -24,6 +24,7 @@ import type { EffectiveModelChoice } from "../models/modelState";
 import { refreshPendingChanges } from "../git/gitChanges";
 import { editorRunSetupPorts } from "../run/runSetupPorts";
 import { recordEditorRunEnd } from "../run/editorRunEnd";
+import { claimProjectRunLearning } from "../localFirst/projectDataSnapshots";
 import { boundServerIds } from "../sessions/sessionChats";
 import { recentActivitySection, RUN_GROUNDING_BUDGET_MS, stableGroundingWithin } from "../memory/grounding";
 import { setLocalChatRuns } from "../diagnostics/attention";
@@ -262,7 +263,13 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
       // The run's own write evidence for its delta's attribution (`runDelta/attribution.ts`).
       const { created, edited, deleted } = run.activity;
       runWrites.set(chatId, [...(created ?? []), ...(edited ?? []), ...(deleted ?? [])]);
-      return recordEditorRunEnd(secrets, workspaceRoot(), editorChatSessionKey(chatId), run, opts, { ledger: local.usage, chatId, runKey: chatId, identity: local.identity });
+      return recordEditorRunEnd(secrets, workspaceRoot(), editorChatSessionKey(chatId), run, opts, {
+        ledger: local.usage,
+        chatId,
+        runKey: chatId,
+        identity: local.identity,
+        claimLearning: (runId, policy) => claimProjectRunLearning(local.store, local.deviceId, runId, policy),
+      });
     },
     // Fresh per run: the notes of the run that just finished, not the panel's copy.
     recentActivity: (chatId) => recentActivitySection(workspaceRoot() || undefined, chatId != null ? editorChatSessionKey(chatId) : undefined),

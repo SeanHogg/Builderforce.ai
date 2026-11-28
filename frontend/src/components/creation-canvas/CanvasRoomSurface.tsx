@@ -12,6 +12,7 @@ import {
 } from '@builderforce/creation-canvas-contract';
 import { canvas3dScene, type Canvas3DNode, type Canvas3DSceneInput } from '@/lib/canvas/canvas3d';
 import { isTypingTarget } from '@/lib/keyboardTarget';
+import { canRenderWebgl } from '@/lib/canRenderWebgl';
 import { useTheme } from '@/lib/useTheme';
 import { spatialPeers, type LivePresenceMap } from '@/lib/canvas/livePresence';
 import { ROOM_PALETTES, assignRoomSeats, roomSeatPlacement, type RoomOccupant } from '@/lib/canvas/roomSeating';
@@ -83,25 +84,6 @@ import styles from './CanvasRoomSurface.module.css';
  * the level being played). The design is the board's, read and written through the
  * board bridge; there is no room table.
  */
-
-/**
- * Whether this browser can actually give us a 3D context — asked once, by TRYING:
- * a context that fails to allocate on a locked-down machine looks like a supported
- * browser right up until the canvas is black.
- */
-function canRenderWebgl(): boolean {
-  if (typeof document === 'undefined') return false;
-  try {
-    const probe = document.createElement('canvas');
-    const context = probe.getContext('webgl2') ?? probe.getContext('webgl');
-    if (!context) return false;
-    // Free it immediately: a probe context counts against the page's small budget.
-    (context as WebGLRenderingContext).getExtension('WEBGL_lose_context')?.loseContext();
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export interface CanvasRoomSurfaceProps<T extends Canvas3DNode> {
   /** Keys where THIS viewer left the session in THIS room. */

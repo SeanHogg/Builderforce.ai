@@ -386,7 +386,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       settingUp.delete(key);
       flags.delete(key);
       approvals.forget(key);
-      await flushNote(key, chatId, { memory: p.evermind, ...(projectId != null ? { projectId } : {}) }, { startedAt, seen: seenRows });
+      await flushNote(key, chatId, { memory: p.evermind, ...(projectId != null ? { projectId } : {}), ...(runId ? { runId } : {}) }, { startedAt, seen: seenRows });
       // The workspace's runEnd hooks — after the run, never holding its settle.
       void directives?.hooks.onRunEnd();
     }

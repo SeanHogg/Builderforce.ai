@@ -2,9 +2,10 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { workspacePath } from "./workspaceFiles.js";
+// The workspace MCP package has no test runner of its own; the extension that hosts it runs its containment tests.
+import { workspacePath } from "../../../../packages/workspace-mcp/src/workspaceFiles";
 
-describe("workspacePath containment", () => {
+describe("workspace MCP workspacePath containment", () => {
   let base: string;
   let root: string;
   beforeEach(async () => {

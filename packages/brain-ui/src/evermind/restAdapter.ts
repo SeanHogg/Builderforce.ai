@@ -48,12 +48,15 @@ export interface PickedMemory {
   path: string;
   fileName: string;
   entries: Array<{ key: string; text: string; prompt?: string; path?: string }>;
+  /** Host-bound import whose accepted entries commit to the device outbox before compaction. */
+  importId?: string;
 }
 
 /** The absorbed keys to compact, grouped by the source each came from. */
 export interface MemoryCompactRequest {
   files: Array<{ path: string; absorbedKeys: string[] }>;
   version: number;
+  importId?: string;
 }
 
 /** Host powers the gateway cannot supply. Every one is optional; the console hides what is absent. */
@@ -176,8 +179,11 @@ export function createEvermindRestAdapter(opts: EvermindRestOptions): EvermindCo
     adapter.importMemory = async (): Promise<MemoryImportReport | null> => {
       const picked = await pickMemory();
       if (!picked || picked.entries.length === 0) return null;
-      const res = await post<ExtractResponse>('/extract-memories', { entries: picked.entries, persistProjectFacts: true });
-      const comp = await compactMemory({ files: groupAbsorbed(picked, res.absorbed), version: res.version });
+      const res = await post<ExtractResponse>('/extract-memories', { entries: picked.entries, persistProjectFacts: picked.importId === undefined });
+      const comp = await compactMemory({
+        files: groupAbsorbed(picked, res.absorbed), version: res.version,
+        ...(picked.importId ? { importId: picked.importId } : {}),
+      });
       return {
         fileName: picked.fileName,
         absorbed: res.absorbed.length,

@@ -1,134 +1,38 @@
-/**
- * EvermindBrainMap — the center-stage visualization for the `llm` build modality.
- *
- * It renders the project's Evermind as the brain the SSM + memory runtime actually
- * models, and grows a live graph of the knowledge each region learns as agents run
- * and teaching lands. The regions mirror the runtime's own anatomy
- * (builderforce-memory `limbic/regions.ts` + the HybridMamba memory core):
- *
- *   Memory & reasoning (what the agent knows)
- *     • Neocortex    — SSM reasoning weights, sharpened by each run's weight delta
- *     • Hippocampus  — episodic memory; taught transcripts / run text consolidate here
- *   Limbic system (how it feels & acts — affective dynamics)
- *     • Amygdala      — salience / threat appraisal (valence + arousal)
- *     • Hypothalamus  — homeostatic drives (curiosity, caution, effort, social)
- *     • Thalamus      — attention gate
- *     • Basal ganglia — action selection (explore vs. exploit)
- *   Personality — the static trait setpoints the limbic dynamics relax toward
- *
- * Nothing is fabricated. Neocortex + Hippocampus animate from the real
- * `/evermind/contributions` payload (delta runs / taught text + pending). The four
- * limbic regions are driven by the project's REAL current affective state — the
- * `affect` block the server computes with the SAME limbic implementation
- * (`@seanhogg/builderforce-memory-engine/limbic`) the runtime runs (setpoints + amygdala/thalamus/basal-ganglia dynamics
- * folded over recent activity). The component self-gates (loading / dormant / error),
- * polls lightly so the graph stays live, and themes through cascading CSS variables so
- * it reads natively in light and dark. Region hues are the validated categorical slots
- * and every region carries an always-visible label, so identity is never colour-alone.
- */
+/** Region and training readouts around the shared Evermind brain scene. */
 
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import type {
   ProjectEvermindContributions,
-  ProjectEvermindRecentEntry,
   ProjectEvermindTrainingPoint,
   ProjectEvermindEvalPoint,
 } from '@/lib/projectEvermindApi';
-import { evermindRegionSignals, recentForRegion, type EvermindRegionKey } from '@/lib/evermindRegions';
+import {
+  EVERMIND_REGION_KEYS, REGION_HUE_VAR, recentForRegion,
+  type EvermindRegionGroup, type EvermindRegionKey,
+} from '@/lib/evermindRegions';
 import { buildSparkline } from '@/lib/sparkline';
 import { useEvermindValidation } from './EvermindValidationContext';
 import { useFormat } from "@/i18n/useFormat";
 import { StatTile } from '@/components/ui/StatTile';
+import { EvermindBrainViewport } from '@/components/evermind/EvermindBrainViewport';
+import { useEvermindRegionNames } from '@/components/evermind/useEvermindRegionNames';
 
-/* ── Geometry (SVG user units; the viewBox scales to the container) ──────────── */
-const VB_W = 860;
-const VB_H = 600;
-const CORE = { x: 430, y: 300 };
-const CORE_R = 40;
+const REGION_GROUP: Record<EvermindRegionKey, EvermindRegionGroup> = {
+  neocortex: 'memory',
+  hippocampus: 'memory',
+  amygdala: 'limbic',
+  hypothalamus: 'limbic',
+  thalamus: 'limbic',
+  basalGanglia: 'limbic',
+  personality: 'trait',
+};
 
-type RegionKey = EvermindRegionKey;
-type RegionGroup = 'memory' | 'limbic' | 'trait';
-
-interface RegionMeta {
-  key: RegionKey;
-  group: RegionGroup;
-  x: number;
-  y: number;
-  /** CSS variable carrying the region's themed hue. */
-  varName: string;
-  /** Base node radius before charge scaling. */
-  size: number;
-  /** If set, this region accretes a live knowledge-node cluster of that kind. */
-  accretes?: ProjectEvermindRecentEntry['kind'];
-}
-
-const REGIONS: RegionMeta[] = [
-  // Memory & reasoning core — the two accreting knowledge regions.
-  { key: 'neocortex', group: 'memory', x: 430, y: 120, varName: '--ev-neocortex', size: 40, accretes: 'delta' },
-  { key: 'hippocampus', group: 'memory', x: 720, y: 235, varName: '--ev-hippocampus', size: 38, accretes: 'text' },
-  // Limbic system — affective dynamics.
-  { key: 'amygdala', group: 'limbic', x: 250, y: 490, varName: '--ev-amygdala', size: 24 },
-  { key: 'hypothalamus', group: 'limbic', x: 430, y: 522, varName: '--ev-hypothalamus', size: 24 },
-  { key: 'thalamus', group: 'limbic', x: 610, y: 495, varName: '--ev-thalamus', size: 24 },
-  { key: 'basalGanglia', group: 'limbic', x: 735, y: 400, varName: '--ev-basal', size: 24 },
-  // Personality — the trait setpoints that condition the limbic regions.
-  { key: 'personality', group: 'trait', x: 140, y: 265, varName: '--ev-personality', size: 30 },
-];
-
-const LIMBIC_KEYS: RegionKey[] = ['amygdala', 'hypothalamus', 'thalamus', 'basalGanglia'];
-
-/** Max knowledge nodes drawn per region before we summarise the remainder. */
-const MAX_NODES_PER_REGION = 14;
-const GOLDEN = 2.399963; // radians — even, stable fan-out with no RNG
-
-/** A learned contribution positioned around its region. */
-interface KnowledgeNode {
-  id: string;
-  x: number;
-  y: number;
-  r: number;
-  fresh: boolean;
-  entry: ProjectEvermindRecentEntry;
-}
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const pct = (n: number) => Math.round(clamp(n, 0, 1) * 100);
+const pct = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 100);
 
-/** Deterministically fan `entries` out around a region centre (stable across polls). */
-function layoutRegionNodes(
-  region: RegionMeta,
-  entries: ProjectEvermindRecentEntry[],
-  freshCutoffAt: number,
-): KnowledgeNode[] {
-  const shown = entries.slice(0, MAX_NODES_PER_REGION);
-  // Fan the cluster into the open space away from the core, so it reads as "wired in".
-  const awayFromCore = Math.atan2(region.y - CORE.y, region.x - CORE.x);
-  return shown.map((entry, i) => {
-    const angle = awayFromCore + (i % 2 === 0 ? 1 : -1) * (((i + 1) * (GOLDEN / 3)) % 1.4);
-    const ring = region.size + 20 + (i % 3) * 18;
-    return {
-      id: `${region.key}-${entry.version}-${entry.at}-${i}`,
-      x: clamp(region.x + Math.cos(angle) * ring, 18, VB_W - 18),
-      y: clamp(region.y + Math.sin(angle) * ring, 18, VB_H - 18),
-      r: 6 + Math.min(4, Math.max(0, entry.weight - 1)),
-      fresh: entry.at >= freshCutoffAt,
-      entry,
-    };
-  });
-}
-
-interface RegionState {
-  meta: RegionMeta;
-  /** 0..1 charge driving ring fill + radius. */
-  charge: number;
-  count: number;
-  nodes: KnowledgeNode[];
-  overflow: number;
-  /** Whether the core→region edge should animate (this region is actively learning). */
-  active: boolean;
-  /** Short state caption for the legend. */
+interface RegionCaption {
+  key: EvermindRegionKey;
   caption: string;
 }
 
@@ -147,7 +51,7 @@ export function EvermindBrainMap({
   data, loaded, error, onReload, selectedRegion, onSelectRegion,
 }: EvermindBrainMapProps) {
   const t = useTranslations('evermindBrain');
-  const reload = onReload;
+  const names = useEvermindRegionNames();
   // Validate recall highlight: which learned memories would answer the task. When
   // active, matched knowledge nodes light up and the rest dim, so the map answers
   // "which memory is used to respond" at a glance.
@@ -157,67 +61,28 @@ export function EvermindBrainMap({
   const seeded = !!data?.seeded;
   const learning = seeded && data?.mode === 'connected';
 
-  const regions = useMemo<RegionState[]>(() => {
+  const captions = useMemo<Record<EvermindRegionKey, string>>(() => {
     const recent = data?.recent ?? [];
-    const times = recent.map((e) => e.at).sort((a, b) => b - a);
-    const freshCutoffAt = times.length > 3 ? times[2] : (times[times.length - 1] ?? 0);
-
-    // Region membership comes from the shared taxonomy so the map's node counts and
-    // the Learnings panel's list can never disagree (a text contribution is fitted
-    // into the neocortex weights AND kept as a hippocampal memory).
-    const fitted = recentForRegion(recent, 'neocortex');
-    const texts = recentForRegion(recent, 'hippocampus');
+    const fitted = recentForRegion(recent, 'neocortex').length;
+    const texts = recentForRegion(recent, 'hippocampus').length;
     const pending = data?.pending ?? 0;
-    const version = data?.version ?? 0;
-    // Charge / count / active come from the ONE derivation the room's 3D brain reads too.
-    const signals = evermindRegionSignals(data);
-    const st = data?.affect?.state;
     const affect = data?.affect;
-
-    return REGIONS.map((meta): RegionState => {
-      const signal = signals[meta.key];
-      const base = { meta, charge: signal.charge, active: signal.active };
-      switch (meta.key) {
-        case 'neocortex': {
-          const nodes = layoutRegionNodes(meta, fitted, freshCutoffAt);
-          return {
-            ...base, nodes, count: fitted.length, overflow: Math.max(0, fitted.length - nodes.length),
-            caption: fitted.length > 0 ? t('neocortexCaption', { count: fitted.length }) : t('neocortexRole'),
-          };
-        }
-        case 'hippocampus': {
-          const nodes = layoutRegionNodes(meta, texts, freshCutoffAt);
-          return {
-            ...base, nodes, count: texts.length, overflow: Math.max(0, texts.length - nodes.length),
-            caption: pending > 0 ? t('consolidating', { count: pending })
-              : texts.length > 0 ? t('hippocampusCaption', { count: texts.length }) : t('hippocampusRole'),
-          };
-        }
-        case 'personality':
-          return { ...base, nodes: [], count: 0, overflow: 0, caption: seeded ? t('personalityCaption', { version }) : t('regionDormant') };
-        // Limbic regions — driven by the REAL current affective state.
-        case 'amygdala':
-          return { ...base, nodes: [], count: 0, overflow: 0, caption: seeded && st ? t('amygdalaLive', { valence: r2(st.valence), arousal: r2(st.arousal) }) : t('amygdalaRole') };
-        case 'hypothalamus':
-          return { ...base, nodes: [], count: 0, overflow: 0, caption: seeded && st ? t('hypothalamusLive', { curiosity: r2(st.driveCuriosity), effort: r2(st.driveEffort) }) : t('hypothalamusRole') };
-        case 'thalamus':
-          return { ...base, nodes: [], count: 0, overflow: 0, caption: seeded && affect ? t('thalamusLive', { attention: pct(affect.attentionGain) }) : t('thalamusRole') };
-        case 'basalGanglia':
-        default:
-          return { ...base, nodes: [], count: 0, overflow: 0, caption: seeded && affect ? t('basalGangliaLive', { explore: pct(affect.exploreBias) }) : t('basalGangliaRole') };
-      }
-    });
+    const st = affect?.state;
+    return {
+      neocortex: fitted > 0 ? t('neocortexCaption', { count: fitted }) : t('neocortexRole'),
+      hippocampus: pending > 0 ? t('consolidating', { count: pending })
+        : texts > 0 ? t('hippocampusCaption', { count: texts }) : t('hippocampusRole'),
+      personality: seeded ? t('personalityCaption', { version: data?.version ?? 0 }) : t('regionDormant'),
+      amygdala: seeded && st ? t('amygdalaLive', { valence: r2(st.valence), arousal: r2(st.arousal) }) : t('amygdalaRole'),
+      hypothalamus: seeded && st ? t('hypothalamusLive', { curiosity: r2(st.driveCuriosity), effort: r2(st.driveEffort) }) : t('hypothalamusRole'),
+      thalamus: seeded && affect ? t('thalamusLive', { attention: pct(affect.attentionGain) }) : t('thalamusRole'),
+      basalGanglia: seeded && affect ? t('basalGangliaLive', { explore: pct(affect.exploreBias) }) : t('basalGangliaRole'),
+    };
   }, [data, seeded, t]);
-
-  const byKey = useMemo(() => {
-    const m = {} as Record<RegionKey, RegionState>;
-    for (const rs of regions) m[rs.meta.key] = rs;
-    return m;
-  }, [regions]);
+  const selectRegion = (key: EvermindRegionKey) => onSelectRegion(selectedRegion === key ? null : key);
 
   const status = !seeded ? t('statusDormant') : learning ? t('statusLearning') : t('statusFrozen');
   const statusTone: 'live' | 'frozen' | 'dormant' = !seeded ? 'dormant' : learning ? 'live' : 'frozen';
-  const personality = byKey.personality;
 
   return (
     <div className="ev-brainmap" style={rootStyle}>
@@ -239,75 +104,26 @@ export function EvermindBrainMap({
           weights actually moved, per version, so teaching reads as the training it is. */}
       <TrainingReadout training={data?.training ?? []} />
 
-
-      <div style={{ position: 'relative', flex: '1 1 300px', minHeight: 260 }}>
-        {!loaded ? (
-          <Centered>{t('loading')}</Centered>
-        ) : error ? (
-          <Centered tone="error">
-            {t('error')} <button type="button" onClick={() => void reload()} className="ev-retry">{t('retry')}</button>
-          </Centered>
-        ) : (
-          <svg viewBox={`0 0 ${VB_W} ${VB_H}`} role="img" aria-label={t('title')} preserveAspectRatio="xMidYMid meet" style={{ width: '100%', height: '100%', display: 'block' }}>
-            {/* Personality → limbic "setpoint" edges (personality conditions the limbic dynamics). */}
-            {personality && LIMBIC_KEYS.map((k) => {
-              const rgn = byKey[k];
-              return (
-                <line key={`set-${k}`} x1={personality.meta.x} y1={personality.meta.y} x2={rgn.meta.x} y2={rgn.meta.y}
-                  stroke="var(--ev-personality)" strokeWidth={1.5} strokeOpacity={seeded ? 0.32 : 0.12}
-                  strokeDasharray="2 7" strokeLinecap="round" />
-              );
-            })}
-
-            {/* Core → region edges; animated dash flow when the region is learning. */}
-            {regions.map((rs) => (
-              <line key={`edge-${rs.meta.key}`} x1={CORE.x} y1={CORE.y} x2={rs.meta.x} y2={rs.meta.y}
-                stroke={`var(${rs.meta.varName})`} strokeWidth={rs.meta.group === 'memory' ? 2 + rs.charge * 3 : 1.75}
-                strokeLinecap="round" strokeOpacity={seeded ? (rs.meta.group === 'memory' ? 0.55 : 0.4) : 0.16}
-                className={rs.active ? 'ev-edge ev-edge-live' : 'ev-edge'} />
-            ))}
-
-            {/* Knowledge nodes + their tethers. During a Validate recall, matched
-                memories are ringed (the top match in the core coral) and the rest dim. */}
-            {regions.flatMap((rs) => rs.nodes.map((n) => {
-              const matched = recallActive && matchIds.has(n.entry.id);
-              const isPrimary = recallActive && n.entry.id === primaryId;
-              const dim = recallActive && !matched;
-              return (
-                <g key={n.id} className={n.fresh && !recallActive ? 'ev-know ev-know-fresh' : 'ev-know'} style={{ opacity: dim ? 0.18 : 1, transition: 'opacity 0.15s' }}>
-                  <line x1={rs.meta.x} y1={rs.meta.y} x2={n.x} y2={n.y} stroke={`var(${rs.meta.varName})`} strokeWidth={1} strokeOpacity={0.3} />
-                  {matched && (
-                    <circle cx={n.x} cy={n.y} r={n.r + 6} fill="none"
-                      stroke={isPrimary ? 'var(--ev-core)' : `var(${rs.meta.varName})`} strokeWidth={2}
-                      className="ev-know-match" />
-                  )}
-                  <circle cx={n.x} cy={n.y} r={n.r} fill={`var(${rs.meta.varName})`} fillOpacity={n.entry.kind === 'delta' ? 0.9 : 0.45} stroke={`var(${rs.meta.varName})`} strokeWidth={1.5}>
-                    <title>{nodeTitle(t, n.entry)}</title>
-                  </circle>
-                </g>
-              );
-            }))}
-
-            {/* Region nodes — click to filter the Learnings panel to that region. */}
-            {regions.map((rs) => (
-              <RegionGlyph
-                key={rs.meta.key} rs={rs} label={t(rs.meta.key)}
-                selected={selectedRegion === rs.meta.key}
-                dimmed={selectedRegion != null && selectedRegion !== rs.meta.key}
-                onSelect={() => onSelectRegion(selectedRegion === rs.meta.key ? null : rs.meta.key)}
-              />
-            ))}
-
-            {/* Core. */}
-            <g className="ev-core">
-              <circle cx={CORE.x} cy={CORE.y} r={CORE_R + 8} fill="var(--ev-core)" fillOpacity={0.12} />
-              <circle cx={CORE.x} cy={CORE.y} r={CORE_R} fill="var(--ev-core)" fillOpacity={seeded ? 0.9 : 0.3} />
-              <text x={CORE.x} y={CORE.y - 2} textAnchor="middle" className="ev-core-emoji" fontSize={24}></text>
-              <text x={CORE.x} y={CORE.y + 19} textAnchor="middle" className="ev-core-label">{t('coreLabel')}</text>
-            </g>
-          </svg>
-        )}
-      </div>
+      {!loaded || error ? (
+        <div style={{ position: 'relative', flex: '1 1 300px', minHeight: 260 }}>
+          {!loaded ? <Centered>{t('loading')}</Centered> : (
+            <Centered tone="error">
+              {t('error')} <button type="button" onClick={onReload} className="ev-retry">{t('retry')}</button>
+            </Centered>
+          )}
+        </div>
+      ) : (
+        <EvermindBrainViewport
+          label={t('title')}
+          data={data}
+          names={names}
+          inspection={{
+            selectedRegion,
+            onSelectRegion: selectRegion,
+            recall: recallActive ? { matchIds, primaryId } : null,
+          }}
+        />
+      )}
 
       {/* Tiered legend — teaches the architecture (and clicks filter, like the map). */}
       <div style={legendStyle}>
@@ -315,10 +131,10 @@ export function EvermindBrainMap({
           <LegendTier
             key={group}
             heading={t(group === 'memory' ? 'tierMemory' : group === 'limbic' ? 'tierLimbic' : 'tierPersonality')}
-            regions={regions.filter((r) => r.meta.group === group)}
-            labelOf={(k) => t(k)} descOf={(k) => t(`${k}Desc`)}
+            regions={EVERMIND_REGION_KEYS.filter((key) => REGION_GROUP[key] === group).map((key) => ({ key, caption: captions[key] }))}
+            labelOf={(key) => names[key]} descOf={(k) => t(`${k}Desc`)}
             selectedRegion={selectedRegion}
-            onSelect={(k) => onSelectRegion(selectedRegion === k ? null : k)}
+            onSelect={selectRegion}
           />
         ))}
       </div>
@@ -330,46 +146,12 @@ export function EvermindBrainMap({
   );
 }
 
-/* ── SVG / HTML sub-parts ───────────────────────────────────────────────────── */
-
-function RegionGlyph({
-  rs, label, selected, dimmed, onSelect,
-}: {
-  rs: RegionState; label: string; selected: boolean; dimmed: boolean; onSelect: () => void;
-}) {
-  const { meta, charge, count, overflow } = rs;
-  const r = meta.size * 0.7 + charge * meta.size * 0.5;
-  const hue = `var(${meta.varName})`;
-  const showBadge = !!meta.accretes && (count > 0 || overflow > 0);
-  return (
-    <g
-      className={rs.active ? 'ev-region ev-region-active' : 'ev-region'}
-      role="button" tabIndex={0} aria-pressed={selected}
-      style={{ cursor: 'pointer', opacity: dimmed ? 0.4 : 1, transition: 'opacity 0.15s' }}
-      onClick={onSelect}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(); } }}
-    >
-      {selected && <circle cx={meta.x} cy={meta.y} r={r + 10} fill="none" stroke={hue} strokeWidth={2} strokeOpacity={0.9} strokeDasharray="3 3" />}
-      <circle cx={meta.x} cy={meta.y} r={r + 6} fill={hue} fillOpacity={0.1} />
-      <circle cx={meta.x} cy={meta.y} r={r} fill={hue} fillOpacity={0.16 + charge * 0.24} stroke={hue} strokeWidth={selected ? 4 : 2.5} />
-      <text x={meta.x} y={meta.y + 4} textAnchor="middle" className={`ev-region-label ${meta.group === 'limbic' ? 'ev-region-label-sm' : ''}`}>{label}</text>
-      {showBadge && (
-        <g>
-          <circle cx={meta.x + r - 2} cy={meta.y - r + 2} r={12} fill={hue} />
-          <text x={meta.x + r - 2} y={meta.y - r + 6} textAnchor="middle" className="ev-region-badge">{count}</text>
-        </g>
-      )}
-      <title>{`${label} — ${rs.caption}`}</title>
-    </g>
-  );
-}
-
 function LegendTier({
   heading, regions, labelOf, descOf, selectedRegion, onSelect,
 }: {
-  heading: string; regions: RegionState[];
-  labelOf: (k: RegionKey) => string; descOf: (k: RegionKey) => string;
-  selectedRegion: RegionKey | null; onSelect: (k: RegionKey) => void;
+  heading: string; regions: RegionCaption[];
+  labelOf: (k: EvermindRegionKey) => string; descOf: (k: EvermindRegionKey) => string;
+  selectedRegion: EvermindRegionKey | null; onSelect: (k: EvermindRegionKey) => void;
 }) {
   return (
     <div className="ev-legend-tier">
@@ -377,25 +159,19 @@ function LegendTier({
       <div className="ev-legend-rows">
         {regions.map((rs) => (
           <button
-            type="button" key={rs.meta.key}
-            className={`ev-legend-item${selectedRegion === rs.meta.key ? ' ev-legend-item-on' : ''}`}
-            title={descOf(rs.meta.key)} aria-pressed={selectedRegion === rs.meta.key}
-            onClick={() => onSelect(rs.meta.key)}
+            type="button" key={rs.key}
+            className={`ev-legend-item${selectedRegion === rs.key ? ' ev-legend-item-on' : ''}`}
+            title={descOf(rs.key)} aria-pressed={selectedRegion === rs.key}
+            onClick={() => onSelect(rs.key)}
           >
-            <span className="ev-legend-swatch" style={{ background: `var(${rs.meta.varName})` }} aria-hidden />
-            <span className="ev-legend-name">{labelOf(rs.meta.key)}</span>
+            <span className="ev-legend-swatch" style={{ background: `var(${REGION_HUE_VAR[rs.key]})` }} aria-hidden />
+            <span className="ev-legend-name">{labelOf(rs.key)}</span>
             <span className="ev-legend-cap">{rs.caption}</span>
           </button>
         ))}
       </div>
     </div>
   );
-}
-
-function nodeTitle(t: ReturnType<typeof useTranslations>, e: ProjectEvermindRecentEntry): string {
-  const kind = e.kind === 'delta' ? t('nodeDelta') : t('nodeText');
-  const head = e.prompt || e.text || kind;
-  return `${kind} · v${e.version}\n${head}`.slice(0, 220);
 }
 
 /**
@@ -528,11 +304,6 @@ const legendStyle: React.CSSProperties = {
    EvermindStudioCenter and a third time in the Canvas module — three copies of
    one identity list, only two of which had a light override. */
 const BRAINMAP_CSS = `
-.ev-brainmap .ev-region-label { fill: var(--text-primary); font-size: 13px; font-weight: 700; font-family: var(--font-display, system-ui); }
-.ev-brainmap .ev-region-label-sm { font-size: 11px; }
-.ev-brainmap .ev-region-badge { fill: var(--text-on-accent); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ev-brainmap .ev-core-label { fill: var(--text-on-accent); font-size: 11px; font-weight: 700; font-family: var(--font-display, system-ui); }
-.ev-brainmap .ev-core-emoji { dominant-baseline: middle; }
 .ev-status { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: var(--radius-full); border: 1px solid var(--border-subtle); background: var(--bg-elevated); }
 .ev-status-dot { width: 7px; height: 7px; border-radius: var(--radius-full); background: currentColor; }
 .ev-status-live { color: var(--success-text); }
@@ -557,16 +328,4 @@ const BRAINMAP_CSS = `
 .ev-brainmap .ev-train-stat-label { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
 .ev-brainmap .ev-train-stat-value { font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
 .ev-brainmap .ev-spark { width: 128px; height: 34px; flex-shrink: 0; overflow: visible; }
-@media (prefers-reduced-motion: no-preference) {
-  .ev-brainmap .ev-edge-live { stroke-dasharray: 6 10; animation: ev-flow 1.1s linear infinite; }
-  @keyframes ev-flow { to { stroke-dashoffset: -32; } }
-  .ev-brainmap .ev-core circle:nth-child(1) { animation: ev-breathe 3.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
-  @keyframes ev-breathe { 0%,100% { opacity: 0.12; } 50% { opacity: 0.26; } }
-  .ev-brainmap .ev-know-fresh circle { animation: ev-pop 1.6s ease-out infinite; transform-origin: center; transform-box: fill-box; }
-  @keyframes ev-pop { 0% { transform: scale(0.4); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
-  .ev-brainmap .ev-region-active > circle:nth-child(1) { animation: ev-halo 2.6s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
-  @keyframes ev-halo { 0%,100% { opacity: 0.1; } 50% { opacity: 0.28; } }
-  .ev-brainmap .ev-know-match { animation: ev-matchpulse 1.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
-  @keyframes ev-matchpulse { 0%,100% { opacity: 0.5; } 50% { opacity: 1; } }
-}
 `;

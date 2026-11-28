@@ -278,6 +278,7 @@ export type SyncMutationImporter = (
  * usage ledger) or the history-only mirror.
  */
 export interface SyncNamedImporters {
+  importSyncedProjectMemoryFact?: SyncMutationImporter;
   importSyncedTicket: SyncMutationImporter;
   importSyncedProject: SyncMutationImporter;
   importSyncedChat: SyncMutationImporter;

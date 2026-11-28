@@ -10,8 +10,7 @@
  *
  * The reassignment is journaled (version bump + update event) so the new destination rides
  * on an event a later batch push can send, and it cascades to the bound projects'
- * still-unbound tickets so a project cannot own tickets in another partition. (The web
- * library rewrites the destination silently; here it is journaled.)
+ * still-unbound tickets so a project cannot own tickets in another partition.
  */
 
 import {
@@ -20,7 +19,7 @@ import {
   type EntityDestination,
   type LocalRecord,
   type TicketValue,
-} from "@builderforce/local-first";
+} from "./records.js";
 import {
   LocalWorkRepositoryError,
   commitRecord,
@@ -29,7 +28,7 @@ import {
   rebindRefusal,
   refuseSignedInTenant,
   type WorkRepoContext,
-} from "./localWorkShared";
+} from "./localWorkShared.js";
 
 export interface BindDestinationInput {
   /** Records to bind: project ids and/or ticket ids. */

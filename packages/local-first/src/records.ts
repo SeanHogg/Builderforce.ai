@@ -15,8 +15,11 @@ export type LocalEntityType =
   | 'audit-finding'
   | 'change-set'
   | 'memory-fact'
+  | 'project-memory-fact'
   | 'attachment-manifest'
   | 'policy-snapshot'
+  /** Credential-scoped offline project reads and run-learning receipts. Local only. */
+  | 'project-data-snapshot'
   | 'remediation'
   /** A chat-to-ticket link (many-to-many with a `linkType`); unlink is a tombstone. Syncs. */
   | 'chat-ticket-link'

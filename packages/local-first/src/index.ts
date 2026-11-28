@@ -1,4 +1,6 @@
 export * from './policy.js';
+export { createLocalWorkRepository, type LocalWorkRepository, type LocalWorkRepositoryOptions } from './localWorkRepository.js';
+export { creationDestination, isSignedInTenantLure, DEFAULT_TICKET_STATUS, LOCAL_TICKET_STATUSES, LocalWorkRepositoryError, type LocalProject, type LocalTicket as LocalWorkTicket } from './localWorkShared.js';
 export * from './inferenceMode.js';
 export * from './platformRoutes.js';
 export * from './platformRequestGate.js';
@@ -190,6 +192,7 @@ export {
   type LinkChatTicketInput,
 } from './chatTicketLink.js';
 export { stableEntityId } from './stableEntityId.js';
+export { PROJECT_MEMORY_FACT_KIND, isProjectMemoryFactPayload, projectMemoryFactId, readProjectMemoryFact, writeLocalProjectMemoryFacts, type ProjectMemoryFact } from './projectMemoryFact.js';
 export {
   DESTINATION_FORGED,
   DESTINATION_REQUIRED,

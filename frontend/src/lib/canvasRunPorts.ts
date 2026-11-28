@@ -23,6 +23,7 @@ export function canvasRunTask(run: CanvasRun): RunTask {
   const request = transcript.map((row) => row.role).lastIndexOf('user');
   if (request >= 0) transcript[request] = { ...transcript[request]!, task: true };
   return {
+    runId: run.runId,
     prompt: options.prompt,
     transcript,
     dispatch: { source: 'chat' },

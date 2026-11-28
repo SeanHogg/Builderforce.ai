@@ -1,5 +1,5 @@
 import type { BrainAction, BrainTraceEvent, ChatMode, ChatCompletionMessage, resolveBrainStream } from '@seanhogg/builderforce-brain-embedded';
-import type { RunOutcomeRow } from '@builderforce/agent-run';
+import type { RunOutcomeRow, RunRef } from '@builderforce/agent-run';
 import type { CanvasNotices } from '@/lib/canvasNotices';
 import type { CanvasRunShaping } from '@/lib/canvasAiTurnBudget';
 import type { CanvasPhase } from '@/lib/canvasPhases';
@@ -17,6 +17,7 @@ import type { CanvasEvermindPort } from '@/lib/canvasAiEvermind';
 
 export type CanvasAiOptions = {
   prompt: string;
+  runId?: RunRef;
   /** Stable across every agent/model iteration caused by one composer submit. */
   guestTurnId?: string;
   /** Original composer text when this is an internal specialist/synthesis call. */
@@ -137,6 +138,7 @@ export interface CanvasAiCompletion {
  */
 export interface CanvasRun {
   options: CanvasAiOptions;
+  runId: RunRef;
   notices: CanvasNotices;
   /** The turn's opening rows — the system blocks, the conversation and the user's request. */
   messages: ChatCompletionMessage[];

@@ -1,7 +1,3 @@
-/*
- * No `'use client'` — mounted only inside the room, which is reached through a
- * `dynamic(..., { ssr: false })` import, since WebGL has no server-side render.
- */
 import { useMemo, useRef, type CSSProperties } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html, Line } from '@react-three/drei';
@@ -10,8 +6,11 @@ import {
   EVERMIND_REGION_KEYS,
   REGION_HUE_VAR,
   type EvermindRegionKey,
+  evermindRegionSignals,
+  recentForRegion,
   type EvermindRegionSignal,
 } from '@/lib/evermindRegions';
+import type { ProjectEvermindContributions } from '@/lib/projectEvermindTypes';
 import {
   BRAIN_CENTRES,
   BRAINSTEM,
@@ -27,26 +26,17 @@ import { useTheme } from '@/lib/useTheme';
 import styles from './evermindBrain.module.css';
 
 /**
- * THE EVERMIND, AS A BRAIN STANDING IN THE ROOM.
- *
- * A translucent, folded cortex with the learning centres inside it, each lit by its
- * real signal (`evermindRegionSignals` — the same derivation the Studio's 2D map
- * reads): the neocortex shell glows with fitted weights and carries one bright point
- * per fitted learning; taught memories orbit the hippocampi; the limbic centres burn
- * with the live affective state; every centre is wired to the thalamus, the relay.
- *
- * Presentational: it is handed the signals and the centres' names; the station's hook
- * owns the data. Colours are the theme's own region tokens (`--ev-*` in globals.css),
- * read from the document, because WebGL cannot resolve a CSS variable, and read again
- * whenever the theme flips. The names float as DOM
- * (legible at any distance, in either theme) and are hidden from assistive tech — the
- * station's panel is the accessible reading of the same centres.
+ * Brain scene shared by Studio and the room. It draws the same anatomy, signals,
+ * and contributions inside either host's existing React Three Fiber context.
  */
-
-export interface EvermindBrain3DProps {
-  signals: Record<EvermindRegionKey, EvermindRegionSignal>;
-  /** Each centre's translated name. */
+export interface EvermindBrainSceneProps {
+  data: ProjectEvermindContributions | null;
   names: Record<EvermindRegionKey, string>;
+  inspection?: {
+    selectedRegion: EvermindRegionKey | null;
+    onSelectRegion: (key: EvermindRegionKey) => void;
+    recall: { matchIds: ReadonlySet<number>; primaryId: number | null } | null;
+  };
 }
 
 type Hues = Record<EvermindRegionKey | 'core' | 'tissue', string>;
@@ -90,19 +80,25 @@ function useCortexGeometry(): SphereGeometry {
 
 const glowOf = (signal: EvermindRegionSignal) => 0.2 + signal.charge * 1.1;
 
-export function EvermindBrain3D({ signals, names }: EvermindBrain3DProps) {
+export function EvermindBrainScene({ data, names, inspection }: EvermindBrainSceneProps) {
+  const signals = useMemo(() => evermindRegionSignals(data), [data]);
+  const recent = data?.recent;
+  const recall = inspection?.recall;
+  const fitted = useMemo(() => recentForRegion(recent ?? [], 'neocortex').slice(0, MAX_MEMORY_DOTS), [recent]);
+  const taught = useMemo(() => recentForRegion(recent ?? [], 'hippocampus').slice(0, MAX_MEMORY_DOTS), [recent]);
   const { theme } = useTheme();
   // The theme is the re-read trigger: the hues live in the document, not in `theme`.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const hues = useMemo(() => readHues(), [theme]);
   const still = useMemo(() => prefersReducedMotion(), []);
+  const animate = !still && (!inspection || (data?.seeded && data.mode === 'connected'));
   const cortex = useCortexGeometry();
   const sway = useRef<Group>(null);
   const memories = useRef<Group>(null);
   const materials = useRef(new Map<string, { material: MeshStandardMaterial; key: EvermindRegionKey; phase: number }>());
 
-  useFrame(({ clock }) => {
-    if (still) return;
+  useFrame(({ clock, invalidate }) => {
+    if (!animate) return;
     const t = clock.getElapsedTime();
     // Sway, never spin: the brain turns enough to read as solid, never shows its back.
     if (sway.current) sway.current.rotation.y = Math.sin(t * 0.3) * 0.55;
@@ -113,6 +109,7 @@ export function EvermindBrain3D({ signals, names }: EvermindBrain3DProps) {
       const pulse = signal.active ? 0.72 + 0.28 * Math.sin(t * 2.4 + phase) : 1;
       material.emissiveIntensity = glowOf(signal) * pulse;
     }
+    invalidate();
   });
 
   const register = (id: string, key: EvermindRegionKey, phase: number) => (material: MeshStandardMaterial | null) => {
@@ -120,9 +117,21 @@ export function EvermindBrain3D({ signals, names }: EvermindBrain3DProps) {
     else materials.current.delete(id);
   };
 
-  const fitted = Math.min(signals.neocortex.count, MAX_MEMORY_DOTS);
-  const taught = Math.min(signals.hippocampus.count, MAX_MEMORY_DOTS);
   const cortexGlow = 0.08 + signals.neocortex.charge * 0.35;
+
+  function memoryDot(id: number, region: 'neocortex' | 'hippocampus', position: [number, number, number]) {
+    const matched = recall?.matchIds.has(id) ?? false;
+    const primary = recall?.primaryId === id;
+    const hue = primary ? hues.core : hues[region];
+    const opacity = recall && !matched ? 0.18 : 1;
+    return (
+      <mesh key={id} position={position}>
+        <sphereGeometry args={[matched ? 0.026 : 0.016, 10, 8]} />
+        <meshStandardMaterial color={hue} emissive={hue} emissiveIntensity={matched ? 2 : 1.25}
+          transparent={opacity < 1} opacity={opacity} depthWrite={opacity === 1} />
+      </mesh>
+    );
+  }
 
   return (
     <group ref={sway}>
@@ -156,6 +165,10 @@ export function EvermindBrain3D({ signals, names }: EvermindBrain3DProps) {
 
       {EVERMIND_REGION_KEYS.map((key, regionIndex) => {
         const centre = BRAIN_CENTRES[key];
+        const selected = inspection?.selectedRegion === key;
+        const dimmed = inspection?.selectedRegion != null && !selected;
+        const labelStyle = { '--region-hue': `var(${REGION_HUE_VAR[key]})`, opacity: dimmed ? 0.4 : 1 } as CSSProperties;
+        const label = <>{names[key]}{signals[key].count > 0 && <b className={styles.count}>{signals[key].count}</b>}</>;
         return (
           <group key={key}>
             {centre.parts.map((part, partIndex) => (
@@ -168,6 +181,8 @@ export function EvermindBrain3D({ signals, names }: EvermindBrain3DProps) {
                     emissive={hues[key]}
                     emissiveIntensity={glowOf(signals[key])}
                     roughness={0.35}
+                    transparent={dimmed}
+                    opacity={dimmed ? 0.4 : 1}
                   />
                 </mesh>
                 {key !== 'thalamus' && (
@@ -175,29 +190,19 @@ export function EvermindBrain3D({ signals, names }: EvermindBrain3DProps) {
                 )}
               </group>
             ))}
-            <Html position={centre.label} center distanceFactor={7} zIndexRange={[5, 0]}>
-              <span className={styles.label} aria-hidden="true" style={{ '--region-hue': `var(${REGION_HUE_VAR[key]})` } as CSSProperties}>
-                {names[key]}
-                {signals[key].count > 0 && <b className={styles.count}>{signals[key].count}</b>}
-              </span>
+            <Html position={centre.label} center {...(inspection ? {} : { distanceFactor: 7 })} zIndexRange={[5, 0]}>
+              {inspection ? (
+                <button type="button" className={`${styles.label} ${styles.control}`} style={labelStyle}
+                  aria-pressed={selected} onClick={() => inspection.onSelectRegion(key)}>{label}</button>
+              ) : <span className={styles.label} aria-hidden="true" style={labelStyle}>{label}</span>}
             </Html>
           </group>
         );
       })}
 
-      {Array.from({ length: fitted }, (_, index) => (
-        <mesh key={`neo-${index}`} position={cortexMemorySpot(index, fitted)}>
-          <sphereGeometry args={[0.016, 10, 8]} />
-          <meshStandardMaterial color={hues.neocortex} emissive={hues.neocortex} emissiveIntensity={1.4} />
-        </mesh>
-      ))}
+      <group>{fitted.map((entry, index) => memoryDot(entry.id, 'neocortex', cortexMemorySpot(index, fitted.length)))}</group>
       <group ref={memories}>
-        {Array.from({ length: taught }, (_, index) => (
-          <mesh key={`hip-${index}`} position={hippocampalMemorySpot(index)}>
-            <sphereGeometry args={[0.014, 10, 8]} />
-            <meshStandardMaterial color={hues.hippocampus} emissive={hues.hippocampus} emissiveIntensity={1.2} />
-          </mesh>
-        ))}
+        {taught.map((entry, index) => memoryDot(entry.id, 'hippocampus', hippocampalMemorySpot(index)))}
       </group>
     </group>
   );

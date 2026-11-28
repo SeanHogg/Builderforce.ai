@@ -42,6 +42,7 @@
 import {
   UNBOUND_DESTINATION,
   destinationKey,
+  type DestinationBinding,
   type EntityDestination,
   type JournalEvent,
   type LocalEntityType,
@@ -191,7 +192,7 @@ export function isUnboundDestination(value: unknown): boolean {
  * field is explicitly present" true of every record written through it.
  */
 export function resolveCreateDestination(
-  proposed?: EntityDestination | null,
+  proposed?: EntityDestination | DestinationBinding | null,
 ): EntityDestination {
   if (!proposed || typeof proposed !== 'object') return UNBOUND_DESTINATION;
   if (ownData(proposed, 'kind') === 'unbound') return UNBOUND_DESTINATION;

@@ -1,7 +1,7 @@
 import type { EvermindRegionKey } from '@/lib/evermindRegions';
 
 /**
- * WHERE EACH LEARNING CENTRE SITS IN THE ROOM'S 3D BRAIN.
+ * Where each learning centre sits in the shared 3D brain.
  *
  * Pure geometry, in metres, in the brain's own frame: +y up, +z forward (the face a
  * station turns toward the table), the midline at x = 0. The whole brain fits the

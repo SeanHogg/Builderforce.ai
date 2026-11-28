@@ -42,7 +42,7 @@ import { useBrainPanelBanners } from '@/lib/brain/hooks/useBrainPanelBanners';
 import { useBrainPanelModels } from '@/lib/brain/hooks/useBrainPanelModels';
 import { useBrainPanelParticipants } from '@/lib/brain/hooks/useBrainPanelParticipants';
 import { useBrainPanelTurns } from '@/lib/brain/hooks/useBrainPanelTurns';
-import { routingModeForSelection } from '@seanhogg/builderforce-brain-embedded';
+import { newBrainRunRef, routingModeForSelection } from '@seanhogg/builderforce-brain-embedded';
 import { useWebTurnGate } from '@/lib/localFirst/useWebInferenceMode';
 import { useWebKnowledgePrefetch } from '@/lib/knowledge/useWebKnowledgePrefetch';
 import { reportWebRunOutcome } from '@/lib/brain/webRunOutcome';
@@ -202,7 +202,7 @@ export function useBrainPanelController({
   // The run-time parts the web host adds: the PreFetch, the entry point it declares and the report port for the run's outcome record.
   const { prepareRun: prefetchRun } = knowledgePrefetch;
   const prepareRun = useCallback(
-    async () => ({ ...(await prefetchRun()), entryPoint: 'web' as const, reportRunRecord: reportWebRunOutcome, wireToolNames }),
+    async () => ({ ...(await prefetchRun()), runId: newBrainRunRef(), entryPoint: 'web' as const, reportRunRecord: reportWebRunOutcome, wireToolNames }),
     [prefetchRun, wireToolNames],
   );
   const conv = useBrainConversation({

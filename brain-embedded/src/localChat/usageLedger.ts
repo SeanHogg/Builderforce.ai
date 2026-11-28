@@ -230,6 +230,7 @@ export function withRunUsage(
 ): BrainStreamFn {
   return async (opts, handlers) => {
     const result = await stream(opts, handlers);
+    const runId = opts.metadata?.runId ?? opts.metadata?.guestTurnId;
     // The call's role and the run's pipeline route ride the request itself (the role on
     // the body, the route in the metadata the gateway stamps on its own row), so the
     // device's row says what the platform's says.
@@ -244,7 +245,7 @@ export function withRunUsage(
       ...(opts.metadata?.pipelineRoute ? { pipelineRoute: opts.metadata.pipelineRoute } : {}),
       ...(opts.metadata?.routeScore !== undefined ? { routeScore: opts.metadata.routeScore } : {}),
       ...(opts.metadata?.gateRoute ? { gateRoute: opts.metadata.gateRoute } : {}),
-      ...(opts.metadata?.guestTurnId ? { runId: opts.metadata.guestTurnId } : {}),
+      ...(runId ? { runId } : {}),
     }).catch(onError);
     return result;
   };

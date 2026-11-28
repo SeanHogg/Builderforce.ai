@@ -136,6 +136,13 @@ export { openingRows } from "./turnContext.js";
 export { RUN_CANCELLED_NOTICE } from "./policy/steering/index.js";
 export { compactionSavedTokens, foldLimits, type HistoryCompactionPorts } from "./policy/compaction/history.js";
 export { createCompactionHook, type CompactionHookOptions } from "./policy/compaction/index.js";
+export { conversationMemorySummaryRequest, projectMemorySummaryRequest } from "./policy/compaction/summary.js";
+export {
+  DEFAULT_MEMORY_FLUSH_SOFT_TOKENS,
+  preCompactionMemoryFlushDue,
+  preCompactionMemoryFlushSettings,
+  type MemoryFlushSettings,
+} from "./policy/compaction/memoryFlush.js";
 export {
   DEFAULT_PI_COMPACTION_RESERVE_TOKENS_FLOOR,
   compactionReserve,

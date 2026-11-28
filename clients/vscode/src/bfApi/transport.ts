@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { sendWithTenantSession } from "@builderforce/device-auth";
 import { NOT_SIGNED_IN } from "@seanhogg/builderforce-brain-embedded";
 import { getBaseUrl } from "../gateway/gateway";
+import { assertPlatformRequestAllowed } from "../platform/platformPolicy";
 import { trackReachability } from "../sync/outboxStorage";
 import { exchangeJwt, tenantOfToken, workspaceTenantId } from "./session";
 
@@ -65,6 +66,7 @@ export async function fetchAuthed(
   authedInit?: AuthedInit,
 ): Promise<Response | undefined> {
   const { asTenant: requested, ...init } = authedInit ?? {};
+  assertPlatformRequestAllowed(`${getBaseUrl()}${path}`, init);
   const requestedTenant = requested ?? "current";
   const call = (t: string) => {
     // "current": the workspace selected NOW. A token that still acts as another tenant (a

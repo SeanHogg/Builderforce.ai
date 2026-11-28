@@ -10,7 +10,7 @@ import { chatErrorAction } from '../chatError';
 import { asksForChange } from '@builderforce/agent-stall';
 import { isChildReportText } from '@builderforce/agent-tools';
 import { contentText } from '../localSuccess/turnFeatures';
-import { askedModelOf, codeRunOutcome, completedTurns } from '../runOutcomeReport';
+import { askedModelOf, codeRunOutcome, completedTurns, runOutcomeId } from '../runOutcomeReport';
 import { attemptedDelegation, runOutcomeRequestOf, workSupportsRoutingSample, type RunOutcomeRow } from '@builderforce/agent-run';
 import { parseRunOutcomeTelemetry } from '@builderforce/learned-routing';
 import { shippedToBaseBranch } from '../shipVerification';
@@ -91,8 +91,8 @@ export async function startRun(runKey: number, request: BrainRunRequest, claim?:
   let agentRow: RunOutcomeRow | undefined;
   const holdRunRow = (row: RunOutcomeRow): void => { agentRow = row; };
   const req: BrainRunRequest = { ...request, persistence: runPersistence };
+  beginRun(c, request.runId ?? runOutcomeId(chatId, Date.now()));
   c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);
-  beginRun(c, chatId, request.runId);
   // What the chat re-runs with when direction arrives after the run ended: the run's wiring, not the
   // turn it carried - the turn, its row and the history it was seeded from are this run's alone.
   const { runId: _runId, userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request;
@@ -124,7 +124,7 @@ export async function startRun(runKey: number, request: BrainRunRequest, claim?:
     if (prepared) {
       evidence = prepared.evidence;
       // The id this run's calls carry - what its end is reported under (`runEndOutcome.ts`).
-      noteRunId(c, prepared.metadata.guestTurnId);
+      noteRunId(c, req.runId ?? prepared.metadata.guestTurnId);
       await runPrepared(prepared);
     }
   } catch (e) {

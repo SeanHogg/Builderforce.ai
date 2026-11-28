@@ -19,6 +19,8 @@
  */
 
 import type { Tx } from '../../../infrastructure/database/connection';
+import type { Env } from '../../../env';
+import { projectMemoryFactImporter } from '../../memory/importSyncedProjectMemoryFact';
 import type { SyncNamedImporters, SyncStepStore, SyncUsageLedger } from '../syncPorts';
 import { importMirrorRecord } from './importMirrorRecord';
 import { importSyncedChat } from './importSyncedChat';
@@ -46,9 +48,11 @@ export function namedSyncImporters(
   runDelta: Omit<RunDeltaImportPorts, 'writer'>,
   /** Studio local-first: the canvas importers' plan check and once-per-chunk snapshot; their rows ride `tx`. */
   canvas: CanvasSyncPorts,
+  env: Env,
 ): SyncNamedImporters {
   const runDeltaPorts: RunDeltaImportPorts = { ...runDelta, writer: runDeltaWriter(tx) };
   return {
+    importSyncedProjectMemoryFact: projectMemoryFactImporter(tx, env),
     importSyncedTicket: (event, ctx, stores) => importSyncedTicket(event, ctx, stores, tx),
     importSyncedProject: (event, ctx, stores) => importSyncedProject(event, ctx, stores, tx),
     importSyncedChat: (event, ctx, stores) => importSyncedChat(event, ctx, stores, tx),

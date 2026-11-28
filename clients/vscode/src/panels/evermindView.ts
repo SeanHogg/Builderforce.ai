@@ -1,5 +1,7 @@
 import * as vscode from "vscode";
 import * as path from "path";
+import { stripReasoningScratchpad } from "@builderforce/agent-loop";
+import { destinationKey, readProjectMemoryFact, PROJECT_MEMORY_FACT_KIND, writeLocalProjectMemoryFacts, type EntityDestination } from "@builderforce/local-first";
 import type { RecallProbe } from "@seanhogg/builderforce-memory-mcp/compaction";
 import { canManageActiveWorkspace, getTenantJwt, invalidateProjectEvermind, projectEvermindHooks } from "../bfApi";
 import { getBaseUrl, SECRET_KEY } from "../gateway/gateway";
@@ -10,6 +12,9 @@ import { renderWebviewHtml } from "./webviewShared";
 import { handleSharedHostMessage, respondToWebview } from "./webviewHostBridge";
 import { assertHandled, type EvermindHostMessage } from "./bridgeProtocol";
 import { compactMemoryFiles, compactionTargets, readMemorySource, type CompactRequest } from "../memory/memoryImport";
+import { chatAccountDestination } from "../auth/chatAccount";
+import { localBrainApplication } from "../localFirst/localFirstStore";
+import { platformPolicy } from "../platform/platformPolicy";
 
 /**
  * The Evermind sidebar view — a bundled-React webview view that renders the SHARED
@@ -27,6 +32,11 @@ import { compactMemoryFiles, compactionTargets, readMemorySource, type CompactRe
 export class EvermindViewProvider implements vscode.WebviewViewProvider {
   static readonly viewType = "builderforce.evermind";
   private view: vscode.WebviewView | undefined;
+  private pendingMemoryImport?: {
+    id: string;
+    destination: EntityDestination;
+    entries: NonNullable<Awaited<ReturnType<typeof readMemorySource>>>;
+  };
 
   constructor(private readonly ctx: vscode.ExtensionContext) {}
 
@@ -44,7 +54,11 @@ export class EvermindViewProvider implements vscode.WebviewViewProvider {
     view.webview.html = renderWebviewHtml(view.webview, this.ctx, { title: "Project Evermind" });
     // Re-pull when the view regains visibility (a token may have refreshed while hidden).
     view.onDidChangeVisibility(() => { if (view.visible) void this.sendInit(); });
-    view.onDidDispose(() => { if (this.view === view) this.view = undefined; });
+    view.onDidDispose(() => {
+      if (this.view !== view) return;
+      this.view = undefined;
+      this.pendingMemoryImport = undefined;
+    });
     // Don't rely solely on `ready`: push init as soon as the host has a webview, so a
     // post-login reveal still auths even if the webview's ready frame was delayed.
     void this.sendInit();
@@ -66,7 +80,7 @@ export class EvermindViewProvider implements vscode.WebviewViewProvider {
     void this.view?.webview.postMessage({ type: "refresh" });
   }
 
-  private async onMessage(msg: { type?: string; id?: string; version?: number; text?: string } & CompactRequest): Promise<void> {
+  private async onMessage(msg: { type?: string; id?: string; version?: number; text?: string; projectId?: number; importId?: string } & CompactRequest): Promise<void> {
     // `token.refresh` and `signin` are host-owned on EVERY surface and answered by
     // the shared bridge, so this view and the panel base cannot disagree about them
     // (they had already diverged on whether a success carries an `error` key).
@@ -81,14 +95,14 @@ export class EvermindViewProvider implements vscode.WebviewViewProvider {
       // (already-stubbed ones are excluded so re-import is idempotent). The FILE touch
       // lives here because only the host has fs.
       case "evermind.pickMemory":
-        await this.pickMemory(msg.id);
+        await this.pickMemory(msg.id, msg.projectId);
         break;
       // Import step 3 — after the gateway absorbed the entries, rewrite THOSE to terse
       // stubs in place (preserving every other field), recovering the context they ate.
       // The request carries one group PER SOURCE FILE, because a markdown memory
       // directory holds each absorbed fact in its own file.
       case "evermind.compactMemory":
-        await this.compactMemory(msg.id, msg, msg.version);
+        await this.compactMemory(msg.id, msg, msg.version, msg.importId);
         break;
       // Diagnostics export. The clipboard write happens on the HOST because a webview is
       // not reliably granted the Clipboard API — `vscode.env.clipboard` always works,
@@ -125,8 +139,12 @@ export class EvermindViewProvider implements vscode.WebviewViewProvider {
    *  — or `null` (a plain no-op) when the user cancels the picker. Each entry carries its OWN
    *  source path: a JSON snapshot yields one shared path, a Claude Code memory directory yields
    *  one path per fact, and everything downstream is written against that single shape. */
-  private async pickMemory(id: string | undefined): Promise<void> {
+  private async pickMemory(id: string | undefined, projectId?: number): Promise<void> {
     try {
+      const account = chatAccountDestination();
+      const destination = account?.kind === "bound" && Number.isSafeInteger(projectId) && projectId! > 0
+        && platformPolicy().allows("synchronize") === true ? { ...account, projectId: String(projectId) } : undefined;
+      this.pendingMemoryImport = undefined;
       const picked = await vscode.window.showOpenDialog({
         canSelectMany: false,
         canSelectFiles: true,
@@ -148,7 +166,9 @@ export class EvermindViewProvider implements vscode.WebviewViewProvider {
         this.respond(id, false, undefined, vscode.l10n.t("Unrecognized file — expected a builderforce-memory JSON snapshot (an array of {{ key, content }} entries), or a Claude Code memory folder of *.md facts."));
         return;
       }
-      this.respond(id, true, { path: uri.fsPath, fileName: path.basename(uri.fsPath), entries });
+      const importId = destination ? crypto.randomUUID() : undefined;
+      if (destination && importId) this.pendingMemoryImport = { id: importId, destination, entries };
+      this.respond(id, true, { path: uri.fsPath, fileName: path.basename(uri.fsPath), entries, importId });
     } catch (e) {
       this.respond(id, false, undefined, messageOf(e));
     }
@@ -158,12 +178,41 @@ export class EvermindViewProvider implements vscode.WebviewViewProvider {
    *  preserving all other fields — across EVERY source file the import touched — but only
    *  the entries the project Evermind PROVES it learned, each archived before it is
    *  stubbed (`compactMemoryFiles`). Returns `{ compacted, bytesSaved, skipped }`. */
-  private async compactMemory(id: string | undefined, req: CompactRequest, version?: number): Promise<void> {
+  private async compactMemory(id: string | undefined, req: CompactRequest, version?: number, importId?: string): Promise<void> {
     try {
+      let targets = compactionTargets(req);
+      let projectId = getSelectedProject()?.id;
+      if (importId) {
+        const pending = this.pendingMemoryImport;
+        const account = chatAccountDestination();
+        if (!pending || pending.id !== importId || pending.destination.kind !== "bound" || account?.kind !== "bound"
+          || destinationKey({ ...account, projectId: pending.destination.projectId }) !== destinationKey(pending.destination)) {
+          throw new Error(vscode.l10n.t("The memory import destination changed. Pick the source again."));
+        }
+        projectId = Number(pending.destination.projectId);
+        const approved = new Map(targets.map((target) => [target.path, target.keys]));
+        const allowed = new Map<string, Set<string>>();
+        const changes = new Map<string, { key: string; statement: string }>();
+        for (const entry of pending.entries) {
+          if (!entry.path || !approved.get(entry.path)?.has(entry.key)) continue;
+          const fact = readProjectMemoryFact({ kind: PROJECT_MEMORY_FACT_KIND, key: entry.key.trim(), statement: stripReasoningScratchpad(entry.text) }, false);
+          if (!fact?.statement) continue;
+          changes.set(fact.key, { key: fact.key, statement: fact.statement });
+          const keys = allowed.get(entry.path) ?? new Set<string>();
+          keys.add(entry.key);
+          allowed.set(entry.path, keys);
+        }
+        const local = localBrainApplication(this.ctx);
+        await writeLocalProjectMemoryFacts(local.store, {
+          destination: pending.destination, deviceId: local.deviceId, changes: [...changes.values()], occurredAt: new Date().toISOString(),
+        });
+        targets = [...allowed].map(([path, keys]) => ({ path, keys }));
+      }
       // No targets is not an error — the gateway absorbed nothing, so there is nothing
       // to stub. The import reports "compacted 0" exactly as it did before.
-      const outcome = await compactMemoryFiles(compactionTargets(req), typeof version === "number" ? version : 0, this.evermindProbe());
+      const outcome = await compactMemoryFiles(targets, typeof version === "number" ? version : 0, this.evermindProbe(projectId));
       if (!outcome.ok) { this.respond(id, false, undefined, vscode.l10n.t("Could not re-read the memory file to compact it.")); return; }
+      if (this.pendingMemoryImport?.id === importId) this.pendingMemoryImport = undefined;
       this.respond(id, true, { compacted: outcome.compacted, bytesSaved: outcome.bytesSaved, skipped: outcome.skipped });
     } catch (e) {
       this.respond(id, false, undefined, messageOf(e));
@@ -176,9 +225,8 @@ export class EvermindViewProvider implements vscode.WebviewViewProvider {
    * uses (`projectEvermindHooks`), with `toolsAvailable: false` so the SSM leg may answer.
    * No project ⇒ no probe ⇒ nothing is stubbed (a fact is never compacted on faith).
    */
-  private evermindProbe(): RecallProbe | null {
-    const project = getSelectedProject();
-    const answer = project ? projectEvermindHooks(this.ctx.secrets, project.id).answer : undefined;
+  private evermindProbe(projectId?: number): RecallProbe | null {
+    const answer = projectId ? projectEvermindHooks(this.ctx.secrets, projectId).answer : undefined;
     if (!answer) return null;
     return { answer: async (question) => (await answer(question, { toolsAvailable: false, probe: true }))?.text ?? null };
   }

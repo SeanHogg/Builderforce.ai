@@ -58,7 +58,7 @@ export function TasksView({ chatId, onNewChat }: { chatId: number | null; onNewC
       ) : (
         <ul className="rovr-list">
           {tasks.map((task) => (
-            <li key={task.id} className="rovr-card">
+            <li key={task.id} className="rovr-card" data-ticket-id={task.id} data-chat-id={task.chatId} data-sync-status={task.state}>
               <p className="rovr-card__title">{task.title}</p>
               {task.description && <p className="rovr-muted">{task.description}</p>}
               <span className={`bf-chip bf-chip--${task.state === 'synced' ? 'ok' : task.state === 'queued' ? 'pending' : 'local'}`}>

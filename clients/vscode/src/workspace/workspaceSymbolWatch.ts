@@ -11,6 +11,7 @@
  * what it would never visit, so those events cost nothing.
  */
 
+import { resolve } from "node:path";
 import { isPathInside } from "@builderforce/agent-tools/node-path";
 import type * as vscode from "vscode";
 import { markSymbolFileChanged } from "@builderforce/agent-tools/node-symbols";
@@ -39,7 +40,7 @@ function dispatch(uri: vscode.Uri): void {
 export function vscodeWatchPort(): WatchPort {
   return {
     subscribe(root, onChange) {
-      const listener: Listener = { root: path.resolve(root), onChange };
+      const listener: Listener = { root: resolve(root), onChange };
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },

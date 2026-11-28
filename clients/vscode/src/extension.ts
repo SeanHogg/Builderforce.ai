@@ -95,7 +95,8 @@ import { renderWebviewHtml } from "./panels/webviewShared";
 import { VisualizationPanel } from "./panels/visualizationPanel";
 import { registerKnowledgeCommands } from "./knowledge/knowledgeCommands";
 import { shutdownKnowledge } from "./knowledge/folderKnowledge";
-import { bindPlatformPolicy, platformPolicy, platformPolicyResolved, platformRequestAccount, withPlatformAuthentication, outboxSendPermission as platformOutboxSendPermission } from "./platform/platformPolicy";
+import { allowsBackgroundPlatformRequests, bindPlatformPolicy, platformPolicy, platformPolicyResolved, platformRequestAccount, withPlatformAuthentication, outboxSendPermission as platformOutboxSendPermission } from "./platform/platformPolicy";
+import { createBackgroundRequestBudget } from "./platform/backgroundRequestBudget";
 import { platformHealth } from "./bfApi/platformHealth";
 import { runNetworkDenialSelfCheck } from "./platform/networkDenialSelfCheck";
 import { trackOfflineSession } from "./telemetry/offlineSession";
@@ -103,6 +104,8 @@ import { localBrainApplication } from "./localFirst/localFirstStore";
 import { isTokenLimitError, showTokenLimitNotice } from "./dispatch/tokenLimitNotice";
 import { installChatSync } from "./chat/chatSyncHost";
 import { configurePolicyGatesPersistence } from "./platform/policyGates";
+import { createProjectDataSnapshots } from "./localFirst/projectDataSnapshots";
+import { bindProjectDataSnapshots } from "./bfApi/projectSnapshotScope";
 import { createPolicyGatesPersistence } from "./platform/policySnapshots";
 import { installHostBfiRuntime } from "./hostBfi/runtime";
 import { createModelProvisioner, hostModelProvisioner } from "./hostBfi/provision";
@@ -222,6 +225,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   // be the resolver's fallback, or managed records lose their policy. Same device id
   // localFirstStore mints — read it, never mint a second one here.
   const localFirst = localBrainApplication(context);
+  bindProjectDataSnapshots(createProjectDataSnapshots(localFirst.store, localFirst.deviceId));
   configurePolicyGatesPersistence(createPolicyGatesPersistence(localFirst.store, {
     deviceId: localFirst.deviceId,
   }));
@@ -821,21 +825,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   // `vscode_connections.last_seen_at` against a staleness threshold (it orders the
   // connections list and feeds engagement), and coming back to the window re-checks
   // assigned work at once, so a returning person still sees a new assignment promptly.
-  const CONNECTION_BEAT_MS = 15 * 60_000;
-  let lastAssignedPoll = Date.now();
-  void heartbeat(context);
-  void pollAssignedTasks(context, projects);
-  const hb = setInterval(() => {
-    lastAssignedPoll = Date.now();
-    void heartbeat(context);
-    void pollAssignedTasks(context, projects);
-  }, CONNECTION_BEAT_MS);
-  context.subscriptions.push({ dispose: () => clearInterval(hb) });
-  context.subscriptions.push(vscode.window.onDidChangeWindowState((state) => {
-    if (!state.focused || Date.now() - lastAssignedPoll < 5 * 60_000) return;
-    lastAssignedPoll = Date.now();
-    void pollAssignedTasks(context, projects);
-  }));
+  activateConnectionRefresh(context, projects);
   const api = createBuilderforceApi({
     getBaseUrl,
     getWebUrl: getWebBaseUrl,
@@ -846,11 +836,45 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   return api;
 }
 
+function activateConnectionRefresh(context: vscode.ExtensionContext, projects: ProjectsTreeProvider): void {
+  const BEAT_MS = 15 * 60_000;
+  const ASSIGNMENT_GAP_MS = 5 * 60_000;
+  const presence = createBackgroundRequestBudget();
+  const assignments = createBackgroundRequestBudget();
+  let ready = false;
+  let disposed = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const allowed = () => ready && !disposed && allowsBackgroundPlatformRequests();
+  const refreshAssignments = () => {
+    void assignments.run(allowed, ASSIGNMENT_GAP_MS, () => pollAssignedTasks(context, projects)).catch(() => {});
+  };
+  const refresh = () => {
+    void presence.run(allowed, BEAT_MS, () => heartbeat(context)).catch(() => {});
+    refreshAssignments();
+  };
+  const stopTimer = () => {
+    if (timer) clearInterval(timer);
+    timer = undefined;
+  };
+  const applyPolicy = () => {
+    if (!allowed()) return stopTimer();
+    if (timer) return;
+    refresh();
+    timer = setInterval(refresh, BEAT_MS);
+  };
+  const unsubscribe = platformPolicy().subscribe(applyPolicy);
+  context.subscriptions.push(
+    vscode.window.onDidChangeWindowState((state) => { if (state.focused) refreshAssignments(); }),
+    { dispose() { disposed = true; unsubscribe(); stopTimer(); } },
+  );
+  void platformPolicyResolved().then(() => {
+    ready = true;
+    applyPolicy();
+  });
+}
+
 async function heartbeat(context: vscode.ExtensionContext): Promise<void> {
-  // Never before the policy is resolved: a signed-in person would still read as signed
-  // out (Local only) and the beat would be refused.
-  await platformPolicyResolved();
-  if (!(await context.secrets.get(SECRET_KEY))) return;
+  if (!allowsBackgroundPlatformRequests()) return;
   const version = (context.extension.packageJSON as { version?: string }).version ?? "0.0.0";
   await bfApi.connect(context.secrets, os.hostname(), version);
 }
@@ -870,8 +894,7 @@ async function pollAssignedTasks(
   context: vscode.ExtensionContext,
   projects: ProjectsTreeProvider,
 ): Promise<void> {
-  await platformPolicyResolved();
-  if (!(await context.secrets.get(SECRET_KEY))) return;
+  if (!allowsBackgroundPlatformRequests()) return;
   const assigned = await bfApi.listAssignedTasks(context.secrets);
   if (assigned === undefined) return; // unreadable (outage) ≠ empty: leave the seen-set alone
   const currentIds = assigned.map((t) => t.id);
@@ -1355,7 +1378,6 @@ async function signIn(context: vscode.ExtensionContext, auth: BuilderForceAuthPr
     );
   }
   refreshAuthBoundSurfaces();
-  void heartbeat(context);
   // Land the user on a ready board instead of "Select or create a project…":
   // zero-setup onboarding provisions a Default project, so auto-select it.
   void autoSelectDefaultProject(context);

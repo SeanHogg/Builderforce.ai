@@ -150,6 +150,8 @@ export interface StreamHandlers {
  * missing `chatId` as "not chat traffic" and records nothing.
  */
 export interface CompletionMetadata {
+  /** The host's opaque identity for this execution, carried across model iterations. */
+  runId?: import('@builderforce/agent-run').RunRef;
   /** The SERVER Brain chat this completion is serving — the audit emit's switch. Never a
    *  local chat's view key (PRD 36): an unbound local chat leaves it out. */
   chatId?: number;

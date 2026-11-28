@@ -46,7 +46,7 @@ export const SYNC_PASS_BIND_TYPES: ReadonlySet<LocalEntityType> = new Set<LocalE
 const KNOWN_TYPES: ReadonlySet<string> = new Set<LocalEntityType>([
   'project', 'ticket', 'chat', 'message', 'execution', 'step', 'approval', 'audit-definition', 'audit-run',
   'audit-finding', 'change-set', 'memory-fact', 'attachment-manifest', 'policy-snapshot', 'remediation',
-  'usage', 'run-outcome', 'chat-ticket-link', 'run-delta', ...CANVAS_ENTITY_TYPES,
+  'usage', 'run-outcome', 'chat-ticket-link', 'run-delta', 'project-memory-fact', ...CANVAS_ENTITY_TYPES,
 ]);
 
 /** Journal order: oldest write first. */

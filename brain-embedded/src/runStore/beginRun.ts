@@ -6,11 +6,10 @@
  * finishes its own setup first.
  */
 
-import { runOutcomeId } from '../runOutcomeReport';
+import type { RunRef } from '@builderforce/agent-run';
 import type { RunCell } from './runCell';
-import type { RunKey } from './runTypes';
 
-export function beginRun(c: RunCell, outcomeKey?: RunKey, runId?: string): void {
+export function beginRun(c: RunCell, runId: RunRef = ''): void {
   c.running = true;
   c.claim = null; // a run that started under a claim consumes it
   c.error = '';
@@ -38,8 +37,7 @@ export function beginRun(c: RunCell, outcomeKey?: RunKey, runId?: string): void 
   // A new run begins: any question the previous run settled on is superseded —
   // the user re-engaged (their turn started this run), so nothing is pending.
   c.pendingQuestion = null;
-  if (runId) c.runId = runId;
-  else if (typeof outcomeKey === 'number') c.runId = runOutcomeId(outcomeKey, Date.now());
+  c.runId = runId;
   // Fresh abort handle for this run, so Stop can cancel the LLM stream and unwind
   // the loop (a stale, already-aborted controller never bleeds into a new run).
   c.abort = new AbortController();

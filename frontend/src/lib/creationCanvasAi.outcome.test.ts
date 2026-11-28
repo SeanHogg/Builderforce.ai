@@ -40,14 +40,18 @@ describe('a canvas run’s uniform outcome row', () => {
 
     await runCreationCanvasAi({
       prompt: 'What is on the board?', canvasSnapshot: '{"objects":[]}', persistence: 'server', notices: NOTICES, canvasActions: [], onOutcome,
+      runId: 'canvas:msg-1:brain', guestTurnId: 'msg-1',
     });
 
     expect(onOutcome).toHaveBeenCalledTimes(1);
     expect(onOutcome).toHaveBeenCalledWith(expect.objectContaining({
-      entryPoint: 'canvas', model: 'known/model', terminalStatus: 'finished', toolCalls: 0, toolErrors: 0, verify: 'not-run',
+      entryPoint: 'canvas', runId: 'canvas:msg-1:brain', model: 'known/model', terminalStatus: 'finished', toolCalls: 0, toolErrors: 0, verify: 'not-run',
       // The gateway's usage report reached the run's tally.
       tokens: 150, cacheReadTokens: 40,
     }));
+    expect(mocks.streamChatCompletion).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: expect.objectContaining({ runId: 'canvas:msg-1:brain', guestTurnId: 'msg-1' }),
+    }), expect.anything());
   });
 
   it('makes no request of its own — not even after the run settles and pending work flushes', async () => {

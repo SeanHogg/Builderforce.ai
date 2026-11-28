@@ -51,7 +51,7 @@ export function syncStoresFor(db: Db, env: Env): SyncStores {
   };
   return createSyncRepository(
     db,
-    (tx) => namedSyncImporters(tx, usage, steps, runOutcomes, runDelta, canvas),
+    (tx) => namedSyncImporters(tx, usage, steps, runOutcomes, runDelta, canvas, env),
     syncReferenceReader(db),
     // A push batch is ONE transaction: a chat an earlier event created is only visible on it.
     (tx) => syncReferenceReader(tx as unknown as Db),

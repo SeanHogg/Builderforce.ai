@@ -799,11 +799,11 @@ See `docs/specs/tasks/platform-duplication-audit.md` §7 for the 19 closed findi
 
 - `AUTH-G021` **15-minute web and workspace tokens write about 2 `auth_tokens` rows every 11 minutes per active session,** each kept 7 days by the expired-credential sweep. Neon core storage was last noted at 504/512 MB.
 
-  - The sweep now uses a one-day grace for superseded rows attached to sessions that can no longer renew. It keeps the seven-day grace for all other rows. Deploy the sweep and verify token row counts on the production storage dashboard.
+  - The API deployed the revised sweep on November 28, 2026. It uses a one-day grace for superseded rows attached to sessions that can no longer renew and keeps the seven-day grace for all other rows. Verify token row counts on the production storage dashboard after a scheduled sweep.
 
   - The sweep uses a one-day grace for superseded rows attached to sessions that can no longer renew. It keeps the seven-day grace for all other rows. Deploy the sweep and verify token row counts on the production storage dashboard.
 
-- `AUTH-G020` **Spawn 2026.10.4 ships the neutral workspace-switch client.** Publish the corresponding VS Code update, then verify production request counts for `POST /api/vscode/tenants/:id/token` before retiring it.
+- `AUTH-G020` **Spawn 2026.10.4 and VS Code 2026.11.241 ship the neutral workspace-switch client.** Verify production request counts for `POST /api/vscode/tenants/:id/token` before retiring it.
 
 ### Security policy consolidation `[platform]`
 

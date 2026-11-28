@@ -1,5 +1,5 @@
 /**
- * The VSIX local TICKET repository: create / update / move / archive / delete, committed
+ * The local ticket repository: create / update / move / archive / delete, committed
  * through the shared commit helper (`localWorkShared.ts`). No network.
  *
  *   • A ticket's destination is SNAPPED from its project at creation (G11).
@@ -16,14 +16,14 @@
 
 import {
   destinationKey,
-  linkChatTicketInTx,
-  newLocalRecord,
   type DestinationBinding,
   type EntityDestination,
   type LocalRecord,
   type TicketTaskType,
   type TicketValue,
-} from "@builderforce/local-first";
+} from "./records.js";
+import { linkChatTicketInTx } from "./chatTicketLink.js";
+import { newLocalRecord } from "./store.js";
 import {
   DEFAULT_TICKET_STATUS,
   LocalWorkRepositoryError,
@@ -39,7 +39,7 @@ import {
   ticketFor,
   type LocalTicket,
   type WorkRepoContext,
-} from "../localWork/localWorkShared";
+} from "./localWorkShared.js";
 
 export interface CreateLocalTicketInput {
   /** A live local project's id, or a DECIMAL server project id (a server reference). */
@@ -59,6 +59,7 @@ export interface CreateLocalTicketInput {
    */
   destination?: EntityDestination | DestinationBinding;
   id?: string;
+  occurredAt?: string;
 }
 
 export interface ListLocalTicketsFilter {
@@ -93,7 +94,7 @@ export function createTicketRepository(ctx: WorkRepoContext) {
         // A decimal project id is a server reference: no local project to look up or
         // snap a destination from, so the ticket takes the repository's (or the call's).
         const projectRef = input.projectId.trim();
-        const project = isServerReference(projectRef) ? undefined : await projectFor(tx, input.projectId);
+        const project = ctx.allowServerReferences && isServerReference(projectRef) ? undefined : await projectFor(tx, projectRef);
         // The destination is the PROJECT's, snapped now. Never re-read at sync time,
         // and never taken from a caller's own account argument.
         if (input.destination !== undefined && project) {
@@ -105,7 +106,7 @@ export function createTicketRepository(ctx: WorkRepoContext) {
             );
           }
         }
-        const stamp = ctx.now().toISOString();
+        const stamp = input.occurredAt ?? ctx.now().toISOString();
         const parentRef = input.parentTicketId?.trim();
         const payload: TicketValue = {
           projectId: project?.id ?? projectRef,
@@ -134,7 +135,7 @@ export function createTicketRepository(ctx: WorkRepoContext) {
           if (key && !dependsOn.includes(key)) dependsOn.push(key);
         };
         if (project) await waitOn("project", project.id);
-        if (parentRef && !isServerReference(parentRef)) {
+        if (parentRef && !(ctx.allowServerReferences && isServerReference(parentRef))) {
           const parent = await ticketFor(tx, parentRef);
           if (parent.payload.projectId !== payload.projectId) {
             throw new LocalWorkRepositoryError(

@@ -13,8 +13,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { useProjectEvermindActivity } from '@/hooks/useProjectEvermindActivity';
 import type { EvermindRegionKey } from '@/lib/evermindRegions';
-// The live brain map is a 600-line force-directed render nobody sees until the
-// Studio's map tab is opened. Deferred so the Studio shell paints without it.
+// The brain scene uses WebGL. Defer it until the Studio opens the map.
 const EvermindBrainMap = dynamic(
   () => import('./EvermindBrainMap').then((module) => module.EvermindBrainMap),
   { ssr: false },

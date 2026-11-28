@@ -4,7 +4,8 @@
  * measures, and the options of one engine call. Pure types; re-exported from `contract.ts`.
  */
 
-import type { DimensionId, MetricDelta, RuleFinding } from '../contract.js';
+import type { DimensionId, MetricDelta } from './result.js';
+import type { RuleFinding } from './rules.js';
 
 /** How one analyzer run ended on one side. `skipped`: the tool is not bundled or present here (never started). */
 export type AnalyzerStatus = 'ok' | 'failed' | 'skipped';

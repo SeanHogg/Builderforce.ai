@@ -103,7 +103,7 @@ export interface RunCell {
   codeChanged: boolean;
   /** The model that made this run's code changes — what its outcome grades as a coder. */
   codeModel: string | null;
-  /** This run's outcome idempotency key ({@link runOutcomeId}). */
+  /** The execution's shared identity across model usage, steps and outcomes. */
   runId: string;
   ticketRecorded: boolean;
   touchedFiles: string[];

@@ -9,6 +9,7 @@ import { brainChats, brainChatMessages, chatMemories, chatSessions, chatMessages
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { readTimelineTail } from '../../domain/shared/timelineTail';
 import { stripReasoningScratchpad } from '@builderforce/agent-loop';
+import { conversationMemorySummaryRequest, projectMemorySummaryRequest } from '@builderforce/agent-run';
 import { readProxyChoice } from '../llm/LlmProxyService';
 import type { ClientSupplied } from '../llm/clientResult';
 import { recordClientResultUsage } from '../llm/clientResultUsage';
@@ -228,24 +229,9 @@ export async function summarizeChat(db: Db, chatId: number, tenantId: number, us
     rawSummary = client.value;
     await recordClientResultUsage(db, env, { tenantId, userId, projectId: chat.projectId, useCase: 'brain_summary', provenance: client.provenance });
   } else {
-    const transcript = msgs.map(m => `${m.role}: ${m.content}`).join('\n\n');
-
-    const systemPrompt = [
-      'You are a summarization assistant. Compress the following conversation into a concise memory.',
-      'Focus on: key decisions, action items, ideas proposed, context established, and important details.',
-      'Output only the summary, no preamble.',
-    ].join('\n');
-
     const service = await buildTenantLlmService(env, tenantId);
-
-    const result = await completeTraced(db, service, {
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: transcript },
-      ],
-      temperature: 0.2,
-      max_tokens: 800,
-    } as never, {
+    const request = conversationMemorySummaryRequest('chat', msgs);
+    const result = await completeTraced(db, service, gatewayBody(request), {
       env, ...(opts?.executionCtx ? { executionCtx: opts.executionCtx } : {}),
       apiKey, tenantId, userId, useCase: 'brain_summary',
       chatId, projectId: chat.projectId,
@@ -342,30 +328,6 @@ export interface BackgroundMemoryOptions {
   wait?: boolean;
 }
 
-/** The consolidation request, shared by the synchronous call and the deferred job. */
-function projectMemoryRequest(projectName: string, memories: ReadonlyArray<{ summary: string }>): DeferredLlmRequest {
-  const memoriesText = memories
-    .map((m, i) => `Chat ${i + 1}:\n${m.summary}`)
-    .join('\n\n---\n\n');
-
-  const systemPrompt = [
-    `You are a project memory consolidator for the project "${projectName}".`,
-    'Combine the following individual chat summaries into a single, coherent project memory.',
-    'Focus on: overall project context, key decisions across all chats, established patterns,',
-    'action items, and important details. Remove redundancy. Be concise but comprehensive.',
-    'Output only the consolidated memory, no preamble.',
-  ].join('\n');
-
-  return {
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: memoriesText },
-    ],
-    temperature: 0.2,
-    maxTokens: 1200,
-  };
-}
-
 /** The gateway body for a deferred-shape request — the synchronous path's call. */
 function gatewayBody(request: DeferredLlmRequest): never {
   return { messages: request.messages, temperature: request.temperature, max_tokens: request.maxTokens } as never;
@@ -409,7 +371,7 @@ export async function consolidateProjectMemory(db: Db, tenantId: number, project
     return { consolidatedSummary: null, reason: 'No chat memories to consolidate' };
   }
 
-  const request = projectMemoryRequest(proj.name, memories);
+  const request = projectMemorySummaryRequest(proj.name, memories);
 
   if (!opts?.wait) {
     const queued = await deferLlmCall(env, db, {
@@ -455,26 +417,6 @@ export const projectMemoryBatchHandler: BatchCallbackHandler = {
 // -----------------------------------------------------------------------
 // AgentHost session summarisation — bridges agentHost chat history into brain memory
 // -----------------------------------------------------------------------
-
-/** The agentHost-session summary request, shared by the synchronous call and the job. */
-function agentHostSessionRequest(msgs: ReadonlyArray<{ role: string; content: string }>): DeferredLlmRequest {
-  const transcript = msgs.map(m => `${m.role}: ${m.content}`).join('\n\n');
-
-  const systemPrompt = [
-    'You are a summarization assistant. Compress the following agentHost coding session into a concise memory.',
-    'Focus on: what was worked on, key decisions, code changes, bugs found, and important context.',
-    'Output only the summary, no preamble.',
-  ].join('\n');
-
-  return {
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: transcript },
-    ],
-    temperature: 0.2,
-    maxTokens: 800,
-  };
-}
 
 /** Store a session summary in chatMemories, linked via agentHostSessionId for project
  *  memory consolidation — the tail both paths share. Null when the answer was empty. */
@@ -544,7 +486,7 @@ export async function summarizeAgentHostSession(db: Db, sessionId: number, tenan
     return { summary, projectId: session.projectId };
   }
 
-  const request = agentHostSessionRequest(msgs);
+  const request = conversationMemorySummaryRequest('agent-host-session', msgs);
 
   if (!opts?.wait) {
     const queued = await deferLlmCall(env, db, {

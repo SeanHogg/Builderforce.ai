@@ -510,7 +510,7 @@ export function useBrainConversation(options: UseBrainConversationOptions): UseB
       // A Stop while this run got ready (its send persisting, the host preparing): it never
       // starts, and an answer row says so — or a reopened chat would start it after all.
       if (cancelledLaunchRef.current.delete(id) || draftSend?.cancelled) {
-        const row = await stopBeforeStart(id, id, persistence);
+        const row = await stopBeforeStart(id, id, persistence, undefined, extra?.runId ?? request.runId);
         if (row) updateMessages(id, (prev) => [...prev, row]);
         return;
       }

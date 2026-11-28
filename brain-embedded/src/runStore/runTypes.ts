@@ -19,7 +19,7 @@ import type { ServedRead } from './hostRunContext';
 import type { BrainRunOpening } from './openingSections';
 import type { PackageDirProbe } from '../handOffParallelism';
 import type { PrefetchPort } from '@builderforce/prefetch';
-import type { ModelPreflightResult, RunWorkPort } from '@builderforce/agent-run';
+import type { ModelPreflightResult, RunRef, RunWorkPort } from '@builderforce/agent-run';
 import type { CheckRecord, EvidencePolicy, OutgoingFile, ReviewVerdict, ShipPolicy } from '@builderforce/run-guards';
 
 /** The verifier port every deterministic run gate reads (PRD 45 §4.4). */
@@ -126,7 +126,7 @@ export interface BrainRunPersistence {
 /** Everything a single run needs, captured at start time (survives navigation). */
 export interface BrainRunRequest {
   /** Identity minted by the host for the execution and its durable evidence. */
-  runId?: string;
+  runId?: RunRef;
   /** The native host applies opening gates after it resolves the actual tool and workspace path. */
   hostEnforcesGovernance?: true;
   /** Host-scoped work assignments and evidence. */
@@ -455,7 +455,7 @@ export interface BrainRunRequest {
 
 /** One report about a run's end (`outcome`) or its PreFetch decision (`gateAccepted`). */
 export interface RunOutcomeReport {
-  runId: string;
+  runId: RunRef;
   outcome?: RunEndOutcome;
   /** The PreFetch decision this run made was accepted (the next request did not re-ask). */
   gateAccepted?: boolean;
@@ -466,8 +466,8 @@ export interface AvoidedRunCall {
   source: 'deterministic';
   /** The registry action that answered. */
   actionId: string;
-  /** The run id (`metadata.guestTurnId`) — what the usage ledger groups a run's rows by. */
-  runId?: string;
+  /** The run id used to group the model-usage ledger. */
+  runId?: RunRef;
   /** The model the turn would have run on, when known. */
   model?: string;
   /** The median turn's tokens the avoided call is estimated at (`MEDIAN_TURN_TOKENS`). */

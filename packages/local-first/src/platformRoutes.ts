@@ -76,7 +76,9 @@ export const PLATFORM_ROUTE_RULES: readonly PlatformRouteRule[] = Object.freeze(
   { path: '/search', match: 'suffix', capability: 'connected-feature', note: 'a search — a read' },
   { path: '/api/dashboards/query', capability: 'connected-feature', note: 'a dashboard query — a read' },
   { path: '/api/data-sources/*/query', capability: 'connected-feature', note: 'a data-source query — a read' },
-  { path: '/api/vscode/connect', capability: 'connected-feature', note: 'the editor presence beat' },
+  { path: '/api/vscode/connect', capability: 'connected-feature', content: true, note: 'editor presence includes machine identity' },
+  { path: '/api/vscode/tasks', capability: 'connected-feature', content: true, note: 'the editor assignment list' },
+  { path: '/api/runtime/attention', capability: 'connected-feature', content: true, note: 'workspace execution and input requests' },
 ] satisfies PlatformRouteRule[]);
 
 const segments = (path: string): string[] => path.split('/').filter(Boolean);

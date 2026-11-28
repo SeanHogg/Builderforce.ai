@@ -19,8 +19,7 @@ export const EVERMIND_REGION_KEYS: readonly EvermindRegionKey[] = [
   'neocortex', 'hippocampus', 'personality', 'amygdala', 'hypothalamus', 'thalamus', 'basalGanglia',
 ];
 
-/** CSS variable carrying each region's themed hue (defined in the Knowledge Map's
- *  scoped `<style>`; the same `.ev-brainmap` custom properties cascade to consumers). */
+/** CSS variable carrying each region's themed hue from globals.css. */
 export const REGION_HUE_VAR: Record<EvermindRegionKey, string> = {
   neocortex: '--ev-neocortex',
   hippocampus: '--ev-hippocampus',
@@ -78,10 +77,8 @@ export interface EvermindRegionSignal {
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
 /**
- * Every region's signal from the contributions payload — the ONE derivation behind the
- * Studio's 2D Knowledge Map and the room's 3D brain, so the two readings of one model
- * can never light different regions. `null` (no project attached yet) is a dormant
- * brain: every region at the dormant charge, none active.
+ * Every region's signal from the contributions payload. A null payload is a dormant
+ * brain with no active regions.
  *
  * Memory regions charge with what they hold; the limbic regions are driven by the
  * server's real affective state (the same limbic compiler the runtime runs), and

@@ -50,7 +50,9 @@ export async function runCanvasGroupTurn(ctx: CanvasGroupTurnContext): Promise<s
   const arcStage = readChosenCanvasPhase(sessionId);
   const { signal } = run;
   // Each run's uniform outcome row, reported through the one write-back door (ambient telemetry).
-  const outcomeReporter = (runKey: string) => canvasOutcomeReporter({ persistence, requestMessageId, runKey, projectId: evermindProjectId, signal, trace: (event) => run.trace(event) });
+  const onOutcome = canvasOutcomeReporter({ persistence, projectId: evermindProjectId, signal, trace: (event) => run.trace(event) });
+  // Specialists and synthesis are separate runs of the same metered composer submit.
+  const runId = (part: string) => `canvas:${requestMessageId}:${part}`;
   // A mutating tool asks through the run cell, so the question shows as the shared
   // approval bar on whichever Brain placement is open — and a Stop declines it.
   const confirmCanvasAction = run.confirm;
@@ -117,6 +119,7 @@ export async function runCanvasGroupTurn(ctx: CanvasGroupTurnContext): Promise<s
       try {
         const contribution = await runCreationCanvasAi({
           prompt: 'Contribute a specialist perspective to the latest request.', canvasSnapshot: turnSnapshot(stage.nodes()),
+          runId: runId(`agent:${agent.id}`),
           guestTurnId: requestMessageId,
           guestTurnInput: request,
           persistence, canvasActions: persistence === 'server' ? [] : canvasActions, notices: canvasNotices, routingMode: routingModeForSelection(modelSelection),
@@ -124,7 +127,7 @@ export async function runCanvasGroupTurn(ctx: CanvasGroupTurnContext): Promise<s
           ...(arcStage ? { arcStage } : {}),
           autoApprove: autoApplyRef.current, confirmAction: confirmCanvasAction,
           disabledModels: brainRuntimeRef.current.disabledModels,
-          onCompletion: recordBrainCompletion, onModelDisabled: disableBrainModel, onOutcome: outcomeReporter(`agent:${agent.id}`),
+          onCompletion: recordBrainCompletion, onModelDisabled: disableBrainModel, onOutcome,
           onModel: (served) => setRunServedBy(canvasRunKey(sessionId), served),
           onModelFallback: (model) => setModelSelection({ mode: 'model', model }),
           participant: { ref, name, instructions: typeof agent.data.instructions === 'string' ? agent.data.instructions : agent.data.subtitle },
@@ -162,6 +165,7 @@ export async function runCanvasGroupTurn(ctx: CanvasGroupTurnContext): Promise<s
     // as it was when the turn began. See `turnSnapshot`.
     canvasSnapshot: turnSnapshot(stage.nodes()), persistence, canvasActions, notices: canvasNotices,
     guestTurnId: requestMessageId,
+    runId: runId('brain'),
     guestTurnInput: request,
     // The session's mode + the project the ticket would be filed against, so a
     // WORK turn has somewhere to put the work it creates.
@@ -173,7 +177,7 @@ export async function runCanvasGroupTurn(ctx: CanvasGroupTurnContext): Promise<s
     ...(arcStage ? { arcStage } : {}),
     autoApprove: autoApplyRef.current, confirmAction: confirmCanvasAction,
     disabledModels: brainRuntimeRef.current.disabledModels,
-    onCompletion: recordBrainCompletion, onModelDisabled: disableBrainModel, onOutcome: outcomeReporter('brain'),
+    onCompletion: recordBrainCompletion, onModelDisabled: disableBrainModel, onOutcome,
     onModel: (served) => setRunServedBy(canvasRunKey(sessionId), served),
     onModelFallback: (model) => setModelSelection({ mode: 'model', model }),
     onUnanswered: (outcome) => { turnUnansweredRef.current = outcome; },

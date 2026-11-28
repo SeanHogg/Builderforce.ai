@@ -43,6 +43,7 @@ import { isStoppedTurn } from './stoppedTurn';
 import { parseMessageProvenance } from './provenance';
 import { queueRunSteering } from './runSteering';
 import { parseSubagentOrigin } from './runLineage';
+import { newBrainRunRef } from './runOutcomeReport';
 import { DEFAULT_TOOL_FAILURE_STREAK, parseAskUser, selectPendingAskUser, answerTextOf, thoughtTextOf, isMidTurnMetadata } from '@builderforce/agent-loop';
 
 // These tests pin the memory-eviction contract. They assume MAX_CELLS = 50
@@ -78,21 +79,23 @@ describe('a user Stop keeps what it cut off', () => {
     } as never;
     return { sent, persistence };
   };
-  it('uses the host run ID for model calls, steps and the outcome', async () => {
-    const runId = 'host-run:9001:fixed';
+  it.each([
+    ['vscode', 'host-run:9001:fixed'],
+    ['web', newBrainRunRef()],
+  ] as const)('uses the %s run ID for model calls, steps and outcomes', async (entryPoint, runId) => {
     const { sent, persistence } = recorder();
     const scenario = loopsUntilStopped('direct/minimax/MiniMax-M2.7', ['Checking linked tickets.']);
     const stream = vi.fn(scenario.stream);
     const recordRunOutcome = vi.fn();
     const running = startRun(9001, {
-      runId, entryPoint: 'vscode', resolvedSystemPrompt: 'sys',
+      runId, entryPoint, resolvedSystemPrompt: 'sys',
       userTurn: 'go', stream, persistence, recordRunOutcome,
     });
     await scenario.started;
     stopRun(9001);
     await running;
 
-    expect(stream.mock.calls[0]?.[0].metadata?.guestTurnId).toBe(runId);
+    expect(stream.mock.calls[0]?.[0].metadata).toMatchObject({ runId, guestTurnId: runId });
     expect(recordRunOutcome).toHaveBeenCalledWith({ runId, outcome: 'stopped' });
     const steps = sent.filter((row) => row.role === 'tool').map((row) => JSON.parse(row.metadata!));
     expect(steps.length).toBeGreaterThan(0);

@@ -59,6 +59,7 @@ import { VisitorJourneyTracker } from '@/components/VisitorJourneyTracker';
 import { DiscountCodeCapture } from '@/components/DiscountCodeCapture';
 import { CookieConsentManager } from '@/components/privacy/CookieConsentManager';
 import { SkipToContent } from '@/components/SkipToContent';
+import { LocalWorkShellBoundary } from '@/components/LocalWorkShellBoundary';
 
 // Code-split for the same reason as ReplayLoader below: `bootWebPlatformPolicy`
 // restores one stored object and adds one listener — not first-paint work, and a
@@ -253,6 +254,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 the current build) instead of hitting the generic crash page; any
                 non-chunk error re-throws up to ErrorBoundary above. */}
             <ChunkErrorBoundary>
+              <LocalWorkShellBoundary local={children}>
               <AuthProvider>
                 {/*
                   The third of the three anonymous recorders — next to the error
@@ -318,14 +320,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   </ToastProvider>
                 </ConfirmProvider>
               </AuthProvider>
+              <GlobalErrorHandler />
+              <QualityErrorReporter
+                apiKey={QUALITY_ERROR_KEY}
+                endpoint={QUALITY_INGEST_ENDPOINT}
+                environment={QUALITY_ENVIRONMENT}
+              />
+              </LocalWorkShellBoundary>
             </ChunkErrorBoundary>
-
-            <GlobalErrorHandler />
-            <QualityErrorReporter
-              apiKey={QUALITY_ERROR_KEY}
-              endpoint={QUALITY_INGEST_ENDPOINT}
-              environment={QUALITY_ENVIRONMENT}
-            />
           </ErrorBoundary>
 
           <ChunkErrorRecovery />

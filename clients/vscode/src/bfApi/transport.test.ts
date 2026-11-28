@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("vscode", () => ({ l10n: { t: (m: string) => m } }));
-vi.mock("../gateway/gateway", () => ({ getBaseUrl: () => "https://api.example" }));
+vi.mock("vscode", () => ({
+  l10n: { t: (m: string) => m },
+  workspace: { getConfiguration: () => ({ get: () => "https://api.example/gateway" }) },
+}));
+vi.mock("../gateway/gateway", () => ({ getBaseUrl: () => "https://api.example/gateway" }));
 vi.mock("../sync/outboxStorage", () => ({ trackReachability: <T>(p: T) => p }));
-const current = vi.hoisted(() => ({ workspace: undefined as number | undefined }));
-vi.mock("./session", () => ({ exchangeJwt: async () => "jwt", tenantOfToken: () => 1, workspaceTenantId: () => current.workspace }));
+const current = vi.hoisted(() => ({ workspace: undefined as number | undefined, exchangeJwt: vi.fn(async () => "jwt") }));
+vi.mock("./session", () => ({ exchangeJwt: current.exchangeJwt, tenantOfToken: () => 1, workspaceTenantId: () => current.workspace }));
 vi.mock("@seanhogg/builderforce-brain-embedded", () => ({ NOT_SIGNED_IN: "not_signed_in" }));
 
 import { fetchAuthed, isWorkspaceParked, WorkspaceParkedError } from "./transport";
@@ -14,10 +17,20 @@ const realFetch = globalThis.fetch;
 
 beforeEach(() => {
   sent = undefined;
+  current.exchangeJwt.mockClear();
   current.workspace = 1; // the mocked token acts as tenant 1; the default is now "current"
   globalThis.fetch = (async (_url: unknown, init?: RequestInit) => { sent = init; return new Response("{}"); }) as typeof fetch;
 });
 afterEach(() => { globalThis.fetch = realFetch; });
+
+it("refuses a mounted content stream before exchanging credentials or fetching", async () => {
+  await expect(fetchAuthed({} as never, "/api/brain/stream", { method: "POST" })).rejects.toMatchObject({
+    code: "PLATFORM_ACCESS_DENIED",
+    capability: "gateway-inference",
+  });
+  expect(current.exchangeJwt).not.toHaveBeenCalled();
+  expect(sent).toBeUndefined();
+});
 
 describe("fetchAuthed's timeout", () => {
   it("bounds a request that passed no signal", async () => {

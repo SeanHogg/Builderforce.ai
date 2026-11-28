@@ -1,0 +1,74 @@
+import { stableEntityId } from './stableEntityId.js';
+import { destinationKey, type EntityDestination } from './records.js';
+import { newLocalRecord } from './store.js';
+import type { LocalFirstStore } from './storeContract.js';
+
+export const PROJECT_MEMORY_FACT_KIND = 'project-memory-fact' as const;
+
+export type ProjectMemoryFact = {
+  readonly kind: typeof PROJECT_MEMORY_FACT_KIND;
+  readonly key: string;
+  readonly statement?: string;
+};
+
+/** Project identity is immutable. The same key in a second project gets a separate record. */
+export function projectMemoryFactId(destination: EntityDestination, key: string): string {
+  return stableEntityId(JSON.stringify([PROJECT_MEMORY_FACT_KIND, destinationKey(destination), key]));
+}
+
+export function isProjectMemoryFactPayload(payload: unknown): boolean {
+  return !!payload && typeof payload === 'object' && 'kind' in payload && payload.kind === PROJECT_MEMORY_FACT_KIND;
+}
+
+/** An absent statement is reserved for a tombstone. */
+export function readProjectMemoryFact(payload: unknown, deleted: boolean): ProjectMemoryFact | undefined {
+  if (!isProjectMemoryFactPayload(payload)) return undefined;
+  const { key, statement } = payload as Record<string, unknown>;
+  if (typeof key !== 'string' || !key.trim() || key !== key.trim() || key.length > 255) return undefined;
+  if (deleted) return { kind: PROJECT_MEMORY_FACT_KIND, key };
+  if (typeof statement !== 'string' || !statement.trim() || statement.length > 16_000) return undefined;
+  return { kind: PROJECT_MEMORY_FACT_KIND, key, statement: statement.trim() };
+}
+
+/** Journal an explicit project import or edit with its original destination. */
+export async function writeLocalProjectMemoryFacts(
+  store: LocalFirstStore,
+  input: {
+    destination: EntityDestination;
+    deviceId: string;
+    changes: readonly { key: string; statement?: string }[];
+    occurredAt: string;
+  },
+): Promise<void> {
+  const { destination, deviceId, occurredAt } = input;
+  if (destination.kind !== 'bound' || !destination.tenantId || !destination.projectId || destination.accountId || destination.repository) {
+    throw new Error('project_destination_required');
+  }
+  await store.transact(async (tx) => {
+    for (const change of input.changes) {
+      const deleting = change.statement === undefined;
+      const fact = readProjectMemoryFact({ ...change, kind: PROJECT_MEMORY_FACT_KIND }, deleting);
+      if (!fact) throw new Error('project_memory_fact_invalid');
+      const id = projectMemoryFactId(destination, fact.key);
+      const current = await tx.get<ProjectMemoryFact>(PROJECT_MEMORY_FACT_KIND, id);
+      if (current && destinationKey(current.destination) !== destinationKey(destination)) throw new Error('destination_mismatch');
+      if (deleting ? !current || current.deletedAt : current && !current.deletedAt && current.payload.statement === fact.statement) continue;
+      const mapping = await tx.mapping(PROJECT_MEMORY_FACT_KIND, id, destination);
+      const version = Math.max(current?.version ?? 0, mapping?.serverVersion ?? 0) + 1;
+      const record = newLocalRecord({ id, entityType: PROJECT_MEMORY_FACT_KIND, destination, deviceId, occurredAt, payload: fact });
+      await tx.put({ ...record, version, ...(deleting ? { deletedAt: occurredAt } : {}) });
+      await tx.append({
+        idempotencyKey: `${PROJECT_MEMORY_FACT_KIND}:${id}:${version}`,
+        entityType: PROJECT_MEMORY_FACT_KIND,
+        clientEntityId: id,
+        operation: deleting ? 'delete' : version === 1 ? 'import' : 'update',
+        schemaVersion: record.schemaVersion,
+        occurredAt,
+        ...(version > 1 ? { baseVersion: version - 1 } : {}),
+        dependsOn: [],
+        destination,
+        payload: fact,
+      });
+    }
+  });
+}

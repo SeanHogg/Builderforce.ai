@@ -6,6 +6,8 @@
  * side with CRLF (a Windows `core.autocrlf` checkout) and builds the scratch side LF-only.
  */
 
+import { createHash } from "node:crypto";
+import { writeFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { extractFileFacts } from "@builderforce/agent-tools/node-file-facts";
 import { defineRule, factGraphDump, type Finding } from "@seanhogg/builderforce-memory/knowledge";
@@ -78,10 +80,11 @@ async function scratchDump(tree: ReadonlyMap<string, string>): Promise<string> {
   return factGraphDump(index.current);
 }
 
-async function oracle(windows: boolean): Promise<number> {
+async function oracle(windows: boolean): Promise<{ reused: number; sha256: string }> {
   let reused = 0;
+  const digest = createHash("sha256");
   for (let seed = 0; seed < SEQUENCES; seed++) {
-    const rng = createRng(seed + (windows ? 10_000 : 0));
+    const rng = createRng(seed);
     const tree = new Map([...startTree()].map(([p, t]) => [p, windows ? crlf(t) : t] as const));
     const index = indexOver(() => tree);
     await index.sync(listingOf(tree));
@@ -93,17 +96,26 @@ async function oracle(windows: boolean): Promise<number> {
     }
     const incremental = factGraphDump(index.current);
     if (incremental !== await scratchDump(tree)) throw new Error(`fact index oracle failed at seed ${seed} (windows: ${windows})`);
+    digest.update(`${Buffer.byteLength(incremental)}:${incremental}`);
   }
-  return reused;
+  return { reused, sha256: digest.digest("hex") };
 }
 
 describe("FactIndex determinism oracle (§B8.6): incremental dump === scratch dump", () => {
   it(`holds over ${SEQUENCES} seeded add / delete / rename / edit sequences`, async () => {
-    expect(await oracle(false)).toBeGreaterThan(0);
+    const result = await oracle(false);
+    expect(result.reused).toBeGreaterThan(0);
+    if (process.env.FACT_INDEX_ORACLE_OUTPUT && process.platform !== "win32") {
+      await writeFile(process.env.FACT_INDEX_ORACLE_OUTPUT, JSON.stringify({ sequences: SEQUENCES, sha256: result.sha256 }) + "\n");
+    }
   }, 120_000);
 
   it("holds with CRLF on the incremental side and LF on the scratch side (autocrlf)", async () => {
-    expect(await oracle(true)).toBeGreaterThan(0);
+    const result = await oracle(true);
+    expect(result.reused).toBeGreaterThan(0);
+    if (process.env.FACT_INDEX_ORACLE_OUTPUT && process.platform === "win32") {
+      await writeFile(process.env.FACT_INDEX_ORACLE_OUTPUT, JSON.stringify({ sequences: SEQUENCES, sha256: result.sha256 }) + "\n");
+    }
   }, 120_000);
 
   it("a rename that moves what `./b` resolves to re-resolves the importers (without re-extracting them)", async () => {

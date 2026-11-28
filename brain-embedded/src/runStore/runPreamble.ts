@@ -104,6 +104,7 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
     });
   }
   const metadata: CompletionMetadata = {
+    ...(req.runId ? { runId: req.runId } : {}),
     ...(serverChatId != null ? { chatId: serverChatId } : {}),
     ...(req.clientChatId ? { clientChatId: req.clientChatId } : {}),
     guestTurnId: req.runId ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -119,7 +120,7 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
   const preflightStarted = Date.now();
   const remaining = budget(PREFLIGHT_PROBE_MS);
   const memoryReplay = memoryReplayable(latestUserText(convo), { followUp: isFollowUpTurn(convo) });
-  const gatePending = answerDeterministically(chatId, c, req, metadata.guestTurnId, runKey);
+  const gatePending = answerDeterministically(chatId, c, req, req.runId ?? metadata.guestTurnId, runKey);
   const memoryAnswer = gatePending.then((gate) => gate.answered || remaining() <= 1
     ? null : lookupMemoryAnswer(c, req, allTools, memoryReplay, remaining()));
   const hostAndRecall = gatherHostRunContext(c, req, !!evermind?.recall).then(async (host) => ({

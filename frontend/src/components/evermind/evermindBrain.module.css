@@ -1,4 +1,4 @@
-/* Names over the learning centres of the room's 3D brain. DOM over the canvas, so
+/* Names over each learning centre. DOM over the canvas, so
    they stay legible in either theme; the hue is the region's own token. */
 .label {
   display: inline-flex;
@@ -25,4 +25,14 @@
   color: var(--surface);
   font-size: var(--font-size-field-label);
   text-align: center;
+}
+
+.control {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.control[aria-pressed='true'] {
+  outline: 2px solid var(--region-hue);
+  outline-offset: 2px;
 }

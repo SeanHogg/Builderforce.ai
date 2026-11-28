@@ -46,6 +46,7 @@ export const OWNER_NAME = "BuilderForce";
 export interface RunNoteOptions {
   memory: boolean;
   projectId?: number;
+  runId?: string;
   /**
    * False when the run did not complete (failed, stopped): its note and code map still write, but nothing is LEARNED from it —
    * the kernel path's rule. Absent means learn.

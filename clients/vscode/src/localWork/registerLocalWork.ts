@@ -6,7 +6,7 @@
  */
 
 import * as vscode from "vscode";
-import { LOCAL_TICKET_STATUSES } from "./localWorkShared";
+import { LOCAL_TICKET_STATUSES } from "@builderforce/local-first";
 import { surfaceError } from "../diagnostics/errorReporter";
 import { localBrainApplication } from "../localFirst/localFirstStore";
 import { createLocalWorkRepository } from "./localWorkRepository";
@@ -15,9 +15,12 @@ import { boundChatOf, type LocalWorkNode } from "./localWorkModel";
 import { LocalWorkTreeProvider, ticketStatusText } from "./localWorkTreeProvider";
 import { messageOf } from "../shared/messageOf";
 import { promptForProjectName } from "../projects/createProjectInteractive";
+import { presentRecordSyncStatus } from "../sync/syncStatusPresenter";
 
 export const LOCAL_WORK_VIEW = "builderforce.localWork";
 const CREATE_TICKET = "builderforce.localWork.createTicket";
+const CREATE_LINKED_TICKET = "builderforce.localWork.createLinkedTicket";
+const READ_TICKET = "builderforce.localWork.readTicket";
 const SET_STATUS = "builderforce.localWork.setStatus";
 const ARCHIVE = "builderforce.localWork.archive";
 const OPEN_CHAT = "builderforce.localWork.openChat";
@@ -57,6 +60,39 @@ export function registerLocalWork(context: vscode.ExtensionContext): void {
     provider,
     vscode.window.createTreeView(LOCAL_WORK_VIEW, { treeDataProvider: provider, showCollapseAll: true }),
     vscode.commands.registerCommand(REFRESH, () => provider.refresh()),
+    // Programmatic local work commands use the same persistence and presenter as the tree.
+    vscode.commands.registerCommand(CREATE_LINKED_TICKET, async (input: unknown) => {
+      if (!input || typeof input !== "object") throw new Error("local_work_input_required");
+      const args = input as { projectId?: unknown; projectName?: unknown; title?: unknown };
+      const title = typeof args.title === "string" ? args.title.trim() : "";
+      if (!title) throw new Error("ticket_title_required");
+      const project = typeof args.projectId === "string" && args.projectId
+        ? await repo.getProject(args.projectId)
+        : await repo.createProject({ name: typeof args.projectName === "string" ? args.projectName : "" });
+      if (!project) throw new Error("project_not_found");
+
+      const chat = await app.persistence.createChat({ title });
+      try {
+        const chatId = await app.identity.clientIdFor(chat.id);
+        if (!chatId) throw new Error("local_chat_missing");
+        const ticket = await repo.createTicket({ projectId: project.id, title, chatClientId: chatId });
+        return { ticketId: ticket.id, chatId };
+      } catch (error) {
+        await app.persistence.deleteChat(chat.id).catch(() => undefined);
+        throw error;
+      }
+    }),
+    vscode.commands.registerCommand(READ_TICKET, async (ticketId: unknown) => {
+      if (typeof ticketId !== "string") throw new Error("ticket_id_required");
+      const facts = await app.durableStore.view();
+      const ticket = facts.records.find((row) => row.entityType === "ticket" && row.id === ticketId && !row.deletedAt);
+      if (!ticket) return undefined;
+      return {
+        ticketId,
+        chatId: boundChatOf(facts, ticketId)?.chatClientId ?? "",
+        status: presentRecordSyncStatus(facts, ticket),
+      };
+    }),
     vscode.commands.registerCommand(CREATE_TICKET, guarded("localWork.createTicket", vscode.l10n.t("Could not create the ticket"), async (node) => {
       const projectId = await projectForNewTicket(node);
       if (!projectId) return;

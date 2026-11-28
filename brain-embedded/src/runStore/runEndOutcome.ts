@@ -1,7 +1,7 @@
 /**
  * How a run ENDED — succeeded, failed, stopped by the person, or contained by its USD
  * cap — reported once to the host at run end (`BrainRunRequest.recordRunOutcome`) under
- * the run id its calls already carry (`metadata.guestTurnId`, what the device's usage
+ * the run id its calls already carry (`metadata.runId`, what the device's usage
  * ledger keys a run by). The route report reads it as the second half of its misroute
  * proxy: a quick run that failed.
  *

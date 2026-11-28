@@ -1,0 +1,81 @@
+name: Run delta reproducibility
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/run-delta-reproducibility.yml'
+      - 'clients/vscode/src/knowledge/**'
+      - 'clients/vscode/pnpm-lock.yaml'
+      - 'packages/agent-tools/**'
+      - 'packages/code/**'
+      - 'packages/run-delta/**'
+      - 'scripts/sourcePackages.mjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/run-delta-reproducibility.yml'
+      - 'clients/vscode/src/knowledge/**'
+      - 'clients/vscode/pnpm-lock.yaml'
+      - 'packages/agent-tools/**'
+      - 'packages/code/**'
+      - 'packages/run-delta/**'
+      - 'scripts/sourcePackages.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compute:
+    name: Compute offline oracles (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: ./.github/actions/prepare-brain
+        with:
+          mode: restore
+      - name: Install run-delta test dependencies
+        working-directory: packages/run-delta
+        run: pnpm install --frozen-lockfile
+      - name: Compare cold and incremental knowledge projections over 500 seeds
+        working-directory: clients/vscode
+        env:
+          FACT_INDEX_ORACLE_SEQUENCES: '500'
+          FACT_INDEX_ORACLE_OUTPUT: ${{ runner.temp }}/facts.json
+        run: pnpm exec vitest run src/knowledge/factIndex.oracle.test.ts --maxWorkers=1
+      - name: Compute a delta digest and prediction without external services
+        working-directory: packages/run-delta
+        env:
+          RUN_DELTA_ORACLE_OUTPUT: ${{ runner.temp }}/delta.json
+        run: pnpm exec vitest run src/testing/reproducibility.test.ts --maxWorkers=1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: run-delta-oracle-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/facts.json
+            ${{ runner.temp }}/delta.json
+          if-no-files-found: error
+
+  compare:
+    name: Compare Windows and Linux
+    needs: compute
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: run-delta-oracle-*
+          path: oracles
+      - run: |
+          cmp oracles/run-delta-oracle-ubuntu-latest/facts.json oracles/run-delta-oracle-windows-latest/facts.json
+          cmp oracles/run-delta-oracle-ubuntu-latest/delta.json oracles/run-delta-oracle-windows-latest/delta.json

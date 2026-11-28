@@ -11,6 +11,7 @@ export type RovrRuntimeMessage =
   | { type: 'rovr.sync.enqueue'; chatId: number; items: SyncItem[] }
   | { type: 'rovr.sync.flush' }
   | { type: 'rovr.sync.stats' }
+  | { type: 'rovr.diagnostics.networkAccount' }
   | { type: 'rovr.error.report'; event: ClientErrorEvent };
 
 export interface SyncStats {
@@ -19,7 +20,7 @@ export interface SyncStats {
   dropped: number;
 }
 
-const TYPES = new Set<RovrRuntimeMessage['type']>(['rovr.sync.enqueue', 'rovr.sync.flush', 'rovr.sync.stats', 'rovr.error.report']);
+const TYPES = new Set<RovrRuntimeMessage['type']>(['rovr.sync.enqueue', 'rovr.sync.flush', 'rovr.sync.stats', 'rovr.diagnostics.networkAccount', 'rovr.error.report']);
 
 export function isRovrRuntimeMessage(value: unknown): value is RovrRuntimeMessage {
   return !!value && typeof value === 'object' && TYPES.has((value as { type?: RovrRuntimeMessage['type'] }).type!);

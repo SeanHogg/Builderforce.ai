@@ -98,6 +98,11 @@ export function workspaceTenantId(): number | undefined {
   return tokens.base ? effectiveTenantId() : undefined;
 }
 
+/** The explicit selection, available before a token exchange on an offline restart. */
+export function selectedWorkspaceHint(): number | undefined {
+  return selectedTenantId;
+}
+
 /**
  * The token a frame may carry, bound to the tenant it ACTS as. A parked re-scope hands
  * back the key tenant's base token while the workspace says another: tagging that one with

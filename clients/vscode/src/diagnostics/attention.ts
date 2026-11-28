@@ -2,6 +2,8 @@ import * as vscode from "vscode";
 import { BfAttention, BfAttentionManager, BfAttentionState, getAttention } from "../bfApi";
 import { getSelectedProject } from "../project/projectState";
 import { createRefreshCoalescer } from "../shared/refreshCoalescer";
+import { createBackgroundRequestBudget } from "../platform/backgroundRequestBudget";
+import { allowsBackgroundPlatformRequests, platformPolicy, platformPolicyResolved } from "../platform/platformPolicy";
 
 /**
  * The extension's single source of truth for cross-surface "what's live / what
@@ -15,7 +17,8 @@ import { createRefreshCoalescer } from "../shared/refreshCoalescer";
  * ({@link attentionIcon} / {@link attentionDescriptionPrefix}) so both trees agree.
  */
 
-let current: BfAttention = { tasks: {}, chats: {}, counts: { running: 0, awaiting: 0 }, manager: { lastRunAt: null, recentlyActive: false } };
+const emptyAttention: BfAttention = { tasks: {}, chats: {}, counts: { running: 0, awaiting: 0 }, manager: { lastRunAt: null, recentlyActive: false } };
+let current: BfAttention = emptyAttention;
 
 /** The AI Manager's cadence from the latest poll (tenant-wide / selected project) —
  *  drives the ambient "Manager active / last managed" status bar item. */
@@ -166,6 +169,10 @@ export class AttentionPoller implements vscode.Disposable {
 
   private timer: ReturnType<typeof setTimeout> | null = null;
   private focusSub: vscode.Disposable | null = null;
+  private stopPolicy: (() => void) | undefined;
+  private ready = false;
+  private connected = false;
+  private epoch = 0;
   private disposed = false;
   private lastKey = "";
   /** Current wait after a failed fetch; 0 while the gateway answers. */
@@ -191,6 +198,7 @@ export class AttentionPoller implements vscode.Disposable {
   /** Fresh refetches collapse: an agent run's burst of platform writes each asks for
    *  one, and every one of them skips the server cache. */
   private static readonly REFRESH_WINDOW_MS = 2_000;
+  private readonly budget = createBackgroundRequestBudget();
   private readonly fresh = createRefreshCoalescer(() => this.tick(true), AttentionPoller.REFRESH_WINDOW_MS);
 
   constructor(private readonly secrets: vscode.SecretStorage) {}
@@ -203,22 +211,50 @@ export class AttentionPoller implements vscode.Disposable {
         this.refresh();
       }
     });
-    void this.tick(false);
+    this.stopPolicy = platformPolicy().subscribe(() => this.applyPolicy());
+    void platformPolicyResolved().then(() => {
+      this.ready = true;
+      this.applyPolicy();
+    });
+  }
+
+  private applyPolicy(): void {
+    if (this.disposed || !this.ready) return;
+    const connected = allowsBackgroundPlatformRequests();
+    if (this.connected === connected) return;
+    this.connected = connected;
+    this.epoch++;
+    if (connected) {
+      this.schedule(0);
+      return;
+    }
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    current = emptyAttention;
+    this.lastKey = "";
+    this.errorMs = 0;
+    this._onDidChange.fire();
   }
 
   /** Force a FRESH refetch (e.g. after a platform write or sign-in) — the one read
    *  that skips the server cache, because the caller knows state moved. Immediate when
    *  isolated; a burst inside the window becomes one trailing fetch. */
   refresh(): void {
-    this.fresh.request();
+    if (this.connected) this.fresh.request();
   }
 
   private async tick(fresh = false): Promise<void> {
-    if (this.disposed) return;
+    const allowed = () => !this.disposed && this.connected && allowsBackgroundPlatformRequests();
+    const ran = await this.budget.run(allowed, AttentionPoller.REFRESH_WINDOW_MS, () => this.fetchAttention(fresh));
+    if (!ran && allowed() && !this.timer) this.schedule(AttentionPoller.REFRESH_WINDOW_MS);
+  }
+
+  private async fetchAttention(fresh: boolean): Promise<void> {
+    const epoch = this.epoch;
     const project = getSelectedProject();
     this.lastFetchAt = Date.now();
-    const next = await getAttention(this.secrets, project?.id, fresh);
-    if (this.disposed) return;
+    const next = await getAttention(this.secrets, project?.id, fresh).catch(() => undefined);
+    if (this.disposed || epoch !== this.epoch) return;
 
     if (!next) {
       // Unreachable (offline, a deploy, a dead session): keep the last map on the
@@ -254,7 +290,10 @@ export class AttentionPoller implements vscode.Disposable {
 
   private schedule(ms: number): void {
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.tick(), ms);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.tick();
+    }, ms);
   }
 
   dispose(): void {
@@ -262,6 +301,7 @@ export class AttentionPoller implements vscode.Disposable {
     this.fresh.dispose();
     if (this.timer) clearTimeout(this.timer);
     this.focusSub?.dispose();
+    this.stopPolicy?.();
     this._onDidChange.dispose();
   }
 }

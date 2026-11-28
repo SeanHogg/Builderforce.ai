@@ -105,6 +105,11 @@ function classifyStreamError(run: CanvasRun, error: unknown, askedModel: string 
  */
 export function canvasModelTransport(run: CanvasRun): ModelTransport {
   const { options, stream, guestTurnId, actions, relayWireToolNames: wireToolNames } = run;
+  const metadata = {
+    ...(options.persistence === 'server' ? { runId: run.runId } : {}),
+    guestTurnId,
+    guestTurnInput: options.guestTurnInput ?? options.prompt,
+  };
   const providerStream = wireToolNames?.length ? modelToolNames({ stream, tools: specsFor(actions), wireToolNames }).stream : stream;
   let completions = 0;
   return {
@@ -129,7 +134,7 @@ export function canvasModelTransport(run: CanvasRun): ModelTransport {
           // The run's pin keeps its strictness, and the models it routes around stay out of the summary too.
           modelStrict: request.model ? request.strict : undefined,
           ...(request.excludeModels && request.excludeModels.length > 0 ? { excludeModels: [...request.excludeModels] } : {}),
-          metadata: { guestTurnId, guestTurnInput: options.guestTurnInput ?? options.prompt },
+          metadata,
         }),
         request.model,
         // The browser's own model first (PRD 42 · C2); resolved here, per call, so no import cycle at load.
@@ -161,7 +166,7 @@ export function canvasModelTransport(run: CanvasRun): ModelTransport {
           ...(options.arcStage ? { arcStage: options.arcStage } : {}),
           routingMode: options.routingMode,
           ...(request.excludeModels && request.excludeModels.length > 0 ? { excludeModels: [...request.excludeModels] } : {}),
-          metadata: { guestTurnId, guestTurnInput: options.guestTurnInput ?? options.prompt },
+          metadata,
         }, { onTextDelta: (delta) => { run.finalText += delta; options.onText?.(run.finalText); } });
       } catch (error) {
         throw classifyStreamError(run, error, request.model, step);

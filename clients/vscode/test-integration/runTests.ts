@@ -9,7 +9,16 @@
 
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { downloadAndUnzipVSCode, runTests } from '@vscode/test-electron';
+import { execFile } from 'node:child_process';
+import { lookup } from 'node:dns/promises';
+import { networkInterfaces, tmpdir } from 'node:os';
+import { promisify } from 'node:util';
+import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
+import { runDeniedWorkPhase, NetworkDenialViolation, type OfflineWorkIdentity, type OfflineWorkState } from '../../../packages/local-first/src/networkDenialScenario.js';
+import { startFakeSyncServer } from '../../../packages/local-first/src/acceptance/fakeSyncServer.js';
+
+const exec = promisify(execFile);
+const EXTENSION_ID = 'builderforce.builderforce-ai';
 
 /** Waits between attempts to resolve VS Code; one fewer than the attempts made. */
 const RESOLVE_BACKOFF_MS = [10_000, 30_000, 60_000];
@@ -77,6 +86,100 @@ function cleanElectronEnv(): void {
   }
 }
 
+function option(name: string): string | undefined {
+  const at = process.argv.indexOf(name);
+  if (at === -1) return undefined;
+  const value = process.argv[at + 1];
+  if (!value || value.startsWith('--')) throw new Error(`${name} requires a value`);
+  return value;
+}
+
+async function assertIsolatedNetwork(): Promise<void> {
+  if (process.platform !== 'linux' || Object.values(networkInterfaces()).flat().some((entry) => entry && !entry.internal)) {
+    throw new Error('packaged denial requires a Linux network namespace with loopback only');
+  }
+  for (const name of ['builderforce.ai', 'api.builderforce.ai']) {
+    const addresses = await lookup(name, { all: true });
+    if (addresses.length === 0 || addresses.some((entry) => entry.address !== '127.0.0.1')) {
+      throw new Error(`packaged denial requires ${name} to resolve only to 127.0.0.1`);
+    }
+  }
+}
+
+async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: string, vsix: string, offline: boolean, inject: boolean): Promise<void> {
+  if (offline) await assertIsolatedNetwork();
+  const profile = await fs.mkdtemp(path.join(tmpdir(), 'bf-vsix-integration-'));
+  const development = path.join(profile, 'driver');
+  const extensions = path.join(profile, 'extensions');
+  const userData = path.join(profile, 'user-data');
+  const workspace = path.join(profile, 'workspace');
+  const phaseOutput = path.join(profile, 'out.json');
+  const args = [`--extensions-dir=${extensions}`, `--user-data-dir=${userData}`];
+  try {
+    await Promise.all([fs.mkdir(development), fs.mkdir(extensions), fs.mkdir(workspace)]);
+    await fs.writeFile(path.join(development, 'package.json'), JSON.stringify({
+      name: 'offline-acceptance-driver', publisher: 'builderforce-test', version: '1.0.0',
+      engines: { vscode: '^1.101.0' }, extensionDependencies: [EXTENSION_ID],
+    }));
+    const install = [...args, '--install-extension', path.resolve(vsix), '--force'];
+    const cli = resolveCliPathFromVSCodeExecutablePath(vscodeExecutablePath);
+    // VS Code's Windows CLI is a cmd wrapper. Use Electron's bundled Node and cli.js directly.
+    if (process.platform === 'win32') {
+      const cliJs = path.join(path.dirname(vscodeExecutablePath), 'resources', 'app', 'out', 'cli.js');
+      await exec(vscodeExecutablePath, [cliJs, ...install], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } });
+    } else {
+      await exec(cli, install);
+    }
+
+    const launch = (phase?: 'act' | 'read', ticketId?: string) => runTests({
+      vscodeExecutablePath,
+      extensionDevelopmentPath: development,
+      extensionTestsPath,
+      launchArgs: [...(offline ? [workspace] : []), ...args, '--disable-gpu', '--disable-workspace-trust'],
+      extensionTestsEnv: {
+        BF_PACKAGED_VSIX_ROOT: extensions,
+        BF_VSIX_OFFLINE_PHASE: phase,
+        BF_VSIX_OFFLINE_RESULT: phase ? phaseOutput : undefined,
+        BF_VSIX_OFFLINE_TICKET: ticketId,
+        BF_VSIX_OFFLINE_INJECT: inject && phase === 'act' ? '1' : undefined,
+      },
+    });
+    if (!offline) {
+      await launch();
+      return;
+    }
+    const fake = await startFakeSyncServer([80, 443]);
+    try {
+      let output: { work: OfflineWorkState; attempted: number };
+      let identity: OfflineWorkIdentity;
+      const runPhase = async (phase: 'act' | 'read', ticketId?: string): Promise<OfflineWorkState> => {
+        await launch(phase, ticketId);
+        output = JSON.parse(await fs.readFile(phaseOutput, 'utf8')) as typeof output;
+        return output.work;
+      };
+      try {
+        await runDeniedWorkPhase({
+          host: 'vsix',
+          async boot() {},
+          async act() { return identity = await runPhase('act'); },
+          async restart() { await runPhase('read', identity.ticketId); },
+          async read() { return output.work; },
+          async account() { return { attempted: output.attempted }; },
+          async observed() { return fake.observed(); },
+        });
+        if (inject) throw new Error('the VSIX denial accepted an injected platform request');
+      } catch (error) {
+        if (!inject || !(error instanceof NetworkDenialViolation) || error.phase !== 'act'
+          || fake.observed().platformConnections === 0) throw error;
+      }
+    } finally {
+      await fake.close();
+    }
+  } finally {
+    await fs.rm(profile, { force: true, recursive: true });
+  }
+}
+
 async function main(): Promise<void> {
   cleanElectronEnv();
   // `out-integration/` sits beside `out/`, so both resolve relative to the extension
@@ -84,10 +187,22 @@ async function main(): Promise<void> {
   const extensionDevelopmentPath = path.resolve(__dirname, '..');
   const extensionTestsPath = path.resolve(__dirname, './suite.cjs');
   const cachePath = path.join(extensionDevelopmentPath, '.vscode-test');
-  const vscodeExecutablePath = await resolveVSCode(extensionDevelopmentPath, cachePath);
-  await pruneStaleInstalls(cachePath, vscodeExecutablePath).catch((err) =>
-    console.warn('could not prune stale VS Code installs:', err),
-  );
+  const suppliedExecutable = option('--vscode-executable');
+  const vscodeExecutablePath = suppliedExecutable ?? await resolveVSCode(extensionDevelopmentPath, cachePath);
+  if (!suppliedExecutable) {
+    await pruneStaleInstalls(cachePath, vscodeExecutablePath).catch((err) =>
+      console.warn('could not prune stale VS Code installs:', err),
+    );
+  }
+  if (process.argv.includes('--prepare')) {
+    console.log(vscodeExecutablePath);
+    return;
+  }
+  const vsix = option('--vsix');
+  if (vsix) {
+    await runPackaged(vscodeExecutablePath, extensionTestsPath, vsix, process.argv.includes('--offline'), process.argv.includes('--inject'));
+    return;
+  }
   await runTests({
     vscodeExecutablePath,
     extensionDevelopmentPath,

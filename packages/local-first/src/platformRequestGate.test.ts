@@ -42,6 +42,9 @@ describe('the ONE platform request gate', () => {
     expect(refusal('POST', '/api/limbic/block', 'local-only')).toBe('connected-feature');
     expect(refusal('POST', '/api/brain/chats/3/messages', 'local-only')).toBe('synchronize');
     expect(refusal('POST', '/api/brain/upload', 'local-only')).toBe('synchronize');
+    expect(refusal('POST', '/api/vscode/connect', 'local-only')).toBe('connected-feature');
+    expect(refusal('GET', '/api/vscode/tasks', 'local-only')).toBe('connected-feature');
+    expect(refusal('GET', '/api/runtime/attention', 'local-only')).toBe('connected-feature');
     expect(refusal('GET', '/api/projects', 'local-only')).toBeNull();
     expect(refusal('POST', '/api/auth/tenant-api-key-token', 'local-only')).toBeNull();
   });

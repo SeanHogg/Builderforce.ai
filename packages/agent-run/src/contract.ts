@@ -65,8 +65,11 @@ export interface RunAttachment {
   bytes?: number;
 }
 
+/** Opaque, host-issued run identity. Reuse it across steps, model usage, outcomes and deltas. */
+export type RunRef = string;
+
 export interface RunTask {
-  runId?: string;                  // the adapter's id for this run (execution / client run id) — the §8.2 row's run id
+  runId?: RunRef;
   prompt: string;
   /** Explicit assignments from the scoped host. Conversation text cannot assign work by itself. */
   assignedWork?: readonly import("./workPlan.js").AssignedWork[];
@@ -75,7 +78,7 @@ export interface RunTask {
   request?: string;                // the user's own request, when `prompt` carries more than it (the stall gate reads this)
   agentName?: string;              // who the run answers as (the forced synthesis names it)
   attachments?: RunAttachment[];
-  dispatch: { source: 'board-sweep' | 'lane-entry' | 'chat' | 'manual' | 'ceremony' | 'subagent'; approvalId?: string; parentRunId?: string };
+  dispatch: { source: 'board-sweep' | 'lane-entry' | 'chat' | 'manual' | 'ceremony' | 'subagent'; approvalId?: string; parentRunId?: RunRef };
   workspace?: { defaultRepo?: string; focusPaths?: string[] };  // resolved by the adapter (§6.10); git + shell default to defaultRepo
   /** Prepared history and task rows. Shared opening policy prepends governance and persona. */
   transcript?: RunMessage[];

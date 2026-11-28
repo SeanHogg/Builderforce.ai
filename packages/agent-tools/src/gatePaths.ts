@@ -69,7 +69,7 @@ export function toolCallPaths(args: Record<string, unknown> | undefined): string
 
 /** A path as slash-separated segments with `.` dropped and `..` folded, and whether it is rooted (absolute, a drive, or `~`) or climbs out. */
 function segmentsOf(path: string): { segments: string[]; rooted: boolean; climbs: boolean } {
-  const raw = path.trim().replace(/\\/g, "/");
+  const raw = toPosixPath(path.trim());
   // `~` is rooted: the applier expands it to the home directory, so `~/secrets/x` is an absolute path we cannot place.
   const rooted = raw.startsWith("/") || raw.startsWith("~") || /^[A-Za-z]:\//.test(raw);
   const segments: string[] = [];

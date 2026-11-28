@@ -128,6 +128,7 @@ export async function runCreationCanvasAi(options: CanvasAiOptions): Promise<str
   const requestedPages = requestedPagesForTurn(options);
   const run: CanvasRun = {
     options,
+    runId: options.runId ?? `canvas:${crypto.randomUUID()}`,
     notices,
     messages,
     stream,

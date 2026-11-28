@@ -78,7 +78,7 @@ export function EvermindScreen({ init }: { init: InitData }) {
     copyText: (text) => request<null>('evermind.copyText', { text }).then(() => undefined),
     // Import: the host reads the snapshot or memory folder (fs) and later compacts the
     // absorbed entries to stubs in their own files; the gateway absorbs in between.
-    pickMemory: () => request<PickedMemory | null>('evermind.pickMemory'),
+    pickMemory: () => request<PickedMemory | null>('evermind.pickMemory', { projectId: storageId }),
     compactMemory: (req) => request<{ compacted: number; bytesSaved: number }>('evermind.compactMemory', { ...req }),
   }), [init.baseUrl, storageId]);
 

@@ -1,5 +1,5 @@
 /**
- * What the VSIX local work repository's parts share (review G05): the error type, the
+ * What the local work repository's parts share (review G05): the error type, the
  * ticket status enum, the destination rules, and the ONE commit-plus-journal helper that
  * every record mutation goes through.
  *
@@ -19,24 +19,13 @@
  *     carries the newest state — never an update against a version the server lacks.
  */
 
-import {
-  UNBOUND_DESTINATION,
-  destinationKey,
-  isImported,
-  journalWrite,
-  parseSyncId,
-  queueImport,
-  selectPending,
-  selectRecords,
-  ticketWaitsOn,
-  type DestinationBinding,
-  type EntityDestination,
-  type LocalFirstStore,
-  type LocalFirstTransaction,
-  type LocalRecord,
-  type ProjectValue,
-  type TicketValue,
-} from "@builderforce/local-first";
+import { parseSyncId } from "./entityId.js";
+import { resolveCreateDestination } from "./creationDestination.js";
+import { isImported, journalWrite, queueImport } from "./journalRules.js";
+import { selectPending } from "./pendingQueries.js";
+import { UNBOUND_DESTINATION, destinationKey, type DestinationBinding, type EntityDestination, type LocalRecord, type ProjectValue, type TicketValue } from "./records.js";
+import { selectRecords, type LocalFirstStore, type LocalFirstTransaction } from "./store.js";
+import { ticketWaitsOn } from "./workBinding.js";
 
 /**
  * A DECIMAL id is a SERVER reference (the model is handed numeric server project and
@@ -121,27 +110,12 @@ export function refuseSignedInTenant(value: unknown): void {
 }
 
 /**
- * Copy only the known identity fields of a proposed destination. Mirrors
- * `bindingSnapshot` in `packages/local-first/src/destinationBinding.ts`, which is
- * not re-exported from the package index. `kind: 'unbound'` WINS even when identity
- * fields are present. No known field means the unbound partition, never a partial guess.
+ * Copy the canonical snapshot. Never retain a live destination object.
  */
 export function localBindingSnapshot(
   destination: EntityDestination | DestinationBinding | undefined,
 ): EntityDestination {
-  if (!destination || typeof destination !== "object") return UNBOUND_DESTINATION;
-  const raw = destination as unknown as Record<string, unknown>;
-  if (raw.kind === "unbound") return UNBOUND_DESTINATION;
-  const snapshot: { kind: "bound" } & DestinationBinding = { kind: "bound" };
-  let known = false;
-  for (const field of SNAPSHOT_FIELDS) {
-    const value = raw[field];
-    if (typeof value === "string" && value.trim()) {
-      snapshot[field] = value.trim();
-      known = true;
-    }
-  }
-  return known ? Object.freeze(snapshot) : UNBOUND_DESTINATION;
+  return resolveCreateDestination(destination);
 }
 
 /**
@@ -322,6 +296,7 @@ export interface WorkRepoContext extends CommitContext {
   store: LocalFirstStore;
   deviceId: string;
   newId(): string;
+  allowServerReferences: boolean;
   /** The destination a new record takes: the explicit call, else the repository default. */
   stampFor(proposed?: EntityDestination | DestinationBinding): EntityDestination;
 }

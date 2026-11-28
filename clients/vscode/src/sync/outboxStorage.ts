@@ -1,4 +1,5 @@
 import type * as vscode from "vscode";
+import { PlatformAccessDenied } from "@builderforce/local-first";
 import type { StepDurability, StepOutgoingMessage } from "@seanhogg/builderforce-brain-embedded";
 import {
   classifyQueue,
@@ -97,7 +98,7 @@ export async function trackReachability(request: Promise<Response>): Promise<Res
     platformHealth.reportResponse(res.status);
     return res;
   } catch (error) {
-    platformHealth.reportUnreachable();
+    if (!(error instanceof PlatformAccessDenied)) platformHealth.reportUnreachable();
     throw error;
   }
 }

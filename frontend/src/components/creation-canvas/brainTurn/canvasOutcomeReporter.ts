@@ -18,10 +18,6 @@ import { canvasOutcomeRequest } from '@/lib/canvasRunOutcome';
  */
 export function canvasOutcomeReporter(turn: {
   persistence: 'local' | 'server';
-  /** The transcript id of the request. */
-  requestMessageId: string;
-  /** Which run of that request this is (a composer submit runs several: each specialist, then Brain). */
-  runKey: string;
   projectId?: number | null;
   signal: AbortSignal;
   trace: (event: BrainTraceEvent) => void;
@@ -31,9 +27,9 @@ export function canvasOutcomeReporter(turn: {
     if (turn.persistence !== 'server') return note('a guest board has no session to report under');
     if (!getStoredTenantToken()) return note('there is no signed-in session');
     if (webInferenceModeNow() === 'local-only') return note('inference is Local only');
+    if (!row.runId) return note('the run has no identity');
     const body = canvasOutcomeRequest(row, {
-      // Derived from the run, never minted: the same run reports under the same id, so a retry is idempotent.
-      clientRunId: `canvas:${turn.requestMessageId}:${turn.runKey}`,
+      clientRunId: row.runId,
       stopped: turn.signal.aborted,
       projectId: turn.projectId ?? null,
     });

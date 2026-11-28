@@ -257,6 +257,17 @@ describe("shouldRunMemoryFlush", () => {
     ).toBe(true);
   });
 
+  it("skips when the reserves fill the context window", () => {
+    expect(
+      shouldRunMemoryFlush({
+        entry: { totalTokens: 100 },
+        contextWindowTokens: 100,
+        reserveTokensFloor: 60,
+        softThresholdTokens: 40,
+      }),
+    ).toBe(false);
+  });
+
   it("skips when already flushed for current compaction count", () => {
     expect(
       shouldRunMemoryFlush({

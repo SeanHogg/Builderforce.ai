@@ -20,14 +20,14 @@ vi.mock('@/lib/localFirst/webInferenceMode', () => ({ webInferenceModeNow: () =>
 const { canvasOutcomeReporter } = await import('./canvasOutcomeReporter');
 
 const ROW: RunOutcomeRow = {
-  entryPoint: 'canvas', model: 'known/model', steps: 2, toolCalls: 1, toolErrors: 0, compactions: 0,
+  entryPoint: 'canvas', runId: 'canvas:msg-1:brain', model: 'known/model', steps: 2, toolCalls: 1, toolErrors: 0, compactions: 0,
   stallRecoveries: 0, escalations: 0, verify: 'not-run', terminalStatus: 'finished',
 };
 
 function reporter(over: { persistence?: 'local' | 'server'; signal?: AbortSignal } = {}) {
   const trace = vi.fn();
   const report = canvasOutcomeReporter({
-    persistence: over.persistence ?? 'server', requestMessageId: 'msg-1', runKey: 'brain', projectId: 12,
+    persistence: over.persistence ?? 'server', projectId: 12,
     signal: over.signal ?? new AbortController().signal, trace,
   });
   return { report, trace };

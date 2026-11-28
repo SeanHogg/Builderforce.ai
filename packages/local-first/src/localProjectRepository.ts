@@ -1,15 +1,15 @@
 /**
- * The VSIX local PROJECT repository: create / update / list / tombstone, committed through
+ * The local project repository: create / update / list / tombstone, committed through
  * the shared commit helper (`localWorkShared.ts`). No network; see that module's rules.
  */
 
 import {
-  newLocalRecord,
   type DestinationBinding,
   type EntityDestination,
   type ProjectValue,
   type TicketValue,
-} from "@builderforce/local-first";
+} from "./records.js";
+import { newLocalRecord } from "./store.js";
 import {
   commitRecord,
   eventId,
@@ -18,7 +18,7 @@ import {
   requireText,
   type LocalProject,
   type WorkRepoContext,
-} from "../localWork/localWorkShared";
+} from "./localWorkShared.js";
 
 export interface CreateLocalProjectInput {
   name: string;
@@ -28,6 +28,7 @@ export interface CreateLocalProjectInput {
   destination?: EntityDestination | DestinationBinding;
   /** Reuse a caller-minted id so a retry of one user action dedupes. */
   id?: string;
+  occurredAt?: string;
 }
 
 export function createProjectRepository(ctx: WorkRepoContext) {
@@ -45,7 +46,7 @@ export function createProjectRepository(ctx: WorkRepoContext) {
       const key = input.key?.trim();
       const status = input.status?.trim();
       return ctx.store.transact(async (tx) => {
-        const stamp = ctx.now().toISOString();
+        const stamp = input.occurredAt ?? ctx.now().toISOString();
         const created: LocalProject = newLocalRecord<ProjectValue>({
           id: input.id?.trim() || ctx.newId(),
           entityType: "project",

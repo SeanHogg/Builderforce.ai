@@ -43,6 +43,7 @@ export type SyncImporterName =
   | 'importSyncedUsage'
   | 'importSyncedChatTicketLink'
   | 'importSyncedRunOutcome'
+  | 'importSyncedProjectMemoryFact'
   | 'importSyncedCanvasBoard'
   | 'importSyncedCanvasObject'
   | 'importSyncedCanvasEdge'
@@ -69,6 +70,7 @@ const OWNED_BY: Readonly<Record<string, SyncImporterName>> = {
   'canvas-edge': 'importSyncedCanvasEdge',
   'canvas-timeline': 'importSyncedCanvasTimeline',
   'canvas-media': 'importSyncedCanvasMedia',
+  'project-memory-fact': 'importSyncedProjectMemoryFact',
 };
 
 /**

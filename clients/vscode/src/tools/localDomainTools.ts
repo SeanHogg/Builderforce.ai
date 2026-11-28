@@ -55,7 +55,7 @@ import {
 } from "@builderforce/local-first";
 import { namesServerOnlyRecord, resolveLocalReference, writtenEntityIds } from "../localFirst/localEntityRefs";
 import { createLocalWorkRepository, type LocalWorkRepositoryOptions } from "../localWork/localWorkRepository";
-import { DEFAULT_TICKET_STATUS, LOCAL_TICKET_STATUSES } from "../localWork/localWorkShared";
+import { DEFAULT_TICKET_STATUS, LOCAL_TICKET_STATUSES } from "@builderforce/local-first";
 
 // The classification table is the package's (`packages/local-first/src/domainToolClass.ts`),
 // the ONE copy. This host performs only the names it has a repository write for

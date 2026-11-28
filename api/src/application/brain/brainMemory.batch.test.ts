@@ -56,6 +56,24 @@ describe('consolidateProjectMemory — deferred', () => {
     expect(defer).toHaveBeenCalledWith(env, db, expect.objectContaining({ tenantId: 1, projectId: 2, kind: 'project_memory', payload: { projectId: 2 } }));
   });
 
+  it('uses the same summary input and output budget when falling back from batching', async () => {
+    defer.mockResolvedValue({ deferred: false, reason: 'lever_off' });
+    const { db } = fakeDb([[{ chatId: 1, summary: 'one' }, { chatId: 2, summary: 'two' }]]);
+    await consolidateProjectMemory(db, 1, 2, env);
+
+    const request = defer.mock.calls[0]?.[2].request;
+    expect(request).toMatchObject({
+      messages: [{ role: 'system' }, { role: 'user', content: 'Chat 1:\none\n\n---\n\nChat 2:\ntwo' }],
+      maxTokens: 1_200,
+      temperature: 0.2,
+    });
+    expect(completeTraced.mock.calls[0]?.[2]).toEqual({
+      messages: request?.messages,
+      max_tokens: request?.maxTokens,
+      temperature: request?.temperature,
+    });
+  });
+
   it('runs synchronously when the job was not queued, or when the caller waits', async () => {
     defer.mockResolvedValue({ deferred: false, reason: 'lever_off' });
     const first = fakeDb([[{ chatId: 1, summary: 'chat one' }]]);

@@ -10,6 +10,8 @@
  * caller's question (the VS Code half that resolves them on disk stays beside its loader).
  */
 
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+
 /** Paths taken from one text — a sentence naming more is a list, not a focus. */
 export const MAX_FOCUS_PATHS = 8;
 
@@ -54,7 +56,7 @@ export function extractFocusPaths(text: string | null | undefined, max: number =
   for (const raw of (text ?? "").split(/[\s,]+/)) {
     const p = asPathToken(raw);
     if (!p) continue;
-    const key = p.replace(/\\/g, "/").toLowerCase();
+    const key = toPosixPath(p).toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(p);
