@@ -87,7 +87,7 @@ interface OnnxFile {
 }
 /**
  * Both generation families' descriptors share this shape so registry-wide
- * code (the OOM-hint `lighterModelHint`, `<ModelPicker>` in studio-embedded)
+ * code (the OOM-hint `lighterModelHint`, `<ModelPicker>` in studio's /react)
  * can read `id` / `engine` / `defaultSteps` / `defaultGuidance` / `minVramMb`
  * without a type-narrowing branch. Family-specific fields (ONNX file paths,
  * webdit's bundle URL) live only on the matching branch of the union below.
@@ -522,67 +522,4 @@ interface StoryboardGenerateResult {
     elapsedMs: number;
 }
 
-/**
- * Device router — the canonical place to ask "can this browser run the studio?"
- *
- * Also published on its own as `@seanhogg/builderforce-studio/capabilities`.
- * This module holds nothing but capability probes and types, whereas the package
- * barrel statically imports `onnxruntime-web` and `@huggingface/transformers` —
- * so a consumer that only wants `hasWebGPUSupport()` (a two-line check for
- * `navigator.gpu`) must import it from the subpath. Reaching it through the
- * barrel pulls ~3 MB of runtime JS and ~47 MB of `.wasm` into the eager bundle
- * for a feature detect.
- *
- * Probes WebNN → WebGPU → CPU and returns the first path that initialises with
- * an actual usable device. The studio's React panel and engine both call this;
- * consumers never compute `hasWebGPU` themselves (DRY: shared decision lives
- * here, not in prop-drilled booleans).
- *
- * Returning `null` from `probeDevice` is the package's signal that the host
- * environment cannot run the studio at all — the StudioPanel renders an
- * unsupported state and the engine refuses to construct.
- */
-
-interface ProbedDevice {
-    kind: ActiveDevice;
-    /** Present when kind === 'webgpu'. Owned by the studio engine after probe. */
-    gpuDevice?: GPUDevice;
-    /** Present when kind === 'webnn'. Same lifetime ownership. */
-    mlContext?: unknown;
-    /** Human-readable label for telemetry / UI ("NVIDIA GeForce RTX 4090", "Snapdragon X NPU", etc.). */
-    label: string;
-    /** Best-effort VRAM / unified-memory headroom in MB, or null when not exposed. */
-    approxMemoryMb: number | null;
-}
-/**
- * Synchronous WebGPU-availability check. Returns true when the browser exposes
- * `navigator.gpu` — does NOT request an adapter, so it's safe to call during
- * render. Consumers that need the actual device should `await probeDevice('webgpu')`.
- */
-declare function hasWebGPUSupport(): boolean;
-/** Options for {@link probeDevice}. */
-interface ProbeOptions {
-    /**
-     * Called when an acquired WebGPU device is lost (driver reset, tab suspension,
-     * GPU crash). The single hook for context-loss recovery: a consumer typically
-     * re-runs `probeDevice` and rebuilds its pipelines. Not fired on an explicit
-     * `device.destroy()` (reason === 'destroyed').
-     */
-    onDeviceLost?: (info: GPUDeviceLostInfo) => void;
-}
-/**
- * Probe in priority order. Pass an explicit `target` to force one path
- * (useful for tests and for the StudioPanel's "force CPU" advanced toggle).
- *
- * Returns null when nothing is reachable. The package's downstream code
- * checks this and renders / throws an unsupported state.
- */
-declare function probeDevice(target?: DeviceTarget, opts?: ProbeOptions): Promise<ProbedDevice | null>;
-/**
- * Attach a `GPUDevice.lost` handler. Exported so consumers that acquire a device
- * some other way (or want to re-arm after re-probing) share ONE loss-handling
- * decision instead of re-implementing the `reason === 'destroyed'` filter.
- */
-declare function watchDeviceLoss(device: GPUDevice, onLost: (info: GPUDeviceLostInfo) => void): void;
-
-export { type ActiveDevice as A, type CameraMove as C, type DiffusionModelId as D, type FrameValidation as F, type GenerateOptions as G, type InterpolationBackend as I, type LcmModelDescriptor as L, type MambaStateSnapshot as M, type OnnxFile as O, type PlannedShot as P, type QualityMode as Q, type StoryboardGenerateOptions as S, type VideoEngineOptions as V, type WeightSource as W, type GenerateResult as a, type StoryboardGenerateResult as b, type ModelDescriptor as c, type CharacterBible as d, type ScenePlanOptions as e, type Storyboard as f, type ValidateFrameOptions as g, type CoherenceMode as h, type DeviceTarget as i, type FrameIssueKind as j, type FrameValidationIssue as k, type LcmModelId as l, type OrtInputSpec as m, type OrtTensorDtype as n, type ProbedDevice as o, type ShotValidation as p, type WebDitModelDescriptor as q, type WebDitModelId as r, hasWebGPUSupport as s, probeDevice as t, type ProbeOptions as u, watchDeviceLoss as w };
+export type { ActiveDevice as A, CameraMove as C, DiffusionModelId as D, FrameValidation as F, GenerateOptions as G, InterpolationBackend as I, LcmModelDescriptor as L, MambaStateSnapshot as M, OnnxFile as O, PlannedShot as P, QualityMode as Q, ScenePlanOptions as S, ValidateFrameOptions as V, WeightSource as W, CharacterBible as a, CoherenceMode as b, DeviceTarget as c, FrameIssueKind as d, FrameValidationIssue as e, GenerateResult as f, LcmModelId as g, ModelDescriptor as h, OrtInputSpec as i, OrtTensorDtype as j, ShotValidation as k, Storyboard as l, StoryboardGenerateOptions as m, StoryboardGenerateResult as n, VideoEngineOptions as o, WebDitModelDescriptor as p, WebDitModelId as q };

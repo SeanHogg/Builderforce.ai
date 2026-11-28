@@ -7,7 +7,7 @@
  * Regenerate with `node scripts/gen-container-shared.mjs` (from `api/`).
  * `--check` fails the build when the source no longer matches the hash below.
  *
- * @source-sha256 929b3c90bff0c17fc79a9352712f300799add4f48c7cb43b90abc3e8edbb07af
+ * @source-sha256 c1b12f61ea47ff892dc0c47b540b8c6ab13b715421ffcbb5dab2823dbacefd7e
  */
 import { LIST_MAX_FILES, LIST_RETURN_MAX } from './toolOutputPolicy.mjs';
 // ── code/src/walk/glob.ts ──
@@ -147,6 +147,15 @@ function normalizeRelPath(value) {
 /** {@link normalizeRelPath} for a directory-or-file key: the trailing `/` is dropped too (`src/` and `src` are one key). */
 function normalizeRelPathKey(value) {
     return normalizeRelPath(value).replace(/\/+$/, "");
+}
+/**
+ * A stored repo path as one map/compare key: forward slashes ({@link toPosixPath}), ONE leading `./` or `/` run dropped
+ * (`./a`, `/a`, `//a` → `a`), and trailing slashes dropped (`a/` → `a`). No trim, no `..` folding, no case change, and
+ * only one leading `./` (unlike {@link normalizeRelPath}, which trims and drops every `./`). ONE definition for the
+ * knowledge index's root-relative keys instead of a hand-written regex chain per file.
+ */
+function toRepoKey(p) {
+    return toPosixPath(p).replace(/^\.?\/+/, "").replace(/\/+$/, "");
 }
 /**
  * Normalize a `path` scope argument (the `search_code` / `list_files` subdirectory
