@@ -17,7 +17,7 @@ import type { LevelDescriptor, Placement, PlaneSpec } from '../../../stage/types
 import type { StageModel } from '../stageModel';
 import { anchorHidden, draftFor, show } from './anchor';
 import { associationLinks } from './associations';
-import { heightReadings, scaledHeight } from './buildingHeight';
+import { HEIGHT_MIN, heightReadings, scaledHeight } from './buildingHeight';
 import { chipLabel } from './chipLabel';
 import { levelOf, type LevelChild } from './levelChildren';
 import { FLOOR, FOOT, footprintScale, heightOf, kindOfChild, OUTLINE_SPAN, ROUND_KINDS, U } from './levelGeometry';

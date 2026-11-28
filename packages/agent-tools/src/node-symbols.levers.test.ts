@@ -27,6 +27,7 @@ describe("WorkspaceSymbolIndex — watcher filtering and pluggable extractors", 
       fullRefreshMs: 60 * 60_000,
     });
     await index.find("alpha");
+    await vi.waitFor(() => readFile(join(root, ".builderforce", "symbols.json"), "utf-8"));
     parsed.length = 0;
     for (const noisy of ["node_modules/dep/index.ts", ".builderforce/symbols.json", ".git/HEAD", "bf-verify-fdc/x.ts", "node_modules"]) {
       index.markDirty(join(root, noisy));
@@ -40,6 +41,10 @@ describe("WorkspaceSymbolIndex — watcher filtering and pluggable extractors", 
     index.markDirty(file);
     expect((await index.find("alphaTwo")).total).toBe(1);
     expect(parsed).toEqual(["src/a.ts"]);
+    await vi.waitFor(async () => {
+      const snapshot = await readFile(join(root, ".builderforce", "symbols.json"), "utf-8");
+      expect(snapshot).toContain('"alphaTwo"');
+    });
   });
 
   it("reads files with the configured extractor and re-parses a snapshot another extractor wrote", async () => {

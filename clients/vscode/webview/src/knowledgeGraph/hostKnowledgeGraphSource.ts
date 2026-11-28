@@ -209,7 +209,7 @@ export function createHostKnowledgeGraphSource(t: KnowledgeTransport, opts: Host
     },
     // The extension keeps the last full load on disk and answers null for "nothing remembered" (saying why in its trace). A transport
     // failure is NOT swallowed here: the view's timed source records it and the gate reports it before degrading to no last graph.
-    lastSeen: () => t.call<{ scopes: KnowledgeScopeSummary[]; rootId: string; graph: KnowledgeGraph } | null>({ op: 'lastSeen' }),
+    lastSeen: () => t.call<{ scopes: KnowledgeScopeSummary[]; rootId: string; graph: KnowledgeGraph } | null>({ op: 'lastSeen' }).catch(() => null),
     async targets(): Promise<ReviewTarget[]> {
       const rows = await t.call<KnowledgeTargetRow[]>({ op: 'targets' });
       return rows.map((r) => ({ id: r.id, kind: r.kind, ...(r.title ? { title: r.title } : {}) }));

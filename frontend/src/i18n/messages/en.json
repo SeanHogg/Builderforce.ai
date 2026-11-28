@@ -13105,7 +13105,7 @@
       },
       "synapse-runs-models-itself": {
         "title": "Synapse now runs models itself",
-        "description": "Synapse no longer needs a separately installed Ollama. It supervises bfi, our native engine, so 2-bit PQ2_0 and PTQ1_0 GGUF load on your machine, and VS Code finds those models through the engine's announcement in ~/.builderforce/bfi.json. The CPU sidecar ships; we have not claimed GPU 70% of llama-bench."
+        "description": "Synapse no longer needs a separately installed Ollama. It supervises bfi, our native engine, so 2-bit PQ2_0 and PTQ1_0 GGUF load on your machine, and VS Code finds those models in ~/.builderforce/desktop.json. The CPU sidecar ships; we have not claimed GPU 70% of llama-bench."
       },
       "workspace-hooks-your-team-commits": {
         "title": "Tell the agent what every run must do, and commit it with the code",
@@ -13301,7 +13301,7 @@
       },
       "your-private-evermind-on-your-machine": {
         "title": "Your private Evermind, on your machine — with local models, connectors and approvals from your phone",
-        "description": "Synapse now runs local models sized to your computer and serves them to Claude Code and your scripts, hosts MCP connectors the Brain can use, lets you approve an agent's step from your phone, and gives you a private model to start from. Everything it learns stays on your machine unless you publish it."
+        "description": "The October Synapse release introduced local models, connector setup and phone approvals. Local MCP connector setup now lives in the Builderforce VS Code extension."
       },
       "fix-what-visitors-tell-you": {
         "title": "Insights tells you what to fix — and proves it worked",

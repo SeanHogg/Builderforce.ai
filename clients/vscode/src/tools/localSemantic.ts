@@ -19,7 +19,6 @@
 import { type RepoSemanticCapability } from "@builderforce/agent-tools";
 import { resolveWorkspaceSemantic, workspaceSemantic } from "@builderforce/workspace-mcp";
 import { catalogDesktopSemantic } from "../context/desktopContext";
-import { logLine } from "../diagnostics/errorReporter";
 import { hostCostLeverOn } from "../host/hostCostLevers";
 import { knowledgeRootId } from "../knowledge/knowledgeRoots";
 import { messageOf } from "../shared/messageOf";
@@ -31,6 +30,10 @@ export function resolveLocalSemantic(root: string): Promise<RepoSemanticCapabili
   return resolveWorkspaceSemantic({
     desktop: () => catalogDesktopSemantic(root, { adaptive: hostCostLeverOn("c4_adaptive_context") }),
     local: () => workspaceSemantic({ root, caps: buildLocalCapabilityProvider(root) }, { grammar: symbolGrammarOptions, watch: vscodeWatchPort(), rootId: knowledgeRootId }),
-    onDesktopError: (err) => logLine(`desktop semantic unavailable, using the local index: ${messageOf(err)}`),
+    onDesktopError: (err) => {
+      void import("../diagnostics/errorReporter")
+        .then(({ logLine }) => logLine(`desktop semantic unavailable, using the local index: ${messageOf(err)}`))
+        .catch(() => undefined);
+    },
   });
 }
