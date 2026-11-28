@@ -40,6 +40,7 @@
  */
 
 import { hashSyncPayload, isJournalEventId, parseSyncId, type SyncReceipt } from '../../domain/sync/syncProtocol';
+import { PROJECT_MEMORY_FACT_KIND } from '@builderforce/local-first';
 import { reportedFallback } from '../observability/caughtErrorReporter';
 import { isUniqueViolation } from '../../infrastructure/database/uniqueViolation';
 import { syncImporterFor } from './importers';
@@ -214,6 +215,10 @@ async function decideEvent(
   const tenantId = deps.auth.tenantId;
   const receivedAt = deps.now.toISOString();
   const replayHash = hashSyncPayload(event.payload);
+
+  if (bound.destination.ticketId !== undefined && event.entityType !== PROJECT_MEMORY_FACT_KIND) {
+    return receipt(event.eventId, 'rejected', receivedAt, { detail: 'ticket_memory_partition' });
+  }
 
   // (a) Replay first: the receipt journal answers, whatever else changed since.
   if (isJournalEventId(event.eventId)) {

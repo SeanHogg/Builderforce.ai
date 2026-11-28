@@ -45,6 +45,8 @@ import { WalkerTouchControls } from './world3d/WalkerTouchControls';
 import { RoomStationPanel, RoomStationStands, useRoomStationInstances } from './room-stations/RoomStations';
 import styles from './CanvasRoomSurface.module.css';
 
+const roomCamera = { position: [0, 3.4, 6.4] as [number, number, number], fov: 55, near: 0.1, far: 160 };
+
 /**
  * THE ROOM — this session's people, in the room the session chose, with the session
  * itself placed among them, and every 3D thing the session has made standing beside it.
@@ -282,7 +284,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
               <StageViewport
                 shadows
                 frameloop="always"
-                camera={{ position: [0, 3.4, 6.4], fov: 55, near: 0.1, far: 160 }}
+                camera={roomCamera}
                 view={{ mode: walking ? 'walk' : 'orbit', OrbitInput: OrbitControls, reducedMotion, orbit: {
                   enabled: !dragging,
                   target: [0, ROOM_EYE_HEIGHT * 0.8, 0],

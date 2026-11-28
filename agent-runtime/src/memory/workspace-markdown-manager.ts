@@ -5,6 +5,8 @@ import { listMemoryFiles, readWorkspaceMemoryFile } from "./internal.js";
 import { extractKeywords } from "./query-expansion.js";
 import type { MemoryProviderStatus, MemorySearchManager, MemorySearchResult } from "./types.js";
 
+const SEARCH_WARMUP_BUDGET_MS = 200;
+
 /** The default lexical workspace-note manager shares the code index and its change feed. */
 export async function createWorkspaceMarkdownManager(input: {
   workspaceDir: string;
@@ -17,14 +19,15 @@ export async function createWorkspaceMarkdownManager(input: {
   let snapshot = await workspaceMarkdownIndexStatus(workspaceDir);
   let fallback: MemorySearchManager | undefined;
 
-  async function search(query: string, limit: number, rebuild = false) {
+  async function search(query: string, limit: number, options?: { rebuild?: boolean; waitForIndexMs?: number }) {
     const result = await searchWorkspaceMarkdownIndex({
       root: workspaceDir,
       listNotes: async () => (await listMemoryFiles(workspaceDir)).map((file) => toPosixRel(workspaceDir, file)),
       query,
       limit,
-      rebuild,
+      ...options,
     });
+    if (result.indexing && options?.waitForIndexMs !== undefined) return [];
     if (!result.ok || result.indexing || result.partial) return undefined;
     snapshot = { ...snapshot, files: result.indexedFiles ?? 0, chunks: result.indexedChunks ?? 0, dirty: false };
     return result.results ?? [];
@@ -41,7 +44,9 @@ export async function createWorkspaceMarkdownManager(input: {
       const maxResults = opts?.maxResults ?? settings.query.maxResults;
       if (!trimmed || maxResults <= 0) return [];
       const keywords = extractKeywords(trimmed);
-      const results = await search(keywords.length ? keywords.join(" ") : trimmed, Math.min(200, Math.floor(maxResults))).catch(() => undefined);
+      const results = await search(keywords.length ? keywords.join(" ") : trimmed, Math.min(200, Math.floor(maxResults)), {
+        waitForIndexMs: SEARCH_WARMUP_BUDGET_MS,
+      }).catch(() => undefined);
       if (!results) return getFallback().search(query, opts);
       // The shared index exposes RRF scores. Keep the memory tool's unit score
       // range using the best hit as the denominator, without reordering the hits.
@@ -76,7 +81,7 @@ export async function createWorkspaceMarkdownManager(input: {
       };
     },
     async sync(params) {
-      if (fallback || !await search("", 0, params?.force).catch(() => undefined)) {
+      if (fallback || !await search("", 0, { rebuild: params?.force }).catch(() => undefined)) {
         await getFallback().sync?.(params);
       } else {
         params?.progress?.({ completed: snapshot.files, total: snapshot.files });

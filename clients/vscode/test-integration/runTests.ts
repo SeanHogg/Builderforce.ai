@@ -134,7 +134,9 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
     await fs.writeFile(path.join(development, 'package.json'), JSON.stringify({
       name: 'offline-acceptance-driver', publisher: 'builderforce-test', version: '1.0.0',
       engines: { vscode: '^1.101.0' }, extensionDependencies: [EXTENSION_ID],
+      ...(offline ? { main: './suite.cjs', activationEvents: ['onStartupFinished'] } : {}),
     }));
+    if (offline) await fs.copyFile(extensionTestsPath, path.join(development, 'suite.cjs'));
     const install = [...args, '--install-extension', path.resolve(vsix), '--force'];
     const cli = resolveCliPathFromVSCodeExecutablePath(vscodeExecutablePath);
     // VS Code's Windows CLI is a cmd wrapper. Use Electron's bundled Node and cli.js directly.
@@ -148,23 +150,29 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
       await exec(cli, install, { timeout: INSTALL_TIMEOUT_MS });
     }
 
-    const launch = (phase?: 'act' | 'read' | 'grant', ticketId?: string) => runTests({
-      vscodeExecutablePath,
-      extensionDevelopmentPath: development,
-      extensionTestsPath,
-      launchArgs: [
+    const launch = async (phase?: 'act' | 'read' | 'grant', ticketId?: string): Promise<void> => {
+      const launchArgs = [
         ...(offline ? [workspace, '--password-store=basic'] : []), ...args, '--disable-gpu', '--disable-workspace-trust',
-        ...(phase === 'grant' ? ['--locale=en', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'] : []),
-      ],
-      extensionTestsEnv: {
+      ];
+      const extensionTestsEnv = {
         BF_PACKAGED_VSIX_ROOT: extensions,
         BF_VSIX_OFFLINE_PHASE: phase,
         BF_VSIX_OFFLINE_RESULT: phase ? phaseOutput : undefined,
         BF_VSIX_OFFLINE_TICKET: ticketId,
         BF_VSIX_OFFLINE_INJECT: inject && phase === 'act' ? '1' : undefined,
         BF_VSIX_DEBUG_PORT_FILE: phase === 'grant' ? debugPortFile : undefined,
-      },
-    });
+      };
+      if (phase === 'grant') {
+        // A window launched with --extensionTestsPath deliberately refuses consent dialogs.
+        await exec(vscodeExecutablePath, [
+          ...launchArgs, `--extensionDevelopmentPath=${development}`,
+          '--locale=en', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1',
+          ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+        ], { env: { ...process.env, ...extensionTestsEnv }, timeout: 180_000, maxBuffer: 8 * 1024 * 1024 });
+        return;
+      }
+      await runTests({ vscodeExecutablePath, extensionDevelopmentPath: development, extensionTestsPath, launchArgs, extensionTestsEnv });
+    };
     if (!offline) {
       await launch();
       return;
@@ -176,7 +184,9 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
       const runPhase = async (phase: 'act' | 'read' | 'grant', ticketId?: string): Promise<OfflineWorkState> => {
         await fs.rm(phaseOutput, { force: true });
         await launch(phase, ticketId);
-        output = JSON.parse(await fs.readFile(phaseOutput, 'utf8')) as typeof output;
+        const result = JSON.parse(await fs.readFile(phaseOutput, 'utf8')) as typeof output | { error: string };
+        if ('error' in result) throw new Error(result.error);
+        output = result;
         return output.work;
       };
       try {
@@ -221,9 +231,11 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
           },
         });
         if (inject) throw new Error('the VSIX denial accepted an injected platform request');
+        console.log('VSIX kept linked work through restart with zero platform connections and replayed it in one push after granting sync.');
       } catch (error) {
         if (!inject || !(error instanceof NetworkDenialViolation) || error.phase !== 'act'
           || fake.observed().platformConnections === 0) throw error;
+        console.log(`VSIX denial caught the injected connection: ${error.evidence}`);
       }
     } finally {
       await fake.close();

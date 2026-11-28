@@ -7,10 +7,25 @@
  * empty run.
  */
 
-import Mocha from 'mocha';
 import { strict as assert } from 'node:assert';
+import { writeFile } from 'node:fs/promises';
 import { relative, isAbsolute } from 'node:path';
 import * as vscode from 'vscode';
+
+// This startup entry runs only in the disposable grant window, where VS Code can
+// show its authentication consent dialog. The extension-test window refuses dialogs.
+export async function activate(): Promise<void> {
+  if (process.env.BF_VSIX_OFFLINE_PHASE !== 'grant') return;
+  try {
+    await run();
+  } catch (error) {
+    const result = process.env.BF_VSIX_OFFLINE_RESULT;
+    assert.ok(result, 'missing phase result path');
+    await writeFile(result, JSON.stringify({ error: error instanceof Error ? error.stack : String(error) }));
+  } finally {
+    await vscode.commands.executeCommand('workbench.action.quit');
+  }
+}
 
 export async function run(): Promise<void> {
   const packagedRoot = process.env.BF_PACKAGED_VSIX_ROOT;
@@ -24,6 +39,7 @@ export async function run(): Promise<void> {
     await require('./offlineHost').runOfflineHostPhase();
     return;
   }
+  const Mocha = require('mocha') as typeof import('mocha');
   const mocha = new Mocha({ ui: 'tdd', color: true, timeout: 20_000 });
   // `suite`/`test` are globals installed by the TDD interface, which only exists once
   // the runner is constructed — hence the deferred require rather than a top import.

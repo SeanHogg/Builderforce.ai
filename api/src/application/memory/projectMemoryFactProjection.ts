@@ -9,7 +9,7 @@ import { storeSetFor } from '../../infrastructure/repositories/SyncRepository';
 import { drizzleLedger } from '../knowledge/knowledgeLedger';
 import { bumpKnowledgeVersion } from '../knowledge/knowledgeVersion';
 import { KnowledgeWriteError } from '../knowledge/knowledgeWriteError';
-import { isImportedProjectMemoryKey, projectMemoryOwnerId } from './projectMemoryKeys';
+import { isImportedProjectMemoryKey, memoryFactDestinationOwner, memoryFactOwnerId, type MemoryFactOwner } from './projectMemoryKeys';
 
 /** Keep canonical fact changes and device projections in one transaction. */
 export async function mutateProjectMemoryFacts<T>(input: {
@@ -40,10 +40,13 @@ export async function mutateProjectMemoryFacts<T>(input: {
   return outcome.result;
 }
 
-function projectDestination(key: string, tenantId: number, projectId: number): EntityDestination | undefined {
-  const [platformInstance, accountId, tenant, project, repository, ...rest] = key.split(':').map(decodeURIComponent);
-  if (accountId || repository || rest.length || tenant !== String(tenantId) || project !== String(projectId)) return undefined;
-  const dest = { kind: 'bound' as const, platformInstance: platformInstance || undefined, tenantId: tenant, projectId: project };
+function scopedDestination(key: string, tenantId: number, scope: MemoryFactOwner): EntityDestination | undefined {
+  const [platformInstance, accountId, tenant, projectId, repository, ticketId, ...rest] = key.split(':').map(decodeURIComponent);
+  if (accountId || repository || rest.length || tenant !== String(tenantId)) return undefined;
+  const dest: EntityDestination = { kind: 'bound', platformInstance: platformInstance || undefined, tenantId: tenant,
+    ...(projectId ? { projectId } : {}), ...(ticketId !== undefined ? { ticketId } : {}) };
+  const owner = memoryFactDestinationOwner(dest);
+  if (owner?.kind !== scope.kind || owner?.id !== scope.id) return undefined;
   return destinationKey(dest) === key ? dest : undefined;
 }
 
@@ -54,14 +57,21 @@ export async function publishProjectMemoryFactChange(tx: Tx, input: {
   await publishProjectMemoryFactChanges(tx, { ...input, changes: [input] });
 }
 
-export async function publishProjectMemoryFactChanges(tx: Tx, input: {
+export function publishProjectMemoryFactChanges(tx: Tx, input: {
   tenantId: number; projectId: number; actorId: string | null;
+  changes: readonly { key: string; statement: string | null; expiresAt?: string }[];
+}): Promise<void> {
+  return publishMemoryFactChanges(tx, { ...input, scope: { kind: 'project', id: input.projectId } });
+}
+
+export async function publishMemoryFactChanges(tx: Tx, input: {
+  tenantId: number; scope: MemoryFactOwner; actorId: string | null;
   changes: readonly { key: string; statement: string | null; expiresAt?: string }[];
   excludeClientEntityId?: string;
 }): Promise<void> {
-  const { tenantId, projectId, actorId, changes } = input;
+  const { tenantId, scope, actorId, changes } = input;
   if (changes.length === 0) return;
-  const values = new Map(changes.map((change) => [projectMemoryOwnerId(projectId, change.key), change]));
+  const values = new Map(changes.map((change) => [memoryFactOwnerId(scope, change.key), change]));
   const mirrors = await tx.select({ row: syncRecords }).from(syncEntityMappings)
     .innerJoin(syncRecords, and(
       eq(syncRecords.tenantId, syncEntityMappings.tenantId), eq(syncRecords.entityType, syncEntityMappings.entityType),
@@ -77,7 +87,7 @@ export async function publishProjectMemoryFactChanges(tx: Tx, input: {
     const { statement, expiresAt } = change;
     const deleted = statement === null;
     const previous = readProjectMemoryFact(row.payload, row.deletedAt !== null);
-    const destination = projectDestination(row.destinationKey, tenantId, projectId);
+    const destination = scopedDestination(row.destinationKey, tenantId, scope);
     if (!previous || !destination || row.clientEntityId !== projectMemoryFactId(destination, previous.key)) continue;
     const payload = readProjectMemoryFact({ kind: PROJECT_MEMORY_FACT_KIND, key: previous.key, statement, expiresAt }, deleted);
     if (!payload) throw new KnowledgeWriteError(400, 'project_memory_fact_invalid', 'The fact cannot be represented in project memory sync.');

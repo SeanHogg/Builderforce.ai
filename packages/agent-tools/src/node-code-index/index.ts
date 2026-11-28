@@ -85,7 +85,12 @@ async function sourceFile(input: Pick<SearchInput, "corpus">, root: string, path
   // The caller has already canonicalized the root. Comparing the target's real
   // relative path to the listed path rejects symlinks without re-resolving the root.
   const resolved = resolveInsideRoot(root, path);
-  if (!resolved || toPosixRel(root, await realpath(resolved)) !== path) return undefined;
+  if (!resolved) return undefined;
+  const realPath = toPosixRel(root, await realpath(resolved));
+  const matches = input.corpus === "notes" && process.platform === "win32"
+    ? realPath.toLowerCase() === path.toLowerCase()
+    : realPath === path;
+  if (!matches) return undefined;
   const stats = await lstat(resolved);
   if (!stats.isFile() || !candidate(input, path, stats.size)) return undefined;
   return {
@@ -308,6 +313,7 @@ export interface WorkspaceMarkdownIndexInput {
   query: string;
   limit: number;
   rebuild?: boolean;
+  waitForIndexMs?: number;
 }
 
 /** Workspace notes share the code-index refresh, atomic snapshot and search engine, with an explicit corpus. */
@@ -319,6 +325,7 @@ export function searchWorkspaceMarkdownIndex(input: WorkspaceMarkdownIndexInput)
     query: input.query,
     limit: input.limit,
     rebuild: input.rebuild,
+    waitForIndexMs: input.waitForIndexMs,
     lexicalOnly: true,
   });
 }

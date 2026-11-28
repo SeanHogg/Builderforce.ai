@@ -5,6 +5,7 @@ const canvas = '[data-stage="webgl"][data-stage-ready="true"] canvas[data-stage-
 
 interface Measurements {
   longTasks: { start: number; end: number; duration: number }[];
+  cloneSlices: number[];
   firstPaint?: number;
   frames: number[];
   trackFrames: boolean;
@@ -16,7 +17,14 @@ declare global {
 
 async function instrument(page: Page): Promise<void> {
   await page.addInitScript((selector) => {
-    const state: Measurements = window.knowledgeHarness = { longTasks: [], frames: [], trackFrames: false };
+    const state: Measurements = window.knowledgeHarness = { longTasks: [], cloneSlices: [], frames: [], trackFrames: false };
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, message: { type?: string }, options?: Transferable[] | StructuredSerializeOptions) {
+      const started = performance.now();
+      if (Array.isArray(options)) post.call(this, message, { transfer: options });
+      else post.call(this, message, options);
+      if (message?.type?.startsWith('load-')) state.cloneSlices.push(performance.now() - started);
+    };
     new PerformanceObserver((entries) => {
       for (const { startTime, duration } of entries.getEntries()) {
         state.longTasks.push({ start: startTime, end: startTime + duration, duration });
@@ -51,13 +59,21 @@ test('synthetic workspace startup, camera switches and gestures', async ({ page 
     const firstPaint = window.knowledgeHarness.firstPaint!;
     const arrival = performance.getEntriesByName('knowledge-graph:arrived')[0]!.startTime;
     const parseMs = performance.getEntriesByName('knowledge-graph:parse')[0]!.duration;
-    const longTasks = window.knowledgeHarness.longTasks.filter(({ start, end }) => end >= arrival && start <= firstPaint);
-    return { firstFrameMs: firstPaint - arrival, parseMs, longTasks };
+    const { longTasks, cloneSlices } = window.knowledgeHarness;
+    return {
+      firstFrameMs: firstPaint - arrival,
+      parseMs,
+      cloneMaxMs: Math.max(0, ...cloneSlices),
+      cloneSlices: cloneSlices.length,
+      longTasks: longTasks.filter(({ start, end }) => end >= arrival && start <= firstPaint),
+    };
   });
   await info.attach('graph load', { body: JSON.stringify(load), contentType: 'application/json' });
   console.info('Knowledge graph load', load);
   expect.soft(load.firstFrameMs).toBeLessThanOrEqual(1_000);
   expect.soft(load.parseMs).toBeLessThanOrEqual(50);
+  expect.soft(load.cloneSlices).toBeGreaterThan(0);
+  expect.soft(load.cloneMaxMs).toBeLessThanOrEqual(50);
   expect.soft(load.longTasks).toEqual([]);
 
   const cameras = page.getByRole('group', { name: 'View', exact: true }).getByRole('button');

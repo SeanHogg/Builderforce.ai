@@ -130,17 +130,19 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       purpose: params.purpose,
     });
     const configured = [cfg.agents?.defaults?.memorySearch, resolveAgentConfig(cfg, agentId)?.memorySearch];
-    // Model, session, custom corpus, and index tuning settings keep their
-    // configured backend. The shared engine handles the default lexical corpus.
-    const sharedEligible = !providerResult.provider
-      && configured.every((settings) => !settings || Object.keys(settings).every((key) => key === "enabled"));
+    // Keep storage, chunk sizing and scheduling overrides on their configured
+    // backend. A provider-free workspace corpus can use the common lexical index.
+    const hasIndexOverrides = configured.some((setting) => setting?.store || setting?.chunking || setting?.sync || setting?.cache);
+    const sharedEligible = !providerResult.provider && settings.query.hybrid.enabled
+      && !settings.sources.includes("sessions") && settings.extraPaths.length === 0 && !hasIndexOverrides;
     let shared: MemorySearchManager | undefined;
     if (sharedEligible) {
-      const { createWorkspaceMarkdownManager } = await import("./workspace-markdown-manager.js");
-      shared = await createWorkspaceMarkdownManager({
-        workspaceDir, settings, unavailableReason: providerResult.providerUnavailableReason,
-        openFallback, onClose: () => { if (INDEX_CACHE.get(key) === shared) INDEX_CACHE.delete(key); },
-      }).catch(() => undefined);
+      shared = await import("./workspace-markdown-manager.js").then(({ createWorkspaceMarkdownManager }) =>
+        createWorkspaceMarkdownManager({
+          workspaceDir, settings, unavailableReason: providerResult.providerUnavailableReason,
+          openFallback, onClose: () => { if (INDEX_CACHE.get(key) === shared) INDEX_CACHE.delete(key); },
+        }),
+      ).catch(() => undefined);
     }
     const manager = shared ?? openFallback();
     INDEX_CACHE.set(key, manager);

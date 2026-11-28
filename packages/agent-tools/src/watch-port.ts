@@ -7,6 +7,17 @@
 
 import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
+export const WORKSPACE_NOTES_DIR = "memory";
+export const WORKSPACE_NOTES_FILES = ["MEMORY.md", "memory.md"] as const;
+
+/** Path membership for regular notes. The runtime applies its separate extra-root grants. */
+export function isWorkspaceNotePath(relativePath: string): boolean {
+  const parent = ".builderforce/";
+  const path = relativePath.startsWith(parent) ? relativePath.slice(parent.length) : relativePath;
+  return WORKSPACE_NOTES_FILES.some((file) => file === path)
+    || path === WORKSPACE_NOTES_DIR || path.startsWith(`${WORKSPACE_NOTES_DIR}/`);
+}
+
 export interface WatchPort {
   /**
    * Call `onChange` with the absolute paths that changed under `root`, until the returned
@@ -27,7 +38,6 @@ export function isIndexStatePath(root: string, abs: string, workspaceNotes = fal
   const target = norm(abs);
   const fold = (s: string): string => (/^[a-z]:/i.test(s) ? s.toLowerCase() : s);
   const [head, path] = [fold(prefix), fold(target)];
-  if (workspaceNotes && (path === `${head}/memory` || path.startsWith(`${head}/memory/`)
-    || path === fold(`${head}/MEMORY.md`) || path === `${head}/memory.md`)) return false;
+  if (workspaceNotes && path.startsWith(`${head}/`) && isWorkspaceNotePath(path.slice(head.length + 1))) return false;
   return path === head || path.startsWith(`${head}/`);
 }

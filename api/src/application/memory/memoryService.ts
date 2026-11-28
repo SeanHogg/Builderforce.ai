@@ -68,6 +68,7 @@ import { cutRecall } from '../llm/retrievalK';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { clamp01 } from '../../domain/shared/numbers';
 import { queryTerms } from '../../domain/shared/queryTerms';
+import { deleteAgentMemoryFact, mutateAgentMemoryFact, upsertAgentMemoryFact } from './agentMemoryFacts';
 
 const RECALL_DEFAULT = 5;
 const RECALL_MAX = 20;
@@ -161,9 +162,10 @@ export async function remember(env: Env, db: Db, ctx: MemoryWriteContext, input:
     // Which vector space it lands in (1536 paid / 1024 free) is the E3 policy's call.
     const embeddingFields = await memoryEmbeddingFieldsFor(env, ctx.tenantId, memoryEmbeddingText(key, content), now);
 
-    await db
-      .insert(agentMemory)
-      .values({
+    await mutateAgentMemoryFact({
+      db, tenantId: ctx.tenantId, scope: { kind: scope.kind, id: scope.id }, key, statement: content, expiresAt, actorId: null,
+    }, async (handle) => {
+      await upsertAgentMemoryFact(handle, {
         tenantId: ctx.tenantId,
         key,
         content,
@@ -175,25 +177,9 @@ export async function remember(env: Env, db: Db, ctx: MemoryWriteContext, input:
         origin: ctx.origin,
         originExecutionId: ctx.executionId ?? null,
         expiresAt,
-      })
-      .onConflictDoUpdate({
-        target: [agentMemory.tenantId, agentMemory.scopeKind, agentMemory.scopeId, agentMemory.key],
-        // Replace the governance metadata alongside the content: re-remembering
-        // without a TTL makes the fact durable again, rather than leaving a stale
-        // expiry silently attached to fresh content.
-        set: {
-          content,
-          tags: JSON.stringify(input.tags ?? []),
-          importance: clamp01(input.importance ?? 0.5),
-          origin: ctx.origin,
-          originExecutionId: ctx.executionId ?? null,
-          expiresAt,
-          // Re-remembering REPLACES the vector too — a stale embedding of the old
-          // content would rank the fact by what it used to say.
-          ...embeddingFields,
-          updatedAt: now,
-        },
-      });
+      }, now);
+      return true;
+    });
     await bumpCacheVersion(env, versionKey(ctx.tenantId));
     return { ok: true, key };
   } catch (e) {
@@ -352,18 +338,11 @@ export async function forget(
         }
         continue;
       }
-      const removed = await db
-        .delete(agentMemory)
-        .where(
-          and(
-            eq(agentMemory.tenantId, ctx.tenantId),
-            eq(agentMemory.scopeKind, scope.kind),
-            eq(agentMemory.scopeId, scope.id),
-            eq(agentMemory.key, k),
-          ),
-        )
-        .returning({ id: agentMemory.id });
-      if (removed.length > 0) {
+      const owner = { kind: scope.kind, id: scope.id };
+      const removed = await mutateAgentMemoryFact({
+        db, tenantId: ctx.tenantId, scope: owner, key: k, statement: null, actorId: actor.userId,
+      }, (handle) => deleteAgentMemoryFact(handle, ctx.tenantId, owner, k));
+      if (removed) {
         await bumpCacheVersion(env, versionKey(ctx.tenantId));
         return { ok: true, key: k, deleted: true };
       }

@@ -17,7 +17,12 @@ import { syncStepStore } from './syncStepStore';
 import { syncRunOutcomeStore } from '../runOutcomes/importSyncedRunOutcome';
 import { runDeltaEvidenceStore } from '../runDelta/runDeltaEvidence';
 import { bumpRunDeltaReads } from '../runDelta/runDeltaReads';
-import { taskInTenant } from '../../infrastructure/database/tenantScope';
+import { scopedToTenant, taskInTenant } from '../../infrastructure/database/tenantScope';
+import { eq } from 'drizzle-orm';
+import { tasks } from '../../infrastructure/database/schema';
+import { TaskType } from '../../domain/shared/types';
+import { SecurityTicketAccessService } from '../security/SecurityTicketAccessService';
+import { ticketViewerFor } from '../security/resolveTicketViewer';
 import { createSyncRepository } from '../../infrastructure/repositories/SyncRepository';
 import { chatOwnedBy } from '../brain/brainChatGuards';
 import { projectInTenant } from '../project/projectOwnership';
@@ -28,10 +33,19 @@ import type { CanvasSyncPorts } from '../creation/sync/canvasSyncPorts';
 import { creationSessionQuota } from '../creation/sessionQuota';
 import type { SyncReferenceReader, SyncStores } from './syncPorts';
 
-export function syncReferenceReader(db: Db): SyncReferenceReader {
+export function syncReferenceReader(db: Db, env?: Env): SyncReferenceReader {
   return {
     projectInTenant: (tenantId, projectId) => projectInTenant(db, tenantId, projectId),
     taskInTenant: (tenantId, taskId) => taskInTenant(db, taskId, tenantId),
+    async ticketMemoryAccessible(auth, ticketId) {
+      const [ticket] = await db.select({ taskType: tasks.taskType, segmentId: tasks.segmentId }).from(tasks)
+        .where(scopedToTenant(tasks, auth.tenantId, eq(tasks.id, ticketId))).limit(1);
+      if (!ticket || (ticket.segmentId != null && ticket.segmentId !== auth.segmentId)) return false;
+      if (ticket.taskType !== TaskType.SECURITY) return true;
+      const security = new SecurityTicketAccessService(db, env);
+      const viewer = await ticketViewerFor(env, db, auth.userId, auth.role);
+      return SecurityTicketAccessService.canView(viewer, await security.getConfig(auth.tenantId));
+    },
     tenantMember: (tenantId, userId) => isActiveTenantMember(db, tenantId, userId),
     chatOwnedBy: (tenantId, userId, chatId) => chatOwnedBy(db, tenantId, userId, chatId),
   };
@@ -52,8 +66,8 @@ export function syncStoresFor(db: Db, env: Env): SyncStores {
   return createSyncRepository(
     db,
     (tx) => namedSyncImporters(tx, usage, steps, runOutcomes, runDelta, canvas, env),
-    syncReferenceReader(db),
+    syncReferenceReader(db, env),
     // A push batch is ONE transaction: a chat an earlier event created is only visible on it.
-    (tx) => syncReferenceReader(tx as unknown as Db),
+    (tx) => syncReferenceReader(tx as unknown as Db, env),
   );
 }

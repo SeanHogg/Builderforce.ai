@@ -30,6 +30,10 @@ async function accountTypeFor(env: Env | undefined, db: Db, userId: string): Pro
 export async function resolveTicketViewer(c: Context<HonoEnv>, db: Db): Promise<TicketViewer> {
   const userId = (c.get('userId') as string | undefined) ?? null;
   const role = (c.get('role') as TenantRole | undefined) ?? null;
-  const accountType = userId ? await accountTypeFor(c.env as Env, db, userId) : null;
+  return ticketViewerFor(c.env as Env, db, userId, role);
+}
+
+export async function ticketViewerFor(env: Env | undefined, db: Db, userId: string | null, role: string | null): Promise<TicketViewer> {
+  const accountType = userId ? await accountTypeFor(env, db, userId) : null;
   return { userId, role, accountType, isAgent: false };
 }

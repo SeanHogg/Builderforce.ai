@@ -5,10 +5,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { getDefaultMemoryDirs, getDefaultMemoryFilePaths } from "./internal.js";
 import { getMemorySearchManager } from "./search-manager.js";
 import type { MemorySearchManager } from "./types.js";
+// Compile the two lazy backends before the integration test's elapsed-time cap.
+import "./manager.js";
+import "./workspace-markdown-manager.js";
 
 vi.mock("./embeddings.js", () => ({
   createEmbeddingProvider: async () => ({ provider: null, requestedProvider: "auto" }),
 }));
+const qmd = vi.hoisted(() => ({ create: vi.fn(async () => null) }));
+vi.mock("./qmd-manager.js", () => ({ QmdMemoryManager: qmd }));
 
 let workspace: string | undefined;
 let manager: MemorySearchManager | undefined;
@@ -62,4 +67,14 @@ it("uses the shared workspace index for default lexical notes and refreshes remo
   await fs.rm(note);
   await manager.sync?.({ force: true });
   expect(await manager.search("vermilion")).toEqual([]);
+
+  await manager.close?.();
+  const failover = await getMemorySearchManager({
+    cfg: { memory: { backend: "qmd", qmd: {} }, agents: { defaults: { workspace } } },
+    agentId: "main",
+  });
+  expect(qmd.create).toHaveBeenCalledOnce();
+  manager = failover.manager ?? undefined;
+  expect(manager?.status()).toMatchObject({ files: 1, custom: { index: "workspace-markdown" } });
+  expect(await manager?.search("fortnightly")).toHaveLength(1);
 });

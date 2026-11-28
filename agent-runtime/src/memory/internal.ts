@@ -5,6 +5,7 @@ import path from "node:path";
 import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
 import { walkWorkspace } from "@builderforce/agent-tools/workspace";
+import { isWorkspaceNotePath, WORKSPACE_NOTES_DIR, WORKSPACE_NOTES_FILES } from "@builderforce/agent-tools/watch-port";
 import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { resolveAgentRuntimeDir, resolveWorkspaceFilePath } from "../agents/workspace.js";
 import { runTasksWithConcurrency } from "../utils/run-with-concurrency.js";
@@ -56,14 +57,14 @@ export function normalizeExtraMemoryPaths(workspaceDir: string, extraPaths?: str
  * Legacy memory directory under the workspace root (`workspace/memory`).
  */
 export function getLegacyMemoryDir(workspaceDir: string): string {
-  return path.join(workspaceDir, "memory");
+  return path.join(workspaceDir, WORKSPACE_NOTES_DIR);
 }
 
 /**
  * Canonical memory directory under `.builderforce` (`workspace/.builderforce/memory`).
  */
 export function getCanonicalMemoryDir(workspaceDir: string): string {
-  return path.join(resolveAgentRuntimeDir(workspaceDir), "memory");
+  return path.join(resolveAgentRuntimeDir(workspaceDir), WORKSPACE_NOTES_DIR);
 }
 
 /**
@@ -77,10 +78,7 @@ export function getDefaultMemoryDirs(workspaceDir: string): string[] {
  * Returns the standard files that are treated as memory roots.
  */
 export function getDefaultMemoryFilePaths(workspaceDir: string): string[] {
-  return [
-    resolveWorkspaceFilePath(workspaceDir, "MEMORY.md"),
-    resolveWorkspaceFilePath(workspaceDir, "memory.md"),
-  ];
+  return WORKSPACE_NOTES_FILES.map((file) => resolveWorkspaceFilePath(workspaceDir, file));
 }
 
 /**
@@ -99,20 +97,7 @@ export function getDefaultMemoryWatchPatterns(workspaceDir: string): string[] {
 }
 
 export function isMemoryPath(relPath: string): boolean {
-  const normalized = normalizeRelPath(relPath);
-  if (!normalized) {
-    return false;
-  }
-  if (normalized === "MEMORY.md" || normalized === "memory.md"
-    || normalized === ".builderforce/MEMORY.md" || normalized === ".builderforce/memory.md") {
-    return true;
-  }
-  // Daily logs are in .builderforce/memory/*.md
-  return (
-    normalized === "memory" ||
-    normalized.startsWith("memory/") ||
-    normalized.startsWith(".builderforce/memory/")
-  );
+  return isWorkspaceNotePath(normalizeRelPath(relPath));
 }
 
 /** Read the same workspace-owned note text regardless of the selected builtin index. */

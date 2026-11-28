@@ -51,6 +51,11 @@ export function createProjectMemoryMcpTools(input: {
   mayWrite(): Promise<boolean>;
 }): WorkspaceMcpTool[] {
   const { store, deviceId } = input;
+  function requestedProject(projectId: unknown): ProjectDestination | undefined {
+    const destination = input.activeProject();
+    return destination?.projectId && Number.isSafeInteger(projectId) && String(projectId) === destination.projectId
+      ? destination : undefined;
+  }
   const base = createMemoryMcpCatalog(projectMemoryBackend(store, deviceId, { kind: "bound" }));
   return base.list().filter((entry) => SUPPORTED_TOOLS.has(entry.legacyName)).map((entry) => {
     const schema = normalizeInputSchema(entry.inputSchema);
@@ -68,9 +73,10 @@ export function createProjectMemoryMcpTools(input: {
         required: [...(schema.required ?? []), "projectId"], additionalProperties: false,
       }),
       available: async () => input.activeProject() !== undefined,
+      ...(entry.effect === "write" ? { approveWrite: ({ projectId }: Record<string, unknown>) => requestedProject(projectId) !== undefined } : {}),
       async run({ projectId, ...args }) {
-        const destination = input.activeProject();
-        if (!destination?.projectId || !Number.isSafeInteger(projectId) || String(projectId) !== destination.projectId) {
+        const destination = requestedProject(projectId);
+        if (!destination) {
           throw new Error("Select the requested project before calling its memory tools.");
         }
         if (Object.keys(args).some((key) => UNSUPPORTED_PROPERTIES.has(key))) {

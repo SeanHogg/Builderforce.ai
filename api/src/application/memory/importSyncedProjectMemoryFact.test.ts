@@ -19,7 +19,7 @@ vi.mock('../knowledge/knowledgeWritePorts', () => ({ knowledgeWritePortsFor: () 
   store: { factSources: () => new Map(), deleteFactsByKeys: owner.remove }, extracted: {},
 }) }));
 vi.mock('../knowledge/writeKnowledge', () => ({ writeKnowledge: owner.write }));
-vi.mock('./projectMemoryFactProjection', () => ({ publishProjectMemoryFactChanges: owner.publish }));
+vi.mock('./projectMemoryFactProjection', () => ({ publishMemoryFactChanges: owner.publish }));
 
 const now = new Date('2026-11-28T12:00:00Z');
 const destination: EntityDestination = { kind: 'bound', tenantId: '7', projectId: '41' };

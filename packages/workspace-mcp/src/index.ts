@@ -33,6 +33,7 @@ type ResolveWorkspace = (root?: string) => Workspace | Promise<Workspace>;
 export interface WorkspaceMcpTool extends McpToolEntry {
   legacyName?: string;
   available?(): Promise<boolean>;
+  approveWrite?(args: Record<string, unknown>): boolean | Promise<boolean>;
   run(args: Record<string, unknown>): Promise<unknown>;
 }
 
@@ -253,5 +254,8 @@ export function createWorkspaceMcpServer(tools: readonly WorkspaceMcpTool[], com
     },
     resolve: (entries, name) => resolveWorkspaceMcpTool(entries, compatibility, name),
     call: (entry, args) => entry.run(args),
-  }, { info: WORKSPACE_MCP_INFO, gate: {} });
+  }, {
+    info: WORKSPACE_MCP_INFO,
+    gate: { approveWrite: (tool, args) => tools.find((entry) => entry.name === tool.name)?.approveWrite?.(args) ?? false },
+  });
 }

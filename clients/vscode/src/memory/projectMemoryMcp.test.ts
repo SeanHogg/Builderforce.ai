@@ -1,4 +1,4 @@
-import { createMemoryLocalFirstStore, PROJECT_MEMORY_FACT_KIND } from "@builderforce/local-first";
+import { createMemoryLocalFirstStore, newLocalRecord, PROJECT_MEMORY_FACT_KIND, projectMemoryFactId } from "@builderforce/local-first";
 import { describe, expect, it } from "vitest";
 import { createProjectMemoryMcpTools } from "./projectMemoryMcp";
 
@@ -32,5 +32,24 @@ describe("Workspace Memory MCP", () => {
     await expect(remember.run({ projectId: 40, key: "build", content: "Private" })).rejects.toThrow("Select the requested project");
     await expect(remember.run({ projectId: 41, key: "build", content: "Private" })).rejects.toThrow("active workspace manager");
     expect(await store.read((tx) => tx.pending())).toEqual([]);
+  });
+
+  it("reads the pulled projection and hides an expired fact before receiving its tombstone", async () => {
+    const store = createMemoryLocalFirstStore();
+    await store.transact(async (tx) => {
+      for (const key of ["expired", "live"]) {
+        await tx.put(newLocalRecord({
+          id: projectMemoryFactId(destination, key), entityType: PROJECT_MEMORY_FACT_KIND, destination, deviceId: "cloud",
+          payload: {
+            kind: PROJECT_MEMORY_FACT_KIND, key, statement: "A build uses a signed artifact.",
+            ...(key === "expired" ? { expiresAt: new Date(Date.now() - 1000).toISOString() } : {}),
+          },
+        }));
+      }
+    });
+    const tools = createProjectMemoryMcpTools({ store, deviceId: "device", activeProject: () => destination, mayWrite: async () => false });
+    const get = tools.find((tool) => tool.legacyName === "memory_get")!;
+    expect(await get.run({ projectId: 41, key: "live" })).toEqual(expect.stringContaining("signed artifact"));
+    expect(await get.run({ projectId: 41, key: "expired" })).toEqual(expect.stringContaining("No memory found"));
   });
 });

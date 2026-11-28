@@ -17,6 +17,7 @@
  */
 
 import { TenantRole, hasMinRole } from '../../domain/shared/types';
+import { memoryFactDestinationKind } from '@builderforce/local-first';
 import {
   destinationKey,
   isJournalEventId,
@@ -81,6 +82,16 @@ export async function resolveSyncDestination(
   const normalised = normaliseSyncDestination(raw, auth);
   if (!normalised.ok) return { ok: false, status: 400, code: normalised.code };
   const destination = normalised.destination;
+
+  if (destination.ticketId !== undefined) {
+    const ticketId = parseSyncId(destination.ticketId);
+    if (ticketId == null || memoryFactDestinationKind(destination) !== 'ticket') {
+      return { ok: false, status: 400, code: 'destination_ticket_invalid' };
+    }
+    if (!mayBindSyncDestination(auth, options.purpose) || !await stores.references.ticketMemoryAccessible?.(auth, ticketId)) {
+      return { ok: false, status: 403, code: 'destination_ticket_forbidden' };
+    }
+  }
 
   let projectPending = false;
   if (destination.projectId !== undefined) {
