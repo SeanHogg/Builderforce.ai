@@ -44,7 +44,7 @@ vi.mock("vscode", () => ({
   ConfigurationTarget: { Global: 1 },
 }));
 
-import { bindPlatformPolicy, platformCapabilityFor, platformInferenceMode, platformPolicy, platformRequestRefusalFor } from "./platformPolicy";
+import { allowPlatformSocket, bindPlatformPolicy, platformCapabilityFor, platformInferenceMode, platformPolicy, platformRequestAccount, platformRequestRefusalFor } from "./platformPolicy";
 import { inferenceModeState, setInferenceMode } from "../models/inferenceModeSetting";
 
 const SECRET = "builderforce.apiKey";
@@ -215,5 +215,32 @@ describe("platform request classification (the shared route table)", () => {
 
   it("leaves a non-platform origin unclassified", () => {
     expect(platformCapabilityFor("http://127.0.0.1:11434/v1/chat/completions", { method: "POST" })).toBeNull();
+  });
+
+  it("classifies mounted APIs on both the editor default and custom gateways", () => {
+    expect(platformCapabilityFor("https://builderforce.ai/gateway/api/sync/v1/push", { method: "POST" })).toBe("synchronize");
+    host.explicit.baseUrl = "https://api.corp.example/proxy/bf/";
+    try {
+      expect(platformCapabilityFor(new Request("https://api.corp.example/proxy/bf/api/brain/stream", { method: "POST" }))).toBe("gateway-inference");
+      expect(platformCapabilityFor("https://corp.example/api/brain/chats")).toBe("connected-feature");
+      expect(platformCapabilityFor("https://api.corp.example/proxy/bf-extra/api/brain/stream")).toBe("connected-feature");
+    } finally {
+      delete host.explicit.baseUrl;
+    }
+  });
+
+  it("accounts for meeting socket refusals without recording the join token", () => {
+    const snapshot = platformPolicy().snapshot();
+    const before = platformRequestAccount();
+    platformPolicy().set({ connectedFeatures: false });
+    try {
+      expect(allowPlatformSocket("wss://builderforce.ai/gateway/api/meetings/rooms/r/ws?token=secret")).toBe(false);
+      const after = platformRequestAccount();
+      expect(after.blocked).toBe(before.blocked + 1);
+      expect(after.attempted).toBe(before.attempted);
+      expect(after.recent.at(-1)?.url).toBe("https://builderforce.ai/gateway/api/meetings/rooms/r/ws");
+    } finally {
+      platformPolicy().set(snapshot);
+    }
   });
 });

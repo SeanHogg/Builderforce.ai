@@ -1,3 +1,4 @@
+import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -39,7 +40,18 @@ describe("project-context initialisation", () => {
     }
   });
 
-  it("regression: a file missing under .builderforce is read from legacy .builderForceAgents and copied forward", async () => {
+  // On a case-insensitive FS the two dir names are the same folder, so the fallback cannot be exercised.
+  const caseInsensitiveFs = (() => {
+    const probe = fsSync.mkdtempSync(path.join(os.tmpdir(), "cc-case-"));
+    try {
+      fsSync.mkdirSync(path.join(probe, "Ab"));
+      return fsSync.existsSync(path.join(probe, "aB"));
+    } finally {
+      fsSync.rmSync(probe, { recursive: true, force: true });
+    }
+  })();
+
+  it.skipIf(caseInsensitiveFs)("regression: a file missing under .builderforce is read from legacy .builderForceAgents and copied forward", async () => {
     const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "cc-test-"));
     try {
       await fs.mkdir(path.join(tmp, LEGACY_PROJECT_DIR), { recursive: true });

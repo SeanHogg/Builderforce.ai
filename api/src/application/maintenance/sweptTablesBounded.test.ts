@@ -49,6 +49,7 @@ describe('bounded telemetry retention entries', () => {
   it('deletes through a bounded ctid statement on the right table', () => {
     for (const table of [...BOUNDED_TELEMETRY_TABLES, ...EXPIRED_CREDENTIAL_TABLES]) {
       const q = toSQL(table.purge(realDb, CUTOFF));
+      q.sql = q.sql.replace(/\s+/g, ' ');
       expect(q.sql, table.relation).toMatch(new RegExp(`^delete from "${table.relation}" where ctid = any\\(array\\(select ctid from "${table.relation}" where .* limit \\$\\d+\\)\\)$`));
     }
   });

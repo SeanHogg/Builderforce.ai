@@ -50,7 +50,7 @@ import {
 } from '../../application/runtime/cloudAgentEngine';
 import { resolveDefaultCloudAgentRef, UNATTRIBUTED_RUN_MESSAGE } from '../../application/runtime/defaultCloudAgent';
 import {
-  dispatchCloudRunForTask, startDispatchedExecution, storedPayloadOf,
+  cloudStartRefusalOf, dispatchCloudRunForTask, startDispatchedExecution, storedPayloadOf,
   type ExecutionTaskRow, type SubmittedExecution,
 } from '../../application/runtime/dispatchCloudRun';
 import { getDispatchTargets, dispatchToAgentHost, type DispatchMessage } from '../../application/runtime/hostDelivery';
@@ -253,6 +253,9 @@ async function dispatchAndQueue(
   );
   const refusal = admissionRefusalOf(result); // the choke point's typed refusal -> 409 / 429
   if (refusal) return admissionRefusalToResponse(c, refusal);
+  const cloudRefusal = cloudStartRefusalOf(result);
+  if (cloudRefusal) return c.json({ executionId: execution.id, error: cloudRefusal.message, reason: cloudRefusal.reason },
+    cloudRefusal.reason === 'ticket_branch_unavailable' ? 409 : 402);
   return c.json(extra && result && typeof result === 'object' ? { ...(result as object), ...extra } : result, 201);
 }
 
@@ -1169,7 +1172,8 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
     }
     // Admission (a live run / the concurrent cap) -> 409 / 429; a billing entitlement a person cannot click past -> 402, as Run now answers it.
     if (followUp.kind === 'refused' && followUp.admission) return admissionRefusalToResponse(c, followUp.admission);
-    if (followUp.kind === 'refused') return c.json({ error: followUp.message, reason: followUp.reason }, 402);
+    if (followUp.kind === 'refused') return c.json({ error: followUp.message, reason: followUp.reason },
+      followUp.reason === 'ticket_branch_unavailable' ? 409 : 402);
     return c.json({ ok: true, rerun: { executionId: followUp.executionId, dispatch: followUp.dispatch } });
   });
 

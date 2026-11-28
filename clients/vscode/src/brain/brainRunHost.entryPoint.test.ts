@@ -45,6 +45,30 @@ describe("the VS Code host labels its runs", () => {
     expect(seen.requests[0]).toMatchObject({ entryPoint: "vscode" });
   });
 
+  it("uses the host execution ID for model calls and durable steps", async () => {
+    const runId = "host-run:7103:fixed";
+    const gateway = fakeGateway([{ text: "Hi." }]);
+    const stream = vi.fn(gateway.stream);
+    const persistence = transientRunPersistence();
+    const sendMessages = vi.spyOn(persistence, "sendMessages");
+    const host = createBrainRunHost({
+      tools: async () => [],
+      workspaceRoot: () => "/workspace",
+      stream: async () => stream,
+      persistence,
+      evermind: () => undefined,
+      labels: { blockedByPolicy: (reason) => `blocked: ${reason}` },
+    });
+
+    await host.start({ chatId: 7103, systemPrompt: "You are the IDE agent.", userTurn: "hello", autoApprove: true, evermind: false }, runId);
+
+    expect(seen.requests[0]?.runId).toBe(runId);
+    const steps = sendMessages.mock.calls.flatMap(([, rows]) => rows.flatMap((row) => row.role === "tool" && row.metadata ? [JSON.parse(row.metadata)] : []));
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps.every((step) => step.runId === runId)).toBe(true);
+    expect(stream.mock.calls[0]?.[0].metadata?.guestTurnId).toBe(runId);
+  });
+
   it("advertises canonical Platform names while dispatching by the original catalog name", async () => {
     const name = "builtin_projects_list";
     const wireName = "platform__projects_list";

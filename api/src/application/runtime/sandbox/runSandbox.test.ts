@@ -90,6 +90,10 @@ describe('createContainerSandbox', () => {
 });
 
 describe('openRunSandbox', () => {
+  it('preserves a typed repository-size refusal from the container', async () => {
+    const body = { ok: false, error: 'repository exceeds the sandbox ceiling', code: 'repo_too_large' };
+    await expect(openRunSandbox({ fetch: async () => Response.json(body, { status: 502 }) }, SPEC)).resolves.toEqual(body);
+  });
   it('posts the spec and reports the verdict, never throwing', async () => {
     const ok = target({ '/sandbox/open': [[200, { ok: true }]] });
     await expect(openRunSandbox(ok.target, SPEC)).resolves.toEqual({ ok: true });

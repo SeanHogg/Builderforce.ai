@@ -1,4 +1,5 @@
 import path from "node:path";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { resolveSafeBaseDir } from "./path-safety.js";
 
 export function isWindowsDrivePath(value: string): boolean {
@@ -6,7 +7,7 @@ export function isWindowsDrivePath(value: string): boolean {
 }
 
 export function normalizeArchiveEntryPath(raw: string): string {
-  return raw.replaceAll("\\", "/");
+  return toPosixPath(raw);
 }
 
 export function validateArchiveEntryPath(

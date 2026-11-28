@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { isSupportedNodeVersion } from "../infra/runtime-guard.js";
 
 const VERSION_MANAGER_MARKERS = [
@@ -27,7 +28,7 @@ function isNodeExecPath(execPath: string, platform: NodeJS.Platform): boolean {
 
 function normalizeForCompare(input: string, platform: NodeJS.Platform): string {
   const pathModule = getPathModule(platform);
-  const normalized = pathModule.normalize(input).replaceAll("\\", "/");
+  const normalized = toPosixPath(pathModule.normalize(input));
   if (platform === "win32") {
     return normalized.toLowerCase();
   }

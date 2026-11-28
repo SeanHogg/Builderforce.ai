@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { resolveLaunchAgentPlistPath } from "./launchd.js";
 import {
   isSystemNodePath,
@@ -240,7 +241,7 @@ function getPathModule(platform: NodeJS.Platform) {
 
 function normalizePathEntry(entry: string, platform: NodeJS.Platform): string {
   const pathModule = getPathModule(platform);
-  const normalized = pathModule.normalize(entry).replaceAll("\\", "/");
+  const normalized = toPosixPath(pathModule.normalize(entry));
   if (platform === "win32") {
     return normalized.toLowerCase();
   }

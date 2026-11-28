@@ -34,7 +34,9 @@ export function platformCapabilityAllows(capability: PlatformCapability): boolea
   return policy.allows(capability);
 }
 const requests: PlatformRequestRecord[] = [];
+const totals = { attempted: 0, blocked: 0 };
 const nativeFetch = globalThis.fetch.bind(globalThis);
+const defaultGateway = new URL(EDITOR_GATEWAY_BASE);
 let restoreFetch: (() => void) | undefined;
 
 export function platformPolicy() {
@@ -42,11 +44,7 @@ export function platformPolicy() {
 }
 
 export function platformRequestAccount(): { attempted: number; blocked: number; recent: readonly PlatformRequestRecord[] } {
-  return {
-    attempted: requests.filter((record) => record.outcome === "attempted").length,
-    blocked: requests.filter((record) => record.outcome === "blocked").length,
-    recent: [...requests],
-  };
+  return { ...totals, recent: [...requests] };
 }
 
 /** Resolve the same origins and gateway mount the editor's transports use. */
@@ -57,7 +55,6 @@ function platformPath(input: string | URL | Request): string | null {
   const base = resolvePlatformBaseUrl(config.get<string>("baseUrl"), EDITOR_GATEWAY_BASE);
   const gateway = platformHttpUrl(base);
   const web = platformHttpUrl(resolvePlatformBaseUrl(config.get<string>("webUrl"), derivePlatformWebBase(base)));
-  const defaultGateway = new URL(EDITOR_GATEWAY_BASE);
   const origins = new Set<string>(BUILDERFORCE_PLATFORM_ORIGINS);
   if (gateway) origins.add(gateway.origin);
   if (web) origins.add(web.origin);
@@ -83,9 +80,25 @@ export function platformRequestRefusalFor(input: string | URL | Request, init?: 
 }
 
 const recordRequest = (record: PlatformRequestRecord): void => {
-  requests.push(record);
+  totals[record.outcome]++;
+  const url = platformHttpUrl(record.url);
+  requests.push({ ...record, url: url ? `${url.origin}${url.pathname}` : "" });
   if (requests.length > 1_000) requests.splice(0, requests.length - 1_000);
 };
+
+/** Account for a platform signalling socket at the host-to-webview handoff. */
+export function allowPlatformSocket(input: string): boolean {
+  const capability = platformCapabilityFor(input);
+  if (!capability) return false;
+  const refused = platformRequestRefusalFor(input);
+  recordRequest({
+    capability: refused ?? capability,
+    url: input,
+    outcome: refused ? "blocked" : "attempted",
+    at: new Date().toISOString(),
+  });
+  return !refused;
+}
 
 /** An explicit capability call (`platformFetch(…, 'synchronize')`): that capability, strictly. */
 const guarded = createGuardedPlatformFetch({

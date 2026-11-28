@@ -82,3 +82,25 @@ This package is the **local-dev mirror**: `npm run explore` runs the same
 exploration on your machine (set `BF_AGENT_TOKEN`, or operator
 `BF_QA_EMAIL`/`BF_QA_PASSWORD`, in `.env`). Keep its capture logic in sync with
 `api/qa-container/server.mjs`.
+
+## Cloud Agents live acceptance
+
+Run `pnpm qa:cloud-agents` from this directory against a dedicated deployed
+workspace. From `api/`, run `pnpm qa:cloud-agents:live`. The API's
+`pnpm qa:cloud-agents` command runs the offline regressions.
+
+Set `BF_API_URL` explicitly and authenticate with `BF_AGENT_TOKEN` or the
+dedicated QA user settings above. Point `BF_CLOUD_QA_REPO_PROJECT_ID` to a QA
+project linked to the disposable `BF_CLOUD_QA_GITHUB_REPO` (GitHub `owner/repo`).
+Use a project with previews, unattended automation and auto-merge disabled.
+Point `BF_CLOUD_QA_NO_REPO_PROJECT_ID` to a separate project without a repo
+and set `BF_CLOUD_QA_AGENT_REF` to a named agent configured for the container
+runtime. Supply `BF_CLOUD_QA_GITHUB_TOKEN` scoped to the fixture repository
+with permission to close fixture pull requests and delete fixture branches.
+
+The spec submits new tickets and verifies first-tick timing, clone branch,
+attributed edits, live and late steering, terminal outcomes, usage parity
+and sandbox disposal after completion and cancellation. It deletes fixture
+tasks and closes PRs and deletes branches pinned to those tasks. Use the test
+report to record the deployment revision and execution IDs for three consecutive
+passing runs. The separate deployed isolation checklist is in Make's PRD 09.

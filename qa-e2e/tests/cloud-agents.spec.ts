@@ -167,10 +167,8 @@ for (const variant of ['steer', 'no-repository', 'cancel'] as const) {
       }
       if (repo) {
         const prefix = `builderforce/task-${task.id}`;
-        const refs = await (await github(`/git/matching-refs/heads/${prefix}`)).json() as Array<{ ref: string }>;
-        for (const { ref } of refs) {
-          const branch = ref.replace(/^refs\/heads\//, '');
-          if (branch !== prefix && !new RegExp(`^${prefix}-[0-9]+$`).test(branch)) continue;
+        const { gitBranch: branch } = await request<{ gitBranch: string | null }>(`/api/tasks/${task.id}`);
+        if (branch === prefix || (branch && new RegExp(`^${prefix}-[0-9]+$`).test(branch))) {
           const owner = repo.split('/')[0];
           const prs = await (await github(`/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`)).json() as Array<{ number: number }>;
           for (const { number } of prs) await github(`/pulls/${number}`, 'PATCH', { state: 'closed' });

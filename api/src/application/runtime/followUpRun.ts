@@ -26,7 +26,7 @@ import { buildFollowUpPayload } from './cloudDispatch';
 import { evaluateExecutionApprovalGate } from './executionApprovalGate';
 import { checkTenantTokenGate } from '../llm/tenantTokenAvailability';
 import { enforceCloudRunCap, type CloudRunCapResult } from './cloudRunLedger';
-import { startDispatchedExecution, type ExecutionTaskRow, type SubmittedExecution } from './dispatchCloudRun';
+import { cloudStartRefusalOf, startDispatchedExecution, type ExecutionTaskRow, type SubmittedExecution } from './dispatchCloudRun';
 import { admissionRefusalOf, preAdmitRun, type AdmissionRefusal } from './dispatchAdmission';
 import { enqueueExecutionMessage } from './executionSteering';
 import { recordPrdDirective } from './cloudAgent/prd';
@@ -157,5 +157,7 @@ export async function startFollowUpRun(
   );
   const lostAdmission = admissionRefusalOf(dispatch);
   if (lostAdmission) return refusedByAdmission(lostAdmission);
+  const refusal = cloudStartRefusalOf(dispatch);
+  if (refusal) return { kind: 'refused', ...refusal };
   return { kind: 'started', executionId: execution.id, dispatch };
 }

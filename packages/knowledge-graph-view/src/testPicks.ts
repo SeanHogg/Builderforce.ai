@@ -58,8 +58,7 @@ export function openAct({ fireEvent }: PickDeps): HTMLElement {
     const hasAct = () => document.querySelector('[data-testid="kg-drawer"] [role="tabpanel"][aria-labelledby="kg-drawer-tab-act"]') !== null;
     if (!hasAct()) {
         const actTab = document.querySelector<HTMLElement>('[data-testid="kg-drawer"] [role="tab"][data-tab="act"]');
-        const opener = actTab ?? document.querySelector<HTMLElement>('[data-testid="kg-panels-button"]');
-        if (opener) fireEvent.click(opener);
+        if (actTab) fireEvent.click(actTab);
     }
     const drawer = document.querySelector<HTMLElement>('[data-testid="kg-drawer"]');
     if (!drawer) throw new Error('the drawer did not open');

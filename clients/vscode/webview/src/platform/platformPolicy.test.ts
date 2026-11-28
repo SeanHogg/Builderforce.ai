@@ -66,6 +66,21 @@ async function install(): Promise<void> {
 describe('webview platform gate', { timeout: 20_000 }, () => {
   const HYBRID = { gatewayInference: true, connectedFeatures: true, synchronize: false };
 
+  it('applies the shared policy beneath a custom mount and preserves an allowed Request', async () => {
+    await install();
+    const baseUrl = 'https://corp.example/proxy/bf';
+    fromHost({ type: 'platform.policy', inferenceMode: 'local-only', baseUrl });
+    const request = new Request(`${baseUrl}/api/brain/stream`, {
+      method: 'POST', body: 'message', headers: { 'content-type': 'text/plain' },
+    });
+    await expectDenied(fetch(request), 'gateway-inference');
+    expect(() => new WebSocket('wss://corp.example/proxy/bf/api/meetings/rooms/room/ws')).toThrow();
+    expect(nativeFetch).not.toHaveBeenCalled();
+    fromHost({ type: 'platform.policy', inferenceMode: 'hybrid', platformPolicy: HYBRID, baseUrl });
+    await fetch(request);
+    expect(nativeFetch).toHaveBeenCalledWith(request, { redirect: 'error' });
+  });
+
   it('before the host names a mode (Local only): refuses inference and content, lets ordinary data through', async () => {
     await install();
 

@@ -7,7 +7,7 @@
  * Regenerate with `node scripts/gen-container-shared.mjs` (from `api/`).
  * `--check` fails the build when the source no longer matches the hash below.
  *
- * @source-sha256 15df3a1baa71f1bfb89adc38e1c21db0731b44aa502bf217f17bf5230079835e
+ * @source-sha256 5aef26c810ea5dc90908e49eaa095e830789f0b17500ca45a02d4bf5f73b5cf4
  */
 import { LIST_MAX_FILES, LIST_RETURN_MAX } from './toolOutputPolicy.mjs';
 // ── code/src/walk/glob.ts ──
@@ -132,6 +132,21 @@ function filterByGlobInScope(paths, pattern, scopeDir) {
 /** THE separator rule: back-slashes become forward slashes and nothing else changes (no trim, no `..`, no case). */
 function toPosixPath(p) {
     return p.split("\\").join("/");
+}
+/** Drop any leading `./` (or `.//`) segments: `./a`, `././a` and `a` are one path. The caller has already settled the separators ({@link toPosixPath}). */
+function stripLeadingDotSlash(p) {
+    return p.replace(/^(?:\.\/+)+/, "");
+}
+/**
+ * A model- or user-supplied repo path as one comparable key: trimmed, forward slashes ({@link toPosixPath}), no
+ * leading `./`. ONE definition for every gate that matches paths a run read, wrote or was asked about.
+ */
+function normalizeRelPath(value) {
+    return stripLeadingDotSlash(toPosixPath(value.trim()));
+}
+/** {@link normalizeRelPath} for a directory-or-file key: the trailing `/` is dropped too (`src/` and `src` are one key). */
+function normalizeRelPathKey(value) {
+    return normalizeRelPath(value).replace(/\/+$/, "");
 }
 /**
  * Normalize a `path` scope argument (the `search_code` / `list_files` subdirectory

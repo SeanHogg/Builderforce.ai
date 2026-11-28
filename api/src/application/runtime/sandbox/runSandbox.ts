@@ -241,7 +241,8 @@ export async function openRunSandbox(target: SandboxTarget, spec: SandboxOpenSpe
       body: JSON.stringify(spec),
     });
     const text = await res.text().catch(() => '');
-    const body = await Promise.resolve(text).then((value) => JSON.parse(value)).catch(() => null) as { ok?: boolean; error?: string; code?: string } | null;
+    let body: { ok?: boolean; error?: string; code?: string } | null = null;
+    try { body = JSON.parse(text); } catch { /* A platform error can have a plain-text body. */ }
     if (res.ok && body?.ok) return { ok: true };
     // `capacity` is set only for the pool-is-full shapes (`sandboxCapacity`); anything else keeps today's no-shell fallback.
     return {

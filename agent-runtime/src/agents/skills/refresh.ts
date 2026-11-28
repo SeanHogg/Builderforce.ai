@@ -1,5 +1,6 @@
 import os from "node:os";
 import path from "node:path";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import chokidar, { type FSWatcher } from "chokidar";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";
@@ -81,7 +82,7 @@ function resolveWatchPaths(workspaceDir: string, config?: BuilderForceAgentsConf
 function toWatchGlobRoot(raw: string): string {
   // Chokidar treats globs as POSIX-ish patterns. Normalize Windows separators
   // so `*` works consistently across platforms.
-  return normalizeBaseUrl(raw.replaceAll("\\", "/"));
+  return normalizeBaseUrl(toPosixPath(raw));
 }
 
 function resolveWatchTargets(workspaceDir: string, config?: BuilderForceAgentsConfig): string[] {

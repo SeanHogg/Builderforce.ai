@@ -86,3 +86,11 @@ describe('RunSandboxHost.prepare under a full pool', () => {
     expect(h.record.mock.calls[0]![1]).toMatchObject({ result: expect.stringContaining('could not open (clone failed: auth)') });
   });
 });
+
+it('refuses an oversized repository instead of falling back to git API edits', async () => {
+  h.open.mockResolvedValue({ ok: false, code: 'repo_too_large', error: 'Repository exceeds the clone ceiling.' });
+  await expect(host().prepare(run, 'durable')).resolves.toEqual({
+    refused: { code: 'repo_too_large', error: 'Repository exceeds the clone ceiling.' },
+  });
+  expect(h.record.mock.calls[0]![1]).toMatchObject({ detail: { opened: false, reason: 'repo_too_large' } });
+});

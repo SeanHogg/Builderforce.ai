@@ -26,7 +26,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 /** Read back every span the service appended to today's JSONL audit file. */
 async function readSpans(): Promise<WorkflowSpan[]> {
   const date = new Date().toISOString().slice(0, 10);
-  const file = path.join(projectRoot, ".builderForceAgents", "telemetry", `${date}.jsonl`);
+  const file = path.join(projectRoot, ".builderforce", "telemetry", `${date}.jsonl`);
   const text = await fs.readFile(file, "utf8");
   return text
     .split("\n")

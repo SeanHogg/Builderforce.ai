@@ -395,16 +395,16 @@ See the current [acceptance record](#prd-50--one-pipeline-validation-and-diagnos
 |---|---|---|---|---|
 | MK-09-D2 | P0 | Start-timeout for the dispatch → `CloudRunnerDO` drop between "recorded" and "first tick" (PRD 09 §4 GAP-D2, §5 step 2). | The separate timeout is implemented. The failure write rechecks the first-tick and heartbeat conditions under the database update. The deployed timing remains to be measured. | verification |
 | MK-09-W5 | P1 | Empty-diff finalize marks the execution `no_changes` and skips the PR (PRD 09 §4 GAP-W5, §5 step 6). | The dispatch-guard and no-changes lifecycle suites passed locally on 2026-11-28. | done locally |
-| MK-09-W6 | P1 | Surface mergeability on the execution when a PR is opened or updated (PRD 09 §4 GAP-W6). | The execution records whether the PR merges cleanly against its base. Nothing in `api/src/application/runtime` reads mergeability today. | code |
+| MK-09-W6 | P1 | Surface mergeability on the execution when a PR is opened or updated (PRD 09 §4 GAP-W6). | Cloud finalization records the provider verdict on the execution. The recorded PR update path and GitHub PR webhooks refresh it. | code |
 | MK-09-W7 | P1 | A rejected provider credential during PR creation produces `provider_auth_failed` and a reconnect prompt (PRD 09 §4 GAP-W7). | The GitHub classifier maps 401/403. The finalization regression verifies the typed timeline reason and the reconnect prompt. | done locally |
-| MK-09-W9 | P2 | Repo-size ceiling checked before the clone (PRD 09 §4 GAP-W9, decision W9). | `api/container/sandboxGit.mjs` refuses an over-ceiling repo with a typed error before cloning full history. | code |
-| MK-09-W10 | P1 | `builderforce/task-<taskId>` collision handling (PRD 09 §4 GAP-W10). | A human-created branch of that name is detected and suffixed, or refused with a clear message. | code |
+| MK-09-W9 | P2 | Repo-size ceiling checked before the clone (PRD 09 §4 GAP-W9, decision W9). | The Worker passes GitHub repository size to the sandbox before the full-history fetch. An over-ceiling repo ends the cloud run with `repo_too_large`. | code |
+| MK-09-W10 | P1 | `builderforce/task-<taskId>` collision handling (PRD 09 §4 GAP-W10). | The cloud dispatcher claims and pins the GitHub branch before the run starts. Occupied default names get a suffix or a typed refusal. | code |
 | MK-09-W12 | P2 | Assert the sandbox workspace lives outside the checkout (PRD 09 §4 GAP-W12). | The existing pre-clone guard rejects a workspace under a real parent checkout in the local regression. | done locally |
 | MK-09-D4 | P1 | A completed no-repository run records `pr_skipped: no_repository` (PRD 09 §4 GAP-D4, decision D4). | The cloud finalization regression verifies the typed reason, no attempted PR open and a successful empty-run result. | done locally |
-| MK-09-E6 | P1 | Pre-flight model-entitlement check (PRD 09 §4 GAP-E6). | Dispatch refuses an unentitled model before the run starts. `ENTITLEMENT_REFUSALS` has no model entitlement today. | code |
-| MK-09-B1 | P0 | Cumulative per-cloud-agent budget ceiling (PRD 09 §4 GAP-B1). | A cloud agent stops being dispatched when its own ceiling is spent, independent of the tenant plan and the per-run cap. | code |
+| MK-09-E6 | P1 | Pre-flight model-entitlement check (PRD 09 §4 GAP-E6). | Cloud startup checks the effective model, including the assigned agent model and host-to-cloud fallback, before starting the runner. | code |
+| MK-09-B1 | P0 | Cumulative per-cloud-agent budget ceiling (PRD 09 §4 GAP-B1). | Cloud startup checks cumulative usage for the resolved agent against the per-agent ceiling, independently of tenant and per-run limits. | code |
 | MK-09-G1 | P0 | Verify the isolation boundary in a deployed sandbox (PRD 09 §4 GAP-G1, decision E2). | The isolation model and checklist are documented below. Capture the deployed check results and enable `SANDBOX_EGRESS_ENFORCE` after they pass. | operator |
-| MK-09-V1 | P0 | §5 golden-path E2E under `qa-e2e/`, and `pnpm qa:cloud-agents` green three times (PRD 09 §3–§5 GAP-V1). | Scripted throwaway ticket, dispatch, clone, file change, mid-run steer, PR or `no_changes`, telemetry reconstructable, teardown. **Operator** — needs a live sandbox. No cloud-agent spec exists under `qa-e2e/tests`. | operator |
+| MK-09-V1 | P0 | §5 golden-path E2E under `qa-e2e/`, and `pnpm qa:cloud-agents` green three times (PRD 09 §3–§5 GAP-V1). | Scripted throwaway ticket, dispatch, clone, file change, mid-run steer, PR or `no_changes`, telemetry reconstructable, teardown. The dedicated Playwright spec is in `qa-e2e/tests/cloud-agents.spec.ts`. Three consecutive passes against a deployed fixture are pending. | operator |
 | MK-23-DOCS | P1 | A PRD-only implementation run opens no PR; completion evidence distinguishes source, test, config, migration and documentation (PRD 23 §5.3, §8). | The same evidence policy guides early drafts and cloud finalization. Tickets classified as documentation still open a PR. | done locally |
 | MK-23-RECON | P1 | Reconciliation creates work, not labels (PRD 23 §5.4). | A shared infrastructure failure opens one incident and groups the affected PRs. `queue_infrastructure` / `quarantine_investigate` are not the end state. | code |
 | MK-23-CRED | P1 | Credential and rate-limit recovery (PRD 23 §5.5). | HTTP 401/403 opens or updates one credential incident and enters the existing cooldown. The breaker exposes `blocked_reason`, `next_retry_at` and the operator action. | code |
@@ -494,8 +494,7 @@ Each cell must produce a green run AND a reconstructable telemetry trail on the 
 20. **GAP-G1 (P0)** — The isolation model (non-root container, egress allowlist, credentials in the Worker) must be documented as the operator-facing boundary and red-teamed. *Acceptance:* a documented isolation model plus a red-team checklist run against a deployed sandbox.
     **Remaining:** Capture the deployed acceptance evidence below before enabling enforcement on the production service.
 21. **GAP-V1 (P0)** — `pnpm qa:cloud-agents` (in `api/`) runs the offline suite; the §5 golden path is OPEN.
-    **Remaining (verified 2026-11-17):**
-    - No cloud-agent spec under `qa-e2e/tests`.
+    The dedicated live spec covers repository-backed runs, no-repository runs, and cancellation. See `qa-e2e/README.md` for fixtures and commands. Three consecutive deployed passes remain open.
 
 ### Operator acceptance for sandbox isolation (G1)
 

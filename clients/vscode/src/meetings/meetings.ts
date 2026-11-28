@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import * as bfApi from "../bfApi";
 import { getBaseUrl, getWebBaseUrl, SECRET_KEY } from "../gateway/gateway";
-import { platformRequestRefusalFor } from "../platform/platformPolicy";
+import { allowPlatformSocket } from "../platform/platformPolicy";
 
 /**
  * Meetings surface for the editor: a tree of upcoming/live meetings fed by the
@@ -93,13 +93,9 @@ export async function joinMeetingNative(ctx: vscode.ExtensionContext, item: Meet
   const panel = vscode.window.createWebviewPanel("builderforceMeeting", `📹 ${title}`, vscode.ViewColumn.Active, {
     enableScripts: true, retainContextWhenHidden: true,
   });
-  let respondingToConnect = false;
   panel.webview.onDidReceiveMessage((msg) => {
     if (msg?.type === "connect") {
-      if (respondingToConnect) return;
-      respondingToConnect = true;
-      const refusal = platformRequestRefusalFor(wsUrl);
-      void panel.webview.postMessage({ type: "connection", url: refusal ? null : wsUrl });
+      void panel.webview.postMessage({ type: "connection", url: allowPlatformSocket(wsUrl) ? wsUrl : null });
     } else if (msg?.type === "leave") {
       // Best-effort presence leave (mirrors the web MeetingRoom).
       void fetch(`${getBaseUrl()}/api/meetings/${encodeURIComponent(id)}/leave`, {

@@ -395,6 +395,11 @@
         "icon": "$(folder)"
       },
       {
+        "command": "builderforce.diagnostics.networkAccount",
+        "title": "%command.networkAccount%",
+        "category": "BuilderForce"
+      },
+      {
         "command": "builderforce.createProject",
         "title": "%command.createProject%",
         "icon": "$(new-folder)"
@@ -1475,7 +1480,7 @@
     }
   },
   "scripts": {
-    "postinstall": "node ../../scripts/ensure-linked-deps.mjs",
+    "postinstall": "node ../../scripts/ensure-linked-deps.mjs . ../../packages/code",
     "vscode:prepublish": "node scripts/prepublish.mjs",
     "compile": "node scripts/prepublish.mjs compile",
     "build:webview": "node scripts/prepublish.mjs webview",

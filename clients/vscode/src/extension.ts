@@ -54,7 +54,7 @@ import { SELECTED_TENANT_KEY, getSelectedProject, initProjectState, onProjectCha
 import { clearLastSeen } from "./knowledge/knowledgeLastSeen";
 import { getProjectNames, invalidateProjectNames } from "./project/projectNames";
 import { newAiProject } from "./projects/newAiProject";
-import { createProjectInteractive } from "./projects/createProjectInteractive";
+import { createLocalProjectInteractive, createProjectInteractive } from "./projects/createProjectInteractive";
 import { handlePlanLimit } from "./projects/planLimit";
 import { ProjectsTreeProvider } from "./project/projectsTree";
 import { SessionsTreeProvider, chatOfSessionNode, type SessionTreeNode } from "./sessions/sessionsTree";
@@ -95,7 +95,8 @@ import { renderWebviewHtml } from "./panels/webviewShared";
 import { VisualizationPanel } from "./panels/visualizationPanel";
 import { registerKnowledgeCommands } from "./knowledge/knowledgeCommands";
 import { shutdownKnowledge } from "./knowledge/folderKnowledge";
-import { bindPlatformPolicy, platformPolicy, platformPolicyResolved, withPlatformAuthentication, outboxSendPermission as platformOutboxSendPermission } from "./platform/platformPolicy";
+import { bindPlatformPolicy, platformPolicy, platformPolicyResolved, platformRequestAccount, withPlatformAuthentication, outboxSendPermission as platformOutboxSendPermission } from "./platform/platformPolicy";
+import { platformHealth } from "./bfApi/platformHealth";
 import { runNetworkDenialSelfCheck } from "./platform/networkDenialSelfCheck";
 import { trackOfflineSession } from "./telemetry/offlineSession";
 import { localBrainApplication } from "./localFirst/localFirstStore";
@@ -471,6 +472,11 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     auditExecution,
     diagnostics,
     vscode.commands.registerCommand("builderforce.refreshDiagnostics", () => diagnostics?.refresh()),
+    vscode.commands.registerCommand("builderforce.diagnostics.networkAccount", () => {
+      const account = platformRequestAccount();
+      void vscode.window.showInformationMessage(vscode.l10n.t("Platform requests: {0} attempted, {1} blocked.", account.attempted, account.blocked));
+      return account;
+    }),
     vscode.commands.registerCommand("builderforce.runDiagnostic", (row) => diagnostics?.run(row)),
     vscode.commands.registerCommand("builderforce.openDiagnosticReport", (row) => diagnostics?.openReport(row)),
   );
@@ -978,7 +984,11 @@ async function selectProjectById(
 /** Create a project in the current workspace and select it (the onboarding step a
  *  user needs before they can manage tasks). The shared flow is `createProjectInteractive`. */
 async function createProject(context: vscode.ExtensionContext): Promise<void> {
-  if (!(await ensureSignedIn(context))) return;
+  await platformPolicyResolved();
+  if (!(await context.secrets.get(SECRET_KEY)) || !platformPolicy().allows("connected-feature") || platformHealth.state() === "unreachable") {
+    await createLocalProjectInteractive(context);
+    return;
+  }
   await createProjectInteractive(context);
 }
 

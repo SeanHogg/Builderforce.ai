@@ -14,6 +14,7 @@ import { openWorkspace } from "../workspace/openWorkspace";
 import { boundChatOf, type LocalWorkNode } from "./localWorkModel";
 import { LocalWorkTreeProvider, ticketStatusText } from "./localWorkTreeProvider";
 import { messageOf } from "../shared/messageOf";
+import { promptForProjectName } from "../projects/createProjectInteractive";
 
 export const LOCAL_WORK_VIEW = "builderforce.localWork";
 const CREATE_TICKET = "builderforce.localWork.createTicket";
@@ -41,12 +42,8 @@ export function registerLocalWork(context: vscode.ExtensionContext): void {
     if (node?.kind === "project") return node.id;
     const projects = await repo.listProjects();
     if (projects.length === 0) {
-      const name = await vscode.window.showInputBox({
-        title: vscode.l10n.t("Create a local project"),
-        prompt: vscode.l10n.t("A ticket lives in a project. Name the first one."),
-        validateInput: (value) => (value.trim() ? undefined : vscode.l10n.t("A name is required")),
-      });
-      return name?.trim() ? (await repo.createProject({ name })).id : undefined;
+      const name = await promptForProjectName(vscode.l10n.t("Create a local project"));
+      return name ? (await repo.createProject({ name })).id : undefined;
     }
     if (projects.length === 1) return projects[0]!.id;
     const picked = await vscode.window.showQuickPick(

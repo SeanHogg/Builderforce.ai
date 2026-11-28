@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { resolveConfigPath, resolveGatewayLockDir, resolveStateDir } from "../config/paths.js";
 import { isPidAlive } from "../shared/pid-alive.js";
 
@@ -44,7 +45,7 @@ export class GatewayLockError extends Error {
 type LockOwnerStatus = "alive" | "dead" | "unknown";
 
 function normalizeProcArg(arg: string): string {
-  return arg.replaceAll("\\", "/").toLowerCase();
+  return toPosixPath(arg).toLowerCase();
 }
 
 function parseProcCmdline(raw: string): string[] {

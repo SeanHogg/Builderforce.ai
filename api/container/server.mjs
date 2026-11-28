@@ -310,7 +310,7 @@ function servePreview(path, body) {
 
 /** Post a timeline event for a local service; a missed event never affects the run. */
 function localServiceEvent(spec, toolName, detail, result) {
-  op(spec, { op: 'event', args: { toolName, category: 'tool', detail, result: String(result).slice(0, 300) } })
+  return op(spec, { op: 'event', args: { toolName, category: 'tool', detail, result: String(result).slice(0, 300) } })
     .catch((e) => console.warn(`[container] ${toolName} event not recorded: ${e instanceof Error ? e.message : String(e)}`));
 }
 
@@ -388,13 +388,13 @@ async function closeSandbox(executionId) {
   // stops the whole instance when it goes idle.
   try {
     await closeSandboxBox(box, { destroy: !box.previewStarted });
-    localServiceEvent(box.spec, 'runtime.sandbox_closed', { workspaceDestroyed: !box.previewStarted, jobsClosed: true },
+    await localServiceEvent(box.spec, 'runtime.sandbox_closed', { workspaceDestroyed: !box.previewStarted, jobsClosed: true },
       'Closed the run sandbox.');
     return { ok: true };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     console.error(`[container] close failed: ${error}`);
-    localServiceEvent(box.spec, 'runtime.sandbox_closed', { failed: true }, 'Run sandbox cleanup failed.');
+    await localServiceEvent(box.spec, 'runtime.sandbox_closed', { failed: true }, 'Run sandbox cleanup failed.');
     return { ok: false };
   }
 }

@@ -5,7 +5,7 @@ import type { StoredReviewRun, SyncStatus } from '../types';
 import type { ReviewState } from '../useReviewRun';
 import { counted } from './plural';
 import { liveRun, RUN_AT } from './run/runFixture';
-import { clockTime, parityText, relativeTime, syncPill, type SyncPillInput } from './syncPill';
+import { parityText, relativeTime, reviewDate, sinceText, syncPill, type SyncPillInput } from './syncPill';
 
 const h = L.surface.header;
 const r = L.surface.run.review;
@@ -26,7 +26,9 @@ describe('syncPill: the chip', () => {
         const at = '2026-01-01T11:58:00Z';
         const p = pill({ lastReviewedAt: at, changed: 3, sync: sync({ server: { files: 15971, docs: 0 } }) });
         expect(p).toMatchObject({ kind: 'changed', state: 'partial', tab: 'review' });
-        expect(p.text).toBe(fillTemplate(r.chipChanged, { files: counted(L, 'file', 3), time: clockTime(at) }));
+        expect(p.text).toBe(fillTemplate(r.chipChanged, { files: counted(L, 'file', 3), time: sinceText(at) }));
+        // A review from a past day is dated, not given a time of day.
+        expect(p.text).toContain(reviewDate(at));
         expect(pill({ lastReviewedAt: at, changed: 0, sync: sync() }).kind).toBe('upToDate');
     });
 

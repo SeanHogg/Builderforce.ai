@@ -132,7 +132,7 @@ export function storedPayloadOf(execution: SubmittedExecution, fallback: string 
  * bare `null` has to invent a reason, and the one it invented (`no_agent`) sent a person
  * to staff a lane that was staffed. See {@link dispatchError}.
  */
-export type CloudDispatchRefusalReason = AutoRunReason | 'task_not_found' | 'dispatch_error' | 'concurrent_run_limit' | 'model_not_entitled' | 'agent_budget_exhausted';
+export type CloudDispatchRefusalReason = AutoRunReason | 'task_not_found' | 'dispatch_error' | 'concurrent_run_limit' | 'model_not_entitled' | 'agent_budget_exhausted' | 'ticket_branch_unavailable';
 
 /** The refusals a person directing a run may NOT override: billing entitlements, and the
  *  workspace's own execution switch — none of them is backpressure, so a human click
@@ -434,9 +434,19 @@ export async function dispatchCloudRunForTask(
   // settled and never started, so there is no run to report. Same outcome as the pre-row check.
   const lostAdmission = admissionRefusalOf(started);
   if (lostAdmission) return admissionOutcome(env, db, lostAdmission, admissionCtx);
-  return { executionId: execution.id };
+  const refusal = cloudStartRefusalOf(started);
+  return refusal ? { executionId: null, refusal } : { executionId: execution.id };
 }
 
+
+type CloudStartRefusal = {
+  reason: 'model_not_entitled' | 'agent_budget_exhausted' | 'ticket_branch_unavailable';
+  message: string;
+};
+
+export function cloudStartRefusalOf(result: unknown): CloudStartRefusal | undefined {
+  return (result as { refusal?: CloudStartRefusal } | null)?.refusal;
+}
 
 /** The post-submit dispatch core, free of any request context. */
 export async function startDispatchedExecution(
@@ -608,7 +618,7 @@ export async function startDispatchedExecution(
     : await resolveProjectInferenceModel(env as Env, db, tenantId, taskRow.projectId, { purpose: 'coding' });
   const effectivePayload = withDefaultModel(dispatched, agent.baseModel ?? projectEvermindPin);
 
-  const refuseCloudStart = async (reason: string, message: string) => {
+  const refuseCloudStart = async ({ reason, message }: CloudStartRefusal) => {
     await recordCloudToolEvent(db, {
       tenantId, cloudAgentRef: agent.ref, executionId: execution.id,
       toolName: 'runtime.route', category: 'planning', detail: { reason }, result: message,
@@ -619,7 +629,7 @@ export async function startDispatchedExecution(
     });
     return { ...result.toPlain(), refusal: { reason, message } };
   };
-  const checkCloudStart = async () => {
+  const checkCloudStart = async (): Promise<CloudStartRefusal | null> => {
     const refusal = await preflightDispatchEntitlements(env, db, {
       tenantId, submittedBy: (execution.toPlain() as { submittedBy?: string | null } | null)?.submittedBy, payload: effectivePayload, cloudAgentRef: agent.ref ?? null,
     });
@@ -635,7 +645,7 @@ export async function startDispatchedExecution(
   };
   if (!hostBound) {
     const refusal = await checkCloudStart();
-    if (refusal) return refuseCloudStart(refusal.reason, refusal.message);
+    if (refusal) return refuseCloudStart(refusal);
   }
 
   // PRD-first at the dispatch choke point. Host-delivered runs never reach
@@ -715,7 +725,7 @@ export async function startDispatchedExecution(
   if (!delivered) {
     if (hostBound) {
       const refusal = await checkCloudStart();
-      if (refusal) return refuseCloudStart(refusal.reason, refusal.message);
+      if (refusal) return refuseCloudStart(refusal);
     }
     // Monthly cloud-run allowance: a cloud run executes on OUR infra even with a BYO model,
     // so it consumes the allowance. This choke point covers every cloud entry. Over the cap
