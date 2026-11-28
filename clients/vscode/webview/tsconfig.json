@@ -95,6 +95,7 @@
       "@seanhogg/builderforce-code/parse": ["../../../packages/code/src/parse/index.ts"],
       "@builderforce/agent-tools/sampling": ["../../../packages/agent-tools/src/sampling.ts"],
       "@seanhogg/builderforce-code/walk": ["../../../packages/code/src/walk/index.ts"],
+      "@builderforce/device-auth": ["../../../packages/device-auth/src/index.ts"],
       // The view's and the engine's sources import memory's subpaths and install nothing of their own (as in
       // tsconfig.canvas.json): they resolve to this package's one install.
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],

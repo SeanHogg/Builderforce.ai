@@ -34,6 +34,7 @@
     // (Vite `dedupe` in vite.config.ts), so types and runtime agree. Never point these
     // at the frontend's copy.
     "paths": {
+      "@builderforce/asset-limits": ["../../../packages/asset-limits/src/index.ts"],
       "@seanhogg/builderforce-code/parse/node": ["../../../packages/code/src/parse/node/index.ts"],
       "@builderforce/agent-tools/shell-conformance": ["../../../packages/agent-tools/src/shellConformance.test-util.ts"],
       "@builderforce/device-auth": ["../../../packages/device-auth/src/index.ts"],
