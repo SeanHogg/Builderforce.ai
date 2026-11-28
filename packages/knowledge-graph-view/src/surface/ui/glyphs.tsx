@@ -88,7 +88,7 @@ export function chromeGlyph(id: string): ReactNode {
 }
 
 /** The action glyph names: what a card action, a lens or a fact can show. */
-export const ACTION_GLYPHS = ['inside', 'out', 'callers', 'simulate', 'restructure', 'warning', 'testMissing', 'close'] as const;
+export const ACTION_GLYPHS = ['inside', 'out', 'callers', 'simulate', 'restructure', 'warning', 'testMissing', 'close', 'chevronUp'] as const;
 export type ActionGlyphName = (typeof ACTION_GLYPHS)[number];
 
 /** The icon for an action or fact; every name has one. */
@@ -110,5 +110,7 @@ export function actionGlyph(name: ActionGlyphName): ReactNode {
         case 'testMissing': return <Glyph><rect x="3" y="3" width="10" height="10" rx="1.5" strokeDasharray="2.2 2" /></Glyph>;
         // Close: a cross.
         case 'close': return <Glyph><path d="M4 4l8 8M12 4l-8 8" /></Glyph>;
+        // Chevron up: a card's collapse toggle (rotated half a turn when collapsed).
+        case 'chevronUp': return <Glyph><path d="M4 10l4-4 4 4" /></Glyph>;
     }
 }

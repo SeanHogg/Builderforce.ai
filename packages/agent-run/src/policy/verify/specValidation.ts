@@ -1,4 +1,5 @@
 import { classifyRequest } from "@builderforce/agent-stall";
+import { normalizeRelPathKey } from "@seanhogg/builderforce-code/walk";
 import { executableTokensOf, runsCheck, shellCommandOf } from "@builderforce/run-guards";
 import type { RunState, RunTask } from "../../contract.js";
 import type { PolicyToolCall } from "../hooks.js";
@@ -68,7 +69,7 @@ function readAcceptanceChecks(validation: SpecValidationState, path: unknown, co
 
 function missingChecks(state: RunState): readonly Check[] {
   const validation = state.specValidation;
-  const normalize = (path: string) => path.replace(/\\/g, "/").replace(/^(?:\.\/)+|\/$/g, "");
+  const normalize = normalizeRelPathKey;
   return (validation?.required ?? []).filter((required) => !validation?.completed?.some((actual) => {
     if (actual.command.trim().replace(/\s+/g, " ") !== required.command.trim().replace(/\s+/g, " ")) return false;
     const cwd = normalize(actual.cwd ?? ".");

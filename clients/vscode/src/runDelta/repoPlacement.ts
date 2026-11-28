@@ -10,6 +10,7 @@
  */
 
 import * as path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path";
 import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 export interface RepoPlacement {
@@ -22,9 +23,7 @@ export interface RepoPlacement {
 }
 
 const slash = (p: string): string => toPosixPath(path.resolve(p)).replace(/\/+$/, "");
-const same = (a: string, b: string): boolean => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
-const inside = (child: string, parent: string): boolean => same(child, parent) || (process.platform === "win32"
-  ? child.toLowerCase().startsWith(`${parent.toLowerCase()}/`) : child.startsWith(`${parent}/`));
+const inside = (child: string, parent: string): boolean => isPathInside(parent, child);
 
 export function placeRepo(repoRoot: string, folders: readonly string[]): RepoPlacement | undefined {
   const repo = slash(repoRoot);

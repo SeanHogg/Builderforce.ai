@@ -10,11 +10,12 @@
 import { statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 /** Repository roots whose folders are never searched for a program (the run could have written one there). */
 const excludedRoots = new Set<string>();
 const norm = (p: string): string => {
-  const n = path.resolve(p).replace(/\\/g, "/").replace(/\/+$/, "");
+  const n = toPosixPath(path.resolve(p)).replace(/\/+$/, "");
   return process.platform === "win32" ? n.toLowerCase() : n;
 };
 

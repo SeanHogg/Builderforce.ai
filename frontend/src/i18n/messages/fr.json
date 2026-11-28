@@ -39412,7 +39412,6 @@
         }
       },
       "spineLabel": "Où vous êtes",
-      "panelsLabel": "Panneaux",
       "panelToggles": {
         "label": "Panneaux affichés",
         "showLeft": "Afficher le panneau des lignes",

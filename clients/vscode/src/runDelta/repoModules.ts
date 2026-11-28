@@ -6,12 +6,13 @@
  */
 
 import type { RepoPlacement } from "./repoPlacement";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 /** The `rootModules` root of the repository's own aliases, or undefined when the knowledge folder's serve (same root). */
 export function repoModulesRoot(
   placement: RepoPlacement, repoRoot: string, knowledgeRoot: { rootId: string; title: string },
 ): { rootId: string; rootPath: string; title: string } | undefined {
   if (!placement.add && !placement.strip) return undefined;
-  const rootPath = repoRoot.replace(/\\/g, "/").replace(/\/+$/, "");
+  const rootPath = toPosixPath(repoRoot).replace(/\/+$/, "");
   return { rootId: `${knowledgeRoot.rootId}::repo:${rootPath}`, rootPath, title: knowledgeRoot.title };
 }

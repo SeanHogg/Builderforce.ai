@@ -2,18 +2,17 @@ import { realpath } from "node:fs/promises";
 import { isAbsolute, relative } from "node:path";
 import type { RepoReadCapability } from "@builderforce/agent-tools";
 import { readRecentCommits } from "@builderforce/agent-tools/node-git-history";
-import { resolveInsideRoot } from "@builderforce/agent-tools/node-path";
+import { resolveInsideRootReal } from "@builderforce/agent-tools/node-path";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
 import { createRepoCapabilities } from "@builderforce/agent-tools/workspace";
 
 /** Resolve symlinks before using a caller-supplied path to access the disk. */
 export async function workspacePath(root: string, requested: string): Promise<string | null> {
   if (isAbsolute(requested) || /^[A-Za-z]:/.test(requested)) return null;
-  const target = resolveInsideRoot(root, requested);
+  const target = await resolveInsideRootReal(root, requested, { mustExist: true });
   if (!target) return null;
-  const rootPath = await realpath(root);
   try {
-    return resolveInsideRoot(rootPath, await realpath(target));
+    return await realpath(target);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;

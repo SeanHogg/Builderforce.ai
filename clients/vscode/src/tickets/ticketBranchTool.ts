@@ -16,6 +16,7 @@ import { listTasksForReview } from "../bfApi";
 import { listCheckouts } from "../workspace/workspaceCheckouts";
 import type { ToolDef } from "../tools/fileTools";
 import { toolMutating } from "../tools/toolMutating";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { GitRepo, mapLimit, type BranchComparison, type BranchRef } from "../git/gitBranchFacts";
 import {
   branchForTicket,
@@ -40,7 +41,7 @@ export const TICKET_BRANCH_REVIEW_TOOL = "review_ticket_branches";
 /** A `repo` subdirectory argument that stays inside the workspace — the git tools' own rule. */
 function safeRepo(repo: unknown): string | null {
   if (typeof repo !== "string" || !repo.trim()) return null;
-  return safeRepoArg(repo.trim().split("\\").join("/").replace(/^\.\/+/, "").replace(/\/+$/, ""));
+  return safeRepoArg(toPosixPath(repo.trim()).replace(/^\.\/+/, "").replace(/\/+$/, ""));
 }
 
 function asVerdict(v: unknown): BranchVerdict | undefined {

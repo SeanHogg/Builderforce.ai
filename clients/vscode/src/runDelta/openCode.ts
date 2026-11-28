@@ -9,9 +9,11 @@
 
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { isPathInside, resolveInsideRootReal } from "@builderforce/agent-tools/node-path";
 import type { LocalFirstStore } from "@builderforce/local-first";
 import type { RunDelta } from "@builderforce/run-delta";
 import { readRunDeltas } from "./runDeltaRecords";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 export interface OpenCodeRequest {
   runId: string;
@@ -30,18 +32,15 @@ export function deltaPaths(delta: RunDelta): Set<string> {
   return out;
 }
 
-/** Whether `rel` (a `path.relative` answer) names something strictly inside its base. */
-const isInside = (rel: string): boolean => !!rel && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
-
 /** The absolute file a request may open under `root`, or undefined when it is refused. Pure. */
 export function confinedPath(root: string, delta: RunDelta, requested: string): string | undefined {
   if (typeof requested !== "string" || !requested || requested.includes("\0")) return undefined;
-  const rel = requested.replace(/\\/g, "/");
+  const rel = toPosixPath(requested);
   if (path.isAbsolute(rel) || /^[A-Za-z]:/.test(rel) || rel.split("/").some((part) => part === "..")) return undefined;
   if (!deltaPaths(delta).has(rel)) return undefined;
   const base = path.resolve(root);
   const abs = path.resolve(base, rel);
-  return isInside(path.relative(base, abs)) ? abs : undefined;
+  return abs !== base && isPathInside(base, abs) ? abs : undefined;
 }
 
 /**
@@ -50,8 +49,9 @@ export function confinedPath(root: string, delta: RunDelta, requested: string): 
  */
 export async function realFileUnder(root: string, file: string): Promise<string | undefined> {
   try {
-    const [realRoot, realFile] = await Promise.all([fs.realpath(root), fs.realpath(file)]);
-    return isInside(path.relative(realRoot, realFile)) ? realFile : undefined;
+    // A missing file is refused (mustExist) and so is the root itself (allowRoot: false), links followed.
+    if ((await resolveInsideRootReal(root, file, { mustExist: true, allowRoot: false })) === null) return undefined;
+    return await fs.realpath(file);
   } catch {
     return undefined;
   }

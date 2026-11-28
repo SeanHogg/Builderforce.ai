@@ -12,6 +12,7 @@
  */
 
 import { isTestPath } from '@builderforce/run-guards';
+import { toPosixPath } from '@seanhogg/builderforce-code/walk';
 
 /** The trace-event slice this module reads — structural, so no runtime import of the
  *  triage module (and its dependency graph) is needed; `BrainTraceEvent` satisfies it. */
@@ -69,7 +70,7 @@ function isTestRunCall(label: string, args: unknown): boolean {
 
 /** The basename without extension — what a check's output mentions for a file. */
 function baseOf(path: string): string {
-  const base = path.replace(/\\/g, '/').split('/').pop() ?? path;
+  const base = toPosixPath(path).split('/').pop() ?? path;
   const dot = base.lastIndexOf('.');
   return dot > 0 ? base.slice(0, dot) : base;
 }

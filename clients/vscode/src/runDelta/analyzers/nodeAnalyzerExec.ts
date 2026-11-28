@@ -21,6 +21,7 @@ import type { AnalyzerExec, ExecResult } from "@builderforce/agent-tools";
 import { consoleNodePath } from "../../process/consoleNode";
 import { runTree } from "@builderforce/agent-tools/node-process";
 import { whichOnPath } from "../../process/programSearch";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 /** The most output one tool run may print (a whole-repo JSON report). */
 const MAX_BUFFER = 256 * 1024 * 1024;
@@ -80,6 +81,6 @@ export const nodeAnalyzerExec: AnalyzerExec = {
   },
   async tempDir() {
     const dir = await fs.mkdtemp(path.join(tmpdir(), "bf-delta-"));
-    return { path: dir.replace(/\\/g, "/"), dispose: () => fs.rm(dir, { recursive: true, force: true }) };
+    return { path: toPosixPath(dir), dispose: () => fs.rm(dir, { recursive: true, force: true }) };
   },
 };

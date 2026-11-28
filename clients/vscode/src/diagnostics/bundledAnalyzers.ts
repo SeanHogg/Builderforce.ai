@@ -9,6 +9,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { ANALYZERS, setBundledAnalyzers, type AnalyzerName, type BundledAnalyzerEntries } from "@builderforce/agent-tools";
 
 /** What the resolver reads from disk: injected so a test needs no install. */
@@ -35,7 +36,7 @@ export function resolveBundledAnalyzers(analyzersDir: string, files: AnalyzerFs 
     const bin = typeof parsed.bin === "string" ? parsed.bin : parsed.bin?.[analyzer.bin] ?? Object.values(parsed.bin ?? {})[0];
     if (!bin) continue;
     const entry = path.join(packageDir, bin);
-    if (files.exists(entry)) entries[analyzer.name as AnalyzerName] = entry.replace(/\\/g, "/");
+    if (files.exists(entry)) entries[analyzer.name as AnalyzerName] = toPosixPath(entry);
   }
   return entries;
 }

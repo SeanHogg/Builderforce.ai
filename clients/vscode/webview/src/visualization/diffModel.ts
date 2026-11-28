@@ -17,6 +17,7 @@
  */
 
 import { normalizePath, unquotePath } from '../../../src/git/gitChangeModel';
+import { stripLeadingDotSlash, toPosixPath } from '@seanhogg/builderforce-code/walk';
 
 /** One line of a unified diff. */
 export type DiffRowKind = 'context' | 'add' | 'del';
@@ -60,7 +61,7 @@ const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
 /** POSIX-normalize a path WITHOUT folding case — the form we display and store. */
 export function toPosix(path: string): string {
-  return unquotePath(path).replace(/\\/g, '/').replace(/^\.\//, '');
+  return stripLeadingDotSlash(toPosixPath(unquotePath(path)));
 }
 
 /** The identity a path is compared under: separators normalized, case-insensitive,
@@ -80,7 +81,7 @@ function parseDiffGitHeader(line: string): { oldPath: string; newPath: string } 
   const rest = line.slice('diff --git '.length).trim();
   if (!rest) return null;
   const strip = (raw: string): string => {
-    const value = unquotePath(raw.trim()).replace(/\\/g, '/');
+    const value = toPosixPath(unquotePath(raw.trim()));
     return /^[ab]\//.test(value) ? value.slice(2) : value;
   };
   const quoted = /^"((?:[^"\\]|\\.)*)"\s+"((?:[^"\\]|\\.)*)"$/.exec(rest);
@@ -103,7 +104,7 @@ function parseFileHeaderPath(line: string, prefix: '--- ' | '+++ '): string | nu
   if (!line.startsWith(prefix)) return null;
   const raw = line.slice(prefix.length).split('\t')[0]?.trim() ?? '';
   if (!raw || raw === DEV_NULL) return null;
-  const value = unquotePath(raw).replace(/\\/g, '/');
+  const value = toPosixPath(unquotePath(raw));
   return /^[ab]\//.test(value) ? value.slice(2) : value;
 }
 

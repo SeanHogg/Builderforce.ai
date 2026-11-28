@@ -7,6 +7,8 @@
  * No `node:*` imports, no DOM.
  */
 
+import { normalizeRelPath } from "@seanhogg/builderforce-code/walk";
+
 // ── Honesty: a claimed check that could not have run ─────────────────────────
 
 /**
@@ -32,7 +34,7 @@ const DOCUMENT_EXTENSIONS = new Set([
 /** One deterministic definition of a documentation-only path (shared by the agent's
  *  finish gate and the Manager's review gate, so they classify the same set). */
 export function isDocumentationPath(path: string): boolean {
-  const normalized = path.trim().replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+  const normalized = normalizeRelPath(path).toLowerCase();
   if (!normalized) return false;
   if (normalized.startsWith("docs/") || normalized.startsWith("specs/")) return true;
   const file = normalized.slice(normalized.lastIndexOf("/") + 1);

@@ -17,6 +17,7 @@ import * as path from "path";
 import type { CheckRecord } from "./types";
 import { DID_NOT_FINISH, type Argv } from "./execRunner";
 import type { VerifyShellLike } from "./typecheck";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 /** The file operations the tier needs — the real fs, or an in-memory fake in tests. */
 export interface TestFileSystem {
@@ -161,7 +162,7 @@ export async function targetedTestRecords(
     // Repo-relative paths always use `/`, so this is a no-op off Windows.
     const command = targetedTestCommand(
       runnerFromTestScript(testScript),
-      tests.map((t) => p.relative(pkgDir, t).replace(/\\/g, "/")),
+      tests.map((t) => toPosixPath(p.relative(pkgDir, t))),
     );
     // No budget left (a bounded caller): not started — "unavailable", never a pass.
     const r = timeoutMs > 0 ? await shell.runFor(command, timeoutMs) : { exitCode: DID_NOT_FINISH };

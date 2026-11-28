@@ -66,7 +66,7 @@ export function NoteCard({ ariaLabel, glyph, name, kind, onKind, detail, meta, f
                     ? <button type="button" onClick={onKind} style={{ ...closeButton, ...TYPE.meta, flexShrink: 0, marginInlineStart: 'auto', textDecoration: 'underline', whiteSpace: 'nowrap' }}>{kind}</button>
                     : <span style={{ flexShrink: 0, marginInlineStart: 'auto', ...TYPE.meta, whiteSpace: 'nowrap' }}>{kind}</span>}
                 <button type="button" data-note-toggle aria-expanded={!collapsed} aria-label={toggleLabel} title={toggleLabel} onClick={toggleCollapsed} style={{ ...closeButton, flexShrink: 0 }}>
-                    <span aria-hidden="true" style={{ display: 'inline-block', transform: collapsed ? 'rotate(180deg)' : undefined }}>{'⌃'}</span>
+                    <span aria-hidden="true" style={{ display: 'inline-block', transform: collapsed ? 'rotate(180deg)' : undefined }}>{actionGlyph('chevronUp')}</span>
                 </button>
                 {close && <button type="button" aria-label={close.label} title={close.label} onClick={close.onClose} style={{ ...closeButton, flexShrink: 0 }}><span aria-hidden="true">{actionGlyph('close')}</span></button>}
             </div>

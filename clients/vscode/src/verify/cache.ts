@@ -7,12 +7,13 @@
  */
 
 import type { CheckRecord } from "./types";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 type CacheKey = string;
 
 /** Build the one cache key: normalised path + content hash + check name. */
 export function cacheKey(absPath: string, hash: string, checkName: string): CacheKey {
-  return `${absPath.replace(/\\/g, "/")}\u0000${hash}\u0000${checkName}`;
+  return `${toPosixPath(absPath)}\u0000${hash}\u0000${checkName}`;
 }
 
 /** `T` is what one key holds: a single record, or (the full tier) every record a file's checks produced. */
@@ -54,11 +55,11 @@ export function createVerifyCache<T = CheckRecord>(maxEntries: number = DEFAULT_
       }
     },
     invalidate(absPath) {
-      const prefix = `${absPath.replace(/\\/g, "/")}\u0000`;
+      const prefix = `${toPosixPath(absPath)}\u0000`;
       for (const key of [...store.keys()]) if (key.startsWith(prefix)) store.delete(key);
     },
     invalidateUnder(dir) {
-      const norm = dir.replace(/\\/g, "/").replace(/\/+$/, "");
+      const norm = toPosixPath(dir).replace(/\/+$/, "");
       const prefix = `${norm}/`;
       for (const key of [...store.keys()]) if (key.startsWith(prefix)) store.delete(key);
     },

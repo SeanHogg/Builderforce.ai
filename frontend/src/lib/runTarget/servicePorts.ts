@@ -15,6 +15,7 @@
  */
 import { serviceDevPort, type AppService } from '@builderforce/creation-canvas-contract';
 import type { ServiceSpec } from '@seanhogg/builderforce-webcontainers/app';
+import { toPosixPath } from '@seanhogg/builderforce-code/walk';
 import { commandTokens, ENV_PREFIX, RUNTIME_PORT_FLAGS, shellSegments, tokenEnd, type CommandToken } from './commandLine';
 
 export const MAX_PORT = 65535;
@@ -105,7 +106,7 @@ const SHELLS = new Set(['bfsh', 'sh', 'bash']);
 /** Package runners whose next word is the command (`npx vite`). */
 const PACKAGE_RUNNERS = new Set(['npx', 'bunx']);
 
-const basename = (word: string): string => word.replace(/\\/g, '/').split('/').pop() ?? word;
+const basename = (word: string): string => toPosixPath(word).split('/').pop() ?? word;
 
 function parseCommand(tokens: CommandToken[]): ParsedCommand | null {
   const mentions: PortMention[] = [];

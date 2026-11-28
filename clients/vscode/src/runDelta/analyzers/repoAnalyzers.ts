@@ -33,6 +33,7 @@ import { pool } from "./pool";
 import { runContextOf, type RunContext } from "./sideContext";
 import { typescriptAnalyzer } from "./typescriptAnalyzer";
 import { bundledTypescriptEntry } from "./typescriptEntry";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 /** Both sides' analyzer results of one repository, as the worker's `analyze` port serves them. */
 export interface PreparedAnalyzers {
@@ -156,7 +157,7 @@ export async function analyzeRepo(root: string, prepared: PreparedDelta, deps: R
     try {
       if (tool === ANALYZER_TOOLS.codeql && codeqlLanguage) {
         const key = await keyOf(tool, side.side);
-        const dbDir = `${root.replace(/\\/g, "/")}/.builderforce/cache/run-delta-analyzers/codeql-${(key ?? `${side.side}-unkeyed`).slice(0, 32)}`;
+        const dbDir = `${toPosixPath(root)}/.builderforce/cache/run-delta-analyzers/codeql-${(key ?? `${side.side}-unkeyed`).slice(0, 32)}`;
         side = { ...side, codeql: { create: { dbDir, language: codeqlLanguage }, sourceRoot: side.dir } };
       }
       return await byTool.get(tool)!.run(side, exec, sig);

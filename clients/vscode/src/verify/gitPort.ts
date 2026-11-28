@@ -31,6 +31,7 @@
 import { createHash } from "crypto";
 import * as path from "path";
 import type { OutgoingFile } from "./types";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 export interface GitRunner {
   (args: readonly string[], opts: { cwd: string }): Promise<{ stdout: string; exitCode: number }>;
@@ -171,7 +172,7 @@ export function createGitPort(runner: GitRunner) {
         // merge-base == the ref's commit ⇒ it is already on `against`: computable and empty, not "cannot compute".
         const sha = (await gitExec(runner, repo, ["rev-parse", head])).trim();
         if (!sha || sha !== base) return empty;
-        const uncommitted = head === "HEAD" ? (await uncommittedPaths(runner, repo)).map((rel) => `${repo}/${rel}`.replace(/\\/g, "/")) : [];
+        const uncommitted = head === "HEAD" ? (await uncommittedPaths(runner, repo)).map((rel) => toPosixPath(`${repo}/${rel}`)) : [];
         return { ...empty, upToDate: { head: sha, upstream: opts?.pullRequest ? against : upstream, ref: asked, uncommitted } };
       }
       const diffText = await gitExec(runner, repo, ["diff", "--binary", `${base}..${head}`]);
@@ -179,7 +180,7 @@ export function createGitPort(runner: GitRunner) {
 
       const files: OutgoingFile[] = [];
       for (const rel of rels) {
-        const absPath = `${repo}/${rel}`.replace(/\\/g, "/");
+        const absPath = toPosixPath(`${repo}/${rel}`);
         const hash = await headHash(runner, repo, rel, head);
         const file: OutgoingFile = { absPath, hash: hash ?? "", isNew: await isNew(runner, repo, rel, base), deleted: hash === null };
         if (hash !== null && dirty.has(rel)) {

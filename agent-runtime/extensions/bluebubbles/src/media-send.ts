@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isPathInside } from "@builderforce/agent-tools/node-path";
 import { resolveChannelMediaMaxBytes, type BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
 import { resolveBlueBubblesAccount } from "./accounts.js";
 import { sendBlueBubblesAttachment } from "./attachments.js";
@@ -70,21 +71,6 @@ function resolveConfiguredPath(input: string): string {
   return resolved;
 }
 
-function isPathInsideRoot(candidate: string, root: string): boolean {
-  const normalizedCandidate = path.normalize(candidate);
-  const normalizedRoot = path.normalize(root);
-  const rootWithSep = normalizedRoot.endsWith(path.sep)
-    ? normalizedRoot
-    : normalizedRoot + path.sep;
-  if (process.platform === "win32") {
-    const candidateLower = normalizedCandidate.toLowerCase();
-    const rootLower = normalizedRoot.toLowerCase();
-    const rootWithSepLower = rootWithSep.toLowerCase();
-    return candidateLower === rootLower || candidateLower.startsWith(rootWithSepLower);
-  }
-  return normalizedCandidate === normalizedRoot || normalizedCandidate.startsWith(rootWithSep);
-}
-
 function getInode(stat: { ino: number | bigint }): string {
   return String(stat.ino);
 }
@@ -133,7 +119,7 @@ async function assertLocalMediaPathAllowed(params: {
 
   for (const rootEntry of params.localRoots) {
     const resolvedRootInput = resolveConfiguredPath(rootEntry);
-    if (!isPathInsideRoot(resolvedLocalPath, resolvedRootInput)) {
+    if (!isPathInside(resolvedRootInput, resolvedLocalPath)) {
       continue;
     }
     const relativeToRoot = path.relative(resolvedRootInput, resolvedLocalPath);
@@ -146,7 +132,7 @@ async function assertLocalMediaPathAllowed(params: {
     }
     const candidatePath = path.resolve(rootReal, relativeToRoot);
 
-    if (!isPathInsideRoot(candidatePath, rootReal)) {
+    if (!isPathInside(rootReal, candidatePath)) {
       continue;
     }
 
@@ -154,7 +140,7 @@ async function assertLocalMediaPathAllowed(params: {
     try {
       handle = await fs.open(candidatePath, openFlags);
       const realPath = await fs.realpath(candidatePath);
-      if (!isPathInsideRoot(realPath, rootReal)) {
+      if (!isPathInside(rootReal, realPath)) {
         continue;
       }
 

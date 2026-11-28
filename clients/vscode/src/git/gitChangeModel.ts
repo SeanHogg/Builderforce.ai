@@ -11,6 +11,8 @@
  * (the ticket rail's "Changes (N)" pill + the shared brain-ui `PendingChangesList`).
  */
 
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+
 /**
  * `Status` from the Git extension API, as the numeric enum it actually is on the
  * wire. Declared here rather than imported because the Git extension publishes no
@@ -82,7 +84,7 @@ export const EMPTY_CHANGE_SET: PendingChangeSet = { total: 0, repos: [] };
 
 /** Normalize for path containment comparison (Windows casing + separators). */
 export function normalizePath(p: string): string {
-  return p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  return toPosixPath(p).replace(/\/+$/, "").toLowerCase();
 }
 
 /** True when `folder` is at or beneath `repoRoot`. */
@@ -94,7 +96,7 @@ export function contains(repoRoot: string, folder: string): boolean {
 
 /** Repo-relative POSIX path for an absolute file path under `root`. */
 export function relativeTo(root: string, filePath: string): string {
-  const posix = filePath.replace(/\\/g, "/");
+  const posix = toPosixPath(filePath);
   const base = normalizePath(root);
   return posix.toLowerCase().startsWith(`${base}/`) ? posix.slice(base.length + 1) : posix;
 }

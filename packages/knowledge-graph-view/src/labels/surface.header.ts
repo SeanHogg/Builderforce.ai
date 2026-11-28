@@ -56,7 +56,6 @@ export interface HeaderLabels {
 
 export const HEADER_DEFAULTS: HeaderLabels = {
     spineLabel: 'Where you are',
-    panelsLabel: 'Panels',
     panelToggles: {
         label: 'Panels shown', showLeft: 'Show lines panel', hideLeft: 'Hide lines panel',
     },

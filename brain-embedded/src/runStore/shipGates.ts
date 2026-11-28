@@ -48,6 +48,7 @@ import { parseSyncId } from '@builderforce/local-first';
 import { settleView } from './runBackstops';
 import { verificationOf } from '../run/brainCloseOut';
 import { finishConditionMet } from './deterministicFinish';
+import { stripLeadingDotSlash, toPosixPath } from '@seanhogg/builderforce-code/walk';
 
 /** What a refusal call returns to the model (ordinary tool result, `ok:false`). */
 export interface Refusal {
@@ -447,7 +448,7 @@ export const COMPLETION_GATE_BUDGET_MS = 20_000;
 
 /** Does an outgoing file's path name one of the paths this run wrote (workspace-relative or absolute)? */
 function wroteThisRun(absPath: string, touched: readonly string[]): boolean {
-  const norm = (p: string): string => p.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+  const norm = (p: string): string => stripLeadingDotSlash(toPosixPath(p)).toLowerCase();
   const target = norm(absPath);
   return touched.some((t) => {
     const p = norm(t);
@@ -536,7 +537,7 @@ function anyFailingEvidence(run: BrainRunContext): boolean {
   const failing = new Set(run.evidence.snapshot().flatMap((e) => e.checks.some((c) => c.outcome === 'fail') ? [e.path] : []));
   if (!failing.size) return false;
   return (run.c.touchedFiles ?? []).some((f) => {
-    const rel = f.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+    const rel = stripLeadingDotSlash(toPosixPath(f)).toLowerCase();
     for (const p of failing) if (p === rel || p.endsWith(`/${rel}`)) return true;
     return false;
   });

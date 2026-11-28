@@ -24,7 +24,7 @@ const MAX_ROOT_FILES = 200;
 const FULL_CONTENT_HASH_MAX = 1024 * 1024;
 const CONTENT_HASH_PREFIX = 256 * 1024;
 
-interface ScanData {
+export interface ScanData {
   dirs: string[];
   manifests: string[];
   /**
@@ -341,4 +341,7 @@ export async function scanCodebase(
   );
   await fs.writeFile(path.join(bfDir, "memory", ".gitkeep"), "", "utf-8");
 
-  const cache: ScanCache = { versionToken, grounding, overview: overview.trim(), overviewStatus, generatedAt: new Date().
+  const cache: ScanCache = { versionToken, grounding, overview: overview.trim(), overviewStatus, generatedAt: new Date().toISOString() };
+  await fs.writeFile(cachePath, JSON.stringify(cache, null, 2), "utf-8");
+  return { grounding, manifests: data.manifests, overview: overview.trim(), overviewStatus };
+}

@@ -688,11 +688,10 @@ Gaps:
 - `CIX-G012` **4 embedding models are in use, with no shared fingerprint policy.** The never-offered Synapse embedder slot was removed on 2026-11-27.
 - `CIX-G016` **Verification complete. Keep the native index.** The full lexical comparisons matched all 5,385 hired.video files and all 19,383 Builderforce.ai files. Native used less memory in both runs and found 12 of 15 low-overlap judgments in the top eight to TypeScript hybrid's 9. The headless TypeScript path uses the cached BGE checkpoint from the judged harness. [Audit §2.5](../specs/tasks/platform-duplication-audit.md#25-target-design-one-code-index-every-host)
 - `CIX-G017` **API `knowledge.search` searches SOPs and docs (`recallSops.ts`), but its name suggests code search.**
-- `CIX-G024`–`G027` **Re-audit findings 2026-11-27, queued after step 5** (each finding is a row in [audit §2.6](../specs/tasks/platform-duplication-audit.md)):
-  - G024: hand path normalisers.
-  - G025: hand containment checks. Includes the private `resolveToCwd` in `agent-runtime/src/agents/sandbox-paths.ts`.
-  - G026: hand walkers.
-  - G027: the dot-dir split.
+- `CIX-G024` **Hand-written path normalizers.** Queued after step 5. [Audit §2.6](../specs/tasks/platform-duplication-audit.md#26-gaps)
+- `CIX-G025` **Hand-written containment checks.** Includes the private `resolveToCwd` in `agent-runtime/src/agents/sandbox-paths.ts`.
+- `CIX-G026` **Hand-written directory walkers.** Queued after step 5.
+- `CIX-G027` **Split dot-directory policy.** Queued after step 5.
 - `CIX-G030` **In flight 2026-11-28: review follow-ups to the G018–G023 batch.**
   - Native `write` probes the whole existing file for its line endings (`native-file-tools.ts` `providerFor` passes the read cap of `WHOLE_FILE`).
   - The `fileCategory.ts` fold dropped `third_party` from generated segments.

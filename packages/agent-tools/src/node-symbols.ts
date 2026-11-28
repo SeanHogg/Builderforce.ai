@@ -21,6 +21,7 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import type { RepoSymbolsCapability, SymbolFindResult, SymbolMatch } from "./capabilities.js";
 import { isUnderScopeDir, normalizeScopeDir, isIndexedDirName, WORKSPACE_SKIP_DIRS } from "@seanhogg/builderforce-code/walk";
+import { isPathInside, toPosixRel } from "./node-path.js";
 import { gitIgnoredMatcher, gitIgnoredSubset } from "./node-git-ignore.js";
 import { readSnapshotText, reportIndexFailure, writeSnapshotText, type IndexFailureSink } from "./node-index-layout.js";
 import { extractSymbols, isSymbolIndexable, SYMBOL_KINDS, type CodeSymbol, type SymbolKind } from "@seanhogg/builderforce-code/parse";
@@ -160,9 +161,8 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
   /** Repo-relative POSIX path for an absolute or relative path, or null when outside. */
   private relative(p: string): string | null {
     const abs = path.resolve(this.root, p);
-    const rel = path.relative(this.root, abs);
-    if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return null;
-    return rel.split(path.sep).join("/");
+    if (abs === path.resolve(this.root) || !isPathInside(this.root, abs)) return null;
+    return toPosixRel(this.root, abs);
   }
 
   /** Re-parse `p` (absolute or root-relative) on the next query. Cheap; safe to over-call. */

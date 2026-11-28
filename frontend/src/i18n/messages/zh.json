@@ -39412,7 +39412,6 @@
         }
       },
       "spineLabel": "当前位置",
-      "panelsLabel": "面板",
       "panelToggles": {
         "label": "显示的面板",
         "showLeft": "显示线路面板",

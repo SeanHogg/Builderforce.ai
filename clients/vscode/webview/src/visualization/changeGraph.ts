@@ -18,6 +18,7 @@ import {
   type PendingChangeStatus,
 } from '../../../src/git/gitChangeModel';
 import { keyOf, toPosix, type FileDiff } from './diffModel';
+import { toPosixPath } from '@seanhogg/builderforce-code/walk';
 
 /** One node of the change graph: a file the run touched. */
 export interface ChangeNode {
@@ -165,7 +166,7 @@ function importSpecifiers(text: string): string[] {
  * their normalized root path, so their files can never collapse into one node.
  */
 export function changeRootIds(repos: readonly Pick<PendingChangeRepo, 'root' | 'name' | 'rootId'>[]): string[] {
-  const ids = repos.map((repo) => repo.rootId || repo.name || repo.root.replace(/\\/g, '/').split('/').filter(Boolean).pop() || repo.root);
+  const ids = repos.map((repo) => repo.rootId || repo.name || toPosixPath(repo.root).split('/').filter(Boolean).pop() || repo.root);
   return ids.map((id, i) => (ids.indexOf(id) === ids.lastIndexOf(id) ? id : normalizePath(repos[i]!.root)));
 }
 

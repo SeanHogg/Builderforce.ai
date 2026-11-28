@@ -7,7 +7,7 @@
  * Regenerate with `node scripts/gen-container-shared.mjs` (from `api/`).
  * `--check` fails the build when the source no longer matches the hash below.
  *
- * @source-sha256 5aef26c810ea5dc90908e49eaa095e830789f0b17500ca45a02d4bf5f73b5cf4
+ * @source-sha256 929b3c90bff0c17fc79a9352712f300799add4f48c7cb43b90abc3e8edbb07af
  */
 import { LIST_MAX_FILES, LIST_RETURN_MAX } from './toolOutputPolicy.mjs';
 // ── code/src/walk/glob.ts ──
@@ -351,43 +351,59 @@ function isListedDirName(name) {
  * DURING the walk (so the budget counts matches, not candidates), directories the glob cannot
  * reach pruned, and a big unscoped listing collapsed to a directory summary. Pure.
  */
+const depthOf = (p) => (p === "" ? 0 : p.split("/").length);
+const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 /** Collect root-relative file paths from `start`, bounded and sorted. */
 async function walkWorkspace(fs, o) {
-    const cap = o.unbounded ? Number.POSITIVE_INFINITY : LIST_MAX_FILES;
+    const cap = o.unbounded ? Number.POSITIVE_INFINITY : (o.maxFiles ?? LIST_MAX_FILES);
+    const maxDirs = o.maxDirs ?? Number.POSITIVE_INFINITY;
+    const startDepth = depthOf(o.start);
     const out = [];
+    const dirs = [];
     const queue = [o.start];
     let truncated = false;
+    let listed = 0;
     let first = true;
     while (queue.length > 0) {
-        if (out.length >= cap) {
+        if (out.length >= cap || listed >= maxDirs) {
             truncated = true;
             break;
         }
         const dir = queue.shift() ?? "";
-        const entries = [];
+        let entries = [];
         try {
             for await (const e of fs.list(dir, {}))
                 entries.push(e);
         }
         catch (e) {
-            // The directory the caller NAMED failing is the caller's answer; a nested one is skipped.
+            // The directory the caller NAMED failing is the caller's answer; a nested one is reported and skipped.
             if (first)
                 throw e;
+            o.onError?.(dir, e);
             continue;
         }
         first = false;
+        listed++;
+        entries.sort(byPath);
+        if (o.filterEntries)
+            entries = o.filterEntries(dir, entries);
         for (const entry of entries) {
             if (entry.kind === "dir") {
                 const name = entry.path.split("/").pop() ?? entry.path;
-                if (!o.dirFilter(name))
+                if (!o.dirFilter(name, entry.path))
+                    continue;
+                if (o.maxDepth !== undefined && depthOf(entry.path) - startDepth > o.maxDepth)
                     continue;
                 // Prune directories the glob cannot reach so the match budget is not spent on unrelated trees.
                 if (o.glob && !dirMayContainGlobMatch(entry.path, o.glob, o.scope))
                     continue;
+                dirs.push(entry.path);
                 queue.push(entry.path);
             }
             else {
                 if (o.glob && !matchGlobInScope(entry.path, o.glob, o.scope))
+                    continue;
+                if (o.fileFilter && !o.fileFilter(entry.path))
                     continue;
                 if (out.length >= cap) {
                     truncated = true;
@@ -397,7 +413,7 @@ async function walkWorkspace(fs, o) {
             }
         }
     }
-    return { paths: out.sort((a, b) => a.localeCompare(b)), truncated };
+    return { paths: out.sort((a, b) => a.localeCompare(b)), dirs, truncated };
 }
 /**
  * Collapse a large listing to the deduped directory prefixes just below the listed folder

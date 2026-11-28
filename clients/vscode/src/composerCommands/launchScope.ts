@@ -7,6 +7,7 @@
  * The REAL path comes back with the verdict: it is what will be served, so it is what replies name.
  */
 import * as path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path";
 import { sameDirectory } from "./launchTarget";
 import type { ComposerWorkspacePort } from "./workspacePort";
 
@@ -22,8 +23,7 @@ export async function launchScope(port: ComposerWorkspacePort, directory: string
   if (await sameDirectory(port, real, home)) return { scope: "home", real };
   for (const folder of port.folders()) {
     const root = await port.realPath(folder.path);
-    const relative = path.relative(root, real);
-    if (relative === "" || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative))) return { scope: "inside", real };
+    if (isPathInside(root, real)) return { scope: "inside", real };
   }
   return { scope: "outside", real };
 }

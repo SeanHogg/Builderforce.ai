@@ -32,6 +32,7 @@ import type { BrainTraceEvent } from './brainTriage';
 import { isFailedToolResult } from './toolFailure';
 import { gitCommandPattern } from '@builderforce/run-guards';
 import type { GitPort } from './runStore/runTypes';
+import { stripLeadingDotSlash, toPosixPath } from '@seanhogg/builderforce-code/walk';
 
 /**
  * Branches whose content is, by definition, shipped: the two conventional defaults,
@@ -158,7 +159,7 @@ export function dirtyPathsOf(output: string): string[] {
  * or ends with `/<status path>`.
  */
 function touchedStillDirty(touched: readonly string[], dirty: readonly string[]): boolean {
-  const norm = (p: string) => p.replace(/\\/g, '/').replace(/^\.\//, '');
+  const norm = (p: string) => stripLeadingDotSlash(toPosixPath(p));
   const d = dirty.map(norm);
   return touched.map(norm).some((t) => d.some((p) => t === p || t.endsWith(`/${p}`)));
 }

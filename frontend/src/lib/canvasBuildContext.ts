@@ -5,6 +5,7 @@
  */
 
 import { exportedSymbols } from '@seanhogg/builderforce-code/parse';
+import { stripLeadingDotSlash, toPosixPath } from '@seanhogg/builderforce-code/walk';
 import { memoryWorkspaceFs } from '@builderforce/agent-tools/memory-workspace-fs';
 import { MATCH_TEXT_MAX, compileSearchPattern, scanFiles, type SearchMatch } from '@seanhogg/builderforce-code/scan';
 import { MODALITIES, type ProjectModality } from '@/lib/modality';
@@ -99,12 +100,10 @@ export const NO_HISTORY = 'This workspace is held in this browser and keeps no f
  */
 export function workspacePathArg(value: unknown): string {
   if (typeof value !== 'string') return '';
-  return value
-    .trim()
-    .replace(/\\/g, '/')        // a Windows-style path names the same file
-    .replace(/\/{2,}/g, '/')    // `src//App.jsx` is `src/App.jsx`
-    .replace(/^(?:\.\/)+/, '')  // `./src/App.jsx` is relative already
-    .replace(/^\/+/, '');       // `/src/App.jsx` is workspace-relative, not absolute
+  // A Windows-style path names the same file; `src//App.jsx` is `src/App.jsx`; `./src/App.jsx` is relative already.
+  const collapsed = toPosixPath(value.trim()).replace(/\/{2,}/g, '/');
+  // `/src/App.jsx` is workspace-relative, not absolute
+  return stripLeadingDotSlash(collapsed).replace(/^\/+/, '');
 }
 
 /**

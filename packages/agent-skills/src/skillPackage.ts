@@ -10,6 +10,7 @@
  * size limits hold for a malicious upload exactly as for an honest one.
  */
 
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { parseFrontmatter, splitSkillMarkdown, type YamlParse } from "./frontmatter.js";
 import { serializeSkillMarkdown } from "./serialize.js";
 import { SKILL_BINARY_FILE_MAX_BYTES, SKILL_FILE, SKILL_PACKAGE_MAX_BYTES, isBinarySkillPath } from "./spec.js";
@@ -98,7 +99,7 @@ const withPath = (path: string, f: SkillFile): SkillFile =>
  * absolute, drive-lettered, climbing with `..`, or naming a dotfile/VCS directory.
  */
 export function normalizeSkillPath(raw: string): string | null {
-  const parts = raw.replace(/\\/g, "/").split("/").filter((p) => p !== "" && p !== ".");
+  const parts = toPosixPath(raw).split("/").filter((p) => p !== "" && p !== ".");
   if (parts.length === 0) return null;
   if (/^[A-Za-z]:$/.test(parts[0]!) || raw.startsWith("/")) return null;
   for (const p of parts) {

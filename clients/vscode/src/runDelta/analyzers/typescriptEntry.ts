@@ -8,6 +8,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { TYPESCRIPT_PIN } from "@builderforce/agent-tools";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 const PINNED = TYPESCRIPT_PIN.slice(TYPESCRIPT_PIN.lastIndexOf("@") + 1);
 
@@ -15,13 +16,13 @@ const PINNED = TYPESCRIPT_PIN.slice(TYPESCRIPT_PIN.lastIndexOf("@") + 1);
 export function bundledTypescriptEntry(entries: Readonly<Record<string, string | undefined>>): string | undefined {
   for (const entry of Object.values(entries)) {
     if (!entry) continue;
-    const at = entry.replace(/\\/g, "/").lastIndexOf("/node_modules/");
+    const at = toPosixPath(entry).lastIndexOf("/node_modules/");
     if (at < 0) continue;
     const dir = path.join(entry.slice(0, at), "node_modules", "typescript");
     try {
       const manifest = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")) as { version?: string };
       const tsc = path.join(dir, "bin", "tsc");
-      if (manifest.version === PINNED && fs.existsSync(tsc)) return tsc.replace(/\\/g, "/");
+      if (manifest.version === PINNED && fs.existsSync(tsc)) return toPosixPath(tsc);
     } catch {
       /* not bundled */
     }

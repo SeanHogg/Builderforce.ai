@@ -60,21 +60,21 @@ function makeRoomForBackgroundJob<K>(jobs: Map<K, { status: string }>): boolean 
 export function createBackgroundJobRegistry<Job extends { status: string }, Owner extends string | number = never>(
   prefix = '',
 ) {
-  const jobs = new Map<string, Job>();
+  const backgroundJobs = new Map<string, Job>();
   const nextByOwner = new Map<Owner | undefined, number>();
   const keyOf = (id: string, owner: Owner | undefined): string => JSON.stringify([owner, id]);
   return {
     reserve(owner?: Owner): string | undefined {
-      if (!makeRoomForBackgroundJob(jobs)) return undefined;
+      if (!makeRoomForBackgroundJob(backgroundJobs)) return undefined;
       const next = (nextByOwner.get(owner) ?? 0) + 1;
       nextByOwner.set(owner, next);
       return `${prefix}job-${next}`;
     },
-    get: (id: string, owner?: Owner) => jobs.get(keyOf(id, owner)),
-    set: (id: string, job: Job, owner?: Owner) => jobs.set(keyOf(id, owner), job),
-    delete: (id: string, owner?: Owner) => jobs.delete(keyOf(id, owner)),
-    clear: () => { jobs.clear(); nextByOwner.clear(); },
-    values: () => jobs.values(),
+    get: (id: string, owner?: Owner) => backgroundJobs.get(keyOf(id, owner)),
+    set: (id: string, job: Job, owner?: Owner) => backgroundJobs.set(keyOf(id, owner), job),
+    delete: (id: string, owner?: Owner) => backgroundJobs.delete(keyOf(id, owner)),
+    clear: () => { backgroundJobs.clear(); nextByOwner.clear(); },
+    values: () => backgroundJobs.values(),
   };
 }
 

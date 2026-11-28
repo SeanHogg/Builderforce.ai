@@ -13,6 +13,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 const LOCAL = /^local:[0-9a-f]{16}$/;
 /** `scheme://authority/path?query#fragment` for the network schemes a git remote uses. */
@@ -22,7 +23,7 @@ const SCP = /^(?:[^@/\\]+@)?([^@/\\:]+):([^?#]*)/;
 const WINDOWS_PATH = /^[A-Za-z]:([\\/]|$)/;
 
 function localIdentity(repo: string): string {
-  return `local:${createHash("sha256").update(repo.replace(/\\/g, "/")).digest("hex").slice(0, 16)}`;
+  return `local:${createHash("sha256").update(toPosixPath(repo)).digest("hex").slice(0, 16)}`;
 }
 
 /** The repository identity as a synced record may carry it (see the module rule). */

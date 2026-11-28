@@ -13,6 +13,7 @@
  * be verified clean, so the switch is refused — fail closed.
  */
 
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { detectBranchSwitch, type BranchSwitch } from "./branch-switch.js";
 import { parsePorcelainPaths, pendingChangesSummary } from "./git-status.js";
 import type { ShellResult } from "./capabilities.js";
@@ -25,7 +26,7 @@ const UNSAFE = /["$`%!\n\r]/;
 /** `-C "<dir>" ` for git (`\` → `/`), `""` for the shell's own directory, or null when it cannot be named safely. */
 function gitDirArg(dir: string | undefined): string | null {
   if (dir === undefined) return "";
-  const normal = dir.replace(/\\/g, "/");
+  const normal = toPosixPath(dir);
   if (normal.startsWith("~") || UNSAFE.test(normal)) return null;
   return `-C "${normal}" `;
 }

@@ -10,6 +10,7 @@
  */
 import { lstat, realpath } from "node:fs/promises";
 import * as path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path";
 import type { ComposerCommandText } from "./labels";
 import type { ComposerReply } from "./reply";
 
@@ -48,9 +49,7 @@ export const isMissingPath = (error: unknown): boolean => {
  * Only a `..` SEGMENT leaves the folder: `..config` is a name inside it. Exported for tests.
  */
 export function within(root: string, candidate: string): boolean {
-  const relative = path.relative(root, candidate);
-  if (relative === "") return true;
-  return !path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`);
+  return isPathInside(root, candidate);
 }
 
 /** Why `file` may not be written in the folder at `root`; undefined when it may. */

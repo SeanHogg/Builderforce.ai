@@ -20,6 +20,7 @@
 
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
+import { toPosixRel } from "@builderforce/agent-tools/node-path";
 import {
   BASELINE_DIFF_CONTEXT,
   BASELINE_RAISE_TRAILER,
@@ -32,6 +33,7 @@ import {
 import { isManifestPath, manifestRefusal } from "../composerCommands/manifestGate";
 import { runGitRaw } from "./gitCli";
 import { messageOf } from "../shared/messageOf";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 /** Runs `git <args>` in the call's directory and returns stdout, or undefined when git refused. */
 export type GitRunner = (args: string) => Promise<string | undefined>;
@@ -51,7 +53,7 @@ function quotable(p: string): boolean {
 }
 
 function slashes(p: string): string {
-  return p.replace(/\\/g, "/");
+  return toPosixPath(p);
 }
 
 /** Repo-root pathspecs (`:(top)`), quoted — so the commands mean the same files whatever directory git runs in. */
@@ -71,7 +73,7 @@ function newFileDiff(file: string, content: string): string {
 
 /** `p` as the call named it (absolute, or relative to `cwd`), repo-relative with forward slashes. */
 export function repoRelative(repoRoot: string, cwd: string, p: string): string {
-  return slashes(path.relative(path.resolve(repoRoot), path.resolve(cwd, p)));
+  return toPosixRel(path.resolve(repoRoot), path.resolve(cwd, p));
 }
 
 /** New untracked scratch scripts (repo-relative) a commit of `named` (repo-relative) would sweep in without naming them. */

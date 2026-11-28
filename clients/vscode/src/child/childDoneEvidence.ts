@@ -21,6 +21,7 @@ import {
 } from "@builderforce/agent-stall";
 import { parseSubagentReport, serializeAskUser } from "@builderforce/agent-loop";
 import { claimsReady } from "@builderforce/run-guards";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 /** One row of the run trace, as the host's `getRunTrace` exposes it. */
 export interface ChildEvidenceStep {
@@ -64,7 +65,7 @@ export function realChangedFiles(changedFiles: readonly string[]): string[] {
 }
 
 function baseName(path: string): string {
-  const normalized = path.replace(/\\/g, "/");
+  const normalized = toPosixPath(path);
   return normalized.slice(normalized.lastIndexOf("/") + 1);
 }
 

@@ -37,6 +37,7 @@ import { visitTarget } from './runActivity';
 import { BACK_TO_BACK_AT, WaitCeiling, callFingerprint, delegatedChangedPathsOf, delegationReportedOf, isDelegationTool, waitDigestOf } from '@builderforce/run-guards';
 import { codeChangesOf } from './codeChanges';
 import type { BrainMessage } from './types';
+import { stripLeadingDotSlash, toPosixPath } from '@seanhogg/builderforce-code/walk';
 import { splitRuns } from './runSlices';
 
 /** One target the run went back to more than once. */
@@ -129,7 +130,7 @@ function subjectOf(ev: BrainTraceEvent): string | undefined {
 }
 
 function oneSpelling(path: string): string {
-  return path.replace(/\\/g, '/').replace(/^\.\//, '');
+  return stripLeadingDotSlash(toPosixPath(path));
 }
 
 /**

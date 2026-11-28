@@ -13,6 +13,8 @@
  * the chat recorded no changes of its own — so it filters to nothing, and the pill
  * shows no count rather than claiming the workspace's pre-existing uncommitted work.
  */
+import { stripLeadingDotSlash, toPosixPath } from '@seanhogg/builderforce-code/walk';
+
 export interface ScopableChange {
   /** Absolute path. */
   id?: string;
@@ -20,7 +22,7 @@ export interface ScopableChange {
   path: string;
 }
 
-const norm = (p: string): string => p.replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+const norm = (p: string): string => stripLeadingDotSlash(toPosixPath(p)).toLowerCase();
 
 export function scopeChangesToChat<T extends ScopableChange>(changes: readonly T[], chatFiles: readonly string[] | null): T[] {
   // `null` = unknown / local-only / failed to load — keep everything rather than

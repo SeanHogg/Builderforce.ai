@@ -5,6 +5,7 @@
  */
 import { describeManifestIssue, manifestHasErrors, parseManifest } from "@seanhogg/builderforce-webcontainers-core/manifest";
 import { MANIFEST_READ_ORDER } from "./manifestLocation";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 /** A refusal naming every issue, or null when `text` is a manifest the runtime accepts (a legacy file is the host's to read). */
 export function manifestRefusal(relative: string, text: string): string | null {
@@ -16,6 +17,6 @@ export function manifestRefusal(relative: string, text: string): string | null {
 
 /** Whether a repo-relative POSIX path is a manifest file (the canonical path or a legacy root file, in any folder). */
 export function isManifestPath(repoRelative: string): boolean {
-  const normalized = repoRelative.replace(/\\/g, "/");
+  const normalized = toPosixPath(repoRelative);
   return MANIFEST_READ_ORDER.some((entry) => normalized === entry || normalized.endsWith(`/${entry}`));
 }

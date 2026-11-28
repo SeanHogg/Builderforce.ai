@@ -29,6 +29,7 @@
  */
 
 import { injectIntoHead } from '@/lib/previewInjection';
+import { toPosixPath } from '@seanhogg/builderforce-code/walk';
 
 /** postMessage type carrying a selection out of the preview. Namespaced. */
 export const VISUAL_SELECT_MESSAGE = 'builderforce:visual-select';
@@ -182,7 +183,7 @@ export function withVisualEditor(files: Record<string, string>): Record<string, 
  * form the file API addresses.
  */
 export function workspaceRelativePath(fileName: string): string {
-  const normalised = fileName.replace(/\\/g, '/').replace(/^\/+/, '');
+  const normalised = toPosixPath(fileName).replace(/^\/+/, '');
   const marker = normalised.lastIndexOf('/src/');
   if (marker >= 0) return normalised.slice(marker + 1);
   return normalised;

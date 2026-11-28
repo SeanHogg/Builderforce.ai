@@ -18,6 +18,7 @@
 
 import * as path from "path";
 import type { CodeSymbol } from "@seanhogg/builderforce-code/parse";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 /** Key prefix every fact this module owns carries — so a sync can retire its own stale keys. */
 export const WORKSPACE_FACT_PREFIX = "workspace:";
@@ -118,7 +119,7 @@ function describeSubproject(
 export function buildWorkspaceFacts(digest: WorkspaceDigest, files: IndexedFile[]): WorkspaceFact[] {
   const manifestsByDir = new Map<string, string[]>();
   for (const m of digest.manifests) {
-    const dir = path.posix.dirname(m.split("\\").join("/"));
+    const dir = path.posix.dirname(toPosixPath(m));
     const list = manifestsByDir.get(dir) ?? [];
     list.push(path.posix.basename(m));
     manifestsByDir.set(dir, list);

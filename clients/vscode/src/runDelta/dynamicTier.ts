@@ -37,6 +37,7 @@ import { nodeAnalyzerExec } from "./analyzers/nodeAnalyzerExec";
 import { analyzeRepo } from "./analyzers/repoAnalyzers";
 import type { PreparedDelta } from "./preparedPorts";
 import { tmpdir } from "node:os";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 /** One repository's dynamic tier may run at most this long, whatever its policy asks. */
 export const MAX_REPO_DYNAMIC_MS = 30 * 60_000;
@@ -166,7 +167,7 @@ export async function withDynamicTier(run: DynamicTierRun, deps: DynamicTierDeps
 
   const trees = scratchTrees(run, deps, signal);
   const host: DynamicHost = {
-    exec, root: run.root.replace(/\\/g, "/"), tree: trees.dir, platform: process.platform, env: deps.env ?? process.env, now,
+    exec, root: toPosixPath(run.root), tree: trees.dir, platform: process.platform, env: deps.env ?? process.env, now,
     benchFiles: mayRun ? await deps.benchFiles(run.root).catch(() => []) : [],
   };
   const settled = (delta: RunDelta, results: readonly DynamicCheckResult[]): RunDelta => {

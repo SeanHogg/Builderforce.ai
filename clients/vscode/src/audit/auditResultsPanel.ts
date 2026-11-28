@@ -7,6 +7,7 @@ import { WebviewPanelBase, type WebviewInbound } from '../panels/webviewShared';
 import { getBaseUrl, SECRET_KEY } from '../gateway/gateway';
 import { getTenantJwt, type BfProjectDiagnostic } from '../bfApi';
 import { authLabels } from '../auth/authLabels';
+import { toPosixPath } from '@seanhogg/builderforce-code/walk';
 
 interface AuditInbound extends WebviewInbound { location?: { path?: string; startLine?: number }; commit?: string }
 const execFileAsync = promisify(execFile);
@@ -33,7 +34,7 @@ export class AuditResultsPanel extends WebviewPanelBase<AuditInbound> {
         if (isAbsolute(distance) || distance === '..' || distance.startsWith('..\\') || distance.startsWith('../..')) return;
         if (message.commit && !/^[a-f0-9]{40,64}$/i.test(message.commit)) return;
         const document = message.commit
-          ? await vscode.workspace.openTextDocument({ content: (await execFileAsync('git', ['show', `${message.commit}:${distance.replace(/\\/g, '/')}`], { cwd: root, maxBuffer: 2_000_000, windowsHide: true })).stdout, language: /\.tsx?$/.test(target) ? 'typescript' : 'javascript' })
+          ? await vscode.workspace.openTextDocument({ content: (await execFileAsync('git', ['show', `${message.commit}:${toPosixPath(distance)}`], { cwd: root, maxBuffer: 2_000_000, windowsHide: true })).stdout, language: /\.tsx?$/.test(target) ? 'typescript' : 'javascript' })
           : await vscode.workspace.openTextDocument(vscode.Uri.file(target));
         const editor = await vscode.window.showTextDocument(document, vscode.ViewColumn.One);
         const line = Math.min(document.lineCount - 1, Math.max(0, (Number(message.location.startLine) || 1) - 1));

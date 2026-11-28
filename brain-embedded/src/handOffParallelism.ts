@@ -20,6 +20,7 @@
  */
 
 import { overlappingScopes } from '@builderforce/agent-tools';
+import { toPosixPath } from '@seanhogg/builderforce-code/walk';
 
 /** What the split reads of a task. */
 export interface ScopedTask {
@@ -82,7 +83,7 @@ export type PackageDirProbe = (dir: string) => boolean;
 export function taskPackageDir(task: ScopedTask, isPackageDir?: PackageDirProbe): string | null {
   const paths = task.paths;
   if (paths.length === 0) return null;
-  const dirs = paths.map((p) => p.replace(/\\/g, '/').replace(/\/$/, '')).map((p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '.'));
+  const dirs = paths.map((p) => toPosixPath(p).replace(/\/$/, '')).map((p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '.'));
   const prefix = (a: string, b: string): string => {
     if (a === b) return a;
     let i = 0;
@@ -104,7 +105,7 @@ export function taskPackageDir(task: ScopedTask, isPackageDir?: PackageDirProbe)
   }
 }
 
-const normalizeRef = (s: string): string => s.replace(/\\/g, '/').replace(/\/$/, '').toLowerCase();
+const normalizeRef = (s: string): string => toPosixPath(s).replace(/\/$/, '').toLowerCase();
 
 /**
  * Whether `text` (a title or brief) consumes the package at `dir`: it names the directory or its
@@ -125,7 +126,7 @@ export function referencesPackage(text: string, dir: string): boolean {
 const refText = (t: ScopedTask): string => t.brief?.trim() ? `${t.brief} ${t.title}` : t.title;
 
 /** Slashes for {@link overlappingScopes}, which string-compares paths. */
-const normPaths = (t: ScopedTask): readonly string[] => t.paths.map((p) => p.replace(/\\/g, '/'));
+const normPaths = (t: ScopedTask): readonly string[] => t.paths.map(toPosixPath);
 
 const scopeOf = (t: ScopedTask): { label: string; paths: readonly string[] } => ({ label: t.title, paths: normPaths(t) });
 

@@ -28,6 +28,7 @@ import { isPathInside } from "@builderforce/agent-tools/node-path";
 import type { PreparedDelta } from "../preparedPorts";
 import { whichOnPath } from "../../process/programSearch";
 import { pool } from "./pool";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { CACHE_DIR, ensureIgnoredCacheDir } from "../../shared/ignoredCacheDir";
 
 export const MAX_TREE_FILES = 60_000;
@@ -196,7 +197,7 @@ export async function materializeBeforeTree(
     }
     if (signal?.aborted) throw new Error("aborted");
     return {
-      dir: dir.replace(/\\/g, "/"),
+      dir: toPosixPath(dir),
       changedSince: async () => (await pool([...stamps], 32, async ([p, m]) => (await fs.stat(p).then((s) => s.mtimeMs, () => -1)) !== m)).some(Boolean),
       dispose,
     };
