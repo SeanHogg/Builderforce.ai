@@ -1,4 +1,5 @@
 import path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path.js";
 import { resolveAgentWorkspaceDir, resolveDefaultAgentId } from "../agents/agent-scope.js";
 import { CHANNEL_IDS, normalizeChatChannelId } from "../channels/registry.js";
 import {
@@ -23,14 +24,7 @@ const WINDOWS_ABS_RE = /^[a-zA-Z]:[\\/]/;
 function isWorkspaceAvatarPath(value: string, workspaceDir: string): boolean {
   const workspaceRoot = path.resolve(workspaceDir);
   const resolved = path.resolve(workspaceRoot, value);
-  const relative = path.relative(workspaceRoot, resolved);
-  if (relative === "") {
-    return true;
-  }
-  if (relative.startsWith("..")) {
-    return false;
-  }
-  return !path.isAbsolute(relative);
+  return isPathInside(workspaceRoot, resolved);
 }
 
 function validateIdentityAvatar(config: BuilderForceAgentsConfig): ConfigValidationIssue[] {

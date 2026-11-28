@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { resolveControlUiRootSync } from "../infra/control-ui-assets.js";
 import { isValidAgentId } from "../routing/session-key.js";
@@ -310,7 +311,7 @@ export function handleControlUiHttpRequest(
   }
 
   const filePath = path.join(root, fileRel);
-  if (!filePath.startsWith(root)) {
+  if (!isPathInside(root, filePath)) {
     respondNotFound(res);
     return true;
   }

@@ -19,6 +19,7 @@
  */
 import { consolidatedArea, consolidatedFiles, withoutConsolidatedFiles } from '@seanhogg/builderforce-memory/working';
 import { sql, type SQL } from 'drizzle-orm';
+import { normalizeRelPath } from '@seanhogg/builderforce-code/walk';
 import {
   anchorsAreStale,
   normalizeFileAnchors,
@@ -39,7 +40,7 @@ export function isCodemapKey(key: string): boolean {
  * same normalisation on both sides of its SQL comparison ({@link pathKeySql}).
  */
 export function pathKey(p: string): string {
-  return p.trim().replace(/\\/g, '/').replace(/^(\.\/)+/, '').toLowerCase();
+  return normalizeRelPath(p).toLowerCase();
 }
 
 /** {@link pathKey} in SQL (`chr(92)` is the backslash), so a stored anchor path compares

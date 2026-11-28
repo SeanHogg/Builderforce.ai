@@ -8,9 +8,11 @@
  * climbs above the root keeps its leading `..` segments rather than pretending to be
  * inside the repo. PURE.
  */
+import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+
 export function normalizeRepoPath(path: string): string {
   const out: string[] = [];
-  for (const part of path.trim().replace(/\\/g, '/').split('/')) {
+  for (const part of toPosixPath(path.trim()).split('/')) {
     if (part === '' || part === '.') continue;
     if (part === '..' && out.length > 0 && out[out.length - 1] !== '..') out.pop();
     else out.push(part);

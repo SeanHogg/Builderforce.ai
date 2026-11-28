@@ -6,6 +6,7 @@
  */
 
 import path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path.js";
 import { pathToFileURL } from "node:url";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
@@ -130,8 +131,7 @@ export async function loadInternalHooks(
       }
       const baseDir = path.resolve(workspaceDir);
       const modulePath = path.resolve(baseDir, rawModule);
-      const rel = path.relative(baseDir, modulePath);
-      if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
+      if (!isPathInside(baseDir, modulePath) || path.relative(baseDir, modulePath) === "") {
         log.error(`Handler module path must stay within workspaceDir: ${rawModule}`);
         continue;
       }

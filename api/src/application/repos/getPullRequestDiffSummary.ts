@@ -1,5 +1,6 @@
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
 import { and, desc, eq } from 'drizzle-orm';
+import { toPosixPath } from '@seanhogg/builderforce-code/walk';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { pullRequests, taskFileChanges } from '../../infrastructure/database/schema';
@@ -42,7 +43,7 @@ export function isNetDestructiveDiff(additions: number, deletions: number): bool
 }
 
 export function classifyDiffPath(path: string): DiffFileCategory {
-  const normalized = path.replace(/\\/g, '/').toLowerCase();
+  const normalized = toPosixPath(path).toLowerCase();
   if (/(^|\/)(?:__tests__|tests?|test|spec)(\/|$)/.test(normalized)
     || /\.(?:test|spec)\.[^.]+$/i.test(normalized)) return 'test';
   if (/(^|\/)(?:migrations?|db\/migrate)(\/|$)/.test(normalized) || /\.sql$/i.test(normalized)) return 'migration';

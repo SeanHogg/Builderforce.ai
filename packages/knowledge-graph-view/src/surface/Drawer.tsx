@@ -92,7 +92,7 @@ export function Drawer(p: DrawerProps) {
     );
     return (
         <aside
-            aria-label={labels.surface.panelsLabel} data-testid="kg-drawer" data-column={p.column}
+            aria-label={labels.surface.header.paneAnswer} data-testid="kg-drawer" data-column={p.column}
             onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); drawer.close(); } }}
             style={{ ...placement, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, boxSizing: 'border-box', background: cssVar('panel'), color: cssVar('text'), maxWidth: '100%' }}
         >

@@ -6,6 +6,8 @@
  * implementation. Paths are repository-relative and may use either slash style.
  */
 
+import { normalizeRelPath } from '@seanhogg/builderforce-code/walk';
+
 export type DeliverableEvidence = 'none' | 'docs_only' | 'implementation' | 'unknown';
 type PathKind = 'source' | 'test' | 'configuration' | 'migration' | 'documentation';
 
@@ -14,7 +16,7 @@ const DOCUMENT_EXTENSIONS = new Set([
 ]);
 
 function pathKind(path: string): PathKind | null {
-  const normalized = path.trim().replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+  const normalized = normalizeRelPath(path).toLowerCase();
   if (!normalized) return null;
   const parts = normalized.split('/');
   const file = parts.at(-1)!;

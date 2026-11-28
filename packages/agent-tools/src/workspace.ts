@@ -33,6 +33,8 @@ import { orderMatches, scanFiles, type ScanEntry, type ScanRead, type SearchMatc
 import { listingResult, walkWorkspace } from "./workspaceList.js";
 
 export type { WorkspaceErrorCode } from "./capabilities.js";
+/** The ONE walk over a {@link WorkspaceFs}: hosts with their own file census use it, never a private walker. */
+export { walkWorkspace, type WalkOptions, type WalkResult } from "./workspaceList.js";
 
 /** One directory entry. `path` is root-relative POSIX. */
 export type WorkspaceEntry = ScanEntry;

@@ -229,4 +229,9 @@ export function resolveStorePath(store?: string, opts?: { agentId?: string }) {
       expandHomePrefix(store, {
         home: resolveRequiredHomeDir(process.env, os.homedir),
         env: process.env,
-        hom
+        homedir: os.homedir,
+      }),
+    );
+  }
+  return path.resolve(store);
+}
