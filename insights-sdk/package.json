@@ -1,6 +1,6 @@
 {
   "name": "@seanhogg/builderforce-insights",
-  "version": "2026.11.30",
+  "version": "2026.11.31",
   "description": "Builderforce.ai Insights SDK — browser and server error capture, session replay (CDN loader + hashed recorder) and the product-feedback widget, in one package with one transport.",
   "license": "MIT",
   "author": "Sean Hogg",
