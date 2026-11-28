@@ -28,7 +28,15 @@ function rig(over: Partial<ReviewScheduleDeps> = {}) {
     review: (rootId, force) => { reviews.push({ rootId, force }); return new Promise<void>((resolve) => { finish = resolve; }); },
     report: (error, operation) => reported.push({ error, operation }),
     now: () => state.now,
-    setTimer: (run, ms) => { const t = { run, ms, cleared: false }; timers.push(t); return t; },
+    setTimer: (run, ms) => {
+      const timer = { run: () => {
+        if (timer.cleared) return;
+        timer.cleared = true;
+        run();
+      }, ms, cleared: false };
+      timers.push(timer);
+      return timer;
+    },
     clearTimer: (t) => { (t as { cleared: boolean }).cleared = true; },
     ...over,
   };

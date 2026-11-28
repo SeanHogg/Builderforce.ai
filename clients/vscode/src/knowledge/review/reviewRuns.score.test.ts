@@ -16,7 +16,7 @@ describe("scoreOfFindings", () => {
 
   it("reads 50 at HALF penalty for a small root (one size unit or fewer)", () => {
     const findings = repeat(Math.round(HALF / WEIGHT.error), "e", "error"); // 12.5 errors ≈ HALF; use exact below
-    const exact = Array.from({ length: 20 }, (_, i) => finding(`w${i}`, "warn")).slice(0, Math.round(HALF / WEIGHT.warn));
+    const exact = repeat(Math.round(HALF / WEIGHT.warn), "w", "warn");
     expect(scoreOfFindings(exact, 40).maintainability).toBe(50);
     expect(scoreOfFindings(exact, FILES_PER_UNIT).maintainability).toBe(50);
     expect(scoreOfFindings(findings, 40).maintainability).toBeLessThan(55);
