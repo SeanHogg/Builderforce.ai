@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import type { CodeSymbol } from "@seanhogg/builderforce-code/parse";
+import type { CodeSymbol } from "@builderforce/code/parse";
 import { contentHash, type ExtractJob } from "@seanhogg/builderforce-memory/knowledge";
 import { handleExtractJob, type HostExtractJob } from "./extractJobHandler";
 import { withIndexSymbols } from "./extractPoolHost";

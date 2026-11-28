@@ -2,7 +2,7 @@
 
 /**
  * Dogfood: report the web app's OWN browser errors to the Builderforce Product
- * Quality pillar via the published @seanhogg/builderforce-quality SDK — the exact
+ * Quality pillar via the published @seanhogg/builderforce-insights SDK (/errors) — the exact
  * keyed ingest path a customer uses. `init()` hooks window.onerror +
  * unhandledrejection and batches events to /api/quality-ingest/events.
  *
@@ -12,7 +12,7 @@
  */
 
 import { useEffect } from 'react';
-import { init, type QualityClient } from '@seanhogg/builderforce-quality';
+import { init, type QualityClient } from '@seanhogg/builderforce-insights/errors';
 import { API_ERROR_EVENT, type ApiErrorEvent } from '@/lib/errors/apiErrorEvent';
 import { reportProductApiError } from '@/lib/reportError';
 import { isServiceOutage } from '@/lib/errors/serviceOutage';

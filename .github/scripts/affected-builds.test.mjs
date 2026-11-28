@@ -18,7 +18,7 @@ test('changes follow linked dependencies and do not match similar names', () => 
   const plan = affectedBuilds(['studio/src/index.ts']);
   assert.equal(plan.frontend, true);
   assert.equal(plan.extension, true);
-  assert.deepEqual(plan.npm.include.map(({ dir }) => dir), ['studio', 'studio-embedded']);
+  assert.deepEqual(plan.npm.include.map(({ dir }) => dir), ['studio']);
   assert.equal(affectedBuilds(['studio-old/src/index.ts']).frontend, false);
 });
 

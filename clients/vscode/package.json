@@ -1516,7 +1516,6 @@
     "@seanhogg/builderforce-memory-engine": "^2026.10.65",
     "@seanhogg/builderforce-memory-mcp": "^2026.10.89",
     "@seanhogg/builderforce-studio": "link:../../studio",
-    "@seanhogg/builderforce-voice": "link:../../voice",
     "@seanhogg/builderforce-webcontainers": "^2026.11.29",
     "@seanhogg/builderforce-webcontainers-core": "^2026.11.29",
     "@types/mocha": "^10.0.10",

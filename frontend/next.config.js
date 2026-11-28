@@ -326,7 +326,7 @@ const nextConfig = {
   // a `next build` anywhere else still gates on both.
   eslint: { ignoreDuringBuilds: process.env.NEXT_SKIP_BUILD_CHECKS === '1' },
   typescript: { ignoreBuildErrors: process.env.NEXT_SKIP_BUILD_CHECKS === '1' },
-  transpilePackages: ['@monaco-editor/react', 'monaco-editor', '@seanhogg/builderforce-studio', '@seanhogg/builderforce-studio-embedded', '@seanhogg/builderforce-sdk', '@seanhogg/builderforce-brain-ui'],
+  transpilePackages: ['@monaco-editor/react', 'monaco-editor', '@seanhogg/builderforce-studio', '@seanhogg/builderforce-sdk', '@seanhogg/builderforce-brain-ui'],
   // Turbopack powers local development. Keep its behavior aligned with the
   // webpack production build below: resolve linked workspace packages from the
   // monorepo root, and prevent browser bundles from following Transformers.js
@@ -350,7 +350,9 @@ const nextConfig = {
       '@seanhogg/bfi-web/wasm-url': '../packages/bfi-web/wasm-url.js',
       '@seanhogg/builderforce-sdk': '../sdk/dist/index.mjs',
       '@seanhogg/builderforce-studio': '../studio/dist/index.mjs',
-      '@seanhogg/builderforce-studio-embedded': '../studio-embedded/dist/index.mjs',
+      '@seanhogg/builderforce-studio/react': '../studio/dist/react.mjs',
+      '@seanhogg/builderforce-studio/voice': '../studio/dist/voice.mjs',
+      '@seanhogg/builderforce-studio/styles.css': '../studio/dist/styles.css',
       'mp4-muxer': './node_modules/mp4-muxer/build/mp4-muxer.mjs',
       'webm-muxer': './node_modules/webm-muxer/build/webm-muxer.mjs',
       'onnxruntime-node': './src/lib/turbopackEmptyModule.ts',

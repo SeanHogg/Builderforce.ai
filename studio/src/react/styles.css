@@ -1,5 +1,5 @@
 /*
- * @seanhogg/builderforce-studio — styles for StudioPanel and friends.
+ * @seanhogg/builderforce-studio/styles.css — styles for StudioPanel and friends.
  *
  * All selectors are prefixed `bfs-` to avoid colliding with host application
  * styles. CSS custom properties cascade from `:root` of the host so the panel

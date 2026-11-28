@@ -6,7 +6,7 @@
  * implementation. Paths are repository-relative and may use either slash style.
  */
 
-import { normalizeRelPath } from '@seanhogg/builderforce-code/walk';
+import { normalizeRelPath } from '@builderforce/code/walk';
 
 export type DeliverableEvidence = 'none' | 'docs_only' | 'implementation' | 'unknown';
 type PathKind = 'source' | 'test' | 'configuration' | 'migration' | 'documentation';

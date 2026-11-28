@@ -19,7 +19,7 @@
  * A folder root (no base commit) has no baseline: its changed files alone make it `not-applicable` or `insufficient-data`.
  */
 
-import { isSkippedDirName } from "@seanhogg/builderforce-code/walk";
+import { isSkippedDirName } from "@builderforce/code/walk";
 import { runGit } from "@builderforce/agent-tools/node-git-history";
 import { strideSample } from "@builderforce/agent-tools/sampling";
 import type { LocalFirstStore } from "@builderforce/local-first";

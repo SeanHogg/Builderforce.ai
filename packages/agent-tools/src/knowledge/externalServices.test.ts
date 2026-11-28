@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contentBadges } from './codeFileBadges.js';
 import { EXTERNAL_SERVICE_SPECIFIERS, externalsBadge, MAX_EXTERNALS } from './externalServices.js';
-import { extractSymbols } from '@seanhogg/builderforce-code/parse';
+import { extractSymbols } from '@builderforce/code/parse';
 
 describe('externalsBadge', () => {
   it('names the known services a file imports, sorted and comma-joined', () => {

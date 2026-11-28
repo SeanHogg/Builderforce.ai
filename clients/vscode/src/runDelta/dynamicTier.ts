@@ -37,7 +37,7 @@ import { nodeAnalyzerExec } from "./analyzers/nodeAnalyzerExec";
 import { analyzeRepo } from "./analyzers/repoAnalyzers";
 import type { PreparedDelta } from "./preparedPorts";
 import { tmpdir } from "node:os";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 /** One repository's dynamic tier may run at most this long, whatever its policy asks. */
 export const MAX_REPO_DYNAMIC_MS = 30 * 60_000;

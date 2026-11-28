@@ -28,11 +28,9 @@ RUN set -eu; \
     for pair in \
       "sdk=@seanhogg/builderforce-sdk" \
       "studio=@seanhogg/builderforce-studio" \
-      "studio-embedded=@seanhogg/builderforce-studio-embedded" \
       "brain-embedded=@seanhogg/builderforce-brain-embedded" \
       "packages/brain-ui=@seanhogg/builderforce-brain-ui" \
       "builderforce-embedded=@seanhogg/builderforce-embedded" \
-      "voice=@seanhogg/builderforce-voice" \
     ; do \
       dir="/repo/${pair%%=*}"; name="${pair#*=}"; \
       mkdir -p "$dir"; \

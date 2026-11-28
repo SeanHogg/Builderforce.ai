@@ -383,7 +383,7 @@ function installBundledAnalyzers() {
 }
 
 /**
- * The symbol index's tree-sitter wasm (`@seanhogg/builderforce-code/parse/node` →
+ * The symbol index's tree-sitter wasm (`@builderforce/code/parse/node` →
  * `node-tree-sitter.ts`): the web-tree-sitter runtime plus the grammars it loads, copied to
  * `out/tree-sitter/` (`out/` ships in the .vsix; activation points the extractor there).
  * The grammar list is IMPORTED from that module (`TREE_SITTER_GRAMMAR_WASMS`, the same

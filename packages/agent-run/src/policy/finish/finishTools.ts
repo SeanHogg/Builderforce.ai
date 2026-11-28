@@ -7,7 +7,7 @@
  * No `node:*` imports, no DOM.
  */
 
-import { normalizeRelPath } from "@seanhogg/builderforce-code/walk";
+import { normalizeRelPath } from "@builderforce/code/walk";
 
 // ── Honesty: a claimed check that could not have run ─────────────────────────
 

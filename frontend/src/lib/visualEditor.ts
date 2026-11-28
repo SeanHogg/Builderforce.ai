@@ -29,7 +29,7 @@
  */
 
 import { injectIntoHead } from '@/lib/previewInjection';
-import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { toPosixPath } from '@builderforce/code/walk';
 
 /** postMessage type carrying a selection out of the preview. Namespaced. */
 export const VISUAL_SELECT_MESSAGE = 'builderforce:visual-select';

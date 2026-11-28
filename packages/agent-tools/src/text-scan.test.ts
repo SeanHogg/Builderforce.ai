@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SEARCH_MAX_MATCHES } from "@builderforce/tool-output-policy";
-import { compileSearchPattern, findLiteralMatches, isValidRegex, MATCH_TEXT_MAX, scanFiles, smartCaseSensitive } from "@seanhogg/builderforce-code/scan";
+import { compileSearchPattern, findLiteralMatches, isValidRegex, MATCH_TEXT_MAX, scanFiles, smartCaseSensitive } from "@builderforce/code/scan";
 import { memoryWorkspaceFs } from "./memoryWorkspaceFs.js";
 
 describe("pattern helpers", () => {

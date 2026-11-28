@@ -27,7 +27,7 @@ import {
   type QualityMode,
   type ShotValidation,
   type Storyboard,
-} from '@seanhogg/builderforce-studio';
+} from '../../index';
 import { ModelPicker } from './ModelPicker';
 import { CoherenceControls } from './CoherenceControls';
 import { VideoPreview } from './VideoPreview';

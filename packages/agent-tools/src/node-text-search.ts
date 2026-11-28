@@ -23,9 +23,9 @@
 import { spawn } from "node:child_process";
 import type { RepoSearchResult } from "./capabilities.js";
 import { toPosixRel } from "./node-path.js";
-import { WORKSPACE_SKIP_DIRS, isIndexedDirName } from "@seanhogg/builderforce-code/walk";
+import { WORKSPACE_SKIP_DIRS, isIndexedDirName } from "@builderforce/code/walk";
 import { SEARCH_MAX_MATCHES } from "@builderforce/tool-output-policy";
-import { isValidRegex, MATCH_TEXT_MAX, orderMatches, SCAN_MAX_FILE_BYTES, smartCaseSensitive, type SearchMatch } from "@seanhogg/builderforce-code/scan";
+import { isValidRegex, MATCH_TEXT_MAX, orderMatches, SCAN_MAX_FILE_BYTES, smartCaseSensitive, type SearchMatch } from "@builderforce/code/scan";
 
 /** Wall-clock bound on a ripgrep run; what it has found by then is returned as truncated. */
 const RIPGREP_TIMEOUT_MS = 20_000;

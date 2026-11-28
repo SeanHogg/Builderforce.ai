@@ -13,7 +13,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 const LOCAL = /^local:[0-9a-f]{16}$/;
 /** `scheme://authority/path?query#fragment` for the network schemes a git remote uses. */

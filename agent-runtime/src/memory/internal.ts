@@ -6,7 +6,7 @@ import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
 import { walkWorkspace } from "@builderforce/agent-tools/workspace";
 import { isWorkspaceNotePath, WORKSPACE_NOTES_DIR, WORKSPACE_NOTES_FILES } from "@builderforce/agent-tools/watch-port";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { resolveAgentRuntimeDir, resolveWorkspaceFilePath } from "../agents/workspace.js";
 import { runTasksWithConcurrency } from "../utils/run-with-concurrency.js";
 

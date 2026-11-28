@@ -13,7 +13,7 @@
  * Pure apart from that per-shell verdict; the command TEXT stays in `git-tools.ts`.
  */
 
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import type { ShellCapability } from "./capabilities.js";
 import type { ToolResult } from "./tool.js";
 

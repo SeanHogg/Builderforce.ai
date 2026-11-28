@@ -1,4 +1,4 @@
-import { createServerCapture } from '@seanhogg/builderforce-quality/server';
+import { createServerCapture } from '@seanhogg/builderforce-insights/server';
 import type { CaughtErrorRecord } from '../../application/observability/caughtErrorReporter';
 import type { RequestScope } from '../../application/shared/requestScope';
 import type { Env } from '../../env';

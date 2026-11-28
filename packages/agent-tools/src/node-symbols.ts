@@ -20,14 +20,14 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import type { RepoSymbolsCapability, SymbolFindResult, SymbolMatch } from "./capabilities.js";
-import { isUnderScopeDir, normalizeScopeDir, isIndexedDirName, WORKSPACE_SKIP_DIRS } from "@seanhogg/builderforce-code/walk";
+import { isUnderScopeDir, normalizeScopeDir, isIndexedDirName, WORKSPACE_SKIP_DIRS } from "@builderforce/code/walk";
 import { isPathInside, toPosixRel } from "./node-path.js";
 import { gitIgnoredMatcher, gitIgnoredSubset } from "./node-git-ignore.js";
 import { readSnapshotText, reportIndexFailure, writeSnapshotText, type IndexFailureSink } from "./node-index-layout.js";
-import { extractSymbols, isSymbolIndexable, SYMBOL_KINDS, type CodeSymbol, type SymbolKind } from "@seanhogg/builderforce-code/parse";
+import { extractSymbols, isSymbolIndexable, SYMBOL_KINDS, type CodeSymbol, type SymbolKind } from "@builderforce/code/parse";
 import type { WatchPort } from "./watch-port.js";
 
-// The per-export remover (the `unused-export` fix) parses with the tree-sitter grammars (`@seanhogg/builderforce-code/parse/node`).
+// The per-export remover (the `unused-export` fix) parses with the tree-sitter grammars (`@builderforce/code/parse/node`).
 export { removeExportFromSource } from "./node-export-remover.js";
 
 /** How a file's definitions are read. `id` is stamped on the snapshot: a snapshot built by

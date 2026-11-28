@@ -1,16 +1,18 @@
 /**
- * @seanhogg/builderforce-quality — embeddable browser error-capture SDK.
+ * @seanhogg/builderforce-insights/errors — embeddable browser error-capture SDK.
  *
  * Drop-in: `BuilderforceQuality.init({ key, endpoint })` hooks `window.onerror` +
  * `unhandledrejection`, batches captured errors, and ships them to your keyed
  * Quality ingest endpoint in the canonical format. Manual capture via
  * `captureException` / `captureMessage`. Flushes on a timer and on page hide
- * (via `sendBeacon`) so nothing is lost on navigation.
+ * (keepalive request, `sendBeacon` fallback) so nothing is lost on navigation.
  */
 
-import type { CaptureContext, NormalizedErrorEvent, QualityClientOptions } from './types';
-import { toEvent, postEvents } from './core';
+import type { CaptureContext, QualityClientOptions } from './types';
+import { toEvent } from './core';
+import { createErrorQueue, type ErrorQueue } from './delivery';
 import { installCanvasPreviewReporter } from './canvasPreview';
+import { subscribePageErrors } from '../shared/pageErrors';
 
 export type { CaptureContext, NormalizedErrorEvent, QualityClientOptions, ErrorLevel, StackFrame } from './types';
 export {
@@ -22,23 +24,18 @@ const DEFAULTS = { maxBatch: 20, flushIntervalMs: 5000, autoCapture: true, frame
 
 export class QualityClient {
   private readonly opts: Required<Pick<QualityClientOptions, 'maxBatch' | 'flushIntervalMs' | 'autoCapture' | 'framePreview'>> & QualityClientOptions;
-  private buffer: NormalizedErrorEvent[] = [];
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private readonly queue: ErrorQueue;
   private detach: Array<() => void> = [];
 
   constructor(options: QualityClientOptions) {
     if (!options.key) throw new Error('builderforce-quality: `key` is required');
     if (!options.endpoint) throw new Error('builderforce-quality: `endpoint` is required');
     this.opts = { ...DEFAULTS, ...options };
+    this.queue = createErrorQueue(this.opts, this.opts);
     if (this.opts.autoCapture) this.installBrowserHooks();
     // A framed page is opaque to whatever framed it, so a preview of this page cannot see
     // it throw. This is how it can — a no-op, and not even a listener, when unframed.
     if (this.opts.framePreview) this.detach.push(installCanvasPreviewReporter());
-    if (typeof setInterval !== 'undefined') {
-      this.timer = setInterval(() => void this.flush(), this.opts.flushIntervalMs);
-      // Don't keep a Node process alive purely for the flush timer.
-      (this.timer as unknown as { unref?: () => void })?.unref?.();
-    }
   }
 
   /** Current page URL, when running in a browser. */
@@ -48,67 +45,36 @@ export class QualityClient {
 
   /** Capture an Error (or any thrown value). */
   captureException(err: unknown, ctx?: CaptureContext): void {
-    this.enqueue(toEvent(err, this.opts, ctx, this.currentUrl()));
+    this.queue.enqueue(toEvent(err, this.opts, ctx, this.currentUrl()));
   }
 
   /** Capture a plain message (no Error object). */
   captureMessage(message: string, ctx?: CaptureContext): void {
-    this.enqueue(toEvent(new Error(message), this.opts, { level: 'info', ...ctx }, this.currentUrl()));
+    this.queue.enqueue(toEvent(new Error(message), this.opts, { level: 'info', ...ctx }, this.currentUrl()));
   }
 
-  private enqueue(ev: NormalizedErrorEvent): void {
-    this.buffer.push(ev);
-    if (this.buffer.length >= this.opts.maxBatch) void this.flush();
-  }
-
-  /** Send any buffered events now. */
-  async flush(): Promise<void> {
-    if (this.buffer.length === 0) return;
-    const batch = this.buffer.splice(0, this.buffer.length);
-    const ok = await postEvents(this.opts, batch);
-    // Re-queue on failure so a transient outage doesn't drop reports (bounded).
-    if (!ok) this.buffer.unshift(...batch.slice(0, this.opts.maxBatch * 5));
-  }
-
-  /** Best-effort synchronous flush for page-hide via sendBeacon. */
-  private beacon(): void {
-    if (this.buffer.length === 0) return;
-    const batch = this.buffer.splice(0, this.buffer.length);
-    const url = `${this.opts.endpoint.replace(/\/$/, '')}/events?key=${encodeURIComponent(this.opts.key)}`;
-    const nav = typeof navigator !== 'undefined' ? navigator : undefined;
-    if (nav?.sendBeacon) {
-      nav.sendBeacon(url, new Blob([JSON.stringify(batch)], { type: 'application/json' }));
-    } else {
-      void postEvents(this.opts, batch);
-    }
+  /** Send any queued events now. */
+  flush(): Promise<void> {
+    return this.queue.flush();
   }
 
   private installBrowserHooks(): void {
     const w = typeof window !== 'undefined' ? window : undefined;
     if (!w) return;
 
-    const onError = (e: ErrorEvent) => {
-      this.captureException(e.error ?? new Error(e.message), { url: e.filename ?? undefined });
-    };
-    const onRejection = (e: PromiseRejectionEvent) => {
-      this.captureException(e.reason ?? new Error('Unhandled promise rejection'));
-    };
-    const onHide = () => this.beacon();
-
-    w.addEventListener('error', onError);
-    w.addEventListener('unhandledrejection', onRejection);
-    w.addEventListener('pagehide', onHide);
+    // `error` + `unhandledrejection` come from the shared hub (one listener pair for the
+    // page, however many Insights modules listen); `pagehide` is this client's own.
     this.detach.push(
-      () => w.removeEventListener('error', onError),
-      () => w.removeEventListener('unhandledrejection', onRejection),
-      () => w.removeEventListener('pagehide', onHide),
+      subscribePageErrors((e) => this.captureException(e.error, { url: e.filename })),
     );
+    const onHide = () => void this.queue.flush(true);
+    w.addEventListener('pagehide', onHide);
+    this.detach.push(() => w.removeEventListener('pagehide', onHide));
   }
 
   /** Detach all listeners and stop the flush timer. */
   close(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    this.queue.close();
     for (const d of this.detach) d();
     this.detach = [];
   }

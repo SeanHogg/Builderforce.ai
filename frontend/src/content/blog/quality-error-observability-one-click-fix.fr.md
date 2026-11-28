@@ -12,7 +12,7 @@ Le **pilier Qualité** de Builderforce.ai referme cette boucle. Il ingère les e
 
 Vous n’avez pas à arracher ce que vous avez. Qualité normalise cinq sources derrière une seule forme d’événement canonique :
 
-- **Native** — le SDK de navigateur `@seanhogg/builderforce-quality` capture automatiquement `window.onerror` et les rejets de promesses non gérés, les regroupe par lots et les envoie sur minuteur ou au masquage de la page via `sendBeacon` pour que rien ne soit perdu à la navigation. Ajoutez une seule balise `<script>` et vous rapportez.
+- **Native** — le SDK de navigateur `@seanhogg/builderforce-insights/errors` capture automatiquement `window.onerror` et les rejets de promesses non gérés, les regroupe par lots et les envoie sur minuteur ou au masquage de la page via `sendBeacon` pour que rien ne soit perdu à la navigation. Ajoutez une seule balise `<script>` et vous rapportez.
 - **OpenTelemetry (OTLP)** — pointez votre exportateur OTLP existant vers le point d’ingestion ; les journaux de niveau erreur et les spans à statut d’erreur deviennent des événements d’erreur.
 - **Sentry, PostHog, LogRocket** — connectez un webhook et la plateforme vérifie sa signature HMAC, normalise la charge utile et l’intègre au même flux. Les connexions Sentry peuvent rattraper les anciens tickets à l’association.
 

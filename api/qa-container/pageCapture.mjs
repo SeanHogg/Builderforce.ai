@@ -9,7 +9,7 @@
  *                    THE `applyVisualPatch`, screenshot each, upload, report.
  *
  * Selector derivation and patch semantics are NOT copied here: the API names the page
- * kit bundle (`replay-sdk/src/pageKit.ts`, published to the CDN with the player) and
+ * kit bundle (`insights-sdk/src/replay/pageKit.ts`, published to the CDN with the player) and
  * this job injects it into the page, so the rect map names elements exactly as the
  * recorder's clicks do. The page is only READ: every non-GET request is aborted, so a
  * capture can never submit a form or sign in, and nothing is clicked or typed.

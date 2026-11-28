@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { resolveStateDir } from "../config/paths.js";

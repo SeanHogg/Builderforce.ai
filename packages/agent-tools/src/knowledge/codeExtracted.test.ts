@@ -6,7 +6,7 @@ import { fixtureSnapshot } from './codeFixtures.test-util.js';
 const ROOT = 'r';
 const ref = (path: string) => `src:${ROOT}::${path}`;
 
-/** A tiny `SerializedRepoGraph` as `@seanhogg/builderforce-code/graph` serializes it. */
+/** A tiny `SerializedRepoGraph` as `@builderforce/code/graph` serializes it. */
 const repoGraph = {
   version: 1 as const,
   graph: {

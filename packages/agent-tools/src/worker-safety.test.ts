@@ -25,7 +25,7 @@ function sourceFiles(): string[] {
     .filter((f: string) => !NODE_ONLY_MODULES.has(f));
 }
 
-/** `@seanhogg/builderforce-code`: every subpath is Worker- and browser-safe except `./parse/node` (the tree-sitter loader). */
+/** `@builderforce/code`: every subpath is Worker- and browser-safe except `./parse/node` (the tree-sitter loader). */
 const CODE_SRC = join(SRC, "..", "..", "code", "src");
 const CODE_NODE_ONLY_DIR = join(CODE_SRC, "parse", "node");
 
@@ -47,13 +47,13 @@ function codeImports(file: string): string[] {
   return Array.from(source.matchAll(/\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)["']([^"']+)["']/g), ([, specifier]) => specifier!);
 }
 
-describe("worker safety: @seanhogg/builderforce-code", () => {
+describe("worker safety: @builderforce/code", () => {
   it("keeps the Node parser and builtins out of every Worker-safe subpath", () => {
     const offenders: string[] = [];
     for (const file of codeSourceFiles(CODE_SRC)) {
       if (isWithin(CODE_NODE_ONLY_DIR, file)) continue;
       for (const specifier of codeImports(file)) {
-        const usesNodeParser = specifier === "@seanhogg/builderforce-code/parse/node"
+        const usesNodeParser = specifier === "@builderforce/code/parse/node"
           || (specifier.startsWith(".") && isWithin(CODE_NODE_ONLY_DIR, resolve(dirname(file), specifier)));
         if (isBuiltin(specifier) || usesNodeParser) offenders.push(`${file}: ${specifier}`);
       }

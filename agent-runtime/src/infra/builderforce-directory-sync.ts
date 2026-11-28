@@ -1,7 +1,7 @@
 import { builderforceApiBase } from "./builderforce-http.js";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isOutputDirName } from "@seanhogg/builderforce-code/walk";
+import { isOutputDirName } from "@builderforce/code/walk";
 import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
 import { SNAPSHOT_FILE_MAX_BYTES } from "@builderforce/tool-output-policy";
 import {

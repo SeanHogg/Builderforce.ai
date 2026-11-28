@@ -1,5 +1,5 @@
 /**
- * Public types for @seanhogg/builderforce-voice.
+ * Public types for @seanhogg/builderforce-studio/voice.
  *
  * The package's job is one seam — `resolveNarrationEngine` — that turns a
  * `voiceId` (a `studio_voice_clones.id`) + text into audio, choosing the best
@@ -11,12 +11,10 @@
 /** Which backend actually produced (or would produce) the audio. */
 export type NarrationEngineId = 'clone-client' | 'clone-server' | 'fallback';
 
-/** One word's playback span — mirrors the studio engine + `studio_voiceovers`. */
-export interface WordTimestamp {
-  word: string;
-  startMs: number;
-  endMs: number;
-}
+/** One word's playback span — the studio engine's own type (type-only, so the
+ *  `/voice` entry never loads the engine at runtime). */
+import type { WordTimestamp } from '../engine/voice/types';
+export type { WordTimestamp };
 
 export interface SynthesizeRequest {
   /** Text to speak (the LLM-generated words). */

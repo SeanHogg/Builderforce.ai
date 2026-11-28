@@ -22,7 +22,7 @@
  */
 
 import { rankByCount } from "@seanhogg/builderforce-memory/working";
-import { isTestSourcePath } from "@seanhogg/builderforce-code/parse";
+import { isTestSourcePath } from "@builderforce/code/parse";
 
 /** Directory names of the on-disk knowledge tree, so no surface spells them itself. */
 export const KNOWLEDGE_DIRS = {

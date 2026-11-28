@@ -33,7 +33,7 @@ import { pool } from "./pool";
 import { runContextOf, type RunContext } from "./sideContext";
 import { typescriptAnalyzer } from "./typescriptAnalyzer";
 import { bundledTypescriptEntry } from "./typescriptEntry";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 /** Both sides' analyzer results of one repository, as the worker's `analyze` port serves them. */
 export interface PreparedAnalyzers {

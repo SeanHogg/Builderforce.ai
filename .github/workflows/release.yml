@@ -227,7 +227,7 @@ jobs:
   # Session-replay CDN (PRD 33 D5): cdn.builderforce.ai/replay/v1/loader.js, the hashed
   # recorder, replay/manifest.json and embed/v1.js, from a public R2 bucket with no Worker.
   # After package-npm so the npm entry and the CDN ship from one green build. It runs even
-  # when an UNRELATED package leg failed (`!cancelled()`), and gates itself: replay-sdk's
+  # when an UNRELATED package leg failed (`!cancelled()`), and gates itself: insights-sdk's
   # own type-check, tests, build and gzip budgets must pass before anything is uploaded.
   # cdn-publish.sh uploads the immutable recorder first and the manifest LAST, so the
   # manifest never names a recorder that is not public yet.
@@ -261,8 +261,8 @@ jobs:
         with:
           scope: publish-cdn
 
-      - name: Verify and build replay-sdk
-        working-directory: replay-sdk
+      - name: Verify and build insights-sdk
+        working-directory: insights-sdk
         run: |
           pnpm install --frozen-lockfile
           npm run type-check
@@ -291,7 +291,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-        run: bash .github/scripts/cdn-publish.sh replay-sdk/dist/assets
+        run: bash .github/scripts/cdn-publish.sh insights-sdk/dist/assets
 
   # The .NET runtime bundle for the webcontainers version the frontend installed (its lockfile), mirrored
   # from npm (@seanhogg/builderforce-webcontainers-dotnet@<version>) into builderforce-cdn under

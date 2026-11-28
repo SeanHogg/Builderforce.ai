@@ -24,7 +24,7 @@ import { extractFocusPaths, runOutcomeMemoryKey } from '@builderforce/agent-tool
 import type { Db } from '../../../infrastructure/database/connection';
 import type { Env } from '../../../env';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
-import { normalizeRelPath } from '@seanhogg/builderforce-code/walk';
+import { normalizeRelPath } from '@builderforce/code/walk';
 import { recordCloudToolEvent } from '../cloudToolEvents';
 import { recordVerifyEvents, type InRunVerifyOutcome } from '@builderforce/agent-run';
 

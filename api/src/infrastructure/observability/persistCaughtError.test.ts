@@ -9,7 +9,7 @@ vi.mock('../database/connection', () => ({
   }),
 }));
 
-vi.mock('@seanhogg/builderforce-quality/server', () => ({
+vi.mock('@seanhogg/builderforce-insights/server', () => ({
   createServerCapture: () => ({ captureException }),
 }));
 

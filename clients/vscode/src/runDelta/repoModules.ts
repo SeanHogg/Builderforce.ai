@@ -6,7 +6,7 @@
  */
 
 import type { RepoPlacement } from "./repoPlacement";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 /** The `rootModules` root of the repository's own aliases, or undefined when the knowledge folder's serve (same root). */
 export function repoModulesRoot(

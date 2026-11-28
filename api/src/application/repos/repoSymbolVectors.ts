@@ -24,14 +24,14 @@
  * AI call; only the query is embedded.
  */
 
-import type { MapSymbol, RepoGraph } from '@seanhogg/builderforce-code/graph';
+import type { MapSymbol, RepoGraph } from '@builderforce/code/graph';
 import { sha256Hex, type IndexDoc } from '@seanhogg/builderforce-memory/knowledge';
 import type { Env } from '../../env';
 import { fnv1a32 } from '../../domain/shared/strings';
 import { MEMORY_VECTOR_SPACES, embedMemoryTexts, type EmbeddingEnv } from '../memory/memoryEmbedding';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { bgeM3Embedder } from '../knowledge/knowledgeEmbedder';
-import { normalizeScopeDir } from '@seanhogg/builderforce-code/walk';
+import { normalizeScopeDir } from '@builderforce/code/walk';
 import { r2KnowledgeIndexPort } from '../knowledge/knowledgeIndexPort';
 import { repoVectorsObjectKey, type RepoMapKeyParts } from './repoMapStore';
 

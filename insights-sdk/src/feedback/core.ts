@@ -3,9 +3,11 @@
  * transport are unit-testable without a browser.
  */
 
+import { DEFAULT_API_BASE, normalizeEndpoint as normalizeApiEndpoint } from '../shared/endpoint';
+import { postJson } from '../shared/transport';
 import type { FeedbackKind, FeedbackLabels, FeedbackPayload, FeedbackWidgetOptions } from './types';
 
-export const DEFAULT_ENDPOINT = 'https://api.builderforce.ai/api/feedback-ingest';
+export const DEFAULT_ENDPOINT = `${DEFAULT_API_BASE}/api/feedback-ingest`;
 
 export const ALL_KINDS: FeedbackKind[] = ['feature', 'bug', 'idea', 'other'];
 
@@ -37,8 +39,7 @@ export const DEFAULT_LABELS: FeedbackLabels = {
 
 /** Trim a trailing slash (and a mistakenly-included /submit) off the endpoint. */
 export function normalizeEndpoint(endpoint: string | undefined): string {
-  const base = (endpoint ?? DEFAULT_ENDPOINT).trim().replace(/\/+$/, '');
-  return base.replace(/\/submit$/, '') || DEFAULT_ENDPOINT;
+  return normalizeApiEndpoint(endpoint, DEFAULT_ENDPOINT);
 }
 
 /** The kinds to offer: the caller's list filtered to known values, else all. */
@@ -105,10 +106,8 @@ export async function postFeedback(
   fetchFn: typeof fetch = fetch,
 ): Promise<SubmitOutcome> {
   try {
-    const res = await fetchFn(`${normalizeEndpoint(endpoint)}/submit`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify(payload),
+    const res = await postJson(fetchFn, `${normalizeEndpoint(endpoint)}/submit`, JSON.stringify(payload), {
+      headers: { Authorization: `Bearer ${key}` },
     });
     if (res.status === 429) {
       // The body names WHICH ceiling refused it. Read defensively: this snippet

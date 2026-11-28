@@ -5,8 +5,8 @@
  * WebNN (via onnxruntime-web), CLIP tokenization (via @huggingface/transformers),
  * Mamba SSM temporal coherence, and WebCodecs MP4 muxing. No React, no UI.
  *
- * For a ready-made React `<StudioPanel>`, install
- * @seanhogg/builderforce-studio-embedded, which builds on this engine.
+ * For a ready-made React `<StudioPanel>`, import
+ * `@seanhogg/builderforce-studio/react`, which builds on this engine.
  */
 
 export type {

@@ -4,7 +4,7 @@
 >
 > Headless, fully client-side AI video-generation **engine** for the browser. Runs LCM / SD-Turbo diffusion on WebGPU or WebNN, conditioned on a Mamba SSM state for frame-to-frame temporal coherence, and muxes MP4 via WebCodecs. No React, no UI, no server GPU.
 
-This package is the **engine**. For a ready-made React `<StudioPanel>` component, install [`@seanhogg/builderforce-studio-embedded`](https://www.npmjs.com/package/@seanhogg/builderforce-studio-embedded), which builds on this.
+The package root is the **engine**. A ready-made React `<StudioPanel>` is the `/react` subpath, and the voice-cloning + narration client is the `/voice` subpath (both below). `react` / `react-dom` are optional peers, needed only for `/react`.
 
 ## Where this fits
 Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../docs/specs/README.md)). This package serves **Make**: the headless client-side media engine behind Studio.
@@ -70,6 +70,67 @@ const result = await engine.generate({
 `VideoEngine`, `probeDevice`, `hasWebGPUSupport`, `configureOnnxRuntime`, `MODEL_REGISTRY`, and all engine types (`MambaStateSnapshot`, `DiffusionModelId`, `GenerateOptions`, `GenerateResult`, `ProbedDevice`, …).
 
 WASM binaries load from a CDN at runtime via `configureOnnxRuntime()` so nothing multi-MB ships in your bundle.
+
+| Entry | What it is |
+|---|---|
+| `@seanhogg/builderforce-studio` | the headless engine |
+| `@seanhogg/builderforce-studio/capabilities` | device probing / routing only |
+| `@seanhogg/builderforce-studio/voice` | voice-cloning + narration client (no engine at runtime) |
+| `@seanhogg/builderforce-studio/react` | `<StudioPanel>` and friends (needs `react`, `react-dom`) |
+| `@seanhogg/builderforce-studio/styles.css` | stylesheet for the `/react` components |
+
+## `/react` — embeddable Studio for React
+
+Drop `<StudioPanel>` into any app for client-side video generation. It self-gates: it probes WebGPU, then WebNN, then CPU, and renders an unsupported state when no path is viable.
+
+```tsx
+import { StudioPanel } from '@seanhogg/builderforce-studio/react';
+import '@seanhogg/builderforce-studio/styles.css';
+
+export function App() {
+  return (
+    <StudioPanel
+      authToken={process.env.BUILDERFORCE_TOKEN!}  // bfk_* API key or tenant JWT
+      defaultModel="lcm-dreamshaper-v7"
+      onVideoGenerated={(blob, mambaState) => { /* play, upload, or persist */ }}
+    />
+  );
+}
+```
+
+Inside a host that already has chrome, pass `hideHeader`, `promptValue` and `onPromptChange`. The `/react` entry also re-exports the engine so one import is enough. Components: `StudioPanel`, `ModelPicker`, `CoherenceControls`, `VideoPreview`, `ProgressFeedback`, `QualityTierPicker`, `StoryboardEditor`; hook: `useEngineStatus`.
+
+## `/voice` — voice cloning and narration
+
+One seam, `resolveNarrationEngine()` (or the `VoiceClient` wrapper), turns a `voiceId` (a `studio_voice_clones.id`) plus text into audio, choosing the best available backend and degrading **honestly**:
+
+1. **On-device clone** (`clone-client`): the SSM clone engine on WebGPU. $0 marginal infra, nothing billed. Preferred when available.
+2. **Server clone** (`clone-server`): `POST /api/studio/voice-clones/:id/synthesize` on the gateway. License-checked, token-metered (`voice_clone_synthesis`), cached, persisted to `studio_voiceovers`. Works on every device.
+3. **Named fallback** (`fallback`): your existing non-cloned voice. Used only when no clone path can run, and always flagged `cloned: false` with a reason, so the UI can say "Cloning unavailable, using Narrator".
+
+The `/voice` entry has only type-level imports of the engine, so importing it never loads onnxruntime-web or transformers.
+
+```ts
+import { VoiceClient } from '@seanhogg/builderforce-studio/voice';
+
+const voice = new VoiceClient({ apiKey: process.env.BUILDERFORCE_API_KEY! });
+const result = await voice.narrate('clone_abc123', { text: 'The AI wrote this.' });
+// result.engineId === 'clone-server', result.cloned === true
+```
+
+On-device (free, when WebGPU is present), pass the engine from the root entry:
+
+```ts
+import { VoiceClient } from '@seanhogg/builderforce-studio/voice';
+import { VoiceCloneEngine } from '@seanhogg/builderforce-studio';
+
+const engine = new VoiceCloneEngine();
+const speaker = engine.enroll(referencePcm); // enrol once, persist the embedding
+const voice = new VoiceClient({ apiKey, clientEngine: engine });
+const result = await voice.narrate('clone_abc123', { text }, { speaker });
+```
+
+`getEngineUnavailableReason(providers)` is the single source of truth for "can I clone right now": the picker, the dubbing panel header and the pitch button read it instead of each recomputing availability.
 
 ## Weight caching, residency and prefetch
 

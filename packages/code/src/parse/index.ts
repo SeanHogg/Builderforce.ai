@@ -1,5 +1,5 @@
 /**
- * `@seanhogg/builderforce-code/parse` - reading source text: symbol definitions, their call
+ * `@builderforce/code/parse` - reading source text: symbol definitions, their call
  * relations, the comment/string masker, test-path rules. Pure and runtime-neutral (Worker, browser
  * and Node alike). The tree-sitter loader is Node-only and lives behind `./parse/node`.
  */

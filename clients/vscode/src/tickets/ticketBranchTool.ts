@@ -16,7 +16,7 @@ import { listTasksForReview } from "../bfApi";
 import { listCheckouts } from "../workspace/workspaceCheckouts";
 import type { ToolDef } from "../tools/fileTools";
 import { toolMutating } from "../tools/toolMutating";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { GitRepo, mapLimit, type BranchComparison, type BranchRef } from "../git/gitBranchFacts";
 import {
   branchForTicket,

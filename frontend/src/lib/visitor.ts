@@ -16,7 +16,7 @@ const VISITOR_KEY = 'bf_visitor_id';
  * Epoch ms at which THIS browser minted `bf_visitor_id`. The session-replay
  * recorder shares `bf_visitor_id` on builderforce.ai and loads after this module
  * has minted it, so on its own it would report every visitor as returning; it
- * reads this key instead (`replay-sdk/src/ids.ts`, `storageKeys(ns).minted`).
+ * reads this key instead (`insights-sdk/src/replay/ids.ts`, `storageKeys(ns).minted`).
  * Written only when a NEW id is minted, never for an id read back.
  */
 export const VISITOR_MINTED_AT_KEY = 'bf_visitor_minted_at';

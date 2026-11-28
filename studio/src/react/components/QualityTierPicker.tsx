@@ -18,7 +18,7 @@
  * resolves to. DRY: every "what does each tier mean" decision lives here.
  */
 
-import { MODEL_REGISTRY, type DiffusionModelId, type QualityMode } from '@seanhogg/builderforce-studio';
+import { MODEL_REGISTRY, type DiffusionModelId, type QualityMode } from '../../index';
 
 interface QualityTierDef {
   id: QualityMode;

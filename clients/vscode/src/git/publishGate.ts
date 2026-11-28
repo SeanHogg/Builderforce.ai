@@ -33,7 +33,7 @@ import {
 import { isManifestPath, manifestRefusal } from "../composerCommands/manifestGate";
 import { runGitRaw } from "./gitCli";
 import { messageOf } from "../shared/messageOf";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 /** Runs `git <args>` in the call's directory and returns stdout, or undefined when git refused. */
 export type GitRunner = (args: string) => Promise<string | undefined>;

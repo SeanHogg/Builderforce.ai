@@ -1,7 +1,7 @@
 /**
- * `@seanhogg/builderforce-replay` — npm entry (global `BuilderforceReplay`).
+ * `@seanhogg/builderforce-insights/replay` — npm entry (global `BuilderforceReplay`).
  *
- *   import { startReplay } from '@seanhogg/builderforce-replay';
+ *   import { startReplay } from '@seanhogg/builderforce-insights/replay';
  *   startReplay({ site: 'bfr_…' });
  *
  * It injects the CDN loader, so the recorder updates without a reinstall.

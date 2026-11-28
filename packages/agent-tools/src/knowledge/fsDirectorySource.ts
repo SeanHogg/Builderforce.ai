@@ -21,7 +21,7 @@
 
 import { CONTENT_HASH_RULE, contentHash, mediaTypeOfPath, memoryHashCache, msToNs, type DirectorySource, type GitHints, type HashCache } from '@seanhogg/builderforce-memory/knowledge';
 import type { SourceDocument } from '@seanhogg/builderforce-memory/ingest';
-import { isSkippedDirName, isVcsMetadataName, skippedDirReason, WORKSPACE_SKIP_DIRS, type SkippedFolder, toPosixPath, toRepoKey } from '@seanhogg/builderforce-code/walk';
+import { isSkippedDirName, isVcsMetadataName, skippedDirReason, WORKSPACE_SKIP_DIRS, type SkippedFolder, toPosixPath, toRepoKey } from '@builderforce/code/walk';
 import { slashPath } from './rootRelative.js';
 import { StatWalk } from './statWalk.js';
 import { withDocumentText } from './documents/withDocumentText.js';

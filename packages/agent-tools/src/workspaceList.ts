@@ -8,7 +8,7 @@
 
 import { LIST_MAX_FILES, LIST_RETURN_MAX } from "@builderforce/tool-output-policy";
 import type { RepoListResult } from "./capabilities.js";
-import { dirMayContainGlobMatch, matchGlobInScope } from "@seanhogg/builderforce-code/walk";
+import { dirMayContainGlobMatch, matchGlobInScope } from "@builderforce/code/walk";
 import type { WorkspaceEntry, WorkspaceFs } from "./workspace.js";
 
 export interface WalkOptions {

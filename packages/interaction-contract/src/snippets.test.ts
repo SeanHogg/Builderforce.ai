@@ -10,7 +10,7 @@ describe('replaySnippets', () => {
 
   it('builds the npm snippet', () => {
     expect(replaySnippets({ siteKey: 'bfr_abc123' }).npm).toBe(
-      "import { startReplay } from '@seanhogg/builderforce-replay';\nstartReplay({ site: 'bfr_abc123' });",
+      "import { startReplay } from '@seanhogg/builderforce-insights/replay';\nstartReplay({ site: 'bfr_abc123' });",
     );
   });
 

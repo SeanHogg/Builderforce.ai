@@ -13,7 +13,7 @@
  * be verified clean, so the switch is refused — fail closed.
  */
 
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { detectBranchSwitch, type BranchSwitch } from "./branch-switch.js";
 import { parsePorcelainPaths, pendingChangesSummary } from "./git-status.js";
 import type { ShellResult } from "./capabilities.js";

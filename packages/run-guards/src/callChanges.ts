@@ -6,4 +6,4 @@
  * ledger) reads it through this module — including the batched `edit_file({ edits: [...] })`
  * form once invisible to all of them (VS Code chat #146477). Holds no logic of its own.
  */
-export { callChangesOf, changedPathsOf, type CallChange } from "@seanhogg/builderforce-code/parse";
+export { callChangesOf, changedPathsOf, type CallChange } from "@builderforce/code/parse";

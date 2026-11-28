@@ -1,5 +1,5 @@
 import os from "node:os";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { formatCliCommand } from "../cli/command-format.js";
 import { collectConfigEnvVars } from "../config/env-vars.js";
 import type { BuilderForceAgentsConfig } from "../config/types.js";

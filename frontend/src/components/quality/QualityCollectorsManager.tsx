@@ -146,7 +146,7 @@ function CollectorPanel({
     ?? (collector.previousKeyExpiresAt && new Date(collector.previousKeyExpiresAt) > new Date()
       ? collector.previousKeyExpiresAt
       : null);
-  const sdkSnippet = `<script src="https://unpkg.com/@seanhogg/builderforce-quality"></script>
+  const sdkSnippet = `<script src="https://unpkg.com/@seanhogg/builderforce-insights/dist/errors.global.js"></script>
 <script>
   BuilderforceQuality.init({ key: '${keyLabel}', endpoint: '${ingestBase}' });
 </script>`;

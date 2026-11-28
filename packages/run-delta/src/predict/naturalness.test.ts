@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeLanguageOf } from '@seanhogg/builderforce-code/parse';
+import { codeLanguageOf } from '@builderforce/code/parse';
 import { codeLineTokens, trainTrigram } from './ngram.js';
 import {
     MAX_SCORED_LINES, MIN_BASELINE_LINES, NATURALNESS_MODEL_ID, NATURALNESS_PREDICTION_ID, UNUSUAL_Z, naturalnessCollector, naturalnessLanguageOf, predictNaturalness,

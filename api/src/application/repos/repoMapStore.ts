@@ -9,7 +9,7 @@
  * (`resolveRepoCommitSha`), which the git provider refuses without read access.
  */
 
-import { REPO_GRAPH_VERSION, type SerializedRepoGraph } from '@seanhogg/builderforce-code/graph';
+import { REPO_GRAPH_VERSION, type SerializedRepoGraph } from '@builderforce/code/graph';
 import type { Env } from '../../env';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 

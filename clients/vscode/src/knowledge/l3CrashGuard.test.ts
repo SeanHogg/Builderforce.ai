@@ -16,7 +16,7 @@ const { memento } = vi.hoisted(() => ({
 vi.mock("./knowledgeSyncStatus", () => ({ hostMemento: () => memento }));
 vi.mock("@builderforce/agent-tools/node-git-history", () => ({ recentCommits: vi.fn(async () => (h.sha ? [{ sha: h.sha, paths: [] }] : [])) }));
 vi.mock("../tools/localCapabilities", () => ({ buildLocalCapabilityProvider: () => ({}) }));
-vi.mock("@seanhogg/builderforce-code/graph", () => ({ repoMapPort: {} }));
+vi.mock("@builderforce/code/graph", () => ({ repoMapPort: {} }));
 vi.mock("./l3Worker", () => ({
   runL3InWorker: vi.fn(async () => {
     h.runs += 1;

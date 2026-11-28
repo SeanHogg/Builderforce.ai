@@ -1,5 +1,5 @@
 import { classifyRequest } from "@builderforce/agent-stall";
-import { normalizeRelPathKey } from "@seanhogg/builderforce-code/walk";
+import { normalizeRelPathKey } from "@builderforce/code/walk";
 import { executableTokensOf, runsCheck, shellCommandOf } from "@builderforce/run-guards";
 import type { RunState, RunTask } from "../../contract.js";
 import type { PolicyToolCall } from "../hooks.js";

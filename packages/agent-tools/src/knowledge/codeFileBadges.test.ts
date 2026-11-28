@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { codeParser, isCodePath } from './codePack.js';
 import { contentBadges } from './codeFileBadges.js';
-import { extractSymbols } from '@seanhogg/builderforce-code/parse';
+import { extractSymbols } from '@builderforce/code/parse';
 
 const ctx = { rootId: 'r', knownKeys: new Map(), resolvePath: () => undefined };
 const doc = (path: string, text: string) => ({ id: path, tenantId: 't', content: { kind: 'text' as const, text, mediaType: 'text/plain' } });

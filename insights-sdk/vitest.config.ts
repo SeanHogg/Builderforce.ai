@@ -14,7 +14,7 @@ export default defineConfig({
   resolve: {
     alias: [
       ...sourcePackageAliases(path.resolve(root, '..')),
-      { find: /^rrweb$/, replacement: path.resolve(root, 'src/rrweb.mock.ts') },
+      { find: /^rrweb$/, replacement: path.resolve(root, 'src/replay/rrweb.mock.ts') },
     ],
   },
 });

@@ -76,6 +76,11 @@ describe("model routing is centralized", () => {
     }
   });
 
+  it("gates every native gateway stream send even after its base setting changes", () => {
+    const routing = stripComments(fs.readFileSync(path.join(SRC, "models/modelRouting.ts"), "utf8"));
+    expect(routing).toMatch(/createNativeStream\(getBaseUrl\(\), apiKey, \(input, init\) => platformFetch\(input, init, "gateway-inference"\), gatewayWorkspaceHeaders\)/);
+  });
+
   it("keeps the gateway client ignorant of on-device models", () => {
     // The gateway module may read the local SETTINGS (it owns configuration accessors),
     // but it must not parse local refs or dispatch to a runtime — that briefly leaked

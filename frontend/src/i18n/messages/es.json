@@ -15566,7 +15566,7 @@
         "appHint": "Las apps alojadas en Builderforce no necesitan fragmento: activa en su lugar la grabación para la app.",
         "hints": {
           "script": "Pega esto en la sección head de cada página.",
-          "npm": "Instala @seanhogg/builderforce-replay y llama a esto una vez al iniciar tu app.",
+          "npm": "Instala @seanhogg/builderforce-insights y llama a esto una vez al iniciar tu app.",
           "gtm": "Añade una etiqueta de HTML personalizado con este contenido y actívala en todas las páginas."
         },
         "copy": "Copiar",

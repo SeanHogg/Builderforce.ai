@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-const SCRIPT = path.resolve(path.dirname(expect.getState().testPath!), '../../.github/scripts/merge-replay-manifest.mjs');
+const SCRIPT = path.resolve(path.dirname(expect.getState().testPath!), '../../../.github/scripts/merge-replay-manifest.mjs');
 
 const NEW = { latest: { version: '2026.10.4', url: 'replay/r/recorder.bbbbbbbbbbbb.js', hash: 'bbbbbbbbbbbb' } };
 const dirs: string[] = [];

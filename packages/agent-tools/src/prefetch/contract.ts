@@ -84,7 +84,7 @@ export interface PrefetchExecHost {
     rootId: string;
     /** Root-relative files the person is working in (open or touched) — scopes lint, typecheck and related tests. */
     focusFiles?(): readonly string[];
-    /** The repo map (`@seanhogg/builderforce-code/graph`'s `repoMapPort`): its `references` edges ride the code-pack analysis. Absent ⇒ none. */
+    /** The repo map (`@builderforce/code/graph`'s `repoMapPort`): its `references` edges ride the code-pack analysis. Absent ⇒ none. */
     repoGraph?: RepoGraphPort;
     /**
      * Runs the code-pack analysis (analyzers + repo graph + conversion) OFF this thread — the editor's L3 worker. Resolves

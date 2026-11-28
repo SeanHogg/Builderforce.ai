@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 mocks.init.mockReturnValue({ close: mocks.close });
 
-vi.mock('@seanhogg/builderforce-quality', () => ({ init: mocks.init }));
+vi.mock('@seanhogg/builderforce-insights/errors', () => ({ init: mocks.init }));
 vi.mock('@/lib/reportError', () => ({ reportProductApiError: mocks.reportProductApiError }));
 
 import { QualityErrorReporter } from './QualityErrorReporter';

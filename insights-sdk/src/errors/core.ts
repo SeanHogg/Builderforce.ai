@@ -1,27 +1,9 @@
 /** Source-agnostic helpers shared by the browser and Node entrypoints. */
 
-import type { CaptureContext, NormalizedErrorEvent, QualityClientOptions, StackFrame } from './types';
-
-/** Parse a V8/Firefox-style stack string into frames (best-effort). */
-export function parseStack(stack: string | undefined): StackFrame[] | undefined {
-  if (!stack) return undefined;
-  const frames: StackFrame[] = [];
-  for (const raw of stack.split('\n')) {
-    const line = raw.trim();
-    // "at fn (file:line:col)"  |  "at file:line:col"  |  "fn@file:line:col"
-    const m =
-      line.match(/^at\s+(.+?)\s+\((.+?):(\d+):(\d+)\)$/) ||
-      line.match(/^at\s+(.+?):(\d+):(\d+)$/) ||
-      line.match(/^(.+?)@(.+?):(\d+):(\d+)$/);
-    if (!m) continue;
-    if (m.length === 5) {
-      frames.push({ function: m[1] || null, file: m[2] || null, line: Number(m[3]), column: Number(m[4]) });
-    } else if (m.length === 4) {
-      frames.push({ function: null, file: m[1] || null, line: Number(m[2]), column: Number(m[3]) });
-    }
-  }
-  return frames.length ? frames : undefined;
-}
+import { normalizeEndpoint } from '../shared/endpoint';
+import { parseStack } from '../shared/stack';
+import { createFetchSink, type BatchSink } from '../shared/transport';
+import type { CaptureContext, NormalizedErrorEvent, QualityClientOptions } from './types';
 
 /** Build a canonical event from an Error (or any thrown value) + options/context. */
 export function toEvent(
@@ -49,23 +31,30 @@ export function toEvent(
   };
 }
 
-/** POST a batch of events to `${endpoint}/events`. Resolves false on failure (never throws). */
+/** `${endpoint}/events` — where a batch of events is POSTed. */
+export function eventsUrl(opts: QualityClientOptions): string {
+  return `${normalizeEndpoint(opts.endpoint)}/events`;
+}
+
+/** The same URL with the key in the query, for `sendBeacon` (it cannot set a header). */
+export function beaconUrl(opts: QualityClientOptions): string {
+  return `${eventsUrl(opts)}?key=${encodeURIComponent(opts.key)}`;
+}
+
+/** The sink that POSTs to the ingest with the bearer key (and the caller's injected fetch). */
+export function eventsSink(opts: QualityClientOptions): BatchSink {
+  return createFetchSink({ fetchFn: opts.fetchFn, headers: { Authorization: `Bearer ${opts.key}` } });
+}
+
+/** POST a batch of events to `${endpoint}/events`, once. Resolves false on failure (never throws). */
 export async function postEvents(
   opts: QualityClientOptions,
   events: NormalizedErrorEvent[],
 ): Promise<boolean> {
   if (events.length === 0) return true;
-  const url = `${opts.endpoint.replace(/\/$/, '')}/events`;
-  const fetchFn = opts.fetchFn ?? (typeof fetch !== 'undefined' ? fetch : undefined);
-  if (!fetchFn) return false;
   try {
-    const res = await fetchFn(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${opts.key}` },
-      body: JSON.stringify(events),
-      keepalive: true,
-    });
-    return res.ok;
+    const res = await eventsSink(opts).post(eventsUrl(opts), JSON.stringify(events), { keepalive: true, gzip: false });
+    return res.status >= 200 && res.status < 300;
   } catch {
     return false;
   }

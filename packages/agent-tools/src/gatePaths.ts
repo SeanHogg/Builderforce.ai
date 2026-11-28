@@ -11,7 +11,7 @@
  * Pure: no `node:*`, so it compiles into the Worker, the browser and Node.
  */
 
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 export const PATCH_MARKERS = {
   begin: "*** Begin Patch",

@@ -90,12 +90,6 @@ importers:
       '@seanhogg/builderforce-studio':
         specifier: link:../studio
         version: link:../studio
-      '@seanhogg/builderforce-studio-embedded':
-        specifier: link:../studio-embedded
-        version: link:../studio-embedded
-      '@seanhogg/builderforce-voice':
-        specifier: link:../voice
-        version: link:../voice
       '@seanhogg/builderforce-webcontainers':
         specifier: ^2026.11.30
         version: 2026.11.30(@typescript/typescript6@6.0.2)

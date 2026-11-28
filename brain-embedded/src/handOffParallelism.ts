@@ -20,7 +20,7 @@
  */
 
 import { overlappingScopes } from '@builderforce/agent-tools';
-import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { toPosixPath } from '@builderforce/code/walk';
 
 /** What the split reads of a task. */
 export interface ScopedTask {

@@ -10,7 +10,7 @@
 import { analyseWorkspaceExtracted, graphAcceptsOf, type WorkspaceExtracted, type WorkspaceExtractedHooks } from "@builderforce/agent-tools/knowledge";
 import type { PartitionRegistry } from "@seanhogg/builderforce-memory/knowledge";
 import type { L3CacheBinding } from "@builderforce/agent-tools";
-import { repoMapPort } from "@seanhogg/builderforce-code/graph";
+import { repoMapPort } from "@builderforce/code/graph";
 import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
 import { indexerL3Binding } from "../runDelta/analyzers/l3Binding";
 import {

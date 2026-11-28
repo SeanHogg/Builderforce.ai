@@ -1,5 +1,5 @@
 /**
- * @seanhogg/builderforce-code/graph — the cloud repo map (PRD C5): bf-index's file reference graph,
+ * @builderforce/code/graph — the cloud repo map (PRD C5): bf-index's file reference graph,
  * personalized PageRank and token-budgeted renderer in pure TypeScript, for the surface
  * that has no disk and no `bf-context` binary (the durable cloud runner). The container
  * runs the real bf-context; both produce the same map format.

@@ -1,4 +1,4 @@
-import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { toPosixPath } from '@builderforce/code/walk';
 
 export interface TaskExecutionActivityInput {
   id: number;

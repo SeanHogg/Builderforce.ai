@@ -1,14 +1,14 @@
 /**
- * The `code_analysis` tool's facts, read through THE repo map (`@seanhogg/builderforce-code/graph`):
+ * The `code_analysis` tool's facts, read through THE repo map (`@builderforce/code/graph`):
  * the file reference graph (dependencies / dependents / impact radius) comes from its
  * {@link RepoGraph}; the per-file definitions (functions, classes, interfaces, exports) come
  * from the one shared symbol extractor the map itself is built on. This replaced the
  * TypeScript-compiler code map (`ast-parser.ts` + `code-map.ts`).
  */
 
-import { matchGlob, isIndexedDirName } from "@seanhogg/builderforce-code/walk";
-import { extractSymbols, symbolLanguageOf, type CodeSymbol } from "@seanhogg/builderforce-code/parse";
-import { isMapCandidate, RepoGraph, repoMapPort } from "@seanhogg/builderforce-code/graph";
+import { matchGlob, isIndexedDirName } from "@builderforce/code/walk";
+import { extractSymbols, symbolLanguageOf, type CodeSymbol } from "@builderforce/code/parse";
+import { isMapCandidate, RepoGraph, repoMapPort } from "@builderforce/code/graph";
 import { walkWorkspace } from "@builderforce/agent-tools/workspace";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
 import { logWarn } from "../../logger.js";

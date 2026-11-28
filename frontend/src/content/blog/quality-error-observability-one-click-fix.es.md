@@ -10,7 +10,7 @@ El **pilar Quality** de Builderforce.ai cierra ese bucle. Ingiere errores como c
 
 No tienes que arrancar lo que ya tienes. Quality normaliza cinco fuentes detrás de una única forma de evento canónica:
 
-- **Nativo** — el SDK de navegador `@seanhogg/builderforce-quality` captura automáticamente `window.onerror` y los rechazos de promesas no gestionados, los agrupa en lotes y los envía con un temporizador o al ocultar la página mediante `sendBeacon`, para que no se pierda nada al navegar. Añade una sola etiqueta `<script>` y ya estás reportando.
+- **Nativo** — el SDK de navegador `@seanhogg/builderforce-insights/errors` captura automáticamente `window.onerror` y los rechazos de promesas no gestionados, los agrupa en lotes y los envía con un temporizador o al ocultar la página mediante `sendBeacon`, para que no se pierda nada al navegar. Añade una sola etiqueta `<script>` y ya estás reportando.
 - **OpenTelemetry (OTLP)** — apunta tu exportador OTLP existente al endpoint de ingesta; los registros de nivel error y los spans con estado de error se convierten en eventos de error.
 - **Sentry, PostHog, LogRocket** — conecta un webhook y la plataforma verifica su firma HMAC, normaliza la carga útil y la incorpora al mismo flujo. Las conexiones de Sentry pueden rellenar incidencias históricas al conectarse.
 

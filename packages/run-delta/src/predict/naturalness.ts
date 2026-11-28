@@ -27,7 +27,7 @@
  */
 
 import { strideSample } from '@builderforce/agent-tools/sampling';
-import { codeLanguageOf, isCodeLanguage } from '@seanhogg/builderforce-code/parse';
+import { codeLanguageOf, isCodeLanguage } from '@builderforce/code/parse';
 import { sha256Hex } from '@seanhogg/builderforce-memory/retrieval';
 import { meanAndSd } from '@seanhogg/builderforce-memory/stats';
 import { changedLines } from '../dynamic/changedLines.js';

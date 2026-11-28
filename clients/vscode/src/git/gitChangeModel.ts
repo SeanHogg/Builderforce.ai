@@ -11,7 +11,7 @@
  * (the ticket rail's "Changes (N)" pill + the shared brain-ui `PendingChangesList`).
  */
 
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 /**
  * `Status` from the Git extension API, as the numeric enum it actually is on the

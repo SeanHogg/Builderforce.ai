@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { errorFingerprint, errorMark, firstFrame, watchErrors } from './errors';
+import { errorMark, watchErrors } from './errors';
+import { errorFingerprint, firstFrame } from '../shared/stack';
 
 const V8_STACK = [
   "TypeError: Cannot read properties of undefined (reading 'x')",

@@ -2,7 +2,8 @@ import { gunzipSync } from 'node:zlib';
 import { CompressionStream as NodeCompressionStream } from 'node:stream/web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { REPLAY_LIMITS, type ReplayChunk } from '@builderforce/interaction-contract';
-import { ChunkBatch, gzipJson, type BatchSink, type ChunkHeader, type PostOptions } from './batch';
+import { gzipJson, type BatchSink, type PostOptions } from '../shared/transport';
+import { ChunkBatch, type ChunkHeader } from './batch';
 
 function header(over: Partial<ChunkHeader> = {}): ChunkHeader {
   return {

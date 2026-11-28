@@ -179,7 +179,7 @@ Following decision 4 (interface first; Rust only where a benchmark proves a gain
 
 The one coding provider is new in agent-tools, beside `CapabilityProvider`. Host side effects stay in the hosts as decorators: commits, leases, secret inspection, R2 history, symbol `markDirty` and run bookkeeping.
 
-**Step 5 (the reusable package).** The runtime-neutral algorithms and the tree-sitter loader move into `packages/code` (`@seanhogg/builderforce-code`, the renamed code-index), which sits **below** agent-tools:
+**Step 5 (the reusable package).** The runtime-neutral algorithms and the tree-sitter loader move into `packages/code` (`@builderforce/code`, the renamed code-index), which sits **below** agent-tools:
 
 ```
 hosts (vscode, agent-runtime, api, frontend)
@@ -287,7 +287,7 @@ agent-runtime's native `read` and `edit` (`native-file-tools.ts`) run on the sha
 5. **The reusable package (one implementer).**
    - Move the neutral algorithms into `packages/code`: `symbols`, `callScan`, `callShape`, `ownerSpans`, `symbolImports`, `symbolRelations`, `callbackOwners`, `codeMask`, `testPaths`, `escapeRegex`, `edit`, `edit-match`, `editBalance`, `exportRemoval`, `importRewrite`, `glob`, `skipDirs`, `text-scan` and `chunk`; fold in all of repo-map; add `node-tree-sitter` + `retryingLoad` as `/parse/node`.
    - code-index's orchestrator moves to agent-tools `node-code-index`.
-   - Rename the package to `@seanhogg/builderforce-code`, retarget every importer and tsconfig `paths`, and delete the `repo-map` package.
+   - Rename the package to `@builderforce/code`, retarget every importer and tsconfig `paths`, and delete the `repo-map` package.
    - Then a review (Opus), a verify and a commit.
    - **Layout as built:** `/parse` (symbols, symbolRelations, callShape, codeMask, testPaths, escapeRegex), `/parse/node` (tree-sitter), `/graph` (all of repo-map), `/edit` (edit, editBalance, exportRemoval, importRewrite), `/walk` (glob, skipDirs), `/scan` (text-scan), `/chunk`. `/scan` owns the read-side port (`ScanFs`, `ScanResult`, `FileErrorCode`) that agent-tools' `WorkspaceFs`, `RepoSearchResult` and `WorkspaceErrorCode` now alias. Three tests stay in agent-tools because they use its fixtures: `text-scan.test.ts` uses `memoryWorkspaceFs`, `symbolRelations.test.ts` uses `codeParser`, and `exportRemoval.test.ts` runs `node-export-remover`.
    - **Status:** CIX-G029 is recorded in [DONE.md](../../../DONE.md). The follow-up cleanup stays in the gap register.

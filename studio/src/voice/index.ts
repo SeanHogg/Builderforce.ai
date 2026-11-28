@@ -1,5 +1,5 @@
 /**
- * @seanhogg/builderforce-voice — voice-cloning + LLM-narration client for
+ * @seanhogg/builderforce-studio/voice — voice-cloning + LLM-narration client for
  * Builderforce.ai Studio.
  *
  * One seam, `resolveNarrationEngine` (and the `VoiceClient` wrapper around it),
@@ -21,11 +21,7 @@ export { ServerCloneProvider, isEntitlementError } from './server-provider';
 export type { ServerProviderOptions } from './server-provider';
 
 export { ClientCloneProvider } from './client-provider';
-export type {
-  ClientProviderOptions,
-  StudioCloneEngine,
-  StudioSpeakerEmbedding,
-} from './client-provider';
+export type { ClientProviderOptions, CloneSynthesizer } from './client-provider';
 
 export { FallbackVoiceProvider } from './fallback-provider';
 export type { FallbackProviderOptions } from './fallback-provider';

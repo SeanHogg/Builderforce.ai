@@ -5,7 +5,7 @@
  */
 
 import { dirname, join, relative } from "node:path";
-import { isIndexedDirName } from "@seanhogg/builderforce-code/walk";
+import { isIndexedDirName } from "@builderforce/code/walk";
 
 export type TraceRunner = "vitest" | "jest" | "node";
 export type TracePackageManager = "npm" | "pnpm" | "yarn" | "bun";

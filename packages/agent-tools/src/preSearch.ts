@@ -12,7 +12,7 @@
  * index (the editor, on-prem) shares the rule, and a test pins both.
  */
 
-import { escapeRegex } from "@seanhogg/builderforce-code/parse";
+import { escapeRegex } from "@builderforce/code/parse";
 import type { RepoSearchResult, SymbolFindResult } from "./capabilities.js";
 
 export interface PreSearchPorts {

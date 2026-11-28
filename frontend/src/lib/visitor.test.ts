@@ -5,7 +5,7 @@ import { getExistingVisitorId, getVisitorId, VISITOR_MINTED_AT_KEY } from './vis
 /**
  * `bf_visitor_id` is minted here before the session-replay recorder loads, so the
  * mint time is recorded beside it — and ONLY for a new id — for the recorder to
- * tell a new visitor from a returning one (`replay-sdk/src/ids.ts`).
+ * tell a new visitor from a returning one (`insights-sdk/src/replay/ids.ts`).
  */
 
 function clearCookies(): void {

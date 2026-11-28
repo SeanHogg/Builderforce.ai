@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RepoSearchResult, SymbolFindResult, SymbolMatch } from "./capabilities.js";
-import { escapeRegex } from "@seanhogg/builderforce-code/parse";
+import { escapeRegex } from "@builderforce/code/parse";
 import { extractIdentifiers, preSearch, preSearchFiles } from "./preSearch.js";
 
 const match = (name: string, path: string, line: number, kind: SymbolMatch["kind"] = "function"): SymbolMatch => ({ name, path, line, kind, exported: true });

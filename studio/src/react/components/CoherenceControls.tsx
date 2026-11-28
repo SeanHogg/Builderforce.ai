@@ -1,4 +1,4 @@
-import type { CoherenceMode } from '@seanhogg/builderforce-studio';
+import type { CoherenceMode } from '../../index';
 
 interface CoherenceControlsProps {
   mode: CoherenceMode;

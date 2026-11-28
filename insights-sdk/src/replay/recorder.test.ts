@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayChunk, ReplayClientConfig } from '@builderforce/interaction-contract';
-import type { BatchSink } from './batch';
+import type { BatchSink } from '../shared/transport';
 import type { QueuedCall } from './handoff';
 import { startRecorder, type RecorderHandle } from './recorder';
 import { recordCalls } from './rrweb.mock';

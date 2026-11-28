@@ -8,7 +8,7 @@
  * file-category classifier (verified 2026-11-09), so this is the one copy — do not add a second.
  */
 
-import { isGeneratedDirName } from '@seanhogg/builderforce-code/walk';
+import { isGeneratedDirName } from '@builderforce/code/walk';
 import { pathOfRef, type KNode } from '@seanhogg/builderforce-memory/knowledge';
 
 export type FileCategory = 'source' | 'test' | 'doc' | 'config' | 'style' | 'data' | 'other';

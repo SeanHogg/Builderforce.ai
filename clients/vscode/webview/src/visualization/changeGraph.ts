@@ -18,7 +18,7 @@ import {
   type PendingChangeStatus,
 } from '../../../src/git/gitChangeModel';
 import { keyOf, toPosix, type FileDiff } from './diffModel';
-import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { toPosixPath } from '@builderforce/code/walk';
 
 /** One node of the change graph: a file the run touched. */
 export interface ChangeNode {

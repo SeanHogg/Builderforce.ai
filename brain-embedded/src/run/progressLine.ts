@@ -12,7 +12,7 @@
  */
 
 import { isTestPath } from '@builderforce/run-guards';
-import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { toPosixPath } from '@builderforce/code/walk';
 
 /** The trace-event slice this module reads — structural, so no runtime import of the
  *  triage module (and its dependency graph) is needed; `BrainTraceEvent` satisfies it. */

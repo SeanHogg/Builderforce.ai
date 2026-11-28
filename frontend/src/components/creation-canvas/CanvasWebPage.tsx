@@ -50,7 +50,7 @@ import { faultMessage } from '@/lib/apiClient';
  *     nothing from inside a cross-origin document — no `contentWindow.console`,
  *     no error events, no `PerformanceObserver` entries. Pages the canvas writes
  *     carry `CANVAS_PREVIEW_REPORTER`; pages somebody else wrote carry it by
- *     loading `@seanhogg/builderforce-quality`. A page carrying neither is
+ *     loading `@seanhogg/builderforce-insights/errors`. A page carrying neither is
  *     reported as UNKNOWN rather than as clean — see `canvasPreviewSummary`'s
  *     `reported` flag, which exists so those two states cannot be conflated.
  *

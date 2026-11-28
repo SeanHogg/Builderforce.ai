@@ -15566,7 +15566,7 @@
         "appHint": "托管在 Builderforce 上的应用无需代码片段：改为为该应用开启录制即可。",
         "hints": {
           "script": "将其粘贴到每个页面的 head 部分。",
-          "npm": "安装 @seanhogg/builderforce-replay，然后在应用启动时调用一次。",
+          "npm": "安装 @seanhogg/builderforce-insights，然后在应用启动时调用一次。",
           "gtm": "用此内容添加一个自定义 HTML 标签，并在所有页面上触发。"
         },
         "copy": "复制",

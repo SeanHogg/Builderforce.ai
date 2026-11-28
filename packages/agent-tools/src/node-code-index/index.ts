@@ -1,13 +1,13 @@
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { extname } from "node:path";
 import type { RepoReadCapability, SemanticSearchResult } from "../capabilities.js";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { gitIgnoredMatcher } from "../node-git-ignore.js";
 import { resolveInsideRoot, resolveInsideRootReal, toPosixRel } from "../node-path.js";
-import { treeSitterSymbolExtractor } from "@seanhogg/builderforce-code/parse/node";
+import { treeSitterSymbolExtractor } from "@builderforce/code/parse/node";
 import { nodeWatchPort } from "../node-watch-port.js";
 import { isIndexStatePath, type WatchPort } from "../watch-port.js";
-import { DEFAULT_REPO_MAP_LIMITS, isMapCandidate } from "@seanhogg/builderforce-code/graph";
+import { DEFAULT_REPO_MAP_LIMITS, isMapCandidate } from "@builderforce/code/graph";
 import {
   createKnowledgeIndex,
   loadKnowledgeIndex,
@@ -15,7 +15,7 @@ import {
   type EmbedderPort,
   type IndexDoc,
 } from "@seanhogg/builderforce-memory/knowledge";
-import { codeChunks, type CodeChunk } from "@seanhogg/builderforce-code/chunk";
+import { codeChunks, type CodeChunk } from "@builderforce/code/chunk";
 import { codeIndexStorage, type CodeFileRecord, type StoredCodeIndex } from "./storage.js";
 import { codeIndexPath } from "../node-index-layout.js";
 

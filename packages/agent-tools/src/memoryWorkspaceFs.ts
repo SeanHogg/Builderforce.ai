@@ -6,7 +6,7 @@
  * writes show through); a plain record is copied into a fresh map, exposed as `files`.
  */
 
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import type { WorkspaceEntry, WorkspaceFs, WorkspaceRead } from "./workspace.js";
 
 export interface MemoryWorkspaceFs extends WorkspaceFs {

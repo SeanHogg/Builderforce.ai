@@ -8,7 +8,7 @@
  * outside). Pure.
  */
 
-import { toPosixPath, toRepoKey } from '@seanhogg/builderforce-code/walk';
+import { toPosixPath, toRepoKey } from '@builderforce/code/walk';
 import type { CodeAnalysisSnapshot } from '../codeAnalysis.js';
 import type { SerializedRepoGraphShape } from './codeExtracted.js';
 

@@ -13,7 +13,7 @@
  * the chat recorded no changes of its own — so it filters to nothing, and the pill
  * shows no count rather than claiming the workspace's pre-existing uncommitted work.
  */
-import { stripLeadingDotSlash, toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 
 export interface ScopableChange {
   /** Absolute path. */

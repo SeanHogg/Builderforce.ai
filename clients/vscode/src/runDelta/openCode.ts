@@ -13,7 +13,7 @@ import { isPathInside, resolveInsideRootReal } from "@builderforce/agent-tools/n
 import type { LocalFirstStore } from "@builderforce/local-first";
 import type { RunDelta } from "@builderforce/run-delta";
 import { readRunDeltas } from "./runDeltaRecords";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 export interface OpenCodeRequest {
   runId: string;

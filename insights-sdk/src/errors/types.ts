@@ -1,13 +1,10 @@
 /** Canonical error-event spec — mirrors the Builderforce Quality `native` adapter. */
 
-export type ErrorLevel = 'fatal' | 'error' | 'warning' | 'info';
+import type { StackFrame } from '../shared/stack';
 
-export interface StackFrame {
-  function?: string | null;
-  file?: string | null;
-  line?: number | null;
-  column?: number | null;
-}
+export type { StackFrame };
+
+export type ErrorLevel = 'fatal' | 'error' | 'warning' | 'info';
 
 /** The wire shape posted to `${endpoint}/events`. */
 export interface NormalizedErrorEvent {

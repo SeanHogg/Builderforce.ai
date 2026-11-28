@@ -12,7 +12,7 @@
  */
 
 import type { AnalyzerExec, ExecResult } from '../adapters/analyzer.js';
-import { codeLanguageOf, isTestSourcePath } from '@seanhogg/builderforce-code/parse';
+import { codeLanguageOf, isTestSourcePath } from '@builderforce/code/parse';
 
 /**
  * The run's changed files the dynamic checks measure: JS/TS implementation files (what vitest relates tests to and

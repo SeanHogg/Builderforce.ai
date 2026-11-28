@@ -5,7 +5,7 @@
  * Per-file extraction cannot see other files, so cross-file structure is converted here,
  * once per root, from output the platform already produces:
  *
- *   • {@link repoGraphToExtracted} — `@seanhogg/builderforce-code/graph`'s serialized file graph:
+ *   • {@link repoGraphToExtracted} — `@builderforce/code/graph`'s serialized file graph:
  *     `references` edges weighted by the identifiers one file uses that the other defines;
  *   • {@link analysisToExtracted} — `codeAnalysis.ts`'s snapshot: dependency-cruiser import
  *     edges (`references`, weight 0 so PageRank stays repo-map's, `cycle` on circular
@@ -22,7 +22,7 @@ import { CODE_BADGES, codeFileNode, rootLevelExtracted } from './codeNodes.js';
 import { mapYielding } from './yieldLoop.js';
 
 /**
- * The part of `@seanhogg/builderforce-code/graph`'s `SerializedRepoGraph` this reads. Structural on
+ * The part of `@builderforce/code/graph`'s `SerializedRepoGraph` this reads. Structural on
  * purpose: repo-map imports `@builderforce/agent-tools/symbols`, so importing its type
  * here would make the two source packages a cycle (forbidden by the source-package graph
  * guard). A `SerializedRepoGraph` is assignable to it as-is.

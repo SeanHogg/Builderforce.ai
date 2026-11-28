@@ -25,7 +25,7 @@
 
 import { recordWorkSnapshot, type PolicyContext, type WorkEvidence } from '@builderforce/agent-run';
 import { isMatchableSpecItemId, parseSpecOpenItems, specTicketCoverage, type CoverageTicket, type SpecOpenItem } from '@builderforce/agent-tools';
-import { editedPathsOf } from '@seanhogg/builderforce-code/edit';
+import { editedPathsOf } from '@builderforce/code/edit';
 import { normalizeChatMode } from '../chatMode';
 import { declaresChatTicketListing, linkedTaskRows } from '../chatWorkLinking';
 import { errorMessage } from '../pageEngines/types';
@@ -36,7 +36,7 @@ import type { BrainTraceEvent } from '../brainTriage';
 import { readFileAnchors } from './answerAnchors';
 import type { BrainRunContext } from './brainRunContext';
 import { isCodeChangeTool } from '../localWorkspaceTools';
-import { normalizeRelPath } from '@seanhogg/builderforce-code/walk';
+import { normalizeRelPath } from '@builderforce/code/walk';
 import { latestStatus, listChatTickets, listingScopeOf, stepSucceeded, ticketMovesInRun, ticketsCreatedInRun } from './chatTickets';
 import { bounded, continuationLimits } from './deadline';
 import { asksThePerson } from './openLinkedWorkHold';

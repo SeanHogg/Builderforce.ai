@@ -10,7 +10,7 @@
  * size limits hold for a malicious upload exactly as for an honest one.
  */
 
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { parseFrontmatter, splitSkillMarkdown, type YamlParse } from "./frontmatter.js";
 import { serializeSkillMarkdown } from "./serialize.js";
 import { SKILL_BINARY_FILE_MAX_BYTES, SKILL_FILE, SKILL_PACKAGE_MAX_BYTES, isBinarySkillPath } from "./spec.js";

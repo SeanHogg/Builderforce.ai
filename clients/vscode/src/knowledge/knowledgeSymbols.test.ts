@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { extractSymbols } from "@seanhogg/builderforce-code/parse";
+import { extractSymbols } from "@builderforce/code/parse";
 import {
   cleanFileRefs, MAX_REF_LENGTH, MAX_SYMBOL_FILE_BYTES, MAX_SYMBOL_FILES, MAX_SYMBOL_TOTAL_BYTES, recordsOfFile, rootSymbols, SymbolCache, SymbolsGate,
   type SymbolFilePorts,

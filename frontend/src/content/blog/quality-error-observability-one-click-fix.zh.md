@@ -10,7 +10,7 @@ Builderforce.ai 的**质量支柱**补上了这个闭环。它像任何可观测
 
 你不必抛弃已有的东西。Quality 把五种来源规范化到同一个标准事件结构之后：
 
-- **原生**——`@seanhogg/builderforce-quality` 浏览器 SDK 会自动捕获 `window.onerror` 和未处理的 promise 拒绝，将它们批量处理，并通过定时器或页面隐藏时的 `sendBeacon` 发送出去，因此导航时不会丢失任何东西。放入一个 `<script>` 标签，你就开始上报了。
+- **原生**——`@seanhogg/builderforce-insights/errors` 浏览器 SDK 会自动捕获 `window.onerror` 和未处理的 promise 拒绝，将它们批量处理，并通过定时器或页面隐藏时的 `sendBeacon` 发送出去，因此导航时不会丢失任何东西。放入一个 `<script>` 标签，你就开始上报了。
 - **OpenTelemetry (OTLP)**——把你现有的 OTLP 导出器指向摄入端点；错误级别的日志和错误状态的 span 会变成错误事件。
 - **Sentry、PostHog、LogRocket**——连接一个 webhook，平台会校验其 HMAC 签名、规范化载荷，并把它汇入同一条数据流。Sentry 连接可以在接入时回填历史问题。
 

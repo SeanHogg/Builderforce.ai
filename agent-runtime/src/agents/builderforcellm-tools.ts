@@ -17,7 +17,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { stripLeadingDotSlash, toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { stripLeadingDotSlash, toPosixPath } from "@builderforce/code/walk";
 import type { RepoReadCapability } from "@builderforce/agent-tools";
 import { createRepoCapabilities } from "@builderforce/agent-tools/workspace";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";

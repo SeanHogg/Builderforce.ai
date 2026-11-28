@@ -16,7 +16,7 @@
 import { randomUUID } from "node:crypto";
 import type { Finding } from "@seanhogg/builderforce-memory/knowledge";
 import { sourcePathOf } from "@builderforce/agent-tools/knowledge";
-import { ExportRemovalRefusal } from "@seanhogg/builderforce-code/edit";
+import { ExportRemovalRefusal } from "@builderforce/code/edit";
 import { PathRefusal } from "./knowledgeFixPaths";
 import { applyCodemod, applyPlanned, exportNameOf, fixBranchName, isFixableKind, nodeFixPorts, serialized, type FixPorts } from "./knowledgeFixes";
 import { execCheck, partnerTestRoots, resolveCheck } from "./knowledgeFixSteps";

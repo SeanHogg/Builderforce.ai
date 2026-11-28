@@ -4,7 +4,7 @@
  *
  * The repository is read ONCE per commit: one tarball request, decompressed and walked
  * as it streams (`tarStream.ts`), each source file reduced to its facts by
- * `@seanhogg/builderforce-code/graph` (the TypeScript twin of bf-index's ranker) and dropped. The
+ * `@builderforce/code/graph` (the TypeScript twin of bf-index's ranker) and dropped. The
  * built graph is stored in R2 by repository + commit sha (`repoMapStore.ts`), so every
  * later call — the next tick, the next run, another tenant on the same commit — only
  * renders it, personalized by the call's `focus` and `query`.
@@ -24,7 +24,7 @@ import type { RepoMapResult, RepoSemanticCapability, SemanticSearchHit, Semantic
 import {
   DEFAULT_REPO_MAP_LIMITS, RepoGraph, RepoGraphBuilder, isMapCandidate, renderRepoMap, searchRepoSymbols,
   type RepoMapLimits, type SerializedRepoGraph,
-} from '@seanhogg/builderforce-code/graph';
+} from '@builderforce/code/graph';
 import { isBinaryBytes } from '@seanhogg/builderforce-memory/knowledge';
 import { reciprocalRankFusion } from '@seanhogg/builderforce-memory/retrieval';
 import type { Env } from '../../env';

@@ -17,7 +17,7 @@
  * entries joined by `;`, in source order, capped at {@link MAX_ROUTES}. Pure.
  */
 
-import { isTestSourcePath, maskSource } from '@seanhogg/builderforce-code/parse';
+import { isTestSourcePath, maskSource } from '@builderforce/code/parse';
 
 export const MAX_ROUTES = 50;
 

@@ -75,7 +75,7 @@ vi.mock('./useEngineStatus', () => ({
   }),
 }));
 
-vi.mock('@seanhogg/builderforce-studio', () => ({
+vi.mock('../../index', () => ({
   VideoEngine: h.VideoEngineMock,
   planScene: vi.fn(),
   storyboardFrameCount: (sb: { shots: { durationFrames: number }[] }) =>

@@ -1,4 +1,4 @@
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {

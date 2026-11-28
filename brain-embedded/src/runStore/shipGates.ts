@@ -48,7 +48,7 @@ import { parseSyncId } from '@builderforce/local-first';
 import { settleView } from './runBackstops';
 import { verificationOf } from '../run/brainCloseOut';
 import { finishConditionMet } from './deterministicFinish';
-import { stripLeadingDotSlash, toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 
 /** What a refusal call returns to the model (ordinary tool result, `ok:false`). */
 export interface Refusal {

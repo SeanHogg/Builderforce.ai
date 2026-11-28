@@ -76,7 +76,7 @@ export const EMBEDDED_REPLACED_TOOLS: readonly string[] =
  *
  * `data-builderforce-key` (the workspace key) drives the widget capabilities.
  * Session replay and heatmaps are a separate runtime that the embed boots ONLY
- * from `data-site` — an Insights site key (`replay-sdk/src/embed.ts`) — and the
+ * from `data-site` — an Insights site key (`insights-sdk/src/replay/embed.ts`) — and the
  * workspace key is never used as one. So the tag carries `data-site` exactly
  * when the workspace has an Insights site; without one, nothing this tag loads
  * records, and the surface says so rather than implying otherwise.
@@ -90,9 +90,9 @@ export function unifiedEmbedSnippet(publicKey: string, replaySiteKey: string | n
  * The page-side API a capability's runtime actually ships, as copyable code —
  * keyed by capability, and ONLY for a capability whose runtime exists.
  *
- * The unified embed (`replay-sdk/src/embed.ts`) boots session replay when its tag
+ * The unified embed (`insights-sdk/src/replay/embed.ts`) boots session replay when its tag
  * carries `data-site`, and the replay loader installs `window.BFReplay` (a stub
- * that queues calls until the recorder is up — `replay-sdk/src/publicApi.ts`).
+ * that queues calls until the recorder is up — `insights-sdk/src/replay/publicApi.ts`).
  * No other capability has a page API, so none is advertised: a snippet for an API
  * nobody ships is a promise the product breaks on the customer's page.
  */

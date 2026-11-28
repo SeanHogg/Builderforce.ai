@@ -22,7 +22,7 @@ import {
   type PlannedShot,
   type ShotValidation,
   type Storyboard,
-} from '@seanhogg/builderforce-studio';
+} from '../../index';
 
 interface StoryboardEditorProps {
   storyboard: Storyboard;

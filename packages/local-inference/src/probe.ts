@@ -100,7 +100,7 @@ async function fetchJson(
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(url, { ...init, signal: abort.signal });
+    const res = await fetchImpl(url, { ...init, signal: abort.signal, redirect: 'error' });
     if (!res.ok) return undefined;
     return (await res.json()) as unknown;
   } catch {

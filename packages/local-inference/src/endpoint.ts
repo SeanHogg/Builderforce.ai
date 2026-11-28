@@ -64,9 +64,12 @@ export async function fetchLocal(
   url: string,
   init: RequestInit,
 ): Promise<Response> {
+  // The runtime was chosen before this send. Redirects could leave that endpoint
+  // without going back through the host's routing or platform policy.
+  const request: RequestInit = { ...init, redirect: 'error' };
   const credential = endpoint.credential;
-  if (!credential) return fetchImpl(url, init);
-  const send = (token: string | null) => fetchImpl(url, { ...init, headers: withBearer(init.headers, token) });
+  if (!credential) return fetchImpl(url, request);
+  const send = (token: string | null) => fetchImpl(url, { ...request, headers: withBearer(init.headers, token) });
   const token = await credential();
   const res = await send(token);
   if (res.status !== 401 || !token) return res;

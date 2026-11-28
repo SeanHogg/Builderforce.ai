@@ -1,4 +1,4 @@
-import { MODEL_REGISTRY, type DiffusionModelId } from '@seanhogg/builderforce-studio';
+import { MODEL_REGISTRY, type DiffusionModelId } from '../../index';
 
 interface ModelPickerProps {
   value: DiffusionModelId;

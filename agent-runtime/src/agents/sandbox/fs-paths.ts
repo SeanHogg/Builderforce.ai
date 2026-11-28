@@ -1,6 +1,6 @@
 import path from "node:path";
 import { isPathInside, toPosixRel } from "@builderforce/agent-tools/node-path.js";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { resolveSandboxInputPath, resolveSandboxPath } from "../sandbox-paths.js";
 import { SANDBOX_AGENT_WORKSPACE_MOUNT } from "./constants.js";
 import type { SandboxContext } from "./types.js";

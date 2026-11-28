@@ -20,7 +20,7 @@
  */
 
 import type { LeaseMode } from '@builderforce/agent-tools';
-import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { toPosixPath } from '@builderforce/code/walk';
 
 /** How long a lease lives before another run may steal it. Deliberately longer than a
  *  DO tick and shorter than a run: a live run renews on every write, a dead one lapses. */

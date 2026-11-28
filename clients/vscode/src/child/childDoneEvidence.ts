@@ -21,7 +21,7 @@ import {
 } from "@builderforce/agent-stall";
 import { parseSubagentReport, serializeAskUser } from "@builderforce/agent-loop";
 import { claimsReady } from "@builderforce/run-guards";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 /** One row of the run trace, as the host's `getRunTrace` exposes it. */
 export interface ChildEvidenceStep {

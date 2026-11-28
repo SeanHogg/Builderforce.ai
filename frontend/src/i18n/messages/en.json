@@ -15551,7 +15551,7 @@
         "appHint": "Apps hosted on Builderforce need no snippet: switch recording on for the app instead.",
         "hints": {
           "script": "Paste this into the head section of every page.",
-          "npm": "Install @seanhogg/builderforce-replay, then call this once when your app starts.",
+          "npm": "Install @seanhogg/builderforce-insights, then call this once when your app starts.",
           "gtm": "Add a Custom HTML tag with this content and fire it on all pages."
         },
         "copy": "Copy",

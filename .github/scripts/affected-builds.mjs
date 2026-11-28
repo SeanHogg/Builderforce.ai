@@ -6,12 +6,9 @@ import { linkedTargets, readManifest } from '../../scripts/linkedPackages.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const npmPackages = [
-  { dir: 'browser-sdk', package: '@seanhogg/builderforce-quality' },
+  { dir: 'insights-sdk', package: '@seanhogg/builderforce-insights' },
   { dir: 'sdk', package: '@seanhogg/builderforce-sdk' },
   { dir: 'studio', package: '@seanhogg/builderforce-studio' },
-  { dir: 'studio-embedded', package: '@seanhogg/builderforce-studio-embedded', 'builds-first': 'studio' },
-  { dir: 'voice', package: '@seanhogg/builderforce-voice' },
-  { dir: 'replay-sdk', package: '@seanhogg/builderforce-replay' },
   {
     dir: 'packages/builderforce-mcp',
     package: '@seanhogg/builderforce-mcp',
@@ -49,7 +46,7 @@ export function affectedBuilds(files, full = false) {
   const extension = frontend || distribution || touches(...dependencyDirs(['clients/vscode']));
   const agent = sharedBuild || sharedSource || touches(...dependencyDirs(['agent-runtime']), 'apps/shared/BuilderforceKit/Tools/CanvasA2UI');
   const webdit = sharedBuild || touches('webdit/torch');
-  const cdn = sharedBuild || touches('replay-sdk', 'infra/cdn');
+  const cdn = sharedBuild || touches('insights-sdk', 'infra/cdn');
   return {
     api,
     frontend,

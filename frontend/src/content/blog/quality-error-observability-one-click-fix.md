@@ -20,7 +20,7 @@ Builderforce.ai's **Quality pillar** closes that loop. It ingests errors like an
 
 You don't have to rip out what you have. Quality normalizes five sources behind one canonical event shape:
 
-- **Native** — the `@seanhogg/builderforce-quality` browser SDK auto-captures `window.onerror` and unhandled promise rejections, batches them, and flushes on a timer or page-hide via `sendBeacon` so nothing is lost on navigation. Drop in one `<script>` tag and you're reporting.
+- **Native** — the `@seanhogg/builderforce-insights/errors` browser SDK auto-captures `window.onerror` and unhandled promise rejections, batches them, and flushes on a timer or page-hide via `sendBeacon` so nothing is lost on navigation. Drop in one `<script>` tag and you're reporting.
 - **OpenTelemetry (OTLP)** — point your existing OTLP exporter at the ingest endpoint; error-level logs and error-status spans become error events.
 - **Sentry, PostHog, LogRocket** — connect a webhook and the platform verifies its HMAC signature, normalizes the payload, and folds it into the same stream. Sentry connections can backfill historical issues on attach.
 

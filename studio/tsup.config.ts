@@ -1,9 +1,20 @@
 import { defineConfig } from 'tsup';
-import { libraryConfig } from '../scripts/tsup.base.mjs';
+import { copyFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { libraryConfig, REACT_EXTERNALS } from '../scripts/tsup.base.mjs';
 
 export default defineConfig(libraryConfig({
-  entry: { index: 'src/index.ts', capabilities: 'src/engine/device-router.ts' },
+  entry: {
+    index: 'src/index.ts',
+    capabilities: 'src/engine/device-router.ts',
+    // `/voice` imports the engine type-only (guarded by a regression test), so it
+    // bundles to a tiny entry that never loads onnxruntime-web / transformers.
+    voice: 'src/voice/index.ts',
+    // `/react` shares the engine chunks with the root entry via splitting.
+    react: 'src/react/index.ts',
+  },
   external: [
+    ...REACT_EXTERNALS,
     'onnxruntime-web',
     '@huggingface/transformers',
     '@seanhogg/builderforce-memory-engine',
@@ -33,5 +44,9 @@ export default defineConfig(libraryConfig({
   extra: {
     noExternal: [/^@webdit\//, /^@builderforce\/voice-provenance/, /^@seanhogg\/builderforce-webcontainers/],
     splitting: true,
+    // `@seanhogg/builderforce-studio/styles.css` — the /react components' stylesheet.
+    onSuccess: async () => {
+      copyFileSync(resolve('src/react/styles.css'), resolve('dist/styles.css'));
+    },
   },
 }));

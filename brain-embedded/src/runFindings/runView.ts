@@ -7,7 +7,7 @@
  * The per-turn numbers come from {@link modelTurnLog}, the role/hand-off picture from {@link routingByRole}, the
  * ticket/dispatch picture from {@link staffingSummaryInTrace} — no second copy of any of them. Pure.
  */
-import { editedPathsOf } from '@seanhogg/builderforce-code/edit';
+import { editedPathsOf } from '@builderforce/code/edit';
 import type { BrainTraceEvent } from '../brainTriage';
 import { isFailedToolResult } from '../toolFailure';
 import { utf8ByteLength } from '../composingActivity';

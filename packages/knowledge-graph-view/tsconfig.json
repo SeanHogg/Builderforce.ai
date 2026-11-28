@@ -34,9 +34,9 @@
       "@builderforce/run-delta/contract": ["../run-delta/src/contract.ts"],
       "@builderforce/run-delta/predict": ["../run-delta/src/predict/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
-      "@seanhogg/builderforce-code/parse": ["../code/src/parse/index.ts"],
+      "@builderforce/code/parse": ["../code/src/parse/index.ts"],
       "@builderforce/agent-tools/sampling": ["../agent-tools/src/sampling.ts"],
-      "@seanhogg/builderforce-code/walk": ["../code/src/walk/index.ts"]
+      "@builderforce/code/walk": ["../code/src/walk/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],

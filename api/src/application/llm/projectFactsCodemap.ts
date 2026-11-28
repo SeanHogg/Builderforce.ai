@@ -19,7 +19,7 @@
  */
 import { consolidatedArea, consolidatedFiles, withoutConsolidatedFiles } from '@seanhogg/builderforce-memory/working';
 import { sql, type SQL } from 'drizzle-orm';
-import { normalizeRelPath } from '@seanhogg/builderforce-code/walk';
+import { normalizeRelPath } from '@builderforce/code/walk';
 import {
   anchorsAreStale,
   normalizeFileAnchors,

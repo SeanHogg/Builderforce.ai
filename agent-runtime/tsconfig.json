@@ -24,14 +24,14 @@
     "target": "es2023",
     "useDefineForClassFields": false,
     "paths": {
-      "@seanhogg/builderforce-code/chunk": ["../packages/code/src/chunk/index.ts"],
-      "@seanhogg/builderforce-code/edit": ["../packages/code/src/edit/index.ts"],
-      "@seanhogg/builderforce-code/scan": ["../packages/code/src/scan/index.ts"],
+      "@builderforce/code/chunk": ["../packages/code/src/chunk/index.ts"],
+      "@builderforce/code/edit": ["../packages/code/src/edit/index.ts"],
+      "@builderforce/code/scan": ["../packages/code/src/scan/index.ts"],
       "@builderforce/device-auth": ["../packages/device-auth/src/index.ts"],
       "@builderforce/api-errors": ["../packages/api-errors/src/index.ts"],
       "@builderforce/workspace-mcp": ["../packages/workspace-mcp/src/index.ts"],
       "@builderforce/agent-tools/node-code-index": ["../packages/agent-tools/src/node-code-index/index.ts"],
-      "@seanhogg/builderforce-code/parse/node": ["../packages/code/src/parse/node/index.ts"],
+      "@builderforce/code/parse/node": ["../packages/code/src/parse/node/index.ts"],
       "@builderforce/agent-tools/node-git-ignore": ["../packages/agent-tools/src/node-git-ignore.ts"],
       "@builderforce/agent-tools/knowledge": ["../packages/agent-tools/src/knowledge/index.ts"],
       "@builderforce/agent-tools/node-git-history": ["../packages/agent-tools/src/node-git-history.ts"],
@@ -63,9 +63,9 @@
       "@builderforce/agent-tools": ["../packages/agent-tools/src/index.ts"],
       "@builderforce/agent-tools/*": ["../packages/agent-tools/src/*"],
       // Exact entry: `packages/code` imports its own subpaths extensionless, and NodeNext does not probe `.ts` for a path-mapped target (the `/*` form above only serves imports that already end in `.js`).
-      "@seanhogg/builderforce-code/parse": ["../packages/code/src/parse/index.ts"],
+      "@builderforce/code/parse": ["../packages/code/src/parse/index.ts"],
       // Exact entry: the glob matcher and `toPosixPath` are imported extensionless (same NodeNext rule as `symbols`).
-      "@seanhogg/builderforce-code/walk": ["../packages/code/src/walk/index.ts"],
+      "@builderforce/code/walk": ["../packages/code/src/walk/index.ts"],
       // Exact entry (the ignore policy `packages/code` imports): the subpath name is not the file name, so the `/*` form cannot serve it.
       "@builderforce/agent-run": ["../packages/agent-run/src/index.ts"],
       "@builderforce/difficulty-router": ["../packages/difficulty-router/src/index.ts"],
@@ -80,7 +80,7 @@
       "@builderforce/local-inference": ["../packages/local-inference/src/index.ts"],
       "@builderforce/model-router": ["../packages/model-router/src/index.ts"],
       "@builderforce/prefetch": ["../packages/prefetch/src/index.ts"],
-      "@seanhogg/builderforce-code/graph": ["../packages/code/src/graph/index.ts"],
+      "@builderforce/code/graph": ["../packages/code/src/graph/index.ts"],
       "@builderforce/knowledge-client": ["../packages/knowledge-client/src/index.ts"],
       // The source-only packages compiled here (knowledge-client, agent-tools, prefetch, ...)
       // install nothing of their own, so every memory subpath they reach resolves from THIS

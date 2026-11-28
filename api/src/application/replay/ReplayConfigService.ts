@@ -33,7 +33,7 @@ interface ManifestEntry {
   hash?: string;
 }
 
-/** `replay/manifest.json` (written by replay-sdk's emit-assets): `latest`, optional `pinned` and `channels`. */
+/** `replay/manifest.json` (written by insights-sdk's emit-assets): `latest`, optional `pinned` and `channels`. */
 export interface RecorderManifest {
   latest?: ManifestEntry;
   pinned?: ManifestEntry;

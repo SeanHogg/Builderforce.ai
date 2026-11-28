@@ -6,7 +6,7 @@
  * the ingest key. Requests land in that project's backlog as EXTERNAL REQUESTS
  * which no agent may execute until a human approves them.
  *
- *   <script src="https://unpkg.com/@seanhogg/builderforce-feedback"></script>
+ *   <script src="https://unpkg.com/@seanhogg/builderforce-insights/dist/feedback.global.js"></script>
  *   <script>BuilderforceFeedback.init({ key: 'bff_…' });</script>
  *
  * Everything renders inside a shadow root with its own reset, so the widget can

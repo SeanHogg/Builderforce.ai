@@ -17,7 +17,7 @@ import * as path from "path";
 import type { CheckRecord } from "./types";
 import { DID_NOT_FINISH, type Argv } from "./execRunner";
 import type { VerifyShellLike } from "./typecheck";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 /** The file operations the tier needs — the real fs, or an in-memory fake in tests. */
 export interface TestFileSystem {

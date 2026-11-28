@@ -15,7 +15,7 @@
  */
 import { serviceDevPort, type AppService } from '@builderforce/creation-canvas-contract';
 import type { ServiceSpec } from '@seanhogg/builderforce-webcontainers/app';
-import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { toPosixPath } from '@builderforce/code/walk';
 import { commandTokens, ENV_PREFIX, RUNTIME_PORT_FLAGS, shellSegments, tokenEnd, type CommandToken } from './commandLine';
 
 export const MAX_PORT = 65535;

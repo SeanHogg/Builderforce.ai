@@ -1,5 +1,5 @@
 import path from "node:path";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { resolveSafeBaseDir } from "./path-safety.js";
 
 export function isWindowsDrivePath(value: string): boolean {

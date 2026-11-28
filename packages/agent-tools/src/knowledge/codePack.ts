@@ -25,7 +25,7 @@ import {
     type PartitionRegistry,
 } from '@seanhogg/builderforce-memory/knowledge';
 import { CONTENT_HASH_FIELD, hashText, type SourceDocument } from '@seanhogg/builderforce-memory/ingest';
-import { extractSymbols, symbolLanguageOf, type CodeSymbol, type SymbolLanguage, codeLanguageOf, isShellPath } from '@seanhogg/builderforce-code/parse';
+import { extractSymbols, symbolLanguageOf, type CodeSymbol, type SymbolLanguage, codeLanguageOf, isShellPath } from '@builderforce/code/parse';
 import { contentBadges } from './codeFileBadges.js';
 import { CODE_FINDING_RULES } from './codeFindings.js';
 import { fileRollup } from './codeRollup.js';

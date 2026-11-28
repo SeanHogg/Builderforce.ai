@@ -15566,7 +15566,7 @@
         "appHint": "Auf Builderforce gehostete Apps brauchen kein Snippet: Schalten Sie stattdessen die Aufzeichnung für die App ein.",
         "hints": {
           "script": "Fügen Sie dies in den Head-Bereich jeder Seite ein.",
-          "npm": "Installieren Sie @seanhogg/builderforce-replay und rufen Sie dies einmal beim Start Ihrer App auf.",
+          "npm": "Installieren Sie @seanhogg/builderforce-insights und rufen Sie dies einmal beim Start Ihrer App auf.",
           "gtm": "Legen Sie ein benutzerdefiniertes HTML-Tag mit diesem Inhalt an und lösen Sie es auf allen Seiten aus."
         },
         "copy": "Kopieren",

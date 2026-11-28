@@ -11,7 +11,7 @@
     "resolveJsonModule": true,
     "noEmit": true,
     "paths": {
-      "@seanhogg/builderforce-code/edit": ["../packages/code/src/edit/index.ts"],
+      "@builderforce/code/edit": ["../packages/code/src/edit/index.ts"],
       "@builderforce/asset-limits": ["../packages/asset-limits/src/index.ts"],
       "@builderforce/device-auth": ["../packages/device-auth/src/index.ts"],
       "@seanhogg/builderforce-mcp/client": ["../packages/builderforce-mcp/src/client.ts"],
@@ -27,9 +27,9 @@
       "@seanhogg/builderforce-mcp/policy": ["../packages/builderforce-mcp/src/policy.ts"],
       "@builderforce/agent-tools": ["../packages/agent-tools/src/index.ts"],
       "@builderforce/agent-tools/*": ["../packages/agent-tools/src/*"],
-      "@seanhogg/builderforce-code/walk": ["../packages/code/src/walk/index.ts"],
+      "@builderforce/code/walk": ["../packages/code/src/walk/index.ts"],
       "@builderforce/agent-tools/workspace": ["../packages/agent-tools/src/workspace.ts"],
-      "@seanhogg/builderforce-code/scan": ["../packages/code/src/scan/index.ts"],
+      "@builderforce/code/scan": ["../packages/code/src/scan/index.ts"],
       "@builderforce/agent-tools/memory-workspace-fs": ["../packages/agent-tools/src/memoryWorkspaceFs.ts"],
       "@builderforce/agent-tools/workspace-conformance": ["../packages/agent-tools/src/workspaceConformance.test-util.ts"],
       "@builderforce/agent-tools/shell-conformance": ["../packages/agent-tools/src/shellConformance.test-util.ts"],
@@ -55,7 +55,7 @@
       "@builderforce/difficulty-router": ["../packages/difficulty-router/src/index.ts"],
       "@builderforce/tool-output-policy": ["../packages/tool-output-policy/src/index.ts"],
       "@builderforce/secret-redaction": ["../packages/secret-redaction/src/index.ts"],
-      "@seanhogg/builderforce-code/graph": ["../packages/code/src/graph/index.ts"],
+      "@builderforce/code/graph": ["../packages/code/src/graph/index.ts"],
       "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"],
       "@builderforce/creation-canvas-contract/objectKinds": ["../packages/creation-canvas-contract/src/objectKinds.ts"],
       "@builderforce/creation-canvas-contract/creativeCapabilities": ["../packages/creation-canvas-contract/src/creativeCapabilities.ts"],
@@ -81,7 +81,7 @@
       "@builderforce/run-delta/predict": ["../packages/run-delta/src/predict/index.ts"],
       "@builderforce/run-delta": ["../packages/run-delta/src/index.ts"],
       "@builderforce/run-delta/run-ids": ["../packages/run-delta/src/runIds.ts"],
-      "@seanhogg/builderforce-code/parse": ["../packages/code/src/parse/index.ts"],
+      "@builderforce/code/parse": ["../packages/code/src/parse/index.ts"],
       "@builderforce/code-shield": ["../packages/code-shield/src/index.ts"],
       "@builderforce/sarif": ["../packages/sarif/src/index.ts"]
     }

@@ -10,7 +10,19 @@ describe('fetchLocal', () => {
   it('sends the headers it was given when the endpoint has no credential', async () => {
     const fetchImpl = vi.fn(async () => new Response('{}'));
     await fetchLocal({ baseUrl: 'http://127.0.0.1:11434' }, fetchImpl, URL, { headers: { 'x-a': '1' } });
-    expect(fetchImpl).toHaveBeenCalledWith(URL, { headers: { 'x-a': '1' } });
+    expect(fetchImpl).toHaveBeenCalledWith(URL, { headers: { 'x-a': '1' }, redirect: 'error' });
+  });
+
+  it('refuses automatic redirects from an explicitly local endpoint', async () => {
+    const localUrl = 'http://127.0.0.1:11434/v1/chat/completions';
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      if (init.redirect === 'error') throw new TypeError('unexpected redirect');
+      return new Response('{}');
+    });
+    await expect(fetchLocal({ baseUrl: 'http://127.0.0.1:11434' }, fetchImpl, localUrl, {
+      method: 'POST', body: '{}', redirect: 'follow',
+    })).rejects.toThrow('unexpected redirect');
+    expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(localUrl, { method: 'POST', body: '{}', redirect: 'error' });
   });
 
   it('asks the credential for the current token before every request', async () => {
@@ -30,6 +42,7 @@ describe('fetchLocal', () => {
     expect(res.status).toBe(200);
     expect(credential).toHaveBeenLastCalledWith('stale');
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl.mock.calls.map(([, init]) => init.redirect)).toEqual(['error', 'error']);
   });
 
   it('returns the 401 when no better token exists', async () => {

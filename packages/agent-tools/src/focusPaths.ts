@@ -10,7 +10,7 @@
  * caller's question (the VS Code half that resolves them on disk stays beside its loader).
  */
 
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 /** Paths taken from one text — a sentence naming more is a list, not a focus. */
 export const MAX_FOCUS_PATHS = 8;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RepoGraph, RepoGraphBuilder } from '@seanhogg/builderforce-code/graph';
+import { RepoGraph, RepoGraphBuilder } from '@builderforce/code/graph';
 import { MEMORY_EMBEDDING_1024_DIMS } from '../memory/memoryEmbedding';
 import { clearRepoVectorsL1, definitionHash, loadRepoSymbolIndex, quantize } from './repoSymbolVectors';
 import { fuseDefinitionHits } from './cloudRepoMap';

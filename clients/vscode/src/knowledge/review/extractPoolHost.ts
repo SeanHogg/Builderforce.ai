@@ -9,7 +9,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { CodeSymbol } from "@seanhogg/builderforce-code/parse";
+import type { CodeSymbol } from "@builderforce/code/parse";
 import type { KnowledgeReviewOptions, SymbolLookup } from "@builderforce/agent-tools/knowledge";
 import type { ExtractPool, FileFacts } from "@seanhogg/builderforce-memory/knowledge";
 import { handleExtractJob, type HostExtractJob, type HostExtractResult } from "./extractJobHandler";

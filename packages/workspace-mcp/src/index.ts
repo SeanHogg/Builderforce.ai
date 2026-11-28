@@ -13,7 +13,7 @@ import {
   desktopCompressAvailable,
   desktopCompressProse,
 } from "@builderforce/agent-tools/node-desktop";
-import { extractCodeRefs } from "@seanhogg/builderforce-code/graph";
+import { extractCodeRefs } from "@builderforce/code/graph";
 import { searchWorkspaceCodeIndex, workspaceCodeEmbedder, type EmbedderPort } from "@builderforce/agent-tools/node-code-index";
 import { advertiseName, normalizeInputSchema, type McpToolEntry } from "@seanhogg/builderforce-mcp";
 import { createMcpServer } from "@seanhogg/builderforce-mcp/server";

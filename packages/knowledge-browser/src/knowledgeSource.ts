@@ -31,7 +31,7 @@
 
 import { factKeyOf, filesManifestKey, type DirectorySource, type KnowledgeGraph, type NodeRef, type ReviewReport } from '@seanhogg/builderforce-memory/knowledge';
 import { KNOWLEDGE_REVIEW_MODEL_CALLS, createReviewRecorder, dirtyFileName, factRightsCache, humanFactBatch, knowledgeComparability, type PumpSource } from '@builderforce/agent-tools/knowledge';
-import { type SkippedFolder } from '@seanhogg/builderforce-code/walk';
+import { type SkippedFolder } from '@builderforce/code/walk';
 import type { KnowledgeClient, KnowledgeScopeRecord } from '@builderforce/knowledge-client';
 import type { KnowledgeGraphSource, KnowledgeReviewEvent, ReviewControl, ReviewRequest, ReviewTarget } from '@builderforce/knowledge-graph-view';
 import { openBrowserKnowledge, type BrowserKnowledge } from './browserKnowledge';

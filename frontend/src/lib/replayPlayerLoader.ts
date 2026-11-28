@@ -1,6 +1,6 @@
 /**
- * Loads rrweb's `Replayer` from the replay-sdk's CDN bundle (PRD 33 D1, D5).
- * rrweb is not a frontend dependency: the replay-sdk publishes the Replayer as
+ * Loads rrweb's `Replayer` from the insights-sdk's CDN bundle (PRD 33 D1, D5).
+ * rrweb is not a frontend dependency: the insights-sdk publishes the Replayer as
  * a hashed bundle named in `replay/manifest.json` (`player`), so the recorder
  * and the player always run the same pinned rrweb and no page carries it until
  * a recording is opened. The network half lives here, on the one API transport

@@ -25,8 +25,8 @@
  * under both `moduleResolution: bundler` and `NodeNext`.
  */
 
-import type { FileErrorCode, ScanResult } from "@seanhogg/builderforce-code/scan";
-import type { SymbolKind } from "@seanhogg/builderforce-code/parse";
+import type { FileErrorCode, ScanResult } from "@builderforce/code/scan";
+import type { SymbolKind } from "@builderforce/code/parse";
 import type { ModelRole } from "./modelRoles.js";
 import type { ShellFailureCode, ShellJobStart, ShellJobStatus, ShellRunOptions } from "./shell-job-types.js";
 export type { ShellFailureCode, ShellJobStart, ShellJobStatus, ShellRunOptions } from "./shell-job-types.js";

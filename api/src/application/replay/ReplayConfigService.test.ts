@@ -1,7 +1,7 @@
 /**
  * Which recorder a loader hit is told to inject (PRD 33 §3.5): a manifest channel,
  * a pinned recorder hash, the platform pin, else the latest. The hash length is the
- * contract's `RECORDER_HASH_LENGTH` — the length `replay-sdk/scripts/emit-assets.mjs`
+ * contract's `RECORDER_HASH_LENGTH` — the length `insights-sdk/scripts/emit-assets.mjs`
  * actually writes — so a hash read off the CDN can really be pinned.
  */
 import { describe, expect, it } from 'vitest';

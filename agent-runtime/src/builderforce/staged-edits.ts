@@ -8,7 +8,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 export type StagedEdit = {
   filePath: string;

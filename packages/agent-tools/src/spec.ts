@@ -22,7 +22,7 @@
 
 import { gatePathCandidates } from "./gatePaths.js";
 import { normalizeToolName } from "./toolAliases.js";
-import { matchGlob } from "@seanhogg/builderforce-code/walk";
+import { matchGlob } from "@builderforce/code/walk";
 import { inScope } from "./workstreamScope.js";
 import { classifyTool, classScopedDirective, sideEffectLabel, TOOL_SIDE_EFFECTS, type DeclaredToolEffect, type ToolSideEffect } from "./tool-side-effect.js";
 

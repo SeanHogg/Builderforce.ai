@@ -7,7 +7,7 @@
 import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import chokidar from "chokidar";
 import { isBuilderforceState, isSkippedPath, type KnowledgeFiles, type KnowledgeFs } from "@builderforce/agent-tools/knowledge/index.js";
 import { logDebug } from "../../logger.js";

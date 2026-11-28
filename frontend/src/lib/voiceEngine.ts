@@ -1,7 +1,7 @@
 /**
  * voiceEngine — the IDE's bridge to the on-device clone path (closes the
  * server-only IDE gap). Lazily loads the studio SSM engine + the
- * @seanhogg/builderforce-voice `VoiceClient` seam, so the heavy WebGPU engine is
+ * @seanhogg/builderforce-studio/voice `VoiceClient` seam, so the heavy WebGPU engine is
  * only pulled when the user actually clones — and a missing dep / no-WebGPU
  * device degrades to the server path instead of breaking the page.
  *
@@ -23,9 +23,9 @@ import {
   type WithProvenance,
 } from './voiceClipProvenance';
 
-type VoiceModule = typeof import('@seanhogg/builderforce-voice');
-type SpeakerEmbedding = import('@seanhogg/builderforce-voice').StudioSpeakerEmbedding;
-type NarrationResult = import('@seanhogg/builderforce-voice').NarrationResult;
+type VoiceModule = typeof import('@seanhogg/builderforce-studio/voice');
+type SpeakerEmbedding = import('@seanhogg/builderforce-studio').SpeakerEmbedding;
+type NarrationResult = import('@seanhogg/builderforce-studio/voice').NarrationResult;
 
 export type { SpeakerEmbedding, NarrationResult };
 
@@ -71,7 +71,7 @@ export async function getOnDeviceEngine(): Promise<OnDeviceEngine | null> {
 
 let voicePromise: Promise<VoiceModule> | null = null;
 function loadVoice(): Promise<VoiceModule> {
-  if (!voicePromise) voicePromise = import('@seanhogg/builderforce-voice');
+  if (!voicePromise) voicePromise = import('@seanhogg/builderforce-studio/voice');
   return voicePromise;
 }
 

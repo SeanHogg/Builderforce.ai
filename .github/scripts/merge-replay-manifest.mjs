@@ -13,7 +13,7 @@
  *     array): refuses — exit 1, nothing written — because publishing NEW over it could
  *     silently drop a pin. Under `--dry-run` it warns and writes NEW unchanged.
  *
- * Called by `cdn-publish.sh`; tested in `replay-sdk/src/mergeReplayManifest.test.ts`.
+ * Called by `cdn-publish.sh`; tested in `insights-sdk/src/replay/mergeReplayManifest.test.ts`.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 

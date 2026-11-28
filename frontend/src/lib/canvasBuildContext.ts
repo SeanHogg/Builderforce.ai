@@ -4,10 +4,10 @@
  * the workspace helpers a committed change reports through. Split out of `canvasBuildTools.ts`.
  */
 
-import { exportedSymbols } from '@seanhogg/builderforce-code/parse';
-import { stripLeadingDotSlash, toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { exportedSymbols } from '@builderforce/code/parse';
+import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 import { memoryWorkspaceFs } from '@builderforce/agent-tools/memory-workspace-fs';
-import { MATCH_TEXT_MAX, compileSearchPattern, scanFiles, type SearchMatch } from '@seanhogg/builderforce-code/scan';
+import { MATCH_TEXT_MAX, compileSearchPattern, scanFiles, type SearchMatch } from '@builderforce/code/scan';
 import { MODALITIES, type ProjectModality } from '@/lib/modality';
 import { type WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 import { readStoreFiles } from '@/lib/workspace/readStoreFiles';

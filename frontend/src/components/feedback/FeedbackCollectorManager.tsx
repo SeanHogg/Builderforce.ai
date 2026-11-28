@@ -129,7 +129,7 @@ function CollectorPanel({ collector, createdKey, projName, onChanged, setError }
   const [saving, setSaving] = useState(false);
 
   const keyLabel = createdKey ?? '<YOUR_INGEST_KEY>';
-  const snippet = `<script src="https://unpkg.com/@seanhogg/builderforce-feedback"></script>
+  const snippet = `<script src="https://unpkg.com/@seanhogg/builderforce-insights/dist/feedback.global.js"></script>
 <script>
   BuilderforceFeedback.init({ key: '${keyLabel}', endpoint: '${ingestBase}' });
 </script>`;

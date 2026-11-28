@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 import type { CanvasSceneSpec } from '@builderforce/creation-canvas-contract';
-import { ModelPicker, ProgressFeedback, VideoPreview } from '@seanhogg/builderforce-studio-embedded';
+import { ModelPicker, ProgressFeedback, VideoPreview } from '@seanhogg/builderforce-studio/react';
 import type { DiffusionModelId } from '@seanhogg/builderforce-studio';
 import { useSceneGeneration } from '@/hooks/useSceneGeneration';
 import { useOfflineModel } from '@/hooks/useOfflineModel';

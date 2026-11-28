@@ -1,6 +1,6 @@
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
 import { and, desc, eq } from 'drizzle-orm';
-import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { toPosixPath } from '@builderforce/code/walk';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { pullRequests, taskFileChanges } from '../../infrastructure/database/schema';

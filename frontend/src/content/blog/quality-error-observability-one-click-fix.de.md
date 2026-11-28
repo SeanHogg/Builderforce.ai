@@ -10,7 +10,7 @@ Die **Quality-Säule** von Builderforce.ai schließt diese Schleife. Sie nimmt F
 
 Sie müssen nichts herausreißen, was Sie haben. Quality normalisiert fünf Quellen hinter einer kanonischen Ereignisform:
 
-- **Nativ** – das Browser-SDK `@seanhogg/builderforce-quality` erfasst `window.onerror` und unbehandelte Promise-Rejections automatisch, bündelt sie und leert den Puffer per Timer oder beim Ausblenden der Seite über `sendBeacon`, sodass bei der Navigation nichts verloren geht. Fügen Sie ein `<script>`-Tag ein, und Sie melden.
+- **Nativ** – das Browser-SDK `@seanhogg/builderforce-insights/errors` erfasst `window.onerror` und unbehandelte Promise-Rejections automatisch, bündelt sie und leert den Puffer per Timer oder beim Ausblenden der Seite über `sendBeacon`, sodass bei der Navigation nichts verloren geht. Fügen Sie ein `<script>`-Tag ein, und Sie melden.
 - **OpenTelemetry (OTLP)** – richten Sie Ihren bestehenden OTLP-Exporter auf den Ingest-Endpunkt; Logs auf Fehlerebene und Spans mit Fehlerstatus werden zu Fehlerereignissen.
 - **Sentry, PostHog, LogRocket** – verbinden Sie einen Webhook, und die Plattform prüft seine HMAC-Signatur, normalisiert die Payload und führt sie in denselben Strom ein. Sentry-Verbindungen können beim Anbinden historische Issues nachladen.
 

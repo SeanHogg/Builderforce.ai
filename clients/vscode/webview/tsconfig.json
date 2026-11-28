@@ -23,9 +23,9 @@
     // No `baseUrl`: TypeScript 6 removed it (TS5102), and without one a `paths`
     // target resolves relative to THIS file — which is what these already are.
     "paths": {
-      "@seanhogg/builderforce-code/scan": ["../../../packages/code/src/scan/index.ts"],
-      "@seanhogg/builderforce-code/edit": ["../../../packages/code/src/edit/index.ts"],
-      "@seanhogg/builderforce-code/parse/node": ["../../../packages/code/src/parse/node/index.ts"],
+      "@builderforce/code/scan": ["../../../packages/code/src/scan/index.ts"],
+      "@builderforce/code/edit": ["../../../packages/code/src/edit/index.ts"],
+      "@builderforce/code/parse/node": ["../../../packages/code/src/parse/node/index.ts"],
       "@builderforce/tool-output-policy": ["../../../packages/tool-output-policy/src/index.ts"],
       "@builderforce/asset-limits": ["../../../packages/asset-limits/src/index.ts"],
       "@builderforce/agent-loop": ["../../../packages/agent-loop/src/index.ts"],
@@ -93,9 +93,9 @@
       "@react-three/fiber": ["../../../frontend/node_modules/@react-three/fiber/dist/react-three-fiber.cjs.d.ts"],
       "react/*": ["../node_modules/@types/react/*"],
       "@builderforce/secret-redaction": ["../../../packages/secret-redaction/src/index.ts"],
-      "@seanhogg/builderforce-code/parse": ["../../../packages/code/src/parse/index.ts"],
+      "@builderforce/code/parse": ["../../../packages/code/src/parse/index.ts"],
       "@builderforce/agent-tools/sampling": ["../../../packages/agent-tools/src/sampling.ts"],
-      "@seanhogg/builderforce-code/walk": ["../../../packages/code/src/walk/index.ts"],
+      "@builderforce/code/walk": ["../../../packages/code/src/walk/index.ts"],
       "@builderforce/device-auth": ["../../../packages/device-auth/src/index.ts"],
       "@builderforce/agent-tools/node-workspace": ["../../../packages/agent-tools/src/node-workspace.ts"],
       "@builderforce/agent-tools/workspace": ["../../../packages/agent-tools/src/workspace.ts"],

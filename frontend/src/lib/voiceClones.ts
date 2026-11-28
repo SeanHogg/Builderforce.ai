@@ -2,7 +2,7 @@
  * Voice-clone CRUD client (Voice PRD #1994 frontend seam).
  *
  * Covers create / list / delete of clones — the bits the
- * @seanhogg/builderforce-voice package does NOT own. Synthesis goes through that
+ * @seanhogg/builderforce-studio/voice entry does NOT own. Synthesis goes through that
  * package's `VoiceClient` seam (see voiceEngine.ts), so there is exactly one
  * synthesis path (on-device → server) and the frontend never re-implements it.
  * Reuses the shared auth/base-URL helpers in apiClient (no token re-derivation).

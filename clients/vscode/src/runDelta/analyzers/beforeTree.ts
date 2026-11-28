@@ -28,7 +28,7 @@ import { isPathInside } from "@builderforce/agent-tools/node-path";
 import type { PreparedDelta } from "../preparedPorts";
 import { whichOnPath } from "../../process/programSearch";
 import { pool } from "./pool";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { CACHE_DIR, ensureIgnoredCacheDir } from "../../shared/ignoredCacheDir";
 
 export const MAX_TREE_FILES = 60_000;

@@ -7,7 +7,7 @@
  */
 
 import type { CheckRecord } from "./types";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 type CacheKey = string;
 

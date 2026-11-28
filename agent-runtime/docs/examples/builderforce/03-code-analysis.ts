@@ -2,14 +2,14 @@
  * Example 3: Deep Code Analysis
  *
  * This example demonstrates builderForceAgents's codebase understanding, built on the
- * repo map (`@seanhogg/builderforce-code/graph`):
+ * repo map (`@builderforce/code/graph`):
  * - per-file function / class / interface discovery
  * - exported symbols
  * - the file dependency graph
  * - impact analysis for a change
  */
 
-import { RepoGraph, repoMapPort } from "@seanhogg/builderforce-code/graph";
+import { RepoGraph, repoMapPort } from "@builderforce/code/graph";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { runCodeAnalysis } from "../../src/builderforce/shared-tools/node-code-tools.js";

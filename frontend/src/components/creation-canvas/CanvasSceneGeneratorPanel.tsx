@@ -5,7 +5,7 @@
  */
 import { useTranslations } from 'next-intl';
 import { canvasSceneEngine, canvasSceneSpecFrom, type CanvasSceneEngine, type CanvasSceneSpec } from '@builderforce/creation-canvas-contract';
-import '@seanhogg/builderforce-studio-embedded/styles.css';
+import '@seanhogg/builderforce-studio/styles.css';
 import { getStoredTenantToken } from '@/lib/auth';
 import type { SceneMovieDraft } from '@/hooks/useCloudScene';
 import { useLatestRef } from './hooks/useLatestRef';
@@ -41,7 +41,7 @@ export interface CanvasSceneGeneratorPanelProps {
   onCreateMovie?: (draft: SceneMovieDraft) => void;
 }
 
-/** The canvas's theme tokens mapped onto the borrowed studio-embedded components'
+/** The canvas's theme tokens mapped onto the borrowed studio /react components'
  *  `--bfs-*` properties, so they follow the canvas's light or dark palette. */
 const STUDIO_THEME_BRIDGE = {
   ['--bfs-bg' as string]: 'var(--canvas-panel)',

@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import chokidar, { type FSWatcher } from "chokidar";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import { createSubsystemLogger } from "../../logging/subsystem.js";

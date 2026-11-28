@@ -11,7 +11,7 @@
 
 import { builderforceAuthHeaders, fetchBuilderforce } from "./builderforce-http.js";
 import { createHash } from "node:crypto";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";

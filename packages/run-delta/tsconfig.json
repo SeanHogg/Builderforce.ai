@@ -15,9 +15,9 @@
     "noEmit": true,
     "resolveJsonModule": true,
     "paths": {
-      "@seanhogg/builderforce-code/parse": ["../code/src/parse/index.ts"],
+      "@builderforce/code/parse": ["../code/src/parse/index.ts"],
       "@builderforce/agent-tools/sampling": ["../agent-tools/src/sampling.ts"],
-      "@seanhogg/builderforce-code/walk": ["../code/src/walk/index.ts"],
+      "@builderforce/code/walk": ["../code/src/walk/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/code-shield": ["../code-shield/src/index.ts"],
       "@builderforce/sarif": ["../sarif/src/index.ts"]

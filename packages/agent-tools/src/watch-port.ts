@@ -5,7 +5,7 @@
  * marks the reported files dirty, the code index drops its warm snapshot. Pure: no host API.
  */
 
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 export const WORKSPACE_NOTES_DIR = "memory";
 export const WORKSPACE_NOTES_FILES = ["MEMORY.md", "memory.md"] as const;

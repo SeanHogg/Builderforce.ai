@@ -18,9 +18,9 @@ export const REPLAY_MANIFEST_PATH = '/replay/manifest.json';
 export const REPLAY_EMBED_PATH = '/embed/v1.js';
 /**
  * Hex characters of a recorder's content hash (`replay/r/recorder.<hash>.js`). The ONE
- * source: `replay-sdk/scripts/emit-assets.mjs` (plain node, cannot import this file)
+ * source: `insights-sdk/scripts/emit-assets.mjs` (plain node, cannot import this file)
  * writes that many, and the API accepts a site's `recorderChannel` as a pinned hash
- * only at exactly this length. A replay-sdk test fails if the two drift.
+ * only at exactly this length. An insights-sdk test fails if the two drift.
  */
 export const RECORDER_HASH_LENGTH = 12;
 /** A recorder content hash — what a site's `recorderChannel` holds to pin one build. */
@@ -45,11 +45,11 @@ export interface ReplayManifest {
 /** The global the player bundle assigns. */
 export const REPLAY_PLAYER_GLOBAL = 'BuilderforceReplayPlayer';
 
-/** The global the page-review kit bundle assigns (`replay-sdk/src/pageKit.ts`). */
+/** The global the page-review kit bundle assigns (`insights-sdk/src/replay/pageKit.ts`). */
 export const REPLAY_PAGE_KIT_GLOBAL = 'BuilderforcePageKit';
 
 /** The npm package that installs the same loader. */
-export const REPLAY_NPM_PACKAGE = '@seanhogg/builderforce-replay';
+export const REPLAY_NPM_PACKAGE = '@seanhogg/builderforce-insights/replay';
 
 function trimOrigin(origin: string): string {
   return origin.replace(/\/+$/, '');
@@ -71,7 +71,7 @@ function escapeJsString(value: string): string {
 export interface ReplaySnippets {
   /** Paste into `<head>`. */
   scriptTag: string;
-  /** `npm i @seanhogg/builderforce-replay`, then this. */
+  /** `npm i @seanhogg/builderforce-insights`, then this. */
   npm: string;
   /** Body of a Google Tag Manager "Custom HTML" tag. */
   gtm: string;

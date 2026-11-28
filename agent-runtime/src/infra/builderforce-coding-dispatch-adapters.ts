@@ -13,7 +13,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { isOutputDirName } from "@seanhogg/builderforce-code/walk";
+import { isOutputDirName } from "@builderforce/code/walk";
 import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
 import { SNAPSHOT_FILE_MAX_BYTES } from "@builderforce/tool-output-policy";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";

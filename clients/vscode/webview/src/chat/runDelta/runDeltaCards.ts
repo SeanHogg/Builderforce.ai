@@ -11,7 +11,7 @@
 
 import type { RunDeltaCardPayload as ContractCard, RunDeltaProgressCard } from '@builderforce/run-delta/contract';
 import type { Prediction } from '@builderforce/run-delta/predict';
-import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { toPosixPath } from '@builderforce/code/walk';
 
 /** A card as the host posts it: the contract's payload plus `predicted`, the predictions it shows (PRD 41 §D11; advisory). */
 export type RunDeltaCardPayload = ContractCard & { predicted?: Prediction[] };

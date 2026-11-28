@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Upload replay-sdk CDN assets to R2 with per-path Cache-Control.
+# Upload insights-sdk CDN assets to R2 with per-path Cache-Control.
 #
 #   hashed  /replay/r/*           → public, max-age=31536000, immutable
 #   loader  /replay/v1/loader.js  → public, max-age=300
@@ -15,15 +15,15 @@
 # manifest's `pinned` and `channels` carried forward (a 404 = first publish).
 #
 #   bash .github/scripts/cdn-publish.sh --dry-run
-#   bash .github/scripts/cdn-publish.sh replay-sdk/dist/assets --dry-run
-#   bash .github/scripts/cdn-publish.sh replay-sdk/dist/assets
+#   bash .github/scripts/cdn-publish.sh insights-sdk/dist/assets --dry-run
+#   bash .github/scripts/cdn-publish.sh insights-sdk/dist/assets
 set -euo pipefail
 
 usage() {
   cat <<'EOF'
 Usage: cdn-publish.sh [dir] [--dry-run]
 
-Upload the CDN layout in <dir> (default: replay-sdk/dist/assets) to the
+Upload the CDN layout in <dir> (default: insights-sdk/dist/assets) to the
 builderforce-cdn R2 bucket. Hashed /replay/r/* objects go first; the
 manifest goes last.
 
@@ -71,12 +71,12 @@ if [[ -n "${SRC_ARG}" ]]; then
   SRC="$(resolve_src "$SRC_ARG")"
 elif [[ -n "${CDN_SRC:-}" ]]; then
   SRC="$(resolve_src "$CDN_SRC")"
-elif [[ -d "${ROOT}/replay-sdk/dist/assets" ]]; then
-  SRC="${ROOT}/replay-sdk/dist/assets"
-elif [[ -d "${ROOT}/replay-sdk/dist/cdn" ]]; then
-  SRC="${ROOT}/replay-sdk/dist/cdn"
+elif [[ -d "${ROOT}/insights-sdk/dist/assets" ]]; then
+  SRC="${ROOT}/insights-sdk/dist/assets"
+elif [[ -d "${ROOT}/insights-sdk/dist/cdn" ]]; then
+  SRC="${ROOT}/insights-sdk/dist/cdn"
 else
-  SRC="${ROOT}/replay-sdk/dist/assets"
+  SRC="${ROOT}/insights-sdk/dist/assets"
 fi
 
 cache_for() {
@@ -165,7 +165,7 @@ if [[ ! -d "$SRC" ]]; then
     canonical_dry_run
     exit 0
   fi
-  echo "cdn-publish: missing ${SRC} — build replay-sdk first (npm --prefix replay-sdk run build)" >&2
+  echo "cdn-publish: missing ${SRC} — build insights-sdk first (npm --prefix insights-sdk run build)" >&2
   exit 1
 fi
 

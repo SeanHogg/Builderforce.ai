@@ -3,49 +3,30 @@
  * engine (WebGPU when present, CPU fallback otherwise). $0 marginal infra — the
  * model runs on the user's GPU, nothing is billed.
  *
- * Structurally typed against the studio engine (not a hard import) so
- * @seanhogg/builderforce-studio stays an OPTIONAL peer: a consumer that only
- * uses the server path never has to install it. The shapes below match
- * VoiceCloneEngine.synthesize / SpeakerEmbedding exactly.
+ * Typed against the studio engine's REAL types via `import type` only — erased
+ * at build time, so importing the `/voice` entry never pulls the engine
+ * (onnxruntime-web / transformers) at runtime. The engine itself is handed in.
  */
 
-import type { NarrationProvider, NarrationResult, SynthesizeRequest, WordTimestamp } from './types';
+import type { SpeakerEmbedding, VoiceCloneEngine } from '../engine/voice';
+import type { NarrationProvider, NarrationResult, SynthesizeRequest } from './types';
 
-/** Minimal view of @seanhogg/builderforce-studio's SpeakerEmbedding. */
-export interface StudioSpeakerEmbedding {
-  data: number[];
-  dim: number;
-  sampleRate: number;
-}
-
-/** Minimal view of @seanhogg/builderforce-studio's VoiceCloneEngine / provider. */
-export interface StudioCloneEngine {
-  synthesize(opts: {
-    text: string;
-    speaker: StudioSpeakerEmbedding;
-    speed?: number;
-    signal?: AbortSignal;
-  }): Promise<{
-    pcm: Float32Array;
-    sampleRate: number;
-    durationMs: number;
-    wordTimestamps: WordTimestamp[];
-  }>;
-}
+/** The one capability the provider needs from an on-device clone engine. */
+export type CloneSynthesizer = Pick<VoiceCloneEngine, 'synthesize'>;
 
 export interface ClientProviderOptions {
   /** A constructed studio clone engine (e.g. `new VoiceCloneEngine()` or
    *  `new SSMVoiceProvider().cloneEngine`). */
-  engine: StudioCloneEngine;
+  engine: CloneSynthesizer;
   /** The enrolled speaker embedding for the voice being cloned. Enrol once
    *  (`engine.enroll(referencePcm)`) and persist it — it's just numbers. */
-  speaker: StudioSpeakerEmbedding;
+  speaker: SpeakerEmbedding;
 }
 
 export class ClientCloneProvider implements NarrationProvider {
   readonly id = 'clone-client' as const;
-  private readonly engine: StudioCloneEngine;
-  private readonly speaker: StudioSpeakerEmbedding;
+  private readonly engine: CloneSynthesizer;
+  private readonly speaker: SpeakerEmbedding;
 
   constructor(opts: ClientProviderOptions) {
     this.engine = opts.engine;

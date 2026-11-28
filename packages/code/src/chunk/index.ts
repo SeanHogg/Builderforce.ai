@@ -1,5 +1,5 @@
 /**
- * `@seanhogg/builderforce-code/chunk` - cutting a source file into index-sized chunks on its
+ * `@builderforce/code/chunk` - cutting a source file into index-sized chunks on its
  * definition boundaries. Pure.
  */
 

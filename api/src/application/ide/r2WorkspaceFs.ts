@@ -10,7 +10,7 @@
  * scaffold rule, R2 history, task file-change record), handed in by the host as `applyChanges`.
  */
 import type { RepoReadCapability, RepoWriteCapability } from '@builderforce/agent-tools';
-import { scanFiles, type SearchMatch } from '@seanhogg/builderforce-code/scan';
+import { scanFiles, type SearchMatch } from '@builderforce/code/scan';
 import {
   createRepoCapabilities, WorkspaceError,
   type RepoCapabilityOptions, type WorkspaceEntry, type WorkspaceFs, type WorkspaceRead,

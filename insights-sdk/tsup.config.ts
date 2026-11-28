@@ -2,19 +2,37 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'tsup';
-import { browserSnippetConfig } from '../scripts/tsup.base.mjs';
+import { libraryConfig } from '../scripts/tsup.base.mjs';
 import { sourcePackageAliasMap } from '../scripts/sourcePackages.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-/** Source-only shared packages (`@builderforce/interaction-contract`), derived from their manifests. */
+/** Source-only shared packages (`@builderforce/interaction-contract`, `write-outbox`), derived from their manifests. */
 const sourceAliases = sourcePackageAliasMap(path.resolve(root, '..'));
 const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string };
 
-function alias() {
+/** `@builderforce/*` are source-only: bundled into every output, never left as imports. */
+const bundleSourcePackages = {
+  noExternal: [/^@builderforce\//],
+  esbuildOptions(options: { alias?: Record<string, string> }) {
+    options.alias = { ...(options.alias ?? {}), ...sourceAliases };
+  },
+};
+
+/** The `<script>` snippet for one subpath: `dist/<entryName>.global.js`, assigning `globalName` on `window`. */
+function snippet(entryName: string, entryFile: string, globalName: string) {
   return {
-    esbuildOptions(options: { alias?: Record<string, string> }) {
-      options.alias = { ...(options.alias ?? {}), ...sourceAliases };
+    entry: { [entryName]: entryFile },
+    format: ['iife' as const],
+    globalName,
+    sourcemap: true,
+    dts: false,
+    clean: false,
+    outDir: 'dist',
+    platform: 'browser' as const,
+    outExtension() {
+      return { js: '.global.js' };
     },
+    ...bundleSourcePackages,
   };
 }
 
@@ -34,22 +52,31 @@ function cdnIife(entryName: string, entryFile: string, globalName: string) {
     outExtension() {
       return { js: '.js' };
     },
-    ...alias(),
+    ...bundleSourcePackages,
   };
 }
 
 export default defineConfig([
+  // npm: esm + cjs + d.ts per subpath. `index` is types only, so it never reaches rrweb.
   {
-    ...browserSnippetConfig({
-      entry: ['src/index.ts'],
-      globalName: 'BuilderforceReplay',
+    ...libraryConfig({
+      entry: {
+        index: 'src/index.ts',
+        errors: 'src/errors/index.ts',
+        server: 'src/errors/server.ts',
+        replay: 'src/replay/index.ts',
+        feedback: 'src/feedback/index.ts',
+      },
     }),
-    clean: true,
-    ...alias(),
+    ...bundleSourcePackages,
   },
-  cdnIife('loader', 'src/loader.ts', 'BuilderforceReplayLoader'),
-  cdnIife('recorder', 'src/recorder.ts', 'BuilderforceReplayRecorder'),
-  cdnIife('embed', 'src/embed.ts', 'BuilderforceEmbed'),
-  cdnIife('player', 'src/player.ts', 'BuilderforceReplayPlayer'),
-  cdnIife('pagekit', 'src/pageKit.ts', 'BuilderforcePageKit'),
+  // `<script>` snippets for unpkg / jsdelivr: dist/errors.global.js, replay.global.js, feedback.global.js.
+  snippet('errors', 'src/errors/index.ts', 'BuilderforceQuality'),
+  snippet('replay', 'src/replay/index.ts', 'BuilderforceReplay'),
+  snippet('feedback', 'src/feedback/index.ts', 'BuilderforceFeedback'),
+  cdnIife('loader', 'src/replay/loader.ts', 'BuilderforceReplayLoader'),
+  cdnIife('recorder', 'src/replay/recorder.ts', 'BuilderforceReplayRecorder'),
+  cdnIife('embed', 'src/replay/embed.ts', 'BuilderforceEmbed'),
+  cdnIife('player', 'src/replay/player.ts', 'BuilderforceReplayPlayer'),
+  cdnIife('pagekit', 'src/replay/pageKit.ts', 'BuilderforcePageKit'),
 ]);

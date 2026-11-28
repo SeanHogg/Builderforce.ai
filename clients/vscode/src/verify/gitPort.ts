@@ -31,7 +31,7 @@
 import { createHash } from "crypto";
 import * as path from "path";
 import type { OutgoingFile } from "./types";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 export interface GitRunner {
   (args: readonly string[], opts: { cwd: string }): Promise<{ stdout: string; exitCode: number }>;

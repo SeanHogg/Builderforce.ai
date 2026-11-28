@@ -6,7 +6,8 @@
  * best available path with the honesty contract intact.
  */
 
-import { ClientCloneProvider, type StudioCloneEngine, type StudioSpeakerEmbedding } from './client-provider';
+import type { SpeakerEmbedding } from '../engine/voice';
+import { ClientCloneProvider, type CloneSynthesizer } from './client-provider';
 import { FallbackVoiceProvider } from './fallback-provider';
 import { resolveNarrationEngine } from './resolve';
 import { ServerCloneProvider } from './server-provider';
@@ -22,7 +23,7 @@ export interface VoiceClientOptions {
   /** Optional on-device clone engine (`@seanhogg/builderforce-studio`'s
    *  VoiceCloneEngine). When provided AND a speaker embedding is supplied per
    *  resolve, the free WebGPU path is preferred over the metered server. */
-  clientEngine?: StudioCloneEngine;
+  clientEngine?: CloneSynthesizer;
   /** Optional named non-cloned voice used when no clone backend is available. */
   fallback?: FallbackVoiceProvider;
 }
@@ -31,7 +32,7 @@ export interface ResolveOptions {
   /** Skip cloning and use the fallback voice (e.g. free tier). Default true. */
   preferClone?: boolean;
   /** Enrolled speaker embedding — enables the on-device path for this voice. */
-  speaker?: StudioSpeakerEmbedding;
+  speaker?: SpeakerEmbedding;
 }
 
 export class VoiceClient {

@@ -9,7 +9,7 @@
  * `searchRepoCode`/`compare` remain GitHub-only (no cross-provider code-search /
  * compare equivalent yet). Never throws.
  */
-import { normalizeScopeDir, isUnderScopeDir, selectPathsWithinCap } from '@seanhogg/builderforce-code/walk';
+import { normalizeScopeDir, isUnderScopeDir, selectPathsWithinCap } from '@builderforce/code/walk';
 import { buildGitApiBaseUrl } from './gitProxy';
 import { bitbucketServerPathString, resolveRepoApiTarget } from './repoApiTarget';
 import { capContent, createRepoSource, makeRepoFetch, readSourceFile, type FetchLike, type RepoFileRead, type TruncationReason } from './sources/RepoSource';

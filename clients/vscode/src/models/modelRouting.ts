@@ -75,7 +75,7 @@ import { gatewayWorkspaceHeaders } from "../auth/gatewayAuth";
 import { hostModelProvisioner } from "../hostBfi/provision";
 import { hostPageEngines } from "../panels/pageEngineBridge";
 import { localSuccessFederation, localSuccessStore, localSuccessTuning } from "../localFirst/localSuccessStorage";
-import { assertPlatformCapability, platformPolicy } from "../platform/platformPolicy";
+import { assertPlatformCapability, platformFetch, platformPolicy } from "../platform/platformPolicy";
 import { currentInferenceMode } from "./inferenceModeSetting";
 import { unauthorizedError, type ModelRoute, type RouteRequest } from "./modelRoute";
 import { createOnDeviceTasks } from "../tickets/onDeviceTasks";
@@ -324,8 +324,10 @@ export function routeStream(
 }
 
 function gatewayStreamForRoute(route: ModelRoute, apiKey: string | undefined): BrainStreamFn | null {
+  // A run can outlive the gateway setting it captured. Gate each send by its
+  // purpose even when the ambient fetch no longer recognizes the old origin.
   return !localOnly(route) && apiKey && platformPolicy().allows("gateway-inference")
-    ? createNativeStream(getBaseUrl(), apiKey, undefined, gatewayWorkspaceHeaders)
+    ? createNativeStream(getBaseUrl(), apiKey, (input, init) => platformFetch(input, init, "gateway-inference"), gatewayWorkspaceHeaders)
     : null;
 }
 

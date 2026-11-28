@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { stripLeadingDotSlash, toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { stripLeadingDotSlash, toPosixPath } from "@builderforce/code/walk";
 import {
   applyTemporalDecayToScore,
   calculateTemporalDecayMultiplier,

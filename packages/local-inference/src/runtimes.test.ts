@@ -220,6 +220,7 @@ describe('probeLocalRuntimes', () => {
     const fetchImpl = vi.fn<FetchLike>(async (url, init) => {
       expect(url).toBe('http://127.0.0.1:11435/v1/models');
       expect(init?.headers).toEqual(expect.objectContaining({ authorization: 'Bearer desk' }));
+      expect(init?.redirect).toBe('error');
       return json({ data: [{ id: 'qwen3-8b', owned_by: 'bfi' }, { id: 42 }] });
     });
     const probes = await probeLocalRuntimes(fetchImpl, {

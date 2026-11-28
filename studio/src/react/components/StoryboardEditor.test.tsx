@@ -2,14 +2,14 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 // StoryboardEditor imports CAMERA_MOVES + storyboardFrameCount (runtime) + types.
-vi.mock('@seanhogg/builderforce-studio', () => ({
+vi.mock('../../index', () => ({
   CAMERA_MOVES: ['static', 'pan-left', 'pan-right', 'tilt-up', 'tilt-down', 'dolly-in', 'dolly-out'],
   storyboardFrameCount: (sb: { shots: { durationFrames: number }[] }) =>
     sb.shots.reduce((a, s) => a + s.durationFrames, 0),
 }));
 
 import { StoryboardEditor } from './StoryboardEditor';
-import type { Storyboard, ShotValidation } from '@seanhogg/builderforce-studio';
+import type { Storyboard, ShotValidation } from '../../index';
 
 const storyboard: Storyboard = {
   treatment: 'A misty valley at dawn.',

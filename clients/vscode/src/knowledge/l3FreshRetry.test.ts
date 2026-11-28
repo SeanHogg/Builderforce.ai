@@ -16,7 +16,7 @@ const h = vi.hoisted(() => ({
   },
 }));
 vi.mock("../tools/localCapabilities", () => ({ buildLocalCapabilityProvider: () => ({}) }));
-vi.mock("@seanhogg/builderforce-code/graph", () => ({ repoMapPort: {} }));
+vi.mock("@builderforce/code/graph", () => ({ repoMapPort: {} }));
 vi.mock("@builderforce/agent-tools/node-git-history", () => ({ recentCommits: async () => [{ sha: "aaa", paths: [] }] }));
 vi.mock("./knowledgeSyncStatus", () => ({ hostMemento: () => undefined }));
 vi.mock("../runDelta/analyzers/l3Binding", () => ({ indexerL3Binding: () => h.binding }));

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import type { CodeSymbol } from "@seanhogg/builderforce-code/parse";
+import type { CodeSymbol } from "@builderforce/code/parse";
 import { aliasesOf, CODE_BADGES, indexedSymbolLookup, indexedSymbolSource, moduleAliasesDigest, parseConfigText, reviewPacks } from "@builderforce/agent-tools/knowledge";
 import { DEFAULT_MAX_FILE_BYTES, ExtractFailed, extractJob, sha256Hex, type ExtractJob } from "@seanhogg/builderforce-memory/knowledge";
 import { handleExtractJob, type HostExtractJob } from "./extractJobHandler";

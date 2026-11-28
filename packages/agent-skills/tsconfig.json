@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "@seanhogg/builderforce-code/walk": ["../code/src/walk/index.ts"]
+      "@builderforce/code/walk": ["../code/src/walk/index.ts"]
     }
   },
   "include": ["src/**/*.ts"],

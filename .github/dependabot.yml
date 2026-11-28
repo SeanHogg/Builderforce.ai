@@ -64,9 +64,7 @@ updates:
       - /clients/chrome
       - /sdk
       - /studio
-      - /studio-embedded
-      - /browser-sdk
-      - /voice
+      - /insights-sdk
       - /qa-e2e
       - /docs-site
       - /packages/agent-loop

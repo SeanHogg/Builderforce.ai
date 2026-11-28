@@ -1,8 +1,8 @@
 /**
- * @seanhogg/builderforce-studio-embedded
+ * @seanhogg/builderforce-studio/react
  *
  * The full embeddable AI Video Studio — React components on top of the headless
- * @seanhogg/builderforce-studio engine. Drop <StudioPanel> into any React app to
+ * engine (the package root). Drop <StudioPanel> into any React app to
  * get client-side video generation (WebGPU/WebNN diffusion + Mamba coherence +
  * WebCodecs MP4) with zero server GPU.
  *
@@ -37,7 +37,7 @@ export {
   MODEL_REGISTRY,
   planScene,
   CAMERA_MOVES,
-} from '@seanhogg/builderforce-studio';
+} from '../index';
 export type {
   MambaStateSnapshot,
   DeviceTarget,
@@ -63,4 +63,4 @@ export type {
   StoryboardGenerateOptions,
   StoryboardGenerateResult,
   FrameValidation,
-} from '@seanhogg/builderforce-studio';
+} from '../index';

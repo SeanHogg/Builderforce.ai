@@ -17,7 +17,7 @@
  */
 
 import { normalizePath, unquotePath } from '../../../src/git/gitChangeModel';
-import { stripLeadingDotSlash, toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 
 /** One line of a unified diff. */
 export type DiffRowKind = 'context' | 'add' | 'del';

@@ -9,7 +9,7 @@
  */
 
 import { compareStr, GOD_MODULE_LIMITS } from '@seanhogg/builderforce-memory/knowledge';
-import type { CodeSymbol } from '@seanhogg/builderforce-code/parse';
+import type { CodeSymbol } from '@builderforce/code/parse';
 import { afterParens, braceMatches } from './codeComplexity.js';
 
 export interface PatternFacts {

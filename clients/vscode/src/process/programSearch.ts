@@ -10,7 +10,7 @@
 import { statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 /** Repository roots whose folders are never searched for a program (the run could have written one there). */
 const excludedRoots = new Set<string>();

@@ -1,22 +1,26 @@
 {
-  "name": "@seanhogg/builderforce-replay",
-  "version": "2026.10.3",
-  "description": "Session-replay recorder for Builderforce.ai — CDN loader + hashed recorder, or the npm entry that self-updates from cdn.builderforce.ai.",
+  "name": "@seanhogg/builderforce-insights",
+  "version": "2026.11.30",
+  "description": "Builderforce.ai Insights SDK — browser and server error capture, session replay (CDN loader + hashed recorder) and the product-feedback widget, in one package with one transport.",
   "license": "MIT",
   "author": "Sean Hogg",
-  "homepage": "https://github.com/SeanHogg/Builderforce.ai/tree/main/replay-sdk#readme",
+  "homepage": "https://github.com/SeanHogg/Builderforce.ai/tree/main/insights-sdk#readme",
   "bugs": {
     "url": "https://github.com/SeanHogg/Builderforce.ai/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SeanHogg/Builderforce.ai.git",
-    "directory": "replay-sdk"
+    "directory": "insights-sdk"
   },
   "keywords": [
     "builderforce",
+    "error-tracking",
+    "observability",
+    "quality",
     "session-replay",
     "rrweb",
+    "feedback",
     "analytics",
     "sdk",
     "typescript"
@@ -25,14 +29,31 @@
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
-  "browser": "dist/index.global.js",
-  "unpkg": "dist/index.global.js",
-  "jsdelivr": "dist/index.global.js",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "import": "./dist/errors.mjs",
+      "require": "./dist/errors.cjs"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.mjs",
+      "require": "./dist/server.cjs"
+    },
+    "./replay": {
+      "types": "./dist/replay.d.ts",
+      "import": "./dist/replay.mjs",
+      "require": "./dist/replay.cjs"
+    },
+    "./feedback": {
+      "types": "./dist/feedback.d.ts",
+      "import": "./dist/feedback.mjs",
+      "require": "./dist/feedback.cjs"
     }
   },
   "files": [

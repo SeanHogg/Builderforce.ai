@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { findRipgrep } from "../tools/ripgrep";
 import { ripgrepSearch } from "@builderforce/agent-tools/node-text-search";
 import { searchWorkspace } from "@builderforce/agent-tools/node-workspace";
-import { compileSearchPattern, smartCaseSensitive } from "@seanhogg/builderforce-code/scan";
+import { compileSearchPattern, smartCaseSensitive } from "@builderforce/code/scan";
 
 describe("smart case", () => {
   it("is case-sensitive exactly when the query has an upper-case letter", () => {

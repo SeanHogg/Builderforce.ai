@@ -11,7 +11,7 @@
 
 import * as path from "node:path";
 import { isPathInside } from "@builderforce/agent-tools/node-path";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 
 export interface RepoPlacement {
   /** The workspace folder whose knowledge file holds the repository's pre-images and facts. */

@@ -37,7 +37,7 @@ import { visitTarget } from './runActivity';
 import { BACK_TO_BACK_AT, WaitCeiling, callFingerprint, delegatedChangedPathsOf, delegationReportedOf, isDelegationTool, waitDigestOf } from '@builderforce/run-guards';
 import { codeChangesOf } from './codeChanges';
 import type { BrainMessage } from './types';
-import { stripLeadingDotSlash, toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 import { splitRuns } from './runSlices';
 
 /** One target the run went back to more than once. */

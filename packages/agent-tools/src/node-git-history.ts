@@ -13,7 +13,7 @@
  */
 
 import { execFile, spawn } from "node:child_process";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { churnCapWarning, type HistoryCommit, type HistoryPort } from "./knowledge/historyPort.js";
 
 const MAX_BUFFER = 256 * 1024 * 1024;

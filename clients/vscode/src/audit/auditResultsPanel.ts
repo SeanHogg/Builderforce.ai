@@ -7,7 +7,7 @@ import { WebviewPanelBase, type WebviewInbound } from '../panels/webviewShared';
 import { getBaseUrl, SECRET_KEY } from '../gateway/gateway';
 import { getTenantJwt, type BfProjectDiagnostic } from '../bfApi';
 import { authLabels } from '../auth/authLabels';
-import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { toPosixPath } from '@builderforce/code/walk';
 
 interface AuditInbound extends WebviewInbound { location?: { path?: string; startLine?: number }; commit?: string }
 const execFileAsync = promisify(execFile);

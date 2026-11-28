@@ -28,7 +28,8 @@ import {
   type ReplayMark,
 } from '@builderforce/interaction-contract';
 import { touchActivity } from './activity';
-import { ChunkBatch, type BatchSink, type ChunkHeader, type Compressor } from './batch';
+import type { BatchSink, Compressor } from '../shared/transport';
+import { ChunkBatch, type ChunkHeader } from './batch';
 import { EventRing } from './buffer';
 import { browserOf, deviceInfo, docSize, osOf, referrerHost } from './env';
 import { errorMark, watchErrors } from './errors';

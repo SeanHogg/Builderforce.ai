@@ -20,6 +20,12 @@ const host = vi.hoisted(() => ({
   secretListeners: [] as Array<(event: { key: string }) => void>,
 }));
 
+const nativeFetch = vi.hoisted(() => {
+  const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+});
+
 vi.mock("vscode", () => ({
   workspace: {
     getConfiguration: () => ({
@@ -44,7 +50,7 @@ vi.mock("vscode", () => ({
   ConfigurationTarget: { Global: 1 },
 }));
 
-import { allowPlatformSocket, bindPlatformPolicy, platformCapabilityFor, platformInferenceMode, platformPolicy, platformRequestAccount, platformRequestRefusalFor } from "./platformPolicy";
+import { allowPlatformSocket, bindPlatformPolicy, platformCapabilityFor, platformFetch, platformInferenceMode, platformPolicy, platformRequestAccount, platformRequestRefusalFor } from "./platformPolicy";
 import { inferenceModeState, setInferenceMode } from "../models/inferenceModeSetting";
 
 const SECRET = "builderforce.apiKey";
@@ -78,6 +84,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   for (const sub of subscriptions.splice(0)) sub.dispose();
+  vi.unstubAllGlobals();
 });
 
 describe("mode-derived platform policy", () => {
@@ -226,6 +233,32 @@ describe("platform request classification (the shared route table)", () => {
       expect(platformCapabilityFor("https://api.corp.example/proxy/bf-extra/api/brain/stream")).toBe("connected-feature");
     } finally {
       delete host.explicit.baseUrl;
+    }
+  });
+
+  it("keeps a captured custom stream guarded when its configured origin changes", async () => {
+    const snapshot = platformPolicy().snapshot();
+    const streamUrl = "https://api.corp.example/proxy/bf/llm/v1/chat/completions";
+    host.explicit.baseUrl = "https://api.corp.example/proxy/bf";
+    const init: RequestInit = { method: "POST", redirect: "follow" };
+    try {
+      expect(platformCapabilityFor(streamUrl, init)).toBe("gateway-inference");
+      host.explicit.baseUrl = "https://gateway.example.net/other";
+      expect(platformCapabilityFor(streamUrl, init)).toBeNull();
+
+      nativeFetch.mockClear();
+      platformPolicy().set({ gatewayInference: false });
+      await expect(platformFetch(streamUrl, init, "gateway-inference")).rejects.toMatchObject({
+        code: "PLATFORM_ACCESS_DENIED", capability: "gateway-inference",
+      });
+      expect(nativeFetch).not.toHaveBeenCalled();
+
+      platformPolicy().set({ gatewayInference: true });
+      await platformFetch(streamUrl, init, "gateway-inference");
+      expect(nativeFetch).toHaveBeenCalledExactlyOnceWith(streamUrl, { method: "POST", redirect: "error" });
+    } finally {
+      delete host.explicit.baseUrl;
+      platformPolicy().set(snapshot);
     }
   });
 

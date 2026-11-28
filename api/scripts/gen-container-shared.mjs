@@ -57,7 +57,7 @@ const BUNDLES = [
     // The workspace agent's `list` walk: the glob matcher and the directory ignore policy every host shares.
     out: join(API_ROOT, 'container', 'workspaceGlob.mjs'),
     srcDir: join(REPO_ROOT, 'packages'),
-    // `glob.ts` + `skipDirs.ts` are `@seanhogg/builderforce-code/walk`; `workspaceList.ts` (agent-tools) brings `walkWorkspace` (THE breadth-first walk) and `listingResult` / `summarizeDirs` (the big-listing directory summary); its caps come from the sibling policy module.
+    // `glob.ts` + `skipDirs.ts` are `@builderforce/code/walk`; `workspaceList.ts` (agent-tools) brings `walkWorkspace` (THE breadth-first walk) and `listingResult` / `summarizeDirs` (the big-listing directory summary); its caps come from the sibling policy module.
     files: ['code/src/walk/glob.ts', 'code/src/walk/skipDirs.ts', 'agent-tools/src/workspaceList.ts'],
     imports: "import { LIST_MAX_FILES, LIST_RETURN_MAX } from './toolOutputPolicy.mjs';",
     exports: [
@@ -87,7 +87,7 @@ function flatten(ts, file, source) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, removeComments: false },
   }).outputText;
   const body = lf(js)
-    .replace(/^import\s[^;]*?\sfrom\s+["'](?:\.\/[^"']+|@builderforce\/[^"']+|@seanhogg\/builderforce-code\/[^"']+)["'];?[ \t]*\n/gm, '')
+    .replace(/^import\s[^;]*?\sfrom\s+["'](?:\.\/[^"']+|@builderforce\/[^"']+|@builderforce\/code\/[^"']+)["'];?[ \t]*\n/gm, '')
     .replace(/^export \{[^}]*\};?[ \t]*\n/gm, '')
     .replace(/^export /gm, '');
   return `// ── ${file} ──\n${body.trim()}\n`;

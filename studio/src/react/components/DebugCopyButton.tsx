@@ -17,7 +17,7 @@ import type {
   GenerateResult,
   ProbedDevice,
   QualityMode,
-} from '@seanhogg/builderforce-studio';
+} from '../../index';
 
 export interface DebugSnapshotProps {
   prompt: string;

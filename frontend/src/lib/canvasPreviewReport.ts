@@ -16,8 +16,8 @@
  *
  *   · {@link CANVAS_PREVIEW_REPORTER} is injected into every document the canvas
  *     generates — the page cooperates because we wrote it.
- *   · A page we did NOT write cooperates by carrying `@seanhogg/builderforce-quality`,
- *     which posts the same messages (`browser-sdk/src/canvasPreview.ts`).
+ *   · A page we did NOT write cooperates by carrying `@seanhogg/builderforce-insights/errors`,
+ *     which posts the same messages (`insights-sdk/src/errors/canvasPreview.ts`).
  *   · A page that carries neither reports nothing, and the panel says so in words rather
  *     than showing a clean console it never actually read.
  *

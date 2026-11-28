@@ -5,7 +5,7 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isSkippedDirName } from "@seanhogg/builderforce-code/walk";
+import { isSkippedDirName } from "@builderforce/code/walk";
 import { walkWorkspace } from "@builderforce/agent-tools/workspace";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
 import { logWarn } from "../../../logger.js";

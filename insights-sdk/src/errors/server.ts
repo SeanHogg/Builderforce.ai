@@ -3,7 +3,7 @@
  * browser SDK, without the DOM hooks. Use in API servers, workers, or CLIs to
  * report caught errors to your Quality ingest endpoint.
  *
- *   import { createServerCapture } from '@seanhogg/builderforce-quality/server';
+ *   import { createServerCapture } from '@seanhogg/builderforce-insights/server';
  *   const quality = createServerCapture({ key, endpoint, environment: 'production' });
  *   try { … } catch (e) { await quality.captureException(e); }
  */

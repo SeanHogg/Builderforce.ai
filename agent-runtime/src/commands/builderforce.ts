@@ -5,7 +5,7 @@
 import { builderforceApiBase, DEFAULT_BUILDERFORCE_API_URL } from "../infra/builderforce-http.js";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { isIndexedDirName } from "@seanhogg/builderforce-code/walk";
+import { isIndexedDirName } from "@builderforce/code/walk";
 import { confirm, intro, note, outro, password, select, spinner, text } from "@clack/prompts";
 import { Command } from "commander";
 import {

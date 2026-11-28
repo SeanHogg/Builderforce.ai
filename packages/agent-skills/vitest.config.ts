@@ -1,7 +1,7 @@
 /**
  * Unit-test config for the shared Agent Skills package. Pure TypeScript (no `node:*`, no Worker/Env, no DOM), so its
  * tests need no environment, no setup file and no isolation — the same standalone gate the agent loop runs. Its one
- * sibling import (`@seanhogg/builderforce-code/walk`, the shared path normaliser) is source-only, so it resolves
+ * sibling import (`@builderforce/code/walk`, the shared path normaliser) is source-only, so it resolves
  * through the registry's aliases, as every host's does.
  */
 

@@ -8,7 +8,7 @@
  * satisfies it as-is.
  */
 
-import { isOutputDirName } from '@seanhogg/builderforce-code/walk';
+import { isOutputDirName } from '@builderforce/code/walk';
 
 export interface TreeFs {
   promises: {

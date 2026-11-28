@@ -9,7 +9,7 @@
  * prose and falls back to the original on any failure.
  */
 
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import { compressLargeContext, type CompressFn, type CompressLargeContextResult } from "./compress.js";
 
 /** What a text is, for compression. `code` is never compressed. */

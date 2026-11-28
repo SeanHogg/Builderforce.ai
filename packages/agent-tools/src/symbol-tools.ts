@@ -15,7 +15,7 @@
 
 import type { RepoReadResult, SymbolFindResult } from "./capabilities.js";
 import { defineTool, type ToolDefinition, type ToolResult } from "./tool.js";
-import { extractSymbols, formatSymbol, SYMBOL_KINDS, type SymbolKind } from "@seanhogg/builderforce-code/parse";
+import { extractSymbols, formatSymbol, SYMBOL_KINDS, type SymbolKind } from "@builderforce/code/parse";
 
 /** Default / ceiling for `find_symbol` matches. */
 const FIND_DEFAULT_LIMIT = 20;

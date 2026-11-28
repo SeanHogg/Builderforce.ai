@@ -209,7 +209,7 @@
 .canvasOutlineCount { margin:0; padding:7px 10px 0; color:var(--canvas-ink-soft); font-size:10px; }
 
 /* The `scene3d` surface — a prompt/model column beside a preview column,
-   same two-pane shape `studio-embedded`'s own `.bfs-grid` uses, rebuilt here in canvas
+   same two-pane shape studio's own /react `.bfs-grid` uses, rebuilt here in canvas
    tokens so it sits beside `.timelineStage`/`.worldStage` as one more object surface
    rather than a visually foreign panel. */
 .sceneGeneratorStage { min-height:0; flex:1; display:flex; gap:20px; width:min(100%,1200px); margin:0 auto; padding:14px 16px 20px; overflow:auto; }

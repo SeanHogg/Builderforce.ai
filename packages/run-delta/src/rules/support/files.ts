@@ -10,7 +10,7 @@
  *  - {@link redact}: THE redaction every rule output passes through (`@builderforce/secret-redaction`).
  */
 
-import { codeLanguageOf, escapeRegex, isShellPath, maskSource, type MaskedSource } from '@seanhogg/builderforce-code/parse';
+import { codeLanguageOf, escapeRegex, isShellPath, maskSource, type MaskedSource } from '@builderforce/code/parse';
 import type { RuleInput, SideText } from '../../contract.js';
 import { redact } from '../../engine/redact.js';
 import { lineOf, lineStarts } from '../../engine/text.js';

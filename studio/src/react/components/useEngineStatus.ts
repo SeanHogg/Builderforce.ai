@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { probeDevice, type ProbedDevice } from '@seanhogg/builderforce-studio';
+import { probeDevice, type ProbedDevice } from '../../index';
 
 export type EngineStatus =
   | { state: 'probing' }

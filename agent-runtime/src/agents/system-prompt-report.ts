@@ -1,5 +1,5 @@
 import path from "node:path";
-import { toPosixPath } from "@seanhogg/builderforce-code/walk";
+import { toPosixPath } from "@builderforce/code/walk";
 import type { AgentTool } from "../builderforce/model/agent-types.js";
 import type { SessionSystemPromptReport } from "../config/sessions/types.js";
 import type { EmbeddedContextFile } from "./embedded-helpers.js";

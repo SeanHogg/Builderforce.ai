@@ -13,7 +13,7 @@
  * Pure and deterministic: counts only, no randomness; surprisals are quantized by the caller.
  */
 
-import { codeLanguageOf, maskSource } from '@seanhogg/builderforce-code/parse';
+import { codeLanguageOf, maskSource } from '@builderforce/code/parse';
 
 /** Absolute discount (the classic 0.75). */
 export const NGRAM_DISCOUNT = 0.75;

@@ -15566,7 +15566,7 @@
         "appHint": "Les apps hébergées sur Builderforce n’ont pas besoin d’extrait : activez plutôt l’enregistrement pour l’app.",
         "hints": {
           "script": "Collez ceci dans la section head de chaque page.",
-          "npm": "Installez @seanhogg/builderforce-replay, puis appelez ceci une fois au démarrage de votre app.",
+          "npm": "Installez @seanhogg/builderforce-insights, puis appelez ceci une fois au démarrage de votre app.",
           "gtm": "Ajoutez une balise HTML personnalisée avec ce contenu et déclenchez-la sur toutes les pages."
         },
         "copy": "Copier",

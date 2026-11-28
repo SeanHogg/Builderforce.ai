@@ -82,7 +82,7 @@ export interface OnnxFile {
 
 /**
  * Both generation families' descriptors share this shape so registry-wide
- * code (the OOM-hint `lighterModelHint`, `<ModelPicker>` in studio-embedded)
+ * code (the OOM-hint `lighterModelHint`, `<ModelPicker>` in studio's /react)
  * can read `id` / `engine` / `defaultSteps` / `defaultGuidance` / `minVramMb`
  * without a type-narrowing branch. Family-specific fields (ONNX file paths,
  * webdit's bundle URL) live only on the matching branch of the union below.

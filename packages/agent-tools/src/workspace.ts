@@ -26,10 +26,10 @@ import type {
   RepoWriteResult,
   WorkspaceErrorCode,
 } from "./capabilities.js";
-import { applyStringEdit, conformToExistingEol, editFacts } from "@seanhogg/builderforce-code/edit";
-import { toPosixPath, isListedDirName } from "@seanhogg/builderforce-code/walk";
+import { applyStringEdit, conformToExistingEol, editFacts } from "@builderforce/code/edit";
+import { toPosixPath, isListedDirName } from "@builderforce/code/walk";
 import { isGzipPath } from "./gzipText.js";
-import { orderMatches, scanFiles, type ScanEntry, type ScanRead, type SearchMatch } from "@seanhogg/builderforce-code/scan";
+import { orderMatches, scanFiles, type ScanEntry, type ScanRead, type SearchMatch } from "@builderforce/code/scan";
 import { listingResult, walkWorkspace } from "./workspaceList.js";
 
 export type { WorkspaceErrorCode } from "./capabilities.js";

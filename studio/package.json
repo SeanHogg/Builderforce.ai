@@ -1,7 +1,7 @@
 {
   "name": "@seanhogg/builderforce-studio",
-  "version": "2026.11.2",
-  "description": "Headless client-side AI video-generation engine for the browser. Runs LCM / SD-Turbo diffusion on WebGPU or WebNN (onnxruntime-web), CLIP tokenization via @huggingface/transformers, Mamba SSM temporal coherence, and WebCodecs MP4 muxing. No React. For a ready-made <StudioPanel>, see @seanhogg/builderforce-studio-embedded.",
+  "version": "2026.11.3",
+  "description": "Client-side AI video-generation engine for the browser. Runs LCM / SD-Turbo diffusion on WebGPU or WebNN (onnxruntime-web), CLIP tokenization via @huggingface/transformers, Mamba SSM temporal coherence, and WebCodecs MP4 muxing. Root entry is headless (no React); /react ships a ready-made <StudioPanel>, /voice the voice-cloning + narration client.",
   "license": "MIT",
   "author": "Sean Hogg",
   "homepage": "https://github.com/SeanHogg/Builderforce.ai/tree/main/studio#readme",
@@ -25,6 +25,8 @@
     "mamba",
     "ssm",
     "in-browser",
+    "react",
+    "voice-cloning",
     "engine",
     "headless"
   ],
@@ -42,7 +44,18 @@
       "types": "./dist/capabilities.d.ts",
       "import": "./dist/capabilities.mjs",
       "require": "./dist/capabilities.cjs"
-    }
+    },
+    "./voice": {
+      "types": "./dist/voice.d.ts",
+      "import": "./dist/voice.mjs",
+      "require": "./dist/voice.cjs"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.mjs",
+      "require": "./dist/react.cjs"
+    },
+    "./styles.css": "./dist/styles.css"
   },
   "files": [
     "dist"
@@ -64,7 +77,16 @@
   "peerDependencies": {
     "@huggingface/transformers": ">=3.8.0",
     "@seanhogg/builderforce-sdk": ">=0.8.0",
-    "onnxruntime-web": ">=1.21.0"
+    "onnxruntime-web": ">=1.21.0",
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "@huggingface/transformers": { "optional": true },
+    "@seanhogg/builderforce-sdk": { "optional": true },
+    "onnxruntime-web": { "optional": true },
+    "react": { "optional": true },
+    "react-dom": { "optional": true }
   },
   "dependencies": {
     "mp4-muxer": "^5.2.2",
@@ -78,11 +100,18 @@
     "@huggingface/transformers": "^3.8.1",
     "@seanhogg/builderforce-sdk": "^0.8.1",
     "@seanhogg/builderforce-webcontainers": "^2026.11.29",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^24.7.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "@webgpu/types": "^0.1.74",
     "@webdit/convert": "file:../webdit/converter",
     "fake-indexeddb": "^6.0.0",
+    "jsdom": "^28.1.0",
     "onnxruntime-web": "^1.21.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsup": "^8.5.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-7": "npm:typescript@^7.0.2",

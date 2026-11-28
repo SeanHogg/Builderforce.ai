@@ -96,7 +96,7 @@ describe('installCanvasPreviewReporter', () => {
    */
   it('uses the same tag the canvas reader matches on', () => {
     const reader = readFileSync(
-      new URL('../../frontend/src/lib/canvasPreviewReport.ts', import.meta.url),
+      new URL('../../../frontend/src/lib/canvasPreviewReport.ts', import.meta.url),
       'utf-8',
     );
     expect(reader).toContain(`export const CANVAS_PREVIEW_MESSAGE = '${CANVAS_PREVIEW_MESSAGE}'`);

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { acquireReplicaLock } from "../knowledge/index.js";
 import { codeIndexPath, ensureLocalIndexDir, localIndexStem, readRegularFile, reportIndexFailure, type IndexFailureSink } from "../node-index-layout.js";
 import { sha256Hex } from "@seanhogg/builderforce-memory/knowledge";
-import type { CodeChunk } from "@seanhogg/builderforce-code/chunk";
+import type { CodeChunk } from "@builderforce/code/chunk";
 
 export interface CodeFileRecord {
   path: string;

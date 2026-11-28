@@ -28,7 +28,7 @@ import {
   type PrefetchExecHost,
   type ScaffoldTemplates,
 } from "@builderforce/agent-tools/prefetch";
-import { repoMapPort } from "@seanhogg/builderforce-code/graph";
+import { repoMapPort } from "@builderforce/code/graph";
 import { defineRegistry, type PrefetchAction, type PrefetchExecutors } from "@builderforce/prefetch";
 import { CONTEXT_PACK_DEADLINE_MS } from "../contextPack/deadline";
 import { preSearchOnce, whereDefinedOnce } from "../contextPack/preSearchSource";

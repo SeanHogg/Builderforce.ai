@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { QualityClient } from './index';
 import { createServerCapture } from './server';
-import { parseStack, toEvent } from './core';
+import { toEvent } from './core';
+import { parseStack } from '../shared/stack';
 
 const opts = { key: 'bfq_test', endpoint: 'https://api.example.com/api/quality-ingest', autoCapture: false as const };
 

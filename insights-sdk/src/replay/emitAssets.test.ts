@@ -14,7 +14,7 @@ describe('emit-assets recorder hash length', () => {
     // The running test file's own path, not `import.meta.url`: under this package's jsdom
     // environment that URL is not a `file:` URL on Windows, and `fileURLToPath` throws.
     const here = path.dirname(expect.getState().testPath!);
-    const source = readFileSync(path.resolve(here, '../scripts/emit-assets.mjs'), 'utf8');
+    const source = readFileSync(path.resolve(here, '../../scripts/emit-assets.mjs'), 'utf8');
     const match = /const HASH_LENGTH = (\d+);/.exec(source);
     expect(match).not.toBeNull();
     expect(Number(match![1])).toBe(RECORDER_HASH_LENGTH);

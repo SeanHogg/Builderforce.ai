@@ -16,7 +16,7 @@
  * Pure.
  */
 
-import { codeLanguageOf, maskSource } from '@seanhogg/builderforce-code/parse';
+import { codeLanguageOf, maskSource } from '@builderforce/code/parse';
 
 export interface ComplexityResult {
     /** Sum of every function's score (plus module-level decision points). */

@@ -14,7 +14,8 @@
  * beyond the path table.
  */
 
-import { REPLAY_API_ORIGIN, REPLAY_PATHS, type ReplayClientConfig } from '@builderforce/interaction-contract';
+import { REPLAY_PATHS, type ReplayClientConfig } from '@builderforce/interaction-contract';
+import { normalizeEndpoint } from '../shared/endpoint';
 import { QUEUED_METHODS, type BFReplayApi, type QueuedCall } from './handoff';
 
 export interface LoaderOptions {
@@ -61,7 +62,7 @@ export function boot(opts: LoaderOptions = {}): Promise<void> {
 
   if (privacySignal()) return Promise.resolve();
 
-  const api = (data.api || REPLAY_API_ORIGIN).replace(/\/+$/, '');
+  const api = normalizeEndpoint(data.api);
   const fetchFn = opts.fetchFn ?? fetch;
   return fetchFn(`${api}${REPLAY_PATHS.ingestConfig}?site=${encodeURIComponent(site)}`, { credentials: 'omit' })
     .then((res) => (res.ok ? (res.json() as Promise<ReplayClientConfig>) : null))
