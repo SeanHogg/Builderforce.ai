@@ -24,6 +24,7 @@ import { extractFocusPaths, runOutcomeMemoryKey } from '@builderforce/agent-tool
 import type { Db } from '../../../infrastructure/database/connection';
 import type { Env } from '../../../env';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
+import { normalizeRelPath } from '@seanhogg/builderforce-code/walk';
 import { recordCloudToolEvent } from '../cloudToolEvents';
 import { recordVerifyEvents, type InRunVerifyOutcome } from '@builderforce/agent-run';
 
@@ -133,7 +134,7 @@ export function runFactAnchors(
   const seen = new Set<string>();
   const out: Array<{ path: string; contentHash?: string }> = [];
   for (const raw of [...writtenPaths, ...extractFocusPaths(text, MAX_FACT_ANCHORS)]) {
-    const path = raw.trim().replace(/\\/g, '/').replace(/^(\.\/)+/, '');
+    const path = normalizeRelPath(raw);
     const id = path.toLowerCase();
     if (!path || seen.has(id)) continue;
     seen.add(id);

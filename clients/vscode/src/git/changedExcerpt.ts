@@ -11,6 +11,7 @@
 import { execFile } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path";
 
 const EXCERPT_FILES = 8;
 const EXCERPT_PER_FILE = 800;
@@ -18,9 +19,7 @@ const EXCERPT_CHARS = 6_000;
 
 function insideRoot(root: string, rel: string): string | undefined {
   const abs = path.resolve(root, rel);
-  const base = path.resolve(root);
-  if (abs !== base && !abs.startsWith(base + path.sep)) return undefined;
-  return abs;
+  return isPathInside(root, abs) ? abs : undefined;
 }
 
 async function fileHead(root: string, rel: string, budget: number): Promise<string> {

@@ -1,3 +1,5 @@
+import { toPosixPath } from '@seanhogg/builderforce-code/walk';
+
 export interface TaskExecutionActivityInput {
   id: number;
   agentRef: string | null;
@@ -51,7 +53,7 @@ export function executionRole(payload: string | null): string | null {
 }
 
 export function isCodePath(path: string): boolean {
-  return !DOC_PATH.test(path.replace(/\\/g, '/'));
+  return !DOC_PATH.test(toPosixPath(path));
 }
 
 /**

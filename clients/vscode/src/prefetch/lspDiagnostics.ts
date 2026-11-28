@@ -8,7 +8,7 @@
  * the focus files is, the shared `tsc --noEmit` executor answers instead.
  */
 
-import * as path from "path";
+import { isPathInside, toPosixRel } from "@builderforce/agent-tools/node-path";
 import * as vscode from "vscode";
 import { PREFETCH_LIST_CAP_LINES, type LspDiagnostics } from "./executors";
 import { formatDiagnostic } from "../verify/formatDiagnostic";
@@ -22,9 +22,8 @@ export function openWorkspaceFiles(root: string): string[] {
   const out: string[] = [];
   for (const doc of docs) {
     if (doc.uri.scheme !== "file") continue;
-    const rel = path.relative(root, doc.uri.fsPath);
-    if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) continue;
-    const posix = rel.split(path.sep).join("/");
+    const posix = toPosixRel(root, doc.uri.fsPath);
+    if (!posix || !isPathInside(root, doc.uri.fsPath)) continue;
     if (!out.includes(posix)) out.push(posix);
   }
   return out;
@@ -33,11 +32,11 @@ export function openWorkspaceFiles(root: string): string[] {
 /** The language servers' errors and warnings for the open code documents under `root`. */
 export const lspDiagnostics: LspDiagnostics = async (root) => {
   const docs = vscode.workspace.textDocuments.filter((d) =>
-    d.uri.scheme === "file" && CODE_LANGUAGES.has(d.languageId) && !path.relative(root, d.uri.fsPath).startsWith(".."));
+    d.uri.scheme === "file" && CODE_LANGUAGES.has(d.languageId) && isPathInside(root, d.uri.fsPath));
   if (docs.length === 0) return { available: false, lines: [] };
   const lines: string[] = [];
   for (const doc of docs) {
-    const rel = path.relative(root, doc.uri.fsPath).split(path.sep).join("/");
+    const rel = toPosixRel(root, doc.uri.fsPath);
     for (const d of vscode.languages.getDiagnostics(doc.uri)) {
       if ((d.severity ?? 0) > 1) continue; // only errors and warnings count
       lines.push(formatDiagnostic(rel, d));

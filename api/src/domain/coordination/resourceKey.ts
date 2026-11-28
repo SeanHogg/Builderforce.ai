@@ -20,6 +20,7 @@
  */
 
 import type { LeaseMode } from '@builderforce/agent-tools';
+import { toPosixPath } from '@seanhogg/builderforce-code/walk';
 
 /** How long a lease lives before another run may steal it. Deliberately longer than a
  *  DO tick and shorter than a run: a live run renews on every write, a dead one lapses. */
@@ -45,8 +46,7 @@ export function normalizeResourcePath(raw: string): string {
   if (!trimmed) return REPO_ROOT;
   const lower = trimmed.toLowerCase();
   if (lower === 'repo' || lower === REPO_ROOT || trimmed === '.' || trimmed === '/') return REPO_ROOT;
-  const segments = trimmed
-    .replace(/\\/g, '/')
+  const segments = toPosixPath(trimmed)
     .split('/')
     .map((s) => s.trim())
     .filter((s) => s.length > 0 && s !== '.' && s !== '..');

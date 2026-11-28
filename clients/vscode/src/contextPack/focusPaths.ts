@@ -10,6 +10,7 @@
  */
 
 import * as path from "node:path";
+import { isPathInside, toPosixRel } from "@builderforce/agent-tools/node-path";
 
 export { MAX_FOCUS_PATHS, asPathToken, extractFocusPaths } from "@builderforce/agent-tools";
 
@@ -21,8 +22,8 @@ export function resolveUnderRoot(root: string, candidate: string): string | unde
   if (!root) return undefined;
   const base = path.resolve(root);
   const abs = path.isAbsolute(candidate) ? path.resolve(candidate) : path.resolve(base, candidate);
-  const rel = path.relative(base, abs);
-  if (rel === "" || rel.startsWith("..") || path.isAbsolute(rel)) return undefined;
+  // The root itself is not a file: contained AND not the root.
+  if (abs === base || !isPathInside(base, abs) || path.relative(base, abs) === "") return undefined;
   return abs;
 }
 
@@ -34,5 +35,5 @@ export function isRelativePath(p: string): boolean {
 
 /** The workspace-relative, forward-slash form a pack and a code map speak. */
 export function workspaceRelative(root: string, abs: string): string {
-  return path.relative(path.resolve(root), abs).split(path.sep).join("/");
+  return toPosixRel(path.resolve(root), abs);
 }

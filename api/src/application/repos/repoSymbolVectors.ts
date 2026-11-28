@@ -31,6 +31,7 @@ import { fnv1a32 } from '../../domain/shared/strings';
 import { MEMORY_VECTOR_SPACES, embedMemoryTexts, type EmbeddingEnv } from '../memory/memoryEmbedding';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { bgeM3Embedder } from '../knowledge/knowledgeEmbedder';
+import { normalizeScopeDir } from '@seanhogg/builderforce-code/walk';
 import { r2KnowledgeIndexPort } from '../knowledge/knowledgeIndexPort';
 import { repoVectorsObjectKey, type RepoMapKeyParts } from './repoMapStore';
 
@@ -254,7 +255,7 @@ async function buildIndex(deps: RepoSymbolIndexDeps, key: string): Promise<RepoS
     embedded: rows.length,
     covered: candidates.length,
     async search(query, opts) {
-      const scope = (opts.scope ?? '').replace(/^\.\//, '').replace(/\\/g, '/').replace(/\/+$/, '');
+      const scope = normalizeScopeDir(opts.scope);
       const inScope = (s: MapSymbol) => !scope || s.path === scope || s.path.startsWith(`${scope}/`);
       const limit = Math.max(1, opts.limit);
       let hits: Awaited<ReturnType<typeof index.search>>;

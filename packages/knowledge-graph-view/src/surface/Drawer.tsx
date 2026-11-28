@@ -97,7 +97,7 @@ export function Drawer(p: DrawerProps) {
             style={{ ...placement, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, boxSizing: 'border-box', background: cssVar('panel'), color: cssVar('text'), maxWidth: '100%' }}
         >
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px', borderBottom: `1px solid ${cssVar('border')}`, flex: 'none' }}>
-                <div role="tablist" aria-label={labels.surface.panelsLabel} style={{ display: 'flex', gap: 2, minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none' }}>
+                <div role="tablist" aria-label={labels.surface.header.paneAnswer} style={{ display: 'flex', gap: 2, minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none' }}>
                     {tab(ACT_TAB, labels.surface.header.drawerTabAct, tabId === ACT_TAB)}
                     {tabs.map((t) => tab(t.id, nameOf(t), t.id === tabId))}
                 </div>

@@ -8,13 +8,7 @@ import { eq, and, desc, isNotNull } from 'drizzle-orm';
 import { brainChats, brainChatMessages, chatMemories, chatSessions, chatMessages, projectMemories } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { readTimelineTail } from '../../domain/shared/timelineTail';
-// `answerTextOf` is the package's display reader (the name the archive contract
-// names). `stripReasoningScratchpad` is its LEARNING policy: it excises `<think>…`
-// in place and — unlike the display reader — never promotes a swallowed thought
-// back into the answer. A memory write uses the display reading only when the two
-// agree, so a summary still goes through `answerTextOf` and a promoted thought
-// cannot reach a row we consolidate.
-import { answerTextOf as displayAnswerTextOf, stripReasoningScratchpad } from '@builderforce/agent-loop';
+import { stripReasoningScratchpad } from '@builderforce/agent-loop';
 import { readProxyChoice } from '../llm/LlmProxyService';
 import type { ClientSupplied } from '../llm/clientResult';
 import { recordClientResultUsage } from '../llm/clientResultUsage';
@@ -37,7 +31,7 @@ import type { Env } from '../../env';
 
 /**
  * The ANSWER in a raw model response — the text without the model's `<think>…</think>`
- * reasoning, trimmed. The one place memory decides what an LLM actually said.
+ * reasoning. Memory uses the shared learning policy.
  *
  * `readProxyChoice` hands back `message.content` VERBATIM, and on every model that
  * reasons inline that content is the scratchpad followed by the answer. Both
@@ -56,15 +50,7 @@ import type { Env } from '../../env';
  * stripping is unit-testable without a database.
  */
 export function answerTextOf(raw: string | null | undefined): string {
-  const source = raw ?? '';
-  const learned = stripReasoningScratchpad(source);
-  // Display rejoins trimmed pieces with paragraph breaks and, when the visible
-  // tail is a fragment, promotes the thought that held the real reply. Either
-  // change would be stored as a fact. Agreeing with the learning policy is the
-  // common case (a closed think block, then a real answer); the disagreement is
-  // exactly the case that must not be learned.
-  const displayed = displayAnswerTextOf(source);
-  return displayed === learned ? displayed : learned;
+  return stripReasoningScratchpad(raw ?? '');
 }
 
 // -----------------------------------------------------------------------
@@ -165,8 +151,7 @@ export async function archiveChatMemory(
  * Archive a chat and keep the summary it already earned.
  *
  * One use case, not a flag plus a side write: (a) the summary is read through
- * {@link answerTextOf} (the package display reader, falling back to the learning
- * policy when that reader would store a swallowed thought), (b) that text is
+ * {@link answerTextOf} (the shared learning policy), (b) that text is
  * written as a `chat_memories` row and, when the chat belongs to a project, as
  * the fact `chat-summary:<chatId>`, (c) `brain_chats.isArchived` is set. It
  * reuses the summary already on the chat, so archiving costs no LLM call and

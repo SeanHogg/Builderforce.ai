@@ -15,6 +15,7 @@
  */
 
 import * as path from "node:path";
+import { toPosixRel } from "@builderforce/agent-tools/node-path";
 import type * as vscode from "vscode";
 import { reviewPacks } from "@builderforce/agent-tools/knowledge";
 import { readPartitions } from "@builderforce/agent-tools/prefetch";
@@ -92,7 +93,7 @@ export function statHashHint(): StatHashHint {
     }
     const loaded = await held;
     if (!loaded) return undefined;
-    const rel = path.relative(root.folderPath, absPath).split(path.sep).join("/");
+    const rel = toPosixRel(root.folderPath, absPath);
     const hash = reusedHash(st, loaded.set.rows.get(rel), loaded.set, undefined);
     return hash && HEX64.test(hash) ? hash : undefined;
   };

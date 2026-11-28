@@ -183,7 +183,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     if (isRunning(key)) {
       await turnQueue.whenIdle(key);
       // The wait also ends because the host was disposed; a disposed host starts nothing.
-      return disposed ? undefined : run(p);
+      return disposed ? undefined : run(p, runId);
     }
     active.add(key);
     settingUp.add(key);
@@ -192,7 +192,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     const { seed: _seed, priorResearch: _prior, userTurn: _turn, seedIds: _ids, injectedTurnIds: _injected, userTurnMessageId: _turnId, ...kept } = p;
     specs.set(key, kept);
     try {
-      await runTurn(p);
+      await runTurn(p, runId);
     } finally {
       active.delete(key);
       settingUp.delete(key);
@@ -207,7 +207,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     }
   };
 
-  const runTurn = async (p: RunSpec): Promise<void> => {
+  const runTurn = async (p: RunSpec, runId?: string): Promise<void> => {
     const key = p.chatId;
     const chatId = chatOf(p);
     const flag = { autoApprove: p.autoApprove };

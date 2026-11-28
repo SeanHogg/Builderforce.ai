@@ -758,7 +758,7 @@ Gaps:
 - `MEM-G105` Implemented in source. The Rust wire binding generates from the TypeScript Train Once contract. The release checks the binding and fixture against its pinned memory engine.
 - `MEM-G107` Implemented in source. Train Once uses Procedure in VS Code and on the shared Memory MCP catalog. Saved tool names remain valid.
 - `MEM-G108` Editor runs now correlate outcomes, model calls, deltas and persisted Brain steps by the host execution ID. The wider run reference contract remains open.
-- `MEM-G109` VS Code and Memory MCP now share archive and backup persistence for lossless fact compaction. Cloud summary, working-memory consolidation and runtime flush still need policy consolidation.
+- `MEM-G109` VS Code and Memory MCP share archive and backup persistence for lossless fact compaction. The agent kernel owns run-end working memory and codemaps. Cloud summaries share the learning-text policy. Cloud summary consolidation and runtime flush still have separate policies.
 - `MEM-G110` Explicit imports now write accepted facts into the selected cloud project. Bidirectional fact sync through the outbox remains open.
 - `MEM-G111` Implemented in source. Memory MCP uses the canonical per-machine snapshot and imports legacy facts, archives and experience when the canonical files are absent. Older host configurations that pin the legacy path need an installer refresh.
 - `MEM-G112` Implemented. A shared platform registry owns the `team:` and `run-outcome:` namespaces and uses the memory package's existing `codemap:` prefix. Compaction owns the absorbed content marker.

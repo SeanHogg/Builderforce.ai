@@ -6,7 +6,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isSkippedDirName } from "@seanhogg/builderforce-code/walk";
-import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
+import { walkWorkspace } from "@builderforce/agent-tools/workspace";
+import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
+import { logWarn } from "../../../logger.js";
 import { SNAPSHOT_FILE_MAX_BYTES } from "@builderforce/tool-output-policy";
 
 /** Extensions that are never text-scanned (binary by nature). */
@@ -54,29 +56,18 @@ export function isProbablyBinaryPath(relPath: string): boolean {
 
 /** Walk the working tree (bounded) returning sorted repo-relative POSIX file paths. */
 export async function walkWorkingTree(root: string, maxFiles = MAX_WALK_FILES): Promise<string[]> {
-  const files: string[] = [];
-  const stack: string[] = [root];
-  while (stack.length > 0 && files.length < maxFiles) {
-    const dir = stack.pop() as string;
-    let entries;
-    try {
-      entries = await fs.readdir(dir, { withFileTypes: true });
-    } catch {
-      continue; // unreadable dir — skip
-    }
-    for (const entry of entries) {
-      if (files.length >= maxFiles) break;
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (isSkippedDirName(entry.name)) continue;
-        if (entry.name.startsWith(".") && !WALKED_DOT_DIRS.has(entry.name)) continue;
-        stack.push(full);
-      } else if (entry.isFile()) {
-        files.push(toPosixRel(root, full));
-      }
-    }
+  try {
+    const found = await walkWorkspace(nodeWorkspaceFs(root), {
+      start: "",
+      maxFiles,
+      dirFilter: (name) => !isSkippedDirName(name) && (!name.startsWith(".") || WALKED_DOT_DIRS.has(name)),
+      onError: (dir, error) => logWarn(`[governance_audit] cannot list ${dir || "."}: ${error instanceof Error ? error.message : String(error)}`),
+    });
+    return found.paths.sort(); // code-unit order, as the audit has always reported
+  } catch (error) {
+    logWarn(`[governance_audit] cannot walk the working tree: ${error instanceof Error ? error.message : String(error)}`);
+    return [];
   }
-  return files.sort();
 }
 
 /** Reads a repo-relative path as text; null when binary, too large, or unreadable. */

@@ -5,7 +5,7 @@
  * index, never a walk of its own), and the engine in its worker. Loaded with the other delta adapters (`runDeltaHost.ts`).
  */
 
-import * as path from "node:path";
+import { toPosixRel } from "@builderforce/agent-tools/node-path";
 import * as vscode from "vscode";
 import type { LocalFirstStore } from "@builderforce/local-first";
 import { DEFAULT_BENCH_THRESHOLD, sprtSignTest, type DynamicCheckScheduler, type RunDelta } from "@builderforce/run-delta";
@@ -28,7 +28,7 @@ const MAX_BENCH_FILES = 200;
 
 async function benchFiles(root: string): Promise<string[]> {
   const uris = await vscode.workspace.findFiles(new vscode.RelativePattern(vscode.Uri.file(root), BENCH_GLOB), BENCH_EXCLUDE, MAX_BENCH_FILES);
-  return uris.map((u) => path.relative(root, u.fsPath).split(path.sep).join("/")).sort();
+  return uris.map((u) => toPosixRel(root, u.fsPath)).sort();
 }
 
 /** Where the scheduling history lives (`dynamicSchedule.ts`): the run delta's own store. */

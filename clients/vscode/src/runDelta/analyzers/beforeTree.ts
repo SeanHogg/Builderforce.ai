@@ -24,6 +24,7 @@ import { constants as fsConstants } from "node:fs";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path";
 import type { PreparedDelta } from "../preparedPorts";
 import { whichOnPath } from "../../process/programSearch";
 import { pool } from "./pool";
@@ -121,10 +122,8 @@ export async function removeTree(dir: string): Promise<void> {
   await fs.rm(dir, { recursive: true, force: true });
 }
 
-const insideRoot = (p: string, root: string): boolean => {
-  const rel = path.relative(root, p);
-  return !!rel && !rel.startsWith("..") && !path.isAbsolute(rel);
-};
+/** Strictly inside: the root itself is not "inside" it. */
+const insideRoot = (p: string, root: string): boolean => isPathInside(root, p) && path.relative(root, p) !== "";
 
 /** One `node_modules` rebuilt in the tree: workspace packages point into the tree, everything else at the installed copy. */
 async function linkModules(root: string, dir: string, folder: string, mode: TreeMode): Promise<void> {

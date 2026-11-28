@@ -1489,7 +1489,7 @@
     "watch:webview": "node ../../scripts/ensure-linked-deps.mjs ../../frontend && vite build --watch --config webview/vite.config.ts",
     "check:signed-in-when": "node scripts/check-signed-in-when.mjs",
     "check:package-json-guard": "node scripts/check-signed-in-when.mjs",
-    "type-check": "node scripts/check-signed-in-when.mjs && tsc -p ./ && tsc -p webview/tsconfig.json && tsc -p harness/tsconfig.json && tsc -p test-integration/tsconfig.json",
+    "type-check": "node ../../scripts/ensure-linked-deps.mjs ../../frontend && node scripts/check-signed-in-when.mjs && tsc -p ./ && tsc -p webview/tsconfig.json && tsc -p harness/tsconfig.json && tsc -p test-integration/tsconfig.json",
     "typecheck": "pnpm run type-check",
     "package": "node vsce-platform.mjs package",
     "publish:marketplace": "node vsce-platform.mjs publish",

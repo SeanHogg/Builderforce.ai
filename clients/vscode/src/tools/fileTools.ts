@@ -9,6 +9,7 @@
  */
 
 import * as path from "node:path";
+import { toPosixRel } from "@builderforce/agent-tools/node-path";
 import type { Capability } from "@builderforce/agent-tools";
 import { buildCoreToolRegistry, schemaForCapabilities } from "@builderforce/agent-tools";
 import { buildLocalCapabilityProvider, LOCAL_SURFACE_CAPS } from "./localCapabilities";
@@ -133,7 +134,7 @@ export const TOOL_DEFS: ToolDef[] = registry
 function manifestWriteRefusal(args: Record<string, unknown>, root: string): string | null {
   if (typeof args.path !== "string" || typeof args.content !== "string") return null;
   const target = path.resolve(root, args.path);
-  return isFolderManifest(target, [root]) ? manifestRefusal(path.relative(root, target).split(path.sep).join("/"), args.content) : null;
+  return isFolderManifest(target, [root]) ? manifestRefusal(toPosixRel(root, target), args.content) : null;
 }
 
 /** The publish gate (`publishGate.ts`) for a call, run in its repository (`repo`, else the run's default checkout). */

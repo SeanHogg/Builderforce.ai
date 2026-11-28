@@ -17,6 +17,7 @@
  */
 
 import * as path from "node:path";
+import { isPathInside, toPosixRel } from "@builderforce/agent-tools/node-path";
 import { scanByIndex, type LocalFirstStore } from "@builderforce/local-first";
 import type { ChangedFileInput } from "@builderforce/run-delta";
 import { isoDay, OPEN_CHANGE_SET_LIFECYCLES, type ChangeSetLifecycleValue } from "../git/changeSetLifecycle";
@@ -91,9 +92,9 @@ export function writesInRepo(written: readonly string[], repoRoot: string, works
   const out = new Set<string>();
   for (const p of written) {
     const abs = path.resolve(workspaceRoot ?? repoRoot, p);
-    const rel = path.relative(repoRoot, abs);
-    if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) continue;
-    out.add(rel.split(path.sep).join("/"));
+    const rel = toPosixRel(repoRoot, abs);
+    if (!rel || !isPathInside(repoRoot, abs)) continue;
+    out.add(rel);
   }
   return out;
 }

@@ -16,6 +16,7 @@
  */
 
 import * as path from "path";
+import { toPosixRel } from "@builderforce/agent-tools/node-path";
 // No runtime `vscode` import: the live module arrives as `VscodeLike`, so this tier runs under a fake in tests.
 import type { CheckRecord } from "./types";
 import { formatDiagnostic } from "./formatDiagnostic";
@@ -114,7 +115,7 @@ export async function pathDiagnostics(
     const abs = byUri.get(doc.uri.toString());
     if (!abs) continue;
     const diags = diagnostics.get(abs) ?? vscodeLike.languages.getDiagnostics(doc.uri);
-    const rel = path.relative(root, abs).split(path.sep).join("/");
+    const rel = toPosixRel(root, abs);
     for (const d of diags) {
       if ((d.severity ?? 0) > 1) continue; // only errors and warnings count
       lines.push(formatDiagnostic(rel, d));

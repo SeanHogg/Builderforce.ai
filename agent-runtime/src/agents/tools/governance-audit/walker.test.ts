@@ -39,6 +39,10 @@ describe("walkWorkingTree", () => {
     ]);
   });
 
+  it("regression: a missing root yields an empty listing (reported, not thrown) and the walk is the shared walkWorkspace", async () => {
+    expect(await walkWorkingTree(path.join(root, "does-not-exist"))).toEqual([]);
+  });
+
   it("stops at the file cap", async () => {
     await put("a.txt", "");
     await put("b.txt", "");

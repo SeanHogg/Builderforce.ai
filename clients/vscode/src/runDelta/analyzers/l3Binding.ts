@@ -14,6 +14,7 @@
  */
 
 import * as path from "node:path";
+import { toPosixRel } from "@builderforce/agent-tools/node-path";
 import { dependencyCruiserAnalyzer, dependencyCruiserFindings, jscpdAnalyzer, jscpdFindings, knipAnalyzer, knipFindings, l3CacheKey, okResult, bundledAnalyzers, type AnalyzerName, type AnalyzerRunResult, type DeltaAnalyzer, type L3CacheBinding } from "@builderforce/agent-tools";
 import { sha256, fileAnalyzerCache } from "./analyzerCache";
 import { inputsHash, runContextOf, type RunContext } from "./sideContext";
@@ -49,7 +50,7 @@ const INDEXER_TOOLS: Readonly<Record<AnalyzerName, { adapter: DeltaAnalyzer; toR
 export async function placeInRepository(folder: string): Promise<{ gitRoot: string; base: string } | undefined> {
   const gitRoot = await gitRootOf(folder);
   if (!gitRoot) return undefined;
-  const rel = path.relative(path.resolve(gitRoot), path.resolve(folder)).split(path.sep).join("/");
+  const rel = toPosixRel(path.resolve(gitRoot), path.resolve(folder));
   return { gitRoot, base: rel === "" ? "." : rel };
 }
 

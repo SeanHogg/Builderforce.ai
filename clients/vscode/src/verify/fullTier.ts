@@ -14,6 +14,7 @@
 import { createHash } from "crypto";
 import { readdir } from "fs/promises";
 import * as path from "path";
+import { toPosixRel } from "@builderforce/agent-tools/node-path";
 import type { CheckKind, CheckRecord } from "./types";
 import type { VerifyCache } from "./cache";
 import { runTypecheckVerify, VERIFY_BUDGET_MS, vsixVerifySandbox, vsixVerifyShell, type VerifyShellLike } from "./typecheck";
@@ -73,7 +74,7 @@ function aggregate(kind: CheckKind, records: readonly CheckRecord[]): CheckRecor
 /** The diagnostics record narrowed to one file's findings (the fast tier answers for all at once). */
 function diagnosticsFor(record: CheckRecord | null, file: string, root: string): CheckRecord | null {
   if (!record) return null;
-  const rel = path.relative(root, file).split(path.sep).join("/");
+  const rel = toPosixRel(root, file);
   const findings = record.findings.filter((f) => f.startsWith(`${rel}:`));
   const failed = findings.some((f) => f.split(/\s+/)[1] === "error");
   return { ...record, outcome: failed ? "fail" : "pass", findings };

@@ -10,8 +10,10 @@
  * the change set does not attribute a truncated folder.
  */
 
-import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { walkWorkspace } from "@builderforce/agent-tools/workspace";
+import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
+import { hostLog } from "../host/hostLog";
 import { isSkippedPath, listsFile, MAX_LISTED_FILES } from "@builderforce/agent-tools/knowledge";
 
 /**
@@ -32,33 +34,25 @@ const DELTA_OVERRIDES = ".builderforce/delta.json";
 
 /** Every listed file under `root`, sorted by relative path; empty when the folder cannot be read. */
 export async function listWorkingSet(root: string, maxFiles: number = WORKING_SET_MAX_FILES): Promise<{ files: WorkingSetFile[]; truncated: boolean }> {
-  const out: WorkingSetFile[] = [];
-  let truncated = false;
-  const pending: string[] = [""];
-  while (pending.length > 0 && out.length < maxFiles) {
-    const dirRel = pending.shift()!;
-    let entries: import("node:fs").Dirent[];
-    try {
-      entries = await fs.readdir(path.join(root, dirRel), { withFileTypes: true });
-    } catch {
-      continue; // gone or unreadable: nothing to list there
-    }
-    // A nested checkout is a repository of its own: the baseline records it as one.
-    if (dirRel && entries.some((e) => e.name === ".git")) continue;
-    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    for (const entry of entries) {
-      if (out.length >= maxFiles) { truncated = true; break; }
-      const rel = dirRel ? `${dirRel}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) {
-        if (!isSkippedPath(`${rel}/`)) pending.push(rel);
-      } else if (entry.isFile() && (listsFile(rel) || rel === DELTA_OVERRIDES) && !isSkippedPath(rel)) {
-        out.push({ path: path.join(root, rel), relativePath: rel });
-      }
-    }
+  let found: { paths: string[]; truncated: boolean };
+  try {
+    found = await walkWorkspace(nodeWorkspaceFs(root), {
+      start: "",
+      maxFiles,
+      dirFilter: (_name, rel) => !isSkippedPath(`${rel}/`),
+      fileFilter: (rel) => (listsFile(rel) || rel === DELTA_OVERRIDES) && !isSkippedPath(rel),
+      // A nested checkout is a repository of its own: the baseline records it as one.
+      filterEntries: (dir, entries) => (dir !== "" && entries.some((e) => e.path.endsWith("/.git") || e.path === ".git") ? [] : entries),
+      onError: (dir, error) => hostLog(`[working-set] cannot list ${dir || "."}: ${error instanceof Error ? error.message : String(error)}`),
+    });
+  } catch (error) {
+    hostLog(`[working-set] cannot list ${root}: ${error instanceof Error ? error.message : String(error)}`);
+    return { files: [], truncated: false };
   }
-  if (pending.length > 0) truncated = true;
-  const files = out.sort((a, b) => (a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0));
-  return { files, truncated };
+  const files = found.paths
+    .map((rel) => ({ path: path.join(root, rel), relativePath: rel }))
+    .sort((a, b) => (a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0));
+  return { files, truncated: found.truncated };
 }
 
 /**

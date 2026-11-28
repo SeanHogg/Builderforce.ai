@@ -11,7 +11,7 @@
  * what it would never visit, so those events cost nothing.
  */
 
-import * as path from "path";
+import { isPathInside } from "@builderforce/agent-tools/node-path";
 import type * as vscode from "vscode";
 import { markSymbolFileChanged } from "@builderforce/agent-tools/node-symbols";
 import type { WatchPort } from "@builderforce/agent-tools/watch-port";
@@ -25,8 +25,7 @@ interface Listener {
 const listeners = new Set<Listener>();
 
 function under(root: string, abs: string): boolean {
-  const rel = path.relative(root, abs);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return isPathInside(root, abs);
 }
 
 function dispatch(uri: vscode.Uri): void {

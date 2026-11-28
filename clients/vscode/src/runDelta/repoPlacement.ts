@@ -10,6 +10,7 @@
  */
 
 import * as path from "node:path";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 
 export interface RepoPlacement {
   /** The workspace folder whose knowledge file holds the repository's pre-images and facts. */
@@ -20,7 +21,7 @@ export interface RepoPlacement {
   strip: string;
 }
 
-const slash = (p: string): string => path.resolve(p).split(path.sep).join("/").replace(/\/+$/, "");
+const slash = (p: string): string => toPosixPath(path.resolve(p)).replace(/\/+$/, "");
 const same = (a: string, b: string): boolean => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
 const inside = (child: string, parent: string): boolean => same(child, parent) || (process.platform === "win32"
   ? child.toLowerCase().startsWith(`${parent.toLowerCase()}/`) : child.startsWith(`${parent}/`));
