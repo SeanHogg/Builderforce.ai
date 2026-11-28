@@ -136,7 +136,7 @@ describe('KnowledgeGraphView', () => {
         render(<KnowledgeGraphView source={source} />);
         fireEvent.click(await screen.findByRole('button', { name: L.reviewFolder }));
         const panel = await screen.findByTestId('kg-review-start');
-        fireEvent.click(within(screen.getByTestId('kg-drawer')).getByRole('button', { name: L.close }));
+        fireEvent.click(within(screen.getByTestId('kg-drawer')).getByRole('tab', { name: L.surface.header.drawerTabAct })); // leaving the Reviews tab closes the panel
         await waitFor(() => expect(source.confirmed).toEqual([false]));
         expect(panel.isConnected).toBe(false);
 

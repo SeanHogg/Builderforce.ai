@@ -41,6 +41,20 @@ function durablePorts() {
 beforeEach(() => vi.clearAllMocks());
 
 describe('the early draft PR across durable ticks', () => {
+  it('never opens a draft for documentation-only implementation work', async () => {
+    const { state, ports } = durablePorts();
+    const classifiedDb = {
+      select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ actionType: 'bugfix' }] }) }) }),
+    } as never;
+    const tick = cloudFinishPorts({
+      db: classifiedDb, evt: { ...evt, taskId: 1 }, repoCtx, delegated: false,
+      writtenPaths: new Set(['docs/specs/tasks/task-1.md']), noSandboxPr: { ports },
+    });
+    await tick.pollBranchCi!({ pendingBlocks: 0, failureBlocks: 0 });
+    expect(state.opened).toBe(0);
+    expect(state.workflowReads).toBe(0);
+  });
+
   it('tick 2 sees tick 1\'s draft: pending again, not none, and nothing is read or opened twice', async () => {
     const { state, ports } = durablePorts();
     const tick1 = cloudFinishPorts({ db, evt, repoCtx, delegated: false, noSandboxPr: { ports } });

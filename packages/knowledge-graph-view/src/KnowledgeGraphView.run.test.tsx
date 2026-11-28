@@ -64,7 +64,8 @@ describe('the Reviews panel from the strip', () => {
     it('opens from the action button as a slide-out and not a modal, and counts nothing until Start review', async () => {
         const { source, answers } = runSource();
         await mount(source);
-        expect(drawer()).toBeNull();
+        // The Answer column is always there, on its Act tab: the Reviews panel is one of its tabs, picked by the chip.
+        expect(within(drawer()!).getByRole('tab', { name: L.surface.header.drawerTabAct }).getAttribute('aria-selected')).toBe('true');
 
         await openReviews({ screen, fireEvent });
         const open = await screen.findByTestId('kg-drawer');
@@ -83,7 +84,7 @@ describe('the Reviews panel from the strip', () => {
         fireEvent.click(await screen.findByRole('button', { name: L.reviewFolder }));
         await screen.findByTestId('kg-review-start');
         const open = screen.getByTestId('kg-drawer');
-        fireEvent.click(within(open).getByRole('button', { name: L.close }));
+        fireEvent.click(within(open).getByRole('tab', { name: L.surface.header.drawerTabAct })); // leaving the Reviews tab closes the panel
         await waitFor(() => expect(answers).toEqual([false]));
         expect(open.isConnected).toBe(false);
     });
@@ -101,12 +102,13 @@ describe('the Reviews panel from the strip', () => {
     it('does not stop a running review when it is closed, and the chip reopens it', async () => {
         const { source } = runSource();
         await reviewRunning(source);
-        fireEvent.click(within(await screen.findByTestId('kg-drawer')).getByRole('button', { name: L.close }));
-        await waitFor(() => expect(drawer()).toBeNull());
+        const reviewsTab = () => drawer()!.querySelector('[role="tab"][data-tab="run"]');
+        fireEvent.click(within(await screen.findByTestId('kg-drawer')).getByRole('tab', { name: L.surface.header.drawerTabAct }));
+        await waitFor(() => expect(reviewsTab()?.getAttribute('aria-selected')).toBe('false'));
         expect(chip().getAttribute('data-kind')).toBe('running');
 
         fireEvent.click(chip());
-        expect(await screen.findByTestId('kg-drawer')).toBeTruthy();
+        await waitFor(() => expect(reviewsTab()?.getAttribute('aria-selected')).toBe('true'));
     });
 
     it('works for a host that reviews but records no runs: the panel opens and the review runs', async () => {

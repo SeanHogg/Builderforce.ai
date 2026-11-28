@@ -5,7 +5,7 @@ import * as path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseRipgrepJsonLine, parseRipgrepLine, ripgrepSearch } from "@builderforce/agent-tools/node-text-search";
 import { searchWorkspace } from "@builderforce/agent-tools/node-workspace";
-import { compileSearchPattern } from "@builderforce/agent-tools/text-scan";
+import { compileSearchPattern } from "@seanhogg/builderforce-code/scan";
 import { bundledRipgrepCandidates, findRipgrep } from "../tools/ripgrep";
 
 /**

@@ -3,7 +3,7 @@
  * definitions, a MISS the regex extractor.
  */
 
-import { extractSymbols, type CodeSymbol } from '../symbols.js';
+import { extractSymbols, type CodeSymbol } from '@seanhogg/builderforce-code/parse';
 import type { SymbolSource } from './codePack.js';
 
 /**

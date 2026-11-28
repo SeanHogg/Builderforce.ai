@@ -25,6 +25,7 @@ import { useEffect, type MutableRefObject } from 'react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeGraphSource } from './types';
 import { applyGraphPatch } from './graphPatch';
+import { markChanged } from './surface/useChangedSinceReview';
 
 export interface UseLiveGraphArgs {
     /** The root being watched; null ⇒ no subscription (held snapshot, or run-gated and not running). */
@@ -55,6 +56,7 @@ export function useLiveGraph(source: KnowledgeGraphSource, { rootId, epoch, grap
             (patch, decorate) => {
                 const current = graphRef.current;
                 if (!current || current.scope.rootId !== root) return;
+                markChanged(root, patch.changed); // the set the chip, the Run button and the Review tab read: changed since the last review
                 paint(applyGraphPatch(current, patch, decorate));
             },
         );

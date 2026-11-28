@@ -8,7 +8,7 @@
  * satisfies it as-is.
  */
 
-import { isOutputDirName } from '@builderforce/agent-tools/skip-dirs';
+import { isOutputDirName } from '@seanhogg/builderforce-code/walk';
 
 export interface TreeFs {
   promises: {

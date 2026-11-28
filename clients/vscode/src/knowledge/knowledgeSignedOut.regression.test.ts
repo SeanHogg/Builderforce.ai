@@ -57,7 +57,7 @@ vi.mock("./vscodeDirectorySource", () => ({
 vi.mock("./knowledgeJudgement", () => ({ editorJudgement: async () => undefined, judgeConfigured: async () => false }));
 vi.mock("@builderforce/agent-tools/prefetch", () => ({ readPartitions: async () => undefined }));
 vi.mock("@builderforce/agent-tools/node-git-history", () => ({ gitHistoryPort: async () => undefined }));
-vi.mock("@builderforce/repo-map", () => ({ repoMapPort: {} }));
+vi.mock("@seanhogg/builderforce-code/graph", () => ({ repoMapPort: {} }));
 vi.mock("@seanhogg/builderforce-brain-embedded", () => ({ NOT_SIGNED_IN: "not-signed-in" }));
 vi.mock("@builderforce/agent-tools/knowledge", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@builderforce/agent-tools/knowledge")>()),

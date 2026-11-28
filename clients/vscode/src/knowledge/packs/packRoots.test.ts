@@ -76,6 +76,7 @@ describe("loaded packs as read-only knowledge-view roots", () => {
       { op: "history", rootId: FOREIGN_ROOT },
       { op: "syncStatus", rootId: FOREIGN_ROOT },
       { op: "runTraces", rootId: FOREIGN_ROOT },
+      { op: "recordTraces", rootId: FOREIGN_ROOT },
       { op: "applyFix", rootId: FOREIGN_ROOT, finding: {} as never },
     ];
     for (const call of refused) expect(() => assertWritable(call, undefined)).toThrow(/read-only/);

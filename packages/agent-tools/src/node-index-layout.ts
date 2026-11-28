@@ -3,7 +3,7 @@
  * §2.5.6). Every kind lives under `<root>/.builderforce/index/`, named by the SAME stem the
  * knowledge-card index uses (`rootFileStem(rootId)`, `.builderforce/knowledge/<stem>.idx`):
  *
- *   - `<stem>.idx`           the code-chunk index (`@seanhogg/builderforce-code-index`);
+ *   - `<stem>.idx`           the code-chunk index (`@builderforce/agent-tools/node-code-index`);
  *   - `<stem>.symbols.json`  the definition-index snapshot (`WorkspaceSymbolIndex`).
  *
  * A host passes the root id its knowledge index already uses (`vscode:…`, `onprem:…`); a headless

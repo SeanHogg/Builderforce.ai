@@ -30,7 +30,7 @@ The foundation layer responsible for understanding code structure and context.
 - Reads real parse trees for 11 languages, and falls back to a simple line scan for the rest
 - Records whether each definition is exported
 
-**Repo map (`packages/repo-map`)**
+**Repo map (`packages/code`, `/graph`)**
 
 - Builds a map of the whole project from those symbols
 - Links files that import each other

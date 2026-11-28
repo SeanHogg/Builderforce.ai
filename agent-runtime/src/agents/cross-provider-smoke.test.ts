@@ -44,7 +44,8 @@ import {
   type ToolResult,
   writeFileTool,
 } from "@builderforce/agent-tools";
-import { applyStringEdit, editFacts, filterByGlob } from "@builderforce/agent-tools";
+import { applyStringEdit, editFacts } from "@seanhogg/builderforce-code/edit";
+import { filterByGlob } from "@seanhogg/builderforce-code/walk";
 import { runWorkspaceConformance } from "@builderforce/agent-tools/workspace-conformance";
 import { buildNodeCapabilityProvider } from "./node-capability-provider.js";
 import type { SandboxFsBridge } from "./sandbox/fs-bridge.js";

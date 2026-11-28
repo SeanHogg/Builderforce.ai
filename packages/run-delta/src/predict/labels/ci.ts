@@ -4,7 +4,7 @@
  * touching it (no evidence it does not); a job whose path filters miss every changed path does not. Pure.
  */
 
-import { matchGlob } from '@builderforce/agent-tools/glob';
+import { matchGlob } from '@seanhogg/builderforce-code/walk';
 import { LABEL_WINDOW_DAYS, type RunOutcomeLabel } from '../contract.js';
 import { windowEnd, windowedLabel, within } from './window.js';
 

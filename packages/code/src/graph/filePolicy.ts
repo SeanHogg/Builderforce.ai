@@ -5,7 +5,7 @@
  * Data, not branches: a new skip is a row.
  */
 
-import { isIndexedDirName } from '@builderforce/agent-tools/skip-dirs';
+import { isIndexedDirName } from '../walk/index.js';
 import { isMapSource } from './extract.js';
 
 /** File names never read (bf-index `SKIP_FILES`). */

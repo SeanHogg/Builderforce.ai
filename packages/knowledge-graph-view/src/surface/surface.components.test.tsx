@@ -189,7 +189,7 @@ describe('registries', () => {
         expect(drawerTabs(graph, env, [])).toEqual([]);
     });
 
-    it('draws a controlled drawer (Act first, then a tab and the subtitle for each available panel row) that a panel id opens', () => {
+    it('draws a controlled Answer column (Act first, then a tab and the subtitle for each available panel row) that a panel id picks, and that never closes', () => {
         const Body = () => <p>panel body</p>;
         const panels: PanelDef[] = [
             { id: 'coverage', labelKey: 'viewList', component: Body, available: () => true },
@@ -201,12 +201,14 @@ describe('registries', () => {
             return (
                 <>
                     <button type="button" onClick={() => setPanel('coverage')}>open</button>
-                    <Drawer drawer={drawer} sheet={false} act={<p>act body</p>} graph={graph} env={env} labels={L} surface={{} as never} onShow={vi.fn()} panels={panels} />
+                    <Drawer drawer={drawer} column="answer" act={<p>act body</p>} graph={graph} env={env} labels={L} surface={{} as never} onShow={vi.fn()} panels={panels} />
                 </>
             );
         }
         render(<Harness />);
-        expect(screen.queryByTestId('kg-drawer')).toBeNull();
+        expect(screen.getByTestId('kg-drawer').getAttribute('data-column')).toBe('answer');
+        expect(screen.getByText('act body')).toBeTruthy();
+        expect(screen.queryByTestId('kg-drawer-close')).toBeNull();
         fireEvent.click(screen.getByText('open'));
         expect(screen.queryByRole('tab', { name: L.viewGraph })).toBeNull();
         expect(screen.getAllByRole('tab').map((t) => t.getAttribute('aria-label'))).toEqual([L.surface.header.drawerTabAct, L.viewList]);
@@ -214,7 +216,6 @@ describe('registries', () => {
         expect(screen.getByText(new RegExp(L.surface.drawerSubtitle.coverage))).toBeTruthy();
         fireEvent.click(screen.getByRole('tab', { name: L.surface.header.drawerTabAct }));
         expect(screen.getByText('act body')).toBeTruthy();
-        fireEvent.click(screen.getByTestId('kg-drawer-close'));
-        expect(screen.queryByTestId('kg-drawer')).toBeNull();
+        expect(screen.getByTestId('kg-drawer')).toBeTruthy();
     });
 });

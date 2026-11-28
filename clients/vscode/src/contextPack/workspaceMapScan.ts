@@ -16,7 +16,7 @@
 
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { isSkippedDirName } from "@builderforce/agent-tools/knowledge";
+import { isSkippedDirName } from "@seanhogg/builderforce-code/walk";
 import { LOCKFILE_MANAGERS, PNPM_WORKSPACE_FILE, readPackageJson, renderWorkspaceMap, type PackageDir } from "./workspaceMap";
 
 /** Folder levels below the root the walk descends. `a/b/extensions/x` is 4. */

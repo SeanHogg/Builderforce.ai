@@ -6,7 +6,7 @@
  * Pure.
  */
 
-import { maskSource } from "./knowledge/codeMask.js";
+import { maskSource } from "./codeMask.js";
 
 export const ID = "[A-Za-z_$][\\w$]*";
 

@@ -17,6 +17,7 @@ import type { LevelDescriptor, Placement, PlaneSpec } from '../../../stage/types
 import type { StageModel } from '../stageModel';
 import { anchorHidden, draftFor, show } from './anchor';
 import { associationLinks } from './associations';
+import { heightReadings, scaledHeight } from './buildingHeight';
 import { chipLabel } from './chipLabel';
 import { levelOf, type LevelChild } from './levelChildren';
 import { FLOOR, FOOT, footprintScale, heightOf, kindOfChild, OUTLINE_SPAN, ROUND_KINDS, U } from './levelGeometry';
@@ -39,9 +40,13 @@ export function placeLevel(g: KnowledgeGraph, model: StageModel, req: PlacementR
     const W = FLOOR.w * U, D = FLOOR.d * U;
 
     const maxFiles = Math.max(1, ...kids.map((c) => c.files));
-    const shapes = kids.map((c) => {
-        const kind = kindOfChild(c.role, c.type), [fw, fd] = FOOT[kind], k = footprintScale(c.files, maxFiles);
-        return { kind, w: fw * k, d: ROUND_KINDS.has(kind) ? fw * k : fd * k, h: heightOf(kind, c.cx) };
+    // The height picker's reading per child, scaled to the biggest sibling on the picker's 0.4-3.5 scale; a child with no reading stands at the scale's floor
+    // (never `heightOf`'s complexity scale, which would mix two scales among siblings). With no picker the complexity height stands.
+    const readings = req.height ? heightReadings(g, lv, kids, req.height) : null, peak = readings ? Math.max(0, ...readings) : 0;
+    const shapes = kids.map((c, i) => {
+        const kind = kindOfChild(c.role, c.type), [fw, fd] = FOOT[kind], k = footprintScale(c.files, maxFiles), reading = readings?.[i] ?? 0;
+        const h = !readings ? heightOf(kind, c.cx) : reading > 0 && peak > 0 ? scaledHeight(reading, peak) : HEIGHT_MIN;
+        return { kind, w: fw * k, d: ROUND_KINDS.has(kind) ? fw * k : fd * k, h };
     });
     const spots = layTiers(kids.map((c, i) => ({ tier: c.tier, w: shapes[i]!.w, d: shapes[i]!.d })));
 

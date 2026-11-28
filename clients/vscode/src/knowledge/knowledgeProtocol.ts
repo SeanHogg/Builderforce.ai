@@ -18,11 +18,11 @@
  * Types only, plus the frame names: no `vscode`, no React.
  */
 
-import type { DomainLayout, PinpointMatchResult, ReplicaState, RunTrace, RunTraceStep, RunTraces } from "@builderforce/agent-tools/knowledge";
+import type { DomainLayout, LastRecording, PinpointMatchResult, RecordTracesProblem, RecordTracesResult, ReplicaState, RunTrace, RunTraceStep, RunTraces } from "@builderforce/agent-tools/knowledge";
 import type { CallSite, Finding, KEdge, KNode, KnowledgeGraph, ReviewPlan, ReviewFailure, ReviewProgress, ReviewReport, ReviewRun } from "@seanhogg/builderforce-memory/knowledge";
 import type { IndexLevelStatus } from "./indexLevels";
 
-export type { IndexLevelStatus, DomainLayout as KnowledgeDomainLayout, RunTrace, RunTraceStep, RunTraces };
+export type { IndexLevelStatus, DomainLayout as KnowledgeDomainLayout, RunTrace, RunTraceStep, RunTraces, RecordTracesProblem, RecordTracesResult, LastRecording as KnowledgeLastRecording };
 
 export const KNOWLEDGE_CALL = "knowledge.call";
 export const KNOWLEDGE_EVENT = "knowledge.event";
@@ -47,6 +47,17 @@ export interface KnowledgeReviewRequest {
   seed?: boolean;
   /** Retry (PRD 41 A8): these files failed before; they are owed a review again, then the normal plan and confirm. */
   retry?: string[];
+  /** Read the 90-day git history (default true). False: this review skips it. */
+  history?: boolean;
+}
+
+/** When a root's review runs by itself: after every commit (changed files only), every night at 02:00 (a full review), or only on request. */
+export type KnowledgeKeep = "commit" | "night" | "ask";
+
+/** What `getSchedule` answers: the root's choice, and `noRepository` when "after a commit" cannot work (the root is in no git repository). */
+export interface KnowledgeScheduleState {
+  keep: KnowledgeKeep;
+  noRepository?: boolean;
 }
 
 /**
@@ -76,6 +87,10 @@ export type KnowledgeCall =
   | { op: "compose"; text: string; send?: boolean }
   // The recorded runs under the root (`.builderforce/traces/*.jsonl`, newest 20 files): the view's trace overlay. Unreadable files are logged, not returned.
   | { op: "runTraces"; rootId: string }
+  // Runs the project's own tests with the trace recorder injected (a "Record traces" task); answers once the run has started or been refused.
+  | { op: "recordTraces"; rootId: string }
+  // Ends the root's running recording (its task is terminated), so a hung test run can always be stopped; null.
+  | { op: "stopRecording"; rootId: string }
   | { op: "takeFocus" }
   // The screenshot rides as a base64 data URL (a Blob does not survive postMessage reliably).
   | { op: "pinpoint"; rootId: string; image: string }
@@ -108,6 +123,9 @@ export type KnowledgeCall =
   | { op: "runs"; rootId: string }
   | { op: "runRecord"; runId: string }
   | { op: "stopRun"; runId: string }
+  // How the root keeps its review current (`reviewSchedule.ts`): read and write of the per-root choice.
+  | { op: "getSchedule"; rootId: string }
+  | { op: "setSchedule"; rootId: string; keep: KnowledgeKeep }
   // Exclude from review (PRD 41 A9): appends `path/` to the root's `.builderforce/ignore`. It writes that file only; the view then runs its normal Re-review (plan, estimate, confirm). Refused while a review of the root runs.
   | { op: "excludeFromReview"; rootId: string; path: string }
   // Agent-run findings (PRD 46 §3.4): the recent local chats that ran tools, and one run's report.
@@ -197,6 +215,12 @@ export type KnowledgeStoredRun = Omit<ReviewRun, "outcome" | "failures"> & {
   failureCount?: number;
   /** Files owed judgement when the map was completed; the host sets it at `mapped`. */
   awaitingJudgeTotal?: number;
+  /** Maintainability index (0 to 100) of the root's findings when the run finished; absent on older records and runs that did not finish. */
+  maintainability?: number;
+  /** Fundamentals failing when the run finished (`reviewScore.ts`); absent as above. */
+  missing?: number;
+  /** False when this run skipped the git history; absent ⇒ it was read. */
+  history?: boolean;
 };
 
 /** A run without its steps, lanes and failures: what the history list needs. */
@@ -264,6 +288,10 @@ export interface KnowledgeSyncStatus {
     latest?: string;
     /** `traces` only: trace lines that were not valid steps (state "absent" with this = files present, no run parsed). */
     unparsed?: number;
+    /** `traces` only: the host is running the project's tests to record traces right now. */
+    recording?: boolean;
+    /** `traces` only: how the last recording this session ended, or why none started. */
+    lastRecording?: LastRecording;
   }[];
 }
 
@@ -363,6 +391,8 @@ export interface KnowledgeGraphPatch {
   stale: string[];
   /** Every root-relative path changed since the root started running (the live overlay's set). */
   changed: string[];
+  /** The root-relative paths edited or saved in THIS batch only (not cumulative): what the view marks as changed since the review. */
+  edited?: string[];
 }
 
 /** A host → webview event on one stream (a review id, or a live subscription id). */

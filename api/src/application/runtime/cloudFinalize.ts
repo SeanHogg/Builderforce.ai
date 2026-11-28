@@ -39,6 +39,8 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { gateRunPullRequest } from './cloudFinalizeSecurity';
 import { bindGrantToThisRunsPr, voidMergeGrant } from './mergeGrants';
 import { findOpenPullRequestByTask } from '../repos/recordPullRequestRow';
+import { summarizeDeliverablePaths } from '../delivery/deliverableEvidence';
+import { ticketEvidenceAllowsPullRequest } from '../delivery/ticketPullRequestEvidence';
 
 /**
  * Land a finished cloud run: open a PR (recording it for the in-product approval
@@ -46,8 +48,8 @@ import { findOpenPullRequestByTask } from '../repos/recordPullRequestRow';
  * event. The single finalize implementation, shared by the in-worker tool loop
  * ({@link runCloudToolLoop}) and the long-lived Container executor (which runs the
  * loop in its own process and calls this via the internal container-op endpoint).
- * The run ALWAYS stops with the PR open: whether and when it merges is the project's
- * setting, applied by `repos/prMergeSweep.ts` — never an env flag (PRD 48 §4.3).
+ * An eligible run can leave its PR open. The project's settings govern merge,
+ * through `repos/prMergeSweep.ts` (PRD 48 §4.3).
  * Never throws.
  */
 export async function finalizeCloudRun(
@@ -71,6 +73,8 @@ export async function finalizeCloudRun(
 ): Promise<{ ok: boolean; output: string; noChanges: boolean; prOpened: boolean }> {
   const { tenantId, cloudAgentRef, executionId, taskRow, agentLabel, repoCtx, repoMiss, writtenPaths, finalOutput, cancelled } = args;
   const ciVerified = !!args.ciVerified;
+  const evidence = summarizeDeliverablePaths(writtenPaths);
+  const prExpected = !cancelled && await ticketEvidenceAllowsPullRequest(db, tenantId, taskRow.id, evidence.kind);
   // A steer that arrived after the loop's last step is NOT released here: the row is
   // not terminal yet, and such a steer now starts a follow-up run (lateSteerFollowUp.ts)
   // that must never start beside the run it follows. Each surface settles it right
@@ -83,6 +87,7 @@ export async function finalizeCloudRun(
   /** GAP-D4: the typed pr_skipped reason for a run with no bound repository. */
   const PR_SKIPPED_NO_REPOSITORY = 'no_repository';
   let noPrReason = '';
+  let credentialRefused = false;
   // A person's merge grant on this run (PRD 48 §4.6): the PR it would bind, and whether it was
   // bound (or already settled — a void here is final, so the "no PR" void below must not repeat it).
   let grantTarget: { prRowId: string; headSha: string | null } | null = null;
@@ -100,14 +105,14 @@ export async function finalizeCloudRun(
   const prText = runPullRequestText({ taskId: taskRow.id, taskTitle: taskRow.title, agentLabel, writtenPaths, ciVerified });
   // The run's own early draft is adopted here too (a lost claim, or a dead claim's unrecorded draft).
   const { opened, ownDraft } = await openOrAdoptRunPr(db, {
-    tenantId, cloudAgentRef, executionId, taskId: taskRow.id, repoCtx, open: writtenPaths.size > 0 && !cancelled, text: prText,
+    tenantId, cloudAgentRef, executionId, taskId: taskRow.id, repoCtx, open: prExpected, text: prText,
   });
   if (repoCtx && opened && !('claimLost' in opened)) {
     const pr = opened;
     prOpened = pr.ok;
     if (!pr.ok) {
-      const auth = providerAuthFromText(pr.reason);
-      noPrReason = auth ? `${PROVIDER_AUTH_FAILED}: ${PROVIDER_REAUTH_PROMPT}` : pr.reason;
+      credentialRefused = providerAuthFromText(pr.reason) !== null;
+      noPrReason = credentialRefused ? PROVIDER_REAUTH_PROMPT : pr.reason;
     }
 
     // Record the PR row so the in-product Pull Request tab / approval flow can act on it. It is
@@ -179,10 +184,10 @@ export async function finalizeCloudRun(
       tenantId, cloudAgentRef, executionId,
       toolName: 'pr_opened', category: 'tool',
       detail: { base: repoCtx.base, head: repoCtx.branch },
-      result: prOpened ? `opened PR #${pr.ok ? pr.number : ''} — merge follows the project's settings` : `pr failed: ${pr.ok ? '' : pr.reason}`.slice(0, 300),
+      result: prOpened ? `opened PR #${pr.ok ? pr.number : ''} — merge follows the project's settings` : `pr failed: ${noPrReason}`.slice(0, 300),
     });
     if (prOpened) await recordTypedExecutionClaim(db, { tenantId, executionId, kind: 'delivery', statement: `Opened pull request #${pr.ok ? pr.number : ''}; the project's merge settings decide the merge.` });
-  } else if (repoCtx && opened && 'claimLost' in opened && writtenPaths.size > 0 && !cancelled) {
+  } else if (repoCtx && opened && 'claimLost' in opened && prExpected) {
     // A RE-RUN on a ticket whose PR is already open: the claim is lost because the PR exists, and
     // this run pushed onto its branch. A grant on this run binds THAT PR (PRD 48 §4.6), pinned below
     // to the commit this run pushed — never voided as "no pull request".
@@ -197,6 +202,8 @@ export async function finalizeCloudRun(
     // that wrote nothing. Never a failure and never needs_host. The event reason
     // is the typed token; repoMiss stays operator detail, not the reason.
     noPrReason = PR_SKIPPED_NO_REPOSITORY;
+  } else if (!cancelled && evidence.kind === 'docs_only' && !prExpected) {
+    noPrReason = 'documentation_only';
   }
 
   // ── MULTI-REPO SPANNING (0956) ─────────────────────────────────────────────
@@ -206,7 +213,7 @@ export async function finalizeCloudRun(
   // reads the per-binding write counter, so a bound repo the agent never touched
   // opens nothing. Returns [] for every single-repo task (the overwhelming case).
   let spanningNote = '';
-  if (writtenPaths.size > 0 && !cancelled) {
+  if (prExpected) {
     const spanning = await openTaskRepoSetPullRequests(
       db, integrationCredentialSecret(env), tenantId, taskRow.id, repoCtx?.repoId ?? null,
       {
@@ -286,7 +293,7 @@ ${ciVerified
     await recordCloudToolEvent(db, {
       tenantId, cloudAgentRef, executionId,
       toolName: 'pr_skipped', category: 'tool',
-      detail: { writtenFiles: writtenPaths.size, reason: noPrReason },
+      detail: { writtenFiles: writtenPaths.size, reason: credentialRefused ? PROVIDER_AUTH_FAILED : noPrReason },
       result: `No PR opened: ${noPrReason}`.slice(0, 300),
     });
   }
@@ -300,7 +307,7 @@ ${ciVerified
   // IS the deliverable (the run never merges), so this is a failed run carrying the reason — not a
   // success with a footnote. A LOST claim records no reason (another path is opening the PR) and
   // is not a failure.
-  const prFailed = !!repoCtx && writtenPaths.size > 0 && !cancelled && !prOpened && noPrReason !== '';
+  const prFailed = !!repoCtx && prExpected && !prOpened && noPrReason !== '';
   const prFailedNote = prFailed && finalOutput ? `\n\n⚠ No pull request was opened: ${noPrReason}` : '';
   // A merge grant on a run that ends without its own PR (cancelled, nothing written, the open failed,
   // or another path holds the claim) can never apply: void it, so nothing else rides on it.
@@ -342,6 +349,15 @@ ${ciVerified
   // chokepoint as everything else here, so BOTH cloud surfaces (durable DO and
   // container) get it from this one call site.
   //
+  // Persist the categories with the run's timeline evidence.
+  if (evidence.kind !== 'none') {
+    await recordCloudToolEvent(db, {
+      tenantId, cloudAgentRef, executionId,
+      toolName: 'run.deliverable_evidence', category: 'run',
+      detail: { kind: evidence.kind, ...evidence.counts },
+      result: evidence.kind,
+    });
+  }
   // Publishes a Check Run when the tenant has the GitHub App installed, and
   // degrades to a commit status on a user token (the Checks API is App-only).
   // Strictly best-effort: annotating a PR must never change the run's outcome.

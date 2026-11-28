@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ExportRemovalRefusal, type ExportRemoval } from "./exportRemoval.js";
+import { ExportRemovalRefusal, type ExportRemoval } from "@seanhogg/builderforce-code/edit";
 import { removeExportFromSource } from "./node-export-remover.js";
 
 /** The real tree-sitter TypeScript grammar (resolved from this package's deps), as the fix uses it. */

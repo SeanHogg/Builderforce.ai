@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveRelativePath } from "@seanhogg/builderforce-memory/knowledge";
 import { codeParser } from "./knowledge/codePack.js";
-import { extractSymbols, type CodeSymbol } from "./symbols.js";
-import { extractSymbolRelations, MAX_SYMBOL_EDGES_PER_SYMBOL, MAX_CALL_SITES_PER_EDGE, relationsSupported, type SymbolRelation } from "./symbolRelations.js";
+import { extractSymbols, type CodeSymbol, extractSymbolRelations, MAX_SYMBOL_EDGES_PER_SYMBOL, MAX_CALL_SITES_PER_EDGE, relationsSupported, type SymbolRelation } from "@seanhogg/builderforce-code/parse";
 
 const SOURCE = [
   'import { BaseRepo } from "./base.js";',

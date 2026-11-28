@@ -20,10 +20,11 @@ import type { KnowledgeGraphSource, ReviewEstimate, ReviewRequest, SkippedFile }
 export type ReviewState =
     | { status: 'idle' }
     /** `progress`: the walk's own count, when the host reports one before the plan. */
-    | { status: 'planning'; progress?: ReviewProgress }
+    | { status: 'planning'; progress?: ReviewProgress; force?: boolean }
     /** `force`: this plan ignores the manifest (*Everything again*), so every file is planned as changed. */
     | { status: 'confirm'; plan: ReviewPlan; estimate?: ReviewEstimate; force?: boolean }
-    | { status: 'running'; progress?: ReviewProgress }
+    /** `force`: carried from the request, so the chip words a full re-review right before the host's run record exists. */
+    | { status: 'running'; progress?: ReviewProgress; force?: boolean }
     /** Stop was pressed (at `stoppedAt`, epoch ms); the host is still finishing the file in hand. The real terminal state lands when it settles. */
     | { status: 'stopping'; progress?: ReviewProgress; stoppedAt: number }
     | { status: 'done'; rootId: string; report: ReviewReport; skipped?: SkippedFile[] }

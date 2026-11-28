@@ -41,8 +41,8 @@ async function measure(search, queries, started) {
 
 async function typescriptWorker(manifestPath) {
   const { root, paths, queries, fullComparison } = JSON.parse(await readFile(manifestPath, 'utf8'));
-  const { benchmarkWorkspaceCodeIndex, searchWorkspaceCodeIndex } = await import(source('../packages/code-index/src/index.ts'));
-  const { codeIndexStorage } = await import(source('../packages/code-index/src/storage.ts'));
+  const { benchmarkWorkspaceCodeIndex, searchWorkspaceCodeIndex } = await import(source('../packages/agent-tools/src/node-code-index/index.ts'));
+  const { codeIndexStorage } = await import(source('../packages/agent-tools/src/node-code-index/storage.ts'));
   const files = { async listFiles() { return { ok: true, paths }; } };
   const start = performance.now();
   if (fullComparison) {
@@ -128,7 +128,7 @@ async function main() {
     'full-comparison': { type: 'boolean' },
   } });
   if (!values.repo) throw new Error('--repo is required');
-  const { DEFAULT_REPO_MAP_LIMITS: limits, isMapCandidate } = await import(source('../packages/repo-map/src/filePolicy.ts'));
+  const { DEFAULT_REPO_MAP_LIMITS: limits, isMapCandidate } = await import(source('../packages/code/src/graph/filePolicy.ts'));
   const git = (args, opts = {}) => execFileSync('git', ['-c', 'protocol.allow=never', '-C', values.repo, ...args], {
     env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0' },
     maxBuffer: 64 * mib, windowsHide: true, ...opts,
@@ -171,7 +171,7 @@ async function main() {
   // Sample evenly from the Git tree order rather than measuring only the first package.
   const selected = Array.from({ length: fileCount }, (_, i) => common[Math.floor(i * common.length / fileCount)]);
   const budget = fullComparison
-    ? (await import(source('../packages/code-index/src/index.ts'))).codeIndexBenchmarkBudget
+    ? (await import(source('../packages/agent-tools/src/node-code-index/index.ts'))).codeIndexBenchmarkBudget
     : limits;
   if (fileCount > budget.maxFiles || bytes(selected) > budget.maxTotalBytes) {
     throw new Error(fullComparison ? 'The corpus exceeds the full comparison budget.'

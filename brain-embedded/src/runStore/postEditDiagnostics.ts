@@ -24,7 +24,7 @@
  * reference host implementation.
  */
 
-import { editedPathsOf } from '@builderforce/agent-tools';
+import { editedPathsOf } from '@seanhogg/builderforce-code/edit';
 import type { CheckRecord } from '@builderforce/run-guards';
 import type { VerifierPort } from './runTypes';
 

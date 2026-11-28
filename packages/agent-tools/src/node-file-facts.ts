@@ -16,7 +16,7 @@
 
 import { contentHash, factsExtractorTag, isBinaryBytes, type ExtractorStamp, type FileFacts } from "@seanhogg/builderforce-memory/knowledge";
 import { cappedFileFacts, FILE_FACTS_LANGUAGES, fileFactsOf } from "./knowledge/facts/fileFactsOf.js";
-import { parseSource, treeSitterLanguageOf, type TreeSitterExtractorOptions } from "./node-tree-sitter.js";
+import { parseSource, treeSitterLanguageOf, type TreeSitterExtractorOptions } from "@seanhogg/builderforce-code/parse/node";
 
 /**
  * The grammar package versions the facts are built from. Constants (a bundled host cannot read `package.json` at run

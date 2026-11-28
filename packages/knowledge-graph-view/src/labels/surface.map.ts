@@ -66,7 +66,7 @@ export interface MapLabels {
         drillReset: string;
         /** The Map's look toggle (the group's name, its two choices and their tips): flat, or towers and pipes. */
         look: Record<'label' | 'flat' | 'towers' | 'flatTip' | 'towersTip', string>;
-        card: Record<'close' | 'issueMore' | 'goInside' | 'unfold' | 'fold' | 'whoCalls' | 'apiContract' | 'patterns' | 'noSymbols' | 'leaf' | 'loading' | 'callSite' | 'openAtLine'
+        card: Record<'close' | 'issueMore' | 'goInside' | 'unfold' | 'fold' | 'whoCalls' | 'apiContract' | 'patterns' | 'noSymbols' | 'leaf' | 'loading' | 'callSite' | 'openAtLine' | 'collapse' | 'expand'
             /** The short action labels beside their glyphs (`whoCalls` stays their accessible name), and the facts row: `{name}` the anti-pattern. */
             | 'callers' | 'simulate' | 'simulateTip' | 'restructure' | 'restructureTip' | 'risk' | 'testReached' | 'testNone' | 'riskWord' | 'noRisk' | 'ownerIs', string>;
         /** `reached` replaces `coverage` when the number is a static reach (a heuristic), not a measurement. */
@@ -221,7 +221,7 @@ export const MAP_DEFAULTS: MapLabels = {
             close: 'Close', issueMore: '+{count} more', goInside: 'Go inside ↓', unfold: 'Unfold {count}', fold: 'Fold',
             whoCalls: 'Who calls this?', apiContract: 'API contract', patterns: 'Patterns',
             noSymbols: 'No symbols here: nothing lies further inside.', leaf: 'Outside this level', loading: 'Reading symbols…',
-            callSite: 'Call site', openAtLine: 'Open at line {line}',
+            callSite: 'Call site', openAtLine: 'Open at line {line}', collapse: 'Collapse card', expand: 'Expand card',
             callers: 'Callers', simulate: 'Simulate', simulateTip: 'Run the path through this and see what it reaches',
             restructure: 'Restructure', restructureTip: 'See {name} restructured', risk: 'Risk',
             testReached: 'A test reaches it', testNone: 'No test reaches it',

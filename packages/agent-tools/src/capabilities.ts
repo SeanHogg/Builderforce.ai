@@ -25,7 +25,8 @@
  * under both `moduleResolution: bundler` and `NodeNext`.
  */
 
-import type { SymbolKind } from "./symbols.js";
+import type { FileErrorCode, ScanResult } from "@seanhogg/builderforce-code/scan";
+import type { SymbolKind } from "@seanhogg/builderforce-code/parse";
 import type { ModelRole } from "./modelRoles.js";
 import type { ShellFailureCode, ShellJobStart, ShellJobStatus, ShellRunOptions } from "./shell-job-types.js";
 export type { ShellFailureCode, ShellJobStart, ShellJobStatus, ShellRunOptions } from "./shell-job-types.js";
@@ -654,7 +655,7 @@ export interface CapabilityProvider {
 // ── Result shapes (shared so both runtimes return identical tool output) ──────────
 
 /** Why a workspace operation failed, the same on every host (`workspace.ts` re-exports it). */
-export type WorkspaceErrorCode = "not_found" | "is_directory" | "outside_root" | "too_large" | "no_match" | "ambiguous" | "unsupported" | "invalid" | "io";
+export type WorkspaceErrorCode = FileErrorCode;
 
 /** How a listing is taken. */
 export interface RepoListOptions {
@@ -690,15 +691,7 @@ export interface RepoReadResult {
   error?: string;
   code?: WorkspaceErrorCode;
 }
-export interface RepoSearchResult {
-  ok: boolean;
-  query?: string;
-  total?: number;
-  truncated?: boolean;
-  matches?: Array<{ path: string } & Record<string, unknown>>;
-  error?: string;
-  code?: WorkspaceErrorCode;
-}
+export type RepoSearchResult = ScanResult;
 /** One definition a {@link RepoSymbolsCapability} found. */
 export interface SymbolMatch {
   path: string;

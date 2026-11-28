@@ -23,6 +23,9 @@
     // No `baseUrl`: TypeScript 6 removed it (TS5102), and without one a `paths`
     // target resolves relative to THIS file — which is what these already are.
     "paths": {
+      "@seanhogg/builderforce-code/scan": ["../../../packages/code/src/scan/index.ts"],
+      "@seanhogg/builderforce-code/edit": ["../../../packages/code/src/edit/index.ts"],
+      "@seanhogg/builderforce-code/parse/node": ["../../../packages/code/src/parse/node/index.ts"],
       "@builderforce/tool-output-policy": ["../../../packages/tool-output-policy/src/index.ts"],
       "@builderforce/asset-limits": ["../../../packages/asset-limits/src/index.ts"],
       "@builderforce/agent-loop": ["../../../packages/agent-loop/src/index.ts"],
@@ -89,10 +92,9 @@
       "@react-three/fiber": ["../../../frontend/node_modules/@react-three/fiber/dist/react-three-fiber.cjs.d.ts"],
       "react/*": ["../node_modules/@types/react/*"],
       "@builderforce/secret-redaction": ["../../../packages/secret-redaction/src/index.ts"],
-      "@builderforce/agent-tools/code-mask": ["../../../packages/agent-tools/src/knowledge/codeMask.ts"],
+      "@seanhogg/builderforce-code/parse": ["../../../packages/code/src/parse/index.ts"],
       "@builderforce/agent-tools/sampling": ["../../../packages/agent-tools/src/sampling.ts"],
-      "@builderforce/agent-tools/glob": ["../../../packages/agent-tools/src/glob.ts"],
-      "@builderforce/agent-tools/skip-dirs": ["../../../packages/agent-tools/src/skipDirs.ts"],
+      "@seanhogg/builderforce-code/walk": ["../../../packages/code/src/walk/index.ts"],
       // The view's and the engine's sources import memory's subpaths and install nothing of their own (as in
       // tsconfig.canvas.json): they resolve to this package's one install.
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],

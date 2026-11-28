@@ -196,7 +196,7 @@ export function onKnowledgeChanged(cb: (rootId: string) => void): () => void {
 export function reviewRoot(
   secrets: vscode.SecretStorage,
   root: KnowledgeRoot,
-  opts: { seed?: boolean; open?: OpenRoot; recorder?: ReviewRecorder } = {},
+  opts: { seed?: boolean; history?: boolean; open?: OpenRoot; recorder?: ReviewRecorder } = {},
 ): RootReview {
   // `open` / `recorder`: a root already opened and its recorder (the background indexer keeps ONE of each for its life, so
   // its source and stat manifest carry over from cycle to cycle while the run ports are made fresh).
@@ -204,7 +204,7 @@ export function reviewRoot(
   // What this review skips (plan, folders, coverage, uploads during the run) is recorded per root for the sync status.
   // Records land only in `finish()`, which only `run` calls: a background `mapPass` never writes the sync status.
   const recorder = opts.recorder ?? createReviewRecorder({ rootId: root.rootId, store: reviewRecords, folders: () => open.source.skippedFolders() });
-  const ports = reviewPortsFor({ secrets, open, recorder, log });
+  const ports = reviewPortsFor({ secrets, open, recorder, log, ...(opts.history === false ? { history: false } : {}) });
   return {
     open,
     async plan(force) {

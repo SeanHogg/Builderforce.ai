@@ -16,7 +16,7 @@
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { retryingLoad } from "./retryingLoad.js";
-import { extractSymbols, MAX_SYMBOLS_PER_FILE, type CodeSymbol, type SymbolKind } from "./symbols.js";
+import { extractSymbols, MAX_SYMBOLS_PER_FILE, type CodeSymbol, type DefinitionSpan, type SymbolKind } from "../symbols.js";
 
 export interface TreeSitterExtractorOptions {
   /** Directory holding `tree-sitter.wasm` and the `tree-sitter-<lang>.wasm` grammars. */
@@ -357,12 +357,6 @@ ${g.query}`, async () => {
       return (await extractSpans(relPath, content)).map(({ startLine: _start, endLine: _end, ...symbol }) => symbol);
     },
   };
-}
-
-export interface DefinitionSpan extends CodeSymbol {
-  /** Undefined when only the fallback can identify the definition. */
-  startLine?: number;
-  endLine?: number;
 }
 
 function definitionNode(name: TreeSitterNode): TreeSitterNode {

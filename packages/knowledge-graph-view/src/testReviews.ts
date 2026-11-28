@@ -1,5 +1,5 @@
 /**
- * Test helper (not shipped): the review status button (`surface/ReviewAction.tsx`, at the right end of the header) is the one way into the Reviews panel, where a review is started. Like `openList`, it takes
+ * Test helper (not shipped): the Reviews panel (a tab of the Answer column) is where a review is started. The status chip opens it too, except for a folder never reviewed, where the chip starts a review itself. Like `openList`, it takes
  * testing-library injected so this module imports none.
  */
 
@@ -13,11 +13,13 @@ export interface ReviewsDeps {
 
 
 /**
- * Presses the review action's button: it opens the Reviews panel and counts NOTHING (planning walks and hashes every file,
+ * Picks the Reviews tab of the Answer column: it opens the Reviews panel and counts NOTHING (planning walks and hashes every file,
  * which the person did not ask for by opening the panel — RunPanel.tsx). The panel shows the idle body until Start review.
  */
 export async function openReviews({ screen, fireEvent }: ReviewsDeps): Promise<void> {
-    fireEvent.click(await screen.findByTestId('kg-status-chip'));
+    const tab = (await screen.findByTestId('kg-drawer')).querySelector('[role="tab"][data-tab="run"]');
+    if (!tab) throw new Error('the Answer column has no Reviews tab');
+    fireEvent.click(tab);
 }
 
 /** Opens the panel and presses Start review: with nothing planned, the footer's one press counts the files and starts. */

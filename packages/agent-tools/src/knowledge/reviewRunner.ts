@@ -448,7 +448,7 @@ export interface WorkspaceAnalyzersDeps {
     partitions?: PartitionRegistry;
     /** Workspace-relative folder to analyse (a reviewed sub-folder); absent ⇒ the whole tree. */
     path?: string;
-    /** The repo map (`@builderforce/repo-map`'s `repoMapPort`): its `references` edges ride the analyzer output. */
+    /** The repo map (`@seanhogg/builderforce-code/graph`'s `repoMapPort`): its `references` edges ride the analyzer output. */
     repoGraph?: RepoGraphPort;
     /** Runs the analysis somewhere other than this thread (the VS Code extension's worker). Absent ⇒ in this thread, from the fields above. */
     runner?: WorkspaceExtractedRunner;

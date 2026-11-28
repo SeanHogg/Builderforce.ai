@@ -27,6 +27,8 @@ export const OPENAPI_LOCATIONS: readonly string[] = OPENAPI_FOLDERS.flatMap((fol
 export interface RecordMemento {
   get<T>(key: string): T | undefined;
   update(key: string, value: unknown): Thenable<void>;
+  /** The workspace state lists its keys; a fake need not. */
+  keys?(): readonly string[];
 }
 
 let memento: RecordMemento | undefined;

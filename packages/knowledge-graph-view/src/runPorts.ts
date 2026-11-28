@@ -52,6 +52,12 @@ export type StoredReviewRun = Omit<MemoryReviewRun, 'outcome' | 'failures'> & {
     failureCount?: number;
     /** Files owed judgement when the map was completed (the host sets it at `mapped`); a live run record carries no other owed total. */
     awaitingJudgeTotal?: number;
+    /** Maintainability index (0 to 100) of the root's findings when the run finished; absent on older records and on runs that did not finish. */
+    maintainability?: number;
+    /** Fundamentals failing when the run finished; absent as above. */
+    missing?: number;
+    /** False when the run skipped the git history; absent ⇒ it was read. */
+    history?: boolean;
 };
 
 /** A run without its steps, lanes and failures: what the history list needs. */
@@ -67,7 +73,13 @@ export interface ReviewRunsPort {
     get(runId: string): Promise<StoredReviewRun | null>;
     /** Stops a running run by its id. */
     stop(runId: string): Promise<void>;
+    /** How the root keeps its review current. Absent ⇒ the host has no schedule and the card is not shown. */
+    getSchedule?(rootId: string): Promise<ReviewKeep>;
+    setSchedule?(rootId: string, keep: ReviewKeep): Promise<void>;
 }
+
+/** When a root's review runs by itself: after every commit (changed files only), every night at 02:00 (a full review), or only when asked. */
+export type ReviewKeep = 'commit' | 'night' | 'ask';
 
 // Agent-run findings (PRD 46 §3.3): consumer-owned. The host's detector returns a structurally identical type; the
 // adapter is where the two meet and the compiler proves they match. This package never imports the detector.

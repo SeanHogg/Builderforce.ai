@@ -10,10 +10,10 @@
  * scaffold rule, R2 history, task file-change record), handed in by the host as `applyChanges`.
  */
 import type { RepoReadCapability, RepoWriteCapability } from '@builderforce/agent-tools';
-import { scanFiles } from '@builderforce/agent-tools/text-scan';
+import { scanFiles, type SearchMatch } from '@seanhogg/builderforce-code/scan';
 import {
   createRepoCapabilities, WorkspaceError,
-  type RepoCapabilityOptions, type SearchMatch, type WorkspaceEntry, type WorkspaceFs, type WorkspaceRead,
+  type RepoCapabilityOptions, type WorkspaceEntry, type WorkspaceFs, type WorkspaceRead,
 } from '@builderforce/agent-tools/workspace';
 import { R2_AGENT_SEARCH_MAX_FILES } from '@builderforce/tool-output-policy';
 import { indexByDir, withListingSignal } from '../workspaceFs/flatListing';

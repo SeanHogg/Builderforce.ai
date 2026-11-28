@@ -28,6 +28,11 @@ import { shutdownKnowledge } from "./folderKnowledge";
 import { replicateReviewedRoots } from "./knowledgeReplicate";
 import { startBackgroundIndexer } from "./backgroundIndexer";
 import { registerL3RetryCommand } from "./l3RetryCommand";
+import { KnowledgeReviewSessions } from "./knowledgeReviewSessions";
+import { broadcastUnattendedRun } from "./review/reviewRunBroadcast";
+import { startReviewSchedule } from "./review/reviewScheduleHost";
+import { reportExtensionError } from "../diagnostics/errorReporter";
+import { startTraceRecording } from "./traceRecording/recordingHost";
 
 /** The folder the command was invoked on (explorer), else the one the person picks. */
 async function folderToReview(uri: unknown): Promise<vscode.Uri | undefined> {
@@ -62,6 +67,11 @@ export function registerKnowledgeCommands(context: vscode.ExtensionContext): voi
   registerKnowledgePackCommands(context);
   // The L3 crash guard's escape hatch, and its clean-shutdown clear (`l3RetryCommand.ts`).
   registerL3RetryCommand(context);
+  // "Keep it current": the scheduled reviews (after a commit, nightly) run through sessions of their own, with no panel to post to: their run records are broadcast to every open panel (`reviewRunBroadcast.ts`).
+  const scheduled = new KnowledgeReviewSessions(context.secrets, (event) => { if (event.type === "run") broadcastUnattendedRun(event.run, (error) => { void reportExtensionError(error, { operation: "broadcast unattended run" }); }); }, `BuilderForce for VS Code ${context.extension.packageJSON.version as string}`);
+  context.subscriptions.push(scheduled, startReviewSchedule(scheduled));
+  // The trace recording is the extension's, not a panel's: a run outlives the panel that started it (and adopts one a reload left running).
+  context.subscriptions.push(startTraceRecording(context));
   context.subscriptions.push(
     { dispose: disposeExtractPool },
     vscode.commands.registerCommand("builderforce.reviewFolder", async (uri?: unknown) => {

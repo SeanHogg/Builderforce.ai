@@ -15,7 +15,7 @@
  * MAX_IMPORT_BYTES total, binary/asset extensions skipped. Anything dropped is
  * reported so the UI can say "imported N of M". Never throws.
  */
-import { isInSkippedDir, isOutputDirName } from '@builderforce/agent-tools/skip-dirs';
+import { isInSkippedDir, isOutputDirName } from '@seanhogg/builderforce-code/walk';
 import { listRepoFiles, readRepoFile, type RepoReadContext } from './readRepoContents';
 
 /** Hard cap on files pulled in one import (subrequest + response-size guard). */

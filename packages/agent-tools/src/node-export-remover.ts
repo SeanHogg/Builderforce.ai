@@ -4,8 +4,8 @@
  * removes ONE named export. Re-exported from `./node-symbols`.
  */
 
-import { ExportRemovalRefusal, removeExport, type ExportRemoval } from "./exportRemoval.js";
-import { parseJsTs, type TreeSitterExtractorOptions } from "./node-tree-sitter.js";
+import { ExportRemovalRefusal, removeExport, type ExportRemoval } from "@seanhogg/builderforce-code/edit";
+import { parseJsTs, type TreeSitterExtractorOptions } from "@seanhogg/builderforce-code/parse/node";
 
 /**
  * `content` (the file at `relPath`) with the export `name` removed. Rejects with an

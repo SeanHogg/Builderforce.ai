@@ -1,16 +1,16 @@
 /**
  * GENERATED FILE — do not edit by hand.
  *
- * Compiled from `packages/agent-tools/src` (glob.ts, skipDirs.ts, workspaceList.ts) into one dependency-free ESM
+ * Compiled from `packages` (code/src/walk/glob.ts, code/src/walk/skipDirs.ts, agent-tools/src/workspaceList.ts) into one dependency-free ESM
  * module for the Cloudflare Container, which has no build step.
  *
  * Regenerate with `node scripts/gen-container-shared.mjs` (from `api/`).
  * `--check` fails the build when the source no longer matches the hash below.
  *
- * @source-sha256 414d9df20aa66ac567029605623b38473d693a59d90d38dc0c9516f079d8acaf
+ * @source-sha256 15df3a1baa71f1bfb89adc38e1c21db0731b44aa502bf217f17bf5230079835e
  */
 import { LIST_MAX_FILES, LIST_RETURN_MAX } from './toolOutputPolicy.mjs';
-// ── glob.ts ──
+// ── code/src/walk/glob.ts ──
 /**
  * A tiny, dependency-free glob matcher shared by every capability provider's
  * list_files so "find a file by name" behaves identically on the cloud Worker,
@@ -246,7 +246,7 @@ function dirMayContainGlobMatch(dirPosix, pattern, scopeDir) {
     return false;
 }
 
-// ── skipDirs.ts ──
+// ── code/src/walk/skipDirs.ts ──
 /**
  * skipDirs.ts — THE directory names no workspace walk descends into: build output,
  * dependencies, VCS stores and tool caches. One list for the definition index
@@ -328,7 +328,7 @@ function isListedDirName(name) {
     return !isSkippedDirName(name) && (!name.startsWith(".") || LIST_CONFIG_DOT_DIRS.has(name));
 }
 
-// ── workspaceList.ts ──
+// ── agent-tools/src/workspaceList.ts ──
 /**
  * workspaceList.ts - the `list_files` walk over a {@link WorkspaceFs}, ported from the VS Code
  * provider (`localCapabilities.walkFiles` + `summarizeDirs`), the most complete copy: breadth-first

@@ -33,9 +33,9 @@ export type {
     ReviewEstimate, ReviewRequest, ReviewTarget, FactActions, LensId, KnowledgePanelRenderer,
     KnowledgePanelRenderProps, KnowledgeConfirm, KnowledgeBaseline, KnowledgeSnapshot, EvidenceSide,
     SourceLocation, FindingEvidence, ViewMode, PinpointResult, SyncStatus, SkippedFile, TryRequest, TryResponse, SymbolRecord,
-    SourceRange, SourceText, EditorView, NotReviewedHere, ReplicaState, ReviewRunsPort, ReviewRunSummary, StoredReviewRun,
+    SourceRange, SourceText, EditorView, NotReviewedHere, ReplicaState, ReviewRunsPort, ReviewRunSummary, StoredReviewRun, ReviewKeep,
     AgentRunSeverity, AgentRunSummary, AgentRunTurnKind, AgentRunTurn, AgentRunEvidence, AgentRunFinding, AgentRunFile,
-    AgentRunReport, AgentRunsPort, KnowledgeGraphPatch, KnowledgeEdgeKey, LiveGraphDecorate, ComposeFn, RunTrace, RunTraceStep, RunTraces,
+    AgentRunReport, AgentRunsPort, KnowledgeGraphPatch, KnowledgeEdgeKey, LiveGraphDecorate, ComposeFn, RunTrace, RunTraceStep, RunTraces, RecordTracesResult, RecordTracesProblem, LastRecording,
 } from './types';
 export { applyGraphPatch } from './graphPatch';
 export { isNotReviewedHere } from './types';

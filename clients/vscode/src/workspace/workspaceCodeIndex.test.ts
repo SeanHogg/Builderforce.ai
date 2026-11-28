@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rm, rmdir, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { searchWorkspaceCodeIndex, type EmbedderPort } from "@seanhogg/builderforce-code-index";
+import { searchWorkspaceCodeIndex, type EmbedderPort } from "@builderforce/agent-tools/node-code-index";
 import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
 
 it("persists one root index, ranks code by a warm embedder, and refreshes changed files", async () => {

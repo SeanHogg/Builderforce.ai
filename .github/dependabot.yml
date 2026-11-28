@@ -78,6 +78,7 @@ updates:
       - /packages/bfi-web
       - /packages/brain-ui
       - /packages/canvas-widget-protocol
+      - /packages/code
       - /packages/cost-levers
       - /packages/creation-canvas-contract
       - /packages/device-auth
@@ -101,7 +102,6 @@ updates:
       - /packages/prefetch
       - /packages/provider-connect
       - /packages/read-through-cache
-      - /packages/repo-map
       - /packages/resume-ai
       - /packages/run-context
       - /packages/run-delta

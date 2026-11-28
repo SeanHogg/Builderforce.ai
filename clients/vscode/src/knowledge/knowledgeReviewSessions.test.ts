@@ -17,7 +17,12 @@ vi.mock("./knowledgeReplica", () => ({
   isRootReviewing: (id: string) => (held.reviewing.get(id) ?? 0) > 0,
   duringReview: async (id: string, _files: unknown, _pump: unknown, run: () => Promise<unknown>) => { hold(id, 1); try { return await run(); } finally { hold(id, -1); } },
 }));
-vi.mock("./knowledgeSyncStatus", () => ({ reviewRecords: new Map() }));
+// The workspace state the per-root history choice is kept in.
+const memento = vi.hoisted(() => {
+  const store = new Map<string, unknown>();
+  return { store, api: { get: (k: string) => store.get(k), update: async (k: string, v: unknown) => { store.set(k, v); } } };
+});
+vi.mock("./knowledgeSyncStatus", () => ({ reviewRecords: new Map(), hostMemento: () => memento.api }));
 vi.mock("./knowledgeRoots", () => ({ rootById: (id: string) => (id === "ws" ? root : undefined), rootForPath: () => root }));
 const reviewRootMock = vi.fn();
 vi.mock("./knowledgeService", () => ({ log: vi.fn(), reviewRoot: (...args: unknown[]) => reviewRootMock(...args), workspaceFolders: () => [{ path: "/ws" }] }));
@@ -81,7 +86,7 @@ const reviewIdOf = (event: KnowledgeEvent): string => {
   return event.reply.reviewId;
 };
 
-beforeEach(() => { reviewRootMock.mockReset(); held.reviewing.clear(); });
+beforeEach(() => { reviewRootMock.mockReset(); held.reviewing.clear(); memento.store.clear(); });
 
 describe("a review as a run (sessions wiring)", () => {
   it("records the run: posts it on the review's stream, folds progress and steps, keeps it, then reports done", async () => {
@@ -240,5 +245,60 @@ describe("stopRun is process-wide", () => {
     rig().sessions.stopRun(runId);
     expect(signal.aborted).toBe(true);
     run.finish({ ...REPORT, aborted: true });
+  });
+});
+
+describe("runUnattended (the schedule's review)", () => {
+  it("starts no run for a commit that changed no reviewable file (a plan of 0 files)", async () => {
+    const { review } = fakeReview();
+    review.plan.mockImplementation(async (force?: boolean) => ({ plan: { rootId: "ws", files: 0, byPack: {}, unchanged: 0, changed: [], removed: [], skipped: [], estimatedModelCalls: 0, force: !!force }, files: [] }));
+    const { sessions } = rig();
+    await sessions.runUnattended("ws", false);
+    expect(review.run).not.toHaveBeenCalled();
+  });
+
+  it("does not start when a review of the root began while it was planning (checked right before the start)", async () => {
+    const { review } = fakeReview();
+    review.plan.mockImplementation(async (force?: boolean) => {
+      held.reviewing.set("ws", 1); // a person's review starts during the plan
+      return { plan: { rootId: "ws", files: 3, byPack: {}, unchanged: 0, changed: [], removed: [], skipped: [], estimatedModelCalls: 0, force: !!force }, files: [] };
+    });
+    const { sessions } = rig();
+    await sessions.runUnattended("ws", false);
+    expect(review.run).not.toHaveBeenCalled();
+  });
+
+  it("runs and resolves when the review ends", async () => {
+    const { review, run } = fakeReview();
+    const { sessions } = rig();
+    const done = sessions.runUnattended("ws", true);
+    await vi.waitFor(() => expect(review.run).toHaveBeenCalledTimes(1));
+    run.finish(REPORT);
+    await done;
+  });
+
+  it("uses the history choice kept for the root (a skipped history stays skipped)", async () => {
+    memento.store.set("builderforce.knowledge.history.ws", false);
+    const { review, run } = fakeReview();
+    const { sessions } = rig();
+    const done = sessions.runUnattended("ws", true);
+    await vi.waitFor(() => expect(review.run).toHaveBeenCalledTimes(1));
+    expect(reviewRootMock.mock.calls.at(-1)![2]).toMatchObject({ history: false });
+    run.finish(REPORT);
+    await done;
+  });
+});
+
+describe("the git-history choice is kept per root", () => {
+  it("an explicit history:false is kept, and a later request without it reuses it; an explicit true resets it", async () => {
+    fakeReview();
+    const { planned } = rig();
+    await planned({ rootId: "ws", history: false });
+    expect(memento.store.get("builderforce.knowledge.history.ws")).toBe(false);
+    await planned({ rootId: "ws" }, "s2");
+    expect(reviewRootMock.mock.calls.at(-1)![2]).toEqual({ seed: false, history: false });
+    await planned({ rootId: "ws", history: true }, "s3");
+    expect(memento.store.get("builderforce.knowledge.history.ws")).toBe(true);
+    expect(reviewRootMock.mock.calls.at(-1)![2]).toEqual({ seed: false });
   });
 });

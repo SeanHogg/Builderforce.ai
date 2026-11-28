@@ -43,10 +43,11 @@ const floating: CSSProperties = {
 /** In the code pane: the rest of its column, under the level tree (the pane owns the header, the say box and the border). */
 const filling: CSSProperties = { flex: '1 1 0', minHeight: 0, display: 'flex', flexDirection: 'column', background: cssVar('bg') };
 
-/** The design's pane column, `minmax(300px, min(36%, 520px))`; boxes up to 900px wide show ONE of the code and the picture. */
-const CODE_SHARE = 0.36;
+/** The design's pane column, `minmax(280px, min(28%, 440px))`; boxes under `CODE_SPLIT_WIDTH` show ONE of the code and the picture. */
+const CODE_SHARE = 0.28;
+const MAX_CODE_SHARE_PX = 440;
 
-export const MIN_CODE_PANE_WIDTH = 240;
+export const MIN_CODE_PANE_WIDTH = 280;
 const MIN_PICTURE_WIDTH = 360;
 
 /** Keep room for the canvas while resizing the Code/Lines dock. */
@@ -55,7 +56,7 @@ export const maxCodePaneWidth = (width: number): number => Math.floor(width - MI
 /** The split width, or 0 when the Code | Picture switch is shown. */
 export function codePaneWidth(width: number, preferred?: number): number {
     if (width < CODE_SPLIT_WIDTH) return 0;
-    const desired = preferred ?? Math.max(300, Math.min(width * CODE_SHARE, 520));
+    const desired = preferred ?? Math.max(MIN_CODE_PANE_WIDTH, Math.min(width * CODE_SHARE, MAX_CODE_SHARE_PX));
     return Math.min(maxCodePaneWidth(width), Math.max(MIN_CODE_PANE_WIDTH, Math.round(desired)));
 }
 

@@ -8,7 +8,7 @@
  * list_files uses), never as a regex: `**\/*.env` is a glob.
  */
 
-import { isUnderScopeDir, matchGlob, normalizeScopeDir } from "@builderforce/agent-tools";
+import { isUnderScopeDir, matchGlob, normalizeScopeDir } from "@seanhogg/builderforce-code/walk";
 import { findSecretShapes, redactSecrets } from "@builderforce/secret-redaction";
 import type { GovernancePrefilterHit, GovernanceRule, GovernanceRuleCheck } from "./types.js";
 import { isProbablyBinaryPath, type WorkingTreeReader } from "./walker.js";

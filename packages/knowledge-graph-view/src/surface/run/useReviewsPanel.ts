@@ -49,6 +49,19 @@ export function useReviewsPanel({ kg, surface, source, keepsBaseline, refreshSyn
     const runRead = useReviewRunRecord(source, kg.rootId, panel === 'run');
     const runs = hasReviews || keepsBaseline ? { read: runRead, review: kg.review } : undefined;
 
+    // A review the host ran by itself (the schedule's) ended: the map, the review time and the sync status are read again, as for a review this view ran.
+    const live = runRead.live;
+    const hostDoneId = live && live.endedAt !== undefined && live.outcome === 'done' && status !== 'running' && status !== 'stopping' && status !== 'done' ? live.id : undefined;
+    const reloadRef = useRef({ reload: kg.reload, refreshSync });
+    reloadRef.current = { reload: kg.reload, refreshSync };
+    const handled = useRef<string | undefined>(undefined);
+    useEffect(() => {
+        if (!hostDoneId || handled.current === hostDoneId) return;
+        handled.current = hostDoneId;
+        reloadRef.current.reload();
+        reloadRef.current.refreshSync();
+    }, [hostDoneId]);
+
     const closedWhileCounting = useRef(false);
     const setPanel = (id: string | null) => {
         if (panel === 'run' && id !== 'run') {

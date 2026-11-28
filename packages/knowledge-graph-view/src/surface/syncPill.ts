@@ -10,7 +10,6 @@ import type { ReviewState } from '../useReviewRun';
 import { notStored } from './drawers/syncDeltaModel';
 import { replicaPartsText } from './drawers/replicaPack';
 import { counted } from './plural';
-import { spanText } from './run/runModel';
 import { extractProgress } from './run/runPace';
 import type { ReviewsTab } from './run/useReviewsTab';
 import type { StatusState } from './ui';
@@ -18,7 +17,7 @@ import type { StatusState } from './ui';
 /** The situation the review action describes: the chip's words and the button's action both follow it. */
 export type PillKind =
     | 'counting' | 'ready' | 'running' | 'stopping' | 'stopped' | 'failed' | 'refresh'
-    | 'notStored' | 'serverOnly' | 'uploadFailed' | 'uploading' | 'outOfDate' | 'never' | 'upToDate';
+    | 'notStored' | 'serverOnly' | 'uploadFailed' | 'uploading' | 'changed' | 'outOfDate' | 'never' | 'upToDate';
 
 export interface SyncPill {
     state: StatusState;
@@ -43,6 +42,8 @@ export interface SyncPillInput {
     lastReviewedAt?: string | undefined;
     /** The live run record of the open folder: the pace behind "~45 min left" and the files left after a stop. */
     run?: StoredReviewRun | null | undefined;
+    /** How many files changed since the last review (`useChangedSinceReview`). */
+    changed?: number | undefined;
     now?: number;
 }
 
@@ -64,7 +65,13 @@ export function reviewDate(iso: string): string {
     return Number.isNaN(at) ? '' : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(at));
 }
 
-export function syncPill({ labels, review, stale, refreshFailed, sync, lastReviewedAt, run, now }: SyncPillInput): SyncPill {
+/** A time of day in the reader's locale ("10:42"); an unreadable time is "". */
+export function clockTime(iso: string): string {
+    const at = Date.parse(iso);
+    return Number.isNaN(at) ? '' : new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(new Date(at));
+}
+
+export function syncPill({ labels, review, stale, refreshFailed, sync, lastReviewedAt, run, changed = 0, now }: SyncPillInput): SyncPill {
     const h = labels.surface.header;
     const r = labels.surface.run.review;
     const date = lastReviewedAt ? reviewDate(lastReviewedAt) : '';
@@ -85,9 +92,9 @@ export function syncPill({ labels, review, stale, refreshFailed, sync, lastRevie
         const own = progress && progress.phase === 'extract' && progress.total > 0 ? progress : undefined;
         const done = read?.done ?? own?.done, total = read?.total ?? own?.total;
         if (done === undefined || total === undefined || total <= 0) return make('running', 'syncing', r.chipReviewingPlain);
-        const eta = read?.etaMs;
-        const args = { done: done.toLocaleString(), total: total.toLocaleString() };
-        return make('running', 'syncing', eta !== undefined && eta > 0 ? fillTemplate(r.chipReviewing, { ...args, eta: spanText(labels, eta) }) : fillTemplate(r.chipReviewingNoEta, args), 'review', done / total);
+        // Reviewing, or Updating when this is a later review that reads only what changed (a full re-review is "Reviewing").
+        const pct = Math.min(100, Math.round((done / total) * 100));
+        return make('running', 'syncing', fillTemplate(date && run?.kind !== 're-review' ? r.chipUpdatingPct : r.chipReviewingPct, { pct }), 'review', done / total);
     }
     if (review.status === 'aborted') {
         return read
@@ -108,6 +115,8 @@ export function syncPill({ labels, review, stale, refreshFailed, sync, lastRevie
     // The map is local; the replica is what the project has not received yet (PRD 41 A7).
     if (sync?.replica && sync.replica.failed.length > 0) return make('uploadFailed', 'error', counted(labels, 'replicaFailed', sync.replica.failed.length), 'server');
     if (sync?.replica && sync.replica.dirty > 0) return make('uploading', 'syncing', replicaPartsText(labels, sync.replica) ?? counted(labels, 'replicaQueued', sync.replica.dirty), 'server');
+    // Files changed since the last review: the chip says how many and since when (the Review tab lists them).
+    if (changed > 0 && lastReviewedAt) return make('changed', 'partial', fillTemplate(r.chipChanged, { files: counted(labels, 'file', changed), time: clockTime(lastReviewedAt) }));
     if (sync?.server && sync.server.files !== sync.local.files) return make('outOfDate', 'partial', date ? fillTemplate(r.chipOutOfDate, { date }) : r.chipNotReviewedPlain, 'server');
     // Never "up to date" while the local side holds no files: nothing here is in step with anything.
     if (sync && sync.local.files === 0) return make('never', 'idle', r.chipNotReviewedPlain);

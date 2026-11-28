@@ -379,7 +379,7 @@ See the current [acceptance record](#prd-50--one-pipeline-validation-and-diagnos
 > Spot-checks the same day confirmed the four PRD 09 claims below. Every other row carries the verification date already written on its section; it was not re-audited file by file this pass.
 > A row marked **operator** or **other repo** is filed here and cannot be finished from this workspace alone. Do not mark it done from a code change.
 
-### Re-verified this pass
+### Historical observations from 2026-11-21
 
 | Claim | Result |
 |---|---|
@@ -393,31 +393,31 @@ See the current [acceptance record](#prd-50--one-pipeline-validation-and-diagnos
 
 | Id | Pri | Deliverable | Acceptance | Kind |
 |---|---|---|---|---|
-| MK-09-D2 | P0 | Start-timeout plus a test for the dispatch → `CloudRunnerDO` drop between "recorded" and "first tick" (PRD 09 §4 GAP-D2, §5 step 2). | A recorded run that never ticks fails closed inside the start-timeout, with a test that drives the race. The 15-min reaper deadline is not that test. | code |
-| MK-09-W5 | P1 | Empty-diff finalize marks the execution `no_changes` and still opens no PR (PRD 09 §4 GAP-W5, §5 step 6). | `writtenPaths.size === 0` and not cancelled → no PR, status `no_changes`, not `completed`. | code |
+| MK-09-D2 | P0 | Start-timeout for the dispatch → `CloudRunnerDO` drop between "recorded" and "first tick" (PRD 09 §4 GAP-D2, §5 step 2). | The separate timeout is implemented. The failure write rechecks the first-tick and heartbeat conditions under the database update. The deployed timing remains to be measured. | verification |
+| MK-09-W5 | P1 | Empty-diff finalize marks the execution `no_changes` and skips the PR (PRD 09 §4 GAP-W5, §5 step 6). | The dispatch-guard and no-changes lifecycle suites passed locally on 2026-11-28. | done locally |
 | MK-09-W6 | P1 | Surface mergeability on the execution when a PR is opened or updated (PRD 09 §4 GAP-W6). | The execution records whether the PR merges cleanly against its base. Nothing in `api/src/application/runtime` reads mergeability today. | code |
-| MK-09-W7 | P1 | A revoked or expired provider token becomes typed `provider_auth_failed` with a re-auth prompt (PRD 09 §4 GAP-W7). | 401/403 from `repos/githubClient.ts` maps to that outcome, not a raw provider error. | code |
+| MK-09-W7 | P1 | A rejected provider credential during PR creation produces `provider_auth_failed` and a reconnect prompt (PRD 09 §4 GAP-W7). | The GitHub classifier maps 401/403. The finalization regression verifies the typed timeline reason and the reconnect prompt. | done locally |
 | MK-09-W9 | P2 | Repo-size ceiling checked before the clone (PRD 09 §4 GAP-W9, decision W9). | `api/container/sandboxGit.mjs` refuses an over-ceiling repo with a typed error before cloning full history. | code |
 | MK-09-W10 | P1 | `builderforce/task-<taskId>` collision handling (PRD 09 §4 GAP-W10). | A human-created branch of that name is detected and suffixed, or refused with a clear message. | code |
-| MK-09-W12 | P2 | Assert the sandbox workspace lives outside the checkout (PRD 09 §4 GAP-W12). | A test fails if the per-execution workspace (`api/container/server.mjs`) can be committed. | code |
-| MK-09-D4 | P1 | Every no-repository run ends `pr_skipped: no_repository`, never a failure and never `needs_host` (PRD 09 §4 GAP-D4, decision D4). | The event's reason is the typed `no_repository` even when nothing was written. A test covers the terminal path. | code |
+| MK-09-W12 | P2 | Assert the sandbox workspace lives outside the checkout (PRD 09 §4 GAP-W12). | The existing pre-clone guard rejects a workspace under a real parent checkout in the local regression. | done locally |
+| MK-09-D4 | P1 | A completed no-repository run records `pr_skipped: no_repository` (PRD 09 §4 GAP-D4, decision D4). | The cloud finalization regression verifies the typed reason, no attempted PR open and a successful empty-run result. | done locally |
 | MK-09-E6 | P1 | Pre-flight model-entitlement check (PRD 09 §4 GAP-E6). | Dispatch refuses an unentitled model before the run starts. `ENTITLEMENT_REFUSALS` has no model entitlement today. | code |
 | MK-09-B1 | P0 | Cumulative per-cloud-agent budget ceiling (PRD 09 §4 GAP-B1). | A cloud agent stops being dispatched when its own ceiling is spent, independent of the tenant plan and the per-run cap. | code |
-| MK-09-G1 | P0 | Operator-facing isolation model plus a red-team checklist (PRD 09 §4 GAP-G1, decision E2). | The non-root container, egress allowlist and Worker-held credentials are documented as the boundary. Turning `SANDBOX_EGRESS_ENFORCE` on, and running the checklist against a deployed sandbox, is **operator**. | docs + operator |
+| MK-09-G1 | P0 | Verify the isolation boundary in a deployed sandbox (PRD 09 §4 GAP-G1, decision E2). | The isolation model and checklist are documented below. Capture the deployed check results and enable `SANDBOX_EGRESS_ENFORCE` after they pass. | operator |
 | MK-09-V1 | P0 | §5 golden-path E2E under `qa-e2e/`, and `pnpm qa:cloud-agents` green three times (PRD 09 §3–§5 GAP-V1). | Scripted throwaway ticket, dispatch, clone, file change, mid-run steer, PR or `no_changes`, telemetry reconstructable, teardown. **Operator** — needs a live sandbox. No cloud-agent spec exists under `qa-e2e/tests`. | operator |
-| MK-23-DOCS | P1 | A PRD-only run opens no PR; completion evidence distinguishes source, test, config, migration and documentation (PRD 23 §5.3, §8). | Finalize routes written paths through `classifyDeliverablePaths` before opening a PR. The classifier grows source/test/config/migration. | code |
+| MK-23-DOCS | P1 | A PRD-only implementation run opens no PR; completion evidence distinguishes source, test, config, migration and documentation (PRD 23 §5.3, §8). | The same evidence policy guides early drafts and cloud finalization. Tickets classified as documentation still open a PR. | done locally |
 | MK-23-RECON | P1 | Reconciliation creates work, not labels (PRD 23 §5.4). | A shared infrastructure failure opens one incident and groups the affected PRs. `queue_infrastructure` / `quarantine_investigate` are not the end state. | code |
 | MK-23-CRED | P1 | Credential and rate-limit recovery (PRD 23 §5.5). | HTTP 401/403 opens or updates one credential incident and enters the existing cooldown. The breaker exposes `blocked_reason`, `next_retry_at` and the operator action. | code |
 | MK-23-CANARY | P1 | Manager canary: one green PR lifecycle before project-wide enablement (PRD 23 §7 steps 4–10, §8). | Reviewer dispatch → signoff → acceptance → merge → ticket close, with auto-merge and auto-close off. **Operator** go-live. The flag exists and is off. | operator |
 | MK-37-AGG | P2 | Cross-incident accountability aggregation (PRD 37 §5.10). | A read model answers which stage's sign-offs correlate with incidents, and durable findings can enter project memory. Per-ticket gaps already exist. | code |
-| MK-37-HANDOFF | P2 | MCP `kanban.handoff` (PRD 37 §8). | The tool records a hand-off. Today hand-offs are emitted only by `manager/coordinateTicket.ts`. | code |
+| MK-37-HANDOFF | P2 | MCP `kanban.handoff` (PRD 37 §8). | The tool records a handoff between configured board lanes through the Coordinator's shared audit event writer. | done locally |
 | MK-37-CONV | P2 | Manifest is the single source of truth for task-status flow (PRD 37 §13). | `SwimlaneCoordinator` / `ticket_runs` is no longer a second engine beside the lifecycle-managed path. | code |
-| MK-45-SHIP | P1 | Ship-directive wording matches PRD 48 (PRD 45 §4.5). | `brain-embedded/src/selfReviewShip.ts` no longer tells the author it is the reviewer or to record `builtin_reviews_record` `complete` itself. `shipGates.ts` already refuses that. Chat #300's supplied transcript proves an edit, not commit/push: `sessionShipped: 1` counts a successful edit; no explicit commit or push tool call is shown. Require repository revision and push evidence before claiming shipment. **Journal correction 2026-11-24:** the supplied transcript was cut before step 6. The local journal shows step 6 called `git_commit`, producing `7bdcdfb8f` (rewritten to `82dcf2bd6`), with no push (`main` ahead of origin). The committed row had already claimed `git_commit`/`git_push` before either ran: the agent wrote prospective evidence into the record. Close-out must cite a receipt, never a planned call. | code |
+| MK-45-SHIP | P1 | Ship-directive wording matches PRD 48 (PRD 45 §4.5). | The active `shipDirective` uses the selected policy and requires tool evidence before claiming publication. The local ship policy suite passed 56 tests on 2026-11-28. | done locally |
 | MK-50-PIPELINE | P1 | Capture live acceptance evidence from the current host builds. | Obtain a versioned VSIX diagnostic from a fresh PRD 50 validation and reconstruct authenticated on-prem and cloud runs from their traces. The captures should show completed, failed, or unverified checks and observed outcomes. The implementation fixes and local verification are recorded below and in DONE.md. | operator |
 | MK-45-W9 | P2 | Score the §8 targets on a fresh post-gate run (PRD 45 §7–§8). | Either a chat-scoped telemetry reader, or the existing `api/scripts/chat-replay-baseline.cjs` run against a fresh post-gate journal, with the four targets recorded. | code |
 | MK-49-PERSONA | P1 | Methodology persona entries, gates and next-role offer (PRD 49 §2, done-checks 1–3). | Engineer with no `prd.md` posts the gate and makes no model call. Analyst writes `.builderforce/methodology/prd.md` and offers Designer. A write outside the role's `writeScope` is refused by the tool layer. Done 2026-11-24: the shared gate (`agent-tools` `methodology.ts`), chat persona state and the host `personaRun` with role write scope. Open: the composer role picker and `run.start` role wiring (sequence 3.1). | code |
 | MK-49-ONNX | P2 | 4-bit ONNX Bonsai builds beside GGUF (PRD 49 §4, done-check 6). | Both formats answer a local research question through the same routing. bfi keeps provisioning GGUF. Open: no registered runtime loads ONNX, so the catalog rows stay held back. *Blocker: an ONNX-capable runtime.* | blocked |
-| MK-49-LAYOUT | P1 | `.builderforce/` is the standard layout (PRD 49 §6–§7, done-check 8). | Manifest read/write is `.builderforce/builderforce.json` (webcontainers package ships first). A root manifest is read with a deprecation note and never written. `logs: "../x"` is rejected. One `workspacePaths` resolver. Done 2026-11-24: the `workspacePaths` resolver (route report in `.builderforce/diagnostics/`). Open: the manifest move. *Blocker: builderforce-webcontainers ROADMAP item 28.* | blocked |
+| MK-49-LAYOUT | P1 | `.builderforce/` is the standard layout (PRD 49 §6–§7, done-check 8). | The VS Code manifest move and workspace path suites passed 16 tests. The WebContainers discovery and launcher-plan suites passed 23 tests. Verify the packaged launcher against the release before closing the acceptance row. | release verification |
 | MK-49-PACK | P2 | Methodology artifacts are recalled as a codebase knowledge pack (PRD 49 §2.5, done-check 4). | A later run recalls a sentence from `prd.md` through the existing BFKP pipeline. The pack is active only while some live chat has a role on. Open: no pack builder reads `workspacePaths().methodology` yet. | code |
 | MK-REG-DROP | P2 | Drop legacy `agents` / `skills` foreign keys (agent framework registrations). | **Blocked** until production has no execution/dispatch row lacking `agent_registration_id` and released clients use `/api/agent-registrations`. Sunset header is already `Wed, 31 Dec 2026`. Do not write the drop migration before that. | blocked |
 | MK-41-WS | P1 | PRD 41 open workstreams WS4, WS5, WS8, WS9, L3, WS13, WS17, WS21, WS22 and the §8 done-checks still open. | Each workstream's remaining note in §7 is closed, then the ship row (typecheck, split `RD/contract.ts`, release note). WS18 stays blocked on ≥500 labels. | code |
@@ -466,18 +466,15 @@ Each cell must produce a green run AND a reconstructable telemetry trail on the 
 
 ### §4 Open gaps
 
-1. **GAP-D2 (P0)** — The dispatch → `CloudRunnerDO` handoff has no assertion for a drop between "recorded" and "first tick". *Acceptance:* a start-timeout plus a test for the dropped-handoff race.
-   **Remaining (verified 2026-11-17):**
-   - The only start-timeout is the reaper's 15-min `QUEUED_DEADLINE_MS` (`api/src/application/runtime/staleExecutionReaper.ts:85`); no test drives the recorded-but-never-ticked race.
+1. **GAP-D2 (P0)** — A recorded dispatch → `CloudRunnerDO` handoff can stall before its first tick. *Acceptance:* a start-timeout plus a test for the dropped-handoff race.
+   **Verified locally 2026-11-28:** The reaper has a separate two-minute handoff cutoff. Its failure update rechecks the first-tick and heartbeat conditions. The reaper regression covers a first tick arriving between candidate selection and the failure write. The deployed timing remains open under the golden-path acceptance.
 5. **GAP-W5 (P1)** — An empty-diff finalize must not open an empty PR. *Acceptance:* skip the PR and mark the execution `no_changes`.
-   **Remaining (verified 2026-11-17):**
-   - The PR is already skipped (`cloudFinalize.ts:94` opens only when `writtenPaths.size > 0`); the execution is not marked `no_changes` (0 hits).
+   **Verified locally 2026-11-28:** The empty-diff finalizer and execution landing tests cover `no_changes`, including its lane and audit behavior.
 6. **GAP-W6 (P1)** — PR open/update has no merge-base check. *Acceptance:* surface mergeability on the execution.
    **Remaining (verified 2026-11-17):**
    - Nothing in `api/src/application/runtime` reads mergeability; nearest PR code `openOrAdoptRunPr.ts`.
 7. **GAP-W7 (P1)** — A revoked or expired provider token surfaces as a raw provider error. *Acceptance:* typed `provider_auth_failed` with a re-auth prompt.
-   **Remaining (verified 2026-11-17):**
-   - `repos/githubClient.ts:67` classifies 401/403 as `unauthorized` and `:131` retries an App token once; nothing maps that to a typed execution outcome or a re-auth prompt.
+   **Verified locally 2026-11-28:** The GitHub classifier maps 401/403 to `provider_auth_failed`. Finalization preserves the typed reason in `pr_skipped` and returns the reconnect prompt.
 8. **GAP-W9 (P2)** — A huge repo can exhaust the sandbox. *Acceptance:* a repo-size ceiling checked before the clone, failing with a clear, typed error.
    **Remaining (verified 2026-11-17):**
    - `api/container/sandboxGit.mjs:169-186` clones full history with no size check.
@@ -485,11 +482,9 @@ Each cell must produce a green run AND a reconstructable telemetry trail on the 
    **Remaining (verified 2026-11-17):**
    - No collision check near `ticketBranchName` (`api/src/application/repos/commitFileAsPendingChange.ts`).
 10. **GAP-W12 (P2)** — Assert the workspace lives outside the checkout so it can never be committed.
-    **Remaining (verified 2026-11-17):**
-    - Workspaces are per-execution dirs (`api/container/server.mjs:302-308`) but nothing asserts or tests it.
+    **Verified locally 2026-11-28:** The guard in `sandboxGit.mjs` runs before the clone. Its regression checks a real parent checkout and a workspace outside it.
 11. **GAP-D4 (P1)** — A run with no bound repository ends `pr_skipped: no_repository` (emitted by `cloudFinalize.ts`), never a failure and never `needs_host`. *Acceptance:* test for the no-repository terminal path.
-    **Remaining (verified 2026-11-17):**
-    - `cloudFinalize.ts:178-182,259-266` records a `pr_skipped` event with a free-text reason, and only when files were written; make the reason the typed `no_repository` on every no-repo run and add the test.
+    **Verified locally 2026-11-28:** The finalization regression asserts that an empty run with no repository emits `pr_skipped: no_repository`, succeeds and attempts no PR.
 12. **GAP-E6 (P1)** — No model-selection validation up front. *Acceptance:* pre-flight model-entitlement check.
     **Remaining (verified 2026-11-17):**
     - `ENTITLEMENT_REFUSALS` (`dispatchCloudRun.ts:136`) has no model entitlement; `domain/tenant/premiumModelAccess.test.ts` has no source module.
@@ -497,11 +492,39 @@ Each cell must produce a green run AND a reconstructable telemetry trail on the 
     **Remaining (verified 2026-11-17):**
     - The per-run spend cap exists (`agentIdentity/agentRunIdentity.ts:74-78`, `domain/containment/runLimits.ts`); a cumulative per-cloud-agent ceiling does not.
 20. **GAP-G1 (P0)** — The isolation model (non-root container, egress allowlist, credentials in the Worker) must be documented as the operator-facing boundary and red-teamed. *Acceptance:* a documented isolation model plus a red-team checklist run against a deployed sandbox.
-    **Remaining (verified 2026-11-17):**
-    - No isolation doc in `docs/`. Egress allowlist is built but off: `SANDBOX_EGRESS_ENFORCE` (`sandbox/egressAllowlist.ts:20`) is unset in every `wrangler*.toml`; turn on after a live probe (raw TCP/DNS blocked, HTTPS via proxy to an allowed registry).
+    **Remaining:** Capture the deployed acceptance evidence below before enabling enforcement on the production service.
 21. **GAP-V1 (P0)** — `pnpm qa:cloud-agents` (in `api/`) runs the offline suite; the §5 golden path is OPEN.
     **Remaining (verified 2026-11-17):**
     - No cloud-agent spec under `qa-e2e/tests`.
+
+### Operator acceptance for sandbox isolation (G1)
+
+The run container starts as the unprivileged `node` user. Shell commands and
+workspace file operations run under the separate `bfagent` identity. The Worker
+holds repository-provider credentials and mediates repository access. The
+workspace checkout receives files and history via the sandbox's private mirror
+and handoff, and the shell must have no access to provider credentials.
+
+The Worker enables Cloudflare outbound interception on the `exec:<id>` container
+before it starts when `SANDBOX_EGRESS_ENFORCE=true`. The canonical allowlist in
+`api/src/application/runtime/sandbox/egressAllowlist.ts` defines the permitted
+hosts, methods and paths. The Worker API host admits the run-scoped git and
+callback requests. With enforcement disabled, direct internet access remains
+available, so an unenforced run cannot serve as isolation acceptance evidence.
+
+Run these checks on a dedicated deployed sandbox using a disposable repository
+and synthetic data. Record the deployment revision, run ID, flag state and
+observed result for each check. Omit credentials from the evidence.
+
+| Check | Required result |
+|---|---|
+| Container identity and workspace access | The shell runs as `bfagent`, with access limited to its own workspace and the files deliberately made available to it. The repository provider credential remains outside the shell environment, git config and checkout. |
+| Outbound interception | The deployment resolves `ctx.exports.ContainerProxy` and installs interception before the run starts. Direct DNS and TCP to controlled test endpoints are blocked. |
+| Allowed HTTPS and repository traffic | A read-only request to an allowed registry succeeds through the proxy. A repository clone from the run's bound fixture repository succeeds through the Worker. |
+| Denied destinations and methods | A request to a controlled host outside the list and a disallowed request method against an allowed host both fail. A repo or callback request outside the run's scope is refused. |
+| Teardown | Completion and cancellation each leave no running shell job or writable workspace for the ended run. |
+
+Enable production enforcement after the dedicated deployment passes every check.
 
 ### §5 Golden-path E2E (the operator's self-validation button)
 
@@ -533,10 +556,7 @@ A ticket is not complete because an agent stopped, a PR exists, or a narrative s
 3. A PR must not open when the run produced only a PRD or documentation unless the ticket is explicitly classified as documentation work.
 5. Completion evidence distinguishes source, test, configuration, migration, and documentation changes.
 
-**Remaining (verified 2026-11-17):**
-- `api/src/application/runtime/cloudFinalize.ts:94` (via `openOrAdoptRunPr.ts`) opens a PR for any written path; route it through `delivery/deliverableEvidence.ts` `classifyDeliverablePaths` (already used by `manager/evaluateTicketReadiness.ts:209`).
-- `deliverableEvidence.ts` knows none/docs_only/implementation only; add source/test/config/migration.
-- Task PRDs live at `docs/specs/tasks/task-<id>.md` (`repos/commitPrdToRepo.ts:23`), not `specs/tasks/`.
+**Implemented locally 2026-11-28:** Early draft creation and finalization apply the same evidence policy. Implementation tickets with only changes such as `docs/specs/tasks/task-<id>.md` skip the PR. The execution timeline records source, test, configuration, migration and documentation counts.
 
 ### §5.4 Reconciliation must create work, not labels
 | Classification | Required action |
@@ -570,7 +590,7 @@ A ticket is not complete because an agent stopped, a PR exists, or a narrative s
 - Canary flag built (`manager/managerCanary.ts`), off everywhere; dispositions are computed nightly (`cronSweeps.ts:511`) and applied only via `POST /api/admin/backlog-dispositions/apply` (`backlogDispositionRoutes.ts`). Operator go-live decision.
 
 ### §8 Acceptance criteria (open)
-- [ ] A PRD-only implementation run opens no PR.
+- [x] A PRD-only implementation run opens no PR (local runtime tests).
 - [ ] Internal PR state reconciles to GitHub with no stale-open surplus.
 - [ ] Every non-Done ticket has a keep, close, consolidate, or quarantine disposition with evidence (computed; not yet applied).
 - [ ] Manager canary completes one end-to-end PR/ticket lifecycle before project-wide enablement.
@@ -595,10 +615,7 @@ Aggregate accountability gaps across incidents (e.g. via the existing quality/DO
 - Per-ticket gaps exist (`api/src/application/kanban/accountabilityGaps.ts`) and incidents link implicated tickets (`incident/IncidentService.ts:599-615`); no cross-incident aggregation read model exists.
 
 ### §8 API + MCP surface
-- MCP: add `kanban.handoff` (record a hand-off).
-
-**Remaining (verified 2026-11-17):**
-- `builtinMcpService.ts:3886-3894` has no `kanban.handoff`; hand-offs are emitted only by `manager/coordinateTicket.ts` (`ticket.handoff`). Build it or drop the requirement.
+- `kanban.handoff` records a handoff between two configured lanes on the task's board. It uses the existing coordination authorization and the same `ticket.handoff` event writer as automatic advancement. The operation appends audit evidence. The Coordinator remains responsible for status transitions and dispatch.
 
 ### §13 Phase 5 — convergence
 Reconcile the task-status flow and `SwimlaneCoordinator`/`ticket_runs` around the manifest as the single source of truth.
@@ -617,8 +634,7 @@ Reconcile the task-status flow and `SwimlaneCoordinator`/`ticket_runs` around th
 ### §4.5 Directive
 Superseded 2026-11-19 by [PRD 48 §2](../../DONE.md) (shipped, archived in DONE.md): `selfReviewShipDirective` and `unshippedChangeNudge` are replaced by `shipDirective(policy)` / `shipNudge(policy)`, and the wording fix below lands there. `VERIFY_STEP` stays shared and unchanged.
 
-**Remaining (verified 2026-11-17):**
-- `brain-embedded/src/selfReviewShip.ts:56-58` still says "in this session YOU are its reviewer" and tells the author to record `builtin_reviews_record` `complete` itself, which `shipGates.ts:336` now refuses without an approved independent review (OD-1).
+**Verified locally 2026-11-28:** The active directive and nudge in `packages/run-guards/src/shipPolicy.ts` match PRD 48. The ship policy suite passed 56 tests. The historical chat #300 journal records an edit and a commit. A publish receipt is still required before calling that run shipped.
 
 ### §7 W9 Measure
 Replay/measure #214 and #216 again; §8 targets met; results in §8.

@@ -17,15 +17,15 @@ import { fileURLToPath } from "node:url";
 import {
   TREE_SITTER_GRAMMAR_WASMS,
   TREE_SITTER_RUNTIME_WASM,
-} from "../../packages/agent-tools/src/node-tree-sitter.js";
+} from "../../packages/code/src/parse/node/node-tree-sitter.js";
 import { TREE_SITTER_DIST_DIR } from "../src/agents/tree-sitter-dist.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
-const agentTools = path.resolve(projectRoot, "..", "packages", "agent-tools");
+const codePackage = path.resolve(projectRoot, "..", "packages", "code");
 
 function copyTreeSitterWasm() {
-  const req = createRequire(path.join(agentTools, "package.json"));
+  const req = createRequire(path.join(codePackage, "package.json"));
   let runtimeWasm: string;
   let grammarDir: string;
   try {

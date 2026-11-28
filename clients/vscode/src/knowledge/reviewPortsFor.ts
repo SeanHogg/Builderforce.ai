@@ -116,6 +116,8 @@ export interface RootPortsDeps {
   open: OpenRoot;
   recorder: ReviewRecorder;
   log: Log;
+  /** False: this review does not read the git history (default true). */
+  history?: boolean;
   /** Overrides, for tests. */
   planMs?: number;
   runMs?: number;
@@ -144,7 +146,10 @@ export function reviewPortsFor(deps: RootPortsDeps): RootPortsBuilder {
   const partitions = step("partitions", () => readPartitions({ caps }), undefined);
   const symbols = step("symbols", () => workspaceSymbolIndex(root.folderPath).filesUnder(root.rel || undefined), [], true);
   const judgement = step("judgement", () => editorJudgement(secrets, client), undefined);
-  const history = step("history", () => gitHistoryPort(root.rootPath, { onWarn: (message) => log("history", message) }), undefined);
+  // `history: false` (a review that skips the 90-day git history): the port is never made, so git is never run.
+  const history = deps.history === false
+    ? async (): Promise<undefined> => undefined
+    : step("history", () => gitHistoryPort(root.rootPath, { onWarn: (message) => log("history", message) }), undefined);
   const index = step("index", () => getHostKnowledgeIndex(root.rootId), undefined, true);
 
   /** Everything a run uses except the judge: what a map-only pass (the background indexer's, PRD 41 B6) runs on. */

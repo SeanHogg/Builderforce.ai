@@ -24,7 +24,10 @@ vi.mock("./knowledgeLastSeen", () => ({ readLastSeen: vi.fn(), workspaceKey: vi.
 vi.mock("./knowledgeFixesHost", () => ({ vscodeFixPorts: {} }));
 vi.mock("./knowledgeHistory", () => ({ rootHistory: vi.fn() }));
 vi.mock("./knowledgePinpointHost", () => ({ pinpointRoot: vi.fn() }));
-vi.mock("./knowledgeSync", () => ({ retryRootSync: vi.fn(), rootSyncStatus: vi.fn() }));
+vi.mock("./knowledgeSync", () => ({ retryRootSync: vi.fn(), rootRunTraces: vi.fn(), rootSyncStatus: vi.fn() }));
+vi.mock("./knowledgeSourceWatcher", () => ({ KnowledgeSourceWatcher: class { dispose(): void {} } }));
+vi.mock("./review/reviewScheduleHost", () => ({ activeReviewSchedule: vi.fn() }));
+vi.mock("./knowledgeBridgeTraces", () => ({ BridgeTraces: class { dispose(): void {} } }));
 vi.mock("./knowledgeSymbols", () => ({ rootSymbols: vi.fn(), SymbolsGate: class {} }));
 vi.mock("./sourcePort", () => ({ openSource: port.openSource, readSource: port.readSource, readSourceAt: port.readSourceAt }));
 vi.mock("./knowledgeTryRequestHost", () => ({ tryRequestOf: vi.fn() }));
@@ -53,6 +56,9 @@ vi.mock("../shared/messageOf", () => ({ messageOf: (e: unknown) => String(e) }))
 
 import { tmpdir } from "node:os";
 import { KnowledgeBridge } from "./knowledgeBridge";
+import { broadcastUnattendedRun } from "./review/reviewRunBroadcast";
+import { activeReviewSchedule } from "./review/reviewScheduleHost";
+import type { KnowledgeStoredRun } from "./knowledgeProtocol";
 
 const bridge = (): KnowledgeBridge =>
   new KnowledgeBridge({ ctx: { secrets: {}, globalStorageUri: { fsPath: tmpdir() }, extension: { packageJSON: { version: "0" } } } as never, post: vi.fn() });
@@ -75,5 +81,42 @@ describe("KnowledgeBridge readSourceAt op", () => {
   it("propagates a failed read as a rejection (the view treats null as 'absent then', never a failure)", async () => {
     port.readSourceAt.mockRejectedValueOnce(new Error("git timed out"));
     await expect(bridge().handle({ op: "readSourceAt", rootId: "r1", path: "a.ts", rev: "abc1234", startLine: 1, endLine: 1 })).rejects.toThrow("git timed out");
+  });
+});
+
+describe("KnowledgeBridge and the schedule's runs", () => {
+  const run = { id: "run-1", root: "r1" } as unknown as KnowledgeStoredRun;
+  const bridgeWith = (post: ReturnType<typeof vi.fn>): KnowledgeBridge =>
+    new KnowledgeBridge({ ctx: { secrets: {}, globalStorageUri: { fsPath: tmpdir() }, extension: { packageJSON: { version: "0" } } } as never, post });
+
+  it("hears an unattended run while open, and stops hearing it once disposed", () => {
+    const post = vi.fn();
+    const b = bridgeWith(post);
+    broadcastUnattendedRun(run, vi.fn());
+    expect(post).toHaveBeenCalledTimes(1);
+    b.dispose();
+    broadcastUnattendedRun(run, vi.fn());
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a panel that cannot take a record, and still delivers it to the others", () => {
+    const boom = new Error("closed panel");
+    const bad = vi.fn(() => { throw boom; });
+    const good = vi.fn();
+    const first = bridgeWith(bad);
+    const second = bridgeWith(good);
+    const onError = vi.fn();
+    broadcastUnattendedRun(run, onError);
+    expect(onError).toHaveBeenCalledWith(boom);
+    expect(good).toHaveBeenCalledTimes(1);
+    first.dispose();
+    second.dispose();
+  });
+
+  it("getSchedule answers the choice and whether the root has no repository", async () => {
+    vi.mocked(activeReviewSchedule).mockReturnValue({ status: () => ({ keep: "commit", noRepository: true }) } as never);
+    expect(await bridge().handle({ op: "getSchedule", rootId: "r1" })).toEqual({ keep: "commit", noRepository: true });
+    vi.mocked(activeReviewSchedule).mockReturnValue(undefined);
+    expect(await bridge().handle({ op: "getSchedule", rootId: "r1" })).toEqual({ keep: "ask" });
   });
 });

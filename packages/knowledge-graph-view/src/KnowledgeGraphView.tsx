@@ -5,15 +5,16 @@
  * parts, each its own module. Header (`surface/SurfaceHeader.tsx`: Out, the spine, search, the review
  * status and the Panels button); left, the lines and their stations; centre, the scene with its
  * toolbar (`surface/SceneOverlay.tsx`: views, 3D | Flat, questions, the compare bar) and the
- * journey row below; right, ONE drawer (`surface/Drawer.tsx`: Act, Coverage, Patterns, API, Simulate,
- * Fix, Review...), closed until opened. The lines and the stage's code pane hide via
+ * journey row below; right, the Answer column (`surface/Drawer.tsx`: Act, then Coverage, Patterns, API,
+ * Simulate, Fix, Review... as tabs), always there. The columns and the pane switch are
+ * `surface/ViewColumns.tsx` and `surface/usePane.ts`. The lines and the stage's code pane hide via
  * `surface/usePanelVisibility.ts`. The cameras and the panels are registries (`surface/cameras.tsx`,
  * `surface/panels.ts`), so this file names none of them. What the chrome derives from the state
  * (the spine, the titles, the overlay's props) is `surface/useSurfaceChrome.ts`.
  *
- * Everything reflows by container width (`layout.ts`): at or under 900px the header wraps and the
- * drawer is a bottom sheet; below 840px the Lines list stacks above the journey; below the phone
- * width it is a sheet. With no reviewed folder it offers **Review a folder**.
+ * Everything reflows by container width (`layout.ts`): above 1200px Code | Picture | Answer; to 901px the picture
+ * plus one side column; at or under 900px one pane at a time, and the header wraps; below 840px the Lines list
+ * stacks above the journey. With no reviewed folder it offers **Review a folder**.
  */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -21,10 +22,6 @@ import type { Finding } from '@seanhogg/builderforce-memory/knowledge';
 import { resolveLabels, fillTemplate, type KnowledgeGraphLabels } from './labels';
 import { useKnowledgeGraph } from './useKnowledgeGraph';
 import { currentLoadPhase, loadRunning, useFirstPaint, useHostLoadTrace, useTimedSource } from './useLoadTiming';
-import { graphDiagnostics } from './graphDiagnostics';
-import type { LoadTrace } from './loadTraceTypes';
-import { errorText } from './firstLoadGate';
-import { lensFindings } from './lenses';
 import { PHONE_FOCUS_NODES, lensGraph, nodeIndex } from './graphModel';
 import { useGraphResident } from './compute/useGraphResident';
 import { useComputed } from './compute/useComputed';
@@ -32,17 +29,13 @@ import { isSmall } from './compute/size';
 import type { VisibleGraph } from './graphModel';
 import { useStableGraph } from './stableGraph';
 import { useContainerWidth, useRenderEnvironment } from './environment';
-import { layoutOf, onePaneStage, SCENE_TOP_FALLBACK, stageWidthOf } from './layout';
+import { columnsOf, layoutOf, SCENE_TOP_FALLBACK } from './layout';
 import { useReviewTargets } from './ReviewLauncher';
 import { ViewSurface } from './ViewSurface';
-import { LensPanel } from './LensPanel';
-import { InsightsPanel } from './insights/InsightsPanel';
 import { NodeSheet } from './NodeSheet';
 import { cssVar } from './scene/themeColors';
 import { muted } from './styles';
 import { CAMERAS } from './surface/cameras';
-import { ActPanel } from './surface/ActPanel';
-import { partnersOf } from './surface/coChange';
 import { SceneOverlay } from './surface/SceneOverlay';
 import { ScaleLine } from './surface/ScaleLine';
 import { useSyncStatus } from './surface/useSyncStatus';
@@ -52,14 +45,17 @@ import { useZoomHost, ZoomProvider } from './surface/zoom';
 import { LinesPanel } from './surface/LinesPanel';
 import { foldCopyFindings } from './surface/systems';
 import { DockEdge } from './surface/PanelDock';
-import { Drawer } from './surface/Drawer';
 import { useDrawer } from './surface/useDrawer';
+import { usePane } from './surface/usePane';
+import { ViewColumns } from './surface/ViewColumns';
+import { AnswerColumn } from './surface/AnswerColumn';
+import { FirstReview } from './surface/FirstReview';
+import { useActFindings } from './surface/useActFindings';
+import { useChangeTrackedSource } from './surface/useChangeTrackedSource';
+import { useViewDiagnostics } from './surface/useViewDiagnostics';
 import { useOpenSimulate } from './surface/useOpenSimulate';
-import { canApplyKind } from './surface/codemods';
 import { showsTowers, useClearHighlightOutsideTower } from './surface/useShowInTower';
 import { TowerLegend } from './surface/TowerLegend';
-import { isResolved } from './surface/fix/fixFlow';
-import { fixQueueCounts } from './surface/fix/fixModes';
 import { docStations } from './surface/transit/docs';
 import { typesPresent } from './shapes';
 import { groupTermini } from './surface/transit/termini';
@@ -72,7 +68,6 @@ import { questionForLens } from './surface/questions';
 import { useSurfaceActions } from './surface/useSurfaceActions';
 import { useSurfaceChrome } from './surface/useSurfaceChrome';
 import type { SurfaceEnv } from './surface/registry';
-import { scopeFindings } from './surface/scope';
 import { fileRefOf, stationOfRef } from './surface/stations';
 import { Spine } from './surface/Spine';
 import { SceneState, SceneStatus } from './surface/SceneState';
@@ -120,15 +115,18 @@ export function KnowledgeGraphView(props: KnowledgeGraphViewProps) {
 }
 
 function KnowledgeGraphSurface({
-    source, labels: partial, onCompose, initialFocus, openReview, initialLens, renderPanel, confirm, lenses: lensSubset, onOpenSource, editorView, headerTools,
+    source: rawSource, labels: partial, onCompose, initialFocus, openReview, initialLens, renderPanel, confirm, lenses: lensSubset, onOpenSource, editorView, headerTools,
     renderTrace,
 }: KnowledgeGraphViewProps & { renderTrace: ReturnType<typeof createRenderTrace> }) {
     const labels = useMemo(() => resolveLabels(partial), [partial]);
     // First-load triage: the graph's calls are timed (one wrapper per source), and the host's trace is read while a load runs.
+    // Every fix applied from here adds its files to the changed-since-review set (`useChangeTrackedSource`).
+    const tracked = useChangeTrackedSource(rawSource), source = tracked.source;
     const timing = useTimedSource(source);
     const kg = useKnowledgeGraph(timing.source, {
         ...(initialLens ? { initialLens } : {}), ...(initialFocus ? { initialFocus } : {}), ...(lensSubset ? { lenses: lensSubset } : {}),
     });
+    tracked.rootRef.current = kg.rootId;
     useFirstPaint(timing.timeline, kg.status, kg.stale, !!source.snapshot);
     const hostTrace = useHostLoadTrace(source, loadRunning(kg.status, kg.stale, kg.refreshFailed));
     const rootRef = useRef<HTMLElement>(null);
@@ -138,7 +136,6 @@ function KnowledgeGraphSurface({
     const [hierarchy, setHierarchy] = useState<HierarchyView>('architecture');
     const [codeLocation, setCodeLocation] = useState<{ root: string; ref: string } | null>(null);
     const [showAll, setShowAll] = useState(false), [tracing, setTracing] = useState(false);
-    const [narrowCode, setNarrowCode] = useState(false);
     const targets = useReviewTargets(source); // read ONCE: the empty state's launcher uses it
     const sync = useSyncStatus(source, kg.rootId, kg.graph, kg.sourcesTick); // read ONCE: the pill, the banner and the Sync drawer share it
     const zoom = useZoomHost();
@@ -212,31 +209,7 @@ function KnowledgeGraphSurface({
     const visible = useStableGraph(focused);
     const drawn = useMemo(() => lensGraph(visible, lens), [visible, lens]);
     const index = useMemo(() => nodeIndex(graph), [graph]);
-    const canApplyFor = useMemo(() => (source.applyFix ? (kind: string) => canApplyKind(source, kind) : false), [source]);
-    // "What changed?" (PRD 38 P4): the files that usually change with the changed ones and are not touched yet.
-    const changedPartners = useMemo(() => (surface.question === 'changed' ? partnersOf(graph, surface.changedFiles ?? []) : undefined), [surface.question, graph, surface.changedFiles]);
-    const resolvedFixes = useMemo(() => new Set(Object.values(surface.fixFlows).filter(isResolved).map((f) => f.findingId)), [surface.fixFlows]);
-    // `freshHost`: the host trace read just now (Copy diagnostics in the header); undefined ⇒ the latest poll's.
-    const diagnostics = (freshHost?: LoadTrace | null) => graphDiagnostics({
-        status: kg.status, rootId: kg.rootId, graph: real, drawn: { nodes: drawn.nodes.length, edges: drawn.edges.length },
-        showAll, webgl: env.webgl, reducedMotion: env.reducedMotion, mode, width, compact, lens: lens.id,
-        review: kg.review.state, lastPhase: kg.review.lastPhase, run: runRead.live, time: new Date().toISOString(),
-        load: { timeline: timing.timeline.snapshot(), host: freshHost !== undefined ? freshHost : source.loadTrace ? hostTrace.latest() : undefined },
-        rendering: renderTrace.snapshot(),
-        // Called on click, after the render below has defined these.
-        ...(real ? {
-            surface: {
-                graph: real, stations: surface.stations, lines: surface.lines, coverage: surface.coverage, scopeName: chrome.scopeName, scope: surface.scope,
-                lensFindings: lensFindings(lens, real).length, listedFindings: listedFindings.length, queue: fixQueueCounts(findings, real.findings.length, resolvedFixes),
-                sync: sync.status, lastReviewedAt: kg.scopes.find((x) => x.rootId === kg.rootId)?.lastReviewedAt, mapFrom: kg.scopes.find((x) => x.rootId === kg.rootId)?.serverOnly ? 'server-only' : source.mapSource,
-            },
-        } : {}),
-    });
-    // The header's Copy diagnostics, in every status: reads the host's trace (and its persisted log) at the moment of the press.
-    // A failed host read is recorded in the timeline (the copy says it), never dropped.
-    const copyDiagnostics = async (): Promise<string> => diagnostics(source.loadTrace
-        ? await source.loadTrace().catch((error: unknown) => { timing.timeline.decide({ kind: 'error', reason: `host loadTrace failed: ${errorText(error)}` }); return null; })
-        : undefined).text;
+    const act = useActFindings(graph, surface, lens, source);
     const titleOf = (rootId: string) => kg.scopes.find((s) => s.rootId === rootId)?.title ?? rootId;
     // The ONE 3D / Flat switch (PRD 43 C4); Show in tower goes to 3D through it.
     const flatView = useFlatView();
@@ -244,31 +217,20 @@ function KnowledgeGraphSurface({
     useClearHighlightOutsideTower(mode, surface.towers, surface.setHighlight);
     // The open drawer is the surface's, so the header, the Act rail and the path strip all open one the same way.
     const panel = surface.panel;
-    const reviewStatus = kg.review.state.status;
     // The Reviews panel (PRD 41 A8): its tab, run record, Retry upload and open / close rules are one hook.
-    const { reviews, retryUpload, runRead, runs, setPanel, openReviews } = useReviewsPanel({ kg, surface, source, keepsBaseline, refreshSync: sync.refresh, openReview });
-    // Exclude from review (PRD 41 A9): the host writes the ignore file, then the normal plan, estimate, confirm review starts.
-    const copyFix = source.folders && kg.rootId
-        ? { exclude: (copy: string) => source.folders!.exclude(kg.rootId!, copy), rereview: () => kg.review.start({ rootId: kg.rootId! }), busy: reviewStatus === 'planning' || reviewStatus === 'confirm' || reviewStatus === 'running' }
-        : undefined;
+    const reviewsPanel = useReviewsPanel({ kg, surface, source, keepsBaseline, refreshSync: sync.refresh, openReview });
+    const { retryUpload, runRead, setPanel, openReviews } = reviewsPanel;
+    const lastReviewedAt = kg.scopes.find((x) => x.rootId === kg.rootId)?.lastReviewedAt;
     const chrome = useSurfaceChrome({
         kg, surface, graph, labels, layout, index, titleOf, select, cameras, mode, setMode, zoom: zoom.api, pickQuestion, pickLens, lens,
         visibleNodes: visible.nodes.length, showAll, setShowAll, hierarchy: stageCamera ? hierarchy : undefined, codeFiles, codeRef, selectCode,
     });
+    const { diagnostics, copyDiagnostics } = useViewDiagnostics({
+        kg, source, timing, hostTrace, renderTrace, real, drawn: { nodes: drawn.nodes.length, edges: drawn.edges.length }, showAll, env, mode, width, compact, lens, surface, act,
+        scopeName: chrome.scopeName, sync: sync.status, run: runRead.live,
+    });
 
     const hasLines = surface.lines.lines.length > 0;
-    // The Act findings are the graph's own, never filtered through a hidden view: scoped by the stations, then (only when a question is asked) by what it lit.
-    const asking = surface.question !== 'where';
-    const findings = useMemo(() => {
-        const scoped = scopeFindings(graph.findings, surface.stations, surface.scope);
-        return asking && surface.lit ? scopeFindings(scoped, surface.stations, surface.lit) : scoped;
-    }, [graph.findings, surface.stations, surface.scope, surface.lit, asking]);
-    // The Details list (the per-lens Insights aside) stays lens-scoped: the Act cards above it never are.
-    // Scoped by the stations, then by the lens - never by what a question lit (the lens pick lights stations, and that must not empty its own list).
-    const listedFindings = useMemo(
-        () => scopeFindings(lensFindings(lens, graph), surface.stations, surface.scope),
-        [lens, graph, surface.stations, surface.scope],
-    );
     // The marks the map draws beyond the channels, so the legend can explain them.
     const legendExtras = useMemo(() => ({
         deadEnd: groupTermini(surface.lines.lines, surface.stations.byId, graph).some((t) => t.deadEnd),
@@ -281,7 +243,7 @@ function KnowledgeGraphSurface({
             lines={surface.lines} stations={surface.stations} overlay={surface.overlay} labels={labels} lineId={surface.line?.id ?? null} rail={rail}
             selectedStation={surface.station?.id ?? null}
             onSelectLine={(id) => { selectCode(null); kg.select(null); surface.drill.climb(0); surface.selectLine(id); }}
-            onSelectStation={(id) => { selectCode(null); kg.select(null); surface.drill.climb(0); surface.selectStation(id); setNarrowCode(false); }}
+            onSelectStation={(id) => { selectCode(null); kg.select(null); surface.drill.climb(0); surface.selectStation(id); pane.showPicture(); }}
             coverage={surface.coverage} extras={legendExtras} kinds={mode === 'system' ? graph.findings.map((f) => f.kind) : undefined} findings={graph.findings}
         />
     );
@@ -294,7 +256,7 @@ function KnowledgeGraphSurface({
         if (mode === 'transit' || mode === 'map') setTowers(!next);
     };
     useEffect(() => { if (mode === 'transit' || mode === 'map') setTowers(!flatView.flat); }, [mode, flatView.flat, setTowers]);
-    // The ONE drawer: a panel opened from anywhere (`setPanel`) opens it at that tab; the header's Panels button opens it on Act.
+    // The ONE Answer column's tabs: a panel opened from anywhere (`setPanel`) picks that tab; no panel is the Act tab.
     const drawer = useDrawer(panel, setPanel);
     const openSimulate = useOpenSimulate(surface, setPanel);
     const changedStations = new Set([...changed].flatMap((r) => stationOfRef(surface.stations, r) ?? [])).size;
@@ -312,17 +274,12 @@ function KnowledgeGraphSurface({
     const journey = hasLines ? <PathStrip path={surface.path} step={surface.step} labels={labels}
         onStep={(step) => { selectCode(null); kg.select(null); surface.drill.climb(0); surface.setStep(step); }} pathTitle={chrome.pathTitle} stations={surface.stations.byId} /> : null;
     const notice = <SceneStatus stale={kg.stale} refreshFailed={kg.refreshFailed} labels={labels} onRetry={kg.reload} onRun={real && !kg.running ? kg.run : undefined} />;
-    // The Code | Picture switch shows exactly when the stage shows ONE of the two: a stage camera whose box (what the Lines dock and the drawer column
-    // leave) is too narrow to split. Its state is the code slot the stage reads, so the switch and the stage never disagree.
-    // With no graph the drawer exists for ONE panel: Reviews (a review started from the empty state opens it, as `useReviewsPanel` documents); Act and the rest need a graph.
-    const drawerMounted = !!real || panel === 'run';
-    const stageWidth = stageWidthOf(width, { lines: leftDock ? (panels.visibility.left ? 'shown' : 'rail') : 'none', drawerColumn: drawerMounted && drawer.open && !layout.drawerSheet });
-    const narrowStage = stageCamera && onePaneStage(stageWidth);
-    const codeShown = narrowStage ? narrowCode : panels.visibility.code;
-    const toggleCode = () => { if (narrowStage) setNarrowCode((on) => !on); else panels.toggle('code'); };
-    const panes = narrowStage
-        ? { code: codeShown, onPane: setNarrowCode }
-        : undefined;
+    // Code | Picture | Answer (PRD design `#main`): three columns when wide, the picture plus ONE side column to 1200px, one pane at a time at ≤900px. The switch, the code slot
+    // the stage reads and the Answer column are all `usePane`'s, so they never disagree. With no graph the Answer exists for ONE panel: Reviews (a review started from the
+    // empty state opens it, as `useReviewsPanel` documents); Act and the rest need a graph.
+    const pane = usePane({ columns: columnsOf(width), hasCode: stageCamera, hasAnswer: !!real || panel === 'run', panel, wideCode: panels.visibility.code, onWideCode: () => panels.toggle('code') });
+    const { codeShown, toggleCode } = pane;
+    const panes = pane.items.length > 1 ? { pane: pane.pane, items: pane.items, onPane: pane.setPane } : undefined;
 
     return (
         <FlatViewContext.Provider value={flatView.setFlat}><RestructureContext.Provider value={actions.restructureFinding}><RetryUploadContext.Provider value={retryUpload}>
@@ -336,8 +293,18 @@ function KnowledgeGraphSurface({
                 onSearch={(q) => void kg.search(q)} onSelect={select} onMatches={pinpointed} onClear={unpin} onCompose={onCompose}
             />
             {noHits !== null && <p role="status" style={{ ...muted, margin: 0, padding: '4px 12px' }}>{fillTemplate(labels.searchNoHits, { query: noHits })}</p>}
-            <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }}>
-                <div style={{ display: 'flex', minWidth: 0, flex: 1, minHeight: 0 }}>
+            <ViewColumns
+                pane={pane}
+                answer={(column) => (
+                    <AnswerColumn
+                        column={column} kg={kg} source={source} labels={labels} graph={graph} env={surfaceEnv} surface={surface} drawer={drawer} act={act} mode={mode} lens={lens} cameras={cameras.map((c) => c.id)}
+                        scopeName={chrome.scopeName} pathTitle={chrome.pathTitle} rootTitle={titleOf(graph.scope.rootId)} diagnostics={diagnostics} sync={sync} sourcesTick={kg.sourcesTick} history={history}
+                        reviewsPanel={reviewsPanel} lastReviewedAt={lastReviewedAt} revision={keepsBaseline ? compare.revision : undefined} evidence={evidenceFor} evidenceOf={evidenceOf}
+                        onOpenSource={onOpenSource} onCompose={onCompose} onCamera={setMode} onShow={show} onPickQuestion={pickQuestion} onPickLens={pickLens}
+                    />
+                )}
+                overlay={<FirstReview kg={kg} source={source} labels={labels} targets={targets} hasGraph={!!real} lastReviewedAt={lastReviewedAt} sync={sync.status} run={runRead.live} history={runRead.history.runs} narrow={layout.phone} />}
+                stage={<>
                     {leftDock && (
                         <DockEdge slot="left" shown={panels.visibility.left} onToggle={panels.toggle} labels={labels}>
                             {linesPanel(true)}
@@ -378,30 +345,8 @@ function KnowledgeGraphSurface({
                         )}
                         {!stageCamera && journey}
                     </div>
-                </div>
-                {drawerMounted && (
-                    <Drawer
-                        drawer={drawer} sheet={layout.drawerSheet}
-                        graph={graph} env={surfaceEnv} labels={labels} surface={surface} source={source} rootId={kg.rootId ?? undefined}
-                        rootTitle={titleOf(graph.scope.rootId)} onChanged={kg.reload} diagnostics={diagnostics} sync={sync} sourcesTick={kg.sourcesTick} history={history} runs={runs} reviews={reviews}
-                        lastReviewedAt={kg.scopes.find((x) => x.rootId === kg.rootId)?.lastReviewedAt}
-                        revision={keepsBaseline ? compare.revision : undefined}
-                        onResendSkipped={source.review && kg.rootId ? () => { const id = kg.rootId!; setPanel(null); kg.review.start({ rootId: id, force: true }); } : undefined}
-                        onCamera={setMode} cameras={cameras.map((c) => c.id)} onShow={show} onCompose={onCompose}
-                        act={(
-                            <ActPanel
-                                graph={graph} findings={findings} listedFindings={listedFindings} lensName={labels.lenses[lens.id]} labels={labels} station={surface.station} stations={surface.stations.stations} scopeName={chrome.scopeName}
-                                showFindings={mode !== 'list'} onClearScope={() => surface.selectLine(null)} onShow={show} onCompose={onCompose} onResolve={surface.resolve}
-                                evidence={evidenceOf} onOpenSource={onOpenSource} canApply={canApplyFor} resolved={resolvedFixes} onOpenPanel={setPanel} path={surface.path} step={surface.step} pathTitle={chrome.pathTitle}
-                                model={surface.stations} copyFix={copyFix} onAskUntested={() => pickQuestion('untested')} changedPartners={changedPartners}
-                            >
-                                <InsightsPanel graph={graph} labels={labels} lenses={kg.lenses.map((l) => l.id)} onLens={pickLens} onShow={show} findingKinds={mode !== 'list'} />
-                                <LensPanel graph={graph} lens={lens} requested={kg.requested} baseline={kg.baseline} current={kg.graph} labels={labels} evidence={evidenceFor} onOpenSource={onOpenSource} />
-                            </ActPanel>
-                        )}
-                    />
-                )}
-            </div>
+                </>}
+            />
             <NodeSheet
                 graph={graph} index={index} selected={selected} tracing={tracing} labels={labels} source={source} confirm={confirm} renderPanel={renderPanel}
                 compact={layout.compact} onClose={() => { setTracing(false); kg.select(null); }} onTrace={() => setTracing((v) => !v)} onSelect={select} onChanged={kg.reload} onShow={show}

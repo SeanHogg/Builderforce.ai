@@ -33,3 +33,8 @@ analyzers/**
 # The bundled analyzers (PRD 41 A3) ship whole: typescript needs its lib.*.d.ts at runtime, and the
 # rules above (**/*.ts, **/*.map, **/tsconfig.json) must not strip any package under out/analyzers.
 !out/analyzers/**
+# The trace recorder (`src/knowledge/traceRecorder/`) runs in the USER's process / vitest from these ESM bundles; they ship.
+!out/traceRecorderPreload.mjs
+!out/traceRecorderHooks.mjs
+!out/traceRecorderVitest.mjs
+!out/traceRecorderSetup.mjs

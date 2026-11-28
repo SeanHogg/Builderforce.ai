@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L, fillTemplate } from '../../labels';
 import type { CardModel } from './cardModel';
 import { StationCard } from './StationCard';
+import { resetCardCollapsed } from './useCardCollapsed';
 
 const t = L.surface.map.card;
 const base: CardModel = {
@@ -43,6 +44,22 @@ describe('StationCard (the note-card shell)', () => {
         expect(a.onCallers).toHaveBeenCalledTimes(1);
         expect(a.onApi).toHaveBeenCalledTimes(1);
         expect(a.onPatterns).toHaveBeenCalledTimes(1);
+    });
+
+    it('collapses to its header row from the chevron, and stays collapsed for the next card', () => {
+        resetCardCollapsed();
+        card();
+        const chevron = screen.getByRole('button', { name: t.collapse });
+        expect(chevron.getAttribute('aria-expanded')).toBe('true');
+        fireEvent.click(chevron);
+        expect(document.querySelector('[data-note-acts]')).toBeNull();
+        expect(screen.getByRole('button', { name: t.expand }).getAttribute('aria-expanded')).toBe('false');
+        document.body.innerHTML = '';
+        card();
+        expect(document.querySelector('[data-note-acts]')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: t.expand }));
+        expect(document.querySelector('[data-note-acts]')).not.toBeNull();
+        resetCardCollapsed();
     });
 
     it('offers Simulate, and Restructure INSTEAD of it when the station carries an anti-pattern', () => {

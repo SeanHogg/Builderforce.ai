@@ -12,6 +12,7 @@
  * index (the editor, on-prem) shares the rule, and a test pins both.
  */
 
+import { escapeRegex } from "@seanhogg/builderforce-code/parse";
 import type { RepoSearchResult, SymbolFindResult } from "./capabilities.js";
 
 export interface PreSearchPorts {
@@ -108,11 +109,6 @@ export function extractIdentifiers(request: string, max = DEFAULTS.maxIdentifier
     else if (looksLikeIdentifier(word)) add(word);
   }
   return out;
-}
-
-/** `identifier` as a literal in a regex search — `$scope` must not read as end-of-line. */
-export function escapeRegex(identifier: string): string {
-  return identifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function clip(s: string, n: number): string {

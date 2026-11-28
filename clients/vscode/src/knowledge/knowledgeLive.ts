@@ -47,7 +47,7 @@ const SAME_DIGEST_DROP_MS = 60_000;
 const norm = (p: string): string => p.replace(/\\/g, "/");
 
 /** The pending changes under `root`, root-relative. */
-async function pendingUnder(root: KnowledgeRoot): Promise<string[]> {
+export async function pendingUnder(root: Pick<KnowledgeRoot, "rootPath">): Promise<string[]> {
   const set = await detectPendingChanges().catch(() => undefined);
   const prefix = `${norm(root.rootPath)}/`.toLowerCase();
   return (set?.repos ?? [])
@@ -254,6 +254,8 @@ export function subscribeLiveGraph(
   const stopReviewed = onKnowledgeChanged((changedRoot) => {
     if (changedRoot !== rootId) return;
     entityKeys?.invalidate(); // A review may have written entities: read them again at the next save.
+    // The review read what was edited: those files are no longer "changed since the review" (pending git changes stay).
+    watched.clear();
     full.request();
   });
 

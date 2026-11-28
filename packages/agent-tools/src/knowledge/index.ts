@@ -30,7 +30,6 @@ export {
     AFFINITY_MIN, DOMAIN_ID, KEEP_AT_ROOT, MAX_VOTE_PASSES, MIN_DOMAIN_SIZE, domainInputOf, proposeDomainLayout, stemOf,
     type DomainFileEdge, type DomainGroup, type DomainLayout, type DomainLayoutInput, type DomainMove, type DomainReason,
 } from './domainLayout.js';
-export { rewriteRelativeImports } from './importRewrite.js';
 export {
     LAYER_RULE_PREFIX, toDependencyCruiserRules,
     type DependencyCruiserPathMatch, type DependencyCruiserRule,
@@ -109,9 +108,8 @@ export { fileRollup, moduleFileCandidates, moduleFileOf, repointRollupEdges } fr
 export { LAYER_IDS, isDefaultLayers, type LayerId, type LayerRule } from './codeLayers.js';
 export { COVERAGE_FILES, coverageSourceState, type CoverageRoot, type CoverageSkip, type CoverageSourceState } from './codeCoverage.js';
 export { istanbulLineHits, lcovLineHits, type CoverageLineHits } from './codeCoverage.js';
-export { TRACE_DIR, readRunTraces, traceSourceState, type TraceSourceRow, type RunTrace, type RunTraceStep, type RunTraces, type TraceFileProblem, type TraceReport, type TraceSourceState } from './runTraces.js';
+export { TRACE_DIR, MAX_STEPS_PER_RUN, MAX_TRACE_FILES, MAX_TOTAL_STEPS, MAX_TRACE_FILE_BYTES, readRunTraces, traceSourceState, type LastRecording, type RecordTracesProblem, type RecordTracesResult, type TraceSourceRow, type RunTrace, type RunTraceStep, type RunTraces, type TraceFileProblem, type TraceReport, type TraceSourceState } from './runTraces.js';
 export { CHURN_DAYS, HISTORY_DAYS, HISTORY_MAX_COMMITS, churnCapWarning, churnOf, type HistoryCommit, type HistoryPort } from './historyPort.js';
-export { isSkippedDirName, isVcsMetadataName, type SkippedFolder, type SkippedFolderReason } from '../skipDirs.js';
 export { CODEOWNERS_LOCATIONS } from './codeOwners.js';
 export { blobDataUrl } from './blobDataUrl.js';
 export { gatewayErrorMessage } from './gatewayError.js';

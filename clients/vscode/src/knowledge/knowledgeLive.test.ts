@@ -195,10 +195,31 @@ describe("the editor's Live deltas of a running root", () => {
     mocks.onEdited!(["src/a.ts"]); // same content again: nothing moves on screen
     await vi.advanceTimersByTimeAsync(10);
     expect(h.onPatch).toHaveBeenCalledTimes(1);
-    expect(h.onPatch.mock.calls[0]![0]).toMatchObject({ rootId: "r", files: ["src:r::src/a.ts"], stale: ["src:r::src/a.ts"], changed: ["src/a.ts"] });
+    expect(h.onPatch.mock.calls[0]![0]).toMatchObject({ rootId: "r", files: ["src:r::src/a.ts"], stale: ["src:r::src/a.ts"], changed: ["src/a.ts"], edited: ["src/a.ts"] });
     expect(mocks.loadGraph).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(WINDOW);
     expect(mocks.loadGraph).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("regression: a review landing clears the files the batches saw, so the next patch does not refill the changed set", async () => {
+    mocks.hashes.set("src/a.ts", "h1");
+    mocks.hashes.set("src/b.ts", "g1");
+    const h = handlers();
+    const stop = subscribeLiveGraph(secrets, "r", h);
+    await vi.advanceTimersByTimeAsync(0);
+    mocks.hashes.set("src/a.ts", "h2");
+    mocks.onEdited!(["src/a.ts"]);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(h.onPatch.mock.calls[0]![0]).toMatchObject({ changed: ["src/a.ts"], edited: ["src/a.ts"] });
+    mocks.reviewed[0]!("r"); // the review read a.ts
+    await vi.advanceTimersByTimeAsync(10);
+    mocks.hashes.set("src/b.ts", "g2");
+    mocks.onEdited!(["src/b.ts"]);
+    await vi.advanceTimersByTimeAsync(10);
+    const patch = h.onPatch.mock.calls.at(-1)![0] as { changed: string[]; edited: string[] };
+    expect(patch.edited).toEqual(["src/b.ts"]);
+    expect(patch.changed).toEqual(["src/b.ts"]); // a.ts is not back
     stop();
   });
 

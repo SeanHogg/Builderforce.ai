@@ -164,16 +164,21 @@ function baseFs(cwd: string, options: NativeFileToolOptions | undefined): Worksp
   return options?.fs ?? nodeWorkspaceFs(cwd, { scope: options?.unconfined === true ? "unconfined" : "workspace" });
 }
 
-/** The shared provider over the tool's file system, with staging layered on. `onWrite` receives the stored text. */
+/**
+ * The shared provider over the tool's file system, with staging layered on. `wholeFile` lifts the
+ * provider's read cap (read and edit need the whole file; write keeps the default probe cap so
+ * overwriting a huge file does not load it). `onWrite` receives the stored text.
+ */
 function providerFor(
   cwd: string,
   options: NativeFileToolOptions | undefined,
   stage: { toolCallId: string; label: "write" | "edit"; onStaged: (message: string) => void },
-  onWrite?: (written?: { content: string }) => void,
+  extra: { wholeFile?: boolean; onWrite?: (written?: { content: string }) => void } = {},
 ) {
+  const { wholeFile, onWrite } = extra;
   return createRepoCapabilities(stagingFs(baseFs(cwd, options), cwd, stage), {
     unconfined: options?.unconfined === true,
-    maxReadBytes: WHOLE_FILE,
+    ...(wholeFile ? { maxReadBytes: WHOLE_FILE } : {}),
     ...(onWrite ? { onWrite: (_path, written) => onWrite(written) } : {}),
   });
 }
@@ -181,16 +186,22 @@ function providerFor(
 /** Text that is really binary (a NUL in its head): worth a content sniff for an image. */
 const looksBinary = (text: string): boolean => text.slice(0, 8192).includes("\u0000");
 
+/** Bytes that are really binary (a NUL in the first 8 KiB). */
+const bytesLookBinary = (buffer: Buffer): boolean => buffer.subarray(0, 8192).includes(0);
+
+/** Whether raw bytes are readable for this tool: the host disk (no custom fs) or a caller-supplied byte reader. */
+const canReadBytes = (options: NativeReadToolOptions | undefined): boolean =>
+  !options?.fs || options.readImageBytes !== undefined;
+
 /**
- * The image attachment for `path`, or undefined when its bytes are not an image. Containment and
- * existence come from the provider (it resolves the path; a host disk is also probed), the type from
- * a content sniff (`detectMime`), and the bytes are read ONCE.
+ * The raw bytes of `path`, read ONCE. Containment and existence come from the provider (it resolves
+ * the path; a host disk is also probed with a zero-byte read) BEFORE any byte is read.
  */
-async function readImageAttachment(
+async function readContainedBytes(
   cwd: string,
   path: string,
   options: NativeReadToolOptions | undefined,
-): Promise<AgentToolResult<{ truncation?: TruncationResult }> | undefined> {
+): Promise<Buffer> {
   const base = baseFs(cwd, options);
   const custom = options?.readImageBytes;
   let resolved = path;
@@ -204,13 +215,19 @@ async function readImageAttachment(
   };
   const probe = await createRepoCapabilities(resolver, { unconfined: options?.unconfined === true, maxReadBytes: 0 }).repoRead.readFile(path);
   if (!probe.ok) throw new Error(probe.error ?? `could not read ${path}`);
-  let buffer: Buffer;
   try {
-    buffer = await (custom ?? ((p: string) => fsReadFile(resolvePath(cwd, p))))(resolved);
+    return await (custom ?? ((p: string) => fsReadFile(resolvePath(cwd, p))))(resolved);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     throw new Error(/ENOENT|No such file/.test(message) ? `file not found: ${path}` : `could not read ${path}`);
   }
+}
+
+/** The image attachment for already-read `buffer`, or undefined when its content (`detectMime`) is not an image. */
+async function imageAttachmentOf(
+  buffer: Buffer,
+  path: string,
+): Promise<AgentToolResult<{ truncation?: TruncationResult }> | undefined> {
   const mime = await detectMime({ buffer, filePath: path });
   if (!mime || !mime.startsWith("image/")) return undefined;
   return {
@@ -241,9 +258,23 @@ export function createReadTool(
     ): Promise<AgentToolResult<{ truncation?: TruncationResult }>> => {
       const { path, offset, limit } = params as { path: string; offset?: number; limit?: number };
       return abortable(signal, async () => {
-        const { repoRead } = providerFor(cwd, options, noStage("write"));
-        if (IMAGE_EXTENSIONS.has(extname(path).toLowerCase())) {
-          const image = await readImageAttachment(cwd, path, options);
+        // Staged content wins over the disk: a staged write to a `.png` path is text, not the on-disk image.
+        const staged = isStagingActive() ? getStagedEdit(resolvePath(cwd, path)) : undefined;
+        if (staged) return readTextResult(path, staged.proposedContent, offset, limit);
+        const imageExt = IMAGE_EXTENSIONS.has(extname(path).toLowerCase());
+        if (canReadBytes(options)) {
+          // One byte read: the text, the binary check and the image sniff all come from it.
+          const buffer = await readContainedBytes(cwd, path, options);
+          if (imageExt || bytesLookBinary(buffer)) {
+            const image = await imageAttachmentOf(buffer, path);
+            if (image) return image;
+          }
+          return readTextResult(path, buffer.toString("utf-8"), offset, limit);
+        }
+        // A custom text fs with no byte reader: the provider's text read (image sniffing reads the host disk).
+        const { repoRead } = providerFor(cwd, options, noStage("write"), { wholeFile: true });
+        if (imageExt) {
+          const image = await imageAttachmentOf(await readContainedBytes(cwd, path, options), path);
           if (image) return image;
         }
         const read = await repoRead.readFile(path);
@@ -251,7 +282,7 @@ export function createReadTool(
         const text = read.content ?? "";
         if (looksBinary(text)) {
           // An image under a non-image name (or a misnamed one): the content decides.
-          const image = await readImageAttachment(cwd, path, options);
+          const image = await imageAttachmentOf(await readContainedBytes(cwd, path, options), path);
           if (image) return image;
         }
         return readTextResult(path, text, offset, limit);
@@ -298,8 +329,10 @@ export function createWriteTool(
         let stagedMessage: string | undefined;
         // The provider keeps an existing file's line endings, so the stored text can differ from `content`.
         let stored = content;
-        const { repoWrite } = providerFor(cwd, options, { toolCallId, label: "write", onStaged: (m) => { stagedMessage = m; } }, (written) => {
-          if (written) stored = written.content;
+        const { repoWrite } = providerFor(cwd, options, { toolCallId, label: "write", onStaged: (m) => { stagedMessage = m; } }, {
+          onWrite: (written) => {
+            if (written) stored = written.content;
+          },
         });
         const result = await repoWrite.writeFile(path, content);
         if (!result.ok) throw new Error(result.error ?? `could not write ${path}`);
@@ -348,7 +381,7 @@ export function createEditTool(
       };
       return abortable(signal, async () => {
         let stagedMessage: string | undefined;
-        const { repoWrite } = providerFor(cwd, options, { toolCallId, label: "edit", onStaged: (m) => { stagedMessage = m; } });
+        const { repoWrite } = providerFor(cwd, options, { toolCallId, label: "edit", onStaged: (m) => { stagedMessage = m; } }, { wholeFile: true });
         const result = await repoWrite.editFile(path, oldText, newText);
         if (!result.ok) throw new Error(editFailureText(result, path));
         return {

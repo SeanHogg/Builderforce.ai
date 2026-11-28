@@ -12,7 +12,7 @@ import type { CapabilityProvider, RepoReadResult } from "./capabilities.js";
 import { isGzipPath, latin1Bytes, readGzipText } from "./gzipText.js";
 import { readJsonKey } from "./jsonKeyRead.js";
 import { fileWindowNote, windowFileContent } from "./fileWindow.js";
-import { extractSymbols } from "./symbols.js";
+import { extractSymbols } from "@seanhogg/builderforce-code/parse";
 import { markdownOutline } from "./symbol-tools.js";
 
 /**

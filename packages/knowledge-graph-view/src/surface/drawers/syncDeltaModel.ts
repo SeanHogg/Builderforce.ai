@@ -76,26 +76,74 @@ export function splitSkipped(skipped: readonly SkippedFile[]): SkippedSplit {
 
 export type SourceRow = SyncStatus['sources'][number];
 
-/** What a data source offers when it is not fully collected. `panel` opens a drawer; `compose` asks the agent. */
+/** What a data source offers. `compose` asks the agent; `record` has the host run the tests with the recorder on; `panel` opens a drawer. */
 export type SourceAction =
-    | { kind: 'compose'; label: 'actionSetUpV8' | 'actionTurnOn'; request: 'setUpV8Request' | 'turnOnRequest' }
+    | { kind: 'compose'; label: 'actionSetUpV8'; request: 'setUpV8Request' }
+    | { kind: 'record'; label: 'actionTurnOn' | 'actionRecordAgain' | 'actionTryAgain' }
+    | { kind: 'stop'; label: 'actionStop' }
     | { kind: 'panel'; label: 'actionGenerate'; panel: 'api' }
     | { kind: 'none' };
 
-/** What a source row says under its name: the traces row from its structured fields (runs, newest, unreadable lines), any other row its host `note`. */
-export function sourceNote(src: SourceRow, t: Record<'tracesRunsOne' | 'tracesRunsOther' | 'tracesUnparsed', string>): string | undefined {
+/** The label keys the traces row's words come from. */
+export type SourceNoteLabels = Record<
+    'tracesRunsOne' | 'tracesRunsOther' | 'tracesUnparsed' | 'tracesRecording' | 'tracesNoTests' | 'tracesUnsupportedRunner' | 'tracesFailedToStart' | 'tracesDependenciesMissing' | 'tracesNoTraces' | 'tracesNoNewTraces' | 'tracesDesktopOnly',
+    string
+>;
+
+/** `at` is later than `latest` (no `latest` ⇒ nothing to be older than); a time that cannot be read is not newer. */
+function isNewer(at: string, latest: string | undefined): boolean {
+    const a = Date.parse(at);
+    if (Number.isNaN(a)) return false;
+    const l = latest ? Date.parse(latest) : NaN;
+    return Number.isNaN(l) || a > l;
+}
+
+/**
+ * What a source row says under its name: the traces row from its structured fields (recording now, why the last recording
+ * did not produce traces, runs, newest, unreadable lines), any other row its host `note`. `canRecord`: the host can run the tests.
+ */
+export function sourceNote(src: SourceRow, t: SourceNoteLabels, canRecord: boolean): string | undefined {
     if (src.id !== 'traces') return src.note;
-    if (src.state === 'absent') return src.unparsed ? fillTemplate(t.tracesUnparsed, { count: src.unparsed.toLocaleString() }) : undefined;
+    if (src.recording) return t.tracesRecording;
+    const last = src.lastRecording;
+    const problem = last?.problem === 'no-tests' ? t.tracesNoTests
+        : last?.problem === 'unsupported-runner' ? t.tracesUnsupportedRunner
+            : last?.problem === 'failed-to-start' ? t.tracesFailedToStart
+                : last?.problem === 'dependencies-missing' ? t.tracesDependenciesMissing
+                    : undefined;
+    if (src.state === 'collected') {
+        // Traces are there, but the LAST recording did not add to them: its problem, or a failed run newer than the newest trace.
+        if (problem) return problem;
+        if (last?.exitCode !== undefined && last.exitCode !== 0 && isNewer(last.at, src.latest)) return fillTemplate(t.tracesNoNewTraces, { code: String(last.exitCode) });
+    }
+    if (src.state === 'absent') {
+        if (problem) return problem;
+        if (last?.exitCode !== undefined) return fillTemplate(t.tracesNoTraces, { code: String(last.exitCode) });
+        if (src.unparsed) return fillTemplate(t.tracesUnparsed, { count: src.unparsed.toLocaleString() });
+        return canRecord ? undefined : t.tracesDesktopOnly;
+    }
     if (!src.runs) return undefined;
     const at = src.latest ? new Date(src.latest) : null;
     const when = at && !Number.isNaN(at.getTime()) ? at.toLocaleDateString(undefined, { dateStyle: 'medium' }) : '';
     return fillTemplate(src.runs === 1 ? t.tracesRunsOne : t.tracesRunsOther, { count: src.runs.toLocaleString(), when });
 }
 
-export function sourceAction(src: SourceRow): SourceAction {
+/**
+ * The traces row's one action: Stop while recording (so a run that hangs can always be ended), Record again once files are
+ * there (collected, or present but unreadable: a new recording replaces them), Try again after a refusal (the person may have
+ * fixed it: tests added, dependencies installed) or a run that wrote nothing, else Turn on.
+ */
+function tracesAction(src: SourceRow, canStop: boolean): SourceAction {
+    if (src.recording) return canStop ? { kind: 'stop', label: 'actionStop' } : { kind: 'none' };
+    if (src.state === 'collected' || src.unparsed) return { kind: 'record', label: 'actionRecordAgain' };
+    const last = src.lastRecording;
+    return { kind: 'record', label: last?.problem !== undefined || last?.exitCode !== undefined ? 'actionTryAgain' : 'actionTurnOn' };
+}
+
+/** `canRecord`: the source can run the tests (`recordTraces`); without it the traces row has no button. `canStop`: it can end a run (`stopRecording`). */
+export function sourceAction(src: SourceRow, canRecord: boolean, canStop: boolean): SourceAction {
     if (src.id === 'coverage' && src.state !== 'collected') return { kind: 'compose', label: 'actionSetUpV8', request: 'setUpV8Request' };
-    // Files that exist but could not be read are not "off": turning tracing on again would not fix them.
-    if (src.id === 'traces' && src.state === 'absent' && !src.unparsed) return { kind: 'compose', label: 'actionTurnOn', request: 'turnOnRequest' };
+    if (src.id === 'traces') return canRecord ? tracesAction(src, canStop) : { kind: 'none' };
     if (src.id === 'openapi' && src.state !== 'collected') return { kind: 'panel', label: 'actionGenerate', panel: 'api' };
     return { kind: 'none' };
 }

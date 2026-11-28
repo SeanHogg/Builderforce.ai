@@ -14,7 +14,8 @@
  * - search: `searchRepoCode`, fragments as `{path, text}` with NO `line`. Provider code search
  *   cannot match an exact regex or a line; this is the documented weaker contract.
  */
-import type { SearchMatch, WorkspaceEntry, WorkspaceFs, WorkspaceRead } from '@builderforce/agent-tools/workspace';
+import type { SearchMatch } from '@seanhogg/builderforce-code/scan';
+import type { WorkspaceEntry, WorkspaceFs, WorkspaceRead } from '@builderforce/agent-tools/workspace';
 import { WorkspaceError } from '@builderforce/agent-tools/workspace';
 import { indexByDir } from '../workspaceFs/flatListing';
 import { commitAgentFile, deleteAgentFile, type TicketRepoContext } from './commitFileAsPendingChange';

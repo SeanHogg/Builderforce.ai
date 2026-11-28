@@ -27,7 +27,7 @@ vi.mock("./knowledgeJudgement", () => ({
 }));
 vi.mock("@builderforce/agent-tools/prefetch", () => ({ readPartitions: async () => undefined }));
 vi.mock("@builderforce/agent-tools/node-git-history", () => ({ gitHistoryPort: async () => undefined }));
-vi.mock("@builderforce/repo-map", () => ({ repoMapPort: {} }));
+vi.mock("@seanhogg/builderforce-code/graph", () => ({ repoMapPort: {} }));
 vi.mock("@builderforce/agent-tools/knowledge", async (importOriginal) => {
   const original = await importOriginal<typeof import("@builderforce/agent-tools/knowledge")>();
   return {

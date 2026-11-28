@@ -127,6 +127,41 @@ describe('finalizeCloudRun — a person\'s merge grant (PRD 48 §4.6)', () => {
 });
 
 describe('finalizeCloudRun — the security step on the run\'s pull request', () => {
+  it.each(['docs', 'bugfix'])('applies the task classification %s to documentation-only delivery', async (actionType) => {
+    const docsDb = {
+      ...(db as object),
+      select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ actionType }] }) }) }),
+    } as never;
+    h.openPr.mockResolvedValue({ ok: true, number: 9, url: 'https://x/pull/9' });
+    h.step.mockResolvedValue({ verdict: { allow: true }, scanStatuses: [], incidentsOpened: 0 });
+    const out = await finalizeCloudRun({} as never, docsDb, {
+      ...args, writtenPaths: new Set(['docs/specs/tasks/task-7.md']),
+    });
+    expect(out).toMatchObject({ ok: true, prOpened: actionType === 'docs' });
+    expect(h.openPr).toHaveBeenCalledTimes(actionType === 'docs' ? 1 : 0);
+    expect(h.toolEvent).toHaveBeenCalledWith(docsDb, expect.objectContaining({
+      toolName: 'run.deliverable_evidence',
+      detail: { kind: 'docs_only', source: 0, test: 0, configuration: 0, migration: 0, documentation: 1 },
+    }));
+    if (actionType !== 'docs') {
+      expect(h.toolEvent).toHaveBeenCalledWith(docsDb, expect.objectContaining({
+        toolName: 'pr_skipped', detail: { writtenFiles: 1, reason: 'documentation_only' },
+      }));
+    }
+  });
+
+  it('records no_repository for an empty run without attempting to open a PR', async () => {
+    const out = await finalizeCloudRun({} as never, db, {
+      ...args, repoCtx: null, repoMiss: 'no default repository', writtenPaths: new Set(),
+    });
+    expect(h.openPr).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ ok: true, noChanges: true, prOpened: false });
+    expect(h.toolEvent).toHaveBeenCalledWith(db, expect.objectContaining({
+      toolName: 'pr_skipped',
+      detail: { writtenFiles: 0, reason: 'no_repository' },
+    }));
+  });
+
   it('a run that wrote code but whose PR failed to open FAILS, with the reason; nothing is scanned', async () => {
     h.openPr.mockResolvedValue({ ok: false, code: 'provider_error', reason: 'GitHub 422' });
     const out = await finalizeCloudRun({} as never, db, args);
@@ -135,6 +170,16 @@ describe('finalizeCloudRun — the security step on the run\'s pull request', ()
     expect(out.output).toContain('No pull request was opened: GitHub 422');
     expect(h.publishVerdict).toHaveBeenCalledWith(expect.anything(), db, 1, 7, expect.objectContaining({ outcome: 'failed' }));
     expect(h.toolEvent).toHaveBeenCalledWith(db, expect.objectContaining({ toolName: 'pr_skipped' }));
+  });
+
+  it('preserves the typed provider refusal and gives the user the reconnect prompt', async () => {
+    h.openPr.mockResolvedValue({ ok: false, code: 'provider_error', reason: 'github 403: Resource not accessible by integration' });
+    const out = await finalizeCloudRun({} as never, db, args);
+    expect(out.ok).toBe(false);
+    expect(out.output).toMatch(/[Rr]econnect/);
+    expect(h.toolEvent).toHaveBeenCalledWith(db, expect.objectContaining({
+      toolName: 'pr_skipped', detail: { writtenFiles: 1, reason: 'provider_auth_failed' },
+    }));
   });
 
   it('a cancelled run whose PR did not open is not failed by finalize', async () => {

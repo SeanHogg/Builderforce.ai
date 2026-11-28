@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KnowledgeGraphSource, ReviewRunSummary, StoredReviewRun } from '../../types';
 import type { ReviewRun as ReviewMachine } from '../../useReviewRun';
+import { clearChanged } from '../useChangedSinceReview';
 import { failureCountOf } from './runModel';
 
 export interface RunHistoryRead {
@@ -65,6 +66,9 @@ export function useReviewRunRecord(source: KnowledgeGraphSource, rootId: string 
 
     // The history is read while the panel is open, and again when the live run ends (it was just kept).
     const endedAt = live?.endedAt;
+    // A review the host ran (the scheduler's, or another window's) that finished: nothing has changed since it.
+    const finishedRoot = live && live.endedAt !== undefined && live.outcome === 'done' ? live.root : undefined;
+    useEffect(() => { clearChanged(finishedRoot); }, [finishedRoot, endedAt]);
     useEffect(() => {
         if (!runs || !rootId || !panelOpen) return undefined;
         const ask = ++asked.current;

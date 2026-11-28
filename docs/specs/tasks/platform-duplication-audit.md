@@ -96,8 +96,8 @@ Roots: `B` = Builderforce.ai, `I` = builderforce-inference/crates, `M` = builder
 | 4 | `codebase_semantic_search` | `B/agent-runtime/src/builderforce/shared-tools/node-code-tools.ts:~361-595` | regex `extractSymbols` | **none** (BM25 only, despite the name) | `<root>/.builderForceAgents/search-index.json`, 5-min staleness | BM25 over the first 200 lines per file, 5000 files, 20 results | — | agent-runtime |
 | 5 | `codebase_search` (= on-prem `search_code`) | same file `:~187-350`; wired at `agents/node-capability-provider.ts:296` | — | — | — | ripgrep per keyword + hand-weighted score, 20 results | — | agent-runtime |
 | 6 | code-map / ast-parser | `B/agent-runtime/src/builderforce/{code-map,ast-parser}.ts` | TS compiler API (TS/JS only) | — | — | — | dependency graph | agent-runtime |
-| 7 | Shared definition index | `B/packages/agent-tools/src/{symbols,node-tree-sitter,node-symbols,symbolRepoMap,symbolRelations,callScan}.ts` | web-tree-sitter WASM, 11 languages (the native index's set) + regex fallback | — | `<ws>/.builderforce/symbols.json` (VS Code) · `<root>/.builderForceAgents/symbols.json` (on-prem) | `find_symbol`, `file_outline` | coarse (no ref graph) | VS Code, agent-runtime |
-| 8 | **packages/repo-map** | `B/packages/repo-map/src/*` | regex facts (a deliberate TS mirror of #1's graph and map) | — | R2, keyed by repo+sha | keyword over definitions | PageRank (same constants as #1) | Cloudflare Worker |
+| 7 | Shared definition index | `B/packages/code/src/parse/{symbols,symbolRelations,callScan}.ts`, `B/packages/code/src/parse/node/node-tree-sitter.ts`, `B/packages/agent-tools/src/{node-symbols,symbolRepoMap}.ts` | web-tree-sitter WASM, 11 languages (the native index's set) + regex fallback | — | `<ws>/.builderforce/symbols.json` (VS Code) · `<root>/.builderForceAgents/symbols.json` (on-prem) | `find_symbol`, `file_outline` | coarse (no ref graph) | VS Code, agent-runtime |
+| 8 | **packages/code `/graph`** (was packages/repo-map) | `B/packages/code/src/graph/*` | regex facts (a deliberate TS mirror of #1's graph and map) | — | R2, keyed by repo+sha | keyword over definitions | PageRank (same constants as #1) | Cloudflare Worker |
 | 9 | Cloud dense arm | `B/api/src/application/repos/repoSymbolVectors.ts`, `knowledge/knowledgeEmbedder.ts` | — | bge-m3 Workers AI, int8, signatures only | R2 per repo | RRF with #8 | — | Worker |
 | 10 | **Deterministic knowledge index** | `M/memory/src/retrieval/knowledge-index/*` + `B/packages/agent-tools/src/knowledge/index/*` + `B/clients/vscode/src/knowledge/index/hostKnowledgeIndex.ts` + `B/api/.../knowledgeIndexPort.ts` | graph cards (path + symbol, no bodies) | chain: Synapse (never offered) → Evermind CPU → Ollama | int8 CSR `.idx` (editor) / `.bin` (R2) | exact → lexical → dense cascade | — | Worker, browser, Node |
 | 11 | Memory RAG | `M/memory/src/retrieval/*`, `rag/*`, `vectorstore/*` | recursive char chunker 1000/200 | Evermind | HNSW / REST | BM25 + dense RRF + MMR | — | any; also backs API `knowledge.search` = SOP/doc search (`recallSops.ts`), not code |
@@ -141,7 +141,7 @@ That is three walks, three parsers, two symbol snapshots and two embedders. None
 | Capability | Best today | Why |
 |---|---|---|
 | Parsing / chunking | bf-index (native tree-sitter, 11 languages, body chunks) | Only one with real chunks. agent-tools WASM tree-sitter now loads the same 11 languages (Ruby, Kotlin and Swift were wired from the installed `tree-sitter-wasms`). |
-| Repo map | bf-index ≡ packages/repo-map (same algorithm) | repo-map already runs in Workers, Node and the browser; it only lacks tree-sitter facts. |
+| Repo map | bf-index ≡ packages/code `/graph` (same algorithm) | repo-map already runs in Workers, Node and the browser; it only lacks tree-sitter facts. |
 | Lexical + dense store | memory knowledge-index | Pure TS, runs everywhere, int8 + CSR, fingerprint-guarded. Lacks body chunks. |
 | Embedder | Undecided: bge-small (Synapse) vs Evermind vs bge-m3 | One model per index fingerprint; see §2.5. |
 | References check, watcher, hash-incremental | bf-index only | Must be ported. |
@@ -174,8 +174,8 @@ Following decision 4 (interface first; Rust only where a benchmark proves a gain
 
 **Steps 1–4 (remove the duplicates).** Shared code stays in its current home, and every host converges on it:
 - algorithms: agent-tools subpaths (`symbols`, `edit`, `glob`, `skipDirs`, `node-path`, `node-text-search`);
-- graph and map: `packages/repo-map`;
-- chunk index: `packages/code-index`.
+- graph and map: `packages/code` (`/graph`);
+- chunk index: `packages/code` (`/chunk`) and agent-tools `node-code-index`.
 
 The one coding provider is new in agent-tools, beside `CapabilityProvider`. Host side effects stay in the hosts as decorators: commits, leases, secret inspection, R2 history, symbol `markDirty` and run bookkeeping.
 
@@ -204,13 +204,13 @@ Each concern in `code` is its own subpath, so it does not become a god package. 
 
 | Concern | Survivor (home) | Fold in | Delete |
 |---|---|---|---|
-| Ignore policy | agent-tools `skipDirs.ts` (§2.5.5) | repo-map `filePolicy` uses it; `.nuxt` | `IGNORED_DIRS` (node-code-tools), `ON_PREM_INDEX_SKIP_DIRS`, `LIST_IGNORED_DIRS` ×2, `node-text-search SKIP_DIRS`, `codebaseScan SKIP_DIRS`, `workingTree SKIPPED_DIRECTORIES`, the governance-audit, coding-dispatch and builderforcellm-rag lists; the `SYMBOL_INDEX_SKIP_DIRS` / `KNOWLEDGE_SKIP_DIRS` aliases |
+| Ignore policy | `code/walk` `skipDirs.ts` (§2.5.5) | repo-map `filePolicy` uses it; `.nuxt` | `IGNORED_DIRS` (node-code-tools), `ON_PREM_INDEX_SKIP_DIRS`, `LIST_IGNORED_DIRS` ×2, `node-text-search SKIP_DIRS`, `codebaseScan SKIP_DIRS`, `workingTree SKIPPED_DIRECTORIES`, the governance-audit, coding-dispatch and builderforcellm-rag lists; the `SYMBOL_INDEX_SKIP_DIRS` / `KNOWLEDGE_SKIP_DIRS` aliases |
 | Tool caps | `tool-output-policy caps.ts`: `LIST_MAX_FILES` 5,000, `LIST_RETURN_MAX` 400, `READ_MAX_BYTES` 2 MiB, `SEARCH_MAX_MATCHES` 100 | the container receives them through `gen-container-shared.mjs` | the per-host constants |
 | Path normaliser | agent-tools `toPosixPath(p)` (`glob.ts`, beside `normalizeScopeDir`) and `toPosixRel(root, abs)` (`node-path.ts`) | — | named copies with identical semantics (`relPosix`, code-index `relativePath`, sandbox `toPosix`, …); `normalizeRepoPath` keeps its own `..` resolution |
 | Stat manifest | memory `knowledge/statManifest` | any behaviour only the agent-tools copy has | agent-tools `knowledge/statManifest.ts` |
 | Exact search shim | agent-tools `node-text-search` | — | VS Code `workspace/workspaceSearch.ts` re-export; importers use the package directly |
 | Coding provider | agent-tools `workspace.ts` (`WorkspaceFs`, `createRepoCapabilities`, error codes; neutral) + `node-workspace.ts` (`nodeWorkspaceFs`: the walker from `localCapabilities.walkFiles`, containment, ripgrep) | the VS Code bodies are the base (most complete); `unbounded`; EOL conformance on write | the list/read/search/write/edit/delete bodies in `localCapabilities.ts`, `node-capability-provider.ts`, `sandbox-capability-provider.ts`, `workspace-mcp/workspaceFiles.ts`, `ideWorkspaceCoding.ts`, `cloudProvider.ts` |
-| Line scanner | agent-tools `text-scan.ts` (neutral; extracted from `node-text-search walkSearch`: smart case, regex or literal, binary skip, byte cap) | — | `searchIdeWorkspace` substring scan, `ide/searchWorkspace.ts` matcher, canvas `searchFileLines` |
+| Line scanner | `code/scan` `text-scan.ts` (neutral; extracted from `node-text-search walkSearch`: smart case, regex or literal, binary skip, byte cap) | — | `searchIdeWorkspace` substring scan, `ide/searchWorkspace.ts` matcher, canvas `searchFileLines` |
 | String edit | agent-tools `edit.ts` `applyStringEdit` | BOM tolerance from the native `edit` | the native-file-tools matcher (`:288-311`), frontend `applySearchReplace` |
 | Container glob | agent-tools `glob.ts`, generated into the container | — | the hand mirrors in `workspaceAgent.mjs:327-420` |
 | Repo map | repo-map `renderRepoMap` via `repoMapPort` | — | agent-tools `symbolRepoMap.ts` (`symbolIndexSemantic`) |
@@ -289,6 +289,7 @@ agent-runtime's native `read` and `edit` (`native-file-tools.ts`) run on the sha
    - code-index's orchestrator moves to agent-tools `node-code-index`.
    - Rename the package to `@seanhogg/builderforce-code`, retarget every importer and tsconfig `paths`, and delete the `repo-map` package.
    - Then a review (Opus), a verify and a commit.
+   - **Layout as built:** `/parse` (symbols, symbolRelations, callShape, codeMask, testPaths, escapeRegex), `/parse/node` (tree-sitter), `/graph` (all of repo-map), `/edit` (edit, editBalance, exportRemoval, importRewrite), `/walk` (glob, skipDirs), `/scan` (text-scan), `/chunk`. `/scan` owns the read-side port (`ScanFs`, `ScanResult`, `FileErrorCode`) that agent-tools' `WorkspaceFs`, `RepoSearchResult` and `WorkspaceErrorCode` now alias. Two tests that need an agent-tools fixture (`text-scan.test.ts` uses `memoryWorkspaceFs`; `symbolRelations.test.ts` uses `codeParser`; `exportRemoval.test.ts` runs `node-export-remover`) stay in agent-tools and import `code` by package name.
 
 #### 2.5.8 Done-checks
 
@@ -299,7 +300,7 @@ agent-runtime's native `read` and `edit` (`native-file-tools.ts`) run on the sha
   - agent-runtime `ast-parser`/`code-map`, agent-tools `symbolRepoMap`, agent-tools `knowledge/statManifest.ts`;
   - the VS Code `workspaceSearch.ts` shim;
   - hand glob mirrors in `workspaceAgent.mjs`.
-- **Zero hits after step 5:** `@builderforce/repo-map`, `@seanhogg/builderforce-code-index`, and agent-tools copies of any file moved into `packages/code`.
+- **Zero hits after step 5:** the repo-map and code-index package names, and agent-tools copies of any file moved into `packages/code`.
 - **Guards pass:** `check-source-package-graph.mjs` (no cycle, with `code` below agent-tools), and `worker-safety.test.ts` for every `code` subpath except `/parse/node`.
 - **Tests unchanged:** every moved test runs with byte-identical inputs and expectations. `cross-provider-smoke.test.ts` runs against every adapter and becomes the conformance suite (SHELL-G017).
 - **Box count, before → after:**
@@ -830,8 +831,8 @@ Paths are relative to `Builderforce.ai` unless marked I (`builderforce-inference
 | Shell job table | `api/container/sandboxJobs.mjs` `createJobTable` | `vscode localShellJobs.ts` (`MAX_JOBS = 32` copied), `bash-process-registry.ts` |
 | Command runner | `api/container/sandboxCore.mjs` `runShell` | `localShell.ts`, `bash-tools.exec-runtime.ts`, `workspaceShell.ts`, `verify/execRunner.ts` |
 | Output caps and timeouts | `packages/tool-output-policy/src/caps.ts` (`SHELL_CAPTURE_CHARS`) | `localShell.ts:31-33`, `workspaceShell.ts:43,46`, `native-file-tools.ts`, `localCapabilities.ts`, `sandboxCore.mjs:34`, `bash-tools.exec.ts:226` |
-| File walk and list | `agent-tools/src/glob.ts` plus one node walker | `node-capability-provider.ts:73`, `sandbox-capability-provider.ts:68`, `localCapabilities.ts:48`; `workspaceAgent.mjs:364` (hand-copied) |
-| String edit | `agent-tools/src/edit.ts` `applyStringEdit` | `native-file-tools.ts` edit |
+| File walk and list | `code/src/walk/glob.ts` plus one node walker | `node-capability-provider.ts:73`, `sandbox-capability-provider.ts:68`, `localCapabilities.ts:48`; `workspaceAgent.mjs:364` (hand-copied) |
+| String edit | `code/src/edit/edit.ts` `applyStringEdit` | `native-file-tools.ts` edit |
 | Tool-name tables | `agent-tools/src/toolAliases.ts` | agent-runtime `tool-policy.ts`, `coding-tools.policy.ts`, `tool-mutation.ts`, `sandbox/constants.ts`, `tool-retry.ts`, `tool-display.json`; `brain-embedded/src/localWorkspaceTools.ts`; api `writeAheadAllowlist.ts`; `agent-tools` `tool-mutation.ts` and `tool-side-effect.ts` |
 | Command policy and approvals | `agent-runtime/src/infra/exec-approvals*.ts`, ported to `agent-tools` | none (that is the gap) |
 
@@ -874,9 +875,9 @@ Paths are relative to `Builderforce.ai` unless marked I (`builderforce-inference
 | SHELL-G008 | Closed under the native compatibility decision in §6.6. Shared code handles file ranges, command policy, process groups, job storage, polling and structured failures | `converged-coding-tools.ts`, `native-file-tools.ts`, `bash-tools.exec.ts` |
 | SHELL-G009 | Closed. The shared policy refuses direct system maintenance commands. VS Code and the browser use existing approval UI for direct destructive Git commands. The runtime uses the shared approval decision with its host-specific rules | `workspaceCommandPolicy.ts`, `nativeRunTool.ts`, `canvasBuildCommandAction.ts` |
 | SHELL-G010 | Closed. VS Code, on-prem and the sandbox use the shared provider, walker and cap | `packages/agent-tools/src/workspace.ts`, `workspaceList.ts` |
-| SHELL-G011 | Closed. The container consumes generated glob and pruning rules | `api/container/workspaceGlob.mjs`, `packages/agent-tools/src/glob.ts` |
+| SHELL-G011 | Closed. The container consumes generated glob and pruning rules | `api/container/workspaceGlob.mjs`, `packages/code/src/walk/glob.ts` |
 | SHELL-G012 | Closed. Editor, container, browser and native process sessions share the job registry. Native PTY sessions retain their compatibility IDs and expiry policy | `packages/tool-output-policy/src/caps.ts`, `bash-process-registry.ts` |
-| SHELL-G013 | Closed. Native edit uses the shared string matcher | `native-file-tools.ts`, `packages/agent-tools/src/edit.ts` |
+| SHELL-G013 | Closed. Native edit uses the shared string matcher | `native-file-tools.ts`, `packages/code/src/edit/edit.ts` |
 | SHELL-G014 | Closed. Native groups, sandbox defaults, alias resolution, retry policy, workspace selection and failover reads use the shared workspace tool names | `packages/agent-tools/src/toolAliases.ts` |
 | SHELL-G015 | Closed. Shared shell failures and native compatibility errors use `{ok:false, error, code}` for validation, denial, timeout, exit, cancellation and missing jobs | `packages/agent-tools/src/shell-job-types.ts`, `bash-tools.exec.ts`, `bash-tools.process.ts` |
 | SHELL-G016 | Canvas registers start, poll and stop over the shared command tools. Canvas tests verify tree cancellation for running and exited jobs. WebContainers 2026.11.30 core, browser and .NET packages are published. The browser archive matches the registry integrity and contains tree cancellation. Verify that the released Canvas frontend uses 2026.11.30 | `canvasBuildCommandAction.ts`, `workspaceShell.test.ts`, W `packages/browser/src/node/processHost.ts` |

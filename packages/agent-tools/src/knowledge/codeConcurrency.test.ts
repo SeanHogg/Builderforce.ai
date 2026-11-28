@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { concurrencyBadge, concurrencyOf } from './codeConcurrency.js';
 import { importSpecifiers } from './codePatterns.js';
-import { maskSource } from './codeMask.js';
+import { maskSource } from '@seanhogg/builderforce-code/parse';
 
 const of = (text: string): string[] => {
     const { code, bare } = maskSource(text, 'js');

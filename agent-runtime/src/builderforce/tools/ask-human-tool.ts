@@ -13,19 +13,15 @@
 
 import type { AgentTool, AgentToolResult } from "../model/agent-types.js";
 import { Type } from "@sinclair/typebox";
+import { optionalStringEnum } from "../../agents/schema/typebox.js";
 import { jsonResult } from "../../agents/tools/common.js";
 import { requestHumanInput, type RequestKind } from "../../infra/approval-gate.js";
 
 const AskHumanSchema = Type.Object({
-  kind: Type.Optional(
-    Type.Union(
-      [Type.Literal("approval"), Type.Literal("question"), Type.Literal("feedback")],
-      {
-        description:
-          "What you need from the human. 'approval' = approve/reject a high-risk action before you run it; 'question' = you are blocked and need a free-text answer to proceed; 'feedback' = you want a human to review your work and comment. Defaults to 'question'.",
-      },
-    ),
-  ),
+  kind: optionalStringEnum(["approval", "question", "feedback"] as const, {
+    description:
+      "What you need from the human. 'approval' = approve/reject a high-risk action before you run it; 'question' = you are blocked and need a free-text answer to proceed; 'feedback' = you want a human to review your work and comment. Defaults to 'question'.",
+  }),
   actionType: Type.String({
     description:
       "Short machine-readable label for what this is about (e.g. 'git.push', 'delete.files', 'clarify.requirements', 'review.plan'). Used for grouping/auto-rules.",

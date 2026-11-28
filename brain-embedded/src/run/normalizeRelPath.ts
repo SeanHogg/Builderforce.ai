@@ -1,4 +1,4 @@
-import { toPosixPath } from '@builderforce/agent-tools';
+import { toPosixPath } from '@seanhogg/builderforce-code/walk';
 
 /**
  * A model- or user-supplied repo path as one comparable key: trimmed, forward slashes (the platform's one

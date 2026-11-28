@@ -127,7 +127,7 @@ describe('lens effects on the drawn set and its tones', () => {
             <div style={{ height: 600 }}><KnowledgeGraphView source={fixtureSource([graph])} /></div>
         </StageFactoryContext.Provider>,
     );
-    await waitFor(() => expect(document.querySelector('[data-testid="kg-panels-button"]')).toBeTruthy(), MOUNT_WAIT);
+    await waitFor(() => expect(document.querySelector('[data-testid="kg-drawer"]')).toBeTruthy(), MOUNT_WAIT);
     openDetails(deps);
     expect(aside()).toBeTruthy();
     const expected: Partial<Record<LensId, string[]>> = {

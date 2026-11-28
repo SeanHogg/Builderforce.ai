@@ -20,7 +20,7 @@
  */
 import { Hono, type Context } from 'hono';
 import { eq } from 'drizzle-orm';
-import { authMiddleware, isManager, requireRole } from '../middleware/authMiddleware';
+import { authMiddleware, isManager, requestActor, requireRole } from '../middleware/authMiddleware';
 import { TenantRole } from '../../domain/shared/types';
 import { projects, tasks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -38,10 +38,11 @@ import { BUILTIN_ROLES } from '../../application/kanban/roleCatalog';
 import { loadAssignableWorkforce, assignableWorkforceCacheKey } from '../../application/kanban/assignableWorkforce';
 import { loadAssigneeProfiles, assigneeProfilesCacheKey } from '../../application/kanban/assigneeProfiles';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
-import { recordActivity, cloudAgentActor, resolveHumanActor } from '../../application/activity/activityLog';
+import { recordActivity, cloudAgentActor, hostAgentActor, resolveHumanActor } from '../../application/activity/activityLog';
 import { coordinateTicket } from '../../application/manager/coordinateTicket';
 import { onReviewerVerdict } from '../../application/kanban/onReviewerVerdict';
 import { coordinationGate } from '../../application/kanban/coordinationGate';
+import { recordExplicitTicketHandoff } from '../../application/kanban/recordTicketHandoff';
 import { buildRuntimeService } from '../../buildRuntimeService';
 import { bulkCreateScope } from '../../application/task/TaskService';
 import { runInRequestScope } from '../../application/shared/requestScope';
@@ -58,6 +59,10 @@ import { parseBody, z } from './requestBody';
 const DISCIPLINE = z.enum(['engineering', 'product', 'design', 'qa', 'devops', 'data', 'security', 'other']);
 const RESPONSIBILITY = z.enum(['owner', 'reviewer', 'contributor']);
 const TEMPLATE_VISIBILITY = z.enum(['private', 'tenant', 'public']);
+const HandoffBody = z.object({
+  fromLane: z.string().trim().min(1).max(64),
+  toLane: z.string().trim().min(1).max(64),
+});
 
 /** `JobRoleWrite` — create refuses a blank name; update ignores one. */
 const JobRoleBody = z.object({
@@ -484,6 +489,24 @@ export function createKanbanRoutes(db: Db, createChild?: CreateChildTaskPort): H
       });
       return c.json({ audit });
     } catch (e) { return c.json({ error: (e as Error).message }, 400); }
+  });
+
+  router.post('/tasks/:taskId/handoff', async (c) => {
+    const taskId = Number(c.req.param('taskId'));
+    if (!Number.isSafeInteger(taskId) || taskId <= 0) return c.json({ error: 'invalid task id' }, 400);
+    const admission = await coordinationVerdict(c);
+    if (!admission.ok) return c.json({ error: admission.error, remedy: admission.remedy }, admission.status);
+    const tenantId = c.get('tenantId') as number;
+    const segmentId = c.get('segmentId');
+    const body = await parseBody(c, HandoffBody);
+    const identity = requestActor(c);
+    const actor = identity.actorAgentRef
+      ? cloudAgentActor(identity.actorAgentRef, identity.actorAgentRef)
+      : identity.actorAgentHostId != null
+        ? hostAgentActor(identity.actorAgentHostId, String(identity.actorAgentHostId))
+        : await resolveHumanActor(env(c), db, tenantId, identity.actorUserId ?? '');
+    const result = await recordExplicitTicketHandoff(env(c), db, { ...body, tenantId, taskId, actor, ...(segmentId ? { segmentId } : {}) });
+    return result.ok ? c.json(result, 201) : c.json({ error: result.error }, result.status);
   });
 
   // ── Participation manifest & Accountability Report ───────────────────────────

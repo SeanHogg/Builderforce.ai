@@ -6,7 +6,7 @@
  * Only replacements are checked: a whole-file `write_file` carries no `before`, and a whole file's absolute balance
  * says nothing the lexer can be trusted with, so it is never flagged here.
  */
-import { bracketDelta, changesBalance, describeBracketDelta, editedFilesOf } from '@builderforce/agent-tools';
+import { bracketDelta, changesBalance, describeBracketDelta, editedFilesOf } from '@seanhogg/builderforce-code/edit';
 import { callEvidence, finding } from '../findingParts';
 import type { RunFinding, RunView } from '../types';
 

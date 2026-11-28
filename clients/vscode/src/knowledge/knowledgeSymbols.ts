@@ -20,7 +20,7 @@
 
 import { open, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { extractSymbolRelations, extractSymbols, isSymbolIndexable, MAX_CALL_SITES_PER_EDGE, type CodeSymbol, type SymbolRelation } from "@builderforce/agent-tools";
+import { extractSymbolRelations, extractSymbols, isSymbolIndexable, MAX_CALL_SITES_PER_EDGE, type CodeSymbol, type SymbolRelation } from "@seanhogg/builderforce-code/parse";
 import {
   aliasCandidates, isAliasSpecifier, isCodePath, ModuleAliasCache, moduleFileCandidates, NO_MODULE_ALIASES, PACKAGE_MODULE_DIR, resolveImportPath,
   sourcePathOf, type AliasConfigPorts, type ModuleAliases,

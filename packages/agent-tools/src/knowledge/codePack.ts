@@ -25,12 +25,11 @@ import {
     type PartitionRegistry,
 } from '@seanhogg/builderforce-memory/knowledge';
 import { CONTENT_HASH_FIELD, hashText, type SourceDocument } from '@seanhogg/builderforce-memory/ingest';
-import { extractSymbols, symbolLanguageOf, type CodeSymbol, type SymbolLanguage } from '../symbols.js';
+import { extractSymbols, symbolLanguageOf, type CodeSymbol, type SymbolLanguage, codeLanguageOf, isShellPath } from '@seanhogg/builderforce-code/parse';
 import { contentBadges } from './codeFileBadges.js';
 import { CODE_FINDING_RULES } from './codeFindings.js';
 import { fileRollup } from './codeRollup.js';
 import type { ModuleResolution } from './moduleAliases.js';
-import { codeLanguageOf, isShellPath } from './codeMask.js';
 import { CODE_BADGES, CODE_PACK_ID, codeFileNode } from './codeNodes.js';
 import { baseOf } from './systemPaths.js';
 import { descriptorKindOf } from './deploy/deployModel.js';

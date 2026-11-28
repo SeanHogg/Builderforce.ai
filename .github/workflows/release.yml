@@ -911,6 +911,7 @@ jobs:
           # packages (@seanhogg/builderforce-memory/working) resolve from ITS node_modules.
           # Likewise packages/agent-run (its imports of @seanhogg/builderforce-memory/handoff).
           pnpm --dir ../packages/agent-tools install --frozen-lockfile
+          pnpm --dir ../packages/code install --frozen-lockfile
           pnpm --dir ../packages/agent-run install --frozen-lockfile
           pnpm --dir ../packages/builderforce-mcp install --frozen-lockfile
           ${{ matrix.run }}
@@ -928,7 +929,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [agent-run, agent-loop, agent-tools, run-guards, run-delta]
+        package: [agent-run, agent-loop, agent-tools, code, run-guards, run-delta]
     defaults:
       run:
         working-directory: packages/${{ matrix.package }}
@@ -960,6 +961,7 @@ jobs:
       - name: Install the source-linked siblings' dependencies
         run: |
           pnpm --dir ../agent-tools install --frozen-lockfile
+          pnpm --dir ../code install --frozen-lockfile
           pnpm --dir ../agent-run install --frozen-lockfile
 
       - run: pnpm run test
@@ -1100,6 +1102,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm --dir ../packages/agent-tools install --frozen-lockfile
+          pnpm --dir ../packages/code install --frozen-lockfile
           pnpm --dir ../packages/agent-run install --frozen-lockfile
           pnpm --dir ../packages/builderforce-mcp install --frozen-lockfile
           npm run db:migrate

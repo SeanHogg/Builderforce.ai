@@ -15,6 +15,7 @@ import type { LensDef } from '../lenses';
 import { cssVar } from '../scene/themeColors';
 import type { LensId, ViewMode } from '../types';
 import { CameraBar } from './CameraBar';
+import { HeightPicker } from './HeightPicker';
 import { QuestionBar } from './QuestionBar';
 import type { QuestionId } from './questions';
 import type { CameraDef } from './registry';
@@ -89,6 +90,7 @@ export function SceneOverlay(p: SceneOverlayProps) {
                 style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 10px', minWidth: 0, pointerEvents: 'auto', borderBottom: `1px solid ${cssVar('border')}`, background: cssVar('panel') }}
             >
                 <CameraBar labels={labels} cameras={p.cameras} mode={p.mode} onMode={p.onMode} flat={p.flat} onFlat={p.onFlat} />
+                <HeightPicker labels={labels} mode={p.mode} flat={p.flat ?? false} />
                 <span aria-hidden="true" style={{ flex: 1 }} />
                 <QuestionBar
                     labels={labels} stations={p.stations} question={p.question} onQuestion={p.onQuestion} lenses={p.lenses} lens={p.lens} onLens={p.onLens}

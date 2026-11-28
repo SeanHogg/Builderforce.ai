@@ -10,13 +10,11 @@
 import * as vscode from "vscode";
 import { factKeyOf, type Finding, type KnowledgeGraph, type NodeRef } from "@seanhogg/builderforce-memory/knowledge";
 import { factRightsCache, humanFactBatch, proposeDomainLayout, readSystems, type FactRightsCache } from "@builderforce/agent-tools/knowledge";
-import { knowledgeBaseline } from "./knowledgeBaseline";
 import { openWorkspace } from "../workspace/openWorkspace";
 import { SELECTED_TENANT_KEY } from "../project/projectState";
 import { getHostKnowledgeIndex } from "./index/hostKnowledgeIndex";
 import {
   KNOWLEDGE_EVENT, KNOWLEDGE_SOURCES, type KnowledgeCall, type KnowledgeEvent, type KnowledgeFixResult, type KnowledgeFocusFrame, type KnowledgeScopeRow,
-  type KnowledgeTargetRow,
 } from "./knowledgeProtocol";
 import { KnowledgeFixSession } from "./knowledgeFixSession";
 import { createLoadTrace, type TracedCall, type TraceFields } from "./knowledgeLoadTrace";
@@ -27,10 +25,12 @@ import { rootHistory } from "./knowledgeHistory";
 import { pinpointRoot } from "./knowledgePinpointHost";
 import { retryRootSync, rootRunTraces, rootSyncStatus } from "./knowledgeSync";
 import { KnowledgeSourceWatcher } from "./knowledgeSourceWatcher";
+import { BridgeTraces } from "./knowledgeBridgeTraces";
 import { rootSymbols, SymbolsGate } from "./knowledgeSymbols";
 import { openSource, readSource, readSourceAt } from "./sourcePort";
 import { tryRequestOf } from "./knowledgeTryRequestHost";
-import { reviewedRoots, rootById, rootForPath, type KnowledgeRoot } from "./knowledgeRoots";
+import { rootById, type KnowledgeRoot } from "./knowledgeRoots";
+import { baselineOf, isGraph, scopeRows, targetRows, workspaceRoots } from "./knowledgeScopeRows";
 import { KnowledgeReviewSessions } from "./knowledgeReviewSessions";
 import { excludeFromReview } from "./knowledgeExclude";
 import { rootIgnoreFile } from "./knowledgeFs";
@@ -42,9 +42,12 @@ import { LastBuiltCounts } from "./lastBuiltCounts";
 import { visualizerSessions } from "./visualizerSession";
 import { onIndexLevel, preemptBackground, requestL3, withdrawL3Request } from "./indexLevels";
 import { notReviewedHere } from "./knowledgeNotHere";
-import { assertWritable, packRootGraph, packScopeRows, readOnlyPack } from "./packs/packRoots";
+import { assertWritable, packRootGraph, readOnlyPack } from "./packs/packRoots";
 import { linkedKnowledgeClient, linkedProject, loadGraph, log, openRoot, rootKnowledgeFiles, workspaceFolders, type GraphQuery } from "./knowledgeService";
 import { getRun, listRuns } from "./review/reviewRuns";
+import { DEFAULT_KEEP, isKeep } from "./review/reviewSchedule";
+import { onUnattendedRun } from "./review/reviewRunBroadcast";
+import { activeReviewSchedule } from "./review/reviewScheduleHost";
 import { createAgentRuns, type AgentRuns } from "./agentRuns";
 import { beginRootLoad } from "./rootLoads";
 import { localBrainApplication } from "../localFirst/localFirstStore";
@@ -52,9 +55,6 @@ import { messageOf } from "../shared/messageOf";
 
 /** Search hits the view shows at most. */
 const SEARCH_HITS = 20;
-
-const isGraph = (answer: unknown): answer is KnowledgeGraph =>
-  !!answer && typeof answer === "object" && Array.isArray((answer as KnowledgeGraph).nodes) && Array.isArray((answer as KnowledgeGraph).edges);
 
 /** A graph's counts for the trace: what was read, never the graph itself. */
 const graphFields = (g: KnowledgeGraph): TraceFields => ({
@@ -75,9 +75,13 @@ export interface KnowledgeBridgeHost {
 
 export class KnowledgeBridge implements vscode.Disposable {
   private readonly reviews: KnowledgeReviewSessions;
+  /** Stops listening for the run records of reviews the schedule runs. */
+  private readonly stopUnattended: () => void;
   private readonly live = new Map<string, () => void>();
   /** Watches the data-source files of every root whose sync status the view read; posts a `knowledge.sources` frame on a change. */
   private readonly sources = new KnowledgeSourceWatcher((rootId) => this.host.post({ type: KNOWLEDGE_SOURCES, rootId }));
+  /** The Traces row's Turn on / Stop: the extension's one trace recording, listened to (never owned) by this panel. */
+  private readonly traces = new BridgeTraces((rootId) => this.host.post({ type: KNOWLEDGE_SOURCES, rootId }));
   /** One symbols read per root at a time; an identical request shares the answer on its way. */
   private readonly symbolsGate = new SymbolsGate();
   /** The root the view last loaded — whose facts a fact action is about. */
@@ -116,6 +120,8 @@ export class KnowledgeBridge implements vscode.Disposable {
   constructor(private readonly host: KnowledgeBridgeHost) {
     this.seen = new KnowledgeLastSeenHost(host.ctx.globalStorageUri.fsPath, () => this.lastSeenKey());
     this.reviews = new KnowledgeReviewSessions(host.ctx.secrets, (e) => this.event(e), `BuilderForce for VS Code ${host.ctx.extension.packageJSON.version as string}`);
+    // A review the schedule runs has no webview of its own: its run records reach this panel here, so its Reviews tab and chip follow it.
+    this.stopUnattended = onUnattendedRun((run) => this.event({ stream: "unattended", type: "run", run }));
   }
 
   private event(event: KnowledgeEvent): void {
@@ -131,7 +137,7 @@ export class KnowledgeBridge implements vscode.Disposable {
   async handle(call: KnowledgeCall): Promise<unknown> {
     assertWritable(call, this.lastRoot);
     switch (call.op) {
-      case "scopes": return this.trace.run("scopes", undefined, async () => (this.lastScopes = await this.scopes()), (rows) => ({ count: rows.length }));
+      case "scopes": return this.trace.run("scopes", undefined, async () => (this.lastScopes = await scopeRows(this.host.ctx.workspaceState, this.secrets)), (rows) => ({ count: rows.length }));
       case "lastSeen": return this.trace.run("lastSeen", undefined, async (traced) => {
         const seen = await this.seen.read((f) => traced.set(f));
         // The snapshot is the last graph built for its root: the sync status counts from it until a fresher one is built.
@@ -140,7 +146,7 @@ export class KnowledgeBridge implements vscode.Disposable {
       }, (seen) => graphFields(seen.graph));
       case "load": return this.trace.run("load", call.rootId, (traced) => this.load(call, traced), (answer) => (isGraph(answer) ? graphFields(answer) : {}));
       case "loadTrace": return { ...this.trace.snapshot(), log: await this.seen.logTail() };
-      case "targets": return this.targets();
+      case "targets": return targetRows();
       case "plan": this.reviews.planOver(call.req, call.stream); return null;
       case "run": return { started: this.reviews.start(call.reviewId) };
       case "stop": this.reviews.stop(call.reviewId); return null;
@@ -175,7 +181,7 @@ export class KnowledgeBridge implements vscode.Disposable {
       case "remember": return this.remember(call.rootId, call.ref, call.content);
       case "factActions": return { canDelete: await this.canDelete(call.ref) };
       case "deleteFact": return this.deleteFact(call.ref);
-      case "baseline": return this.trace.run("baseline", call.rootId, () => this.baseline(call.rootId), (b) => graphFields(b.graph as KnowledgeGraph));
+      case "baseline": return this.trace.run("baseline", call.rootId, () => baselineOf(this.secrets, call.rootId), (b) => graphFields(b.graph as KnowledgeGraph));
       case "compose": await openWorkspace(this.host.ctx, { kind: "seed", text: call.text, ...(call.send ? { send: true } : {}) }); return null;
       case "takeFocus": { const focus = pendingFocus; pendingFocus = null; return focus; }
       case "pinpoint": return pinpointRoot(this.secrets, this.rootOf(call.rootId), call.image);
@@ -184,9 +190,11 @@ export class KnowledgeBridge implements vscode.Disposable {
         const root = this.rootOf(call.rootId);
         // The first status read of a root starts watching its sources (idempotent); a root that does not resolve threw above and watches nothing.
         this.sources.attach(call.rootId, root.rootPath);
-        return rootSyncStatus(this.secrets, root, { lastBuilt: () => this.built.get(call.rootId) });
+        return this.traces.withState(call.rootId, await rootSyncStatus(this.secrets, root, { lastBuilt: () => this.built.get(call.rootId) }));
       });
       case "runTraces": return this.trace.run("runTraces", call.rootId, async () => rootRunTraces(this.rootOf(call.rootId)));
+      case "recordTraces": return this.trace.run("recordTraces", call.rootId, async () => this.traces.record(call.rootId, this.rootOf(call.rootId).rootPath));
+      case "stopRecording": this.rootOf(call.rootId); this.traces.stop(call.rootId); return null;
       case "retrySync": await retryRootSync(this.secrets, this.rootOf(call.rootId)); return null;
       case "applyFix": return this.applyFix(call.rootId, call.finding);
       case "runFixCheck": return this.fixes.check(call.rootId, this.rootOf(call.rootId).rootPath, call.check, call.finding);
@@ -202,8 +210,17 @@ export class KnowledgeBridge implements vscode.Disposable {
         const root = call.rootId ? rootById(call.rootId, workspaceFolders())?.rootPath : undefined;
         return report && root ? { ...report, root } : report;
       }
-      case "runRecord": return getRun(this.workspaceRoots().map(rootKnowledgeFiles), call.runId);
+      case "runRecord": return getRun(workspaceRoots().map(rootKnowledgeFiles), call.runId);
       case "stopRun": this.reviews.stopRun(call.runId); return null;
+      case "getSchedule": return activeReviewSchedule()?.status(call.rootId) ?? { keep: DEFAULT_KEEP };
+      case "setSchedule": {
+        const schedule = activeReviewSchedule();
+        if (!schedule) throw new Error(vscode.l10n.t("Scheduled reviews are not running in this window."));
+        this.rootOf(call.rootId);
+        if (!isKeep(call.keep)) throw new Error(vscode.l10n.t("Unknown review schedule."));
+        await schedule.set(call.rootId, call.keep);
+        return null;
+      }
       case "excludeFromReview": {
         const root = this.rootOf(call.rootId);
         const open = openRoot(this.secrets, root);
@@ -292,7 +309,7 @@ export class KnowledgeBridge implements vscode.Disposable {
   private async rememberLastSeen(rootId: string, graph: KnowledgeGraph): Promise<void> {
     try {
       await this.trace.run("rememberLastSeen", rootId, async (traced) => {
-        const scopes = this.lastScopes ?? await this.scopes();
+        const scopes = this.lastScopes ?? await scopeRows(this.host.ctx.workspaceState, this.secrets);
         // Serialised in slices that release the thread (`knowledgeLastSeen.ts`), so a huge graph never blocks the host for seconds.
         return this.seen.write(rootId, scopes, graph, (f) => traced.set(f));
       }, () => graphFields(graph));
@@ -332,41 +349,6 @@ export class KnowledgeBridge implements vscode.Disposable {
     return this.fixes.apply(rootId, this.rootOf(rootId).rootPath, finding);
   }
 
-  private async scopes(): Promise<KnowledgeScopeRow[]> {
-    const client = linkedKnowledgeClient(this.secrets);
-    // What this machine reviewed, linked or not. A root listed under its old id resolves to its current one (its snapshot migrated on read).
-    const here = (await Promise.all([...new Set(reviewedRoots(this.host.ctx.workspaceState)
-      .map((listed) => rootById(listed, workspaceFolders()))
-      .filter((root): root is NonNullable<typeof root> => !!root)
-      .map((root) => root.rootId))].map(async (rootId) => {
-      const root = rootById(rootId, workspaceFolders());
-      return root ? (await openRoot(this.secrets, root).store.scopes()).filter((s) => s.rootId === rootId) : [];
-    }))).flat();
-    // Linked: the project's other roots (teammates', packs) are listed beside them; unreachable adds nothing.
-    const there = client ? await client.scopes().catch(() => []) : [];
-    const rows = [...here, ...there.filter((s) => !here.some((h) => h.rootId === s.rootId))];
-    // A root no folder here holds has no local tree: it is the server's graph, shown read-only (the pack-row seam).
-    const listed = rows.map((r) => ({
-      rootId: r.rootId, title: r.title, packs: r.packs, ...(r.lastReviewedAt ? { lastReviewedAt: r.lastReviewedAt } : {}),
-      ...(rootById(r.rootId, workspaceFolders()) ? {} : { readOnly: true as const, serverOnly: true as const }),
-    }));
-    return [...listed, ...packScopeRows()];
-  }
-
-  /** The root of each open workspace folder: where the run records of this window live. */
-  private workspaceRoots(): KnowledgeRoot[] {
-    const folders = workspaceFolders();
-    return folders.flatMap((f) => rootForPath(f.path, folders) ?? []);
-  }
-
-  private targets(): KnowledgeTargetRow[] {
-    const folders = workspaceFolders();
-    return folders.flatMap((f) => {
-      const root = rootForPath(f.path, folders);
-      return root ? [{ id: root.rootId, kind: "workspace" as const, title: root.title }] : [];
-    });
-  }
-
   private async remember(rootId: string, ref: string, content: string): Promise<null> {
     const root = rootById(rootId, workspaceFolders());
     // Local first: the fact lands in the local store and, when linked, is queued for the project.
@@ -398,30 +380,12 @@ export class KnowledgeBridge implements vscode.Disposable {
     return null;
   }
 
-  /**
-   * Compare's "before": the root's previous review on the platform, `comparable` by memory's rules with the `reasons` it is
-   * not (PRD 41 §C9; the view shows them localized); none for a local root.
-   */
-  private async baseline(rootId: string): Promise<{ graph: unknown; comparable: boolean; reasons?: string[]; rev?: string } | null> {
-    const client = linkedKnowledgeClient(this.secrets);
-    if (!client) return null;
-    const scope = (await client.scopes()).find((s) => s.rootId === rootId);
-    if (!scope?.previousDigest) return null;
-    const graph = await client.graph(rootId, { at: scope.previousDigest });
-    // `previousMeasured`: what the platform stored for THAT review; the after side is what the shown graph's review recorded —
-    // this machine's local scope when the root is here, else the platform's latest (absent = unknown, never comparable).
-    const root = rootById(rootId, workspaceFolders());
-    const local = root ? (await openRoot(this.secrets, root).store.scopes()).find((s) => s.rootId === rootId) : undefined;
-    const after = local
-      ? { rootId, packs: local.packs, measured: local.measured, local: true }
-      : { rootId, packs: scope.packs, measured: scope.measured, local: false };
-    return isGraph(graph) ? knowledgeBaseline(graph, scope.previousMeasured, after, scope.previousCommitSha) : graph ? { graph, comparable: false } : null;
-  }
-
   dispose(): void {
+    this.stopUnattended();
     for (const stop of this.live.values()) stop();
     this.live.clear();
     this.sources.dispose();
+    this.traces.dispose();
     this.reviews.dispose();
     this.fixes.dispose();
   }

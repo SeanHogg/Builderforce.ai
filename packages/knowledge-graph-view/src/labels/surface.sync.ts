@@ -8,7 +8,8 @@ export interface SyncLabels {
     sync: Record<
         'skippedRow' | 'skippedRowNoSize' | 'skippedUnknown' | 'sourcesTitle' | 'excludedTitle' | 'excludedNote' | 'excludedNone' | 'excludedFolder'
         | 'deltaTitle' | 'deltaEmpty' | 'deltaSummary' | 'deltaPending' | 'deltaApplied' | 'deltaLoading'
-        | 'actionSetUpV8' | 'actionTurnOn' | 'actionGenerate' | 'setUpV8Request' | 'turnOnRequest' | 'tracesRunsOne' | 'tracesRunsOther' | 'tracesUnparsed' | 'resend' | 'resendNote'
+        | 'actionSetUpV8' | 'actionTurnOn' | 'actionRecordAgain' | 'actionTryAgain' | 'actionStop' | 'actionGenerate' | 'setUpV8Request' | 'tracesRunsOne' | 'tracesRunsOther' | 'tracesUnparsed'
+        | 'tracesRecording' | 'tracesNoTests' | 'tracesUnsupportedRunner' | 'tracesFailedToStart' | 'tracesDependenciesMissing' | 'tracesStopFailed' | 'tracesNoTraces' | 'tracesNoNewTraces' | 'tracesDesktopOnly' | 'resend' | 'resendNote'
         | 'replicaTitle' | 'replicaIdle' | 'replicaSending' | 'replicaWaiting' | 'replicaWhy429' | 'replicaWhyNetwork' | 'replicaWhyServer' | 'replicaFailedRow' | 'replicaLastSync' | 'replicaPack' | 'replicaParts' | 'replicaUnitB' | 'replicaUnitKB' | 'replicaUnitMB'
         | 'replicaPausedAuth' | 'replicaPausedUnreachable' | 'replicaPausedProject'
         | 'replicaReasonAuth' | 'replicaReasonBadRequest' | 'replicaReasonTooLarge' | 'replicaReasonRate' | 'replicaReasonServer' | 'replicaReasonNetwork' | 'replicaReasonOther',
@@ -41,14 +42,31 @@ export const SYNC_DEFAULTS: SyncLabels = {
         deltaLoading: 'Reading the commits…',
         actionSetUpV8: 'Set up v8',
         actionTurnOn: 'Turn on',
+        actionRecordAgain: 'Record again',
+        actionTryAgain: 'Try again',
+        actionStop: 'Stop',
         actionGenerate: 'Generate',
         setUpV8Request: 'Set up v8 coverage for the project: add a coverage script and config, run the tests with coverage on, and report the coverage files it writes.',
-        turnOnRequest: 'Turn on local runtime traces for this project so the BuilderForce map can read them: at each entry point and the functions it calls, append one JSON line per call to .builderforce/traces/RUN_ID.jsonl with the fields run, at, file (root-relative path), fn, line, args, ret (values as short strings). Keep it local, no hosted tracing service. Add .builderforce/traces/ to .gitignore, run the project once, and confirm the file was written.',
         /** The traces row: `{count}` recorded runs and when the newest started (`{when}`, a locale-formatted date); One/Other pick by the count. */
         tracesRunsOne: '{count} recorded run · latest {when}',
         tracesRunsOther: '{count} recorded runs · latest {when}',
         /** Trace files exist but no line could be read: `{count}` lines skipped. */
         tracesUnparsed: 'Trace files found, but no line could be read ({count} skipped)',
+        /** The traces row while the host runs the project's tests with the recorder on. */
+        tracesRecording: 'Recording… — running your tests',
+        tracesNoTests: 'No test script found to run',
+        tracesUnsupportedRunner: 'Jest projects are not supported yet',
+        tracesFailedToStart: 'The tests could not be started. Try again.',
+        /** The package's dependencies are not installed, so its test runner cannot be found. */
+        tracesDependenciesMissing: 'Install the project dependencies first',
+        /** Stop was pressed and the host could not end the run. */
+        tracesStopFailed: 'The recording could not be stopped. Try again.',
+        /** The tests ran and ended with `{code}` but wrote no trace. */
+        tracesNoTraces: 'Your tests ran but wrote no traces (exit code {code}). Check the "Record traces" terminal.',
+        /** A recording ended with `{code}` and wrote nothing newer than the traces already collected. */
+        tracesNoNewTraces: 'This recording wrote no new traces (exit code {code}). Check the "Record traces" terminal.',
+        /** A host that cannot run the tests (the browser). */
+        tracesDesktopOnly: 'Traces are recorded from the desktop app.',
         resend: 'Review again to retry skipped files',
         resendNote: 'Starts the whole review again for this folder. You confirm it first.',
         replicaTitle: 'Sending to the project',

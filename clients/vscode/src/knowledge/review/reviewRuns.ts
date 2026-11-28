@@ -12,7 +12,7 @@
  * Ports only (`post`, `replica`, the `KnowledgeFiles` the snapshots use): no `vscode` here.
  */
 
-import type { ReviewProgress, ReviewReport, ReviewRunOutcome, ReviewStep } from "@seanhogg/builderforce-memory/knowledge";
+import type { Finding, ReviewProgress, ReviewReport, ReviewRunOutcome, ReviewStep } from "@seanhogg/builderforce-memory/knowledge";
 import type { KnowledgeFiles, ReplicaState } from "@builderforce/agent-tools/knowledge";
 import type { KnowledgeRunSummary, KnowledgeStoredRun } from "../knowledgeProtocol";
 import { createRunRecorder, newRunId, onTheWireReport, runKindOf } from "./reviewRunRecorder";
@@ -49,7 +49,7 @@ export function onTheWire(run: KnowledgeStoredRun): KnowledgeStoredRun {
 export interface TrackRunArgs {
   /** The root id being reviewed. */
   rootId: string;
-  request: { force?: boolean; seed?: boolean };
+  request: { force?: boolean; seed?: boolean; history?: boolean };
   files: KnowledgeFiles;
   /** Aborting it stops the review; registered so {@link stopRunById} reaches the run. */
   abort?: AbortController;
@@ -60,6 +60,9 @@ export interface TrackRunArgs {
   poolDown?: () => string | undefined;
   /** A run record that could not be kept is reported, never a failed review. */
   onSaveError?(error: unknown): void;
+  /** The root's findings once a run is done (the recorder scores them once); a failure is reported here and the run is kept without a score. */
+  findings?: () => Promise<readonly Finding[] | undefined>;
+  onScoreError?(error: unknown): void;
   /** The event-loop sampler (default: node's monitorEventLoopDelay); a seam for tests. */
   lagSampler?: LagSampler;
   /** The clock the save timing reads (default: `Date.now`). */
@@ -70,8 +73,10 @@ export interface RunTracker {
   readonly id: string;
   progress(progress: ReviewProgress): void;
   step(step: ReviewStep): void;
-  /** Closes the run, keeps it, then posts it. Never rejects. */
+  /** Closes the run, keeps it, then posts it (no score yet: a `done` run is scored afterwards, see {@link scored}). Never rejects. */
   finish(outcome: ReviewRunOutcome, report?: ReviewReport): Promise<void>;
+  /** Settles when the finished run's score has been kept and posted (a second `run` event, same id); at once when there is none to read. Never rejects. */
+  scored(): Promise<void>;
 }
 
 export function trackRun(args: TrackRunArgs): RunTracker {
@@ -84,7 +89,7 @@ export function trackRun(args: TrackRunArgs): RunTracker {
     const hostLag = lag.read();
     return { ...run, ...(down ? { poolDown: down } : {}), ...(hostLag ? { hostLag } : {}), ...(saveMsMax !== undefined ? { saveMsMax } : {}) };
   };
-  const recorder = createRunRecorder({ id: newRunId(), root: args.rootId, kind: runKindOf(args.request), post: (run) => args.post(onTheWire(withPool(run))) });
+  const recorder = createRunRecorder({ id: newRunId(), root: args.rootId, kind: runKindOf(args.request), ...(args.request.history === false ? { history: false } : {}), post: (run) => args.post(onTheWire(withPool(run))) });
   const id = recorder.run.id;
   liveRuns.add(id);
   if (args.abort) runAborts.set(id, args.abort);
@@ -102,6 +107,20 @@ export function trackRun(args: TrackRunArgs): RunTracker {
   void keep(recorder.run);
   const refresh = setInterval(() => void keep({ ...recorder.run, updatedAt: Date.now() }), RUN_SAVE_INTERVAL_MS);
 
+  /** The finished run's score, read after it was posted: the record is kept and posted AGAIN (same id) with the score filled in. */
+  let scoring: Promise<void> = Promise.resolve();
+  const scoreLater = async (findingsOf: () => Promise<readonly Finding[] | undefined>): Promise<void> => {
+    try {
+      const findings = await findingsOf();
+      if (!findings) return;
+      const scored = recorder.score(findings);
+      await keep(scored);
+      recorder.flush();
+    } catch (error) {
+      args.onScoreError?.(error);
+    }
+  };
+
   return {
     id,
     progress: (p) => recorder.progress(p),
@@ -109,7 +128,8 @@ export function trackRun(args: TrackRunArgs): RunTracker {
     async finish(outcome, report) {
       clearInterval(refresh);
       try {
-        const replica = await args.replica().catch(() => undefined);
+        const replica = await args.replica().catch((error: unknown) => { args.onSaveError?.(error); return undefined; });
+        // Closed, kept and posted WITHOUT a score: reading the root's findings can take a while and must not hold "done" back.
         const run = recorder.close(outcome, report, replica);
         await keep(run, { prune: true });
       } finally {
@@ -118,7 +138,9 @@ export function trackRun(args: TrackRunArgs): RunTracker {
         runAborts.delete(id);
         recorder.flush();
       }
+      if (outcome === "done" && args.findings) scoring = scoreLater(args.findings);
     },
+    scored: () => scoring,
   };
 }
 

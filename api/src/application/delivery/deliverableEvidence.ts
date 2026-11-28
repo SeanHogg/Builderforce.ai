@@ -7,26 +7,46 @@
  */
 
 export type DeliverableEvidence = 'none' | 'docs_only' | 'implementation' | 'unknown';
+type PathKind = 'source' | 'test' | 'configuration' | 'migration' | 'documentation';
 
 const DOCUMENT_EXTENSIONS = new Set([
   '.md', '.mdx', '.rst', '.adoc', '.asciidoc', '.txt',
 ]);
 
-export function isDocumentationPath(path: string): boolean {
+function pathKind(path: string): PathKind | null {
   const normalized = path.trim().replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
-  if (!normalized) return false;
-  if (normalized.startsWith('docs/') || normalized.startsWith('specs/')) return true;
-  const file = normalized.slice(normalized.lastIndexOf('/') + 1);
+  if (!normalized) return null;
+  const parts = normalized.split('/');
+  const file = parts.at(-1)!;
   const dot = file.lastIndexOf('.');
-  return dot >= 0 && DOCUMENT_EXTENSIONS.has(file.slice(dot));
+  if (normalized.startsWith('docs/') || normalized.startsWith('specs/') || (dot >= 0 && DOCUMENT_EXTENSIONS.has(file.slice(dot)))) {
+    return 'documentation';
+  }
+  if (parts.includes('migrations') || parts.includes('transactional-migrations')) return 'migration';
+  if (parts.some((part) => ['test', 'tests', '__tests__', '__fixtures__'].includes(part))
+    || /\.(?:test|spec)\.[^.]+$/.test(file)) return 'test';
+  if (/\.(?:jsonc?|toml|ya?ml|ini)$/.test(file) || /(?:^|\.)config\.[^.]+$/.test(file)
+    || file === 'dockerfile' || file === '.gitignore' || file.endsWith('.lock')) return 'configuration';
+  return 'source';
+}
+
+export function isDocumentationPath(path: string): boolean {
+  return pathKind(path) === 'documentation';
+}
+
+export function summarizeDeliverablePaths(paths: Iterable<string>): {
+  kind: Exclude<DeliverableEvidence, 'unknown'>;
+  counts: Record<PathKind, number>;
+} {
+  const counts = { source: 0, test: 0, configuration: 0, migration: 0, documentation: 0 };
+  for (const path of paths) {
+    const category = pathKind(path);
+    if (category) counts[category]++;
+  }
+  const hasImplementation = counts.source + counts.test + counts.configuration + counts.migration > 0;
+  return { kind: hasImplementation ? 'implementation' : counts.documentation ? 'docs_only' : 'none', counts };
 }
 /** Empty means no recorded deliverable; any non-document path is implementation. */
 export function classifyDeliverablePaths(paths: Iterable<string>): Exclude<DeliverableEvidence, 'unknown'> {
-  let sawPath = false;
-  for (const path of paths) {
-    if (!path.trim()) continue;
-    sawPath = true;
-    if (!isDocumentationPath(path)) return 'implementation';
-  }
-  return sawPath ? 'docs_only' : 'none';
+  return summarizeDeliverablePaths(paths).kind;
 }

@@ -58,6 +58,7 @@ export const AREAS = [
   // Verify kernel package (matrix). CI typechecks only run-delta there.
   kernel('agent-run', { script: 'typecheck', advisory: true }),
   kernel('agent-tools', { script: 'typecheck', advisory: true }),
+  kernel('code', { script: 'typecheck', advisory: true }),
   kernel('run-delta', { script: 'typecheck' }),
   kernel('run-guards'), // no typecheck script and no local tsc: CI runs its tests only
   kernel('agent-loop'),

@@ -12,7 +12,7 @@
  * The run's own commits never label the run. Pure: git history is input data, `now` is an input.
  */
 
-import { codeLanguageOf, maskSource } from '@builderforce/agent-tools/code-mask';
+import { codeLanguageOf, maskSource } from '@seanhogg/builderforce-code/parse';
 import { LABEL_WINDOW_DAYS, type RunOutcomeLabel } from '../contract.js';
 import { blamedToRun, runCommitIndex, type FileChange, type HistoryCommit, type RunCommits } from './history.js';
 import { windowEnd, windowedLabel, within } from './window.js';

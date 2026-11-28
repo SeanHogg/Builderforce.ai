@@ -20,6 +20,7 @@ import { ReviewsPanelFooter } from './ReviewsPanelFooter';
 import { ReviewsPanelHeader } from './ReviewsPanelHeader';
 import { ReviewsTabs, tabId } from './ReviewsTabs';
 import { ReviewTab } from './ReviewTab';
+import { useChangedSinceReview } from '../useChangedSinceReview';
 import { stoppedLeft } from './ReviewStopped';
 import { RunsTab } from './RunsTab';
 import { ServerTab } from './ServerTab';
@@ -32,6 +33,7 @@ export function RunPanel(props: PanelProps) {
 
 function ReviewsPanelBody({ labels, source, runs, reviews, sync, history, rootId, rootTitle, diagnostics, lastReviewedAt, revision, onCompose, onResendSkipped, surface }: PanelProps & { runs: RunPanelData }) {
     const { read, review } = runs;
+    const changed = useChangedSinceReview(rootId);
     const state = review.state;
     const live = read.live;
     const port = source?.runs;
@@ -76,12 +78,16 @@ function ReviewsPanelBody({ labels, source, runs, reviews, sync, history, rootId
                     <ReviewTab
                         labels={labels} review={review} live={live} hostRunning={hostRunning} hostStoppingSince={hostStoppingSince} history={read.history.runs} queued={sync?.replica?.dirty}
                         root={rootTitle ?? rootId ?? ''} onDetails={(id) => { setTab('runs'); read.open(id); }} onOpenRun={(id) => { setTab('runs'); read.open(id); }}
+                        cards={{
+                            labels, source, rootId: rootId ?? null, runs: read.history.runs, sync, onOpenRun: (id) => { setTab('runs'); read.open(id); },
+                            changed,
+                        }}
                     />
                 )}
                 {tab === 'runs' && <RunsTab labels={labels} source={source} read={read} review={review} onDiagnose={() => setTab('diagnostics')} replica={sync?.replica} />}
                 {tab === 'server' && <ServerTab
                         labels={labels} sync={sync} revision={revision} onDiagnose={() => setTab('diagnostics')}
-                        more={{ source, history, lastReviewedAt, onCompose, onResend: onResendSkipped, onOpenPanel: (id) => surface.openPanel(id) }}
+                        more={{ source, rootId, history, lastReviewedAt, onCompose, onResend: onResendSkipped, onOpenPanel: (id) => surface.openPanel(id) }}
                     />}
                 {tab === 'diagnostics' && <DiagnosticsTab labels={labels} diagnostics={diagnostics} />}
             </div>

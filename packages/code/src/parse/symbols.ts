@@ -65,6 +65,13 @@ export interface CodeSymbol {
   callback?: true;
 }
 
+/** A definition with the line span of its whole body (what the chunker cuts on). */
+export interface DefinitionSpan extends CodeSymbol {
+  /** Undefined when only the fallback can identify the definition. */
+  startLine?: number;
+  endLine?: number;
+}
+
 /** Definitions returned per file — a generated or data file must not flood a map. */
 export const MAX_SYMBOLS_PER_FILE = 400;
 

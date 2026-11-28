@@ -43,7 +43,8 @@ export function CodePane({ labels, tree, source, say, onHide, note, narrow, line
                     <Pill on={!lineTab} aria-pressed={!lineTab} onClick={() => setShowLines(false)}>{t.paneCode}</Pill>
                     <Pill on={lineTab} aria-pressed={lineTab} onClick={() => setShowLines(true)}>{labels.surface.linesButton}</Pill>
                 </div> : <h2 style={{ ...TYPE.sectionHeading }}>{t.paneCode}</h2>}
-                {onHide && <PanelChevron action="dock-hide" open label={t.dockHide} onClick={onHide} style={{ marginInlineStart: 'auto' }} />}
+                <span data-code-same-place style={{ ...TYPE.meta, flex: '1 1 0', minWidth: 0, textAlign: 'end', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.samePlace}</span>
+                {onHide && <PanelChevron action="dock-hide" open label={t.dockHide} onClick={onHide} style={{ flex: 'none' }} />}
             </div>
             {lineTab ? (
                 <div style={{ padding: '0 12px 12px', minHeight: 0, flex: 1, overflow: 'auto' }}>{lines}</div>

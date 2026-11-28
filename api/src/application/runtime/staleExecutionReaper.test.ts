@@ -56,6 +56,7 @@ vi.mock('../../infrastructure/database/connection', async (importOriginal) => ({
 
 import { reapStaleExecutions } from './staleExecutionReaper';
 import { CLOUD_ORPHAN_REASON, CLOUD_LONG_LIVED_ORPHAN_REASON } from './orphanReasons';
+import { DROPPED_HANDOFF_REASON, HANDOFF_START_TIMEOUT_MS, withHandoffRecorded } from './handoffStartTimeout';
 
 const startMock = vi.fn();
 
@@ -71,6 +72,32 @@ function envWithRunner(ok = true) {
 }
 
 const STALE_TS = '2000-01-01T00:00:00.000Z'; // far past every deadline
+
+it('does not fail a handoff whose first tick arrives after the candidate read', async () => {
+  const handoffAt = new Date('2026-07-01T00:00:00.000Z');
+  script = newReaperFakeDbScript({
+    probe: () => ({
+      dropped_handoff: true, host_running: false, cloud_running: false,
+      queued: false, paused: false, park_age: false,
+    }),
+    handoffCandidates: [{
+      id: 48, status: 'running', updated_at: handoffAt,
+      payload: withHandoffRecorded('{"executor":"durable"}', handoffAt.toISOString()),
+    }],
+    onUpdate: (set, params, predicate) => {
+      expect(set.errorMessage).toBe(DROPPED_HANDOFF_REASON);
+      expect(params).toContain(48);
+      // Simulate Postgres rechecking the predicate against a row that just ticked.
+      expect(predicate).toMatch(/not like '%"firstTickAt":%'/i);
+      expect(predicate).toMatch(/coalesce\([^)]*updated_at/i);
+      return [];
+    },
+  });
+
+  const result = await reapStaleExecutions(envWithRunner(), handoffAt.getTime() + HANDOFF_START_TIMEOUT_MS + 1);
+  expect(script.calls).toContain('update');
+  expect(result.failedQueued).toBe(0);
+});
 
 beforeEach(() => {
   script = newScript();

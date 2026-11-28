@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyStringEdit } from "@builderforce/agent-tools";
+import { applyStringEdit } from "@seanhogg/builderforce-code/edit";
 
 describe("applyStringEdit — EOL-tolerant, EOL-preserving edit_file core", () => {
   it("matches an LF oldString against a CRLF file and PRESERVES the file's CRLF", () => {

@@ -6,7 +6,8 @@ export interface SceneLabels {
     /** The scenes draw only part of the links: `{shown}`, `{total}` (already formatted for the locale). */
     scene: Record<
         | 'edgesCapped' | 'stationsCapped' | 'layingOut' | 'errorTitle' | 'errorRetry' | 'errorBack' | 'view3d' | 'viewFlat' | 'flatToggle'
-        | 'legendRisk' | 'legendTests' | 'legendActivity' | 'legendOwner',
+        | 'legendRisk' | 'legendTests' | 'legendActivity' | 'legendOwner'
+        | 'heightGroup' | 'heightLabel' | 'heightLoc' | 'heightParts' | 'heightChanges' | 'heightLocSay' | 'heightPartsSay' | 'heightChangesSay',
         string
     >;
     /**
@@ -70,10 +71,19 @@ export const SCENE_DEFAULTS: SceneLabels = {
         viewFlat: 'Flat',
         flatToggle: 'Flat view',
         /** The Colour-by legend's short preset words (the design's mini segment); the overlay menu keeps the presets' full names. */
-        legendRisk: 'Risk',
+        legendRisk: 'Needs a look',
         legendTests: 'Tests',
-        legendActivity: 'Activity',
+        legendActivity: 'Changes',
         legendOwner: 'Owner',
+        /** The Map / 3D building-height picker (the design's `heightPick`): its accessible name, its visible caption, the three choices and what each says on hover. */
+        heightGroup: 'Building height',
+        heightLabel: 'Height',
+        heightLoc: 'Lines',
+        heightParts: 'Parts',
+        heightChanges: 'Changes',
+        heightLocSay: 'Height is lines of code',
+        heightPartsSay: 'Height is how many components, classes and functions it holds',
+        heightChangesSay: 'Height is changes in the last 90 days',
     },
     mind: {
         moreFoldersOne: '+{count} folder',

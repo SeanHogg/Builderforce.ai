@@ -48,7 +48,9 @@ describe('the level scene (Map and 3D draw ONE level at a time)', () => {
         expect(kids.filter((c) => c.role === 'app').map((c) => c.key).sort()).toEqual(['dir:api', 'dir:db', 'dir:web']);
         expect(kids.filter((c) => c.role === 'station').length).toBeGreaterThan(0);
         const p = place(oneSystem, model);
-        expect(p.level!.children.filter((c) => c.kind === 'component').length).toBe(3);
+        // 3 apps + the loose station(s) (a station is also a 'component'; an app whose path is its system's folds into its stations): the scene draws exactly the level's children.
+        expect(p.level!.children.length).toBe(kids.length);
+        expect(p.level!.children.filter((c) => c.kind === 'component').length).toBe(3 + kids.filter((c) => c.role === 'station').length);
     });
 
     it('a system frame draws its apps; an app frame draws its stations', () => {
@@ -120,5 +122,46 @@ describe('the level scene (Map and 3D draw ONE level at a time)', () => {
         expect(p.level).toMatchObject({ level: 'package', ref: api.id });
         expect(p.level!.children.length).toBeGreaterThan(0);
         expect(p.scale[model.stationSlot.get(api.id)!]).toBe(0);
+    });
+});
+
+describe('the building-height picker (the request\'s `height`: loc | parts | changes)', () => {
+    /** The two-system world with lines on the web files only; the backend carries the churn (surfaceFixture) and more files. */
+    const sized: KnowledgeGraph = {
+        ...twoSystems,
+        nodes: twoSystems.nodes.map((n) => (n.ref.includes('web/') && n.kind === 'file' ? { ...n, badges: { ...n.badges, lines: 4000 } } : n)) as KnowledgeGraph['nodes'],
+    };
+    const heights = (g: KnowledgeGraph, height?: PlacementReq['height']): Record<string, number> => {
+        const p = place(g, buildStageModel(g), height ? { height } : {});
+        return Object.fromEntries(p.level!.children.map((c) => [c.name, c.h]));
+    };
+    const taller = (h: Record<string, number>): string => (h.web! > h.backend! ? 'web' : 'backend');
+
+    it('Parts and Changes order the children differently from Lines', () => {
+        expect(taller(heights(sized, 'loc'))).toBe('web');
+        expect(taller(heights(sized, 'changes'))).toBe('backend');
+        expect(taller(heights(sized, 'parts'))).toBe('backend');
+    });
+
+    it('the biggest sibling is 3.5 units and a child with no reading keeps its complexity height', () => {
+        const loc = heights(sized, 'loc');
+        expect(loc.web).toBeCloseTo(0.4 + 3.1, 6);
+        expect(loc.backend).toBe(heightOf('system', undefined));   // no `lines` badge on the backend: the fallback
+        const changes = heights(sized, 'changes');
+        expect(changes.backend).toBeCloseTo(0.4 + 3.1, 6);
+        expect(changes.web).toBe(heightOf('system', undefined));   // no churn on the web files
+    });
+
+    it('no height in the request leaves the complexity heights, and the choice is part of the key', () => {
+        expect(Object.values(heights(sized)).every((h) => h === 0.45)).toBe(true);
+        const m = buildStageModel(sized);
+        const keys = [undefined, 'loc', 'parts', 'changes'].map((height) => place(sized, m, height ? { height: height as PlacementReq['height'] } : {}).cacheKey);
+        expect(new Set(keys).size).toBe(4);
+    });
+
+    it('Parts counts the symbols under a child', () => {
+        const symbols = Array.from({ length: 30 }, (_, i) => ({ ref: `src:sys::web/main.tsx#s${i}`, kind: 'symbol', label: `s${i}`, pack: 'code', importance: 0.1, origin: 'extracted' }) as KNode);
+        const withMany: KnowledgeGraph = { ...sized, nodes: [...sized.nodes, ...symbols] };
+        expect(taller(heights(withMany, 'parts'))).toBe('web');
     });
 });

@@ -18,8 +18,7 @@
  */
 
 import { compareStr, isSymbolEdgeKind, srcRef, type Extracted, type KEdge, type NodeRef } from '@seanhogg/builderforce-memory/knowledge';
-import { extractSymbols } from '../symbols.js';
-import { extractSymbolRelations, type SymbolRelation } from '../symbolRelations.js';
+import { extractSymbols, extractSymbolRelations, type SymbolRelation } from '@seanhogg/builderforce-code/parse';
 import { packageModulePath, resolveModuleAlias, type ModuleResolution } from './moduleAliases.js';
 import { sourcePathOf } from './rootId.js';
 

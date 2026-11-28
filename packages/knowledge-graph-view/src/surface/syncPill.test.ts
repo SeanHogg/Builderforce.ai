@@ -5,7 +5,7 @@ import type { StoredReviewRun, SyncStatus } from '../types';
 import type { ReviewState } from '../useReviewRun';
 import { counted } from './plural';
 import { liveRun, RUN_AT } from './run/runFixture';
-import { parityText, relativeTime, syncPill, type SyncPillInput } from './syncPill';
+import { clockTime, parityText, relativeTime, syncPill, type SyncPillInput } from './syncPill';
 
 const h = L.surface.header;
 const r = L.surface.run.review;
@@ -16,6 +16,20 @@ const pill = (over: Partial<SyncPillInput> = {}) => syncPill({ labels: L, review
 const run = (over: Partial<StoredReviewRun> = {}) => liveRun({ updatedAt: RUN_AT + 10_000, ...over });
 
 describe('syncPill: the chip', () => {
+    it('says Updating, not Reviewing, for a later review that is not a full re-review', () => {
+        const at = '2026-01-01T11:58:00Z';
+        expect(pill({ review: { status: 'running' }, run: run({ kind: 'review' }), lastReviewedAt: at }).text).toBe('Updating · 60%');
+        expect(pill({ review: { status: 'running' }, run: run({ kind: 're-review' }), lastReviewedAt: at }).text).toBe('Reviewing · 60%');
+    });
+
+    it('says how many files changed since the last review, and since when, ahead of the out-of-date reading', () => {
+        const at = '2026-01-01T11:58:00Z';
+        const p = pill({ lastReviewedAt: at, changed: 3, sync: sync({ server: { files: 15971, docs: 0 } }) });
+        expect(p).toMatchObject({ kind: 'changed', state: 'partial', tab: 'review' });
+        expect(p.text).toBe(fillTemplate(r.chipChanged, { files: counted(L, 'file', 3), time: clockTime(at) }));
+        expect(pill({ lastReviewedAt: at, changed: 0, sync: sync() }).kind).toBe('upToDate');
+    });
+
     it('is "Not reviewed" with no sync report and no review time, and opens the Review tab', () => {
         expect(pill()).toMatchObject({ kind: 'never', state: 'idle', text: r.chipNotReviewedPlain, tab: 'review' });
     });
@@ -69,18 +83,18 @@ describe('syncPill: the chip', () => {
         const p = pill({ review: { status: 'running' }, run: run() });
         expect(p).toMatchObject({ kind: 'running', state: 'syncing', tab: 'review' });
         expect(p.frac).toBeCloseTo(0.6);
-        expect(p.text).toMatch(/^Reviewing · 6 of 10 · ~.+ left$/);
+        expect(p.text).toBe('Reviewing · 60%');
     });
 
     it('a run the host reports as still going is running too, though this view started no review (the record is the other source)', () => {
         const p = pill({ review: idle, run: run() });
         expect(p).toMatchObject({ kind: 'running', state: 'syncing', tab: 'review' });
-        expect(p.text).toMatch(/^Reviewing · 6 of 10/);
+        expect(p.text).toBe('Reviewing · 60%');
         expect(pill({ review: idle, run: run({ endedAt: RUN_AT + 10_000, outcome: 'done' }) }).kind).not.toBe('running');
     });
 
     it('falls back to the review\'s own count before the first run record, and to plain "Reviewing…" with none', () => {
-        expect(pill({ review: { status: 'running', progress: { phase: 'extract', done: 2, total: 8 } } }).text).toBe(fillTemplate(r.chipReviewingNoEta, { done: '2', total: '8' }));
+        expect(pill({ review: { status: 'running', progress: { phase: 'extract', done: 2, total: 8 } } }).text).toBe(fillTemplate(r.chipReviewingPct, { pct: 25 }));
         expect(pill({ review: { status: 'running' } }).text).toBe(r.chipReviewingPlain);
     });
 

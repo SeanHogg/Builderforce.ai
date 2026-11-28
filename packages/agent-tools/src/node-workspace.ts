@@ -25,7 +25,7 @@ import { isGzipPath, latin1Bytes, readGzipText } from "./gzipText.js";
 import { gitIgnoredMatcher } from "./node-git-ignore.js";
 import { resolveInsideRoot, toPosixRel, tryResolveInsideRootReal } from "./node-path.js";
 import { SEARCH_STOPPED, isGeneratedSearchPath, ripgrepSearch, type RgSemaphore } from "./node-text-search.js";
-import { scanFiles, type SearchMatch } from "./text-scan.js";
+import { scanFiles, type SearchMatch } from "@seanhogg/builderforce-code/scan";
 import { WorkspaceError, type SearchFound, type WorkspaceEntry, type WorkspaceFs, type WorkspaceRead } from "./workspace.js";
 
 export interface NodeWorkspaceOptions {

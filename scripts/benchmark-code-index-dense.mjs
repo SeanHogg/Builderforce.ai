@@ -20,7 +20,7 @@ import {
   CODE_EMBEDDING_DIMENSIONS as dimensions,
   cachedBgeSnapshot,
   loadBgeCodeEmbedder,
-} from '../packages/code-index/src/bgeEmbedder.ts';
+} from '../packages/agent-tools/src/node-code-index/bgeEmbedder.ts';
 
 const topK = 8;
 const lowOverlap = 0.25;
@@ -104,8 +104,8 @@ async function scoreQueries(search, qrels) {
 async function typescript(study, snapshot) {
   const load = createRequire(resolve('package.json'));
   const { env, pipeline } = load('@huggingface/transformers');
-  const { searchWorkspaceCodeIndex } = await import('../packages/code-index/src/index.ts');
-  const { codeIndexStorage } = await import('../packages/code-index/src/storage.ts');
+  const { searchWorkspaceCodeIndex } = await import('../packages/agent-tools/src/node-code-index/index.ts');
+  const { codeIndexStorage } = await import('../packages/agent-tools/src/node-code-index/storage.ts');
   const { root, paths, qrels } = study;
   const files = { async listFiles() { return { ok: true, paths }; } };
   let model;

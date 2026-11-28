@@ -6,7 +6,7 @@ import {
   renderRepoMap,
   repoMapPort,
   type SerializedRepoGraph,
-} from "@builderforce/repo-map";
+} from "@seanhogg/builderforce-code/graph";
 
 export async function workspaceRepoMap(
   { caps }: { caps: CapabilityProvider },

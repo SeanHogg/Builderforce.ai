@@ -22,13 +22,15 @@ import { createRepoReadMemo, type RepoFileReader } from '../../repos/repoReadMem
 import type { WrittenFileHashes } from './writtenFileHashes';
 import { pollBranchCi, ciFinishDecision } from '../../ci/pollCommitCiStatus';
 import { ciVerdictWithDraftPr, type DraftPrPorts } from '../../ci/draftPrForCi';
+import { classifyDeliverablePaths } from '../../delivery/deliverableEvidence';
+import { ticketEvidenceAllowsPullRequest } from '../../delivery/ticketPullRequestEvidence';
 import { scanWrittenForPlaceholders } from '../../repos/scanForPlaceholders';
 import { recordCodeCompletionClaim } from '../../provenance/finishClaimService';
 import { absorbChildWrites, liveChildrenFinishBlock } from '../cloudChildRuns';
 import { recordCloudToolEvent } from '../cloudToolEvents';
 
 /** Whose run the gates' timeline rows belong to. */
-interface CloudRunEvt { tenantId: number; cloudAgentRef?: string; executionId: number }
+interface CloudRunEvt { tenantId: number; cloudAgentRef?: string; executionId: number; taskId?: number }
 
 export {
   finishGateSnapshot, initialFinishGateState, isInconclusiveFinishBlock, matchesRequiredReviewSignoff, missingReviewVerdictMessage,
@@ -58,7 +60,9 @@ export function cloudFinishPorts(a: {
       verify: (paths: readonly string[]) => verifyWrittenFiles(branch, new Set(paths), branchRead),
       pollBranchCi: async (counters: { pendingBlocks: number; failureBlocks: number }) => {
         const verdict = await pollBranchCi(repoCtx);
-        const pr = a.noSandboxPr;
+        const pr = a.noSandboxPr && (!a.writtenPaths || await ticketEvidenceAllowsPullRequest(
+          db, evt.tenantId, evt.taskId, classifyDeliverablePaths(a.writtenPaths),
+        )) ? a.noSandboxPr : undefined;
         return ciFinishDecision(pr ? await ciVerdictWithDraftPr(verdict, {
           ports: pr.ports,
         }) : verdict, counters);

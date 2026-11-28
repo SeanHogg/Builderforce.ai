@@ -133,6 +133,6 @@ export class LivePatchBuilder {
     // The base advances to what this patch pushed: the next batch diffs against these hashes.
     this.base = Promise.resolve(current);
 
-    return { rootId, files, removedNodes, upsertNodes, removedEdges, upsertEdges, stale, changed: [...changed] };
+    return { rootId, files, removedNodes, upsertNodes, removedEdges, upsertEdges, stale, changed: [...changed], edited: touched };
   }
 }

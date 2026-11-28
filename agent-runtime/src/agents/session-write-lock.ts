@@ -277,6 +277,19 @@ async function readLockPayload(lockPath: string): Promise<LockFilePayload | null
   }
 }
 
+/** How long a lock file may exist without a readable payload before it is judged abandoned (its owner writes it right after creating it). */
+const LOCK_PAYLOAD_GRACE_MS = 5_000;
+
+/** Age of the lock file, or null when it no longer exists. */
+async function lockFileAgeMs(lockPath: string): Promise<number | null> {
+  try {
+    const stat = await fs.stat(lockPath);
+    return Math.max(0, Date.now() - stat.mtimeMs);
+  } catch {
+    return null;
+  }
+}
+
 function inspectLockPayload(
   payload: LockFilePayload | null,
   staleMs: number,
@@ -433,6 +446,20 @@ export async function acquireSessionWriteLock(params: {
         throw err;
       }
       const payload = await readLockPayload(lockPath);
+      // The owner creates the file (`wx`) and THEN writes its payload: a fresh file with no readable
+      // payload is a lock being born, not a stale one. Stealing it lets two writers in at once.
+      if (payload === null) {
+        const age = await lockFileAgeMs(lockPath);
+        // Gone (the owner just released it): retry the create. Never `rm` a path we could not inspect,
+        // it may already be the NEXT owner's lock.
+        if (age === null) {
+          continue;
+        }
+        if (age < LOCK_PAYLOAD_GRACE_MS) {
+          await new Promise((r) => setTimeout(r, Math.min(1000, 10 * attempt)));
+          continue;
+        }
+      }
       const inspected = inspectLockPayload(payload, staleMs, Date.now());
       if (inspected.stale) {
         await fs.rm(lockPath, { force: true });

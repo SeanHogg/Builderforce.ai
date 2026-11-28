@@ -65,7 +65,7 @@ export function SymbolCard({ slotKey, symbolRef, name, state, records, markType,
     const selection = selectionFacts(symbolFacts, [symbolRef], labels);
     return (
         <NoteCard
-            role="symbol" ariaLabel={shown} name={shown} kind={kindLabel(labels, typeLegendKey(markType))} narrow={narrow} answer={answer} detail={callersDetail}
+            role="symbol" toggleLabels={labels.surface.map.card} ariaLabel={shown} name={shown} kind={kindLabel(labels, typeLegendKey(markType))} narrow={narrow} answer={answer} detail={callersDetail}
             glyph={<ShapeGlyph shape={typeShape(markType)} size={14} />}
             meta={(
                 <span data-state={state} style={{ display: 'grid', gap: 4 }}>

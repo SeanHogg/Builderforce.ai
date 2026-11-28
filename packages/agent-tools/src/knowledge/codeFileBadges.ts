@@ -7,10 +7,9 @@
  */
 
 import { riskScore, scanText } from '@builderforce/code-shield';
-import { extractSymbols, MAX_SYMBOLS_PER_FILE, type CodeSymbol } from '../symbols.js';
+import { extractSymbols, MAX_SYMBOLS_PER_FILE, type CodeSymbol, codeLanguageOf, maskSource } from '@seanhogg/builderforce-code/parse';
 import { cyclomaticComplexity } from './codeComplexity.js';
 import { concurrencyBadge } from './codeConcurrency.js';
-import { codeLanguageOf, maskSource } from './codeMask.js';
 import { CODE_BADGES } from './codeNodes.js';
 import { baseOf } from './systemPaths.js';
 import { importSpecifiers, patternsBadge } from './codePatterns.js';

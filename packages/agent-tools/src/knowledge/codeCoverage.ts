@@ -12,7 +12,7 @@
  * list, so the source never lists it).
  */
 
-import { isSkippedDirName } from '../skipDirs.js';
+import { isSkippedDirName } from '@seanhogg/builderforce-code/walk';
 import type { KnowledgeFs } from './fsDirectorySource.js';
 import { slashPath } from './rootRelative.js';
 

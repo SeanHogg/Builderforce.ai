@@ -1,4 +1,4 @@
-import { toPosixPath } from "@builderforce/agent-tools/glob";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import fs from "node:fs/promises";
 import path from "node:path";
 import {

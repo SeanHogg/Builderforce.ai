@@ -20,19 +20,14 @@
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import type { RepoSymbolsCapability, SymbolFindResult, SymbolMatch } from "./capabilities.js";
-import { isUnderScopeDir, normalizeScopeDir } from "./glob.js";
+import { isUnderScopeDir, normalizeScopeDir, isIndexedDirName, WORKSPACE_SKIP_DIRS } from "@seanhogg/builderforce-code/walk";
 import { gitIgnoredMatcher, gitIgnoredSubset } from "./node-git-ignore.js";
 import { readSnapshotText, reportIndexFailure, writeSnapshotText, type IndexFailureSink } from "./node-index-layout.js";
-import { extractSymbols, isSymbolIndexable, SYMBOL_KINDS, type CodeSymbol, type SymbolKind } from "./symbols.js";
-import { isIndexedDirName, WORKSPACE_SKIP_DIRS } from "./skipDirs.js";
+import { extractSymbols, isSymbolIndexable, SYMBOL_KINDS, type CodeSymbol, type SymbolKind } from "@seanhogg/builderforce-code/parse";
 import type { WatchPort } from "./watch-port.js";
 
-// The tree-sitter extractor (web-tree-sitter WASM, regex fallback per language) lives in
-// its own module and is re-exported from this export condition.
-export { treeSitterSymbolExtractor, type TreeSitterExtractorOptions } from "./node-tree-sitter.js";
-// The per-export remover (the `unused-export` fix) parses with the same grammars.
+// The per-export remover (the `unused-export` fix) parses with the tree-sitter grammars (`@seanhogg/builderforce-code/parse/node`).
 export { removeExportFromSource } from "./node-export-remover.js";
-export { ExportRemovalRefusal, type ExportRemoval, type ExportRemovalAction, type ExportRemovalRefusalCode } from "./exportRemoval.js";
 
 /** How a file's definitions are read. `id` is stamped on the snapshot: a snapshot built by
  *  a different extractor is re-parsed, never trusted. */

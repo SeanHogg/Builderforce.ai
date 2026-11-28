@@ -1,3 +1,12 @@
+## ✅ VERIFIED LOCALLY 2026-11-28 — Make delivery evidence and cloud finalization
+
+- **MK-23-DOCS:** Early draft creation and finalization share the evidence rule for documentation-only runs. Tickets classified as documentation remain eligible to open PRs. The timeline records source, test, configuration, migration and documentation counts.
+- **MK-09-D4, W5, W7 and W12:** Local regressions cover the typed skip for an empty run without a repository, `no_changes` execution landing, the typed provider refusal with a reconnect prompt, and the pre-clone rejection of a workspace inside a real Git checkout.
+- **MK-09-D2:** The timeout write rechecks the first-tick and heartbeat predicates. The local reaper regression passed. Deployed timing remains open.
+- **MK-45-SHIP:** The existing PRD 48 directive was verified locally with 56 ship policy tests.
+- **MK-37-HANDOFF / AE-G045:** Added the MCP tool and its scoped route. The explicit command and Coordinator share the `ticket.handoff` audit writer. The local handoff and Coordinator suites passed.
+- **MK-49-LAYOUT:** The VS Code and WebContainers manifest suites passed 39 tests across both workspaces. Packaged launcher acceptance remains open.
+
 ## ✅ RESOLVED 2026-11-28 — The re-audit duplicates on the coding path (CIX-G018, G019, G020, G021, G022, G023, G028)
 
 - **G018: native read/write/edit now use the shared provider.** These are agent-runtime's `native-file-tools.ts` tools. They now run on `createRepoCapabilities`: over `nodeWorkspaceFs` on the host and over `sandboxWorkspaceFs` in the sandbox. `resolveToCwd` and the private fs/ops copies are deleted.
@@ -12016,7 +12025,7 @@ Source: `docs/specs/41-prd-offline-understanding-and-run-delta.md` lines 116–1
 | Path | What it does | Problem |
 |---|---|---|
 | `VS/codebaseScan.ts` | Walks the workspace and writes `.builderforce/{context.yaml, project-map.md, architecture.md, README.md, memory/, scan.json}`, plus one `routeComplete` overview (`:278-294`) | One `versionToken` over the whole workspace (`:155-165`), so any edit invalidates everything. The LLM overview is the only non-deterministic part. `maybeScan` returns early twice: when no local or specific model is available (`VS/extension.ts:1686-1690`), and when there is no key and the route needs sign-in (`:1691`). |
-| `packages/repo-map` | Regex facts plus a file graph, serialized for the R2 cache | A second extractor beside the knowledge code pack. It runs in Workers, where there is no parser. |
+| `packages/code` `/graph` | Regex facts plus a file graph, serialized for the R2 cache | A second extractor beside the knowledge code pack. It runs in Workers, where there is no parser. |
 | Knowledge review (code pack) | The canonical, incremental pipeline in §3.1 | Starts only from `/review` (`VS/knowledge/knowledgeCommands.ts:86`) |
 
 
@@ -16523,7 +16532,7 @@ Moved word for word from [PRD 38](./docs/specs/38-prd-knowledge-graph.md), which
 | History | **Rev 1** (2026-10-25): a 2D code graph. <br>**Rev 2** (2026-10-28): 3D, layers, duplication. <br>**Rev 3** (2026-10-28, operator): <br>• **The knowledge graph is a structure of memory.** Facts on their own are recollections; facts connected by edges are knowledge. The engine moves into builderforce-memory, and there is no Builderforce `knowledge-graph` package. <br>• **A person can ask any host to review a directory**, code or not, and get a knowledge graph of it. <br>• **The first release ships two packs: code and docs.** Data (json/yaml/csv) is a later pack. |
 | Owner | Agents program. Planning is done by the session model, implementation by Sonnet agents, review by Opus agents, and compile, test and packaging by Haiku agents. |
 | Entry points | Web · Canvas/Studio · VS Code · Rovr · on-prem/cloud container |
-| Builds on | builderforce-memory `ingest` (`ParserRegistry`, the parsers, the content-hash `IngestManifest`), `retrieval`, `/working` codemap. `project_facts` + `file_anchors`. `@builderforce/repo-map`. `agent-tools/codeAnalysis.ts`. [deterministic-prefetch.md](./docs/design/deterministic-prefetch.md). [deterministic-knowledge-index.md](./docs/design/deterministic-knowledge-index.md). |
+| Builds on | builderforce-memory `ingest` (`ParserRegistry`, the parsers, the content-hash `IngestManifest`), `retrieval`, `/working` codemap. `project_facts` + `file_anchors`. `@seanhogg/builderforce-code/graph`. `agent-tools/codeAnalysis.ts`. [deterministic-prefetch.md](./docs/design/deterministic-prefetch.md). [deterministic-knowledge-index.md](./docs/design/deterministic-knowledge-index.md). |
 | Roadmap | `ROADMAP.md` › Agent runtime, desktop (Synapse) and VS Code › "The knowledge graph…" |
 
 ### 1. The rules
@@ -18239,7 +18248,7 @@ All behind `@builderforce/cost-levers`; lever off = previous behaviour.
 - **D7 deterministic paths:** arithmetic, unit and date answers without a model (not metered, counted as served-without-model); durable runs check written files immediately; container runs typecheck/lint/cargo/py_compile after edits and report failures only.
 - **D8 concurrent read-only tool calls** in the kernel and the container loop.
 - **C4 / C6 / E3 retrieval:** adaptive K (`chooseK`), Workers AI `bge-reranker-base`, `bge-m3` 1024-d columns with dual-read and an hourly catch-up backfill (migration 1256).
-- **C5 cloud repo map:** `@builderforce/repo-map` (TS port of bf-index's PageRank) built from one tarball and cached per commit in R2 for durable runs; bf-context in the container image; `repo_map` / `semantic_search` advertised behind the lever.
+- **C5 cloud repo map:** `@seanhogg/builderforce-code/graph` (TS port of bf-index's PageRank) built from one tarball and cached per commit in R2 for durable runs; bf-context in the container image; `repo_map` / `semantic_search` advertised behind the lever.
 - **C8 compression call sites:** shell and web-fetch outputs on Desktop/VSIX/on-prem surfaces.
 - **B4 agent answer replay** on `memory_recall`; **E1** auto-drafted skills (never auto-approved); **E2** specialist admission (frontier-parity gate extracted from the Evermind coding gate, migration 1257); **E5** local success = served AND passed (retry, malformed-call or thumbs verdicts).
 - **A4 cost dashboard:** Cost efficiency lens + hub card (KPIs incl. served-without-model, daily trend, lever on/off comparison) and per-run cost breakdown with budget vs cap; five locales.

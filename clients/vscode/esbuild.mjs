@@ -26,12 +26,16 @@ const harness = process.argv.includes("--harness");
 // so it resolves dependencies exactly as the shipped extension does, and written to a
 // SEPARATE directory that is never packaged (see .vscodeignore).
 const integration = process.argv.includes("--integration");
+// `--trace-recorder <outdir>`: build ONLY the trace recorder's four ESM entries into <outdir> (the end-to-end
+// test uses this); nothing else in out/ is touched or cleaned.
+const traceOnlyAt = process.argv.indexOf("--trace-recorder");
+const traceOnlyDir = traceOnlyAt >= 0 ? path.resolve(process.argv[traceOnlyAt + 1] ?? "out") : undefined;
 
 // Clean stale per-file output from the old tsc build so out/ holds only the bundle.
 // Skipped for the harness build, which must not wipe an existing extension bundle.
 // `out/analyzers` survives: it is an npm install guarded by its own stamp
 // (`installBundledAnalyzers`), and wiping it made every build reinstall it from npm.
-if (!harness && !integration && fs.existsSync("out")) {
+if (!harness && !integration && traceOnlyDir === undefined && fs.existsSync("out")) {
   for (const entry of fs.readdirSync("out")) {
     if (entry !== "analyzers") fs.rmSync(path.join("out", entry), { recursive: true, force: true });
   }
@@ -243,6 +247,37 @@ const l3Worker = harness || integration ? null : { ...options, entryPoints: ["sr
  * reading the folder's knowledge file through its own read-only connection). Same options; the bundle must not reach `vscode`.
  */
 const graphWorker = harness || integration ? null : { ...options, entryPoints: ["src/knowledge/graphWorkerEntry.ts"], outfile: "out/knowledgeGraphWorker.js" };
+/**
+ * The trace recorder (`src/knowledge/traceRecorder/`): four ESM entries that run in the USER's process or vitest,
+ * never in the extension host — the `--import` preload, its `module.register` fallback hooks, the Vite plugin and
+ * the vitest worker setup file. ESM (`.mjs`) because Node's `--import` and vite's config loader take them natively;
+ * `@babel/parser` is bundled in, `vitest`/`vite` are never imported here. A `require` shim covers bundled CJS.
+ * `--trace-recorder <outdir>` builds just these into another directory (the end-to-end test).
+ */
+function traceRecorderBuild(outdir = "out") {
+  return {
+    entryPoints: {
+      traceRecorderPreload: "src/knowledge/traceRecorder/preload.ts",
+      traceRecorderHooks: "src/knowledge/traceRecorder/hooks.ts",
+      traceRecorderVitest: "src/knowledge/traceRecorder/vitest.ts",
+      traceRecorderSetup: "src/knowledge/traceRecorder/setup.ts",
+    },
+    bundle: true,
+    outdir,
+    outExtension: { ".js": ".mjs" },
+    platform: "node",
+    format: "esm",
+    target: "node20",
+    external: ["vitest", "vite", "vitest/*", "vite/*"],
+    alias: sharedPackageAliases,
+    nodePaths: peerNodePaths,
+    plugins: [agentToolsTsResolve, pinnedMemoryResolve],
+    banner: { js: `import { createRequire as __bfCreateRequire } from "node:module"; const require = __bfCreateRequire(import.meta.url);` },
+    logLevel: "warning",
+  };
+}
+const traceRecorder = harness || integration ? null : traceRecorderBuild();
+
 async function copyBfiWasm() {
   const wasm = createRequire(import.meta.url).resolve("@seanhogg/bfi-web/bfi_web_bg.wasm");
   fs.mkdirSync("out", { recursive: true });
@@ -321,18 +356,18 @@ function installBundledAnalyzers() {
 }
 
 /**
- * The symbol index's tree-sitter wasm (`@builderforce/agent-tools/node-symbols` →
+ * The symbol index's tree-sitter wasm (`@seanhogg/builderforce-code/parse/node` →
  * `node-tree-sitter.ts`): the web-tree-sitter runtime plus the grammars it loads, copied to
  * `out/tree-sitter/` (`out/` ships in the .vsix; activation points the extractor there).
  * The grammar list is IMPORTED from that module (`TREE_SITTER_GRAMMAR_WASMS`, the same
  * constant `agent-runtime/scripts/copy-tree-sitter-wasm.ts` imports), so a grammar added
- * there ships without a second list to remember. Resolved from agent-tools, which
+ * there ships without a second list to remember. Resolved from packages/code, which
  * declares both packages; a machine without them ships the regex extractor, with a warning.
  */
 async function copyTreeSitterWasm() {
-  const agentTools = path.join(repoRoot, "packages", "agent-tools");
-  const req = createRequire(path.join(agentTools, "package.json"));
-  const { TREE_SITTER_GRAMMAR_WASMS, TREE_SITTER_RUNTIME_WASM } = await treeSitterManifest(agentTools);
+  const codePackage = path.join(repoRoot, "packages", "code");
+  const req = createRequire(path.join(codePackage, "package.json"));
+  const { TREE_SITTER_GRAMMAR_WASMS, TREE_SITTER_RUNTIME_WASM } = await treeSitterManifest(codePackage);
   let runtimeWasm;
   let grammarDir;
   try {
@@ -358,9 +393,9 @@ async function copyTreeSitterWasm() {
  * resolver as the extension) and the result is imported from a data URL — no regex over
  * its source, no copy of its list.
  */
-async function treeSitterManifest(agentTools) {
+async function treeSitterManifest(codePackage) {
   const built = await esbuild.build({
-    entryPoints: [path.join(agentTools, "src", "node-tree-sitter.ts")],
+    entryPoints: [path.join(codePackage, "src", "parse", "node", "node-tree-sitter.ts")],
     bundle: true,
     write: false,
     format: "esm",
@@ -425,7 +460,9 @@ function copyTeachHelper() {
   if (!copied) console.warn("[esbuild] no Teach helper vendored: self-directed agents will report unsupported.");
 }
 
-if (watch) {
+if (traceOnlyDir !== undefined) {
+  await esbuild.build(traceRecorderBuild(traceOnlyDir));
+} else if (watch) {
   const ctx = await esbuild.context(options);
   await ctx.watch();
   if (hostWorker) {
@@ -437,6 +474,7 @@ if (watch) {
   if (outcomeWorker) await (await esbuild.context(outcomeWorker)).watch();
   if (l3Worker) await (await esbuild.context(l3Worker)).watch();
   if (graphWorker) await (await esbuild.context(graphWorker)).watch();
+  if (traceRecorder) await (await esbuild.context(traceRecorder)).watch();
   console.log("[esbuild] watching…");
 } else {
   // The bundles are independent (own entry and outfile, none reads another's output), so they build
@@ -450,6 +488,7 @@ if (watch) {
     outcomeWorker ? esbuild.build(outcomeWorker) : null,
     l3Worker ? esbuild.build(l3Worker) : null,
     graphWorker ? esbuild.build(graphWorker) : null,
+    traceRecorder ? esbuild.build(traceRecorder) : null,
   ]);
   if (!harness && !integration) {
     assertNoUmdRelativeRequires([

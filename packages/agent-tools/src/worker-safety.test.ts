@@ -16,13 +16,53 @@ import { fileURLToPath } from "node:url";
 const SRC = dirname(fileURLToPath(import.meta.url));
 
 /** Modules published behind a node-only export condition (see package.json `exports`). */
-const NODE_ONLY_MODULES = new Set(["node-path.ts", "node-symbols.ts", "node-git-ignore.ts", "node-desktop.ts", "node-tree-sitter.ts", "node-research.ts", "node-git-remote.ts", "node-prefetch.ts", "node-posix-shell.ts", "node-git-history.ts", "node-local-sqlite.ts", "node-knowledge-store.ts", "node-process.ts", "node-text-search.ts", "node-index-layout.ts", "node-watch-port.ts", "node-workspace.ts"]);
+const NODE_ONLY_MODULES = new Set(["node-path.ts", "node-symbols.ts", "node-git-ignore.ts", "node-desktop.ts", "node-research.ts", "node-git-remote.ts", "node-prefetch.ts", "node-posix-shell.ts", "node-git-history.ts", "node-local-sqlite.ts", "node-knowledge-store.ts", "node-process.ts", "node-text-search.ts", "node-index-layout.ts", "node-watch-port.ts", "node-workspace.ts"]);
 
 function sourceFiles(): string[] {
   return readdirSync(SRC)
     .filter((f: string) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
     .filter((f: string) => !NODE_ONLY_MODULES.has(f));
 }
+
+/** `@seanhogg/builderforce-code`: every subpath is Worker- and browser-safe except `./parse/node` (the tree-sitter loader). */
+const CODE_SRC = join(SRC, "..", "..", "code", "src");
+const CODE_NODE_ONLY_DIR = join(CODE_SRC, "parse", "node");
+
+function codeSourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return full === CODE_NODE_ONLY_DIR ? [] : codeSourceFiles(full);
+    return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [full] : [];
+  });
+}
+
+describe("worker safety: @seanhogg/builderforce-code", () => {
+  it("has no `node:` import outside the node-only `./parse/node` subpath", () => {
+    const offenders: string[] = [];
+    for (const file of codeSourceFiles(CODE_SRC)) {
+      const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+      if (/from\s+["']node:/.test(code) || /require\(\s*["']node:/.test(code)) offenders.push(file);
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("imports nothing from agent-tools, workspace-mcp or a host (it sits below them)", () => {
+    const offenders: string[] = [];
+    for (const file of [...codeSourceFiles(CODE_SRC), ...readdirSync(CODE_NODE_ONLY_DIR).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).map((f) => join(CODE_NODE_ONLY_DIR, f))]) {
+      if (/from\s+["']@builderforce\/(?:agent-tools|workspace-mcp)/.test(readFileSync(file, "utf8"))) offenders.push(file);
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("exports `./parse/node` as its only node-only subpath", () => {
+    const pkg = JSON.parse(readFileSync(join(CODE_SRC, "..", "package.json"), "utf8")) as { exports: Record<string, string> };
+    expect(Object.keys(pkg.exports)).toContain("./parse/node");
+    for (const [subpath, target] of Object.entries(pkg.exports)) {
+      if (subpath === "./parse/node") continue;
+      expect(target.startsWith("./src/parse/node/")).toBe(false);
+    }
+  });
+});
 
 describe("worker safety", () => {
   it("has no `node:` import outside the node-only export condition", () => {

@@ -9,10 +9,7 @@
 
 export * from "./capabilities.js";
 export * from "./modelRoles.js";
-export * from "./edit.js";
 // THE shape reader of a write call (path, body, replacements, `edits[]` batches) — run-guards reads it too.
-export * from "./callShape.js";
-export * from "./editBalance.js";
 // Path overlap — the rule a planner's hand-off uses to decide which tasks may run side
 // by side in one working tree.
 export * from "./workstreamScope.js";
@@ -20,7 +17,7 @@ export * from "./writeScope.js";
 export * from "./methodology.js";
 export * from "./gzipText.js";
 export * from "./jsonKeyRead.js";
-export * from "./glob.js";export * from "./tool.js";
+export * from "./tool.js";
 export * from "./registry.js";
 export * from "./toolAliases.js";
 // THE catalog id ⇄ advertised name translation (`tasks.archive_many` ⇄ `builtin_tasks_archive_many`).
@@ -59,8 +56,6 @@ export { parsePorcelainPaths, pendingChangesSummary } from "./git-status.js";
 export { worktreeNameFor, worktreePathFor } from "./worktree-path.js";
 // The run's default checkout in a folder that CONTAINS checkouts (pure resolver).
 export * from "./defaultRepo.js";
-export * from "./symbols.js";
-export * from "./symbolRelations.js";
 export * from "./symbol-tools.js";
 export * from "./semantic-tools.js";
 export * from "./stableStringify.js";

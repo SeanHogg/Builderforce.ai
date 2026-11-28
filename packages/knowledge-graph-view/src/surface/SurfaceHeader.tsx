@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeGraphLabels } from '../labels';
 
-import { Toolbar } from '../Toolbar';
+import { Toolbar, type ToolbarProps } from '../Toolbar';
 import type { KnowledgeGraphSource, StoredReviewRun, SyncStatus } from '../types';
 import type { KnowledgeGraphState } from '../useKnowledgeGraph';
 import { availablePanels } from './PanelDock';
@@ -16,6 +16,9 @@ import { PinpointInput } from './PinpointInput';
 import type { ReviewsTab } from './run/useReviewsTab';
 import type { SurfaceEnv } from './registry';
 import { ReviewAction } from './ReviewAction';
+import { ReviewRunButton } from './ReviewRunButton';
+import { reviewRequestOf } from './reviewRunAction';
+import { useChangedSinceReview } from './useChangedSinceReview';
 import { syncPill } from './syncPill';
 import type { SurfaceModel } from './useSurface';
 
@@ -32,12 +35,10 @@ export interface SurfaceHeaderProps {
     /** The level above and how to climb to it (the drill's out, else the station's line); null ⇒ the Out button is disabled. */
     outTo: string | null;
     onOut(): void;
-    /** The drawer: open, and its toggle (the Panels button). */
-    /** False while no graph is drawn: the drawer cannot open, so the Panels button hides. */
     /** Copy diagnostics (header, every status). */
     diagnostics?: (() => string | Promise<string>) | undefined;
-    /** The Code | Picture switch of the wrapped header. */
-    panes?: { code: boolean; onPane(code: boolean): void } | undefined;
+    /** The Code | Picture | Answer switch (`usePane`). */
+    panes?: ToolbarProps['panes'];
     /** The host's sync status, read ONCE by the root (`useSyncStatus`) and shared with the Reviews panel. */
     sync: SyncStatus | null;
     /** The live run record of the open folder: the pace behind the chip's time left, and whether the host runs a review of its own. */
@@ -61,7 +62,11 @@ export function SurfaceHeader(p: SurfaceHeaderProps) {
     const { kg, source, labels, graph, surface, env, wrapped } = p;
     const { sync } = p;
     const lastReviewedAt = kg.scopes.find((s) => s.rootId === kg.rootId)?.lastReviewedAt;
-    const pill = syncPill({ labels, review: kg.review.state, stale: kg.stale, refreshFailed: kg.refreshFailed, sync, lastReviewedAt, run: p.run });
+    const changed = useChangedSinceReview(kg.rootId);
+    const pill = syncPill({ labels, review: kg.review.state, stale: kg.stale, refreshFailed: kg.refreshFailed, sync, lastReviewedAt, run: p.run, changed: changed.length });
+    // Never reviewed: the chip starts the review itself (it has nothing to open); otherwise it opens the Reviews tab that explains it.
+    const neverReviewed = !lastReviewedAt && kg.review.available && (pill.kind === 'never' || pill.kind === 'serverOnly');
+    const onChip = (tab: ReviewsTab) => (neverReviewed ? kg.review.start(reviewRequestOf(kg.rootId), { autoConfirm: true }) : p.onOpenReviews(tab));
     // The status button opens the Review tab when the host can review or records runs.
     const reviewsOpen = availablePanels(graph, env).some((d) => d.id === 'run');
 
@@ -69,7 +74,12 @@ export function SurfaceHeader(p: SurfaceHeaderProps) {
         <Toolbar
             labels={labels} wrapped={wrapped} onSearch={p.onSearch} question={surface.question} askName={p.askName} outTo={p.outTo} onOut={p.onOut}
             spine={p.spine} linesToggle={p.linesToggle} headerTools={p.headerTools} diagnostics={p.diagnostics} panes={p.panes}
-            action={<ReviewAction labels={labels} narrow={wrapped} pill={pill} {...(reviewsOpen ? { onOpen: p.onOpenReviews } : {})} />}
+            action={(
+                <>
+                    <ReviewAction labels={labels} narrow={wrapped} pill={pill} {...(reviewsOpen || neverReviewed ? { onOpen: onChip } : {})} />
+                    <ReviewRunButton labels={labels} review={kg.review} pill={pill} rootId={kg.rootId} reviewed={!!lastReviewedAt} changed={changed.length} run={p.run} source={source} />
+                </>
+            )}
             askWrap={(bar) => (
                 <PinpointInput
                     source={source} rootId={kg.rootId} graph={graph} stations={surface.stations} labels={labels} onSelect={p.onSelect} onCompose={p.onCompose}

@@ -45,7 +45,7 @@ import { ColourLegend } from './ColourLegend';
 import { SystemVisibility, useSystemVisibility } from './SystemVisibility';
 import { LevelRail, useLevelRail } from './LevelRail';
 import { depthCrumbs } from '../../surface/DepthTrail';
-import { levelSceneTrace, levelTag } from '../../surface/levelDiagnostics';import { PanelChevron } from '../../surface/ui/PanelChevron';
+import { levelSceneTrace, levelTag } from '../../surface/levelDiagnostics';import { useBuildingHeight } from '../../surface/useBuildingHeight';import { PanelChevron } from '../../surface/ui/PanelChevron';
 import { CODE_BAR_PX } from '../overlay/CodeTrail';
 import { useStageWiring } from '../overlay/useStageWiring';
 import type { StageRenderer } from '../renderer';
@@ -228,7 +228,7 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     // Compare: how each ref differs on the side shown (a diff tone over the slot's own); a station mark is painted by its id.
     const stations = surface.stations;
     const visibility = useSystemVisibility(graph.scope.rootId, stations.stations, surface.lines?.systems, labels.surface.systems.loose);
-    const { hiddenStations } = visibility;
+    const { hiddenStations } = visibility, buildingHeight = useBuildingHeight();
     const diagramStations = useMemo(() => {
         const hidden = new Set(hiddenStations);
         return stations.stations.filter((station) => !hidden.has(station.id));
@@ -261,12 +261,12 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     // The tilt the worker bakes in: Flat is 0 on every placement; 3D is the Map's full tower, the orbit's, else the placement's resting tilt.
     const mapDepth = flat ? 0 : 1;
     const place = (cam: PlacementCamera, depth: number | undefined, drill: string | null, l: number, path: string | null, m: string | null = null) =>
-        placementReqOf({ graph, generation, viewportBand: band, channels, symbols, hiddenStations }, cam, depth, drill, l, path, m);
-    const mapResult = useComputed('placement', place(mapCamera, mapDepth, wiring.map.drill, 0, null), [graph, generation, band, channels, mapCamera, wiring.map.drill, symbols, mapDepth, hiddenStations], null, { enabled: !!marks, scope: [generation, mapCamera, wiring.map.drill] });
+        placementReqOf({ graph, generation, viewportBand: band, channels, symbols, hiddenStations, height: buildingHeight }, cam, depth, drill, l, path, m);
+    const mapResult = useComputed('placement', place(mapCamera, mapDepth, wiring.map.drill, 0, null), [graph, generation, band, channels, mapCamera, wiring.map.drill, symbols, mapDepth, hiddenStations, buildingHeight], null, { enabled: !!marks, scope: [generation, mapCamera, wiring.map.drill] });
     const map = mapResult.value;
     const other = isMap ? 'graph' : camera;
     // The zoom's nesting survives a rebuilt world: its entries are re-derived from the ancestor levels' placements of the new generation.
-    const nestBasis = useNestBasis(marks, surface.drill.stack, isMap && wiring.zoom.nests, (d) => place(mapCamera, mapDepth, d, 0, null), [graph, generation, band, channels, mapCamera, symbols, mapDepth, hiddenStations]);
+    const nestBasis = useNestBasis(marks, surface.drill.stack, isMap && wiring.zoom.nests, (d) => place(mapCamera, mapDepth, d, 0, null), [graph, generation, band, channels, mapCamera, symbols, mapDepth, hiddenStations, buildingHeight]);
     const setBasis = wiring.zoom.setBasis;
     useEffect(() => { setBasis(nestBasis.basis); }, [setBasis, nestBasis.basis]);
     const otherDepth = flat ? 0 : undefined;

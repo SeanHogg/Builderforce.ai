@@ -10,7 +10,8 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { DOMAIN_ID, KEEP_AT_ROOT, domainInputOf, proposeDomainLayout, rewriteRelativeImports } from "@builderforce/agent-tools/knowledge";
+import { DOMAIN_ID, KEEP_AT_ROOT, domainInputOf, proposeDomainLayout } from "@builderforce/agent-tools/knowledge";
+import { rewriteRelativeImports } from "@seanhogg/builderforce-code/edit";
 import type { DomainLayout, DomainLayoutInput, DomainMove } from "@builderforce/agent-tools/knowledge";
 import type { KnowledgeGraph } from "@seanhogg/builderforce-memory/knowledge";
 import { assertInsideRoot, isSafeRelative } from "./knowledgeFixPaths";

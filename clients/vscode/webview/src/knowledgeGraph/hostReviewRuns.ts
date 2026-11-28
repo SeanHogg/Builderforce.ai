@@ -4,7 +4,7 @@
  * Pure over the same transport as the rest of the source. (A Retry is a review request, not an op here.)
  */
 
-import type { ReviewRunsPort, ReviewRunSummary, StoredReviewRun } from '@builderforce/knowledge-graph-view';
+import type { ReviewKeep, ReviewRunsPort, ReviewRunSummary, StoredReviewRun } from '@builderforce/knowledge-graph-view';
 import type { KnowledgeTransport } from './hostKnowledgeGraphSource';
 
 export function hostReviewRuns(t: KnowledgeTransport): ReviewRunsPort {
@@ -15,6 +15,11 @@ export function hostReviewRuns(t: KnowledgeTransport): ReviewRunsPort {
     get: (runId) => t.call<StoredReviewRun | null>({ op: 'runRecord', runId }),
     async stop(runId) {
       await t.call({ op: 'stopRun', runId });
+    },
+    // The host answers `{ keep, noRepository? }` (KnowledgeScheduleState); the port still reads only the choice until the card renders `noRepository`.
+    getSchedule: async (rootId) => (await t.call<{ keep: ReviewKeep; noRepository?: boolean }>({ op: 'getSchedule', rootId })).keep,
+    async setSchedule(rootId, keep) {
+      await t.call({ op: 'setSchedule', rootId, keep });
     },
   };
 }

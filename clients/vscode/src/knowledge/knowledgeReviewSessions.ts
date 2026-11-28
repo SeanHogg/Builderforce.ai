@@ -14,12 +14,14 @@
 
 import * as vscode from "vscode";
 import type { PlanDetail } from "@seanhogg/builderforce-memory/knowledge";
-import { logLine } from "../diagnostics/errorReporter";
+import { logLine, reportExtensionError } from "../diagnostics/errorReporter";
+import { boundedStep } from "../run/boundedStep";
 import { logReviewFailure } from "./knowledgeFailureLog";
 import type { KnowledgeEvent, KnowledgeReviewRequest } from "./knowledgeProtocol";
 import { rootById, rootForPath, type KnowledgeRoot } from "./knowledgeRoots";
-import { log, reviewRoot, workspaceFolders, type RootReview } from "./knowledgeService";
-import { reviewRecords } from "./knowledgeSyncStatus";
+import { loadGraph, log, reviewRoot, workspaceFolders, type RootReview } from "./knowledgeService";
+import { hostMemento, reviewRecords } from "./knowledgeSyncStatus";
+import { keptHistory, resolveHistory } from "./review/historyChoice";
 import { duringReview, isRootReviewing, replicaStatusOf } from "./knowledgeReplica";
 import type { ReviewProgress } from "@seanhogg/builderforce-memory/knowledge";
 import { extractPoolDown, prewarmExtractPool } from "./review/extractPoolHost";
@@ -38,7 +40,14 @@ interface Session {
   abort?: AbortController;
   /** The phase last reported, for the failure log. */
   lastPhase?: string;
+  /** False: the review skips the git history. */
+  history?: boolean;
+  /** Settles when the started review has ended (set by `start`). */
+  ended?: Promise<void>;
 }
+
+/** The longest a finished run waits on the root's findings (for its score) before it is kept without one. */
+const SCORE_MS = 60_000;
 
 let nextReview = 0;
 
@@ -82,7 +91,7 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
    * lands after `dispose()` is neither stored nor posted: the panel it was for is gone.
    */
   planOver(req: KnowledgeReviewRequest, stream: string): void {
-    void this.planAndPost(req, stream).catch(() => undefined);
+    void this.planAndPost(req, stream).catch((error: unknown) => { void reportExtensionError(error, { operation: "review plan" }); });
   }
 
   private async planAndPost(req: KnowledgeReviewRequest, stream: string): Promise<void> {
@@ -95,7 +104,9 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
       } else {
         const force = !!req.force;
         let plan: PlanDetail;
-        const review = reviewRoot(this.secrets, root, { seed: !!req.seed });
+        // An explicit choice is kept for the root; a request without one (the Review button, an update) uses the kept one.
+        const history = resolveHistory(hostMemento(), root.rootId, req.history, (error) => { void reportExtensionError(error, { operation: "review history choice" }); });
+        const review = reviewRoot(this.secrets, root, { seed: !!req.seed, ...(history ? {} : { history: false }) });
         if (req.retry?.length) {
           // Retry (PRD 41 A8): the failed files are owed a review, then it is the normal plan and confirm. Never while one is running.
           // The check and the hold are one synchronous step, so no review (this panel's, a pre-fetch, a pack review, a closed
@@ -119,7 +130,7 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
           plan = await review.plan(force);
         }
         const reviewId = `review-${++nextReview}`;
-        if (!this.disposed) this.sessions.set(reviewId, { review, plan, force, seed: !!req.seed });
+        if (!this.disposed) this.sessions.set(reviewId, { review, plan, force, seed: !!req.seed, ...(history ? {} : { history: false }) });
         event = { stream, type: "planned", reply: { reviewId, rootId: root.rootId, plan: plan.plan } };
       }
     } catch (error) {
@@ -144,15 +155,21 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
     // The run record (PRD 41 A8): folded from the review's progress and steps, posted throttled, kept on disk at the end.
     const run = trackRun({
       rootId,
-      request: { force: session.force, seed: !!session.seed },
+      request: { force: session.force, seed: !!session.seed, ...(session.history === false ? { history: false } : {}) },
       files,
       abort,
       post: (record) => this.post({ stream: reviewId, type: "run", run: record }),
       replica: async () => (pump ? replicaStatusOf(rootId, files) : undefined),
       poolDown: extractPoolDown,
       onSaveError: (error) => log("run record", error),
+      // The run's score is the root's findings, read once when the run is done (never longer than SCORE_MS).
+      findings: () => boundedStep(async () => (await loadGraph(this.secrets, rootId))?.findings, SCORE_MS, {
+        fallback: undefined,
+        onTimeout: (ms) => logLine(`[review score] no findings after ${ms}ms; the run is kept without a score`),
+      }),
+      onScoreError: (error) => { void reportExtensionError(error, { operation: "review score" }); },
     });
-    void session.review
+    session.ended = session.review
       .run({
         force: session.force,
         plan: session.plan,
@@ -187,6 +204,30 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
       )
       .finally(() => { progressPost.cancel(); this.sessions.delete(reviewId); });
     return true;
+  }
+
+  /**
+   * A review no panel asked for (the schedule's): plan, then run on that plan, and resolve when it has ended. A plan with
+   * nothing to read (a commit that changed no reviewable file) starts no run. Never rejects: a failure is reported.
+   */
+  async runUnattended(rootId: string, force: boolean): Promise<void> {
+    const root = rootById(rootId, workspaceFolders());
+    if (!root || this.disposed) return;
+    try {
+      const history = keptHistory(hostMemento(), rootId);
+      const review = reviewRoot(this.secrets, root, { seed: false, ...(history ? {} : { history: false }) });
+      const plan = await review.plan(force);
+      if (!force && plan.plan.files === 0) return;
+      // Planning took a while: a person may have started a review of the root meanwhile (nothing else refuses it). The check and
+      // the start are one synchronous step.
+      if (this.disposed || isRootReviewing(rootId)) return;
+      const reviewId = `review-${++nextReview}`;
+      this.sessions.set(reviewId, { review, plan, force, ...(history ? {} : { history: false }) });
+      if (!this.start(reviewId)) return;
+      await this.sessions.get(reviewId)?.ended;
+    } catch (error) {
+      await reportExtensionError(error, { operation: "scheduled review", context: { rootId } });
+    }
   }
 
   stop(reviewId: string): void {

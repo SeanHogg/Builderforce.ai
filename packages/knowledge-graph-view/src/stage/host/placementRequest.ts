@@ -11,7 +11,7 @@ import { isStructuralLevel } from '../../surface/transit/levelFrames';
 import type { PlacementCamera } from '../types';
 
 /** What the host holds that a request is built from. */
-export type PlaceInputs = Pick<PlacementReq, 'generation' | 'viewportBand' | 'channels' | 'symbols'> & { graph: KnowledgeGraph; hiddenStations: readonly string[] };
+export type PlaceInputs = Pick<PlacementReq, 'generation' | 'viewportBand' | 'channels' | 'symbols' | 'height'> & { graph: KnowledgeGraph; hiddenStations: readonly string[] };
 /** The request as the compute hook takes it: `PlacementReq` with the resident graph in place of its id (the codec swaps it). */
 export type PlaceRequest = Omit<PlacementReq, 'graph'> & { graph: KnowledgeGraph };
 
@@ -21,6 +21,8 @@ export function placementReqOf(i: PlaceInputs, camera: PlacementCamera, depth: n
         graph: i.graph, generation: i.generation, camera, drill, unfolded: null, pins: [], pathId, viewportBand: i.viewportBand, lod, channels: i.channels,
         ...(depth === undefined ? {} : { depth }),
         ...(method ? { method } : {}),
+        // Only the level scene (Map / 3D) has buildings to size; every other camera's key stays the same.
+        ...((camera === 'map' || camera === '3d') && i.height ? { height: i.height } : {}),
         ...((camera === 'map' || camera === '3d') && structural && i.hiddenStations.length ? { hiddenStations: i.hiddenStations } : {}),
         ...((drill && !structural) || camera === 'sequence' || (camera === 'graph' && pathId) ? { symbols: i.symbols } : {}),
     };

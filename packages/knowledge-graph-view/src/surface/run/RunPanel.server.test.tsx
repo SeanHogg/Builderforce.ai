@@ -161,11 +161,89 @@ describe('the Server tab keeps the Sync drawer\'s other sections', () => {
         open(status, { ...base, onCompose, openPanel });
         fireEvent.click(document.querySelector('[data-source="coverage"] button')!);
         expect(onCompose).toHaveBeenCalledWith(L.surface.sync.setUpV8Request, { send: true });
-        fireEvent.click(document.querySelector('[data-source="traces"] button')!);
-        expect(onCompose).toHaveBeenCalledWith(L.surface.sync.turnOnRequest, { send: true });
+        // Traces are not the composer's: with no recorder the row has no button at all.
+        expect(document.querySelector('[data-source="traces"] button')).toBeNull();
+        expect(document.querySelector('[data-source="traces"]')!.textContent).toContain(L.surface.sync.tracesDesktopOnly);
         fireEvent.click(document.querySelector('[data-source="openapi"] [data-action="actionGenerate"]')!);
         expect(openPanel).toHaveBeenCalledWith('api');
         expect(document.querySelector('[data-source="code"] button')).toBeNull();
+    });
+
+    describe('the Traces row records through the source', () => {
+        const traces = (row: Record<string, unknown>): SyncStatus => ({ ...status, sources: [{ id: 'traces', state: 'absent', ...row }] as SyncStatus['sources'] });
+        const button = () => document.querySelector('[data-source="traces"] button') as HTMLButtonElement | null;
+        const text = () => document.querySelector('[data-source="traces"]')!.textContent!;
+
+        it('Turn on calls recordTraces for this root, never the composer, and is disabled while the call is out', async () => {
+            let release!: () => void;
+            const recordTraces = vi.fn(() => new Promise<{ started: boolean }>((resolve) => { release = () => resolve({ started: true }); }));
+            const onCompose = vi.fn();
+            open(traces({}), { recordTraces, onCompose });
+            expect(button()!.textContent).toBe(L.surface.sync.actionTurnOn);
+            fireEvent.click(button()!);
+            expect(recordTraces).toHaveBeenCalledWith('docs');
+            expect(onCompose).not.toHaveBeenCalled();
+            await waitFor(() => expect(button()!.disabled).toBe(true));
+            await act(async () => { release(); });
+            await waitFor(() => expect(button()!.disabled).toBe(false));
+        });
+
+        it('says the tests are running, with no button when the host cannot stop them', () => {
+            open(traces({ recording: true }), { recordTraces: vi.fn() });
+            expect(button()).toBeNull();
+            expect(text()).toContain(L.surface.sync.tracesRecording);
+        });
+
+        it('offers Stop while recording, calls stopRecording for this root, and tells a stop that fails', async () => {
+            const stopRecording = vi.fn(async () => { throw new Error('gone'); });
+            open(traces({ recording: true }), { recordTraces: vi.fn(), stopRecording });
+            expect(button()!.textContent).toBe(L.surface.sync.actionStop);
+            fireEvent.click(button()!);
+            expect(stopRecording).toHaveBeenCalledWith('docs');
+            await waitFor(() => expect(text()).toContain(L.surface.sync.tracesStopFailed));
+        });
+
+        it('offers Record again over trace files that could not be read', () => {
+            open(traces({ unparsed: 4 }), { recordTraces: vi.fn() });
+            expect(button()!.textContent).toBe(L.surface.sync.actionRecordAgain);
+        });
+
+        it('offers Record again once traces are collected', () => {
+            open(traces({ state: 'collected', runs: 2, latest: '2026-11-27T10:00:00Z' }), { recordTraces: vi.fn() });
+            expect(button()!.textContent).toBe(L.surface.sync.actionRecordAgain);
+        });
+
+        it('explains a run that wrote nothing, with its exit code, and offers Try again', () => {
+            open(traces({ lastRecording: { at: '2026-11-27T10:00:00Z', exitCode: 3 } }), { recordTraces: vi.fn() });
+            expect(button()!.textContent).toBe(L.surface.sync.actionTryAgain);
+            expect(text()).toContain(fillTemplate(L.surface.sync.tracesNoTraces, { code: '3' }));
+        });
+
+        it('explains the refusals: no test script, Jest, and a start that failed', () => {
+            open(traces({ lastRecording: { at: 'x', problem: 'no-tests' } }), { recordTraces: vi.fn() });
+            expect(text()).toContain(L.surface.sync.tracesNoTests);
+            expect(button()!.textContent).toBe(L.surface.sync.actionTryAgain);
+            cleanup();
+            open(traces({ lastRecording: { at: 'x', problem: 'unsupported-runner', runner: 'jest' } }), { recordTraces: vi.fn() });
+            expect(text()).toContain(L.surface.sync.tracesUnsupportedRunner);
+            expect(button()!.textContent).toBe(L.surface.sync.actionTryAgain);
+            cleanup();
+            open(traces({ lastRecording: { at: 'x', problem: 'dependencies-missing', runner: 'vitest' } }), { recordTraces: vi.fn() });
+            expect(text()).toContain(L.surface.sync.tracesDependenciesMissing);
+            expect(button()!.textContent).toBe(L.surface.sync.actionTryAgain);
+            cleanup();
+            open(traces({ lastRecording: { at: 'x', problem: 'failed-to-start' } }), { recordTraces: vi.fn() });
+            expect(text()).toContain(L.surface.sync.tracesFailedToStart);
+            expect(button()!.textContent).toBe(L.surface.sync.actionTryAgain);
+        });
+
+        it('tells a call that throws, and enables the button again', async () => {
+            open(traces({}), { recordTraces: vi.fn(async () => { throw new Error('host gone'); }) });
+            fireEvent.click(button()!);
+            await waitFor(() => expect(text()).toContain(L.surface.sync.tracesFailedToStart));
+            expect(button()!.disabled).toBe(false);
+            expect(button()!.textContent).toBe(L.surface.sync.actionTryAgain);
+        });
     });
 
     it('shows "Not available here" instead of a dead button when there is no composer', () => {

@@ -1,13 +1,13 @@
 /**
- * The ONE right drawer (design prototype `#drawer`): 340px, closed until opened, a tab row — Act first, then every registry panel that is available for this
- * graph in the prototype's order (Coverage, Patterns, API, Simulate, Fix, Review, then Domains and Agent runs where the host has them) — and the open tab's
- * body below. Act's body is the root's (`act`, the ActPanel with its children); every other body is its registry component. At or under the sheet width
- * (`layout.drawerSheet`) it is a bottom sheet over the stage: full width, 55% tall, a top border instead of a left one.
+ * The ONE right column (design prototype `#side`, the Answer): always there, never a closed drawer. A tab row — Act (the Answer itself) first, then every registry
+ * panel that is available for this graph in the prototype's order (Coverage, Patterns, API, Simulate, Fix, Review, then Domains and Agent runs where the host
+ * has them) — and the open tab's body below. Act's body is the root's (`act`, the ActPanel with its children); every other body is its registry component.
+ * `column` says where it sits: a fixed third column, the one side column, or (≤900px) the whole pane (`surface/ViewColumns.tsx`).
  *
- * It is controlled by `useDrawer` (the open flag and tab), so a card's `onOpenPanel` opens it at that tab and its edge chevrons reopen and collapse it.
+ * It is controlled by `useDrawer` (the tab), so a card's `onOpenPanel` opens it at that tab; Escape and a panel's own close return to Act.
  */
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeGraphLabels } from '../labels';
 import { cssVar } from '../scene/themeColors';
@@ -18,10 +18,19 @@ import { DRAWER_ORDER, PANELS } from './panels';
 import type { PanelDef, PanelProps, SurfaceEnv } from './registry';
 import { ACT_TAB, type DrawerState } from './useDrawer';
 import type { SurfaceModel } from './useSurface';
-import { DRAWER_WIDTH } from '../layout';
+import { ANSWER_COLUMN, SIDE_COLUMN } from '../layout';
 import { chromeGlyph } from './ui/glyphs';
-import { PanelChevron } from './ui/PanelChevron';
 import { TYPE } from './ui/type';
+
+export type AnswerColumn = 'answer' | 'side' | 'pane';
+
+const COLUMN_BORDER = `1px solid ${cssVar('border')}`;
+/** The prototype's `#side` (a fixed column, its widths in `layout.ts`) and, at ≤900px, the one pane on show. */
+const COLUMN_PLACEMENT: Record<AnswerColumn, CSSProperties> = {
+    answer: { width: ANSWER_COLUMN, flex: 'none', borderInlineStart: COLUMN_BORDER },
+    side: { width: SIDE_COLUMN, flex: 'none', borderInlineStart: COLUMN_BORDER },
+    pane: { flex: 1, width: '100%' },
+};
 
 export interface DrawerProps {
     graph: KnowledgeGraph;
@@ -31,8 +40,8 @@ export interface DrawerProps {
     drawer: DrawerState;
     /** The Act tab's body (the root builds it: it owns the findings the cards read). */
     act: ReactNode;
-    /** A bottom sheet (a narrow container) instead of a right-hand column. */
-    sheet: boolean;
+    /** Where the column sits (`surface/usePane.ts`): the fixed Answer column, the ONE side column, or the whole pane of a single-pane layout. */
+    column: AnswerColumn;
     source?: KnowledgeGraphSource | undefined;
     rootId?: string | undefined;
     rootTitle?: string | undefined;
@@ -62,10 +71,6 @@ export function drawerTabs(graph: KnowledgeGraph, env: SurfaceEnv, panels: reado
 
 export function Drawer(p: DrawerProps) {
     const { labels, drawer, graph, env } = p;
-    if (!drawer.open) return (
-        <PanelChevron testId="kg-panels-button" open={false} side="right" label={labels.surface.panelsLabel} onClick={drawer.toggle}
-            style={{ position: 'absolute', insetInlineEnd: 0, insetBlockStart: '50%', transform: 'translateY(-50%)', borderRadius: '4px 0 0 4px', zIndex: 5 }} />
-    );
     const tabs = drawerTabs(graph, env, p.panels);
     const open = tabs.find((t) => t.id === drawer.tab) ?? null;
     // A panel this graph does not offer (asked for by id from elsewhere) shows the Act tab rather than an empty body.
@@ -73,9 +78,7 @@ export function Drawer(p: DrawerProps) {
     const Body = open?.component;
     const nameOf = (t: PanelDef) => (t.id === 'run' && p.rootTitle ? p.rootTitle : labels[t.labelKey]);
     const subtitle = open ? (labels.surface.drawerSubtitle as Record<string, string | undefined>)[open.id] : undefined;
-    const placement = p.sheet
-        ? { position: 'absolute' as const, left: 0, right: 0, bottom: 0, height: '55%', zIndex: 5, borderTop: `1px solid ${cssVar('border')}` }
-        : { width: DRAWER_WIDTH, flex: 'none' as const, borderInlineStart: `1px solid ${cssVar('border')}` };
+    const placement = COLUMN_PLACEMENT[p.column];
     const tab = (id: string, name: string, on: boolean) => (
         <button
             key={id} type="button" role="tab" id={`kg-drawer-tab-${id}`} aria-selected={on} aria-controls="kg-drawer-body" title={name} aria-label={name} data-tab={id} onClick={() => drawer.pick(id)}
@@ -89,12 +92,11 @@ export function Drawer(p: DrawerProps) {
     );
     return (
         <aside
-            aria-label={labels.surface.panelsLabel} data-testid="kg-drawer" data-sheet={p.sheet ? 'true' : undefined}
+            aria-label={labels.surface.panelsLabel} data-testid="kg-drawer" data-column={p.column}
             onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); drawer.close(); } }}
             style={{ ...placement, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, boxSizing: 'border-box', background: cssVar('panel'), color: cssVar('text'), maxWidth: '100%' }}
         >
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px', borderBottom: `1px solid ${cssVar('border')}`, flex: 'none' }}>
-                <PanelChevron testId="kg-drawer-close" open side="right" label={labels.close} onClick={drawer.close} />
                 <div role="tablist" aria-label={labels.surface.panelsLabel} style={{ display: 'flex', gap: 2, minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none' }}>
                     {tab(ACT_TAB, labels.surface.header.drawerTabAct, tabId === ACT_TAB)}
                     {tabs.map((t) => tab(t.id, nameOf(t), t.id === tabId))}

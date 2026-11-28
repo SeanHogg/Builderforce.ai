@@ -46,7 +46,7 @@ export interface HeaderLabels {
     /** `{title}`, `{at}`, `{count}`. */
     time: Record<'label' | 'aria' | 'now' | 'commitAria', string>;
     /** The header: the review action's failure words, the parity line (`{local}`, `{server}`) and the overlay sentence. */
-    header: Record<'statusLabel' | 'updateFailed' | 'reviewFailed' | 'parityDiffers' | 'overlaysNote' | 'rootsLabel' | 'topLevel' | 'panesLabel' | 'paneCode' | 'panePicture' | 'drawerTabAct', string>;
+    header: Record<'statusLabel' | 'updateFailed' | 'reviewFailed' | 'parityDiffers' | 'overlaysNote' | 'rootsLabel' | 'topLevel' | 'panesLabel' | 'paneCode' | 'panePicture' | 'paneAnswer' | 'drawerTabAct', string>;
     /** The ask bar's placeholder per question, as a sentence; `{name}` is the station, the line or the folder. */
     askSentence: Record<QuestionId, string>;
     /** The ask bar's note per question: how it is answered. */
@@ -135,6 +135,7 @@ export const HEADER_DEFAULTS: HeaderLabels = {
         panesLabel: 'Pane',
         paneCode: 'Code',
         panePicture: 'Picture',
+        paneAnswer: 'Answer',
         drawerTabAct: 'Act',
     },
     askSentence: {

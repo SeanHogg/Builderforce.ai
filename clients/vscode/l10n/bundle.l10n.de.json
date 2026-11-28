@@ -1673,5 +1673,8 @@
   "Sign in to BuilderForce first.": "Melde dich zuerst bei BuilderForce an.",
   "Another BuilderForce window is already running a procedure.": "Ein anderes BuilderForce-Fenster führt bereits einen Ablauf aus.",
   "Stopped before the run began.": "Gestoppt, bevor der Lauf begann.",
-  "BuilderForce: .builderforce/project.json was linked to another project in the meantime, so it was left unchanged.": "BuilderForce: .builderforce/project.json wurde inzwischen mit einem anderen Projekt verknüpft und blieb daher unverändert."
+  "BuilderForce: .builderforce/project.json was linked to another project in the meantime, so it was left unchanged.": "BuilderForce: .builderforce/project.json wurde inzwischen mit einem anderen Projekt verknüpft und blieb daher unverändert.",
+  "Record traces": "Traces aufzeichnen",
+  "Choose the package whose tests to run": "Paket wählen, dessen Tests ausgeführt werden",
+  "last used": "zuletzt verwendet"
 }

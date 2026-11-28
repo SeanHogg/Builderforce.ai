@@ -17,6 +17,8 @@ export interface ServerMoreProps {
     labels: KnowledgeGraphLabels;
     sync: SyncStatus;
     source?: KnowledgeGraphSource | undefined;
+    /** The reviewed root: the source records its traces. */
+    rootId?: string | undefined;
     history?: HistoryRead | undefined;
     lastReviewedAt?: string | undefined;
     onCompose?: ComposeFn | undefined;
@@ -25,13 +27,13 @@ export interface ServerMoreProps {
     onResend?: (() => void) | undefined;
 }
 
-export function ServerMore({ labels, sync, source, history, lastReviewedAt, onCompose, onOpenPanel, onResend }: ServerMoreProps) {
+export function ServerMore({ labels, sync, source, rootId, history, lastReviewedAt, onCompose, onOpenPanel, onResend }: ServerMoreProps) {
     // One recorded list holds skipped files and the folders never read: told apart by reason.
     const split = splitSkipped(sync.skipped ?? []);
     return (
         <>
             <ServerResend labels={labels} skippedCount={split.files.length} onResend={onResend} />
-            <SyncSources sources={sync.sources} labels={labels} onCompose={onCompose} onOpenPanel={onOpenPanel} />
+            <SyncSources sources={sync.sources} labels={labels} source={source} rootId={rootId} onCompose={onCompose} onOpenPanel={onOpenPanel} />
             <SyncExcluded folders={split.folders} recorded={sync.skipped !== undefined} labels={labels} />
             <SyncDelta commits={history?.commits ?? []} hasHistory={!!source?.history} loading={history?.loading} lastReviewedAt={lastReviewedAt} labels={labels} />
         </>

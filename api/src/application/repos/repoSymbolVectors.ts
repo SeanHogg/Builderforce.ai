@@ -24,7 +24,7 @@
  * AI call; only the query is embedded.
  */
 
-import type { MapSymbol, RepoGraph } from '@builderforce/repo-map';
+import type { MapSymbol, RepoGraph } from '@seanhogg/builderforce-code/graph';
 import { sha256Hex, type IndexDoc } from '@seanhogg/builderforce-memory/knowledge';
 import type { Env } from '../../env';
 import { fnv1a32 } from '../../domain/shared/strings';

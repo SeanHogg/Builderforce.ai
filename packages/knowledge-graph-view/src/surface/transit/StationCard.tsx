@@ -55,7 +55,7 @@ export function StationCard({ card, labels, type, answer, narrow, boxRef, loadin
     const complexity = card.stats.find((k) => k.key === 'complexity');
     return (
         <NoteCard
-            role="station" ariaLabel={card.name} name={card.name} kind={kindLabel(labels, typeLegendKey(type))} narrow={narrow} boxRef={boxRef} answer={answer} onKind={type === 'source' ? onCode : undefined} detail={callersDetail}
+            role="station" toggleLabels={t} ariaLabel={card.name} name={card.name} kind={kindLabel(labels, typeLegendKey(type))} narrow={narrow} boxRef={boxRef} answer={answer} onKind={type === 'source' ? onCode : undefined} detail={callersDetail}
             glyph={<ShapeGlyph shape={typeShape(type)} size={14} />}
             meta={<span style={TYPE.meta}>{card.meta}{card.leaf ? ` · ${t.leaf}` : ''}</span>}
             facts={(

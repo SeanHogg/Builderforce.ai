@@ -3,7 +3,7 @@
 export const REVIEW_WORDS = {
     /** The review action's status chip (right end of the ask-bar row). `{files}` is a counted phrase ("18,886 files"), `{date}`, `{age}`, `{stored}`, `{done}`, `{total}`, `{eta}`, `{pct}`, `{left}`. */
     chipNotReviewed: 'Not reviewed · {files}',
-    chipNotReviewedPlain: 'Not reviewed',
+    chipNotReviewedPlain: 'Not reviewed yet',
     chipReviewedStored: 'Reviewed {date} · {stored}',
     chipReviewedSynced: 'Reviewed {age} · in sync',
     chipReviewed: 'Reviewed {date}',
@@ -11,12 +11,26 @@ export const REVIEW_WORDS = {
     chipCounting: 'Counting · {files} so far',
     chipCountingPlain: 'Counting files…',
     chipReady: 'Ready to review',
-    chipReviewing: 'Reviewing · {done} of {total} · ~{eta} left',
-    chipReviewingNoEta: 'Reviewing · {done} of {total}',
     chipReviewingPlain: 'Reviewing…',
     chipStopping: 'Stopping · saving what was read',
     chipStopped: 'Stopped at {pct}% · {left} left',
     chipStoppedPlain: 'Stopped',
+    /** Reviewing or updating, with how far it is (`{pct}`); N files changed since the last review (`{files}` a counted phrase, `{time}` a clock time). */
+    chipReviewingPct: 'Reviewing · {pct}%',
+    chipUpdatingPct: 'Updating · {pct}%',
+    chipChanged: '{files} changed since {time}',
+    /** The Run button beside the chip, by what the next review is; its tooltips. */
+    runFirst: 'Review this project',
+    runUpdate: 'Update review',
+    runAgain: 'Review again',
+    runStop: 'Stop',
+    runFirstTip: 'Read the project and answer the three questions',
+    runUpdateTip: 'Read the changed files again',
+    runAgainTip: 'Read every file again',
+    runStopTip: 'Stop the review',
+    /** The line at the top of the Answer. `{files}` a counted phrase, `{time}` a clock time. */
+    asofChanged: '{files} changed since the review at {time}',
+    asofUpdating: 'Updating the review · answers below are from {time}',
     /** The review action's button, by what the next action is. `{root}`. */
     actionReview: 'Review {root}',
     actionUpdate: 'Update review',

@@ -430,8 +430,10 @@ async function reapDroppedHandoffs(db: Db, executionRepo: ExecutionRepository, d
     if (droppedHandoff({ payload: row.payload, status: row.status, nowMs, updatedAtMs }).fail) ids.push(row.id);
   }
   if (ids.length === 0) return [];
+  // Re-check the first-tick marker and heartbeat at the write. A runner can
+  // start after the candidate read while its status is still in flight.
   return executionRepo.failWhere(
-    and(inArray(executions.id, ids), inArray(executions.status, ['pending', 'submitted', 'running']))!,
+    and(inArray(executions.id, ids), droppedPredicate)!,
     DROPPED_HANDOFF_REASON,
   );
 }

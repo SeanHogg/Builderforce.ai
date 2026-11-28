@@ -32,6 +32,7 @@ export interface ProbeRow {
   /** Whether any pending / submitted / running execution exists (the reaper's re-signal arm). */
   live_runs?: unknown;
   late_steer_retries?: unknown;
+  dropped_handoff?: unknown;
 }
 
 export interface ReaperFakeDbScript {
@@ -41,12 +42,14 @@ export interface ReaperFakeDbScript {
   candidates: Row[];
   /** Rows the stale HOST-candidate SELECT returns (fleet-failover tests). */
   hostCandidates: Row[];
+  /** Rows observed between a recorded cloud handoff and its first tick. */
+  handoffCandidates: Row[];
   /** Hosts `pickFailoverHost` sees as online failover targets: their ids. */
   onlineHosts: number[];
   /** Statement kinds issued, in order: execute | candidates | hosts | select | update | delete | insert. */
   calls: string[];
   /** Rows an UPDATE returns. Default: none. */
-  onUpdate: (set: Row, params: unknown[]) => Row[];
+  onUpdate: (set: Row, params: unknown[], predicate: string) => Row[];
   onDelete: (params: unknown[]) => void;
   onInsert: (values: Row) => void;
 }
@@ -56,6 +59,7 @@ export function newReaperFakeDbScript(overrides: Partial<ReaperFakeDbScript> = {
     probe: () => ({ host_running: script.hostCandidates.length > 0, cloud_running: script.candidates.length > 0, queued: false, paused: false, park_age: false }),
     candidates: [],
     hostCandidates: [],
+    handoffCandidates: [],
     onlineHosts: [],
     calls: [],
     onUpdate: () => [],
@@ -101,6 +105,7 @@ export function createReaperFakeDb(script: ReaperFakeDbScript) {
       const where = () => {
         if (kind === 'candidates') return selectResult(script.candidates);
         if (kind === 'hostCandidates') return selectResult(script.hostCandidates);
+        if ('payload' in fields && 'updated_at' in fields && 'status' in fields) return selectResult(script.handoffCandidates);
         // 'select': either the failover-host target query (FROM agent_hosts, no fields of
         // interest beyond id) or an intent/other read — answer onlineHosts for the host probe.
         return selectResult(script.onlineHosts.map((id) => ({ id })));
@@ -115,7 +120,10 @@ export function createReaperFakeDb(script: ReaperFakeDbScript) {
       script.calls.push('update');
       return {
         set: (set: Row) => ({
-          where: (cond: unknown) => leaf(script.onUpdate(set, paramsOf(cond))),
+          where: (cond: unknown) => {
+            const query = cond ? dialect.sqlToQuery(cond as SQL) : { params: [], sql: '' };
+            return leaf(script.onUpdate(set, query.params, query.sql));
+          },
         }),
       };
     },

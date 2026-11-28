@@ -46,7 +46,7 @@ vi.mock("./knowledgeFs", () => ({
 vi.mock("./vscodeDirectorySource", () => ({ createDirectorySource: () => ({ skippedFolders: () => [] }) }));
 vi.mock("./knowledgeJudgement", () => ({ editorJudgement: async () => undefined, judgeConfigured: async () => false }));
 vi.mock("@builderforce/agent-tools/prefetch", () => ({ readPartitions: async () => ({ partitions: [] }) }));
-vi.mock("@builderforce/repo-map", () => ({ repoMapPort: {} }));
+vi.mock("@seanhogg/builderforce-code/graph", () => ({ repoMapPort: {} }));
 vi.mock("@seanhogg/builderforce-brain-embedded", () => ({ NOT_SIGNED_IN: "not-signed-in" }));
 vi.mock("../runDelta/sideFileFacts", () => ({ sideFileFacts: async () => new Map() }));
 

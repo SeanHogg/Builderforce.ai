@@ -13,11 +13,11 @@
 
 import { readFile } from "node:fs/promises";
 import * as nodePath from "node:path";
-import type { CodeSymbol } from "@builderforce/agent-tools";
+import type { CodeSymbol } from "@seanhogg/builderforce-code/parse";
 import { existsSync } from "node:fs";
 import { cappedFileFacts, documentDoc, moduleFileCandidates, reviewPacks, type ModuleAliases, type ModuleResolution } from "@builderforce/agent-tools/knowledge";
 import { extractFileFacts, FILE_FACTS_REVISION, hasFileFacts } from "@builderforce/agent-tools/node-file-facts";
-import { treeSitterLanguageOf } from "@builderforce/agent-tools/node-tree-sitter";
+import { treeSitterLanguageOf } from "@seanhogg/builderforce-code/parse/node";
 import { DEFAULT_MAX_FILE_BYTES, ExtractFailed, extractJob, isBinaryText, isDocumentPath, reasonOf, type ExtractJob, type ExtractJobResult, type FileFacts } from "@seanhogg/builderforce-memory/knowledge";
 import { nodeContentHash } from "../nodeSha256";
 

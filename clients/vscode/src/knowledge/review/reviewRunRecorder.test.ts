@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyReplicaState } from "@builderforce/agent-tools/knowledge";
 import type { KnowledgeStoredRun } from "../knowledgeProtocol";
+import type { Finding } from "@seanhogg/builderforce-memory/knowledge";
 import { createRunRecorder, newRunId, RUN_POST_INTERVAL_MS, runKindOf } from "./reviewRunRecorder";
+import { scoreOfFindings } from "./reviewScore";
 
 const step = (path: string, outcome: "ok" | "failed" = "ok") => ({ path, phase: "extract" as const, ms: 5, outcome, lane: 0, ...(outcome === "failed" ? { reason: "boom" } : {}) });
 
@@ -77,6 +79,39 @@ describe("close and flush", () => {
     recorder.flush();
     expect(posted.length).toBe(before + 1);
     expect(posted.at(-1)).toEqual(closed);
+  });
+});
+
+describe("the run's score", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const finding = (kind: string, severity: Finding["severity"]): Finding => ({ id: `${kind}-${severity}`, kind, pack: "code", nodes: [], severity, params: {} });
+  const recorder = (history?: boolean) => createRunRecorder({ id: "r", root: "root-a", kind: "review", ...(history === false ? { history } : {}), post: () => undefined });
+
+  it("stores maintainability and the fundamentals failing on a finished run, from scoreOfFindings", () => {
+    const findings = [finding("dependency-cycle", "error"), finding("dependency-cycle", "warn"), finding("god-file", "warn"), finding("unused-export", "info")];
+    const closed = recorder().close("done", undefined, undefined, findings);
+    expect(closed).toMatchObject(scoreOfFindings(findings));
+    // Two distinct kinds fail (the note does not count), and the index sits below 100.
+    expect(closed.missing).toBe(2);
+    expect(closed.maintainability).toBeLessThan(100);
+  });
+
+  it("scores a root with no findings 100 with none missing", () => {
+    expect(recorder().close("done", undefined, undefined, [])).toMatchObject({ maintainability: 100, missing: 0 });
+  });
+
+  it("stores no score on a run that did not finish, or when no findings were read", () => {
+    const stopped = recorder().close("stopped", undefined, undefined, [finding("god-file", "error")]);
+    expect(stopped.maintainability).toBeUndefined();
+    expect(stopped.missing).toBeUndefined();
+    expect(recorder().close("done").maintainability).toBeUndefined();
+  });
+
+  it("records that the git history was skipped, and says nothing when it was read", () => {
+    expect(recorder(false).run.history).toBe(false);
+    expect(recorder().run.history).toBeUndefined();
   });
 });
 

@@ -32,7 +32,7 @@ import {
 } from "@builderforce/agent-tools/prefetch/index.js";
 import { createKnowledgeClient, type AnalysisSnapshotPayload, type KnowledgeClient } from "@builderforce/knowledge-client";
 import { defineRegistry, type PrefetchPort } from "@builderforce/prefetch";
-import { repoMapPort } from "@builderforce/repo-map";
+import { repoMapPort } from "@seanhogg/builderforce-code/graph";
 import { readSharedEnvVar } from "../../infra/env-file.js";
 import { logDebug } from "../../logger.js";
 import { getKnowledgeLoopService } from "../../infra/knowledge-loop.js";

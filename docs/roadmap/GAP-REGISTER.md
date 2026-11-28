@@ -56,7 +56,7 @@
 - `AE-G022` **Knowledge change detection has no perf test (PRD 41 §B2).** Assert a warm plan of the `agentic` tree under 3 s and a cold plan in git under 30 s. [make.md › PRD 41](../../docs/specs/make.md#b2-change-detection--targets)
 - `AE-G023` **No network-denied map-digest test (PRD 41 §A7).** Add a drawn-model digest test on a linked workspace of about 2,000 files: the offline map equals the online map, is unchanged against an older API, and opens after a review that hits 429 on every sync. [make.md › PRD 41](../../docs/specs/make.md#a7-the-visualizer-draws-from-the-local-projection--acceptance-only)
 - `AE-G024` **No golden-path cloud-agent E2E (PRD 09 §5),** so the §3 validation matrix is unproven. Add the scripted `qa-e2e` run (dispatch, clone, file change, steering, finalize or `pr_skipped`, telemetry reconstruction, teardown). Done when `pnpm qa:cloud-agents` passes three times in a row. [make.md › PRD 09](../../docs/specs/make.md#5-golden-path-e2e-the-operators-self-validation-button)
-- `AE-G025` **Cloud runs: ten PRD 09 gaps beyond egress are open.** P0: a start-timeout and a test for the dropped dispatch→`CloudRunnerDO` handoff (D2), and a per-cloud-agent budget ceiling (B1). P1/P2: `no_changes` status (W5), mergeability (W6), typed `provider_auth_failed` (W7), a repo-size ceiling (W9), branch collision (W10), a workspace-outside-checkout assertion (W12), typed `no_repository` (D4), a model-entitlement pre-flight (E6). [make.md › PRD 09](../../docs/specs/make.md#4-open-gaps)
+- `AE-G025` **Cloud-run hardening and acceptance (PRD 09).** Open rows cover the dispatch → `CloudRunnerDO` handoff (D2), the agent budget ceiling (B1), mergeability (W6), the repo-size ceiling (W9), branch collisions (W10), and model entitlement (E6). Local verification for W5, W7, W12 and D4 is recorded in [DONE.md](../../DONE.md). [make.md › PRD 09](../../docs/specs/make.md#4-open-gaps)
 - `AE-G026` **In VS Code, the progress guard's final no-tools `finish` turn is answered under the `chat` role, not the run's coding role.** The guard shipped on 2026-11-16 (VS Code 2026.10.187).
   - The Brain host forces the finish as a menu with `tools: []` from `brain-embedded/src/runStore/progressGuard.ts`, while agent-run's A3 lever stays off on the Brain. So `selection.final` and `PolicyContext.finalTurn` are never set there.
   - The model still comes from the run when one is held. Only the role's token cap differs, and the report is still written.
@@ -192,7 +192,6 @@ Source: [offline-first review](../../docs/specs/make.md#design--web-rovr-and-vsi
 ### Autonomous delivery `[delivery]`
 
 - `AE-G044` **`SwimlaneCoordinator` / `ticket_runs` is still a second engine (PRD 37 Phase 5).** Converge the task-status flow onto the manifest as the single source of truth. [make.md › PRD 37](../../docs/specs/make.md#13-phase-5--convergence)
-- `AE-G045` **MCP has no `kanban.handoff` (PRD 37 §8).** Hand-offs are emitted only by `coordinateTicket.ts`. Add the tool or drop the requirement. [make.md › PRD 37](../../docs/specs/make.md#8-api--mcp-surface)
 - `AE-G046` **No cross-incident accountability read model (PRD 37 §5.10).** Per-ticket gaps and incident links exist. Aggregate them by stage over the quality/DORA lenses, and feed durable findings into Evermind lessons. [make.md › PRD 37](../../docs/specs/make.md#510-incident-management-linkage--process-improvement-loop)
 - `AE-G047` **The editor ship directive still tells the agent to review its own change (found by the 2026-11-17 PRD verification).** `brain-embedded/src/selfReviewShip.ts` step 2 "SELF-REVIEW" contradicts PRD 45 OD-1 (a fresh reviewer, never the author). Route the review through the independent reviewer. [make.md › PRD 45](../../docs/specs/make.md#prd-45--deterministic-run-gates-and-loop-economics).
 - `AE-G048` **PRD 23: a PRD- or docs-only run still opens a PR, and shared-infrastructure and credential failures are journal entries, not incidents (found by the 2026-11-17 PRD verification).** The circuit breaker does not show `blocked_reason` / `next_retry_at`. [make.md › PRD 23](../../docs/specs/make.md#prd-23--manager-pr-review-acceptance-evidence-and-ticket-recovery).
@@ -363,7 +362,7 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
 - `REL-G008` **A red commit still publishes to the CDN.** *Blocker: operator decision; release order is deliberate.*
 - `REL-G009` **Flaky or heap-bound tests:** `CreationCanvas.test.tsx`, `agents/sandbox/registry.test.ts:207`, `useBrainConversation.test.tsx`, `harness/scenarios.test.ts`.
 - `REL-G010` **CI safety:** no ephemeral-DB migrate dry-run; `production` reviewer rule unset; `qa-e2e` in no workflow; no CodeQL workflow.
-- `REL-G011` **`packages/repo-map` doesn't declare `agent-tools`.**
+- `REL-G011` **`packages/repo-map` (now `packages/code` `/graph`) did not declare `agent-tools`.**
 - `REL-G012` **builderforce-inference console builds only when nested.** *Blocker: operator decision on checkout layout.*
 
 ### LLM gateway and routing `[agents]`
@@ -488,7 +487,25 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - `useStageWiring`: the focus-return key after popping a system or app frame.
   - Tests for the skip rule, `toRung` (now in `stage/drill/useLevelSteps.ts`) and `levelChildren` drills. vitest has not been run since the change; `level.test.ts` may assert the old `TIER_Z` sign and `dir:` keys.
   - The Map/3D scene no longer draws the describes-links to docs or the HTTP walls. Re-add them as level links if they are wanted.
-  - In the other 3D cameras, source/system/unit marks now stand on the square outline instead of their silhouettes.- `AE-G059` **The 3D view is copied per surface, the canvas Room is a separate scene, and app components and agents are not drawn in 3D** (user, 2026-11-26).
+  - In the other 3D cameras, source/system/unit marks now stand on the square outline instead of their silhouettes.
+- `AE-G071` **Visualizer mockup update (`.builderforce/design/code-visualizer.src.html`, 2026-11-27) is not yet in the live view.** This is in flight on 2026-11-28.
+  - **Being built:**
+    - collapsible stage card (`NoteCard`)
+    - three columns, Code | Picture | Answer, with a Code/Picture/Answer pane switch on narrow screens
+    - City height picker: Lines / Parts / Changes
+    - Colour by: Needs a look / Changes / Owner / Fundamental
+  - **Queued, view side:**
+    - first-run "Review this project" card with phases and "Open the last review"
+    - review chip "N files changed since HH:MM", plus a separate Run button (Review this project / Update review / Review again / Stop)
+    - an "as of" line at the top of the Answer
+    - a changed-since-review set that applying a fix or restructure adds to
+  - **Queued, host side:**
+    - a review schedule: after every commit / every night / only when asked. None exists; it would sit next to `knowledgeSourceWatcher.ts`.
+    - a maintainability score and missing-fundamentals count stored per run, for Past reviews
+    - a per-review switch to skip 90-day history
+    - the Reviews tab's "Changed since then" and "Keep it current" sections
+  - **Blocked: "Fundamental" colouring.** The live view has no "What are the basics?" question and no per-node fundamentals data: no finding kind or badge marks a fundamental as failed, and there is no list of the 22 checks. The mockup offers the option only on that question. Blocker: the fundamentals check (its checks and a per-node pass/fail result) must exist in the review first. Then add a `fund` preset to `surface/overlays.ts`.
+- `AE-G059` **The 3D view is copied per surface, the canvas Room is a separate scene, and app components and agents are not drawn in 3D** (user, 2026-11-26).
   - There are four `<Canvas>` roots and three camera systems: the KG `stage/*`, `world3d/WorldViewport`+`Scene3D`, `RoomScene` and `Model3dViewport`.
   - Agents appear only as generic Room seats, and nothing renders an `AppBlueprint`.
   - Fix: extract `@builderforce/stage3d` from the KG stage, and add one content source each for code, blueprint, agents, room, model3d and brain. Walk becomes a rig camera mode. Delete the per-surface canvases.
@@ -654,10 +671,10 @@ Source: [platform-duplication-audit.md §2](../specs/tasks/platform-duplication-
 
 The audit found 13 implementations. On a single machine, three hosts could index the same repository.
 
-The TypeScript `@seanhogg/builderforce-code-index` combines the following components.
+The TypeScript `@builderforce/agent-tools/node-code-index` combines the following components.
   - agent-tools WASM tree-sitter, extended to 11 languages;
   - a port of the bf-index chunk rules;
-  - packages/repo-map as the graph and map;
+  - packages/code `/graph` as the graph and map;
   - the memory knowledge-index as the store and search.
 
   It runs on every host, with a benchmark gate before bf-index is retired.
@@ -776,7 +793,7 @@ Details, paths and migration order: `docs/specs/tasks/platform-duplication-audit
 
 See `docs/specs/tasks/platform-duplication-audit.md` §6 for the 17 closed findings and the remaining release step.
 
-- `SHELL-G016` **Canvas registers browser shell start, poll and stop.** The WebContainers 2026.11.30 candidate builds and passes the focused cancellation tests. Publish it and verify Canvas consumes the release.
+- `SHELL-G016` **WebContainers 2026.11.30 is published.** The frontend pins the released packages. Verify the deployed Canvas uses them for process-tree cancellation.
 
 ### Auth and cloud client consolidation `[platform]`
 
@@ -784,7 +801,7 @@ See `docs/specs/tasks/platform-duplication-audit.md` §7 for the 19 closed findi
 
 - `AUTH-G021` **15-minute web and workspace tokens write about 2 `auth_tokens` rows every 11 minutes per active session,** each kept 7 days by the expired-credential sweep. Neon core storage was last noted at 504/512 MB.
   - Fix: a shorter sweep grace for superseded rows (`superseded_by IS NOT NULL`), keeping just enough for reuse detection, plus a row-count check on the storage dashboard.
-- `AUTH-G020` **The neutral workspace-switch route is implemented.** VS Code and Spawn prefer `POST /api/auth/workspace-token`, with fallback for older gateways. Verify deployed client versions and production request counts for `POST /api/vscode/tenants/:id/token` before retiring it.
+- `AUTH-G020` **Spawn 2026.10.4 ships the neutral workspace-switch client.** Publish the corresponding VS Code update, then verify production request counts for `POST /api/vscode/tenants/:id/token` before retiring it.
 
 ### Security policy consolidation `[platform]`
 

@@ -3,7 +3,7 @@ import * as fs from "fs/promises";
 import * as path from "path";
 import * as crypto from "crypto";
 import { gitIgnoredMatcher } from "@builderforce/agent-tools/node-git-ignore";
-import { isIndexedDirName } from "@builderforce/agent-tools/skip-dirs";
+import { isIndexedDirName } from "@seanhogg/builderforce-code/walk";
 import { routeComplete, type ModelRoute } from "../models/modelRouting";
 import { HOST_EXTRA_SKIP_DIRS } from "../workspace/hostSkipDirs";
 

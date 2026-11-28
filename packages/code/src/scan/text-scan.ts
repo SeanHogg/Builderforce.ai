@@ -6,10 +6,43 @@
  * same way the editor does. The Node ripgrep backend imports the pattern helpers from here.
  */
 
-import type { RepoSearchResult } from "./capabilities.js";
 import { READ_MAX_BYTES, SEARCH_MAX_MATCHES } from "@builderforce/tool-output-policy";
-import { isIndexedDirName } from "./skipDirs.js";
-import type { WorkspaceFs } from "./workspace.js";
+import { isIndexedDirName } from "../walk/skipDirs.js";
+
+/** Why an operation on a workspace file failed. The ONE vocabulary every host's file tools share. */
+export type FileErrorCode = "not_found" | "is_directory" | "outside_root" | "too_large" | "no_match" | "ambiguous" | "unsupported" | "invalid" | "io";
+
+/** One directory entry. `path` is root-relative POSIX. */
+export interface ScanEntry {
+  path: string;
+  kind: "file" | "dir";
+  size?: number;
+}
+
+/** What a read found: nothing, a directory, or the (possibly byte-capped) text. */
+export type ScanRead =
+  | { status: "not_found" }
+  | { status: "is_directory" }
+  | { status: "ok"; content: string; truncated: boolean };
+
+/** The read side of a workspace: all the scanner needs (a host's `WorkspaceFs` satisfies it structurally). */
+export interface ScanFs {
+  /** The immediate children of `dir` (one level; the scanner walks). A missing or unreadable `dir` throws. */
+  list(dir: string, opts: { signal?: AbortSignal }): AsyncIterable<ScanEntry>;
+  /** Read at most `maxBytes`; `truncated` says more remains. */
+  read(path: string, opts: { maxBytes: number }): Promise<ScanRead>;
+}
+
+/** What a search answered. */
+export interface ScanResult {
+  ok: boolean;
+  query?: string;
+  total?: number;
+  truncated?: boolean;
+  matches?: Array<{ path: string } & Record<string, unknown>>;
+  error?: string;
+  code?: FileErrorCode;
+}
 
 /** Files a scan reads before it stops and reports `truncated` (never "absent"). */
 export const SCAN_MAX_FILES = 4_000;
@@ -138,7 +171,7 @@ function scanText(rel: string, content: string, re: RegExp, limit: number, lineM
  * shallow files across the whole tree are read before the file budget goes on one deep subtree.
  * A capped scan with no matches is reported `truncated`, never as "absent".
  */
-export async function scanFiles(fs: WorkspaceFs, query: string, scope: string, opts: ScanOptions = {}): Promise<RepoSearchResult> {
+export async function scanFiles(fs: ScanFs, query: string, scope: string, opts: ScanOptions = {}): Promise<ScanResult> {
   const re = compileSearchPattern(query, smartCaseSensitive(query));
   const dirFilter = opts.dirFilter ?? isIndexedDirName;
   const maxFiles = opts.maxFiles ?? SCAN_MAX_FILES;
@@ -147,7 +180,7 @@ export async function scanFiles(fs: WorkspaceFs, query: string, scope: string, o
   const matches: SearchMatch[] = [];
   let scanned = 0;
   let truncated = false;
-  const stopped = (): RepoSearchResult => ({ ok: false, query, error: "search stopped", code: "io" });
+  const stopped = (): ScanResult => ({ ok: false, query, error: "search stopped", code: "io" });
 
   const concurrency = Math.max(1, Math.floor(opts.concurrency ?? 1));
 

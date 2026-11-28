@@ -10,6 +10,7 @@ import { quietButton } from '../../styles';
 import type { ReviewRunSummary } from '../../types';
 import { Bar, Section } from '../drawers/ui';
 import { TYPE } from '../ui/type';
+import { scoreText } from './ReviewPastCard';
 import { kindKey, outcomeKey, rateText, reasonKind, runDurationMs, spanText, whenText, type ReasonKind } from './runModel';
 import { extractProgress, paceOf } from './runPace';
 import type { RunHistoryRead } from './useReviewRunRecord';
@@ -46,6 +47,7 @@ function Row({ run, labels, shown, onOpen }: { run: ReviewRunSummary; labels: Kn
     const meta = [
         read && fillTemplate(r.rowRead, { read: read.done.toLocaleString(), total: read.total.toLocaleString() }),
         pace && fillTemplate(r.rowRate, { rate: rateText(pace.rate) }),
+        run.maintainability !== undefined && run.missing !== undefined && scoreText(labels, run),
         run.failureCount > 0 && (why ? fillTemplate(r.rowFailuresWhy, { count: run.failureCount, reason: t.reasons[why] }) : fillTemplate(r.rowFailures, { count: run.failureCount })),
     ].filter((x): x is string => typeof x === 'string');
     return (

@@ -4,6 +4,7 @@ import type { KnowledgeGraphLabels } from '../../labels';
 import type { StoredReviewRun } from '../../types';
 import type { ReviewRun } from '../../useReviewRun';
 import type { PaceRun } from './runPace';
+import { ReviewCards, type ReviewCardsProps } from './ReviewCards';
 import { ReviewDone } from './ReviewDone';
 import { ReviewNow } from './ReviewNow';
 import { ReviewIdle, ReviewPlanning, ReviewStart } from './ReviewStart';
@@ -26,9 +27,18 @@ export interface ReviewTabProps {
     /** Opens a run's detail (the Runs tab): a stopped run's Details, the running run's failures and slowest files. */
     onDetails(runId: string): void;
     onOpenRun(runId: string): void;
+    /** The cards under a review that is not running (last review, changed, keep it current, past, what it reads); absent ⇒ none. */
+    cards?: ReviewCardsProps | undefined;
 }
 
-export function ReviewTab({ labels, review, live, hostRunning, hostStoppingSince, history, queued, root, onDetails, onOpenRun }: ReviewTabProps) {
+export function ReviewTab({ cards, ...props }: ReviewTabProps) {
+    const body = <ReviewState {...props} />;
+    const status = props.review.state.status;
+    const resting = !props.hostRunning && (status === 'idle' || status === 'cancelled' || status === 'aborted' || status === 'done' || status === 'error');
+    return cards && resting ? <>{body}<ReviewCards {...cards} /></> : body;
+}
+
+function ReviewState({ labels, review, live, hostRunning, hostStoppingSince, history, queued, root, onDetails, onOpenRun }: Omit<ReviewTabProps, 'cards'>) {
     const state = review.state;
     if (hostRunning && live) {
         return hostStoppingSince !== undefined

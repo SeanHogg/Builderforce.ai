@@ -13,7 +13,7 @@
  * with a fake tree and no browser.
  */
 
-import { isVcsMetadataName, type SkippedFolder } from '@builderforce/agent-tools/knowledge';
+import { isVcsMetadataName, type SkippedFolder } from '@seanhogg/builderforce-code/walk';
 import {
   byPath, textContentHash, hashesByBytes, hashesByContent, hostRootId, isSkippedPath, metadataHash, normalizePath, subtleBytesHash, subtleContentHash, textDocument,
   type ByteReadableSource, type ContentHashedSource,

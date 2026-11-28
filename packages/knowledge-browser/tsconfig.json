@@ -13,6 +13,8 @@
     "noEmit": true,
     "typeRoots": ["../../frontend/node_modules/@types"],
     "paths": {
+      "@seanhogg/builderforce-code/scan": ["../code/src/scan/index.ts"],
+      "@seanhogg/builderforce-code/edit": ["../code/src/edit/index.ts"],
       "@builderforce/tool-output-policy": ["../tool-output-policy/src/index.ts"],
       "@builderforce/agent-tools": ["../agent-tools/src/index.ts"],
       "@builderforce/agent-tools/knowledge-index": ["../agent-tools/src/knowledge-index.ts"],
@@ -28,10 +30,9 @@
       "@builderforce/code-shield": ["../code-shield/src/index.ts"],
       "@builderforce/sarif": ["../sarif/src/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
-      "@builderforce/agent-tools/code-mask": ["../agent-tools/src/knowledge/codeMask.ts"],
+      "@seanhogg/builderforce-code/parse": ["../code/src/parse/index.ts"],
       "@builderforce/agent-tools/sampling": ["../agent-tools/src/sampling.ts"],
-      "@builderforce/agent-tools/glob": ["../agent-tools/src/glob.ts"],
-      "@builderforce/agent-tools/skip-dirs": ["../agent-tools/src/skipDirs.ts"],
+      "@seanhogg/builderforce-code/walk": ["../code/src/walk/index.ts"],
       // Source-only: the peers live in the HOST's install, as `vitest.config.ts` resolves
       // them, so `tsc -p .` reads them from `frontend/node_modules` too (react and three
       // through their `@types/*`). Named one by one: no catch-all `*` for a source package.

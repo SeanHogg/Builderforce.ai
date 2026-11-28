@@ -14,10 +14,7 @@
  * Pure.
  */
 
-import { symbolLanguageOf } from '../symbols.js';
-
-/** The ONE regex-literal escaper (preSearch.ts, pure), surfaced with the masker for scans over masked text. */
-export { escapeRegex } from '../preSearch.js';
+import { symbolLanguageOf } from './symbols.js';
 
 export type CommentFamily = 'c' | 'hash';
 

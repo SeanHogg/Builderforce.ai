@@ -3,7 +3,8 @@
  * ONE reading every guard here (and the post-hoc run report) uses, so a live advisory
  * and the report written about the same run can never disagree on what "identical" means.
  */
-import { callPathOf, stableStringify } from "@builderforce/agent-tools";
+import { stableStringify } from "@builderforce/agent-tools";
+import { callPathOf } from "@seanhogg/builderforce-code/parse";
 
 /** Same tool, same arguments in any key order. Never throws (a cyclic argument object
  *  falls back to its string form). */

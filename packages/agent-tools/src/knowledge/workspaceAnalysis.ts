@@ -4,7 +4,7 @@
  * executors (`dup.check`, `deps.cycles`, `deadcode.check`, `arch.boundaries`):
  *
  *   • the existing analyzer runner (`runCodeAnalysis`: dependency-cruiser, jscpd, knip);
- *   • the repo map's file reference graph (`@builderforce/repo-map`), read through the
+ *   • the repo map's file reference graph (`@seanhogg/builderforce-code/graph`), read through the
  *     surface's own `repoRead` and fed in as `repoGraph`, so in-process graphs carry the
  *     `references` edges the API builds for linked repositories.
  *
@@ -14,7 +14,7 @@
  * kept; a run with a failed analyzer, or on a tree git cannot identify (no repository), is
  * kept briefly so the actions that follow do not run the analyzers again.
  *
- * `@builderforce/repo-map` imports this package (`symbols`), so it cannot be imported here:
+ * `@seanhogg/builderforce-code/graph` imports this package (`symbols`), so it cannot be imported here:
  * the host hands in {@link RepoGraphPort} (repo-map exports a ready one, `repoMapPort`).
  */
 

@@ -48,15 +48,9 @@ describe('the surface over no graph', () => {
             const drawer = useDrawer(surface.panel, surface.openPanel);
             const env = { webgl: false, reducedMotion: true, hasLines: true, compact: false, hasRun: true };
             const panels = PANELS.map((p) => ({ ...p, available: () => true }));
-            return (
-                <>
-                    <button type="button" onClick={drawer.toggle}>toggle</button>
-                    <Drawer drawer={drawer} sheet={false} act={<p>act</p>} graph={EMPTY_GRAPH} env={env} labels={L} surface={surface} panels={panels} onShow={vi.fn()} source={pending()} />
-                </>
-            );
+            return <Drawer drawer={drawer} column="answer" act={<p>act</p>} graph={EMPTY_GRAPH} env={env} labels={L} surface={surface} panels={panels} onShow={vi.fn()} source={pending()} />;
         }
         render(<Harness />);
-        fireEvent.click(screen.getByText('toggle'));
         const tabs = screen.getAllByRole('tab');
         for (const t of tabs) fireEvent.click(screen.getAllByRole('tab').find((x) => x.getAttribute('aria-label') === t.getAttribute('aria-label'))!);
         expect(tabs).toHaveLength(PANELS.length + 1);

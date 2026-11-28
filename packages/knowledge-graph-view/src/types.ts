@@ -42,7 +42,7 @@ import type { Commit, KnowledgeBaseline, KnowledgeSnapshot, SourceRange, SourceT
 export type { Commit, KnowledgeBaseline, KnowledgeSnapshot, SourceRange, SourceReader, SourceReaderAt, SourceText } from './sourceTypes';
 export type {
     AgentRunEvidence, AgentRunFile, AgentRunFinding, AgentRunReport, AgentRunSeverity, AgentRunsPort, AgentRunSummary, AgentRunTurn, AgentRunTurnKind,
-    ReplicaState, ReviewRunsPort, ReviewRunSummary, StoredReviewRun,
+    ReplicaState, ReviewKeep, ReviewRunsPort, ReviewRunSummary, StoredReviewRun,
 } from './runPorts';
 
 export type LensId =
@@ -83,8 +83,21 @@ export type SyncStatus = {
     skipped?: { path: string; bytes?: number; reason: string }[];
     sources: { id: 'code' | 'docs' | 'coverage' | 'usage' | 'traces' | 'openapi' | 'history' | 'owners'; state: 'collected' | 'estimated' | 'absent'; note?: string;
         /** Traces row: recorded runs read, when the newest started (ISO), and trace lines that could not be read. `absent` with `unparsed > 0` ⇒ files exist but nothing could be read. */
-        runs?: number; latest?: string; unparsed?: number }[];
+        runs?: number; latest?: string; unparsed?: number;
+        /** Traces row: the host is running the project's tests to record traces now. */
+        recording?: boolean;
+        /** Traces row: how the last recording ended (exit code), or why none started. */
+        lastRecording?: LastRecording }[];
 };
+
+/** Why a trace recording did not start. */
+export type RecordTracesProblem = 'no-tests' | 'unsupported-runner' | 'failed-to-start' | 'dependencies-missing';
+
+/** The last recording of a root: when it ended (or was refused), its exit code, or the problem. */
+export type LastRecording = { at: string; exitCode?: number; problem?: RecordTracesProblem; runner?: string };
+
+/** `recordTraces`' answer: the run started, or why not (a refusal is also on the Traces row's `lastRecording`). */
+export type RecordTracesResult = { started: boolean; reason?: RecordTracesProblem | 'busy' | 'cancelled'; runner?: string };
 
 export interface KnowledgeScopeSummary {
     rootId: string;
@@ -123,6 +136,8 @@ export interface ReviewRequest {
     seed?: boolean;
     /** Retry (PRD 41 A8): these files failed before; the host owes them a review again, then the normal plan and confirm. */
     retry?: string[];
+    /** Read the 90-day git history (default true). False: this review skips it, and its run record says so. */
+    history?: boolean;
 }
 
 export interface ReviewEstimate {
@@ -173,6 +188,8 @@ export interface KnowledgeGraphPatch {
     upsertEdges: KEdge[];
     stale: string[];
     changed: string[];
+    /** root-relative paths edited in this batch only */
+    edited?: string[];
 }
 
 /** What a host hands with a patch: its own decoration of the patched graph (the editor's live overlay); absent ⇒ none. */
@@ -212,6 +229,13 @@ export interface KnowledgeGraphSource {
     onSourcesChanged?(rootId: string, cb: () => void): () => void;
     /** The runs recorded under the root's `.builderforce/traces/`, oldest first (feeds Simulate's transitions and recorded values). Absent ⇒ no traces. */
     runTraces?(rootId: string): Promise<RunTraces>;
+    /**
+     * Runs the project's own tests with a trace recorder injected (no AI, no project change); the Traces row's Turn on / Record again.
+     * The host refreshes the sync status as the run starts and ends. Absent ⇒ this host cannot record (the browser): no button.
+     */
+    recordTraces?(rootId: string): Promise<RecordTracesResult>;
+    /** Ends the root's running recording (the test run is terminated), so a run that hangs can always be stopped. Absent ⇒ no Stop button. */
+    stopRecording?(rootId: string): Promise<void>;
     /**
      * The host builds nothing until the person presses Run (VS Code: building a large root blocks the editor). Opening the
      * view paints `lastSeen` or a Run card; Run loads the root once and starts `subscribeLive`. Absent ⇒ the view loads on open.

@@ -13,13 +13,9 @@
  */
 
 import { symbolSnapshotLocation } from "@builderforce/agent-tools/node-index-layout";
-import {
-  sharedSymbolIndex,
-  treeSitterSymbolExtractor,
-  type SymbolExtractor,
-  type WorkspaceSymbolIndex,
-} from "@builderforce/agent-tools/node-symbols";
-import { WORKSPACE_SKIP_DIRS } from "@builderforce/agent-tools/skip-dirs";
+import { sharedSymbolIndex, type SymbolExtractor, type WorkspaceSymbolIndex } from "@builderforce/agent-tools/node-symbols";
+import { treeSitterSymbolExtractor } from "@seanhogg/builderforce-code/parse/node";
+import { WORKSPACE_SKIP_DIRS } from "@seanhogg/builderforce-code/walk";
 import { knowledgeRootId } from "../knowledge/knowledgeRoots";
 import { HOST_EXTRA_SKIP_DIRS } from "./hostSkipDirs";
 

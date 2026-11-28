@@ -17,12 +17,8 @@
 import fs from "node:fs";
 import { join, resolve } from "node:path";
 import { symbolSnapshotLocation } from "@builderforce/agent-tools/node-index-layout";
-import {
-  sharedSymbolIndex,
-  treeSitterSymbolExtractor,
-  type SymbolExtractor,
-  type WorkspaceSymbolIndex,
-} from "@builderforce/agent-tools/node-symbols";
+import { sharedSymbolIndex, type SymbolExtractor, type WorkspaceSymbolIndex } from "@builderforce/agent-tools/node-symbols";
+import { treeSitterSymbolExtractor } from "@seanhogg/builderforce-code/parse/node";
 import { nodeWatchPort } from "@builderforce/agent-tools/node-watch-port";
 import { resolveBuilderForceAgentsPackageRootSync } from "../infra/builderforce-root.js";
 import { onPremRootId } from "./knowledge/index/onPremRootId.js";

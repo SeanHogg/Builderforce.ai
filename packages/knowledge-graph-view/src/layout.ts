@@ -7,8 +7,9 @@
  *  - below COMPACT_WIDTH  compact: the 60-node focus, the node is a bottom sheet.
  *  - at or under DRAWER_SHEET_WIDTH  the design prototype's `max-width: 900px` rules: the header wraps (the spine on its own row, the search button gone)
  *    and the drawer is a bottom sheet over the stage.
- *  - a STAGE box under CODE_SPLIT_WIDTH (`stageWidthOf`: always at ≤900px, and on a wider container with the Lines dock and the drawer column open)
- *    shows the code pane or the picture, and the header's Code | Picture switch picks which (`onePaneStage`).
+ *  - `columnsOf`: above 1200px three columns (Code | Picture | Answer, the Answer a fixed column); 901..1200px the picture plus ONE side column
+ *    (Code or Answer); at or under 900px ONE pane at a time (Code | Picture | Answer). The switch and its state are `surface/usePane.ts`.
+ *  - a STAGE box under CODE_SPLIT_WIDTH shows the code pane or the picture (`onePaneStage`).
  *  - below LINES_STACK_WIDTH  the 250px Lines rail stacks: its list sits above the path strip.
  */
 
@@ -33,30 +34,35 @@ export interface SurfaceLayout {
 /** The overlay's fallback height before `SceneOverlay` publishes `--kg-scene-top` (the scene box's own `top`). */
 export const SCENE_TOP_FALLBACK = '88px';
 
-/** The Lines rail beside the scene, and the drawer as a right-hand column (above the sheet width). */
+/** The Lines rail beside the scene. */
 export const LINES_RAIL_WIDTH = 250;
-export const DRAWER_WIDTH = 340;
 /** A collapsed dock keeps this much of itself: a thin rail the edge chevron sits on. */
 export const DOCK_RAIL = 28;
 /**
- * The stage box from which the code pane splits beside the picture (`stage/overlay/CodeDock`'s `SPLIT_MIN_PX` must equal it). Under it the stage shows
- * ONE of the two, and the header's Code | Picture switch picks which.
+ * The stage box from which the code pane splits beside the picture (`stage/overlay/CodeDock`). Under it the stage shows
+ * ONE of the two. Above the wide-columns width the box is the container less the Answer column (`answerColumnPx`): at least 865px, so the code
+ * pane always splits beside the picture there, as the prototype's three-column `#main` does. The Lines list is not a column of that box on a camera
+ * with a code pane (it is a tab of the pane itself); the 250px rail beside the scene exists only on cameras without one, which have no code split.
  */
-export const CODE_SPLIT_WIDTH = 901;
+export const CODE_SPLIT_WIDTH = 800;
 
-/** What sits beside the stage in the scene row. */
-export interface SceneRow {
-    /** The Lines dock beside the scene: shown, collapsed to its rail, or not there (stacked, a phone, no lines). */
-    lines: 'shown' | 'rail' | 'none';
-    /** The drawer is open as a column (not the bottom sheet). */
-    drawerColumn: boolean;
-}
+/** The design prototype's `max-width: 1200px` rule: at or under it the Answer is no longer a fixed third column. */
+export const WIDE_COLUMNS_WIDTH = 1200;
+/** The Answer column beside the picture: the prototype's `minmax(320px, min(28%, 400px))`. */
+export const ANSWER_COLUMN = 'max(320px, min(28%, 400px))';
+/** `ANSWER_COLUMN` resolved for a container `width`, in px. */
+export const answerColumnPx = (width: number): number => Math.max(320, Math.min(width * 0.28, 400));
+/** The ONE side column of the 901..1200px layout (it shows the Code or the Answer): the prototype's `minmax(300px, 42%)`. */
+export const SIDE_COLUMN = 'max(300px, 42%)';
 
-/** The stage box's width in a container `width` wide: what the Lines dock and the drawer column leave. 0 (unmeasured) stays 0. */
-export function stageWidthOf(width: number, row: SceneRow): number {
-    if (width <= 0) return 0;
-    const lines = row.lines === 'shown' ? LINES_RAIL_WIDTH : row.lines === 'rail' ? DOCK_RAIL : 0;
-    return Math.max(0, width - lines - (row.drawerColumn ? DRAWER_WIDTH : 0));
+/**
+ * How many columns the container holds (the prototype's `#main` grid): `wide` is Code | Picture | Answer; `side` is the picture plus ONE side column
+ * (Code or Answer); `single` (≤900px) is one pane at a time, picked by the Code | Picture | Answer switch.
+ */
+export type Columns = 'wide' | 'side' | 'single';
+export function columnsOf(width: number): Columns {
+    if (width <= 0 || width > WIDE_COLUMNS_WIDTH) return 'wide';
+    return width > DRAWER_SHEET_WIDTH ? 'side' : 'single';
 }
 
 /** The stage shows the code pane OR the picture, never both: the code pane is on and the stage box is too narrow to split it. */

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertInsideRoot, isSafeRelative } from "./knowledgeFixPaths";
-import { ExportRemovalRefusal } from "@builderforce/agent-tools/node-symbols";
+import { ExportRemovalRefusal } from "@seanhogg/builderforce-code/edit";
 import { srcRef, type Finding } from "@seanhogg/builderforce-memory/knowledge";
 import { applyCodemod, nodeFixPorts } from "./knowledgeFixes";
 import { snapshotFix, undoSnapshot } from "./knowledgeFixUndo";

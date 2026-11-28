@@ -6,7 +6,7 @@ import {
   workspaceCodeEmbedder,
   type EmbedderPort,
   type LoadBgePipeline,
-} from "@seanhogg/builderforce-code-index";
+} from "@builderforce/agent-tools/node-code-index";
 import { createSubsystemLogger } from "../../../logging/subsystem.js";
 
 const log = createSubsystemLogger("workspace/code-search");

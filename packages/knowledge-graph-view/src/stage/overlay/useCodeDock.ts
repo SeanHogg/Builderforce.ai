@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { nodeIndex, pathOf } from '../../graphModel';
 import type { SceneProps } from '../../surface/registry';
+import { useSinglePane } from '../../surface/singlePane';
 import { fileRefOf } from '../../surface/stations';
 import { symbolFacts, type SymbolFacts } from '../../surface/symbolFacts';
 import { stationTypes } from '../../surface/transit/stationType';
@@ -107,7 +108,8 @@ export function useCodeDock(a: CodeDockInput): CodeDockModel {
     // A file or symbol entered on the stage opens its source; closing it applies to this drill frame only.
     const reading = codeOpen || !!zoom.code || !!drillSource && drillSource !== closedFrame;
     const visible = shown;
-    const split = visible && codePaneWidth(width) > 0;
+    // One pane at a time (≤900px): the code covers the picture whatever the stage box's width.
+    const split = visible && !useSinglePane() && codePaneWidth(width) > 0;
     // Computed once per graph: the lens rows, the gutter and the outline's marks all read it.
     // While comparing, the graph is the union (both sides' findings): the facts read the shown side's own graph.
     const factsGraph = a.factsGraph ?? graph;

@@ -19,7 +19,7 @@
  * here blocks, refuses or rewrites an edit.
  */
 
-import { bracketDelta, changesBalance, describeBracketDelta, editedFilesOf } from '@builderforce/agent-tools';
+import { bracketDelta, changesBalance, describeBracketDelta, editedFilesOf } from '@seanhogg/builderforce-code/edit';
 import { postEditDiagnostics } from './postEditDiagnostics';
 import type { VerifierPort } from './runTypes';
 

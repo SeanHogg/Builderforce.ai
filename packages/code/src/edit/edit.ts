@@ -16,7 +16,7 @@
  * stays pure CRLF. {@link conformToExistingEol} is the same rule for a whole-file write.
  */
 
-import { callWriteEntriesOf } from "./callShape.js";
+import { callWriteEntriesOf } from "../parse/callShape.js";
 import { countNewlines, dominantEol, matchEdit, withEol, type MatchTier } from "./edit-match.js";
 
 /** Result of {@link applyStringEdit}. `content` is the new file text when `ok`. */

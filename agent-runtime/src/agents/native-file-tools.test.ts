@@ -141,4 +141,21 @@ describe("native file tools", () => {
     expect(getStagedEdit(join(dir, "exist.txt"))?.proposedContent).toBe("alpha\ngamma\n");
     expect(getStagedEdit(join(dir, "exist.txt"))?.originalContent).toBe("alpha\nomega\n");
   });
+
+  it("regression: a staged write to a .png path reads back as the staged text, not the on-disk image", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "nft-"));
+    // 1x1 PNG signature + junk: enough for the content sniff to call it an image.
+    writeFileSync(
+      join(dir, "pic.png"),
+      Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"),
+    );
+    const before = await createReadTool(dir).execute("c", { path: "pic.png" });
+    expect(before.content.some((c) => c.type === "image")).toBe(true);
+
+    activateStaging();
+    await createWriteTool(dir).execute("w1", { path: "pic.png", content: "not really an image\n" });
+    const after = await createReadTool(dir).execute("r1", { path: "pic.png" });
+    expect(after.content.every((c) => c.type === "text")).toBe(true);
+    expect((after.content[0] as { text: string }).text).toContain("not really an image");
+  });
 });

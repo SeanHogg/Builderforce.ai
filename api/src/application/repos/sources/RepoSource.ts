@@ -12,7 +12,7 @@
  * repo that blows the per-invocation budget surfaces the typed
  * WorkerSubrequestExhaustedError the DO knows how to back off on.
  */
-import { isGeneratedDirName, isInSkippedDir } from '@builderforce/agent-tools/skip-dirs';
+import { isGeneratedDirName, isInSkippedDir } from '@seanhogg/builderforce-code/walk';
 import { fetchWithVendorTimeout } from '../../llm/vendors/types';
 import { GitHubRepoSource } from './GitHubRepoSource';
 import { GitLabRepoSource } from './GitLabRepoSource';

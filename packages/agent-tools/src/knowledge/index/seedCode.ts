@@ -13,7 +13,7 @@
 
 import { compareStr, MAX_NODES_CAP, type Extracted, type KnowledgeGraph, type KnowledgePack, type NodeRef, type PartitionRegistry, type StoredFact, type StoredRelation } from '@seanhogg/builderforce-memory/knowledge';
 import { CONTENT_HASH_FIELD, hashText, type SourceDocument } from '@seanhogg/builderforce-memory/ingest';
-import type { CodeSymbol } from '../../symbols.js';
+import type { CodeSymbol } from '@seanhogg/builderforce-code/parse';
 import { buildCodeGraph } from '../codeGraph.js';
 import { isCodePath } from '../codePack.js';
 import { knowledgePacks } from '../knowledgePacks.js';

@@ -21,7 +21,8 @@ import { findCanonicalBoard } from '../swimlane/canonicalBoard';
 import { blocksCompletion } from '../kanban/participantStates';
 import { isParkedLane } from '../swimlane/nextLane';
 import { publishProjectStaffingChanged } from '../swimlane/boardChangePublisher';
-import { recordActivity, SYSTEM_ACTOR } from '../activity/activityLog';
+import { SYSTEM_ACTOR } from '../activity/activityLog';
+import { recordTicketHandoff } from '../kanban/recordTicketHandoff';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { gateAutomaticClose, recordManagerReviewClose, type ReviewGateVerdict } from './reviewGateAuthority';
 
@@ -40,19 +41,6 @@ export interface CoordinateCompletionResult {
   outstanding: string[];
   /** A billable run was started on entry to the destination lane. */
   dispatched: boolean;
-}
-
-/**
- * The role names of the manifest slots at a stage — the "to" half of a hand-off's
- * metadata, so the audit trail reads "handed off to Developer/QA" rather than only a
- * lane key. Pure; a stage with no required slots yields null.
- */
-function nextRoleName(
-  manifest: Array<{ stageKey: string | null; roleName: string; required: boolean }>,
-  stageKey: string,
-): string | null {
-  const names = manifest.filter((p) => p.required && p.stageKey === stageKey).map((p) => p.roleName);
-  return names.length ? names.join('/') : null;
 }
 
 export function decideCoordinatedAdvance(
@@ -143,16 +131,14 @@ export async function coordinateCompletedStage(
   // pair is known. `requestRoleRun` stamps `ticket.role.dispatched` for the incoming
   // role; this row is the matching "handed off FROM" edge, so the audit trail shows the
   // full sequence dispatch → handoff → completed for a managed stage.
-  await recordActivity(env, db, {
+  await recordTicketHandoff(env, db, {
     tenantId: args.tenantId,
     projectId: args.projectId,
+    taskId: args.taskId,
     actor: SYSTEM_ACTOR,
-    verb: 'ticket.handoff',
-    targetType: 'task',
-    targetId: String(args.taskId),
-    targetLabel: `#${args.taskId}`,
-    summary: `Ticket #${args.taskId} handed off from '${args.fromStatus}' to '${next.key}'`.slice(0, 300),
-    metadata: { fromLane: args.fromStatus, toLane: next.key, toRole: nextRoleName(manifest, next.key), terminal: next.isTerminal },
+    fromLane: args.fromStatus,
+    toLane: next,
+    manifest,
   }).catch((error) => {
     // Best-effort: the audit trail must never fail the advance, but a lost hand-off row is reported.
     reportCaughtError(error, { source: 'application/manager/coordinateTicket.ts', operation: 'recordHandoffActivity' });

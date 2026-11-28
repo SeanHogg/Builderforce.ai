@@ -1,6 +1,8 @@
 /** The words of the Run panel (PRD 41 A8): the interface and its English defaults (a host overrides them per key). */
 
 import { REVIEW_WORDS, type ReviewWords } from './surface.review';
+import { REVIEW_CARD_WORDS, type ReviewCardWords } from './surface.reviewCards';
+import { FIRST_REVIEW_WORDS, type FirstReviewWords } from './surface.firstReview';
 
 export interface RunLabels {
     run: {
@@ -58,6 +60,10 @@ export interface RunLabels {
         units: Record<'ms' | 'second' | 'minute' | 'hour', string>;
         /** The Reviews panel's own words (start, watch, stop, past runs) and the pill's review states. */
         review: ReviewWords;
+        /** The Review tab's cards: last review, what changed, keep it current, past reviews, what a review reads. */
+        reviewCards: ReviewCardWords;
+        /** The first-run welcome card. */
+        firstReview: FirstReviewWords;
     };
 }
 
@@ -99,5 +105,7 @@ export const RUN_DEFAULTS: RunLabels = {
         },
         units: { ms: '{count} ms', second: '{count} s', minute: '{count} min', hour: '{count} h' },
         review: REVIEW_WORDS,
+        reviewCards: REVIEW_CARD_WORDS,
+        firstReview: FIRST_REVIEW_WORDS,
     },
 };

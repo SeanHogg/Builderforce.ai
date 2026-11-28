@@ -8,7 +8,7 @@
  * is bounded: binary and oversized files are skipped, reads run in small batches,
  * and the result stops at a match cap and says it was cut.
  */
-import { findLiteralMatches, scanFiles } from '@builderforce/agent-tools/text-scan';
+import { findLiteralMatches, scanFiles } from '@seanhogg/builderforce-code/scan';
 import { PANEL_SEARCH_MAX_FILES, SNAPSHOT_FILE_MAX_BYTES } from '@builderforce/tool-output-policy';
 import { R2_READ_CONCURRENCY, r2WorkspaceFs } from './r2WorkspaceFs';
 

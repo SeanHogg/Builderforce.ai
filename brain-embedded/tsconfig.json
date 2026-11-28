@@ -26,6 +26,10 @@
     // `--noEmit`. This program never emits — `type-check` is `--noEmit` and the build
     // is tsup, which sets its own `dist` and declaration root (`tsup.config.ts`).
     "paths": {
+      "@seanhogg/builderforce-code/scan": ["../packages/code/src/scan/index.ts"],
+      "@seanhogg/builderforce-code/edit": ["../packages/code/src/edit/index.ts"],
+      "@seanhogg/builderforce-code/walk": ["../packages/code/src/walk/index.ts"],
+      "@seanhogg/builderforce-code/parse": ["../packages/code/src/parse/index.ts"],
       "@builderforce/asset-limits": ["../packages/asset-limits/src/index.ts"],
       "@seanhogg/builderforce-mcp": ["../packages/builderforce-mcp/src/index.ts"],
       "@builderforce/code-shield": ["../packages/code-shield/src/index.ts"],

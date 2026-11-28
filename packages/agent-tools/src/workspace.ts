@@ -26,28 +26,19 @@ import type {
   RepoWriteResult,
   WorkspaceErrorCode,
 } from "./capabilities.js";
-import { applyStringEdit, conformToExistingEol, editFacts } from "./edit.js";
-import { toPosixPath } from "./glob.js";
+import { applyStringEdit, conformToExistingEol, editFacts } from "@seanhogg/builderforce-code/edit";
+import { toPosixPath, isListedDirName } from "@seanhogg/builderforce-code/walk";
 import { isGzipPath } from "./gzipText.js";
-import { isListedDirName } from "./skipDirs.js";
-import { orderMatches, scanFiles, type SearchMatch } from "./text-scan.js";
+import { orderMatches, scanFiles, type ScanEntry, type ScanRead, type SearchMatch } from "@seanhogg/builderforce-code/scan";
 import { listingResult, walkWorkspace } from "./workspaceList.js";
 
 export type { WorkspaceErrorCode } from "./capabilities.js";
-export type { SearchMatch } from "./text-scan.js";
 
 /** One directory entry. `path` is root-relative POSIX. */
-export interface WorkspaceEntry {
-  path: string;
-  kind: "file" | "dir";
-  size?: number;
-}
+export type WorkspaceEntry = ScanEntry;
 
 /** What a read found: nothing, a directory, or the (possibly byte-capped) text. */
-export type WorkspaceRead =
-  | { status: "not_found" }
-  | { status: "is_directory" }
-  | { status: "ok"; content: string; truncated: boolean };
+export type WorkspaceRead = ScanRead;
 
 /** A native searcher that knows it stopped early (a timeout, its own cap) says so; a bare array is "complete". */
 export interface SearchFound {

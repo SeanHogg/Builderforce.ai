@@ -10,7 +10,7 @@ import type { KnowledgeGraphSource } from './types';
 afterEach(cleanup);
 
 describe('the header in a state with no graph', () => {
-    it('regression: Copy diagnostics copies the timeline, decisions and host log; the Panels button is hidden', async () => {
+    it('regression: Copy diagnostics copies the timeline, decisions and host log; the Answer column is absent', async () => {
         const writeText = vi.fn(async () => undefined);
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
         const source: KnowledgeGraphSource = {
@@ -19,7 +19,7 @@ describe('the header in a state with no graph', () => {
         };
         render(<div style={{ height: 600 }}><KnowledgeGraphView source={source} /></div>);
         await screen.findByRole('button', { name: L.reviewFolder });
-        expect(screen.queryByTestId('kg-panels-button')).toBeNull();
+        expect(screen.queryByTestId('kg-drawer')).toBeNull();
         fireEvent.click(screen.getByTestId('kg-diagnostics-button'));
         await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
         const text = String((writeText.mock.calls[0] as unknown[])[0]);

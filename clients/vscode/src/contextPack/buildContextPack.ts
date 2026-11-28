@@ -16,7 +16,8 @@
 import * as fs from "node:fs/promises";
 import type * as vscode from "vscode";
 import type { ServedRead } from "@seanhogg/builderforce-brain-embedded";
-import { extractSymbols, type RepoSymbolsCapability } from "@builderforce/agent-tools";
+import { type RepoSymbolsCapability } from "@builderforce/agent-tools";
+import { extractSymbols } from "@seanhogg/builderforce-code/parse";
 import { recallProjectFacts } from "../bfApi";
 import { readChatState } from "./chatStateReads";
 import { readCheckoutState } from "./checkoutState";

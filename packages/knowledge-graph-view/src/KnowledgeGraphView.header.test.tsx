@@ -176,9 +176,9 @@ describe('openReview with a graph on screen', () => {
         expect(await screen.findByTestId('kg-drawer')).toBeTruthy();
     });
 
-    it('leaves the panel closed without openReview', async () => {
+    it('leaves the Answer column on its Act tab without openReview', async () => {
         await mount(sourceOf());
-        expect(screen.queryByTestId('kg-drawer')).toBeNull();
+        expect(within(screen.getByTestId('kg-drawer')).getByRole('tab', { name: h.drawerTabAct }).getAttribute('aria-selected')).toBe('true');
     });
 });
 
@@ -201,35 +201,28 @@ describe('the spine root crumb', () => {
     });
 });
 
-describe('the right edge chevrons and the drawer', () => {
-    it('opens the drawer from the right edge and closes it from the drawer header', async () => {
+describe('the Answer column and its tabs', () => {
+    it('is a fixed column from the start (no closed drawer, no edge chevron or close button), the Act tab first, and every other tab stays reachable', async () => {
         await mount(sourceOf({ syncStatus: async () => sync() }));
-        expect(screen.queryByTestId('kg-drawer')).toBeNull();
-        const button = screen.getByTestId('kg-panels-button');
-        expect(button.getAttribute('aria-expanded')).toBe('false');
-        expect(button.textContent).toBe('‹');
-        expect(button.style.insetInlineEnd).toBe('0px');
-        fireEvent.click(button);
-        const drawer = within(screen.getByTestId('kg-drawer'));
         expect(screen.queryByTestId('kg-panels-button')).toBeNull();
-        const close = drawer.getByTestId('kg-drawer-close');
-        expect(close.textContent).toBe('›');
-        expect(close.getAttribute('aria-expanded')).toBe('true');
+        const column = screen.getByTestId('kg-drawer');
+        expect(column.getAttribute('data-column')).toBe('answer');
+        const drawer = within(column);
+        expect(drawer.queryByTestId('kg-drawer-close')).toBeNull();
         expect(drawer.getAllByRole('tab').map((t) => t.getAttribute('aria-label')).slice(0, 4)).toEqual([h.drawerTabAct, L.panelCoverage, L.panelPatterns, L.panelApi]);
         expect(drawer.getByRole('tab', { name: h.drawerTabAct }).getAttribute('aria-selected')).toBe('true');
         expect(screen.queryByTestId('kg-act-title')).not.toBeNull();
         fireEvent.click(drawer.getByRole('tab', { name: L.panelCoverage }));
         expect(drawer.getByRole('tab', { name: L.panelCoverage }).getAttribute('aria-selected')).toBe('true');
         expect(screen.queryByTestId('kg-act-title')).toBeNull();
-        fireEvent.click(close);
-        expect(screen.queryByTestId('kg-drawer')).toBeNull();
-        expect(screen.getByTestId('kg-panels-button')).toBeTruthy();
+        fireEvent.click(drawer.getByRole('tab', { name: h.drawerTabAct }));
+        expect(screen.queryByTestId('kg-act-title')).not.toBeNull();
+        expect(screen.getByTestId('kg-drawer')).toBeTruthy();
     });
 
     it('has Simulate as a tab, not a toolbar toggle', async () => {
         await mount(sourceOf());
         expect(document.querySelector('[data-simulate-toggle]')).toBeNull();
-        fireEvent.click(screen.getByTestId('kg-panels-button'));
         expect(within(screen.getByTestId('kg-drawer')).getByRole('tab', { name: L.panelSimulate })).toBeTruthy();
     });
 });
@@ -292,7 +285,10 @@ describe('the ask bar', () => {
 describe('the wrapped (<=900px) layout', () => {
     const narrow = () => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 360, height: 640, top: 0, left: 0, right: 360, bottom: 640, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
 
-    it('wraps the header, keeps only the status dot, shows the input and the Code | Picture switch instead of the search button, and opens the drawer as a bottom sheet', async () => {
+    const at = (width: number) => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width, height: 800, top: 0, left: 0, right: width, bottom: 800, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+    const panes = () => within(screen.getByRole('group', { name: h.panesLabel })).getAllByRole('button').map((b) => b.textContent);
+
+    it('wraps the header, keeps only the status dot, shows the input and the Code | Picture | Answer switch instead of the search button, and starts on the Picture', async () => {
         narrow();
         await mount(sourceOf({ syncStatus: async () => sync() }));
         expect(screen.getByTestId('kg-header').style.flexWrap).toBe('wrap');
@@ -301,28 +297,49 @@ describe('the wrapped (<=900px) layout', () => {
         expect(s.getByTestId('kg-status-chip').getAttribute('aria-label')).toContain('in sync');
         expect(screen.queryByTestId('kg-search-button')).toBeNull();
         expect(screen.getByRole('searchbox', { name: L.searchLabel })).toBeTruthy();
-        expect(screen.getByRole('group', { name: h.panesLabel })).toBeTruthy();
-        fireEvent.click(screen.getByTestId('kg-panels-button'));
-        expect(screen.getByTestId('kg-drawer').getAttribute('data-sheet')).toBe('true');
+        expect(panes()).toEqual([h.paneCode, h.panePicture, h.paneAnswer]);
+        expect(screen.getByTestId('kg-columns').getAttribute('data-pane')).toBe('picture');
+        expect(screen.queryByTestId('kg-drawer')).toBeNull();
     });
 
-    it('draws the desktop header otherwise: one nowrap row, the search button, a right-hand drawer', async () => {
+    it('shows ONE pane at a time at 360px: the Answer replaces the picture (which stays mounted) and Picture brings it back', async () => {
+        narrow();
+        await mount(sourceOf());
+        fireEvent.click(within(screen.getByRole('group', { name: h.panesLabel })).getByRole('button', { name: h.paneAnswer }));
+        const column = screen.getByTestId('kg-drawer');
+        expect(column.getAttribute('data-column')).toBe('pane');
+        expect(screen.getByTestId('kg-columns').getAttribute('data-pane')).toBe('answer');
+        expect(screen.getByTestId('kg-scene-box').closest('[style*="display: none"]')).not.toBeNull();
+        fireEvent.click(within(screen.getByRole('group', { name: h.panesLabel })).getByRole('button', { name: h.panePicture }));
+        expect(screen.queryByTestId('kg-drawer')).toBeNull();
+        expect(screen.getByTestId('kg-scene-box').closest('[style*="display: none"]')).toBeNull();
+    });
+
+    it('draws the desktop header otherwise: one nowrap row, the search button, three columns with the Answer fixed on the right and no pane switch', async () => {
         await mount(sourceOf());
         expect(screen.getByTestId('kg-header').style.flexWrap).toBe('nowrap');
         expect(screen.getByTestId('kg-search-button')).toBeTruthy();
         expect(screen.queryByRole('group', { name: h.panesLabel })).toBeNull();
-        fireEvent.click(screen.getByTestId('kg-panels-button'));
-        expect(screen.getByTestId('kg-drawer').getAttribute('data-sheet')).toBeNull();
+        expect(screen.getByTestId('kg-columns').getAttribute('data-columns')).toBe('wide');
+        expect(screen.getByTestId('kg-drawer').getAttribute('data-column')).toBe('answer');
     });
 
-    it('offers Code | Picture on a wide container too once the drawer column leaves the stage too narrow to split (ONE rule: the stage box)', async () => {
-        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1200, height: 800, top: 0, left: 0, right: 1200, bottom: 800, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+    it('keeps three columns above 1200px', async () => {
+        at(1201);
+        await mount(sourceOf());
+        expect(screen.queryByRole('group', { name: h.panesLabel })).toBeNull();
+        expect(screen.getByTestId('kg-drawer').getAttribute('data-column')).toBe('answer');
+    });
+
+    it('at 1200px and under shows the picture plus ONE side column, Code or Answer (the Answer first)', async () => {
+        at(1200);
         await mount(sourceOf());
         expect(screen.getByTestId('kg-header').style.flexWrap).toBe('nowrap');
-        // 1200px (950 beside a Lines rail): code and picture side by side.
-        expect(screen.queryByRole('group', { name: h.panesLabel })).toBeNull();
-        fireEvent.click(screen.getByTestId('kg-panels-button')); // the 340px drawer column: 860 (610) left, too narrow to split
-        expect(screen.getByRole('group', { name: h.panesLabel })).toBeTruthy();
+        expect(panes()).toEqual([h.paneCode, h.paneAnswer]);
+        expect(screen.getByTestId('kg-drawer').getAttribute('data-column')).toBe('side');
+        fireEvent.click(within(screen.getByRole('group', { name: h.panesLabel })).getByRole('button', { name: h.paneCode }));
+        expect(screen.queryByTestId('kg-drawer')).toBeNull();
+        expect(screen.getByTestId('kg-columns').getAttribute('data-pane')).toBe('code');
     });
 });
 

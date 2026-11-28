@@ -13,8 +13,8 @@ import {
   desktopCompressAvailable,
   desktopCompressProse,
 } from "@builderforce/agent-tools/node-desktop";
-import { extractCodeRefs } from "@builderforce/repo-map";
-import { searchWorkspaceCodeIndex, workspaceCodeEmbedder, type EmbedderPort } from "@seanhogg/builderforce-code-index";
+import { extractCodeRefs } from "@seanhogg/builderforce-code/graph";
+import { searchWorkspaceCodeIndex, workspaceCodeEmbedder, type EmbedderPort } from "@builderforce/agent-tools/node-code-index";
 import { advertiseName, normalizeInputSchema, type McpToolEntry } from "@seanhogg/builderforce-mcp";
 import { createMcpServer } from "@seanhogg/builderforce-mcp/server";
 import { workspaceRepoMap } from "./repoMap.js";

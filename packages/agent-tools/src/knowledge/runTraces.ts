@@ -2,8 +2,10 @@
  * knowledge/runTraces.ts — recorded runs found under the reviewed root, the `traces` data
  * source of the Knowledge view (Server tab → DATA SOURCES).
  *
- * A run is one file, `<root>/.builderforce/traces/<run-id>.jsonl`; each line is one call
- * entered, in call order:
+ * A recording is one file, `<root>/.builderforce/traces/<recording-id>.jsonl`, holding the runs of every process the
+ * recorded tests started (node's test runner forks one per test file): the lines are grouped by their `run` field,
+ * each distinct `run` one {@link RunTrace} (in first-seen order), `MAX_STEPS_PER_RUN` applying per run. A file holding a single run
+ * (one process, written directly) reads the same. Each line is one call entered, in call order:
  *   `{ "run": string, "at": ISO-8601, "file": path, "fn"?, "line"?, "args"?, "ret"? }`
  * where `file` is root-relative, or absolute / a `file://` URL under the root (made
  * root-relative).
@@ -16,7 +18,9 @@
  *
  * Bounded: at most {@link MAX_SCANNED_ENTRIES} directory entries are looked at, the newest
  * {@link MAX_TRACE_FILES} files are read, and at most {@link MAX_TOTAL_STEPS} steps are kept
- * (the rest are counted as skipped). A parsed file is memoised by (path, size, mtime), so a
+ * (the rest are counted as skipped). The entries are taken newest NAME first (names are time-ordered ids) before the cap,
+ * then the newest by mtime are read; dot-folders (`.parts`, `.recorder`) and non-`.jsonl` files (`.gitignore`) are never looked at.
+ * A parsed file is memoised by (path, size, mtime), so a
  * repeated read of an unchanged file does not parse it again.
  */
 
@@ -24,7 +28,7 @@ import type { CoverageRoot } from './codeCoverage.js';
 import { slashPath } from './rootRelative.js';
 
 export const TRACE_DIR = '.builderforce/traces';
-/** The newest this many trace files are read. */
+/** The newest this many trace files (recordings) are read, and kept by the host. */
 export const MAX_TRACE_FILES = 20;
 /** At most this many `.jsonl` entries of the trace folder are looked at (stat'ed) before the newest are picked. */
 export const MAX_SCANNED_ENTRIES = 500;
@@ -42,10 +46,19 @@ export interface RunTraces { runs: RunTrace[]; skippedLines: number }
 
 export type TraceSourceState = 'collected' | 'absent';
 
+/** Why a recording did not start (shown on the Traces row). `dependencies-missing`: the package's dependencies are not installed. */
+export type RecordTracesProblem = 'no-tests' | 'unsupported-runner' | 'failed-to-start' | 'dependencies-missing';
+
+/** The last recording of a root: when it ended (or was refused), its exit code, or the problem. */
+export interface LastRecording { at: string; exitCode?: number; problem?: RecordTracesProblem; runner?: string }
+
+/** `recordTraces`' answer: the recording started, or why not (a refusal is also on the Traces row's `lastRecording`). */
+export interface RecordTracesResult { started: boolean; reason?: RecordTracesProblem | 'busy' | 'cancelled'; runner?: string }
+
 /** The `traces` row of the sync status. */
 export interface TraceSourceRow {
     state: TraceSourceState;
-    /** Recorded runs found (collected). */
+    /** Recorded runs found (collected): distinct run ids, one per process a recording started. */
     runs?: number;
     /** ISO time of the newest recorded run (collected). */
     latest?: string;
@@ -132,14 +145,15 @@ function parseLine(text: string, rootPrefix: string, caseInsensitive: boolean): 
 
 interface TraceFile { name: string; abs: string; size: number; mtime: number }
 
-/** The `.jsonl` files of the trace folder, newest first (by mtime), capped; throws on a real read error. */
+/** The `.jsonl` files of the trace folder (not dot-files), newest first (by mtime) among the newest names, capped; throws on a real read error. */
 async function newestTraceFiles(root: CoverageRoot, base: string, report?: TraceReport): Promise<TraceFile[]> {
     let entries: Array<[string, 'file' | 'dir']>;
     try { entries = await root.fs.readDirectory(`${base}/${TRACE_DIR}`); } catch (error) {
         if (isMissing(error)) return [];
         throw error;
     }
-    const names = entries.filter(([name, kind]) => kind === 'file' && name.endsWith('.jsonl')).map(([name]) => name);
+    // Newest name first: a recording's name is its time-ordered id, so the cap keeps the newest ones whatever order the folder lists.
+    const names = entries.filter(([name, kind]) => kind === 'file' && !name.startsWith('.') && name.endsWith('.jsonl')).map(([name]) => name).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
     if (names.length > MAX_SCANNED_ENTRIES) report?.(TRACE_DIR, 'too-many-files');
     const found: TraceFile[] = [];
     for (const name of names.slice(0, MAX_SCANNED_ENTRIES)) {

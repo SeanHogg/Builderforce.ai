@@ -5,6 +5,7 @@ import type { PlacementCamera } from '../../../stage/types';
 import type { Bindings } from '../../../surface/overlays';
 import type { DrillFrame } from '../../../surface/transit/drillView';
 import type { SymbolRecord } from '../../../types';
+import type { BuildingHeight } from './buildingHeight';
 
 /**
  * Viewport widths a placement is laid out for: the stage re-places only when the width crosses a band (rule 6), never on
@@ -33,6 +34,8 @@ export interface PlacementReq {
     method?: string;
     viewportBand: number;
     lod: number;
+    /** The Map / 3D level scene's building height (`buildingHeight.ts`). Absent = the complexity heights. Part of the key. */
+    height?: BuildingHeight;
     /**
      * 0 = flat; 1 = fully tilted (Map: each station extruded into its tower, rule 7). Omitted = the resting tilt
      * (`RESTING_DEPTH`, `stage/depth.ts`); an explicit 0 still means flat.
@@ -79,7 +82,7 @@ export const channelBindings = (c: PlacementChannels = NO_CHANNELS): Bindings =>
  */
 export const placementCacheKey = (build: string, r: PlacementReq): string => {
     const c = r.channels ?? NO_CHANNELS;
-    return [build, r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : [])].join('|');
+    return [build, r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : []), ...(r.height ? [`h:${r.height}`] : [])].join('|');
 };
 
 /**

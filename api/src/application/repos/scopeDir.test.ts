@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeScopeDir, isUnderScopeDir } from '@builderforce/agent-tools';
+import { normalizeScopeDir, isUnderScopeDir } from '@seanhogg/builderforce-code/walk';
 
 // The ONE shared scope-dir helpers every capability provider (cloud GitHub-API,
 // on-prem ripgrep, VS Code walk) uses so subdirectory scoping can't drift between them.

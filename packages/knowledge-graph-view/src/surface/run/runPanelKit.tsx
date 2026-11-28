@@ -49,6 +49,8 @@ export interface HarnessProps {
     revision?: PanelProps['revision'];
     lastReviewedAt?: string;
     retrySync?: KnowledgeGraphSource['retrySync'];
+    recordTraces?: KnowledgeGraphSource['recordTraces'];
+    stopRecording?: KnowledgeGraphSource['stopRecording'];
     /** The root's history read the Server tab's commit feed draws; `withHistory` says the source keeps one. */
     history?: HistoryRead | undefined;
     withHistory?: boolean;
@@ -73,8 +75,8 @@ export function createKit({ fn, act, screen }: Injected) {
     };
 
     /** The root keeps the tab per folder and provides Retry upload; the `toggle` button mounts and unmounts the panel as the real drawer does. */
-    function Harness({ port, review, sync: syncStatus = null, canReview = true, diagnostics = diagnosticsOf(), revision, lastReviewedAt, retrySync, history, withHistory = false, onCompose, onResendSkipped, openPanel }: HarnessProps) {
-        const source = { runs: port, ...(withHistory ? { history: async () => ({ commits: [] }) } : {}), ...(retrySync ? { retrySync } : {}), ...(canReview ? { review: () => (async function* () { /* never started here */ })() } : {}) } as unknown as KnowledgeGraphSource;
+    function Harness({ port, review, sync: syncStatus = null, canReview = true, diagnostics = diagnosticsOf(), revision, lastReviewedAt, retrySync, recordTraces, stopRecording, history, withHistory = false, onCompose, onResendSkipped, openPanel }: HarnessProps) {
+        const source = { runs: port, ...(withHistory ? { history: async () => ({ commits: [] }) } : {}), ...(retrySync ? { retrySync } : {}), ...(recordTraces ? { recordTraces } : {}), ...(stopRecording ? { stopRecording } : {}), ...(canReview ? { review: () => (async function* () { /* never started here */ })() } : {}) } as unknown as KnowledgeGraphSource;
         const read = useReviewRunRecord(source, 'docs', true);
         const reviews = useReviewsTab('docs');
         const retryUpload = useRetryUploadState(source, 'docs', () => undefined);

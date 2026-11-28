@@ -8,7 +8,7 @@
  * file-category classifier (verified 2026-11-09), so this is the one copy — do not add a second.
  */
 
-import { isGeneratedDirName } from '@builderforce/agent-tools/skip-dirs';
+import { isGeneratedDirName } from '@seanhogg/builderforce-code/walk';
 import { pathOfRef, type KNode } from '@seanhogg/builderforce-memory/knowledge';
 
 export type FileCategory = 'source' | 'test' | 'doc' | 'config' | 'style' | 'data' | 'other';
@@ -42,7 +42,7 @@ const CONFIG_NAMES = new Set([
 ]);
 
 /** Whether a path segment marks a tree as generated / vendored (agent-tools' ONE list), or is a jest snapshot folder — not source the person wrote. */
-const isGeneratedSegment = (name: string): boolean => isGeneratedDirName(name) || name === '__snapshots__';
+const isGeneratedSegment = (name: string): boolean => isGeneratedDirName(name) || name === '__snapshots__' || name === 'third_party' || name === 'third-party';
 
 /** Test / spec conventions by extension and by path. */
 const TEST_EXT = new Set(['test', 'spec', 'stories', 'cy']);

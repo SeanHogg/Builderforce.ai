@@ -25,10 +25,10 @@ import { ABORT_GRACE_MS, FixStepError, HOST_CHECK_IDS, ReviewFailure } from '@bu
 import type { FixCheckResult } from '@builderforce/knowledge-graph-view';
 import type {
   KnowledgeBaseline, KnowledgeGraphSource, KnowledgeReviewEvent, KnowledgeScopeSummary, KnowledgeSearchHit, NotReviewedHere, PinpointResult,
-  ComposeFn, ReviewControl, ReviewRequest, ReviewTarget, RunTraces, SourceRange, SourceText, SymbolRecord, SyncStatus, TryRequest, TryResponse,
+  ComposeFn, LastRecording, ReviewControl, ReviewRequest, RecordTracesResult, ReviewTarget, RunTraces, SourceRange, SourceText, SymbolRecord, SyncStatus, TryRequest, TryResponse,
 } from '@builderforce/knowledge-graph-view';
 import type {
-  KnowledgeCall, KnowledgeCheckReply, KnowledgeEvent, KnowledgeDomainLayout, KnowledgeFixPreview, KnowledgeFixResult, KnowledgeHistoryResult, KnowledgeLoadTrace, KnowledgePlanReply, KnowledgeTargetRow, RunTraces as HostRunTraces,
+  KnowledgeCall, KnowledgeCheckReply, KnowledgeEvent, KnowledgeDomainLayout, KnowledgeFixPreview, KnowledgeFixResult, KnowledgeHistoryResult, KnowledgeLoadTrace, KnowledgePlanReply, KnowledgeSyncStatus, KnowledgeTargetRow, KnowledgeLastRecording as HostLastRecording, RecordTracesResult as HostRecordTracesResult, RunTraces as HostRunTraces,
 } from '../../../src/knowledge/knowledgeProtocol';
 import { hostReviewRuns } from './hostReviewRuns';
 import { hostAgentRuns } from './hostAgentRuns';
@@ -45,6 +45,12 @@ export interface KnowledgeTransport {
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const runTracesParity: Equal<RunTraces, HostRunTraces> = true;
 void runTracesParity;
+const recordTracesParity: Equal<RecordTracesResult, HostRecordTracesResult> = true;
+void recordTracesParity;
+const lastRecordingParity: Equal<LastRecording, HostLastRecording> = true;
+void lastRecordingParity;
+const sourcesParity: Equal<SyncStatus['sources'], KnowledgeSyncStatus['sources']> = true;
+void sourcesParity;
 
 export interface HostKnowledgeSourceOptions {
   /** Marks the files changed since the graph was built (the shared Live overlay). */
@@ -253,6 +259,8 @@ export function createHostKnowledgeGraphSource(t: KnowledgeTransport, opts: Host
     syncStatus: (rootId: string) => t.call<SyncStatus>({ op: 'syncStatus', rootId }),
     // Recorded runs (`.builderforce/traces/*.jsonl`): the view derives the transitions and the recorded values from them.
     runTraces: (rootId: string) => t.call<RunTraces>({ op: 'runTraces', rootId }),
+    recordTraces: (rootId: string) => t.call<RecordTracesResult>({ op: 'recordTraces', rootId }),
+    stopRecording: async (rootId: string) => { await t.call<null>({ op: 'stopRecording', rootId }); },
     // A data source's files of the root changed (any root the view has read the sync status of, Running or not): `knowledge.sources` frames.
     onSourcesChanged: (rootId, cb) => t.onSources?.((changed) => { if (changed === rootId) cb(); }) ?? (() => undefined),
     // Retry upload: the extension clears the root's recorded failures and drains its replica queue now.

@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { acquireReplicaLock } from "@builderforce/agent-tools/knowledge";
-import { codeIndexPath, ensureLocalIndexDir, localIndexStem, readRegularFile, reportIndexFailure, type IndexFailureSink } from "@builderforce/agent-tools/node-index-layout";
+import { acquireReplicaLock } from "../knowledge/index.js";
+import { codeIndexPath, ensureLocalIndexDir, localIndexStem, readRegularFile, reportIndexFailure, type IndexFailureSink } from "../node-index-layout.js";
 import { sha256Hex } from "@seanhogg/builderforce-memory/knowledge";
-import type { CodeChunk } from "./chunk.js";
+import type { CodeChunk } from "@seanhogg/builderforce-code/chunk";
 
 export interface CodeFileRecord {
   path: string;

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceSymbolIndex, type SymbolExtractor } from "./node-symbols.js";
-import { extractSymbols } from "./symbols.js";
+import { extractSymbols } from "@seanhogg/builderforce-code/parse";
 
 describe("WorkspaceSymbolIndex — watcher filtering and pluggable extractors", () => {
   let root: string;

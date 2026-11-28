@@ -10,6 +10,7 @@ import { LENSES, lensApplies, lensFindings, lensesFor, type LensDef } from './le
 import { localSearch } from './graphModel';
 import { useReviewRun, type ReviewRun } from './useReviewRun';
 import { useLiveGraph } from './useLiveGraph';
+import { clearChanged } from './surface/useChangedSinceReview';
 import { useGrowthReread } from './useGrowthReread';
 import { chooseRoot, errorText, LAST_SEEN_MISS, LAST_SEEN_WAIT_MS } from './firstLoadGate';
 import { isNotReviewedHere, type KnowledgeBaseline, type KnowledgeGraphSource, type KnowledgeScopeSummary, type KnowledgeSearchHit, type LensId, type NotReviewedHere } from './types';
@@ -297,6 +298,7 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
 
     // A finished review is a new "after", and its previous review the host's new "before".
     const onReviewDone = useCallback((doneRoot: string) => {
+        clearChanged(doneRoot); // nothing has changed since this review
         searchSeq.current += 1;
         growSeq.current += 1;
         growing.current = null;

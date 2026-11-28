@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearRunTraceMemo, MAX_STEPS_PER_RUN, MAX_TOTAL_STEPS, readRunTraces, traceSourceState } from './runTraces.js';
+import { clearRunTraceMemo, MAX_SCANNED_ENTRIES, MAX_STEPS_PER_RUN, MAX_TOTAL_STEPS, readRunTraces, traceSourceState } from './runTraces.js';
 import { memoryKnowledgeFs } from './memoryKnowledgeFs.test-util.js';
 
 const line = (o: Record<string, unknown>): string => JSON.stringify(o);
@@ -139,5 +139,42 @@ describe('readRunTraces / traceSourceState', () => {
     const traces = await readRunTraces({ fs: memoryKnowledgeFs(files), rootPath: '/repo' });
     expect(traces.runs).toHaveLength(20);
     expect(traces.runs.map((r) => r.id)).not.toContain('r0');
+  });
+
+  it('reads a file that holds several runs as one run per distinct run id, in first-seen order, each capped on its own', async () => {
+    const lines = [
+      ...Array.from({ length: MAX_STEPS_PER_RUN + 2 }, (_, i) => line({ run: 'rec-1', at: '2026-11-27T10:00:00Z', file: `src/a${i}.ts` })),
+      line({ run: 'rec-2', at: '2026-11-27T10:00:05Z', file: 'src/b.ts' }),
+      line({ run: 'rec-2', at: '2026-11-27T10:00:06Z', file: 'src/c.ts' }),
+    ];
+    const fs = memoryKnowledgeFs({ '/repo/.builderforce/traces/20261127T100000000Z.jsonl': lines.join('\n') });
+    const traces = await readRunTraces({ fs, rootPath: '/repo' });
+    expect(traces.runs.map((r) => r.id)).toEqual(['rec-1', 'rec-2']);
+    expect(traces.runs[0]!.steps).toHaveLength(MAX_STEPS_PER_RUN);
+    expect(traces.runs[1]!.steps.map((s) => s.path)).toEqual(['src/b.ts', 'src/c.ts']);
+    expect(traces.skippedLines).toBe(2);
+    expect(await traceSourceState({ fs, rootPath: '/repo' })).toMatchObject({ state: 'collected', runs: 2 });
+  });
+
+  it('ignores the privacy .gitignore, dot-folders and non-jsonl entries', async () => {
+    const fs = memoryKnowledgeFs({
+      '/repo/.builderforce/traces/.gitignore': '*\n',
+      '/repo/.builderforce/traces/.parts/p/x-1.jsonl': line({ run: 'x-1', at: '2026-11-27T10:00:00Z', file: 'a.ts' }),
+      '/repo/.builderforce/traces/.hidden.jsonl': line({ run: 'h', at: '2026-11-27T10:00:00Z', file: 'a.ts' }),
+    });
+    expect(await traceSourceState({ fs, rootPath: '/repo' })).toEqual({ state: 'absent' });
+  });
+
+  it('when there are more entries than the scan cap, the newest NAMES are scanned whatever order the folder lists them in', async () => {
+    const files: Record<string, { text: string; mtime: number }> = {};
+    // Listed oldest-name first: an unsorted cap would keep only the oldest.
+    for (let i = 0; i < MAX_SCANNED_ENTRIES + 5; i++) {
+      const name = `2026${String(i).padStart(6, '0')}`;
+      files[`/repo/.builderforce/traces/${name}.jsonl`] = { text: line({ run: name, at: '2026-11-27T10:00:00Z', file: 'a.ts' }), mtime: i };
+    }
+    const report = vi.fn();
+    const traces = await readRunTraces({ fs: memoryKnowledgeFs(files), rootPath: '/repo' }, report);
+    expect(report).toHaveBeenCalledWith('.builderforce/traces', 'too-many-files');
+    expect(traces.runs.map((r) => r.id)).toContain(`2026${String(MAX_SCANNED_ENTRIES + 4).padStart(6, '0')}`);
   });
 });

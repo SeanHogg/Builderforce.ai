@@ -1,0 +1,238 @@
+/**
+ * How a root keeps its review current, by itself (the Reviews tab's "Keep it current"):
+ *
+ *   commit — after a commit lands, the files it touched are read again (a changed-files-only review: the plan skips
+ *            what the manifest says is unchanged). A commit is detected by a change of the repository's HEAD sha,
+ *            observed through the watcher the host hands in (the repository's HEAD, reflog and branch refs, wherever git keeps
+ *            them: a subfolder, a worktree or a submodule included), debounced so a burst of ref writes is one look;
+ *   night  — a full review at 02:00 local time while the editor is open (one timer, always computed to the NEXT 02:00),
+ *            skipped when HEAD is where the last scheduled review ran and nothing is uncommitted, and when the machine woke
+ *            more than {@link NIGHT_LATE_MS} after 02:00;
+ *   ask    — nothing runs until the person presses the button.
+ *
+ * The choice is kept per root in the host's workspace state (`keepKey`). Nothing starts while a review of the root is
+ * running (this module's own, or any other: `isReviewing`), and `dispose` stops every watcher and timer.
+ *
+ * No `vscode` here: the watcher, the memento, the clock, the git read and the review itself are the host's ports
+ * (`reviewScheduleHost.ts` makes them), so the rules are tested without an editor.
+ */
+
+import type { KnowledgeKeep } from "../knowledgeProtocol";
+
+export type { KnowledgeKeep };
+
+export const DEFAULT_KEEP: KnowledgeKeep = "ask";
+/** The local hour the nightly full review starts at. */
+export const NIGHT_HOUR = 2;
+/** A burst of ref writes (a commit touches several files) settles for this long before HEAD is read. */
+export const COMMIT_DEBOUNCE_MS = 2_000;
+
+/** A nightly review that wakes later than this after its 02:00 (the machine slept through it) is skipped until the next night. */
+export const NIGHT_LATE_MS = 60 * 60 * 1000;
+
+/** The workspaceState key of a root's choice. */
+export const keepKey = (rootId: string): string => `builderforce.knowledge.keep.${rootId}`;
+const KEEP_PREFIX = keepKey("");
+/** The workspaceState key of the HEAD sha a scheduled review last ran at (the nightly skips while HEAD has not moved). */
+export const lastHeadKey = (rootId: string): string => `builderforce.knowledge.lastHead.${rootId}`;
+
+export const isKeep = (value: unknown): value is KnowledgeKeep => value === "commit" || value === "night" || value === "ask";
+
+/** Milliseconds from `now` (epoch ms) to the next local 02:00: today's when it is still ahead, else tomorrow's. */
+export function msUntilNextNight(now: number): number {
+  const next = new Date(now);
+  next.setHours(NIGHT_HOUR, 0, 0, 0);
+  if (next.getTime() <= now) next.setDate(next.getDate() + 1);
+  return next.getTime() - now;
+}
+
+export interface ScheduleMemento {
+  get<T>(key: string): T | undefined;
+  update(key: string, value: unknown): Thenable<void>;
+  /** Every key held (the workspace state lists them): a stored choice for a root that is not a workspace folder is found here. */
+  keys?(): readonly string[];
+}
+
+export interface ScheduleRoot { rootId: string; rootPath: string }
+
+/** What the Keep-it-current card reads for a root. */
+export interface ScheduleStatus {
+  keep: KnowledgeKeep;
+  /** True when the choice needs a git repository and the root is in none. */
+  noRepository?: boolean;
+}
+
+export interface ReviewScheduleDeps {
+  /** The workspace state; undefined before activation hands it in (the choice is then kept in memory only). */
+  memento(): ScheduleMemento | undefined;
+  /** The workspace folders: every one is armed from its saved choice. */
+  roots(): readonly ScheduleRoot[];
+  /** Any root a review can name (a workspace folder or a subfolder of one); undefined when it is gone. */
+  resolveRoot(rootId: string): ScheduleRoot | undefined;
+  /** Whether workspace code may run (reviews read the workspace); default true. Nothing arms while it is false. */
+  trusted?(): boolean;
+  /**
+   * Calls `onChange` whenever the repository's refs under `rootPath` may have moved. `repository` settles false when
+   * `rootPath` is in no git repository (nothing is then watched); absent ⇒ true.
+   */
+  watchCommits(rootPath: string, onChange: () => void): { dispose(): void; repository?: Promise<boolean> };
+  /** True when the working tree under `rootPath` has uncommitted changes; absent ⇒ assume so. */
+  hasPending?(rootPath: string): Promise<boolean>;
+  /** The repository's current HEAD sha; undefined when git cannot say. */
+  head(rootPath: string): Promise<string | undefined>;
+  /** A review of the root is running now, whoever started it. */
+  isReviewing(rootId: string): boolean;
+  /** Runs one review of the root and resolves when it has ended; `force` reads every file. Never rejects. */
+  review(rootId: string, force: boolean): Promise<void>;
+  /** A caught error: reported, never swallowed. */
+  report(error: unknown, operation: string): void;
+  now?: () => number;
+  setTimer?: (run: () => void, ms: number) => unknown;
+  clearTimer?: (timer: unknown) => void;
+  debounceMs?: number;
+}
+
+interface Armed { keep: KnowledgeKeep; stop(): void }
+
+export class ReviewSchedule {
+  private readonly armed = new Map<string, Armed>();
+  private readonly inFlight = new Set<string>();
+  private readonly kept = new Map<string, KnowledgeKeep>();
+  /** Roots whose "after a commit" watch found no git repository. */
+  private readonly noRepo = new Set<string>();
+  private disposed = false;
+
+  constructor(private readonly deps: ReviewScheduleDeps) {}
+
+  private readonly now = (): number => (this.deps.now ?? Date.now)();
+  private readonly setTimer = (run: () => void, ms: number): unknown => (this.deps.setTimer ?? ((r, m) => setTimeout(r, m)))(run, ms);
+  private readonly clearTimer = (timer: unknown): void => (this.deps.clearTimer ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>)))(timer);
+
+  /** The root's choice: what was saved, else `ask`. */
+  get(rootId: string): KnowledgeKeep {
+    const stored = this.deps.memento()?.get<unknown>(keepKey(rootId));
+    return isKeep(stored) ? stored : this.kept.get(rootId) ?? DEFAULT_KEEP;
+  }
+
+  /** What the card shows: the choice, and whether "after a commit" cannot work because the root is in no repository. */
+  status(rootId: string): ScheduleStatus {
+    const keep = this.get(rootId);
+    return keep === "commit" && this.noRepo.has(rootId) ? { keep, noRepository: true } : { keep };
+  }
+
+  /** Saves the choice and arms (or disarms) the root at once. Rejects when the choice could not be saved. */
+  async set(rootId: string, keep: KnowledgeKeep): Promise<void> {
+    this.kept.set(rootId, keep);
+    await this.deps.memento()?.update(keepKey(rootId), keep);
+    this.arm(rootId);
+  }
+
+  /**
+   * Arms every root with a saved choice: each workspace folder, and any other root (a subfolder) whose choice is stored.
+   * Called at activation, whenever the workspace folders change, and when the workspace is trusted.
+   */
+  refresh(): void {
+    const stored = (this.deps.memento()?.keys?.() ?? []).filter((k) => k.startsWith(KEEP_PREFIX)).map((k) => k.slice(KEEP_PREFIX.length));
+    const ids = new Set([...this.deps.roots().map((r) => r.rootId), ...this.kept.keys(), ...stored]);
+    for (const rootId of [...this.armed.keys()]) if (!ids.has(rootId)) this.disarm(rootId);
+    for (const rootId of ids) this.arm(rootId);
+  }
+
+  private disarm(rootId: string): void {
+    this.armed.get(rootId)?.stop();
+    this.armed.delete(rootId);
+    this.noRepo.delete(rootId);
+  }
+
+  private arm(rootId: string): void {
+    // Reviews read the workspace's files and run git in it: nothing arms in an untrusted workspace.
+    if (this.disposed || this.deps.trusted?.() === false) return;
+    const root = this.deps.resolveRoot(rootId);
+    if (!root) { this.disarm(rootId); return; }
+    const keep = this.get(rootId);
+    if (this.armed.get(rootId)?.keep === keep) return;
+    this.disarm(rootId);
+    if (keep === "ask") return;
+    this.armed.set(rootId, { keep, stop: keep === "commit" ? this.watchCommits(root) : this.nightly(root) });
+  }
+
+  /** Starts a review unless one of the root is already running; the HEAD it ran at is remembered once it ends. */
+  private trigger(rootId: string, force: boolean): void {
+    if (this.disposed || this.inFlight.has(rootId) || this.deps.isReviewing(rootId)) return;
+    this.inFlight.add(rootId);
+    void this.deps.review(rootId, force)
+      .catch((error: unknown) => this.deps.report(error, "scheduled review"))
+      .then(() => this.recordHead(rootId))
+      .finally(() => this.inFlight.delete(rootId));
+  }
+
+  private async recordHead(rootId: string): Promise<void> {
+    try {
+      const root = this.deps.resolveRoot(rootId);
+      const sha = root ? await this.deps.head(root.rootPath) : undefined;
+      if (sha) await this.deps.memento()?.update(lastHeadKey(rootId), sha);
+    } catch (error) {
+      this.deps.report(error, "review schedule: remember HEAD");
+    }
+  }
+
+  /** The nightly review is due unless HEAD is where the last scheduled review ran and the working tree has nothing uncommitted. */
+  private async nightDue({ rootId, rootPath }: ScheduleRoot): Promise<boolean> {
+    const sha = await this.deps.head(rootPath);
+    if (sha === undefined || sha !== this.deps.memento()?.get<string>(lastHeadKey(rootId))) return true;
+    return (await this.deps.hasPending?.(rootPath)) ?? true;
+  }
+
+  private watchCommits({ rootId, rootPath }: ScheduleRoot): () => void {
+    let seen: string | undefined;
+    let timer: unknown;
+    let stopped = false;
+    // The sha the repository is at now is the baseline: only a CHANGE from it is a commit.
+    void this.deps.head(rootPath).then((sha) => { seen ??= sha; }, (error: unknown) => this.deps.report(error, "review schedule: read HEAD"));
+    const look = (): void => {
+      timer = undefined;
+      void this.deps.head(rootPath).then((sha) => {
+        if (stopped || sha === undefined || sha === seen) return;
+        seen = sha;
+        this.trigger(rootId, false);
+      }, (error: unknown) => this.deps.report(error, "review schedule: read HEAD"));
+    };
+    const watcher = this.deps.watchCommits(rootPath, () => {
+      if (timer !== undefined) this.clearTimer(timer);
+      timer = this.setTimer(look, this.deps.debounceMs ?? COMMIT_DEBOUNCE_MS);
+    });
+    // A root in no repository has nothing to watch: the card says so rather than promising a review that never comes.
+    void Promise.resolve(watcher.repository ?? true).then((found) => { if (!found && !stopped) this.noRepo.add(rootId); }, (error: unknown) => this.deps.report(error, "review schedule: find repository"));
+    return () => {
+      stopped = true;
+      if (timer !== undefined) this.clearTimer(timer);
+      watcher.dispose();
+    };
+  }
+
+  private nightly(root: ScheduleRoot): () => void {
+    let timer: unknown;
+    let stopped = false;
+    const schedule = (): void => {
+      const ms = msUntilNextNight(this.now());
+      const target = this.now() + ms;
+      timer = this.setTimer(() => {
+        if (stopped) return;
+        schedule();
+        // Woken long after 02:00 (the machine slept through it): tonight is skipped, not run in the middle of the day.
+        if (this.now() > target + NIGHT_LATE_MS) return;
+        this.nightDue(root).then(
+          (due) => { if (due) this.trigger(root.rootId, true); },
+          (error: unknown) => this.deps.report(error, "review schedule: read HEAD"),
+        );
+      }, ms);
+    };
+    schedule();
+    return () => { stopped = true; if (timer !== undefined) this.clearTimer(timer); };
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    for (const rootId of [...this.armed.keys()]) this.disarm(rootId);
+  }
+}

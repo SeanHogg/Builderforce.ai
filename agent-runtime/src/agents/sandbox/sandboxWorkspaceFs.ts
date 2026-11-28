@@ -6,9 +6,9 @@
  * indexed searcher inside the container, and the capability set does not advertise `repo.search`.
  *
  * Containment: `workspace` scope resolves every path through the real-path resolver (links
- * followed); `unconfined` resolves against the root only, and the bridge stays the authoritative
- * boundary. A listing is always confined to the root. An escape throws
- * `WorkspaceError("outside_root", ...)`.
+ * followed); `unconfined` hands an absolute path to the bridge verbatim (a relative one resolves
+ * against the root), and the bridge stays the authoritative boundary. A listing is always confined
+ * to the root. An escape throws `WorkspaceError("outside_root", ...)`.
  */
 
 import { readdir } from "node:fs/promises";

@@ -14,7 +14,7 @@
  * index made.
  */
 
-import { extractSymbols, symbolLanguageOf, type SymbolLanguage } from '@builderforce/agent-tools/symbols';
+import { extractSymbols, symbolLanguageOf, type SymbolLanguage } from '../parse/index.js';
 import { identifiers } from './terms.js';
 
 /** One definition as the map renders it. `nested` = a member (indented under its type). */

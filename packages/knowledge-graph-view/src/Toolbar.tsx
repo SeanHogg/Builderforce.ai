@@ -1,11 +1,11 @@
 /**
  * The header row (design prototype `#top`: 38px, the panel background, a bottom border): an Out icon button (climbs one level), the spine as mono crumbs and,
- * right-aligned, the search icon button (it expands into the ask input), the review status button and the Panels button (it toggles the drawer). The ask
+ * right-aligned, the search icon button (it expands into the ask input) and the review status button. The ask
  * input's placeholder is the active question as a sentence; the screenshot picker sits inside it (`askWrap` = `PinpointInput`). The theme switch is the host's,
  * so there is none here.
  *
  * `wrapped` (the prototype's `max-width: 900px` rules, read from the CONTAINER width): the row wraps, the spine takes its own full-width row (below the buttons),
- * the right group fills the first row and ends it, the search icon is gone (the input is simply shown) and a Code | Picture switch joins the right group.
+ * the right group fills the first row and ends it, the search icon is gone (the input is simply shown) and the pane switch (Code | Picture | Answer) joins the right group.
  * The cameras, the questions and the commit scrubber are the scene's toolbar (`surface/SceneOverlay.tsx`).
  */
 
@@ -17,6 +17,7 @@ import { chromeGlyph } from './surface/ui/glyphs';
 import { DiagnosticsButton } from './surface/DiagnosticsButton';
 import { TYPE } from './surface/ui/type';
 import type { QuestionId } from './surface/questions';
+import type { Pane } from './surface/usePane';
 
 export interface ToolbarProps {
     labels: KnowledgeGraphLabels;
@@ -42,10 +43,10 @@ export interface ToolbarProps {
     /** The text "Copy diagnostics" copies, taken when pressed; present ⇒ the button shows in every state. */
     diagnostics?: (() => string | Promise<string>) | undefined;
     /**
-     * The Code | Picture switch: present exactly while the stage shows one of the two (its box too narrow to split: always at ≤900px, and wider with the
-     * Lines dock and the drawer open). `code` is whether the code pane is the one on show.
+     * The Code | Picture | Answer switch (`surface/usePane.ts`): at ≤900px all three, at 901..1200px Code | Answer, and none above (three columns). Fewer than two
+     * `items` draws nothing.
      */
-    panes?: { code: boolean; onPane(code: boolean): void } | undefined;
+    panes?: { pane: Pane; items: readonly Pane[]; onPane(pane: Pane): void } | undefined;
     /**
      * Wraps the ask input so the pinpoint input catches a paste or a drop anywhere on it and puts
      * its screenshot button inside: it calls `bar` with that button.
@@ -92,6 +93,7 @@ export function Toolbar({ labels, onSearch, question, askName, wrapped, outTo, o
     const right: CSSProperties = wrapped
         ? { display: 'flex', alignItems: 'center', gap: 2, flex: 1, justifyContent: 'flex-end', flexWrap: 'wrap', minWidth: 0 }
         : { display: 'flex', alignItems: 'center', gap: 2, marginInlineStart: 'auto', minWidth: 0 };
+    const paneLabels: Record<Pane, string> = { code: s.header.paneCode, picture: s.header.panePicture, answer: s.header.paneAnswer };
     const iconBtn = (label: string, on: boolean) => ({ 'aria-label': label, title: label, style: ghostButtonStyle(on, true) });
     return (
         <div data-testid="kg-header" style={{ ...row, boxSizing: 'border-box', flex: 'none', minWidth: 0, borderBottom: `1px solid ${cssVar('border')}`, background: cssVar('panel') }}>
@@ -102,10 +104,10 @@ export function Toolbar({ labels, onSearch, question, askName, wrapped, outTo, o
             <div style={wrapped ? { order: 3, flexBasis: '100%', minWidth: 0, display: 'flex' } : { minWidth: 0, display: 'flex', flex: '0 1 auto' }}>{spine}</div>
             <div style={right}>
                 {headerTools}
-                {panes && (
+                {panes && panes.items.length > 1 && (
                     <Seg
-                        label={s.header.panesLabel} value={panes.code ? 'code' : 'picture'} onPick={(id) => panes.onPane(id === 'code')}
-                        items={[{ id: 'code', label: s.header.paneCode, labelled: true }, { id: 'picture', label: s.header.panePicture, labelled: true }]}
+                        label={s.header.panesLabel} value={panes.pane} onPick={(id) => panes.onPane(id as Pane)}
+                        items={panes.items.map((id) => ({ id, label: paneLabels[id], labelled: true }))}
                     />
                 )}
                 {linesToggle}

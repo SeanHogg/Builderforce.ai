@@ -58,7 +58,7 @@ import { analyzeCodebaseTool } from './codeAnalysisTool.js';
 import { probeFromRepoRead, refuseWriteOverwrite } from "./writeOverwriteGuard.js";
 import { writeAllowed } from "./writeScope.js";
 import type { ToolContext } from "./tool.js";
-import { emptyGlobListingNote } from "./glob.js";
+import { emptyGlobListingNote } from "@seanhogg/builderforce-code/walk";
 
 /** Absent writeScope allows the write. A refusal is returned before the file is touched. */
 function refuseWriteScope(path: string, ctx: ToolContext): string | null {
@@ -69,7 +69,7 @@ function refuseWriteScope(path: string, ctx: ToolContext): string | null {
 }
 // The B3 batch-edit helpers (PRD 45 §4.7): one `edit_file` call carrying several edits,
 // applied atomically through the same `applyStringEdit` a lone call uses.
-import { applyBatchEdits, planBatchEdits } from "./edit.js";
+import { applyBatchEdits, planBatchEdits } from "@seanhogg/builderforce-code/edit";
 
 // Zero-match wording lives in `emptyGlobListingNote` (glob.ts) so the container
 // and GitHub Actions runner — which cannot import this package — can mirror the

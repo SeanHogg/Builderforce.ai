@@ -14,7 +14,7 @@
  * is then `not measured` (`no-plan`), never "no drift".
  */
 
-import { matchGlob } from '@builderforce/agent-tools/glob';
+import { matchGlob } from '@seanhogg/builderforce-code/walk';
 import type { DeltaRule, RuleFinding } from '../../contract.js';
 import { filePairs } from '../support/files.js';
 import { heuristicFinding, ruleIdentity } from '../support/identity.js';

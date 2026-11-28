@@ -17,7 +17,7 @@
  */
 
 import * as path from "path";
-import type { CodeSymbol } from "@builderforce/agent-tools";
+import type { CodeSymbol } from "@seanhogg/builderforce-code/parse";
 
 /** Key prefix every fact this module owns carries — so a sync can retire its own stale keys. */
 export const WORKSPACE_FACT_PREFIX = "workspace:";

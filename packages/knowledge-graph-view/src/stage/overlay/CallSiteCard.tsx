@@ -35,7 +35,7 @@ export function CallSiteCard({ site, labels, narrow, onOpenSource, onClose }: Ca
     const where = `${site.path}:${site.line}`;
     return (
         <NoteCard
-            role="call-site" ariaLabel={`${t.callSite} ${where}`} name={where} kind={t.callSite} narrow={narrow} boxRef={ref}
+            role="call-site" toggleLabels={t} ariaLabel={`${t.callSite} ${where}`} name={where} kind={t.callSite} narrow={narrow} boxRef={ref}
             glyph={questionGlyph('callers')} close={{ label: t.close, onClose }}
             acts={onOpenSource && (
                 <CardAction

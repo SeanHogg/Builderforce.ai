@@ -24,7 +24,8 @@
  */
 
 import { recordWorkSnapshot, type PolicyContext, type WorkEvidence } from '@builderforce/agent-run';
-import { editedPathsOf, isMatchableSpecItemId, parseSpecOpenItems, specTicketCoverage, type CoverageTicket, type SpecOpenItem } from '@builderforce/agent-tools';
+import { isMatchableSpecItemId, parseSpecOpenItems, specTicketCoverage, type CoverageTicket, type SpecOpenItem } from '@builderforce/agent-tools';
+import { editedPathsOf } from '@seanhogg/builderforce-code/edit';
 import { normalizeChatMode } from '../chatMode';
 import { declaresChatTicketListing, linkedTaskRows } from '../chatWorkLinking';
 import { errorMessage } from '../pageEngines/types';

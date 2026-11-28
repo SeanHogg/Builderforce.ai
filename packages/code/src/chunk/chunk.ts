@@ -1,4 +1,4 @@
-import type { DefinitionSpan } from "@builderforce/agent-tools/node-tree-sitter";
+import type { DefinitionSpan } from "../parse/symbols.js";
 
 export interface CodeChunk {
   startLine: number;

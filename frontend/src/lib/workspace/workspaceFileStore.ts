@@ -15,7 +15,7 @@
  * storage. They stay keyed by the storage project id, and a store says whether it has one
  * through `kind`, so a surface hides those panels rather than offering a door that fails.
  */
-import { findLiteralMatches } from '@builderforce/agent-tools/text-scan';
+import { findLiteralMatches } from '@seanhogg/builderforce-code/scan';
 import {
   deleteFile,
   fetchFileContent,

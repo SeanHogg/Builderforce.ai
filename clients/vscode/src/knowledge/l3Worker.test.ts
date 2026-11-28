@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@builderforce/repo-map", () => ({ repoMapPort: { accepts: (p: string) => p.endsWith(".ts") } }));
+vi.mock("@seanhogg/builderforce-code/graph", () => ({ repoMapPort: { accepts: (p: string) => p.endsWith(".ts") } }));
 
 import type { WorkspaceExtracted } from "@builderforce/agent-tools/knowledge";
 import { L3_WORKER_HEAP_MB, runL3InWorker, workspaceRunner, type L3WorkerHandle } from "./l3Worker";

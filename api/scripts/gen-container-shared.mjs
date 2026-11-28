@@ -13,7 +13,7 @@
  *
  *   • `container/toolOutputPolicy.mjs` ← `packages/tool-output-policy` (PRD C7: caps,
  *     head+tail cuts, the shell/test summarizer, JSON projection, read_file windows);
- *   • `container/workspaceGlob.mjs` ← `packages/agent-tools` `glob.ts` + `skipDirs.ts` (the
+ *   • `container/workspaceGlob.mjs` ← `packages/code` `walk/glob.ts` + `walk/skipDirs.ts` and `packages/agent-tools` `workspaceList.ts` (the
  *     workspace agent's `list` walk: the glob matcher, the directory ignore policy and the walk itself
  *     (`walkWorkspace`), so the container lists exactly what the editor, the on-prem agent and the Worker list);
  *
@@ -56,9 +56,9 @@ const BUNDLES = [
   {
     // The workspace agent's `list` walk: the glob matcher and the directory ignore policy every host shares.
     out: join(API_ROOT, 'container', 'workspaceGlob.mjs'),
-    srcDir: join(REPO_ROOT, 'packages', 'agent-tools', 'src'),
-    // `workspaceList.ts` brings `walkWorkspace` (THE breadth-first walk) and `listingResult` / `summarizeDirs` (the big-listing directory summary); its caps come from the sibling policy module.
-    files: ['glob.ts', 'skipDirs.ts', 'workspaceList.ts'],
+    srcDir: join(REPO_ROOT, 'packages'),
+    // `glob.ts` + `skipDirs.ts` are `@seanhogg/builderforce-code/walk`; `workspaceList.ts` (agent-tools) brings `walkWorkspace` (THE breadth-first walk) and `listingResult` / `summarizeDirs` (the big-listing directory summary); its caps come from the sibling policy module.
+    files: ['code/src/walk/glob.ts', 'code/src/walk/skipDirs.ts', 'agent-tools/src/workspaceList.ts'],
     imports: "import { LIST_MAX_FILES, LIST_RETURN_MAX } from './toolOutputPolicy.mjs';",
     exports: [
       'matchGlobInScope', 'dirMayContainGlobMatch', 'emptyGlobListingNote', 'normalizeScopeDir', 'toPosixPath',
@@ -87,7 +87,7 @@ function flatten(ts, file, source) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, removeComments: false },
   }).outputText;
   const body = lf(js)
-    .replace(/^import\s[^;]*?\sfrom\s+["'](?:\.\/[^"']+|@builderforce\/[^"']+)["'];?[ \t]*\n/gm, '')
+    .replace(/^import\s[^;]*?\sfrom\s+["'](?:\.\/[^"']+|@builderforce\/[^"']+|@seanhogg\/builderforce-code\/[^"']+)["'];?[ \t]*\n/gm, '')
     .replace(/^export \{[^}]*\};?[ \t]*\n/gm, '')
     .replace(/^export /gm, '');
   return `// ── ${file} ──\n${body.trim()}\n`;
