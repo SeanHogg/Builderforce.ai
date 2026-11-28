@@ -115,6 +115,42 @@ export function isMemoryPath(relPath: string): boolean {
   );
 }
 
+/** Read the same workspace-owned note text regardless of the selected builtin index. */
+export async function readWorkspaceMemoryFile(
+  workspaceDir: string,
+  extraPaths: string[],
+  params: { relPath: string; from?: number; lines?: number },
+): Promise<{ text: string; path: string }> {
+  const rawPath = params.relPath.trim();
+  if (!rawPath) throw new Error("path required");
+  const absPath = path.resolve(workspaceDir, rawPath);
+  const relPath = toPosixRel(workspaceDir, absPath);
+  const inWorkspace = relPath.length > 0 && !relPath.startsWith("..") && !path.isAbsolute(relPath);
+  let allowed = inWorkspace && isMemoryPath(relPath);
+  if (!allowed) {
+    for (const additionalPath of normalizeExtraMemoryPaths(workspaceDir, extraPaths)) {
+      try {
+        const stat = await fs.lstat(additionalPath);
+        if (stat.isSymbolicLink()) continue;
+        if (stat.isDirectory() && (absPath === additionalPath || absPath.startsWith(`${additionalPath}${path.sep}`))
+          || stat.isFile() && absPath === additionalPath) {
+          allowed = true;
+          break;
+        }
+      } catch {}
+    }
+  }
+  if (!allowed || !absPath.endsWith(".md")) throw new Error("path required");
+  const stat = await fs.lstat(absPath);
+  if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("path required");
+  const content = await fs.readFile(absPath, "utf-8");
+  if (!params.from && !params.lines) return { text: content, path: relPath };
+  const lines = content.split("\n");
+  const start = Math.max(1, params.from ?? 1);
+  const count = Math.max(1, params.lines ?? lines.length);
+  return { text: lines.slice(start - 1, start - 1 + count).join("\n"), path: relPath };
+}
+
 async function walkMarkdownDirectory(dir: string, files: string[]) {
   const found = await walkWorkspace(nodeWorkspaceFs(dir), {
     start: "",

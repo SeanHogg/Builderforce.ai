@@ -30,7 +30,8 @@ export function projectMemoryFactImporter(tx: Tx, env: Env): SyncMutationImporte
     const deleting = event.operation === 'delete';
     const parsed = readProjectMemoryFact(event.payload, deleting);
     const statement = parsed?.statement && stripReasoningScratchpad(parsed.statement).trim();
-    if (!parsed || (!deleting && !statement) || event.clientEntityId !== projectMemoryFactId(ctx.destination, parsed.key)) {
+    if (!parsed || parsed.expiresAt !== undefined || (!deleting && !statement)
+      || event.clientEntityId !== projectMemoryFactId(ctx.destination, parsed.key)) {
       return rejected('project_memory_fact_invalid');
     }
     const fact = { kind: parsed.kind, key: parsed.key, ...(statement ? { statement } : {}) };

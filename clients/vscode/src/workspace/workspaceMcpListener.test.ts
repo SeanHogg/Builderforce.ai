@@ -5,6 +5,8 @@ import { expect, it, vi } from "vitest";
 import { forgetDesktopProbe, setDesktopFetchForTests } from "@builderforce/agent-tools/node-desktop";
 import { createWorkspaceMcpTools } from "@builderforce/workspace-mcp";
 import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
+import { createMemoryLocalFirstStore } from "@builderforce/local-first";
+import { createProjectMemoryMcpTools } from "../memory/projectMemoryMcp";
 import { startWorkspaceMcpListener } from "./workspaceMcpListener";
 
 it("binds Workspace MCP to authenticated loopback and closes on disposal", async () => {
@@ -23,6 +25,35 @@ it("binds Workspace MCP to authenticated loopback and closes on disposal", async
     server.dispose();
   }
   await expect(fetch(server.url)).rejects.toThrow();
+});
+
+it("advertises scoped memory tools and writes through the authenticated Workspace MCP transport", async () => {
+  const store = createMemoryLocalFirstStore();
+  const destination = { kind: "bound", tenantId: "7", projectId: "41" } as const;
+  const server = await startWorkspaceMcpListener(createProjectMemoryMcpTools({
+    store, deviceId: "device", activeProject: () => destination, mayWrite: async () => true,
+  }));
+  const rpc = async (method: string, params = {}) => (await fetch(server.url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: server.authorization },
+    body: JSON.stringify({ jsonrpc: "2.0", id: "memory", method, params }),
+  })).json();
+  try {
+    const tools = (await rpc("tools/list")).result.tools;
+    expect(tools.find((entry: { name: string }) => entry.name === "memory__remember").inputSchema.required).toContain("projectId");
+    const wrong = await rpc("tools/call", {
+      name: "memory__remember", arguments: { projectId: 42, key: "deploy", content: "Keep signed artifacts." },
+    });
+    expect(wrong.result?.isError === true || wrong.error !== undefined).toBe(true);
+    const accepted = await rpc("tools/call", {
+      name: "memory__remember", arguments: { projectId: 41, key: "deploy", content: "Keep signed artifacts." },
+    });
+    expect(accepted.result).toBeDefined();
+    expect(accepted.result.isError).not.toBe(true);
+    expect(await store.read((tx) => tx.pending())).toMatchObject([{ destination, payload: { key: "deploy" } }]);
+  } finally {
+    server.dispose();
+  }
 });
 
 it("resolves the Workspace MCP contribution's label in each extension locale", async () => {

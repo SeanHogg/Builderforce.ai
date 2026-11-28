@@ -1,9 +1,6 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { type FSWatcher } from "chokidar";
-import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
-import { resolveAgentDir, resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
+import { resolveAgentConfig, resolveAgentDir, resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import type { ResolvedMemorySearchConfig } from "../agents/memory-search.js";
 import { resolveMemorySearchConfig } from "../agents/memory-search.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
@@ -17,7 +14,7 @@ import {
   type VoyageEmbeddingClient,
 } from "./embeddings.js";
 import { bm25RankToScore, buildFtsQuery, mergeHybridResults } from "./hybrid.js";
-import { isMemoryPath, normalizeExtraMemoryPaths } from "./internal.js";
+import { readWorkspaceMemoryFile } from "./internal.js";
 import { MemoryManagerEmbeddingOps } from "./manager-embedding-ops.js";
 import { searchKeyword, searchVector } from "./manager-search.js";
 import { extractKeywords } from "./query-expansion.js";
@@ -37,7 +34,7 @@ const BATCH_FAILURE_LIMIT = 2;
 
 const log = createSubsystemLogger("memory");
 
-const INDEX_CACHE = new Map<string, MemoryIndexManager>();
+const INDEX_CACHE = new Map<string, MemorySearchManager>();
 
 export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements MemorySearchManager {
   private readonly cacheKey: string;
@@ -102,7 +99,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     cfg: BuilderForceAgentsConfig;
     agentId: string;
     purpose?: "default" | "status";
-  }): Promise<MemoryIndexManager | null> {
+  }): Promise<MemorySearchManager | null> {
     const { cfg, agentId } = params;
     const settings = resolveMemorySearchConfig(cfg, agentId);
     if (!settings) {
@@ -123,7 +120,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       fallback: settings.fallback,
       local: settings.local,
     });
-    const manager = new MemoryIndexManager({
+    const openFallback = () => new MemoryIndexManager({
       cacheKey: key,
       cfg,
       agentId,
@@ -132,6 +129,20 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       providerResult,
       purpose: params.purpose,
     });
+    const configured = [cfg.agents?.defaults?.memorySearch, resolveAgentConfig(cfg, agentId)?.memorySearch];
+    // Model, session, custom corpus, and index tuning settings keep their
+    // configured backend. The shared engine handles the default lexical corpus.
+    const sharedEligible = !providerResult.provider
+      && configured.every((settings) => !settings || Object.keys(settings).every((key) => key === "enabled"));
+    let shared: MemorySearchManager | undefined;
+    if (sharedEligible) {
+      const { createWorkspaceMarkdownManager } = await import("./workspace-markdown-manager.js");
+      shared = await createWorkspaceMarkdownManager({
+        workspaceDir, settings, unavailableReason: providerResult.providerUnavailableReason,
+        openFallback, onClose: () => { if (INDEX_CACHE.get(key) === shared) INDEX_CACHE.delete(key); },
+      }).catch(() => undefined);
+    }
+    const manager = shared ?? openFallback();
     INDEX_CACHE.set(key, manager);
     return manager;
   }
@@ -393,64 +404,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     from?: number;
     lines?: number;
   }): Promise<{ text: string; path: string }> {
-    const rawPath = params.relPath.trim();
-    if (!rawPath) {
-      throw new Error("path required");
-    }
-    const absPath = path.isAbsolute(rawPath)
-      ? path.resolve(rawPath)
-      : path.resolve(this.workspaceDir, rawPath);
-    const relPath = toPosixRel(this.workspaceDir, absPath);
-    const inWorkspace =
-      relPath.length > 0 && !relPath.startsWith("..") && !path.isAbsolute(relPath);
-    const allowedWorkspace = inWorkspace && isMemoryPath(relPath);
-    let allowedAdditional = false;
-    if (!allowedWorkspace && this.settings.extraPaths.length > 0) {
-      const additionalPaths = normalizeExtraMemoryPaths(
-        this.workspaceDir,
-        this.settings.extraPaths,
-      );
-      for (const additionalPath of additionalPaths) {
-        try {
-          const stat = await fs.lstat(additionalPath);
-          if (stat.isSymbolicLink()) {
-            continue;
-          }
-          if (stat.isDirectory()) {
-            if (absPath === additionalPath || absPath.startsWith(`${additionalPath}${path.sep}`)) {
-              allowedAdditional = true;
-              break;
-            }
-            continue;
-          }
-          if (stat.isFile()) {
-            if (absPath === additionalPath && absPath.endsWith(".md")) {
-              allowedAdditional = true;
-              break;
-            }
-          }
-        } catch {}
-      }
-    }
-    if (!allowedWorkspace && !allowedAdditional) {
-      throw new Error("path required");
-    }
-    if (!absPath.endsWith(".md")) {
-      throw new Error("path required");
-    }
-    const stat = await fs.lstat(absPath);
-    if (stat.isSymbolicLink() || !stat.isFile()) {
-      throw new Error("path required");
-    }
-    const content = await fs.readFile(absPath, "utf-8");
-    if (!params.from && !params.lines) {
-      return { text: content, path: relPath };
-    }
-    const lines = content.split("\n");
-    const start = Math.max(1, params.from ?? 1);
-    const count = Math.max(1, params.lines ?? lines.length);
-    const slice = lines.slice(start - 1, start - 1 + count);
-    return { text: slice.join("\n"), path: relPath };
+    return readWorkspaceMemoryFile(this.workspaceDir, this.settings.extraPaths, params);
   }
 
   status(): MemoryProviderStatus {

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { StageViewport } from '@builderforce/stage3d';
+import { OrbitControls } from '@react-three/drei';
 import {
   roomDesignGeometry, roomDesignSeats,
   type CanvasPresenceSpatial, type CanvasPresenceState,
@@ -282,7 +283,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
                 shadows
                 frameloop="always"
                 camera={{ position: [0, 3.4, 6.4], fov: 55, near: 0.1, far: 160 }}
-                view={{ mode: walking ? 'walk' : 'orbit', reducedMotion, orbit: {
+                view={{ mode: walking ? 'walk' : 'orbit', OrbitInput: OrbitControls, reducedMotion, orbit: {
                   enabled: !dragging,
                   target: [0, ROOM_EYE_HEIGHT * 0.8, 0],
                   minDistance: 1.2,

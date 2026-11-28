@@ -62,7 +62,10 @@ describe('memory_forget on a project fact', () => {
 describe('purgeExpiredMemories', () => {
   it('hands the deleted project facts to the relation cleanup', async () => {
     const rows = [{ id: 'a', tenantId: 1, projectId: 2, key: 'k1' }];
-    const purgeDb = { delete: () => ({ where: () => ({ returning: () => ({ catch: async () => rows }) }) }) } as never;
+    const purgeDb = {
+      delete: () => ({ where: () => ({ returning: () => ({ catch: async () => rows }) }) }),
+      select: () => ({ from: () => ({ where: async () => [] }) }),
+    } as never;
     await purgeExpiredMemories({} as never, purgeDb, 1);
     expect(mocks.retire).toHaveBeenCalledTimes(1);
     expect((mocks.retire.mock.calls[0] as unknown[])[2]).toEqual(rows);

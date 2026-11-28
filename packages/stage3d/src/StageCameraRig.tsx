@@ -1,7 +1,6 @@
-import { createContext, useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
-import { OrbitControls } from '@react-three/drei';
+import { createContext, useContext, useMemo, useRef, type ComponentType, type ReactNode, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import type { Quaternion, Vector3 } from 'three';
+import type { Camera, Quaternion, Vector3 } from 'three';
 
 export interface StageCameraPose {
   position: Vector3;
@@ -20,9 +19,16 @@ interface StageOrbitOptions {
   enabled?: boolean;
 }
 
+interface StageOrbitInputProps extends StageOrbitOptions {
+  camera: Camera;
+  enableDamping: boolean;
+  dampingFactor: number;
+  enablePan: boolean;
+}
+
 export type StageCameraView =
   | { mode: 'fixed' }
-  | { mode: 'orbit' | 'walk'; orbit: StageOrbitOptions; reducedMotion?: boolean };
+  | { mode: 'orbit' | 'walk'; orbit: StageOrbitOptions; OrbitInput: ComponentType<StageOrbitInputProps>; reducedMotion?: boolean };
 
 const Walker = createContext<RefObject<WalkerPort | null> | null>(null);
 
@@ -70,8 +76,9 @@ function StageCameraMotion({ view, walker }: { view: StageCameraView; walker: Re
 
   if (view.mode === 'fixed') return null;
   const { enabled = true, ...orbit } = view.orbit;
+  const { OrbitInput } = view;
   return (
-    <OrbitControls
+    <OrbitInput
       {...orbit}
       camera={orbitCamera}
       enabled={view.mode === 'orbit' && enabled}

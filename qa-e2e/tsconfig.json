@@ -11,5 +11,5 @@
     "types": ["node"],
     "resolveJsonModule": true
   },
-  "include": ["src", "tests", "*.ts"]
+  "include": ["src", "tests", "knowledge", "*.ts"]
 }
