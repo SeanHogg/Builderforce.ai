@@ -86,7 +86,7 @@ describe("KnowledgeBridge readSourceAt op", () => {
 
 describe("KnowledgeBridge and the schedule's runs", () => {
   const run = { id: "run-1", root: "r1" } as unknown as KnowledgeStoredRun;
-  const bridgeWith = (post: ReturnType<typeof vi.fn>): KnowledgeBridge =>
+  const bridgeWith = (post: (msg: unknown) => void): KnowledgeBridge =>
     new KnowledgeBridge({ ctx: { secrets: {}, globalStorageUri: { fsPath: tmpdir() }, extension: { packageJSON: { version: "0" } } } as never, post });
 
   it("hears an unattended run while open, and stops hearing it once disposed", () => {

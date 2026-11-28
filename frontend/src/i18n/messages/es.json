@@ -40870,6 +40870,8 @@
           "keepAskBody": "No se ejecuta nada hasta que pulses el botón.",
           "keepSaved": "Guardado",
           "keepFailed": "No se pudo guardar esta elección.",
+          "keepReadFailed": "No se pudo leer la elección actual; se muestra la predeterminada.",
+          "keepNoRepository": "No se encontró ningún repositorio git: «Después de cada commit» no puede ejecutarse aquí.",
           "keepLoading": "Leyendo la elección…",
           "pastTitle": "Revisiones anteriores",
           "pastScore": "mantenibilidad {score} · faltan {missing}",

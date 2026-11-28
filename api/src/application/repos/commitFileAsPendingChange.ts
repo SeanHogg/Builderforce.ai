@@ -9,13 +9,14 @@
  * loop resolves it ONCE and reuses it for every file the agent writes, instead of
  * re-decrypting the token per tool call.
  */
-import { eq } from 'drizzle-orm';
+import { eq, isNull, or } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { tasks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { resolveDefaultRepoForTask } from './resolveDefaultRepo';
 import { resolveRepoCredential, isResolveError } from './resolveRepoCredential';
-import { commitFileToRepo, deleteFileFromRepo, type CommitFileResult, type DeleteFileResult } from './commitFileToRepo';
+import { githubRequest, repoPath } from './githubClient';
+import { resolveRepoRefSha, commitFileToRepo, deleteFileFromRepo, type CommitFileResult, type DeleteFileResult } from './commitFileToRepo';
 
 /**
  * The DEFAULT ticket branch a run's changes land on when the task has not already
@@ -77,6 +78,8 @@ export interface TicketRepoContext {
   segmentId: string | null;
   /** Repo's project — the pull_requests row's projectId. */
   projectId: number;
+  /** An explicit branch or one already allocated by Builderforce. */
+  branchPinned?: boolean;
 }
 
 export type ResolveTicketRepoResult =
@@ -122,11 +125,66 @@ export async function resolveTicketRepoContext(
       token: resolved.token,
       base: (resolved.repo.defaultBranch ?? 'main').trim(),
       branch,
+      branchPinned: !!taskRow?.gitBranch?.trim(),
       repoId: resolved.repo.id,
       segmentId: resolved.repo.segmentId,
       projectId: resolved.repo.projectId,
     },
   };
+}
+
+/**
+ * Claim a GitHub ref by creating it, since a prior existence check alone leaves a
+ * window in which another writer can take the name. Only reuse a branch already pinned
+ * to this task. Other providers refuse a detected collision.
+ */
+export async function reserveTicketRepoBranch(
+  db: Db,
+  tenantId: number,
+  taskId: number,
+  ctx: TicketRepoContext,
+): Promise<ResolveTicketRepoResult> {
+  if (ctx.branchPinned) return { ok: true, ctx };
+  if (!ctx.provider.startsWith('github')) {
+    if (await resolveRepoRefSha(ctx, ctx.branch)) {
+      return { ok: false, reason: `Ticket branch '${ctx.branch}' already exists. Pin a branch or rename the existing one before retrying.` };
+    }
+    return { ok: true, ctx };
+  }
+
+  const readPinned = async () => {
+    const [task] = await db.select({ branch: tasks.gitBranch }).from(tasks)
+      .where(scopedToTenant(tasks, tenantId, eq(tasks.id, taskId))).limit(1);
+    return task?.branch?.trim();
+  };
+  const alreadyPinned = await readPinned();
+  if (alreadyPinned) return { ok: true, ctx: { ...ctx, branch: alreadyPinned, branchPinned: true } };
+  const baseSha = await resolveRepoRefSha(ctx, ctx.base);
+  if (!baseSha) return { ok: false, reason: `Could not resolve base branch '${ctx.base}' to create the ticket branch.` };
+
+  const taken = new Set<string>();
+  for (let attempt = 0; attempt < TICKET_BRANCH_SUFFIX_LIMIT; attempt++) {
+    const branch = ticketBranchNameAvoiding(taskId, taken);
+    const created = await githubRequest({
+      coords: ctx, token: ctx.token, path: repoPath(ctx, '/git/refs'),
+      method: 'POST', body: { ref: `refs/heads/${branch}`, sha: baseSha },
+    });
+    if (created.ok) {
+      const [pinned] = await db.update(tasks).set({ gitBranch: branch, updatedAt: new Date() })
+        .where(scopedToTenant(tasks, tenantId, eq(tasks.id, taskId), or(isNull(tasks.gitBranch), eq(tasks.gitBranch, ''))))
+        .returning({ branch: tasks.gitBranch });
+      const winner = pinned?.branch ?? await readPinned();
+      if (!winner) return { ok: false, reason: `Could not pin ticket branch '${branch}'.` };
+      return { ok: true, ctx: { ...ctx, branch: winner, branchPinned: true } };
+    }
+    if (created.status !== 422 || !(await resolveRepoRefSha(ctx, branch))) {
+      return { ok: false, reason: `Could not create ticket branch '${branch}': ${created.reason}` };
+    }
+    const winner = await readPinned();
+    if (winner) return { ok: true, ctx: { ...ctx, branch: winner, branchPinned: true } };
+    taken.add(branch);
+  }
+  return { ok: false, reason: `Ticket branch '${ctx.branch}' and its available suffixes already exist. Pin a branch or rename the existing one before retrying.` };
 }
 
 /** Commit one agent-authored file onto the ticket branch (create branch if new). */

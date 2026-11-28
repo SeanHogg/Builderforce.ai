@@ -10,6 +10,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
+import { LEGACY_PROJECT_DIR, projectDirPath } from "../builderforce/project-dir.js";
 import { logDebug } from "../logger.js";
 import { buildTeamMemoryContext as bridgeBuildTeamMemoryContext } from "./memory-bridge.js";
 
@@ -66,7 +67,9 @@ export interface SsmMemoryServiceOptions {
 }
 
 /** Default on-disk checkpoint path, relative to cwd. */
-const DEFAULT_CHECKPOINT_PATH = path.join(".builderForceAgents", "model.bin");
+const DEFAULT_CHECKPOINT_PATH = projectDirPath(".", "model.bin");
+/** Pre-consolidation default; read once as a fallback when the default checkpoint is absent. */
+const LEGACY_CHECKPOINT_PATH = path.join(LEGACY_PROJECT_DIR, "model.bin");
 /** Default number of learn() calls between automatic checkpoint persists. */
 const DEFAULT_SAVE_EVERY_LEARNS = 20;
 /**
@@ -260,9 +263,12 @@ export class SsmMemoryService {
     try {
       bytes = await fs.readFile(checkpointPath);
     } catch {
+      if (checkpointPath === DEFAULT_CHECKPOINT_PATH) {
+        bytes = await fs.readFile(LEGACY_CHECKPOINT_PATH).catch(() => null);
+      }
       // No local checkpoint. If a hosted URL is configured, fetch it once and
       // cache to disk so future starts are offline and fast.
-      if (checkpointUrl) {
+      if (!bytes && checkpointUrl) {
         bytes = await fetchCheckpointToDisk(checkpointUrl, checkpointPath);
       }
     }

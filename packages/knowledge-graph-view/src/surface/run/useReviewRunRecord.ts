@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KnowledgeGraphSource, ReviewRunSummary, StoredReviewRun } from '../../types';
 import type { ReviewRun as ReviewMachine } from '../../useReviewRun';
+import { useRenderTrace } from '../../renderTrace';
 import { clearChanged } from '../useChangedSinceReview';
 import { failureCountOf } from './runModel';
 
@@ -45,8 +46,12 @@ export function useReviewRunRecord(source: KnowledgeGraphSource, rootId: string 
     const [opened, setOpened] = useState<StoredReviewRun | null>(null);
     const [openFailed, setOpenFailed] = useState(false);
     const asked = useRef(0);
+    const trace = useRenderTrace();
+    const rootRef = useRef(rootId);
+    useEffect(() => { rootRef.current = rootId; }, [rootId]);
 
-    useEffect(() => runs?.subscribe(setLive), [runs]);
+    // Another folder's run never replaces this folder's record.
+    useEffect(() => runs?.subscribe((r) => { if (rootRef.current === null || r.root === rootRef.current) setLive(r); }), [runs]);
 
     // A new run starts or the folder changes: any frozen run is put away.
     const liveId = live?.id;
@@ -59,35 +64,36 @@ export function useReviewRunRecord(source: KnowledgeGraphSource, rootId: string 
         let current = true;
         runs.get(liveId).then(
             (full) => { if (current && full) setLive((prev) => (prev?.id === full.id ? full : prev)); },
-            () => undefined,
+            (e) => trace('run record', 'could not read the finished run ' + liveId, e instanceof Error ? e : new Error(String(e))),
         );
         return () => { current = false; };
-    }, [runs, liveId, truncated]);
+    }, [runs, liveId, truncated, trace]);
 
     // The history is read while the panel is open, and again when the live run ends (it was just kept).
     const endedAt = live?.endedAt;
     // A review the host ran (the scheduler's, or another window's) that finished: nothing has changed since it.
     const finishedRoot = live && live.endedAt !== undefined && live.outcome === 'done' ? live.root : undefined;
-    useEffect(() => { clearChanged(finishedRoot); }, [finishedRoot, endedAt]);
+    const finishedStart = finishedRoot ? live?.startedAt : undefined;
+    useEffect(() => { clearChanged(finishedRoot, finishedStart); }, [finishedRoot, finishedStart, endedAt]);
     useEffect(() => {
         if (!runs || !rootId || !panelOpen) return undefined;
         const ask = ++asked.current;
         setHistory((h) => ({ ...h, loading: true, failed: false }));
         runs.list(rootId).then(
             (list) => { if (asked.current === ask) setHistory({ runs: list, loading: false, failed: false }); },
-            () => { if (asked.current === ask) setHistory({ runs: [], loading: false, failed: true }); },
+            (e) => { trace('run history', 'could not list runs of ' + rootId, e instanceof Error ? e : new Error(String(e))); if (asked.current === ask) setHistory({ runs: [], loading: false, failed: true }); },
         );
         return () => { asked.current += 1; };
-    }, [runs, rootId, panelOpen, endedAt]);
+    }, [runs, rootId, panelOpen, endedAt, trace]);
 
     const open = useCallback((runId: string) => {
         if (!runs) return;
         setOpenFailed(false);
         runs.get(runId).then(
             (run) => { if (run) setOpened(run); else setOpenFailed(true); },
-            () => setOpenFailed(true),
+            (e) => { trace('run record', 'could not open run ' + runId, e instanceof Error ? e : new Error(String(e))); setOpenFailed(true); },
         );
-    }, [runs]);
+    }, [runs, trace]);
     const close = useCallback(() => { setOpened(null); setOpenFailed(false); }, []);
 
     return { live, history, opened, openFailed, open, close };

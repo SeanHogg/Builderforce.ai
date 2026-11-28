@@ -27,6 +27,8 @@ export const REVIEW_CARD_WORDS = {
     keepAskBody: 'Nothing runs until you press the button.',
     keepSaved: 'Saved',
     keepFailed: 'Could not save this choice.',
+    keepReadFailed: 'Could not read the current choice; showing the default.',
+    keepNoRepository: "No git repository found — 'After every commit' can't run here.",
     keepLoading: 'Reading the choice…',
     /** Past reviews. `{score}`, `{missing}`. */
     pastTitle: 'Past reviews',

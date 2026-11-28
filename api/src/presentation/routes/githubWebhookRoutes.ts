@@ -46,6 +46,7 @@ import { projects, tasks, agentHosts } from '../../infrastructure/database/schem
 import { verifyHmacSignature } from '../../application/workflow/verifySignature';
 import type { RepoCiEvent } from '../../application/ci/ingestRepoCiEvent';
 import { handleCiEventOutcome } from '../../application/ci/handleCiEventOutcome';
+import { refreshGitHubPrExecutionMergeability } from '../../application/repos/refreshPrExecutionMergeability';
 import { invalidateAcceptanceOnPush } from '../../application/validation/invalidateAcceptanceOnPush';
 import { ciOutcomeDeps } from './ciOutcomeDeps';
 import type { RuntimeService } from '../../application/runtime/RuntimeService';
@@ -465,6 +466,16 @@ export function createGitHubWebhookRoutes(db: Db, runtimeService: RuntimeService
               reportCaughtError(error, { source: 'presentation/routes/githubWebhookRoutes.ts', operation: 'invalidateAcceptanceOnPush' });
             }),
           );
+        }
+      }
+
+      if (event === 'pull_request' && ['synchronize', 'edited', 'reopened', 'ready_for_review'].includes(gs(p, 'action') ?? '')) {
+        const number = gn(p, 'number') ?? gn(g(p, 'pull_request'), 'number');
+        if (number != null) {
+          c.executionCtx.waitUntil(refreshGitHubPrExecutionMergeability(c.env as Env, db, full, number)
+            .catch((error) => reportCaughtError(error, {
+              source: 'presentation/routes/githubWebhookRoutes.ts', operation: 'refreshGitHubPrExecutionMergeability',
+            })));
         }
       }
 

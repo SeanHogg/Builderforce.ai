@@ -16,8 +16,8 @@ export function hostReviewRuns(t: KnowledgeTransport): ReviewRunsPort {
     async stop(runId) {
       await t.call({ op: 'stopRun', runId });
     },
-    // The host answers `{ keep, noRepository? }` (KnowledgeScheduleState); the port still reads only the choice until the card renders `noRepository`.
-    getSchedule: async (rootId) => (await t.call<{ keep: ReviewKeep; noRepository?: boolean }>({ op: 'getSchedule', rootId })).keep,
+    // The host answers `{ keep, noRepository? }`; the whole answer passes through (the card words `noRepository`).
+    getSchedule: (rootId) => t.call<{ keep: ReviewKeep; noRepository?: boolean }>({ op: 'getSchedule', rootId }),
     async setSchedule(rootId, keep) {
       await t.call({ op: 'setSchedule', rootId, keep });
     },

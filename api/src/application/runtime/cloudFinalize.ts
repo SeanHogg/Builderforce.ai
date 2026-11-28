@@ -21,7 +21,7 @@ import { finalizeLearnWeight, runProducedOutput } from './outcomeScore';
 import { recordCloudToolEvent } from './cloudToolEvents';
 import { openOrAdoptRunPr } from './openOrAdoptRunPr';
 import { getPullRequestDetail } from '../repos/getPullRequestDetail';
-import { mergeabilityRecord, withPrMergeability } from './prMergeability';
+import { mergeabilityRecord, stampExecutionPrMergeability } from './prMergeability';
 import { providerAuthFromText, PROVIDER_AUTH_FAILED, PROVIDER_REAUTH_PROMPT } from './providerAuthFailure';
 import { runPullRequestText } from './runPullRequestText';
 import { recordRunRollbackSnapshot } from './runRollback';
@@ -144,10 +144,7 @@ export async function finalizeCloudRun(
           const record = mergeabilityRecord(detail);
           // The stamp is advisory: a failed read or write is reported and finalize carries on to the security step.
           try {
-            const [payloadRow] = await db.select({ payload: executions.payload }).from(executions)
-              .where(scopedToTenant(executions, tenantId, eq(executions.id, executionId))).limit(1);
-            await db.update(executions).set({ payload: withPrMergeability(payloadRow?.payload ?? null, record) })
-              .where(scopedToTenant(executions, tenantId, eq(executions.id, executionId)));
+            await stampExecutionPrMergeability(db, tenantId, executionId, record);
           } catch (error) {
             reportCaughtError(error, { source: 'application/runtime/cloudFinalize.ts', operation: 'finalizeCloudRun.mergeability', context: { tenantId, executionId } });
           }

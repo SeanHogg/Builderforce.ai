@@ -14,7 +14,7 @@ const FIRST = summaryOf(finishedRun({ id: 'r1', startedAt: RUN.startedAt - 86_40
 
 function port(keep: ReviewKeep = 'ask') {
     const runs = {
-        getSchedule: vi.fn(async (_rootId: string): Promise<ReviewKeep> => keep),
+        getSchedule: vi.fn(async (_rootId: string) => ({ keep })),
         setSchedule: vi.fn(async (_rootId: string, _keep: ReviewKeep): Promise<void> => undefined),
     } as unknown as ReviewRunsPort;
     return { runs, source: { runs } as unknown as KnowledgeGraphSource };

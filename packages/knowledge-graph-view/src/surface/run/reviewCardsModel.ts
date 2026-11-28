@@ -10,10 +10,12 @@ export type RunWhat = 'first' | 'full' | 'update' | 'server';
  * What a run was. `runs` is the root's history, newest first: a plain review with nothing earlier is the first review, a later one an update;
  * a forced one is a full review and a server-copy seed says so.
  */
-export function whatOf(run: Pick<ReviewRunSummary, 'id' | 'kind'>, runs: readonly Pick<ReviewRunSummary, 'id'>[]): RunWhat {
+export function whatOf(run: Pick<ReviewRunSummary, 'id' | 'kind'>, runs: readonly Pick<ReviewRunSummary, 'id' | 'outcome'>[]): RunWhat {
     if (run.kind === 'seed') return 'server';
     if (run.kind === 're-review') return 'full';
-    return runs.length > 0 && runs[runs.length - 1]!.id === run.id ? 'first' : 'update';
+    // The first review is the oldest one that FINISHED (an earlier run that failed or stopped does not make a later one an update).
+    const done = finishedRuns(runs);
+    return done.length > 0 && done[done.length - 1]!.id === run.id ? 'first' : 'update';
 }
 
 /** A run's kind, in the reader's words. */

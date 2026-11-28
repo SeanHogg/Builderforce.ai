@@ -14,6 +14,7 @@ import { builderforceAuthHeaders, fetchBuilderforce } from "./builderforce-http.
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { projectDirPath } from "../builderforce/project-dir.js";
 import { logDebug } from "../logger.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
 
@@ -214,7 +215,7 @@ export class WorkflowTelemetryService {
     }
 
     try {
-      const dir = path.join(this.projectRoot, ".builderForceAgents", "telemetry");
+      const dir = projectDirPath(this.projectRoot, "telemetry");
       await fs.mkdir(dir, { recursive: true });
       const date = new Date().toISOString().slice(0, 10);
       const file = path.join(dir, `${date}.jsonl`);

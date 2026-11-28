@@ -1,11 +1,13 @@
 import * as vscode from "vscode";
+import { BUILDERFORCE_PLATFORM_ORIGINS, EDITOR_GATEWAY_BASE, derivePlatformWebBase, resolvePlatformBaseUrl } from "@builderforce/device-auth";
 import {
   classifyPlatformRequest,
   createGuardedPlatformFetch,
   createPlatformPolicy,
+  platformApiPath,
+  platformHttpUrl,
   platformRequestMethod,
   platformRequestRefusal,
-  platformRequestUrl,
   platformSendPermission,
   resolveInferencePolicy,
   type InferenceMode,
@@ -47,36 +49,26 @@ export function platformRequestAccount(): { attempted: number; blocked: number; 
   };
 }
 
-function configuredOrigins(): Set<string> {
-  const origins = new Set(["https://builderforce.ai", "https://api.builderforce.ai"]);
+/** Resolve the same origins and gateway mount the editor's transports use. */
+function platformPath(input: string | URL | Request): string | null {
+  const url = platformHttpUrl(input);
+  if (!url) return null;
   const config = vscode.workspace.getConfiguration("builderforce");
-  for (const value of [config.get<string>("baseUrl"), config.get<string>("webUrl")]) {
-    if (!value) continue;
-    try {
-      origins.add(new URL(value).origin);
-    } catch {
-      // The request classifier treats an invalid configured URL as non-platform; the
-      // settings UI remains responsible for reporting the invalid value.
-    }
-  }
-  return origins;
-}
-
-/** The URL when it is this editor's platform (a configured origin), else null. */
-function platformUrl(input: string | URL | Request): URL | null {
-  let url: URL;
-  try {
-    url = new URL(platformRequestUrl(input));
-  } catch {
-    return null;
-  }
-  return configuredOrigins().has(url.origin) ? url : null;
+  const base = resolvePlatformBaseUrl(config.get<string>("baseUrl"), EDITOR_GATEWAY_BASE);
+  const gateway = platformHttpUrl(base);
+  const web = platformHttpUrl(resolvePlatformBaseUrl(config.get<string>("webUrl"), derivePlatformWebBase(base)));
+  const defaultGateway = new URL(EDITOR_GATEWAY_BASE);
+  const origins = new Set<string>(BUILDERFORCE_PLATFORM_ORIGINS);
+  if (gateway) origins.add(gateway.origin);
+  if (web) origins.add(web.origin);
+  if (!origins.has(url.origin)) return null;
+  return platformApiPath(url, gateway, defaultGateway);
 }
 
 /** The capability a request needs — the shared route table, for this editor's origins. */
 export function platformCapabilityFor(input: string | URL | Request, init?: RequestInit): PlatformCapability | null {
-  const url = platformUrl(input);
-  return url ? classifyPlatformRequest(url.pathname, platformRequestMethod(input, init)) : null;
+  const pathname = platformPath(input);
+  return pathname === null ? null : classifyPlatformRequest(pathname, platformRequestMethod(input, init));
 }
 
 /**
@@ -85,9 +77,9 @@ export function platformCapabilityFor(input: string | URL | Request, init?: Requ
  * URL in the same mode. Not the platform ⇒ null.
  */
 export function platformRequestRefusalFor(input: string | URL | Request, init?: RequestInit): PlatformCapability | null {
-  const url = platformUrl(input);
-  if (!url) return null;
-  return platformRequestRefusal({ pathname: url.pathname, method: platformRequestMethod(input, init) }, { mode, snapshot: policy.snapshot() });
+  const pathname = platformPath(input);
+  if (pathname === null) return null;
+  return platformRequestRefusal({ pathname, method: platformRequestMethod(input, init) }, { mode, snapshot: policy.snapshot() });
 }
 
 const recordRequest = (record: PlatformRequestRecord): void => {
@@ -103,7 +95,7 @@ const guarded = createGuardedPlatformFetch({
 });
 
 /** Every other platform request (the global `fetch`): the shared request gate. */
-const gatedGlobal = createGuardedPlatformFetch({
+const gatedGlobal = createGuardedPlatformFetch<string | URL | Request>({
   policy,
   fetch: (input, init) => nativeFetch(input, init),
   onRequest: recordRequest,
@@ -197,8 +189,7 @@ export function bindPlatformPolicy(context: vscode.ExtensionContext, secretKey?:
   const guardedGlobal: typeof fetch = (input, init) => {
     const capability = platformCapabilityFor(input, init);
     if (!capability) return nativeFetch(input, init);
-    const url = platformRequestUrl(input);
-    return gatedGlobal(url, { ...init, redirect: "error" }, capability);
+    return gatedGlobal(input, init, capability);
   };
   globalThis.fetch = guardedGlobal;
   restoreFetch = () => {

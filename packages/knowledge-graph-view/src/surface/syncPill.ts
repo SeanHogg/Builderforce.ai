@@ -71,6 +71,13 @@ export function clockTime(iso: string): string {
     return Number.isNaN(at) ? '' : new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(new Date(at));
 }
 
+/** When a review finished, for a line that says "since": the time of day if it was today, else the date (a review from last week is not "since 10:42"). */
+export function sinceText(iso: string, now: number = Date.now()): string {
+    const at = Date.parse(iso);
+    if (Number.isNaN(at)) return "";
+    return new Date(at).toDateString() === new Date(now).toDateString() ? clockTime(iso) : reviewDate(iso);
+}
+
 export function syncPill({ labels, review, stale, refreshFailed, sync, lastReviewedAt, run, changed = 0, now }: SyncPillInput): SyncPill {
     const h = labels.surface.header;
     const r = labels.surface.run.review;
@@ -94,7 +101,7 @@ export function syncPill({ labels, review, stale, refreshFailed, sync, lastRevie
         if (done === undefined || total === undefined || total <= 0) return make('running', 'syncing', r.chipReviewingPlain);
         // Reviewing, or Updating when this is a later review that reads only what changed (a full re-review is "Reviewing").
         const pct = Math.min(100, Math.round((done / total) * 100));
-        return make('running', 'syncing', fillTemplate(date && run?.kind !== 're-review' ? r.chipUpdatingPct : r.chipReviewingPct, { pct }), 'review', done / total);
+        return make('running', 'syncing', fillTemplate(date && (run?.kind ?? (review.status === 'running' && review.force ? 're-review' : 'review')) === 'review' ? r.chipUpdatingPct : r.chipReviewingPct, { pct }), 'review', done / total);
     }
     if (review.status === 'aborted') {
         return read
@@ -116,7 +123,7 @@ export function syncPill({ labels, review, stale, refreshFailed, sync, lastRevie
     if (sync?.replica && sync.replica.failed.length > 0) return make('uploadFailed', 'error', counted(labels, 'replicaFailed', sync.replica.failed.length), 'server');
     if (sync?.replica && sync.replica.dirty > 0) return make('uploading', 'syncing', replicaPartsText(labels, sync.replica) ?? counted(labels, 'replicaQueued', sync.replica.dirty), 'server');
     // Files changed since the last review: the chip says how many and since when (the Review tab lists them).
-    if (changed > 0 && lastReviewedAt) return make('changed', 'partial', fillTemplate(r.chipChanged, { files: counted(labels, 'file', changed), time: clockTime(lastReviewedAt) }));
+    if (changed > 0 && lastReviewedAt) return make('changed', 'partial', fillTemplate(r.chipChanged, { files: counted(labels, 'file', changed), time: sinceText(lastReviewedAt, now) }));
     if (sync?.server && sync.server.files !== sync.local.files) return make('outOfDate', 'partial', date ? fillTemplate(r.chipOutOfDate, { date }) : r.chipNotReviewedPlain, 'server');
     // Never "up to date" while the local side holds no files: nothing here is in step with anything.
     if (sync && sync.local.files === 0) return make('never', 'idle', r.chipNotReviewedPlain);

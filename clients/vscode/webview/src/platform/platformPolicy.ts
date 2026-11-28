@@ -1,9 +1,13 @@
+import { BUILDERFORCE_PLATFORM_ORIGINS, EDITOR_GATEWAY_BASE } from '@builderforce/device-auth';
 import {
   classifyPlatformRequest,
   createGuardedPlatformFetch,
   createPlatformPolicy,
   isInferenceMode,
   PlatformAccessDenied,
+  platformApiPath,
+  platformHttpUrl,
+  platformRequestMethod,
   platformRequestRefusal,
   type InferenceMode,
   type PlatformCapability,
@@ -24,7 +28,9 @@ const policy = createPlatformPolicy();
 /** Refused (`local-only`) until the host names the mode. */
 let mode: InferenceMode = 'local-only';
 const requests: PlatformRequestRecord[] = [];
-const origins = new Set(['https://builderforce.ai', 'https://api.builderforce.ai']);
+const origins = new Set<string>(BUILDERFORCE_PLATFORM_ORIGINS);
+const defaultGateway = new URL(EDITOR_GATEWAY_BASE);
+let gateway = defaultGateway;
 let installed = false;
 /** Whether the host says a session exists; refused until the init frame names it. */
 let signedIn = false;
@@ -91,6 +97,7 @@ export function applyWebviewPlatformPolicy(frame: {
 }): void {
   rememberOrigin(frame.baseUrl);
   rememberOrigin(frame.webUrl);
+  if (frame.baseUrl) gateway = platformHttpUrl(frame.baseUrl) ?? defaultGateway;
   if (isInferenceMode(frame.inferenceMode)) mode = frame.inferenceMode;
   if (frame.platformPolicy && typeof frame.platformPolicy === 'object') policy.set(frame.platformPolicy);
   // The mode/snapshot may have flipped a capability — wake every `useCapability` consumer
@@ -98,34 +105,22 @@ export function applyWebviewPlatformPolicy(frame: {
   emitPolicyChanged();
 }
 
-/** `ws`/`wss` become `http`/`https` so the origin set — which is https — can see the socket. */
-function asHttpUrl(raw: string): URL | null {
-  try {
-    const url = new URL(raw);
-    if (url.protocol === 'ws:') url.protocol = 'http:';
-    else if (url.protocol === 'wss:') url.protocol = 'https:';
-    return url;
-  } catch {
-    return null;
-  }
-}
-
 /** The capability refusing this request, or null (not the platform, or it may go). */
 function refusalFor(url: URL, method: string): PlatformCapability | null {
   if (!origins.has(url.origin)) return null;
-  return platformRequestRefusal({ pathname: url.pathname, method }, { mode, snapshot: policy.snapshot() });
+  return platformRequestRefusal({ pathname: platformApiPath(url, gateway, defaultGateway), method }, { mode, snapshot: policy.snapshot() });
 }
 
 export function installWebviewPlatformPolicy(): void {
   if (installed) return;
   installed = true;
   const nativeFetch = globalThis.fetch.bind(globalThis);
-  const guarded = createGuardedPlatformFetch({
+  const guarded = createGuardedPlatformFetch<string | URL | Request>({
     policy,
     fetch: (input, init) => nativeFetch(input, init),
     decide: (_capability, input, init) => {
-      const parsed = asHttpUrl(input);
-      return parsed ? refusalFor(parsed, init?.method ?? 'GET') : null;
+      const parsed = platformHttpUrl(input, globalThis.location?.href);
+      return parsed ? refusalFor(parsed, platformRequestMethod(input, init)) : null;
     },
     onRequest(record) {
       requests.push(record);
@@ -133,19 +128,18 @@ export function installWebviewPlatformPolicy(): void {
     },
   });
   globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
-    const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    const parsed = asHttpUrl(raw);
+    const parsed = platformHttpUrl(input, globalThis.location?.href);
     if (!parsed) return nativeFetch(input, init);
     if (!origins.has(parsed.origin)) return nativeFetch(input, init);
-    const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
-    return guarded(raw, { ...init, method, redirect: 'error' }, classifyPlatformRequest(parsed.pathname, method));
+    const method = platformRequestMethod(input, init);
+    return guarded(input, init, classifyPlatformRequest(platformApiPath(parsed, gateway, defaultGateway), method));
   }) as typeof fetch;
 
   const NativeWebSocket = globalThis.WebSocket;
   if (NativeWebSocket) {
     globalThis.WebSocket = class extends NativeWebSocket {
       constructor(url: string | URL, protocols?: string | string[]) {
-        const parsed = asHttpUrl(typeof url === 'string' ? url : url.toString());
+        const parsed = platformHttpUrl(url, globalThis.location?.href);
         // Throw before super() so a denied platform socket is never opened.
         const refused = parsed ? refusalFor(parsed, 'GET') : null;
         if (refused) throw new PlatformAccessDenied(refused);

@@ -138,3 +138,25 @@ export function platformRequestMethod(input: string | URL | Request, init?: Requ
 export function platformRequestUrl(input: string | URL | Request): string {
   return typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
 }
+
+/** The API path beneath the configured gateway mount, including for signalling sockets. */
+export function platformApiPath(url: URL, ...gateways: (URL | null)[]): string {
+  for (const gateway of gateways) {
+    if (!gateway || gateway.origin !== url.origin) continue;
+    const mount = gateway.pathname.replace(/\/+$/, '');
+    if (mount && url.pathname.startsWith(`${mount}/`)) return url.pathname.slice(mount.length);
+  }
+  return url.pathname;
+}
+
+/** Normalize a socket to its HTTP origin for comparison with platform bases. */
+export function platformHttpUrl(input: string | URL | Request, base?: string): URL | null {
+  try {
+    const url = new URL(platformRequestUrl(input), base);
+    if (url.protocol === 'ws:') url.protocol = 'http:';
+    if (url.protocol === 'wss:') url.protocol = 'https:';
+    return url;
+  } catch {
+    return null;
+  }
+}

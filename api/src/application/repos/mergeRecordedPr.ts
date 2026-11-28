@@ -21,6 +21,7 @@ import { resolveManagerAssignee } from '../manager/managerPolicy';
 import {
   closeTicketAutomatically, type AutomaticCloseResult, type CloseInitiator,
 } from '../manager/reviewGateAuthority';
+import { refreshPrExecutionMergeability } from './refreshPrExecutionMergeability';
 import { updatePullRequestBranch } from './updatePullRequestBranch';
 
 export type UpdateRecordedPrBranchResult =
@@ -46,11 +47,19 @@ export async function updateRecordedPullRequestBranch(
   if (isResolveError(resolved)) {
     return { ok: false, httpStatus: resolved.status, error: resolved.error, code: 'provider_error' };
   }
-  const result = await updatePullRequestBranch({
+  const coords = {
     provider: resolved.repo.provider, host: resolved.repo.host,
     owner: resolved.repo.owner, repo: resolved.repo.repo,
     token: resolved.token, number: row.number,
-  });
+  };
+  const result = await updatePullRequestBranch(coords);
+  if ((result.ok && result.updated) || (!result.ok && result.code === 'conflict')) {
+    await refreshPrExecutionMergeability(db, args.tenantId, row.id, coords,
+      result.ok ? undefined : { mergeable: false, mergeableState: 'conflicted' },
+    ).catch((error) => reportCaughtError(error, {
+      source: 'application/repos/mergeRecordedPr.ts', operation: 'refreshPrExecutionMergeability',
+    }));
+  }
   // No provider endpoint means there is no preparation step; retain the existing
   // merge behaviour instead of disabling supported Bitbucket merges.
   if (!result.ok && result.code === 'unsupported') return { ok: true, updated: false };

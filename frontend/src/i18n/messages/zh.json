@@ -40870,6 +40870,8 @@
           "keepAskBody": "在你按下按钮之前不会运行任何内容。",
           "keepSaved": "已保存",
           "keepFailed": "无法保存此选择。",
+          "keepReadFailed": "无法读取当前选择，已显示默认值。",
+          "keepNoRepository": "未找到 git 仓库——“每次提交后”在此无法运行。",
           "keepLoading": "正在读取选择…",
           "pastTitle": "以往的审查",
           "pastScore": "可维护性 {score} · 缺少 {missing} 项",

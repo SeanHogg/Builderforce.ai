@@ -45,6 +45,7 @@ describe("LivePatchBuilder — a batch's patch from the extracted cache", () => 
     expect(patch.upsertEdges).toHaveLength(1);
     expect(patch.stale).toEqual([f.a]);
     expect(patch.changed).toEqual(["a.ts"]);
+    expect(patch.edited).toEqual(["a.ts"]);
 
     // The held hash moved forward: the same batch again moves nothing.
     expect((await builder.build(["a.ts"], ["a.ts"])).files).toEqual([]);
@@ -79,6 +80,6 @@ describe("LivePatchBuilder — a batch's patch from the extracted cache", () => 
     const builder = new LivePatchBuilder({ rootId: ROOT, store: f.store, manifest: f.manifest });
     await builder.rebase();
     expect(await builder.build(["new.ts"], ["new.ts"])).toMatchObject({ files: [], upsertNodes: [], changed: ["new.ts"] });
-    expect(await builder.build([], ["x.ts"])).toMatchObject({ files: [], changed: ["x.ts"] });
+    expect(await builder.build([], ["x.ts"])).toMatchObject({ files: [], changed: ["x.ts"], edited: [] });
   });
 });

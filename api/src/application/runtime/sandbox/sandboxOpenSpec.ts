@@ -13,6 +13,7 @@
  */
 import { integrationCredentialSecret } from '../../integrations/integrationCredentialSecret';
 import { resolveTicketRepoContext, type TicketRepoContext } from '../../repos/commitFileAsPendingChange';
+import { githubRequest, repoPath } from '../../repos/githubClient';
 import { containerGitUrl, mintContainerRunToken } from '../containerRunToken';
 import { sandboxLevers } from '../costLoop/runLevers';
 import { previewStepForRun, type PreviewDevServerStep } from '../previewDevServer';
@@ -24,7 +25,7 @@ export interface SandboxOpenSpec {
   executionId: number;
   internalBaseUrl: string;
   token: string;
-  repo: { cloneUrl: string; baseBranch: string; headBranch: string };
+  repo: { cloneUrl: string; baseBranch: string; headBranch: string; sizeKb?: number };
   toolOutputPolicy: boolean;
   postEditChecks: boolean;
   preview?: PreviewDevServerStep;
@@ -46,14 +47,18 @@ export async function buildSandboxOpenSpec(
   const internalBaseUrl = internalApiBaseUrl(env);
   // Live preview: the port, the host-tuned config files, the env (project secrets) and the
   // ordered start candidates. Null while preview ingress is off or the plan lacks it.
-  const preview = await previewStepForRun(env, db, run.tenantId, run.projectId);
+  const [preview, metadata] = await Promise.all([
+    previewStepForRun(env, db, run.tenantId, run.projectId),
+    githubRequest<{ size?: number }>({ coords: repo.ctx, token: repo.ctx.token, path: repoPath(repo.ctx, '') }),
+  ]);
+  const sizeKb = metadata.ok ? metadata.data?.size : undefined;
   return {
     executionId: run.executionId,
     internalBaseUrl,
     token,
     // Clone the ticket's HEAD branch (where prior runs commit their work), falling back to
     // base on run #1 before the branch exists.
-    repo: { cloneUrl: containerGitUrl(internalBaseUrl, run.executionId), baseBranch: repo.ctx.base, headBranch: repo.ctx.branch },
+    repo: { cloneUrl: containerGitUrl(internalBaseUrl, run.executionId), baseBranch: repo.ctx.base, headBranch: repo.ctx.branch, ...(typeof sizeKb === 'number' ? { sizeKb } : {}) },
     ...sandboxLevers(env, run.tenantId),
     ...(preview ? { preview } : {}),
   };

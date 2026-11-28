@@ -126,6 +126,24 @@ export function toPosixPath(p: string): string {
   return p.split("\\").join("/");
 }
 
+/** Drop any leading `./` (or `.//`) segments: `./a`, `././a` and `a` are one path. The caller has already settled the separators ({@link toPosixPath}). */
+export function stripLeadingDotSlash(p: string): string {
+  return p.replace(/^(?:\.\/+)+/, "");
+}
+
+/**
+ * A model- or user-supplied repo path as one comparable key: trimmed, forward slashes ({@link toPosixPath}), no
+ * leading `./`. ONE definition for every gate that matches paths a run read, wrote or was asked about.
+ */
+export function normalizeRelPath(value: string): string {
+  return stripLeadingDotSlash(toPosixPath(value.trim()));
+}
+
+/** {@link normalizeRelPath} for a directory-or-file key: the trailing `/` is dropped too (`src/` and `src` are one key). */
+export function normalizeRelPathKey(value: string): string {
+  return normalizeRelPath(value).replace(/\/+$/, "");
+}
+
 /**
  * Normalize a `path` scope argument (the `search_code` / `list_files` subdirectory
  * filter) to a clean repo-relative POSIX dir: back-slashes → forward, strip a leading

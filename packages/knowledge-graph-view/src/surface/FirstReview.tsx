@@ -8,6 +8,7 @@ import { useState } from 'react';
 import type { KnowledgeGraphLabels } from '../labels';
 import type { KnowledgeGraphSource, ReviewRunSummary, ReviewTarget, StoredReviewRun, SyncStatus } from '../types';
 import type { KnowledgeGraphState } from '../useKnowledgeGraph';
+import { isReviewActive } from '../useReviewRun';
 import { FirstReviewCard } from './FirstReviewCard';
 import { firstReviewShown, phaseAt } from './firstReviewModel';
 import { reviewRequestOf } from './reviewRunAction';
@@ -36,7 +37,7 @@ export function FirstReview({ kg, source, labels, targets, hasGraph, lastReviewe
     const state = kg.review.state;
     const shown = targets.length <= 1 && firstReviewShown({ available: kg.review.available, hasGraph, loadStatus: kg.status, lastReviewedAt, review: state.status, dismissed });
     if (!shown) return null;
-    const running = state.status !== 'idle' && state.status !== 'cancelled' && state.status !== 'done' && state.status !== 'aborted' && state.status !== 'error';
+    const running = isReviewActive(state.status);
     const pill = syncPill({ labels, review: state, stale: false, refreshFailed: false, sync, run });
     const name = kg.scopes.find((s) => s.rootId === kg.rootId)?.title ?? targets[0]?.title ?? kg.rootId ?? '';
     const planned = state.status === 'confirm' ? state.plan.files : undefined;
@@ -46,7 +47,7 @@ export function FirstReview({ kg, source, labels, targets, hasGraph, lastReviewe
         <FirstReviewCard
             labels={labels} name={name} files={files} running={running} frac={pill.frac} phase={phaseAt(phase)} narrow={narrow} schedule={schedule}
             hasEarlier={finishedRuns(history).length > 0 || run?.outcome === 'done'}
-            onStart={(withHistory) => kg.review.start(reviewRequestOf(kg.rootId, { history: withHistory, ...(targets[0] ? { target: targets[0].id } : {}) }), { autoConfirm: true })}
+            onStart={(withHistory) => kg.review.start(reviewRequestOf(kg.rootId, { history: withHistory, targets }), { autoConfirm: true })}
             onStop={kg.review.stop} onOpenLast={() => setDismissed(true)}
         />
     );

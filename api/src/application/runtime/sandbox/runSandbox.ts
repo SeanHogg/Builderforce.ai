@@ -233,7 +233,7 @@ export function createContainerSandbox(args: {
 
 /** Open the sandbox now (the run's first tick), so the clone and the preview are warming
  *  while the first model turn is in flight. Verdict, never throws. */
-export async function openRunSandbox(target: SandboxTarget, spec: SandboxOpenSpec): Promise<{ ok: boolean; error?: string; capacity?: true }> {
+export async function openRunSandbox(target: SandboxTarget, spec: SandboxOpenSpec): Promise<{ ok: boolean; error?: string; code?: string; capacity?: true }> {
   try {
     const res = await target.fetch(`${ORIGIN}/sandbox/open`, {
       method: 'POST',
@@ -241,11 +241,12 @@ export async function openRunSandbox(target: SandboxTarget, spec: SandboxOpenSpe
       body: JSON.stringify(spec),
     });
     const text = await res.text().catch(() => '');
-    const body = (() => { try { return JSON.parse(text) as { ok?: boolean; error?: string }; } catch { return {} as { ok?: boolean; error?: string }; } })();
-    if (res.ok && body.ok) return { ok: true };
+    const body = await Promise.resolve(text).then((value) => JSON.parse(value)).catch(() => null) as { ok?: boolean; error?: string; code?: string } | null;
+    if (res.ok && body?.ok) return { ok: true };
     // `capacity` is set only for the pool-is-full shapes (`sandboxCapacity`); anything else keeps today's no-shell fallback.
     return {
-      ok: false, error: body.error ?? `sandbox open answered ${res.status}`,
+      ok: false, error: body?.error ?? `sandbox open answered ${res.status}`,
+      ...(typeof body?.code === 'string' ? { code: body.code } : {}),
       ...(isSandboxCapacityFailure({ status: res.status, text }) ? { capacity: true as const } : {}),
     };
   } catch (e) {

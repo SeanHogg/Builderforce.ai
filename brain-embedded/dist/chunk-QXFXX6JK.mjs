@@ -29,27 +29,6 @@ function describeStreamFailure(d) {
   return parts.join(" \xB7 ");
 }
 
-// ../packages/local-first/src/policy.ts
-var LOCAL_FIRST_POLICY = Object.freeze({
-  synchronize: false,
-  gatewayInference: false,
-  connectedFeatures: false,
-  authenticate: false,
-  modelDownloads: false,
-  directProviders: false,
-  externalMcp: false,
-  gitRemotes: false
-});
-
-// ../packages/local-first/src/inferenceMode.ts
-var INFERENCE_MODES = Object.freeze(["hybrid", "local-only", "specific"]);
-function isInferenceMode(value) {
-  return typeof value === "string" && INFERENCE_MODES.includes(value);
-}
-function defaultInferenceMode(context) {
-  return context.signedIn ? "hybrid" : "local-only";
-}
-
 // ../packages/local-first/src/platformRoutes.ts
 var PLATFORM_ROUTE_RULES = Object.freeze([
   { path: "/api/auth", match: "contains", capability: "authenticate", note: "token exchange and session" },
@@ -89,6 +68,27 @@ var PLATFORM_ROUTE_RULES = Object.freeze([
   { path: "/api/data-sources/*/query", capability: "connected-feature", note: "a data-source query \u2014 a read" },
   { path: "/api/vscode/connect", capability: "connected-feature", note: "the editor presence beat" }
 ]);
+
+// ../packages/local-first/src/policy.ts
+var LOCAL_FIRST_POLICY = Object.freeze({
+  synchronize: false,
+  gatewayInference: false,
+  connectedFeatures: false,
+  authenticate: false,
+  modelDownloads: false,
+  directProviders: false,
+  externalMcp: false,
+  gitRemotes: false
+});
+
+// ../packages/local-first/src/inferenceMode.ts
+var INFERENCE_MODES = Object.freeze(["hybrid", "local-only", "specific"]);
+function isInferenceMode(value) {
+  return typeof value === "string" && INFERENCE_MODES.includes(value);
+}
+function defaultInferenceMode(context) {
+  return context.signedIn ? "hybrid" : "local-only";
+}
 
 // ../packages/local-first/src/entityId.ts
 var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -2819,6 +2819,8 @@ function windowedCap(tool, tableCap, contextWindowTokens) {
   return Math.min(tableCap, share);
 }
 var READ_MAX_BYTES = 2 * 1024 * 1024;
+var SNAPSHOT_FILE_MAX_BYTES = 512 * 1024;
+var SHELL_BLEED_MAX_BYTES = 512 * 1024;
 function isShellTool(tool) {
   return SHELL_TOOLS.has(tool);
 }
@@ -3233,637 +3235,6 @@ function requiredDelegationRole(raw) {
   return isModelRole(role) ? role : null;
 }
 
-// ../packages/agent-tools/src/callShape.ts
-function callPathOf(args) {
-  if (!args || typeof args !== "object" || Array.isArray(args)) return null;
-  const a = args;
-  for (const p of [a.path, a.file_path, a.filePath]) {
-    if (typeof p === "string" && p.trim()) return p.trim().replace(/\\/g, "/").replace(/^\.\//, "");
-  }
-  return null;
-}
-function str(a, ...keys) {
-  for (const k of keys) {
-    const v = a[k];
-    if (typeof v === "string") return v;
-  }
-  return void 0;
-}
-function entryOf(e, fallback, batched) {
-  const content = str(e, "content");
-  const before = str(e, "old_string", "oldString", "find");
-  const after = str(e, "new_string", "newString", "replace");
-  return {
-    path: callPathOf(e) ?? fallback,
-    batched,
-    ...content !== void 0 ? { content } : {},
-    ...before !== void 0 ? { before } : {},
-    ...after !== void 0 ? { after } : {}
-  };
-}
-function callWriteEntriesOf(args) {
-  if (!args || typeof args !== "object" || Array.isArray(args)) return [];
-  const a = args;
-  const top = entryOf(a, null, false);
-  const out = [top];
-  if (Array.isArray(a.edits)) {
-    for (const raw of a.edits) {
-      if (raw && typeof raw === "object" && !Array.isArray(raw)) out.push(entryOf(raw, top.path, true));
-    }
-  }
-  return out;
-}
-function callChangesOf(args) {
-  const out = [];
-  for (const e of callWriteEntriesOf(args)) {
-    if (!e.path) continue;
-    if (e.content !== void 0) out.push({ path: e.path, content: e.content });
-    else if (e.before !== void 0 && e.after !== void 0 && e.before !== e.after) out.push({ path: e.path, from: e.before, to: e.after });
-  }
-  return out;
-}
-function changedPathsOf(args) {
-  return [...new Set(callChangesOf(args).map((c) => c.path))];
-}
-
-// ../packages/agent-tools/src/edit-match.ts
-var toLF = (s) => s.replace(/\r\n/g, "\n");
-var countNewlines = (s) => s.split("\n").length - 1;
-function dominantEol(content) {
-  const all = countNewlines(content);
-  if (all === 0) return null;
-  const crlf = content.split("\r\n").length - 1;
-  return crlf >= all - crlf ? "\r\n" : "\n";
-}
-function withEol(text, eol) {
-  if (!eol) return text;
-  const lf = toLF(text);
-  return eol === "\n" ? lf : lf.replace(/\n/g, "\r\n");
-}
-function foldToLF(content) {
-  const lf = toLF(content);
-  const at2 = new Int32Array(lf.length + 1);
-  let j = 0;
-  for (let i = 0; i < content.length; i += 1) {
-    at2[j] = i;
-    if (content.charCodeAt(i) === 13 && content.charCodeAt(i + 1) === 10) i += 1;
-    j += 1;
-  }
-  at2[j] = content.length;
-  return { lf, at: at2 };
-}
-function spansOf(hay, needle, all) {
-  const spans = [];
-  for (let at2 = hay.indexOf(needle); at2 !== -1; at2 = hay.indexOf(needle, at2 + needle.length)) {
-    spans.push([at2, at2 + needle.length]);
-    if (!all && spans.length === 2) break;
-  }
-  return spans;
-}
-function exactSpans(content, needle, all) {
-  const { lf, at: at2 } = foldToLF(content);
-  const folded = spansOf(lf, toLF(needle), all).map(([s, e]) => [at2[s], at2[e]]);
-  if (folded.length > 0) return { tier: content.slice(folded[0][0], folded[0][1]) === needle ? "exact" : "crlf", spans: folded };
-  return { tier: "exact", spans: spansOf(content, needle, all) };
-}
-var ESCAPE = /\\(["'nt\\])/g;
-var UNESCAPED = { '"': '"', "'": "'", n: "\n", t: "	", "\\": "\\" };
-var unescape = (s, kinds) => s.replace(ESCAPE, (seq, c) => kinds.has(c) ? UNESCAPED[c] : seq);
-function overEscapedKinds(content, oldString) {
-  const kinds = /* @__PURE__ */ new Set();
-  for (const m of oldString.matchAll(ESCAPE)) {
-    if (!content.includes(m[0])) kinds.add(m[1]);
-  }
-  return kinds.size ? kinds : null;
-}
-function fileLines(content) {
-  const out = [];
-  let start = 0;
-  while (start <= content.length) {
-    const nl = content.indexOf("\n", start);
-    const lineEnd = nl === -1 ? content.length : nl;
-    const end = lineEnd > start && content.charCodeAt(lineEnd - 1) === 13 ? lineEnd - 1 : lineEnd;
-    out.push({ start, end, next: nl === -1 ? content.length : nl + 1, text: content.slice(start, end) });
-    if (nl === -1) break;
-    start = nl + 1;
-  }
-  return out;
-}
-var indentOf = (line) => /^[ \t]*/.exec(line)[0];
-var isWord = (ch) => ch !== void 0 && /\w/.test(ch);
-var boundary = (a, b) => !isWord(a) || !isWord(b);
-function fitLine(file, old, k, n, lastMustBeFull) {
-  const f = file.trim();
-  const o = old.trim();
-  if (f === o) return "full";
-  if (n === 1 || o === "") return null;
-  if (k === 0 && f.endsWith(o) && boundary(f[f.length - o.length - 1], o[0])) return "suffix";
-  if (k === n - 1 && !lastMustBeFull && f.startsWith(o) && boundary(o[o.length - 1], f[o.length])) return "prefix";
-  return null;
-}
-var widthOf = (indent) => [...indent].reduce((w, ch) => w + (ch === "	" ? 4 : 1), 0);
-function indentMap(lines, i, old, fits) {
-  const map = [];
-  for (let k = 0; k < old.length; k += 1) {
-    if (fits[k] !== "full" || old[k].trim() === "") continue;
-    const from = indentOf(old[k]);
-    const to = indentOf(lines[i + k].text);
-    const seen = map.find(([o]) => o === from);
-    if (seen && seen[1] !== to) return null;
-    if (!seen) map.push([from, to]);
-  }
-  for (const [oa, fa] of map) {
-    for (const [ob, fb] of map) {
-      const dOld = widthOf(oa) - widthOf(ob);
-      const dFile = widthOf(fa) - widthOf(fb);
-      if (Math.sign(dOld) !== Math.sign(dFile)) return null;
-    }
-  }
-  return map;
-}
-function reindent(line, map) {
-  if (line.trim() === "") return "";
-  const ind = indentOf(line);
-  let best;
-  for (const pair of map) {
-    if (ind.startsWith(pair[0]) && (!best || pair[0].length > best[0].length)) best = pair;
-  }
-  return best ? best[1] + line.slice(best[0].length) : line;
-}
-function whitespaceSplices(content, oldString, newString, all, eol) {
-  const oldLF = toLF(oldString);
-  const endsWithNewline = oldLF.endsWith("\n");
-  const old = (endsWithNewline ? oldLF.slice(0, -1) : oldLF).split("\n");
-  if (old.every((l) => l.trim() === "")) return [];
-  const lines = fileLines(content);
-  const n = old.length;
-  const splices = [];
-  for (let i = 0; i + n <= lines.length; ) {
-    const fits = [];
-    for (let k = 0; k < n; k += 1) {
-      const fit = fitLine(lines[i + k].text, old[k], k, n, endsWithNewline);
-      if (!fit) break;
-      fits.push(fit);
-    }
-    const anchored = fits.length === n && fits.some((fit, k) => fit === "full" && old[k].trim() !== "");
-    const map = anchored ? indentMap(lines, i, old, fits) : null;
-    if (!map) {
-      i += 1;
-      continue;
-    }
-    splices.push(whitespaceSplice(content, lines, i, old, fits, map, newString, endsWithNewline, eol));
-    if (!all && splices.length === 2) break;
-    i += n;
-  }
-  return splices;
-}
-function whitespaceSplice(content, lines, i, old, fits, map, newString, endsWithNewline, eol) {
-  const n = old.length;
-  const first = lines[i];
-  const last = lines[i + n - 1];
-  const start = fits[0] === "suffix" ? first.start + first.text.trimEnd().length - old[0].trim().length : first.start;
-  let end;
-  let newLF = toLF(newString);
-  if (fits[n - 1] === "prefix") end = last.start + indentOf(last.text).length + old[n - 1].trim().length;
-  else if (!endsWithNewline) end = last.end;
-  else if (last.next > last.end) end = last.next;
-  else {
-    end = content.length;
-    if (newLF.endsWith("\n")) newLF = newLF.slice(0, -1);
-  }
-  const out = newLF.split("\n").map((l, k) => k === 0 && fits[0] === "suffix" ? l.trimStart() : reindent(l, map));
-  return { start, end, text: out.join(eol) };
-}
-function matchEdit(content, oldString, newString, replaceAll, eol) {
-  const decide = (tier2, splices) => {
-    if (splices.length === 0) return null;
-    if (splices.length > 1 && !replaceAll) return { ambiguous: true, matchCount: splices.length };
-    return { tier: tier2, splices };
-  };
-  const spliced = (spans, text) => spans.map(([start, end]) => ({ start, end, text }));
-  const exact = exactSpans(content, oldString, replaceAll);
-  const t1 = decide(exact.tier, spliced(exact.spans, withEol(newString, eol)));
-  if (t1) return t1;
-  const kinds = overEscapedKinds(content, oldString);
-  const repaired = kinds ? unescape(oldString, kinds) : null;
-  const newRepaired = kinds ? unescape(newString, kinds) : newString;
-  if (repaired !== null) {
-    const t2 = decide("unescaped", spliced(exactSpans(content, repaired, replaceAll).spans, withEol(newRepaired, eol)));
-    if (t2) return t2;
-  }
-  const writeEol = eol ?? "\n";
-  const t3 = decide("whitespace", whitespaceSplices(content, oldString, newString, replaceAll, writeEol));
-  if (t3 || repaired === null) return t3;
-  return decide("whitespace", whitespaceSplices(content, repaired, newRepaired, replaceAll, writeEol));
-}
-
-// ../packages/agent-tools/src/edit.ts
-var BOM_CHAR_CODE = 65279;
-var MIN_CONTAINS_NEEDLE = 8;
-var EXCERPT_RADIUS = 3;
-var EDIT_EXCERPT_CONTEXT = 2;
-var EDIT_EXCERPT_MAX_LINES = 40;
-function numberedLines(lines, from, to) {
-  return lines.slice(from, to).map((l, i) => `${from + i + 1}: ${l}`).join("\n");
-}
-function excerptAfterEdit(content, region) {
-  const lines = content.split(/\r?\n/);
-  const from = Math.max(0, region.startLine - 1 - EDIT_EXCERPT_CONTEXT);
-  const to = Math.min(lines.length, region.endLine + EDIT_EXCERPT_CONTEXT);
-  if (to - from <= EDIT_EXCERPT_MAX_LINES) return numberedLines(lines, from, to);
-  const half = Math.floor(EDIT_EXCERPT_MAX_LINES / 2);
-  return `${numberedLines(lines, from, from + half)}
-\u2026
-${numberedLines(lines, to - half, to)}`;
-}
-function regionAt(content, offset, newS) {
-  const startLine = countNewlines(content.slice(0, offset)) + 1;
-  return { startLine, endLine: startLine + countNewlines(newS) };
-}
-function findNearest(content, oldString) {
-  const needle = oldString.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0);
-  if (!needle) return void 0;
-  const lines = content.split(/\r?\n/);
-  let index = lines.findIndex((l) => l.trim() === needle);
-  if (index === -1 && needle.length >= MIN_CONTAINS_NEEDLE) index = lines.findIndex((l) => l.includes(needle));
-  if (index === -1) return void 0;
-  const from = Math.max(0, index - EXCERPT_RADIUS);
-  const to = Math.min(lines.length, index + EXCERPT_RADIUS + 1);
-  return { line: index + 1, excerpt: numberedLines(lines, from, to) };
-}
-function applyStringEdit(content, oldString, newString, replaceAll = false) {
-  if (typeof oldString !== "string" || oldString.length === 0) {
-    return { ok: false, error: "oldString is required" };
-  }
-  const bom = content.charCodeAt(0) === BOM_CHAR_CODE ? String.fromCharCode(BOM_CHAR_CODE) : "";
-  if (bom) {
-    const inner = applyStringEdit(content.slice(1), oldString, newString, replaceAll);
-    return inner.ok && inner.content !== void 0 ? { ...inner, content: bom + inner.content } : inner;
-  }
-  const match = matchEdit(content, oldString, newString, replaceAll, dominantEol(content));
-  if (match && "ambiguous" in match) {
-    return {
-      ok: false,
-      error: "oldString is not unique; add more surrounding context or set replaceAll",
-      matchCount: match.matchCount
-    };
-  }
-  if (match) {
-    const parts = [];
-    let from = 0;
-    for (const { start, end, text } of match.splices) {
-      parts.push(content.slice(from, start), text);
-      from = end;
-    }
-    parts.push(content.slice(from));
-    const next = parts.join("");
-    const first = match.splices[0];
-    const region = regionAt(content, first.start, first.text);
-    return { ok: true, content: next, replaced: match.splices.length, region, excerpt: excerptAfterEdit(next, region), matchedBy: match.tier };
-  }
-  const nearest = findNearest(content, oldString);
-  return {
-    ok: false,
-    error: "oldString not found in file \u2014 read_file and copy the exact text (including indentation)",
-    ...nearest ? { nearest } : {}
-  };
-}
-function editedFilesOf(toolName, args) {
-  const entries = callWriteEntriesOf(args);
-  const top = entries[0] ?? null;
-  const out = [];
-  if (toolName === "edit_file") {
-    for (const e of entries) {
-      if (!e.path) continue;
-      if (e.before !== void 0 || e.after !== void 0) {
-        out.push({ path: e.path, ...e.before !== void 0 ? { before: e.before } : {}, ...e.after !== void 0 ? { after: e.after } : {} });
-      } else if (e.batched) {
-        out.push({ path: e.path });
-      }
-    }
-  } else if (toolName === "write_file" && top?.path) {
-    out.push({ path: top.path, ...top.content !== void 0 ? { after: top.content } : {} });
-  }
-  if (out.length === 0 && top?.path) out.push({ path: top.path });
-  return out;
-}
-function editedPathsOf(toolName, args) {
-  return [...new Set(editedFilesOf(toolName, args).map((f) => f.path))];
-}
-var EDIT_BATCH_MAX = 20;
-function entryProblem(e) {
-  if (typeof e.path !== "string" || e.path.trim() === "") return "path is required";
-  if (typeof e.old_string !== "string" || e.old_string.length === 0) return "old_string is required";
-  if (typeof e.new_string !== "string") return "new_string is required";
-  return null;
-}
-function planBatchEdits(raw) {
-  if (!Array.isArray(raw) || raw.length === 0) return { edits: [], error: "edits must be a non-empty array" };
-  if (raw.length > EDIT_BATCH_MAX) return { edits: [], error: `edits takes at most ${EDIT_BATCH_MAX} edits per call \u2014 split the rest into another edit_file` };
-  const edits = raw;
-  for (let i = 0; i < edits.length; i += 1) {
-    const problem = entryProblem(edits[i]);
-    if (problem) return { edits: [], error: `edit ${i + 1} (${edits[i].path ?? "?"}): ${problem}`, invalidAt: i };
-  }
-  return { edits };
-}
-async function applyBatchEdits(plan, io) {
-  if (plan.error || plan.invalidAt !== void 0) {
-    return { ok: false, files: [{ path: "", ok: false, error: plan.error ?? "invalid edits" }] };
-  }
-  const overlay = /* @__PURE__ */ new Map();
-  const outcomes = [];
-  for (let i = 0; i < plan.edits.length; i += 1) {
-    const e = plan.edits[i];
-    const base = overlay.has(e.path) ? overlay.get(e.path) : await io.read(e.path) ?? null;
-    if (base === null || base === void 0) {
-      return { ok: false, files: [...outcomes, { path: e.path, ok: false, error: `edit ${i + 1}: file not found \u2014 ${e.path}` }] };
-    }
-    const r = applyStringEdit(overlay.get(e.path) ?? base, e.old_string, e.new_string, e.replace_all === true);
-    if (!r.ok || r.content == null) {
-      return {
-        ok: false,
-        files: [...outcomes, { path: e.path, ok: false, error: `edit ${i + 1} (${e.path}): ${r.error ?? "did not match"}`, ...r.nearest ? { nearest: r.nearest } : {} }]
-      };
-    }
-    overlay.set(e.path, r.content);
-    outcomes.push({
-      path: e.path,
-      ok: true,
-      content: r.content,
-      ...r.replaced != null ? { replaced: r.replaced } : {},
-      ...r.region ? { region: r.region } : {},
-      ...r.excerpt ? { excerpt: r.excerpt } : {},
-      ...r.matchedBy && r.matchedBy !== "exact" ? { matchedBy: r.matchedBy } : {}
-    });
-  }
-  const written = /* @__PURE__ */ new Set();
-  for (const o of outcomes) {
-    if (written.has(o.path)) continue;
-    written.add(o.path);
-    await io.write(o.path, overlay.get(o.path));
-  }
-  return { ok: true, files: outcomes.map(({ content: _c, ...rest }) => rest) };
-}
-
-// ../packages/agent-tools/src/editBalance.ts
-var LEXED_EXTENSIONS = /* @__PURE__ */ new Set([
-  "js",
-  "jsx",
-  "ts",
-  "tsx",
-  "mjs",
-  "cjs",
-  "mts",
-  "cts",
-  "json",
-  "jsonc"
-]);
-var JSX_EXTENSIONS = /* @__PURE__ */ new Set(["jsx", "tsx"]);
-var EXPRESSION_KEYWORDS = /* @__PURE__ */ new Set([
-  "return",
-  "typeof",
-  "instanceof",
-  "in",
-  "of",
-  "new",
-  "delete",
-  "void",
-  "throw",
-  "case",
-  "do",
-  "else",
-  "yield",
-  "await"
-]);
-var ZERO = Object.freeze({ curly: 0, paren: 0, square: 0 });
-var WORD_START = /[A-Za-z_$]/;
-var WORD_CHAR = /[\w$]/;
-var JSX_NAME = /^[A-Za-z_$][\w$.:-]*/;
-function extensionOf(ext) {
-  const dot = ext.lastIndexOf(".");
-  return (dot >= 0 ? ext.slice(dot + 1) : ext).toLowerCase();
-}
-function bracketBalance(text, options = {}) {
-  const jsx = options.jsx === true;
-  const out = { curly: 0, paren: 0, square: 0 };
-  const n = text.length;
-  let i = 0;
-  let expr = true;
-  const skipQuoted = (quote, multiline) => {
-    i += 1;
-    while (i < n && text[i] !== quote && (multiline || text[i] !== "\n")) i += !multiline && text[i] === "\\" ? 2 : 1;
-    i += 1;
-  };
-  const tryRegex = () => {
-    let j = i + 1;
-    let inClass = false;
-    while (j < n) {
-      const c = text[j];
-      if (c === "\n") return false;
-      if (c === "\\") {
-        j += 2;
-        continue;
-      }
-      if (c === "[") inClass = true;
-      else if (c === "]") inClass = false;
-      else if (c === "/" && !inClass) {
-        j += 1;
-        while (j < n && /[a-z]/i.test(text[j])) j += 1;
-        i = j;
-        return true;
-      }
-      j += 1;
-    }
-    return false;
-  };
-  const container = () => {
-    out.curly += 1;
-    i += 1;
-    code(true);
-    if (text[i] === "}") {
-      out.curly -= 1;
-      i += 1;
-    }
-  };
-  const skipSpace = () => {
-    while (i < n && /\s/.test(text[i])) i += 1;
-  };
-  const jsxChildren = () => {
-    while (i < n) {
-      const c = text[i];
-      if (c === "{") {
-        container();
-        continue;
-      }
-      if (c === "<") {
-        if (text[i + 1] === "/") {
-          const end = text.indexOf(">", i);
-          i = end < 0 ? n : end + 1;
-          return;
-        }
-        if (tryJsxElement()) continue;
-      }
-      i += 1;
-    }
-  };
-  const tryJsxElement = () => {
-    const start = i;
-    i += 1;
-    if (text[i] === ">") {
-      i += 1;
-      jsxChildren();
-      return true;
-    }
-    const name = JSX_NAME.exec(text.slice(i, i + 200));
-    if (!name) {
-      i = start;
-      return false;
-    }
-    i += name[0].length;
-    let first = true;
-    while (i < n) {
-      skipSpace();
-      if (i >= n) return true;
-      const c = text[i];
-      if (c === "/" && text[i + 1] === ">") {
-        i += 2;
-        return true;
-      }
-      if (c === ">") {
-        i += 1;
-        jsxChildren();
-        return true;
-      }
-      if (c === "{") {
-        container();
-        first = false;
-        continue;
-      }
-      const attr = JSX_NAME.exec(text.slice(i, i + 200));
-      if (!attr || first && attr[0] === "extends") {
-        i = start;
-        return false;
-      }
-      first = false;
-      i += attr[0].length;
-      skipSpace();
-      if (text[i] !== "=") continue;
-      i += 1;
-      skipSpace();
-      if (text[i] === '"' || text[i] === "'") skipQuoted(text[i], true);
-      else if (text[i] === "{") container();
-    }
-    return true;
-  };
-  function code(nested) {
-    let depth = 0;
-    while (i < n) {
-      const ch = text[i];
-      const next = text[i + 1];
-      if (ch === "\n") {
-        expr = true;
-        i += 1;
-        continue;
-      }
-      if (/\s/.test(ch)) {
-        i += 1;
-        continue;
-      }
-      if (ch === "/" && next === "/") {
-        const end = text.indexOf("\n", i);
-        i = end < 0 ? n : end;
-        continue;
-      }
-      if (ch === "/" && next === "*") {
-        const end = text.indexOf("*/", i + 2);
-        i = end < 0 ? n : end + 2;
-        continue;
-      }
-      if (ch === "/" && expr && tryRegex()) {
-        expr = false;
-        continue;
-      }
-      if (ch === '"' || ch === "'") {
-        skipQuoted(ch, false);
-        expr = false;
-        continue;
-      }
-      if (ch === "`") {
-        i += 1;
-        template();
-        expr = false;
-        continue;
-      }
-      if (ch === "<" && jsx && expr && tryJsxElement()) {
-        expr = false;
-        continue;
-      }
-      if (WORD_START.test(ch) || /\d/.test(ch)) {
-        const start = i;
-        while (i < n && WORD_CHAR.test(text[i])) i += 1;
-        expr = EXPRESSION_KEYWORDS.has(text.slice(start, i));
-        continue;
-      }
-      if (ch === "{") {
-        out.curly += 1;
-        depth += 1;
-        expr = true;
-      } else if (ch === "}") {
-        if (nested && depth === 0) return;
-        out.curly -= 1;
-        if (depth > 0) depth -= 1;
-        expr = true;
-      } else if (ch === "(" || ch === "[") {
-        out[ch === "(" ? "paren" : "square"] += 1;
-        expr = true;
-      } else if (ch === ")" || ch === "]") {
-        out[ch === ")" ? "paren" : "square"] -= 1;
-        expr = false;
-      } else expr = ch !== ".";
-      i += 1;
-    }
-  }
-  function template() {
-    while (i < n) {
-      const ch = text[i];
-      if (ch === "\\") {
-        i += 2;
-        continue;
-      }
-      if (ch === "`") {
-        i += 1;
-        return;
-      }
-      if (ch === "$" && text[i + 1] === "{") {
-        i += 2;
-        expr = true;
-        code(true);
-        if (text[i] === "}") i += 1;
-        continue;
-      }
-      i += 1;
-    }
-  }
-  code(false);
-  return out;
-}
-function bracketDelta(before, after, ext) {
-  const e = extensionOf(ext);
-  if (!LEXED_EXTENSIONS.has(e)) return { ...ZERO };
-  const options = { jsx: JSX_EXTENSIONS.has(e) };
-  const b = bracketBalance(before, options);
-  const a = bracketBalance(after, options);
-  return { curly: a.curly - b.curly, paren: a.paren - b.paren, square: a.square - b.square };
-}
-function changesBalance(delta) {
-  return delta.curly !== 0 || delta.paren !== 0 || delta.square !== 0;
-}
-function describeBracketDelta(d, style = "name") {
-  const glyph = { curly: "`{}`", paren: "`()`", square: "`[]`" };
-  return ["curly", "paren", "square"].filter((k) => d[k] !== 0).map((k) => `${style === "glyph" ? glyph[k] : k} ${d[k] > 0 ? "+" : ""}${d[k]}`).join(style === "glyph" ? ", " : " \xB7 ");
-}
-
 // ../packages/agent-tools/src/workstreamScope.ts
 function normalizeScopePath(path) {
   return path.trim().replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");
@@ -3986,64 +3357,6 @@ function readJsonKey(text, key) {
   const content = JSON.stringify(node, null, 2) ?? "null";
   if (content.length <= JSON_KEY_READ_MAX_CHARS) return { ok: true, key: segments.join("."), content };
   return { ok: true, key: segments.join("."), tooLarge: true, size: content.length, childKeys: keysOf(node).slice(0, MAX_LISTED_KEYS) };
-}
-
-// ../packages/agent-tools/src/glob.ts
-var REGEX_SPECIALS = /* @__PURE__ */ new Set([".", "+", "^", "$", "{", "}", "(", ")", "|", "[", "]", "\\", "/"]);
-function globToRegExp(pattern) {
-  pattern = pattern.replace(/\*{3,}/g, "**").replace(/(?:\*\*\/){2,}/g, "**/");
-  let re = "";
-  for (let i = 0; i < pattern.length; i++) {
-    const c = pattern[i];
-    if (c === "*") {
-      if (pattern[i + 1] === "*") {
-        if (pattern[i + 2] === "/") {
-          re += "(?:.*/)?";
-          i += 2;
-        } else {
-          re += ".*";
-          i++;
-        }
-      } else {
-        re += "[^/]*";
-      }
-    } else if (c === "?") {
-      re += "[^/]";
-    } else {
-      re += REGEX_SPECIALS.has(c) ? "\\" + c : c;
-    }
-  }
-  return new RegExp("^" + collapseWildcards(re) + "$", "i");
-}
-function collapseWildcards(re) {
-  let prev;
-  do {
-    prev = re;
-    re = re.replace(/(?:\.\*|\[\^\/\]\*)(?:\.\*|\[\^\/\]\*)+/g, (run) => run.includes(".*") ? ".*" : "[^/]*");
-  } while (re !== prev);
-  return re;
-}
-function matchGlob(pathPosix, pattern) {
-  const re = globToRegExp(pattern);
-  if (!pattern.includes("/")) {
-    const base = pathPosix.slice(pathPosix.lastIndexOf("/") + 1);
-    return re.test(base);
-  }
-  return re.test(pathPosix);
-}
-function toPosixPath(p) {
-  return p.split("\\").join("/");
-}
-function normalizeScopeDir(raw) {
-  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
-}
-function emptyGlobListingNote(glob, scopeDir, truncated) {
-  const scope = normalizeScopeDir(scopeDir);
-  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
-  if (truncated) {
-    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
-  }
-  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
 }
 
 // ../packages/agent-tools/src/tool.ts
@@ -4289,6 +3602,88 @@ function gatePathCandidates(path, workspaceRoot) {
   const tails = named.map((_, i) => named.slice(i).join("/"));
   return [.../* @__PURE__ */ new Set([resolved, ...tails])].filter(Boolean);
 }
+
+// ../packages/code/src/walk/glob.ts
+var REGEX_SPECIALS = /* @__PURE__ */ new Set([".", "+", "^", "$", "{", "}", "(", ")", "|", "[", "]", "\\", "/"]);
+function globToRegExp(pattern) {
+  pattern = pattern.replace(/\*{3,}/g, "**").replace(/(?:\*\*\/){2,}/g, "**/");
+  let re = "";
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === "*") {
+      if (pattern[i + 1] === "*") {
+        if (pattern[i + 2] === "/") {
+          re += "(?:.*/)?";
+          i += 2;
+        } else {
+          re += ".*";
+          i++;
+        }
+      } else {
+        re += "[^/]*";
+      }
+    } else if (c === "?") {
+      re += "[^/]";
+    } else {
+      re += REGEX_SPECIALS.has(c) ? "\\" + c : c;
+    }
+  }
+  return new RegExp("^" + collapseWildcards(re) + "$", "i");
+}
+function collapseWildcards(re) {
+  let prev;
+  do {
+    prev = re;
+    re = re.replace(/(?:\.\*|\[\^\/\]\*)(?:\.\*|\[\^\/\]\*)+/g, (run) => run.includes(".*") ? ".*" : "[^/]*");
+  } while (re !== prev);
+  return re;
+}
+function matchGlob(pathPosix, pattern) {
+  const re = globToRegExp(pattern);
+  if (!pattern.includes("/")) {
+    const base = pathPosix.slice(pathPosix.lastIndexOf("/") + 1);
+    return re.test(base);
+  }
+  return re.test(pathPosix);
+}
+function toPosixPath(p) {
+  return p.split("\\").join("/");
+}
+function normalizeScopeDir(raw) {
+  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
+}
+function emptyGlobListingNote(glob, scopeDir, truncated) {
+  const scope = normalizeScopeDir(scopeDir);
+  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
+  if (truncated) {
+    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
+  }
+  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
+}
+
+// ../packages/code/src/walk/skipDirs.ts
+var VCS_DIRS = [".git", ".hg", ".svn"];
+var DEPENDENCY_DIRS = ["node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"];
+var DEPENDENCY_AND_VCS_DIRS = /* @__PURE__ */ new Set([...VCS_DIRS, ...DEPENDENCY_DIRS]);
+var OUTPUT_DIRS = /* @__PURE__ */ new Set([
+  ...DEPENDENCY_AND_VCS_DIRS,
+  ".next",
+  ".nuxt",
+  ".svelte-kit",
+  ".wrangler",
+  ".output",
+  ".gradle",
+  "dist",
+  "build",
+  "out",
+  ".cache",
+  ".turbo",
+  ".vercel",
+  "coverage",
+  ".vscode-test"
+]);
+var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
+var VCS_METADATA_NAMES = new Set(VCS_DIRS);
 
 // ../packages/agent-tools/src/tool-side-effect.ts
 var TOOL_SIDE_EFFECT = {
@@ -4537,132 +3932,21 @@ function fileWindowNote(win) {
   return `Showing lines ${win.offset}\u2013${lastLine} of ${win.totalLines}. To continue, call read_file again with offset ${lastLine + 1}.`;
 }
 
-// ../packages/agent-tools/src/preSearch.ts
-var DEFAULTS = {
-  maxIdentifiers: 6,
-  definitionsPerIdentifier: 3,
-  referencesPerIdentifier: 4,
-  maxChars: 3e3
-};
-var TOKEN = /[A-Za-z_$][\w$]*/g;
-var REFERENCE_TEXT_MAX = 140;
-function looksLikeIdentifier(word) {
-  if (word.length < 3) return false;
-  if (/^_+$/.test(word)) return false;
-  if (word.includes("_") || word.includes("$")) return true;
-  if (/[a-z][A-Z]/.test(word)) return true;
-  if (/[0-9][A-Z]/.test(word) && /[a-z]/.test(word)) return true;
-  if (/^[A-Z][A-Z0-9]*\d$/.test(word)) return true;
-  return false;
-}
-function extractIdentifiers(request, max = DEFAULTS.maxIdentifiers) {
-  const out = [];
-  const seen = /* @__PURE__ */ new Set();
-  const add = (word) => {
-    if (!word || seen.has(word) || out.length >= max) return;
-    seen.add(word);
-    out.push(word);
-  };
-  const text = request ?? "";
-  for (const span of text.matchAll(/`([^`\n]{1,120})`/g)) {
-    const words2 = span[1].match(TOKEN) ?? [];
-    const last = words2[words2.length - 1];
-    if (last && last.length >= 2) add(last);
-  }
-  for (const m of text.matchAll(/([A-Za-z_$][\w$]*)(\s*\()?/g)) {
-    const word = m[1];
-    const after = text.charAt((m.index ?? 0) + word.length);
-    if (after === "." && /[A-Za-z]/.test(text.charAt((m.index ?? 0) + word.length + 1)) && !looksLikeIdentifier(word)) continue;
-    if (m[2] && word.length >= 3 && /[a-z]/.test(word)) add(word);
-    else if (looksLikeIdentifier(word)) add(word);
-  }
-  return out;
-}
-function escapeRegex(identifier) {
-  return identifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-function clip(s, n) {
-  const t = s.replace(/\s+/g, " ").trim();
-  return t.length > n ? `${t.slice(0, n - 1)}\u2026` : t;
-}
-function renderPreSearchBlock(r, maxChars = DEFAULTS.maxChars) {
-  if (r.definitions.length === 0 && r.references.length === 0) return "";
-  const lines = [
-    "## Pre-search (symbol index + text search, gathered before this run with no model call)",
-    `Identifiers in the request: ${r.identifiers.map((i) => `\`${i}\``).join(", ")}`
-  ];
-  for (const id of r.identifiers) {
-    for (const d of r.definitions.filter((x) => x.identifier === id)) {
-      lines.push(`- \`${id}\` defined at ${d.path}:${d.line} (${d.kind}${d.exported ? ", exported" : ""})`);
-    }
-    for (const ref of r.references.filter((x) => x.identifier === id)) {
-      lines.push(`- \`${id}\` at ${ref.path}:${ref.line} \u2014 ${clip(ref.text, REFERENCE_TEXT_MAX)}`);
-    }
-  }
-  lines.push("Start from these locations (read_file with a line range) instead of searching for them again.");
-  let out = lines.join("\n");
-  if (out.length > maxChars) out = `${out.slice(0, maxChars).replace(/\n[^\n]*$/, "")}
-- \u2026`;
-  return out;
-}
-async function preSearch(request, ports, options = {}) {
-  const o = { ...DEFAULTS, ...options };
-  const { signal } = options;
-  const identifiers = extractIdentifiers(request, o.maxIdentifiers);
-  const empty = { identifiers, definitions: [], references: [], block: "" };
-  if (identifiers.length === 0 || signal?.aborted) return empty;
-  const perId = await Promise.all(identifiers.map(async (identifier) => {
-    const [defs, refs] = await Promise.all([
-      ports.findSymbol ? ports.findSymbol(identifier).catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
-      ports.searchText ? ports.searchText(escapeRegex(identifier), signal).catch(() => ({ ok: false })) : Promise.resolve({ ok: false })
-    ]);
-    const exact = (defs.ok ? defs.matches ?? [] : []).filter((m) => m.name === identifier && m.kind !== "heading");
-    const definitions2 = exact.slice(0, o.definitionsPerIdentifier).map((m) => ({
-      identifier,
-      path: m.path,
-      line: m.line,
-      kind: m.kind,
-      exported: m.exported
-    }));
-    const defined = new Set(definitions2.map((d) => `${d.path}:${d.line}`));
-    const references2 = [];
-    for (const m of refs.ok ? refs.matches ?? [] : []) {
-      if (references2.length >= o.referencesPerIdentifier) break;
-      const line = typeof m.line === "number" ? m.line : Number(m.line);
-      if (!Number.isFinite(line) || defined.has(`${m.path}:${line}`)) continue;
-      references2.push({ identifier, path: m.path, line, text: typeof m.text === "string" ? m.text : "" });
-    }
-    return { definitions: definitions2, references: references2 };
-  }));
-  const definitions = perId.flatMap((p) => p.definitions);
-  const references = perId.flatMap((p) => p.references);
-  const result = { identifiers, definitions, references };
-  return { ...result, block: renderPreSearchBlock(result, o.maxChars) };
-}
-function preSearchFiles(r, max = 6) {
-  const out = [];
-  for (const p of [...r.definitions.map((d) => d.path), ...r.references.map((x) => x.path)]) {
-    if (!out.includes(p)) out.push(p);
-    if (out.length >= max) break;
-  }
-  return out;
-}
-
-// ../packages/agent-tools/src/knowledge/codeMask.ts
+// ../packages/code/src/parse/codeMask.ts
 var SPACES = " ".repeat(256);
 
-// ../packages/agent-tools/src/callScan.ts
+// ../packages/code/src/parse/callScan.ts
 var ID = "[A-Za-z_$][\\w$]*";
 var MAX_SCANNED_LINE = 2048;
 var JSX_TAG = new RegExp(`<(\\/?)([A-Z][\\w$]*(?:\\.${ID})*)(?=[\\s/>]|$)`, "g");
 
-// ../packages/agent-tools/src/testPaths.ts
+// ../packages/code/src/parse/testPaths.ts
 var TEST_SOURCE_PATH = /(?:^|\/)(?:__tests__|tests?|spec|e2e)\/|(?:^|\/)(?:test|spec)\.[^/]+$|\.(?:test|spec|e2e|e2e-spec)\.[^/]+$/i;
 function isTestSourcePath(path) {
   return TEST_SOURCE_PATH.test(path.replace(/\\/g, "/"));
 }
 
-// ../packages/agent-tools/src/callbackOwners.ts
+// ../packages/code/src/parse/callbackOwners.ts
 var MAX_OWNER_LITERAL = 80;
 var STATEMENT = new RegExp(`^([ \\t]*)(${ID}(?:\\??\\.${ID})*)\\s*\\(`);
 var CALLBACK_AT_END = new RegExp(`(?:\\([^()]*\\)(?:\\s*:\\s*[^=()]+)?\\s*=>|\\b${ID}\\s*=>|\\bfunction\\b[^(]*\\([^()]*\\))\\s*\\{\\s*$`);
@@ -4775,7 +4059,7 @@ var CallbackOwnerScan = class {
   }
 };
 
-// ../packages/agent-tools/src/symbols.ts
+// ../packages/code/src/parse/symbols.ts
 var SYMBOL_KINDS = [
   "function",
   "method",
@@ -4816,13 +4100,13 @@ var LANGUAGE_BY_EXT = {
   md: "markdown",
   mdx: "markdown"
 };
-function extensionOf2(path) {
+function extensionOf(path) {
   const base = path.slice(path.lastIndexOf("/") + 1);
   const dot = base.lastIndexOf(".");
   return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
 }
 function languageOf(path) {
-  return LANGUAGE_BY_EXT[extensionOf2(path.replace(/\\/g, "/"))];
+  return LANGUAGE_BY_EXT[extensionOf(path.replace(/\\/g, "/"))];
 }
 function group(m, n) {
   return m[n] ?? "";
@@ -5068,6 +4352,92 @@ function extractSymbols(path, content, cap2 = MAX_SYMBOLS_PER_FILE) {
 }
 function formatSymbol(symbol) {
   return `L${symbol.line} ${symbol.kind} ${symbol.name}${symbol.exported && symbol.kind !== "heading" ? " (export)" : ""}`;
+}
+
+// ../packages/code/src/parse/symbolRelations.ts
+import {
+  MAX_CALL_SITES_PER_EDGE,
+  MAX_SYMBOL_EDGES_PER_SYMBOL
+} from "@seanhogg/builderforce-memory/knowledge";
+
+// ../packages/code/src/parse/symbolImports.ts
+var IMPORT_NAMED = new RegExp(`^\\s*(?:type\\s+)?(${ID})(?:\\s+as\\s+(${ID}))?\\s*$`);
+var IMPORT_NAMESPACE = new RegExp(`\\*\\s*as\\s+(${ID})`);
+var IMPORT_DEFAULT = new RegExp(`^\\s*(${ID})\\s*(?:,|$)`);
+
+// ../packages/code/src/parse/symbolRelations.ts
+import {
+  SYMBOL_EDGE_KINDS,
+  MAX_SYMBOL_EDGES_PER_SYMBOL as MAX_SYMBOL_EDGES_PER_SYMBOL2,
+  MAX_CALL_SITES_PER_EDGE as MAX_CALL_SITES_PER_EDGE2,
+  isSymbolEdgeKind
+} from "@seanhogg/builderforce-memory/knowledge";
+var LEADING_TYPE = new RegExp(`^\\s*(${ID}(?:\\s*\\.\\s*${ID})?)`);
+var FIELD = new RegExp(`^\\s*(?:(?:public|private|protected|readonly|static|declare|override|abstract|accessor)\\s+)*#?(${ID})\\s*[?!]?\\s*:\\s*([^=;]+)`);
+var FIELD_INIT = new RegExp(`^\\s*(?:(?:public|private|protected|readonly|static|override)\\s+)*#?(${ID})\\s*=`);
+var NEW = new RegExp(`(?:^|[^\\w$])new\\s+(${ID}(?:\\.${ID})?)`);
+var PARAM_PROP = new RegExp(`\\b(?:public|private|protected|readonly)\\s+(?:readonly\\s+)?(${ID})\\s*\\??\\s*:\\s*(${ID}(?:\\.${ID})?)`, "g");
+var LOCAL_DECL = new RegExp(`\\b(?:const|let|var|function\\s*\\*?|class|catch\\s*\\()\\s*(${ID})`, "g");
+var LAST_ID = new RegExp(`(${ID})\\s*(?:=[^,]*)?\\s*$`);
+var CALLBACK_PARAMS = new RegExp(`(?:\\(([^()]*)\\)(?:\\s*:\\s*[^=()]+)?\\s*=>|(${ID})\\s*=>|\\bfunction\\b[^(]*\\(([^()]*)\\))\\s*\\{\\s*$`);
+var PARAM_NAME = new RegExp(`^\\s*(?:\\.\\.\\.)?(?:(?:public|private|protected|readonly)\\s+)*(${ID})`);
+
+// ../packages/code/src/parse/callShape.ts
+function callPathOf(args) {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return null;
+  const a = args;
+  for (const p of [a.path, a.file_path, a.filePath]) {
+    if (typeof p === "string" && p.trim()) return p.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+  }
+  return null;
+}
+function str(a, ...keys) {
+  for (const k of keys) {
+    const v = a[k];
+    if (typeof v === "string") return v;
+  }
+  return void 0;
+}
+function entryOf(e, fallback, batched) {
+  const content = str(e, "content");
+  const before = str(e, "old_string", "oldString", "find");
+  const after = str(e, "new_string", "newString", "replace");
+  return {
+    path: callPathOf(e) ?? fallback,
+    batched,
+    ...content !== void 0 ? { content } : {},
+    ...before !== void 0 ? { before } : {},
+    ...after !== void 0 ? { after } : {}
+  };
+}
+function callWriteEntriesOf(args) {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return [];
+  const a = args;
+  const top = entryOf(a, null, false);
+  const out = [top];
+  if (Array.isArray(a.edits)) {
+    for (const raw of a.edits) {
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) out.push(entryOf(raw, top.path, true));
+    }
+  }
+  return out;
+}
+function callChangesOf(args) {
+  const out = [];
+  for (const e of callWriteEntriesOf(args)) {
+    if (!e.path) continue;
+    if (e.content !== void 0) out.push({ path: e.path, content: e.content });
+    else if (e.before !== void 0 && e.after !== void 0 && e.before !== e.after) out.push({ path: e.path, from: e.before, to: e.after });
+  }
+  return out;
+}
+function changedPathsOf(args) {
+  return [...new Set(callChangesOf(args).map((c) => c.path))];
+}
+
+// ../packages/code/src/parse/escapeRegex.ts
+function escapeRegex(identifier) {
+  return identifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 // ../packages/agent-tools/src/symbol-tools.ts
@@ -6899,6 +6269,114 @@ var repoMapTool = defineTool({
 });
 var SEMANTIC_TOOLS = [semanticSearchTool, repoMapTool, readCompressedTool];
 
+// ../packages/agent-tools/src/preSearch.ts
+var DEFAULTS = {
+  maxIdentifiers: 6,
+  definitionsPerIdentifier: 3,
+  referencesPerIdentifier: 4,
+  maxChars: 3e3
+};
+var TOKEN = /[A-Za-z_$][\w$]*/g;
+var REFERENCE_TEXT_MAX = 140;
+function looksLikeIdentifier(word) {
+  if (word.length < 3) return false;
+  if (/^_+$/.test(word)) return false;
+  if (word.includes("_") || word.includes("$")) return true;
+  if (/[a-z][A-Z]/.test(word)) return true;
+  if (/[0-9][A-Z]/.test(word) && /[a-z]/.test(word)) return true;
+  if (/^[A-Z][A-Z0-9]*\d$/.test(word)) return true;
+  return false;
+}
+function extractIdentifiers(request, max = DEFAULTS.maxIdentifiers) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  const add = (word) => {
+    if (!word || seen.has(word) || out.length >= max) return;
+    seen.add(word);
+    out.push(word);
+  };
+  const text = request ?? "";
+  for (const span of text.matchAll(/`([^`\n]{1,120})`/g)) {
+    const words2 = span[1].match(TOKEN) ?? [];
+    const last = words2[words2.length - 1];
+    if (last && last.length >= 2) add(last);
+  }
+  for (const m of text.matchAll(/([A-Za-z_$][\w$]*)(\s*\()?/g)) {
+    const word = m[1];
+    const after = text.charAt((m.index ?? 0) + word.length);
+    if (after === "." && /[A-Za-z]/.test(text.charAt((m.index ?? 0) + word.length + 1)) && !looksLikeIdentifier(word)) continue;
+    if (m[2] && word.length >= 3 && /[a-z]/.test(word)) add(word);
+    else if (looksLikeIdentifier(word)) add(word);
+  }
+  return out;
+}
+function clip(s, n) {
+  const t = s.replace(/\s+/g, " ").trim();
+  return t.length > n ? `${t.slice(0, n - 1)}\u2026` : t;
+}
+function renderPreSearchBlock(r, maxChars = DEFAULTS.maxChars) {
+  if (r.definitions.length === 0 && r.references.length === 0) return "";
+  const lines = [
+    "## Pre-search (symbol index + text search, gathered before this run with no model call)",
+    `Identifiers in the request: ${r.identifiers.map((i) => `\`${i}\``).join(", ")}`
+  ];
+  for (const id of r.identifiers) {
+    for (const d of r.definitions.filter((x) => x.identifier === id)) {
+      lines.push(`- \`${id}\` defined at ${d.path}:${d.line} (${d.kind}${d.exported ? ", exported" : ""})`);
+    }
+    for (const ref of r.references.filter((x) => x.identifier === id)) {
+      lines.push(`- \`${id}\` at ${ref.path}:${ref.line} \u2014 ${clip(ref.text, REFERENCE_TEXT_MAX)}`);
+    }
+  }
+  lines.push("Start from these locations (read_file with a line range) instead of searching for them again.");
+  let out = lines.join("\n");
+  if (out.length > maxChars) out = `${out.slice(0, maxChars).replace(/\n[^\n]*$/, "")}
+- \u2026`;
+  return out;
+}
+async function preSearch(request, ports, options = {}) {
+  const o = { ...DEFAULTS, ...options };
+  const { signal } = options;
+  const identifiers = extractIdentifiers(request, o.maxIdentifiers);
+  const empty = { identifiers, definitions: [], references: [], block: "" };
+  if (identifiers.length === 0 || signal?.aborted) return empty;
+  const perId = await Promise.all(identifiers.map(async (identifier) => {
+    const [defs, refs] = await Promise.all([
+      ports.findSymbol ? ports.findSymbol(identifier).catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
+      ports.searchText ? ports.searchText(escapeRegex(identifier), signal).catch(() => ({ ok: false })) : Promise.resolve({ ok: false })
+    ]);
+    const exact = (defs.ok ? defs.matches ?? [] : []).filter((m) => m.name === identifier && m.kind !== "heading");
+    const definitions2 = exact.slice(0, o.definitionsPerIdentifier).map((m) => ({
+      identifier,
+      path: m.path,
+      line: m.line,
+      kind: m.kind,
+      exported: m.exported
+    }));
+    const defined = new Set(definitions2.map((d) => `${d.path}:${d.line}`));
+    const references2 = [];
+    for (const m of refs.ok ? refs.matches ?? [] : []) {
+      if (references2.length >= o.referencesPerIdentifier) break;
+      const line = typeof m.line === "number" ? m.line : Number(m.line);
+      if (!Number.isFinite(line) || defined.has(`${m.path}:${line}`)) continue;
+      references2.push({ identifier, path: m.path, line, text: typeof m.text === "string" ? m.text : "" });
+    }
+    return { definitions: definitions2, references: references2 };
+  }));
+  const definitions = perId.flatMap((p) => p.definitions);
+  const references = perId.flatMap((p) => p.references);
+  const result = { identifiers, definitions, references };
+  return { ...result, block: renderPreSearchBlock(result, o.maxChars) };
+}
+function preSearchFiles(r, max = 6) {
+  const out = [];
+  for (const p of [...r.definitions.map((d) => d.path), ...r.references.map((x) => x.path)]) {
+    if (!out.includes(p)) out.push(p);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 // ../packages/agent-tools/src/researchCache.ts
 function researchCacheKey(question, files) {
   const q = question.replace(/\s+/g, " ").trim();
@@ -7099,28 +6577,6 @@ import { hashText } from "@seanhogg/builderforce-memory/ingest";
 
 // ../packages/agent-tools/src/knowledge/fsDirectorySource.ts
 import { CONTENT_HASH_RULE, contentHash, mediaTypeOfPath as mediaTypeOfPath2, memoryHashCache, msToNs as msToNs2 } from "@seanhogg/builderforce-memory/knowledge";
-
-// ../packages/agent-tools/src/skipDirs.ts
-var OUTPUT_DIRS = /* @__PURE__ */ new Set([
-  "node_modules",
-  ".git",
-  ".hg",
-  ".svn",
-  ".next",
-  ".nuxt",
-  "dist",
-  "build",
-  "out",
-  ".cache",
-  ".turbo",
-  ".vercel",
-  "coverage",
-  ".venv",
-  "venv",
-  "__pycache__",
-  ".vscode-test"
-]);
-var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
 
 // ../packages/agent-tools/src/knowledge/statWalk.ts
 import { EMPTY_STAT_SET, isRacy, msToNs, reusedHash, sameRow } from "@seanhogg/builderforce-memory/knowledge";
@@ -7484,6 +6940,584 @@ function refuseWriteOverwrite(probe, incoming) {
     return `refusing to replace a large existing file (${probe.bytes} bytes) with a much smaller body (${incomingBytes} bytes). Use edit_file for surgical changes.`;
   }
   return null;
+}
+
+// ../packages/code/src/edit/edit-match.ts
+var toLF = (s) => s.replace(/\r\n/g, "\n");
+var countNewlines = (s) => s.split("\n").length - 1;
+function dominantEol(content) {
+  const all = countNewlines(content);
+  if (all === 0) return null;
+  const crlf = content.split("\r\n").length - 1;
+  return crlf >= all - crlf ? "\r\n" : "\n";
+}
+function withEol(text, eol) {
+  if (!eol) return text;
+  const lf = toLF(text);
+  return eol === "\n" ? lf : lf.replace(/\n/g, "\r\n");
+}
+function foldToLF(content) {
+  const lf = toLF(content);
+  const at2 = new Int32Array(lf.length + 1);
+  let j = 0;
+  for (let i = 0; i < content.length; i += 1) {
+    at2[j] = i;
+    if (content.charCodeAt(i) === 13 && content.charCodeAt(i + 1) === 10) i += 1;
+    j += 1;
+  }
+  at2[j] = content.length;
+  return { lf, at: at2 };
+}
+function spansOf(hay, needle, all) {
+  const spans = [];
+  for (let at2 = hay.indexOf(needle); at2 !== -1; at2 = hay.indexOf(needle, at2 + needle.length)) {
+    spans.push([at2, at2 + needle.length]);
+    if (!all && spans.length === 2) break;
+  }
+  return spans;
+}
+function exactSpans(content, needle, all) {
+  const { lf, at: at2 } = foldToLF(content);
+  const folded = spansOf(lf, toLF(needle), all).map(([s, e]) => [at2[s], at2[e]]);
+  if (folded.length > 0) return { tier: content.slice(folded[0][0], folded[0][1]) === needle ? "exact" : "crlf", spans: folded };
+  return { tier: "exact", spans: spansOf(content, needle, all) };
+}
+var ESCAPE = /\\(["'nt\\])/g;
+var UNESCAPED = { '"': '"', "'": "'", n: "\n", t: "	", "\\": "\\" };
+var unescape = (s, kinds) => s.replace(ESCAPE, (seq, c) => kinds.has(c) ? UNESCAPED[c] : seq);
+function overEscapedKinds(content, oldString) {
+  const kinds = /* @__PURE__ */ new Set();
+  for (const m of oldString.matchAll(ESCAPE)) {
+    if (!content.includes(m[0])) kinds.add(m[1]);
+  }
+  return kinds.size ? kinds : null;
+}
+function fileLines(content) {
+  const out = [];
+  let start = 0;
+  while (start <= content.length) {
+    const nl = content.indexOf("\n", start);
+    const lineEnd = nl === -1 ? content.length : nl;
+    const end = lineEnd > start && content.charCodeAt(lineEnd - 1) === 13 ? lineEnd - 1 : lineEnd;
+    out.push({ start, end, next: nl === -1 ? content.length : nl + 1, text: content.slice(start, end) });
+    if (nl === -1) break;
+    start = nl + 1;
+  }
+  return out;
+}
+var indentOf = (line) => /^[ \t]*/.exec(line)[0];
+var isWord = (ch) => ch !== void 0 && /\w/.test(ch);
+var boundary = (a, b) => !isWord(a) || !isWord(b);
+function fitLine(file, old, k, n, lastMustBeFull) {
+  const f = file.trim();
+  const o = old.trim();
+  if (f === o) return "full";
+  if (n === 1 || o === "") return null;
+  if (k === 0 && f.endsWith(o) && boundary(f[f.length - o.length - 1], o[0])) return "suffix";
+  if (k === n - 1 && !lastMustBeFull && f.startsWith(o) && boundary(o[o.length - 1], f[o.length])) return "prefix";
+  return null;
+}
+var widthOf = (indent) => [...indent].reduce((w, ch) => w + (ch === "	" ? 4 : 1), 0);
+function indentMap(lines, i, old, fits) {
+  const map = [];
+  for (let k = 0; k < old.length; k += 1) {
+    if (fits[k] !== "full" || old[k].trim() === "") continue;
+    const from = indentOf(old[k]);
+    const to = indentOf(lines[i + k].text);
+    const seen = map.find(([o]) => o === from);
+    if (seen && seen[1] !== to) return null;
+    if (!seen) map.push([from, to]);
+  }
+  for (const [oa, fa] of map) {
+    for (const [ob, fb] of map) {
+      const dOld = widthOf(oa) - widthOf(ob);
+      const dFile = widthOf(fa) - widthOf(fb);
+      if (Math.sign(dOld) !== Math.sign(dFile)) return null;
+    }
+  }
+  return map;
+}
+function reindent(line, map) {
+  if (line.trim() === "") return "";
+  const ind = indentOf(line);
+  let best;
+  for (const pair of map) {
+    if (ind.startsWith(pair[0]) && (!best || pair[0].length > best[0].length)) best = pair;
+  }
+  return best ? best[1] + line.slice(best[0].length) : line;
+}
+function whitespaceSplices(content, oldString, newString, all, eol) {
+  const oldLF = toLF(oldString);
+  const endsWithNewline = oldLF.endsWith("\n");
+  const old = (endsWithNewline ? oldLF.slice(0, -1) : oldLF).split("\n");
+  if (old.every((l) => l.trim() === "")) return [];
+  const lines = fileLines(content);
+  const n = old.length;
+  const splices = [];
+  for (let i = 0; i + n <= lines.length; ) {
+    const fits = [];
+    for (let k = 0; k < n; k += 1) {
+      const fit = fitLine(lines[i + k].text, old[k], k, n, endsWithNewline);
+      if (!fit) break;
+      fits.push(fit);
+    }
+    const anchored = fits.length === n && fits.some((fit, k) => fit === "full" && old[k].trim() !== "");
+    const map = anchored ? indentMap(lines, i, old, fits) : null;
+    if (!map) {
+      i += 1;
+      continue;
+    }
+    splices.push(whitespaceSplice(content, lines, i, old, fits, map, newString, endsWithNewline, eol));
+    if (!all && splices.length === 2) break;
+    i += n;
+  }
+  return splices;
+}
+function whitespaceSplice(content, lines, i, old, fits, map, newString, endsWithNewline, eol) {
+  const n = old.length;
+  const first = lines[i];
+  const last = lines[i + n - 1];
+  const start = fits[0] === "suffix" ? first.start + first.text.trimEnd().length - old[0].trim().length : first.start;
+  let end;
+  let newLF = toLF(newString);
+  if (fits[n - 1] === "prefix") end = last.start + indentOf(last.text).length + old[n - 1].trim().length;
+  else if (!endsWithNewline) end = last.end;
+  else if (last.next > last.end) end = last.next;
+  else {
+    end = content.length;
+    if (newLF.endsWith("\n")) newLF = newLF.slice(0, -1);
+  }
+  const out = newLF.split("\n").map((l, k) => k === 0 && fits[0] === "suffix" ? l.trimStart() : reindent(l, map));
+  return { start, end, text: out.join(eol) };
+}
+function matchEdit(content, oldString, newString, replaceAll, eol) {
+  const decide = (tier2, splices) => {
+    if (splices.length === 0) return null;
+    if (splices.length > 1 && !replaceAll) return { ambiguous: true, matchCount: splices.length };
+    return { tier: tier2, splices };
+  };
+  const spliced = (spans, text) => spans.map(([start, end]) => ({ start, end, text }));
+  const exact = exactSpans(content, oldString, replaceAll);
+  const t1 = decide(exact.tier, spliced(exact.spans, withEol(newString, eol)));
+  if (t1) return t1;
+  const kinds = overEscapedKinds(content, oldString);
+  const repaired = kinds ? unescape(oldString, kinds) : null;
+  const newRepaired = kinds ? unescape(newString, kinds) : newString;
+  if (repaired !== null) {
+    const t2 = decide("unescaped", spliced(exactSpans(content, repaired, replaceAll).spans, withEol(newRepaired, eol)));
+    if (t2) return t2;
+  }
+  const writeEol = eol ?? "\n";
+  const t3 = decide("whitespace", whitespaceSplices(content, oldString, newString, replaceAll, writeEol));
+  if (t3 || repaired === null) return t3;
+  return decide("whitespace", whitespaceSplices(content, repaired, newRepaired, replaceAll, writeEol));
+}
+
+// ../packages/code/src/edit/edit.ts
+var BOM_CHAR_CODE = 65279;
+var MIN_CONTAINS_NEEDLE = 8;
+var EXCERPT_RADIUS = 3;
+var EDIT_EXCERPT_CONTEXT = 2;
+var EDIT_EXCERPT_MAX_LINES = 40;
+function numberedLines(lines, from, to) {
+  return lines.slice(from, to).map((l, i) => `${from + i + 1}: ${l}`).join("\n");
+}
+function excerptAfterEdit(content, region) {
+  const lines = content.split(/\r?\n/);
+  const from = Math.max(0, region.startLine - 1 - EDIT_EXCERPT_CONTEXT);
+  const to = Math.min(lines.length, region.endLine + EDIT_EXCERPT_CONTEXT);
+  if (to - from <= EDIT_EXCERPT_MAX_LINES) return numberedLines(lines, from, to);
+  const half = Math.floor(EDIT_EXCERPT_MAX_LINES / 2);
+  return `${numberedLines(lines, from, from + half)}
+\u2026
+${numberedLines(lines, to - half, to)}`;
+}
+function regionAt(content, offset, newS) {
+  const startLine = countNewlines(content.slice(0, offset)) + 1;
+  return { startLine, endLine: startLine + countNewlines(newS) };
+}
+function findNearest(content, oldString) {
+  const needle = oldString.split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0);
+  if (!needle) return void 0;
+  const lines = content.split(/\r?\n/);
+  let index = lines.findIndex((l) => l.trim() === needle);
+  if (index === -1 && needle.length >= MIN_CONTAINS_NEEDLE) index = lines.findIndex((l) => l.includes(needle));
+  if (index === -1) return void 0;
+  const from = Math.max(0, index - EXCERPT_RADIUS);
+  const to = Math.min(lines.length, index + EXCERPT_RADIUS + 1);
+  return { line: index + 1, excerpt: numberedLines(lines, from, to) };
+}
+function applyStringEdit(content, oldString, newString, replaceAll = false) {
+  if (typeof oldString !== "string" || oldString.length === 0) {
+    return { ok: false, error: "oldString is required" };
+  }
+  const bom = content.charCodeAt(0) === BOM_CHAR_CODE ? String.fromCharCode(BOM_CHAR_CODE) : "";
+  if (bom) {
+    const inner = applyStringEdit(content.slice(1), oldString, newString, replaceAll);
+    return inner.ok && inner.content !== void 0 ? { ...inner, content: bom + inner.content } : inner;
+  }
+  const match = matchEdit(content, oldString, newString, replaceAll, dominantEol(content));
+  if (match && "ambiguous" in match) {
+    return {
+      ok: false,
+      error: "oldString is not unique; add more surrounding context or set replaceAll",
+      matchCount: match.matchCount
+    };
+  }
+  if (match) {
+    const parts = [];
+    let from = 0;
+    for (const { start, end, text } of match.splices) {
+      parts.push(content.slice(from, start), text);
+      from = end;
+    }
+    parts.push(content.slice(from));
+    const next = parts.join("");
+    const first = match.splices[0];
+    const region = regionAt(content, first.start, first.text);
+    return { ok: true, content: next, replaced: match.splices.length, region, excerpt: excerptAfterEdit(next, region), matchedBy: match.tier };
+  }
+  const nearest = findNearest(content, oldString);
+  return {
+    ok: false,
+    error: "oldString not found in file \u2014 read_file and copy the exact text (including indentation)",
+    ...nearest ? { nearest } : {}
+  };
+}
+function editedFilesOf(toolName, args) {
+  const entries = callWriteEntriesOf(args);
+  const top = entries[0] ?? null;
+  const out = [];
+  if (toolName === "edit_file") {
+    for (const e of entries) {
+      if (!e.path) continue;
+      if (e.before !== void 0 || e.after !== void 0) {
+        out.push({ path: e.path, ...e.before !== void 0 ? { before: e.before } : {}, ...e.after !== void 0 ? { after: e.after } : {} });
+      } else if (e.batched) {
+        out.push({ path: e.path });
+      }
+    }
+  } else if (toolName === "write_file" && top?.path) {
+    out.push({ path: top.path, ...top.content !== void 0 ? { after: top.content } : {} });
+  }
+  if (out.length === 0 && top?.path) out.push({ path: top.path });
+  return out;
+}
+function editedPathsOf(toolName, args) {
+  return [...new Set(editedFilesOf(toolName, args).map((f) => f.path))];
+}
+var EDIT_BATCH_MAX = 20;
+function entryProblem(e) {
+  if (typeof e.path !== "string" || e.path.trim() === "") return "path is required";
+  if (typeof e.old_string !== "string" || e.old_string.length === 0) return "old_string is required";
+  if (typeof e.new_string !== "string") return "new_string is required";
+  return null;
+}
+function planBatchEdits(raw) {
+  if (!Array.isArray(raw) || raw.length === 0) return { edits: [], error: "edits must be a non-empty array" };
+  if (raw.length > EDIT_BATCH_MAX) return { edits: [], error: `edits takes at most ${EDIT_BATCH_MAX} edits per call \u2014 split the rest into another edit_file` };
+  const edits = raw;
+  for (let i = 0; i < edits.length; i += 1) {
+    const problem = entryProblem(edits[i]);
+    if (problem) return { edits: [], error: `edit ${i + 1} (${edits[i].path ?? "?"}): ${problem}`, invalidAt: i };
+  }
+  return { edits };
+}
+async function applyBatchEdits(plan, io) {
+  if (plan.error || plan.invalidAt !== void 0) {
+    return { ok: false, files: [{ path: "", ok: false, error: plan.error ?? "invalid edits" }] };
+  }
+  const overlay = /* @__PURE__ */ new Map();
+  const outcomes = [];
+  for (let i = 0; i < plan.edits.length; i += 1) {
+    const e = plan.edits[i];
+    const base = overlay.has(e.path) ? overlay.get(e.path) : await io.read(e.path) ?? null;
+    if (base === null || base === void 0) {
+      return { ok: false, files: [...outcomes, { path: e.path, ok: false, error: `edit ${i + 1}: file not found \u2014 ${e.path}` }] };
+    }
+    const r = applyStringEdit(overlay.get(e.path) ?? base, e.old_string, e.new_string, e.replace_all === true);
+    if (!r.ok || r.content == null) {
+      return {
+        ok: false,
+        files: [...outcomes, { path: e.path, ok: false, error: `edit ${i + 1} (${e.path}): ${r.error ?? "did not match"}`, ...r.nearest ? { nearest: r.nearest } : {} }]
+      };
+    }
+    overlay.set(e.path, r.content);
+    outcomes.push({
+      path: e.path,
+      ok: true,
+      content: r.content,
+      ...r.replaced != null ? { replaced: r.replaced } : {},
+      ...r.region ? { region: r.region } : {},
+      ...r.excerpt ? { excerpt: r.excerpt } : {},
+      ...r.matchedBy && r.matchedBy !== "exact" ? { matchedBy: r.matchedBy } : {}
+    });
+  }
+  const written = /* @__PURE__ */ new Set();
+  for (const o of outcomes) {
+    if (written.has(o.path)) continue;
+    written.add(o.path);
+    await io.write(o.path, overlay.get(o.path));
+  }
+  return { ok: true, files: outcomes.map(({ content: _c, ...rest }) => rest) };
+}
+
+// ../packages/code/src/edit/editBalance.ts
+var LEXED_EXTENSIONS = /* @__PURE__ */ new Set([
+  "js",
+  "jsx",
+  "ts",
+  "tsx",
+  "mjs",
+  "cjs",
+  "mts",
+  "cts",
+  "json",
+  "jsonc"
+]);
+var JSX_EXTENSIONS = /* @__PURE__ */ new Set(["jsx", "tsx"]);
+var EXPRESSION_KEYWORDS = /* @__PURE__ */ new Set([
+  "return",
+  "typeof",
+  "instanceof",
+  "in",
+  "of",
+  "new",
+  "delete",
+  "void",
+  "throw",
+  "case",
+  "do",
+  "else",
+  "yield",
+  "await"
+]);
+var ZERO = Object.freeze({ curly: 0, paren: 0, square: 0 });
+var WORD_START = /[A-Za-z_$]/;
+var WORD_CHAR = /[\w$]/;
+var JSX_NAME = /^[A-Za-z_$][\w$.:-]*/;
+function extensionOf2(ext) {
+  const dot = ext.lastIndexOf(".");
+  return (dot >= 0 ? ext.slice(dot + 1) : ext).toLowerCase();
+}
+function bracketBalance(text, options = {}) {
+  const jsx = options.jsx === true;
+  const out = { curly: 0, paren: 0, square: 0 };
+  const n = text.length;
+  let i = 0;
+  let expr = true;
+  const skipQuoted = (quote, multiline) => {
+    i += 1;
+    while (i < n && text[i] !== quote && (multiline || text[i] !== "\n")) i += !multiline && text[i] === "\\" ? 2 : 1;
+    i += 1;
+  };
+  const tryRegex = () => {
+    let j = i + 1;
+    let inClass = false;
+    while (j < n) {
+      const c = text[j];
+      if (c === "\n") return false;
+      if (c === "\\") {
+        j += 2;
+        continue;
+      }
+      if (c === "[") inClass = true;
+      else if (c === "]") inClass = false;
+      else if (c === "/" && !inClass) {
+        j += 1;
+        while (j < n && /[a-z]/i.test(text[j])) j += 1;
+        i = j;
+        return true;
+      }
+      j += 1;
+    }
+    return false;
+  };
+  const container = () => {
+    out.curly += 1;
+    i += 1;
+    code(true);
+    if (text[i] === "}") {
+      out.curly -= 1;
+      i += 1;
+    }
+  };
+  const skipSpace = () => {
+    while (i < n && /\s/.test(text[i])) i += 1;
+  };
+  const jsxChildren = () => {
+    while (i < n) {
+      const c = text[i];
+      if (c === "{") {
+        container();
+        continue;
+      }
+      if (c === "<") {
+        if (text[i + 1] === "/") {
+          const end = text.indexOf(">", i);
+          i = end < 0 ? n : end + 1;
+          return;
+        }
+        if (tryJsxElement()) continue;
+      }
+      i += 1;
+    }
+  };
+  const tryJsxElement = () => {
+    const start = i;
+    i += 1;
+    if (text[i] === ">") {
+      i += 1;
+      jsxChildren();
+      return true;
+    }
+    const name = JSX_NAME.exec(text.slice(i, i + 200));
+    if (!name) {
+      i = start;
+      return false;
+    }
+    i += name[0].length;
+    let first = true;
+    while (i < n) {
+      skipSpace();
+      if (i >= n) return true;
+      const c = text[i];
+      if (c === "/" && text[i + 1] === ">") {
+        i += 2;
+        return true;
+      }
+      if (c === ">") {
+        i += 1;
+        jsxChildren();
+        return true;
+      }
+      if (c === "{") {
+        container();
+        first = false;
+        continue;
+      }
+      const attr = JSX_NAME.exec(text.slice(i, i + 200));
+      if (!attr || first && attr[0] === "extends") {
+        i = start;
+        return false;
+      }
+      first = false;
+      i += attr[0].length;
+      skipSpace();
+      if (text[i] !== "=") continue;
+      i += 1;
+      skipSpace();
+      if (text[i] === '"' || text[i] === "'") skipQuoted(text[i], true);
+      else if (text[i] === "{") container();
+    }
+    return true;
+  };
+  function code(nested) {
+    let depth = 0;
+    while (i < n) {
+      const ch = text[i];
+      const next = text[i + 1];
+      if (ch === "\n") {
+        expr = true;
+        i += 1;
+        continue;
+      }
+      if (/\s/.test(ch)) {
+        i += 1;
+        continue;
+      }
+      if (ch === "/" && next === "/") {
+        const end = text.indexOf("\n", i);
+        i = end < 0 ? n : end;
+        continue;
+      }
+      if (ch === "/" && next === "*") {
+        const end = text.indexOf("*/", i + 2);
+        i = end < 0 ? n : end + 2;
+        continue;
+      }
+      if (ch === "/" && expr && tryRegex()) {
+        expr = false;
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        skipQuoted(ch, false);
+        expr = false;
+        continue;
+      }
+      if (ch === "`") {
+        i += 1;
+        template();
+        expr = false;
+        continue;
+      }
+      if (ch === "<" && jsx && expr && tryJsxElement()) {
+        expr = false;
+        continue;
+      }
+      if (WORD_START.test(ch) || /\d/.test(ch)) {
+        const start = i;
+        while (i < n && WORD_CHAR.test(text[i])) i += 1;
+        expr = EXPRESSION_KEYWORDS.has(text.slice(start, i));
+        continue;
+      }
+      if (ch === "{") {
+        out.curly += 1;
+        depth += 1;
+        expr = true;
+      } else if (ch === "}") {
+        if (nested && depth === 0) return;
+        out.curly -= 1;
+        if (depth > 0) depth -= 1;
+        expr = true;
+      } else if (ch === "(" || ch === "[") {
+        out[ch === "(" ? "paren" : "square"] += 1;
+        expr = true;
+      } else if (ch === ")" || ch === "]") {
+        out[ch === ")" ? "paren" : "square"] -= 1;
+        expr = false;
+      } else expr = ch !== ".";
+      i += 1;
+    }
+  }
+  function template() {
+    while (i < n) {
+      const ch = text[i];
+      if (ch === "\\") {
+        i += 2;
+        continue;
+      }
+      if (ch === "`") {
+        i += 1;
+        return;
+      }
+      if (ch === "$" && text[i + 1] === "{") {
+        i += 2;
+        expr = true;
+        code(true);
+        if (text[i] === "}") i += 1;
+        continue;
+      }
+      i += 1;
+    }
+  }
+  code(false);
+  return out;
+}
+function bracketDelta(before, after, ext) {
+  const e = extensionOf2(ext);
+  if (!LEXED_EXTENSIONS.has(e)) return { ...ZERO };
+  const options = { jsx: JSX_EXTENSIONS.has(e) };
+  const b = bracketBalance(before, options);
+  const a = bracketBalance(after, options);
+  return { curly: a.curly - b.curly, paren: a.paren - b.paren, square: a.square - b.square };
+}
+function changesBalance(delta) {
+  return delta.curly !== 0 || delta.paren !== 0 || delta.square !== 0;
+}
+function describeBracketDelta(d, style = "name") {
+  const glyph = { curly: "`{}`", paren: "`()`", square: "`[]`" };
+  return ["curly", "paren", "square"].filter((k) => d[k] !== 0).map((k) => `${style === "glyph" ? glyph[k] : k} ${d[k] > 0 ? "+" : ""}${d[k]}`).join(style === "glyph" ? ", " : " \xB7 ");
 }
 
 // ../packages/agent-tools/src/core-tools.ts
@@ -8635,34 +8669,6 @@ var SUBAGENT_TOOLS = [spawnAgentTool, spawnAgentsTool, ...SUBAGENT_CONTROL_TOOLS
 var DELEGATION_CAPABILITIES = ["orchestrate", "orchestrate.fanout", "orchestrate.live"];
 var NON_DELEGABLE_CAPABILITIES = ["human", "skill.author"];
 var CHILD_WITHHELD_CAPABILITIES = /* @__PURE__ */ new Set([...NON_DELEGABLE_CAPABILITIES, ...DELEGATION_CAPABILITIES]);
-
-// ../packages/agent-tools/src/symbolRelations.ts
-import {
-  MAX_CALL_SITES_PER_EDGE,
-  MAX_SYMBOL_EDGES_PER_SYMBOL
-} from "@seanhogg/builderforce-memory/knowledge";
-
-// ../packages/agent-tools/src/symbolImports.ts
-var IMPORT_NAMED = new RegExp(`^\\s*(?:type\\s+)?(${ID})(?:\\s+as\\s+(${ID}))?\\s*$`);
-var IMPORT_NAMESPACE = new RegExp(`\\*\\s*as\\s+(${ID})`);
-var IMPORT_DEFAULT = new RegExp(`^\\s*(${ID})\\s*(?:,|$)`);
-
-// ../packages/agent-tools/src/symbolRelations.ts
-import {
-  SYMBOL_EDGE_KINDS,
-  MAX_SYMBOL_EDGES_PER_SYMBOL as MAX_SYMBOL_EDGES_PER_SYMBOL2,
-  MAX_CALL_SITES_PER_EDGE as MAX_CALL_SITES_PER_EDGE2,
-  isSymbolEdgeKind
-} from "@seanhogg/builderforce-memory/knowledge";
-var LEADING_TYPE = new RegExp(`^\\s*(${ID}(?:\\s*\\.\\s*${ID})?)`);
-var FIELD = new RegExp(`^\\s*(?:(?:public|private|protected|readonly|static|declare|override|abstract|accessor)\\s+)*#?(${ID})\\s*[?!]?\\s*:\\s*([^=;]+)`);
-var FIELD_INIT = new RegExp(`^\\s*(?:(?:public|private|protected|readonly|static|override)\\s+)*#?(${ID})\\s*=`);
-var NEW = new RegExp(`(?:^|[^\\w$])new\\s+(${ID}(?:\\.${ID})?)`);
-var PARAM_PROP = new RegExp(`\\b(?:public|private|protected|readonly)\\s+(?:readonly\\s+)?(${ID})\\s*\\??\\s*:\\s*(${ID}(?:\\.${ID})?)`, "g");
-var LOCAL_DECL = new RegExp(`\\b(?:const|let|var|function\\s*\\*?|class|catch\\s*\\()\\s*(${ID})`, "g");
-var LAST_ID = new RegExp(`(${ID})\\s*(?:=[^,]*)?\\s*$`);
-var CALLBACK_PARAMS = new RegExp(`(?:\\(([^()]*)\\)(?:\\s*:\\s*[^=()]+)?\\s*=>|(${ID})\\s*=>|\\bfunction\\b[^(]*\\(([^()]*)\\))\\s*\\{\\s*$`);
-var PARAM_NAME = new RegExp(`^\\s*(?:\\.\\.\\.)?(?:(?:public|private|protected|readonly)\\s+)*(${ID})`);
 
 // ../packages/agent-tools/src/knowledge/codePack.ts
 import {
@@ -21700,21 +21706,21 @@ export {
   parseRunOutcomeTelemetry,
   isTenantBudgetFailure,
   isRateLimitFailure,
-  editedFilesOf,
-  editedPathsOf,
-  bracketDelta,
-  changesBalance,
-  describeBracketDelta,
-  toPosixPath,
   advertisedToolName,
   resolveAdvertisedToolName,
   resolveCallName,
   toolNameSet,
   toolCallPaths,
+  toPosixPath,
   isMutatingTool,
   renderPolicyDirectives,
   stableStringify,
   truncateMiddle,
+  editedFilesOf,
+  editedPathsOf,
+  bracketDelta,
+  changesBalance,
+  describeBracketDelta,
   limbicTraits,
   isFailedToolResult,
   fileToolKind,
@@ -21958,4 +21964,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-WRYZTXBS.mjs.map
+//# sourceMappingURL=chunk-QXFXX6JK.mjs.map

@@ -24,6 +24,7 @@
 import {
   classifyPlatformRequest,
   createGuardedPlatformFetch,
+  platformApiPath,
   platformRequestMethod,
   platformRequestRefusal,
   platformRequestUrl,
@@ -38,11 +39,6 @@ const PLATFORM_ORIGIN_SET: ReadonlySet<string> = new Set<string>(PLATFORM_ORIGIN
 /** The gateway's mount on the web origin (`/gateway`): the route table names paths as
  *  the API serves them, so the mount is taken off before a path is classified. */
 const BASE = new URL(DEFAULT_BASE_URL);
-const MOUNT = BASE.pathname.replace(/\/+$/, '');
-
-const apiPath = (url: URL): string =>
-  MOUNT && url.origin === BASE.origin && url.pathname.startsWith(`${MOUNT}/`) ? url.pathname.slice(MOUNT.length) : url.pathname;
-
 /**
  * The capability a request to the platform needs, or `null` when the request is not a
  * platform request at all (any origin outside {@link PLATFORM_ORIGINS}) and so is passed
@@ -55,7 +51,7 @@ export function platformCapabilityFor(
   init?: RequestInit,
 ): PlatformCapability | null {
   const url = platformUrl(input);
-  return url ? classifyPlatformRequest(apiPath(url), platformRequestMethod(input, init)) : null;
+  return url ? classifyPlatformRequest(platformApiPath(url, BASE), platformRequestMethod(input, init)) : null;
 }
 
 function platformUrl(input: string | URL | Request): URL | null {
@@ -76,7 +72,7 @@ export function rovrRequestRefusal(policy: GatePolicy, input: string | URL | Req
   const url = platformUrl(input);
   if (!url) return null;
   return platformRequestRefusal(
-    { pathname: apiPath(url), method: platformRequestMethod(input, init) },
+    { pathname: platformApiPath(url, BASE), method: platformRequestMethod(input, init) },
     { mode: policy.inferenceMode().mode, snapshot: policy.snapshot() },
   );
 }
@@ -99,6 +95,6 @@ export function createRovrGuardedFetch(options: {
     const capability = platformCapabilityFor(input, init);
     // Not the platform: pass it straight through, untouched and unclassified.
     if (capability === null) return fetch(input, init);
-    return guarded(input, { ...init, redirect: 'error' }, capability);
+    return guarded(input, init, capability);
   };
 }

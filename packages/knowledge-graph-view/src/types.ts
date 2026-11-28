@@ -42,7 +42,7 @@ import type { Commit, KnowledgeBaseline, KnowledgeSnapshot, SourceRange, SourceT
 export type { Commit, KnowledgeBaseline, KnowledgeSnapshot, SourceRange, SourceReader, SourceReaderAt, SourceText } from './sourceTypes';
 export type {
     AgentRunEvidence, AgentRunFile, AgentRunFinding, AgentRunReport, AgentRunSeverity, AgentRunsPort, AgentRunSummary, AgentRunTurn, AgentRunTurnKind,
-    ReplicaState, ReviewKeep, ReviewRunsPort, ReviewRunSummary, StoredReviewRun,
+    ReplicaState, ReviewKeep, ReviewScheduleRead, ReviewRunsPort, ReviewRunSummary, StoredReviewRun,
 } from './runPorts';
 
 export type LensId =

@@ -143,13 +143,13 @@ describe('the building-height picker (the request\'s `height`: loc | parts | cha
         expect(taller(heights(sized, 'parts'))).toBe('backend');
     });
 
-    it('the biggest sibling is 3.5 units and a child with no reading keeps its complexity height', () => {
+    it('the biggest sibling is 3.5 units and a child with no reading stands at the scale floor (0.4), not the complexity height', () => {
         const loc = heights(sized, 'loc');
         expect(loc.web).toBeCloseTo(0.4 + 3.1, 6);
-        expect(loc.backend).toBe(heightOf('system', undefined));   // no `lines` badge on the backend: the fallback
+        expect(loc.backend).toBe(0.4);   // no `lines` badge on the backend
         const changes = heights(sized, 'changes');
         expect(changes.backend).toBeCloseTo(0.4 + 3.1, 6);
-        expect(changes.web).toBe(heightOf('system', undefined));   // no churn on the web files
+        expect(changes.web).toBe(0.4);   // no churn on the web files
     });
 
     it('no height in the request leaves the complexity heights, and the choice is part of the key', () => {

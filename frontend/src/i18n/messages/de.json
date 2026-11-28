@@ -40870,6 +40870,8 @@
           "keepAskBody": "Nichts läuft, bis du die Schaltfläche drückst.",
           "keepSaved": "Gespeichert",
           "keepFailed": "Diese Auswahl konnte nicht gespeichert werden.",
+          "keepReadFailed": "Die aktuelle Auswahl konnte nicht gelesen werden; die Standardeinstellung wird angezeigt.",
+          "keepNoRepository": "Kein Git-Repository gefunden — „Nach jedem Commit“ kann hier nicht laufen.",
           "keepLoading": "Auswahl wird gelesen…",
           "pastTitle": "Frühere Prüfungen",
           "pastScore": "Wartbarkeit {score} · {missing} fehlen",

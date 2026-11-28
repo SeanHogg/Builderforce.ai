@@ -14,7 +14,7 @@
 
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { resolveBuilderForceAgentsDir } from "../builderforce/project-context.js";
+import { MEMORY_DIR, readProjectFile, resolveBuilderForceAgentsDir } from "../builderforce/project-context.js";
 import type { MambaStateSnapshot } from "../builderforce/types.js";
 import { builderforceAuthHeaders, builderforceRegistryBase } from "../infra/builderforce-http.js";
 import { readSharedEnvVar } from "../infra/env-file.js";
@@ -116,9 +116,8 @@ export function mambaStateToContextLine(state: MambaStateSnapshot): string {
  * Returns null when no state file exists yet.
  */
 export async function loadMambaState(projectRoot: string): Promise<MambaStateSnapshot | null> {
-  const filePath = path.join(resolveBuilderForceAgentsDir(projectRoot).memoryDir, MAMBA_STATE_FILE);
   try {
-    const raw = await fs.readFile(filePath, "utf-8");
+    const raw = await readProjectFile(projectRoot, MEMORY_DIR, MAMBA_STATE_FILE);
     const snap = JSON.parse(raw) as MambaStateSnapshot;
     if (!snap.data || !snap.dim || !snap.step) {
       log.warn("mamba-state.json is malformed, ignoring");

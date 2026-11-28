@@ -22,7 +22,7 @@ describe('runActionOf: the label for each state', () => {
 describe('reviewRequestOf', () => {
     it('names the root, or the host\'s one target, or its picker; force and history only when chosen', () => {
         expect(reviewRequestOf('a')).toEqual({ rootId: 'a' });
-        expect(reviewRequestOf(null, { target: 't' })).toEqual({ target: 't' });
+        expect(reviewRequestOf(null, { targets: [{ id: 't' }] })).toEqual({ target: 't' });
         expect(reviewRequestOf(null)).toEqual({ pick: true });
         expect(reviewRequestOf('a', { force: true, history: false })).toEqual({ rootId: 'a', force: true, history: false });
     });

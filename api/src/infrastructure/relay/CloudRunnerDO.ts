@@ -258,6 +258,14 @@ export class CloudRunnerDO implements DurableObject {
           await this.state.storage.setAlarm(Date.now() + prepared.delayMs);
           return;
         }
+        if ('refused' in prepared) {
+          const { code, error } = prepared.refused;
+          await this.runtimeService.update(cursor.executionId, {
+            status: ExecutionStatus.FAILED, errorMessage: `${code}: ${error}`,
+          });
+          await this.cleanup(cursor.executionId);
+          return;
+        }
         cursor.sandboxOpenWait = undefined;
         cursor.sandbox = prepared.kind;
         // Stamped on the row too, so run history and diagnostics can say whether this run

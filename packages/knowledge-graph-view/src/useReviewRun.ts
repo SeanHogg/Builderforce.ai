@@ -71,7 +71,7 @@ export interface ReviewRun {
 
 export function useReviewRun(
     source: KnowledgeGraphSource,
-    onDone: (rootId: string, report: ReviewReport) => void,
+    onDone: (rootId: string, report: ReviewReport, startedAt: number) => void,
 ): ReviewRun {
     const [state, setState] = useState<ReviewState>({ status: 'idle' });
     const pending = useRef<((ok: boolean) => void) | null>(null);
@@ -98,7 +98,8 @@ export function useReviewRun(
         lastReq.current = req;
         planRoot.current = undefined;
         lastPhase.current = undefined;
-        setState({ status: 'planning' });
+        const startedAt = Date.now();
+        setState({ status: 'planning', ...(req.force ? { force: true } : {}) });
         const live = () => running.current === ctl;
         const force = req.force === true;
         // The plan state, carrying whether it ignores the manifest (so the panel keeps "Everything again" chosen).
@@ -115,7 +116,7 @@ export function useReviewRun(
                 if (opts.autoConfirm) {
                     // Resume: the person chose already; no confirm state is ever shown.
                     autoAnswered = true;
-                    setState({ status: 'running' });
+                    setState({ status: 'running', ...(force ? { force } : {}) });
                     resolve(true);
                     return;
                 }
@@ -133,10 +134,10 @@ export function useReviewRun(
                         if (!autoAnswered && !opts.autoConfirm) setState(confirming(ev.plan, ev.estimate));
                     } else if (ev.type === 'progress') {
                         lastPhase.current = ev.progress.phase;
-                        setState((cur) => (cur.status === 'stopping' ? { ...cur, progress: ev.progress } : cur.status === 'planning' && ev.progress.phase === 'plan' ? { status: 'planning', progress: ev.progress } : { status: 'running', progress: ev.progress }));
+                        setState((cur) => (cur.status === 'stopping' ? { ...cur, progress: ev.progress } : cur.status === 'planning' && ev.progress.phase === 'plan' ? { status: 'planning', progress: ev.progress, ...(force ? { force } : {}) } : { status: 'running', progress: ev.progress, ...(force ? { force } : {}) }));
                     } else if (ev.type === 'done') {
                         setState(ev.report.aborted ? { status: 'aborted' } : { status: 'done', rootId: ev.rootId, report: ev.report, ...(ev.skipped?.length ? { skipped: ev.skipped } : {}) });
-                        onDoneRef.current(ev.rootId, ev.report);
+                        onDoneRef.current(ev.rootId, ev.report, startedAt);
                     } else {
                         setState({ status: 'cancelled' });
                     }
@@ -160,7 +161,7 @@ export function useReviewRun(
     }, [source]);
 
     const answer = useCallback((ok: boolean) => {
-        if (ok) setState({ status: 'running' });
+        if (ok) setState((cur) => ({ status: 'running', ...(cur.status === 'confirm' && cur.force ? { force: true } : {}) }));
         settle(ok);
     }, []);
 
@@ -196,3 +197,7 @@ export function useReviewRun(
 
     return { state, available: !!source.review, start, answer, rereviewAll, stop, forceStop, dismiss, get lastPhase() { return lastPhase.current; }, get rootId() { return planRoot.current ?? lastReq.current.rootId; }, get judgeFiles() { return judgeFiles.current; } };
 }
+
+/** A review is in hand (counting, waiting for the answer, running or stopping): the ONE reading of "a review is active" the chip, the button, the cards and the welcome card share. */
+export const isReviewActive = (status: ReviewState['status']): boolean =>
+    status === 'planning' || status === 'confirm' || status === 'running' || status === 'stopping';

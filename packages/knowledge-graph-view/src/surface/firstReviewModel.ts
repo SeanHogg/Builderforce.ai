@@ -5,7 +5,7 @@
  */
 
 import type { ReviewPhase } from '@seanhogg/builderforce-memory/knowledge';
-import type { ReviewState } from '../useReviewRun';
+import { isReviewActive, type ReviewState } from '../useReviewRun';
 
 export interface FirstReviewInput {
     /** The host can review at all. */
@@ -21,11 +21,9 @@ export interface FirstReviewInput {
     dismissed: boolean;
 }
 
-const RUNNING = new Set<ReviewState['status']>(['planning', 'confirm', 'running', 'stopping']);
-
 export function firstReviewShown({ available, hasGraph, loadStatus, lastReviewedAt, review, dismissed }: FirstReviewInput): boolean {
     if (!available || lastReviewedAt) return false;
-    if (RUNNING.has(review)) return !hasGraph;
+    if (isReviewActive(review)) return !hasGraph;
     if (dismissed || hasGraph) return false;
     return loadStatus === 'empty' || loadStatus === 'not-here';
 }

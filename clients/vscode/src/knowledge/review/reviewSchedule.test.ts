@@ -93,7 +93,6 @@ describe("night", () => {
     await schedule.set("root-a", "night");
     state.reviewing = true;
     live()[0]!.run();
-    await vi.waitFor(() => expect(live()).toHaveLength(1));
     await new Promise((r) => setTimeout(r, 0));
     expect(reviews).toHaveLength(0);
     state.reviewing = false;

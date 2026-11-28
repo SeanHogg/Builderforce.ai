@@ -5,6 +5,9 @@ import { describe, it, expect } from "vitest";
 import {
   initializeBuilderForceAgentsProject,
   isBuilderForceAgentsProject,
+  LEGACY_PROJECT_DIR,
+  projectDirPath,
+  readProjectFile,
   resolveBuilderForceAgentsDir,
 } from "./project-context.js";
 
@@ -31,6 +34,21 @@ describe("project-context initialisation", () => {
 
       const governance = await fs.readFile(dir.governancePath, "utf-8");
       expect(governance).toContain("# Governance Rules");
+    } finally {
+      await fs.rm(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("regression: a file missing under .builderforce is read from legacy .builderForceAgents and copied forward", async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "cc-test-"));
+    try {
+      await fs.mkdir(path.join(tmp, LEGACY_PROJECT_DIR), { recursive: true });
+      await fs.writeFile(path.join(tmp, LEGACY_PROJECT_DIR, "routing-rules.json"), "[1]", "utf-8");
+
+      expect(await readProjectFile(tmp, "routing-rules.json")).toBe("[1]");
+      // Copied forward: the current-dir file now exists even without the legacy one.
+      expect(await fs.readFile(projectDirPath(tmp, "routing-rules.json"), "utf-8")).toBe("[1]");
+      await expect(readProjectFile(tmp, "absent.json")).rejects.toMatchObject({ code: "ENOENT" });
     } finally {
       await fs.rm(tmp, { recursive: true, force: true });
     }

@@ -312,5 +312,5 @@ runWorkspaceConformance(
       },
     };
   },
-  { search: false, absolutePaths: "repoRooted" },
+  { search: false, absolutePaths: "host" },
 );

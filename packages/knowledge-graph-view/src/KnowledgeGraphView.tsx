@@ -3,7 +3,7 @@
  *
  * A composition root: it holds the graph's state and the surface's state, and lays out the
  * parts, each its own module. Header (`surface/SurfaceHeader.tsx`: Out, the spine, search, the review
- * status and the Panels button); left, the lines and their stations; centre, the scene with its
+ * status and the review button); left, the lines and their stations; centre, the scene with its
  * toolbar (`surface/SceneOverlay.tsx`: views, 3D | Flat, questions, the compare bar) and the
  * journey row below; right, the Answer column (`surface/Drawer.tsx`: Act, then Coverage, Patterns, API,
  * Simulate, Fix, Review... as tabs), always there. The columns and the pane switch are
@@ -126,7 +126,7 @@ function KnowledgeGraphSurface({
     const kg = useKnowledgeGraph(timing.source, {
         ...(initialLens ? { initialLens } : {}), ...(initialFocus ? { initialFocus } : {}), ...(lensSubset ? { lenses: lensSubset } : {}),
     });
-    tracked.rootRef.current = kg.rootId;
+    useEffect(() => { tracked.rootRef.current = kg.rootId; }, [tracked.rootRef, kg.rootId]);
     useFirstPaint(timing.timeline, kg.status, kg.stale, !!source.snapshot);
     const hostTrace = useHostLoadTrace(source, loadRunning(kg.status, kg.stale, kg.refreshFailed));
     const rootRef = useRef<HTMLElement>(null);
@@ -290,7 +290,7 @@ function KnowledgeGraphSurface({
                 panes={panes} headerTools={headerTools} diagnostics={copyDiagnostics}
                 spine={<Spine labels={labels} items={chrome.spineItems} roots={{ scopes: kg.scopes, rootId: kg.rootId, onRoot: kg.selectRoot }} onPick={chrome.onSpinePick} />}
                 askName={chrome.askName}
-                onSearch={(q) => void kg.search(q)} onSelect={select} onMatches={pinpointed} onClear={unpin} onCompose={onCompose}
+                onSearch={(q) => void kg.search(q)} onSelect={select} onMatches={pinpointed} onClear={unpin} onCompose={onCompose} targets={targets}
             />
             {noHits !== null && <p role="status" style={{ ...muted, margin: 0, padding: '4px 12px' }}>{fillTemplate(labels.searchNoHits, { query: noHits })}</p>}
             <ViewColumns
@@ -299,7 +299,7 @@ function KnowledgeGraphSurface({
                     <AnswerColumn
                         column={column} kg={kg} source={source} labels={labels} graph={graph} env={surfaceEnv} surface={surface} drawer={drawer} act={act} mode={mode} lens={lens} cameras={cameras.map((c) => c.id)}
                         scopeName={chrome.scopeName} pathTitle={chrome.pathTitle} rootTitle={titleOf(graph.scope.rootId)} diagnostics={diagnostics} sync={sync} sourcesTick={kg.sourcesTick} history={history}
-                        reviewsPanel={reviewsPanel} lastReviewedAt={lastReviewedAt} revision={keepsBaseline ? compare.revision : undefined} evidence={evidenceFor} evidenceOf={evidenceOf}
+                        reviewsPanel={reviewsPanel} targets={targets} lastReviewedAt={lastReviewedAt} revision={keepsBaseline ? compare.revision : undefined} evidence={evidenceFor} evidenceOf={evidenceOf}
                         onOpenSource={onOpenSource} onCompose={onCompose} onCamera={setMode} onShow={show} onPickQuestion={pickQuestion} onPickLens={pickLens}
                     />
                 )}

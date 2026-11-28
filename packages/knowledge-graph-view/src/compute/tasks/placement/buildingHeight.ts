@@ -2,7 +2,7 @@
  * What a building's height stands for on the Map / 3D level scene (the design's `HEIGHTS`): its size in lines of code,
  * how many parts it holds (itself, every component / station / file below it, and the symbols in those files), or how
  * often it changed (the files' `churn` badge, summed). A child's value is scaled to the level's biggest sibling
- * (`scaledHeight`); a child with no reading (0 or no badge) keeps its complexity height (`heightOf`). Pure; worker-safe:
+ * (`scaledHeight`); a child with no reading (0 or no badge) stands at `HEIGHT_MIN`, the floor of the same scale (the complexity height, `heightOf`, applies only with no picker). Pure; worker-safe:
  * the placement computes it from the graph and the level it already holds, never on the main thread.
  */
 

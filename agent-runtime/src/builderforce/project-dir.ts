@@ -34,8 +34,46 @@ export type BuilderForceAgentsDirectory = {
   personasDir: string;
 };
 
+/** The pre-consolidation project dir. Read-only fallback (and ignore-list entry); never written. */
+export const LEGACY_PROJECT_DIR = ".builderForceAgents";
+
+/** Write path of a file under the ONE project dir (`.builderforce`). */
+export function projectDirPath(projectRoot: string, ...segments: string[]): string {
+  return path.join(projectRoot, BUILDERFORCE_AGENTS_DIR, ...segments);
+}
+
 /**
- * Resolve the .builderForceAgents directory for a project
+ * Read a file from the project dir. When it is missing under `.builderforce` but present under the
+ * legacy `.builderForceAgents`, it is read from there and copied forward once (best effort), so the
+ * next read — and every write — lives in `.builderforce`. Rejects with the ENOENT when neither exists.
+ */
+export async function readProjectFile(projectRoot: string, ...segments: string[]): Promise<string> {
+  const current = projectDirPath(projectRoot, ...segments);
+  try {
+    return await fs.readFile(current, "utf-8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw err;
+    }
+    const legacy = path.join(projectRoot, LEGACY_PROJECT_DIR, ...segments);
+    let content: string;
+    try {
+      content = await fs.readFile(legacy, "utf-8");
+    } catch {
+      throw err;
+    }
+    try {
+      await fs.mkdir(path.dirname(current), { recursive: true });
+      await fs.copyFile(legacy, current, fs.constants.COPYFILE_EXCL);
+    } catch {
+      // Copy-forward is an optimisation; the legacy read already succeeded.
+    }
+    return content;
+  }
+}
+
+/**
+ * Resolve the .builderforce directory for a project
  */
 export function resolveBuilderForceAgentsDir(projectRoot: string): BuilderForceAgentsDirectory {
   const root = path.join(projectRoot, BUILDERFORCE_AGENTS_DIR);

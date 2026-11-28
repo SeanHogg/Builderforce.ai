@@ -51,6 +51,7 @@ export function FirstReviewCard({ labels, name, files, running, frac, phase, has
     useEffect(() => { card.current?.focus(); }, [running]);
     const pct = frac === undefined ? 0 : Math.round(Math.min(1, frac) * 100);
     const keep = schedule?.state.status === 'ready' ? schedule.state.keep : undefined;
+    const noRepository = schedule?.state.status === 'ready' && schedule.state.noRepository;
     return (
         <section
             data-testid="kg-first-review"
@@ -111,7 +112,7 @@ export function FirstReviewCard({ labels, name, files, running, frac, phase, has
                                         value={keep ?? 'ask'} disabled={keep === undefined} onChange={(e) => schedule.choose(e.target.value as ReviewKeep)}
                                         style={{ minHeight: 24, maxWidth: '100%', border: `1px solid ${cssVar('border')}`, borderRadius: 6, background: cssVar('bg'), color: cssVar('text'), font: 'inherit' }}
                                     >
-                                        {KEEPS.map((k) => <option key={k} value={k}>{t[KEEP_KEY[k]]}</option>)}
+                                        {KEEPS.map((k) => <option key={k} value={k} disabled={k === 'commit' && noRepository}>{t[KEEP_KEY[k]]}</option>)}
                                     </select>
                                 </label>
                             )}

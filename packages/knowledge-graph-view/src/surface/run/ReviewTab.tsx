@@ -2,7 +2,7 @@
 
 import type { KnowledgeGraphLabels } from '../../labels';
 import type { StoredReviewRun } from '../../types';
-import type { ReviewRun } from '../../useReviewRun';
+import { isReviewActive, type ReviewRun } from '../../useReviewRun';
 import type { PaceRun } from './runPace';
 import { ReviewCards, type ReviewCardsProps } from './ReviewCards';
 import { ReviewDone } from './ReviewDone';
@@ -34,7 +34,7 @@ export interface ReviewTabProps {
 export function ReviewTab({ cards, ...props }: ReviewTabProps) {
     const body = <ReviewState {...props} />;
     const status = props.review.state.status;
-    const resting = !props.hostRunning && (status === 'idle' || status === 'cancelled' || status === 'aborted' || status === 'done' || status === 'error');
+    const resting = !props.hostRunning && !isReviewActive(status);
     return cards && resting ? <>{body}<ReviewCards {...cards} /></> : body;
 }
 

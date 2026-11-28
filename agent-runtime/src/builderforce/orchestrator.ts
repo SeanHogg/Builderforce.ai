@@ -8,7 +8,7 @@ import path from "node:path";
 import type { SpawnSubagentContext } from "../agents/subagent-spawn.js";
 import { logDebug } from "../logger.js";
 import { findAgentRole } from "./agent-roles.js";
-import { PRD_FILE } from "./project-dir.js";
+import { PRD_FILE, projectDirPath, readProjectFile } from "./project-dir.js";
 import { isPrdTask, readPrdWip, writePrdWip } from "./prd-wip.js";
 import { applyTransform, etlContext, evalPredicate } from "./node-eval.js";
 import type {
@@ -181,9 +181,9 @@ export class AgentOrchestrator {
    * User-defined rules are prepended (higher effective priority) over the built-in defaults.
    */
   private async loadRoutingRules(projectRoot: string): Promise<void> {
-    const filePath = path.join(projectRoot, ".builderForceAgents", "routing-rules.json");
+    const filePath = projectDirPath(projectRoot, "routing-rules.json");
     try {
-      const raw = await fs.readFile(filePath, "utf-8");
+      const raw = await readProjectFile(projectRoot, "routing-rules.json");
       const parsed = parseRoutingRules(JSON.parse(raw));
       if (parsed.length > 0) {
         // User rules come first (higher priority); then defaults as fallback
@@ -650,7 +650,7 @@ export class AgentOrchestrator {
         try {
           await this.relayService.fetchRemoteContext(targetAgentNodeId);
           const remoteCtxDir = this.projectRoot
-            ? path.join(this.projectRoot, ".builderForceAgents", "remote-context", targetAgentNodeId)
+            ? projectDirPath(this.projectRoot, "remote-context", targetAgentNodeId)
             : null;
           if (remoteCtxDir) {
             const ctxFiles = await fs.readdir(remoteCtxDir, { recursive: true }).catch(() => []);

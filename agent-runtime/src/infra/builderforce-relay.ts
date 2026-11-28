@@ -29,6 +29,7 @@ import { type OnPremRunSinks } from "../run/onPremAdapter.js";
 import { evaluateRunWork, recordWorkSnapshot, type RunOutcomeRow } from "@builderforce/agent-run";
 import { asksForChange } from "@builderforce/agent-stall";
 import { loadProjectContext, updateProjectContextFields } from "../builderforce/project-context.js";
+import { projectDirPath } from "../builderforce/project-dir.js";
 import type { IRelayService } from "../builderforce/relay-service.js";
 import { GatewayClient, type GatewayClientOptions } from "../gateway/client.js";
 import type { EventFrame } from "../gateway/protocol/index.js";
@@ -858,12 +859,7 @@ export class BuilderforceRelayService implements IRelayService {
       return;
     }
 
-    const targetDir = path.join(
-      this.opts.workspaceDir,
-      ".builderForceAgents",
-      "remote-context",
-      remoteAgentNodeId,
-    );
+    const targetDir = projectDirPath(this.opts.workspaceDir, "remote-context", remoteAgentNodeId);
 
     for (const file of bundle.files) {
       if (typeof file.path !== "string" || typeof file.content !== "string") {

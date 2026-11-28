@@ -9,13 +9,14 @@ import type { KnowledgeGraphLabels } from '../labels';
 import type { LensDef } from '../lenses';
 import { InsightsPanel } from '../insights/InsightsPanel';
 import { LensPanel } from '../LensPanel';
-import type { ComposeFn, EvidenceSide, FindingEvidence, KnowledgeGraphSource, LensId, SourceLocation, ViewMode } from '../types';
+import type { ComposeFn, EvidenceSide, FindingEvidence, KnowledgeGraphSource, LensId, ReviewTarget, SourceLocation, ViewMode } from '../types';
 import type { KnowledgeGraphState } from '../useKnowledgeGraph';
 import { ActPanel } from './ActPanel';
 import { AnswerAsOf } from './AnswerAsOf';
 import { Drawer, type AnswerColumn as ColumnPlace } from './Drawer';
 import type { PanelProps, SurfaceEnv } from './registry';
 import { reviewRequestOf } from './reviewRunAction';
+import { isReviewActive } from '../useReviewRun';
 import type { ReviewsPanel } from './run/useReviewsPanel';
 import type { ActFindings } from './useActFindings';
 import { useChangedSinceReview } from './useChangedSinceReview';
@@ -45,6 +46,7 @@ export interface AnswerColumnProps {
     sourcesTick: number;
     history: PanelProps['history'];
     reviewsPanel: ReviewsPanel;
+    targets: readonly ReviewTarget[];
     lastReviewedAt: string | undefined;
     revision: PanelProps['revision'];
     /** Both sides' evidence (the lens panel's Compare) and the one on show (the cards). */
@@ -62,14 +64,14 @@ export function AnswerColumn(p: AnswerColumnProps) {
     const { kg, source, labels, graph, surface, act, mode, lens, reviewsPanel } = p;
     const changed = useChangedSinceReview(kg.rootId);
     const reviewStatus = kg.review.state.status;
-    const busy = reviewStatus === 'planning' || reviewStatus === 'confirm' || reviewStatus === 'running' || reviewStatus === 'stopping';
+    const busy = isReviewActive(reviewStatus);
     const live = reviewsPanel.runRead.live;
     const running = busy || (!!live && live.endedAt === undefined);
     // Exclude from review (PRD 41 A9): the host writes the ignore file, then the normal plan, estimate, confirm review starts.
     const copyFix = source.folders && kg.rootId
-        ? { exclude: (copy: string) => source.folders!.exclude(kg.rootId!, copy), rereview: () => kg.review.start({ rootId: kg.rootId! }), busy: reviewStatus === 'planning' || reviewStatus === 'confirm' || reviewStatus === 'running' }
+        ? { exclude: (copy: string) => source.folders!.exclude(kg.rootId!, copy), rereview: () => kg.review.start({ rootId: kg.rootId! }), busy }
         : undefined;
-    const onUpdate = kg.review.available && kg.rootId ? () => kg.review.start(reviewRequestOf(kg.rootId), { autoConfirm: true }) : undefined;
+    const onUpdate = kg.review.available && kg.rootId ? () => kg.review.start(reviewRequestOf(kg.rootId, { targets: p.targets }), { autoConfirm: true }) : undefined;
     return (
         <Drawer
             drawer={p.drawer} column={p.column} graph={graph} env={p.env} labels={labels} surface={surface} source={source} rootId={kg.rootId ?? undefined}

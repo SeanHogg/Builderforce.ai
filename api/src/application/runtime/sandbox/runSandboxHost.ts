@@ -26,7 +26,8 @@ export type RunSandboxKind = 'container' | 'actions';
 /** The prep tick's answer: the sandbox the run has (or none), or a wait the cursor must carry to the next tick. */
 export type SandboxPrepared =
   | { kind: RunSandboxKind | undefined }
-  | { wait: SandboxOpenWait; delayMs: number };
+  | { wait: SandboxOpenWait; delayMs: number }
+  | { refused: { code: string; error: string } };
 
 /** What the host needs to know about the run. */
 export interface SandboxRun {
@@ -84,6 +85,11 @@ export class RunSandboxHost {
     }
     // The container pool is full (shared with live previews): wait for an instance on later ticks instead of
     // giving the run up its shell. Any other failure falls through to the no-shell path, as before.
+    if (opened.code === 'repo_too_large' || opened.code === 'workspace_inside_checkout') {
+      const error = opened.error ?? 'The sandbox refused to clone this repository.';
+      await note(error, { opened: false, reason: opened.code });
+      return { refused: { code: opened.code, error } };
+    }
     const step = opened.capacity ? nextCapacityWait(waiting, now) : undefined;
     if (step && !step.exhausted) {
       await note(

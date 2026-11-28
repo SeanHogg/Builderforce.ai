@@ -5,7 +5,7 @@
  */
 
 import type { KnowledgeGraphLabels } from '../labels';
-import type { ReviewRequest } from '../types';
+import type { ReviewRequest, ReviewTarget } from '../types';
 
 export type RunActionKind = 'first' | 'update' | 'again' | 'stop';
 
@@ -37,10 +37,15 @@ export function runActionOf({ labels, busy, reviewed, changed }: RunActionInput)
     return { kind: 'again', label: r.runAgain, title: r.runAgainTip, primary: false, force: true };
 }
 
-/** The review a press starts: of the open root (or the host's one place to review, or its picker, when there is none), reading everything only when asked; `history` is sent only when a choice was made (the host's default reads the 90-day history). */
-export function reviewRequestOf(rootId: string | null | undefined, opts: { force?: boolean; history?: boolean; target?: string } = {}): ReviewRequest {
+/**
+ * The ONE builder of the review a press starts (the chip, the Run button, the Answer's update link and the welcome card all use it): of the open root; with none
+ * open, of the host's ONE place to review when it offers exactly one (targets), else its picker. Reads everything only when asked; history is sent only when a
+ * choice was made (the host's default reads the 90-day history).
+ */
+export function reviewRequestOf(rootId: string | null | undefined, opts: { force?: boolean; history?: boolean; targets?: readonly Pick<ReviewTarget, 'id'>[] } = {}): ReviewRequest {
+    const only = opts.targets?.length === 1 ? opts.targets[0]!.id : undefined;
     return {
-        ...(rootId ? { rootId } : opts.target ? { target: opts.target } : { pick: true }),
+        ...(rootId ? { rootId } : only ? { target: only } : { pick: true }),
         ...(opts.force ? { force: true } : {}),
         ...(opts.history !== undefined ? { history: opts.history } : {}),
     };

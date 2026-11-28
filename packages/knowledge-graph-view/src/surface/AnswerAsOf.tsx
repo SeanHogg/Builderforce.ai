@@ -6,7 +6,7 @@
 import { fillTemplate, type KnowledgeGraphLabels } from '../labels';
 import { cssVar } from '../scene/themeColors';
 import { counted } from './plural';
-import { clockTime } from './syncPill';
+import { sinceText } from './syncPill';
 import { TYPE } from './ui/type';
 
 export interface AnswerAsOfProps {
@@ -24,7 +24,7 @@ export interface AnswerAsOfProps {
 export function AnswerAsOf({ labels, lastReviewedAt, changed, running, onUpdate }: AnswerAsOfProps) {
     const r = labels.surface.run.review;
     if (!lastReviewedAt) return null;
-    const time = clockTime(lastReviewedAt);
+    const time = sinceText(lastReviewedAt);
     if (!running && changed === 0) return null;
     return (
         <p data-testid="kg-asof" role="status" style={{ ...TYPE.bodyMuted, margin: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 8px', minWidth: 0 }}>

@@ -297,8 +297,8 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
     }, [source, sourcesRoot]);
 
     // A finished review is a new "after", and its previous review the host's new "before".
-    const onReviewDone = useCallback((doneRoot: string) => {
-        clearChanged(doneRoot); // nothing has changed since this review
+    const onReviewDone = useCallback((doneRoot: string, _report: unknown, startedAt: number) => {
+        clearChanged(doneRoot, startedAt); // nothing has changed since this review began (a file saved while it ran stays)
         searchSeq.current += 1;
         growSeq.current += 1;
         growing.current = null;

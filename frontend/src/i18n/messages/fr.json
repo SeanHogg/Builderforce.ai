@@ -40870,6 +40870,8 @@
           "keepAskBody": "Rien ne se lance avant que vous appuyiez sur le bouton.",
           "keepSaved": "Enregistré",
           "keepFailed": "Impossible d’enregistrer ce choix.",
+          "keepReadFailed": "Impossible de lire le choix actuel ; le choix par défaut est affiché.",
+          "keepNoRepository": "Aucun dépôt git trouvé — « Après chaque commit » ne peut pas s’exécuter ici.",
           "keepLoading": "Lecture du choix…",
           "pastTitle": "Revues précédentes",
           "pastScore": "maintenabilité {score} · {missing} manquants",

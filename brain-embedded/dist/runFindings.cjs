@@ -134,28 +134,7 @@ function analysisOverrun(view) {
   }, evidence)];
 }
 
-// ../packages/agent-tools/src/modelRoles.ts
-var MODEL_ROLES = ["plan", "code", "review", "verify", "explore", "chat", "utility"];
-var MODEL_ROLE_DESCRIPTIONS = {
-  plan: "Deciding \u2014 choosing an approach, breaking work down, sequencing it. Produces a decision, not code.",
-  code: "Writing or editing code or files. Only when the child must CHANGE something; reading and reporting is never code.",
-  review: "Judging \u2014 auditing, comparing, aligning or reconciling one thing against another (tickets vs roadmap, a diff vs its spec, a plan vs the code) and saying what is wrong or missing.",
-  verify: "Mechanical checks \u2014 building, compiling, running tests and reading their output.",
-  explore: "Locating and summarising \u2014 finding where something lives, bulk-reading pages or files and reporting what is there, without judging it.",
-  chat: "A conversational answer with no task-shaped work behind it.",
-  utility: "Small, mechanical, low-stakes work \u2014 formatting, extraction, a lookup."
-};
-var MISSING_ROLE_ERROR = `role is required \u2014 say what kind of work the child does so it is routed to a model suited to it: ${MODEL_ROLES.join(" | ")}. Auditing, comparing or aligning is review; locating or bulk-reading and summarising is explore; deciding is plan; code is only for a child that must change files.`;
-var ROLE_SET = new Set(MODEL_ROLES);
-function isModelRole(value) {
-  return typeof value === "string" && ROLE_SET.has(value);
-}
-function requiredDelegationRole(raw) {
-  const role = typeof raw === "string" ? raw.trim().toLowerCase() : raw;
-  return isModelRole(role) ? role : null;
-}
-
-// ../packages/agent-tools/src/callShape.ts
+// ../packages/code/src/parse/callShape.ts
 function callPathOf(args) {
   if (!args || typeof args !== "object" || Array.isArray(args)) return null;
   const a = args;
@@ -208,7 +187,7 @@ function changedPathsOf(args) {
   return [...new Set(callChangesOf(args).map((c) => c.path))];
 }
 
-// ../packages/agent-tools/src/edit-match.ts
+// ../packages/code/src/edit/edit-match.ts
 var toLF = (s) => s.replace(/\r\n/g, "\n");
 var countNewlines = (s) => s.split("\n").length - 1;
 function dominantEol(content) {
@@ -379,7 +358,7 @@ function matchEdit(content, oldString, newString, replaceAll, eol) {
   return decide("whitespace", whitespaceSplices(content, repaired, newRepaired, replaceAll, writeEol));
 }
 
-// ../packages/agent-tools/src/edit.ts
+// ../packages/code/src/edit/edit.ts
 var BOM_CHAR_CODE = 65279;
 var MIN_CONTAINS_NEEDLE = 8;
 var EXCERPT_RADIUS = 3;
@@ -528,7 +507,7 @@ async function applyBatchEdits(plan, io) {
   return { ok: true, files: outcomes.map(({ content: _c, ...rest }) => rest) };
 }
 
-// ../packages/agent-tools/src/editBalance.ts
+// ../packages/code/src/edit/editBalance.ts
 var LEXED_EXTENSIONS = /* @__PURE__ */ new Set([
   "js",
   "jsx",
@@ -786,6 +765,344 @@ function describeBracketDelta(d, style = "name") {
   return ["curly", "paren", "square"].filter((k) => d[k] !== 0).map((k) => `${style === "glyph" ? glyph[k] : k} ${d[k] > 0 ? "+" : ""}${d[k]}`).join(style === "glyph" ? ", " : " \xB7 ");
 }
 
+// src/runFindings/detectors/bracketBreak.ts
+function bracketBreak(view) {
+  const out = [];
+  for (const c of view.calls) {
+    if (!c.write) continue;
+    for (const r of editedFilesOf(c.name, c.args)) {
+      if (r.before === void 0 || r.after === void 0) continue;
+      const delta = bracketDelta(r.before, r.after, r.path);
+      if (!changesBalance(delta)) continue;
+      out.push(finding(
+        "bracket_break",
+        "error",
+        { path: r.path, delta: describeBracketDelta(delta) },
+        [callEvidence(c, r.path, r.after)]
+      ));
+    }
+  }
+  return out;
+}
+
+// src/runFindings/detectors/editChurn.ts
+function editChurn(view) {
+  return fileLedger(view).filter((f) => f.writes >= RUN_FINDING_POLICY.editChurnWrites).map((f) => finding(
+    "edit_churn",
+    "warn",
+    { path: f.path, writes: f.writes },
+    view.calls.filter((c) => c.paths.includes(f.path)).map((c) => callEvidence(c, f.path))
+  ));
+}
+
+// ../packages/local-first/src/platformRoutes.ts
+var PLATFORM_ROUTE_RULES = Object.freeze([
+  { path: "/api/auth", match: "contains", capability: "authenticate", note: "token exchange and session" },
+  { path: "/api/vscode/tenants/*/token", capability: "authenticate", note: "the editor's tenant token exchange" },
+  { path: "/chat/completions", match: "contains", capability: "gateway-inference", content: true, note: "a gateway completion \u2014 the prompt" },
+  { path: "/api/brain/stream", capability: "gateway-inference", content: true, note: "the Brain's streamed turn \u2014 the prompt" },
+  { path: "/llm/v1/models", capability: "connected-feature", note: "the model catalog" },
+  { path: "/api/llm/models", capability: "connected-feature", note: "the model catalog" },
+  { path: "/api/limbic/block", capability: "connected-feature", content: true, note: "personality block \u2014 once per session; the per-turn affect is appraised on the device" },
+  { path: "/api/limbic", match: "prefix", capability: "connected-feature", content: true, note: "the personality / affect store" },
+  { path: "/api/projects/*/evermind/recall", capability: "connected-feature", content: true, note: "memory recall \u2014 a read that sends the prompt" },
+  { path: "/api/projects/*/evermind", match: "contains", capability: "connected-feature", content: true, note: "a project's Evermind memory" },
+  { path: "/api/evermind", match: "contains", capability: "connected-feature", content: true, note: "Evermind memory" },
+  { path: "/api/sync", match: "prefix", capability: "synchronize", content: true, note: "the local-first sync transport \u2014 the records themselves" },
+  // PRD 36: a signed-in editor BINDS its local chat to a server chat so the chat's
+  // tickets, usage and memory land on it. The bind sends a title and a project — never
+  // the transcript (that is `/messages`, below, and the sync transport above).
+  { path: "/api/brain/chats", capability: "connected-feature", note: "binding a chat to the account \u2014 its title and project only" },
+  { path: "/api/brain/chats/*/messages", content: true, note: "a Brain chat's transcript" },
+  { path: "/api/chats/*/messages", content: true, note: "a chat's transcript" },
+  { path: "/api/brain/upload", content: true, note: "an uploaded file" },
+  { path: "/api/brain/fetch-url", content: true, note: "a page fetched for the Brain \u2014 the URL the person gave" },
+  { path: "/product-report", match: "suffix", content: true, note: "an error report \u2014 what was on screen" },
+  // Sockets that carry the person's content (an upgrade is a GET, so these keep the
+  // read default): live canvas sync, rooms and meetings, an execution's stream, an
+  // agent host's chat. A socket that only says "something changed" is not tagged.
+  { path: "/api/creation-sessions/*/ws", content: true, note: "a canvas session's live sync" },
+  { path: "/api/guest/rooms/*/ws", content: true, note: "a guest room's shared transcript and meeting" },
+  { path: "/api/agile/ceremonies/rooms/*/ws", content: true, note: "a ceremony room's live conversation" },
+  { path: "/api/meetings/rooms/*/ws", content: true, note: "a meeting room's signalling" },
+  { path: "/api/runtime/executions/*/stream", content: true, note: "an execution's live stream \u2014 messages, tool results, file changes" },
+  { path: "/api/agent-hosts/*/ws", content: true, note: "an agent host's chat" },
+  { path: "/api/guest/research", match: "prefix", content: true, note: "a guest canvas's research call \u2014 the query" },
+  { path: "/api/guest/career", match: "prefix", content: true, note: "a guest canvas's career tool \u2014 the r\xE9sum\xE9 / job text" },
+  { path: "/search", match: "suffix", capability: "connected-feature", note: "a search \u2014 a read" },
+  { path: "/api/dashboards/query", capability: "connected-feature", note: "a dashboard query \u2014 a read" },
+  { path: "/api/data-sources/*/query", capability: "connected-feature", note: "a data-source query \u2014 a read" },
+  { path: "/api/vscode/connect", capability: "connected-feature", note: "the editor presence beat" }
+]);
+
+// ../packages/local-first/src/policy.ts
+var LOCAL_FIRST_POLICY = Object.freeze({
+  synchronize: false,
+  gatewayInference: false,
+  connectedFeatures: false,
+  authenticate: false,
+  modelDownloads: false,
+  directProviders: false,
+  externalMcp: false,
+  gitRemotes: false
+});
+
+// ../packages/local-first/src/inferenceMode.ts
+var INFERENCE_MODES = Object.freeze(["hybrid", "local-only", "specific"]);
+
+// ../packages/local-first/src/records.ts
+var CANVAS_ENTITY_TYPES = [
+  "canvas-board",
+  "canvas-object",
+  "canvas-edge",
+  "canvas-timeline",
+  "canvas-media"
+];
+
+// ../packages/local-first/src/payloadHash.ts
+function fnv1a32(text, seed = 2166136261) {
+  let hash = seed >>> 0;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+function hashPayload(payload) {
+  const text = JSON.stringify(payload) ?? "null";
+  return `fnv1a:${fnv1a32(text).toString(16).padStart(8, "0")}`;
+}
+
+// ../packages/local-first/src/recordPayloadMarker.ts
+var NULL_PAYLOAD_HASH = hashPayload(null);
+
+// ../packages/local-first/src/dependencyGraph.ts
+var KNOWN_TYPES = /* @__PURE__ */ new Set([
+  "project",
+  "ticket",
+  "chat",
+  "message",
+  "execution",
+  "step",
+  "approval",
+  "audit-definition",
+  "audit-run",
+  "audit-finding",
+  "change-set",
+  "memory-fact",
+  "attachment-manifest",
+  "policy-snapshot",
+  "remediation",
+  "usage",
+  "run-outcome",
+  "chat-ticket-link",
+  "run-delta",
+  ...CANVAS_ENTITY_TYPES
+]);
+
+// ../packages/local-first/src/domainToolClass.ts
+var LOCAL_DOMAIN_TOOL_NAMES = Object.freeze([
+  "project-create",
+  "project-update",
+  "project-move",
+  "project-archive",
+  "ticket-create",
+  "ticket-update",
+  "ticket-move",
+  "ticket-archive",
+  "ticket-delete",
+  "memory-recall",
+  "local-memory-recall",
+  "audit-finding",
+  "local-audit-finding"
+]);
+var CONNECTED_ONLY_DOMAIN_TOOL_NAMES = Object.freeze([
+  "cloud-execution",
+  "meeting-join",
+  "remote-session-read"
+]);
+var LOCAL = new Set(LOCAL_DOMAIN_TOOL_NAMES);
+var CONNECTED = new Set(CONNECTED_ONLY_DOMAIN_TOOL_NAMES);
+var LOCAL_CLASS = Object.freeze({ mode: "local" });
+var CONNECTED_CLASS = Object.freeze({ mode: "connected-only" });
+var UNKNOWN_CLASS = Object.freeze({ mode: "unknown" });
+
+// ../packages/local-first/src/journalCodec.ts
+var MAGIC_BYTES = 5;
+var JOURNAL_HEADER_BYTES = MAGIC_BYTES + 8;
+var RESET_PREFIX = new TextEncoder().encode('{"reset":true');
+var TABLES = (() => {
+  const tables = new Int32Array(8 * 256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let bit = 0; bit < 8; bit += 1) c = c & 1 ? c >>> 1 ^ 3988292384 : c >>> 1;
+    tables[n] = c;
+  }
+  for (let n = 0; n < 256; n += 1) {
+    let c = tables[n];
+    for (let k = 1; k < 8; k += 1) {
+      c = tables[c & 255] ^ c >>> 8;
+      tables[k * 256 + n] = c;
+    }
+  }
+  return tables;
+})();
+
+// ../packages/local-first/src/journalCompaction.ts
+var DEFAULT_JOURNAL_COMPACTION = Object.freeze({
+  maxFrames: 8192,
+  maxBytes: 64 * 1024 * 1024
+});
+var DEFAULT_COMPACTION_FRAME = Object.freeze({
+  maxBytes: 256 * 1024,
+  maxRows: 500
+});
+var encoder = new TextEncoder();
+
+// ../packages/local-first/src/creationDestination.ts
+var LOCAL_CREATE_PATHS = Object.freeze([
+  Object.freeze({
+    id: "localWork.createProject",
+    module: "localWork.ts",
+    entry: "createLocalWork(store).createProject",
+    writes: Object.freeze(["project"])
+  }),
+  Object.freeze({
+    id: "localWork.createTicket",
+    module: "localWork.ts",
+    entry: "createLocalWork(store).createTicket",
+    writes: Object.freeze(["ticket"])
+  }),
+  Object.freeze({
+    id: "transactionalRecord.commit",
+    module: "transactionalRecord.ts",
+    entry: "createTransactionalRecordStore(options).commit",
+    writes: Object.freeze(["project", "ticket", "chat", "audit-run", "execution"])
+  }),
+  Object.freeze({
+    id: "hostChatRecord.ensureChat",
+    module: "hostChatRecord.ts",
+    entry: "createHostChatLog(store).appendTurn/appendRun/appendStep/appendApproval",
+    writes: Object.freeze(["chat"])
+  }),
+  Object.freeze({
+    id: "hostChatRecord.appendRun",
+    module: "hostChatRecord.ts",
+    entry: "createHostChatLog(store).appendRun",
+    writes: Object.freeze(["execution"])
+  }),
+  Object.freeze({
+    id: "localAudit.createLocalAuditFinding",
+    module: "localAudit.ts",
+    entry: "createLocalAuditFinding(store, input)",
+    writes: Object.freeze(["audit-finding"])
+  }),
+  Object.freeze({
+    id: "factProvenance.remember",
+    module: "factProvenance.ts",
+    entry: "createFactStore(store).remember",
+    writes: Object.freeze(["memory-fact"])
+  })
+]);
+
+// ../packages/local-first/src/holdLimits.ts
+var SYNC_EVENT_RETENTION_DAYS = 90;
+var DAY_MS = 24 * 60 * 60 * 1e3;
+var HOLD_MAX_AGE_MS = 7 * DAY_MS;
+var DEPENDENCY_PENDING_MAX_AGE_MS = SYNC_EVENT_RETENTION_DAYS * DAY_MS;
+var HOLD_BACKOFF_CAP_MS = 60 * 60 * 1e3;
+
+// ../packages/local-first/src/tombstone.ts
+var RESNAPSHOT = Object.freeze({ action: "resnapshot" });
+
+// ../packages/local-first/src/syncLease.ts
+var DEFAULT_COORDINATOR_WORK_TIMEOUT_MS = 5 * 6e4;
+
+// ../packages/local-first/src/redaction.ts
+var INDEXEDDB_REDACTED_KEYS = [
+  "token",
+  "password",
+  "authorization",
+  "cookie",
+  "apikey",
+  "clientsecret"
+];
+var INDEXEDDB_REDACTION_RULE = `Only exportForUploadOrLog() output may be uploaded or logged. It strips every secret-shaped key at every depth \u2014 a key whose lowercase name is one of ${INDEXEDDB_REDACTED_KEYS.join(", ")} or contains token, secret, password, authorization, cookie, or apikey \u2014 so accessToken, client_secret and sessionCookie are stripped too. The strip is recursive through arrays and nested objects, the input is not mutated, and a dropped key is absent rather than blanked. export() is the unfiltered local record and must not leave the device.`;
+
+// ../packages/local-first/src/httpSyncTransport.ts
+var MAX_RETRY_AFTER_MS = 60 * 60 * 1e3;
+
+// ../packages/local-first/src/applyServerCursor.ts
+var RESNAPSHOT2 = Object.freeze({ resnapshotRequired: true });
+
+// src/ticketToolVocabulary.ts
+var SERVER_TICKET_CREATE_TOOL = "builtin_tasks_create";
+var LOCAL_TICKET_CREATE_LABEL = /ticket[-_.]create/i;
+var TICKET_WRITE_TOOL = new RegExp(
+  `(tasks|objectives|key_results|initiatives|portfolios|specs|roadmap)[._]create|chats[._]link_ticket|tickets[._]from_delta|${LOCAL_TICKET_CREATE_LABEL.source}`,
+  "i"
+);
+function isTicketWriteTool(label) {
+  return TICKET_WRITE_TOOL.test(label);
+}
+var SERVER = Object.freeze({
+  createTool: SERVER_TICKET_CREATE_TOOL,
+  local: false,
+  kanbanScoping: true,
+  createName: SERVER_TICKET_CREATE_TOOL
+});
+function isLocalTicketCreateLabel(label) {
+  return LOCAL_TICKET_CREATE_LABEL.test(label);
+}
+
+// src/runFindings/detectors/filedThenInline.ts
+function filedThenInline(view) {
+  const { staffing } = view;
+  if (staffing.ticketsCreated === 0 || staffing.dispatched > 0 || staffing.personaSubagents.some((p) => p.ok)) return [];
+  const filed = view.calls.filter((c) => c.ok && isTicketWriteTool(c.name));
+  const last = filed[filed.length - 1];
+  if (!last) return [];
+  const inline = view.calls.find((c) => c.write && c.step > last.step);
+  if (!inline) return [];
+  return [finding("filed_then_inline", "info", { tickets: staffing.ticketsCreated }, [
+    ...filed.map((c) => callEvidence(c, void 0, typeof c.args.title === "string" ? c.args.title : void 0)),
+    callEvidence(inline, inline.paths[0])
+  ])];
+}
+
+// src/composingActivity.ts
+function utf8ByteLength(text) {
+  if (!text) return 0;
+  if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(text).length;
+  let bytes = 0;
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) ?? 0;
+    bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
+  }
+  return bytes;
+}
+
+// ../packages/agent-tools/src/modelRoles.ts
+var MODEL_ROLES = ["plan", "code", "review", "verify", "explore", "chat", "utility"];
+var MODEL_ROLE_DESCRIPTIONS = {
+  plan: "Deciding \u2014 choosing an approach, breaking work down, sequencing it. Produces a decision, not code.",
+  code: "Writing or editing code or files. Only when the child must CHANGE something; reading and reporting is never code.",
+  review: "Judging \u2014 auditing, comparing, aligning or reconciling one thing against another (tickets vs roadmap, a diff vs its spec, a plan vs the code) and saying what is wrong or missing.",
+  verify: "Mechanical checks \u2014 building, compiling, running tests and reading their output.",
+  explore: "Locating and summarising \u2014 finding where something lives, bulk-reading pages or files and reporting what is there, without judging it.",
+  chat: "A conversational answer with no task-shaped work behind it.",
+  utility: "Small, mechanical, low-stakes work \u2014 formatting, extraction, a lookup."
+};
+var MISSING_ROLE_ERROR = `role is required \u2014 say what kind of work the child does so it is routed to a model suited to it: ${MODEL_ROLES.join(" | ")}. Auditing, comparing or aligning is review; locating or bulk-reading and summarising is explore; deciding is plan; code is only for a child that must change files.`;
+var ROLE_SET = new Set(MODEL_ROLES);
+function isModelRole(value) {
+  return typeof value === "string" && ROLE_SET.has(value);
+}
+function requiredDelegationRole(raw) {
+  const role = typeof raw === "string" ? raw.trim().toLowerCase() : raw;
+  return isModelRole(role) ? role : null;
+}
+
 // ../packages/agent-tools/src/writeScope.ts
 function norm(path) {
   return path.replace(/\\/g, "/").replace(/\/+$/, "");
@@ -884,22 +1201,6 @@ function readJsonKey(text, key) {
   const content = JSON.stringify(node, null, 2) ?? "null";
   if (content.length <= JSON_KEY_READ_MAX_CHARS) return { ok: true, key: segments.join("."), content };
   return { ok: true, key: segments.join("."), tooLarge: true, size: content.length, childKeys: keysOf(node).slice(0, MAX_LISTED_KEYS) };
-}
-
-// ../packages/agent-tools/src/glob.ts
-function toPosixPath(p) {
-  return p.split("\\").join("/");
-}
-function normalizeScopeDir(raw) {
-  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
-}
-function emptyGlobListingNote(glob, scopeDir, truncated) {
-  const scope = normalizeScopeDir(scopeDir);
-  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
-  if (truncated) {
-    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
-  }
-  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
 }
 
 // ../packages/agent-tools/src/tool.ts
@@ -1035,6 +1336,46 @@ var ToolRegistry = class {
     return def.execute(args, ctx);
   }
 };
+
+// ../packages/code/src/walk/glob.ts
+function toPosixPath(p) {
+  return p.split("\\").join("/");
+}
+function normalizeScopeDir(raw) {
+  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
+}
+function emptyGlobListingNote(glob, scopeDir, truncated) {
+  const scope = normalizeScopeDir(scopeDir);
+  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
+  if (truncated) {
+    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
+  }
+  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
+}
+
+// ../packages/code/src/walk/skipDirs.ts
+var VCS_DIRS = [".git", ".hg", ".svn"];
+var DEPENDENCY_DIRS = ["node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"];
+var DEPENDENCY_AND_VCS_DIRS = /* @__PURE__ */ new Set([...VCS_DIRS, ...DEPENDENCY_DIRS]);
+var OUTPUT_DIRS = /* @__PURE__ */ new Set([
+  ...DEPENDENCY_AND_VCS_DIRS,
+  ".next",
+  ".nuxt",
+  ".svelte-kit",
+  ".wrangler",
+  ".output",
+  ".gradle",
+  "dist",
+  "build",
+  "out",
+  ".cache",
+  ".turbo",
+  ".vercel",
+  "coverage",
+  ".vscode-test"
+]);
+var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
+var VCS_METADATA_NAMES = new Set(VCS_DIRS);
 
 // ../packages/agent-tools/src/tool-side-effect.ts
 var TOOL_SIDE_EFFECT = {
@@ -1185,132 +1526,21 @@ function fileWindowNote(win) {
   return `Showing lines ${win.offset}\u2013${lastLine} of ${win.totalLines}. To continue, call read_file again with offset ${lastLine + 1}.`;
 }
 
-// ../packages/agent-tools/src/preSearch.ts
-var DEFAULTS = {
-  maxIdentifiers: 6,
-  definitionsPerIdentifier: 3,
-  referencesPerIdentifier: 4,
-  maxChars: 3e3
-};
-var TOKEN = /[A-Za-z_$][\w$]*/g;
-var REFERENCE_TEXT_MAX = 140;
-function looksLikeIdentifier(word) {
-  if (word.length < 3) return false;
-  if (/^_+$/.test(word)) return false;
-  if (word.includes("_") || word.includes("$")) return true;
-  if (/[a-z][A-Z]/.test(word)) return true;
-  if (/[0-9][A-Z]/.test(word) && /[a-z]/.test(word)) return true;
-  if (/^[A-Z][A-Z0-9]*\d$/.test(word)) return true;
-  return false;
-}
-function extractIdentifiers(request, max = DEFAULTS.maxIdentifiers) {
-  const out = [];
-  const seen = /* @__PURE__ */ new Set();
-  const add = (word) => {
-    if (!word || seen.has(word) || out.length >= max) return;
-    seen.add(word);
-    out.push(word);
-  };
-  const text = request ?? "";
-  for (const span of text.matchAll(/`([^`\n]{1,120})`/g)) {
-    const words = span[1].match(TOKEN) ?? [];
-    const last = words[words.length - 1];
-    if (last && last.length >= 2) add(last);
-  }
-  for (const m of text.matchAll(/([A-Za-z_$][\w$]*)(\s*\()?/g)) {
-    const word = m[1];
-    const after = text.charAt((m.index ?? 0) + word.length);
-    if (after === "." && /[A-Za-z]/.test(text.charAt((m.index ?? 0) + word.length + 1)) && !looksLikeIdentifier(word)) continue;
-    if (m[2] && word.length >= 3 && /[a-z]/.test(word)) add(word);
-    else if (looksLikeIdentifier(word)) add(word);
-  }
-  return out;
-}
-function escapeRegex(identifier) {
-  return identifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-function clip(s, n) {
-  const t = s.replace(/\s+/g, " ").trim();
-  return t.length > n ? `${t.slice(0, n - 1)}\u2026` : t;
-}
-function renderPreSearchBlock(r, maxChars = DEFAULTS.maxChars) {
-  if (r.definitions.length === 0 && r.references.length === 0) return "";
-  const lines = [
-    "## Pre-search (symbol index + text search, gathered before this run with no model call)",
-    `Identifiers in the request: ${r.identifiers.map((i) => `\`${i}\``).join(", ")}`
-  ];
-  for (const id of r.identifiers) {
-    for (const d of r.definitions.filter((x) => x.identifier === id)) {
-      lines.push(`- \`${id}\` defined at ${d.path}:${d.line} (${d.kind}${d.exported ? ", exported" : ""})`);
-    }
-    for (const ref of r.references.filter((x) => x.identifier === id)) {
-      lines.push(`- \`${id}\` at ${ref.path}:${ref.line} \u2014 ${clip(ref.text, REFERENCE_TEXT_MAX)}`);
-    }
-  }
-  lines.push("Start from these locations (read_file with a line range) instead of searching for them again.");
-  let out = lines.join("\n");
-  if (out.length > maxChars) out = `${out.slice(0, maxChars).replace(/\n[^\n]*$/, "")}
-- \u2026`;
-  return out;
-}
-async function preSearch(request, ports, options = {}) {
-  const o = { ...DEFAULTS, ...options };
-  const { signal } = options;
-  const identifiers = extractIdentifiers(request, o.maxIdentifiers);
-  const empty = { identifiers, definitions: [], references: [], block: "" };
-  if (identifiers.length === 0 || signal?.aborted) return empty;
-  const perId = await Promise.all(identifiers.map(async (identifier) => {
-    const [defs, refs] = await Promise.all([
-      ports.findSymbol ? ports.findSymbol(identifier).catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
-      ports.searchText ? ports.searchText(escapeRegex(identifier), signal).catch(() => ({ ok: false })) : Promise.resolve({ ok: false })
-    ]);
-    const exact = (defs.ok ? defs.matches ?? [] : []).filter((m) => m.name === identifier && m.kind !== "heading");
-    const definitions2 = exact.slice(0, o.definitionsPerIdentifier).map((m) => ({
-      identifier,
-      path: m.path,
-      line: m.line,
-      kind: m.kind,
-      exported: m.exported
-    }));
-    const defined = new Set(definitions2.map((d) => `${d.path}:${d.line}`));
-    const references2 = [];
-    for (const m of refs.ok ? refs.matches ?? [] : []) {
-      if (references2.length >= o.referencesPerIdentifier) break;
-      const line = typeof m.line === "number" ? m.line : Number(m.line);
-      if (!Number.isFinite(line) || defined.has(`${m.path}:${line}`)) continue;
-      references2.push({ identifier, path: m.path, line, text: typeof m.text === "string" ? m.text : "" });
-    }
-    return { definitions: definitions2, references: references2 };
-  }));
-  const definitions = perId.flatMap((p) => p.definitions);
-  const references = perId.flatMap((p) => p.references);
-  const result = { identifiers, definitions, references };
-  return { ...result, block: renderPreSearchBlock(result, o.maxChars) };
-}
-function preSearchFiles(r, max = 6) {
-  const out = [];
-  for (const p of [...r.definitions.map((d) => d.path), ...r.references.map((x) => x.path)]) {
-    if (!out.includes(p)) out.push(p);
-    if (out.length >= max) break;
-  }
-  return out;
-}
-
-// ../packages/agent-tools/src/knowledge/codeMask.ts
+// ../packages/code/src/parse/codeMask.ts
 var SPACES = " ".repeat(256);
 
-// ../packages/agent-tools/src/callScan.ts
+// ../packages/code/src/parse/callScan.ts
 var ID = "[A-Za-z_$][\\w$]*";
 var MAX_SCANNED_LINE = 2048;
 var JSX_TAG = new RegExp(`<(\\/?)([A-Z][\\w$]*(?:\\.${ID})*)(?=[\\s/>]|$)`, "g");
 
-// ../packages/agent-tools/src/testPaths.ts
+// ../packages/code/src/parse/testPaths.ts
 var TEST_SOURCE_PATH = /(?:^|\/)(?:__tests__|tests?|spec|e2e)\/|(?:^|\/)(?:test|spec)\.[^/]+$|\.(?:test|spec|e2e|e2e-spec)\.[^/]+$/i;
 function isTestSourcePath(path) {
   return TEST_SOURCE_PATH.test(path.replace(/\\/g, "/"));
 }
 
-// ../packages/agent-tools/src/callbackOwners.ts
+// ../packages/code/src/parse/callbackOwners.ts
 var MAX_OWNER_LITERAL = 80;
 var STATEMENT = new RegExp(`^([ \\t]*)(${ID}(?:\\??\\.${ID})*)\\s*\\(`);
 var CALLBACK_AT_END = new RegExp(`(?:\\([^()]*\\)(?:\\s*:\\s*[^=()]+)?\\s*=>|\\b${ID}\\s*=>|\\bfunction\\b[^(]*\\([^()]*\\))\\s*\\{\\s*$`);
@@ -1423,7 +1653,7 @@ var CallbackOwnerScan = class {
   }
 };
 
-// ../packages/agent-tools/src/symbols.ts
+// ../packages/code/src/parse/symbols.ts
 var SYMBOL_KINDS = [
   "function",
   "method",
@@ -1716,6 +1946,31 @@ function extractSymbols(path, content, cap = MAX_SYMBOLS_PER_FILE) {
 }
 function formatSymbol(symbol) {
   return `L${symbol.line} ${symbol.kind} ${symbol.name}${symbol.exported && symbol.kind !== "heading" ? " (export)" : ""}`;
+}
+
+// ../packages/code/src/parse/symbolRelations.ts
+var import_knowledge = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/code/src/parse/symbolImports.ts
+var IMPORT_NAMED = new RegExp(`^\\s*(?:type\\s+)?(${ID})(?:\\s+as\\s+(${ID}))?\\s*$`);
+var IMPORT_NAMESPACE = new RegExp(`\\*\\s*as\\s+(${ID})`);
+var IMPORT_DEFAULT = new RegExp(`^\\s*(${ID})\\s*(?:,|$)`);
+
+// ../packages/code/src/parse/symbolRelations.ts
+var import_knowledge2 = require("@seanhogg/builderforce-memory/knowledge");
+var LEADING_TYPE = new RegExp(`^\\s*(${ID}(?:\\s*\\.\\s*${ID})?)`);
+var FIELD = new RegExp(`^\\s*(?:(?:public|private|protected|readonly|static|declare|override|abstract|accessor)\\s+)*#?(${ID})\\s*[?!]?\\s*:\\s*([^=;]+)`);
+var FIELD_INIT = new RegExp(`^\\s*(?:(?:public|private|protected|readonly|static|override)\\s+)*#?(${ID})\\s*=`);
+var NEW = new RegExp(`(?:^|[^\\w$])new\\s+(${ID}(?:\\.${ID})?)`);
+var PARAM_PROP = new RegExp(`\\b(?:public|private|protected|readonly)\\s+(?:readonly\\s+)?(${ID})\\s*\\??\\s*:\\s*(${ID}(?:\\.${ID})?)`, "g");
+var LOCAL_DECL = new RegExp(`\\b(?:const|let|var|function\\s*\\*?|class|catch\\s*\\()\\s*(${ID})`, "g");
+var LAST_ID = new RegExp(`(${ID})\\s*(?:=[^,]*)?\\s*$`);
+var CALLBACK_PARAMS = new RegExp(`(?:\\(([^()]*)\\)(?:\\s*:\\s*[^=()]+)?\\s*=>|(${ID})\\s*=>|\\bfunction\\b[^(]*\\(([^()]*)\\))\\s*\\{\\s*$`);
+var PARAM_NAME = new RegExp(`^\\s*(?:\\.\\.\\.)?(?:(?:public|private|protected|readonly)\\s+)*(${ID})`);
+
+// ../packages/code/src/parse/escapeRegex.ts
+function escapeRegex(identifier) {
+  return identifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 // ../packages/agent-tools/src/symbol-tools.ts
@@ -2144,6 +2399,8 @@ var PAGED_READ_TOOLS = {
   canvas_read_build_file: { search: "canvas_search_build_files", perPathOffset: false }
 };
 var READ_MAX_BYTES = 2 * 1024 * 1024;
+var SNAPSHOT_FILE_MAX_BYTES = 512 * 1024;
+var SHELL_BLEED_MAX_BYTES = 512 * 1024;
 
 // ../packages/tool-output-policy/src/readFileWindow.ts
 var READ_FILE_RESULT_CHARS = TOOL_OUTPUT_CAPS.read_file ?? 16e3;
@@ -3590,6 +3847,114 @@ var repoMapTool = defineTool({
 });
 var SEMANTIC_TOOLS = [semanticSearchTool, repoMapTool, readCompressedTool];
 
+// ../packages/agent-tools/src/preSearch.ts
+var DEFAULTS = {
+  maxIdentifiers: 6,
+  definitionsPerIdentifier: 3,
+  referencesPerIdentifier: 4,
+  maxChars: 3e3
+};
+var TOKEN = /[A-Za-z_$][\w$]*/g;
+var REFERENCE_TEXT_MAX = 140;
+function looksLikeIdentifier(word) {
+  if (word.length < 3) return false;
+  if (/^_+$/.test(word)) return false;
+  if (word.includes("_") || word.includes("$")) return true;
+  if (/[a-z][A-Z]/.test(word)) return true;
+  if (/[0-9][A-Z]/.test(word) && /[a-z]/.test(word)) return true;
+  if (/^[A-Z][A-Z0-9]*\d$/.test(word)) return true;
+  return false;
+}
+function extractIdentifiers(request, max = DEFAULTS.maxIdentifiers) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  const add = (word) => {
+    if (!word || seen.has(word) || out.length >= max) return;
+    seen.add(word);
+    out.push(word);
+  };
+  const text = request ?? "";
+  for (const span of text.matchAll(/`([^`\n]{1,120})`/g)) {
+    const words = span[1].match(TOKEN) ?? [];
+    const last = words[words.length - 1];
+    if (last && last.length >= 2) add(last);
+  }
+  for (const m of text.matchAll(/([A-Za-z_$][\w$]*)(\s*\()?/g)) {
+    const word = m[1];
+    const after = text.charAt((m.index ?? 0) + word.length);
+    if (after === "." && /[A-Za-z]/.test(text.charAt((m.index ?? 0) + word.length + 1)) && !looksLikeIdentifier(word)) continue;
+    if (m[2] && word.length >= 3 && /[a-z]/.test(word)) add(word);
+    else if (looksLikeIdentifier(word)) add(word);
+  }
+  return out;
+}
+function clip(s, n) {
+  const t = s.replace(/\s+/g, " ").trim();
+  return t.length > n ? `${t.slice(0, n - 1)}\u2026` : t;
+}
+function renderPreSearchBlock(r, maxChars = DEFAULTS.maxChars) {
+  if (r.definitions.length === 0 && r.references.length === 0) return "";
+  const lines = [
+    "## Pre-search (symbol index + text search, gathered before this run with no model call)",
+    `Identifiers in the request: ${r.identifiers.map((i) => `\`${i}\``).join(", ")}`
+  ];
+  for (const id of r.identifiers) {
+    for (const d of r.definitions.filter((x) => x.identifier === id)) {
+      lines.push(`- \`${id}\` defined at ${d.path}:${d.line} (${d.kind}${d.exported ? ", exported" : ""})`);
+    }
+    for (const ref of r.references.filter((x) => x.identifier === id)) {
+      lines.push(`- \`${id}\` at ${ref.path}:${ref.line} \u2014 ${clip(ref.text, REFERENCE_TEXT_MAX)}`);
+    }
+  }
+  lines.push("Start from these locations (read_file with a line range) instead of searching for them again.");
+  let out = lines.join("\n");
+  if (out.length > maxChars) out = `${out.slice(0, maxChars).replace(/\n[^\n]*$/, "")}
+- \u2026`;
+  return out;
+}
+async function preSearch(request, ports, options = {}) {
+  const o = { ...DEFAULTS, ...options };
+  const { signal } = options;
+  const identifiers = extractIdentifiers(request, o.maxIdentifiers);
+  const empty = { identifiers, definitions: [], references: [], block: "" };
+  if (identifiers.length === 0 || signal?.aborted) return empty;
+  const perId = await Promise.all(identifiers.map(async (identifier) => {
+    const [defs, refs] = await Promise.all([
+      ports.findSymbol ? ports.findSymbol(identifier).catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
+      ports.searchText ? ports.searchText(escapeRegex(identifier), signal).catch(() => ({ ok: false })) : Promise.resolve({ ok: false })
+    ]);
+    const exact = (defs.ok ? defs.matches ?? [] : []).filter((m) => m.name === identifier && m.kind !== "heading");
+    const definitions2 = exact.slice(0, o.definitionsPerIdentifier).map((m) => ({
+      identifier,
+      path: m.path,
+      line: m.line,
+      kind: m.kind,
+      exported: m.exported
+    }));
+    const defined = new Set(definitions2.map((d) => `${d.path}:${d.line}`));
+    const references2 = [];
+    for (const m of refs.ok ? refs.matches ?? [] : []) {
+      if (references2.length >= o.referencesPerIdentifier) break;
+      const line = typeof m.line === "number" ? m.line : Number(m.line);
+      if (!Number.isFinite(line) || defined.has(`${m.path}:${line}`)) continue;
+      references2.push({ identifier, path: m.path, line, text: typeof m.text === "string" ? m.text : "" });
+    }
+    return { definitions: definitions2, references: references2 };
+  }));
+  const definitions = perId.flatMap((p) => p.definitions);
+  const references = perId.flatMap((p) => p.references);
+  const result = { identifiers, definitions, references };
+  return { ...result, block: renderPreSearchBlock(result, o.maxChars) };
+}
+function preSearchFiles(r, max = 6) {
+  const out = [];
+  for (const p of [...r.definitions.map((d) => d.path), ...r.references.map((x) => x.path)]) {
+    if (!out.includes(p)) out.push(p);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 // ../packages/agent-tools/src/researchCache.ts
 function researchCacheKey(question, files) {
   const q = question.replace(/\s+/g, " ").trim();
@@ -3734,14 +4099,14 @@ var localResearchTool = defineTool({
 });
 
 // ../packages/agent-tools/src/codeAnalysis.ts
-var import_knowledge = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge3 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/dependencyCruiserRules.ts
-var import_knowledge2 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge4 = require("@seanhogg/builderforce-memory/knowledge");
 var LAYER_RULE_PREFIX = "kg-layer";
 function alternation(globs) {
   if (globs.length === 0) return void 0;
-  return globs.map((g) => `(?:${(0, import_knowledge2.globToRegExp)(g).source})`).join("|");
+  return globs.map((g) => `(?:${(0, import_knowledge4.globToRegExp)(g).source})`).join("|");
 }
 function matchOf(rule, earlier) {
   const not = alternation(earlier.flatMap((r) => r.match));
@@ -3750,12 +4115,12 @@ function matchOf(rule, earlier) {
 function toDependencyCruiserRules(reg) {
   if (!reg.allow) return [];
   const ordered = reg.partitions;
-  const named = ordered.filter((r) => r.id !== import_knowledge2.TOP_LEVEL_FOLDER && r.match.length > 0);
+  const named = ordered.filter((r) => r.id !== import_knowledge4.TOP_LEVEL_FOLDER && r.match.length > 0);
   const matchById = new Map(named.map((r) => [r.id, matchOf(r, ordered.slice(0, ordered.indexOf(r)))]));
   const rules = [];
   for (const from of named) {
     for (const to of named) {
-      const verdict = (0, import_knowledge2.verdictOf)(from.id, to.id, reg);
+      const verdict = (0, import_knowledge4.verdictOf)(from.id, to.id, reg);
       if (verdict !== "upward" && verdict !== "skips") continue;
       rules.push({
         name: `${LAYER_RULE_PREFIX}-${from.id}-to-${to.id}`,
@@ -3781,38 +4146,16 @@ var ANALYZER_VERSIONS = {
 var import_ingest = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/agent-tools/src/knowledge/fsDirectorySource.ts
-var import_knowledge6 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/skipDirs.ts
-var OUTPUT_DIRS = /* @__PURE__ */ new Set([
-  "node_modules",
-  ".git",
-  ".hg",
-  ".svn",
-  ".next",
-  ".nuxt",
-  "dist",
-  "build",
-  "out",
-  ".cache",
-  ".turbo",
-  ".vercel",
-  "coverage",
-  ".venv",
-  "venv",
-  "__pycache__",
-  ".vscode-test"
-]);
-var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
+var import_knowledge8 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/statWalk.ts
-var import_knowledge3 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/knowledge/documents/withDocumentText.ts
 var import_knowledge5 = require("@seanhogg/builderforce-memory/knowledge");
 
+// ../packages/agent-tools/src/knowledge/documents/withDocumentText.ts
+var import_knowledge7 = require("@seanhogg/builderforce-memory/knowledge");
+
 // ../packages/agent-tools/src/knowledge/documents/documentText.ts
-var import_knowledge4 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge6 = require("@seanhogg/builderforce-memory/knowledge");
 var PDF_MEDIA_TYPE = "application/pdf";
 var DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 var XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -4112,7 +4455,7 @@ function createAnalyzeCodebaseTool(options = {}) {
         capturedAt: (/* @__PURE__ */ new Date()).toISOString(),
         source: { commit, branch, scope, dirty, ...dirtyHash ? { dirtyHash } : {}, ...repository ? { repository } : {} },
         tools,
-        ...(0, import_knowledge.normalizeAnalysis)(outputs[0], outputs[1], outputs[2], scope)
+        ...(0, import_knowledge3.normalizeAnalysis)(outputs[0], outputs[1], outputs[2], scope)
       };
       return { data: { snapshot } };
     }
@@ -4123,7 +4466,7 @@ var analyzeCodebaseTool = createAnalyzeCodebaseTool();
 // ../packages/agent-tools/src/writeOverwriteGuard.ts
 var WRITE_OVERWRITE_LARGE_BYTES = 2048;
 var WRITE_OVERWRITE_SHRINK_RATIO = 0.5;
-function utf8ByteLength(text) {
+function utf8ByteLength2(text) {
   return new TextEncoder().encode(text).length;
 }
 var NOT_FOUND = /not found|no such file|enoent|does not exist|404\b/i;
@@ -4140,7 +4483,7 @@ function probeFromRepoRead(read) {
     const contentLines = content === "" ? 0 : content.split(/\r?\n/).length;
     const totalLines = typeof read.totalLines === "number" && Number.isFinite(read.totalLines) ? read.totalLines : null;
     if (totalLines != null && contentLines > 0) {
-      const windowBytes = utf8ByteLength(content);
+      const windowBytes = utf8ByteLength2(content);
       return { status: "ok", bytes: Math.round(windowBytes * (totalLines / contentLines)), truncated: true };
     }
     return {
@@ -4155,14 +4498,14 @@ function probeFromRepoRead(read) {
       reason: "read returned empty contents; refusing to treat that as an empty file"
     };
   }
-  return { status: "ok", bytes: utf8ByteLength(content) };
+  return { status: "ok", bytes: utf8ByteLength2(content) };
 }
 function refuseWriteOverwrite(probe, incoming) {
   if (probe.status === "missing") return null;
   if (probe.status === "unreadable") {
     return `cannot overwrite: ${probe.reason}. A failed or empty read is not an empty file \u2014 use edit_file after a successful read, or create a new path.`;
   }
-  const incomingBytes = utf8ByteLength(incoming);
+  const incomingBytes = utf8ByteLength2(incoming);
   if (probe.bytes >= WRITE_OVERWRITE_LARGE_BYTES && incomingBytes < probe.bytes * WRITE_OVERWRITE_SHRINK_RATIO) {
     return `refusing to replace a large existing file (${probe.bytes} bytes) with a much smaller body (${incomingBytes} bytes). Use edit_file for surgical changes.`;
   }
@@ -5105,26 +5448,6 @@ var DELEGATION_CAPABILITIES = ["orchestrate", "orchestrate.fanout", "orchestrate
 var NON_DELEGABLE_CAPABILITIES = ["human", "skill.author"];
 var CHILD_WITHHELD_CAPABILITIES = /* @__PURE__ */ new Set([...NON_DELEGABLE_CAPABILITIES, ...DELEGATION_CAPABILITIES]);
 
-// ../packages/agent-tools/src/symbolRelations.ts
-var import_knowledge7 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/symbolImports.ts
-var IMPORT_NAMED = new RegExp(`^\\s*(?:type\\s+)?(${ID})(?:\\s+as\\s+(${ID}))?\\s*$`);
-var IMPORT_NAMESPACE = new RegExp(`\\*\\s*as\\s+(${ID})`);
-var IMPORT_DEFAULT = new RegExp(`^\\s*(${ID})\\s*(?:,|$)`);
-
-// ../packages/agent-tools/src/symbolRelations.ts
-var import_knowledge8 = require("@seanhogg/builderforce-memory/knowledge");
-var LEADING_TYPE = new RegExp(`^\\s*(${ID}(?:\\s*\\.\\s*${ID})?)`);
-var FIELD = new RegExp(`^\\s*(?:(?:public|private|protected|readonly|static|declare|override|abstract|accessor)\\s+)*#?(${ID})\\s*[?!]?\\s*:\\s*([^=;]+)`);
-var FIELD_INIT = new RegExp(`^\\s*(?:(?:public|private|protected|readonly|static|override)\\s+)*#?(${ID})\\s*=`);
-var NEW = new RegExp(`(?:^|[^\\w$])new\\s+(${ID}(?:\\.${ID})?)`);
-var PARAM_PROP = new RegExp(`\\b(?:public|private|protected|readonly)\\s+(?:readonly\\s+)?(${ID})\\s*\\??\\s*:\\s*(${ID}(?:\\.${ID})?)`, "g");
-var LOCAL_DECL = new RegExp(`\\b(?:const|let|var|function\\s*\\*?|class|catch\\s*\\()\\s*(${ID})`, "g");
-var LAST_ID = new RegExp(`(${ID})\\s*(?:=[^,]*)?\\s*$`);
-var CALLBACK_PARAMS = new RegExp(`(?:\\(([^()]*)\\)(?:\\s*:\\s*[^=()]+)?\\s*=>|(${ID})\\s*=>|\\bfunction\\b[^(]*\\(([^()]*)\\))\\s*\\{\\s*$`);
-var PARAM_NAME = new RegExp(`^\\s*(?:\\.\\.\\.)?(?:(?:public|private|protected|readonly)\\s+)*(${ID})`);
-
 // ../packages/agent-tools/src/knowledge/codePack.ts
 var import_knowledge24 = require("@seanhogg/builderforce-memory/knowledge");
 var import_ingest4 = require("@seanhogg/builderforce-memory/ingest");
@@ -5738,323 +6061,6 @@ var ITEM_TOKEN = String.raw`(?:§\s?\d+[a-z]?(?:\.\d+[a-z]?)*|[A-Z][A-Z0-9]*-\d+
 var WHOLE_TOKEN = new RegExp(`^${ITEM_TOKEN}$`);
 var LEADING_TOKEN = new RegExp(`^(${ITEM_TOKEN})(?=$|[\\s:.,;)\\]*_\`\u2014\u2013]|-\\s)`);
 var SEPARATED_TOKEN = new RegExp(`^${ITEM_TOKEN}[*_\`\\]]*(?=$|\\s*[:\u2014\u2013)]|\\s+-\\s|\\.(?:\\s|$))`);
-
-// src/runFindings/detectors/bracketBreak.ts
-function bracketBreak(view) {
-  const out = [];
-  for (const c of view.calls) {
-    if (!c.write) continue;
-    for (const r of editedFilesOf(c.name, c.args)) {
-      if (r.before === void 0 || r.after === void 0) continue;
-      const delta = bracketDelta(r.before, r.after, r.path);
-      if (!changesBalance(delta)) continue;
-      out.push(finding(
-        "bracket_break",
-        "error",
-        { path: r.path, delta: describeBracketDelta(delta) },
-        [callEvidence(c, r.path, r.after)]
-      ));
-    }
-  }
-  return out;
-}
-
-// src/runFindings/detectors/editChurn.ts
-function editChurn(view) {
-  return fileLedger(view).filter((f) => f.writes >= RUN_FINDING_POLICY.editChurnWrites).map((f) => finding(
-    "edit_churn",
-    "warn",
-    { path: f.path, writes: f.writes },
-    view.calls.filter((c) => c.paths.includes(f.path)).map((c) => callEvidence(c, f.path))
-  ));
-}
-
-// ../packages/local-first/src/policy.ts
-var LOCAL_FIRST_POLICY = Object.freeze({
-  synchronize: false,
-  gatewayInference: false,
-  connectedFeatures: false,
-  authenticate: false,
-  modelDownloads: false,
-  directProviders: false,
-  externalMcp: false,
-  gitRemotes: false
-});
-
-// ../packages/local-first/src/inferenceMode.ts
-var INFERENCE_MODES = Object.freeze(["hybrid", "local-only", "specific"]);
-
-// ../packages/local-first/src/platformRoutes.ts
-var PLATFORM_ROUTE_RULES = Object.freeze([
-  { path: "/api/auth", match: "contains", capability: "authenticate", note: "token exchange and session" },
-  { path: "/api/vscode/tenants/*/token", capability: "authenticate", note: "the editor's tenant token exchange" },
-  { path: "/chat/completions", match: "contains", capability: "gateway-inference", content: true, note: "a gateway completion \u2014 the prompt" },
-  { path: "/api/brain/stream", capability: "gateway-inference", content: true, note: "the Brain's streamed turn \u2014 the prompt" },
-  { path: "/llm/v1/models", capability: "connected-feature", note: "the model catalog" },
-  { path: "/api/llm/models", capability: "connected-feature", note: "the model catalog" },
-  { path: "/api/limbic/block", capability: "connected-feature", content: true, note: "personality block \u2014 once per session; the per-turn affect is appraised on the device" },
-  { path: "/api/limbic", match: "prefix", capability: "connected-feature", content: true, note: "the personality / affect store" },
-  { path: "/api/projects/*/evermind/recall", capability: "connected-feature", content: true, note: "memory recall \u2014 a read that sends the prompt" },
-  { path: "/api/projects/*/evermind", match: "contains", capability: "connected-feature", content: true, note: "a project's Evermind memory" },
-  { path: "/api/evermind", match: "contains", capability: "connected-feature", content: true, note: "Evermind memory" },
-  { path: "/api/sync", match: "prefix", capability: "synchronize", content: true, note: "the local-first sync transport \u2014 the records themselves" },
-  // PRD 36: a signed-in editor BINDS its local chat to a server chat so the chat's
-  // tickets, usage and memory land on it. The bind sends a title and a project — never
-  // the transcript (that is `/messages`, below, and the sync transport above).
-  { path: "/api/brain/chats", capability: "connected-feature", note: "binding a chat to the account \u2014 its title and project only" },
-  { path: "/api/brain/chats/*/messages", content: true, note: "a Brain chat's transcript" },
-  { path: "/api/chats/*/messages", content: true, note: "a chat's transcript" },
-  { path: "/api/brain/upload", content: true, note: "an uploaded file" },
-  { path: "/api/brain/fetch-url", content: true, note: "a page fetched for the Brain \u2014 the URL the person gave" },
-  { path: "/product-report", match: "suffix", content: true, note: "an error report \u2014 what was on screen" },
-  // Sockets that carry the person's content (an upgrade is a GET, so these keep the
-  // read default): live canvas sync, rooms and meetings, an execution's stream, an
-  // agent host's chat. A socket that only says "something changed" is not tagged.
-  { path: "/api/creation-sessions/*/ws", content: true, note: "a canvas session's live sync" },
-  { path: "/api/guest/rooms/*/ws", content: true, note: "a guest room's shared transcript and meeting" },
-  { path: "/api/agile/ceremonies/rooms/*/ws", content: true, note: "a ceremony room's live conversation" },
-  { path: "/api/meetings/rooms/*/ws", content: true, note: "a meeting room's signalling" },
-  { path: "/api/runtime/executions/*/stream", content: true, note: "an execution's live stream \u2014 messages, tool results, file changes" },
-  { path: "/api/agent-hosts/*/ws", content: true, note: "an agent host's chat" },
-  { path: "/api/guest/research", match: "prefix", content: true, note: "a guest canvas's research call \u2014 the query" },
-  { path: "/api/guest/career", match: "prefix", content: true, note: "a guest canvas's career tool \u2014 the r\xE9sum\xE9 / job text" },
-  { path: "/search", match: "suffix", capability: "connected-feature", note: "a search \u2014 a read" },
-  { path: "/api/dashboards/query", capability: "connected-feature", note: "a dashboard query \u2014 a read" },
-  { path: "/api/data-sources/*/query", capability: "connected-feature", note: "a data-source query \u2014 a read" },
-  { path: "/api/vscode/connect", capability: "connected-feature", note: "the editor presence beat" }
-]);
-
-// ../packages/local-first/src/records.ts
-var CANVAS_ENTITY_TYPES = [
-  "canvas-board",
-  "canvas-object",
-  "canvas-edge",
-  "canvas-timeline",
-  "canvas-media"
-];
-
-// ../packages/local-first/src/payloadHash.ts
-function fnv1a32(text, seed = 2166136261) {
-  let hash = seed >>> 0;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-function hashPayload(payload) {
-  const text = JSON.stringify(payload) ?? "null";
-  return `fnv1a:${fnv1a32(text).toString(16).padStart(8, "0")}`;
-}
-
-// ../packages/local-first/src/recordPayloadMarker.ts
-var NULL_PAYLOAD_HASH = hashPayload(null);
-
-// ../packages/local-first/src/dependencyGraph.ts
-var KNOWN_TYPES = /* @__PURE__ */ new Set([
-  "project",
-  "ticket",
-  "chat",
-  "message",
-  "execution",
-  "step",
-  "approval",
-  "audit-definition",
-  "audit-run",
-  "audit-finding",
-  "change-set",
-  "memory-fact",
-  "attachment-manifest",
-  "policy-snapshot",
-  "remediation",
-  "usage",
-  "run-outcome",
-  "chat-ticket-link",
-  "run-delta",
-  ...CANVAS_ENTITY_TYPES
-]);
-
-// ../packages/local-first/src/domainToolClass.ts
-var LOCAL_DOMAIN_TOOL_NAMES = Object.freeze([
-  "project-create",
-  "project-update",
-  "project-move",
-  "project-archive",
-  "ticket-create",
-  "ticket-update",
-  "ticket-move",
-  "ticket-archive",
-  "ticket-delete",
-  "memory-recall",
-  "local-memory-recall",
-  "audit-finding",
-  "local-audit-finding"
-]);
-var CONNECTED_ONLY_DOMAIN_TOOL_NAMES = Object.freeze([
-  "cloud-execution",
-  "meeting-join",
-  "remote-session-read"
-]);
-var LOCAL = new Set(LOCAL_DOMAIN_TOOL_NAMES);
-var CONNECTED = new Set(CONNECTED_ONLY_DOMAIN_TOOL_NAMES);
-var LOCAL_CLASS = Object.freeze({ mode: "local" });
-var CONNECTED_CLASS = Object.freeze({ mode: "connected-only" });
-var UNKNOWN_CLASS = Object.freeze({ mode: "unknown" });
-
-// ../packages/local-first/src/journalCodec.ts
-var MAGIC_BYTES = 5;
-var JOURNAL_HEADER_BYTES = MAGIC_BYTES + 8;
-var RESET_PREFIX = new TextEncoder().encode('{"reset":true');
-var TABLES = (() => {
-  const tables = new Int32Array(8 * 256);
-  for (let n = 0; n < 256; n += 1) {
-    let c = n;
-    for (let bit = 0; bit < 8; bit += 1) c = c & 1 ? c >>> 1 ^ 3988292384 : c >>> 1;
-    tables[n] = c;
-  }
-  for (let n = 0; n < 256; n += 1) {
-    let c = tables[n];
-    for (let k = 1; k < 8; k += 1) {
-      c = tables[c & 255] ^ c >>> 8;
-      tables[k * 256 + n] = c;
-    }
-  }
-  return tables;
-})();
-
-// ../packages/local-first/src/journalCompaction.ts
-var DEFAULT_JOURNAL_COMPACTION = Object.freeze({
-  maxFrames: 8192,
-  maxBytes: 64 * 1024 * 1024
-});
-var DEFAULT_COMPACTION_FRAME = Object.freeze({
-  maxBytes: 256 * 1024,
-  maxRows: 500
-});
-var encoder = new TextEncoder();
-
-// ../packages/local-first/src/creationDestination.ts
-var LOCAL_CREATE_PATHS = Object.freeze([
-  Object.freeze({
-    id: "localWork.createProject",
-    module: "localWork.ts",
-    entry: "createLocalWork(store).createProject",
-    writes: Object.freeze(["project"])
-  }),
-  Object.freeze({
-    id: "localWork.createTicket",
-    module: "localWork.ts",
-    entry: "createLocalWork(store).createTicket",
-    writes: Object.freeze(["ticket"])
-  }),
-  Object.freeze({
-    id: "transactionalRecord.commit",
-    module: "transactionalRecord.ts",
-    entry: "createTransactionalRecordStore(options).commit",
-    writes: Object.freeze(["project", "ticket", "chat", "audit-run", "execution"])
-  }),
-  Object.freeze({
-    id: "hostChatRecord.ensureChat",
-    module: "hostChatRecord.ts",
-    entry: "createHostChatLog(store).appendTurn/appendRun/appendStep/appendApproval",
-    writes: Object.freeze(["chat"])
-  }),
-  Object.freeze({
-    id: "hostChatRecord.appendRun",
-    module: "hostChatRecord.ts",
-    entry: "createHostChatLog(store).appendRun",
-    writes: Object.freeze(["execution"])
-  }),
-  Object.freeze({
-    id: "localAudit.createLocalAuditFinding",
-    module: "localAudit.ts",
-    entry: "createLocalAuditFinding(store, input)",
-    writes: Object.freeze(["audit-finding"])
-  }),
-  Object.freeze({
-    id: "factProvenance.remember",
-    module: "factProvenance.ts",
-    entry: "createFactStore(store).remember",
-    writes: Object.freeze(["memory-fact"])
-  })
-]);
-
-// ../packages/local-first/src/holdLimits.ts
-var SYNC_EVENT_RETENTION_DAYS = 90;
-var DAY_MS = 24 * 60 * 60 * 1e3;
-var HOLD_MAX_AGE_MS = 7 * DAY_MS;
-var DEPENDENCY_PENDING_MAX_AGE_MS = SYNC_EVENT_RETENTION_DAYS * DAY_MS;
-var HOLD_BACKOFF_CAP_MS = 60 * 60 * 1e3;
-
-// ../packages/local-first/src/tombstone.ts
-var RESNAPSHOT = Object.freeze({ action: "resnapshot" });
-
-// ../packages/local-first/src/syncLease.ts
-var DEFAULT_COORDINATOR_WORK_TIMEOUT_MS = 5 * 6e4;
-
-// ../packages/local-first/src/redaction.ts
-var INDEXEDDB_REDACTED_KEYS = [
-  "token",
-  "password",
-  "authorization",
-  "cookie",
-  "apikey",
-  "clientsecret"
-];
-var INDEXEDDB_REDACTION_RULE = `Only exportForUploadOrLog() output may be uploaded or logged. It strips every secret-shaped key at every depth \u2014 a key whose lowercase name is one of ${INDEXEDDB_REDACTED_KEYS.join(", ")} or contains token, secret, password, authorization, cookie, or apikey \u2014 so accessToken, client_secret and sessionCookie are stripped too. The strip is recursive through arrays and nested objects, the input is not mutated, and a dropped key is absent rather than blanked. export() is the unfiltered local record and must not leave the device.`;
-
-// ../packages/local-first/src/httpSyncTransport.ts
-var MAX_RETRY_AFTER_MS = 60 * 60 * 1e3;
-
-// ../packages/local-first/src/applyServerCursor.ts
-var RESNAPSHOT2 = Object.freeze({ resnapshotRequired: true });
-
-// src/ticketToolVocabulary.ts
-var SERVER_TICKET_CREATE_TOOL = "builtin_tasks_create";
-var LOCAL_TICKET_CREATE_LABEL = /ticket[-_.]create/i;
-var TICKET_WRITE_TOOL = new RegExp(
-  `(tasks|objectives|key_results|initiatives|portfolios|specs|roadmap)[._]create|chats[._]link_ticket|tickets[._]from_delta|${LOCAL_TICKET_CREATE_LABEL.source}`,
-  "i"
-);
-function isTicketWriteTool(label) {
-  return TICKET_WRITE_TOOL.test(label);
-}
-var SERVER = Object.freeze({
-  createTool: SERVER_TICKET_CREATE_TOOL,
-  local: false,
-  kanbanScoping: true,
-  createName: SERVER_TICKET_CREATE_TOOL
-});
-function isLocalTicketCreateLabel(label) {
-  return LOCAL_TICKET_CREATE_LABEL.test(label);
-}
-
-// src/runFindings/detectors/filedThenInline.ts
-function filedThenInline(view) {
-  const { staffing } = view;
-  if (staffing.ticketsCreated === 0 || staffing.dispatched > 0 || staffing.personaSubagents.some((p) => p.ok)) return [];
-  const filed = view.calls.filter((c) => c.ok && isTicketWriteTool(c.name));
-  const last = filed[filed.length - 1];
-  if (!last) return [];
-  const inline = view.calls.find((c) => c.write && c.step > last.step);
-  if (!inline) return [];
-  return [finding("filed_then_inline", "info", { tickets: staffing.ticketsCreated }, [
-    ...filed.map((c) => callEvidence(c, void 0, typeof c.args.title === "string" ? c.args.title : void 0)),
-    callEvidence(inline, inline.paths[0])
-  ])];
-}
-
-// src/composingActivity.ts
-function utf8ByteLength2(text) {
-  if (!text) return 0;
-  if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(text).length;
-  let bytes = 0;
-  for (const ch of text) {
-    const cp = ch.codePointAt(0) ?? 0;
-    bytes += cp < 128 ? 1 : cp < 2048 ? 2 : cp < 65536 ? 3 : 4;
-  }
-  return bytes;
-}
 
 // ../packages/run-guards/src/fingerprint.ts
 function callFingerprint(tool, args) {
@@ -7656,7 +7662,7 @@ function blocksOf(v, out = /* @__PURE__ */ new Set()) {
   if (typeof v === "string") {
     for (const p of v.split(/\n\s*\n/)) {
       const block = p.trim();
-      if (utf8ByteLength2(block) >= RUN_FINDING_POLICY.sharedArgBytes) out.add(block);
+      if (utf8ByteLength(block) >= RUN_FINDING_POLICY.sharedArgBytes) out.add(block);
     }
   } else if (Array.isArray(v)) {
     for (const x of v) blocksOf(x, out);
@@ -11215,7 +11221,7 @@ var ROLE_HANDOFF = "llm.role_handoff";
 var record3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 function jsonBytes2(v) {
   try {
-    return utf8ByteLength2(JSON.stringify(v ?? null));
+    return utf8ByteLength(JSON.stringify(v ?? null));
   } catch {
     return 0;
   }

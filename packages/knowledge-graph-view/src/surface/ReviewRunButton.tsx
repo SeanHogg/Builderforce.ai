@@ -6,8 +6,9 @@
 
 import type { KnowledgeGraphLabels } from '../labels';
 import { cssVar } from '../scene/themeColors';
-import type { KnowledgeGraphSource, StoredReviewRun } from '../types';
-import type { ReviewRun } from '../useReviewRun';
+import { useRenderTrace } from '../renderTrace';
+import type { KnowledgeGraphSource, ReviewTarget, StoredReviewRun } from '../types';
+import { isReviewActive, type ReviewRun } from '../useReviewRun';
 import { runActionOf, reviewRequestOf } from './reviewRunAction';
 import type { SyncPill } from './syncPill';
 import { ghostButtonStyle } from './ui';
@@ -17,6 +18,8 @@ export interface ReviewRunButtonProps {
     review: ReviewRun;
     pill: SyncPill;
     rootId: string | null;
+    /** The host's places to review (a review of an unopened root starts on the only one). */
+    targets: readonly ReviewTarget[];
     reviewed: boolean;
     changed: number;
     /** The live run record: a review the host runs itself is stopped through the runs port by its id. */
@@ -26,15 +29,16 @@ export interface ReviewRunButtonProps {
 
 const BUSY = new Set<SyncPill['kind']>(['counting', 'ready', 'running', 'stopping']);
 
-export function ReviewRunButton({ labels, review, pill, rootId, reviewed, changed, run, source }: ReviewRunButtonProps) {
+export function ReviewRunButton({ labels, review, pill, rootId, targets, reviewed, changed, run, source }: ReviewRunButtonProps) {
+    const trace = useRenderTrace();
     if (!review.available) return null;
     const busy = BUSY.has(pill.kind);
     const action = runActionOf({ labels, busy, reviewed, changed });
-    const ownActive = review.state.status === 'planning' || review.state.status === 'confirm' || review.state.status === 'running';
+    const ownActive = isReviewActive(review.state.status);
     const press = () => {
-        if (action.kind !== 'stop') { review.start(reviewRequestOf(rootId, { force: action.force }), { autoConfirm: true }); return; }
+        if (action.kind !== 'stop') { review.start(reviewRequestOf(rootId, { force: action.force, targets }), { autoConfirm: true }); return; }
         if (ownActive) review.stop();
-        else if (run && run.endedAt === undefined && source.runs) void source.runs.stop(run.id).catch(() => undefined);
+        else if (run && run.endedAt === undefined && source.runs) void source.runs.stop(run.id).catch((e: unknown) => trace('review stop', `could not stop run ${run.id}`, e instanceof Error ? e : new Error(String(e))));
     };
     const style = {
         ...ghostButtonStyle(false, false), border: `1px solid ${action.primary ? cssVar('accent') : cssVar('border')}`,

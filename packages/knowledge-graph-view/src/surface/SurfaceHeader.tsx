@@ -9,7 +9,7 @@ import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeGraphLabels } from '../labels';
 
 import { Toolbar, type ToolbarProps } from '../Toolbar';
-import type { KnowledgeGraphSource, StoredReviewRun, SyncStatus } from '../types';
+import type { KnowledgeGraphSource, ReviewTarget, StoredReviewRun, SyncStatus } from '../types';
 import type { KnowledgeGraphState } from '../useKnowledgeGraph';
 import { availablePanels } from './PanelDock';
 import { PinpointInput } from './PinpointInput';
@@ -56,6 +56,8 @@ export interface SurfaceHeaderProps {
     onMatches(refs: string[]): void;
     onClear(): void;
     onCompose?: ((text: string) => void) | undefined;
+    /** The host's places to review: with exactly one, a review of an unopened root starts on it. */
+    targets: readonly ReviewTarget[];
 }
 
 export function SurfaceHeader(p: SurfaceHeaderProps) {
@@ -66,7 +68,7 @@ export function SurfaceHeader(p: SurfaceHeaderProps) {
     const pill = syncPill({ labels, review: kg.review.state, stale: kg.stale, refreshFailed: kg.refreshFailed, sync, lastReviewedAt, run: p.run, changed: changed.length });
     // Never reviewed: the chip starts the review itself (it has nothing to open); otherwise it opens the Reviews tab that explains it.
     const neverReviewed = !lastReviewedAt && kg.review.available && (pill.kind === 'never' || pill.kind === 'serverOnly');
-    const onChip = (tab: ReviewsTab) => (neverReviewed ? kg.review.start(reviewRequestOf(kg.rootId), { autoConfirm: true }) : p.onOpenReviews(tab));
+    const onChip = (tab: ReviewsTab) => (neverReviewed ? kg.review.start(reviewRequestOf(kg.rootId, { targets: p.targets }), { autoConfirm: true }) : p.onOpenReviews(tab));
     // The status button opens the Review tab when the host can review or records runs.
     const reviewsOpen = availablePanels(graph, env).some((d) => d.id === 'run');
 
@@ -77,7 +79,7 @@ export function SurfaceHeader(p: SurfaceHeaderProps) {
             action={(
                 <>
                     <ReviewAction labels={labels} narrow={wrapped} pill={pill} {...(reviewsOpen || neverReviewed ? { onOpen: onChip } : {})} />
-                    <ReviewRunButton labels={labels} review={kg.review} pill={pill} rootId={kg.rootId} reviewed={!!lastReviewedAt} changed={changed.length} run={p.run} source={source} />
+                    <ReviewRunButton labels={labels} review={kg.review} pill={pill} rootId={kg.rootId} targets={p.targets} reviewed={!!lastReviewedAt} changed={changed.length} run={p.run} source={source} />
                 </>
             )}
             askWrap={(bar) => (

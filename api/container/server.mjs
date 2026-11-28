@@ -343,9 +343,9 @@ async function openSandbox(spec) {
   if (!spec.repo || typeof spec.repo.cloneUrl !== 'string') return { ok: false, error: 'no repository to clone' };
   const workdir = await newWorkdir(spec.executionId);
   const box = createSandboxBox({ spec, workdir, helperPath: HELPER_PATH, jobIdPrefix: bootJobIdPrefix(), emit: (toolName, detail, result) => localServiceEvent(spec, toolName, detail, result) });
-  const abandon = async (error) => {
+  const abandon = async (error, code) => {
     await closeSandboxBox(box, { destroy: true }).catch((e) => console.error(`[container] could not dispose a failed open: ${e.message}`));
-    return { ok: false, error };
+    return { ok: false, error, ...(code ? { code } : {}) };
   };
   // The workspace belongs to the shell user: its helper makes the directory, and the sandbox refuses to serve
   // unless the shell provably cannot reach this process's secrets, sudo, or the Docker socket.
@@ -361,8 +361,8 @@ async function openSandbox(spec) {
   }
   const cloned = await cloneWorkspace(box);
   if (!cloned.ok) {
-    localServiceEvent(spec, 'runtime.clone', { phase: 'failed' }, `clone failed: ${cloned.output.slice(0, 200)}`);
-    return abandon(`clone failed: ${cloned.output.slice(-300)}`);
+    localServiceEvent(spec, 'runtime.clone', { phase: 'failed', ...(cloned.code ? { code: cloned.code } : {}) }, `clone failed: ${cloned.output.slice(0, 200)}`);
+    return abandon(`clone failed: ${cloned.output.slice(-300)}`, cloned.code);
   }
   box.branch = cloned.branch;
   box.previewStarted = false;

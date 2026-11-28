@@ -74,12 +74,15 @@ export interface ReviewRunsPort {
     /** Stops a running run by its id. */
     stop(runId: string): Promise<void>;
     /** How the root keeps its review current. Absent ⇒ the host has no schedule and the card is not shown. */
-    getSchedule?(rootId: string): Promise<ReviewKeep>;
+    getSchedule?(rootId: string): Promise<ReviewScheduleRead>;
     setSchedule?(rootId: string, keep: ReviewKeep): Promise<void>;
 }
 
 /** When a root's review runs by itself: after every commit (changed files only), every night at 02:00 (a full review), or only when asked. */
 export type ReviewKeep = 'commit' | 'night' | 'ask';
+
+/** What `getSchedule` answers: the choice, and `noRepository` when "after every commit" cannot run (the root is in no git repository). */
+export interface ReviewScheduleRead { keep: ReviewKeep; noRepository?: boolean }
 
 // Agent-run findings (PRD 46 §3.3): consumer-owned. The host's detector returns a structurally identical type; the
 // adapter is where the two meet and the compiler proves they match. This package never imports the detector.

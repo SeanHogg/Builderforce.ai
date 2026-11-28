@@ -2,6 +2,10 @@
  * MK-09-W6 — whether an opened pull request merges cleanly against its base.
  * Recorded on the execution payload (`prMergeability`) when finalize opens or adopts a PR.
  */
+import { eq, isNull } from 'drizzle-orm';
+import type { Db } from '../../infrastructure/database/connection';
+import { executions } from '../../infrastructure/database/schema';
+import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 export interface PrMergeabilityRecord {
@@ -49,4 +53,21 @@ export function parsePrMergeability(payload: string | null | undefined): PrMerge
   } catch {
     return null;
   }
+}
+
+/** Persist the advisory stamp without overwriting a simultaneous payload update. */
+export async function stampExecutionPrMergeability(
+  db: Db, tenantId: number, executionId: number, record: PrMergeabilityRecord,
+): Promise<void> {
+  const run = scopedToTenant(executions, tenantId, eq(executions.id, executionId));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [row] = await db.select({ payload: executions.payload }).from(executions).where(run).limit(1);
+    if (!row) return;
+    const [updated] = await db.update(executions).set({ payload: withPrMergeability(row.payload, record) })
+      .where(scopedToTenant(executions, tenantId, eq(executions.id, executionId),
+        row.payload == null ? isNull(executions.payload) : eq(executions.payload, row.payload)))
+      .returning({ id: executions.id });
+    if (updated) return;
+  }
+  throw new Error('Execution payload changed during the pull request mergeability update');
 }

@@ -56,7 +56,7 @@ export function useLiveGraph(source: KnowledgeGraphSource, { rootId, epoch, grap
             (patch, decorate) => {
                 const current = graphRef.current;
                 if (!current || current.scope.rootId !== root) return;
-                markChanged(root, patch.changed); // the set the chip, the Run button and the Review tab read: changed since the last review
+                markChanged(root, patch.edited ?? []); // this batch's own edits only (never the host's cumulative `changed`, which refills after a review): the set the chip, the Run button and the Review tab read: changed since the last review
                 paint(applyGraphPatch(current, patch, decorate));
             },
         );

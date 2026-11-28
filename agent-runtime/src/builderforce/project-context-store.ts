@@ -1,7 +1,14 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-import { resolveBuilderForceAgentsDir } from "./project-dir.js";
+import {
+  ARCHITECTURE_FILE,
+  CONTEXT_FILE,
+  GOVERNANCE_FILE,
+  RULES_FILE,
+  readProjectFile,
+  resolveBuilderForceAgentsDir,
+} from "./project-dir.js";
 import type { ProjectContext, ProjectRules } from "./types.js";
 
 /**
@@ -12,7 +19,7 @@ export async function updateProjectContextFields(
   updates: Partial<ProjectContext>,
 ): Promise<void> {
   const dir = resolveBuilderForceAgentsDir(projectRoot);
-  const raw = await fs.readFile(dir.contextPath, "utf-8");
+  const raw = await readProjectFile(projectRoot, CONTEXT_FILE);
   const existing = parseYaml(raw) as ProjectContext;
   const updated: ProjectContext = { ...existing, ...updates };
   await fs.writeFile(dir.contextPath, stringifyYaml(updated), "utf-8");
@@ -22,9 +29,8 @@ export async function updateProjectContextFields(
  * Load project context from .builderForceAgents directory
  */
 export async function loadProjectContext(projectRoot: string): Promise<ProjectContext | null> {
-  const dir = resolveBuilderForceAgentsDir(projectRoot);
   try {
-    const content = await fs.readFile(dir.contextPath, "utf-8");
+    const content = await readProjectFile(projectRoot, CONTEXT_FILE);
     return parseYaml(content) as ProjectContext;
   } catch {
     return null;
@@ -47,9 +53,8 @@ export async function saveProjectContext(
  * Load project rules from .builderForceAgents directory
  */
 export async function loadProjectRules(projectRoot: string): Promise<ProjectRules | null> {
-  const dir = resolveBuilderForceAgentsDir(projectRoot);
   try {
-    const content = await fs.readFile(dir.rulesPath, "utf-8");
+    const content = await readProjectFile(projectRoot, RULES_FILE);
     return parseYaml(content) as ProjectRules;
   } catch {
     return null;
@@ -66,9 +71,8 @@ export async function saveProjectRules(projectRoot: string, rules: ProjectRules)
 }
 
 export async function loadProjectGovernance(projectRoot: string): Promise<string | null> {
-  const dir = resolveBuilderForceAgentsDir(projectRoot);
   try {
-    return await fs.readFile(dir.governancePath, "utf-8");
+    return await readProjectFile(projectRoot, GOVERNANCE_FILE);
   } catch {
     return null;
   }
@@ -78,9 +82,8 @@ export async function loadProjectGovernance(projectRoot: string): Promise<string
  * Load project architecture documentation
  */
 export async function loadProjectArchitecture(projectRoot: string): Promise<string | null> {
-  const dir = resolveBuilderForceAgentsDir(projectRoot);
   try {
-    return await fs.readFile(dir.architecturePath, "utf-8");
+    return await readProjectFile(projectRoot, ARCHITECTURE_FILE);
   } catch {
     return null;
   }

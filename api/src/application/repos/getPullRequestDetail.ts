@@ -422,6 +422,12 @@ export async function getPullRequestDetail(
   });
 }
 
+/** Fetch live mergeability for a provider update, bypassing the display cache. */
+export async function getLivePullRequestMergeability(coords: PrCoords) {
+  const { mergeable, mergeableState } = await fetchDetail(coords);
+  return { mergeable, mergeableState };
+}
+
 /** Bust the cached detail for a PR (called after a merge flips the row). */
 export async function invalidatePullRequestDetail(env: Env, prId: string, versionToken: string): Promise<void> {
   await invalidateCached(env, cacheKey(prId, versionToken));

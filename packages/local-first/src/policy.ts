@@ -1,3 +1,5 @@
+import { platformRequestUrl } from './platformRoutes.js';
+
 export type PlatformCapability =
   | 'synchronize'
   | 'gateway-inference'
@@ -117,9 +119,9 @@ export interface PlatformRequestRecord {
   at: string;
 }
 
-export function createGuardedPlatformFetch(options: {
+export function createGuardedPlatformFetch<Input extends string | URL | Request = string>(options: {
   policy: PlatformPolicy;
-  fetch: (input: string, init?: RequestInit) => Promise<Response>;
+  fetch: (input: Input, init?: RequestInit) => Promise<Response>;
   onRequest?(record: PlatformRequestRecord): void;
   now?: () => Date;
   /**
@@ -128,17 +130,18 @@ export function createGuardedPlatformFetch(options: {
    * (`platformRequestRefusal`) here; an explicit capability call (`platformFetch(…,
    * 'synchronize')`) keeps the default, `policy.allows(capability)`.
    */
-  decide?(capability: PlatformCapability, input: string, init: RequestInit | undefined): PlatformCapability | null;
-}): (input: string, init: RequestInit | undefined, capability?: PlatformCapability) => Promise<Response> {
+  decide?(capability: PlatformCapability, input: Input, init: RequestInit | undefined): PlatformCapability | null;
+}): (input: Input, init: RequestInit | undefined, capability?: PlatformCapability) => Promise<Response> {
   const now = options.now ?? (() => new Date());
   const decide = options.decide ?? ((capability: PlatformCapability) => (options.policy.allows(capability) ? null : capability));
   return async (input, init, capability = 'connected-feature') => {
     const refused = decide(capability, input, init);
+    const url = platformRequestUrl(input);
     if (refused) {
-      options.onRequest?.({ capability: refused, url: input, outcome: 'blocked', at: now().toISOString() });
+      options.onRequest?.({ capability: refused, url, outcome: 'blocked', at: now().toISOString() });
       throw new PlatformAccessDenied(refused);
     }
-    options.onRequest?.({ capability, url: input, outcome: 'attempted', at: now().toISOString() });
+    options.onRequest?.({ capability, url, outcome: 'attempted', at: now().toISOString() });
     return options.fetch(input, { ...init, redirect: 'error' });
   };
 }

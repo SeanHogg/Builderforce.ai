@@ -5,10 +5,10 @@
  * E6: an unentitled premium model is refused before the run starts.
  * B1: a cloud agent's own spend ceiling is independent of the tenant plan and the per-run cap.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { siblingDatabase } from '../../infrastructure/database/connection';
+import { usageDatabaseOf } from '../llm/usageLedger';
 import { llmUsageLog } from '../../infrastructure/database/schema';
 import { isPremiumModelSelection } from '../llm/proxyPlanRouting';
 import { resolveCloudRouting } from './cloudAgent/routing';
@@ -52,17 +52,20 @@ export function agentBudgetRefusal(
 
 /** null when the spend table cannot be read — metering fails open, same as the cloud-run cap. */
 export async function cloudAgentSpentMillicents(
-  env: Env,
   db: Db,
   tenantId: number,
-  cloudAgentRef: string,
+  cloudAgentRef: string | null | undefined,
 ): Promise<number | null> {
   try {
-    const op = siblingDatabase(env, db, 'operational');
+    const op = usageDatabaseOf(db);
     const [row] = await op
       .select({ spent: sql<number>`coalesce(sum(${llmUsageLog.costUsdMillicents}), 0)` })
       .from(llmUsageLog)
-      .where(and(eq(llmUsageLog.tenantId, tenantId), eq(llmUsageLog.cloudAgentRef, cloudAgentRef)))
+      .where(and(
+        eq(llmUsageLog.tenantId, tenantId),
+        cloudAgentRef ? eq(llmUsageLog.cloudAgentRef, cloudAgentRef) : isNull(llmUsageLog.cloudAgentRef),
+        isNotNull(llmUsageLog.executionId),
+      ))
       .limit(1);
     const n = Number(row?.spent ?? 0);
     return Number.isFinite(n) ? n : 0;
@@ -91,12 +94,8 @@ export async function preflightDispatchEntitlements(
     });
     if (refusal) return refusal;
   }
-  if (args.cloudAgentRef) {
-    const spent = await cloudAgentSpentMillicents(env, db, args.tenantId, args.cloudAgentRef);
-    if (spent != null) {
-      const refusal = agentBudgetRefusal(spent, agentBudgetCeiling(env));
-      if (refusal) return refusal;
-    }
-  }
-  return null;
+  // An unresolved agent is checked once the dispatcher has selected its default.
+  if (args.cloudAgentRef === undefined) return null;
+  const spent = await cloudAgentSpentMillicents(db, args.tenantId, args.cloudAgentRef);
+  return spent == null ? null : agentBudgetRefusal(spent, agentBudgetCeiling(env));
 }

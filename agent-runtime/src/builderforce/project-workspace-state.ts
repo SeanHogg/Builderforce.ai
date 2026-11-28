@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { resolveBuilderForceAgentsDir, WORKSPACE_STATE_FILE } from "./project-dir.js";
+import { readProjectFile, resolveBuilderForceAgentsDir, WORKSPACE_STATE_FILE } from "./project-dir.js";
 
 export type WorkspaceState = {
   version: number;
@@ -10,10 +10,8 @@ export type WorkspaceState = {
 };
 
 export async function loadWorkspaceState(projectRoot: string): Promise<WorkspaceState> {
-  const dir = resolveBuilderForceAgentsDir(projectRoot);
-  const filePath = path.join(dir.root, WORKSPACE_STATE_FILE);
   try {
-    const raw = await fs.readFile(filePath, "utf-8");
+    const raw = await readProjectFile(projectRoot, WORKSPACE_STATE_FILE);
     return JSON.parse(raw) as WorkspaceState;
   } catch {
     return { version: 1 };

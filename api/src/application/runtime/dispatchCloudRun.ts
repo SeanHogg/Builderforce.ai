@@ -35,6 +35,8 @@ import {
 import { resolveDefaultCloudAgentRef, UNATTRIBUTED_RUN_MESSAGE } from './defaultCloudAgent';
 import { recordAutoRunSkip, clearAutoRunSkip } from './autoRunSkipLedger';
 import { enforceCloudRunCap, type CloudRunCapResult } from './cloudRunLedger';
+import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
+import { reserveTicketRepoBranch, resolveTicketRepoContext } from '../repos/commitFileAsPendingChange';
 import { preflightDispatchEntitlements } from './dispatchEntitlements';
 import { agentExecutionEnabledCached } from './agentExecutionGate';
 import { assessRerunBackoff, AUTO_RUN_REASON_TEXT, type AutoRunReason } from '../swimlane/evaluateAutoRun';
@@ -360,11 +362,11 @@ export async function dispatchCloudRunForTask(
   // entitlements, like the cloud-run cap: checked before a row exists, and a human
   // click cannot override them. A plan-lookup or spend-table miss fails open inside
   // the preflight (no refusal) so a blip does not halt every dispatch.
-  const entitlement = await preflightDispatchEntitlements(env, db, {
+  const entitlement = hostPinned ? null : await preflightDispatchEntitlements(env, db, {
     tenantId: params.tenantId,
     submittedBy,
     payload,
-    cloudAgentRef: parseCloudAgentRef(payload) ?? taskRow.assignedAgentRef,
+    cloudAgentRef: parseCloudAgentRef(payload) ?? taskRow.assignedAgentRef ?? undefined,
   });
   if (entitlement) return { executionId: null, refusal: entitlement };
 
@@ -606,6 +608,36 @@ export async function startDispatchedExecution(
     : await resolveProjectInferenceModel(env as Env, db, tenantId, taskRow.projectId, { purpose: 'coding' });
   const effectivePayload = withDefaultModel(dispatched, agent.baseModel ?? projectEvermindPin);
 
+  const refuseCloudStart = async (reason: string, message: string) => {
+    await recordCloudToolEvent(db, {
+      tenantId, cloudAgentRef: agent.ref, executionId: execution.id,
+      toolName: 'runtime.route', category: 'planning', detail: { reason }, result: message,
+    }).catch((error) => reportCaughtError(error, { source: 'application/runtime/dispatchCloudRun.ts', operation: 'refuseCloudStart' }));
+    const result = await runtimeService.update(execution.id, { status: ExecutionStatus.FAILED, errorMessage: message });
+    notifyExecutionSubscribers(execution.id, {
+      type: 'done', executionId: execution.id, status: result.status, execution: result.toPlain(), ts: new Date().toISOString(),
+    });
+    return { ...result.toPlain(), refusal: { reason, message } };
+  };
+  const checkCloudStart = async () => {
+    const refusal = await preflightDispatchEntitlements(env, db, {
+      tenantId, submittedBy: (execution.toPlain() as { submittedBy?: string | null } | null)?.submittedBy, payload: effectivePayload, cloudAgentRef: agent.ref ?? null,
+    });
+    if (refusal) return refusal;
+    if (repoRef) {
+      const repo = await resolveTicketRepoContext(db, integrationCredentialSecret(env), tenantId, taskRow.id);
+      if (repo.ok) {
+        const reserved = await reserveTicketRepoBranch(db, tenantId, taskRow.id, repo.ctx);
+        if (!reserved.ok) return { reason: 'ticket_branch_unavailable', message: reserved.reason };
+      }
+    }
+    return null;
+  };
+  if (!hostBound) {
+    const refusal = await checkCloudStart();
+    if (refusal) return refuseCloudStart(refusal.reason, refusal.message);
+  }
+
   // PRD-first at the dispatch choke point. Host-delivered runs never reach
   // prepareCloudRun (the previous sole caller), so an On-Prem / pinned-host
   // execution used to skip the draft entirely. Rehearsal never enters this
@@ -681,6 +713,10 @@ export async function startDispatchedExecution(
   };
 
   if (!delivered) {
+    if (hostBound) {
+      const refusal = await checkCloudStart();
+      if (refusal) return refuseCloudStart(refusal.reason, refusal.message);
+    }
     // Monthly cloud-run allowance: a cloud run executes on OUR infra even with a BYO model,
     // so it consumes the allowance. This choke point covers every cloud entry. Over the cap
     // fails fast with an upgrade hint; superadmin / unlimited pass; a metering error fails OPEN.
