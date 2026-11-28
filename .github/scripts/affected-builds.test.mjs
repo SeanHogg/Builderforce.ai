@@ -52,3 +52,11 @@ test('changes to the MCP package or its bundled policy select its packed npm rel
     assert.equal(job['stage-on-oidc-denial'], true);
   }
 });
+
+test('regression: insights stages its publish when OIDC grants only stage publish', () => {
+  const job = affectedBuilds(['insights-sdk/package.json']).npm.include.find(
+    ({ package: name }) => name === '@seanhogg/builderforce-insights',
+  );
+  assert.ok(job, 'insights job is selected');
+  assert.equal(job['stage-on-oidc-denial'], true);
+});

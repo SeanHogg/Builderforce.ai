@@ -6,7 +6,7 @@ import { linkedTargets, readManifest } from '../../scripts/linkedPackages.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const npmPackages = [
-  { dir: 'insights-sdk', package: '@seanhogg/builderforce-insights' },
+  { dir: 'insights-sdk', package: '@seanhogg/builderforce-insights', 'stage-on-oidc-denial': true },
   { dir: 'sdk', package: '@seanhogg/builderforce-sdk' },
   { dir: 'studio', package: '@seanhogg/builderforce-studio' },
   {
