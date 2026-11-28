@@ -603,7 +603,8 @@ jobs:
           (cd frontend && pnpm dlx wrangler@4.87.0 dev --local --no-bundle --port 8788) > "$RUNNER_TEMP/offline-wrangler.log" 2>&1 &
           worker=$!
           trap 'kill "$worker" 2>/dev/null || true' EXIT
-          if ! curl --silent --show-error --fail --retry 30 --retry-connrefused --retry-delay 2 "$BF_OFFLINE_WEB_URL/en/work/local" -o /dev/null; then
+          if ! curl --silent --show-error --fail --retry 30 --retry-connrefused --retry-delay 2 \
+            --header 'X-Forwarded-Proto: https' "$BF_OFFLINE_WEB_URL/en/work/local" -o /dev/null; then
             cat "$RUNNER_TEMP/offline-wrangler.log"
             exit 1
           fi

@@ -48,6 +48,12 @@ async function runWebScenario(inject: boolean): Promise<OfflineWorkState> {
     context = await chromium.launchPersistentContext(profile, {
       args: browserRecorderArgs(server.recorderPorts[0]!),
     });
+    // Reproduce the HTTPS edge's forwarded protocol on requests to local Wrangler.
+    // Shipping middleware can keep its HTTP redirect, and the header stays on loopback.
+    await context.route((url) => url.origin === origin, async (route) => {
+      const headers = await route.request().allHeaders();
+      await route.continue({ headers: { ...headers, 'x-forwarded-proto': 'https' } });
+    });
     attempted = accountBrowserRequests(context);
     page = context.pages()[0] ?? await context.newPage();
     await page.goto(`${origin}${WORK_PATH}`);

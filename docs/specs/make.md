@@ -1762,7 +1762,7 @@ sudo unshare --net --mount -- sh -c "ip link set lo up; sysctl -w net.ipv4.ip_un
 - The shared scenario and fake sync server drive Rovr and Web Playwright tests and the VS Code integration launcher in `--vsix` mode. Each driver has a deliberate network-violation case.
 - Rovr passed denial, restart, grant, and the injected-request check from the extracted production ZIP. After grant, one batch replayed the original chat, ticket, and link, and the original task showed as synced.
 - The VS Code driver passed denial, restart, device sign-in, sync grant, and the injected-request check after installing a test VSIX with the rebuilt extension bundle in a Linux namespace with loopback only. One batch replayed the original chat, ticket, and link, and the task showed as synced. The GitHub release artifact still needs verification.
-- Web serves `/[locale]/work/local`. The release workflow serves the built artifact with local Wrangler for acceptance.
+- The Web production Worker passed denial, restart, one accepted sync batch, and the injected-request check in local Wrangler. The test supplies the edge's forwarded HTTPS protocol to the loopback origin.
 - The separate PRD 41 §A6 VSIX harness still covers the local-model run and run-delta output. Consolidation of the VSIX network acceptance tooling remains open.
 - `publish-extension` and `deploy-frontend` require `offline-work-acceptance`. The gate checks Rovr and each artifact selected by the release plan. A CI run with all three packaged drivers still needs verification.
 
