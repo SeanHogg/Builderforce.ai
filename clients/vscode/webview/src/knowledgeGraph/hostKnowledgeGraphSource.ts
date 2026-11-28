@@ -290,7 +290,10 @@ export function createHostKnowledgeGraphSource(t: KnowledgeTransport, opts: Host
           if (req.signal?.aborted) throw new Error('cancelled');
           onUpdate({ id, status: 'running' });
           try {
-            const reply = await t.call<KnowledgeCheckReply>({ op: 'runFixCheck', rootId, check: id, finding: req.finding });
+            const reply = await t.call<KnowledgeCheckReply>({
+              op: 'runFixCheck', rootId, check: id, finding: req.finding,
+              ...(id === 'tests' && req.partnerTests?.length ? { partnerTests: req.partnerTests } : {}),
+            });
             const result: FixCheckResult = { id, status: reply.status, ...(reply.detail ? { detail: reply.detail } : {}) };
             results.push(result);
             onUpdate(result);

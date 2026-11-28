@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { destinationKey, newLocalRecord, PROJECT_MEMORY_FACT_KIND, type EntityDestination, type LocalFirstStore, type ProjectMemoryFact } from "@builderforce/local-first";
+import { destinationKey, isProjectMemoryFactExpired, newLocalRecord, PROJECT_MEMORY_FACT_KIND, type EntityDestination, type LocalFirstStore, type ProjectMemoryFact } from "@builderforce/local-first";
 import { MEMORY_FACT_PREFIX } from "@builderforce/agent-tools";
 
 const ENTITY_TYPE = "project-data-snapshot";
@@ -49,7 +49,7 @@ export function createProjectDataSnapshots(store: LocalFirstStore, deviceId: str
           if (!row.deletedAt && !statement) return;
           facts.push({
             key: MEMORY_FACT_PREFIX.importedMemory + createHash("sha256").update(key).digest("hex"),
-            content: row.deletedAt ? null : statement!,
+            content: row.deletedAt || isProjectMemoryFactExpired(row.payload) ? null : statement!,
           });
         });
         return facts;

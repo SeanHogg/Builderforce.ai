@@ -39,7 +39,9 @@ function inlineBundle() {
             for (const [name, item] of Object.entries(bundle)) {
                 const at = escapeRegExp(item.fileName);
                 if (item.type === 'chunk' && item.isEntry) {
-                    const code = item.code.replace(/<\/script/gi, '<\\/script');
+                    // The single-file bundle has no imports to preload. Vite 6 can leave its
+                    // marker behind when Rollup inlines the last dynamic import.
+                    const code = item.code.replace(/\b__VITE_PRELOAD__\b/g, 'void 0').replace(/<\/script/gi, '<\\/script');
                     page = page.replace(new RegExp(`<script[^>]*src="[^"]*${at}"[^>]*></script>`), () => `<script type="module">${code}</script>`);
                     delete bundle[name];
                 } else if (item.type === 'asset' && item.fileName.endsWith('.css')) {
@@ -63,6 +65,7 @@ export default {
     worker: { format: 'es', plugins: () => [peersFromHost] },
     build: {
         target: 'es2022',
+        modulePreload: false,
         outDir: OUT_DIR,
         emptyOutDir: true,
         rollupOptions: { output: { inlineDynamicImports: true } },

@@ -16,6 +16,7 @@ import { promisify } from 'node:util';
 import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
 import { runNetworkDenialScenario, NetworkDenialViolation, type OfflineWorkIdentity, type OfflineWorkState } from '../../../packages/local-first/src/networkDenialScenario.js';
 import { startFakeSyncServer } from '../../../packages/local-first/src/acceptance/fakeSyncServer.js';
+import type { ChatTicketLinkValue } from '../../../packages/local-first/src/records.js';
 import { startVsixOfflineGateway } from './offlineGateway.js';
 
 const exec = promisify(execFile);
@@ -207,6 +208,11 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
                 || !pushed.some((event) => event.entityType === 'chat' && event.clientEntityId === work.chatId)) {
                 throw new Error('the VSIX did not replay the same ticket and chat');
               }
+              if (!pushed.some((event) => {
+                if (event.entityType !== 'chat-ticket-link') return false;
+                const link = event.payload as Partial<ChatTicketLinkValue> | null;
+                return link?.ticketClientId === work.ticketId && link.chatClientId === work.chatId;
+              })) throw new Error('the VSIX did not replay the same chat-ticket link');
             } finally {
               await gateway.close();
             }

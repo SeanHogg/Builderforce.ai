@@ -14,7 +14,8 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { Canvas, useFrame, useThree, type RootState } from '@react-three/fiber';
+import { useFrame, useThree, type RootState } from '@react-three/fiber';
+import { StageViewport } from '@builderforce/stage3d';
 import { PerspectiveCamera, type OrthographicCamera } from 'three';
 import type { ThemeColors } from '../scene/themeColors';
 import { CameraProjector } from './projector';
@@ -205,6 +206,7 @@ function StageScene({ renderer, rig, inputs, captions, canvasLabel, onContextLos
             draw(state);
             if (inputs.placement && painted.current !== inputs.placement) {
                 painted.current = inputs.placement;
+                gl.domElement.dataset.stagePaintedAt = String(performance.now());
                 trace('frame drawn', `generation=${inputs.marks.generation} size=${width}x${height} dpr=${gl.getPixelRatio()} calls=${gl.info.render.calls} scale=${rig.pxPerWorld.toPrecision(4)}`);
             }
         } catch (error) {
@@ -322,9 +324,9 @@ export function Stage(p: StageProps) {
             <div ref={box} style={{ position: 'relative', display: 'flow-root', width, height, overflow: 'clip', touchAction: touchActionFor(frame) }} data-stage={renderer.kind} data-stage-frame={frame} data-stage-ready={placement ? 'true' : 'false'}>
                 {renderer.kind === 'webgl'
                     ? (
-                        <Canvas orthographic frameloop="demand" dpr={[1, 2]} gl={{ antialias: false, alpha: true, failIfMajorPerformanceCaveat: true }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+                        <StageViewport orthographic gl={{ antialias: false, alpha: true, failIfMajorPerformanceCaveat: true }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
                             <StageScene {...scene} canvasLabel={p.description ?? ''} width={width} height={height} bus={bus} />
-                        </Canvas>
+                        </StageViewport>
                     )
                     : <NoCanvas {...scene} bus={bus} />}
                 {placement && <CaptionLayer ref={captions} captions={groundCaptions} names={groundNames} hidden={tweening} />}

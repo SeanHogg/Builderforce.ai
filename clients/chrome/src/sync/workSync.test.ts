@@ -35,7 +35,7 @@ describe('Rovr work replay', () => {
       const ids: Record<string, number> = { chat: 101, ticket: 102, 'chat-ticket-link': 103 };
       return Response.json({ receipts: batch.events.map((event) => ({
         eventId: event.eventId, entityType: event.entityType, clientEntityId: event.clientEntityId,
-        status: 'accepted', receivedAt: chat.createdAt, syncId: ids[event.entityType], serverId: String(ids[event.entityType]),
+        status: 'accepted', receivedAt: chat.createdAt, syncId: ids[event.entityType], serverId: String(ids[event.entityType]), serverVersion: 1,
       })) });
     };
     const db = { indexedDB: new IDBFactory(), dbName: 'rovr-work-sync-test' };
@@ -45,7 +45,7 @@ describe('Rovr work replay', () => {
       await session.ready();
       const policy = createPlatformPolicy({ synchronize: granted });
       const replayTask = createWorkSync({
-        records, store: createIndexedDbLocalFirstStore(db), lease: createIndexedDbSyncLease(db),
+        records, store: createIndexedDbLocalFirstStore(db), lease: createIndexedDbSyncLease({ ...db, partition: 'worker-sync' }),
         deviceId: async () => 'test-rovr', session, policy, baseUrl, fetch,
       });
       return createChatSync({ api: createApiClient({ session, baseUrl, fetch }), records,

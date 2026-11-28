@@ -134,12 +134,34 @@ function analysisOverrun(view) {
   }, evidence)];
 }
 
+// ../packages/code/src/walk/glob.ts
+function toPosixPath(p) {
+  return p.split("\\").join("/");
+}
+function stripLeadingDotSlash(p) {
+  return p.replace(/^(?:\.\/+)+/, "");
+}
+function normalizeRelPath(value) {
+  return stripLeadingDotSlash(toPosixPath(value.trim()));
+}
+function normalizeScopeDir(raw) {
+  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
+}
+function emptyGlobListingNote(glob, scopeDir, truncated) {
+  const scope = normalizeScopeDir(scopeDir);
+  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
+  if (truncated) {
+    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
+  }
+  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
+}
+
 // ../packages/code/src/parse/callShape.ts
 function callPathOf(args) {
   if (!args || typeof args !== "object" || Array.isArray(args)) return null;
   const a = args;
   for (const p of [a.path, a.file_path, a.filePath]) {
-    if (typeof p === "string" && p.trim()) return p.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+    if (typeof p === "string" && p.trim()) return toPosixPath(p.trim()).replace(/^\.\//, "");
   }
   return null;
 }
@@ -1104,28 +1126,6 @@ function isModelRole(value) {
 function requiredDelegationRole(raw) {
   const role = typeof raw === "string" ? raw.trim().toLowerCase() : raw;
   return isModelRole(role) ? role : null;
-}
-
-// ../packages/code/src/walk/glob.ts
-function toPosixPath(p) {
-  return p.split("\\").join("/");
-}
-function stripLeadingDotSlash(p) {
-  return p.replace(/^(?:\.\/+)+/, "");
-}
-function normalizeRelPath(value) {
-  return stripLeadingDotSlash(toPosixPath(value.trim()));
-}
-function normalizeScopeDir(raw) {
-  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
-}
-function emptyGlobListingNote(glob, scopeDir, truncated) {
-  const scope = normalizeScopeDir(scopeDir);
-  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
-  if (truncated) {
-    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
-  }
-  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
 }
 
 // ../packages/code/src/walk/skipDirs.ts
@@ -4188,7 +4188,7 @@ var MAX_TOTAL_BYTES = 16 * 1024 * 1024;
 // ../packages/agent-tools/src/knowledge/fsDirectorySource.ts
 var BUILDERFORCE_INPUTS = /* @__PURE__ */ new Set([".builderforce/ignore", ".builderforce/partitions.json"]);
 function isBuilderforceState(rel2) {
-  const path = rel2.replace(/\\/g, "/");
+  const path = toPosixPath(rel2);
   return path.split("/").includes(".builderforce") && !BUILDERFORCE_INPUTS.has(path);
 }
 

@@ -4,7 +4,7 @@ import {
     analysisSha, buildStoredGraph, planKnowledgeReview, planKnowledgeReviewDetail, reviewPacks, runKnowledgeReview,
     workspaceCodeAnalyzers,
 } from './reviewRunner.js';
-import { countingJudgement, ports } from './reviewRunner.fixtures.test-util.js';
+import { countingJudgement, memorySource, ports } from './reviewRunner.fixtures.test-util.js';
 import type { CapabilityProvider } from '../capabilities.js';
 import type { CodeAnalysisSnapshot } from '../codeAnalysis.js';
 import { dependency, duplicates, fixtureSnapshot, unused } from './codeFixtures.test-util.js';
@@ -40,6 +40,27 @@ describe('the shared review runner', () => {
         expect(judge.calls).toBe(1);
         expect(report.judged).toBe(1);
         expect(report.unjudged).toBeGreaterThan(0);
+    });
+
+    it('re-extracts unchanged imports when Continue follows an alias config change', async () => {
+        const config = (dir: string) => JSON.stringify({ compilerOptions: { paths: { '@app/*': [`./${dir}/*`] } } });
+        const files = {
+            'tsconfig.json': config('old'),
+            'main.ts': 'import { value } from "@app/value";\nexport function result() { value(); }',
+            'old/value.ts': 'export function value() { return 1; }',
+            'new/value.ts': 'export function value() { return 2; }',
+        };
+        const p = { ...ports(), source: memorySource(files, 'aliases') };
+        await runKnowledgeReview(p);
+        const confirmed = await planKnowledgeReviewDetail(p);
+        expect(confirmed.plan.changed).toEqual([]);
+        files['tsconfig.json'] = config('new');
+        const continued = await runKnowledgeReview(p, { plan: confirmed });
+        expect(continued.aborted).toBe(false);
+        const graph = await buildStoredGraph({ rootId: 'aliases', store: p.store, manifest: p.manifest, packs: reviewPacks({}) });
+        const targets = graph?.edges.filter(({ from, kind }) => from === 'src:aliases::main.ts' && kind === 'calls').map(({ to }) => to);
+        expect(targets).toContain('src:aliases::new/value.ts');
+        expect(targets).not.toContain('src:aliases::old/value.ts');
     });
 
     it('does not stall on a judgement that never resolves: the section stays unjudged and the review finishes', async () => {

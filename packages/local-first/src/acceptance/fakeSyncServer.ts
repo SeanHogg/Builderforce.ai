@@ -80,7 +80,7 @@ export async function startFakeSyncServer(recorderPorts: readonly number[] = [0]
           const syncId = mapped.get(key) ?? nextId++;
           mapped.set(key, syncId);
           const result: SyncReceipt = { eventId: event.eventId, entityType: event.entityType, clientEntityId: event.clientEntityId,
-            status: 'accepted', receivedAt: new Date().toISOString(), syncId, serverId: String(syncId) };
+            status: 'accepted', receivedAt: new Date().toISOString(), syncId, serverId: String(syncId), serverVersion: 1 };
           accepted.set(result.eventId, result);
           return result;
         });

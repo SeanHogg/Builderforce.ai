@@ -11,6 +11,7 @@ const owner = vi.hoisted(() => ({
   write: vi.fn(async (_deps: unknown, _input: unknown) => ({ factsWritten: 1 })),
   remove: vi.fn(async (keys: string[]) => keys),
   invalidate: vi.fn(async () => undefined),
+  publish: vi.fn(async () => undefined),
 }));
 vi.mock('../knowledge/knowledgeLedger', () => ({ drizzleLedger: () => ({ lock: owner.lock }) }));
 vi.mock('../knowledge/knowledgeVersion', () => ({ bumpKnowledgeVersion: owner.invalidate }));
@@ -18,6 +19,7 @@ vi.mock('../knowledge/knowledgeWritePorts', () => ({ knowledgeWritePortsFor: () 
   store: { factSources: () => new Map(), deleteFactsByKeys: owner.remove }, extracted: {},
 }) }));
 vi.mock('../knowledge/writeKnowledge', () => ({ writeKnowledge: owner.write }));
+vi.mock('./projectMemoryFactProjection', () => ({ publishProjectMemoryFactChanges: owner.publish }));
 
 const now = new Date('2026-11-28T12:00:00Z');
 const destination: EntityDestination = { kind: 'bound', tenantId: '7', projectId: '41' };
@@ -59,10 +61,16 @@ describe('project memory through the durable sync outbox', () => {
       facts: [expect.objectContaining({ source: 'memory-import', content: 'Use the cached workspace build.' })],
     });
     expect(owner.remove).toHaveBeenCalledTimes(1);
+    expect(owner.publish).toHaveBeenCalledTimes(3);
+    expect(owner.publish).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
+      changes: [{ key: expect.stringMatching(/^imported-memory:/), statement: null }],
+      excludeClientEntityId: events[0]!.clientEntityId,
+    }));
     expect(h.stores.state().records[0]).toMatchObject({ deletedAt: now, payload: { key: 'build' } });
     const replay = await h.push(events);
     expect(replay.ok && replay.receipts.map((r) => r.status)).toEqual(['duplicate', 'duplicate', 'duplicate']);
     expect(owner.remove).toHaveBeenCalledTimes(1);
+    expect(owner.publish).toHaveBeenCalledTimes(3);
   });
 
   it('rejects a foreign project identity before accessing its owner', async () => {

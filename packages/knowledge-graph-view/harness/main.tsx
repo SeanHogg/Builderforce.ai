@@ -8,7 +8,8 @@
  */
 
 import { createRoot } from 'react-dom/client';
-import { KnowledgeGraphView, setWorkerFactory } from '../src/index';
+import { KnowledgeGraphView, setWorkerFactory, type KnowledgeGraphSource } from '../src/index';
+import { buildPerfGraph } from '../src/perf/syntheticGraph';
 import '../src/tokens.css';
 // The compute worker as a BLOB worker, as the VS Code webview registers it (`KnowledgeView.tsx`): a single-file page has no
 // worker URL to load, and without the worker the view computes on the main thread.
@@ -30,11 +31,29 @@ const mount = document.getElementById('root');
 if (!mount) throw new Error('harness: index.html has no #root');
 
 const initialFocus = focusFromUrl(window.location.search);
+const parameters = new URLSearchParams(window.location.search);
+
+/** The same large graph as the compute suite, surfaced through the regular async load path. */
+function performanceSource(): KnowledgeGraphSource {
+    const { graph } = buildPerfGraph();
+    const wire = JSON.stringify(graph);
+    return {
+        async scopes() { return [{ rootId: graph.scope.rootId, packs: graph.scope.packs, title: 'Performance fixture' }]; },
+        async load(rootId) {
+            if (rootId !== graph.scope.rootId) return null;
+            performance.mark('knowledge-graph:parse-start');
+            const parsed = JSON.parse(wire) as typeof graph;
+            performance.measure('knowledge-graph:parse', 'knowledge-graph:parse-start');
+            performance.mark('knowledge-graph:arrived');
+            return parsed;
+        },
+    };
+}
 
 createRoot(mount).render(
     <div style={{ position: 'fixed', inset: 0 }}>
         <KnowledgeGraphView
-            source={orderSource()}
+            source={parameters.get('fixture') === 'performance' ? performanceSource() : orderSource()}
             onOpenSource={(location) => console.info('openSource', location)}
             {...(initialFocus ? { initialFocus } : {})}
         />

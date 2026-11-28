@@ -149,6 +149,7 @@ async function syncTask(
   if (task.projectId === undefined) await deps.records.putTask({ ...task, projectId });
   const filed = (await deps.records.getTask(item.taskId)) ?? { ...task, projectId };
   if (projectId === null) {
+    if (filed.replay !== 'batch-v1') await serverChat();
     // No project to file it in: it stays a task on this device (the panel says so).
     if (filed.state !== 'local' || filed.projectId !== null) await deps.records.putTask({ ...filed, projectId: null, state: 'local' });
     return;

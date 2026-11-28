@@ -16,6 +16,7 @@
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { retryingLoad } from "./retryingLoad.js";
+import { toPosixPath } from "../../walk/glob.js";
 import { extractSymbols, MAX_SYMBOLS_PER_FILE, type CodeSymbol, type DefinitionSpan, type SymbolKind } from "../symbols.js";
 
 export interface TreeSitterExtractorOptions {
@@ -179,7 +180,7 @@ const KINDS = new Set<SymbolKind>(["function", "method", "class", "interface", "
 const KIND_PRIORITY: Partial<Record<SymbolKind, number>> = { type: 0, function: 1 };
 
 function extOf(rel: string): string {
-  const base = rel.replace(/\\/g, "/").split("/").pop() ?? "";
+  const base = toPosixPath(rel).split("/").pop() ?? "";
   const dot = base.lastIndexOf(".");
   return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
 }

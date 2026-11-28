@@ -11067,7 +11067,7 @@ function callPathOf(args) {
   if (!args || typeof args !== "object" || Array.isArray(args)) return null;
   const a = args;
   for (const p of [a.path, a.file_path, a.filePath]) {
-    if (typeof p === "string" && p.trim()) return p.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+    if (typeof p === "string" && p.trim()) return toPosixPath(p.trim()).replace(/^\.\//, "");
   }
   return null;
 }
@@ -13813,7 +13813,7 @@ var MAX_TOTAL_BYTES = 16 * 1024 * 1024;
 // ../packages/agent-tools/src/knowledge/fsDirectorySource.ts
 var BUILDERFORCE_INPUTS = /* @__PURE__ */ new Set([".builderforce/ignore", ".builderforce/partitions.json"]);
 function isBuilderforceState(rel2) {
-  const path = rel2.replace(/\\/g, "/");
+  const path = toPosixPath(rel2);
   return path.split("/").includes(".builderforce") && !BUILDERFORCE_INPUTS.has(path);
 }
 

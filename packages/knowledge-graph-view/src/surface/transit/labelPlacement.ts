@@ -73,7 +73,7 @@ class LabelGrid {
     add(box: Box): void {
         const id = this.boxes.push(box) - 1;
         const { left, right, top, bottom } = this.bounds(box);
-        if ((right - left + 1) * (bottom - top + 1) > 256) {
+        if (![left, right, top, bottom].every(Number.isSafeInteger) || (right - left + 1) * (bottom - top + 1) > 256) {
             this.large.push(id);
             return;
         }
@@ -89,6 +89,9 @@ class LabelGrid {
 
     cost(box: Box, own: number): number {
         const { left, right, top, bottom } = this.bounds(box);
+        if (![left, right, top, bottom].every(Number.isSafeInteger)) {
+            return this.boxes.reduce((total, candidate, id) => id === own ? total : total + overlap(box, candidate), 0);
+        }
         const candidates = new Set(this.large);
         for (let y = top; y <= bottom; y++) {
             for (let x = left; x <= right; x++) {

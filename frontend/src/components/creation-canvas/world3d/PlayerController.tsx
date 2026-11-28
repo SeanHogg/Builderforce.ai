@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { CapsuleCollider, RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier';
 import { PointerLockControls } from '@react-three/drei';
-import { Euler, Group, Vector3, type PerspectiveCamera as ThreePerspectiveCamera } from 'three';
+import { Euler, Group, Quaternion, Vector3 } from 'three';
+import { useStageWalker, type StageCameraPose, type WalkerPort } from '@builderforce/stage3d';
 import type { CanvasWorldTransform } from '@builderforce/creation-canvas-contract';
 import { isTypingTarget } from '@/lib/keyboardTarget';
 import { AvatarFigure } from './PlayerAvatar';
@@ -67,6 +68,26 @@ interface PlayerControllerProps {
   onMove?: (position: [number, number, number], yaw: number) => void;
 }
 
+function WalkerCamera({ step, look }: { step: WalkerPort; look: WalkerLook }) {
+  const stage = useStageWalker();
+  const camera = useThree((state) => state.camera);
+  useLayoutEffect(() => {
+    if (!stage) return;
+    stage.current = step;
+    return () => { if (stage.current === step) stage.current = null; };
+  }, [stage, step]);
+  // The standalone world still owns its camera. Inside the shared stage, its rig
+  // steps the walker and commits the resulting pose in the same frame.
+  useFrame(() => {
+    if (stage) return;
+    const pose = step(camera.quaternion);
+    if (!pose) return;
+    camera.position.copy(pose.position);
+    camera.quaternion.copy(pose.orientation);
+  });
+  return look === 'pointerLock' ? <PointerLockControls /> : null;
+}
+
 export default function PlayerController({
   spawn,
   respawnNonce = 0,
@@ -78,9 +99,8 @@ export default function PlayerController({
 }: PlayerControllerProps) {
   const bodyRef = useRef<RapierRigidBody | null>(null);
   const avatarRef = useRef<Group | null>(null);
-  const camera = useThree((s) => s.camera) as ThreePerspectiveCamera;
-  const groundedRef = useRef(false);
   const { rapier, world } = useRapier();
+  const pose = useMemo<StageCameraPose>(() => ({ position: new Vector3(), orientation: new Quaternion() }), []);
   const onMoveRef = useRef(onMove);
   useEffect(() => { onMoveRef.current = onMove; }, [onMove]);
   // Yaw/pitch the drag-look steers. Seeded from wherever the camera was
@@ -126,41 +146,35 @@ export default function PlayerController({
     body.setLinvel({ x: 0, y: 0, z: 0 }, true);
   }, [spawn.position, respawnNonce]);
 
-  useFrame(() => {
+  const step = useCallback<WalkerPort>((heading) => {
     const body = bodyRef.current;
-    if (!body) return;
+    if (!body) return undefined;
 
-    // Drag-look: apply whatever the pointer or finger accumulated since last frame.
+    pose.orientation.copy(heading);
+    const { dx, dy } = takeLook();
+    // Drag-look owns the accumulated heading. Pointer-lock feeds its heading in
+    // each frame, with the same accumulator for touch input.
     if (look === 'drag') {
-      if (!eulerRef.current) eulerRef.current = new Euler(0, 0, 0, 'YXZ').setFromQuaternion(camera.quaternion, 'YXZ');
-      const { dx, dy } = takeLook();
-      if (dx !== 0 || dy !== 0) {
-        eulerRef.current.y -= dx;
-        eulerRef.current.x = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, eulerRef.current.x - dy));
-      }
-      camera.quaternion.setFromEuler(eulerRef.current);
-    } else {
-      // Pointer lock owns the mouse; a finger still contributes through the same
-      // accumulator, applied the way PointerLockControls would have.
-      const { dx, dy } = takeLook();
-      if (dx !== 0 || dy !== 0) {
-        const euler = new Euler(0, 0, 0, 'YXZ').setFromQuaternion(camera.quaternion, 'YXZ');
-        euler.y -= dx;
-        euler.x = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, euler.x - dy));
-        camera.quaternion.setFromEuler(euler);
-      }
+      eulerRef.current ??= new Euler(0, 0, 0, 'YXZ').setFromQuaternion(heading, 'YXZ');
+      eulerRef.current.y -= dx;
+      eulerRef.current.x = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, eulerRef.current.x - dy));
+      pose.orientation.setFromEuler(eulerRef.current);
+    } else if (dx !== 0 || dy !== 0) {
+      const euler = new Euler(0, 0, 0, 'YXZ').setFromQuaternion(heading, 'YXZ');
+      euler.y -= dx;
+      euler.x = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, euler.x - dy));
+      pose.orientation.setFromEuler(euler);
     }
 
     const translation = body.translation();
     const rayOrigin = { x: translation.x, y: translation.y - 0.9, z: translation.z };
     const ray = new rapier.Ray(rayOrigin, { x: 0, y: -1, z: 0 });
-    const hit = world.castRay(ray, GROUND_CHECK_DISTANCE, true, undefined, undefined, undefined, body);
-    groundedRef.current = hit != null;
+    const grounded = world.castRay(ray, GROUND_CHECK_DISTANCE, true, undefined, undefined, undefined, body) != null;
 
     const intent = movementIntent();
 
-    const camForward = new Vector3();
-    camera.getWorldDirection(camForward);
+    const lookDir = new Vector3(0, 0, -1).applyQuaternion(pose.orientation);
+    const camForward = lookDir.clone();
     camForward.y = 0;
     camForward.normalize();
     const camRight = new Vector3(camForward.z, 0, -camForward.x);
@@ -173,7 +187,7 @@ export default function PlayerController({
     const currentVel = body.linvel();
     body.setLinvel({ x: velocity.x, y: currentVel.y, z: velocity.z }, true);
 
-    if (groundedRef.current && intent.jump) {
+    if (grounded && intent.jump) {
       body.setLinvel({ x: velocity.x, y: JUMP_IMPULSE, z: velocity.z }, true);
     }
 
@@ -183,14 +197,11 @@ export default function PlayerController({
     const yaw = Math.atan2(-camForward.x, -camForward.z);
 
     if (cameraView === 'third') {
-      const lookDir = new Vector3();
-      camera.getWorldDirection(lookDir);
-
       let dist = walkerZoom();
       const backRay = new rapier.Ray({ x: headX, y: headY, z: headZ }, { x: -lookDir.x, y: -lookDir.y, z: -lookDir.z });
       const wallHit = world.castRay(backRay, dist, true, undefined, undefined, undefined, body);
       if (wallHit) dist = Math.max(0.5, wallHit.timeOfImpact - CAMERA_WALL_PADDING);
-      camera.position.set(headX - lookDir.x * dist, headY + THIRD_PERSON_HEIGHT - lookDir.y * dist, headZ - lookDir.z * dist);
+      pose.position.set(headX - lookDir.x * dist, headY + THIRD_PERSON_HEIGHT - lookDir.y * dist, headZ - lookDir.z * dist);
 
       const avatar = avatarRef.current;
       if (avatar) {
@@ -198,12 +209,13 @@ export default function PlayerController({
         avatar.rotation.set(0, yaw, 0);
       }
     } else {
-      camera.position.set(headX, headY, headZ);
+      pose.position.set(headX, headY, headZ);
     }
 
     // The body's FEET, which is what a peer avatar is placed by.
     onMoveRef.current?.([translation.x, translation.y - 1.0, translation.z], yaw);
-  });
+    return pose;
+  }, [cameraView, look, pose, rapier, world]);
 
   return (
     <>
@@ -220,7 +232,7 @@ export default function PlayerController({
       <group ref={avatarRef} visible={cameraView === 'third'}>
         <AvatarFigure color={walkerColor} faceUrl={faceUrl} />
       </group>
-      {look === 'pointerLock' && <PointerLockControls />}
+      <WalkerCamera step={step} look={look} />
     </>
   );
 }

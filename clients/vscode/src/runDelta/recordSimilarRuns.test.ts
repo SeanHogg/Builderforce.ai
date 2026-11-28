@@ -24,12 +24,12 @@ const delta = {
 };
 
 function row(runId: string, options: {
-  destination?: EntityDestination; repoKey?: string; finalizedAt?: string; labels?: RunOutcomeLabel[];
+  destination?: EntityDestination; repoKey?: string; finalizedAt?: string; labels?: RunOutcomeLabel[]; deviceId?: string;
 } = {}) {
   const finalizedAt = options.finalizedAt ?? BEFORE;
   return newLocalRecord<RunOutcomeRecordValue>({
     entityType: "run-outcome", id: runOutcomeId(runId, options.repoKey ?? "checkout"),
-    deviceId: HERE, destination: options.destination ?? BOUND, occurredAt: finalizedAt,
+    deviceId: options.deviceId ?? HERE, destination: options.destination ?? BOUND, occurredAt: finalizedAt,
     payload: {
       kind: "run-outcome", runId, repository: REPO,
       features: freezeRunFeatures({ runId, repository: REPO, finalizedAt, entryPoint: "vscode", mode: "interactive" }),
@@ -61,4 +61,19 @@ it("requires 50 distinct, scoped runs whose labels were final and known at run e
   expect(recorded.neighbors).toHaveLength(10);
   expect(predictedOf(recorded)).toEqual([expect.objectContaining({ status: "ok", value: 0, inputDigest: expect.stringMatching(/^[a-f0-9]{64}$/) })]);
   expect((await store.export()).events).toHaveLength(0);
+});
+
+it("keeps a signed-out checkout's similarity cohort on its owner device and checkout", async () => {
+  const store = createMemoryLocalFirstStore();
+  const destination = { kind: "unbound" } as const;
+  const offline = { ...delta, value: { ...delta.value, projectId: undefined } };
+  await store.transact(async (tx) => {
+    await tx.put(row("target", { destination, finalizedAt: RUN_END, labels: [] }));
+    for (let i = 0; i < 49; i++) await tx.put(row(`local-${i}`, { destination }));
+    await tx.put(row("different-checkout", { destination, repoKey: "another-path" }));
+    await tx.put(row("different-device", { destination, deviceId: "another-device" }));
+  });
+  expect(await recordSimilarRuns(store, HERE, offline)).toBe(false);
+  await store.transact(async (tx) => { await tx.put(row("last-local", { destination })); });
+  expect(await recordSimilarRuns(store, HERE, offline)).toBe(true);
 });

@@ -294,10 +294,12 @@ describe('the editor knowledge source — the staged fix steps', () => {
     const host = fakeHost();
     const seen: string[] = [];
     const source = createHostKnowledgeGraphSource(host.t);
-    const results = await source.runFixChecks!({ finding, applied: { changed: ['a.ts'] } }, (u) => seen.push(`${u.id}:${u.status}`));
+    const partnerTests = ['packages/core/src/related.test.ts'];
+    const results = await source.runFixChecks!({ finding, applied: { changed: ['a.ts'] }, partnerTests }, (u) => seen.push(`${u.id}:${u.status}`));
     expect(checksOf(host)).toEqual(['types', 'tests', 'rescan']);
     expect(seen).toEqual(['types:running', 'types:pass', 'tests:running', 'tests:pass', 'rescan:running', 'rescan:pass']);
     expect(results.map((r) => r.id)).toEqual(['types', 'tests', 'rescan']);
+    expect(host.calls.filter((c) => c.op === 'runFixCheck' && c.partnerTests)).toMatchObject([{ check: 'tests', partnerTests }]);
     expect(host.calls.filter((c) => c.op === 'runFixCheck').every((c) => (c as { finding?: unknown }).finding === finding)).toBe(true); // the re-scan needs the finding
   });
 

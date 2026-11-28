@@ -197,7 +197,7 @@ export class KnowledgeBridge implements vscode.Disposable {
       case "stopRecording": this.rootOf(call.rootId); this.traces.stop(call.rootId); return null;
       case "retrySync": await retryRootSync(this.secrets, this.rootOf(call.rootId)); return null;
       case "applyFix": return this.applyFix(call.rootId, call.finding);
-      case "runFixCheck": return this.fixes.check(call.rootId, this.rootOf(call.rootId).rootPath, call.check, call.finding);
+      case "runFixCheck": return this.fixes.check(call.rootId, this.rootOf(call.rootId).rootPath, call.check, call.finding, call.partnerTests);
       case "previewFix": return this.fixes.preview(call.rootId, this.rootOf(call.rootId).rootPath, call.finding);
       case "undoFix": return this.fixes.undo(call.rootId, this.rootOf(call.rootId).rootPath, call.fixId);
       case "cancelFixCheck": this.fixes.cancel(call.rootId); return null;

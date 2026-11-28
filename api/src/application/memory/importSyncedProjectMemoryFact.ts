@@ -12,8 +12,8 @@ import {
   appliedExisting, appliedNew, conflict, mutateGate, preludeRejection, rejected, sameCanonical,
 } from '../sync/importers';
 import type { SyncMutationImporter } from '../sync/syncPorts';
-import { importedProjectMemoryKey, IMPORTED_PROJECT_MEMORY_SOURCE } from './importProjectMemoryFacts';
-import { projectMemoryOwnerId } from './projectMemoryFactProjection';
+import { importedProjectMemoryKey, IMPORTED_PROJECT_MEMORY_SOURCE, projectMemoryOwnerId } from './projectMemoryKeys';
+import { publishProjectMemoryFactChanges } from './projectMemoryFactProjection';
 
 /** Project memory writes and their outbox receipts commit on the same transaction. */
 export function projectMemoryFactImporter(tx: Tx, env: Env): SyncMutationImporter {
@@ -33,7 +33,7 @@ export function projectMemoryFactImporter(tx: Tx, env: Env): SyncMutationImporte
     if (!parsed || (!deleting && !statement) || event.clientEntityId !== projectMemoryFactId(ctx.destination, parsed.key)) {
       return rejected('project_memory_fact_invalid');
     }
-    const fact = { ...parsed, ...(statement ? { statement } : {}) };
+    const fact = { kind: parsed.kind, key: parsed.key, ...(statement ? { statement } : {}) };
 
     const tenantId = ctx.auth.tenantId;
     await drizzleLedger(db, tenantId, projectId).lock();
@@ -62,9 +62,15 @@ export function projectMemoryFactImporter(tx: Tx, env: Env): SyncMutationImporte
     } else {
       const result = await writeKnowledge({
         env, db, tenantId, projectId, store, blobs: extracted, userId: null, embedFacts: false, skipVersionBump: true,
+        projectMemoryEventOwnsProjection: true,
       }, { facts: [{ key, content: fact.statement!, source: IMPORTED_PROJECT_MEMORY_SOURCE, fileAnchors: [] }] });
       if (result.factsWritten !== 1) return rejected('project_memory_fact_owned_elsewhere');
     }
+    await publishProjectMemoryFactChanges(tx, {
+      tenantId, projectId, actorId: ctx.auth.userId,
+      changes: [{ key, statement: deleting ? null : fact.statement! }],
+      excludeClientEntityId: event.clientEntityId,
+    });
     ctx.afterCommit(() => bumpKnowledgeVersion(env, tenantId, projectId));
     return appliedNew(projectMemoryOwnerId(projectId, key), (mapping?.serverVersion ?? 0) + 1, ctx.destinationKey, fact);
   };

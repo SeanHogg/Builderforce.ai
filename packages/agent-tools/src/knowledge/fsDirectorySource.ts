@@ -116,7 +116,7 @@ const join = (a: string, b: string): string => (a ? `${a}/${b}` : b);
  * rather than being one of the review's two inputs — analysis output, snapshots, indexes.
  */
 export function isBuilderforceState(rel: string): boolean {
-    const path = rel.replace(/\\/g, '/');
+    const path = toPosixPath(rel);
     return path.split('/').includes('.builderforce') && !BUILDERFORCE_INPUTS.has(path);
 }
 

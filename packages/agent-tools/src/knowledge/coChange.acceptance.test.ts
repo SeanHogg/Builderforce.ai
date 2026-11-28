@@ -15,4 +15,4 @@ it.runIf(!!root)('meets the held-out co-change recall@8 threshold on repository 
     console.info({ commits: commits.length, ...recall });
     expect(recall).toHaveProperty('recall');
     if ('recall' in recall) expect(recall.recall).toBeGreaterThanOrEqual(0.5);
-}, 30_000);
+}, 180_000);

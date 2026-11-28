@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkCommand, detectManager, execCheck, isCheckId, resolveCheck } from "./knowledgeFixSteps";
+import { checkCommand, detectManager, execCheck, isCheckId, partnerTestRoots, resolveCheck } from "./knowledgeFixSteps";
 
 vi.mock("vscode", async () => (await import("./vscodeL10nMock")).vscodeL10nMock);
 
@@ -57,6 +57,22 @@ describe("the package manager", () => {
 });
 
 describe("running a check", () => {
+  it("deduplicates nested partner packages and treats root tests as part of the existing suite", async () => {
+    const root = await temp();
+    const pkg = join(root, "packages", "partner");
+    await mkdir(pkg, { recursive: true });
+    await Promise.all([
+      writeFile(join(pkg, "package.json"), "{}"),
+      writeFile(join(pkg, "one.test.ts"), ""),
+      writeFile(join(pkg, "two.test.ts"), ""),
+      writeFile(join(root, "root.test.ts"), ""),
+    ]);
+    expect(await partnerTestRoots(root, [
+      "packages/partner/one.test.ts", "packages/partner/two.test.ts", "root.test.ts",
+      "packages/partner/missing.test.ts", join(pkg, "one.test.ts"), "../outside.test.ts",
+    ])).toEqual([await realpath(pkg)]);
+  });
+
   it("a project with no script for the check resolves to nothing: no command, nothing to spawn", async () => {
     const root = await temp();
     await writeFile(join(root, "package.json"), JSON.stringify({ scripts: { build: "x" } }));

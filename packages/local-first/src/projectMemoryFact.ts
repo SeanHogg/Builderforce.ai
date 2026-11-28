@@ -11,6 +11,7 @@ export type ProjectMemoryFact = {
   readonly kind: typeof PROJECT_MEMORY_FACT_KIND;
   readonly key: string;
   readonly statement?: string;
+  readonly expiresAt?: string;
 };
 
 /** Project identity is immutable. The same key in a second project gets a separate record. */
@@ -25,11 +26,16 @@ function isProjectMemoryFactPayload(payload: unknown): boolean {
 /** An absent statement is reserved for a tombstone. */
 export function readProjectMemoryFact(payload: unknown, deleted: boolean): ProjectMemoryFact | undefined {
   if (!isProjectMemoryFactPayload(payload)) return undefined;
-  const { key, statement } = payload as Record<string, unknown>;
+  const { key, statement, expiresAt } = payload as Record<string, unknown>;
   if (typeof key !== 'string' || !key.trim() || key !== key.trim() || key.length > 255) return undefined;
   if (deleted) return { kind: PROJECT_MEMORY_FACT_KIND, key };
   if (typeof statement !== 'string' || !statement.trim() || statement.length > MAX_PROJECT_MEMORY_STATEMENT_CHARS) return undefined;
-  return { kind: PROJECT_MEMORY_FACT_KIND, key, statement: statement.trim() };
+  if (expiresAt !== undefined && (typeof expiresAt !== 'string' || !Number.isFinite(Date.parse(expiresAt)))) return undefined;
+  return { kind: PROJECT_MEMORY_FACT_KIND, key, statement: statement.trim(), ...(typeof expiresAt === 'string' ? { expiresAt } : {}) };
+}
+
+export function isProjectMemoryFactExpired(fact: ProjectMemoryFact, now = Date.now()): boolean {
+  return fact.expiresAt !== undefined && Date.parse(fact.expiresAt) <= now;
 }
 
 /** Journal an explicit project import or edit with its original destination. */

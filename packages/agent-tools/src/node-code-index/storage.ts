@@ -58,10 +58,11 @@ function parseStored(bytes: Buffer | undefined): StoredCodeIndex | undefined {
  * source bodies stay gitignored. A file under the older realpath-hash name is read once,
  * rewritten under the new name, and deleted.
  */
-export async function codeIndexStorage(root: string, rootId?: string, onFailure?: IndexFailureSink) {
+export async function codeIndexStorage(root: string, rootId?: string, onFailure?: IndexFailureSink, corpus: "code" | "notes" = "code") {
   const directory = await ensureLocalIndexDir(root);
-  const id = localIndexStem(root, rootId);
-  const path = codeIndexPath(root, rootId);
+  const stem = localIndexStem(root, rootId);
+  const id = corpus === "notes" ? `${stem}.notes` : stem;
+  const path = codeIndexPath(root, rootId, corpus);
   const legacyPath = join(directory, `${sha256Hex(root).slice(0, 24)}.idx`);
   const lockFiles = {
     async read(name: string) { return (await readRegularFile(join(directory, name), 1_024))?.toString("utf-8"); },
@@ -107,6 +108,7 @@ export async function codeIndexStorage(root: string, rootId?: string, onFailure?
     async read(): Promise<StoredCodeIndex | undefined> {
       const current = await readRegularFile(path, MAX_FILE_BYTES);
       if (current) return parseStored(current);
+      if (corpus === "notes") return undefined;
       const legacy = await readRegularFile(legacyPath, MAX_FILE_BYTES).catch(() => undefined);
       const stored = parseStored(legacy);
       if (legacy && stored) await migrate(legacy);

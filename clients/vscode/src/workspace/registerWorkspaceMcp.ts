@@ -2,6 +2,11 @@ import { isAbsolute, relative, resolve } from "node:path";
 import * as vscode from "vscode";
 import { createWorkspaceMcpTools, WORKSPACE_MCP_INFO } from "@builderforce/workspace-mcp";
 import { hostLog } from "../host/hostLog";
+import { chatAccountDestination } from "../auth/chatAccount";
+import { canManageActiveWorkspace } from "../bfApi";
+import { localBrainApplication } from "../localFirst/localFirstStore";
+import { createProjectMemoryMcpTools } from "../memory/projectMemoryMcp";
+import { getSelectedProject, onProjectChange } from "../project/projectState";
 import { knowledgeRootId } from "../knowledge/knowledgeRoots";
 import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
 import { findRipgrep } from "../tools/ripgrep";
@@ -19,7 +24,7 @@ function trustedWorkspaceRoots(): string[] {
 export function registerWorkspaceMcp(context: vscode.ExtensionContext): void {
   if (typeof vscode.lm?.registerMcpServerDefinitionProvider !== "function") return;
   const changed = new vscode.EventEmitter<void>();
-  const tools = createWorkspaceMcpTools((requestedRoot) => {
+  const workspaceTools = createWorkspaceMcpTools((requestedRoot) => {
     const roots = trustedWorkspaceRoots();
     const root = requestedRoot && isAbsolute(requestedRoot)
       ? roots.find((folder) => relative(folder, requestedRoot) === "")
@@ -27,6 +32,20 @@ export function registerWorkspaceMcp(context: vscode.ExtensionContext): void {
     if (!root) throw new Error("Choose an open, trusted workspace folder as projectRoot");
     return { root, caps: buildLocalCapabilityProvider(root, { ripgrep: findRipgrep }) };
   }, { grammar: symbolGrammarOptions, watch: vscodeWatchPort(), rootId: knowledgeRootId });
+  const local = localBrainApplication(context);
+  const projectMemoryTools = createProjectMemoryMcpTools({
+    store: local.store,
+    deviceId: local.deviceId,
+    activeProject: () => {
+      if (trustedWorkspaceRoots().length === 0) return undefined;
+      const account = chatAccountDestination();
+      const project = getSelectedProject();
+      if (!project || account?.kind !== "bound") return undefined;
+      return { ...account, projectId: String(project.id) };
+    },
+    mayWrite: () => canManageActiveWorkspace(context.secrets),
+  });
+  const tools = [...workspaceTools, ...projectMemoryTools];
 
   let listener: ReturnType<typeof startWorkspaceMcpListener> | undefined;
   let disposed = false;
@@ -54,6 +73,7 @@ export function registerWorkspaceMcp(context: vscode.ExtensionContext): void {
     }),
     vscode.workspace.onDidChangeWorkspaceFolders(() => changed.fire()),
     vscode.workspace.onDidGrantWorkspaceTrust(() => changed.fire()),
+    onProjectChange(() => changed.fire()),
     changed,
     { dispose: () => {
       disposed = true;

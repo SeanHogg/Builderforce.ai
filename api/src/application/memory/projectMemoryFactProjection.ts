@@ -1,5 +1,4 @@
-import { and, eq } from 'drizzle-orm';
-import { MEMORY_FACT_PREFIX } from '@builderforce/agent-tools';
+import { and, eq, inArray } from 'drizzle-orm';
 import { destinationKey, PROJECT_MEMORY_FACT_KIND, projectMemoryFactId, readProjectMemoryFact, type EntityDestination, type LocalRecord } from '@builderforce/local-first';
 import { hashSyncPayload } from '../../domain/sync/syncProtocol';
 import type { Env } from '../../env';
@@ -9,36 +8,35 @@ import { syncEntityMappings, syncRecords } from '../../infrastructure/database/s
 import { storeSetFor } from '../../infrastructure/repositories/SyncRepository';
 import { drizzleLedger } from '../knowledge/knowledgeLedger';
 import { bumpKnowledgeVersion } from '../knowledge/knowledgeVersion';
+import { KnowledgeWriteError } from '../knowledge/knowledgeWriteError';
+import { isImportedProjectMemoryKey, projectMemoryOwnerId } from './projectMemoryKeys';
 
-export function projectMemoryOwnerId(projectId: number, factKey: string): string {
-  return `${projectId}:${factKey}`;
-}
-
-export function isImportedProjectMemoryKey(key: string): boolean {
-  const digest = key.trim().slice(MEMORY_FACT_PREFIX.importedMemory.length);
-  return key.trim().startsWith(MEMORY_FACT_PREFIX.importedMemory) && /^[a-f0-9]{64}$/.test(digest);
-}
-
-/** Shared Cloud owner for the regular fact routes. Ordinary project facts keep their existing path. */
-export async function mutateProjectMemoryFact<T>(input: {
-  db: Db; env: Env; tenantId: number; projectId: number; key: string; actorId: string | null;
+/** Keep canonical fact changes and device projections in one transaction. */
+export async function mutateProjectMemoryFacts<T>(input: {
+  db: Db; env: Env; tenantId: number; projectId: number; keys: readonly string[]; actorId: string | null;
+  skipVersionBump?: boolean;
 }, mutate: (db: Db, inMemoryTransaction: boolean) => Promise<{ result: T; changed: boolean }>): Promise<T> {
   const { db, env, tenantId, projectId, actorId } = input;
-  const key = input.key.trim();
-  if (!isImportedProjectMemoryKey(key)) return (await mutate(db, false)).result;
+  const keys = [...new Set(input.keys.map((key) => key.trim().slice(0, 255)).filter(isImportedProjectMemoryKey))];
+  if (keys.length === 0) return (await mutate(db, false)).result;
   const outcome = await inTransaction(db, async (tx) => {
     const bound = tx as unknown as Db;
     await drizzleLedger(bound, tenantId, projectId).lock();
     const result = await mutate(bound, true);
     if (result.changed) {
-      const [fact] = await tx.select({ content: projectFacts.content }).from(projectFacts).where(and(
-        eq(projectFacts.tenantId, tenantId), eq(projectFacts.projectId, projectId), eq(projectFacts.key, key),
-      )).limit(1);
-      await publishProjectMemoryFactChange(tx, { tenantId, projectId, key, statement: fact?.content ?? null, actorId });
+      const facts = await tx.select({ key: projectFacts.key, content: projectFacts.content, expiresAt: projectFacts.expiresAt, supersededBy: projectFacts.supersededBy }).from(projectFacts).where(and(
+        eq(projectFacts.tenantId, tenantId), eq(projectFacts.projectId, projectId), inArray(projectFacts.key, keys),
+      ));
+      const live = new Map(facts.filter((fact) => fact.supersededBy == null).map((fact) => [fact.key, fact]));
+      await publishProjectMemoryFactChanges(tx, {
+        tenantId, projectId, actorId, changes: keys.map((key) => ({
+          key, statement: live.get(key)?.content ?? null, expiresAt: live.get(key)?.expiresAt?.toISOString(),
+        })),
+      });
     }
     return result;
   });
-  if (outcome.changed) await bumpKnowledgeVersion(env, tenantId, projectId);
+  if (outcome.changed && !input.skipVersionBump) await bumpKnowledgeVersion(env, tenantId, projectId);
   return outcome.result;
 }
 
@@ -53,21 +51,36 @@ function projectDestination(key: string, tenantId: number, projectId: number): E
 export async function publishProjectMemoryFactChange(tx: Tx, input: {
   tenantId: number; projectId: number; key: string; statement: string | null; actorId: string | null;
 }): Promise<void> {
-  const { tenantId, projectId, key, statement, actorId } = input;
-  const serverId = projectMemoryOwnerId(projectId, key);
+  await publishProjectMemoryFactChanges(tx, { ...input, changes: [input] });
+}
+
+export async function publishProjectMemoryFactChanges(tx: Tx, input: {
+  tenantId: number; projectId: number; actorId: string | null;
+  changes: readonly { key: string; statement: string | null; expiresAt?: string }[];
+  excludeClientEntityId?: string;
+}): Promise<void> {
+  const { tenantId, projectId, actorId, changes } = input;
+  if (changes.length === 0) return;
+  const values = new Map(changes.map((change) => [projectMemoryOwnerId(projectId, change.key), change]));
   const mirrors = await tx.select({ row: syncRecords }).from(syncEntityMappings)
     .innerJoin(syncRecords, and(
       eq(syncRecords.tenantId, syncEntityMappings.tenantId), eq(syncRecords.entityType, syncEntityMappings.entityType),
       eq(syncRecords.clientEntityId, syncEntityMappings.clientEntityId),
-    )).where(and(eq(syncEntityMappings.tenantId, tenantId), eq(syncEntityMappings.entityType, PROJECT_MEMORY_FACT_KIND), eq(syncEntityMappings.serverId, serverId)));
+    )).where(and(eq(syncEntityMappings.tenantId, tenantId), eq(syncEntityMappings.entityType, PROJECT_MEMORY_FACT_KIND), inArray(syncEntityMappings.serverId, [...values.keys()])));
   const stores = storeSetFor(tx);
   const now = new Date();
-  const deleted = statement === null;
   for (const { row } of mirrors) {
+    if (row.clientEntityId === input.excludeClientEntityId) continue;
+    const serverId = row.serverId;
+    const change = values.get(serverId);
+    if (change === undefined) continue;
+    const { statement, expiresAt } = change;
+    const deleted = statement === null;
     const previous = readProjectMemoryFact(row.payload, row.deletedAt !== null);
     const destination = projectDestination(row.destinationKey, tenantId, projectId);
-    const payload = previous && readProjectMemoryFact({ ...previous, statement }, deleted);
-    if (!payload || !destination || row.clientEntityId !== projectMemoryFactId(destination, payload.key)) continue;
+    if (!previous || !destination || row.clientEntityId !== projectMemoryFactId(destination, previous.key)) continue;
+    const payload = readProjectMemoryFact({ kind: PROJECT_MEMORY_FACT_KIND, key: previous.key, statement, expiresAt }, deleted);
+    if (!payload) throw new KnowledgeWriteError(400, 'project_memory_fact_invalid', 'The fact cannot be represented in project memory sync.');
     const payloadHash = hashSyncPayload(payload);
     if (payloadHash === row.payloadHash && deleted === (row.deletedAt !== null)) continue;
     const version = row.version + 1;

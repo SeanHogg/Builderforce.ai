@@ -1,15 +1,8 @@
-import { MEMORY_FACT_PREFIX } from '@builderforce/agent-tools';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { sha256Hex } from '../../domain/shared/hash';
 import { knowledgeWritePortsFor } from '../knowledge/knowledgeWritePorts';
 import { writeKnowledge } from '../knowledge/writeKnowledge';
-
-export const IMPORTED_PROJECT_MEMORY_SOURCE = 'memory-import';
-
-export async function importedProjectMemoryKey(key: string): Promise<string> {
-  return MEMORY_FACT_PREFIX.importedMemory + await sha256Hex(key);
-}
+import { importedProjectMemoryKey, IMPORTED_PROJECT_MEMORY_SOURCE } from './projectMemoryKeys';
 
 /** Store explicitly imported memories under deterministic keys in the selected project. */
 export async function importProjectMemoryFacts(

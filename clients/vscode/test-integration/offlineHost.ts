@@ -6,8 +6,10 @@ import * as vscode from 'vscode';
 import type { OfflineWorkIdentity, OfflineWorkState } from '../../../packages/local-first/src/networkDenialScenario.js';
 import { approveNativeConsent } from './offlineConsent.js';
 
-function readTicket(ticketId: string): Thenable<OfflineWorkState | undefined> {
-  return vscode.commands.executeCommand('builderforce.localWork.readTicket', ticketId);
+async function readTicket(ticketId: string): Promise<OfflineWorkState | undefined> {
+  const work = await vscode.commands.executeCommand<OfflineWorkState>('builderforce.localWork.readTicket', ticketId);
+  // VS Code presents an outstanding journal row as "syncing", even when the policy keeps it queued.
+  return work?.status === 'syncing' ? { ...work, status: 'pending' } : work;
 }
 
 async function grantSync(ticketId: string): Promise<OfflineWorkState> {

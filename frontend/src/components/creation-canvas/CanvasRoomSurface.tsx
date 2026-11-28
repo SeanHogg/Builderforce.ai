@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Canvas } from '@react-three/fiber';
+import { StageViewport } from '@builderforce/stage3d';
 import {
   roomDesignGeometry, roomDesignSeats,
   type CanvasPresenceSpatial, type CanvasPresenceState,
@@ -15,7 +15,7 @@ import { isTypingTarget } from '@/lib/keyboardTarget';
 import { canRenderWebgl } from '@/lib/canRenderWebgl';
 import { useTheme } from '@/lib/useTheme';
 import { spatialPeers, type LivePresenceMap } from '@/lib/canvas/livePresence';
-import { ROOM_PALETTES, assignRoomSeats, roomSeatPlacement, type RoomOccupant } from '@/lib/canvas/roomSeating';
+import { ROOM_EYE_HEIGHT, ROOM_PALETTES, assignRoomSeats, roomSeatPlacement, type RoomOccupant } from '@/lib/canvas/roomSeating';
 import { DEFAULT_ROOM_SESSION_SPOT, placeSessionInRoom } from '@/lib/canvas/roomSession';
 import type { RoomCreation } from '@/lib/canvas/roomCreations';
 import type { RoomSpeech } from '@/lib/canvas/roomSpeech';
@@ -142,6 +142,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
   // Safe during the first render: this surface is only reached through a `ssr: false`
   // dynamic import, and the probe guards for a missing document anyway.
   const [webgl] = useState(canRenderWebgl);
+  const [reducedMotion] = useState(() => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const stageRef = useRef<HTMLDivElement>(null);
 
   const [sessionOpen, setSessionOpen] = useState(sessionInitiallyOpen);
@@ -277,9 +278,18 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
         <div className={styles.stage} ref={stageRef}>
           {overlay ?? (
             <>
-              <Canvas
+              <StageViewport
                 shadows
+                frameloop="always"
                 camera={{ position: [0, 3.4, 6.4], fov: 55, near: 0.1, far: 160 }}
+                view={{ mode: walking ? 'walk' : 'orbit', reducedMotion, orbit: {
+                  enabled: !dragging,
+                  target: [0, ROOM_EYE_HEIGHT * 0.8, 0],
+                  minDistance: 1.2,
+                  maxDistance: Math.max(14, Math.max(design.floor.width, design.floor.depth) * 1.2),
+                  minPolarAngle: 0.25,
+                  maxPolarAngle: Math.PI / 2 - 0.06,
+                } }}
                 {...(designing ? { onPointerMissed: () => designer.select(null) } : {})}
               >
                 <RoomGeometryProvider geometry={geometry}>
@@ -288,8 +298,6 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
                     palette={palette}
                     design={design}
                     unknownLabel={t('unknown')}
-                    controlsEnabled={!dragging}
-                    orbit={!walking}
                     hiddenUserId={walking ? currentUserId : null}
                     speech={speech}
                     thinkingLabel={t('thinking')}
@@ -340,7 +348,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
                     {walking && <RoomWalk design={design} cameraView={cameraView} walkerColor={palette.self} walkerFaceUrl={seats.find((seat) => seat.isSelf)?.avatarUrl ?? null} respawnNonce={respawnNonce} onMove={walkMove} />}
                   </RoomScene>
                 </RoomGeometryProvider>
-              </Canvas>
+              </StageViewport>
               <RoomModeBar mode={mode} onMode={setMode} walk={{ cameraView, onToggleCamera: toggleCamera, onRespawn: toDoor }} />
               <p className={styles.hint}>{t(walking ? 'walkHint' : designing ? 'design.hint' : 'navigateHint')}</p>
               {walking && <WalkerTouchControls />}

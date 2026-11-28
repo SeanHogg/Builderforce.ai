@@ -3,10 +3,9 @@
  * `dynamic(..., { ssr: false })` import, since WebGL has no server-side render.
  */
 import { useMemo, type ReactNode } from 'react';
-import { OrbitControls } from '@react-three/drei';
 import { roomDesignSeats, type CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import {
-  ROOM_EYE_HEIGHT, ROOM_SEAT_RADIUS,
+  ROOM_SEAT_RADIUS,
   bodyColor, seatPlacement,
   type RoomPalette, type RoomSeat,
 } from '@/lib/canvas/roomSeating';
@@ -37,9 +36,8 @@ import { PeerAvatar } from './PeerAvatar';
  * (`lib/canvas/roomSpeech.ts`); this scene only puts it over the right seat.
  *
  * ── LOOKING AND WALKING ──────────────────────────────────────────────────────
- * The camera orbits by default — the right way to see every face at a standup. When
- * the reader chooses to walk, the walker owns the camera (`orbit: false`), and the
- * reader's own body is theirs to draw (`hiddenUserId`), not a figure parked in a chair.
+ * The stage owns the camera. When the reader chooses to walk they draw their own
+ * body, so the room hides the figure at their seat (`hiddenUserId`).
  */
 
 export interface RoomSceneProps {
@@ -48,10 +46,6 @@ export interface RoomSceneProps {
   design: CanvasRoomDesign;
   /** Label for a peer the roster has not named yet. Translated by the host. */
   unknownLabel: string;
-  /** Whether the orbit camera answers the pointer — false while something is dragged. */
-  controlsEnabled?: boolean;
-  /** False while walking: the walker owns the camera. */
-  orbit?: boolean;
   /** A body NOT drawn at its seat — the viewer's, while their walker is their body. */
   hiddenUserId?: string | null;
   /** What each seat is saying, keyed by `RoomSeat.userId` (`lib/canvas/roomSpeech.ts`). */
@@ -76,7 +70,7 @@ function bubbleFor(said: RoomSpeech | undefined, thinkingLabel: string | undefin
 }
 
 export function RoomScene({
-  seats, palette, design, unknownLabel, controlsEnabled = true, orbit = true, hiddenUserId = null,
+  seats, palette, design, unknownLabel, hiddenUserId = null,
   speech, thinkingLabel, onSelectSpeech, selectSpeechLabel, children,
 }: RoomSceneProps) {
   const width = design.floor.width;
@@ -161,21 +155,6 @@ export function RoomScene({
 
       {children}
 
-      {orbit && (
-        <OrbitControls
-          enabled={controlsEnabled}
-          enableDamping
-          dampingFactor={0.1}
-          enablePan
-          target={[0, ROOM_EYE_HEIGHT * 0.8, 0]}
-          minDistance={1.2}
-          maxDistance={Math.max(14, Math.max(width, depth) * 1.2)}
-          // Never below the floor and never straight down: both are views of a
-          // room from somewhere nobody can stand.
-          minPolarAngle={0.25}
-          maxPolarAngle={Math.PI / 2 - 0.06}
-        />
-      )}
     </>
   );
 }

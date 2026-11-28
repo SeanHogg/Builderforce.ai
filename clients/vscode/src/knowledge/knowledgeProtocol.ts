@@ -100,7 +100,7 @@ export type KnowledgeCall =
   | { op: "retrySync"; rootId: string }
   | { op: "applyFix"; rootId: string; finding: Finding }
   // The staged fix flow: one of the four checks (build, types, lint, tests) through the project's own script, and undo of an applied fix.
-  | { op: "runFixCheck"; rootId: string; check: string; finding: Finding }
+  | { op: "runFixCheck"; rootId: string; check: string; finding: Finding; partnerTests?: string[] }
   | { op: "previewFix"; rootId: string; finding: Finding }
   // Undo names only the fix the host recorded; never paths.
   | { op: "undoFix"; rootId: string; fixId: string }

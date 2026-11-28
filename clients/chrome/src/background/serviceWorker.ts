@@ -120,7 +120,7 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
   const replayTask = createWorkSync({
     records,
     store: createIndexedDbLocalFirstStore(workDb),
-    lease: createIndexedDbSyncLease(workDb),
+    lease: createIndexedDbSyncLease({ ...workDb, partition: 'worker-sync' }),
     deviceId: () => (deviceId ??= readDeviceId().catch((error: unknown) => {
       deviceId = undefined;
       throw error;

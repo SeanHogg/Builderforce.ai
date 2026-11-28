@@ -50,6 +50,9 @@ import { authorizePackUpload } from './packAccess';
 import { ensurePackScope, fencePackRelations } from './packWriteFence';
 import { KnowledgeWriteError } from './knowledgeWriteError';
 import { isCodemapKey } from '../llm/projectFactsCodemap';
+import { mutateProjectMemoryFacts } from '../memory/projectMemoryFactProjection';
+import { knowledgeWritePortsFor } from './knowledgeWritePorts';
+import { IMPORTED_PROJECT_MEMORY_SOURCE, isImportedProjectMemoryKey } from '../memory/projectMemoryKeys';
 
 /** Rows (facts + relations + stale marks) one call may carry. */
 export const MAX_KNOWLEDGE_WRITE_ROWS = 500;
@@ -106,6 +109,8 @@ export interface WriteKnowledgeDeps {
   packAuthorized?: boolean;
   /** The caller bumps the knowledge version ONCE for a larger unit of work (a pack apply: many calls, one transaction). */
   skipVersionBump?: boolean;
+  /** A device event records its own mapping and change when its canonical write succeeds. */
+  projectMemoryEventOwnsProjection?: boolean;
 }
 
 export interface KnowledgeWriteResult {
@@ -170,6 +175,18 @@ function assertWritable(input: KnowledgeWriteInput, userId: string | null): void
 
 export async function writeKnowledge(deps: WriteKnowledgeDeps, input: KnowledgeWriteInput): Promise<KnowledgeWriteResult> {
   assertWritable(input, deps.userId);
+  const memoryKeys = (input.facts ?? []).map(({ key }) => key).filter(isImportedProjectMemoryKey);
+  if (!deps.projectMemoryEventOwnsProjection && memoryKeys.length > 0) {
+    return mutateProjectMemoryFacts({ ...deps, keys: memoryKeys, actorId: deps.userId }, async (db) => {
+      const { store, extracted } = knowledgeWritePortsFor(deps.env, db, deps.tenantId, deps.projectId);
+      const result = await writeKnowledgeRows({ ...deps, db, store, blobs: extracted, skipVersionBump: true }, input);
+      return { result, changed: result.factsWritten > 0 || result.relationsWritten > 0 || result.staleMarked > 0 || input.scope !== undefined };
+    });
+  }
+  return writeKnowledgeRows(deps, input);
+}
+
+async function writeKnowledgeRows(deps: WriteKnowledgeDeps, input: KnowledgeWriteInput): Promise<KnowledgeWriteResult> {
   const { env, db, tenantId, projectId, store, blobs, userId } = deps;
   const result: KnowledgeWriteResult = { factsWritten: 0, relationsWritten: 0, staleMarked: 0 };
   const defaultOrigin: StoredFact['origin'] = userId ? 'human' : 'agent';
@@ -182,6 +199,8 @@ export async function writeKnowledge(deps: WriteKnowledgeDeps, input: KnowledgeW
   // A pack never overwrites a fact it does not own (its key may equal a person's or agent's fact):
   // removing the pack deletes by `source`, so an overwritten foreign fact would be destroyed with it.
   const owners = packRoot ? await store.factSources((input.facts ?? []).map((f) => f.key)) : undefined;
+  const importedKeys = (input.facts ?? []).map(({ key }) => key.trim()).filter(isImportedProjectMemoryKey);
+  const importedSources = !packRoot && importedKeys.length > 0 ? await store.factSources(importedKeys) : undefined;
 
   /** Pack writes: the fact keys the pack owns (stored under it already, or written by this call). */
   const ownedKeys = new Set<string>();
@@ -220,7 +239,8 @@ export async function writeKnowledge(deps: WriteKnowledgeDeps, input: KnowledgeW
         key: f.key,
         // A model's claim quotes a bounded number of lines and characters — never a file body (§5.2).
         content: origin === 'model' ? clampClaim(f.content) : f.content,
-        source: packRoot ?? (f.source || 'knowledge'),
+        source: packRoot ?? (importedSources?.get(f.key.trim()) === IMPORTED_PROJECT_MEMORY_SOURCE
+          ? IMPORTED_PROJECT_MEMORY_SOURCE : f.source || 'knowledge'),
         opts: {
           ...(f.expiresAt !== undefined ? { expiresAt: f.expiresAt } : {}),
           ...(f.importance != null ? { importance: f.importance } : {}),

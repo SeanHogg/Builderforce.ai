@@ -19,7 +19,7 @@ import { sourcePathOf } from "@builderforce/agent-tools/knowledge";
 import { ExportRemovalRefusal } from "@seanhogg/builderforce-code/edit";
 import { PathRefusal } from "./knowledgeFixPaths";
 import { applyCodemod, applyPlanned, exportNameOf, fixBranchName, isFixableKind, nodeFixPorts, serialized, type FixPorts } from "./knowledgeFixes";
-import { execCheck, resolveCheck } from "./knowledgeFixSteps";
+import { execCheck, partnerTestRoots, resolveCheck } from "./knowledgeFixSteps";
 import { fixText } from "./knowledgeFixText";
 import { undoSnapshot, UndoPartial, type FixSnapshot } from "./knowledgeFixUndo";
 import { previewOf, runKnipReport, stillReported } from "./knowledgeKnipReport";
@@ -182,17 +182,28 @@ export class KnowledgeFixSession {
   }
 
   /** Runs one check. A second check for the same root while one is running or waiting is refused. */
-  async check(rootId: string, rootPath: string, check: string, finding?: Finding): Promise<KnowledgeCheckReply> {
+  async check(rootId: string, rootPath: string, check: string, finding?: Finding, partnerTests?: readonly string[]): Promise<KnowledgeCheckReply> {
     this.gate();
     if (this.checking.has(rootId)) throw new Error(fixText.checkRunning());
     const control = new AbortController();
     this.checking.set(rootId, control);
     try {
       if (check === "rescan") return await this.rescan(rootId, rootPath, finding, control.signal);
-      const command = await resolveCheck(rootPath, check);
-      if (!command) return { status: "skipped" };
+      const partnerRoots = check === "tests" && partnerTests?.length ? await partnerTestRoots(rootPath, partnerTests) : [];
+      const commands = (await Promise.all([rootPath, ...partnerRoots].map(async (cwd) => ({
+        cwd, command: await resolveCheck(cwd, check),
+      })))).filter((entry): entry is { cwd: string; command: string } => entry.command !== undefined);
+      if (commands.length === 0) return { status: "skipped" };
       await this.allowScripts(rootId);
-      return await serialized(rootId, () => execCheck(rootPath, command, control.signal));
+      return await serialized(rootId, async () => {
+        const failures: string[] = [];
+        for (const { cwd, command } of commands) {
+          const result = await execCheck(cwd, command, control.signal);
+          if (result.status === "fail") failures.push(result.detail ?? "");
+          if (control.signal.aborted) break;
+        }
+        return failures.length ? { status: "fail", detail: failures.join("\n").slice(-DETAIL_CAP) } : { status: "pass" };
+      });
     } finally {
       this.checking.delete(rootId);
     }

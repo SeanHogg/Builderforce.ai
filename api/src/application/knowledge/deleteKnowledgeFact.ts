@@ -20,6 +20,9 @@ import { resolveIsSuperadmin } from '../../infrastructure/auth/superadminFlag';
 import { deleteProjectFact } from '../llm/projectFactsWrite';
 import type { KnowledgeStorePort } from './knowledgePorts';
 import { bumpKnowledgeVersion } from './knowledgeVersion';
+import { isImportedProjectMemoryKey } from '../memory/projectMemoryKeys';
+import { mutateProjectMemoryFacts } from '../memory/projectMemoryFactProjection';
+import { knowledgeWritePortsFor } from './knowledgeWritePorts';
 
 export interface FactDeleteActor {
   /** The person deleting; null for an agent host or another machine caller. */
@@ -56,11 +59,26 @@ export async function factViewer(env: Env, actor: FactDeleteActor): Promise<Fact
 }
 
 export async function deleteKnowledgeFact(
-  deps: { env: Env; db: Db; tenantId: number; projectId: number; store: KnowledgeStorePort; inOwnerTransaction?: boolean },
+  deps: { env: Env; db: Db; tenantId: number; projectId: number; store: KnowledgeStorePort },
   actor: FactDeleteActor,
   key: string,
 ): Promise<FactDeleteResult> {
   const k = key.trim().slice(0, 255);
+  if (isImportedProjectMemoryKey(k)) {
+    return mutateProjectMemoryFacts({ ...deps, keys: [k], actorId: actor.userId }, async (db) => {
+      const { store } = knowledgeWritePortsFor(deps.env, db, deps.tenantId, deps.projectId);
+      const result = await deleteKnowledgeFactRows({ ...deps, db, store, inOwnerTransaction: true }, actor, k);
+      return { result, changed: result.ok && (result.removed || result.relationsRemoved > 0) };
+    });
+  }
+  return deleteKnowledgeFactRows(deps, actor, k);
+}
+
+async function deleteKnowledgeFactRows(
+  deps: Parameters<typeof deleteKnowledgeFact>[0] & { inOwnerTransaction?: boolean },
+  actor: FactDeleteActor,
+  k: string,
+): Promise<FactDeleteResult> {
   const author = await deps.store.factAuthor(k);
   // The superadmin flag is read (cached) only when the cheaper rules already refused.
   if (author !== undefined && !mayDeleteFact(actor, author)
