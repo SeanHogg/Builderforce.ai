@@ -12,6 +12,7 @@
 - Option D Step 5 landed in `4c46f86b6`. `@seanhogg/builderforce-code` owns parsing, repo maps, editing, file-walk policy, text scanning, and chunking. The tree-sitter loader is the Node-only `/parse/node` export.
 - Agent-tools owns the Node index orchestrator. The old repo-map and code-index packages are retired, and source consumers use the new exports.
 - The Worker safety guard checks imports across all Worker-safe code subpaths, including relative and dynamic imports of the Node parser. All 167 code-package tests passed. The 12 moved test files retain their original inputs and assertions.
+- The source-package graph guard passed across 54 packages and 36 TypeScript projects. The review also verified the agent-tools conformance, on-prem provider, R2, Git, and VS Code search suites.
 
 ## ✅ RESOLVED 2026-11-28 — The re-audit duplicates on the coding path (CIX-G018, G019, G020, G021, G022, G023, G028)
 
