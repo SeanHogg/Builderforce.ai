@@ -26,7 +26,7 @@
  * column; it cascades from `replay_issues` / `replay_recordings`, which ARE swept).
  */
 import { and, eq, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
-import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { alias, type PgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import { acrossTenants, type TenantOwnedTable } from '../../infrastructure/database/tenantScope';
 import { boundedDelete } from './boundedPurge';
 import type { SweptConnection, SweptTable } from './sweptTables';
@@ -249,10 +249,43 @@ export const RUN_OUTCOME_TABLES: readonly SweptTable[] = [
 
 /** Credentials and leases past their own expiry. Window = expiry + a 7-day grace. */
 const EXPIRED_GRACE_DAYS = 7;
+const SUPERSEDED_GRACE_DAYS = 1;
+const DAY_MS = 86_400_000;
+const currentWebTokenAlias = 'current_web_token';
+const currentWebToken = alias(authTokens, currentWebTokenAlias);
+
+function expiredAuthTokens(cutoff: Date): SQL {
+  const now = new Date(cutoff.getTime() + EXPIRED_GRACE_DAYS * DAY_MS).toISOString();
+  const supersededCutoff = new Date(cutoff.getTime() + (EXPIRED_GRACE_DAYS - SUPERSEDED_GRACE_DAYS) * DAY_MS);
+  // Keep the ordinary grace while a session can still renew. Session-less rows
+  // use it too, since their successor is the only handle renewal can revoke.
+  return or(
+    lt(authTokens.expiresAt, cutoff),
+    and(
+      lt(authTokens.expiresAt, supersededCutoff),
+      lt(authTokens.revokedAt, supersededCutoff),
+      isNotNull(authTokens.supersededBy),
+      isNotNull(authTokens.sessionId),
+      sql`not exists (
+        select 1 from ${authUserSessions}
+        join ${authTokens} as ${sql.identifier(currentWebTokenAlias)}
+          on ${currentWebToken.sessionId} = ${authUserSessions.id}
+          and ${currentWebToken.userId} = ${authUserSessions.userId}
+        where ${authUserSessions.id} = ${authTokens.sessionId}
+          and ${authUserSessions.userId} = ${authTokens.userId}
+          and ${authUserSessions.isActive}
+          and ${authUserSessions.revokedAt} is null
+          and ${currentWebToken.tokenType} = 'web'
+          and ${currentWebToken.revokedAt} is null
+          and ${currentWebToken.expiresAt} > ${now}::timestamp
+      )`,
+    ),
+  )!;
+}
 
 export const EXPIRED_CREDENTIAL_TABLES: readonly SweptTable[] = [
-  entry({ relation: 'auth_tokens', connections: CORE, table: authTokens, tenanted: authTokens, column: authTokens.expiresAt, days: EXPIRED_GRACE_DAYS, reclaimable: false,
-    rationale: 'JWT jti ledger. 6,717 of 6,726 rows were expired and never purged; a token expired for a week can no longer be presented or refreshed.' }),
+  entry({ relation: 'auth_tokens', connections: CORE, table: authTokens, tenanted: authTokens, expired: expiredAuthTokens, days: EXPIRED_GRACE_DAYS, reclaimable: false,
+    rationale: 'JWT jti ledger. Superseded rows for sessions that can no longer renew get a one-day grace. Other rows keep the seven-day grace.' }),
   entry({ relation: 'auth_user_sessions', connections: CORE, table: authUserSessions, days: 90, reclaimable: false,
     expired: (cutoff) => or(
       and(isNotNull(authUserSessions.revokedAt), lt(authUserSessions.revokedAt, cutoff)),
