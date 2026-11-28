@@ -15,6 +15,11 @@ export default defineConfig({
           name: 'engine',
           environment: 'node',
           include: ['src/**/*.test.ts'],
+          // Tests re-import the engine graph per case (`vi.resetModules()` + dynamic
+          // imports); cold transforms while the `react` project runs in parallel
+          // exceed the 5s default.
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
         },
       },
       {

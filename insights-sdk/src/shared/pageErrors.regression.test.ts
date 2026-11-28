@@ -7,6 +7,32 @@ afterEach(() => {
 });
 
 describe('one page-error listener pair for the whole package', () => {
+  it('regression: two separately loaded module instances share one listener pair', async () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const count = (type: string) => add.mock.calls.filter(([t]) => t === type).length;
+
+    vi.resetModules();
+    const first = await import('./pageErrors');
+    vi.resetModules();
+    const second = await import('./pageErrors');
+    expect(second.subscribePageErrors).not.toBe(first.subscribePageErrors);
+
+    const heardFirst = vi.fn();
+    const heardSecond = vi.fn();
+    const stopFirst = first.subscribePageErrors(heardFirst);
+    const stopSecond = second.subscribePageErrors(heardSecond);
+
+    expect(count('error')).toBe(1);
+    expect(count('unhandledrejection')).toBe(1);
+
+    window.dispatchEvent(new ErrorEvent('error', { message: 'boom', error: new Error('boom') }));
+    expect(heardFirst).toHaveBeenCalledTimes(1);
+    expect(heardSecond).toHaveBeenCalledTimes(1);
+
+    stopFirst();
+    stopSecond();
+  });
+
   it('regression: errors client + replay started together install exactly one window `error` and one `unhandledrejection` listener, and both receive the event', async () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');

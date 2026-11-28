@@ -118,6 +118,18 @@ export interface OutboxOptions<T, K> {
   onStoreError?(error: unknown): void;
   newId?(): string;
   scope?(): string | null;
+  /**
+   * The timers the outbox arms (batch wait, retry backoff). Defaults to the global
+   * `setTimeout` / `clearTimeout`; a Node host passes one that `unref`s so a pending
+   * flush never keeps the process alive.
+   */
+  scheduler?: OutboxScheduler;
+}
+
+/** Injectable timers for {@link OutboxOptions.scheduler}. */
+export interface OutboxScheduler {
+  setTimeout(callback: () => void, ms: number): ReturnType<typeof setTimeout>;
+  clearTimeout(handle: ReturnType<typeof setTimeout>): void;
 }
 
 export interface Outbox<T, K> {

@@ -32,4 +32,11 @@ describe('studio package exports', () => {
     expect(pkg.peerDependenciesMeta.react?.optional).toBe(true);
     expect(pkg.peerDependenciesMeta['react-dom']?.optional).toBe(true);
   });
+
+  it('regression: the engine peers are required, not optional', () => {
+    for (const name of ['onnxruntime-web', '@huggingface/transformers', '@seanhogg/builderforce-sdk']) {
+      expect(pkg.peerDependencies[name]).toBeDefined();
+      expect(pkg.peerDependenciesMeta[name]?.optional).not.toBe(true);
+    }
+  });
 });

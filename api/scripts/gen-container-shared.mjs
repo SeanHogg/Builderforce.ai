@@ -87,7 +87,7 @@ function flatten(ts, file, source) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, removeComments: false },
   }).outputText;
   const body = lf(js)
-    .replace(/^import\s[^;]*?\sfrom\s+["'](?:\.\/[^"']+|@builderforce\/[^"']+|@builderforce\/code\/[^"']+)["'];?[ \t]*\n/gm, '')
+    .replace(/^import\s[^;]*?\sfrom\s+["'](?:\.\/[^"']+|@builderforce\/[^"']+)["'];?[ \t]*\n/gm, '')
     .replace(/^export \{[^}]*\};?[ \t]*\n/gm, '')
     .replace(/^export /gm, '');
   return `// ── ${file} ──\n${body.trim()}\n`;

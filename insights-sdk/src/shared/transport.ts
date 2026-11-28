@@ -8,6 +8,8 @@
  * {@link postWithRetry} from the outbox's `send`. This module owns only the wire.
  */
 
+import { setUnrefTimeout } from './timers';
+
 export interface PostOptions {
   keepalive: boolean;
   gzip: boolean;
@@ -124,7 +126,7 @@ export function createFetchSink(opts: FetchSinkOptions = {}): BatchSink {
       const status = typeof res.status === 'number' ? res.status : res.ok ? 200 : 500;
       return { status, retryAfterMs: parseRetryAfter(res.headers?.get?.('retry-after')) };
     },
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    sleep: (ms) => new Promise((resolve) => setUnrefTimeout(resolve, ms)),
   };
 }
 

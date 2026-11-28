@@ -17,6 +17,7 @@ import {
   sendBeaconJson,
   type BatchSink,
 } from '../shared/transport';
+import { unrefScheduler } from '../shared/timers';
 import { beaconUrl, eventsSink, eventsUrl } from './core';
 import type { NormalizedErrorEvent, QualityClientOptions } from './types';
 
@@ -57,6 +58,8 @@ export function createErrorQueue(
     maxEntries: queue.maxBatch * BACKLOG_BATCHES,
     work: 'telemetry',
     retry: {},
+    // The batch-wait and retry timers must not keep a Node process alive.
+    scheduler: unrefScheduler,
     send: async (_lane, events, ctx) => {
       const json = JSON.stringify(events);
       if (ctx.final) return sendFinal(json);

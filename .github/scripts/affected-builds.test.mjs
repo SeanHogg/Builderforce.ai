@@ -30,7 +30,9 @@ test('Chrome oracle changes do not queue a frontend deployment', () => {
 
 test('manual runs include every scope and docs-only changes select docs', () => {
   const { npm, ...all } = affectedBuilds([], true);
-  assert.equal(npm.include.length, 7);
+  // Four npm packages: builderforce-insights (quality + replay), builderforce-sdk,
+  // builderforce-studio (studio-embedded and voice folded in), builderforce-mcp.
+  assert.equal(npm.include.length, 4);
   assert.ok(Object.values(all).every(Boolean));
   const { help, npm: docsNpm, ...other } = affectedBuilds(['docs-site/src/content/docs/index.md']);
   assert.equal(help, true);

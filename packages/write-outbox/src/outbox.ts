@@ -86,6 +86,11 @@ export function createOutbox<T, K = string>(opts: OutboxOptions<T, K>): Outbox<T
   const durable = Boolean(retry || store);
   const maxEntries = Math.max(maxItems, opts.maxEntries ?? Number.POSITIVE_INFINITY);
   const newId = opts.newId ?? defaultId;
+  // Resolved at call time so a test's fake timers (installed after construction) still apply.
+  const timers = {
+    set: (cb: () => void, ms: number) => (opts.scheduler ? opts.scheduler.setTimeout(cb, ms) : setTimeout(cb, ms)),
+    clear: (handle: ReturnType<typeof setTimeout>) => (opts.scheduler ? opts.scheduler.clearTimeout(handle) : clearTimeout(handle)),
+  };
   const lanes = new Map<K, Lane<T, K>>();
   const inFlightControllers = new Set<AbortController>();
   let lastSeq = 0;
@@ -217,12 +222,12 @@ export function createOutbox<T, K = string>(opts: OutboxOptions<T, K>): Outbox<T
   };
 
   const clearTimer = (l: Lane<T, K>): void => {
-    if (l.timer !== null) clearTimeout(l.timer);
+    if (l.timer !== null) timers.clear(l.timer);
     l.timer = null;
   };
 
   const clearRetry = (l: Lane<T, K>): void => {
-    if (l.retryTimer !== null) clearTimeout(l.retryTimer);
+    if (l.retryTimer !== null) timers.clear(l.retryTimer);
     l.retryTimer = null;
   };
 
@@ -232,7 +237,7 @@ export function createOutbox<T, K = string>(opts: OutboxOptions<T, K>): Outbox<T
     l.attempt += 1;
     const delay = Math.min(policy.maxMs, policy.baseMs * 2 ** (l.attempt - 1));
     const jittered = Math.round(delay * (0.8 + Math.random() * 0.4));
-    l.retryTimer = setTimeout(() => {
+    l.retryTimer = timers.set(() => {
       l.retryTimer = null;
       void flushKey(key, { final: false, probe: true });
     }, jittered);
@@ -240,7 +245,7 @@ export function createOutbox<T, K = string>(opts: OutboxOptions<T, K>): Outbox<T
 
   const armTimer = (key: K, l: Lane<T, K>): void => {
     if (l.timer !== null || maxWaitMs <= 0 || !maySend()) return;
-    l.timer = setTimeout(() => {
+    l.timer = timers.set(() => {
       l.timer = null;
       void flushKey(key, { final: false, auto: true });
     }, maxWaitMs);

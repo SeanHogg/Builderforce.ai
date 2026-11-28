@@ -22,11 +22,48 @@ export interface PageError {
 export type PageErrorHandler = (error: PageError) => void;
 
 interface Hub {
+  /** Shape version, so a future bundle can recognise (or refuse) a hub an older bundle left. */
+  version: 1;
   handlers: Set<PageErrorHandler>;
   remove: () => void;
 }
 
-const hubs = new WeakMap<object, Hub>();
+/**
+ * Where the hub lives. Each built bundle (errors, replay, the CDN recorder) carries its
+ * own copy of this module, so a module-scope map would give every bundle its own hub and
+ * its own listener pair. The window is the one thing they share; the WeakMap is only the
+ * fallback for a window object that cannot take the property.
+ */
+const HUB_KEY = Symbol.for('builderforce.insights.pageErrors');
+const HUB_VERSION = 1;
+const fallbackHubs = new WeakMap<object, Hub>();
+
+function getHub(win: Window): Hub | undefined {
+  const shared = (win as unknown as Record<symbol, Hub | undefined>)[HUB_KEY];
+  if (shared && shared.version === HUB_VERSION) return shared;
+  return fallbackHubs.get(win);
+}
+
+function setHub(win: Window, hub: Hub | undefined): void {
+  if (hub === undefined) {
+    fallbackHubs.delete(win);
+    try {
+      delete (win as unknown as Record<symbol, Hub | undefined>)[HUB_KEY];
+    } catch {
+      /* non-configurable: nothing to clear */
+    }
+    return;
+  }
+  if (Object.isExtensible(win)) {
+    try {
+      Object.defineProperty(win, HUB_KEY, { value: hub, configurable: true, enumerable: false, writable: true });
+      return;
+    } catch {
+      /* fall through to the per-module map */
+    }
+  }
+  fallbackHubs.set(win, hub);
+}
 
 function reasonText(reason: unknown): { message: string; stack?: string } {
   if (reason instanceof Error) return { message: reason.message || reason.name, stack: reason.stack };
@@ -73,6 +110,7 @@ function install(target: Window): Hub {
   target.addEventListener('error', onError);
   target.addEventListener('unhandledrejection', onRejection);
   return {
+    version: HUB_VERSION,
     handlers,
     remove: () => {
       target.removeEventListener('error', onError);
@@ -85,10 +123,10 @@ function install(target: Window): Hub {
 export function subscribePageErrors(handler: PageErrorHandler, target?: Window): () => void {
   const win = target ?? (typeof window !== 'undefined' ? window : undefined);
   if (!win) return () => {};
-  let hub = hubs.get(win);
+  let hub = getHub(win);
   if (!hub) {
     hub = install(win);
-    hubs.set(win, hub);
+    setHub(win, hub);
   }
   const mine = hub;
   mine.handlers.add(handler);
@@ -99,7 +137,7 @@ export function subscribePageErrors(handler: PageErrorHandler, target?: Window):
     mine.handlers.delete(handler);
     if (mine.handlers.size === 0) {
       mine.remove();
-      if (hubs.get(win) === mine) hubs.delete(win);
+      if (getHub(win) === mine) setHub(win, undefined);
     }
   };
 }

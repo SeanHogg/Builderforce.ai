@@ -572,3 +572,31 @@ describe("named queue classification", () => {
   });
 });
 
+
+describe("createOutbox scheduler", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("arms its batch-wait and retry timers through an injected scheduler", async () => {
+    const set = vi.fn((cb: () => void, ms: number) => setTimeout(cb, ms));
+    const clear = vi.fn((handle: ReturnType<typeof setTimeout>) => clearTimeout(handle));
+    const outbox = createOutbox<number>({
+      maxItems: 10,
+      maxWaitMs: 1000,
+      scheduler: { setTimeout: set, clearTimeout: clear },
+      send: async () => {},
+    });
+    outbox.enqueue("k", 1);
+    expect(set).toHaveBeenCalledWith(expect.any(Function), 1000);
+    outbox.close();
+    expect(clear).toHaveBeenCalled();
+  });
+
+  it("falls back to the global timers when no scheduler is given", () => {
+    const spy = vi.spyOn(globalThis, "setTimeout");
+    const outbox = createOutbox<number>({ maxItems: 10, maxWaitMs: 1000, send: async () => {} });
+    outbox.enqueue("k", 1);
+    expect(spy).toHaveBeenCalledWith(expect.any(Function), 1000);
+    outbox.close();
+  });
+});

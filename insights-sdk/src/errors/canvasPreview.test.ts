@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { CANVAS_PREVIEW_MESSAGE, installCanvasPreviewReporter } from './canvasPreview';
 
 /** A `window` stand-in with the two things the reporter branches on: a `parent` that is
@@ -95,8 +96,11 @@ describe('installCanvasPreviewReporter', () => {
    * mismatch is silent — the preview simply never hears anything — so it is guarded.
    */
   it('uses the same tag the canvas reader matches on', () => {
+    // The running test file's own path, not `import.meta.url`: under this package's jsdom
+    // environment that URL is not a `file:` URL on Windows.
+    const here = path.dirname(expect.getState().testPath!);
     const reader = readFileSync(
-      new URL('../../../frontend/src/lib/canvasPreviewReport.ts', import.meta.url),
+      path.resolve(here, '../../../frontend/src/lib/canvasPreviewReport.ts'),
       'utf-8',
     );
     expect(reader).toContain(`export const CANVAS_PREVIEW_MESSAGE = '${CANVAS_PREVIEW_MESSAGE}'`);

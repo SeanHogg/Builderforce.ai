@@ -56,6 +56,7 @@ export type {
   OutboxOptions,
   OutboxRetention,
   OutboxRetryPolicy,
+  OutboxScheduler,
   OutboxSendContext,
   OutboxSendPermission,
   OutboxStats,

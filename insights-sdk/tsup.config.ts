@@ -18,43 +18,52 @@ const bundleSourcePackages = {
   },
 };
 
-/** The `<script>` snippet for one subpath: `dist/<entryName>.global.js`, assigning `globalName` on `window`. */
-function snippet(entryName: string, entryFile: string, globalName: string) {
+interface IifeOptions {
+  entryName: string;
+  entryFile: string;
+  globalName: string;
+  /** Output extension: `.global.js` for unpkg/jsdelivr snippets, `.js` for the CDN files. */
+  ext: '.global.js' | '.js';
+  minify?: boolean;
+  sourcemap: boolean;
+  define?: Record<string, string>;
+}
+
+/** One browser IIFE bundle: `dist/<entryName><ext>`, assigning `globalName` on `window`. */
+function iife({ entryName, entryFile, globalName, ext, minify, sourcemap, define }: IifeOptions) {
   return {
     entry: { [entryName]: entryFile },
     format: ['iife' as const],
     globalName,
-    sourcemap: true,
+    ...(minify ? { minify } : {}),
+    sourcemap,
     dts: false,
     clean: false,
     outDir: 'dist',
     platform: 'browser' as const,
+    ...(define ? { define } : {}),
     outExtension() {
-      return { js: '.global.js' };
+      return { js: ext };
     },
     ...bundleSourcePackages,
   };
 }
 
+/** The `<script>` snippet for one subpath: `dist/<entryName>.global.js`. */
+const snippet = (entryName: string, entryFile: string, globalName: string) =>
+  iife({ entryName, entryFile, globalName, ext: '.global.js', sourcemap: true });
+
 /** IIFE entries published to cdn.builderforce.ai — laid out and hashed by scripts/emit-assets.mjs. */
-function cdnIife(entryName: string, entryFile: string, globalName: string) {
-  return {
-    entry: { [entryName]: entryFile },
-    format: ['iife' as const],
+const cdnIife = (entryName: string, entryFile: string, globalName: string) =>
+  iife({
+    entryName,
+    entryFile,
     globalName,
+    ext: '.js',
     minify: true,
     sourcemap: false,
-    dts: false,
-    clean: false,
-    outDir: 'dist',
-    platform: 'browser' as const,
     define: { __BF_RECORDER_VERSION__: JSON.stringify(pkg.version) },
-    outExtension() {
-      return { js: '.js' };
-    },
-    ...bundleSourcePackages,
-  };
-}
+  });
 
 export default defineConfig([
   // npm: esm + cjs + d.ts per subpath. `index` is types only, so it never reaches rrweb.
