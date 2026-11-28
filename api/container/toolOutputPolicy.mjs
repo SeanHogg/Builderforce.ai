@@ -7,7 +7,7 @@
  * Regenerate with `node scripts/gen-container-shared.mjs` (from `api/`).
  * `--check` fails the build when the source no longer matches the hash below.
  *
- * @source-sha256 838ba1ce656433fa480e8fc631ba9689799f3c246cef67a722610ccb36006962
+ * @source-sha256 3a792a25c59eacc308fe878386912a170d5b6eaff9eb2a12fc3f9cc2ecfea811
  */
 // ── caps.ts ──
 /**
@@ -67,22 +67,22 @@ function makeRoomForBackgroundJob(jobs) {
 }
 /** Run-scoped job handles and a bounded registry shared by workspace shells. */
 function createBackgroundJobRegistry(prefix = '') {
-    const jobs = new Map();
+    const backgroundJobs = new Map();
     const nextByOwner = new Map();
     const keyOf = (id, owner) => JSON.stringify([owner, id]);
     return {
         reserve(owner) {
-            if (!makeRoomForBackgroundJob(jobs))
+            if (!makeRoomForBackgroundJob(backgroundJobs))
                 return undefined;
             const next = (nextByOwner.get(owner) ?? 0) + 1;
             nextByOwner.set(owner, next);
             return `${prefix}job-${next}`;
         },
-        get: (id, owner) => jobs.get(keyOf(id, owner)),
-        set: (id, job, owner) => jobs.set(keyOf(id, owner), job),
-        delete: (id, owner) => jobs.delete(keyOf(id, owner)),
-        clear: () => { jobs.clear(); nextByOwner.clear(); },
-        values: () => jobs.values(),
+        get: (id, owner) => backgroundJobs.get(keyOf(id, owner)),
+        set: (id, job, owner) => backgroundJobs.set(keyOf(id, owner), job),
+        delete: (id, owner) => backgroundJobs.delete(keyOf(id, owner)),
+        clear: () => { backgroundJobs.clear(); nextByOwner.clear(); },
+        values: () => backgroundJobs.values(),
     };
 }
 /** Host-specific limits for command and file-read protocols. */
