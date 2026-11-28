@@ -205,7 +205,8 @@ export class ComputeClient {
         if (!this.residency.isLive(entry.graph)) { this.pending.delete(id); this.settle(entry, entry.retry); return; }
         try {
             entry.posted = true;
-            this.worker.postMessage({ type: 'run', id, graph: entry.graph, kind, req });
+            const interactive = kind === 'placement' || kind === 'edgeBuffers' || kind === 'markPaint';
+            this.worker.postMessage({ type: 'run', id, graph: entry.graph, kind, req, ...(interactive ? { priority: 'interactive' } : {}) });
             this.emit(kind, 'worker', entry.graph, entry.attempt);
         } catch (error) {
             // One request that cannot be cloned runs here; the worker stays for the rest.

@@ -100,7 +100,7 @@ export { mergePacksWithCards, packFromStore, packGraph, reviewHasWork, type Pack
 export { buildCodeGraph } from './codeGraph.js';
 export { codeGraphFindings, type CodeGraphFindings } from './codeGraphFindings.js';
 export {
-    NO_MODULE_ALIASES, PACKAGE_MODULE_DIR, aliasCandidates, aliasesOf, isAliasSpecifier, parseConfigText, resolveImportPath,
+    NO_MODULE_ALIASES, PACKAGE_MODULE_DIR, aliasCandidates, aliasesOf, isAliasSpecifier, moduleAliasesDigest, parseConfigText, resolveImportPath,
     type ModuleAliases, type ModuleResolution,
 } from './moduleAliases.js';
 export { ModuleAliasCache, type AliasConfigPorts } from './moduleAliasLoader.js';

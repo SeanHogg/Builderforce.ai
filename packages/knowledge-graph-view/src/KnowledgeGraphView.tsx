@@ -31,7 +31,8 @@ import { useStableGraph } from './stableGraph';
 import { useContainerWidth, useRenderEnvironment } from './environment';
 import { columnsOf, layoutOf, SCENE_TOP_FALLBACK } from './layout';
 import { useReviewTargets } from './ReviewLauncher';
-import { ViewSurface } from './ViewSurface';
+import { prefetchStage, ViewSurface } from './ViewSurface';
+import { scheduleIdle } from './idle';
 import { NodeSheet } from './NodeSheet';
 import { cssVar } from './scene/themeColors';
 import { muted } from './styles';
@@ -132,6 +133,10 @@ function KnowledgeGraphSurface({
     const rootRef = useRef<HTMLElement>(null);
     const width = useContainerWidth(rootRef);
     const env = useRenderEnvironment();
+    useEffect(() => {
+        if (env.webgl && kg.status === 'loading') return scheduleIdle(() => prefetchStage(renderTrace.record));
+        return undefined;
+    }, [env.webgl, kg.status, renderTrace]);
     const [chosen, setMode] = useState<ViewMode | null>(null);
     const [hierarchy, setHierarchy] = useState<HierarchyView>('architecture');
     const [codeLocation, setCodeLocation] = useState<{ root: string; ref: string } | null>(null);

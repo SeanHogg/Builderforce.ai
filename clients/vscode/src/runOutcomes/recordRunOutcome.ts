@@ -51,7 +51,10 @@ export async function runLineCounts(root: string, cs: LocalChangeSetValue, preim
 }
 
 /** The feature inputs of one stored delta. Undefined when its change set is gone. */
-export async function runFeatureInputs(store: LocalFirstStore, stored: StoredRunDelta, preimages?: PreimageReader): Promise<RunFeatureInputs | undefined> {
+async function runFeatureInputs(store: LocalFirstStore, stored: StoredRunDelta, preimages?: PreimageReader): Promise<{
+  inputs: RunFeatureInputs;
+  destination: EntityDestination;
+} | undefined> {
   const { value, local } = stored;
   const record = await store.read((tx) => tx.get<LocalChangeSetValue>("change-set", value.changeSetId));
   if (!record) return undefined;
@@ -66,7 +69,7 @@ export async function runFeatureInputs(store: LocalFirstStore, stored: StoredRun
     readRunOutcomes(store, value.repository),
   ]);
   const others = past.filter((p) => p.value.runId !== value.runId);
-  return {
+  const inputs: RunFeatureInputs = {
     runId: value.runId,
     repository: value.repository,
     finalizedAt,
@@ -83,17 +86,19 @@ export async function runFeatureInputs(store: LocalFirstStore, stored: StoredRun
     experience: { priorRuns: others.map((p) => ({ at: p.value.features.finalizedAt })) },
     people: { agentId: cs.author },
   };
+  return { inputs, destination: record.destination };
 }
 
 /** Freezes and stores the run's features for one stored delta; never throws. */
 export async function recordRunOutcomeAtEnd(deps: RunOutcomeDeps, stored: StoredRunDelta): Promise<void> {
   try {
-    const inputs = await runFeatureInputs(deps.store, stored, deps.preimages?.(stored.local.root));
-    if (!inputs) return;
+    const capture = await runFeatureInputs(deps.store, stored, deps.preimages?.(stored.local.root));
+    if (!capture) return;
+    const { inputs, destination } = capture;
     const features = freezeRunFeatures(inputs);
     await recordRunFeatures(deps.store, {
       id: runOutcomeIdOfChangeSet(stored.value.changeSetId, stored.value), features, deviceId: deps.deviceId(), at: inputs.finalizedAt,
-      ...(deps.destination ? { destination: deps.destination } : {}),
+      destination: deps.destination ?? destination,
     });
   } catch (error) {
     deps.onError(error);

@@ -145,6 +145,16 @@ export function normalizeRelPathKey(value: string): string {
 }
 
 /**
+ * A stored repo path as one map/compare key: forward slashes ({@link toPosixPath}), ONE leading `./` or `/` run dropped
+ * (`./a`, `/a`, `//a` → `a`), and trailing slashes dropped (`a/` → `a`). No trim, no `..` folding, no case change, and
+ * only one leading `./` (unlike {@link normalizeRelPath}, which trims and drops every `./`). ONE definition for the
+ * knowledge index's root-relative keys instead of a hand-written regex chain per file.
+ */
+export function toRepoKey(p: string): string {
+  return toPosixPath(p).replace(/^\.?\/+/, "").replace(/\/+$/, "");
+}
+
+/**
  * Normalize a `path` scope argument (the `search_code` / `list_files` subdirectory
  * filter) to a clean repo-relative POSIX dir: back-slashes → forward, strip a leading
  * `./` and any surrounding slashes. `"./src/board/"` and `"src\\board"` both become

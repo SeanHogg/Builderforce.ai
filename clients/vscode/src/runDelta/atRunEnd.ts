@@ -11,6 +11,7 @@
 import type { LocalFirstStore } from "@builderforce/local-first";
 import { recordRunOutcomeAtEnd } from "../runOutcomes/recordRunOutcome";
 import { recordNaturalness, type NaturalnessDeps } from "./recordNaturalness";
+import { recordSimilarRuns } from "./recordSimilarRuns";
 import type { StoredRunDelta } from "./runDeltaRecords";
 
 export interface RunEndDeps {
@@ -24,11 +25,18 @@ export interface RunEndDeps {
 }
 
 /** One stored delta: the run's features, frozen now (§D1). */
-export function onDeltaStored(deps: RunEndDeps, stored: StoredRunDelta): Promise<void> {
-  return recordRunOutcomeAtEnd({
+export async function onDeltaStored(deps: RunEndDeps, stored: StoredRunDelta): Promise<boolean> {
+  await recordRunOutcomeAtEnd({
     store: deps.store, deviceId: deps.deviceId, onError: (error) => deps.log("run outcome", error),
     ...(deps.preimages ? { preimages: deps.preimages } : {}),
   }, stored);
+  if (deps.signal?.aborted) return false;
+  try {
+    return await recordSimilarRuns(deps.store, deps.deviceId(), stored);
+  } catch (error) {
+    deps.log("similar runs", error);
+    return false;
+  }
 }
 
 /**

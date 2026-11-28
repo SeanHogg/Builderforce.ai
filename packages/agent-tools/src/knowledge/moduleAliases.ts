@@ -265,6 +265,7 @@ export function resolveImportPath(
 
 /** A stable digest of a root's aliases: equal for equal resolution rules (the extract cache may key on it). */
 export function moduleAliasesDigest(aliases: ModuleAliases): string {
+    if (aliases.scopes.length === 0) return '';
     const text = JSON.stringify(aliases.scopes);
     let h = 0x811c9dc5;
     for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;

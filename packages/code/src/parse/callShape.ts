@@ -16,6 +16,8 @@
  * every guard (VS Code chat #146477). Pure.
  */
 
+import { toPosixPath } from "../walk/glob.js";
+
 /** A call's or entry's path (`path`, `file_path` or `filePath`), trimmed, `/`-separated, without a leading `./`; null when none. */
 export function callPathOf(args: unknown): string | null {
   if (!args || typeof args !== "object" || Array.isArray(args)) return null;

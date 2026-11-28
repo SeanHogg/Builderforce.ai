@@ -17,8 +17,7 @@ import type { NaturalnessResult, Prediction } from "@builderforce/run-delta/pred
 import { RUN_DELTAS_BY_CHAT, RUN_DELTAS_BY_RUN, runDeltaKey } from "./runDeltaRecords";
 
 /** The device-only prediction row of one run in one repository. */
-export interface RunPredictionValue {
-  kind: "prediction";
+interface PredictionContext {
   runId: string;
   /** The chat whose run it was: the card's Predicted block reads a chat's rows through the run-delta chat index. */
   chatId: number;
@@ -30,6 +29,10 @@ export interface RunPredictionValue {
   root: string;
   /** ISO time it was computed. */
   at: string;
+}
+
+export interface RunPredictionValue extends PredictionContext {
+  kind: "prediction";
   /** §D6: the unusual new lines (`naturalness.prediction.value` = their count). */
   naturalness: NaturalnessResult;
   /** Replay (§D12): the commit the baseline was read at (absent for a folder root). */
@@ -40,21 +43,34 @@ export interface RunPredictionValue {
   afterHashes: Record<string, string>;
 }
 
+export interface SimilarRunPredictionValue extends PredictionContext {
+  kind: "similar-runs-prediction";
+  prediction: Prediction;
+  /** Local references and digests for the cohort used at finalization. */
+  cohort: Array<{ runId: string; featureDigest: string; labelsDigest: string }>;
+  neighbors: string[];
+}
+
+export type CardPredictionValue = RunPredictionValue | SimilarRunPredictionValue;
+
 export const isRunPredictionValue = (p: unknown): p is RunPredictionValue =>
   !!p && typeof p === "object" && (p as { kind?: unknown }).kind === "prediction";
+
+const isCardPredictionValue = (p: unknown): p is CardPredictionValue =>
+  isRunPredictionValue(p) || (!!p && typeof p === "object" && (p as { kind?: unknown }).kind === "similar-runs-prediction");
 
 /** `changeset:<runId>:<repoKey>` (or a UUID id + payload) → the row id `run-delta-prediction:<runId>:<repoKey>`. */
 export const runPredictionId = (changeSetId: string, payload?: { runId?: string; repoKey?: string }): string =>
   `run-delta-prediction:${runDeltaKey(changeSetId, payload).slice("run-delta:".length)}`;
 
 /** Stores a run's predictions once. Returns false when they were already stored for this run and repository. */
-export async function storeRunPrediction(store: LocalFirstStore, deviceId: string, value: RunPredictionValue): Promise<boolean> {
-  const id = runPredictionId(value.changeSetId);
+export async function storeRunPrediction(store: LocalFirstStore, deviceId: string, value: CardPredictionValue): Promise<boolean> {
+  const id = value.kind === "prediction" ? runPredictionId(value.changeSetId) : `run-delta-similar:${value.changeSetId}`;
   let written = false;
   await store.transact(async (tx) => {
     if (await tx.get("run-delta", id)) return;
     // Put, never appended: no journal event, so the sync never carries it.
-    await tx.put(newLocalRecord<RunPredictionValue>({
+    await tx.put(newLocalRecord<CardPredictionValue>({
       id, entityType: "run-delta", deviceId, occurredAt: value.at, schemaVersion: 1, payload: value,
     }));
     written = true;
@@ -63,12 +79,16 @@ export async function storeRunPrediction(store: LocalFirstStore, deviceId: strin
 }
 
 /** The prediction rows of a run, or of every run of a chat, oldest first (then by repository). */
-export async function readRunPredictions(store: LocalFirstStore, query: { runId?: string; chatId?: number }): Promise<RunPredictionValue[]> {
+async function readPredictionRows<T extends CardPredictionValue>(
+  store: LocalFirstStore,
+  query: { runId?: string; chatId?: number },
+  isValue: (payload: unknown) => payload is T,
+): Promise<T[]> {
   if (query.runId === undefined && query.chatId === undefined) return [];
-  const out: RunPredictionValue[] = [];
+  const out: T[] = [];
   await store.read(async (tx) => {
     const visit = (row: { deletedAt?: string; payload: unknown }): void => {
-      if (row.deletedAt || !isRunPredictionValue(row.payload)) return;
+      if (row.deletedAt || !isValue(row.payload)) return;
       if (query.runId !== undefined && row.payload.runId !== query.runId) return;
       if (query.chatId !== undefined && row.payload.chatId !== query.chatId) return;
       out.push(row.payload);
@@ -80,6 +100,12 @@ export async function readRunPredictions(store: LocalFirstStore, query: { runId?
   return out.sort((a, b) => cmp(a.at, b.at) || cmp(a.repository, b.repository));
 }
 
+export const readRunPredictions = (store: LocalFirstStore, query: { runId?: string; chatId?: number }): Promise<RunPredictionValue[]> =>
+  readPredictionRows(store, query, isRunPredictionValue);
+
+export const readCardPredictions = (store: LocalFirstStore, query: { runId?: string; chatId?: number }): Promise<CardPredictionValue[]> =>
+  readPredictionRows(store, query, isCardPredictionValue);
+
 /** A `run-delta/get` card with the predictions the card may show (`ok` only; §D11 Predicted block). */
 export type PredictedCard = RunDeltaCardPayload & { predicted?: Prediction[] };
 
@@ -87,11 +113,13 @@ export type PredictedCard = RunDeltaCardPayload & { predicted?: Prediction[] };
  * The predictions of one stored row a card shows (each model's; naturalness today): `ok` with a non-zero value. An `ok` 0
  * ("no unusual lines") renders nothing and is never reported as shown.
  */
-export const predictedOf = (row: RunPredictionValue): Prediction[] =>
-  [row.naturalness.prediction].filter((p) => p.status === "ok" && p.value > 0);
+export const predictedOf = (row: CardPredictionValue): Prediction[] =>
+  row.kind === "prediction"
+    ? [row.naturalness.prediction].filter((p) => p.status === "ok" && p.value > 0)
+    : [row.prediction].filter((p) => p.status === "ok");
 
 /** Each computed card with its run's `ok` predictions for its repository root (matched by run and root). */
-export function withPredicted(cards: readonly RunDeltaCardPayload[], rows: readonly RunPredictionValue[]): PredictedCard[] {
+export function withPredicted(cards: readonly RunDeltaCardPayload[], rows: readonly CardPredictionValue[]): PredictedCard[] {
   return cards.map((card) => {
     if (card.status === "pending" || card.status === "failed" || !("root" in card) || !card.root) return card;
     const predicted = rows.filter((r) => r.runId === card.runId && r.root === card.root).flatMap(predictedOf);

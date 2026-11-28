@@ -15,7 +15,7 @@ import { readFile } from "node:fs/promises";
 import * as nodePath from "node:path";
 import type { CodeSymbol } from "@seanhogg/builderforce-code/parse";
 import { existsSync } from "node:fs";
-import { cappedFileFacts, documentDoc, moduleFileCandidates, reviewPacks, type ModuleAliases, type ModuleResolution } from "@builderforce/agent-tools/knowledge";
+import { cappedFileFacts, documentDoc, moduleAliasesDigest, moduleFileCandidates, reviewPacks, type ModuleAliases, type ModuleResolution } from "@builderforce/agent-tools/knowledge";
 import { extractFileFacts, FILE_FACTS_REVISION, hasFileFacts } from "@builderforce/agent-tools/node-file-facts";
 import { treeSitterLanguageOf } from "@seanhogg/builderforce-code/parse/node";
 import { DEFAULT_MAX_FILE_BYTES, ExtractFailed, extractJob, isBinaryText, isDocumentPath, reasonOf, type ExtractJob, type ExtractJobResult, type FileFacts } from "@seanhogg/builderforce-memory/knowledge";
@@ -128,23 +128,24 @@ async function readDocument(job: HostExtractJob, from: ReadFrom, timeoutMs: numb
 
 export async function handleExtractJob(job: HostExtractJob, readTimeoutMs: number = READ_TIMEOUT_MS, signal?: AbortSignal): Promise<HostExtractResult> {
   if (job.factsOnly) return factsJob(job, readTimeoutMs, signal);
+  const modules = jobModules(job);
+  const workerKey = modules ? moduleAliasesDigest(modules.aliases) : '';
   const symbols = job.sectionsOnly ? undefined : job.symbols;
   let ready: ExtractJob = job;
   if (job.readFrom) {
     const doc = await readDocument(job, job.readFrom, readTimeoutMs, signal);
-    if (doc.content.kind === "text" && isBinaryText(doc.content.text)) return { extracted: [], binary: true };
+    if (doc.content.kind === "text" && isBinaryText(doc.content.text)) return { extracted: [], binary: true, ...(workerKey ? { extractorKey: workerKey } : {}) };
     // The job's source becomes the document the worker read, at the planned hash.
     const { readByPool: _unread, doc: _stale, ...base } = job;
     ready = { ...base, doc, hash: job.readFrom.hash } as ExtractJob;
   }
   // Host setup (the packs, the symbol lookup) and a malformed job fail as plain errors: they say nothing about the file, so they are transient.
-  const modules = jobModules(job);
   const packs = reviewPacks({ ...(symbols ? { symbolsOf: () => symbols } : {}), ...(modules ? { modules } : {}) });
   if (!ready.doc) throw new Error(`extract job for ${ready.path} carries no document (readByPool needs a reading worker)`);
   // The read above fails TRANSIENTLY too (a lock, a timeout, a changed file). Only a throw from the parser or extractor itself is the PROVEN-final
   // failure: it is marked, so the review records a terminal answer instead of retrying forever.
   try {
-    return extractJob(ready, packs);
+    return extractJob(ready, packs, workerKey);
   } catch (error) {
     throw new ExtractFailed(reasonOf(error), { cause: error });
   }

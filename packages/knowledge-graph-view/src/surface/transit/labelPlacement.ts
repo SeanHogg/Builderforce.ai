@@ -55,6 +55,55 @@ const overlap = (a: Box, b: Box): number => {
     return w > 0 && h > 0 ? w * h : 0;
 };
 
+const CELL_SIZE = 64;
+
+/** Sparse buckets cover off-canvas boxes too. Very large obstacles are kept out of the grid. */
+class LabelGrid {
+    private readonly boxes: Box[] = [];
+    private readonly cells = new Map<string, number[]>();
+    private readonly large: number[] = [];
+
+    private bounds(box: Box) {
+        return {
+            left: Math.floor(box.x / CELL_SIZE), right: Math.floor((box.x + box.w) / CELL_SIZE),
+            top: Math.floor(box.y / CELL_SIZE), bottom: Math.floor((box.y + box.h) / CELL_SIZE),
+        };
+    }
+
+    add(box: Box): void {
+        const id = this.boxes.push(box) - 1;
+        const { left, right, top, bottom } = this.bounds(box);
+        if ((right - left + 1) * (bottom - top + 1) > 256) {
+            this.large.push(id);
+            return;
+        }
+        for (let y = top; y <= bottom; y++) {
+            for (let x = left; x <= right; x++) {
+                const key = `${x},${y}`;
+                const cell = this.cells.get(key);
+                if (cell) cell.push(id);
+                else this.cells.set(key, [id]);
+            }
+        }
+    }
+
+    cost(box: Box, own: number): number {
+        const { left, right, top, bottom } = this.bounds(box);
+        const candidates = new Set(this.large);
+        for (let y = top; y <= bottom; y++) {
+            for (let x = left; x <= right; x++) {
+                for (const id of this.cells.get(`${x},${y}`) ?? []) candidates.add(id);
+            }
+        }
+        let cost = 0;
+        // Sum in insertion order so even fractional overlap ties match the original placer.
+        for (const id of [...candidates].sort((a, b) => a - b)) {
+            if (id !== own) cost += overlap(box, this.boxes[id]!);
+        }
+        return cost;
+    }
+}
+
 function place(item: LabelItem, side: Side, text: string, note: string | null): PlacedLabel {
     const w = Math.max(text.length * NAME_CHAR, note ? note.length * NOTE_CHAR : 0);
     const h = NAME_H + (note ? NOTE_H : 0);
@@ -82,13 +131,12 @@ export interface PlaceOptions {
 
 export function placeLabels(items: readonly LabelItem[], opts: PlaceOptions): Map<string, PlacedLabel> {
     const marks: Box[] = items.map((i) => i.mark ?? { x: i.x - i.r - 3, y: i.y - i.r - 3, w: (i.r + 3) * 2, h: (i.r + 3) * 2 });
-    const fixed = [...marks, ...(opts.obstacles ?? [])];
+    const grid = new LabelGrid();
+    for (const box of marks) grid.add(box);
+    for (const box of opts.obstacles ?? []) grid.add(box);
     const placed = new Map<string, PlacedLabel>();
-    const taken: Box[] = [];
     const cost = (label: PlacedLabel, own: number): number => {
-        let c = 0;
-        fixed.forEach((b, i) => { if (i !== own) c += overlap(label.box, b); });
-        for (const b of taken) c += overlap(label.box, b);
+        let c = grid.cost(label.box, own);
         // Off the drawing is as bad as a collision.
         if (label.box.x < 0) c += -label.box.x * label.box.h * 2;
         if (label.box.x + label.box.w > opts.width) c += (label.box.x + label.box.w - opts.width) * label.box.h * 2;
@@ -106,7 +154,7 @@ export function placeLabels(items: readonly LabelItem[], opts: PlaceOptions): Ma
             if (c === 0) break;
         }
         placed.set(item.id, best!);
-        taken.push(best!.box);
+        grid.add(best!.box);
     });
     return placed;
 }

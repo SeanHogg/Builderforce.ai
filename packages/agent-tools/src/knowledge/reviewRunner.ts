@@ -15,7 +15,7 @@
  */
 
 import {
-    DEFAULT_REVIEW_MODEL_CALLS, planDetail, reviewDirectory, srcRef,
+    DEFAULT_REVIEW_MODEL_CALLS, planDetail, refreshPlan, reviewDirectory, srcRef,
     type AnalyzerPort, type DirectorySource, type Extracted, type ExtractJob, type ExtractPool, type JudgementPort, type ReviewStep, type KnowledgeGraph,
     type KnowledgePack, type KnowledgeStore, type LiveOverlay, type NodeRef, type PartitionRegistry, type PlanDetail, type ReviewPlan,
     type ReviewArgs, type ReviewProgress, type ReviewReport, type SimilarPair, type FindingsProvider,
@@ -28,7 +28,7 @@ import { readEntryPaths } from './codeEntryPoints.js';
 import { buildCodeGraph } from './codeGraph.js';
 import { listedModuleResolution } from './codeRollup.js';
 import { loadModuleAliases } from './moduleAliasLoader.js';
-import type { ModuleResolution } from './moduleAliases.js';
+import { moduleAliasesDigest, type ModuleResolution } from './moduleAliases.js';
 import { withRootSignals } from './codeRootSignals.js';
 import type { CoverageRoot, CoverageSkip } from './codeCoverage.js';
 import { currentFileHashes, pruneEditedFiles } from './fileEdits.js';
@@ -224,12 +224,18 @@ function willCompare(ports: Pick<KnowledgeReviewPorts, 'judgement' | 'similar'>)
 }
 
 /** The confirm chip's numbers AND the walk behind them: hand it back as `plan` to run the review without re-walking. */
-export function planKnowledgeReviewDetail(
+export async function planKnowledgeReviewDetail(
     ports: KnowledgeReviewPorts,
     /** `compare` overrides the ports-derived answer: a host that knows a judge will be there, but has not started it, counts the compare calls. */
     opts: Pick<KnowledgeReviewOptions, 'force'> & { compare?: boolean } = {},
 ): Promise<PlanDetail> {
-    return planDetail(ports.source, ports.manifest, reviewPacks(ports), { ...(opts.force ? { force: true } : {}), compare: opts.compare ?? willCompare(ports) });
+    const options = { ...(opts.force ? { force: true } : {}), compare: opts.compare ?? willCompare(ports) };
+    if (ports.modules) return planDetail(ports.source, ports.manifest, reviewPacks(ports), { ...options, extractorKey: moduleAliasesDigest(ports.modules.aliases) });
+    const plan = await planDetail(ports.source, ports.manifest, reviewPacks(ports), options);
+    const modules = await rootModuleResolution(ports.source, plan);
+    const key = moduleAliasesDigest(modules.aliases);
+    // The list is already hashed. Reclassify it against the current alias rules without another walk.
+    return key && !opts.force ? refreshPlan(plan, ports.manifest, key) : plan;
 }
 
 /** The confirm chip's numbers: a walk plus a manifest diff, no reads of unchanged files. */

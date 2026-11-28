@@ -6,6 +6,7 @@
 import type { KnowledgePack, ReviewArgs } from '@seanhogg/builderforce-memory/knowledge';
 import { defaultJudgementTimeoutMs, judgementWithTimeout } from './judgement.js';
 import { knowledgeMeasuredWith } from './measuredWith.js';
+import { moduleAliasesDigest } from './moduleAliases.js';
 import type { KnowledgeReviewOptions, KnowledgeReviewPorts } from './reviewRunner.js';
 
 export function directoryArgs(
@@ -18,6 +19,7 @@ export function directoryArgs(
         store: ports.store,
         packs,
         manifest: ports.manifest,
+        extractorKey: ports.modules ? moduleAliasesDigest(ports.modules.aliases) : '',
         // What this review is measured with, NOW (PRD 41 §C9): memory stamps it on the scope with the review's digest, and the
         // pack carries that record — never the versions of whichever host syncs it later.
         measured: knowledgeMeasuredWith(packs.map((p) => p.id), { analyzers: !!ports.analyzers }),

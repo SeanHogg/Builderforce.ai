@@ -136,6 +136,7 @@ export interface TaskTable {
 export interface ModelInputs { strings: Record<string, string> }
 
 export type TaskKind = keyof TaskTable;
+export type TaskPriority = 'interactive' | 'normal';
 
 /** Main → worker. */
 export type WorkerIn =
@@ -143,7 +144,7 @@ export type WorkerIn =
     | { type: 'load-chunk'; graph: GraphId; field: LoadField; items: readonly unknown[] | Uint32Array }
     | { type: 'load-end'; graph: GraphId }
     | { type: 'drop'; graph: GraphId }
-    | { type: 'run'; id: number; graph: GraphId; kind: TaskKind; req: unknown }
+    | { type: 'run'; id: number; graph: GraphId; kind: TaskKind; req: unknown; priority?: TaskPriority }
     | { type: 'cancel'; id: number };
 
 /** Worker → main. `graph` echoes the request's, so a reply for a graph that has since been dropped can be told apart. */

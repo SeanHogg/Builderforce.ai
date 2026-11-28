@@ -192,9 +192,16 @@ function StageScene({ renderer, rig, inputs, captions, canvasLabel, onContextLos
     };
     const failed = useRef(false);
     const painted = useRef<Placement | null>(null);
+    const warmed = useRef(false);
     useFrame((state) => {
         if (failed.current || gl.getContext().isContextLost()) return;
         try {
+            if (inputs.placement && !warmed.current) {
+                warmed.current = true;
+                void gl.compileAsync(state.scene, state.camera).catch((error: unknown) => {
+                    trace('WebGL shader warmup failed', undefined, error instanceof Error ? error : new Error(String(error)));
+                });
+            }
             draw(state);
             if (inputs.placement && painted.current !== inputs.placement) {
                 painted.current = inputs.placement;
@@ -315,7 +322,7 @@ export function Stage(p: StageProps) {
             <div ref={box} style={{ position: 'relative', display: 'flow-root', width, height, overflow: 'clip', touchAction: touchActionFor(frame) }} data-stage={renderer.kind} data-stage-frame={frame} data-stage-ready={placement ? 'true' : 'false'}>
                 {renderer.kind === 'webgl'
                     ? (
-                        <Canvas orthographic frameloop="demand" dpr={[1, 2]} gl={{ antialias: false, alpha: true }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+                        <Canvas orthographic frameloop="demand" dpr={[1, 2]} gl={{ antialias: false, alpha: true, failIfMajorPerformanceCaveat: true }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
                             <StageScene {...scene} canvasLabel={p.description ?? ''} width={width} height={height} bus={bus} />
                         </Canvas>
                     )

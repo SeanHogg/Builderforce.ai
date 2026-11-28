@@ -8,12 +8,13 @@
  * outside). Pure.
  */
 
+import { toPosixPath, toRepoKey } from '@seanhogg/builderforce-code/walk';
 import type { CodeAnalysisSnapshot } from '../codeAnalysis.js';
 import type { SerializedRepoGraphShape } from './codeExtracted.js';
 
 /** `folder` as a prefix: forward slashes, no leading `./` or `/`, no trailing slash; '' = the workspace itself. */
 export function folderPrefix(folder: string | undefined): string {
-    const f = (folder ?? '').replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+$/, '');
+    const f = toRepoKey(folder ?? '');
     return f === '.' ? '' : f;
 }
 

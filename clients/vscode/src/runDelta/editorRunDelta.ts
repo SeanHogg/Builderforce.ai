@@ -28,7 +28,7 @@ import { readRunDeltaHistory } from "./runDeltaHistory";
 import { createRunHoldGate, type RunHoldGate } from "./runHoldGate";
 import { withHolds } from "./runHoldState";
 import type { RunEndDeps } from "./atRunEnd";
-import { readRunPredictions, withPredicted, type PredictedCard } from "./runDeltaPredictions";
+import { readCardPredictions, withPredicted, type PredictedCard } from "./runDeltaPredictions";
 import type { StoredRunDelta } from "./runDeltaRecords";
 import type { Prediction } from "@builderforce/run-delta/predict";
 import { messageOf } from "../shared/messageOf";
@@ -125,7 +125,7 @@ export function editorRunDelta(args: {
   });
   /** The stored cards (and a run's progress card), each with its run's hold as its execution says it and its `ok` predictions. */
   const cardsOf = async (query: { runId?: string; chatId?: number }): Promise<PredictedCard[]> =>
-    withPredicted(await withHolds(args.store, progress.withProgress(query, await readRunDeltas(args.store, query))), await readRunPredictions(args.store, query));
+    withPredicted(await withHolds(args.store, progress.withProgress(query, await readRunDeltas(args.store, query))), await readCardPredictions(args.store, query));
   // Extension shutdown stops the end-of-run recorders (`dispose`).
   const shutdown = new AbortController();
   /** The end-of-run recorders (`atRunEnd.ts`), loaded lazily like the host adapters. */
@@ -257,7 +257,10 @@ export function editorRunDelta(args: {
           // PRD 41 §D1: the run's features are frozen at run end, from its stored delta (detached, never fails the run).
           onStored: (stored) => {
             settled.push(stored);
-            void runEnd().then((m) => m.onDeltaStored(endDeps(h, closed.runId), stored), (error: unknown) => log("run outcome load", error));
+            void runEnd()
+              .then((m) => m.onDeltaStored(endDeps(h, closed.runId), stored))
+              .then((shown) => shown ? repost(closed.runId) : undefined)
+              .catch((error: unknown) => log("run outcome", error));
           },
         }, { ...run, closed, ...(at !== undefined ? { at } : {}), ...(written ? { writes: written } : {}), ...(holdFor(designOnly) ? { hold: holdFor(designOnly) } : {}) }).finally(() => {
           measured();

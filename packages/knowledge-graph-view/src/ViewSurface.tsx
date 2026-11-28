@@ -12,7 +12,7 @@ import type { CameraDef, SceneProps } from './surface/registry';
 import { ScaleFoot } from './surface/ScaleFoot';
 import { SurfaceErrorBoundary } from './surface/SurfaceErrorBoundary';
 import type { StageCodeProps, StageCompareProps, StageFlatProps } from './stage/host/StageHost';
-import { useRenderTrace } from './renderTrace';
+import { useRenderTrace, type RenderTrace } from './renderTrace';
 
 /**
  * The scene's props, plus what the stage host threads to its code pane (visibility, Simulate, Restructure), the open comparison, the 3D / Flat switch and
@@ -20,7 +20,14 @@ import { useRenderTrace } from './renderTrace';
  */
 export type ViewSurfaceProps = SceneProps & StageCodeProps & StageCompareProps & StageFlatProps & { scale?: ReactNode; tools?: ReactNode; journey?: ReactNode; notice?: ReactNode };
 
-const StageHost = lazy(() => import('./stage/host/StageHost'));
+const loadStage = () => import('./stage/host/StageHost');
+const StageHost = lazy(loadStage);
+
+export function prefetchStage(trace: RenderTrace): void {
+    void loadStage().catch((error: unknown) => {
+        trace('stage prefetch failed', undefined, error instanceof Error ? error : new Error(String(error)));
+    });
+}
 
 /** The DOM camera a stage camera falls back to (the List). */
 const FALLBACK = CAMERAS.find((c) => c.fallback)!;
