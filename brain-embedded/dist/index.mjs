@@ -45,7 +45,7 @@ import {
   servedIdentity,
   servedOnDevice,
   webGpuSupport
-} from "./chunk-G4W2ZGYE.mjs";
+} from "./chunk-HPJLHHQO.mjs";
 import {
   PREFLIGHT_PROBE_MS,
   bounded,
@@ -420,7 +420,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-E7MQD6K4.mjs";
+} from "./chunk-XS2CR7MK.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -10101,6 +10101,10 @@ function createOutbox(opts) {
   const durable = Boolean(retry || store);
   const maxEntries = Math.max(maxItems, opts.maxEntries ?? Number.POSITIVE_INFINITY);
   const newId = opts.newId ?? defaultId;
+  const timers = {
+    set: (cb, ms) => opts.scheduler ? opts.scheduler.setTimeout(cb, ms) : setTimeout(cb, ms),
+    clear: (handle) => opts.scheduler ? opts.scheduler.clearTimeout(handle) : clearTimeout(handle)
+  };
   const lanes = /* @__PURE__ */ new Map();
   const inFlightControllers = /* @__PURE__ */ new Set();
   let lastSeq = 0;
@@ -10206,11 +10210,11 @@ function createOutbox(opts) {
     return next.batch;
   };
   const clearTimer = (l) => {
-    if (l.timer !== null) clearTimeout(l.timer);
+    if (l.timer !== null) timers.clear(l.timer);
     l.timer = null;
   };
   const clearRetry = (l) => {
-    if (l.retryTimer !== null) clearTimeout(l.retryTimer);
+    if (l.retryTimer !== null) timers.clear(l.retryTimer);
     l.retryTimer = null;
   };
   const scheduleRetry = (key, l, force = false) => {
@@ -10219,14 +10223,14 @@ function createOutbox(opts) {
     l.attempt += 1;
     const delay = Math.min(policy.maxMs, policy.baseMs * 2 ** (l.attempt - 1));
     const jittered = Math.round(delay * (0.8 + Math.random() * 0.4));
-    l.retryTimer = setTimeout(() => {
+    l.retryTimer = timers.set(() => {
       l.retryTimer = null;
       void flushKey(key, { final: false, probe: true });
     }, jittered);
   };
   const armTimer = (key, l) => {
     if (l.timer !== null || maxWaitMs <= 0 || !maySend()) return;
-    l.timer = setTimeout(() => {
+    l.timer = timers.set(() => {
       l.timer = null;
       void flushKey(key, { final: false, auto: true });
     }, maxWaitMs);

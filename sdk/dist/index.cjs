@@ -35,8 +35,12 @@ __export(index_exports, {
 module.exports = __toCommonJS(index_exports);
 
 // ../packages/device-auth/src/tenantSessionContract.ts
+var TENANT_SESSION_REFRESH_MARGIN_SECONDS = 60;
 var WORKSPACE_TOKEN_ROUTE = "/workspace-token";
 var WORKSPACE_TOKEN_PATH = `/api/auth${WORKSPACE_TOKEN_ROUTE}`;
+
+// ../packages/device-auth/src/tenantSession.ts
+var REFRESH_MARGIN_MS = TENANT_SESSION_REFRESH_MARGIN_SECONDS * 1e3;
 
 // ../packages/device-auth/src/platformOrigins.ts
 var BUILDERFORCE_WEB_ORIGIN = "https://builderforce.ai";

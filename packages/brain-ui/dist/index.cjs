@@ -9653,8 +9653,17 @@ function createEvermindRestAdapter(opts) {
     adapter.importMemory = async () => {
       const picked = await pickMemory();
       if (!picked || picked.entries.length === 0) return null;
-      const res = await post("/extract-memories", { entries: picked.entries, persistProjectFacts: true });
-      const comp = await compactMemory({ files: groupAbsorbed(picked, res.absorbed), version: res.version });
+      const entries = picked.entries.map(({ path: _localPath, ...entry }) => entry);
+      const res = await post("/extract-memories", {
+        entries,
+        persistProjectFacts: true,
+        ...picked.importId ? { syncProjectFacts: true } : {}
+      });
+      const comp = await compactMemory({
+        files: groupAbsorbed(picked, res.absorbed),
+        version: res.version,
+        ...res.projectFactDelivery === "outbox" && picked.importId ? { importId: picked.importId } : {}
+      });
       return {
         fileName: picked.fileName,
         absorbed: res.absorbed.length,

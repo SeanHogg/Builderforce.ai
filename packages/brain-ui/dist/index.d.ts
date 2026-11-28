@@ -4379,6 +4379,8 @@ interface PickedMemory {
         prompt?: string;
         path?: string;
     }>;
+    /** Host-bound import whose accepted entries commit to the device outbox before compaction. */
+    importId?: string;
 }
 /** The absorbed keys to compact, grouped by the source each came from. */
 interface MemoryCompactRequest {
@@ -4387,6 +4389,7 @@ interface MemoryCompactRequest {
         absorbedKeys: string[];
     }>;
     version: number;
+    importId?: string;
 }
 /** Host powers the gateway cannot supply. Every one is optional; the console hides what is absent. */
 interface EvermindHostPowers {

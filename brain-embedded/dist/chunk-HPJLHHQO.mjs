@@ -389,9 +389,10 @@ function rewriteToLocalUrl(url) {
   return url.endsWith(GATEWAY_COMPLETIONS_PATH) ? `${url.slice(0, -GATEWAY_COMPLETIONS_PATH.length)}${LOCAL_COMPLETIONS_PATH}` : url;
 }
 async function fetchLocal(endpoint, fetchImpl, url, init) {
+  const request = { ...init, redirect: "error" };
   const credential = endpoint.credential;
-  if (!credential) return fetchImpl(url, init);
-  const send = (token2) => fetchImpl(url, { ...init, headers: withBearer(init.headers, token2) });
+  if (!credential) return fetchImpl(url, request);
+  const send = (token2) => fetchImpl(url, { ...request, headers: withBearer(init.headers, token2) });
   const token = await credential();
   const res = await send(token);
   if (res.status !== 401 || !token) return res;
@@ -1429,4 +1430,4 @@ export {
   createHfModelStore,
   catalogProbe
 };
-//# sourceMappingURL=chunk-G4W2ZGYE.mjs.map
+//# sourceMappingURL=chunk-HPJLHHQO.mjs.map

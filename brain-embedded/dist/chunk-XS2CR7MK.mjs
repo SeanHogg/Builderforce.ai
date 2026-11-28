@@ -155,6 +155,7 @@ function destinationKey(destination) {
     destination.projectId ?? "",
     destination.repository ?? ""
   ];
+  if (destination.ticketId !== void 0) parts.push(destination.ticketId);
   const raw = parts.join("\0");
   let key = DESTINATION_KEYS.get(raw);
   if (key === void 0) {
@@ -21988,4 +21989,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-E7MQD6K4.mjs.map
+//# sourceMappingURL=chunk-XS2CR7MK.mjs.map

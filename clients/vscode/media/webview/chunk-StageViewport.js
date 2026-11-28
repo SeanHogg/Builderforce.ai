@@ -1,0 +1,1 @@
+import{j as t}from"./index.js";import{C as e}from"./chunk-react-three-fiber.esm.js";import{S as i}from"./chunk-StageCameraRig.js";function f({children:r,view:a,dpr:o=[1,2],frameloop:m="demand",...s}){return t.jsx(e,{dpr:o,frameloop:m,...s,children:a?t.jsx(i,{view:a,children:r}):r})}export{f as S};

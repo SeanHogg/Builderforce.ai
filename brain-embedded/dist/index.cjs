@@ -2884,6 +2884,7 @@ function destinationKey(destination) {
     destination.projectId ?? "",
     destination.repository ?? ""
   ];
+  if (destination.ticketId !== void 0) parts.push(destination.ticketId);
   const raw = parts.join("\0");
   let key = DESTINATION_KEYS.get(raw);
   if (key === void 0) {
@@ -6847,9 +6848,10 @@ function rewriteToLocalUrl(url) {
   return url.endsWith(GATEWAY_COMPLETIONS_PATH) ? `${url.slice(0, -GATEWAY_COMPLETIONS_PATH.length)}${LOCAL_COMPLETIONS_PATH}` : url;
 }
 async function fetchLocal(endpoint, fetchImpl, url, init) {
+  const request = { ...init, redirect: "error" };
   const credential = endpoint.credential;
-  if (!credential) return fetchImpl(url, init);
-  const send = (token2) => fetchImpl(url, { ...init, headers: withBearer(init.headers, token2) });
+  if (!credential) return fetchImpl(url, request);
+  const send = (token2) => fetchImpl(url, { ...request, headers: withBearer(init.headers, token2) });
   const token = await credential();
   const res = await send(token);
   if (res.status !== 401 || !token) return res;
@@ -31934,6 +31936,10 @@ function createOutbox(opts) {
   const durable = Boolean(retry || store);
   const maxEntries = Math.max(maxItems, opts.maxEntries ?? Number.POSITIVE_INFINITY);
   const newId = opts.newId ?? defaultId;
+  const timers = {
+    set: (cb, ms) => opts.scheduler ? opts.scheduler.setTimeout(cb, ms) : setTimeout(cb, ms),
+    clear: (handle) => opts.scheduler ? opts.scheduler.clearTimeout(handle) : clearTimeout(handle)
+  };
   const lanes = /* @__PURE__ */ new Map();
   const inFlightControllers = /* @__PURE__ */ new Set();
   let lastSeq = 0;
@@ -32039,11 +32045,11 @@ function createOutbox(opts) {
     return next.batch;
   };
   const clearTimer = (l) => {
-    if (l.timer !== null) clearTimeout(l.timer);
+    if (l.timer !== null) timers.clear(l.timer);
     l.timer = null;
   };
   const clearRetry = (l) => {
-    if (l.retryTimer !== null) clearTimeout(l.retryTimer);
+    if (l.retryTimer !== null) timers.clear(l.retryTimer);
     l.retryTimer = null;
   };
   const scheduleRetry = (key, l, force = false) => {
@@ -32052,14 +32058,14 @@ function createOutbox(opts) {
     l.attempt += 1;
     const delay = Math.min(policy.maxMs, policy.baseMs * 2 ** (l.attempt - 1));
     const jittered = Math.round(delay * (0.8 + Math.random() * 0.4));
-    l.retryTimer = setTimeout(() => {
+    l.retryTimer = timers.set(() => {
       l.retryTimer = null;
       void flushKey(key, { final: false, probe: true });
     }, jittered);
   };
   const armTimer = (key, l) => {
     if (l.timer !== null || maxWaitMs <= 0 || !maySend()) return;
-    l.timer = setTimeout(() => {
+    l.timer = timers.set(() => {
       l.timer = null;
       void flushKey(key, { final: false, auto: true });
     }, maxWaitMs);

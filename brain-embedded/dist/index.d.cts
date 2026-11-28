@@ -57,6 +57,8 @@ interface DestinationBinding {
     tenantId?: string;
     projectId?: string;
     repository?: string;
+    /** An explicitly bound ticket-memory partition. Omitted from existing destination keys. */
+    ticketId?: string;
 }
 type EntityDestination = {
     kind: 'unbound';
