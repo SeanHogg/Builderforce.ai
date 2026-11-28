@@ -11,6 +11,7 @@
 
 import { builderforceAuthHeaders, fetchBuilderforce } from "./builderforce-http.js";
 import { createHash } from "node:crypto";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -866,8 +867,7 @@ export class BuilderforceRelayService implements IRelayService {
         continue;
       }
       // Sanitize path: strip leading slashes and resolve relative dots
-      const safeName = file.path
-        .replace(/\\/g, "/")
+      const safeName = toPosixPath(file.path)
         .replace(/^[./]+/, "")
         .replace(/\.\.\//g, "");
       if (!safeName) {

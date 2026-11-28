@@ -20,6 +20,8 @@ import { B as BrainMessage, a as BrainTraceEvent } from './brainTriage-CpMG35_T.
 /** A tool/memory step in the shape shared by a live `trace` event and its durable
  *  persisted copy — so ONE builder covers both sources. */
 interface PersistedStep {
+    /** Host execution identity, when recorded by the writer. */
+    runId?: string;
     category: string;
     label: string;
     args?: unknown;

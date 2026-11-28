@@ -1,5 +1,5 @@
-import { a as BrainTraceEvent, U as UsageSurface, B as BrainMessage, P as PackageDirProbe } from './brainTriage-CpMG35_T.cjs';
-import { L as LocalRuntimeId, b as LocalEndpoint, a as LocalRuntimeProbe, c as LocalModel } from './probe-SQisndMV.cjs';
+import { a as BrainTraceEvent, U as UsageSurface, B as BrainMessage, P as PackageDirProbe } from './brainTriage-CpMG35_T.js';
+import { L as LocalRuntimeId, b as LocalEndpoint, a as LocalRuntimeProbe, c as LocalModel } from './probe-SQisndMV.js';
 import { EvermindRecallResult } from '@seanhogg/builderforce-memory/evermind';
 import { ConsolidateOptions, ConsolidatedMemory } from '@seanhogg/builderforce-memory/working';
 
@@ -2554,6 +2554,8 @@ interface BrainRunPersistence {
 }
 /** Everything a single run needs, captured at start time (survives navigation). */
 interface BrainRunRequest {
+    /** Identity minted by the host for the execution and its durable evidence. */
+    runId?: string;
     /** The native host applies opening gates after it resolves the actual tool and workspace path. */
     hostEnforcesGovernance?: true;
     /** Host-scoped work assignments and evidence. */

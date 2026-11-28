@@ -53,7 +53,7 @@ export function openSearch({ fireEvent }: PickDeps, labels: KnowledgeGraphLabels
     return box;
 }
 
-/** Opens the drawer on its Act tab (the header's Panels button, or the Act tab when the drawer is open on another panel) and returns the drawer. */
+/** Opens the drawer on its Act tab (the Act tab of the always-present Answer column) and returns the drawer. */
 export function openAct({ fireEvent }: PickDeps): HTMLElement {
     const hasAct = () => document.querySelector('[data-testid="kg-drawer"] [role="tabpanel"][aria-labelledby="kg-drawer-tab-act"]') !== null;
     if (!hasAct()) {

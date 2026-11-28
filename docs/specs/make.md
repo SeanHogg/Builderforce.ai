@@ -1632,10 +1632,11 @@ The loop for every workstream: implement → verify (targeted typecheck, guards,
 - [ ] Rule precision: a rule with 3 votes is never demoted. A rule with 200 votes at 30% precision is demoted, and its per-repo posterior shrinks toward the global one — the maths is tested; the demotion is not applied anywhere yet.
 - [ ] Risk model replaces `v1` only when it passes the D5.3 gate. The gate result is recorded in the model card.
 
-### §10 Measure — still unmeasurable
+### §10 Measure
 
-**Remaining (verified 2026-11-17):**
-- `offline.session`, `delta.card_opened` and `delta.finding_action` are not emitted, so Use and Value metrics and the 8-week kill condition cannot be evaluated.
+- VS Code emits `delta.card_opened` on Open details and `delta.finding_action` on a successful Open code or when Resolve fills the composer. The events carry the surface and action code.
+- VS Code counts `offline.session` once per activation when the platform becomes unavailable or the editor uses Local only. The count is stored locally. Events with tenant attribution use the existing telemetry outbox and its send permission.
+- Event ingestion still needs verification in a signed-in session that goes offline and reconnects. Other surfaces and the measurement window for Use, Value, and the 8-week kill condition remain open.
 
 ### §11 Risks, §12 Operator decisions (working rules — kept)
 
@@ -1867,7 +1868,8 @@ kept behind sync and explicit connected features.
 **Remaining (verified 2026-11-18):**
 - M01, M02 and M06 are built and archived (builderforce-memory `packages/memory/src/storage/{types,idbAdapter,nodeFileAdapter,fileTransaction,syncJournal}.ts`; `storage/factRetention.ts` evicts synced records only and purges TTL expiries through `deleteWithTombstone`).
 - Partial: M03 (`memory/types.ts` `MemoryScope`, `storage/ScopedFactRepository.ts`), M04 (tombstones and the sync journal in `storage/factMutations.ts`; fact operations do not yet join the product's `/api/sync/v1` protocol), M05 (compare-and-set with `STORAGE_CONFLICT`, `ScopedFactRepository.ts:187-201`; no cross-context invalidation), M09.
-- Open: M07 (`cache/SemanticCache.ts` L1 is still an in-process vector list with an injected remote L2), M08 (no offline asset resolver in `packages/memory/src`), M10 (the package still carries its own `agent/SSMAgent.ts` and `bridges/*`), M11.
+- M08 partial. The memory package's session asset policy resolves installed tokenizer files and checkpoints, and refuses downloads without the host's grant. Host adoption and policy coverage for remote inference and embeddings remain open.
+- Open: M07 (`cache/SemanticCache.ts` L1 is still an in-process vector list with an injected remote L2), M10 (the package still carries its own `agent/SSMAgent.ts` and `bridges/*`), M11.
 - Product bindings still server-bound: `clients/vscode/src/cognition.ts:13`, `brain-embedded/src/evermindMemory.ts:178,185`. Acceptance 5–7 have no product-level test.
 
 ### API chatter inventory — still open

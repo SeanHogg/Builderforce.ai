@@ -2,6 +2,7 @@ import { builderforceApiBase } from "./builderforce-http.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isOutputDirName } from "@seanhogg/builderforce-code/walk";
+import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
 import { SNAPSHOT_FILE_MAX_BYTES } from "@builderforce/tool-output-policy";
 import {
   loadProjectContext,
@@ -71,7 +72,7 @@ async function collectFiles(
         continue;
       }
       const content = await fs.readFile(fullPath, "utf-8").catch(() => "");
-      const relPath = path.relative(root, fullPath).replace(/\\/g, "/");
+      const relPath = toPosixRel(root, fullPath);
       result.push({
         relPath,
         content,

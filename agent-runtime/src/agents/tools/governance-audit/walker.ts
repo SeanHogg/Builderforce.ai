@@ -71,7 +71,7 @@ export async function walkWorkingTree(root: string, maxFiles = MAX_WALK_FILES): 
         if (entry.name.startsWith(".") && !WALKED_DOT_DIRS.has(entry.name)) continue;
         stack.push(full);
       } else if (entry.isFile()) {
-        files.push(path.relative(root, full).split(path.sep).join("/"));
+        files.push(toPosixRel(root, full));
       }
     }
   }

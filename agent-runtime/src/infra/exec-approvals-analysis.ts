@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { splitShellArgs } from "../utils/shell-argv.js";
 import type { ExecAllowlistEntry } from "./exec-approvals.js";
 import { expandHomePrefix } from "./home-dir.js";
@@ -113,7 +114,7 @@ export function resolveCommandResolutionFromArgv(
 function normalizeMatchTarget(value: string): string {
   if (process.platform === "win32") {
     const stripped = value.replace(/^\\\\[?.]\\/, "");
-    return stripped.replace(/\\/g, "/").toLowerCase();
+    return toPosixPath(stripped).toLowerCase();
   }
   return value.replace(/\\\\/g, "/").toLowerCase();
 }

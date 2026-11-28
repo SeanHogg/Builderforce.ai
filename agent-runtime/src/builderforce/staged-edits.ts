@@ -273,4 +273,6 @@ export function buildStagedSummary(): string {
   }
   lines.push("");
   lines.push("Run /diff to review, /accept to apply all, /reject to discard all.");
-  lines.push("Run /diff <file>, /accept <file>, or /r
+  lines.push("Run /diff <file>, /accept <file>, or /reject <file> for a single file.");
+  return lines.join("\n");
+}
