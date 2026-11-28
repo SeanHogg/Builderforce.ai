@@ -69,6 +69,8 @@ const snippetOf = (lines: readonly string[], chunk: CodeChunk): string =>
   lines.slice(chunk.startLine - 1, chunk.endLine).join("\n");
 const embedderId = (embedder: EmbedderPort | undefined): string =>
   embedder ? JSON.stringify([embedder.fingerprint, embedder.dims]) : "";
+const sharedIndexKey = (root: string, rootId: string | undefined, corpus: "code" | "notes"): string =>
+  JSON.stringify([root, rootId ?? null, corpus]);
 const candidate = (input: Pick<SearchInput, "corpus">, path: string, size: number): boolean =>
   input.corpus === "notes" ? path.endsWith(".md") && size <= limits.maxFileBytes : isMapCandidate(path, size);
 
@@ -234,7 +236,7 @@ function evictWarm(root: string) {
 }
 
 async function readSharedIndex(input: SearchInput, root: string): Promise<CodeSnapshot | undefined | null> {
-  const cacheKey = JSON.stringify([root, input.rootId ?? null, input.corpus ?? "code"]);
+  const cacheKey = sharedIndexKey(root, input.rootId, input.corpus ?? "code");
   const existing = warm.get(cacheKey);
   const binding = embedderId(input.embedder);
   if (!input.rebuild && existing && existing.deadline > Date.now() && existing.binding === binding) {
@@ -300,7 +302,14 @@ async function sharedIndexForQuery(input: SearchInput, root: string) {
 export async function searchWorkspaceCodeIndex(input: SearchInput): Promise<SemanticSearchResult & { indexedFiles?: number; indexedChunks?: number }> {
   if (input.query.length > 10_000) throw new Error("The workspace search query exceeds 10000 characters");
   const root = await realpath(input.root);
-  const stored = !input.scope && !input.extension ? await sharedIndexForQuery(input, root) : undefined;
+  let stored = !input.scope && !input.extension ? await sharedIndexForQuery(input, root) : undefined;
+  if (stored === null && input.corpus === "notes") {
+    // A refresh that misses the interactive deadline can still serve an existing
+    // snapshot. searchSnapshot checks the current source hash before showing text.
+    const snapshot = await codeIndexStorage(root, input.rootId, undefined, "notes")
+      .then((storage) => storage.read()).catch(() => undefined);
+    if (snapshot) stored = { snapshot };
+  }
   if (stored === null) return { ok: true, query: input.query, results: [], total: 0, indexing: true };
   // A scoped search builds its candidate set from the scope before ranking, so
   // global matches cannot crowd out an in-scope hit. It never replaces the root snapshot.
@@ -314,6 +323,8 @@ export interface WorkspaceMarkdownIndexInput {
   limit: number;
   rebuild?: boolean;
   waitForIndexMs?: number;
+  /** A distinct root identity for a host-granted supplemental notes corpus. */
+  rootId?: string;
 }
 
 /** Workspace notes share the code-index refresh, atomic snapshot and search engine, with an explicit corpus. */
@@ -326,19 +337,29 @@ export function searchWorkspaceMarkdownIndex(input: WorkspaceMarkdownIndexInput)
     limit: input.limit,
     rebuild: input.rebuild,
     waitForIndexMs: input.waitForIndexMs,
+    rootId: input.rootId,
     lexicalOnly: true,
   });
 }
 
-export async function workspaceMarkdownIndexStatus(workspace: string) {
+export async function workspaceMarkdownIndexStatus(workspace: string, rootId?: string) {
   const root = await realpath(workspace);
-  const snapshot = await (await codeIndexStorage(root, undefined, undefined, "notes")).read();
+  const snapshot = await (await codeIndexStorage(root, rootId, undefined, "notes")).read();
   return {
-    path: codeIndexPath(root, undefined, "notes"),
+    path: codeIndexPath(root, rootId, "notes"),
     files: snapshot?.records.length ?? 0,
     chunks: snapshot?.records.reduce((sum, row) => sum + row.chunks.length, 0) ?? 0,
     dirty: !snapshot || snapshot.partial,
   };
+}
+
+/** Release this corpus's subscription while leaving the workspace index on disk. */
+export async function releaseWorkspaceMarkdownIndex(workspace: string, rootId?: string): Promise<void> {
+  const root = await realpath(workspace).catch(() => undefined);
+  if (!root) return;
+  const key = sharedIndexKey(root, rootId, "notes");
+  await pending.get(key)?.catch(() => undefined);
+  evictWarm(key);
 }
 
 /** Build a larger in-memory snapshot for matched-corpus comparisons. Never use the shared workspace cache. */

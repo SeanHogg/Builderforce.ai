@@ -175,18 +175,19 @@ function assertWritable(input: KnowledgeWriteInput, userId: string | null): void
 
 export async function writeKnowledge(deps: WriteKnowledgeDeps, input: KnowledgeWriteInput): Promise<KnowledgeWriteResult> {
   assertWritable(input, deps.userId);
-  const memoryKeys = (input.facts ?? []).map(({ key }) => key).filter(isImportedProjectMemoryKey);
-  if (!deps.projectMemoryEventOwnsProjection && memoryKeys.length > 0) {
+  const memoryKeys = new Set((input.facts ?? []).map(({ key }) => key).filter(isImportedProjectMemoryKey));
+  const retiresByAnchor = deps.legacyFact?.retireByAnchor && input.facts?.some((fact) => fact.fileAnchors?.length && !isCodemapKey(fact.key));
+  if (!deps.projectMemoryEventOwnsProjection && (memoryKeys.size > 0 || retiresByAnchor)) {
     return mutateProjectMemoryFacts({ ...deps, keys: memoryKeys, actorId: deps.userId }, async (db) => {
       const { store, extracted } = knowledgeWritePortsFor(deps.env, db, deps.tenantId, deps.projectId);
-      const result = await writeKnowledgeRows({ ...deps, db, store, blobs: extracted, skipVersionBump: true }, input);
+      const result = await writeKnowledgeRows({ ...deps, db, store, blobs: extracted, skipVersionBump: true }, input, memoryKeys);
       return { result, changed: result.factsWritten > 0 || result.relationsWritten > 0 || result.staleMarked > 0 || input.scope !== undefined };
     });
   }
   return writeKnowledgeRows(deps, input);
 }
 
-async function writeKnowledgeRows(deps: WriteKnowledgeDeps, input: KnowledgeWriteInput): Promise<KnowledgeWriteResult> {
+async function writeKnowledgeRows(deps: WriteKnowledgeDeps, input: KnowledgeWriteInput, retiredFactKeys?: Set<string>): Promise<KnowledgeWriteResult> {
   const { env, db, tenantId, projectId, store, blobs, userId } = deps;
   const result: KnowledgeWriteResult = { factsWritten: 0, relationsWritten: 0, staleMarked: 0 };
   const defaultOrigin: StoredFact['origin'] = userId ? 'human' : 'agent';
@@ -255,7 +256,9 @@ async function writeKnowledgeRows(deps: WriteKnowledgeDeps, input: KnowledgeWrit
       });
     }
     // The ONE fact writer, in multi-row statements; a one-fact write (the facts route) keeps its single-row path.
-    const written = await upsertProjectFacts(env, db, tenantId, projectId, items, { embed: deps.embedFacts ?? true, deferVersionBump: true });
+    const written = await upsertProjectFacts(env, db, tenantId, projectId, items, {
+      embed: deps.embedFacts ?? true, deferVersionBump: true, ...(retiredFactKeys ? { retiredFactKeys } : {}),
+    });
     for (const key of written) {
       result.factsWritten += 1;
       ownedKeys.add(key.trim());

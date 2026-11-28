@@ -545,12 +545,15 @@ jobs:
           retention-days: 7
 
   offline-work-acceptance:
-    name: Packaged offline work (denial and restart)
+    name: Packaged offline work and sync replay
     runs-on: ubuntu-latest
     needs: [plan, package-extension, package-rovr, build-frontend]
-    # This verifies the denied phase on desktop and Rovr, and the complete scenario on Web.
-    # The release jobs can require G27 after all three also demonstrate the shared sync grant.
-    if: ${{ !cancelled() && needs.package-rovr.result == 'success' && (needs.package-extension.result == 'success' || needs.build-frontend.result == 'success') }}
+    # Require Rovr and every artifact selected by the release plan.
+    if: >-
+      ${{ !cancelled() && needs.package-rovr.result == 'success'
+      && (needs.plan.outputs.extension == 'true' || needs.plan.outputs.frontend == 'true')
+      && (needs.plan.outputs.extension != 'true' || needs.package-extension.result == 'success')
+      && (needs.plan.outputs.frontend != 'true' || needs.build-frontend.result == 'success') }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -578,14 +581,14 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
-      - name: Run packaged Rovr denial and restart
+      - name: Run packaged Rovr denial, restart, and sync replay
         working-directory: qa-e2e
         env:
           BF_OFFLINE_ROVR_DIR: ${{ github.workspace }}/acceptance/rovr/extension
         run: |
           unzip ../acceptance/rovr/*.zip -d "$BF_OFFLINE_ROVR_DIR"
           pnpm exec playwright test --config playwright.offline.config.ts rovr-offline-work.spec.ts
-      - name: Run packaged VSIX denial and restart in a network namespace
+      - name: Run packaged VSIX denial, restart, and sync replay in a network namespace
         if: ${{ needs.package-extension.result == 'success' }}
         run: |
           pnpm --dir clients/vscode install --frozen-lockfile
@@ -609,7 +612,7 @@ jobs:
   publish-extension:
     name: Publish VS Code extension
     runs-on: ubuntu-latest
-    needs: [plan, verify-extension, package-extension]
+    needs: [plan, verify-extension, package-extension, offline-work-acceptance]
     if: ${{ needs.plan.outputs.extension == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     permissions:
       contents: read
@@ -1518,7 +1521,7 @@ jobs:
     runs-on: ubuntu-latest
     # deploy-api first: the frontend opens app hosts (`<key>-preview.builderforce.ai`) that only
     # the API it ships with serves, so a frontend ahead of its API fails every app start.
-    needs: [plan, build-frontend, verify-frontend, verify-kernel, verify-run-oracles, deploy-api, deploy-frontend-gate]
+    needs: [plan, build-frontend, verify-frontend, verify-kernel, verify-run-oracles, deploy-api, deploy-frontend-gate, offline-work-acceptance]
     # When the API deploy was skipped because this commit was superseded, the condition on deploy-api below is
     # false and so is the gate's, so the frontend is skipped with it rather than failed.
     if: >-
@@ -1526,7 +1529,8 @@ jobs:
       && needs.build-frontend.result == 'success' && needs.verify-frontend.result == 'success'
       && (needs.verify-kernel.result == 'success' || needs.plan.outputs.kernel == 'false')
       && (needs.deploy-api.result == 'success' || (needs.plan.outputs.api == 'false' && needs.verify-run-oracles.result == 'success'))
-      && needs.deploy-frontend-gate.outputs.go == 'true' }}
+      && needs.deploy-frontend-gate.outputs.go == 'true'
+      && needs.offline-work-acceptance.result == 'success' }}
     # Same production gate as deploy-api — see the note there. Gating only the API would
     # let a reviewed backend ship behind an unreviewed frontend.
     environment: production

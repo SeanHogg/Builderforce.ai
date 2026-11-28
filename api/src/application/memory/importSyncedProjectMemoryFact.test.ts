@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMemoryLocalFirstStore, writeLocalProjectMemoryFacts, type EntityDestination } from '@builderforce/local-first';
+import { createMemoryLocalFirstStore, writeLocalProjectMemoryFacts, writeLocalScopedMemoryFacts, type EntityDestination } from '@builderforce/local-first';
 import type { Env } from '../../env';
 import type { Tx } from '../../infrastructure/database/connection';
 import { createMemorySyncStores } from '../sync/__fixtures__/memorySyncStores';
 import { handleSyncPush } from '../sync/handleSyncPush';
+import { handleSyncPull } from '../sync/handleSyncPull';
 import { projectMemoryFactImporter } from './importSyncedProjectMemoryFact';
 
 const owner = vi.hoisted(() => ({
@@ -12,6 +13,8 @@ const owner = vi.hoisted(() => ({
   remove: vi.fn(async (keys: string[]) => keys),
   invalidate: vi.fn(async () => undefined),
   publish: vi.fn(async () => undefined),
+  agentWrite: vi.fn(async (_row: unknown) => undefined),
+  visibleTicket: vi.fn(async (_auth: unknown, id: number) => id === 17),
 }));
 vi.mock('../knowledge/knowledgeLedger', () => ({ drizzleLedger: () => ({ lock: owner.lock }) }));
 vi.mock('../knowledge/knowledgeVersion', () => ({ bumpKnowledgeVersion: owner.invalidate }));
@@ -25,19 +28,24 @@ const now = new Date('2026-11-28T12:00:00Z');
 const destination: EntityDestination = { kind: 'bound', tenantId: '7', projectId: '41' };
 const auth = { tenantId: 7, userId: 'user-7', role: 'manager' };
 
-function harness(role = auth.role) {
+function harness(role = auth.role, target = destination) {
   const reject = async () => ({ status: 'rejected' as const, detail: 'not_under_test' });
+  const db = {
+    execute: owner.lock,
+    select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }),
+    insert: () => ({ values: (row: unknown) => ({ onConflictDoUpdate: () => owner.agentWrite(row) }) }),
+  } as unknown as Tx;
   const stores = createMemorySyncStores({
-    references: { projectInTenant: async (tenant, project) => tenant === 7 && project === 41 },
+    references: { projectInTenant: async (tenant, project) => tenant === 7 && project === 41, ticketMemoryAccessible: owner.visibleTicket },
     importers: {
-      importSyncedProjectMemoryFact: projectMemoryFactImporter({} as Tx, {} as Env),
+      importSyncedProjectMemoryFact: projectMemoryFactImporter(db, {} as Env),
       importMirrorRecord: reject, importSyncedTicket: reject, importSyncedProject: reject, importSyncedChat: reject,
       importSyncedMessage: reject, importSyncedUsage: reject, importSyncedChatTicketLink: reject,
     },
     now: () => now,
   });
   return { stores, push: (events: unknown[]) => handleSyncPush({
-    batchId: 'memory-batch', protocolVersion: 1, deviceId: 'device-a', destination, events,
+    batchId: 'memory-batch', protocolVersion: 1, deviceId: 'device-a', destination: target, events,
   }, { auth: { ...auth, role }, now, stores }) };
 }
 
@@ -96,5 +104,39 @@ describe('project memory through the durable sync outbox', () => {
     const result = await harness('developer').push(events);
     expect(result.ok && result.receipts[0]).toMatchObject({ status: 'rejected', detail: 'project_memory_manager_required' });
     expect(owner.lock).not.toHaveBeenCalled();
+  });
+
+  it('binds tenant memory to its tenant owner and never touches project memory', async () => {
+    const target = { kind: 'bound', tenantId: '7' } as const;
+    const host = createMemoryLocalFirstStore();
+    await writeLocalScopedMemoryFacts(host, {
+      destination: target, deviceId: 'device-a', occurredAt: now.toISOString(),
+      changes: [{ key: 'build', statement: 'Tenant build policy.' }],
+    });
+    const result = await harness('manager', target).push(await host.read((tx) => tx.pending()));
+    expect(result.ok && result.receipts[0]).toMatchObject({ status: 'accepted' });
+    expect(owner.agentWrite).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 7, scopeKind: 'tenant', scopeId: 0, origin: 'ingestion' }));
+    expect(owner.write).not.toHaveBeenCalled();
+  });
+
+  it('requires ticket visibility for both pushing and pulling a separately bound record', async () => {
+    const target = { kind: 'bound', tenantId: '7', ticketId: '17' } as const;
+    const host = createMemoryLocalFirstStore();
+    await writeLocalScopedMemoryFacts(host, {
+      destination: target, deviceId: 'device-a', occurredAt: now.toISOString(),
+      changes: [{ key: 'build', statement: 'Ticket-only detail.' }],
+    });
+    const events = await host.read((tx) => tx.pending());
+    const h = harness('manager', target);
+    expect(await h.push(events)).toMatchObject({ ok: true, receipts: [{ status: 'accepted' }] });
+    expect(owner.agentWrite).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 7, scopeKind: 'ticket', scopeId: 17 }));
+    const deps = { auth, now, stores: h.stores };
+    expect(await handleSyncPull({ destination: target }, deps)).toMatchObject({ ok: true, result: { records: [{ destination: target }] } });
+    expect(await handleSyncPull({ destination: { kind: 'bound', tenantId: '7' } }, deps)).toMatchObject({ ok: true, result: { records: [] } });
+    owner.visibleTicket.mockResolvedValueOnce(false);
+    expect(await handleSyncPull({ destination: target }, deps)).toEqual({ ok: false, status: 403, code: 'destination_ticket_forbidden' });
+    owner.visibleTicket.mockResolvedValueOnce(false);
+    expect(await h.push(events)).toEqual({ ok: false, status: 403, code: 'destination_ticket_forbidden' });
+    expect(owner.agentWrite).toHaveBeenCalledTimes(1);
   });
 });

@@ -29,7 +29,7 @@ describe("Workspace Memory MCP", () => {
       mayWrite: async () => { projectId = "42"; return true; },
     });
     const remember = tools.find((tool) => tool.legacyName === "memory_remember")!;
-    await expect(remember.run({ projectId: 40, key: "build", content: "Private" })).rejects.toThrow("Select the requested project");
+    await expect(remember.run({ projectId: 40, key: "build", content: "Private" })).rejects.toThrow("Specify the selected project");
     await expect(remember.run({ projectId: 41, key: "build", content: "Private" })).rejects.toThrow("active workspace manager");
     expect(await store.read((tx) => tx.pending())).toEqual([]);
   });
@@ -51,5 +51,27 @@ describe("Workspace Memory MCP", () => {
     const get = tools.find((tool) => tool.legacyName === "memory_get")!;
     expect(await get.run({ projectId: 41, key: "live" })).toEqual(expect.stringContaining("signed artifact"));
     expect(await get.run({ projectId: 41, key: "expired" })).toEqual(expect.stringContaining("No memory found"));
+  });
+
+  it("opens an explicit ticket or tenant partition only after a successful scoped synchronization", async () => {
+    const store = createMemoryLocalFirstStore();
+    const workspace = { kind: "bound", platformInstance: destination.platformInstance, tenantId: "7" } as const;
+    const allowedTicket = { ...workspace, ticketId: "51" };
+    let allowed = true;
+    const tools = createProjectMemoryMcpTools({
+      store, deviceId: "device", activeProject: () => destination, activeWorkspace: () => workspace,
+      synchronize: async (scope) => allowed && scope.kind === "bound" && (!scope.ticketId || scope.ticketId === "51"),
+      mayWrite: async () => true,
+    });
+    const tool = (legacyName: string) => tools.find((candidate) => candidate.legacyName === legacyName)!;
+    await tool("memory_remember").run({ tenantId: 7, key: "notice", content: "Tenant notice" });
+    await tool("memory_remember").run({ ticketId: 51, key: "notice", content: "Ticket notice" });
+    expect(await tool("memory_get").run({ ticketId: 51, key: "notice" })).toEqual(expect.stringContaining("Ticket notice"));
+    expect(await tool("memory_get").run({ tenantId: 7, key: "notice" })).toEqual(expect.stringContaining("Tenant notice"));
+    await expect(tool("memory_get").run({ ticketId: 52, key: "notice" })).rejects.toThrow("scope is unavailable");
+    await expect(tool("memory_get").run({ ticketId: 51, tenantId: 7, key: "notice" })).rejects.toThrow("Specify the selected project");
+    allowed = false;
+    await expect(tool("memory_get").run({ ticketId: 51, key: "notice" })).rejects.toThrow("scope is unavailable");
+    expect(await store.read((tx) => tx.pending(allowedTicket))).toMatchObject([{ destination: allowedTicket }]);
   });
 });

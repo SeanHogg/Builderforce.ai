@@ -1,6 +1,7 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import * as vscode from "vscode";
 import { createWorkspaceMcpTools, WORKSPACE_MCP_INFO } from "@builderforce/workspace-mcp";
+import type { EntityDestination } from "@builderforce/local-first";
 import { hostLog } from "../host/hostLog";
 import { chatAccountDestination } from "../auth/chatAccount";
 import { canManageActiveWorkspace } from "../bfApi";
@@ -21,7 +22,7 @@ function trustedWorkspaceRoots(): string[] {
     .map(({ uri }) => resolve(uri.fsPath));
 }
 
-export function registerWorkspaceMcp(context: vscode.ExtensionContext): void {
+export function registerWorkspaceMcp(context: vscode.ExtensionContext, synchronizeMemory?: (destination: EntityDestination) => Promise<boolean>): void {
   if (typeof vscode.lm?.registerMcpServerDefinitionProvider !== "function") return;
   const changed = new vscode.EventEmitter<void>();
   const workspaceTools = createWorkspaceMcpTools((requestedRoot) => {
@@ -33,16 +34,21 @@ export function registerWorkspaceMcp(context: vscode.ExtensionContext): void {
     return { root, caps: buildLocalCapabilityProvider(root, { ripgrep: findRipgrep }) };
   }, { grammar: symbolGrammarOptions, watch: vscodeWatchPort(), rootId: knowledgeRootId });
   const local = localBrainApplication(context);
+  const activeWorkspace = () => {
+    const account = trustedWorkspaceRoots().length ? chatAccountDestination() : undefined;
+    return account?.kind === "bound" ? account : undefined;
+  };
   const projectMemoryTools = createProjectMemoryMcpTools({
     store: local.store,
     deviceId: local.deviceId,
     activeProject: () => {
-      if (trustedWorkspaceRoots().length === 0) return undefined;
-      const account = chatAccountDestination();
+      const account = activeWorkspace();
       const project = getSelectedProject();
-      if (!project || account?.kind !== "bound") return undefined;
+      if (!project || !account) return undefined;
       return { ...account, projectId: String(project.id) };
     },
+    activeWorkspace,
+    synchronize: synchronizeMemory,
     mayWrite: () => canManageActiveWorkspace(context.secrets),
   });
   const tools = [...workspaceTools, ...projectMemoryTools];

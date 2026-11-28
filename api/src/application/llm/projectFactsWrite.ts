@@ -172,7 +172,7 @@ async function prepareFactRow(
     // `src/a.ts` are the same file, as they already are for code-map staleness.
     const anchors = opts.fileAnchors.map((a) => pathKey(a.path)).filter(Boolean);
     if (anchors.length) {
-      await db
+      const retiring = db
         .update(projectFacts)
         .set({ supersededBy: 0 })
         .where(and(
@@ -185,10 +185,15 @@ async function prepareFactRow(
           // cannot use an index.
           sql`${pathKeySql(sql`${projectFacts.fileAnchors}->0->>'path'`)} IN (${sql.join(anchors.map((p) => sql`${p}`), sql`, `)})`,
           notLike(projectFacts.key, `${MEMORY_FACT_PREFIX.codemap}%`),
-        ))
-        .catch((err: unknown) => {
+        ));
+      if (shared.retiredFactKeys) {
+        const retired = await retiring.returning({ key: projectFacts.key });
+        for (const { key } of retired) shared.retiredFactKeys.add(key);
+      } else {
+        await retiring.catch((err: unknown) => {
           reportCaughtError(err, { source: 'project-facts', operation: 'supersede-by-anchor', level: 'warning', context: { tenantId, projectId } });
         });
+      }
     }
   }
 
@@ -224,6 +229,7 @@ interface PrepareShared {
   embed: boolean;
   /** One content-hash reader for the whole batch (one query), so unhashed anchors do not cost a query each. */
   reader?: FileContentHashReader;
+  retiredFactKeys?: Set<string>;
 }
 
 /** One fact of a batch: `upsertProjectFact`'s arguments after the scope. */
@@ -274,7 +280,7 @@ export async function upsertProjectFacts(
   tenantId: number,
   projectId: number,
   items: readonly ProjectFactInput[],
-  batch: { embed?: boolean; deferVersionBump?: boolean } = {},
+  batch: { embed?: boolean; deferVersionBump?: boolean; retiredFactKeys?: Set<string> } = {},
 ): Promise<Set<string>> {
   const embed = batch.embed ?? items.length <= 1;
   const byKey = new Map<string, ProjectFactInput>();
@@ -308,7 +314,7 @@ export async function upsertProjectFacts(
   const prepared: PreparedFact[] = [];
   for (const it of byKey.values()) {
     const row = await prepareFactRow(env, db, tenantId, projectId, it.key, it.content, it.source ?? 'agent', it.opts, {
-      embed, ...(priors ? { priors } : {}), ...(reader ? { reader } : {}),
+      embed, ...(priors ? { priors } : {}), ...(reader ? { reader } : {}), ...(batch.retiredFactKeys ? { retiredFactKeys: batch.retiredFactKeys } : {}),
     });
     if (row) prepared.push(row);
   }

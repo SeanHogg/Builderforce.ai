@@ -65,6 +65,7 @@ describe('purgeExpiredMemories', () => {
     const purgeDb = {
       delete: () => ({ where: () => ({ returning: () => ({ catch: async () => rows }) }) }),
       select: () => ({ from: () => ({ where: async () => [] }) }),
+      selectDistinct: () => ({ from: () => ({ where: async () => [] }) }),
     } as never;
     await purgeExpiredMemories({} as never, purgeDb, 1);
     expect(mocks.retire).toHaveBeenCalledTimes(1);
@@ -73,16 +74,22 @@ describe('purgeExpiredMemories', () => {
 });
 
 describe('sweepUnrecalledFactDecay', () => {
+  function decayDb(rows: Array<{ key: string }>) {
+    const tx = {
+      execute: async () => [],
+      update: () => ({ set: () => ({ where: () => ({ returning: async () => rows }) }) }),
+    };
+    return { transaction: (work: (handle: typeof tx) => Promise<unknown>) => work(tx) } as never;
+  }
+
   it('bumps the project’s fact version when it expires facts', async () => {
-    const decayDb = { update: () => ({ set: () => ({ where: () => ({ returning: () => ({ catch: async () => [{ key: 'k' }] }) }) }) }) } as never;
-    const n = await sweepUnrecalledFactDecay({} as never, decayDb, 1, 2);
+    const n = await sweepUnrecalledFactDecay({} as never, decayDb([{ key: 'k' }]), 1, 2);
     expect(n).toBe(1);
     expect(mocks.bumpProject).toHaveBeenCalledWith(expect.anything(), 1, 2);
   });
 
   it('does not bump when nothing expired', async () => {
-    const decayDb = { update: () => ({ set: () => ({ where: () => ({ returning: () => ({ catch: async () => [] }) }) }) }) } as never;
-    await sweepUnrecalledFactDecay({} as never, decayDb, 1, 2);
+    await sweepUnrecalledFactDecay({} as never, decayDb([]), 1, 2);
     expect(mocks.bumpProject).not.toHaveBeenCalled();
   });
 });

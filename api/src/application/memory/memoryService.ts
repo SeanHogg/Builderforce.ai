@@ -161,9 +161,10 @@ export async function remember(env: Env, db: Db, ctx: MemoryWriteContext, input:
     // the lexical arm, whereas refusing the write would lose the fact entirely.
     // Which vector space it lands in (1536 paid / 1024 free) is the E3 policy's call.
     const embeddingFields = await memoryEmbeddingFieldsFor(env, ctx.tenantId, memoryEmbeddingText(key, content), now);
+    const owner = { kind: scope.kind, id: scope.id };
 
     await mutateAgentMemoryFact({
-      db, tenantId: ctx.tenantId, scope: { kind: scope.kind, id: scope.id }, key, statement: content, expiresAt, actorId: null,
+      db, tenantId: ctx.tenantId, scope: owner, key, statement: content, expiresAt, actorId: null,
     }, async (handle) => {
       await upsertAgentMemoryFact(handle, {
         tenantId: ctx.tenantId,
@@ -172,8 +173,8 @@ export async function remember(env: Env, db: Db, ctx: MemoryWriteContext, input:
         ...embeddingFields,
         tags: JSON.stringify(input.tags ?? []),
         importance: clamp01(input.importance ?? 0.5),
-        scopeKind: scope.kind,
-        scopeId: scope.id,
+        scopeKind: owner.kind,
+        scopeId: owner.id,
         origin: ctx.origin,
         originExecutionId: ctx.executionId ?? null,
         expiresAt,

@@ -57,6 +57,19 @@ it("uses the shared workspace index for default lexical notes and refreshes remo
     }),
   ]);
   expect(await manager.search("unselectedtincture")).toEqual([]);
+  const scoped = await getMemorySearchManager({
+    cfg: { agents: { defaults: { workspace, memorySearch: { extraPaths: ["README.md"] } } } },
+    agentId: "main",
+  });
+  expect(scoped.manager).not.toBeNull();
+  try {
+    await scoped.manager?.sync?.({ force: true });
+    expect(scoped.manager?.status().dbPath).not.toBe(manager.status().dbPath);
+    expect(await scoped.manager?.search("unselectedtincture")).toEqual([expect.objectContaining({ path: "README.md" })]);
+    expect(await manager.search("unselectedtincture")).toEqual([]);
+  } finally {
+    await scoped.manager?.close?.();
+  }
   expect(await manager.readFile({ relPath: ".builderforce/MEMORY.md", from: 3, lines: 1 })).toEqual({
     path: ".builderforce/MEMORY.md", text: "Rotation cadence is fortnightly.",
   });

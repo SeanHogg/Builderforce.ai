@@ -36,6 +36,28 @@ describe("nodeWatchPort", () => {
     const hit = seen.find((p) => p.endsWith("a.ts"));
     expect(hit).toBe(join(link, "a.ts"));
   });
+
+  it("delivers canonical notes only to the subscribed notes corpus", async () => {
+    tmp = await mkdtemp(join(tmpdir(), "watch-notes-"));
+    const state = join(tmp, ".builderforce");
+    await mkdir(join(state, "memory"), { recursive: true });
+    await mkdir(join(state, "index"));
+    const code: string[] = [];
+    const notes: string[] = [];
+    const stopCode = nodeWatchPort().subscribe(tmp, (paths) => code.push(...paths));
+    const stopNotes = nodeWatchPort().subscribe(tmp, (paths) => notes.push(...paths), undefined, { workspaceNotes: true });
+    try {
+      const note = join(state, "memory", "today.md");
+      await writeFile(join(state, "index", "active.notes.idx"), "derived");
+      await writeFile(note, "remember this");
+      await expect.poll(() => notes.includes(note), { timeout: 4000 }).toBe(true);
+      expect(code).toEqual([]);
+      expect(notes).not.toContain(join(state, "index", "active.notes.idx"));
+    } finally {
+      stopNotes();
+      stopCode();
+    }
+  });
 });
 
 describe("WorkspaceSymbolIndex change feed", () => {

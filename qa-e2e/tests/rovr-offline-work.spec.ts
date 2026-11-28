@@ -188,11 +188,9 @@ async function runRovr(inject: boolean): Promise<void> {
           'policy.inferenceMode': 'hybrid', 'policy.synchronize': true,
         });
         await expect.poll(() => server.batches().length, { timeout: 20_000 }).toBe(1);
-        // The sign-in changes workspace and resets the selected chat. Reopen it from
-        // the packaged panel's history to check the same durable task after replay.
-        const historyToggle = page.getByRole('button', { name: 'Chat history', exact: true });
-        await historyToggle.click();
-        await page.getByRole('listitem').getByRole('button', { name: 'New chat', exact: true }).click();
+        // A workspace change clears the current selection. The panel restores its
+        // only chat when reopened, allowing the same durable task to be checked.
+        await page.reload();
         await page.getByRole('tab', { name: 'Tasks', exact: true }).click();
         await expect.poll(async () => {
           await page.getByRole('button', { name: 'Refresh', exact: true }).click();

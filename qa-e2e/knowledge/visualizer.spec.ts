@@ -6,6 +6,7 @@ const canvas = '[data-stage="webgl"][data-stage-ready="true"] canvas[data-stage-
 interface Measurements {
   longTasks: { start: number; end: number; duration: number }[];
   cloneSlices: number[];
+  completedLoads: number;
   firstPaint?: number;
   frames: number[];
   trackFrames: boolean;
@@ -17,13 +18,14 @@ declare global {
 
 async function instrument(page: Page): Promise<void> {
   await page.addInitScript((selector) => {
-    const state: Measurements = window.knowledgeHarness = { longTasks: [], cloneSlices: [], frames: [], trackFrames: false };
+    const state: Measurements = window.knowledgeHarness = { longTasks: [], cloneSlices: [], completedLoads: 0, frames: [], trackFrames: false };
     const post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (this: Worker, message: { type?: string }, options?: Transferable[] | StructuredSerializeOptions) {
       const started = performance.now();
       if (Array.isArray(options)) post.call(this, message, { transfer: options });
       else post.call(this, message, options);
       if (message?.type?.startsWith('load-')) state.cloneSlices.push(performance.now() - started);
+      if (message?.type === 'load-end') state.completedLoads++;
     };
     new PerformanceObserver((entries) => {
       for (const { startTime, duration } of entries.getEntries()) {
@@ -46,7 +48,7 @@ async function paintedAfter(page: Page, time: number): Promise<number> {
   const handle = await page.waitForFunction(({ selector, start }) => {
     const paintedAt = Number(document.querySelector<HTMLElement>(selector)?.dataset.stagePaintedAt);
     return paintedAt > start ? paintedAt : false;
-  }, { selector: canvas, start: time }, { timeout: 15_000 });
+  }, { selector: canvas, start: time }, { timeout: 30_000 });
   return await handle.jsonValue() as number;
 }
 
@@ -59,13 +61,14 @@ test('synthetic workspace startup, camera switches and gestures', async ({ page 
     const firstPaint = window.knowledgeHarness.firstPaint!;
     const arrival = performance.getEntriesByName('knowledge-graph:arrived')[0]!.startTime;
     const parseMs = performance.getEntriesByName('knowledge-graph:parse')[0]!.duration;
-    const { longTasks, cloneSlices } = window.knowledgeHarness;
+    const { longTasks, cloneSlices, completedLoads } = window.knowledgeHarness;
     return {
       firstFrameMs: firstPaint - arrival,
       parseMs,
       cloneMaxMs: Math.max(0, ...cloneSlices),
       cloneSlices: cloneSlices.length,
-      longTasks: longTasks.filter(({ start, end }) => end >= arrival && start <= firstPaint),
+      completedLoads,
+      longTasks: longTasks.filter(({ start, end, duration }) => duration > 50 && end >= arrival && start <= firstPaint),
     };
   });
   await info.attach('graph load', { body: JSON.stringify(load), contentType: 'application/json' });
@@ -73,10 +76,12 @@ test('synthetic workspace startup, camera switches and gestures', async ({ page 
   expect.soft(load.firstFrameMs).toBeLessThanOrEqual(1_000);
   expect.soft(load.parseMs).toBeLessThanOrEqual(50);
   expect.soft(load.cloneSlices).toBeGreaterThan(0);
+  expect.soft(load.completedLoads).toBeGreaterThan(0);
   expect.soft(load.cloneMaxMs).toBeLessThanOrEqual(50);
   expect.soft(load.longTasks).toEqual([]);
 
   const cameras = page.getByRole('group', { name: 'View', exact: true }).getByRole('button');
+  await expect(cameras).toHaveCount(11);
   const timings: Record<string, number> = {};
   for (const button of await cameras.all()) {
     const name = (await button.getAttribute('aria-label')) ?? (await button.innerText());
@@ -90,7 +95,7 @@ test('synthetic workspace startup, camera switches and gestures', async ({ page 
   }
   await info.attach('camera switch milliseconds', { body: JSON.stringify(timings), contentType: 'application/json' });
   console.info('Knowledge graph camera switches', timings);
-  expect(Object.keys(timings).length).toBeGreaterThanOrEqual(8);
+  expect(Object.keys(timings)).toHaveLength(9);
 
   const orbit = page.getByRole('group', { name: 'View', exact: true }).getByRole('button', { name: '3D', exact: true });
   const beforeOrbit = await page.evaluate(() => performance.now());

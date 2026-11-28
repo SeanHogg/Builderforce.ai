@@ -81,6 +81,8 @@ function transportInit(fence: CoordinatorLeaseFence | undefined): SyncTransportI
  */
 export interface SyncRoundOptions {
   readonly pull?: boolean;
+  /** A scope read verifies access without transmitting any queued writes. */
+  readonly push?: boolean;
 }
 
 export interface SyncCoordinatorOptions {
@@ -284,6 +286,7 @@ export function createSyncCoordinator(options: SyncCoordinatorOptions) {
     round: SyncRoundOptions = {},
   ): Promise<SyncSummary> => {
     const pulled = round.pull === false ? { count: 0, conflicts: 0 } : await pull(destination, fence);
+    if (round.push === false) return { ...emptySyncSummary(0), pulled: pulled.count, conflicts: pulled.conflicts, bytes: 0 };
     // PICK (a read that costs the batch, `syncRound.ts`), then MATERIALIZE the picked
     // record-payload markers in one commit BEFORE the push: a resend after a lost response
     // must carry the bytes the server already hashed.

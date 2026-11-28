@@ -421,7 +421,7 @@ See the current [acceptance record](#prd-50--one-pipeline-validation-and-diagnos
 | MK-49-PACK | P2 | Methodology artifacts are recalled as a codebase knowledge pack (PRD 49 §2.5, done-check 4). | A later run recalls a sentence from `prd.md` through the existing BFKP pipeline. The pack is active only while some live chat has a role on. Open: no pack builder reads `workspacePaths().methodology` yet. | code |
 | MK-REG-DROP | P2 | Drop legacy `agents` / `skills` foreign keys (agent framework registrations). | **Blocked** until production has no execution/dispatch row lacking `agent_registration_id` and released clients use `/api/agent-registrations`. Sunset header is already `Wed, 31 Dec 2026`. Do not write the drop migration before that. | blocked |
 | MK-41-WS | P1 | PRD 41 open workstreams WS4, WS5, WS8, WS9, L3, WS13, WS17, WS21, WS22 and the §8 done-checks still open. | Each workstream's remaining note in §7 is closed, then the ship row (typecheck, split `RD/contract.ts`, release note). WS18 stays blocked on ≥500 labels. | code |
-| MK-41-MEASURE | P2 | Emit `offline.session`, `delta.card_opened`, `delta.finding_action` (PRD 41 §10). | Use and Value metrics and the 8-week kill condition can be evaluated. | code |
+| MK-41-MEASURE | P2 | Emit `offline.session`, `delta.card_opened`, `delta.finding_action` (PRD 41 §10). | All three VS Code emitters passed focused tests. Verify ingestion after reconnect and collect the eight-week measurement window. | measurement |
 | MK-G27 | P0 | One network-denial scenario, three packaged drivers, CI gate (local-first closure §3, sequencing step 4). | VSIX, Rovr and Web drivers pass, and each fails on an injected platform request. `publish-extension` and `deploy-frontend` need the job. Do not keep a second VSIX harness beside the one scenario. | code |
 | MK-LF-G02 | P0 | Shared platform transport policy before any platform request (local-first G02). | Host, webview, streams and sockets honour it, including custom base URLs and redirects. | code |
 | MK-LF-G04 | P0 | Stable client entity UUIDs and durable client-to-server mappings (local-first G04). | A live run key does not change when its record receives a server ID. | code |
@@ -1757,14 +1757,14 @@ sudo unshare --net --mount -- sh -c "ip link set lo up; sysctl -w net.ipv4.ip_un
 |---|---|---|---|---|
 | 4 | G27 driver port, fake sync server, network command, VSIX `--vsix` mode, Rovr job + driver, Web local route + driver, CI gate | 3b | Sonnet | Sonnet |
 
-**Remaining (verified 2026-11-18):**
-- No driver port: `runNetworkDenialScenario(host: NetworkDenialHost)` (`packages/local-first/src/networkDenialScenario.ts:236-238`) still runs every host in-process; there is no `NetworkDenialDriver`.
-- No `packages/local-first/src/acceptance/` folder, so no `fakeSyncServer.ts`.
-- `builderforce.diagnostics.networkAccount` is not contributed in `clients/vscode/package.json`; `platformRequestAccount()` is read only by tests (`clients/vscode/src/deniedNetworkAcceptance.test.ts:112`, `networkDenialSelfCheck.test.ts`).
-- No `--vsix` mode: `clients/vscode/test-integration/runTests.ts:95-99` still launches with `--disable-extensions`.
-- A separate VSIX Playwright harness was built instead (`qa-e2e/tests/vsix-offline-acceptance.spec.ts`, its own egress recorder `qa-e2e/src/vsix-offline/egress.ts`, `ns-listen.mjs`). Either adopt it as the VSIX driver of the one scenario or retire it — not both.
-- No `/[locale]/work/local` route (`frontend/src/app/[locale]/work/` absent); no production caller of `frontend/src/lib/localFirst/workManagementBoot.ts`.
-- `.github/workflows/release.yml` has no `package-rovr` or `offline-acceptance` job; `publish-extension` needs only `[verify-extension, package-extension]` (`release.yml:372`) and `deploy-frontend` needs `[build-frontend, verify-frontend, verify-kernel]`.
+**Implementation status (2026-11-28)**
+
+- The shared scenario and fake sync server drive Rovr and Web Playwright tests and the VS Code integration launcher in `--vsix` mode. Each driver has a deliberate network-violation case.
+- Rovr passed denial, restart, grant, and the injected-request check from the extracted production ZIP. After grant, one batch replayed the original chat, ticket, and link, and the original task showed as synced.
+- The VS Code driver passed denial, restart, device sign-in, sync grant, and the injected-request check after installing a test VSIX with the rebuilt extension bundle in a Linux namespace with loopback only. One batch replayed the original chat, ticket, and link, and the task showed as synced. The GitHub release artifact still needs verification.
+- Web serves `/[locale]/work/local`. The release workflow serves the built artifact with local Wrangler for acceptance.
+- The separate PRD 41 §A6 VSIX harness still covers the local-model run and run-delta output. Consolidation of the VSIX network acceptance tooling remains open.
+- `publish-extension` and `deploy-frontend` require `offline-work-acceptance`. The gate checks Rovr and each artifact selected by the release plan. A CI run with all three packaged drivers still needs verification.
 
 ---
 
@@ -2003,7 +2003,7 @@ Suggested connected sync cadence: a configurable coarse interval plus run-comple
 
 **Remaining (verified 2026-11-18):**
 - Unit and in-process acceptance layers exist per host (`clients/vscode/src/deniedNetworkAcceptance.test.ts` (mocks `vscode`), `clients/chrome/src/platform/deniedNetworkAcceptance.test.ts`, `frontend/src/lib/localFirst/deniedNetworkAcceptance.test.ts`, `packages/local-first/src/networkDenialScenario.ts`), plus the separate packaged-VSIX harness `qa-e2e/tests/vsix-offline-acceptance.spec.ts`, which no CI job runs.
-- The packaged offline-work CI job covers part of G27. Its first full run, the remaining packaged grant-and-replay phases, and the publication and deployment dependencies remain open. [Local-first closure §3](#3-g27-one-scenario-three-packaged-drivers-the-network-denied-at-the-os)
+- Packaged sync acceptance and release dependencies are tracked under G27. [Local-first closure §3](#3-g27-one-scenario-three-packaged-drivers-the-network-denied-at-the-os)
 - The host has local request accounting and background scheduling limits. The four production measurement scenarios in the last gate still need evidence.
 
 ---

@@ -134,14 +134,14 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     // backend. A provider-free workspace corpus can use the common lexical index.
     const hasIndexOverrides = configured.some((setting) => setting?.store || setting?.chunking || setting?.sync || setting?.cache);
     const sharedEligible = !providerResult.provider && settings.query.hybrid.enabled
-      && !settings.sources.includes("sessions") && settings.extraPaths.length === 0 && !hasIndexOverrides;
+      && !settings.sources.includes("sessions") && !hasIndexOverrides;
     let shared: MemorySearchManager | undefined;
     if (sharedEligible) {
-      shared = await import("./workspace-markdown-manager.js").then(({ createWorkspaceMarkdownManager }) =>
-        createWorkspaceMarkdownManager({
+      shared = await import("./workspace-markdown-manager.js").then(({ canIndexWorkspaceNotes, createWorkspaceMarkdownManager }) =>
+        canIndexWorkspaceNotes(workspaceDir, settings.extraPaths) ? createWorkspaceMarkdownManager({
           workspaceDir, settings, unavailableReason: providerResult.providerUnavailableReason,
           openFallback, onClose: () => { if (INDEX_CACHE.get(key) === shared) INDEX_CACHE.delete(key); },
-        }),
+        }) : undefined,
       ).catch(() => undefined);
     }
     const manager = shared ?? openFallback();

@@ -1,21 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-
-type SyncProgress = {
-  completed: number;
-  total: number;
-  report: (update: { completed: number; total: number; label?: string }) => void;
-};
-
-function tickProgress(progress: SyncProgress | undefined): void {
-  if (!progress) {
-    return;
-  }
-  progress.completed += 1;
-  progress.report({
-    completed: progress.completed,
-    total: progress.total,
-  });
-}
+import { bumpSyncProgressCompleted, type SyncProgressState } from "./sync-progress.js";
 
 export async function indexFileEntryIfChanged<
   TEntry extends { path: string; hash: string },
@@ -25,15 +9,16 @@ export async function indexFileEntryIfChanged<
   needsFullReindex: boolean;
   entry: TEntry;
   indexFile: (entry: TEntry) => Promise<void>;
-  progress?: SyncProgress;
-}): Promise<void> {
+  progress?: SyncProgressState;
+}): Promise<boolean> {
   const record = params.db
     .prepare(`SELECT hash FROM files WHERE path = ? AND source = ?`)
     .get(params.entry.path, params.source) as { hash: string } | undefined;
   if (!params.needsFullReindex && record?.hash === params.entry.hash) {
-    tickProgress(params.progress);
-    return;
+    bumpSyncProgressCompleted(params.progress);
+    return false;
   }
   await params.indexFile(params.entry);
-  tickProgress(params.progress);
+  bumpSyncProgressCompleted(params.progress);
+  return true;
 }

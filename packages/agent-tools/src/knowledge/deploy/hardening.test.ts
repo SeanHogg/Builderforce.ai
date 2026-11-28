@@ -75,6 +75,17 @@ describe('regression: no value of a descriptor reaches a unit', () => {
         expect(unitsOf('Procfile', `web: A=${SECRET} B=c\n`)[0]?.runtime).toBeUndefined();
     });
 
+    it('masks secret-shaped strings on descriptor lines the allow-list keeps', () => {
+        const token = `ghp_${'Z'.repeat(36)}`;
+        const text = `# ${token}\nFROM node:22\n`;
+        expect(redactDescriptorText('dockerfile', 'Dockerfile', text, parseJsonc)).toContain(token);
+        const [section] = deployParser().parse({
+            id: 'Dockerfile', tenantId: 't', content: { kind: 'text', text, mediaType: 'text/plain' },
+        });
+        expect(section?.text).not.toContain(token);
+        expect(section?.text).toContain('FROM node:22');
+    });
+
     it('the indexed section text keeps keys and structure, never a value', () => {
         const parser = deployParser();
         for (const [path, text] of cases) {

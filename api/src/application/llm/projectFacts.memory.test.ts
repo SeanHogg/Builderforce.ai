@@ -104,6 +104,8 @@ function makeDb(opts?: {
   const calls: Captured = { wheres: [], updates: [], values: null, conflict: null, selectRows: [] };
   let selectCall = 0;
   const db = {
+    execute: async () => [],
+    transaction<T>(work: (handle: unknown) => Promise<T>): Promise<T> { return work(db); },
     select: () => {
       const index = selectCall++;
       return {

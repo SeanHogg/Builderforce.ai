@@ -6,10 +6,13 @@
 import { and, eq, gt, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { projectFacts } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import type { Db } from '../../infrastructure/database/connection';
+import { inTransaction, type Db } from '../../infrastructure/database/connection';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { Env } from '../../env';
 import { QA_CACHE_SOURCE, bumpProjectFactsVersion } from './projectFactsStore';
+import { drizzleLedger } from '../knowledge/knowledgeLedger';
+import { publishMemoryFactChanges } from '../memory/projectMemoryFactProjection';
+import { isImportedProjectMemoryKey } from '../memory/projectMemoryKeys';
 
 /** A fact never returned by recall within this window is expired by the sweep. */
 export const UNRECALLED_DECAY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
@@ -62,41 +65,43 @@ export async function sweepUnrecalledFactDecay(
   if (!Number.isInteger(projectId) || projectId <= 0) return 0;
   if (!(windowMs > 0)) return 0;
   const cutoff = new Date(now.getTime() - windowMs);
-  const expired = await db
-    .update(projectFacts)
-    .set({ expiresAt: now })
-    .where(and(
-      scopedToTenant(projectFacts, tenantId),
-      eq(projectFacts.projectId, projectId),
-      isNull(projectFacts.supersededBy),
-      ne(projectFacts.source, QA_CACHE_SOURCE),
-      or(
-        // Recalled, and outside the window. A timestamp is evidence the column
-        // has been stamped, so this branch is safe even on the first sweep.
-        lt(projectFacts.lastRecalledAt, cutoff),
-        // Never recalled — but only once a stamp exists in this scope. See the
-        // comment on `decayUnrecalled`: calling the filter before that stamp
-        // exists would expire every row.
-        and(
-          isNull(projectFacts.lastRecalledAt),
-          sql`EXISTS (
-            SELECT 1 FROM project_facts AS stamped_recall
-            WHERE stamped_recall.tenant_id = ${tenantId}
-              AND stamped_recall.project_id = ${projectId}
-              AND stamped_recall.last_recalled_at IS NOT NULL
-          )`,
+  const expired = await inTransaction(db, async (tx) => {
+    await drizzleLedger(tx as unknown as Db, tenantId, projectId).lock();
+    const rows = await tx
+      .update(projectFacts)
+      .set({ expiresAt: now })
+      .where(and(
+        scopedToTenant(projectFacts, tenantId),
+        eq(projectFacts.projectId, projectId),
+        isNull(projectFacts.supersededBy),
+        ne(projectFacts.source, QA_CACHE_SOURCE),
+        or(
+          // Recalled, and outside the window. A timestamp proves the column has been stamped.
+          lt(projectFacts.lastRecalledAt, cutoff),
+          // Never recalled, but only once a stamp exists in this scope.
+          and(
+            isNull(projectFacts.lastRecalledAt),
+            sql`EXISTS (
+              SELECT 1 FROM project_facts AS stamped_recall
+              WHERE stamped_recall.tenant_id = ${tenantId}
+                AND stamped_recall.project_id = ${projectId}
+                AND stamped_recall.last_recalled_at IS NOT NULL
+            )`,
+          ),
         ),
-      ),
-      or(isNull(projectFacts.expiresAt), gt(projectFacts.expiresAt, now)),
-    ))
-    .returning({ key: projectFacts.key })
-    .catch((err: unknown) => {
-      // The sweep RETURNS this count. Zero is indistinguishable from "nothing
-      // expired", so a failed delete must be reported — otherwise a systematically
-      // failing sweep reports a clean bill of health forever and nothing ever decays.
-      reportCaughtError(err, { source: 'project-facts', operation: 'sweep-unrecalled-fact-decay', level: 'error', context: { tenantId, projectId } });
-      return [] as Array<{ key: string }>;
+        or(isNull(projectFacts.expiresAt), gt(projectFacts.expiresAt, now)),
+      ))
+      .returning({ key: projectFacts.key });
+    await publishMemoryFactChanges(tx, {
+      tenantId, scope: { kind: 'project', id: projectId }, actorId: null,
+      changes: rows.filter(({ key }) => isImportedProjectMemoryKey(key)).map(({ key }) => ({ key, statement: null })),
     });
+    return rows;
+  }).catch((err: unknown) => {
+    // A failed sweep must still be visible to the operator when the count is zero.
+    reportCaughtError(err, { source: 'project-facts', operation: 'sweep-unrecalled-fact-decay', level: 'error', context: { tenantId, projectId } });
+    return [] as Array<{ key: string }>;
+  });
   // An expired fact stops being recalled and drawn: invalidate this project's cached reads and graphs.
   if (expired.length > 0) await bumpProjectFactsVersion(env, tenantId, projectId);
   return expired.length;

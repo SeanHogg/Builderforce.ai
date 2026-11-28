@@ -62,7 +62,9 @@ export default {
     // The view's sources use syntax (destructuring in the worker bundle) the default browser targets reject.
     esbuild: { jsx: 'automatic', target: 'es2022' },
     optimizeDeps: { esbuildOptions: { target: 'es2022' } },
-    worker: { format: 'es', plugins: () => [peersFromHost] },
+    // Chromium rejects the module worker from a file:// document. The self-contained
+    // preview uses a classic worker so its compute stays off the main thread from disk.
+    worker: { format: 'iife', plugins: () => [peersFromHost] },
     build: {
         target: 'es2022',
         modulePreload: false,

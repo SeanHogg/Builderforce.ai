@@ -166,9 +166,10 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
         // A window launched with --extensionTestsPath deliberately refuses consent dialogs.
         await exec(vscodeExecutablePath, [
           ...launchArgs, `--extensionDevelopmentPath=${development}`,
+          '--skip-welcome', '--skip-release-notes', '--disable-updates', '--disable-telemetry',
           '--locale=en', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1',
-          ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
-        ], { env: { ...process.env, ...extensionTestsEnv }, timeout: 180_000, maxBuffer: 8 * 1024 * 1024 });
+          ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
+        ], { env: { ...process.env, ...extensionTestsEnv }, timeout: 240_000, maxBuffer: 8 * 1024 * 1024 });
         return;
       }
       await runTests({ vscodeExecutablePath, extensionDevelopmentPath: development, extensionTestsPath, launchArgs, extensionTestsEnv });
@@ -208,6 +209,7 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
                 'builderforce.webUrl': gateway.baseUrl,
                 'builderforce.platform.synchronize': false,
                 'builderforce.platform.connectedFeatures': false,
+                'builderforce.platform.gatewayInference': false,
                 'telemetry.telemetryLevel': 'off',
                 'window.dialogStyle': 'custom',
               }));

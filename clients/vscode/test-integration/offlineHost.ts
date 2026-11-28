@@ -21,11 +21,12 @@ async function grantSync(ticketId: string): Promise<OfflineWorkState> {
 
   const finished = new AbortController();
   const signIn = Promise.resolve(vscode.commands.executeCommand('builderforce.signIn'));
-  const deadline = delay(45_000, undefined, { signal: finished.signal }).then(() => {
-    throw new Error('BuilderForce device sign-in did not complete');
+  let consentError: unknown;
+  void approveNativeConsent(portFile, finished.signal).catch((error) => { consentError = error; });
+  const deadline = delay(75_000, undefined, { signal: finished.signal }).then(() => {
+    throw new Error('BuilderForce device sign-in did not complete', { cause: consentError });
   });
   try {
-    await Promise.race([signIn, approveNativeConsent(portFile, finished.signal), deadline]);
     await Promise.race([signIn, deadline]);
   } finally {
     finished.abort();

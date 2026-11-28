@@ -38,7 +38,7 @@ function performanceSource(): KnowledgeGraphSource {
     const { graph } = buildPerfGraph();
     const wire = JSON.stringify(graph);
     return {
-        async scopes() { return [{ rootId: graph.scope.rootId, packs: graph.scope.packs, title: 'Performance fixture' }]; },
+        async scopes() { return [{ rootId: graph.scope.rootId, packs: graph.scope.packs, title: graph.scope.rootId }]; },
         async load(rootId) {
             if (rootId !== graph.scope.rootId) return null;
             performance.mark('knowledge-graph:parse-start');

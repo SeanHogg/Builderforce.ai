@@ -32,7 +32,7 @@ The OpenVSCode-in-Tauri shell is not being built. Until the fork ships, the edit
 | CHAT-G016 | Reduced to the Spawn copy of dictation. |
 | CHAT-G010, CHAT-G018 | The Synapse part is gone. The API, Brain and VS Code share the attachment size limits. Chrome diagnostics and the remaining chat budgets stay open. |
 | MEM-G105, MEM-G106 | The former Tauri experience integration and its direct `memory.json` reads were removed. The native Teach-once helper remains in `bf-teach`. |
-| MEM-G114 | The former Tauri brain map was removed. Studio and the canvas still have their own renderers. |
+| MEM-G114 | Studio and the canvas room share the Evermind brain scene, stage viewport, and camera rig. The former Tauri brain map was removed. |
 | INF-G006 | Closed. `hub.rs` is deleted. |
 | INF-G007, INF-G011 | The `bf-local` copies (its fit share and its `models_dir()`) are gone. The rest remains open. |
 | INF-G015 | Closed. The `bfi` User-Agent comes from the crate version. |
@@ -559,9 +559,9 @@ Synapse's `bf-memory` is a thin MCP client: no second store.
 | Run ledgers | memory-engine `Run` / `RunStepLog` (`experience.json`), written by Synapse `runs.rs`; cloud `runDelta` / `runOutcomes`, `commitRunMemory` facts `run-outcome:<scope>:<id>`; `brain_chat_steps`; agent-runtime `run-outcome-memory.ts`. |
 | Chat learning | `chat_memories` (per session) + `project_memories` (per project) vs Evermind `learn-text` contributions vs the `brain_chat_*` tables. |
 | "Learn" / train | local `trainOnce` and `experience_train` (CPU) vs cloud `evermindLearningPipeline`, `evermindDistillation`, `evermindDeltaLearn` (server SSM). Different data, same word. |
-| Brain map UI | Synapse hand-written `ui/js/views/brain/*.js` vs frontend `EvermindBrainMap` vs `EvermindBrain3D` (canvas station). Synapse also has hand-written facts, skills, teach and runs views. |
+| Brain map UI | Studio and the canvas room share `EvermindBrainScene` and the `stage3d` viewport and camera rig. |
 | Embedding spaces | **5, not comparable**: pgvector 1536 (legacy) + 1024 bge-m3 (cloud); `EvermindLM` hidden state (local and the Durable Object); agent-runtime provider embeddings (OpenAI, Gemini, Voyage); W injected embedder. |
-| Local ↔ cloud sync | **None for facts.**<br>- The Merkle knowledge sync covers graphs only.<br>- `/api/sync/v1` covers chat and tickets.<br>- The VS Code import teaches Evermind (`learn-text`), not `project_facts` (unverified).<br>- agent-runtime pushes `team:` and `run-outcome:` facts one way. |
+| Local ↔ cloud sync | Explicitly scoped memory uses the local-first `/api/sync/v1` outbox. Workspace MCP and accepted editor imports write to the same device journal. The cloud owners publish revisions and tombstones for bound facts. |
 
 ### 4.2 Inconsistencies
 
@@ -595,7 +595,7 @@ Synapse's `bf-memory` is a thin MCP client: no second store.
 | SKILL.md skills | `packages/agent-skills` + cloud `skills*` | Rename the procedural kind ("routine" or "recipe") so "skill" means one thing. |
 | Run ledger | cloud `runOutcomes` / `runDelta` for runs; experience `Run` only for Train-Once replays | One `RunRef` id shared across both. |
 | Consoles and maps | brain-ui `EvermindConsole` + one brain map (merge into the shared 3D stage, `AE-G059`) | Synapse hand-written views are retired. |
-| Local ↔ cloud facts sync | new: facts over the existing local-first `/api/sync/v1` outbox (`packages/local-first`, `write-outbox`) | `memory.json` ↔ `project_facts`/`agent_memory` with scope and provenance; the import path stops being the only bridge. |
+| Local ↔ cloud facts sync | Workspace Memory MCP over the local-first `/api/sync/v1` outbox (`packages/local-first`, `write-outbox`) | Project, tenant and ticket facts bind to their cloud owners with scope and provenance. A person can explicitly import facts from the private machine snapshot. |
 | Embeddings | one fingerprint per store, declared; the cloud failover vendor stated | (same policy as `CIX-G012`) |
 | RAM manager naming | W `src/memory` → `src/residency` | It is not agent memory. W `memoryIntegration` reuses M `retrieval`/`ingest`. |
 
@@ -607,7 +607,7 @@ serve exact-question lookups. Governed recall reads active durable facts.
 Workspace Markdown remains a workspace-owned input and its SQLite index is derived.
 The MCP snapshot and archive live under the canonical per-machine memory directory.
 Experience lives beside them and owns recorded episodes, procedures and replay logs.
-Scoped replication into the cloud fact owners remains open.
+The device journal owns explicitly scoped Workspace Memory MCP facts and their pending writes. It replicates those facts to `project_facts` and `agent_memory`, including changes from the canonical cloud writers. The machine-wide snapshot serves private memory and the explicit import path.
 
 **Terminology.** A fact is a durable belief. An episode is a recorded demonstration.
 A procedure is the replayable result of Train Once. A schedule controls when it
@@ -627,20 +627,20 @@ Evermind activity. Residency manages browser RAM and model placement.
 
 | ID | Gap | Fix | Where |
 |---|---|---|---|
-| MEM-G101 | Cloud and local owners are documented above. The scoped project-memory outbox applies imported facts through the cloud project owner and stores a scoped device projection | Connect the shared Memory MCP snapshot and remaining cloud fact scopes to the same contract | §4.1 row "Fact stores", MEM-G110 |
+| MEM-G101 | Implemented in source. Workspace Memory MCP uses the device journal. `project_facts` owns cloud project facts and `agent_memory` owns cloud tenant and ticket facts. The standalone snapshot serves private memory and explicit import | Maintain explicit scope selection and the shared canonical write paths | §4.1 row "Fact stores", MEM-G110 |
 | MEM-G102 | Implemented in source. Cloud and local durable facts use the memory package's weighted fusion with importance and a 90-day half-life for cloud and MCP recall. pgvector and SSM supply dense evidence, and ILIKE and BM25 supply their respective lexical evidence | Ship the memory package changes | `memoryRecallRanking.ts`, M `MemoryStore` and `HybridRetriever` |
 | MEM-G103 | Implemented. VS Code advertises `memory__recall` and `memory__remember` and uses the shared `MemoryCapability` tools | Retain the saved editor dispatch IDs | `clients/vscode/src/memory/cognition.ts` |
-| MEM-G104 | Workspace Markdown discovery now uses the shared disk walker. The runtime still needs its SQLite/provider index, QMD fallback, optional session indexing and CLI | Add Markdown support to the shared index and migrate the runtime consumers before retiring their backend | `agent-runtime/src/memory/*`, `agents/tools/memory-tool.ts` |
+| MEM-G104 | Default lexical workspace Markdown and compatible QMD fallback use the shared index. Provider-backed notes and transcripts share sync helpers. The legacy store still supports provider scoring and batching, transcript vectors, custom SQLite paths and unsupported roots | Migrate the remaining provider, session, storage and root adapters before retiring the legacy backend | `agent-runtime/src/memory/*`, `packages/agent-tools/src/node-code-index` |
 | MEM-G105 | Implemented in source. The native helper generates its wire types from the TypeScript Train Once contract. The release workflow checks the generator and round-trip fixture against the pinned engine | Keep the generated binding in sync at release | `I/crates/bf-teach/tests/generate-experience-model.mjs` |
 | MEM-G106 | Closed with the retirement of the Tauri client and its direct fact reads | Fact access goes through Memory MCP | `M/packages/memory-mcp` |
 | MEM-G107 | Implemented in source. VS Code labels Train Once results as procedures and the shared Memory MCP server advertises procedure tool names | Keep saved tool IDs, scoped aliases and persisted fields compatible | `clients/vscode/src/experience`, M `experience/tools.ts` |
 | MEM-G108 | Implemented in source. Hosted and guest Brain, VS Code, Canvas, cloud and on-prem carry one run reference into their model calls, steps, outcomes and deltas where produced | Keep existing Train Once replay IDs and the fallback for legacy embedded callers | `brain-embedded/src/runStore/startRun.ts`, `clients/vscode/src/brain/brainRunHostPorts.ts`, `cloudAdapterModel.ts` |
 | MEM-G109 | Implemented in source. VS Code and Memory MCP share lossless fact compaction and archive persistence. The agent kernel owns working memory and codemaps. Hosted summaries and runtime flush use shared transcript and token-budget policies | Keep the host storage, time, and session adapters on the shared policies | `clients/vscode/src/memory/memoryImport.ts`, `packages/agent-run/src/policy/compaction`, `brainMemory.ts`, `memory-flush.ts` |
-| MEM-G110 | The explicit VS Code import journals accepted entries to a fixed project destination. Devices pull versioned facts and tombstones. Cloud project fact routes publish changes to existing projections of imported facts. Older APIs keep direct import | Connect ongoing Memory MCP snapshot changes, other cloud writers and remaining fact scopes | `projectMemoryFact.ts`, `importSyncedProjectMemoryFact.ts`, `projectMemoryFactProjection.ts`, memory-mcp backend |
+| MEM-G110 | Implemented in source for explicitly bound project, tenant and ticket facts. Workspace Memory MCP uses the same outbox as explicit import. The canonical cloud writers publish revisions, expiry and tombstones for bound facts | Keep the workspace and ticket checks on scope access and match bound identities on pull | `projectMemoryFact.ts`, `importSyncedProjectMemoryFact.ts`, `projectMemoryFactProjection.ts`, `projectMemoryMcp.ts` |
 | MEM-G111 | Implemented in source. The installer, servers and generated hook import legacy data into the canonical location when the canonical snapshot is absent. Existing canonical and legacy snapshots are preserved | Ship Memory MCP and refresh older host entries that pin the legacy path | `memory-mcp` `resolveMemoryFile()` |
 | MEM-G112 | Implemented. Cloud and on-prem share registered fact prefixes and run-outcome key construction. The codemap prefix comes from the memory package. The absorbed marker is fact content and remains owned by compaction | Preserve existing serialized keys and stubs | `packages/agent-tools/src/memoryFactKeys.ts`, M `compaction.ts` |
 | MEM-G113 | Implemented in source. Every active memory embedding store declares its fingerprint and gates vector reuse. The Evermind model ring now stamps its active artifact and recipe | Roll out and refresh stale learned-memory vectors through the existing reindex endpoint | `memoryEmbeddingPolicy.ts`, `ProjectEvermindCoordinatorDO.ts`, M `SemanticRecall.ts`, W `memoryIntegration` |
-| MEM-G114 | Studio and the canvas room use one Evermind brain scene. The former SVG and room-specific renderers are gone | Move both mounts to the common viewport and camera rig with the stage extraction (AE-G059) | frontend Studio and canvas station |
+| MEM-G114 | Implemented in source. Studio and the canvas room share the Evermind brain scene, stage viewport and camera rig. The room supplies walker poses through the shared camera interface | Continue the wider app-stage migration in AE-G059 | frontend Studio and canvas station, `packages/stage3d` |
 | MEM-G115 | Implemented in source. Browser RAM management lives in `src/residency` and the memory terminology is documented above | Ship with the next webcontainers release | W `packages/browser/src/residency` |
 | MEM-G116 | Implemented. Browser memory uses the memory package's chunking, BM25 scoring, RRF and decay. The browser adapter owns its incremental postings and IndexedDB persistence | Ship with the next webcontainers release | `W/packages/browser/src/memoryIntegration/*` |
 

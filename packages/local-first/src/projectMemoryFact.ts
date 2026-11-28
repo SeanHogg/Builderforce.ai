@@ -71,7 +71,8 @@ export async function writeLocalScopedMemoryFacts(store: LocalFirstStore, input:
       const id = projectMemoryFactId(destination, fact.key);
       const current = await tx.get<ProjectMemoryFact>(PROJECT_MEMORY_FACT_KIND, id);
       if (current && destinationKey(current.destination) !== destinationKey(destination)) throw new Error('destination_mismatch');
-      if (deleting ? !current || current.deletedAt : current && !current.deletedAt && current.payload.statement === fact.statement) continue;
+      if (deleting ? !current || current.deletedAt : current && !current.deletedAt
+        && current.payload.expiresAt === undefined && current.payload.statement === fact.statement) continue;
       const mapping = await tx.mapping(PROJECT_MEMORY_FACT_KIND, id, destination);
       const writes = await selectPendingOf(tx, PROJECT_MEMORY_FACT_KIND, id, undefined, destination);
       const previous = writes.at(-1);

@@ -28,6 +28,7 @@ export async function syncSessionFiles(params: {
   ftsAvailable: boolean;
   model: string;
   dirtyFiles: Set<string>;
+  resetDelta: (absPath: string, size: number) => void;
 }) {
   const files = await listSessionFilesForAgent(params.agentId);
   const activePaths = new Set(files.map((file) => sessionPathForFile(file)));
@@ -57,14 +58,18 @@ export async function syncSessionFiles(params: {
       bumpSyncProgressCompleted(params.progress);
       return;
     }
-    await indexFileEntryIfChanged({
+    const indexed = await indexFileEntryIfChanged({
       db: params.db,
       source: "sessions",
       needsFullReindex: params.needsFullReindex,
       entry,
-      indexFile: params.indexFile,
+      indexFile: async (current) => {
+        await params.indexFile(current);
+        params.resetDelta(absPath, current.size);
+      },
       progress: params.progress,
     });
+    if (!indexed) params.resetDelta(absPath, entry.size);
   });
 
   await params.runWithConcurrency(tasks, params.concurrency);

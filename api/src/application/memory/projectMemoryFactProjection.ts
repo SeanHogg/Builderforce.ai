@@ -13,23 +13,22 @@ import { isImportedProjectMemoryKey, memoryFactDestinationOwner, memoryFactOwner
 
 /** Keep canonical fact changes and device projections in one transaction. */
 export async function mutateProjectMemoryFacts<T>(input: {
-  db: Db; env: Env; tenantId: number; projectId: number; keys: readonly string[]; actorId: string | null;
+  db: Db; env: Env; tenantId: number; projectId: number; keys: Iterable<string>; actorId: string | null;
   skipVersionBump?: boolean;
-}, mutate: (db: Db, inMemoryTransaction: boolean) => Promise<{ result: T; changed: boolean }>): Promise<T> {
+}, mutate: (db: Db) => Promise<{ result: T; changed: boolean }>): Promise<T> {
   const { db, env, tenantId, projectId, actorId } = input;
-  const keys = [...new Set(input.keys.map((key) => key.trim().slice(0, 255)).filter(isImportedProjectMemoryKey))];
-  if (keys.length === 0) return (await mutate(db, false)).result;
   const outcome = await inTransaction(db, async (tx) => {
     const bound = tx as unknown as Db;
     await drizzleLedger(bound, tenantId, projectId).lock();
-    const result = await mutate(bound, true);
-    if (result.changed) {
+    const result = await mutate(bound);
+    const keys = [...new Set([...input.keys].map((key) => key.trim().slice(0, 255)).filter(isImportedProjectMemoryKey))];
+    if (result.changed && keys.length > 0) {
       const facts = await tx.select({ key: projectFacts.key, content: projectFacts.content, expiresAt: projectFacts.expiresAt, supersededBy: projectFacts.supersededBy }).from(projectFacts).where(and(
         eq(projectFacts.tenantId, tenantId), eq(projectFacts.projectId, projectId), inArray(projectFacts.key, keys),
       ));
       const live = new Map(facts.filter((fact) => fact.supersededBy == null).map((fact) => [fact.key, fact]));
-      await publishProjectMemoryFactChanges(tx, {
-        tenantId, projectId, actorId, changes: keys.map((key) => ({
+      await publishMemoryFactChanges(tx, {
+        tenantId, scope: { kind: 'project', id: projectId }, actorId, changes: keys.map((key) => ({
           key, statement: live.get(key)?.content ?? null, expiresAt: live.get(key)?.expiresAt?.toISOString(),
         })),
       });
@@ -50,20 +49,7 @@ function scopedDestination(key: string, tenantId: number, scope: MemoryFactOwner
   return destinationKey(dest) === key ? dest : undefined;
 }
 
-/** Cloud edits to an already-synced project fact advance its projection in the owner's transaction. */
-export async function publishProjectMemoryFactChange(tx: Tx, input: {
-  tenantId: number; projectId: number; key: string; statement: string | null; actorId: string | null;
-}): Promise<void> {
-  await publishProjectMemoryFactChanges(tx, { ...input, changes: [input] });
-}
-
-export function publishProjectMemoryFactChanges(tx: Tx, input: {
-  tenantId: number; projectId: number; actorId: string | null;
-  changes: readonly { key: string; statement: string | null; expiresAt?: string }[];
-}): Promise<void> {
-  return publishMemoryFactChanges(tx, { ...input, scope: { kind: 'project', id: input.projectId } });
-}
-
+/** Cloud edits to a bound fact advance its projection in the owner's transaction. */
 export async function publishMemoryFactChanges(tx: Tx, input: {
   tenantId: number; scope: MemoryFactOwner; actorId: string | null;
   changes: readonly { key: string; statement: string | null; expiresAt?: string }[];

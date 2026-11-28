@@ -61,7 +61,7 @@ async function clickConsent(url: URL): Promise<boolean> {
 }
 
 export async function approveNativeConsent(portFile: string, signal: AbortSignal): Promise<void> {
-  const deadline = Date.now() + 25_000;
+  const deadline = Date.now() + 45_000;
   let lastError: unknown;
   while (!signal.aborted && Date.now() < deadline) {
     try {

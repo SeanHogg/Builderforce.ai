@@ -165,7 +165,6 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   setShipCatalogSecrets(context.secrets);
   // Lever bucketing by install id, the symbol index's grammars, the local research model.
   activateLocalLevers(context);
-  registerWorkspaceMcp(context);
   // Installs the fetch guard now; the policy RESOLVES after the signed-in read —
   // `platformPolicyResolved()`, which every platform call started below waits on.
   void bindPlatformPolicy(context, SECRET_KEY);
@@ -232,8 +231,10 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   context.subscriptions.push({ dispose: platformPolicy().subscribe(() => refreshWorkspaceSurfaces()) });
   // PRD 36: once sync is turned on, this device's chats, transcripts and local-model
   // usage go to the account once. Inert until the `synchronize` capability is granted.
-  context.subscriptions.push(installChatSync(context));
+  const chatSync = installChatSync(context);
+  context.subscriptions.push(chatSync);
   initProjectState(context.workspaceState);
+  registerWorkspaceMcp(context, chatSync.synchronizeMemory);
   wireCapabilities(context);
   // Gate the sidebar on auth before anything else registers: until this resolves the
   // key is falsy, so the login (Welcome) panel shows and the feature views stay hidden.

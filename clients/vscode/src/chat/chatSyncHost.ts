@@ -60,13 +60,15 @@ async function pendingProjectMemory(tx: LocalFirstTransaction, account: EntityDe
   const accountKey = destinationKey(account);
   await tx.scanPending((event) => {
     const scope = event.destination;
-    if (event.deadLetter || event.entityType !== PROJECT_MEMORY_FACT_KIND || scope.kind !== "bound" || !scope.projectId) return;
-    if (destinationKey({ ...scope, projectId: undefined }) === accountKey) destinations.set(destinationKey(scope), scope);
+    if (event.deadLetter || event.entityType !== PROJECT_MEMORY_FACT_KIND || scope.kind !== "bound" || (!scope.projectId && !scope.ticketId)) return;
+    if (destinationKey({ ...scope, projectId: undefined, ticketId: undefined }) === accountKey) destinations.set(destinationKey(scope), scope);
   });
   return [...destinations.values()];
 }
 
-export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable {
+export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable & {
+  synchronizeMemory(destination: EntityDestination): Promise<boolean>;
+} {
   const local = localBrainApplication(ctx);
   const policy = platformPolicy();
   const lease = createDeviceStoreCoordinatorLease({ deviceStore: `vscode:${local.deviceId}`, now: Date.now, ttlMs: 30_000 });
@@ -87,17 +89,14 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
   let lastPullAt: number | undefined;
   let disposed = false;
 
+  const coordinatorForScope = () => installSyncCoordinator({
+    synchronizeGranted: policy.allows("synchronize"), deviceId: local.deviceId, store: local.store, transport, policy, lease,
+  });
+
   const pass = async (): Promise<PassOutcome | void> => {
     const destination = chatAccountDestination();
     if (!destination) return;
-    const installed = installSyncCoordinator({
-      synchronizeGranted: policy.allows("synchronize"),
-      deviceId: local.deviceId,
-      store: local.store,
-      transport,
-      policy,
-      lease,
-    });
+    const installed = coordinatorForScope();
     if (!installed.installed || !installed.started) return;
     // Chats first: a ticket's import waits on the import of the chat it was created in.
     await bindChatHistoryForSync(local.store, local.deviceId, destination);
@@ -188,6 +187,22 @@ export function installChatSync(ctx: vscode.ExtensionContext): vscode.Disposable
   schedule();
 
   return {
+    async synchronizeMemory(destination) {
+      if (disposed || destination.kind !== "bound" || (scheduler.resumeAt() ?? 0) > Date.now()) return false;
+      const account = chatAccountDestination();
+      if (!account || destinationKey({ ...destination, projectId: undefined, ticketId: undefined }) !== destinationKey(account)) return false;
+      const installed = coordinatorForScope();
+      if (!installed.installed || !installed.started) return false;
+      try {
+        const authorization = await getTenantJwt(ctx.secrets);
+        if (!authorization) return false;
+        const result = await installed.coordinator.synchronize(destination, { push: false });
+        return result !== undefined && authorization === await getTenantJwt(ctx.secrets);
+      } catch (error) {
+        hostLog(`[memory sync] scoped read failed: ${messageOf(error)}`);
+        return false;
+      }
+    },
     dispose() {
       disposed = true;
       offStore();
