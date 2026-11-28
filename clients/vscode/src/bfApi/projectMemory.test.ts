@@ -18,9 +18,9 @@ vi.mock("./projectSnapshotScope", () => ({
 }));
 vi.mock("./transport", () => ({ authed: host.transport }));
 vi.mock("./session", () => ({ onSessionChange: () => {} }));
-vi.mock("@seanhogg/builderforce-brain-embedded", () => ({ projectMemoryHooks: () => ({}) }));
+vi.mock("@seanhogg/builderforce-brain-embedded", () => import("../../../../brain-embedded/src/evermindMemory"));
 
-import { forgetProjectFact, recallProjectFacts, rememberProjectFact } from "./projectMemory";
+import { forgetProjectFact, projectEvermindHooks, recallProjectFacts, rememberProjectFact } from "./projectMemory";
 
 const secrets = {} as never;
 
@@ -65,6 +65,29 @@ describe("project fact snapshots", () => {
     expect(host.transport).toHaveBeenCalledTimes(1);
   });
 
+  it("recalls canonical project facts before the first token exchange on an offline restart", async () => {
+    const store = createMemoryLocalFirstStore();
+    const destination = { kind: "bound", tenantId: "8", projectId: "7" } as const;
+    host.store = createProjectDataSnapshots(store, "device");
+    host.transport.mockImplementationOnce(async () => {
+      // A first successful project read also establishes the session's destination.
+      host.destination = destination;
+      return { facts: [] };
+    });
+    expect(await recallProjectFacts(secrets, 7)).toEqual([]);
+    await writeLocalProjectMemoryFacts(store, {
+      destination, deviceId: "device", occurredAt: "2026-11-28T12:00:00Z",
+      changes: [{ key: "build", statement: "The build uses a signed artifact." }],
+    });
+    host.store = createProjectDataSnapshots(createMemoryLocalFirstStore(await store.export()), "device");
+    host.online = false;
+    host.destination = undefined;
+    expect(await recallProjectFacts(secrets, 7, "artifact")).toMatchObject([{ content: "The build uses a signed artifact." }]);
+    host.key = "other-credential";
+    expect(await recallProjectFacts(secrets, 7, "artifact")).toEqual([]);
+    expect(host.transport).toHaveBeenCalledTimes(1);
+  });
+
   it("persists an offline edit and tombstone and replays them after network permission returns", async () => {
     host.transport.mockResolvedValue({ facts: [{ key: "old", content: "obsolete" }] });
     await recallProjectFacts(secrets, 7);
@@ -105,5 +128,54 @@ describe("project fact snapshots", () => {
     const reopened = createMemoryLocalFirstStore(await store.export());
     expect(await claimProjectRunLearning(reopened, "device", "run-123", "policy-1")).toBe(false);
     expect(await claimProjectRunLearning(reopened, "device", "run-123", "policy-2")).toBe(true);
+  });
+});
+
+describe("Brain Evermind recall snapshots", () => {
+  const observed = {
+    seeded: true, version: 12, mode: "connected" as const,
+    items: [{ id: 3, text: "The build uses a signed artifact.", score: 0.9, tier: "chat" as const }],
+  };
+
+  it("preserves exact chat recall across restart and leaves offline answers to the run", async () => {
+    const store = createMemoryLocalFirstStore();
+    host.store = createProjectDataSnapshots(store, "device");
+    host.transport.mockResolvedValue(observed);
+    expect(await projectEvermindHooks(secrets, 7, 18).recall("build")).toEqual(observed);
+    host.store = createProjectDataSnapshots(createMemoryLocalFirstStore(await store.export()), "device");
+    host.online = false;
+    const hooks = projectEvermindHooks(secrets, 7, 18);
+    expect(await hooks.recall("build")).toEqual({ ...observed, mode: "offline-frozen" });
+    expect(await hooks.recall("different")).toBeNull();
+    expect(await projectEvermindHooks(secrets, 7, 19).recall("build")).toBeNull();
+    expect(await hooks.answer?.("build", { toolsAvailable: true })).toBeNull();
+    await hooks.cacheAnswer?.("build", "done");
+    host.key = "other-credential";
+    expect(await hooks.recall("build")).toBeNull();
+    expect(host.transport).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the snapshot on a transport failure and clears it after a server refusal", async () => {
+    const hooks = projectEvermindHooks(secrets, 7);
+    host.transport.mockResolvedValueOnce(observed);
+    await hooks.recall("build");
+    host.transport.mockRejectedValueOnce(new TypeError("network"));
+    expect(await hooks.recall("build")).toEqual({ ...observed, mode: "offline-frozen" });
+    host.transport.mockRejectedValueOnce(Object.assign(new Error("permission"), { status: 403 }));
+    expect(await hooks.recall("build")).toBeNull();
+    host.online = false;
+    expect(await hooks.recall("build")).toBeNull();
+  });
+
+  it("discards a response if its credential scope changes in flight", async () => {
+    const hooks = projectEvermindHooks(secrets, 7);
+    host.transport.mockImplementationOnce(async () => {
+      host.key = "other-credential";
+      return observed;
+    });
+    expect(await hooks.recall("build")).toBeNull();
+    host.online = false;
+    host.key = "one";
+    expect(await hooks.recall("build")).toBeNull();
   });
 });

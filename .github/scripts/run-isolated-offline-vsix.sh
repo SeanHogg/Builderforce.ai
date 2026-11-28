@@ -34,7 +34,7 @@ vsix="$4"
 for mode in normal injected; do
   option=()
   if [[ "$mode" == injected ]]; then option+=(--inject); fi
-  sudo -u "$user" env "PATH=$user_path" "HOME=$user_home" xvfb-run -a "$node" "$runner" \
+  sudo -u "$user" env "PATH=$user_path" "HOME=$user_home" BROWSER=/bin/true xvfb-run -a "$node" "$runner" \
     --vscode-executable "$launcher" --vsix "$vsix" --offline "${option[@]}"
 done
 NAMESPACE

@@ -25,7 +25,7 @@
 import { destinationKey, type EntityDestination } from '@builderforce/local-first';
 import { createOutbox, type Outbox, type OutboxOnlineSignal, type OutboxSendContext, type OutboxStore } from '@builderforce/write-outbox';
 import type { ApiClient } from '../api/apiClient';
-import type { MessageInput, RovrRecords } from '../store/records';
+import type { LocalTask, MessageInput, RovrRecords } from '../store/records';
 
 /**
  * One queued write, keyed by its LOCAL chat id.
@@ -54,6 +54,7 @@ export interface ChatSyncDeps {
    * and only at enqueue (or the first send of a pre-snapshot row). Never a rebind.
    */
   taskProjectId(): Promise<number | null>;
+  replayTask?(task: LocalTask, projectId: number, scope: string | undefined): Promise<void>;
   onError?(error: unknown): void;
 }
 
@@ -133,7 +134,7 @@ async function pinTaskDestination(deps: ChatSyncDeps, item: TaskSyncItem, live: 
 
 async function syncTask(
   deps: ChatSyncDeps,
-  serverChatId: number,
+  serverChat: () => Promise<number>,
   item: TaskSyncItem,
   linkKey: string,
   scope: string | undefined,
@@ -152,6 +153,11 @@ async function syncTask(
     if (filed.state !== 'local' || filed.projectId !== null) await deps.records.putTask({ ...filed, projectId: null, state: 'local' });
     return;
   }
+  if (filed.replay === 'batch-v1' && deps.replayTask) {
+    await deps.replayTask(filed, projectId, scope);
+    return;
+  }
+  const serverChatId = await serverChat();
   const asScope = scope !== undefined ? { asScope: scope } : {};
   let serverTaskId = filed.serverTaskId;
   if (serverTaskId === undefined) {
@@ -240,6 +246,12 @@ export function createChatSync(deps: ChatSyncDeps): ChatSync {
       changed();
       return id;
     },
+    async enqueueDurable(key, item, work, scope) {
+      if (item.kind === 'task') await resolveDestination(item);
+      const id = await outbox.enqueueDurable(key, item, work, scope);
+      changed();
+      return id;
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -255,14 +267,15 @@ async function sendBatch(
   ctx: OutboxSendContext,
   destinationFor: (item: TaskSyncItem) => Promise<TaskSnapshot>,
 ): Promise<void> {
-  const serverChatId = await ensureServerChat(deps, localChatId, ctx.scope);
+  let serverChatId: Promise<number> | undefined;
+  const serverChat = () => (serverChatId ??= ensureServerChat(deps, localChatId, ctx.scope));
   // Consecutive message rows travel together; a task is sent in its place in order.
   let rows: Array<MessageInput & { eventKey: string }> = [];
   const flushRows = async () => {
     if (rows.length === 0) return;
     const batch = rows;
     rows = [];
-    await deps.api.request(`/api/brain/chats/${serverChatId}/messages`, {
+    await deps.api.request(`/api/brain/chats/${await serverChat()}/messages`, {
       method: 'POST',
       json: { messages: batch },
       // Replay-safe through each row's `eventKey`, not a request key: one batch can
@@ -279,7 +292,7 @@ async function sendBatch(
       continue;
     }
     await flushRows();
-    await syncTask(deps, serverChatId, item, `rovr-task:${entryId}`, ctx.scope, destinationFor(item));
+    await syncTask(deps, serverChat, item, `rovr-task:${entryId}`, ctx.scope, destinationFor(item));
   }
   await flushRows();
 }

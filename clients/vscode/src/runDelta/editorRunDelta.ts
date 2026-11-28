@@ -259,7 +259,11 @@ export function editorRunDelta(args: {
             settled.push(stored);
             void runEnd()
               .then((m) => m.onDeltaStored(endDeps(h, closed.runId), stored))
-              .then((shown) => shown ? repost(closed.runId) : undefined)
+              .then(async (shown) => {
+                if (!shown) return;
+                await measuring.get(closed.runId);
+                await repost(closed.runId);
+              })
               .catch((error: unknown) => log("run outcome", error));
           },
         }, { ...run, closed, ...(at !== undefined ? { at } : {}), ...(written ? { writes: written } : {}), ...(holdFor(designOnly) ? { hold: holdFor(designOnly) } : {}) }).finally(() => {

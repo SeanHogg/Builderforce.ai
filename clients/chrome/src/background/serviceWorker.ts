@@ -16,11 +16,12 @@
  * A test calls the same function with the network denied. There is no second policy.
  */
 import { bootDeniedHost, replayDeniedBatch, type DeniedReplayPorts, type DeniedReplayReceipt } from '@builderforce/local-first';
+import { createIndexedDbLocalFirstStore, createIndexedDbSyncLease } from '@builderforce/local-first/indexed-db';
 import { createIndexedDbOutboxStore, createOnlineSignal } from '@builderforce/write-outbox';
 import { createApiClient } from '../api/apiClient';
 import { createSession } from '../auth/session';
 import { createCredentialVault } from '../auth/credentialVault';
-import { DEFAULT_BASE_URL, ERROR_OUTBOX_DB, LOCAL_DB, SYNC_ALARM, SYNC_ALARM_MINUTES, SYNC_OUTBOX_DB } from '../config';
+import { DEFAULT_BASE_URL, ERROR_OUTBOX_DB, LOCAL_DB, SYNC_ALARM, SYNC_ALARM_MINUTES, SYNC_OUTBOX_DB, WORK_SYNC_DB } from '../config';
 import { createRovrGuardedFetch } from '../platform/guardedFetch';
 import { chromeKeyValue, type KeyValueStore } from '../platform/keyValue';
 import { runNetworkDenialSelfCheck, type NetworkDenialAccount } from '../platform/networkDenialSelfCheck';
@@ -29,6 +30,7 @@ import { createSettings } from '../platform/settings';
 import { createIdbRecords } from '../store/idbRecords';
 import { createChatSync, type SyncItem } from '../sync/chatSync';
 import { isRovrRuntimeMessage, type SyncStats, type SyncStatsChanged } from '../sync/runtimeMessages';
+import { createWorkSync } from '../sync/workSync';
 import type { ClientErrorEvent } from '../telemetry/errorEvents';
 import { createErrorReports, REPORT_LANE } from '../telemetry/errorReports';
 
@@ -105,6 +107,29 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
   const api = createApiClient({ session, baseUrl: DEFAULT_BASE_URL, fetch: fetchImpl });
   const records = createIdbRecords(indexedDB, LOCAL_DB);
   const syncStore = createIndexedDbOutboxStore<SyncItem, number>({ indexedDB, dbName: SYNC_OUTBOX_DB, partition: 'chats' });
+  const workDb = { indexedDB, dbName: WORK_SYNC_DB };
+  let deviceId: Promise<string> | undefined;
+  const readDeviceId = async (): Promise<string> => {
+    const key = 'workSync.deviceId';
+    const existing = await local.get<string>(key);
+    if (existing) return existing;
+    const id = crypto.randomUUID();
+    await local.set(key, id);
+    return id;
+  };
+  const replayTask = createWorkSync({
+    records,
+    store: createIndexedDbLocalFirstStore(workDb),
+    lease: createIndexedDbSyncLease(workDb),
+    deviceId: () => (deviceId ??= readDeviceId().catch((error: unknown) => {
+      deviceId = undefined;
+      throw error;
+    })),
+    session,
+    policy: platformPolicy,
+    baseUrl: DEFAULT_BASE_URL,
+    fetch: fetchImpl,
+  });
 
   // Connectivity, from the worker's own events — the queue waits offline and replays on return.
   // It starts OFFLINE: the outboxes are built at boot and a stored backlog leaves as soon as
@@ -121,6 +146,7 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
     online,
     scope: () => session.scope(),
     taskProjectId: () => settings.taskProjectId(),
+    replayTask,
     onError: (error) => console.warn('Rovr sync: will retry', error),
   });
 
@@ -137,6 +163,20 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
     partition: ROVR_REPLAY_PARTITION,
   });
 
+  // A tab can close after writing the task but before handing it to the worker.
+  // Reconcile its durable record with the send queue before opening the network gate.
+  const recoverTasks = async (): Promise<void> => {
+    const [chats, entries] = await Promise.all([records.listChats(), syncStore.load()]);
+    const queued = new Set(entries.flatMap(({ item }) => item.kind === 'task' ? [item.taskId] : []));
+    for (const chat of chats) {
+      for (const task of await records.listTasks(chat.id)) {
+        if (task.replay !== 'batch-v1' || task.state !== 'queued' || queued.has(task.id) || task.projectId === undefined) continue;
+        await chatSync.enqueueDurable(chat.id, { kind: 'task', taskId: task.id, projectId: task.projectId }, undefined, chat.scope);
+      }
+    }
+  };
+  const recovered = listen ? recoverTasks() : Promise.resolve();
+
   const flushAll = async (): Promise<void> => {
     await session.ready();
     // The persisted policy is read BEFORE anything leaves — on a fresh install it is still
@@ -144,6 +184,7 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
     // denied NOTHING is flushed: every entry stays queued, the alarm stays armed so the
     // backlog is still there when it is granted, and no platform request is attempted.
     await platformPolicy.ready();
+    await recovered;
     connectivity(browserReached());
     if (!platformPolicy.allows('synchronize')) return;
     await Promise.all([chatSync.flush(), errorReports.flush()]);
@@ -163,10 +204,13 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
   };
 
   if (listen) {
-    self.addEventListener('online', () => connectivity(true));
+    self.addEventListener('online', () => { void flushAll().then(keepAlarm); });
     self.addEventListener('offline', () => connectivity(false));
     // Revoking sync mid-session must also close the door the retry/probe path walks through.
-    platformPolicy.subscribe(() => connectivity(self.navigator.onLine));
+    platformPolicy.subscribe(() => {
+      if (platformPolicy.allows('synchronize')) void flushAll().then(keepAlarm);
+      else connectivity(false);
+    });
 
     // Every change of the queue reaches an open panel's "waiting to sync" — pushed, never polled.
     // With no panel open there is no receiver and the send rejects; that is expected.
@@ -196,11 +240,11 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
         || !isRovrRuntimeMessage(message)) return false;
       switch (message.type) {
         case 'rovr.sync.enqueue':
-          void records.getChat(message.chatId).then((chat) => {
-            for (const item of message.items) chatSync.enqueue(message.chatId, item, undefined, chat?.scope);
+          void recovered.then(() => records.getChat(message.chatId)).then(async (chat) => {
+            for (const item of message.items) await chatSync.enqueueDurable(message.chatId, item, undefined, chat?.scope);
             void keepAlarm();
             sendResponse(true);
-          }, () => sendResponse(false));
+          }).catch(() => sendResponse(false));
           return true;
         case 'rovr.sync.flush':
           void flushAll().then(() => sendResponse(stats()));

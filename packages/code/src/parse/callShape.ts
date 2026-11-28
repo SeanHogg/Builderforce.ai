@@ -23,7 +23,7 @@ export function callPathOf(args: unknown): string | null {
   if (!args || typeof args !== "object" || Array.isArray(args)) return null;
   const a = args as Record<string, unknown>;
   for (const p of [a.path, a.file_path, a.filePath]) {
-    if (typeof p === "string" && p.trim()) return p.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+    if (typeof p === "string" && p.trim()) return toPosixPath(p.trim()).replace(/^\.\//, "");
   }
   return null;
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { GraphId, WorkerOut } from './protocol';
 import { streamGraph } from './loader';
 import { ComputeStore } from './store';
@@ -52,6 +52,34 @@ describe('createWorkerHost', () => {
         await settle(host);
         expect(replies).toHaveLength(0);
         expect(host.idle()).toBe(true);
+    });
+
+    it('runs interactive work before the next background step and honours cancellation while paused', async () => {
+        const secondStep = vi.fn(() => true);
+        const { host, replies } = setup({
+            ...HANDLERS,
+            insights: () => {
+                let started = false;
+                return {
+                    step() {
+                        if (started) return secondStep();
+                        started = true;
+                        return false;
+                    },
+                    result() { throw new Error('cancelled task reached its result'); },
+                };
+            },
+        });
+        await load(host, 1);
+        host.handle({ type: 'run', id: 9, graph: 1, kind: 'insights', req: { graph: 1 } });
+        host.handle({ type: 'run', id: 10, graph: 1, kind: 'partitionMatrix', req: { graph: 1 }, priority: 'interactive' });
+        await tick();
+        expect(replies).toMatchObject([{ type: 'done', id: 10 }]);
+        expect(secondStep).not.toHaveBeenCalled();
+        host.handle({ type: 'cancel', id: 9 });
+        await settle(host);
+        expect(secondStep).not.toHaveBeenCalled();
+        expect(replies).toHaveLength(1);
     });
 
     it('a run on a graph that is not resident replies failed', async () => {

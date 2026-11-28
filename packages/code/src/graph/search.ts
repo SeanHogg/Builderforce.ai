@@ -10,6 +10,7 @@
 import { personalization } from './render.js';
 import type { RepoGraph } from './repoGraph.js';
 import { queryTerms, searchTerms, splitIdentifier } from './terms.js';
+import { toPosixPath } from '../walk/glob.js';
 
 export interface RepoSymbolHit {
   path: string;
@@ -32,7 +33,7 @@ export function searchRepoSymbols(
 ): RepoSymbolHit[] {
   const terms = queryTerms(query);
   if (terms.length === 0) return [];
-  const scope = (opts.scope ?? '').replace(/^\.\//, '').replace(/\\/g, '/').replace(/\/+$/, '');
+  const scope = toPosixPath((opts.scope ?? '').replace(/^\.\//, '')).replace(/\/+$/, '');
   const rank = repo.graph.pagerank(personalization(repo, { maxTokens: 0, query }));
   const pathTerms = new Map<string, Set<string>>();
   const hits: RepoSymbolHit[] = [];

@@ -7,6 +7,7 @@ import { onSessionChange } from "./session";
 import { authed } from "./transport";
 import { cacheProjectFacts, discardProjectFact, overlayPendingProjectFacts, readOfflineProjectFacts, readProjectFactSnapshot, recallFactSnapshot, settleProjectFact, stageProjectFact, type FactSnapshotScope, type ProjectFact, type ProjectFactChange, type ProjectFactMeta } from "./projectFactSnapshot";
 import { projectSnapshotNetworkAllowed, projectSnapshotScope, projectSnapshotSyncAllowed, projectSnapshotUnavailable } from "./projectSnapshotScope";
+import { readProjectRecall, writeProjectRecall } from "./projectRecallSnapshot";
 
 /**
  * The per-project Evermind head — the self-learning model assigned to a project.
@@ -81,25 +82,28 @@ export async function recallProjectFacts(
   limit = 5,
 ): Promise<ProjectFact[]> {
   const scope = await projectSnapshotScope(secrets, projectId);
+  const stillCurrent = async () => scope?.key === (await projectSnapshotScope(secrets, projectId))?.key;
   const offline = async () => {
     const snapshot = await readOfflineProjectFacts(scope);
-    return scope?.key === (await projectSnapshotScope(secrets, projectId))?.key ? recallFactSnapshot(snapshot, query, limit) : [];
+    return await stillCurrent() ? recallFactSnapshot(snapshot, query, limit) : [];
   };
   if (scope && !projectSnapshotNetworkAllowed()) return offline();
   try {
     if (scope) {
       await flushProjectFacts(secrets, projectId, scope).catch(() => {});
-      if (scope.key !== (await projectSnapshotScope(secrets, projectId))?.key) return [];
+      if (!await stillCurrent()) return [];
       if (!projectSnapshotNetworkAllowed()) return offline();
     }
     const qs = new URLSearchParams();
     if (query) qs.set('query', query);
     qs.set('limit', String(limit));
     const r = await authed<{ facts: ProjectFact[] }>(secrets, `/api/projects/${projectId}/facts?${qs.toString()}`);
-    if (scope && scope.key !== (await projectSnapshotScope(secrets, projectId))?.key) return [];
+    const current = await projectSnapshotScope(secrets, projectId);
+    if (scope?.key !== current?.key) return [];
     if (!r) return scope && !projectSnapshotNetworkAllowed() ? offline() : [];
-    await cacheProjectFacts(scope, r.facts);
-    return overlayPendingProjectFacts(await readProjectFactSnapshot(scope), r.facts, query, limit);
+    await cacheProjectFacts(current, r.facts);
+    const snapshot = await readProjectFactSnapshot(current);
+    return await stillCurrent() ? overlayPendingProjectFacts(snapshot, r.facts, query, limit) : [];
   } catch (error) {
     return scope && projectSnapshotUnavailable(error) ? offline() : [];
   }
@@ -217,16 +221,52 @@ export function bfApiRequest(secrets: vscode.SecretStorage): ProjectMemoryReques
  * of "recall → memory-first answer → cache the answer", built by the shared factory.
  * `chatId` tiers recall on the conversation when it is a server chat.
  *
- * Server tier only, on purpose. This runs in the extension host (Node), which has no
- * WebGPU, so composing `loadOnDeviceAnswerStore` here would be a store that is always
- * null — wiring it would look like on-device memory and never answer. The interactive
- * chat composes that tier in the webview (`vsixWebviewMemoryHooks`). A Node WebGPU
- * store is what would unblock this path; do not fake it.
+ * Offline grounding reads the last observed recall for the same credential, project,
+ * chat and query. Answers and learning continue to use the live server hooks.
  */
 export function projectEvermindHooks(
   secrets: vscode.SecretStorage,
   projectId: number,
   chatId?: number | null,
 ): EvermindRunHooks {
-  return projectMemoryHooks(projectId, bfApiRequest(secrets), chatId ?? null, 'vsix');
+  const request = bfApiRequest(secrets);
+  const server = projectMemoryHooks(projectId, request, chatId ?? null, 'vsix');
+  const scopeAt = () => projectSnapshotScope(secrets, projectId);
+  return {
+    async answer(query, options) {
+      if (!projectSnapshotNetworkAllowed()) return null;
+      const before = await scopeAt();
+      const result = await server.answer?.(query, options);
+      return before?.key === (await scopeAt())?.key ? result ?? null : null;
+    },
+    cacheAnswer(...args) {
+      if (projectSnapshotNetworkAllowed()) return server.cacheAnswer?.(...args);
+    },
+    async recall(query) {
+      const scope = await scopeAt();
+      const stillCurrent = async () => scope?.key === (await scopeAt())?.key;
+      const offline = async () => {
+        if (!scope) return null;
+        const cached = await readProjectRecall(scope, chatId, query);
+        return await stillCurrent() ? cached : null;
+      };
+      if (!projectSnapshotNetworkAllowed()) return offline();
+      let unavailable = false;
+      // The common hook treats all failures as a miss. Track availability at the
+      // transport so an authorization failure cannot trigger cached recall.
+      const tracked: ProjectMemoryRequest = async (path, init) => {
+        try {
+          return await request(path, init);
+        } catch (error) {
+          unavailable = projectSnapshotUnavailable(error);
+          throw error;
+        }
+      };
+      const observed = (await projectMemoryHooks(projectId, tracked, chatId ?? null, 'vsix').recall(query)) ?? null;
+      if (!await stillCurrent()) return null;
+      if (unavailable) return offline();
+      if (scope) await writeProjectRecall(scope, chatId, query, observed);
+      return await stillCurrent() ? observed : null;
+    },
+  };
 }

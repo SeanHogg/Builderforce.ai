@@ -61,8 +61,8 @@ __export(src_exports, {
   CODE_CHANGE_TOOLS: () => CODE_CHANGE_TOOLS,
   CODE_NAVIGATION_DIRECTIVE: () => CODE_NAVIGATION_DIRECTIVE,
   CONNECT_RETRY_DELAYS_MS: () => CONNECT_RETRY_DELAYS_MS,
-  CONSOLIDATION_MARKER_PREFIX: () => import_working24.CONSOLIDATION_MARKER_PREFIX,
-  CONSOLIDATION_META: () => import_working24.CONSOLIDATION_META,
+  CONSOLIDATION_MARKER_PREFIX: () => import_working25.CONSOLIDATION_MARKER_PREFIX,
+  CONSOLIDATION_META: () => import_working25.CONSOLIDATION_META,
   DEFAULT_AGENT_MODEL_SENTINEL: () => DEFAULT_AGENT_MODEL_SENTINEL,
   DEFAULT_CHAT_ACTIVITY_LABELS: () => DEFAULT_CHAT_ACTIVITY_LABELS,
   DEFAULT_CHAT_TITLE: () => DEFAULT_CHAT_TITLE,
@@ -89,7 +89,7 @@ __export(src_exports, {
   HAND_OFF_TOOL: () => HAND_OFF_TOOL,
   HAND_OFF_TOOL_SPEC: () => HAND_OFF_TOOL_SPEC,
   HELP_COMMAND_ID: () => HELP_COMMAND_ID,
-  HISTORY_TOKEN_BUDGET: () => import_working23.HISTORY_TOKEN_BUDGET,
+  HISTORY_TOKEN_BUDGET: () => import_working24.HISTORY_TOKEN_BUDGET,
   INFERENCE_MODES: () => INFERENCE_MODES,
   INJECTED_TURN_META_KEY: () => INJECTED_TURN_META_KEY,
   JUDGEMENT_SCHEMAS: () => JUDGEMENT_SCHEMAS,
@@ -228,9 +228,9 @@ __export(src_exports, {
   composeEvermindHooks: () => composeEvermindHooks,
   computeBrainDiagnostics: () => computeBrainDiagnostics,
   computeRunProgress: () => computeRunProgress,
-  consolidationMarkerContent: () => import_working24.consolidationMarkerContent,
-  consolidationMarkerOf: () => import_working24.consolidationMarkerOf,
-  consolidationMetadata: () => import_working24.consolidationMetadata,
+  consolidationMarkerContent: () => import_working25.consolidationMarkerContent,
+  consolidationMarkerOf: () => import_working25.consolidationMarkerOf,
+  consolidationMetadata: () => import_working25.consolidationMetadata,
   contextUsageOf: () => contextUsageOf,
   contextWindowOf: () => contextWindowOf,
   countReconciledMemories: () => import_evermind3.countReconciledMemories,
@@ -331,7 +331,7 @@ __export(src_exports, {
   isCoderReask: () => isCoderReask,
   isConnectFailure: () => isConnectFailure,
   isConnectedAccountUnused: () => isConnectedAccountUnused,
-  isConsolidationMarker: () => import_working24.isConsolidationMarker,
+  isConsolidationMarker: () => import_working25.isConsolidationMarker,
   isDirectedToParticipant: () => isDirectedToParticipant,
   isDispatchTool: () => isDispatchTool,
   isEffort: () => isEffort,
@@ -368,7 +368,7 @@ __export(src_exports, {
   joinRestorableTurns: () => joinRestorableTurns,
   jsonClientResult: () => jsonClientResult,
   judgeClientFirstFor: () => judgeClientFirstFor,
-  lastConsolidationIndex: () => import_working24.lastConsolidationIndex,
+  lastConsolidationIndex: () => import_working25.lastConsolidationIndex,
   lastServedModel: () => lastServedModel,
   leftChangeUnreviewed: () => leftChangeUnreviewed,
   leftChangeUnshipped: () => leftChangeUnshipped,
@@ -492,7 +492,7 @@ __export(src_exports, {
   runProgressVerdict: () => runProgressVerdict,
   savePendingPrompt: () => savePendingPrompt,
   savedChatOf: () => savedChatOf,
-  scopeToConsolidation: () => import_working24.scopeToConsolidation,
+  scopeToConsolidation: () => import_working25.scopeToConsolidation,
   selectPendingAskUser: () => selectPendingAskUser,
   serializeAskUser: () => serializeAskUser,
   serveEngineWorker: () => serveEngineWorker,
@@ -1678,9 +1678,9 @@ function read(key) {
     return [];
   }
   const now = Date.now();
-  const live2 = list2.filter((p) => typeof p.at !== "number" || now - p.at < TTL_MS);
-  if (live2.length !== list2.length) write(key, live2);
-  return live2;
+  const live3 = list2.filter((p) => typeof p.at !== "number" || now - p.at < TTL_MS);
+  if (live3.length !== list2.length) write(key, live3);
+  return live3;
 }
 function write(key, list2) {
   return onStorage((store) => {
@@ -2804,7 +2804,9 @@ var PLATFORM_ROUTE_RULES = Object.freeze([
   { path: "/search", match: "suffix", capability: "connected-feature", note: "a search \u2014 a read" },
   { path: "/api/dashboards/query", capability: "connected-feature", note: "a dashboard query \u2014 a read" },
   { path: "/api/data-sources/*/query", capability: "connected-feature", note: "a data-source query \u2014 a read" },
-  { path: "/api/vscode/connect", capability: "connected-feature", note: "the editor presence beat" }
+  { path: "/api/vscode/connect", capability: "connected-feature", content: true, note: "editor presence includes machine identity" },
+  { path: "/api/vscode/tasks", capability: "connected-feature", content: true, note: "the editor assignment list" },
+  { path: "/api/runtime/attention", capability: "connected-feature", content: true, note: "workspace execution and input requests" }
 ]);
 
 // ../packages/local-first/src/policy.ts
@@ -2818,15 +2820,6 @@ var LOCAL_FIRST_POLICY = Object.freeze({
   externalMcp: false,
   gitRemotes: false
 });
-
-// ../packages/local-first/src/inferenceMode.ts
-var INFERENCE_MODES = Object.freeze(["hybrid", "local-only", "specific"]);
-function isInferenceMode(value) {
-  return typeof value === "string" && INFERENCE_MODES.includes(value);
-}
-function defaultInferenceMode(context) {
-  return context.signedIn ? "hybrid" : "local-only";
-}
 
 // ../packages/local-first/src/entityId.ts
 var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -3015,105 +3008,6 @@ function newLocalRecord(input) {
   };
 }
 
-// ../packages/local-first/src/dependencyGraph.ts
-var KNOWN_TYPES = /* @__PURE__ */ new Set([
-  "project",
-  "ticket",
-  "chat",
-  "message",
-  "execution",
-  "step",
-  "approval",
-  "audit-definition",
-  "audit-run",
-  "audit-finding",
-  "change-set",
-  "memory-fact",
-  "attachment-manifest",
-  "policy-snapshot",
-  "remediation",
-  "usage",
-  "run-outcome",
-  "chat-ticket-link",
-  "run-delta",
-  ...CANVAS_ENTITY_TYPES
-]);
-var bySequence = (a, b) => a.localSequence - b.localSequence;
-
-// ../packages/local-first/src/pendingQueries.ts
-async function scanPendingOfRow(tx, clientEntityId, visit, destination) {
-  if (tx.scanPendingOf) return tx.scanPendingOf(clientEntityId, visit, destination);
-  return tx.scanPending((event) => event.clientEntityId === clientEntityId ? visit(event) : void 0, destination);
-}
-async function selectPendingOf(tx, entityType, clientEntityId, where, destination) {
-  const matches = [];
-  await scanPendingOfRow(tx, clientEntityId, (event) => {
-    if (event.deadLetter || event.entityType !== entityType) return;
-    if (!where || where(event)) matches.push(event);
-  }, destination);
-  matches.sort(bySequence);
-  return clone(matches);
-}
-
-// ../packages/local-first/src/domainToolClass.ts
-var LOCAL_DOMAIN_TOOL_NAMES = Object.freeze([
-  "project-create",
-  "project-update",
-  "project-move",
-  "project-archive",
-  "ticket-create",
-  "ticket-update",
-  "ticket-move",
-  "ticket-archive",
-  "ticket-delete",
-  "memory-recall",
-  "local-memory-recall",
-  "audit-finding",
-  "local-audit-finding"
-]);
-var CONNECTED_ONLY_DOMAIN_TOOL_NAMES = Object.freeze([
-  "cloud-execution",
-  "meeting-join",
-  "remote-session-read"
-]);
-var LOCAL = new Set(LOCAL_DOMAIN_TOOL_NAMES);
-var CONNECTED = new Set(CONNECTED_ONLY_DOMAIN_TOOL_NAMES);
-var LOCAL_CLASS = Object.freeze({ mode: "local" });
-var CONNECTED_CLASS = Object.freeze({ mode: "connected-only" });
-var UNKNOWN_CLASS = Object.freeze({ mode: "unknown" });
-
-// ../packages/local-first/src/journalCodec.ts
-var MAGIC_BYTES = 5;
-var JOURNAL_HEADER_BYTES = MAGIC_BYTES + 8;
-var RESET_PREFIX = new TextEncoder().encode('{"reset":true');
-var TABLES = (() => {
-  const tables = new Int32Array(8 * 256);
-  for (let n2 = 0; n2 < 256; n2 += 1) {
-    let c = n2;
-    for (let bit = 0; bit < 8; bit += 1) c = c & 1 ? c >>> 1 ^ 3988292384 : c >>> 1;
-    tables[n2] = c;
-  }
-  for (let n2 = 0; n2 < 256; n2 += 1) {
-    let c = tables[n2];
-    for (let k = 1; k < 8; k += 1) {
-      c = tables[c & 255] ^ c >>> 8;
-      tables[k * 256 + n2] = c;
-    }
-  }
-  return tables;
-})();
-
-// ../packages/local-first/src/journalCompaction.ts
-var DEFAULT_JOURNAL_COMPACTION = Object.freeze({
-  maxFrames: 8192,
-  maxBytes: 64 * 1024 * 1024
-});
-var DEFAULT_COMPACTION_FRAME = Object.freeze({
-  maxBytes: 256 * 1024,
-  maxRows: 500
-});
-var encoder = new TextEncoder();
-
 // ../packages/local-first/src/creationDestination.ts
 var LOCAL_CREATE_PATHS = Object.freeze([
   Object.freeze({
@@ -3159,6 +3053,47 @@ var LOCAL_CREATE_PATHS = Object.freeze([
     writes: Object.freeze(["memory-fact"])
   })
 ]);
+
+// ../packages/local-first/src/dependencyGraph.ts
+var KNOWN_TYPES = /* @__PURE__ */ new Set([
+  "project",
+  "ticket",
+  "chat",
+  "message",
+  "execution",
+  "step",
+  "approval",
+  "audit-definition",
+  "audit-run",
+  "audit-finding",
+  "change-set",
+  "memory-fact",
+  "attachment-manifest",
+  "policy-snapshot",
+  "remediation",
+  "usage",
+  "run-outcome",
+  "chat-ticket-link",
+  "run-delta",
+  "project-memory-fact",
+  ...CANVAS_ENTITY_TYPES
+]);
+var bySequence = (a, b) => a.localSequence - b.localSequence;
+
+// ../packages/local-first/src/pendingQueries.ts
+async function scanPendingOfRow(tx, clientEntityId, visit, destination) {
+  if (tx.scanPendingOf) return tx.scanPendingOf(clientEntityId, visit, destination);
+  return tx.scanPending((event) => event.clientEntityId === clientEntityId ? visit(event) : void 0, destination);
+}
+async function selectPendingOf(tx, entityType, clientEntityId, where, destination) {
+  const matches = [];
+  await scanPendingOfRow(tx, clientEntityId, (event) => {
+    if (event.deadLetter || event.entityType !== entityType) return;
+    if (!where || where(event)) matches.push(event);
+  }, destination);
+  matches.sort(bySequence);
+  return clone(matches);
+}
 
 // ../packages/local-first/src/journalRules.ts
 var BOUND_ONLY_VERSION = 0;
@@ -3238,6 +3173,80 @@ async function journalWrite(tx, record5, operation, options) {
   });
 }
 
+// ../packages/local-first/src/tombstone.ts
+var RESNAPSHOT = Object.freeze({ action: "resnapshot" });
+
+// ../packages/local-first/src/chatTicketLink.ts
+var TASK_TABLE_KINDS = /* @__PURE__ */ new Set(["task", "epic", "gap"]);
+
+// ../packages/local-first/src/inferenceMode.ts
+var INFERENCE_MODES = Object.freeze(["hybrid", "local-only", "specific"]);
+function isInferenceMode(value) {
+  return typeof value === "string" && INFERENCE_MODES.includes(value);
+}
+function defaultInferenceMode(context) {
+  return context.signedIn ? "hybrid" : "local-only";
+}
+
+// ../packages/local-first/src/domainToolClass.ts
+var LOCAL_DOMAIN_TOOL_NAMES = Object.freeze([
+  "project-create",
+  "project-update",
+  "project-move",
+  "project-archive",
+  "ticket-create",
+  "ticket-update",
+  "ticket-move",
+  "ticket-archive",
+  "ticket-delete",
+  "memory-recall",
+  "local-memory-recall",
+  "audit-finding",
+  "local-audit-finding"
+]);
+var CONNECTED_ONLY_DOMAIN_TOOL_NAMES = Object.freeze([
+  "cloud-execution",
+  "meeting-join",
+  "remote-session-read"
+]);
+var LOCAL = new Set(LOCAL_DOMAIN_TOOL_NAMES);
+var CONNECTED = new Set(CONNECTED_ONLY_DOMAIN_TOOL_NAMES);
+var LOCAL_CLASS = Object.freeze({ mode: "local" });
+var CONNECTED_CLASS = Object.freeze({ mode: "connected-only" });
+var UNKNOWN_CLASS = Object.freeze({ mode: "unknown" });
+
+// ../packages/local-first/src/journalCodec.ts
+var MAGIC_BYTES = 5;
+var JOURNAL_HEADER_BYTES = MAGIC_BYTES + 8;
+var RESET_PREFIX = new TextEncoder().encode('{"reset":true');
+var TABLES = (() => {
+  const tables = new Int32Array(8 * 256);
+  for (let n2 = 0; n2 < 256; n2 += 1) {
+    let c = n2;
+    for (let bit = 0; bit < 8; bit += 1) c = c & 1 ? c >>> 1 ^ 3988292384 : c >>> 1;
+    tables[n2] = c;
+  }
+  for (let n2 = 0; n2 < 256; n2 += 1) {
+    let c = tables[n2];
+    for (let k = 1; k < 8; k += 1) {
+      c = tables[c & 255] ^ c >>> 8;
+      tables[k * 256 + n2] = c;
+    }
+  }
+  return tables;
+})();
+
+// ../packages/local-first/src/journalCompaction.ts
+var DEFAULT_JOURNAL_COMPACTION = Object.freeze({
+  maxFrames: 8192,
+  maxBytes: 64 * 1024 * 1024
+});
+var DEFAULT_COMPACTION_FRAME = Object.freeze({
+  maxBytes: 256 * 1024,
+  maxRows: 500
+});
+var encoder = new TextEncoder();
+
 // ../packages/local-first/src/holdLimits.ts
 var SYNC_EVENT_RETENTION_DAYS = 90;
 var DAY_MS = 24 * 60 * 60 * 1e3;
@@ -3281,12 +3290,6 @@ async function releaseChatBind(tx, clientId, holders) {
   }
   await tx.setReadMark(leaseKey(clientId), void 0);
 }
-
-// ../packages/local-first/src/tombstone.ts
-var RESNAPSHOT = Object.freeze({ action: "resnapshot" });
-
-// ../packages/local-first/src/chatTicketLink.ts
-var TASK_TABLE_KINDS = /* @__PURE__ */ new Set(["task", "epic", "gap"]);
 
 // ../packages/local-first/src/syncLease.ts
 var DEFAULT_COORDINATOR_WORK_TIMEOUT_MS = 5 * 6e4;
@@ -7790,6 +7793,7 @@ function createRunUsageLedger(options) {
 function withRunUsage(stream, ledger, context, onError = () => void 0) {
   return async (opts, handlers) => {
     const result = await stream(opts, handlers);
+    const runId = opts.metadata?.runId ?? opts.metadata?.guestTurnId;
     void ledger.record({
       chatId: context.chatId,
       runKey: context.runKey,
@@ -7801,7 +7805,7 @@ function withRunUsage(stream, ledger, context, onError = () => void 0) {
       ...opts.metadata?.pipelineRoute ? { pipelineRoute: opts.metadata.pipelineRoute } : {},
       ...opts.metadata?.routeScore !== void 0 ? { routeScore: opts.metadata.routeScore } : {},
       ...opts.metadata?.gateRoute ? { gateRoute: opts.metadata.gateRoute } : {},
-      ...opts.metadata?.guestTurnId ? { runId: opts.metadata.guestTurnId } : {}
+      ...runId ? { runId } : {}
     }).catch(onError);
     return result;
   };
@@ -9892,9 +9896,100 @@ function requiredDelegationRole(raw) {
   return isModelRole(role) ? role : null;
 }
 
+// ../packages/code/src/walk/glob.ts
+var REGEX_SPECIALS = /* @__PURE__ */ new Set([".", "+", "^", "$", "{", "}", "(", ")", "|", "[", "]", "\\", "/"]);
+function globToRegExp(pattern) {
+  pattern = pattern.replace(/\*{3,}/g, "**").replace(/(?:\*\*\/){2,}/g, "**/");
+  let re = "";
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === "*") {
+      if (pattern[i + 1] === "*") {
+        if (pattern[i + 2] === "/") {
+          re += "(?:.*/)?";
+          i += 2;
+        } else {
+          re += ".*";
+          i++;
+        }
+      } else {
+        re += "[^/]*";
+      }
+    } else if (c === "?") {
+      re += "[^/]";
+    } else {
+      re += REGEX_SPECIALS.has(c) ? "\\" + c : c;
+    }
+  }
+  return new RegExp("^" + collapseWildcards(re) + "$", "i");
+}
+function collapseWildcards(re) {
+  let prev;
+  do {
+    prev = re;
+    re = re.replace(/(?:\.\*|\[\^\/\]\*)(?:\.\*|\[\^\/\]\*)+/g, (run) => run.includes(".*") ? ".*" : "[^/]*");
+  } while (re !== prev);
+  return re;
+}
+function matchGlob(pathPosix, pattern) {
+  const re = globToRegExp(pattern);
+  if (!pattern.includes("/")) {
+    const base = pathPosix.slice(pathPosix.lastIndexOf("/") + 1);
+    return re.test(base);
+  }
+  return re.test(pathPosix);
+}
+function toPosixPath(p) {
+  return p.split("\\").join("/");
+}
+function stripLeadingDotSlash(p) {
+  return p.replace(/^(?:\.\/+)+/, "");
+}
+function normalizeRelPath(value) {
+  return stripLeadingDotSlash(toPosixPath(value.trim()));
+}
+function normalizeRelPathKey(value) {
+  return normalizeRelPath(value).replace(/\/+$/, "");
+}
+function normalizeScopeDir(raw) {
+  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
+}
+function emptyGlobListingNote(glob, scopeDir, truncated) {
+  const scope = normalizeScopeDir(scopeDir);
+  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
+  if (truncated) {
+    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
+  }
+  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
+}
+
+// ../packages/code/src/walk/skipDirs.ts
+var VCS_DIRS = [".git", ".hg", ".svn"];
+var DEPENDENCY_DIRS = ["node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"];
+var DEPENDENCY_AND_VCS_DIRS = /* @__PURE__ */ new Set([...VCS_DIRS, ...DEPENDENCY_DIRS]);
+var OUTPUT_DIRS = /* @__PURE__ */ new Set([
+  ...DEPENDENCY_AND_VCS_DIRS,
+  ".next",
+  ".nuxt",
+  ".svelte-kit",
+  ".wrangler",
+  ".output",
+  ".gradle",
+  "dist",
+  "build",
+  "out",
+  ".cache",
+  ".turbo",
+  ".vercel",
+  "coverage",
+  ".vscode-test"
+]);
+var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
+var VCS_METADATA_NAMES = new Set(VCS_DIRS);
+
 // ../packages/agent-tools/src/workstreamScope.ts
 function normalizeScopePath(path) {
-  return path.trim().replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+  return normalizeRelPathKey(path);
 }
 function inScope(path, scope) {
   const p = normalizeScopePath(path);
@@ -10226,7 +10321,7 @@ function toolCallPaths(args) {
   return out;
 }
 function segmentsOf2(path) {
-  const raw = path.trim().replace(/\\/g, "/");
+  const raw = toPosixPath(path.trim());
   const rooted = raw.startsWith("/") || raw.startsWith("~") || /^[A-Za-z]:\//.test(raw);
   const segments = [];
   let climbs = false;
@@ -10259,97 +10354,6 @@ function gatePathCandidates(path, workspaceRoot) {
   const tails = named.map((_, i) => named.slice(i).join("/"));
   return [.../* @__PURE__ */ new Set([resolved, ...tails])].filter(Boolean);
 }
-
-// ../packages/code/src/walk/glob.ts
-var REGEX_SPECIALS = /* @__PURE__ */ new Set([".", "+", "^", "$", "{", "}", "(", ")", "|", "[", "]", "\\", "/"]);
-function globToRegExp(pattern) {
-  pattern = pattern.replace(/\*{3,}/g, "**").replace(/(?:\*\*\/){2,}/g, "**/");
-  let re = "";
-  for (let i = 0; i < pattern.length; i++) {
-    const c = pattern[i];
-    if (c === "*") {
-      if (pattern[i + 1] === "*") {
-        if (pattern[i + 2] === "/") {
-          re += "(?:.*/)?";
-          i += 2;
-        } else {
-          re += ".*";
-          i++;
-        }
-      } else {
-        re += "[^/]*";
-      }
-    } else if (c === "?") {
-      re += "[^/]";
-    } else {
-      re += REGEX_SPECIALS.has(c) ? "\\" + c : c;
-    }
-  }
-  return new RegExp("^" + collapseWildcards(re) + "$", "i");
-}
-function collapseWildcards(re) {
-  let prev;
-  do {
-    prev = re;
-    re = re.replace(/(?:\.\*|\[\^\/\]\*)(?:\.\*|\[\^\/\]\*)+/g, (run) => run.includes(".*") ? ".*" : "[^/]*");
-  } while (re !== prev);
-  return re;
-}
-function matchGlob(pathPosix, pattern) {
-  const re = globToRegExp(pattern);
-  if (!pattern.includes("/")) {
-    const base = pathPosix.slice(pathPosix.lastIndexOf("/") + 1);
-    return re.test(base);
-  }
-  return re.test(pathPosix);
-}
-function toPosixPath(p) {
-  return p.split("\\").join("/");
-}
-function stripLeadingDotSlash(p) {
-  return p.replace(/^(?:\.\/+)+/, "");
-}
-function normalizeRelPath(value) {
-  return stripLeadingDotSlash(toPosixPath(value.trim()));
-}
-function normalizeRelPathKey(value) {
-  return normalizeRelPath(value).replace(/\/+$/, "");
-}
-function normalizeScopeDir(raw) {
-  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
-}
-function emptyGlobListingNote(glob, scopeDir, truncated) {
-  const scope = normalizeScopeDir(scopeDir);
-  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
-  if (truncated) {
-    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
-  }
-  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
-}
-
-// ../packages/code/src/walk/skipDirs.ts
-var VCS_DIRS = [".git", ".hg", ".svn"];
-var DEPENDENCY_DIRS = ["node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"];
-var DEPENDENCY_AND_VCS_DIRS = /* @__PURE__ */ new Set([...VCS_DIRS, ...DEPENDENCY_DIRS]);
-var OUTPUT_DIRS = /* @__PURE__ */ new Set([
-  ...DEPENDENCY_AND_VCS_DIRS,
-  ".next",
-  ".nuxt",
-  ".svelte-kit",
-  ".wrangler",
-  ".output",
-  ".gradle",
-  "dist",
-  "build",
-  "out",
-  ".cache",
-  ".turbo",
-  ".vercel",
-  "coverage",
-  ".vscode-test"
-]);
-var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
-var VCS_METADATA_NAMES = new Set(VCS_DIRS);
 
 // ../packages/agent-tools/src/tool-side-effect.ts
 var TOOL_SIDE_EFFECT = {
@@ -11407,7 +11411,7 @@ function shellQuote(v) {
   return `'${v.replace(/'/g, `'\\''`)}'`;
 }
 function safeRepoArg(repo) {
-  const arg = safeGitArg(typeof repo === "string" ? repo.replace(/\\/g, "/") : repo);
+  const arg = safeGitArg(typeof repo === "string" ? toPosixPath(repo) : repo);
   return arg && !arg.split("/").includes("..") && !arg.startsWith("/") ? arg : null;
 }
 function invalidRepoResult(action, repo) {
@@ -12562,7 +12566,7 @@ function removeFoundWorktreeShell() {
 var UNSAFE = /["$`%!\n\r]/;
 function gitDirArg(dir) {
   if (dir === void 0) return "";
-  const normal = dir.replace(/\\/g, "/");
+  const normal = toPosixPath(dir);
   if (normal.startsWith("~") || UNSAFE.test(normal)) return null;
   return `-C "${normal}" `;
 }
@@ -13340,7 +13344,7 @@ var PROSE_BY_EXT = {
 };
 var PROSE_EXTENSIONS = Object.keys(PROSE_BY_EXT).map((e) => `.${e}`);
 function proseKindOf(path) {
-  const base = path.replace(/\\/g, "/").split("/").pop() ?? "";
+  const base = toPosixPath(path).split("/").pop() ?? "";
   const dot = base.lastIndexOf(".");
   const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
   return PROSE_BY_EXT[ext] ?? "code";
@@ -15632,7 +15636,7 @@ function isChildReportText(text2) {
   return !!text2 && text2.trimStart().startsWith(CHILD_REPORT_HEAD);
 }
 var handlesOf = (v) => Array.isArray(v) ? v.filter((h) => typeof h === "string" && h.trim() !== "").map((h) => h.trim()) : [];
-var live = (ctx) => ctx.caps.orchestration?.live ?? null;
+var live2 = (ctx) => ctx.caps.orchestration?.live ?? null;
 var unavailable = () => ({ data: { ok: false, error: "this surface runs no background sub-agents" } });
 var waitAgentsTool = defineTool({
   name: SUBAGENT_CONTROL_TOOL_NAMES.wait,
@@ -15646,7 +15650,7 @@ var waitAgentsTool = defineTool({
   },
   requires: ["orchestrate.live"],
   async execute(args, ctx) {
-    const controls = live(ctx);
+    const controls = live2(ctx);
     if (!controls) return unavailable();
     const seconds2 = Math.min(MAX_WAIT_SECONDS, Math.max(1, Number(args.timeout_seconds) || DEFAULT_WAIT_SECONDS));
     const { reports, running, note } = await controls.wait(handlesOf(args.agents), seconds2 * 1e3, ctx.signal);
@@ -15676,7 +15680,7 @@ var messageAgentTool = defineTool({
   },
   requires: ["orchestrate.live"],
   async execute(args, ctx) {
-    const controls = live(ctx);
+    const controls = live2(ctx);
     if (!controls) return unavailable();
     const handle = typeof args.agent === "string" ? args.agent.trim() : "";
     const text2 = typeof args.message === "string" ? args.message.trim() : "";
@@ -15696,7 +15700,7 @@ var stopAgentTool = defineTool({
   },
   requires: ["orchestrate.live"],
   async execute(args, ctx) {
-    const controls = live(ctx);
+    const controls = live2(ctx);
     if (!controls) return unavailable();
     const named = handlesOf(args.agents);
     const stopped = await controls.stop(named.length ? named : "all");
@@ -17037,7 +17041,7 @@ function idPattern(id) {
   return new RegExp(`(?<![A-Za-z0-9\xA7/.-])${escapeRegExp(id)}(?![A-Za-z0-9]|[.-][A-Za-z0-9])`, SHORT_TOKEN.test(id) ? "" : "i");
 }
 function specTicketCoverage(openItems, tickets) {
-  const live2 = tickets.filter((t) => !t.isBackstop && !isCodeChangeBackstopTitle(t.title) && !DEAD_STATUSES.has(t.status.trim().toLowerCase())).map((t) => ({ id: t.id, text: `${t.title}
+  const live3 = tickets.filter((t) => !t.isBackstop && !isCodeChangeBackstopTitle(t.title) && !DEAD_STATUSES.has(t.status.trim().toLowerCase())).map((t) => ({ id: t.id, text: `${t.title}
 ${t.description ?? ""}`, normalized: normalizeTitle(t.title), tokens: titleTokens(t.title) }));
   const covered = [];
   const missing = [];
@@ -17045,7 +17049,7 @@ ${t.description ?? ""}`, normalized: normalizeTitle(t.title), tokens: titleToken
     const byId = isMatchableSpecItemId(item.id) ? idPattern(item.id) : null;
     const normalized = normalizeTitle(item.title);
     const tokens = titleTokens(item.title);
-    const ticketIds = [...new Set(live2.filter((t) => byId?.test(t.text) || t.normalized === normalized || areNearDuplicateTokens(tokens, t.tokens)).map((t) => t.id))];
+    const ticketIds = [...new Set(live3.filter((t) => byId?.test(t.text) || t.normalized === normalized || areNearDuplicateTokens(tokens, t.tokens)).map((t) => t.id))];
     if (ticketIds.length) covered.push({ itemId: item.id, ticketIds });
     else missing.push(item);
   }
@@ -17256,8 +17260,8 @@ function contextWindowOf(modelRef, sources = {}) {
   if (!modelRef) return void 0;
   if (isLocalModelRef(modelRef)) {
     modelRef = canonicalLocalModelRef(modelRef);
-    const live2 = [...sources.models ?? [], ...(sources.probes ?? []).flatMap((p) => p.models)].find((m) => m.ref === modelRef && isServableLocalModel(m))?.contextTokens;
-    return positive(live2) ?? positive(localCatalogModel(modelRef)?.contextTokens);
+    const live3 = [...sources.models ?? [], ...(sources.probes ?? []).flatMap((p) => p.models)].find((m) => m.ref === modelRef && isServableLocalModel(m))?.contextTokens;
+    return positive(live3) ?? positive(localCatalogModel(modelRef)?.contextTokens);
   }
   return positive(sources.cloud?.(modelRef));
 }
@@ -20006,7 +20010,7 @@ function createEngineWorker(options) {
   const idleMs = options.idleMs ?? ENGINE_WORKER_IDLE_MS;
   const warn = options.warn ?? ((message2) => console.warn(message2));
   const now = options.now ?? (() => Date.now());
-  let live2;
+  let live3;
   const crashes = /* @__PURE__ */ new Map();
   const failed4 = /* @__PURE__ */ new Set();
   const recordCrash = (key) => {
@@ -20020,8 +20024,8 @@ function createEngineWorker(options) {
     }
   };
   const stop = (gen, reason) => {
-    if (live2 !== gen) return;
-    live2 = void 0;
+    if (live3 !== gen) return;
+    live3 = void 0;
     if (gen.timer) clearTimeout(gen.timer);
     if (!ORDERLY.has(reason)) for (const key of new Set(gen.open.values())) recordCrash(key);
     void gen.handle.then((h) => h.terminate(), () => void 0);
@@ -20043,7 +20047,7 @@ function createEngineWorker(options) {
     const gen = { open: /* @__PURE__ */ new Map() };
     const events = {
       onMessage(message2) {
-        if (live2 !== gen) return;
+        if (live3 !== gen) return;
         const m = message2;
         if (m && m.type === ENGINE_WORKER_FATAL) {
           warn(`engine worker trapped (${String(m.message ?? "fatal")}); starting a fresh one on the next request`);
@@ -20055,7 +20059,7 @@ function createEngineWorker(options) {
         touch(gen);
       },
       onGone(reason) {
-        if (live2 !== gen) return;
+        if (live3 !== gen) return;
         warn(`engine worker stopped (${reason})`);
         stop(gen, reason);
       }
@@ -20090,23 +20094,23 @@ function createEngineWorker(options) {
         void gen.handle.then((h) => h.post(message2), () => void 0);
       }
     };
-    live2 = gen;
+    live3 = gen;
     touch(gen);
     return gen;
   };
   return {
-    port: () => (live2 ?? start()).port,
-    running: () => live2 !== void 0,
+    port: () => (live3 ?? start()).port,
+    running: () => live3 !== void 0,
     invalidate() {
-      live2?.port.post({ type: ENGINE_WORKER_INVALIDATE });
+      live3?.port.post({ type: ENGINE_WORKER_INVALIDATE });
     },
     dispose() {
-      if (live2) stop(live2, "disposed");
+      if (live3) stop(live3, "disposed");
     },
     restart(reason) {
-      if (!live2) return;
+      if (!live3) return;
       warn(`engine worker restarting (${reason})`);
-      stop(live2, "restart");
+      stop(live3, "restart");
     }
   };
 }
@@ -20829,9 +20833,9 @@ function createWebLlmEngine(options = {}) {
     });
     if (!ready) throw new PageEngineError(503, "model_not_downloaded");
     if (signal?.aborted) throw abortReason(signal);
-    let live2;
+    let live3;
     try {
-      live2 = await residentEngine(modelId);
+      live3 = await residentEngine(modelId);
     } catch (e) {
       throw new PageEngineError(503, "webllm_engine_unavailable", errorMessage(e));
     }
@@ -20841,7 +20845,7 @@ function createWebLlmEngine(options = {}) {
       delete request.tools;
       delete request.tool_choice;
     }
-    return interruptible(await live2.chat.completions.create(request), live2, signal);
+    return interruptible(await live3.chat.completions.create(request), live3, signal);
   }
   const models = {
     // A failed lookup rejects: the model store reads it (and reports why) per row.
@@ -25242,6 +25246,23 @@ function createHistoryCompactionHook(ports) {
 // ../packages/agent-run/src/policy/compaction/pack.ts
 var import_handoff8 = require("@seanhogg/builderforce-memory/handoff");
 
+// ../packages/agent-run/src/policy/compaction/summary.ts
+var import_working11 = require("@seanhogg/builderforce-memory/working");
+var COMPACTION_SUMMARY_SYSTEM = "You compress an in-progress coding agent transcript into a concise memory. Preserve, as terse bullet points: files read/edited and the key facts learned from them, decisions made, commands/checks run and their outcomes, and anything still TODO. Drop chatter and raw file dumps. Output ONLY the memory, no preamble.";
+function summaryRequest(system, source, maxTokens) {
+  return {
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: source }
+    ],
+    maxTokens
+  };
+}
+function compactionSummaryRequest(conversationText) {
+  const { messages, maxTokens } = summaryRequest(COMPACTION_SUMMARY_SYSTEM, conversationText, 700);
+  return { messages, max_tokens: maxTokens };
+}
+
 // ../packages/agent-run/src/policy/compaction/compact.ts
 var C9_TIER_LEVER = "c9_price_tier_budget";
 function taskRowIndex(rows) {
@@ -25316,7 +25337,7 @@ function maskOldObservations(messages, turns = OBSERVATION_MASK_TURNS) {
   });
   return masked > 0 ? { messages: out, masked } : { messages, masked: 0 };
 }
-function renderForSummary(middle) {
+function renderForSummary2(middle) {
   const PER_MSG = 1500;
   const TOTAL = 3e4;
   const parts = [];
@@ -25364,7 +25385,7 @@ async function compactMessages(messages, opts = CLOUD_COMPACT_DEFAULTS, summariz
     estimateTokens,
     ...summarize ? {
       summarize: async (dropped) => {
-        const summary = await summarize(renderForSummary(dropped), { tenantId: opts.tenantId }).catch(() => null);
+        const summary = await summarize(renderForSummary2(dropped), { tenantId: opts.tenantId }).catch(() => null);
         return summary && summary.trim() ? `[Compressed memory of ${dropped.length} earlier step(s) \u2014 the task and recent steps are retained verbatim]
 ${summary.trim()}` : "";
       }
@@ -25385,16 +25406,6 @@ ${summary.trim()}` : "";
     afterTokens: messagesTokens(out) + toolsTokens,
     droppedMessages: pack.dropped,
     ...mask.masked > 0 ? { maskedObservations: mask.masked } : {}
-  };
-}
-var COMPACTION_SUMMARY_SYSTEM = "You compress an in-progress coding agent transcript into a concise memory. Preserve, as terse bullet points: files read/edited and the key facts learned from them, decisions made, commands/checks run and their outcomes, and anything still TODO. Drop chatter and raw file dumps. Output ONLY the memory, no preamble.";
-function compactionSummaryRequest(conversationText) {
-  return {
-    messages: [
-      { role: "system", content: COMPACTION_SUMMARY_SYSTEM },
-      { role: "user", content: conversationText }
-    ],
-    max_tokens: 700
   };
 }
 
@@ -26629,7 +26640,7 @@ var DOCUMENT_EXTENSIONS = /* @__PURE__ */ new Set([
   ".txt"
 ]);
 function isDocumentationPath(path) {
-  const normalized = path.trim().replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+  const normalized = normalizeRelPath(path).toLowerCase();
   if (!normalized) return false;
   if (normalized.startsWith("docs/") || normalized.startsWith("specs/")) return true;
   const file = normalized.slice(normalized.lastIndexOf("/") + 1);
@@ -29281,7 +29292,7 @@ function readAcceptanceChecks(validation, path, content) {
 }
 function missingChecks(state) {
   const validation = state.specValidation;
-  const normalize = (path) => path.replace(/\\/g, "/").replace(/^(?:\.\/)+|\/$/g, "");
+  const normalize = normalizeRelPathKey;
   return (validation?.required ?? []).filter((required) => !validation?.completed?.some((actual) => {
     if (actual.command.trim().replace(/\s+/g, " ") !== required.command.trim().replace(/\s+/g, " ")) return false;
     const cwd = normalize(actual.cwd ?? ".");
@@ -31138,19 +31149,19 @@ function persistStep(chatId, persistence, ev, runId) {
   });
 }
 function stoppedTurnOf(c) {
-  const live2 = c.liveTurn;
-  const text2 = live2 ? c.streamingText : "";
-  const model = live2?.model;
-  const result = !live2 ? "Stopped by user." : model ? `Stopped by user while ${model} was streaming (${text2.length} chars kept).` : `Stopped by user before the gateway named the model (${text2.length} chars kept).`;
+  const live3 = c.liveTurn;
+  const text2 = live3 ? c.streamingText : "";
+  const model = live3?.model;
+  const result = !live3 ? "Stopped by user." : model ? `Stopped by user while ${model} was streaming (${text2.length} chars kept).` : `Stopped by user before the gateway named the model (${text2.length} chars kept).`;
   return {
     text: text2,
-    source: { ...live2 },
+    source: { ...live3 },
     event: {
       ts: nowIso(),
       category: "message",
       label: STOPPED_TURN_STEP,
       ...model ? { args: { model } } : {},
-      ...live2 ? { textChars: text2.length } : {},
+      ...live3 ? { textChars: text2.length } : {},
       result
     }
   };
@@ -32750,7 +32761,7 @@ function dirtyPathsOf(output) {
   return out;
 }
 function touchedStillDirty(touched, dirty) {
-  const norm2 = (p) => p.replace(/\\/g, "/").replace(/^\.\//, "");
+  const norm2 = (p) => stripLeadingDotSlash(toPosixPath(p));
   const d = dirty.map(norm2);
   return touched.map(norm2).some((t) => d.some((p) => t === p || t.endsWith(`/${p}`)));
 }
@@ -32922,7 +32933,7 @@ function formatWorkflowDiagnostics(workflow) {
 }
 
 // src/modelReply.ts
-var import_working11 = require("@seanhogg/builderforce-memory/working");
+var import_working12 = require("@seanhogg/builderforce-memory/working");
 
 // src/chatActivity.ts
 var PHASES = ["started", "completed", "failed", "paused", "resumed", "cancelled"];
@@ -33034,7 +33045,7 @@ function chatActivityText(activity, labels) {
 
 // src/modelReply.ts
 function isModelReply(m) {
-  return m.role === "assistant" && !isStepMessage(m) && !(0, import_working11.isConsolidationMarker)(m) && !isActivityMessage(m) && !isStoppedBeforeStart(m);
+  return m.role === "assistant" && !isStepMessage(m) && !(0, import_working12.isConsolidationMarker)(m) && !isActivityMessage(m) && !isStoppedBeforeStart(m);
 }
 
 // src/persistedSteps.ts
@@ -33348,7 +33359,7 @@ function subjectOf(ev) {
   return target2 ? oneSpelling(target2) : void 0;
 }
 function oneSpelling(path) {
-  return path.replace(/\\/g, "/").replace(/^\.\//, "");
+  return stripLeadingDotSlash(toPosixPath(path));
 }
 function isCacheAnswered(ev) {
   const r = ev.result;
@@ -33608,7 +33619,7 @@ function gatewayRoutingArgs(routing) {
 function taskPackageDir(task, isPackageDir) {
   const paths = task.paths;
   if (paths.length === 0) return null;
-  const dirs = paths.map((p) => p.replace(/\\/g, "/").replace(/\/$/, "")).map((p) => p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".");
+  const dirs = paths.map((p) => toPosixPath(p).replace(/\/$/, "")).map((p) => p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".");
   const prefix = (a, b) => {
     if (a === b) return a;
     let i = 0;
@@ -33629,7 +33640,7 @@ function taskPackageDir(task, isPackageDir) {
     dir = up;
   }
 }
-var normalizeRef = (s) => s.replace(/\\/g, "/").replace(/\/$/, "").toLowerCase();
+var normalizeRef = (s) => toPosixPath(s).replace(/\/$/, "").toLowerCase();
 function referencesPackage(text2, dir) {
   const normText = normalizeRef(text2);
   if (normText === "") return false;
@@ -33638,7 +33649,7 @@ function referencesPackage(text2, dir) {
   return normText.includes(normDir) || base !== "" && normText.includes(base);
 }
 var refText = (t) => t.brief?.trim() ? `${t.brief} ${t.title}` : t.title;
-var normPaths = (t) => t.paths.map((p) => p.replace(/\\/g, "/"));
+var normPaths = (t) => t.paths.map(toPosixPath);
 var scopeOf = (t) => ({ label: t.title, paths: normPaths(t) });
 var pathDisjoint = (a, b) => overlappingScopes([scopeOf(a), scopeOf(b)]) === null;
 function computeOrderDependencies(tasks, isPackageDir) {
@@ -33880,7 +33891,7 @@ function formatStaffingSummary(s, opts) {
 }
 
 // src/runFindings/policy.ts
-var import_working12 = require("@seanhogg/builderforce-memory/working");
+var import_working13 = require("@seanhogg/builderforce-memory/working");
 var RUN_FINDING_POLICY = Object.freeze({
   /** Read-only turns before the first write that make an analysis overrun. */
   analysisReadTurns: 8,
@@ -33901,7 +33912,7 @@ var RUN_FINDING_POLICY = Object.freeze({
   slowTurnMs: 6e4,
   /** Word-set overlap at which a pre-call text repeats the last kept one: memory's B7 fold threshold, so the
    *  diagnostic and the fold agree (`NARRATION_OVERLAP`, `@seanhogg/builderforce-memory/working`). */
-  narrationOverlap: import_working12.NARRATION_OVERLAP,
+  narrationOverlap: import_working13.NARRATION_OVERLAP,
   /** Longest excerpt an evidence row quotes. */
   excerptChars: 160
 });
@@ -34155,14 +34166,14 @@ function promptBloat(view) {
 }
 
 // src/runFindings/detectors/repeatedNarration.ts
-var import_working13 = require("@seanhogg/builderforce-memory/working");
+var import_working14 = require("@seanhogg/builderforce-memory/working");
 function asNarration(t) {
   return { role: "assistant", content: t.text, tool_calls: t.calls.map(() => ({})) };
 }
 var isCandidate = (t) => t.calls.length > 0 && t.text.trim().length > 0;
 function repeatedNarration(view) {
   const msgs = view.turns.map(asNarration);
-  const folded = (0, import_working13.foldRepeatedNarration)(msgs, RUN_FINDING_POLICY.narrationOverlap);
+  const folded = (0, import_working14.foldRepeatedNarration)(msgs, RUN_FINDING_POLICY.narrationOverlap);
   const repeats = /* @__PURE__ */ new Set();
   let lastKept = null;
   for (let i = 0; i < view.turns.length; i++) {
@@ -34504,8 +34515,8 @@ function providerFailureVerdict(f) {
 }
 
 // src/brainVerdict.ts
-var import_working14 = require("@seanhogg/builderforce-memory/working");
-var CONTEXT_PROMPT_PEAK = Math.round(import_working14.HISTORY_TOKEN_BUDGET * 1.5);
+var import_working15 = require("@seanhogg/builderforce-memory/working");
+var CONTEXT_PROMPT_PEAK = Math.round(import_working15.HISTORY_TOKEN_BUDGET * 1.5);
 var LARGE_LOSSY_RESULT_BYTES = 2e4;
 var VERDICT_RULES = [
   ["run-in-progress", (s) => s.running],
@@ -34547,7 +34558,7 @@ function isHealthyRun(h) {
 }
 
 // src/brainDiagnosticsText.ts
-var import_working15 = require("@seanhogg/builderforce-memory/working");
+var import_working16 = require("@seanhogg/builderforce-memory/working");
 var kb = formatBytes;
 function contextEvidence(d) {
   const parts = [];
@@ -34566,7 +34577,7 @@ function contextPressureLine(d) {
   if (d.tokensMeasured && d.promptTokenPeak > 0) parts.push(`prompt peaked at ${d.promptTokenPeak.toLocaleString("en-US")} tokens`);
   if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) trimmed to the ${toolResultBudgetText()} budget by design`);
   if (!parts.length && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
-  return `Context: pressure noted (${parts.join(", ")}) \u2014 no turn was cut short by it. The working transcript has a ${import_working15.HISTORY_TOKEN_BUDGET.toLocaleString("en-US")}-token budget.`;
+  return `Context: pressure noted (${parts.join(", ")}) \u2014 no turn was cut short by it. The working transcript has a ${import_working16.HISTORY_TOKEN_BUDGET.toLocaleString("en-US")}-token budget.`;
 }
 function healthyVerdict(d) {
   const recovered = d.recoveredFailures ?? 0;
@@ -36168,10 +36179,10 @@ function completionAdvisory(open2) {
 }
 
 // src/runStore/runPreamble.ts
-var import_working18 = require("@seanhogg/builderforce-memory/working");
+var import_working19 = require("@seanhogg/builderforce-memory/working");
 
 // src/runStore/runFoldMarker.ts
-var import_working16 = require("@seanhogg/builderforce-memory/working");
+var import_working17 = require("@seanhogg/builderforce-memory/working");
 function entryKey(m) {
   return `${m.role}\0${m.role === "assistant" ? replayTextOf(contentText(m.content ?? "")) : contentText(m.content ?? "")}`;
 }
@@ -36215,14 +36226,14 @@ function recordTranscriptAnchors(c, req) {
   }
 }
 async function persistFoldMarker(c, chatId, persistence, fold) {
-  const covered = (0, import_working16.foldKeepFromId)(c.transcriptAnchors, fold.coveredEnd);
+  const covered = (0, import_working17.foldKeepFromId)(c.transcriptAnchors, fold.coveredEnd);
   if (covered === void 0) return;
   const keepFromId = c.unseenFromId === void 0 ? covered : Math.min(covered, c.unseenFromId);
   try {
     const [msg] = await persistence.sendMessages(chatId, [{
       role: "assistant",
-      content: (0, import_working16.consolidationMarkerContent)(fold.note),
-      metadata: (0, import_working16.consolidationMetadata)({ keepFromId, folded: fold.droppedMessages })
+      content: (0, import_working17.consolidationMarkerContent)(fold.note),
+      metadata: (0, import_working17.consolidationMetadata)({ keepFromId, folded: fold.droppedMessages })
     }]);
     if (msg) {
       recordAppended(c, msg);
@@ -36368,7 +36379,7 @@ function seedConfigLog(c, snap) {
 
 // src/runStore/runMemory.ts
 var import_evermind2 = require("@seanhogg/builderforce-memory/evermind");
-var import_working17 = require("@seanhogg/builderforce-memory/working");
+var import_working18 = require("@seanhogg/builderforce-memory/working");
 
 // src/runStore/answerAnchors.ts
 var FILE_READ_TOOLS = /* @__PURE__ */ new Set(["read_file", "view_file", "open_file", "read_files"]);
@@ -36429,7 +36440,7 @@ async function recallForRun(c, convo, evermind, hint, timeoutMs = PREFLIGHT_PROB
   if (recalled?.seeded && recalled.items.length > 0) {
     const block = (0, import_evermind2.formatEvermindMemoryBlock)(recalled.items);
     if (block) {
-      const blockTokens = (0, import_working17.transcriptTokens)([{ role: "system", content: block }]);
+      const blockTokens = (0, import_working18.transcriptTokens)([{ role: "system", content: block }]);
       pushTrace(c, {
         ts: nowIso(),
         category: "recall",
@@ -37420,6 +37431,7 @@ async function prepareBrainRun(chatId, c, req, runKey, reportRunRow) {
     });
   }
   const metadata = {
+    ...req.runId ? { runId: req.runId } : {},
     ...serverChatId != null ? { chatId: serverChatId } : {},
     ...req.clientChatId ? { clientChatId: req.clientChatId } : {},
     guestTurnId: req.runId ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -37431,7 +37443,7 @@ async function prepareBrainRun(chatId, c, req, runKey, reportRunRow) {
   const preflightStarted = Date.now();
   const remaining2 = budget(PREFLIGHT_PROBE_MS);
   const memoryReplay = memoryReplayable(latestUserText(convo), { followUp: isFollowUpTurn(convo) });
-  const gatePending = answerDeterministically(chatId, c, req, metadata.guestTurnId, runKey);
+  const gatePending = answerDeterministically(chatId, c, req, req.runId ?? metadata.guestTurnId, runKey);
   const memoryAnswer = gatePending.then((gate2) => gate2.answered || remaining2() <= 1 ? null : lookupMemoryAnswer(c, req, allTools, memoryReplay, remaining2()));
   const hostAndRecall = gatherHostRunContext(c, req, !!evermind?.recall).then(async (host2) => ({
     host: host2,
@@ -37500,7 +37512,7 @@ ${part}`;
     canAskUser
   );
   const windowFit = createRunWindowFit({
-    workingBudgetTokens: import_working18.HISTORY_TOKEN_BUDGET,
+    workingBudgetTokens: import_working19.HISTORY_TOKEN_BUDGET,
     summarizer: () => ({ stream, model: run.policy.model, signal: c.abort?.signal, ...req.onDeviceTasks ? { onDeviceTasks: req.onDeviceTasks } : {} }),
     ...evermind?.recall ? { recall: (q) => evermind.recall(q), priorRecall } : {},
     ...req.windowSources ? { windowSources: req.windowSources } : {},
@@ -37874,7 +37886,7 @@ function relevantTools(tools, query) {
 }
 
 // src/runStore/callPreflight.ts
-var import_working19 = require("@seanhogg/builderforce-memory/working");
+var import_working20 = require("@seanhogg/builderforce-memory/working");
 
 // src/runStore/runBackstops.ts
 function listingScopeOfRun(c) {
@@ -38422,7 +38434,7 @@ async function shipGatePreflight(run, name, args) {
 }
 var COMPLETION_GATE_BUDGET_MS = 2e4;
 function wroteThisRun(absPath, touched) {
-  const norm2 = (p) => p.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+  const norm2 = (p) => stripLeadingDotSlash(toPosixPath(p)).toLowerCase();
   const target2 = norm2(absPath);
   return touched.some((t) => {
     const p = norm2(t);
@@ -38480,7 +38492,7 @@ function anyFailingEvidence(run) {
   const failing = new Set(run.evidence.snapshot().flatMap((e) => e.checks.some((c) => c.outcome === "fail") ? [e.path] : []));
   if (!failing.size) return false;
   return (run.c.touchedFiles ?? []).some((f) => {
-    const rel2 = f.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+    const rel2 = stripLeadingDotSlash(toPosixPath(f)).toLowerCase();
     for (const p of failing) if (p === rel2 || p.endsWith(`/${rel2}`)) return true;
     return false;
   });
@@ -38697,7 +38709,7 @@ function callPreflight(run) {
     if (isDedupableRead(call2.name)) {
       if (readCoverage2.isRepeat(call2.name, args)) {
         const cached2 = readCoverage2.cachedResult(call2.name, args);
-        if (cached2 && !(0, import_working19.stillInWorkingContext)(c, cached2.anchor)) {
+        if (cached2 && !(0, import_working20.stillInWorkingContext)(c, cached2.anchor)) {
           const replayNote = `Replayed from this run's read cache: this exact ${call2.name} call succeeded earlier in the run, but its result was compressed out of the working context, so here it is again \u2014 served from memory, not re-read. Act on it now; do not request it again.`;
           const visit = readCoverage2.record(call2.name, args);
           const target2 = visit ? visitTarget(args) : void 0;
@@ -38736,7 +38748,7 @@ ${revisit}` : replayNote,
         const note = revisit ? `${covered.note}
 
 ${revisit}` : covered.note;
-        if (covered.cached && !(0, import_working19.stillInWorkingContext)(c, covered.cached.anchor)) {
+        if (covered.cached && !(0, import_working20.stillInWorkingContext)(c, covered.cached.anchor)) {
           const requested = requestedReadWindow2(covered.cached.result ?? null, covered.start, covered.end);
           const replayed = trimToolResult(call2.name, requested, { advisory: note, contextWindowTokens: await run.windowFit.contextWindow?.() });
           run.pending.replayed(call2.id, { name: call2.name, args, result: requested, served: replayed.served });
@@ -38864,9 +38876,9 @@ function callRunner(run) {
     if (declined) return declined;
     const isReadTool = isDedupableRead(call2.name);
     const toolStart = nowMs2();
-    const live2 = toolActivity(call2.name, args, iter, Date.now());
-    run.pending.begin(call2.id, live2);
-    setActivity(c, live2);
+    const live3 = toolActivity(call2.name, args, iter, Date.now());
+    run.pending.begin(call2.id, live3);
+    setActivity(c, live3);
     if (!runTool2) throw new Error("tool call without a tool runner");
     let out;
     try {
@@ -39032,7 +39044,7 @@ function isTestRunCall(label, args) {
   return /vitest|jest|mocha|\.test\.|\.spec\.|\btest\b|\btests\b/i.test(text2) && !/tsc|typecheck|type-check/i.test(text2);
 }
 function baseOf2(path) {
-  const base = path.replace(/\\/g, "/").split("/").pop() ?? path;
+  const base = toPosixPath(path).split("/").pop() ?? path;
   const dot = base.lastIndexOf(".");
   return dot > 0 ? base.slice(0, dot) : base;
 }
@@ -39402,7 +39414,7 @@ function brainPlatformTools(run) {
 }
 
 // src/run/brainFold.ts
-var import_working20 = require("@seanhogg/builderforce-memory/working");
+var import_working21 = require("@seanhogg/builderforce-memory/working");
 
 // src/run/runMessages.ts
 var imagePart = (part) => ({ type: "image", url: part.image_url.url, ...part.image_url.detail ? { detail: part.image_url.detail } : {} });
@@ -39432,6 +39444,15 @@ function toRunMessage(row) {
 // src/run/brainFold.ts
 function brainCompaction(run) {
   const { c, systemPrompt, req } = run;
+  const stream = req.runId ? (options) => req.stream({
+    ...options,
+    metadata: {
+      ...options.metadata,
+      runId: req.runId,
+      guestTurnId: run.metadata.guestTurnId,
+      guestTurnInput: run.metadata.guestTurnInput
+    }
+  }) : req.stream;
   let saved = 0;
   return {
     savedTokens: () => saved,
@@ -39439,7 +39460,7 @@ function brainCompaction(run) {
       state: c,
       systemPrompt,
       signal: c.abort?.signal,
-      summarize: (messages, signal) => (0, import_working20.summarizeTranscript)(streamSummaryCompletion(req.stream, run.policy.model, req.onDeviceTasks), messages, signal),
+      summarize: (messages, signal) => (0, import_working21.summarizeTranscript)(streamSummaryCompletion(stream, run.policy.model, req.onDeviceTasks), messages, signal),
       // The state above is Brain-owned. Memory preserves its native rows and creates only plain text summary rows.
       toRunMessage: (row) => toRunMessage(row),
       recordFold: (fold) => recordFold(run, fold),
@@ -40578,7 +40599,7 @@ function brainRunTask(b) {
     ...req.work ? { assignedWork: req.work.assigned } : {},
     ...req.serverChatId != null ? { chatId: req.serverChatId } : {},
     ...req.projectId != null ? { projectId: req.projectId } : {},
-    dispatch: req.lineage ? { source: "subagent", parentRunId: String(req.lineage.ownerKey) } : { source: "chat" }
+    dispatch: req.lineage ? { source: "subagent", parentRunId: req.lineage.ownerRunId ?? String(req.lineage.ownerKey) } : { source: "chat" }
   };
 }
 function brainRunPolicy(b) {
@@ -40760,7 +40781,11 @@ async function startRun(runKey, request, claim) {
     handTurnToLiveRun(runKey, request);
     return "joined";
   }
-  const lineage = request.lineage;
+  let lineage = request.lineage;
+  if (lineage && request.runId && !lineage.ownerRunId) {
+    const ownerRunId = cells.get(lineage.ownerKey)?.runId;
+    if (ownerRunId) lineage = { ...lineage, ownerRunId };
+  }
   const chatId = savedChatOf(runKey, lineage);
   const steps = batchStepPersistence(request.persistence, stepDurabilityFor(chatId, runKey));
   const runPersistence = lineage ? lineagePersistence(steps.persistence, lineage, (msg) => appendRunMessage(chatId, msg)) : steps.persistence;
@@ -40768,11 +40793,11 @@ async function startRun(runKey, request, claim) {
   const holdRunRow = (row) => {
     agentRow = row;
   };
-  const req = { ...request, persistence: runPersistence };
-  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);
+  const req = { ...request, lineage, persistence: runPersistence };
   beginRun(c, chatId, request.runId);
+  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);
   const { runId: _runId, userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request;
-  c.lastRequest = rerun;
+  c.lastRequest = lineage ? { ...rerun, lineage } : rerun;
   const opening = personMarkedRunTurns(req);
   if (opening.seed && c.transcript.length === 0) {
     c.transcript = opening.seed;
@@ -40787,7 +40812,7 @@ async function startRun(runKey, request, claim) {
     const prepared = await measureWorkflow(brainEventSink(c), { runId: c.runId, entryPoint: req.entryPoint, step: 0 }, "surface", () => prepareBrainRun(chatId, c, req, runKey, holdRunRow), void 0, c.abort?.signal);
     if (prepared) {
       evidence = prepared.evidence;
-      noteRunId(c, prepared.metadata.guestTurnId);
+      noteRunId(c, req.runId ?? prepared.metadata.guestTurnId);
       await runPrepared(prepared);
     }
   } catch (e) {
@@ -41526,14 +41551,14 @@ function usePendingTurns(chatId, messages, options) {
 var import_react11 = require("react");
 
 // src/userTurnRuns.ts
-var import_working21 = require("@seanhogg/builderforce-memory/working");
+var import_working22 = require("@seanhogg/builderforce-memory/working");
 function startsRun(text2) {
   return !stopIntent(text2);
 }
 function unansweredTurnIndex(messages) {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message2 = messages[i];
-    if (isStepMessage(message2) || (0, import_working21.isConsolidationMarker)(message2)) continue;
+    if (isStepMessage(message2) || (0, import_working22.isConsolidationMarker)(message2)) continue;
     return message2.role === "user" && !isMidTurnMetadata(message2.metadata) && startsRun(message2.content) ? i : -1;
   }
   return -1;
@@ -41698,7 +41723,7 @@ function useContinuation(persistence, prepareRun) {
 }
 
 // src/useBrainConversation.ts
-var import_working22 = require("@seanhogg/builderforce-memory/working");
+var import_working23 = require("@seanhogg/builderforce-memory/working");
 
 // src/contextUsage.ts
 var LLM_COMPLETE = "llm.complete";
@@ -41964,7 +41989,7 @@ ${extraSystem}` : resolvedSystemPrompt;
         seed: seed.messages,
         seedIds: seed.ids,
         ...injectedTurnIds.length > 0 ? { injectedTurnIds } : {},
-        priorResearch: priorResearchDigest((0, import_working22.scopeToConsolidation)(researchFrom)),
+        priorResearch: priorResearchDigest((0, import_working23.scopeToConsolidation)(researchFrom)),
         userTurn,
         ...userTurnMessageId != null ? { userTurnMessageId } : {},
         projectId,
@@ -41988,7 +42013,7 @@ ${extraSystem}` : resolvedSystemPrompt;
         }
       }
       if (cancelledLaunchRef.current.delete(id) || draftSend?.cancelled) {
-        const row = await stopBeforeStart(id, id, persistence);
+        const row = await stopBeforeStart(id, id, persistence, void 0, extra?.runId ?? request.runId);
         if (row) updateMessages(id, (prev) => [...prev, row]);
         return;
       }
@@ -42660,7 +42685,7 @@ function ordinalWord(n2) {
 }
 
 // src/index.ts
-var import_working23 = require("@seanhogg/builderforce-memory/working");
+var import_working24 = require("@seanhogg/builderforce-memory/working");
 
 // src/apiVersion.ts
 var API_VERSION_TTL_MS = 6e4;
@@ -42729,7 +42754,7 @@ function takePendingPrompt() {
 }
 
 // src/index.ts
-var import_working24 = require("@seanhogg/builderforce-memory/working");
+var import_working25 = require("@seanhogg/builderforce-memory/working");
 
 // src/modelIdentity.ts
 var BUILDERFORCE_PRODUCT_NAME = {
@@ -43942,17 +43967,17 @@ var import_react18 = require("react");
 // src/draftBinding.ts
 function createDraftBinding() {
   let seq = 0;
-  let live2 = null;
+  let live3 = null;
   const tokens = /* @__PURE__ */ new Map();
   const watchers2 = /* @__PURE__ */ new Set();
   const listeners = /* @__PURE__ */ new Set();
   const setLive = (token) => {
-    if (live2 === token) return;
-    live2 = token;
+    if (live3 === token) return;
+    live3 = token;
     for (const watcher of [...watchers2]) watcher();
   };
   const adopt = () => {
-    if (live2 !== null) return live2;
+    if (live3 !== null) return live3;
     seq += 1;
     tokens.set(seq, { sends: 0, creating: false, outcome: void 0 });
     setLive(seq);
@@ -43962,9 +43987,9 @@ function createDraftBinding() {
     const entry = tokens.get(token);
     if (!entry || entry.outcome !== void 0) return;
     entry.outcome = outcome;
-    if (outcome === null && live2 === token) setLive(null);
+    if (outcome === null && live3 === token) setLive(null);
     for (const listener of [...listeners]) listener(token, outcome);
-    if (live2 !== token && (outcome === null || entry.sends <= 0)) tokens.delete(token);
+    if (live3 !== token && (outcome === null || entry.sends <= 0)) tokens.delete(token);
   };
   return {
     begin: () => {
@@ -43973,7 +43998,7 @@ function createDraftBinding() {
       return token;
     },
     adopt,
-    current: () => live2,
+    current: () => live3,
     startCreation: (token) => {
       const entry = tokens.get(token);
       if (entry) entry.creating = true;
@@ -43986,10 +44011,10 @@ function createDraftBinding() {
       entry.sends -= 1;
       if (entry.sends > 0) return;
       if (!entry.creating && entry.outcome === void 0) finish(token, null);
-      else if (entry.outcome !== void 0 && live2 !== token) tokens.delete(token);
+      else if (entry.outcome !== void 0 && live3 !== token) tokens.delete(token);
     },
     leave: () => {
-      const left = live2;
+      const left = live3;
       if (left === null) return;
       setLive(null);
       const entry = tokens.get(left);
@@ -43999,7 +44024,7 @@ function createDraftBinding() {
     forgetChat: (chat) => {
       const gone = [...tokens].filter(([, entry]) => entry.outcome === chat).map(([token]) => token);
       for (const token of gone) tokens.delete(token);
-      if (live2 !== null && gone.includes(live2)) setLive(null);
+      if (live3 !== null && gone.includes(live3)) setLive(null);
       return gone;
     },
     subscribe: (listener) => {
@@ -44272,8 +44297,8 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
   const shown = useQueueWithWaiting(queued, runKey);
   const { submit: hold, clear, takeFront, pushBack } = queued;
   const holdForDraft = (0, import_react21.useCallback)((turn, followUp) => {
-    const { runKey: key, drafts: binding, running: live2 } = ports.current;
-    const token = key === null && live2 ? binding?.current() : null;
+    const { runKey: key, drafts: binding, running: live3 } = ports.current;
+    const token = key === null && live3 ? binding?.current() : null;
     if (token == null || !binding) return false;
     const answered2 = binding.outcomeOf(token);
     if (typeof answered2 === "number") {
@@ -44318,7 +44343,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
   }, [running, steerable, remove, runKey]);
   const stopTurns = (0, import_react21.useCallback)(() => stopDoorTurns(ports.current, marks, clear), [clear, marks]);
   const submit = (0, import_react21.useCallback)(async (turn) => {
-    const { steer: route, textOf: text2, isDirected: directed, attachmentsOf: attached2, runKey: key, running: live2 } = ports.current;
+    const { steer: route, textOf: text2, isDirected: directed, attachmentsOf: attached2, runKey: key, running: live3 } = ports.current;
     const body = turnBody(turn, text2);
     if (!body) return false;
     const isStop = !startsRun(body) && !directed?.(turn);
@@ -44326,7 +44351,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
       if (isStop) stopTurns();
       return true;
     }
-    if (isStop && live2) {
+    if (isStop && live3) {
       stopTurns();
       return true;
     }
@@ -44337,11 +44362,11 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
     if (holdForDraft(turn, !stoppingRef.current && !directed?.(turn))) return true;
     const preLiveFor = !ports.current.steerable && typeof key === "number" && !stoppingRef.current && !directed?.(turn) ? key : void 0;
     if (hold(turn, preLiveFor !== void 0 ? { preLiveFor } : void 0)) return true;
-    if (!live2 && flushingIn(key) > 0) {
+    if (!live3 && flushingIn(key) > 0) {
       pushBack(turn);
       return true;
     }
-    const oldest = live2 ? void 0 : takeFront();
+    const oldest = live3 ? void 0 : takeFront();
     if (oldest !== void 0) {
       pushBack(turn);
       void flush(oldest);

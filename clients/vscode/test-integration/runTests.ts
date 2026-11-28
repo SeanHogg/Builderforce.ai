@@ -14,8 +14,9 @@ import { lookup } from 'node:dns/promises';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 import { downloadAndUnzipVSCode, resolveCliPathFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
-import { runDeniedWorkPhase, NetworkDenialViolation, type OfflineWorkIdentity, type OfflineWorkState } from '../../../packages/local-first/src/networkDenialScenario.js';
+import { runNetworkDenialScenario, NetworkDenialViolation, type OfflineWorkIdentity, type OfflineWorkState } from '../../../packages/local-first/src/networkDenialScenario.js';
 import { startFakeSyncServer } from '../../../packages/local-first/src/acceptance/fakeSyncServer.js';
+import { startVsixOfflineGateway } from './offlineGateway.js';
 
 const exec = promisify(execFile);
 const EXTENSION_ID = 'builderforce.builderforce-ai';
@@ -125,6 +126,7 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
   const userData = path.join(profile, 'user-data');
   const workspace = path.join(profile, 'workspace');
   const phaseOutput = path.join(profile, 'out.json');
+  const debugPortFile = path.join(userData, 'DevToolsActivePort');
   const args = [`--extensions-dir=${extensions}`, `--user-data-dir=${userData}`];
   try {
     await Promise.all([fs.mkdir(development), fs.mkdir(extensions), fs.mkdir(workspace)]);
@@ -145,17 +147,21 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
       await exec(cli, install, { timeout: INSTALL_TIMEOUT_MS });
     }
 
-    const launch = (phase?: 'act' | 'read', ticketId?: string) => runTests({
+    const launch = (phase?: 'act' | 'read' | 'grant', ticketId?: string) => runTests({
       vscodeExecutablePath,
       extensionDevelopmentPath: development,
       extensionTestsPath,
-      launchArgs: [...(offline ? [workspace] : []), ...args, '--disable-gpu', '--disable-workspace-trust'],
+      launchArgs: [
+        ...(offline ? [workspace, '--password-store=basic'] : []), ...args, '--disable-gpu', '--disable-workspace-trust',
+        ...(phase === 'grant' ? ['--locale=en', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'] : []),
+      ],
       extensionTestsEnv: {
         BF_PACKAGED_VSIX_ROOT: extensions,
         BF_VSIX_OFFLINE_PHASE: phase,
         BF_VSIX_OFFLINE_RESULT: phase ? phaseOutput : undefined,
         BF_VSIX_OFFLINE_TICKET: ticketId,
         BF_VSIX_OFFLINE_INJECT: inject && phase === 'act' ? '1' : undefined,
+        BF_VSIX_DEBUG_PORT_FILE: phase === 'grant' ? debugPortFile : undefined,
       },
     });
     if (!offline) {
@@ -166,14 +172,14 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
     try {
       let output: { work: OfflineWorkState; attempted: number };
       let identity: OfflineWorkIdentity;
-      const runPhase = async (phase: 'act' | 'read', ticketId?: string): Promise<OfflineWorkState> => {
+      const runPhase = async (phase: 'act' | 'read' | 'grant', ticketId?: string): Promise<OfflineWorkState> => {
         await fs.rm(phaseOutput, { force: true });
         await launch(phase, ticketId);
         output = JSON.parse(await fs.readFile(phaseOutput, 'utf8')) as typeof output;
         return output.work;
       };
       try {
-        await runDeniedWorkPhase({
+        await runNetworkDenialScenario({
           host: 'vsix',
           async boot() {},
           async act() { return identity = await runPhase('act'); },
@@ -181,6 +187,30 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
           async read() { return output.work; },
           async account() { return { attempted: output.attempted }; },
           async observed() { return fake.observed(); },
+          async grant(work) {
+            const gateway = await startVsixOfflineGateway(fake.baseUrl);
+            try {
+              const settings = path.join(userData, 'User');
+              await fs.mkdir(settings, { recursive: true });
+              await fs.writeFile(path.join(settings, 'settings.json'), JSON.stringify({
+                'builderforce.baseUrl': gateway.baseUrl,
+                'builderforce.webUrl': gateway.baseUrl,
+                'builderforce.platform.synchronize': false,
+                'builderforce.platform.connectedFeatures': false,
+                'telemetry.telemetryLevel': 'off',
+                'window.dialogStyle': 'custom',
+              }));
+              await runPhase('grant', work.ticketId);
+              if (!gateway.authenticated()) throw new Error('the VSIX did not exchange a device code for a tenant session');
+              const pushed = fake.batches().flatMap((batch) => batch.events);
+              if (!pushed.some((event) => event.entityType === 'ticket' && event.clientEntityId === work.ticketId)
+                || !pushed.some((event) => event.entityType === 'chat' && event.clientEntityId === work.chatId)) {
+                throw new Error('the VSIX did not replay the same ticket and chat');
+              }
+            } finally {
+              await gateway.close();
+            }
+          },
         });
         if (inject) throw new Error('the VSIX denial accepted an injected platform request');
       } catch (error) {

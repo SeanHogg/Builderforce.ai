@@ -82,6 +82,10 @@ export interface LocalTask {
   description: string;
   createdAt: string;
   state: TaskSyncState;
+  /** New tasks use the sync protocol. Older pending tasks retain their original replay keys. */
+  replay?: 'batch-v1';
+  /** Account selected when the task was created, if it was already known. */
+  accountId?: string;
   /** The platform task id once created (also what makes a replay skip the create). */
   serverTaskId?: number;
   /**

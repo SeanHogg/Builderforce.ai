@@ -1,20 +1,24 @@
-import { destinationKey, scanByIndex, type LocalFirstStore } from "@builderforce/local-first";
+import { scanByIndex, type LocalFirstStore } from "@builderforce/local-first";
 import {
   isRunOutcomeRecordValue, similarRuns, type RunOutcomeLabel, type RunOutcomeRecordValue,
 } from "@builderforce/run-delta/predict";
-import { RUN_OUTCOMES_BY_REPOSITORY, runOutcomeId, runOutcomeIdOfChangeSet } from "../runOutcomes/runOutcomeRecords";
-import { changeSetRepoKey } from "../run/runChangeSets";
+import { isRunOutcomeInScope, RUN_OUTCOMES_BY_REPOSITORY, runOutcomeId } from "../runOutcomes/runOutcomeRecords";
+import { changeSetRepoKey, runChangeSetRepoKey } from "../run/runChangeSets";
 import { sha, type RunDeltaRecordValue } from "./runDeltaRecords";
 import { storeRunPrediction } from "./runDeltaPredictions";
 
 const atOrBefore = (value: string, cutoff: number): boolean => Date.parse(value) <= cutoff;
 
 function knownFinalLabels(labels: readonly RunOutcomeLabel[], cutoff: number): RunOutcomeLabel[] {
-  return labels.filter((label) => label.status === "final"
+  const final = labels.filter((label) => label.status === "final"
     && label.value !== null
     && atOrBefore(label.computedAt, cutoff)
     && (!label.eventAt || atOrBefore(label.eventAt, cutoff))
     && (!label.windowEndsAt || atOrBefore(label.windowEndsAt, cutoff)));
+  // An unrelated negative label cannot establish that a run needed no follow-up.
+  const primaryNegative = final.some((label) => label.kind === "reverted" && !label.value)
+    && final.some((label) => label.kind === "followup-fix" && !label.value);
+  return primaryNegative || final.some((label) => label.value) ? final : [];
 }
 
 /** Build one device-local prediction from the frozen outcomes visible at this run's end. */
@@ -22,23 +26,23 @@ export async function recordSimilarRuns(store: LocalFirstStore, deviceId: string
   value: Pick<RunDeltaRecordValue, "runId" | "repository" | "changeSetId" | "repoKey" | "projectId" | "chatId">;
   local: { root: string };
 }): Promise<boolean> {
-  const repoKey = changeSetRepoKey({ id: value.changeSetId, repoKey: value.repoKey });
-  const outcomeId = runOutcomeIdOfChangeSet(value.changeSetId, value);
+  const repoKey = changeSetRepoKey({ id: value.changeSetId, repoKey: value.repoKey }) || runChangeSetRepoKey(local.root);
+  const outcomeId = runOutcomeId(value.runId, repoKey);
   const input = await store.read(async (tx) => {
     const current = await tx.get<RunOutcomeRecordValue>("run-outcome", outcomeId);
-    if (!current || current.deletedAt || !isRunOutcomeRecordValue(current.payload)) return undefined;
-    if (current.destination.kind === "unbound" && value.projectId !== undefined) return undefined;
+    if (!current || current.deletedAt || !isRunOutcomeRecordValue(current.payload)
+        || current.payload.repository !== value.repository || current.payload.runId !== value.runId) return undefined;
+    if (value.projectId !== undefined &&
+        (current.destination.kind !== "bound" || current.destination.projectId !== String(value.projectId))) return undefined;
 
     const { features } = current.payload;
     const cutoff = Date.parse(features.finalizedAt);
-    const scope = destinationKey(current.destination);
+    const scope = { destination: current.destination, deviceId, repoKey };
     const byRun = new Map<string, { id: string; features: RunOutcomeRecordValue["features"]; labels: RunOutcomeLabel[] }>();
     await scanByIndex(tx, RUN_OUTCOMES_BY_REPOSITORY, value.repository, (row) => {
-      if (row.deletedAt || !isRunOutcomeRecordValue(row.payload) || destinationKey(row.destination) !== scope) return;
+      if (row.deletedAt || !isRunOutcomeRecordValue(row.payload) || !isRunOutcomeInScope(row, scope)) return;
       const prior = row.payload.features;
       if (prior.runId === features.runId || prior.schemaVersion !== features.schemaVersion || !(Date.parse(prior.finalizedAt) < cutoff)) return;
-      if (row.destination.kind === "unbound" &&
-          (row.provenance?.deviceId !== deviceId || row.provenance.source !== "local" || row.id !== runOutcomeId(prior.runId, repoKey))) return;
       const labels = knownFinalLabels(row.payload.labels, cutoff);
       if (!labels.length) return;
       const existing = byRun.get(prior.runId);
@@ -56,8 +60,8 @@ export async function recordSimilarRuns(store: LocalFirstStore, deviceId: string
     runId: features.runId,
     featureDigest: features.digest,
     labelsDigest: sha(JSON.stringify(labels.map(({ kind, value, computedAt, eventAt, windowEndsAt }) => (
-      [kind, value, computedAt, eventAt, windowEndsAt]
-    )).sort((a, b) => String(a[0]).localeCompare(String(b[0]))))),
+      JSON.stringify([kind, value, computedAt, eventAt, windowEndsAt])
+    )).sort())),
   }));
   return storeRunPrediction(store, deviceId, {
     kind: "similar-runs-prediction", runId: value.runId, chatId: value.chatId, repository: value.repository,

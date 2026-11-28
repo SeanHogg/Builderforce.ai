@@ -66,7 +66,9 @@ var PLATFORM_ROUTE_RULES = Object.freeze([
   { path: "/search", match: "suffix", capability: "connected-feature", note: "a search \u2014 a read" },
   { path: "/api/dashboards/query", capability: "connected-feature", note: "a dashboard query \u2014 a read" },
   { path: "/api/data-sources/*/query", capability: "connected-feature", note: "a data-source query \u2014 a read" },
-  { path: "/api/vscode/connect", capability: "connected-feature", note: "the editor presence beat" }
+  { path: "/api/vscode/connect", capability: "connected-feature", content: true, note: "editor presence includes machine identity" },
+  { path: "/api/vscode/tasks", capability: "connected-feature", content: true, note: "the editor assignment list" },
+  { path: "/api/runtime/attention", capability: "connected-feature", content: true, note: "workspace execution and input requests" }
 ]);
 
 // ../packages/local-first/src/policy.ts
@@ -277,105 +279,6 @@ function newLocalRecord(input) {
   };
 }
 
-// ../packages/local-first/src/dependencyGraph.ts
-var KNOWN_TYPES = /* @__PURE__ */ new Set([
-  "project",
-  "ticket",
-  "chat",
-  "message",
-  "execution",
-  "step",
-  "approval",
-  "audit-definition",
-  "audit-run",
-  "audit-finding",
-  "change-set",
-  "memory-fact",
-  "attachment-manifest",
-  "policy-snapshot",
-  "remediation",
-  "usage",
-  "run-outcome",
-  "chat-ticket-link",
-  "run-delta",
-  ...CANVAS_ENTITY_TYPES
-]);
-var bySequence = (a, b) => a.localSequence - b.localSequence;
-
-// ../packages/local-first/src/pendingQueries.ts
-async function scanPendingOfRow(tx, clientEntityId, visit, destination) {
-  if (tx.scanPendingOf) return tx.scanPendingOf(clientEntityId, visit, destination);
-  return tx.scanPending((event) => event.clientEntityId === clientEntityId ? visit(event) : void 0, destination);
-}
-async function selectPendingOf(tx, entityType, clientEntityId, where, destination) {
-  const matches = [];
-  await scanPendingOfRow(tx, clientEntityId, (event) => {
-    if (event.deadLetter || event.entityType !== entityType) return;
-    if (!where || where(event)) matches.push(event);
-  }, destination);
-  matches.sort(bySequence);
-  return clone(matches);
-}
-
-// ../packages/local-first/src/domainToolClass.ts
-var LOCAL_DOMAIN_TOOL_NAMES = Object.freeze([
-  "project-create",
-  "project-update",
-  "project-move",
-  "project-archive",
-  "ticket-create",
-  "ticket-update",
-  "ticket-move",
-  "ticket-archive",
-  "ticket-delete",
-  "memory-recall",
-  "local-memory-recall",
-  "audit-finding",
-  "local-audit-finding"
-]);
-var CONNECTED_ONLY_DOMAIN_TOOL_NAMES = Object.freeze([
-  "cloud-execution",
-  "meeting-join",
-  "remote-session-read"
-]);
-var LOCAL = new Set(LOCAL_DOMAIN_TOOL_NAMES);
-var CONNECTED = new Set(CONNECTED_ONLY_DOMAIN_TOOL_NAMES);
-var LOCAL_CLASS = Object.freeze({ mode: "local" });
-var CONNECTED_CLASS = Object.freeze({ mode: "connected-only" });
-var UNKNOWN_CLASS = Object.freeze({ mode: "unknown" });
-
-// ../packages/local-first/src/journalCodec.ts
-var MAGIC_BYTES = 5;
-var JOURNAL_HEADER_BYTES = MAGIC_BYTES + 8;
-var RESET_PREFIX = new TextEncoder().encode('{"reset":true');
-var TABLES = (() => {
-  const tables = new Int32Array(8 * 256);
-  for (let n = 0; n < 256; n += 1) {
-    let c = n;
-    for (let bit = 0; bit < 8; bit += 1) c = c & 1 ? c >>> 1 ^ 3988292384 : c >>> 1;
-    tables[n] = c;
-  }
-  for (let n = 0; n < 256; n += 1) {
-    let c = tables[n];
-    for (let k = 1; k < 8; k += 1) {
-      c = tables[c & 255] ^ c >>> 8;
-      tables[k * 256 + n] = c;
-    }
-  }
-  return tables;
-})();
-
-// ../packages/local-first/src/journalCompaction.ts
-var DEFAULT_JOURNAL_COMPACTION = Object.freeze({
-  maxFrames: 8192,
-  maxBytes: 64 * 1024 * 1024
-});
-var DEFAULT_COMPACTION_FRAME = Object.freeze({
-  maxBytes: 256 * 1024,
-  maxRows: 500
-});
-var encoder = new TextEncoder();
-
 // ../packages/local-first/src/creationDestination.ts
 var LOCAL_CREATE_PATHS = Object.freeze([
   Object.freeze({
@@ -421,6 +324,47 @@ var LOCAL_CREATE_PATHS = Object.freeze([
     writes: Object.freeze(["memory-fact"])
   })
 ]);
+
+// ../packages/local-first/src/dependencyGraph.ts
+var KNOWN_TYPES = /* @__PURE__ */ new Set([
+  "project",
+  "ticket",
+  "chat",
+  "message",
+  "execution",
+  "step",
+  "approval",
+  "audit-definition",
+  "audit-run",
+  "audit-finding",
+  "change-set",
+  "memory-fact",
+  "attachment-manifest",
+  "policy-snapshot",
+  "remediation",
+  "usage",
+  "run-outcome",
+  "chat-ticket-link",
+  "run-delta",
+  "project-memory-fact",
+  ...CANVAS_ENTITY_TYPES
+]);
+var bySequence = (a, b) => a.localSequence - b.localSequence;
+
+// ../packages/local-first/src/pendingQueries.ts
+async function scanPendingOfRow(tx, clientEntityId, visit, destination) {
+  if (tx.scanPendingOf) return tx.scanPendingOf(clientEntityId, visit, destination);
+  return tx.scanPending((event) => event.clientEntityId === clientEntityId ? visit(event) : void 0, destination);
+}
+async function selectPendingOf(tx, entityType, clientEntityId, where, destination) {
+  const matches = [];
+  await scanPendingOfRow(tx, clientEntityId, (event) => {
+    if (event.deadLetter || event.entityType !== entityType) return;
+    if (!where || where(event)) matches.push(event);
+  }, destination);
+  matches.sort(bySequence);
+  return clone(matches);
+}
 
 // ../packages/local-first/src/journalRules.ts
 var BOUND_ONLY_VERSION = 0;
@@ -500,6 +444,71 @@ async function journalWrite(tx, record5, operation, options) {
   });
 }
 
+// ../packages/local-first/src/tombstone.ts
+var RESNAPSHOT = Object.freeze({ action: "resnapshot" });
+
+// ../packages/local-first/src/chatTicketLink.ts
+var TASK_TABLE_KINDS = /* @__PURE__ */ new Set(["task", "epic", "gap"]);
+
+// ../packages/local-first/src/domainToolClass.ts
+var LOCAL_DOMAIN_TOOL_NAMES = Object.freeze([
+  "project-create",
+  "project-update",
+  "project-move",
+  "project-archive",
+  "ticket-create",
+  "ticket-update",
+  "ticket-move",
+  "ticket-archive",
+  "ticket-delete",
+  "memory-recall",
+  "local-memory-recall",
+  "audit-finding",
+  "local-audit-finding"
+]);
+var CONNECTED_ONLY_DOMAIN_TOOL_NAMES = Object.freeze([
+  "cloud-execution",
+  "meeting-join",
+  "remote-session-read"
+]);
+var LOCAL = new Set(LOCAL_DOMAIN_TOOL_NAMES);
+var CONNECTED = new Set(CONNECTED_ONLY_DOMAIN_TOOL_NAMES);
+var LOCAL_CLASS = Object.freeze({ mode: "local" });
+var CONNECTED_CLASS = Object.freeze({ mode: "connected-only" });
+var UNKNOWN_CLASS = Object.freeze({ mode: "unknown" });
+
+// ../packages/local-first/src/journalCodec.ts
+var MAGIC_BYTES = 5;
+var JOURNAL_HEADER_BYTES = MAGIC_BYTES + 8;
+var RESET_PREFIX = new TextEncoder().encode('{"reset":true');
+var TABLES = (() => {
+  const tables = new Int32Array(8 * 256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let bit = 0; bit < 8; bit += 1) c = c & 1 ? c >>> 1 ^ 3988292384 : c >>> 1;
+    tables[n] = c;
+  }
+  for (let n = 0; n < 256; n += 1) {
+    let c = tables[n];
+    for (let k = 1; k < 8; k += 1) {
+      c = tables[c & 255] ^ c >>> 8;
+      tables[k * 256 + n] = c;
+    }
+  }
+  return tables;
+})();
+
+// ../packages/local-first/src/journalCompaction.ts
+var DEFAULT_JOURNAL_COMPACTION = Object.freeze({
+  maxFrames: 8192,
+  maxBytes: 64 * 1024 * 1024
+});
+var DEFAULT_COMPACTION_FRAME = Object.freeze({
+  maxBytes: 256 * 1024,
+  maxRows: 500
+});
+var encoder = new TextEncoder();
+
 // ../packages/local-first/src/holdLimits.ts
 var SYNC_EVENT_RETENTION_DAYS = 90;
 var DAY_MS = 24 * 60 * 60 * 1e3;
@@ -543,12 +552,6 @@ async function releaseChatBind(tx, clientId, holders) {
   }
   await tx.setReadMark(leaseKey(clientId), void 0);
 }
-
-// ../packages/local-first/src/tombstone.ts
-var RESNAPSHOT = Object.freeze({ action: "resnapshot" });
-
-// ../packages/local-first/src/chatTicketLink.ts
-var TASK_TABLE_KINDS = /* @__PURE__ */ new Set(["task", "epic", "gap"]);
 
 // ../packages/local-first/src/syncLease.ts
 var DEFAULT_COORDINATOR_WORK_TIMEOUT_MS = 5 * 6e4;
@@ -3235,9 +3238,100 @@ function requiredDelegationRole(raw) {
   return isModelRole(role) ? role : null;
 }
 
+// ../packages/code/src/walk/glob.ts
+var REGEX_SPECIALS = /* @__PURE__ */ new Set([".", "+", "^", "$", "{", "}", "(", ")", "|", "[", "]", "\\", "/"]);
+function globToRegExp(pattern) {
+  pattern = pattern.replace(/\*{3,}/g, "**").replace(/(?:\*\*\/){2,}/g, "**/");
+  let re = "";
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i];
+    if (c === "*") {
+      if (pattern[i + 1] === "*") {
+        if (pattern[i + 2] === "/") {
+          re += "(?:.*/)?";
+          i += 2;
+        } else {
+          re += ".*";
+          i++;
+        }
+      } else {
+        re += "[^/]*";
+      }
+    } else if (c === "?") {
+      re += "[^/]";
+    } else {
+      re += REGEX_SPECIALS.has(c) ? "\\" + c : c;
+    }
+  }
+  return new RegExp("^" + collapseWildcards(re) + "$", "i");
+}
+function collapseWildcards(re) {
+  let prev;
+  do {
+    prev = re;
+    re = re.replace(/(?:\.\*|\[\^\/\]\*)(?:\.\*|\[\^\/\]\*)+/g, (run) => run.includes(".*") ? ".*" : "[^/]*");
+  } while (re !== prev);
+  return re;
+}
+function matchGlob(pathPosix, pattern) {
+  const re = globToRegExp(pattern);
+  if (!pattern.includes("/")) {
+    const base = pathPosix.slice(pathPosix.lastIndexOf("/") + 1);
+    return re.test(base);
+  }
+  return re.test(pathPosix);
+}
+function toPosixPath(p) {
+  return p.split("\\").join("/");
+}
+function stripLeadingDotSlash(p) {
+  return p.replace(/^(?:\.\/+)+/, "");
+}
+function normalizeRelPath(value) {
+  return stripLeadingDotSlash(toPosixPath(value.trim()));
+}
+function normalizeRelPathKey(value) {
+  return normalizeRelPath(value).replace(/\/+$/, "");
+}
+function normalizeScopeDir(raw) {
+  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
+}
+function emptyGlobListingNote(glob, scopeDir, truncated) {
+  const scope = normalizeScopeDir(scopeDir);
+  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
+  if (truncated) {
+    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
+  }
+  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
+}
+
+// ../packages/code/src/walk/skipDirs.ts
+var VCS_DIRS = [".git", ".hg", ".svn"];
+var DEPENDENCY_DIRS = ["node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"];
+var DEPENDENCY_AND_VCS_DIRS = /* @__PURE__ */ new Set([...VCS_DIRS, ...DEPENDENCY_DIRS]);
+var OUTPUT_DIRS = /* @__PURE__ */ new Set([
+  ...DEPENDENCY_AND_VCS_DIRS,
+  ".next",
+  ".nuxt",
+  ".svelte-kit",
+  ".wrangler",
+  ".output",
+  ".gradle",
+  "dist",
+  "build",
+  "out",
+  ".cache",
+  ".turbo",
+  ".vercel",
+  "coverage",
+  ".vscode-test"
+]);
+var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
+var VCS_METADATA_NAMES = new Set(VCS_DIRS);
+
 // ../packages/agent-tools/src/workstreamScope.ts
 function normalizeScopePath(path) {
-  return path.trim().replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");
+  return normalizeRelPathKey(path);
 }
 function inScope(path, scope) {
   const p = normalizeScopePath(path);
@@ -3569,7 +3663,7 @@ function toolCallPaths(args) {
   return out;
 }
 function segmentsOf(path) {
-  const raw = path.trim().replace(/\\/g, "/");
+  const raw = toPosixPath(path.trim());
   const rooted = raw.startsWith("/") || raw.startsWith("~") || /^[A-Za-z]:\//.test(raw);
   const segments = [];
   let climbs = false;
@@ -3602,97 +3696,6 @@ function gatePathCandidates(path, workspaceRoot) {
   const tails = named.map((_, i) => named.slice(i).join("/"));
   return [.../* @__PURE__ */ new Set([resolved, ...tails])].filter(Boolean);
 }
-
-// ../packages/code/src/walk/glob.ts
-var REGEX_SPECIALS = /* @__PURE__ */ new Set([".", "+", "^", "$", "{", "}", "(", ")", "|", "[", "]", "\\", "/"]);
-function globToRegExp(pattern) {
-  pattern = pattern.replace(/\*{3,}/g, "**").replace(/(?:\*\*\/){2,}/g, "**/");
-  let re = "";
-  for (let i = 0; i < pattern.length; i++) {
-    const c = pattern[i];
-    if (c === "*") {
-      if (pattern[i + 1] === "*") {
-        if (pattern[i + 2] === "/") {
-          re += "(?:.*/)?";
-          i += 2;
-        } else {
-          re += ".*";
-          i++;
-        }
-      } else {
-        re += "[^/]*";
-      }
-    } else if (c === "?") {
-      re += "[^/]";
-    } else {
-      re += REGEX_SPECIALS.has(c) ? "\\" + c : c;
-    }
-  }
-  return new RegExp("^" + collapseWildcards(re) + "$", "i");
-}
-function collapseWildcards(re) {
-  let prev;
-  do {
-    prev = re;
-    re = re.replace(/(?:\.\*|\[\^\/\]\*)(?:\.\*|\[\^\/\]\*)+/g, (run) => run.includes(".*") ? ".*" : "[^/]*");
-  } while (re !== prev);
-  return re;
-}
-function matchGlob(pathPosix, pattern) {
-  const re = globToRegExp(pattern);
-  if (!pattern.includes("/")) {
-    const base = pathPosix.slice(pathPosix.lastIndexOf("/") + 1);
-    return re.test(base);
-  }
-  return re.test(pathPosix);
-}
-function toPosixPath(p) {
-  return p.split("\\").join("/");
-}
-function stripLeadingDotSlash(p) {
-  return p.replace(/^(?:\.\/+)+/, "");
-}
-function normalizeRelPath(value) {
-  return stripLeadingDotSlash(toPosixPath(value.trim()));
-}
-function normalizeRelPathKey(value) {
-  return normalizeRelPath(value).replace(/\/+$/, "");
-}
-function normalizeScopeDir(raw) {
-  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
-}
-function emptyGlobListingNote(glob, scopeDir, truncated) {
-  const scope = normalizeScopeDir(scopeDir);
-  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
-  if (truncated) {
-    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
-  }
-  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
-}
-
-// ../packages/code/src/walk/skipDirs.ts
-var VCS_DIRS = [".git", ".hg", ".svn"];
-var DEPENDENCY_DIRS = ["node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"];
-var DEPENDENCY_AND_VCS_DIRS = /* @__PURE__ */ new Set([...VCS_DIRS, ...DEPENDENCY_DIRS]);
-var OUTPUT_DIRS = /* @__PURE__ */ new Set([
-  ...DEPENDENCY_AND_VCS_DIRS,
-  ".next",
-  ".nuxt",
-  ".svelte-kit",
-  ".wrangler",
-  ".output",
-  ".gradle",
-  "dist",
-  "build",
-  "out",
-  ".cache",
-  ".turbo",
-  ".vercel",
-  "coverage",
-  ".vscode-test"
-]);
-var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
-var VCS_METADATA_NAMES = new Set(VCS_DIRS);
 
 // ../packages/agent-tools/src/tool-side-effect.ts
 var TOOL_SIDE_EFFECT = {
@@ -4740,7 +4743,7 @@ function shellQuote(v) {
   return `'${v.replace(/'/g, `'\\''`)}'`;
 }
 function safeRepoArg(repo) {
-  const arg = safeGitArg(typeof repo === "string" ? repo.replace(/\\/g, "/") : repo);
+  const arg = safeGitArg(typeof repo === "string" ? toPosixPath(repo) : repo);
   return arg && !arg.split("/").includes("..") && !arg.startsWith("/") ? arg : null;
 }
 function invalidRepoResult(action, repo) {
@@ -5363,7 +5366,7 @@ function removeFoundWorktreeShell() {
 var UNSAFE = /["$`%!\n\r]/;
 function gitDirArg(dir) {
   if (dir === void 0) return "";
-  const normal = dir.replace(/\\/g, "/");
+  const normal = toPosixPath(dir);
   if (normal.startsWith("~") || UNSAFE.test(normal)) return null;
   return `-C "${normal}" `;
 }
@@ -6141,7 +6144,7 @@ var PROSE_BY_EXT = {
 };
 var PROSE_EXTENSIONS = Object.keys(PROSE_BY_EXT).map((e) => `.${e}`);
 function proseKindOf(path) {
-  const base = path.replace(/\\/g, "/").split("/").pop() ?? "";
+  const base = toPosixPath(path).split("/").pop() ?? "";
   const dot = base.lastIndexOf(".");
   const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
   return PROSE_BY_EXT[ext] ?? "code";
@@ -8426,7 +8429,7 @@ function isChildReportText(text) {
   return !!text && text.trimStart().startsWith(CHILD_REPORT_HEAD);
 }
 var handlesOf = (v) => Array.isArray(v) ? v.filter((h) => typeof h === "string" && h.trim() !== "").map((h) => h.trim()) : [];
-var live = (ctx) => ctx.caps.orchestration?.live ?? null;
+var live2 = (ctx) => ctx.caps.orchestration?.live ?? null;
 var unavailable = () => ({ data: { ok: false, error: "this surface runs no background sub-agents" } });
 var waitAgentsTool = defineTool({
   name: SUBAGENT_CONTROL_TOOL_NAMES.wait,
@@ -8440,7 +8443,7 @@ var waitAgentsTool = defineTool({
   },
   requires: ["orchestrate.live"],
   async execute(args, ctx) {
-    const controls = live(ctx);
+    const controls = live2(ctx);
     if (!controls) return unavailable();
     const seconds2 = Math.min(MAX_WAIT_SECONDS, Math.max(1, Number(args.timeout_seconds) || DEFAULT_WAIT_SECONDS));
     const { reports, running, note } = await controls.wait(handlesOf(args.agents), seconds2 * 1e3, ctx.signal);
@@ -8470,7 +8473,7 @@ var messageAgentTool = defineTool({
   },
   requires: ["orchestrate.live"],
   async execute(args, ctx) {
-    const controls = live(ctx);
+    const controls = live2(ctx);
     if (!controls) return unavailable();
     const handle = typeof args.agent === "string" ? args.agent.trim() : "";
     const text = typeof args.message === "string" ? args.message.trim() : "";
@@ -8490,7 +8493,7 @@ var stopAgentTool = defineTool({
   },
   requires: ["orchestrate.live"],
   async execute(args, ctx) {
-    const controls = live(ctx);
+    const controls = live2(ctx);
     if (!controls) return unavailable();
     const named = handlesOf(args.agents);
     const stopped = await controls.stop(named.length ? named : "all");
@@ -9121,6 +9124,7 @@ import { sha256Hex as sha256Hex3 } from "@seanhogg/builderforce-memory/knowledge
 import {
   DEFAULT_REVIEW_MODEL_CALLS,
   planDetail,
+  refreshPlan as refreshPlan2,
   reviewDirectory as reviewDirectory2,
   srcRef as srcRef8
 } from "@seanhogg/builderforce-memory/knowledge";
@@ -9892,7 +9896,7 @@ function idPattern(id) {
   return new RegExp(`(?<![A-Za-z0-9\xA7/.-])${escapeRegExp(id)}(?![A-Za-z0-9]|[.-][A-Za-z0-9])`, SHORT_TOKEN.test(id) ? "" : "i");
 }
 function specTicketCoverage(openItems, tickets) {
-  const live2 = tickets.filter((t) => !t.isBackstop && !isCodeChangeBackstopTitle(t.title) && !DEAD_STATUSES.has(t.status.trim().toLowerCase())).map((t) => ({ id: t.id, text: `${t.title}
+  const live3 = tickets.filter((t) => !t.isBackstop && !isCodeChangeBackstopTitle(t.title) && !DEAD_STATUSES.has(t.status.trim().toLowerCase())).map((t) => ({ id: t.id, text: `${t.title}
 ${t.description ?? ""}`, normalized: normalizeTitle(t.title), tokens: titleTokens(t.title) }));
   const covered = [];
   const missing = [];
@@ -9900,7 +9904,7 @@ ${t.description ?? ""}`, normalized: normalizeTitle(t.title), tokens: titleToken
     const byId = isMatchableSpecItemId(item.id) ? idPattern(item.id) : null;
     const normalized = normalizeTitle(item.title);
     const tokens = titleTokens(item.title);
-    const ticketIds = [...new Set(live2.filter((t) => byId?.test(t.text) || t.normalized === normalized || areNearDuplicateTokens(tokens, t.tokens)).map((t) => t.id))];
+    const ticketIds = [...new Set(live3.filter((t) => byId?.test(t.text) || t.normalized === normalized || areNearDuplicateTokens(tokens, t.tokens)).map((t) => t.id))];
     if (ticketIds.length) covered.push({ itemId: item.id, ticketIds });
     else missing.push(item);
   }
@@ -13352,6 +13356,23 @@ import {
   VOLATILE_TAIL_TAG
 } from "@seanhogg/builderforce-memory/handoff";
 
+// ../packages/agent-run/src/policy/compaction/summary.ts
+import { renderForSummary } from "@seanhogg/builderforce-memory/working";
+var COMPACTION_SUMMARY_SYSTEM = "You compress an in-progress coding agent transcript into a concise memory. Preserve, as terse bullet points: files read/edited and the key facts learned from them, decisions made, commands/checks run and their outcomes, and anything still TODO. Drop chatter and raw file dumps. Output ONLY the memory, no preamble.";
+function summaryRequest(system, source, maxTokens) {
+  return {
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: source }
+    ],
+    maxTokens
+  };
+}
+function compactionSummaryRequest(conversationText) {
+  const { messages, maxTokens } = summaryRequest(COMPACTION_SUMMARY_SYSTEM, conversationText, 700);
+  return { messages, max_tokens: maxTokens };
+}
+
 // ../packages/agent-run/src/policy/compaction/compact.ts
 var C9_TIER_LEVER = "c9_price_tier_budget";
 function taskRowIndex(rows) {
@@ -13426,7 +13447,7 @@ function maskOldObservations(messages, turns = OBSERVATION_MASK_TURNS) {
   });
   return masked > 0 ? { messages: out, masked } : { messages, masked: 0 };
 }
-function renderForSummary(middle) {
+function renderForSummary2(middle) {
   const PER_MSG = 1500;
   const TOTAL = 3e4;
   const parts = [];
@@ -13474,7 +13495,7 @@ async function compactMessages(messages, opts = CLOUD_COMPACT_DEFAULTS, summariz
     estimateTokens,
     ...summarize ? {
       summarize: async (dropped) => {
-        const summary = await summarize(renderForSummary(dropped), { tenantId: opts.tenantId }).catch(() => null);
+        const summary = await summarize(renderForSummary2(dropped), { tenantId: opts.tenantId }).catch(() => null);
         return summary && summary.trim() ? `[Compressed memory of ${dropped.length} earlier step(s) \u2014 the task and recent steps are retained verbatim]
 ${summary.trim()}` : "";
       }
@@ -13495,16 +13516,6 @@ ${summary.trim()}` : "";
     afterTokens: messagesTokens(out) + toolsTokens,
     droppedMessages: pack.dropped,
     ...mask.masked > 0 ? { maskedObservations: mask.masked } : {}
-  };
-}
-var COMPACTION_SUMMARY_SYSTEM = "You compress an in-progress coding agent transcript into a concise memory. Preserve, as terse bullet points: files read/edited and the key facts learned from them, decisions made, commands/checks run and their outcomes, and anything still TODO. Drop chatter and raw file dumps. Output ONLY the memory, no preamble.";
-function compactionSummaryRequest(conversationText) {
-  return {
-    messages: [
-      { role: "system", content: COMPACTION_SUMMARY_SYSTEM },
-      { role: "user", content: conversationText }
-    ],
-    max_tokens: 700
   };
 }
 
@@ -14883,7 +14894,7 @@ var DOCUMENT_EXTENSIONS = /* @__PURE__ */ new Set([
   ".txt"
 ]);
 function isDocumentationPath(path) {
-  const normalized = path.trim().replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+  const normalized = normalizeRelPath(path).toLowerCase();
   if (!normalized) return false;
   if (normalized.startsWith("docs/") || normalized.startsWith("specs/")) return true;
   const file = normalized.slice(normalized.lastIndexOf("/") + 1);
@@ -17405,7 +17416,7 @@ function readAcceptanceChecks(validation, path, content) {
 }
 function missingChecks(state) {
   const validation = state.specValidation;
-  const normalize = (path) => path.replace(/\\/g, "/").replace(/^(?:\.\/)+|\/$/g, "");
+  const normalize = normalizeRelPathKey;
   return (validation?.required ?? []).filter((required) => !validation?.completed?.some((actual) => {
     if (actual.command.trim().replace(/\s+/g, " ") !== required.command.trim().replace(/\s+/g, " ")) return false;
     const cwd = normalize(actual.cwd ?? ".");
@@ -19267,7 +19278,7 @@ function dirtyPathsOf(output) {
   return out;
 }
 function touchedStillDirty(touched, dirty) {
-  const norm2 = (p) => p.replace(/\\/g, "/").replace(/^\.\//, "");
+  const norm2 = (p) => stripLeadingDotSlash(toPosixPath(p));
   const d = dirty.map(norm2);
   return touched.map(norm2).some((t) => d.some((p) => t === p || t.endsWith(`/${p}`)));
 }
@@ -19749,7 +19760,7 @@ function subjectOf(ev) {
   return target ? oneSpelling(target) : void 0;
 }
 function oneSpelling(path) {
-  return path.replace(/\\/g, "/").replace(/^\.\//, "");
+  return stripLeadingDotSlash(toPosixPath(path));
 }
 function isCacheAnswered(ev) {
   const r = ev.result;
@@ -20009,7 +20020,7 @@ function gatewayRoutingArgs(routing) {
 function taskPackageDir(task, isPackageDir) {
   const paths = task.paths;
   if (paths.length === 0) return null;
-  const dirs = paths.map((p) => p.replace(/\\/g, "/").replace(/\/$/, "")).map((p) => p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".");
+  const dirs = paths.map((p) => toPosixPath(p).replace(/\/$/, "")).map((p) => p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ".");
   const prefix = (a, b) => {
     if (a === b) return a;
     let i = 0;
@@ -20030,7 +20041,7 @@ function taskPackageDir(task, isPackageDir) {
     dir = up;
   }
 }
-var normalizeRef = (s) => s.replace(/\\/g, "/").replace(/\/$/, "").toLowerCase();
+var normalizeRef = (s) => toPosixPath(s).replace(/\/$/, "").toLowerCase();
 function referencesPackage(text, dir) {
   const normText = normalizeRef(text);
   if (normText === "") return false;
@@ -20039,7 +20050,7 @@ function referencesPackage(text, dir) {
   return normText.includes(normDir) || base !== "" && normText.includes(base);
 }
 var refText = (t) => t.brief?.trim() ? `${t.brief} ${t.title}` : t.title;
-var normPaths = (t) => t.paths.map((p) => p.replace(/\\/g, "/"));
+var normPaths = (t) => t.paths.map(toPosixPath);
 var scopeOf = (t) => ({ label: t.title, paths: normPaths(t) });
 var pathDisjoint = (a, b) => overlappingScopes([scopeOf(a), scopeOf(b)]) === null;
 function computeOrderDependencies(tasks, isPackageDir) {
@@ -21634,9 +21645,6 @@ function codeChangesOf(name, args, out) {
 export {
   hostOf,
   describeStreamFailure,
-  INFERENCE_MODES,
-  isInferenceMode,
-  defaultInferenceMode,
   parseSyncId,
   syncIdText,
   UNBOUND_DESTINATION,
@@ -21654,6 +21662,9 @@ export {
   dropPending,
   queueImport,
   journalWrite,
+  INFERENCE_MODES,
+  isInferenceMode,
+  defaultInferenceMode,
   BIND_PENDING_HOLDER,
   liveChatBindHolder,
   claimChatBind,
@@ -21716,13 +21727,15 @@ export {
   parseRunOutcomeTelemetry,
   isTenantBudgetFailure,
   isRateLimitFailure,
+  toPosixPath,
+  stripLeadingDotSlash,
+  normalizeRelPath,
+  normalizeRelPathKey,
   advertisedToolName,
   resolveAdvertisedToolName,
   resolveCallName,
   toolNameSet,
   toolCallPaths,
-  normalizeRelPath,
-  normalizeRelPathKey,
   isMutatingTool,
   renderPolicyDirectives,
   stableStringify,
@@ -21975,4 +21988,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-4TMEMO3W.mjs.map
+//# sourceMappingURL=chunk-GNGCSCST.mjs.map

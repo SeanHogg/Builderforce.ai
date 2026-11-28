@@ -11,12 +11,12 @@
 
 import type { EntityDestination, LocalFirstStore } from "@builderforce/local-first";
 import { DAY_MS, freezeRunFeatures, lineDelta, type RunFeatureInputs } from "@builderforce/run-delta/predict";
-import type { LocalChangeSetValue } from "../run/runChangeSets";
+import { changeSetRepoKey, runChangeSetRepoKey, type LocalChangeSetValue } from "../run/runChangeSets";
 import type { StoredRunDelta } from "../runDelta/runDeltaRecords";
 import { provenRunTexts, runFiles, textOf } from "../runDelta/runTexts";
 import type { PreimageReader } from "../runDelta/sideTexts";
 import { pathBirths, pathHistory } from "./outcomeGit";
-import { readRunOutcomes, recordRunFeatures, runOutcomeIdOfChangeSet } from "./runOutcomeRecords";
+import { readRunOutcomes, recordRunFeatures, runOutcomeId } from "./runOutcomeRecords";
 
 const HISTORY_DAYS = 90;
 
@@ -51,22 +51,26 @@ export async function runLineCounts(root: string, cs: LocalChangeSetValue, preim
 }
 
 /** The feature inputs of one stored delta. Undefined when its change set is gone. */
-async function runFeatureInputs(store: LocalFirstStore, stored: StoredRunDelta, preimages?: PreimageReader): Promise<{
+async function runFeatureInputs(deps: RunOutcomeDeps, stored: StoredRunDelta, deviceId: string): Promise<{
   inputs: RunFeatureInputs;
   destination: EntityDestination;
+  repoKey: string;
 } | undefined> {
   const { value, local } = stored;
+  const { store } = deps;
   const record = await store.read((tx) => tx.get<LocalChangeSetValue>("change-set", value.changeSetId));
   if (!record) return undefined;
   const cs = record.payload;
   const finalizedAt = cs.capturedAt;
+  const destination = deps.destination ?? record.destination;
+  const repoKey = changeSetRepoKey({ id: value.changeSetId, repoKey: value.repoKey ?? cs.repoKey }) || runChangeSetRepoKey(local.root);
   const paths = runFiles(cs).map((f) => f.path);
   const since = new Date(Date.parse(finalizedAt) - HISTORY_DAYS * DAY_MS).toISOString();
   const [fileLines, fileCommits, fileBirths, past] = await Promise.all([
-    runLineCounts(local.root, cs, preimages),
+    runLineCounts(local.root, cs, deps.preimages?.(local.root)),
     pathHistory(local.root, paths, since),
     pathBirths(local.root, paths),
-    readRunOutcomes(store, value.repository),
+    readRunOutcomes(store, value.repository, { destination, deviceId, repoKey }),
   ]);
   const others = past.filter((p) => p.value.runId !== value.runId);
   const inputs: RunFeatureInputs = {
@@ -86,19 +90,19 @@ async function runFeatureInputs(store: LocalFirstStore, stored: StoredRunDelta, 
     experience: { priorRuns: others.map((p) => ({ at: p.value.features.finalizedAt })) },
     people: { agentId: cs.author },
   };
-  return { inputs, destination: record.destination };
+  return { inputs, destination, repoKey };
 }
 
 /** Freezes and stores the run's features for one stored delta; never throws. */
 export async function recordRunOutcomeAtEnd(deps: RunOutcomeDeps, stored: StoredRunDelta): Promise<void> {
   try {
-    const capture = await runFeatureInputs(deps.store, stored, deps.preimages?.(stored.local.root));
+    const deviceId = deps.deviceId();
+    const capture = await runFeatureInputs(deps, stored, deviceId);
     if (!capture) return;
-    const { inputs, destination } = capture;
+    const { inputs, destination, repoKey } = capture;
     const features = freezeRunFeatures(inputs);
     await recordRunFeatures(deps.store, {
-      id: runOutcomeIdOfChangeSet(stored.value.changeSetId, stored.value), features, deviceId: deps.deviceId(), at: inputs.finalizedAt,
-      destination: deps.destination ?? destination,
+      id: runOutcomeId(inputs.runId, repoKey), features, deviceId, at: inputs.finalizedAt, destination,
     });
   } catch (error) {
     deps.onError(error);

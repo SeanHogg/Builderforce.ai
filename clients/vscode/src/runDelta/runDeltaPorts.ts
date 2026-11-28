@@ -36,14 +36,14 @@ const CHURN_CACHE_MAX = 32;
 const churnCache = new Map<string, Promise<Map<string, number>>>();
 
 /** Commits per path in the last {@link CHURN_DAYS} days, one `git log` per (root, HEAD, paths); empty when unknown. */
-export async function churnAt(root: string, git: RepoGit | undefined, paths: readonly string[]): Promise<Map<string, number>> {
+export async function churnAt(root: string, git: RepoGit | undefined, paths: readonly string[], onWarn?: (message: string) => void): Promise<Map<string, number>> {
   if (!git || paths.length === 0) return new Map();
   const head = (await git.head()).commit;
   if (!head) return new Map();
   const key = `${root}\u0000${head}\u0000${[...paths].sort().join("\u0000")}`;
   let hit = churnCache.get(key);
   if (!hit) {
-    hit = gitHistoryPort(root)
+    hit = gitHistoryPort(root, onWarn ? { onWarn } : {})
       .then(async (port) => (port ? churnOf(await port.commits(CHURN_DAYS, HISTORY_MAX_COMMITS), paths, CHURN_DAYS) : new Map<string, number>()))
       .catch(() => new Map<string, number>());
     churnCache.set(key, hit);
@@ -66,7 +66,7 @@ export async function prepareDelta(src: RepoDeltaSources): Promise<PreparedDelta
   const [beforeFacts, afterFacts, churn, pastScores] = await Promise.all([
     sideFacts(src.knowledge, sideFilesOf(files("before"), before), src.onError),
     sideFacts(src.knowledge, sideFilesOf(files("after"), after), src.onError),
-    churnAt(src.root, src.git, inRun.map((f) => f.path)),
+    churnAt(src.root, src.git, inRun.map((f) => f.path), src.onError),
     src.pastScores(),
   ]);
   return {

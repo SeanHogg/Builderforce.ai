@@ -14,7 +14,7 @@
  */
 
 import {
-  defineRecordIndex, journalWrite, newLocalRecord, scanByIndex, stableEntityId,
+  defineRecordIndex, destinationKey, journalWrite, newLocalRecord, scanByIndex, stableEntityId,
   type EntityDestination, type LocalFirstStore, type LocalFirstTransaction, type LocalRecord,
 } from "@builderforce/local-first";
 import { changeSetRepoKey, changeSetRunId } from "../run/runChangeSets";
@@ -31,6 +31,20 @@ export const RUN_OUTCOMES_BY_REPOSITORY = defineRecordIndex<RunOutcomeRecordValu
 
 /** The record id of a run's outcome in one repository (`repoKey` as the change set's id carries it). */
 export const runOutcomeId = (runId: string, repoKey: string): string => stableEntityId(runOutcomeKey(runId, repoKey));
+
+export interface RunOutcomeScope {
+  destination: EntityDestination;
+  deviceId: string;
+  repoKey: string;
+}
+
+export function isRunOutcomeInScope(row: Readonly<LocalRecord<RunOutcomeRecordValue>>, scope: RunOutcomeScope): boolean {
+  if (destinationKey(row.destination) !== destinationKey(scope.destination)) return false;
+  if (row.destination.kind === "bound") return true;
+  return row.provenance?.deviceId === scope.deviceId
+    && row.provenance.source === "local"
+    && row.id === runOutcomeId(row.payload.runId, scope.repoKey);
+}
 
 /** `changeset:<runId>:<repoKey>` → its run-outcome record id. */
 export function runOutcomeIdOfChangeSet(changeSetId: string, payload?: { runId?: string; repoKey?: string }): string {
@@ -105,11 +119,13 @@ export async function updateRunOutcome(
 }
 
 /** The live run outcomes of one synced repository identity, with their record ids. */
-export async function readRunOutcomes(store: LocalFirstStore, repository: string): Promise<Array<{ id: string; value: RunOutcomeRecordValue }>> {
+export async function readRunOutcomes(store: LocalFirstStore, repository: string, scope?: RunOutcomeScope): Promise<Array<{ id: string; value: RunOutcomeRecordValue }>> {
   const out: Array<{ id: string; value: RunOutcomeRecordValue }> = [];
   await store.read(async (tx) => {
     await scanByIndex<RunOutcomeRecordValue>(tx, RUN_OUTCOMES_BY_REPOSITORY, repository, (row) => {
-      if (!row.deletedAt && isRunOutcomeRecordValue(row.payload)) out.push({ id: row.id, value: structuredClone(row.payload) });
+      if (!row.deletedAt && isRunOutcomeRecordValue(row.payload) && (!scope || isRunOutcomeInScope(row, scope))) {
+        out.push({ id: row.id, value: structuredClone(row.payload) });
+      }
     });
   });
   return out.sort((a, b) => a.value.features.finalizedAt.localeCompare(b.value.features.finalizedAt) || a.id.localeCompare(b.id));

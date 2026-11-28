@@ -393,11 +393,13 @@ import {
   stopIntent,
   stoppedBeforeStartRow,
   stoppedTurnMetadata,
+  stripLeadingDotSlash,
   studioToolsIn,
   summarizeRouteRuns,
   syncIdText,
   ticketStatusMove,
   ticketToolVocabulary,
+  toPosixPath,
   toolActivity,
   toolCallArgBytes,
   toolCallPaths,
@@ -418,7 +420,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-4TMEMO3W.mjs";
+} from "./chunk-GNGCSCST.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -4384,6 +4386,7 @@ function createRunUsageLedger(options) {
 function withRunUsage(stream, ledger, context, onError = () => void 0) {
   return async (opts, handlers) => {
     const result = await stream(opts, handlers);
+    const runId = opts.metadata?.runId ?? opts.metadata?.guestTurnId;
     void ledger.record({
       chatId: context.chatId,
       runKey: context.runKey,
@@ -4395,7 +4398,7 @@ function withRunUsage(stream, ledger, context, onError = () => void 0) {
       ...opts.metadata?.pipelineRoute ? { pipelineRoute: opts.metadata.pipelineRoute } : {},
       ...opts.metadata?.routeScore !== void 0 ? { routeScore: opts.metadata.routeScore } : {},
       ...opts.metadata?.gateRoute ? { gateRoute: opts.metadata.gateRoute } : {},
-      ...opts.metadata?.guestTurnId ? { runId: opts.metadata.guestTurnId } : {}
+      ...runId ? { runId } : {}
     }).catch(onError);
     return result;
   };
@@ -13019,6 +13022,7 @@ async function prepareBrainRun(chatId, c, req, runKey, reportRunRow) {
     });
   }
   const metadata = {
+    ...req.runId ? { runId: req.runId } : {},
     ...serverChatId != null ? { chatId: serverChatId } : {},
     ...req.clientChatId ? { clientChatId: req.clientChatId } : {},
     guestTurnId: req.runId ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -13030,7 +13034,7 @@ async function prepareBrainRun(chatId, c, req, runKey, reportRunRow) {
   const preflightStarted = Date.now();
   const remaining = budget(PREFLIGHT_PROBE_MS);
   const memoryReplay = memoryReplayable(latestUserText(convo), { followUp: isFollowUpTurn(convo) });
-  const gatePending = answerDeterministically(chatId, c, req, metadata.guestTurnId, runKey);
+  const gatePending = answerDeterministically(chatId, c, req, req.runId ?? metadata.guestTurnId, runKey);
   const memoryAnswer = gatePending.then((gate2) => gate2.answered || remaining() <= 1 ? null : lookupMemoryAnswer(c, req, allTools, memoryReplay, remaining()));
   const hostAndRecall = gatherHostRunContext(c, req, !!evermind?.recall).then(async (host2) => ({
     host: host2,
@@ -14021,7 +14025,7 @@ async function shipGatePreflight(run, name, args) {
 }
 var COMPLETION_GATE_BUDGET_MS = 2e4;
 function wroteThisRun(absPath, touched) {
-  const norm = (p) => p.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+  const norm = (p) => stripLeadingDotSlash(toPosixPath(p)).toLowerCase();
   const target2 = norm(absPath);
   return touched.some((t) => {
     const p = norm(t);
@@ -14079,7 +14083,7 @@ function anyFailingEvidence(run) {
   const failing = new Set(run.evidence.snapshot().flatMap((e) => e.checks.some((c) => c.outcome === "fail") ? [e.path] : []));
   if (!failing.size) return false;
   return (run.c.touchedFiles ?? []).some((f) => {
-    const rel = f.replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+    const rel = stripLeadingDotSlash(toPosixPath(f)).toLowerCase();
     for (const p of failing) if (p === rel || p.endsWith(`/${rel}`)) return true;
     return false;
   });
@@ -14631,7 +14635,7 @@ function isTestRunCall(label, args) {
   return /vitest|jest|mocha|\.test\.|\.spec\.|\btest\b|\btests\b/i.test(text2) && !/tsc|typecheck|type-check/i.test(text2);
 }
 function baseOf(path) {
-  const base = path.replace(/\\/g, "/").split("/").pop() ?? path;
+  const base = toPosixPath(path).split("/").pop() ?? path;
   const dot = base.lastIndexOf(".");
   return dot > 0 ? base.slice(0, dot) : base;
 }
@@ -15031,6 +15035,15 @@ function toRunMessage(row) {
 // src/run/brainFold.ts
 function brainCompaction(run) {
   const { c, systemPrompt, req } = run;
+  const stream = req.runId ? (options) => req.stream({
+    ...options,
+    metadata: {
+      ...options.metadata,
+      runId: req.runId,
+      guestTurnId: run.metadata.guestTurnId,
+      guestTurnInput: run.metadata.guestTurnInput
+    }
+  }) : req.stream;
   let saved = 0;
   return {
     savedTokens: () => saved,
@@ -15038,7 +15051,7 @@ function brainCompaction(run) {
       state: c,
       systemPrompt,
       signal: c.abort?.signal,
-      summarize: (messages, signal) => summarizeTranscript4(streamSummaryCompletion(req.stream, run.policy.model, req.onDeviceTasks), messages, signal),
+      summarize: (messages, signal) => summarizeTranscript4(streamSummaryCompletion(stream, run.policy.model, req.onDeviceTasks), messages, signal),
       // The state above is Brain-owned. Memory preserves its native rows and creates only plain text summary rows.
       toRunMessage: (row) => toRunMessage(row),
       recordFold: (fold) => recordFold(run, fold),
@@ -16177,7 +16190,7 @@ function brainRunTask(b) {
     ...req.work ? { assignedWork: req.work.assigned } : {},
     ...req.serverChatId != null ? { chatId: req.serverChatId } : {},
     ...req.projectId != null ? { projectId: req.projectId } : {},
-    dispatch: req.lineage ? { source: "subagent", parentRunId: String(req.lineage.ownerKey) } : { source: "chat" }
+    dispatch: req.lineage ? { source: "subagent", parentRunId: req.lineage.ownerRunId ?? String(req.lineage.ownerKey) } : { source: "chat" }
   };
 }
 function brainRunPolicy(b) {
@@ -16359,7 +16372,11 @@ async function startRun(runKey, request, claim) {
     handTurnToLiveRun(runKey, request);
     return "joined";
   }
-  const lineage = request.lineage;
+  let lineage = request.lineage;
+  if (lineage && request.runId && !lineage.ownerRunId) {
+    const ownerRunId = cells.get(lineage.ownerKey)?.runId;
+    if (ownerRunId) lineage = { ...lineage, ownerRunId };
+  }
   const chatId = savedChatOf(runKey, lineage);
   const steps = batchStepPersistence(request.persistence, stepDurabilityFor(chatId, runKey));
   const runPersistence = lineage ? lineagePersistence(steps.persistence, lineage, (msg) => appendRunMessage(chatId, msg)) : steps.persistence;
@@ -16367,11 +16384,11 @@ async function startRun(runKey, request, claim) {
   const holdRunRow = (row) => {
     agentRow = row;
   };
-  const req = { ...request, persistence: runPersistence };
-  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);
+  const req = { ...request, lineage, persistence: runPersistence };
   beginRun(c, chatId, request.runId);
+  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);
   const { runId: _runId, userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request;
-  c.lastRequest = rerun;
+  c.lastRequest = lineage ? { ...rerun, lineage } : rerun;
   const opening = personMarkedRunTurns(req);
   if (opening.seed && c.transcript.length === 0) {
     c.transcript = opening.seed;
@@ -16386,7 +16403,7 @@ async function startRun(runKey, request, claim) {
     const prepared = await measureWorkflow(brainEventSink(c), { runId: c.runId, entryPoint: req.entryPoint, step: 0 }, "surface", () => prepareBrainRun(chatId, c, req, runKey, holdRunRow), void 0, c.abort?.signal);
     if (prepared) {
       evidence = prepared.evidence;
-      noteRunId(c, prepared.metadata.guestTurnId);
+      noteRunId(c, req.runId ?? prepared.metadata.guestTurnId);
       await runPrepared(prepared);
     }
   } catch (e) {
@@ -17587,7 +17604,7 @@ ${extraSystem}` : resolvedSystemPrompt;
         }
       }
       if (cancelledLaunchRef.current.delete(id) || draftSend?.cancelled) {
-        const row = await stopBeforeStart(id, id, persistence);
+        const row = await stopBeforeStart(id, id, persistence, void 0, extra?.runId ?? request.runId);
         if (row) updateMessages(id, (prev) => [...prev, row]);
         return;
       }

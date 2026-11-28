@@ -203,9 +203,14 @@ export async function createPanelServices(): Promise<PanelServices> {
     const chat = await records.getChat(chatId);
     const scope = session.scope();
     const projectId = chat?.scope && chat.scope !== scope ? null : await settings.taskProjectId();
-    const task: LocalTask = { id: crypto.randomUUID(), chatId, title, description, createdAt: new Date().toISOString(), state: 'queued', projectId };
+    const accountId = session.userId();
+    const task: LocalTask = {
+      id: crypto.randomUUID(), chatId, title, description, createdAt: new Date().toISOString(),
+      state: 'queued', projectId, replay: 'batch-v1',
+      ...(accountId ? { accountId } : {}),
+    };
     await records.putTask(task);
-    sink.enqueue(chatId, [{ kind: 'task', taskId: task.id }]);
+    sink.enqueue(chatId, [{ kind: 'task', taskId: task.id, projectId }]);
     return task;
   };
 

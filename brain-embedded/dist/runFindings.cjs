@@ -832,7 +832,9 @@ var PLATFORM_ROUTE_RULES = Object.freeze([
   { path: "/search", match: "suffix", capability: "connected-feature", note: "a search \u2014 a read" },
   { path: "/api/dashboards/query", capability: "connected-feature", note: "a dashboard query \u2014 a read" },
   { path: "/api/data-sources/*/query", capability: "connected-feature", note: "a data-source query \u2014 a read" },
-  { path: "/api/vscode/connect", capability: "connected-feature", note: "the editor presence beat" }
+  { path: "/api/vscode/connect", capability: "connected-feature", content: true, note: "editor presence includes machine identity" },
+  { path: "/api/vscode/tasks", capability: "connected-feature", content: true, note: "the editor assignment list" },
+  { path: "/api/runtime/attention", capability: "connected-feature", content: true, note: "workspace execution and input requests" }
 ]);
 
 // ../packages/local-first/src/policy.ts
@@ -846,9 +848,6 @@ var LOCAL_FIRST_POLICY = Object.freeze({
   externalMcp: false,
   gitRemotes: false
 });
-
-// ../packages/local-first/src/inferenceMode.ts
-var INFERENCE_MODES = Object.freeze(["hybrid", "local-only", "specific"]);
 
 // ../packages/local-first/src/records.ts
 var CANVAS_ENTITY_TYPES = [
@@ -876,6 +875,52 @@ function hashPayload(payload) {
 // ../packages/local-first/src/recordPayloadMarker.ts
 var NULL_PAYLOAD_HASH = hashPayload(null);
 
+// ../packages/local-first/src/creationDestination.ts
+var LOCAL_CREATE_PATHS = Object.freeze([
+  Object.freeze({
+    id: "localWork.createProject",
+    module: "localWork.ts",
+    entry: "createLocalWork(store).createProject",
+    writes: Object.freeze(["project"])
+  }),
+  Object.freeze({
+    id: "localWork.createTicket",
+    module: "localWork.ts",
+    entry: "createLocalWork(store).createTicket",
+    writes: Object.freeze(["ticket"])
+  }),
+  Object.freeze({
+    id: "transactionalRecord.commit",
+    module: "transactionalRecord.ts",
+    entry: "createTransactionalRecordStore(options).commit",
+    writes: Object.freeze(["project", "ticket", "chat", "audit-run", "execution"])
+  }),
+  Object.freeze({
+    id: "hostChatRecord.ensureChat",
+    module: "hostChatRecord.ts",
+    entry: "createHostChatLog(store).appendTurn/appendRun/appendStep/appendApproval",
+    writes: Object.freeze(["chat"])
+  }),
+  Object.freeze({
+    id: "hostChatRecord.appendRun",
+    module: "hostChatRecord.ts",
+    entry: "createHostChatLog(store).appendRun",
+    writes: Object.freeze(["execution"])
+  }),
+  Object.freeze({
+    id: "localAudit.createLocalAuditFinding",
+    module: "localAudit.ts",
+    entry: "createLocalAuditFinding(store, input)",
+    writes: Object.freeze(["audit-finding"])
+  }),
+  Object.freeze({
+    id: "factProvenance.remember",
+    module: "factProvenance.ts",
+    entry: "createFactStore(store).remember",
+    writes: Object.freeze(["memory-fact"])
+  })
+]);
+
 // ../packages/local-first/src/dependencyGraph.ts
 var KNOWN_TYPES = /* @__PURE__ */ new Set([
   "project",
@@ -897,8 +942,15 @@ var KNOWN_TYPES = /* @__PURE__ */ new Set([
   "run-outcome",
   "chat-ticket-link",
   "run-delta",
+  "project-memory-fact",
   ...CANVAS_ENTITY_TYPES
 ]);
+
+// ../packages/local-first/src/tombstone.ts
+var RESNAPSHOT = Object.freeze({ action: "resnapshot" });
+
+// ../packages/local-first/src/inferenceMode.ts
+var INFERENCE_MODES = Object.freeze(["hybrid", "local-only", "specific"]);
 
 // ../packages/local-first/src/domainToolClass.ts
 var LOCAL_DOMAIN_TOOL_NAMES = Object.freeze([
@@ -959,61 +1011,12 @@ var DEFAULT_COMPACTION_FRAME = Object.freeze({
 });
 var encoder = new TextEncoder();
 
-// ../packages/local-first/src/creationDestination.ts
-var LOCAL_CREATE_PATHS = Object.freeze([
-  Object.freeze({
-    id: "localWork.createProject",
-    module: "localWork.ts",
-    entry: "createLocalWork(store).createProject",
-    writes: Object.freeze(["project"])
-  }),
-  Object.freeze({
-    id: "localWork.createTicket",
-    module: "localWork.ts",
-    entry: "createLocalWork(store).createTicket",
-    writes: Object.freeze(["ticket"])
-  }),
-  Object.freeze({
-    id: "transactionalRecord.commit",
-    module: "transactionalRecord.ts",
-    entry: "createTransactionalRecordStore(options).commit",
-    writes: Object.freeze(["project", "ticket", "chat", "audit-run", "execution"])
-  }),
-  Object.freeze({
-    id: "hostChatRecord.ensureChat",
-    module: "hostChatRecord.ts",
-    entry: "createHostChatLog(store).appendTurn/appendRun/appendStep/appendApproval",
-    writes: Object.freeze(["chat"])
-  }),
-  Object.freeze({
-    id: "hostChatRecord.appendRun",
-    module: "hostChatRecord.ts",
-    entry: "createHostChatLog(store).appendRun",
-    writes: Object.freeze(["execution"])
-  }),
-  Object.freeze({
-    id: "localAudit.createLocalAuditFinding",
-    module: "localAudit.ts",
-    entry: "createLocalAuditFinding(store, input)",
-    writes: Object.freeze(["audit-finding"])
-  }),
-  Object.freeze({
-    id: "factProvenance.remember",
-    module: "factProvenance.ts",
-    entry: "createFactStore(store).remember",
-    writes: Object.freeze(["memory-fact"])
-  })
-]);
-
 // ../packages/local-first/src/holdLimits.ts
 var SYNC_EVENT_RETENTION_DAYS = 90;
 var DAY_MS = 24 * 60 * 60 * 1e3;
 var HOLD_MAX_AGE_MS = 7 * DAY_MS;
 var DEPENDENCY_PENDING_MAX_AGE_MS = SYNC_EVENT_RETENTION_DAYS * DAY_MS;
 var HOLD_BACKOFF_CAP_MS = 60 * 60 * 1e3;
-
-// ../packages/local-first/src/tombstone.ts
-var RESNAPSHOT = Object.freeze({ action: "resnapshot" });
 
 // ../packages/local-first/src/syncLease.ts
 var DEFAULT_COORDINATOR_WORK_TIMEOUT_MS = 5 * 6e4;
@@ -1102,6 +1105,52 @@ function requiredDelegationRole(raw) {
   const role = typeof raw === "string" ? raw.trim().toLowerCase() : raw;
   return isModelRole(role) ? role : null;
 }
+
+// ../packages/code/src/walk/glob.ts
+function toPosixPath(p) {
+  return p.split("\\").join("/");
+}
+function stripLeadingDotSlash(p) {
+  return p.replace(/^(?:\.\/+)+/, "");
+}
+function normalizeRelPath(value) {
+  return stripLeadingDotSlash(toPosixPath(value.trim()));
+}
+function normalizeScopeDir(raw) {
+  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
+}
+function emptyGlobListingNote(glob, scopeDir, truncated) {
+  const scope = normalizeScopeDir(scopeDir);
+  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
+  if (truncated) {
+    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
+  }
+  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
+}
+
+// ../packages/code/src/walk/skipDirs.ts
+var VCS_DIRS = [".git", ".hg", ".svn"];
+var DEPENDENCY_DIRS = ["node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"];
+var DEPENDENCY_AND_VCS_DIRS = /* @__PURE__ */ new Set([...VCS_DIRS, ...DEPENDENCY_DIRS]);
+var OUTPUT_DIRS = /* @__PURE__ */ new Set([
+  ...DEPENDENCY_AND_VCS_DIRS,
+  ".next",
+  ".nuxt",
+  ".svelte-kit",
+  ".wrangler",
+  ".output",
+  ".gradle",
+  "dist",
+  "build",
+  "out",
+  ".cache",
+  ".turbo",
+  ".vercel",
+  "coverage",
+  ".vscode-test"
+]);
+var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
+var VCS_METADATA_NAMES = new Set(VCS_DIRS);
 
 // ../packages/agent-tools/src/writeScope.ts
 function norm(path) {
@@ -1336,46 +1385,6 @@ var ToolRegistry = class {
     return def.execute(args, ctx);
   }
 };
-
-// ../packages/code/src/walk/glob.ts
-function toPosixPath(p) {
-  return p.split("\\").join("/");
-}
-function normalizeScopeDir(raw) {
-  return toPosixPath(raw ?? "").trim().replace(/^\.\/+/, "").replace(/^\/+|\/+$/g, "");
-}
-function emptyGlobListingNote(glob, scopeDir, truncated) {
-  const scope = normalizeScopeDir(scopeDir);
-  const base = `No file matches glob "${glob}"${scope ? ` under "${scope}"` : ""}.`;
-  if (truncated) {
-    return `${base} This is NOT proof the file does not exist: the search was cut off before the tree was fully scanned, so this only means "not among the paths scanned so far". Narrow \`path\` to a smaller folder and re-run, or use \`search_code\`/\`find_symbol\` for a specific name, before concluding anything is missing.`;
-  }
-  return `${base} Try a broader pattern (e.g. "*${glob.replace(/[*?/]/g, "")}*"), or list_files without a glob to see the tree. 0 matches means no such file exists in the paths scanned \u2014 do not claim one is missing without trying a broader glob first.`;
-}
-
-// ../packages/code/src/walk/skipDirs.ts
-var VCS_DIRS = [".git", ".hg", ".svn"];
-var DEPENDENCY_DIRS = ["node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"];
-var DEPENDENCY_AND_VCS_DIRS = /* @__PURE__ */ new Set([...VCS_DIRS, ...DEPENDENCY_DIRS]);
-var OUTPUT_DIRS = /* @__PURE__ */ new Set([
-  ...DEPENDENCY_AND_VCS_DIRS,
-  ".next",
-  ".nuxt",
-  ".svelte-kit",
-  ".wrangler",
-  ".output",
-  ".gradle",
-  "dist",
-  "build",
-  "out",
-  ".cache",
-  ".turbo",
-  ".vercel",
-  "coverage",
-  ".vscode-test"
-]);
-var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
-var VCS_METADATA_NAMES = new Set(VCS_DIRS);
 
 // ../packages/agent-tools/src/tool-side-effect.ts
 var TOOL_SIDE_EFFECT = {
@@ -2264,7 +2273,7 @@ function shellQuote(v) {
   return `'${v.replace(/'/g, `'\\''`)}'`;
 }
 function safeRepoArg(repo) {
-  const arg = safeGitArg(typeof repo === "string" ? repo.replace(/\\/g, "/") : repo);
+  const arg = safeGitArg(typeof repo === "string" ? toPosixPath(repo) : repo);
   return arg && !arg.split("/").includes("..") && !arg.startsWith("/") ? arg : null;
 }
 function invalidRepoResult(action, repo) {
@@ -2932,7 +2941,7 @@ function removeFoundWorktreeShell() {
 var UNSAFE = /["$`%!\n\r]/;
 function gitDirArg(dir) {
   if (dir === void 0) return "";
-  const normal = dir.replace(/\\/g, "/");
+  const normal = toPosixPath(dir);
   if (normal.startsWith("~") || UNSAFE.test(normal)) return null;
   return `-C "${normal}" `;
 }
@@ -3710,7 +3719,7 @@ var PROSE_BY_EXT = {
 };
 var PROSE_EXTENSIONS = Object.keys(PROSE_BY_EXT).map((e) => `.${e}`);
 function proseKindOf(path) {
-  const base = path.replace(/\\/g, "/").split("/").pop() ?? "";
+  const base = toPosixPath(path).split("/").pop() ?? "";
   const dot = base.lastIndexOf(".");
   const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
   return PROSE_BY_EXT[ext] ?? "code";
@@ -5195,7 +5204,7 @@ var SUBAGENT_CONTROL_TOOL_NAMES = { wait: "wait_agents", message: "message_agent
 var MAX_WAIT_SECONDS = 600;
 var DEFAULT_WAIT_SECONDS = 300;
 var handlesOf = (v) => Array.isArray(v) ? v.filter((h) => typeof h === "string" && h.trim() !== "").map((h) => h.trim()) : [];
-var live = (ctx) => ctx.caps.orchestration?.live ?? null;
+var live2 = (ctx) => ctx.caps.orchestration?.live ?? null;
 var unavailable = () => ({ data: { ok: false, error: "this surface runs no background sub-agents" } });
 var waitAgentsTool = defineTool({
   name: SUBAGENT_CONTROL_TOOL_NAMES.wait,
@@ -5209,7 +5218,7 @@ var waitAgentsTool = defineTool({
   },
   requires: ["orchestrate.live"],
   async execute(args, ctx) {
-    const controls = live(ctx);
+    const controls = live2(ctx);
     if (!controls) return unavailable();
     const seconds = Math.min(MAX_WAIT_SECONDS, Math.max(1, Number(args.timeout_seconds) || DEFAULT_WAIT_SECONDS));
     const { reports, running, note } = await controls.wait(handlesOf(args.agents), seconds * 1e3, ctx.signal);
@@ -5239,7 +5248,7 @@ var messageAgentTool = defineTool({
   },
   requires: ["orchestrate.live"],
   async execute(args, ctx) {
-    const controls = live(ctx);
+    const controls = live2(ctx);
     if (!controls) return unavailable();
     const handle = typeof args.agent === "string" ? args.agent.trim() : "";
     const text = typeof args.message === "string" ? args.message.trim() : "";
@@ -5259,7 +5268,7 @@ var stopAgentTool = defineTool({
   },
   requires: ["orchestrate.live"],
   async execute(args, ctx) {
-    const controls = live(ctx);
+    const controls = live2(ctx);
     if (!controls) return unavailable();
     const named = handlesOf(args.agents);
     const stopped = await controls.stop(named.length ? named : "all");
@@ -8847,6 +8856,23 @@ function isCostLeverOn(env, id, tenantId) {
 // ../packages/agent-run/src/policy/compaction/pack.ts
 var import_handoff3 = require("@seanhogg/builderforce-memory/handoff");
 
+// ../packages/agent-run/src/policy/compaction/summary.ts
+var import_working8 = require("@seanhogg/builderforce-memory/working");
+var COMPACTION_SUMMARY_SYSTEM = "You compress an in-progress coding agent transcript into a concise memory. Preserve, as terse bullet points: files read/edited and the key facts learned from them, decisions made, commands/checks run and their outcomes, and anything still TODO. Drop chatter and raw file dumps. Output ONLY the memory, no preamble.";
+function summaryRequest(system, source, maxTokens) {
+  return {
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: source }
+    ],
+    maxTokens
+  };
+}
+function compactionSummaryRequest(conversationText) {
+  const { messages, maxTokens } = summaryRequest(COMPACTION_SUMMARY_SYSTEM, conversationText, 700);
+  return { messages, max_tokens: maxTokens };
+}
+
 // ../packages/agent-run/src/policy/compaction/compact.ts
 var C9_TIER_LEVER = "c9_price_tier_budget";
 function taskRowIndex(rows) {
@@ -8921,7 +8947,7 @@ function maskOldObservations(messages, turns = OBSERVATION_MASK_TURNS) {
   });
   return masked > 0 ? { messages: out, masked } : { messages, masked: 0 };
 }
-function renderForSummary(middle) {
+function renderForSummary2(middle) {
   const PER_MSG = 1500;
   const TOTAL = 3e4;
   const parts = [];
@@ -8969,7 +8995,7 @@ async function compactMessages(messages, opts = CLOUD_COMPACT_DEFAULTS, summariz
     estimateTokens,
     ...summarize ? {
       summarize: async (dropped) => {
-        const summary = await summarize(renderForSummary(dropped), { tenantId: opts.tenantId }).catch(() => null);
+        const summary = await summarize(renderForSummary2(dropped), { tenantId: opts.tenantId }).catch(() => null);
         return summary && summary.trim() ? `[Compressed memory of ${dropped.length} earlier step(s) \u2014 the task and recent steps are retained verbatim]
 ${summary.trim()}` : "";
       }
@@ -8990,16 +9016,6 @@ ${summary.trim()}` : "";
     afterTokens: messagesTokens(out) + toolsTokens,
     droppedMessages: pack.dropped,
     ...mask.masked > 0 ? { maskedObservations: mask.masked } : {}
-  };
-}
-var COMPACTION_SUMMARY_SYSTEM = "You compress an in-progress coding agent transcript into a concise memory. Preserve, as terse bullet points: files read/edited and the key facts learned from them, decisions made, commands/checks run and their outcomes, and anything still TODO. Drop chatter and raw file dumps. Output ONLY the memory, no preamble.";
-function compactionSummaryRequest(conversationText) {
-  return {
-    messages: [
-      { role: "system", content: COMPACTION_SUMMARY_SYSTEM },
-      { role: "user", content: conversationText }
-    ],
-    max_tokens: 700
   };
 }
 
@@ -9539,7 +9555,7 @@ var DOCUMENT_EXTENSIONS = /* @__PURE__ */ new Set([
   ".txt"
 ]);
 function isDocumentationPath(path) {
-  const normalized = path.trim().replace(/\\/g, "/").replace(/^\.\//, "").toLowerCase();
+  const normalized = normalizeRelPath(path).toLowerCase();
   if (!normalized) return false;
   if (normalized.startsWith("docs/") || normalized.startsWith("specs/")) return true;
   const file = normalized.slice(normalized.lastIndexOf("/") + 1);
@@ -11049,7 +11065,7 @@ function toolResultRecord(result) {
 }
 
 // src/modelReply.ts
-var import_working8 = require("@seanhogg/builderforce-memory/working");
+var import_working9 = require("@seanhogg/builderforce-memory/working");
 
 // src/types.ts
 var STEP_MESSAGE_ROLE = "tool";
@@ -11202,11 +11218,11 @@ function staffingSummaryInTrace(events) {
 }
 
 // src/brainVerdict.ts
-var import_working9 = require("@seanhogg/builderforce-memory/working");
-var CONTEXT_PROMPT_PEAK = Math.round(import_working9.HISTORY_TOKEN_BUDGET * 1.5);
+var import_working10 = require("@seanhogg/builderforce-memory/working");
+var CONTEXT_PROMPT_PEAK = Math.round(import_working10.HISTORY_TOKEN_BUDGET * 1.5);
 
 // src/brainDiagnosticsText.ts
-var import_working10 = require("@seanhogg/builderforce-memory/working");
+var import_working11 = require("@seanhogg/builderforce-memory/working");
 
 // src/runProgress.ts
 function isCacheAnswered(ev) {

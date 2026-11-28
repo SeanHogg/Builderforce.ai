@@ -13,6 +13,7 @@
 
 import { compareStr, type ExtractContext, type Extracted, type KnowledgeParser } from '@seanhogg/builderforce-memory/knowledge';
 import { CONTENT_HASH_FIELD, hashText, type SourceDocument } from '@seanhogg/builderforce-memory/ingest';
+import { redactSecrets } from '@builderforce/secret-redaction';
 import { CODE_BADGES, codeFileNode } from '../codeNodes.js';
 import { lineCountOf } from '../codeFileBadges.js';
 import { parseJsonc } from '../jsonc.js';
@@ -34,7 +35,7 @@ export function deployParser(): KnowledgeParser {
             const text = textOf(source);
             const kind = descriptorKindOf(source.id);
             if (!kind || !text.trim() || text.length > MAX_DESCRIPTOR_CHARS) return [];
-            return [{ text: redactDescriptorText(kind, source.id, text, parseJsonc), metadata: { language: kind } }];
+            return [{ text: redactSecrets(redactDescriptorText(kind, source.id, text, parseJsonc)), metadata: { language: kind } }];
         },
         extract(source: SourceDocument, _sections, ctx: ExtractContext): Extracted {
             const path = source.id;

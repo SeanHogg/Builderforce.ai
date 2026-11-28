@@ -21,14 +21,14 @@
 
 import { CONTENT_HASH_RULE, contentHash, mediaTypeOfPath, memoryHashCache, msToNs, type DirectorySource, type GitHints, type HashCache } from '@seanhogg/builderforce-memory/knowledge';
 import type { SourceDocument } from '@seanhogg/builderforce-memory/ingest';
-import { isSkippedDirName, isVcsMetadataName, skippedDirReason, WORKSPACE_SKIP_DIRS, type SkippedFolder, toPosixPath } from '@seanhogg/builderforce-code/walk';
+import { isSkippedDirName, isVcsMetadataName, skippedDirReason, WORKSPACE_SKIP_DIRS, type SkippedFolder, toPosixPath, toRepoKey } from '@seanhogg/builderforce-code/walk';
 import { slashPath } from './rootRelative.js';
 import { StatWalk } from './statWalk.js';
 import { withDocumentText } from './documents/withDocumentText.js';
 
 /** Root-relative, forward slashes, no leading `./` or `/`, no trailing slash. */
 export function normalizePath(path: string): string {
-    return toPosixPath(path).replace(/^\.?\/+/, '').replace(/\/+$/, '');
+    return toRepoKey(path);
 }
 
 /** Whether a root-relative path sits under a skipped directory (a trailing `/` names a directory). */

@@ -45,6 +45,8 @@ export const STEP_OUTBOX_DB = 'builderforce-outbox:rovr-steps';
 export const ERROR_OUTBOX_DB = 'builderforce-outbox:rovr-errors';
 /** IndexedDB: the local-first record — chats, messages, tasks, the action ledger. */
 export const LOCAL_DB = 'rovr';
+/** IndexedDB: canonical work records, the replay journal and platform receipts. */
+export const WORK_SYNC_DB = 'builderforce-work:rovr';
 
 /** The alarm that wakes the service worker to replay a backlog. */
 export const SYNC_ALARM = 'rovr-sync';

@@ -1551,16 +1551,16 @@ Goel–Okumoto NHPP `μ(t) = a(1 − e^(−bt))`, fitted by maximum likelihood w
 - Renders as, for example, "7 of the 10 most similar runs needed no follow-up; 2 were reverted", with links to those runs.
 - It needs at least 50 final-labelled runs in the repo, or in consenting tenants with the same language mix.
 
-**Remaining (verified 2026-11-17):**
-- `RD/predict/similarRuns.ts` and the `PredictedBlock.tsx:21,64` row exist, but no host produces a `similar-runs.outcomes` prediction (nothing in `VS/runDelta` or `frontend/src/components/runDelta`), and no `run_features` read-through feeds it.
-- D10.1 exploration slots / inverse propensity weighting are not wired to click data.
+The editor produces `similar-runs.outcomes` from its local frozen run-outcome records. It uses distinct prior runs in the same scope and labels known at the target run's finish. Results below the 50-run minimum stay off the card. The prediction, neighbor IDs, and cohort digests are stored on the device.
+
+The server `run_features` read-through, links to the similar runs, and D10.1 exploration and inverse propensity weighting remain open.
 
 ### §D11 Presentation
 
 The card gains a **Predicted** block under the verdict rows: risk; the outcome of similar runs; "≈ N undetected" per dimension; the count of unusual lines; an anomaly flag.
 
 **Remaining (verified 2026-11-17):**
-- The block is built (`packages/knowledge-graph-view/src/delta/PredictedBlock.tsx`) but only naturalness predictions reach it; risk (D5), similar runs (D10.2), undetected (D8) and anomaly have no producer.
+- The editor's block renders naturalness and eligible local similar-run predictions. Risk (D5), undetected (D8), and anomaly still need producers.
 
 ### §D12 Model governance
 

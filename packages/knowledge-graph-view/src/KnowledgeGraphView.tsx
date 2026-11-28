@@ -40,6 +40,7 @@ import { CAMERAS } from './surface/cameras';
 import { SceneOverlay } from './surface/SceneOverlay';
 import { ScaleLine } from './surface/ScaleLine';
 import { useSyncStatus } from './surface/useSyncStatus';
+import { reviewAcceptance } from './surface/reviewAcceptance';
 import { useReviewsPanel } from './surface/run/useReviewsPanel';
 import { RetryUploadContext } from './surface/run/useRetryUpload';
 import { useZoomHost, ZoomProvider } from './surface/zoom';
@@ -143,6 +144,15 @@ function KnowledgeGraphSurface({
     const [showAll, setShowAll] = useState(false), [tracing, setTracing] = useState(false);
     const targets = useReviewTargets(source); // read ONCE: the empty state's launcher uses it
     const sync = useSyncStatus(source, kg.rootId, kg.graph, kg.sourcesTick); // read ONCE: the pill, the banner and the Sync drawer share it
+    const lastAcceptance = useRef('');
+    useEffect(() => {
+        if (kg.status !== 'ready' || kg.stale || !kg.graph) return;
+        const result = reviewAcceptance(kg.graph, sync.status);
+        const report = JSON.stringify({ rootId: kg.graph.scope.rootId, ...result });
+        if (lastAcceptance.current === report) return;
+        lastAcceptance.current = report;
+        renderTrace.record('review acceptance', report);
+    }, [kg.graph, kg.status, kg.stale, renderTrace, sync.status]);
     const zoom = useZoomHost();
 
     // ONE compare state (PRD 43 C5): Before/After, a restructure and a picked commit all drive it. A two-graph comparison draws ONE union graph for its whole run.

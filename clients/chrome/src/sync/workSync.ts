@@ -1,0 +1,132 @@
+import {
+  chatTicketLinkId,
+  createHttpSyncTransport,
+  createLocalWorkRepository,
+  createSyncCoordinator,
+  destinationKey,
+  journalWrite,
+  newLocalRecord,
+  parseSyncId,
+  type EntityDestination,
+  type LocalFirstStore,
+  type PlatformPolicy,
+  type SyncLease,
+  type TicketValue,
+} from '@builderforce/local-first';
+import { createAuthenticatedFetch, type ApiFetch } from '../api/apiClient';
+import type { Session } from '../auth/session';
+import type { LocalChat, LocalTask, RovrRecords } from '../store/records';
+
+interface WorkSyncDependencies {
+  records: RovrRecords;
+  store: LocalFirstStore;
+  lease: SyncLease;
+  deviceId(): Promise<string>;
+  session: Session;
+  policy: PlatformPolicy;
+  baseUrl: string;
+  fetch: ApiFetch;
+}
+
+async function stageChat(store: LocalFirstStore, chat: LocalChat, destination: EntityDestination, deviceId: string): Promise<void> {
+  await store.transact(async (tx) => {
+    const existing = await tx.get('chat', chat.syncKey);
+    if (existing) {
+      if (destinationKey(existing.destination) !== destinationKey(destination)) throw new Error('parked: chat belongs to another account');
+      return;
+    }
+    const record = newLocalRecord({
+      id: chat.syncKey,
+      entityType: 'chat',
+      payload: {
+        chat: {
+          title: chat.title,
+          mode: chat.mode ?? 'chat',
+          originalRequest: chat.originalRequest,
+          isArchived: chat.isArchived,
+        },
+        ...(chat.serverId ? { serverId: chat.serverId } : {}),
+      },
+      destination,
+      deviceId,
+      occurredAt: chat.createdAt,
+    });
+    await tx.put(record);
+    await journalWrite(tx, record, 'create', { key: `rovr-chat:${record.id}` });
+  });
+}
+
+/** Replay new work through the shared protocol inside the existing per-chat outbox lane. */
+export function createWorkSync(deps: WorkSyncDependencies) {
+  return async (task: LocalTask, projectId: number, expectedScope: string | undefined): Promise<void> => {
+    const { records, store, session, baseUrl } = deps;
+    const chat = await records.getChat(task.chatId);
+    if (!chat) throw Object.assign(new Error(`unknown local chat ${task.chatId}`), { status: 410 });
+    const scope = session.scope();
+    if (!scope || (expectedScope && scope !== expectedScope) || (chat.scope && chat.scope !== scope)) {
+      throw new Error('parked: chat belongs to another workspace');
+    }
+    // The session may learn the account id during credential exchange after restart.
+    if (!session.userId() && !await session.jwt()) throw new Error('parked: no platform session');
+    const tenantId = session.tenantId();
+    const accountId = session.userId();
+    const key = await session.key();
+    const checkIdentity = async () => {
+      if (!key || key !== await session.key() || session.scope() !== scope || session.userId() !== accountId) {
+        throw new Error('parked: platform account changed');
+      }
+    };
+    if (tenantId === null || !accountId || (task.accountId && task.accountId !== accountId)) {
+      throw new Error('parked: task belongs to another account');
+    }
+    await checkIdentity();
+    const destination: EntityDestination = { kind: 'bound', platformInstance: baseUrl, tenantId: String(tenantId), accountId };
+    const deviceId = await deps.deviceId();
+    await stageChat(store, chat, destination, deviceId);
+    const existing = await store.read((tx) => tx.get<TicketValue>('ticket', task.id));
+    if (existing) {
+      if (destinationKey(existing.destination) !== destinationKey(destination) || existing.payload.projectId !== String(projectId)) {
+        throw new Error('parked: task replay already belongs to another destination');
+      }
+    } else {
+      await createLocalWorkRepository({ store, deviceId, destination }).createTicket({
+        id: task.id,
+        chatClientId: chat.syncKey,
+        projectId: String(projectId),
+        title: task.title,
+        description: task.description,
+        occurredAt: task.createdAt,
+      });
+    }
+    const send = createAuthenticatedFetch({
+      baseUrl, session,
+      fetch: async (url, init) => {
+        await checkIdentity();
+        return deps.fetch(url, init);
+      },
+    });
+    const transport = createHttpSyncTransport({
+      baseUrl,
+      fetch: (url, init) => send(url.slice(baseUrl.length), { ...init, asScope: scope }),
+    });
+    await createSyncCoordinator({ store, transport, policy: deps.policy, deviceId, lease: deps.lease })
+      .synchronize(destination, { pull: false });
+
+    const ids = await store.read(async (tx) => {
+      const chatMapping = await tx.mapping('chat', chat.syncKey, destination);
+      const taskMapping = await tx.mapping('ticket', task.id, destination);
+      const link = await tx.mapping('chat-ticket-link', chatTicketLinkId(chat.syncKey, task.id), destination);
+      return { chat: parseSyncId(chatMapping?.syncId), task: parseSyncId(taskMapping?.syncId), link: parseSyncId(link?.syncId) };
+    });
+    if (ids.chat && chat.serverId !== Number(ids.chat)) {
+      await records.updateChat(chat.id, { serverId: Number(ids.chat) });
+      if (chat.memoryEnabled === false) {
+        await send(`/api/brain/chats/${ids.chat}`, {
+          method: 'PATCH', json: { memoryEnabled: false }, asScope: scope,
+        }).catch(() => undefined);
+      }
+    }
+    if (!ids.chat || !ids.task || !ids.link) throw new Error('Rovr work sync is awaiting chat, task and link receipts');
+    await records.putTask({ ...task, projectId, serverTaskId: Number(ids.task), state: 'synced' });
+  };
+}

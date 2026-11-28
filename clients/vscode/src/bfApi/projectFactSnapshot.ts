@@ -27,6 +27,8 @@ export interface ProjectFactChange {
 interface FactSnapshot {
   cached: ProjectFact[];
   pending: ProjectFactChange[];
+  /** Project destination confirmed by a successful authenticated fact read. */
+  destination?: EntityDestination;
 }
 
 export interface FactSnapshotScope {
@@ -44,8 +46,9 @@ export async function readProjectFactSnapshot(scope: FactSnapshotScope | undefin
 /** Merge the journal's scoped projection into offline reads without another durable copy. */
 export async function readOfflineProjectFacts(scope: FactSnapshotScope | undefined): Promise<FactSnapshot> {
   const snapshot = await readProjectFactSnapshot(scope);
-  if (!scope?.destination || !scope.store.syncedFacts) return snapshot;
-  const projected = await scope.store.syncedFacts(scope.destination).catch(() => []);
+  const destination = scope?.destination ?? snapshot.destination;
+  if (!destination || !scope?.store.syncedFacts) return snapshot;
+  const projected = await scope.store.syncedFacts(destination).catch(() => []);
   const cached = new Map(snapshot.cached.map((fact) => [fact.key, fact]));
   for (const { key, content } of projected) {
     cached.delete(key);
@@ -55,9 +58,10 @@ export async function readOfflineProjectFacts(scope: FactSnapshotScope | undefin
 }
 
 export async function cacheProjectFacts(scope: FactSnapshotScope | undefined, facts: readonly ProjectFact[]): Promise<void> {
-  if (facts.length === 0) return;
+  if (facts.length === 0 && !scope?.destination) return;
   await scope?.store.update<FactSnapshot>(scope.key, NAME, (previous = empty()) => ({
     ...previous,
+    ...(scope.destination ? { destination: scope.destination } : {}),
     cached: [...new Map([...previous.cached, ...facts].map((fact) => [fact.key, fact])).values()].slice(-MAX_CACHED_FACTS),
   })).catch(() => {});
 }
@@ -76,6 +80,7 @@ export async function stageProjectFact(scope: FactSnapshotScope, change: Project
 
 export async function settleProjectFact(scope: FactSnapshotScope | undefined, change: ProjectFactChange): Promise<void> {
   await scope?.store.update<FactSnapshot>(scope.key, NAME, (previous = empty()) => ({
+    ...previous,
     cached: [
       ...previous.cached.filter((row) => row.key !== change.key),
       ...(change.content === null ? [] : [{ key: change.key, content: change.content }]),

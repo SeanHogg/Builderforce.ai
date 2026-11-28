@@ -11,6 +11,8 @@
  * `src/auth/login.ts` and everything else beneath it, never `src/authz.ts`. Pure.
  */
 
+import { normalizeRelPathKey } from "@seanhogg/builderforce-code/walk";
+
 /** Workspace-relative, forward slashes, no leading `./` and no trailing slash. */
 export function normalizeScopePath(path: string): string {
   return normalizeRelPathKey(path);

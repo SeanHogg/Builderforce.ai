@@ -21,7 +21,7 @@ import { syncedRepositoryIdentity } from "../git/repoIdentity";
 import { changeSetRepoKey, changeSetRunId } from "../run/runChangeSets";
 import { droppedOverrides } from "./droppedOverrides";
 import { readRunHolds, withHold, type RunHoldState } from "./runHoldState";
-import type { RunPredictionValue } from "./runDeltaPredictions";
+import type { CardPredictionValue } from "./runDeltaPredictions";
 import type { RunDeltaScheduleValue } from "./dynamicSchedule";
 
 /** The synced value. */
@@ -86,11 +86,11 @@ export const RUN_DELTAS_BY_REPOSITORY = defineRecordIndex<RunDeltaRecordValue>(
   "run-delta", "vscode.runDelta.repository", (row) => (isDeltaValue(row.payload) ? row.payload.repository : undefined),
 );
 /** Every run-delta row of one run: synced, side record and prediction row (`runDeltaPredictions.ts`). */
-export const RUN_DELTAS_BY_RUN = defineRecordIndex<RunDeltaRecordValue | RunDeltaLocalValue | RunPredictionValue | RunDeltaScheduleValue>(
+export const RUN_DELTAS_BY_RUN = defineRecordIndex<RunDeltaRecordValue | RunDeltaLocalValue | CardPredictionValue | RunDeltaScheduleValue>(
   "run-delta", "vscode.runDelta.runId", (row) => row.payload?.runId,
 );
 /** Every run-delta row of one chat: synced, side record and prediction row. */
-export const RUN_DELTAS_BY_CHAT = defineRecordIndex<RunDeltaRecordValue | RunDeltaLocalValue | RunPredictionValue>(
+export const RUN_DELTAS_BY_CHAT = defineRecordIndex<RunDeltaRecordValue | RunDeltaLocalValue | CardPredictionValue>(
   "run-delta", "vscode.runDelta.chatId", (row) => row.payload?.chatId,
 );
 
@@ -246,7 +246,7 @@ export async function readRunDeltas(store: LocalFirstStore, query: { runId?: str
   const locals = new Map<string, RunDeltaLocalValue>();
   let holds = new Map<string, RunHoldState>();
   await store.read(async (tx) => {
-    const visit = (row: { id: string; occurredAt: string; deletedAt?: string; payload: RunDeltaRecordValue | RunDeltaLocalValue | RunPredictionValue }): void => {
+    const visit = (row: { id: string; occurredAt: string; deletedAt?: string; payload: RunDeltaRecordValue | RunDeltaLocalValue | CardPredictionValue }): void => {
       if (row.deletedAt) return;
       if (query.runId !== undefined && row.payload.runId !== query.runId) return;
       if (query.chatId !== undefined && row.payload.chatId !== query.chatId) return;

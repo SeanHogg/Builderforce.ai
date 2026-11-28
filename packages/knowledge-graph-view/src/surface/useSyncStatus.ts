@@ -109,5 +109,5 @@ export function useSyncStatus(source: KnowledgeGraphSource, rootId: string | nul
         document.addEventListener('visibilitychange', onVisible);
         return () => document.removeEventListener('visibilitychange', onVisible);
     }, []);
-    return { status, failed, refresh };
+    return seenRoot.current === rootId ? { status, failed, refresh } : { status: null, failed: false, refresh };
 }

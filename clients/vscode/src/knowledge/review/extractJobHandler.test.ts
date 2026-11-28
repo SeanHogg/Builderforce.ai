@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { CodeSymbol } from "@seanhogg/builderforce-code/parse";
-import { CODE_BADGES, indexedSymbolLookup, indexedSymbolSource, reviewPacks } from "@builderforce/agent-tools/knowledge";
+import { aliasesOf, CODE_BADGES, indexedSymbolLookup, indexedSymbolSource, moduleAliasesDigest, parseConfigText, reviewPacks } from "@builderforce/agent-tools/knowledge";
 import { DEFAULT_MAX_FILE_BYTES, ExtractFailed, extractJob, sha256Hex, type ExtractJob } from "@seanhogg/builderforce-memory/knowledge";
 import { handleExtractJob, type HostExtractJob } from "./extractJobHandler";
 import { withIndexSymbols } from "./extractPoolHost";
@@ -57,6 +57,17 @@ describe("one symbol rule for the pooled and the in-thread extraction", () => {
     const result = await handleExtractJob({ ...jobFor("notes.md", "# Title\n\nSome words.\n"), needSections: true });
     expect(result.extracted).toHaveLength(1);
     expect(result.sections?.length).toBeGreaterThan(0);
+  });
+
+  it("echoes the key of the aliases the worker used even when the caller expected another key", async () => {
+    const config = parseConfigText('{"compilerOptions":{"paths":{"@app/*":["./src/*"]}}}')!;
+    const aliases = aliasesOf(new Map([["tsconfig.json", config]]));
+    const key = moduleAliasesDigest(aliases);
+    expect(key).not.toBe("");
+    const job = jobFor("src/a.ts", 'import { b } from "@app/b";\nexport const a = b;', { extractorKey: "old-key" });
+    const result = await handleExtractJob({ ...job, aliases });
+    expect(result.extractorKey).toBe(key);
+    expect(result).toEqual(extractJob(job, reviewPacks({ modules: { aliases } }), key));
   });
 });
 
