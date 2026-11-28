@@ -337,3 +337,12 @@ export async function admissionOutcome(env: Env, db: Db, refusal: AdmissionRefus
     ...flag,
   };
 }
+
+export type CloudStartRefusal = {
+  reason: 'model_not_entitled' | 'agent_budget_exhausted' | 'ticket_branch_unavailable';
+  message: string;
+};
+
+export function cloudStartRefusalOf(result: unknown): CloudStartRefusal | undefined {
+  return (result as { refusal?: CloudStartRefusal } | null)?.refusal;
+}

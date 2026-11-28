@@ -216,7 +216,7 @@ export async function buildFileEntry(
   const content = await fs.readFile(absPath, "utf-8");
   const hash = hashText(content);
   return {
-    path: path.relative(workspaceDir, absPath).replace(/\\/g, "/"),
+    path: toPosixRel(workspaceDir, absPath),
     absPath,
     mtimeMs: stat.mtimeMs,
     size: stat.size,

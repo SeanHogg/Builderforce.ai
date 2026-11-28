@@ -289,7 +289,8 @@ agent-runtime's native `read` and `edit` (`native-file-tools.ts`) run on the sha
    - code-index's orchestrator moves to agent-tools `node-code-index`.
    - Rename the package to `@seanhogg/builderforce-code`, retarget every importer and tsconfig `paths`, and delete the `repo-map` package.
    - Then a review (Opus), a verify and a commit.
-   - **Layout as built:** `/parse` (symbols, symbolRelations, callShape, codeMask, testPaths, escapeRegex), `/parse/node` (tree-sitter), `/graph` (all of repo-map), `/edit` (edit, editBalance, exportRemoval, importRewrite), `/walk` (glob, skipDirs), `/scan` (text-scan), `/chunk`. `/scan` owns the read-side port (`ScanFs`, `ScanResult`, `FileErrorCode`) that agent-tools' `WorkspaceFs`, `RepoSearchResult` and `WorkspaceErrorCode` now alias. Two tests that need an agent-tools fixture (`text-scan.test.ts` uses `memoryWorkspaceFs`; `symbolRelations.test.ts` uses `codeParser`; `exportRemoval.test.ts` runs `node-export-remover`) stay in agent-tools and import `code` by package name.
+   - **Layout as built:** `/parse` (symbols, symbolRelations, callShape, codeMask, testPaths, escapeRegex), `/parse/node` (tree-sitter), `/graph` (all of repo-map), `/edit` (edit, editBalance, exportRemoval, importRewrite), `/walk` (glob, skipDirs), `/scan` (text-scan), `/chunk`. `/scan` owns the read-side port (`ScanFs`, `ScanResult`, `FileErrorCode`) that agent-tools' `WorkspaceFs`, `RepoSearchResult` and `WorkspaceErrorCode` now alias. Three tests stay in agent-tools because they use its fixtures: `text-scan.test.ts` uses `memoryWorkspaceFs`, `symbolRelations.test.ts` uses `codeParser`, and `exportRemoval.test.ts` runs `node-export-remover`.
+   - **Status:** CIX-G029 is recorded in [DONE.md](../../../DONE.md). The follow-up cleanup stays in the gap register.
 
 #### 2.5.8 Done-checks
 

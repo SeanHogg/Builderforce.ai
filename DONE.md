@@ -7,6 +7,12 @@
 - **MK-37-HANDOFF / AE-G045:** Added the MCP tool and its scoped route. The explicit command and Coordinator share the `ticket.handoff` audit writer. The local handoff and Coordinator suites passed.
 - **MK-49-LAYOUT:** The VS Code and WebContainers manifest suites passed 39 tests across both workspaces. Packaged launcher acceptance remains open.
 
+## ✅ RESOLVED 2026-11-28 — Shared code algorithms (CIX-G029)
+
+- Option D Step 5 landed in `4c46f86b6`. `@seanhogg/builderforce-code` owns parsing, repo maps, editing, file-walk policy, text scanning, and chunking. The tree-sitter loader is the Node-only `/parse/node` export.
+- Agent-tools owns the Node index orchestrator. The old repo-map and code-index packages are retired, and source consumers use the new exports.
+- The Worker safety guard checks imports across all Worker-safe code subpaths, including relative and dynamic imports of the Node parser. All 167 code-package tests passed. The 12 moved test files retain their original inputs and assertions.
+
 ## ✅ RESOLVED 2026-11-28 — The re-audit duplicates on the coding path (CIX-G018, G019, G020, G021, G022, G023, G028)
 
 - **G018: native read/write/edit now use the shared provider.** These are agent-runtime's `native-file-tools.ts` tools. They now run on `createRepoCapabilities`: over `nodeWorkspaceFs` on the host and over `sandboxWorkspaceFs` in the sandbox. `resolveToCwd` and the private fs/ops copies are deleted.
@@ -54,7 +60,7 @@
   - Search runs ripgrep and honours `.gitignore`. The fallback walk uses `gitIgnoredMatcher`.
   - Both search paths cap files at 2 MiB.
 - **G006:** repo-map's member indent and the field-symbol owner spans were fixed (`symbols.ts`, `ownerSpans.ts`), with a regression test.
-  - Folding repo-map into `packages/code` is step 5, tracked in the register.
+  - Step 5 folded repo-map into `packages/code` under CIX-G029.
 - **G009 / G015:** one ignore policy (`skipDirs.ts`) and one set of caps (`tool-output-policy/caps.ts`) for the provider.
   - Ignore lists and caps outside the provider are CIX-G021 / CIX-G022.
 - **G010:** the provider resolves every path through one `resolvePath`. Hand-written normalisers outside it are CIX-G024.

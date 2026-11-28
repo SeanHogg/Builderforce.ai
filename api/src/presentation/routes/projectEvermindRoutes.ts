@@ -83,7 +83,7 @@ import { parseOptionalBody, z, zJsonObject } from './requestBody';
 const PromptBody = z.object({ prompt: z.unknown().optional() });
 const RecallBody = z.object({ query: z.unknown().optional(), chatId: z.unknown().optional() });
 const LearnTextBody = z.object({ text: z.unknown().optional(), weight: z.unknown().optional(), prompt: z.unknown().optional() });
-const ExtractMemoriesBody = z.object({ entries: z.unknown().optional() });
+const ExtractMemoriesBody = z.object({ persistProjectFacts: z.boolean().optional(), entries: z.unknown().optional() });
 const SeedBody = z.object({ model: z.unknown().optional(), tokenizer: z.unknown().optional(), name: z.unknown().optional() });
 /** `/seed-from-model` and `/reseed`: a published Studio model slug + optional display name. */
 const SlugNameBody = z.object({ slug: z.unknown().optional(), name: z.unknown().optional() });
@@ -379,7 +379,7 @@ async function extractMemoriesCore(env: Env, db: Db, tenantId: number, projectId
   }
   if (entries.length === 0) return json({ error: 'no valid entries (each needs a key + non-empty text)' }, 400);
   if (entries.length > MEMORY_EXTRACT_MAX_ENTRIES) return json({ error: `too many entries (max ${MEMORY_EXTRACT_MAX_ENTRIES})` }, 400);
-  const out = await extractMemoriesToEvermind(env, db, tenantId, projectId, entries);
+  const out = await extractMemoriesToEvermind(env, db, tenantId, projectId, entries, { persistProjectFacts: body.persistProjectFacts });
   if (!out.ok) return json({ error: out.error }, out.status);
   return json(out.result);
 }

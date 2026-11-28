@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
 
 // Default required files — constants, extensible to config later
 const DEFAULT_REQUIRED_READS: Array<string | RegExp> = [
@@ -29,9 +30,8 @@ export function auditPostCompactionReads(
     } else {
       // RegExp — match against relative paths from workspace
       const found = readFilePaths.some((p) => {
-        const rel = path.relative(workspaceDir, path.resolve(workspaceDir, p));
-        // Normalize to forward slashes for cross-platform RegExp matching
-        const normalizedRel = rel.split(path.sep).join("/");
+        // Forward slashes for cross-platform RegExp matching
+        const normalizedRel = toPosixRel(workspaceDir, path.resolve(workspaceDir, p));
         return required.test(normalizedRel);
       });
       if (!found) {

@@ -6,6 +6,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isSkippedDirName } from "@seanhogg/builderforce-code/walk";
+import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
 import { SNAPSHOT_FILE_MAX_BYTES } from "@builderforce/tool-output-policy";
 
 /** Extensions that are never text-scanned (binary by nature). */

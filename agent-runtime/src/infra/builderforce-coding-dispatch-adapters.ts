@@ -12,8 +12,9 @@ import { builderforceAuthHeaders } from "./builderforce-http.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { lstat, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { isOutputDirName } from "@seanhogg/builderforce-code/walk";
+import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
 import { SNAPSHOT_FILE_MAX_BYTES } from "@builderforce/tool-output-policy";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
 import type {
@@ -264,7 +265,7 @@ export function makeCodingFs(): CodingDispatchFs {
           // workspace stores text, so a binary would round-trip corrupted.
           if (buf.includes(0)) continue;
           // Workspace paths are always forward-slashed, on every platform.
-          out.push({ path: relative(dir, full).split(sep).join("/"), content: buf.toString("utf8") });
+          out.push({ path: toPosixRel(dir, full), content: buf.toString("utf8") });
         }
       };
       await walk(dir);

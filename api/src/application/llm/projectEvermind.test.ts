@@ -22,6 +22,9 @@ import {
 } from './projectEvermind';
 import type { Env } from '../../env';
 
+const importFacts = vi.hoisted(() => vi.fn(async () => 1));
+vi.mock('../memory/importProjectMemoryFacts', () => ({ importProjectMemoryFacts: importFacts }));
+
 // The read-through L1 is module-global. setupFiles clears one module instance;
 // this file's graph can hold another, so clear the instance these tests use.
 beforeEach(() => __clearL1CacheForTests());
@@ -93,6 +96,26 @@ describe('extractMemoriesToEvermind', () => {
     const out = await extractMemoriesToEvermind(env, db, 7, 42, entries);
     expect(out.ok).toBe(false);
     if (!out.ok) expect(out.status).toBe(400);
+  });
+
+  it('stores only accepted entries as facts in the selected project on explicit import', async () => {
+    const db = makeDb({ name: 'PM', version: 1, mode: 'connected', contributions: 0 });
+    const scopedEnv = {
+      PROJECT_EVERMIND: {
+        idFromName: (name: string) => name,
+        get: () => ({
+          fetch: async (url: string) => Response.json(url.endsWith('/flush')
+            ? { merged: 1, version: 2 }
+            : { queued: true }),
+        }),
+      },
+    } as unknown as Env;
+    importFacts.mockClear();
+    const result = await extractMemoriesToEvermind(scopedEnv, db, 7, 42, entries, { persistProjectFacts: true });
+
+    expect(result).toMatchObject({ ok: true, result: { absorbed: ['b'], factsWritten: 1, version: 2 } });
+    expect(importFacts).toHaveBeenCalledOnce();
+    expect(importFacts).toHaveBeenCalledWith(scopedEnv, db, 7, 42, [entries[1]]);
   });
 
   it('skips too-short entries and reports per-key outcomes (no coordinator bound → no absorb)', async () => {

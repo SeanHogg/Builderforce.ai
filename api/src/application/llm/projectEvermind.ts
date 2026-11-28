@@ -35,6 +35,7 @@ import {
 import { limbicTraits, type PsychProfile } from '@builderforce/agent-tools';
 import { projectEvermind, ideAgents, ideProjects } from '../../infrastructure/database/schema';
 import { aggregateProjectPsychometric } from '../persona/psychometricCatalog';
+import { importProjectMemoryFacts } from '../memory/importProjectMemoryFacts';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { stripReasoningScratchpad } from '@builderforce/agent-loop';
@@ -1672,6 +1673,8 @@ export interface MemoryExtractEntry {
 export interface MemoryExtractResult {
   /** Keys accepted into the learn queue — the safe-to-compact set. */
   absorbed: string[];
+  /** Number of accepted memories written to project facts on explicit import. */
+  factsWritten?: number;
   /** Keys the coordinator rejected (too short / dispatch failure), with a reason. */
   skipped: Array<{ key: string; reason: string }>;
   /** Contributions merged by the closing flush. */
@@ -1700,6 +1703,7 @@ export async function extractMemoriesToEvermind(
   tenantId: number,
   projectId: number,
   entries: MemoryExtractEntry[],
+  opts?: { persistProjectFacts?: boolean },
 ): Promise<{ ok: true; result: MemoryExtractResult } | { ok: false; status: number; error: string }> {
   const head = await getProjectEvermindHead(env, db, tenantId, projectId);
   if (head.version < 1) return { ok: false, status: 400, error: 'this project’s Evermind is not set up yet — enable it before importing memories' };
@@ -1707,6 +1711,7 @@ export async function extractMemoriesToEvermind(
 
   const capped = entries.slice(0, MEMORY_EXTRACT_MAX_ENTRIES);
   const absorbed: string[] = [];
+  const accepted: Array<{ key: string; text: string }> = [];
   const skipped: Array<{ key: string; reason: string }> = [];
 
   // Serialized on purpose: the coordinator is a single DO that adapts each exemplar in
@@ -1716,7 +1721,11 @@ export async function extractMemoriesToEvermind(
     const text = (e.text ?? '').trim();
     if (text.length < 20) { skipped.push({ key: e.key, reason: 'too short (min 20 chars)' }); continue; }
     const res = await dispatchProjectEvermindLearnText(env, tenantId, projectId, text, e.weight, e.prompt);
-    if (res.ok) { absorbed.push(e.key); continue; }
+    if (res.ok) {
+      absorbed.push(e.key);
+      if (opts?.persistProjectFacts) accepted.push({ key: e.key, text: stripReasoningScratchpad(text) });
+      continue;
+    }
     const err = res.body['error'];
     skipped.push({ key: e.key, reason: typeof err === 'string' ? err : `dispatch failed (${res.status})` });
   }
@@ -1734,7 +1743,10 @@ export async function extractMemoriesToEvermind(
     }
   }
 
-  return { ok: true, result: { absorbed, skipped, merged, version } };
+  const factsWritten = opts?.persistProjectFacts
+    ? await importProjectMemoryFacts(env, db, tenantId, projectId, accepted)
+    : undefined;
+  return { ok: true, result: { absorbed, skipped, merged, version, ...(factsWritten !== undefined ? { factsWritten } : {}) } };
 }
 
 /** Set the learning mode (connected | offline-frozen). Bumps the head cache. */

@@ -1,0 +1,11788 @@
+// src/BrainTimeline.tsx
+import React4, { useCallback as useCallback4, useMemo as useMemo7 } from "react";
+import {
+  DEFAULT_MODEL_IDENTITY,
+  displayModelName as displayModelName2,
+  parseSubagentOrigin as parseSubagentOrigin2,
+  servedModelLabel as servedModelLabel2
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/Markdown.tsx
+import React, { useMemo, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
+// ../agent-loop/src/runNarration.ts
+var NARRATION_MIN_CHARS = 40;
+var NARRATION_OPENER = new RegExp(
+  "^(?:(?:now|next|first|then|so|okay|ok|alright|actually|great|good|perfect|but|and|also|finally)[,!.]?\\s+)*(?:let me|let's|i(?:'ll| will| need to| should| want to| am going to|'m going to| think| see| can see| notice| ran)\\b|looking (?:at|back|for)\\b|checking\\b|now the\\b|that was expected\\b)",
+  "i"
+);
+var NARRATION_ANYWHERE = [
+  /\btool calls?\b/i,
+  /\brun_command\b/i,
+  /\bgit_status\b/i,
+  /\bmy (?:previous|last) turn\b/i,
+  /\brather than (?:just )?assum/i
+];
+var FENCE = /```[\s\S]*?(?:```|$)/g;
+function isNarrationSentence(sentence, leadsIntoCode) {
+  const s = sentence.trim();
+  if (!s) return false;
+  if (NARRATION_OPENER.test(s)) return true;
+  if (NARRATION_ANYWHERE.some((re) => re.test(s))) return true;
+  return s.endsWith(":") && !leadsIntoCode;
+}
+function piecesOf(prose) {
+  return prose.split(/((?<=[.!?:])[ \t]+|\s*\n\s*)/);
+}
+function stripRunNarration(text) {
+  let out = "";
+  let dropped = 0;
+  const keepProse = (prose, leadsIntoCode) => {
+    const pieces = piecesOf(prose);
+    let lastIdx = pieces.length - 1;
+    while (lastIdx > 0 && !pieces[lastIdx].trim()) lastIdx -= 2;
+    for (let i = 0; i < pieces.length; i += 2) {
+      const piece = pieces[i];
+      const sep = pieces[i + 1] ?? "";
+      if (isNarrationSentence(piece, leadsIntoCode && i === lastIdx)) {
+        dropped += 1;
+        continue;
+      }
+      out += piece + sep;
+    }
+  };
+  let last = 0;
+  for (const m of text.matchAll(FENCE)) {
+    keepProse(text.slice(last, m.index), true);
+    out += m[0];
+    last = m.index + m[0].length;
+  }
+  keepProse(text.slice(last), false);
+  return { text: out.replace(/\n{3,}/g, "\n\n").trim(), dropped };
+}
+function looksLikeRunNarration(text) {
+  const t = text.trim();
+  if (t.length < NARRATION_MIN_CHARS) return false;
+  const { text: kept, dropped } = stripRunNarration(t);
+  return dropped > 0 && kept.length * 2 <= t.length;
+}
+
+// ../agent-loop/src/taskClosedState.ts
+var ARCHIVED_TASK_STATUS = "archived";
+var TASK_CLOSED_STATUSES = ["done", "cancelled", "canceled", "completed", ARCHIVED_TASK_STATUS];
+var CLOSED = new Set(TASK_CLOSED_STATUSES);
+function isClosedTaskStatus(status) {
+  return status != null && CLOSED.has(status.trim().toLowerCase());
+}
+var TASK_CANCELLED_STATUSES = ["cancelled", "canceled"];
+var CANCELLED = new Set(TASK_CANCELLED_STATUSES);
+function isCancelledTaskStatus(status) {
+  return CANCELLED.has((status ?? "").trim().toLowerCase());
+}
+
+// ../agent-loop/src/ticketClosedStates.ts
+var TASK_TABLE = { closed: TASK_CLOSED_STATUSES, cancelled: TASK_CANCELLED_STATUSES };
+var CEREMONY_SESSION_CLOSED_STATUSES = ["completed", "cancelled", "closed", "archived"];
+var CEREMONY_SESSION = { closed: CEREMONY_SESSION_CLOSED_STATUSES, cancelled: [] };
+var PORTFOLIO_STATUSES = ["active", "archived", "cancelled"];
+var INITIATIVE_STATUSES = ["proposed", "active", "completed", "archived", "cancelled"];
+var OBJECTIVE_STATUSES = ["active", "achieved", "missed", "archived", "cancelled"];
+var ROADMAP_STATUSES = ["planned", "in_progress", "shipped", "cancelled"];
+var ROADMAP_LEGACY_DELIVERED_STATUSES = ["done", "complete", "completed", "released"];
+function pick(_vocabulary, ...words) {
+  return words;
+}
+var TICKET_STATUS_ALIASES = {
+  roadmap: Object.fromEntries(ROADMAP_LEGACY_DELIVERED_STATUSES.map((word) => [word, "shipped"]))
+};
+var TICKET_CLOSED_STATES = {
+  // agent-loop `taskClosedState.ts` TASK_CLOSED_STATUSES / TASK_CANCELLED_STATUSES.
+  task: TASK_TABLE,
+  gap: TASK_TABLE,
+  epic: TASK_TABLE,
+  portfolio: { closed: pick(PORTFOLIO_STATUSES, "archived"), cancelled: [] },
+  initiative: { closed: pick(INITIATIVE_STATUSES, "completed", "archived"), cancelled: [] },
+  // A MISSED objective is over without delivering, so it is skipped like a cancelled lane
+  // rather than counted done (its own ring still reads 100: it is closed).
+  objective: { closed: pick(OBJECTIVE_STATUSES, "achieved", "missed", "archived"), cancelled: pick(OBJECTIVE_STATUSES, "missed") },
+  // Legacy delivered spellings are still read as closed: older rows carry them.
+  roadmap: { closed: [...pick(ROADMAP_STATUSES, "shipped"), ...ROADMAP_LEGACY_DELIVERED_STATUSES], cancelled: [] },
+  // api schema/kernel.ts `specStatusEnum`: draft | ready | in_progress | complete (a pg
+  // enum, so the api test asserts this word is one of its values).
+  spec: { closed: ["complete"], cancelled: [] },
+  retro: CEREMONY_SESSION,
+  poker: CEREMONY_SESSION
+};
+var CLOSED_BY_KIND = new Map(
+  Object.entries(TICKET_CLOSED_STATES).map(([kind, v]) => [kind, { closed: new Set(v.closed), cancelled: new Set(v.cancelled) }])
+);
+function norm(value) {
+  return (value ?? "").trim().toLowerCase();
+}
+function hasTicketStatusVocabulary(kind) {
+  return CLOSED_BY_KIND.has(norm(kind));
+}
+function isClosedTicketStatus(kind, status) {
+  const vocab = CLOSED_BY_KIND.get(norm(kind));
+  if (!vocab) return isClosedTaskStatus(status);
+  return vocab.closed.has(norm(status)) || isCancelledTaskStatus(status);
+}
+function isCancelledTicketStatus(kind, status) {
+  if (isCancelledTaskStatus(status)) return true;
+  return CLOSED_BY_KIND.get(norm(kind))?.cancelled.has(norm(status)) ?? false;
+}
+
+// ../agent-loop/src/chatTicketHealth.ts
+var CLAIMED_COMPLETE_PROGRESS_CAP = 75;
+function isExcludedFromChatHealth(status, kind) {
+  return isCancelledTicketStatus(kind, status);
+}
+function effectiveTicketProgress(status, progressPct, kind) {
+  const raw = typeof progressPct === "number" && Number.isFinite(progressPct) ? progressPct : 0;
+  if (isClosedTicketStatus(kind, status)) return Math.max(raw, 100);
+  if (raw >= 100 && hasTicketStatusVocabulary(kind)) return CLAIMED_COMPLETE_PROGRESS_CAP;
+  return raw;
+}
+function effectiveProgressPct(t) {
+  return effectiveTicketProgress(t.status, t.progressPct, t.kind ?? null);
+}
+function rollupChatTicketHealth(tickets) {
+  let done = 0;
+  let total = 0;
+  let weightedPct = 0;
+  let counted = 0;
+  let completedTickets = 0;
+  for (const tk of tickets) {
+    if (tk.exists === false) continue;
+    if (isExcludedFromChatHealth(tk.status, tk.kind)) continue;
+    const pct = effectiveProgressPct(tk);
+    const weight = Number.isFinite(tk.total) && tk.total > 0 ? tk.total : 1;
+    done += Number.isFinite(tk.done) ? tk.done : 0;
+    total += weight;
+    weightedPct += pct * weight;
+    counted++;
+    if (pct >= 100) completedTickets++;
+  }
+  if (counted === 0) {
+    return { pct: tickets.length ? 100 : 0, done: 0, total: 0, openTickets: 0, completedTickets: 0 };
+  }
+  return {
+    pct: Math.round(weightedPct / total),
+    done,
+    total,
+    openTickets: counted - completedTickets,
+    completedTickets
+  };
+}
+function displayChatProgressPct(pct) {
+  if (typeof pct !== "number" || !Number.isFinite(pct)) return null;
+  return Math.min(100, Math.max(0, Math.round(pct)));
+}
+function chatProgressIsStale(row, tickets) {
+  if (!row || row.ticketCount == null) return false;
+  if (row.ticketCount !== tickets.length) return true;
+  if (tickets.length === 0) return false;
+  return displayChatProgressPct(row.ticketProgressPct) !== rollupChatTicketHealth(tickets).pct;
+}
+
+// ../agent-loop/src/reasoning.ts
+var REASONING_TAG = "think(?:ing)?|thought|antthinking|scratchpad|reasoning";
+var QUICK_TAG_RE = new RegExp(`<\\s*/?\\s*(?:${REASONING_TAG}|final)\\b`, "i");
+var FINAL_TAG_RE = /<\s*\/?\s*final\b[^<>]*>/gi;
+var REASONING_TAG_RE = new RegExp(`<\\s*(/?)\\s*(?:${REASONING_TAG})\\b[^<>]*>`, "gi");
+function findCodeRegions(text) {
+  const regions = [];
+  const fencedRe = /(^|\n)(```|~~~)[^\n]*\n[\s\S]*?(?:(\n\2(?:\n|$))|$)/g;
+  for (const match of text.matchAll(fencedRe)) {
+    const lead = match[1] ?? "";
+    const start = (match.index ?? 0) + lead.length;
+    regions.push({ start, end: start + match[0].length - lead.length, unterminated: match[3] === void 0 });
+  }
+  const inlineRe = /`+(?:[^`\n]|\n(?![ \t]*\n))+`+/g;
+  for (const match of text.matchAll(inlineRe)) {
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
+    const insideFenced = regions.some((r) => start >= r.start && end <= r.end);
+    if (!insideFenced) regions.push({ start, end });
+  }
+  regions.sort((a, b) => a.start - b.start);
+  return regions;
+}
+function isInsideCode(pos, regions) {
+  return regions.some((r) => pos >= r.start && pos < r.end);
+}
+function codeRegionAt(pos, regions) {
+  return regions.find((r) => pos >= r.start && pos < r.end);
+}
+function scanReasoning(text) {
+  const regions = findCodeRegions(text);
+  const spans = [];
+  let kind = "answer";
+  let start = 0;
+  let contentStart = 0;
+  REASONING_TAG_RE.lastIndex = 0;
+  for (const match of text.matchAll(REASONING_TAG_RE)) {
+    const idx = match.index ?? 0;
+    const isClose = match[1] === "/";
+    const region = codeRegionAt(idx, regions);
+    if (region) {
+      const releases = region.unterminated === true && kind === "thought" && isClose && region.start >= contentStart;
+      if (!releases) continue;
+      region.end = idx;
+    }
+    if (kind === "thought" && !isClose) continue;
+    const after = idx + match[0].length;
+    spans.push({ kind, start, contentStart, contentEnd: idx, end: isClose ? after : idx, unterminated: false });
+    kind = isClose ? "answer" : "thought";
+    start = isClose ? after : idx;
+    contentStart = after;
+  }
+  spans.push({
+    kind,
+    start,
+    contentStart,
+    contentEnd: text.length,
+    end: text.length,
+    unterminated: kind === "thought"
+  });
+  return spans;
+}
+function splitReasoningSegments(text) {
+  if (!text) return [];
+  if (!QUICK_TAG_RE.test(text)) return [{ kind: "answer", content: text }];
+  const cleaned = unwrapFinalTags(text);
+  const segments = segmentsOf(cleaned, scanReasoning(cleaned));
+  if (segments.length === 0) return [{ kind: "answer", content: text }];
+  return stitchSplitSentence(promoteSwallowedAnswer(segments));
+}
+var EMPTY_TOOL_CALL_WRAPPER = /<([a-z][\w-]*:tool_call)\b[^<>]*>\s*<\/\1>/gi;
+function segmentsOf(text, spans) {
+  const out = [];
+  for (const span of spans) {
+    const raw = text.slice(span.contentStart, span.contentEnd);
+    const content = (span.kind === "thought" ? raw.replace(EMPTY_TOOL_CALL_WRAPPER, "") : raw).trim();
+    if (content) out.push({ kind: span.kind, content });
+  }
+  return out;
+}
+function unwrapFinalTags(text) {
+  FINAL_TAG_RE.lastIndex = 0;
+  if (!FINAL_TAG_RE.test(text)) {
+    FINAL_TAG_RE.lastIndex = 0;
+    return text;
+  }
+  FINAL_TAG_RE.lastIndex = 0;
+  const regions = findCodeRegions(text);
+  const cuts = [];
+  for (const match of text.matchAll(FINAL_TAG_RE)) {
+    const start = match.index ?? 0;
+    if (!isInsideCode(start, regions)) cuts.push({ start, length: match[0].length });
+  }
+  let out = text;
+  for (let i = cuts.length - 1; i >= 0; i--) {
+    const cut = cuts[i];
+    out = out.slice(0, cut.start) + out.slice(cut.start + cut.length);
+  }
+  return out;
+}
+var MAX_FRAGMENT_CHARS = 40;
+var REPLY_OPENER = /^[A-Z0-9#*\-_>`[|("']/;
+function isFragment(text) {
+  return text.length > 0 && text.length <= MAX_FRAGMENT_CHARS && !REPLY_OPENER.test(text);
+}
+function promoteSwallowedAnswer(segments) {
+  const answers = segments.filter((s) => s.kind === "answer");
+  if (answers.length === 0) return segments;
+  const answerText = answers.map((s) => s.content).join(" ").trim();
+  if (!isFragment(answerText)) return segments;
+  const thoughts = segments.filter((s) => s.kind === "thought");
+  const richest = thoughts.reduce(
+    (best, s) => !best || s.content.length > best.content.length ? s : best,
+    null
+  );
+  if (!richest || richest.content.length <= answerText.length) return segments;
+  const promoted = [{ kind: "answer", content: `${richest.content} ${answerText}`.trim() }];
+  for (const s of thoughts) if (s !== richest) promoted.unshift(s);
+  return promoted;
+}
+var UNFINISHED_TAIL = /[\p{L}\p{N},]$/u;
+var LOWERCASE_OPENER = /^\p{Ll}/u;
+function lastSentenceStart(text) {
+  let cut = text.lastIndexOf("\n") + 1;
+  for (const match of text.matchAll(/[.!?](?=\s)/g)) {
+    const after = (match.index ?? 0) + 1;
+    if (after > cut) cut = after;
+  }
+  return cut;
+}
+function stitchSplitSentence(segments) {
+  const out = [...segments];
+  for (let i = 1; i < out.length; i++) {
+    const prev = out[i - 1];
+    const cur = out[i];
+    if (prev.kind !== "thought" || cur.kind !== "answer") continue;
+    if (cur.content.length <= MAX_FRAGMENT_CHARS) continue;
+    if (!LOWERCASE_OPENER.test(cur.content) || !UNFINISHED_TAIL.test(prev.content)) continue;
+    const cut = lastSentenceStart(prev.content);
+    const head = prev.content.slice(0, cut).trim();
+    out[i] = { kind: "answer", content: `${prev.content.slice(cut).trim()} ${cur.content}` };
+    if (head) {
+      out[i - 1] = { kind: "thought", content: head };
+    } else {
+      out.splice(i - 1, 1);
+      i -= 1;
+    }
+  }
+  return out;
+}
+function answerTextOf(content) {
+  return splitReasoningSegments(content).filter((s) => s.kind === "answer").map((s) => s.content).join("\n\n").trim();
+}
+function thoughtTextOf(content) {
+  return splitReasoningSegments(content).filter((s) => s.kind === "thought").map((s) => s.content).join("\n\n").trim();
+}
+
+// ../agent-loop/src/index.ts
+function brainMessageAnchorId(messageId) {
+  return `bf-msg-${messageId}`;
+}
+
+// src/Markdown.tsx
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
+var DEFAULT_LABELS = { copy: "Copy", copied: "Copied", apply: "Apply", createFile: "Create file", thought: "Thought" };
+function detectPath(code) {
+  const first = code.split("\n", 1)[0] ?? "";
+  const m = first.match(/(?:\/\/|#|<!--)\s*(?:path|file):\s*([^\s>]+)/i);
+  return m ? m[1].trim() : "";
+}
+function isExternal(href) {
+  return /^(https?:)?\/\//i.test(href) || href.startsWith("mailto:");
+}
+function CodeBlock({
+  code,
+  onApplyCode,
+  onCreateFile,
+  labels
+}) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(code).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      },
+      () => {
+      }
+    );
+  };
+  return /* @__PURE__ */ jsxs("div", { className: "bf-md__code", children: [
+    /* @__PURE__ */ jsxs("div", { className: "bf-md__code-actions", children: [
+      /* @__PURE__ */ jsx("button", { type: "button", className: "bf-md__code-btn", onClick: copy, children: copied ? labels.copied : labels.copy }),
+      onApplyCode && /* @__PURE__ */ jsx("button", { type: "button", className: "bf-md__code-btn", onClick: () => onApplyCode(code), children: labels.apply }),
+      onCreateFile && /* @__PURE__ */ jsx("button", { type: "button", className: "bf-md__code-btn", onClick: () => onCreateFile(detectPath(code), code), children: labels.createFile })
+    ] }),
+    /* @__PURE__ */ jsx("pre", { children: /* @__PURE__ */ jsx("code", { children: code }) })
+  ] });
+}
+function MarkdownInner({ content, onInternalLink, onApplyCode, onCreateFile, labels }) {
+  const lab = useMemo(() => ({ ...DEFAULT_LABELS, ...labels }), [labels]);
+  const segments = useMemo(() => splitReasoningSegments(content), [content]);
+  const components = {
+    a({ href, children, ...rest }) {
+      const target = href ?? "";
+      if (target && !isExternal(target) && onInternalLink) {
+        return /* @__PURE__ */ jsx(
+          "a",
+          {
+            href: target,
+            onClick: (e) => {
+              e.preventDefault();
+              onInternalLink(target);
+            },
+            ...rest,
+            children
+          }
+        );
+      }
+      return /* @__PURE__ */ jsx("a", { href: target, target: "_blank", rel: "noopener noreferrer", ...rest, children });
+    },
+    code(props) {
+      const { className, children } = props;
+      const raw = String(children ?? "");
+      const text = raw.replace(/\n$/, "");
+      const isBlock = className != null || raw.endsWith("\n");
+      if (!isBlock) return /* @__PURE__ */ jsx("code", { className: "bf-md__inline", children });
+      return /* @__PURE__ */ jsx(CodeBlock, { code: text, onApplyCode, onCreateFile, labels: lab });
+    },
+    pre({ children }) {
+      return /* @__PURE__ */ jsx(Fragment, { children });
+    }
+  };
+  return /* @__PURE__ */ jsx("div", { className: "bf-md", children: segments.map((segment, index) => segment.kind === "thought" ? /* @__PURE__ */ jsxs("details", { className: "bf-md__think", children: [
+    /* @__PURE__ */ jsx("summary", { children: lab.thought }),
+    /* @__PURE__ */ jsx("div", { className: "bf-md__think-body", children: /* @__PURE__ */ jsx(ReactMarkdown, { remarkPlugins: [remarkGfm], components, children: segment.content }) })
+  ] }, `${segment.kind}-${index}`) : /* @__PURE__ */ jsx(ReactMarkdown, { remarkPlugins: [remarkGfm], components, children: segment.content }, `${segment.kind}-${index}`)) });
+}
+var Markdown = React.memo(MarkdownInner);
+
+// src/translation/TranslatableText.tsx
+import { useEffect as useEffect2, useRef as useRef3, useState as useState3 } from "react";
+
+// src/translation/context.tsx
+import { createContext, useContext, useLayoutEffect, useMemo as useMemo2, useRef } from "react";
+
+// src/translation/translationCache.ts
+var TRANSLATION_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
+var TRANSLATION_CACHE_MAX_ENTRIES = 2e3;
+var PRUNE_EVERY = 100;
+function textFingerprint(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `${text.length}.${(h >>> 0).toString(36)}`;
+}
+function translationCacheKey(contentId, locale, text) {
+  return `${contentId}|${locale}|${textFingerprint(text)}`;
+}
+function memoryTranslationCache() {
+  const map = /* @__PURE__ */ new Map();
+  return {
+    get: async (key) => map.get(key),
+    set: async (key, entry) => {
+      map.set(key, entry);
+    },
+    clear: async () => {
+      map.clear();
+    }
+  };
+}
+function retirableTranslationCache(inner) {
+  let retired = false;
+  return {
+    get: (key) => inner.get(key),
+    set: async (key, entry) => {
+      if (!retired) await inner.set(key, entry);
+    },
+    clear: () => inner.clear(),
+    retire: () => {
+      retired = true;
+    }
+  };
+}
+function selectEvictions(rows, now, max = TRANSLATION_CACHE_MAX_ENTRIES) {
+  const live = rows.filter((row) => now - row.at <= TRANSLATION_CACHE_TTL_MS);
+  const expired = rows.filter((row) => now - row.at > TRANSLATION_CACHE_TTL_MS);
+  const overflow = [...live].sort((a, b) => a.at - b.at).slice(0, Math.max(0, live.length - max));
+  return [...expired, ...overflow].map((row) => row.key);
+}
+var DB_NAME = "bf-translation-cache";
+var STORE = "kv";
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore(STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function request(db, mode, run) {
+  return new Promise((resolve, reject) => {
+    const req = run(db.transaction(STORE, mode).objectStore(STORE));
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function prune(db, now) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const rows = [];
+    const cursor = store.openCursor();
+    cursor.onsuccess = () => {
+      const at = cursor.result;
+      if (at) {
+        rows.push({ key: at.key, at: at.value?.at ?? 0 });
+        at.continue();
+        return;
+      }
+      for (const key of selectEvictions(rows, now)) store.delete(key);
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+function indexedDbTranslationCache() {
+  const memory = memoryTranslationCache();
+  let db;
+  let writes = 0;
+  const open = () => {
+    db ??= typeof indexedDB === "undefined" ? Promise.resolve(null) : openDb().then(async (handle) => {
+      await prune(handle, Date.now()).catch(() => void 0);
+      return handle;
+    }, () => null);
+    return db;
+  };
+  const strip = ({ at: _at, ...entry }) => entry;
+  return {
+    async get(key) {
+      const hit = await memory.get(key);
+      if (hit) return hit;
+      try {
+        const handle = await open();
+        if (!handle) return void 0;
+        const stored = await request(handle, "readonly", (s) => s.get(key));
+        if (!stored) return void 0;
+        if (Date.now() - (stored.at ?? 0) > TRANSLATION_CACHE_TTL_MS) {
+          await request(handle, "readwrite", (s) => s.delete(key)).catch(() => void 0);
+          return void 0;
+        }
+        const entry = strip(stored);
+        await memory.set(key, entry);
+        await request(handle, "readwrite", (s) => s.put({ ...entry, at: Date.now() }, key)).catch(() => void 0);
+        return entry;
+      } catch {
+        return void 0;
+      }
+    },
+    async set(key, entry) {
+      await memory.set(key, entry);
+      try {
+        const handle = await open();
+        if (!handle) return;
+        await request(handle, "readwrite", (s) => s.put({ ...entry, at: Date.now() }, key));
+        writes += 1;
+        if (writes % PRUNE_EVERY === 0) await prune(handle, Date.now());
+      } catch {
+      }
+    },
+    async clear() {
+      await memory.clear();
+      try {
+        const handle = await open();
+        if (handle) await request(handle, "readwrite", (s) => s.clear());
+      } catch {
+      }
+    }
+  };
+}
+var shared;
+function defaultTranslationCache() {
+  return shared ??= indexedDbTranslationCache();
+}
+
+// src/translation/recentOutcomes.ts
+var FAILED_OUTCOME_TTL_MS = 6e4;
+var recentOutcomes = /* @__PURE__ */ new Map();
+var recentOutcome = (key) => {
+  const hit = recentOutcomes.get(key);
+  if (!hit) return void 0;
+  if (hit.until < Date.now()) {
+    recentOutcomes.delete(key);
+    return void 0;
+  }
+  return hit.outcome;
+};
+var clearRecentOutcomes = () => recentOutcomes.clear();
+var rememberOutcome = (key, outcome) => {
+  if (recentOutcomes.size > 500) recentOutcomes.clear();
+  recentOutcomes.set(key, { until: Date.now() + FAILED_OUTCOME_TTL_MS, outcome });
+};
+
+// src/spend/format.ts
+function formatUsd(usd, locale) {
+  const abs = Math.abs(usd);
+  if (abs > 0 && abs < 0.01) {
+    const tiny = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(0.01);
+    return `${usd < 0 ? "\u2212" : ""}<${tiny}`;
+  }
+  const maxDigits = abs >= 100 ? 0 : 2;
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: maxDigits,
+    maximumFractionDigits: maxDigits
+  }).format(usd);
+}
+function formatTokens(tokens, locale) {
+  return new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(tokens);
+}
+function formatPct(fraction) {
+  return String(Math.round(fraction * 100));
+}
+function fill(template, values) {
+  return template.replace(/\{(\w+)\}/g, (whole, key) => key in values ? String(values[key]) : whole);
+}
+
+// src/labelCatalog.ts
+function stringsFrom(defaults, lookup, prefix = "") {
+  const out = { ...defaults };
+  for (const [key, fallback] of Object.entries(defaults)) {
+    if (typeof fallback === "string") out[key] = lookup(`${prefix}${key}`) || fallback;
+  }
+  return out;
+}
+function bundleLookup(bundle, keyOf, format = String) {
+  return (key, values) => {
+    const bundleKey = keyOf(key);
+    const text = bundleKey ? bundle[bundleKey] : void 0;
+    if (!text) return void 0;
+    if (!values) return text;
+    const formatted = {};
+    for (const [k, v] of Object.entries(values)) formatted[k] = typeof v === "number" ? format(v) : v;
+    return fill(text, formatted);
+  };
+}
+
+// src/translation/labels.ts
+var DEFAULT_TRANSLATION_LABELS = {
+  translatedFrom: "Translated from {language}",
+  showOriginal: "Show original",
+  showTranslation: "Show translation",
+  translating: "Translating\u2026",
+  needsTranslator: "Translation needs this browser's built-in translator",
+  getTranslator: "Download"
+};
+var TRANSLATION_LABEL_FIELDS = Object.keys(DEFAULT_TRANSLATION_LABELS);
+function translationLabelsFrom(lookup) {
+  return stringsFrom(DEFAULT_TRANSLATION_LABELS, lookup, "translation.");
+}
+
+// src/translation/context.tsx
+import { jsx as jsx2 } from "react/jsx-runtime";
+var TranslationContext = createContext(null);
+function TranslationProvider({ tasks, cloud, locale, cache: cache2, labels, openModelPicker, identity, children }) {
+  const resolvedCache = cache2 === void 0 ? defaultTranslationCache() : cache2;
+  const scopedCache = useMemo2(() => resolvedCache ? retirableTranslationCache(resolvedCache) : null, [resolvedCache, identity]);
+  const lastIdentity = useRef(identity);
+  const lastScoped = useRef(scopedCache);
+  useLayoutEffect(() => {
+    if (lastScoped.current !== scopedCache) lastScoped.current?.retire();
+    lastScoped.current = scopedCache;
+    if (identity === void 0) return;
+    if (lastIdentity.current !== identity && lastIdentity.current) {
+      clearRecentOutcomes();
+      void resolvedCache?.clear().catch(() => void 0);
+    }
+    lastIdentity.current = identity;
+  }, [identity, resolvedCache, scopedCache]);
+  const value = useMemo2(() => ({
+    tasks,
+    cloud,
+    locale,
+    cache: scopedCache,
+    labels: { ...DEFAULT_TRANSLATION_LABELS, ...labels },
+    ...openModelPicker ? { openModelPicker } : {}
+  }), [tasks, cloud, locale, scopedCache, labels, openModelPicker]);
+  return /* @__PURE__ */ jsx2(TranslationContext.Provider, { value, children });
+}
+function useTranslationContext() {
+  return useContext(TranslationContext);
+}
+var PickerScopeContext = createContext(null);
+function TranslationPickerScope({ openModelPicker, children }) {
+  return /* @__PURE__ */ jsx2(PickerScopeContext.Provider, { value: openModelPicker, children });
+}
+function usePickerOpener() {
+  const scoped = useContext(PickerScopeContext);
+  const hosted = useContext(TranslationContext)?.openModelPicker;
+  return scoped ?? hosted;
+}
+
+// src/translation/engine.ts
+var MIN_DETECT_CONFIDENCE = 0.6;
+var baseLanguage = (code) => code.toLowerCase().split(/[-_]/)[0] ?? "";
+function languageDisplayName(code, locale) {
+  try {
+    return new Intl.DisplayNames([locale], { type: "language" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+async function detectForeignLanguage(wiring, text) {
+  const detected = wiring.tasks ? await wiring.tasks.detectLanguage(text).catch(() => null) : null;
+  if (!detected) return { foreign: false, known: false };
+  if (detected.confidence < MIN_DETECT_CONFIDENCE || baseLanguage(detected.lang) === baseLanguage(wiring.locale)) {
+    return { foreign: false, known: true };
+  }
+  return { foreign: true, lang: detected.lang };
+}
+async function translateWithEngines(wiring, texts, from, signal) {
+  const out = [];
+  for (const text of texts) {
+    if (signal?.aborted) return { ok: false, reason: "failed" };
+    out.push(wiring.tasks ? await wiring.tasks.translate(text, { from, to: wiring.locale, ...signal ? { signal } : {} }).catch(() => null) : null);
+  }
+  const missing = out.flatMap((value, index) => value === null ? [index] : []);
+  if (missing.length === 0) return { ok: true, texts: out };
+  if (!wiring.cloud) return { ok: false, reason: "needs-device" };
+  try {
+    const cloud = await wiring.cloud(missing.map((i) => texts[i]), wiring.locale, from);
+    for (const [slot, index] of missing.entries()) {
+      const value = cloud[slot];
+      if (typeof value !== "string") return { ok: false, reason: "failed" };
+      out[index] = value;
+    }
+    return { ok: true, texts: out };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+// src/translation/useTranslatedText.ts
+import { useEffect, useRef as useRef2, useState as useState2 } from "react";
+function useTranslatedText(text, contentId, enabled) {
+  const ctx = useTranslationContext();
+  const wiring = useRef2(ctx);
+  wiring.current = ctx;
+  const present = !!ctx;
+  const tasks = ctx?.tasks ?? null;
+  const cloud = ctx?.cloud ?? null;
+  const locale = ctx?.locale ?? "";
+  const cache2 = ctx?.cache ?? null;
+  const [state, setState] = useState2({ status: "plain" });
+  useEffect(() => {
+    const current = wiring.current;
+    if (!current || !enabled || text.trim().length < 2) {
+      setState({ status: "plain" });
+      return void 0;
+    }
+    const ac = new AbortController();
+    const live = () => !ac.signal.aborted;
+    const key = translationCacheKey(contentId, locale, text);
+    const remember = (entry) => {
+      void cache2?.set(key, entry).catch(() => void 0);
+    };
+    const outcomeKey = cloud ? `${key}|cloud` : key;
+    const recent = recentOutcome(outcomeKey);
+    if (recent) {
+      setState(recent);
+      return void 0;
+    }
+    void (async () => {
+      const hit = await cache2?.get(key).catch(() => void 0);
+      if (!live()) return;
+      if (hit) {
+        setState(hit.kind === "plain" ? { status: "plain" } : { status: "translated", text: hit.text, from: hit.from });
+        return;
+      }
+      const verdict = await detectForeignLanguage(current, text);
+      if (!live()) return;
+      if (!verdict.foreign) {
+        if (verdict.known) remember({ kind: "plain" });
+        setState({ status: "plain" });
+        return;
+      }
+      setState({ status: "pending" });
+      const result = await translateWithEngines(current, [text], verdict.lang, ac.signal);
+      if (!live()) return;
+      if (!result.ok) {
+        const outcome = result.reason === "needs-device" ? { status: "needs-device", from: verdict.lang } : { status: "failed" };
+        rememberOutcome(outcomeKey, outcome);
+        setState(outcome);
+        return;
+      }
+      remember({ kind: "translated", from: verdict.lang, text: result.texts[0] });
+      setState({ status: "translated", text: result.texts[0], from: verdict.lang });
+    })();
+    return () => ac.abort();
+  }, [present, tasks, cloud, locale, cache2, enabled, text, contentId]);
+  return state;
+}
+
+// src/translation/TranslatableText.tsx
+import { Fragment as Fragment2, jsx as jsx3, jsxs as jsxs2 } from "react/jsx-runtime";
+function useEverVisible(ref, active) {
+  const [seen, setSeen] = useState3(false);
+  useEffect2(() => {
+    if (seen || !active) return void 0;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setSeen(true);
+      return void 0;
+    }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        setSeen(true);
+        io.disconnect();
+      }
+    }, { rootMargin: "200px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen, active, ref]);
+  return seen;
+}
+var plainText = (text) => /* @__PURE__ */ jsx3("p", { className: "bf-tr__text", children: text });
+function TranslatableText({ text, contentId, enabled = true, render = plainText }) {
+  const ctx = useTranslationContext();
+  const openModelPicker = usePickerOpener();
+  const ref = useRef3(null);
+  const visible = useEverVisible(ref, !!ctx && enabled);
+  const state = useTranslatedText(text, contentId, visible && enabled);
+  const [original, setOriginal] = useState3(false);
+  if (!ctx || !enabled) return /* @__PURE__ */ jsx3(Fragment2, { children: render(text) });
+  const { labels, locale } = ctx;
+  const shown = state.status === "translated" && !original ? state.text : text;
+  return /* @__PURE__ */ jsxs2("div", { className: "bf-tr", ref, children: [
+    render(shown),
+    state.status === "pending" && /* @__PURE__ */ jsx3("span", { className: "bf-tr__meta", "aria-busy": "true", children: labels.translating }),
+    state.status === "translated" && /* @__PURE__ */ jsxs2("span", { className: "bf-tr__meta", children: [
+      labels.translatedFrom.replace("{language}", languageDisplayName(state.from, locale)),
+      " \xB7 ",
+      /* @__PURE__ */ jsx3("button", { type: "button", className: "bf-tr__link", onClick: () => setOriginal((v) => !v), "aria-pressed": original, children: original ? labels.showTranslation : labels.showOriginal })
+    ] }),
+    state.status === "needs-device" && /* @__PURE__ */ jsxs2("span", { className: "bf-tr__meta", children: [
+      labels.needsTranslator,
+      openModelPicker && /* @__PURE__ */ jsxs2(Fragment2, { children: [
+        " \xB7 ",
+        /* @__PURE__ */ jsx3("button", { type: "button", className: "bf-tr__link", onClick: openModelPicker, children: labels.getTranslator })
+      ] })
+    ] })
+  ] });
+}
+
+// src/translation/batcher.ts
+var TRANSLATE_BATCH_MAX = 20;
+var TRANSLATE_BATCH_WINDOW_MS = 40;
+function createTranslateBatcher(send, max = TRANSLATE_BATCH_MAX) {
+  const queues = /* @__PURE__ */ new Map();
+  let scheduled = false;
+  const flush = () => {
+    scheduled = false;
+    const groups = [...queues.values()];
+    queues.clear();
+    for (const group of groups) {
+      const unique = [...new Set(group.waiters.map((w) => w.text))];
+      for (let i = 0; i < unique.length; i += max) {
+        const chunk = unique.slice(i, i + max);
+        const waiting = group.waiters.filter((w) => chunk.includes(w.text));
+        send(chunk, group.to, group.from).then(
+          (out) => {
+            for (const w of waiting) {
+              const translated = out[chunk.indexOf(w.text)];
+              if (typeof translated === "string") w.resolve(translated);
+              else w.reject(new Error("translate: short response"));
+            }
+          },
+          (err) => {
+            for (const w of waiting) w.reject(err);
+          }
+        );
+      }
+    }
+  };
+  return (texts, to, from) => {
+    const key = `${to}|${from ?? ""}`;
+    let group = queues.get(key);
+    if (!group) {
+      group = { to, ...from ? { from } : {}, waiters: [] };
+      queues.set(key, group);
+    }
+    const target = group;
+    const pending = texts.map((text) => new Promise((resolve, reject) => {
+      target.waiters.push({ text, resolve, reject });
+    }));
+    if (!scheduled) {
+      scheduled = true;
+      setTimeout(flush, TRANSLATE_BATCH_WINDOW_MS);
+    }
+    return Promise.all(pending);
+  };
+}
+
+// src/translation/cloudTranslate.ts
+function createCloudTranslate(request2) {
+  const batched = createTranslateBatcher(async (texts, to, from) => {
+    const { translations } = await request2({ texts, to, from });
+    return translations;
+  });
+  return (texts, to, from) => from ? batched(texts, to, from) : Promise.reject(new Error("translate: the source language is required"));
+}
+
+// src/timelineModel.ts
+import { stepSig as stepSig2 } from "@seanhogg/builderforce-brain-embedded";
+
+// src/timelineModelMoves.ts
+var DEFAULT_MODEL_MOVE_LABELS = {
+  modelMovePacked: "Conversation fitted to {models} \u2014 {dropped} earlier messages {how}, ~{tokens} tokens",
+  modelMoveVerbatim: "Conversation handed to {models} in full, ~{tokens} tokens",
+  modelMoveOverWindow: "It is still larger than the model\u2019s context window.",
+  modelMoveHowSummarized: "summarized",
+  modelMoveHowRecalled: "replaced by recalled memory",
+  modelMoveHowElided: "left out",
+  modelMoveLocalFallback: "{from} could not take this turn \u2014 {to} answered it",
+  modelMoveHint: "The run moved to another model, so the conversation was fitted to that model\u2019s context window."
+};
+var MODEL_MOVE_STEP_LABELS = ["llm.handoff", "llm.local_fallback"];
+var str = (v) => typeof v === "string" && v.length > 0 ? v : void 0;
+var num = (v) => typeof v === "number" && Number.isFinite(v) ? v : 0;
+function modelMoveOf(label, args) {
+  if (!MODEL_MOVE_STEP_LABELS.includes(label) || !args || typeof args !== "object") return null;
+  const a = args;
+  const to = str(a.to);
+  if (!to) return null;
+  const from = str(a.from);
+  if (label === "llm.local_fallback") return from ? { kind: "localFallback", from, to } : null;
+  const dropped = num(a.dropped);
+  if (dropped <= 0) return { kind: "verbatim", ...from ? { from } : {}, to, tokens: num(a.estimatedTokens) };
+  const how = a.summarized === true ? "summarized" : a.recalled === true ? "recalled" : "elided";
+  return { kind: "packed", ...from ? { from } : {}, to, dropped, how, tokens: num(a.estimatedTokens), fits: a.fits !== false };
+}
+function modelMoveLine(move, labels) {
+  if (move.kind === "localFallback") {
+    return labels.modelMoveLocalFallback.replace("{from}", move.from).replace("{to}", move.to);
+  }
+  const models = move.from ? `${move.from} \u2192 ${move.to}` : move.to;
+  if (move.kind === "verbatim") {
+    return labels.modelMoveVerbatim.replace("{models}", models).replace("{tokens}", String(move.tokens));
+  }
+  const how = move.how === "summarized" ? labels.modelMoveHowSummarized : move.how === "recalled" ? labels.modelMoveHowRecalled : labels.modelMoveHowElided;
+  const line2 = labels.modelMovePacked.replace("{models}", models).replace("{dropped}", String(move.dropped)).replace("{how}", how).replace("{tokens}", String(move.tokens));
+  return move.fits ? line2 : `${line2}. ${labels.modelMoveOverWindow}`;
+}
+
+// src/attachments/safeUrl.ts
+var ALLOWED = /* @__PURE__ */ new Set(["https:", "http:", "data:", "blob:"]);
+function safeAttachmentUrl(url) {
+  if (!url) return void 0;
+  const trimmed = url.trim();
+  if (!trimmed) return void 0;
+  let protocol;
+  try {
+    protocol = new URL(trimmed, "https://relative.invalid/").protocol.toLowerCase();
+  } catch {
+    return void 0;
+  }
+  return ALLOWED.has(protocol) ? trimmed : void 0;
+}
+
+// src/timelineNodes.ts
+import {
+  consolidationMarkerOf,
+  CONSOLIDATION_MARKER_PREFIX,
+  isStepMessage,
+  parseChatActivity,
+  parseStepMessage,
+  stepSig
+} from "@seanhogg/builderforce-brain-embedded";
+function answerChipsOf(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((c) => !!c && typeof c === "object" && typeof c.labelKey === "string" && typeof c.command === "string");
+}
+var LEARN_SKIP_REASONS = ["not-attached", "not-seeded", "frozen"];
+function isLearnSkipReason(v) {
+  return typeof v === "string" && LEARN_SKIP_REASONS.includes(v);
+}
+var PENDING_USER_KEY = "pending-user";
+function pendingUserNode(text) {
+  const message = { id: -1, role: "user", content: text, metadata: null, seq: Number.MAX_SAFE_INTEGER, createdAt: "" };
+  return { key: PENDING_USER_KEY, kind: "user", ts: Number.MAX_SAFE_INTEGER, order: 0, message, text, images: [] };
+}
+var ORDER = {
+  user: 0,
+  recall: 1,
+  memoryAnswer: 1,
+  thinking: 2,
+  assistant: 3,
+  // An activity line reports what happened AFTER the turn that triggered it, so it sorts
+  // with the tool steps rather than ahead of the narration.
+  activity: 4,
+  tool: 4,
+  modelMove: 4,
+  compacted: 4,
+  learn: 5,
+  reconcile: 6,
+  error: 7,
+  streaming: 8
+};
+var TRACE_RANK = ORDER.tool;
+function parseTs(iso, fallback) {
+  if (!iso) return fallback;
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? t : fallback;
+}
+function attachmentsOf(message) {
+  if (!message.metadata) return [];
+  try {
+    const meta = JSON.parse(message.metadata);
+    return Array.isArray(meta.attachments) ? meta.attachments : [];
+  } catch {
+    return [];
+  }
+}
+var ATTACHED_LINE = /^\[Attached:\s*(.+?)\]\((.*)\)\s*$/;
+function attachedLinks(text) {
+  const links = [];
+  for (const line2 of text.split("\n")) {
+    const m = line2.match(ATTACHED_LINE);
+    const href = m ? safeAttachmentUrl(m[2]) : void 0;
+    if (m && href) links.push({ name: m[1].trim(), href });
+  }
+  return links;
+}
+function keyTail(href) {
+  const path = href.split(/[?#]/)[0] ?? "";
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+function linkFor(a, links, claimed) {
+  const byKey = a.key ? links.findIndex((l, i) => !claimed.has(i) && keyTail(l.href).endsWith(`/${a.key}`)) : -1;
+  const index = byKey >= 0 ? byKey : links.findIndex((l, i) => !claimed.has(i) && l.name === a.name.trim());
+  if (index < 0) return void 0;
+  claimed.add(index);
+  return links[index].href;
+}
+function stripAttachmentRefs(text, names) {
+  if (names.size === 0) return text;
+  return text.split("\n").filter((line2) => {
+    const m = line2.match(ATTACHED_LINE);
+    return !(m && names.has(m[1].trim()));
+  }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+function userAttachmentsOf(message) {
+  const recorded = attachmentsOf(message).filter((a) => a && typeof a.name === "string");
+  if (recorded.length === 0) return { images: [], files: [] };
+  const links = attachedLinks(message.content);
+  const claimed = /* @__PURE__ */ new Set();
+  const images = [];
+  const files = [];
+  for (const a of recorded) {
+    const href = linkFor(a, links, claimed);
+    const facts = { ...a.key ? { key: a.key } : {}, ...a.type ? { type: a.type } : {}, ...href ? { href } : {} };
+    const imageUrl = safeAttachmentUrl(a.imageUrl);
+    if (imageUrl) images.push({ url: imageUrl, name: a.name, ...facts });
+    else files.push({ name: a.name, ...facts });
+  }
+  return { images, files };
+}
+function stepNode(step, ts, key) {
+  switch (step.category) {
+    case "tool":
+      return { key, kind: "tool", ts, order: ORDER.tool, label: step.label, args: step.args, result: step.result, isError: !!step.isError, durationMs: step.durationMs };
+    case "error":
+      return { key, kind: "error", ts, order: ORDER.error, label: step.label, message: typeof step.result === "string" ? step.result : JSON.stringify(step.result ?? "") };
+    case "recall": {
+      const r = step.result ?? {};
+      if (r.skippedLlm === true || step.label === "memory.answer" || step.label === "evermind.answer") {
+        const source = r.source === "evermind" || step.label === "evermind.answer" ? "evermind" : r.source === "symbol-index" || r.source === "symbols.where-defined" ? "symbol-index" : r.route === "answer" && step.label !== "memory.answer" ? "prefetch" : "qa-cache";
+        const chips = answerChipsOf(r.chips);
+        return {
+          key,
+          kind: "memoryAnswer",
+          ts,
+          order: ORDER.memoryAnswer,
+          source,
+          version: typeof r.version === "number" && r.version > 0 ? r.version : null,
+          ...source === "prefetch" ? { actionId: step.label } : {},
+          ...chips.length ? { chips } : {}
+        };
+      }
+      return { key, kind: "recall", ts, order: ORDER.recall, version: typeof r.version === "number" ? r.version : 0, count: typeof r.count === "number" ? r.count : Array.isArray(r.items) ? r.items.length : 0, items: Array.isArray(r.items) ? r.items : [] };
+    }
+    case "learn": {
+      const r = step.result ?? {};
+      const skipped = r.skipped && isLearnSkipReason(r.reason) ? r.reason : void 0;
+      const targets = Array.isArray(r.targets) ? r.targets : void 0;
+      return { key, kind: "learn", ts, order: ORDER.learn, version: typeof r.version === "number" ? r.version : 0, ...skipped ? { skipped } : {}, ...targets ? { targets } : {} };
+    }
+    case "reconcile": {
+      const r = step.result ?? {};
+      return { key, kind: "reconcile", ts, order: ORDER.reconcile, version: typeof r.version === "number" ? r.version : 0, count: typeof r.count === "number" ? r.count : 0 };
+    }
+    case "message": {
+      if (step.label === COMPACTED_STEP) {
+        const dropped = step.args?.droppedMessages;
+        return { key, kind: "compacted", ts, order: ORDER.compacted, message: null, count: typeof dropped === "number" ? dropped : 0, note: "" };
+      }
+      const move = modelMoveOf(step.label, step.args);
+      return move ? { key, kind: "modelMove", ts, order: ORDER.modelMove, move } : null;
+    }
+    default:
+      return null;
+  }
+}
+var COMPACTED_STEP = "context.compacted";
+var MARKER_SKEW_MS = 6e4;
+function withoutCoveredFolds(nodes) {
+  const markers = nodes.filter((n2) => n2.kind === "compacted" && n2.message).map((n2) => n2.ts);
+  if (markers.length === 0) return nodes;
+  return nodes.filter((n2) => !(n2.kind === "compacted" && !n2.message && markers.some((t) => t >= n2.ts - MARKER_SKEW_MS)));
+}
+var traceDerived = /* @__PURE__ */ new WeakMap();
+function traceNode(ev, index, step) {
+  const hit = traceDerived.get(ev);
+  if (hit && hit.index === index && hit.step === step) return hit.node;
+  const ts = parseTs(ev.ts, 1e15 + index);
+  const node = ev.category === "llm" ? { key: `trace-${index}`, kind: "thinking", ts, order: ORDER.thinking, durationMs: ev.ttftMs ?? ev.durationMs, step } : stepNode({ category: ev.category, label: ev.label, args: ev.args, result: ev.result, isError: ev.isError, durationMs: ev.durationMs }, ts, `trace-${index}`);
+  traceDerived.set(ev, { index, step, node });
+  return node;
+}
+var derived = /* @__PURE__ */ new WeakMap();
+function messageNode(message, index) {
+  const hit = derived.get(message);
+  if (hit) return hit;
+  const out = deriveMessageNode(message, index);
+  derived.set(message, out);
+  return out;
+}
+function deriveMessageNode(message, index) {
+  const key = `msg-${message.id}`;
+  const ts = parseTs(message.createdAt, index);
+  if (message.role === "user") {
+    const { images, files } = userAttachmentsOf(message);
+    const names = new Set([...images.map((im) => im.name), ...files.map((f) => f.name)].filter((n2) => !!n2).map((n2) => n2.trim()));
+    const text = stripAttachmentRefs(message.content, names);
+    return { node: { key, kind: "user", ts, order: ORDER.user, message, text, images, ...files.length > 0 ? { files } : {} } };
+  }
+  if (isStepMessage(message)) {
+    const parsed = parseStepMessage(message.metadata);
+    if (!parsed) return { node: null };
+    return {
+      node: stepNode(parsed.step, parseTs(parsed.tsIso, ts), key),
+      stepSig: stepSig(parsed.step.category, parsed.step.label, parsed.tsIso)
+    };
+  }
+  const marker = consolidationMarkerOf(message);
+  if (marker?.auto) {
+    const note = message.content.startsWith(CONSOLIDATION_MARKER_PREFIX) ? message.content.slice(CONSOLIDATION_MARKER_PREFIX.length) : message.content;
+    return { node: { key, kind: "compacted", ts, order: ORDER.compacted, message, count: marker.folded ?? 0, note } };
+  }
+  const activity = parseChatActivity(message);
+  if (activity) {
+    return { node: { key, kind: "activity", ts, order: ORDER.activity, message, activity, fallbackText: message.content } };
+  }
+  return { node: { key, kind: "assistant", ts, order: ORDER.assistant, message, text: message.content } };
+}
+
+// src/timelineModel.ts
+function buildTimeline(input) {
+  const nodes = buildSettledTimeline(input.messages, input.trace);
+  const streaming = streamingNode(input.streamingText, input.isRunning);
+  if (streaming) nodes.push(streaming);
+  return nodes;
+}
+function buildSettledTimeline(messages, trace) {
+  const nodes = [];
+  const traceStepSigs = /* @__PURE__ */ new Set();
+  for (const ev of trace) {
+    if (ev.category !== "llm" && ev.category !== "message" || modelMoveOf(ev.label, ev.args)) traceStepSigs.add(stepSig2(ev.category, ev.label, ev.ts));
+  }
+  messages.forEach((message, i) => {
+    const { node, stepSig: sig } = messageNode(message, i);
+    if (node && !(sig && traceStepSigs.has(sig))) nodes.push(node);
+  });
+  const messageNodeCount = nodes.length;
+  let step = 0;
+  trace.forEach((ev, i) => {
+    const node = traceNode(ev, i, step);
+    if (ev.category === "llm") step++;
+    if (node) nodes.push(node);
+  });
+  const rank = (n2, i) => i < messageNodeCount ? n2.order : TRACE_RANK;
+  const sorted = nodes.map((node, i) => ({ node, i, rank: rank(node, i) })).sort((a, b) => a.node.ts - b.node.ts || a.rank - b.rank || a.i - b.i).map((e) => e.node);
+  return withoutCoveredFolds(sorted);
+}
+function strandedReplyKey(nodes, isRunning) {
+  if (isRunning) return null;
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const node = nodes[i];
+    if (node.kind === "streaming" || node.kind === "user") return null;
+    if (node.kind !== "assistant") continue;
+    const text = node.text.trim();
+    return text && !answerTextOf(node.text) ? node.key : null;
+  }
+  return null;
+}
+function streamingNode(streamingText, isRunning) {
+  if (!isRunning || !streamingText.trim()) return null;
+  return { key: "streaming", kind: "streaming", ts: Number.MAX_SAFE_INTEGER, order: ORDER.streaming, text: streamingText };
+}
+function formatDuration(ms) {
+  if (ms == null || !Number.isFinite(ms)) return "0s";
+  if (ms < 1e3) return `${Math.max(0, Math.round(ms / 1e3))}s`;
+  if (ms < 6e4) return `${Math.round(ms / 1e3)}s`;
+  const m = Math.floor(ms / 6e4);
+  const s = Math.round(ms % 6e4 / 1e3);
+  return s ? `${m}m ${s}s` : `${m}m`;
+}
+function formatPayload(value) {
+  if (value == null) return "";
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+// src/LiveActivity.tsx
+import React2, { useEffect as useEffect3, useState as useState4 } from "react";
+import { formatBytes } from "@seanhogg/builderforce-brain-embedded";
+import { jsx as jsx4, jsxs as jsxs3 } from "react/jsx-runtime";
+var SLOW_AFTER_MS = 12e3;
+var TICK_MS = 1e3;
+var DEFAULT_LIVE_ACTIVITY_LABELS = {
+  starting: "Starting\u2026",
+  thinking: "Thinking\u2026",
+  writing: "Writing the reply\u2026",
+  composing: "Composing a {tool} call\u2026",
+  composed: " \u2014 {bytes} so far",
+  tool: "Running {tool}",
+  awaiting: "Waiting for you to approve {tool}",
+  finishing: "Wrapping up\u2026",
+  on: " on {target}",
+  step: "step {step}",
+  slow: "Still working \u2014 {elapsed} elapsed",
+  ariaLabel: "Current activity"
+};
+function formatElapsed(ms) {
+  const total = Math.max(0, Math.floor(ms / 1e3));
+  if (total < 60) return `${total}s`;
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}m ${String(s).padStart(2, "0")}s`;
+}
+var PHASE_GLYPH = {
+  starting: "\u25C7",
+  thinking: "\u25CD",
+  writing: "\u258D",
+  composing: "\u270E",
+  tool: "\u27F3",
+  awaiting: "\u23F8",
+  finishing: "\u25C6"
+};
+function phaseLine(activity, labels) {
+  const tool = activity.label ?? "";
+  if (activity.phase === "composing") {
+    const composing = labels.composing.replace("{tool}", tool);
+    return activity.bytes != null ? `${composing}${labels.composed.replace("{bytes}", formatBytes(activity.bytes))}` : composing;
+  }
+  const base = activity.phase === "starting" ? labels.starting : activity.phase === "thinking" ? labels.thinking : activity.phase === "writing" ? labels.writing : activity.phase === "finishing" ? labels.finishing : activity.phase === "awaiting" ? labels.awaiting.replace("{tool}", tool) : labels.tool.replace("{tool}", tool);
+  return activity.detail ? `${base}${labels.on.replace("{target}", activity.detail)}` : base;
+}
+function LiveActivityInner({ activity, isRunning, labels: partial, model, modelTitle }) {
+  const labels = { ...DEFAULT_LIVE_ACTIVITY_LABELS, ...partial };
+  const [fallbackStart, setFallbackStart] = useState4(() => isRunning ? Date.now() : null);
+  useEffect3(() => {
+    setFallbackStart((prev) => isRunning ? prev ?? Date.now() : null);
+  }, [isRunning]);
+  const live = activity ?? (isRunning && fallbackStart != null ? { phase: "starting", startedAt: fallbackStart, step: 0 } : null);
+  const [now, setNow] = useState4(() => Date.now());
+  const startedAt = live?.startedAt;
+  useEffect3(() => {
+    if (startedAt == null) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), TICK_MS);
+    return () => clearInterval(id);
+  }, [startedAt]);
+  if (!live) return null;
+  const elapsed = Math.max(0, now - live.startedAt);
+  const slow = elapsed >= SLOW_AFTER_MS;
+  const waiting = live.phase === "awaiting";
+  return /* @__PURE__ */ jsxs3(
+    "li",
+    {
+      className: `bf-tl__item bf-tl__item--live bf-tl__item--live-${live.phase}`,
+      "aria-live": "polite",
+      "aria-label": labels.ariaLabel,
+      children: [
+        /* @__PURE__ */ jsx4("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx4("span", { className: `bf-tl__dot ${waiting ? "bf-tl__dot--muted" : "bf-tl__dot--working"}`, "aria-hidden": true, children: PHASE_GLYPH[live.phase] }) }),
+        /* @__PURE__ */ jsxs3("div", { className: "bf-tl__body", children: [
+          /* @__PURE__ */ jsxs3("div", { className: "bf-tl__live-head", children: [
+            /* @__PURE__ */ jsx4("span", { className: `bf-tl__live-line${waiting ? "" : " bf-tl__live-line--shimmer"}`, children: phaseLine(live, labels) }),
+            /* @__PURE__ */ jsx4("span", { className: "bf-tl__live-elapsed", children: formatElapsed(elapsed) }),
+            live.step > 0 && /* @__PURE__ */ jsx4("span", { className: "bf-tl__live-step", children: labels.step.replace("{step}", String(live.step)) }),
+            model && /* @__PURE__ */ jsx4("span", { className: "bf-tl__live-model", title: modelTitle ?? model, children: model })
+          ] }),
+          !waiting && /* @__PURE__ */ jsx4("span", { className: "bf-tl__live-bar", "aria-hidden": true, children: /* @__PURE__ */ jsx4("span", { className: "bf-tl__live-bar-fill" }) }),
+          slow && !waiting && /* @__PURE__ */ jsx4("span", { className: "bf-tl__live-slow", children: labels.slow.replace("{elapsed}", formatElapsed(elapsed)) })
+        ] })
+      ]
+    }
+  );
+}
+var LiveActivity = React2.memo(LiveActivityInner);
+
+// src/ModelMoveStep.tsx
+import { memo } from "react";
+import { jsx as jsx5, jsxs as jsxs4 } from "react/jsx-runtime";
+function ModelMoveStepInner({ move, labels }) {
+  return /* @__PURE__ */ jsxs4("li", { className: "bf-tl__item bf-tl__item--memory", children: [
+    /* @__PURE__ */ jsx5("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx5("span", { className: "bf-tl__dot bf-tl__dot--muted", children: "\u21C4" }) }),
+    /* @__PURE__ */ jsx5("div", { className: "bf-tl__body", children: /* @__PURE__ */ jsx5("span", { className: "bf-tl__memory-line", title: labels.modelMoveHint, children: modelMoveLine(move, labels) }) })
+  ] });
+}
+var ModelMoveStep = memo(ModelMoveStepInner);
+
+// src/timeline/labels.ts
+import { DEFAULT_CHAT_ACTIVITY_LABELS } from "@seanhogg/builderforce-brain-embedded";
+
+// src/askUser.tsx
+import { useMemo as useMemo3, useState as useState5 } from "react";
+import {
+  parseAskUser,
+  selectPendingAskUser,
+  serializeAskUser,
+  stripAskUser,
+  askUserAnchorId
+} from "@seanhogg/builderforce-brain-embedded";
+import { jsx as jsx6, jsxs as jsxs5 } from "react/jsx-runtime";
+var DEFAULT_ASK_USER_LABELS = {
+  askSubmit: "Send",
+  askAnswered: "Answered",
+  askPending: "Answer needed",
+  askJumpTo: "Show in conversation",
+  askDismiss: "Dismiss"
+};
+function QuestionCard({
+  payload,
+  labels,
+  onAnswer,
+  anchorId
+}) {
+  const lab = useMemo3(() => ({ ...DEFAULT_ASK_USER_LABELS, ...labels }), [labels]);
+  const [answered, setAnswered] = useState5(null);
+  const [checked, setChecked] = useState5(() => /* @__PURE__ */ new Set());
+  const multi = payload.multiSelect === true;
+  const commit = (answer) => {
+    if (answered || !answer.trim()) return;
+    setAnswered(answer);
+    onAnswer(answer);
+  };
+  const toggle = (i) => {
+    setChecked((cur) => {
+      const next = new Set(cur);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+  };
+  const submitMulti = () => {
+    const picks = payload.options.filter((_, i) => checked.has(i)).map((o) => o.label);
+    if (picks.length) commit(picks.join(", "));
+  };
+  return /* @__PURE__ */ jsxs5("div", { id: anchorId, className: `bf-qcard${answered ? " bf-qcard--done" : ""}`, role: "group", "aria-label": payload.question, children: [
+    /* @__PURE__ */ jsx6("div", { className: "bf-qcard__q", children: payload.question }),
+    /* @__PURE__ */ jsx6("div", { className: "bf-qcard__opts", children: payload.options.map(
+      (opt, i) => multi ? /* @__PURE__ */ jsxs5("label", { className: `bf-qcard__opt bf-qcard__opt--check${checked.has(i) ? " is-checked" : ""}`, children: [
+        /* @__PURE__ */ jsx6(
+          "input",
+          {
+            type: "checkbox",
+            className: "bf-qcard__cb",
+            checked: checked.has(i),
+            disabled: !!answered,
+            onChange: () => toggle(i)
+          }
+        ),
+        /* @__PURE__ */ jsxs5("span", { className: "bf-qcard__opt-body", children: [
+          /* @__PURE__ */ jsx6("span", { className: "bf-qcard__opt-label", children: opt.label }),
+          opt.description && /* @__PURE__ */ jsx6("span", { className: "bf-qcard__opt-desc", children: opt.description })
+        ] })
+      ] }, i) : /* @__PURE__ */ jsxs5(
+        "button",
+        {
+          type: "button",
+          className: "bf-qcard__opt bf-qcard__opt--btn",
+          disabled: !!answered,
+          onClick: () => commit(opt.label),
+          children: [
+            /* @__PURE__ */ jsx6("span", { className: "bf-qcard__opt-label", children: opt.label }),
+            opt.description && /* @__PURE__ */ jsx6("span", { className: "bf-qcard__opt-desc", children: opt.description })
+          ]
+        },
+        i
+      )
+    ) }),
+    multi && !answered && /* @__PURE__ */ jsx6("button", { type: "button", className: "bf-qcard__submit", disabled: checked.size === 0, onClick: submitMulti, children: lab.askSubmit }),
+    answered && /* @__PURE__ */ jsx6("div", { className: "bf-qcard__answered", children: `${lab.askAnswered}: ${answered}` })
+  ] });
+}
+function PendingQuestionBanner({
+  payload,
+  labels,
+  onAnswer,
+  onReveal
+}) {
+  const lab = useMemo3(() => ({ ...DEFAULT_ASK_USER_LABELS, ...labels }), [labels]);
+  const [closed, setClosed] = useState5(false);
+  if (closed) return null;
+  const answer = (choice) => {
+    setClosed(true);
+    onAnswer(choice);
+  };
+  return /* @__PURE__ */ jsxs5("div", { className: "bf-qpend", role: "region", "aria-label": lab.askPending, children: [
+    /* @__PURE__ */ jsxs5("div", { className: "bf-qpend__bar", children: [
+      /* @__PURE__ */ jsx6("span", { className: "bf-qpend__badge", children: lab.askPending }),
+      /* @__PURE__ */ jsxs5("span", { className: "bf-qpend__actions", children: [
+        onReveal && /* @__PURE__ */ jsx6("button", { type: "button", className: "bf-qpend__jump", onClick: onReveal, children: lab.askJumpTo }),
+        /* @__PURE__ */ jsx6(
+          "button",
+          {
+            type: "button",
+            className: "bf-qpend__close",
+            "aria-label": lab.askDismiss,
+            title: lab.askDismiss,
+            onClick: () => setClosed(true),
+            children: "\xD7"
+          }
+        )
+      ] })
+    ] }),
+    /* @__PURE__ */ jsx6(QuestionCard, { payload, labels: lab, onAnswer: answer })
+  ] });
+}
+
+// src/attachments/labels.ts
+var DEFAULT_ATTACHMENT_PREVIEW_LABELS = {
+  open: "Open preview",
+  dialog: "Attachment preview",
+  close: "Close preview",
+  download: "Download",
+  downloading: "Downloading\u2026",
+  downloaded: "Saved",
+  downloadFailed: "Download failed",
+  noPreview: "No preview for this kind of file",
+  image: "Image",
+  unavailable: "This file is no longer available to download"
+};
+function attachmentPreviewLabels(overrides) {
+  return overrides ? { ...DEFAULT_ATTACHMENT_PREVIEW_LABELS, ...overrides } : DEFAULT_ATTACHMENT_PREVIEW_LABELS;
+}
+function attachmentPreviewLabelsFrom(lookup) {
+  return stringsFrom(DEFAULT_ATTACHMENT_PREVIEW_LABELS, lookup);
+}
+
+// src/timeline/labels.ts
+var DEFAULT_TIMELINE_LABELS = {
+  toolGroupCommands: "Ran commands ({count})",
+  toolGroupUsed: "Used {tools} ({count})",
+  toolGroupFailed: "{count} failed",
+  thinking: "Thinking\u2026",
+  attachmentPreview: DEFAULT_ATTACHMENT_PREVIEW_LABELS,
+  live: DEFAULT_LIVE_ACTIVITY_LABELS,
+  thoughtFor: "Thought for {duration}",
+  thought: "Thought",
+  replyFromThought: "Recovered from the model's reasoning \u2014 the turn ended without a separate reply.",
+  stoppedReply: "Stopped by you \u2014 this is what the model had written when you pressed Stop.",
+  stoppedBeforeStart: "Stopped by you before the run started \u2014 nothing was done.",
+  you: "You",
+  assistant: "BuilderForce",
+  subagentOf: "sub-agent of {owner}",
+  ownerTag: "owner",
+  input: "Input",
+  output: "Output",
+  error: "Error",
+  loading: "Loading\u2026",
+  empty: "Ask BuilderForce to build or change something.",
+  copy: "Copy",
+  copied: "Copied",
+  replay: "Send again",
+  rateUp: "Good response",
+  rateDown: "Bad response",
+  apply: "Apply",
+  createFile: "Create file",
+  preview: "Preview",
+  noOutput: "No output",
+  exitCode: "Exit {code}",
+  askSubmit: DEFAULT_ASK_USER_LABELS.askSubmit,
+  askAnswered: DEFAULT_ASK_USER_LABELS.askAnswered,
+  accountOwn: "Your account",
+  accountShared: "Shared pool",
+  accountByoUnused: "Your connected account wasn't used",
+  accountOnDevice: "On this device",
+  ranOnEvermind: "Generated by this project's Evermind model",
+  recallTitle: "Recalled {count} memories from Evermind v{version}",
+  recallHint: "This project's self-learning Evermind recalled these prior learnings and grounded the answer on them.",
+  memoryAnswerCache: "Answered from a saved reply \u2014 no model was called",
+  memoryAnswerEvermind: "Answered by Evermind v{version} \u2014 no other model was called",
+  memoryAnswerHint: "This project's memory already held an answer to this exact question, so it was replayed instead of running a model.",
+  memoryAnswerSymbols: "Answered from the workspace symbol index \u2014 no model was called",
+  memoryAnswerSymbolsHint: "The request only asked where these names are defined, and the symbol index resolved every one of them, so the definitions were listed instead of running a model.",
+  learnTitle: "Contributed this turn to Evermind v{version}",
+  learnHint: "This turn was contributed back to the project Evermind \u2014 it will be merged into the learned model.",
+  learnSkippedTitle: "Not learned this turn \u2014 {reason}",
+  learnSkippedHint: "This turn wasn't contributed to the project Evermind. \u201CLearning \u2014 Connected\u201D reflects the selected project's model, not whether this chat feeds it.",
+  learnSkipReason: {
+    "not-attached": "this chat isn\u2019t attached to a project",
+    "not-seeded": "this project has no Evermind model yet",
+    frozen: "this project\u2019s Evermind is frozen (read-only)"
+  },
+  learnTargetContributed: "Contributed to {name} (project #{projectId} v{version})",
+  learnTargetSkipped: "Skipped {name} (project #{projectId}) \u2014 {reason}",
+  reconcileTitle: "Reconciled {count} learned memories in Evermind v{version}",
+  reconcileHint: "The answer restated these recalled learnings, so it updates them (write-through cognition).",
+  contextCompacted: "Context auto-compacted: older steps summarized into a memory ({count})",
+  contextCompactedHint: "The conversation outgrew its working budget, so the older part was summarized into a memory note the model keeps working from. Nothing is deleted from this transcript.",
+  showEarlier: "Show earlier steps ({count})",
+  showNewer: "Show newer steps ({count})",
+  jumpToLatest: "Jump to latest",
+  scrollToLatest: "Scroll to latest",
+  ...DEFAULT_MODEL_MOVE_LABELS,
+  activity: DEFAULT_CHAT_ACTIVITY_LABELS
+};
+
+// src/timeline/useTranscriptScroll.ts
+import { useEffect as useEffect4, useRef as useRef4 } from "react";
+function useTranscriptScroll(autoScroll, revealMessage, conversationKey) {
+  const scrollRef = useRef4(null);
+  const contentRef = useRef4(null);
+  const pinnedRef = useRef4(true);
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  };
+  useEffect4(() => {
+    if (!autoScroll) return;
+    const scroller = scrollRef.current;
+    const content = contentRef.current;
+    if (!scroller || !content) return;
+    const stick = () => {
+      if (pinnedRef.current) scroller.scrollTop = scroller.scrollHeight;
+    };
+    stick();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(stick);
+    ro.observe(content);
+    return () => ro.disconnect();
+  }, [autoScroll]);
+  const prevConversationRef = useRef4(void 0);
+  useEffect4(() => {
+    if (prevConversationRef.current === conversationKey) return;
+    prevConversationRef.current = conversationKey;
+    pinnedRef.current = true;
+    const scroller = scrollRef.current;
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  }, [conversationKey]);
+  useEffect4(() => {
+    if (revealMessage == null) return;
+    pinnedRef.current = false;
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const jump = () => {
+      const scroller = scrollRef.current;
+      if (!scroller) return;
+      const target = document.getElementById(brainMessageAnchorId(revealMessage.id));
+      if (!target || !scroller.contains(target)) return;
+      const sRect = scroller.getBoundingClientRect();
+      const tRect = target.getBoundingClientRect();
+      const delta = tRect.top - sRect.top - (sRect.height - tRect.height) / 2;
+      scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: reduce ? "auto" : "smooth" });
+    };
+    jump();
+    const raf = requestAnimationFrame(jump);
+    const later = window.setTimeout(jump, 80);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(later);
+    };
+  }, [revealMessage]);
+  return { scrollRef, contentRef, onScroll };
+}
+
+// src/timeline/useRenderWindow.ts
+import { useCallback, useLayoutEffect as useLayoutEffect2, useMemo as useMemo4, useRef as useRef5, useState as useState6 } from "react";
+var TIMELINE_PAGE_SIZE = 150;
+var REVEAL_LEAD = 10;
+function renderRange(keys, anchor, revealIndex) {
+  const length = keys.length;
+  const newest = Math.max(0, length - TIMELINE_PAGE_SIZE);
+  const at = (key) => key === null ? -1 : keys.indexOf(key);
+  const anchoredStart = at(anchor.startKey);
+  const anchoredEnd = at(anchor.endKey);
+  const start = anchoredStart >= 0 ? Math.min(anchoredStart, newest) : newest;
+  const end = anchoredEnd >= 0 ? Math.max(anchoredEnd + 1, Math.min(length, start + TIMELINE_PAGE_SIZE)) : length;
+  if (revealIndex >= 0 && (revealIndex < start || revealIndex >= end)) {
+    const from = Math.max(0, revealIndex - REVEAL_LEAD);
+    return { start: from, end: Math.min(length, from + TIMELINE_PAGE_SIZE) };
+  }
+  return { start, end };
+}
+function lastStableKey(keys, end) {
+  for (let i = end - 1; i >= 0; i--) if (keys[i] !== "streaming") return keys[i];
+  return null;
+}
+var NEWEST = { startKey: null, endKey: null };
+function useRenderWindow(nodes, conversationKey, reveal, scrollRef) {
+  const [state, setState] = useState6(
+    { conversation: conversationKey, anchor: NEWEST, seenReveal: null }
+  );
+  const keys = useMemo4(() => nodes.map((n2) => n2.key), [nodes]);
+  let current = state;
+  if (current.conversation !== conversationKey) {
+    current = { conversation: conversationKey, anchor: NEWEST, seenReveal: current.seenReveal };
+    setState(current);
+  }
+  const pending = reveal && reveal.nonce !== current.seenReveal ? reveal : null;
+  if (pending) {
+    const shown = renderRange(keys, current.anchor, -1);
+    const inView = pending.index >= shown.start && pending.index < shown.end;
+    const around = renderRange(keys, current.anchor, pending.index);
+    current = {
+      ...current,
+      seenReveal: pending.nonce,
+      anchor: inView ? current.anchor : { startKey: keys[around.start] ?? null, endKey: around.end >= keys.length ? null : lastStableKey(keys, around.end) }
+    };
+    setState(current);
+  }
+  const range = renderRange(keys, current.anchor, -1);
+  const fromBottom = useRef5(null);
+  const move = useCallback((next, keepPlace) => {
+    const el = scrollRef.current;
+    if (keepPlace && el) fromBottom.current = el.scrollHeight - el.scrollTop;
+    setState((prev) => ({ ...prev, conversation: conversationKey, anchor: next }));
+  }, [scrollRef, conversationKey]);
+  useLayoutEffect2(() => {
+    const el = scrollRef.current;
+    if (el && fromBottom.current != null) el.scrollTop = el.scrollHeight - fromBottom.current;
+    fromBottom.current = null;
+  }, [scrollRef, range.start]);
+  const pinnedEnd = lastStableKey(keys, range.end);
+  const earlier = range.start > 0 ? { count: Math.min(range.start, TIMELINE_PAGE_SIZE), show: () => move({ startKey: keys[Math.max(0, range.start - TIMELINE_PAGE_SIZE)] ?? null, endKey: pinnedEnd }, true) } : null;
+  const atLatest = range.end >= keys.length;
+  const newer = !atLatest ? {
+    count: Math.min(keys.length - range.end, TIMELINE_PAGE_SIZE),
+    show: () => {
+      const end = range.end + TIMELINE_PAGE_SIZE;
+      move(end >= keys.length ? NEWEST : { startKey: keys[range.start] ?? null, endKey: lastStableKey(keys, end) }, false);
+    },
+    latest: () => move(NEWEST, false)
+  } : null;
+  return { visible: nodes.slice(range.start, range.end), earlier, newer, atLatest, latest: () => move(NEWEST, false) };
+}
+
+// src/timeline/MessageRows.tsx
+import { memo as memo4, useMemo as useMemo6 } from "react";
+
+// src/timeline/MessageAttachments.tsx
+import { memo as memo3 } from "react";
+
+// src/attachments/AttachmentPreview.tsx
+import { memo as memo2, useCallback as useCallback2, useEffect as useEffect5, useRef as useRef6, useState as useState7 } from "react";
+import { createPortal } from "react-dom";
+
+// src/attachments/browserDownload.ts
+function clickLink(href, name, newTab = false) {
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = name;
+  a.rel = "noopener";
+  if (newTab) a.target = "_blank";
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+function saveBlobAs(blob, name) {
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    clickLink(objectUrl, name);
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+  }
+}
+function dataCopyOf(item) {
+  const copy = safeAttachmentUrl(item.previewUrl);
+  return copy?.startsWith("data:") ? copy : void 0;
+}
+async function browserDownload(item) {
+  const url = safeAttachmentUrl(item.downloadUrl);
+  if (!url) throw new Error("");
+  if (url.startsWith("blob:") || url.startsWith("data:")) {
+    clickLink(url, item.name);
+    return true;
+  }
+  let res;
+  try {
+    res = await fetch(url, { credentials: "include" });
+  } catch {
+    const copy = dataCopyOf(item);
+    clickLink(copy ?? url, item.name, !copy);
+    return true;
+  }
+  if (!res.ok) {
+    const copy = dataCopyOf(item);
+    if (!copy) throw new Error("");
+    clickLink(copy, item.name);
+    return true;
+  }
+  saveBlobAs(await res.blob(), item.name);
+  return true;
+}
+
+// src/attachments/types.ts
+var isImageItem = (item) => !!item.previewUrl || !!item.type?.startsWith("image/");
+
+// src/attachments/AttachmentPreview.tsx
+import { jsx as jsx7, jsxs as jsxs6 } from "react/jsx-runtime";
+function formatFileSize(bytes, locale) {
+  const [value, unit] = bytes >= 1024 * 1024 ? [bytes / (1024 * 1024), "megabyte"] : bytes >= 1024 ? [bytes / 1024, "kilobyte"] : [bytes, "byte"];
+  try {
+    return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: 1 }).format(value);
+  } catch {
+    return `${Math.round(value * 10) / 10} ${unit === "megabyte" ? "MB" : unit === "kilobyte" ? "KB" : "B"}`;
+  }
+}
+var FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+function PreviewPanel({ item, onClose, labels, download, locale }) {
+  const panelRef = useRef6(null);
+  const closeRef = useRef6(null);
+  const [status, setStatus] = useState7({ kind: "idle" });
+  const [broken, setBroken] = useState7(false);
+  const alive = useRef6(true);
+  useEffect5(() => () => {
+    alive.current = false;
+  }, []);
+  useEffect5(() => {
+    closeRef.current?.focus();
+  }, []);
+  useEffect5(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  const trapTab = (e) => {
+    if (e.key !== "Tab") return;
+    const nodes = Array.from(panelRef.current?.querySelectorAll(FOCUSABLE) ?? []);
+    if (nodes.length === 0) return;
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  const onBackdrop = (e) => {
+    if (e.target === e.currentTarget) onClose();
+  };
+  const save = useCallback2(async () => {
+    setStatus({ kind: "busy" });
+    try {
+      const saved = await download(item);
+      if (alive.current) setStatus(saved === false ? { kind: "idle" } : { kind: "done" });
+    } catch (e) {
+      const message = e instanceof Error && e.message ? e.message : labels.downloadFailed;
+      if (alive.current) setStatus({ kind: "error", message });
+    }
+  }, [download, item, labels.downloadFailed]);
+  const imageSrc = safeAttachmentUrl(item.previewUrl ?? (item.type?.startsWith("image/") ? item.downloadUrl : void 0));
+  const showImage = isImageItem(item) && !!imageSrc && !broken;
+  const meta = [item.type, item.size != null ? formatFileSize(item.size, locale) : null].filter(Boolean).join(" \xB7 ");
+  const canDownload = !!item.downloadUrl;
+  const note = status.kind === "done" ? labels.downloaded : status.kind === "error" ? status.message : canDownload ? "" : labels.unavailable;
+  return /* @__PURE__ */ jsx7("div", { className: "bf-attp", onMouseDown: onBackdrop, children: /* @__PURE__ */ jsxs6(
+    "div",
+    {
+      ref: panelRef,
+      className: "bf-attp__panel",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-label": `${labels.dialog}: ${item.name}`,
+      onKeyDown: trapTab,
+      children: [
+        /* @__PURE__ */ jsxs6("div", { className: "bf-attp__head", children: [
+          /* @__PURE__ */ jsx7("span", { className: "bf-attp__title", title: item.name, children: item.name }),
+          /* @__PURE__ */ jsx7("button", { ref: closeRef, type: "button", className: "bf-attp__close", onClick: onClose, "aria-label": labels.close, title: labels.close, children: "\xD7" })
+        ] }),
+        /* @__PURE__ */ jsx7("div", { className: "bf-attp__body", children: showImage ? /* @__PURE__ */ jsx7("img", { src: imageSrc, alt: item.name, className: "bf-attp__image", onError: () => setBroken(true) }) : /* @__PURE__ */ jsxs6("div", { className: "bf-attp__file", children: [
+          /* @__PURE__ */ jsx7("span", { className: "bf-attp__glyph", "aria-hidden": "true", children: /* @__PURE__ */ jsxs6("svg", { viewBox: "0 0 24 24", width: "40", height: "40", fill: "none", stroke: "currentColor", strokeWidth: "1.5", children: [
+            /* @__PURE__ */ jsx7("path", { d: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" }),
+            /* @__PURE__ */ jsx7("path", { d: "M14 3v5h5" })
+          ] }) }),
+          /* @__PURE__ */ jsx7("span", { className: "bf-attp__filename", children: item.name }),
+          /* @__PURE__ */ jsx7("span", { className: "bf-attp__hint", children: labels.noPreview })
+        ] }) }),
+        /* @__PURE__ */ jsxs6("div", { className: "bf-attp__foot", children: [
+          /* @__PURE__ */ jsxs6("div", { className: "bf-attp__info", children: [
+            meta && /* @__PURE__ */ jsx7("span", { className: "bf-attp__meta", children: meta }),
+            /* @__PURE__ */ jsx7("span", { className: `bf-attp__note${status.kind === "error" ? " bf-attp__note--error" : ""}`, role: "status", "aria-live": "polite", children: note })
+          ] }),
+          /* @__PURE__ */ jsx7(
+            "button",
+            {
+              type: "button",
+              className: "bf-attp__download",
+              onClick: () => {
+                void save();
+              },
+              disabled: !canDownload || status.kind === "busy",
+              "aria-busy": status.kind === "busy",
+              children: status.kind === "busy" ? labels.downloading : labels.download
+            }
+          )
+        ] })
+      ]
+    }
+  ) });
+}
+function AttachmentPreviewInner({ item, onClose, labels, download = browserDownload, locale }) {
+  if (!item) return null;
+  const panel = /* @__PURE__ */ jsx7(
+    PreviewPanel,
+    {
+      item,
+      onClose,
+      labels: attachmentPreviewLabels(labels),
+      download,
+      locale
+    },
+    `${item.key ?? ""}|${item.name}|${item.downloadUrl ?? item.previewUrl ?? ""}`
+  );
+  return typeof document !== "undefined" ? createPortal(panel, document.body) : panel;
+}
+var AttachmentPreview = memo2(AttachmentPreviewInner);
+
+// src/attachments/useAttachmentPreview.ts
+import { useCallback as useCallback3, useMemo as useMemo5, useRef as useRef7, useState as useState8 } from "react";
+function useAttachmentPreview() {
+  const [item, setItem] = useState8(null);
+  const trigger = useRef7(null);
+  const open = useCallback3((next, from) => {
+    trigger.current = from ?? null;
+    setItem(next);
+  }, []);
+  const close = useCallback3(() => {
+    setItem(null);
+    const el = trigger.current;
+    trigger.current = null;
+    if (el && el.isConnected) el.focus();
+  }, []);
+  const replace = useCallback3((next) => setItem(next), []);
+  return useMemo5(() => ({ item, open, close, replace }), [item, open, close, replace]);
+}
+
+// src/timeline/MessageAttachments.tsx
+import { Fragment as Fragment3, jsx as jsx8, jsxs as jsxs7 } from "react/jsx-runtime";
+var durableUrl = (url) => url && !url.startsWith("blob:") ? url : void 0;
+function attachmentDownloadUrl(href, preview) {
+  const link = safeAttachmentUrl(href);
+  const copy = safeAttachmentUrl(preview);
+  return durableUrl(link) ?? durableUrl(copy) ?? link ?? copy;
+}
+var imageItem = (im, fallbackName) => ({
+  name: im.name || fallbackName,
+  ...im.type ? { type: im.type } : {},
+  ...im.key ? { key: im.key } : {},
+  ...safeAttachmentUrl(im.url) ? { previewUrl: im.url } : {},
+  downloadUrl: attachmentDownloadUrl(im.href, im.url)
+});
+var fileItem = (f) => {
+  const downloadUrl = attachmentDownloadUrl(f.href, void 0);
+  return {
+    name: f.name,
+    ...f.type ? { type: f.type } : {},
+    ...f.key ? { key: f.key } : {},
+    ...downloadUrl ? { downloadUrl } : {}
+  };
+};
+function MessageAttachmentsInner({ images, files, labels, download }) {
+  const imageFallbackName = labels.image;
+  const preview = useAttachmentPreview();
+  if (images.length === 0 && files.length === 0) return null;
+  return /* @__PURE__ */ jsxs7(Fragment3, { children: [
+    images.length > 0 && /* @__PURE__ */ jsx8("div", { className: "bf-tl__images", children: images.map((im, i) => {
+      const item = imageItem(im, imageFallbackName);
+      return /* @__PURE__ */ jsx8(
+        "button",
+        {
+          type: "button",
+          className: "bf-tl__image-btn",
+          "aria-haspopup": "dialog",
+          "aria-label": `${labels.open}: ${item.name}`,
+          title: item.name,
+          onClick: (e) => preview.open(item, e.currentTarget),
+          children: /* @__PURE__ */ jsx8("img", { src: safeAttachmentUrl(im.url), alt: "", className: "bf-tl__image" })
+        },
+        i
+      );
+    }) }),
+    files.length > 0 && /* @__PURE__ */ jsx8("div", { className: "bf-tl__files", children: files.map((f, i) => {
+      const item = fileItem(f);
+      return /* @__PURE__ */ jsx8(
+        "button",
+        {
+          type: "button",
+          className: "bf-tl__file",
+          "aria-haspopup": "dialog",
+          "aria-label": `${labels.open}: ${f.name}`,
+          title: f.name,
+          onClick: (e) => preview.open(item, e.currentTarget),
+          children: /* @__PURE__ */ jsx8("span", { className: "bf-tl__file-name", children: f.name })
+        },
+        i
+      );
+    }) }),
+    /* @__PURE__ */ jsx8(AttachmentPreview, { item: preview.item, onClose: preview.close, labels, download })
+  ] });
+}
+var MessageAttachments = memo3(MessageAttachmentsInner);
+
+// src/timeline/MessageRows.tsx
+import {
+  isStoppedBeforeStart,
+  isStoppedTurn,
+  parseDirectedRecipients,
+  parseMessageAuthor,
+  parseMessageProvenance,
+  parseSubagentOrigin
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/ParticipantBadge.tsx
+import { jsx as jsx9, jsxs as jsxs8 } from "react/jsx-runtime";
+function initialsOf(name) {
+  const words = name.trim().replace(/[()[\]{}]/g, " ").split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+var AVATAR_COLORS = ["#2563eb", "#7c3aed", "#db2777", "#dc2626", "#ea580c", "#0891b2", "#059669", "#4f46e5"];
+function avatarColor(seed) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = h * 31 + seed.charCodeAt(i) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+function Avatar({ name, kind = "agent", size = 18, title, style }) {
+  return /* @__PURE__ */ jsx9(
+    "span",
+    {
+      "aria-hidden": true,
+      title: title ?? name,
+      style: {
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: size,
+        height: size,
+        flex: `0 0 ${size}px`,
+        borderRadius: kind === "human" ? "50%" : Math.round(size * 0.3),
+        background: avatarColor(name),
+        color: "#fff",
+        fontSize: Math.max(8, Math.round(size * 0.44)),
+        fontWeight: 700,
+        lineHeight: 1,
+        letterSpacing: "-0.02em",
+        userSelect: "none",
+        ...style
+      },
+      children: initialsOf(name)
+    }
+  );
+}
+function RecipientsBadge({ recipients, max = 3, size = 15 }) {
+  if (recipients.length === 0) return null;
+  const shown = recipients.slice(0, max);
+  const extra = recipients.length - shown.length;
+  const overlap = Math.round(size * 0.3);
+  return /* @__PURE__ */ jsxs8("span", { title: recipients.map((r) => r.name).join(", "), style: { display: "inline-flex", alignItems: "center", gap: 4, minWidth: 0, opacity: 0.9 }, children: [
+    /* @__PURE__ */ jsx9("span", { "aria-hidden": true, style: { opacity: 0.6 }, children: "\u2192" }),
+    /* @__PURE__ */ jsx9("span", { style: { display: "inline-flex", alignItems: "center", flex: "0 0 auto" }, children: shown.map((r, i) => /* @__PURE__ */ jsx9(
+      Avatar,
+      {
+        name: r.name,
+        kind: r.kind,
+        size,
+        style: i > 0 ? { marginLeft: -overlap, boxShadow: "0 0 0 1.5px var(--bf-surface, #1b1b1b)" } : void 0
+      },
+      `${r.kind}:${r.ref}`
+    )) }),
+    /* @__PURE__ */ jsxs8("span", { style: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: [
+      shown.map((r) => r.name).join(", "),
+      extra > 0 ? ` +${extra}` : ""
+    ] })
+  ] });
+}
+
+// src/timeline/dotIcon.ts
+function dotIcon(kind, isError) {
+  if (isError) return "\u2717";
+  switch (kind) {
+    case "user":
+      return "\u203A";
+    case "assistant":
+      return "\u2726";
+    case "thinking":
+      return "\u2234";
+    case "tool":
+      return "\u2699";
+    case "error":
+      return "\u2717";
+    case "recall":
+    case "memoryAnswer":
+    case "learn":
+    case "reconcile":
+      return "\u{1F9E0}";
+    case "compacted":
+      return "\u21CA";
+    default:
+      return "\u2022";
+  }
+}
+
+// src/CopyButton.tsx
+import { useState as useState9 } from "react";
+import { jsx as jsx10 } from "react/jsx-runtime";
+var CONFIRM_MS = 1500;
+function CopyButton({ text, labels, icon = false }) {
+  const [copied, setCopied] = useState9(false);
+  return /* @__PURE__ */ jsx10(
+    "button",
+    {
+      type: "button",
+      className: icon ? "bf-tl__act" : "bf-tl__copy",
+      title: copied ? labels.copied : labels.copy,
+      "aria-label": copied ? labels.copied : labels.copy,
+      "data-state": copied ? "done" : void 0,
+      onClick: (e) => {
+        e.stopPropagation();
+        void navigator.clipboard?.writeText(text).then(
+          () => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), CONFIRM_MS);
+          },
+          () => {
+          }
+        );
+      },
+      children: icon ? /* @__PURE__ */ jsx10("span", { "aria-hidden": true, children: copied ? "\u2713" : "\u29C9" }) : copied ? labels.copied : labels.copy
+    }
+  );
+}
+
+// src/timeline/MessageActions.tsx
+import { Fragment as Fragment4, jsx as jsx11, jsxs as jsxs9 } from "react/jsx-runtime";
+function MessageActions({
+  message,
+  role,
+  text,
+  labels,
+  onReplay,
+  onRate,
+  rating
+}) {
+  if (!text.trim()) return null;
+  const rate = (next) => (event) => {
+    event.stopPropagation();
+    onRate?.(message, rating === next ? 0 : next);
+  };
+  return /* @__PURE__ */ jsxs9(Fragment4, { children: [
+    /* @__PURE__ */ jsx11(CopyButton, { text, labels, icon: true }),
+    onReplay && /* @__PURE__ */ jsx11(
+      "button",
+      {
+        type: "button",
+        className: "bf-tl__act",
+        title: labels.replay,
+        "aria-label": labels.replay,
+        onClick: (e) => {
+          e.stopPropagation();
+          onReplay(message, role);
+        },
+        children: /* @__PURE__ */ jsx11("span", { "aria-hidden": true, children: "\u21BB" })
+      }
+    ),
+    onRate && role === "assistant" && /* @__PURE__ */ jsxs9(Fragment4, { children: [
+      /* @__PURE__ */ jsx11(
+        "button",
+        {
+          type: "button",
+          className: "bf-tl__act",
+          title: labels.rateUp,
+          "aria-label": labels.rateUp,
+          "aria-pressed": rating === 1,
+          "data-state": rating === 1 ? "done" : void 0,
+          onClick: rate(1),
+          children: /* @__PURE__ */ jsx11("span", { "aria-hidden": true, children: "\u{1F44D}" })
+        }
+      ),
+      /* @__PURE__ */ jsx11(
+        "button",
+        {
+          type: "button",
+          className: "bf-tl__act",
+          title: labels.rateDown,
+          "aria-label": labels.rateDown,
+          "aria-pressed": rating === -1,
+          "data-state": rating === -1 ? "done" : void 0,
+          onClick: rate(-1),
+          children: /* @__PURE__ */ jsx11("span", { "aria-hidden": true, children: "\u{1F44E}" })
+        }
+      )
+    ] })
+  ] });
+}
+
+// src/timeline/ProvenanceChip.tsx
+import { displayModelName, servedModelLabel } from "@seanhogg/builderforce-brain-embedded";
+import { jsx as jsx12, jsxs as jsxs10 } from "react/jsx-runtime";
+function ProvenanceChip({
+  prov,
+  labels,
+  identity
+}) {
+  const unused = prov.account === "shared_byo_unused";
+  const served = servedModelLabel(prov.model);
+  const account = served.hostedFromHere ? "own" : prov.account;
+  const badge2 = served.onDevice ? labels.accountOnDevice : account === "own" ? labels.accountOwn : unused ? labels.accountByoUnused : account === "shared" ? labels.accountShared : null;
+  const variant = served.onDevice || account === "own" ? "bf-tl__prov--own" : unused ? "bf-tl__prov--unused" : "bf-tl__prov--shared";
+  const name = served.name ?? displayModelName(prov.model, identity, { account });
+  const modelTitle = served.name ? prov.model : prov.vendor && name === prov.model ? `${name} \xB7 ${prov.vendor}` : name;
+  return /* @__PURE__ */ jsxs10("div", { className: `bf-tl__prov ${variant}`, children: [
+    /* @__PURE__ */ jsx12("span", { className: "bf-tl__prov-model", title: modelTitle, children: name }),
+    badge2 && /* @__PURE__ */ jsx12("span", { className: "bf-tl__prov-badge", children: badge2 }),
+    prov.evermind ? /* @__PURE__ */ jsx12("span", { className: "bf-tl__prov-evermind", title: labels.ranOnEvermind, children: `\u{1F9E0} Evermind v${prov.evermind.version}` }) : null
+  ] });
+}
+
+// src/timeline/MessageRows.tsx
+import { jsx as jsx13, jsxs as jsxs11 } from "react/jsx-runtime";
+var NO_FILES = [];
+function UserRowInner({
+  node,
+  labels,
+  focusClass,
+  renderMsg,
+  onReplay,
+  onDownloadAttachment,
+  pending = false
+}) {
+  const previewLabels = useMemo6(() => attachmentPreviewLabels(labels.attachmentPreview), [labels.attachmentPreview]);
+  const to = parseDirectedRecipients(node.message);
+  const author = parseMessageAuthor(node.message);
+  return /* @__PURE__ */ jsxs11("li", { id: pending ? void 0 : brainMessageAnchorId(node.message.id), className: `bf-tl__item bf-tl__item--user${focusClass}`, children: [
+    /* @__PURE__ */ jsx13("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx13("span", { className: "bf-tl__dot", children: author ? /* @__PURE__ */ jsx13(Avatar, { name: author.name, kind: author.kind, size: 16 }) : dotIcon("user") }) }),
+    /* @__PURE__ */ jsxs11("div", { className: "bf-tl__body", children: [
+      /* @__PURE__ */ jsxs11("div", { className: "bf-tl__role", style: to.length > 0 ? { display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" } : void 0, children: [
+        /* @__PURE__ */ jsx13("span", { children: author ? author.name : labels.you }),
+        /* @__PURE__ */ jsx13(RecipientsBadge, { recipients: to })
+      ] }),
+      /* @__PURE__ */ jsx13(
+        MessageAttachments,
+        {
+          images: node.images,
+          files: node.files ?? NO_FILES,
+          labels: previewLabels,
+          download: onDownloadAttachment
+        }
+      ),
+      node.text && /* @__PURE__ */ jsx13("div", { className: "bf-tl__bubble bf-tl__bubble--user", children: renderMsg(node.message, "user", node.text) }),
+      !pending && /* @__PURE__ */ jsx13("div", { className: "bf-tl__actions bf-tl__actions--hover", children: /* @__PURE__ */ jsx13(MessageActions, { message: node.message, role: "user", text: node.text, labels, onReplay }) })
+    ] })
+  ] });
+}
+function AssistantRowInner({
+  node,
+  labels,
+  focusClass,
+  renderMsg,
+  assistant,
+  stranded,
+  hasSubagents,
+  modelIdentity,
+  onAnswerQuestion,
+  onReplay,
+  onRate,
+  rating,
+  renderAssistantActions,
+  renderAfterMessage
+}) {
+  const author = parseMessageAuthor(node.message);
+  const card = onAnswerQuestion ? parseAskUser(node.text) : null;
+  const bodyText = card ? stripAskUser(node.text) : node.text;
+  const prov = parseMessageProvenance(node.message);
+  const answer = answerTextOf(bodyText);
+  const rescued = node.key === stranded ? thoughtTextOf(bodyText) : "";
+  const stopped = isStoppedTurn(node.message);
+  const neverStarted = isStoppedBeforeStart(node.message);
+  if (!answer && bodyText && !card && !rescued && !stopped) {
+    return /* @__PURE__ */ jsxs11("li", { id: brainMessageAnchorId(node.message.id), className: `bf-tl__item bf-tl__item--thought${focusClass}`, children: [
+      /* @__PURE__ */ jsx13("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx13("span", { className: "bf-tl__dot bf-tl__dot--muted", children: dotIcon("thinking") }) }),
+      /* @__PURE__ */ jsxs11("div", { className: "bf-tl__body bf-tl__thought-line", children: [
+        renderMsg(node.message, "assistant", bodyText),
+        prov && /* @__PURE__ */ jsx13(ProvenanceChip, { prov, labels, identity: modelIdentity }),
+        renderAfterMessage?.(node.message)
+      ] })
+    ] });
+  }
+  return /* @__PURE__ */ jsxs11("li", { id: brainMessageAnchorId(node.message.id), className: `bf-tl__item bf-tl__item--assistant${focusClass}`, children: [
+    /* @__PURE__ */ jsx13("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx13("span", { className: "bf-tl__dot", children: author ? /* @__PURE__ */ jsx13(Avatar, { name: author.name, kind: author.kind, size: 16 }) : dotIcon("assistant") }) }),
+    /* @__PURE__ */ jsxs11("div", { className: "bf-tl__body", children: [
+      /* @__PURE__ */ jsxs11("div", { className: "bf-tl__role", children: [
+        author ? author.name : assistant,
+        /* @__PURE__ */ jsx13(OriginTag, { message: node.message, owner: !author && hasSubagents, labels })
+      ] }),
+      rescued && /* @__PURE__ */ jsx13("div", { className: "bf-tl__rescued", children: labels.replyFromThought }),
+      stopped && /* @__PURE__ */ jsx13("div", { className: "bf-tl__rescued", children: neverStarted ? labels.stoppedBeforeStart : labels.stoppedReply }),
+      bodyText && !neverStarted && /* @__PURE__ */ jsx13("div", { className: "bf-tl__bubble", children: renderMsg(node.message, "assistant", rescued || bodyText) }),
+      card && onAnswerQuestion && /* @__PURE__ */ jsx13(
+        QuestionCard,
+        {
+          payload: card,
+          labels: { askSubmit: labels.askSubmit, askAnswered: labels.askAnswered },
+          onAnswer: onAnswerQuestion,
+          anchorId: askUserAnchorId(node.message.id)
+        }
+      ),
+      /* @__PURE__ */ jsxs11("div", { className: "bf-tl__foot", children: [
+        prov && /* @__PURE__ */ jsx13(ProvenanceChip, { prov, labels, identity: modelIdentity }),
+        /* @__PURE__ */ jsxs11("div", { className: "bf-tl__actions bf-tl__actions--hover", children: [
+          /* @__PURE__ */ jsx13(
+            MessageActions,
+            {
+              message: node.message,
+              role: "assistant",
+              text: answer || rescued,
+              labels,
+              onReplay,
+              onRate,
+              rating
+            }
+          ),
+          renderAssistantActions?.(node.message)
+        ] })
+      ] }),
+      renderAfterMessage?.(node.message)
+    ] })
+  ] });
+}
+function OriginTag({ message, owner, labels }) {
+  const origin = parseSubagentOrigin(message);
+  if (origin) {
+    return /* @__PURE__ */ jsx13("span", { className: "bf-tl__origin", children: `${labels.subagentOf.replace("{owner}", origin.owner)} \xB7 ${origin.handle}` });
+  }
+  return owner ? /* @__PURE__ */ jsx13("span", { className: "bf-tl__origin", children: labels.ownerTag }) : null;
+}
+var UserRow = memo4(UserRowInner);
+var AssistantRow = memo4(AssistantRowInner);
+
+// src/timeline/MemoryRows.tsx
+import { memo as memo6 } from "react";
+
+// src/prefetch/PrefetchChips.tsx
+import { memo as memo5, useEffect as useEffect6, useRef as useRef8 } from "react";
+import { Fragment as Fragment5, jsx as jsx14, jsxs as jsxs12 } from "react/jsx-runtime";
+var DEFAULT_PREFETCH_CHIP_LABELS = {
+  confirmPrompt: "Run {action}? It changes files in your workspace.",
+  confirm: "Run",
+  dismiss: "Dismiss",
+  aria: "Confirm a workspace change",
+  answeredBy: "Answered by {action} \u2014 no model was called",
+  answeredHint: "A deterministic tool answered this request directly, so no model ran.",
+  nextSteps: "Next steps"
+};
+function prefetchChipLabelsFrom(lookup) {
+  return stringsFrom(DEFAULT_PREFETCH_CHIP_LABELS, lookup);
+}
+function prefetchLabelText(labelOf, labelKey, fallback) {
+  return labelOf?.(labelKey) || fallback;
+}
+function withAction(sentence, action) {
+  const [before, after = ""] = sentence.split("{action}");
+  return /* @__PURE__ */ jsxs12(Fragment5, { children: [
+    before,
+    /* @__PURE__ */ jsx14("strong", { children: action }),
+    after
+  ] });
+}
+var PrefetchConfirmChip = memo5(function PrefetchConfirmChip2({
+  confirm,
+  onConfirm,
+  onDismiss,
+  labels: overrides,
+  labelOf,
+  className
+}) {
+  const labels = { ...DEFAULT_PREFETCH_CHIP_LABELS, ...overrides };
+  const runRef = useRef8(null);
+  useEffect6(() => runRef.current?.focus(), [confirm]);
+  const action = prefetchLabelText(labelOf, confirm.labelKey, confirm.actionId);
+  const onKeyDown = (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onDismiss();
+    }
+  };
+  return /* @__PURE__ */ jsxs12(
+    "div",
+    {
+      role: "group",
+      "aria-label": labels.aria,
+      className: ["bf-prefetch-confirm", className].filter(Boolean).join(" "),
+      onKeyDown,
+      "data-action": confirm.actionId,
+      children: [
+        /* @__PURE__ */ jsx14("span", { className: "bf-prefetch-confirm__prompt", children: withAction(labels.confirmPrompt, action) }),
+        confirm.request && /* @__PURE__ */ jsx14("span", { className: "bf-prefetch-confirm__request", title: confirm.request, children: confirm.request }),
+        confirm.detail && /* @__PURE__ */ jsx14("span", { className: "bf-prefetch-confirm__detail", children: confirm.detail }),
+        /* @__PURE__ */ jsxs12("span", { className: "bf-prefetch-confirm__actions", children: [
+          /* @__PURE__ */ jsx14("button", { ref: runRef, type: "button", className: "bf-chip-btn bf-chip-btn--primary", onClick: onConfirm, children: labels.confirm }),
+          /* @__PURE__ */ jsx14("button", { type: "button", className: "bf-chip-btn", onClick: onDismiss, children: labels.dismiss })
+        ] })
+      ]
+    }
+  );
+});
+var PrefetchAnswerChips = memo5(function PrefetchAnswerChips2({ chips, onChip, labels: overrides, labelOf }) {
+  if (chips.length === 0) return null;
+  const labels = { ...DEFAULT_PREFETCH_CHIP_LABELS, ...overrides };
+  return /* @__PURE__ */ jsx14("div", { role: "group", "aria-label": labels.nextSteps, className: "bf-prefetch-chips", children: chips.map((chip) => /* @__PURE__ */ jsx14("button", { type: "button", className: "bf-chip-btn", onClick: () => onChip(chip), children: prefetchLabelText(labelOf, chip.labelKey, chip.labelKey) }, `${chip.command}:${chip.labelKey}`)) });
+});
+function prefetchAnsweredTitle(labels, labelOf, actionId) {
+  const l = { ...DEFAULT_PREFETCH_CHIP_LABELS, ...labels };
+  return withAction(l.answeredBy, prefetchLabelText(labelOf, `prefetch.action.${actionId}`, actionId));
+}
+
+// src/timeline/MemoryRows.tsx
+import { jsx as jsx15, jsxs as jsxs13 } from "react/jsx-runtime";
+function MemoryLine({ kind, title, hint, children }) {
+  return /* @__PURE__ */ jsxs13("li", { className: "bf-tl__item bf-tl__item--memory", children: [
+    /* @__PURE__ */ jsx15("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx15("span", { className: "bf-tl__dot bf-tl__dot--muted", children: dotIcon(kind) }) }),
+    /* @__PURE__ */ jsxs13("div", { className: "bf-tl__body", children: [
+      /* @__PURE__ */ jsx15("span", { className: "bf-tl__memory-line", title: hint, children: title }),
+      children
+    ] })
+  ] });
+}
+function RecallRowInner({ node, labels }) {
+  const title = labels.recallTitle.replace("{count}", String(node.count)).replace("{version}", String(node.version));
+  return /* @__PURE__ */ jsxs13("li", { className: "bf-tl__item bf-tl__item--memory", children: [
+    /* @__PURE__ */ jsx15("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx15("span", { className: "bf-tl__dot bf-tl__dot--muted", children: dotIcon("recall") }) }),
+    /* @__PURE__ */ jsx15("div", { className: "bf-tl__body", children: /* @__PURE__ */ jsxs13("details", { className: "bf-tl__tool bf-tl__memory", children: [
+      /* @__PURE__ */ jsxs13("summary", { className: "bf-tl__tool-head", title: labels.recallHint, children: [
+        /* @__PURE__ */ jsx15("span", { className: "bf-tl__tool-name", children: title }),
+        /* @__PURE__ */ jsx15("span", { className: "bf-tl__tool-caret", "aria-hidden": true, children: "\u25B8" })
+      ] }),
+      /* @__PURE__ */ jsx15("div", { className: "bf-tl__tool-body", children: /* @__PURE__ */ jsx15("ol", { className: "bf-tl__memory-list", children: node.items.map((it) => /* @__PURE__ */ jsxs13("li", { className: "bf-tl__memory-item", children: [
+        /* @__PURE__ */ jsxs13("span", { className: "bf-tl__memory-score", "aria-hidden": true, children: [
+          Math.round(it.score * 100),
+          "%"
+        ] }),
+        /* @__PURE__ */ jsx15("span", { className: "bf-tl__memory-text", children: it.text })
+      ] }, it.id)) }) })
+    ] }) })
+  ] });
+}
+function MemoryAnswerRowInner({ node, labels, prefetch }) {
+  if (node.source === "prefetch" && node.actionId) {
+    const hint = prefetch?.labels?.answeredHint ?? DEFAULT_PREFETCH_CHIP_LABELS.answeredHint;
+    return /* @__PURE__ */ jsx15(MemoryLine, { kind: "memoryAnswer", title: prefetchAnsweredTitle(prefetch?.labels, prefetch?.labelOf, node.actionId), hint, children: prefetch?.onChip && node.chips?.length ? /* @__PURE__ */ jsx15(PrefetchAnswerChips, { chips: node.chips, onChip: prefetch.onChip, ...prefetch.labels ? { labels: prefetch.labels } : {}, ...prefetch.labelOf ? { labelOf: prefetch.labelOf } : {} }) : null });
+  }
+  if (node.source === "symbol-index") {
+    return /* @__PURE__ */ jsx15(MemoryLine, { kind: "memoryAnswer", title: labels.memoryAnswerSymbols, hint: labels.memoryAnswerSymbolsHint });
+  }
+  const title = node.source === "evermind" && node.version != null ? labels.memoryAnswerEvermind.replace("{version}", String(node.version)) : labels.memoryAnswerCache;
+  return /* @__PURE__ */ jsx15(MemoryLine, { kind: "memoryAnswer", title, hint: labels.memoryAnswerHint });
+}
+function LearnRowInner({ node, labels }) {
+  if (node.targets && node.targets.length > 0) {
+    const lines = node.targets.map((tg) => {
+      if (tg.learned) {
+        return labels.learnTargetContributed.replace("{name}", tg.name).replace("{projectId}", String(tg.projectId)).replace("{version}", String(tg.version));
+      }
+      const reasonLabel = tg.reason && tg.reason !== "too-short" ? labels.learnSkipReason[tg.reason] : null;
+      return reasonLabel ? labels.learnTargetSkipped.replace("{name}", tg.name).replace("{projectId}", String(tg.projectId)).replace("{reason}", reasonLabel) : null;
+    }).filter((s) => !!s);
+    if (lines.length === 0) return null;
+    return /* @__PURE__ */ jsx15(MemoryLine, { kind: "learn", title: lines.join("; ") });
+  }
+  const title = node.skipped ? labels.learnSkippedTitle.replace("{reason}", labels.learnSkipReason[node.skipped]) : labels.learnTitle.replace("{version}", String(node.version));
+  const hint = node.skipped ? labels.learnSkippedHint : labels.learnHint;
+  return /* @__PURE__ */ jsx15(MemoryLine, { kind: "learn", title, hint });
+}
+function ReconcileRowInner({ node, labels }) {
+  const title = labels.reconcileTitle.replace("{count}", String(node.count)).replace("{version}", String(node.version));
+  return /* @__PURE__ */ jsx15(MemoryLine, { kind: "reconcile", title, hint: labels.reconcileHint });
+}
+function CompactedRowInner({ node, labels }) {
+  const title = labels.contextCompacted.replace("{count}", String(node.count));
+  return /* @__PURE__ */ jsxs13("li", { className: "bf-tl__item bf-tl__item--memory", children: [
+    /* @__PURE__ */ jsx15("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx15("span", { className: "bf-tl__dot bf-tl__dot--muted", children: dotIcon("compacted") }) }),
+    /* @__PURE__ */ jsx15("div", { className: "bf-tl__body", children: node.note ? /* @__PURE__ */ jsxs13("details", { className: "bf-tl__tool bf-tl__memory", children: [
+      /* @__PURE__ */ jsxs13("summary", { className: "bf-tl__tool-head", title: labels.contextCompactedHint, children: [
+        /* @__PURE__ */ jsx15("span", { className: "bf-tl__tool-name", children: title }),
+        /* @__PURE__ */ jsx15("span", { className: "bf-tl__tool-caret", "aria-hidden": true, children: "\u25B8" })
+      ] }),
+      /* @__PURE__ */ jsx15("div", { className: "bf-tl__tool-body", children: /* @__PURE__ */ jsx15("p", { className: "bf-tl__memory-note", children: node.note }) })
+    ] }) : (
+      // Known only from the run's step: there is no saved note to expand.
+      /* @__PURE__ */ jsx15("div", { className: "bf-tl__tool-head bf-tl__memory", title: labels.contextCompactedHint, children: /* @__PURE__ */ jsx15("span", { className: "bf-tl__tool-name", children: title }) })
+    ) })
+  ] });
+}
+var RecallRow = memo6(RecallRowInner);
+var MemoryAnswerRow = memo6(MemoryAnswerRowInner);
+var LearnRow = memo6(LearnRowInner);
+var ReconcileRow = memo6(ReconcileRowInner);
+var CompactedRow = memo6(CompactedRowInner);
+
+// src/timeline/StepRows.tsx
+import { memo as memo7 } from "react";
+import { activityIcon, activityTone, chatActivityText, chatErrorAction } from "@seanhogg/builderforce-brain-embedded";
+
+// src/chatErrorMessage.ts
+function engineMessage(code, labels, fallback) {
+  switch (code) {
+    case "bfi_engine_crashed":
+      return labels.engineCrashed;
+    case "page_engine_detached":
+      return labels.engineDetached;
+    case "model_keeps_crashing":
+      return labels.modelKeepsCrashing;
+    default:
+      return fallback;
+  }
+}
+function platformRefusedMessage(setting, labels) {
+  if (setting === "synchronize") return labels.platformRefusedSync;
+  if (setting === "inferenceMode" || setting === void 0) return labels.platformRefusedMode;
+  return labels.platformRefusedSetting;
+}
+function chatErrorMessage(error, action, labels) {
+  switch (action?.kind) {
+    case "sign_in":
+      return labels.noModel;
+    case "no_local_model":
+      return labels.noLocalModel;
+    case "no_specific_model":
+      return labels.noSpecificModel;
+    case "local_engine_failed":
+      return engineMessage(action.engineCode, labels, error);
+    case "platform_refused":
+      return platformRefusedMessage(action.setting, labels);
+    case "continuation_timed_out":
+      return labels.continuationTimedOut;
+    case "model_unresponsive":
+      return labels.modelUnresponsive.replace("{model}", action.model ?? "");
+    case "provider_sign_in":
+      return labels.providerSignIn.replace("{label}", action.label ?? action.provider ?? "");
+    default:
+      return error;
+  }
+}
+
+// src/ChatErrorBanner.tsx
+import { jsx as jsx16, jsxs as jsxs14 } from "react/jsx-runtime";
+var DEFAULT_CHAT_ERROR_LABELS = {
+  reconnect: "Reconnect",
+  upgrade: "Upgrade",
+  upgradeToPlan: "Upgrade to {plan}",
+  addCard: "Add a card",
+  signIn: "Sign in",
+  noModel: "No model is available. Sign in, or start a model on this device.",
+  noLocalModel: "No model on this device can answer. Switch to Hybrid, or download a local model.",
+  switchToHybrid: "Switch to Hybrid",
+  downloadLocalModel: "Download a local model",
+  noSpecificModel: "Specific model is on, but no model is picked. Pick one, or switch to Hybrid.",
+  pickModel: "Pick a model",
+  engineCrashed: "The on-device model crashed. Send again to restart it.",
+  engineDetached: "The on-device model stopped before it finished. Send again to retry.",
+  modelKeepsCrashing: "This model keeps crashing on this device. Remove it, or try another model.",
+  continuationTimedOut: "That took too long. Your message is kept and will be read with your next message.",
+  modelUnresponsive: "{model} isn't responding. Choose another model to continue.",
+  chooseAnotherModel: "Choose model",
+  providerSignIn: "{label} needs you to sign in again.",
+  signInToProvider: "Sign in to {label}",
+  manageLocalModels: "Manage on-device models",
+  platformRefusedMode: "Local only keeps this run on this device, so it could not reach BuilderForce. Switch to Hybrid in the / menu under Model to let it.",
+  platformRefusedSync: "Account sync is off, so this could not be saved to your account. Turn on sync in your platform settings, or keep working locally.",
+  platformRefusedSetting: "One of your platform settings turned off what this run needed. Change it in your platform settings, or pick another model in the / menu.",
+  dismiss: "Dismiss"
+};
+function planLabel(plan) {
+  return plan.replace(/^./, (ch) => ch.toUpperCase());
+}
+function ChatErrorBanner({
+  error,
+  action,
+  onDismiss,
+  onReconnect,
+  onUpgrade,
+  onValidateCard,
+  onSignIn,
+  onSwitchToHybrid,
+  onDownloadLocalModel,
+  onPickModel,
+  onProviderSignIn,
+  labels: labelOverrides,
+  style,
+  className,
+  role = "alert"
+}) {
+  const labels = { ...DEFAULT_CHAT_ERROR_LABELS, ...labelOverrides };
+  if (!error) return null;
+  const kind = action?.kind;
+  const keepsCrashing = kind === "local_engine_failed" && action?.engineCode === "model_keeps_crashing";
+  const plan = action?.requiredPlan ? planLabel(action.requiredPlan) : null;
+  const providerSignIn = kind === "provider_sign_in" && action?.provider && onProviderSignIn ? { provider: action.provider, label: action.label ?? action.provider, run: onProviderSignIn } : null;
+  const primary = providerSignIn ? {
+    label: labels.signInToProvider.replace("{label}", providerSignIn.label),
+    onClick: () => providerSignIn.run(providerSignIn.provider, providerSignIn.label)
+  } : kind === "auth" && onReconnect ? { label: labels.reconnect, onClick: onReconnect } : kind === "upgrade" && onUpgrade ? {
+    label: plan ? labels.upgradeToPlan.replace("{plan}", plan) : labels.upgrade,
+    onClick: onUpgrade
+  } : kind === "validate_card" && onValidateCard ? { label: labels.addCard, onClick: onValidateCard } : kind === "sign_in" && onSignIn ? { label: labels.signIn, onClick: onSignIn } : (kind === "no_local_model" || kind === "platform_refused" && action?.setting === "inferenceMode") && onSwitchToHybrid ? { label: labels.switchToHybrid, onClick: onSwitchToHybrid } : kind === "no_local_model" && onDownloadLocalModel ? { label: labels.downloadLocalModel, onClick: onDownloadLocalModel } : kind === "model_unresponsive" && onPickModel ? { label: labels.chooseAnotherModel, onClick: onPickModel } : (kind === "no_specific_model" || keepsCrashing) && onPickModel ? { label: labels.pickModel, onClick: onPickModel } : keepsCrashing && onDownloadLocalModel ? { label: labels.manageLocalModels, onClick: onDownloadLocalModel } : null;
+  const secondary = kind === "no_local_model" && onSwitchToHybrid && onDownloadLocalModel ? { label: labels.downloadLocalModel, onClick: onDownloadLocalModel } : keepsCrashing && onPickModel && onDownloadLocalModel ? { label: labels.manageLocalModels, onClick: onDownloadLocalModel } : null;
+  const message = chatErrorMessage(error, action, labels);
+  const actionStyle = {
+    flex: "0 0 auto",
+    padding: "4px 10px",
+    fontSize: 12,
+    fontWeight: 700,
+    color: "inherit",
+    background: "transparent",
+    border: "1px solid currentColor",
+    borderRadius: 6,
+    cursor: "pointer"
+  };
+  return /* @__PURE__ */ jsxs14(
+    "div",
+    {
+      className,
+      role,
+      style: {
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 8,
+        flexWrap: "wrap",
+        fontSize: 13,
+        ...style
+      },
+      children: [
+        /* @__PURE__ */ jsx16("span", { style: { flex: 1, minWidth: 0, overflowWrap: "anywhere" }, children: message }),
+        [primary, secondary].map((entry) => entry && /* @__PURE__ */ jsx16("button", { type: "button", onClick: entry.onClick, style: actionStyle, children: entry.label }, entry.label)),
+        /* @__PURE__ */ jsx16(
+          "button",
+          {
+            type: "button",
+            onClick: onDismiss,
+            title: labels.dismiss,
+            "aria-label": labels.dismiss,
+            style: {
+              flex: "0 0 auto",
+              background: "transparent",
+              border: "none",
+              color: "inherit",
+              cursor: "pointer",
+              lineHeight: 0,
+              padding: 2
+            },
+            children: /* @__PURE__ */ jsx16("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", "aria-hidden": true, children: /* @__PURE__ */ jsx16("path", { d: "M6 6l12 12M18 6L6 18" }) })
+          }
+        )
+      ]
+    }
+  );
+}
+
+// src/ToolStep.tsx
+import { useState as useState10 } from "react";
+
+// src/toolStepView.ts
+import { activityTarget } from "@seanhogg/builderforce-brain-embedded";
+var COMMAND_KEYS = ["command", "cmd"];
+var SHELL_RESULT_KEYS = /* @__PURE__ */ new Set([
+  "ok",
+  "stdout",
+  "stderr",
+  "output",
+  "exitCode",
+  "exit_code",
+  "error",
+  "truncated",
+  "command",
+  "durationMs",
+  "signal",
+  "timedOut"
+]);
+var SHELL_TEXT_KEYS = ["stdout", "output", "stderr", "error"];
+function asRecord(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+function trimTrailingBlank(text) {
+  return text.replace(/\s+$/, "");
+}
+function commandOf(args) {
+  const record = asRecord(args);
+  if (!record) return null;
+  for (const key of COMMAND_KEYS) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return null;
+}
+function shellResultRecord(result) {
+  const direct = asRecord(result);
+  if (direct) return direct;
+  if (typeof result === "string") {
+    const text = result.trim();
+    if (text.startsWith("{")) {
+      try {
+        return asRecord(JSON.parse(text));
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+function numberAt(record, key) {
+  const value = record[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+function shellOutcomeOf(result) {
+  if (result == null) return { output: "", exitCode: null, ok: true, outputComplete: true };
+  const record = shellResultRecord(result);
+  if (!record) {
+    const text = typeof result === "string" ? result : formatPayload(result);
+    return { output: trimTrailingBlank(text), exitCode: null, ok: true, outputComplete: typeof result === "string" };
+  }
+  const parts = [];
+  for (const key of SHELL_TEXT_KEYS) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) parts.push(value);
+  }
+  const exitCode = numberAt(record, "exitCode") ?? numberAt(record, "exit_code");
+  const ok = typeof record.ok === "boolean" ? record.ok : exitCode == null ? true : exitCode === 0;
+  const outputComplete = Object.keys(record).every((key) => SHELL_RESULT_KEYS.has(key));
+  return { output: trimTrailingBlank(parts.join("\n")), exitCode, ok, outputComplete };
+}
+function toolPreview(args) {
+  const a = asRecord(args);
+  if (!a) return null;
+  const path = typeof a.path === "string" ? a.path : "";
+  if (typeof a.old_string === "string" && typeof a.new_string === "string") {
+    return { kind: "edit", path, oldText: a.old_string, newText: a.new_string };
+  }
+  if (path && typeof a.content === "string") {
+    return { kind: "write", path, content: a.content };
+  }
+  return null;
+}
+function residualArgs(args, command) {
+  if (!command) return args;
+  const record = asRecord(args);
+  if (!record) return args;
+  const rest = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (!COMMAND_KEYS.includes(key)) rest[key] = value;
+  }
+  return Object.keys(rest).length > 0 ? rest : null;
+}
+function residualResult(result) {
+  const record = shellResultRecord(result);
+  if (!record) return "";
+  const rest = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (!SHELL_RESULT_KEYS.has(key)) rest[key] = value;
+  }
+  return Object.keys(rest).length > 0 ? formatPayload(rest) : "";
+}
+function subjectOf(args, isCommand) {
+  const paths = asRecord(args)?.paths;
+  const names = Array.isArray(paths) ? paths.filter((path) => typeof path === "string" && !!path.trim()) : [];
+  if (names.length > 1) return { subject: names.map((path) => path.trim().split(/[\\/]/).pop()).join(", "), subjectIsPath: false };
+  const target = activityTarget(args);
+  if (target) return { subject: target, subjectIsPath: !isCommand && target.includes("/") && !/\s/.test(target) };
+  return { subject: null, subjectIsPath: false };
+}
+function toolStepView({ args, result, isError }) {
+  const commandLine = commandOf(args);
+  const command = commandLine ? { command: commandLine, ...shellOutcomeOf(result) } : null;
+  return {
+    ...subjectOf(args, !!command),
+    command,
+    preview: toolPreview(args),
+    argsText: formatPayload(residualArgs(args, commandLine)),
+    resultText: command ? residualResult(result) : formatPayload(result),
+    // Only a FAILURE opens by default — it is the step nobody should have to click to
+    // read. A command is exactly the opposite: its header already carries the command
+    // line (the subject), so opening it would push the transcript's body down with
+    // terminal noise the reader has not asked for.
+    defaultOpen: isError
+  };
+}
+
+// src/ToolStep.tsx
+import { Fragment as Fragment6, jsx as jsx17, jsxs as jsxs15 } from "react/jsx-runtime";
+function IoPanel({
+  heading,
+  text,
+  labels,
+  extra,
+  className
+}) {
+  return /* @__PURE__ */ jsxs15("div", { className: "bf-tl__io", children: [
+    /* @__PURE__ */ jsxs15("div", { className: "bf-tl__io-label", children: [
+      /* @__PURE__ */ jsxs15("span", { children: [
+        heading,
+        extra
+      ] }),
+      /* @__PURE__ */ jsx17(CopyButton, { text, labels })
+    ] }),
+    /* @__PURE__ */ jsx17("pre", { className: className ? `bf-tl__io-pre ${className}` : "bf-tl__io-pre", children: /* @__PURE__ */ jsx17("code", { children: text }) })
+  ] });
+}
+function DiffLines({ text, sign }) {
+  const cls = sign === "+" ? "bf-tl__diff-add" : "bf-tl__diff-del";
+  return /* @__PURE__ */ jsx17(Fragment6, { children: text.split("\n").map((line2, i) => /* @__PURE__ */ jsxs15("div", { className: `bf-tl__diff-line ${cls}`, children: [
+    /* @__PURE__ */ jsx17("span", { className: "bf-tl__diff-sign", "aria-hidden": true, children: sign }),
+    /* @__PURE__ */ jsx17("span", { className: "bf-tl__diff-text", children: line2 || " " })
+  ] }, i)) });
+}
+function ChangePreview({ preview, labels }) {
+  const text = preview.kind === "edit" ? preview.newText : preview.content;
+  if (preview.kind === "write") {
+    return /* @__PURE__ */ jsx17(IoPanel, { heading: `${labels.preview}${preview.path ? ` \xB7 ${preview.path}` : ""}`, text, labels });
+  }
+  return /* @__PURE__ */ jsxs15("div", { className: "bf-tl__io", children: [
+    /* @__PURE__ */ jsxs15("div", { className: "bf-tl__io-label", children: [
+      /* @__PURE__ */ jsxs15("span", { children: [
+        labels.preview,
+        preview.path ? ` \xB7 ${preview.path}` : ""
+      ] }),
+      /* @__PURE__ */ jsx17(CopyButton, { text, labels })
+    ] }),
+    /* @__PURE__ */ jsxs15("div", { className: "bf-tl__diff", children: [
+      /* @__PURE__ */ jsx17(DiffLines, { text: preview.oldText, sign: "-" }),
+      /* @__PURE__ */ jsx17(DiffLines, { text: preview.newText, sign: "+" })
+    ] })
+  ] });
+}
+function CommandCard({ run, labels }) {
+  const failed = run.exitCode != null && run.exitCode !== 0;
+  return /* @__PURE__ */ jsxs15(Fragment6, { children: [
+    /* @__PURE__ */ jsxs15("div", { className: "bf-tl__io", children: [
+      /* @__PURE__ */ jsxs15("div", { className: "bf-tl__io-label", children: [
+        /* @__PURE__ */ jsx17("span", { children: labels.input }),
+        /* @__PURE__ */ jsx17(CopyButton, { text: run.command, labels })
+      ] }),
+      /* @__PURE__ */ jsx17("pre", { className: "bf-tl__io-pre bf-tl__cmd-in", children: /* @__PURE__ */ jsxs15("code", { children: [
+        /* @__PURE__ */ jsx17("span", { className: "bf-tl__cmd-prompt", "aria-hidden": true, children: "$" }),
+        run.command
+      ] }) })
+    ] }),
+    /* @__PURE__ */ jsxs15("div", { className: "bf-tl__io", children: [
+      /* @__PURE__ */ jsxs15("div", { className: "bf-tl__io-label", children: [
+        /* @__PURE__ */ jsxs15("span", { children: [
+          labels.output,
+          failed && /* @__PURE__ */ jsx17("em", { className: "bf-tl__cmd-exit", children: labels.exitCode.replace("{code}", String(run.exitCode)) })
+        ] }),
+        run.output && /* @__PURE__ */ jsx17(CopyButton, { text: run.output, labels })
+      ] }),
+      run.output ? /* @__PURE__ */ jsx17("pre", { className: `bf-tl__io-pre bf-tl__cmd-out${run.ok ? "" : " bf-tl__cmd-out--error"}`, children: /* @__PURE__ */ jsx17("code", { children: run.output }) }) : /* @__PURE__ */ jsx17("p", { className: "bf-tl__cmd-empty", children: labels.noOutput })
+    ] })
+  ] });
+}
+function ToolStep({ node, labels }) {
+  const view = toolStepView(node);
+  const [open, setOpen] = useState10(view.defaultOpen);
+  return /* @__PURE__ */ jsxs15(
+    "details",
+    {
+      className: `bf-tl__tool${node.isError ? " bf-tl__tool--error" : ""}`,
+      open,
+      onToggle: (e) => setOpen(e.currentTarget.open),
+      children: [
+        /* @__PURE__ */ jsxs15("summary", { className: "bf-tl__tool-head", children: [
+          /* @__PURE__ */ jsx17("span", { className: "bf-tl__tool-status", "aria-hidden": true, children: node.isError ? "\u2717" : "\u2713" }),
+          /* @__PURE__ */ jsx17("span", { className: "bf-tl__tool-name", children: node.label }),
+          view.subject && /* @__PURE__ */ jsx17("span", { className: `bf-tl__tool-subject${view.subjectIsPath ? " bf-tl__tool-subject--path" : ""}`, title: view.subject, children: view.subjectIsPath ? /* @__PURE__ */ jsx17("bdi", { dir: "ltr", children: view.subject }) : view.subject }),
+          node.durationMs != null && /* @__PURE__ */ jsx17("span", { className: "bf-tl__tool-dur", children: formatDuration(node.durationMs) }),
+          /* @__PURE__ */ jsx17("span", { className: "bf-tl__tool-caret", "aria-hidden": true, children: "\u25B8" })
+        ] }),
+        /* @__PURE__ */ jsxs15("div", { className: "bf-tl__tool-body", children: [
+          view.command && /* @__PURE__ */ jsx17(CommandCard, { run: view.command, labels }),
+          view.preview && /* @__PURE__ */ jsx17(ChangePreview, { preview: view.preview, labels }),
+          view.argsText && /* @__PURE__ */ jsx17(IoPanel, { heading: labels.input, text: view.argsText, labels }),
+          view.resultText && /* @__PURE__ */ jsx17(IoPanel, { heading: labels.output, text: view.resultText, labels })
+        ] })
+      ]
+    }
+  );
+}
+
+// src/timeline/StepRows.tsx
+import { jsx as jsx18, jsxs as jsxs16 } from "react/jsx-runtime";
+function ThinkingRowInner({ node, labels }) {
+  const label = labels.thoughtFor.replace("{duration}", formatDuration(node.durationMs));
+  return /* @__PURE__ */ jsxs16("li", { className: "bf-tl__item bf-tl__item--thinking", children: [
+    /* @__PURE__ */ jsx18("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx18("span", { className: "bf-tl__dot bf-tl__dot--muted", children: dotIcon("thinking") }) }),
+    /* @__PURE__ */ jsx18("div", { className: "bf-tl__body", children: /* @__PURE__ */ jsx18("span", { className: "bf-tl__thinking", children: label }) })
+  ] });
+}
+function ToolRowInner({ node, labels }) {
+  return /* @__PURE__ */ jsxs16("li", { className: "bf-tl__item bf-tl__item--tool", children: [
+    /* @__PURE__ */ jsx18("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx18("span", { className: `bf-tl__dot${node.isError ? " bf-tl__dot--error" : ""}`, children: dotIcon("tool", node.isError) }) }),
+    /* @__PURE__ */ jsx18("div", { className: "bf-tl__body", children: /* @__PURE__ */ jsx18(ToolStep, { node, labels }) })
+  ] });
+}
+function ErrorRowInner({ node, labels }) {
+  return /* @__PURE__ */ jsxs16("li", { className: "bf-tl__item bf-tl__item--error", children: [
+    /* @__PURE__ */ jsx18("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx18("span", { className: "bf-tl__dot bf-tl__dot--error", children: dotIcon("error") }) }),
+    /* @__PURE__ */ jsxs16("div", { className: "bf-tl__body", children: [
+      /* @__PURE__ */ jsx18("div", { className: "bf-tl__role bf-tl__role--error", children: labels.error }),
+      /* @__PURE__ */ jsx18("div", { className: "bf-tl__bubble bf-tl__bubble--error", children: chatErrorMessage(node.message, chatErrorAction(node.message), { ...DEFAULT_CHAT_ERROR_LABELS, ...labels.chatError }) })
+    ] })
+  ] });
+}
+function ActivityRowInner({ node, labels }) {
+  const text = chatActivityText(node.activity, labels.activity) || node.fallbackText;
+  const tone = activityTone(node.activity);
+  return /* @__PURE__ */ jsxs16("li", { className: `bf-tl__item bf-tl__item--activity bf-tl__item--activity-${tone}`, children: [
+    /* @__PURE__ */ jsx18("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx18("span", { className: "bf-tl__dot bf-tl__dot--activity", "aria-hidden": true, children: activityIcon(node.activity) }) }),
+    /* @__PURE__ */ jsxs16("div", { className: "bf-tl__body", children: [
+      /* @__PURE__ */ jsx18("span", { className: "bf-tl__activity-line", children: text }),
+      node.activity.kind === "milestone" && node.activity.note && /* @__PURE__ */ jsx18("span", { className: "bf-tl__activity-note", children: node.activity.note })
+    ] })
+  ] });
+}
+function StreamingRow({
+  node,
+  labels,
+  assistant,
+  renderStreaming,
+  onInternalLink
+}) {
+  return /* @__PURE__ */ jsxs16("li", { className: "bf-tl__item bf-tl__item--assistant bf-tl__item--streaming", children: [
+    /* @__PURE__ */ jsx18("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx18("span", { className: "bf-tl__dot bf-tl__dot--pulse", children: dotIcon("assistant") }) }),
+    /* @__PURE__ */ jsxs16("div", { className: "bf-tl__body", children: [
+      /* @__PURE__ */ jsx18("div", { className: "bf-tl__role", children: assistant }),
+      /* @__PURE__ */ jsx18("div", { className: "bf-tl__bubble", children: renderStreaming ? renderStreaming(node.text) : /* @__PURE__ */ jsx18(Markdown, { content: node.text, onInternalLink, labels }) })
+    ] })
+  ] });
+}
+var ThinkingRow = memo7(ThinkingRowInner);
+var ToolRow = memo7(ToolRowInner);
+var ErrorRow = memo7(ErrorRowInner);
+var ActivityRow = memo7(ActivityRowInner);
+
+// src/timeline/toolGroups.ts
+function groupToolNodes(nodes) {
+  const rows = [];
+  for (const node of nodes) {
+    const last = rows[rows.length - 1];
+    if (node.kind !== "tool") rows.push(node);
+    else if (last?.kind === "toolGroup") last.tools.push(node);
+    else rows.push({ kind: "toolGroup", key: `tools:${node.key}`, tools: [node] });
+  }
+  return rows;
+}
+function toolGroupSummary(tools, labels) {
+  const commands = tools.filter((node) => commandOf(node.args) !== null).length;
+  const others = tools.filter((node) => commandOf(node.args) === null);
+  const parts = [];
+  if (others.length) parts.push(labels.toolGroupUsed.replace("{tools}", [...new Set(others.map((node) => node.label))].join(", ")).replace("{count}", String(others.length)));
+  if (commands) parts.push(labels.toolGroupCommands.replace("{count}", String(commands)));
+  return parts.join(" \xB7 ");
+}
+
+// src/timeline/ToolGroupRow.tsx
+import { memo as memo8 } from "react";
+import { jsx as jsx19, jsxs as jsxs17 } from "react/jsx-runtime";
+var ToolGroupRow = memo8(function ToolGroupRow2({ group, labels }) {
+  const summary = toolGroupSummary(group.tools, labels);
+  const failures = group.tools.filter((tool) => tool.isError).length;
+  return /* @__PURE__ */ jsxs17("li", { className: "bf-tl__item bf-tl__item--tool-group", children: [
+    /* @__PURE__ */ jsx19("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx19("span", { className: "bf-tl__dot bf-tl__dot--muted", "aria-hidden": true, children: /* @__PURE__ */ jsxs17("svg", { viewBox: "0 0 16 16", width: "13", height: "13", fill: "none", stroke: "currentColor", children: [
+      /* @__PURE__ */ jsx19("rect", { x: "2", y: "2", width: "4", height: "4", rx: "1" }),
+      /* @__PURE__ */ jsx19("rect", { x: "10", y: "2", width: "4", height: "4", rx: "1" }),
+      /* @__PURE__ */ jsx19("rect", { x: "2", y: "10", width: "4", height: "4", rx: "1" }),
+      /* @__PURE__ */ jsx19("rect", { x: "10", y: "10", width: "4", height: "4", rx: "1" })
+    ] }) }) }),
+    /* @__PURE__ */ jsx19("div", { className: "bf-tl__body", children: /* @__PURE__ */ jsxs17("details", { className: "bf-tl__tool-group", children: [
+      /* @__PURE__ */ jsxs17("summary", { className: "bf-tl__tool-group-head", children: [
+        /* @__PURE__ */ jsx19("span", { className: "bf-tl__tool-group-label", title: summary, children: summary }),
+        failures > 0 && /* @__PURE__ */ jsx19("span", { className: "bf-tl__tool-group-failed", children: labels.toolGroupFailed.replace("{count}", String(failures)) }),
+        /* @__PURE__ */ jsx19("span", { className: "bf-tl__tool-group-caret", "aria-hidden": true, children: "\u25B8" })
+      ] }),
+      /* @__PURE__ */ jsx19("ol", { className: "bf-tl bf-tl__tool-group-list", children: group.tools.map((node) => /* @__PURE__ */ jsx19(ToolRow, { node, labels }, node.key)) })
+    ] }) })
+  ] });
+});
+
+// src/BrainTimeline.tsx
+import { jsx as jsx20, jsxs as jsxs18 } from "react/jsx-runtime";
+function BrainTimelineInner({
+  messages,
+  trace,
+  streamingText,
+  isRunning,
+  activity,
+  pendingUserText,
+  liveModel,
+  liveAccount,
+  loading,
+  labels: labelOverrides,
+  modelIdentity = DEFAULT_MODEL_IDENTITY,
+  assistantName,
+  emptyState,
+  renderMessage,
+  isOwnMessage,
+  renderStreaming,
+  renderAssistantActions,
+  renderAfterMessage,
+  onReplayMessage,
+  onRateMessage,
+  ratings,
+  onInternalLink,
+  onApplyCode,
+  onCreateFile,
+  onAnswerQuestion,
+  autoScroll = true,
+  revealMessage = null,
+  conversationKey,
+  prefetch,
+  onDownloadAttachment
+}) {
+  const labels = useMemo7(() => ({ ...DEFAULT_TIMELINE_LABELS, ...labelOverrides }), [labelOverrides]);
+  const assistant = assistantName ?? labels.assistant;
+  const settled = useMemo7(() => buildSettledTimeline(messages, trace), [messages, trace]);
+  const nodes = useMemo7(() => {
+    const streaming = streamingNode(streamingText, isRunning);
+    return streaming ? [...settled, streaming] : settled;
+  }, [settled, streamingText, isRunning]);
+  const stranded = useMemo7(() => strandedReplyKey(nodes, isRunning), [nodes, isRunning]);
+  const { scrollRef, contentRef, onScroll } = useTranscriptScroll(autoScroll, revealMessage, conversationKey);
+  const renderMsg = useCallback4((msg, role, text) => renderMessage ? renderMessage(msg, { role, text, translate: role === "user" && isOwnMessage?.(msg) === false }) : /* @__PURE__ */ jsx20(
+    TranslatableText,
+    {
+      text,
+      contentId: `msg:${msg.id}`,
+      enabled: role === "user" && isOwnMessage?.(msg) === false,
+      render: (shown) => /* @__PURE__ */ jsx20(
+        Markdown,
+        {
+          content: shown,
+          onInternalLink,
+          onApplyCode: role === "assistant" ? onApplyCode : void 0,
+          onCreateFile: role === "assistant" ? onCreateFile : void 0,
+          labels
+        }
+      )
+    }
+  ), [renderMessage, onInternalLink, onApplyCode, onCreateFile, labels]);
+  const revealIndex = useMemo7(
+    () => revealMessage ? nodes.findIndex((n2) => (n2.kind === "user" || n2.kind === "assistant") && n2.message.id === revealMessage.id) : -1,
+    [nodes, revealMessage]
+  );
+  const { visible, earlier, newer, atLatest, latest } = useRenderWindow(
+    nodes,
+    conversationKey ?? nodes[0]?.key ?? null,
+    revealMessage && revealIndex >= 0 ? { index: revealIndex, nonce: revealMessage.nonce } : null,
+    scrollRef
+  );
+  const isEmpty = nodes.length === 0 && !loading && !pendingUserText;
+  const pendingNode = useMemo7(() => pendingUserText ? pendingUserNode(pendingUserText) : null, [pendingUserText]);
+  const live = useMemo7(() => {
+    if (!liveModel) return {};
+    const served = servedModelLabel2(liveModel);
+    const name = served.name ?? displayModelName2(liveModel, modelIdentity, { account: liveAccount === "own" ? "own" : void 0 });
+    return { model: name, modelTitle: liveModel };
+  }, [liveModel, liveAccount, modelIdentity]);
+  const hasSubagents = useMemo7(
+    () => messages.some((m) => m.role === "assistant" && parseSubagentOrigin2(m) !== null),
+    [messages]
+  );
+  const focusedId = revealMessage?.id ?? null;
+  const focusClass = (messageId) => focusedId === messageId ? " bf-tl__item--focus" : "";
+  return /* @__PURE__ */ jsxs18("div", { className: "bf-tl-scroll", ref: scrollRef, onScroll, children: [
+    loading && /* @__PURE__ */ jsx20("div", { className: "bf-tl-status", children: labels.loading }),
+    isEmpty && (emptyState ?? /* @__PURE__ */ jsx20("div", { className: "bf-tl-empty", children: labels.empty })),
+    earlier && /* @__PURE__ */ jsx20("button", { type: "button", className: "bf-tl-earlier", onClick: earlier.show, children: labels.showEarlier.replace("{count}", String(earlier.count)) }),
+    /* @__PURE__ */ jsxs18("ol", { className: "bf-tl", ref: contentRef, children: [
+      groupToolNodes(visible).map((node) => {
+        switch (node.kind) {
+          case "user":
+            return /* @__PURE__ */ jsx20(
+              UserRow,
+              {
+                node,
+                labels,
+                focusClass: focusClass(node.message.id),
+                renderMsg,
+                onReplay: onReplayMessage,
+                onDownloadAttachment
+              },
+              node.key
+            );
+          case "assistant":
+            return /* @__PURE__ */ jsx20(
+              AssistantRow,
+              {
+                node,
+                labels,
+                focusClass: focusClass(node.message.id),
+                renderMsg,
+                assistant,
+                stranded,
+                hasSubagents,
+                modelIdentity,
+                onAnswerQuestion,
+                onReplay: onReplayMessage,
+                onRate: onRateMessage,
+                rating: ratings?.[node.message.id],
+                renderAssistantActions,
+                renderAfterMessage
+              },
+              node.key
+            );
+          case "thinking":
+            return /* @__PURE__ */ jsx20(ThinkingRow, { node, labels }, node.key);
+          case "toolGroup":
+            return /* @__PURE__ */ jsx20(ToolGroupRow, { group: node, labels }, node.key);
+          case "error":
+            return /* @__PURE__ */ jsx20(ErrorRow, { node, labels }, node.key);
+          case "recall":
+            return /* @__PURE__ */ jsx20(RecallRow, { node, labels }, node.key);
+          case "memoryAnswer":
+            return /* @__PURE__ */ jsx20(MemoryAnswerRow, { node, labels, ...prefetch ? { prefetch } : {} }, node.key);
+          case "learn":
+            return /* @__PURE__ */ jsx20(LearnRow, { node, labels }, node.key);
+          case "activity":
+            return /* @__PURE__ */ jsx20(ActivityRow, { node, labels }, node.key);
+          case "modelMove":
+            return /* @__PURE__ */ jsx20(ModelMoveStep, { move: node.move, labels }, node.key);
+          case "reconcile":
+            return /* @__PURE__ */ jsx20(ReconcileRow, { node, labels }, node.key);
+          case "compacted":
+            return /* @__PURE__ */ jsx20(CompactedRow, { node, labels }, node.key);
+          default:
+            return /* @__PURE__ */ jsx20(
+              StreamingRow,
+              {
+                node,
+                labels,
+                assistant,
+                renderStreaming,
+                onInternalLink
+              },
+              node.key
+            );
+        }
+      }),
+      pendingNode && /* @__PURE__ */ jsx20(UserRow, { node: pendingNode, labels, focusClass: "", renderMsg, pending: true }, pendingNode.key),
+      isRunning && !(streamingText.trim() && activity?.phase === "writing") && /* @__PURE__ */ jsx20(LiveActivity, { activity, isRunning, labels: labels.live, ...live })
+    ] }),
+    newer && /* @__PURE__ */ jsxs18("div", { className: "bf-tl-newer", children: [
+      /* @__PURE__ */ jsx20("button", { type: "button", className: "bf-tl-earlier", onClick: newer.show, children: labels.showNewer.replace("{count}", String(newer.count)) }),
+      /* @__PURE__ */ jsx20("button", { type: "button", className: "bf-tl-earlier", onClick: newer.latest, children: labels.jumpToLatest })
+    ] }),
+    !atLatest && /* @__PURE__ */ jsx20(
+      "button",
+      {
+        type: "button",
+        className: "bf-tl-jump",
+        onClick: latest,
+        "aria-label": labels.scrollToLatest,
+        title: labels.scrollToLatest,
+        children: /* @__PURE__ */ jsx20("svg", { viewBox: "0 0 16 16", width: "16", height: "16", "aria-hidden": "true", fill: "none", children: /* @__PURE__ */ jsx20("path", { d: "M3 6l5 5 5-5", stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round" }) })
+      }
+    )
+  ] });
+}
+var BrainTimeline = React4.memo(BrainTimelineInner);
+
+// src/ownMessage.ts
+function ownMessageOf(viewerUserId) {
+  return (msg) => msg.authorUserId && viewerUserId ? msg.authorUserId === viewerUserId : void 0;
+}
+
+// src/timelineCatalog.ts
+function timelineCatalogLookup(namespace) {
+  return (path) => {
+    let node = namespace;
+    for (const part of path.split(".")) {
+      if (!node || typeof node !== "object") return void 0;
+      node = node[part];
+    }
+    return typeof node === "string" && node.length > 0 ? node : void 0;
+  };
+}
+function liveActivityLabelsFrom(lookup, overrides) {
+  return { ...stringsFrom(DEFAULT_LIVE_ACTIVITY_LABELS, lookup, "live."), ...overrides };
+}
+function chatActivityLabelsFrom(lookup) {
+  const d = DEFAULT_TIMELINE_LABELS.activity;
+  return {
+    milestoneStarted: lookup("activityStarted") ?? d.milestoneStarted,
+    milestoneCompleted: lookup("activityCompleted") ?? d.milestoneCompleted,
+    milestoneCompletedWithLane: lookup("activityCompletedWithLane") ?? d.milestoneCompletedWithLane,
+    milestoneFailed: lookup("activityFailed") ?? d.milestoneFailed,
+    milestonePaused: lookup("activityPaused") ?? d.milestonePaused,
+    milestonePausedWithQuestion: lookup("activityPausedWithQuestion") ?? d.milestonePausedWithQuestion,
+    milestoneResumed: lookup("activityResumed") ?? d.milestoneResumed,
+    milestoneCancelled: lookup("activityCancelled") ?? d.milestoneCancelled,
+    agentDispatched: lookup("activityDispatched") ?? d.agentDispatched
+  };
+}
+function timelineLabelsFrom(lookup, overrides) {
+  const d = DEFAULT_TIMELINE_LABELS;
+  return {
+    ...stringsFrom(d, lookup),
+    live: liveActivityLabelsFrom(lookup),
+    learnSkipReason: {
+      "not-attached": lookup("learnSkipReasonNotAttached") ?? d.learnSkipReason["not-attached"],
+      "not-seeded": lookup("learnSkipReasonNotSeeded") ?? d.learnSkipReason["not-seeded"],
+      frozen: lookup("learnSkipReasonFrozen") ?? d.learnSkipReason.frozen
+    },
+    activity: chatActivityLabelsFrom(lookup),
+    chatError: stringsFrom(DEFAULT_CHAT_ERROR_LABELS, lookup, "chatError."),
+    attachmentPreview: stringsFrom(DEFAULT_ATTACHMENT_PREVIEW_LABELS, lookup, "attachmentPreview."),
+    ...overrides
+  };
+}
+
+// src/inlineTitle/InlineChatTitle.tsx
+import { useEffect as useEffect7, useRef as useRef9, useState as useState11 } from "react";
+import { jsx as jsx21, jsxs as jsxs19 } from "react/jsx-runtime";
+var DEFAULT_INLINE_CHAT_TITLE_LABELS = {
+  edit: "Edit chat title",
+  label: "Chat title",
+  save: "Save chat title",
+  cancel: "Cancel"
+};
+function InlineChatTitle({
+  title,
+  chatId = null,
+  onRename,
+  labels: overrides,
+  className,
+  titleClassName
+}) {
+  const labels = { ...DEFAULT_INLINE_CHAT_TITLE_LABELS, ...overrides };
+  const [editing, setEditing] = useState11(false);
+  const [draft, setDraft] = useState11("");
+  const [shown, setShown] = useState11(null);
+  const settled = useRef9(false);
+  const from = useRef9("");
+  const input = useRef9(null);
+  useEffect7(() => {
+    setShown(null);
+    if (editing) {
+      setEditing(false);
+      setDraft("");
+      settled.current = false;
+    }
+  }, [chatId]);
+  const start = () => {
+    if (chatId == null) return;
+    settled.current = false;
+    from.current = shown ?? title;
+    setDraft(from.current);
+    setEditing(true);
+  };
+  const end = () => {
+    setEditing(false);
+    setDraft("");
+  };
+  const commit = async (value) => {
+    if (settled.current) return;
+    settled.current = true;
+    const next = value.trim();
+    const previous = from.current.trim();
+    end();
+    if (!next || next === previous || chatId == null) return;
+    setShown(next);
+    try {
+      await onRename?.(chatId, next);
+    } catch {
+    }
+  };
+  const revert = () => {
+    if (settled.current) return;
+    settled.current = true;
+    end();
+  };
+  useEffect7(() => {
+    if (!editing) return;
+    const el = input.current;
+    if (!el) return;
+    el.focus();
+    el.select();
+  }, [editing]);
+  const text = shown ?? title;
+  const name = editing ? labels.label : `${labels.edit}: ${text}`;
+  if (!editing) {
+    if (chatId == null) return /* @__PURE__ */ jsx21("span", { className: ["bf-inline-title", titleClassName].filter(Boolean).join(" "), children: text });
+    return /* @__PURE__ */ jsx21("span", { className: ["bf-inline-title", className].filter(Boolean).join(" "), children: /* @__PURE__ */ jsx21(
+      "button",
+      {
+        type: "button",
+        className: ["bf-inline-title__button", titleClassName].filter(Boolean).join(" "),
+        onClick: start,
+        title: text,
+        "aria-label": name,
+        style: TITLE_BUTTON,
+        children: text
+      }
+    ) });
+  }
+  return /* @__PURE__ */ jsxs19("span", { className: ["bf-inline-title", className].filter(Boolean).join(" "), children: [
+    /* @__PURE__ */ jsx21(
+      "input",
+      {
+        ref: input,
+        className: "bf-inline-title__input",
+        style: TITLE_INPUT,
+        value: draft,
+        onChange: (e) => setDraft(e.target.value),
+        onKeyDown: (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            void commit(draft);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            revert();
+          }
+        },
+        onBlur: () => void commit(draft),
+        "aria-label": labels.label,
+        placeholder: labels.label,
+        title: labels.label
+      }
+    ),
+    /* @__PURE__ */ jsxs19("span", { className: "bf-inline-title__hint", style: TITLE_HINT, "aria-hidden": true, children: [
+      labels.save,
+      " \xB7 ",
+      labels.cancel
+    ] })
+  ] });
+}
+var TITLE_BUTTON = {
+  font: "inherit",
+  color: "inherit",
+  padding: 0,
+  margin: 0,
+  border: "none",
+  background: "none",
+  textAlign: "inherit",
+  cursor: "text",
+  maxWidth: "100%",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap"
+};
+var TITLE_INPUT = {
+  font: "inherit",
+  color: "inherit",
+  background: "var(--bf-surface, transparent)",
+  border: "1px solid var(--bf-border, currentColor)",
+  borderRadius: 4,
+  padding: "0 4px",
+  margin: 0,
+  minWidth: 120,
+  maxWidth: "100%"
+};
+var TITLE_HINT = { display: "none" };
+
+// src/ModelFallbackNotice.tsx
+import { useSyncExternalStore } from "react";
+import {
+  DEFAULT_MODEL_FALLBACK_TEMPLATE,
+  DEFAULT_MODEL_REMAPPED_TEMPLATE,
+  modelFallbackText
+} from "@seanhogg/builderforce-brain-embedded";
+import { jsx as jsx22, jsxs as jsxs20 } from "react/jsx-runtime";
+var DEFAULT_MODEL_FALLBACK_LABELS = {
+  fallback: DEFAULT_MODEL_FALLBACK_TEMPLATE,
+  remapped: DEFAULT_MODEL_REMAPPED_TEMPLATE,
+  dismiss: "Dismiss"
+};
+var NO_EVENT = () => null;
+var NO_SUBSCRIBE = () => () => void 0;
+function useModelFallback(channel) {
+  return useSyncExternalStore(channel?.subscribe ?? NO_SUBSCRIBE, channel?.latest ?? NO_EVENT, NO_EVENT);
+}
+function ModelFallbackNotice({ channel, labels: partial, className }) {
+  const event = useModelFallback(channel);
+  if (!event || !channel) return null;
+  const labels = { ...DEFAULT_MODEL_FALLBACK_LABELS, ...partial };
+  return /* @__PURE__ */ jsxs20("div", { className: ["bf-fallback-notice", className].filter(Boolean).join(" "), role: "status", "aria-live": "polite", children: [
+    /* @__PURE__ */ jsx22("span", { className: "bf-fallback-notice__text", children: modelFallbackText(event.code === "PIN_REMAPPED" ? labels.remapped : labels.fallback, event) }),
+    /* @__PURE__ */ jsx22(
+      "button",
+      {
+        type: "button",
+        className: "bf-fallback-notice__dismiss",
+        onClick: channel.clear,
+        title: labels.dismiss,
+        "aria-label": labels.dismiss,
+        children: /* @__PURE__ */ jsx22("svg", { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", "aria-hidden": true, children: /* @__PURE__ */ jsx22("path", { d: "M6 6l12 12M18 6L6 18" }) })
+      }
+    )
+  ] });
+}
+
+// src/ToolConfirmBar.tsx
+import { memo as memo9, useEffect as useEffect8, useRef as useRef10 } from "react";
+import { prefetchConfirmOf } from "@seanhogg/builderforce-brain-embedded";
+import { Fragment as Fragment7, jsx as jsx23, jsxs as jsxs21 } from "react/jsx-runtime";
+var DEFAULT_TOOL_CONFIRM_LABELS = {
+  prompt: "Run {name}?",
+  approve: "Approve",
+  approveAll: "Always",
+  deny: "Cancel",
+  aria: "Approve this action",
+  evidence: "Checks: {evidence}"
+};
+function toolConfirmLabelsFrom(lookup) {
+  const approveAllTitle = lookup("approveAllTitle");
+  return { ...stringsFrom(DEFAULT_TOOL_CONFIRM_LABELS, lookup), ...approveAllTitle ? { approveAllTitle } : {} };
+}
+var PREVIEW_MAX = 240;
+function toolConfirmPreview(req) {
+  const command = req.name === "run_command" && typeof req.args?.command === "string" ? req.args.command : null;
+  let args = "";
+  try {
+    const s = JSON.stringify(req.args ?? {});
+    args = s === "{}" ? "" : s.length > PREVIEW_MAX ? `${s.slice(0, PREVIEW_MAX)}\u2026` : s;
+  } catch {
+    args = "";
+  }
+  return { command, args };
+}
+var ToolConfirmBar = memo9(function ToolConfirmBar2({
+  req,
+  onApprove,
+  onDeny,
+  onApproveAll,
+  title,
+  children,
+  labels: labelOverrides,
+  className,
+  prefetchLabels,
+  prefetchLabelOf
+}) {
+  const labels = { ...DEFAULT_TOOL_CONFIRM_LABELS, ...labelOverrides };
+  const approveRef = useRef10(null);
+  useEffect8(() => approveRef.current?.focus(), [req]);
+  const prefetch = prefetchConfirmOf(req);
+  if (prefetch) {
+    return /* @__PURE__ */ jsx23(
+      PrefetchConfirmChip,
+      {
+        confirm: prefetch,
+        onConfirm: onApprove,
+        onDismiss: onDeny,
+        ...prefetchLabels ? { labels: prefetchLabels } : {},
+        ...prefetchLabelOf ? { labelOf: prefetchLabelOf } : {},
+        ...className ? { className } : {}
+      }
+    );
+  }
+  const { command, args } = toolConfirmPreview(req);
+  const [before, after = ""] = labels.prompt.split("{name}");
+  return /* @__PURE__ */ jsxs21("div", { role: "alertdialog", "aria-label": labels.aria, className: ["bf-confirm", className].filter(Boolean).join(" "), children: [
+    /* @__PURE__ */ jsx23("div", { className: "bf-confirm__title", children: title ?? /* @__PURE__ */ jsxs21(Fragment7, { children: [
+      before,
+      /* @__PURE__ */ jsx23("code", { children: req.name }),
+      after
+    ] }) }),
+    children ?? (command ? /* @__PURE__ */ jsx23("pre", { className: "bf-confirm__cmd", children: command }) : args ? /* @__PURE__ */ jsx23("div", { className: "bf-confirm__args", children: args }) : null),
+    req.evidence ? /* @__PURE__ */ jsx23("div", { className: "bf-confirm__evidence", children: labels.evidence.split("{evidence}").join(req.evidence) }) : null,
+    /* @__PURE__ */ jsxs21("div", { className: "bf-confirm__actions", children: [
+      /* @__PURE__ */ jsx23("button", { ref: approveRef, type: "button", className: "bf-confirm__btn bf-confirm__btn--primary", onClick: onApprove, children: labels.approve }),
+      onApproveAll && /* @__PURE__ */ jsx23("button", { type: "button", className: "bf-confirm__btn", onClick: onApproveAll, title: labels.approveAllTitle, children: labels.approveAll }),
+      /* @__PURE__ */ jsx23("button", { type: "button", className: "bf-confirm__btn", onClick: onDeny, children: labels.deny })
+    ] })
+  ] });
+});
+
+// src/surface/brandLogo.ts
+var BRAND_LOGO_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAWhUlEQVR42t17eZRlZXXvb+/vO3eooau7aVq6oZkasGkCzZAXhCQ2gxIkJEHhlggmgj6N0aysxA7RvJdQVVlZJhKMggkKYlgkoqauc6JLlyRQgTwxCCr2QAeeaNPS81DzrXvPt3/54/vOvdXQU3Xz3pLUWmeduveeOvfs355+eyjg5fgZoOJn4YdUDNPN5U/8y/ClAhGrvG/DxTO9836LWlmCTExUBE4BpcCRdACcAAoBSKgQSpH4vlABURAOoADiCGYCOABCCBSggQ4QEUhjRqXVGrNq9mw2Obq2Ofb84xD5SfuZBgcFQ0P2/xaAASpETP9o8/Uz8xZ9hpWyQOJdqYgP7wFoOlw6JJ0VoOt83v7dAfSdayDpfpIwF4C96RkUaPUthvQt2yNf3/VvsmfnPUHk6wCI4WGH/v5wMBHkKFQvgBBv+eoiPfmyDVbpXgTLW+Kg0PTAnoDKPsKLJEFnCb4PQFqAxmgxxXsA4RQoq5dmDhpCBxEAzjmUATEAU7u/wo1Pvg/ve/2PDgXCkftuDQoIdPHPXcVS9yI0WgEmGU0cKU4IBxMHQzrEIX1W/A6KA9LBdC3FIRcnQeM1QRxyCMR7yeB1YvvvYWz3J9DlHQKAwPg3rUCM54FTwdi78Dd05cWP4u4fXoz+/nCwGHXkAKwEAYLordFAGCCBgBEIBA2AATBJZ0btGCBM5/Y1SYuUzmsDEADkCHBehTMNbn3hN+3qV30MeekcTAFoURAkXmeQCCQUo3luvmuJLDvtS6VPPbYSQ2oHAuEIARhQDImVb3jkVKDnUkxTEEQZHzgeQTDr4dpAiHXAYSAQAEnXSNQoYAQJIGdA2TkJ09t18zPX4IZln9Z7/vNGmTf/YowHQy6KIEAe74OQABT1mA45eiqL8/ln3IvadaUDufyRATAwqADQ6j7lTShVutHKAwwCE0ih2VBomIDJLOHiOVqLRGHTeyAghRXkzKXbO52e2sCN37k8vOvsb+JtAxWWFq+xaTCCXFgd2vdqW5HAcywEzl9wkV7zFzdiSAzDL7WCIwNgEAGAo/RcxxYgOSRqoGO+YowaLrRtBE3ApCXOBsfidWQBhOTo9R579z5aXvvvr8Mtl64FKfrz179JuvvOw5QZCAU71jbbncSYrIGggagsfA8Ahxrs6AGIqY+45rFzoV3no2EkRKIPF18sHZNsA5OsoIgFlHYcoBV/Q5IS0O287No+zK9+9A3TQ1e8gLu/m+GmwTLLS/6QOQALbcDJeE/uz6IMDtMApXouPvLo2RDhi2PB3HnA+uhH0nVyDZJlaLVCCj4AATpCEhd5UdoE0claIAEv7fcAI1QpVeewe+tH+K4lawAh7maG35aWfnBDP0t953HCApy2vw+Mni2avqF47QCaAhYCuyoevYvPB/B94GFNtnIkAFBQ14Bz/qob6Hojm0X0TTl8X4YYo45IR2hI9HMQRLIOAKAZSpmKy0W2/+T99vsn3wZSMTgoeBdyPFgrsXrcLQyghCCEdrIGE9cAY3ZJpIlASjcp8pV7zyQAnHUJj9wCalDUGdwpV/+SafcZ0ghGLwpJqM9SevpuUNrSx7Nn50IBhBZYyZyExpRse/5d9r/OeADDdBAx1BLTHNhwHbvmr8JUMDhVYSJaygg8U9bQF8V5AQQUCuC6sp7wclHhgAX9oEJCyyCqbfTbipe2BQCEOIkvHTvXxAfP2ZV5aU5v5faNb+GHznsYw3TolwBAsBLElVeWWVn8frYA5CQpUePGCABlXyYp6b0ECOMDw6A8ylqAgroEvGZ4oVjX1WwSFDgEzkYm+n/hi21vIOATDZa2eeSoeC8To09z18br8NEL12GAHv2SAwCGqeiXoB9Yex0rC8/BVG7QFGuUsVhCSnme+7pDEZALczCAY6FxdESooL69F1wF37sYzRAQpBONA8CUmxGKvI92Oton9QXJUfJeJnY/xKf/5TJ89MJ1GKbDUBIeENRguPKOMson3MIWiJxtkiWBMZ2G9v0S/yhSKjuZiKAEQCfGnwMArNuXDPk5U1/2vZkBBMGo/RdF+zxVcxTEGG+gJEBAEmJScV7H9z4QHnr3O/FYfToWLNJx0WEqRIKuWdfPUt8qTOUGrwpGyyLivUkAXtoxnQQk2WDHCtRhMg/a3P24te1hzgBE6osLHzoZ6F6NpomoOUajmBXhpOP3RSiQaAVkoNBRys5h2+a/DnctWwNI5BWzhQej9lfWSnBL1zCACMltNN40Ci/x6QvAZ+WadlwADBUVmR5/On/sQ0+m3gXn7gK1QQEAdae9EVLpRSsPDCKRcRWUV2IRlF6TBedXSB4MKAkkiOzY9Pu8a9kakAqaYEjsJa4mQv3loWtZnr8K08EEopH2StvdxJLwiUxF+p2YZsFAczFRCCb23It6vZnkPYI0WIcBqz21q5/R7wQiRZop9A1Q2ppH0BiQLQRWSk45MykTP70p3Lv88+0096KHASgYhuHX7u5idekaBgQEi9FTJToQmVhwyv35rOyjHUsUMrDbe+wafdq+N/yp5JNHQoWpgDA7+8PnwLr/B5qBwqgRhk7RIykQ0YpgSDBnDl9y2hrbLjufuTrcu/zzKdKHlwoPoFZXiNAfd8E5Uum7ADkczDnmEpBbkGCM7C5R6ramE9XuFEVGqGqzkbvRH78Tf/f+cQxG1jF3AGpRqblfWgPLTlohtM2sKH6SwLHKS2bZYg7nvTZGN7jdT14e/vHshzHwkJ8V6fdjabFzk482f4Ddm/5Ap0ZH1JoT8M5JKXPQkkiAITDAzAq3j+kwuVxuAfCq3gTbX3h3/oFzHwWpL3G1w2yJRdRO+ruK77vmKcn6Tg9omnlV8cmBfNHsJOgk5mdFLtXMSxh72J775lvweP9W1OhQlzBX0lW++VuntiqnXsrKvCvoyr8sld4lKCdDNyMdKQqNPIcBPZkTa0xg7/O/Y7ee8elZxOpIeoJ0gFj51T+8QitnfgMwM6UGBcwL6CWSEFc0NAVwQqk6QWP7l7l15CY88eZRrDaPkYNofr+WR4dh2D5R+/KPHYPTL79I5i14A7R6mVS6VrCSATMtsuRFugWY2v2IH3v291ofvPD7hxL+0AAkrc1bue2T6hf/z8CZ3FS8OcCcIJ4BegEdAQeDp6C1+XY+uPyP9nu/7RAsBrESxFBsgRw8Aw8oHr5Eccklto8ZX3B1V/aLf3Jm7o69Dn0nfQCaT8vohvfah8+7L3GJQwp/KABimO27a8GC425Y5/28JUFmaCISnEQAlDAvHTAUoMtNOPEFlakfU1rr1aY25mNPP4fH+3cDaB7lEEJQg2IlHIakiSvvmCfn3/gAq8f8KhBa0tz9eU48O4CPXPzs0QOw+iGPkUvzVy1/5s2udOrnzFpmDkoVBO1YQPy9OARBBSg7IEskCAEIE6MQew5o/gjafFq0tUGbe57JJ3+4ESM372232A+Lkz3kMXRpXv6tR5e3lp71VfbNX4mp3OhUpUeBqekdOrnld8KHln/hKF2ACogtPWX7F7PSsW/MbTrQqTMFTAV0AlMgFMIrYB4IIjDHYB40FYGHo3qgFAOmtEvWAOWeteH5+mvx6Hv2HBYIA/QYkjy7+bFVYdFZX7Jqzylo5rlk4iEx+CLzXjRA9jy7xm5b8deHAsEfZOhhS5d+Y1lJq5dpyCECJQGzogdJWMqjllqCFuI0LIg4C+m6HDDXImdItEB6iWOxsncMlW64Ra3CVg5HeH/zk6vz+a+uU7uOxVQziFdPa3M8j7xlVAWOe/WH9U+fa1i/3HWwDKQHmxdkOP3qEnr61FrBU8Qb4Y3IjMgM8MURCB/S2YBSILKc8Hn7WvGmqnROTbwEKgyKqd13YqR/IlWaB9b+6ii8u3H9G0PPmV8juo6VRh6E6mgF9ZXYUaaomAkbCOw9/g73/rWXoS4B3P9c4EBUmAAk056aSzW+JKcwRLZX1CdFM1ZmzzcYX6sAFiJzNgWMBGk075WT49vCCz/4dOwzwA4q/IjkesP/fUeYd+LHEVwmoWX04mDSbi5RCIoUtFkQctBn3qonfAxv/atfADC1PzfT/VZ+EDvzVY+sLEvvxY4z8KR6djTuOMsKApAFoGRsa94FwOWEz4EsF5RCxyqylliJKjo9cR+e+PWdB9Y+BTU6jEiu129eg65T70VTPJq50dJAZJ9ZQ6cDzQCA4jATcvT1rfSnvukmiBDDOPRcYDXi0EPdideUpFqWkAcPEWdEPABvgg4g0S18HsHwFgHJgiRwmFxEUApgZk5LjcZ4V2PTPVH7g/sXngDqErJrN39QqsffjkZOyQ1C1aLylETHi1lDm453xm3CFhgw/+3Aan84cwEZAQJQc8Lua0HCA+IM0FRyRsELIIjMBJkBGZPgebKGNhDoAJHTSlBx0xPDo4+85rmo/RfN8AcGFKKEiHZfu/UuVz3+j91UHuJ3imiIFqbt2YNC0oSo6ArNGsUppgPEV1f599527mHMBWL0P33h4xdk0nW2WMNUKKClalPihEdSt8cpjBAaYCBMBWaE5bEBquk5VCRNrVSl1cyttf1vY5SovzT1DonhhD+o9p37J/dbtrCGqZA7Z44qYsZ2GWxp9mCIJXLRnYckFwABUsRJzkrVW2nBKgDfPehcYDUe1hHAFnSdcIOXqm+FaQrKMosXplmExI6MCQQ5TCM4s4fBknqUxewiCINkmbPGzm9sfuys72GAiqFZqSmlqr6zH1jgl77hc/QLrpDJVq6OHiJgCqbFPRUCI9sdDglIfbp9++JF2LNS9Qwcai5wCS6xEQDCfB1tYqei6cFUjaS+BJQOUIgpaKR3ld5ABUP8atHUH0CqE0K0DlUV5C3OTL7wUQDAUF1eLHz1vC8v7Trmsi/C916YN5q5OniItLOLkglkASV+n6UUZan9ZpICYZzKxIktgazaPa91qDQ4FMMHvvPTZZ989TH3fq2czyu7atMajQoqAFABQjAF+uCs5IKOBVf6+ZuybOmtAdNGcxpBiP6oEjVgwcxJSfPm3n/b9MNV/5pcLbQpd13yRed86wzf8wtfcdK7go2Z3Hv1ZsVwY59WP4pRIvGiVns6UwRUwoq2iwF5M+ecmODGXfICAGD04ATt3BM2mabhTDGhEQPUJRewqDHNCbZ23QGAtRpcvY5Q5Pjjz/z2heW+VZ+Hr54QGo2AzHnavryCRWCXGIcsWUbhdgVIceIWZVVHGIRsARhr7J0DAMV4ZfAAFPUsAWo8dcE9vRl63yEkXNRF9Lti8m0ESBNfkdDc+wOuf/KfAUq9Lm3hT1u1/gopnfI5tcoCm5kJzjtnVgjMdE6+LJHwtAMek8eH+DqENCYUwEwSQUt9w3zyWQOAdQ8f7lxAuN++HYAa6OoQW1TZeFUl61sW2DCIaDEJAIFAxqxBYQZow0b/Zj36m6tXP+RHFpOoS77irOfflJUWfhZaLoVWIzjvHC0JadIJqIWWZVb4Tt3XILEhhQQOTaAiRWueEPWcnmnpzOgT8W8vsaOeDQ6nWFPJFr09E4ksNAluTHt9cYxi4ipqM6PPTe/+j8+lkSZQl3DeOZvf7krHfjIPqmDT1DlHYxr6pv4CBSG1TGKHOUFc+Dti/98YeQpUYQYEiaMTCE29qs1MrW3d95q1xU7jUQEwAKpA7OKl3zm3JNXVDE1kIo6zpuQsUiLJskAbtvfj63f0T9RWslQfkeb5p//olpIcdxuNFOYEVK3I7RbNXTVWnjGoEyIx5xfqF5lVgKR5EKwzeS7uB0LQGP17AAH9cOgM5Y8MgPUJ+6ouu6ms1awVpoKIupR12pWUwShSUrbGt+VjT9wPCOrrpXnRGc/dVqqcfEuwPBhydU6lHTOKxRFGUxYFhDEcFalVAIgwMr7Z3ymREjMtoxJm8JnK+Pjz+U//z/0HKrp0ri2pOjRc3vvFY8rorakFZCKSAciKBnEa1jqDVdWJ5nvv+/a2a7cD9K9dvuXj3dnJt2hoBs9cPVU0ma8rDjDSbQLOCA2dz9TiRFwMkNyg7c9jXSCB0JwQI9TUFBCZeOEP8bUb9xyo6NK57UfEibt2/dw1ZelZKtYMGaAeRHFkBDzIipYc8qnxsannPwHU3OuX77x/XvW4d6vN5J7mPEQ8Y//Ap9UBh9nCMgJDiUUY0/sBsRZgHMZoiEtRMntDLUdLSs5jbOsnGg+sGMYA9UANkTm5QD0F5S6/8GafmJjK7BJbijF9KInzU7b3nm9v/cVNv376nq+qm391s9XIvYinapvGGmLEl6Sfdr63GAdQBMbEMnXW+JVx9AgxSZSYpGhwFZfZxM4vTDYe+d1IucGj3hUuUt9VC568qLdnxaMGgQhFVNrrMWyvvtBUSjptux4EHEvZwtfPhEaAimPa4SnYnElqlkjqLRYLY5pWC9Jnefua1JRNzdjgBaZkcAiWZT6UgdDcdffOf1z03sg27aC9xrkGQfZ2Hf+OqlalxamAIvjNwjHyAFVDjm537OtMgJm8YV7VJbIIprpCNJ3T4lRB6ahMaS3tFIrAg7HjbHHhBACNceKppcyph8/DxI7mru1/vPPryz/V4YUHb7TKXDbDf6VrZMlxC85f63x1oaEVq2KZdZeC+xcVIGiEUFRcLmZGMQqcYV8rCNqhtCF1nS1ZQF5YjKbGqxMx5xBc3A8wBwSZ2jbDiU+3mk/dueXB129KleYBidycLaAGaB0ISxeceH2371k4w0bwKkn7bK/AFby9SGdOROPAmKGqFScCbZohIBUss9eJ0xp9SwR5qrtF475f7H3E3YZgARYmm5K1Ngv5PWuOfrM58ZN/2vT4pVvbleXQ4c8g/eGlPtiVuKNctflvy4QwRuV39uASDU0EKMYuwoDgXcU5wE02x77f4I7PCmSdK3U3cwliEtfGLG2NSbH+hwCDi+5gQPABORzAKWm2JsYbU5u3T+7+zpYtW4am9i2pYXMdwPrD076Ek5Y89dp5vndVK7SsKqpMlJdtzRd1uyBHCCJOq1JyzVZjx4ztuG3Dj//8ridwz9TL+S9CtRpdvVjgOILJ82HFACbqe8uSHZ+dV1p0fcMaASIupO1MtpexgCCkQViSsjasEXIbv3fb+Hf//Eu7r9oMCFavNr94pM6DoX3IVFyvERgEMMjDHqcdKQADGNAhDNl7Kv9y0qsWXLhWs0qPSb5PsAsgDGSAmNOyUwDT+fi/jjZfuPVTW1b8e2y1PeRHcGk4nKD0//vnoC5wFgYFGMLi+ae9db7v7pm2ZoCLjtseiBABkrmyOjcRJn40Hrb92Z3Pn3Z/hzvARjDH3YCfFQD6AXvbSfdVqq15b1UAZUn/7UJBII0i6JGSmw7TExOt8Tt/PP7g7Z8ZvXEPQelHXes4Mr/8mQBgGHT9kHDqxNO/0tfVuyKXlmUQDTQqELqk5IMBk2HXV3ZPPnPr7XsveqrQ+qw9UbxiAaglf11YXvTOLnGYZjADWNKyKwN+Ih9bO9ba8qf/e/uKL3cAg70StH5IAIqmx58t/PaZ3ei5LLcQMqh2q9dpTu/e29p1+8YtX/nYXfjdCYI6CKD/FSb4QQE4K2WHxZVlvznPl8uB0EDDWHPHA1smvz906/gVzxRal1eo4AfL+wIIPtD7rWP+YfHktm+cSH7m+D3/cefip143y0L8YS01vBItYDD9t8OS3r4TSxL2/rSx6S//Yvvldz2LZ2eGQbcOgxz6GU5rL9vPAAa0duxAz+ys8N9Rzv8CgHAR5hKBsbwAAAAASUVORK5CYII=";
+
+// src/surface/BrainMark.tsx
+import { Fragment as Fragment8, jsx as jsx24, jsxs as jsxs22 } from "react/jsx-runtime";
+function BrainMark({ running = false, size = "1em" }) {
+  return /* @__PURE__ */ jsxs22(
+    "span",
+    {
+      className: "bf-mark",
+      style: { fontSize: typeof size === "number" ? `${size}px` : size },
+      "data-state": running ? "running" : "idle",
+      "aria-hidden": true,
+      children: [
+        running && /* @__PURE__ */ jsxs22(Fragment8, { children: [
+          /* @__PURE__ */ jsx24("span", { className: "bf-mark__pulse" }),
+          /* @__PURE__ */ jsx24("span", { className: "bf-mark__pulse bf-mark__pulse--trail" })
+        ] }),
+        /* @__PURE__ */ jsx24("span", { className: "bf-mark__glyph", children: /* @__PURE__ */ jsx24("img", { className: "bf-mark__img", src: BRAND_LOGO_SRC, width: 24, height: 24, alt: "", draggable: false }) })
+      ]
+    }
+  );
+}
+
+// src/surface/SurfaceHeader.tsx
+import { jsx as jsx25, jsxs as jsxs23 } from "react/jsx-runtime";
+var DEFAULT_SURFACE_HEADER_LABELS = {
+  historyShow: "Chat history",
+  historyHide: "Back to the chat",
+  newChat: "New chat",
+  close: "Close"
+};
+function SurfaceHeader({
+  title,
+  running = false,
+  context,
+  presence,
+  actions,
+  history,
+  onNewChat,
+  expand,
+  onClose,
+  labels: overrides,
+  className
+}) {
+  const labels = { ...DEFAULT_SURFACE_HEADER_LABELS, ...overrides };
+  const historyLabel = history?.open ? labels.historyHide : labels.historyShow;
+  return /* @__PURE__ */ jsxs23("header", { className: ["bf-shead", className].filter(Boolean).join(" "), children: [
+    /* @__PURE__ */ jsxs23("span", { className: "bf-shead__brand", children: [
+      /* @__PURE__ */ jsx25("span", { className: "bf-shead__mark", children: /* @__PURE__ */ jsx25(BrainMark, { running }) }),
+      title != null && /* @__PURE__ */ jsx25("span", { className: "bf-shead__title", children: title })
+    ] }),
+    /* @__PURE__ */ jsx25("div", { className: "bf-shead__context", children: context }),
+    presence && /* @__PURE__ */ jsx25("div", { className: "bf-shead__presence", children: presence }),
+    actions,
+    history && /* @__PURE__ */ jsxs23("span", { className: "bf-shead__badged", children: [
+      /* @__PURE__ */ jsx25(
+        "button",
+        {
+          type: "button",
+          className: "bf-shead__btn",
+          onClick: history.onToggle,
+          title: historyLabel,
+          "aria-label": historyLabel,
+          "aria-pressed": history.open,
+          "aria-controls": history.open ? history.controls : void 0,
+          children: /* @__PURE__ */ jsx25(HeaderIcon, { d: "M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 8v4l3 2" })
+        }
+      ),
+      (history.unread ?? 0) > 0 && /* @__PURE__ */ jsx25("span", { className: "bf-shead__badge", children: history.unread > 99 ? "99+" : history.unread })
+    ] }),
+    onNewChat && /* @__PURE__ */ jsx25("button", { type: "button", className: "bf-shead__btn", onClick: onNewChat, title: labels.newChat, "aria-label": labels.newChat, children: /* @__PURE__ */ jsx25(HeaderIcon, { d: "M12 5v14M5 12h14" }) }),
+    expand,
+    onClose && /* @__PURE__ */ jsx25("button", { type: "button", className: "bf-shead__btn", onClick: onClose, title: labels.close, "aria-label": labels.close, children: /* @__PURE__ */ jsx25(HeaderIcon, { d: "M6 6l12 12M18 6L6 18" }) })
+  ] });
+}
+function HeaderIcon({ d }) {
+  return /* @__PURE__ */ jsx25("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, children: /* @__PURE__ */ jsx25("path", { d }) });
+}
+var EXPAND_ICON_PATH = "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7";
+
+// src/surface/SurfaceLauncher.tsx
+import { jsx as jsx26, jsxs as jsxs24 } from "react/jsx-runtime";
+function SurfaceLauncher({ onOpen, label, running = false, text, badge: badge2, markSize, className, dataAttrs }) {
+  return /* @__PURE__ */ jsxs24(
+    "button",
+    {
+      type: "button",
+      onClick: onOpen,
+      "aria-label": label,
+      title: label,
+      className: ["bf-launcher", className].filter(Boolean).join(" "),
+      "data-state": running ? "running" : badge2 ? badge2.tone : "idle",
+      ...dataAttrs,
+      children: [
+        /* @__PURE__ */ jsx26(BrainMark, { running, ...markSize !== void 0 ? { size: markSize } : {} }),
+        text,
+        badge2 && badge2.count > 0 && /* @__PURE__ */ jsx26(
+          "span",
+          {
+            className: `bf-launcher__badge bf-launcher__badge--${badge2.tone}`,
+            role: "status",
+            "aria-label": badge2.label,
+            title: badge2.label,
+            children: badge2.count > 99 ? "99+" : badge2.count
+          }
+        )
+      ]
+    }
+  );
+}
+
+// src/surface/SurfaceTabs.tsx
+import { useCallback as useCallback5, useRef as useRef11 } from "react";
+
+// src/optionStyle.ts
+var nativeOptionStyle = {
+  background: "var(--bf-ev-surface-solid, var(--bg-surface, var(--vscode-dropdown-background, Canvas)))",
+  color: "var(--bf-ev-text, var(--text-primary, var(--vscode-dropdown-foreground, CanvasText)))"
+};
+
+// src/evermind/consoleStyles.ts
+var C = {
+  surface: "var(--bf-ev-surface, var(--bg-surface, var(--bf-surface, var(--vscode-editorWidget-background, transparent))))",
+  surface2: "var(--bf-ev-surface-2, var(--bg-elevated, var(--bf-surface-2, var(--vscode-textBlockQuote-background, rgba(148,163,184,0.08)))))",
+  border: "var(--bf-ev-border, var(--border-subtle, var(--bf-border, var(--vscode-panel-border, rgba(148,163,184,0.3)))))",
+  text: "var(--bf-ev-text, var(--text-primary, var(--bf-text, inherit)))",
+  text2: "var(--bf-ev-text-2, var(--text-secondary, var(--bf-text-muted, #6b7280)))",
+  accent: "var(--bf-ev-accent, var(--coral-bright, var(--accent, var(--bf-accent, #ff6b5e))))",
+  danger: "var(--bf-ev-danger, var(--danger-text, #d9534f))",
+  ok: "var(--bf-ev-ok, var(--success-text, #16a34a))",
+  warnText: "var(--bf-warn-text, #92400e)",
+  warnBg: "var(--bf-warn-bg, #fef3c7)",
+  warnBorder: "var(--bf-warn-border, #f59e0b)"
+};
+var italic = { margin: 0, fontSize: "0.78rem", color: C.text2, fontStyle: "italic" };
+var fieldLabel = { fontSize: "0.78rem", fontWeight: 600, color: C.text2 };
+var fieldTitle = { fontSize: "0.82rem", fontWeight: 600, color: C.text };
+var fieldHint = { fontSize: "0.72rem", color: C.text2, lineHeight: 1.4 };
+var select = {
+  padding: "7px 9px",
+  fontSize: "0.8rem",
+  borderRadius: 8,
+  border: `1px solid ${C.border}`,
+  background: C.surface2,
+  color: C.text,
+  boxSizing: "border-box"
+};
+var optionStyle = nativeOptionStyle;
+var sectionBlock = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+  borderTop: `1px solid ${C.border}`,
+  paddingTop: 10
+};
+var outputBox = {
+  fontFamily: "var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, monospace)",
+  fontSize: "0.74rem",
+  lineHeight: 1.5,
+  whiteSpace: "pre-wrap",
+  wordBreak: "break-word",
+  background: C.surface,
+  border: `1px solid ${C.border}`,
+  borderRadius: 6,
+  padding: "8px 10px",
+  color: C.text,
+  maxHeight: 220,
+  overflow: "auto"
+};
+function primaryBtn(disabled) {
+  return {
+    padding: "8px 14px",
+    fontSize: "0.8rem",
+    fontWeight: 600,
+    borderRadius: 8,
+    border: "1px solid transparent",
+    background: disabled ? C.surface2 : C.accent,
+    color: disabled ? C.text2 : "#fff",
+    cursor: disabled ? "not-allowed" : "pointer",
+    whiteSpace: "nowrap"
+  };
+}
+function secondaryBtn(disabled) {
+  return {
+    padding: "8px 14px",
+    fontSize: "0.8rem",
+    fontWeight: 600,
+    borderRadius: 8,
+    border: `1px solid ${C.border}`,
+    background: "transparent",
+    color: disabled ? C.text2 : C.text,
+    cursor: disabled ? "not-allowed" : "pointer",
+    whiteSpace: "nowrap",
+    opacity: disabled ? 0.7 : 1
+  };
+}
+function dangerBtn(disabled) {
+  return {
+    padding: "8px 14px",
+    fontSize: "0.8rem",
+    fontWeight: 600,
+    borderRadius: 8,
+    border: `1px solid ${disabled ? C.border : C.danger}`,
+    background: "transparent",
+    color: disabled ? C.text2 : C.danger,
+    cursor: disabled ? "not-allowed" : "pointer",
+    whiteSpace: "nowrap",
+    opacity: disabled ? 0.7 : 1
+  };
+}
+var ghostBtn = {
+  marginLeft: "auto",
+  padding: "2px 8px",
+  fontSize: "0.9rem",
+  lineHeight: 1,
+  borderRadius: 6,
+  border: `1px solid ${C.border}`,
+  background: "transparent",
+  color: C.text2,
+  cursor: "pointer"
+};
+var linkBtn = {
+  padding: 0,
+  fontSize: "0.7rem",
+  fontWeight: 600,
+  border: "none",
+  background: "transparent",
+  color: C.accent,
+  cursor: "pointer"
+};
+function pill(seeded) {
+  return {
+    fontSize: 11,
+    fontWeight: 600,
+    padding: "3px 10px",
+    borderRadius: 999,
+    border: `1px solid ${C.border}`,
+    background: C.surface2,
+    color: seeded ? C.accent : C.text2
+  };
+}
+function tag(muted) {
+  return {
+    fontSize: "0.64rem",
+    fontWeight: 700,
+    textTransform: "uppercase",
+    letterSpacing: "0.04em",
+    padding: "1px 6px",
+    borderRadius: 5,
+    border: `1px solid ${C.border}`,
+    color: muted ? C.text2 : C.accent,
+    background: C.surface
+  };
+}
+function verdictTag(tone) {
+  const color = tone === "ok" ? C.ok : tone === "warn" ? C.warnText : C.danger;
+  return {
+    fontSize: "0.62rem",
+    fontWeight: 700,
+    textTransform: "uppercase",
+    letterSpacing: "0.04em",
+    padding: "1px 6px",
+    borderRadius: 5,
+    whiteSpace: "nowrap",
+    color,
+    border: `1px solid ${color}`,
+    ...tone === "warn" ? { background: C.warnBg } : {}
+  };
+}
+var warnBox = {
+  margin: 0,
+  fontSize: "0.74rem",
+  lineHeight: 1.5,
+  borderRadius: 6,
+  padding: "6px 8px",
+  color: C.warnText,
+  background: C.warnBg,
+  border: `1px solid ${C.warnBorder}`
+};
+
+// src/surface/SurfaceTabs.tsx
+import { jsx as jsx27, jsxs as jsxs25 } from "react/jsx-runtime";
+function SurfaceTabs({ tabs, activeId, onSelect, label, idPrefix, className, panelClassName }) {
+  const stripRef = useRef11(null);
+  const onKeyDown = useCallback5((e) => {
+    const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+    if (!keys.includes(e.key)) return;
+    e.preventDefault();
+    const i = tabs.findIndex((t) => t.id === activeId);
+    const last = tabs.length - 1;
+    const next = e.key === "Home" ? 0 : e.key === "End" ? last : e.key === "ArrowLeft" ? i <= 0 ? last : i - 1 : i >= last ? 0 : i + 1;
+    const target = tabs[next];
+    if (!target) return;
+    onSelect(target.id);
+    stripRef.current?.querySelector(`[id="${idPrefix}-tab-${target.id}"]`)?.focus();
+  }, [activeId, idPrefix, onSelect, tabs]);
+  const active = tabs.find((t) => t.id === activeId) ?? tabs[0];
+  return /* @__PURE__ */ jsxs25("div", { className: ["bf-tabs", className].filter(Boolean).join(" "), children: [
+    /* @__PURE__ */ jsx27(
+      "div",
+      {
+        ref: stripRef,
+        role: "tablist",
+        "aria-label": label,
+        onKeyDown,
+        style: {
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 4,
+          borderBottom: `1px solid ${C.border}`,
+          paddingBottom: 0,
+          marginTop: 2
+        },
+        children: tabs.map((tab) => {
+          const selected = tab.id === active?.id;
+          return /* @__PURE__ */ jsxs25(
+            "button",
+            {
+              id: `${idPrefix}-tab-${tab.id}`,
+              type: "button",
+              role: "tab",
+              "aria-selected": selected,
+              "aria-controls": `${idPrefix}-panel-${tab.id}`,
+              tabIndex: selected ? 0 : -1,
+              onClick: () => onSelect(tab.id),
+              style: {
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "7px 12px",
+                fontSize: "0.79rem",
+                fontWeight: selected ? 700 : 600,
+                border: "none",
+                background: "transparent",
+                cursor: "pointer",
+                color: selected ? C.accent : C.text2,
+                // The active marker is a bottom rule flush with the strip's own border,
+                // so the selected tab reads as attached to its panel in both themes
+                // without depending on a filled background colour.
+                boxShadow: selected ? `inset 0 -2px 0 0 ${C.accent}` : "none",
+                whiteSpace: "nowrap"
+              },
+              children: [
+                tab.label,
+                tab.badge && /* @__PURE__ */ jsx27(
+                  "span",
+                  {
+                    "aria-hidden": true,
+                    style: {
+                      fontSize: "0.62rem",
+                      fontWeight: 700,
+                      lineHeight: 1.6,
+                      minWidth: 16,
+                      textAlign: "center",
+                      padding: "0 5px",
+                      borderRadius: 999,
+                      color: tab.badgeTone === "bad" ? C.danger : C.text2,
+                      border: `1px solid ${tab.badgeTone === "bad" ? C.danger : C.border}`
+                    },
+                    children: tab.badge
+                  }
+                )
+              ]
+            },
+            tab.id
+          );
+        })
+      }
+    ),
+    active && /* @__PURE__ */ jsx27(
+      "div",
+      {
+        id: `${idPrefix}-panel-${active.id}`,
+        role: "tabpanel",
+        "aria-labelledby": `${idPrefix}-tab-${active.id}`,
+        tabIndex: 0,
+        className: ["bf-tabs__panel", panelClassName].filter(Boolean).join(" "),
+        children: active.content
+      }
+    )
+  ] });
+}
+
+// src/surface/AiSurface.tsx
+import { jsx as jsx28, jsxs as jsxs26 } from "react/jsx-runtime";
+function AiSurface({ header, rail, thread, empty, notices, footer, className, label, dataAttrs }) {
+  return /* @__PURE__ */ jsxs26("section", { className: ["bf-surface", className].filter(Boolean).join(" "), "aria-label": label, ...dataAttrs, children: [
+    header,
+    rail != null && rail !== false && /* @__PURE__ */ jsx28("div", { className: "bf-surface__rail", children: rail }),
+    /* @__PURE__ */ jsx28("div", { className: "bf-surface__body", children: empty ?? thread }),
+    notices != null && notices !== false && /* @__PURE__ */ jsx28("div", { className: "bf-surface__notices", children: notices }),
+    footer
+  ] });
+}
+
+// src/surface/SurfaceFooter.tsx
+import { jsx as jsx29, jsxs as jsxs27 } from "react/jsx-runtime";
+function SurfaceFooter({ confirm, question, above, composer, status, footnote, className, dataAttrs }) {
+  return /* @__PURE__ */ jsxs27("div", { className: ["bf-surface__footer", className].filter(Boolean).join(" "), ...dataAttrs, children: [
+    above,
+    confirm,
+    question,
+    composer,
+    status != null && status !== false && /* @__PURE__ */ jsx29("div", { className: "bf-surface__status", role: "status", children: status }),
+    footnote
+  ] });
+}
+
+// src/surface/SurfaceEmptyState.tsx
+import { Fragment as Fragment9, jsx as jsx30, jsxs as jsxs28 } from "react/jsx-runtime";
+function SurfaceEmptyState({ layout, title, hint, controls, composer, starters }) {
+  const docked = layout === "docked";
+  return /* @__PURE__ */ jsxs28("div", { className: `bf-empty bf-empty--${layout}`, children: [
+    docked ? /* @__PURE__ */ jsx30("div", { className: "bf-empty__greet", children: /* @__PURE__ */ jsxs28("div", { className: "bf-empty__copy", children: [
+      /* @__PURE__ */ jsx30("div", { className: "bf-empty__title", children: title }),
+      /* @__PURE__ */ jsx30("div", { className: "bf-empty__hint", children: hint })
+    ] }) }) : /* @__PURE__ */ jsxs28(Fragment9, { children: [
+      /* @__PURE__ */ jsx30("div", { className: "bf-empty__title", children: title }),
+      /* @__PURE__ */ jsx30("div", { className: "bf-empty__hint", children: hint })
+    ] }),
+    controls != null && /* @__PURE__ */ jsx30("div", { className: "bf-empty__controls", children: controls }),
+    !docked && composer != null && /* @__PURE__ */ jsx30("div", { className: "bf-empty__composer", children: composer }),
+    starters != null && /* @__PURE__ */ jsx30("div", { className: "bf-empty__starters", children: starters })
+  ] });
+}
+
+// src/surface/StarterTiles.tsx
+import { jsx as jsx31, jsxs as jsxs29 } from "react/jsx-runtime";
+function StarterGroup({ heading, ariaLabel, children }) {
+  return /* @__PURE__ */ jsxs29("section", { className: "bf-starters", children: [
+    /* @__PURE__ */ jsx31("h3", { className: "bf-starters__heading", children: heading }),
+    /* @__PURE__ */ jsx31("div", { role: "group", "aria-label": ariaLabel ?? heading, className: "bf-starters__grid", children })
+  ] });
+}
+function StarterTile({ icon, label, hint, onClick, pressed, disabled }) {
+  return /* @__PURE__ */ jsxs29(
+    "button",
+    {
+      type: "button",
+      className: "bf-starter",
+      onClick,
+      disabled,
+      "aria-pressed": pressed,
+      title: hint,
+      children: [
+        icon != null && /* @__PURE__ */ jsx31("span", { "aria-hidden": true, className: "bf-starter__icon", children: icon }),
+        /* @__PURE__ */ jsxs29("span", { className: "bf-starter__text", children: [
+          /* @__PURE__ */ jsx31("span", { className: "bf-starter__label", children: label }),
+          /* @__PURE__ */ jsx31("span", { className: "bf-starter__hint", children: hint })
+        ] })
+      ]
+    }
+  );
+}
+
+// src/surface/ChatHistory.tsx
+import { memo as memo10 } from "react";
+
+// src/surface/ChatTicketStats.tsx
+import { jsx as jsx32 } from "react/jsx-runtime";
+var isCount = (n2) => typeof n2 === "number" && Number.isFinite(n2) && n2 >= 0;
+function chatTicketStatsText(input, labels) {
+  if (!isCount(input.ticketCount)) return null;
+  const count = input.ticketCount;
+  if (count === 0) return { text: labels.ticketStatsNone, aria: labels.ticketStatsNone, empty: true };
+  const pct = displayChatProgressPct(input.ticketProgressPct);
+  if (pct == null) {
+    const text = fill(count === 1 ? labels.ticketStatsCountOne : labels.ticketStatsCountOnly, { count });
+    return { text, aria: text, empty: false };
+  }
+  if (isCount(input.ticketOpenCount) && isCount(input.ticketDoneCount) && input.ticketOpenCount + input.ticketDoneCount > 0) {
+    const values2 = { pct, open: input.ticketOpenCount, done: input.ticketDoneCount, count };
+    return { text: fill(labels.ticketStats, values2), aria: fill(labels.ticketStatsAria, values2), empty: false };
+  }
+  const values = { pct, count };
+  return { text: fill(labels.ticketStatsCount, values), aria: fill(labels.ticketStatsCountAria, values), empty: false };
+}
+function ChatTicketStats({ chat, labels }) {
+  const stats = chatTicketStatsText(chat, labels);
+  if (!stats) return null;
+  return /* @__PURE__ */ jsx32(
+    "span",
+    {
+      className: "bf-chatrow__tickets",
+      "data-empty": stats.empty ? "true" : void 0,
+      title: stats.aria,
+      children: stats.text
+    }
+  );
+}
+
+// src/surface/ChatHistory.tsx
+import { Fragment as Fragment10, jsx as jsx33, jsxs as jsxs30 } from "react/jsx-runtime";
+function ActionIcon({ label, children }) {
+  return /* @__PURE__ */ jsxs30("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", role: "img", "aria-label": label, children: [
+    /* @__PURE__ */ jsx33("title", { children: label }),
+    children
+  ] });
+}
+var ACTION_ICONS = {
+  /** Rename — a pencil. */
+  rename: /* @__PURE__ */ jsxs30(Fragment10, { children: [
+    /* @__PURE__ */ jsx33("path", { d: "M12 20h9" }),
+    /* @__PURE__ */ jsx33("path", { d: "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" })
+  ] }),
+  /** Summarize — a four-point sparkle. */
+  summarize: /* @__PURE__ */ jsx33("path", { d: "M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8Z" }),
+  /** Archive — a box with a slot. */
+  archive: /* @__PURE__ */ jsxs30(Fragment10, { children: [
+    /* @__PURE__ */ jsx33("rect", { x: "3", y: "4", width: "18", height: "4", rx: "1" }),
+    /* @__PURE__ */ jsx33("path", { d: "M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" }),
+    /* @__PURE__ */ jsx33("path", { d: "M10 12h4" })
+  ] }),
+  /** Unarchive — a box with an up arrow (the mirror of Archive). */
+  unarchive: /* @__PURE__ */ jsxs30(Fragment10, { children: [
+    /* @__PURE__ */ jsx33("rect", { x: "3", y: "4", width: "18", height: "4", rx: "1" }),
+    /* @__PURE__ */ jsx33("path", { d: "M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" }),
+    /* @__PURE__ */ jsx33("path", { d: "M12 11v6" }),
+    /* @__PURE__ */ jsx33("path", { d: "m9 13 3-3 3 3" })
+  ] }),
+  /** Delete — a trash can. */
+  delete: /* @__PURE__ */ jsxs30(Fragment10, { children: [
+    /* @__PURE__ */ jsx33("path", { d: "M3 6h18" }),
+    /* @__PURE__ */ jsx33("path", { d: "M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" }),
+    /* @__PURE__ */ jsx33("path", { d: "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" }),
+    /* @__PURE__ */ jsx33("path", { d: "M10 11v6" }),
+    /* @__PURE__ */ jsx33("path", { d: "M14 11v6" })
+  ] }),
+  /** Open chat — a speech bubble. */
+  openChat: /* @__PURE__ */ jsx33("path", { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" }),
+  /** Resume — a play triangle. */
+  resume: /* @__PURE__ */ jsx33("path", { d: "m6 4 14 8-14 8Z" }),
+  /** Dismiss — an ×. */
+  dismiss: /* @__PURE__ */ jsxs30(Fragment10, { children: [
+    /* @__PURE__ */ jsx33("path", { d: "M18 6 6 18" }),
+    /* @__PURE__ */ jsx33("path", { d: "m6 6 12 12" })
+  ] })
+};
+var DEFAULT_CHAT_HISTORY_LABELS = {
+  loading: "Loading\u2026",
+  empty: "No chats yet",
+  noMatch: "No chats match",
+  actions: "Chat actions",
+  actionsAria: "Actions for {title}",
+  rename: "Rename",
+  summarize: "Summarize",
+  delete: "Delete",
+  archive: "Archive",
+  unarchive: "Unarchive",
+  untitled: "Chat {id}",
+  daysIdle: "{days}D",
+  ticketStats: "{pct}% \xB7 {open} open \xB7 {done} done",
+  ticketStatsAria: "{pct}% complete: {open} open and {done} done tickets",
+  ticketStatsCount: "{pct}% \xB7 {count} tickets",
+  ticketStatsCountAria: "{pct}% complete across {count} tickets",
+  ticketStatsCountOnly: "{count} tickets",
+  ticketStatsCountOne: "{count} ticket",
+  ticketStatsNone: "No tickets",
+  interrupted: "Interrupted",
+  openChat: "Open chat",
+  resume: "Resume",
+  dismiss: "Dismiss",
+  resumeFailed: "Couldn't resume"
+};
+function chatHistoryLabelsFrom(lookup) {
+  return stringsFrom(DEFAULT_CHAT_HISTORY_LABELS, lookup);
+}
+function InterruptedRunRow({ state, className }) {
+  const labels = { ...DEFAULT_CHAT_HISTORY_LABELS, ...state.labels };
+  const disabled = state.pending;
+  return /* @__PURE__ */ jsxs30(
+    "div",
+    {
+      className: ["bf-chatrow", "bf-chatrow--interrupted", className].filter(Boolean).join(" "),
+      role: "listitem",
+      "data-run-id": state.runId,
+      children: [
+        /* @__PURE__ */ jsxs30("div", { className: "bf-chatrow__head", children: [
+          /* @__PURE__ */ jsx33("span", { className: "bf-chatrow__marker", "aria-hidden": true, children: /* @__PURE__ */ jsxs30("svg", { width: "12", height: "12", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2.2", strokeLinecap: "round", children: [
+            /* @__PURE__ */ jsx33("path", { d: "M12 2a10 10 0 0 1 10 10" }),
+            /* @__PURE__ */ jsx33("path", { d: "M12 22A10 10 0 1 1 22 12" })
+          ] }) }),
+          /* @__PURE__ */ jsx33("span", { className: "bf-chatrow__title", children: state.interruptedAtLabel }),
+          /* @__PURE__ */ jsxs30("span", { className: "bf-chatrow__meta", children: [
+            "\xB7 ",
+            labels.interrupted ?? "Interrupted"
+          ] })
+        ] }),
+        state.failed && !state.pending && /* @__PURE__ */ jsx33("div", { className: "bf-chatrow__meta", role: "alert", children: labels.resumeFailed ?? "Couldn't resume" }),
+        /* @__PURE__ */ jsxs30("div", { className: "bf-chatrow__actions", children: [
+          state.resumable && state.onOpen && /* @__PURE__ */ jsx33("button", { type: "button", className: "bf-chatrow__action", disabled, title: labels.openChat ?? "Open chat", "aria-label": labels.openChat ?? "Open chat", onClick: state.onOpen, children: /* @__PURE__ */ jsx33(ActionIcon, { label: labels.openChat ?? "Open chat", children: ACTION_ICONS.openChat }) }),
+          state.resumable && state.onResume && /* @__PURE__ */ jsx33("button", { type: "button", className: "bf-chatrow__action", disabled, title: labels.resume ?? "Resume", "aria-label": labels.resume ?? "Resume", onClick: state.onResume, children: /* @__PURE__ */ jsx33(ActionIcon, { label: labels.resume ?? "Resume", children: ACTION_ICONS.resume }) }),
+          state.onDismiss && /* @__PURE__ */ jsx33("button", { type: "button", className: "bf-chatrow__action", disabled, title: labels.dismiss ?? "Dismiss", "aria-label": labels.dismiss ?? "Dismiss", onClick: state.onDismiss, children: /* @__PURE__ */ jsx33(ActionIcon, { label: labels.dismiss ?? "Dismiss", children: ACTION_ICONS.dismiss }) })
+        ] })
+      ]
+    }
+  );
+}
+function ChatHistoryList({ loading, total, children, filter, labels: overrides, id, className }) {
+  const labels = { ...DEFAULT_CHAT_HISTORY_LABELS, ...overrides };
+  const hasRows = Array.isArray(children) ? children.length > 0 : children != null && children !== false;
+  const status = hasRows ? null : loading ? labels.loading : total === 0 ? labels.empty : labels.noMatch;
+  return /* @__PURE__ */ jsxs30("div", { id, className: ["bf-history", className].filter(Boolean).join(" "), "aria-busy": loading || void 0, children: [
+    filter != null && /* @__PURE__ */ jsx33("div", { className: "bf-history__filter", children: filter }),
+    status != null && /* @__PURE__ */ jsx33("div", { className: "bf-history__status", role: "status", children: status }),
+    hasRows && /* @__PURE__ */ jsx33("div", { role: "list", className: "bf-history__rows", children })
+  ] });
+}
+var ChatHistoryRow = memo10(function ChatHistoryRow2({
+  chat,
+  active,
+  onOpen,
+  meta,
+  marker,
+  renaming = false,
+  renameValue = "",
+  onStartRename,
+  onRenameChange,
+  onSubmitRename,
+  onCancelRename,
+  onSummarize,
+  summarizing = false,
+  onArchive,
+  archiving = false,
+  archived = false,
+  onUnarchive,
+  unarchiving = false,
+  onDelete,
+  deleting = false,
+  extraActions,
+  labels: overrides,
+  className
+}) {
+  const labels = { ...DEFAULT_CHAT_HISTORY_LABELS, ...overrides };
+  const submitRename = () => onSubmitRename?.(chat.id, renameValue);
+  const daysIdle = chat.daysIdle != null && Number.isFinite(chat.daysIdle) && chat.daysIdle >= 1 ? fill(labels.daysIdle, { days: Math.floor(chat.daysIdle) }) : null;
+  const canArchive = Boolean(onArchive) && !archived;
+  const hasActions = Boolean(onStartRename || onSummarize || canArchive || onUnarchive || onDelete || extraActions);
+  return /* @__PURE__ */ jsxs30(
+    "div",
+    {
+      className: ["bf-chatrow", className].filter(Boolean).join(" "),
+      "data-active": active ? "true" : void 0,
+      role: "listitem",
+      children: [
+        /* @__PURE__ */ jsxs30("div", { className: "bf-chatrow__head", children: [
+          renaming ? marker != null && /* @__PURE__ */ jsx33("span", { className: "bf-chatrow__marker", children: marker }) : /* @__PURE__ */ jsxs30(
+            "button",
+            {
+              type: "button",
+              className: "bf-chatrow__open",
+              "aria-current": active ? "true" : void 0,
+              onClick: () => onOpen(chat.id),
+              children: [
+                marker != null && /* @__PURE__ */ jsx33("span", { className: "bf-chatrow__marker", children: marker }),
+                /* @__PURE__ */ jsx33("span", { className: "bf-chatrow__title", children: chat.title.trim() || fill(labels.untitled, { id: chat.id }) })
+              ]
+            }
+          ),
+          renaming && /* @__PURE__ */ jsx33(
+            "input",
+            {
+              autoFocus: true,
+              className: "bf-chatrow__rename",
+              value: renameValue,
+              "aria-label": labels.rename,
+              onChange: (e) => onRenameChange?.(e.target.value),
+              onBlur: submitRename,
+              onKeyDown: (e) => {
+                e.stopPropagation();
+                if (e.key === "Enter") submitRename();
+                if (e.key === "Escape") onCancelRename?.();
+              }
+            }
+          ),
+          !renaming && /* @__PURE__ */ jsx33(ChatTicketStats, { chat, labels }),
+          !renaming && daysIdle != null && /* @__PURE__ */ jsx33("span", { className: "bf-chatrow__days", title: daysIdle, children: daysIdle }),
+          !renaming && chat.stats != null && chat.stats !== "" && /* @__PURE__ */ jsx33("span", { className: "bf-chatrow__stats", title: chat.stats, children: chat.stats })
+        ] }),
+        meta != null && /* @__PURE__ */ jsx33("div", { className: "bf-chatrow__meta", children: meta }),
+        !renaming && hasActions && /* @__PURE__ */ jsxs30("div", { className: "bf-chatrow__actions", children: [
+          onStartRename && /* @__PURE__ */ jsx33("button", { type: "button", className: "bf-chatrow__action", title: labels.rename, "aria-label": labels.rename, onClick: () => onStartRename(chat), children: /* @__PURE__ */ jsx33(ActionIcon, { label: labels.rename, children: ACTION_ICONS.rename }) }),
+          onSummarize && /* @__PURE__ */ jsx33("button", { type: "button", className: "bf-chatrow__action", title: labels.summarize, "aria-label": labels.summarize, onClick: () => onSummarize(chat.id), disabled: summarizing, "aria-busy": summarizing || void 0, children: /* @__PURE__ */ jsx33(ActionIcon, { label: labels.summarize, children: ACTION_ICONS.summarize }) }),
+          canArchive && /* @__PURE__ */ jsx33("button", { type: "button", className: "bf-chatrow__action", title: labels.archive, "aria-label": labels.archive, onClick: () => onArchive?.(chat), disabled: archiving, "aria-busy": archiving || void 0, children: /* @__PURE__ */ jsx33(ActionIcon, { label: labels.archive, children: ACTION_ICONS.archive }) }),
+          onUnarchive && archived && /* @__PURE__ */ jsx33("button", { type: "button", className: "bf-chatrow__action", title: labels.unarchive, "aria-label": labels.unarchive, onClick: () => onUnarchive(chat), disabled: unarchiving, "aria-busy": unarchiving || void 0, children: /* @__PURE__ */ jsx33(ActionIcon, { label: labels.unarchive, children: ACTION_ICONS.unarchive }) }),
+          onDelete && /* @__PURE__ */ jsx33("button", { type: "button", className: "bf-chatrow__action bf-chatrow__action--danger", title: labels.delete, "aria-label": labels.delete, onClick: () => onDelete(chat), disabled: deleting, "aria-busy": deleting || void 0, children: /* @__PURE__ */ jsx33(ActionIcon, { label: labels.delete, children: ACTION_ICONS.delete }) }),
+          extraActions
+        ] })
+      ]
+    }
+  );
+});
+
+// src/surface/useChatRowActions.ts
+import { useCallback as useCallback6, useRef as useRef12, useState as useState12 } from "react";
+function useChatRowActions(options) {
+  const opts = useRef12(options);
+  opts.current = options;
+  const [renamingId, setRenamingId] = useState12(null);
+  const [renameValue, setRenameValue] = useState12("");
+  const [summarizingId, setSummarizingId] = useState12(null);
+  const [archivingId, setArchivingId] = useState12(null);
+  const [unarchivingId, setUnarchivingId] = useState12(null);
+  const [deletingId, setDeletingId] = useState12(null);
+  const [busyId, setBusyId] = useState12(null);
+  const renameFrom = useRef12("");
+  const settled = useRef12(null);
+  const openChat = useCallback6((id) => {
+    opts.current.onOpen(id);
+  }, []);
+  const startRename = useCallback6((chat) => {
+    settled.current = null;
+    renameFrom.current = chat.title;
+    setRenamingId(chat.id);
+    setRenameValue(chat.title);
+  }, []);
+  const endRename = useCallback6((id) => {
+    settled.current = id;
+    setRenamingId(null);
+    setRenameValue("");
+  }, []);
+  const renamingRef = useRef12(renamingId);
+  renamingRef.current = renamingId;
+  const cancelRename = useCallback6(() => endRename(renamingRef.current), [endRename]);
+  const submitRename = useCallback6(async (id, value) => {
+    if (settled.current === id) return;
+    endRename(id);
+    const title = value.trim();
+    if (!title || title === renameFrom.current.trim()) return;
+    await opts.current.rename(id, title);
+  }, [endRename]);
+  const onSummarize = useCallback6(async (id) => {
+    setSummarizingId(id);
+    try {
+      await opts.current.summarize?.(id);
+    } finally {
+      setSummarizingId((cur) => cur === id ? null : cur);
+    }
+  }, []);
+  const onArchive = useCallback6(async (chat) => {
+    const { archive, isArchived } = opts.current;
+    if (!archive || isArchived?.(chat.id)) return;
+    setArchivingId(chat.id);
+    try {
+      await archive({ id: chat.id, title: chat.title });
+    } finally {
+      setArchivingId((cur) => cur === chat.id ? null : cur);
+    }
+  }, []);
+  const onUnarchive = useCallback6(async (chat) => {
+    const { unarchive, isArchived } = opts.current;
+    if (!unarchive || !isArchived?.(chat.id)) return;
+    setUnarchivingId(chat.id);
+    try {
+      await unarchive({ id: chat.id, title: chat.title });
+    } finally {
+      setUnarchivingId((cur) => cur === chat.id ? null : cur);
+    }
+  }, []);
+  const onDelete = useCallback6(async (chat) => {
+    const { confirmDelete, remove } = opts.current;
+    if (!remove) return;
+    if (confirmDelete && !await confirmDelete({ id: chat.id, title: chat.title })) return;
+    setDeletingId(chat.id);
+    try {
+      await remove({ id: chat.id, title: chat.title });
+    } finally {
+      setDeletingId((cur) => cur === chat.id ? null : cur);
+    }
+  }, []);
+  const onAssign = useCallback6(async (chatId, projectId) => {
+    setBusyId(chatId);
+    try {
+      await opts.current.assign?.(chatId, projectId);
+    } finally {
+      setBusyId((cur) => cur === chatId ? null : cur);
+    }
+  }, []);
+  const hasSummarize = Boolean(options.summarize);
+  const hasArchive = Boolean(options.archive);
+  const hasUnarchive = Boolean(options.unarchive);
+  const hasRemove = Boolean(options.remove);
+  const rowProps = (id) => {
+    const renaming = renamingId === id;
+    const archived = options.isArchived?.(id) ?? false;
+    return {
+      onOpen: openChat,
+      renaming,
+      renameValue: renaming ? renameValue : "",
+      onStartRename: startRename,
+      onRenameChange: setRenameValue,
+      onSubmitRename: submitRename,
+      onCancelRename: cancelRename,
+      onSummarize: hasSummarize ? onSummarize : void 0,
+      summarizing: summarizingId === id,
+      onArchive: hasArchive && !archived ? onArchive : void 0,
+      archiving: archivingId === id,
+      archived,
+      // Unarchive is the mirror: offered on an ALREADY-archived row only.
+      onUnarchive: hasUnarchive && archived ? onUnarchive : void 0,
+      unarchiving: unarchivingId === id,
+      onDelete: hasRemove ? onDelete : void 0,
+      deleting: deletingId === id
+    };
+  };
+  return {
+    renamingId,
+    renameValue,
+    setRenameValue,
+    summarizingId,
+    archivingId,
+    unarchivingId,
+    deletingId,
+    busyId,
+    openChat,
+    startRename,
+    cancelRename,
+    submitRename,
+    onSummarize,
+    onArchive,
+    onUnarchive,
+    onDelete,
+    onAssign,
+    rowProps
+  };
+}
+
+// src/surface/useDismissibleNotice.ts
+import { useCallback as useCallback7, useState as useState13 } from "react";
+function useDismissibleNotice(values) {
+  const [dismissed, setDismissed] = useState13("");
+  const key = values.join(",");
+  const dismiss = useCallback7(() => setDismissed(key), [key]);
+  return { show: values.length > 0 && dismissed !== key, dismiss };
+}
+
+// src/composer/SuggestionRow.tsx
+import { memo as memo11 } from "react";
+import { jsx as jsx34 } from "react/jsx-runtime";
+var SuggestionRow = memo11(function SuggestionRow2({ items, ariaLabel }) {
+  if (items.length === 0) return null;
+  return /* @__PURE__ */ jsx34("div", { className: "bf-suggest", role: "group", "aria-label": ariaLabel, "data-testid": "composer-suggestions", children: items.map((item) => /* @__PURE__ */ jsx34("button", { type: "button", className: "bf-suggest__chip", onClick: item.onSelect, children: item.label }, item.id)) });
+});
+
+// src/composer/QueuedTurnChips.tsx
+import { jsx as jsx35, jsxs as jsxs31 } from "react/jsx-runtime";
+var DEFAULT_QUEUED_TURN_LABELS = {
+  list: "Queued messages",
+  hint: "Queued \u2014 sends when the run finishes",
+  steer: "Steer now",
+  steerHint: "Send it into the running turn now instead of after it",
+  remove: "Remove"
+};
+function QueuedTurnChips({ items, textOf, onRemove, onSteer, canSteer, labels: overrides }) {
+  if (items.length === 0) return null;
+  const labels = { ...DEFAULT_QUEUED_TURN_LABELS, ...overrides };
+  return /* @__PURE__ */ jsxs31("div", { className: "bf-queued", role: "list", "aria-label": labels.list, children: [
+    /* @__PURE__ */ jsx35("span", { className: "bf-queued__hint", children: labels.hint }),
+    items.map((item) => {
+      const text = textOf(item.value);
+      return /* @__PURE__ */ jsxs31("span", { className: "bf-queued__chip", role: "listitem", title: text, children: [
+        /* @__PURE__ */ jsx35("span", { className: "bf-queued__text", children: text }),
+        onSteer && (canSteer?.(item) ?? true) && /* @__PURE__ */ jsx35("button", { type: "button", className: "bf-queued__steer", onClick: () => onSteer(item), title: labels.steerHint, children: labels.steer }),
+        /* @__PURE__ */ jsx35("button", { type: "button", className: "bf-queued__x", onClick: () => onRemove(item.id), "aria-label": labels.remove, children: "\xD7" })
+      ] }, item.id);
+    })
+  ] });
+}
+
+// src/composer/ContextChip.tsx
+import { memo as memo12 } from "react";
+import { jsx as jsx36, jsxs as jsxs32 } from "react/jsx-runtime";
+function ContextChipImpl({ label, value, options = [], onChange, icon, className }) {
+  const classes = ["bf-ctxchip", className].filter(Boolean).join(" ");
+  if (!onChange) {
+    return /* @__PURE__ */ jsxs32("span", { className: classes, role: "note", "aria-label": `${label}: ${value}`, title: value, children: [
+      icon && /* @__PURE__ */ jsx36("span", { className: "bf-ctxchip__icon", "aria-hidden": true, children: icon }),
+      /* @__PURE__ */ jsx36("span", { className: "bf-ctxchip__text", children: value })
+    ] });
+  }
+  return /* @__PURE__ */ jsxs32("label", { className: classes, children: [
+    icon && /* @__PURE__ */ jsx36("span", { className: "bf-ctxchip__icon", "aria-hidden": true, children: icon }),
+    /* @__PURE__ */ jsx36("select", { "aria-label": label, value, onChange: (event) => onChange(event.target.value), children: options.map((option) => /* @__PURE__ */ jsx36("option", { value: option.value, disabled: option.disabled, children: option.label }, option.value)) })
+  ] });
+}
+var ContextChip = memo12(ContextChipImpl);
+
+// src/PromptPanel.tsx
+import { jsx as jsx37, jsxs as jsxs33 } from "react/jsx-runtime";
+function PromptPanel({
+  input,
+  context,
+  actions,
+  primaryAction,
+  status,
+  overlay,
+  active = false,
+  dragging = false,
+  className,
+  style,
+  ...rest
+}) {
+  const actionGap = "var(--prompt-panel-action-gap, var(--bf-ctl-gap, 6px))";
+  const panelStyle = {
+    position: "relative",
+    display: "flex",
+    flexDirection: "column",
+    gap: "var(--prompt-panel-gap, var(--bf-ctl-gap, 6px))",
+    width: "100%",
+    boxSizing: "border-box",
+    padding: "var(--prompt-panel-pad-y, var(--bf-ctl-pad-y, 10px)) var(--prompt-panel-pad-x, var(--bf-ctl-pad-x, 12px))",
+    borderRadius: "var(--prompt-panel-radius, 18px)",
+    border: `1px solid ${active ? "var(--prompt-panel-active-border, var(--bf-accent, #3b82f6))" : "var(--prompt-panel-border, var(--bf-border, rgba(148,163,184,.35)))"}`,
+    background: "var(--prompt-panel-bg, var(--bf-field, var(--bf-surface, rgba(15,23,42,.96))))",
+    boxShadow: active ? "var(--prompt-panel-active-ring, 0 0 0 1px var(--bf-accent, #3b82f6))" : "var(--prompt-panel-shadow, none)",
+    transition: "border-color 120ms ease, box-shadow 120ms ease, background 120ms ease",
+    ...dragging ? { borderStyle: "dashed", background: "var(--prompt-panel-drag-bg, var(--surface-interactive, var(--bf-accent-soft, rgba(59,130,246,.1))))" } : null,
+    ...style
+  };
+  return /* @__PURE__ */ jsxs33(
+    "div",
+    {
+      ...rest,
+      className: ["bf-prompt-panel", active && "bf-prompt-panel--active", dragging && "bf-prompt-panel--drag", className].filter(Boolean).join(" "),
+      style: panelStyle,
+      children: [
+        overlay,
+        status ? /* @__PURE__ */ jsx37("div", { className: "bf-prompt-panel__status", children: status }) : null,
+        /* @__PURE__ */ jsx37("div", { className: "bf-prompt-panel__input", style: { display: "flex", width: "100%", minWidth: 0 }, children: input }),
+        /* @__PURE__ */ jsxs33(
+          "div",
+          {
+            className: "bf-prompt-panel__actions",
+            style: { display: "flex", alignItems: "center", gap: actionGap, minWidth: 0 },
+            children: [
+              /* @__PURE__ */ jsxs33(
+                "div",
+                {
+                  className: "bf-prompt-panel__actions-lead",
+                  style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: actionGap, minWidth: 0, flex: "1 1 auto" },
+                  children: [
+                    actions,
+                    context
+                  ]
+                }
+              ),
+              primaryAction ? /* @__PURE__ */ jsx37(
+                "div",
+                {
+                  className: "bf-prompt-panel__actions-primary",
+                  style: { display: "flex", alignItems: "center", gap: actionGap, flex: "0 0 auto", marginLeft: "auto" },
+                  children: primaryAction
+                }
+              ) : null
+            ]
+          }
+        )
+      ]
+    }
+  );
+}
+
+// src/promptTrailingAction.ts
+function promptTrailingAction({ canSubmit, running, canStop, voice, recording }) {
+  if (recording) return "voice";
+  if (canSubmit) return "send";
+  if (running && canStop) return "stop";
+  if (voice) return "voice";
+  return "send";
+}
+
+// src/useVoiceDictation.ts
+import { useCallback as useCallback8, useEffect as useEffect9, useRef as useRef13, useState as useState14 } from "react";
+function recognitionCtor() {
+  if (typeof window === "undefined") return null;
+  const w = window;
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+function useVoiceDictation(getValue, onChange) {
+  const recognitionRef = useRef13(null);
+  const [recording, setRecording] = useState14(false);
+  const [supported] = useState14(() => recognitionCtor() != null);
+  const stopVoice = useCallback8(() => {
+    recognitionRef.current?.stop();
+    recognitionRef.current = null;
+    setRecording(false);
+  }, []);
+  const startVoice = useCallback8(() => {
+    const Recognition = recognitionCtor();
+    if (!Recognition) return;
+    if (recognitionRef.current) {
+      stopVoice();
+      return;
+    }
+    const r = new Recognition();
+    recognitionRef.current = r;
+    r.continuous = true;
+    r.interimResults = true;
+    r.lang = typeof navigator !== "undefined" && navigator.language || "en-US";
+    r.onresult = (event) => {
+      let phrase = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) phrase += event.results[i][0].transcript;
+      }
+      if (!phrase) return;
+      const current = getValue();
+      onChange(current + (current && !/\s$/.test(current) ? " " : "") + phrase.trim());
+    };
+    const done = () => {
+      recognitionRef.current = null;
+      setRecording(false);
+    };
+    r.onend = done;
+    r.onerror = done;
+    try {
+      r.start();
+      setRecording(true);
+    } catch {
+      done();
+    }
+  }, [getValue, onChange, stopVoice]);
+  useEffect9(() => () => {
+    recognitionRef.current?.stop();
+  }, []);
+  return { supported, recording, startVoice, stopVoice };
+}
+
+// src/promptOptions/PromptOptionsMenu.tsx
+import { useEffect as useEffect12, useMemo as useMemo10, useRef as useRef17, useState as useState20 } from "react";
+import {
+  buildModelItems as buildModelItems2,
+  DEFAULT_MODEL_IDENTITY as DEFAULT_MODEL_IDENTITY2,
+  modelInUse
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/promptOptions/types.ts
+import { DEFAULT_MODEL_CHOICE_LABELS } from "@seanhogg/builderforce-brain-embedded";
+
+// src/localModels/labels.ts
+var DEFAULT_LOCAL_MODEL_LABELS = {
+  localCatalogHeading: "Download to run in this window",
+  localDownload: "Download ({size})",
+  localDownloading: "Downloading\u2026 {percent}%",
+  localCancel: "Cancel",
+  localRemove: "Remove",
+  localMoreActions: "More actions",
+  localTools: "Tools",
+  localContext: "{tokens} context",
+  localDownloadFailed: "Download failed \u2014 try again.",
+  localDownloadBuiltIn: "Download",
+  localDownloadingUnknown: "Downloading\u2026",
+  localBuiltInRequirement: "Needs about 22 GB of free disk and a GPU with over 4 GB of video memory, or 16 GB of RAM and 4 CPU cores. The browser manages this model.",
+  localReasonWebgpu: "Needs WebGPU, which this browser or GPU does not offer.",
+  localReasonF16: "Needs WebGPU 16-bit shaders, which this GPU does not offer.",
+  localReasonBuffer: "Needs larger GPU buffers than this device allows.",
+  localReasonVram: "Needs more GPU memory than this device has.",
+  localReasonMemory: "Needs more memory than this device has to run without a GPU.",
+  localReasonEngine: "This engine is not available here yet.",
+  localBackendGpu: "GPU",
+  localBackendCpu: "CPU",
+  localGroupTools: "Agents & tools",
+  localGroupChat: "Chat",
+  localGroupCoding: "Coding",
+  localGroupReasoning: "Reasoning",
+  localGroupMath: "Math",
+  localAllModels: "All models ({count})",
+  localFewerModels: "Fewer models"
+};
+var LOCAL_MODEL_LABEL_FIELDS = Object.keys(DEFAULT_LOCAL_MODEL_LABELS);
+function localModelLabelsFrom(lookup) {
+  return stringsFrom(DEFAULT_LOCAL_MODEL_LABELS, (key) => lookup(key));
+}
+var LOCAL_UNSUPPORTED_LABEL = {
+  webgpu_unavailable: "localReasonWebgpu",
+  shader_f16_unavailable: "localReasonF16",
+  buffer_too_small: "localReasonBuffer",
+  vram_too_small: "localReasonVram",
+  memory_insufficient: "localReasonMemory",
+  engine_unavailable: "localReasonEngine"
+};
+var LOCAL_BACKEND_LABEL = {
+  webgpu: "localBackendGpu",
+  cpu: "localBackendCpu"
+};
+var LOCAL_PICKER_GROUP_LABEL = {
+  tools: "localGroupTools",
+  chat: "localGroupChat",
+  coding: "localGroupCoding",
+  reasoning: "localGroupReasoning",
+  math: "localGroupMath"
+};
+
+// src/inferenceMode/labels.ts
+var DEFAULT_INFERENCE_MODE_LABELS = {
+  inferenceMode: "Run models",
+  inferenceModeHybrid: "Hybrid",
+  inferenceModeHybridHint: "This device first, then BuilderForce cloud when it needs to",
+  inferenceModeLocalOnly: "Local only",
+  inferenceModeLocalOnlyHint: "Only models on this device \u2014 nothing is sent to the cloud",
+  inferenceModeSpecific: "Specific model",
+  inferenceModeSpecificHint: "The model you pick always runs \u2014 cloud, your connected accounts or one local model",
+  inferenceModeRecommended: "Recommended",
+  inferenceModeAskTitle: "How should BuilderForce run models?",
+  inferenceModeAskBody: "You can change this any time in the / menu, under Model."
+};
+var INFERENCE_MODE_LABEL_FIELDS = Object.keys(DEFAULT_INFERENCE_MODE_LABELS);
+var NAME = {
+  hybrid: "inferenceModeHybrid",
+  "local-only": "inferenceModeLocalOnly",
+  specific: "inferenceModeSpecific"
+};
+var HINT = {
+  hybrid: "inferenceModeHybridHint",
+  "local-only": "inferenceModeLocalOnlyHint",
+  specific: "inferenceModeSpecificHint"
+};
+function inferenceModeCopy(mode, labels) {
+  return { name: labels[NAME[mode]], hint: labels[HINT[mode]] };
+}
+
+// src/promptOptions/types.ts
+var DEFAULT_PROMPT_OPTIONS_LABELS = {
+  ...DEFAULT_MODEL_CHOICE_LABELS,
+  ...DEFAULT_LOCAL_MODEL_LABELS,
+  ...DEFAULT_INFERENCE_MODE_LABELS,
+  options: "Options",
+  mode: "Mode",
+  memory: "Memory",
+  autoMode: "Auto mode",
+  autoModeHint: "Auto-approve actions without asking",
+  conversation: "Conversation",
+  consolidate: "Consolidate",
+  consolidating: "Consolidating\u2026",
+  consolidateHint: "Summarize this chat into a compact context the rest of the conversation builds on",
+  fork: "Fork",
+  forking: "Forking\u2026",
+  forkHint: "Summarize this chat and continue in a new one from that summary",
+  sessionUnavailable: "Available once this chat has a few messages and no run in flight",
+  effort: "Effort",
+  effortQuick: "Quick",
+  effortBalanced: "Balanced",
+  effortThorough: "Thorough",
+  thinking: "Thinking",
+  on: "On",
+  off: "Off",
+  model: "Model",
+  modelInUse: "Model in use",
+  searchModels: "Search models\u2026",
+  filterModels: "Filter models",
+  chooseModel: "Choose model",
+  noModels: "No matching models",
+  all: "All",
+  modelLocked: "Model choice needs a paid plan or a connected provider account.",
+  accountSettings: "Account settings",
+  status: "Status",
+  actionsTab: "Actions",
+  actionsEmpty: "No commands are available here",
+  commandUnavailable: "Unavailable",
+  noSuchCommand: "No such command: /{name}"
+};
+function promptOptionsLabels(overrides) {
+  return overrides ? { ...DEFAULT_PROMPT_OPTIONS_LABELS, ...overrides } : DEFAULT_PROMPT_OPTIONS_LABELS;
+}
+function promptOptionsLabelsFrom(lookup) {
+  return stringsFrom(DEFAULT_PROMPT_OPTIONS_LABELS, lookup);
+}
+
+// src/popover/usePopover.ts
+import { useCallback as useCallback9, useEffect as useEffect10, useRef as useRef14, useState as useState15 } from "react";
+function usePopover() {
+  const [open, setOpen] = useState15(false);
+  const rootRef = useRef14(null);
+  const close = useCallback9(() => setOpen(false), []);
+  const toggle = useCallback9(() => setOpen((value) => !value), []);
+  const show = useCallback9(() => setOpen(true), []);
+  useEffect10(() => {
+    if (!open) return;
+    const onDown = (event) => {
+      if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false);
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return { open, toggle, close, show, rootRef };
+}
+
+// src/promptOptions/ModePane.tsx
+import { Fragment as Fragment11, jsx as jsx38, jsxs as jsxs34 } from "react/jsx-runtime";
+var IconConsolidate = () => /* @__PURE__ */ jsx38("svg", { width: "13", height: "13", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ jsx38("path", { d: "M2 5.5 4.5 8 2 10.5M14 5.5 11.5 8 14 10.5M6.5 3v10M9.5 3v10", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" }) });
+var IconFork = () => /* @__PURE__ */ jsxs34("svg", { width: "13", height: "13", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
+  /* @__PURE__ */ jsx38("circle", { cx: "4", cy: "3.5", r: "1.5", fill: "currentColor" }),
+  /* @__PURE__ */ jsx38("circle", { cx: "4", cy: "12.5", r: "1.5", fill: "currentColor" }),
+  /* @__PURE__ */ jsx38("circle", { cx: "12", cy: "3.5", r: "1.5", fill: "currentColor" }),
+  /* @__PURE__ */ jsx38("path", { d: "M4 5v6M4 8h4.5A3.5 3.5 0 0 0 12 4.5V5", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" })
+] });
+function ModePane({ labels, mode, memory, autoMode, session, close }) {
+  return /* @__PURE__ */ jsxs34(Fragment11, { children: [
+    mode && /* @__PURE__ */ jsx38(Fragment11, { children: mode.choices.map((choice) => /* @__PURE__ */ jsxs34(
+      "button",
+      {
+        type: "button",
+        role: "radio",
+        "aria-checked": choice.value === mode.value,
+        className: `bf-pmenu__item${choice.value === mode.value ? " is-active" : ""}`,
+        onClick: () => {
+          mode.onChange(choice.value);
+          close();
+        },
+        children: [
+          /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: choice.icon ?? "" }),
+          /* @__PURE__ */ jsxs34("span", { className: "bf-pmenu__lbl", children: [
+            choice.label,
+            choice.hint && /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__desc", children: choice.hint })
+          ] }),
+          /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: choice.value === mode.value ? "\u2713" : "" })
+        ]
+      },
+      choice.value
+    )) }),
+    memory && /* @__PURE__ */ jsxs34(Fragment11, { children: [
+      mode && /* @__PURE__ */ jsx38("div", { className: "bf-pmenu__sep" }),
+      /* @__PURE__ */ jsxs34(
+        "button",
+        {
+          type: "button",
+          role: "checkbox",
+          "aria-checked": memory.enabled,
+          disabled: !!memory.unavailableReason,
+          className: `bf-pmenu__item${memory.enabled && !memory.unavailableReason ? " is-active" : ""}`,
+          title: memory.unavailableReason,
+          onClick: () => {
+            if (!memory.unavailableReason) memory.onChange(!memory.enabled);
+          },
+          children: [
+            /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u{1F9E0}" }),
+            /* @__PURE__ */ jsxs34("span", { className: "bf-pmenu__lbl", children: [
+              labels.memory,
+              (memory.unavailableReason ?? memory.describe?.(memory.enabled)) && /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__desc", children: memory.unavailableReason ?? memory.describe?.(memory.enabled) })
+            ] }),
+            !memory.unavailableReason && /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__hint", children: memory.enabled ? labels.on : labels.off }),
+            /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: memory.enabled && !memory.unavailableReason ? "\u2713" : "" })
+          ]
+        }
+      )
+    ] }),
+    autoMode && /* @__PURE__ */ jsxs34(Fragment11, { children: [
+      (mode || memory) && /* @__PURE__ */ jsx38("div", { className: "bf-pmenu__sep" }),
+      /* @__PURE__ */ jsxs34(
+        "button",
+        {
+          type: "button",
+          role: "checkbox",
+          "aria-checked": autoMode.enabled,
+          className: `bf-pmenu__item${autoMode.enabled ? " is-active" : ""}`,
+          onClick: () => autoMode.onChange(!autoMode.enabled),
+          children: [
+            /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u26A1" }),
+            /* @__PURE__ */ jsxs34("span", { className: "bf-pmenu__lbl", children: [
+              labels.autoMode,
+              /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__desc", children: autoMode.description ?? labels.autoModeHint })
+            ] }),
+            /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__hint", children: autoMode.enabled ? labels.on : labels.off }),
+            /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: autoMode.enabled ? "\u2713" : "" })
+          ]
+        }
+      )
+    ] }),
+    session && /* @__PURE__ */ jsxs34(Fragment11, { children: [
+      (mode || memory || autoMode) && /* @__PURE__ */ jsx38("div", { className: "bf-pmenu__sep" }),
+      /* @__PURE__ */ jsx38("div", { className: "bf-pmenu__group", children: labels.conversation }),
+      /* @__PURE__ */ jsxs34(
+        "button",
+        {
+          type: "button",
+          disabled: !session.canConsolidate || session.consolidating,
+          className: "bf-pmenu__item",
+          title: !session.canConsolidate ? labels.sessionUnavailable : void 0,
+          onClick: () => {
+            if (session.canConsolidate && !session.consolidating) {
+              session.onConsolidate();
+              close();
+            }
+          },
+          children: [
+            /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: /* @__PURE__ */ jsx38(IconConsolidate, {}) }),
+            /* @__PURE__ */ jsxs34("span", { className: "bf-pmenu__lbl", children: [
+              session.consolidating ? labels.consolidating : labels.consolidate,
+              /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__desc", children: labels.consolidateHint })
+            ] })
+          ]
+        }
+      ),
+      /* @__PURE__ */ jsxs34(
+        "button",
+        {
+          type: "button",
+          disabled: !session.canConsolidate || session.forking,
+          className: "bf-pmenu__item",
+          title: !session.canConsolidate ? labels.sessionUnavailable : void 0,
+          onClick: () => {
+            if (session.canConsolidate && !session.forking) {
+              session.onFork();
+              close();
+            }
+          },
+          children: [
+            /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: /* @__PURE__ */ jsx38(IconFork, {}) }),
+            /* @__PURE__ */ jsxs34("span", { className: "bf-pmenu__lbl", children: [
+              session.forking ? labels.forking : labels.fork,
+              /* @__PURE__ */ jsx38("span", { className: "bf-pmenu__desc", children: labels.forkHint })
+            ] })
+          ]
+        }
+      )
+    ] })
+  ] });
+}
+
+// src/promptOptions/ModelPane.tsx
+import { useMemo as useMemo9, useState as useState19 } from "react";
+import {
+  activeModelKey,
+  buildModelItems,
+  filterModelItems,
+  inferenceModeForModelPick,
+  MODEL_CATEGORIES,
+  modelCategoryLabel,
+  withReadyPageModels
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/localModels/LocalModelList.tsx
+import { useMemo as useMemo8, useState as useState17 } from "react";
+import { localPickerView } from "@seanhogg/builderforce-brain-embedded";
+
+// src/localModels/localModelView.ts
+import { BUILT_IN_REQUIREMENT_KEY } from "@seanhogg/builderforce-brain-embedded";
+var GB = 1e9;
+var MB = 1e6;
+function formatDownloadSize(bytes, locale) {
+  const big = bytes >= GB;
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: big ? "gigabyte" : "megabyte",
+    maximumFractionDigits: big ? 1 : 0
+  }).format(big ? bytes / GB : Math.max(1, Math.round(bytes / MB)));
+}
+function formatParams(params, locale) {
+  return new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(params);
+}
+function formatContextTokens(tokens) {
+  return `${Math.round(tokens / 1024)}K`;
+}
+var isBuiltInRow = (row) => row.source.kind === "browser";
+function downloadActionLabel(row, labels, locale) {
+  return isBuiltInRow(row) ? labels.localDownloadBuiltIn : fill(labels.localDownload, { size: formatDownloadSize(row.bytes, locale) });
+}
+function localModelMeta(row, labels, locale) {
+  if (isBuiltInRow(row)) return labels[BUILT_IN_REQUIREMENT_KEY];
+  return [formatParams(row.params, locale), fill(labels.localContext, { tokens: formatContextTokens(row.contextTokens) })].join(" \xB7 ");
+}
+function unsupportedReason(row, labels) {
+  return labels[LOCAL_UNSUPPORTED_LABEL[row.reason ?? "engine_unavailable"]];
+}
+function progressPercent(row) {
+  return Math.max(0, Math.min(100, Math.round((row.progress ?? 0) * 100)));
+}
+function backendBadge(row, labels) {
+  if (!row.requires.cpu || !row.backend || row.state === "unsupported") return null;
+  return labels[LOCAL_BACKEND_LABEL[row.backend]];
+}
+
+// src/localModels/LocalModelRow.tsx
+import { useState as useState16 } from "react";
+import { jsx as jsx39, jsxs as jsxs35 } from "react/jsx-runtime";
+function LocalModelRow({ row, labels, active, failed, locale, onSelect, onDownload, onCancel, onRemove }) {
+  const [menuOpen, setMenuOpen] = useState16(false);
+  const ready = row.state === "ready";
+  const builtIn = isBuiltInRow(row);
+  const removable = !builtIn && (ready || row.state === "unsupported" && row.downloaded === true);
+  const percent = progressPercent(row);
+  const indeterminate = row.progress === void 0;
+  const progressText = indeterminate ? labels.localDownloadingUnknown : fill(labels.localDownloading, { percent });
+  const meta = localModelMeta(row, labels, locale);
+  const backend = backendBadge(row, labels);
+  return /* @__PURE__ */ jsxs35("li", { className: `bf-lmodel${active ? " is-active" : ""}${row.state === "unsupported" ? " is-unsupported" : ""}`, "data-state": row.state, children: [
+    /* @__PURE__ */ jsxs35(
+      "button",
+      {
+        type: "button",
+        className: "bf-lmodel__main",
+        disabled: !ready,
+        "aria-pressed": ready ? active : void 0,
+        onClick: () => onSelect(row.ref),
+        children: [
+          /* @__PURE__ */ jsxs35("span", { className: "bf-lmodel__name", children: [
+            row.label,
+            row.tools && /* @__PURE__ */ jsx39("span", { className: "bf-lmodel__badge", children: labels.localTools }),
+            backend && /* @__PURE__ */ jsx39("span", { className: "bf-lmodel__badge", "data-backend": row.backend, children: backend })
+          ] }),
+          /* @__PURE__ */ jsx39("span", { className: "bf-lmodel__meta", children: meta }),
+          row.state === "unsupported" && /* @__PURE__ */ jsx39("span", { className: "bf-lmodel__reason", children: unsupportedReason(row, labels) }),
+          failed && row.state === "absent" && /* @__PURE__ */ jsx39("span", { className: "bf-lmodel__reason", role: "alert", children: labels.localDownloadFailed })
+        ]
+      }
+    ),
+    row.state === "absent" && /* @__PURE__ */ jsx39("button", { type: "button", className: "bf-lmodel__action", onClick: () => onDownload(row.ref), children: downloadActionLabel(row, labels, locale) }),
+    row.state === "downloading" && /* @__PURE__ */ jsxs35("div", { className: "bf-lmodel__progress", children: [
+      /* @__PURE__ */ jsx39(
+        "div",
+        {
+          className: `bf-lmodel__bar${indeterminate ? " is-indeterminate" : ""}`,
+          role: "progressbar",
+          "aria-valuemin": 0,
+          "aria-valuemax": 100,
+          ...indeterminate ? {} : { "aria-valuenow": percent },
+          "aria-label": progressText,
+          children: /* @__PURE__ */ jsx39("span", { className: "bf-lmodel__fill", style: indeterminate ? void 0 : { width: `${percent}%` } })
+        }
+      ),
+      /* @__PURE__ */ jsx39("span", { className: "bf-lmodel__pct", children: progressText }),
+      !(indeterminate && builtIn) && /* @__PURE__ */ jsx39("button", { type: "button", className: "bf-lmodel__action", onClick: () => onCancel(row.ref), children: labels.localCancel })
+    ] }),
+    removable && /* @__PURE__ */ jsxs35("div", { className: "bf-lmodel__more", children: [
+      /* @__PURE__ */ jsx39(
+        "button",
+        {
+          type: "button",
+          className: "bf-lmodel__kebab",
+          "aria-label": labels.localMoreActions,
+          "aria-expanded": menuOpen,
+          onClick: () => setMenuOpen((open) => !open),
+          children: "\u22EF"
+        }
+      ),
+      menuOpen && /* @__PURE__ */ jsx39(
+        "button",
+        {
+          type: "button",
+          className: "bf-lmodel__action bf-lmodel__action--danger",
+          onClick: () => {
+            setMenuOpen(false);
+            onRemove(row.ref);
+          },
+          children: labels.localRemove
+        }
+      )
+    ] })
+  ] });
+}
+
+// src/localModels/LocalModelList.tsx
+import { Fragment as Fragment12, jsx as jsx40, jsxs as jsxs36 } from "react/jsx-runtime";
+var isHeld = (row, activeRef) => row.state === "ready" || row.state === "downloading" || row.downloaded === true || row.ref === activeRef;
+function LocalModelList({ state, labels, activeRef, locale, hideHeading, onSelect }) {
+  const { rows } = state;
+  const [showAll, setShowAll] = useState17(false);
+  const view = useMemo8(
+    () => localPickerView(rows ?? [], {
+      fits: (row) => row.state !== "unsupported",
+      pinned: (row) => isHeld(row, activeRef)
+    }),
+    [rows, activeRef]
+  );
+  if (!rows || rows.length === 0) return null;
+  const renderRows = (list) => /* @__PURE__ */ jsx40("ul", { className: "bf-lmodels__list", children: list.map((row) => /* @__PURE__ */ jsx40(
+    LocalModelRow,
+    {
+      row,
+      labels,
+      active: row.ref === activeRef,
+      failed: state.failed.has(row.ref),
+      ...locale ? { locale } : {},
+      onSelect,
+      onDownload: state.download,
+      onCancel: state.cancel,
+      onRemove: state.remove
+    },
+    row.ref
+  )) });
+  const nothingRuns = view.groups.length === 0 && view.more.length === 0;
+  const firstHidden = view.hidden[0];
+  return /* @__PURE__ */ jsxs36("div", { className: "bf-lmodels", children: [
+    !hideHeading && /* @__PURE__ */ jsx40("div", { className: "bf-pmenu__group", children: labels.localCatalogHeading }),
+    nothingRuns && firstHidden && /* @__PURE__ */ jsx40("p", { className: "bf-lmodels__notice", children: unsupportedReason(firstHidden, labels) }),
+    /* @__PURE__ */ jsxs36("div", { className: "bf-lmodels__scroll", children: [
+      view.groups.map(({ group, rows: listed }) => /* @__PURE__ */ jsxs36("section", { className: "bf-lmodels__group", "aria-label": labels[LOCAL_PICKER_GROUP_LABEL[group]], children: [
+        /* @__PURE__ */ jsx40("div", { className: "bf-lmodels__heading", children: labels[LOCAL_PICKER_GROUP_LABEL[group]] }),
+        renderRows(listed)
+      ] }, group)),
+      view.more.length + view.hidden.length > 0 && /* @__PURE__ */ jsxs36(Fragment12, { children: [
+        /* @__PURE__ */ jsx40(
+          "button",
+          {
+            type: "button",
+            className: "bf-lmodels__toggle",
+            "aria-expanded": showAll,
+            onClick: () => setShowAll((open) => !open),
+            children: showAll ? labels.localFewerModels : fill(labels.localAllModels, { count: view.more.length + view.hidden.length })
+          }
+        ),
+        showAll && renderRows([...view.more, ...view.hidden])
+      ] })
+    ] })
+  ] });
+}
+
+// src/localModels/useLocalModels.ts
+import { useCallback as useCallback10, useEffect as useEffect11, useRef as useRef15, useState as useState18 } from "react";
+var controllersByStore = /* @__PURE__ */ new WeakMap();
+function controllersOf(store) {
+  let map = controllersByStore.get(store);
+  if (!map) {
+    map = /* @__PURE__ */ new Map();
+    controllersByStore.set(store, map);
+  }
+  return map;
+}
+var NO_ROWS = [];
+function useLocalModels(store) {
+  const [rows, setRows] = useState18(store ? null : NO_ROWS);
+  const [failed, setFailed] = useState18(() => /* @__PURE__ */ new Set());
+  const live = useRef15(true);
+  useEffect11(() => {
+    live.current = true;
+    if (!store) {
+      setRows(NO_ROWS);
+      return () => {
+        live.current = false;
+      };
+    }
+    setRows(null);
+    let running = false;
+    let queued = false;
+    const refresh = () => {
+      if (running) {
+        queued = true;
+        return;
+      }
+      running = true;
+      void store.listLocalModels().then(
+        (next) => {
+          if (live.current) setRows(next);
+        },
+        () => {
+          if (live.current) setRows((prev) => prev ?? NO_ROWS);
+        }
+      ).finally(() => {
+        running = false;
+        if (queued && live.current) {
+          queued = false;
+          refresh();
+        }
+      });
+    };
+    refresh();
+    const unsubscribe = store.subscribe(refresh);
+    return () => {
+      live.current = false;
+      unsubscribe();
+    };
+  }, [store]);
+  const download = useCallback10(
+    (ref) => {
+      if (!store) return;
+      const controllers = controllersOf(store);
+      if (controllers.has(ref)) return;
+      const controller = new AbortController();
+      controllers.set(ref, controller);
+      setFailed((prev) => {
+        if (!prev.has(ref)) return prev;
+        const next = new Set(prev);
+        next.delete(ref);
+        return next;
+      });
+      void store.download(ref, void 0, controller.signal).catch(() => {
+        if (!controller.signal.aborted && live.current) setFailed((prev) => new Set(prev).add(ref));
+      }).finally(() => {
+        if (controllers.get(ref) === controller) controllers.delete(ref);
+      });
+    },
+    [store]
+  );
+  const cancel = useCallback10(
+    (ref) => {
+      if (store) controllersOf(store).get(ref)?.abort();
+    },
+    [store]
+  );
+  const remove = useCallback10(
+    (ref) => {
+      if (store) void store.remove(ref).catch(() => void 0);
+    },
+    [store]
+  );
+  return { rows, failed, download, cancel, remove };
+}
+
+// src/promptOptions/ModelPane.tsx
+import { Fragment as Fragment13, jsx as jsx41, jsxs as jsxs37 } from "react/jsx-runtime";
+function ModelPane({ model, labels, identity, inUse, inferenceMode, onPicked }) {
+  const [query, setQuery] = useState19("");
+  const [filter, setFilter] = useState19("all");
+  const local = useLocalModels(model.localStore);
+  const hasStore = !!model.localStore;
+  const items = useMemo9(
+    () => buildModelItems(withReadyPageModels(model.options, local.rows), labels, identity),
+    [model.options, local.rows, labels, identity]
+  );
+  const storeKeys = useMemo9(() => new Set((local.rows ?? []).map((row) => `model:${row.ref}`)), [local.rows]);
+  const categories = useMemo9(
+    () => MODEL_CATEGORIES.filter((category) => items.some((item) => item.category === category) || category === "local" && hasStore),
+    [items, hasStore]
+  );
+  const activeKey = activeModelKey(model.selection);
+  const activeRef = model.selection.mode === "model" ? model.selection.model : void 0;
+  const pick2 = (selection) => {
+    if (inferenceMode) {
+      const mode = inferenceModeForModelPick(inferenceMode.value, selection, { undecided: !!inferenceMode.needsChoice });
+      if (mode) void Promise.resolve(inferenceMode.onChange(mode)).catch(() => void 0);
+    }
+    model.onChange(selection);
+    setQuery("");
+    onPicked();
+  };
+  const pickLocal = (ref) => pick2({ mode: "model", model: ref });
+  const renderItems = (rows) => rows.map((item) => /* @__PURE__ */ jsxs37(
+    "button",
+    {
+      type: "button",
+      role: "option",
+      "aria-selected": item.key === activeKey,
+      className: `bf-pmenu__option${item.key === activeKey ? " is-active" : ""}`,
+      title: item.title,
+      onClick: () => pick2(item.selection),
+      children: [
+        /* @__PURE__ */ jsx41("span", { className: "bf-pmenu__optName", children: item.label }),
+        /* @__PURE__ */ jsx41("span", { className: "bf-pmenu__optTag", children: modelCategoryLabel(item.category, labels) }),
+        item.detail ? /* @__PURE__ */ jsx41("span", { className: "bf-pmenu__optDetail", children: item.detail }) : null
+      ]
+    },
+    item.key
+  ));
+  const localSection = /* @__PURE__ */ jsx41(LocalModelList, { state: local, labels, ...activeRef ? { activeRef } : {}, onSelect: pickLocal });
+  const visible = filterModelItems(items, labels, query, filter);
+  const listed = filter === "local" ? visible.filter((item) => !storeKeys.has(item.key)) : visible;
+  const lockedLocal = items.filter((item) => item.category === "auto" ? model.selection.mode !== "auto" : item.category === "local" && !storeKeys.has(item.key));
+  return /* @__PURE__ */ jsxs37(Fragment13, { children: [
+    inUse && /* @__PURE__ */ jsx41("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsxs37("span", { className: "bf-pmenu__lbl", children: [
+      labels.modelInUse,
+      /* @__PURE__ */ jsx41("span", { className: "bf-pmenu__desc", children: inUse.name })
+    ] }) }),
+    identity.canChoose ? /* @__PURE__ */ jsxs37(Fragment13, { children: [
+      /* @__PURE__ */ jsx41(
+        "input",
+        {
+          className: "bf-pmenu__search",
+          value: query,
+          onChange: (e) => setQuery(e.target.value),
+          placeholder: labels.searchModels,
+          "aria-label": labels.searchModels
+        }
+      ),
+      /* @__PURE__ */ jsx41("div", { className: "bf-pmenu__filters", "aria-label": labels.filterModels, children: ["all", ...categories].map((category) => /* @__PURE__ */ jsx41(
+        "button",
+        {
+          type: "button",
+          className: `bf-pmenu__filter${filter === category ? " is-active" : ""}`,
+          "aria-pressed": filter === category,
+          onClick: () => setFilter(category),
+          children: category === "all" ? labels.all : modelCategoryLabel(category, labels)
+        },
+        category
+      )) }),
+      /* @__PURE__ */ jsxs37("div", { className: "bf-pmenu__list", role: "listbox", "aria-label": labels.chooseModel, children: [
+        renderItems(listed),
+        !listed.length && filter !== "local" && /* @__PURE__ */ jsx41("div", { className: "bf-pmenu__empty", children: labels.noModels })
+      ] }),
+      filter === "local" && localSection
+    ] }) : /* @__PURE__ */ jsxs37(Fragment13, { children: [
+      !model.identityPending && /* @__PURE__ */ jsx41("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsx41("span", { className: "bf-pmenu__desc", children: labels.modelLocked }) }),
+      lockedLocal.length > 0 && /* @__PURE__ */ jsx41("div", { className: "bf-pmenu__list", role: "listbox", "aria-label": labels.chooseModel, children: renderItems(lockedLocal) }),
+      localSection
+    ] })
+  ] });
+}
+
+// src/inferenceMode/InferenceModeControl.tsx
+import { INFERENCE_MODES } from "@seanhogg/builderforce-brain-embedded";
+
+// src/useRovingRadioGroup.ts
+import { useCallback as useCallback11, useRef as useRef16 } from "react";
+function rovingRadioNextIndex(key, index, count) {
+  if (count <= 0) return null;
+  switch (key) {
+    case "ArrowDown":
+    case "ArrowRight":
+      return (index + 1) % count;
+    case "ArrowUp":
+    case "ArrowLeft":
+      return (index - 1 + count) % count;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}
+function useRovingRadioGroup(count, checkedIndex) {
+  const items = useRef16([]);
+  const stop = checkedIndex >= 0 && checkedIndex < count ? checkedIndex : 0;
+  const itemProps = useCallback11((index) => ({
+    ref: (el) => {
+      items.current[index] = el;
+    },
+    tabIndex: index === stop ? 0 : -1,
+    onKeyDown: (event) => {
+      const to = rovingRadioNextIndex(event.key, index, count);
+      if (to === null) return;
+      event.preventDefault();
+      items.current[to]?.focus();
+    }
+  }), [count, stop]);
+  return { itemProps };
+}
+
+// src/inferenceMode/InferenceModeControl.tsx
+import { jsx as jsx42, jsxs as jsxs38 } from "react/jsx-runtime";
+function InferenceModeControl({ inferenceMode, labels, onPicked }) {
+  const { itemProps } = useRovingRadioGroup(INFERENCE_MODES.length, inferenceMode ? INFERENCE_MODES.indexOf(inferenceMode.value) : -1);
+  if (!inferenceMode) return null;
+  return /* @__PURE__ */ jsxs38("div", { className: "bf-imode", role: "radiogroup", "aria-label": labels.inferenceMode, children: [
+    /* @__PURE__ */ jsx42("div", { className: "bf-pmenu__group", "aria-hidden": "true", children: labels.inferenceMode }),
+    INFERENCE_MODES.map((mode, index) => {
+      const { name, hint } = inferenceModeCopy(mode, labels);
+      const active = mode === inferenceMode.value;
+      return /* @__PURE__ */ jsxs38(
+        "button",
+        {
+          ...itemProps(index),
+          type: "button",
+          role: "radio",
+          "aria-checked": active,
+          className: `bf-pmenu__item${active ? " is-active" : ""}`,
+          onClick: () => {
+            void inferenceMode.onChange(mode);
+            onPicked?.();
+          },
+          children: [
+            /* @__PURE__ */ jsxs38("span", { className: "bf-pmenu__lbl", children: [
+              name,
+              mode === "hybrid" && /* @__PURE__ */ jsx42("span", { className: "bf-imode__tag", children: labels.inferenceModeRecommended }),
+              /* @__PURE__ */ jsx42("span", { className: "bf-pmenu__desc", children: hint })
+            ] }),
+            /* @__PURE__ */ jsx42("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: active ? "\u2713" : "" })
+          ]
+        },
+        mode
+      );
+    })
+  ] });
+}
+
+// src/promptOptions/ActionsPane.tsx
+import { Fragment as Fragment14, jsx as jsx43, jsxs as jsxs39 } from "react/jsx-runtime";
+function ActionsPane({ commands, labels, close }) {
+  const { entries, unknown } = commands.help;
+  return /* @__PURE__ */ jsxs39(Fragment14, { children: [
+    unknown !== void 0 && /* @__PURE__ */ jsx43("div", { className: "bf-pmenu__info", role: "status", children: labels.noSuchCommand.replace("{name}", unknown) }),
+    entries.length === 0 && /* @__PURE__ */ jsx43("div", { className: "bf-pmenu__empty", children: labels.actionsEmpty }),
+    entries.map((entry) => {
+      const unavailable = entry.availability.ok ? void 0 : entry.availability.reason;
+      return /* @__PURE__ */ jsxs39(
+        "button",
+        {
+          type: "button",
+          className: "bf-pmenu__item",
+          disabled: unavailable !== void 0,
+          "aria-disabled": unavailable !== void 0,
+          title: unavailable ?? entry.example,
+          onClick: () => {
+            if (unavailable !== void 0) return;
+            commands.onChoose(entry.id);
+            close?.();
+          },
+          children: [
+            /* @__PURE__ */ jsx43("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "/" }),
+            /* @__PURE__ */ jsxs39("span", { className: "bf-pmenu__lbl", children: [
+              /* @__PURE__ */ jsx43("code", { children: entry.syntax }),
+              /* @__PURE__ */ jsx43("span", { className: "bf-pmenu__desc", children: entry.description }),
+              /* @__PURE__ */ jsx43("span", { className: "bf-pmenu__desc", children: unavailable ?? /* @__PURE__ */ jsx43("code", { children: entry.example }) })
+            ] }),
+            unavailable !== void 0 && /* @__PURE__ */ jsx43("span", { className: "bf-pmenu__hint", children: labels.commandUnavailable })
+          ]
+        },
+        entry.id
+      );
+    })
+  ] });
+}
+
+// src/promptOptions/PromptOptionsMenu.tsx
+import { Fragment as Fragment15, jsx as jsx44, jsxs as jsxs40 } from "react/jsx-runtime";
+var EFFORT_LEVELS = ["quick", "balanced", "thorough"];
+var EFFORT_ICON = { quick: "\u{1F3C3}", balanced: "\u2696\uFE0F", thorough: "\u{1F3AF}" };
+var EFFORT_LABEL = {
+  quick: "effortQuick",
+  balanced: "effortBalanced",
+  thorough: "effortThorough"
+};
+function PromptOptionsMenu({
+  labels: labelOverrides,
+  disabled = false,
+  mode,
+  memory,
+  autoMode,
+  session,
+  effort,
+  onEffortChange,
+  describeEffort,
+  thinking,
+  onThinkingChange,
+  describeThinking,
+  model,
+  inferenceMode,
+  openOn,
+  status,
+  spend,
+  commands,
+  onAccountSettings,
+  className
+}) {
+  const labels = useMemo10(() => promptOptionsLabels(labelOverrides), [labelOverrides]);
+  const { open, toggle, close, show, rootRef } = usePopover();
+  const [tab, setTab] = useState20("mode");
+  const openTab = openOn?.tab;
+  const openToken = openOn?.token;
+  const handledToken = useRef17(openToken);
+  useEffect12(() => {
+    if (openToken === void 0 || !openTab || openToken === handledToken.current) return;
+    handledToken.current = openToken;
+    setTab(openTab);
+    show();
+  }, [openToken, openTab, show]);
+  const identity = model?.identity ?? DEFAULT_MODEL_IDENTITY2;
+  const items = useMemo10(() => model ? buildModelItems2(model.options, labels, identity) : [], [model, labels, identity]);
+  const inUse = useMemo10(
+    () => model ? modelInUse(model.selection, items, labels, model.effective, identity) : null,
+    [model, items, labels, identity]
+  );
+  const hasModeTab = !!(mode || memory || autoMode || session);
+  const hasEffortTab = !!(onEffortChange || onThinkingChange);
+  const hasModelTab = !!(model || inferenceMode);
+  const hasStatusTab = !!(status || onAccountSettings);
+  const hasSpendTab = !!spend;
+  const hasActionsTab = !!commands;
+  if (!hasModeTab && !hasEffortTab && !hasModelTab && !hasActionsTab && !hasStatusTab && !hasSpendTab) return null;
+  const activeMode = mode?.choices.find((choice) => choice.value === mode.value);
+  const title = [
+    labels.options,
+    activeMode && `${labels.mode}: ${activeMode.label}`,
+    inUse && `${labels.modelInUse}: ${inUse.name}`
+  ].filter(Boolean).join(" \xB7 ");
+  const tabs = [];
+  if (hasModeTab) tabs.push({ id: "mode", label: labels.mode });
+  if (hasEffortTab) tabs.push({ id: "effort", label: labels.effort });
+  if (hasModelTab) tabs.push({ id: "model", label: labels.model });
+  if (hasActionsTab) tabs.push({ id: "actions", label: labels.actionsTab });
+  if (hasStatusTab) tabs.push({ id: "status", label: labels.status ?? "Status" });
+  if (spend) tabs.push({ id: "spend", label: spend.label });
+  const activeTab = tabs.some((entry) => entry.id === tab) ? tab : tabs[0].id;
+  return /* @__PURE__ */ jsxs40("div", { ref: rootRef, className: ["bf-pmenu", className].filter(Boolean).join(" "), children: [
+    /* @__PURE__ */ jsxs40(
+      "button",
+      {
+        type: "button",
+        className: `bf-pmenu__trigger${open ? " is-open" : ""}`,
+        disabled,
+        title,
+        "aria-label": title,
+        "aria-haspopup": "dialog",
+        "aria-expanded": open,
+        onClick: toggle,
+        children: [
+          /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__slash", "aria-hidden": "true", children: "/" }),
+          activeMode && /* @__PURE__ */ jsxs40("span", { className: "bf-pmenu__mode", children: [
+            activeMode.icon && /* @__PURE__ */ jsx44("span", { "aria-hidden": "true", children: activeMode.icon }),
+            activeMode.label
+          ] }),
+          inUse && /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__model", children: inUse.name })
+        ]
+      }
+    ),
+    open && /* @__PURE__ */ jsxs40("div", { className: "bf-pmenu__pop bf-pmenu__pop--tabs", role: "dialog", "aria-label": labels.options, children: [
+      /* @__PURE__ */ jsx44("div", { className: "bf-pmenu__tabs", role: "tablist", "aria-label": labels.options, children: tabs.map((entry) => /* @__PURE__ */ jsx44(
+        "button",
+        {
+          type: "button",
+          role: "tab",
+          id: `bf-pmenu-tab-${entry.id}`,
+          "aria-selected": entry.id === activeTab,
+          "aria-controls": `bf-pmenu-pane-${entry.id}`,
+          className: `bf-pmenu__tab${entry.id === activeTab ? " is-active" : ""}`,
+          onClick: () => setTab(entry.id),
+          children: entry.label
+        },
+        entry.id
+      )) }),
+      /* @__PURE__ */ jsxs40(
+        "div",
+        {
+          className: "bf-pmenu__pane",
+          role: "tabpanel",
+          id: `bf-pmenu-pane-${activeTab}`,
+          "aria-labelledby": `bf-pmenu-tab-${activeTab}`,
+          children: [
+            activeTab === "mode" && /* @__PURE__ */ jsx44(ModePane, { labels, mode, memory, autoMode, session, close }),
+            activeTab === "effort" && /* @__PURE__ */ jsxs40(Fragment15, { children: [
+              onEffortChange && EFFORT_LEVELS.map((level) => /* @__PURE__ */ jsxs40(
+                "button",
+                {
+                  type: "button",
+                  role: "radio",
+                  "aria-checked": effort === level,
+                  className: `bf-pmenu__item${effort === level ? " is-active" : ""}`,
+                  onClick: () => onEffortChange(level),
+                  children: [
+                    /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: EFFORT_ICON[level] }),
+                    /* @__PURE__ */ jsxs40("span", { className: "bf-pmenu__lbl", children: [
+                      labels[EFFORT_LABEL[level]],
+                      describeEffort && /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__desc", children: describeEffort(level) })
+                    ] }),
+                    /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: effort === level ? "\u2713" : "" })
+                  ]
+                },
+                level
+              )),
+              onThinkingChange && /* @__PURE__ */ jsxs40(Fragment15, { children: [
+                onEffortChange && /* @__PURE__ */ jsx44("div", { className: "bf-pmenu__sep" }),
+                /* @__PURE__ */ jsxs40(
+                  "button",
+                  {
+                    type: "button",
+                    role: "checkbox",
+                    "aria-checked": !!thinking,
+                    className: `bf-pmenu__item${thinking ? " is-active" : ""}`,
+                    onClick: () => onThinkingChange(!thinking),
+                    children: [
+                      /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u{1F4AD}" }),
+                      /* @__PURE__ */ jsxs40("span", { className: "bf-pmenu__lbl", children: [
+                        labels.thinking,
+                        describeThinking && /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__desc", children: describeThinking(!!thinking) })
+                      ] }),
+                      /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__hint", children: thinking ? labels.on : labels.off }),
+                      /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: thinking ? "\u2713" : "" })
+                    ]
+                  }
+                )
+              ] })
+            ] }),
+            activeTab === "model" && /* @__PURE__ */ jsxs40(Fragment15, { children: [
+              /* @__PURE__ */ jsx44(InferenceModeControl, { inferenceMode, labels, onPicked: close }),
+              inferenceMode && model && /* @__PURE__ */ jsx44("div", { className: "bf-pmenu__sep" }),
+              model && /* @__PURE__ */ jsx44(ModelPane, { model, labels, identity, inUse, ...inferenceMode ? { inferenceMode } : {}, onPicked: close })
+            ] }),
+            activeTab === "actions" && commands && /* @__PURE__ */ jsx44(ActionsPane, { commands, labels, close }),
+            activeTab === "status" && /* @__PURE__ */ jsxs40("div", { className: "bf-pmenu__status", children: [
+              status,
+              onAccountSettings && /* @__PURE__ */ jsxs40(
+                "button",
+                {
+                  type: "button",
+                  className: "bf-pmenu__item",
+                  onClick: () => {
+                    close();
+                    onAccountSettings();
+                  },
+                  children: [
+                    /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u2699\uFE0F" }),
+                    /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__lbl", children: labels.accountSettings })
+                  ]
+                }
+              )
+            ] }),
+            activeTab === "spend" && spend && /* @__PURE__ */ jsx44("div", { className: "bf-pmenu__status", children: spend.content })
+          ]
+        }
+      )
+    ] })
+  ] });
+}
+
+// src/promptOptions/composerMenuRequest.ts
+import { useCallback as useCallback12, useSyncExternalStore as useSyncExternalStore2 } from "react";
+var requests = /* @__PURE__ */ new Map();
+var listeners = /* @__PURE__ */ new Set();
+var lastToken = 0;
+function requestComposerMenu(composerId, tab = "model") {
+  lastToken += 1;
+  requests.set(composerId, { tab, token: lastToken });
+  for (const listener of [...listeners]) listener();
+}
+function subscribe(listener) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+function useComposerMenuRequest(composerId) {
+  const current = useCallback12(() => composerId ? requests.get(composerId) : void 0, [composerId]);
+  return useSyncExternalStore2(subscribe, current, () => void 0);
+}
+
+// src/inferenceMode/InferenceModeFirstRun.tsx
+import { useEffect as useEffect13, useId, useRef as useRef18 } from "react";
+import { jsx as jsx45, jsxs as jsxs41 } from "react/jsx-runtime";
+var ASKED = ["hybrid", "local-only"];
+function InferenceModeFirstRun({ labels, onChoose }) {
+  const titleId = useId();
+  const first = useRef18(null);
+  const region = useRef18(null);
+  const announcement = `${labels.inferenceModeAskTitle} ${labels.inferenceModeAskBody}`;
+  useEffect13(() => {
+    first.current?.focus();
+    if (region.current) region.current.textContent = announcement;
+  }, [announcement]);
+  return /* @__PURE__ */ jsxs41("div", { className: "bf-imode-ask", role: "group", "aria-labelledby": titleId, children: [
+    /* @__PURE__ */ jsx45("div", { ref: region, className: "bf-imode-ask__announce", role: "status", "aria-live": "polite" }),
+    /* @__PURE__ */ jsx45("div", { className: "bf-imode-ask__title", id: titleId, children: labels.inferenceModeAskTitle }),
+    /* @__PURE__ */ jsx45("div", { className: "bf-imode-ask__choices", children: ASKED.map((mode, index) => {
+      const { name, hint } = inferenceModeCopy(mode, labels);
+      return /* @__PURE__ */ jsxs41(
+        "button",
+        {
+          ref: index === 0 ? first : void 0,
+          type: "button",
+          className: `bf-imode-ask__choice${mode === "hybrid" ? " is-recommended" : ""}`,
+          onClick: () => onChoose(mode),
+          children: [
+            /* @__PURE__ */ jsxs41("span", { className: "bf-imode-ask__name", children: [
+              name,
+              mode === "hybrid" && /* @__PURE__ */ jsx45("span", { className: "bf-imode__tag", children: labels.inferenceModeRecommended })
+            ] }),
+            /* @__PURE__ */ jsx45("span", { className: "bf-imode-ask__hint", children: hint })
+          ]
+        },
+        mode
+      );
+    }) }),
+    /* @__PURE__ */ jsx45("div", { className: "bf-imode-ask__body", children: labels.inferenceModeAskBody })
+  ] });
+}
+
+// src/inferenceMode/useInferenceModeGate.ts
+import { useCallback as useCallback13, useEffect as useEffect14, useRef as useRef19, useState as useState21 } from "react";
+function useInferenceModeGate(inferenceMode) {
+  const needsChoice = !!inferenceMode?.needsChoice;
+  const held = useRef19([]);
+  const [holding, setHolding] = useState21(false);
+  const onChange = inferenceMode?.onChange;
+  const onChangeRef = useRef19(onChange);
+  onChangeRef.current = onChange;
+  const answered = useRef19(false);
+  const needsRef = useRef19(needsChoice);
+  needsRef.current = needsChoice && !answered.current;
+  const release = useCallback13(() => {
+    const sends = held.current;
+    held.current = [];
+    setHolding(false);
+    return sends;
+  }, []);
+  const request2 = useCallback13((send) => {
+    if (!needsRef.current) {
+      send();
+      return true;
+    }
+    held.current = [...held.current, send];
+    setHolding(true);
+    return false;
+  }, []);
+  const choose = useCallback13((mode) => {
+    answered.current = true;
+    needsRef.current = false;
+    const sends = release();
+    const run = () => {
+      for (const send of sends) send();
+    };
+    void Promise.resolve(onChangeRef.current?.(mode)).then(run, run);
+  }, [release]);
+  useEffect14(() => {
+    if (needsChoice || held.current.length === 0) return;
+    for (const send of release()) send();
+  }, [needsChoice, release]);
+  return { asking: holding && needsChoice && !answered.current, request: request2, choose };
+}
+
+// src/inferenceMode/modelRemedies.ts
+function modelRemedies({ mode, setMode, composerId, onDismiss, downloadLocalModel, retry }) {
+  const openModelTab = () => requestComposerMenu(composerId, "model");
+  return {
+    ...mode === "local-only" ? {
+      onSwitchToHybrid: () => {
+        onDismiss();
+        const resend = () => retry?.();
+        void Promise.resolve(setMode("hybrid")).then(resend, resend);
+      }
+    } : {},
+    onDownloadLocalModel: () => {
+      (downloadLocalModel ?? openModelTab)();
+      onDismiss();
+    },
+    onPickModel: () => {
+      openModelTab();
+      onDismiss();
+    }
+  };
+}
+function inferenceModeOption(state) {
+  return { value: state.value, onChange: state.onChange, needsChoice: !state.chosen };
+}
+
+// src/index.ts
+import {
+  buildModelItems as buildModelItems3,
+  filterModelItems as filterModelItems2,
+  activeModelKey as activeModelKey2,
+  modelCategoryLabel as modelCategoryLabel2,
+  modelInUse as modelInUse2,
+  premiumCostLabel,
+  perMillionUsd,
+  byoVendorLabel,
+  MODEL_CATEGORIES as MODEL_CATEGORIES2,
+  PROJECT_EVERMIND_MODEL_PREFIX,
+  BUILDERFORCE_PRODUCT_NAME,
+  DEFAULT_MODEL_IDENTITY as DEFAULT_MODEL_IDENTITY3,
+  displayModelName as displayModelName3,
+  productForPlan,
+  productModelName,
+  revealsModelId
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/picker/PickerShell.tsx
+import { jsx as jsx46, jsxs as jsxs42 } from "react/jsx-runtime";
+function PickerShell({
+  eyebrow,
+  leading,
+  name,
+  title,
+  active = false,
+  disabled = false,
+  children
+}) {
+  const { open, toggle, close, rootRef } = usePopover();
+  return /* @__PURE__ */ jsxs42("div", { ref: rootRef, className: `bf-picker${active ? " is-active" : ""}${open ? " is-open" : ""}`, children: [
+    /* @__PURE__ */ jsx46("span", { className: "bf-picker__eyebrow", "aria-hidden": "true", children: eyebrow }),
+    leading != null && /* @__PURE__ */ jsx46("span", { className: "bf-picker__lead", children: leading }),
+    /* @__PURE__ */ jsxs42(
+      "button",
+      {
+        type: "button",
+        className: "bf-picker__btn",
+        disabled,
+        title,
+        "aria-label": `${title}: ${name}`,
+        "aria-haspopup": "menu",
+        "aria-expanded": open,
+        onClick: toggle,
+        children: [
+          /* @__PURE__ */ jsx46("span", { className: "bf-picker__name", children: name }),
+          /* @__PURE__ */ jsx46("span", { className: "bf-picker__caret", "aria-hidden": "true", children: "\u25BE" })
+        ]
+      }
+    ),
+    open && /* @__PURE__ */ jsx46("div", { className: "bf-pmenu__pop", role: "menu", "aria-label": title, children: children(close) })
+  ] });
+}
+function PickerItem({ icon, label, hint, active = false, onClick }) {
+  return /* @__PURE__ */ jsxs42(
+    "button",
+    {
+      type: "button",
+      role: "menuitemradio",
+      "aria-checked": active,
+      className: `bf-pmenu__item${active ? " is-active" : ""}`,
+      onClick,
+      children: [
+        /* @__PURE__ */ jsx46("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: icon }),
+        /* @__PURE__ */ jsx46("span", { className: "bf-pmenu__lbl", children: label }),
+        hint != null && /* @__PURE__ */ jsx46("span", { className: "bf-pmenu__hint", children: hint }),
+        /* @__PURE__ */ jsx46("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: active ? "\u2713" : "" })
+      ]
+    }
+  );
+}
+var IconBolt = () => /* @__PURE__ */ jsx46("svg", { width: "13", height: "13", viewBox: "0 0 16 16", fill: "currentColor", "aria-hidden": "true", children: /* @__PURE__ */ jsx46("path", { d: "M9.2 1 3.4 8.6h3.4L6 15l6.2-8.1H8.6L9.2 1z" }) });
+
+// src/recipient/RecipientPicker.tsx
+import { Fragment as Fragment16, jsx as jsx47, jsxs as jsxs43 } from "react/jsx-runtime";
+var DEFAULT_RECIPIENT_PICKER_LABELS = {
+  to: "To",
+  title: "Send to",
+  brain: "BuilderForce",
+  brainHint: "Runs it",
+  agentHint: "Replies & acts",
+  humanHint: "Notified"
+};
+function RecipientPicker({ participants, recipient, onChoose, labels, disabled, renderAvatar }) {
+  if (participants.length === 0) return null;
+  const l = { ...DEFAULT_RECIPIENT_PICKER_LABELS, ...labels };
+  const avatar = recipient ? /* @__PURE__ */ jsx47(Avatar, { name: recipient.name, kind: recipient.kind, size: 16 }) : /* @__PURE__ */ jsx47(IconBolt, {});
+  return /* @__PURE__ */ jsx47(
+    PickerShell,
+    {
+      eyebrow: l.to,
+      leading: recipient && renderAvatar ? renderAvatar(recipient, avatar) : avatar,
+      name: recipient ? recipient.name : l.brain,
+      title: l.title,
+      active: recipient != null,
+      disabled,
+      children: (close) => /* @__PURE__ */ jsxs43(Fragment16, { children: [
+        /* @__PURE__ */ jsx47("div", { className: "bf-pmenu__group", children: l.title }),
+        /* @__PURE__ */ jsx47(
+          PickerItem,
+          {
+            icon: /* @__PURE__ */ jsx47(IconBolt, {}),
+            label: l.brain,
+            hint: l.brainHint,
+            active: recipient == null,
+            onClick: () => {
+              onChoose("brain");
+              close();
+            }
+          }
+        ),
+        participants.map((p) => /* @__PURE__ */ jsx47(
+          PickerItem,
+          {
+            icon: /* @__PURE__ */ jsx47(Avatar, { name: p.name, kind: p.kind, size: 16 }),
+            label: p.name,
+            hint: p.kind === "agent" ? l.agentHint : l.humanHint,
+            active: recipient?.kind === p.kind && recipient.ref === p.ref,
+            onClick: () => {
+              onChoose(p);
+              close();
+            }
+          },
+          `${p.kind}:${p.ref}`
+        ))
+      ] })
+    }
+  );
+}
+
+// src/recipient/useRecipientChoice.ts
+import { useEffect as useEffect15, useMemo as useMemo11, useState as useState22 } from "react";
+import {
+  mentionRecipient,
+  resolveRecipient,
+  useDraftSelector
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/composer/unusedDraftStore.ts
+import { createComposerDraftStore } from "@seanhogg/builderforce-brain-embedded";
+var UNUSED_STORE = createComposerDraftStore();
+
+// src/recipient/useRecipientChoice.ts
+function useRecipientChoice({ participants, input, draftStore, resetKey }) {
+  const [choice, setChoice] = useState22(null);
+  useEffect15(() => {
+    setChoice(null);
+  }, [resetKey]);
+  useEffect15(() => {
+    setChoice((c) => c && c !== "brain" && !participants.some((p) => p.kind === c.kind && p.ref === c.ref) ? null : c);
+  }, [participants]);
+  const fromInput = useMemo11(() => mentionRecipient(input ?? "", participants), [input, participants]);
+  const mentionedKey = useDraftSelector(
+    draftStore ?? UNUSED_STORE,
+    (text) => {
+      const m = mentionRecipient(text, participants);
+      return m ? `${m.kind}:${m.ref}` : null;
+    }
+  );
+  const mentioned = draftStore ? participants.find((p) => mentionedKey !== null && `${p.kind}:${p.ref}` === mentionedKey) ?? null : fromInput;
+  return { recipient: resolveRecipient(choice, mentioned), choice, choose: setChoice };
+}
+
+// src/persona/PersonaPicker.tsx
+import {
+  DEFAULT_PERSONA,
+  agentPersonaChoice,
+  modalityPersonaChoice,
+  personaAgentOf
+} from "@seanhogg/builderforce-brain-embedded";
+import { Fragment as Fragment17, jsx as jsx48, jsxs as jsxs44 } from "react/jsx-runtime";
+var DEFAULT_PERSONA_PICKER_LABELS = {
+  actingAs: "Acting as",
+  title: "Brain agent or persona",
+  defaultBrain: "Default Brain",
+  personas: "Personas",
+  assignedAgents: "Assigned agents"
+};
+function PersonaPicker({ value, onChange, modalities, agents, labels, disabled, quietAt }) {
+  if (quietAt !== void 0 && agents.length === 0 && value === quietAt) return null;
+  const l = { ...DEFAULT_PERSONA_PICKER_LABELS, ...labels };
+  const modality = modalities.find((m) => modalityPersonaChoice(m.id) === value);
+  const agent = personaAgentOf(value, agents);
+  const leading = agent ? /* @__PURE__ */ jsx48(Avatar, { name: agent.name, kind: "agent", size: 16 }) : modality?.icon ? /* @__PURE__ */ jsx48("span", { "aria-hidden": "true", children: modality.icon }) : /* @__PURE__ */ jsx48(IconBolt, {});
+  return /* @__PURE__ */ jsx48(
+    PickerShell,
+    {
+      eyebrow: l.actingAs,
+      leading,
+      name: modality?.label ?? agent?.name ?? l.defaultBrain,
+      title: l.title,
+      active: value !== DEFAULT_PERSONA && (modality != null || agent != null),
+      disabled,
+      children: (close) => {
+        const pick2 = (next) => {
+          onChange(next);
+          close();
+        };
+        return /* @__PURE__ */ jsxs44(Fragment17, { children: [
+          /* @__PURE__ */ jsx48(PickerItem, { icon: /* @__PURE__ */ jsx48(IconBolt, {}), label: l.defaultBrain, active: !modality && !agent, onClick: () => pick2(DEFAULT_PERSONA) }),
+          modalities.length > 0 && /* @__PURE__ */ jsxs44(Fragment17, { children: [
+            /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__sep" }),
+            /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__group", children: l.personas }),
+            modalities.map((m) => /* @__PURE__ */ jsx48(
+              PickerItem,
+              {
+                icon: m.icon ?? "",
+                label: m.label,
+                active: modality?.id === m.id,
+                onClick: () => pick2(modalityPersonaChoice(m.id))
+              },
+              m.id
+            ))
+          ] }),
+          agents.length > 0 && /* @__PURE__ */ jsxs44(Fragment17, { children: [
+            /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__sep" }),
+            /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__group", children: l.assignedAgents }),
+            agents.map((a) => /* @__PURE__ */ jsx48(
+              PickerItem,
+              {
+                icon: /* @__PURE__ */ jsx48(Avatar, { name: a.name, kind: "agent", size: 16 }),
+                label: a.name,
+                active: agent != null && agentPersonaChoice(agent) === agentPersonaChoice(a),
+                onClick: () => pick2(agentPersonaChoice(a))
+              },
+              agentPersonaChoice(a)
+            ))
+          ] })
+        ] });
+      }
+    }
+  );
+}
+
+// src/HealthRing.tsx
+import { jsx as jsx49, jsxs as jsxs45 } from "react/jsx-runtime";
+function healthRingColor(percent, muted = false) {
+  if (muted) return "var(--bf-health-muted, #9ca3af)";
+  if (percent >= 100) return "var(--bf-health-done, #16a34a)";
+  if (percent >= 67) return "var(--bf-health-good, #22c55e)";
+  if (percent >= 34) return "var(--bf-health-mid, #f59e0b)";
+  if (percent > 0) return "var(--bf-health-low, #f97316)";
+  return "var(--bf-health-none, #ef4444)";
+}
+function HealthRing({ percent, size = 40, stroke = 4, caption, muted = false, ariaLabel }) {
+  const pct = Math.max(0, Math.min(100, Math.round(percent || 0)));
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const dash = pct / 100 * c;
+  const color = healthRingColor(pct, muted);
+  const label = ariaLabel ?? `${pct}% complete`;
+  return /* @__PURE__ */ jsxs45("span", { className: "bf-health-ring", style: { display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 2 }, children: [
+    /* @__PURE__ */ jsxs45("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img", "aria-label": label, children: [
+      /* @__PURE__ */ jsx49(
+        "circle",
+        {
+          cx: size / 2,
+          cy: size / 2,
+          r,
+          fill: "none",
+          stroke: "var(--bf-health-track, rgba(148,163,184,0.25))",
+          strokeWidth: stroke
+        }
+      ),
+      /* @__PURE__ */ jsx49(
+        "circle",
+        {
+          cx: size / 2,
+          cy: size / 2,
+          r,
+          fill: "none",
+          stroke: color,
+          strokeWidth: stroke,
+          strokeLinecap: "round",
+          strokeDasharray: `${dash.toFixed(2)} ${(c - dash).toFixed(2)}`,
+          transform: `rotate(-90 ${size / 2} ${size / 2})`
+        }
+      ),
+      /* @__PURE__ */ jsx49(
+        "text",
+        {
+          x: "50%",
+          y: "50%",
+          textAnchor: "middle",
+          dominantBaseline: "central",
+          fill: "var(--bf-health-text, currentColor)",
+          style: { fontSize: Math.max(9, size * 0.28), fontWeight: 600 },
+          children: pct
+        }
+      )
+    ] }),
+    caption ? /* @__PURE__ */ jsx49("span", { style: { fontSize: 10, color: "var(--bf-health-caption, var(--bf-text-muted, #6b7280))", lineHeight: 1 }, children: caption }) : null
+  ] });
+}
+
+// src/pendingChanges/PendingChangesList.tsx
+import { jsx as jsx50, jsxs as jsxs46 } from "react/jsx-runtime";
+var DEFAULT_PENDING_CHANGES_LABELS = {
+  pill: "Changes",
+  summary: "{count} uncommitted changes",
+  summaryOne: "1 uncommitted change",
+  hint: "Changed in your workspace and not committed yet.",
+  review: "Review",
+  staged: "staged",
+  status: {
+    modified: "modified",
+    added: "added",
+    deleted: "deleted",
+    renamed: "renamed",
+    untracked: "new",
+    conflict: "conflict",
+    typechange: "type changed"
+  }
+};
+function resolvePendingChangesLabels(overrides) {
+  return {
+    ...DEFAULT_PENDING_CHANGES_LABELS,
+    ...overrides,
+    status: { ...DEFAULT_PENDING_CHANGES_LABELS.status, ...overrides?.status }
+  };
+}
+function pendingChangesSummary(count, labels) {
+  return count === 1 ? labels.summaryOne : labels.summary.replace("{count}", String(count));
+}
+function statusColor(status) {
+  switch (status) {
+    case "added":
+    case "untracked":
+      return "var(--bf-success, #2e9e5b)";
+    case "deleted":
+      return "var(--bf-danger, var(--bf-error, #d64545))";
+    case "conflict":
+      return "var(--bf-warning, #c98a1b)";
+    default:
+      return "var(--bf-accent, #4a8cf7)";
+  }
+}
+function splitPath(path) {
+  const cut = path.lastIndexOf("/");
+  return cut < 0 ? { dir: "", file: path } : { dir: path.slice(0, cut + 1), file: path.slice(cut + 1) };
+}
+function PendingChangesList({
+  changes,
+  onOpenChange,
+  onReview,
+  labels: labelOverrides,
+  className,
+  style
+}) {
+  const labels = resolvePendingChangesLabels(labelOverrides);
+  if (!changes.length) return null;
+  const showRepo = new Set(changes.map((c) => c.repo ?? "")).size > 1;
+  return /* @__PURE__ */ jsxs46(
+    "section",
+    {
+      className,
+      "aria-label": pendingChangesSummary(changes.length, labels),
+      style: { fontSize: 12, color: "var(--bf-text, inherit)", ...style },
+      children: [
+        /* @__PURE__ */ jsxs46("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "2px 0 6px" }, children: [
+          /* @__PURE__ */ jsx50("span", { style: { flex: "1 1 auto", minWidth: 0, color: "var(--bf-text-muted, #8a8a8a)" }, children: labels.hint }),
+          onReview && /* @__PURE__ */ jsx50(
+            "button",
+            {
+              type: "button",
+              onClick: onReview,
+              style: {
+                flex: "0 0 auto",
+                padding: "3px 10px",
+                fontSize: 11,
+                fontWeight: 700,
+                color: "inherit",
+                background: "transparent",
+                border: "1px solid currentColor",
+                borderRadius: 6,
+                cursor: "pointer"
+              },
+              children: labels.review
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsx50("ul", { style: { listStyle: "none", margin: 0, padding: 0, maxHeight: "min(40vh, 280px)", overflowY: "auto" }, children: changes.map((change) => {
+          const { dir, file } = splitPath(change.path);
+          const state = change.staged ? `${labels.status[change.status]} \xB7 ${labels.staged}` : labels.status[change.status];
+          return /* @__PURE__ */ jsx50("li", { children: /* @__PURE__ */ jsxs46(
+            "button",
+            {
+              type: "button",
+              onClick: () => onOpenChange(change),
+              title: `${change.path} \u2014 ${state}`,
+              style: {
+                display: "flex",
+                alignItems: "baseline",
+                gap: 6,
+                width: "100%",
+                padding: "3px 4px",
+                background: "transparent",
+                border: "none",
+                borderRadius: 4,
+                color: "inherit",
+                font: "inherit",
+                textAlign: "left",
+                cursor: "pointer"
+              },
+              children: [
+                /* @__PURE__ */ jsx50(
+                  "span",
+                  {
+                    "aria-hidden": true,
+                    style: { flex: "0 0 auto", width: 6, height: 6, borderRadius: "50%", background: statusColor(change.status) }
+                  }
+                ),
+                /* @__PURE__ */ jsxs46("span", { style: { minWidth: 0, overflowWrap: "anywhere", fontFamily: "var(--bf-font-mono, monospace)" }, children: [
+                  dir && /* @__PURE__ */ jsx50("span", { style: { opacity: 0.6 }, children: dir }),
+                  /* @__PURE__ */ jsx50("span", { children: file })
+                ] }),
+                /* @__PURE__ */ jsx50("span", { style: { flex: "1 1 auto" } }),
+                showRepo && change.repo && /* @__PURE__ */ jsx50("span", { style: { flex: "0 0 auto", color: "var(--bf-text-muted, #8a8a8a)" }, children: change.repo }),
+                /* @__PURE__ */ jsx50("span", { style: { flex: "0 0 auto", color: "var(--bf-text-muted, #8a8a8a)" }, children: state })
+              ]
+            }
+          ) }, change.id ?? `${change.repo ?? ""}:${change.path}`);
+        }) })
+      ]
+    }
+  );
+}
+
+// src/chatTickets/ChatTicketsPanel.tsx
+import { memo as memo13, useCallback as useCallback17, useEffect as useEffect18, useMemo as useMemo13, useRef as useRef21, useState as useState29 } from "react";
+
+// src/chatTickets/tokens.ts
+var V = {
+  border: "var(--border-subtle, var(--bf-border, var(--vscode-panel-border, rgba(148,163,184,0.3))))",
+  surface: "var(--bg-elevated, var(--bf-surface, var(--vscode-editorWidget-background, transparent)))",
+  surface2: "var(--bg-base, var(--bf-surface-2, var(--vscode-textBlockQuote-background, transparent)))",
+  // Form controls specifically prefer the editor's dropdown/input tokens so the
+  // native <select> and its option list match VS Code's own dropdowns.
+  field: "var(--bg-base, var(--vscode-dropdown-background, var(--bf-surface, transparent)))",
+  fieldText: "var(--text-primary, var(--vscode-dropdown-foreground, var(--bf-text, inherit)))",
+  text: "var(--text-primary, var(--bf-text, inherit))",
+  text2: "var(--text-secondary, var(--bf-text, inherit))",
+  muted: "var(--text-muted, var(--bf-text-muted, #6b7280))",
+  accent: "var(--accent, var(--bf-accent, #3b82f6))",
+  // Status colours (the sync badge, the summary's conflict / failure counts): the web app's
+  // semantic tokens, then the webview's `--bf-*` theme variables, then the editor's own. No literal:
+  // each host's theme owns the hue, so there is no second palette here.
+  success: "var(--success, var(--bf-success, var(--vscode-testing-iconPassed)))",
+  warning: "var(--warning, var(--bf-warning, var(--vscode-editorWarning-foreground)))",
+  danger: "var(--danger, var(--bf-danger, var(--vscode-errorForeground)))"
+};
+
+// src/chatTickets/panelStyles.ts
+var select2 = { minWidth: 120, padding: "4px 8px", fontSize: 12, borderRadius: 8, border: `1px solid ${V.border}`, background: V.field, color: V.fieldText, colorScheme: "inherit" };
+var TICKET_CHIP_HEIGHT = 64;
+var TICKET_GRID_GAP = 12;
+var TICKET_GRID_ROWS = 2;
+var S = {
+  root: { margin: "4px 0 0", padding: "8px 10px", border: `1px solid ${V.border}`, borderRadius: 10, background: V.surface, display: "flex", flexDirection: "column", gap: 8 },
+  muted: { fontSize: 12, color: V.muted },
+  // The chat's ORIGINAL request — read-only historical record (the first prompt,
+  // migration 1245), shown as a labelled quote above the linked-ticket grid. Line-
+  // clamped so a pasted paragraph cannot push the transcript off-screen; the full
+  // text is on the element's title/accessible name.
+  originalRequest: { display: "flex", flexDirection: "column", gap: 2, minWidth: 0 },
+  originalRequestLabel: { fontSize: 10, color: V.muted, textTransform: "uppercase", letterSpacing: 0.4 },
+  originalRequestText: {
+    fontSize: 12,
+    color: V.text,
+    display: "-webkit-box",
+    WebkitLineClamp: 3,
+    WebkitBoxOrient: "vertical",
+    overflow: "hidden",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    textAlign: "left"
+  },
+  // Collapsible ticket-summary header — full-width, button-reset, subtle hover-less
+  // affordance that carries a caret, an overall health ring and the linked count.
+  // The header row: ticket health on the left, the sort control on the right. Wraps
+  // on a narrow panel rather than pushing the select off the edge.
+  headerRow: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, minWidth: 0 },
+  // The drawer toggles, wrapping on a narrow panel; the cost pill closes the row on the right.
+  actionRow: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", minWidth: 0 },
+  ticketsHeader: { display: "flex", alignItems: "center", gap: 8, padding: "2px 4px", flex: "1 1 auto", minWidth: 0, background: "transparent", border: "none", cursor: "pointer", textAlign: "left", color: V.text },
+  caret: { display: "inline-block", fontSize: 11, color: V.muted, transition: "transform 120ms ease" },
+  ticketsCount: { fontSize: 12, fontWeight: 600, color: V.text },
+  ticketsAgg: { fontSize: 11, color: V.muted },
+  // Expanded ring grid — a chat can link hundreds of tickets, so the grid shows TWO rows of
+  // cards and scrolls the rest, keeping the transcript in view below it. The cards have a
+  // fixed height so "two rows" is exact whatever a card holds.
+  ticketGrid: { display: "flex", alignItems: "center", alignContent: "flex-start", gap: TICKET_GRID_GAP, flexWrap: "wrap", maxHeight: TICKET_GRID_ROWS * TICKET_CHIP_HEIGHT + (TICKET_GRID_ROWS - 1) * TICKET_GRID_GAP, overflowY: "auto", overscrollBehavior: "contain", paddingRight: 4 },
+  chip: { display: "flex", alignItems: "center", gap: 6, height: TICKET_CHIP_HEIGHT, boxSizing: "border-box", overflow: "hidden", padding: "2px 6px", border: `1px solid ${V.border}`, borderRadius: 8 },
+  ticketLabel: { fontSize: 12, fontWeight: 600, color: V.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  // Clickable variant of the label — opens the artifact. Underlined-on-hover link
+  // affordance, theme-driven accent, left-aligned and truncating like the span.
+  ticketLink: { fontSize: 12, fontWeight: 600, color: V.accent, background: "transparent", border: "none", padding: 0, textAlign: "left", cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textDecoration: "underline", textUnderlineOffset: 2 },
+  ticketMeta: { fontSize: 10, color: V.muted, textTransform: "uppercase", letterSpacing: 0.4 },
+  drawer: { fontSize: 12, color: V.text2, borderTop: `1px dashed ${V.border}`, paddingTop: 6 },
+  section: { display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", borderTop: `1px dashed ${V.border}`, paddingTop: 8 },
+  agentChip: { display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 8px", borderRadius: 999, background: V.surface2, border: `1px solid ${V.border}`, fontSize: 12, color: V.text },
+  select: select2,
+  // Compact sort control in the rail header — sits outside the collapse button so
+  // changing the order never toggles the grid. The `select` look, just tighter.
+  sortSelect: { ...select2, minWidth: 132, maxWidth: 180, padding: "3px 6px", fontSize: 11, flex: "0 0 auto" },
+  // "Hide done" checkbox beside the sort control — same row, same height.
+  hideDoneLabel: { display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: V.text2, cursor: "pointer", flex: "0 0 auto", whiteSpace: "nowrap" },
+  // The option popup is drawn by the OS and does NOT inherit `select`'s background,
+  // so each option needs its own opaque pair — see nativeOptionStyle.
+  option: nativeOptionStyle,
+  icon: { fontSize: 12, lineHeight: 1, padding: "2px 4px", cursor: "pointer", background: "transparent", border: "none", color: V.muted },
+  pill: (active) => ({
+    fontSize: 12,
+    fontWeight: 600,
+    padding: "4px 10px",
+    borderRadius: 999,
+    cursor: "pointer",
+    border: `1px solid ${active ? V.accent : V.border}`,
+    background: active ? V.accent : V.surface2,
+    color: active ? "#fff" : V.text2
+  })
+};
+
+// src/chatTickets/TicketParentLine.tsx
+import { jsx as jsx51, jsxs as jsxs47 } from "react/jsx-runtime";
+function TicketParentLine({ parent, inParent, onOpen, openTitle }) {
+  if (!parent) return null;
+  const text = inParent(parent.label);
+  return /* @__PURE__ */ jsxs47("span", { style: S2.row, title: text, children: [
+    /* @__PURE__ */ jsx51("span", { "aria-hidden": true, style: S2.arrow, children: "\u21B3" }),
+    onOpen ? /* @__PURE__ */ jsx51("button", { type: "button", onClick: onOpen, title: openTitle ? `${openTitle} \xB7 ${parent.label}` : text, style: S2.link, children: text }) : /* @__PURE__ */ jsx51("span", { style: S2.text, children: text })
+  ] });
+}
+var S2 = {
+  row: { display: "flex", alignItems: "baseline", gap: 3, minWidth: 0, maxWidth: "100%" },
+  arrow: { fontSize: 9, color: V.muted, flex: "0 0 auto" },
+  // `minWidth: 0` on the flex ITEM is what actually lets it shrink and ellipsise —
+  // without it a long epic title blows the chip's 160px text column wide open.
+  text: { fontSize: 10, color: V.muted, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  link: {
+    fontSize: 10,
+    color: V.muted,
+    background: "transparent",
+    border: "none",
+    padding: 0,
+    textAlign: "left",
+    cursor: "pointer",
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    textDecoration: "underline",
+    textUnderlineOffset: 2
+  }
+};
+
+// src/chatTickets/TicketChip.tsx
+import { jsx as jsx52, jsxs as jsxs48 } from "react/jsx-runtime";
+function TicketChip(props) {
+  const { tk, labels, parentTk, onOpenTicket, badge: badge2, runnable, runGate, lineage, runOpen, busy, agents, pool, poolName } = props;
+  return /* @__PURE__ */ jsxs48("div", { style: S.chip, children: [
+    /* @__PURE__ */ jsx52(HealthRing, { percent: tk.progressPct, size: 36, caption: tk.total > 0 ? `${tk.done}/${tk.total}` : void 0, muted: !tk.exists, ariaLabel: labels.ringAria(tk.label, tk.progressPct) }),
+    /* @__PURE__ */ jsxs48("div", { style: { display: "flex", flexDirection: "column", minWidth: 0, maxWidth: 160 }, children: [
+      onOpenTicket && tk.exists ? /* @__PURE__ */ jsx52("button", { type: "button", title: `${labels.open} \xB7 ${tk.label}`, onClick: () => onOpenTicket(tk), style: S.ticketLink, children: tk.label }) : /* @__PURE__ */ jsx52("span", { style: S.ticketLabel, title: tk.label, children: tk.label }),
+      /* @__PURE__ */ jsxs48("span", { style: S.ticketMeta, children: [
+        "#",
+        tk.ref,
+        " \xB7 ",
+        labels.kind[tk.kind],
+        " \xB7 ",
+        tk.status,
+        tk.linkType === "created" ? ` \xB7 ${labels.spawned}` : ""
+      ] }),
+      /* @__PURE__ */ jsx52(
+        TicketParentLine,
+        {
+          parent: tk.parent,
+          inParent: labels.inParent,
+          openTitle: labels.open,
+          onOpen: onOpenTicket && parentTk ? () => onOpenTicket(parentTk) : void 0
+        }
+      ),
+      badge2
+    ] }),
+    /* @__PURE__ */ jsxs48("div", { style: { display: "flex", gap: 2 }, children: [
+      onOpenTicket && tk.exists && /* @__PURE__ */ jsx52("button", { type: "button", title: `${labels.open} \xB7 ${tk.label}`, onClick: () => onOpenTicket(tk), style: S.icon, children: "\u2197" }),
+      runnable && tk.exists && /* @__PURE__ */ jsx52(
+        "button",
+        {
+          type: "button",
+          disabled: !runGate.allowed,
+          "aria-disabled": !runGate.allowed,
+          title: runGate.allowed ? labels.run : runGate.reason ?? labels.run,
+          onClick: props.onToggleRun,
+          style: runGate.allowed ? S.icon : { ...S.icon, opacity: 0.45, cursor: "not-allowed" },
+          children: "\u25B6"
+        }
+      ),
+      lineage && /* @__PURE__ */ jsx52("button", { type: "button", title: labels.lineage, onClick: props.onLineage, style: S.icon, children: "\u2443" }),
+      /* @__PURE__ */ jsx52("button", { type: "button", title: labels.unlink, disabled: busy, onClick: props.onUnlink, style: S.icon, children: "\u2715" })
+    ] }),
+    runOpen && /* @__PURE__ */ jsxs48("select", { "aria-label": labels.pickAgent, value: "", onChange: (e) => {
+      if (e.target.value) props.onRun(e.target.value);
+    }, style: S.select, children: [
+      /* @__PURE__ */ jsx52("option", { style: S.option, value: "", children: labels.pickAgent }),
+      agents.map((a) => /* @__PURE__ */ jsxs48("option", { style: S.option, value: a.agentRef, children: [
+        "\u2605 ",
+        poolName(a.agentRef)
+      ] }, a.id)),
+      pool.filter((p) => !agents.some((a) => a.agentRef === p.ref)).map((p) => /* @__PURE__ */ jsx52("option", { style: S.option, value: p.ref, children: p.name }, p.ref))
+    ] })
+  ] });
+}
+
+// src/chatTickets/LineageDrawer.tsx
+import { jsx as jsx53, jsxs as jsxs49 } from "react/jsx-runtime";
+function LineageDrawer({ lineage, chatId, labels }) {
+  return /* @__PURE__ */ jsxs49("div", { style: S.drawer, children: [
+    /* @__PURE__ */ jsx53("strong", { style: { color: V.text }, children: labels.lineageTitle }),
+    lineage.length === 0 ? /* @__PURE__ */ jsx53("span", { style: { marginLeft: 8, ...S.muted }, children: labels.lineageEmpty }) : /* @__PURE__ */ jsx53("ul", { style: { margin: "4px 0 0", paddingLeft: 18 }, children: lineage.map((c) => /* @__PURE__ */ jsxs49("li", { style: { marginBottom: 2 }, children: [
+      /* @__PURE__ */ jsx53("span", { style: { fontWeight: c.chatId === chatId ? 700 : 400 }, children: c.title }),
+      c.linkType === "created" ? /* @__PURE__ */ jsx53("em", { style: { color: V.accent, marginLeft: 6 }, children: labels.spawned }) : null,
+      c.isArchived ? /* @__PURE__ */ jsxs49("span", { style: { marginLeft: 6, ...S.muted }, children: [
+        "(",
+        labels.merged,
+        ")"
+      ] }) : null
+    ] }, c.chatId)) })
+  ] });
+}
+
+// src/chatTickets/runGate.ts
+function resolveRunGate(adapter) {
+  const probe = adapter.canRunTicket?.();
+  if (!probe) return { allowed: true };
+  return { allowed: probe.allowed, reason: probe.reason };
+}
+
+// src/chatTickets/useChatProgressSync.ts
+import { useCallback as useCallback14, useEffect as useEffect16, useRef as useRef20 } from "react";
+function ticketCountsAreStale(row, tickets) {
+  if (!row || row.ticketCount == null || row.ticketOpenCount == null || row.ticketDoneCount == null) return false;
+  const health = rollupChatTicketHealth(tickets);
+  return row.ticketOpenCount !== health.openTickets || row.ticketDoneCount !== health.completedTickets;
+}
+function useChatProgressSync(chatId, chatList, onStale) {
+  const rowRef = useRef20(void 0);
+  const onStaleRef = useRef20(onStale);
+  const reported = useRef20(null);
+  useEffect16(() => {
+    rowRef.current = chatList.find((c) => c.id === chatId);
+    onStaleRef.current = onStale;
+  }, [chatList, chatId, onStale]);
+  return useCallback14((tickets) => {
+    const row = rowRef.current;
+    if (!onStaleRef.current || !(chatProgressIsStale(row, tickets) || ticketCountsAreStale(row, tickets))) return;
+    const signature = `${chatId}:${tickets.length}:${tickets.map((t) => `${t.progressPct}/${t.status ?? ""}`).join(",")}`;
+    if (reported.current === signature) return;
+    reported.current = signature;
+    onStaleRef.current();
+  }, [chatId]);
+}
+
+// src/chatTickets/AgentsSection.tsx
+import { useState as useState23 } from "react";
+import { jsx as jsx54, jsxs as jsxs50 } from "react/jsx-runtime";
+function AgentsSection({ agents, subagents, pool, members, labels, visibility, onSetVisibility, onInviteAgent, onRemoveAgent, onInviteMember, onRemoveMember, busy }) {
+  const [email, setEmail] = useState23("");
+  const submit = async () => {
+    const e = email.trim();
+    if (!e) return;
+    await onInviteMember(e);
+    setEmail("");
+  };
+  const locked = visibility === "locked";
+  const poolName = (ref) => pool.find((p) => p.ref === ref)?.name ?? ref;
+  const uninvited = pool.filter((p) => !agents.some((a) => a.agentRef === p.ref));
+  return /* @__PURE__ */ jsxs50("div", { style: { ...S.section, flexDirection: "column", alignItems: "stretch" }, children: [
+    /* @__PURE__ */ jsxs50("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: [
+      agents.length + subagents.length === 0 ? /* @__PURE__ */ jsx54("span", { style: S.muted, children: labels.noAgents }) : agents.map((a) => /* @__PURE__ */ jsxs50("span", { style: S.agentChip, children: [
+        /* @__PURE__ */ jsx54("span", { "aria-hidden": true, children: "\u{1F916}" }),
+        poolName(a.agentRef),
+        /* @__PURE__ */ jsx54("button", { type: "button", title: labels.removeAgent, disabled: busy, onClick: () => void onRemoveAgent(a.id), style: { ...S.icon, fontSize: 11 }, children: "\u2715" })
+      ] }, a.id)),
+      subagents.map((c) => /* @__PURE__ */ jsxs50("span", { style: S.agentChip, title: c.label, children: [
+        /* @__PURE__ */ jsx54("span", { "aria-hidden": true, children: "\u{1F916}" }),
+        c.name,
+        /* @__PURE__ */ jsxs50("span", { style: { fontSize: 11, color: V.muted }, children: [
+          c.handle,
+          " \xB7 ",
+          labels.subagentOf.replace("{owner}", c.owner)
+        ] })
+      ] }, c.key))
+    ] }),
+    /* @__PURE__ */ jsxs50("select", { "aria-label": labels.inviteAgent, value: "", onChange: (e) => {
+      const p = pool.find((x) => x.ref === e.target.value);
+      if (p) void onInviteAgent(p.ref, p.kind);
+    }, style: { ...S.select, maxWidth: 260 }, children: [
+      /* @__PURE__ */ jsx54("option", { style: S.option, value: "", children: labels.inviteAgent }),
+      uninvited.map((p) => /* @__PURE__ */ jsxs50("option", { style: S.option, value: p.ref, children: [
+        p.name,
+        " \u2014 ",
+        p.meta
+      ] }, p.ref))
+    ] }),
+    /* @__PURE__ */ jsx54("span", { style: { fontSize: 11, ...S.muted }, children: labels.agentsHint }),
+    /* @__PURE__ */ jsxs50("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", borderTop: `1px dashed ${V.border}`, paddingTop: 8, marginTop: 2 }, children: [
+      /* @__PURE__ */ jsx54("span", { style: { fontSize: 10, color: V.muted, textTransform: "uppercase", letterSpacing: 0.4 }, children: labels.people }),
+      visibility && onSetVisibility && /* @__PURE__ */ jsx54("button", { type: "button", disabled: busy, onClick: () => void onSetVisibility(locked ? "shared" : "locked"), style: S.pill(locked), children: locked ? `\u{1F512} ${labels.visibilityLocked}` : `\u{1F513} ${labels.visibilityShared}` }),
+      /* @__PURE__ */ jsx54("span", { style: { fontSize: 11, ...S.muted }, children: labels.lockHint })
+    ] }),
+    /* @__PURE__ */ jsx54("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: members.length === 0 ? /* @__PURE__ */ jsx54("span", { style: S.muted, children: labels.noPeople }) : members.map((m) => /* @__PURE__ */ jsxs50("span", { style: S.agentChip, children: [
+      /* @__PURE__ */ jsx54("span", { "aria-hidden": true, children: m.status === "pending" ? "\u2709\uFE0F" : "\u{1F464}" }),
+      m.name,
+      /* @__PURE__ */ jsx54("button", { type: "button", title: labels.removePerson, disabled: busy, onClick: () => void onRemoveMember(m.id), style: { ...S.icon, fontSize: 11 }, children: "\u2715" })
+    ] }, m.id)) }),
+    /* @__PURE__ */ jsxs50("div", { style: { display: "flex", gap: 6 }, children: [
+      /* @__PURE__ */ jsx54(
+        "input",
+        {
+          type: "email",
+          value: email,
+          disabled: busy,
+          onChange: (e) => setEmail(e.target.value),
+          onKeyDown: (e) => {
+            if (e.key === "Enter") void submit();
+          },
+          placeholder: labels.invitePerson,
+          "aria-label": labels.invitePerson,
+          style: { ...S.select, flex: 1, maxWidth: 260 }
+        }
+      ),
+      /* @__PURE__ */ jsx54("button", { type: "button", disabled: busy || !email.trim(), onClick: () => void submit(), style: S.pill(false), children: "\uFF0B" })
+    ] }),
+    /* @__PURE__ */ jsx54("span", { style: { fontSize: 11, ...S.muted }, children: labels.invitePersonHint })
+  ] });
+}
+
+// src/spend/SpendBreakdown.tsx
+import { jsx as jsx55, jsxs as jsxs51 } from "react/jsx-runtime";
+function SpendBreakdown({ summary, labels, locale }) {
+  const { spend, saved, savedPct } = summary;
+  const usd = (n2) => formatUsd(n2, locale);
+  const spent = (n2) => `${spend.estimated ? "\u2248" : ""}${usd(n2)}`;
+  return /* @__PURE__ */ jsxs51("div", { className: "bf-spend", children: [
+    /* @__PURE__ */ jsx55("div", { className: "bf-spend__group", children: labels.spendHeading }),
+    /* @__PURE__ */ jsxs51("div", { className: "bf-spend__row", children: [
+      /* @__PURE__ */ jsx55("span", { className: "bf-spend__k", children: labels.platform }),
+      /* @__PURE__ */ jsx55("span", { className: "bf-spend__v", children: spent(spend.platformUsd) })
+    ] }),
+    spend.yourKeyUsd > 0 && /* @__PURE__ */ jsxs51("div", { className: "bf-spend__row", title: labels.yourKeyHint, children: [
+      /* @__PURE__ */ jsx55("span", { className: "bf-spend__k", children: labels.yourKey }),
+      /* @__PURE__ */ jsx55("span", { className: "bf-spend__v", children: spent(spend.yourKeyUsd) })
+    ] }),
+    /* @__PURE__ */ jsxs51("div", { className: "bf-spend__meta", children: [
+      fill(labels.tokens, { tokens: formatTokens(spend.totalTokens, locale) }),
+      spend.unpricedTokens > 0 && ` \xB7 ${fill(labels.unpriced, { tokens: formatTokens(spend.unpricedTokens, locale) })}`
+    ] }),
+    /* @__PURE__ */ jsxs51("div", { className: "bf-spend__group", children: [
+      labels.savedHeading,
+      savedPct != null && savedPct > 0 && /* @__PURE__ */ jsx55("span", { className: "bf-spend__share", children: fill(labels.savedShare, { pct: formatPct(savedPct) }) })
+    ] }),
+    saved.bySource.length === 0 && /* @__PURE__ */ jsx55("div", { className: "bf-spend__meta", children: labels.nothingSaved }),
+    saved.bySource.map((row) => /* @__PURE__ */ jsxs51("div", { className: "bf-spend__row", title: labels.sourceHints[row.source], children: [
+      /* @__PURE__ */ jsxs51("span", { className: "bf-spend__k", children: [
+        labels.sources[row.source],
+        row.events > 0 && /* @__PURE__ */ jsx55("span", { className: "bf-spend__count", children: fill(labels.events, { count: String(row.events) }) })
+      ] }),
+      /* @__PURE__ */ jsxs51("span", { className: `bf-spend__v${row.usd < 0 ? " bf-spend__v--cost" : " bf-spend__v--saved"}`, children: [
+        row.estimated ? "\u2248" : "",
+        usd(row.usd)
+      ] })
+    ] }, `${row.source}:${row.estimated ? "e" : "m"}`)),
+    saved.bySource.length > 0 && /* @__PURE__ */ jsxs51("div", { className: "bf-spend__meta", children: [
+      saved.measuredUsd !== 0 && `${labels.measured} ${usd(saved.measuredUsd)}`,
+      saved.measuredUsd !== 0 && saved.estimatedUsd !== 0 && " \xB7 ",
+      saved.estimatedUsd !== 0 && `${labels.estimated} \u2248${usd(saved.estimatedUsd)}`
+    ] })
+  ] });
+}
+
+// src/spend/labels.ts
+var DEFAULT_SPEND_LABELS = {
+  spent: "{amount} spent",
+  saved: "{amount} saved",
+  savedApprox: "\u2248{amount} saved",
+  tokens: "{tokens} tok",
+  pillTitle: "What this conversation cost, and what memory saved",
+  spendHeading: "Spent",
+  platform: "Builderforce plan",
+  yourKey: "Your key",
+  yourKeyHint: "At the provider\u2019s list price",
+  unpriced: "{tokens} tokens on unpriced models",
+  savedHeading: "Saved by memory",
+  savedShare: "{pct}% of the bill",
+  estimated: "estimate",
+  measured: "recorded",
+  events: "{count}\xD7",
+  nothingSaved: "Nothing saved yet",
+  periodHeading: "AI spend \xB7 last {days} days",
+  sources: {
+    prompt_cache: "Prompt cache",
+    memory_answer: "Answered from memory",
+    evermind_answer: "Answered by Evermind",
+    response_cache: "Repeated request",
+    context_trim: "Context kept lean",
+    recall_overhead: "Recall added",
+    local_model: "On this machine",
+    deterministic: "Answered by a workspace tool"
+  },
+  sourceHints: {
+    prompt_cache: "The provider served part of the prompt from its cache at a tenth of the price",
+    memory_answer: "A question asked before was answered from memory \u2014 no model call",
+    evermind_answer: "The project\u2019s Evermind answered \u2014 no paid model call",
+    response_cache: "An identical request was answered from the gateway cache \u2014 no model call",
+    context_trim: "Compaction kept earlier turns out of each call",
+    recall_overhead: "What recalled memories added to each prompt \u2014 the cost of recall",
+    local_model: "A model on this machine served the call \u2014 what your paid route would have charged for the same tokens",
+    deterministic: "A deterministic workspace action answered \u2014 no model call (estimated at a median turn)"
+  }
+};
+function spendLabels(overrides) {
+  if (!overrides) return DEFAULT_SPEND_LABELS;
+  return {
+    ...DEFAULT_SPEND_LABELS,
+    ...overrides,
+    sources: { ...DEFAULT_SPEND_LABELS.sources, ...overrides.sources },
+    sourceHints: { ...DEFAULT_SPEND_LABELS.sourceHints, ...overrides.sourceHints }
+  };
+}
+function spendLabelsFrom(lookup) {
+  const d = DEFAULT_SPEND_LABELS;
+  return {
+    ...stringsFrom(d, lookup),
+    sources: stringsFrom(d.sources, lookup, "sources."),
+    sourceHints: stringsFrom(d.sourceHints, lookup, "sourceHints.")
+  };
+}
+
+// src/spend/SpendPill.tsx
+import { Fragment as Fragment18, jsx as jsx56, jsxs as jsxs52 } from "react/jsx-runtime";
+function hasSpendToShow(summary) {
+  if (!summary) return false;
+  const { spend, saved } = summary;
+  return spend.totalTokens > 0 || spend.totalUsd > 0 || saved.bySource.length > 0;
+}
+function SpendPill({ summary, labels: overrides, locale }) {
+  const labels = spendLabels(overrides);
+  const { open, toggle, rootRef } = usePopover();
+  if (!hasSpendToShow(summary)) return null;
+  const { spend, saved } = summary;
+  const anyEstimate = saved.bySource.some((s) => s.estimated);
+  const savedText = saved.netUsd > 0 ? fill(anyEstimate ? labels.savedApprox : labels.saved, { amount: formatUsd(saved.netUsd, locale) }) : null;
+  return /* @__PURE__ */ jsxs52("span", { ref: rootRef, className: "bf-spend-pill-wrap", children: [
+    /* @__PURE__ */ jsxs52(
+      "button",
+      {
+        type: "button",
+        className: `bf-spend-pill${open ? " is-open" : ""}`,
+        title: labels.pillTitle,
+        "aria-label": labels.pillTitle,
+        "aria-expanded": open,
+        onClick: toggle,
+        children: [
+          /* @__PURE__ */ jsxs52("span", { className: "bf-spend-pill__spent", children: [
+            spend.estimated ? "\u2248" : "",
+            formatUsd(spend.totalUsd, locale)
+          ] }),
+          /* @__PURE__ */ jsx56("span", { className: "bf-spend-pill__sep", "aria-hidden": true, children: "\xB7" }),
+          /* @__PURE__ */ jsx56("span", { className: "bf-spend-pill__tok", children: fill(labels.tokens, { tokens: formatTokens(spend.totalTokens, locale) }) }),
+          savedText && /* @__PURE__ */ jsxs52(Fragment18, { children: [
+            /* @__PURE__ */ jsx56("span", { className: "bf-spend-pill__sep", "aria-hidden": true, children: "\xB7" }),
+            /* @__PURE__ */ jsx56("span", { className: "bf-spend-pill__saved", children: savedText })
+          ] })
+        ]
+      }
+    ),
+    open && /* @__PURE__ */ jsx56("div", { className: "bf-spend-pill__pop", role: "dialog", "aria-label": labels.pillTitle, children: /* @__PURE__ */ jsx56(SpendBreakdown, { summary, labels, locale }) })
+  ] });
+}
+
+// src/chatTickets/LinkForm.tsx
+import { useEffect as useEffect17, useMemo as useMemo12, useState as useState24 } from "react";
+
+// src/chatTickets/types.ts
+var TICKET_KINDS = ["task", "epic", "gap", "objective", "initiative", "portfolio", "roadmap", "spec", "retro", "poker"];
+var RUNNABLE_KINDS = ["task", "epic", "gap"];
+var DEFAULT_CHAT_TICKETS_LABELS = {
+  none: "No tickets linked yet.",
+  spawned: "spawned here",
+  run: "Run agent on ticket",
+  open: "Open",
+  lineage: "Chat lineage",
+  unlink: "Unlink",
+  pickAgent: "Run as agent\u2026",
+  lineageTitle: "Chats for this ticket",
+  lineageEmpty: "No other chats reference this ticket.",
+  merged: "merged",
+  runNoAgent: "No agent could run this ticket \u2014 assign one first.",
+  runFailed: "Could not start the run.",
+  link: "Link ticket",
+  agents: "Agents",
+  /** The info pill — opens the drawer with the host's sync/details line(s). */
+  info: "Info",
+  merge: "Merge",
+  questions: "Questions",
+  noQuestions: "No pending questions.",
+  answerPlaceholder: "Type your answer\u2026",
+  submitAnswer: "Answer",
+  answering: "Sending\u2026",
+  linkFailed: "Could not link \u2014 check the ticket exists.",
+  kindLabel: "Ticket type",
+  pickTicket: "Choose a ticket\u2026",
+  searchTicket: "Search tickets\u2026",
+  searching: "Searching\u2026",
+  noMatches: "No matching tickets.",
+  refine: "Showing the top matches \u2014 type to narrow.",
+  linkTypeLabel: "Link type",
+  linkTypeLinked: "Linked",
+  linkTypeCreated: "Created from chat",
+  linkAction: "Link",
+  noAgents: "No agents in this chat yet.",
+  removeAgent: "Remove",
+  inviteAgent: "Invite an agent\u2026",
+  subagentOf: "sub-agent of {owner}",
+  agentsHint: "Type @ in the message box to tag an invited agent \u2014 it replies in the chat and can act on the team's work \u2014 or run it on a linked task/epic above.",
+  people: "People",
+  noPeople: "No people invited yet.",
+  invitePerson: "Invite by email\u2026",
+  invitePersonHint: "Invite a teammate to view and collaborate on this chat.",
+  removePerson: "Remove",
+  inviteSent: "Invitation sent.",
+  invitePending: "Invite sent \u2014 they will join when they sign in.",
+  visibilityShared: "Shared",
+  visibilityLocked: "Locked",
+  lockHint: "Shared chats are visible to the whole team; lock to keep this chat to its members only.",
+  mergeHint: "Merge other chats into this one. Their messages, tickets and agents move here; the sources are archived.",
+  mergeNoOthers: "No other chats to merge.",
+  showTickets: "Show linked tickets",
+  hideTickets: "Hide linked tickets",
+  originalRequest: "Original request",
+  originalRequestText: (text) => `Original request: ${text}`,
+  sortLabel: "Sort tickets",
+  sortOpen: "Incomplete first",
+  sortDone: "Complete first",
+  sortTitle: "Title",
+  sortLinked: "Linked order",
+  hideDone: "Hide done",
+  allDone: "All linked tickets are done.",
+  kind: { task: "Task", epic: "Epic", gap: "Gap", objective: "Objective", initiative: "Initiative", portfolio: "Portfolio", roadmap: "Roadmap", spec: "Spec", retro: "Retrospective", poker: "Planning poker" },
+  ringAria: (label, pct) => `${label}: ${pct}% done`,
+  inParent: (parent) => `in ${parent}`,
+  ticketCount: (n2) => `${n2} ticket${n2 === 1 ? "" : "s"}`,
+  overallAria: (pct) => `Overall progress: ${pct}% done`,
+  runStarted: (agent) => `Started ${agent} on the ticket.`,
+  mergeAction: (n2) => `Merge ${n2} here`,
+  mergedN: (n2) => `Merged ${n2} chat(s).`
+};
+
+// src/chatTickets/LinkForm.tsx
+import { jsx as jsx57, jsxs as jsxs53 } from "react/jsx-runtime";
+var SEARCH_LIMIT = 40;
+function LinkForm({ search, projectId, existing, labels, onLink }) {
+  const [kind, setKind] = useState24("task");
+  const [ref, setRef] = useState24("");
+  const [query, setQuery] = useState24("");
+  const [linkType, setLinkType] = useState24("linked");
+  const [busy, setBusy] = useState24(false);
+  const [results, setResults] = useState24([]);
+  const [loading, setLoading] = useState24(false);
+  useEffect17(() => {
+    let live = true;
+    setLoading(true);
+    const h = setTimeout(() => {
+      search(kind, query, projectId).then((r) => {
+        if (live) setResults(r);
+      }).catch(() => {
+        if (live) setResults([]);
+      }).finally(() => {
+        if (live) setLoading(false);
+      });
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(h);
+    };
+  }, [search, kind, query, projectId]);
+  const shown = useMemo12(
+    () => results.filter((o) => !existing.some((e) => e.kind === kind && e.ref === o.ref)),
+    [results, existing, kind]
+  );
+  const atCap = results.length >= SEARCH_LIMIT;
+  useEffect17(() => {
+    if (ref && !shown.some((o) => o.ref === ref)) setRef("");
+  }, [shown, ref]);
+  const submit = async () => {
+    if (!ref) return;
+    setBusy(true);
+    try {
+      await onLink(kind, ref, linkType);
+      setRef("");
+      setQuery("");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return /* @__PURE__ */ jsxs53("div", { style: S.section, children: [
+    /* @__PURE__ */ jsx57("select", { "aria-label": labels.kindLabel, value: kind, onChange: (e) => {
+      setKind(e.target.value);
+      setRef("");
+      setQuery("");
+    }, style: S.select, children: TICKET_KINDS.map((k) => /* @__PURE__ */ jsx57("option", { style: S.option, value: k, children: labels.kind[k] }, k)) }),
+    /* @__PURE__ */ jsx57(
+      "input",
+      {
+        type: "search",
+        "aria-label": labels.searchTicket,
+        placeholder: labels.searchTicket,
+        value: query,
+        onChange: (e) => setQuery(e.target.value),
+        style: { ...S.select, minWidth: 150 }
+      }
+    ),
+    /* @__PURE__ */ jsxs53("select", { "aria-label": labels.pickTicket, value: ref, onChange: (e) => setRef(e.target.value), style: { ...S.select, minWidth: 200 }, children: [
+      /* @__PURE__ */ jsx57("option", { style: S.option, value: "", children: labels.pickTicket }),
+      shown.map((o) => /* @__PURE__ */ jsx57("option", { style: S.option, value: o.ref, children: o.label }, o.ref))
+    ] }),
+    loading ? /* @__PURE__ */ jsx57("span", { style: S.muted, children: labels.searching }) : shown.length === 0 ? /* @__PURE__ */ jsx57("span", { style: S.muted, children: labels.noMatches }) : atCap ? /* @__PURE__ */ jsx57("span", { style: S.muted, children: labels.refine }) : null,
+    /* @__PURE__ */ jsxs53("select", { "aria-label": labels.linkTypeLabel, value: linkType, onChange: (e) => setLinkType(e.target.value), style: S.select, children: [
+      /* @__PURE__ */ jsx57("option", { style: S.option, value: "linked", children: labels.linkTypeLinked }),
+      /* @__PURE__ */ jsx57("option", { style: S.option, value: "created", children: labels.linkTypeCreated })
+    ] }),
+    /* @__PURE__ */ jsx57("button", { type: "button", onClick: () => void submit(), disabled: busy || !ref, style: S.pill(true), children: busy ? "\u2026" : labels.linkAction })
+  ] });
+}
+
+// src/chatTickets/MergeSection.tsx
+import { useState as useState25 } from "react";
+
+// src/chatTickets/chatSwitcherLabel.ts
+function chatSwitcherLabel(input) {
+  const title = input.title.trim() || `Chat ${input.id}`;
+  const glyph = input.runGlyph ?? "";
+  const count = input.ticketCount ?? 0;
+  const pct = displayChatProgressPct(input.ticketProgressPct);
+  if (count <= 0 || pct == null) return `${glyph}${title}`;
+  return `${glyph}${count} tickets \xB7 ${pct}% \xB7 ${title}`;
+}
+
+// src/chatTickets/MergeSection.tsx
+import { jsx as jsx58, jsxs as jsxs54 } from "react/jsx-runtime";
+function MergeSection({ chatId, chatList, labels, onMerge, busy }) {
+  const [selected, setSelected] = useState25([]);
+  const candidates = chatList.filter((c) => c.id !== chatId);
+  const toggle = (id) => setSelected((s) => s.includes(id) ? s.filter((x) => x !== id) : [...s, id]);
+  return /* @__PURE__ */ jsxs54("div", { style: { ...S.section, flexDirection: "column", alignItems: "stretch" }, children: [
+    /* @__PURE__ */ jsx58("span", { style: { fontSize: 12, color: V.text2 }, children: labels.mergeHint }),
+    /* @__PURE__ */ jsx58("div", { style: { maxHeight: 160, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }, children: candidates.length === 0 ? /* @__PURE__ */ jsx58("span", { style: S.muted, children: labels.mergeNoOthers }) : candidates.map((c) => /* @__PURE__ */ jsxs54("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12, padding: "3px 4px", cursor: "pointer" }, children: [
+      /* @__PURE__ */ jsx58("input", { type: "checkbox", checked: selected.includes(c.id), onChange: () => toggle(c.id) }),
+      /* @__PURE__ */ jsx58("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: chatSwitcherLabel({ title: c.title, id: c.id, ticketCount: c.ticketCount, ticketProgressPct: c.ticketProgressPct }) })
+    ] }, c.id)) }),
+    /* @__PURE__ */ jsx58("button", { type: "button", onClick: () => {
+      if (selected.length) void onMerge(selected).then(() => setSelected([]));
+    }, disabled: busy || selected.length === 0, style: S.pill(true), children: busy ? "\u2026" : labels.mergeAction(selected.length) })
+  ] });
+}
+
+// src/chatTickets/OriginalRequest.tsx
+import { jsx as jsx59, jsxs as jsxs55 } from "react/jsx-runtime";
+function OriginalRequest({ text, labels }) {
+  if (!text?.trim()) return null;
+  return /* @__PURE__ */ jsxs55("div", { style: S.originalRequest, children: [
+    /* @__PURE__ */ jsx59("span", { style: S.originalRequestLabel, children: labels.originalRequest }),
+    /* @__PURE__ */ jsx59("span", { style: S.originalRequestText, title: labels.originalRequestText(text), children: text })
+  ] });
+}
+
+// src/chatTickets/QuestionsSection.tsx
+import { useState as useState26 } from "react";
+import { jsx as jsx60, jsxs as jsxs56 } from "react/jsx-runtime";
+function QuestionsSection({ questions, labels, onAnswer }) {
+  const [answers, setAnswers] = useState26({});
+  const [sending, setSending] = useState26(null);
+  return /* @__PURE__ */ jsx60("div", { style: S.drawer, children: questions.length === 0 ? /* @__PURE__ */ jsx60("span", { style: S.muted, children: labels.noQuestions }) : questions.map((q, index) => {
+    const value = answers[q.id] ?? "";
+    return /* @__PURE__ */ jsxs56("div", { style: { padding: "10px 0", borderBottom: index < questions.length - 1 ? `1px solid ${V.border}` : void 0 }, children: [
+      /* @__PURE__ */ jsx60("div", { style: { color: V.text, fontSize: 13, lineHeight: 1.45, whiteSpace: "pre-wrap", marginBottom: 8 }, children: q.description }),
+      /* @__PURE__ */ jsxs56("div", { style: { display: "flex", gap: 8, alignItems: "flex-start" }, children: [
+        /* @__PURE__ */ jsx60(
+          "textarea",
+          {
+            value,
+            onChange: (e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value })),
+            placeholder: labels.answerPlaceholder,
+            rows: 2,
+            disabled: sending === q.id,
+            style: { ...S.select, flex: 1, resize: "vertical", minHeight: 54, fontFamily: "inherit" }
+          }
+        ),
+        /* @__PURE__ */ jsx60("button", { type: "button", disabled: !value.trim() || sending === q.id, style: S.pill(true), onClick: () => {
+          setSending(q.id);
+          void onAnswer(q.id, value.trim()).finally(() => setSending(null));
+        }, children: sending === q.id ? labels.answering : labels.submitAnswer })
+      ] })
+    ] }, q.id);
+  }) });
+}
+
+// src/chatTickets/sortChatTickets.ts
+var CHAT_TICKET_SORTS = ["open", "done", "title", "linked"];
+function isChatTicketComplete(progressPct) {
+  return progressPct === 100;
+}
+function parseChatTicketSort(value) {
+  return CHAT_TICKET_SORTS.includes(value) ? value : "open";
+}
+function sortChatTickets(tickets, sort) {
+  if (sort === "linked" || tickets.length < 2) return tickets.slice();
+  const copy = tickets.slice();
+  copy.sort((a, b) => {
+    if (sort === "title") return a.label.localeCompare(b.label);
+    const aDone = isChatTicketComplete(a.progressPct) ? 1 : 0;
+    const bDone = isChatTicketComplete(b.progressPct) ? 1 : 0;
+    if (sort === "open") {
+      if (aDone !== bDone) return aDone - bDone;
+      if (a.progressPct !== b.progressPct) return a.progressPct - b.progressPct;
+      return a.label.localeCompare(b.label);
+    }
+    if (aDone !== bDone) return bDone - aDone;
+    if (a.progressPct !== b.progressPct) return b.progressPct - a.progressPct;
+    return a.label.localeCompare(b.label);
+  });
+  return copy;
+}
+
+// src/chatTickets/useChatTicketSort.ts
+import { useCallback as useCallback15, useState as useState27 } from "react";
+var SORT_KEY = "bf.chatTickets.sort";
+function readSort() {
+  try {
+    const stored = typeof localStorage === "undefined" ? null : localStorage.getItem(SORT_KEY);
+    return stored ? parseChatTicketSort(stored) : "open";
+  } catch {
+    return "open";
+  }
+}
+function writeSort(sort) {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(SORT_KEY, sort);
+  } catch {
+  }
+}
+function useChatTicketSort() {
+  const [sort, setSort] = useState27(readSort);
+  const choose = useCallback15((next) => {
+    setSort(next);
+    writeSort(next);
+  }, []);
+  return [sort, choose];
+}
+
+// src/chatTickets/useHideDoneTickets.ts
+import { useCallback as useCallback16, useState as useState28 } from "react";
+var HIDE_DONE_KEY = "bf.chatTickets.hideDone";
+function readHideDone() {
+  try {
+    const stored = typeof localStorage === "undefined" ? null : localStorage.getItem(HIDE_DONE_KEY);
+    return stored === null ? true : stored === "1";
+  } catch {
+    return true;
+  }
+}
+function writeHideDone(hide) {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(HIDE_DONE_KEY, hide ? "1" : "0");
+  } catch {
+  }
+}
+function useHideDoneTickets() {
+  const [hideDone, setHideDone] = useState28(readHideDone);
+  const choose = useCallback16((next) => {
+    setHideDone(next);
+    writeHideDone(next);
+  }, []);
+  return [hideDone, choose];
+}
+
+// src/chatTickets/ChatTicketsPanel.tsx
+import { Fragment as Fragment19, jsx as jsx61, jsxs as jsxs57 } from "react/jsx-runtime";
+var RUNNABLE = new Set(RUNNABLE_KINDS);
+var COLLAPSE_THRESHOLD = 8;
+var NO_SUBAGENTS = [];
+function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, onChanged, refreshSignal, visibility, onSetVisibility, onOpenTicket, extensions, subagents = NO_SUBAGENTS, spend, spendLabels: spendLabels2, locale, originalRequest, railHeader, ticketBadge, liveTickets, platformSections = true }) {
+  const [tickets, setTickets] = useState29([]);
+  const [agents, setAgents] = useState29([]);
+  const [members, setMembers] = useState29([]);
+  const [pool, setPool] = useState29([]);
+  const [questions, setQuestions] = useState29([]);
+  const [panel, setPanel] = useState29(null);
+  const togglePanel = (key) => setPanel((open) => open === key ? null : key);
+  const openExtension = extensions?.find((ext) => ext.key === panel) ?? null;
+  useEffect18(() => {
+    if (panel && !isBuiltinPanel(panel) && !extensions?.some((ext) => ext.key === panel)) setPanel(null);
+  }, [panel, extensions]);
+  const [lineageKey, setLineageKey] = useState29(null);
+  const [lineage, setLineage] = useState29([]);
+  const [runKey, setRunKey] = useState29(null);
+  const [msg, setMsg] = useState29(null);
+  const [busy, setBusy] = useState29(false);
+  const [collapsed, setCollapsed] = useState29(null);
+  const userCollapsed = useRef21(false);
+  const [sort, setSort] = useChatTicketSort();
+  const [hideDone, setHideDone] = useHideDoneTickets();
+  const syncChatProgress = useChatProgressSync(chatId, chatList, onChanged);
+  const showTickets = useCallback17((tk) => {
+    setTickets(tk);
+    syncChatProgress(tk);
+    if (!userCollapsed.current) setCollapsed(tk.length > COLLAPSE_THRESHOLD);
+  }, [syncChatProgress]);
+  const load = useCallback17(async () => {
+    const none = () => Promise.resolve([]);
+    const [tk, ag, mem, qs] = await Promise.all([
+      adapter.listTickets(chatId).catch(() => []),
+      platformSections ? adapter.listAgents(chatId).catch(() => []) : none(),
+      platformSections ? adapter.listMembers(chatId).catch(() => []) : none(),
+      platformSections ? adapter.listQuestions(chatId).catch(() => []) : none()
+    ]);
+    showTickets(tk);
+    setAgents(ag);
+    setMembers(mem);
+    setQuestions(qs);
+  }, [adapter, chatId, platformSections, showTickets]);
+  useEffect18(() => {
+    void load();
+  }, [load, refreshSignal]);
+  useEffect18(() => {
+    if (liveTickets) showTickets([...liveTickets]);
+  }, [liveTickets, showTickets]);
+  useEffect18(() => {
+    if (platformSections) adapter.loadAgentPool().then(setPool).catch(() => setPool([]));
+  }, [adapter, platformSections]);
+  const flash = (m) => {
+    setMsg(m);
+    if (typeof window !== "undefined") window.setTimeout(() => setMsg(null), 3500);
+  };
+  const poolName = useCallback17((ref) => pool.find((p) => p.ref === ref)?.name ?? ref, [pool]);
+  const parentLink = useCallback17((tk) => tk.parent ? tickets.find((t) => t.kind === tk.parent.kind && t.ref === tk.parent.ref) : void 0, [tickets]);
+  const unlink = async (tk) => {
+    setBusy(true);
+    try {
+      await adapter.unlinkTicket(chatId, tk.kind, tk.ref);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const openLineage = async (tk) => {
+    const key = `${tk.kind}:${tk.ref}`;
+    if (lineageKey === key) {
+      setLineageKey(null);
+      return;
+    }
+    setLineageKey(key);
+    setLineage(await adapter.listTicketChats(tk.kind, tk.ref).catch(() => []));
+  };
+  const runGate = resolveRunGate(adapter);
+  const runTicket = async (tk, agentRef) => {
+    setBusy(true);
+    try {
+      const res = await adapter.runTicket(tk.kind, tk.ref, agentRef, chatId);
+      flash(res.started ? labels.runStarted(res.agentName || poolName(agentRef)) : labels.runNoAgent);
+      setRunKey(null);
+      await load();
+    } catch (e) {
+      flash(e instanceof Error ? e.message : labels.runFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const agg = useMemo13(() => rollupChatTicketHealth(tickets), [tickets]);
+  const displayedTickets = useMemo13(
+    () => sortChatTickets(tickets, sort).filter((t) => !hideDone || !isChatTicketComplete(t.progressPct)),
+    [tickets, sort, hideDone]
+  );
+  const isCollapsed = tickets.length > 0 && (collapsed ?? tickets.length > COLLAPSE_THRESHOLD);
+  const toggleCollapsed = () => {
+    userCollapsed.current = true;
+    setCollapsed(!isCollapsed);
+  };
+  return /* @__PURE__ */ jsxs57("div", { style: S.root, children: [
+    /* @__PURE__ */ jsx61(OriginalRequest, { text: originalRequest, labels }),
+    tickets.length > 0 && /* @__PURE__ */ jsxs57("div", { style: S.headerRow, children: [
+      /* @__PURE__ */ jsxs57(
+        "button",
+        {
+          type: "button",
+          onClick: toggleCollapsed,
+          "aria-expanded": !isCollapsed,
+          title: isCollapsed ? labels.showTickets : labels.hideTickets,
+          style: S.ticketsHeader,
+          children: [
+            /* @__PURE__ */ jsx61("span", { "aria-hidden": true, style: { ...S.caret, transform: isCollapsed ? "rotate(0deg)" : "rotate(90deg)" }, children: "\u25B8" }),
+            /* @__PURE__ */ jsx61(HealthRing, { percent: agg.pct, size: 22, muted: false, ariaLabel: labels.overallAria(agg.pct) }),
+            /* @__PURE__ */ jsx61("span", { style: S.ticketsCount, children: labels.ticketCount(tickets.length) }),
+            /* @__PURE__ */ jsxs57("span", { style: S.ticketsAgg, children: [
+              agg.pct,
+              "%",
+              agg.total > 0 ? ` \xB7 ${agg.done}/${agg.total}` : ""
+            ] })
+          ]
+        }
+      ),
+      tickets.length > 1 && /* @__PURE__ */ jsxs57(
+        "select",
+        {
+          "aria-label": labels.sortLabel,
+          value: sort,
+          onChange: (e) => setSort(parseChatTicketSort(e.target.value)),
+          style: S.sortSelect,
+          children: [
+            /* @__PURE__ */ jsx61("option", { value: "open", style: S.option, children: labels.sortOpen }),
+            /* @__PURE__ */ jsx61("option", { value: "done", style: S.option, children: labels.sortDone }),
+            /* @__PURE__ */ jsx61("option", { value: "title", style: S.option, children: labels.sortTitle }),
+            /* @__PURE__ */ jsx61("option", { value: "linked", style: S.option, children: labels.sortLinked })
+          ]
+        }
+      ),
+      /* @__PURE__ */ jsxs57("label", { style: S.hideDoneLabel, title: labels.hideDone, children: [
+        /* @__PURE__ */ jsx61(
+          "input",
+          {
+            type: "checkbox",
+            checked: hideDone,
+            onChange: (e) => setHideDone(e.target.checked)
+          }
+        ),
+        /* @__PURE__ */ jsx61("span", { children: labels.hideDone })
+      ] })
+    ] }),
+    !isCollapsed && /* @__PURE__ */ jsx61("div", { style: S.ticketGrid, children: tickets.length === 0 ? /* @__PURE__ */ jsx61("span", { style: S.muted, children: labels.none }) : displayedTickets.length === 0 ? /* @__PURE__ */ jsx61("span", { style: S.muted, children: labels.allDone }) : displayedTickets.map((tk) => {
+      const key = `${tk.kind}:${tk.ref}`;
+      return /* @__PURE__ */ jsx61(
+        TicketChip,
+        {
+          tk,
+          labels,
+          parentTk: parentLink(tk),
+          onOpenTicket,
+          badge: ticketBadge?.(tk),
+          runnable: platformSections && RUNNABLE.has(tk.kind),
+          runGate,
+          lineage: platformSections,
+          runOpen: runKey === key,
+          onToggleRun: () => setRunKey(runKey === key ? null : key),
+          onRun: (agentRef) => void runTicket(tk, agentRef),
+          onLineage: () => void openLineage(tk),
+          onUnlink: () => void unlink(tk),
+          busy,
+          agents,
+          pool,
+          poolName
+        },
+        tk.linkId
+      );
+    }) }),
+    lineageKey && /* @__PURE__ */ jsx61(LineageDrawer, { lineage, chatId, labels }),
+    /* @__PURE__ */ jsxs57("div", { style: S.actionRow, children: [
+      /* @__PURE__ */ jsxs57("button", { type: "button", onClick: () => togglePanel("link"), style: S.pill(panel === "link"), children: [
+        "\uFF0B ",
+        labels.link
+      ] }),
+      platformSections && /* @__PURE__ */ jsxs57(Fragment19, { children: [
+        /* @__PURE__ */ jsxs57("button", { type: "button", onClick: () => togglePanel("agents"), style: S.pill(panel === "agents"), children: [
+          "\u{1F465} ",
+          labels.agents,
+          agents.length + subagents.length + members.length ? ` (${agents.length + subagents.length + members.length})` : ""
+        ] }),
+        railHeader && /* @__PURE__ */ jsxs57("button", { type: "button", onClick: () => togglePanel("info"), style: S.pill(panel === "info"), children: [
+          "\u2139 ",
+          labels.info
+        ] }),
+        /* @__PURE__ */ jsxs57("button", { type: "button", onClick: () => togglePanel("merge"), style: S.pill(panel === "merge"), children: [
+          "\u29C9 ",
+          labels.merge
+        ] })
+      ] }),
+      questions.length > 0 && /* @__PURE__ */ jsxs57("button", { type: "button", onClick: () => togglePanel("questions"), style: S.pill(panel === "questions"), children: [
+        "\u2753 ",
+        labels.questions,
+        " (",
+        questions.length,
+        ")"
+      ] }),
+      extensions?.map((ext) => /* @__PURE__ */ jsxs57(
+        "button",
+        {
+          type: "button",
+          title: ext.title ?? ext.label,
+          "aria-label": ext.title ?? ext.label,
+          "aria-expanded": panel === ext.key,
+          onClick: () => togglePanel(ext.key),
+          style: S.pill(panel === ext.key),
+          children: [
+            ext.icon ? /* @__PURE__ */ jsx61("span", { "aria-hidden": true, style: { display: "inline-flex", verticalAlign: "-2px", marginRight: 4 }, children: ext.icon }) : null,
+            ext.label,
+            ext.count ? ` (${ext.count})` : ""
+          ]
+        },
+        ext.key
+      )),
+      msg && /* @__PURE__ */ jsx61("span", { style: { fontSize: 12, color: V.accent, alignSelf: "center" }, children: msg }),
+      /* @__PURE__ */ jsx61(SpendPill, { summary: spend, labels: spendLabels2, locale })
+    ] }),
+    openExtension && /* @__PURE__ */ jsx61("div", { style: S.drawer, children: openExtension.render() }),
+    panel === "link" && /* @__PURE__ */ jsx61(LinkForm, { search: adapter.searchTickets, projectId, existing: tickets, labels, onLink: async (kind, ref, linkType) => {
+      try {
+        await adapter.linkTicket(chatId, { kind, ref, linkType });
+        await load();
+      } catch (e) {
+        flash(e instanceof Error ? e.message : labels.linkFailed);
+      }
+    } }),
+    panel === "agents" && /* @__PURE__ */ jsx61(
+      AgentsSection,
+      {
+        agents,
+        subagents,
+        pool,
+        members,
+        labels,
+        visibility,
+        onSetVisibility,
+        onInviteAgent: async (ref, kind) => {
+          setBusy(true);
+          try {
+            await adapter.inviteAgent(chatId, { agentRef: ref, agentKind: kind });
+            await load();
+            onChanged?.();
+          } finally {
+            setBusy(false);
+          }
+        },
+        onRemoveAgent: async (id) => {
+          setBusy(true);
+          try {
+            await adapter.removeAgent(chatId, id);
+            await load();
+            onChanged?.();
+          } finally {
+            setBusy(false);
+          }
+        },
+        onInviteMember: async (email) => {
+          setBusy(true);
+          try {
+            const r = await adapter.inviteMember(chatId, email);
+            flash(r.status === "pending" ? labels.invitePending : labels.inviteSent);
+            await load();
+            onChanged?.();
+          } catch (e) {
+            flash(e instanceof Error ? e.message : labels.linkFailed);
+          } finally {
+            setBusy(false);
+          }
+        },
+        onRemoveMember: async (id) => {
+          setBusy(true);
+          try {
+            await adapter.removeMember(chatId, id);
+            await load();
+            onChanged?.();
+          } finally {
+            setBusy(false);
+          }
+        },
+        busy
+      }
+    ),
+    panel === "info" && railHeader && /* @__PURE__ */ jsx61("div", { style: { ...S.drawer, color: V.danger }, children: railHeader }),
+    panel === "merge" && /* @__PURE__ */ jsx61(
+      MergeSection,
+      {
+        chatId,
+        chatList,
+        labels,
+        onMerge: async (ids) => {
+          setBusy(true);
+          try {
+            await adapter.consolidate(chatId, ids);
+            flash(labels.mergedN(ids.length));
+            await load();
+            onChanged?.();
+          } finally {
+            setBusy(false);
+          }
+        },
+        busy
+      }
+    ),
+    panel === "questions" && /* @__PURE__ */ jsx61(
+      QuestionsSection,
+      {
+        questions,
+        labels,
+        onAnswer: async (id, answer) => {
+          await adapter.answerQuestion(id, answer);
+          await load();
+          onChanged?.();
+        }
+      }
+    )
+  ] });
+}
+var BUILTIN_PANELS = /* @__PURE__ */ new Set(["link", "agents", "info", "merge", "questions"]);
+function isBuiltinPanel(key) {
+  return BUILTIN_PANELS.has(key);
+}
+var ChatTicketsPanel = memo13(ChatTicketsPanelInner);
+
+// src/chatTickets/localRail/components.tsx
+import { jsx as jsx62, jsxs as jsxs58 } from "react/jsx-runtime";
+var STATUS_COLOR = {
+  pending: V.muted,
+  syncing: V.accent,
+  synced: V.success,
+  conflict: V.warning,
+  "dead-letter": V.danger
+};
+var badge = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 4,
+  fontSize: 10,
+  lineHeight: 1.3,
+  color: V.text2,
+  padding: "1px 6px",
+  borderRadius: 999,
+  border: `1px solid ${V.border}`,
+  maxWidth: "100%",
+  minWidth: 0
+};
+var line = { fontSize: 11, color: "currentColor", overflowWrap: "anywhere", minWidth: 0 };
+var summaryRow = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  columnGap: 10,
+  rowGap: 2,
+  minWidth: 0,
+  fontSize: 11,
+  color: "currentColor",
+  padding: "2px 0"
+};
+function statusWord(status, labels) {
+  switch (status) {
+    case "synced":
+      return labels.syncStatusSynced;
+    case "syncing":
+      return labels.syncStatusSyncing;
+    case "conflict":
+      return labels.syncStatusConflict;
+    case "dead-letter":
+      return labels.syncStatusDeadLetter;
+    default:
+      return labels.syncStatusPending;
+  }
+}
+function SyncStatusBadge({ status, labels }) {
+  const word = statusWord(status, labels);
+  return /* @__PURE__ */ jsxs58("span", { style: badge, role: "status", "aria-label": fill(labels.syncStatusAria, { status: word }), title: word, children: [
+    /* @__PURE__ */ jsx62("span", { "aria-hidden": true, style: { width: 6, height: 6, borderRadius: "50%", background: STATUS_COLOR[status], flex: "0 0 auto" } }),
+    /* @__PURE__ */ jsx62("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: word })
+  ] });
+}
+function timeText(iso, locale) {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? iso : at.toLocaleString(locale);
+}
+function RailFreshnessLine({ freshness, labels, locale }) {
+  const text = freshness.lastIngestedAt ? fill(labels.freshnessUpdated, { time: timeText(freshness.lastIngestedAt, locale) }) : freshness.source === "device" ? labels.freshnessDeviceOnly : labels.freshnessNever;
+  return /* @__PURE__ */ jsx62("span", { style: line, children: text });
+}
+function railTicketLabel(label, kindName, ref, labels) {
+  return label || fill(labels.untitledTicket, { kind: kindName, ref });
+}
+function sizeText(bytes, labels, locale) {
+  const number = (n2) => n2.toLocaleString(locale, { maximumFractionDigits: 1 });
+  if (bytes < 1024) return fill(labels.sizeBytes, { n: number(bytes) });
+  if (bytes < 1024 * 1024) return fill(labels.sizeKilobytes, { n: number(bytes / 1024) });
+  return fill(labels.sizeMegabytes, { n: number(bytes / (1024 * 1024)) });
+}
+function modeWord(mode, labels) {
+  if (mode === "local-only") return labels.summaryModeLocalOnly;
+  if (mode === "specific") return labels.summaryModeSpecific;
+  return labels.summaryModeHybrid;
+}
+function RailSyncSummary({ summary, labels, locale }) {
+  const when = (iso) => iso ? timeText(iso, locale) : labels.summaryNever;
+  return /* @__PURE__ */ jsxs58("div", { style: summaryRow, role: "group", "aria-label": labels.summaryAria, children: [
+    /* @__PURE__ */ jsx62("span", { children: fill(labels.summaryMode, { mode: modeWord(summary.mode, labels) }) }),
+    /* @__PURE__ */ jsx62("span", { children: summary.destination.kind === "bound" ? fill(labels.summaryDestination, { destination: summary.destination.label }) : labels.summaryNoAccount }),
+    /* @__PURE__ */ jsx62("span", { children: fill(labels.summaryQueued, { n: summary.queued.items, size: sizeText(summary.queued.bytes, labels, locale) }) }),
+    /* @__PURE__ */ jsx62("span", { style: summary.conflicts > 0 ? { color: STATUS_COLOR.conflict } : void 0, children: fill(labels.summaryConflicts, { n: summary.conflicts }) }),
+    /* @__PURE__ */ jsx62("span", { style: summary.deadLetters > 0 ? { color: STATUS_COLOR["dead-letter"] } : void 0, children: fill(labels.summaryDeadLetters, { n: summary.deadLetters }) }),
+    /* @__PURE__ */ jsx62("span", { children: fill(labels.summaryLastPush, { time: when(summary.lastPushAt) }) }),
+    /* @__PURE__ */ jsx62("span", { children: fill(labels.summaryLastPull, { time: when(summary.lastPullAt) }) })
+  ] });
+}
+
+// src/chatTickets/localRail/labels.ts
+var DEFAULT_LOCAL_RAIL_LABELS = {
+  syncStatusPending: "Not synced yet",
+  syncStatusSyncing: "Syncing",
+  syncStatusSynced: "Synced",
+  syncStatusConflict: "Conflict",
+  syncStatusDeadLetter: "Failed to sync",
+  syncStatusAria: "Sync status: {status}",
+  freshnessUpdated: "Updated {time}",
+  freshnessNever: "Not read from the platform yet",
+  freshnessDeviceOnly: "Only on this device",
+  summaryAria: "Sync summary",
+  summaryMode: "Mode: {mode}",
+  summaryModeLocalOnly: "Local only",
+  summaryModeHybrid: "Hybrid",
+  summaryModeSpecific: "Specific",
+  summaryDestination: "To {destination}",
+  summaryNoAccount: "This device only",
+  summaryQueued: "Queued: {n} ({size})",
+  summaryConflicts: "Conflicts: {n}",
+  summaryDeadLetters: "Failed: {n}",
+  summaryLastPush: "Last push: {time}",
+  summaryLastPull: "Last pull: {time}",
+  summaryNever: "never",
+  sizeBytes: "{n} B",
+  sizeKilobytes: "{n} KB",
+  sizeMegabytes: "{n} MB",
+  untitledTicket: "{kind} {ref}"
+};
+function localRailLabelsFrom(lookup) {
+  return stringsFrom(DEFAULT_LOCAL_RAIL_LABELS, lookup);
+}
+function localRailLabelsFromBundle(bundle, prefix = "ct.") {
+  return localRailLabelsFrom(bundleLookup(bundle, (key) => `${prefix}${key}`));
+}
+
+// src/chatTickets/restAdapter.ts
+import { readChatRunHistory, readChatTicketLinks } from "@seanhogg/builderforce-brain-embedded";
+var emptyRunHistory = () => ({ linkedRunnableTickets: 0, runs: [], dispatchers: [], executors: [] });
+var RUNNABLE2 = new Set(RUNNABLE_KINDS);
+function chatQuestionsReader(req) {
+  return async (links) => {
+    const taskIds = new Set(links.filter((link) => RUNNABLE2.has(link.kind)).map((link) => Number(link.ref)));
+    if (taskIds.size === 0) return [];
+    const pending = await req("/api/approvals?status=pending").then((r) => r.approvals);
+    return pending.filter((q) => (q.kind === "question" || q.kind === "feedback") && q.taskId != null && taskIds.has(q.taskId));
+  };
+}
+function createChatTicketsRestAdapter(opts) {
+  const { request: req } = opts;
+  const questionsFor = chatQuestionsReader(req);
+  let poolPromise = null;
+  const fetchAgentPool = async () => {
+    const [mine, purchased, registered] = await Promise.all([
+      req("/api/workforce/agents/mine").catch(() => []),
+      req("/api/workforce/agents/purchased").catch(() => []),
+      req("/api/agent-registrations").then((r) => r.agents ?? []).catch(() => [])
+    ]);
+    const wfById = /* @__PURE__ */ new Map();
+    for (const agent of [...mine, ...purchased]) wfById.set(String(agent.id), agent);
+    const workforce = [...wfById.values()].map((a) => ({
+      kind: "workforce",
+      ref: String(a.id),
+      name: a.name,
+      meta: a.title || a.base_model || ""
+    }));
+    const agents = registered.filter((a) => a.status === "active").map((a) => ({ kind: "registered", ref: String(a.id), name: a.name, meta: a.framework }));
+    return [...workforce, ...agents];
+  };
+  return {
+    listTickets: (chatId) => readChatTicketLinks(req, chatId),
+    linkTicket: (chatId, input) => req(`/api/brain/chats/${chatId}/tickets`, { method: "POST", body: JSON.stringify(input) }).then(() => void 0),
+    unlinkTicket: (chatId, kind, ref) => req(
+      `/api/brain/chats/${chatId}/tickets?kind=${encodeURIComponent(kind)}&ref=${encodeURIComponent(ref)}`,
+      { method: "DELETE" }
+    ).then(() => void 0),
+    listRuns: (chatId) => readChatRunHistory(req, chatId).then((history) => history ?? emptyRunHistory()).catch(emptyRunHistory),
+    listTicketChats: (kind, ref) => req(
+      `/api/brain/tickets/${encodeURIComponent(kind)}/${encodeURIComponent(ref)}/chats`
+    ).then((r) => r.chats.map((c) => ({
+      chatId: c.chatId,
+      title: c.title,
+      linkType: c.linkType,
+      isArchived: c.isArchived
+    }))),
+    consolidate: (targetChatId, sourceChatIds) => req("/api/brain/chats/consolidate", {
+      method: "POST",
+      body: JSON.stringify({ targetChatId, sourceChatIds })
+    }).then(() => void 0),
+    listAgents: (chatId) => req(`/api/brain/chats/${chatId}/agents`).then((r) => r.agents.map((a) => ({ id: a.id, agentRef: a.agentRef, role: a.role }))),
+    inviteAgent: (chatId, input) => req(`/api/brain/chats/${chatId}/agents`, { method: "POST", body: JSON.stringify(input) }).then(() => void 0),
+    removeAgent: (chatId, assignmentId) => req(`/api/brain/chats/${chatId}/agents/${assignmentId}`, { method: "DELETE" }).then(() => void 0),
+    listMembers: (chatId) => req(
+      `/api/brain/chats/${chatId}/members`
+    ).then((r) => r.members),
+    inviteMember: (chatId, email) => req(`/api/brain/chats/${chatId}/members`, {
+      method: "POST",
+      body: JSON.stringify({ email })
+    }).then((r) => ({ status: r.status })),
+    removeMember: (chatId, memberId) => req(`/api/brain/chats/${chatId}/members/${memberId}`, { method: "DELETE" }).then(() => void 0),
+    loadAgentPool: () => {
+      if (!poolPromise) poolPromise = fetchAgentPool().catch((error) => {
+        poolPromise = null;
+        throw error;
+      });
+      return poolPromise;
+    },
+    /** Server-side typeahead per tier (the shared LinkForm debounces). Replaces the
+     *  old fan-out that fetched EVERY task/objective/initiative/portfolio/roadmap/spec. */
+    searchTickets: async (kind, query, projectId) => {
+      const qs = new URLSearchParams({ kind, q: query });
+      if (projectId != null) qs.set("project_id", String(projectId));
+      const r = await req(`/api/brain/tickets/search?${qs.toString()}`).catch(() => ({ results: [] }));
+      return r.results ?? [];
+    },
+    ...opts.canRun ? { canRunTicket: opts.canRun } : {},
+    /**
+     * "Tag to execute" — three steps, in this order, and all three matter:
+     *
+     *  1. INVITE the agent into the chat. Without it the agent is not a
+     *     participant, so its reply has nowhere to be attributed.
+     *  2. ASSIGN it to the ticket, so the board shows who is working it.
+     *  3. RUN, bound to THIS chat. Without `chatId` the run narrates nowhere and
+     *     is unreachable from the conversation that asked for it — which is
+     *     exactly what the VS Code copy of this adapter did.
+     *
+     * The capability probe is what DISABLES the affordance; the throw here is the
+     * enforcement backstop, for a stale render or a role that changed between
+     * paint and click.
+     */
+    runTicket: async (_kind, ref, agentRef, chatId) => {
+      const gate = opts.canRun?.();
+      if (gate && !gate.allowed) throw new Error(gate.reason ?? "Running a ticket is not permitted here.");
+      const id = Number(ref);
+      await req(`/api/brain/chats/${chatId}/agents`, {
+        method: "POST",
+        body: JSON.stringify({ agentRef })
+      }).catch(() => void 0);
+      await req(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ assignedAgentRef: agentRef }) });
+      const res = await req(
+        `/api/tasks/${id}/run-now`,
+        { method: "POST", body: JSON.stringify({ chatId }) }
+      );
+      return { started: !!res.executionId, agentName: res.agentRef };
+    },
+    listQuestions: async (chatId) => questionsFor(await readChatTicketLinks(req, chatId)),
+    answerQuestion: (id, responseText) => req(`/api/approvals/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "answered", responseText })
+    }).then(() => void 0)
+  };
+}
+
+// src/chatTickets/useChatParticipants.ts
+import { useEffect as useEffect19, useMemo as useMemo14, useState as useState30 } from "react";
+function useChatParticipants(adapter, chatId, refreshSignal = 0) {
+  const [pool, setPool] = useState30([]);
+  const [invited, setInvited] = useState30([]);
+  const [members, setMembers] = useState30([]);
+  useEffect19(() => {
+    if (chatId == null) {
+      setInvited([]);
+      setMembers([]);
+      return;
+    }
+    let ok = true;
+    adapter.listAgents(chatId).then((a) => {
+      if (ok) setInvited(a);
+    }).catch(() => {
+      if (ok) setInvited([]);
+    });
+    adapter.listMembers(chatId).then((m) => {
+      if (ok) setMembers(m);
+    }).catch(() => {
+      if (ok) setMembers([]);
+    });
+    return () => {
+      ok = false;
+    };
+  }, [adapter, chatId, refreshSignal]);
+  const needsPool = invited.some((a) => !a.name);
+  useEffect19(() => {
+    if (!needsPool) return;
+    let ok = true;
+    adapter.loadAgentPool().then((p) => {
+      if (ok) setPool(p);
+    }).catch(() => {
+      if (ok) setPool([]);
+    });
+    return () => {
+      ok = false;
+    };
+  }, [adapter, needsPool]);
+  return useMemo14(
+    () => [
+      // The NAME comes off the invited row, which the server resolves in one batched
+      // query. The pool lookup behind it is the legacy path, kept only for a client
+      // talking to an API that predates the named roster: an agent that has since left
+      // the pool (unhired, archived) still has to render as something a human can read,
+      // and a raw uuid in the recipient picker is how a chat's participants became
+      // unreadable in the first place.
+      ...invited.map((a) => ({
+        kind: "agent",
+        ref: a.agentRef,
+        name: a.name || pool.find((p) => p.ref === a.agentRef)?.name || a.agentRef
+      })),
+      // Active human members are addressable too (kind='human', ref=user id).
+      ...members.filter((m) => m.status === "active" && m.userId).map((m) => ({ kind: "human", ref: m.userId, name: m.name }))
+    ],
+    [invited, pool, members]
+  );
+}
+
+// src/chatTickets/useChatActivitySignal.ts
+import { useMemo as useMemo15 } from "react";
+import { activityMessageCount } from "@seanhogg/builderforce-brain-embedded";
+function useChatActivitySignal(messages) {
+  return useMemo15(() => activityMessageCount(messages), [messages]);
+}
+
+// src/mention/MentionAutocomplete.tsx
+import { useCallback as useCallback19 } from "react";
+import {
+  activeMentionToken,
+  filterMentionCandidates
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/mention/useTriggerAutocomplete.tsx
+import { useCallback as useCallback18, useEffect as useEffect21, useId as useId2, useMemo as useMemo16, useRef as useRef22, useState as useState31 } from "react";
+
+// src/mention/TriggerPopup.tsx
+import { useEffect as useEffect20 } from "react";
+import { jsx as jsx63, jsxs as jsxs59 } from "react/jsx-runtime";
+function TriggerPopup(props) {
+  const { listId, optionId, items, active, itemKey, renderItem, isDisabled, onHover, onPick, listLabel, heading, emptyLabel } = props;
+  const activeId = items.length ? optionId(active) : null;
+  useEffect20(() => {
+    if (!activeId) return;
+    document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
+  }, [activeId]);
+  if (items.length === 0) {
+    return /* @__PURE__ */ jsx63("div", { className: "bf-cmp-typeahead", children: /* @__PURE__ */ jsx63("div", { className: "bf-cmp-typeahead__empty", role: "status", "aria-live": "polite", children: emptyLabel }) });
+  }
+  return /* @__PURE__ */ jsx63("div", { className: "bf-cmp-typeahead", children: /* @__PURE__ */ jsxs59("div", { className: "bf-cmp-typeahead__panel", children: [
+    heading && /* @__PURE__ */ jsx63("div", { className: "bf-cmp-typeahead__heading", "aria-hidden": "true", children: heading }),
+    /* @__PURE__ */ jsx63("ul", { id: listId, role: "listbox", "aria-label": listLabel, className: "bf-cmp-typeahead__list", children: items.map((item, i) => {
+      const disabled = isDisabled?.(item) ?? false;
+      return /* @__PURE__ */ jsx63(
+        "li",
+        {
+          id: optionId(i),
+          role: "option",
+          "aria-selected": i === active,
+          "aria-disabled": disabled || void 0,
+          className: ["bf-cmp-typeahead__item", i === active ? "is-active" : "", disabled ? "is-disabled" : ""].filter(Boolean).join(" "),
+          onMouseDown: (e) => {
+            e.preventDefault();
+            if (!disabled) onPick(item);
+          },
+          onMouseEnter: () => onHover(i),
+          children: renderItem(item)
+        },
+        itemKey(item)
+      );
+    }) })
+  ] }) });
+}
+
+// src/mention/useTriggerAutocomplete.tsx
+import { jsx as jsx64 } from "react/jsx-runtime";
+var sameToken = (a, b) => a === b || !!a && !!b && a.query === b.query && a.start === b.start && a.end === b.end;
+function useTriggerAutocomplete(opts) {
+  const {
+    textareaRef,
+    value,
+    setValue,
+    enabled,
+    detect,
+    candidates,
+    filter,
+    itemKey,
+    renderItem,
+    isDisabled,
+    edit,
+    onPick,
+    listLabel,
+    heading,
+    emptyLabel,
+    openWithoutCandidates = false,
+    disabledEnterEdit
+  } = opts;
+  const [token, setToken] = useState31(null);
+  const [index, setIndex] = useState31(0);
+  const baseId = useId2();
+  const listId = `${baseId}-list`;
+  const optionId = useCallback18((i) => `${baseId}-opt-${i}`, [baseId]);
+  const lastPick = useRef22(null);
+  const matches = useMemo16(
+    () => token && enabled ? filter(candidates, token.query) : [],
+    [token, enabled, filter, candidates]
+  );
+  const open = enabled && token != null && (candidates.length > 0 || openWithoutCandidates);
+  const active = matches.length ? Math.min(index, matches.length - 1) : 0;
+  const recompute = useCallback18(() => {
+    const el = textareaRef.current;
+    if (!el || !enabled) {
+      setToken(null);
+      return;
+    }
+    const caret = el.selectionStart ?? el.value.length;
+    const pick2 = lastPick.current;
+    if (pick2 && el.value === pick2.text && (pick2.settling || caret === pick2.caret)) {
+      setToken(null);
+      return;
+    }
+    lastPick.current = null;
+    const next = detect(el.value, caret);
+    setToken((prev) => sameToken(prev, next) ? prev : next);
+    setIndex(0);
+  }, [textareaRef, enabled, detect]);
+  useEffect21(() => {
+    recompute();
+  }, [value, recompute]);
+  const apply = useCallback18((next) => {
+    const pick2 = { ...next, settling: true };
+    lastPick.current = pick2;
+    setValue(next.text);
+    requestAnimationFrame(() => {
+      const node = textareaRef.current;
+      if (node) {
+        node.focus();
+        try {
+          node.setSelectionRange(next.caret, next.caret);
+        } catch {
+        }
+      }
+      pick2.settling = false;
+    });
+  }, [setValue, textareaRef]);
+  const tokenNow = useCallback18(() => {
+    const el = textareaRef.current;
+    return token ?? (el ? detect(el.value, el.selectionStart ?? 0) : null);
+  }, [token, detect, textareaRef]);
+  const choose = useCallback18((item) => {
+    const tk = tokenNow();
+    const next = tk ? edit(item, tk, value) : null;
+    if (next) apply(next);
+    setToken(null);
+    onPick(item);
+  }, [tokenNow, edit, value, apply, onPick]);
+  const onKeyDown = useCallback18((e) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return false;
+    if (!open) return false;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setToken(null);
+      return true;
+    }
+    if (matches.length === 0) return false;
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        setIndex((active + 1) % matches.length);
+        return true;
+      case "ArrowUp":
+        e.preventDefault();
+        setIndex((active - 1 + matches.length) % matches.length);
+        return true;
+      case "Enter":
+      case "Tab": {
+        if (e.key === "Enter" && e.shiftKey) return false;
+        const item = matches[active];
+        if (isDisabled?.(item)) {
+          if (e.key === "Enter") {
+            const tk = tokenNow();
+            const next = tk && disabledEnterEdit ? disabledEnterEdit(item, tk, value) : null;
+            if (next) {
+              lastPick.current = { ...next, settling: true };
+              setValue(next.text);
+              setToken(null);
+            }
+          }
+          return false;
+        }
+        e.preventDefault();
+        choose(item);
+        return true;
+      }
+      default:
+        return false;
+    }
+  }, [open, matches, active, isDisabled, disabledEnterEdit, tokenNow, value, setValue, choose]);
+  const popup = open ? /* @__PURE__ */ jsx64(
+    TriggerPopup,
+    {
+      listId,
+      optionId,
+      items: matches,
+      active,
+      itemKey,
+      renderItem,
+      isDisabled,
+      onHover: setIndex,
+      onPick: choose,
+      listLabel,
+      heading,
+      emptyLabel
+    }
+  ) : null;
+  const inputAria = open && matches.length ? { "aria-controls": listId, "aria-activedescendant": optionId(active) } : {};
+  return { onKeyDown, onSelect: recompute, popup, open, inputAria };
+}
+
+// src/mention/MentionAutocomplete.tsx
+import { Fragment as Fragment20, jsx as jsx65, jsxs as jsxs60 } from "react/jsx-runtime";
+var DEFAULT_MENTION_LABELS = {
+  title: "Direct to",
+  agent: "Agent",
+  human: "Person",
+  noMatches: "No one to direct to"
+};
+var mentionFilter = (all, query) => filterMentionCandidates(all, query);
+var mentionKey = (r) => `${r.kind}:${r.ref}`;
+function mentionPickEdit(_r, token, text) {
+  let after = text.slice(token.end);
+  if (after.startsWith(" ")) after = after.slice(1);
+  return { text: text.slice(0, token.start) + after, caret: token.start };
+}
+function useMentionAutocomplete(opts) {
+  const { textareaRef, value, setValue, participants, onPick, labels, disabled, detail } = opts;
+  const renderItem = useCallback19((m) => {
+    const sub = detail?.(m);
+    return /* @__PURE__ */ jsxs60(Fragment20, { children: [
+      /* @__PURE__ */ jsx65(Avatar, { name: m.name, kind: m.kind, size: 20 }),
+      /* @__PURE__ */ jsxs60("span", { className: "bf-cmp-typeahead__col", children: [
+        /* @__PURE__ */ jsx65("span", { className: "bf-cmp-typeahead__name", children: m.name }),
+        sub && /* @__PURE__ */ jsx65("span", { className: "bf-cmp-typeahead__detail", children: sub })
+      ] }),
+      /* @__PURE__ */ jsx65("span", { className: "bf-cmp-typeahead__tag", children: m.kind === "agent" ? labels?.agent ?? DEFAULT_MENTION_LABELS.agent : labels?.human ?? DEFAULT_MENTION_LABELS.human })
+    ] });
+  }, [detail, labels?.agent, labels?.human]);
+  return useTriggerAutocomplete({
+    textareaRef,
+    value,
+    setValue,
+    enabled: !disabled,
+    detect: activeMentionToken,
+    candidates: participants,
+    filter: mentionFilter,
+    itemKey: mentionKey,
+    renderItem,
+    edit: mentionPickEdit,
+    onPick,
+    listLabel: labels?.title ?? DEFAULT_MENTION_LABELS.title,
+    heading: labels?.title,
+    emptyLabel: labels?.noMatches ?? DEFAULT_MENTION_LABELS.noMatches
+  });
+}
+
+// src/mention/TicketAutocomplete.tsx
+import { useCallback as useCallback20 } from "react";
+import {
+  activeTicketToken,
+  filterTicketCandidates
+} from "@seanhogg/builderforce-brain-embedded";
+import { Fragment as Fragment21, jsx as jsx66, jsxs as jsxs61 } from "react/jsx-runtime";
+var DEFAULT_TICKET_TAG_LABELS = { title: "Tag ticket", status: "Status", noMatches: "No tickets found" };
+var ticketRef = (t) => t.key ?? String(t.id);
+var ticketFilter = (all, query) => filterTicketCandidates(all, query);
+function ticketPickEdit(t, token, text) {
+  const after = text.slice(token.end);
+  const tag2 = `#${ticketRef(t)}${/^\s/.test(after) ? "" : " "}`;
+  return { text: text.slice(0, token.start) + tag2 + after, caret: token.start + tag2.length };
+}
+function useTicketAutocomplete(opts) {
+  const { textareaRef, value, setValue, tickets, onPick, labels, disabled } = opts;
+  const statusLabel = labels?.status ?? DEFAULT_TICKET_TAG_LABELS.status;
+  const renderItem = useCallback20((t) => /* @__PURE__ */ jsxs61(Fragment21, { children: [
+    /* @__PURE__ */ jsxs61("span", { className: "bf-cmp-typeahead__code", children: [
+      "#",
+      ticketRef(t)
+    ] }),
+    /* @__PURE__ */ jsx66("span", { className: "bf-cmp-typeahead__title", children: t.title }),
+    t.status && /* @__PURE__ */ jsx66("span", { className: "bf-cmp-typeahead__tag", title: `${statusLabel}: ${t.status}`, children: t.status })
+  ] }), [statusLabel]);
+  return useTriggerAutocomplete({
+    textareaRef,
+    value,
+    setValue,
+    enabled: !disabled,
+    detect: activeTicketToken,
+    candidates: tickets,
+    filter: ticketFilter,
+    itemKey: ticketRef,
+    renderItem,
+    edit: ticketPickEdit,
+    onPick,
+    listLabel: labels?.title ?? DEFAULT_TICKET_TAG_LABELS.title,
+    heading: labels?.title,
+    emptyLabel: labels?.noMatches ?? DEFAULT_TICKET_TAG_LABELS.noMatches
+  });
+}
+
+// src/chatTickets/labelBundle.ts
+function chatTicketsLabelsFrom(lookup) {
+  const d = DEFAULT_CHAT_TICKETS_LABELS;
+  const tpl = (key, fallback, vars) => (...args) => lookup(key, vars(...args)) || fallback(...args);
+  return {
+    ...stringsFrom(d, lookup),
+    kind: stringsFrom(d.kind, lookup, "kind."),
+    ringAria: tpl("ringAria", d.ringAria, (label, pct) => ({ label, pct })),
+    inParent: tpl("inParent", d.inParent, (parent) => ({ parent })),
+    ticketCount: (n2) => lookup(n2 === 1 ? "ticketCountOne" : "ticketCountMany", { n: n2 }) || d.ticketCount(n2),
+    overallAria: tpl("overallAria", d.overallAria, (pct) => ({ pct })),
+    // Parametric like the ones above, so it needs its own `tpl` — `stringsFrom` only
+    // binds the static fields. `{text}` is the user's own prompt: the catalog renders it
+    // into a localized wrapper and the host owns the word order around it.
+    originalRequestText: tpl("originalRequestText", d.originalRequestText, (text) => ({ text })),
+    runStarted: tpl("runStarted", d.runStarted, (agent) => ({ agent })),
+    mergeAction: tpl("mergeAction", d.mergeAction, (n2) => ({ n: n2 })),
+    mergedN: tpl("mergedN", d.mergedN, (n2) => ({ n: n2 }))
+  };
+}
+function chatTicketsLabelsFromBundle(bundle, prefix = "ct.") {
+  return chatTicketsLabelsFrom(bundleLookup(bundle, (key) => `${prefix}${key}`));
+}
+
+// src/chatTickets/chatDiagnosticsReads.ts
+function chatDiagnosticsReads(adapter, chatId) {
+  return {
+    readAgents: () => chatId != null ? adapter.listAgents(chatId) : Promise.resolve([]),
+    readTickets: () => chatId != null ? adapter.listTickets(chatId) : Promise.resolve([]),
+    // WHAT ACTUALLY RAN. The two reads above describe INTENT — who was invited, what was
+    // filed — and a chat can have both while nothing has ever executed. `null` means the
+    // read did not happen, which the report states as "not gathered"; it must never be
+    // confused with an empty history, which is the much stronger claim that nothing ran.
+    readRuns: () => chatId != null ? adapter.listRuns(chatId) : Promise.resolve(null)
+  };
+}
+
+// src/evermind/EvermindConsole.tsx
+import { useCallback as useCallback25, useEffect as useEffect24, useId as useId3, useMemo as useMemo18, useRef as useRef24, useState as useState36 } from "react";
+
+// src/evermind/types.ts
+function defaultFormatWhen(atMs) {
+  const diff = atMs - Date.now();
+  const abs = Math.abs(diff);
+  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  const min = 6e4, hr = 60 * min, day = 24 * hr;
+  if (abs < min) return rtf.format(Math.round(diff / 1e3), "second");
+  if (abs < hr) return rtf.format(Math.round(diff / min), "minute");
+  if (abs < day) return rtf.format(Math.round(diff / hr), "hour");
+  return rtf.format(Math.round(diff / day), "day");
+}
+var DEFAULT_EVERMIND_LABELS = {
+  title: "Project Evermind",
+  description: "The self-learning model for this project. It adapts as this project\u2019s agents run \u2014 inspect what it has learned and steer its training below.",
+  loading: "Loading\u2026",
+  managerOnlyHint: "Only a project manager can change these settings.",
+  inheritedHint: "This build shares its parent project\u2019s Evermind, so everything it has learned is available here. Training and settings live on the parent project.",
+  statusSeeded: (v) => `Learning \xB7 v${v}`,
+  statusUnseeded: "Not set up",
+  quarantinedBadge: "Quarantined",
+  quarantinedHint: (reason) => `This Evermind auto-disabled after producing incoherent output (${reason}). Retrain it past the coherence bar to re-enable inference.`,
+  codingGateQualified: (pct, bar) => `Coding eval ${pct}% of baseline \u2014 qualified to serve IDE coding turns (needs ${bar}%).`,
+  codingGateBelowBar: (pct, bar) => `Coding eval ${pct}% of baseline, needs ${bar}% \u2014 IDE coding turns stay on the frontier model.`,
+  codingGateNoEval: (bar) => `No coding eval recorded for this version \u2014 needs ${bar}% of the frontier baseline before it can serve IDE coding turns.`,
+  codingGateStale: (evaluated, head, bar) => `Coding eval was recorded for v${evaluated}; the head is now v${head}. Re-run it \u2014 needs ${bar}% of the frontier baseline to serve IDE coding turns.`,
+  targetsTitle: "Everminds under this project",
+  targetsHint: "Every Evermind this project contributes learning to.",
+  targetsEmpty: "No Everminds resolved for this project yet.",
+  targetSelfBadge: "This project",
+  targetBuildBadge: "IDE build",
+  targetSeeded: (version) => `v${version}`,
+  targetUnseeded: "not seeded",
+  targetInferenceOn: "inference",
+  targetConnected: "connected",
+  targetFrozen: "frozen",
+  targetProjectId: (id) => `project #${id}`,
+  evalDelta: (pct) => `${pct}% vs prev`,
+  evalFlat: "no change",
+  evalTooltip: (version, base, next, size) => `Regression check on v${version}: held-out loss ${base} \u2192 ${next} across ${size} prior task(s).`,
+  pickModelLabel: "Base model",
+  noModels: "No published Evermind models to start from yet. Train and publish one in Studio first.",
+  notSetUp: "This project\u2019s Evermind hasn\u2019t been set up yet. A project manager can enable it.",
+  enableCta: "Enable",
+  working: "Working\u2026",
+  versionLabel: "Version",
+  contributionsLabel: "Learned",
+  pendingLabel: "Queued",
+  lastLearnedLabel: "Last learned",
+  neverLearned: "Never",
+  formatWhen: defaultFormatWhen,
+  inferenceLabel: "Run on Evermind",
+  inferenceHint: "When on, this project\u2019s agent runs execute on its own learned model.",
+  learningLabel: "Learning",
+  learningHint: "When connected, runs contribute what they learn back into the model.",
+  on: "On",
+  off: "Off",
+  connected: "Connected",
+  frozen: "Frozen",
+  teacherLabel: "Teacher model",
+  teacherHint: "Distil learning through a frontier model (task \u2192 its ideal answer) instead of raw run text. Pick one to enable \u2014 then every agent run learns from its answer, and you can teach it a task directly below.",
+  teacherNone: "None (learn from raw runs)",
+  teacherPaidOnly: "A teacher model is available on paid plans.",
+  teacherActiveHint: (m) => `Teaching from ${m}. Every agent run \u2014 and each task you teach below \u2014 is answered by ${m}, and your Evermind learns from its ideal answer. There is nothing else to switch on.`,
+  teachTitle: "Teach from a transcript",
+  teachHint: "Paste a chat transcript or exemplar to contribute it to the model now.",
+  teachPromptPlaceholder: "Task this answered (optional)\u2026",
+  teachTextPlaceholder: "Paste the transcript or exemplar text\u2026",
+  teachCta: "Teach",
+  teaching: "Teaching\u2026",
+  taught: "Queued for learning.",
+  taughtDistilled: (m, v) => `Taught: ${m} answered it and the model learned that answer (v${v}).`,
+  taughtSelf: (v) => `Taught: learned from your text, with no teacher model (v${v}).`,
+  taughtTeacherFault: (m, reason) => `Learned, but the teacher ${m} produced nothing (${reason}) \u2014 so the model learned your raw text, not an ideal answer.`,
+  taughtDropped: "Not learned: the merge could not use this contribution.",
+  taughtStillPending: "Still queued \u2014 this will merge on the next learning pass.",
+  teachTeacherTitle: "Teach a task",
+  teachTeacherHint: (m) => `Describe a task and ${m} answers it \u2014 your Evermind learns from the ideal answer. No transcript needed.`,
+  teachTaskPlaceholder: "Describe a task to teach \u2014 the teacher will answer it\u2026",
+  teachTeacherCta: "Teach from teacher",
+  flushCta: "Learn now",
+  flushing: "Learning\u2026",
+  flushedNone: "Nothing queued to learn yet.",
+  flushedN: (merged, version) => `Merged ${merged} contribution(s) into v${version}.`,
+  importTitle: "Import from builderforce-memory",
+  importHint: "Fold a local memory snapshot into this model, then compact the absorbed facts to stubs so they stop filling your context.",
+  importCta: "Import & compact\u2026",
+  importing: "Importing\u2026",
+  importDone: (absorbed, version, compacted, savedKb) => `Absorbed ${absorbed} memor${absorbed === 1 ? "y" : "ies"} into v${version}; compacted ${compacted} to stubs (~${savedKb} KB recovered).`,
+  importNothing: "Nothing to import \u2014 no learnable facts in that file.",
+  validateCta: "Validate",
+  validating: "Checking\u2026",
+  validateHint: "Check which learned memories would answer this task \u2014 before you teach it.",
+  validateResultTitle: (p) => `Memories that would answer \u201C${p}\u201D`,
+  validateEmpty: "No learned memory matches this task yet \u2014 teaching it would add new knowledge.",
+  validatePrimaryBadge: "Most likely used",
+  validateScore: (pct) => `${pct}% match`,
+  validateClear: "Clear",
+  validateMethod: (m) => m === "embedding" ? "Semantic recall" : "Lexical recall (fallback)",
+  inspectTitle: "Recently learned",
+  inspectEmpty: "Nothing learned yet. Runs and teaching will appear here.",
+  kindText: "Run",
+  kindDelta: "Delta",
+  deltaEntry: "Weight delta contributed by an agent run.",
+  versionTag: (v) => `v${v}`,
+  weightTag: (w) => `\xD7${w}`,
+  viewDetail: "View detail",
+  hideDetail: "Hide detail",
+  detailPromptLabel: "Task",
+  detailTextLabel: "Learned",
+  notDistilled: "Not distilled",
+  distilledBy: (model) => `via ${model}`,
+  teacherFault: (model, reason) => `The teacher${model ? ` (${model})` : ""} produced no answer (${reason}), so nothing was learned for this task. Check the pinned teacher model and your frontier credit, then teach it again.`,
+  testTitle: "Test bench",
+  testHint: "Run a prompt through the model and see exactly what it writes, graded the same way a real reply is. This is how you check the model is worth switching on \u2014 before anyone chats with it.",
+  testPlaceholder: "Ask the model something, e.g. \u201CSummarise where this project stands.\u201D",
+  testRunCta: "Run prompt",
+  testReadinessCta: "Readiness check",
+  testRunning: "Generating\u2026",
+  testResultReadiness: (passed, total) => `Readiness check \u2014 ${passed} of ${total} answers usable`,
+  testResultPrompt: "What the model produced",
+  testServable: "Usable",
+  testRefused: "Refused",
+  testRefusedBecause: (detail) => `This would not be shown to a user: ${detail}.`,
+  testEmptyOutput: "(the model produced nothing)",
+  testVerdictReady: "This model is coherent enough to serve replies.",
+  testVerdictNotReady: "This model is not coherent enough to serve replies yet. Teach it more, set a teacher model, or re-seed it below.",
+  maintenanceTitle: "Maintenance",
+  maintenanceHint: "Repair and tidy the model when it has gone wrong. None of this deletes your project\u2019s work.",
+  reseedLabel: "Replace the model",
+  reseedHint: "Start over from a known-good base, keeping the project. Use this when the model has trained itself into nonsense. Replies stay switched off until it passes a readiness check again.",
+  reseedCta: "Replace\u2026",
+  reseedConfirm: "Replace this model\u2019s brain with a fresh base? What it has learned so far will no longer shape its answers. This cannot be undone.",
+  reseedStarterOption: "Fresh starter base (untrained)",
+  reseedDone: (version) => `Model replaced \u2014 now at v${version}. Run a readiness check before switching replies back on.`,
+  reindexLabel: "Rebuild recall index",
+  reindexHint: "Re-file every memory against the current model. Memories are filed when they are learned, so recall drifts as the model changes \u2014 rebuild if it starts recalling the wrong things.",
+  reindexCta: "Rebuild index",
+  reindexDone: (reindexed) => `Re-filed ${reindexed} memor${reindexed === 1 ? "y" : "ies"}.`,
+  cleanupLabel: "Clean up",
+  cleanupHint: "Throw away anything queued but not yet learned, and clear cached answers so repeat questions are answered fresh. Learned knowledge is untouched.",
+  cleanupCta: "Clean up",
+  cleanupConfirm: "Discard everything queued but not yet learned, and clear cached answers?",
+  cleanupDone: (discarded, cached) => `Discarded ${discarded} queued item(s) and cleared ${cached} cached answer(s).`,
+  analyzeTitle: "Check what it has learned",
+  analyzeHint: "Read back everything the model has learned and have a frontier model check it for mistakes, stale facts and nonsense \u2014 then fix what is wrong by teaching the corrections.",
+  analyzeCta: "Check knowledge",
+  analyzing: "Checking\u2026",
+  analyzeClean: (analyzed) => `Checked ${analyzed} memor${analyzed === 1 ? "y" : "ies"} \u2014 nothing looks wrong.`,
+  analyzeSummary: (issues, analyzed, model) => `${issues} of ${analyzed} memories need attention (checked by ${model}).`,
+  analyzeSummaryLocal: (issues, analyzed) => `${issues} of ${analyzed} memories need attention.`,
+  analyzeVerdict: (verdict) => ({
+    ok: "Fine",
+    incoherent: "Nonsense",
+    incorrect: "Wrong",
+    outdated: "Out of date",
+    unusable: "Not an answer",
+    redundant: "Duplicate"
+  })[verdict] ?? verdict,
+  analyzeCorrectionLabel: "Will be replaced with",
+  analyzeSelectAll: "Select all",
+  analyzeSelectNone: "Clear selection",
+  analyzeApplyCta: (count) => `Fix ${count} selected`,
+  analyzeApplying: "Fixing\u2026",
+  analyzeApplied: (corrected, forgotten, version) => `${corrected} corrected and re-taught, ${forgotten} removed from recall (already-learned influence is superseded by the correction, not erased). Model is now at v${version}.`,
+  analyzeCoverage: (analyzed, total) => `Reviewed the ${analyzed} most recent of ${total} memories \u2014 run again to continue through the rest.`,
+  analyzeSkipped: (count, reasons) => `${count} could not be applied: ${reasons}`,
+  tabsLabel: "Evermind controls",
+  tabTeach: "Teach",
+  tabTest: "Test",
+  tabCheck: "Check",
+  tabMaintain: "Maintain",
+  diagnosticsTitle: "Diagnostics",
+  diagnosticsHint: "Copy a full triage pack: model state, path-to-serve checklist, coding gate, learn-quality mix (distilled vs raw-run), readiness samples with verbatim output, and recent memories. Run readiness first when you can \u2014 the report says when it was skipped.",
+  diagnosticsCta: "Copy full diagnostics",
+  diagnosticsCopied: "Copied to your clipboard.",
+  diagnosticsShow: "Show report",
+  diagnosticsHide: "Hide report",
+  diagnosticsManualHint: "Copying automatically was blocked here \u2014 the report is selected below, press Ctrl/Cmd+C to copy it.",
+  refresh: "Refresh",
+  errorGeneric: "Something went wrong. Try again."
+};
+
+// src/evermind/learnedStatus.ts
+function evermindLearnedStatus(entry) {
+  if (entry.kind === "delta") return { state: "delta" };
+  if (entry.distilled) {
+    return { state: "distilled", ...entry.teacherModel ? { teacherModel: entry.teacherModel } : {} };
+  }
+  if (entry.skipReason) {
+    if (entry.skipReason === "not_pinned" || entry.skipReason === "legacy") return { state: "self" };
+    return {
+      state: "fault",
+      reason: entry.skipReason,
+      ...entry.attemptedTeacherModel ? { teacherModel: entry.attemptedTeacherModel } : {},
+      ...entry.skipDetail ? { detail: entry.skipDetail } : {}
+    };
+  }
+  const prompt = entry.prompt?.trim();
+  const text = entry.text?.trim();
+  if (prompt && text && prompt === text) return { state: "fault", reason: "unknown" };
+  return { state: "self" };
+}
+
+// src/evermind/actionGuide.ts
+function evermindNextAction(input) {
+  if (!input.seeded) return { id: "seed", tone: "attention", title: "Set up the model", detail: "Choose a known-good base before teaching or serving replies.", destination: "Setup", cta: "Choose base model" };
+  if (input.quarantinedAt) {
+    if (input.probe?.ready) return { id: "enable", tone: "good", title: "Readiness passed \u2014 enable replies", detail: "The current version passed the coherence gate and can be promoted back to serving.", destination: "Run on Evermind", cta: "Enable replies" };
+    if (input.probe && !input.probe.ready && !input.teacherModel) return { id: "teacher", tone: "danger", title: "Readiness failed \u2014 add a teacher", detail: "Pin a frontier teacher so future tasks become clean exemplars instead of raw run transcripts, then teach and test again.", destination: "Teach \u2192 Teacher model", cta: "Choose teacher" };
+    if (input.probe && !input.probe.ready) return { id: "check", tone: "danger", title: "Readiness failed \u2014 check learned knowledge", detail: "Audit recent learnings, repair bad memories, then rerun the readiness check.", destination: "Check", cta: "Check knowledge" };
+    return { id: "test", tone: "danger", title: "Quarantined \u2014 run readiness first", detail: "Replies are safely off. Test the current version before changing inference or replacing the model.", destination: "Test \u2192 Readiness check", cta: "Run readiness check" };
+  }
+  const recent = input.recent ?? [];
+  const teacherFaults = recent.filter((entry) => evermindLearnedStatus(entry).state === "fault").length;
+  if (teacherFaults > 0) return { id: "teacher", tone: "danger", title: "Fix failed distillation", detail: `${teacherFaults} recent learning${teacherFaults === 1 ? "" : "s"} received no usable teacher answer. Check the pinned teacher before teaching again.`, destination: "Teach \u2192 Teacher model", cta: "Check teacher" };
+  if ((input.pending ?? 0) > 0) return { id: "merge", tone: "attention", title: "Merge queued learning", detail: `${input.pending} contribution${input.pending === 1 ? " is" : "s are"} waiting to be folded into the next version.`, destination: "Teach \u2192 Learn now", cta: "Learn now" };
+  if ((input.eval?.delta ?? 0) < 0) return { id: "check", tone: "attention", title: "Review the latest regression", detail: "Held-out loss increased on the latest version. Audit what changed before serving it.", destination: "Check", cta: "Check knowledge" };
+  if (!input.inferenceEnabled) return { id: "test", tone: "attention", title: "Test before enabling replies", detail: "Run the readiness suite against the current version, then enable inference only if it passes.", destination: "Test \u2192 Readiness check", cta: "Run readiness check" };
+  if (input.mode === "offline-frozen") return { id: "learn", tone: "neutral", title: "Learning is frozen", detail: "Replies are live, but completed work is not updating this model.", destination: "Learning", cta: "Connect learning" };
+  return { id: "none", tone: "good", title: "No action required", detail: "Learning is connected and replies are enabled. Review recent learnings as new work lands.", destination: "Recently learned", cta: "Review learnings" };
+}
+
+// src/evermind/EvermindTestBench.tsx
+import { useCallback as useCallback21, useState as useState32 } from "react";
+import { jsx as jsx67, jsxs as jsxs62 } from "react/jsx-runtime";
+function EvermindTestBench({ t, disabled, onProbe, result, onResult }) {
+  const [prompt, setPrompt] = useState32("");
+  const [running, setRunning] = useState32(false);
+  const [error, setError] = useState32(null);
+  const run = useCallback21(async (withPrompt) => {
+    setRunning(true);
+    setError(null);
+    try {
+      onResult(await onProbe(withPrompt ? prompt.trim() : void 0));
+    } catch (err) {
+      onResult(null);
+      setError(err instanceof Error ? err.message : t.errorGeneric);
+    } finally {
+      setRunning(false);
+    }
+  }, [onProbe, onResult, prompt, t.errorGeneric]);
+  const busy = disabled || running;
+  const canRunPrompt = prompt.trim().length >= 3;
+  const passed = result?.samples.filter((s) => s.coherent).length ?? 0;
+  return /* @__PURE__ */ jsxs62("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx67("div", { style: fieldTitle, children: t.testTitle }),
+    /* @__PURE__ */ jsx67("div", { style: fieldHint, children: t.testHint }),
+    /* @__PURE__ */ jsx67(
+      "textarea",
+      {
+        value: prompt,
+        onChange: (e) => setPrompt(e.target.value),
+        disabled: busy,
+        placeholder: t.testPlaceholder,
+        rows: 2,
+        style: { ...select, width: "100%", resize: "vertical", fontFamily: "inherit" }
+      }
+    ),
+    /* @__PURE__ */ jsxs62("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx67("button", { type: "button", onClick: () => void run(true), disabled: busy || !canRunPrompt, style: primaryBtn(busy || !canRunPrompt), children: running ? t.testRunning : t.testRunCta }),
+      /* @__PURE__ */ jsx67("button", { type: "button", onClick: () => void run(false), disabled: busy, style: secondaryBtn(busy), children: t.testReadinessCta })
+    ] }),
+    error && /* @__PURE__ */ jsx67("p", { style: { margin: 0, fontSize: "0.76rem", color: C.danger }, role: "alert", children: error }),
+    result && /* @__PURE__ */ jsxs62("div", { style: { display: "flex", flexDirection: "column", gap: 8, marginTop: 2 }, children: [
+      /* @__PURE__ */ jsxs62("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ jsx67("span", { style: { ...fieldTitle, flex: "1 1 auto", minWidth: 0 }, children: result.mode === "readiness" ? t.testResultReadiness(passed, result.samples.length) : t.testResultPrompt }),
+        /* @__PURE__ */ jsx67("span", { style: verdictTag(result.ready ? "ok" : "bad"), children: result.ready ? t.testServable : t.testRefused })
+      ] }),
+      /* @__PURE__ */ jsx67("p", { style: { margin: 0, fontSize: "0.74rem", lineHeight: 1.5, color: result.ready ? C.text2 : C.danger }, children: result.ready ? t.testVerdictReady : t.testVerdictNotReady }),
+      result.samples.map((s, i) => /* @__PURE__ */ jsxs62("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+        result.samples.length > 1 && /* @__PURE__ */ jsxs62("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsx67("span", { style: verdictTag(s.coherent ? "ok" : "bad"), children: s.coherent ? t.testServable : t.testRefused }),
+          /* @__PURE__ */ jsx67("span", { style: { fontSize: "0.72rem", fontWeight: 600, color: C.text, wordBreak: "break-word", minWidth: 0 }, children: s.prompt })
+        ] }),
+        /* @__PURE__ */ jsx67("div", { style: outputBox, children: s.text.trim() || t.testEmptyOutput }),
+        !s.coherent && s.detail && /* @__PURE__ */ jsx67("p", { style: { ...italic, color: C.danger, fontStyle: "normal", fontSize: "0.72rem" }, children: t.testRefusedBecause(s.detail) })
+      ] }, `${s.prompt}-${i}`))
+    ] })
+  ] });
+}
+
+// src/evermind/EvermindMaintenance.tsx
+import { useCallback as useCallback22, useState as useState33 } from "react";
+import { jsx as jsx68, jsxs as jsxs63 } from "react/jsx-runtime";
+function EvermindMaintenance({
+  t,
+  disabled,
+  seedModels,
+  onReseed,
+  onReindex,
+  onCleanup
+}) {
+  const [slug, setSlug] = useState33("");
+  const [pending, setPending] = useState33(null);
+  const doReseed = useCallback22(async () => {
+    setPending(null);
+    await onReseed?.(slug || void 0);
+  }, [onReseed, slug]);
+  const doCleanup = useCallback22(async () => {
+    setPending(null);
+    await onCleanup?.();
+  }, [onCleanup]);
+  if (!onReseed && !onReindex && !onCleanup) return null;
+  return /* @__PURE__ */ jsxs63("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx68("div", { style: fieldTitle, children: t.maintenanceTitle }),
+    /* @__PURE__ */ jsx68("div", { style: fieldHint, children: t.maintenanceHint }),
+    onReindex && /* @__PURE__ */ jsx68(
+      Row,
+      {
+        title: t.reindexLabel,
+        hint: t.reindexHint,
+        action: /* @__PURE__ */ jsx68("button", { type: "button", onClick: () => void onReindex(), disabled, style: secondaryBtn(disabled), children: t.reindexCta })
+      }
+    ),
+    onCleanup && /* @__PURE__ */ jsx68(
+      Row,
+      {
+        title: t.cleanupLabel,
+        hint: t.cleanupHint,
+        action: /* @__PURE__ */ jsx68("button", { type: "button", onClick: () => setPending("cleanup"), disabled: disabled || pending === "cleanup", style: secondaryBtn(disabled || pending === "cleanup"), children: t.cleanupCta }),
+        confirm: pending === "cleanup" ? /* @__PURE__ */ jsx68(
+          Confirm,
+          {
+            message: t.cleanupConfirm,
+            confirmLabel: t.cleanupCta,
+            cancelLabel: t.validateClear,
+            disabled,
+            onConfirm: () => void doCleanup(),
+            onCancel: () => setPending(null)
+          }
+        ) : null
+      }
+    ),
+    onReseed && /* @__PURE__ */ jsx68(
+      Row,
+      {
+        title: t.reseedLabel,
+        hint: t.reseedHint,
+        action: /* @__PURE__ */ jsxs63("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end" }, children: [
+          /* @__PURE__ */ jsxs63(
+            "select",
+            {
+              value: slug,
+              onChange: (e) => setSlug(e.target.value),
+              disabled,
+              "aria-label": t.reseedLabel,
+              style: { ...select, maxWidth: 200 },
+              children: [
+                /* @__PURE__ */ jsx68("option", { value: "", style: optionStyle, children: t.reseedStarterOption }),
+                seedModels.map((m) => /* @__PURE__ */ jsx68("option", { value: m.slug, style: optionStyle, children: m.name }, m.slug))
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsx68("button", { type: "button", onClick: () => setPending("reseed"), disabled: disabled || pending === "reseed", style: dangerBtn(disabled || pending === "reseed"), children: t.reseedCta })
+        ] }),
+        confirm: pending === "reseed" ? /* @__PURE__ */ jsx68(
+          Confirm,
+          {
+            message: t.reseedConfirm,
+            confirmLabel: t.reseedCta,
+            cancelLabel: t.validateClear,
+            danger: true,
+            disabled,
+            onConfirm: () => void doReseed(),
+            onCancel: () => setPending(null)
+          }
+        ) : null
+      }
+    )
+  ] });
+}
+function Row({ title, hint, action, confirm }) {
+  return /* @__PURE__ */ jsxs63("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
+    /* @__PURE__ */ jsxs63("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsxs63("div", { style: { flex: "1 1 200px", minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx68("div", { style: { fontSize: "0.8rem", fontWeight: 600, color: C.text }, children: title }),
+        /* @__PURE__ */ jsx68("div", { style: fieldHint, children: hint })
+      ] }),
+      /* @__PURE__ */ jsx68("div", { style: { flex: "0 1 auto" }, children: action })
+    ] }),
+    confirm
+  ] });
+}
+function Confirm({
+  message,
+  confirmLabel,
+  cancelLabel,
+  danger,
+  disabled,
+  onConfirm,
+  onCancel
+}) {
+  return /* @__PURE__ */ jsxs63("div", { style: { ...warnBox, display: "flex", flexDirection: "column", gap: 8 }, role: "alertdialog", "aria-label": message, children: [
+    /* @__PURE__ */ jsx68("span", { children: message }),
+    /* @__PURE__ */ jsxs63("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx68("button", { type: "button", onClick: onConfirm, disabled, style: danger ? dangerBtn(disabled) : secondaryBtn(disabled), children: confirmLabel }),
+      /* @__PURE__ */ jsx68("button", { type: "button", onClick: onCancel, disabled, style: secondaryBtn(disabled), children: cancelLabel })
+    ] })
+  ] });
+}
+
+// src/evermind/EvermindAnalyzer.tsx
+import { useCallback as useCallback23, useEffect as useEffect22, useMemo as useMemo17, useState as useState34 } from "react";
+import { Fragment as Fragment22, jsx as jsx69, jsxs as jsxs64 } from "react/jsx-runtime";
+var TONE = {
+  ok: "ok",
+  incoherent: "bad",
+  incorrect: "bad",
+  outdated: "warn",
+  unusable: "bad",
+  redundant: "warn"
+};
+function EvermindAnalyzer({ t, disabled, onAnalyze, onApply, onRepaired, analysis, onAnalysis }) {
+  const [selected, setSelected] = useState34(/* @__PURE__ */ new Set());
+  const [running, setRunning] = useState34(false);
+  const [applying, setApplying] = useState34(false);
+  const [repair, setRepair] = useState34(null);
+  const [error, setError] = useState34(null);
+  useEffect22(() => {
+    setSelected(new Set(analysis?.findings.map((f) => f.id) ?? []));
+  }, [analysis]);
+  const run = useCallback23(async () => {
+    setRunning(true);
+    setError(null);
+    setRepair(null);
+    try {
+      onAnalysis(await onAnalyze());
+    } catch (err) {
+      onAnalysis(null);
+      setError(err instanceof Error ? err.message : t.errorGeneric);
+    } finally {
+      setRunning(false);
+    }
+  }, [onAnalyze, onAnalysis, t.errorGeneric]);
+  const apply = useCallback23(async () => {
+    if (!onApply || !analysis) return;
+    const picked = analysis.findings.filter((f) => selected.has(f.id));
+    if (picked.length === 0) return;
+    setApplying(true);
+    setError(null);
+    try {
+      const result = await onApply(picked);
+      setRepair(result);
+      const unresolved = new Set(result.skipped.map((s) => s.id));
+      const remaining = analysis.findings.filter((f) => unresolved.has(f.id) || !selected.has(f.id));
+      onAnalysis(remaining.length > 0 ? { ...analysis, findings: remaining } : null);
+      if (result.corrected + result.forgotten > 0) onRepaired?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.errorGeneric);
+    } finally {
+      setApplying(false);
+    }
+  }, [analysis, onAnalysis, onApply, onRepaired, selected, t.errorGeneric]);
+  const toggle = useCallback23((id) => {
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+  const findings = analysis?.findings ?? [];
+  const allSelected = useMemo17(() => findings.length > 0 && findings.every((f) => selected.has(f.id)), [findings, selected]);
+  const busy = disabled || running || applying;
+  return /* @__PURE__ */ jsxs64("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx69("div", { style: fieldTitle, children: t.analyzeTitle }),
+    /* @__PURE__ */ jsx69("div", { style: fieldHint, children: t.analyzeHint }),
+    /* @__PURE__ */ jsxs64("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx69("button", { type: "button", onClick: () => void run(), disabled: busy, style: secondaryBtn(busy), children: running ? t.analyzing : t.analyzeCta }),
+      findings.length > 0 && onApply && /* @__PURE__ */ jsxs64(Fragment22, { children: [
+        /* @__PURE__ */ jsx69("button", { type: "button", onClick: () => void apply(), disabled: busy || selected.size === 0, style: primaryBtn(busy || selected.size === 0), children: applying ? t.analyzeApplying : t.analyzeApplyCta(selected.size) }),
+        /* @__PURE__ */ jsx69(
+          "button",
+          {
+            type: "button",
+            onClick: () => setSelected(allSelected ? /* @__PURE__ */ new Set() : new Set(findings.map((f) => f.id))),
+            disabled: busy,
+            style: linkBtn,
+            children: allSelected ? t.analyzeSelectNone : t.analyzeSelectAll
+          }
+        )
+      ] })
+    ] }),
+    error && /* @__PURE__ */ jsx69("p", { style: { margin: 0, fontSize: "0.76rem", color: C.danger }, role: "alert", children: error }),
+    repair && /* @__PURE__ */ jsx69(RepairOutcome, { t, repair }),
+    analysis?.warning && /* @__PURE__ */ jsx69("p", { style: warnBox, role: "note", children: analysis.warning }),
+    analysis && findings.length === 0 && /* @__PURE__ */ jsx69("p", { style: italic, children: t.analyzeClean(analysis.analyzed) }),
+    analysis?.truncated && typeof analysis.total === "number" && /* @__PURE__ */ jsx69("p", { style: italic, children: t.analyzeCoverage(analysis.analyzed, analysis.total) }),
+    analysis && findings.length > 0 && /* @__PURE__ */ jsxs64(Fragment22, { children: [
+      /* @__PURE__ */ jsx69("p", { style: { margin: 0, fontSize: "0.74rem", color: C.text2 }, children: analysis.model ? t.analyzeSummary(findings.length, analysis.analyzed, analysis.model) : t.analyzeSummaryLocal(findings.length, analysis.analyzed) }),
+      /* @__PURE__ */ jsx69("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: findings.map((f) => /* @__PURE__ */ jsx69(
+        FindingRow,
+        {
+          t,
+          finding: f,
+          selectable: !!onApply,
+          selected: selected.has(f.id),
+          disabled: busy,
+          onToggle: () => toggle(f.id)
+        },
+        f.id
+      )) })
+    ] })
+  ] });
+}
+function RepairOutcome({ t, repair }) {
+  const applied = repair.corrected + repair.forgotten > 0;
+  const reasons = [...new Set(repair.skipped.map((s) => s.reason))].join("; ");
+  if (!applied && !reasons) return null;
+  return /* @__PURE__ */ jsxs64(
+    "p",
+    {
+      style: applied ? { margin: 0, fontSize: "0.76rem", color: C.accent } : warnBox,
+      role: "status",
+      children: [
+        applied ? t.analyzeApplied(repair.corrected, repair.forgotten, repair.version) : "",
+        applied && reasons ? " " : "",
+        reasons ? t.analyzeSkipped(repair.skipped.length, reasons) : ""
+      ]
+    }
+  );
+}
+function FindingRow({
+  t,
+  finding,
+  selected,
+  selectable,
+  disabled,
+  onToggle
+}) {
+  const tone = TONE[finding.verdict] ?? "warn";
+  return /* @__PURE__ */ jsxs64("li", { style: {
+    background: C.surface2,
+    border: `1px solid ${selected ? C.accent : C.border}`,
+    borderRadius: 8,
+    padding: "8px 10px",
+    display: "flex",
+    flexDirection: "column",
+    gap: 5
+  }, children: [
+    /* @__PURE__ */ jsxs64("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
+      selectable && /* @__PURE__ */ jsx69(
+        "input",
+        {
+          type: "checkbox",
+          checked: selected,
+          onChange: onToggle,
+          disabled,
+          "aria-label": finding.issue,
+          style: { margin: 0, cursor: disabled ? "not-allowed" : "pointer" }
+        }
+      ),
+      /* @__PURE__ */ jsx69("span", { style: verdictTag(tone), children: t.analyzeVerdict(finding.verdict) }),
+      finding.prompt && /* @__PURE__ */ jsx69("span", { style: { fontSize: "0.74rem", fontWeight: 600, color: C.text, wordBreak: "break-word", minWidth: 0 }, children: finding.prompt })
+    ] }),
+    /* @__PURE__ */ jsx69("div", { style: { fontSize: "0.74rem", lineHeight: 1.45, color: C.text }, children: finding.issue }),
+    /* @__PURE__ */ jsx69("div", { style: { ...outputBox, maxHeight: 96, fontSize: "0.7rem", color: C.text2 }, children: finding.excerpt }),
+    finding.correction && /* @__PURE__ */ jsxs64("div", { style: { display: "flex", flexDirection: "column", gap: 3 }, children: [
+      /* @__PURE__ */ jsx69("div", { style: { fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.04em", color: C.text2 }, children: t.analyzeCorrectionLabel }),
+      /* @__PURE__ */ jsx69("div", { style: { ...outputBox, maxHeight: 140, fontSize: "0.7rem" }, children: finding.correction })
+    ] })
+  ] });
+}
+
+// src/evermind/EvermindDiagnostics.tsx
+import { useCallback as useCallback24, useEffect as useEffect23, useRef as useRef23, useState as useState35 } from "react";
+import { Fragment as Fragment23, jsx as jsx70, jsxs as jsxs65 } from "react/jsx-runtime";
+function useDiagnosticsCopy({ buildReport, onCopy, onManualFallback }) {
+  const [report, setReport] = useState35(null);
+  const [copied, setCopied] = useState35(false);
+  const [revealed, setRevealed] = useState35(false);
+  const copy = useCallback24(async () => {
+    const text = buildReport();
+    setReport(text);
+    try {
+      if (onCopy) await onCopy(text);
+      else if (navigator?.clipboard?.writeText) await navigator.clipboard.writeText(text);
+      else throw new Error("no clipboard");
+      setCopied(true);
+      setRevealed(false);
+    } catch {
+      setCopied(false);
+      setRevealed(true);
+      onManualFallback?.();
+    }
+  }, [buildReport, onCopy, onManualFallback]);
+  const toggleReveal = useCallback24(() => setRevealed((v) => !v), []);
+  return { report, copied, revealed, copy, toggleReveal };
+}
+function EvermindDiagnostics({ t, disabled, copy }) {
+  const { report, copied, revealed } = copy;
+  const areaRef = useRef23(null);
+  useEffect23(() => {
+    if (!revealed) return;
+    areaRef.current?.focus();
+    areaRef.current?.select();
+  }, [revealed]);
+  return /* @__PURE__ */ jsxs65("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx70("div", { style: fieldTitle, children: t.diagnosticsTitle }),
+    /* @__PURE__ */ jsx70("div", { style: fieldHint, children: t.diagnosticsHint }),
+    /* @__PURE__ */ jsxs65("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx70("button", { type: "button", onClick: () => void copy.copy(), disabled, style: secondaryBtn(disabled), children: t.diagnosticsCta }),
+      report !== null && /* @__PURE__ */ jsx70("button", { type: "button", onClick: copy.toggleReveal, style: linkBtn, children: revealed ? t.diagnosticsHide : t.diagnosticsShow })
+    ] }),
+    revealed && report !== null && /* @__PURE__ */ jsxs65(Fragment23, { children: [
+      !copied && /* @__PURE__ */ jsx70("p", { style: { margin: 0, fontSize: "0.72rem", color: C.text2, lineHeight: 1.4 }, children: t.diagnosticsManualHint }),
+      /* @__PURE__ */ jsx70(
+        "textarea",
+        {
+          ref: areaRef,
+          readOnly: true,
+          value: report,
+          rows: 12,
+          "aria-label": t.diagnosticsTitle,
+          onFocus: (e) => e.currentTarget.select(),
+          style: { ...outputBox, width: "100%", maxHeight: 320, resize: "vertical", boxSizing: "border-box" }
+        }
+      )
+    ] })
+  ] });
+}
+
+// src/evermind/CodingGateNote.tsx
+import { jsx as jsx71 } from "react/jsx-runtime";
+function wholePct(fraction) {
+  return Math.floor(fraction * 100 + 1e-6);
+}
+function codingGateMessage(gate, t) {
+  if (!gate) return null;
+  const bar = Math.round(gate.bar * 100);
+  switch (gate.reason) {
+    case "qualified":
+      return { text: t.codingGateQualified(wholePct(gate.ratio ?? gate.bar), bar), tone: "ok" };
+    case "below_bar":
+      return { text: t.codingGateBelowBar(wholePct(gate.ratio ?? 0), bar), tone: "warn" };
+    case "no_eval":
+      return { text: t.codingGateNoEval(bar), tone: "warn" };
+    case "stale_eval":
+      return { text: t.codingGateStale(gate.evaluatedVersion ?? 0, gate.headVersion, bar), tone: "warn" };
+    default:
+      return null;
+  }
+}
+function CodingGateNote({ gate, t }) {
+  const message = codingGateMessage(gate, t);
+  if (!message) return null;
+  return /* @__PURE__ */ jsx71("p", { style: { margin: 0, fontSize: "0.72rem", lineHeight: 1.5 }, role: "note", "data-testid": "evermind-coding-gate", children: /* @__PURE__ */ jsx71("span", { style: verdictTag(message.tone), children: message.text }) });
+}
+
+// src/evermind/diagnosticsReport.ts
+var MAX_OUTPUT_CHARS = 1200;
+var MAX_EXCERPT_CHARS = 400;
+var MAX_RECENT = 10;
+var MAX_FINDINGS = 20;
+var SURFACE = { web: "web console", vscode: "VS Code sidebar" };
+function clamp(text, max) {
+  const s = text.trim();
+  if (s.length <= max) return s;
+  return `${s.slice(0, max)}
+\u2026[truncated ${s.length - max} more characters]`;
+}
+function fence(text) {
+  return `~~~
+${text || "(empty)"}
+~~~`;
+}
+function yesNo(v) {
+  return v ? "yes" : "no";
+}
+function isoOrNever(value) {
+  return value ? new Date(value).toISOString() : "never";
+}
+function headSection(d) {
+  const lines = [
+    "## Model state",
+    "",
+    `- Version: v${d.version}`,
+    `- Seeded: ${yesNo(d.seeded)}`,
+    `- Learning: ${d.mode === "connected" ? "connected" : "frozen"}`,
+    `- Serving replies (inference): ${d.inferenceEnabled ? "ON" : "off"}`,
+    `- Teacher model: ${d.teacherModel || "none (learns from raw runs)"}`,
+    `- Learned contributions: ${d.contributions}`,
+    `- Queued (unmerged): ${d.pending}`,
+    `- Last learned: ${isoOrNever(d.lastLearnedAt)}`
+  ];
+  if (d.inherited) {
+    lines.push(`- INHERITED from project #${d.inheritedFromProjectId ?? "?"} (this build has no Evermind of its own; the console is read-only)`);
+  }
+  if (d.quarantinedAt) {
+    lines.push(`- QUARANTINED at ${isoOrNever(d.quarantinedAt)} \u2014 ${d.quarantineReason?.trim() || "no reason recorded"}`);
+  }
+  const e = d.eval;
+  if (e) {
+    const dir = e.delta > 0 ? "improved" : e.delta < 0 ? "REGRESSED" : "flat";
+    lines.push(`- Regression check on v${e.version}: held-out loss ${e.baseLoss.toFixed(4)} \u2192 ${e.newLoss.toFixed(4)} over ${e.evalSize} prior task(s) (${dir})`);
+  }
+  return lines;
+}
+function probeSection(p) {
+  const passed = p.samples.filter((s) => s.coherent).length;
+  const lines = [
+    "## Test bench",
+    "",
+    `- Run: ${p.mode === "readiness" ? "readiness suite (the gate for switching replies on)" : "operator prompt"}`,
+    `- Model version: v${p.version}`,
+    `- Verdict: ${p.ready ? "WOULD SERVE" : "REFUSED"}`,
+    `- Usable answers: ${passed} of ${p.samples.length} (pass rate ${Math.round(p.passRate * 100)}%)`,
+    ""
+  ];
+  p.samples.forEach((s, i) => {
+    lines.push(`### Sample ${i + 1} \u2014 ${s.coherent ? "USABLE" : "REFUSED"}`);
+    lines.push("");
+    lines.push(`Prompt: ${s.prompt}`);
+    if (!s.coherent) lines.push(`Rejected by: \`${s.failure ?? "unknown"}\` \u2014 ${s.detail || "no detail"}`);
+    lines.push("");
+    lines.push("Raw output (verbatim):");
+    lines.push(fence(clamp(s.text, MAX_OUTPUT_CHARS)));
+    lines.push("");
+  });
+  return lines;
+}
+function analysisSection(a) {
+  const lines = [
+    "## Knowledge audit",
+    "",
+    `- Memories reviewed: ${a.analyzed}`,
+    `- Graded by: ${a.model ?? "local coherence screen only (no frontier reviewer)"}`,
+    `- Findings: ${a.findings.length}`
+  ];
+  if (a.warning) lines.push(`- Partial audit: ${a.warning}`);
+  lines.push("");
+  if (a.findings.length === 0) {
+    lines.push("Nothing flagged.");
+    lines.push("");
+    return lines;
+  }
+  for (const f of a.findings.slice(0, MAX_FINDINGS)) {
+    lines.push(`### Memory #${f.id} \u2014 ${f.verdict} (${f.source})`);
+    lines.push("");
+    if (f.prompt) lines.push(`Task: ${f.prompt}`);
+    lines.push(`Issue: ${f.issue}`);
+    lines.push("");
+    lines.push("As learned:");
+    lines.push(fence(clamp(f.excerpt, MAX_EXCERPT_CHARS)));
+    if (f.correction) {
+      lines.push("");
+      lines.push("Proposed correction:");
+      lines.push(fence(clamp(f.correction, MAX_EXCERPT_CHARS)));
+    }
+    lines.push("");
+  }
+  if (a.findings.length > MAX_FINDINGS) {
+    lines.push(`_\u2026and ${a.findings.length - MAX_FINDINGS} more finding(s) not included._`);
+    lines.push("");
+  }
+  return lines;
+}
+function targetsSection(targets) {
+  const lines = ["## Everminds under this project", ""];
+  targets.forEach((tg, i) => {
+    const state = [
+      tg.seeded ? `v${tg.version}` : "not seeded",
+      tg.mode === "connected" ? "connected" : "frozen",
+      tg.inferenceEnabled ? "serving replies" : "not serving"
+    ].join(", ");
+    lines.push(`- ${i === 0 ? "[this project]" : "[IDE build]"} ${tg.name} (project #${tg.projectId}) \u2014 ${state}`);
+  });
+  lines.push("");
+  return lines;
+}
+function recentSection(d) {
+  const entries = d.recent.slice(0, MAX_RECENT);
+  const lines = [`## Recently learned (${entries.length} of ${d.recent.length} shown)`, ""];
+  if (entries.length === 0) {
+    lines.push("Nothing learned yet.");
+    lines.push("");
+    return lines;
+  }
+  for (const e of entries) {
+    const when = new Date(e.at).toISOString();
+    const status = evermindLearnedStatus(e);
+    const provenance = status.state === "distilled" ? `distilled by ${status.teacherModel ?? "a teacher"}` : status.state === "fault" ? `NOT distilled (${status.reason}${status.detail ? `: ${status.detail}` : ""})` : status.state === "self" ? "self-learned from run output" : "weight delta";
+    const narration = e.text && looksLikeRunNarration(e.text) ? " \xB7 \u26A0 narration-like" : "";
+    lines.push(`- v${e.version} \xD7${e.weight} ${when} [${e.kind}] ${provenance}${narration}`);
+    if (e.prompt) lines.push(`  - task: ${clamp(e.prompt, 200)}`);
+    if (e.text) lines.push(`  - learned: ${clamp(e.text, 500).replace(/\n/g, " ")}`);
+  }
+  lines.push("");
+  return lines;
+}
+function codingGateSection(d) {
+  const g = d.codingGate;
+  if (!g) {
+    return [
+      "## Coding gate (IDE)",
+      "",
+      "_Not reported by this server \u2014 upgrade the API to include `codingGate` on the console payload._",
+      ""
+    ];
+  }
+  const pct = g.ratio == null ? null : Math.round(g.ratio * 100);
+  const barPct = Math.round(g.bar * 100);
+  const lines = [
+    "## Coding gate (IDE)",
+    "",
+    `- Qualified for coding turns: ${g.qualified ? "yes" : "no"}`,
+    `- Reason: \`${g.reason}\``,
+    `- Bar: ${barPct}% of frontier baseline on this head version`
+  ];
+  if (pct != null) lines.push(`- Score vs baseline: ${pct}%`);
+  if (g.evaluatedVersion != null) lines.push(`- Eval recorded for: v${g.evaluatedVersion} (head is v${g.headVersion})`);
+  if (g.baselineModel) lines.push(`- Baseline model: ${g.baselineModel}`);
+  if (g.dataset) lines.push(`- Dataset: ${g.dataset}`);
+  lines.push("");
+  return lines;
+}
+function learnQualitySection(d) {
+  const recent = d.recent;
+  let distilled = 0, self = 0, fault = 0, delta = 0, narration = 0;
+  for (const e of recent) {
+    const status = evermindLearnedStatus(e);
+    if (e.kind === "delta" || status.state === "delta") {
+      delta += 1;
+      continue;
+    }
+    if (status.state === "distilled") distilled += 1;
+    else if (status.state === "fault") fault += 1;
+    else self += 1;
+    if (e.text && looksLikeRunNarration(e.text)) narration += 1;
+  }
+  const lines = [
+    "## Learn quality",
+    "",
+    `- Teacher pinned: ${d.teacherModel ? d.teacherModel : "no \u2014 raw runs self-learn into the head"}`,
+    `- Recent mix (of ${recent.length}): distilled ${distilled} \xB7 self-learned ${self} \xB7 teacher-fault ${fault} \xB7 weight-delta ${delta}`,
+    `- Narration-like self-learns (heuristic): ${narration} of ${recent.length}`
+  ];
+  if (!d.teacherModel && self > 0) {
+    lines.push("- Signal: teacher is unset while self-learned run text is landing \u2014 pin a frontier teacher before expecting coherence/coding gates to recover.");
+  }
+  if (narration > 0) {
+    lines.push(`- Signal: ${narration} recent memor(y/ies) look like agent mid-turn narration ("let me\u2026", tool-call play-by-play), not clean task\u2192answer exemplars.`);
+  }
+  if (d.eval && d.eval.delta < 0 && self + narration > distilled) {
+    lines.push("- Signal: held-out loss REGRESSED while learning is mostly raw/self \u2014 stop absorbing run chatter or pin a teacher before more merges.");
+  }
+  lines.push("");
+  return lines;
+}
+function pathToServeSection(d, probe) {
+  const ready = probe ? probe.ready ? "PASS" : "FAIL" : "not run this session";
+  const coding = d.codingGate ? d.codingGate.qualified ? "PASS" : `FAIL (${d.codingGate.reason})` : "unknown (server omitted codingGate)";
+  const lines = [
+    "## Path to serve (local LLM)",
+    "",
+    `- [ ] Coherence / quarantine cleared: ${d.quarantinedAt ? "BLOCKED (quarantined)" : "ok"}`,
+    `- [ ] Readiness probe: ${ready}`,
+    `- [ ] Teacher pinned for clean exemplars: ${d.teacherModel ? `ok (${d.teacherModel})` : "MISSING"}`,
+    `- [ ] Coding gate (\u226590% frontier): ${coding}`,
+    `- [ ] Inference switch: ${d.inferenceEnabled ? "ON" : "off"}`,
+    ""
+  ];
+  return lines;
+}
+function buildEvermindDiagnostics(input) {
+  const { data, projectName, host, targets, probe, analysis, error, now } = input;
+  const lines = [
+    `# Evermind diagnostics${projectName ? ` \u2014 ${projectName}` : ""}`,
+    "",
+    `- Generated: ${new Date(now).toISOString()}`,
+    `- Surface: ${SURFACE[host]}`,
+    ""
+  ];
+  if (error) {
+    lines.push("## Last error", "", error, "");
+  }
+  if (!data) {
+    lines.push("## Model state", "", "The console could not load this project\u2019s Evermind \u2014 no head state is available.", "");
+    return lines.join("\n");
+  }
+  lines.push(...headSection(data), "");
+  const next = evermindNextAction({
+    seeded: data.seeded,
+    inferenceEnabled: data.inferenceEnabled,
+    mode: data.mode,
+    pending: data.pending,
+    teacherModel: data.teacherModel,
+    quarantinedAt: data.quarantinedAt,
+    recent: data.recent,
+    eval: data.eval,
+    probe
+  });
+  lines.push("## Recommended next action", "", `- ${next.title}`, `- Why: ${next.detail}`, `- Go to: ${next.destination}`, "");
+  lines.push(...pathToServeSection(data, probe));
+  lines.push(...codingGateSection(data));
+  lines.push(...learnQualitySection(data));
+  if (targets && targets.length > 0) lines.push(...targetsSection(targets));
+  if (probe) lines.push(...probeSection(probe));
+  else lines.push("## Test bench", "", "_Not run in this session \u2014 run readiness (Test \u2192 Readiness check) before exporting so the report includes verbatim model output._", "");
+  if (analysis) lines.push(...analysisSection(analysis));
+  lines.push(...recentSection(data));
+  return lines.join("\n");
+}
+
+// src/evermind/EvermindConsole.tsx
+import { Fragment as Fragment24, jsx as jsx72, jsxs as jsxs66 } from "react/jsx-runtime";
+var TEACH_POLL_INTERVAL_MS = 3e3;
+var TEACH_POLL_TIMEOUT_MS = 12e4;
+function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectName, showRecent = true, showHeaderRefresh = true, refreshSignal, onValidate, host = "web" }) {
+  const t = useMemo18(() => ({ ...DEFAULT_EVERMIND_LABELS, ...labels ?? {} }), [labels]);
+  const [data, setData] = useState36(null);
+  const [targets, setTargets] = useState36(null);
+  const [seedModels, setSeedModels] = useState36([]);
+  const [teacherOpts, setTeacherOpts] = useState36(null);
+  const [selectedSlug, setSelectedSlug] = useState36("");
+  const [teachPrompt, setTeachPrompt] = useState36("");
+  const [teachText, setTeachText] = useState36("");
+  const [busy, setBusy] = useState36(false);
+  const [validating, setValidating] = useState36(false);
+  const [validateResult, setValidateResult] = useState36(null);
+  const [notice, setNotice] = useState36(null);
+  const [noticeTone, setNoticeTone] = useState36("good");
+  const [error, setError] = useState36(null);
+  const [loaded, setLoaded] = useState36(false);
+  const [tab, setTab] = useState36("teach");
+  const [probeResult, setProbeResult] = useState36(null);
+  const [analysis, setAnalysis] = useState36(null);
+  const [loadFailed, setLoadFailed] = useState36(false);
+  const reload = useCallback25(async () => {
+    const targetsP = adapter.loadTargets?.().catch(() => null);
+    try {
+      const d = await adapter.loadData();
+      setData(d);
+      setLoadFailed(false);
+    } catch {
+      setData(null);
+      setLoadFailed(true);
+    } finally {
+      setLoaded(true);
+    }
+    if (targetsP) {
+      const tg = await targetsP;
+      if (tg) setTargets(tg);
+    }
+  }, [adapter]);
+  useEffect24(() => {
+    setLoaded(false);
+    void reload();
+  }, [reload]);
+  useEffect24(() => {
+    if (!canManage) return;
+    let cancelled = false;
+    void adapter.loadSeedModels().then((m) => {
+      if (!cancelled) {
+        setSeedModels(m);
+        setSelectedSlug((cur) => cur || (m[0]?.slug ?? ""));
+      }
+    }).catch(() => {
+    });
+    void adapter.loadTeacherOptions().then((o) => {
+      if (!cancelled) setTeacherOpts(o);
+    }).catch(() => {
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [adapter, canManage]);
+  useEffect24(() => {
+    if (!refreshMs) return;
+    const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+    const id = setInterval(() => {
+      if (!busy && !hidden()) void reload();
+    }, refreshMs);
+    const onVisibility = () => {
+      if (!busy && !hidden()) void reload();
+    };
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(id);
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [refreshMs, busy, reload]);
+  const lastRefreshSignal = useRef24(refreshSignal);
+  useEffect24(() => {
+    if (refreshSignal == null || refreshSignal === lastRefreshSignal.current) return;
+    lastRefreshSignal.current = refreshSignal;
+    void reload();
+  }, [refreshSignal, reload]);
+  const runValidate = useCallback25(async (prompt) => {
+    const task = prompt.trim();
+    if (task.length < 3) return;
+    setValidating(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await adapter.validate(task);
+      setValidateResult(result);
+      onValidate?.(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.errorGeneric);
+    } finally {
+      setValidating(false);
+    }
+  }, [adapter, onValidate, t.errorGeneric]);
+  const clearValidate = useCallback25(() => {
+    setValidateResult(null);
+    onValidate?.(null);
+  }, [onValidate]);
+  const pollTimer = useRef24(null);
+  const mounted = useRef24(true);
+  useEffect24(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (pollTimer.current) clearTimeout(pollTimer.current);
+    };
+  }, []);
+  const describeTeachOutcome = useCallback25((status) => {
+    if (status.state === "dropped") return { text: t.taughtDropped, tone: "warn" };
+    if (status.state !== "merged") return { text: t.taughtStillPending, tone: "warn" };
+    const verdict = evermindLearnedStatus({
+      kind: status.kind ?? "text",
+      ...status.distilled !== void 0 ? { distilled: status.distilled } : {},
+      ...status.teacherModel ? { teacherModel: status.teacherModel } : {},
+      ...status.skipReason ? { skipReason: status.skipReason } : {},
+      ...status.skipDetail ? { skipDetail: status.skipDetail } : {},
+      ...status.attemptedTeacherModel ? { attemptedTeacherModel: status.attemptedTeacherModel } : {}
+    });
+    const version = status.version ?? 0;
+    if (verdict.state === "distilled") return { text: t.taughtDistilled(verdict.teacherModel ?? "", version), tone: "good" };
+    if (verdict.state === "fault") return { text: t.taughtTeacherFault(verdict.teacherModel ?? "", verdict.reason), tone: "warn" };
+    return { text: t.taughtSelf(version), tone: "good" };
+  }, [t]);
+  const trackTeach = useCallback25((contributionId) => {
+    const readStatus = adapter.teachStatus;
+    if (!readStatus || !Number.isInteger(contributionId) || contributionId <= 0) return;
+    if (pollTimer.current) clearTimeout(pollTimer.current);
+    const deadline = Date.now() + TEACH_POLL_TIMEOUT_MS;
+    const tick = async () => {
+      let status = null;
+      try {
+        status = await readStatus(contributionId);
+      } catch {
+        status = null;
+      }
+      if (!mounted.current) return;
+      if (!status || status.state === "unknown") return;
+      if (status.state === "merged" || status.state === "dropped") {
+        const outcome = describeTeachOutcome(status);
+        setNotice(outcome.text);
+        setNoticeTone(outcome.tone);
+        if (status.state === "merged") void reload();
+        return;
+      }
+      if (Date.now() >= deadline) {
+        setNotice(t.taughtStillPending);
+        setNoticeTone("warn");
+        return;
+      }
+      pollTimer.current = setTimeout(() => {
+        void tick();
+      }, TEACH_POLL_INTERVAL_MS);
+    };
+    pollTimer.current = setTimeout(() => {
+      void tick();
+    }, TEACH_POLL_INTERVAL_MS);
+  }, [adapter, describeTeachOutcome, reload, t.taughtStillPending]);
+  const run = useCallback25(async (op, successNotice) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    setNoticeTone("good");
+    try {
+      await op();
+      await reload();
+      if (successNotice) setNotice(successNotice);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t.errorGeneric);
+    } finally {
+      setBusy(false);
+    }
+  }, [reload, t.errorGeneric]);
+  const panelId = useId3();
+  const buildReport = useCallback25(() => buildEvermindDiagnostics({
+    data,
+    projectName,
+    host,
+    targets,
+    probe: probeResult,
+    analysis,
+    error,
+    now: Date.now()
+  }), [data, projectName, host, targets, probeResult, analysis, error]);
+  const diagnostics = useDiagnosticsCopy({
+    buildReport,
+    onCopy: adapter.copyText,
+    onManualFallback: () => setTab("maintain")
+  });
+  if (!loaded) return /* @__PURE__ */ jsx72(Section, { "aria-busy": true, children: /* @__PURE__ */ jsx72("p", { style: { margin: 0, color: C.text2, fontSize: "0.82rem" }, children: t.loading }) });
+  const seeded = !!data?.seeded;
+  const frozen = data?.mode === "offline-frozen";
+  const inherited = !!data?.inherited;
+  const quarantined = !!data?.quarantinedAt;
+  const quarantineReason = data?.quarantineReason?.trim() || "";
+  const nextAction = data ? evermindNextAction({
+    seeded: data.seeded,
+    inferenceEnabled: data.inferenceEnabled,
+    mode: data.mode,
+    pending: data.pending,
+    teacherModel: data.teacherModel,
+    quarantinedAt: data.quarantinedAt,
+    recent: data.recent,
+    eval: data.eval,
+    probe: probeResult
+  }) : null;
+  const scopeName = projectName?.trim();
+  const Header = /* @__PURE__ */ jsxs66("header", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+    /* @__PURE__ */ jsx72("span", { "aria-hidden": true, style: { fontSize: "1.05rem" }, children: "\u{1F9E0}" }),
+    /* @__PURE__ */ jsx72("h3", { style: { margin: 0, fontSize: "0.95rem", fontWeight: 700, color: C.text }, children: t.title }),
+    scopeName && /* @__PURE__ */ jsxs66("span", { style: { fontSize: "0.8rem", color: C.text2 }, title: scopeName, children: [
+      "\xB7 ",
+      scopeName
+    ] }),
+    !loadFailed && /* @__PURE__ */ jsx72("span", { style: pill(seeded), children: seeded ? t.statusSeeded(data?.version ?? 0) : t.statusUnseeded }),
+    !loadFailed && seeded && /* @__PURE__ */ jsx72(RegressionChip, { t, evalPoint: data?.eval ?? null }),
+    !loadFailed && quarantined && /* @__PURE__ */ jsxs66("span", { style: quarantinePill, title: t.quarantinedHint(quarantineReason), children: [
+      "\u26A0 ",
+      t.quarantinedBadge
+    ] }),
+    diagnostics.copied && /* @__PURE__ */ jsx72("span", { role: "status", style: { fontSize: "0.72rem", color: C.accent }, children: t.diagnosticsCopied }),
+    /* @__PURE__ */ jsxs66("span", { style: { marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6 }, children: [
+      /* @__PURE__ */ jsxs66(
+        "button",
+        {
+          type: "button",
+          onClick: () => void diagnostics.copy(),
+          style: { ...ghostBtn, marginLeft: 0, fontSize: "0.72rem", display: "inline-flex", alignItems: "center", gap: 4 },
+          title: t.diagnosticsCta,
+          "aria-label": t.diagnosticsCta,
+          children: [
+            /* @__PURE__ */ jsx72("span", { "aria-hidden": true, children: diagnostics.copied ? "\u2713" : "\u29C9" }),
+            t.diagnosticsTitle
+          ]
+        }
+      ),
+      showHeaderRefresh && /* @__PURE__ */ jsx72("button", { type: "button", onClick: () => void reload(), disabled: busy, style: { ...ghostBtn, marginLeft: 0 }, title: t.refresh, "aria-label": t.refresh, children: "\u21BB" })
+    ] })
+  ] });
+  if (loadFailed) {
+    return /* @__PURE__ */ jsxs66(Section, { "aria-label": t.title, children: [
+      Header,
+      /* @__PURE__ */ jsx72("p", { style: { margin: 0, fontSize: "0.8rem", lineHeight: 1.5, color: C.danger }, role: "alert", children: t.errorGeneric }),
+      /* @__PURE__ */ jsx72("button", { type: "button", onClick: () => void reload(), disabled: busy, style: primaryBtn(busy), children: t.refresh })
+    ] });
+  }
+  const tabs = [];
+  if (data && seeded && !inherited) {
+    const head = data;
+    tabs.push({
+      id: "teach",
+      label: t.tabTeach,
+      // The queue depth belongs here: "3 waiting" is a prompt to press Learn now, and
+      // it is the one number that changes while you are on another tab.
+      ...head.pending > 0 ? { badge: String(head.pending), badgeTone: "info" } : {},
+      content: /* @__PURE__ */ jsxs66(Fragment24, { children: [
+        /* @__PURE__ */ jsx72(
+          TeacherPicker,
+          {
+            t,
+            canManage,
+            busy,
+            opts: teacherOpts,
+            value: head.teacherModel ?? "",
+            onChange: (m) => run(() => adapter.setTeacher(m || null))
+          }
+        ),
+        /* @__PURE__ */ jsx72(
+          TeachBox,
+          {
+            t,
+            busy,
+            validating,
+            teacherModel: head.teacherModel ?? "",
+            prompt: teachPrompt,
+            text: teachText,
+            onPrompt: setTeachPrompt,
+            onText: setTeachText,
+            onTeach: () => run(
+              async () => {
+                const task = teachPrompt.trim();
+                const body = teachText.trim();
+                const result = head.teacherModel && body.length < 20 && task.length >= 20 ? await adapter.teach(task, task) : await adapter.teach(body, task || void 0);
+                setTeachText("");
+                setTeachPrompt("");
+                if (result?.contributionId) trackTeach(result.contributionId);
+              },
+              t.taught
+            ),
+            onValidate: () => runValidate(head.teacherModel ? teachPrompt : teachPrompt.trim() || teachText)
+          }
+        ),
+        validateResult && /* @__PURE__ */ jsx72(ValidateResults, { t, result: validateResult, onClear: clearValidate }),
+        canManage && /* @__PURE__ */ jsxs66("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsx72(
+            "button",
+            {
+              type: "button",
+              disabled: busy || frozen,
+              onClick: () => run(async () => {
+                const r = await adapter.flush();
+                setNotice(r.merged > 0 ? t.flushedN(r.merged, r.version) : t.flushedNone);
+              }, void 0),
+              style: primaryBtn(busy || frozen),
+              children: busy ? t.flushing : t.flushCta
+            }
+          ),
+          head.pending > 0 && /* @__PURE__ */ jsxs66("span", { style: { fontSize: "0.74rem", color: C.text2 }, children: [
+            t.pendingLabel,
+            ": ",
+            head.pending
+          ] })
+        ] }),
+        canManage && adapter.importMemory && /* @__PURE__ */ jsx72(
+          ImportBox,
+          {
+            t,
+            busy,
+            frozen,
+            onImport: () => run(async () => {
+              const report = await adapter.importMemory();
+              if (!report) return;
+              setNotice(
+                report.absorbed > 0 ? t.importDone(report.absorbed, report.version, report.compacted, (report.bytesSaved / 1024).toFixed(1)) : t.importNothing
+              );
+            })
+          }
+        )
+      ] })
+    });
+    if (adapter.probe) {
+      const refused = probeResult ? !probeResult.ready : false;
+      tabs.push({
+        id: "test",
+        label: t.tabTest,
+        // A failed readiness check follows you to the other tabs. A refusal you can only
+        // see while standing on the tab that found it is a refusal you forget.
+        ...refused ? { badge: "!", badgeTone: "bad" } : {},
+        content: /* @__PURE__ */ jsx72(
+          EvermindTestBench,
+          {
+            t,
+            disabled: !canManage || busy,
+            onProbe: (p) => adapter.probe(p),
+            result: probeResult,
+            onResult: setProbeResult
+          }
+        )
+      });
+    }
+    if (canManage && adapter.analyze) {
+      const issues = analysis?.findings.length ?? 0;
+      tabs.push({
+        id: "check",
+        label: t.tabCheck,
+        ...issues > 0 ? { badge: String(issues), badgeTone: "bad" } : {},
+        content: /* @__PURE__ */ jsx72(
+          EvermindAnalyzer,
+          {
+            t,
+            disabled: busy,
+            onAnalyze: () => adapter.analyze(),
+            ...adapter.applyFindings ? { onApply: (f) => adapter.applyFindings(f) } : {},
+            onRepaired: () => void reload(),
+            analysis,
+            onAnalysis: setAnalysis
+          }
+        )
+      });
+    }
+    tabs.push({
+      id: "maintain",
+      label: t.tabMaintain,
+      content: /* @__PURE__ */ jsxs66(Fragment24, { children: [
+        canManage && /* @__PURE__ */ jsx72(
+          EvermindMaintenance,
+          {
+            t,
+            disabled: busy,
+            seedModels,
+            ...adapter.reseed ? {
+              onReseed: (slug) => run(async () => {
+                const r = await adapter.reseed(slug);
+                setNotice(t.reseedDone(r.version));
+              })
+            } : {},
+            ...adapter.reindex ? {
+              onReindex: () => run(async () => {
+                const r = await adapter.reindex();
+                setNotice(t.reindexDone(r.reindexed));
+              })
+            } : {},
+            ...adapter.cleanup ? {
+              onCleanup: () => run(async () => {
+                const r = await adapter.cleanup();
+                setNotice(t.cleanupDone(r.discarded, r.cachedAnswers));
+              })
+            } : {}
+          }
+        ),
+        /* @__PURE__ */ jsx72(EvermindDiagnostics, { t, disabled: busy, copy: diagnostics })
+      ] })
+    });
+  }
+  return /* @__PURE__ */ jsxs66(Section, { "aria-label": t.title, children: [
+    Header,
+    /* @__PURE__ */ jsx72("p", { style: { margin: 0, fontSize: "0.8rem", lineHeight: 1.5, color: C.text2 }, children: t.description }),
+    !canManage && /* @__PURE__ */ jsx72("p", { style: { margin: 0, fontSize: "0.72rem", color: C.text2, fontStyle: "italic" }, children: t.managerOnlyHint }),
+    inherited && /* @__PURE__ */ jsx72(
+      "p",
+      {
+        style: { margin: 0, fontSize: "0.72rem", lineHeight: 1.5, color: C.text2, fontStyle: "italic" },
+        role: "note",
+        children: t.inheritedHint
+      }
+    ),
+    quarantined && /* @__PURE__ */ jsx72("p", { style: warnBox, role: "alert", children: t.quarantinedHint(quarantineReason) }),
+    !loadFailed && /* @__PURE__ */ jsx72(CodingGateNote, { gate: data?.codingGate, t }),
+    nextAction && /* @__PURE__ */ jsx72(NextActionCard, { action: nextAction, canAct: canManage && !busy && !inherited, onAction: () => {
+      if (nextAction.id === "test") setTab("test");
+      else if (nextAction.id === "teacher" || nextAction.id === "merge" || nextAction.id === "learn") setTab("teach");
+      else if (nextAction.id === "check") setTab("check");
+      else if (nextAction.id === "enable") void run(() => adapter.setInference(true));
+    } }),
+    targets && /* @__PURE__ */ jsx72(TargetsList, { t, targets }),
+    inherited ? (
+      // INHERITED — read-only. This build has no `project_evermind` row of its own;
+      // it is displaying its container project's. Every write endpoint keeps exact-id
+      // semantics, so a seed/toggle/teach issued here would post to a row that does
+      // not exist: zero rows updated, HTTP OK, nothing changes, and the panel keeps
+      // rendering the container's unchanged stats. Rendering the stats WITHOUT the
+      // controls is the honest surface — the model is genuinely shared and genuinely
+      // shown; it is just not managed from here.
+      /* @__PURE__ */ jsx72(StatRow, { t, data })
+    ) : !seeded ? /* @__PURE__ */ jsx72(
+      SeedControls,
+      {
+        t,
+        canManage,
+        busy,
+        models: seedModels,
+        selectedSlug,
+        onSelect: setSelectedSlug,
+        onSeed: () => selectedSlug && run(() => adapter.seedFromModel(selectedSlug))
+      }
+    ) : /* @__PURE__ */ jsxs66(Fragment24, { children: [
+      /* @__PURE__ */ jsx72(StatRow, { t, data }),
+      /* @__PURE__ */ jsx72(
+        ToggleRow,
+        {
+          label: t.inferenceLabel,
+          hint: t.inferenceHint,
+          on: !!data?.inferenceEnabled,
+          onText: t.on,
+          offText: t.off,
+          disabled: !canManage || busy,
+          onToggle: () => run(() => adapter.setInference(!data?.inferenceEnabled))
+        }
+      ),
+      /* @__PURE__ */ jsx72(
+        ToggleRow,
+        {
+          label: t.learningLabel,
+          hint: t.learningHint,
+          on: !frozen,
+          onText: t.connected,
+          offText: t.frozen,
+          disabled: !canManage || busy,
+          onToggle: () => run(() => adapter.setMode(frozen ? "connected" : "offline-frozen"))
+        }
+      ),
+      /* @__PURE__ */ jsx72(
+        SurfaceTabs,
+        {
+          tabs,
+          activeId: tabs.some((x) => x.id === tab) ? tab : tabs[0]?.id ?? "teach",
+          onSelect: setTab,
+          label: t.tabsLabel,
+          idPrefix: `ev${panelId}`
+        }
+      ),
+      showRecent && /* @__PURE__ */ jsx72(RecentList, { t, entries: data?.recent ?? [] })
+    ] }),
+    notice && /* @__PURE__ */ jsx72("p", { style: { margin: 0, fontSize: "0.74rem", lineHeight: 1.5, color: noticeTone === "warn" ? C.warnText : C.accent }, role: "status", children: notice }),
+    error && /* @__PURE__ */ jsx72("p", { style: { margin: 0, fontSize: "0.76rem", color: C.danger }, role: "alert", children: error })
+  ] });
+}
+function NextActionCard({ action, canAct, onAction }) {
+  const color = action.tone === "danger" ? C.danger : action.tone === "attention" ? C.warnText : action.tone === "good" ? C.accent : C.text2;
+  const actionable = !["seed", "none"].includes(action.id);
+  return /* @__PURE__ */ jsxs66("section", { "aria-label": "Recommended next action", style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: "6px 12px", alignItems: "center", padding: "11px 12px", border: `1px solid ${color}`, borderRadius: 10, background: C.surface2 }, children: [
+    /* @__PURE__ */ jsx72("span", { style: { gridColumn: "1 / -1", color, fontSize: "0.62rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase" }, children: "Recommended next action" }),
+    /* @__PURE__ */ jsxs66("div", { style: { minWidth: 0 }, children: [
+      /* @__PURE__ */ jsx72("strong", { style: { display: "block", color: C.text, fontSize: "0.82rem" }, children: action.title }),
+      /* @__PURE__ */ jsx72("p", { style: { margin: "3px 0 0", color: C.text2, fontSize: "0.72rem", lineHeight: 1.45 }, children: action.detail }),
+      /* @__PURE__ */ jsxs66("small", { style: { display: "block", marginTop: 5, color, fontSize: "0.66rem", fontWeight: 700 }, children: [
+        "Go to: ",
+        action.destination
+      ] })
+    ] }),
+    actionable && /* @__PURE__ */ jsx72("button", { type: "button", disabled: !canAct, onClick: onAction, style: { border: `1px solid ${color}`, borderRadius: 8, padding: "7px 10px", background: "transparent", color, fontSize: "0.7rem", fontWeight: 800, cursor: canAct ? "pointer" : "not-allowed", opacity: canAct ? 1 : 0.55 }, children: action.cta })
+  ] });
+}
+function RegressionChip({ t, evalPoint }) {
+  if (!evalPoint || !(evalPoint.baseLoss > 0)) return null;
+  const frac = evalPoint.delta / evalPoint.baseLoss;
+  const pct = Math.abs(frac) * 100;
+  const tone = pct < 0.5 ? "flat" : frac > 0 ? "up" : "down";
+  const arrow = tone === "up" ? "\u25B2" : tone === "down" ? "\u25BC" : "\u2248";
+  const color = tone === "up" ? "#22c55e" : tone === "down" ? "#f87171" : C.text2;
+  const label = tone === "flat" ? t.evalFlat : t.evalDelta(pct.toFixed(1));
+  const title = t.evalTooltip(evalPoint.version, evalPoint.baseLoss.toFixed(3), evalPoint.newLoss.toFixed(3), evalPoint.evalSize);
+  return /* @__PURE__ */ jsxs66(
+    "span",
+    {
+      title,
+      "aria-label": title,
+      style: {
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 3,
+        fontSize: 11,
+        fontWeight: 700,
+        color,
+        border: `1px solid ${color}`,
+        borderRadius: 999,
+        padding: "2px 8px"
+      },
+      children: [
+        /* @__PURE__ */ jsx72("span", { "aria-hidden": true, children: arrow }),
+        label
+      ]
+    }
+  );
+}
+function Section({ children, ...rest }) {
+  return /* @__PURE__ */ jsx72(
+    "section",
+    {
+      ...rest,
+      style: {
+        border: `1px solid ${C.border}`,
+        borderRadius: 10,
+        background: C.surface,
+        padding: 14,
+        display: "flex",
+        flexDirection: "column",
+        gap: 10
+      },
+      children
+    }
+  );
+}
+function SeedControls({
+  t,
+  canManage,
+  busy,
+  models,
+  selectedSlug,
+  onSelect,
+  onSeed
+}) {
+  if (!canManage) return /* @__PURE__ */ jsx72("p", { style: italic, children: t.notSetUp });
+  if (models.length === 0) return /* @__PURE__ */ jsx72("p", { style: italic, children: t.noModels });
+  return /* @__PURE__ */ jsxs66("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: [
+    /* @__PURE__ */ jsx72("label", { style: fieldLabel, children: t.pickModelLabel }),
+    /* @__PURE__ */ jsxs66("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }, children: [
+      /* @__PURE__ */ jsx72("select", { value: selectedSlug, onChange: (e) => onSelect(e.target.value), disabled: busy, style: { ...select, flex: "1 1 200px" }, children: models.map((m) => /* @__PURE__ */ jsx72("option", { value: m.slug, style: optionStyle, children: m.name }, m.slug)) }),
+      /* @__PURE__ */ jsx72("button", { type: "button", onClick: onSeed, disabled: busy || !selectedSlug, style: primaryBtn(busy || !selectedSlug), children: busy ? t.working : t.enableCta })
+    ] })
+  ] });
+}
+function StatRow({ t, data }) {
+  const last = data.lastLearnedAt ? t.formatWhen(new Date(data.lastLearnedAt).getTime()) : t.neverLearned;
+  const stats = [
+    { label: t.versionLabel, value: `v${data.version}` },
+    { label: t.contributionsLabel, value: String(data.contributions) },
+    { label: t.pendingLabel, value: String(data.pending) },
+    { label: t.lastLearnedLabel, value: last }
+  ];
+  return /* @__PURE__ */ jsx72("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(88px, 1fr))", gap: 8 }, children: stats.map((s) => /* @__PURE__ */ jsxs66("div", { style: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px" }, children: [
+    /* @__PURE__ */ jsx72("div", { style: { fontSize: "0.66rem", textTransform: "uppercase", letterSpacing: "0.04em", color: C.text2 }, children: s.label }),
+    /* @__PURE__ */ jsx72("div", { style: { fontSize: "0.9rem", fontWeight: 700, color: C.text, marginTop: 2, wordBreak: "break-word" }, children: s.value })
+  ] }, s.label)) });
+}
+function ToggleRow({
+  label,
+  hint,
+  on,
+  disabled,
+  onToggle,
+  onText,
+  offText
+}) {
+  return /* @__PURE__ */ jsxs66("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }, children: [
+    /* @__PURE__ */ jsxs66("div", { style: { flex: "1 1 200px", minWidth: 0 }, children: [
+      /* @__PURE__ */ jsx72("div", { style: fieldTitle, children: label }),
+      /* @__PURE__ */ jsx72("div", { style: fieldHint, children: hint })
+    ] }),
+    /* @__PURE__ */ jsx72(
+      "button",
+      {
+        type: "button",
+        onClick: onToggle,
+        disabled,
+        "aria-pressed": on,
+        style: {
+          padding: "6px 14px",
+          fontSize: "0.78rem",
+          fontWeight: 700,
+          borderRadius: 999,
+          border: `1px solid ${on ? C.accent : C.border}`,
+          background: on ? C.accent : C.surface2,
+          color: on ? "#fff" : C.text2,
+          cursor: disabled ? "not-allowed" : "pointer",
+          whiteSpace: "nowrap",
+          opacity: disabled ? 0.7 : 1
+        },
+        children: on ? onText : offText
+      }
+    )
+  ] });
+}
+function TeacherPicker({
+  t,
+  canManage,
+  busy,
+  opts,
+  value,
+  onChange
+}) {
+  const models = opts?.models ?? [];
+  const options = value && !models.includes(value) ? [value, ...models] : models;
+  return /* @__PURE__ */ jsxs66("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
+    /* @__PURE__ */ jsxs66("div", { children: [
+      /* @__PURE__ */ jsx72("div", { style: fieldTitle, children: t.teacherLabel }),
+      /* @__PURE__ */ jsx72("div", { style: fieldHint, children: t.teacherHint })
+    ] }),
+    !canManage ? /* @__PURE__ */ jsx72("div", { style: { ...select, color: C.text2 }, children: value || t.teacherNone }) : opts && !opts.isPaid ? /* @__PURE__ */ jsx72("p", { style: italic, children: t.teacherPaidOnly }) : /* @__PURE__ */ jsxs66("select", { value, onChange: (e) => onChange(e.target.value), disabled: busy, "aria-label": t.teacherLabel, style: { ...select, maxWidth: 340 }, children: [
+      /* @__PURE__ */ jsx72("option", { value: "", style: optionStyle, children: t.teacherNone }),
+      options.map((m) => /* @__PURE__ */ jsx72("option", { value: m, style: optionStyle, children: m }, m))
+    ] }),
+    value && /* @__PURE__ */ jsx72("div", { style: { fontSize: "0.72rem", lineHeight: 1.4, color: C.accent, background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 6, padding: "6px 8px" }, children: t.teacherActiveHint(value) })
+  ] });
+}
+function TeachBox({
+  t,
+  busy,
+  validating,
+  prompt,
+  text,
+  onPrompt,
+  onText,
+  onTeach,
+  onValidate,
+  teacherModel
+}) {
+  const teaching = !!teacherModel;
+  const canTeach = teaching ? prompt.trim().length >= 20 : text.trim().length >= 20;
+  const canValidate = (teaching ? prompt : prompt.trim() || text).trim().length >= 3;
+  return /* @__PURE__ */ jsxs66("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx72("div", { style: fieldTitle, children: teaching ? t.teachTeacherTitle : t.teachTitle }),
+    /* @__PURE__ */ jsx72("div", { style: fieldHint, children: teaching ? t.teachTeacherHint(teacherModel) : t.teachHint }),
+    teaching ? /* @__PURE__ */ jsx72("textarea", { value: prompt, onChange: (e) => onPrompt(e.target.value), disabled: busy, placeholder: t.teachTaskPlaceholder, rows: 3, style: { ...select, width: "100%", resize: "vertical", fontFamily: "inherit" } }) : /* @__PURE__ */ jsxs66(Fragment24, { children: [
+      /* @__PURE__ */ jsx72("input", { value: prompt, onChange: (e) => onPrompt(e.target.value), disabled: busy, placeholder: t.teachPromptPlaceholder, style: { ...select, width: "100%" } }),
+      /* @__PURE__ */ jsx72("textarea", { value: text, onChange: (e) => onText(e.target.value), disabled: busy, placeholder: t.teachTextPlaceholder, rows: 3, style: { ...select, width: "100%", resize: "vertical", fontFamily: "inherit" } })
+    ] }),
+    /* @__PURE__ */ jsxs66("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx72("button", { type: "button", onClick: onTeach, disabled: busy || !canTeach, style: primaryBtn(busy || !canTeach), children: busy ? t.teaching : teaching ? t.teachTeacherCta : t.teachCta }),
+      /* @__PURE__ */ jsx72("button", { type: "button", onClick: onValidate, disabled: busy || validating || !canValidate, style: secondaryBtn(busy || validating || !canValidate), title: t.validateHint, children: validating ? t.validating : t.validateCta })
+    ] })
+  ] });
+}
+function ImportBox({ t, busy, frozen, onImport }) {
+  const disabled = busy || frozen;
+  return /* @__PURE__ */ jsxs66("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx72("div", { style: fieldTitle, children: t.importTitle }),
+    /* @__PURE__ */ jsx72("div", { style: fieldHint, children: t.importHint }),
+    /* @__PURE__ */ jsx72("button", { type: "button", onClick: onImport, disabled, style: { ...secondaryBtn(disabled), alignSelf: "flex-start" }, children: busy ? t.importing : t.importCta })
+  ] });
+}
+function ValidateResults({ t, result, onClear }) {
+  return /* @__PURE__ */ jsxs66("div", { style: { display: "flex", flexDirection: "column", gap: 6, background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 12px" }, children: [
+    /* @__PURE__ */ jsxs66("div", { style: { display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx72("span", { style: { ...fieldTitle, flex: 1, minWidth: 0 }, children: t.validateResultTitle(result.prompt) }),
+      /* @__PURE__ */ jsx72("span", { style: { fontSize: "0.64rem", fontWeight: 600, color: C.text2, border: `1px solid ${C.border}`, borderRadius: 999, padding: "1px 8px" }, children: t.validateMethod(result.method) }),
+      /* @__PURE__ */ jsx72("button", { type: "button", onClick: onClear, style: { ...ghostBtn, marginLeft: 0 }, children: t.validateClear })
+    ] }),
+    result.matches.length === 0 ? /* @__PURE__ */ jsx72("p", { style: italic, children: t.validateEmpty }) : /* @__PURE__ */ jsx72("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: result.matches.map((m) => {
+      const primary = m.id === result.primaryId;
+      const pct = Math.round(m.score * 100);
+      return /* @__PURE__ */ jsxs66("li", { style: { display: "flex", flexDirection: "column", gap: 4, border: `1px solid ${primary ? C.accent : C.border}`, borderRadius: 6, padding: "6px 8px", background: C.surface }, children: [
+        /* @__PURE__ */ jsxs66("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
+          primary && /* @__PURE__ */ jsx72("span", { style: tag(false), children: t.validatePrimaryBadge }),
+          /* @__PURE__ */ jsx72("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.versionTag(m.version) }),
+          /* @__PURE__ */ jsx72("span", { style: { marginLeft: "auto", fontSize: "0.68rem", fontWeight: 700, color: C.accent }, children: t.validateScore(pct) })
+        ] }),
+        /* @__PURE__ */ jsx72("div", { style: { height: 4, borderRadius: 999, background: C.border, overflow: "hidden" }, children: /* @__PURE__ */ jsx72("div", { style: { width: `${pct}%`, height: "100%", background: C.accent } }) }),
+        m.prompt && /* @__PURE__ */ jsx72("div", { style: { fontSize: "0.74rem", fontWeight: 600, color: C.text, wordBreak: "break-word" }, children: m.prompt }),
+        m.text && /* @__PURE__ */ jsx72("div", { style: { fontSize: "0.72rem", color: C.text2, lineHeight: 1.4, wordBreak: "break-word", whiteSpace: "pre-wrap", maxHeight: 54, overflow: "hidden" }, children: m.text })
+      ] }, m.id);
+    }) })
+  ] });
+}
+function TargetsList({ t, targets }) {
+  return /* @__PURE__ */ jsxs66("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx72("div", { style: fieldTitle, children: t.targetsTitle }),
+    /* @__PURE__ */ jsx72("div", { style: fieldHint, children: t.targetsHint }),
+    targets.length === 0 ? /* @__PURE__ */ jsx72("p", { style: italic, children: t.targetsEmpty }) : /* @__PURE__ */ jsx72("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: targets.map((tg, i) => /* @__PURE__ */ jsxs66(
+      "li",
+      {
+        style: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" },
+        children: [
+          /* @__PURE__ */ jsx72("span", { style: tag(false), children: i === 0 ? t.targetSelfBadge : t.targetBuildBadge }),
+          /* @__PURE__ */ jsx72("span", { style: { fontSize: "0.78rem", fontWeight: 600, color: C.text, wordBreak: "break-word", minWidth: 0 }, children: tg.name }),
+          /* @__PURE__ */ jsx72("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.targetProjectId(tg.projectId) }),
+          /* @__PURE__ */ jsxs66("span", { style: { marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
+            /* @__PURE__ */ jsx72("span", { style: targetChip, children: tg.seeded ? t.targetSeeded(tg.version) : t.targetUnseeded }),
+            /* @__PURE__ */ jsx72("span", { style: targetChip, children: tg.mode === "connected" ? t.targetConnected : t.targetFrozen }),
+            tg.inferenceEnabled && /* @__PURE__ */ jsx72("span", { style: { ...targetChip, color: C.accent, borderColor: C.accent }, children: t.targetInferenceOn })
+          ] })
+        ]
+      },
+      tg.projectId
+    )) })
+  ] });
+}
+function RecentList({ t, entries }) {
+  return /* @__PURE__ */ jsxs66("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx72("div", { style: fieldTitle, children: t.inspectTitle }),
+    entries.length === 0 ? /* @__PURE__ */ jsx72("p", { style: italic, children: t.inspectEmpty }) : /* @__PURE__ */ jsx72("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: entries.map((e) => /* @__PURE__ */ jsx72(RecentRow, { t, entry: e }, e.id)) })
+  ] });
+}
+function RecentRow({ t, entry }) {
+  const [open, setOpen] = useState36(false);
+  const status = evermindLearnedStatus(entry);
+  const faulted = status.state === "fault";
+  const body = entry.kind === "delta" ? t.deltaEntry : faulted ? "" : entry.text ?? "";
+  const hasDetail = entry.kind !== "delta" && (!!entry.prompt || !!entry.text || faulted);
+  return /* @__PURE__ */ jsxs66("li", { style: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 3 }, children: [
+    /* @__PURE__ */ jsxs66("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx72("span", { style: tag(entry.kind === "delta"), children: entry.kind === "delta" ? t.kindDelta : t.kindText }),
+      /* @__PURE__ */ jsx72("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.versionTag(entry.version) }),
+      /* @__PURE__ */ jsx72("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.weightTag(entry.weight) }),
+      faulted && /* @__PURE__ */ jsx72("span", { style: faultTag, children: t.notDistilled }),
+      status.state === "distilled" && status.teacherModel && /* @__PURE__ */ jsx72("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.distilledBy(status.teacherModel) }),
+      /* @__PURE__ */ jsx72("span", { style: { marginLeft: "auto", fontSize: "0.68rem", color: C.text2 }, children: t.formatWhen(entry.at) })
+    ] }),
+    entry.prompt && /* @__PURE__ */ jsx72("div", { style: { fontSize: "0.76rem", fontWeight: 600, color: C.text, wordBreak: "break-word" }, children: entry.prompt }),
+    open ? /* @__PURE__ */ jsx72("div", { style: { display: "flex", flexDirection: "column", gap: 6, marginTop: 2 }, children: faulted ? /* @__PURE__ */ jsx72("div", { style: { fontSize: "0.74rem", color: C.text2, lineHeight: 1.5 }, children: t.teacherFault(status.teacherModel ?? "", status.reason) }) : entry.text && /* @__PURE__ */ jsxs66("div", { children: [
+      /* @__PURE__ */ jsx72("div", { style: { fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.04em", color: C.text2 }, children: t.detailTextLabel }),
+      /* @__PURE__ */ jsx72("div", { style: { fontSize: "0.74rem", color: C.text, lineHeight: 1.5, wordBreak: "break-word", whiteSpace: "pre-wrap" }, children: entry.text })
+    ] }) }) : body && /* @__PURE__ */ jsx72("div", { style: { fontSize: "0.74rem", color: C.text2, lineHeight: 1.45, wordBreak: "break-word", whiteSpace: "pre-wrap", maxHeight: 72, overflow: "hidden" }, children: body }),
+    hasDetail && /* @__PURE__ */ jsx72("button", { type: "button", onClick: () => setOpen((v) => !v), style: { ...linkBtn, alignSelf: "flex-start" }, children: open ? t.hideDetail : t.viewDetail })
+  ] });
+}
+var faultTag = {
+  fontSize: "0.6rem",
+  fontWeight: 700,
+  textTransform: "uppercase",
+  letterSpacing: "0.04em",
+  padding: "1px 6px",
+  borderRadius: 5,
+  color: C.warnText,
+  background: C.warnBg,
+  border: `1px solid ${C.warnBorder}`
+};
+var quarantinePill = {
+  fontSize: 11,
+  fontWeight: 700,
+  padding: "2px 8px",
+  borderRadius: 999,
+  color: C.warnText,
+  background: C.warnBg,
+  border: `1px solid ${C.warnBorder}`,
+  whiteSpace: "nowrap"
+};
+var targetChip = {
+  fontSize: "0.64rem",
+  fontWeight: 600,
+  padding: "1px 7px",
+  borderRadius: 999,
+  border: `1px solid ${C.border}`,
+  background: C.surface,
+  color: C.text2,
+  whiteSpace: "nowrap"
+};
+
+// src/evermind/restAdapter.ts
+function publishedEvermindModels(rows) {
+  return (rows ?? []).filter((m) => typeof m.slug === "string" && !!m.baseModel?.startsWith("evermind/")).map((m) => ({ slug: m.slug, name: m.name?.trim() || m.slug }));
+}
+function resolveTeacherOptions(models, plan) {
+  const isPaid = models?.canUseFrontierModels === true || planIsPaid(plan);
+  return { models: models?.teacherModels ?? (isPaid ? models?.codingModels ?? [] : []), isPaid };
+}
+function planIsPaid(snapshot) {
+  const effective = snapshot?.plan?.effective;
+  return typeof effective === "string" && effective !== "free";
+}
+var json = (body) => JSON.stringify(body);
+function createEvermindRestAdapter(opts) {
+  const { request: req, projectId } = opts;
+  const base = `/api/projects/${projectId}/evermind`;
+  const post = (path, body, expectedErrors) => req(`${base}${path}`, {
+    method: "POST",
+    ...body === void 0 ? {} : { body: json(body) },
+    ...expectedErrors ? { expectedErrors } : {}
+  });
+  const patch = (path, body, expectedErrors) => req(`${base}${path}`, {
+    method: "PATCH",
+    body: json(body),
+    ...expectedErrors ? { expectedErrors } : {}
+  }).then(() => void 0);
+  const adapter = {
+    loadData: () => req(`${base}/contributions`),
+    loadSeedModels: async () => publishedEvermindModels((await req("/api/llm/models")).models),
+    loadTeacherOptions: async () => {
+      const [models, plan] = await Promise.all([
+        req("/llm/v1/models"),
+        req("/api/consumption").catch(() => null)
+      ]);
+      return resolveTeacherOptions(models, plan);
+    },
+    seedFromModel: (slug) => post(`/seed-from-model`, { slug }).then(() => void 0),
+    setInference: (enabled) => patch("/inference", { enabled }, [422]),
+    setMode: (mode) => patch("/mode", { mode }),
+    setTeacher: (model) => patch("/teacher", { model }),
+    // The POST only means "queued" — the teacher runs later in the coordinator's debounced
+    // merge — so hand the console the contribution id and let it poll the status door.
+    teach: (text, prompt) => post("/learn-text", { text, ...prompt ? { prompt } : {} }).then((r) => r.contributionId ? { contributionId: r.contributionId } : {}),
+    teachStatus: (contributionId) => req(`${base}/contribution/${contributionId}`),
+    flush: () => post("/flush").then((r) => ({ merged: r.merged ?? 0, version: r.version ?? 0 })),
+    validate: (prompt) => post("/validate", { prompt }),
+    loadTargets: () => req(`${base}/targets`).then((r) => r.targets ?? []),
+    probe: (prompt) => post("/probe", prompt ? { prompt } : {}, [409, 422]),
+    reseed: (slug) => post("/reseed", slug ? { slug } : {}).then((r) => ({ version: r.version ?? 0 })),
+    reindex: () => post("/reindex", void 0, [409, 503]).then((r) => ({ reindexed: r.reindexed ?? 0, skipped: r.skipped ?? 0, version: r.version ?? 0 })),
+    cleanup: () => post("/cleanup").then((r) => ({ discarded: r.discarded ?? 0, cachedAnswers: r.cachedAnswers ?? 0 })),
+    analyze: () => post("/analyze", {}, [402]),
+    applyFindings: (findings) => post("/analyze", { apply: true, findings }, [400, 402])
+  };
+  if (opts.copyText) adapter.copyText = opts.copyText;
+  const { pickMemory, compactMemory } = opts;
+  if (pickMemory && compactMemory) {
+    adapter.importMemory = async () => {
+      const picked = await pickMemory();
+      if (!picked || picked.entries.length === 0) return null;
+      const res = await post("/extract-memories", { entries: picked.entries });
+      const comp = await compactMemory({ files: groupAbsorbed(picked, res.absorbed), version: res.version });
+      return {
+        fileName: picked.fileName,
+        absorbed: res.absorbed.length,
+        skipped: res.skipped.length,
+        merged: res.merged,
+        version: res.version,
+        compacted: comp.compacted,
+        bytesSaved: comp.bytesSaved
+      };
+    };
+  }
+  return adapter;
+}
+function groupAbsorbed(picked, absorbed) {
+  const keep = new Set(absorbed);
+  const byPath = /* @__PURE__ */ new Map();
+  for (const e of picked.entries) {
+    if (!keep.has(e.key)) continue;
+    const p = e.path ?? picked.path;
+    byPath.set(p, [...byPath.get(p) ?? [], e.key]);
+  }
+  return [...byPath].map(([path, absorbedKeys]) => ({ path, absorbedKeys }));
+}
+async function loadEvermindBuilds(request2) {
+  const rows = await request2("/api/ide-projects");
+  return (rows ?? []).filter((r) => r.modality === "evermind" || r.modality === "llm");
+}
+function preferredEvermindBuild(builds, pick2 = {}) {
+  const { current, resolvedProjectId, activeProjectId } = pick2;
+  if (current != null && builds.some((b) => b.storageProjectId === current)) return current;
+  const resolved = resolvedProjectId ?? activeProjectId;
+  const preferred = builds.find((b) => b.storageProjectId === resolved) ?? builds.find((b) => activeProjectId != null && b.containerProjectId === activeProjectId) ?? builds[0];
+  return preferred?.storageProjectId ?? null;
+}
+
+// src/index.ts
+import { isManagerRole } from "@seanhogg/builderforce-brain-embedded";
+
+// src/evermind/labelBundle.ts
+var STATIC_KEYS = [
+  "title",
+  "description",
+  "loading",
+  "managerOnlyHint",
+  "statusUnseeded",
+  "pickModelLabel",
+  "noModels",
+  "notSetUp",
+  "enableCta",
+  "working",
+  "versionLabel",
+  "contributionsLabel",
+  "pendingLabel",
+  "lastLearnedLabel",
+  "neverLearned",
+  "inferenceLabel",
+  "inferenceHint",
+  "learningLabel",
+  "learningHint",
+  "on",
+  "off",
+  "connected",
+  "frozen",
+  "teacherLabel",
+  "teacherHint",
+  "teacherNone",
+  "teacherPaidOnly",
+  "teachTitle",
+  "teachHint",
+  "teachPromptPlaceholder",
+  "teachTextPlaceholder",
+  "teachCta",
+  "teaching",
+  "taught",
+  "taughtDropped",
+  "taughtStillPending",
+  "flushCta",
+  "flushing",
+  "flushedNone",
+  "inspectTitle",
+  "inspectEmpty",
+  "kindText",
+  "kindDelta",
+  "deltaEntry",
+  "refresh",
+  "errorGeneric",
+  "importTitle",
+  "importHint",
+  "importCta",
+  "importing",
+  "importNothing",
+  "quarantinedBadge",
+  "targetsTitle",
+  "targetsHint",
+  "targetsEmpty",
+  "targetSelfBadge",
+  "targetBuildBadge",
+  "targetUnseeded",
+  "targetInferenceOn",
+  "targetConnected",
+  "targetFrozen",
+  "testTitle",
+  "testHint",
+  "testPlaceholder",
+  "testRunCta",
+  "testReadinessCta",
+  "testRunning",
+  "testResultPrompt",
+  "testServable",
+  "testRefused",
+  "testEmptyOutput",
+  "testVerdictReady",
+  "testVerdictNotReady",
+  "maintenanceTitle",
+  "maintenanceHint",
+  "reseedLabel",
+  "reseedHint",
+  "reseedCta",
+  "reseedConfirm",
+  "reseedStarterOption",
+  "reindexLabel",
+  "reindexHint",
+  "reindexCta",
+  "cleanupLabel",
+  "cleanupHint",
+  "cleanupCta",
+  "cleanupConfirm",
+  "analyzeTitle",
+  "analyzeHint",
+  "analyzeCta",
+  "analyzing",
+  "analyzeCorrectionLabel",
+  "analyzeSelectAll",
+  "analyzeSelectNone",
+  "analyzeApplying",
+  "tabsLabel",
+  "tabTeach",
+  "tabTest",
+  "tabCheck",
+  "tabMaintain",
+  "diagnosticsTitle",
+  "diagnosticsHint",
+  "diagnosticsCta",
+  "diagnosticsCopied",
+  "diagnosticsShow",
+  "diagnosticsHide",
+  "diagnosticsManualHint"
+];
+function evermindLabelsFromBundle(bundle, prefix = "ev.") {
+  const s = (key) => bundle[`${prefix}${key}`];
+  const out = {};
+  for (const k of STATIC_KEYS) {
+    const v = s(k);
+    if (v != null) out[k] = v;
+  }
+  const seeded = s("statusSeeded");
+  if (seeded) out.statusSeeded = (version) => fill(seeded, { version });
+  const flushedN = s("flushedN");
+  if (flushedN) out.flushedN = (merged, version) => fill(flushedN, { merged, version });
+  const importDone = s("importDone");
+  if (importDone) out.importDone = (absorbed, version, compacted, savedKb) => fill(importDone, { absorbed, version, compacted, savedKb });
+  const quarantinedHint = s("quarantinedHint");
+  if (quarantinedHint) out.quarantinedHint = (reason) => fill(quarantinedHint, { reason });
+  const targetSeeded = s("targetSeeded");
+  if (targetSeeded) out.targetSeeded = (version) => fill(targetSeeded, { version });
+  const targetProjectId = s("targetProjectId");
+  if (targetProjectId) out.targetProjectId = (id) => fill(targetProjectId, { id });
+  const taughtDistilled = s("taughtDistilled");
+  if (taughtDistilled) out.taughtDistilled = (model, version) => fill(taughtDistilled, { model, version });
+  const taughtSelf = s("taughtSelf");
+  if (taughtSelf) out.taughtSelf = (version) => fill(taughtSelf, { version });
+  const taughtTeacherFault = s("taughtTeacherFault");
+  if (taughtTeacherFault) out.taughtTeacherFault = (model, reason) => fill(taughtTeacherFault, { model, reason });
+  return out;
+}
+
+// src/project360/Project360View.tsx
+import { useMemo as useMemo19, useState as useState37 } from "react";
+
+// src/project360/sunburstGeometry.ts
+var VIEWBOX = 320;
+var CX = 160;
+var CY = 160;
+var R_CENTER = 46;
+var R_INNER_0 = 48;
+var R_INNER_1 = 96;
+var R_OUTER_0 = 100;
+var R_OUTER_1 = 150;
+function polar(r, angleDeg) {
+  const a = (angleDeg - 90) * Math.PI / 180;
+  return [CX + r * Math.cos(a), CY + r * Math.sin(a)];
+}
+function sector(rInner, rOuter, startDeg, endDeg) {
+  const large = endDeg - startDeg > 180 ? 1 : 0;
+  const [ox0, oy0] = polar(rOuter, startDeg);
+  const [ox1, oy1] = polar(rOuter, endDeg);
+  const [ix1, iy1] = polar(rInner, endDeg);
+  const [ix0, iy0] = polar(rInner, startDeg);
+  return [
+    `M${ox0.toFixed(2)},${oy0.toFixed(2)}`,
+    `A${rOuter},${rOuter} 0 ${large} 1 ${ox1.toFixed(2)},${oy1.toFixed(2)}`,
+    `L${ix1.toFixed(2)},${iy1.toFixed(2)}`,
+    `A${rInner},${rInner} 0 ${large} 0 ${ix0.toFixed(2)},${iy0.toFixed(2)}`,
+    "Z"
+  ].join(" ");
+}
+function labelAt(r, angleDeg) {
+  const [x, y] = polar(r, angleDeg);
+  return { x, y };
+}
+function twoLines(label) {
+  if (label.length <= 9) return [label];
+  const mid = label.indexOf(" ", Math.floor(label.length / 2) - 3);
+  if (mid > 0) return [label.slice(0, mid), label.slice(mid + 1)];
+  return [label];
+}
+function slice(startDeg, spanDeg, index, count) {
+  const each = spanDeg / (count || 1);
+  const from = startDeg + index * each;
+  return [from, from + each];
+}
+function padSlice(startDeg, endDeg, padDeg) {
+  if (endDeg - startDeg <= padDeg * 2) {
+    const mid = (startDeg + endDeg) / 2;
+    return [mid, mid];
+  }
+  return [startDeg + padDeg, endDeg - padDeg];
+}
+var ARC_PAD_DEG = 0.6;
+
+// src/project360/Sunburst.tsx
+import { jsx as jsx73, jsxs as jsxs67 } from "react/jsx-runtime";
+function Sunburst({ pillars, dimensions, overall, selected, onSelect, ariaLabel }) {
+  const nPillars = pillars.length || 1;
+  const pillarSpan = 360 / nPillars;
+  const dimsByPillar = pillars.map((p) => dimensions.filter((d) => d.pillar === p.key));
+  return /* @__PURE__ */ jsxs67(
+    "svg",
+    {
+      className: "bf-360-wheel",
+      viewBox: `0 0 ${VIEWBOX} ${VIEWBOX}`,
+      role: "img",
+      "aria-label": ariaLabel ?? "Project 360 health wheel",
+      children: [
+        pillars.map((pillar, pi) => {
+          const [pStart, pEnd] = slice(0, 360, pi, nPillars);
+          const pMid = (pStart + pEnd) / 2;
+          const dims = dimsByPillar[pi];
+          const pLabel = labelAt((R_INNER_0 + R_INNER_1) / 2, pMid);
+          return /* @__PURE__ */ jsxs67("g", { children: [
+            /* @__PURE__ */ jsx73(
+              "path",
+              {
+                d: sector(R_INNER_0, R_INNER_1, ...padSlice(pStart, pEnd, ARC_PAD_DEG)),
+                fill: pillar.color,
+                fillOpacity: 0.9,
+                className: "bf-360-arc bf-360-arc--pillar"
+              }
+            ),
+            /* @__PURE__ */ jsx73(
+              "text",
+              {
+                x: pLabel.x,
+                y: pLabel.y,
+                className: "bf-360-arc-label bf-360-arc-label--pillar",
+                textAnchor: "middle",
+                dominantBaseline: "central",
+                children: pillar.label
+              }
+            ),
+            dims.map((dim, di) => {
+              const [dStart, dEnd] = slice(pStart, pillarSpan, di, dims.length);
+              const dMid = (dStart + dEnd) / 2;
+              const isSel = selected === dim.key;
+              const lab = labelAt((R_OUTER_0 + R_OUTER_1) / 2, dMid);
+              const lines = twoLines(dim.label);
+              return /* @__PURE__ */ jsxs67(
+                "g",
+                {
+                  className: "bf-360-arc-group",
+                  onClick: () => onSelect?.(isSel ? null : dim.key),
+                  role: "button",
+                  "aria-pressed": isSel,
+                  "aria-label": `${dim.label}: ${dim.score} of 100`,
+                  children: [
+                    /* @__PURE__ */ jsx73(
+                      "path",
+                      {
+                        d: sector(R_OUTER_0, R_OUTER_1, ...padSlice(dStart, dEnd, ARC_PAD_DEG)),
+                        fill: dim.color,
+                        fillOpacity: isSel ? 1 : 0.82,
+                        className: `bf-360-arc bf-360-arc--dim${isSel ? " is-selected" : ""}`
+                      }
+                    ),
+                    /* @__PURE__ */ jsx73(
+                      "text",
+                      {
+                        x: lab.x,
+                        y: lab.y,
+                        className: "bf-360-arc-label",
+                        textAnchor: "middle",
+                        dominantBaseline: "central",
+                        children: lines.map((ln, li) => /* @__PURE__ */ jsx73("tspan", { x: lab.x, dy: li === 0 ? lines.length > 1 ? "-0.5em" : "0" : "1em", children: ln }, li))
+                      }
+                    )
+                  ]
+                },
+                dim.key
+              );
+            })
+          ] }, pillar.key);
+        }),
+        /* @__PURE__ */ jsx73("circle", { cx: CX, cy: CY, r: R_CENTER, className: "bf-360-center", onClick: () => onSelect?.(null), role: "button", "aria-label": "Clear selection" }),
+        /* @__PURE__ */ jsx73("circle", { cx: CX, cy: CY, r: R_CENTER, fill: "none", stroke: overall.color, strokeWidth: 3, className: "bf-360-center-ring" }),
+        /* @__PURE__ */ jsx73("text", { x: CX, y: CY - 8, className: "bf-360-center-score", textAnchor: "middle", dominantBaseline: "central", fill: overall.color, children: overall.score }),
+        /* @__PURE__ */ jsx73("text", { x: CX, y: CY + 14, className: "bf-360-center-label", textAnchor: "middle", dominantBaseline: "central", children: "HEALTH" })
+      ]
+    }
+  );
+}
+
+// src/project360/types.ts
+var DEFAULT_PROJECT360_LABELS = {
+  title: "Project 360",
+  subtitle: "The whole picture \u2014 health, gaps, and who is moving the work.",
+  overall: "Overall health",
+  progress: "Progress",
+  refresh: "Refresh",
+  openBoard: "Open board",
+  improveAll: "Improve with Brain",
+  connecting: "Loading Project 360\u2026",
+  loadError: "Couldn't load Project 360",
+  noData: "No tasks yet",
+  noDataHint: "Add tasks to this project to see its health, gaps, and team activity.",
+  missingItems: "Missing items \u2014 improve health",
+  noGaps: "No gaps found. This project is in good shape.",
+  workforce: "Who's working / idle",
+  noWorkforce: "Nobody is assigned to this project yet.",
+  allDimensions: "All dimensions",
+  counts_open: "open",
+  counts_blocked: "blocked",
+  counts_overdue: "overdue",
+  counts_running: "running",
+  status_working: "Working",
+  status_awaiting: "Awaiting input",
+  status_blocked: "Blocked",
+  status_idle: "Idle",
+  status_available: "Available",
+  member_run: "Run",
+  member_open: "Open",
+  improveSeedIntro: "Here is my project\u2019s Project 360 health check. Help me work through these gaps, highest impact first."
+};
+
+// src/project360/Project360View.tsx
+import { Fragment as Fragment25, jsx as jsx74, jsxs as jsxs68 } from "react/jsx-runtime";
+var STATUS_ORDER = ["working", "awaiting", "blocked", "idle", "available"];
+function Project360View({ data, loading, error, labels, onAction, onRefresh }) {
+  const L = useMemo19(() => ({ ...DEFAULT_PROJECT360_LABELS, ...labels ?? {} }), [labels]);
+  const [selected, setSelected] = useState37(null);
+  const sortedWorkforce = useMemo19(
+    () => [...data?.workforce ?? []].sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)),
+    [data?.workforce]
+  );
+  if (error) {
+    return /* @__PURE__ */ jsxs68("div", { className: "bf-360-state", children: [
+      /* @__PURE__ */ jsx74("div", { className: "bf-360-state__title", children: L.loadError }),
+      /* @__PURE__ */ jsx74("div", { className: "bf-360-state__hint", children: error }),
+      onRefresh && /* @__PURE__ */ jsx74("button", { className: "bf-btn", onClick: onRefresh, children: L.refresh })
+    ] });
+  }
+  if (!data || loading) {
+    return /* @__PURE__ */ jsxs68("div", { className: "bf-360-state", children: [
+      /* @__PURE__ */ jsx74("div", { className: "bf-360-spinner" }),
+      L.connecting
+    ] });
+  }
+  const { project, overall, counts, pillars, dimensions, gaps, workforce, hasData } = data;
+  const selectedDim = selected ? dimensions.find((d) => d.key === selected) ?? null : null;
+  const shownGaps = selectedDim ? gaps.filter((g) => g.dimension === selected) : gaps;
+  const improveAll = () => {
+    if (!gaps.length) return;
+    const lines = gaps.map((g) => `- ${g.title}`).join("\n");
+    onAction?.({
+      kind: "brain",
+      label: L.improveAll,
+      text: `${L.improveSeedIntro}
+
+Project: "${project.name}" (overall health ${overall.score}/100).
+Gaps:
+${lines}`
+    });
+  };
+  return /* @__PURE__ */ jsxs68("div", { className: "bf-360", children: [
+    /* @__PURE__ */ jsxs68("header", { className: "bf-360-head", children: [
+      /* @__PURE__ */ jsxs68("div", { className: "bf-360-head__id", children: [
+        /* @__PURE__ */ jsx74("span", { className: "bf-360-head__title", children: project.name }),
+        project.key && /* @__PURE__ */ jsx74("span", { className: "bf-360-head__key", children: project.key })
+      ] }),
+      /* @__PURE__ */ jsx74("div", { className: "bf-360-head__spacer" }),
+      /* @__PURE__ */ jsx74("button", { className: "bf-btn", onClick: () => onAction?.({ kind: "board", label: L.openBoard }), children: L.openBoard }),
+      gaps.length > 0 && /* @__PURE__ */ jsx74("button", { className: "bf-btn bf-btn--primary", onClick: improveAll, children: L.improveAll }),
+      onRefresh && /* @__PURE__ */ jsx74("button", { className: "bf-btn bf-btn--icon", title: L.refresh, "aria-label": L.refresh, onClick: onRefresh, children: "\u27F3" })
+    ] }),
+    !hasData ? /* @__PURE__ */ jsxs68("div", { className: "bf-360-state", children: [
+      /* @__PURE__ */ jsx74("div", { className: "bf-360-state__title", children: L.noData }),
+      /* @__PURE__ */ jsx74("div", { className: "bf-360-state__hint", children: L.noDataHint }),
+      /* @__PURE__ */ jsx74("button", { className: "bf-btn", onClick: () => onAction?.({ kind: "board", label: L.openBoard }), children: L.openBoard })
+    ] }) : /* @__PURE__ */ jsxs68("div", { className: "bf-360-grid", children: [
+      /* @__PURE__ */ jsxs68("section", { className: "bf-360-col bf-360-col--wheel", children: [
+        /* @__PURE__ */ jsx74(
+          Sunburst,
+          {
+            pillars,
+            dimensions,
+            overall,
+            selected,
+            onSelect: setSelected,
+            ariaLabel: `${project.name} health wheel`
+          }
+        ),
+        /* @__PURE__ */ jsxs68("div", { className: "bf-360-overall", children: [
+          /* @__PURE__ */ jsx74("div", { className: "bf-360-progress", "aria-label": `${L.progress} ${overall.progressPct}%`, children: /* @__PURE__ */ jsx74("div", { className: "bf-360-progress__fill", style: { width: `${overall.progressPct}%`, background: overall.color } }) }),
+          /* @__PURE__ */ jsxs68("div", { className: "bf-360-progress__label", children: [
+            L.progress,
+            ": ",
+            overall.progressPct,
+            "%"
+          ] }),
+          /* @__PURE__ */ jsxs68("div", { className: "bf-360-counts", children: [
+            /* @__PURE__ */ jsx74(Count, { n: counts.open, label: L.counts_open }),
+            /* @__PURE__ */ jsx74(Count, { n: counts.blocked, label: L.counts_blocked, tone: counts.blocked ? "warn" : void 0 }),
+            /* @__PURE__ */ jsx74(Count, { n: counts.overdue, label: L.counts_overdue, tone: counts.overdue ? "bad" : void 0 }),
+            /* @__PURE__ */ jsx74(Count, { n: counts.activeRuns, label: L.counts_running, tone: counts.activeRuns ? "good" : void 0 })
+          ] })
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxs68("section", { className: "bf-360-col bf-360-col--detail", children: [
+        /* @__PURE__ */ jsxs68("div", { className: "bf-360-legend-head", children: [
+          /* @__PURE__ */ jsx74("span", { children: selectedDim ? selectedDim.label : L.allDimensions }),
+          selectedDim && /* @__PURE__ */ jsxs68("button", { className: "bf-360-clear", onClick: () => setSelected(null), children: [
+            L.allDimensions,
+            " \u2715"
+          ] })
+        ] }),
+        selectedDim ? /* @__PURE__ */ jsxs68("div", { className: "bf-360-dim-detail", children: [
+          /* @__PURE__ */ jsx74(ScoreDot, { score: selectedDim.score, color: selectedDim.color }),
+          /* @__PURE__ */ jsx74("div", { className: "bf-360-dim-detail__summary", children: selectedDim.summary })
+        ] }) : /* @__PURE__ */ jsx74("ul", { className: "bf-360-dim-list", children: dimensions.map((d) => /* @__PURE__ */ jsx74("li", { children: /* @__PURE__ */ jsxs68(
+          "button",
+          {
+            className: "bf-360-dim-row",
+            onClick: () => setSelected(d.key),
+            children: [
+              /* @__PURE__ */ jsx74(ScoreDot, { score: d.score, color: d.color }),
+              /* @__PURE__ */ jsx74("span", { className: "bf-360-dim-row__label", children: d.label }),
+              /* @__PURE__ */ jsx74("span", { className: "bf-360-dim-row__summary", children: d.summary })
+            ]
+          }
+        ) }, d.key)) })
+      ] })
+    ] }),
+    hasData && /* @__PURE__ */ jsxs68(Fragment25, { children: [
+      /* @__PURE__ */ jsxs68("section", { className: "bf-360-section", children: [
+        /* @__PURE__ */ jsxs68("h3", { className: "bf-360-section__title", children: [
+          L.missingItems,
+          shownGaps.length > 0 && /* @__PURE__ */ jsx74("span", { className: "bf-360-section__count", children: shownGaps.length })
+        ] }),
+        shownGaps.length === 0 ? /* @__PURE__ */ jsx74("p", { className: "bf-360-empty", children: L.noGaps }) : /* @__PURE__ */ jsx74("ul", { className: "bf-360-gaps", children: shownGaps.map((g) => /* @__PURE__ */ jsx74(GapRow, { gap: g, onAction }, g.id)) })
+      ] }),
+      /* @__PURE__ */ jsxs68("section", { className: "bf-360-section", children: [
+        /* @__PURE__ */ jsxs68("h3", { className: "bf-360-section__title", children: [
+          L.workforce,
+          workforce.length > 0 && /* @__PURE__ */ jsx74("span", { className: "bf-360-section__count", children: workforce.length })
+        ] }),
+        workforce.length === 0 ? /* @__PURE__ */ jsx74("p", { className: "bf-360-empty", children: L.noWorkforce }) : /* @__PURE__ */ jsx74("ul", { className: "bf-360-people", children: sortedWorkforce.map((m) => /* @__PURE__ */ jsx74(MemberRow, { member: m, labels: L, onAction }, m.ref)) })
+      ] })
+    ] })
+  ] });
+}
+function Count({ n: n2, label, tone }) {
+  return /* @__PURE__ */ jsxs68("span", { className: `bf-360-count${tone ? ` bf-360-count--${tone}` : ""}`, children: [
+    /* @__PURE__ */ jsx74("b", { children: n2 }),
+    " ",
+    label
+  ] });
+}
+function ScoreDot({ score, color }) {
+  return /* @__PURE__ */ jsx74("span", { className: "bf-360-scoredot", style: { borderColor: color, color }, children: score });
+}
+function GapRow({ gap, onAction }) {
+  return /* @__PURE__ */ jsxs68("li", { className: `bf-360-gap bf-360-gap--${gap.severity}`, children: [
+    /* @__PURE__ */ jsx74("span", { className: `bf-360-sev bf-360-sev--${gap.severity}`, "aria-hidden": true }),
+    /* @__PURE__ */ jsxs68("div", { className: "bf-360-gap__body", children: [
+      /* @__PURE__ */ jsx74("div", { className: "bf-360-gap__title", children: gap.title }),
+      gap.detail && /* @__PURE__ */ jsx74("div", { className: "bf-360-gap__detail", children: gap.detail })
+    ] }),
+    gap.action && /* @__PURE__ */ jsx74("button", { className: "bf-btn bf-360-gap__cta", onClick: () => onAction?.(gap.action), children: gap.action.label })
+  ] });
+}
+function MemberRow({ member, labels, onAction }) {
+  const statusLabel = {
+    working: labels.status_working,
+    awaiting: labels.status_awaiting,
+    blocked: labels.status_blocked,
+    idle: labels.status_idle,
+    available: labels.status_available
+  }[member.status];
+  const task = member.taskId != null ? { id: member.taskId, key: member.taskKey, title: member.taskTitle ?? "", taskType: member.taskType } : void 0;
+  return /* @__PURE__ */ jsxs68("li", { className: "bf-360-person", children: [
+    /* @__PURE__ */ jsx74("span", { className: `bf-360-dot bf-360-dot--${member.status}`, title: statusLabel, "aria-label": statusLabel }),
+    /* @__PURE__ */ jsxs68("div", { className: "bf-360-person__body", children: [
+      /* @__PURE__ */ jsxs68("div", { className: "bf-360-person__top", children: [
+        /* @__PURE__ */ jsx74("span", { className: "bf-360-person__name", children: member.name }),
+        /* @__PURE__ */ jsx74("span", { className: `bf-360-kind bf-360-kind--${member.kind}`, children: member.kind }),
+        /* @__PURE__ */ jsx74("span", { className: "bf-360-person__status", children: statusLabel })
+      ] }),
+      /* @__PURE__ */ jsx74("div", { className: "bf-360-person__reason", children: member.reason })
+    ] }),
+    task && /* @__PURE__ */ jsxs68("div", { className: "bf-360-person__actions", children: [
+      (member.status === "idle" || member.status === "available") && member.kind !== "human" && /* @__PURE__ */ jsx74("button", { className: "bf-btn bf-360-person__btn", onClick: () => onAction?.({ kind: "run-task", label: labels.member_run, task }), children: labels.member_run }),
+      /* @__PURE__ */ jsx74("button", { className: "bf-btn bf-360-person__btn", onClick: () => onAction?.({ kind: "open-task", label: labels.member_open, task }), children: labels.member_open })
+    ] })
+  ] });
+}
+
+// src/projectList/ProjectListView.tsx
+import { useMemo as useMemo20 } from "react";
+
+// src/projectList/types.ts
+var DEFAULT_PROJECT_LIST_LABELS = {
+  refresh: "Refresh",
+  connecting: "Loading\u2026",
+  loadError: "Couldn't load this page",
+  empty: "Nothing here yet",
+  emptyHint: "",
+  items: "items"
+};
+
+// src/projectList/ProjectListView.tsx
+import { jsx as jsx75, jsxs as jsxs69 } from "react/jsx-runtime";
+function ProjectListView({ title, subtitle, data, loading, error, labels, onAction, onRefresh }) {
+  const L = useMemo20(() => ({ ...DEFAULT_PROJECT_LIST_LABELS, ...labels ?? {} }), [labels]);
+  const header = /* @__PURE__ */ jsxs69("header", { className: "bf-list-head", children: [
+    /* @__PURE__ */ jsxs69("div", { className: "bf-list-head__id", children: [
+      /* @__PURE__ */ jsx75("span", { className: "bf-list-head__title", children: title }),
+      data && /* @__PURE__ */ jsxs69("span", { className: "bf-list-head__count", children: [
+        data.total,
+        " ",
+        L.items
+      ] })
+    ] }),
+    subtitle && /* @__PURE__ */ jsx75("div", { className: "bf-list-head__sub", children: subtitle }),
+    /* @__PURE__ */ jsx75("div", { className: "bf-list-head__spacer" }),
+    onRefresh && /* @__PURE__ */ jsx75("button", { className: "bf-btn bf-btn--icon", title: L.refresh, "aria-label": L.refresh, onClick: onRefresh, children: "\u27F3" })
+  ] });
+  if (error) {
+    return /* @__PURE__ */ jsxs69("div", { className: "bf-list", children: [
+      header,
+      /* @__PURE__ */ jsxs69("div", { className: "bf-360-state", children: [
+        /* @__PURE__ */ jsx75("div", { className: "bf-360-state__title", children: L.loadError }),
+        /* @__PURE__ */ jsx75("div", { className: "bf-360-state__hint", children: error }),
+        onRefresh && /* @__PURE__ */ jsx75("button", { className: "bf-btn", onClick: onRefresh, children: L.refresh })
+      ] })
+    ] });
+  }
+  if (!data || loading) {
+    return /* @__PURE__ */ jsxs69("div", { className: "bf-list", children: [
+      header,
+      /* @__PURE__ */ jsxs69("div", { className: "bf-360-state", children: [
+        /* @__PURE__ */ jsx75("div", { className: "bf-360-spinner" }),
+        L.connecting
+      ] })
+    ] });
+  }
+  if (data.total === 0) {
+    return /* @__PURE__ */ jsxs69("div", { className: "bf-list", children: [
+      header,
+      /* @__PURE__ */ jsxs69("div", { className: "bf-360-state", children: [
+        /* @__PURE__ */ jsx75("div", { className: "bf-360-state__title", children: L.empty }),
+        L.emptyHint && /* @__PURE__ */ jsx75("div", { className: "bf-360-state__hint", children: L.emptyHint })
+      ] })
+    ] });
+  }
+  return /* @__PURE__ */ jsxs69("div", { className: "bf-list", children: [
+    header,
+    data.groups.filter((g) => g.items.length > 0).map((g) => /* @__PURE__ */ jsxs69("section", { className: "bf-list-group", children: [
+      /* @__PURE__ */ jsxs69("h3", { className: "bf-list-group__title", children: [
+        /* @__PURE__ */ jsx75("span", { className: `bf-list-group__dot bf-list-tone--${g.tone ?? "default"}`, "aria-hidden": true }),
+        g.label,
+        /* @__PURE__ */ jsx75("span", { className: "bf-360-section__count", children: g.items.length })
+      ] }),
+      /* @__PURE__ */ jsx75("ul", { className: "bf-list-rows", children: g.items.map((it) => /* @__PURE__ */ jsx75(Row2, { item: it, onAction }, it.id)) })
+    ] }, g.key))
+  ] });
+}
+function Row2({ item, onAction }) {
+  const act = item.action;
+  const clickable = !!act && !!onAction;
+  return /* @__PURE__ */ jsx75("li", { className: "bf-list-row", children: /* @__PURE__ */ jsxs69(
+    "button",
+    {
+      className: "bf-list-row__main",
+      disabled: !clickable,
+      onClick: clickable ? () => onAction(act) : void 0,
+      title: clickable ? act.label : void 0,
+      children: [
+        item.key && /* @__PURE__ */ jsx75("span", { className: "bf-list-row__key", children: item.key }),
+        /* @__PURE__ */ jsxs69("span", { className: "bf-list-row__body", children: [
+          /* @__PURE__ */ jsx75("span", { className: "bf-list-row__title", children: item.title }),
+          item.subtitle && /* @__PURE__ */ jsx75("span", { className: "bf-list-row__sub", children: item.subtitle })
+        ] }),
+        item.badges && item.badges.length > 0 && /* @__PURE__ */ jsx75("span", { className: "bf-list-row__badges", children: item.badges.map((b, i) => /* @__PURE__ */ jsx75("span", { className: `bf-list-badge bf-list-tone--${b.tone ?? "default"}`, children: b.label }, i)) })
+      ]
+    }
+  ) });
+}
+
+// src/composer/BrainComposer.tsx
+import { memo as memo16, useCallback as useCallback30, useEffect as useEffect31, useMemo as useMemo22, useRef as useRef28, useState as useState43 } from "react";
+
+// src/workStatus/consumptionSnapshot.ts
+var TTL_MS = 6e4;
+var cache = null;
+var inFlight = null;
+var listeners2 = /* @__PURE__ */ new Set();
+function fetchConsumptionSnapshot(request2, forceRefresh = false) {
+  if (!forceRefresh && cache && Date.now() - cache.ts < TTL_MS) return Promise.resolve(cache.data);
+  if (!forceRefresh && inFlight) return inFlight;
+  inFlight = request2("/api/consumption").then((data) => {
+    cache = { ts: Date.now(), data };
+    for (const l of listeners2) l(data);
+    return data;
+  }).catch(() => null).finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+function invalidateConsumptionSnapshot() {
+  cache = null;
+}
+function cachedConsumptionSnapshot() {
+  return cache?.data ?? null;
+}
+function subscribeConsumptionSnapshot(listener) {
+  listeners2.add(listener);
+  return () => {
+    listeners2.delete(listener);
+  };
+}
+
+// src/workStatus/useConsumptionSnapshot.ts
+import { useEffect as useEffect25, useState as useState38 } from "react";
+function useConsumptionSnapshot(request2) {
+  const [snapshot, setSnapshot] = useState38(cachedConsumptionSnapshot());
+  useEffect25(() => {
+    if (!request2) return void 0;
+    let alive = true;
+    const off = subscribeConsumptionSnapshot((s) => {
+      if (alive && s) setSnapshot(s);
+    });
+    void fetchConsumptionSnapshot(request2).then((s) => {
+      if (alive && s) setSnapshot(s);
+    });
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [request2]);
+  return snapshot;
+}
+
+// src/workStatus/labels.ts
+var DEFAULT_WORK_STATUS_LABELS = {
+  loading: "Loading account\u2026",
+  account: "Account",
+  plan: "Plan",
+  resets: "Resets",
+  limitsLifted: "limits lifted",
+  limitsLiftedHint: "You are a superadmin operator, so every limit is lifted for you \u2014 the plan\u2019s own limits still apply to its members.",
+  usage: "Usage",
+  usageEmpty: "No usage meters for this plan.",
+  unlimited: "Unlimited",
+  meterOf: "{used} / {limit} {unit}",
+  upgrade: "Upgrade",
+  managePlan: "Manage plan",
+  billing: { past_due: "Past due", canceled: "Canceled", trialing: "Trial", incomplete: "Incomplete" },
+  plans: { free: "Free", pro: "Pro", teams: "Teams", enterprise: "Enterprise" },
+  meters: {
+    ai_tokens: "AI tokens",
+    cloud_runs: "Cloud runs",
+    stage_sandbox_runs: "Sandbox runs",
+    ingestion: "Ingestion",
+    error_events: "Error events",
+    outbound_fetches: "Outbound fetches",
+    feedback_submissions: "Feedback",
+    replay_recordings: "Recordings"
+  },
+  units: { tokens: "tokens", bytes: "bytes", runs: "runs", events: "events", fetches: "fetches", submissions: "submissions", sandbox_runs: "runs", recordings: "recordings" },
+  evermind: "Evermind",
+  evermindVersion: "v{version}",
+  evermindLearning: "Learning",
+  evermindFrozen: "Not learning",
+  evermindAnswersOn: "Answers on",
+  evermindAnswersOff: "Answers off",
+  evermindHint: "Learning: this project\u2019s chats teach its Evermind. Answers: whether the Evermind may answer for a paid model. Change both in the Evermind view."
+};
+function workStatusLabels(overrides) {
+  if (!overrides) return DEFAULT_WORK_STATUS_LABELS;
+  const d = DEFAULT_WORK_STATUS_LABELS;
+  return {
+    ...d,
+    ...overrides,
+    billing: { ...d.billing, ...overrides.billing },
+    plans: { ...d.plans, ...overrides.plans },
+    meters: { ...d.meters, ...overrides.meters },
+    units: { ...d.units, ...overrides.units }
+  };
+}
+function labelForKey(map, key) {
+  return map[key] ?? key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
+function workStatusLabelsFrom(lookup) {
+  const d = DEFAULT_WORK_STATUS_LABELS;
+  return {
+    ...stringsFrom(d, lookup),
+    billing: stringsFrom(d.billing, lookup, "billing."),
+    plans: stringsFrom(d.plans, lookup, "plans."),
+    meters: stringsFrom(d.meters, lookup, "meters."),
+    units: stringsFrom(d.units, lookup, "units.")
+  };
+}
+
+// src/workStatus/relativeTime.ts
+function relativeFuture(iso, locale, now = Date.now()) {
+  if (!iso) return null;
+  const ms = Date.parse(iso) - now;
+  if (!Number.isFinite(ms)) return null;
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const minutes = Math.max(0, Math.round(ms / 6e4));
+  if (minutes < 60) return rtf.format(minutes, "minute");
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return rtf.format(hours, "hour");
+  return rtf.format(Math.round(hours / 24), "day");
+}
+
+// src/workStatus/AccountStatus.tsx
+import { Fragment as Fragment26, jsx as jsx76, jsxs as jsxs70 } from "react/jsx-runtime";
+function AccountStatus({ snapshot, labels, locale, onUpgrade }) {
+  const free = !planIsPaid(snapshot);
+  const billing = snapshot.plan.billingStatus;
+  const reset = relativeFuture(snapshot.period?.resetsAt, locale);
+  const num2 = (n2) => n2.toLocaleString(locale);
+  return /* @__PURE__ */ jsxs70("div", { className: "bf-acct", children: [
+    /* @__PURE__ */ jsx76("div", { className: "bf-pmenu__group", children: labels.account }),
+    /* @__PURE__ */ jsxs70("div", { className: "bf-acct__row", children: [
+      /* @__PURE__ */ jsx76("span", { className: "bf-acct__k", children: labels.plan }),
+      /* @__PURE__ */ jsxs70("span", { className: "bf-acct__v", children: [
+        labelForKey(labels.plans, snapshot.plan.effective),
+        billing && billing !== "active" && billing !== "none" ? ` \xB7 ${labelForKey(labels.billing, billing)}` : "",
+        snapshot.limitsLiftedBySuperadmin && /* @__PURE__ */ jsxs70("span", { className: "bf-acct__note", title: labels.limitsLiftedHint, children: [
+          " \xB7 ",
+          labels.limitsLifted
+        ] })
+      ] })
+    ] }),
+    reset && /* @__PURE__ */ jsxs70("div", { className: "bf-acct__row", children: [
+      /* @__PURE__ */ jsx76("span", { className: "bf-acct__k", children: labels.resets }),
+      /* @__PURE__ */ jsx76("span", { className: "bf-acct__v", children: reset })
+    ] }),
+    /* @__PURE__ */ jsx76("div", { className: "bf-pmenu__group", children: labels.usage }),
+    snapshot.meters.length === 0 && /* @__PURE__ */ jsx76("div", { className: "bf-pmenu__desc", children: labels.usageEmpty }),
+    snapshot.meters.map((m) => {
+      const pct = m.unlimited ? null : Math.max(0, Math.min(100, Math.round(m.percentUsed)));
+      return /* @__PURE__ */ jsxs70("div", { className: "bf-acct__meter", children: [
+        /* @__PURE__ */ jsxs70("div", { className: "bf-acct__row bf-acct__row--flush", children: [
+          /* @__PURE__ */ jsx76("span", { className: "bf-acct__k", children: labelForKey(labels.meters, m.key) }),
+          /* @__PURE__ */ jsx76("span", { className: "bf-acct__v", children: pct == null ? labels.unlimited : `${pct}%` })
+        ] }),
+        pct != null && /* @__PURE__ */ jsxs70(Fragment26, { children: [
+          /* @__PURE__ */ jsx76("div", { className: "bf-acct__bar", "aria-hidden": "true", children: /* @__PURE__ */ jsx76("div", { className: "bf-acct__bar-fill", style: { width: `${pct}%` } }) }),
+          /* @__PURE__ */ jsx76("div", { className: "bf-acct__meta", children: fill(labels.meterOf, { used: num2(m.used), limit: num2(m.limit), unit: labelForKey(labels.units, m.unit) }) })
+        ] })
+      ] }, m.key);
+    }),
+    onUpgrade && /* @__PURE__ */ jsx76("button", { type: "button", className: "bf-pmenu__item", onClick: () => onUpgrade(free ? "pricing" : "billing"), children: /* @__PURE__ */ jsx76("span", { className: "bf-pmenu__lbl", children: free ? labels.upgrade : labels.managePlan }) })
+  ] });
+}
+
+// src/workStatus/EvermindStatus.tsx
+import { useEffect as useEffect26, useState as useState39 } from "react";
+import { jsx as jsx77, jsxs as jsxs71 } from "react/jsx-runtime";
+function EvermindStatus({ request: request2, projectId, labels }) {
+  const [head, setHead] = useState39(null);
+  useEffect26(() => {
+    if (projectId == null) {
+      setHead(null);
+      return void 0;
+    }
+    let alive = true;
+    request2(`/api/projects/${projectId}/evermind/head`).then((h) => {
+      if (alive) setHead(h);
+    }).catch(() => {
+      if (alive) setHead(null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [request2, projectId]);
+  if (!head || head.version < 1) return null;
+  const learning = head.mode === "connected";
+  return /* @__PURE__ */ jsxs71("div", { className: "bf-acct__row bf-evstatus", title: labels.evermindHint, children: [
+    /* @__PURE__ */ jsxs71("span", { className: "bf-acct__k", children: [
+      /* @__PURE__ */ jsx77("span", { "aria-hidden": true, children: "\u{1F9E0} " }),
+      labels.evermind,
+      " ",
+      fill(labels.evermindVersion, { version: String(head.version) })
+    ] }),
+    /* @__PURE__ */ jsxs71("span", { className: "bf-acct__v", children: [
+      /* @__PURE__ */ jsx77("span", { className: `bf-evstatus__dot${learning ? " is-on" : ""}`, "aria-hidden": true }),
+      learning ? labels.evermindLearning : labels.evermindFrozen,
+      " \xB7 ",
+      head.inferenceEnabled ? labels.evermindAnswersOn : labels.evermindAnswersOff
+    ] })
+  ] });
+}
+
+// src/workStatus/WorkStatusPanel.tsx
+import { Fragment as Fragment27, jsx as jsx78, jsxs as jsxs72 } from "react/jsx-runtime";
+function WorkStatusPanel({ request: request2, projectId, labels: overrides, locale, onUpgrade }) {
+  const labels = workStatusLabels(overrides);
+  const snapshot = useConsumptionSnapshot(request2);
+  if (!snapshot) return /* @__PURE__ */ jsx78("div", { className: "bf-pmenu__desc", children: labels.loading });
+  const upgrade = onUpgrade ? (target) => {
+    invalidateConsumptionSnapshot();
+    onUpgrade(target);
+  } : void 0;
+  return /* @__PURE__ */ jsxs72(Fragment27, { children: [
+    /* @__PURE__ */ jsx78(AccountStatus, { snapshot, labels, locale, onUpgrade: upgrade }),
+    /* @__PURE__ */ jsx78(EvermindStatus, { request: request2, projectId, labels })
+  ] });
+}
+
+// src/workStatus/WorkSpendPanel.tsx
+import { Fragment as Fragment28, jsx as jsx79, jsxs as jsxs73 } from "react/jsx-runtime";
+var SPEND_PERIOD_DAYS = 30;
+function WorkSpendPanel({ request: request2, labels: overrides, loadingLabel, locale }) {
+  const labels = spendLabels(overrides);
+  const snapshot = useConsumptionSnapshot(request2);
+  if (!snapshot) return /* @__PURE__ */ jsx79("div", { className: "bf-pmenu__desc", children: loadingLabel });
+  return /* @__PURE__ */ jsxs73(Fragment28, { children: [
+    /* @__PURE__ */ jsx79("div", { className: "bf-pmenu__group", children: fill(labels.periodHeading, { days: String(SPEND_PERIOD_DAYS) }) }),
+    snapshot.spendSavings ? /* @__PURE__ */ jsx79(SpendBreakdown, { summary: snapshot.spendSavings, labels, locale }) : /* @__PURE__ */ jsx79("div", { className: "bf-pmenu__desc", children: fill(labels.spent, { amount: formatUsd(0, locale) }) })
+  ] });
+}
+
+// src/connections/ConnectionRow.tsx
+import { useState as useState40 } from "react";
+
+// src/connections/types.ts
+var DEFAULT_CONNECTIONS_LABELS = {
+  heading: "Connected accounts",
+  empty: "No provider accounts connected.",
+  loadFailed: "Could not load connected accounts.",
+  unavailable: "Connected accounts are not available from here.",
+  authOauth: "Subscription",
+  authApiKey: "API key",
+  healthOk: "Working",
+  healthCapacity: "Usage limit reached \u2014 add credits or wait for the reset",
+  healthNotEntitled: "Signed in, but the plan does not cover this model",
+  healthRejected: "Sign-in expired \u2014 reconnect",
+  healthUnresolved: "Credential could not be read \u2014 reconnect",
+  test: "Test",
+  testing: "Testing\u2026",
+  testOk: "Connection works",
+  reconnect: "Reconnect",
+  pasteHint: "Sign in on the page that opened, then paste the code it shows.",
+  pastePlaceholder: "Paste code",
+  finish: "Finish",
+  finishing: "Finishing\u2026",
+  cancel: "Cancel",
+  deviceHint: "Approve in your browser \u2014 the page shows code {code}.",
+  reconnected: "Reconnected",
+  errDenied: "The connection was declined.",
+  errExpired: "That code expired \u2014 reconnect again.",
+  errStart: "Could not start reconnecting.",
+  errFailed: "Could not reconnect."
+};
+function connectionsLabels(overrides) {
+  return overrides ? { ...DEFAULT_CONNECTIONS_LABELS, ...overrides } : DEFAULT_CONNECTIONS_LABELS;
+}
+function connectionsLabelsFrom(lookup) {
+  return stringsFrom(DEFAULT_CONNECTIONS_LABELS, lookup);
+}
+var HEALTH_LABEL = {
+  ok: "healthOk",
+  capacity: "healthCapacity",
+  not_entitled: "healthNotEntitled",
+  rejected: "healthRejected",
+  unresolved: "healthUnresolved"
+};
+function healthLabel(health, labels) {
+  return labels[HEALTH_LABEL[health]];
+}
+
+// src/connections/useProviderReconnect.ts
+import { useCallback as useCallback26, useEffect as useEffect27, useMemo as useMemo21, useRef as useRef25, useSyncExternalStore as useSyncExternalStore3 } from "react";
+
+// src/connections/reconnectFlow.ts
+var REASONS = ["unavailable", "denied", "expired", "failed"];
+function failureOf(error) {
+  const reason = error?.reason;
+  if (reason === "cancelled") return null;
+  const detail = error?.detail;
+  return {
+    reason: REASONS.includes(reason) ? reason : "failed",
+    detail: typeof detail === "string" && detail ? detail : error instanceof Error && !reason ? error.message : null
+  };
+}
+var IDLE = { phase: "idle", userCode: null, code: "", failure: null, connected: 0 };
+var ReconnectFlow = class {
+  constructor(client, provider) {
+    this.client = client;
+    this.provider = provider;
+  }
+  client;
+  provider;
+  state = IDLE;
+  listeners = /* @__PURE__ */ new Set();
+  generation = 0;
+  started = null;
+  abort = null;
+  subscribe = (listener) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  snapshot = () => this.state;
+  set(patch) {
+    this.state = { ...this.state, ...patch };
+    for (const listener of this.listeners) listener();
+  }
+  /** The ONE place a flow is torn down, so every ending leaves the same state. Returns the new generation. */
+  reset(patch = {}) {
+    this.generation += 1;
+    this.abort?.abort();
+    this.abort = null;
+    this.started = null;
+    this.set({ phase: "idle", userCode: null, code: "", ...patch });
+    return this.generation;
+  }
+  succeed() {
+    this.reset({ failure: null, connected: this.state.connected + 1 });
+  }
+  setCode = (code) => this.set({ code });
+  /** Run the connect. Resolves true once the gateway stored the connection. */
+  start = async (openUrl) => {
+    const generation = this.reset({ failure: null });
+    this.set({ phase: "starting" });
+    let begun;
+    try {
+      begun = await this.client.start(this.provider);
+    } catch (error) {
+      if (generation === this.generation) this.reset({ failure: failureOf(error) });
+      return false;
+    }
+    if (generation !== this.generation) return false;
+    this.started = begun;
+    openUrl(begun.authorizeUrl);
+    if (begun.grant === "paste") {
+      this.set({ phase: "paste" });
+      return this.awaitPaste(generation);
+    }
+    this.set({ phase: "device", userCode: begun.userCode });
+    const controller = new AbortController();
+    this.abort = controller;
+    try {
+      await this.client.awaitDevice(this.provider, begun, controller.signal);
+    } catch (error) {
+      if (generation === this.generation && !controller.signal.aborted) this.reset({ failure: failureOf(error) });
+      return false;
+    }
+    if (generation !== this.generation || controller.signal.aborted) return false;
+    this.succeed();
+    return true;
+  };
+  /** For a paste grant `start` resolves when the pasted code is redeemed, or the flow ends otherwise. */
+  awaitPaste(generation) {
+    return new Promise((resolve) => {
+      const before = this.state.connected;
+      const off = this.subscribe(() => {
+        if (this.state.connected !== before) {
+          off();
+          resolve(true);
+          return;
+        }
+        if (this.generation !== generation) {
+          off();
+          resolve(false);
+        }
+      });
+    });
+  }
+  finish = async () => {
+    const begun = this.started;
+    const pasted = this.state.code.trim();
+    if (!begun || !pasted || this.state.phase !== "paste") return;
+    const generation = this.generation;
+    this.set({ phase: "finishing", failure: null });
+    try {
+      await this.client.completePaste(this.provider, pasted, begun.state);
+    } catch (error) {
+      if (generation !== this.generation) return;
+      const why = failureOf(error);
+      if (why?.reason === "expired") this.reset({ failure: why });
+      else this.set({ phase: "paste", failure: why });
+      return;
+    }
+    if (generation === this.generation) this.succeed();
+  };
+  cancel = () => {
+    this.reset({ failure: null });
+  };
+};
+var flows = /* @__PURE__ */ new WeakMap();
+function reconnectFlow(client, provider) {
+  let byProvider = flows.get(client);
+  if (!byProvider) {
+    byProvider = /* @__PURE__ */ new Map();
+    flows.set(client, byProvider);
+  }
+  let flow = byProvider.get(provider);
+  if (!flow) {
+    flow = new ReconnectFlow(client, provider);
+    byProvider.set(provider, flow);
+  }
+  return flow;
+}
+
+// src/connections/useProviderReconnect.ts
+function useProviderReconnect(client, provider, { openUrl, onConnected }) {
+  const flow = useMemo21(() => reconnectFlow(client, provider), [client, provider]);
+  const state = useSyncExternalStore3(flow.subscribe, flow.snapshot, flow.snapshot);
+  const seen = useRef25(state.connected);
+  const onConnectedRef = useRef25(onConnected);
+  onConnectedRef.current = onConnected;
+  useEffect27(() => {
+    if (state.connected === seen.current) return;
+    seen.current = state.connected;
+    onConnectedRef.current?.();
+  }, [state.connected]);
+  const openUrlRef = useRef25(openUrl);
+  openUrlRef.current = openUrl;
+  const start = useCallback26(() => flow.start((url) => openUrlRef.current(url)), [flow]);
+  return {
+    phase: state.phase,
+    userCode: state.userCode,
+    code: state.code,
+    failure: state.failure,
+    setCode: flow.setCode,
+    start,
+    finish: flow.finish,
+    cancel: flow.cancel
+  };
+}
+
+// src/connections/ConnectionRow.tsx
+import { jsx as jsx80, jsxs as jsxs74 } from "react/jsx-runtime";
+function failureText(failure, labels) {
+  switch (failure.reason) {
+    case "denied":
+      return labels.errDenied;
+    case "expired":
+      return labels.errExpired;
+    case "unavailable":
+      return failure.detail ? `${labels.errStart} ${failure.detail}` : labels.errStart;
+    default:
+      return failure.detail ? `${labels.errFailed} ${failure.detail}` : labels.errFailed;
+  }
+}
+function ConnectionRow({ row, connections, labels, onChanged, onReconnected }) {
+  const [testing, setTesting] = useState40(false);
+  const [note, setNote] = useState40(null);
+  const reconnect = useProviderReconnect(connections.client, row.provider, {
+    openUrl: connections.openUrl,
+    onConnected: () => {
+      setNote({ ok: true, text: labels.reconnected });
+      onReconnected();
+    }
+  });
+  const test = async () => {
+    setTesting(true);
+    setNote(null);
+    try {
+      const result = await connections.client.test(row.provider);
+      if (result.health) onChanged({ health: result.health });
+      setNote(result.ok ? { ok: true, text: labels.testOk } : { ok: false, text: result.message ?? labels.errFailed });
+    } catch (error) {
+      setNote({ ok: false, text: error instanceof Error ? error.message : labels.errFailed });
+    } finally {
+      setTesting(false);
+    }
+  };
+  const busy = testing || reconnect.phase === "starting" || reconnect.phase === "finishing";
+  const healthy = row.health === "ok";
+  return /* @__PURE__ */ jsxs74("div", { className: "bf-conn__row", children: [
+    /* @__PURE__ */ jsxs74("div", { className: "bf-conn__head", children: [
+      /* @__PURE__ */ jsx80("span", { className: `bf-conn__dot${healthy ? " is-ok" : row.health === "capacity" ? " is-warn" : " is-bad"}`, "aria-hidden": "true" }),
+      /* @__PURE__ */ jsx80("span", { className: "bf-conn__name", children: row.label }),
+      /* @__PURE__ */ jsx80("span", { className: "bf-conn__kind", children: row.authType === "oauth" ? labels.authOauth : labels.authApiKey })
+    ] }),
+    /* @__PURE__ */ jsx80("div", { className: `bf-conn__health${healthy ? "" : " is-alert"}`, role: "status", children: healthLabel(row.health, labels) }),
+    reconnect.phase === "paste" || reconnect.phase === "finishing" ? /* @__PURE__ */ jsxs74("div", { className: "bf-conn__flow", children: [
+      /* @__PURE__ */ jsx80("span", { className: "bf-pmenu__desc", children: labels.pasteHint }),
+      /* @__PURE__ */ jsxs74("div", { className: "bf-conn__actions", children: [
+        /* @__PURE__ */ jsx80(
+          "input",
+          {
+            className: "bf-pmenu__search bf-conn__input",
+            value: reconnect.code,
+            onChange: (e) => reconnect.setCode(e.target.value),
+            onKeyDown: (e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void reconnect.finish();
+              }
+            },
+            placeholder: labels.pastePlaceholder,
+            "aria-label": labels.pastePlaceholder,
+            disabled: reconnect.phase === "finishing",
+            autoFocus: true
+          }
+        ),
+        /* @__PURE__ */ jsx80("button", { type: "button", className: "bf-conn__btn is-primary", disabled: busy || !reconnect.code.trim(), onClick: () => void reconnect.finish(), children: reconnect.phase === "finishing" ? labels.finishing : labels.finish }),
+        /* @__PURE__ */ jsx80("button", { type: "button", className: "bf-conn__btn", disabled: reconnect.phase === "finishing", onClick: reconnect.cancel, children: labels.cancel })
+      ] })
+    ] }) : reconnect.phase === "device" ? /* @__PURE__ */ jsxs74("div", { className: "bf-conn__flow", children: [
+      /* @__PURE__ */ jsx80("span", { className: "bf-pmenu__desc", children: fill(labels.deviceHint, { code: reconnect.userCode ?? "\u2026" }) }),
+      /* @__PURE__ */ jsx80("div", { className: "bf-conn__actions", children: /* @__PURE__ */ jsx80("button", { type: "button", className: "bf-conn__btn", onClick: reconnect.cancel, children: labels.cancel }) })
+    ] }) : /* @__PURE__ */ jsxs74("div", { className: "bf-conn__actions", children: [
+      /* @__PURE__ */ jsx80("button", { type: "button", className: "bf-conn__btn", disabled: busy, onClick: () => void test(), children: testing ? labels.testing : labels.test }),
+      row.reconnectable && /* @__PURE__ */ jsx80(
+        "button",
+        {
+          type: "button",
+          className: `bf-conn__btn${healthy || row.health === "capacity" ? "" : " is-primary"}`,
+          disabled: busy,
+          onClick: () => {
+            setNote(null);
+            void reconnect.start();
+          },
+          children: labels.reconnect
+        }
+      )
+    ] }),
+    reconnect.failure && /* @__PURE__ */ jsx80("div", { className: "bf-conn__note is-bad", role: "alert", children: failureText(reconnect.failure, labels) }),
+    !reconnect.failure && note && /* @__PURE__ */ jsx80("div", { className: `bf-conn__note${note.ok ? " is-ok" : " is-bad"}`, role: "status", children: note.text })
+  ] });
+}
+
+// src/connections/useProviderConnections.ts
+import { useCallback as useCallback27, useEffect as useEffect28, useState as useState41 } from "react";
+function useProviderConnections(client) {
+  const [state, setState] = useState41({ kind: "loading" });
+  const reload = useCallback27(async () => {
+    try {
+      const rows = await client.list();
+      setState(rows === null ? { kind: "unavailable" } : { kind: "ready", rows });
+    } catch {
+      setState({ kind: "failed" });
+    }
+  }, [client]);
+  useEffect28(() => {
+    void reload();
+  }, [reload]);
+  const patch = useCallback27((provider, change) => {
+    setState((prev) => prev.kind === "ready" ? { kind: "ready", rows: prev.rows.map((row) => row.provider === provider ? { ...row, ...change } : row) } : prev);
+  }, []);
+  return { state, reload, patch };
+}
+
+// src/connections/ConnectionsPanel.tsx
+import { jsx as jsx81, jsxs as jsxs75 } from "react/jsx-runtime";
+function ConnectionsPanel({ connections, labels: overrides }) {
+  const labels = connectionsLabels(overrides);
+  const { state, reload, patch } = useProviderConnections(connections.client);
+  return /* @__PURE__ */ jsxs75("section", { className: "bf-conn", "aria-label": labels.heading, children: [
+    /* @__PURE__ */ jsx81("div", { className: "bf-pmenu__group", children: labels.heading }),
+    state.kind === "loading" && /* @__PURE__ */ jsx81("div", { className: "bf-pmenu__desc bf-conn__pad", children: "\u2026" }),
+    state.kind === "failed" && /* @__PURE__ */ jsx81("div", { className: "bf-pmenu__desc bf-conn__pad", children: labels.loadFailed }),
+    state.kind === "unavailable" && /* @__PURE__ */ jsx81("div", { className: "bf-pmenu__desc bf-conn__pad", children: labels.unavailable }),
+    state.kind === "ready" && state.rows.length === 0 && /* @__PURE__ */ jsx81("div", { className: "bf-pmenu__desc bf-conn__pad", children: labels.empty }),
+    state.kind === "ready" && state.rows.map((row) => /* @__PURE__ */ jsx81(
+      ConnectionRow,
+      {
+        row,
+        connections,
+        labels,
+        onChanged: (change) => patch(row.provider, change),
+        onReconnected: () => void reload()
+      },
+      row.provider
+    ))
+  ] });
+}
+
+// src/composer/ComposerAddMenu.tsx
+import { useRef as useRef26 } from "react";
+
+// src/composer/ComposerIcons.tsx
+import { jsx as jsx82, jsxs as jsxs76 } from "react/jsx-runtime";
+var IconPlus = () => /* @__PURE__ */ jsx82("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ jsx82("path", { d: "M8 3.25v9.5M3.25 8h9.5", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round" }) });
+var IconMic = () => /* @__PURE__ */ jsxs76("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
+  /* @__PURE__ */ jsx82("rect", { x: "6", y: "2", width: "4", height: "7.5", rx: "2", fill: "currentColor" }),
+  /* @__PURE__ */ jsx82("path", { d: "M3.75 8a4.25 4.25 0 0 0 8.5 0M8 12.25V14", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round" })
+] });
+var IconSend = () => /* @__PURE__ */ jsx82("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ jsx82("path", { d: "M8 13V3.75M4.25 7.5 8 3.75l3.75 3.75", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round" }) });
+var IconQueue = () => /* @__PURE__ */ jsxs76("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
+  /* @__PURE__ */ jsx82("path", { d: "M3 4.5h10M3 8h10M3 11.5h5.5", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round" }),
+  /* @__PURE__ */ jsx82("path", { d: "M11 10.25v2.5l1.75 1", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" })
+] });
+var IconStop = () => /* @__PURE__ */ jsx82("svg", { width: "12", height: "12", viewBox: "0 0 16 16", fill: "currentColor", "aria-hidden": "true", children: /* @__PURE__ */ jsx82("rect", { x: "3.5", y: "3.5", width: "9", height: "9", rx: "1.5" }) });
+
+// src/composer/ComposerAddMenu.tsx
+import { jsx as jsx83, jsxs as jsxs77 } from "react/jsx-runtime";
+function ComposerAddMenu({ labels, disabled = false, onAttachFiles, uploading = false, accept, onAddContext, webBrowsing, items }) {
+  const { open, toggle, close, rootRef } = usePopover();
+  const fileRef = useRef26(null);
+  if (!onAttachFiles && !onAddContext && !webBrowsing && !items?.length) return null;
+  const onFiles = (e) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length && onAttachFiles) onAttachFiles(files);
+    e.target.value = "";
+  };
+  const row = (key, icon, label, onClick, hint, active) => /* @__PURE__ */ jsxs77("button", { type: "button", role: "menuitem", className: `bf-pmenu__item${active ? " is-active" : ""}`, onClick, children: [
+    /* @__PURE__ */ jsx83("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: icon }),
+    /* @__PURE__ */ jsx83("span", { className: "bf-pmenu__lbl", children: label }),
+    hint != null && /* @__PURE__ */ jsx83("span", { className: "bf-pmenu__hint", children: hint })
+  ] }, key);
+  return /* @__PURE__ */ jsxs77("div", { className: "bf-pmenu", ref: rootRef, children: [
+    onAttachFiles && /* @__PURE__ */ jsx83("input", { ref: fileRef, type: "file", multiple: true, hidden: true, accept, onChange: onFiles }),
+    /* @__PURE__ */ jsx83(
+      "button",
+      {
+        type: "button",
+        className: `bf-cmp-iconbtn${open ? " is-active" : ""}`,
+        "aria-haspopup": "menu",
+        "aria-expanded": open,
+        title: labels.add,
+        "aria-label": labels.add,
+        disabled,
+        onClick: toggle,
+        children: /* @__PURE__ */ jsx83(IconPlus, {})
+      }
+    ),
+    open && /* @__PURE__ */ jsxs77("div", { className: "bf-pmenu__pop", role: "menu", children: [
+      onAttachFiles && row("upload", "\u{1F4BB}", uploading ? labels.uploading : labels.upload, () => {
+        close();
+        fileRef.current?.click();
+      }),
+      onAddContext && row("context", "\u25E7", labels.addContext, () => {
+        close();
+        onAddContext();
+      }),
+      items?.map((item) => row(item.id, item.icon, item.label, () => {
+        close();
+        item.onSelect();
+      })),
+      webBrowsing && row("web", "\u{1F310}", labels.browseWeb, () => webBrowsing.onChange(!webBrowsing.on), webBrowsing.on ? labels.on : labels.off, webBrowsing.on)
+    ] })
+  ] });
+}
+
+// src/composer/ComposerTrailingButton.tsx
+import { Fragment as Fragment29, jsx as jsx84, jsxs as jsxs78 } from "react/jsx-runtime";
+function queueShortcutKeys(nav = typeof navigator === "undefined" ? void 0 : navigator) {
+  const platform = nav?.userAgentData?.platform || nav?.platform || "";
+  return /mac|iphone|ipad/i.test(platform) ? "\u2325+Enter" : "Alt+Enter";
+}
+var noopGet = () => "";
+var noopSet = () => void 0;
+function ComposerTrailingButton({ labels, canSubmit, running, disabled = false, onSend, onStop, onQueue, sendSteers, voice }) {
+  const dictation = useVoiceDictation(voice?.getValue ?? noopGet, voice?.setValue ?? noopSet);
+  const action = promptTrailingAction({
+    canSubmit,
+    running,
+    canStop: !!onStop,
+    voice: !!voice && dictation.supported,
+    recording: dictation.recording
+  });
+  if (action === "voice") {
+    const label2 = dictation.recording ? labels.stopDictation : labels.dictate;
+    return /* @__PURE__ */ jsx84(
+      "button",
+      {
+        type: "button",
+        className: `bf-cmp-iconbtn bf-cmp-iconbtn--voice${dictation.recording ? " is-listening" : ""}`,
+        title: label2,
+        "aria-label": label2,
+        "aria-pressed": dictation.recording,
+        disabled,
+        onClick: dictation.recording ? dictation.stopVoice : dictation.startVoice,
+        children: /* @__PURE__ */ jsx84(IconMic, {})
+      }
+    );
+  }
+  if (action === "stop") {
+    return /* @__PURE__ */ jsx84("button", { type: "button", className: "bf-cmp-iconbtn bf-cmp-iconbtn--stop", onClick: () => onStop?.(), title: labels.stop, "aria-label": labels.stop, children: /* @__PURE__ */ jsx84(IconStop, {}) });
+  }
+  const label = running ? sendSteers === false ? labels.queueHold : labels.queueSend : labels.send;
+  const send = /* @__PURE__ */ jsx84("button", { type: "submit", className: "bf-cmp-iconbtn bf-cmp-iconbtn--send", onClick: (e) => {
+    e.preventDefault();
+    onSend();
+  }, disabled: !canSubmit || disabled, title: label, "aria-label": label, children: /* @__PURE__ */ jsx84(IconSend, {}) });
+  if (!(running && onQueue && canSubmit)) return send;
+  const queueLabel = labels.queueAfter(queueShortcutKeys());
+  return /* @__PURE__ */ jsxs78(Fragment29, { children: [
+    /* @__PURE__ */ jsxs78("button", { type: "button", className: "bf-cmp-queuebtn", onClick: onQueue, disabled, title: queueLabel, "aria-label": queueLabel, children: [
+      /* @__PURE__ */ jsx84(IconQueue, {}),
+      /* @__PURE__ */ jsx84("span", { className: "bf-cmp-queuebtn__text", children: labels.queueAfterShort })
+    ] }),
+    send
+  ] });
+}
+
+// src/composer/AttachmentChips.tsx
+import { memo as memo14, useEffect as useEffect29 } from "react";
+import { jsx as jsx85, jsxs as jsxs79 } from "react/jsx-runtime";
+function chipPreviewItem(a) {
+  const image = !!a.imageUrl || !!a.type?.startsWith("image/");
+  const local = safeAttachmentUrl(a.localUrl);
+  const stored = safeAttachmentUrl(a.imageUrl);
+  const previewUrl = image ? local ?? stored : void 0;
+  const downloadUrl = local ?? (image ? stored : void 0);
+  return {
+    key: a.key,
+    name: a.name,
+    ...a.type ? { type: a.type } : {},
+    ...a.size != null ? { size: a.size } : {},
+    ...previewUrl ? { previewUrl } : {},
+    ...downloadUrl ? { downloadUrl } : {}
+  };
+}
+function AttachmentChipsInner({ items, onRemove, labels, previewLabels, download, locale }) {
+  const preview = useAttachmentPreview();
+  const openKey = preview.item?.key;
+  const openLocal = preview.item?.downloadUrl;
+  const { close, replace } = preview;
+  useEffect29(() => {
+    if (openKey == null) return;
+    if (items.some((a) => a.key === openKey)) return;
+    const swapped = openLocal ? items.find((a) => a.localUrl && a.localUrl === openLocal) : void 0;
+    if (swapped) replace(chipPreviewItem(swapped));
+    else close();
+  }, [items, openKey, openLocal, close, replace]);
+  if (items.length === 0) return null;
+  return /* @__PURE__ */ jsxs79("div", { className: "bf-cmp-attachments", children: [
+    items.map((a) => {
+      const thumb = safeAttachmentUrl(a.imageUrl ?? (a.type?.startsWith("image/") ? a.localUrl : void 0));
+      const failed = a.status === "error";
+      return /* @__PURE__ */ jsxs79(
+        "span",
+        {
+          className: `bf-cmp-chip${a.status ? ` bf-cmp-chip--${a.status}` : ""}`,
+          "aria-busy": a.status === "uploading" || void 0,
+          children: [
+            /* @__PURE__ */ jsxs79("span", { className: "bf-cmp-chip__row", children: [
+              /* @__PURE__ */ jsxs79(
+                "button",
+                {
+                  type: "button",
+                  className: "bf-cmp-chip__open",
+                  "aria-haspopup": "dialog",
+                  "aria-label": `${previewLabels.open}: ${a.name}`,
+                  title: a.name,
+                  onClick: (e) => preview.open(chipPreviewItem(a), e.currentTarget),
+                  children: [
+                    thumb && /* @__PURE__ */ jsx85("img", { src: thumb, alt: "", className: "bf-cmp-chip__thumb" }),
+                    /* @__PURE__ */ jsx85("span", { className: "bf-cmp-chip__name", children: a.name })
+                  ]
+                }
+              ),
+              a.status === "uploading" && /* @__PURE__ */ jsx85("span", { className: "bf-cmp-chip__spinner", role: "status", "aria-label": labels.attachmentUploading, title: labels.attachmentUploading }),
+              /* @__PURE__ */ jsx85("button", { type: "button", className: "bf-cmp-chip__x", onClick: () => onRemove(a.key), "aria-label": `${labels.remove} ${a.name}`, children: "\xD7" })
+            ] }),
+            failed && /* @__PURE__ */ jsx85("span", { className: "bf-cmp-chip__error", role: "alert", children: a.error || labels.attachmentFailed })
+          ]
+        },
+        a.key
+      );
+    }),
+    /* @__PURE__ */ jsx85(AttachmentPreview, { item: preview.item, onClose: preview.close, labels: previewLabels, download, locale })
+  ] });
+}
+var AttachmentChips = memo14(AttachmentChipsInner);
+
+// src/composer/composerOptions.ts
+import { CHAT_MODES, CHAT_MODE_ICON, effortProfile } from "@seanhogg/builderforce-brain-embedded";
+function composerOptionGroups(options, labels) {
+  const { mode, memory, effort, thinking, model, inferenceMode, openMenu, autoMode, session, commands } = options;
+  const thinkingOn = thinking?.value ?? false;
+  const modeGroup = mode ? {
+    value: mode.value,
+    onChange: (next) => mode.onChange(next),
+    choices: CHAT_MODES.map((m) => ({ value: m, label: labels.modeLabel(m), hint: labels.modeHint(m), icon: CHAT_MODE_ICON[m] }))
+  } : void 0;
+  const memoryGroup = memory ? {
+    enabled: memory.enabled,
+    onChange: memory.onChange,
+    describe: (on) => on ? labels.memoryOnHint : labels.memoryOffHint,
+    ...memory.available ? {} : { unavailableReason: labels.memoryUnavailable }
+  } : void 0;
+  const autoGroup = autoMode ? { enabled: autoMode.enabled, onChange: autoMode.onChange, description: labels.autoModeHint } : void 0;
+  return {
+    mode: modeGroup,
+    memory: memoryGroup,
+    autoMode: autoGroup,
+    session,
+    ...effort ? {
+      effort: effort.value,
+      onEffortChange: effort.onChange,
+      // What a level REALLY costs, read from the shared effort table, so the copy can
+      // never promise a budget the request does not send.
+      describeEffort: (level) => {
+        const { maxTokens, thinkingBudgetTokens } = effortProfile(level);
+        const base = labels.effortDesc(level, Math.max(maxTokens, effort.minAnswerTokens ?? 0));
+        return thinkingOn ? `${base} ${labels.effortThinkingSuffix(thinkingBudgetTokens)}` : base;
+      }
+    } : {},
+    ...thinking ? {
+      thinking: thinking.value,
+      onThinkingChange: thinking.onChange,
+      describeThinking: (on) => on ? labels.thinkingOnDesc(effortProfile(effort?.value ?? "balanced").thinkingBudgetTokens) : labels.thinkingOffDesc
+    } : {},
+    model,
+    inferenceMode,
+    openOn: openMenu,
+    ...commands ? { commands } : {}
+  };
+}
+
+// src/composer/ContextMeter.tsx
+import { jsx as jsx86, jsxs as jsxs80 } from "react/jsx-runtime";
+var R = 7;
+var C2 = 2 * Math.PI * R;
+function ContextMeter({ usage, labels, locale }) {
+  if (!usage) return null;
+  const used = formatTokens(usage.promptTokens, locale);
+  const window2 = usage.contextWindow;
+  if (!window2) {
+    const hint2 = fill(labels.contextMeterHintTokens, { used });
+    return /* @__PURE__ */ jsx86("span", { className: "bf-ctx-meter", title: hint2, "aria-label": hint2, role: "note", children: /* @__PURE__ */ jsx86("span", { className: "bf-ctx-meter__text", children: used }) });
+  }
+  const percent = Math.min(100, Math.round(usage.promptTokens / window2 * 100));
+  const shown = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(percent / 100);
+  const hint = fill(labels.contextMeterHint, { used, limit: formatTokens(window2, locale), percent: shown });
+  const tone = percent >= 90 ? " bf-ctx-meter--full" : percent >= 70 ? " bf-ctx-meter--high" : "";
+  return /* @__PURE__ */ jsxs80(
+    "span",
+    {
+      className: `bf-ctx-meter${tone}`,
+      title: hint,
+      role: "meter",
+      "aria-label": hint,
+      "aria-valuemin": 0,
+      "aria-valuemax": 100,
+      "aria-valuenow": percent,
+      children: [
+        /* @__PURE__ */ jsxs80("svg", { className: "bf-ctx-meter__ring", width: "16", height: "16", viewBox: "0 0 18 18", "aria-hidden": "true", children: [
+          /* @__PURE__ */ jsx86("circle", { className: "bf-ctx-meter__track", cx: "9", cy: "9", r: R, fill: "none", strokeWidth: "2.5" }),
+          /* @__PURE__ */ jsx86(
+            "circle",
+            {
+              className: "bf-ctx-meter__fill",
+              cx: "9",
+              cy: "9",
+              r: R,
+              fill: "none",
+              strokeWidth: "2.5",
+              strokeLinecap: "round",
+              strokeDasharray: `${percent / 100 * C2} ${C2}`,
+              transform: "rotate(-90 9 9)"
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsx86("span", { className: "bf-ctx-meter__text", children: shown })
+      ]
+    }
+  );
+}
+
+// src/composer/BrainComposer.tsx
+import { useDraftIsEmpty } from "@seanhogg/builderforce-brain-embedded";
+
+// src/composer/ComposerTextBox.tsx
+import { memo as memo15 } from "react";
+import { useDraftText } from "@seanhogg/builderforce-brain-embedded";
+
+// src/mention/CommandAutocomplete.tsx
+import { useCallback as useCallback28 } from "react";
+import { Fragment as Fragment30, jsx as jsx87, jsxs as jsxs81 } from "react/jsx-runtime";
+var DEFAULT_COMMAND_LABELS = {
+  noMatches: "No matching commands"
+};
+function activeCommandToken(text, caret) {
+  const lead = /^\s*\//.exec(text);
+  if (!lead) return null;
+  const slash = lead[0].length - 1;
+  if (caret <= slash) return null;
+  const name = /^\S*/.exec(text.slice(slash + 1))?.[0] ?? "";
+  const end = slash + 1 + name.length;
+  if (caret > end) return null;
+  if (name.includes("/")) return null;
+  return { query: text.slice(slash + 1, caret), start: slash, end };
+}
+function filterCommandEntries(entries, query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return entries;
+  const rank = (e) => {
+    const id = e.id.toLowerCase();
+    if (id === q) return 0;
+    if (id.startsWith(q)) return 1;
+    if (id.includes(q)) return 2;
+    return e.syntax.toLowerCase().includes(q) ? 3 : -1;
+  };
+  return entries.map((e) => ({ e, r: rank(e) })).filter((s) => s.r >= 0).sort((a, b) => a.r - b.r).map((s) => s.e);
+}
+function commandPickEdit(entry, token, text) {
+  const before = text.slice(0, token.start).trimStart();
+  let after = text.slice(token.end);
+  if (entry.runnable) {
+    if (after.startsWith(" ")) after = after.slice(1);
+    return { text: before + after, caret: before.length };
+  }
+  const insert = entry.insertText;
+  if (insert.endsWith(" ") && after.startsWith(" ")) after = after.slice(1);
+  return { text: before + insert + after, caret: before.length + insert.length };
+}
+function commandDisabledEnterEdit(entry, token, text) {
+  const before = text.slice(0, token.start).trimStart();
+  const line2 = `/${entry.id}`;
+  return { text: before + line2 + text.slice(token.end), caret: before.length + line2.length };
+}
+var NO_ENTRIES = [];
+var commandKey = (e) => e.id;
+var commandUnavailable = (e) => !e.availability.ok;
+function useCommandAutocomplete(opts) {
+  const { textareaRef, value, setValue, commands, labels, disabled } = opts;
+  const unavailable = labels?.commandUnavailable ?? DEFAULT_PROMPT_OPTIONS_LABELS.commandUnavailable;
+  const title = labels?.actionsTab ?? DEFAULT_PROMPT_OPTIONS_LABELS.actionsTab;
+  const candidates = commands?.help.entries ?? NO_ENTRIES;
+  const emptyLabel = candidates.length === 0 ? labels?.actionsEmpty ?? DEFAULT_PROMPT_OPTIONS_LABELS.actionsEmpty : labels?.noMatches ?? DEFAULT_COMMAND_LABELS.noMatches;
+  const onChoose = commands?.onChoose;
+  const onPick = useCallback28((entry) => {
+    if (entry.runnable) onChoose?.(entry.id);
+  }, [onChoose]);
+  const renderItem = useCallback28((entry) => {
+    const reason = entry.availability.ok ? void 0 : entry.availability.reason;
+    return /* @__PURE__ */ jsxs81(Fragment30, { children: [
+      /* @__PURE__ */ jsxs81("span", { className: "bf-cmp-typeahead__col", children: [
+        /* @__PURE__ */ jsx87("span", { className: "bf-cmp-typeahead__code", children: entry.syntax }),
+        /* @__PURE__ */ jsx87("span", { className: "bf-cmp-typeahead__detail", title: reason ?? entry.description, children: reason ?? entry.description })
+      ] }),
+      reason !== void 0 && /* @__PURE__ */ jsx87("span", { className: "bf-cmp-typeahead__tag", children: unavailable })
+    ] });
+  }, [unavailable]);
+  return useTriggerAutocomplete({
+    textareaRef,
+    value,
+    setValue,
+    enabled: !!commands && !disabled,
+    detect: activeCommandToken,
+    candidates,
+    filter: filterCommandEntries,
+    itemKey: commandKey,
+    renderItem,
+    isDisabled: commandUnavailable,
+    edit: commandPickEdit,
+    onPick,
+    listLabel: title,
+    heading: title,
+    emptyLabel,
+    // `/` was typed in the command position: even "no commands here" is worth saying.
+    openWithoutCandidates: true,
+    disabledEnterEdit: commandDisabledEnterEdit
+  });
+}
+
+// src/composer/ComposerTextBox.tsx
+import { Fragment as Fragment31, jsx as jsx88, jsxs as jsxs82 } from "react/jsx-runtime";
+var noop = () => void 0;
+var NO_PARTICIPANTS = [];
+var NO_TICKETS = [];
+function ComposerTextBoxInner(props) {
+  const {
+    textareaRef,
+    rows,
+    placeholder,
+    ariaLabel,
+    disabled,
+    submitOnEnter,
+    running,
+    canQueue,
+    onSubmit,
+    onQueue,
+    onPaste,
+    onFocus,
+    onBlur,
+    mentions,
+    tickets,
+    commands,
+    pickersDisabled,
+    mentionLabels,
+    ticketLabels,
+    commandLabels,
+    draftStore,
+    onChange
+  } = props;
+  const storeText = useDraftText(draftStore ?? UNUSED_STORE);
+  const value = draftStore ? storeText : props.value ?? "";
+  const setValue = draftStore ? draftStore.set : onChange ?? noop;
+  const command = useCommandAutocomplete({ textareaRef, value, setValue, commands, labels: commandLabels, disabled });
+  const mention = useMentionAutocomplete({
+    textareaRef,
+    value,
+    setValue,
+    participants: mentions?.participants ?? NO_PARTICIPANTS,
+    onPick: mentions?.onPick ?? noop,
+    disabled: disabled || pickersDisabled || !mentions,
+    labels: mentionLabels,
+    detail: mentions?.detail
+  });
+  const ticket = useTicketAutocomplete({
+    textareaRef,
+    value,
+    setValue,
+    tickets: tickets?.tickets ?? NO_TICKETS,
+    onPick: tickets?.onPick ?? noop,
+    disabled: disabled || pickersDisabled || !tickets,
+    labels: ticketLabels
+  });
+  const active = command.open ? command : ticket.open ? ticket : mention.open ? mention : null;
+  const anyTrigger = !!commands || !!mentions || !!tickets;
+  const onKeyDown = (e) => {
+    if (active?.onKeyDown(e)) return;
+    if (submitOnEnter && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      if (e.altKey && running && canQueue) onQueue();
+      else onSubmit();
+    }
+  };
+  return /* @__PURE__ */ jsxs82(Fragment31, { children: [
+    active?.popup,
+    /* @__PURE__ */ jsx88(
+      "textarea",
+      {
+        ref: textareaRef,
+        className: "bf-cmp-input",
+        rows,
+        value,
+        placeholder,
+        "aria-label": ariaLabel,
+        "aria-autocomplete": anyTrigger ? "list" : void 0,
+        ...active?.inputAria,
+        disabled,
+        onChange: (e) => setValue(e.target.value),
+        onFocus,
+        onBlur,
+        onPaste,
+        onSelect: () => {
+          command.onSelect();
+          mention.onSelect();
+          ticket.onSelect();
+        },
+        onKeyDown
+      }
+    )
+  ] });
+}
+var ComposerTextBox = memo15(ComposerTextBoxInner);
+
+// src/composer/labels.ts
+var n = (v) => v.toLocaleString();
+var DEFAULT_COMPOSER_LABELS = {
+  placeholder: "Message\u2026",
+  add: "Add",
+  upload: "Upload from computer",
+  uploading: "Uploading\u2026",
+  addContext: "Add context",
+  browseWeb: "Browse the web",
+  on: "On",
+  off: "Off",
+  remove: "Remove",
+  attachmentUploading: "Uploading",
+  attachmentFailed: "Upload failed",
+  sendWaitsForUploads: "Your message will send as soon as the attachments finish uploading.",
+  sendBlockedByFailedUpload: "An attachment could not be uploaded. Remove it, or attach it again, before sending.",
+  send: "Send",
+  queueSend: "Send into the running turn now",
+  queueHold: "Queue message \u2014 sends when the current run finishes",
+  queueAfter: (keys) => `Queue for after the run (${keys})`,
+  queueAfterShort: "Queue",
+  stop: "Stop",
+  dictate: "Dictate",
+  stopDictation: "Stop dictation",
+  modeLabel: (mode) => mode === "work" ? "Work" : "Chat",
+  modeHint: (mode) => mode === "work" ? "Turn what we agree into tracked work \u2014 open the ticket, staff it, and dispatch an agent to run it" : "Just answer \u2014 read and reason as much as needed, but do not open or dispatch board work",
+  memoryOnHint: "Memory on \u2014 this chat recalls and learns from the project memory",
+  memoryOffHint: "Memory off \u2014 this chat is a scratch space (no recall, no learning)",
+  memoryUnavailable: "This chat has no project memory to recall from \u2014 link it to a project first",
+  autoModeHint: "Auto-approve tool actions without asking",
+  effortDesc: (level, answer) => ({
+    quick: `Fastest and cheapest \u2014 short, direct answers. Up to ${n(answer)} answer tokens.`,
+    balanced: `The default \u2014 normal depth. Up to ${n(answer)} answer tokens.`,
+    thorough: `Deepest and slowest \u2014 exhaustive, verifies its work. Up to ${n(answer)} answer tokens.`
+  })[level],
+  effortThinkingSuffix: (thinking) => `Plus up to ${n(thinking)} thinking tokens.`,
+  thinkingOnDesc: (budget) => `The model reasons before answering, with a ${n(budget)}-token thinking budget at this effort. Slower, better on hard problems.`,
+  thinkingOffDesc: "Off \u2014 the model answers directly. Turn on for a reasoning pass before the answer.",
+  contextMeterHint: "Context: {used} of {limit} tokens on the last turn ({percent}). Older history is auto-compacted as it fills.",
+  contextMeterHintTokens: "Context: {used} tokens on the last turn. Older history is auto-compacted as it fills."
+};
+function composerLabels(overrides) {
+  return overrides ? { ...DEFAULT_COMPOSER_LABELS, ...overrides } : DEFAULT_COMPOSER_LABELS;
+}
+function composerLabelsFrom(lookup, overrides) {
+  const d = DEFAULT_COMPOSER_LABELS;
+  return {
+    ...stringsFrom(d, lookup),
+    queueAfter: (keys) => lookup("queueAfter", { keys }) || d.queueAfter(keys),
+    modeLabel: (mode) => lookup(`modeLabel.${mode}`) || d.modeLabel(mode),
+    modeHint: (mode) => lookup(`modeHint.${mode}`) || d.modeHint(mode),
+    effortDesc: (level, answer) => lookup(`effortDesc.${level}`, { answer }) || d.effortDesc(level, answer),
+    effortThinkingSuffix: (thinking) => lookup("effortThinkingSuffix", { thinking }) || d.effortThinkingSuffix(thinking),
+    thinkingOnDesc: (budget) => lookup("thinkingOnDesc", { budget }) || d.thinkingOnDesc(budget),
+    ...overrides
+  };
+}
+
+// src/composer/useUploadGate.ts
+import { useCallback as useCallback29, useEffect as useEffect30, useRef as useRef27, useState as useState42 } from "react";
+function useUploadGate(items) {
+  const uploading = !!items?.some((a) => a.status === "uploading");
+  const failed = !!items?.some((a) => a.status === "error");
+  const [held, setHeld] = useState42(null);
+  const [refused, setRefused] = useState42(false);
+  const live = useRef27({ uploading, failed });
+  live.current = { uploading, failed };
+  const intercept = useCallback29((resend) => {
+    const { uploading: busy, failed: broken } = live.current;
+    if (broken) {
+      setHeld(null);
+      setRefused(true);
+      return true;
+    }
+    if (busy) {
+      setHeld(() => resend);
+      return true;
+    }
+    return false;
+  }, []);
+  useEffect30(() => {
+    if (!held || uploading) return;
+    setHeld(null);
+    if (failed) setRefused(true);
+    else held();
+  }, [held, uploading, failed]);
+  useEffect30(() => {
+    if (refused && !failed) setRefused(false);
+  }, [refused, failed]);
+  const notice = held ? "waiting" : refused && failed ? "failed" : null;
+  return { notice, intercept };
+}
+
+// src/composer/BrainComposer.tsx
+import { Fragment as Fragment32, jsx as jsx89, jsxs as jsxs83 } from "react/jsx-runtime";
+function BrainComposerInner(props) {
+  const {
+    draftStore,
+    value,
+    onChange,
+    onSubmit,
+    running = false,
+    onStop,
+    onQueue,
+    sendSteers,
+    disabled = false,
+    blockedNotice,
+    placeholder,
+    ariaLabel,
+    rows = 2,
+    submitOnEnter = true,
+    focusToken,
+    options,
+    account,
+    onAccountSettings,
+    attachments,
+    onAddContext,
+    webBrowsing,
+    addMenuItems,
+    mentions,
+    tickets,
+    pickersDisabled = false,
+    voice = false,
+    context,
+    contextUsage,
+    above,
+    suggestions,
+    below,
+    modeGate,
+    labels: labelBundle,
+    className
+  } = props;
+  const labels = composerLabels(labelBundle?.composer);
+  const textareaRef = useRef28(null);
+  const [focused, setFocused] = useState43(false);
+  const [dragging, setDragging] = useState43(false);
+  const storeEmpty = useDraftIsEmpty(draftStore ?? UNUSED_STORE);
+  const empty = draftStore ? storeEmpty : !(value ?? "").trim();
+  const valueRef = useRef28(value ?? "");
+  valueRef.current = value ?? "";
+  const getValue = useCallback30(() => draftStore ? draftStore.get() : valueRef.current, [draftStore]);
+  const onChangeRef = useRef28(onChange);
+  onChangeRef.current = onChange;
+  const setValue = useCallback30((next) => {
+    if (draftStore) draftStore.set(next);
+    else {
+      valueRef.current = next;
+      onChangeRef.current?.(next);
+    }
+  }, [draftStore]);
+  useEffect31(() => {
+    if (focusToken == null) return;
+    const el = textareaRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [focusToken]);
+  const canSubmit = !empty && !disabled;
+  const ownGate = useInferenceModeGate(options.inferenceMode);
+  const gate = modeGate ?? ownGate;
+  const uploadGate = useUploadGate(attachments?.items);
+  const live = useRef28({ onSubmit, onQueue, gate, disabled, getValue, uploadGate });
+  live.current = { onSubmit, onQueue, gate, disabled, getValue, uploadGate };
+  const submit = useCallback30(function submitNow() {
+    const { onSubmit: send, gate: g, disabled: closed, getValue: read, uploadGate: uploads } = live.current;
+    if (closed || !read().trim()) return;
+    if (uploads.intercept(submitNow)) return;
+    g.request(() => send());
+  }, []);
+  const queue = useCallback30(function queueNow() {
+    const { onQueue: hold, gate: g, disabled: closed, getValue: read, uploadGate: uploads } = live.current;
+    if (closed || !hold || !read().trim()) return;
+    if (uploads.intercept(queueNow)) return;
+    g.request(() => hold());
+  }, []);
+  const attachmentsRef = useRef28(attachments);
+  attachmentsRef.current = attachments;
+  const onPaste = useCallback30((e) => {
+    const target = attachmentsRef.current;
+    if (!target) return;
+    const files = Array.from(e.clipboardData?.items ?? []).filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).filter((f) => !!f);
+    if (files.length) {
+      e.preventDefault();
+      target.onAdd(files);
+    }
+  }, []);
+  const onFocus = useCallback30(() => setFocused(true), []);
+  const onBlur = useCallback30(() => setFocused(false), []);
+  const onDrop = (e) => {
+    setDragging(false);
+    if (!attachments) return;
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    if (files.length) {
+      e.preventDefault();
+      attachments.onAdd(files);
+    }
+  };
+  const groups = composerOptionGroups(options, labels);
+  const statusNode = account ? /* @__PURE__ */ jsx89(
+    WorkStatusPanel,
+    {
+      request: account.request,
+      projectId: account.projectId,
+      labels: labelBundle?.status,
+      locale: account.locale,
+      onUpgrade: account.onUpgrade
+    }
+  ) : void 0;
+  const connectionsNode = account?.connections ? /* @__PURE__ */ jsx89(ConnectionsPanel, { connections: account.connections, labels: labelBundle?.connections }) : null;
+  const spendTab = account ? {
+    label: spendLabels(labelBundle?.spend).spendHeading,
+    content: /* @__PURE__ */ jsx89(
+      WorkSpendPanel,
+      {
+        request: account.request,
+        labels: labelBundle?.spend,
+        loadingLabel: workStatusLabels(labelBundle?.status).loading,
+        locale: account.locale
+      }
+    )
+  } : void 0;
+  const previewLabels = useMemo22(() => attachmentPreviewLabels(labelBundle?.attachmentPreview), [labelBundle?.attachmentPreview]);
+  const chips = attachments ? /* @__PURE__ */ jsx89(
+    AttachmentChips,
+    {
+      items: attachments.items,
+      onRemove: attachments.onRemove,
+      labels,
+      previewLabels,
+      download: attachments.onDownload,
+      locale: account?.locale
+    }
+  ) : null;
+  const uploadNote = uploadGate.notice ? /* @__PURE__ */ jsx89("div", { className: `bf-cmp-upload-note${uploadGate.notice === "failed" ? " bf-cmp-upload-note--error" : ""}`, role: "status", "aria-live": "polite", children: uploadGate.notice === "failed" ? labels.sendBlockedByFailedUpload : labels.sendWaitsForUploads }) : null;
+  const showSuggestions = !!suggestions?.items.length && empty && !running;
+  const modeQuestion = gate.asking ? /* @__PURE__ */ jsx89(InferenceModeFirstRun, { labels: promptOptionsLabels(labelBundle?.options), onChoose: gate.choose }) : null;
+  const aboveBox = modeQuestion || above || showSuggestions || uploadNote || attachments && attachments.items.length > 0 ? /* @__PURE__ */ jsxs83(Fragment32, { children: [
+    modeQuestion,
+    above,
+    showSuggestions && /* @__PURE__ */ jsx89(SuggestionRow, { items: suggestions.items, ariaLabel: suggestions.label }),
+    chips,
+    uploadNote
+  ] }) : void 0;
+  const optionCopy = labelBundle?.options;
+  const commandCopy = labelBundle?.command;
+  const commandLabels = useMemo22(() => ({
+    actionsTab: optionCopy?.actionsTab,
+    actionsEmpty: optionCopy?.actionsEmpty,
+    commandUnavailable: optionCopy?.commandUnavailable,
+    ...commandCopy
+  }), [optionCopy, commandCopy]);
+  const source = draftStore ? { draftStore } : { value: value ?? "", onChange: setValue };
+  const resolvedPlaceholder = placeholder ?? labels.placeholder;
+  return /* @__PURE__ */ jsxs83("div", { className: ["bf-cmp", className].filter(Boolean).join(" "), children: [
+    blockedNotice,
+    /* @__PURE__ */ jsx89(
+      PromptPanel,
+      {
+        active: focused || !empty,
+        dragging,
+        onDragOver: attachments ? (e) => {
+          e.preventDefault();
+          setDragging(true);
+        } : void 0,
+        onDragLeave: attachments ? () => setDragging(false) : void 0,
+        onDrop: attachments ? onDrop : void 0,
+        status: aboveBox,
+        input: /* @__PURE__ */ jsx89(
+          ComposerTextBox,
+          {
+            ...source,
+            textareaRef,
+            rows,
+            placeholder: resolvedPlaceholder,
+            ariaLabel: ariaLabel ?? resolvedPlaceholder,
+            disabled,
+            submitOnEnter,
+            running,
+            canQueue: !!onQueue,
+            onSubmit: submit,
+            onQueue: queue,
+            onPaste,
+            onFocus,
+            onBlur,
+            mentions,
+            tickets,
+            commands: options.commands,
+            pickersDisabled,
+            mentionLabels: labelBundle?.mention,
+            ticketLabels: labelBundle?.ticket,
+            commandLabels
+          }
+        ),
+        actions: /* @__PURE__ */ jsxs83(Fragment32, { children: [
+          /* @__PURE__ */ jsx89(
+            ComposerAddMenu,
+            {
+              labels,
+              disabled,
+              onAttachFiles: attachments?.onAdd,
+              uploading: attachments?.uploading,
+              accept: attachments?.accept,
+              onAddContext,
+              webBrowsing,
+              items: addMenuItems
+            }
+          ),
+          /* @__PURE__ */ jsx89(
+            PromptOptionsMenu,
+            {
+              labels: labelBundle?.options,
+              disabled,
+              ...groups,
+              status: statusNode && /* @__PURE__ */ jsxs83(Fragment32, { children: [
+                statusNode,
+                connectionsNode
+              ] }),
+              spend: spendTab,
+              onAccountSettings
+            }
+          )
+        ] }),
+        context: context || contextUsage ? /* @__PURE__ */ jsxs83(Fragment32, { children: [
+          context,
+          /* @__PURE__ */ jsx89(ContextMeter, { usage: contextUsage, labels, locale: account?.locale })
+        ] }) : void 0,
+        primaryAction: /* @__PURE__ */ jsx89(
+          ComposerTrailingButton,
+          {
+            labels,
+            canSubmit,
+            running,
+            disabled,
+            onSend: submit,
+            onStop,
+            ...onQueue ? { onQueue: queue } : {},
+            ...sendSteers !== void 0 ? { sendSteers } : {},
+            voice: voice ? { getValue, setValue } : void 0
+          }
+        )
+      }
+    ),
+    below
+  ] });
+}
+var BrainComposer = memo16(BrainComposerInner);
+
+// src/composer/useChatMemorySwitch.ts
+import { useCallback as useCallback31, useEffect as useEffect32, useState as useState44 } from "react";
+function useChatMemorySwitch(opts) {
+  const { chatId, serverValue, persist } = opts;
+  const [enabled, setLocal] = useState44(serverValue ?? true);
+  useEffect32(() => {
+    setLocal(serverValue ?? true);
+  }, [chatId, serverValue]);
+  const setEnabled = useCallback31((on) => {
+    setLocal(on);
+    if (chatId == null) return;
+    persist(chatId, on).catch(() => setLocal(!on));
+  }, [chatId, persist]);
+  return { enabled, setEnabled };
+}
+
+// src/composer/brainComposerLabels.ts
+function scopedLookup(lookup, part) {
+  return (key, values) => lookup(`${part}.${key}`, values);
+}
+function brainComposerLabelsFrom(lookup, overrides) {
+  return {
+    composer: composerLabelsFrom(scopedLookup(lookup, "composer"), overrides?.composer),
+    options: { ...promptOptionsLabelsFrom(scopedLookup(lookup, "options")), ...overrides?.options },
+    status: workStatusLabelsFrom(scopedLookup(lookup, "status")),
+    spend: spendLabelsFrom(scopedLookup(lookup, "spend")),
+    connections: connectionsLabelsFrom(scopedLookup(lookup, "connections")),
+    mention: stringsFrom(DEFAULT_MENTION_LABELS, scopedLookup(lookup, "mention")),
+    ticket: stringsFrom(DEFAULT_TICKET_TAG_LABELS, scopedLookup(lookup, "ticket")),
+    command: stringsFrom(DEFAULT_COMMAND_LABELS, scopedLookup(lookup, "command")),
+    attachmentPreview: attachmentPreviewLabelsFrom(scopedLookup(lookup, "attachmentPreview"))
+  };
+}
+
+// src/composer/composerModel.ts
+import {
+  EMPTY_GATEWAY_MODEL_OPTIONS
+} from "@seanhogg/builderforce-brain-embedded";
+function composerCatalogLoaded(catalog) {
+  return catalog != null && catalog !== EMPTY_GATEWAY_MODEL_OPTIONS;
+}
+function withLocalModels(catalog, local) {
+  const base = catalog ?? EMPTY_GATEWAY_MODEL_OPTIONS;
+  if (!local || local.length === 0) return base;
+  return { ...base, options: { ...base.options, local } };
+}
+function modelSelectionFrom(pin) {
+  if (pin.model && pin.strict !== false) return { mode: "model", model: pin.model };
+  return pin.routingMode === "byo_pool" ? { mode: "byo_pool" } : { mode: "auto" };
+}
+function composerModel(input) {
+  const listed = withLocalModels(input.catalog, input.local);
+  return {
+    selection: input.selection,
+    options: input.byoPool === false ? { ...listed.options, byoPool: false } : listed.options,
+    onChange: input.onChange,
+    effective: input.effective,
+    identity: (input.catalog ? input.catalog.identity : void 0) ?? input.fallbackIdentity,
+    localStore: input.localStore,
+    identityPending: input.identityPending ?? !composerCatalogLoaded(input.catalog)
+  };
+}
+export {
+  ActionsPane,
+  AiSurface,
+  AttachmentPreview,
+  Avatar,
+  BUILDERFORCE_PRODUCT_NAME,
+  BrainComposer,
+  BrainMark,
+  BrainTimeline,
+  ChatErrorBanner,
+  ChatHistoryList,
+  ChatHistoryRow,
+  ChatTicketStats,
+  ChatTicketsPanel,
+  ConnectionsPanel,
+  ContextChip,
+  CopyButton,
+  DEFAULT_ASK_USER_LABELS,
+  DEFAULT_ATTACHMENT_PREVIEW_LABELS,
+  DEFAULT_CHAT_ERROR_LABELS,
+  DEFAULT_CHAT_HISTORY_LABELS,
+  DEFAULT_CHAT_TICKETS_LABELS,
+  DEFAULT_COMPOSER_LABELS,
+  DEFAULT_CONNECTIONS_LABELS,
+  DEFAULT_EVERMIND_LABELS,
+  DEFAULT_INFERENCE_MODE_LABELS,
+  DEFAULT_INLINE_CHAT_TITLE_LABELS,
+  DEFAULT_LIVE_ACTIVITY_LABELS,
+  DEFAULT_LOCAL_MODEL_LABELS,
+  DEFAULT_LOCAL_RAIL_LABELS,
+  DEFAULT_MENTION_LABELS,
+  DEFAULT_MODEL_FALLBACK_LABELS,
+  DEFAULT_MODEL_IDENTITY3 as DEFAULT_MODEL_IDENTITY,
+  DEFAULT_MODEL_MOVE_LABELS,
+  DEFAULT_PENDING_CHANGES_LABELS,
+  DEFAULT_PERSONA_PICKER_LABELS,
+  DEFAULT_PREFETCH_CHIP_LABELS,
+  DEFAULT_PROJECT360_LABELS,
+  DEFAULT_PROJECT_LIST_LABELS,
+  DEFAULT_PROMPT_OPTIONS_LABELS,
+  DEFAULT_QUEUED_TURN_LABELS,
+  DEFAULT_RECIPIENT_PICKER_LABELS,
+  DEFAULT_SPEND_LABELS,
+  DEFAULT_SURFACE_HEADER_LABELS,
+  DEFAULT_TICKET_TAG_LABELS,
+  DEFAULT_TIMELINE_LABELS,
+  DEFAULT_TOOL_CONFIRM_LABELS,
+  DEFAULT_TRANSLATION_LABELS,
+  DEFAULT_WORK_STATUS_LABELS,
+  EXPAND_ICON_PATH,
+  EvermindConsole,
+  HeaderIcon,
+  HealthRing,
+  INFERENCE_MODE_LABEL_FIELDS,
+  InferenceModeControl,
+  InferenceModeFirstRun,
+  InlineChatTitle,
+  InterruptedRunRow,
+  LOCAL_BACKEND_LABEL,
+  LOCAL_MODEL_LABEL_FIELDS,
+  LOCAL_UNSUPPORTED_LABEL,
+  LiveActivity,
+  LocalModelList,
+  LocalModelRow,
+  MIN_DETECT_CONFIDENCE,
+  MODEL_CATEGORIES2 as MODEL_CATEGORIES,
+  Markdown,
+  ModelFallbackNotice,
+  OriginalRequest,
+  PROJECT_EVERMIND_MODEL_PREFIX,
+  PendingChangesList,
+  PendingQuestionBanner,
+  PersonaPicker,
+  PrefetchAnswerChips,
+  PrefetchConfirmChip,
+  Project360View,
+  ProjectListView,
+  PromptOptionsMenu,
+  PromptPanel,
+  QuestionCard,
+  QueuedTurnChips,
+  RUNNABLE_KINDS,
+  RailFreshnessLine,
+  RailSyncSummary,
+  RecipientPicker,
+  RecipientsBadge,
+  SLOW_AFTER_MS,
+  SpendBreakdown,
+  SpendPill,
+  StarterGroup,
+  StarterTile,
+  SuggestionRow,
+  Sunburst,
+  SurfaceEmptyState,
+  SurfaceFooter,
+  SurfaceHeader,
+  SurfaceLauncher,
+  SurfaceTabs,
+  SyncStatusBadge,
+  TICKET_KINDS,
+  TRANSLATE_BATCH_MAX,
+  TRANSLATION_LABEL_FIELDS,
+  ToolConfirmBar,
+  ToolStep,
+  TranslatableText,
+  TranslationPickerScope,
+  TranslationProvider,
+  WorkSpendPanel,
+  WorkStatusPanel,
+  activeModelKey2 as activeModelKey,
+  askUserAnchorId,
+  attachmentPreviewLabels,
+  attachmentPreviewLabelsFrom,
+  attachmentsOf,
+  avatarColor,
+  brainComposerLabelsFrom,
+  browserDownload,
+  buildModelItems3 as buildModelItems,
+  buildSettledTimeline,
+  buildTimeline,
+  bundleLookup,
+  byoVendorLabel,
+  cachedConsumptionSnapshot,
+  chatActivityLabelsFrom,
+  chatDiagnosticsReads,
+  chatErrorMessage,
+  chatHistoryLabelsFrom,
+  chatQuestionsReader,
+  chatSwitcherLabel,
+  chatTicketStatsText,
+  chatTicketsLabelsFrom,
+  chatTicketsLabelsFromBundle,
+  chipPreviewItem,
+  commandOf,
+  composerCatalogLoaded,
+  composerLabels,
+  composerLabelsFrom,
+  composerModel,
+  connectionsLabelsFrom,
+  createChatTicketsRestAdapter,
+  createCloudTranslate,
+  createEvermindRestAdapter,
+  createTranslateBatcher,
+  dataCopyOf,
+  defaultTranslationCache,
+  detectForeignLanguage,
+  displayModelName3 as displayModelName,
+  evermindLabelsFromBundle,
+  evermindLearnedStatus,
+  evermindNextAction,
+  fetchConsumptionSnapshot,
+  filterModelItems2 as filterModelItems,
+  formatContextTokens,
+  formatDownloadSize,
+  formatDuration,
+  formatElapsed,
+  formatFileSize,
+  formatParams,
+  formatTokens,
+  formatUsd,
+  groupAbsorbed,
+  healthRingColor,
+  indexedDbTranslationCache,
+  inferenceModeCopy,
+  inferenceModeOption,
+  initialsOf,
+  invalidateConsumptionSnapshot,
+  isManagerRole,
+  languageDisplayName,
+  liveActivityLabelsFrom,
+  loadEvermindBuilds,
+  localModelLabelsFrom,
+  localRailLabelsFrom,
+  localRailLabelsFromBundle,
+  memoryTranslationCache,
+  modelCategoryLabel2 as modelCategoryLabel,
+  modelInUse2 as modelInUse,
+  modelMoveLine,
+  modelMoveOf,
+  modelRemedies,
+  modelSelectionFrom,
+  ownMessageOf,
+  parseAskUser,
+  pendingChangesSummary,
+  perMillionUsd,
+  planIsPaid,
+  preferredEvermindBuild,
+  prefetchChipLabelsFrom,
+  prefetchLabelText,
+  premiumCostLabel,
+  productForPlan,
+  productModelName,
+  promptOptionsLabels,
+  promptOptionsLabelsFrom,
+  promptTrailingAction,
+  publishedEvermindModels,
+  railTicketLabel,
+  requestComposerMenu,
+  resolvePendingChangesLabels,
+  resolveTeacherOptions,
+  revealsModelId,
+  rovingRadioNextIndex,
+  safeAttachmentUrl,
+  saveBlobAs,
+  selectPendingAskUser,
+  serializeAskUser,
+  shellOutcomeOf,
+  spendLabels,
+  spendLabelsFrom,
+  strandedReplyKey,
+  streamingNode,
+  stringsFrom,
+  stripAskUser,
+  subscribeConsumptionSnapshot,
+  timelineCatalogLookup,
+  timelineLabelsFrom,
+  toolConfirmLabelsFrom,
+  toolConfirmPreview,
+  toolPreview,
+  toolStepView,
+  translateWithEngines,
+  translationCacheKey,
+  translationLabelsFrom,
+  useAttachmentPreview,
+  useChatActivitySignal,
+  useChatMemorySwitch,
+  useChatParticipants,
+  useChatRowActions,
+  useComposerMenuRequest,
+  useConsumptionSnapshot,
+  useDismissibleNotice,
+  useHideDoneTickets,
+  useInferenceModeGate,
+  useLocalModels,
+  useMentionAutocomplete,
+  useModelFallback,
+  usePickerOpener,
+  usePopover,
+  useProviderReconnect,
+  useRecipientChoice,
+  useRovingRadioGroup,
+  useTicketAutocomplete,
+  useTranslatedText,
+  useTranslationContext,
+  useUploadGate,
+  useVoiceDictation,
+  withLocalModels,
+  workStatusLabels,
+  workStatusLabelsFrom
+};
+//# sourceMappingURL=index.mjs.map

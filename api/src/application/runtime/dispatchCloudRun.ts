@@ -49,7 +49,7 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { executions, projectRepositories, projects, tasks } from '../../infrastructure/database/schema';
 import { deliverToPinnedHosts, getDispatchTargets, type DispatchMessage } from './hostDelivery';
-import { admissionOutcome, admissionRefusalOf, admitCloudRun, preAdmitRun } from './dispatchAdmission';
+import { admissionOutcome, admissionRefusalOf, cloudStartRefusalOf, type CloudStartRefusal, admitCloudRun, preAdmitRun } from './dispatchAdmission';
 import type { DeferredParkRequest } from './deferredDispatch';
 import { submittingUserId } from './dispatcherLabel';
 import { isHostBoundRun } from './runHostBinding';
@@ -440,15 +440,6 @@ export async function dispatchCloudRunForTask(
   return refusal ? { executionId: null, refusal } : { executionId: execution.id };
 }
 
-
-export type CloudStartRefusal = {
-  reason: 'model_not_entitled' | 'agent_budget_exhausted' | 'ticket_branch_unavailable';
-  message: string;
-};
-
-export function cloudStartRefusalOf(result: unknown): CloudStartRefusal | undefined {
-  return (result as { refusal?: CloudStartRefusal } | null)?.refusal;
-}
 
 /** The post-submit dispatch core, free of any request context. */
 export async function startDispatchedExecution(

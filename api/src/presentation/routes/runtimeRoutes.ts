@@ -4,7 +4,7 @@ import { reportCaughtError } from '../../application/observability/caughtErrorRe
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { admissionRefusalToResponse, replayOnIdempotencyKey, steerRateAdmission, steerTextAdmission, submitRunGates } from './executionAdmissionGate';
-import { admissionRefusalOf } from '../../application/runtime/dispatchAdmission';
+import { admissionRefusalOf, cloudStartRefusalOf } from '../../application/runtime/dispatchAdmission';
 import { resolveDefaultRepoForTask } from '../../application/repos/resolveDefaultRepo';
 import { dispatchGithubActionsRun, githubActionsAvailable } from '../../application/runtime/githubActionsDispatch';
 import { resolveTicketRepoContext } from '../../application/repos/commitFileAsPendingChange';
@@ -50,7 +50,7 @@ import {
 } from '../../application/runtime/cloudAgentEngine';
 import { resolveDefaultCloudAgentRef, UNATTRIBUTED_RUN_MESSAGE } from '../../application/runtime/defaultCloudAgent';
 import {
-  cloudStartRefusalOf, dispatchCloudRunForTask, startDispatchedExecution, storedPayloadOf,
+  dispatchCloudRunForTask, startDispatchedExecution, storedPayloadOf,
   type ExecutionTaskRow, type SubmittedExecution,
 } from '../../application/runtime/dispatchCloudRun';
 import { getDispatchTargets, dispatchToAgentHost, type DispatchMessage } from '../../application/runtime/hostDelivery';

@@ -13,6 +13,7 @@ import {
 } from './handoffStartTimeout';
 import { gitHubErrorCode, providerAuthFromText, providerAuthOutcome, PROVIDER_AUTH_FAILED } from './providerAuthFailure';
 import { mergeabilityRecord, parsePrMergeability, withPrMergeability } from './prMergeability';
+import { refreshPrExecutionMergeability } from '../repos/refreshPrExecutionMergeability';
 import { emptyDiffTerminalStatus } from './emptyDiffFinalize';
 import { ExecutionStatus } from '../../domain/shared/types';
 import {
@@ -119,4 +120,21 @@ it('uses the selected agent’s cumulative ledger spend as a dispatch refusal', 
     tenantId: 12, cloudAgentRef: 'engineer-qa',
   })).resolves.toMatchObject({ reason: AGENT_BUDGET_EXHAUSTED, message: expect.stringContaining('250/250') });
   expect(where).toHaveBeenCalledOnce();
+});
+
+
+it('refreshes the linked execution when a recorded PR update reports a conflict', async () => {
+  const payload = withPrMergeability('{"executor":"durable"}', mergeabilityRecord({ mergeable: true, mergeableState: 'clean' }));
+  const set = vi.fn((_update: { payload: string }) => ({ where: () => ({ returning: async () => [{ id: 5 }] }) }));
+  const db = {
+    selectDistinct: () => ({ from: () => ({ where: async () => [{ executionId: 5 }] }) }),
+    select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ payload }] }) }) }),
+    update: () => ({ set }),
+  };
+  await refreshPrExecutionMergeability(db as never, 12, 'pr-row', {
+    provider: 'github', host: null, owner: 'fixture', repo: 'example', token: 'unused', number: 48,
+  }, { mergeable: false, mergeableState: 'conflicted' });
+  const updated = set.mock.calls[0]![0].payload;
+  expect(JSON.parse(updated).executor).toBe('durable');
+  expect(parsePrMergeability(updated)).toEqual({ mergeable: false, mergeableState: 'conflicted', mergesCleanly: false });
 });

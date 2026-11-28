@@ -176,7 +176,7 @@ export function createEvermindRestAdapter(opts: EvermindRestOptions): EvermindCo
     adapter.importMemory = async (): Promise<MemoryImportReport | null> => {
       const picked = await pickMemory();
       if (!picked || picked.entries.length === 0) return null;
-      const res = await post<ExtractResponse>('/extract-memories', { entries: picked.entries });
+      const res = await post<ExtractResponse>('/extract-memories', { entries: picked.entries, persistProjectFacts: true });
       const comp = await compactMemory({ files: groupAbsorbed(picked, res.absorbed), version: res.version });
       return {
         fileName: picked.fileName,

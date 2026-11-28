@@ -113,7 +113,7 @@ describe('createEvermindRestAdapter', () => {
       },
     });
     expect(await a.importMemory!()).toEqual({ fileName: 'Synapse', absorbed: 2, skipped: 1, merged: 2, version: 9, compacted: 2, bytesSaved: 120 });
-    expect(calls[0].body).toEqual({ entries: [{ key: 'k1', text: 'one' }, { key: 'k2', text: 'two' }, { key: 'k3', text: 'three' }] });
+    expect(calls[0].body).toEqual({ entries: [{ key: 'k1', text: 'one' }, { key: 'k2', text: 'two' }, { key: 'k3', text: 'three' }], persistProjectFacts: true });
     expect(compacted).toEqual({ files: [{ path: 'store', absorbedKeys: ['k1', 'k3'] }], version: 9 });
   });
 });

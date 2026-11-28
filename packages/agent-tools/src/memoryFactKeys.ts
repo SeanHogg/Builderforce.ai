@@ -3,6 +3,7 @@ import { CONSOLIDATED_KEY_PREFIX } from "@seanhogg/builderforce-memory/working";
 /** Reserved namespaces for durable facts written by platform features. */
 export const MEMORY_FACT_PREFIX = {
   codemap: CONSOLIDATED_KEY_PREFIX,
+  importedMemory: "imported-memory:",
   runOutcome: "run-outcome:",
   team: "team:",
 } as const;

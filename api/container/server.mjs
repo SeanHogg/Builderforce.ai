@@ -54,6 +54,7 @@ import { promisify } from 'node:util';
 import './egressTrust.mjs';
 import { bootJobIdPrefix, closeSandboxBox, cloneWorkspace, createSandboxBox, runShell, serveSandbox, shellUser, spawnShell, verifyShellIsolation } from './sandboxCore.mjs';
 import { killSandboxTree } from './sandboxJobs.mjs';
+import { repoSizeCeilingKb, repoSizeRefusal } from './sandboxGit.mjs';
 import { createPreviewProcess } from './previewProcess.mjs';
 
 const PORT = Number(process.env.PORT || 8080);
@@ -341,6 +342,11 @@ async function openSandbox(spec) {
   const existing = sandboxes.get(spec.executionId);
   if (existing) return { ok: true, branch: existing.branch, reused: true };
   if (!spec.repo || typeof spec.repo.cloneUrl !== 'string') return { ok: false, error: 'no repository to clone' };
+  const over = repoSizeRefusal(spec.repo.sizeKb, repoSizeCeilingKb());
+  if (over) {
+    localServiceEvent(spec, 'runtime.clone', { phase: 'failed', code: over.code }, over.error);
+    return over;
+  }
   const workdir = await newWorkdir(spec.executionId);
   const box = createSandboxBox({ spec, workdir, helperPath: HELPER_PATH, jobIdPrefix: bootJobIdPrefix(), emit: (toolName, detail, result) => localServiceEvent(spec, toolName, detail, result) });
   const abandon = async (error, code) => {
