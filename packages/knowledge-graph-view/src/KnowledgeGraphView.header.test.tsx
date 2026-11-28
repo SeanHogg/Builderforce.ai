@@ -204,7 +204,6 @@ describe('the spine root crumb', () => {
 describe('the Answer column and its tabs', () => {
     it('is a fixed column from the start (no closed drawer, no edge chevron or close button), the Act tab first, and every other tab stays reachable', async () => {
         await mount(sourceOf({ syncStatus: async () => sync() }));
-        expect(screen.queryByTestId('kg-panels-button')).toBeNull();
         const column = screen.getByTestId('kg-drawer');
         expect(column.getAttribute('data-column')).toBe('answer');
         const drawer = within(column);

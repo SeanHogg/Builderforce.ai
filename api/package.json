@@ -60,7 +60,7 @@
     "pretest": "npm run check",
     "test": "node scripts/vitest-run.mjs",
     "qa:cloud-agents:live": "pnpm --dir ../qa-e2e qa:cloud-agents",
-    "qa:cloud-agents": "vitest run src/application/runtime/cloudRunReconstruction.test.ts src/application/runtime/cloudLoopControl.test.ts src/application/runtime/cloudTelemetry.test.ts src/application/runtime/cloudRunLedger.test.ts src/application/runtime/cloudAgentEngine.test.ts src/application/llm/cloudByoPolicy.test.ts",
+    "qa:cloud-agents": "vitest run src/application/runtime/cloudRunReconstruction.test.ts src/application/runtime/cloudLoopControl.test.ts src/application/runtime/cloudTelemetry.test.ts src/application/runtime/cloudRunLedger.test.ts src/application/runtime/cloudAgentEngine.test.ts src/application/llm/cloudByoPolicy.test.ts src/application/runtime/mk09DispatchGuards.test.ts src/application/runtime/noChangesLifecycle.test.ts src/application/runtime/staleExecutionReaper.test.ts src/application/runtime/cloudFinalize.security.test.ts src/application/runtime/sandbox/runSandbox.test.ts src/application/runtime/sandbox/sandboxOpenWait.test.ts src/application/runtime/sandbox/egressAllowlist.test.ts src/application/repos/ticketBranchName.test.ts",
     "check:table-adoption": "node scripts/check-table-adoption.mjs",
     "models:refresh": "node scripts/refresh-model-snapshot.mjs",
     "models:check": "node scripts/refresh-model-snapshot.mjs --check",

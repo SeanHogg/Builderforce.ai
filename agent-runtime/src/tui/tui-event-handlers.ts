@@ -1,3 +1,4 @@
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { normalizeAgentId, parseAgentSessionKey } from "../routing/session-key.js";
 import { asString, extractTextFromMessage, isCommandMessage } from "./tui-formatters.js";
 import { TuiStreamAssembler } from "./tui-stream-assembler.js";
@@ -114,7 +115,7 @@ function shortenText(value: string, max = 60): string {
 }
 
 function shortenPath(path: string): string {
-  const cleaned = path.replace(/\\/g, "/");
+  const cleaned = toPosixPath(path);
   const segments = cleaned.split("/").filter(Boolean);
   if (segments.length <= 3) {
     return cleaned;

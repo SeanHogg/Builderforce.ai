@@ -1,5 +1,6 @@
 import os from "node:os";
 import path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path.js";
 import { expandHomePrefix, resolveRequiredHomeDir } from "../../infra/home-dir.js";
 import { DEFAULT_AGENT_ID, normalizeAgentId } from "../../routing/session-key.js";
 import { resolveStateDir } from "../paths.js";
@@ -77,11 +78,11 @@ function resolvePathFromAgentSessionsDir(
   candidateAbsPath: string,
 ): string | undefined {
   const agentBase = path.resolve(agentSessionsDir);
-  const relative = path.relative(agentBase, candidateAbsPath);
-  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+  // Contained AND not the sessions dir itself (the dir is not a session file).
+  if (!isPathInside(agentBase, candidateAbsPath) || path.relative(agentBase, candidateAbsPath) === "") {
     return undefined;
   }
-  return path.resolve(agentBase, relative);
+  return path.resolve(candidateAbsPath);
 }
 
 function resolveSiblingAgentSessionsDir(
@@ -228,9 +229,4 @@ export function resolveStorePath(store?: string, opts?: { agentId?: string }) {
       expandHomePrefix(store, {
         home: resolveRequiredHomeDir(process.env, os.homedir),
         env: process.env,
-        homedir: os.homedir,
-      }),
-    );
-  }
-  return path.resolve(store);
-}
+        hom

@@ -755,11 +755,11 @@ Gaps:
 - `MEM-G104` **agent-runtime keeps a second memory index.**
   - It uses sqlite-vec with provider embedders, and exposes `memory_search`/`memory_get`.
   - Location: `agent-runtime/src/memory/*`.
-- `MEM-G105` The release test now checks the native serialization against a fixture from the Train Once engine. The native helper still owns its Rust wire models.
+- `MEM-G105` Implemented in source. The Rust wire binding generates from the TypeScript Train Once contract. The release checks the binding and fixture against its pinned memory engine.
 - `MEM-G107` Implemented in source. Train Once uses Procedure in VS Code and on the shared Memory MCP catalog. Saved tool names remain valid.
-- `MEM-G108` **There are 4 run ledgers with unrelated ids**: experience runs, `runOutcomes`, `runDelta` and `brain_chat_steps`.
-- `MEM-G109` **There are 4 compaction paths**: memory-mcp, `working/consolidate`, `brainMemory` and `memory-flush`.
-- `MEM-G110` **There is no local↔cloud fact sync.** The VS Code import teaches Evermind but does not write `project_facts`.
+- `MEM-G108` Editor runs now correlate outcomes, model calls, deltas and persisted Brain steps by the host execution ID. The wider run reference contract remains open.
+- `MEM-G109` VS Code and Memory MCP now share archive and backup persistence for lossless fact compaction. Cloud summary, working-memory consolidation and runtime flush still need policy consolidation.
+- `MEM-G110` Explicit imports now write accepted facts into the selected cloud project. Bidirectional fact sync through the outbox remains open.
 - `MEM-G111` Implemented in source. Memory MCP uses the canonical per-machine snapshot and imports legacy facts, archives and experience when the canonical files are absent. Older host configurations that pin the legacy path need an installer refresh.
 - `MEM-G112` Implemented. A shared platform registry owns the `team:` and `run-outcome:` namespaces and uses the memory package's existing `codemap:` prefix. Compaction owns the absorbed content marker.
 - `MEM-G113` Implemented in source. The memory audit lists each store and its fingerprint. Learned-memory vectors now carry the current Evermind artifact stamp and can be refreshed through reindex.

@@ -20,6 +20,7 @@ brain-embedded/src/run/brainFold.workingFolds.test.ts
 brain-embedded/src/run/brainPlatformTools.unadvertised.test.ts
 brain-embedded/src/run/conformance.test.ts
 brain-embedded/src/run/foldParity.test.ts
+brain-embedded/src/run/modelToolNames.test.ts
 brain-embedded/src/run/parallelReads.test.ts
 brain-embedded/src/run/turnParity.test.ts
 brain-embedded/src/run/turnRecordParity.test.ts
@@ -62,3 +63,4 @@ clients/vscode/src/brain/brainRunHost.identityTimeout.test.ts
 clients/vscode/src/knowledge/backgroundIndexer.test.ts
 clients/vscode/src/run/oneRunDoor.test.ts
 clients/vscode/src/chat/participantRun.test.ts
+clients/vscode/src/experience/skillRunner.test.ts

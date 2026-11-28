@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path.js";
 import type { AgentTool } from "../builderforce/model/agent-types.js";
 import { Type } from "@sinclair/typebox";
 import { PATCH_MARKERS, parsePatchHeader } from "@builderforce/agent-tools";
@@ -291,10 +292,7 @@ function toDisplayPath(resolved: string, cwd: string): string {
   if (!relative || relative === "") {
     return path.basename(resolved);
   }
-  if (relative.startsWith("..") || path.isAbsolute(relative)) {
-    return resolved;
-  }
-  return relative;
+  return isPathInside(cwd, resolved) ? relative : resolved;
 }
 
 function parsePatchText(input: string): { hunks: Hunk[]; patch: string } {

@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { resolveAgentRuntimeDir, resolveWorkspaceFilePath } from "../agents/workspace.js";
 import { runTasksWithConcurrency } from "../utils/run-with-concurrency.js";
 
@@ -29,7 +31,7 @@ export function ensureDir(dir: string): string {
 
 export function normalizeRelPath(value: string): string {
   const trimmed = value.trim().replace(/^[./]+/, "");
-  return trimmed.replace(/\\/g, "/");
+  return toPosixPath(trimmed);
 }
 
 export function normalizeExtraMemoryPaths(workspaceDir: string, extraPaths?: string[]): string[] {

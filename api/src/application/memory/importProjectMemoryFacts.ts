@@ -20,6 +20,7 @@ export async function importProjectMemoryFacts(
     key: MEMORY_FACT_PREFIX.importedMemory + await sha256Hex(key),
     content,
     source: 'memory-import',
+    fileAnchors: [],
   })));
   const result = await writeKnowledge({ env, db, tenantId, projectId, store, blobs: extracted, userId: null, embedFacts: false }, { facts });
   return result.factsWritten;

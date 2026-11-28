@@ -81,17 +81,19 @@ describe('a user Stop keeps what it cut off', () => {
   it('uses the host run ID for model calls, steps and the outcome', async () => {
     const runId = 'host-run:9001:fixed';
     const { sent, persistence } = recorder();
-    const options: Array<Parameters<BrainStreamFn>[0]> = [];
+    const scenario = loopsUntilStopped('direct/minimax/MiniMax-M2.7', ['Checking linked tickets.']);
+    const stream = vi.fn(scenario.stream);
     const recordRunOutcome = vi.fn();
-    const stream: BrainStreamFn = async (request) => {
-      options.push(request);
-      return { text: 'Done.', toolCalls: [], finishReason: 'stop' } as never;
-    };
+    const running = startRun(9001, {
+      runId, entryPoint: 'vscode', resolvedSystemPrompt: 'sys',
+      userTurn: 'go', stream, persistence, recordRunOutcome,
+    });
+    await scenario.started;
+    stopRun(9001);
+    await running;
 
-    await startRun(9001, { runId, resolvedSystemPrompt: 'You are the IDE agent.', userTurn: 'Hello', stream, persistence, recordRunOutcome });
-
-    expect(options[0]?.metadata?.guestTurnId).toBe(runId);
-    expect(recordRunOutcome).toHaveBeenCalledWith({ runId, outcome: 'succeeded' });
+    expect(stream.mock.calls[0]?.[0].metadata?.guestTurnId).toBe(runId);
+    expect(recordRunOutcome).toHaveBeenCalledWith({ runId, outcome: 'stopped' });
     const steps = sent.filter((row) => row.role === 'tool').map((row) => JSON.parse(row.metadata!));
     expect(steps.length).toBeGreaterThan(0);
     expect(steps.every((step) => step.runId === runId)).toBe(true);

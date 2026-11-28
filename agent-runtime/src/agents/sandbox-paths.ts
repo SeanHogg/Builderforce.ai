@@ -24,11 +24,8 @@ function expandPath(filePath: string): string {
 }
 
 function resolveToCwd(filePath: string, cwd: string): string {
-  const expanded = expandPath(filePath);
-  if (path.isAbsolute(expanded)) {
-    return expanded;
-  }
-  return path.resolve(cwd, expanded);
+  // `path.resolve` keeps an absolute path as it is (normalised) and joins a relative one to `cwd`.
+  return path.resolve(cwd, expandPath(filePath));
 }
 
 export function resolveSandboxInputPath(filePath: string, cwd: string): string {
@@ -41,14 +38,10 @@ export function resolveSandboxPath(params: { filePath: string; cwd: string; root
 } {
   const resolved = resolveSandboxInputPath(params.filePath, params.cwd);
   const rootResolved = path.resolve(params.root);
-  const relative = path.relative(rootResolved, resolved);
-  if (!relative || relative === "") {
-    return { resolved, relative: "" };
-  }
-  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+  if (!isPathInside(rootResolved, resolved)) {
     throw new Error(`Path escapes sandbox root (${shortPath(rootResolved)}): ${params.filePath}`);
   }
-  return { resolved, relative };
+  return { resolved, relative: path.relative(rootResolved, resolved) };
 }
 
 export async function assertSandboxPath(params: {

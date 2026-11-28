@@ -5,7 +5,9 @@
  */
 
 import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { join } from "node:path";
+import { toPosixRel } from "@builderforce/agent-tools/node-path.js";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import chokidar from "chokidar";
 import { isBuilderforceState, isSkippedPath, type KnowledgeFiles, type KnowledgeFs } from "@builderforce/agent-tools/knowledge/index.js";
 import { logDebug } from "../../logger.js";
@@ -23,7 +25,7 @@ export interface FolderWatcher {
  * recursive watch on a `node_modules` is thousands of handles for events nobody wants.
  */
 export function ignoredByKnowledgeWatch(base: string, path: string): boolean {
-  const rel = relative(base, path).replace(/\\/g, "/");
+  const rel = toPosixRel(base, path);
   if (!rel || rel.startsWith("..")) return false;
   // `rel/x`: a directory's own name is judged like the files in it.
   return isSkippedPath(`${rel}/x`) || (rel !== ".builderforce" && isBuilderforceState(rel));
@@ -51,7 +53,7 @@ export function watchFolder(
   try {
     watcher = open(base, (path) => ignoredByKnowledgeWatch(base, path));
     watcher.on("all", (_event: string, path: string) => {
-      if (!closed && path) cb([String(path).replace(/\\/g, "/")]);
+      if (!closed && path) cb([toPosixPath(String(path))]);
     });
     watcher.on("error", (error: unknown) => {
       logDebug(`[knowledge] folder watch stopped: ${String(error)}`);

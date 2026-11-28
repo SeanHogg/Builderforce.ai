@@ -11,6 +11,9 @@ it("serves the SDK workspace catalog and searches only the requested file", asyn
   const root = await mkdtemp(join(tmpdir(), "bf-workspace-mcp-"));
   vi.stubEnv("BUILDERFORCE_DESKTOP_DISCOVERY", join(root, "absent-desktop.json"));
   const server = createServer((req, res) => {
+    // Each request has its own MCP transport. Avoid recycling an idle fixture socket
+    // across slow index or Git operations on Windows.
+    res.shouldKeepAlive = false;
     void handleMcpHttpRequest(req, res, {
       auth: { mode: "token", token: "workspace-test-token", allowTailscale: false },
       trustedProxies: [],

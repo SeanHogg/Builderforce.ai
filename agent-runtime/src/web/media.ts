@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path.js";
 import { fileURLToPath } from "node:url";
 import { logVerbose, shouldLogVerbose } from "../globals.js";
 import type { SsrFPolicy } from "../infra/net/ssrf.js";
@@ -61,9 +62,8 @@ async function assertLocalMediaAllowed(
     const workspaceRoot = roots.find((root) => path.basename(root) === "workspace");
     if (workspaceRoot) {
       const stateDir = path.dirname(workspaceRoot);
-      const rel = path.relative(stateDir, resolved);
-      if (rel && !rel.startsWith("..") && !path.isAbsolute(rel)) {
-        const firstSegment = rel.split(path.sep)[0] ?? "";
+      if (isPathInside(stateDir, resolved)) {
+        const firstSegment = path.relative(stateDir, resolved).split(path.sep)[0] ?? "";
         if (firstSegment.startsWith("workspace-")) {
           throw new Error(`Local media path is not under an allowed directory: ${mediaPath}`);
         }
@@ -82,7 +82,7 @@ async function assertLocalMediaAllowed(
         `Invalid localRoots entry (refuses filesystem root): ${root}. Pass a narrower directory.`,
       );
     }
-    if (resolved === resolvedRoot || resolved.startsWith(resolvedRoot + path.sep)) {
+    if (isPathInside(resolvedRoot, resolved)) {
       return;
     }
   }

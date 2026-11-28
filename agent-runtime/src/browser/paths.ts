@@ -1,4 +1,5 @@
 import path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path.js";
 import { resolvePreferredBuilderForceAgentsTmpDir } from "../infra/tmp-builderforce-dir.js";
 
 export const DEFAULT_BROWSER_TMP_DIR = resolvePreferredBuilderForceAgentsTmpDir();
@@ -21,8 +22,8 @@ export function resolvePathWithinRoot(params: {
     return { ok: true, path: path.join(root, params.defaultFileName) };
   }
   const resolved = path.resolve(root, raw);
-  const rel = path.relative(root, resolved);
-  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
+  // The root itself is not a file path: contained AND not the root.
+  if (!isPathInside(root, resolved) || path.relative(root, resolved) === "") {
     return { ok: false, error: `Invalid path: must stay within ${params.scopeLabel}` };
   }
   return { ok: true, path: resolved };

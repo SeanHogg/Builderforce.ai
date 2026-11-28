@@ -18,12 +18,21 @@ function setup() {
     await baseline;
     await start();
   });
-  return { calls, gated, release };
+  return { calls, gated, host, release };
 }
 
 const payload = { chatId: 7 } as Parameters<ReturnType<typeof gateStarts>["start"]>[0];
 
 describe("gateStarts", () => {
+  it("forwards the execution ID allocated during baseline capture", async () => {
+    const { host } = setup();
+    const gated = gateStarts(host, async (_payload, start) => start("host-run:7:fixed"));
+
+    await gated.start(payload);
+
+    expect(host.start).toHaveBeenCalledWith(payload, "host-run:7:fixed");
+  });
+
   it("identifies a failed pre-start as replayable unless Stop was requested", async () => {
     const { calls, gated: host, release } = setup();
     release();

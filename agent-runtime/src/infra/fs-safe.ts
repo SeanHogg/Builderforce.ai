@@ -3,6 +3,7 @@ import { constants as fsConstants } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { isPathInside } from "@builderforce/agent-tools/node-path.js";
 
 export type SafeOpenErrorCode = "invalid-path" | "not-found";
 
@@ -42,18 +43,9 @@ const stripWindowsNamespacePrefix = (value: string): string => {
 const canonicalizeForContainment = (value: string): string =>
   path.normalize(stripWindowsNamespacePrefix(value));
 
-const isPathInsideRoot = (candidatePath: string, rootPath: string): boolean => {
-  const normalizedCandidate = canonicalizeForContainment(candidatePath);
-  const normalizedRoot = canonicalizeForContainment(rootPath);
-  const rootWithSep = ensureTrailingSep(normalizedRoot);
-  if (process.platform === "win32") {
-    const candidateLower = normalizedCandidate.toLowerCase();
-    const rootLower = normalizedRoot.toLowerCase();
-    const rootWithSepLower = rootWithSep.toLowerCase();
-    return candidateLower === rootLower || candidateLower.startsWith(rootWithSepLower);
-  }
-  return normalizedCandidate === normalizedRoot || normalizedCandidate.startsWith(rootWithSep);
-};
+/** Containment is node-path's `isPathInside`; only the Windows `\\?\` namespace prefix is stripped first (a realpath can carry it). */
+const isPathInsideRoot =(candidatePath: string, rootPath: string): boolean =>
+  isPathInside(canonicalizeForContainment(rootPath), canonicalizeForContainment(candidatePath));
 
 const isNodeError = (err: unknown): err is NodeJS.ErrnoException =>
   Boolean(err && typeof err === "object" && "code" in (err as Record<string, unknown>));

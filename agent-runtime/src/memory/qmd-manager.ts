@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
+import { toPosixPath } from "@seanhogg/builderforce-code/walk";
 import { resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { resolveStateDir } from "../config/paths.js";
@@ -1001,7 +1002,7 @@ export class QmdMemoryManager implements MemorySearchManager {
     if (!root) {
       return null;
     }
-    const normalizedRelative = collectionRelativePath.replace(/\\/g, "/");
+    const normalizedRelative = toPosixPath(collectionRelativePath);
     const absPath = path.normalize(path.resolve(root.path, collectionRelativePath));
     const relativeToWorkspace = path.relative(this.workspaceDir, absPath);
     const relPath = this.buildSearchPath(
@@ -1021,7 +1022,7 @@ export class QmdMemoryManager implements MemorySearchManager {
   ): string {
     const insideWorkspace = this.isInsideWorkspace(relativeToWorkspace);
     if (insideWorkspace) {
-      const normalized = relativeToWorkspace.replace(/\\/g, "/");
+      const normalized = toPosixPath(relativeToWorkspace);
       if (!normalized) {
         return path.basename(absPath);
       }
