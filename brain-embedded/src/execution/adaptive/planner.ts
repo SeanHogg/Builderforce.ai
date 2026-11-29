@@ -80,7 +80,6 @@ export function planExecution(req: PlanRequest): ExecutionPlan {
           cpuCumulative.push(cpuPrefix);
           gpuCumulative.push(gpuPrefix);
         }
-        const totalCpu = cpuPrefix;
         const totalGpu = gpuPrefix;
 
         for (let split = 0; split <= n; split++) {

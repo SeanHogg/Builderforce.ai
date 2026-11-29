@@ -1,7 +1,5 @@
 /**
  * `@seanhogg/builderforce-local-inference` — LOCAL FIRST (CPU/GPU), failover to cloud inference.
- * (Consumers inside this repo still import it by the workspace alias `@builderforce/local-inference`
- * until phase 2 repoints them.)
  *
  * Shared by every client that runs the agent loop on the user's machine (the VS Code
  * extension today, the Chrome extension next), so "which runtimes exist, what do they
