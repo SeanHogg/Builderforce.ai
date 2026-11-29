@@ -20,6 +20,7 @@
     "@seanhogg/builderforce-memory-engine": "^2026.10.65"
   },
   "devDependencies": {
+    "@types/node": "^24.19.2",
     "ajv": "^8.17.1",
     "ajv-draft-04": "^1.0.0",
     "typescript": "^7.0.2",
