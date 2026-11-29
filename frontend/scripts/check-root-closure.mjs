@@ -45,6 +45,12 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +2 files (2026-11-28, standalone device work surface) — `components/LocalWorkShellBoundary.tsx`
+ *     (10 lines) and `lib/localFirst/localWorkRoute.ts` (13 lines, imports only `i18n/config`,
+ *     already in the closure). The boundary decides WHICH shell wraps every route, so it is
+ *     load-bearing for the shell itself: lazy-loading it would hold every page's hydration
+ *     behind an extra chunk to save 23 lines. `lib/canvas/legacyCreationRoute.ts` stays OUT —
+ *     `ActivityTracker` imports it lazily inside the effect that needs it.
  *   +1 file (Studio local-first) — `domains/canvas/domain/boardSnapshot.ts` holds the
  *     snapshot parsing and shaping moved out of `localCanvasStore.ts`. Shell callers
  *     still read local board data synchronously, and the import keeps that existing path.

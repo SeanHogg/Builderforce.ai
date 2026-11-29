@@ -2,21 +2,28 @@ import { Suspense, useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import { trackActivity, flushActivity } from '@/lib/activity/tracker';
-import { isLegacyCreationRoute, LEGACY_CREATION_ROUTE_PARAM } from '@/lib/canvas/legacyCreationRoute';
 
 function LegacyCreationRouteActivity() {
   const { authReady, isAuthenticated } = useAuth();
-  const source = useSearchParams().get(LEGACY_CREATION_ROUTE_PARAM);
+  const search = useSearchParams().toString();
 
   useEffect(() => {
-    if (!authReady || !isLegacyCreationRoute(source)) return;
-    const url = new URL(window.location.href);
-    // Recheck the live URL because effects can rerun or navigation can move on.
-    if (url.searchParams.get(LEGACY_CREATION_ROUTE_PARAM) !== source) return;
-    url.searchParams.delete(LEGACY_CREATION_ROUTE_PARAM);
-    window.history.replaceState(null, '', url);
-    if (isAuthenticated) trackActivity('creation_legacy_route_adapted', { ref: source });
-  }, [authReady, isAuthenticated, source]);
+    if (!authReady) return;
+    let cancelled = false;
+    // Loaded on demand: the route helper stays out of the root layout's static closure.
+    void import('@/lib/canvas/legacyCreationRoute').then(({ isLegacyCreationRoute, LEGACY_CREATION_ROUTE_PARAM }) => {
+      if (cancelled) return;
+      const source = new URLSearchParams(search).get(LEGACY_CREATION_ROUTE_PARAM);
+      if (!isLegacyCreationRoute(source)) return;
+      const url = new URL(window.location.href);
+      // Recheck the live URL because effects can rerun or navigation can move on.
+      if (url.searchParams.get(LEGACY_CREATION_ROUTE_PARAM) !== source) return;
+      url.searchParams.delete(LEGACY_CREATION_ROUTE_PARAM);
+      window.history.replaceState(null, '', url);
+      if (isAuthenticated) trackActivity('creation_legacy_route_adapted', { ref: source });
+    });
+    return () => { cancelled = true; };
+  }, [authReady, isAuthenticated, search]);
 
   return null;
 }

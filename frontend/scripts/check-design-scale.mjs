@@ -324,8 +324,10 @@ const BASELINE = {
    * `LoginPageClient`, `RegisterPageClient` and `EmpMetricsView` into their new modules
    * (`PersonasLists`, `EmpPerformersPanel`, `auditTrailCollection`, …), net twelve fewer.
    * Slack had turned the Release run red.
+   *
+   * 3209 → 3186 (2026-11-28): slack, not a raise — the same descriptor splits continued, net 23 fewer.
    */
-  offScaleFontSizes: 3209,
+  offScaleFontSizes: 3186,
   /**
    * Page-column literals on the PUBLIC surface — a `max-width` (or `width`)
    * typed as a number between 900px and 1500px on a marketing file.

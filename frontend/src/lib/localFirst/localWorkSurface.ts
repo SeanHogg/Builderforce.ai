@@ -9,6 +9,7 @@ import {
 } from '@builderforce/local-first';
 import { getAuthHeaders } from '../apiClient';
 import { API_ORIGIN } from '../apiOrigin';
+import { recordedFailure } from '../reportError';
 import { getStoredTenant, getStoredTenantToken, getStoredUser } from '../auth';
 import { webInferencePolicyFor, webPlatformPolicy, webSignedIn } from './platformPolicy';
 import type { LocalWorkManagementBoot } from './workManagementBoot';
@@ -69,7 +70,7 @@ export async function createDeviceTicketWithChat(runtime: Runtime, project: Loca
   try {
     return await runtime.work.createTicket({ title, projectId: project.id, chatClientId, destination: project.destination });
   } catch (error) {
-    await chats.deleteChat?.(chat.id).catch(() => undefined);
+    await chats.deleteChat?.(chat.id).catch(recordedFailure('Removing the orphaned device chat', undefined));
     throw error;
   }
 }
