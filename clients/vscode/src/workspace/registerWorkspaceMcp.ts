@@ -33,14 +33,19 @@ export function registerWorkspaceMcp(context: vscode.ExtensionContext, synchroni
     if (!root) throw new Error("Choose an open, trusted workspace folder as projectRoot");
     return { root, caps: buildLocalCapabilityProvider(root, { ripgrep: findRipgrep }) };
   }, { grammar: symbolGrammarOptions, watch: vscodeWatchPort(), rootId: knowledgeRootId });
-  const local = localBrainApplication(context);
+  // The local store opens on the first memory call, not at registration: the listener and the
+  // workspace tools never need it, and `localBrainApplication` memoizes per context.
+  const local = {
+    get store() { return localBrainApplication(context).store; },
+    get deviceId() { return localBrainApplication(context).deviceId; },
+  };
   const activeWorkspace = () => {
     const account = trustedWorkspaceRoots().length ? chatAccountDestination() : undefined;
     return account?.kind === "bound" ? account : undefined;
   };
   const projectMemoryTools = createProjectMemoryMcpTools({
-    store: local.store,
-    deviceId: local.deviceId,
+    get store() { return local.store; },
+    get deviceId() { return local.deviceId; },
     activeProject: () => {
       const account = activeWorkspace();
       const project = getSelectedProject();

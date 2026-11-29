@@ -16,7 +16,7 @@ import {
   type BuiltInModelsPort,
   type LocalModelStore,
   type LocalModelStoreOptions as OwnedLocalModelStoreOptions,
-} from '@seanhogg/builderforce-local-inference';
+} from '@seanhogg/builderforce-local-inference/model-store';
 import type { BuiltInModels } from '../builtInAi/builtInModels';
 import { reportPageEngineFailure } from './engineFailure';
 import type { PageEngine } from './types';
@@ -28,7 +28,7 @@ export {
   type LocalModelRow,
   type LocalModelState,
   type LocalModelStore,
-} from '@seanhogg/builderforce-local-inference';
+} from '@seanhogg/builderforce-local-inference/model-store';
 
 export interface LocalModelStoreOptions
   extends Omit<OwnedLocalModelStoreOptions, 'builtIn' | 'engines' | 'onFailure'> {

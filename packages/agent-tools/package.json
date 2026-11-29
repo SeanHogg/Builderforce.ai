@@ -45,8 +45,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.87",
-    "@seanhogg/builderforce-memory-engine": "^2026.10.65",
+    "@seanhogg/builderforce-memory": "^2026.10.93",
+    "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "fflate": "^0.8.2",
     "tree-sitter-wasms": "^0.1.11",
     "unpdf": "^1.9.1",

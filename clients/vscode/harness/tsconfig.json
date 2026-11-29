@@ -49,6 +49,7 @@
       "@builderforce/write-outbox": ["../../../packages/write-outbox/src/index.ts"],
       "@builderforce/json-schema": ["../../../packages/json-schema/src/index.ts"],
       "@seanhogg/builderforce-local-inference": ["../../../packages/local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference/model-store": ["../../../packages/local-inference/src/modelStore/index.ts"],
       "@builderforce/run-delta": ["../../../packages/run-delta/src/index.ts"],
       "@builderforce/run-delta/predict": ["../../../packages/run-delta/src/predict/index.ts"],
       "@builderforce/run-delta/contract": ["../../../packages/run-delta/src/contract.ts"],
@@ -56,6 +57,7 @@
       "@builderforce/code/parse":["../../../packages/code/src/parse/index.ts"],
       "@builderforce/secret-redaction": ["../../../packages/secret-redaction/src/index.ts"],
       "@builderforce/run-guards": ["../../../packages/run-guards/src/index.ts"],
+      "@seanhogg/builderforce-memory/idb": ["../node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"]
     }

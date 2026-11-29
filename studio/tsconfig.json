@@ -23,7 +23,9 @@
     "paths": {
       "@builderforce/voice-provenance": ["../packages/voice-provenance/src/index.ts"],
       "@builderforce/model-catalog": ["../packages/model-catalog/src/index.ts"],
-      "@seanhogg/builderforce-local-inference": ["../packages/local-inference/src/index.ts"]
+      "@seanhogg/builderforce-local-inference": ["../packages/local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference/model-store": ["../packages/local-inference/src/modelStore/index.ts"],
+      "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"]
     },
     "types": ["@types/node", "@webgpu/types"]
   },

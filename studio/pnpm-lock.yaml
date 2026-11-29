@@ -14,6 +14,9 @@ importers:
 
   .:
     dependencies:
+      '@seanhogg/builderforce-memory':
+        specifier: ^2026.10.93
+        version: 2026.10.94(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -839,6 +842,12 @@ packages:
   '@seanhogg/builderforce-memory-engine@2026.10.67':
     resolution: {integrity: sha512-ITrY5vSsrpyrKDoSpXNmFhA+VpwsM323cSX4JP/3ipLMZ+oy9wn5LpmtvEWIQNYrvx6MYjEenjtzvk2YfJgvVg==}
     engines: {node: '>=18.0.0'}
+
+  '@seanhogg/builderforce-memory@2026.10.94':
+    resolution: {integrity: sha512-OtA655XhA3MjsD+MffA3nd78zbuCAfYtorEpEyKD9kDdhNSkYAlw4ctFhttM3ovNsc9EZ5ahLPyGxCUZ/yURcQ==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      '@seanhogg/builderforce-memory-engine': ^2026.10.67
 
   '@seanhogg/builderforce-sdk@0.8.2':
     resolution: {integrity: sha512-zzkySkqTT514Ibxwc6S6ObPEIRTarp0mb4l5uD/rpzE5inHUfnBfPU8KicASmjKhmaUt/A5AYetckYx/nRAqrA==}
@@ -2333,6 +2342,10 @@ snapshots:
     optional: true
 
   '@seanhogg/builderforce-memory-engine@2026.10.67': {}
+
+  '@seanhogg/builderforce-memory@2026.10.94(@seanhogg/builderforce-memory-engine@2026.10.67)':
+    dependencies:
+      '@seanhogg/builderforce-memory-engine': 2026.10.67
 
   '@seanhogg/builderforce-sdk@0.8.2': {}
 

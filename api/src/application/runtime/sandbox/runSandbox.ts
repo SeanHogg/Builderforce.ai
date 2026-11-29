@@ -17,6 +17,7 @@
 import type { ShellGit, ShellJobStart, ShellJobStatus, ShellResult } from '@builderforce/agent-tools';
 import type { SandboxOpenSpec } from './sandboxOpenSpec';
 import { isSandboxCapacityFailure } from './sandboxCapacity';
+import { parseJsonOr } from '../../../domain/shared/json';
 import { reportedFallback } from '../../observability/caughtErrorReporter';
 
 /** A list / read / write / delete in the sandbox's clone. */
@@ -241,8 +242,8 @@ export async function openRunSandbox(target: SandboxTarget, spec: SandboxOpenSpe
       body: JSON.stringify(spec),
     });
     const text = await res.text().catch(() => '');
-    let body: { ok?: boolean; error?: string; code?: string } | null = null;
-    try { body = JSON.parse(text); } catch { /* A platform error can have a plain-text body. */ }
+    // A platform error can have a plain-text body — `parseJsonOr` is the one owner of that fallback.
+    const body = parseJsonOr<{ ok?: boolean; error?: string; code?: string } | null>(text, null);
     if (res.ok && body?.ok) return { ok: true };
     // `capacity` is set only for the pool-is-full shapes (`sandboxCapacity`); anything else keeps today's no-shell fallback.
     return {

@@ -12,7 +12,8 @@ export function hasWebGL(): boolean {
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
         if (!context) return false;
-        context.getExtension('WEBGL_lose_context')?.loseContext();
+        // A context that cannot hand out extensions (a stub, a partial implementation) is still a drawing context.
+        context.getExtension?.('WEBGL_lose_context')?.loseContext();
         return true;
     } catch {
         return false;

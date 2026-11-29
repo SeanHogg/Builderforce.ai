@@ -32,6 +32,6 @@
     "webgpu": "^0.6.2"
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory-engine": "^2026.10.65"
+    "@seanhogg/builderforce-memory-engine": "^2026.10.67"
   }
 }

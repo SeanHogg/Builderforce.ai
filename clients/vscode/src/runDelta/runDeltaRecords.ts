@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import { defineRecordIndex, newLocalRecord, scanByIndex, stableEntityId, type EntityDestination, type LocalFirstStore, type LocalFirstTransaction } from "@builderforce/local-first";
 import type { ComputedRunDeltaCard, RunDelta } from "@builderforce/run-delta";
 import { syncedRepositoryIdentity } from "../git/repoIdentity";
-import { changeSetRepoKey, changeSetRunId } from "../run/runChangeSets";
+import { changeSetRepoKey, changeSetRunId } from "../run/changeSetRecords";
 import { droppedOverrides } from "./droppedOverrides";
 import { readRunHolds, withHold, type RunHoldState } from "./runHoldState";
 import type { CardPredictionValue } from "./runDeltaPredictions";

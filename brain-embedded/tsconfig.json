@@ -48,6 +48,7 @@
       "@builderforce/learned-routing": ["../packages/learned-routing/src/index.ts"],
       "@builderforce/json-schema": ["../packages/json-schema/src/index.ts"],
       "@seanhogg/builderforce-local-inference": ["../packages/local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference/model-store": ["../packages/local-inference/src/modelStore/index.ts"],
       "@builderforce/local-first": ["../packages/local-first/src/index.ts"],
       "@builderforce/model-catalog": ["../packages/model-catalog/src/index.ts"],
       "@builderforce/pipeline-route": ["../packages/pipeline-route/src/index.ts"],
@@ -63,6 +64,7 @@
       // memory subpaths they import resolve from THIS package's install — ONE wildcard, since
       // memory's layout is uniform (`dist/<sub>/index.d.ts`). The tsup declaration build
       // spreads these same `paths` (tsup.config.ts), so the two cannot drift.
+      "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"]
     }
   },

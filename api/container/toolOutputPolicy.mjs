@@ -7,7 +7,7 @@
  * Regenerate with `node scripts/gen-container-shared.mjs` (from `api/`).
  * `--check` fails the build when the source no longer matches the hash below.
  *
- * @source-sha256 d9919044043be18dfc4ac909c11df1841750956fcd3edba3497a9892dfa0d89f
+ * @source-sha256 88b93b3e1ceba695b686b57a3c360e8816544b9998dd959da3f5756380e99e8f
  */
 // ── caps.ts ──
 /**
@@ -17,6 +17,7 @@
  * capture and 20K `run_command` reply. They live here once; a surface picks the row it
  * needs instead of restating it.
  */
+import { CHARS_PER_TOKEN } from '@seanhogg/builderforce-memory/tokens';
 /** Per-result cap (chars) for a tool with no row in {@link TOOL_OUTPUT_CAPS}. */
 const DEFAULT_TOOL_OUTPUT_CHARS = 6_000;
 /** Default wall-clock limit for a foreground shell command. */
@@ -192,11 +193,10 @@ const HARD_MAX_TOOL_RESULT_CHARS = 400_000;
 /** Max share of the context window one tool result may occupy (window-relative cap). */
 const TOOL_RESULT_WINDOW_SHARE = 0.3;
 /**
- * Rough chars-per-token used to turn a window share into a char budget. The ONE chars-per-token
- * constant: this package sits at the bottom of the source graph, so the repo-map renderer and
- * workload's token estimate derive from it (memory exports no such constant).
+ * Rough chars-per-token used to turn a window share into a char budget. Memory owns the ONE
+ * chars-per-token constant (`@seanhogg/builderforce-memory/tokens`); this keeps the policy's name for it.
  */
-const TOOL_RESULT_CHARS_PER_TOKEN = 4;
+const TOOL_RESULT_CHARS_PER_TOKEN = CHARS_PER_TOKEN;
 /** A cut never keeps less than this — the model must still see what the content was. */
 const MIN_KEEP_CHARS = 2_000;
 /**

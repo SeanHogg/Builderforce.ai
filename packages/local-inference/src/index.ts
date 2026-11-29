@@ -17,10 +17,12 @@
  *  - the PLAN (capable local model first, then the cloud) and the FAILOVER rule that
  *    runs it without ever splicing two answers together.
  *
- *  - the ONE model-weight STORE port (IndexedDB, Cache Storage and memory adapters), the
- *    catalog-keyed `HfModelStore` view, the download pipeline and the picker's
- *    `LocalModelStore` facade;
  *  - `createPushStream`, the one callback-to-async-iterable queue.
+ *
+ * The model-weight STORE (port, IndexedDB / Cache Storage / memory adapters, the download
+ * pipeline, the catalog-keyed `HfModelStore` view and the picker's `LocalModelStore`
+ * facade) needs the DOM lib, so it is the browser-only subpath
+ * `@seanhogg/builderforce-local-inference/model-store`, never this runtime-neutral root.
  *
  * Pure and host-neutral: `fetch` is injected, nothing touches Node, `vscode` or
  * `chrome`. The binding to the shared streamer is brain-embedded's
@@ -55,45 +57,6 @@ export {
   type ServerStampedRuntimeId,
 } from './runtimes.js';
 export { createPushStream, type PushStream } from './pushStream.js';
-export {
-  LOCAL_MODEL_CACHE,
-  createCacheStorageModelStore,
-  createHfModelStore,
-  createIdbModelStore,
-  createLocalModelStore,
-  createMemoryModelStore,
-  deferredLocalModelStore,
-  done as idbDone,
-  downloadModel,
-  hfResolveUrl,
-  lazyIdbStore,
-  openIdbStore,
-  request as idbRequest,
-  type BuiltInModelEntry,
-  type BuiltInModelsPort,
-  type CacheStorageModelStoreOptions,
-  type EngineModelCache,
-  type HfFetch,
-  type HfModelStore,
-  type HfModelStoreOptions,
-  type IdbModelStoreOptions,
-  type IdbStore,
-  type IdbStoreConfig,
-  type LocalModelRow,
-  type LocalModelState,
-  type LocalModelStore,
-  type LocalModelStoreOptions,
-  type ModelDownloadOptions,
-  type ModelDownloadSource,
-  type ModelFetch,
-  type ModelStore,
-  type ModelStoreEntry,
-  type ModelStoreFailureSink,
-  type ModelStoreInput,
-  type ModelStoreStage,
-  type ModelStoreStream,
-  type ModelStoreValueFormat,
-} from './modelStore/index.js';
 export { LOCAL_MODEL_PREFIX, canonicalLocalModelRef, clientPinOf, formatLocalModelRef, isLocalModelRef, parseLocalModelRef, runsOnDevice, GATEWAY_ATTEMPT_TARGET, hostedCatalogId, hostedDirectRef, pricedId, servedIdentity, servedOnDevice, servedRef, type ServedIdentity, type ServedResult } from './ref.js';
 export {
   GATEWAY_COMPLETIONS_PATH,

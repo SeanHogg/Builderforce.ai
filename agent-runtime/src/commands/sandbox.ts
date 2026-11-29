@@ -38,14 +38,30 @@ type FilteredContainers = {
   browsers: SandboxBrowserInfo[];
 };
 
+// --- Listing ---
+
+/** The one place a sandbox listing falls back to "none": the Docker failure is reported, not discarded. */
+async function listOrReport<T>(
+  list: () => Promise<T[]>,
+  what: "containers" | "browsers",
+  runtime: RuntimeEnv,
+): Promise<T[]> {
+  try {
+    return await list();
+  } catch (err) {
+    runtime.error(`Could not list sandbox ${what}: ${String(err)}`);
+    return [];
+  }
+}
+
 // --- List Command ---
 
 export async function sandboxListCommand(
   opts: SandboxListOptions,
   runtime: RuntimeEnv,
 ): Promise<void> {
-  const containers = opts.browser ? [] : await listSandboxContainers().catch(() => []);
-  const browsers = opts.browser ? await listSandboxBrowsers().catch(() => []) : [];
+  const containers = opts.browser ? [] : await listOrReport(listSandboxContainers, "containers", runtime);
+  const browsers = opts.browser ? await listOrReport(listSandboxBrowsers, "browsers", runtime) : [];
 
   if (opts.json) {
     runtime.log(JSON.stringify({ containers, browsers }, null, 2));
@@ -71,7 +87,7 @@ export async function sandboxRecreateCommand(
     return;
   }
 
-  const filtered = await fetchAndFilterContainers(opts);
+  const filtered = await fetchAndFilterContainers(opts, runtime);
 
   if (filtered.containers.length + filtered.browsers.length === 0) {
     runtime.log("No containers found matching the criteria.");
@@ -114,9 +130,12 @@ function validateRecreateOptions(opts: SandboxRecreateOptions, runtime: RuntimeE
 
 // --- Filtering ---
 
-async function fetchAndFilterContainers(opts: SandboxRecreateOptions): Promise<FilteredContainers> {
-  const allContainers = await listSandboxContainers().catch(() => []);
-  const allBrowsers = await listSandboxBrowsers().catch(() => []);
+async function fetchAndFilterContainers(
+  opts: SandboxRecreateOptions,
+  runtime: RuntimeEnv,
+): Promise<FilteredContainers> {
+  const allContainers = await listOrReport(listSandboxContainers, "containers", runtime);
+  const allBrowsers = await listOrReport(listSandboxBrowsers, "browsers", runtime);
 
   let containers = opts.browser ? [] : allContainers;
   let browsers = opts.browser ? allBrowsers : [];

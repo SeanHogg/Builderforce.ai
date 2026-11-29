@@ -70,7 +70,7 @@ export default defineConfig(libraryConfig({
   // `tsc --noEmit` keeps the narrow one. It is the repo root because the `paths`
   // below point at `packages/*/src`, outside this package.
   dts: {
-    resolve: [/^@builderforce\//, /^@seanhogg\/builderforce-local-inference$/, /^@seanhogg\/builderforce-mcp$/, /^@seanhogg\/bfi-web$/, /^@seanhogg\/builderforce-memory/, /^@seanhogg\/builderforce-memory-engine/],
+    resolve: [/^@builderforce\//, /^@seanhogg\/builderforce-local-inference(/model-store)?$/, /^@seanhogg\/builderforce-mcp$/, /^@seanhogg\/bfi-web$/, /^@seanhogg\/builderforce-memory/, /^@seanhogg\/builderforce-memory-engine/],
     compilerOptions: {
       rootDir: '..',
       paths: {

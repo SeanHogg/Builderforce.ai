@@ -16,10 +16,13 @@ function asHit(record: LocalRecord<ProjectMemoryFact> | undefined, scope: string
   return { key: record.payload.key, content: record.payload.statement, timestamp: Date.parse(record.updatedAt) };
 }
 
+/** The journal and device a memory call reads and writes; read at CALL time, so a host may resolve them lazily. */
+type MemoryHome = { readonly store: LocalFirstStore; readonly deviceId: string };
+
 /** The scoped MCP backend uses the durable journal shared with import, offline recall and sync. */
-function scopedMemoryBackend(store: LocalFirstStore, deviceId: string, destination: BoundDestination): MemoryBackend {
+function scopedMemoryBackend(home: MemoryHome, destination: BoundDestination): MemoryBackend {
   const scope = destinationKey(destination);
-  const recall = (query: string, topK: number): Promise<RecallHit[]> => store.read(async (tx) => {
+  const recall = (query: string, topK: number): Promise<RecallHit[]> => home.store.read(async (tx) => {
     const hits = new Map<string, RecallHit>();
     await tx.scan<ProjectMemoryFact>(PROJECT_MEMORY_FACT_KIND, (record) => {
       const hit = asHit(record, scope);
@@ -28,13 +31,13 @@ function scopedMemoryBackend(store: LocalFirstStore, deviceId: string, destinati
     return bm25Search(query, Array.from(hits, ([id, hit]) => ({ id, text: `${hit.key} ${hit.content}` })))
       .slice(0, topK).map(({ id, score }) => ({ ...hits.get(id)!, score }));
   });
-  const write = (key: string, statement?: string) => writeLocalScopedMemoryFacts(store, {
-    destination, deviceId, occurredAt: new Date().toISOString(), changes: [{ key, statement }],
+  const write = (key: string, statement?: string) => writeLocalScopedMemoryFacts(home.store, {
+    destination, deviceId: home.deviceId, occurredAt: new Date().toISOString(), changes: [{ key, statement }],
   });
   return {
     recall,
     async recallRanked(query, topK) { return { method: "lexical", hits: await recall(query, topK) }; },
-    get: (key) => store.read(async (tx) => asHit(await tx.get<ProjectMemoryFact>(PROJECT_MEMORY_FACT_KIND, projectMemoryFactId(destination, key)), scope)),
+    get: (key) => home.store.read(async (tx) => asHit(await tx.get<ProjectMemoryFact>(PROJECT_MEMORY_FACT_KIND, projectMemoryFactId(destination, key)), scope)),
     async recallByTag() { return []; },
     remember: ({ key, content }) => write(key, stripReasoningScratchpad(content)),
     forget: (key) => write(key),
@@ -45,15 +48,12 @@ const SUPPORTED_TOOLS = new Set(["memory_recall", "memory_get", "memory_remember
 const UNSUPPORTED_PROPERTIES = new Set(["tags", "importance", "ttlMs"]);
 
 /** Reuse the native MCP tool core with an explicit scope for every operation. */
-export function createProjectMemoryMcpTools(input: {
-  store: LocalFirstStore;
-  deviceId: string;
+export function createProjectMemoryMcpTools(input: MemoryHome & {
   activeProject(): BoundDestination | undefined;
   activeWorkspace?(): BoundDestination | undefined;
   synchronize?(destination: EntityDestination): Promise<boolean>;
   mayWrite(): Promise<boolean>;
 }): WorkspaceMcpTool[] {
-  const { store, deviceId } = input;
   function requestedScope({ projectId, tenantId, ticketId }: MemoryScopeArgs): BoundDestination | undefined {
     if ([projectId, tenantId, ticketId].filter((id) => id !== undefined).length !== 1) return undefined;
     if (projectId !== undefined) {
@@ -70,7 +70,7 @@ export function createProjectMemoryMcpTools(input: {
     tenantId: { type: "integer", description: "The ID of the active workspace, for workspace-wide memory." },
     ticketId: { type: "integer", description: "The ID of a ticket you are authorized to access, for ticket memory." },
   } : {};
-  const base = createMemoryMcpCatalog(scopedMemoryBackend(store, deviceId, { kind: "bound" }));
+  const base = createMemoryMcpCatalog(scopedMemoryBackend(input, { kind: "bound" }));
   return base.list().filter((entry) => SUPPORTED_TOOLS.has(entry.legacyName)).map((entry) => {
     const schema = normalizeInputSchema(entry.inputSchema);
     const properties = Object.fromEntries(Object.entries(schema.properties ?? {}).filter(([key]) => !UNSUPPORTED_PROPERTIES.has(key)));
@@ -107,7 +107,7 @@ export function createProjectMemoryMcpTools(input: {
         if ((tenantId !== undefined || ticketId !== undefined) && (!await input.synchronize?.(destination) || !scopeIsActive())) {
           throw new Error("The requested memory scope is unavailable.");
         }
-        const scoped = createMemoryMcpCatalog(scopedMemoryBackend(store, deviceId, destination));
+        const scoped = createMemoryMcpCatalog(scopedMemoryBackend(input, destination));
         const tool = scoped.resolve(scoped.list(), entry.legacyName);
         if (!tool) throw new Error("Unknown project memory tool.");
         const result = await scoped.callPrepared(tool, args);

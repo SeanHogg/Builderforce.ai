@@ -135,6 +135,7 @@
       "three": ["../../../frontend/node_modules/@types/three"],
       "@react-three/fiber": ["../../../frontend/node_modules/@react-three/fiber"],
       "@react-three/drei": ["../../../frontend/node_modules/@react-three/drei"],
+      "@seanhogg/builderforce-memory/idb": ["../node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"],
       "@builderforce/model-catalog": ["../../../packages/model-catalog/src/index.ts"],
@@ -162,6 +163,7 @@
       // them the page-engine bridge protocol, which names catalog types.
       "@builderforce/json-schema": ["../../../packages/json-schema/src/index.ts"],
       "@seanhogg/builderforce-local-inference": ["../../../packages/local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference/model-store": ["../../../packages/local-inference/src/modelStore/index.ts"],
       // The three Next couplings, resolved to the shims the bundler also uses —
       // so types and runtime agree on what `useTranslations` / `useRouter` are.
       "next-intl": ["./src/shims/next-intl.ts"],

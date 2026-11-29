@@ -12,7 +12,7 @@ import type { LevelChild } from './levelChildren';
 import { FOOT, kindOfChild, MINI, MINIS_MAX, OUTLINE_SPAN, ROUND_KINDS, U } from './levelGeometry';
 import { layTiers } from './tierLayout';
 
-/** A shape standing on the floor: where (world x, z), how big (design units, full width × depth) and how high its roof is (world y: its depth-scaled extrude, so Flat flattens the minis with it; `depth` is the request's). */
+/** A shape standing on the floor: where (world x, z), how big (design units, full width × depth) and how high its roof is at full depth (world y; `Placement.liftWithDepth` scales it by the depth, so Flat flattens the minis with it; `depth` is the request's). */
 export interface RoofParent { x: number; z: number; w: number; d: number; roof: number; depth: number }
 
 /** Places `kids` (the parent's children, ranked) on the roof of `parent`; `aspect` receives each mini's depth ÷ width. */

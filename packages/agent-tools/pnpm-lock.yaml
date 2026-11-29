@@ -14,11 +14,11 @@ importers:
   .:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.87
-        version: 2026.10.87(@seanhogg/builderforce-memory-engine@2026.10.65)
+        specifier: ^2026.10.93
+        version: 2026.10.94(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
-        specifier: ^2026.10.65
-        version: 2026.10.65
+        specifier: ^2026.10.67
+        version: 2026.10.67
       fflate:
         specifier: ^0.8.2
         version: 0.8.3
@@ -173,15 +173,15 @@ packages:
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
-  '@seanhogg/builderforce-memory-engine@2026.10.65':
-    resolution: {integrity: sha512-lzZJmvS80wE4SuM4mUfxncWKPBeCFn/HU2xNMhkfTxOG6YHxe4RexaN7YJWMgWGT/9BGSyJpSRhnjOSJ0itz8Q==}
+  '@seanhogg/builderforce-memory-engine@2026.10.67':
+    resolution: {integrity: sha512-ITrY5vSsrpyrKDoSpXNmFhA+VpwsM323cSX4JP/3ipLMZ+oy9wn5LpmtvEWIQNYrvx6MYjEenjtzvk2YfJgvVg==}
     engines: {node: '>=18.0.0'}
 
-  '@seanhogg/builderforce-memory@2026.10.87':
-    resolution: {integrity: sha512-nDWum9qWrkPI6Ki9lgTeqkkKIwYh/tuhsonODibSCk7r2uRP+oanQeLFW65Ff/lLqbBqrMXGhQZSeD49hmX2BA==}
+  '@seanhogg/builderforce-memory@2026.10.94':
+    resolution: {integrity: sha512-OtA655XhA3MjsD+MffA3nd78zbuCAfYtorEpEyKD9kDdhNSkYAlw4ctFhttM3ovNsc9EZ5ahLPyGxCUZ/yURcQ==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
-      '@seanhogg/builderforce-memory-engine': ^2026.10.65
+      '@seanhogg/builderforce-memory-engine': ^2026.10.67
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -797,11 +797,11 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.1': {}
 
-  '@seanhogg/builderforce-memory-engine@2026.10.65': {}
+  '@seanhogg/builderforce-memory-engine@2026.10.67': {}
 
-  '@seanhogg/builderforce-memory@2026.10.87(@seanhogg/builderforce-memory-engine@2026.10.65)':
+  '@seanhogg/builderforce-memory@2026.10.94(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
-      '@seanhogg/builderforce-memory-engine': 2026.10.65
+      '@seanhogg/builderforce-memory-engine': 2026.10.67
 
   '@standard-schema/spec@1.1.0': {}
 

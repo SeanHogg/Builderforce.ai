@@ -115,7 +115,7 @@ export function ActPanel(p: ActPanelProps) {
         : undefined), [p.graph, p.stations, path]);
 
     return (
-        <section aria-label={labels.findingsTitle} style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+        <aside aria-label={labels.findingsTitle} style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <h2 data-testid="kg-act-title" style={{ ...TYPE.sectionHeading, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{title}</h2>
@@ -172,6 +172,6 @@ export function ActPanel(p: ActPanelProps) {
             </div>
 
             {hasHops(path) && <DoneWhen findings={p.findings} labels={labels} index={index} partners={pathPartners} />}
-        </section>
+        </aside>
     );
 }

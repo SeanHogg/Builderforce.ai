@@ -87,7 +87,8 @@ export function withPrefixCache<E extends PageEngine>(engine: E, options: Prefix
 
   async function chatCompletions(body: ChatCompletionsRequest, signal?: AbortSignal): Promise<AsyncIterable<ChatCompletionChunk>> {
     const kv = engine.kv;
-    if (!kv) return engine.chatCompletions(body, signal);
+    // Nothing to restore or store for a turn that is already cancelled: the engine answers it.
+    if (!kv || signal?.aborted) return engine.chatCompletions(body, signal);
 
     const release = await queue.acquire(signal);
     try {

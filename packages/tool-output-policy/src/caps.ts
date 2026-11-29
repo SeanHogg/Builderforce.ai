@@ -6,6 +6,8 @@
  * needs instead of restating it.
  */
 
+import { CHARS_PER_TOKEN } from '@seanhogg/builderforce-memory/tokens';
+
 /** Per-result cap (chars) for a tool with no row in {@link TOOL_OUTPUT_CAPS}. */
 export const DEFAULT_TOOL_OUTPUT_CHARS = 6_000;
 
@@ -207,11 +209,10 @@ export const HARD_MAX_TOOL_RESULT_CHARS = 400_000;
 export const TOOL_RESULT_WINDOW_SHARE = 0.3;
 
 /**
- * Rough chars-per-token used to turn a window share into a char budget. The ONE chars-per-token
- * constant: this package sits at the bottom of the source graph, so the repo-map renderer and
- * workload's token estimate derive from it (memory exports no such constant).
+ * Rough chars-per-token used to turn a window share into a char budget. Memory owns the ONE
+ * chars-per-token constant (`@seanhogg/builderforce-memory/tokens`); this keeps the policy's name for it.
  */
-export const TOOL_RESULT_CHARS_PER_TOKEN = 4;
+export const TOOL_RESULT_CHARS_PER_TOKEN: number = CHARS_PER_TOKEN;
 
 /** A cut never keeps less than this — the model must still see what the content was. */
 export const MIN_KEEP_CHARS = 2_000;

@@ -35,6 +35,7 @@
       "@builderforce/agent-tools/shell-conformance": ["../packages/agent-tools/src/shellConformance.test-util.ts"],
       "@builderforce/agent-loop": ["../packages/agent-loop/src/index.ts"],
       "@builderforce/agent-run": ["../packages/agent-run/src/index.ts"],
+      "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts", "./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.js"],
       "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts", "./node_modules/@seanhogg/builderforce-memory/dist/*/index.js"],
       "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["./node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts", "./node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.js"],
 
@@ -49,6 +50,7 @@
       "@builderforce/pipeline-route": ["../packages/pipeline-route/src/index.ts"],
       "@builderforce/run-context": ["../packages/run-context/src/index.ts"],
       "@seanhogg/builderforce-local-inference": ["../packages/local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference/model-store": ["../packages/local-inference/src/modelStore/index.ts"],
       "@builderforce/spend-contract": ["../packages/spend-contract/src/index.ts"],
       "@builderforce/voice-provenance": ["../packages/voice-provenance/src/index.ts"],
       "@builderforce/cost-levers": ["../packages/cost-levers/src/index.ts"],

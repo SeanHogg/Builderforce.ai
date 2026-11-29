@@ -42,6 +42,7 @@
       "@builderforce/local-first/indexed-db": ["../../packages/local-first/src/indexedDb.ts"],
       "@builderforce/json-schema": ["../../packages/json-schema/src/index.ts"],
       "@seanhogg/builderforce-local-inference": ["../../packages/local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference/model-store": ["../../packages/local-inference/src/modelStore/index.ts"],
       "@builderforce/model-catalog": ["../../packages/model-catalog/src/index.ts"],
       "@builderforce/provider-connect": ["../../packages/provider-connect/src/index.ts"],
       "@builderforce/provider-connect/accounts": ["../../packages/provider-connect/src/connectedAccounts.ts"],
@@ -53,6 +54,7 @@
       "three": ["./node_modules/@types/three"],
       "@react-three/fiber": ["./node_modules/@react-three/fiber"],
       "@react-three/drei": ["./node_modules/@react-three/drei"],
+      "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["./node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"]
     },

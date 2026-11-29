@@ -19,12 +19,12 @@
 import {
   WEBLLM_ENGINE_BASE_URL,
   localCatalogModel,
-  type EngineModelCache,
   formatLocalModelRef,
   type LocalDeviceSupport,
   type LogprobEngine,
 } from '@seanhogg/builderforce-local-inference';
 import { catalogProbe } from './catalogProbe';
+import type { EngineModelCache } from '@seanhogg/builderforce-local-inference/model-store';
 import { reportPageEngineFailure } from './engineFailure';
 import { messageText } from './messages';
 import { createResidentModel } from './residentModel';

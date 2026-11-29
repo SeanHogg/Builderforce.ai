@@ -18,6 +18,8 @@
  */
 
 import { hasWebGpu } from '@seanhogg/builderforce-memory-engine/device';
+import { lazyIdbStore } from '@seanhogg/builderforce-memory/idb';
+import { cosineSimilarity, toUnit } from '@seanhogg/builderforce-memory/retrieval';
 
 const DB_NAME = 'bf-model-recall';
 const STORE = 'memories';
@@ -56,17 +58,7 @@ export function embedTask(text: string): number[] {
     const sign = (h & 1) === 0 ? 1 : -1;
     vec[idx] += sign;
   }
-  let norm = 0;
-  for (const v of vec) norm += v * v;
-  norm = Math.sqrt(norm) || 1;
-  return vec.map((v) => v / norm);
-}
-
-function cosine(a: number[], b: number[]): number {
-  if (a.length !== b.length) return 0;
-  let dot = 0;
-  for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
-  return dot; // both are L2-normalized → dot product is cosine similarity.
+  return Array.from(toUnit(vec));
 }
 
 /** WebGPU present? The capability gate per §4.1 (compute moves to the client GPU when
@@ -85,24 +77,18 @@ function recallEnabled(): boolean {
   }
 }
 
-function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
+/** The memory package's lazily opened store (the owner of IndexedDB open/run). Same db and store
+ *  names as before, so memories already on this device stay readable. A store created BEFORE
+ *  this used inline `id` keys; a fresh one (memory's helper) uses out-of-line keys. */
+const memoryStore = lazyIdbStore(typeof indexedDB === 'undefined' ? undefined : indexedDB, {
+  dbName: DB_NAME,
+  storeName: STORE,
+  version: DB_VERSION,
+});
 
-function idbReq<T>(req: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
+/** Put under the store's own key style: inline `id` (legacy store) or the id as an explicit key. */
+const putMemory = (store: IDBObjectStore, entry: OutcomeMemory): IDBRequest =>
+  store.keyPath ? store.put(entry) : store.put(entry, entry.id);
 
 /**
  * Persist one outcome into local recall memory (called when a run the user is viewing
@@ -112,8 +98,8 @@ function idbReq<T>(req: IDBRequest<T>): Promise<T> {
 export async function recordOutcomeMemory(m: { id: string | number; taskText: string; model: string; score: number }): Promise<void> {
   if (!recallEnabled() || typeof indexedDB === 'undefined' || !m.model) return;
   try {
-    const db = await openDb();
-    const tx = db.transaction(STORE, 'readwrite');
+    const store = await memoryStore();
+    if (!store) return;
     const entry: OutcomeMemory = {
       id: String(m.id),
       taskText: m.taskText,
@@ -122,12 +108,7 @@ export async function recordOutcomeMemory(m: { id: string | number; taskText: st
       score: m.score,
       createdAt: Date.now(),
     };
-    tx.objectStore(STORE).put(entry);
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
+    await store.run('readwrite', (s) => putMemory(s, entry));
   } catch {
     // Best-effort.
   }
@@ -162,15 +143,14 @@ export async function seedModelRecallMemory(
 export async function computeModelRecallBias(taskText: string): Promise<Record<string, number>> {
   if (!recallEnabled() || !hasRecallCapability() || !taskText.trim()) return {};
   try {
-    const db = await openDb();
-    const tx = db.transaction(STORE, 'readonly');
-    const all = (await idbReq(tx.objectStore(STORE).getAll())) as OutcomeMemory[];
-    db.close();
+    const store = await memoryStore();
+    if (!store) return {};
+    const all = (await store.run('readonly', (s) => s.getAll())) as OutcomeMemory[];
     if (!all || all.length === 0) return {};
 
     const q = embedTask(taskText);
     const scored = all
-      .map((m) => ({ m, sim: cosine(q, m.embedding) }))
+      .map((m) => ({ m, sim: cosineSimilarity(q, m.embedding) }))
       .filter((x) => x.sim >= SIM_THRESHOLD)
       .sort((a, b) => b.sim - a.sim)
       .slice(0, KNN_K);

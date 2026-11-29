@@ -13,10 +13,10 @@ import {
   createHfModelStore as createOwnedHfModelStore,
   type HfModelStore,
   type HfModelStoreOptions as OwnedHfModelStoreOptions,
-} from '@seanhogg/builderforce-local-inference';
+} from '@seanhogg/builderforce-local-inference/model-store';
 import { reportPageEngineFailure } from './engineFailure';
 
-export { LOCAL_MODEL_CACHE, hfResolveUrl, type HfFetch, type HfModelStore } from '@seanhogg/builderforce-local-inference';
+export { LOCAL_MODEL_CACHE, hfResolveUrl, type HfFetch, type HfModelStore } from '@seanhogg/builderforce-local-inference/model-store';
 
 /** The owner's options minus the failure sink, which this module wires. */
 export type HfModelStoreOptions = Omit<OwnedHfModelStoreOptions, 'onFailure'>;

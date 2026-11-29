@@ -21,7 +21,7 @@ import { isPathInside, toPosixRel } from "@builderforce/agent-tools/node-path";
 import { scanByIndex, type LocalFirstStore } from "@builderforce/local-first";
 import type { ChangedFileInput } from "@builderforce/run-delta";
 import { isoDay, OPEN_CHANGE_SET_LIFECYCLES, type ChangeSetLifecycleValue } from "../git/changeSetLifecycle";
-import { CHANGE_SETS_BY_REPOSITORY_DAY, changeSetDayKey, type LocalChangeSetValue } from "../run/runChangeSets";
+import { CHANGE_SETS_BY_REPOSITORY_DAY, changeSetDayKey, type LocalChangeSetValue } from "../run/changeSetRecords";
 
 /** An in-flight lifecycle older than this is a dead run's, not a parallel one. */
 export const STALE_RUN_MS = 12 * 60 * 60 * 1000;

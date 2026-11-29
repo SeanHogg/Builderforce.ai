@@ -1,7 +1,7 @@
 /**
  * Weight store — the IndexedDB persistence layer for downloaded ONNX weights.
  *
- * Backed by `createIdbModelStore` from `@seanhogg/builderforce-local-inference`,
+ * Backed by `createIdbModelStore` from `@seanhogg/builderforce-local-inference/model-store`,
  * pointed at the SAME database Studio has always used
  * (`builderforce-studio-weights` v1, object store `weights`), so a user's
  * existing multi-GB cache keeps serving without a re-download.
@@ -19,7 +19,7 @@
  * refinement prefetch) can stop instead of downloading for nothing.
  */
 
-import { createIdbModelStore, type ModelStore } from '@seanhogg/builderforce-local-inference';
+import { createIdbModelStore, type ModelStore } from '@seanhogg/builderforce-local-inference/model-store';
 
 /** The database Studio's weights have always lived in — never rename it. */
 export const WEIGHT_DB = {

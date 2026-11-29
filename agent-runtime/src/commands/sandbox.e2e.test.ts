@@ -163,6 +163,16 @@ describe("sandboxListCommand", () => {
 
       expect(runtime.log).toHaveBeenCalledWith("No sandbox containers found.");
     });
+
+    it("regression: reports why a listing failed instead of silently showing none", async () => {
+      mocks.listSandboxContainers.mockRejectedValue(new Error("Docker not available"));
+
+      await sandboxListCommand({ browser: false, json: false }, runtime as never);
+
+      expect(runtime.error).toHaveBeenCalledWith(
+        expect.stringContaining("Could not list sandbox containers: Error: Docker not available"),
+      );
+    });
   });
 });
 

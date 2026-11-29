@@ -51,6 +51,7 @@
       "@builderforce/json-schema": ["../../../packages/json-schema/src/index.ts"],
       "@builderforce/local-first": ["../../../packages/local-first/src/index.ts"],
       "@seanhogg/builderforce-local-inference": ["../../../packages/local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference/model-store": ["../../../packages/local-inference/src/modelStore/index.ts"],
       "@builderforce/model-catalog": ["../../../packages/model-catalog/src/index.ts"],
       // The composer's Connected accounts section lists, tests and reconnects through it.
       "@builderforce/provider-connect": ["../../../packages/provider-connect/src/index.ts"],
@@ -105,6 +106,7 @@
       "@modelcontextprotocol/sdk/*": ["../node_modules/@modelcontextprotocol/sdk/dist/esm/*"],
       // The view's and the engine's sources import memory's subpaths and install nothing of their own (as in
       // tsconfig.canvas.json): they resolve to this package's one install.
+      "@seanhogg/builderforce-memory/idb": ["../node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["../node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["../node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"]
     }

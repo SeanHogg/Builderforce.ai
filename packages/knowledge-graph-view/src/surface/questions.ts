@@ -135,7 +135,8 @@ export type Answer = { kind: 'not-set-up' } | { kind: 'none' } | { kind: 'count'
  */
 export function answerFor(question: QuestionId, surface: { stations: { stations: readonly Station[] }; lit: ReadonlySet<string> | null }): Answer {
     if (questionDef(question).status(surface.stations.stations) === 'not-set-up') return { kind: 'not-set-up' };
-    if (surface.lit === null) return { kind: 'all' };
+    // `null` (or a surface that lights nothing in particular) answers every station.
+    if (surface.lit == null) return { kind: 'all' };
     return surface.lit.size === 0 ? { kind: 'none' } : { kind: 'count', count: surface.lit.size };
 }
 

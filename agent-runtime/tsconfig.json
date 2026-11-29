@@ -78,6 +78,7 @@
       "@builderforce/model-catalog": ["../packages/model-catalog/src/index.ts"],
       "@builderforce/json-schema": ["../packages/json-schema/src/index.ts"],
       "@seanhogg/builderforce-local-inference": ["../packages/local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference/model-store": ["../packages/local-inference/src/modelStore/index.ts"],
       "@builderforce/model-router": ["../packages/model-router/src/index.ts"],
       "@builderforce/prefetch": ["../packages/prefetch/src/index.ts"],
       "@builderforce/code/graph": ["../packages/code/src/graph/index.ts"],
@@ -86,6 +87,7 @@
       // install nothing of their own, so every memory subpath they reach resolves from THIS
       // package's install: ONE wildcard (memory's layout is uniform, `dist/<sub>/index.d.ts`),
       // so a new subpath needs no entry. The guard holds it (scripts/check-source-package-graph.mjs, rule 9).
+      "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       // the tree-sitter extractor (packages/code) loads `web-tree-sitter` lazily; its install lives with
       // packages/code (a declared dependency there), so the types resolve from it.

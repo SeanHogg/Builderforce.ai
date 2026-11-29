@@ -3,7 +3,7 @@ import {
   isRunOutcomeRecordValue, similarRuns, type RunOutcomeLabel, type RunOutcomeRecordValue,
 } from "@builderforce/run-delta/predict";
 import { isRunOutcomeInScope, RUN_OUTCOMES_BY_REPOSITORY, runOutcomeId } from "../runOutcomes/runOutcomeRecords";
-import { changeSetRepoKey, runChangeSetRepoKey } from "../run/runChangeSets";
+import { changeSetRepoKey, runChangeSetRepoKey } from "../run/changeSetRecords";
 import { sha, type RunDeltaRecordValue } from "./runDeltaRecords";
 import { storeRunPrediction } from "./runDeltaPredictions";
 

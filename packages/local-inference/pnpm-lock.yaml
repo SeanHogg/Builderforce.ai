@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@seanhogg/builderforce-memory':
+        specifier: ^2026.10.93
+        version: 2026.10.94(@seanhogg/builderforce-memory-engine@2026.10.67)
     devDependencies:
       fake-indexeddb:
         specifier: ^6.0.0
@@ -436,6 +440,16 @@ packages:
     resolution: {integrity: sha512-7xXs09Zvhwb0aaVJQ+t+NZYp/G7SMKxt+0BVsoNVP1ckLsTxazNBeqL8b91STBOOPj0o/6NEGLXnFaICm9Yi5Q==}
     cpu: [x64]
     os: [win32]
+
+  '@seanhogg/builderforce-memory-engine@2026.10.67':
+    resolution: {integrity: sha512-ITrY5vSsrpyrKDoSpXNmFhA+VpwsM323cSX4JP/3ipLMZ+oy9wn5LpmtvEWIQNYrvx6MYjEenjtzvk2YfJgvVg==}
+    engines: {node: '>=18.0.0'}
+
+  '@seanhogg/builderforce-memory@2026.10.94':
+    resolution: {integrity: sha512-OtA655XhA3MjsD+MffA3nd78zbuCAfYtorEpEyKD9kDdhNSkYAlw4ctFhttM3ovNsc9EZ5ahLPyGxCUZ/yURcQ==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      '@seanhogg/builderforce-memory-engine': ^2026.10.67
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -1139,6 +1153,12 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.68.9':
     optional: true
+
+  '@seanhogg/builderforce-memory-engine@2026.10.67': {}
+
+  '@seanhogg/builderforce-memory@2026.10.94(@seanhogg/builderforce-memory-engine@2026.10.67)':
+    dependencies:
+      '@seanhogg/builderforce-memory-engine': 2026.10.67
 
   '@standard-schema/spec@1.1.0': {}
 

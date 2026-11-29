@@ -23,6 +23,7 @@ import {
   type TicketValue,
 } from "./records.js";
 import { linkChatTicketInTx } from "./chatTicketLink.js";
+import { resolveCreateDestination } from "./creationDestination.js";
 import { newLocalRecord } from "./store.js";
 import {
   DEFAULT_TICKET_STATUS,
@@ -123,7 +124,8 @@ export function createTicketRepository(ctx: WorkRepoContext) {
           entityType: "ticket",
           payload,
           deviceId: ctx.deviceId,
-          destination: project ? project.destination : ctx.stampFor(input.destination),
+          // Copied into its own frozen snapshot: the ticket never retains the project record's object.
+          destination: project ? resolveCreateDestination(project.destination) : ctx.stampFor(input.destination),
           occurredAt: stamp,
         });
         // Wait on the referenced records' CURRENT pending events, so a later batch push

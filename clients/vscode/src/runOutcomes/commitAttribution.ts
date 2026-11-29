@@ -16,7 +16,7 @@ import type * as vscode from "vscode";
 import { getGitApi, watchGitRepositories } from "../git/gitApi";
 import { nodeContentHash } from "../knowledge/nodeSha256";
 import { fingerprintHash, repositoryIdentityOf } from "../run/runChangeBaseline";
-import { CHANGE_SETS_BY_REPOSITORY_DAY, changeSetDayKey, type LocalChangeSetValue } from "../run/runChangeSets";
+import { CHANGE_SETS_BY_REPOSITORY_DAY, changeSetDayKey, type LocalChangeSetValue } from "../run/changeSetRecords";
 import { repoGit } from "../runDelta/gitSide";
 import { commitFiles, newCommits } from "./outcomeGit";
 import { runOutcomeIdOfChangeSet, updateRunOutcome } from "./runOutcomeRecords";
