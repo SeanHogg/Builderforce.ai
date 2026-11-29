@@ -61,7 +61,7 @@ import {
   ucb1,
   variance,
   webGpuSupport
-} from "./chunk-QDPLXWKN.mjs";
+} from "./chunk-CP7RHMUM.mjs";
 import {
   PREFLIGHT_PROBE_MS,
   bounded,

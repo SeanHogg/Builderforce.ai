@@ -20,6 +20,7 @@ function resolvedBaseUrl(): string {
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: ['**/perf/**'],
   timeout: 45_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,

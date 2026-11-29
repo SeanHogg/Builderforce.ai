@@ -21897,7 +21897,6 @@ function planExecution(req) {
           cpuCumulative.push(cpuPrefix);
           gpuCumulative.push(gpuPrefix);
         }
-        const totalCpu = cpuPrefix;
         const totalGpu = gpuPrefix;
         for (let split = 0; split <= n2; split++) {
           const cpuPart = cpuCumulative[split - 1] ?? 0;

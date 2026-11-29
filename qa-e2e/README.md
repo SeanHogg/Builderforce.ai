@@ -104,3 +104,59 @@ and sandbox disposal after completion and cancellation. It deletes fixture
 tasks and closes PRs and deletes branches pinned to those tasks. Use the test
 report to record the deployment revision and execution IDs for three consecutive
 passing runs. The separate deployed isolation checklist is in Make's PRD 09.
+
+## In-browser performance harness
+
+`pnpm perf` measures, in a real Chromium, the numbers that were pending a browser harness
+(roadmap item 30). It uses `playwright.perf.config.ts` (serial, long timeout, WebGPU flags)
+and the specs in `tests/perf/`; there is no login (`global-setup.ts` is not needed), because
+the pages are served by the harness's own loopback server (`tests/perf/lib/moduleServer.ts`,
+`node:http` only, no new dependency). It serves the built `dist` of the repo's packages with
+bare imports rewritten to URLs, so the real engines run unbundled in the page.
+
+```
+pnpm perf                                  # all areas
+pnpm perf tests/perf/knowledge.spec.ts     # one area
+pnpm perf:unit                             # the pure helpers only (no browser)
+```
+
+Prerequisites: the packages the pages import must be built (`brain-embedded/dist`, the
+installed `@seanhogg/builderforce-webcontainers` and `@seanhogg/builderforce-memory`
+under `frontend/node_modules`), and the machine needs internet (model downloads from
+Hugging Face and the WebLLM CDN, the WebContainers preview relay, the npm package CDN).
+
+| Spec | Drives | Measures |
+|---|---|---|
+| `inference.spec.ts` | `/page/inference`: `createPageEngineSet` as `frontend/src/lib/brain/localFirst.ts` builds it. Variants `bfi-webgpu`, `bfi-cpu`, `webllm`, `browser` (the built-in Prompt API) | time to first token (model already loaded), decode tok/s, prefill tok/s, peak JS heap, cold download vs warm load, KV prefix reuse on a repeated prompt |
+| `webcontainer.spec.ts` | `/page/webcontainer`: `startPreviewRuntime` against the preview relay | cold and warm start-up to a ready preview; Next.js first-page time with `node: { warmWorker }` on and off |
+| `knowledge.spec.ts` | `/page/knowledge`: `createKnowledgeMemory` | embedding latency and retrieval p50/p95 at 1k and 10k chunks, exact and HNSW indexes |
+
+**Targets** (reported pass/fail, ~1B Q4 model only, judged on the median):
+time to first token < 5 s after load, and decode >= 5 tok/s. A model counts as ~1B between
+0.7B and 1.6B parameters; the quantization is whatever the catalog ships and its label is
+recorded beside the numbers. A miss is printed, not thrown.
+
+**Results.** Each measurement is the median of N runs and keeps every run. The files are
+`perf-results/<timestamp>.json` (git-ignored: the numbers are **machine-specific**, so
+compare only runs from the same machine) and a table printed at the end. Each area records
+the environment: GPU adapter info, `deviceMemory`, `hardwareConcurrency`, the user agent
+and the browser version. An engine or feature that is unavailable here (no WebGPU adapter,
+no Prompt API, the relay unreachable, a model that does not fit) is recorded as
+`skipped: <reason>`: never a failure, never an invented number.
+
+Knobs (`tests/perf/lib/config.ts`): `BF_PERF_RUNS` (default 3), `BF_PERF_COLD_RUNS` (1; a
+cold run is a full model download), `BF_PERF_MODELS_PER_ENGINE` (1), `BF_PERF_MODELS`
+(pin `local/<runtime>/<model>` refs), `BF_PERF_RELAY_URL`, `BF_PERF_SIZES` (`1000,10000`).
+Browser: `BF_PERF_BROWSER_PATH` or `BF_PERF_CHANNEL=chrome` for a real Chrome with hardware
+WebGPU, `BF_PERF_CHROME_FLAGS` for extra flags (e.g. the Prompt API's), `BF_PERF_HEADED=1`.
+The bundled headless Chromium usually has no GPU adapter, so the WebGPU rows read `skipped`.
+
+What the numbers do and do not cover:
+- Peak JS heap is the page's main-thread heap (CDP `JSHeapUsedSize`). `bfi` runs in a Web
+  Worker and WebLLM's weights live in GPU memory, so neither is in it.
+- The built-in Prompt API model must already be installed in the browser profile; its
+  download needs a user gesture, so an absent model is `skipped`.
+- Knowledge numbers use a deterministic feature-hashing embedder (recorded as `embedder`):
+  they measure the index and the pipeline, not a neural model's latency.
+- Decode rate counts completion tokens after the first (the engine's usage when it reports
+  one, else content chunks) over decode seconds.

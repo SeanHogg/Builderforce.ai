@@ -16,7 +16,7 @@ import { openPerfPage } from './fixtures';
 import { noModelReason, selectModels, type ModelRow } from './modelSelection';
 import { callPage, type InferenceVariant } from './pageApi';
 import { metricOf, repeat } from './repeat';
-import { skipped, skippedSubject, subject, type SubjectResult } from './result';
+import { skippedSubject, subject, type SubjectResult } from './result';
 import type { PerfConfig } from './config';
 import { INFERENCE_TARGETS, isOneBClass, targetFor } from './targets';
 
@@ -119,6 +119,5 @@ async function measureModel(args: Args, context: Awaited<ReturnType<Browser['new
     peakJsHeapMB: metricOf(warm, 'MB', (r) => r.peakHeap / BYTES_PER_MB),
     prefixReusedTokens: metricOf(reuse, 'tokens', (r) => r.reusedTokens, { whenMissing: 'the engine exposes no KV prefix port' }),
   };
-  if (!oneB) entry.metrics.timeToFirstTokenMs = entry.metrics.timeToFirstTokenMs ?? skipped('n/a');
   return entry;
 }

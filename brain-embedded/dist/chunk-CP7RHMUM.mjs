@@ -1720,7 +1720,6 @@ function planExecution(req) {
           cpuCumulative.push(cpuPrefix);
           gpuCumulative.push(gpuPrefix);
         }
-        const totalCpu = cpuPrefix;
         const totalGpu = gpuPrefix;
         for (let split = 0; split <= n; split++) {
           const cpuPart = cpuCumulative[split - 1] ?? 0;
@@ -2448,4 +2447,4 @@ export {
   configPatchFromDeltas,
   createControllerTuning
 };
-//# sourceMappingURL=chunk-QDPLXWKN.mjs.map
+//# sourceMappingURL=chunk-CP7RHMUM.mjs.map

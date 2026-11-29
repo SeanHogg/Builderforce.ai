@@ -4,3 +4,4 @@ results.json
 playwright-report/
 test-results/
 tests/generated/
+perf-results/

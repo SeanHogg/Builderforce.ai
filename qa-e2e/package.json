@@ -15,6 +15,8 @@
     "canvas:audit": "tsx src/canvas-release-audit.ts",
     "a6:offline": "tsx src/a6-offline.ts",
     "qa:cloud-agents": "playwright test --config playwright.cloud-agents.config.ts",
+    "perf": "playwright test --config playwright.perf.config.ts",
+    "perf:unit": "playwright test --config playwright.perf.config.ts tests/perf/lib",
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {

@@ -21,7 +21,7 @@ import {
   serveEngineWorker,
   servePageEngines,
   webGpuSupport
-} from "./chunk-QDPLXWKN.mjs";
+} from "./chunk-CP7RHMUM.mjs";
 import {
   PageEngineError,
   abortReason,
