@@ -24,7 +24,7 @@ import {
   ollamaResidentModel,
   residentModelTracker,
   type LabelLogprobPort,
-} from "@builderforce/local-inference";
+} from "@seanhogg/builderforce-local-inference";
 import { TEMPLATES_TOOL, offeredToolIds, type ScaffoldTemplates } from "@builderforce/agent-tools/prefetch";
 import type { CapabilityProvider } from "@builderforce/agent-tools";
 import {

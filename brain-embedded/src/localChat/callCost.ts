@@ -19,7 +19,7 @@
  * A route left out is read from the model id, as the stream would (`usageRouteOf`).
  */
 
-import { hostedDirectRef, pricedId, runsOnDevice } from '@builderforce/local-inference';
+import { hostedDirectRef, pricedId, runsOnDevice } from '@seanhogg/builderforce-local-inference';
 import { directCatalogId, listPriceOf, snapshotPriceBook, type PriceBook } from '@builderforce/model-catalog';
 import { computeCostMillicents } from '@builderforce/spend-contract';
 import type { UsageRoute } from './usageLedger';

@@ -36,7 +36,7 @@ import { KIMI_CODE_API_BASE_URL } from '@builderforce/kimi-oauth';
 
 /** How one provider's subscription is issued to a local runtime. */
 interface LocalCredentialSource {
-  /** The client-side local runtime that dispatches it (`@builderforce/local-inference`). */
+  /** The client-side local runtime that dispatches it (`@seanhogg/builderforce-local-inference`). */
   runtime: 'kimi-code';
   /** The gateway vendor whose catalog lists the models. */
   vendor: VendorId;

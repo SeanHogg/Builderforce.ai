@@ -1,7 +1,7 @@
 /**
  * Which on-device runtimes Rovr looks for, and how a probe of them is read.
  *
- * The registry (`@builderforce/local-inference` `LOCAL_RUNTIMES`) knows Ollama's and
+ * The registry (`@seanhogg/builderforce-local-inference` `LOCAL_RUNTIMES`) knows Ollama's and
  * FreeToken's default ports. `bfi serve` publishes its port in a discovery file a browser
  * cannot read, but `bfi serve` starts at Ollama's 11434 and stamps `owned_by: 'bfi'` on
  * its catalog rows — so Rovr probes `bfi serve` at 11434 too (or at the address the person
@@ -18,7 +18,7 @@ import {
   normalizeLocalBaseUrl,
   type LocalEndpoints,
   type LocalRuntimeProbe,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 
 /** Where `bfi serve` listens first (Ollama's port; it walks upward when that is taken). */
 export const SYNAPSE_DEFAULT_URL = 'http://127.0.0.1:11434';

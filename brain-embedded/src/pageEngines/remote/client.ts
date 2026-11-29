@@ -12,7 +12,7 @@
  * {@link PAGE_ENGINE_CHAT_IDLE_MS} — ends the answer the same way
  * ({@link PAGE_ENGINE_DETACHED}): a port can vanish without anyone telling the caller.
  */
-import type { LocalRuntimeId, LocalRuntimeProbe } from '@builderforce/local-inference';
+import type { LocalRuntimeId, LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import { PageEngineError, abortReason, type ChatCompletionChunk, type ChatCompletionsRequest, type PageEngine } from '../types';
 import { isPageEngineReply, type PageEngineRequest } from './protocol';
 

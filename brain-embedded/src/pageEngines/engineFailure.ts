@@ -11,7 +11,7 @@
  * in one format, so a host log or a bug report can name the engine and the stage.
  */
 
-import type { LocalRuntimeId } from '@builderforce/local-inference';
+import type { LocalRuntimeId } from '@seanhogg/builderforce-local-inference';
 import { errorMessage } from './types';
 
 /** The step that failed. */

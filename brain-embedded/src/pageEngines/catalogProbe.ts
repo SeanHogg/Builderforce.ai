@@ -17,7 +17,7 @@ import {
   type LocalDeviceSupport,
   type LocalRuntimeId,
   type LocalRuntimeProbe,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import { reportPageEngineFailure } from './engineFailure';
 
 export async function catalogProbe(

@@ -4,7 +4,7 @@
  * error reports may leave the browser.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isServableLocalModel, localModelLabel, type LocalRuntimeProbe } from '@builderforce/local-inference';
+import { isServableLocalModel, localModelLabel, type LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import { completeDeviceSignIn, DeviceAuthError, startDeviceSignIn, type DeviceAuthFailure } from '@builderforce/device-auth';
 import { DEVICE_CLIENT } from '../config';
 import { SYNAPSE_DEFAULT_URL } from '../inference/localRuntimes';

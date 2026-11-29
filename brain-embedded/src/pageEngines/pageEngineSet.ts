@@ -10,7 +10,7 @@
  * fetch the local-first stream takes, and the model store the picker drives.
  */
 
-import type { LocalRuntimeProbe } from '@builderforce/local-inference';
+import type { LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import { promptApiEngine } from '../browserEngine';
 import { withPrefixCaches } from '../execution/kvcache/backendCache';
 import { createPrefixStore, type PrefixStore } from '../execution/kvcache/prefixStore';

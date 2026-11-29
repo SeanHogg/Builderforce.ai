@@ -8,7 +8,7 @@
  * concurrent calls and a shared flag would report another call's state.
  */
 
-import type { LocalEndpoint } from '@builderforce/local-inference';
+import type { LocalEndpoint } from '@seanhogg/builderforce-local-inference';
 
 export type CredentialState = 'resolved' | 'pending' | 'none';
 

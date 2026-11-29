@@ -13,7 +13,7 @@ import {
   localCatalogFor,
   type LocalBackend,
   type LocalDeviceSupport,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import { detectWasmSimd, probeDeviceMemoryBytes } from '@seanhogg/builderforce-memory-engine/device';
 import { reportPageEngineFailure } from './engineFailure';
 import type { HfModelStore } from './hfModelStore';

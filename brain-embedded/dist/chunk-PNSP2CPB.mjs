@@ -14578,6 +14578,9 @@ var ROUTING_HALF_LIFE_DAYS = 30;
 var DECAYED_WINDOW_DAYS = 4 * ROUTING_HALF_LIFE_DAYS;
 var DAY_MS2 = 24 * 60 * 60 * 1e3;
 
+// ../packages/learned-routing/src/recencyDecaySql.ts
+var DAY_SECONDS = 24 * 60 * 60;
+
 // ../packages/learned-routing/src/runOutcomeTelemetry.ts
 var ALL_ENTRY_POINTS = ["vscode", "web", "rovr", "canvas", "on-prem", "cloud"];
 var CLIENT_ENTRY_POINTS = ALL_ENTRY_POINTS.filter(
@@ -18802,7 +18805,8 @@ function profileWorkload(input) {
 }
 
 // ../packages/workload/src/tokens.ts
-var CHARS_PER_TOKEN = 4;
+import { estimateTokens as estimateTokens2 } from "@seanhogg/builderforce-memory/tokens";
+var CHARS_PER_TOKEN = TOOL_RESULT_CHARS_PER_TOKEN;
 function estimateTokensFromChars(charCount) {
   return Math.ceil(charCount / CHARS_PER_TOKEN);
 }
@@ -21990,4 +21994,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-4AS5ICBL.mjs.map
+//# sourceMappingURL=chunk-PNSP2CPB.mjs.map

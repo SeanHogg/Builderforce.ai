@@ -22,7 +22,7 @@ import * as path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
-import { localCatalogModel } from "@builderforce/local-inference";
+import { localCatalogModel } from "@seanhogg/builderforce-local-inference";
 import { hfResolveUrl, type HfModelStore } from "@seanhogg/builderforce-brain-embedded/bfi";
 
 const READ_CHUNK_BYTES = 4 * 1024 * 1024;

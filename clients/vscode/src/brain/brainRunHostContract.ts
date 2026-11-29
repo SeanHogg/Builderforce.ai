@@ -20,7 +20,7 @@ import type {
   OnDeviceTasks,
   ServedRead,
 } from "@seanhogg/builderforce-brain-embedded";
-import type { LocalModel, LocalRuntimeProbe } from "@builderforce/local-inference";
+import type { LocalModel, LocalRuntimeProbe } from "@seanhogg/builderforce-local-inference";
 import type { RunDeltaCardPayload, RunDeltaSummary } from "@builderforce/run-delta";
 import type { Prediction } from "@builderforce/run-delta/predict";
 import type { PolicyGate } from "@builderforce/agent-tools";

@@ -15,7 +15,7 @@ import {
   canvasTurnShape,
 } from '@/lib/canvasAiTurnBudget';
 import type { CanvasRun } from '@/lib/canvasAiRun';
-import { servedOnDevice, servedRef } from '@builderforce/local-inference';
+import { servedOnDevice, servedRef } from '@seanhogg/builderforce-local-inference';
 import { cachedModelWindow } from '@/lib/llmModelWindow';
 import { toChatMessages } from '@/lib/canvasRunMessages';
 import { browserOnDeviceTasks } from '@/lib/brain/onDeviceTasks';

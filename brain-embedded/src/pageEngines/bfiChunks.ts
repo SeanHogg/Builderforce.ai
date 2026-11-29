@@ -6,6 +6,7 @@
  * reported while it streams (`crashes`) ends it with that error instead of a hang — a
  * trap inside the engine's async work never settles its promise.
  */
+import { createPushStream } from '@seanhogg/builderforce-local-inference';
 import { reportPageEngineFailure } from './engineFailure';
 import { abortReason, type ChatCompletionChunk } from './types';
 import type { BfiEngineInstance } from './bfiEngine';
@@ -38,7 +39,7 @@ function closingChunk(finalJson: string): ChatCompletionChunk | null {
  * `BfiEngine.chat`'s callback stream as an async iterable. The engine runs under its own
  * controller, linked to the request's signal and aborted when the consumer stops early
  * (the shim returns the iterator on a cancelled body), so generation never outlives the
- * turn.
+ * turn. The callback-to-iterator queue is local-inference's `createPushStream` (the owner).
  */
 export async function* bfiChunks(
   engine: BfiEngineInstance,
@@ -50,28 +51,15 @@ export async function* bfiChunks(
   const controller = new AbortController();
   const onAbort = () => controller.abort(signal?.reason);
   signal?.addEventListener('abort', onAbort, { once: true });
-  const queue: ChatCompletionChunk[] = [];
-  let wake: (() => void) | undefined;
-  // A holder, not a `let`: it is settled inside callbacks, which control-flow narrowing
-  // cannot see.
-  const state: { outcome?: { ok: true; final: string } | { ok: false; error: unknown } } = {};
-  const notify = (): void => {
-    wake?.();
-    wake = undefined;
-  };
-  const onCrash = (error: unknown): void => {
-    if (state.outcome) return;
-    state.outcome = { ok: false, error };
-    notify();
-  };
+  const stream = createPushStream<ChatCompletionChunk>();
+  const onCrash = (error: unknown): void => stream.fail(error);
   crashes.add(onCrash);
   engine
     .chat(
       requestJson,
       (json) => {
         try {
-          queue.push(JSON.parse(json) as ChatCompletionChunk);
-          notify();
+          stream.push(JSON.parse(json) as ChatCompletionChunk);
         } catch (e) {
           // A malformed chunk is dropped (the closing chunk still carries the outcome),
           // and said so.
@@ -82,31 +70,16 @@ export async function* bfiChunks(
     )
     .then(
       (final) => {
-        state.outcome = { ok: true, final };
-        notify();
+        const closing = closingChunk(final);
+        if (closing) stream.push(closing);
+        stream.end();
       },
-      (error: unknown) => {
-        state.outcome = { ok: false, error };
-        notify();
-      },
+      (error: unknown) => stream.fail(signal?.aborted ? abortReason(signal) : mapError(error)),
     );
   try {
-    for (;;) {
-      const next = queue.shift();
-      if (next) {
-        yield next;
-        continue;
-      }
-      if (state.outcome) break;
-      await new Promise<void>((resolve) => (wake = resolve));
-    }
-    const settled = state.outcome!;
-    if (!settled.ok) throw signal?.aborted ? abortReason(signal) : mapError(settled.error);
-    const closing = closingChunk(settled.final);
-    if (closing) yield closing;
+    yield* stream.iterate(() => controller.abort());
   } finally {
     crashes.delete(onCrash);
     signal?.removeEventListener('abort', onAbort);
-    if (!state.outcome) controller.abort();
   }
 }

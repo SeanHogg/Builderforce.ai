@@ -9377,6 +9377,9 @@ var ROUTING_HALF_LIFE_DAYS = 30;
 var DECAYED_WINDOW_DAYS = 4 * ROUTING_HALF_LIFE_DAYS;
 var DAY_MS2 = 24 * 60 * 60 * 1e3;
 
+// ../packages/learned-routing/src/recencyDecaySql.ts
+var DAY_SECONDS = 24 * 60 * 60;
+
 // ../packages/learned-routing/src/runOutcomeTelemetry.ts
 var ALL_ENTRY_POINTS = ["vscode", "web", "rovr", "canvas", "on-prem", "cloud"];
 var CLIENT_ENTRY_POINTS = ALL_ENTRY_POINTS.filter(
@@ -11001,6 +11004,9 @@ var SIGNALS = [
 // ../packages/workload/src/arcStage.ts
 var ARC_STAGES = ["idea", "make", "run", "measure", "reach"];
 var ARC_STAGE_SET = new Set(ARC_STAGES);
+
+// ../packages/workload/src/tokens.ts
+var import_tokens = require("@seanhogg/builderforce-memory/tokens");
 
 // src/handOffParallelism.ts
 var HAND_OFF_MODE_LABEL = "hand_off.mode";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LocalModel } from '@builderforce/local-inference';
+import type { LocalModel } from '@seanhogg/builderforce-local-inference';
 import { brainModelTransport } from './modelTransport';
 import { resolveContextWindow } from '../windowFit/modelWindow';
 import type { BrainStreamFn } from '../runStore/runTypes';

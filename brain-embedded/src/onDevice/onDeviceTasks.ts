@@ -14,6 +14,8 @@
  *   - it never touches the network.
  */
 
+import type { OnDeviceRuntimeId } from '@seanhogg/builderforce-local-inference';
+
 /** A JSON Schema document (the subset `@builderforce/json-schema` understands). */
 export type JsonSchema = { readonly [key: string]: unknown };
 
@@ -21,8 +23,8 @@ export type OnDeviceTaskKind =
   | 'summarize' | 'rewrite' | 'proofread' | 'write'
   | 'detectLanguage' | 'translate' | 'json';
 
-/** The runtime that served a call — a built-in model (`browser`) or a local engine. `synapse` is the retired id of `bfi-serve` (INF-G019 drops it). */
-export type OnDeviceEngine = 'browser' | 'bfi' | 'webllm' | 'bfi-serve' | 'synapse' | 'ollama' | 'freetoken';
+/** The runtime that served a call — a built-in model (`browser`) or a local engine: the registry's `onDevice` rows (owner: local-inference). A retired `synapse` is normalized at the wire boundary, never held here. */
+export type OnDeviceEngine = OnDeviceRuntimeId;
 
 /** Who served ONE call (PRD 42 · Part F): its task kind, the engine and the bare model id. */
 export interface ServedBy {

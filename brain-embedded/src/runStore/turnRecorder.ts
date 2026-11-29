@@ -8,7 +8,7 @@
  */
 
 import { toolNamesMentionedIn } from '@builderforce/agent-stall';
-import { servedOnDevice } from '@builderforce/local-inference';
+import { servedOnDevice } from '@seanhogg/builderforce-local-inference';
 import type { BrainToolSpec, StreamChatResult } from '../streamChatCompletion';
 import { setLastResolvedModel } from '../lastResolvedModel';
 import { localFallbackTrace } from '../localFirstTraces';

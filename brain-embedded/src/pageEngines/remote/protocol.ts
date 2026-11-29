@@ -14,7 +14,7 @@
  *
  * Every frame carries the request `id` the caller minted. Pure — no DOM, no Node.
  */
-import type { LocalRuntimeId, LocalRuntimeProbe } from '@builderforce/local-inference';
+import type { LocalRuntimeId, LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 
 /** caller → engine */
 export type PageEngineRequest =

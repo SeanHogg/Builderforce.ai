@@ -23,7 +23,7 @@ import {
 } from '@seanhogg/builderforce-memory-engine/device';
 import { estimateTokens } from '@seanhogg/builderforce-memory/tokens';
 import { now as nowMs } from '../clock';
-import { estimateWeightBytes } from '../weightBytes';
+import { estimateWeightBytes } from '@seanhogg/builderforce-local-inference';
 import { planExecution } from './planner';
 import type {
   ControllerConfig,

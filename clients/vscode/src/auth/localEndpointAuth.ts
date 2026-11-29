@@ -21,7 +21,7 @@
  * signed-out editor able to run a local turn.
  */
 import type * as vscode from "vscode";
-import { localRuntime, type LocalEndpoint, type LocalRuntimeId } from "@builderforce/local-inference";
+import { localRuntime, type LocalEndpoint, type LocalRuntimeId } from "@seanhogg/builderforce-local-inference";
 import { currentKimiInstall } from "../gateway/gateway";
 import { ensureFreshKimiToken } from "./kimiCodeAuth";
 import { isKimiCodeInstall } from "./kimiCodeInstall";

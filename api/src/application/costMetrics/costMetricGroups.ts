@@ -7,7 +7,7 @@
  * Aliases the fragments may use: `u` = llm_usage_log, `o` = run_model_outcomes (LEFT
  * JOINed on execution id), `la` = the lever-arm lateral (lever grouping only).
  */
-import { LEGACY_RUNTIME_IDS } from '@builderforce/local-inference';
+import { LEGACY_RUNTIME_IDS } from '@seanhogg/builderforce-local-inference';
 
 export const COST_METRIC_GROUP_BYS = ['none', 'actionType', 'role', 'model', 'route', 'utilityEngine', 'lever', 'day'] as const;
 export type CostMetricGroupBy = (typeof COST_METRIC_GROUP_BYS)[number];

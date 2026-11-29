@@ -13,7 +13,7 @@
 
 import type { BrainRunRequest, BrainStreamFn } from "@seanhogg/builderforce-brain-embedded";
 import { createHash } from "crypto";
-import { runsOnDevice, servedIdentity } from "@builderforce/local-inference";
+import { runsOnDevice, servedIdentity } from "@seanhogg/builderforce-local-inference";
 import type { EditorRunSettings } from "../models/stageModels";
 import type { VscodeLike } from "./pathDiagnostics";
 import type { GitRunner } from "./gitPort";

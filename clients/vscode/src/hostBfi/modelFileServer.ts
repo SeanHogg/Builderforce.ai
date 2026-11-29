@@ -19,7 +19,7 @@ import {
   type ModelFileRequest,
   type ModelFileResults,
 } from "../panels/pageEngineBridgeProtocol";
-import type { LocalDeviceSupport } from "@builderforce/local-inference";
+import type { LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
 import type { FileModelStore } from "./modelFiles";
 import { messageOf } from "../shared/messageOf";
 

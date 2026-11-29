@@ -7,7 +7,7 @@
 
 import * as vscode from "vscode";
 import { brainUploadUrl, signedBrainFileUrl, BRAIN_UPLOAD_PATH, BRAIN_UPLOAD_SIGN_PATH, NOT_SIGNED_IN } from "@seanhogg/builderforce-brain-embedded";
-import { isServableLocalModel } from "@builderforce/local-inference";
+import { isServableLocalModel } from "@seanhogg/builderforce-local-inference";
 import { mentionBudget, type MentionBudget } from "@builderforce/tool-output-policy";
 import { authed, authedRaw } from "../bfApi";
 import { desktopCompressProse } from "../context/desktopContext";

@@ -22,7 +22,7 @@ vi.mock("@seanhogg/builderforce-brain-embedded", async (importOriginal) => ({
   NO_SPECIFIC_MODEL: "no_specific_model",
   NOT_SIGNED_IN: "not_signed_in",
 }));
-vi.mock("@builderforce/local-inference", () => ({
+vi.mock("@seanhogg/builderforce-local-inference", () => ({
   clientPinOf: () => null,
   localRuntime: () => ({ onDevice: false, gatewayVendor: undefined, label: "Local" }),
   formatLocalModelRef: (p: string, m: string) => `local/${p}/${m}`,

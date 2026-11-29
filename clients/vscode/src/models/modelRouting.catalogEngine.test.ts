@@ -1,4 +1,4 @@
-import { LOCAL_MODEL_CATALOG, ONNX_BONSAI_CATALOG } from "@builderforce/local-inference";
+import { LOCAL_MODEL_CATALOG, ONNX_BONSAI_CATALOG } from "@seanhogg/builderforce-local-inference";
 import { describe, expect, it } from "vitest";
 import { formatLocalModelRef, routeCatalogEngine } from "./catalogEngine";
 

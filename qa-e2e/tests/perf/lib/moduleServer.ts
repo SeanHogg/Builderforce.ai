@@ -1,0 +1,97 @@
+/**
+ * A tiny loopback static server for the harness's pages, using only node:http.
+ *
+ * It serves what the repo's engines need to run in a real browser WITHOUT a bundler (no
+ * new dependency): the harness pages (`tests/perf/pages`), and any file under an allowed
+ * root at `/@fs/<absolute path>` with bare imports rewritten to such URLs (`rewrite.ts`,
+ * `resolve.ts`). Wasm, workers and relative imports then resolve as in a real host.
+ *
+ *   GET /page/<name>      -> an HTML shell loading /pages/<name>.mjs
+ *   GET /pages/<file>     -> a harness page module
+ *   GET /@fs/<abs path>   -> a file under an allowed root
+ */
+import { createServer, type Server } from 'node:http';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, extname, join, resolve as resolvePath, sep } from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { rewriteSpecifiers } from './rewrite';
+import { createResolver, fromFsUrl, type Resolver } from './resolve';
+
+export interface ModuleServerOptions {
+  pagesDir: string;
+  /** Directories files may be served from; nothing outside is readable. */
+  roots: readonly string[];
+  /** Extra directories to look for packages in, after the importing file's own. */
+  alsoLookIn: readonly string[];
+}
+
+export interface ModuleServer {
+  origin: string;
+  close(): Promise<void>;
+}
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json',
+  '.wasm': 'application/wasm',
+  '.map': 'application/json',
+  '.css': 'text/css; charset=utf-8',
+};
+
+const SCRIPT = new Set(['.js', '.mjs']);
+
+export const pageShell = (name: string): string =>
+  `<!doctype html><meta charset="utf-8"><title>perf ${name}</title><script type="module">
+window.addEventListener('error', (e) => { window.perfError = window.perfError || String(e.message || e.error); });
+window.addEventListener('unhandledrejection', (e) => { window.perfError = window.perfError || String(e.reason && e.reason.message || e.reason); });
+import('/pages/${name}.mjs').catch((e) => { window.perfError = String(e && e.message || e); });
+</script>`;
+
+/** True when `file` is `root` or inside it (real paths, so a symlink cannot escape). */
+export function isInside(file: string, roots: readonly string[]): boolean {
+  return roots.some((root) => file === root || file.startsWith(root.endsWith(sep) ? root : root + sep));
+}
+
+export async function startModuleServer(options: ModuleServerOptions): Promise<ModuleServer> {
+  const roots = options.roots.map((root) => realpathSync(root));
+  const pagesDir = realpathSync(options.pagesDir);
+  const resolver: Resolver = createResolver(options.alsoLookIn);
+
+  function serveFile(file: string): { status: number; type: string; body: Buffer | string } {
+    if (!existsSync(file) || !statSync(file).isFile()) return { status: 404, type: 'text/plain', body: 'not found' };
+    const real = realpathSync(file);
+    if (!isInside(real, [...roots, pagesDir])) return { status: 403, type: 'text/plain', body: 'outside the allowed roots' };
+    const extension = extname(real);
+    const type = MIME[extension] ?? 'application/octet-stream';
+    if (!SCRIPT.has(extension)) return { status: 200, type, body: readFileSync(real) };
+    const importerDir = dirname(real);
+    return { status: 200, type, body: rewriteSpecifiers(readFileSync(real, 'utf8'), (specifier) => resolver(specifier, importerDir)) };
+  }
+
+  const server: Server = createServer((request, response) => {
+    const pathname = new URL(request.url ?? '/', 'http://loopback').pathname;
+    let result: { status: number; type: string; body: Buffer | string };
+    try {
+      const page = /^\/page\/([a-z0-9-]+)$/.exec(pathname);
+      const harnessFile = /^\/pages\/([A-Za-z0-9._-]+)$/.exec(pathname);
+      const fsFile = fromFsUrl(pathname);
+      if (page) result = { status: 200, type: MIME['.html']!, body: pageShell(page[1]!) };
+      else if (harnessFile) result = serveFile(join(pagesDir, harnessFile[1]!));
+      else if (fsFile !== undefined) result = serveFile(resolvePath(fsFile));
+      else result = { status: 404, type: 'text/plain', body: 'not found' };
+    } catch (error) {
+      result = { status: 500, type: 'text/plain', body: error instanceof Error ? error.message : String(error) };
+    }
+    response.writeHead(result.status, { 'content-type': result.type, 'cache-control': 'no-store' });
+    response.end(result.body);
+  });
+
+  await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+  const { port } = server.address() as AddressInfo;
+  return {
+    origin: `http://127.0.0.1:${port}`,
+    close: () => new Promise<void>((resolveClose) => server.close(() => resolveClose())),
+  };
+}

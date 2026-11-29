@@ -19,10 +19,11 @@
 import {
   WEBLLM_ENGINE_BASE_URL,
   localCatalogModel,
+  type EngineModelCache,
   formatLocalModelRef,
   type LocalDeviceSupport,
   type LogprobEngine,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import { catalogProbe } from './catalogProbe';
 import { reportPageEngineFailure } from './engineFailure';
 import { messageText } from './messages';
@@ -70,17 +71,13 @@ export interface WebLlmModule {
   deleteModelAllInfoInCache(modelId: string): Promise<void>;
 }
 
-/** WebLLM's own cache, as the model store drives it — the picker's one API delegates here. */
-export interface WebLlmModelCache {
-  has(modelId: string): Promise<boolean>;
-  /** Fetch the weights into WebLLM's cache (by loading the model), reporting 0..1. */
-  download(modelId: string, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<void>;
-  remove(modelId: string): Promise<void>;
-}
+/** WebLLM's own cache, as the model store drives it — the owner's {@link EngineModelCache} port,
+ *  implemented below over WebLLM's cache APIs. */
+export type WebLlmModelCache = EngineModelCache;
 
 export interface WebLlmPageEngine extends PageEngine {
   models: WebLlmModelCache;
-  /** The PreFetch gate's tier-3 engine (`@builderforce/local-inference`
+  /** The PreFetch gate's tier-3 engine (`@seanhogg/builderforce-local-inference`
    *  `createLogprobPort`): warm only while a model is resident; never loads one. */
   logprobEngine: LogprobEngine;
 }

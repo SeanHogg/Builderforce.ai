@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { resolveWarmEmbedder } from "@builderforce/agent-tools/knowledge-index";
-import type { FetchLike } from "@builderforce/local-inference";
+import type { FetchLike } from "@seanhogg/builderforce-local-inference";
 import type { EmbedderPort } from "@seanhogg/builderforce-memory/knowledge";
 import { evermindCheckpointStamp, evermindEmbedderSource, ollamaEmbedderSource } from "./embedderPort";
 

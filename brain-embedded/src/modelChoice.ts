@@ -10,7 +10,7 @@
  * on the sentence that told the user who was being billed.
  */
 
-import { localCatalogModel, localModelLabel, localRuntime, parseLocalModelRef, runsOnDevice } from '@builderforce/local-inference';
+import { localCatalogModel, localModelLabel, localRuntime, parseLocalModelRef, runsOnDevice } from '@seanhogg/builderforce-local-inference';
 import {
   DEFAULT_MODEL_IDENTITY,
   productModelName,

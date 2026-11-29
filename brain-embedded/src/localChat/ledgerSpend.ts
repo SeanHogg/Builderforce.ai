@@ -6,7 +6,7 @@
  */
 
 import { isImported, type EntityDestination, type LocalFirstTransaction, type LocalRecord } from '@builderforce/local-first';
-import { pricedId } from '@builderforce/local-inference';
+import { pricedId } from '@seanhogg/builderforce-local-inference';
 import { snapshotPriceBook, type PriceBook } from '@builderforce/model-catalog';
 import { foldSpendSavings, type SpendSavingsSummary, type UsageSlice } from '@builderforce/spend-contract';
 import { scanChatUsage, scanLive } from './records';

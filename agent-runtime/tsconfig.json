@@ -77,7 +77,7 @@
       "@builderforce/pipeline-route": ["../packages/pipeline-route/src/index.ts"],
       "@builderforce/model-catalog": ["../packages/model-catalog/src/index.ts"],
       "@builderforce/json-schema": ["../packages/json-schema/src/index.ts"],
-      "@builderforce/local-inference": ["../packages/local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference": ["../packages/local-inference/src/index.ts"],
       "@builderforce/model-router": ["../packages/model-router/src/index.ts"],
       "@builderforce/prefetch": ["../packages/prefetch/src/index.ts"],
       "@builderforce/code/graph": ["../packages/code/src/graph/index.ts"],

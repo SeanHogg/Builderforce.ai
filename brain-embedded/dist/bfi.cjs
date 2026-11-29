@@ -44,21 +44,10 @@ __export(bfiLoader_exports, {
   servePageEngines: () => servePageEngines
 });
 module.exports = __toCommonJS(bfiLoader_exports);
+var import_device4 = require("@seanhogg/builderforce-memory-engine/device");
 
-// src/pageEngines/settleWithin.ts
-var SettleTimeoutError = class extends Error {
-  constructor(what, ms) {
-    super(`${what} did not settle within ${ms} ms`);
-    this.name = "SettleTimeoutError";
-  }
-};
-function withTimeout(promise, ms, what) {
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new SettleTimeoutError(what, ms)), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
+// src/pageEngines/webgpu.ts
+var import_device = require("@seanhogg/builderforce-memory-engine/device");
 
 // src/pageEngines/types.ts
 var PageEngineError = class extends Error {
@@ -75,11 +64,11 @@ var abortReason = (signal) => signal.reason ?? new DOMException("Aborted", "Abor
 var errorMessage = (e) => e instanceof Error ? e.message : String(e);
 function memoizedProbe(runtime, run, config = {}) {
   const ttlMs = config.ttlMs ?? PAGE_ENGINE_PROBE_TTL_MS;
-  const now = config.now ?? (() => Date.now());
+  const now2 = config.now ?? (() => Date.now());
   let memo;
   return {
     probe(options = {}) {
-      const at = now();
+      const at = now2();
       if (!options.fresh && memo && at - memo.at < ttlMs) return memo.value;
       const value = run().catch((e) => {
         reportPageEngineFailure(runtime, "probe", e);
@@ -99,45 +88,25 @@ var PAGE_ENGINE_PROBE_TTL_MS = 3e4;
 function reportPageEngineFailure(runtime, stage, error) {
   console.warn(`BuilderForce page engine: ${runtime} ${stage} failed (${errorMessage(error)})`);
 }
+function reportPageEngineDecision(runtime, stage, reasoning) {
+  console.info(`BuilderForce page engine: ${runtime} ${stage}: ${reasoning.join("; ")}`);
+}
 
 // src/pageEngines/webgpu.ts
-var WEBGPU_ADAPTER_TIMEOUT_MS = 5e3;
-var UNSUPPORTED = (reason) => ({
+var supportOf = (probe) => ({
   contractVersion: 2,
-  supported: false,
-  reason,
-  f16: false,
-  maxBufferBytes: 0,
-  maxBufferSizeBytes: 0,
-  maxStorageBufferBindingSizeBytes: 0,
-  requestedPowerPreference: "high-performance"
+  supported: probe.supported,
+  ...probe.supported ? {} : { reason: probe.reason },
+  f16: probe.f16,
+  maxBufferBytes: probe.maxBufferSizeBytes,
+  maxBufferSizeBytes: probe.maxBufferSizeBytes,
+  maxStorageBufferBindingSizeBytes: probe.maxStorageBufferBindingSizeBytes,
+  requestedPowerPreference: probe.powerPreference
 });
-var pageGpu = () => globalThis.navigator?.gpu;
-async function webGpuSupport(gpu = pageGpu(), timeoutMs = WEBGPU_ADAPTER_TIMEOUT_MS) {
-  if (!gpu) return UNSUPPORTED("webgpu_missing");
-  let adapter;
-  try {
-    adapter = await withTimeout(gpu.requestAdapter({ powerPreference: "high-performance" }), timeoutMs, "WebGPU requestAdapter");
-  } catch (e) {
-    reportPageEngineFailure("webllm", "support", e);
-    return UNSUPPORTED(e instanceof SettleTimeoutError ? "adapter_timeout" : e instanceof Error ? e.message : String(e));
-  }
-  try {
-    if (!adapter) return UNSUPPORTED("no_adapter");
-    const maxBufferSizeBytes = adapter.limits?.maxBufferSize ?? 0;
-    const maxStorageBufferBindingSizeBytes = adapter.limits?.maxStorageBufferBindingSize ?? 0;
-    return {
-      contractVersion: 2,
-      supported: true,
-      f16: adapter.features?.has("shader-f16") ?? false,
-      maxBufferBytes: maxBufferSizeBytes,
-      maxBufferSizeBytes,
-      maxStorageBufferBindingSizeBytes,
-      requestedPowerPreference: "high-performance"
-    };
-  } catch (e) {
-    return UNSUPPORTED(e instanceof Error ? e.message : String(e));
-  }
+async function webGpuSupport(gpu, timeoutMs = import_device.WEBGPU_ADAPTER_TIMEOUT_MS) {
+  const probe = await (0, import_device.probeWebGpuAdapter)({ timeoutMs, ...gpu !== void 0 ? { gpu } : {} });
+  if (probe.error !== void 0) reportPageEngineFailure("webllm", "support", probe.error);
+  return supportOf(probe);
 }
 
 // ../packages/local-inference/src/runtimes.ts
@@ -160,8 +129,8 @@ var KIMI_CODE_CATALOG_ALIASES = {
   // The book prices Kimi's moving alias under its own `~` id; there is no plain `moonshotai/kimi-latest`.
   "kimi-latest": "~moonshotai/kimi-latest"
 };
-var LOCAL_RUNTIMES = [
-  { id: "bfi-serve", automaticRank: 30, label: "Synapse", onDevice: true, catalog: "probe", tools: "all", reach: "http", ownedBy: "bfi" },
+var RUNTIME_DATA = [
+  { id: "bfi-serve", automaticRank: 30, label: "Synapse", onDevice: true, catalog: "probe", tools: "all", reach: "http", ownedBy: "bfi", serverStamped: true },
   {
     id: "ollama",
     automaticRank: 50,
@@ -191,7 +160,8 @@ var LOCAL_RUNTIMES = [
     catalog: "declared",
     tools: "all",
     reach: "page",
-    fallbackReach: "host"
+    fallbackReach: "host",
+    serverStamped: true
   },
   {
     id: "webllm",
@@ -201,7 +171,8 @@ var LOCAL_RUNTIMES = [
     defaultBaseUrl: WEBLLM_ENGINE_BASE_URL,
     catalog: "declared",
     tools: "unknown",
-    reach: "page"
+    reach: "page",
+    serverStamped: true
   },
   {
     id: "browser",
@@ -214,29 +185,182 @@ var LOCAL_RUNTIMES = [
     defaultBaseUrl: BROWSER_ENGINE_BASE_URL,
     catalog: "declared",
     tools: "unknown",
-    reach: "page"
+    reach: "page",
+    serverStamped: true
   },
   { id: "kimi-code", automaticRank: Number.POSITIVE_INFINITY, label: "Kimi Code", onDevice: false, catalog: "declared", tools: "all", reach: "http", gatewayVendor: "kimi-code", catalogAliases: KIMI_CODE_CATALOG_ALIASES, providerSampling: true, accountProvider: "kimi" }
 ];
+var LOCAL_RUNTIMES = RUNTIME_DATA;
 var HTTP_LOCAL_RUNTIMES = LOCAL_RUNTIMES.filter((r) => r.reach === "http");
 var LOCAL_RUNTIME_IDS = LOCAL_RUNTIMES.map((r) => r.id);
+var ON_DEVICE_RUNTIME_IDS = LOCAL_RUNTIMES.filter((r) => r.onDevice).map(
+  (r) => r.id
+);
+var SERVER_STAMPED_RUNTIME_IDS = LOCAL_RUNTIMES.filter((r) => r.serverStamped).map(
+  (r) => r.id
+);
 var HOST_FALLBACK_RUNTIMES = LOCAL_RUNTIMES.filter((r) => r.fallbackReach === "host");
+
+// ../packages/local-inference/src/pushStream.ts
+function createPushStream() {
+  const queue = [];
+  let wake;
+  let finished = false;
+  let failure;
+  const notify = () => {
+    const w = wake;
+    wake = void 0;
+    w?.();
+  };
+  return {
+    push(value) {
+      if (finished) return;
+      queue.push(value);
+      notify();
+    },
+    end() {
+      finished = true;
+      notify();
+    },
+    fail(error) {
+      if (finished) return;
+      failure = { error };
+      finished = true;
+      notify();
+    },
+    iterate(onClose) {
+      return (async function* () {
+        try {
+          for (; ; ) {
+            while (queue.length) yield queue.shift();
+            if (failure) throw failure.error;
+            if (finished) return;
+            await new Promise((resolve) => {
+              wake = resolve;
+            });
+          }
+        } finally {
+          if (!finished) {
+            finished = true;
+            queue.length = 0;
+            onClose?.();
+          }
+        }
+      })();
+    }
+  };
+}
+
+// ../packages/local-inference/src/modelStore/cacheStorageModelStore.ts
+var LOCAL_MODEL_CACHE = "builderforce-local-models";
+var BYTES_HEADER = "x-builderforce-model-bytes";
+var STORED_AT_HEADER = "x-builderforce-model-stored-at";
+var QUANTIZATION_HEADER = "x-builderforce-model-quantization";
+var PARAMS_HEADER = "x-builderforce-model-params-b";
+function headersFor(meta) {
+  return {
+    "content-type": "application/octet-stream",
+    [STORED_AT_HEADER]: String(Date.now()),
+    ...meta.size !== void 0 ? { [BYTES_HEADER]: String(meta.size) } : {},
+    ...meta.quantization ? { [QUANTIZATION_HEADER]: meta.quantization } : {},
+    ...meta.paramsB !== void 0 ? { [PARAMS_HEADER]: String(meta.paramsB) } : {}
+  };
+}
+function createCacheStorageModelStore(options = {}) {
+  const bucket2 = options.bucket ?? LOCAL_MODEL_CACHE;
+  const storage = () => {
+    const caches = options.caches ?? globalThis.caches;
+    if (!caches) throw new Error("cache_storage_unavailable");
+    return caches;
+  };
+  const entry = async (key) => {
+    const caches = storage();
+    if (!await caches.has(bucket2)) return void 0;
+    return (await caches.open(bucket2)).match(key);
+  };
+  const sizeOf = (res) => Number(res.headers.get(BYTES_HEADER)) || void 0;
+  return {
+    async get(key) {
+      const res = await entry(key);
+      if (!res) return void 0;
+      const bytes = await res.arrayBuffer();
+      const quantization = res.headers.get(QUANTIZATION_HEADER);
+      const paramsB = res.headers.get(PARAMS_HEADER);
+      const stored = {
+        id: key,
+        bytes,
+        size: sizeOf(res) ?? bytes.byteLength,
+        storedAt: Number(res.headers.get(STORED_AT_HEADER)) || 0,
+        ...quantization ? { quantization } : {},
+        ...paramsB !== null ? { paramsB: Number(paramsB) } : {}
+      };
+      return stored;
+    },
+    async put(key, input) {
+      const cache = await storage().open(bucket2);
+      await cache.put(key, new Response(input.bytes.slice(0), { headers: headersFor(input) }));
+    },
+    async putStream(key, body, meta = {}) {
+      const cache = await storage().open(bucket2);
+      await cache.put(key, new Response(body, { headers: headersFor(meta) }));
+    },
+    async open(key) {
+      const res = await entry(key);
+      if (!res?.body) return void 0;
+      return { stream: res.body, bytes: sizeOf(res) ?? 0 };
+    },
+    async has(key) {
+      return await entry(key) !== void 0;
+    },
+    async size(key) {
+      const res = await entry(key);
+      return res ? sizeOf(res) : void 0;
+    },
+    async delete(key) {
+      const caches = storage();
+      if (!await caches.has(bucket2)) return;
+      await (await caches.open(bucket2)).delete(key);
+    },
+    async keys() {
+      const caches = storage();
+      if (!await caches.has(bucket2)) return [];
+      return (await (await caches.open(bucket2)).keys()).map((request2) => request2.url);
+    }
+  };
+}
+
+// ../packages/local-inference/src/modelStore/download.ts
+async function requestPersistentStorage(onFailure) {
+  await globalThis.navigator?.storage?.persist?.().catch((e) => onFailure?.("persist", e));
+}
+async function downloadModel(store, key, source, options = {}) {
+  const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
+  await requestPersistentStorage(options.onFailure);
+  const res = await fetchImpl(source.url, { credentials: "omit", ...options.signal ? { signal: options.signal } : {} });
+  if (!res.ok || !res.body) throw new Error(`download_failed: HTTP ${res.status}`);
+  const total = Number(res.headers.get("content-length")) || source.bytes;
+  let loaded2 = 0;
+  const counted = res.body.pipeThrough(
+    new TransformStream({
+      transform(chunk, controller) {
+        loaded2 += chunk.byteLength;
+        options.onProgress?.(Math.min(1, loaded2 / total));
+        controller.enqueue(chunk);
+      }
+    })
+  );
+  await store.putStream(key, counted, { size: total });
+  if (loaded2 !== total) {
+    await store.delete(key);
+    throw new Error(`download_incomplete: ${loaded2} of ${total} bytes`);
+  }
+}
 
 // ../packages/local-inference/src/ref.ts
 var LOCAL_MODEL_PREFIX = "local/";
 function formatLocalModelRef(runtime, model) {
   return `${LOCAL_MODEL_PREFIX}${runtime}/${model}`;
 }
-
-// ../packages/local-inference/src/bfiLimits.generated.ts
-var BFI_CPU_LIMITS = {
-  cpuKvBudgetBytes: 536870912,
-  cpuWorkingSetBytes: 268435456,
-  wasm32MemoryBytes: 4294967296,
-  deviceMemoryShareDivisor: 2,
-  assumedDeviceMemoryBytes: 2147483648,
-  assumedDesktopMemoryBytes: 8589934592
-};
 
 // ../packages/local-inference/src/webllmCatalog.generated.ts
 var WEBLLM_CATALOG = [
@@ -414,6 +538,64 @@ function localCatalogFor(runtime) {
   return LOCAL_MODEL_CATALOG.filter((m) => m.runtime === runtime && isLocalChatModel(m));
 }
 
+// ../packages/local-inference/src/modelStore/hfModelStore.ts
+function hfResolveUrl(repo, file) {
+  return `https://huggingface.co/${repo}/resolve/main/${file}`;
+}
+function hfRow(ref) {
+  const row = localCatalogModel(ref);
+  if (!row || row.source.kind !== "hf-file") throw new Error(`unknown_model: ${ref}`);
+  return row;
+}
+var urlOf = (ref) => {
+  const { source } = hfRow(ref);
+  return hfResolveUrl(source.repo, source.file);
+};
+function createHfModelStore(options = {}) {
+  const store = options.store ?? createCacheStorageModelStore(options.caches ? { caches: options.caches } : {});
+  return {
+    async status(ref) {
+      try {
+        return await store.has(urlOf(ref)) ? "ready" : "absent";
+      } catch (e) {
+        options.onFailure?.("cache_lookup", e);
+        return "absent";
+      }
+    },
+    async download(ref, onProgress, signal) {
+      await downloadModel(
+        store,
+        urlOf(ref),
+        { url: urlOf(ref), bytes: hfRow(ref).bytes },
+        {
+          ...options.fetch ? { fetch: options.fetch } : {},
+          ...onProgress ? { onProgress } : {},
+          ...signal ? { signal } : {},
+          ...options.onFailure ? { onFailure: options.onFailure } : {}
+        }
+      );
+    },
+    async remove(ref) {
+      await store.delete(urlOf(ref));
+    },
+    async open(ref) {
+      const opened = await store.open(urlOf(ref));
+      if (!opened) throw new Error(`model_not_downloaded: ${ref}`);
+      return { stream: opened.stream, bytes: opened.bytes || hfRow(ref).bytes };
+    }
+  };
+}
+
+// ../packages/local-inference/src/bfiLimits.generated.ts
+var BFI_CPU_LIMITS = {
+  cpuKvBudgetBytes: 536870912,
+  cpuWorkingSetBytes: 268435456,
+  wasm32MemoryBytes: 4294967296,
+  deviceMemoryShareDivisor: 2,
+  assumedDeviceMemoryBytes: 2147483648,
+  assumedDesktopMemoryBytes: 8589934592
+};
+
 // ../packages/local-inference/src/fit.ts
 var VRAM_PER_MAX_BUFFER = 8;
 var MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|BlackBerry|Opera Mini|IEMobile/i;
@@ -459,81 +641,755 @@ function localModelFit(model, support) {
   return { fits: false, reason: "memory_insufficient" };
 }
 
-// src/pageEngines/bfiChunks.ts
-function closingChunk(finalJson) {
-  try {
-    const final = JSON.parse(finalJson);
-    const finish = final.choices?.[0]?.finish_reason ?? null;
-    if (!finish && !final.usage) return null;
-    return {
-      ...final.model ? { model: final.model } : {},
-      choices: [{ index: 0, delta: {}, finish_reason: finish }],
-      ...final.usage ? { usage: final.usage } : {}
-    };
-  } catch {
-    return null;
+// ../packages/local-inference/src/weightBytes.ts
+function bytesPerParam(quantization) {
+  switch (quantization) {
+    case "q4":
+      return 0.5;
+    case "q5":
+      return 0.625;
+    case "q8":
+      return 1;
+    case "fp16":
+      return 2;
+    default:
+      return 0.5;
   }
 }
-async function* bfiChunks(engine, requestJson, signal, mapError, crashes) {
-  const controller = new AbortController();
-  const onAbort = () => controller.abort(signal?.reason);
-  signal?.addEventListener("abort", onAbort, { once: true });
-  const queue = [];
-  let wake;
-  const state = {};
-  const notify = () => {
-    wake?.();
-    wake = void 0;
+function estimateWeightBytes(paramsB, quantization, headroom = 1.2) {
+  const params = Number.isFinite(paramsB) && paramsB > 0 ? paramsB : 0;
+  return Math.round(params * 1e9 * bytesPerParam(quantization) * Math.max(1, headroom));
+}
+
+// src/execution/adaptive/controller.ts
+var import_device2 = require("@seanhogg/builderforce-memory-engine/device");
+var import_tokens = require("@seanhogg/builderforce-memory/tokens");
+
+// src/execution/clock.ts
+function now() {
+  const g = globalThis;
+  return g.performance?.now?.() ?? Date.now();
+}
+
+// src/execution/adaptive/costModel.ts
+var BYTES_PER_ELEM = 2;
+var FLOPS_PER_PARAM_PER_TOKEN = 2;
+function cpuGflopsPerMs(hw) {
+  let g = 1;
+  if (hw.wasmSimd) g *= 4;
+  g *= 1 + Math.min(hw.cores, 8) * 0.25;
+  return g;
+}
+function gpuGflopsPerMs(_hw) {
+  return 40;
+}
+function effectiveParams(workload) {
+  const dense = workload.paramsB * 1e9;
+  return dense * (workload.activeFraction ?? 1);
+}
+function estimateCpuCost(workload, hw) {
+  const params = effectiveParams(workload);
+  const flops = params * FLOPS_PER_PARAM_PER_TOKEN * (workload.promptTokens + workload.decodeTokens);
+  const computeMs = flops / (cpuGflopsPerMs(hw) * 1e9) * 1e3;
+  const ramBudget = hw.ramBytes * 0.5;
+  const cacheMissMs = workload.residentBytes > ramBudget ? (workload.residentBytes - ramBudget) / 1e6 * 2 : 0;
+  const allocMs = Math.min(workload.residentBytes / 1e7, 200);
+  return {
+    computeMs,
+    transferMs: 0,
+    syncMs: 0,
+    allocMs,
+    cacheMissMs,
+    totalMs: computeMs + allocMs + cacheMissMs
   };
-  const onCrash = (error) => {
-    if (state.outcome) return;
-    state.outcome = { ok: false, error };
-    notify();
+}
+function estimateGpuCost(workload, hw) {
+  if (!hw.webgpu) return null;
+  const params = effectiveParams(workload);
+  const flops = params * FLOPS_PER_PARAM_PER_TOKEN * (workload.promptTokens + workload.decodeTokens);
+  const computeMs = flops / (gpuGflopsPerMs(hw) * 1e9) * 1e3;
+  const transferMs = workload.residentBytes / 5e9 * 1e3;
+  const allocMs = Math.min(workload.residentBytes / 1e7, 200);
+  return {
+    computeMs,
+    transferMs,
+    syncMs: 0,
+    allocMs,
+    cacheMissMs: 0,
+    totalMs: computeMs + transferMs + allocMs
   };
-  crashes.add(onCrash);
-  engine.chat(
-    requestJson,
-    (json) => {
-      try {
-        queue.push(JSON.parse(json));
-        notify();
-      } catch (e) {
-        reportPageEngineFailure("bfi", "chunk", e);
+}
+function estimateSplitCost(workload, hw, gpuFraction, transferSyncPenaltyMs) {
+  const gpu = estimateGpuCost(workload, hw);
+  if (!gpu) return null;
+  const cpu = estimateCpuCost(workload, hw);
+  const gpuPart = gpu.computeMs * gpuFraction;
+  const cpuPart = cpu.computeMs * (1 - gpuFraction);
+  const computeMs = gpuPart + cpuPart;
+  const boundaryBytes = workload.residentBytes * 0.02 + BYTES_PER_ELEM * workload.promptTokens * 1024;
+  const transferMs = boundaryBytes / 5e9 * 1e3;
+  const syncMs = transferSyncPenaltyMs;
+  const allocMs = Math.max(cpu.allocMs, gpu.allocMs);
+  return {
+    computeMs,
+    transferMs,
+    syncMs,
+    allocMs,
+    cacheMissMs: cpu.cacheMissMs * (1 - gpuFraction),
+    totalMs: computeMs + transferMs + syncMs + allocMs
+  };
+}
+
+// src/execution/adaptive/planner.ts
+function planExecution(req) {
+  const { workload, hardware, graph, config } = req;
+  const reasoning = [];
+  const margin = config.heterogeneityMargin ?? 0.05;
+  const syncPenalty = config.transferSyncPenaltyMs ?? 4;
+  const cpuOnlyForced = config.cpuOnly === true;
+  if (cpuOnlyForced) reasoning.push("cpu-only forced by config");
+  const cpu = estimateCpuCost(workload, hardware);
+  reasoning.push(`cpu estimate ${cpu.totalMs.toFixed(1)}ms`);
+  let best = {
+    strategy: "cpu-only",
+    backend: pickBackend("cpu-only"),
+    reasoning: [...reasoning, "cpu-only selected"],
+    estimatedCostMs: cpu.totalMs,
+    gpuLayerIds: [],
+    cpuLayerIds: graph.layers.map((l) => l.id)
+  };
+  let bestCost = cpu.totalMs;
+  const gpuUsable = !cpuOnlyForced && hardware.webgpu;
+  if (!hardware.webgpu) reasoning.push("webgpu unavailable");
+  if (gpuUsable) {
+    const gpu = estimateGpuCost(workload, hardware);
+    if (gpu) {
+      reasoning.push(`gpu estimate ${gpu.totalMs.toFixed(1)}ms`);
+      if (gpu.totalMs < bestCost * (1 - margin)) {
+        best = {
+          strategy: "gpu-only",
+          backend: pickBackend("gpu-only"),
+          reasoning: [...reasoning, `gpu-only beats cpu by ${(bestCost - gpu.totalMs).toFixed(1)}ms`],
+          estimatedCostMs: gpu.totalMs,
+          gpuLayerIds: graph.layers.map((l) => l.id),
+          cpuLayerIds: []
+        };
+        bestCost = gpu.totalMs;
       }
-    },
-    controller.signal
-  ).then(
-    (final) => {
-      state.outcome = { ok: true, final };
-      notify();
-    },
-    (error) => {
-      state.outcome = { ok: false, error };
-      notify();
-    }
-  );
-  try {
-    for (; ; ) {
-      const next = queue.shift();
-      if (next) {
-        yield next;
-        continue;
+      const n = graph.layers.length;
+      if (n > 0) {
+        let cpuPrefix = 0;
+        const cpuCumulative = [];
+        let gpuPrefix = 0;
+        const gpuCumulative = [];
+        for (const layer of graph.layers) {
+          cpuPrefix += layer.cpuCostMs;
+          gpuPrefix += Number.isFinite(layer.gpuCostMs) ? layer.gpuCostMs : layer.cpuCostMs * 4;
+          cpuCumulative.push(cpuPrefix);
+          gpuCumulative.push(gpuPrefix);
+        }
+        const totalCpu = cpuPrefix;
+        const totalGpu = gpuPrefix;
+        for (let split = 0; split <= n; split++) {
+          const cpuPart = cpuCumulative[split - 1] ?? 0;
+          const gpuPart = totalGpu - (gpuCumulative[split - 1] ?? 0);
+          const gpuFraction = totalGpu > 0 ? gpuPart / totalGpu : 0;
+          const est = estimateSplitCost(workload, hardware, gpuFraction, syncPenalty);
+          if (!est) continue;
+          const graphCompute = cpuPart + gpuPart;
+          const analyticCompute = est.computeMs || 1;
+          const scaled = est.totalMs - est.computeMs + graphCompute * (est.computeMs / analyticCompute);
+          if (scaled < bestCost * (1 - margin)) {
+            const strategy = split === 0 ? "gpu-only" : split === n ? "cpu-only" : "layer-split";
+            const gpuIds = graph.layers.slice(split).map((l) => l.id);
+            const cpuIds = graph.layers.slice(0, split).map((l) => l.id);
+            best = {
+              strategy,
+              backend: pickBackend(strategy),
+              reasoning: [
+                ...reasoning,
+                `layer-split at ${split}/${n} (gpu layers ${gpuIds.length}) saves est. ${(bestCost - scaled).toFixed(1)}ms after ${(est.transferMs + est.syncMs).toFixed(1)}ms transfer+sync`
+              ],
+              estimatedCostMs: scaled,
+              gpuLayerIds: gpuIds,
+              cpuLayerIds: cpuIds
+            };
+            bestCost = scaled;
+          }
+        }
       }
-      if (state.outcome) break;
-      await new Promise((resolve) => wake = resolve);
     }
-    const settled = state.outcome;
-    if (!settled.ok) throw signal?.aborted ? abortReason(signal) : mapError(settled.error);
-    const closing = closingChunk(settled.final);
-    if (closing) yield closing;
-  } finally {
-    crashes.delete(onCrash);
-    signal?.removeEventListener("abort", onAbort);
-    if (!state.outcome) controller.abort();
   }
+  if (config.gpuPreferred === true && gpuUsable && best.strategy === "cpu-only") {
+    const gpu = estimateGpuCost(workload, hardware);
+    if (gpu) {
+      best = {
+        strategy: "gpu-only",
+        backend: pickBackend("gpu-only"),
+        reasoning: [...reasoning, "gpu-only preferred by learned config (measured faster than the cpu plan)"],
+        estimatedCostMs: gpu.totalMs,
+        gpuLayerIds: graph.layers.map((l) => l.id),
+        cpuLayerIds: []
+      };
+    }
+  }
+  return best;
+}
+function pickBackend(strategy) {
+  return strategy === "cpu-only" ? "cpu" : "webgpu";
+}
+
+// src/execution/adaptive/controller.ts
+function defaultGraph(workload) {
+  const layers = 12;
+  const attentionFraction = workload.attentionFraction ?? 0.25;
+  const base = (workload.promptTokens + workload.decodeTokens) / layers;
+  return {
+    layers: Array.from({ length: layers }, (_, i) => {
+      const isAttention = i % Math.max(1, Math.round(1 / Math.max(attentionFraction, 0.01))) === 0;
+      const cpuCostMs = base * (isAttention ? 1.2 : 1);
+      return {
+        id: `L${i}`,
+        cpuCostMs,
+        gpuCostMs: cpuCostMs * 0.3,
+        inputBytes: 1024 * workload.promptTokens * 2
+      };
+    })
+  };
+}
+function probeHardware() {
+  return {
+    cores: (0, import_device2.probeHardwareConcurrency)() ?? 4,
+    wasmSimd: (0, import_device2.detectWasmSimd)(),
+    webgpu: (0, import_device2.hasWebGpu)(),
+    crossOriginIsolated: (0, import_device2.detectCrossOriginIsolated)(),
+    sharedArrayBuffer: (0, import_device2.detectSharedArrayBuffer)(),
+    ramBytes: (0, import_device2.probeRamBytes)()
+  };
+}
+function createAdaptiveController(executor, initialConfig = {}) {
+  let config = { ...initialConfig };
+  const hardware = config.hardwareOverride ?? probeHardware();
+  let last;
+  let runs = 0;
+  let totalOverheadMs = 0;
+  let totalBenefitMs = 0;
+  const decide = (model, request2) => {
+    const workload = {
+      paramsB: model.paramsB,
+      quantization: model.quantization,
+      promptTokens: Math.max(1, (0, import_tokens.estimateTokens)(request2.prompt)),
+      decodeTokens: request2.maxTokens ?? 128,
+      residentBytes: estimateWeightBytes(model.paramsB, model.quantization, 1.2)
+    };
+    const facts = request2.hardware ? { ...hardware, ...request2.hardware } : hardware;
+    const planStart = now();
+    const plan = planExecution({ workload, hardware: facts, graph: defaultGraph(workload), config });
+    const overheadMs = now() - planStart;
+    const route = config.allowRemote === true && facts.webgpu === false && workload.paramsB > 13 ? "remote" : "local";
+    const decision = { plan, route, hardware: facts, workload };
+    if (route === "remote") {
+      decision.plan.reasoning.push("remote route: model too large for local memory and remote allowed");
+    }
+    last = decision;
+    config.onDecision?.(decision);
+    return { decision, overheadMs };
+  };
+  const complete = ({ decision, overheadMs }, measured) => {
+    const benefitMs = decision.plan.estimatedCostMs - measured.measuredCostMs;
+    runs += 1;
+    totalOverheadMs += overheadMs;
+    totalBenefitMs += benefitMs;
+    return {
+      decision,
+      measuredCostMs: measured.measuredCostMs,
+      overheadMs,
+      benefitMs,
+      ...measured.tokens !== void 0 ? { tokens: measured.tokens } : {}
+    };
+  };
+  return {
+    decide,
+    complete,
+    async execute(model, request2) {
+      if (!executor) throw new Error("AdaptiveController.execute needs an executor");
+      const decided = decide(model, request2);
+      const execStart = now();
+      const stream = executor.generate(
+        { id: model.id, paramsB: model.paramsB, quantization: model.quantization },
+        { prompt: request2.prompt, maxTokens: request2.maxTokens ?? 128, signal: request2.signal }
+      );
+      let tokens = 0;
+      for await (const event of stream) {
+        if (event.token) tokens += 1;
+      }
+      return complete(decided, { measuredCostMs: now() - execStart, tokens });
+    },
+    configure(patch) {
+      config = { ...config, ...patch };
+    },
+    config: () => config,
+    stats() {
+      return { runs, totalOverheadMs, totalBenefitMs, lastDecision: last };
+    },
+    lastDecision() {
+      return last;
+    }
+  };
+}
+
+// src/execution/learning/ledger.ts
+function copyDeltas(deltas) {
+  if (!deltas) return [];
+  return deltas.map((d) => ({ field: d.field, value: d.value }));
+}
+function createChangeLedger(limit) {
+  const cap = Math.max(1, limit);
+  const applied = /* @__PURE__ */ new Map();
+  const history = [];
+  return {
+    active: (signature) => applied.get(signature),
+    setActive(signature, strategy) {
+      applied.set(signature, strategy);
+    },
+    record(entry) {
+      history.push(entry);
+      if (history.length > cap) history.splice(0, history.length - cap);
+      applied.set(entry.signature, entry.to);
+    },
+    popLast() {
+      const last = history.pop();
+      if (last) applied.set(last.signature, last.from);
+      return last;
+    },
+    history: () => history
+  };
+}
+
+// src/execution/learning/stats.ts
+function emptyStat() {
+  return { n: 0, mean: 0, m2: 0 };
+}
+function observeStat(stat, value) {
+  stat.n += 1;
+  const delta = value - stat.mean;
+  stat.mean += delta / stat.n;
+  const delta2 = value - stat.mean;
+  stat.m2 += delta * delta2;
+}
+function ucb1(stat, totalN) {
+  if (stat.n <= 0) return Number.POSITIVE_INFINITY;
+  const reward = 1 / (1 + Math.max(0, stat.mean));
+  const bonus = Math.sqrt(2 * Math.log(Math.max(totalN, 1)) / stat.n);
+  return reward + bonus;
+}
+
+// src/execution/learning/selection.ts
+function candidatePool(strategies, incumbent, pressured) {
+  if (!strategies.has(incumbent)) return [incumbent];
+  const ids = [...strategies.keys()];
+  const filtered = pressured ? ids.filter((id) => !strategies.get(id)?.pressureSensitive) : ids;
+  return filtered.length === 0 ? [incumbent] : filtered;
+}
+function exploit(row, incumbent, pool, minSamples) {
+  let best = null;
+  let bestMean = Number.POSITIVE_INFINITY;
+  for (const id of pool) {
+    const stat = row?.get(id);
+    if (!stat || stat.n < minSamples) continue;
+    if (stat.mean < bestMean) {
+      bestMean = stat.mean;
+      best = id;
+    }
+  }
+  if (!best) {
+    return {
+      strategy: incumbent,
+      reason: `staying with ${incumbent}: no registered strategy has ${minSamples} samples yet`
+    };
+  }
+  const inc = row?.get(incumbent);
+  const incText = inc && inc.n > 0 ? `${inc.mean.toFixed(1)}ms (n=${inc.n})` : "no samples";
+  if (best === incumbent) {
+    return {
+      strategy: incumbent,
+      reason: `${incumbent} has the lowest mean cost (${bestMean.toFixed(1)}ms) among strategies with \u2265${minSamples} samples`
+    };
+  }
+  return {
+    strategy: best,
+    reason: `${best} mean ${bestMean.toFixed(1)}ms beats incumbent ${incumbent} (${incText}) after \u2265${minSamples} samples`
+  };
+}
+function explore(pool, incumbent, rng) {
+  const others = pool.filter((id) => id !== incumbent);
+  if (others.length === 0) return incumbent;
+  const idx = Math.min(others.length - 1, Math.floor(rng() * others.length));
+  return others[idx] ?? incumbent;
+}
+function banditPick(row, incumbent, pool) {
+  const totalN = row ? [...row.values()].reduce((sum, s) => sum + s.n, 0) : 0;
+  if (totalN <= 0) {
+    return {
+      strategy: incumbent,
+      reason: "contextual bandit held: no baseline observations yet \u2014 staying with incumbent"
+    };
+  }
+  const unsampled = pool.filter((id) => (row?.get(id)?.n ?? 0) === 0);
+  const next = unsampled.find((id) => id !== incumbent);
+  if (next) {
+    return {
+      strategy: next,
+      reason: `UCB1 exploring unsampled prevalidated strategy ${next} (baseline n=${totalN})`
+    };
+  }
+  let best = incumbent;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const id of pool) {
+    const score = ucb1(row?.get(id) ?? emptyStat(), totalN);
+    if (score > bestScore) {
+      bestScore = score;
+      best = id;
+    }
+  }
+  return {
+    strategy: best,
+    reason: `UCB1 selected ${best} (score ${Number.isFinite(bestScore) ? bestScore.toFixed(4) : "inf"}) over ${pool.length} prevalidated strategies`
+  };
+}
+function revertCheck(input) {
+  const { row, candidate, baseline, minSamples, underperformRatio } = input;
+  if (candidate === baseline) return void 0;
+  const cur = row?.get(candidate);
+  const prev = row?.get(baseline);
+  if (!cur || !prev || cur.n < minSamples || prev.n < minSamples) return void 0;
+  if (!(cur.mean > prev.mean * underperformRatio)) return void 0;
+  return `auto-revert: ${candidate} mean ${cur.mean.toFixed(1)}ms exceeds incumbent ${baseline} mean ${prev.mean.toFixed(1)}ms by more than ${Math.round((underperformRatio - 1) * 100)}%`;
+}
+
+// src/execution/learning/fingerprint.ts
+function bucket(value, edges) {
+  let lower = 0;
+  for (const edge of edges) {
+    if (value < edge) return `${lower}-${edge}`;
+    lower = edge;
+  }
+  const last = edges[edges.length - 1] ?? 0;
+  return `${last}+`;
+}
+function fingerprintWorkload(input) {
+  const params = bucket(input.paramsB ?? 0, [1, 3, 8]);
+  const prompt = bucket(input.promptTokens ?? 0, [128, 512, 2048]);
+  const decode = bucket(input.decodeTokens ?? 0, [64, 256, 1024]);
+  const quant = input.quantization && input.quantization.length > 0 ? input.quantization : "unknown";
+  return `p${params}|q:${quant}|prompt:${prompt}|decode:${decode}`;
+}
+function observationFromExecution(outcome, correct = true) {
+  const workload = outcome.decision.workload;
+  return {
+    signature: fingerprintWorkload({
+      paramsB: workload.paramsB,
+      quantization: workload.quantization,
+      promptTokens: workload.promptTokens,
+      decodeTokens: workload.decodeTokens
+    }),
+    strategy: outcome.decision.plan.strategy,
+    costMs: outcome.measuredCostMs,
+    overheadMs: outcome.overheadMs,
+    benefitMs: outcome.benefitMs,
+    correct
+  };
+}
+
+// src/execution/learning/learner.ts
+var DEFAULT_EPSILON = 0.1;
+var DEFAULT_MIN_SAMPLES = 3;
+var DEFAULT_UNDERPERFORM_RATIO = 1.15;
+var DEFAULT_HISTORY_LIMIT = 256;
+function createLearner(config = {}) {
+  const strategies = /* @__PURE__ */ new Map();
+  const table = /* @__PURE__ */ new Map();
+  const incumbentOf = /* @__PURE__ */ new Map();
+  const ledger = createChangeLedger(config.historyLimit ?? DEFAULT_HISTORY_LIMIT);
+  const rng = config.rng ?? Math.random;
+  const now2 = config.now ?? now;
+  const clock = config.clock ?? (() => Date.now());
+  const epsilon = config.epsilon ?? DEFAULT_EPSILON;
+  const minSamples = config.minSamples ?? DEFAULT_MIN_SAMPLES;
+  const underperformRatio = config.underperformRatio ?? DEFAULT_UNDERPERFORM_RATIO;
+  const bandit = config.contextualBandit ?? false;
+  let disabled = config.disabled ?? false;
+  let observations = 0;
+  let ignored = 0;
+  let decisions = 0;
+  let lastOverheadMs = 0;
+  let totalOverheadMs = 0;
+  let lastRevertReason = "";
+  let recStart = 0;
+  function statFor(signature, strategy) {
+    let row = table.get(signature);
+    if (!row) {
+      row = /* @__PURE__ */ new Map();
+      table.set(signature, row);
+    }
+    let stat = row.get(strategy);
+    if (!stat) {
+      stat = emptyStat();
+      row.set(strategy, stat);
+    }
+    return stat;
+  }
+  function underPressure() {
+    if (config.pressure?.()) return true;
+    return config.thermal?.() === "hot";
+  }
+  function finish(rec) {
+    const overheadMs = Math.max(0, now2() - recStart);
+    lastOverheadMs = overheadMs;
+    totalOverheadMs += overheadMs;
+    decisions += 1;
+    return { ...rec, overheadMs };
+  }
+  function revertReason(signature, candidate, baseline) {
+    return revertCheck({ row: table.get(signature), candidate, baseline, minSamples, underperformRatio });
+  }
+  function maybeAutoRevert(signature) {
+    const current = ledger.active(signature);
+    const previous = incumbentOf.get(signature);
+    if (!current || !previous) return false;
+    const reason = revertReason(signature, current, previous);
+    if (!reason) return false;
+    ledger.record({
+      signature,
+      from: current,
+      to: previous,
+      reason,
+      deltas: copyDeltas(strategies.get(previous)?.deltas),
+      overheadMs: 0,
+      at: clock(),
+      auto: true
+    });
+    lastRevertReason = reason;
+    return true;
+  }
+  function selectStrategy(signature, incumbent, pool) {
+    const row = table.get(signature);
+    if (bandit) return banditPick(row, incumbent, pool);
+    if (rng() < epsilon) {
+      const explored = explore(pool, incumbent, rng);
+      return {
+        strategy: explored,
+        reason: explored === incumbent ? `epsilon-greedy explored but no alternative to ${incumbent} is available` : `epsilon-greedy exploring prevalidated strategy ${explored} (\u03B5=${epsilon})`
+      };
+    }
+    return exploit(row, incumbent, pool, minSamples);
+  }
+  function applyPressure(picked, incumbent, pool) {
+    if (strategies.get(picked.strategy)?.pressureSensitive) {
+      return {
+        strategy: incumbent,
+        reason: `pressure/thermal hot \u2014 not recommending pressure-sensitive ${picked.strategy}; staying with ${incumbent}`
+      };
+    }
+    if (picked.strategy !== incumbent) {
+      return { ...picked, reason: `${picked.reason}; pressure/thermal excluded pressure-sensitive strategies` };
+    }
+    if (pool.every((id) => id === incumbent || !strategies.get(id)?.pressureSensitive) && !picked.reason.includes("pressure")) {
+      return { ...picked, reason: `${picked.reason}; pressure/thermal hot, pressure-sensitive strategies excluded` };
+    }
+    return picked;
+  }
+  function recommendBody(signature, incumbent) {
+    if (!incumbentOf.has(signature)) incumbentOf.set(signature, incumbent);
+    const passThrough = (reason) => finish({ signature, strategy: incumbent, from: incumbent, reason, deltas: [], autoReverted: false });
+    if (disabled) return passThrough("learning disabled \u2014 pass-through");
+    if (!strategies.has(incumbent)) {
+      return passThrough(`refusing to switch: incumbent ${incumbent} is not a registered prevalidated strategy`);
+    }
+    const reverted = maybeAutoRevert(signature);
+    const active = ledger.active(signature);
+    if (reverted && active) {
+      return finish({
+        signature,
+        strategy: active,
+        from: incumbent,
+        reason: lastRevertReason,
+        deltas: copyDeltas(strategies.get(active)?.deltas),
+        autoReverted: true
+      });
+    }
+    const pressured = underPressure();
+    const pool = candidatePool(strategies, incumbent, pressured);
+    let picked = selectStrategy(signature, incumbent, pool);
+    if (pressured) picked = applyPressure(picked, incumbent, pool);
+    const baseId = incumbentOf.get(signature) ?? incumbent;
+    const revert = revertReason(signature, picked.strategy, baseId);
+    if (revert) {
+      picked = { strategy: baseId, reason: revert };
+      lastRevertReason = revert;
+    }
+    return finish({
+      signature,
+      strategy: picked.strategy,
+      from: incumbent,
+      reason: picked.reason,
+      deltas: picked.strategy === incumbent ? [] : copyDeltas(strategies.get(picked.strategy)?.deltas),
+      autoReverted: revert !== void 0
+    });
+  }
+  const learner = {
+    register(strategy) {
+      if (strategy.validated !== true || !strategy.id) {
+        throw new Error(`refusing unvalidated strategy: ${strategy.id || "(missing id)"}`);
+      }
+      strategies.set(strategy.id, {
+        id: strategy.id,
+        validated: true,
+        deltas: copyDeltas(strategy.deltas),
+        pressureSensitive: strategy.pressureSensitive ?? false
+      });
+    },
+    observe(observation) {
+      if (!strategies.has(observation.strategy)) {
+        throw new Error(`refusing observation for unregistered strategy: ${observation.strategy}`);
+      }
+      if (observation.correct === false) {
+        ignored += 1;
+        return { accepted: false, reason: "ignored: correctness flag false \u2014 learning will not train on a run that changed correctness" };
+      }
+      if (!Number.isFinite(observation.costMs) || observation.costMs < 0) {
+        ignored += 1;
+        return { accepted: false, reason: "ignored: costMs must be a finite non-negative number" };
+      }
+      observeStat(statFor(observation.signature, observation.strategy), observation.costMs);
+      observations += 1;
+      maybeAutoRevert(observation.signature);
+      return { accepted: true, reason: "recorded" };
+    },
+    recommend(signature, incumbent) {
+      recStart = now2();
+      return recommendBody(signature, incumbent);
+    },
+    apply(recommendation) {
+      if (disabled) return null;
+      if (!incumbentOf.has(recommendation.signature)) {
+        incumbentOf.set(recommendation.signature, recommendation.from);
+      }
+      if (recommendation.strategy === recommendation.from && !recommendation.autoReverted) {
+        ledger.setActive(recommendation.signature, recommendation.strategy);
+        return null;
+      }
+      const entry = {
+        signature: recommendation.signature,
+        from: recommendation.from,
+        to: recommendation.strategy,
+        reason: recommendation.reason,
+        deltas: copyDeltas(recommendation.deltas),
+        overheadMs: recommendation.overheadMs,
+        at: clock(),
+        auto: recommendation.autoReverted
+      };
+      ledger.record(entry);
+      return entry;
+    },
+    rollback() {
+      const last = ledger.popLast();
+      if (!last) return null;
+      return {
+        signature: last.signature,
+        from: last.to,
+        to: last.from,
+        reason: `rollback: ${last.reason}`,
+        deltas: copyDeltas(strategies.get(last.from)?.deltas),
+        overheadMs: 0,
+        at: clock(),
+        auto: false
+      };
+    },
+    history() {
+      return ledger.history();
+    },
+    active(signature) {
+      return ledger.active(signature);
+    },
+    overheadMs() {
+      return lastOverheadMs;
+    },
+    stats() {
+      return {
+        decisions,
+        observations,
+        ignored,
+        lastOverheadMs,
+        totalOverheadMs,
+        disabled,
+        meanOverheadMs: decisions === 0 ? 0 : totalOverheadMs / decisions
+      };
+    },
+    disable() {
+      disabled = true;
+    },
+    enable() {
+      disabled = false;
+    },
+    get disabled() {
+      return disabled;
+    }
+  };
+  return learner;
+}
+
+// src/execution/adaptive/tuning.ts
+var DEVICE_STRATEGIES = [
+  {
+    id: "cpu-only",
+    validated: true,
+    deltas: [
+      { field: "cpuOnly", value: true },
+      { field: "gpuPreferred", value: false }
+    ]
+  },
+  {
+    id: "gpu-only",
+    validated: true,
+    deltas: [
+      { field: "cpuOnly", value: false },
+      { field: "gpuPreferred", value: true }
+    ]
+  }
+];
+var deviceStrategyOf = (outcome) => outcome.decision.plan.backend === "cpu" ? "cpu-only" : "gpu-only";
+function configPatchFromDeltas(deltas) {
+  const patch = {};
+  for (const { field, value } of deltas) {
+    if ((field === "cpuOnly" || field === "gpuPreferred") && typeof value === "boolean") patch[field] = value;
+    else if ((field === "heterogeneityMargin" || field === "transferSyncPenaltyMs") && typeof value === "number") patch[field] = value;
+  }
+  return patch;
+}
+function createControllerTuning(controller, options = {}) {
+  const learner = createLearner(options.learner);
+  for (const strategy of DEVICE_STRATEGIES) learner.register(strategy);
+  return {
+    learner,
+    record(outcome) {
+      const tokens = outcome.tokens ?? 0;
+      if (tokens <= 0 || !Number.isFinite(outcome.measuredCostMs)) return void 0;
+      const used = deviceStrategyOf(outcome);
+      const observation = { ...observationFromExecution(outcome), strategy: used, costMs: outcome.measuredCostMs / tokens };
+      learner.observe(observation);
+      const recommendation = learner.recommend(observation.signature, used);
+      if (recommendation.strategy === used) return void 0;
+      if (!learner.apply(recommendation)) return void 0;
+      controller.configure(configPatchFromDeltas(recommendation.deltas));
+      options.onApplied?.(recommendation);
+      return recommendation;
+    }
+  };
 }
 
 // src/pageEngines/bfiSupport.ts
+var import_device3 = require("@seanhogg/builderforce-memory-engine/device");
 var BFI_UNSUPPORTED = { supported: false, reason: "bfi_unavailable", f16: false, maxBufferBytes: 0 };
 async function anyBfiModelDownloaded(store) {
   const states = await Promise.all(
@@ -556,20 +1412,8 @@ function restrictBackends(s, backends) {
   };
   return out;
 }
-var SIMD_PROBE = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
-function wasmSimdSupported() {
-  try {
-    return typeof WebAssembly === "object" && WebAssembly.validate(SIMD_PROBE);
-  } catch {
-    return false;
-  }
-}
-function reportedDeviceMemoryBytes() {
-  const gb = globalThis.navigator?.deviceMemory;
-  return typeof gb === "number" && gb > 0 ? gb * 1024 ** 3 : void 0;
-}
-async function bfiSupportWithoutWasm(deviceMemoryBytes = reportedDeviceMemoryBytes()) {
-  const simd = wasmSimdSupported();
+async function bfiSupportWithoutWasm(deviceMemoryBytes = (0, import_device3.probeDeviceMemoryBytes)()) {
+  const simd = (0, import_device3.detectWasmSimd)();
   const gpu = await webGpuSupport();
   const webgpu = simd ? gpu : { ...gpu, supported: false, reason: "wasm_simd_unavailable" };
   return {
@@ -592,6 +1436,114 @@ async function bfiSupportWithoutWasm(deviceMemoryBytes = reportedDeviceMemoryByt
       }
     }
   };
+}
+
+// src/pageEngines/bfiBackendAdvisor.ts
+var unobserved = (fit) => ({ fit, observe: (chunks) => chunks });
+var modelOf = (row) => ({ id: row.model, paramsB: row.params / 1e9, quantization: "q4" });
+var maxTokensOf = (body) => {
+  const n = body.max_tokens ?? body.max_completion_tokens;
+  return typeof n === "number" && n > 0 ? n : void 0;
+};
+function createBfiBackendAdvisor(options = {}) {
+  const controller = createAdaptiveController(void 0, options.controller);
+  const tuning = createControllerTuning(controller, {
+    ...options.learner ? { learner: options.learner } : {},
+    onApplied: (recommendation) => reportPageEngineDecision("bfi", "tuning", [recommendation.reason, `now ${recommendation.strategy}`])
+  });
+  return {
+    async place(row, servable, body, contextFor) {
+      const fit = localModelFit(row, servable);
+      if (!fit.fits) return unobserved(fit);
+      const onGpu = localModelFit(row, restrictBackends(servable, ["webgpu"]));
+      const onCpu = localModelFit(row, restrictBackends(servable, ["cpu"]));
+      if (!onGpu.fits || !onCpu.fits) return unobserved(fit);
+      const ramBytes = servable.backends?.cpu?.deviceMemoryBytes;
+      const maxTokens = maxTokensOf(body);
+      const decided = controller.decide(modelOf(row), {
+        prompt: JSON.stringify(body.messages ?? ""),
+        ...maxTokens !== void 0 ? { maxTokens } : {},
+        hardware: { webgpu: true, ...ramBytes ? { ramBytes } : {} }
+      });
+      const { plan, workload } = decided.decision;
+      const reasoning = [...plan.reasoning];
+      let backend = plan.backend;
+      if (backend !== fit.backend) {
+        const needed = workload.promptTokens + workload.decodeTokens;
+        const window = await contextFor(backend);
+        if (needed > window) {
+          reasoning.push(`kept ${fit.backend}: the ${backend} window (${window} tokens) cannot hold ~${needed}`);
+          backend = fit.backend;
+        }
+      }
+      plan.backend = backend;
+      plan.strategy = backend === "cpu" ? "cpu-only" : "gpu-only";
+      plan.reasoning = reasoning;
+      reportPageEngineDecision("bfi", "backend", [`${row.model} on ${backend}`, ...reasoning]);
+      async function* observe(chunks) {
+        const start = now();
+        let tokens = 0;
+        for await (const chunk of chunks) {
+          if (chunk.choices[0]?.delta.content) tokens += 1;
+          yield chunk;
+        }
+        try {
+          tuning.record(controller.complete(decided, { measuredCostMs: now() - start, tokens }));
+        } catch (e) {
+          reportPageEngineFailure("bfi", "tuning", e);
+        }
+      }
+      return { fit: { fits: true, backend }, observe };
+    }
+  };
+}
+
+// src/pageEngines/bfiChunks.ts
+function closingChunk(finalJson) {
+  try {
+    const final = JSON.parse(finalJson);
+    const finish = final.choices?.[0]?.finish_reason ?? null;
+    if (!finish && !final.usage) return null;
+    return {
+      ...final.model ? { model: final.model } : {},
+      choices: [{ index: 0, delta: {}, finish_reason: finish }],
+      ...final.usage ? { usage: final.usage } : {}
+    };
+  } catch {
+    return null;
+  }
+}
+async function* bfiChunks(engine, requestJson, signal, mapError, crashes) {
+  const controller = new AbortController();
+  const onAbort = () => controller.abort(signal?.reason);
+  signal?.addEventListener("abort", onAbort, { once: true });
+  const stream = createPushStream();
+  const onCrash = (error) => stream.fail(error);
+  crashes.add(onCrash);
+  engine.chat(
+    requestJson,
+    (json) => {
+      try {
+        stream.push(JSON.parse(json));
+      } catch (e) {
+        reportPageEngineFailure("bfi", "chunk", e);
+      }
+    },
+    controller.signal
+  ).then(
+    (final) => {
+      const closing = closingChunk(final);
+      if (closing) stream.push(closing);
+      stream.end();
+    },
+    (error) => stream.fail(signal?.aborted ? abortReason(signal) : mapError(error))
+  );
+  try {
+    yield* stream.iterate(() => controller.abort());
+  } finally {
+    crashes.delete(onCrash);
+    signal?.removeEventListener("abort", onAbort);
+  }
 }
 
 // src/pageEngines/catalogProbe.ts
@@ -677,8 +1629,8 @@ var message = (e) => e instanceof Error ? e.message : String(e);
 function servePageEngines(engines, io) {
   const running = /* @__PURE__ */ new Map();
   const engineFor = (runtime) => engines().find((engine) => engine.runtime === runtime);
-  async function chat(request) {
-    const { id, runtime } = request;
+  async function chat(request2) {
+    const { id, runtime } = request2;
     const engine = engineFor(runtime);
     if (!engine) {
       io.reply("pageEngine.error", { id, status: 503, code: `${runtime}_unavailable`, message: `${runtime} is not available here` });
@@ -688,7 +1640,7 @@ function servePageEngines(engines, io) {
     running.set(id, controller);
     const heartbeat = setInterval(() => io.reply("pageEngine.alive", { id }), PAGE_ENGINE_HEARTBEAT_MS);
     try {
-      const chunks = await engine.chatCompletions(request.body, controller.signal);
+      const chunks = await engine.chatCompletions(request2.body, controller.signal);
       for await (const chunk of chunks) {
         if (controller.signal.aborted) break;
         io.reply("pageEngine.chunk", { id, chunk });
@@ -704,22 +1656,22 @@ function servePageEngines(engines, io) {
       running.delete(id);
     }
   }
-  return io.listen((request) => {
-    switch (request.type) {
+  return io.listen((request2) => {
+    switch (request2.type) {
       case "pageEngine.probe": {
-        const engine = engineFor(request.runtime);
-        const asked = engine ? engine.probe(request.fresh ? { fresh: true } : void 0) : Promise.resolve(null);
+        const engine = engineFor(request2.runtime);
+        const asked = engine ? engine.probe(request2.fresh ? { fresh: true } : void 0) : Promise.resolve(null);
         void asked.catch((e) => {
-          reportPageEngineFailure(request.runtime, "probe", e);
+          reportPageEngineFailure(request2.runtime, "probe", e);
           return null;
-        }).then((probe) => io.reply("pageEngine.probed", { id: request.id, probe }));
+        }).then((probe) => io.reply("pageEngine.probed", { id: request2.id, probe }));
         return;
       }
       case "pageEngine.chat":
-        void chat(request);
+        void chat(request2);
         return;
       case "pageEngine.abort":
-        running.get(request.id)?.abort();
+        running.get(request2.id)?.abort();
         return;
     }
   });
@@ -828,6 +1780,7 @@ async function* releasing(chunks, release) {
 }
 function createBfiEngine(options) {
   const backends = options.backends ?? ["webgpu", "cpu"];
+  const advisor = options.advisor ?? createBfiBackendAdvisor();
   let module2;
   let poisoned = false;
   const crashes = /* @__PURE__ */ new Set();
@@ -956,7 +1909,13 @@ function createBfiEngine(options) {
     if (!row) throw new PageEngineError(404, "model_not_found");
     if (await options.store.status(row.ref) !== "ready") throw new PageEngineError(503, "model_not_downloaded");
     if (signal?.aborted) throw abortReason(signal);
-    const fit = localModelFit(row, await servable());
+    const device = await servable();
+    const { fit, observe } = await advisor.place(
+      row,
+      device,
+      body,
+      async (backend) => predictedContext((await bfi()).BfiEngine, row, device, backend)
+    );
     if (!fit.fits) throw new PageEngineError(503, "model_unfit", fit.reason);
     const release = await queue.acquire(signal);
     let live;
@@ -974,88 +1933,17 @@ function createBfiEngine(options) {
       gpuGone(e);
       return bfiError(e);
     };
-    return releasing(bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes), release);
+    return releasing(observe(bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes)), release);
   }
   return { runtime: "bfi", baseUrl: BFI_ENGINE_BASE_URL, ...prober, support, chatCompletions };
 }
 
 // src/pageEngines/hfModelStore.ts
-var LOCAL_MODEL_CACHE = "builderforce-local-models";
-function hfResolveUrl(repo, file) {
-  return `https://huggingface.co/${repo}/resolve/main/${file}`;
-}
-var BYTES_HEADER = "x-builderforce-model-bytes";
-function hfRow(ref) {
-  const row = localCatalogModel(ref);
-  if (!row || row.source.kind !== "hf-file") throw new Error(`unknown_model: ${ref}`);
-  return row;
-}
-var urlOf = (ref) => {
-  const { source } = hfRow(ref);
-  return hfResolveUrl(source.repo, source.file);
-};
-function createHfModelStore(options = {}) {
-  const storage = () => {
-    const caches = options.caches ?? globalThis.caches;
-    if (!caches) throw new Error("cache_storage_unavailable");
-    return caches;
-  };
-  const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
-  const entry = async (ref) => {
-    const caches = storage();
-    if (!await caches.has(LOCAL_MODEL_CACHE)) return void 0;
-    return (await caches.open(LOCAL_MODEL_CACHE)).match(urlOf(ref));
-  };
-  return {
-    async status(ref) {
-      try {
-        return await entry(ref) ? "ready" : "absent";
-      } catch (e) {
-        reportPageEngineFailure("bfi", "cache_lookup", e);
-        return "absent";
-      }
-    },
-    async download(ref, onProgress, signal) {
-      const row = hfRow(ref);
-      const url = urlOf(ref);
-      await globalThis.navigator?.storage?.persist?.().catch((e) => reportPageEngineFailure("bfi", "persist", e));
-      const res = await fetchImpl(url, { credentials: "omit", ...signal ? { signal } : {} });
-      if (!res.ok || !res.body) throw new Error(`download_failed: HTTP ${res.status}`);
-      const total = Number(res.headers.get("content-length")) || row.bytes;
-      let loaded2 = 0;
-      const counted = res.body.pipeThrough(
-        new TransformStream({
-          transform(chunk, controller) {
-            loaded2 += chunk.byteLength;
-            onProgress?.(Math.min(1, loaded2 / total));
-            controller.enqueue(chunk);
-          }
-        })
-      );
-      const cache = await storage().open(LOCAL_MODEL_CACHE);
-      await cache.put(
-        url,
-        new Response(counted, {
-          headers: { "content-type": "application/octet-stream", [BYTES_HEADER]: String(total) }
-        })
-      );
-      if (loaded2 !== total) {
-        await cache.delete(url);
-        throw new Error(`download_incomplete: ${loaded2} of ${total} bytes`);
-      }
-    },
-    async remove(ref) {
-      const caches = storage();
-      if (!await caches.has(LOCAL_MODEL_CACHE)) return;
-      await (await caches.open(LOCAL_MODEL_CACHE)).delete(urlOf(ref));
-    },
-    async open(ref) {
-      const res = await entry(ref);
-      if (!res?.body) throw new Error(`model_not_downloaded: ${ref}`);
-      const bytes = Number(res.headers.get(BYTES_HEADER)) || hfRow(ref).bytes;
-      return { stream: res.body, bytes };
-    }
-  };
+function createHfModelStore2(options = {}) {
+  return createHfModelStore({
+    ...options,
+    onFailure: (stage, error) => reportPageEngineFailure("bfi", stage, error)
+  });
 }
 
 // src/pageEngines/bfiWorkerEngine.ts
@@ -1138,7 +2026,7 @@ function runBfiWorker(scope = globalThis, options = {}) {
         init = f;
         engine = createBfiEngine({
           loadBfi: load,
-          store: f.relayStore ? relay.store : options.store ?? createHfModelStore(),
+          store: f.relayStore ? relay.store : options.store ?? createHfModelStore2(),
           ...f.backends ? { backends: f.backends } : {},
           onTrap: (error) => served.fatal(error)
         });
@@ -1207,9 +2095,8 @@ async function loadThreaded(options) {
   try {
     const module2 = await (options.importThreads ?? importByUrl)(threads.moduleUrl);
     await module2.default({ module_or_path: threads.wasmUrl });
-    const cores = globalThis.navigator?.hardwareConcurrency;
-    const pool = module2.initThreads?.(Math.max(1, options.threadCount ?? cores ?? 1));
-    if (pool) await withTimeout(pool, options.threadsTimeoutMs ?? BFI_THREADS_START_TIMEOUT_MS, "initThreads");
+    const pool = module2.initThreads?.(Math.max(1, options.threadCount ?? (0, import_device4.probeHardwareConcurrency)() ?? 1));
+    if (pool) await (0, import_device4.withTimeout)(pool, options.threadsTimeoutMs ?? BFI_THREADS_START_TIMEOUT_MS, "initThreads");
     return { BfiEngine: module2.BfiEngine };
   } catch (e) {
     throw new BfiThreadsError(e instanceof Error ? e.message : String(e));

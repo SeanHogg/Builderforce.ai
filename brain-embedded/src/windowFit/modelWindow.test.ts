@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LocalRuntimeProbe } from '@builderforce/local-inference';
+import type { LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import { contextWindowOf } from './modelWindow';
 
 describe('contextWindowOf', () => {

@@ -14,7 +14,7 @@
  * those hold the runtime endpoint, and its bearer must never reach a persisted step.
  */
 
-import { GATEWAY_ATTEMPT_TARGET, type LocalFirstAttemptRecord } from '@builderforce/local-inference';
+import { GATEWAY_ATTEMPT_TARGET, type LocalFirstAttemptRecord } from '@seanhogg/builderforce-local-inference';
 import type { BrainTraceEvent } from './brainTriage';
 
 /** One attempt as a trace may record it — no endpoint, no credential. */

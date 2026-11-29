@@ -36,7 +36,7 @@
  * `bfiWorker.ts` (`/bfi` entry). A host provides the worker module — one line,
  * `runBfiWorker()` — through its own bundler.
  */
-import { BFI_ENGINE_BASE_URL, type LocalBackend, type LocalDeviceSupport } from '@builderforce/local-inference';
+import { BFI_ENGINE_BASE_URL, type LocalBackend, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 import type { BfiPageEngine } from './bfiEngine';
 import type { BfiThreadsSource } from './bfiLoader';
 import { BFI_UNSUPPORTED, anyBfiModelDownloaded, bfiSupportWithoutWasm, withPeerBackends } from './bfiSupport';

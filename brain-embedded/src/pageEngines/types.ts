@@ -9,7 +9,7 @@
  * (`pageEnginesFetch`), never an engine's.
  */
 
-import type { LocalRuntimeId, LocalRuntimeProbe } from '@builderforce/local-inference';
+import type { LocalRuntimeId, LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import type { KvStatePort } from '../execution/kvcache/types';
 import { reportPageEngineFailure } from './engineFailure';
 

@@ -2,7 +2,7 @@
  * GGUF and ONNX share one routing function. GGUF stays on bfi. ONNX does not.
  * This module does not import the extension host, so the catalog test can load it.
  */
-import { formatLocalModelRef, LOCAL_MODEL_CATALOG, localCatalogModel, localEngineFor, ONNX_BONSAI_CATALOG } from "@builderforce/local-inference";
+import { formatLocalModelRef, LOCAL_MODEL_CATALOG, localCatalogModel, localEngineFor, ONNX_BONSAI_CATALOG } from "@seanhogg/builderforce-local-inference";
 
 export function routeCatalogEngine(ref: string): "bfi" | "onnx" | null {
   // ONNX rows are held out of the runnable catalog (MK-49-ONNX) but still route to their engine. Read at call time, so a

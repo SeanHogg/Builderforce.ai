@@ -26,7 +26,7 @@ import {
   type LocalFirstAccount,
   type LocalFirstAccounts,
   type LocalRuntimeId,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import {
   createLocalCredentialStore,
   type CredentialStringStore,

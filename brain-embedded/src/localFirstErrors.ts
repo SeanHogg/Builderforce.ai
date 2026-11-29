@@ -12,7 +12,7 @@
  *    original error kept.
  */
 
-import type { LocalFirstAttemptRecord } from '@builderforce/local-inference';
+import type { LocalFirstAttemptRecord } from '@seanhogg/builderforce-local-inference';
 import { RepetitionLoopError, StreamInterruptedError, TransportError, readErrorBody } from './streamChatCompletion';
 import { BrainRequestError, PROVIDER_AUTH_REQUIRED, brainRequestError } from './chatError';
 

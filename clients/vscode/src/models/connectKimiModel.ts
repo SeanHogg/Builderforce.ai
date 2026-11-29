@@ -7,7 +7,7 @@
  * workspace's chosen order (Settings → Model providers → Kimi), with K3 marked.
  */
 import * as vscode from "vscode";
-import { formatLocalModelRef } from "@builderforce/local-inference";
+import { formatLocalModelRef } from "@seanhogg/builderforce-local-inference";
 import type { LocalCredential } from "@builderforce/provider-connect";
 import { applyModelPick } from "./modelPick";
 import { connectProviderInteractively, editorAccounts } from "../auth/providerConnect";

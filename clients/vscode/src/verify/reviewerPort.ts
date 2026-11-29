@@ -1,6 +1,6 @@
 /* Independent ship review with bounded retries across the run and account models. */
 import { MAX_BLOCKING_REVIEW_ROUNDS, type ReviewVerdict } from "@builderforce/run-guards";
-import { pricedId } from "@builderforce/local-inference";
+import { pricedId } from "@seanhogg/builderforce-local-inference";
 import type { ReviewerPort } from "./types";
 import { messageOf } from "../shared/messageOf";
 

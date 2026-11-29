@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { LocalRuntimeProbe } from "@builderforce/local-inference";
+import type { LocalRuntimeProbe } from "@seanhogg/builderforce-local-inference";
 import { PageEngineError, servePageEngines, type ChatCompletionChunk, type PageEngine, type PageEngineRequest } from "@seanhogg/builderforce-brain-embedded";
 import { createHostPageEngineBridge, type HostPageEngineBridge } from "./pageEngineBridge";
 

@@ -11,7 +11,7 @@
  * drawn: a human name and a truthful place.
  */
 
-import { localCatalogModel, parseLocalModelRef, runsOnDevice } from '@builderforce/local-inference';
+import { localCatalogModel, parseLocalModelRef, runsOnDevice } from '@seanhogg/builderforce-local-inference';
 
 /** What the UI says of a served model. */
 export interface ServedModelLabel {

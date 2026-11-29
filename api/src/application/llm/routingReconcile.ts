@@ -7,7 +7,7 @@
  * skipped by `avg` / the weighted mean and counted out of `costN`.
  */
 
-import { and, eq, gte, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, getTableName, gte, isNotNull, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { setCached } from '../../infrastructure/cache/readThroughCache';
@@ -17,7 +17,7 @@ import { teachesRouting } from '../shared/codingEvidence';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import {
   DECAYED_WINDOW_DAYS,
-  ROUTING_HALF_LIFE_DAYS,
+  decayWeightSql,
   normalizeActionType,
   scopeToken,
   type ActionType,
@@ -107,8 +107,6 @@ function windowStart(decay: boolean): Date {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 }
 
-const HALF_LIFE_SECONDS = ROUTING_HALF_LIFE_DAYS * 24 * 60 * 60;
-
 /** The per-model outcome aggregate — ONE definition, selected at both outcome grains
  *  (per action, per role). Plain window means; or, while the table decays, means
  *  weighted by `0.5^(age / half-life)` plus the effective count behind them. */
@@ -131,8 +129,7 @@ function outcomeAggregateFor(decay: boolean) {
       costEffectiveN: sql<number | null>`null::float8`,
     };
   }
-  // SQL twin of memory `decayWeight` (`@seanhogg/builderforce-memory/retrieval`): the same half-life formula evaluated in-database.
-  const w = sql`power(0.5::float8, extract(epoch from (now() - ${runModelOutcomes.createdAt}))::float8 / ${sql.raw(String(HALF_LIFE_SECONDS))})`;
+  const w = sql.raw(decayWeightSql(`"${getTableName(runModelOutcomes)}"."${runModelOutcomes.createdAt.name}"`));
   // The denominator counts only the rows that HAVE a value: a NULL (a cost the run never reported)
   // is unknown, so it must not pull the mean toward zero.
   const weighted = (x: SQL) => sql<number>`(sum(${w} * ${x})::float8 / nullif(sum(case when ${x} is not null then ${w} end), 0)::float8)`;

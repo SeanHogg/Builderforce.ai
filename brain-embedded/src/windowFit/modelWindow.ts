@@ -10,7 +10,7 @@
  * today's budget" — the gateway fits a cloud request to a model that can hold it.
  */
 
-import { canonicalLocalModelRef, isLocalModelRef, isServableLocalModel, localCatalogModel, type LocalModel, type LocalRuntimeProbe } from '@builderforce/local-inference';
+import { canonicalLocalModelRef, isLocalModelRef, isServableLocalModel, localCatalogModel, type LocalModel, type LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 
 /** Where a window may come from. Every source is optional. */
 export interface ModelWindowSources {

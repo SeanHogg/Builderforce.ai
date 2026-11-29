@@ -5,7 +5,7 @@
  * the action ledger, playbooks and the person's allow list. The React panel receives the
  * assembled services and renders them; it builds none of them.
  */
-import { createLocalRuntimeProber, type LocalFirstAttemptRecord, type LocalRuntimeProbe } from '@builderforce/local-inference';
+import { createLocalRuntimeProber, type LocalFirstAttemptRecord, type LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import { createOnlineSignal } from '@builderforce/write-outbox';
 import { createLocalSuccessFederation, createModelFallbackChannel, createPageEngineSet, getGlobalRunState, installIndexedDbStepDurability, pageEngineCompletion, pageEnginesReady, pageOnDeviceTasks, stopRun, type BrainConfig, type ModelFallbackChannel, type OnDeviceTasks, type PageEngineSet } from '@seanhogg/builderforce-brain-embedded';
 import { createProviderConnectionsClient, type GatewayRequest } from '@builderforce/provider-connect';

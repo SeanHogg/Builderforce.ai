@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GATEWAY_COMPLETIONS_PATH, type LocalRuntimeProbe } from '@builderforce/local-inference';
+import { GATEWAY_COMPLETIONS_PATH, type LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import type { BrainStreamFn } from './brainRunStore';
 import { localFallbackTrace } from './localFirstTraces';
 import {

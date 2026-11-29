@@ -43,7 +43,7 @@ import type {
   LocalFirstAttemptRecord,
   LocalRuntimeProbe,
   LocalRuntimeProber,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import { resolveLoopbackProbes } from './localRuntimes';
 
 export type RouteFetch = (input: string, init: RequestInit) => Promise<Response>;

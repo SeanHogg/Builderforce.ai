@@ -1,10 +1,10 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { LOCAL_MODEL_PREFIX, parseLocalModelRef } from "@builderforce/local-inference";
+import { LOCAL_MODEL_PREFIX, parseLocalModelRef } from "@seanhogg/builderforce-local-inference";
 import { resolveLocalChatEndpoint, listLocalModels, localModelOptions, declaredLocalModels, lastProbedLocalModels, probeOnDeviceRuntimes } from "./localModels";
 import { kimiModelOf, parseKimiCodeConfig } from "../auth/kimiCodeInstall";
 
 /**
- * The editor's binding of `@builderforce/local-inference`: the endpoints it hands the
+ * The editor's binding of `@seanhogg/builderforce-local-inference`: the endpoints it hands the
  * probe, the picker rows and the proxy fence. The ref grammar, URL rules and probe are
  * pinned in that package's suite; the transports (pinned and local-first) in
  * brain-embedded's `localFirstTransport.test.ts`.

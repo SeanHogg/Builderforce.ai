@@ -84,8 +84,8 @@ export { deferredLocalModelStore } from './pageEngines/modelStore';
 export type { LocalModelRow, LocalModelState, LocalModelStore } from './pageEngines/modelStore';
 // How a picker lays that catalog out (curated rows by use, the rest behind "All models",
 // unfit rows hidden) — the ONE rule brain-ui's `LocalModelList` renders in every host.
-export { LOCAL_PICKER_GROUPS, localPickerView } from '@builderforce/local-inference';
-export type { LocalPickerGroup, LocalPickerView } from '@builderforce/local-inference';
+export { LOCAL_PICKER_GROUPS, localPickerView } from '@seanhogg/builderforce-local-inference';
+export type { LocalPickerGroup, LocalPickerView } from '@seanhogg/builderforce-local-inference';
 export { createPageEngineSet } from './pageEngines/pageEngineSet';
 export * from './execution';
 export { pageRuntimePin } from './pageEngines/pageRuntimePin';

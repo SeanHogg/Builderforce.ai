@@ -9,7 +9,7 @@
  * Both are thin over {@link useKimiConnect} and render nothing signed out: a connection
  * belongs to a workspace, and there is none to connect to.
  */
-import { formatLocalModelRef } from '@builderforce/local-inference';
+import { formatLocalModelRef } from '@seanhogg/builderforce-local-inference';
 import { t } from '../i18n/t';
 import { KIMI_RUNTIME } from '../inference/connectedAccount';
 import { usePinnedModel, useSignedIn } from './hooks';

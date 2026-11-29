@@ -16,7 +16,7 @@
  */
 
 import { journalWrite, newLocalRecord, type LocalFirstStore } from '@builderforce/local-first';
-import { servedIdentity } from '@builderforce/local-inference';
+import { servedIdentity } from '@seanhogg/builderforce-local-inference';
 import { offDeviceRouteOf } from './callCost';
 import { snapshotPriceBook, type PriceBook } from '@builderforce/model-catalog';
 import { computeCostMillicents } from '@builderforce/spend-contract';

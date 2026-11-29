@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { isInvalidClientResult, jsonClientResult, textClientResult, withClientResult, type ClientFirstHost, type ClientResultPayload } from './clientFirst';
 import { onDeviceJudgement } from './clientFirstJudgement';
 import { onDeviceTranscriptSummary } from './clientFirstSummary';
-import type { OnDeviceTaskKind, OnDeviceTasks } from './onDeviceTasks';
+import type { OnDeviceTaskKind, OnDeviceTasks, ServedBy } from './onDeviceTasks';
 
 const provenance = { engine: 'browser', model: 'gemini-nano' } as const;
 const payload: ClientResultPayload = { text: 'device summary', provenance };
@@ -75,6 +75,17 @@ describe('result builders', () => {
     expect(textClientResult(null, host)).toBeNull();
     expect(jsonClientResult({ a: 1 }, host)).toEqual({ json: { a: 1 }, provenance });
     expect(jsonClientResult(null, host)).toBeNull();
+  });
+});
+
+describe('regression: a retired `synapse` wire value is still accepted', () => {
+  it('stamps a result served by the retired `synapse` engine as `bfi-serve`', () => {
+    const served = { kind: 'summarize', engine: 'synapse', model: 'qwen' } as unknown as ServedBy;
+    expect(textClientResult('hi', hostOf({}), served)?.provenance).toEqual({ engine: 'bfi-serve', model: 'qwen' });
+  });
+  it('keeps the host stamp for an engine the server does not whitelist', () => {
+    const served: ServedBy = { kind: 'summarize', engine: 'ollama', model: 'm' };
+    expect(textClientResult('hi', hostOf({}), served)?.provenance).toEqual(provenance);
   });
 });
 

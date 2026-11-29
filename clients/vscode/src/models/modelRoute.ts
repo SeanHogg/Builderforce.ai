@@ -12,7 +12,7 @@ import {
   type LocalFirstAccounts,
   type LocalRuntimeId,
   type LocalRuntimeProbe,
-} from "@builderforce/local-inference";
+} from "@seanhogg/builderforce-local-inference";
 import type { InferenceMode } from "@builderforce/local-first";
 import type { EffectiveModelChoice } from "./modelState";
 

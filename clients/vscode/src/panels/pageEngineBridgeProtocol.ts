@@ -37,7 +37,7 @@ export {
   type PageEngineReply,
   type PageEngineRequest,
 } from "@seanhogg/builderforce-brain-embedded";
-import type { LocalCatalogModel, LocalDeviceSupport } from "@builderforce/local-inference";
+import type { LocalCatalogModel, LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
 
 /** The ref a model-file frame names — a catalog row's `hf-file` model. */
 export type ModelFileRef = LocalCatalogModel["ref"];

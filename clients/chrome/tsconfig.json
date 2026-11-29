@@ -41,7 +41,7 @@
       "@builderforce/local-first": ["../../packages/local-first/src/index.ts"],
       "@builderforce/local-first/indexed-db": ["../../packages/local-first/src/indexedDb.ts"],
       "@builderforce/json-schema": ["../../packages/json-schema/src/index.ts"],
-      "@builderforce/local-inference": ["../../packages/local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference": ["../../packages/local-inference/src/index.ts"],
       "@builderforce/model-catalog": ["../../packages/model-catalog/src/index.ts"],
       "@builderforce/provider-connect": ["../../packages/provider-connect/src/index.ts"],
       "@builderforce/provider-connect/accounts": ["../../packages/provider-connect/src/connectedAccounts.ts"],

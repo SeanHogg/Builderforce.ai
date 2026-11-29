@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BFI_ENGINE_BASE_URL, type LocalDeviceSupport } from '@builderforce/local-inference';
+import { BFI_ENGINE_BASE_URL, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 import { localTransport } from '../localFirstTransport';
 import { streamChatCompletion } from '../streamChatCompletion';
 import { createBfiEngine, type BfiContextShape, type BfiEngineInstance, type BfiModule } from './bfiEngine';

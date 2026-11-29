@@ -165,6 +165,7 @@ export {
   type LocalModelUnfit,
   type LocalWebGpuSupport,
 } from './fit.js';
+export { bytesPerParam, estimateWeightBytes } from './weightBytes.js';
 export {
   localFirstPlan,
   localModelUnfitReason,

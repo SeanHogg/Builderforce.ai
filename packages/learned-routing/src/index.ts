@@ -72,6 +72,7 @@ export {
   foldDecayedMean,
   type DecayedMean,
 } from './recencyDecay.js';
+export { decayWeightSql } from './recencyDecaySql.js';
 
 export {
   ROLE_MODELS_ENV,

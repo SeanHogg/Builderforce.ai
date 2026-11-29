@@ -9,7 +9,7 @@
  * Browser-compatible only: pure TypeScript, no native code.
  */
 
-import type { LocalBackend } from '@builderforce/local-inference';
+import type { LocalBackend } from '@seanhogg/builderforce-local-inference';
 
 /** Hardware facts probed from the environment. Facts, not gates. */
 export interface HardwareProfile {

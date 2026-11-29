@@ -19,7 +19,7 @@
  *                  inference api (ollama / llama.cpp / transformers), a loopback
  *                  `baseUrl` (`isLoopbackUrl`, vLLM / LM Studio / FreeToken / Synapse on
  *                  127.0.0.1), or a provider that only ever runs locally — the shared
- *                  on-device registry (`@builderforce/local-inference`), the BYO table's
+ *                  on-device registry (`@seanhogg/builderforce-local-inference`), the BYO table's
  *                  `local_runtime` providers, and the engines only this host drives.
  *                  A `local/<runtime>/<model>` ref is answered by the shared
  *                  `localCatalogView`, layered in front.
@@ -28,7 +28,7 @@
  * router treats that as "unknown", never as cheap.
  */
 
-import { LEGACY_RUNTIME_IDS, LOCAL_RUNTIMES, localCatalogView } from "@builderforce/local-inference";
+import { LEGACY_RUNTIME_IDS, LOCAL_RUNTIMES, localCatalogView } from "@seanhogg/builderforce-local-inference";
 import {
   LLM_PROVIDER_INFO,
   perMillionToPerToken,

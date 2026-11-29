@@ -6,26 +6,93 @@ import {
   bfiWorkerFrame,
   catalogProbe,
   cpuMemoryCeiling,
+  createAdaptiveController,
+  createControllerTuning,
   createHfModelStore,
+  createPushStream,
   formatLocalModelRef,
   hfResolveUrl,
   isWasmTrap,
   localCatalogFor,
   localCatalogModel,
   localModelFit,
+  now,
   restrictBackends,
   serveEngineWorker,
   servePageEngines,
-  webGpuSupport,
-  withTimeout
-} from "./chunk-2KMTPD6A.mjs";
+  webGpuSupport
+} from "./chunk-QDPLXWKN.mjs";
 import {
   PageEngineError,
   abortReason,
   errorMessage,
   memoizedProbe,
+  reportPageEngineDecision,
   reportPageEngineFailure
-} from "./chunk-SLI7C3HD.mjs";
+} from "./chunk-L7TJRRFK.mjs";
+
+// src/pageEngines/bfiLoader.ts
+import { probeHardwareConcurrency, withTimeout } from "@seanhogg/builderforce-memory-engine/device";
+
+// src/pageEngines/bfiBackendAdvisor.ts
+var unobserved = (fit) => ({ fit, observe: (chunks) => chunks });
+var modelOf = (row) => ({ id: row.model, paramsB: row.params / 1e9, quantization: "q4" });
+var maxTokensOf = (body) => {
+  const n = body.max_tokens ?? body.max_completion_tokens;
+  return typeof n === "number" && n > 0 ? n : void 0;
+};
+function createBfiBackendAdvisor(options = {}) {
+  const controller = createAdaptiveController(void 0, options.controller);
+  const tuning = createControllerTuning(controller, {
+    ...options.learner ? { learner: options.learner } : {},
+    onApplied: (recommendation) => reportPageEngineDecision("bfi", "tuning", [recommendation.reason, `now ${recommendation.strategy}`])
+  });
+  return {
+    async place(row, servable, body, contextFor) {
+      const fit = localModelFit(row, servable);
+      if (!fit.fits) return unobserved(fit);
+      const onGpu = localModelFit(row, restrictBackends(servable, ["webgpu"]));
+      const onCpu = localModelFit(row, restrictBackends(servable, ["cpu"]));
+      if (!onGpu.fits || !onCpu.fits) return unobserved(fit);
+      const ramBytes = servable.backends?.cpu?.deviceMemoryBytes;
+      const maxTokens = maxTokensOf(body);
+      const decided = controller.decide(modelOf(row), {
+        prompt: JSON.stringify(body.messages ?? ""),
+        ...maxTokens !== void 0 ? { maxTokens } : {},
+        hardware: { webgpu: true, ...ramBytes ? { ramBytes } : {} }
+      });
+      const { plan, workload } = decided.decision;
+      const reasoning = [...plan.reasoning];
+      let backend = plan.backend;
+      if (backend !== fit.backend) {
+        const needed = workload.promptTokens + workload.decodeTokens;
+        const window = await contextFor(backend);
+        if (needed > window) {
+          reasoning.push(`kept ${fit.backend}: the ${backend} window (${window} tokens) cannot hold ~${needed}`);
+          backend = fit.backend;
+        }
+      }
+      plan.backend = backend;
+      plan.strategy = backend === "cpu" ? "cpu-only" : "gpu-only";
+      plan.reasoning = reasoning;
+      reportPageEngineDecision("bfi", "backend", [`${row.model} on ${backend}`, ...reasoning]);
+      async function* observe(chunks) {
+        const start = now();
+        let tokens = 0;
+        for await (const chunk of chunks) {
+          if (chunk.choices[0]?.delta.content) tokens += 1;
+          yield chunk;
+        }
+        try {
+          tuning.record(controller.complete(decided, { measuredCostMs: now() - start, tokens }));
+        } catch (e) {
+          reportPageEngineFailure("bfi", "tuning", e);
+        }
+      }
+      return { fit: { fits: true, backend }, observe };
+    }
+  };
+}
 
 // src/pageEngines/bfiChunks.ts
 function closingChunk(finalJson) {
@@ -46,25 +113,14 @@ async function* bfiChunks(engine, requestJson, signal, mapError, crashes) {
   const controller = new AbortController();
   const onAbort = () => controller.abort(signal?.reason);
   signal?.addEventListener("abort", onAbort, { once: true });
-  const queue = [];
-  let wake;
-  const state = {};
-  const notify = () => {
-    wake?.();
-    wake = void 0;
-  };
-  const onCrash = (error) => {
-    if (state.outcome) return;
-    state.outcome = { ok: false, error };
-    notify();
-  };
+  const stream = createPushStream();
+  const onCrash = (error) => stream.fail(error);
   crashes.add(onCrash);
   engine.chat(
     requestJson,
     (json) => {
       try {
-        queue.push(JSON.parse(json));
-        notify();
+        stream.push(JSON.parse(json));
       } catch (e) {
         reportPageEngineFailure("bfi", "chunk", e);
       }
@@ -72,32 +128,17 @@ async function* bfiChunks(engine, requestJson, signal, mapError, crashes) {
     controller.signal
   ).then(
     (final) => {
-      state.outcome = { ok: true, final };
-      notify();
+      const closing = closingChunk(final);
+      if (closing) stream.push(closing);
+      stream.end();
     },
-    (error) => {
-      state.outcome = { ok: false, error };
-      notify();
-    }
+    (error) => stream.fail(signal?.aborted ? abortReason(signal) : mapError(error))
   );
   try {
-    for (; ; ) {
-      const next = queue.shift();
-      if (next) {
-        yield next;
-        continue;
-      }
-      if (state.outcome) break;
-      await new Promise((resolve) => wake = resolve);
-    }
-    const settled = state.outcome;
-    if (!settled.ok) throw signal?.aborted ? abortReason(signal) : mapError(settled.error);
-    const closing = closingChunk(settled.final);
-    if (closing) yield closing;
+    yield* stream.iterate(() => controller.abort());
   } finally {
     crashes.delete(onCrash);
     signal?.removeEventListener("abort", onAbort);
-    if (!state.outcome) controller.abort();
   }
 }
 
@@ -200,6 +241,7 @@ async function* releasing(chunks, release) {
 }
 function createBfiEngine(options) {
   const backends = options.backends ?? ["webgpu", "cpu"];
+  const advisor = options.advisor ?? createBfiBackendAdvisor();
   let module;
   let poisoned = false;
   const crashes = /* @__PURE__ */ new Set();
@@ -328,7 +370,13 @@ function createBfiEngine(options) {
     if (!row) throw new PageEngineError(404, "model_not_found");
     if (await options.store.status(row.ref) !== "ready") throw new PageEngineError(503, "model_not_downloaded");
     if (signal?.aborted) throw abortReason(signal);
-    const fit = localModelFit(row, await servable());
+    const device = await servable();
+    const { fit, observe } = await advisor.place(
+      row,
+      device,
+      body,
+      async (backend) => predictedContext((await bfi()).BfiEngine, row, device, backend)
+    );
     if (!fit.fits) throw new PageEngineError(503, "model_unfit", fit.reason);
     const release = await queue.acquire(signal);
     let live;
@@ -346,7 +394,7 @@ function createBfiEngine(options) {
       gpuGone(e);
       return bfiError(e);
     };
-    return releasing(bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes), release);
+    return releasing(observe(bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes)), release);
   }
   return { runtime: "bfi", baseUrl: BFI_ENGINE_BASE_URL, ...prober, support, chatCompletions };
 }
@@ -497,8 +545,7 @@ async function loadThreaded(options) {
   try {
     const module = await (options.importThreads ?? importByUrl)(threads.moduleUrl);
     await module.default({ module_or_path: threads.wasmUrl });
-    const cores = globalThis.navigator?.hardwareConcurrency;
-    const pool = module.initThreads?.(Math.max(1, options.threadCount ?? cores ?? 1));
+    const pool = module.initThreads?.(Math.max(1, options.threadCount ?? probeHardwareConcurrency() ?? 1));
     if (pool) await withTimeout(pool, options.threadsTimeoutMs ?? BFI_THREADS_START_TIMEOUT_MS, "initThreads");
     return { BfiEngine: module.BfiEngine };
   } catch (e) {

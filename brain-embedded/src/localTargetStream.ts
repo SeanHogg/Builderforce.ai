@@ -13,7 +13,7 @@ import {
   type LocalEndpoint,
   type LocalRuntimeId,
   type LocalRuntimeProbe,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import {
   streamChatCompletion,
   type BrainTransport,

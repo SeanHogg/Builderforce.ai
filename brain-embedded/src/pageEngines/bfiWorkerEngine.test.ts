@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BFI_ENGINE_BASE_URL, localCatalogModel, localModelFit, type LocalDeviceSupport } from '@builderforce/local-inference';
+import { BFI_ENGINE_BASE_URL, localCatalogModel, localModelFit, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 import type { BfiContextShape, BfiEngineInstance, BfiModule } from './bfiEngine';
 import { BfiThreadsError, type BfiThreadsSource } from './bfiLoader';
 import { runBfiWorker } from './bfiWorker';

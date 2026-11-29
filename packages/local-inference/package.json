@@ -14,7 +14,7 @@
   },
   "types": "./src/index.ts",
   "scripts": {
-    "build": "tsc6 -p tsconfig.build.json && node build.mjs",
+    "build": "tsup --config tsup.config.ts",
     "prepack": "pnpm run build",
     "type-check": "tsc6 --noEmit",
     "test": "vitest run"
@@ -23,12 +23,15 @@
   "publishConfig": {
     "access": "public",
     "exports": {
-      ".": { "types": "./dist/types/local-inference/src/index.d.ts", "import": "./dist/index.js" }
+      ".": {
+        "import": { "types": "./dist/index.d.ts", "default": "./dist/index.mjs" },
+        "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+      }
     }
   },
   "devDependencies": {
-    "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.0.0",
+    "tsup": "^8.5.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^4.0.18"
   }

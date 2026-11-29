@@ -5,7 +5,7 @@
  * Synapse / WebLLM stay free. A call nothing prices is UNKNOWN, never free, and every surface says so.
  */
 import { describe, expect, it } from 'vitest';
-import { LOCAL_RUNTIMES } from '@builderforce/local-inference';
+import { LOCAL_RUNTIMES } from '@seanhogg/builderforce-local-inference';
 import { priceBookFromPrices, snapshotPriceBook } from '@builderforce/model-catalog';
 import { callCostOrUnknown } from './callCost';
 import { ledgerSpend } from './ledgerSpend';

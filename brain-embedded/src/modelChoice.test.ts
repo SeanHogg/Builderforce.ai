@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { activeModelKey, buildModelItems, filterModelItems, modelInUse, withReadyPageModels, DEFAULT_MODEL_CHOICE_LABELS as L, type ChatModelOptions } from './modelChoice';
-import { LOCAL_MODEL_CATALOG, localCatalogModel } from '@builderforce/local-inference';
+import { LOCAL_MODEL_CATALOG, localCatalogModel } from '@seanhogg/builderforce-local-inference';
 import type { LocalModelRow } from './pageEngines/modelStore';
 import { BUILDERFORCE_PRODUCT_NAME, type ModelIdentityContext } from './modelIdentity';
 

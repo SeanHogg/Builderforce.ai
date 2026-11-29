@@ -35,7 +35,7 @@ import {
   isServableLocalModel,
   type LocalRuntimeId,
   type LocalRuntimeProbe,
-} from "@builderforce/local-inference";
+} from "@seanhogg/builderforce-local-inference";
 import {
   PageEngineError,
   createPageEngineClient,

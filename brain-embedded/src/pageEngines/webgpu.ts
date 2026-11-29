@@ -9,7 +9,7 @@
  * to the `LocalDeviceSupport` record and reports a failed request.
  */
 
-import type { LocalDeviceSupport } from '@builderforce/local-inference';
+import type { LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 import {
   WEBGPU_ADAPTER_TIMEOUT_MS,
   probeWebGpuAdapter,

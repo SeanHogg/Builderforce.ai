@@ -13,7 +13,7 @@
  */
 import type { HostLocalPin } from '@seanhogg/builderforce-brain-embedded';
 import { KIMI_CODE_API_HOST } from '@builderforce/kimi-oauth';
-import { clientPinOf, type ByoOrderQuery, type LocalFirstAccounts } from '@builderforce/local-inference';
+import { clientPinOf, type ByoOrderQuery, type LocalFirstAccounts } from '@seanhogg/builderforce-local-inference';
 import type { GatewayRequest, LocalCredentialStore } from '@builderforce/provider-connect';
 import { createConnectedAccounts } from '@builderforce/provider-connect/accounts';
 import type { KeyValueStore } from '../platform/keyValue';

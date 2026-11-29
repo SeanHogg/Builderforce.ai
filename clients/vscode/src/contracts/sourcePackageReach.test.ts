@@ -11,7 +11,7 @@ import { readSourcePackages } from '../../../../scripts/sourcePackages.mjs';
  * The source-package guard counts, as a project's sources, every file OUTSIDE its
  * `include` that it reaches by relative import (`scripts/check-source-package-graph.mjs`
  * rule 3). Before it did, `clients/vscode/webview` compiled
- * `./panels/pageEngineBridgeProtocol.ts` — which imports `@builderforce/local-inference` —
+ * `./panels/pageEngineBridgeProtocol.ts` — which imports `@seanhogg/builderforce-local-inference` —
  * with no `paths` entry for that package, and the guard passed because it scanned only
  * `webview/src`.
  */
@@ -38,7 +38,7 @@ describe('reachOutside', () => {
     const protocol = write('shared/protocol.ts', "import { helper } from './helper.js';\nexport const shared = helper;\n");
     const helper = write(
       'shared/helper.ts',
-      "import type { LocalRuntimeId } from '@builderforce/local-inference';\nimport { back } from '../app/src/local';\nimport dep from '../node_modules/dep/index';\nexport const helper = back as LocalRuntimeId;\n",
+      "import type { LocalRuntimeId } from '@seanhogg/builderforce-local-inference';\nimport { back } from '../app/src/local';\nimport dep from '../node_modules/dep/index';\nexport const helper = back as LocalRuntimeId;\n",
     );
     write('node_modules/dep/index.ts', "import '@builderforce/agent-tools';\nexport default 1;\n");
     write('shared/unreached.ts', "import '@builderforce/agent-loop';\n");
@@ -50,7 +50,7 @@ describe('reachOutside', () => {
     expect(reached).toEqual([helper, protocol].sort());
 
     const sites = await scanner.scan([projectSrc, ...reached], '@builderforce/');
-    expect(sites.map((site) => site.specifier)).toEqual(['@builderforce/local-inference']);
+    expect(sites.map((site) => site.specifier)).toEqual(['@seanhogg/builderforce-local-inference']);
   });
 });
 
@@ -71,7 +71,7 @@ describe('the webview project', () => {
     const unresolved = [...new Set(sites.map((site) => site.specifier))]
       .filter((specifier) => entries.has(specifier))
       .filter((specifier) => !resolvesTo(resolveThroughPaths(project!.paths, project!.dir, specifier), entries.get(specifier)));
-    expect(sites.some((site) => site.specifier === '@builderforce/local-inference')).toBe(true);
+    expect(sites.some((site) => site.specifier === '@seanhogg/builderforce-local-inference')).toBe(true);
     expect(unresolved).toEqual([]);
   });
 });

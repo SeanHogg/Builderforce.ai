@@ -32,7 +32,7 @@ import {
   ollamaEmbedderSource as sharedOllamaEmbedderSource,
   type FetchLike,
   type LocalEndpoint,
-} from "@builderforce/local-inference";
+} from "@seanhogg/builderforce-local-inference";
 import { globalFetch, type LocalModelsConfig } from "../../models/localModels";
 
 /** memory-mcp's `MODEL_FILE_ENV` / `TOKENIZER_FILE_ENV` — the ONE place a local checkpoint is named. */
@@ -70,7 +70,7 @@ export function evermindEmbedderSource(
   return idleLoadedEmbedder({ id: "evermind", stamp: () => evermindCheckpointStamp(env), load, idle });
 }
 
-/** The Ollama source over one endpoint — the shared one (`@builderforce/local-inference`). */
+/** The Ollama source over one endpoint — the shared one (`@seanhogg/builderforce-local-inference`). */
 export function ollamaEmbedderSource(endpoint: LocalEndpoint, fetchImpl: FetchLike = globalFetch): WarmEmbedderSource {
   return sharedOllamaEmbedderSource(fetchImpl, endpoint);
 }

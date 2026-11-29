@@ -39,7 +39,7 @@ import {
   type LocalBackend,
   type LocalCatalogModel,
   type LocalDeviceSupport,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import { createBfiBackendAdvisor, type BfiBackendAdvisor } from './bfiBackendAdvisor';
 import { bfiChunks, type BfiCrashes } from './bfiChunks';
 import { BFI_UNSUPPORTED, anyBfiModelDownloaded, bfiSupportWithoutWasm, restrictBackends } from './bfiSupport';

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { WEBLLM_ENGINE_BASE_URL, type LocalDeviceSupport } from '@builderforce/local-inference';
+import { WEBLLM_ENGINE_BASE_URL, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 import { pageEnginesFetch } from './fetchShim';
 import type { ChatCompletionChunk } from './types';
 import { WEBLLM_MODEL_CACHE, createWebLlmEngine, type WebLlmEngineLike, type WebLlmModule } from './webllmEngine';

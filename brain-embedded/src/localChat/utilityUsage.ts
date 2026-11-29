@@ -8,7 +8,7 @@
  * A declined or replaced call books nothing here: no model ran on this device for it.
  */
 
-import { formatLocalModelRef, normalizeLocalRuntimeId } from '@builderforce/local-inference';
+import { formatLocalModelRef, normalizeLocalRuntimeId } from '@seanhogg/builderforce-local-inference';
 import type { OnDeviceObserver } from '../onDevice/onDeviceTasks';
 import type { RunUsageLedger } from './usageLedger';
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { normalizeLocalRuntimeId } from '@builderforce/local-inference';
+import { normalizeLocalRuntimeId } from '@seanhogg/builderforce-local-inference';
 import { Select } from '@/components/Select';
 import { BarChart } from '@/components/charts/BarChart';
 import { PmEmpty, PmError } from '@/components/pm/pmShared';

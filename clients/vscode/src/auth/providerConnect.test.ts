@@ -24,7 +24,7 @@ vi.mock("./localProviderCredentials", () => ({
   connectedAccounts: () => ({ store: () => ({ resolve: async () => ({ kind: "not_connected" }) }) }),
 }));
 
-import { LOCAL_RUNTIMES } from "@builderforce/local-inference";
+import { LOCAL_RUNTIMES } from "@seanhogg/builderforce-local-inference";
 import {
   ensureLocalProviderCredential,
   resetProviderSignIn,

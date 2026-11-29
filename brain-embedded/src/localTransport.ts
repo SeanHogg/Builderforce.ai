@@ -17,7 +17,7 @@ import {
   rewriteToLocalUrl,
   type LocalEndpoint,
   type LocalRuntimeId,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import type { BrainTransport } from './streamChatCompletion';
 import { hostOf } from './streamFailureDetail';
 import { createCredentialTracker } from './localCredentialState';

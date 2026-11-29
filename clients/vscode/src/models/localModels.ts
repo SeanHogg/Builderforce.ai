@@ -5,7 +5,7 @@
  *
  * The runtime registry, the `local/<runtime>/<model>` ref grammar, the probe, the
  * local-first plan and its failover rule are host-neutral and live in
- * `@builderforce/local-inference`; the shared streamer bound to them (pinned and
+ * `@seanhogg/builderforce-local-inference`; the shared streamer bound to them (pinned and
  * local-first transports, the non-streaming twin) is brain-embedded's
  * `localFirstTransport`, shared with the Chrome extension. What stays HERE is the
  * editor's binding: which endpoints this machine has (handed in from `gateway.ts`), the
@@ -37,15 +37,15 @@ import {
   type LocalModel,
   type LocalRuntimeId,
   type LocalRuntimeProbe,
-} from "@builderforce/local-inference";
+} from "@seanhogg/builderforce-local-inference";
 import { hostPageEngines } from "../panels/pageEngineBridge";
 import type { KimiCodeModel } from "../auth/kimiCodeInstall";
 
 // Re-exported for the editor modules that already reach the local path through this
 // file (the panel's proxy fence, the model-state pin check, the
 // model picker). One import site per concern; the definitions are the package's.
-export { isLocalModelRef, normalizeLocalBaseUrl } from "@builderforce/local-inference";
-export type { LocalEndpoint, LocalModel } from "@builderforce/local-inference";
+export { isLocalModelRef, normalizeLocalBaseUrl } from "@seanhogg/builderforce-local-inference";
+export type { LocalEndpoint, LocalModel } from "@seanhogg/builderforce-local-inference";
 
 /** Resolved `builderforce.localModels.*` settings plus discovered installs, built by
  *  `gateway.ts`. Runtimes absent from `endpoints` are simply not offered. */

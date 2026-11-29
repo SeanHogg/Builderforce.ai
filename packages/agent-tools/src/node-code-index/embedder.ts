@@ -1,4 +1,4 @@
-import { ollamaEmbedderSource } from "@builderforce/local-inference";
+import { ollamaEmbedderSource } from "@seanhogg/builderforce-local-inference";
 import type { EmbedderPort } from "@seanhogg/builderforce-memory/knowledge";
 
 const local = ollamaEmbedderSource(

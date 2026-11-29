@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LocalFirstAttemptRecord } from '@builderforce/local-inference';
+import type { LocalFirstAttemptRecord } from '@seanhogg/builderforce-local-inference';
 import { BrainRequestError, PROVIDER_AUTH_REQUIRED } from './chatError';
 import { providerErrorMapper, refusesCredential, withFailedAccounts } from './localFirstErrors';
 

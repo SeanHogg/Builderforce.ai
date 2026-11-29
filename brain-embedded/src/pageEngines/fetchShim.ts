@@ -17,7 +17,7 @@
  * A non-streaming request is answered as one JSON completion folded from the same chunks.
  */
 
-import { localChatCompletionsUrl, type LocalRuntimeProbe } from '@builderforce/local-inference';
+import { localChatCompletionsUrl, type LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import type { LocalFetch } from '../localFirstTransport';
 import {
   PageEngineError,

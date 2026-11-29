@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { WEBLLM_ENGINE_BASE_URL, type LocalRuntimeProbe } from '@builderforce/local-inference';
+import { WEBLLM_ENGINE_BASE_URL, type LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import { localTransport } from '../localFirstTransport';
 import { streamChatCompletion } from '../streamChatCompletion';
 import { pageEnginesFetch, probePageEngines } from './fetchShim';

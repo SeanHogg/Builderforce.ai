@@ -6,7 +6,7 @@
  * never implicit: the native format is used unless a flag + target justify it.
  */
 
-import { bytesPerParam } from '../weightBytes';
+import { bytesPerParam } from '@seanhogg/builderforce-local-inference';
 import type { KvBackendKind, KvQuantization, QuantPlan } from './types';
 
 /** Relative quality vs fp16, used by the default scorer. */

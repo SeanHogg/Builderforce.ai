@@ -4,7 +4,7 @@
  * the first warm one): the Evermind embed of the runtime's ONE SSM memory service
  * while it is warm (initialised, on its GPU) — never loaded for the index's sake — then a
  * resident Ollama embedding model on this machine (the shared `ollamaEmbedderSource` of
- * `@builderforce/local-inference`, over each loopback Ollama provider configured, else
+ * `@seanhogg/builderforce-local-inference`, over each loopback Ollama provider configured, else
  * Ollama's default local endpoint). None warm ⇒ the index serves exact + lexical. Each engine keeps its own fingerprint.
  *
  * The fingerprint names the checkpoint, its width and its on-disk save: the SSM adapts as
@@ -17,7 +17,7 @@ import { statSync } from "node:fs";
 import { basename } from "node:path";
 import type { EmbedderPort } from "@seanhogg/builderforce-memory/knowledge";
 import { batchEmbedder, resolveWarmEmbedder, type WarmEmbedderSource } from "@builderforce/agent-tools/knowledge-index.js";
-import { ollamaEmbedderSource } from "@builderforce/local-inference";
+import { ollamaEmbedderSource } from "@seanhogg/builderforce-local-inference";
 import { getSsmMemoryService, type SsmMemoryService } from "../../../infra/ssm-memory-service.js";
 import { loadConfig, type BuilderForceAgentsConfig } from "../../../config/config.js";
 import { isLoopbackUrl } from "../../../gateway/net.js";

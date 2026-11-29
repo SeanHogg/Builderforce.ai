@@ -12,12 +12,12 @@
 import { conformsToJsonSchema } from '@builderforce/json-schema';
 import { estimateTokens } from '@seanhogg/builderforce-memory/tokens';
 import { nullOnFailure, type InputBudget } from '../builtInAi/taskSession';
-import { parseLocalModelRef } from '@builderforce/local-inference';
+import { isOnDeviceRuntimeId, parseLocalModelRef } from '@seanhogg/builderforce-local-inference';
 import { chunkedSummary, summaryReserveTokens } from './chunkedSummary';
 import { heuristicLanguage } from './heuristicLanguage';
 import { observedTask } from './observedTask';
 import { fallbackAfterFailure } from './onDeviceFailure';
-import type { JsonTaskOptions, OnDeviceEngine, OnDeviceObserver, OnDeviceTaskKind, OnDeviceTasks, ServedBy, ServedOption } from './onDeviceTasks';
+import type { JsonTaskOptions, OnDeviceObserver, OnDeviceTaskKind, OnDeviceTasks, ServedBy, ServedOption } from './onDeviceTasks';
 import {
   jsonPrompt, parseJsonReply, proofreadPrompt, rewritePrompt, summarizePrompt, writePrompt, type PromptPair,
 } from './taskPrompts';
@@ -56,12 +56,12 @@ export interface CompletionOnDeviceTasks extends OnDeviceTasks {
 const DEFAULT_CONTEXT_TOKENS = 4_096;
 const COMPLETION_KINDS: readonly OnDeviceTaskKind[] = ['summarize', 'rewrite', 'write', 'proofread', 'json'];
 
-const ENGINES: ReadonlySet<string> = new Set<OnDeviceEngine>(['browser', 'bfi', 'webllm', 'bfi-serve', 'synapse', 'ollama', 'freetoken']);
-
 /** Who a served model ref (`local/<runtime>/<model>`) is, or null for a ref that is not an on-device engine. */
 export function servedByRef(kind: OnDeviceTaskKind, ref: string): ServedBy | null {
+  // The wire boundary: `parseLocalModelRef` runs the provider through `normalizeLocalRuntimeId`, so a saved
+  // `local/synapse/…` ref arrives here already as `bfi-serve`.
   const parsed = parseLocalModelRef(ref);
-  return parsed && ENGINES.has(parsed.provider) ? { kind, engine: parsed.provider as OnDeviceEngine, model: parsed.model } : null;
+  return parsed && isOnDeviceRuntimeId(parsed.provider) ? { kind, engine: parsed.provider, model: parsed.model } : null;
 }
 
 export function completionOnDeviceTasks(options: CompletionOnDeviceOptions): CompletionOnDeviceTasks {

@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { describeNetworkError } from "@seanhogg/builderforce-brain-embedded";
-import { fetchLocal } from "@builderforce/local-inference";
+import { fetchLocal } from "@seanhogg/builderforce-local-inference";
 import { getLocalModelsConfig } from "../gateway/gateway";
 import { resolveLocalChatEndpoint } from "../models/localModels";
 import { authorizeLocalEndpoint } from "../auth/localEndpointAuth";

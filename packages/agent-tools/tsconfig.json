@@ -12,7 +12,7 @@
     "types": ["node"],
     "paths": {
       "@builderforce/code/chunk": ["../code/src/chunk/index.ts"],
-      "@builderforce/local-inference": ["../local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference": ["../local-inference/src/index.ts"],
       "@builderforce/code/edit": ["../code/src/edit/index.ts"],
       "@builderforce/code/graph": ["../code/src/graph/index.ts"],
       "@builderforce/code/parse": ["../code/src/parse/index.ts"],

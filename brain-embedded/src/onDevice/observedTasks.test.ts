@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BuiltInAdapter } from '../builtInAi/taskSession';
 import { capturingServed, jsonClientResult, textClientResult, withClientResult, type ClientFirstHost } from './clientFirst';
-import { completionOnDeviceTasks } from './completionOnDeviceTasks';
+import { completionOnDeviceTasks, servedByRef } from './completionOnDeviceTasks';
 import type { OnDeviceTaskEvent, OnDeviceTasks, ServedBy } from './onDeviceTasks';
 import { pageOnDeviceTasks } from './pageOnDeviceTasks';
 
@@ -88,6 +88,11 @@ describe('completion port: observe', () => {
     });
     await tasks.json<{ v: number }>({ system: 's', user: 'u', schema: { type: 'object', required: ['v'] } });
     expect(events).toEqual([expect.objectContaining({ engine: 'bfi-serve', model: 'qwen2.5-3b', outcome: 'served' })]);
+  });
+
+  it('regression: a retired `local/synapse/…` wire ref is still a served on-device engine, as `bfi-serve`', () => {
+    expect(servedByRef('json', 'local/synapse/m')).toEqual({ kind: 'json', engine: 'bfi-serve', model: 'm' });
+    expect(servedByRef('json', 'local/kimi-code/m')).toBeNull();
   });
 
   it('reports a declined call when the output fails validation', async () => {

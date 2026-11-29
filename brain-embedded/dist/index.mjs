@@ -1,42 +1,56 @@
 import {
   BROWSER_ENGINE_BASE_URL,
+  DEVICE_STRATEGIES,
   ENGINE_WORKER_FATAL,
   ENGINE_WORKER_IDLE_MS,
   ENGINE_WORKER_INVALIDATE,
   GATEWAY_ATTEMPT_TARGET,
-  LOCAL_MODEL_CATALOG,
   LOCAL_PICKER_GROUPS,
   PAGE_ENGINE_REPLY_TYPES,
   PAGE_ENGINE_REQUEST_TYPES,
   WEBLLM_ENGINE_BASE_URL,
+  bytesPerParam,
   canonicalLocalModelRef,
   catalogProbe,
   clientPinOf,
+  configPatchFromDeltas,
+  createAdaptiveController,
   createBfiWorkerEngine,
+  createControllerTuning,
   createEngineWorker,
   createHfModelStore,
+  createLearner,
+  createLocalModelStore,
   createPageEngineClient,
+  deferredLocalModelStore,
+  deviceStrategyOf,
+  emptyStat,
   fetchLocal,
+  fingerprintWorkload,
   formatLocalModelRef,
-  hasWebGPU,
   hostedDirectRef,
   isLocalModelRef,
+  isOnDeviceRuntimeId,
   isPageEngineReply,
   isPageEngineRequest,
   isServableLocalModel,
+  isServerStampedRuntimeId,
   isWasmTrap,
   localAuthHeaders,
   localCatalogModel,
   localChatCompletionsUrl,
   localFirstPlan,
-  localModelFit,
   localModelLabel,
   localPickerView,
   localRuntime,
   normalizeLocalBaseUrl,
   normalizeLocalRuntimeId,
+  observationFromExecution,
+  observeStat,
   parseLocalModelRef,
+  planExecution,
   pricedId,
+  probeHardware,
   rewriteToLocalUrl,
   runLocalFirst,
   runsOnDevice,
@@ -44,8 +58,10 @@ import {
   servePageEngines,
   servedIdentity,
   servedOnDevice,
+  ucb1,
+  variance,
   webGpuSupport
-} from "./chunk-2KMTPD6A.mjs";
+} from "./chunk-QDPLXWKN.mjs";
 import {
   PREFLIGHT_PROBE_MS,
   bounded,
@@ -61,7 +77,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-FWS6K2K3.mjs";
+} from "./chunk-NEQ22PX7.mjs";
 import {
   BrainRequestError,
   LOCAL_ENGINE_FAILURE_CODES,
@@ -79,7 +95,7 @@ import {
   hasTools,
   memoizedProbe,
   reportPageEngineFailure
-} from "./chunk-SLI7C3HD.mjs";
+} from "./chunk-L7TJRRFK.mjs";
 import {
   ANTHROPIC_RELEASES,
   BACK_TO_BACK_AT,
@@ -420,7 +436,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-4AS5ICBL.mjs";
+} from "./chunk-PNSP2CPB.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -6501,6 +6517,9 @@ var promptApiEngine = {
   chatCompletions: promptApiCompletions
 };
 
+// src/builtInAi/taskSession.ts
+import { estimateTokens } from "@seanhogg/builderforce-memory/tokens";
+
 // src/onDevice/onDeviceFailure.ts
 function reportOnDeviceFailure(stage, error) {
   const reason = error instanceof Error ? error.message : String(error);
@@ -6520,7 +6539,6 @@ function progressFraction(event) {
   const fraction = typeof total === "number" && Number.isFinite(total) && total > 1 ? loaded / total : loaded;
   return Math.max(0, Math.min(1, fraction));
 }
-var APPROX_CHARS_PER_TOKEN = 4;
 function abortError() {
   const e = new Error("Aborted");
   e.name = "AbortError";
@@ -6590,12 +6608,11 @@ function sessionBudget(session) {
       } catch (e) {
         reportOnDeviceFailure("measure", e);
       }
-      return Math.ceil(text2.length / APPROX_CHARS_PER_TOKEN);
+      return estimateTokens(text2);
     },
     release: () => session.destroy?.()
   };
 }
-var approxTokens = (text2) => Math.ceil(text2.length / APPROX_CHARS_PER_TOKEN);
 
 // src/builtInAi/languageDetectorApi.ts
 function languageDetectorFactory() {
@@ -6788,8 +6805,9 @@ function utilityUsageObserver(ledger, run, onError = () => void 0) {
 }
 
 // src/onDevice/observedTask.ts
+import { estimateTokens as estimateTokens2 } from "@seanhogg/builderforce-memory/tokens";
 function outputTokens(result) {
-  return approxTokens(typeof result === "string" ? result : JSON.stringify(result) ?? "");
+  return estimateTokens2(typeof result === "string" ? result : JSON.stringify(result) ?? "");
 }
 async function observedTask(ctx, run) {
   const started = Date.now();
@@ -6811,7 +6829,7 @@ async function observedTask(ctx, run) {
           model: by.model,
           outcome: "served",
           ms,
-          promptTokens: approxTokens(ctx.input),
+          promptTokens: estimateTokens2(ctx.input),
           completionTokens: outputTokens(result)
         });
       }
@@ -6838,6 +6856,7 @@ var CHUNK_BUDGET_SHARE = 0.8;
 
 // src/onDevice/chunkedSummary.ts
 import { chunkedTextSummary } from "@seanhogg/builderforce-memory/working";
+import { estimateTokens as estimateTokens3 } from "@seanhogg/builderforce-memory/tokens";
 
 // src/onDevice/taskPrompts.ts
 var WORDS = { short: "a few sentences", medium: "a short paragraph", long: "several paragraphs" };
@@ -6901,7 +6920,7 @@ function parseJsonReply(reply) {
 var DEFAULT_OUTPUT_TOKENS = 512;
 function summaryReserveTokens(o) {
   const expectedOutput = o.maxWords ? Math.ceil(o.maxWords * 1.5) : DEFAULT_OUTPUT_TOKENS;
-  return approxTokens(summarizePrompt("", o).system) + expectedOutput;
+  return estimateTokens3(summarizePrompt("", o).system) + expectedOutput;
 }
 function chunkedSummary(input) {
   const { text: text2, budget: budget2, summarizeChunk, reserveTokens, signal } = input;
@@ -7063,6 +7082,9 @@ function deepEq(a, b) {
   return false;
 }
 
+// src/onDevice/completionOnDeviceTasks.ts
+import { estimateTokens as estimateTokens4 } from "@seanhogg/builderforce-memory/tokens";
+
 // src/onDevice/heuristicLanguage.ts
 var MIN_DETECT_CHARS = 20;
 var MIN_HITS = 2;
@@ -7101,15 +7123,14 @@ function heuristicLanguage(text2) {
 // src/onDevice/completionOnDeviceTasks.ts
 var DEFAULT_CONTEXT_TOKENS = 4096;
 var COMPLETION_KINDS = ["summarize", "rewrite", "write", "proofread", "json"];
-var ENGINES = /* @__PURE__ */ new Set(["browser", "bfi", "webllm", "bfi-serve", "synapse", "ollama", "freetoken"]);
 function servedByRef(kind, ref) {
   const parsed = parseLocalModelRef(ref);
-  return parsed && ENGINES.has(parsed.provider) ? { kind, engine: parsed.provider, model: parsed.model } : null;
+  return parsed && isOnDeviceRuntimeId(parsed.provider) ? { kind, engine: parsed.provider, model: parsed.model } : null;
 }
 function completionOnDeviceTasks(options) {
   const budgetFor = async () => {
     const window2 = typeof options.contextTokens === "function" ? await options.contextTokens().catch(fallbackAfterFailure("contextTokens", void 0)) : options.contextTokens;
-    return { limit: window2 && window2 > 0 ? window2 : DEFAULT_CONTEXT_TOKENS, measure: async (text2) => approxTokens(text2) };
+    return { limit: window2 && window2 > 0 ? window2 : DEFAULT_CONTEXT_TOKENS, measure: async (text2) => estimateTokens4(text2) };
   };
   const ask2 = (kind, pair, signal, served) => nullOnFailure(async () => {
     const reply = await options.complete(
@@ -7192,6 +7213,7 @@ var rewriterAdapter = {
 };
 
 // src/builtInAi/structuredPrompt.ts
+import { estimateTokens as estimateTokens5 } from "@seanhogg/builderforce-memory/tokens";
 var SAMPLING = { temperature: 0.2, topK: 3 };
 async function open(system, signal) {
   const factory = promptApiFactory();
@@ -7225,7 +7247,7 @@ var structuredPromptAdapter = {
     const quota = session ? promptApiInputQuota(session) : void 0;
     const budget2 = session ? sessionBudget({
       ...quota !== void 0 ? { inputQuota: quota } : {},
-      measureInputUsage: (text2, o) => promptApiMeasure(session, text2, o?.signal).then((n2) => n2 ?? Math.ceil(text2.length / 4)),
+      measureInputUsage: (text2, o) => promptApiMeasure(session, text2, o?.signal).then((n2) => n2 ?? estimateTokens5(text2)),
       destroy: () => session.destroy()
     }) : null;
     if (session && !budget2) session.destroy();
@@ -7366,10 +7388,9 @@ ${o.user}`,
 
 // src/onDevice/clientFirst.ts
 var TRACE = /* @__PURE__ */ Symbol("clientResultTrace");
-var STAMPABLE = /* @__PURE__ */ new Set(["browser", "bfi", "webllm", "bfi-serve"]);
 function stamped(host, served, payload) {
   const engine = served ? normalizeLocalRuntimeId(served.engine) ?? served.engine : void 0;
-  const provenance = served && engine && STAMPABLE.has(engine) ? { engine, model: served.model } : host.provenance();
+  const provenance = served && isServerStampedRuntimeId(engine) ? { engine, model: served.model } : host.provenance();
   const result = { ...payload, provenance };
   if (served) Object.defineProperty(result, TRACE, { value: { by: served, observe: host.observe }, enumerable: false });
   return result;
@@ -7590,142 +7611,276 @@ async function probePageEngines(engines, options) {
 }
 
 // src/pageEngines/modelStore.ts
-var BUILT_IN_POLL_MS = 3e3;
-function backendFor(row, options) {
-  const { hf, webllm, builtIn } = options;
-  if (row.source.kind === "browser") {
-    return builtIn ? { ready: async () => (await builtIn.entry())?.state === "ready", download: (_r, onProgress, signal) => builtIn.download(onProgress, signal), remove: async () => void 0 } : void 0;
-  }
-  if (row.source.kind === "hf-file") {
-    return hf ? {
-      ready: async (r) => await hf.status(r.ref) === "ready",
-      download: (r, onProgress, signal) => hf.download(r.ref, onProgress, signal),
-      remove: (r) => hf.remove(r.ref)
-    } : void 0;
-  }
-  const { modelId } = row.source;
-  return webllm ? {
-    ready: () => webllm.has(modelId),
-    download: (_r, onProgress, signal) => webllm.download(modelId, onProgress, signal),
-    remove: () => webllm.remove(modelId)
-  } : void 0;
+var builtInPort = (builtIn) => ({
+  entry: () => builtIn.entry(),
+  download: (onProgress, signal) => builtIn.download(onProgress, signal)
+});
+function createLocalModelStore2({ builtIn, ...options }) {
+  return createLocalModelStore({
+    ...options,
+    ...builtIn ? { builtIn: builtInPort(builtIn) } : {},
+    onFailure: (runtime, stage, error) => reportPageEngineFailure(runtime, stage, error)
+  });
 }
-function createLocalModelStore(options) {
-  const catalog = options.catalog ?? LOCAL_MODEL_CATALOG;
-  const listeners = /* @__PURE__ */ new Set();
-  const inFlight = /* @__PURE__ */ new Map();
-  const emit2 = () => {
-    for (const listener of listeners) listener();
-  };
-  const changed2 = () => {
-    for (const engine of options.engines ?? []) engine.invalidate();
-    emit2();
-  };
-  let builtInRow;
-  let builtInPoll;
-  const rowOf2 = (ref) => {
-    const row = catalog.find((m) => m.ref === ref) ?? (builtInRow?.ref === ref ? builtInRow : void 0);
-    if (!row) throw new Error(`unknown_model: ${ref}`);
-    return row;
-  };
-  async function describe(row, supports) {
-    const pending = inFlight.get(row.ref);
-    if (pending) return { ...row, state: "downloading", progress: pending.progress };
-    const backend = backendFor(row, options);
-    const support = supports.get(row.runtime);
-    if (!backend || !support) return { ...row, state: "unsupported", reason: "engine_unavailable" };
-    const fit = localModelFit(row, support);
-    const ready = await backend.ready(row).catch((e) => {
-      reportPageEngineFailure(row.runtime, "cache_lookup", e);
-      return false;
-    });
-    if (!fit.fits) return { ...row, state: "unsupported", reason: fit.reason, ...ready ? { downloaded: true } : {} };
-    return { ...row, state: ready ? "ready" : "absent", backend: fit.backend };
-  }
-  async function describeBuiltIn() {
-    const entry = await options.builtIn?.entry().catch((e) => {
-      reportPageEngineFailure("browser", "cache_lookup", e);
-      return null;
-    });
-    builtInRow = entry?.row;
-    if (!entry) return [];
-    const pending = inFlight.get(entry.row.ref);
-    if (pending) return [{ ...entry.row, state: "downloading", progress: pending.progress }];
-    if (entry.state === "downloading" && !builtInPoll && listeners.size > 0) {
-      builtInPoll = setTimeout(() => {
-        builtInPoll = void 0;
-        changed2();
-      }, BUILT_IN_POLL_MS);
-    }
-    return [{ ...entry.row, state: entry.state === "ready" ? "ready" : entry.state === "downloading" ? "downloading" : "absent" }];
-  }
+
+// src/execution/kvcache/compatibility.ts
+var SEP = "";
+function encodeCompatibilityKey(parts) {
+  const key = [
+    parts.modelId,
+    parts.weightsHash,
+    parts.tokenizerId,
+    parts.positionalConfig,
+    parts.attentionConfig
+  ].join(SEP);
+  return { ...parts, key };
+}
+function parseCompatibilityKey(key) {
+  const [modelId, weightsHash, tokenizerId, positionalConfig, attentionConfig] = key.split(SEP);
   return {
-    async listLocalModels() {
-      const runtimes = [...new Set(catalog.map((m) => m.runtime))];
-      const answers = await Promise.all(
-        runtimes.map(async (runtime) => {
-          const probe = options.support[runtime];
-          return [runtime, probe ? await probe() : null];
-        })
-      );
-      const supports = new Map(answers);
-      const [rows, builtIn] = await Promise.all([
-        Promise.all(catalog.map((row) => describe(row, supports))),
-        describeBuiltIn()
-      ]);
-      return [...rows, ...builtIn];
-    },
-    download(ref, onProgress, signal) {
-      const existing = inFlight.get(ref);
-      if (existing) return existing.done;
-      const row = rowOf2(ref);
-      const backend = backendFor(row, options);
-      if (!backend) return Promise.reject(new Error(`engine_unavailable: ${row.runtime}`));
-      const entry = { progress: 0, done: Promise.resolve() };
-      entry.done = backend.download(
-        row,
-        (fraction) => {
-          entry.progress = fraction;
-          onProgress?.(fraction);
-          emit2();
-        },
-        signal
-      ).finally(() => {
-        inFlight.delete(ref);
-        changed2();
-      });
-      inFlight.set(ref, entry);
-      emit2();
-      return entry.done;
-    },
-    async remove(ref) {
-      const row = rowOf2(ref);
-      await backendFor(row, options)?.remove(row);
-      changed2();
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    }
+    modelId: modelId ?? "",
+    weightsHash: weightsHash ?? "",
+    tokenizerId: tokenizerId ?? "",
+    positionalConfig: positionalConfig ?? "",
+    attentionConfig: attentionConfig ?? ""
   };
 }
-function deferredLocalModelStore(store) {
-  const resolved = async () => store();
-  return {
-    listLocalModels: async () => (await resolved()).listLocalModels(),
-    download: async (ref, onProgress, signal) => (await resolved()).download(ref, onProgress, signal),
-    remove: async (ref) => (await resolved()).remove(ref),
-    subscribe(listener) {
-      let unsubscribe;
-      let gone = false;
-      void resolved().then((real) => {
-        if (!gone) unsubscribe = real.subscribe(listener);
-      });
-      return () => {
-        gone = true;
-        unsubscribe?.();
-      };
+function compatibilityEquals(a, b) {
+  return a.modelId === b.modelId && a.weightsHash === b.weightsHash && a.tokenizerId === b.tokenizerId && a.positionalConfig === b.positionalConfig && a.attentionConfig === b.attentionConfig;
+}
+function exactPrefixLength(cached2, query) {
+  const n2 = Math.min(cached2.length, query.length);
+  let i = 0;
+  while (i < n2 && cached2[i] === query[i]) i++;
+  return i;
+}
+
+// src/execution/kvcache/backendCache.ts
+var errorMessage2 = (error) => error instanceof Error ? error.message : String(error);
+function withPrefixCache(engine, options) {
+  const { store } = options;
+  const report = options.report ?? (() => {
+  });
+  async function* stored(inner, snapshot, signal) {
+    yield* inner;
+    if (snapshot && !signal?.aborted) await snapshot();
+  }
+  async function chatCompletions(body, signal) {
+    const kv = engine.kv;
+    if (!kv) return engine.chatCompletions(body, signal);
+    let tokens;
+    let compatKey = "";
+    let reused = 0;
+    try {
+      tokens = await kv.tokenize(body);
+      compatKey = encodeCompatibilityKey(kv.compatibility()).key;
+      const hit = store.lookup(compatKey, tokens);
+      if (hit && hit.length > 0) {
+        await kv.restore(hit.state);
+        reused = hit.length;
+      }
+    } catch (error) {
+      report(`prefix cache restore failed, decoding without reuse: ${errorMessage2(error)}`, engine.runtime);
+      reused = 0;
     }
+    options.onReuse?.(reused);
+    const inner = await engine.chatCompletions(body, signal);
+    const covered = tokens;
+    if (!covered || covered.length === 0 || reused === covered.length) return inner;
+    return stored(
+      inner,
+      async () => {
+        try {
+          const state = await kv.snapshot(covered.length);
+          if (state.tokens.length === covered.length) store.insert(compatKey, state);
+        } catch (error) {
+          report(`prefix cache snapshot failed: ${errorMessage2(error)}`, engine.runtime);
+        }
+      },
+      signal
+    );
+  }
+  return Object.create(engine, { chatCompletions: { value: chatCompletions } });
+}
+function withPrefixCaches(engines, options) {
+  return engines.map((engine) => withPrefixCache(engine, options));
+}
+
+// src/execution/kvcache/lru.ts
+var LruCache = class {
+  constructor(maxBytes) {
+    this.maxBytes = maxBytes;
+  }
+  maxBytes;
+  map = /* @__PURE__ */ new Map();
+  used = 0;
+  get size() {
+    return this.map.size;
+  }
+  get bytes() {
+    return this.used;
+  }
+  has(key) {
+    return this.map.has(key);
+  }
+  get(key) {
+    const node = this.map.get(key);
+    if (!node) return void 0;
+    this.map.delete(key);
+    this.map.set(key, node);
+    return node.value;
+  }
+  peek(key) {
+    return this.map.get(key)?.value;
+  }
+  /**
+   * Insert or replace `key`, evicting least-recently-used entries until the
+   * cache is back inside `maxBytes`. Returns every key that left the cache —
+   * including `key` itself when the new value is larger than `maxBytes` and
+   * replaced a resident value (a rejected NEW key is simply not inserted).
+   */
+  set(key, value, bytes) {
+    const evicted = [];
+    const size = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
+    const existed = this.remove(key);
+    if (size > this.maxBytes) {
+      if (existed) evicted.push(key);
+      return evicted;
+    }
+    this.map.set(key, { key, value, bytes: size });
+    this.used += size;
+    for (const victim of this.map.keys()) {
+      if (this.used <= this.maxBytes) break;
+      if (victim === key) continue;
+      this.remove(victim);
+      evicted.push(victim);
+    }
+    return evicted;
+  }
+  delete(key) {
+    return this.remove(key);
+  }
+  clear() {
+    this.map.clear();
+    this.used = 0;
+  }
+  /** Keys, least recently used first. */
+  keys() {
+    return [...this.map.keys()];
+  }
+  remove(key) {
+    const node = this.map.get(key);
+    if (!node) return false;
+    this.map.delete(key);
+    this.used -= node.bytes;
+    return true;
+  }
+};
+
+// src/execution/kvcache/radix.ts
+var TokenRadix = class {
+  root = { children: /* @__PURE__ */ new Map() };
+  n = 0;
+  get size() {
+    return this.n;
+  }
+  insert(tokens, value) {
+    let node = this.root;
+    for (const t of tokens) {
+      let child = node.children.get(t);
+      if (!child) {
+        child = { children: /* @__PURE__ */ new Map() };
+        node.children.set(t, child);
+      }
+      node = child;
+    }
+    if (node.value === void 0) this.n++;
+    node.value = value;
+  }
+  /**
+   * Longest stored prefix that is an exact prefix of `tokens`.
+   * Returns undefined when no stored sequence shares the first token.
+   */
+  longestPrefix(tokens) {
+    let node = this.root;
+    let last;
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      if (t === void 0) break;
+      const child = node.children.get(t);
+      if (!child) break;
+      node = child;
+      if (node.value !== void 0) last = { length: i + 1, value: node.value };
+    }
+    return last;
+  }
+  clear() {
+    this.root.children.clear();
+    this.root.value = void 0;
+    this.n = 0;
+  }
+};
+
+// src/execution/kvcache/prefixStore.ts
+var DEFAULT_PREFIX_STORE_BYTES = 64 * 1024 * 1024;
+function createPrefixStore(options = {}) {
+  const maxBytes = options.maxBytes ?? DEFAULT_PREFIX_STORE_BYTES;
+  const lru = new LruCache(maxBytes);
+  const trees = /* @__PURE__ */ new Map();
+  const entries = /* @__PURE__ */ new Map();
+  let nextId = 1;
+  const rebuild = (compatKey) => {
+    const tree = new TokenRadix();
+    for (const [id, entry] of entries) if (entry.compatKey === compatKey) tree.insert(entry.tokens, id);
+    if (tree.size > 0) trees.set(compatKey, tree);
+    else trees.delete(compatKey);
+  };
+  const forget2 = (ids) => {
+    const touched = /* @__PURE__ */ new Set();
+    for (const id of ids) {
+      const entry = entries.get(id);
+      if (!entry) continue;
+      entries.delete(id);
+      touched.add(entry.compatKey);
+    }
+    for (const compatKey of touched) rebuild(compatKey);
+  };
+  return {
+    lookup(compatKey, tokens) {
+      const match = trees.get(compatKey)?.longestPrefix(tokens);
+      if (!match) return void 0;
+      const state = lru.get(match.value);
+      return state ? { length: match.length, state } : void 0;
+    },
+    insert(compatKey, state) {
+      if (state.tokens.length === 0) return false;
+      const same = trees.get(compatKey)?.longestPrefix(state.tokens);
+      if (same && same.length === state.tokens.length) {
+        lru.delete(same.value);
+        forget2([same.value]);
+      }
+      const id = String(nextId++);
+      const evicted = lru.set(id, state, state.bytes);
+      forget2(evicted.filter((k) => k !== id));
+      if (evicted.includes(id) || !lru.has(id)) return false;
+      entries.set(id, { compatKey, tokens: state.tokens });
+      let tree = trees.get(compatKey);
+      if (!tree) trees.set(compatKey, tree = new TokenRadix());
+      tree.insert(state.tokens, id);
+      return true;
+    },
+    clear() {
+      lru.clear();
+      trees.clear();
+      entries.clear();
+    },
+    get bytes() {
+      return lru.bytes;
+    },
+    get size() {
+      return lru.size;
+    },
+    maxBytes
   };
 }
 
@@ -7927,8 +8082,11 @@ function createPageEngineSet(options = {}) {
   const hf = options.hf ?? createHfModelStore();
   const bfi = options.bfiWorker ? createBfiWorkerEngine({ ...options.bfiWorker, store: hf }) : void 0;
   const webllm = createWebLlmEngine(options.webllmWorkerUrl ? { workerUrl: options.webllmWorkerUrl } : {});
-  const engines = [...bfi ? [bfi] : [], webllm, promptApiEngine];
-  const store = createLocalModelStore({
+  const engines = withPrefixCaches([...bfi ? [bfi] : [], webllm, promptApiEngine], {
+    store: options.prefixStore ?? createPrefixStore(),
+    report: (message, runtime) => reportPageEngineFailure(runtime, "prefix_cache", message)
+  });
+  const store = createLocalModelStore2({
     ...bfi ? { hf } : {},
     webllm: webllm.models,
     support: { webllm: () => webGpuSupport(), ...bfi ? { bfi: bfi.support } : {} },
@@ -7942,6 +8100,473 @@ function createPageEngineSet(options = {}) {
     store,
     probe: (probeOptions) => probePageEngines(engines, probeOptions),
     fetch: (base) => pageEnginesFetch(engines, base)
+  };
+}
+
+// src/execution/kvcache/advanced.ts
+var DECODER_FAMILIES = /* @__PURE__ */ new Set(["decoder-transformer", "llama", "gpt", "mistral", "qwen"]);
+function isEnabled(flags, flag) {
+  return flags?.[flag] === true;
+}
+function canSpeculative(caps) {
+  return caps.speculativeDecoding && caps.hasDraftModel && DECODER_FAMILIES.has(caps.architecture);
+}
+function canContinuousBatch(caps) {
+  return caps.continuousBatching && DECODER_FAMILIES.has(caps.architecture);
+}
+function canActivationSparsity(caps) {
+  return caps.activationSparsity && caps.sparsityFraction > 0 && DECODER_FAMILIES.has(caps.architecture);
+}
+function decodeCost(input) {
+  const applied = [];
+  let per = input.computePerToken;
+  if (input.sparsity) {
+    per *= Math.max(0, 1 - input.sparsityFraction);
+    applied.push("activationSparsity");
+  }
+  if (!input.speculative || input.tokens <= 0) {
+    return { cost: input.tokens * per, applied };
+  }
+  applied.push("speculativeDecoding");
+  const block = Math.max(1, input.draftLen);
+  const blocks = Math.ceil(input.tokens / block);
+  const accepted = Math.min(1, Math.max(0, input.draftAccuracy));
+  const draftCost = blocks * block * input.draftPerToken;
+  const verifyCost = blocks * input.verifyPerToken;
+  const rejectCost = (1 - accepted) * input.tokens * per;
+  const acceptCost = accepted * input.tokens * input.verifyPerToken;
+  return { cost: draftCost + verifyCost + rejectCost + acceptCost, applied };
+}
+
+// src/execution/kvcache/paged.ts
+var FNV_OFFSET = 2166136261;
+var FNV_PRIME = 16777619;
+var MIX_SEED = 2538058380;
+var MIX_PRIME = 1540483477;
+function chainHash(parent, tokens) {
+  let a = FNV_OFFSET;
+  let b = MIX_SEED ^ tokens.length;
+  for (let i = 0; i < parent.length; i++) {
+    const c = parent.charCodeAt(i);
+    a = Math.imul(a ^ c, FNV_PRIME);
+    b = Math.imul(b ^ c, MIX_PRIME);
+    b ^= b >>> 13;
+  }
+  for (const token of tokens) {
+    const t = token | 0;
+    for (let shift = 0; shift < 32; shift += 8) {
+      const byte = t >>> shift & 255;
+      a = Math.imul(a ^ byte, FNV_PRIME);
+      b = Math.imul(b ^ byte, MIX_PRIME);
+      b ^= b >>> 15;
+    }
+  }
+  return `${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}.${tokens.length}`;
+}
+function sameTokens(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+function isPrefixOf(prefix, tokens, offset) {
+  if (offset + prefix.length > tokens.length) return false;
+  for (let i = 0; i < prefix.length; i++) if (prefix[i] !== tokens[offset + i]) return false;
+  return true;
+}
+var PagedKvCache = class {
+  constructor(maxBytes, pageTokens, bytesPerToken) {
+    this.maxBytes = maxBytes;
+    this.pageTokens = pageTokens;
+    this.bytesPerToken = bytesPerToken;
+    this.lru = new LruCache(maxBytes);
+  }
+  maxBytes;
+  pageTokens;
+  bytesPerToken;
+  lru;
+  /** Partial (shorter than pageTokens) pages, by parent id. Entries leave with their page. */
+  tails = /* @__PURE__ */ new Map();
+  tailParent = /* @__PURE__ */ new Map();
+  nextSerial = 1;
+  evictions = 0;
+  hits = 0;
+  misses = 0;
+  get pages() {
+    return this.lru.size;
+  }
+  get bytes() {
+    return this.lru.bytes;
+  }
+  lookup(compat, tokens) {
+    const compatKey = encodeCompatibilityKey(compat).key;
+    const pages = [];
+    let parent = chainHash(compatKey, []);
+    let parentSerial = 0;
+    let matched = 0;
+    while (matched < tokens.length) {
+      const slice = tokens.slice(matched, matched + this.pageTokens);
+      const page = this.residentPage(chainHash(parent, slice), compatKey, parent, parentSerial, slice);
+      if (page) {
+        pages.push(page);
+        matched += page.tokens.length;
+        parent = page.id;
+        parentSerial = page.serial;
+        if (page.tokens.length < this.pageTokens) break;
+        continue;
+      }
+      const tail = this.longestTail(parent, parentSerial, compatKey, tokens, matched);
+      if (tail) {
+        pages.push(tail);
+        matched += tail.tokens.length;
+      }
+      break;
+    }
+    if (matched === 0) {
+      this.misses++;
+      return { matched: 0, pages: [], compatKey };
+    }
+    this.hits++;
+    return { matched, pages, compatKey };
+  }
+  /**
+   * Store (or extend) a sequence under a compatibility key. Pages covering
+   * tokens already resident are reused; new pages are inserted and may
+   * trigger LRU eviction of the least-recently-used pages.
+   */
+  put(compat, tokens) {
+    const compatKey = encodeCompatibilityKey(compat).key;
+    let parent = chainHash(compatKey, []);
+    let parentSerial = 0;
+    let evictedThis = 0;
+    for (let i = 0; i < tokens.length; i += this.pageTokens) {
+      const slice = tokens.slice(i, i + this.pageTokens);
+      const id = chainHash(parent, slice);
+      let page = this.residentPage(id, compatKey, parent, parentSerial, slice);
+      if (!page) {
+        page = {
+          id,
+          compatKey,
+          parentId: parent,
+          serial: this.nextSerial++,
+          parentSerial,
+          tokens: slice,
+          bytes: slice.length * this.bytesPerToken
+        };
+        this.forgetTail(id);
+        const evicted = this.lru.set(id, page, page.bytes);
+        this.evictions += evicted.length;
+        evictedThis += evicted.length;
+        this.dropEvicted(evicted);
+        if (!this.lru.has(id)) break;
+        if (slice.length < this.pageTokens) this.rememberTail(parent, id);
+      }
+      parent = id;
+      parentSerial = page.serial;
+    }
+    return { evicted: evictedThis };
+  }
+  clear() {
+    this.lru.clear();
+    this.tails.clear();
+    this.tailParent.clear();
+    this.evictions = 0;
+    this.hits = 0;
+    this.misses = 0;
+  }
+  /** A resident page whose identity is verified, touched as most recently used. */
+  residentPage(id, compatKey, parent, parentSerial, slice) {
+    const page = this.lru.peek(id);
+    if (!page || !this.childOf(page, compatKey, parent, parentSerial) || !sameTokens(page.tokens, slice)) {
+      return void 0;
+    }
+    this.lru.get(id);
+    return page;
+  }
+  childOf(page, compatKey, parent, parentSerial) {
+    return page.compatKey === compatKey && page.parentId === parent && page.parentSerial === parentSerial;
+  }
+  /** Longest resident partial page under `parent` whose tokens continue the query at `offset`. */
+  longestTail(parent, parentSerial, compatKey, tokens, offset) {
+    const ids = this.tails.get(parent);
+    if (!ids) return void 0;
+    let best;
+    for (const id of ids) {
+      const page = this.lru.peek(id);
+      if (!page || !this.childOf(page, compatKey, parent, parentSerial)) continue;
+      if (!isPrefixOf(page.tokens, tokens, offset)) continue;
+      if (!best || page.tokens.length > best.tokens.length) best = page;
+    }
+    if (best) this.lru.get(best.id);
+    return best;
+  }
+  rememberTail(parent, id) {
+    let ids = this.tails.get(parent);
+    if (!ids) {
+      ids = /* @__PURE__ */ new Set();
+      this.tails.set(parent, ids);
+    }
+    ids.add(id);
+    this.tailParent.set(id, parent);
+  }
+  forgetTail(id) {
+    const parent = this.tailParent.get(id);
+    if (parent === void 0) return;
+    this.tailParent.delete(id);
+    const ids = this.tails.get(parent);
+    if (!ids) return;
+    ids.delete(id);
+    if (ids.size === 0) this.tails.delete(parent);
+  }
+  /**
+   * Evicted pages leave every index with them. A descendant of an evicted
+   * page stays resident until the LRU reaches it, but is unreachable: lookup
+   * stops at the first missing page, so it is a miss and recompute.
+   */
+  dropEvicted(ids) {
+    for (const id of ids) this.forgetTail(id);
+  }
+  /** Number of tail-index entries (diagnostics / bound checks). */
+  get indexedTails() {
+    return this.tailParent.size;
+  }
+};
+
+// src/execution/kvcache/quant.ts
+var QUALITY = {
+  fp16: 1,
+  q8: 0.99,
+  q5: 0.97,
+  q4: 0.94
+};
+function nativeQuality(q) {
+  return QUALITY[q];
+}
+function planQuantization(input) {
+  const native = input.native;
+  const target2 = input.preconvertTo ?? "q4";
+  const justified = input.preconvert && bytesPerParam(target2) < bytesPerParam(native) && backendSupports(input.backend, target2);
+  if (!justified) {
+    return {
+      native,
+      runtime: native,
+      converted: false,
+      conversionCost: 0,
+      bytesPerParam: bytesPerParam(native)
+    };
+  }
+  return {
+    native,
+    runtime: target2,
+    converted: true,
+    conversionCost: bytesPerParam(native) - bytesPerParam(target2),
+    bytesPerParam: bytesPerParam(target2)
+  };
+}
+function backendSupports(backend, q) {
+  if (backend === "webllm") return q === "fp16" || q === "q4";
+  if (backend === "wllama") return q !== "fp16";
+  return true;
+}
+function bandwidthBytes(params, plan, tokens, kvDim) {
+  const weightBytes = params * plan.bytesPerParam;
+  const kvBytes = tokens * kvDim * plan.bytesPerParam;
+  return weightBytes + kvBytes;
+}
+var DEFAULT_QUALITY_TOLERANCE = 0.08;
+function defaultQualityScorer(input) {
+  const q = nativeQuality(input.quantization) / nativeQuality(input.baselineQuantization);
+  if (!input.baselineOutput) return q;
+  const a = input.output;
+  const b = input.baselineOutput;
+  const n2 = Math.max(a.length, b.length, 1);
+  let same = 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a.charCodeAt(i) === b.charCodeAt(i)) same++;
+  }
+  const overlap = same / n2;
+  return Math.min(1, q * 0.5 + overlap * 0.5);
+}
+
+// src/execution/kvcache/runtime.ts
+var DEFAULT_COSTS = {
+  cacheHitPerToken: 0.05,
+  computePerToken: 1,
+  conversionPerToken: 0.2,
+  draftPerToken: 0.15,
+  verifyPerToken: 0.25
+};
+var DEFAULT_MAX_SESSIONS = 1024;
+var DEFAULT_CAPS = {
+  speculativeDecoding: false,
+  continuousBatching: false,
+  activationSparsity: false,
+  hasDraftModel: false,
+  sparsityFraction: 0,
+  architecture: "decoder-transformer"
+};
+function partsOf(req) {
+  return {
+    modelId: req.model.id,
+    weightsHash: req.model.weightsHash ?? req.model.id,
+    tokenizerId: req.tokenizerId,
+    positionalConfig: req.positionalConfig,
+    attentionConfig: req.attentionConfig
+  };
+}
+function mockOutput(tokens) {
+  return tokens.map((t) => String.fromCharCode(97 + Math.abs(t) % 26)).join("");
+}
+function createKvCacheRuntime(options = {}) {
+  const pageTokens = options.pageTokens ?? 16;
+  const layers = options.layers ?? 12;
+  const kvDim = options.kvDim ?? 64;
+  const bytesPerToken = layers * kvDim * 2;
+  const maxBytes = options.maxBytes ?? 1 * 1024 * 1024;
+  const cache2 = new PagedKvCache(maxBytes, pageTokens, bytesPerToken);
+  const flags = {
+    prefixCache: options.flags?.prefixCache !== false,
+    preconvertQuant: options.flags?.preconvertQuant === true,
+    speculativeDecoding: options.flags?.speculativeDecoding === true,
+    continuousBatching: options.flags?.continuousBatching === true,
+    activationSparsity: options.flags?.activationSparsity === true
+  };
+  const caps = { ...DEFAULT_CAPS, ...options.capabilities };
+  const costs = { ...DEFAULT_COSTS, ...options.costs };
+  const scorer = options.qualityScorer ?? defaultQualityScorer;
+  const qualityBaseline = options.qualityBaseline ?? "fp16";
+  const qualityTolerance = options.qualityTolerance ?? DEFAULT_QUALITY_TOLERANCE;
+  const draftLen = options.draftLen ?? 4;
+  const draftAccuracy = options.draftAccuracy ?? 0.8;
+  const preconvertTo = options.preconvertTo ?? "q4";
+  const maxSessions = Math.max(1, options.maxSessions ?? DEFAULT_MAX_SESSIONS);
+  const sessions = /* @__PURE__ */ new Map();
+  function noteSession(sessionId) {
+    sessions.delete(sessionId);
+    sessions.set(sessionId, true);
+    for (const oldest of sessions.keys()) {
+      if (sessions.size <= maxSessions) break;
+      sessions.delete(oldest);
+    }
+  }
+  function generateOne(request, batchShare = 1) {
+    const compat = partsOf(request);
+    const encoded = encodeCompatibilityKey(compat);
+    if (request.sessionId) noteSession(request.sessionId);
+    const quantPlan = planQuantization({
+      native: request.model.quantization,
+      backend: "mock",
+      preconvert: flags.preconvertQuant,
+      preconvertTo
+    });
+    const applied = [];
+    let cachedTokens = 0;
+    let servedFromCache = false;
+    let evictedPages = 0;
+    if (flags.prefixCache) {
+      applied.push("prefixCache");
+      const hit = cache2.lookup(compat, request.tokens);
+      if (hit.compatKey === encoded.key && hit.matched > 0) {
+        cachedTokens = hit.matched;
+        servedFromCache = true;
+      }
+    }
+    const computeTokens = Math.max(0, request.tokens.length - cachedTokens) + (request.maxNewTokens ?? 0);
+    const speculative = flags.speculativeDecoding && canSpeculative(caps);
+    const sparsity = flags.activationSparsity && canActivationSparsity(caps);
+    const decode = decodeCost({
+      tokens: computeTokens,
+      computePerToken: costs.computePerToken,
+      speculative,
+      sparsity,
+      draftLen,
+      draftAccuracy,
+      draftPerToken: costs.draftPerToken,
+      verifyPerToken: costs.verifyPerToken,
+      sparsityFraction: caps.sparsityFraction
+    });
+    for (const f of decode.applied) if (!applied.includes(f)) applied.push(f);
+    const hitCost = cachedTokens * costs.cacheHitPerToken;
+    const convertCost = quantPlan.converted ? request.tokens.length * costs.conversionPerToken : 0;
+    if (quantPlan.converted) applied.push("preconvertQuant");
+    const simulatedMs = (hitCost + decode.cost + convertCost) * batchShare;
+    const params = (request.model.paramsB ?? 1.1) * 1e9;
+    const bw = bandwidthBytes(params, quantPlan, request.tokens.length, kvDim);
+    const output = request.output ?? mockOutput(request.tokens);
+    const baselineOutput = request.baselineOutput ?? output;
+    const qualityScore = scorer({
+      output,
+      baselineOutput,
+      quantization: quantPlan.runtime,
+      baselineQuantization: qualityBaseline
+    });
+    const withinTolerance = qualityScore >= 1 - qualityTolerance;
+    if (flags.prefixCache) {
+      const put = cache2.put(compat, request.tokens);
+      evictedPages = put.evicted;
+    }
+    return {
+      output,
+      compatibilityKey: encoded.key,
+      cachedTokens,
+      computeTokens,
+      simulatedMs,
+      bandwidthBytes: bw,
+      qualityScore,
+      withinTolerance,
+      servedFromCache,
+      optimizationsApplied: applied,
+      evictedPages,
+      quantPlan
+    };
+  }
+  return {
+    async generate(request) {
+      return generateOne(request, 1);
+    },
+    async generateBatch(requests) {
+      if (requests.length === 0) return [];
+      const continuous = flags.continuousBatching && canContinuousBatch(caps) && requests.length > 1;
+      if (!continuous) {
+        const out = [];
+        for (const r of requests) out.push(generateOne(r, 1));
+        return out;
+      }
+      const maxTokens = requests.reduce((m, r) => Math.max(m, r.tokens.length + (r.maxNewTokens ?? 0)), 0);
+      const sequential = requests.reduce((s, r) => s + (r.tokens.length + (r.maxNewTokens ?? 0)), 0);
+      const share = sequential === 0 ? 1 : maxTokens / sequential;
+      return requests.map((r) => {
+        const result = generateOne(r, share);
+        if (!result.optimizationsApplied.includes("continuousBatching")) {
+          result.optimizationsApplied.push("continuousBatching");
+        }
+        return result;
+      });
+    },
+    lookup(request) {
+      const compat = partsOf(request);
+      const hit = cache2.lookup(compat, request.tokens);
+      return { matched: hit.matched, key: hit.compatKey };
+    },
+    setEnabled(flag, enabled) {
+      flags[flag] = enabled;
+    },
+    isEnabled(flag) {
+      return isEnabled(flags, flag);
+    },
+    stats() {
+      return {
+        hits: cache2.hits,
+        misses: cache2.misses,
+        pages: cache2.pages,
+        bytes: cache2.bytes,
+        evictions: cache2.evictions,
+        sessions: sessions.size
+      };
+    },
+    clear() {
+      cache2.clear();
+      sessions.clear();
+    }
   };
 }
 
@@ -8141,11 +8766,12 @@ function composeEvermindHooks(...layers) {
 }
 
 // src/onDeviceStore.ts
+import { hasWebGpu } from "@seanhogg/builderforce-memory-engine/device";
 var embedder = null;
 function sharedEmbedder() {
   if (embedder) return embedder;
   const attempt = (async () => {
-    if (!hasWebGPU()) return null;
+    if (!hasWebGpu()) return null;
     const mod = await import("@seanhogg/builderforce-memory");
     const runtime = await mod.SSM.create({ session: { modelSize: "small" } });
     return (text2) => runtime.embed(text2);
@@ -8159,7 +8785,7 @@ function sharedEmbedder() {
 }
 var stores = /* @__PURE__ */ new Map();
 function loadOnDeviceAnswerStore(scope) {
-  if (!hasWebGPU()) return Promise.resolve(null);
+  if (!hasWebGpu()) return Promise.resolve(null);
   const existing = stores.get(scope);
   if (existing) return existing;
   const built = (async () => {
@@ -20191,9 +20817,12 @@ export {
   DEFAULT_MODEL_IDENTITY,
   DEFAULT_MODEL_REMAPPED_TEMPLATE,
   DEFAULT_PERSONA,
+  DEFAULT_PREFIX_STORE_BYTES,
+  DEFAULT_QUALITY_TOLERANCE,
   DEFAULT_ROUTE_THRESHOLD,
   DEFAULT_TOOL_FAILURE_STREAK,
   DEFAULT_TOOL_LIMIT,
+  DEVICE_STRATEGIES,
   DISCOVERY_DIRECTIVE,
   DISPATCH_STRATEGY_DIRECTIVE,
   EMPTY_GATEWAY_MODEL_OPTIONS,
@@ -20341,28 +20970,34 @@ export {
   codeChangeFile,
   codeChangesOf,
   coerceAskUserPayload,
+  compatibilityEquals,
   completeLocal,
   completeLocalFirst,
   completionOnDeviceTasks,
   composeEvermindHooks,
   computeBrainDiagnostics,
   computeRunProgress,
+  configPatchFromDeltas,
   consolidationMarkerContent2 as consolidationMarkerContent,
   consolidationMarkerOf,
   consolidationMetadata2 as consolidationMetadata,
   contextUsageOf,
   contextWindowOf,
   countReconciledMemories2 as countReconciledMemories,
+  createAdaptiveController,
   createBfiWorkerEngine,
   createBrainRestPersistence,
   createBrowserEngineProber,
   createComposerCommandRegistry,
   createComposerDraftStore,
   createComposingActivity,
+  createControllerTuning,
   createDraftBinding,
   createEngineWorker,
   createHandoffFit,
   createHostModelStream,
+  createKvCacheRuntime,
+  createLearner,
   createLinkedToChat,
   createLocalBrainPersistence,
   createLocalChatIdentity,
@@ -20373,11 +21008,13 @@ export {
   createPageEngineClient,
   createPageEngineSet,
   createPayloadBudget,
+  createPrefixStore,
   createRunUsageLedger,
   cutMiddleToFit,
   declinesReview,
   declinesShipping,
   defaultInferenceMode,
+  defaultQualityScorer,
   deferredLocalModelStore,
   deriveChatTitle,
   describeComposerProblem,
@@ -20388,6 +21025,7 @@ export {
   detectAnnouncedButUnmadeToolCall,
   detectUnbackedTicketClaim,
   detectUnbackedWriteClaim,
+  deviceStrategyOf,
   directedAgentRecipients,
   dirtyPathsOf,
   displayModelName,
@@ -20395,6 +21033,9 @@ export {
   drainRunSteering2 as drainRunSteering,
   editorContextDirective,
   effortProfile,
+  emptyStat,
+  encodeCompatibilityKey,
+  exactPrefixLength,
   executeHandOff,
   extractXmlToolCalls,
   failureReason,
@@ -20404,6 +21045,7 @@ export {
   filterModelItems,
   filterTicketCandidates,
   findTools,
+  fingerprintWorkload,
   forgetResolvedModels,
   formatAssistantTranscriptHeading,
   formatBrainDiagnostics,
@@ -20435,7 +21077,6 @@ export {
   handleRouterCall,
   hasEditIntent,
   hasPromptApi,
-  hasWebGPU,
   ideSystemPromptBase,
   inferenceModeForModelPick,
   injectedTurnIdsOf,
@@ -20521,6 +21162,8 @@ export {
   nextFallbackModel,
   normalizeChatMode,
   noteRunStep,
+  observationFromExecution,
+  observeStat,
   observedTask,
   onBaseBranch,
   onDeviceJudgement,
@@ -20536,6 +21179,7 @@ export {
   parseAskUser,
   parseByoUnresolved,
   parseChatActivity,
+  parseCompatibilityKey,
   parseComposerInput,
   parseDirectedRecipients,
   parseGitShortStatus,
@@ -20557,7 +21201,9 @@ export {
   personalitySetpoints,
   placeholderAdvisory,
   placeholdersWritten,
+  planExecution,
   planMessage,
+  planQuantization,
   pmoFocusDomId,
   pmoFocusValue,
   poolAgentsFrom,
@@ -20565,6 +21211,7 @@ export {
   premiumCostLabel,
   prepareImageDataUrl,
   previewReviewDirective,
+  probeHardware,
   probePageEngines,
   productForPlan,
   productModelName,
@@ -20674,6 +21321,7 @@ export {
   turnAffectBlock,
   turnInterruption,
   turnOptimizationDirective,
+  ucb1,
   unquotedText,
   unreviewedChangeNudge,
   usageRowsSince,
@@ -20699,12 +21347,15 @@ export {
   useToolConfirmationGate,
   utf8ByteLength,
   utilityUsageObserver,
+  variance,
   webStorageLocalSuccessStore,
   withAdvisory,
   withClientResult,
   withDirectedMetadata,
   withInjectedMeta,
   withObservedModel,
+  withPrefixCache,
+  withPrefixCaches,
   withProvenanceMetadata,
   withRating,
   withReadyPageModels,

@@ -1,4 +1,4 @@
-import { clientPinOf } from "@builderforce/local-inference";
+import { clientPinOf } from "@seanhogg/builderforce-local-inference";
 
 /**
  * The account fields of an `init` frame, decided from local state (no network):

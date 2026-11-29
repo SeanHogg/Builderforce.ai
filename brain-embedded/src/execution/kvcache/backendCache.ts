@@ -12,7 +12,7 @@
  * through `report`, not swallowed.
  */
 
-import type { LocalRuntimeId } from '@builderforce/local-inference';
+import type { LocalRuntimeId } from '@seanhogg/builderforce-local-inference';
 import type { ChatCompletionChunk, ChatCompletionsRequest, PageEngine } from '../../pageEngines/types';
 import { encodeCompatibilityKey } from './compatibility';
 import type { PrefixStore } from './prefixStore';

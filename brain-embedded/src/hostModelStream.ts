@@ -75,7 +75,7 @@ import {
   type LocalFirstAccounts,
   type LocalFirstAttemptRecord,
   type LocalRuntimeProbe,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import type { InferenceMode } from '@builderforce/local-first';
 import { NO_LOCAL_MODEL, NO_SPECIFIC_MODEL, NOT_SIGNED_IN } from './chatError';
 import { pickThenAuto, type ModelFallbackEvent } from './hostPickFallback';

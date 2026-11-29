@@ -19,7 +19,7 @@ import {
   type LocalCatalogModel,
   type LocalDeviceSupport,
   type LocalModelFit,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import { createAdaptiveController, type ControllerModel } from '../execution/adaptive/controller';
 import { createControllerTuning } from '../execution/adaptive/tuning';
 import type { ControllerConfig } from '../execution/adaptive/types';

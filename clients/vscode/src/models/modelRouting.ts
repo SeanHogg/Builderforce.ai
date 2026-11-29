@@ -8,7 +8,7 @@
  *   2. WHICH transport that implies — the gateway, a runtime on this machine (a local
  *      pin), or LOCAL FIRST: with local inference enabled and nothing pinned, each call
  *      tries a capable on-device model and falls over to the gateway
- *      (`@builderforce/local-inference`).
+ *      (`@seanhogg/builderforce-local-inference`).
  *
  * Answering (2) at each call site is what let them drift: the chat participant honoured a
  * picked model while the codebase scanner read `builderforce.defaultModel` straight from
@@ -55,7 +55,7 @@ import {
   type LocalFirstAttemptRecord,
   type LocalModel,
   type LocalRuntimeProbe,
-} from "@builderforce/local-inference";
+} from "@seanhogg/builderforce-local-inference";
 import {
   complete,
   getApiKey,

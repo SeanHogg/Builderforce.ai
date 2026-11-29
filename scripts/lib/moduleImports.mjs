@@ -302,7 +302,7 @@ const PARENT_SPECIFIER = /['"`](\.\.\/[^'"`\n]+)['"`]/g;
  * OUTSIDE its source dirs it compiles because something inside reaches them by
  * RELATIVE import, followed transitively. `clients/vscode/webview` includes only
  * `src`, and imports `../../src/pageEngineBridgeProtocol.ts`, which imports
- * `@builderforce/local-inference` — tsc compiles that file into the webview program
+ * `@seanhogg/builderforce-local-inference` — tsc compiles that file into the webview program
  * and needs the package's `paths` entry, but a guard that scanned only the included
  * dirs never saw the import, and the missing entry shipped. A project owns the
  * imports of every file it compiles, however the file got into the program.

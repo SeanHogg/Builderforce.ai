@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatLocalModelRef, localCatalogModel, localModelFit, type LocalDeviceSupport } from '@builderforce/local-inference';
+import { formatLocalModelRef, localCatalogModel, localModelFit, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 import { restrictBackends } from './bfiSupport';
 import { createBfiBackendAdvisor } from './bfiBackendAdvisor';
 import type { ChatCompletionChunk, ChatCompletionsRequest } from './types';

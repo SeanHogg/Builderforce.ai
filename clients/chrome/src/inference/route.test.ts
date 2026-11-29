@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { LocalRuntimeProbe, LocalRuntimeProber } from '@builderforce/local-inference';
+import type { LocalRuntimeProbe, LocalRuntimeProber } from '@seanhogg/builderforce-local-inference';
 import { loopbackEndpoints, resolveLoopbackProbes, SYNAPSE_DEFAULT_URL } from './localRuntimes';
 import { createRovrStream } from './route';
 

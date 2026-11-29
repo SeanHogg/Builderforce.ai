@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BROWSER_ENGINE_BASE_URL, type LocalRuntimeProbe } from '@builderforce/local-inference';
+import { BROWSER_ENGINE_BASE_URL, type LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import type { BrainStreamFn } from './brainRunStore';
 import { createBrowserEngineProber, promptApiEngine, toPromptApiTurn } from './browserEngine';
 import { builtInModelIdentity } from './builtInAi/identity';

@@ -23,7 +23,7 @@
  * frames, and turns a trap however it surfaces (an engine's `onTrap`, an uncaught error,
  * an unhandled rejection) into the FATAL frame. Pure — no DOM, no Node.
  */
-import type { LocalRuntimeProbe } from '@builderforce/local-inference';
+import type { LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import type { PageEngine } from '../types';
 import type { PageEnginePort } from './client';
 import { isPageEngineRequest, type PageEngineRequest } from './protocol';

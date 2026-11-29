@@ -1,7 +1,8 @@
 /**
- * Model-footprint arithmetic the execution layer shares: the KV quantization planner
- * (`kvcache/quant.ts`) and the adaptive controller (`adaptive/controller.ts`) both reason
- * over bytes per parameter, so it is spelled once here.
+ * Model-footprint arithmetic, spelled ONCE (beside `fit.ts`, which sizes the same weights
+ * against a device): bytes per parameter by quantization bucket and the estimated weight
+ * footprint. Consumers — brain-embedded's KV quantization planner and adaptive controller,
+ * the webcontainers residency estimates — import it from here.
  */
 
 /** Bytes per parameter by quantization bucket. */

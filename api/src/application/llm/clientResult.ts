@@ -12,7 +12,7 @@
  * Only ever used for summaries, rewrites and judgements of the user's OWN content.
  * Grading and authorization routes must not call this (PRD 42 principle 6, done-check 8).
  */
-import { normalizeLocalRuntimeId } from '@builderforce/local-inference';
+import { normalizeLocalRuntimeId } from '@seanhogg/builderforce-local-inference';
 
 /**
  * The engines a client result may name — what can actually run on a device. `synapse` is the retired id of

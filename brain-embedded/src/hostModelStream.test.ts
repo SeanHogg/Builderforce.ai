@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ByoOrderQuery, LocalRuntimeProbe } from '@builderforce/local-inference';
+import type { ByoOrderQuery, LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import type { BrainStreamFn } from './brainRunStore';
 import { BrainRequestError } from './chatError';
 import { createHostModelStream } from './hostModelStream';

@@ -14,7 +14,7 @@
 
 import type { RunPipelineSettings, RunStageModels } from "@seanhogg/builderforce-brain-embedded";
 import type { ShipPolicy } from "@builderforce/run-guards";
-import { isLocalModelRef } from "@builderforce/local-inference";
+import { isLocalModelRef } from "@seanhogg/builderforce-local-inference";
 
 /** The stages a run's models are chosen for. */
 export interface StageModels {

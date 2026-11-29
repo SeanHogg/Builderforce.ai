@@ -15,7 +15,7 @@ import { isAbortError, nullOnFailure, type AdapterId, type BuiltInAdapter } from
 import { translatorAdapter } from '../builtInAi/translatorApi';
 import { writerAdapter } from '../builtInAi/writerApi';
 import { completeLocalFirst, type LocalFetch } from '../localFirstTransport';
-import { isServableLocalModel, type LocalRuntimeProbe } from '@builderforce/local-inference';
+import { isServableLocalModel, type LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import { builtInModelIdentity } from '../builtInAi/identity';
 import { chunkedSummary, summaryReserveTokens } from './chunkedSummary';
 import { completionOnDeviceTasks, type OnDeviceCompletion } from './completionOnDeviceTasks';

@@ -1,0 +1,75 @@
+import { describe, expect, it, vi } from 'vitest';
+import { bfiChunks, type BfiCrashes } from './bfiChunks';
+import type { BfiEngineInstance } from './bfiEngine';
+
+/** A fake engine whose `chat` lets the test drive chunks and settle the call. */
+function fakeEngine() {
+  const seen: { signal?: AbortSignal; push?: (json: string) => void } = {};
+  let settle!: { resolve: (final: string) => void; reject: (e: unknown) => void };
+  const engine = {
+    chat: (_req: string, onChunk: (json: string) => void, signal?: AbortSignal) => {
+      seen.push = onChunk;
+      if (signal) seen.signal = signal;
+      return new Promise<string>((resolve, reject) => (settle = { resolve, reject }));
+    },
+  } as unknown as BfiEngineInstance;
+  return { engine, seen, settle: () => settle };
+}
+
+describe('bfiChunks', () => {
+  it('yields each chunk, then the closing chunk carrying the finish reason', async () => {
+    const { engine, seen, settle } = fakeEngine();
+    const crashes: BfiCrashes = new Set();
+    const out: unknown[] = [];
+    const run = (async () => {
+      for await (const c of bfiChunks(engine, '{}', undefined, (e) => e, crashes)) out.push(c);
+    })();
+    seen.push!(JSON.stringify({ choices: [{ index: 0, delta: { content: 'hi' } }] }));
+    settle().resolve(JSON.stringify({ model: 'm', choices: [{ finish_reason: 'stop' }], usage: { total_tokens: 3 } }));
+    await run;
+    expect(out).toHaveLength(2);
+    expect(out[1]).toMatchObject({ choices: [{ finish_reason: 'stop' }], usage: { total_tokens: 3 } });
+    expect(crashes.size).toBe(0);
+  });
+
+  it('regression: a consumer that stops early aborts the engine and clears its crash trap', async () => {
+    const { engine, seen } = fakeEngine();
+    const crashes: BfiCrashes = new Set();
+    const it = bfiChunks(engine, '{}', undefined, (e) => e, crashes);
+    const first = it.next();
+    seen.push!(JSON.stringify({ choices: [] }));
+    await first;
+    await it.return(undefined);
+    expect(seen.signal?.aborted).toBe(true);
+    expect(crashes.size).toBe(0);
+  });
+
+  it('regression: a wasm trap announced through `crashes` ends the stream with that error', async () => {
+    const { engine } = fakeEngine();
+    const crashes: BfiCrashes = new Set();
+    const run = (async () => {
+      for await (const _ of bfiChunks(engine, '{}', undefined, (e) => e, crashes)) void _;
+    })();
+    for (const onCrash of crashes) onCrash(new Error('trap'));
+    await expect(run).rejects.toThrow('trap');
+    expect(crashes.size).toBe(0);
+  });
+
+  it('regression: an engine failure is mapped, and an aborted request reports the abort reason', async () => {
+    const mapped = fakeEngine();
+    const run = (async () => {
+      for await (const _ of bfiChunks(mapped.engine, '{}', undefined, () => new Error('mapped'), new Set())) void _;
+    })();
+    mapped.settle().reject(new Error('raw'));
+    await expect(run).rejects.toThrow('mapped');
+
+    const ctrl = new AbortController();
+    const aborted = fakeEngine();
+    const run2 = (async () => {
+      for await (const _ of bfiChunks(aborted.engine, '{}', ctrl.signal, vi.fn(), new Set())) void _;
+    })();
+    ctrl.abort();
+    aborted.settle().reject(new Error('cancelled inside engine'));
+    await expect(run2).rejects.toBeDefined();
+  });
+});

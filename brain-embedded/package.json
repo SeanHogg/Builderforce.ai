@@ -97,7 +97,7 @@
     "@builderforce/difficulty-router": "link:../packages/difficulty-router",
     "@builderforce/learned-routing": "link:../packages/learned-routing",
     "@builderforce/local-first": "link:../packages/local-first",
-    "@builderforce/local-inference": "link:../packages/local-inference",
+    "@seanhogg/builderforce-local-inference": "link:../packages/local-inference",
     "@builderforce/model-catalog": "link:../packages/model-catalog",
     "@builderforce/pipeline-route": "link:../packages/pipeline-route",
     "@builderforce/run-guards": "link:../packages/run-guards",

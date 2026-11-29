@@ -157,7 +157,7 @@ for (const project of findTsconfigProjects(repoRoot)) {
   // Plus every file OUTSIDE those dirs the project reaches by relative import: tsc
   // compiles it into this program, so its package imports are this project's to
   // resolve. (`clients/vscode/webview` → `../src/pageEngineBridgeProtocol.ts` →
-  // `@builderforce/local-inference` slipped through when only `include` was scanned.)
+  // `@seanhogg/builderforce-local-inference` slipped through when only `include` was scanned.)
   const reached = await scanner.reachOutside(project.sources, GOVERNED);
   const sites = await scanner.scan([...project.sources, ...reached], GOVERNED);
   const imported = sites.map((site) => site.specifier).filter((specifier) => graph.bySpecifier.has(specifier));

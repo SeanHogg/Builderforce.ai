@@ -20,7 +20,7 @@ import {
   BROWSER_ENGINE_BASE_URL,
   formatLocalModelRef,
   type LocalRuntimeProbe,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import {
   PageEngineError,
   errorMessage,

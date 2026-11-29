@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { LocalDeviceSupport } from "@builderforce/local-inference";
+import type { LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
 import { AUTO_PROVISION_MAX_BYTES, chooseAutoModel, createModelProvisioner, hostModelProvisioner, type ProvisionEvent } from "./provision";
 
 /**

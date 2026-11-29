@@ -161,7 +161,7 @@
       // `WorkspaceApp.tsx` reaches the page engines (`src/engines/pageEngines.ts`), and through
       // them the page-engine bridge protocol, which names catalog types.
       "@builderforce/json-schema": ["../../../packages/json-schema/src/index.ts"],
-      "@builderforce/local-inference": ["../../../packages/local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference": ["../../../packages/local-inference/src/index.ts"],
       // The three Next couplings, resolved to the shims the bundler also uses —
       // so types and runtime agree on what `useTranslations` / `useRouter` are.
       "next-intl": ["./src/shims/next-intl.ts"],

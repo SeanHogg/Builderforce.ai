@@ -2,6 +2,9 @@
 function reportPageEngineFailure(runtime, stage, error) {
   console.warn(`BuilderForce page engine: ${runtime} ${stage} failed (${errorMessage(error)})`);
 }
+function reportPageEngineDecision(runtime, stage, reasoning) {
+  console.info(`BuilderForce page engine: ${runtime} ${stage}: ${reasoning.join("; ")}`);
+}
 
 // src/pageEngines/types.ts
 var PageEngineError = class extends Error {
@@ -41,10 +44,11 @@ var PAGE_ENGINE_PROBE_TTL_MS = 3e4;
 
 export {
   reportPageEngineFailure,
+  reportPageEngineDecision,
   PageEngineError,
   abortReason,
   errorMessage,
   hasTools,
   memoizedProbe
 };
-//# sourceMappingURL=chunk-SLI7C3HD.mjs.map
+//# sourceMappingURL=chunk-L7TJRRFK.mjs.map

@@ -34,7 +34,7 @@
  * `kimi-k3` are one model); else the account runs its best-listed model among its entries,
  * and with none of those its credential's first.
  */
-import { localRuntime, type ByoOrderQuery, type LocalRuntimeId } from '@builderforce/local-inference';
+import { localRuntime, type ByoOrderQuery, type LocalRuntimeId } from '@seanhogg/builderforce-local-inference';
 import { ladderModelId } from '@builderforce/model-catalog';
 import { errorDetail, field, stringField, type GatewayRequest } from './port.js';
 

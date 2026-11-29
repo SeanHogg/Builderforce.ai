@@ -17,7 +17,7 @@
  * Host-neutral: the fetch is injected, and the outcome carries the provider's real HTTP
  * status and message — the host words it (a toast, a composer row) in its own language.
  */
-import { fetchLocal, localChatCompletionsUrl, localModelsUrl, type LocalEndpoint } from '@builderforce/local-inference';
+import { fetchLocal, localChatCompletionsUrl, localModelsUrl, type LocalEndpoint } from '@seanhogg/builderforce-local-inference';
 import { errorDetail } from './port.js';
 
 /** The account as its client calls it. */

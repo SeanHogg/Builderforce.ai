@@ -47,7 +47,7 @@ export { providerFailureTrace, transportRetryTrace } from './runPolicyTraces';
 export { describeNetworkError, isConnectFailure, retryOnConnectFailure, CONNECT_RETRY_DELAYS_MS } from './networkErrorDetail';
 export type { ConnectRetryOptions } from './networkErrorDetail';
 // Local first, failover to the cloud: the shared streamer bound to a runtime on the
-// user's machine (`@builderforce/local-inference`), for every client that runs the loop
+// user's machine (`@seanhogg/builderforce-local-inference`), for every client that runs the loop
 // there (the VS Code extension host, the Chrome extension).
 export {
   completeLocal,

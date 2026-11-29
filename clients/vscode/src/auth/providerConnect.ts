@@ -25,7 +25,7 @@ import {
   startProviderConnect,
   type LocalCredentialOutcome,
 } from "@builderforce/provider-connect";
-import { LOCAL_RUNTIMES } from "@builderforce/local-inference";
+import { LOCAL_RUNTIMES } from "@seanhogg/builderforce-local-inference";
 import { gatewayRequest } from "../gateway/gatewayRequest";
 import { sleep } from "../shared/sleep";
 import { connectedAccounts } from "./localProviderCredentials";

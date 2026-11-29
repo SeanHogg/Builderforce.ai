@@ -4,7 +4,7 @@
  *
  * Every client that runs the Brain loop on the user's machine (the VS Code extension
  * host, the Chrome extension's service worker) drives the same `streamChatCompletion`,
- * so the binding of `@builderforce/local-inference` to it lives here, once: the URL
+ * so the binding of `@seanhogg/builderforce-local-inference` to it lives here, once: the URL
  * rewrite, the endpoint's own token, commit-on-first-delta, and the fail-fast that keeps
  * a dead localhost runtime from riding the gateway's connect-retry. Host-neutral: `fetch`
  * and the probed runtimes are injected; nothing here touches Node, `vscode` or `chrome`.
@@ -32,7 +32,7 @@ import {
   type LocalFirstRunResult,
   type LocalFirstWorkload,
   type LocalRuntimeProbe,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import { isVolatileTail } from '@seanhogg/builderforce-memory/handoff';
 import { estimateTokensFromChars, profileWorkload } from '@builderforce/workload';
 import type { ChatCompletionMessage, StreamChatOptions, StreamChatResult } from './streamChatCompletion';

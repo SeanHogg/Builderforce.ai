@@ -17,7 +17,7 @@ import {
   parseLocalModelRef,
   type LocalEndpoint,
   type LocalRuntimeId,
-} from '@builderforce/local-inference';
+} from '@seanhogg/builderforce-local-inference';
 import { builtInModelIdentity, type BuiltInModelIdentity } from '../builtInAi/identity';
 
 export interface PageRuntimePin {

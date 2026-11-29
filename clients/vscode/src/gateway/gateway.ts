@@ -11,7 +11,7 @@ import {
   normalizeLocalBaseUrl,
   parseBfiDiscovery,
   type LocalEndpoint,
-} from "@builderforce/local-inference";
+} from "@seanhogg/builderforce-local-inference";
 import type { ChatContentPart } from "../chat/chatContent";
 import { type LocalModelsConfig } from "../models/localModels";
 import { isKimiCodeInstall, kimiModelOf, loadKimiCodeInstall, type KimiCodeInstallResult, type KimiCodeModel } from "../auth/kimiCodeInstall";

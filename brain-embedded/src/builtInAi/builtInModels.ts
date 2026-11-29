@@ -9,7 +9,7 @@
  * `source.kind: 'browser'`. A browser without the model has no row at all.
  */
 
-import type { LocalCatalogModel, LocalModel } from '@builderforce/local-inference';
+import type { LocalCatalogModel, LocalModel } from '@seanhogg/builderforce-local-inference';
 import type { PageEngine } from '../pageEngines/types';
 import { downloadBuiltInModel } from './download';
 

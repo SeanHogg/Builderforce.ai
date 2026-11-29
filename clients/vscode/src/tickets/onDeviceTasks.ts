@@ -6,7 +6,7 @@
  */
 
 import { completionOnDeviceTasks, type OnDeviceObserver } from "@seanhogg/builderforce-brain-embedded";
-import { isServableLocalModel } from "@builderforce/local-inference";
+import { isServableLocalModel } from "@seanhogg/builderforce-local-inference";
 import { getLocalModelsConfig, type ChatMessage } from "../gateway/gateway";
 import { probeOnDeviceRuntimes } from "../models/localModels";
 

@@ -11,13 +11,13 @@
  * its provenance, the caller supplies how to send.
  */
 
-import { normalizeLocalRuntimeId } from '@builderforce/local-inference';
+import { isServerStampedRuntimeId, normalizeLocalRuntimeId, type ServerStampedRuntimeId } from '@seanhogg/builderforce-local-inference';
 import { builtInModelIdentity } from '../builtInAi/identity';
 import { reportOnDeviceFailure } from './onDeviceFailure';
 import type { OnDeviceObserver, OnDeviceTasks, ServedBy } from './onDeviceTasks';
 
-/** `synapse` is the retired id of `bfi-serve`: still accepted, never stamped (INF-G019 drops it). */
-export type ClientResultEngine = 'browser' | 'bfi' | 'webllm' | 'bfi-serve' | 'synapse';
+/** The engines the server whitelists as a client result's stamp — the registry's `serverStamped` rows (owner: local-inference). The retired `synapse` is read at the boundary and written as `bfi-serve`. */
+export type ClientResultEngine = ServerStampedRuntimeId;
 
 /** Who produced a client result — the server whitelists the engine and stores both. */
 export interface ClientResultProvenance {
@@ -56,14 +56,12 @@ const TRACE = Symbol('clientResultTrace');
 interface Trace { by: ServedBy; observe: OnDeviceObserver | undefined }
 type Traced = ClientResultPayload & { [TRACE]?: Trace };
 
-/** The ClientResultEngine a serving engine is stamped as; `ollama` / `freetoken` are not on the server's whitelist, so the host's own stamp stands. */
-const STAMPABLE: ReadonlySet<string> = new Set<ClientResultEngine>(['browser', 'bfi', 'webllm', 'bfi-serve']);
-
 function stamped(host: Pick<ClientFirstHost, 'provenance' | 'observe'>, served: ServedBy | undefined, payload: Omit<ClientResultPayload, 'provenance'>): ClientResultPayload {
-  // The retired `synapse` spelling is written as `bfi-serve`.
+  // The wire boundary: a served engine may still be the retired `synapse` spelling, written as `bfi-serve`.
+  // `ollama` / `freetoken` are not on the server's whitelist, so the host's own stamp stands.
   const engine = served ? (normalizeLocalRuntimeId(served.engine) ?? served.engine) : undefined;
-  const provenance: ClientResultProvenance = served && engine && STAMPABLE.has(engine)
-    ? { engine: engine as ClientResultEngine, model: served.model }
+  const provenance: ClientResultProvenance = served && isServerStampedRuntimeId(engine)
+    ? { engine, model: served.model }
     : host.provenance();
   const result: Traced = { ...payload, provenance };
   if (served) Object.defineProperty(result, TRACE, { value: { by: served, observe: host.observe } satisfies Trace, enumerable: false });

@@ -48,9 +48,6 @@ importers:
       '@builderforce/local-first':
         specifier: link:../packages/local-first
         version: link:../packages/local-first
-      '@builderforce/local-inference':
-        specifier: link:../packages/local-inference
-        version: link:../packages/local-inference
       '@builderforce/model-catalog':
         specifier: link:../packages/model-catalog
         version: link:../packages/model-catalog
@@ -78,6 +75,9 @@ importers:
       '@seanhogg/bfi-web':
         specifier: link:../packages/bfi-web
         version: link:../packages/bfi-web
+      '@seanhogg/builderforce-local-inference':
+        specifier: link:../packages/local-inference
+        version: link:../packages/local-inference
       '@testing-library/dom':
         specifier: ^10.4.1
         version: 10.4.2

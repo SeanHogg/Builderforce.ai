@@ -20,7 +20,7 @@
  * Pure — the host applies it through its own mode setter.
  */
 import type { InferenceMode } from '@builderforce/local-first';
-import { runsOnDevice } from '@builderforce/local-inference';
+import { runsOnDevice } from '@seanhogg/builderforce-local-inference';
 import type { ChatModelSelection } from './modelChoice';
 
 export function inferenceModeForModelPick(

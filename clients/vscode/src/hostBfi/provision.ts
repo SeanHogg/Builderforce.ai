@@ -22,7 +22,7 @@ import {
   localModelFit,
   type LocalCatalogModel,
   type LocalDeviceSupport,
-} from "@builderforce/local-inference";
+} from "@seanhogg/builderforce-local-inference";
 import type { FileModelStore } from "./modelFiles";
 import { messageOf } from "../shared/messageOf";
 

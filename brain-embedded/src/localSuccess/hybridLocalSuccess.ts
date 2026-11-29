@@ -19,7 +19,7 @@
  * transport label (`verifiedLocalLabel.ts`).
  */
 
-import { runsOnDevice, type LocalFirstAttempt, type LocalFirstAttemptRecord, type LocalRuntimeProbe } from '@builderforce/local-inference';
+import { runsOnDevice, type LocalFirstAttempt, type LocalFirstAttemptRecord, type LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
 import type { LocalSuccessOutcome, TurnResult } from '@seanhogg/builderforce-memory-engine';
 import { BrainRequestError } from '../chatError';
 import type { StreamChatOptions } from '../streamChatCompletion';

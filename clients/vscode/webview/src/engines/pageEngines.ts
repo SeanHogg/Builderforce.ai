@@ -27,7 +27,7 @@ import {
   type PageEngineRequest,
   type PageEngineSet,
 } from '@seanhogg/builderforce-brain-embedded';
-import type { LocalDeviceSupport } from '@builderforce/local-inference';
+import type { LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
 // Vite emits the binary into `media/webview/` (kept by `dropWasmAssets`, which drops only
 // the ONNX runtime's) and this is its URL relative to the bundle — a webview resource
 // URI at runtime, covered by the shell's `connect-src https:` and `'wasm-unsafe-eval'`.

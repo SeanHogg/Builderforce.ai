@@ -60,7 +60,8 @@ export default defineConfig(libraryConfig({
   // is wired by `link:`, so nothing a consumer installs can resolve it. Six
   // exports arrived typeless in the published package and `skipLibCheck` kept it
   // quiet. Anything under `@builderforce/` is source-only by construction, so the
-  // pattern covers the next one too.
+  // pattern covers the next one too. `@seanhogg/builderforce-local-inference` is linked the
+  // same way and bundled into the JS, so its declarations are inlined too.
   //
   // `rootDir` is widened for the declaration program only: resolving the packages
   // pulls their `src` into it, and the package's own `rootDir: "src"` rejects that
@@ -69,7 +70,7 @@ export default defineConfig(libraryConfig({
   // `tsc --noEmit` keeps the narrow one. It is the repo root because the `paths`
   // below point at `packages/*/src`, outside this package.
   dts: {
-    resolve: [/^@builderforce\//, /^@seanhogg\/builderforce-mcp$/, /^@seanhogg\/bfi-web$/, /^@seanhogg\/builderforce-memory/, /^@seanhogg\/builderforce-memory-engine/],
+    resolve: [/^@builderforce\//, /^@seanhogg\/builderforce-local-inference$/, /^@seanhogg\/builderforce-mcp$/, /^@seanhogg\/bfi-web$/, /^@seanhogg\/builderforce-memory/, /^@seanhogg\/builderforce-memory-engine/],
     compilerOptions: {
       rootDir: '..',
       paths: {
