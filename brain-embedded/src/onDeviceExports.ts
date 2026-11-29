@@ -87,7 +87,7 @@ export type { LocalModelRow, LocalModelState, LocalModelStore } from './pageEngi
 export { LOCAL_PICKER_GROUPS, localPickerView } from '@builderforce/local-inference';
 export type { LocalPickerGroup, LocalPickerView } from '@builderforce/local-inference';
 export { createPageEngineSet } from './pageEngines/pageEngineSet';
-export { hasWebGPU } from './pageEngines/webgpu';
+export * from './execution';
 export { pageRuntimePin } from './pageEngines/pageRuntimePin';
 export type { PageRuntimePin } from './pageEngines/pageRuntimePin';
 export type { PageEngineSet, PageEngineSetOptions } from './pageEngines/pageEngineSet';

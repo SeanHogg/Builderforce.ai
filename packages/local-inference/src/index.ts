@@ -1,5 +1,7 @@
 /**
- * `@builderforce/local-inference` — LOCAL FIRST (CPU/GPU), failover to cloud inference.
+ * `@seanhogg/builderforce-local-inference` — LOCAL FIRST (CPU/GPU), failover to cloud inference.
+ * (Consumers inside this repo still import it by the workspace alias `@builderforce/local-inference`
+ * until phase 2 repoints them.)
  *
  * Shared by every client that runs the agent loop on the user's machine (the VS Code
  * extension today, the Chrome extension next), so "which runtimes exist, what do they
@@ -17,6 +19,11 @@
  *  - the PLAN (capable local model first, then the cloud) and the FAILOVER rule that
  *    runs it without ever splicing two answers together.
  *
+ *  - the ONE model-weight STORE port (IndexedDB, Cache Storage and memory adapters), the
+ *    catalog-keyed `HfModelStore` view, the download pipeline and the picker's
+ *    `LocalModelStore` facade;
+ *  - `createPushStream`, the one callback-to-async-iterable queue.
+ *
  * Pure and host-neutral: `fetch` is injected, nothing touches Node, `vscode` or
  * `chrome`. The binding to the shared streamer is brain-embedded's
  * `localFirstTransport` (`createLocalFirstStream`, `completeLocalFirst`); settings and
@@ -32,7 +39,11 @@ export {
   LOCAL_RUNTIMES,
   LOCAL_RUNTIME_IDS,
   LEGACY_RUNTIME_IDS,
+  ON_DEVICE_RUNTIME_IDS,
+  SERVER_STAMPED_RUNTIME_IDS,
   isLocalRuntimeId,
+  isOnDeviceRuntimeId,
+  isServerStampedRuntimeId,
   normalizeLocalRuntimeId,
   localRuntime,
   type LocalEndpoint,
@@ -41,7 +52,50 @@ export {
   type LocalRuntimeId,
   type LocalRuntimeReach,
   type LocalToolSupport,
+  type OnDeviceRuntimeId,
+  type PageRuntimeId,
+  type ServerStampedRuntimeId,
 } from './runtimes.js';
+export { createPushStream, type PushStream } from './pushStream.js';
+export {
+  LOCAL_MODEL_CACHE,
+  createCacheStorageModelStore,
+  createHfModelStore,
+  createIdbModelStore,
+  createLocalModelStore,
+  createMemoryModelStore,
+  deferredLocalModelStore,
+  done as idbDone,
+  downloadModel,
+  hfResolveUrl,
+  lazyIdbStore,
+  openIdbStore,
+  request as idbRequest,
+  type BuiltInModelEntry,
+  type BuiltInModelsPort,
+  type CacheStorageModelStoreOptions,
+  type EngineModelCache,
+  type HfFetch,
+  type HfModelStore,
+  type HfModelStoreOptions,
+  type IdbModelStoreOptions,
+  type IdbStore,
+  type IdbStoreConfig,
+  type LocalModelRow,
+  type LocalModelState,
+  type LocalModelStore,
+  type LocalModelStoreOptions,
+  type ModelDownloadOptions,
+  type ModelDownloadSource,
+  type ModelFetch,
+  type ModelStore,
+  type ModelStoreEntry,
+  type ModelStoreFailureSink,
+  type ModelStoreInput,
+  type ModelStoreStage,
+  type ModelStoreStream,
+  type ModelStoreValueFormat,
+} from './modelStore/index.js';
 export { LOCAL_MODEL_PREFIX, canonicalLocalModelRef, clientPinOf, formatLocalModelRef, isLocalModelRef, parseLocalModelRef, runsOnDevice, GATEWAY_ATTEMPT_TARGET, hostedCatalogId, hostedDirectRef, pricedId, servedIdentity, servedOnDevice, servedRef, type ServedIdentity, type ServedResult } from './ref.js';
 export {
   GATEWAY_COMPLETIONS_PATH,
@@ -100,7 +154,9 @@ export {
   VRAM_PER_MAX_BUFFER,
   assumedDeviceMemoryBytes,
   cpuMemoryCeiling,
+  deviceMemoryFit,
   localModelFit,
+  type DeviceMemoryFit,
   type LocalBackend,
   type DeviceNavigatorLike,
   type LocalCpuSupport,

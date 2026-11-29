@@ -15,8 +15,20 @@ import type { LocalRuntimeId } from '@builderforce/local-inference';
 import { errorMessage } from './types';
 
 /** The step that failed. */
-export type PageEngineFailureStage = 'probe' | 'cache_lookup' | 'support' | 'measure' | 'unload' | 'persist' | 'chunk' | 'load' | 'trap' | 'cancel';
+export type PageEngineFailureStage = 'probe' | 'cache_lookup' | 'support' | 'measure' | 'unload' | 'persist' | 'chunk' | 'load' | 'trap' | 'cancel' | 'tuning' | 'prefix_cache';
 
 export function reportPageEngineFailure(runtime: LocalRuntimeId, stage: PageEngineFailureStage, error: unknown): void {
   console.warn(`BuilderForce page engine: ${runtime} ${stage} failed (${errorMessage(error)})`);
+}
+
+/** The step whose DECISION is logged (not a failure). */
+export type PageEngineDecisionStage = 'backend' | 'tuning';
+
+/**
+ * Where an engine's explainable DECISION goes — the adaptive controller's reasoning trail
+ * for the device backend it chose, and what the online learner changed. One line per
+ * decision, in the same shape as a failure so a host log reads both in one stream.
+ */
+export function reportPageEngineDecision(runtime: LocalRuntimeId, stage: PageEngineDecisionStage, reasoning: readonly string[]): void {
+  console.info(`BuilderForce page engine: ${runtime} ${stage}: ${reasoning.join('; ')}`);
 }

@@ -1,10 +1,11 @@
 import { D as DiffusionModelId, W as WeightSource, V as ValidateFrameOptions, F as FrameValidation } from './types-CZ7bJ5bT.js';
 export { A as ActiveDevice, C as CameraMove, a as CharacterBible, b as CoherenceMode, c as DeviceTarget, d as FrameIssueKind, e as FrameValidationIssue, G as GenerateOptions, f as GenerateResult, I as InterpolationBackend, L as LcmModelDescriptor, g as LcmModelId, M as MambaStateSnapshot, h as ModelDescriptor, O as OnnxFile, i as OrtInputSpec, j as OrtTensorDtype, P as PlannedShot, Q as QualityMode, S as ScenePlanOptions, k as ShotValidation, l as Storyboard, m as StoryboardGenerateOptions, n as StoryboardGenerateResult, o as VideoEngineOptions, p as WebDitModelDescriptor, q as WebDitModelId } from './types-CZ7bJ5bT.js';
 export { C as CAMERA_MOVES, M as MODEL_REGISTRY, O as OnnxRuntimeConfigOptions, V as VideoEngine, c as cameraMoveToMotion, a as composeShotPrompt, b as configureOnnxRuntime, d as directorPass, n as normaliseShotBudget, p as planScene, s as setOrtWasmBase, e as shotPlannerPass, f as storyboardFrameCount } from './scene-planner-Br-N7E-R.js';
-export { ProbedDevice, hasWebGPUSupport, probeDevice } from './capabilities.js';
+export { ProbedDevice, probeDevice } from './capabilities.js';
 import { BuilderforceClient } from '@seanhogg/builderforce-sdk';
 import { P as PcmAudio, S as SpeakerEncoderOptions, a as SpeakerEmbedding, N as NeuralCodecOptions, C as CodecTokens, W as WordTimestamp, A as AcousticModelOptions, V as VoiceProvider, b as VoiceCloneEngineOptions, c as VoiceCloneEngine, d as SynthesizeOptions, e as CloneSynthesisResult } from './voice-clone-engine-DmdGzS6c.js';
 export { f as VoiceProviderId } from './voice-clone-engine-DmdGzS6c.js';
+export { hasWebGpu as hasWebGPUSupport } from '@seanhogg/builderforce-memory-engine/device';
 
 /**
  * Make a model available offline — download every file the model needs into

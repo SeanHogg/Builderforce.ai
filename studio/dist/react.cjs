@@ -7,11 +7,11 @@
 
 
 
-var _chunk5SQSLTKQcjs = require('./chunk-5SQSLTKQ.cjs');
+var _chunk4RJ34TYGcjs = require('./chunk-4RJ34TYG.cjs');
 
 
 
-var _chunkVKVEFIZWcjs = require('./chunk-VKVEFIZW.cjs');
+var _chunkJ7SXTSFIcjs = require('./chunk-J7SXTSFI.cjs');
 
 // src/react/components/StudioPanel.tsx
 var _react = require('react');
@@ -32,8 +32,8 @@ var MODEL_LABELS = {
   "ltx2-distilled": "LTX-2 (distilled) \u2014 8-step, fastest WebDiT model (~6 GB)"
 };
 function ModelPicker({ value, onChange, disabled }) {
-  const entries = Object.keys(_chunk5SQSLTKQcjs.MODEL_REGISTRY).filter(
-    (id) => _chunk5SQSLTKQcjs.MODEL_REGISTRY[id].available !== false
+  const entries = Object.keys(_chunk4RJ34TYGcjs.MODEL_REGISTRY).filter(
+    (id) => _chunk4RJ34TYGcjs.MODEL_REGISTRY[id].available !== false
   );
   return /* @__PURE__ */ _jsxruntime.jsxs.call(void 0, "div", { className: "bfs-field", children: [
     /* @__PURE__ */ _jsxruntime.jsx.call(void 0, "label", { className: "bfs-label", children: "Diffusion model" }),
@@ -48,12 +48,12 @@ function ModelPicker({ value, onChange, disabled }) {
       }
     ),
     /* @__PURE__ */ _jsxruntime.jsxs.call(void 0, "p", { className: "bfs-hint", children: [
-      _chunk5SQSLTKQcjs.MODEL_REGISTRY[value].defaultSteps,
+      _chunk4RJ34TYGcjs.MODEL_REGISTRY[value].defaultSteps,
       " step",
-      _chunk5SQSLTKQcjs.MODEL_REGISTRY[value].defaultSteps > 1 ? "s" : "",
+      _chunk4RJ34TYGcjs.MODEL_REGISTRY[value].defaultSteps > 1 ? "s" : "",
       " ",
       "\xB7 ~",
-      Math.round(_chunk5SQSLTKQcjs.MODEL_REGISTRY[value].minVramMb / 1024),
+      Math.round(_chunk4RJ34TYGcjs.MODEL_REGISTRY[value].minVramMb / 1024),
       " GB VRAM minimum"
     ] })
   ] });
@@ -619,7 +619,7 @@ function CustomRefinementPicker({
   onChange,
   disabled
 }) {
-  const options = Object.keys(_chunk5SQSLTKQcjs.MODEL_REGISTRY).filter(
+  const options = Object.keys(_chunk4RJ34TYGcjs.MODEL_REGISTRY).filter(
     (id) => id !== primary
   );
   return /* @__PURE__ */ _jsxruntime.jsxs.call(void 0, "div", { className: "bfs-field", children: [
@@ -688,7 +688,7 @@ function StoryboardEditor({
   busy
 }) {
   const { shots, characters } = storyboard;
-  const totalFrames = _chunk5SQSLTKQcjs.storyboardFrameCount.call(void 0, storyboard);
+  const totalFrames = _chunk4RJ34TYGcjs.storyboardFrameCount.call(void 0, storyboard);
   const validationByShot = new Map((_nullishCoalesce(validations, () => ( []))).map((v) => [v.shotId, v.validation]));
   const updateShot = (idx, patch) => onChange({ ...storyboard, shots: shots.map((s, i) => i === idx ? { ...s, ...patch } : s) });
   const addShot = () => {
@@ -856,7 +856,7 @@ function StoryboardEditor({
                     value: shot.camera,
                     onChange: (e) => updateShot(idx, { camera: e.target.value }),
                     disabled: busy,
-                    children: _chunk5SQSLTKQcjs.CAMERA_MOVES.map((m) => /* @__PURE__ */ _jsxruntime.jsx.call(void 0, "option", { value: m, children: m }, m))
+                    children: _chunk4RJ34TYGcjs.CAMERA_MOVES.map((m) => /* @__PURE__ */ _jsxruntime.jsx.call(void 0, "option", { value: m, children: m }, m))
                   }
                 )
               ] }),
@@ -952,7 +952,7 @@ function useEngineStatus() {
   const probedRef = _react.useRef.call(void 0, null);
   _react.useEffect.call(void 0, () => {
     let cancelled = false;
-    _chunkVKVEFIZWcjs.probeDevice.call(void 0, "auto").then((device) => {
+    _chunkJ7SXTSFIcjs.probeDevice.call(void 0, "auto").then((device) => {
       if (cancelled) {
         if (_optionalChain([device, 'optionalAccess', _4 => _4.kind]) === "webgpu" && device.gpuDevice) {
           try {
@@ -1118,7 +1118,7 @@ function StudioPanel({
       quality,
       customRefinement: refinementOverride
     });
-    const engine = await _chunk5SQSLTKQcjs.VideoEngine.create({
+    const engine = await _chunk4RJ34TYGcjs.VideoEngine.create({
       apiKey: token,
       baseUrl,
       model: chain.primary,
@@ -1260,7 +1260,7 @@ function StudioPanel({
     const abort = new AbortController();
     abortRef.current = abort;
     try {
-      const planned = await _chunk5SQSLTKQcjs.planScene.call(void 0, {
+      const planned = await _chunk4RJ34TYGcjs.planScene.call(void 0, {
         apiKey: token,
         baseUrl,
         request: prompt,
@@ -1391,7 +1391,7 @@ function StudioPanel({
     if (!result) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(result.blob);
-    a.download = `builderforce-video-${Date.now()}.${_chunk5SQSLTKQcjs.videoExtensionForMime.call(void 0, result.blob.type)}`;
+    a.download = `builderforce-video-${Date.now()}.${_chunk4RJ34TYGcjs.videoExtensionForMime.call(void 0, result.blob.type)}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5e3);
   }, [result]);
@@ -1818,7 +1818,7 @@ function StudioPanel({
               // the engine emits one onFrame per storyboard frame, so a 50-
               // frame storyboard would otherwise read "28 / 16". Falls back
               // to `frames` for the single-clip path / pre-plan phase.
-              framesTotal: cinematic && storyboard ? _chunk5SQSLTKQcjs.storyboardFrameCount.call(void 0, storyboard) : frames
+              framesTotal: cinematic && storyboard ? _chunk4RJ34TYGcjs.storyboardFrameCount.call(void 0, storyboard) : frames
             } : null
           }
         ),
@@ -1931,5 +1931,5 @@ function StudioPanel({
 
 
 
-exports.CAMERA_MOVES = _chunk5SQSLTKQcjs.CAMERA_MOVES; exports.CoherenceControls = CoherenceControls; exports.DebugCopyButton = DebugCopyButton; exports.MODEL_REGISTRY = _chunk5SQSLTKQcjs.MODEL_REGISTRY; exports.ModelPicker = ModelPicker; exports.ProgressFeedback = ProgressFeedback; exports.QUALITY_TIERS = QUALITY_TIERS; exports.QualityTierPicker = QualityTierPicker; exports.StoryboardEditor = StoryboardEditor; exports.StudioPanel = StudioPanel; exports.VideoEngine = _chunk5SQSLTKQcjs.VideoEngine; exports.VideoPreview = VideoPreview; exports.configureOnnxRuntime = _chunk5SQSLTKQcjs.configureOnnxRuntime; exports.hasWebGPUSupport = _chunkVKVEFIZWcjs.hasWebGPUSupport; exports.planScene = _chunk5SQSLTKQcjs.planScene; exports.probeDevice = _chunkVKVEFIZWcjs.probeDevice; exports.resolveQualityTier = resolveQualityTier; exports.setOrtWasmBase = _chunk5SQSLTKQcjs.setOrtWasmBase; exports.useEngineStatus = useEngineStatus;
+exports.CAMERA_MOVES = _chunk4RJ34TYGcjs.CAMERA_MOVES; exports.CoherenceControls = CoherenceControls; exports.DebugCopyButton = DebugCopyButton; exports.MODEL_REGISTRY = _chunk4RJ34TYGcjs.MODEL_REGISTRY; exports.ModelPicker = ModelPicker; exports.ProgressFeedback = ProgressFeedback; exports.QUALITY_TIERS = QUALITY_TIERS; exports.QualityTierPicker = QualityTierPicker; exports.StoryboardEditor = StoryboardEditor; exports.StudioPanel = StudioPanel; exports.VideoEngine = _chunk4RJ34TYGcjs.VideoEngine; exports.VideoPreview = VideoPreview; exports.configureOnnxRuntime = _chunk4RJ34TYGcjs.configureOnnxRuntime; exports.hasWebGPUSupport = _chunkJ7SXTSFIcjs.hasWebGpu; exports.planScene = _chunk4RJ34TYGcjs.planScene; exports.probeDevice = _chunkJ7SXTSFIcjs.probeDevice; exports.resolveQualityTier = resolveQualityTier; exports.setOrtWasmBase = _chunk4RJ34TYGcjs.setOrtWasmBase; exports.useEngineStatus = useEngineStatus;
 //# sourceMappingURL=react.cjs.map

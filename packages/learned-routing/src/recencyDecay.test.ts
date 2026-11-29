@@ -31,3 +31,17 @@ describe('recency decay', () => {
     expect(decaySince(0, undefined)).toBe(1);
   });
 });
+
+describe('decayWeight delegates to memory', () => {
+  it('regression: matches memory decayWeight for the routing half-life', async () => {
+    const { decayWeight: memoryDecay } = await import('@seanhogg/builderforce-memory/retrieval');
+    const { decayWeight } = await import('./recencyDecay');
+    const day = 86_400_000;
+    for (const days of [0, 1, 30, 60, 200]) {
+      expect(decayWeight(days * day)).toBeCloseTo(memoryDecay(days * day, 30 * day), 12);
+    }
+    expect(decayWeight(-5)).toBe(1);
+    expect(decayWeight(Number.NaN)).toBe(1);
+    expect(decayWeight(day, 0)).toBe(1);
+  });
+});

@@ -37,7 +37,7 @@ export function planExecution(req: PlanRequest): ExecutionPlan {
   // CPU-only candidate.
   let best: ExecutionPlan = {
     strategy: 'cpu-only',
-    backend: pickBackend(hardware, 'cpu-only'),
+    backend: pickBackend('cpu-only'),
     reasoning: [...reasoning, 'cpu-only selected'],
     estimatedCostMs: cpu.totalMs,
     gpuLayerIds: [],
@@ -56,7 +56,7 @@ export function planExecution(req: PlanRequest): ExecutionPlan {
       if (gpu.totalMs < bestCost * (1 - margin)) {
         best = {
           strategy: 'gpu-only',
-          backend: pickBackend(hardware, 'gpu-only'),
+          backend: pickBackend('gpu-only'),
           reasoning: [...reasoning, `gpu-only beats cpu by ${(bestCost - gpu.totalMs).toFixed(1)}ms`],
           estimatedCostMs: gpu.totalMs,
           gpuLayerIds: graph.layers.map((l) => l.id),
@@ -95,11 +95,12 @@ export function planExecution(req: PlanRequest): ExecutionPlan {
           const analyticCompute = est.computeMs || 1;
           const scaled = (est.totalMs - est.computeMs) + graphCompute * (est.computeMs / analyticCompute);
           if (scaled < bestCost * (1 - margin)) {
+            const strategy: ExecutionPlan['strategy'] = split === 0 ? 'gpu-only' : split === n ? 'cpu-only' : 'layer-split';
             const gpuIds = graph.layers.slice(split).map((l) => l.id);
             const cpuIds = graph.layers.slice(0, split).map((l) => l.id);
             best = {
-              strategy: split === 0 ? 'gpu-only' : split === n ? 'cpu-only' : 'layer-split',
-              backend: pickBackend(hardware, 'layer-split'),
+              strategy,
+              backend: pickBackend(strategy),
               reasoning: [
                 ...reasoning,
                 `layer-split at ${split}/${n} (gpu layers ${gpuIds.length}) saves est. ${(bestCost - scaled).toFixed(1)}ms after ${(est.transferMs + est.syncMs).toFixed(1)}ms transfer+sync`,
@@ -115,13 +116,26 @@ export function planExecution(req: PlanRequest): ExecutionPlan {
     }
   }
 
+  // Measured outcomes beat the analytic estimate: a learned GPU preference overrides a
+  // CPU plan whenever a GPU is usable.
+  if (config.gpuPreferred === true && gpuUsable && best.strategy === 'cpu-only') {
+    const gpu = estimateGpuCost(workload, hardware);
+    if (gpu) {
+      best = {
+        strategy: 'gpu-only',
+        backend: pickBackend('gpu-only'),
+        reasoning: [...reasoning, 'gpu-only preferred by learned config (measured faster than the cpu plan)'],
+        estimatedCostMs: gpu.totalMs,
+        gpuLayerIds: graph.layers.map((l) => l.id),
+        cpuLayerIds: [],
+      };
+    }
+  }
+
   return best;
 }
 
-function pickBackend(hw: HardwareProfile, strategy: ExecutionPlan['strategy']): ExecutionPlan['backend'] {
-  // WebGPU-present strategies prefer the WebLLM adapter; CPU paths prefer ONNX
-  // (Wllama when cross-origin isolation enables threaded decode).
-  if (strategy === 'gpu-only') return 'webllm';
-  if (hw.crossOriginIsolated && hw.sharedArrayBuffer) return 'wllama';
-  return 'onnx';
+/** Any plan that puts layers on the GPU opens the engine's WebGPU backend; the rest, the CPU. */
+function pickBackend(strategy: ExecutionPlan['strategy']): ExecutionPlan['backend'] {
+  return strategy === 'cpu-only' ? 'cpu' : 'webgpu';
 }

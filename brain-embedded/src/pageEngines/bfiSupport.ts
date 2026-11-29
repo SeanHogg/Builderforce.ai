@@ -14,6 +14,7 @@ import {
   type LocalBackend,
   type LocalDeviceSupport,
 } from '@builderforce/local-inference';
+import { detectWasmSimd, probeDeviceMemoryBytes } from '@seanhogg/builderforce-memory-engine/device';
 import { reportPageEngineFailure } from './engineFailure';
 import type { HfModelStore } from './hfModelStore';
 import { webGpuSupport } from './webgpu';
@@ -84,27 +85,9 @@ function pick<K extends LocalBackend>(s: LocalDeviceSupport, key: K): Pick<NonNu
   return (value ? { [key]: value } : {}) as Pick<NonNullable<LocalDeviceSupport['backends']>, K>;
 }
 
-/** A minimal module using a SIMD128 instruction — `WebAssembly.validate` accepts it only
- *  where SIMD is supported (the wasm-feature-detect probe). */
-const SIMD_PROBE = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
-
-export function wasmSimdSupported(): boolean {
-  try {
-    return typeof WebAssembly === 'object' && WebAssembly.validate(SIMD_PROBE);
-  } catch {
-    return false;
-  }
-}
-
-/** `navigator.deviceMemory` in bytes, where the browser reports it. */
-export function reportedDeviceMemoryBytes(): number | undefined {
-  const gb = (globalThis as { navigator?: { deviceMemory?: number } }).navigator?.deviceMemory;
-  return typeof gb === 'number' && gb > 0 ? gb * 1024 ** 3 : undefined;
-}
-
 /** The support record `BfiEngine.support()` would give, read without the engine. */
-export async function bfiSupportWithoutWasm(deviceMemoryBytes = reportedDeviceMemoryBytes()): Promise<LocalDeviceSupport> {
-  const simd = wasmSimdSupported();
+export async function bfiSupportWithoutWasm(deviceMemoryBytes = probeDeviceMemoryBytes()): Promise<LocalDeviceSupport> {
+  const simd = detectWasmSimd();
   const gpu = await webGpuSupport();
   const webgpu = simd ? gpu : { ...gpu, supported: false, reason: 'wasm_simd_unavailable' };
   return {

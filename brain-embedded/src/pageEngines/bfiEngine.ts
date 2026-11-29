@@ -36,11 +36,11 @@ import {
   formatLocalModelRef,
   localCatalogFor,
   localCatalogModel,
-  localModelFit,
   type LocalBackend,
   type LocalCatalogModel,
   type LocalDeviceSupport,
 } from '@builderforce/local-inference';
+import { createBfiBackendAdvisor, type BfiBackendAdvisor } from './bfiBackendAdvisor';
 import { bfiChunks, type BfiCrashes } from './bfiChunks';
 import { BFI_UNSUPPORTED, anyBfiModelDownloaded, bfiSupportWithoutWasm, restrictBackends } from './bfiSupport';
 import { catalogProbe } from './catalogProbe';
@@ -138,6 +138,9 @@ export interface BfiEngineOptions {
    *  has no wasm to compile — so it answers the picker and the probe even before any
    *  model is downloaded, and the record is the real device's (its GPU, its RAM). */
   supportFromEngine?: boolean;
+  /** Which backend a model that fits BOTH runs on (default: the adaptive controller's plan,
+   *  tuned by the online learner — `bfiBackendAdvisor.ts`). */
+  advisor?: BfiBackendAdvisor;
   ttlMs?: number;
   now?: () => number;
 }
@@ -233,6 +236,7 @@ async function* releasing(chunks: AsyncGenerator<ChatCompletionChunk>, release: 
 
 export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
   const backends = options.backends ?? (['webgpu', 'cpu'] as const);
+  const advisor = options.advisor ?? createBfiBackendAdvisor();
   let module: Promise<BfiModule> | undefined;
   /** Set when a trap poisoned the current module; cleared when a fresh one loads. */
   let poisoned = false;
@@ -394,8 +398,12 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     if (!row) throw new PageEngineError(404, 'model_not_found');
     if ((await options.store.status(row.ref)) !== 'ready') throw new PageEngineError(503, 'model_not_downloaded');
     if (signal?.aborted) throw abortReason(signal);
-    // The SAME fit the probe reported decides the backend the engine opens.
-    const fit = localModelFit(row, await servable());
+    // The SAME fit the probe reported decides where the model fits; where it fits on both
+    // backends the adaptive controller's plan picks (`bfiBackendAdvisor.ts`).
+    const device = await servable();
+    const { fit, observe } = await advisor.place(row, device, body, async (backend) =>
+      predictedContext((await bfi()).BfiEngine, row, device, backend),
+    );
     if (!fit.fits) throw new PageEngineError(503, 'model_unfit', fit.reason);
     // Held from the load through the last chunk (`engineQueue.ts`): a turn arriving
     // while another loads or streams waits for it — never aborting the running answer.
@@ -415,7 +423,7 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
       gpuGone(e);
       return bfiError(e);
     };
-    return releasing(bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes), release);
+    return releasing(observe(bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes)), release);
   }
 
   return { runtime: 'bfi', baseUrl: BFI_ENGINE_BASE_URL, ...prober, support, chatCompletions };

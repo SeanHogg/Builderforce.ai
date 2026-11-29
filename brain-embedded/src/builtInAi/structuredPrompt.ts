@@ -10,6 +10,7 @@ import {
   promptApiAvailability, promptApiFactory, promptApiInputQuota, promptApiMeasure,
   type PromptApiFactory, type PromptApiSession,
 } from './promptApi';
+import { estimateTokens } from '@seanhogg/builderforce-memory/tokens';
 import { nullOnFailure, sessionBudget, type BuiltInAdapter, type InputBudget } from './taskSession';
 
 /** Fixed sampling for utility work: deterministic enough to validate. */
@@ -53,7 +54,7 @@ export const structuredPromptAdapter: BuiltInAdapter = {
       const quota = session ? promptApiInputQuota(session) : undefined;
       const budget = session ? sessionBudget({
         ...(quota !== undefined ? { inputQuota: quota } : {}),
-        measureInputUsage: (text, o) => promptApiMeasure(session, text, o?.signal).then((n) => n ?? Math.ceil(text.length / 4)),
+        measureInputUsage: (text, o) => promptApiMeasure(session, text, o?.signal).then((n) => n ?? estimateTokens(text)),
         destroy: () => session.destroy(),
       }) : null;
       if (session && !budget) session.destroy();

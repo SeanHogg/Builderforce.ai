@@ -13,6 +13,7 @@
 import type {
   DetectedLanguage, JsonTaskOptions, OnDeviceTaskKind, RewriteOptions, SummarizeOptions, TranslateOptions, WriteOptions,
 } from '../onDevice/onDeviceTasks';
+import { estimateTokens } from '@seanhogg/builderforce-memory/tokens';
 import { reportOnDeviceFailure } from '../onDevice/onDeviceFailure';
 
 export type AdapterId =
@@ -92,8 +93,6 @@ export interface TaskApiSession {
   inputQuota?: number;
   measureInputUsage?(input: string, opts?: { signal?: AbortSignal }): Promise<number>;
 }
-
-const APPROX_CHARS_PER_TOKEN = 4;
 
 export function abortError(): Error {
   const e = new Error('Aborted');
@@ -191,11 +190,9 @@ export function sessionBudget(session: TaskApiSession): InputBudget | null {
       } catch (e) {
         reportOnDeviceFailure('measure', e); // fall through to the estimate
       }
-      return Math.ceil(text.length / APPROX_CHARS_PER_TOKEN);
+      return estimateTokens(text);
     },
     release: () => session.destroy?.(),
   };
 }
 
-/** The estimate used when no session can measure. */
-export const approxTokens = (text: string): number => Math.ceil(text.length / APPROX_CHARS_PER_TOKEN);

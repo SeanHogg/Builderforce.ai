@@ -2,10 +2,10 @@
 
 
 
-var _chunkVKVEFIZWcjs = require('./chunk-VKVEFIZW.cjs');
+var _chunkJ7SXTSFIcjs = require('./chunk-J7SXTSFI.cjs');
 
 
 
 
-exports.hasWebGPUSupport = _chunkVKVEFIZWcjs.hasWebGPUSupport; exports.probeDevice = _chunkVKVEFIZWcjs.probeDevice; exports.watchDeviceLoss = _chunkVKVEFIZWcjs.watchDeviceLoss;
+exports.hasWebGPUSupport = _chunkJ7SXTSFIcjs.hasWebGpu; exports.probeDevice = _chunkJ7SXTSFIcjs.probeDevice; exports.watchDeviceLoss = _chunkJ7SXTSFIcjs.watchDeviceLoss;
 //# sourceMappingURL=capabilities.cjs.map

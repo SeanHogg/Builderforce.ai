@@ -252,7 +252,7 @@ describe('observationFromExecution', () => {
         },
         plan: {
           strategy: 'cpu-only',
-          backend: 'mock',
+          backend: 'cpu',
           reasoning: ['cpu-only'],
           estimatedCostMs: 10,
           gpuLayerIds: [],

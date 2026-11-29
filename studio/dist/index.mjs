@@ -37,11 +37,11 @@ import {
   validateFrame,
   verifySpeaker,
   videoExtensionForMime
-} from "./chunk-HLTXVNXT.mjs";
+} from "./chunk-HFAPPSAO.mjs";
 import {
-  hasWebGPUSupport,
+  hasWebGpu,
   probeDevice
-} from "./chunk-Q5Y27QLY.mjs";
+} from "./chunk-5FM7KAP7.mjs";
 export {
   CAMERA_MOVES,
   MODEL_REGISTRY,
@@ -63,7 +63,7 @@ export {
   encodeWavBlob,
   estimateBlockMotion,
   getModelOfflineStatus,
-  hasWebGPUSupport,
+  hasWebGpu as hasWebGPUSupport,
   interpolateFrames,
   isModelAvailableOffline,
   luma,

@@ -9,7 +9,8 @@
  */
 
 import { chunkedTextSummary } from '@seanhogg/builderforce-memory/working';
-import { approxTokens, type InputBudget } from '../builtInAi/taskSession';
+import { estimateTokens } from '@seanhogg/builderforce-memory/tokens';
+import type { InputBudget } from '../builtInAi/taskSession';
 import type { SummarizeOptions } from './onDeviceTasks';
 import { summarizePrompt } from './taskPrompts';
 import { CHUNK_BUDGET_SHARE, MAX_SUMMARY_CHUNKS } from './taskRoutes';
@@ -30,7 +31,7 @@ const DEFAULT_OUTPUT_TOKENS = 512;
 /** Tokens a summary call spends outside the chunk: the instruction plus the expected reply. */
 export function summaryReserveTokens(o: SummarizeOptions): number {
   const expectedOutput = o.maxWords ? Math.ceil(o.maxWords * 1.5) : DEFAULT_OUTPUT_TOKENS;
-  return approxTokens(summarizePrompt('', o).system) + expectedOutput;
+  return estimateTokens(summarizePrompt('', o).system) + expectedOutput;
 }
 
 export function chunkedSummary(input: ChunkedSummaryInput): Promise<string | null> {

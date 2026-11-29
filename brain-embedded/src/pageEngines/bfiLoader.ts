@@ -21,7 +21,7 @@
  */
 
 import type { BfiModule } from './bfiEngine';
-import { withTimeout } from './settleWithin';
+import { probeHardwareConcurrency, withTimeout } from '@seanhogg/builderforce-memory-engine/device';
 import { webGpuSupport } from './webgpu';
 
 export { createBfiEngine, type BfiEngineOptions, type BfiModule, type BfiPageEngine } from './bfiEngine';
@@ -162,8 +162,7 @@ async function loadThreaded(options: BfiLoadOptions): Promise<BfiModule | null> 
   try {
     const module = await (options.importThreads ?? importByUrl)(threads.moduleUrl);
     await module.default({ module_or_path: threads.wasmUrl });
-    const cores = (globalThis as { navigator?: { hardwareConcurrency?: number } }).navigator?.hardwareConcurrency;
-    const pool = module.initThreads?.(Math.max(1, options.threadCount ?? cores ?? 1));
+    const pool = module.initThreads?.(Math.max(1, options.threadCount ?? probeHardwareConcurrency() ?? 1));
     if (pool) await withTimeout(pool, options.threadsTimeoutMs ?? BFI_THREADS_START_TIMEOUT_MS, 'initThreads');
     return { BfiEngine: module.BfiEngine };
   } catch (e) {

@@ -11,6 +11,9 @@
   "scripts": {
     "test": "vitest run"
   },
+  "dependencies": {
+    "@seanhogg/builderforce-memory": "^2026.10.93"
+  },
   "devDependencies": {
     "vitest": "^4.0.18"
   }

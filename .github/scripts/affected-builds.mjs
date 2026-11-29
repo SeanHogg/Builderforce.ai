@@ -16,6 +16,13 @@ const npmPackages = [
     'stage-on-oidc-denial': true,
     sources: ['packages/secret-redaction', 'packages/tool-output-policy'],
   },
+  {
+    dir: 'packages/local-inference',
+    package: '@seanhogg/builderforce-local-inference',
+    'stage-on-oidc-denial': true,
+    // Type-only source package bundled into the published types/bundle (see build.mjs).
+    sources: ['packages/model-catalog'],
+  },
 ];
 
 function dependencyDirs(roots) {

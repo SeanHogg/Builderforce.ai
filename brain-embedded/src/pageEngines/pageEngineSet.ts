@@ -12,9 +12,12 @@
 
 import type { LocalRuntimeProbe } from '@builderforce/local-inference';
 import { promptApiEngine } from '../browserEngine';
+import { withPrefixCaches } from '../execution/kvcache/backendCache';
+import { createPrefixStore, type PrefixStore } from '../execution/kvcache/prefixStore';
 import { createBuiltInModels } from '../builtInAi/builtInModels';
 import type { LocalFetch } from '../localFirstTransport';
 import { createBfiWorkerEngine, type BfiWorkerEngineOptions } from './bfiWorkerEngine';
+import { reportPageEngineFailure } from './engineFailure';
 import { pageEnginesFetch, probePageEngines } from './fetchShim';
 import { createHfModelStore, type HfModelStore } from './hfModelStore';
 import { createLocalModelStore, type LocalModelStore } from './modelStore';
@@ -42,13 +45,19 @@ export interface PageEngineSetOptions {
   hf?: HfModelStore;
   /** A module worker running WebLLM's `WebWorkerMLCEngineHandler`; absent = in-page. */
   webllmWorkerUrl?: string | URL;
+  /** The KV prefix store every engine with a `kv` port shares (`withPrefixCache`); default a
+   *  64 MiB in-memory store. An engine without a `kv` port is passed through untouched. */
+  prefixStore?: PrefixStore;
 }
 
 export function createPageEngineSet(options: PageEngineSetOptions = {}): PageEngineSet {
   const hf = options.hf ?? createHfModelStore();
   const bfi = options.bfiWorker ? createBfiWorkerEngine({ ...options.bfiWorker, store: hf }) : undefined;
   const webllm = createWebLlmEngine(options.webllmWorkerUrl ? { workerUrl: options.webllmWorkerUrl } : {});
-  const engines: PageEngine[] = [...(bfi ? [bfi] : []), webllm, promptApiEngine];
+  const engines: PageEngine[] = withPrefixCaches([...(bfi ? [bfi] : []), webllm, promptApiEngine], {
+    store: options.prefixStore ?? createPrefixStore(),
+    report: (message, runtime) => reportPageEngineFailure(runtime, 'prefix_cache', message),
+  });
   const store = createLocalModelStore({
     ...(bfi ? { hf } : {}),
     webllm: webllm.models,

@@ -72,14 +72,14 @@ importers:
         specifier: link:../../packages/brain-ui
         version: link:../../packages/brain-ui
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.88
-        version: 2026.10.88(@seanhogg/builderforce-memory-engine@2026.10.65)
+        specifier: ^2026.10.93
+        version: 2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
-        specifier: ^2026.10.65
-        version: 2026.10.65
+        specifier: ^2026.10.67
+        version: 2026.10.67
       '@seanhogg/builderforce-memory-mcp':
         specifier: ^2026.10.89
-        version: 2026.10.89(@seanhogg/builderforce-memory-engine@2026.10.65)(@seanhogg/builderforce-memory@2026.10.88(@seanhogg/builderforce-memory-engine@2026.10.65))(fake-indexeddb@6.2.5)
+        version: 2026.10.89(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.5)
       '@seanhogg/builderforce-studio':
         specifier: link:../../studio
         version: link:../../studio
@@ -1124,8 +1124,8 @@ packages:
   '@seanhogg/builderforce-mcp@0.1.1':
     resolution: {integrity: sha512-zDG9zWLNeLSW6nqn/GcYUaDdhoOLcc51smwQiCPCIu0P0Xr0R4f6SHV4/s8mWvzwLi2JyDwFeId7ZxtWxnBL0Q==}
 
-  '@seanhogg/builderforce-memory-engine@2026.10.65':
-    resolution: {integrity: sha512-lzZJmvS80wE4SuM4mUfxncWKPBeCFn/HU2xNMhkfTxOG6YHxe4RexaN7YJWMgWGT/9BGSyJpSRhnjOSJ0itz8Q==}
+  '@seanhogg/builderforce-memory-engine@2026.10.67':
+    resolution: {integrity: sha512-ITrY5vSsrpyrKDoSpXNmFhA+VpwsM323cSX4JP/3ipLMZ+oy9wn5LpmtvEWIQNYrvx6MYjEenjtzvk2YfJgvVg==}
     engines: {node: '>=18.0.0'}
 
   '@seanhogg/builderforce-memory-mcp@2026.10.89':
@@ -1147,11 +1147,11 @@ packages:
       fake-indexeddb:
         optional: true
 
-  '@seanhogg/builderforce-memory@2026.10.88':
-    resolution: {integrity: sha512-O2gSTKbi5rnG13xWZXWFLs+tBEyI9GEWAl1fzWzLaGo3PnGrCD6NpSy8Q0Pj8T160UOckUJacb0DpxucHq7aAg==}
+  '@seanhogg/builderforce-memory@2026.10.93':
+    resolution: {integrity: sha512-ICcSkRuU5cn282zrDNGd/4L8O/BG25jaYkQnQN+cTTqgj7wEt0md8MFdjCAD26tv//t//pipFg2vg97Get71OA==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
-      '@seanhogg/builderforce-memory-engine': ^2026.10.65
+      '@seanhogg/builderforce-memory-engine': ^2026.10.67
 
   '@seanhogg/builderforce-webcontainers-core@2026.11.29':
     resolution: {integrity: sha512-lrnq+fxlbmwUeskE7zT07EwcZTUwl6cim6maKwm0o9qAHy4ZVGFLl72HJhC5S1ppsLUYqx1H5/Wu7Y6ldhvqwQ==}
@@ -5470,24 +5470,24 @@ snapshots:
       - supports-color
       - zod
 
-  '@seanhogg/builderforce-memory-engine@2026.10.65': {}
+  '@seanhogg/builderforce-memory-engine@2026.10.67': {}
 
-  '@seanhogg/builderforce-memory-mcp@2026.10.89(@seanhogg/builderforce-memory-engine@2026.10.65)(@seanhogg/builderforce-memory@2026.10.88(@seanhogg/builderforce-memory-engine@2026.10.65))(fake-indexeddb@6.2.5)':
+  '@seanhogg/builderforce-memory-mcp@2026.10.89(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.5)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
       '@seanhogg/builderforce-mcp': 0.1.1(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
-      '@seanhogg/builderforce-memory': 2026.10.88(@seanhogg/builderforce-memory-engine@2026.10.65)
-      '@seanhogg/builderforce-memory-engine': 2026.10.65
+      '@seanhogg/builderforce-memory': 2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory-engine': 2026.10.67
       fake-indexeddb: 6.2.5
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@seanhogg/builderforce-memory@2026.10.88(@seanhogg/builderforce-memory-engine@2026.10.65)':
+  '@seanhogg/builderforce-memory@2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
-      '@seanhogg/builderforce-memory-engine': 2026.10.65
+      '@seanhogg/builderforce-memory-engine': 2026.10.67
 
   '@seanhogg/builderforce-webcontainers-core@2026.11.29(@typescript/typescript6@6.0.2)':
     dependencies:

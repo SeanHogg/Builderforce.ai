@@ -10,7 +10,8 @@
  */
 
 import { conformsToJsonSchema } from '@builderforce/json-schema';
-import { approxTokens, nullOnFailure, type InputBudget } from '../builtInAi/taskSession';
+import { estimateTokens } from '@seanhogg/builderforce-memory/tokens';
+import { nullOnFailure, type InputBudget } from '../builtInAi/taskSession';
 import { parseLocalModelRef } from '@builderforce/local-inference';
 import { chunkedSummary, summaryReserveTokens } from './chunkedSummary';
 import { heuristicLanguage } from './heuristicLanguage';
@@ -66,7 +67,7 @@ export function servedByRef(kind: OnDeviceTaskKind, ref: string): ServedBy | nul
 export function completionOnDeviceTasks(options: CompletionOnDeviceOptions): CompletionOnDeviceTasks {
   const budgetFor = async (): Promise<Pick<InputBudget, 'limit' | 'measure'>> => {
     const window = typeof options.contextTokens === 'function' ? await options.contextTokens().catch(fallbackAfterFailure('contextTokens', undefined)) : options.contextTokens;
-    return { limit: window && window > 0 ? window : DEFAULT_CONTEXT_TOKENS, measure: async (text) => approxTokens(text) };
+    return { limit: window && window > 0 ? window : DEFAULT_CONTEXT_TOKENS, measure: async (text) => estimateTokens(text) };
   };
 
   const ask = (kind: OnDeviceTaskKind, pair: PromptPair, signal: AbortSignal | undefined, served: (by: ServedBy) => void): Promise<string | null> =>

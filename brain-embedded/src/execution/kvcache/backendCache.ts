@@ -12,14 +12,15 @@
  * through `report`, not swallowed.
  */
 
+import type { LocalRuntimeId } from '@builderforce/local-inference';
 import type { ChatCompletionChunk, ChatCompletionsRequest, PageEngine } from '../../pageEngines/types';
 import { encodeCompatibilityKey } from './compatibility';
 import type { PrefixStore } from './prefixStore';
 
 export interface PrefixCacheOptions {
   store: PrefixStore;
-  /** Where cache-path failures are reported (default: nowhere). */
-  report?: (message: string) => void;
+  /** Where cache-path failures are reported, with the engine's runtime (default: nowhere). */
+  report?: (message: string, runtime: LocalRuntimeId) => void;
   /** Called once per cached chat with the prompt tokens restored instead of prefilled
    *  (0 = a miss). Not called for an engine without a `kv` port. */
   onReuse?: (tokens: number) => void;
@@ -57,7 +58,7 @@ export function withPrefixCache<E extends PageEngine>(engine: E, options: Prefix
         reused = hit.length;
       }
     } catch (error) {
-      report(`prefix cache restore failed, decoding without reuse: ${errorMessage(error)}`);
+      report(`prefix cache restore failed, decoding without reuse: ${errorMessage(error)}`, engine.runtime);
       reused = 0;
     }
     options.onReuse?.(reused);
@@ -72,7 +73,7 @@ export function withPrefixCache<E extends PageEngine>(engine: E, options: Prefix
           const state = await kv.snapshot(covered.length);
           if (state.tokens.length === covered.length) store.insert(compatKey, state);
         } catch (error) {
-          report(`prefix cache snapshot failed: ${errorMessage(error)}`);
+          report(`prefix cache snapshot failed: ${errorMessage(error)}`, engine.runtime);
         }
       },
       signal,

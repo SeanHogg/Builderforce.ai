@@ -28,7 +28,7 @@
  * tier. Nothing here throws.
  */
 
-import { hasWebGPU } from './pageEngines/webgpu';
+import { hasWebGpu } from '@seanhogg/builderforce-memory-engine/device';
 import { reportPageEngineFailure } from './pageEngines/engineFailure';
 import { ON_DEVICE_ANSWER_THRESHOLD, type OnDeviceAnswerStore } from './onDeviceMemory';
 
@@ -56,7 +56,7 @@ let embedder: Promise<Embedder | null> | null = null;
 function sharedEmbedder(): Promise<Embedder | null> {
   if (embedder) return embedder;
   const attempt = (async () => {
-    if (!hasWebGPU()) return null;
+    if (!hasWebGpu()) return null;
     const mod = await import('@seanhogg/builderforce-memory');
     // Browser uses the global WebGPU/IndexedDB automatically; modelSize keeps the
     // embedding model light. Asset/WebGPU failures throw → caught → null.
@@ -89,7 +89,7 @@ const stores = new Map<OnDeviceStoreScope, Promise<OnDeviceAnswerStore | null>>(
  * server-side Q&A cache the Brain already consults on the next tier down.
  */
 export function loadOnDeviceAnswerStore(scope: OnDeviceStoreScope): Promise<OnDeviceAnswerStore | null> {
-  if (!hasWebGPU()) return Promise.resolve(null);
+  if (!hasWebGpu()) return Promise.resolve(null);
   const existing = stores.get(scope);
   if (existing) return existing;
   const built = (async () => {

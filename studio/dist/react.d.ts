@@ -2,8 +2,9 @@ import * as react from 'react';
 import { D as DiffusionModelId, b as CoherenceMode, M as MambaStateSnapshot, Q as QualityMode, I as InterpolationBackend, l as Storyboard, f as GenerateResult, k as ShotValidation } from './types-CZ7bJ5bT.js';
 export { A as ActiveDevice, C as CameraMove, a as CharacterBible, c as DeviceTarget, F as FrameValidation, G as GenerateOptions, h as ModelDescriptor, O as OnnxFile, P as PlannedShot, S as ScenePlanOptions, m as StoryboardGenerateOptions, n as StoryboardGenerateResult, o as VideoEngineOptions, W as WeightSource } from './types-CZ7bJ5bT.js';
 import { ProbedDevice } from './capabilities.js';
-export { hasWebGPUSupport, probeDevice } from './capabilities.js';
+export { probeDevice } from './capabilities.js';
 export { C as CAMERA_MOVES, M as MODEL_REGISTRY, O as OnnxRuntimeConfigOptions, V as VideoEngine, b as configureOnnxRuntime, p as planScene, s as setOrtWasmBase } from './scene-planner-Br-N7E-R.js';
+export { hasWebGpu as hasWebGPUSupport } from '@seanhogg/builderforce-memory-engine/device';
 import '@seanhogg/builderforce-sdk';
 
 /** Parameters that fully describe ONE generated version, for the host to persist

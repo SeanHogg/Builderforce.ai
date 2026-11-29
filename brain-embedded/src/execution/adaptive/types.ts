@@ -1,13 +1,15 @@
 /**
  * Adaptive Heterogeneous Execution Controller (AHEC) — types.
  *
- * The controller decides WHERE/HOW to execute an inference workload and WHY.
- * It is deliberately decoupled from the execution engine in `src/inference/`
- * (which only knows HOW to run): the controller routes to an injected executor
- * and picks a backend + strategy from measured hardware capabilities.
+ * The controller decides WHERE/HOW to execute an inference workload and WHY. It is
+ * deliberately decoupled from the engines (`pageEngines/`, which only know HOW to run): it
+ * plans a device backend + strategy from measured hardware capabilities, and the caller
+ * runs the engine on it and reports what happened.
  *
- * Browser-compatible only: pure TypeScript, no native code, no dependencies.
+ * Browser-compatible only: pure TypeScript, no native code.
  */
+
+import type { LocalBackend } from '@builderforce/local-inference';
 
 /** Hardware facts probed from the environment. Facts, not gates. */
 export interface HardwareProfile {
@@ -73,8 +75,8 @@ export type ExecutionStrategy =
 /** A chosen execution strategy with its justification. */
 export interface ExecutionPlan {
   strategy: ExecutionStrategy;
-  /** Which backend kind the executor should use. */
-  backend: 'onnx' | 'wllama' | 'webllm' | 'mock';
+  /** Which device backend the engine should open: `webgpu` for any plan that puts layers on the GPU, else `cpu`. */
+  backend: LocalBackend;
   /** Human-readable, auditable reasoning trail for this decision. */
   reasoning: string[];
   /** Estimated wall-clock cost in ms (including transfer + sync). */
@@ -113,6 +115,12 @@ export interface ExecutionOutcome {
 export interface ControllerConfig {
   /** Force CPU-only planning regardless of probe. Default false. */
   cpuOnly?: boolean;
+  /**
+   * Prefer the GPU over the CPU when a GPU is usable, even where the cost model rates the
+   * CPU cheaper. Set from MEASURED outcomes (`learning/` recommends it, the caller applies
+   * it); ignored under `cpuOnly`. Default false.
+   */
+  gpuPreferred?: boolean;
   /** Allow routing to a remote executor. Default false (local-only). */
   allowRemote?: boolean;
   /** Heterogeneous plans must beat the CPU-only estimate by this margin. Default 0.05 (5%). */
@@ -134,4 +142,4 @@ export interface ExecutorLike {
   ): AsyncIterable<{ token: string }> & { stats?: () => Promise<{ ttftMs: number; tokensPerSecond: number }> };
 }
 
-export type { Quantization } from '../inference/types';
+

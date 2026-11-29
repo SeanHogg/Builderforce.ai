@@ -206,7 +206,11 @@ export const HARD_MAX_TOOL_RESULT_CHARS = 400_000;
 /** Max share of the context window one tool result may occupy (window-relative cap). */
 export const TOOL_RESULT_WINDOW_SHARE = 0.3;
 
-/** Rough chars-per-token used to turn a window share into a char budget. */
+/**
+ * Rough chars-per-token used to turn a window share into a char budget. The ONE chars-per-token
+ * constant: this package sits at the bottom of the source graph, so the repo-map renderer and
+ * workload's token estimate derive from it (memory exports no such constant).
+ */
 export const TOOL_RESULT_CHARS_PER_TOKEN = 4;
 
 /** A cut never keeps less than this — the model must still see what the content was. */

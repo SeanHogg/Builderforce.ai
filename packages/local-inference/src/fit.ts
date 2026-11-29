@@ -126,6 +126,22 @@ export function cpuMemoryCeiling(deviceMemoryBytes?: number): number {
   return Math.min(BFI_CPU_LIMITS.wasm32MemoryBytes, Math.floor(device / BFI_CPU_LIMITS.deviceMemoryShareDivisor));
 }
 
+/** Whether a model's memory need fits what the device reports. */
+export type DeviceMemoryFit = { fits: true } | { fits: false; availableBytes: number; requiredBytes: number };
+
+/**
+ * THE "does this model fit in device memory" comparison for a host that holds its own
+ * figures (Studio's ONNX engines state a `minVramMb` per model; the catalog states
+ * `requires.*`). An unreported device (`null` / `undefined`) is NOT refused: attempting and
+ * surfacing a real error beats blocking on an unknown. Each host words its own message from
+ * the returned figures; the comparison itself lives only here.
+ */
+export function deviceMemoryFit(availableBytes: number | null | undefined, requiredBytes: number): DeviceMemoryFit {
+  if (availableBytes === null || availableBytes === undefined) return { fits: true };
+  if (availableBytes >= requiredBytes) return { fits: true };
+  return { fits: false, availableBytes, requiredBytes };
+}
+
 function webGpuFit(model: Pick<LocalCatalogModel, 'requires'>, support: LocalDeviceSupport): LocalModelFit {
   if (!support.supported) {
     return { fits: false, reason: 'webgpu_unavailable', ...(support.reason ? { detail: support.reason } : {}) };

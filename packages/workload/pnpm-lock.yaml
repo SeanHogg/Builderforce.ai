@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      '@seanhogg/builderforce-memory':
+        specifier: ^2026.10.93
+        version: 2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67)
     devDependencies:
       vitest:
         specifier: ^4.0.18
@@ -118,6 +122,16 @@ packages:
 
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
+
+  '@seanhogg/builderforce-memory-engine@2026.10.67':
+    resolution: {integrity: sha512-ITrY5vSsrpyrKDoSpXNmFhA+VpwsM323cSX4JP/3ipLMZ+oy9wn5LpmtvEWIQNYrvx6MYjEenjtzvk2YfJgvVg==}
+    engines: {node: '>=18.0.0'}
+
+  '@seanhogg/builderforce-memory@2026.10.93':
+    resolution: {integrity: sha512-ICcSkRuU5cn282zrDNGd/4L8O/BG25jaYkQnQN+cTTqgj7wEt0md8MFdjCAD26tv//t//pipFg2vg97Get71OA==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      '@seanhogg/builderforce-memory-engine': ^2026.10.67
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -473,6 +487,12 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.0.1': {}
+
+  '@seanhogg/builderforce-memory-engine@2026.10.67': {}
+
+  '@seanhogg/builderforce-memory@2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67)':
+    dependencies:
+      '@seanhogg/builderforce-memory-engine': 2026.10.67
 
   '@standard-schema/spec@1.1.0': {}
 

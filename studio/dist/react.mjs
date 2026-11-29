@@ -7,11 +7,11 @@ import {
   setOrtWasmBase,
   storyboardFrameCount,
   videoExtensionForMime
-} from "./chunk-HLTXVNXT.mjs";
+} from "./chunk-HFAPPSAO.mjs";
 import {
-  hasWebGPUSupport,
+  hasWebGpu,
   probeDevice
-} from "./chunk-Q5Y27QLY.mjs";
+} from "./chunk-5FM7KAP7.mjs";
 
 // src/react/components/StudioPanel.tsx
 import { useCallback as useCallback2, useEffect as useEffect3, useRef as useRef3, useState as useState4 } from "react";
@@ -1925,7 +1925,7 @@ export {
   VideoEngine,
   VideoPreview,
   configureOnnxRuntime,
-  hasWebGPUSupport,
+  hasWebGpu as hasWebGPUSupport,
   planScene,
   probeDevice,
   resolveQualityTier,

@@ -219,6 +219,7 @@ const RUNTIME_DATA = [
     catalog: 'declared',
     tools: 'unknown',
     reach: 'page',
+    serverStamped: true,
   },
   {
     id: 'browser',
@@ -232,9 +233,13 @@ const RUNTIME_DATA = [
     catalog: 'declared',
     tools: 'unknown',
     reach: 'page',
+    serverStamped: true,
   },
   { id: 'kimi-code', automaticRank: Number.POSITIVE_INFINITY, label: 'Kimi Code', onDevice: false, catalog: 'declared', tools: 'all', reach: 'http', gatewayVendor: 'kimi-code', catalogAliases: KIMI_CODE_CATALOG_ALIASES, providerSampling: true, accountProvider: 'kimi' },
-];
+] as const satisfies readonly LocalRuntimeShape<string>[];
+
+/** Runtime metadata, in registry order. */
+export const LOCAL_RUNTIMES: readonly LocalRuntime[] = RUNTIME_DATA;
 
 /** The runtimes reached over HTTP — what a prober, a settings form or an endpoint
  *  builder iterates. */
@@ -244,6 +249,24 @@ export const LOCAL_RUNTIME_IDS: readonly LocalRuntimeId[] = LOCAL_RUNTIMES.map((
 
 export function isLocalRuntimeId(value: unknown): value is LocalRuntimeId {
   return typeof value === 'string' && (LOCAL_RUNTIME_IDS as readonly string[]).includes(value);
+}
+
+/** The runtimes that run inference on this device — read off the registry's `onDevice` flag. */
+export const ON_DEVICE_RUNTIME_IDS: readonly OnDeviceRuntimeId[] = LOCAL_RUNTIMES.filter((r) => r.onDevice).map(
+  (r) => r.id as OnDeviceRuntimeId,
+);
+
+/** The runtimes the server accepts as a client result's engine — read off `serverStamped`. */
+export const SERVER_STAMPED_RUNTIME_IDS: readonly ServerStampedRuntimeId[] = LOCAL_RUNTIMES.filter((r) => r.serverStamped).map(
+  (r) => r.id as ServerStampedRuntimeId,
+);
+
+export function isOnDeviceRuntimeId(value: unknown): value is OnDeviceRuntimeId {
+  return typeof value === 'string' && (ON_DEVICE_RUNTIME_IDS as readonly string[]).includes(value);
+}
+
+export function isServerStampedRuntimeId(value: unknown): value is ServerStampedRuntimeId {
+  return typeof value === 'string' && (SERVER_STAMPED_RUNTIME_IDS as readonly string[]).includes(value);
 }
 
 /**

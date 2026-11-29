@@ -14,6 +14,9 @@ importers:
 
   .:
     dependencies:
+      '@seanhogg/builderforce-memory-engine':
+        specifier: ^2026.10.67
+        version: 2026.10.67
       mp4-muxer:
         specifier: ^5.2.2
         version: 5.2.2
@@ -827,8 +830,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@seanhogg/builderforce-memory-engine@2026.10.65':
-    resolution: {integrity: sha512-lzZJmvS80wE4SuM4mUfxncWKPBeCFn/HU2xNMhkfTxOG6YHxe4RexaN7YJWMgWGT/9BGSyJpSRhnjOSJ0itz8Q==}
+  '@seanhogg/builderforce-memory-engine@2026.10.67':
+    resolution: {integrity: sha512-ITrY5vSsrpyrKDoSpXNmFhA+VpwsM323cSX4JP/3ipLMZ+oy9wn5LpmtvEWIQNYrvx6MYjEenjtzvk2YfJgvVg==}
     engines: {node: '>=18.0.0'}
 
   '@seanhogg/builderforce-sdk@0.8.2':
@@ -2323,7 +2326,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.68.0':
     optional: true
 
-  '@seanhogg/builderforce-memory-engine@2026.10.65': {}
+  '@seanhogg/builderforce-memory-engine@2026.10.67': {}
 
   '@seanhogg/builderforce-sdk@0.8.2': {}
 
@@ -2517,7 +2520,7 @@ snapshots:
 
   '@webdit/torch@file:../webdit/torch':
     dependencies:
-      '@seanhogg/builderforce-memory-engine': 2026.10.65
+      '@seanhogg/builderforce-memory-engine': 2026.10.67
 
   '@webgpu/types@0.1.74': {}
 

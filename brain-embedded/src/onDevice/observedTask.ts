@@ -6,7 +6,7 @@
  * through shared "last call" state.
  */
 
-import { approxTokens } from '../builtInAi/taskSession';
+import { estimateTokens } from '@seanhogg/builderforce-memory/tokens';
 import { reportOnDeviceFailure } from './onDeviceFailure';
 import type { OnDeviceObserver, OnDeviceTaskKind, ServedBy } from './onDeviceTasks';
 
@@ -22,7 +22,7 @@ export interface ObservedTaskContext {
 
 /** An estimate of the output's tokens: a string as is, anything else as its JSON. */
 function outputTokens(result: unknown): number {
-  return approxTokens(typeof result === 'string' ? result : JSON.stringify(result) ?? '');
+  return estimateTokens(typeof result === 'string' ? result : JSON.stringify(result) ?? '');
 }
 
 /**
@@ -49,7 +49,7 @@ export async function observedTask<R>(
       } else if (by) {
         ctx.observe({
           kind: ctx.kind, engine: by.engine, model: by.model, outcome: 'served', ms,
-          promptTokens: approxTokens(ctx.input), completionTokens: outputTokens(result),
+          promptTokens: estimateTokens(ctx.input), completionTokens: outputTokens(result),
         });
       }
     } catch (e) {

@@ -1,10 +1,10 @@
 import {
-  hasWebGPUSupport,
+  hasWebGpu,
   probeDevice,
   watchDeviceLoss
-} from "./chunk-Q5Y27QLY.mjs";
+} from "./chunk-5FM7KAP7.mjs";
 export {
-  hasWebGPUSupport,
+  hasWebGpu as hasWebGPUSupport,
   probeDevice,
   watchDeviceLoss
 };

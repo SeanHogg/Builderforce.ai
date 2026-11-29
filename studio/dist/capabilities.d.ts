@@ -1,4 +1,5 @@
 import { A as ActiveDevice, c as DeviceTarget } from './types-CZ7bJ5bT.js';
+export { hasWebGpu as hasWebGPUSupport, watchDeviceLoss } from '@seanhogg/builderforce-memory-engine/device';
 
 /**
  * Device router — the canonical place to ask "can this browser run the studio?"
@@ -32,12 +33,7 @@ interface ProbedDevice {
     /** Best-effort VRAM / unified-memory headroom in MB, or null when not exposed. */
     approxMemoryMb: number | null;
 }
-/**
- * Synchronous WebGPU-availability check. Returns true when the browser exposes
- * `navigator.gpu` — does NOT request an adapter, so it's safe to call during
- * render. Consumers that need the actual device should `await probeDevice('webgpu')`.
- */
-declare function hasWebGPUSupport(): boolean;
+
 /** Options for {@link probeDevice}. */
 interface ProbeOptions {
     /**
@@ -56,11 +52,5 @@ interface ProbeOptions {
  * checks this and renders / throws an unsupported state.
  */
 declare function probeDevice(target?: DeviceTarget, opts?: ProbeOptions): Promise<ProbedDevice | null>;
-/**
- * Attach a `GPUDevice.lost` handler. Exported so consumers that acquire a device
- * some other way (or want to re-arm after re-probing) share ONE loss-handling
- * decision instead of re-implementing the `reason === 'destroyed'` filter.
- */
-declare function watchDeviceLoss(device: GPUDevice, onLost: (info: GPUDeviceLostInfo) => void): void;
 
-export { type ProbeOptions, type ProbedDevice, hasWebGPUSupport, probeDevice, watchDeviceLoss };
+export { type ProbeOptions, type ProbedDevice, probeDevice };

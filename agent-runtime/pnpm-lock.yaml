@@ -127,8 +127,8 @@ importers:
         specifier: ^0.1.89
         version: 0.1.100
       '@seanhogg/builderforce-memory-engine':
-        specifier: ^2026.10.65
-        version: 2026.10.65
+        specifier: ^2026.10.67
+        version: 2026.10.67
       '@sinclair/typebox':
         specifier: 0.34.48
         version: 0.34.48
@@ -327,11 +327,11 @@ importers:
         specifier: 2.1.2
         version: 2.1.2
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.87
-        version: 2026.10.87(@seanhogg/builderforce-memory-engine@2026.10.65)
+        specifier: ^2026.10.93
+        version: 2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-mcp':
         specifier: ^2026.10.67
-        version: 2026.10.82(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.65)(@seanhogg/builderforce-memory@2026.10.87(@seanhogg/builderforce-memory-engine@2026.10.65))(fake-indexeddb@6.2.8)
+        version: 2026.10.82(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.8)
 
   extensions/a2a:
     devDependencies:
@@ -2662,6 +2662,10 @@ packages:
     resolution: {integrity: sha512-lzZJmvS80wE4SuM4mUfxncWKPBeCFn/HU2xNMhkfTxOG6YHxe4RexaN7YJWMgWGT/9BGSyJpSRhnjOSJ0itz8Q==}
     engines: {node: '>=18.0.0'}
 
+  '@seanhogg/builderforce-memory-engine@2026.10.67':
+    resolution: {integrity: sha512-ITrY5vSsrpyrKDoSpXNmFhA+VpwsM323cSX4JP/3ipLMZ+oy9wn5LpmtvEWIQNYrvx6MYjEenjtzvk2YfJgvVg==}
+    engines: {node: '>=18.0.0'}
+
   '@seanhogg/builderforce-memory-mcp@2026.10.82':
     resolution: {integrity: sha512-IWsz+B6nFHxOW0SaUJqlOoSpqZs8UsIpmM53oiVMR0rMYF9+4l2iRPxXnudEmBNeqRrNyA382hqFFt0PzQ0ORQ==}
     engines: {node: '>=18.0.0'}
@@ -2686,6 +2690,12 @@ packages:
     engines: {node: '>=18.0.0'}
     peerDependencies:
       '@seanhogg/builderforce-memory-engine': ^2026.10.65
+
+  '@seanhogg/builderforce-memory@2026.10.93':
+    resolution: {integrity: sha512-ICcSkRuU5cn282zrDNGd/4L8O/BG25jaYkQnQN+cTTqgj7wEt0md8MFdjCAD26tv//t//pipFg2vg97Get71OA==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      '@seanhogg/builderforce-memory-engine': ^2026.10.67
 
   '@selderee/plugin-htmlparser2@0.11.0':
     resolution: {integrity: sha512-P33hHGdldxGabLFjPPpaTxVolMrzrcegejx+0GxjrIb9Zv48D8yAIA/QTDR2dFl7Uz7urX8aX6+5bCZslr+gWQ==}
@@ -7523,14 +7533,16 @@ snapshots:
 
   '@seanhogg/builderforce-memory-engine@2026.10.65': {}
 
-  '@seanhogg/builderforce-memory-mcp@2026.10.82(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.65)(@seanhogg/builderforce-memory@2026.10.87(@seanhogg/builderforce-memory-engine@2026.10.65))(fake-indexeddb@6.2.8)':
+  '@seanhogg/builderforce-memory-engine@2026.10.67': {}
+
+  '@seanhogg/builderforce-memory-mcp@2026.10.82(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.8)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
       '@anthropic-ai/claude-agent-sdk': 0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
-      '@seanhogg/builderforce-memory': 2026.10.87(@seanhogg/builderforce-memory-engine@2026.10.65)
-      '@seanhogg/builderforce-memory-engine': 2026.10.65
+      '@seanhogg/builderforce-memory': 2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory-engine': 2026.10.67
       fake-indexeddb: 6.2.8
     transitivePeerDependencies:
       - '@cfworker/json-schema'
@@ -7540,6 +7552,11 @@ snapshots:
   '@seanhogg/builderforce-memory@2026.10.87(@seanhogg/builderforce-memory-engine@2026.10.65)':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.65
+
+  '@seanhogg/builderforce-memory@2026.10.93(@seanhogg/builderforce-memory-engine@2026.10.67)':
+    dependencies:
+      '@seanhogg/builderforce-memory-engine': 2026.10.67
+    optional: true
 
   '@selderee/plugin-htmlparser2@0.11.0':
     dependencies:
