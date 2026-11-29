@@ -12,7 +12,7 @@ import { useCallback, useEffect, type MutableRefObject } from 'react';
 import { drillKeyOf } from '../../compute/tasks/placement/request';
 import { dirKey } from '../../compute/tasks/markSet';
 import { folderIdOfMark } from '../../surface/transit/levelFrames';
-import type { DrillModel } from '../../surface/transit/useDrill';
+import { enterKeyOf, type DrillModel } from '../../surface/transit/useDrill';
 import type { StageBus } from '../anchor/stageBus';
 import { rigOf } from '../rig/rigOfBus';
 import { now } from '../tween';
@@ -72,10 +72,10 @@ export interface LevelSteps {
 export function useLevelSteps(i: LevelStepsIn): LevelSteps {
     const { bus, state, pending, goal, blocked, add, setTrail, ms, band, candidates, stack, leaveCode, codeBack, outToBand, stepIn } = i;
 
-    // The skip rule: a system or an app that holds exactly one child is not stood on, its child is entered in its place. The
+    // The skip rule (checked as each placement settles): a system or an app that holds exactly one child is not stood on, its child is entered in its place. The
     // placement's own level descriptor says what the level holds; the nest entry follows the frame it was recorded for, and keeps
     // the mark it was entered from (the folder's), apart from the drill key it is rewritten to.
-    useEffect(() => bus.onPlacement(() => {
+    useEffect(() => bus.onSettle(() => {
         const p = bus.placement, s = state.current;
         const top = s.drill.stack.at(-1), level = p?.level;
         if (!p || !top || !level || level.level !== top.level || level.ref !== top.ref || level.children.length !== 1 || level.total !== 1) return;
@@ -87,7 +87,7 @@ export function useLevelSteps(i: LevelStepsIn): LevelSteps {
         const check = s.drill.canEnter(id);
         if (!check.can || pending.current) return;
         const was = s.entries.get(drillKeyOf(top) ?? '');
-        if (was) add({ ...was, drill: `${check.level}:${check.ref}` });
+        if (was) add({ ...was, drill: enterKeyOf(check, id) });
         pending.current = true;
         s.drill.enter(id, true);
     }), [bus, add, state, pending]);

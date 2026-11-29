@@ -42,6 +42,17 @@ describe('weight store (builderforce-studio-weights v1)', () => {
     expect(Array.from(new Uint8Array(bytes!))).toEqual([1, 2, 3, 4, 5]);
   });
 
+  it('regression: the owner store keeps the frozen db/store names and finds an entry written under them', async () => {
+    expect(WEIGHT_DB).toEqual({ dbName: 'builderforce-studio-weights', storeName: 'weights', dbVersion: 1 });
+    const factory = new IDBFactory();
+    await seedLegacyDb(factory, 'sd-turbo/unet/model.onnx', Uint8Array.from([6]).buffer);
+
+    const store = createWeightStore(factory);
+    await expect(store.has('sd-turbo/unet/model.onnx')).resolves.toBe(true);
+    const dbs = await factory.databases();
+    expect(dbs.map((d) => d.name)).toEqual(['builderforce-studio-weights']);
+  });
+
   it('misses cleanly on an absent key', async () => {
     const store = createWeightStore(new IDBFactory());
     await expect(store.read('nope/model.onnx')).resolves.toBeNull();

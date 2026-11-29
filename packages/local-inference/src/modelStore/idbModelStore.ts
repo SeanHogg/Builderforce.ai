@@ -7,7 +7,7 @@
  * re-downloads.
  */
 
-import { lazyIdbStore } from './idb.js';
+import { lazyIdbStore } from '@seanhogg/builderforce-memory/idb';
 import type { ModelStore, ModelStoreEntry } from './port.js';
 import { collectBytes, streamOfBytes } from './streams.js';
 

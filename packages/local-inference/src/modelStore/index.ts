@@ -15,7 +15,6 @@ export {
   createCacheStorageModelStore,
   type CacheStorageModelStoreOptions,
 } from './cacheStorageModelStore.js';
-export { done, lazyIdbStore, openIdbStore, request, type IdbStore, type IdbStoreConfig } from './idb.js';
 export {
   downloadModel,
   type ModelDownloadOptions,

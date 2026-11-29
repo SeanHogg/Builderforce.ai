@@ -3,6 +3,7 @@
  * (PRD 42 Part D). Provenance whitelist, text cap, json via the caller's validator.
  */
 import { describe, expect, it } from 'vitest';
+import { SERVER_STAMPED_RUNTIME_IDS } from '@seanhogg/builderforce-local-inference';
 import {
   CLIENT_JSON_OBJECT_SPEC, CLIENT_RESULT_MODEL_MAX, parseClientResult, readClientResult,
 } from './clientResult';
@@ -15,6 +16,14 @@ const JSON_SPEC = { kind: 'json', validate: isNumberArray } as const;
 describe('parseClientResult: provenance', () => {
   it.each(['browser', 'bfi', 'webllm', 'bfi-serve'])('accepts the %s engine', (engine) => {
     expect(parseClientResult({ text: 'hi', provenance: { engine, model: 'm' } }, TEXT)).toEqual({ ok: true, value: 'hi', provenance: { engine, model: 'm' } });
+  });
+
+  it.each([...SERVER_STAMPED_RUNTIME_IDS])('regression: %s, a server-stamped runtime in the registry, is accepted (no second list to drift)', (engine) => {
+    expect(parseClientResult({ text: 'hi', provenance: { engine, model: 'm' } }, TEXT)).toEqual({ ok: true, value: 'hi', provenance: { engine, model: 'm' } });
+  });
+
+  it('regression: a registry runtime that is not server-stamped is refused', () => {
+    expect(parseClientResult({ text: 'hi', provenance: { engine: 'ollama', model: 'm' } }, TEXT)).toEqual({ ok: false, reason: 'provenance_engine_invalid' });
   });
 
   it('accepts the retired `synapse` engine from an older client and stores it as `bfi-serve`', () => {

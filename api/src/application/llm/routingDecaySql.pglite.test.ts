@@ -40,6 +40,13 @@ describe('decayWeightSql', () => {
     expect(decayWeight(-5 * DAY_S * 1000)).toBe(1);
   });
 
+  it.each([0, -3, Number.NaN])('regression: half-life %s weighs 1 in SQL (no divide by zero), as decayWeight does', async (halfLifeDays) => {
+    const expr = decayWeightSql(`(now() - interval '5 days')`, halfLifeDays);
+    const { rows } = await pg.query<{ w: number }>(`select ${expr} as w`);
+    expect(Number(rows[0]!.w)).toBe(1);
+    expect(decayWeight(5 * DAY_S * 1000, halfLifeDays)).toBe(1);
+  });
+
   it('embeds the column expression and the half-life in seconds once', () => {
     const sqlText = decayWeightSql('"t"."created_at"');
     expect(sqlText).toContain('now() - "t"."created_at"');

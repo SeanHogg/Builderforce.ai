@@ -73,3 +73,33 @@ describe('bfiChunks', () => {
     await expect(run2).rejects.toBeDefined();
   });
 });
+
+describe('bfiChunks crash path', () => {
+  it('regression: a crash arriving after the request was aborted ends with the abort reason', async () => {
+    const { engine } = fakeEngine();
+    const crashes: BfiCrashes = new Set();
+    const ctrl = new AbortController();
+    const reason = new Error('user stopped');
+    const mapError = vi.fn((e: unknown) => e);
+    const run = (async () => {
+      for await (const _ of bfiChunks(engine, '{}', ctrl.signal, mapError, crashes)) void _;
+    })();
+    ctrl.abort(reason);
+    for (const onCrash of crashes) onCrash(new Error('trap'));
+    await expect(run).rejects.toBe(reason);
+    expect(mapError).not.toHaveBeenCalled();
+  });
+
+  it('regression: a crash maps through mapError (trapped / gpuGone mapping), not raw', async () => {
+    const { engine } = fakeEngine();
+    const crashes: BfiCrashes = new Set();
+    const mapError = vi.fn(() => new Error('bfi_engine_crashed: mapped'));
+    const run = (async () => {
+      for await (const _ of bfiChunks(engine, '{}', undefined, mapError, crashes)) void _;
+    })();
+    const raw = new Error('RuntimeError: unreachable');
+    for (const onCrash of crashes) onCrash(raw);
+    await expect(run).rejects.toThrow('bfi_engine_crashed: mapped');
+    expect(mapError).toHaveBeenCalledWith(raw);
+  });
+});

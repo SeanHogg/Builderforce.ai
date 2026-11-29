@@ -24,12 +24,18 @@ importers:
         specifier: ^5.1.4
         version: 5.1.4
     devDependencies:
+      '@builderforce/model-catalog':
+        specifier: link:../packages/model-catalog
+        version: link:../packages/model-catalog
       '@builderforce/voice-provenance':
         specifier: link:../packages/voice-provenance
         version: link:../packages/voice-provenance
       '@huggingface/transformers':
         specifier: ^3.8.1
         version: 3.8.1(@types/node@24.13.2)
+      '@seanhogg/builderforce-local-inference':
+        specifier: link:../packages/local-inference
+        version: link:../packages/local-inference
       '@seanhogg/builderforce-sdk':
         specifier: ^0.8.1
         version: 0.8.2

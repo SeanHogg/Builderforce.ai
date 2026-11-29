@@ -130,6 +130,9 @@ export async function sendRuntimeErrorReport(
   const projectId = Number.isFinite(projectIdRaw) && projectIdRaw > 0 ? projectIdRaw : null;
 
   try {
+    // The credential and the platform it belongs to come from the same linked
+    // `~/.builderforce/.env` pair, so the key is never sent to a different origin.
+    const apiBase = readSharedEnvVar("BUILDERFORCE_URL");
     const res = await requestBuilderforce("/api/quality-ingest/client-report", apiKey, {
       method: "POST",
       headers: {
@@ -152,7 +155,7 @@ export async function sendRuntimeErrorReport(
         ],
       }),
       signal: AbortSignal.timeout(REPORT_TIMEOUT_MS),
-    });
+    }, apiBase);
     if (!res.ok) {
       logDebug(`[error-report] returned HTTP ${res.status}`);
     }

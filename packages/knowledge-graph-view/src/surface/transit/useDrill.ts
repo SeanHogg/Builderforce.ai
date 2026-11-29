@@ -22,7 +22,10 @@ import { SYMBOL_FILES, isClassLike, membersOfClass, symbolSort, symbolsOf, symbo
 export interface Reanchored { seq: number; moves: ReadonlyMap<string, string> }
 
 /** `ref` is the frame's own ref: a station id, a folder path (system, app) or a node ref. A folder mark is asked about by its slot key (`dir:<path>`). */
-export type EnterCheck = { can: true; level: DrillLevel; ref: string } | { can: false; reason: 'noSymbols' | 'leaf' | 'deepest' | 'unknown' };
+export type EnterCheck = { can: true; level: DrillLevel; ref?: string } | { can: false; reason: 'noSymbols' | 'leaf' | 'deepest' | 'unknown' };
+
+/** The drill key (`level:ref`) of the frame an allowed enter of `id` lands on: `ref` only differs from `id` for a folder. */
+export const enterKeyOf = (check: Extract<EnterCheck, { can: true }>, id: string): string => `${check.level}:${check.ref ?? id}`;
 
 /** Reads the definitions of some files (the source's `symbolsOf` bound to its root); undefined on a host that cannot. */
 export type SymbolLoader = (fileRefs: string[]) => Promise<SymbolRecord[]>;
@@ -149,19 +152,19 @@ export function useDrill(graph: KnowledgeGraph | null, world: StationModel, load
                 if (!frame) return { can: false, reason: 'unknown' };
                 return LEVEL_RANK[frame.level] > LEVEL_RANK[level] ? { can: true, level: frame.level, ref: frame.ref } : { can: false, reason: 'deepest' };
             }
-            return world.byId.has(id) ? { can: true, level: 'package', ref: id } : { can: false, reason: 'unknown' };
+            return world.byId.has(id) ? { can: true, level: 'package' } : { can: false, reason: 'unknown' };
         }
         if (!full || !hasSymbols(full)) return { can: false, reason: 'noSymbols' };
         if (level === 'package' && symbolsOfFile(symbolsOf(full), id).length === 0) return { can: false, reason: 'noSymbols' };
         if (level === 'class' && full.nodes.find((n) => n.ref === id)?.kind !== 'symbol') return { can: false, reason: 'noSymbols' };
-        return { can: true, level: next, ref: id };
+        return { can: true, level: next };
     }, [stack, view, world, full, graph]);
 
     // The frame an enter lands on: a system or an app is named as the outline names it; a package or deeper keeps its own name.
     const frameOf = useCallback((id: string): DrillFrame | null => {
         const check = canEnter(id);
         if (!check.can) return null;
-        if (check.level === 'system' || check.level === 'app') return graph ? folderFrameOf(graph, check.ref) : null;
+        if (check.level === 'system' || check.level === 'app') return graph ? folderFrameOf(graph, check.ref ?? id) : null;
         const name = view?.stations.byId.get(id)?.name ?? world.byId.get(id)?.name ?? id;
         return check.level === 'package' ? { level: check.level, ref: id, name, files: anchorFilesOf(world, id) } : { level: check.level, ref: id, name };
     }, [canEnter, graph, view, world]);

@@ -8,6 +8,7 @@
  */
 
 import * as ort from 'onnxruntime-web';
+import { deviceMemoryFit } from '@seanhogg/builderforce-local-inference';
 import type { ActiveDevice, DiffusionModelId, OrtInputSpec, OrtTensorDtype } from '../types';
 import { MODEL_REGISTRY } from './diffusion-models';
 import { configureOnnxRuntime } from './onnx-runtime-config';
@@ -15,6 +16,9 @@ import { configureOnnxRuntime } from './onnx-runtime-config';
 // Apply shared ONNX runtime config (WASM CDN paths, thread count) once at
 // module load. Idempotent — safe to call from multiple modules.
 configureOnnxRuntime();
+
+/** Studio states device memory and each model's minimum in MiB; the owner compares bytes. */
+const BYTES_PER_MB = 1024 * 1024;
 
 /** A builder produces the raw payload + shape; {@link materializeTensor} wraps it
  *  in a Tensor of the declared dtype. Splitting "compute the value" from "type
@@ -87,8 +91,13 @@ export function checkMemoryForModel(
   minVramMb: number,
   modelId: string,
 ): string | null {
-  if (approxMemoryMb === null) return null;
-  if (approxMemoryMb >= minVramMb) return null;
+  // The comparison lives in the owner (`deviceMemoryFit`); this site only converts MB to bytes
+  // and words the message from Studio's own figures.
+  const fit = deviceMemoryFit(
+    approxMemoryMb === null ? null : approxMemoryMb * BYTES_PER_MB,
+    minVramMb * BYTES_PER_MB,
+  );
+  if (fit.fits || approxMemoryMb === null) return null;
   return (
     `Insufficient memory for ${modelId}: device reports ` +
     `~${(approxMemoryMb / 1024).toFixed(1)} GB available, ` +

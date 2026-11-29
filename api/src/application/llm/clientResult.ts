@@ -12,14 +12,19 @@
  * Only ever used for summaries, rewrites and judgements of the user's OWN content.
  * Grading and authorization routes must not call this (PRD 42 principle 6, done-check 8).
  */
-import { normalizeLocalRuntimeId } from '@seanhogg/builderforce-local-inference';
+import {
+  isServerStampedRuntimeId,
+  normalizeLocalRuntimeId,
+  type ServerStampedRuntimeId,
+} from '@seanhogg/builderforce-local-inference';
 
 /**
- * The engines a client result may name — what can actually run on a device. `synapse` is the retired id of
- * `bfi-serve` that older clients still send: accepted, and stored as `bfi-serve` (INF-G019 drops it).
+ * The engines a client result may name — the registry's `serverStamped` runtimes (the owner:
+ * local-inference), plus any retired spelling of one that older clients still send (`synapse` for
+ * `bfi-serve`: accepted via `normalizeLocalRuntimeId`, stored as the current id; INF-G019 drops it).
+ * Stored provenance always carries the current id.
  */
-export const CLIENT_RESULT_ENGINES = ['browser', 'bfi', 'webllm', 'bfi-serve', 'synapse'] as const;
-export type ClientResultEngine = (typeof CLIENT_RESULT_ENGINES)[number];
+export type ClientResultEngine = ServerStampedRuntimeId;
 
 
 /** `llm_usage_log.model` is varchar(200); the contract is tighter. */
@@ -67,11 +72,11 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 function parseProvenance(raw: unknown): ClientResultProvenance | string {
   if (!isRecord(raw)) return 'provenance_required';
   const { engine, model } = raw;
-  if (typeof engine !== 'string' || !(CLIENT_RESULT_ENGINES as readonly string[]).includes(engine)) return 'provenance_engine_invalid';
+  // The registry owns the alias table (retired `synapse` -> `bfi-serve`) and the stamped set.
+  const current = typeof engine === 'string' ? normalizeLocalRuntimeId(engine) : undefined;
+  if (!isServerStampedRuntimeId(current)) return 'provenance_engine_invalid';
   if (typeof model !== 'string' || model.trim() === '' || model.length > CLIENT_RESULT_MODEL_MAX) return 'provenance_model_invalid';
-  const accepted = engine as ClientResultEngine;
-  // The retired `synapse` is stored as `bfi-serve`: the shared registry owns the alias table.
-  return { engine: (normalizeLocalRuntimeId(accepted) ?? accepted) as ClientResultEngine, model };
+  return { engine: current, model };
 }
 
 export function parseClientResult(raw: unknown, spec: { kind: 'text'; maxChars: number }): ParsedClientResult<string>;

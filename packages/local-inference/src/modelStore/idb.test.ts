@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { createIdbModelStore as createModelCache } from './idbModelStore.js';
-import { lazyIdbStore, openIdbStore } from './idb.js';
+import { lazyIdbStore, openIdbStore } from '@seanhogg/builderforce-memory/idb';
 
 const encoder = new TextEncoder();
 

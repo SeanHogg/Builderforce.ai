@@ -721,9 +721,8 @@ Target survivors, one per job:
 Gaps:
 
 - `INF-G001` **The vendored `bfi-web` is stale**: 2026.10.10, while the crate is 2026.10.12. It has no drift guard.
-- `INF-G002` **webcontainers `inference/` has no consumer.** It holds the ONNX, wllama and WebLLM adapters.
-- `INF-G003` **webcontainers `kvcache/*` has no engine feeding it.**
-- `INF-G004` **webcontainers `adaptive/` and `learning/` have no consumer found.** They duplicate the fit and routing logic.
+- `INF-G003` **The KV prefix cache has no engine feeding it.** It moved to brain-embedded `execution/kvcache` (`withPrefixCaches` in `pageEngineSet.ts`), but no page engine implements `kv`, so it is a pass-through. Restore and snapshot also run outside the engine queue. Fix in progress (2026-11-28): serialise inside the queue and implement `kv` on the bfi engine if its worker exposes a KV snapshot.
+- `INF-G020` **God files found in the restructure review (2026-11-28):** `studio/src/react/components/StudioPanel.tsx` (1253 lines) and `frontend/src/lib/browserRuntime/workspaceShell.ts` (429). Split each into a container, hooks and a typed client. `bfiEngine.ts` (430) is being split with INF-G003.
 - `INF-G005` **About 9 model catalogs exist**, and agent-runtime hard-codes context windows and prices (`models-config.providers.ts`, `*-models.ts`).
 - `INF-G007` **3 fit/hardware-budget implementations exist** (Rust `bfi-runtime` fit and `kv_plan`, TS `local-inference/fit.ts`, webcontainers `adaptive/`). The `bf-local` copy was deleted with Synapse.
 - `INF-G008` **About 10 model pickers exist.** The api pickers (`pickCloudModel`, `byo*`, `poolRouting`, `proxySeed`) sit outside `model-router`.

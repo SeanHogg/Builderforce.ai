@@ -716,10 +716,6 @@ export async function startDispatchedExecution(
   };
 
   if (!delivered) {
-    if (hostBound) {
-      const refusal = await checkCloudStart();
-      if (refusal) return refuseCloudStart(refusal);
-    }
     // Monthly cloud-run allowance: a cloud run executes on OUR infra even with a BYO model,
     // so it consumes the allowance. This choke point covers every cloud entry. Over the cap
     // fails fast with an upgrade hint; superadmin / unlimited pass; a metering error fails OPEN.
@@ -747,6 +743,10 @@ export async function startDispatchedExecution(
         actingUserId: opts?.actingUserId ?? null, cloudBound: true,
       });
       if (refusedAsCloud) return refusedAsCloud;
+      // Same order as a run that was cloud-bound from the start: admitted first, then
+      // entitlement / ticket-branch checked (a refusal here fails the admitted run).
+      const refusal = await checkCloudStart();
+      if (refusal) return refuseCloudStart(refusal);
     }
 
     // Every cloud run is driven by the durable runner (CloudRunnerDO). The run carries

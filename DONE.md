@@ -1,3 +1,9 @@
+## ✅ RESOLVED 2026-11-28 — webcontainers inference code moved to its owners (INF-G002, INF-G004)
+
+- `INF-G002`: webcontainers `inference/` is deleted, except `modelCache.ts`, which moves with item 34. The engine drivers and the inference worker now live in brain-embedded `pageEngines/`. The Opus review found no importers of the deleted ONNX and wllama adapters anywhere under `C:\code\agentic`.
+- `INF-G004`: webcontainers `adaptive/` and `learning/` are deleted. The adaptive controller and learner now live in brain-embedded `execution/` and are wired through `bfiBackendAdvisor` (bfi webgpu vs cpu) and `tuning.ts` (ε = 0.1).
+- The review (2026-11-28) checked the moves: tests moved with identical `expect` lines, and there are no stale importers. Its correctness findings (abort mapping in `bfiChunks`, KV cache serialisation, plan mutation) are tracked under INF-G003 and are being fixed.
+
 ## ✅ RESOLVED 2026-11-28 — `@seanhogg/builderforce-insights` is on npm
 
 - The maintainer published `@seanhogg/builderforce-insights@2026.11.30` from `insights-sdk` by hand, which was its first publish. `npm view` confirms it is live, so `frontend`'s `^2026.11.30` dependency now installs. Release's publish job had returned E404 because CI's `NPM_TOKEN` could not create a new package name. Later versions publish through CI once the token (or a trusted publisher) has access to the package.

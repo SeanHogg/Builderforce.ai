@@ -3,7 +3,7 @@
   "version": "2026.10.0",
   "private": true,
   "type": "module",
-  "description": "Learned Model Routing (PRD 13) contract + pure decision logic shared by the cloud router (Worker) and the on-prem/IDE host (Node): the action-type taxonomy, the model quality score, the pure ranker, the role→model resolver, the routing scope token, and the run-outcome write-back payload. Dependency-free and I/O-free by contract.",
+  "description": "Learned Model Routing (PRD 13) contract + pure decision logic shared by the cloud router (Worker) and the on-prem/IDE host (Node): the action-type taxonomy, the model quality score, the pure ranker, the role→model resolver, the routing scope token, and the run-outcome write-back payload. I/O-free by contract; its only runtime dependency is @seanhogg/builderforce-memory (retrieval decay, stats), with memory-engine as that package's required peer.",
   "exports": {
     ".": "./src/index.ts"
   },

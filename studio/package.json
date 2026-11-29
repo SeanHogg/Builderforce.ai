@@ -86,12 +86,15 @@
     "react-dom": { "optional": true }
   },
   "dependencies": {
+    "@seanhogg/builderforce-memory": "^2026.10.93",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "mp4-muxer": "^5.2.2",
     "webm-muxer": "^5.1.4"
   },
   "devDependencies": {
     "@builderforce/voice-provenance": "link:../packages/voice-provenance",
+    "@builderforce/model-catalog": "link:../packages/model-catalog",
+    "@seanhogg/builderforce-local-inference": "link:../packages/local-inference",
     "@webdit/shared": "file:../webdit/shared",
     "@webdit/runtime": "file:../webdit/runtime",
     "@webdit/torch": "file:../webdit/torch",

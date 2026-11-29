@@ -1,8 +1,8 @@
 {
   "name": "@seanhogg/builderforce-local-inference",
-  "version": "2026.11.2",
+  "version": "2026.11.3",
   "type": "module",
-  "description": "LOCAL-FIRST inference for every client that runs the shared agent loop on the user's machine (the VS Code extension, the Chrome extension, the in-browser runtime): the on-device runtime registry (Synapse/bfi, Ollama, FreeToken, the browser's built-in model) and the `local/<runtime>/<model>` ref grammar, a never-throwing probe of what each runtime serves and can do, the CatalogView binding that prices local models at zero, the plan + failover rule that tries a capable local model first and falls back to the cloud gateway, the ONE model-weight store port (IndexedDB, Cache Storage and memory adapters) and the callback-to-async-iterable queue. Pure; the host injects `fetch`, so it runs in Node, a page and an MV3 service worker alike.",
+  "description": "LOCAL-FIRST inference for every client that runs the shared agent loop on the user's machine (the VS Code extension, the Chrome extension, the in-browser runtime): the on-device runtime registry (Synapse/bfi, Ollama, FreeToken, the browser's built-in model) and the `local/<runtime>/<model>` ref grammar, a never-throwing probe of what each runtime serves and can do, the CatalogView binding that prices local models at zero, the plan + failover rule that tries a capable local model first and falls back to the cloud gateway, and the callback-to-async-iterable queue. The ONE model-weight store port (IndexedDB, Cache Storage and memory adapters) is the browser-only `./model-store` subpath. The root entry is pure and runtime-neutral; the host injects `fetch`, so it runs in Node, a page and an MV3 service worker alike.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -10,7 +10,8 @@
     "directory": "packages/local-inference"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./model-store": "./src/modelStore/index.ts"
   },
   "types": "./src/index.ts",
   "scripts": {
@@ -22,12 +23,22 @@
   "files": ["dist"],
   "publishConfig": {
     "access": "public",
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.mjs",
+    "types": "./dist/index.d.ts",
     "exports": {
       ".": {
         "import": { "types": "./dist/index.d.ts", "default": "./dist/index.mjs" },
         "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+      },
+      "./model-store": {
+        "import": { "types": "./dist/model-store.d.ts", "default": "./dist/model-store.mjs" },
+        "require": { "types": "./dist/model-store.d.cts", "default": "./dist/model-store.cjs" }
       }
     }
+  },
+  "dependencies": {
+    "@seanhogg/builderforce-memory": "^2026.10.93"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.0.0",

@@ -20,9 +20,9 @@ export interface KvState {
 }
 
 /**
- * KV snapshot/restore port a page engine MAY expose (`PageEngine.kv`). The engine
- * serializes its own turns (the engine queue), so tokenize → generate → snapshot of one
- * turn never interleaves with another's.
+ * KV snapshot/restore port a page engine MAY expose (`PageEngine.kv`). `withPrefixCache`
+ * serializes whole turns (tokenize → restore → generate → snapshot) behind ONE queue, so
+ * one turn's KV state never interleaves with another's.
  *
  * Contract: after `restore(state)` the NEXT chat whose prompt tokens start with
  * `state.tokens` must prefill only the remaining tokens, and must always re-evaluate at
@@ -40,6 +40,9 @@ export interface KvStatePort {
    */
   snapshot(upTo: number): Promise<KvState>;
   restore(state: KvState): Promise<void>;
+  /** Drop whatever KV state is live. Called when a `restore` throws part-way, so the next
+   *  turn prefills from empty rather than from a half-restored state. */
+  reset?(): void | Promise<void>;
 }
 
 /** Quantization formats Phase 5 routes on. `fp16` is local to this module. */

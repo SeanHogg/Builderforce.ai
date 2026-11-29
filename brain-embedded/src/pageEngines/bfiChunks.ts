@@ -52,7 +52,7 @@ export async function* bfiChunks(
   const onAbort = () => controller.abort(signal?.reason);
   signal?.addEventListener('abort', onAbort, { once: true });
   const stream = createPushStream<ChatCompletionChunk>();
-  const onCrash = (error: unknown): void => stream.fail(error);
+  const onCrash = (error: unknown): void => stream.fail(signal?.aborted ? abortReason(signal) : mapError(error));
   crashes.add(onCrash);
   engine
     .chat(

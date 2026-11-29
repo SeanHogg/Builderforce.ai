@@ -16,6 +16,8 @@ const DAY_SECONDS = 24 * 60 * 60;
 /** SQL expression (float8) for the decay weight of an observation stamped `timestampSql`:
  *  1 now, 0.5 one half-life ago. `timestampSql` must be a trusted SQL expression, never user input. */
 export function decayWeightSql(timestampSql: string, halfLifeDays: number = ROUTING_HALF_LIFE_DAYS): string {
+  // `decayWeight` (memory's) gives 1 for a non-positive / non-finite half-life: no decay, never a divide by zero.
+  if (!Number.isFinite(halfLifeDays) || halfLifeDays <= 0) return '1::float8';
   const halfLifeSeconds = halfLifeDays * DAY_SECONDS;
   return `power(0.5::float8, greatest(extract(epoch from (now() - ${timestampSql}))::float8, 0) / ${halfLifeSeconds})`;
 }

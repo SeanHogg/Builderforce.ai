@@ -17,7 +17,7 @@
 import { entryFileOf } from '../../surface/stations';
 import { folderOfKey, markOfFolderId, structuralDepth } from '../../surface/transit/levelFrames';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DrillModel } from '../../surface/transit/useDrill';
+import { enterKeyOf, type DrillModel } from '../../surface/transit/useDrill';
 import type { StageBus } from '../anchor/stageBus';
 import { ZOOM_BANDS, type ZoomBand } from '../labels/lod';
 import { rigOf } from '../rig/rigOfBus';
@@ -161,7 +161,7 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
                 s.drill.openFile(file);
                 return;
             }
-            const e = nestEntryOf(p, focus.slot, `${check.level}:${check.ref}`, c.key);
+            const e = nestEntryOf(p, focus.slot, enterKeyOf(check, c.id), c.key);
             if (e) add(e);
             pending.current = true;
             s.drill.enter(c.id);

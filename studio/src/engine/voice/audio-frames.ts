@@ -14,6 +14,8 @@
  * swaps the *weights* it operates on — the transform contract here stays fixed.
  */
 
+import { cosineSimilarity as memoryCosineSimilarity } from '@seanhogg/builderforce-memory/retrieval';
+
 /** Default analysis configuration. 24 kHz mono mirrors the OpenAI/ElevenLabs PCM
  *  contract the agent-runtime TTS layer already emits, so cloned audio muxes into
  *  the same pipeline with no resample. */
@@ -337,19 +339,12 @@ export function l2Normalize(v: Float32Array): Float32Array {
 }
 
 /** Cosine similarity of two equal-length vectors. Shared by speaker-identity
- *  verification and codebook nearest-neighbour search. */
+ *  verification and codebook nearest-neighbour search. The maths is memory's
+ *  `cosineSimilarity` (the owner); this only refuses mismatched lengths, because
+ *  memory compares over the shorter length and an identity check must not. */
 export function cosineSimilarity(a: ArrayLike<number>, b: ArrayLike<number>): number {
   if (a.length !== b.length) {
     throw new Error(`cosineSimilarity: length mismatch (${a.length} vs ${b.length})`);
   }
-  let dot = 0;
-  let na = 0;
-  let nb = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    na += a[i] * a[i];
-    nb += b[i] * b[i];
-  }
-  const denom = Math.sqrt(na) * Math.sqrt(nb);
-  return denom > 0 ? dot / denom : 0;
+  return memoryCosineSimilarity(a, b);
 }

@@ -20,7 +20,7 @@ const sourceAliases = sourcePackageAliasMap(path.resolve(root, '..', '..'));
  */
 export default defineConfig(
   libraryConfig({
-    entry: { index: 'src/index.ts' },
+    entry: { index: 'src/index.ts', 'model-store': 'src/modelStore/index.ts' },
     dts: {
       resolve: [/^@builderforce\//],
       compilerOptions: {

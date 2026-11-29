@@ -21,7 +21,9 @@
     // lives outside `src` — so no `rootDir`/`outDir` (either holds every compiled
     // file to one root, TS6059). tsup supplies its own outDir.
     "paths": {
-      "@builderforce/voice-provenance": ["../packages/voice-provenance/src/index.ts"]
+      "@builderforce/voice-provenance": ["../packages/voice-provenance/src/index.ts"],
+      "@builderforce/model-catalog": ["../packages/model-catalog/src/index.ts"],
+      "@seanhogg/builderforce-local-inference": ["../packages/local-inference/src/index.ts"]
     },
     "types": ["@types/node", "@webgpu/types"]
   },

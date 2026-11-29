@@ -42,6 +42,9 @@ import {
 } from '@seanhogg/builderforce-local-inference';
 import { createBfiBackendAdvisor, type BfiBackendAdvisor } from './bfiBackendAdvisor';
 import { bfiChunks, type BfiCrashes } from './bfiChunks';
+import { predictedContext } from './bfiContext';
+import { bfiError, crashError } from './bfiErrors';
+import { cancellable, releasing } from './bfiStreams';
 import { BFI_UNSUPPORTED, anyBfiModelDownloaded, bfiSupportWithoutWasm, restrictBackends } from './bfiSupport';
 import { catalogProbe } from './catalogProbe';
 import { reportPageEngineFailure } from './engineFailure';
@@ -143,95 +146,6 @@ export interface BfiEngineOptions {
   advisor?: BfiBackendAdvisor;
   ttlMs?: number;
   now?: () => number;
-}
-
-/** `bfi-web` rejects with `<code>: <detail>`; the codes that are not a 500 map here. */
-const BFI_STATUS: Readonly<Record<string, number>> = {
-  webgpu_unavailable: 503,
-  cpu_memory_exceeded: 503,
-  context_exceeded: 413,
-  invalid_request: 400,
-};
-
-function bfiError(e: unknown): unknown {
-  if (e instanceof PageEngineError) return e;
-  const message = errorMessage(e);
-  const code = /^([a-z_]+):/.exec(message)?.[1];
-  return code && BFI_STATUS[code] ? new PageEngineError(BFI_STATUS[code], code, message) : e;
-}
-
-/** The refusal a trap ends a turn with — its message carries the code the chat's error
- *  banner localizes (`chatErrorAction`). */
-const crashError = (e: unknown): PageEngineError =>
-  new PageEngineError(503, 'bfi_engine_crashed', `bfi_engine_crashed: ${errorMessage(e)}`);
-
-/** `bfi`'s context floor — a load never goes below it — so a row with no KV shape is
- *  predicted at the honest minimum, never at its trained window. */
-const BFI_CONTEXT_FLOOR = 2_048;
-
-/** The window `bfi` will serve for `row` on this device and backend, before anything
- *  is loaded. */
-function predictedContext(
-  engine: BfiEngineStatic,
-  row: LocalCatalogModel,
-  support: LocalDeviceSupport,
-  backend: LocalBackend,
-): number {
-  const cpuBudget = support.backends?.cpu?.kvBudgetBytes;
-  const planned = !row.kv
-    ? 0
-    : backend === 'cpu'
-      ? engine.contextFor({
-          ...row.kv,
-          trainedContext: row.contextTokens,
-          backend: 'cpu',
-          ...(cpuBudget ? { kvBudgetBytes: cpuBudget } : {}),
-        })
-      : engine.contextFor({
-          ...row.kv,
-          trainedContext: row.contextTokens,
-          f16: support.f16,
-          maxStorageBufferBindingSizeBytes: support.maxStorageBufferBindingSizeBytes ?? support.maxBufferBytes,
-        });
-  return planned > 0 ? planned : Math.min(BFI_CONTEXT_FLOOR, row.contextTokens);
-}
-
-/** The store's byte stream behind a reader this engine owns, so a load that fails
- *  part-way (or never reads to the end) still cancels it — closing the file, or the
- *  bridge read, behind it. */
-function cancellable(source: ReadableStream<Uint8Array>): { stream: ReadableStream<Uint8Array>; cancel(): void } {
-  const reader = source.getReader();
-  let finished = false;
-  const stream = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const next = await reader.read();
-      if (next.done) {
-        finished = true;
-        controller.close();
-      } else controller.enqueue(next.value);
-    },
-    cancel(reason) {
-      finished = true;
-      return reader.cancel(reason);
-    },
-  });
-  return {
-    stream,
-    cancel() {
-      if (finished) return;
-      finished = true;
-      void reader.cancel().catch((e: unknown) => reportPageEngineFailure('bfi', 'cancel', e));
-    },
-  };
-}
-
-/** `chunks`, releasing the engine queue when the stream ends — however it ends. */
-async function* releasing(chunks: AsyncGenerator<ChatCompletionChunk>, release: () => void): AsyncGenerator<ChatCompletionChunk> {
-  try {
-    yield* chunks;
-  } finally {
-    release();
-  }
 }
 
 export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {

@@ -26,8 +26,26 @@ export function requestBuilderforce(
   return fetchBuilderforce(`${builderforceApiBase(apiBase)}${path}`, init, token);
 }
 
+/** Caller headers as a plain record (own casing kept for record input). */
+function plainHeaders(headers: HeadersInit | undefined): Record<string, string> {
+  if (!headers) return {};
+  if (Array.isArray(headers)) return Object.fromEntries(headers);
+  if (headers instanceof Headers) return Object.fromEntries(headers.entries());
+  return { ...headers };
+}
+
+/**
+ * Send to the platform with the caller's token attached once. Headers go out as a plain
+ * record (`Authorization` canonical), so callers and tests can read them without a
+ * `Headers` round-trip; any caller-supplied authorization is replaced, whatever its case.
+ */
 export function fetchBuilderforce(url: string, init: RequestInit, token?: string | null): Promise<Response> {
-  const headers = new Headers(init.headers);
-  if (token) headers.set("Authorization", builderforceAuthHeaders(token).Authorization);
+  const headers = plainHeaders(init.headers);
+  if (token) {
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === "authorization") delete headers[key];
+    }
+    Object.assign(headers, builderforceAuthHeaders(token));
+  }
   return fetch(url, { ...init, headers });
 }

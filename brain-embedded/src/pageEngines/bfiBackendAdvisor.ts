@@ -85,9 +85,9 @@ export function createBfiBackendAdvisor(options: BfiBackendAdvisorOptions = {}):
         ...(maxTokens !== undefined ? { maxTokens } : {}),
         hardware: { webgpu: true, ...(ramBytes ? { ramBytes } : {}) },
       });
-      const { plan, workload } = decided.decision;
-      const reasoning = [...plan.reasoning];
-      let backend = plan.backend;
+      const { plan: planned, workload } = decided.decision;
+      const reasoning = [...planned.reasoning];
+      let backend = planned.backend;
       if (backend !== fit.backend) {
         // The probe reported the window of the fit's backend; never move a turn to one that cannot hold it.
         const needed = workload.promptTokens + workload.decodeTokens;
@@ -98,9 +98,7 @@ export function createBfiBackendAdvisor(options: BfiBackendAdvisorOptions = {}):
         }
       }
       // What RAN is what the learner must see: the decision carries the backend actually opened.
-      plan.backend = backend;
-      plan.strategy = backend === 'cpu' ? 'cpu-only' : 'gpu-only';
-      plan.reasoning = reasoning;
+      const ran = { ...decided, decision: { ...decided.decision, plan: { ...planned, backend, strategy: backend === 'cpu' ? 'cpu-only' as const : 'gpu-only' as const, reasoning } } };
       reportPageEngineDecision('bfi', 'backend', [`${row.model} on ${backend}`, ...reasoning]);
 
       async function* observe(chunks: AsyncGenerator<ChatCompletionChunk>): AsyncGenerator<ChatCompletionChunk> {
@@ -112,7 +110,7 @@ export function createBfiBackendAdvisor(options: BfiBackendAdvisorOptions = {}):
         }
         // The answer is already delivered: learning from it must never fail the turn.
         try {
-          tuning.record(controller.complete(decided, { measuredCostMs: now() - start, tokens }));
+          tuning.record(controller.complete(ran, { measuredCostMs: now() - start, tokens }));
         } catch (e) {
           reportPageEngineFailure('bfi', 'tuning', e);
         }

@@ -40,9 +40,13 @@ export default defineConfig(libraryConfig({
   // @builderforce/voice-provenance is source-only and private too: bundled the
   // same way, so the engine marks every clip it synthesizes without consumers
   // installing anything (it is a `link:` devDependency, resolved by `paths`).
-  dts: { resolve: [/^@webdit\//, /^@builderforce\/voice-provenance/] },
+  //
+  // @seanhogg/builderforce-local-inference is linked the same way (a `link:` devDependency
+  // resolved by `paths`) and bundled: the weight store and memory-fit check import it.
+  // Its own source-only dependency (@builderforce/model-catalog) is bundled with it.
+  dts: { resolve: [/^@webdit\//, /^@builderforce\/voice-provenance/, /^@builderforce\/model-catalog/, /^@seanhogg\/builderforce-local-inference$/] },
   extra: {
-    noExternal: [/^@webdit\//, /^@builderforce\/voice-provenance/, /^@seanhogg\/builderforce-webcontainers/],
+    noExternal: [/^@webdit\//, /^@builderforce\/voice-provenance/, /^@builderforce\/model-catalog/, /^@seanhogg\/builderforce-webcontainers/, /^@seanhogg\/builderforce-local-inference$/],
     splitting: true,
     // `@seanhogg/builderforce-studio/styles.css` — the /react components' stylesheet.
     onSuccess: async () => {
