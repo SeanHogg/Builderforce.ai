@@ -24,6 +24,23 @@ export function rootGate(input: {
   return input.tokenFailed ? 'connect-failed' : 'connecting';
 }
 
+/** The list-shaped project pages — fetched from the gateway by `ProjectPageScreen`. */
+export const PROJECT_PAGE_VIEWS = ['backlog', 'prd', 'roadmap', 'retros', 'poker'] as const;
+export type ProjectPageView = (typeof PROJECT_PAGE_VIEWS)[number];
+
+export function isProjectPageView(view: string | undefined): view is ProjectPageView {
+  return (PROJECT_PAGE_VIEWS as readonly string[]).includes(view ?? '');
+}
+
+/**
+ * The ONLY destinations that fetch from the gateway, so the only ones a missing tenant
+ * token may wall. Everything else (visualization, audit result, the workspace) works 100%
+ * offline and shows a non-blocking strip instead.
+ */
+export function gatewayOnlyView(view: string | undefined): boolean {
+  return isProjectPageView(view) || view === 'project360' || view === 'evermind' || view === 'voiceMarketplace';
+}
+
 /**
  * Whether the chat should show the inline "Sign in / Connect a provider / use a local
  * model" banner: signed out and nothing on this machine is pinned as the route. It never

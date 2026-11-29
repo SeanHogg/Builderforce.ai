@@ -52,6 +52,7 @@
  * passed in, which is what makes the decay testable rather than something that
  * quietly changes answer between two runs of the same test.
  */
+import { decayWeight } from '@seanhogg/builderforce-memory/retrieval';
 import { DAY_MS } from '../../domain/shared/time';
 import { clamp01 } from '../../domain/shared/numbers';
 
@@ -144,7 +145,7 @@ export function freshnessScore(reviewedAt: Date | string | null, now: Date): num
   if (!Number.isFinite(then)) return 0;
   // A future timestamp is a clock skew, not a bonus — clamp the age at zero.
   const days = Math.max(0, (now.getTime() - then) / DAY_MS);
-  return clamp01(Math.pow(0.5, days / FRESHNESS_HALF_LIFE_DAYS));
+  return clamp01(decayWeight(days * DAY_MS, FRESHNESS_HALF_LIFE_DAYS * DAY_MS));
 }
 
 export function assuranceScore(tier: AssuranceTier): number {

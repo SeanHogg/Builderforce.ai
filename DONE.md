@@ -1,3 +1,7 @@
+## ✅ RESOLVED 2026-11-28 — `@seanhogg/builderforce-insights` is on npm
+
+- The maintainer published `@seanhogg/builderforce-insights@2026.11.30` from `insights-sdk` by hand, which was its first publish. `npm view` confirms it is live, so `frontend`'s `^2026.11.30` dependency now installs. Release's publish job had returned E404 because CI's `NPM_TOKEN` could not create a new package name. Later versions publish through CI once the token (or a trusted publisher) has access to the package.
+
 ## ✅ VERIFIED LOCALLY 2026-11-28 — Make delivery evidence and cloud finalization
 
 - **MK-23-DOCS:** Early draft creation and finalization share the evidence rule for documentation-only runs. Tickets classified as documentation remain eligible to open PRs. The timeline records source, test, configuration, migration and documentation counts.

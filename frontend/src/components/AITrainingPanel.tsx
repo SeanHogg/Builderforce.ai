@@ -19,7 +19,7 @@ import {
 } from '@/lib/api';
 import { evaluateDatasetUse, normalizeClassifications, normalizeUsePolicy } from '@builderforce/creation-canvas-contract';
 import { downloadBlob } from '@/lib/download';
-import { hasWebGPU } from '@seanhogg/builderforce-brain-embedded';
+import { hasWebGpu } from '@seanhogg/builderforce-memory-engine/device';
 import { useBrowserLoRARun } from '@/components/ai-training/useBrowserLoRARun';
 import { PythonTrainingImport } from '@/components/ai-training/PythonTrainingImport';
 import { WarmStartBaseFields } from '@/components/ai-training/WarmStartBaseFields';
@@ -104,8 +104,8 @@ export function AITrainingPanel({ projectId, onLog, onJobCompleted, initialDataM
   const [isGenerating, setIsGenerating] = useState(false);
   const [isTraining, setIsTraining] = useState(false);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
-  const [webgpuHint] = useState(hasWebGPU);
-  const [mambaWebGPU] = useState(hasWebGPU);
+  const [webgpuHint] = useState(hasWebGpu);
+  const [mambaWebGPU] = useState(hasWebGpu);
   const [memorySequences, setMemorySequences] = useState('');
   const { run: runBrowserLoRA, cancel: cancelBrowserLoRA, device: trainingDevice, status: trainingStatus } = useBrowserLoRARun();
   /** What the training worker actually acquired once a run has started; the main-thread probe before that. */

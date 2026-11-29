@@ -1,17 +1,35 @@
 {
-  "name": "@builderforce/local-inference",
-  "version": "2026.10.20",
-  "private": true,
+  "name": "@seanhogg/builderforce-local-inference",
+  "version": "2026.11.1",
   "type": "module",
-  "description": "LOCAL-FIRST inference for every client that runs the shared agent loop on the user's machine (the VS Code extension, the Chrome extension): the on-device runtime registry (Synapse/bfi, Ollama, FreeToken, the browser's built-in model) and the `local/<runtime>/<model>` ref grammar, a never-throwing probe of what each runtime serves and can do, the CatalogView binding that prices local models at zero, and the plan + failover rule that tries a capable local model first and falls back to the cloud gateway. Pure; the host injects `fetch`, so it runs in Node, a page and an MV3 service worker alike.",
+  "description": "LOCAL-FIRST inference for every client that runs the shared agent loop on the user's machine (the VS Code extension, the Chrome extension, the in-browser runtime): the on-device runtime registry (Synapse/bfi, Ollama, FreeToken, the browser's built-in model) and the `local/<runtime>/<model>` ref grammar, a never-throwing probe of what each runtime serves and can do, the CatalogView binding that prices local models at zero, the plan + failover rule that tries a capable local model first and falls back to the cloud gateway, the ONE model-weight store port (IndexedDB, Cache Storage and memory adapters) and the callback-to-async-iterable queue. Pure; the host injects `fetch`, so it runs in Node, a page and an MV3 service worker alike.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SeanHogg/Builderforce.ai.git",
+    "directory": "packages/local-inference"
+  },
   "exports": {
     ".": "./src/index.ts"
   },
   "types": "./src/index.ts",
   "scripts": {
+    "build": "tsc6 -p tsconfig.build.json && node build.mjs",
+    "prepack": "pnpm run build",
+    "type-check": "tsc6 --noEmit",
     "test": "vitest run"
   },
+  "files": ["dist"],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": { "types": "./dist/types/local-inference/src/index.d.ts", "import": "./dist/index.js" }
+    }
+  },
   "devDependencies": {
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.0.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^4.0.18"
   }
 }

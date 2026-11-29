@@ -17,7 +17,7 @@
  * per-codebase `model.bin` weights are pushed (see the Gap Register).
  */
 
-import { hasWebGPU } from '@seanhogg/builderforce-brain-embedded';
+import { hasWebGpu } from '@seanhogg/builderforce-memory-engine/device';
 
 const DB_NAME = 'bf-model-recall';
 const STORE = 'memories';
@@ -72,7 +72,7 @@ function cosine(a: number[], b: number[]): number {
 /** WebGPU present? The capability gate per §4.1 (compute moves to the client GPU when
  *  it can; this is also a proxy for "a real browser tab", so headless never runs it). */
 export function hasRecallCapability(): boolean {
-  return typeof indexedDB !== 'undefined' && hasWebGPU();
+  return typeof indexedDB !== 'undefined' && hasWebGpu();
 }
 
 /** Kill switch — mirror the server's `LEARNED_ROUTING_ENABLED`. A tenant/user can set

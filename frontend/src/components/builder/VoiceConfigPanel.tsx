@@ -11,7 +11,7 @@ import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { MicRecorder, type PcmAudio } from '@/lib/captureAudio';
 // The on-device engine also runs on CPU; WebGPU is the "free + fast" story we badge.
-import { hasWebGPU } from '@seanhogg/builderforce-brain-embedded';
+import { hasWebGpu } from '@seanhogg/builderforce-memory-engine/device';
 import type { VoiceStudio } from '@/lib/voiceStudio';
 import { ProjectEvermindPanel } from '@/components/builder/ProjectEvermindPanel';
 import { faultMessage } from '@/lib/apiClient';
@@ -119,7 +119,7 @@ function EngineBadge({ onDevice }: { onDevice: boolean | null }) {
   if (onDevice === null) {
     return <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{t('probingEngine')}</span>;
   }
-  const text = onDevice ? t(hasWebGPU() ? 'engineWebGPU' : 'engineCPU') : t('engineServer');
+  const text = onDevice ? t(hasWebGpu() ? 'engineWebGPU' : 'engineCPU') : t('engineServer');
   return (
     <span style={{
       fontSize: '0.68rem', fontWeight: 600, padding: '4px 10px', borderRadius: 'var(--radius-xl)',

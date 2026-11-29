@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { needsRouteBanner, rootGate } from './signedOutGate';
+import { gatewayOnlyView, needsRouteBanner, rootGate } from './signedOutGate';
+
+describe('regression: offline never walls local views', () => {
+  it('is false for the views that work without the gateway', () => {
+    expect(gatewayOnlyView('visualization')).toBe(false);
+    expect(gatewayOnlyView('audit-result')).toBe(false);
+    expect(gatewayOnlyView(undefined)).toBe(false);
+    expect(gatewayOnlyView('')).toBe(false);
+  });
+  it('is true for each gateway destination', () => {
+    for (const view of ['project360', 'evermind', 'voiceMarketplace', 'backlog', 'prd', 'roadmap', 'retros', 'poker']) {
+      expect(gatewayOnlyView(view)).toBe(true);
+    }
+  });
+});
 
 describe('rootGate — signed out is never a wall', () => {
   it('renders the surface when signed out, with or without a local route', () => {

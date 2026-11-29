@@ -9372,6 +9372,7 @@ var ACTION_TYPE_SET = new Set(ACTION_TYPES);
 var import_stats = require("@seanhogg/builderforce-memory/stats");
 
 // ../packages/learned-routing/src/recencyDecay.ts
+var import_retrieval2 = require("@seanhogg/builderforce-memory/retrieval");
 var ROUTING_HALF_LIFE_DAYS = 30;
 var DECAYED_WINDOW_DAYS = 4 * ROUTING_HALF_LIFE_DAYS;
 var DAY_MS2 = 24 * 60 * 60 * 1e3;

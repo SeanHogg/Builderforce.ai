@@ -131,6 +131,7 @@ function outcomeAggregateFor(decay: boolean) {
       costEffectiveN: sql<number | null>`null::float8`,
     };
   }
+  // SQL twin of memory `decayWeight` (`@seanhogg/builderforce-memory/retrieval`): the same half-life formula evaluated in-database.
   const w = sql`power(0.5::float8, extract(epoch from (now() - ${runModelOutcomes.createdAt}))::float8 / ${sql.raw(String(HALF_LIFE_SECONDS))})`;
   // The denominator counts only the rows that HAVE a value: a NULL (a cost the run never reported)
   // is unknown, so it must not pull the mean toward zero.

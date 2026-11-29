@@ -15,7 +15,12 @@
  *   - Snapshots are synced to Cloudflare R2 via the existing artifact endpoint
  */
 
-import { hasWebGPU } from '@seanhogg/builderforce-brain-embedded';
+import {
+  hasWebGpu,
+  probeWebGpuAdapter,
+  requestWebGpuDevice,
+  watchDeviceLoss,
+} from '@seanhogg/builderforce-memory-engine/device';
 import type { MambaConfig, MambaStateSnapshot, MambaAgentState } from './types';
 
 // ---------------------------------------------------------------------------
@@ -113,12 +118,11 @@ interface WebGPUMambaBackend {
 }
 
 async function createWebGPUBackend(config: MambaConfig): Promise<WebGPUMambaBackend | null> {
-  if (!hasWebGPU()) return null;
+  if (!hasWebGpu()) return null;
   try {
-    const gpu = (navigator as Navigator & { gpu: GPU }).gpu;
-    const adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
-    if (!adapter) return null;
-    const device = await adapter.requestDevice();
+    const probe = await probeWebGpuAdapter();
+    if (!probe.supported || !probe.adapter) return null;
+    const device = await requestWebGpuDevice<GPUDevice>(probe.adapter, {});
 
     const shaderModule = device.createShaderModule({ code: MAMBA_SCAN_WGSL });
 
@@ -295,9 +299,14 @@ export class MambaEngine {
   /** Boot WebGPU backend (if available). Safe to call multiple times. */
   async init(): Promise<void> {
     if (this.gpuReady) return;
-    this.gpuBackend = await createWebGPUBackend(this.config);
+    const backend = await createWebGPUBackend(this.config);
+    this.gpuBackend = backend;
     this.gpuReady = true;
-    if (this.gpuBackend) {
+    if (backend) {
+      // A lost device falls back to the identical-arithmetic JS scan instead of failing every step.
+      watchDeviceLoss(backend.device, () => {
+        if (this.gpuBackend === backend) this.gpuBackend = null;
+      });
       // Upload initial zero state
       await this.uploadStateToGPU(new Float32Array(this.config.channels * this.config.order));
     }

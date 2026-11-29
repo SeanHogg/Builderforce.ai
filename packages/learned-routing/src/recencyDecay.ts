@@ -11,6 +11,8 @@
  * while old evidence fades instead of falling off a cliff.
  */
 
+import { decayWeight as memoryDecayWeight } from '@seanhogg/builderforce-memory/retrieval';
+
 /** Days for an observation's weight to halve. */
 export const ROUTING_HALF_LIFE_DAYS = 30;
 
@@ -21,10 +23,10 @@ export const DECAYED_WINDOW_DAYS = 4 * ROUTING_HALF_LIFE_DAYS;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Weight of an observation `ageMs` old: 1 now, 0.5 one half-life ago. Future or
- *  non-finite ages weigh 1 (a clock skew never inflates or erases evidence). PURE. */
+ *  non-finite ages weigh 1 (a clock skew never inflates or erases evidence). The formula
+ *  is memory's `decayWeight`; this only fixes the routing half-life unit (days). PURE. */
 export function decayWeight(ageMs: number, halfLifeDays: number = ROUTING_HALF_LIFE_DAYS): number {
-  if (!Number.isFinite(ageMs) || ageMs <= 0 || !(halfLifeDays > 0)) return 1;
-  return Math.pow(0.5, ageMs / (halfLifeDays * DAY_MS));
+  return memoryDecayWeight(ageMs, halfLifeDays * DAY_MS);
 }
 
 /** One decayed running mean: the previous mean carried at its (already decayed)

@@ -19,6 +19,12 @@
  * unsupported state and the engine refuses to construct.
  */
 
+import {
+  probeWebGpuAdapter,
+  probeWebNn,
+  requestWebGpuDevice,
+  watchDeviceLoss,
+} from '@seanhogg/builderforce-memory-engine/device';
 import type { ActiveDevice, DeviceTarget } from '../types';
 
 export interface ProbedDevice {
@@ -33,33 +39,12 @@ export interface ProbedDevice {
   approxMemoryMb: number | null;
 }
 
-interface GpuWithRequestAdapter {
-  gpu?: {
-    requestAdapter(
-      options?: { powerPreference?: 'low-power' | 'high-performance' }
-    ): Promise<GPUAdapter | null>;
-  };
-}
-
-interface MlContextOptions {
-  deviceType?: 'cpu' | 'gpu' | 'npu';
-  powerPreference?: 'default' | 'high-performance' | 'low-power';
-}
-
-interface NavigatorWithMl {
-  ml?: {
-    createContext(options?: MlContextOptions): Promise<unknown>;
-  };
-}
-
 /**
- * Synchronous WebGPU-availability check. Returns true when the browser exposes
- * `navigator.gpu` — does NOT request an adapter, so it's safe to call during
- * render. Consumers that need the actual device should `await probeDevice('webgpu')`.
+ * Synchronous WebGPU-availability check — the memory engine's ONE `hasWebGpu`. Does NOT
+ * request an adapter, so it is safe to call during render. Consumers that need the
+ * actual device should `await probeDevice('webgpu')`.
  */
-export function hasWebGPUSupport(): boolean {
-  return typeof navigator !== 'undefined' && 'gpu' in navigator;
-}
+export { hasWebGpu as hasWebGPUSupport, watchDeviceLoss } from '@seanhogg/builderforce-memory-engine/device';
 
 /** Options for {@link probeDevice}. */
 export interface ProbeOptions {
@@ -99,19 +84,6 @@ export async function probeDevice(
   return null;
 }
 
-/**
- * Attach a `GPUDevice.lost` handler. Exported so consumers that acquire a device
- * some other way (or want to re-arm after re-probing) share ONE loss-handling
- * decision instead of re-implementing the `reason === 'destroyed'` filter.
- */
-export function watchDeviceLoss(device: GPUDevice, onLost: (info: GPUDeviceLostInfo) => void): void {
-  void device.lost.then((info) => {
-    // A deliberate device.destroy() also resolves `lost`; that's not a fault.
-    if (info.reason === 'destroyed') return;
-    onLost(info);
-  });
-}
-
 async function probeOne(kind: ActiveDevice, opts: ProbeOptions): Promise<ProbedDevice | null> {
   if (kind === 'webnn') return probeWebNN();
   if (kind === 'webgpu') return probeWebGPU(opts);
@@ -119,63 +91,39 @@ async function probeOne(kind: ActiveDevice, opts: ProbeOptions): Promise<ProbedD
 }
 
 async function probeWebNN(): Promise<ProbedDevice | null> {
-  if (typeof navigator === 'undefined') return null;
-  const nav = navigator as Navigator & NavigatorWithMl;
-  if (!nav.ml || typeof nav.ml.createContext !== 'function') return null;
-
-  for (const deviceType of ['npu', 'gpu'] as const) {
-    try {
-      const ctx = await nav.ml.createContext({ deviceType, powerPreference: 'high-performance' });
-      if (ctx) {
-        return {
-          kind: 'webnn',
-          mlContext: ctx,
-          label: `WebNN (${deviceType.toUpperCase()})`,
-          approxMemoryMb: null,
-        };
-      }
-    } catch {
-      // Try the next deviceType, then fall through to WebGPU.
-    }
-  }
-  return null;
+  const probe = await probeWebNn();
+  if (!probe.supported || !probe.deviceType) return null;
+  return {
+    kind: 'webnn',
+    mlContext: probe.context,
+    label: `WebNN (${probe.deviceType.toUpperCase()})`,
+    approxMemoryMb: null,
+  };
 }
 
+/** WebGPU buffers above 2 GiB are not worth requesting; clamp to the adapter's own limit below that. */
+const STUDIO_LIMIT_CAPS = { maxBufferSize: 2_147_483_648, maxStorageBufferBindingSize: 2_147_483_648 } as const;
+
 async function probeWebGPU(opts: ProbeOptions): Promise<ProbedDevice | null> {
-  if (!hasWebGPUSupport()) return null;
-  const nav = navigator as Navigator & GpuWithRequestAdapter;
-  if (!nav.gpu) return null;
+  const probe = await probeWebGpuAdapter();
+  if (!probe.supported || !probe.adapter) return null;
 
   try {
-    const adapter = await nav.gpu.requestAdapter({ powerPreference: 'high-performance' });
-    if (!adapter) return null;
-
-    const device = await adapter.requestDevice({
-      requiredLimits: {
-        maxBufferSize: Math.min(adapter.limits.maxBufferSize, 2_147_483_648),
-        maxStorageBufferBindingSize: Math.min(
-          adapter.limits.maxStorageBufferBindingSize,
-          2_147_483_648
-        ),
-      },
-    });
+    const device = await requestWebGpuDevice<GPUDevice>(probe.adapter, STUDIO_LIMIT_CAPS);
 
     // Context-loss recovery: surface a lost device to the consumer (which
     // re-probes + rebuilds). Without this the studio silently breaks after a
     // GPU reset. Default handler warns so a loss is never wholly silent.
     watchDeviceLoss(device, (info) => {
       console.warn('[device-router] WebGPU device lost:', info.message || info.reason);
-      opts.onDeviceLost?.(info);
+      opts.onDeviceLost?.(info as GPUDeviceLostInfo);
     });
-
-    const info = (adapter as GPUAdapter & { info?: GPUAdapterInfo }).info;
-    const label = [info?.vendor, info?.architecture, info?.device].filter(Boolean).join(' ') || 'WebGPU device';
 
     // approxMemoryMb stays `null` for WebGPU on purpose: the API doesn't
     // expose real VRAM. The previous estimate used `adapter.limits.maxBufferSize`
     // which is a SPEC LIMIT (2 GB default), not memory — it was falsely
     // blocking 16GB GPUs as "insufficient." `null` is honest.
-    return { kind: 'webgpu', gpuDevice: device, label, approxMemoryMb: null };
+    return { kind: 'webgpu', gpuDevice: device, label: probe.label || 'WebGPU device', approxMemoryMb: null };
   } catch {
     return null;
   }

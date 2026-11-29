@@ -35,7 +35,8 @@ import { CanvasBoundary } from './screens/CanvasBoundary';
 import { HostScopeProviders } from './canvas/HostScopeProviders';
 import { CanvasScreenProviders, canvasMessages } from './canvas/CanvasScreenProviders';
 import { makeT } from './chat/chatLabels';
-import { rootGate } from './auth/signedOutGate';
+import { gatewayOnlyView, isProjectPageView, rootGate } from './auth/signedOutGate';
+import { ConnectionStrip } from './auth/ConnectionStrip';
 import { VsCodeChatSurface } from './chat/VsCodeChatSurface';
 import { Project360Screen } from './screens/Project360Screen';
 import { ProjectPageScreen } from './screens/ProjectPageScreen';
@@ -102,7 +103,10 @@ export function WorkspaceApp() {
       </button>
     </>
   ) : null;
-  if (!init.boardBeside && gate !== 'ready') {
+  // Only the destinations that fetch from the gateway are walled while it is unreachable.
+  // The visualization, audit result and workspace run locally (offline-first), so they
+  // render at once with a non-blocking strip on failure.
+  if (!init.boardBeside && gate !== 'ready' && gatewayOnlyView(init.view)) {
     if (gate === 'connecting') return <div className="bf-center">{t('app.connecting', 'Connecting…')}</div>;
     return <div className="bf-center">{connectionFailure}</div>;
   }
@@ -112,14 +116,16 @@ export function WorkspaceApp() {
   if (init.view === 'audit-result' && init.auditResult?.codeAnalysis) {
     const { locale, messages } = canvasMessages(init);
     return <IntlProvider locale={locale} messages={messages}>
-      <main style={{ padding: 20 }}><CodeAuditVisualizer analysis={init.auditResult.codeAnalysis} openSource={(location, commit) => post('audit.source', { location, commit })} /></main>
+      <ConnectionStrip failure={connectionFailure}>
+        <main style={{ padding: 20 }}><CodeAuditVisualizer analysis={init.auditResult.codeAnalysis} openSource={(location, commit) => post('audit.source', { location, commit })} /></main>
+      </ConnectionStrip>
     </IntlProvider>;
   }
-  if (init.view === 'visualization') return <VisualizationScreen init={init} />;
+  if (init.view === 'visualization') return <VisualizationScreen init={init} connectionFailure={connectionFailure} />;
   if (init.view === 'project360') return <Project360Screen init={init} />;
   if (init.view === 'evermind') return <EvermindScreen init={init} />;
   if (init.view === 'voiceMarketplace') return <VoiceMarketplaceScreen init={init} />;
-  if (init.view === 'backlog' || init.view === 'prd' || init.view === 'roadmap' || init.view === 'retros' || init.view === 'poker') {
+  if (isProjectPageView(init.view)) {
     return <ProjectPageScreen init={init} view={init.view} />;
   }
   return <WorkspaceScreen init={init} connectionFailure={connectionFailure} />;
@@ -131,12 +137,9 @@ function WorkspaceScreen({ init, connectionFailure }: { init: InitData; connecti
     <CanvasScreenProviders init={init}>
       {/* The sidebar chat view holds the conversation only — its board opens in the
           visualization panel beside it, so nothing is drawn above the chat. */}
-      {init.boardBeside ? (
-        <div className="bf-degraded-shell">
-          {connectionFailure && <div className="bf-canvas-degraded">{connectionFailure}</div>}
-          <VsCodeChatSurface init={init} />
-        </div>
-      ) : <BoardWithChat init={init} />}
+      <ConnectionStrip failure={connectionFailure}>
+        {init.boardBeside ? <VsCodeChatSurface init={init} /> : <BoardWithChat init={init} />}
+      </ConnectionStrip>
     </CanvasScreenProviders>
   );
 }
@@ -212,7 +215,7 @@ function BoardWithChat({ init }: { init: InitData }) {
  * itself and reads the pending working tree off the shared bridge), so this
  * screen has no run state to thread.
  */
-function VisualizationScreen({ init }: { init: InitData }) {
+function VisualizationScreen({ init, connectionFailure }: { init: InitData; connectionFailure: ReactNode }) {
   const session = init.session;
   const board = useBoardAuth(session, init.signedIn);
   const diff = usePendingDiff();
@@ -244,7 +247,9 @@ function VisualizationScreen({ init }: { init: InitData }) {
 
   return (
     <CanvasScreenProviders init={init}>
-      <VisualizationBody init={init} diff={diff} canvas={canvas} />
+      <ConnectionStrip failure={connectionFailure}>
+        <VisualizationBody init={init} diff={diff} canvas={canvas} />
+      </ConnectionStrip>
     </CanvasScreenProviders>
   );
 }

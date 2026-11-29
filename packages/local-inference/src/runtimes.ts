@@ -15,7 +15,21 @@
  * plan and the catalog binding all read the fields below.
  */
 
-export type LocalRuntimeId = 'bfi-serve' | 'ollama' | 'freetoken' | 'bfi' | 'webllm' | 'browser' | 'kimi-code';
+/**
+ * The runtime ids and the kinds they fall into are DERIVED from the registry rows below
+ * (`RUNTIME_DATA`), never restated: add a row and every id union follows. Hosts that need
+ * "the engines that run on this device" or "the engines the server stamps" take
+ * {@link OnDeviceRuntimeId} / {@link ServerStampedRuntimeId} instead of writing a literal union.
+ */
+type RuntimeRow = (typeof RUNTIME_DATA)[number];
+
+export type LocalRuntimeId = RuntimeRow['id'];
+/** Runtimes whose inference runs on the user's own CPU/GPU (`onDevice: true`). */
+export type OnDeviceRuntimeId = Extract<RuntimeRow, { readonly onDevice: true }>['id'];
+/** Runtimes reached INSIDE the page (`reach: 'page'`): no server, no URL, nothing to probe over HTTP. */
+export type PageRuntimeId = Extract<RuntimeRow, { readonly reach: 'page' }>['id'];
+/** Runtimes the server accepts as a client result's engine (`serverStamped: true`). */
+export type ServerStampedRuntimeId = Extract<RuntimeRow, { readonly serverStamped: true }>['id'];
 
 /**
  * Where a runtime's calls go, and what (if anything) authenticates them. An on-device
@@ -69,8 +83,8 @@ export type LocalToolSupport = 'all' | 'probe' | 'unknown';
  */
 export type LocalRuntimeReach = 'http' | 'page';
 
-export interface LocalRuntime {
-  id: LocalRuntimeId;
+interface LocalRuntimeShape<Id extends string> {
+  id: Id;
   /**
    * Automatic local-first preference, lowest first. Explicit model pins never consult it.
    * The engines we ship and size ourselves come first — WebLLM and our `bfi` on WebGPU,
@@ -122,7 +136,13 @@ export interface LocalRuntime {
   /** The workspace's connected-account provider whose short-lived credential this runtime
    *  is called with (`@builderforce/provider-connect/accounts`) — Kimi Code ↔ `kimi`. */
   accountProvider?: string;
+  /** The server's whitelist of a client result's engine (`clientResult.provenance.engine`):
+   *  a result served by this runtime is stamped with its own id. A runtime the server does not
+   *  list (Ollama, FreeToken) is stamped with the host's own provenance instead. */
+  serverStamped?: true;
 }
+
+export type LocalRuntime = LocalRuntimeShape<LocalRuntimeId>;
 
 /**
  * The non-routable roots the in-page engines' shim answers, one per page runtime.
@@ -152,9 +172,12 @@ const KIMI_CODE_CATALOG_ALIASES: Readonly<Record<string, string>> = {
   'kimi-latest': '~moonshotai/kimi-latest',
 };
 
-/** Runtime metadata. `automaticRank`, not array position, owns automatic preference. */
-export const LOCAL_RUNTIMES: readonly LocalRuntime[] = [
-  { id: 'bfi-serve', automaticRank: 30, label: 'Synapse', onDevice: true, catalog: 'probe', tools: 'all', reach: 'http', ownedBy: 'bfi' },
+/**
+ * The registry rows, literally typed (`as const`) so {@link LocalRuntimeId} and the kind
+ * unions above are read off them. `automaticRank`, not array position, owns automatic preference.
+ */
+const RUNTIME_DATA = [
+  { id: 'bfi-serve', automaticRank: 30, label: 'Synapse', onDevice: true, catalog: 'probe', tools: 'all', reach: 'http', ownedBy: 'bfi', serverStamped: true },
   {
     id: 'ollama',
     automaticRank: 50,
@@ -185,6 +208,7 @@ export const LOCAL_RUNTIMES: readonly LocalRuntime[] = [
     tools: 'all',
     reach: 'page',
     fallbackReach: 'host',
+    serverStamped: true,
   },
   {
     id: 'webllm',

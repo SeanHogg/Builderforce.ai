@@ -8,7 +8,7 @@
  */
 
 import type { MambaModel, MambaTrainer, BPETokenizer } from '@seanhogg/builderforce-memory-engine';
-import { hasWebGPU } from '@seanhogg/builderforce-brain-embedded';
+import { hasWebGpu } from '@seanhogg/builderforce-memory-engine/device';
 
 /** The dynamically-imported engine module + the device type it hands back. */
 type MambaEngineModule = typeof import('@seanhogg/builderforce-memory-engine');
@@ -153,10 +153,10 @@ export class MambaModelProvider implements ModelProvider {
     if (this._ready) return;
     this._failureReason = null;
 
-    // WebGPU gate — the ONLY hard requirement. `hasWebGPU()` is a feature check;
+    // WebGPU gate — the ONLY hard requirement. `hasWebGpu()` is a feature check;
     // `initWebGPU()` below does the real adapter/device request, whose failure
     // (present but no adapter) is captured with its actual message.
-    if (!hasWebGPU()) {
+    if (!hasWebGpu()) {
       this._failureReason = 'WebGPU is not available in this browser';
       this._ready = false;
       return;

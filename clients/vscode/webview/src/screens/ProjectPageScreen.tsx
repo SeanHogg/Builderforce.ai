@@ -9,6 +9,7 @@ import {
 } from '@seanhogg/builderforce-brain-ui';
 import { getToken, onIntent, post, refreshToken, type InitData, type LabelBundle } from '../bridge/vscodeBridge';
 import { authedFetch } from '../bridge/authedFetch';
+import type { ProjectPageView } from '../auth/signedOutGate';
 
 /**
  * The list-shaped project pages (Backlog, PRDs) — the thin transport wrapper around
@@ -20,7 +21,8 @@ import { authedFetch } from '../bridge/authedFetch';
  * entry (endpoint + mapper); nothing else here changes.
  */
 
-type PageView = 'backlog' | 'prd' | 'roadmap' | 'retros' | 'poker';
+/** The ONE list of project-page views lives with the root gate (`gatewayOnlyView`). */
+type PageView = ProjectPageView;
 
 interface RawTask {
   id: number;

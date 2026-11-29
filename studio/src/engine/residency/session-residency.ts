@@ -25,10 +25,10 @@
 import {
   createMemoryManager,
   estimateReloadCostMs,
-  probeRamBytes,
   type AdmitResult,
   type MemoryManager,
 } from '@seanhogg/builderforce-webcontainers/ml';
+import { probeRamBytes } from '@seanhogg/builderforce-memory-engine/device';
 import type { ProbedDevice } from '../device-router';
 
 /** The three ORT sessions a lcm-diffusion engine holds. */
