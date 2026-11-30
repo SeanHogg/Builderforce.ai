@@ -12,7 +12,6 @@ const npmPackages = [
   {
     dir: 'packages/builderforce-mcp',
     package: '@seanhogg/builderforce-mcp',
-    'pack-with-pnpm': true,
     'stage-on-oidc-denial': true,
     sources: ['packages/secret-redaction', 'packages/tool-output-policy'],
   },
@@ -20,10 +19,32 @@ const npmPackages = [
     dir: 'packages/local-inference',
     package: '@seanhogg/builderforce-local-inference',
     'stage-on-oidc-denial': true,
-    // Type-only source package bundled into the published types/bundle (see build.mjs).
+    // Type-only source package bundled into the published types/bundle (see tsup.config.ts).
     sources: ['packages/model-catalog'],
   },
 ];
+
+/**
+ * npm ignores `publishConfig.exports/main/module/types`; only pnpm pack applies them. A package that
+ * rewrites any of those at publish time must therefore be packed with pnpm, or the tarball ships
+ * manifest entries pointing at files (src/*) that are not in it. Derived, never hand-set.
+ */
+// Mirrors pnpm's PUBLISH_CONFIG_WHITELIST (the manifest fields pnpm lets publishConfig override).
+export const PUBLISH_REWRITE_KEYS = [
+  'bin', 'engines', 'type', 'imports', 'main', 'module', 'typings', 'types', 'exports', 'browser',
+  'esnext', 'es2015', 'unpkg', 'umd:main', 'os', 'cpu', 'libc', 'typesVersions',
+];
+export function needsPnpmPack(manifest) {
+  const config = manifest?.publishConfig;
+  return Boolean(config) && PUBLISH_REWRITE_KEYS.some((key) => config[key] !== undefined);
+}
+
+function withDerivedPack(entry) {
+  const manifest = readManifest(path.resolve(root, entry.dir));
+  // Fail closed: an unreadable manifest must not silently fall back to a plain npm publish.
+  if (!manifest) throw new Error(`affected-builds: cannot read package.json for npm package dir "${entry.dir}"`);
+  return needsPnpmPack(manifest) ? { ...entry, 'pack-with-pnpm': true } : entry;
+}
 
 function dependencyDirs(roots) {
   const visited = new Set();
@@ -69,7 +90,9 @@ export function affectedBuilds(files, full = false) {
     action: sharedBuild || distribution || touches('actions'),
     help: sharedBuild || touches('docs-site'),
     npm: {
-      include: npmPackages.filter(({ dir, sources = [] }) => sharedBuild || touches(...dependencyDirs([dir]), ...sources)),
+      include: npmPackages
+        .filter(({ dir, sources = [] }) => sharedBuild || touches(...dependencyDirs([dir]), ...sources))
+        .map(withDerivedPack),
     },
   };
 }
