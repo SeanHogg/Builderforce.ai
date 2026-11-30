@@ -14,7 +14,7 @@ import {
   desktopCompressProse,
 } from "@builderforce/agent-tools/node-desktop";
 import { extractCodeRefs } from "@builderforce/code/graph";
-import { searchWorkspaceCodeIndex, workspaceCodeEmbedder, type EmbedderPort } from "@builderforce/agent-tools/node-code-index";
+import { searchWorkspaceCodeIndex, type EmbedderPort } from "@builderforce/agent-tools/node-code-index";
 import { advertiseName, normalizeInputSchema, type McpToolEntry } from "@seanhogg/builderforce-mcp";
 import { createMcpServer } from "@seanhogg/builderforce-mcp/server";
 import { workspaceRepoMap } from "./repoMap.js";
@@ -86,7 +86,9 @@ interface WorkspaceMcpOptions {
 /** Default index policy for the Workspace catalog and its saved search calls. */
 export async function searchWorkspaceMcpIndex(
   input: Omit<Parameters<typeof searchWorkspaceCodeIndex>[0], "embedder" | "waitForIndexMs">,
-  loadEmbedder: () => Promise<EmbedderPort | undefined> = workspaceCodeEmbedder,
+  // No default model: a host passes its ONE embedder (the declared chain's warm port), and
+  // without one the index is exact + lexical.
+  loadEmbedder: () => Promise<EmbedderPort | undefined> = async () => undefined,
 ): ReturnType<typeof searchWorkspaceCodeIndex> {
   const embedder = input.extension ? undefined : await loadEmbedder().catch(() => undefined);
   return searchWorkspaceCodeIndex({ ...input, embedder, waitForIndexMs: INDEX_WAIT_MS });

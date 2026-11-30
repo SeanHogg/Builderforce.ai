@@ -3,7 +3,7 @@ import type { ImageContent, TextContent, ToolResultMessage } from "../../../buil
 import type { ExtensionContext } from "../types.js";
 import type { EffectiveContextPruningSettings } from "./settings.js";
 import { makeToolPrunablePredicate } from "./tools.js";
-import { CHARS_PER_TOKEN } from "@builderforce/workload";
+import { CHARS_PER_TOKEN } from "@builderforce/tool-output-policy";
 import { IMAGE_CHAR_ESTIMATE } from "@builderforce/agent-run";
 
 // We currently skip pruning tool results that contain images. Still, we count them (approx., at the agent's one per-image figure) so

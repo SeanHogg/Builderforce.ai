@@ -280,3 +280,60 @@ describe("the nightly review is not a blind forced run", () => {
     expect(r.timers).toHaveLength(2);
   });
 });
+
+describe("diagnostics (Copy diagnostics' schedule line)", () => {
+  // regression: "the radios don't work" could not be told from a memento that refused or an untrusted workspace; the schedule now says.
+  it("regression: set records lastSet, and what the memento stored", async () => {
+    const r = rig();
+    await r.schedule.set("root-a", "commit");
+    const d = r.schedule.diagnostics("root-a");
+    expect(d).toMatchObject({ keep: "commit", stored: "commit", memento: true, trusted: true, armed: "commit", noRepository: false });
+    expect(d.lastSet).toEqual({ keep: "commit", at: r.state.now });
+    expect(d.lastTrigger).toBeUndefined();
+  });
+
+  it("regression: a memento that refuses the save is recorded in lastSet and still rejects", async () => {
+    const r = rig({ memento: () => ({ get: () => undefined, update: async () => { throw new Error("quota"); } }) });
+    await expect(r.schedule.set("root-a", "night")).rejects.toThrow("quota");
+    expect(r.schedule.diagnostics("root-a")).toMatchObject({ keep: "night", stored: "none", lastSet: { keep: "night", error: "quota" } });
+  });
+
+  it("regression: an untrusted workspace shows armed none and trusted false", async () => {
+    const r = rig({ trusted: () => false });
+    await r.schedule.set("root-a", "night");
+    expect(r.schedule.diagnostics("root-a")).toMatchObject({ armed: "none", trusted: false, stored: "night" });
+  });
+
+  it("no memento yet: memento false and nothing stored", () => {
+    const r = rig({ memento: () => undefined });
+    expect(r.schedule.diagnostics("root-a")).toMatchObject({ memento: false, stored: "none", keep: DEFAULT_KEEP, armed: "none" });
+  });
+
+  it("regression: a commit change records lastTrigger started", async () => {
+    const r = rig();
+    await r.schedule.set("root-a", "commit");
+    await Promise.resolve();
+    await r.commit("sha-2");
+    expect(r.schedule.diagnostics("root-a").lastTrigger).toMatchObject({ kind: "commit", outcome: "started" });
+  });
+
+  it("records why a trigger did not start: a review already running, and a watcher event that moved nothing", async () => {
+    const r = rig();
+    await r.schedule.set("root-a", "commit");
+    await Promise.resolve();
+    await r.commit("sha-1");
+    expect(r.schedule.diagnostics("root-a").lastTrigger).toMatchObject({ kind: "commit", outcome: "skipped-no-change" });
+    r.state.reviewing = true;
+    await r.commit("sha-3");
+    expect(r.schedule.diagnostics("root-a").lastTrigger).toMatchObject({ outcome: "skipped-reviewing" });
+  });
+
+  it("records a nightly skipped as late", async () => {
+    const r = rig();
+    await r.schedule.set("root-a", "night");
+    r.state.now = new Date(2026, 0, 11, 2, 0, 0).getTime() + NIGHT_LATE_MS + 1;
+    r.live()[0]!.run();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(r.schedule.diagnostics("root-a").lastTrigger).toMatchObject({ kind: "night", outcome: "skipped-late" });
+  });
+});

@@ -39,7 +39,12 @@ export default defineConfig({
     ...(process.env.BF_PERF_CHANNEL ? { channel: process.env.BF_PERF_CHANNEL } : {}),
     launchOptions: {
       ...(process.env.BF_PERF_BROWSER_PATH ? { executablePath: process.env.BF_PERF_BROWSER_PATH } : {}),
-      args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--ignore-gpu-blocklist', ...extraFlags],
+      args: [
+        '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--ignore-gpu-blocklist',
+        // The local relay (BF_PERF_LOCAL_RELAY=1) is https with a throwaway loopback CA.
+        ...(process.env.BF_PERF_LOCAL_RELAY === '1' ? ['--ignore-certificate-errors'] : []),
+        ...extraFlags,
+      ],
     },
     trace: 'off',
     screenshot: 'off',

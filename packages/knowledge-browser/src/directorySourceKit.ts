@@ -42,7 +42,7 @@ export const isByteReadable = (source: DirectorySource): source is ByteReadableS
 export const isContentHashed = (source: DirectorySource): boolean =>
   (source as { hashKind?: unknown }).hashKind === 'content' && typeof source.hashOf === 'function';
 
-export { isSkippedPath, normalizePath, textDocument, withDocumentText } from '@builderforce/agent-tools/knowledge';
+export { isSkippedPath, newWalkState, normalizePath, textDocument, walkKnowledgeTree, withDocumentText } from '@builderforce/agent-tools/knowledge';
 
 /**
  * `<host>:<kind>:<…parts>` — a reviewed root's id (`knowledge_scopes.root_id`), by THE

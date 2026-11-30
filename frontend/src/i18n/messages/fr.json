@@ -13413,6 +13413,10 @@
         "title": "Votre app full-stack s'exécute maintenant dans l'onglet de navigateur où vous l'avez créée",
         "description": "Un frontend, une API et une base Postgres nécessitaient un conteneur cloud avant de les voir fonctionner ensemble. Désormais Run démarre les trois dans votre onglet de navigateur — des services Node, Python et PHP (FastAPI, Flask, Django, Laravel, Slim) avec Postgres, sans conteneur à démarrer ni à provisionner et sans calcul cloud — et le Brain lit ses logs, la redémarre et capture son aperçu comme pour un conteneur."
       },
+      "run-your-app-offline-and-behind-your-firewall": {
+        "title": "Exécutez votre application hors ligne, derrière votre pare-feu et depuis votre téléphone",
+        "description": "BuilderForce WebContainers recharge désormais un aperçu sans réseau, sert ses paquets depuis votre propre infrastructure, soumet les composants au lint et à la vérification des types avant leur exécution, et lance un projet local depuis un manifeste, y compris sur votre téléphone via le même réseau."
+      },
       "a-blank-preview-now-tells-you-why": {
         "title": "Un aperçu vide vous dit maintenant pourquoi, et une API Laravel démarre dans l'onglet",
         "description": "BuilderForce WebContainers 2026.11.9 indique, en un seul appel, où le chargement d'un aperçu a passé son temps et quelle origine sa politique de sécurité a bloquée. Un CDN de paquets personnalisé rejoint de lui-même la politique de l'aperçu. Et un frontend Vite, une API Laravel et Postgres démarrent désormais ensemble dans l'onglet du navigateur, php artisan serve compris."

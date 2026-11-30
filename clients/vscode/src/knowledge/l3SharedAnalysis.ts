@@ -18,6 +18,10 @@ import { recentCommits } from "@builderforce/agent-tools/node-git-history";
 import { l3CrashGuard, l3GuardIds, L3Quarantined } from "./l3CrashGuard";
 import { takeFreshTicket } from "./l3FreshHold";
 import { runL3InWorker } from "./l3Worker";
+import { forgetAnalysisJournal, keyLabel, journalTools, recordRun, whyRan, type AnalysisOutcome } from "./l3AnalysisJournal";
+import { forgetProgressFeeds, leaseFeed } from "./l3ProgressFeed";
+import { journal, type JournalFields } from "./knowledgeJournal";
+import { messageOf } from "../shared/messageOf";
 import type { L3Job } from "./l3WorkerJob";
 
 /** The retry's hold lives beside the door it opens (`l3FreshHold.ts`); its holders (`indexHostPorts.ts`) take it from here. */
@@ -63,8 +67,12 @@ async function guarded(job: L3Job, run: () => Promise<WorkspaceExtracted>): Prom
   }
 }
 
-/** The analysis of `job`, from the worker, shared per tree. Progress and warnings reach only the asker whose run it is. */
+/**
+ * The analysis of `job`, from the worker, shared per tree. Progress reaches EVERY asker of the run (`l3ProgressFeed.ts`: a
+ * joiner too); warnings only the asker whose run it is. Every call is journaled (`l3AnalysisJournal.ts`).
+ */
 export async function sharedAnalysis(job: L3Job, hooks: WorkspaceExtractedHooks = {}): Promise<WorkspaceExtracted> {
+  const started = Date.now();
   const key = await workspaceAnalysisKey({
     caps: capsFor(job.folderPath), rootId: job.rootId, repoGraph: repoMapPort,
     ...(job.path ? { path: job.path } : {}), ...(job.partitions ? { partitions: job.partitions } : {}),
@@ -74,26 +82,52 @@ export async function sharedAnalysis(job: L3Job, hooks: WorkspaceExtractedHooks 
   // other asks of the key meanwhile join that run. No await between taking the ticket and registering the run.
   const ticket = takeFreshTicket(job.rootId, key, !!job.l3RootPath);
   const run: L3Job = ticket ? { ...job, fresh: true } : job;
+  const feed = leaseFeed(key, hooks.onProgress);
+  // What this call's own `work` did, if the cache called it (a call served by the cache never runs it).
+  const state: { ran: boolean; why: string; keptAs: boolean | number } = { ran: false, why: "", keptAs: false };
   const work = async (shared?: AbortSignal): Promise<WorkspaceExtracted> => {
+    state.ran = true;
+    state.why = whyRan(job.rootId, key);
+    feed.runStarted();
     // Every asker stopped: the cache drops the entry now, and the ticket goes back with it (not when the worker settles).
     if (shared?.aborted) ticket?.reopen();
     else shared?.addEventListener("abort", () => ticket?.reopen(), { once: true });
     try {
-      const result = await guarded(run, () => runL3InWorker(run, { ...hooks, ...(shared ? { signal: shared } : {}) }));
+      const result = await guarded(run, () => runL3InWorker(run, { ...hooks, onProgress: feed.publish, ...(shared ? { signal: shared } : {}) }));
+      state.keptAs = keepOf(result);
+      journalTools(job.rootId, result, state.keptAs);
       // A result the cache drops leaves no entry to join: the next ask of the key under the hold must run fresh again.
-      if (keepOf(result) === false) ticket?.reopen();
+      if (state.keptAs === false) ticket?.reopen();
       return result;
     } catch (error) {
       ticket?.reopen();
       throw error;
+    } finally {
+      feed.runEnded();
     }
   };
-  const result = await cache.getOrRun(key, work, hooks.signal, ticket ? { fresh: true } : undefined);
-  // The asker who stopped gets nothing, whoever else the run served.
-  return hooks.signal?.aborted ? { extracted: [], snapshot: null } : result;
+  const note = (outcome: AnalysisOutcome, extra: JournalFields = {}): void => journal("analysis", {
+    rootId: job.rootId, key: keyLabel(key), outcome, durationMs: Date.now() - started, ...(state.ran ? { why: state.why } : {}), ...extra,
+  });
+  try {
+    const result = await cache.getOrRun(key, work, hooks.signal, ticket ? { fresh: true } : undefined);
+    // The asker who stopped gets nothing, whoever else the run served.
+    const stopped = !!hooks.signal?.aborted;
+    if (state.ran) recordRun(job.rootId, key, stopped ? false : state.keptAs);
+    note(stopped ? "stopped" : state.ran ? (ticket ? "fresh" : "ran") : feed.joined ? "joined" : "hit");
+    return stopped ? { extracted: [], snapshot: null } : result;
+  } catch (error) {
+    if (state.ran) recordRun(job.rootId, key, false);
+    note("failed", { error: messageOf(error) });
+    throw error;
+  } finally {
+    feed.leave();
+  }
 }
 
 /** Forget the shared analyses (tests). */
 export function forgetSharedAnalyses(): void {
   cache.clear();
+  forgetAnalysisJournal();
+  forgetProgressFeeds();
 }

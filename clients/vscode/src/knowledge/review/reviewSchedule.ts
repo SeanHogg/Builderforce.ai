@@ -18,8 +18,11 @@
  */
 
 import type { KnowledgeKeep } from "../knowledgeProtocol";
+import { messageOf } from "../../shared/messageOf";
+import { createScheduleRecorder, storedText, type ScheduleDiagnostics, type TriggerKind } from "./reviewScheduleDiagnostics";
 
 export type { KnowledgeKeep };
+export type { ScheduleDiagnostics };
 
 export const DEFAULT_KEEP: KnowledgeKeep = "ask";
 /** The local hour the nightly full review starts at. */
@@ -107,6 +110,8 @@ export class ReviewSchedule {
   private readonly now = (): number => (this.deps.now ?? Date.now)();
   private readonly setTimer = (run: () => void, ms: number): unknown => (this.deps.setTimer ?? ((r, m) => setTimeout(r, m)))(run, ms);
   private readonly clearTimer = (timer: unknown): void => (this.deps.clearTimer ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>)))(timer);
+  /** The last save and the last trigger decision per root, for Copy diagnostics (`reviewScheduleDiagnostics.ts`). */
+  private readonly recorder = createScheduleRecorder(() => this.now());
 
   /** The root's choice: what was saved, else `ask`. */
   get(rootId: string): KnowledgeKeep {
@@ -123,8 +128,33 @@ export class ReviewSchedule {
   /** Saves the choice and arms (or disarms) the root at once. Rejects when the choice could not be saved. */
   async set(rootId: string, keep: KnowledgeKeep): Promise<void> {
     this.kept.set(rootId, keep);
-    await this.deps.memento()?.update(keepKey(rootId), keep);
+    try {
+      await this.deps.memento()?.update(keepKey(rootId), keep);
+    } catch (error) {
+      // The caller gets the rejection (the card says it did not save); the diagnostics keep what the memento said.
+      this.recorder.set(rootId, keep, messageOf(error));
+      throw error;
+    }
+    this.recorder.set(rootId, keep);
     this.arm(rootId);
+  }
+
+  /** What Copy diagnostics prints about a root's schedule: the choice, what is stored, what is armed, and the last save and trigger. */
+  diagnostics(rootId: string): ScheduleDiagnostics {
+    const memento = this.deps.memento();
+    const lastSet = this.recorder.lastSet(rootId);
+    const lastTrigger = this.recorder.lastTrigger(rootId);
+    const armed = this.armed.get(rootId)?.keep;
+    return {
+      keep: this.get(rootId),
+      stored: storedText(memento?.get<unknown>(keepKey(rootId))),
+      memento: !!memento,
+      trusted: this.deps.trusted?.() !== false,
+      armed: armed === "commit" || armed === "night" ? armed : "none",
+      noRepository: this.noRepo.has(rootId),
+      ...(lastSet ? { lastSet } : {}),
+      ...(lastTrigger ? { lastTrigger } : {}),
+    };
   }
 
   /**
@@ -157,11 +187,17 @@ export class ReviewSchedule {
   }
 
   /** Starts a review unless one of the root is already running; the HEAD it ran at is remembered once it ends. */
-  private trigger(rootId: string, force: boolean): void {
-    if (this.disposed || this.inFlight.has(rootId) || this.deps.isReviewing(rootId)) return;
+  private trigger(rootId: string, force: boolean, kind: TriggerKind): void {
+    if (this.disposed) return;
+    if (this.inFlight.has(rootId)) return this.recorder.trigger(rootId, kind, "skipped-in-flight");
+    if (this.deps.isReviewing(rootId)) return this.recorder.trigger(rootId, kind, "skipped-reviewing");
+    this.recorder.trigger(rootId, kind, "started");
     this.inFlight.add(rootId);
     void this.deps.review(rootId, force)
-      .catch((error: unknown) => this.deps.report(error, "scheduled review"))
+      .catch((error: unknown) => {
+        this.recorder.trigger(rootId, kind, "started", messageOf(error));
+        this.deps.report(error, "scheduled review");
+      })
       .then(() => this.recordHead(rootId))
       .finally(() => this.inFlight.delete(rootId));
   }
@@ -192,9 +228,10 @@ export class ReviewSchedule {
     const look = (): void => {
       timer = undefined;
       void this.deps.head(rootPath).then((sha) => {
-        if (stopped || sha === undefined || sha === seen) return;
+        if (stopped || sha === undefined) return;
+        if (sha === seen) return this.recorder.trigger(rootId, "commit", "skipped-no-change");
         seen = sha;
-        this.trigger(rootId, false);
+        this.trigger(rootId, false, "commit");
       }, (error: unknown) => this.deps.report(error, "review schedule: read HEAD"));
     };
     const watcher = this.deps.watchCommits(rootPath, () => {
@@ -220,9 +257,9 @@ export class ReviewSchedule {
         if (stopped) return;
         schedule();
         // Woken long after 02:00 (the machine slept through it): tonight is skipped, not run in the middle of the day.
-        if (this.now() > target + NIGHT_LATE_MS) return;
+        if (this.now() > target + NIGHT_LATE_MS) return this.recorder.trigger(root.rootId, "night", "skipped-late");
         this.nightDue(root).then(
-          (due) => { if (due) this.trigger(root.rootId, true); },
+          (due) => { if (due) this.trigger(root.rootId, true, "night"); else this.recorder.trigger(root.rootId, "night", "skipped-unchanged"); },
           (error: unknown) => this.deps.report(error, "review schedule: read HEAD"),
         );
       }, ms);

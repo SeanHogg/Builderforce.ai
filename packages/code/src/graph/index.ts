@@ -17,6 +17,6 @@ export {
   REPO_GRAPH_VERSION, RepoGraph, RepoGraphBuilder,
   type MapSymbol, type RepoGraphStats, type SerializedRepoGraph, type SerializedSymbol,
 } from './repoGraph.js';
-export { CHARS_PER_TOKEN, MAX_SYMBOLS_PER_FILE, personalization, rankedFiles, renderRepoMap, type RepoMapOptions } from './render.js';
+export { MAX_SYMBOLS_PER_FILE, personalization, rankedFiles, renderRepoMap, type RepoMapOptions } from './render.js';
 export { searchRepoSymbols, type RepoSymbolHit } from './search.js';
 export { repoMapPort } from './workspacePort.js';

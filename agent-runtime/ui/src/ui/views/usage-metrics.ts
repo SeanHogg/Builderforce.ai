@@ -1,10 +1,10 @@
 import { html } from "lit";
 import { buildUsageAggregateTail } from "../../../../src/shared/usage-aggregates.js";
-import { TOOL_RESULT_CHARS_PER_TOKEN } from "@builderforce/tool-output-policy";
+import { CHARS_PER_TOKEN } from "@builderforce/tool-output-policy";
 import { UsageSessionEntry, UsageTotals, UsageAggregates } from "./usageTypes.ts";
 
 function charsToTokens(chars: number): number {
-  return Math.round(chars / TOOL_RESULT_CHARS_PER_TOKEN);
+  return Math.round(chars / CHARS_PER_TOKEN);
 }
 
 function formatTokens(n: number): string {

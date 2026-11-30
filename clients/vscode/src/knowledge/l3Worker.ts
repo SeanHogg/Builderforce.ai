@@ -23,6 +23,8 @@ import * as path from "node:path";
 import { Worker, type ResourceLimits } from "node:worker_threads";
 import type { WorkspaceExtracted, WorkspaceExtractedHooks, WorkspaceExtractedRunner } from "@builderforce/agent-tools/knowledge";
 import { PartsReceiver } from "../workers/boundedTransfer";
+import { messageOf } from "../shared/messageOf";
+import { journal } from "./knowledgeJournal";
 import { assembledResult, rehydratedResult, runL3Job, type L3Job, type L3WorkerReply } from "./l3WorkerJob";
 
 /** The bundle entry esbuild writes beside `out/extension.js`. */
@@ -63,17 +65,29 @@ export function runL3InWorker(job: L3Job, hooks: WorkspaceExtractedHooks = {}, s
     if (signal?.aborted) return resolve(NOTHING);
     const options = { resourceLimits: { maxOldGenerationSizeMb: L3_WORKER_HEAP_MB } };
     const worker = (seams.spawn ?? ((f, o) => new Worker(f, o)))(file, options);
+    const spawnedAt = Date.now();
     let settled = false;
     const parts = new PartsReceiver();
-    const settle = (finish: () => void): void => {
-      if (settled) return;
+    /** Ends the job once; resolves when the worker's `terminate()` has (undefined when the job had already ended). */
+    const settle = (finish: () => void): Promise<unknown> | undefined => {
+      if (settled) return undefined;
       settled = true;
       signal?.removeEventListener("abort", onAbort);
-      void worker.terminate();
+      const terminated = Promise.resolve(worker.terminate());
       parts.clear();
       finish();
+      return terminated;
     };
-    const onAbort = (): void => settle(() => resolve(NOTHING));
+    // Stop: how long the worker took to go away is the person's wait after pressing Stop.
+    const onAbort = (): void => {
+      const stoppedAt = Date.now();
+      const terminated = settle(() => resolve(NOTHING));
+      if (!terminated) return;
+      const note = (extra: Record<string, string>): void => journal("l3-stop", {
+        rootId: job.rootId, terminateMs: Date.now() - stoppedAt, ranMs: stoppedAt - spawnedAt, ...extra,
+      });
+      void terminated.then(() => note({}), (error: unknown) => note({ error: messageOf(error) }));
+    };
     signal?.addEventListener("abort", onAbort, { once: true });
     worker.on("message", (reply: L3WorkerReply) => {
       if (parts.accept(reply)) return; // a slice of the result: kept until `done` completes it

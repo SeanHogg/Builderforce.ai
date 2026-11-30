@@ -49,8 +49,13 @@ class ScheduleStore {
         if (this.started || !this.runs.getSchedule) return;
         this.started = true;
         const seq = ++this.seq;
+        const startedAt = Date.now();
+        trace('review schedule', `read start root=${this.rootId}`);
         this.runs.getSchedule(this.rootId).then(
-            (r) => { if (seq === this.seq) this.set({ status: 'ready', keep: r.keep, saved: false, readFailed: false, saveFailed: false, noRepository: r.noRepository === true }); },
+            (r) => {
+                trace('review schedule', `read result keep=${r.keep} noRepository=${r.noRepository === true} ${Date.now() - startedAt}ms${seq === this.seq ? '' : ' (superseded by a choice)'}`);
+                if (seq === this.seq) this.set({ status: 'ready', keep: r.keep, saved: false, readFailed: false, saveFailed: false, noRepository: r.noRepository === true });
+            },
             (e: unknown) => {
                 trace('review schedule', `could not read the schedule of ${this.rootId}`, asError(e));
                 if (seq === this.seq) this.set({ status: 'ready', keep: 'ask', saved: false, readFailed: true, saveFailed: false, noRepository: false });
@@ -59,7 +64,10 @@ class ScheduleStore {
     }
 
     choose(keep: ReviewKeep, trace: RenderTrace): void {
-        if (!this.runs.setSchedule) return;
+        const from = this.state.status === 'ready' ? this.state.keep : 'loading';
+        if (!this.runs.setSchedule) { trace('review schedule', `choose ignored keep=${keep}: this host cannot save a schedule`); return; }
+        trace('review schedule', `choose keep=${keep} from=${from} root=${this.rootId}`);
+        const startedAt = Date.now();
         this.seq += 1; // a read still in flight must not overwrite the choice
         const noRepository = this.state.status === 'ready' ? this.state.noRepository : false;
         this.set({ status: 'ready', keep, saved: false, readFailed: false, saveFailed: false, noRepository });
@@ -67,7 +75,7 @@ class ScheduleStore {
             if (this.state.status === 'ready' && this.state.keep === keep) this.set({ ...this.state, ...p });
         };
         this.runs.setSchedule(this.rootId, keep).then(
-            () => patch({ saved: true }),
+            () => { trace('review schedule', `save ok keep=${keep} ${Date.now() - startedAt}ms`); patch({ saved: true }); },
             (e: unknown) => { trace('review schedule', `could not save the schedule of ${this.rootId}`, asError(e)); patch({ saveFailed: true }); },
         );
     }

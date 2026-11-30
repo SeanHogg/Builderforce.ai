@@ -6,8 +6,6 @@
  * needs instead of restating it.
  */
 
-import { CHARS_PER_TOKEN } from '@seanhogg/builderforce-memory/tokens';
-
 /** Per-result cap (chars) for a tool with no row in {@link TOOL_OUTPUT_CAPS}. */
 export const DEFAULT_TOOL_OUTPUT_CHARS = 6_000;
 
@@ -208,11 +206,8 @@ export const HARD_MAX_TOOL_RESULT_CHARS = 400_000;
 /** Max share of the context window one tool result may occupy (window-relative cap). */
 export const TOOL_RESULT_WINDOW_SHARE = 0.3;
 
-/**
- * Rough chars-per-token used to turn a window share into a char budget. Memory owns the ONE
- * chars-per-token constant (`@seanhogg/builderforce-memory/tokens`); this keeps the policy's name for it.
- */
-export const TOOL_RESULT_CHARS_PER_TOKEN: number = CHARS_PER_TOKEN;
+/** Rough chars-per-token used to turn a token budget into a char budget; estimation only. */
+export const CHARS_PER_TOKEN = 4;
 
 /** A cut never keeps less than this — the model must still see what the content was. */
 export const MIN_KEEP_CHARS = 2_000;
@@ -241,7 +236,7 @@ export function toolOutputCap(tool: string, caps: Readonly<Record<string, number
  */
 export function windowToolResultCap(contextWindowTokens: number): number {
   const maxTokens = Math.floor(contextWindowTokens * TOOL_RESULT_WINDOW_SHARE);
-  return Math.min(maxTokens * TOOL_RESULT_CHARS_PER_TOKEN, HARD_MAX_TOOL_RESULT_CHARS);
+  return Math.min(maxTokens * CHARS_PER_TOKEN, HARD_MAX_TOOL_RESULT_CHARS);
 }
 
 /** The most one `read_file` result may hold, however large the window (PRD 35 E4). */

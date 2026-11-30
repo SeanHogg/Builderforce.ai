@@ -47,7 +47,8 @@ import { linkedKnowledgeClient, linkedProject, loadGraph, log, openRoot, rootKno
 import { getRun, listRuns } from "./review/reviewRuns";
 import { DEFAULT_KEEP, isKeep } from "./review/reviewSchedule";
 import { onUnattendedRun } from "./review/reviewRunBroadcast";
-import { activeReviewSchedule } from "./review/reviewScheduleHost";
+import { activeReviewSchedule, scheduleDiagnosticsOf } from "./review/reviewScheduleHost";
+import { journalTail } from "./knowledgeJournal";
 import { createAgentRuns, type AgentRuns } from "./agentRuns";
 import { beginRootLoad } from "./rootLoads";
 import { localBrainApplication } from "../localFirst/localFirstStore";
@@ -145,7 +146,7 @@ export class KnowledgeBridge implements vscode.Disposable {
         return seen;
       }, (seen) => graphFields(seen.graph));
       case "load": return this.trace.run("load", call.rootId, (traced) => this.load(call, traced), (answer) => (isGraph(answer) ? graphFields(answer) : {}));
-      case "loadTrace": return { ...this.trace.snapshot(), log: await this.seen.logTail() };
+      case "loadTrace": return { ...this.trace.snapshot(), log: await this.seen.logTail(), journal: journalTail(80), schedule: scheduleDiagnosticsOf(this.lastRoot) };
       case "targets": return targetRows();
       case "plan": this.reviews.planOver(call.req, call.stream); return null;
       case "run": return { started: this.reviews.start(call.reviewId) };
@@ -212,15 +213,15 @@ export class KnowledgeBridge implements vscode.Disposable {
       }
       case "runRecord": return getRun(workspaceRoots().map(rootKnowledgeFiles), call.runId);
       case "stopRun": this.reviews.stopRun(call.runId); return null;
-      case "getSchedule": return activeReviewSchedule()?.status(call.rootId) ?? { keep: DEFAULT_KEEP };
-      case "setSchedule": {
+      case "getSchedule": return this.trace.run("getSchedule", call.rootId, async () => activeReviewSchedule()?.status(call.rootId) ?? { keep: DEFAULT_KEEP });
+      case "setSchedule": return this.trace.run("setSchedule", call.rootId, async () => {
         const schedule = activeReviewSchedule();
         if (!schedule) throw new Error(vscode.l10n.t("Scheduled reviews are not running in this window."));
         this.rootOf(call.rootId);
         if (!isKeep(call.keep)) throw new Error(vscode.l10n.t("Unknown review schedule."));
         await schedule.set(call.rootId, call.keep);
         return null;
-      }
+      });
       case "excludeFromReview": {
         const root = this.rootOf(call.rootId);
         const open = openRoot(this.secrets, root);

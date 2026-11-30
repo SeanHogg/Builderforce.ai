@@ -1,80 +1,58 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { resolveWarmEmbedder } from "@builderforce/agent-tools/knowledge-index";
-import type { FetchLike } from "@seanhogg/builderforce-local-inference";
-import type { EmbedderPort } from "@seanhogg/builderforce-memory/knowledge";
-import { evermindCheckpointStamp, evermindEmbedderSource, ollamaEmbedderSource } from "./embedderPort";
+import type { BfiTextEmbedder } from "@builderforce/agent-tools/knowledge-index";
+import { formatLocalModelRef, localCatalogModel } from "@seanhogg/builderforce-local-inference";
+import { EMBEDDER_CHAIN, parseEmbeddingFingerprint } from "@seanhogg/builderforce-memory/knowledge";
+import { configureEditorEmbedder, editorEmbedder } from "./embedderPort";
 
-const fakePort = (fingerprint: string, dims = 3): EmbedderPort => ({
-  fingerprint,
-  dims,
-  embed: async (texts) => texts.map(() => new Float32Array(dims)),
-});
+const link = EMBEDDER_CHAIN[0]!;
 
-/** A single-slot idle scheduler run by hand. */
-function manualIdle() {
-  let task: (() => Promise<void>) | undefined;
-  const idle = (t: () => Promise<void>) => { task = t; };
-  return { idle, run: async () => { const t = task; task = undefined; await t?.(); } };
+/** A fake `bfi` embedder at `dimensions`, naming the declared recipe. */
+function engine(dimensions = 4): BfiTextEmbedder {
+  return {
+    embed: vi.fn(async (texts: readonly string[]) => ({
+      vectors: texts.map(() => new Float32Array(dimensions)),
+      dimensions,
+      pooling: link.pooling,
+      normalised: link.normalised,
+      revision: link.revision,
+    })),
+  };
 }
 
-const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200 });
-
-describe("editor embedder — Evermind CPU", () => {
-  it("is present only when the configured checkpoint file exists, stamped with its save time", () => {
-    const dir = mkdtempSync(join(tmpdir(), "bf-evermind-"));
-    const file = join(dir, "model.evermind");
-    expect(evermindCheckpointStamp({})).toBeUndefined();
-    expect(evermindCheckpointStamp({ BUILDERFORCE_MEMORY_MODEL: file })).toBeUndefined();
-    writeFileSync(file, "x");
-    expect(evermindCheckpointStamp({ BUILDERFORCE_MEMORY_MODEL: file })).toMatch(new RegExp(`^${file.replace(/[\\.]/g, "\\$&")}@\\d+$`));
+describe("editor embedder — the declared chain on the vscode surface", () => {
+  it("has no embedder before activation, and none without a native engine", async () => {
+    configureEditorEmbedder({ engine: () => null, stamp: () => "/m.gguf@1" });
+    expect(await editorEmbedder()).toBeUndefined();
   });
 
-  it("reads cold until the idle load lands, never loading on the request", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bf-evermind-"));
-    const file = join(dir, "model.evermind");
-    writeFileSync(file, "x");
-    const sched = manualIdle();
-    const load = vi.fn(async (stamp: string) => fakePort(`evermind-cpu:lm@${stamp}`));
-    const source = evermindEmbedderSource(sched.idle, { BUILDERFORCE_MEMORY_MODEL: file }, load);
-    expect(await resolveWarmEmbedder([source])).toBeUndefined();
-    expect(load).not.toHaveBeenCalled();
-    await sched.run();
-    expect((await resolveWarmEmbedder([source]))?.fingerprint).toContain("evermind-cpu:lm@");
-  });
-});
-
-describe("editor embedder — Ollama", () => {
-  const endpoint = { baseUrl: "http://127.0.0.1:11434" };
-
-  it("is warm only while an embedding model is resident, and Evermind outranks it", async () => {
-    const fetchImpl = vi.fn<FetchLike>(async (url, init) => {
-      if (url.endsWith("/api/ps")) return json({ models: [{ name: "nomic-embed-text", digest: "abcdefabcdef0000" }] });
-      if (url.endsWith("/api/show")) return json({ capabilities: ["embedding"] });
-      const input = (JSON.parse(String(init?.body)) as { input: string[] }).input;
-      return json({ embeddings: input.map(() => [0.1, 0.2, 0.3, 0.4]) });
-    });
-    const ollama = ollamaEmbedderSource(endpoint, fetchImpl);
-    expect(ollama.warm()).toBe(false);
-    await vi.waitFor(() => expect(ollama.warm()).toBe(true));
-    const port = await resolveWarmEmbedder([ollama]);
-    expect(port?.fingerprint).toBe("ollama:nomic-embed-text@abcdefabcdef:4");
-    const evermind = { id: "evermind" as const, warm: () => true, port: () => fakePort("evermind-cpu:x") };
-    expect((await resolveWarmEmbedder([ollama, evermind]))?.fingerprint).toBe("evermind-cpu:x");
+  it("has none while the model file is not cached", async () => {
+    configureEditorEmbedder({ engine: () => engine(), stamp: () => undefined });
+    expect(await editorEmbedder()).toBeUndefined();
   });
 
-  it("a resident chat model is not an embedder", async () => {
-    const fetchImpl = vi.fn<FetchLike>(async (url) => {
-      if (url.endsWith("/api/ps")) return json({ models: [{ name: "qwen3:8b" }] });
-      return json({ capabilities: ["completion", "tools"] });
-    });
-    const ollama = ollamaEmbedderSource(endpoint, fetchImpl);
-    ollama.warm();
-    await vi.waitFor(() => expect(fetchImpl.mock.calls.some(([url]) => url.endsWith("/api/show"))).toBe(true));
-    await new Promise((r) => setTimeout(r, 0));
-    expect(ollama.warm()).toBe(false);
-    expect(fetchImpl.mock.calls.some(([url]) => url.endsWith("/api/embed"))).toBe(false);
+  it("reads cold until the idle load lands — never loading on the request — then warm, fingerprinted by the recipe", async () => {
+    const embedder = engine(6);
+    configureEditorEmbedder({ engine: () => embedder, stamp: () => "/models/bonsai.gguf@1" });
+    expect(await editorEmbedder()).toBeUndefined();
+    expect(embedder.embed).not.toHaveBeenCalled();
+    // The idle scheduler is the index's own debounce; wait for the load it ran.
+    await vi.waitFor(async () => {
+      const port = await editorEmbedder();
+      expect(port?.dims).toBe(6);
+      expect(parseEmbeddingFingerprint(port?.fingerprint)).toMatchObject({ vendor: link.vendor, model: link.model, dimension: 6, pooling: "last-token", normalised: true });
+    }, { timeout: 5000 });
+  });
+
+  it("the declared model is a bfi GGUF row of the local-inference catalog — one id, two catalogs held together", () => {
+    const row = localCatalogModel(formatLocalModelRef("bfi", link.model));
+    expect(row).toMatchObject({ runtime: "bfi", model: link.model, format: "gguf" });
+    expect(row?.source.kind).toBe("hf-file");
+    // The packed weights the engine loads: Bonsai 4B's GGUF is ~0.57 GB, held out of any 32-bit-only host.
+    expect(row?.bytes).toBeGreaterThan(500_000_000);
+  });
+
+  it("regression: the Evermind and Ollama sources are gone — the model id is the declared one only", () => {
+    expect(EMBEDDER_CHAIN.map((l) => l.id)).toEqual(["bonsai", "cloud-failover"]);
+    expect(EMBEDDER_CHAIN.filter((l) => l.surfaces.includes("vscode")).map((l) => l.model)).toEqual([link.model]);
   });
 });

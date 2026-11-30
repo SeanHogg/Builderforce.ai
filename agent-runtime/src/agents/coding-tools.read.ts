@@ -7,7 +7,7 @@ import { assertSandboxPath } from "./sandbox-paths.js";
 import type { SandboxFsBridge } from "./sandbox/fs-bridge.js";
 import { sandboxWorkspaceFs } from "./sandbox/sandboxWorkspaceFs.js";
 import { sanitizeToolResultImages } from "./tool-images.js";
-import { CHARS_PER_TOKEN } from "@builderforce/workload";
+import { CHARS_PER_TOKEN } from "@builderforce/tool-output-policy";
 
 // NOTE(steipete): Upstream read now does file-magic MIME detection; we keep the wrapper
 // to normalize payloads and sanitize oversized images before they hit providers.

@@ -27,7 +27,9 @@ const NEXT_PROJECT = {
     dependencies: { next: '14.2.15', react: '18.3.1', 'react-dom': '18.3.1' },
   }),
   pages: {
-    'index.js': "import React from 'react';\nexport default function Home() { return React.createElement('h1', null, 'perf'); }\n",
+    // CommonJS, not `import ... from 'react'`: the module server rewrites a bare import even inside a string
+    // (to a /@fs/ URL), which Next cannot resolve and answers 500.
+    'index.js': "const React = require('react');\nmodule.exports = function Home() { return React.createElement('h1', null, 'perf'); };\n",
   },
 };
 
@@ -75,6 +77,7 @@ async function nextFirstPage({ relayUrl, warmWorker }) {
   });
   const devStart = performance.now();
   const dev = runtime.run('npm', ['run', 'dev']);
+  (async()=>{const r=dev.combinedOutput.getReader();for(;;){const {value,done}=await r.read();if(done)return;console.log('DEVOUT '+value);}})();
   const server = await withTimeout(listening, FIRST_PAGE_TIMEOUT_MS, 'next dev listening');
 
   // The first page: poll the dev server from inside the runtime until it answers 200 (Next compiles on first request).
@@ -83,6 +86,7 @@ async function nextFirstPage({ relayUrl, warmWorker }) {
   while (performance.now() < deadline) {
     const response = await runtime.request(server.port, { url: '/' });
     status = response?.status ?? 0;
+    if (status && status!==200) console.log('RESP '+status+' '+new TextDecoder().decode(response.body).slice(0,1500));
     if (status === 200) break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -92,5 +96,21 @@ async function nextFirstPage({ relayUrl, warmWorker }) {
   return { bootMs, installMs, firstPageMs, status };
 }
 
-window.perfWebContainer = { coldStart, nextFirstPage };
+async function dbgStatic({ relayUrl }) {
+  const { runtime } = await boot(relayUrl, true);
+  runtime.writeTree(STATIC_PROJECT);
+  const t = performance.now();
+  const r = await Promise.race([runtime.server.handle('/', ''), new Promise((res) => setTimeout(() => res('TIMEOUT'), 20000))]);
+  return { ms: performance.now() - t, r: r === 'TIMEOUT' ? r : { status: r.status, headers: r.headers, body: String(r.body).slice(0, 300) }, url: runtime.url, root: runtime.root, profile: runtime.profile() };
+}
+async function dbgBoot({ relayUrl }) {
+  const { runtime } = await boot(relayUrl, true);
+  runtime.writeTree(STATIC_PROJECT);
+  const frame = document.createElement('iframe');
+  frame.src = runtime.url;
+  document.body.append(frame);
+  window.__rt = runtime;
+  return { runtime: 'ok', url: runtime.url };
+}
+window.perfWebContainer = { coldStart, nextFirstPage, dbgStatic, dbgBoot };
 window.perfReady = true;

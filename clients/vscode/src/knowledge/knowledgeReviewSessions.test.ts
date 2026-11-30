@@ -302,3 +302,37 @@ describe("the git-history choice is kept per root", () => {
     expect(reviewRootMock.mock.calls.at(-1)![2]).toEqual({ seed: false });
   });
 });
+
+describe("a review's journal", () => {
+  // regression: Stop's latency could not be told from the report; the journal now names the phase at Stop and the wait after it.
+  it("regression: a stopped review journals review-end with the phase at stop and the ms from stop to end", async () => {
+    const { journalTail, clearJournal } = await import("./knowledgeJournal");
+    clearJournal();
+    const { run } = fakeReview();
+    const { sessions, planned } = rig();
+    const id = reviewIdOf(await planned({ rootId: "ws", force: true }));
+    sessions.start(id);
+    (run.opts as { onProgress(p: unknown): void }).onProgress({ phase: "analyse", done: 0, total: 1 });
+    sessions.stop(id);
+    run.finish({ ...REPORT, aborted: true });
+    await vi.waitFor(() => expect(journalTail(10).some((l) => l.includes(" review-end:"))).toBe(true));
+    const lines = journalTail(10);
+    expect(lines.find((l) => l.includes(" review-start:"))).toContain("force=true");
+    const end = lines.find((l) => l.includes(" review-end:"))!;
+    expect(end).toContain("outcome=stopped");
+    expect(end).toContain("phaseAtStop=analyse");
+    expect(end).toMatch(/msFromStopToEnd=\d+/);
+  });
+
+  it("a review that throws journals review-end failed with its error", async () => {
+    const { journalTail, clearJournal } = await import("./knowledgeJournal");
+    clearJournal();
+    const { run } = fakeReview();
+    const { sessions, planned } = rig();
+    const id = reviewIdOf(await planned({ rootId: "ws" }));
+    sessions.start(id);
+    run.finish(new Error("store write failed"));
+    await vi.waitFor(() => expect(journalTail(10).some((l) => l.includes("outcome=failed"))).toBe(true));
+    expect(journalTail(10).find((l) => l.includes(" review-end:"))).toContain('error="store write failed"');
+  });
+});

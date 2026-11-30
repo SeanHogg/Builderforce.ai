@@ -19,14 +19,20 @@ vi.mock("../project/projectState", () => ({ SELECTED_TENANT_KEY: "tenant" }));
 vi.mock("./index/hostKnowledgeIndex", () => ({ getHostKnowledgeIndex: vi.fn() }));
 vi.mock("./knowledgeProtocol", () => ({ KNOWLEDGE_EVENT: "knowledge.event" }));
 vi.mock("./knowledgeFixSession", () => ({ KnowledgeFixSession: class { dispose(): void {} } }));
-vi.mock("./knowledgeLoadTrace", () => ({ createLoadTrace: () => ({}) }));
+// `run` times the traced ops (getSchedule / setSchedule) and answers what the op did; `snapshot` is the loadTrace answer's base.
+vi.mock("./knowledgeLoadTrace", () => ({
+  createLoadTrace: () => ({
+    run: async (_op: string, _rootId: unknown, fn: (call: unknown) => Promise<unknown>) => fn({ set: () => undefined }),
+    snapshot: () => ({ now: 1, entries: [], inFlight: [] }),
+  }),
+}));
 vi.mock("./knowledgeLastSeen", () => ({ readLastSeen: vi.fn(), workspaceKey: vi.fn(), writeLastSeen: vi.fn() }));
 vi.mock("./knowledgeFixesHost", () => ({ vscodeFixPorts: {} }));
 vi.mock("./knowledgeHistory", () => ({ rootHistory: vi.fn() }));
 vi.mock("./knowledgePinpointHost", () => ({ pinpointRoot: vi.fn() }));
 vi.mock("./knowledgeSync", () => ({ retryRootSync: vi.fn(), rootRunTraces: vi.fn(), rootSyncStatus: vi.fn() }));
 vi.mock("./knowledgeSourceWatcher", () => ({ KnowledgeSourceWatcher: class { dispose(): void {} } }));
-vi.mock("./review/reviewScheduleHost", () => ({ activeReviewSchedule: vi.fn() }));
+vi.mock("./review/reviewScheduleHost", () => ({ activeReviewSchedule: vi.fn(), scheduleDiagnosticsOf: vi.fn() }));
 vi.mock("./knowledgeBridgeTraces", () => ({ BridgeTraces: class { dispose(): void {} } }));
 vi.mock("./knowledgeSymbols", () => ({ rootSymbols: vi.fn(), SymbolsGate: class {} }));
 vi.mock("./sourcePort", () => ({ openSource: port.openSource, readSource: port.readSource, readSourceAt: port.readSourceAt }));
@@ -57,7 +63,7 @@ vi.mock("../shared/messageOf", () => ({ messageOf: (e: unknown) => String(e) }))
 import { tmpdir } from "node:os";
 import { KnowledgeBridge } from "./knowledgeBridge";
 import { broadcastUnattendedRun } from "./review/reviewRunBroadcast";
-import { activeReviewSchedule } from "./review/reviewScheduleHost";
+import { activeReviewSchedule, scheduleDiagnosticsOf } from "./review/reviewScheduleHost";
 import type { KnowledgeStoredRun } from "./knowledgeProtocol";
 
 const bridge = (): KnowledgeBridge =>
@@ -118,5 +124,22 @@ describe("KnowledgeBridge and the schedule's runs", () => {
     expect(await bridge().handle({ op: "getSchedule", rootId: "r1" })).toEqual({ keep: "commit", noRepository: true });
     vi.mocked(activeReviewSchedule).mockReturnValue(undefined);
     expect(await bridge().handle({ op: "getSchedule", rootId: "r1" })).toEqual({ keep: "ask" });
+  });
+
+  // regression: a report with no host journal and no schedule state left "the radios don't work" undiagnosable.
+  it("regression: loadTrace carries the host journal and the viewed root's schedule diagnostics", async () => {
+    const { journal, clearJournal } = await import("./knowledgeJournal");
+    clearJournal();
+    journal("analysis", { rootId: "r1", outcome: "ran" });
+    vi.mocked(scheduleDiagnosticsOf).mockReturnValue({ active: false });
+    const answer = (await bridge().handle({ op: "loadTrace" })) as { journal: string[]; schedule: unknown };
+    expect(answer.journal).toHaveLength(1);
+    expect(answer.journal[0]).toContain("analysis: rootId=r1 outcome=ran");
+    expect(answer.schedule).toEqual({ active: false });
+  });
+
+  it("getSchedule and setSchedule run through the load trace (their timing and errors reach the host lines)", async () => {
+    vi.mocked(activeReviewSchedule).mockReturnValue(undefined);
+    await expect(bridge().handle({ op: "setSchedule", rootId: "r1", keep: "commit" })).rejects.toThrow("Scheduled reviews are not running in this window.");
   });
 });

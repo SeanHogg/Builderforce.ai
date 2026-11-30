@@ -10,8 +10,6 @@ import * as vscode from "vscode";
 import type { KnowledgeIndexFiles } from "@builderforce/agent-tools/knowledge-index";
 import { logLine } from "../../diagnostics/errorReporter";
 import { messageOf } from "../../shared/messageOf";
-import { getLocalModelsConfig } from "../../gateway/gateway";
-import { configureEditorEmbedder } from "./embedderPort";
 import { configureHostKnowledgeIndex, markKnowledgeFileChanged } from "./hostKnowledgeIndex";
 import { knowledgeRunsAt } from "../visualizerSession";
 
@@ -36,8 +34,7 @@ export function workspaceIndexFiles(): KnowledgeIndexFiles {
 }
 
 export function activateKnowledgeIndex(): vscode.Disposable[] {
-  // The Ollama embedder reads the local-model settings (and their endpoint) per call.
-  configureEditorEmbedder({ localModels: getLocalModelsConfig });
+  // The embedder (the declared chain's Bonsai) is wired where the native engine is: `extension.ts`.
   configureHostKnowledgeIndex({
     workspaceRoots: () => (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath),
     files: workspaceIndexFiles(),

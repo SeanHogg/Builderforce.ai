@@ -8,6 +8,7 @@
 import type { DiagnosticSection } from './diagnosticSection';
 import type { LoadTimelineSnapshot, TimelineMark } from './loadTimeline';
 import type { LoadTrace, LoadTraceEntry, LoadTraceLag } from './loadTraceTypes';
+import { hostJournalLines } from './scheduleDiagnosticLines';
 
 export interface LoadDiagnosticsInput {
     timeline: LoadTimelineSnapshot;
@@ -78,6 +79,8 @@ export function loadDiagnosticSection({ timeline: t, host }: LoadDiagnosticsInpu
         lines.push(`host log (newest ${Math.min(host.log.length, HOST_LOG_LINES)}):`);
         for (const l of host.log.slice(-HOST_LOG_LINES)) lines.push(`  ${l}`);
     }
+    // The host's schedule state and diagnostic journal (analysis cache decisions, Stop latency, scheduled triggers).
+    lines.push(...hostJournalLines(host));
     const slowPaint = t.firstPaint ? t.firstPaint.ms > SLOW_LOAD_MS : t.nowMs > SLOW_LOAD_MS;
     const slowCall = t.marks.some((m) => m.endMs === undefined && t.nowMs - m.startMs > SLOW_LOAD_MS);
     return { id: 'load', lines, attention: slowPaint || slowCall || stuck };

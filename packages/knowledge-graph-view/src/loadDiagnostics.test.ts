@@ -78,3 +78,25 @@ describe('loadDiagnosticSection', () => {
         expect(loadDiagnosticSection({ timeline: painted, host: null }).lines).toContain('host trace: not read yet');
     });
 });
+
+describe('loadDiagnosticSection schedule and journal', () => {
+    // regression: the report had no schedule state and no host journal, so a radio that "does nothing" or a slow Stop could not be diagnosed.
+    it('regression: renders the host schedule line and the journal lines indented like the host log', () => {
+        const s = loadDiagnosticSection({
+            timeline: painted,
+            host: {
+                ...host,
+                journal: ['2026-11-29T00:00:00.000Z analysis: rootId=r outcome=ran why=partial-expired'],
+                schedule: { keep: 'commit', stored: 'commit', memento: true, trusted: true, armed: 'commit', noRepository: false },
+            },
+        });
+        expect(s.lines).toContain('schedule: active=true keep=commit stored=commit armed=commit trusted=true noRepository=false memento=true lastSet=none lastTrigger=none');
+        expect(s.lines).toContain('host journal (newest 1):');
+        expect(s.lines).toContain('  2026-11-29T00:00:00.000Z analysis: rootId=r outcome=ran why=partial-expired');
+    });
+
+    it('omits both when an older host sends neither', () => {
+        const s = loadDiagnosticSection({ timeline: painted, host });
+        expect(s.lines.some((l) => l.startsWith('schedule:') || l.startsWith('host journal'))).toBe(false);
+    });
+});

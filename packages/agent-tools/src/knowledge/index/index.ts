@@ -11,7 +11,11 @@
 export type {
     HitMeta, HostKnowledgeIndex, HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles, Recall, RecalledHit, WarmEmbedderSource,
 } from './contract.js';
-export { EMBEDDER_ORDER, batchEmbedder, idleLoadedEmbedder, resolveWarmEmbedder, type IdleLoadedEmbedderOptions } from './embedderChain.js';
+export { EMBEDDER_ORDER, idleLoadedEmbedder, resolveWarmEmbedder, type IdleLoadedEmbedderOptions } from './embedderChain.js';
+export {
+    bonsaiEmbedderSource, bonsaiPort, defaultEmbedderLink,
+    type BfiEmbedResult, type BfiTextEmbedder, type BonsaiEmbedderSourceOptions,
+} from './bonsaiEmbedder.js';
 export {
     KNOWLEDGE_INDEX_DIR, KNOWLEDGE_INDEX_EXT, indexFileName, rootFileStem, knowledgeIndexDir, knowledgeIndexPath, readStoredIndex, writeIndexAtomic,
 } from './persistence.js';

@@ -15,7 +15,7 @@ import { workspaceFolders } from "../knowledgeService";
 import { hostMemento } from "../knowledgeSyncStatus";
 import { pendingUnder } from "../knowledgeLive";
 import { gitDirsOf } from "./gitDirs";
-import { ReviewSchedule, type ScheduleRoot } from "./reviewSchedule";
+import { ReviewSchedule, type ScheduleDiagnostics, type ScheduleRoot } from "./reviewSchedule";
 
 /** What moves when a commit lands, in the repository's own git dir: HEAD itself and its reflog (appended on every commit). */
 export const HEAD_GLOB = "{HEAD,logs/HEAD}";
@@ -47,6 +47,10 @@ let active: ReviewSchedule | undefined;
 
 /** The schedule this host runs; undefined before activation. */
 export const activeReviewSchedule = (): ReviewSchedule | undefined => active;
+
+/** Copy diagnostics' schedule section for a root: its state, `{ active: false }` when no schedule runs in this window, nothing when no root was viewed. */
+export const scheduleDiagnosticsOf = (rootId: string | undefined): ScheduleDiagnostics | { active: false } | undefined =>
+  rootId ? (active?.diagnostics(rootId) ?? { active: false }) : undefined;
 
 const workspaceRoots = (): ScheduleRoot[] => {
   const folders = workspaceFolders();

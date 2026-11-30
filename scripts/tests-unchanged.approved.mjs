@@ -153,6 +153,12 @@ export const APPROVED_PERMANENT = [
 const TICKET_LISTING_RECONCILED = new Set(['ship-gate', 'child-report-ship-gate', 'hand-off-execution']);
 
 export const APPROVED_THIS_PUSH = [
+  {
+    file: 'packages/agent-run/test/tools/roleCap.vsix.test.ts',
+    changed: "The PROMPT_NAMED fixture list names `builtin_docs_search` in place of `builtin_knowledge_search`; every assertion is unchanged.",
+    reason: "Intended rename: the platform docs search tool is advertised as `builtin_docs_search` (resolves to docs.search); the old `builtin_knowledge_search` name still reaches it through the shared alias tier (api/src/application/llm/builtinMcpService.ts, asserted in builtinMcpService.test.ts). The fixture must name the tool the prompt now names.",
+    approvedBy: APPROVED_BY,
+  },
   ...[
     'brain-embedded/src/handOffExecution.e2e.test.ts',
     'brain-embedded/src/run/turnRecordParity.test.ts',
@@ -388,6 +394,19 @@ export const APPROVED_THIS_PUSH = [
     reason: "Import move (a0c2321c6) that the guard cannot normalise because it is a dynamic `await import`; no assertion changes.",
     approvedBy: APPROVED_BY,
   })),
+  {
+    file: 'clients/vscode/src/brain/brainRunHost.identityTimeout.test.ts',
+    changed: "The dynamic `await import('@seanhogg/builderforce-brain-embedded')` destructure was merged into one line (691e42d7b) and split back into two (`resetBrainRunStore` alone, then the persistence/identity/snapshot helpers; 9d39bbd80). Same bindings from the same module.",
+    reason: "Import-only change the guard cannot normalise because it is a dynamic `await import`; no case, assertion or fixture changes (planning model, 2026-11-29, red-main fix).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/tool-output-policy/src/index.test.ts',
+    changed: "The case \"regression: the policy constant IS memory's CHARS_PER_TOKEN (one owner, no second 4)\" and its `@seanhogg/builderforce-memory/tokens` import are deleted; the caps import is renamed to `CHARS_PER_TOKEN`. Every other case is unchanged.",
+    reason: "User decision 2026-11-29 (\"remove the CHARS_PER_TOKEN, its stupid and should be a constant\"): tool-output-policy owns a plain `CHARS_PER_TOKEN = 4` and no longer imports memory (the import broke the MCP/kernel installs, the agent-runtime CLI bundle and the dependency-free container module). The dropped case pinned the superseded memory ownership; charsPerToken.regression.test.ts pins the new one.",
+    approvedBy: APPROVED_BY,
+    cases: 1,
+  },
   {
     file: 'packages/agent-loop/src/subagent.test.ts',
     changed: "The sub-agent prompt expectation is /carry out your slice end to end/ (was /every tool your owner holds/) in two places; unverified-claim cases are added.",

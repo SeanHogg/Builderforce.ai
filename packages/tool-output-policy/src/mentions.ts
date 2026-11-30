@@ -12,7 +12,7 @@
  * Pure: no I/O. Compression (prose only) is the caller's step, before fitting.
  */
 
-import { MIN_KEEP_CHARS, TOOL_RESULT_CHARS_PER_TOKEN } from './caps.js';
+import { CHARS_PER_TOKEN, MIN_KEEP_CHARS } from './caps.js';
 
 /** Where the turn is answered: a cloud model, or a model on this machine. */
 export type MentionTarget = 'cloud' | 'local';
@@ -50,7 +50,7 @@ export function mentionBudget(target: MentionTarget, opts: MentionBudgetOptions 
   if (typeof window !== 'number' || !Number.isFinite(window) || window <= 0) return { ...LOCAL_MENTION_BUDGET };
   const total = Math.max(
     MIN_KEEP_CHARS,
-    Math.min(CLOUD_MENTION_BUDGET.totalChars, Math.floor(window * LOCAL_MENTION_WINDOW_SHARE) * TOOL_RESULT_CHARS_PER_TOKEN),
+    Math.min(CLOUD_MENTION_BUDGET.totalChars, Math.floor(window * LOCAL_MENTION_WINDOW_SHARE) * CHARS_PER_TOKEN),
   );
   return { totalChars: total, perFileChars: Math.max(MIN_KEEP_CHARS, Math.min(CLOUD_MENTION_BUDGET.perFileChars, Math.floor((total * 2) / 3))) };
 }

@@ -23,8 +23,6 @@ import { codeIndexStorage, type CodeFileRecord, type StoredCodeIndex } from "./s
 import { codeIndexPath } from "../node-index-layout.js";
 
 export type { EmbedderPort } from "@seanhogg/builderforce-memory/knowledge";
-export { workspaceCodeEmbedder } from "./embedder.js";
-export { cachedBgeSnapshot, loadBgeCodeEmbedder, type LoadBgePipeline } from "./bgeEmbedder.js";
 
 interface SearchInput {
   root: string;
@@ -188,7 +186,7 @@ async function refresh(input: Omit<SearchInput, "query" | "limit">, root: string
   await index.upsert(newDocs);
   let active = index;
   let bound = changed ? "" : (old?.fingerprint ?? "");
-  if (input.embedder && (changed || fingerprint !== bound)) {
+  if (input.embedder && (changed || !isFingerprintCurrent(bound, fingerprint))) {
     try {
       const dense = loadKnowledgeIndex(index.serialize(), input.embedder);
       await dense.compact();

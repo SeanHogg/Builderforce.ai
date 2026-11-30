@@ -19,7 +19,8 @@ import { boundedStep } from "../run/boundedStep";
 import { logReviewFailure } from "./knowledgeFailureLog";
 import type { KnowledgeEvent, KnowledgeReviewRequest } from "./knowledgeProtocol";
 import { rootById, rootForPath, type KnowledgeRoot } from "./knowledgeRoots";
-import { loadGraph, log, reviewRoot, workspaceFolders, type RootReview } from "./knowledgeService";
+import { messageOf } from "../shared/messageOf";
+import { loadGraph, log,reviewRoot, workspaceFolders, type RootReview } from "./knowledgeService";
 import { hostMemento, reviewRecords } from "./knowledgeSyncStatus";
 import { keptHistory, resolveHistory } from "./review/historyChoice";
 import { duringReview, isRootReviewing, replicaStatusOf } from "./knowledgeReplica";
@@ -30,6 +31,7 @@ import { markOwed } from "./review/retryOwed";
 import { preemptBackground } from "./indexLevels";
 import { onTheWireReport } from "./review/reviewRunRecorder";
 import { stopRunById, trackRun } from "./review/reviewRuns";
+import { journalReview } from "./review/reviewSessionJournal";
 
 interface Session {
   review: RootReview;
@@ -152,6 +154,9 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
     const progressPost = throttledEmit(() => { if (latest) this.post({ stream: reviewId, type: "progress", progress: latest }); });
     const { rootId, rootPath } = session.review.open.root;
     const { files, pump } = session.review.open;
+    const trail = journalReview({ reviewId, rootId, force: session.force, plan: session.plan.plan });
+    // Stop by review id (`stop`) and by run id (`stopRun`) both abort this signal: the press is timed here, at the one place both reach.
+    abort.signal.addEventListener("abort", () => trail.stopped(session.lastPhase), { once: true });
     // The run record (PRD 41 A8): folded from the review's progress and steps, posted throttled, kept on disk at the end.
     const run = trackRun({
       rootId,
@@ -184,12 +189,14 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
       })
       .then(
         async (report) => {
+          trail.end(report.aborted ? "stopped" : "done");
           await run.finish(report.aborted ? "stopped" : "done", report);
           // What this review left out, from its record (the plan, folders, coverage, uploads).
           const skipped = reviewRecords.get(rootId)?.skipped;
           this.post({ stream: reviewId, type: "done", rootId, report: onTheWireReport(report), ...(skipped ? { skipped } : {}) });
         },
         async (error: unknown) => {
+          trail.end(abort.signal.aborted ? "stopped" : "failed", messageOf(error));
           await run.finish(abort.signal.aborted ? "stopped" : "failed");
           this.post({
             stream: reviewId,

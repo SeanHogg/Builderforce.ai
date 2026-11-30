@@ -21,6 +21,7 @@
 import type { DomainLayout, LastRecording, PinpointMatchResult, RecordTracesProblem, RecordTracesResult, ReplicaState, RunTrace, RunTraceStep, RunTraces } from "@builderforce/agent-tools/knowledge";
 import type { CallSite, Finding, KEdge, KNode, KnowledgeGraph, ReviewPlan, ReviewFailure, ReviewProgress, ReviewReport, ReviewRun } from "@seanhogg/builderforce-memory/knowledge";
 import type { IndexLevelStatus } from "./indexLevels";
+import type { ScheduleDiagnostics } from "./review/reviewScheduleDiagnostics";
 
 export type { IndexLevelStatus, DomainLayout as KnowledgeDomainLayout, RunTrace, RunTraceStep, RunTraces, RecordTracesProblem, RecordTracesResult, LastRecording as KnowledgeLastRecording };
 
@@ -187,6 +188,10 @@ export interface KnowledgeLoadTrace {
   inFlight: KnowledgeLoadInFlight[];
   /** The newest lines of the persisted rolling log (`knowledgeRollingLog.ts`), oldest first. */
   log?: string[];
+  /** The newest lines of the diagnostic journal (`knowledgeJournal.ts`), oldest first. */
+  journal?: string[];
+  /** The last-viewed root's "Keep it current" state; `active: false` ⇒ the schedule is not running in this window. */
+  schedule?: ScheduleDiagnostics | { active: false };
 }
 
 /** How a run ended; `interrupted` is the host's own word for a record left `running` by a window that closed. */

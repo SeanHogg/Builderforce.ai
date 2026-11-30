@@ -13,6 +13,14 @@ import { dirname, join, resolve as resolvePath } from 'node:path';
 export const FS_PREFIX = '/@fs/';
 const CONDITIONS = new Set(['import', 'browser', 'module', 'default']);
 
+/**
+ * Packages whose manifest has no ESM entry the browser can load (no `exports`/`module`; `main` and
+ * `browser` are CommonJS), mapped to the ESM build a bundler would pick. Keyed by package name, for `.` only.
+ */
+const ESM_ENTRY_OVERRIDES: Readonly<Record<string, string>> = {
+  'esbuild-wasm': 'esm/browser.js',
+};
+
 type ExportsField = string | { [key: string]: ExportsField } | null | undefined;
 
 /** Pick the file an `exports` field maps `subpath` ('.' or './x') to, or undefined. */
@@ -72,7 +80,9 @@ function packageDirFor(name: string, startDirs: readonly string[]): string | und
   return undefined;
 }
 
-function entryOf(packageDir: string, subpath: string): string | undefined {
+function entryOf(packageDir: string, subpath: string, name: string): string | undefined {
+  const override = subpath === '.' ? ESM_ENTRY_OVERRIDES[name] : undefined;
+  if (override !== undefined && existsSync(resolvePath(packageDir, override))) return resolvePath(packageDir, override);
   const manifest = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')) as PackageManifest;
   const mapped = manifest.exports !== undefined
     ? pickExport(manifest.exports, subpath)
@@ -90,7 +100,7 @@ export function createResolver(alsoLookIn: readonly string[]): Resolver {
     if (cache.has(key)) return cache.get(key);
     const { name, subpath } = splitSpecifier(specifier);
     const packageDir = packageDirFor(name, [importerDir, ...alsoLookIn]);
-    const entry = packageDir ? entryOf(packageDir, subpath) : undefined;
+    const entry = packageDir ? entryOf(packageDir, subpath, name) : undefined;
     const url = entry && existsSync(entry) ? toFsUrl(realpathSync(entry)) : undefined;
     cache.set(key, url);
     return url;

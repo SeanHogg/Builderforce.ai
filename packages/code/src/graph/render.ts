@@ -5,14 +5,13 @@
  * model reads the same map from a cloud run and from a local one.
  */
 
-import { TOOL_RESULT_CHARS_PER_TOKEN } from '@builderforce/tool-output-policy';
+import { CHARS_PER_TOKEN } from '@builderforce/tool-output-policy';
 import { extractCodeRefs } from './codeRefs.js';
 import { moduleName } from './graph.js';
 import type { MapSymbol, RepoGraph } from './repoGraph.js';
 import { identifiers } from './terms.js';
 
 /** Rough chars-per-token for code; the map is trimmed to `maxTokens * CHARS_PER_TOKEN`. */
-export const CHARS_PER_TOKEN = TOOL_RESULT_CHARS_PER_TOKEN;
 export const MAX_SYMBOLS_PER_FILE = 8;
 /** Query words shorter than this never name a file (`a`, `fix`, `the`). */
 const MIN_QUERY_STEM = 4;

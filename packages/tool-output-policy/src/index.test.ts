@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { CHARS_PER_TOKEN } from '@seanhogg/builderforce-memory/tokens';
-import { TOOL_RESULT_CHARS_PER_TOKEN } from './caps';
 import {
   DEFAULT_TOOL_OUTPUT_CHARS,
   HARD_MAX_TOOL_RESULT_CHARS,
@@ -187,11 +185,5 @@ describe('fitToolText + modelToolResultPolicy', () => {
     const policy = modelToolResultPolicy({ summarize: true });
     expect(policy('x', { a: 1 })).toBe('{"a":1}');
     expect(policy('x', null)).toBe('null');
-  });
-});
-
-describe('chars-per-token', () => {
-  it('regression: the policy constant IS memory\'s CHARS_PER_TOKEN (one owner, no second 4)', () => {
-    expect(TOOL_RESULT_CHARS_PER_TOKEN).toBe(CHARS_PER_TOKEN);
   });
 });

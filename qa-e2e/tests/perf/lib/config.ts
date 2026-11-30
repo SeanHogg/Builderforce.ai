@@ -6,7 +6,9 @@
  *   BF_PERF_MODELS_PER_ENGINE  models measured per engine (default 1)
  *   BF_PERF_MODELS             comma-separated `local/<runtime>/<model>` refs, overriding the pick
  *   BF_PERF_RELAY_URL          the WebContainers preview relay (default https://preview.builderforce.ai/__bfwc/relay.html)
- *   BF_PERF_SIZES              knowledge chunk counts, comma-separated (default 1000,10000)
+ *   BF_PERF_LOCAL_RELAY=1      serve the relay locally (the deployed one only lets builderforce.ai frame it); overrides BF_PERF_RELAY_URL
+ *   BF_PERF_RELAY_DIST         the built webcontainers dist to serve (default: the frontend's installed package)
+ *   BF_PERF_SIZES             knowledge chunk counts, comma-separated (default 1000,10000)
  */
 
 export interface PerfConfig {

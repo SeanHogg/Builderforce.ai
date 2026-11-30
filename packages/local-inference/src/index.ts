@@ -156,13 +156,3 @@ export {
   type LabelLogprobPort,
   type LogprobEngine,
 } from './logprobs.js';
-export {
-  OLLAMA_EMBED_TIMEOUT_MS,
-  ollamaEmbed,
-  ollamaEmbedFingerprint,
-  ollamaEmbedder,
-  ollamaEmbedderSource,
-  ollamaResidentEmbedModel,
-  type LocalTextEmbedder,
-  type ResidentEmbedModel,
-} from './embed.js';

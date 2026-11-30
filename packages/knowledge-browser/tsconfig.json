@@ -33,6 +33,8 @@
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/code/parse": ["../code/src/parse/index.ts"],
       "@builderforce/agent-tools/sampling": ["../agent-tools/src/sampling.ts"],
+      "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],
+      "@seanhogg/builderforce-local-inference": ["../local-inference/src/index.ts"],
       "@builderforce/code/walk": ["../code/src/walk/index.ts"],
       // Source-only: the peers live in the HOST's install, as `vitest.config.ts` resolves
       // them, so `tsc -p .` reads them from `frontend/node_modules` too (react and three

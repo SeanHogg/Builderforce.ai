@@ -3,8 +3,8 @@
  * (PRD 38 §4.7, Rovr row). Chrome offers it to extension pages (Rovr's side panel) as
  * well as to web pages; where it is missing, the host falls back to the folder upload.
  *
- * The folder is walked once per source, bounded, skipping installs and build output
- * (`isSkippedPath`) without descending into them. Every text file the plan would read is
+ * The folder is walked once per source, bounded, by `knowledgeWalk.ts` (agent-tools) — the ONE walker every
+ * host uses: installs and build output are skipped without descending into them. Every text file the plan would read is
  * hashed by CONTENT through SubtleCrypto (`subtleContentHash`, equal to every other
  * host's content hash, so the API's extracted cache is shared); a file the plan skips
  * anyway is hashed from its metadata and never read for it.
@@ -13,9 +13,10 @@
  * with a fake tree and no browser.
  */
 
-import { isVcsMetadataName, type SkippedFolder } from '@builderforce/code/walk';
+import type { SkippedFolder } from '@builderforce/code/walk';
+import type { WalkPort } from '@builderforce/agent-tools/knowledge';
 import {
-  byPath, textContentHash, hashesByBytes, hashesByContent, hostRootId, isSkippedPath, metadataHash, normalizePath, subtleBytesHash, subtleContentHash, textDocument,
+  byPath, textContentHash, hashesByBytes, hashesByContent, hostRootId, metadataHash, newWalkState, subtleBytesHash, subtleContentHash, textDocument, walkKnowledgeTree,
   type ByteReadableSource, type ContentHashedSource,
 } from './directorySourceKit';
 import type { DirectoryProvider } from './knowledgeSource';
@@ -77,35 +78,31 @@ export function createFsAccessDirectorySource(
 ): ContentHashedSource & ByteReadableSource & { skippedFolders(): SkippedFolder[] } {
   const rootId = hostRootId(host, 'folder', handle.name);
   const files = new Map<string, FsFileHandleLike>();
-  const skipped: SkippedFolder[] = [];
+  const state = newWalkState();
   let walked: Promise<void> | null = null;
 
   const walk = (): Promise<void> => {
     walked ??= (async () => {
-      const queue: Array<{ dir: FsDirectoryHandleLike; prefix: string; depth: number }> = [{ dir: handle, prefix: '', depth: 0 }];
-      let rootIsRepo = false;
-      while (queue.length > 0 && files.size < limits.maxFiles) {
-        const { dir, prefix, depth } = queue.shift()!;
-        const entries: Array<FsFileHandleLike | FsDirectoryHandleLike> = [];
-        for await (const entry of dir.values()) entries.push(entry);
-        // The rule agent-tools' walker applies: a root that is itself a git work tree skips a child folder
-        // with its own `.git` DIRECTORY (a vendored clone). A `.git` FILE is a submodule / worktree link,
-        // so it never triggers it; a root that is no work tree keeps every child.
-        if (depth === 0) rootIsRepo = entries.some((e) => e.name === '.git');
-        else if (rootIsRepo && entries.some((e) => e.name === '.git' && e.kind === 'directory')) {
-          skipped.push({ path: prefix.replace(/\/$/, ''), reason: 'nested-checkout' });
-          continue;
-        }
-        for (const entry of entries) {
-          const path = normalizePath(`${prefix}${entry.name}`);
-          if (entry.kind === 'directory') {
-            if (depth + 1 < limits.maxDepth && !isSkippedPath(`${path}/`)) queue.push({ dir: entry, prefix: `${path}/`, depth: depth + 1 });
-          } else if (!isVcsMetadataName(entry.name) && !isSkippedPath(path)) {
-            // A file called `.git` is a link to a repository store, not a source (as in agent-tools' walker).
-            if (files.size >= limits.maxFiles) break;
-            files.set(path, entry);
+      // The handles of the folders and files read so far, by root-relative path: the walk port resolves a folder through them.
+      const dirs = new Map<string, FsDirectoryHandleLike>([['', handle]]);
+      const handles = new Map<string, FsFileHandleLike>();
+      const port: WalkPort = {
+        async readDirectory(rel) {
+          const dir = dirs.get(rel);
+          if (!dir) throw new Error(`unknown folder: ${rel}`);
+          const entries: Array<[string, 'file' | 'dir']> = [];
+          for await (const entry of dir.values()) {
+            const path = rel ? `${rel}/${entry.name}` : entry.name;
+            if (entry.kind === 'directory') dirs.set(path, entry);
+            else handles.set(path, entry);
+            entries.push([entry.name, entry.kind === 'directory' ? 'dir' : 'file']);
           }
-        }
+          return entries;
+        },
+      };
+      // The ONE walker (agent-tools' `knowledgeWalk.ts`), the same rules the editor's source walks by.
+      for await (const batch of walkKnowledgeTree(port, limits, state)) {
+        for (const path of batch) files.set(path, handles.get(path)!);
       }
     })();
     return walked;
@@ -114,7 +111,7 @@ export function createFsAccessDirectorySource(
   const source: ContentHashedSource & ByteReadableSource & { skippedFolders(): SkippedFolder[] } = {
     rootId,
     title: handle.name,
-    skippedFolders: () => [...skipped],
+    skippedFolders: () => [...state.skipped],
     // list() hashes a text file with subtleContentHash(file.text()), equal to textContentHash of the same text.
     hashKind: 'content',
     hashOf: textContentHash,

@@ -97,12 +97,12 @@ describe('host knowledge index — fingerprints', () => {
         expect(r.hits.every((h) => h.tier !== 'dense')).toBe(true);
     });
 
-    it('the chain takes Evermind before Ollama, and only a warm one', async () => {
-        const ollama = bucketEmbedder('ollama');
-        const evermind = bucketEmbedder('evermind');
-        const ev = { id: 'evermind' as const, warm: () => true, port: () => evermind };
-        expect(await resolveWarmEmbedder([{ id: 'ollama', warm: () => true, port: () => ollama }, ev])).toBe(evermind);
-        expect(await resolveWarmEmbedder([{ ...ev, warm: () => false }, { id: 'ollama', warm: () => true, port: () => ollama }])).toBe(ollama);
+    it('the chain takes the declared default before the failover, and only a warm one', async () => {
+        const ollama = bucketEmbedder('cloud-failover');
+        const evermind = bucketEmbedder('bonsai');
+        const ev = { id: 'bonsai' as const, warm: () => true, port: () => evermind };
+        expect(await resolveWarmEmbedder([{ id: 'cloud-failover', warm: () => true, port: () => ollama }, ev])).toBe(evermind);
+        expect(await resolveWarmEmbedder([{ ...ev, warm: () => false }, { id: 'cloud-failover', warm: () => true, port: () => ollama }])).toBe(ollama);
         expect(await resolveWarmEmbedder([{ ...ev, warm: () => false }])).toBeUndefined();
     });
 });

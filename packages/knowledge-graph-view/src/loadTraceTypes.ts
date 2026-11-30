@@ -43,6 +43,22 @@ export interface LoadTraceInFlight {
     hostLag?: LoadTraceLag;
 }
 
+/** What a root's "Keep it current" schedule says of itself (the host's `ReviewSchedule.diagnostics`); `active: false` ⇒ not running in this window. */
+export type LoadTraceSchedule =
+    | { active: false }
+    | {
+        active?: true;
+        keep: string;
+        /** The raw stored value as text, or `none`. */
+        stored: string;
+        memento: boolean;
+        trusted: boolean;
+        armed: 'commit' | 'night' | 'none';
+        noRepository: boolean;
+        lastSet?: { keep: string; at: number; error?: string };
+        lastTrigger?: { at: number; kind: 'commit' | 'night'; outcome: string; error?: string };
+    };
+
 /** `now` is the host's clock, so in-flight ages are measured on the clock that stamped them. */
 export interface LoadTrace {
     now: number;
@@ -50,6 +66,10 @@ export interface LoadTrace {
     inFlight: LoadTraceInFlight[];
     /** The newest lines of the host's persisted rolling log (oldest first), when the host keeps one. */
     log?: string[];
+    /** The newest lines of the host's diagnostic journal (analysis cache decisions, Stop latency, schedule), oldest first. */
+    journal?: string[];
+    /** The last-viewed root's schedule; absent on a host that does not report it. */
+    schedule?: LoadTraceSchedule;
 }
 
 /** The host phases the loading screen names (`labels.loadPhases`); another phase shows as its id. */

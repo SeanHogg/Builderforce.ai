@@ -11,6 +11,7 @@ import { getSelectedProject, onProjectChange } from "../project/projectState";
 import { knowledgeRootId } from "../knowledge/knowledgeRoots";
 import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
 import { findRipgrep } from "../tools/ripgrep";
+import { editorEmbedder } from "../knowledge/index/embedderPort";
 import { startWorkspaceMcpListener } from "./workspaceMcpListener";
 import { vscodeWatchPort } from "./workspaceSymbolWatch";
 import { symbolGrammarOptions } from "./workspaceSymbols";
@@ -32,7 +33,7 @@ export function registerWorkspaceMcp(context: vscode.ExtensionContext, synchroni
       : requestedRoot === undefined && roots.length === 1 ? roots[0] : undefined;
     if (!root) throw new Error("Choose an open, trusted workspace folder as projectRoot");
     return { root, caps: buildLocalCapabilityProvider(root, { ripgrep: findRipgrep }) };
-  }, { grammar: symbolGrammarOptions, watch: vscodeWatchPort(), rootId: knowledgeRootId });
+  }, { grammar: symbolGrammarOptions, watch: vscodeWatchPort(), rootId: knowledgeRootId, embedder: editorEmbedder });
   // The local store opens on the first memory call, not at registration: the listener and the
   // workspace tools never need it, and `localBrainApplication` memoizes per context.
   const local = {

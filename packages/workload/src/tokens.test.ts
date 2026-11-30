@@ -1,7 +1,7 @@
 import { estimateTokens } from '@seanhogg/builderforce-memory/tokens';
-import { TOOL_RESULT_CHARS_PER_TOKEN } from '@builderforce/tool-output-policy';
+import { CHARS_PER_TOKEN, CHARS_PER_TOKEN as TOOL_RESULT_CHARS_PER_TOKEN } from '@builderforce/tool-output-policy';
 import { describe, expect, it } from 'vitest';
-import { CHARS_PER_TOKEN, estimateTokensFromChars, estimateTokensFromText } from './tokens';
+import { estimateTokensFromChars, estimateTokensFromText } from './tokens';
 
 describe('tokens', () => {
   it('regression: the text estimate is memory estimateTokens; absent text is zero', () => {

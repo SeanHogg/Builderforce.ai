@@ -1,6 +1,6 @@
 import type { AgentMessage } from "../../builderforce/model/agent-types.js";
 import { IMAGE_CHAR_ESTIMATE } from "@builderforce/agent-run";
-import { CHARS_PER_TOKEN } from "@builderforce/workload";
+import { CHARS_PER_TOKEN } from "@builderforce/tool-output-policy";
 import { onDeviceCostLeverOn } from "../../infra/cost-levers.js";
 import { cutHead, fitToolText } from "@builderforce/tool-output-policy";
 

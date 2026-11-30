@@ -53,6 +53,7 @@ import { storedGraphOffThread } from "./graphWorker";
 import { boundsLine, boundsOf } from "./graphBudget";
 import { preemptBackground } from "./indexLevels";
 import { useL3GuardLog } from "./l3CrashGuard";
+import { useJournalSink } from "./knowledgeJournal";
 import { untilAborted } from "../run/boundedStep";
 import { messageOf } from "../shared/messageOf";
 
@@ -63,6 +64,7 @@ export function configureKnowledgeHost(memento: RootsMemento): void {
   useRecordMemento(memento);
   configureReplicaLog(log);
   useL3GuardLog(logLine);
+  useJournalSink(logLine);
 }
 
 export const log = (what: string, error: unknown): void =>

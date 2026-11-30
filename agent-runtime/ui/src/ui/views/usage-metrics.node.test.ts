@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TOOL_RESULT_CHARS_PER_TOKEN } from "@builderforce/tool-output-policy";
+import { CHARS_PER_TOKEN as TOOL_RESULT_CHARS_PER_TOKEN } from "@builderforce/tool-output-policy";
 import { charsToTokens } from "./usage-metrics.ts";
 
 describe("charsToTokens", () => {

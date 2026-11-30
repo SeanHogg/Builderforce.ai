@@ -6,6 +6,7 @@ import { test as base, type BrowserContext, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { startModuleServer, type ModuleServer } from './moduleServer';
+import { relayDistDir, startLocalRelay, type LocalRelay } from './localRelay';
 import { collectEnvironment } from './environment';
 import { perfConfig, type PerfConfig } from './config';
 import { writeAreaPart } from './report';
@@ -20,7 +21,17 @@ const FRONTEND = resolve(QA_ROOT, '../frontend');
 
 export type HarnessPage = 'inference' | 'webcontainer' | 'knowledge';
 
-export const test = base.extend<{ config: PerfConfig }, { harness: ModuleServer }>({
+export const test = base.extend<{ config: PerfConfig }, { harness: ModuleServer; localRelay: LocalRelay | undefined }>({
+  /** BF_PERF_LOCAL_RELAY=1: a local https relay framable by the harness (the deployed one only allows builderforce.ai). */
+  localRelay: [
+    async ({ harness }, use) => {
+      if (process.env.BF_PERF_LOCAL_RELAY !== '1') return use(undefined);
+      const relay = await startLocalRelay(relayDistDir(HERE), harness.origin);
+      await use(relay);
+      await relay.close();
+    },
+    { scope: 'worker' },
+  ],
   harness: [
     async ({}, use) => {
       const server = await startModuleServer({
@@ -33,8 +44,9 @@ export const test = base.extend<{ config: PerfConfig }, { harness: ModuleServer 
     },
     { scope: 'worker' },
   ],
-  config: async ({}, use) => {
-    await use(perfConfig());
+  config: async ({ localRelay }, use) => {
+    const config = perfConfig();
+    await use(localRelay ? { ...config, relayUrl: localRelay.relayUrl } : config);
   },
 });
 

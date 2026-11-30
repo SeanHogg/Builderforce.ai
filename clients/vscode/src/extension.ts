@@ -108,6 +108,8 @@ import { createProjectDataSnapshots } from "./localFirst/projectDataSnapshots";
 import { bindProjectDataSnapshots } from "./bfApi/projectSnapshotScope";
 import { createPolicyGatesPersistence } from "./platform/policySnapshots";
 import { installHostBfiRuntime } from "./hostBfi/runtime";
+import { configureEditorEmbedder } from "./knowledge/index/embedderPort";
+import { messageOf } from "./shared/messageOf";
 import { createModelProvisioner, hostModelProvisioner } from "./hostBfi/provision";
 import { provisionProgressReporter } from "./hostBfi/provisionProgress";
 import { hostPageEngines } from "./panels/pageEngineBridge";
@@ -196,6 +198,14 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     bridge: hostPageEngines,
   });
   context.subscriptions.push({ dispose: () => hostBfi.dispose() });
+  // The knowledge index's embedder is the declared chain's Bonsai over this host's native
+  // engine (no addon ⇒ none: exact + lexical). Resolved per call, so the addon loads only
+  // when the index first asks.
+  configureEditorEmbedder({
+    engine: () => hostBfi.embedder(),
+    stamp: () => hostBfi.embeddingModelStamp(),
+    report: (error) => logLine(`[knowledge-index] embedder: ${messageOf(error)}`),
+  });
   // Where the native `bfi` engine runs, Hybrid's first local-first turn with nothing
   // cached provisions a Bonsai it can serve (`hostBfi/provision.ts`) — whether it does is
   // read on that turn, so the addon is not loaded at activation.

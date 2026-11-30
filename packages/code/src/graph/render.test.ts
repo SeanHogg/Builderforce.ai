@@ -1,7 +1,8 @@
 /** Ports of bf-index `repo_map.rs` tests, plus the streaming builder end to end. */
 import { describe, expect, it } from 'vitest';
 import { FileGraph, type ImportRow, type RefRow } from './graph.js';
-import { CHARS_PER_TOKEN, renderRepoMap } from './render.js';
+import { CHARS_PER_TOKEN } from '@builderforce/tool-output-policy';
+import { renderRepoMap } from './render.js';
 import { RepoGraph, RepoGraphBuilder, type MapSymbol } from './repoGraph.js';
 import { searchRepoSymbols } from './search.js';
 
