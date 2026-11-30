@@ -1,0 +1,89 @@
+{
+  "about": "The chunk LAYOUT both chunkers must produce: the definitions a parser found (1-based, inclusive spans) over a file whose every line is non-blank, and the chunks that follow. packages/code/src/chunk/chunk.ts is tested against it (chunk.test.ts); the native bf-index chunk.rs is the spec these rules were ported from (150-line definitions, 25-line container header, 60-line windows overlapping by 10, gaps under 6 non-blank lines dropped).",
+  "cases": [
+    {
+      "name": "a definition that fits is kept whole; short gaps around it are dropped",
+      "lineCount": 10,
+      "definitions": [{ "name": "f", "kind": "function", "startLine": 3, "endLine": 5 }],
+      "chunks": [{ "startLine": 3, "endLine": 5, "symbol": "f", "kind": "function" }]
+    },
+    {
+      "name": "a long gap between definitions becomes a symbol-less code window",
+      "lineCount": 30,
+      "definitions": [{ "name": "f", "kind": "function", "startLine": 1, "endLine": 3 }],
+      "chunks": [
+        { "startLine": 1, "endLine": 3, "symbol": "f", "kind": "function" },
+        { "startLine": 4, "endLine": 30, "kind": "code" }
+      ]
+    },
+    {
+      "name": "a file with no definitions is plain text, windowed whole",
+      "lineCount": 130,
+      "definitions": [],
+      "chunks": [
+        { "startLine": 1, "endLine": 60, "kind": "text" },
+        { "startLine": 51, "endLine": 110, "kind": "text" },
+        { "startLine": 101, "endLine": 130, "kind": "text" }
+      ]
+    },
+    {
+      "name": "an oversized function is cut into overlapping windows that carry its symbol",
+      "lineCount": 200,
+      "definitions": [{ "name": "big", "kind": "function", "startLine": 1, "endLine": 200 }],
+      "chunks": [
+        { "startLine": 1, "endLine": 60, "symbol": "big", "kind": "function" },
+        { "startLine": 51, "endLine": 110, "symbol": "big", "kind": "function" },
+        { "startLine": 101, "endLine": 160, "symbol": "big", "kind": "function" },
+        { "startLine": 151, "endLine": 200, "symbol": "big", "kind": "function" }
+      ]
+    },
+    {
+      "name": "an oversized container keeps a 25-line header and chunks its members, even those inside the header",
+      "lineCount": 200,
+      "definitions": [
+        { "name": "Big", "kind": "class", "startLine": 1, "endLine": 200 },
+        { "name": "m0", "kind": "method", "startLine": 10, "endLine": 20 },
+        { "name": "m1", "kind": "method", "startLine": 100, "endLine": 120 }
+      ],
+      "chunks": [
+        { "startLine": 1, "endLine": 25, "symbol": "Big", "kind": "class" },
+        { "startLine": 10, "endLine": 20, "symbol": "m0", "kind": "method" },
+        { "startLine": 26, "endLine": 85, "kind": "code" },
+        { "startLine": 76, "endLine": 99, "kind": "code" },
+        { "startLine": 100, "endLine": 120, "symbol": "m1", "kind": "method" },
+        { "startLine": 121, "endLine": 180, "kind": "code" },
+        { "startLine": 171, "endLine": 200, "kind": "code" }
+      ]
+    },
+    {
+      "name": "an oversized container with no members is windowed after its header",
+      "lineCount": 200,
+      "definitions": [{ "name": "Big", "kind": "class", "startLine": 1, "endLine": 200 }],
+      "chunks": [
+        { "startLine": 1, "endLine": 25, "symbol": "Big", "kind": "class" },
+        { "startLine": 1, "endLine": 60, "symbol": "Big", "kind": "class" },
+        { "startLine": 51, "endLine": 110, "symbol": "Big", "kind": "class" },
+        { "startLine": 101, "endLine": 160, "symbol": "Big", "kind": "class" },
+        { "startLine": 151, "endLine": 200, "symbol": "Big", "kind": "class" }
+      ]
+    },
+    {
+      "name": "the members of a container that fits are not chunks of their own",
+      "lineCount": 20,
+      "definitions": [
+        { "name": "C", "kind": "class", "startLine": 1, "endLine": 20 },
+        { "name": "m", "kind": "method", "startLine": 3, "endLine": 5 }
+      ],
+      "chunks": [{ "startLine": 1, "endLine": 20, "symbol": "C", "kind": "class" }]
+    },
+    {
+      "name": "a definition nested in a function that fits is not a chunk of its own",
+      "lineCount": 20,
+      "definitions": [
+        { "name": "f", "kind": "function", "startLine": 1, "endLine": 20 },
+        { "name": "g", "kind": "function", "startLine": 5, "endLine": 8 }
+      ],
+      "chunks": [{ "startLine": 1, "endLine": 20, "symbol": "f", "kind": "function" }]
+    }
+  ]
+}

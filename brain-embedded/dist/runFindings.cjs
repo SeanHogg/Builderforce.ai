@@ -1290,7 +1290,11 @@ var TOOL_NAME_ALIASES = {
   // NOT apply_patch: it carries patch syntax, edit_file is a unique-string replace - an unknown name gets the normal unknown-tool error.
   write_to_file: "write_file",
   create_file: "write_file",
-  delete: "delete_file"
+  delete: "delete_file",
+  // DEPRECATED rename (CIX-G017): `knowledge.search` searched SOPs/docs, not code, and is now `docs.search`. Persisted
+  // callers and Brain conversation pins still name it; `resolveAdvertisedToolName` reads this table as its last tier.
+  knowledge_search: "docs_search",
+  builtin_knowledge_search: "builtin_docs_search"
 };
 function normalizeToolName(name) {
   return name.trim().toLowerCase();
@@ -1535,6 +1539,24 @@ function fileWindowNote(win) {
   return `Showing lines ${win.offset}\u2013${lastLine} of ${win.totalLines}. To continue, call read_file again with offset ${lastLine + 1}.`;
 }
 
+// ../packages/code/src/parse/symbolTypes.ts
+var SYMBOL_KINDS = [
+  "function",
+  "method",
+  "field",
+  "class",
+  "interface",
+  "type",
+  "enum",
+  "const",
+  "struct",
+  "trait",
+  "module",
+  "table",
+  "heading"
+];
+var MAX_SYMBOLS_PER_FILE = 400;
+
 // ../packages/code/src/parse/codeMask.ts
 var SPACES = " ".repeat(256);
 
@@ -1663,22 +1685,6 @@ var CallbackOwnerScan = class {
 };
 
 // ../packages/code/src/parse/symbols.ts
-var SYMBOL_KINDS = [
-  "function",
-  "method",
-  "field",
-  "class",
-  "interface",
-  "type",
-  "enum",
-  "const",
-  "struct",
-  "trait",
-  "module",
-  "table",
-  "heading"
-];
-var MAX_SYMBOLS_PER_FILE = 400;
 var LANGUAGE_BY_EXT = {
   ts: "js",
   tsx: "js",
@@ -2370,6 +2376,7 @@ function shellFailure(code, error) {
 }
 
 // ../packages/tool-output-policy/src/caps.ts
+var import_tokens = require("@seanhogg/builderforce-memory/tokens");
 var DEFAULT_COMMAND_TIMEOUT_MS = 10 * 6e4;
 var MAX_BACKGROUND_JOBS = 32;
 var BACKGROUND_JOB_LIMIT_ERROR = `too many running background jobs (${MAX_BACKGROUND_JOBS}); stop one with command_stop first`;
@@ -11006,7 +11013,7 @@ var ARC_STAGES = ["idea", "make", "run", "measure", "reach"];
 var ARC_STAGE_SET = new Set(ARC_STAGES);
 
 // ../packages/workload/src/tokens.ts
-var import_tokens = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens2 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/handOffParallelism.ts
 var HAND_OFF_MODE_LABEL = "hand_off.mode";

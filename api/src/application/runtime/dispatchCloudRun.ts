@@ -757,7 +757,9 @@ export async function startDispatchedExecution(
     // A host-bound run that fell back to the cloud is entitlement-checked only when the cloud will actually start it
     // (after admission, as for a run that was cloud-bound from the start). With no executor available nothing is
     // dispatched to the cloud, and the run ends below as 'runtime unavailable' without being refused for a plan.
-    if (hostBound && (hasCloudRunner || wantsGithubActions)) {
+    // A host-bound run never resolves to github_actions (resolveCloudSurface picks it only with no host pinned),
+    // so the cloud runner is the only executor this fallback can reach.
+    if (hostBound && hasCloudRunner) {
       const refusal = await checkCloudStart();
       if (refusal) return refuseCloudStart(refusal);
     }

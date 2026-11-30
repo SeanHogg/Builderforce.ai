@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { extractCodeRefs } from './codeRefs.js';
 import { extractFileFacts } from './extract.js';
 import { isMapCandidate } from './filePolicy.js';
-import { queryTerms, splitIdentifier } from './terms.js';
+import { codeTokenize } from '@seanhogg/builderforce-memory/retrieval';
+import { queryTerms } from './terms.js';
+
+/** The identifier's parts: `codeTokenize` emits them first, then the whole compound when there is more than one part. */
+const splitIdentifier = (word: string): string[] => {
+  const tokens = codeTokenize(word);
+  return tokens.length > 1 ? tokens.slice(0, -1) : tokens;
+};
 
 describe('terms (mirror of bf-index terms.rs)', () => {
   it('splits camel, snake and acronyms', () => {

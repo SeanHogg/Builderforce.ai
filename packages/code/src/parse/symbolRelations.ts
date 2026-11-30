@@ -40,7 +40,8 @@ import {
 import { callsIn, ID, isIdChar, JSX_FILE, jsxCallsIn, maskLines, MAX_SCANNED_LINE, withoutJsxTags } from "./callScan.js";
 import { ownerSpans } from "./ownerSpans.js";
 import { importsOf } from "./symbolImports.js";
-import { symbolLanguageOf, type CodeSymbol } from "./symbols.js";
+import { symbolLanguageOf } from "./symbols.js";
+import type { CodeSymbol } from "./symbolTypes.js";
 
 // The kinds, the call-site shape and the caps are memory's (PRD 43 P0b): one definition, re-exported for the hosts.
 export {

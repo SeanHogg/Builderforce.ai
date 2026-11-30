@@ -8,8 +8,8 @@ import { SummaryCompletion } from '@seanhogg/builderforce-memory/working';
 export { CONSOLIDATION_MARKER_PREFIX, CONSOLIDATION_META, ConsolidationMarkerMeta, HISTORY_TOKEN_BUDGET, consolidationMarkerContent, consolidationMarkerOf, consolidationMetadata, isConsolidationMarker, lastConsolidationIndex, scopeToConsolidation } from '@seanhogg/builderforce-memory/working';
 import { b as LocalEndpoint, L as LocalRuntimeId, a as LocalRuntimeProbe, S as ServerStampedRuntimeId } from './probe-qyswQE8J.js';
 import { DeltaLearnPayload, LocalSuccessOutcome } from '@seanhogg/builderforce-memory-engine';
-import { L as LocalCatalogModel, a as LocalBackend, b as LocalModelUnfit, P as PageEngine, K as KvState, B as BfiWorkerEngineOptions, H as HfModelStore, c as KvCacheRuntimeOptions, d as KvCacheRuntime, C as CompatibilityParts, e as CompatibilityKey, f as KvQuantization, g as KvBackendKind, Q as QuantPlan } from './bfiWorkerEngine-Ep652MtJ.js';
-export { A as AdvancedCapabilities, h as BfiEngineInstance, i as BfiEngineStatic, j as BfiModelInfo, k as BfiModule, l as BfiWorkerEngine, m as ChatCompletionChunk, n as ChatCompletionsRequest, E as ENGINE_WORKER_FATAL, o as ENGINE_WORKER_IDLE_MS, p as ENGINE_WORKER_INVALIDATE, q as EngineWorker, r as EngineWorkerEndpoint, s as EngineWorkerEvents, t as EngineWorkerHandle, u as EngineWorkerOptions, v as KvCacheStats, w as KvGenerateRequest, x as KvGenerateResult, y as KvStatePort, O as OptimizationFlag, z as PAGE_ENGINE_REPLY_TYPES, D as PAGE_ENGINE_REQUEST_TYPES, F as PageEngineClient, G as PageEngineClientOptions, I as PageEngineError, J as PageEnginePort, M as PageEngineReply, N as PageEngineRequest, R as PageEngineServerIo, S as QualityScorer, W as WorkerLike, T as createBfiWorkerEngine, U as createEngineWorker, V as createPageEngineClient, X as isPageEngineReply, Y as isPageEngineRequest, Z as isWasmTrap, _ as serveEngineWorker, $ as servePageEngines } from './bfiWorkerEngine-Ep652MtJ.js';
+import { L as LocalCatalogModel, a as LocalBackend, b as LocalModelUnfit, P as PageEngine, B as BfiWorkerEngineOptions, H as HfModelStore } from './bfiWorkerEngine-B6KqB6YH.js';
+export { c as BfiEngineInstance, d as BfiEngineStatic, e as BfiModelInfo, f as BfiModule, g as BfiWorkerEngine, C as ChatCompletionChunk, h as ChatCompletionsRequest, E as ENGINE_WORKER_FATAL, i as ENGINE_WORKER_IDLE_MS, j as ENGINE_WORKER_INVALIDATE, k as EngineWorker, l as EngineWorkerEndpoint, m as EngineWorkerEvents, n as EngineWorkerHandle, o as EngineWorkerOptions, p as PAGE_ENGINE_REPLY_TYPES, q as PAGE_ENGINE_REQUEST_TYPES, r as PageEngineClient, s as PageEngineClientOptions, t as PageEngineError, u as PageEnginePort, v as PageEngineReply, w as PageEngineRequest, x as PageEngineServerIo, W as WorkerLike, y as createBfiWorkerEngine, z as createEngineWorker, A as createPageEngineClient, D as isPageEngineReply, F as isPageEngineRequest, G as isWasmTrap, I as serveEngineWorker, J as servePageEngines } from './bfiWorkerEngine-B6KqB6YH.js';
 import { LimbicState } from '@seanhogg/builderforce-memory-engine/limbic';
 export { LimbicState } from '@seanhogg/builderforce-memory-engine/limbic';
 import { HandoffPack } from '@seanhogg/builderforce-memory/handoff';
@@ -1557,45 +1557,6 @@ interface ShapedToolResult {
      *  coverage records instead of the untrimmed result. */
     served?: Record<string, unknown>;
 }
-
-/**
- * The contract of THE local model store — the ONE API a picker drives for every on-device
- * model, whichever engine and whichever cache holds it. The implementation is
- * `localModelStore.ts`; hosts bind the backends it is handed.
- */
-
-type LocalModelState = 'absent' | 'downloading' | 'ready' | 'unsupported';
-type LocalModelRow = LocalCatalogModel & {
-    state: LocalModelState;
-    /** Where it runs on this device (the fit's choice), when it can: `webgpu` or the
-     *  engine's `cpu`. The picker labels `bfi` rows by it. */
-    backend?: LocalBackend;
-    /** 0..1 while `downloading`. */
-    progress?: number;
-    /** Why it is `unsupported`: a fit code, or `engine_unavailable` when this host does not
-     *  carry the engine. */
-    reason?: LocalModelUnfit | 'engine_unavailable';
-    /** An `unsupported` row whose bytes are still cached here — listed, and removable. */
-    downloaded?: boolean;
-};
-interface LocalModelStore {
-    listLocalModels(): Promise<LocalModelRow[]>;
-    /** Start (or join) a download. Rejects with the failure; the row returns to `absent`. */
-    download(ref: string, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<void>;
-    remove(ref: string): Promise<void>;
-    /** Notified on every state or progress change; returns the unsubscribe. */
-    subscribe(listener: () => void): () => void;
-}
-
-/**
- * A {@link LocalModelStore} that reaches the real one only when first used — the picker's
- * port in a host whose engines must stay off first paint (the web composer imports them
- * lazily; the editor's webview builds them on first use). `store` is asked per call and
- * memoized by the host; `subscribe` attaches once it resolves, and an unsubscribe that
- * lands first wins, so a listener is never left attached.
- */
-
-declare function deferredLocalModelStore(store: () => LocalModelStore | Promise<LocalModelStore>): LocalModelStore;
 
 /**
  * How a picker lays the page-engine catalog out — the ONE rule every host's on-device
@@ -3763,6 +3724,45 @@ declare function displayModelName(model: string | null | undefined, identity: Mo
 }): string;
 
 /**
+ * The contract of THE local model store — the ONE API a picker drives for every on-device
+ * model, whichever engine and whichever cache holds it. The implementation is
+ * `localModelStore.ts`; hosts bind the backends it is handed.
+ */
+
+type LocalModelState = 'absent' | 'downloading' | 'ready' | 'unsupported';
+type LocalModelRow = LocalCatalogModel & {
+    state: LocalModelState;
+    /** Where it runs on this device (the fit's choice), when it can: `webgpu` or the
+     *  engine's `cpu`. The picker labels `bfi` rows by it. */
+    backend?: LocalBackend;
+    /** 0..1 while `downloading`. */
+    progress?: number;
+    /** Why it is `unsupported`: a fit code, or `engine_unavailable` when this host does not
+     *  carry the engine. */
+    reason?: LocalModelUnfit | 'engine_unavailable';
+    /** An `unsupported` row whose bytes are still cached here — listed, and removable. */
+    downloaded?: boolean;
+};
+interface LocalModelStore {
+    listLocalModels(): Promise<LocalModelRow[]>;
+    /** Start (or join) a download. Rejects with the failure; the row returns to `absent`. */
+    download(ref: string, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<void>;
+    remove(ref: string): Promise<void>;
+    /** Notified on every state or progress change; returns the unsubscribe. */
+    subscribe(listener: () => void): () => void;
+}
+
+/**
+ * A {@link LocalModelStore} that reaches the real one only when first used — the picker's
+ * port in a host whose engines must stay off first paint (the web composer imports them
+ * lazily; the editor's webview builds them on first use). `store` is asked per call and
+ * memoized by the host; `subscribe` attaches once it resolves, and an unsubscribe that
+ * lands first wins, so a listener is never left attached.
+ */
+
+declare function deferredLocalModelStore(store: () => LocalModelStore | Promise<LocalModelStore>): LocalModelStore;
+
+/**
  * WHICH MODELS a chat surface may offer, in WHAT ORDER, and WHO PAYS for each —
  * the model-choice domain, with no UI in it.
  *
@@ -5019,37 +5019,155 @@ interface Learner {
 }
 
 /**
- * Byte-bounded store of backend KV states, indexed for EXACT longest-prefix
- * lookup within one compatibility key.
+ * Phase 5 — Advanced Model & KV Cache Optimization: shared types.
  *
- * Reuses the existing primitives rather than copying them: `LruCache` owns the
- * states and the byte bound (O(1) eviction), `TokenRadix` indexes the token
- * prefixes, and `compatibility.ts` produces the key. Radix trees are kept per
- * compatibility key, so a state can only ever be found by a query whose five
- * compatibility parts all match; there is no cross-key lookup path at all.
- * The radix cannot delete, so when the LRU evicts, the affected key's tree is
- * rebuilt from the surviving entries (bounded by what the byte budget holds).
+ * Browser-compatible only: pure TypeScript, no native code, no dependencies.
+ * Decoupled from the page engines (which only know HOW to run: `pageEngines/`) and from
+ * `execution/adaptive/` (which only decides WHERE/HOW). This module owns KV reuse,
+ * quantization-aware execution, and gated advanced decode paths.
  */
-
-interface PrefixLookup {
-    /** Number of leading query tokens the state covers (always `state.tokens.length`). */
-    length: number;
-    state: KvState;
+/** Quantization formats Phase 5 routes on. `fp16` is local to this module. */
+type KvQuantization = 'q4' | 'q5' | 'q8' | 'fp16';
+/** Backend kinds a quant plan may target. Matches Phase 1 `BackendKind`. */
+type KvBackendKind = 'onnx' | 'wllama' | 'webllm' | 'bfi' | 'mock';
+/**
+ * Everything that MUST match before any KV state is reused.
+ * Semantic / approximate retrieval is intentionally NOT a match criterion.
+ */
+interface CompatibilityParts {
+    /** Model identity (id). */
+    modelId: string;
+    /** Weight-file / checksum identity. Different weights ⇒ no reuse. */
+    weightsHash: string;
+    /** Tokenizer identity (vocab + special-token layout). */
+    tokenizerId: string;
+    /** Positional encoding config, e.g. `rope:theta=10000:scale=1`. */
+    positionalConfig: string;
+    /** Attention config, e.g. `mha:heads=32:kvHeads=8:headDim=64`. */
+    attentionConfig: string;
 }
-interface PrefixStore {
-    /** Longest stored state whose tokens are an exact prefix of `tokens`, under this compat key. */
-    lookup(compatKey: string, tokens: readonly number[]): PrefixLookup | undefined;
-    /** Store a state; returns false when it alone exceeds the byte bound (nothing stored). */
-    insert(compatKey: string, state: KvState): boolean;
-    clear(): void;
-    readonly bytes: number;
-    readonly size: number;
-    readonly maxBytes: number;
+/** Compatibility key with a canonical string form used as a map key. */
+interface CompatibilityKey extends CompatibilityParts {
+    /** Canonical encoding of the five parts. */
+    key: string;
 }
-declare const DEFAULT_PREFIX_STORE_BYTES: number;
-declare function createPrefixStore(options?: {
+type OptimizationFlag = 'prefixCache' | 'preconvertQuant' | 'speculativeDecoding' | 'continuousBatching' | 'activationSparsity';
+interface AdvancedCapabilities {
+    speculativeDecoding: boolean;
+    continuousBatching: boolean;
+    activationSparsity: boolean;
+    /** Draft model present — required for speculative decoding. */
+    hasDraftModel: boolean;
+    /** Fraction of activations that are zero/skippable (0 = dense). */
+    sparsityFraction: number;
+    /**
+     * Model family. Architecture-specific opts are refused on incompatible
+     * families (e.g. speculative decoding is decoder-transformer only).
+     */
+    architecture: string;
+}
+interface QuantPlan {
+    native: KvQuantization;
+    runtime: KvQuantization;
+    converted: boolean;
+    conversionCost: number;
+    bytesPerParam: number;
+}
+interface KvModelRef {
+    id: string;
+    quantization: KvQuantization;
+    paramsB?: number;
+    weightsHash?: string;
+}
+interface KvGenerateRequest {
+    tokens: number[];
+    /** Decode steps after prefill. Default 0. */
+    maxNewTokens?: number;
+    model: KvModelRef;
+    tokenizerId: string;
+    positionalConfig: string;
+    attentionConfig: string;
+    /**
+     * Session identifier. Compatible sessions SHARE the cache — this is
+     * deliberately NOT part of the compatibility key.
+     */
+    sessionId?: string;
+    /** Optional text used by an injectable quality scorer. */
+    output?: string;
+    baselineOutput?: string;
+}
+interface KvGenerateResult {
+    output: string;
+    compatibilityKey: string;
+    cachedTokens: number;
+    computeTokens: number;
+    simulatedMs: number;
+    bandwidthBytes: number;
+    qualityScore: number;
+    withinTolerance: boolean;
+    servedFromCache: boolean;
+    optimizationsApplied: OptimizationFlag[];
+    evictedPages: number;
+    quantPlan: QuantPlan;
+}
+type QualityScorer = (input: {
+    output: string;
+    baselineOutput: string;
+    quantization: KvQuantization;
+    baselineQuantization: KvQuantization;
+}) => number;
+interface KvCostModel {
+    cacheHitPerToken: number;
+    computePerToken: number;
+    conversionPerToken: number;
+    draftPerToken: number;
+    verifyPerToken: number;
+}
+interface KvCacheStats {
+    hits: number;
+    misses: number;
+    pages: number;
+    bytes: number;
+    evictions: number;
+    /** Distinct recently seen session ids (bounded by `maxSessions`). */
+    sessions: number;
+}
+interface KvCacheRuntimeOptions {
     maxBytes?: number;
-}): PrefixStore;
+    pageTokens?: number;
+    flags?: Partial<Record<OptimizationFlag, boolean>>;
+    capabilities?: Partial<AdvancedCapabilities>;
+    qualityScorer?: QualityScorer;
+    qualityBaseline?: KvQuantization;
+    qualityTolerance?: number;
+    now?: () => number;
+    costs?: Partial<KvCostModel>;
+    layers?: number;
+    kvDim?: number;
+    /** Draft-token block size when speculative decoding is active. */
+    draftLen?: number;
+    /** 0..1 fraction of draft tokens accepted (injected; tests set 1). */
+    draftAccuracy?: number;
+    /** Target format when `preconvertQuant` is on. Default `q4`. */
+    preconvertTo?: KvQuantization;
+    /**
+     * Distinct session ids remembered for `stats().sessions`, least recently
+     * seen forgotten first. Default 1024.
+     */
+    maxSessions?: number;
+}
+interface KvCacheRuntime {
+    generate(request: KvGenerateRequest): Promise<KvGenerateResult>;
+    generateBatch(requests: KvGenerateRequest[]): Promise<KvGenerateResult[]>;
+    lookup(request: KvGenerateRequest): {
+        matched: number;
+        key: string;
+    };
+    setEnabled(flag: OptimizationFlag, enabled: boolean): void;
+    isEnabled(flag: OptimizationFlag): boolean;
+    stats(): KvCacheStats;
+    clear(): void;
+}
 
 /**
  * Every page engine a host carries, composed ONCE — so the web app, Rovr and the editor's
@@ -5084,37 +5202,8 @@ interface PageEngineSetOptions {
     hf?: HfModelStore;
     /** A module worker running WebLLM's `WebWorkerMLCEngineHandler`; absent = in-page. */
     webllmWorkerUrl?: string | URL;
-    /** The KV prefix store every engine with a `kv` port shares (`withPrefixCache`); default a
-     *  64 MiB in-memory store. An engine without a `kv` port is passed through untouched. */
-    prefixStore?: PrefixStore;
 }
 declare function createPageEngineSet(options?: PageEngineSetOptions): PageEngineSet;
-
-/**
- * Prefix-cache decorator: real KV reuse in front of `PageEngine.chatCompletions`.
- *
- * On a chat it tokenizes the prompt with the engine's own tokenizer, finds the longest
- * EXACT stored prefix under the engine's compatibility key (model id, weights hash,
- * tokenizer, positional config, attention config: `compatibility.ts`), restores that KV
- * state, lets the engine decode only the rest, and stores the new prompt state
- * (`prefixStore.ts`: LRU byte bound + radix index). A state under a different
- * compatibility key is unreachable, so a mismatch can never restore. An engine without a
- * `kv` port, or a failure in the cache path, degrades to a plain pass-through: caching
- * can slow nothing down and can never change the generated chunks. Failures are reported
- * through `report`, not swallowed.
- */
-
-interface PrefixCacheOptions {
-    store: PrefixStore;
-    /** Where cache-path failures are reported, with the engine's runtime (default: nowhere). */
-    report?: (message: string, runtime: LocalRuntimeId) => void;
-    /** Called once per cached chat with the prompt tokens restored instead of prefilled
-     *  (0 = a miss). Not called for an engine without a `kv` port. */
-    onReuse?: (tokens: number) => void;
-}
-declare function withPrefixCache<E extends PageEngine>(engine: E, options: PrefixCacheOptions): E;
-/** Every engine behind ONE shared prefix cache; engines without a `kv` port pass through. */
-declare function withPrefixCaches<E extends PageEngine>(engines: readonly E[], options: PrefixCacheOptions): E[];
 
 /**
  * Phase 5 — KV-cache runtime.
@@ -10127,4 +10216,4 @@ interface ChatCreation {
 }
 declare function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }: ChatCreationOptions): ChatCreation;
 
-export { ADDRESSED_TO_META_KEY, API_VERSION_PROBE_TIMEOUT_MS, API_VERSION_TTL_MS, ASSET_MAX_BYTES, ASSET_MAX_VIDEO_BYTES, AUTHORED_BY_META_KEY, type AdaptiveController, type AgentDispatchActivity, type AllowanceState, type ArmedNewChat, type ArtifactKind, AttachmentRefusedError, BACK_TO_BACK_AT, BASE_BRANCHES, BRAIN_UPLOAD_PATH, BRAIN_UPLOAD_SIGN_PATH, BUDGET_CONTAINED_STEP, BUILDERFORCE_PRODUCT_NAME, BUILT_IN_MODELS, BUILT_IN_REQUIREMENT_KEY, BfiWorkerEngineOptions, type BrainAction, type BrainActionsContextValue, BrainActionsProvider, BrainChat, BrainChatPersona, type BrainConfig, BrainContextProvider, type BrainContextValue, BrainDiagnostics, BrainMessage, BrainModality, type BrainPageContext, type BrainPersistenceAdapter, BrainProvider, type BrainRestInit, type BrainRestOptions, type BrainRestPersistence, type BrainRestRequest, BrainRunActivity, type BrainRunDriver, type BrainRunEngine, BrainRunOpening, BrainRunPersistence, BrainRunRequest, type BrainRunSnapshot, type BrainRuntime, BrainStreamFn, BrainToolSpec, BrainTraceEvent, BrainTransport, type BriefContext, type BrowserEngineProber, type BuildChatDiagnosticsReportInput, type BuiltInAiVendor, type BuiltInModelIdentity, CHAT_DIAGNOSTICS_SCHEMA_VERSION, CHAT_STAMPED_CREATE_TOOLS, CODE_CHANGE_TOOLS, CONNECT_RETRY_DELAYS_MS, type CachedRead, type ChargePriority, type ChatActivity, type ChatActivityLabels, type ChatBindingPort, ChatCompletionMessage, type ChatCreation, type ChatCreationOptions, type ChatDiagnosticsAccount, type ChatDiagnosticsData, type ChatDiagnosticsEvermind, type ChatDiagnosticsEvermindHead, type ChatDiagnosticsHistory, type ChatDiagnosticsMessageLike, type ChatDiagnosticsMeter, type ChatDiagnosticsModelSurface, type ChatDiagnosticsPlanSnapshot, type ChatDiagnosticsProvenance, type ChatDiagnosticsReport, type ChatDiagnosticsRun, type ChatDiagnosticsRuns, type ChatDiagnosticsSources, ChatErrorAction, ChatInputAttachment, ChatMode, type ChatModelOptions, type ChatModelSelection, ChatRosterAgent, type ChatStateGet, type ChatTicket, type ChatTurns, type ChatTurnsOptions, type ChunkedSummaryInput, type ClientFirstHost, type ClientResultEngine, type ClientResultPayload, type ClientResultProvenance, CompatibilityKey, CompatibilityParts, type CompletionMessage, type CompletionOnDeviceOptions, type CompletionOnDeviceTasks, type ComposerAttachmentChip, type ComposerDirectiveOptions, type ComposerDraft, type ComposerDraftStore, type ComposingActivity, type ComposingOptions, type ComposingSink, type ConfigDeltaField, type ConnectRetryOptions, ContentPart, type ContextUsage, type ControllerConfig, type ControllerModel, type ControllerRequest, type ControllerTuning, type ControllerTuningOptions, DEFAULT_CHAT_ACTIVITY_LABELS, DEFAULT_CHAT_TITLE, DEFAULT_HIGH_PRIORITY_RESERVE, DEFAULT_MODEL_CHOICE_LABELS, DEFAULT_MODEL_FALLBACK_TEMPLATE, DEFAULT_MODEL_IDENTITY, DEFAULT_MODEL_REMAPPED_TEMPLATE, DEFAULT_PREFIX_STORE_BYTES, DEFAULT_QUALITY_TOLERANCE, DEFAULT_ROUTE_THRESHOLD, DEFAULT_TOOL_FAILURE_STREAK, DEFAULT_TOOL_LIMIT, DEVICE_STRATEGIES, DetectedLanguage, type DirectedGroup, type DirectedRecipient, type DraftBinding, type DraftOutcome, type DraftToken, EMPTY_GATEWAY_MODEL_OPTIONS, Effort, EvermindRunHooks, type ExecutionDecision, type ExecutionGraph, type ExecutionMeasurement, type ExecutionOutcome, type ExecutionPlan, type ExecutionStrategy, type ExecutorLike, FAILURE_HARD_AT, FAILURE_NUDGE_AT, FailureTally, type GateReport, type GateRouteStats, type GatewayJsonRequest, type GatewayModelOptions, type GatewayModelSurface, GitPort, type GitShortStatus, type GlobalRunState, HAND_OFF_TOOL, HAND_OFF_TOOL_SPEC, HandOffDecision, HandOffMode, type HandOffOutcome, type HandOffPlan, type HandOffPorts, type HandOffTask, type HandoffFitOptions, type HardwareProfile, HfModelStore, type HistoryEntry, type HostLocalPin, type HostModelStreamInput, INFERENCE_MODES, INJECTED_TURN_META_KEY, type IdleWatchdogOptions, type IdleWatchdogReader, type ImageEncodeDecision, type ImagePrepOptions, type IndexedDbStepDurabilityOptions, type InferenceMode, type InlinedAttachments, JUDGEMENT_SCHEMAS, JsonSchema, JsonTaskOptions, type KeyedSlot, KvCacheRuntime, KvCacheRuntimeOptions, KvQuantization, KvState, LOCAL_PICKER_GROUPS, LOCAL_SKIP_CONFIDENCE, LOCAL_SKIP_EXPLORE, LOCAL_WORKSPACE_TOOLS, type LayerNode, type Learner, type LearnerConfig, type LearningStats, type LinkedTicketToAdvance, type LocalAttemptFit, type LocalBrainPersistenceOptions, type LocalChatIdentity, type LocalChatMessage, type LocalFetch, type LocalFirstStreamInput, type LocalModelRow, type LocalModelState, type LocalModelStore, type LocalPickerGroup, type LocalPickerView, type LocalRatingVerdict, type LocalStreamRoute, type LocalSuccessContribution, type LocalSuccessFederation, type LocalSuccessFleetHead, type LocalSuccessSnapshot, type LocalSuccessStore, type LocalToolRouter, MAX_INLINE_TEXT_BYTES, MAX_SUMMARY_CHUNKS, MAX_TOOL_RESULT_CHARS, MESSAGE_PARTITION, MODEL_CATEGORIES, type RelayDispatchToolEntry as McpToolEntry, type McpToolResultInfo, type McpToolStatus, type MentionToken, type MessageProvenance, type MessageRatings, type ModelCategory, type ModelChoiceLabels, type ModelFallbackChannel, type ModelFallbackEvent, type ModelFallbackSurface, type ModelIdentityContext, type ModelItem, NOT_STARTED_TASK_STATUSES, type NavigatorLike, ON_DEVICE_ANSWER_THRESHOLD, ON_DEVICE_TASK_ROUTES, type ObserveResult, type ObservedTaskContext, type OnDeviceAnswerStore, type OnDeviceCompletion, OnDeviceObserver, type OnDeviceStoreScope, OnDeviceTaskKind, OnDeviceTasks, type OutcomeObservation, PASTE_SAFE_REPORT_CHARS, PMO_FOCUS_PARAM, PREVIEW_REVIEW_TOOL, PROJECT_EVERMIND_MODEL_PREFIX, PROVENANCE_META_KEY, type PackForModelInput, type PackForModelResult, PageEngine, type PageEngineSet, type PageEngineSetOptions, type PageOnDeviceTasksOptions, type PageRuntimePin, type ParsedXmlToolCall, type PayloadBudget, type PayloadBudgetOptions, type PayloadBudgetStats, type PayloadPriority, type PendingTurn, type PlaceholderHit, type PrefetchConfirm, type PrefixCacheOptions, type PrefixLookup, type PrefixStore, type PreparedImage, ProjectMemoryRequest, type PromptApiAvailability, type PromptApiFactory, type PromptApiMessage, type PromptApiSession, PromptInput, type PromptInputProps, type ProvenanceAccount, type ProviderFailureEvent, type PublishHold, QuantPlan, type QueuedItem, type QueuedTurns, type QueuedTurnsOptions, READ_FILE_RESULT_CHARS, RESUME_FILES, RESUME_STEPS, REVISIT_HARD_AT, REVISIT_NUDGE_AT, RUN_REFRESH_MS, type RatableMessage, type RatedTurnContext, ReadCoverage, type ReadVisit, ReasoningIntent, type RecipientChoice, type Recommendation, type RecordAvoidedCallInput, RepetitionLoopError, type RestorableTurn, type ResumeTraceEvent, RewriteOptions, type RouteReport, type RouteRunRecord, type RoutedProduct, RunEndOutcome, type RunEngineControl, RunKey, type RunMilestoneActivity, type RunMilestonePhase, type RunNoteStep, type RunOutcomeValue, RunProgress, type RunResumeState, type RunServedBy, type RunSteerMessage, type RunTurn, type RunUsageLedger, type RunUsageValue, RunWindowSources, type RunningStat, STOPPED_TURN_META_KEY, STOPPED_TURN_STEP, STREAM_IDLE_MS, STUDIO_WORKSPACE_TOOLS, type SafeStrategy, ScopeClash, type ScoreBin, type SendContext, ServedBy, type ServedModelLabel, SpendSavingsSummary, StaffingSummary, type SteerTurn, type StepDurability, type StepOutgoingMessage, type StoppedTurnSource, StreamChatOptions, StreamChatResult, StreamFailureDetail, StreamHandlers, StreamIdleError, StreamInterruptedError, type SubagentDiagnosticsInput, SummarizeOptions, type SummaryStreamFn, TICKET_RECORDING_TOOLS, TOOL_ROUTER_DESCRIBE, TOOL_ROUTER_FIND, TOOL_ROUTER_INVOKE, type TicketTag, type TicketToken, TicketToolVocabulary, type ToolCatalogMatch, type ToolConfirmationGate, type ToolConfirmationGateOptions, type ToolConfirmationPersistence, type ToolExposure, TranslateOptions, TransportError, type TrimOptions, type TrimmedToolResult, type TurnInterruption, UNSCOPED_MUTATION_TOOLS, type UnreviewedChangeInput, type UnshippedChangeInput, type UsagePipelineRoute, UsageSurface, type UseBrainChats, type UseBrainChatsOptions, type UseBrainConversation, type UseBrainConversationOptions, type UseMcpExtensionsOptions, ViewKey, WEB_FETCH_TOOL_NAME, type WindowFitTrace, type WorkloadFingerprintInput, type WorkloadProfile, WriteOptions, XmlToolCallFilter, activeHashtagToken, activeMentionToken, activeModelKey, activeTicketToken, activityIcon, activityMessageCount, activityTone, allowanceState, announcesUntakenAction, appendRunMessage, applyRemoteRun, artifactRoutePath, asProvenanceAccount, asksToShip, attemptedPublish, bindChatHistoryForSync, brainUploadUrl, buildChatDiagnosticsReport, buildComposerDirectives, buildModelItems, builtInModelIdentity, byoVendorLabel, callCostOrUnknown, canChangeCodeHere, canReviewInPreview, canShipHere, capturingServed, catalogToolNamesMentionedIn, chatActivityText, chatDoorLiveness, chatWorkLinkingDirective, childTaskBrief, chunkedSummary, claimsMissingToolData, classifyModelFunding, clearRunError, codeChangeFile, codeChangesOf, compatibilityEquals, completeLocal, completeLocalFirst, completionOnDeviceTasks, composeEvermindHooks, configPatchFromDeltas, contextUsageOf, createAdaptiveController, createBrainRestPersistence, createBrowserEngineProber, createComposerDraftStore, createComposingActivity, createControllerTuning, createDraftBinding, createHandoffFit, createHostModelStream, createKvCacheRuntime, createLearner, createLinkedToChat, createLocalBrainPersistence, createLocalChatIdentity, createLocalFirstStream, createLocalStream, createLocalSuccessFederation, createModelFallbackChannel, createPageEngineSet, createPayloadBudget, createPrefixStore, createRunUsageLedger, cutMiddleToFit, declinesReview, declinesShipping, defaultInferenceMode, defaultQualityScorer, deferredLocalModelStore, deriveChatTitle, describeNetworkError, describeTool, deviceStrategyOf, directedAgentRecipients, dirtyPathsOf, displayModelName, downloadBuiltInModel, drainRunSteering, emptyStat, encodeCompatibilityKey, exactPrefixLength, executeHandOff, extractXmlToolCalls, failureReason, fetchApiVersionVia, fetchMcpToolEntries, filterMentionCandidates, filterModelItems, filterTicketCandidates, findTools, fingerprintWorkload, forgetResolvedModels, formatAssistantTranscriptHeading, formatBrainDiagnostics, formatChatDiagnostics, formatChatDiagnosticsReportJson, formatRunProgress, formatSubagentDiagnostics, gateAcceptedSince, gatewayCanChooseModel, gatewayModelIdentity, gatewayModelWindows, gatewayPlanIsPaid, gatewayPlanModels, gatherChatDiagnostics, getGlobalRunState, getLastResolvedModel, getMcpToolStatus, getRunDriver, getRunSnapshot, getRunTrace, handleRouterCall, hasEditIntent, hasPromptApi, inferenceModeForModelPick, injectedTurnIdsOf, installIndexedDbStepDurability, installRunDriver, installStepDurability, invalidateGatewayModelOptions, isActivityMessage, isBrainActionMutating, isCodeChangeTool, isCoderReask, isConnectFailure, isConnectedAccountUnused, isDirectedToParticipant, isFailedToolResult, isFallbackFailure, isForcedFinishStep, isInferenceMode, isInjectedTurnMetadata, isInvalidClientResult, isLive, isLocalWorkspaceTool, isMalformedToolCall, isManagerRole, isModelReply, isMutationTool, isReadOnlyShellCall, isRepoPublishTool, isRouterTool, isRunning, isStoppedBeforeStart, isStoppedTurn, isTicketRecordingTool, isTruncatedTurn, isUnscopedMutationTool, isUnsettledAnswer, isUserConfiguredModelRef, joinRestorableTurns, jsonClientResult, judgeClientFirstFor, lastServedModel, leftChangeUnreviewed, leftChangeUnshipped, linkedTicketsToAdvance, linkedTicketsToComplete, loadGatewayModelOptions, loadOnDeviceAnswerStore, localFirstApplies, localFirstWorkload, localPickerView, localRatingVerdict, localStorageConfirmationPersistence, localToolsIn, localTransport, mcpActionsFrom, mentionRecipient, modelCategoryLabel, modelFallbackText, modelInUse, modelToolNames, nextFallbackModel, noteRunStep, observationFromExecution, observeStat, observedTask, onBaseBranch, onDeviceJudgement, onDeviceMemoryHooks, onDeviceTranscriptSummary, packForModel, pageClientFirst, pageEngineCompletion, pageEnginesFetch, pageEnginesReady, pageOnDeviceTasks, pageRuntimePin, parseChatActivity, parseCompatibilityKey, parseDirectedRecipients, parseGitShortStatus, parseHandOff, parseMessageAuthor, parseMessageProvenance, parsePmoFocus, parseResumeState, payloadPriority, perMillionUsd, personalitySetpoints, placeholderAdvisory, placeholdersWritten, planExecution, planMessage, planQuantization, pmoFocusDomId, pmoFocusValue, prefetchConfirmOf, premiumCostLabel, prepareImageDataUrl, previewReviewDirective, probeHardware, probePageEngines, productForPlan, productModelName, progressDuration, promptApiAvailability, promptApiFactory, promptApiInputQuota, promptApiMeasure, promptStreamDeltas, providerFailureEvent, providerFailureTrace, publishHold, publishHoldFromPersonTurns, queueRunSteering, ratedTurnContext, ratedTurnTool, readChatRunHistory, readChatTicketLinks, readWithIdleWatchdog, recordPublishRefusal, repeatedFailureAdvisory, requeueRunSteering, resetApiVersionCache, resetBrainRunStore, resetOnDeviceStoresForTests, resolveBrainStream, resolveRecipient, resolveRunConfirm, restoreTurn, resumeStateOf, retryOnConnectFailure, revealsModelId, revisitAdvisory, routeRunRecords, routerToolSpecs, routingModeForSelection, routingQueryForTurn, runAbortSignal, startRun as runBrainLoop, runOutcomesSince, runProgressVerdict, savePendingPrompt, servedByRef, servedModelLabel, setLastResolvedModel, setMcpToolStatus, setPendingRunTurn, setRunServedBy, shippedToBaseBranch, signedBrainFileUrl, slotKeyedRows, stableStringify, stampRunChat, startEngineRun, startRun, startsRun, steerModelContent, steersByDefault, stepRow, stopBeforeStart, stopRun, stoppedBeforeStartRow, stoppedTurnMetadata, streamSummaryCompletion, studioToolsIn, submitLocalTurnVerdict, subscribeRun, subscribeRunStore, subscribeToChatMessages, summarizeGateRuns, summarizeRouteRuns, takePendingPrompt, textClientResult, ticketsReviewedInPreview, toPromptApiTurn, toolCallArgBytes, toolExposureInTrace, toolNamesMentionedIn, toolSchemaTokens, toolSpecsFor, transcriptSeedOf, transportRetryTrace, trimToolResult, truncateMiddle, turnAffectBlock, turnInterruption, turnOptimizationDirective, ucb1, unquotedText, unreviewedChangeNudge, usageRowsSince, useArmedNewChat, useBrainActions, useBrainChats, useBrainConfig, useBrainContext, useBrainConversation, useChatCreation, useChatTurns, useComposerDraft, useComposerDraftStore, useDraftIsEmpty, useDraftSelector, useDraftText, useMcpExtensions, useOptionalBrainContext, useQueuedTurns, useRegisterBrainActions, useRunRefreshTick, useRunSnapshot, useToolConfirmationGate, utf8ByteLength, utilityUsageObserver, variance, webStorageLocalSuccessStore, withAdvisory, withClientResult, withDirectedMetadata, withInjectedMeta, withObservedModel, withPrefixCache, withPrefixCaches, withProvenanceMetadata, withRating, withReadyPageModels, withRunUsage, withUsageSurface };
+export { ADDRESSED_TO_META_KEY, API_VERSION_PROBE_TIMEOUT_MS, API_VERSION_TTL_MS, ASSET_MAX_BYTES, ASSET_MAX_VIDEO_BYTES, AUTHORED_BY_META_KEY, type AdaptiveController, type AdvancedCapabilities, type AgentDispatchActivity, type AllowanceState, type ArmedNewChat, type ArtifactKind, AttachmentRefusedError, BACK_TO_BACK_AT, BASE_BRANCHES, BRAIN_UPLOAD_PATH, BRAIN_UPLOAD_SIGN_PATH, BUDGET_CONTAINED_STEP, BUILDERFORCE_PRODUCT_NAME, BUILT_IN_MODELS, BUILT_IN_REQUIREMENT_KEY, BfiWorkerEngineOptions, type BrainAction, type BrainActionsContextValue, BrainActionsProvider, BrainChat, BrainChatPersona, type BrainConfig, BrainContextProvider, type BrainContextValue, BrainDiagnostics, BrainMessage, BrainModality, type BrainPageContext, type BrainPersistenceAdapter, BrainProvider, type BrainRestInit, type BrainRestOptions, type BrainRestPersistence, type BrainRestRequest, BrainRunActivity, type BrainRunDriver, type BrainRunEngine, BrainRunOpening, BrainRunPersistence, BrainRunRequest, type BrainRunSnapshot, type BrainRuntime, BrainStreamFn, BrainToolSpec, BrainTraceEvent, BrainTransport, type BriefContext, type BrowserEngineProber, type BuildChatDiagnosticsReportInput, type BuiltInAiVendor, type BuiltInModelIdentity, CHAT_DIAGNOSTICS_SCHEMA_VERSION, CHAT_STAMPED_CREATE_TOOLS, CODE_CHANGE_TOOLS, CONNECT_RETRY_DELAYS_MS, type CachedRead, type ChargePriority, type ChatActivity, type ChatActivityLabels, type ChatBindingPort, ChatCompletionMessage, type ChatCreation, type ChatCreationOptions, type ChatDiagnosticsAccount, type ChatDiagnosticsData, type ChatDiagnosticsEvermind, type ChatDiagnosticsEvermindHead, type ChatDiagnosticsHistory, type ChatDiagnosticsMessageLike, type ChatDiagnosticsMeter, type ChatDiagnosticsModelSurface, type ChatDiagnosticsPlanSnapshot, type ChatDiagnosticsProvenance, type ChatDiagnosticsReport, type ChatDiagnosticsRun, type ChatDiagnosticsRuns, type ChatDiagnosticsSources, ChatErrorAction, ChatInputAttachment, ChatMode, type ChatModelOptions, type ChatModelSelection, ChatRosterAgent, type ChatStateGet, type ChatTicket, type ChatTurns, type ChatTurnsOptions, type ChunkedSummaryInput, type ClientFirstHost, type ClientResultEngine, type ClientResultPayload, type ClientResultProvenance, type CompatibilityKey, type CompatibilityParts, type CompletionMessage, type CompletionOnDeviceOptions, type CompletionOnDeviceTasks, type ComposerAttachmentChip, type ComposerDirectiveOptions, type ComposerDraft, type ComposerDraftStore, type ComposingActivity, type ComposingOptions, type ComposingSink, type ConfigDeltaField, type ConnectRetryOptions, ContentPart, type ContextUsage, type ControllerConfig, type ControllerModel, type ControllerRequest, type ControllerTuning, type ControllerTuningOptions, DEFAULT_CHAT_ACTIVITY_LABELS, DEFAULT_CHAT_TITLE, DEFAULT_HIGH_PRIORITY_RESERVE, DEFAULT_MODEL_CHOICE_LABELS, DEFAULT_MODEL_FALLBACK_TEMPLATE, DEFAULT_MODEL_IDENTITY, DEFAULT_MODEL_REMAPPED_TEMPLATE, DEFAULT_QUALITY_TOLERANCE, DEFAULT_ROUTE_THRESHOLD, DEFAULT_TOOL_FAILURE_STREAK, DEFAULT_TOOL_LIMIT, DEVICE_STRATEGIES, DetectedLanguage, type DirectedGroup, type DirectedRecipient, type DraftBinding, type DraftOutcome, type DraftToken, EMPTY_GATEWAY_MODEL_OPTIONS, Effort, EvermindRunHooks, type ExecutionDecision, type ExecutionGraph, type ExecutionMeasurement, type ExecutionOutcome, type ExecutionPlan, type ExecutionStrategy, type ExecutorLike, FAILURE_HARD_AT, FAILURE_NUDGE_AT, FailureTally, type GateReport, type GateRouteStats, type GatewayJsonRequest, type GatewayModelOptions, type GatewayModelSurface, GitPort, type GitShortStatus, type GlobalRunState, HAND_OFF_TOOL, HAND_OFF_TOOL_SPEC, HandOffDecision, HandOffMode, type HandOffOutcome, type HandOffPlan, type HandOffPorts, type HandOffTask, type HandoffFitOptions, type HardwareProfile, HfModelStore, type HistoryEntry, type HostLocalPin, type HostModelStreamInput, INFERENCE_MODES, INJECTED_TURN_META_KEY, type IdleWatchdogOptions, type IdleWatchdogReader, type ImageEncodeDecision, type ImagePrepOptions, type IndexedDbStepDurabilityOptions, type InferenceMode, type InlinedAttachments, JUDGEMENT_SCHEMAS, JsonSchema, JsonTaskOptions, type KeyedSlot, type KvCacheRuntime, type KvCacheRuntimeOptions, type KvCacheStats, type KvGenerateRequest, type KvGenerateResult, type KvQuantization, LOCAL_PICKER_GROUPS, LOCAL_SKIP_CONFIDENCE, LOCAL_SKIP_EXPLORE, LOCAL_WORKSPACE_TOOLS, type LayerNode, type Learner, type LearnerConfig, type LearningStats, type LinkedTicketToAdvance, type LocalAttemptFit, type LocalBrainPersistenceOptions, type LocalChatIdentity, type LocalChatMessage, type LocalFetch, type LocalFirstStreamInput, type LocalModelRow, type LocalModelState, type LocalModelStore, type LocalPickerGroup, type LocalPickerView, type LocalRatingVerdict, type LocalStreamRoute, type LocalSuccessContribution, type LocalSuccessFederation, type LocalSuccessFleetHead, type LocalSuccessSnapshot, type LocalSuccessStore, type LocalToolRouter, MAX_INLINE_TEXT_BYTES, MAX_SUMMARY_CHUNKS, MAX_TOOL_RESULT_CHARS, MESSAGE_PARTITION, MODEL_CATEGORIES, type RelayDispatchToolEntry as McpToolEntry, type McpToolResultInfo, type McpToolStatus, type MentionToken, type MessageProvenance, type MessageRatings, type ModelCategory, type ModelChoiceLabels, type ModelFallbackChannel, type ModelFallbackEvent, type ModelFallbackSurface, type ModelIdentityContext, type ModelItem, NOT_STARTED_TASK_STATUSES, type NavigatorLike, ON_DEVICE_ANSWER_THRESHOLD, ON_DEVICE_TASK_ROUTES, type ObserveResult, type ObservedTaskContext, type OnDeviceAnswerStore, type OnDeviceCompletion, OnDeviceObserver, type OnDeviceStoreScope, OnDeviceTaskKind, OnDeviceTasks, type OptimizationFlag, type OutcomeObservation, PASTE_SAFE_REPORT_CHARS, PMO_FOCUS_PARAM, PREVIEW_REVIEW_TOOL, PROJECT_EVERMIND_MODEL_PREFIX, PROVENANCE_META_KEY, type PackForModelInput, type PackForModelResult, PageEngine, type PageEngineSet, type PageEngineSetOptions, type PageOnDeviceTasksOptions, type PageRuntimePin, type ParsedXmlToolCall, type PayloadBudget, type PayloadBudgetOptions, type PayloadBudgetStats, type PayloadPriority, type PendingTurn, type PlaceholderHit, type PrefetchConfirm, type PreparedImage, ProjectMemoryRequest, type PromptApiAvailability, type PromptApiFactory, type PromptApiMessage, type PromptApiSession, PromptInput, type PromptInputProps, type ProvenanceAccount, type ProviderFailureEvent, type PublishHold, type QualityScorer, type QuantPlan, type QueuedItem, type QueuedTurns, type QueuedTurnsOptions, READ_FILE_RESULT_CHARS, RESUME_FILES, RESUME_STEPS, REVISIT_HARD_AT, REVISIT_NUDGE_AT, RUN_REFRESH_MS, type RatableMessage, type RatedTurnContext, ReadCoverage, type ReadVisit, ReasoningIntent, type RecipientChoice, type Recommendation, type RecordAvoidedCallInput, RepetitionLoopError, type RestorableTurn, type ResumeTraceEvent, RewriteOptions, type RouteReport, type RouteRunRecord, type RoutedProduct, RunEndOutcome, type RunEngineControl, RunKey, type RunMilestoneActivity, type RunMilestonePhase, type RunNoteStep, type RunOutcomeValue, RunProgress, type RunResumeState, type RunServedBy, type RunSteerMessage, type RunTurn, type RunUsageLedger, type RunUsageValue, RunWindowSources, type RunningStat, STOPPED_TURN_META_KEY, STOPPED_TURN_STEP, STREAM_IDLE_MS, STUDIO_WORKSPACE_TOOLS, type SafeStrategy, ScopeClash, type ScoreBin, type SendContext, ServedBy, type ServedModelLabel, SpendSavingsSummary, StaffingSummary, type SteerTurn, type StepDurability, type StepOutgoingMessage, type StoppedTurnSource, StreamChatOptions, StreamChatResult, StreamFailureDetail, StreamHandlers, StreamIdleError, StreamInterruptedError, type SubagentDiagnosticsInput, SummarizeOptions, type SummaryStreamFn, TICKET_RECORDING_TOOLS, TOOL_ROUTER_DESCRIBE, TOOL_ROUTER_FIND, TOOL_ROUTER_INVOKE, type TicketTag, type TicketToken, TicketToolVocabulary, type ToolCatalogMatch, type ToolConfirmationGate, type ToolConfirmationGateOptions, type ToolConfirmationPersistence, type ToolExposure, TranslateOptions, TransportError, type TrimOptions, type TrimmedToolResult, type TurnInterruption, UNSCOPED_MUTATION_TOOLS, type UnreviewedChangeInput, type UnshippedChangeInput, type UsagePipelineRoute, UsageSurface, type UseBrainChats, type UseBrainChatsOptions, type UseBrainConversation, type UseBrainConversationOptions, type UseMcpExtensionsOptions, ViewKey, WEB_FETCH_TOOL_NAME, type WindowFitTrace, type WorkloadFingerprintInput, type WorkloadProfile, WriteOptions, XmlToolCallFilter, activeHashtagToken, activeMentionToken, activeModelKey, activeTicketToken, activityIcon, activityMessageCount, activityTone, allowanceState, announcesUntakenAction, appendRunMessage, applyRemoteRun, artifactRoutePath, asProvenanceAccount, asksToShip, attemptedPublish, bindChatHistoryForSync, brainUploadUrl, buildChatDiagnosticsReport, buildComposerDirectives, buildModelItems, builtInModelIdentity, byoVendorLabel, callCostOrUnknown, canChangeCodeHere, canReviewInPreview, canShipHere, capturingServed, catalogToolNamesMentionedIn, chatActivityText, chatDoorLiveness, chatWorkLinkingDirective, childTaskBrief, chunkedSummary, claimsMissingToolData, classifyModelFunding, clearRunError, codeChangeFile, codeChangesOf, compatibilityEquals, completeLocal, completeLocalFirst, completionOnDeviceTasks, composeEvermindHooks, configPatchFromDeltas, contextUsageOf, createAdaptiveController, createBrainRestPersistence, createBrowserEngineProber, createComposerDraftStore, createComposingActivity, createControllerTuning, createDraftBinding, createHandoffFit, createHostModelStream, createKvCacheRuntime, createLearner, createLinkedToChat, createLocalBrainPersistence, createLocalChatIdentity, createLocalFirstStream, createLocalStream, createLocalSuccessFederation, createModelFallbackChannel, createPageEngineSet, createPayloadBudget, createRunUsageLedger, cutMiddleToFit, declinesReview, declinesShipping, defaultInferenceMode, defaultQualityScorer, deferredLocalModelStore, deriveChatTitle, describeNetworkError, describeTool, deviceStrategyOf, directedAgentRecipients, dirtyPathsOf, displayModelName, downloadBuiltInModel, drainRunSteering, emptyStat, encodeCompatibilityKey, exactPrefixLength, executeHandOff, extractXmlToolCalls, failureReason, fetchApiVersionVia, fetchMcpToolEntries, filterMentionCandidates, filterModelItems, filterTicketCandidates, findTools, fingerprintWorkload, forgetResolvedModels, formatAssistantTranscriptHeading, formatBrainDiagnostics, formatChatDiagnostics, formatChatDiagnosticsReportJson, formatRunProgress, formatSubagentDiagnostics, gateAcceptedSince, gatewayCanChooseModel, gatewayModelIdentity, gatewayModelWindows, gatewayPlanIsPaid, gatewayPlanModels, gatherChatDiagnostics, getGlobalRunState, getLastResolvedModel, getMcpToolStatus, getRunDriver, getRunSnapshot, getRunTrace, handleRouterCall, hasEditIntent, hasPromptApi, inferenceModeForModelPick, injectedTurnIdsOf, installIndexedDbStepDurability, installRunDriver, installStepDurability, invalidateGatewayModelOptions, isActivityMessage, isBrainActionMutating, isCodeChangeTool, isCoderReask, isConnectFailure, isConnectedAccountUnused, isDirectedToParticipant, isFailedToolResult, isFallbackFailure, isForcedFinishStep, isInferenceMode, isInjectedTurnMetadata, isInvalidClientResult, isLive, isLocalWorkspaceTool, isMalformedToolCall, isManagerRole, isModelReply, isMutationTool, isReadOnlyShellCall, isRepoPublishTool, isRouterTool, isRunning, isStoppedBeforeStart, isStoppedTurn, isTicketRecordingTool, isTruncatedTurn, isUnscopedMutationTool, isUnsettledAnswer, isUserConfiguredModelRef, joinRestorableTurns, jsonClientResult, judgeClientFirstFor, lastServedModel, leftChangeUnreviewed, leftChangeUnshipped, linkedTicketsToAdvance, linkedTicketsToComplete, loadGatewayModelOptions, loadOnDeviceAnswerStore, localFirstApplies, localFirstWorkload, localPickerView, localRatingVerdict, localStorageConfirmationPersistence, localToolsIn, localTransport, mcpActionsFrom, mentionRecipient, modelCategoryLabel, modelFallbackText, modelInUse, modelToolNames, nextFallbackModel, noteRunStep, observationFromExecution, observeStat, observedTask, onBaseBranch, onDeviceJudgement, onDeviceMemoryHooks, onDeviceTranscriptSummary, packForModel, pageClientFirst, pageEngineCompletion, pageEnginesFetch, pageEnginesReady, pageOnDeviceTasks, pageRuntimePin, parseChatActivity, parseCompatibilityKey, parseDirectedRecipients, parseGitShortStatus, parseHandOff, parseMessageAuthor, parseMessageProvenance, parsePmoFocus, parseResumeState, payloadPriority, perMillionUsd, personalitySetpoints, placeholderAdvisory, placeholdersWritten, planExecution, planMessage, planQuantization, pmoFocusDomId, pmoFocusValue, prefetchConfirmOf, premiumCostLabel, prepareImageDataUrl, previewReviewDirective, probeHardware, probePageEngines, productForPlan, productModelName, progressDuration, promptApiAvailability, promptApiFactory, promptApiInputQuota, promptApiMeasure, promptStreamDeltas, providerFailureEvent, providerFailureTrace, publishHold, publishHoldFromPersonTurns, queueRunSteering, ratedTurnContext, ratedTurnTool, readChatRunHistory, readChatTicketLinks, readWithIdleWatchdog, recordPublishRefusal, repeatedFailureAdvisory, requeueRunSteering, resetApiVersionCache, resetBrainRunStore, resetOnDeviceStoresForTests, resolveBrainStream, resolveRecipient, resolveRunConfirm, restoreTurn, resumeStateOf, retryOnConnectFailure, revealsModelId, revisitAdvisory, routeRunRecords, routerToolSpecs, routingModeForSelection, routingQueryForTurn, runAbortSignal, startRun as runBrainLoop, runOutcomesSince, runProgressVerdict, savePendingPrompt, servedByRef, servedModelLabel, setLastResolvedModel, setMcpToolStatus, setPendingRunTurn, setRunServedBy, shippedToBaseBranch, signedBrainFileUrl, slotKeyedRows, stableStringify, stampRunChat, startEngineRun, startRun, startsRun, steerModelContent, steersByDefault, stepRow, stopBeforeStart, stopRun, stoppedBeforeStartRow, stoppedTurnMetadata, streamSummaryCompletion, studioToolsIn, submitLocalTurnVerdict, subscribeRun, subscribeRunStore, subscribeToChatMessages, summarizeGateRuns, summarizeRouteRuns, takePendingPrompt, textClientResult, ticketsReviewedInPreview, toPromptApiTurn, toolCallArgBytes, toolExposureInTrace, toolNamesMentionedIn, toolSchemaTokens, toolSpecsFor, transcriptSeedOf, transportRetryTrace, trimToolResult, truncateMiddle, turnAffectBlock, turnInterruption, turnOptimizationDirective, ucb1, unquotedText, unreviewedChangeNudge, usageRowsSince, useArmedNewChat, useBrainActions, useBrainChats, useBrainConfig, useBrainContext, useBrainConversation, useChatCreation, useChatTurns, useComposerDraft, useComposerDraftStore, useDraftIsEmpty, useDraftSelector, useDraftText, useMcpExtensions, useOptionalBrainContext, useQueuedTurns, useRegisterBrainActions, useRunRefreshTick, useRunSnapshot, useToolConfirmationGate, utf8ByteLength, utilityUsageObserver, variance, webStorageLocalSuccessStore, withAdvisory, withClientResult, withDirectedMetadata, withInjectedMeta, withObservedModel, withProvenanceMetadata, withRating, withReadyPageModels, withRunUsage, withUsageSurface };

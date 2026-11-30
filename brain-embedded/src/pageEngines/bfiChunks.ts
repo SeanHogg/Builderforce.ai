@@ -19,7 +19,7 @@ export const REUSED_PREFIX_USAGE_KEY = 'reused_prefix_tokens';
 
 /** The completion's closing chunk — its finish reason and usage — so the streamer sees
  *  them even when the engine's own chunks did not carry them. */
-export function closingChunk(finalJson: string): ChatCompletionChunk | null {
+function closingChunk(finalJson: string): ChatCompletionChunk | null {
   try {
     const final = JSON.parse(finalJson) as {
       model?: string;

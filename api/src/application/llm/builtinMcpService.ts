@@ -25,7 +25,7 @@ import { reportCaughtError, reportedFallback } from '../observability/caughtErro
  */
 
 import { and, eq, desc, getTableColumns, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
-import { findNearDuplicateByTitle, type ToolSchema } from '@builderforce/agent-tools';
+import { findNearDuplicateByTitle, resolveAdvertisedToolName, type ToolSchema } from '@builderforce/agent-tools';
 import { SHIP_MODES } from '@builderforce/run-guards';
 import { CREATIVE_CAPABILITIES, creativeOutputFormats, creativeOutputProfile } from '@builderforce/creation-canvas-contract';
 import { advertisedName, BUILTIN_EXTENSION_ID } from './toolNaming';
@@ -1400,7 +1400,8 @@ const CATALOG: BuiltinTool[] = [
     },
   },
   {
-    tool: 'knowledge.search', mutates: false,
+    // Renamed from `knowledge.search` (CIX-G017): this searches SOPs/docs, NOT code. The old name still resolves via `toolAliases`.
+    tool: 'docs.search', mutates: false,
     description: 'Search the workspace Knowledge base (published docs) for the most relevant articles — SOPs, processes, and especially prior incident RCAs / known-errors. Use this DURING triage to find how a similar issue was handled before, so a recurring incident is resolved fast instead of from scratch. Returns ranked { id, title, docType, excerpt }[]. Params: query (required), topK (default 5), includePostmortems (default true).',
     parameters: obj({ query: S, topK: N, includePostmortems: B }, ['query']),
     run: (ctx, a) => {
@@ -4482,7 +4483,9 @@ export function resolveCloudAgentPlatformTool(advertised: string, originatingCha
   if (!_cloudAgentPlatformNameMap) {
     _cloudAgentPlatformNameMap = new Map(CLOUD_AGENT_PLATFORM_TOOLS.map((t) => [advertisedName(t), t]));
   }
-  return _cloudAgentPlatformNameMap.get(advertised);
+  // A renamed tool's old advertised name (`builtin_knowledge_search`) still reaches it — the shared alias tier.
+  const known = resolveAdvertisedToolName(advertised, _cloudAgentPlatformNameMap.keys());
+  return known === null ? undefined : _cloudAgentPlatformNameMap.get(known);
 }
 
 /**
@@ -4558,13 +4561,20 @@ async function emitBuiltinToolActivity(env: Env, db: Db, tenantId: number, userI
   }
 }
 
+/** A catalog entry reached by a renamed tool's OLD id (`knowledge.search` → `docs.search`), via the shared alias tier. */
+function findRenamedCatalogEntry(tool: string): (typeof CATALOG)[number] | undefined {
+  const byAdvertised = new Map(CATALOG.map((t) => [advertisedName(t.tool), t]));
+  const known = resolveAdvertisedToolName(tool, byAdvertised.keys());
+  return known === null ? undefined : byAdvertised.get(known);
+}
+
 /** Run one built-in tool in-process, tenant-scoped. Throws on unknown tool. */
 export async function callBuiltinTool(
   db: Db,
   /** `hostChatId`: the chat the HOST put this call in (server state — never read from `arguments`). */
   args: { tenantId: number; tool: string; arguments: unknown; env?: Env; userId?: string | null; agentRef?: string | null; hostChatId?: number | null; role?: TenantRole; authToken?: string | null; executionCtx?: ExecutionContext; executionId?: number | null; origin?: FactOriginCost | null; replay?: RouteReplay },
 ): Promise<unknown> {
-  const entry = CATALOG.find((t) => t.tool === args.tool);
+  const entry = CATALOG.find((t) => t.tool === args.tool) ?? findRenamedCatalogEntry(args.tool);
   if (!entry) throw new Error(`Unknown built-in tool '${args.tool}'`);
   // Direct-write rows never pass a route gate — refuse a sub-developer caller here.
   assertMayRunBuiltinTool(entry.tool, entry.mutates, args.role);

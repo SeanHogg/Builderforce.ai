@@ -279,7 +279,9 @@ declare function melSpectrogram(pcm: Float32Array, overrides?: Partial<MelConfig
  */
 declare function melToWaveform(mel: MelSpectrogram): Float32Array;
 /** Cosine similarity of two equal-length vectors. Shared by speaker-identity
- *  verification and codebook nearest-neighbour search. */
+ *  verification and codebook nearest-neighbour search. The maths is memory's
+ *  `cosineSimilarity` (the owner); this only refuses mismatched lengths, because
+ *  memory compares over the shorter length and an identity check must not. */
 declare function cosineSimilarity(a: ArrayLike<number>, b: ArrayLike<number>): number;
 
 /**

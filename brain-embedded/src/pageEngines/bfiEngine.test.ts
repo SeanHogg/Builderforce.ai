@@ -388,4 +388,37 @@ describe('bfi — failures', () => {
     expect((await engine.support()).backends?.cpu?.supported).toBe(true);
     expect(await engine.probe({ fresh: true })).toBeNull();
   });
+
+  it('regression: the load carries the planned prefix-cache budget (bfiKvPlan) and is reused while its compatibility key holds', async () => {
+    const { module, instance } = fakeBfi(streaming);
+    const engine = createBfiEngine({ loadBfi: async () => module, store: fakeStore([`local/bfi/${BONSAI}`]) });
+    const transport = localTransport({ baseUrl: BFI_ENGINE_BASE_URL }, pageEnginesFetch([engine]));
+    for (let i = 0; i < 2; i++) await streamChatCompletion({ transport, model: BONSAI, messages: [{ role: 'user', content: 'x' }] });
+    expect(instance.load).toHaveBeenCalledTimes(1);
+    const options = instance.load.mock.calls[0]![3] as { prefixCacheBudgetBytes?: number } | undefined;
+    expect(options?.prefixCacheBudgetBytes).toBeGreaterThan(0);
+  });
+
+  it('regression: a change in the KV dtype (the compatibility key) reloads the resident model instead of reusing its cache', async () => {
+    const { module, instance } = fakeBfi(streaming);
+    let f16 = false;
+    module.BfiEngine.support = async () => ({ ...gpu, f16 });
+    const engine = createBfiEngine({ loadBfi: async () => module, store: fakeStore([`local/bfi/${BONSAI}`]) });
+    const transport = localTransport({ baseUrl: BFI_ENGINE_BASE_URL }, pageEnginesFetch([engine]));
+    await streamChatCompletion({ transport, model: BONSAI, messages: [{ role: 'user', content: 'x' }] });
+    f16 = true;
+    await streamChatCompletion({ transport, model: BONSAI, messages: [{ role: 'user', content: 'x' }] });
+    expect(instance.load).toHaveBeenCalledTimes(2);
+  });
+
+  it('regression: the planned KV dtype is passed to bfi load', async () => {
+    const { module, instance } = fakeBfi(streaming);
+    module.BfiEngine.support = async () => ({ ...gpu, f16: true });
+    const engine = createBfiEngine({ loadBfi: async () => module, store: fakeStore([`local/bfi/${BONSAI}`]) });
+    const transport = localTransport({ baseUrl: BFI_ENGINE_BASE_URL }, pageEnginesFetch([engine]));
+    await streamChatCompletion({ transport, model: BONSAI, messages: [{ role: 'user', content: 'x' }] });
+    const options = instance.load.mock.calls[0]![3] as { kvDtype?: string; prefixCacheBudgetBytes?: number } | undefined;
+    expect(options?.kvDtype).toBe('f16');
+    expect(options?.prefixCacheBudgetBytes).toBeGreaterThan(0);
+  });
 });

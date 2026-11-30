@@ -1,27 +1,4 @@
-import { L as LocalRuntimeId, a as LocalRuntimeProbe } from './probe-qyswQE8J.cjs';
-
-/**
- * The catalog-keyed VIEW of a {@link ModelStore} for models published as ONE Hugging Face
- * file (the `hf-file` source — the Bonsai GGUFs the `bfi` engine loads): a picker speaks
- * `ref`s, the store speaks keys, and this maps one to the other (the key is the resolve
- * URL). {@link HfModelStore} is the shape every host's store satisfies — the editor's file
- * cache implements it directly over Node's `fs`.
- */
-
-/** Where a published file is fetched from (Hugging Face redirects to its CDN). */
-declare function hfResolveUrl(repo: string, file: string): string;
-interface HfModelStore {
-    status(ref: string): Promise<'absent' | 'ready'>;
-    /** Stream the file into the store, reporting 0..1. A failed or cancelled download
-     *  leaves nothing behind. */
-    download(ref: string, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<void>;
-    remove(ref: string): Promise<void>;
-    /** The stored file as a byte stream plus its size — what `BfiEngine.load` takes. */
-    open(ref: string): Promise<{
-        stream: ReadableStream<Uint8Array>;
-        bytes: number;
-    }>;
-}
+import { L as LocalRuntimeId, a as LocalRuntimeProbe } from './probe-qyswQE8J.js';
 
 /**
  * The vocabulary a catalog row is described in — what a model is FOR, and the shape of
@@ -197,186 +174,26 @@ type LocalModelFit = {
 };
 
 /**
- * Phase 5 — Advanced Model & KV Cache Optimization: shared types.
- *
- * Browser-compatible only: pure TypeScript, no native code, no dependencies.
- * Decoupled from the page engines (which only know HOW to run: `pageEngines/`) and from
- * `execution/adaptive/` (which only decides WHERE/HOW). This module owns KV reuse,
- * quantization-aware execution, and gated advanced decode paths.
+ * The catalog-keyed VIEW of a {@link ModelStore} for models published as ONE Hugging Face
+ * file (the `hf-file` source — the Bonsai GGUFs the `bfi` engine loads): a picker speaks
+ * `ref`s, the store speaks keys, and this maps one to the other (the key is the resolve
+ * URL). {@link HfModelStore} is the shape every host's store satisfies — the editor's file
+ * cache implements it directly over Node's `fs`.
  */
 
-/** An opaque, byte-sized snapshot of the KV state covering an exact token prefix. */
-interface KvState {
-    /** The exact token ids the state covers (the prompt prefix it was computed from). */
-    tokens: readonly number[];
-    /** Engine-private payload. Only the engine that produced it can restore it. */
-    data: unknown;
-    /** Resident size of `data`, charged against the prefix store's byte bound. */
-    bytes: number;
-}
-/**
- * KV snapshot/restore port a page engine MAY expose (`PageEngine.kv`). The engine
- * serializes its own turns (the engine queue), so tokenize → generate → snapshot of one
- * turn never interleaves with another's.
- *
- * Contract: after `restore(state)` the NEXT chat whose prompt tokens start with
- * `state.tokens` must prefill only the remaining tokens, and must always re-evaluate at
- * least the final prompt token (so a fully matching prompt still yields logits). A failed
- * `restore` must leave the engine clean (as if never restored).
- */
-interface KvStatePort {
-    /** The five parts that must ALL match before a state may be restored. */
-    compatibility(): CompatibilityParts;
-    /** Token ids of the rendered prompt for this request, using the loaded model's tokenizer. */
-    tokenize(body: ChatCompletionsRequest): number[] | Promise<number[]>;
-    /**
-     * State covering the first `upTo` tokens of the most recently tokenized / generated
-     * prompt. Called after a completion ends.
-     */
-    snapshot(upTo: number): Promise<KvState>;
-    restore(state: KvState): Promise<void>;
-}
-/** Quantization formats Phase 5 routes on. `fp16` is local to this module. */
-type KvQuantization = 'q4' | 'q5' | 'q8' | 'fp16';
-/** Backend kinds a quant plan may target. Matches Phase 1 `BackendKind`. */
-type KvBackendKind = 'onnx' | 'wllama' | 'webllm' | 'mock';
-/**
- * Everything that MUST match before any KV state is reused.
- * Semantic / approximate retrieval is intentionally NOT a match criterion.
- */
-interface CompatibilityParts {
-    /** Model identity (id). */
-    modelId: string;
-    /** Weight-file / checksum identity. Different weights ⇒ no reuse. */
-    weightsHash: string;
-    /** Tokenizer identity (vocab + special-token layout). */
-    tokenizerId: string;
-    /** Positional encoding config, e.g. `rope:theta=10000:scale=1`. */
-    positionalConfig: string;
-    /** Attention config, e.g. `mha:heads=32:kvHeads=8:headDim=64`. */
-    attentionConfig: string;
-}
-/** Compatibility key with a canonical string form used as a map key. */
-interface CompatibilityKey extends CompatibilityParts {
-    /** Canonical encoding of the five parts. */
-    key: string;
-}
-type OptimizationFlag = 'prefixCache' | 'preconvertQuant' | 'speculativeDecoding' | 'continuousBatching' | 'activationSparsity';
-interface AdvancedCapabilities {
-    speculativeDecoding: boolean;
-    continuousBatching: boolean;
-    activationSparsity: boolean;
-    /** Draft model present — required for speculative decoding. */
-    hasDraftModel: boolean;
-    /** Fraction of activations that are zero/skippable (0 = dense). */
-    sparsityFraction: number;
-    /**
-     * Model family. Architecture-specific opts are refused on incompatible
-     * families (e.g. speculative decoding is decoder-transformer only).
-     */
-    architecture: string;
-}
-interface QuantPlan {
-    native: KvQuantization;
-    runtime: KvQuantization;
-    converted: boolean;
-    conversionCost: number;
-    bytesPerParam: number;
-}
-interface KvModelRef {
-    id: string;
-    quantization: KvQuantization;
-    paramsB?: number;
-    weightsHash?: string;
-}
-interface KvGenerateRequest {
-    tokens: number[];
-    /** Decode steps after prefill. Default 0. */
-    maxNewTokens?: number;
-    model: KvModelRef;
-    tokenizerId: string;
-    positionalConfig: string;
-    attentionConfig: string;
-    /**
-     * Session identifier. Compatible sessions SHARE the cache — this is
-     * deliberately NOT part of the compatibility key.
-     */
-    sessionId?: string;
-    /** Optional text used by an injectable quality scorer. */
-    output?: string;
-    baselineOutput?: string;
-}
-interface KvGenerateResult {
-    output: string;
-    compatibilityKey: string;
-    cachedTokens: number;
-    computeTokens: number;
-    simulatedMs: number;
-    bandwidthBytes: number;
-    qualityScore: number;
-    withinTolerance: boolean;
-    servedFromCache: boolean;
-    optimizationsApplied: OptimizationFlag[];
-    evictedPages: number;
-    quantPlan: QuantPlan;
-}
-type QualityScorer = (input: {
-    output: string;
-    baselineOutput: string;
-    quantization: KvQuantization;
-    baselineQuantization: KvQuantization;
-}) => number;
-interface KvCostModel {
-    cacheHitPerToken: number;
-    computePerToken: number;
-    conversionPerToken: number;
-    draftPerToken: number;
-    verifyPerToken: number;
-}
-interface KvCacheStats {
-    hits: number;
-    misses: number;
-    pages: number;
-    bytes: number;
-    evictions: number;
-    /** Distinct recently seen session ids (bounded by `maxSessions`). */
-    sessions: number;
-}
-interface KvCacheRuntimeOptions {
-    maxBytes?: number;
-    pageTokens?: number;
-    flags?: Partial<Record<OptimizationFlag, boolean>>;
-    capabilities?: Partial<AdvancedCapabilities>;
-    qualityScorer?: QualityScorer;
-    qualityBaseline?: KvQuantization;
-    qualityTolerance?: number;
-    now?: () => number;
-    costs?: Partial<KvCostModel>;
-    layers?: number;
-    kvDim?: number;
-    /** Draft-token block size when speculative decoding is active. */
-    draftLen?: number;
-    /** 0..1 fraction of draft tokens accepted (injected; tests set 1). */
-    draftAccuracy?: number;
-    /** Target format when `preconvertQuant` is on. Default `q4`. */
-    preconvertTo?: KvQuantization;
-    /**
-     * Distinct session ids remembered for `stats().sessions`, least recently
-     * seen forgotten first. Default 1024.
-     */
-    maxSessions?: number;
-}
-interface KvCacheRuntime {
-    generate(request: KvGenerateRequest): Promise<KvGenerateResult>;
-    generateBatch(requests: KvGenerateRequest[]): Promise<KvGenerateResult[]>;
-    lookup(request: KvGenerateRequest): {
-        matched: number;
-        key: string;
-    };
-    setEnabled(flag: OptimizationFlag, enabled: boolean): void;
-    isEnabled(flag: OptimizationFlag): boolean;
-    stats(): KvCacheStats;
-    clear(): void;
+/** Where a published file is fetched from (Hugging Face redirects to its CDN). */
+declare function hfResolveUrl(repo: string, file: string): string;
+interface HfModelStore {
+    status(ref: string): Promise<'absent' | 'ready'>;
+    /** Stream the file into the store, reporting 0..1. A failed or cancelled download
+     *  leaves nothing behind. */
+    download(ref: string, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<void>;
+    remove(ref: string): Promise<void>;
+    /** The stored file as a byte stream plus its size — what `BfiEngine.load` takes. */
+    open(ref: string): Promise<{
+        stream: ReadableStream<Uint8Array>;
+        bytes: number;
+    }>;
 }
 
 /**
@@ -440,13 +257,6 @@ interface PageEngine {
      * non-2xx and the failover moves on before the user saw anything.
      */
     chatCompletions(body: ChatCompletionsRequest, signal?: AbortSignal): Promise<AsyncIterable<ChatCompletionChunk>>;
-    /**
-     * OPTIONAL KV-state capability. An engine that can snapshot and restore the KV state of
-     * a prompt prefix exposes it here (it may be a getter that is `undefined` until a model
-     * is loaded, or when the loaded model lacks it). `withPrefixCache`
-     * (`execution/kvcache/backendCache.ts`) uses it; engines without it work unchanged.
-     */
-    readonly kv?: KvStatePort;
 }
 /** A refusal with the HTTP status the shim answers it with. */
 declare class PageEngineError extends Error {
@@ -678,6 +488,32 @@ interface BfiBackendAdvisor {
 }
 
 /**
+ * What `bfi` is told at load, and when a resident engine may be reused — the live seam
+ * for the `execution/kvcache` planning modules (prefix-KV reuse itself is the engine's,
+ * Rust `prefix.rs`; nothing here stores KV).
+ *
+ *  - `compatibility.ts`: {@link kvCompatibilityOf} is the identity the engine's prefix cache is
+ *    scoped by. A resident engine is reused only while it is unchanged; any difference (the
+ *    catalog row's weights, tokenizer family, window, attention shape, or the KV dtype)
+ *    reloads, and a reload starts a fresh prefix cache.
+ *  - `quant.ts` + `paged.ts`: {@link planBfiLoad} sizes the engine's prefix-cache budget as
+ *    a bounded number of tokens of KV at the dtype the backend really stores.
+ */
+
+/** `BfiEngine.load`'s options: what the engine accepts today, plus the prefix-cache budget. */
+interface BfiLoadOptions$1 {
+    /** Total KV-cache budget (bfi-web / bfi-node today). */
+    kvBudgetBytes?: number;
+    /** Prefix-KV cache budget (Rust `prefix.rs` via the shared crate). The ONE place the option's
+     *  name is spelled: adjust {@link BFI_PREFIX_BUDGET_OPTION} if the engine names it differently. */
+    prefixCacheBudgetBytes?: number;
+    /** KV element width. An `f16` request on an adapter without shader-f16 falls back to `f32` inside the engine. */
+    kvDtype?: BfiKvDtype;
+}
+/** The KV dtypes the engine accepts (Rust `bfi-web` `TS_TYPES` / `bfi-node` `index.d.ts`). */
+type BfiKvDtype = 'f16' | 'f32';
+
+/**
  * Our transformer — the native `bfi` engine compiled to WebAssembly over WebGPU, or over the CPU
  * where there is no GPU (`bfi-web`, PRD 34 §3.1) — as a page engine answering the `bfi`
  * runtime's chat route. The backend is the fit's: `localModelFit` offers a Bonsai row on
@@ -734,7 +570,7 @@ interface BfiContextShape {
 }
 /** A live `BfiEngine` (§3.1) — structurally typed so the wasm package is not a build dep. */
 interface BfiEngineInstance {
-    load(chunks: ReadableStream<Uint8Array>, totalBytes: number, onProgress?: (loaded: number, total: number) => void): Promise<BfiModelInfo>;
+    load(chunks: ReadableStream<Uint8Array>, totalBytes: number, onProgress?: (loaded: number, total: number) => void, options?: BfiLoadOptions$1): Promise<BfiModelInfo>;
     chat(requestJson: string, onChunk: (chunkJson: string) => void, signal?: AbortSignal): Promise<string>;
     unload(): void;
     /** Native (`@seanhogg/bfi-node`) only: stop the engine's thread and free its model. A
@@ -1013,4 +849,4 @@ interface BfiWorkerEngine extends BfiPageEngine {
 /** The PAGE half: a `bfi` page engine whose engine runs in the worker. */
 declare function createBfiWorkerEngine(options: BfiWorkerEngineOptions): BfiWorkerEngine;
 
-export { servePageEngines as $, type AdvancedCapabilities as A, type BfiWorkerEngineOptions as B, type CompatibilityParts as C, PAGE_ENGINE_REQUEST_TYPES as D, ENGINE_WORKER_FATAL as E, type PageEngineClient as F, type PageEngineClientOptions as G, type HfModelStore as H, PageEngineError as I, type PageEnginePort as J, type KvState as K, type LocalCatalogModel as L, type PageEngineReply as M, type PageEngineRequest as N, type OptimizationFlag as O, type PageEngine as P, type QuantPlan as Q, type PageEngineServerIo as R, type QualityScorer as S, createBfiWorkerEngine as T, createEngineWorker as U, createPageEngineClient as V, type WorkerLike as W, isPageEngineReply as X, isPageEngineRequest as Y, isWasmTrap as Z, serveEngineWorker as _, type LocalBackend as a, BFI_THREADS_START_TIMEOUT_MS as a0, type BfiEngineOptions as a1, type BfiLoadOptions as a2, type BfiPageEngine as a3, BfiThreadsError as a4, type BfiThreadsSource as a5, type BfiWasmSource as a6, type BfiWebImporter as a7, type BfiWebModule as a8, type RunBfiWorkerOptions as a9, bfiSupportWithoutWasm as aa, createBfiEngine as ab, forgetBfiWeb as ac, hfResolveUrl as ad, isBfiThreadsError as ae, loadBfiWeb as af, runBfiWorker as ag, type LocalModelUnfit as b, type KvCacheRuntimeOptions as c, type KvCacheRuntime as d, type CompatibilityKey as e, type KvQuantization as f, type KvBackendKind as g, type BfiEngineInstance as h, type BfiEngineStatic as i, type BfiModelInfo as j, type BfiModule as k, type BfiWorkerEngine as l, type ChatCompletionChunk as m, type ChatCompletionsRequest as n, ENGINE_WORKER_IDLE_MS as o, ENGINE_WORKER_INVALIDATE as p, type EngineWorker as q, type EngineWorkerEndpoint as r, type EngineWorkerEvents as s, type EngineWorkerHandle as t, type EngineWorkerOptions as u, type KvCacheStats as v, type KvGenerateRequest as w, type KvGenerateResult as x, type KvStatePort as y, PAGE_ENGINE_REPLY_TYPES as z };
+export { isBfiThreadsError as $, createPageEngineClient as A, type BfiWorkerEngineOptions as B, type ChatCompletionChunk as C, isPageEngineReply as D, ENGINE_WORKER_FATAL as E, isPageEngineRequest as F, isWasmTrap as G, type HfModelStore as H, serveEngineWorker as I, servePageEngines as J, BFI_THREADS_START_TIMEOUT_MS as K, type LocalCatalogModel as L, type BfiEngineOptions as M, type BfiLoadOptions as N, type BfiPageEngine as O, type PageEngine as P, BfiThreadsError as Q, type BfiThreadsSource as R, type BfiWasmSource as S, type BfiWebImporter as T, type BfiWebModule as U, type RunBfiWorkerOptions as V, type WorkerLike as W, bfiSupportWithoutWasm as X, createBfiEngine as Y, forgetBfiWeb as Z, hfResolveUrl as _, type LocalBackend as a, loadBfiWeb as a0, runBfiWorker as a1, type LocalModelUnfit as b, type BfiEngineInstance as c, type BfiEngineStatic as d, type BfiModelInfo as e, type BfiModule as f, type BfiWorkerEngine as g, type ChatCompletionsRequest as h, ENGINE_WORKER_IDLE_MS as i, ENGINE_WORKER_INVALIDATE as j, type EngineWorker as k, type EngineWorkerEndpoint as l, type EngineWorkerEvents as m, type EngineWorkerHandle as n, type EngineWorkerOptions as o, PAGE_ENGINE_REPLY_TYPES as p, PAGE_ENGINE_REQUEST_TYPES as q, type PageEngineClient as r, type PageEngineClientOptions as s, PageEngineError as t, type PageEnginePort as u, type PageEngineReply as v, type PageEngineRequest as w, type PageEngineServerIo as x, createBfiWorkerEngine as y, createEngineWorker as z };

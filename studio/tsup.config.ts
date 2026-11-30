@@ -44,9 +44,9 @@ export default defineConfig(libraryConfig({
   // @seanhogg/builderforce-local-inference is linked the same way (a `link:` devDependency
   // resolved by `paths`) and bundled: the weight store and memory-fit check import it.
   // Its own source-only dependency (@builderforce/model-catalog) is bundled with it.
-  dts: { resolve: [/^@webdit\//, /^@builderforce\/voice-provenance/, /^@builderforce\/model-catalog/, /^@seanhogg\/builderforce-local-inference(/model-store)?$/] },
+  dts: { resolve: [/^@webdit\//, /^@builderforce\/voice-provenance/, /^@builderforce\/model-catalog/, /^@seanhogg\/builderforce-local-inference(\/model-store)?$/] },
   extra: {
-    noExternal: [/^@webdit\//, /^@builderforce\/voice-provenance/, /^@builderforce\/model-catalog/, /^@seanhogg\/builderforce-webcontainers/, /^@seanhogg\/builderforce-local-inference(/model-store)?$/],
+    noExternal: [/^@webdit\//, /^@builderforce\/voice-provenance/, /^@builderforce\/model-catalog/, /^@seanhogg\/builderforce-webcontainers/, /^@seanhogg\/builderforce-local-inference(\/model-store)?$/],
     splitting: true,
     // `@seanhogg/builderforce-studio/styles.css` — the /react components' stylesheet.
     onSuccess: async () => {

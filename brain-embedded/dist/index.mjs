@@ -1,5 +1,6 @@
 import {
   BROWSER_ENGINE_BASE_URL,
+  DEFAULT_QUALITY_TOLERANCE,
   DEVICE_STRATEGIES,
   ENGINE_WORKER_FATAL,
   ENGINE_WORKER_IDLE_MS,
@@ -8,11 +9,13 @@ import {
   LOCAL_PICKER_GROUPS,
   PAGE_ENGINE_REPLY_TYPES,
   PAGE_ENGINE_REQUEST_TYPES,
+  PagedKvCache,
   WEBLLM_ENGINE_BASE_URL,
-  bytesPerParam,
+  bandwidthBytes,
   canonicalLocalModelRef,
   catalogProbe,
   clientPinOf,
+  compatibilityEquals,
   configPatchFromDeltas,
   createAdaptiveController,
   createBfiWorkerEngine,
@@ -22,9 +25,12 @@ import {
   createLearner,
   createLocalModelStore,
   createPageEngineClient,
+  defaultQualityScorer,
   deferredLocalModelStore,
   deviceStrategyOf,
   emptyStat,
+  encodeCompatibilityKey,
+  exactPrefixLength,
   fetchLocal,
   fingerprintWorkload,
   formatLocalModelRef,
@@ -36,6 +42,7 @@ import {
   isServableLocalModel,
   isServerStampedRuntimeId,
   isWasmTrap,
+  kvBytesPerToken,
   localAuthHeaders,
   localCatalogModel,
   localChatCompletionsUrl,
@@ -47,8 +54,10 @@ import {
   normalizeLocalRuntimeId,
   observationFromExecution,
   observeStat,
+  parseCompatibilityKey,
   parseLocalModelRef,
   planExecution,
+  planQuantization,
   pricedId,
   probeHardware,
   rewriteToLocalUrl,
@@ -61,7 +70,7 @@ import {
   ucb1,
   variance,
   webGpuSupport
-} from "./chunk-CP7RHMUM.mjs";
+} from "./chunk-DZHODG3U.mjs";
 import {
   PREFLIGHT_PROBE_MS,
   bounded,
@@ -77,7 +86,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-NEQ22PX7.mjs";
+} from "./chunk-HGUX4DCO.mjs";
 import {
   BrainRequestError,
   LOCAL_ENGINE_FAILURE_CODES,
@@ -95,7 +104,7 @@ import {
   hasTools,
   memoizedProbe,
   reportPageEngineFailure
-} from "./chunk-L7TJRRFK.mjs";
+} from "./chunk-DQNLWD4K.mjs";
 import {
   ANTHROPIC_RELEASES,
   BACK_TO_BACK_AT,
@@ -436,7 +445,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-PNSP2CPB.mjs";
+} from "./chunk-ZJCJC5IJ.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -7623,267 +7632,6 @@ function createLocalModelStore2({ builtIn, ...options }) {
   });
 }
 
-// src/execution/kvcache/compatibility.ts
-var SEP = "";
-function encodeCompatibilityKey(parts) {
-  const key = [
-    parts.modelId,
-    parts.weightsHash,
-    parts.tokenizerId,
-    parts.positionalConfig,
-    parts.attentionConfig
-  ].join(SEP);
-  return { ...parts, key };
-}
-function parseCompatibilityKey(key) {
-  const [modelId, weightsHash, tokenizerId, positionalConfig, attentionConfig] = key.split(SEP);
-  return {
-    modelId: modelId ?? "",
-    weightsHash: weightsHash ?? "",
-    tokenizerId: tokenizerId ?? "",
-    positionalConfig: positionalConfig ?? "",
-    attentionConfig: attentionConfig ?? ""
-  };
-}
-function compatibilityEquals(a, b) {
-  return a.modelId === b.modelId && a.weightsHash === b.weightsHash && a.tokenizerId === b.tokenizerId && a.positionalConfig === b.positionalConfig && a.attentionConfig === b.attentionConfig;
-}
-function exactPrefixLength(cached2, query) {
-  const n2 = Math.min(cached2.length, query.length);
-  let i = 0;
-  while (i < n2 && cached2[i] === query[i]) i++;
-  return i;
-}
-
-// src/execution/kvcache/backendCache.ts
-var errorMessage2 = (error) => error instanceof Error ? error.message : String(error);
-function withPrefixCache(engine, options) {
-  const { store } = options;
-  const report = options.report ?? (() => {
-  });
-  async function* stored(inner, snapshot, signal) {
-    yield* inner;
-    if (snapshot && !signal?.aborted) await snapshot();
-  }
-  async function chatCompletions(body, signal) {
-    const kv = engine.kv;
-    if (!kv) return engine.chatCompletions(body, signal);
-    let tokens;
-    let compatKey = "";
-    let reused = 0;
-    try {
-      tokens = await kv.tokenize(body);
-      compatKey = encodeCompatibilityKey(kv.compatibility()).key;
-      const hit = store.lookup(compatKey, tokens);
-      if (hit && hit.length > 0) {
-        await kv.restore(hit.state);
-        reused = hit.length;
-      }
-    } catch (error) {
-      report(`prefix cache restore failed, decoding without reuse: ${errorMessage2(error)}`, engine.runtime);
-      reused = 0;
-    }
-    options.onReuse?.(reused);
-    const inner = await engine.chatCompletions(body, signal);
-    const covered = tokens;
-    if (!covered || covered.length === 0 || reused === covered.length) return inner;
-    return stored(
-      inner,
-      async () => {
-        try {
-          const state = await kv.snapshot(covered.length);
-          if (state.tokens.length === covered.length) store.insert(compatKey, state);
-        } catch (error) {
-          report(`prefix cache snapshot failed: ${errorMessage2(error)}`, engine.runtime);
-        }
-      },
-      signal
-    );
-  }
-  return Object.create(engine, { chatCompletions: { value: chatCompletions } });
-}
-function withPrefixCaches(engines, options) {
-  return engines.map((engine) => withPrefixCache(engine, options));
-}
-
-// src/execution/kvcache/lru.ts
-var LruCache = class {
-  constructor(maxBytes) {
-    this.maxBytes = maxBytes;
-  }
-  maxBytes;
-  map = /* @__PURE__ */ new Map();
-  used = 0;
-  get size() {
-    return this.map.size;
-  }
-  get bytes() {
-    return this.used;
-  }
-  has(key) {
-    return this.map.has(key);
-  }
-  get(key) {
-    const node = this.map.get(key);
-    if (!node) return void 0;
-    this.map.delete(key);
-    this.map.set(key, node);
-    return node.value;
-  }
-  peek(key) {
-    return this.map.get(key)?.value;
-  }
-  /**
-   * Insert or replace `key`, evicting least-recently-used entries until the
-   * cache is back inside `maxBytes`. Returns every key that left the cache —
-   * including `key` itself when the new value is larger than `maxBytes` and
-   * replaced a resident value (a rejected NEW key is simply not inserted).
-   */
-  set(key, value, bytes) {
-    const evicted = [];
-    const size = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
-    const existed = this.remove(key);
-    if (size > this.maxBytes) {
-      if (existed) evicted.push(key);
-      return evicted;
-    }
-    this.map.set(key, { key, value, bytes: size });
-    this.used += size;
-    for (const victim of this.map.keys()) {
-      if (this.used <= this.maxBytes) break;
-      if (victim === key) continue;
-      this.remove(victim);
-      evicted.push(victim);
-    }
-    return evicted;
-  }
-  delete(key) {
-    return this.remove(key);
-  }
-  clear() {
-    this.map.clear();
-    this.used = 0;
-  }
-  /** Keys, least recently used first. */
-  keys() {
-    return [...this.map.keys()];
-  }
-  remove(key) {
-    const node = this.map.get(key);
-    if (!node) return false;
-    this.map.delete(key);
-    this.used -= node.bytes;
-    return true;
-  }
-};
-
-// src/execution/kvcache/radix.ts
-var TokenRadix = class {
-  root = { children: /* @__PURE__ */ new Map() };
-  n = 0;
-  get size() {
-    return this.n;
-  }
-  insert(tokens, value) {
-    let node = this.root;
-    for (const t of tokens) {
-      let child = node.children.get(t);
-      if (!child) {
-        child = { children: /* @__PURE__ */ new Map() };
-        node.children.set(t, child);
-      }
-      node = child;
-    }
-    if (node.value === void 0) this.n++;
-    node.value = value;
-  }
-  /**
-   * Longest stored prefix that is an exact prefix of `tokens`.
-   * Returns undefined when no stored sequence shares the first token.
-   */
-  longestPrefix(tokens) {
-    let node = this.root;
-    let last;
-    for (let i = 0; i < tokens.length; i++) {
-      const t = tokens[i];
-      if (t === void 0) break;
-      const child = node.children.get(t);
-      if (!child) break;
-      node = child;
-      if (node.value !== void 0) last = { length: i + 1, value: node.value };
-    }
-    return last;
-  }
-  clear() {
-    this.root.children.clear();
-    this.root.value = void 0;
-    this.n = 0;
-  }
-};
-
-// src/execution/kvcache/prefixStore.ts
-var DEFAULT_PREFIX_STORE_BYTES = 64 * 1024 * 1024;
-function createPrefixStore(options = {}) {
-  const maxBytes = options.maxBytes ?? DEFAULT_PREFIX_STORE_BYTES;
-  const lru = new LruCache(maxBytes);
-  const trees = /* @__PURE__ */ new Map();
-  const entries = /* @__PURE__ */ new Map();
-  let nextId = 1;
-  const rebuild = (compatKey) => {
-    const tree = new TokenRadix();
-    for (const [id, entry] of entries) if (entry.compatKey === compatKey) tree.insert(entry.tokens, id);
-    if (tree.size > 0) trees.set(compatKey, tree);
-    else trees.delete(compatKey);
-  };
-  const forget2 = (ids) => {
-    const touched = /* @__PURE__ */ new Set();
-    for (const id of ids) {
-      const entry = entries.get(id);
-      if (!entry) continue;
-      entries.delete(id);
-      touched.add(entry.compatKey);
-    }
-    for (const compatKey of touched) rebuild(compatKey);
-  };
-  return {
-    lookup(compatKey, tokens) {
-      const match = trees.get(compatKey)?.longestPrefix(tokens);
-      if (!match) return void 0;
-      const state = lru.get(match.value);
-      return state ? { length: match.length, state } : void 0;
-    },
-    insert(compatKey, state) {
-      if (state.tokens.length === 0) return false;
-      const same = trees.get(compatKey)?.longestPrefix(state.tokens);
-      if (same && same.length === state.tokens.length) {
-        lru.delete(same.value);
-        forget2([same.value]);
-      }
-      const id = String(nextId++);
-      const evicted = lru.set(id, state, state.bytes);
-      forget2(evicted.filter((k) => k !== id));
-      if (evicted.includes(id) || !lru.has(id)) return false;
-      entries.set(id, { compatKey, tokens: state.tokens });
-      let tree = trees.get(compatKey);
-      if (!tree) trees.set(compatKey, tree = new TokenRadix());
-      tree.insert(state.tokens, id);
-      return true;
-    },
-    clear() {
-      lru.clear();
-      trees.clear();
-      entries.clear();
-    },
-    get bytes() {
-      return lru.bytes;
-    },
-    get size() {
-      return lru.size;
-    },
-    maxBytes
-  };
-}
-
 // src/builtInAi/builtInModels.ts
 function rowOf(model) {
   return {
@@ -8082,10 +7830,7 @@ function createPageEngineSet(options = {}) {
   const hf = options.hf ?? createHfModelStore();
   const bfi = options.bfiWorker ? createBfiWorkerEngine({ ...options.bfiWorker, store: hf }) : void 0;
   const webllm = createWebLlmEngine(options.webllmWorkerUrl ? { workerUrl: options.webllmWorkerUrl } : {});
-  const engines = withPrefixCaches([...bfi ? [bfi] : [], webllm, promptApiEngine], {
-    store: options.prefixStore ?? createPrefixStore(),
-    report: (message, runtime) => reportPageEngineFailure(runtime, "prefix_cache", message)
-  });
+  const engines = [...bfi ? [bfi] : [], webllm, promptApiEngine];
   const store = createLocalModelStore2({
     ...bfi ? { hf } : {},
     webllm: webllm.models,
@@ -8138,255 +7883,6 @@ function decodeCost(input) {
   return { cost: draftCost + verifyCost + rejectCost + acceptCost, applied };
 }
 
-// src/execution/kvcache/paged.ts
-var FNV_OFFSET = 2166136261;
-var FNV_PRIME = 16777619;
-var MIX_SEED = 2538058380;
-var MIX_PRIME = 1540483477;
-function chainHash(parent, tokens) {
-  let a = FNV_OFFSET;
-  let b = MIX_SEED ^ tokens.length;
-  for (let i = 0; i < parent.length; i++) {
-    const c = parent.charCodeAt(i);
-    a = Math.imul(a ^ c, FNV_PRIME);
-    b = Math.imul(b ^ c, MIX_PRIME);
-    b ^= b >>> 13;
-  }
-  for (const token of tokens) {
-    const t = token | 0;
-    for (let shift = 0; shift < 32; shift += 8) {
-      const byte = t >>> shift & 255;
-      a = Math.imul(a ^ byte, FNV_PRIME);
-      b = Math.imul(b ^ byte, MIX_PRIME);
-      b ^= b >>> 15;
-    }
-  }
-  return `${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}.${tokens.length}`;
-}
-function sameTokens(a, b) {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
-}
-function isPrefixOf(prefix, tokens, offset) {
-  if (offset + prefix.length > tokens.length) return false;
-  for (let i = 0; i < prefix.length; i++) if (prefix[i] !== tokens[offset + i]) return false;
-  return true;
-}
-var PagedKvCache = class {
-  constructor(maxBytes, pageTokens, bytesPerToken) {
-    this.maxBytes = maxBytes;
-    this.pageTokens = pageTokens;
-    this.bytesPerToken = bytesPerToken;
-    this.lru = new LruCache(maxBytes);
-  }
-  maxBytes;
-  pageTokens;
-  bytesPerToken;
-  lru;
-  /** Partial (shorter than pageTokens) pages, by parent id. Entries leave with their page. */
-  tails = /* @__PURE__ */ new Map();
-  tailParent = /* @__PURE__ */ new Map();
-  nextSerial = 1;
-  evictions = 0;
-  hits = 0;
-  misses = 0;
-  get pages() {
-    return this.lru.size;
-  }
-  get bytes() {
-    return this.lru.bytes;
-  }
-  lookup(compat, tokens) {
-    const compatKey = encodeCompatibilityKey(compat).key;
-    const pages = [];
-    let parent = chainHash(compatKey, []);
-    let parentSerial = 0;
-    let matched = 0;
-    while (matched < tokens.length) {
-      const slice = tokens.slice(matched, matched + this.pageTokens);
-      const page = this.residentPage(chainHash(parent, slice), compatKey, parent, parentSerial, slice);
-      if (page) {
-        pages.push(page);
-        matched += page.tokens.length;
-        parent = page.id;
-        parentSerial = page.serial;
-        if (page.tokens.length < this.pageTokens) break;
-        continue;
-      }
-      const tail = this.longestTail(parent, parentSerial, compatKey, tokens, matched);
-      if (tail) {
-        pages.push(tail);
-        matched += tail.tokens.length;
-      }
-      break;
-    }
-    if (matched === 0) {
-      this.misses++;
-      return { matched: 0, pages: [], compatKey };
-    }
-    this.hits++;
-    return { matched, pages, compatKey };
-  }
-  /**
-   * Store (or extend) a sequence under a compatibility key. Pages covering
-   * tokens already resident are reused; new pages are inserted and may
-   * trigger LRU eviction of the least-recently-used pages.
-   */
-  put(compat, tokens) {
-    const compatKey = encodeCompatibilityKey(compat).key;
-    let parent = chainHash(compatKey, []);
-    let parentSerial = 0;
-    let evictedThis = 0;
-    for (let i = 0; i < tokens.length; i += this.pageTokens) {
-      const slice = tokens.slice(i, i + this.pageTokens);
-      const id = chainHash(parent, slice);
-      let page = this.residentPage(id, compatKey, parent, parentSerial, slice);
-      if (!page) {
-        page = {
-          id,
-          compatKey,
-          parentId: parent,
-          serial: this.nextSerial++,
-          parentSerial,
-          tokens: slice,
-          bytes: slice.length * this.bytesPerToken
-        };
-        this.forgetTail(id);
-        const evicted = this.lru.set(id, page, page.bytes);
-        this.evictions += evicted.length;
-        evictedThis += evicted.length;
-        this.dropEvicted(evicted);
-        if (!this.lru.has(id)) break;
-        if (slice.length < this.pageTokens) this.rememberTail(parent, id);
-      }
-      parent = id;
-      parentSerial = page.serial;
-    }
-    return { evicted: evictedThis };
-  }
-  clear() {
-    this.lru.clear();
-    this.tails.clear();
-    this.tailParent.clear();
-    this.evictions = 0;
-    this.hits = 0;
-    this.misses = 0;
-  }
-  /** A resident page whose identity is verified, touched as most recently used. */
-  residentPage(id, compatKey, parent, parentSerial, slice) {
-    const page = this.lru.peek(id);
-    if (!page || !this.childOf(page, compatKey, parent, parentSerial) || !sameTokens(page.tokens, slice)) {
-      return void 0;
-    }
-    this.lru.get(id);
-    return page;
-  }
-  childOf(page, compatKey, parent, parentSerial) {
-    return page.compatKey === compatKey && page.parentId === parent && page.parentSerial === parentSerial;
-  }
-  /** Longest resident partial page under `parent` whose tokens continue the query at `offset`. */
-  longestTail(parent, parentSerial, compatKey, tokens, offset) {
-    const ids = this.tails.get(parent);
-    if (!ids) return void 0;
-    let best;
-    for (const id of ids) {
-      const page = this.lru.peek(id);
-      if (!page || !this.childOf(page, compatKey, parent, parentSerial)) continue;
-      if (!isPrefixOf(page.tokens, tokens, offset)) continue;
-      if (!best || page.tokens.length > best.tokens.length) best = page;
-    }
-    if (best) this.lru.get(best.id);
-    return best;
-  }
-  rememberTail(parent, id) {
-    let ids = this.tails.get(parent);
-    if (!ids) {
-      ids = /* @__PURE__ */ new Set();
-      this.tails.set(parent, ids);
-    }
-    ids.add(id);
-    this.tailParent.set(id, parent);
-  }
-  forgetTail(id) {
-    const parent = this.tailParent.get(id);
-    if (parent === void 0) return;
-    this.tailParent.delete(id);
-    const ids = this.tails.get(parent);
-    if (!ids) return;
-    ids.delete(id);
-    if (ids.size === 0) this.tails.delete(parent);
-  }
-  /**
-   * Evicted pages leave every index with them. A descendant of an evicted
-   * page stays resident until the LRU reaches it, but is unreachable: lookup
-   * stops at the first missing page, so it is a miss and recompute.
-   */
-  dropEvicted(ids) {
-    for (const id of ids) this.forgetTail(id);
-  }
-  /** Number of tail-index entries (diagnostics / bound checks). */
-  get indexedTails() {
-    return this.tailParent.size;
-  }
-};
-
-// src/execution/kvcache/quant.ts
-var QUALITY = {
-  fp16: 1,
-  q8: 0.99,
-  q5: 0.97,
-  q4: 0.94
-};
-function nativeQuality(q) {
-  return QUALITY[q];
-}
-function planQuantization(input) {
-  const native = input.native;
-  const target2 = input.preconvertTo ?? "q4";
-  const justified = input.preconvert && bytesPerParam(target2) < bytesPerParam(native) && backendSupports(input.backend, target2);
-  if (!justified) {
-    return {
-      native,
-      runtime: native,
-      converted: false,
-      conversionCost: 0,
-      bytesPerParam: bytesPerParam(native)
-    };
-  }
-  return {
-    native,
-    runtime: target2,
-    converted: true,
-    conversionCost: bytesPerParam(native) - bytesPerParam(target2),
-    bytesPerParam: bytesPerParam(target2)
-  };
-}
-function backendSupports(backend, q) {
-  if (backend === "webllm") return q === "fp16" || q === "q4";
-  if (backend === "wllama") return q !== "fp16";
-  return true;
-}
-function bandwidthBytes(params, plan, tokens, kvDim) {
-  const weightBytes = params * plan.bytesPerParam;
-  const kvBytes = tokens * kvDim * plan.bytesPerParam;
-  return weightBytes + kvBytes;
-}
-var DEFAULT_QUALITY_TOLERANCE = 0.08;
-function defaultQualityScorer(input) {
-  const q = nativeQuality(input.quantization) / nativeQuality(input.baselineQuantization);
-  if (!input.baselineOutput) return q;
-  const a = input.output;
-  const b = input.baselineOutput;
-  const n2 = Math.max(a.length, b.length, 1);
-  let same = 0;
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (a.charCodeAt(i) === b.charCodeAt(i)) same++;
-  }
-  const overlap = same / n2;
-  return Math.min(1, q * 0.5 + overlap * 0.5);
-}
-
 // src/execution/kvcache/runtime.ts
 var DEFAULT_COSTS = {
   cacheHitPerToken: 0.05,
@@ -8420,7 +7916,7 @@ function createKvCacheRuntime(options = {}) {
   const pageTokens = options.pageTokens ?? 16;
   const layers = options.layers ?? 12;
   const kvDim = options.kvDim ?? 64;
-  const bytesPerToken = layers * kvDim * 2;
+  const bytesPerToken = kvBytesPerToken(layers, kvDim);
   const maxBytes = options.maxBytes ?? 1 * 1024 * 1024;
   const cache2 = new PagedKvCache(maxBytes, pageTokens, bytesPerToken);
   const flags = {
@@ -20817,7 +20313,6 @@ export {
   DEFAULT_MODEL_IDENTITY,
   DEFAULT_MODEL_REMAPPED_TEMPLATE,
   DEFAULT_PERSONA,
-  DEFAULT_PREFIX_STORE_BYTES,
   DEFAULT_QUALITY_TOLERANCE,
   DEFAULT_ROUTE_THRESHOLD,
   DEFAULT_TOOL_FAILURE_STREAK,
@@ -21008,7 +20503,6 @@ export {
   createPageEngineClient,
   createPageEngineSet,
   createPayloadBudget,
-  createPrefixStore,
   createRunUsageLedger,
   cutMiddleToFit,
   declinesReview,
@@ -21354,8 +20848,6 @@ export {
   withDirectedMetadata,
   withInjectedMeta,
   withObservedModel,
-  withPrefixCache,
-  withPrefixCaches,
   withProvenanceMetadata,
   withRating,
   withReadyPageModels,

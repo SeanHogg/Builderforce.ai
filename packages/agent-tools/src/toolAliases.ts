@@ -37,6 +37,10 @@ export const TOOL_NAME_ALIASES: Readonly<Record<string, string>> = {
   write_to_file: 'write_file',
   create_file: 'write_file',
   delete: 'delete_file',
+  // DEPRECATED rename (CIX-G017): `knowledge.search` searched SOPs/docs, not code, and is now `docs.search`. Persisted
+  // callers and Brain conversation pins still name it; `resolveAdvertisedToolName` reads this table as its last tier.
+  knowledge_search: 'docs_search',
+  builtin_knowledge_search: 'builtin_docs_search',
 };
 
 /** The ONE normal form of a tool name for matching: a governance gate judges `Bash`, `BASH` and ` bash ` as the same tool. */

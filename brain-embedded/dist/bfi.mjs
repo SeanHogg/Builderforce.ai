@@ -4,24 +4,28 @@ import {
   anyBfiModelDownloaded,
   bfiSupportWithoutWasm,
   bfiWorkerFrame,
+  bytesPerParam,
   catalogProbe,
   cpuMemoryCeiling,
   createAdaptiveController,
   createControllerTuning,
   createHfModelStore,
   createPushStream,
+  encodeCompatibilityKey,
   formatLocalModelRef,
   hfResolveUrl,
   isWasmTrap,
+  kvBytesPerToken,
   localCatalogFor,
   localCatalogModel,
   localModelFit,
   now,
+  planQuantization,
   restrictBackends,
   serveEngineWorker,
   servePageEngines,
   webGpuSupport
-} from "./chunk-CP7RHMUM.mjs";
+} from "./chunk-DZHODG3U.mjs";
 import {
   PageEngineError,
   abortReason,
@@ -29,7 +33,7 @@ import {
   memoizedProbe,
   reportPageEngineDecision,
   reportPageEngineFailure
-} from "./chunk-L7TJRRFK.mjs";
+} from "./chunk-DQNLWD4K.mjs";
 
 // src/pageEngines/bfiLoader.ts
 import { probeHardwareConcurrency, withTimeout } from "@seanhogg/builderforce-memory-engine/device";
@@ -61,9 +65,9 @@ function createBfiBackendAdvisor(options = {}) {
         ...maxTokens !== void 0 ? { maxTokens } : {},
         hardware: { webgpu: true, ...ramBytes ? { ramBytes } : {} }
       });
-      const { plan, workload } = decided.decision;
-      const reasoning = [...plan.reasoning];
-      let backend = plan.backend;
+      const { plan: planned, workload } = decided.decision;
+      const reasoning = [...planned.reasoning];
+      let backend = planned.backend;
       if (backend !== fit.backend) {
         const needed = workload.promptTokens + workload.decodeTokens;
         const window = await contextFor(backend);
@@ -72,9 +76,7 @@ function createBfiBackendAdvisor(options = {}) {
           backend = fit.backend;
         }
       }
-      plan.backend = backend;
-      plan.strategy = backend === "cpu" ? "cpu-only" : "gpu-only";
-      plan.reasoning = reasoning;
+      const ran = { ...decided, decision: { ...decided.decision, plan: { ...planned, backend, strategy: backend === "cpu" ? "cpu-only" : "gpu-only", reasoning } } };
       reportPageEngineDecision("bfi", "backend", [`${row.model} on ${backend}`, ...reasoning]);
       async function* observe(chunks) {
         const start = now();
@@ -84,7 +86,7 @@ function createBfiBackendAdvisor(options = {}) {
           yield chunk;
         }
         try {
-          tuning.record(controller.complete(decided, { measuredCostMs: now() - start, tokens }));
+          tuning.record(controller.complete(ran, { measuredCostMs: now() - start, tokens }));
         } catch (e) {
           reportPageEngineFailure("bfi", "tuning", e);
         }
@@ -95,15 +97,18 @@ function createBfiBackendAdvisor(options = {}) {
 }
 
 // src/pageEngines/bfiChunks.ts
+var REUSED_PREFIX_USAGE_KEY = "reused_prefix_tokens";
 function closingChunk(finalJson) {
   try {
     const final = JSON.parse(finalJson);
     const finish = final.choices?.[0]?.finish_reason ?? null;
-    if (!finish && !final.usage) return null;
+    const reused = typeof final.reusedPrefixTokens === "number" ? { [REUSED_PREFIX_USAGE_KEY]: final.reusedPrefixTokens } : {};
+    const usage = final.usage || Object.keys(reused).length > 0 ? { ...final.usage, ...reused } : void 0;
+    if (!finish && !usage) return null;
     return {
       ...final.model ? { model: final.model } : {},
       choices: [{ index: 0, delta: {}, finish_reason: finish }],
-      ...final.usage ? { usage: final.usage } : {}
+      ...usage ? { usage } : {}
     };
   } catch {
     return null;
@@ -114,7 +119,7 @@ async function* bfiChunks(engine, requestJson, signal, mapError, crashes) {
   const onAbort = () => controller.abort(signal?.reason);
   signal?.addEventListener("abort", onAbort, { once: true });
   const stream = createPushStream();
-  const onCrash = (error) => stream.fail(error);
+  const onCrash = (error) => stream.fail(signal?.aborted ? abortReason(signal) : mapError(error));
   crashes.add(onCrash);
   engine.chat(
     requestJson,
@@ -139,6 +144,99 @@ async function* bfiChunks(engine, requestJson, signal, mapError, crashes) {
   } finally {
     crashes.delete(onCrash);
     signal?.removeEventListener("abort", onAbort);
+  }
+}
+
+// src/pageEngines/bfiKvPlan.ts
+var BFI_PREFIX_BUDGET_OPTION = "prefixCacheBudgetBytes";
+var BFI_KV_DTYPE_OPTION = "kvDtype";
+var BFI_PREFIX_CACHE_TOKENS = 16384;
+function kvElementBytes(backend, support) {
+  if (backend !== "webgpu" || !support.f16) return 4;
+  return planQuantization({ native: "fp16", backend: "bfi", preconvert: false }).bytesPerParam;
+}
+var kvDtypeOf = (backend, support) => bytesPerParam("fp16") === kvElementBytes(backend, support) ? "f16" : "f32";
+function kvCompatibilityOf(row, backend, support) {
+  const kv = row.kv;
+  return encodeCompatibilityKey({
+    modelId: row.model,
+    weightsHash: `${row.ref}:${row.bytes}`,
+    tokenizerId: row.family,
+    positionalConfig: `ctx=${row.contextTokens}`,
+    attentionConfig: `${kv ? `layers=${kv.layers}:kvHeads=${kv.kvHeads}:headDim=${kv.headDim}` : "shape=unknown"}:${backend}:kv=${kvDtypeOf(backend, support)}`
+  });
+}
+function planBfiLoad(row, backend, support) {
+  if (!row.kv) return {};
+  const perToken = kvBytesPerToken(row.kv.layers, row.kv.kvHeads * row.kv.headDim, kvElementBytes(backend, support));
+  const tokens = Math.min(row.contextTokens, BFI_PREFIX_CACHE_TOKENS);
+  return perToken > 0 && tokens > 0 ? { [BFI_PREFIX_BUDGET_OPTION]: Math.round(perToken * tokens), [BFI_KV_DTYPE_OPTION]: kvDtypeOf(backend, support) } : {};
+}
+
+// src/pageEngines/bfiContext.ts
+var BFI_CONTEXT_FLOOR = 2048;
+function predictedContext(engine, row, support, backend) {
+  const cpuBudget = support.backends?.cpu?.kvBudgetBytes;
+  const planned = !row.kv ? 0 : backend === "cpu" ? engine.contextFor({
+    ...row.kv,
+    trainedContext: row.contextTokens,
+    backend: "cpu",
+    ...cpuBudget ? { kvBudgetBytes: cpuBudget } : {}
+  }) : engine.contextFor({
+    ...row.kv,
+    trainedContext: row.contextTokens,
+    f16: support.f16,
+    maxStorageBufferBindingSizeBytes: support.maxStorageBufferBindingSizeBytes ?? support.maxBufferBytes
+  });
+  return planned > 0 ? planned : Math.min(BFI_CONTEXT_FLOOR, row.contextTokens);
+}
+
+// src/pageEngines/bfiErrors.ts
+var BFI_STATUS = {
+  webgpu_unavailable: 503,
+  cpu_memory_exceeded: 503,
+  context_exceeded: 413,
+  invalid_request: 400
+};
+function bfiError(e) {
+  if (e instanceof PageEngineError) return e;
+  const message = errorMessage(e);
+  const code = /^([a-z_]+):/.exec(message)?.[1];
+  return code && BFI_STATUS[code] ? new PageEngineError(BFI_STATUS[code], code, message) : e;
+}
+var crashError = (e) => new PageEngineError(503, "bfi_engine_crashed", `bfi_engine_crashed: ${errorMessage(e)}`);
+
+// src/pageEngines/bfiStreams.ts
+function cancellable(source) {
+  const reader = source.getReader();
+  let finished = false;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      const next = await reader.read();
+      if (next.done) {
+        finished = true;
+        controller.close();
+      } else controller.enqueue(next.value);
+    },
+    cancel(reason) {
+      finished = true;
+      return reader.cancel(reason);
+    }
+  });
+  return {
+    stream,
+    cancel() {
+      if (finished) return;
+      finished = true;
+      void reader.cancel().catch((e) => reportPageEngineFailure("bfi", "cancel", e));
+    }
+  };
+}
+async function* releasing(chunks, release) {
+  try {
+    yield* chunks;
+  } finally {
+    release();
   }
 }
 
@@ -178,67 +276,6 @@ function createEngineQueue() {
 }
 
 // src/pageEngines/bfiEngine.ts
-var BFI_STATUS = {
-  webgpu_unavailable: 503,
-  cpu_memory_exceeded: 503,
-  context_exceeded: 413,
-  invalid_request: 400
-};
-function bfiError(e) {
-  if (e instanceof PageEngineError) return e;
-  const message = errorMessage(e);
-  const code = /^([a-z_]+):/.exec(message)?.[1];
-  return code && BFI_STATUS[code] ? new PageEngineError(BFI_STATUS[code], code, message) : e;
-}
-var crashError = (e) => new PageEngineError(503, "bfi_engine_crashed", `bfi_engine_crashed: ${errorMessage(e)}`);
-var BFI_CONTEXT_FLOOR = 2048;
-function predictedContext(engine, row, support, backend) {
-  const cpuBudget = support.backends?.cpu?.kvBudgetBytes;
-  const planned = !row.kv ? 0 : backend === "cpu" ? engine.contextFor({
-    ...row.kv,
-    trainedContext: row.contextTokens,
-    backend: "cpu",
-    ...cpuBudget ? { kvBudgetBytes: cpuBudget } : {}
-  }) : engine.contextFor({
-    ...row.kv,
-    trainedContext: row.contextTokens,
-    f16: support.f16,
-    maxStorageBufferBindingSizeBytes: support.maxStorageBufferBindingSizeBytes ?? support.maxBufferBytes
-  });
-  return planned > 0 ? planned : Math.min(BFI_CONTEXT_FLOOR, row.contextTokens);
-}
-function cancellable(source) {
-  const reader = source.getReader();
-  let finished = false;
-  const stream = new ReadableStream({
-    async pull(controller) {
-      const next = await reader.read();
-      if (next.done) {
-        finished = true;
-        controller.close();
-      } else controller.enqueue(next.value);
-    },
-    cancel(reason) {
-      finished = true;
-      return reader.cancel(reason);
-    }
-  });
-  return {
-    stream,
-    cancel() {
-      if (finished) return;
-      finished = true;
-      void reader.cancel().catch((e) => reportPageEngineFailure("bfi", "cancel", e));
-    }
-  };
-}
-async function* releasing(chunks, release) {
-  try {
-    yield* chunks;
-  } finally {
-    release();
-  }
-}
 function createBfiEngine(options) {
   const backends = options.backends ?? ["webgpu", "cpu"];
   const advisor = options.advisor ?? createBfiBackendAdvisor();
@@ -318,9 +355,10 @@ function createBfiEngine(options) {
     }
   };
   const servable = async () => restrictBackends(await support(), backends);
-  const residentEngine = async (row, backend) => {
+  const residentEngine = async (row, backend, device) => {
     const current = engines.get(backend);
-    if (current && resident?.ref === row.ref && resident.backend === backend) return current;
+    const compat = kvCompatibilityOf(row, backend, device).key;
+    if (current && resident?.ref === row.ref && resident.backend === backend && resident.compat === compat) return current;
     if (resident) {
       const previous = engines.get(resident.backend);
       resident = void 0;
@@ -339,11 +377,12 @@ function createBfiEngine(options) {
     const source = cancellable(stream);
     let info;
     try {
-      info = await engine.load(source.stream, bytes);
+      const loadOptions = planBfiLoad(row, backend, device);
+      info = await engine.load(source.stream, bytes, void 0, Object.keys(loadOptions).length > 0 ? loadOptions : void 0);
     } finally {
       source.cancel();
     }
-    resident = { ref: row.ref, backend };
+    resident = { ref: row.ref, backend, compat };
     if (info.contextTokens > 0 && served.get(row.ref) !== info.contextTokens) {
       served.set(row.ref, info.contextTokens);
       prober.invalidate();
@@ -381,7 +420,7 @@ function createBfiEngine(options) {
     const release = await queue.acquire(signal);
     let live;
     try {
-      live = await residentEngine(row, fit.backend);
+      live = await residentEngine(row, fit.backend, device);
     } catch (e) {
       release();
       if (trapped(e)) throw crashError(e);

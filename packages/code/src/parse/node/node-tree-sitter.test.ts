@@ -2,7 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { treeSitterSymbolExtractor, TREE_SITTER_GRAMMAR_WASMS } from "./node-tree-sitter.js";
+import { treeSitterSymbolExtractor } from "./node-tree-sitter.js";
+import { TREE_SITTER_GRAMMAR_WASMS } from "./grammars.js";
 import { extractSymbols } from "../symbols.js";
 
 // A method whose parameter list wraps after nested type arguments: invisible to the line-anchored regex

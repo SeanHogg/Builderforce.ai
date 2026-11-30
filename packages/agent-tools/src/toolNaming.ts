@@ -43,6 +43,7 @@ export function advertisedToolName(id: string): string {
  *     and tier 2 found no other prefix. A bare name that is not the surface's own (`read_file` on a
  *     surface without it) therefore resolves to `builtin_read_file` when the surface advertises one:
  *     that IS the same catalog tool, flattened.
+ *  5. a renamed tool's old name (`toolAliases` — `knowledge.search` → `docs.search`), only when the new name is known.
  * Anything else returns null.
  */
 export function resolveAdvertisedToolName(
@@ -59,7 +60,12 @@ export function resolveAdvertisedToolName(
   const candidate = flat.toLowerCase().startsWith(BUILTIN_TOOL_PREFIX)
     ? `${BUILTIN_TOOL_PREFIX}${flat.slice(BUILTIN_TOOL_PREFIX.length)}`
     : advertisedToolName(flat);
-  return known.has(candidate) ? candidate : null;
+  if (known.has(candidate)) return candidate;
+  // Last tier: a renamed / synonym tool (`knowledge.search` → `docs.search`) via the ONE alias table.
+  const aliased = resolveToolAlias(flat);
+  if (aliased === flat) return null;
+  const renamed = known.has(aliased) ? aliased : advertisedToolName(aliased);
+  return known.has(renamed) ? renamed : null;
 }
 
 /**

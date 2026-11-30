@@ -384,7 +384,7 @@ function installBundledAnalyzers() {
 
 /**
  * The symbol index's tree-sitter wasm (`@builderforce/code/parse/node` →
- * `node-tree-sitter.ts`): the web-tree-sitter runtime plus the grammars it loads, copied to
+ * `grammars.ts` + `node-tree-sitter.ts`): the web-tree-sitter runtime plus the grammars it loads, copied to
  * `out/tree-sitter/` (`out/` ships in the .vsix; activation points the extractor there).
  * The grammar list is IMPORTED from that module (`TREE_SITTER_GRAMMAR_WASMS`, the same
  * constant `agent-runtime/scripts/copy-tree-sitter-wasm.ts` imports), so a grammar added
@@ -415,14 +415,14 @@ async function copyTreeSitterWasm() {
 }
 
 /**
- * `node-tree-sitter.ts`'s exports, imported for real. This script is plain Node and cannot
+ * `grammars.ts`'s exports, imported for real. This script is plain Node and cannot
  * import TypeScript, so esbuild bundles the module in memory (with the same `.js` → `.ts`
  * resolver as the extension) and the result is imported from a data URL — no regex over
  * its source, no copy of its list.
  */
 async function treeSitterManifest(codePackage) {
   const built = await esbuild.build({
-    entryPoints: [path.join(codePackage, "src", "parse", "node", "node-tree-sitter.ts")],
+    entryPoints: [path.join(codePackage, "src", "parse", "node", "grammars.ts")],
     bundle: true,
     write: false,
     format: "esm",

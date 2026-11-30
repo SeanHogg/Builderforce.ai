@@ -31,7 +31,7 @@ const UNNAMED_OFF_ROLE = ["read_compressed", "local_research", "git_history", "g
 const PROMPT_NAMED = [
   "builtin_tasks_update", "builtin_reviews_record", "builtin_skills_read", "builtin_tasks_create", "builtin_tasks_get",
   "builtin_tasks_list", "builtin_chats_link_ticket", "builtin_chats_list_tickets", "builtin_tickets_pending_changes",
-  "builtin_tasks_comment", "builtin_projects_get", "builtin_reviews_list", "builtin_specs_read", "builtin_docs_read", "builtin_knowledge_search",
+  "builtin_tasks_comment", "builtin_projects_get", "builtin_reviews_list", "builtin_specs_read", "builtin_docs_read", "builtin_docs_search",
 ];
 const NAMED_TOOLS = PROMPT_NAMED.map((n) => tool(n, `${n.replace(/_/g, " ")} for the board`));
 const SURFACE = [...LOCAL_WORKSPACE, ...MEMORY_AND_SKILLS.filter((n) => !PROMPT_NAMED.includes(n)), "ask_user", "hand_off", "output_filter"].map((n) => tool(n));

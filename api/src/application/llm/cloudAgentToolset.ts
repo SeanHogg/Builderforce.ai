@@ -142,7 +142,7 @@ export const CLOUD_AGENT_PLATFORM_TOOLS: readonly string[] = [
   // Knowledge recall — any agent can search the KB (SOPs, processes, prior RCAs /
   // known-errors) so it learns from documented practice + past incidents mid-run —
   // and author a standalone SOP / runbook / known-error article directly.
-  'knowledge.search', 'knowledge.create',
+  'docs.search', 'knowledge.create',
   // Gig Marketplace: a Product-Manager/Designer agent may publish work, run the hiring
   // funnel, evaluate proposals with AI, and schedule review/interview meetings.
   'marketplace.publish_ticket', 'marketplace.unpublish_ticket',

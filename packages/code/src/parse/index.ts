@@ -4,6 +4,7 @@
  * and Node alike). The tree-sitter loader is Node-only and lives behind `./parse/node`.
  */
 
+export * from "./symbolTypes.js";
 export * from "./symbols.js";
 export * from "./symbolRelations.js";
 export * from "./callShape.js";

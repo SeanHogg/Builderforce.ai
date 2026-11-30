@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * Copy the symbol index's tree-sitter wasm into dist/tree-sitter/ — the web-tree-sitter
- * runtime plus every grammar the extractor uses (`node-tree-sitter.ts`).
+ * runtime plus every grammar the extractor uses (`grammars.ts`).
  *
  * The bundle inlines agent-tools' JS, but a `.wasm` is not JS: without this copy a
  * published install has no grammar to load and every file falls back to the regex
@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import {
   TREE_SITTER_GRAMMAR_WASMS,
   TREE_SITTER_RUNTIME_WASM,
-} from "../../packages/code/src/parse/node/node-tree-sitter.js";
+} from "../../packages/code/src/parse/node/grammars.js";
 import { TREE_SITTER_DIST_DIR } from "../src/agents/tree-sitter-dist.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

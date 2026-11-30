@@ -251,116 +251,21 @@ function createPushStream() {
   };
 }
 
-// ../packages/local-inference/src/modelStore/cacheStorageModelStore.ts
-var LOCAL_MODEL_CACHE = "builderforce-local-models";
-var BYTES_HEADER = "x-builderforce-model-bytes";
-var STORED_AT_HEADER = "x-builderforce-model-stored-at";
-var QUANTIZATION_HEADER = "x-builderforce-model-quantization";
-var PARAMS_HEADER = "x-builderforce-model-params-b";
-function headersFor(meta) {
-  return {
-    "content-type": "application/octet-stream",
-    [STORED_AT_HEADER]: String(Date.now()),
-    ...meta.size !== void 0 ? { [BYTES_HEADER]: String(meta.size) } : {},
-    ...meta.quantization ? { [QUANTIZATION_HEADER]: meta.quantization } : {},
-    ...meta.paramsB !== void 0 ? { [PARAMS_HEADER]: String(meta.paramsB) } : {}
-  };
-}
-function createCacheStorageModelStore(options = {}) {
-  const bucket2 = options.bucket ?? LOCAL_MODEL_CACHE;
-  const storage = () => {
-    const caches = options.caches ?? globalThis.caches;
-    if (!caches) throw new Error("cache_storage_unavailable");
-    return caches;
-  };
-  const entry = async (key) => {
-    const caches = storage();
-    if (!await caches.has(bucket2)) return void 0;
-    return (await caches.open(bucket2)).match(key);
-  };
-  const sizeOf = (res) => Number(res.headers.get(BYTES_HEADER)) || void 0;
-  return {
-    async get(key) {
-      const res = await entry(key);
-      if (!res) return void 0;
-      const bytes = await res.arrayBuffer();
-      const quantization = res.headers.get(QUANTIZATION_HEADER);
-      const paramsB = res.headers.get(PARAMS_HEADER);
-      const stored = {
-        id: key,
-        bytes,
-        size: sizeOf(res) ?? bytes.byteLength,
-        storedAt: Number(res.headers.get(STORED_AT_HEADER)) || 0,
-        ...quantization ? { quantization } : {},
-        ...paramsB !== null ? { paramsB: Number(paramsB) } : {}
-      };
-      return stored;
-    },
-    async put(key, input) {
-      const cache = await storage().open(bucket2);
-      await cache.put(key, new Response(input.bytes.slice(0), { headers: headersFor(input) }));
-    },
-    async putStream(key, body, meta = {}) {
-      const cache = await storage().open(bucket2);
-      await cache.put(key, new Response(body, { headers: headersFor(meta) }));
-    },
-    async open(key) {
-      const res = await entry(key);
-      if (!res?.body) return void 0;
-      return { stream: res.body, bytes: sizeOf(res) ?? 0 };
-    },
-    async has(key) {
-      return await entry(key) !== void 0;
-    },
-    async size(key) {
-      const res = await entry(key);
-      return res ? sizeOf(res) : void 0;
-    },
-    async delete(key) {
-      const caches = storage();
-      if (!await caches.has(bucket2)) return;
-      await (await caches.open(bucket2)).delete(key);
-    },
-    async keys() {
-      const caches = storage();
-      if (!await caches.has(bucket2)) return [];
-      return (await (await caches.open(bucket2)).keys()).map((request2) => request2.url);
-    }
-  };
-}
-
-// ../packages/local-inference/src/modelStore/download.ts
-async function requestPersistentStorage(onFailure) {
-  await globalThis.navigator?.storage?.persist?.().catch((e) => onFailure?.("persist", e));
-}
-async function downloadModel(store, key, source, options = {}) {
-  const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
-  await requestPersistentStorage(options.onFailure);
-  const res = await fetchImpl(source.url, { credentials: "omit", ...options.signal ? { signal: options.signal } : {} });
-  if (!res.ok || !res.body) throw new Error(`download_failed: HTTP ${res.status}`);
-  const total = Number(res.headers.get("content-length")) || source.bytes;
-  let loaded2 = 0;
-  const counted = res.body.pipeThrough(
-    new TransformStream({
-      transform(chunk, controller) {
-        loaded2 += chunk.byteLength;
-        options.onProgress?.(Math.min(1, loaded2 / total));
-        controller.enqueue(chunk);
-      }
-    })
-  );
-  await store.putStream(key, counted, { size: total });
-  if (loaded2 !== total) {
-    await store.delete(key);
-    throw new Error(`download_incomplete: ${loaded2} of ${total} bytes`);
-  }
-}
-
 // ../packages/local-inference/src/ref.ts
 var LOCAL_MODEL_PREFIX = "local/";
 function formatLocalModelRef(runtime, model) {
   return `${LOCAL_MODEL_PREFIX}${runtime}/${model}`;
 }
+
+// ../packages/local-inference/src/bfiLimits.generated.ts
+var BFI_CPU_LIMITS = {
+  cpuKvBudgetBytes: 536870912,
+  cpuWorkingSetBytes: 268435456,
+  wasm32MemoryBytes: 4294967296,
+  deviceMemoryShareDivisor: 2,
+  assumedDeviceMemoryBytes: 2147483648,
+  assumedDesktopMemoryBytes: 8589934592
+};
 
 // ../packages/local-inference/src/webllmCatalog.generated.ts
 var WEBLLM_CATALOG = [
@@ -537,64 +442,6 @@ function localCatalogModel(ref) {
 function localCatalogFor(runtime) {
   return LOCAL_MODEL_CATALOG.filter((m) => m.runtime === runtime && isLocalChatModel(m));
 }
-
-// ../packages/local-inference/src/modelStore/hfModelStore.ts
-function hfResolveUrl(repo, file) {
-  return `https://huggingface.co/${repo}/resolve/main/${file}`;
-}
-function hfRow(ref) {
-  const row = localCatalogModel(ref);
-  if (!row || row.source.kind !== "hf-file") throw new Error(`unknown_model: ${ref}`);
-  return row;
-}
-var urlOf = (ref) => {
-  const { source } = hfRow(ref);
-  return hfResolveUrl(source.repo, source.file);
-};
-function createHfModelStore(options = {}) {
-  const store = options.store ?? createCacheStorageModelStore(options.caches ? { caches: options.caches } : {});
-  return {
-    async status(ref) {
-      try {
-        return await store.has(urlOf(ref)) ? "ready" : "absent";
-      } catch (e) {
-        options.onFailure?.("cache_lookup", e);
-        return "absent";
-      }
-    },
-    async download(ref, onProgress, signal) {
-      await downloadModel(
-        store,
-        urlOf(ref),
-        { url: urlOf(ref), bytes: hfRow(ref).bytes },
-        {
-          ...options.fetch ? { fetch: options.fetch } : {},
-          ...onProgress ? { onProgress } : {},
-          ...signal ? { signal } : {},
-          ...options.onFailure ? { onFailure: options.onFailure } : {}
-        }
-      );
-    },
-    async remove(ref) {
-      await store.delete(urlOf(ref));
-    },
-    async open(ref) {
-      const opened = await store.open(urlOf(ref));
-      if (!opened) throw new Error(`model_not_downloaded: ${ref}`);
-      return { stream: opened.stream, bytes: opened.bytes || hfRow(ref).bytes };
-    }
-  };
-}
-
-// ../packages/local-inference/src/bfiLimits.generated.ts
-var BFI_CPU_LIMITS = {
-  cpuKvBudgetBytes: 536870912,
-  cpuWorkingSetBytes: 268435456,
-  wasm32MemoryBytes: 4294967296,
-  deviceMemoryShareDivisor: 2,
-  assumedDeviceMemoryBytes: 2147483648,
-  assumedDesktopMemoryBytes: 8589934592
-};
 
 // ../packages/local-inference/src/fit.ts
 var VRAM_PER_MAX_BUFFER = 8;
@@ -873,15 +720,15 @@ function createAdaptiveController(executor, initialConfig = {}) {
   let runs = 0;
   let totalOverheadMs = 0;
   let totalBenefitMs = 0;
-  const decide = (model, request2) => {
+  const decide = (model, request) => {
     const workload = {
       paramsB: model.paramsB,
       quantization: model.quantization,
-      promptTokens: Math.max(1, (0, import_tokens.estimateTokens)(request2.prompt)),
-      decodeTokens: request2.maxTokens ?? 128,
+      promptTokens: Math.max(1, (0, import_tokens.estimateTokens)(request.prompt)),
+      decodeTokens: request.maxTokens ?? 128,
       residentBytes: estimateWeightBytes(model.paramsB, model.quantization, 1.2)
     };
-    const facts = request2.hardware ? { ...hardware, ...request2.hardware } : hardware;
+    const facts = request.hardware ? { ...hardware, ...request.hardware } : hardware;
     const planStart = now();
     const plan = planExecution({ workload, hardware: facts, graph: defaultGraph(workload), config });
     const overheadMs = now() - planStart;
@@ -910,13 +757,13 @@ function createAdaptiveController(executor, initialConfig = {}) {
   return {
     decide,
     complete,
-    async execute(model, request2) {
+    async execute(model, request) {
       if (!executor) throw new Error("AdaptiveController.execute needs an executor");
-      const decided = decide(model, request2);
+      const decided = decide(model, request);
       const execStart = now();
       const stream = executor.generate(
         { id: model.id, paramsB: model.paramsB, quantization: model.quantization },
-        { prompt: request2.prompt, maxTokens: request2.maxTokens ?? 128, signal: request2.signal }
+        { prompt: request.prompt, maxTokens: request.maxTokens ?? 128, signal: request.signal }
       );
       let tokens = 0;
       for await (const event of stream) {
@@ -1464,9 +1311,9 @@ function createBfiBackendAdvisor(options = {}) {
         ...maxTokens !== void 0 ? { maxTokens } : {},
         hardware: { webgpu: true, ...ramBytes ? { ramBytes } : {} }
       });
-      const { plan, workload } = decided.decision;
-      const reasoning = [...plan.reasoning];
-      let backend = plan.backend;
+      const { plan: planned, workload } = decided.decision;
+      const reasoning = [...planned.reasoning];
+      let backend = planned.backend;
       if (backend !== fit.backend) {
         const needed = workload.promptTokens + workload.decodeTokens;
         const window = await contextFor(backend);
@@ -1475,9 +1322,7 @@ function createBfiBackendAdvisor(options = {}) {
           backend = fit.backend;
         }
       }
-      plan.backend = backend;
-      plan.strategy = backend === "cpu" ? "cpu-only" : "gpu-only";
-      plan.reasoning = reasoning;
+      const ran = { ...decided, decision: { ...decided.decision, plan: { ...planned, backend, strategy: backend === "cpu" ? "cpu-only" : "gpu-only", reasoning } } };
       reportPageEngineDecision("bfi", "backend", [`${row.model} on ${backend}`, ...reasoning]);
       async function* observe(chunks) {
         const start = now();
@@ -1487,7 +1332,7 @@ function createBfiBackendAdvisor(options = {}) {
           yield chunk;
         }
         try {
-          tuning.record(controller.complete(decided, { measuredCostMs: now() - start, tokens }));
+          tuning.record(controller.complete(ran, { measuredCostMs: now() - start, tokens }));
         } catch (e) {
           reportPageEngineFailure("bfi", "tuning", e);
         }
@@ -1498,15 +1343,18 @@ function createBfiBackendAdvisor(options = {}) {
 }
 
 // src/pageEngines/bfiChunks.ts
+var REUSED_PREFIX_USAGE_KEY = "reused_prefix_tokens";
 function closingChunk(finalJson) {
   try {
     const final = JSON.parse(finalJson);
     const finish = final.choices?.[0]?.finish_reason ?? null;
-    if (!finish && !final.usage) return null;
+    const reused = typeof final.reusedPrefixTokens === "number" ? { [REUSED_PREFIX_USAGE_KEY]: final.reusedPrefixTokens } : {};
+    const usage = final.usage || Object.keys(reused).length > 0 ? { ...final.usage, ...reused } : void 0;
+    if (!finish && !usage) return null;
     return {
       ...final.model ? { model: final.model } : {},
       choices: [{ index: 0, delta: {}, finish_reason: finish }],
-      ...final.usage ? { usage: final.usage } : {}
+      ...usage ? { usage } : {}
     };
   } catch {
     return null;
@@ -1517,7 +1365,7 @@ async function* bfiChunks(engine, requestJson, signal, mapError, crashes) {
   const onAbort = () => controller.abort(signal?.reason);
   signal?.addEventListener("abort", onAbort, { once: true });
   const stream = createPushStream();
-  const onCrash = (error) => stream.fail(error);
+  const onCrash = (error) => stream.fail(signal?.aborted ? abortReason(signal) : mapError(error));
   crashes.add(onCrash);
   engine.chat(
     requestJson,
@@ -1542,6 +1390,145 @@ async function* bfiChunks(engine, requestJson, signal, mapError, crashes) {
   } finally {
     crashes.delete(onCrash);
     signal?.removeEventListener("abort", onAbort);
+  }
+}
+
+// src/execution/kvcache/compatibility.ts
+var SEP = "";
+function encodeCompatibilityKey(parts) {
+  const key = [
+    parts.modelId,
+    parts.weightsHash,
+    parts.tokenizerId,
+    parts.positionalConfig,
+    parts.attentionConfig
+  ].join(SEP);
+  return { ...parts, key };
+}
+
+// src/execution/kvcache/paged.ts
+function kvBytesPerToken(layers, kvDim, elementBytes = 1) {
+  return layers * kvDim * 2 * elementBytes;
+}
+
+// src/execution/kvcache/quant.ts
+function planQuantization(input) {
+  const native = input.native;
+  const target = input.preconvertTo ?? "q4";
+  const justified = input.preconvert && bytesPerParam(target) < bytesPerParam(native) && backendSupports(input.backend, target);
+  if (!justified) {
+    return {
+      native,
+      runtime: native,
+      converted: false,
+      conversionCost: 0,
+      bytesPerParam: bytesPerParam(native)
+    };
+  }
+  return {
+    native,
+    runtime: target,
+    converted: true,
+    conversionCost: bytesPerParam(native) - bytesPerParam(target),
+    bytesPerParam: bytesPerParam(target)
+  };
+}
+function backendSupports(backend, q) {
+  if (backend === "webllm") return q === "fp16" || q === "q4";
+  if (backend === "wllama") return q !== "fp16";
+  return true;
+}
+
+// src/pageEngines/bfiKvPlan.ts
+var BFI_PREFIX_BUDGET_OPTION = "prefixCacheBudgetBytes";
+var BFI_KV_DTYPE_OPTION = "kvDtype";
+var BFI_PREFIX_CACHE_TOKENS = 16384;
+function kvElementBytes(backend, support) {
+  if (backend !== "webgpu" || !support.f16) return 4;
+  return planQuantization({ native: "fp16", backend: "bfi", preconvert: false }).bytesPerParam;
+}
+var kvDtypeOf = (backend, support) => bytesPerParam("fp16") === kvElementBytes(backend, support) ? "f16" : "f32";
+function kvCompatibilityOf(row, backend, support) {
+  const kv = row.kv;
+  return encodeCompatibilityKey({
+    modelId: row.model,
+    weightsHash: `${row.ref}:${row.bytes}`,
+    tokenizerId: row.family,
+    positionalConfig: `ctx=${row.contextTokens}`,
+    attentionConfig: `${kv ? `layers=${kv.layers}:kvHeads=${kv.kvHeads}:headDim=${kv.headDim}` : "shape=unknown"}:${backend}:kv=${kvDtypeOf(backend, support)}`
+  });
+}
+function planBfiLoad(row, backend, support) {
+  if (!row.kv) return {};
+  const perToken = kvBytesPerToken(row.kv.layers, row.kv.kvHeads * row.kv.headDim, kvElementBytes(backend, support));
+  const tokens = Math.min(row.contextTokens, BFI_PREFIX_CACHE_TOKENS);
+  return perToken > 0 && tokens > 0 ? { [BFI_PREFIX_BUDGET_OPTION]: Math.round(perToken * tokens), [BFI_KV_DTYPE_OPTION]: kvDtypeOf(backend, support) } : {};
+}
+
+// src/pageEngines/bfiContext.ts
+var BFI_CONTEXT_FLOOR = 2048;
+function predictedContext(engine, row, support, backend) {
+  const cpuBudget = support.backends?.cpu?.kvBudgetBytes;
+  const planned = !row.kv ? 0 : backend === "cpu" ? engine.contextFor({
+    ...row.kv,
+    trainedContext: row.contextTokens,
+    backend: "cpu",
+    ...cpuBudget ? { kvBudgetBytes: cpuBudget } : {}
+  }) : engine.contextFor({
+    ...row.kv,
+    trainedContext: row.contextTokens,
+    f16: support.f16,
+    maxStorageBufferBindingSizeBytes: support.maxStorageBufferBindingSizeBytes ?? support.maxBufferBytes
+  });
+  return planned > 0 ? planned : Math.min(BFI_CONTEXT_FLOOR, row.contextTokens);
+}
+
+// src/pageEngines/bfiErrors.ts
+var BFI_STATUS = {
+  webgpu_unavailable: 503,
+  cpu_memory_exceeded: 503,
+  context_exceeded: 413,
+  invalid_request: 400
+};
+function bfiError(e) {
+  if (e instanceof PageEngineError) return e;
+  const message2 = errorMessage(e);
+  const code = /^([a-z_]+):/.exec(message2)?.[1];
+  return code && BFI_STATUS[code] ? new PageEngineError(BFI_STATUS[code], code, message2) : e;
+}
+var crashError = (e) => new PageEngineError(503, "bfi_engine_crashed", `bfi_engine_crashed: ${errorMessage(e)}`);
+
+// src/pageEngines/bfiStreams.ts
+function cancellable(source) {
+  const reader = source.getReader();
+  let finished = false;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      const next = await reader.read();
+      if (next.done) {
+        finished = true;
+        controller.close();
+      } else controller.enqueue(next.value);
+    },
+    cancel(reason) {
+      finished = true;
+      return reader.cancel(reason);
+    }
+  });
+  return {
+    stream,
+    cancel() {
+      if (finished) return;
+      finished = true;
+      void reader.cancel().catch((e) => reportPageEngineFailure("bfi", "cancel", e));
+    }
+  };
+}
+async function* releasing(chunks, release) {
+  try {
+    yield* chunks;
+  } finally {
+    release();
   }
 }
 
@@ -1628,8 +1615,8 @@ var message = (e) => e instanceof Error ? e.message : String(e);
 function servePageEngines(engines, io) {
   const running = /* @__PURE__ */ new Map();
   const engineFor = (runtime) => engines().find((engine) => engine.runtime === runtime);
-  async function chat(request2) {
-    const { id, runtime } = request2;
+  async function chat(request) {
+    const { id, runtime } = request;
     const engine = engineFor(runtime);
     if (!engine) {
       io.reply("pageEngine.error", { id, status: 503, code: `${runtime}_unavailable`, message: `${runtime} is not available here` });
@@ -1639,7 +1626,7 @@ function servePageEngines(engines, io) {
     running.set(id, controller);
     const heartbeat = setInterval(() => io.reply("pageEngine.alive", { id }), PAGE_ENGINE_HEARTBEAT_MS);
     try {
-      const chunks = await engine.chatCompletions(request2.body, controller.signal);
+      const chunks = await engine.chatCompletions(request.body, controller.signal);
       for await (const chunk of chunks) {
         if (controller.signal.aborted) break;
         io.reply("pageEngine.chunk", { id, chunk });
@@ -1655,22 +1642,22 @@ function servePageEngines(engines, io) {
       running.delete(id);
     }
   }
-  return io.listen((request2) => {
-    switch (request2.type) {
+  return io.listen((request) => {
+    switch (request.type) {
       case "pageEngine.probe": {
-        const engine = engineFor(request2.runtime);
-        const asked = engine ? engine.probe(request2.fresh ? { fresh: true } : void 0) : Promise.resolve(null);
+        const engine = engineFor(request.runtime);
+        const asked = engine ? engine.probe(request.fresh ? { fresh: true } : void 0) : Promise.resolve(null);
         void asked.catch((e) => {
-          reportPageEngineFailure(request2.runtime, "probe", e);
+          reportPageEngineFailure(request.runtime, "probe", e);
           return null;
-        }).then((probe) => io.reply("pageEngine.probed", { id: request2.id, probe }));
+        }).then((probe) => io.reply("pageEngine.probed", { id: request.id, probe }));
         return;
       }
       case "pageEngine.chat":
-        void chat(request2);
+        void chat(request);
         return;
       case "pageEngine.abort":
-        running.get(request2.id)?.abort();
+        running.get(request.id)?.abort();
         return;
     }
   });
@@ -1716,67 +1703,6 @@ function isWasmTrap(e) {
 }
 
 // src/pageEngines/bfiEngine.ts
-var BFI_STATUS = {
-  webgpu_unavailable: 503,
-  cpu_memory_exceeded: 503,
-  context_exceeded: 413,
-  invalid_request: 400
-};
-function bfiError(e) {
-  if (e instanceof PageEngineError) return e;
-  const message2 = errorMessage(e);
-  const code = /^([a-z_]+):/.exec(message2)?.[1];
-  return code && BFI_STATUS[code] ? new PageEngineError(BFI_STATUS[code], code, message2) : e;
-}
-var crashError = (e) => new PageEngineError(503, "bfi_engine_crashed", `bfi_engine_crashed: ${errorMessage(e)}`);
-var BFI_CONTEXT_FLOOR = 2048;
-function predictedContext(engine, row, support, backend) {
-  const cpuBudget = support.backends?.cpu?.kvBudgetBytes;
-  const planned = !row.kv ? 0 : backend === "cpu" ? engine.contextFor({
-    ...row.kv,
-    trainedContext: row.contextTokens,
-    backend: "cpu",
-    ...cpuBudget ? { kvBudgetBytes: cpuBudget } : {}
-  }) : engine.contextFor({
-    ...row.kv,
-    trainedContext: row.contextTokens,
-    f16: support.f16,
-    maxStorageBufferBindingSizeBytes: support.maxStorageBufferBindingSizeBytes ?? support.maxBufferBytes
-  });
-  return planned > 0 ? planned : Math.min(BFI_CONTEXT_FLOOR, row.contextTokens);
-}
-function cancellable(source) {
-  const reader = source.getReader();
-  let finished = false;
-  const stream = new ReadableStream({
-    async pull(controller) {
-      const next = await reader.read();
-      if (next.done) {
-        finished = true;
-        controller.close();
-      } else controller.enqueue(next.value);
-    },
-    cancel(reason) {
-      finished = true;
-      return reader.cancel(reason);
-    }
-  });
-  return {
-    stream,
-    cancel() {
-      if (finished) return;
-      finished = true;
-      void reader.cancel().catch((e) => reportPageEngineFailure("bfi", "cancel", e));
-    }
-  };
-}
-async function* releasing(chunks, release) {
-  try {
-    yield* chunks;
-  } finally {
-    release();
-  }
-}
 function createBfiEngine(options) {
   const backends = options.backends ?? ["webgpu", "cpu"];
   const advisor = options.advisor ?? createBfiBackendAdvisor();
@@ -1856,9 +1782,10 @@ function createBfiEngine(options) {
     }
   };
   const servable = async () => restrictBackends(await support(), backends);
-  const residentEngine = async (row, backend) => {
+  const residentEngine = async (row, backend, device) => {
     const current = engines.get(backend);
-    if (current && resident?.ref === row.ref && resident.backend === backend) return current;
+    const compat = kvCompatibilityOf(row, backend, device).key;
+    if (current && resident?.ref === row.ref && resident.backend === backend && resident.compat === compat) return current;
     if (resident) {
       const previous = engines.get(resident.backend);
       resident = void 0;
@@ -1877,11 +1804,12 @@ function createBfiEngine(options) {
     const source = cancellable(stream);
     let info;
     try {
-      info = await engine.load(source.stream, bytes);
+      const loadOptions = planBfiLoad(row, backend, device);
+      info = await engine.load(source.stream, bytes, void 0, Object.keys(loadOptions).length > 0 ? loadOptions : void 0);
     } finally {
       source.cancel();
     }
-    resident = { ref: row.ref, backend };
+    resident = { ref: row.ref, backend, compat };
     if (info.contextTokens > 0 && served.get(row.ref) !== info.contextTokens) {
       served.set(row.ref, info.contextTokens);
       prober.invalidate();
@@ -1919,7 +1847,7 @@ function createBfiEngine(options) {
     const release = await queue.acquire(signal);
     let live;
     try {
-      live = await residentEngine(row, fit.backend);
+      live = await residentEngine(row, fit.backend, device);
     } catch (e) {
       release();
       if (trapped(e)) throw crashError(e);
@@ -1935,6 +1863,162 @@ function createBfiEngine(options) {
     return releasing(observe(bfiChunks(live, JSON.stringify({ ...body, stream: true }), signal, mapError, crashes)), release);
   }
   return { runtime: "bfi", baseUrl: BFI_ENGINE_BASE_URL, ...prober, support, chatCompletions };
+}
+
+// ../packages/local-inference/src/modelStore/idbModelStore.ts
+var import_idb = require("@seanhogg/builderforce-memory/idb");
+
+// ../packages/local-inference/src/modelStore/cacheStorageModelStore.ts
+var LOCAL_MODEL_CACHE = "builderforce-local-models";
+var BYTES_HEADER = "x-builderforce-model-bytes";
+var STORED_AT_HEADER = "x-builderforce-model-stored-at";
+var QUANTIZATION_HEADER = "x-builderforce-model-quantization";
+var PARAMS_HEADER = "x-builderforce-model-params-b";
+function headersFor(meta) {
+  return {
+    "content-type": "application/octet-stream",
+    [STORED_AT_HEADER]: String(Date.now()),
+    ...meta.size !== void 0 ? { [BYTES_HEADER]: String(meta.size) } : {},
+    ...meta.quantization ? { [QUANTIZATION_HEADER]: meta.quantization } : {},
+    ...meta.paramsB !== void 0 ? { [PARAMS_HEADER]: String(meta.paramsB) } : {}
+  };
+}
+function createCacheStorageModelStore(options = {}) {
+  const bucket2 = options.bucket ?? LOCAL_MODEL_CACHE;
+  const storage = () => {
+    const caches = options.caches ?? globalThis.caches;
+    if (!caches) throw new Error("cache_storage_unavailable");
+    return caches;
+  };
+  const entry = async (key) => {
+    const caches = storage();
+    if (!await caches.has(bucket2)) return void 0;
+    return (await caches.open(bucket2)).match(key);
+  };
+  const sizeOf = (res) => Number(res.headers.get(BYTES_HEADER)) || void 0;
+  return {
+    async get(key) {
+      const res = await entry(key);
+      if (!res) return void 0;
+      const bytes = await res.arrayBuffer();
+      const quantization = res.headers.get(QUANTIZATION_HEADER);
+      const paramsB = res.headers.get(PARAMS_HEADER);
+      const stored = {
+        id: key,
+        bytes,
+        size: sizeOf(res) ?? bytes.byteLength,
+        storedAt: Number(res.headers.get(STORED_AT_HEADER)) || 0,
+        ...quantization ? { quantization } : {},
+        ...paramsB !== null ? { paramsB: Number(paramsB) } : {}
+      };
+      return stored;
+    },
+    async put(key, input) {
+      const cache = await storage().open(bucket2);
+      await cache.put(key, new Response(input.bytes.slice(0), { headers: headersFor(input) }));
+    },
+    async putStream(key, body, meta = {}) {
+      const cache = await storage().open(bucket2);
+      await cache.put(key, new Response(body, { headers: headersFor(meta) }));
+    },
+    async open(key) {
+      const res = await entry(key);
+      if (!res?.body) return void 0;
+      return { stream: res.body, bytes: sizeOf(res) ?? 0 };
+    },
+    async has(key) {
+      return await entry(key) !== void 0;
+    },
+    async size(key) {
+      const res = await entry(key);
+      return res ? sizeOf(res) : void 0;
+    },
+    async delete(key) {
+      const caches = storage();
+      if (!await caches.has(bucket2)) return;
+      await (await caches.open(bucket2)).delete(key);
+    },
+    async keys() {
+      const caches = storage();
+      if (!await caches.has(bucket2)) return [];
+      return (await (await caches.open(bucket2)).keys()).map((request) => request.url);
+    }
+  };
+}
+
+// ../packages/local-inference/src/modelStore/download.ts
+async function requestPersistentStorage(onFailure) {
+  await globalThis.navigator?.storage?.persist?.().catch((e) => onFailure?.("persist", e));
+}
+async function downloadModel(store, key, source, options = {}) {
+  const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
+  await requestPersistentStorage(options.onFailure);
+  const res = await fetchImpl(source.url, { credentials: "omit", ...options.signal ? { signal: options.signal } : {} });
+  if (!res.ok || !res.body) throw new Error(`download_failed: HTTP ${res.status}`);
+  const total = Number(res.headers.get("content-length")) || source.bytes;
+  let loaded2 = 0;
+  const counted = res.body.pipeThrough(
+    new TransformStream({
+      transform(chunk, controller) {
+        loaded2 += chunk.byteLength;
+        options.onProgress?.(Math.min(1, loaded2 / total));
+        controller.enqueue(chunk);
+      }
+    })
+  );
+  await store.putStream(key, counted, { size: total });
+  if (loaded2 !== total) {
+    await store.delete(key);
+    throw new Error(`download_incomplete: ${loaded2} of ${total} bytes`);
+  }
+}
+
+// ../packages/local-inference/src/modelStore/hfModelStore.ts
+function hfResolveUrl(repo, file) {
+  return `https://huggingface.co/${repo}/resolve/main/${file}`;
+}
+function hfRow(ref) {
+  const row = localCatalogModel(ref);
+  if (!row || row.source.kind !== "hf-file") throw new Error(`unknown_model: ${ref}`);
+  return row;
+}
+var urlOf = (ref) => {
+  const { source } = hfRow(ref);
+  return hfResolveUrl(source.repo, source.file);
+};
+function createHfModelStore(options = {}) {
+  const store = options.store ?? createCacheStorageModelStore(options.caches ? { caches: options.caches } : {});
+  return {
+    async status(ref) {
+      try {
+        return await store.has(urlOf(ref)) ? "ready" : "absent";
+      } catch (e) {
+        options.onFailure?.("cache_lookup", e);
+        return "absent";
+      }
+    },
+    async download(ref, onProgress, signal) {
+      await downloadModel(
+        store,
+        urlOf(ref),
+        { url: urlOf(ref), bytes: hfRow(ref).bytes },
+        {
+          ...options.fetch ? { fetch: options.fetch } : {},
+          ...onProgress ? { onProgress } : {},
+          ...signal ? { signal } : {},
+          ...options.onFailure ? { onFailure: options.onFailure } : {}
+        }
+      );
+    },
+    async remove(ref) {
+      await store.delete(urlOf(ref));
+    },
+    async open(ref) {
+      const opened = await store.open(urlOf(ref));
+      if (!opened) throw new Error(`model_not_downloaded: ${ref}`);
+      return { stream: opened.stream, bytes: opened.bytes || hfRow(ref).bytes };
+    }
+  };
 }
 
 // src/pageEngines/hfModelStore.ts

@@ -37,7 +37,7 @@ import {
   validateFrame,
   verifySpeaker,
   videoExtensionForMime
-} from "./chunk-HFAPPSAO.mjs";
+} from "./chunk-JV6DRFEB.mjs";
 import {
   hasWebGpu,
   probeDevice

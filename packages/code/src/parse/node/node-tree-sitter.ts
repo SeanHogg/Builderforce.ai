@@ -2,198 +2,28 @@
  * The tree-sitter symbol extractor — real parse trees (web-tree-sitter, WASM) for the
  * languages whose grammars load: TS/TSX/JS, Python, PHP, C#, Go, Rust, Java, Ruby, Kotlin, Swift. Everything
  * else, and any language whose runtime, grammar or query fails to load, is read by the
- * line-regex extractor (`symbols.ts`) — so the index never loses a file to a missing wasm.
+ * line-regex extractor (`../symbols.ts`) — so the index never loses a file to a missing wasm.
  *
  * Why: the regex extractor is line-anchored by design (it must run in the Worker with no
  * dependencies), so a method whose parameter list wraps, a decorated class, or an export
  * spread over lines is invisible to it. A parse tree has none of those blind spots.
  *
- * Node-only (it loads wasm from disk), so it rides the `./node-symbols` export condition.
- * The wasm files are found in `wasmDir` (the VS Code bundle copies them to `out/tree-sitter`)
- * or, without one, resolved from this package's `web-tree-sitter` / `tree-sitter-wasms`.
+ * Node-only (it loads wasm from disk). The grammar table is `grammars.ts`, the wasm loading is
+ * `wasmLoader.ts`; the wasm files are found in `wasmDir` (the VS Code bundle copies them to
+ * `out/tree-sitter`) or, without one, resolved from this package's `web-tree-sitter` / `tree-sitter-wasms`.
  */
 
-import { createRequire } from "node:module";
-import * as path from "node:path";
 import { retryingLoad } from "./retryingLoad.js";
-import { toPosixPath } from "../../walk/glob.js";
-import { extractSymbols, MAX_SYMBOLS_PER_FILE, type CodeSymbol, type DefinitionSpan, type SymbolKind } from "../symbols.js";
+import { CAPTURE_KINDS, grammarOf, isExported, KIND_PRIORITY, treeSitterLanguageOf, type Grammar } from "./grammars.js";
+import { loadGrammar, wasmLocator, type TreeSitterNode, type TsParser, type TsQuery, type TsTree } from "./wasmLoader.js";
+import { extractSymbols } from "../symbols.js";
+import { MAX_SYMBOLS_PER_FILE, type CodeSymbol, type DefinitionSpan, type SymbolKind } from "../symbolTypes.js";
 
 export interface TreeSitterExtractorOptions {
   /** Directory holding `tree-sitter.wasm` and the `tree-sitter-<lang>.wasm` grammars. */
   wasmDir?: string;
   /** Larger files are read by the regex extractor — a parse is not worth a generated bundle. */
   maxParseBytes?: number;
-}
-
-/** The structural slice of web-tree-sitter this module uses (0.22 API). Indices are UTF-16 (JS string) offsets. */
-export interface TreeSitterNode {
-  readonly type: string;
-  readonly text: string;
-  readonly startIndex: number;
-  readonly endIndex: number;
-  readonly startPosition: { row: number };
-  readonly endPosition: { row: number; column: number };
-  readonly parent: TreeSitterNode | null;
-  readonly hasError: boolean;
-  readonly children: TreeSitterNode[];
-  readonly namedChildren: TreeSitterNode[];
-  childForFieldName(field: string): TreeSitterNode | null;
-}
-type TsNode = TreeSitterNode;
-interface TsQuery { captures(node: TsNode): Array<{ name: string; node: TsNode }> }
-interface TsLanguage { query(source: string): TsQuery }
-interface TsTree { rootNode: TsNode; delete(): void }
-interface TsParser { setLanguage(lang: TsLanguage): void; parse(source: string): TsTree; delete(): void }
-interface TsParserCtor {
-  new (): TsParser;
-  init(opts?: { locateFile?: (name: string, dir: string) => string }): Promise<void>;
-  Language: { load(input: string): Promise<TsLanguage> };
-}
-
-type Family = "js" | "python" | "go" | "rust" | "oo";
-
-interface Grammar { wasm: string; family: Family; query: string }
-
-const JS_COMMON = `
-(program (function_declaration name: (identifier) @function))
-(program (export_statement (function_declaration name: (identifier) @function)))
-(program (generator_function_declaration name: (identifier) @function))
-(program (export_statement (generator_function_declaration name: (identifier) @function)))
-(program (class_declaration name: (_) @class))
-(program (export_statement (class_declaration name: (_) @class)))
-(program (lexical_declaration (variable_declarator name: (identifier) @const)))
-(program (export_statement (lexical_declaration (variable_declarator name: (identifier) @const))))
-(program (variable_declaration (variable_declarator name: (identifier) @const)))
-(class_body (method_definition name: (_) @method))
-`;
-const TS_EXTRA = `
-(program (abstract_class_declaration name: (_) @class))
-(program (export_statement (abstract_class_declaration name: (_) @class)))
-(program (interface_declaration name: (_) @interface))
-(program (export_statement (interface_declaration name: (_) @interface)))
-(program (type_alias_declaration name: (_) @type))
-(program (export_statement (type_alias_declaration name: (_) @type)))
-(program (enum_declaration name: (_) @enum))
-(program (export_statement (enum_declaration name: (_) @enum)))
-`;
-const PYTHON = `
-(module (function_definition name: (identifier) @function))
-(module (decorated_definition definition: (function_definition name: (identifier) @function)))
-(module (class_definition name: (identifier) @class))
-(module (decorated_definition definition: (class_definition name: (identifier) @class)))
-(class_definition body: (block (function_definition name: (identifier) @method)))
-(class_definition body: (block (decorated_definition definition: (function_definition name: (identifier) @method))))
-`;
-const GO = `
-(function_declaration name: (identifier) @function)
-(method_declaration name: (field_identifier) @method)
-(type_spec name: (type_identifier) @struct type: (struct_type))
-(type_spec name: (type_identifier) @interface type: (interface_type))
-(type_spec name: (type_identifier) @type)
-`;
-const RUST = `
-(function_item name: (identifier) @function)
-(impl_item body: (declaration_list (function_item name: (identifier) @method)))
-(trait_item body: (declaration_list (function_item name: (identifier) @method)))
-(struct_item name: (type_identifier) @struct)
-(enum_item name: (type_identifier) @enum)
-(trait_item name: (type_identifier) @trait)
-(mod_item name: (identifier) @module)
-(type_item name: (type_identifier) @type)
-`;
-const JAVA = `
-(class_declaration name: (identifier) @class)
-(interface_declaration name: (identifier) @interface)
-(enum_declaration name: (identifier) @enum)
-(method_declaration name: (identifier) @method)
-`;
-const CSHARP = `
-(class_declaration name: (identifier) @class)
-(interface_declaration name: (identifier) @interface)
-(enum_declaration name: (identifier) @enum)
-(struct_declaration name: (identifier) @struct)
-(method_declaration name: (identifier) @method)
-`;
-const PHP = `
-(function_definition name: (name) @function)
-(class_declaration name: (name) @class)
-(interface_declaration name: (name) @interface)
-(trait_declaration name: (name) @trait)
-(method_declaration name: (name) @method)
-`;
-const RUBY = `
-(program (method name: (_) @function))
-(program (class name: (_) @class))
-(program (module name: (_) @module))
-(module body: (body_statement (class name: (_) @class)))
-(module body: (body_statement (module name: (_) @module)))
-(module body: (body_statement [(method name: (_) @method) (singleton_method name: (_) @method)]))
-(class body: (body_statement [(method name: (_) @method) (singleton_method name: (_) @method)]))
-`;
-// The Kotlin grammar has no field names: a definition's name is its first direct identifier child.
-const KOTLIN = `
-(source_file (function_declaration (simple_identifier) @function))
-(source_file (class_declaration (type_identifier) @class))
-(source_file (object_declaration (type_identifier) @class))
-(source_file (type_alias . (type_identifier) @type))
-(class_body (function_declaration (simple_identifier) @method))
-(class_body (class_declaration (type_identifier) @class))
-`;
-const SWIFT = `
-(source_file (function_declaration name: (_) @function))
-(source_file (class_declaration name: (type_identifier) @class))
-(source_file (protocol_declaration name: (type_identifier) @interface))
-(source_file (typealias_declaration . (type_identifier) @type))
-(class_body (function_declaration name: (_) @method))
-(enum_class_body (function_declaration name: (_) @method))
-(protocol_body (protocol_function_declaration name: (_) @method))
-`;
-
-const TYPESCRIPT: Grammar = { wasm: "tree-sitter-typescript.wasm", family: "js", query: JS_COMMON + TS_EXTRA };
-const GRAMMAR_BY_EXT: Record<string, Grammar> = {
-  ts: TYPESCRIPT, mts: TYPESCRIPT, cts: TYPESCRIPT,
-  tsx: { wasm: "tree-sitter-tsx.wasm", family: "js", query: JS_COMMON + TS_EXTRA },
-  js: { wasm: "tree-sitter-javascript.wasm", family: "js", query: JS_COMMON },
-  jsx: { wasm: "tree-sitter-javascript.wasm", family: "js", query: JS_COMMON },
-  mjs: { wasm: "tree-sitter-javascript.wasm", family: "js", query: JS_COMMON },
-  cjs: { wasm: "tree-sitter-javascript.wasm", family: "js", query: JS_COMMON },
-  py: { wasm: "tree-sitter-python.wasm", family: "python", query: PYTHON },
-  go: { wasm: "tree-sitter-go.wasm", family: "go", query: GO },
-  rs: { wasm: "tree-sitter-rust.wasm", family: "rust", query: RUST },
-  java: { wasm: "tree-sitter-java.wasm", family: "oo", query: JAVA },
-  cs: { wasm: "tree-sitter-c_sharp.wasm", family: "oo", query: CSHARP },
-  php: { wasm: "tree-sitter-php.wasm", family: "oo", query: PHP },
-  rb: { wasm: "tree-sitter-ruby.wasm", family: "oo", query: RUBY },
-  kt: { wasm: "tree-sitter-kotlin.wasm", family: "oo", query: KOTLIN },
-  kts: { wasm: "tree-sitter-kotlin.wasm", family: "oo", query: KOTLIN },
-  swift: { wasm: "tree-sitter-swift.wasm", family: "oo", query: SWIFT },
-};
-
-/** Every grammar wasm this extractor can use — the list a bundler copies. */
-export const TREE_SITTER_GRAMMAR_WASMS: readonly string[] = [...new Set(Object.values(GRAMMAR_BY_EXT).map((g) => g.wasm))];
-/** The web-tree-sitter runtime's own wasm. */
-export const TREE_SITTER_RUNTIME_WASM = "tree-sitter.wasm";
-
-const KINDS = new Set<SymbolKind>(["function", "method", "class", "interface", "type", "enum", "const", "struct", "trait", "module"]);
-/** When one node is captured by two patterns, the more specific kind wins. */
-const KIND_PRIORITY: Partial<Record<SymbolKind, number>> = { type: 0, function: 1 };
-
-function extOf(rel: string): string {
-  const base = toPosixPath(rel).split("/").pop() ?? "";
-  const dot = base.lastIndexOf(".");
-  return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-}
-
-/** Visibility from the definition's own line, by the family's convention. */
-function isExported(family: Family, name: string, line: string): boolean {
-  switch (family) {
-    case "js": return /^\s*export\b/.test(line);
-    case "python": return !name.startsWith("_");
-    case "go": return /^[A-Z]/.test(name);
-    case "rust": return /\bpub\b/.test(line);
-    case "oo": return !/\bprivate\b/.test(line);
-  }
 }
 
 /**
@@ -208,56 +38,13 @@ function queryBlindSpot(symbol: CodeSymbol, lineText: string): boolean {
   return /^\s+export\b/.test(lineText) || /^\s*export\s+(?:declare\s+)?var\b/.test(lineText);
 }
 
-/** The wasm locations: an explicit directory, else this package's installed deps. */
-function wasmLocator(wasmDir?: string): { runtime: string; grammar: (file: string) => string } | null {
-  if (wasmDir) return { runtime: path.join(wasmDir, TREE_SITTER_RUNTIME_WASM), grammar: (f) => path.join(wasmDir, f) };
-  try {
-    const req = createRequire(import.meta.url);
-    const runtimeDir = path.dirname(req.resolve("web-tree-sitter"));
-    const grammarsDir = path.join(path.dirname(req.resolve("tree-sitter-wasms/package.json")), "out");
-    return { runtime: path.join(runtimeDir, TREE_SITTER_RUNTIME_WASM), grammar: (f) => path.join(grammarsDir, f) };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The web-tree-sitter runtime, initialised once per runtime wasm; null when it cannot load. Only a success is kept: a failure
- * is retried after `LOAD_RETRY_MS` (`retryingLoad.ts`), so one transient load error never disables tree-sitter (and the
- * export remover built on it) for the session.
- */
-const runtimes = retryingLoad<TsParserCtor>();
-function loadRuntime(runtimeWasm: string): Promise<TsParserCtor | null> {
-  return runtimes(runtimeWasm, async () => {
-    const mod = (await import("web-tree-sitter")) as unknown as { default?: TsParserCtor } & TsParserCtor;
-    const Parser = (mod.default ?? mod) as TsParserCtor;
-    await Parser.init({ locateFile: () => runtimeWasm });
-    return Parser;
-  });
-}
-
-/** A grammar, loaded once per wasm path; null when it cannot load (retried like the runtime). */
-const grammars = retryingLoad<{ Parser: TsParserCtor; lang: TsLanguage }>();
-function loadGrammar(locator: NonNullable<ReturnType<typeof wasmLocator>>, wasm: string): Promise<{ Parser: TsParserCtor; lang: TsLanguage } | null> {
-  const file = locator.grammar(wasm);
-  return grammars(file, async () => {
-    const Parser = await loadRuntime(locator.runtime);
-    return Parser ? { Parser, lang: await Parser.Language.load(file) } : null;
-  });
-}
-
 /**
  * Parses one JS/TS file with its grammar and hands the `program` node to `read`; the tree and
  * parser are freed afterwards. Undefined when the file is not JS/TS or the grammar cannot load.
  */
 export async function parseJsTs<T>(relPath: string, content: string, read: (root: TreeSitterNode) => T, opts: Pick<TreeSitterExtractorOptions, "wasmDir"> = {}): Promise<T | undefined> {
-  if (GRAMMAR_BY_EXT[extOf(relPath)]?.family !== "js") return undefined;
+  if (grammarOf(relPath)?.family !== "js") return undefined;
   return parseSource(relPath, content, (root) => read(root), opts);
-}
-
-/** The tree-sitter language of a path's grammar (`typescript`, `tsx`, `javascript`, `python`, `c_sharp`, …), named by its wasm; undefined without one. */
-export function treeSitterLanguageOf(relPath: string): string | undefined {
-  return GRAMMAR_BY_EXT[extOf(relPath)]?.wasm.replace(/^tree-sitter-/, "").replace(/\.wasm$/, "");
 }
 
 /**
@@ -268,7 +55,7 @@ export function treeSitterLanguageOf(relPath: string): string | undefined {
 export async function parseSource<T>(
   relPath: string, content: string, read: (root: TreeSitterNode, language: string) => T, opts: Pick<TreeSitterExtractorOptions, "wasmDir"> = {},
 ): Promise<T | undefined> {
-  const grammar = GRAMMAR_BY_EXT[extOf(relPath)];
+  const grammar = grammarOf(relPath);
   const language = treeSitterLanguageOf(relPath);
   const locator = wasmLocator(opts.wasmDir);
   if (!grammar || !language || !locator) return undefined;
@@ -287,7 +74,7 @@ export async function parseSource<T>(
 }
 
 /**
- * A {@link SymbolExtractor}-shaped tree-sitter extractor. Lazy: nothing loads until the
+ * A SymbolExtractor-shaped tree-sitter extractor. Lazy: nothing loads until the
  * first file of a supported language; each grammar loads once, and a failure is
  * remembered for `LOAD_RETRY_MS` — a missing wasm costs one attempt per window, the
  * regex extractor reads meanwhile — then retried.
@@ -316,7 +103,7 @@ ${g.query}`, async () => {
     });
 
   async function extractSpans(relPath: string, content: string): Promise<DefinitionSpan[]> {
-    const grammar = GRAMMAR_BY_EXT[extOf(relPath)];
+    const grammar = grammarOf(relPath);
     if (!grammar || content.length > maxParseBytes) return extractSymbols(relPath, content);
     const loaded = await language(grammar);
     if (!loaded) return extractSymbols(relPath, content);
@@ -326,7 +113,7 @@ ${g.query}`, async () => {
       const lines = content.split(/\r?\n/);
       const byNode = new Map<string, DefinitionSpan>();
       for (const { name: kind, node } of loaded.query.captures(tree.rootNode)) {
-        if (!KINDS.has(kind as SymbolKind)) continue;
+        if (!CAPTURE_KINDS.has(kind as SymbolKind)) continue;
         const line = node.startPosition.row + 1;
         const name = node.text;
         const key = `${line}:${name}`;

@@ -5,7 +5,7 @@
  * runs the real bf-context; both produce the same map format.
  */
 
-export { identifiers, queryTerms, searchTerms, splitIdentifier, STOPWORDS } from './terms.js';
+export { identifiers, queryTerms, STOPWORDS } from './terms.js';
 export { extractCodeRefs, type CodeRef, type CodeRefKind } from './codeRefs.js';
 export {
   DAMPING, FileGraph, MAX_ITERS, TOLERANCE, moduleName,

@@ -320,7 +320,7 @@ export function useStageWiring(p: SceneProps, renderer: StageRenderer, marks: Ma
     const card = (
         <StageBusContext.Provider value={bus}>
             <StageCard
-                cardKey={cardKey} map={map} drill={drill} graph={graph} labels={p.labels} narrow={narrow} answer={answer}
+                cardKey={cardKey} map={map} drill={drill} index={index} findings={findings} labels={p.labels} narrow={narrow} answer={answer}
                 type={(cardKey && d.types.get(map.stationOfKey(cardKey)?.id ?? '')) || 'source'} onQuestion={surface.setQuestion} onOpenPanel={surface.openPanel} onEnter={(id) => { const station = map.stations.byId.get(id); if (station) onDrill(map.keyOfStation(station)); }}
                 onCode={cardRefs[0] ? () => openFile(fileRefOf(cardRefs[0]!)) : undefined}
                 onCallers={toggleCallers} callersActive={callersActive} callersDetail={callersDetail} facts={d.facts} onSimulate={actOn(dock.onSimulate, cardRefs[0])}

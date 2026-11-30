@@ -5,7 +5,7 @@
  */
 
 import { braces, parens } from "./callScan.js";
-import type { CodeSymbol } from "./symbols.js";
+import type { CodeSymbol } from "./symbolTypes.js";
 
 export interface OwnerSpans {
   /** Per line (0-based): the innermost definition whose body it is in, or -1. */

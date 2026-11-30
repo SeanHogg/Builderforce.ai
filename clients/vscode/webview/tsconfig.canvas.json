@@ -39,6 +39,7 @@
       "@builderforce/agent-tools/shell-conformance": ["../../../packages/agent-tools/src/shellConformance.test-util.ts"],
       "@builderforce/device-auth": ["../../../packages/device-auth/src/index.ts"],
       "@builderforce/api-errors": ["../../../packages/api-errors/src/index.ts"],
+      "@builderforce/desktop-installers": ["../../../packages/desktop-installers/src/index.ts"],
       "@builderforce/agent-tools/node-workspace": ["../../../packages/agent-tools/src/node-workspace.ts"],
       "@builderforce/agent-tools/workspace": ["../../../packages/agent-tools/src/workspace.ts"],
       "@seanhogg/builderforce-mcp": ["../../../packages/builderforce-mcp/src/index.ts"],

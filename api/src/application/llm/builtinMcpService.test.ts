@@ -139,6 +139,13 @@ describe('cloud-agent curated platform tool subset', () => {
     expect(resolveCloudAgentPlatformTool('not_a_tool')).toBeUndefined();
   });
 
+  it('regression: knowledge.search was renamed docs.search, and the old advertised name still resolves to it (CIX-G017)', () => {
+    expect(listBuiltinTools().some((t) => t.tool === 'knowledge.search')).toBe(false);
+    expect(CLOUD_AGENT_PLATFORM_TOOLS).toContain('docs.search');
+    expect(resolveCloudAgentPlatformTool('builtin_docs_search')).toBe('docs.search');
+    expect(resolveCloudAgentPlatformTool('builtin_knowledge_search')).toBe('docs.search');
+  });
+
   it('exposes the Brain write-back tool only when the runtime has an originating chat', () => {
     expect(cloudAgentPlatformToolSchemas().some((s) => s.function.name === 'builtin_chats_post_to_brain')).toBe(false);
     expect(resolveCloudAgentPlatformTool('builtin_chats_post_to_brain')).toBeUndefined();

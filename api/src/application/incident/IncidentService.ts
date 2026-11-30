@@ -273,7 +273,7 @@ export class IncidentService {
         // Every tool named through `advertisedName` — a catalog id appears nowhere in the
         // agent's tool list, and the model then describes the call instead of making it,
         // with no failure signal anywhere. See `application/llm/toolNaming.ts`.
-        `\nFirst search the knowledge base with \`${advertisedName('knowledge.search')}\` for prior similar incidents / known-errors. Work out WHICH SYSTEM this pertains to and record it with \`${advertisedName('incidents.classify')}\`; set an accurate severity with \`${advertisedName('incidents.update')}\`; page whoever is on call with \`${advertisedName('oncall.page')}\`; post what you find/do with \`${advertisedName('incidents.add_note')}\`. When resolved, publish an RCA with \`${advertisedName('incidents.postmortem')}\` (root cause + action items). Do NOT write code.`,
+        `\nFirst search the knowledge base with \`${advertisedName('docs.search')}\` for prior similar incidents / known-errors. Work out WHICH SYSTEM this pertains to and record it with \`${advertisedName('incidents.classify')}\`; set an accurate severity with \`${advertisedName('incidents.update')}\`; page whoever is on call with \`${advertisedName('oncall.page')}\`; post what you find/do with \`${advertisedName('incidents.add_note')}\`. When resolved, publish an RCA with \`${advertisedName('incidents.postmortem')}\` (root cause + action items). Do NOT write code.`,
       ].join('');
       const created = await this.tasks.createTask({
         projectId,

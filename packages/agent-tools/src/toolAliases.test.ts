@@ -22,6 +22,11 @@ describe("resolveToolAlias", () => {
     expect(resolveToolAlias("teleport")).toBe("teleport");
   });
 
+  it("regression: knowledge_search is a deprecated alias of docs_search (CIX-G017)", () => {
+    expect(resolveToolAlias("knowledge_search")).toBe("docs_search");
+    expect(resolveToolAlias("builtin_knowledge_search")).toBe("builtin_docs_search");
+  });
+
   it("every alias target is a non-empty catalog-style name", () => {
     for (const [from, to] of Object.entries(TOOL_NAME_ALIASES)) {
       expect(from).toMatch(/^[a-z0-9_]+$/);

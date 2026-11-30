@@ -23,10 +23,18 @@ export interface BfiLoadOptions {
   /** Prefix-KV cache budget (Rust `prefix.rs` via the shared crate). The ONE place the option's
    *  name is spelled: adjust {@link BFI_PREFIX_BUDGET_OPTION} if the engine names it differently. */
   prefixCacheBudgetBytes?: number;
+  /** KV element width. An `f16` request on an adapter without shader-f16 falls back to `f32` inside the engine. */
+  kvDtype?: BfiKvDtype;
 }
+
+/** The KV dtypes the engine accepts (Rust `bfi-web` `TS_TYPES` / `bfi-node` `index.d.ts`). */
+export type BfiKvDtype = 'f16' | 'f32';
 
 /** The JS option name the engine reads for the prefix-cache budget. */
 export const BFI_PREFIX_BUDGET_OPTION = 'prefixCacheBudgetBytes' satisfies keyof BfiLoadOptions;
+
+/** The JS option name the engine reads for the KV dtype. */
+export const BFI_KV_DTYPE_OPTION = 'kvDtype' satisfies keyof BfiLoadOptions;
 
 /** Tokens of KV the prefix cache may hold (bounded by the model's trained window). */
 export const BFI_PREFIX_CACHE_TOKENS = 16_384;
@@ -38,7 +46,7 @@ function kvElementBytes(backend: LocalBackend, support: LocalDeviceSupport): num
 }
 
 /** The KV dtype a load on `backend` stores, as the compatibility key spells it. */
-const kvDtypeOf = (backend: LocalBackend, support: LocalDeviceSupport): string =>
+const kvDtypeOf = (backend: LocalBackend, support: LocalDeviceSupport): BfiKvDtype =>
   bytesPerParam('fp16') === kvElementBytes(backend, support) ? 'f16' : 'f32';
 
 /** The identity of what a load of `row` on `backend` would hold in its prefix cache. */
@@ -58,5 +66,7 @@ export function planBfiLoad(row: LocalCatalogModel, backend: LocalBackend, suppo
   if (!row.kv) return {};
   const perToken = kvBytesPerToken(row.kv.layers, row.kv.kvHeads * row.kv.headDim, kvElementBytes(backend, support));
   const tokens = Math.min(row.contextTokens, BFI_PREFIX_CACHE_TOKENS);
-  return perToken > 0 && tokens > 0 ? { [BFI_PREFIX_BUDGET_OPTION]: Math.round(perToken * tokens) } : {};
+  return perToken > 0 && tokens > 0
+    ? { [BFI_PREFIX_BUDGET_OPTION]: Math.round(perToken * tokens), [BFI_KV_DTYPE_OPTION]: kvDtypeOf(backend, support) }
+    : {};
 }

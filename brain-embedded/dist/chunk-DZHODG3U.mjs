@@ -3,7 +3,7 @@ import {
   abortReason,
   errorMessage,
   reportPageEngineFailure
-} from "./chunk-L7TJRRFK.mjs";
+} from "./chunk-DQNLWD4K.mjs";
 
 // ../packages/local-inference/src/runtimes.ts
 var BROWSER_ENGINE_BASE_URL = "http://browser.local";
@@ -359,356 +359,6 @@ function localCatalogFor(runtime) {
   return LOCAL_MODEL_CATALOG.filter((m) => m.runtime === runtime && isLocalChatModel(m));
 }
 
-// ../packages/local-inference/src/modelStore/download.ts
-async function requestPersistentStorage(onFailure) {
-  await globalThis.navigator?.storage?.persist?.().catch((e) => onFailure?.("persist", e));
-}
-async function downloadModel(store, key, source, options = {}) {
-  const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
-  await requestPersistentStorage(options.onFailure);
-  const res = await fetchImpl(source.url, { credentials: "omit", ...options.signal ? { signal: options.signal } : {} });
-  if (!res.ok || !res.body) throw new Error(`download_failed: HTTP ${res.status}`);
-  const total = Number(res.headers.get("content-length")) || source.bytes;
-  let loaded = 0;
-  const counted = res.body.pipeThrough(
-    new TransformStream({
-      transform(chunk, controller) {
-        loaded += chunk.byteLength;
-        options.onProgress?.(Math.min(1, loaded / total));
-        controller.enqueue(chunk);
-      }
-    })
-  );
-  await store.putStream(key, counted, { size: total });
-  if (loaded !== total) {
-    await store.delete(key);
-    throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
-  }
-}
-
-// ../packages/local-inference/src/modelStore/cacheStorageModelStore.ts
-var LOCAL_MODEL_CACHE = "builderforce-local-models";
-var BYTES_HEADER = "x-builderforce-model-bytes";
-var STORED_AT_HEADER = "x-builderforce-model-stored-at";
-var QUANTIZATION_HEADER = "x-builderforce-model-quantization";
-var PARAMS_HEADER = "x-builderforce-model-params-b";
-function headersFor(meta) {
-  return {
-    "content-type": "application/octet-stream",
-    [STORED_AT_HEADER]: String(Date.now()),
-    ...meta.size !== void 0 ? { [BYTES_HEADER]: String(meta.size) } : {},
-    ...meta.quantization ? { [QUANTIZATION_HEADER]: meta.quantization } : {},
-    ...meta.paramsB !== void 0 ? { [PARAMS_HEADER]: String(meta.paramsB) } : {}
-  };
-}
-function createCacheStorageModelStore(options = {}) {
-  const bucket2 = options.bucket ?? LOCAL_MODEL_CACHE;
-  const storage = () => {
-    const caches = options.caches ?? globalThis.caches;
-    if (!caches) throw new Error("cache_storage_unavailable");
-    return caches;
-  };
-  const entry = async (key) => {
-    const caches = storage();
-    if (!await caches.has(bucket2)) return void 0;
-    return (await caches.open(bucket2)).match(key);
-  };
-  const sizeOf = (res) => Number(res.headers.get(BYTES_HEADER)) || void 0;
-  return {
-    async get(key) {
-      const res = await entry(key);
-      if (!res) return void 0;
-      const bytes = await res.arrayBuffer();
-      const quantization = res.headers.get(QUANTIZATION_HEADER);
-      const paramsB = res.headers.get(PARAMS_HEADER);
-      const stored = {
-        id: key,
-        bytes,
-        size: sizeOf(res) ?? bytes.byteLength,
-        storedAt: Number(res.headers.get(STORED_AT_HEADER)) || 0,
-        ...quantization ? { quantization } : {},
-        ...paramsB !== null ? { paramsB: Number(paramsB) } : {}
-      };
-      return stored;
-    },
-    async put(key, input) {
-      const cache = await storage().open(bucket2);
-      await cache.put(key, new Response(input.bytes.slice(0), { headers: headersFor(input) }));
-    },
-    async putStream(key, body, meta = {}) {
-      const cache = await storage().open(bucket2);
-      await cache.put(key, new Response(body, { headers: headersFor(meta) }));
-    },
-    async open(key) {
-      const res = await entry(key);
-      if (!res?.body) return void 0;
-      return { stream: res.body, bytes: sizeOf(res) ?? 0 };
-    },
-    async has(key) {
-      return await entry(key) !== void 0;
-    },
-    async size(key) {
-      const res = await entry(key);
-      return res ? sizeOf(res) : void 0;
-    },
-    async delete(key) {
-      const caches = storage();
-      if (!await caches.has(bucket2)) return;
-      await (await caches.open(bucket2)).delete(key);
-    },
-    async keys() {
-      const caches = storage();
-      if (!await caches.has(bucket2)) return [];
-      return (await (await caches.open(bucket2)).keys()).map((request2) => request2.url);
-    }
-  };
-}
-
-// ../packages/local-inference/src/modelStore/hfModelStore.ts
-function hfResolveUrl(repo, file) {
-  return `https://huggingface.co/${repo}/resolve/main/${file}`;
-}
-function hfRow(ref) {
-  const row = localCatalogModel(ref);
-  if (!row || row.source.kind !== "hf-file") throw new Error(`unknown_model: ${ref}`);
-  return row;
-}
-var urlOf = (ref) => {
-  const { source } = hfRow(ref);
-  return hfResolveUrl(source.repo, source.file);
-};
-function createHfModelStore(options = {}) {
-  const store = options.store ?? createCacheStorageModelStore(options.caches ? { caches: options.caches } : {});
-  return {
-    async status(ref) {
-      try {
-        return await store.has(urlOf(ref)) ? "ready" : "absent";
-      } catch (e) {
-        options.onFailure?.("cache_lookup", e);
-        return "absent";
-      }
-    },
-    async download(ref, onProgress, signal) {
-      await downloadModel(
-        store,
-        urlOf(ref),
-        { url: urlOf(ref), bytes: hfRow(ref).bytes },
-        {
-          ...options.fetch ? { fetch: options.fetch } : {},
-          ...onProgress ? { onProgress } : {},
-          ...signal ? { signal } : {},
-          ...options.onFailure ? { onFailure: options.onFailure } : {}
-        }
-      );
-    },
-    async remove(ref) {
-      await store.delete(urlOf(ref));
-    },
-    async open(ref) {
-      const opened = await store.open(urlOf(ref));
-      if (!opened) throw new Error(`model_not_downloaded: ${ref}`);
-      return { stream: opened.stream, bytes: opened.bytes || hfRow(ref).bytes };
-    }
-  };
-}
-
-// ../packages/local-inference/src/modelStore/deferredLocalModelStore.ts
-function deferredLocalModelStore(store) {
-  const resolved = async () => store();
-  return {
-    listLocalModels: async () => (await resolved()).listLocalModels(),
-    download: async (ref, onProgress, signal) => (await resolved()).download(ref, onProgress, signal),
-    remove: async (ref) => (await resolved()).remove(ref),
-    subscribe(listener) {
-      let unsubscribe;
-      let gone = false;
-      void resolved().then((real) => {
-        if (!gone) unsubscribe = real.subscribe(listener);
-      });
-      return () => {
-        gone = true;
-        unsubscribe?.();
-      };
-    }
-  };
-}
-
-// ../packages/local-inference/src/bfiLimits.generated.ts
-var BFI_CPU_LIMITS = {
-  cpuKvBudgetBytes: 536870912,
-  cpuWorkingSetBytes: 268435456,
-  wasm32MemoryBytes: 4294967296,
-  deviceMemoryShareDivisor: 2,
-  assumedDeviceMemoryBytes: 2147483648,
-  assumedDesktopMemoryBytes: 8589934592
-};
-
-// ../packages/local-inference/src/fit.ts
-var VRAM_PER_MAX_BUFFER = 8;
-var MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|BlackBerry|Opera Mini|IEMobile/i;
-function isMobileDevice(nav) {
-  if (!nav) return false;
-  const hinted = nav.userAgentData?.mobile;
-  if (typeof hinted === "boolean") return hinted;
-  const ua = nav.userAgent ?? "";
-  return MOBILE_UA.test(ua) || /Macintosh/.test(ua) && (nav.maxTouchPoints ?? 0) > 1;
-}
-function assumedDeviceMemoryBytes(nav = globalThis.navigator) {
-  return isMobileDevice(nav) ? BFI_CPU_LIMITS.assumedDeviceMemoryBytes : BFI_CPU_LIMITS.assumedDesktopMemoryBytes;
-}
-function cpuMemoryCeiling(deviceMemoryBytes) {
-  const device = deviceMemoryBytes && deviceMemoryBytes > 0 ? deviceMemoryBytes : assumedDeviceMemoryBytes();
-  return Math.min(BFI_CPU_LIMITS.wasm32MemoryBytes, Math.floor(device / BFI_CPU_LIMITS.deviceMemoryShareDivisor));
-}
-function webGpuFit(model, support) {
-  if (!support.supported) {
-    return { fits: false, reason: "webgpu_unavailable", ...support.reason ? { detail: support.reason } : {} };
-  }
-  if (model.requires.f16 && !support.f16) return { fits: false, reason: "shader_f16_unavailable" };
-  const bindingBytes = support.maxStorageBufferBindingSizeBytes ?? support.maxBufferBytes;
-  if (bindingBytes < model.requires.minBufferBytes) return { fits: false, reason: "buffer_too_small" };
-  const { vramBytes } = model.requires;
-  const maxBuffer = support.maxBufferSizeBytes;
-  if (vramBytes && maxBuffer && vramBytes > maxBuffer * VRAM_PER_MAX_BUFFER) return { fits: false, reason: "vram_too_small" };
-  return { fits: true, backend: "webgpu" };
-}
-function cpuFits(model, cpu) {
-  const floor = model.requires.cpu?.minDeviceMemoryBytes;
-  if (floor === void 0 || !cpu.supported) return false;
-  if ((cpu.deviceMemoryBytes ?? assumedDeviceMemoryBytes()) < floor) return false;
-  const need = model.bytes + (cpu.kvBudgetBytes ?? BFI_CPU_LIMITS.cpuKvBudgetBytes) + BFI_CPU_LIMITS.cpuWorkingSetBytes;
-  return need <= (cpu.maxMemoryBytes ?? cpuMemoryCeiling(cpu.deviceMemoryBytes));
-}
-function localModelFit(model, support) {
-  const gpu = webGpuFit(model, support);
-  if (gpu.fits) return gpu;
-  const cpu = support.backends?.cpu;
-  if (!model.requires.cpu || !cpu?.supported) return gpu;
-  if (cpuFits({ requires: model.requires, bytes: model.bytes ?? 0 }, cpu)) return { fits: true, backend: "cpu" };
-  return { fits: false, reason: "memory_insufficient" };
-}
-
-// ../packages/local-inference/src/modelStore/localModelStore.ts
-var BUILT_IN_POLL_MS = 3e3;
-function backendFor(row, options) {
-  const { hf, webllm: webllm2, builtIn } = options;
-  if (row.source.kind === "browser") {
-    return builtIn ? { ready: async () => (await builtIn.entry())?.state === "ready", download: (_r, onProgress, signal) => builtIn.download(onProgress, signal), remove: async () => void 0 } : void 0;
-  }
-  if (row.source.kind === "hf-file") {
-    return hf ? {
-      ready: async (r) => await hf.status(r.ref) === "ready",
-      download: (r, onProgress, signal) => hf.download(r.ref, onProgress, signal),
-      remove: (r) => hf.remove(r.ref)
-    } : void 0;
-  }
-  const { modelId } = row.source;
-  return webllm2 ? {
-    ready: () => webllm2.has(modelId),
-    download: (_r, onProgress, signal) => webllm2.download(modelId, onProgress, signal),
-    remove: () => webllm2.remove(modelId)
-  } : void 0;
-}
-function createLocalModelStore(options) {
-  const catalog = options.catalog ?? LOCAL_MODEL_CATALOG;
-  const listeners = /* @__PURE__ */ new Set();
-  const inFlight = /* @__PURE__ */ new Map();
-  const emit = () => {
-    for (const listener of listeners) listener();
-  };
-  const changed = () => {
-    for (const engine of options.engines ?? []) engine.invalidate();
-    emit();
-  };
-  let builtInRow;
-  let builtInPoll;
-  const rowOf = (ref) => {
-    const row = catalog.find((m) => m.ref === ref) ?? (builtInRow?.ref === ref ? builtInRow : void 0);
-    if (!row) throw new Error(`unknown_model: ${ref}`);
-    return row;
-  };
-  async function describe(row, supports) {
-    const pending = inFlight.get(row.ref);
-    if (pending) return { ...row, state: "downloading", progress: pending.progress };
-    const backend = backendFor(row, options);
-    const support = supports.get(row.runtime);
-    if (!backend || !support) return { ...row, state: "unsupported", reason: "engine_unavailable" };
-    const fit = localModelFit(row, support);
-    const ready = await backend.ready(row).catch((e) => {
-      options.onFailure?.(row.runtime, "cache_lookup", e);
-      return false;
-    });
-    if (!fit.fits) return { ...row, state: "unsupported", reason: fit.reason, ...ready ? { downloaded: true } : {} };
-    return { ...row, state: ready ? "ready" : "absent", backend: fit.backend };
-  }
-  async function describeBuiltIn() {
-    const entry = await options.builtIn?.entry().catch((e) => {
-      options.onFailure?.("browser", "cache_lookup", e);
-      return null;
-    });
-    builtInRow = entry?.row;
-    if (!entry) return [];
-    const pending = inFlight.get(entry.row.ref);
-    if (pending) return [{ ...entry.row, state: "downloading", progress: pending.progress }];
-    if (entry.state === "downloading" && !builtInPoll && listeners.size > 0) {
-      builtInPoll = setTimeout(() => {
-        builtInPoll = void 0;
-        changed();
-      }, BUILT_IN_POLL_MS);
-    }
-    return [{ ...entry.row, state: entry.state === "ready" ? "ready" : entry.state === "downloading" ? "downloading" : "absent" }];
-  }
-  return {
-    async listLocalModels() {
-      const runtimes = [...new Set(catalog.map((m) => m.runtime))];
-      const answers = await Promise.all(
-        runtimes.map(async (runtime) => {
-          const probe = options.support[runtime];
-          return [runtime, probe ? await probe() : null];
-        })
-      );
-      const supports = new Map(answers);
-      const [rows, builtIn] = await Promise.all([
-        Promise.all(catalog.map((row) => describe(row, supports))),
-        describeBuiltIn()
-      ]);
-      return [...rows, ...builtIn];
-    },
-    download(ref, onProgress, signal) {
-      const existing = inFlight.get(ref);
-      if (existing) return existing.done;
-      const row = rowOf(ref);
-      const backend = backendFor(row, options);
-      if (!backend) return Promise.reject(new Error(`engine_unavailable: ${row.runtime}`));
-      const entry = { progress: 0, done: Promise.resolve() };
-      entry.done = backend.download(
-        row,
-        (fraction) => {
-          entry.progress = fraction;
-          onProgress?.(fraction);
-          emit();
-        },
-        signal
-      ).finally(() => {
-        inFlight.delete(ref);
-        changed();
-      });
-      inFlight.set(ref, entry);
-      emit();
-      return entry.done;
-    },
-    async remove(ref) {
-      const row = rowOf(ref);
-      await backendFor(row, options)?.remove(row);
-      changed();
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    }
-  };
-}
-
 // ../packages/local-inference/src/catalogPicker.ts
 var LOCAL_PICKER_GROUPS = ["tools", "chat", "coding", "reasoning", "math"];
 function localPickerGroup(row) {
@@ -805,10 +455,10 @@ function rewriteToLocalUrl(url) {
   return url.endsWith(GATEWAY_COMPLETIONS_PATH) ? `${url.slice(0, -GATEWAY_COMPLETIONS_PATH.length)}${LOCAL_COMPLETIONS_PATH}` : url;
 }
 async function fetchLocal(endpoint, fetchImpl, url, init) {
-  const request2 = { ...init, redirect: "error" };
+  const request = { ...init, redirect: "error" };
   const credential = endpoint.credential;
-  if (!credential) return fetchImpl(url, request2);
-  const send = (token2) => fetchImpl(url, { ...request2, headers: withBearer(init.headers, token2) });
+  if (!credential) return fetchImpl(url, request);
+  const send = (token2) => fetchImpl(url, { ...request, headers: withBearer(init.headers, token2) });
   const token = await credential();
   const res = await send(token);
   if (res.status !== 401 || !token) return res;
@@ -836,6 +486,61 @@ function isServableLocalModel(m) {
 function localModelLabel(row, runtimeId) {
   const runtime = localRuntime(runtimeId);
   return runtime.labelFromProbe && row?.label || runtime.label;
+}
+
+// ../packages/local-inference/src/bfiLimits.generated.ts
+var BFI_CPU_LIMITS = {
+  cpuKvBudgetBytes: 536870912,
+  cpuWorkingSetBytes: 268435456,
+  wasm32MemoryBytes: 4294967296,
+  deviceMemoryShareDivisor: 2,
+  assumedDeviceMemoryBytes: 2147483648,
+  assumedDesktopMemoryBytes: 8589934592
+};
+
+// ../packages/local-inference/src/fit.ts
+var VRAM_PER_MAX_BUFFER = 8;
+var MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|BlackBerry|Opera Mini|IEMobile/i;
+function isMobileDevice(nav) {
+  if (!nav) return false;
+  const hinted = nav.userAgentData?.mobile;
+  if (typeof hinted === "boolean") return hinted;
+  const ua = nav.userAgent ?? "";
+  return MOBILE_UA.test(ua) || /Macintosh/.test(ua) && (nav.maxTouchPoints ?? 0) > 1;
+}
+function assumedDeviceMemoryBytes(nav = globalThis.navigator) {
+  return isMobileDevice(nav) ? BFI_CPU_LIMITS.assumedDeviceMemoryBytes : BFI_CPU_LIMITS.assumedDesktopMemoryBytes;
+}
+function cpuMemoryCeiling(deviceMemoryBytes) {
+  const device = deviceMemoryBytes && deviceMemoryBytes > 0 ? deviceMemoryBytes : assumedDeviceMemoryBytes();
+  return Math.min(BFI_CPU_LIMITS.wasm32MemoryBytes, Math.floor(device / BFI_CPU_LIMITS.deviceMemoryShareDivisor));
+}
+function webGpuFit(model, support) {
+  if (!support.supported) {
+    return { fits: false, reason: "webgpu_unavailable", ...support.reason ? { detail: support.reason } : {} };
+  }
+  if (model.requires.f16 && !support.f16) return { fits: false, reason: "shader_f16_unavailable" };
+  const bindingBytes = support.maxStorageBufferBindingSizeBytes ?? support.maxBufferBytes;
+  if (bindingBytes < model.requires.minBufferBytes) return { fits: false, reason: "buffer_too_small" };
+  const { vramBytes } = model.requires;
+  const maxBuffer = support.maxBufferSizeBytes;
+  if (vramBytes && maxBuffer && vramBytes > maxBuffer * VRAM_PER_MAX_BUFFER) return { fits: false, reason: "vram_too_small" };
+  return { fits: true, backend: "webgpu" };
+}
+function cpuFits(model, cpu) {
+  const floor = model.requires.cpu?.minDeviceMemoryBytes;
+  if (floor === void 0 || !cpu.supported) return false;
+  if ((cpu.deviceMemoryBytes ?? assumedDeviceMemoryBytes()) < floor) return false;
+  const need = model.bytes + (cpu.kvBudgetBytes ?? BFI_CPU_LIMITS.cpuKvBudgetBytes) + BFI_CPU_LIMITS.cpuWorkingSetBytes;
+  return need <= (cpu.maxMemoryBytes ?? cpuMemoryCeiling(cpu.deviceMemoryBytes));
+}
+function localModelFit(model, support) {
+  const gpu = webGpuFit(model, support);
+  if (gpu.fits) return gpu;
+  const cpu = support.backends?.cpu;
+  if (!model.requires.cpu || !cpu?.supported) return gpu;
+  if (cpuFits({ requires: model.requires, bytes: model.bytes ?? 0 }, cpu)) return { fits: true, backend: "cpu" };
+  return { fits: false, reason: "memory_insufficient" };
 }
 
 // ../packages/local-inference/src/weightBytes.ts
@@ -950,8 +655,8 @@ var message = (e) => e instanceof Error ? e.message : String(e);
 function servePageEngines(engines, io) {
   const running = /* @__PURE__ */ new Map();
   const engineFor = (runtime) => engines().find((engine) => engine.runtime === runtime);
-  async function chat(request2) {
-    const { id, runtime } = request2;
+  async function chat(request) {
+    const { id, runtime } = request;
     const engine = engineFor(runtime);
     if (!engine) {
       io.reply("pageEngine.error", { id, status: 503, code: `${runtime}_unavailable`, message: `${runtime} is not available here` });
@@ -961,7 +666,7 @@ function servePageEngines(engines, io) {
     running.set(id, controller);
     const heartbeat = setInterval(() => io.reply("pageEngine.alive", { id }), PAGE_ENGINE_HEARTBEAT_MS);
     try {
-      const chunks = await engine.chatCompletions(request2.body, controller.signal);
+      const chunks = await engine.chatCompletions(request.body, controller.signal);
       for await (const chunk of chunks) {
         if (controller.signal.aborted) break;
         io.reply("pageEngine.chunk", { id, chunk });
@@ -977,22 +682,22 @@ function servePageEngines(engines, io) {
       running.delete(id);
     }
   }
-  return io.listen((request2) => {
-    switch (request2.type) {
+  return io.listen((request) => {
+    switch (request.type) {
       case "pageEngine.probe": {
-        const engine = engineFor(request2.runtime);
-        const asked = engine ? engine.probe(request2.fresh ? { fresh: true } : void 0) : Promise.resolve(null);
+        const engine = engineFor(request.runtime);
+        const asked = engine ? engine.probe(request.fresh ? { fresh: true } : void 0) : Promise.resolve(null);
         void asked.catch((e) => {
-          reportPageEngineFailure(request2.runtime, "probe", e);
+          reportPageEngineFailure(request.runtime, "probe", e);
           return null;
-        }).then((probe) => io.reply("pageEngine.probed", { id: request2.id, probe }));
+        }).then((probe) => io.reply("pageEngine.probed", { id: request.id, probe }));
         return;
       }
       case "pageEngine.chat":
-        void chat(request2);
+        void chat(request);
         return;
       case "pageEngine.abort":
-        running.get(request2.id)?.abort();
+        running.get(request.id)?.abort();
         return;
     }
   });
@@ -1595,12 +1300,398 @@ function createBfiWorkerEngine(options) {
   };
 }
 
+// ../packages/local-inference/src/modelStore/download.ts
+async function requestPersistentStorage(onFailure) {
+  await globalThis.navigator?.storage?.persist?.().catch((e) => onFailure?.("persist", e));
+}
+async function downloadModel(store, key, source, options = {}) {
+  const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
+  await requestPersistentStorage(options.onFailure);
+  const res = await fetchImpl(source.url, { credentials: "omit", ...options.signal ? { signal: options.signal } : {} });
+  if (!res.ok || !res.body) throw new Error(`download_failed: HTTP ${res.status}`);
+  const total = Number(res.headers.get("content-length")) || source.bytes;
+  let loaded = 0;
+  const counted = res.body.pipeThrough(
+    new TransformStream({
+      transform(chunk, controller) {
+        loaded += chunk.byteLength;
+        options.onProgress?.(Math.min(1, loaded / total));
+        controller.enqueue(chunk);
+      }
+    })
+  );
+  await store.putStream(key, counted, { size: total });
+  if (loaded !== total) {
+    await store.delete(key);
+    throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
+  }
+}
+
+// ../packages/local-inference/src/modelStore/cacheStorageModelStore.ts
+var LOCAL_MODEL_CACHE = "builderforce-local-models";
+var BYTES_HEADER = "x-builderforce-model-bytes";
+var STORED_AT_HEADER = "x-builderforce-model-stored-at";
+var QUANTIZATION_HEADER = "x-builderforce-model-quantization";
+var PARAMS_HEADER = "x-builderforce-model-params-b";
+function headersFor(meta) {
+  return {
+    "content-type": "application/octet-stream",
+    [STORED_AT_HEADER]: String(Date.now()),
+    ...meta.size !== void 0 ? { [BYTES_HEADER]: String(meta.size) } : {},
+    ...meta.quantization ? { [QUANTIZATION_HEADER]: meta.quantization } : {},
+    ...meta.paramsB !== void 0 ? { [PARAMS_HEADER]: String(meta.paramsB) } : {}
+  };
+}
+function createCacheStorageModelStore(options = {}) {
+  const bucket2 = options.bucket ?? LOCAL_MODEL_CACHE;
+  const storage = () => {
+    const caches = options.caches ?? globalThis.caches;
+    if (!caches) throw new Error("cache_storage_unavailable");
+    return caches;
+  };
+  const entry = async (key) => {
+    const caches = storage();
+    if (!await caches.has(bucket2)) return void 0;
+    return (await caches.open(bucket2)).match(key);
+  };
+  const sizeOf = (res) => Number(res.headers.get(BYTES_HEADER)) || void 0;
+  return {
+    async get(key) {
+      const res = await entry(key);
+      if (!res) return void 0;
+      const bytes = await res.arrayBuffer();
+      const quantization = res.headers.get(QUANTIZATION_HEADER);
+      const paramsB = res.headers.get(PARAMS_HEADER);
+      const stored = {
+        id: key,
+        bytes,
+        size: sizeOf(res) ?? bytes.byteLength,
+        storedAt: Number(res.headers.get(STORED_AT_HEADER)) || 0,
+        ...quantization ? { quantization } : {},
+        ...paramsB !== null ? { paramsB: Number(paramsB) } : {}
+      };
+      return stored;
+    },
+    async put(key, input) {
+      const cache = await storage().open(bucket2);
+      await cache.put(key, new Response(input.bytes.slice(0), { headers: headersFor(input) }));
+    },
+    async putStream(key, body, meta = {}) {
+      const cache = await storage().open(bucket2);
+      await cache.put(key, new Response(body, { headers: headersFor(meta) }));
+    },
+    async open(key) {
+      const res = await entry(key);
+      if (!res?.body) return void 0;
+      return { stream: res.body, bytes: sizeOf(res) ?? 0 };
+    },
+    async has(key) {
+      return await entry(key) !== void 0;
+    },
+    async size(key) {
+      const res = await entry(key);
+      return res ? sizeOf(res) : void 0;
+    },
+    async delete(key) {
+      const caches = storage();
+      if (!await caches.has(bucket2)) return;
+      await (await caches.open(bucket2)).delete(key);
+    },
+    async keys() {
+      const caches = storage();
+      if (!await caches.has(bucket2)) return [];
+      return (await (await caches.open(bucket2)).keys()).map((request) => request.url);
+    }
+  };
+}
+
+// ../packages/local-inference/src/modelStore/hfModelStore.ts
+function hfResolveUrl(repo, file) {
+  return `https://huggingface.co/${repo}/resolve/main/${file}`;
+}
+function hfRow(ref) {
+  const row = localCatalogModel(ref);
+  if (!row || row.source.kind !== "hf-file") throw new Error(`unknown_model: ${ref}`);
+  return row;
+}
+var urlOf = (ref) => {
+  const { source } = hfRow(ref);
+  return hfResolveUrl(source.repo, source.file);
+};
+function createHfModelStore(options = {}) {
+  const store = options.store ?? createCacheStorageModelStore(options.caches ? { caches: options.caches } : {});
+  return {
+    async status(ref) {
+      try {
+        return await store.has(urlOf(ref)) ? "ready" : "absent";
+      } catch (e) {
+        options.onFailure?.("cache_lookup", e);
+        return "absent";
+      }
+    },
+    async download(ref, onProgress, signal) {
+      await downloadModel(
+        store,
+        urlOf(ref),
+        { url: urlOf(ref), bytes: hfRow(ref).bytes },
+        {
+          ...options.fetch ? { fetch: options.fetch } : {},
+          ...onProgress ? { onProgress } : {},
+          ...signal ? { signal } : {},
+          ...options.onFailure ? { onFailure: options.onFailure } : {}
+        }
+      );
+    },
+    async remove(ref) {
+      await store.delete(urlOf(ref));
+    },
+    async open(ref) {
+      const opened = await store.open(urlOf(ref));
+      if (!opened) throw new Error(`model_not_downloaded: ${ref}`);
+      return { stream: opened.stream, bytes: opened.bytes || hfRow(ref).bytes };
+    }
+  };
+}
+
+// ../packages/local-inference/src/modelStore/deferredLocalModelStore.ts
+function deferredLocalModelStore(store) {
+  const resolved = async () => store();
+  return {
+    listLocalModels: async () => (await resolved()).listLocalModels(),
+    download: async (ref, onProgress, signal) => (await resolved()).download(ref, onProgress, signal),
+    remove: async (ref) => (await resolved()).remove(ref),
+    subscribe(listener) {
+      let unsubscribe;
+      let gone = false;
+      void resolved().then((real) => {
+        if (!gone) unsubscribe = real.subscribe(listener);
+      });
+      return () => {
+        gone = true;
+        unsubscribe?.();
+      };
+    }
+  };
+}
+
+// ../packages/local-inference/src/modelStore/idbModelStore.ts
+import { lazyIdbStore } from "@seanhogg/builderforce-memory/idb";
+
+// ../packages/local-inference/src/modelStore/localModelStore.ts
+var BUILT_IN_POLL_MS = 3e3;
+function backendFor(row, options) {
+  const { hf, webllm: webllm2, builtIn } = options;
+  if (row.source.kind === "browser") {
+    return builtIn ? { ready: async () => (await builtIn.entry())?.state === "ready", download: (_r, onProgress, signal) => builtIn.download(onProgress, signal), remove: async () => void 0 } : void 0;
+  }
+  if (row.source.kind === "hf-file") {
+    return hf ? {
+      ready: async (r) => await hf.status(r.ref) === "ready",
+      download: (r, onProgress, signal) => hf.download(r.ref, onProgress, signal),
+      remove: (r) => hf.remove(r.ref)
+    } : void 0;
+  }
+  const { modelId } = row.source;
+  return webllm2 ? {
+    ready: () => webllm2.has(modelId),
+    download: (_r, onProgress, signal) => webllm2.download(modelId, onProgress, signal),
+    remove: () => webllm2.remove(modelId)
+  } : void 0;
+}
+function createLocalModelStore(options) {
+  const catalog = options.catalog ?? LOCAL_MODEL_CATALOG;
+  const listeners = /* @__PURE__ */ new Set();
+  const inFlight = /* @__PURE__ */ new Map();
+  const emit = () => {
+    for (const listener of listeners) listener();
+  };
+  const changed = () => {
+    for (const engine of options.engines ?? []) engine.invalidate();
+    emit();
+  };
+  let builtInRow;
+  let builtInPoll;
+  const rowOf = (ref) => {
+    const row = catalog.find((m) => m.ref === ref) ?? (builtInRow?.ref === ref ? builtInRow : void 0);
+    if (!row) throw new Error(`unknown_model: ${ref}`);
+    return row;
+  };
+  async function describe(row, supports) {
+    const pending = inFlight.get(row.ref);
+    if (pending) return { ...row, state: "downloading", progress: pending.progress };
+    const backend = backendFor(row, options);
+    const support = supports.get(row.runtime);
+    if (!backend || !support) return { ...row, state: "unsupported", reason: "engine_unavailable" };
+    const fit = localModelFit(row, support);
+    const ready = await backend.ready(row).catch((e) => {
+      options.onFailure?.(row.runtime, "cache_lookup", e);
+      return false;
+    });
+    if (!fit.fits) return { ...row, state: "unsupported", reason: fit.reason, ...ready ? { downloaded: true } : {} };
+    return { ...row, state: ready ? "ready" : "absent", backend: fit.backend };
+  }
+  async function describeBuiltIn() {
+    const entry = await options.builtIn?.entry().catch((e) => {
+      options.onFailure?.("browser", "cache_lookup", e);
+      return null;
+    });
+    builtInRow = entry?.row;
+    if (!entry) return [];
+    const pending = inFlight.get(entry.row.ref);
+    if (pending) return [{ ...entry.row, state: "downloading", progress: pending.progress }];
+    if (entry.state === "downloading" && !builtInPoll && listeners.size > 0) {
+      builtInPoll = setTimeout(() => {
+        builtInPoll = void 0;
+        changed();
+      }, BUILT_IN_POLL_MS);
+    }
+    return [{ ...entry.row, state: entry.state === "ready" ? "ready" : entry.state === "downloading" ? "downloading" : "absent" }];
+  }
+  return {
+    async listLocalModels() {
+      const runtimes = [...new Set(catalog.map((m) => m.runtime))];
+      const answers = await Promise.all(
+        runtimes.map(async (runtime) => {
+          const probe = options.support[runtime];
+          return [runtime, probe ? await probe() : null];
+        })
+      );
+      const supports = new Map(answers);
+      const [rows, builtIn] = await Promise.all([
+        Promise.all(catalog.map((row) => describe(row, supports))),
+        describeBuiltIn()
+      ]);
+      return [...rows, ...builtIn];
+    },
+    download(ref, onProgress, signal) {
+      const existing = inFlight.get(ref);
+      if (existing) return existing.done;
+      const row = rowOf(ref);
+      const backend = backendFor(row, options);
+      if (!backend) return Promise.reject(new Error(`engine_unavailable: ${row.runtime}`));
+      const entry = { progress: 0, done: Promise.resolve() };
+      entry.done = backend.download(
+        row,
+        (fraction) => {
+          entry.progress = fraction;
+          onProgress?.(fraction);
+          emit();
+        },
+        signal
+      ).finally(() => {
+        inFlight.delete(ref);
+        changed();
+      });
+      inFlight.set(ref, entry);
+      emit();
+      return entry.done;
+    },
+    async remove(ref) {
+      const row = rowOf(ref);
+      await backendFor(row, options)?.remove(row);
+      changed();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    }
+  };
+}
+
 // src/pageEngines/hfModelStore.ts
 function createHfModelStore2(options = {}) {
   return createHfModelStore({
     ...options,
     onFailure: (stage, error) => reportPageEngineFailure("bfi", stage, error)
   });
+}
+
+// src/execution/kvcache/compatibility.ts
+var SEP = "";
+function encodeCompatibilityKey(parts) {
+  const key = [
+    parts.modelId,
+    parts.weightsHash,
+    parts.tokenizerId,
+    parts.positionalConfig,
+    parts.attentionConfig
+  ].join(SEP);
+  return { ...parts, key };
+}
+function parseCompatibilityKey(key) {
+  const [modelId, weightsHash, tokenizerId, positionalConfig, attentionConfig] = key.split(SEP);
+  return {
+    modelId: modelId ?? "",
+    weightsHash: weightsHash ?? "",
+    tokenizerId: tokenizerId ?? "",
+    positionalConfig: positionalConfig ?? "",
+    attentionConfig: attentionConfig ?? ""
+  };
+}
+function compatibilityEquals(a, b) {
+  return a.modelId === b.modelId && a.weightsHash === b.weightsHash && a.tokenizerId === b.tokenizerId && a.positionalConfig === b.positionalConfig && a.attentionConfig === b.attentionConfig;
+}
+function exactPrefixLength(cached, query) {
+  const n = Math.min(cached.length, query.length);
+  let i = 0;
+  while (i < n && cached[i] === query[i]) i++;
+  return i;
+}
+
+// src/execution/kvcache/quant.ts
+var QUALITY = {
+  fp16: 1,
+  q8: 0.99,
+  q5: 0.97,
+  q4: 0.94
+};
+function nativeQuality(q) {
+  return QUALITY[q];
+}
+function planQuantization(input) {
+  const native = input.native;
+  const target = input.preconvertTo ?? "q4";
+  const justified = input.preconvert && bytesPerParam(target) < bytesPerParam(native) && backendSupports(input.backend, target);
+  if (!justified) {
+    return {
+      native,
+      runtime: native,
+      converted: false,
+      conversionCost: 0,
+      bytesPerParam: bytesPerParam(native)
+    };
+  }
+  return {
+    native,
+    runtime: target,
+    converted: true,
+    conversionCost: bytesPerParam(native) - bytesPerParam(target),
+    bytesPerParam: bytesPerParam(target)
+  };
+}
+function backendSupports(backend, q) {
+  if (backend === "webllm") return q === "fp16" || q === "q4";
+  if (backend === "wllama") return q !== "fp16";
+  return true;
+}
+function bandwidthBytes(params, plan, tokens, kvDim) {
+  const weightBytes = params * plan.bytesPerParam;
+  const kvBytes = tokens * kvDim * plan.bytesPerParam;
+  return weightBytes + kvBytes;
+}
+var DEFAULT_QUALITY_TOLERANCE = 0.08;
+function defaultQualityScorer(input) {
+  const q = nativeQuality(input.quantization) / nativeQuality(input.baselineQuantization);
+  if (!input.baselineOutput) return q;
+  const a = input.output;
+  const b = input.baselineOutput;
+  const n = Math.max(a.length, b.length, 1);
+  let same = 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a.charCodeAt(i) === b.charCodeAt(i)) same++;
+  }
+  const overlap = same / n;
+  return Math.min(1, q * 0.5 + overlap * 0.5);
 }
 
 // src/execution/adaptive/costModel.ts
@@ -1822,15 +1913,15 @@ function createAdaptiveController(executor, initialConfig = {}) {
   let runs = 0;
   let totalOverheadMs = 0;
   let totalBenefitMs = 0;
-  const decide = (model, request2) => {
+  const decide = (model, request) => {
     const workload = {
       paramsB: model.paramsB,
       quantization: model.quantization,
-      promptTokens: Math.max(1, estimateTokens(request2.prompt)),
-      decodeTokens: request2.maxTokens ?? 128,
+      promptTokens: Math.max(1, estimateTokens(request.prompt)),
+      decodeTokens: request.maxTokens ?? 128,
       residentBytes: estimateWeightBytes(model.paramsB, model.quantization, 1.2)
     };
-    const facts = request2.hardware ? { ...hardware, ...request2.hardware } : hardware;
+    const facts = request.hardware ? { ...hardware, ...request.hardware } : hardware;
     const planStart = now();
     const plan = planExecution({ workload, hardware: facts, graph: defaultGraph(workload), config });
     const overheadMs = now() - planStart;
@@ -1859,13 +1950,13 @@ function createAdaptiveController(executor, initialConfig = {}) {
   return {
     decide,
     complete,
-    async execute(model, request2) {
+    async execute(model, request) {
       if (!executor) throw new Error("AdaptiveController.execute needs an executor");
-      const decided = decide(model, request2);
+      const decided = decide(model, request);
       const execStart = now();
       const stream = executor.generate(
         { id: model.id, paramsB: model.paramsB, quantization: model.quantization },
-        { prompt: request2.prompt, maxTokens: request2.maxTokens ?? 128, signal: request2.signal }
+        { prompt: request.prompt, maxTokens: request.maxTokens ?? 128, signal: request.signal }
       );
       let tokens = 0;
       for await (const event of stream) {
@@ -2371,6 +2462,273 @@ async function catalogProbe(runtime, baseUrl, support, isReady, contextOf = (row
   };
 }
 
+// src/execution/kvcache/lru.ts
+var LruCache = class {
+  constructor(maxBytes) {
+    this.maxBytes = maxBytes;
+  }
+  maxBytes;
+  map = /* @__PURE__ */ new Map();
+  used = 0;
+  get size() {
+    return this.map.size;
+  }
+  get bytes() {
+    return this.used;
+  }
+  has(key) {
+    return this.map.has(key);
+  }
+  get(key) {
+    const node = this.map.get(key);
+    if (!node) return void 0;
+    this.map.delete(key);
+    this.map.set(key, node);
+    return node.value;
+  }
+  peek(key) {
+    return this.map.get(key)?.value;
+  }
+  /**
+   * Insert or replace `key`, evicting least-recently-used entries until the
+   * cache is back inside `maxBytes`. Returns every key that left the cache —
+   * including `key` itself when the new value is larger than `maxBytes` and
+   * replaced a resident value (a rejected NEW key is simply not inserted).
+   */
+  set(key, value, bytes) {
+    const evicted = [];
+    const size = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
+    const existed = this.remove(key);
+    if (size > this.maxBytes) {
+      if (existed) evicted.push(key);
+      return evicted;
+    }
+    this.map.set(key, { key, value, bytes: size });
+    this.used += size;
+    for (const victim of this.map.keys()) {
+      if (this.used <= this.maxBytes) break;
+      if (victim === key) continue;
+      this.remove(victim);
+      evicted.push(victim);
+    }
+    return evicted;
+  }
+  delete(key) {
+    return this.remove(key);
+  }
+  clear() {
+    this.map.clear();
+    this.used = 0;
+  }
+  /** Keys, least recently used first. */
+  keys() {
+    return [...this.map.keys()];
+  }
+  remove(key) {
+    const node = this.map.get(key);
+    if (!node) return false;
+    this.map.delete(key);
+    this.used -= node.bytes;
+    return true;
+  }
+};
+
+// src/execution/kvcache/paged.ts
+function kvBytesPerToken(layers, kvDim, elementBytes = 1) {
+  return layers * kvDim * 2 * elementBytes;
+}
+var FNV_OFFSET = 2166136261;
+var FNV_PRIME = 16777619;
+var MIX_SEED = 2538058380;
+var MIX_PRIME = 1540483477;
+function chainHash(parent, tokens) {
+  let a = FNV_OFFSET;
+  let b = MIX_SEED ^ tokens.length;
+  for (let i = 0; i < parent.length; i++) {
+    const c = parent.charCodeAt(i);
+    a = Math.imul(a ^ c, FNV_PRIME);
+    b = Math.imul(b ^ c, MIX_PRIME);
+    b ^= b >>> 13;
+  }
+  for (const token of tokens) {
+    const t = token | 0;
+    for (let shift = 0; shift < 32; shift += 8) {
+      const byte = t >>> shift & 255;
+      a = Math.imul(a ^ byte, FNV_PRIME);
+      b = Math.imul(b ^ byte, MIX_PRIME);
+      b ^= b >>> 15;
+    }
+  }
+  return `${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}.${tokens.length}`;
+}
+function sameTokens(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+function isPrefixOf(prefix, tokens, offset) {
+  if (offset + prefix.length > tokens.length) return false;
+  for (let i = 0; i < prefix.length; i++) if (prefix[i] !== tokens[offset + i]) return false;
+  return true;
+}
+var PagedKvCache = class {
+  constructor(maxBytes, pageTokens, bytesPerToken) {
+    this.maxBytes = maxBytes;
+    this.pageTokens = pageTokens;
+    this.bytesPerToken = bytesPerToken;
+    this.lru = new LruCache(maxBytes);
+  }
+  maxBytes;
+  pageTokens;
+  bytesPerToken;
+  lru;
+  /** Partial (shorter than pageTokens) pages, by parent id. Entries leave with their page. */
+  tails = /* @__PURE__ */ new Map();
+  tailParent = /* @__PURE__ */ new Map();
+  nextSerial = 1;
+  evictions = 0;
+  hits = 0;
+  misses = 0;
+  get pages() {
+    return this.lru.size;
+  }
+  get bytes() {
+    return this.lru.bytes;
+  }
+  lookup(compat, tokens) {
+    const compatKey = encodeCompatibilityKey(compat).key;
+    const pages = [];
+    let parent = chainHash(compatKey, []);
+    let parentSerial = 0;
+    let matched = 0;
+    while (matched < tokens.length) {
+      const slice = tokens.slice(matched, matched + this.pageTokens);
+      const page = this.residentPage(chainHash(parent, slice), compatKey, parent, parentSerial, slice);
+      if (page) {
+        pages.push(page);
+        matched += page.tokens.length;
+        parent = page.id;
+        parentSerial = page.serial;
+        if (page.tokens.length < this.pageTokens) break;
+        continue;
+      }
+      const tail = this.longestTail(parent, parentSerial, compatKey, tokens, matched);
+      if (tail) {
+        pages.push(tail);
+        matched += tail.tokens.length;
+      }
+      break;
+    }
+    if (matched === 0) {
+      this.misses++;
+      return { matched: 0, pages: [], compatKey };
+    }
+    this.hits++;
+    return { matched, pages, compatKey };
+  }
+  /**
+   * Store (or extend) a sequence under a compatibility key. Pages covering
+   * tokens already resident are reused; new pages are inserted and may
+   * trigger LRU eviction of the least-recently-used pages.
+   */
+  put(compat, tokens) {
+    const compatKey = encodeCompatibilityKey(compat).key;
+    let parent = chainHash(compatKey, []);
+    let parentSerial = 0;
+    let evictedThis = 0;
+    for (let i = 0; i < tokens.length; i += this.pageTokens) {
+      const slice = tokens.slice(i, i + this.pageTokens);
+      const id = chainHash(parent, slice);
+      let page = this.residentPage(id, compatKey, parent, parentSerial, slice);
+      if (!page) {
+        page = {
+          id,
+          compatKey,
+          parentId: parent,
+          serial: this.nextSerial++,
+          parentSerial,
+          tokens: slice,
+          bytes: slice.length * this.bytesPerToken
+        };
+        this.forgetTail(id);
+        const evicted = this.lru.set(id, page, page.bytes);
+        this.evictions += evicted.length;
+        evictedThis += evicted.length;
+        this.dropEvicted(evicted);
+        if (!this.lru.has(id)) break;
+        if (slice.length < this.pageTokens) this.rememberTail(parent, id);
+      }
+      parent = id;
+      parentSerial = page.serial;
+    }
+    return { evicted: evictedThis };
+  }
+  clear() {
+    this.lru.clear();
+    this.tails.clear();
+    this.tailParent.clear();
+    this.evictions = 0;
+    this.hits = 0;
+    this.misses = 0;
+  }
+  /** A resident page whose identity is verified, touched as most recently used. */
+  residentPage(id, compatKey, parent, parentSerial, slice) {
+    const page = this.lru.peek(id);
+    if (!page || !this.childOf(page, compatKey, parent, parentSerial) || !sameTokens(page.tokens, slice)) {
+      return void 0;
+    }
+    this.lru.get(id);
+    return page;
+  }
+  childOf(page, compatKey, parent, parentSerial) {
+    return page.compatKey === compatKey && page.parentId === parent && page.parentSerial === parentSerial;
+  }
+  /** Longest resident partial page under `parent` whose tokens continue the query at `offset`. */
+  longestTail(parent, parentSerial, compatKey, tokens, offset) {
+    const ids = this.tails.get(parent);
+    if (!ids) return void 0;
+    let best;
+    for (const id of ids) {
+      const page = this.lru.peek(id);
+      if (!page || !this.childOf(page, compatKey, parent, parentSerial)) continue;
+      if (!isPrefixOf(page.tokens, tokens, offset)) continue;
+      if (!best || page.tokens.length > best.tokens.length) best = page;
+    }
+    if (best) this.lru.get(best.id);
+    return best;
+  }
+  rememberTail(parent, id) {
+    let ids = this.tails.get(parent);
+    if (!ids) {
+      ids = /* @__PURE__ */ new Set();
+      this.tails.set(parent, ids);
+    }
+    ids.add(id);
+    this.tailParent.set(id, parent);
+  }
+  forgetTail(id) {
+    const parent = this.tailParent.get(id);
+    if (parent === void 0) return;
+    this.tailParent.delete(id);
+    const ids = this.tails.get(parent);
+    if (!ids) return;
+    ids.delete(id);
+    if (ids.size === 0) this.tails.delete(parent);
+  }
+  /**
+   * Evicted pages leave every index with them. A descendant of an evicted
+   * page stays resident until the LRU reaches it, but is unreachable: lookup
+   * stops at the first missing page, so it is a miss and recompute.
+   */
+  dropEvicted(ids) {
+    for (const id of ids) this.forgetTail(id);
+  }
+  /** Number of tail-index entries (diagnostics / bound checks). */
+  get indexedTails() {
+    return this.tailParent.size;
+  }
+};
+
 export {
   BROWSER_ENGINE_BASE_URL,
   BFI_ENGINE_BASE_URL,
@@ -2391,13 +2749,6 @@ export {
   servedOnDevice,
   hostedDirectRef,
   pricedId,
-  localCatalogModel,
-  localCatalogFor,
-  hfResolveUrl,
-  cpuMemoryCeiling,
-  localModelFit,
-  createLocalModelStore,
-  deferredLocalModelStore,
   normalizeLocalBaseUrl,
   localChatCompletionsUrl,
   rewriteToLocalUrl,
@@ -2405,8 +2756,12 @@ export {
   localAuthHeaders,
   isServableLocalModel,
   localModelLabel,
+  localCatalogModel,
+  localCatalogFor,
   LOCAL_PICKER_GROUPS,
   localPickerView,
+  cpuMemoryCeiling,
+  localModelFit,
   bytesPerParam,
   localFirstPlan,
   runLocalFirst,
@@ -2429,8 +2784,21 @@ export {
   bfiSupportWithoutWasm,
   bfiWorkerFrame,
   createBfiWorkerEngine,
+  hfResolveUrl,
+  createLocalModelStore,
+  deferredLocalModelStore,
   createHfModelStore2 as createHfModelStore,
   catalogProbe,
+  encodeCompatibilityKey,
+  parseCompatibilityKey,
+  compatibilityEquals,
+  exactPrefixLength,
+  kvBytesPerToken,
+  PagedKvCache,
+  planQuantization,
+  bandwidthBytes,
+  DEFAULT_QUALITY_TOLERANCE,
+  defaultQualityScorer,
   now,
   planExecution,
   probeHardware,
@@ -2447,4 +2815,4 @@ export {
   configPatchFromDeltas,
   createControllerTuning
 };
-//# sourceMappingURL=chunk-CP7RHMUM.mjs.map
+//# sourceMappingURL=chunk-DZHODG3U.mjs.map

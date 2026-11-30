@@ -56,6 +56,20 @@ describe("resolveAdvertisedToolName", () => {
   it("prefers the surface's own unprefixed tool over a builtin of the same flattened name", () => {
     expect(resolveAdvertisedToolName("read_file", new Set(["read_file", "builtin_read_file"]))).toBe("read_file");
   });
+
+  it("regression: the deprecated knowledge.search resolves to docs.search in every spelling a persisted caller or Brain pin holds", () => {
+    const known = new Set(["builtin_docs_search", "builtin_knowledge_create"]);
+    for (const old of ["knowledge.search", "knowledge_search", "builtin_knowledge_search", "builtin.knowledge.search", "Knowledge.Search"]) {
+      expect(resolveAdvertisedToolName(old, known)).toBe("builtin_docs_search");
+    }
+    expect(resolveAdvertisedToolName("docs.search", known)).toBe("builtin_docs_search");
+  });
+
+  it("the deprecated alias resolves only when the renamed tool is known", () => {
+    expect(resolveAdvertisedToolName("knowledge.search", new Set(["builtin_knowledge_create"]))).toBeNull();
+    // a surface that still advertises the old name keeps it (exact match wins over the alias)
+    expect(resolveAdvertisedToolName("builtin_knowledge_search", new Set(["builtin_knowledge_search", "builtin_docs_search"]))).toBe("builtin_knowledge_search");
+  });
 });
 
 describe("resolveCallName", () => {

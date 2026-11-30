@@ -3,5 +3,7 @@
  * from disk). The ONLY Node-only subpath of this package; everything else is Worker-safe.
  */
 
+export * from "./grammars.js";
+export type { TreeSitterNode } from "./wasmLoader.js";
 export * from "./node-tree-sitter.js";
 export * from "./retryingLoad.js";

@@ -704,10 +704,10 @@ var PRICE_SNAPSHOT = {
   "~anthropic/claude-sonnet-latest": [2e-6, 1e-5],
   "~deepseek/deepseek-flash-latest": [36e-9, 5e-7],
   "~deepseek/deepseek-pro-latest": [999e-10, 5e-6],
-  "~deepseek/deepseek-v4-flash-latest": [4532e-11, 13596e-11],
+  "~deepseek/deepseek-v4-flash-latest": [456e-10, 27e-8],
   "~google/gemini-flash-latest": [15e-7, 75e-7],
   "~google/gemini-pro-latest": [2e-6, 1e-5],
-  "~moonshotai/kimi-latest": [1824e-10, 110055e-10],
+  "~moonshotai/kimi-latest": [1453e-10, 122894e-10],
   "~openai/gpt-astra-latest": [8e-6, 4e-5],
   "~openai/gpt-luna-latest": [1e-7, 5e-7],
   "~openai/gpt-mini-latest": [75e-8, 45e-7],
@@ -716,7 +716,7 @@ var PRICE_SNAPSHOT = {
   "~unbiased/pareto-latest": [0, 0],
   "~x-ai/grok-latest": [2e-6, 6e-6],
   "~z-ai/glm-flash-latest": [356e-10, 815e-10],
-  "~z-ai/glm-latest": [699e-10, 14e-7],
+  "~z-ai/glm-latest": [698e-10, 132e-8],
   "aion-labs/aion-2.0": [8e-7, 16e-7],
   "aion-labs/aion-3.0": [3e-6, 6e-6],
   "aion-labs/aion-3.0-mini": [7e-7, 14e-7],
@@ -776,15 +776,15 @@ var PRICE_SNAPSHOT = {
   "deepseek/deepseek-chat": [2574e-10, 10287e-10],
   "deepseek/deepseek-chat-v3-0324": [25e-8, 1e-6],
   "deepseek/deepseek-chat-v3.1": [25e-8, 95e-8],
-  "deepseek/deepseek-r1-0528": [571e-9, 2286e-9],
+  "deepseek/deepseek-r1-0528": [5e-7, 218e-8],
   "deepseek/deepseek-v3.1-terminus": [27e-8, 1e-6],
   "deepseek/deepseek-v3.2": [26e-8, 38e-8],
   "deepseek/deepseek-v3.2-exp": [27e-8, 41e-8],
   "deepseek/deepseek-v4-flash": [9e-8, 18e-8],
-  "deepseek/deepseek-v4-flash-0731": [456e-10, 3e-7],
+  "deepseek/deepseek-v4-flash-0731": [456e-10, 27e-8],
   "deepseek/deepseek-v4-flash-0731:batch": [48e-9, 144e-9],
   "deepseek/deepseek-v4-flash-vision-exp": [2156e-10, 6468e-10],
-  "deepseek/deepseek-v4-pro": [42095e-11, 15509e-10],
+  "deepseek/deepseek-v4-pro": [881228e-12, 15069e-10],
   "deepseek/deepseek-v4-pro-0813": [999e-10, 5e-6],
   "deepseek/deepseek-v4.1-flash": [51e-9, 567e-9],
   "deepseek/deepseek-v4.1-flash-1017": [15e-8, 6e-7],
@@ -878,7 +878,7 @@ var PRICE_SNAPSHOT = {
   "minimax/minimax-m2.7": [6e-7, 18e-7],
   "minimax/minimax-m3": [3e-7, 12e-7],
   "minimax/minimax-m3:batch": [224e-9, 88e-8],
-  "minimax/minimax-m3.1-flash": [15e-8, 6e-7],
+  "minimax/minimax-m3.1-flash": [75e-9, 3e-7],
   "mistralai/codestral-2508": [3e-7, 9e-7],
   "mistralai/codestral-2508:batch": [15e-8, 45e-8],
   "mistralai/devstral-2512": [4e-7, 2e-6],
@@ -905,14 +905,13 @@ var PRICE_SNAPSHOT = {
   "mistralai/voxtral-small-24b-2507": [1e-7, 3e-7],
   "moondream/moondream3-preview": [3e-7, 25e-7],
   "moondream/moondream3.1-9b-a2b": [3e-7, 25e-7],
-  "moonshotai/kimi-k2": [57e-8, 23e-7],
   "moonshotai/kimi-k2-0905": [6e-7, 25e-7],
   "moonshotai/kimi-k2.5": [6e-7, 3e-6],
   "moonshotai/kimi-k2.6": [65e-8, 341e-8],
   "moonshotai/kimi-k2.7-code": [6e-7, 3e-6],
   "moonshotai/kimi-k3": [192e-9, 16e-6],
   "moonshotai/kimi-k3:batch": [228e-8, 114e-7],
-  "moonshotai/kimi-k3.1-pro": [2403e-10, 84023e-10],
+  "moonshotai/kimi-k3.1-pro": [253e-9, 88e-7],
   "moonshotai/kimi-k3.1-pro:batch": [372e-9, 5583e-9],
   "morph/morph-v3-fast": [8e-7, 12e-7],
   "morph/morph-v3-fast:batch": [4e-7, 6e-7],
@@ -926,10 +925,10 @@ var PRICE_SNAPSHOT = {
   "nvidia/nemotron-3-nano-30b-a3b": [6e-8, 24e-8],
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": [0, 0],
   "nvidia/nemotron-3-super-120b-a12b": [75e-9, 4e-7],
-  "nvidia/nemotron-3-ultra-550b-a55b": [5e-7, 22e-7],
+  "nvidia/nemotron-3-ultra-550b-a55b": [5e-7, 215e-8],
   "nvidia/nemotron-3-ultra-550b-a55b:free": [0, 0],
   "nvidia/nemotron-3.5-content-safety": [2e-7, 2e-7],
-  "nvidia/nemotron-3.5-lightning": [5e-8, 2e-7],
+  "nvidia/nemotron-3.5-lightning": [7e-8, 2e-7],
   "nvidia/nemotron-3.5-lightning:free": [0, 0],
   "nvidia/nemotron-3.5-super-vl": [15e-8, 45e-8],
   "nvidia/nemotron-3.5-super-vl:free": [0, 0],
@@ -1032,7 +1031,7 @@ var PRICE_SNAPSHOT = {
   "openai/gpt-chat-latest": [5e-6, 3e-5],
   "openai/gpt-oss-120b": [5e-8, 25e-8],
   "openai/gpt-oss-120b:batch": [296e-10, 136e-9],
-  "openai/gpt-oss-20b": [3e-8, 13e-8],
+  "openai/gpt-oss-20b": [75e-9, 3e-7],
   "openai/gpt-oss-20b:batch": [24e-9, 112e-9],
   "openai/gpt-oss-safeguard-20b": [75e-9, 3e-7],
   "openai/o3": [2e-6, 8e-6],
@@ -1102,7 +1101,7 @@ var PRICE_SNAPSHOT = {
   "qwen/qwen4-max": [1425e-9, 4275e-9],
   "radixark/daisyrose-27b": [15e-8, 1875e-9],
   "recursive/flint-v1.0:free": [0, 0],
-  "reflection/beam-1.0-501b-a23b": [25e-8, 1e-6],
+  "reflection/beam-1.0-501b-a23b": [3e-7, 1e-6],
   "rekaai/reka-edge": [1e-7, 1e-7],
   "rekaai/reka-flash-3": [1e-7, 2e-7],
   "relace/relace-apply-3": [85e-8, 125e-8],
@@ -1159,15 +1158,15 @@ var PRICE_SNAPSHOT = {
   "z-ai/glm-4.5v": [6e-7, 18e-7],
   "z-ai/glm-4.6": [5e-7, 2e-6],
   "z-ai/glm-4.6v": [3e-7, 9e-7],
-  "z-ai/glm-4.7": [6e-7, 22e-7],
+  "z-ai/glm-4.7": [4e-7, 175e-8],
   "z-ai/glm-4.7-flash": [605e-10, 4e-7],
   "z-ai/glm-5": [1e-6, 32e-7],
   "z-ai/glm-5-turbo": [12e-7, 4e-6],
   "z-ai/glm-5.1": [14e-7, 44e-7],
-  "z-ai/glm-5.2": [62e-8, 242e-8],
+  "z-ai/glm-5.2": [7e-9, 68e-7],
   "z-ai/glm-5.2:batch": [322e-9, 989e-9],
   "z-ai/glm-5.3": [699e-10, 14e-7],
-  "z-ai/glm-5.3-flash": [15e-8, 5e-7],
+  "z-ai/glm-5.3-flash": [105e-9, 34e-8],
   "z-ai/glm-5.3-flash:batch": [23e-9, 68e-9],
   "z-ai/glm-5.3-flashx": [37e-8, 125e-8],
   "z-ai/glm-5.3-flashx-legal": [37e-8, 125e-8],
@@ -2744,6 +2743,7 @@ function truncateMiddle(text, max, opts = {}) {
 }
 
 // ../packages/tool-output-policy/src/caps.ts
+import { CHARS_PER_TOKEN } from "@seanhogg/builderforce-memory/tokens";
 var DEFAULT_TOOL_OUTPUT_CHARS = 6e3;
 var DEFAULT_COMMAND_TIMEOUT_MS = 10 * 6e4;
 var MAX_BACKGROUND_JOBS = 32;
@@ -2807,7 +2807,7 @@ function pagedReadOffsetsPerPath(tool) {
 var SHELL_TOOLS = /* @__PURE__ */ new Set(["run_command", "exec", "bash", "shell", "process"]);
 var HARD_MAX_TOOL_RESULT_CHARS = 4e5;
 var TOOL_RESULT_WINDOW_SHARE = 0.3;
-var TOOL_RESULT_CHARS_PER_TOKEN = 4;
+var TOOL_RESULT_CHARS_PER_TOKEN = CHARS_PER_TOKEN;
 function toolOutputCap(tool, caps = TOOL_OUTPUT_CAPS) {
   return caps[tool] ?? DEFAULT_TOOL_OUTPUT_CHARS;
 }
@@ -3492,7 +3492,11 @@ var TOOL_NAME_ALIASES = {
   // NOT apply_patch: it carries patch syntax, edit_file is a unique-string replace - an unknown name gets the normal unknown-tool error.
   write_to_file: "write_file",
   create_file: "write_file",
-  delete: "delete_file"
+  delete: "delete_file",
+  // DEPRECATED rename (CIX-G017): `knowledge.search` searched SOPs/docs, not code, and is now `docs.search`. Persisted
+  // callers and Brain conversation pins still name it; `resolveAdvertisedToolName` reads this table as its last tier.
+  knowledge_search: "docs_search",
+  builtin_knowledge_search: "builtin_docs_search"
 };
 function normalizeToolName(name) {
   return name.trim().toLowerCase();
@@ -3604,7 +3608,11 @@ function resolveAdvertisedToolName(requested, knownNames) {
   const flat = name.replace(NON_IDENT, "_").replace(/^_+|_+$/g, "");
   if (!flat) return null;
   const candidate = flat.toLowerCase().startsWith(BUILTIN_TOOL_PREFIX) ? `${BUILTIN_TOOL_PREFIX}${flat.slice(BUILTIN_TOOL_PREFIX.length)}` : advertisedToolName(flat);
-  return known.has(candidate) ? candidate : null;
+  if (known.has(candidate)) return candidate;
+  const aliased = resolveToolAlias(flat);
+  if (aliased === flat) return null;
+  const renamed = known.has(aliased) ? aliased : advertisedToolName(aliased);
+  return known.has(renamed) ? renamed : null;
 }
 function resolveCallName(raw, knownNames) {
   const alias = resolveToolAlias(raw);
@@ -3945,6 +3953,24 @@ function fileWindowNote(win) {
   return `Showing lines ${win.offset}\u2013${lastLine} of ${win.totalLines}. To continue, call read_file again with offset ${lastLine + 1}.`;
 }
 
+// ../packages/code/src/parse/symbolTypes.ts
+var SYMBOL_KINDS = [
+  "function",
+  "method",
+  "field",
+  "class",
+  "interface",
+  "type",
+  "enum",
+  "const",
+  "struct",
+  "trait",
+  "module",
+  "table",
+  "heading"
+];
+var MAX_SYMBOLS_PER_FILE = 400;
+
 // ../packages/code/src/parse/codeMask.ts
 var SPACES = " ".repeat(256);
 
@@ -4073,22 +4099,6 @@ var CallbackOwnerScan = class {
 };
 
 // ../packages/code/src/parse/symbols.ts
-var SYMBOL_KINDS = [
-  "function",
-  "method",
-  "field",
-  "class",
-  "interface",
-  "type",
-  "enum",
-  "const",
-  "struct",
-  "trait",
-  "module",
-  "table",
-  "heading"
-];
-var MAX_SYMBOLS_PER_FILE = 400;
 var LANGUAGE_BY_EXT = {
   ts: "js",
   tsx: "js",
@@ -18806,9 +18816,9 @@ function profileWorkload(input) {
 
 // ../packages/workload/src/tokens.ts
 import { estimateTokens as estimateTokens2 } from "@seanhogg/builderforce-memory/tokens";
-var CHARS_PER_TOKEN = TOOL_RESULT_CHARS_PER_TOKEN;
+var CHARS_PER_TOKEN2 = TOOL_RESULT_CHARS_PER_TOKEN;
 function estimateTokensFromChars(charCount) {
-  return Math.ceil(charCount / CHARS_PER_TOKEN);
+  return Math.ceil(charCount / CHARS_PER_TOKEN2);
 }
 
 // ../packages/agent-run/src/route/routeRun.ts
@@ -21994,4 +22004,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-PNSP2CPB.mjs.map
+//# sourceMappingURL=chunk-ZJCJC5IJ.mjs.map

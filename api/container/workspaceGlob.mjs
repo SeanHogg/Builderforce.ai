@@ -7,7 +7,7 @@
  * Regenerate with `node scripts/gen-container-shared.mjs` (from `api/`).
  * `--check` fails the build when the source no longer matches the hash below.
  *
- * @source-sha256 c1b12f61ea47ff892dc0c47b540b8c6ab13b715421ffcbb5dab2823dbacefd7e
+ * @source-sha256 1c307fcd543a2f77c5ae8453dea5de4fbce6abbfccfae70d5322745ef5f45ecc
  */
 import { LIST_MAX_FILES, LIST_RETURN_MAX } from './toolOutputPolicy.mjs';
 // ── code/src/walk/glob.ts ──
@@ -401,8 +401,12 @@ async function walkWorkspace(fs, o) {
                 const name = entry.path.split("/").pop() ?? entry.path;
                 if (!o.dirFilter(name, entry.path))
                     continue;
-                if (o.maxDepth !== undefined && depthOf(entry.path) - startDepth > o.maxDepth)
+                if (o.maxDepth !== undefined && depthOf(entry.path) - startDepth > o.maxDepth) {
+                    // A directory at the depth limit still reports its immediate `.git` as a repo marker: noted, never entered.
+                    if (name === ".git" && depthOf(entry.path) - startDepth === o.maxDepth + 1)
+                        dirs.push(entry.path);
                     continue;
+                }
                 // Prune directories the glob cannot reach so the match budget is not spent on unrelated trees.
                 if (o.glob && !dirMayContainGlobMatch(entry.path, o.glob, o.scope))
                     continue;

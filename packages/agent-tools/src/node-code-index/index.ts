@@ -9,6 +9,9 @@ import { nodeWatchPort } from "../node-watch-port.js";
 import { isIndexStatePath, type WatchPort } from "../watch-port.js";
 import { DEFAULT_REPO_MAP_LIMITS, isMapCandidate } from "@builderforce/code/graph";
 import {
+  chunkRecordBody,
+  chunkRecordDocs,
+  chunkRecordId,
   createKnowledgeIndex,
   loadKnowledgeIndex,
   sha256Hex,
@@ -63,10 +66,9 @@ interface WarmCodeSnapshot extends CodeSnapshot {
   binding: string;
 }
 
+/** A stored chunk's doc id: the knowledge index names every chunk record the same way (`chunkRecordId`). */
 const chunkId = (record: CodeFileRecord, chunk: CodeChunk): string =>
-  JSON.stringify([record.path, record.hash, chunk.startLine, chunk.endLine, chunk.symbol ?? ""]);
-const snippetOf = (lines: readonly string[], chunk: CodeChunk): string =>
-  lines.slice(chunk.startLine - 1, chunk.endLine).join("\n");
+  chunkRecordId({ path: record.path, hash: record.hash, startLine: chunk.startLine, endLine: chunk.endLine, ...(chunk.symbol ? { symbol: chunk.symbol } : {}) });
 const embedderId = (embedder: EmbedderPort | undefined): string =>
   embedder ? JSON.stringify([embedder.fingerprint, embedder.dims]) : "";
 const sharedIndexKey = (root: string, rootId: string | undefined, corpus: "code" | "notes"): string =>
@@ -104,14 +106,6 @@ async function sourceFile(input: Pick<SearchInput, "corpus">, root: string, path
       return bytes.toString("utf-8");
     },
   };
-}
-
-function chunkDocs(record: CodeFileRecord, lines: readonly string[]): IndexDoc[] {
-  return record.chunks.map((chunk) => ({
-    id: chunkId(record, chunk),
-    text: `${record.path}\n${chunk.symbol ?? ""}\n${snippetOf(lines, chunk)}`,
-    keys: [record.path, record.path.split("/").at(-1)!, ...(chunk.symbol ? [chunk.symbol] : [])],
-  }));
 }
 
 function load(snapshot: StoredCodeIndex | undefined, embedder: EmbedderPort | undefined) {
@@ -181,7 +175,7 @@ async function refresh(input: Omit<SearchInput, "query" | "limit">, root: string
     chunkCount += record.chunks.length;
     if (lines) {
       if (previous) index.remove(previous.chunks.map((chunk) => chunkId(previous, chunk)));
-      newDocs.push(...chunkDocs(record, lines));
+      newDocs.push(...chunkRecordDocs({ path: record.path, hash: record.hash, lines }, record.chunks));
     }
     changed ||= record !== previous;
     before.delete(path);
@@ -405,7 +399,7 @@ async function searchSnapshot(
     if (lines) results.push({
       path: record.path,
       ...chunk,
-      snippet: snippetOf(lines, chunk).slice(0, MAX_SNIPPET_CHARS),
+      snippet: chunkRecordBody(lines, chunk).slice(0, MAX_SNIPPET_CHARS),
       score: hit.score,
       source: hit.tier === "dense" ? "embedding" as const : "keyword" as const,
     });

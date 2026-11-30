@@ -1,196 +1,526 @@
-import {
-  hasWebGpu,
-  probeDevice
-} from "./chunk-5FM7KAP7.mjs";
+"use strict";Object.defineProperty(exports, "__esModule", {value: true}); function _interopRequireWildcard(obj) { if (obj && obj.__esModule) { return obj; } else { var newObj = {}; if (obj != null) { for (var key in obj) { if (Object.prototype.hasOwnProperty.call(obj, key)) { newObj[key] = obj[key]; } } } newObj.default = obj; return newObj; } } function _nullishCoalesce(lhs, rhsFn) { if (lhs != null) { return lhs; } else { return rhsFn(); } } async function _asyncNullishCoalesce(lhs, rhsFn) { if (lhs != null) { return lhs; } else { return await rhsFn(); } } function _optionalChain(ops) { let lastAccessLHS = undefined; let value = ops[0]; let i = 1; while (i < ops.length) { const op = ops[i]; const fn = ops[i + 1]; i += 2; if ((op === 'optionalAccess' || op === 'optionalCall') && value == null) { return undefined; } if (op === 'access' || op === 'optionalAccess') { lastAccessLHS = value; value = fn(value); } else if (op === 'call' || op === 'optionalCall') { value = fn((...args) => value.call(lastAccessLHS, ...args)); lastAccessLHS = undefined; } } return value; } async function _asyncOptionalChain(ops) { let lastAccessLHS = undefined; let value = ops[0]; let i = 1; while (i < ops.length) { const op = ops[i]; const fn = ops[i + 1]; i += 2; if ((op === 'optionalAccess' || op === 'optionalCall') && value == null) { return undefined; } if (op === 'access' || op === 'optionalAccess') { lastAccessLHS = value; value = await fn(value); } else if (op === 'call' || op === 'optionalCall') { value = await fn((...args) => value.call(lastAccessLHS, ...args)); lastAccessLHS = undefined; } } return value; } var _class; var _class2; var _class3; var _class4; var _class5; var _class6;
+
+
+var _chunkJ7SXTSFIcjs = require('./chunk-J7SXTSFI.cjs');
 
 // src/engine/diffusion-engine.ts
-import * as ort4 from "onnxruntime-web";
-import { AutoTokenizer } from "@huggingface/transformers";
+var _onnxruntimeweb = require('onnxruntime-web'); var ort4 = _interopRequireWildcard(_onnxruntimeweb); var ort3 = _interopRequireWildcard(_onnxruntimeweb); var ort2 = _interopRequireWildcard(_onnxruntimeweb); var ort = _interopRequireWildcard(_onnxruntimeweb);
+var _transformers = require('@huggingface/transformers');
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/idb.js
-var blockedOpens = /* @__PURE__ */ new WeakMap();
-function isBlocked(factory, name) {
-  return blockedOpens.get(factory)?.has(name) ?? false;
-}
-function markBlocked(factory, name) {
-  let names = blockedOpens.get(factory);
-  if (!names) {
-    names = /* @__PURE__ */ new Set();
-    blockedOpens.set(factory, names);
-  }
-  names.add(name);
-}
-function clearBlocked(factory, name) {
-  blockedOpens.get(factory)?.delete(name);
-}
-function openRaw(factory, name, version, storeName) {
-  return new Promise((resolve) => {
-    if (isBlocked(factory, name)) {
-      resolve(void 0);
-      return;
+// ../packages/local-inference/src/modelStore/idbModelStore.ts
+var _idb = require('@seanhogg/builderforce-memory/idb');
+
+// ../packages/local-inference/src/modelStore/streams.ts
+function streamOfBytes(bytes) {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(bytes));
+      controller.close();
     }
-    let request;
-    try {
-      request = version === void 0 ? factory.open(name) : factory.open(name, version);
-    } catch {
-      resolve(void 0);
-      return;
-    }
-    let gaveUp = false;
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(storeName))
-        db.createObjectStore(storeName);
-    };
-    request.onsuccess = () => {
-      const db = request.result;
-      if (gaveUp) {
-        db.close();
-        clearBlocked(factory, name);
-        return;
-      }
-      db.onversionchange = () => db.close();
-      resolve(db);
-    };
-    request.onerror = () => {
-      if (gaveUp)
-        clearBlocked(factory, name);
-      resolve(void 0);
-    };
-    request.onblocked = () => {
-      if (!gaveUp)
-        markBlocked(factory, name);
-      gaveUp = true;
-      resolve(void 0);
-    };
   });
 }
-function storeOf(db, storeName, onClosed) {
-  let closed = false;
-  const close = () => {
-    if (closed)
-      return;
-    closed = true;
-    db.close();
-    onClosed?.();
-  };
-  db.onversionchange = close;
-  db.onclose = close;
-  return {
-    run(mode, fn) {
-      return new Promise((resolve, reject) => {
-        let tx;
-        let req;
-        try {
-          tx = db.transaction(storeName, mode);
-        } catch (error) {
-          reject(error);
-          return;
-        }
-        const failure = () => tx.error ?? req?.error ?? new Error(`IndexedDB transaction on ${storeName} failed`);
-        tx.oncomplete = () => resolve(req.result);
-        tx.onabort = () => reject(failure());
-        tx.onerror = () => reject(failure());
-        try {
-          req = fn(tx.objectStore(storeName));
-        } catch (error) {
-          try {
-            tx.abort();
-          } catch {
-          }
-          reject(error);
-        }
-      });
-    },
-    close
-  };
-}
-async function openIdbStore(factory, config, onClosed) {
-  if (!factory)
-    return void 0;
-  let db = await openRaw(factory, config.dbName, config.version, config.storeName);
-  if (!db) {
-    db = await openRaw(factory, config.dbName, void 0, config.storeName);
-    if (!db)
-      return void 0;
+async function collectBytes(stream) {
+  const reader = stream.getReader();
+  const parts = [];
+  let total = 0;
+  for (; ; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    total += value.byteLength;
   }
-  if (!db.objectStoreNames.contains(config.storeName)) {
-    const next = db.version + 1;
-    db.close();
-    db = await openRaw(factory, config.dbName, next, config.storeName);
-    if (!db || !db.objectStoreNames.contains(config.storeName))
-      return void 0;
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.byteLength;
   }
-  return storeOf(db, config.storeName, onClosed);
-}
-function lazyIdbStore(factory, config) {
-  let opened;
-  return () => {
-    if (opened)
-      return opened;
-    const attempt = openIdbStore(factory, config, () => {
-      if (opened === attempt)
-        opened = void 0;
-    });
-    opened = attempt;
-    void attempt.then((store) => {
-      if (!store && opened === attempt)
-        opened = void 0;
-    });
-    return attempt;
-  };
+  return out.buffer;
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/inference/modelCache.js
+// ../packages/local-inference/src/modelStore/idbModelStore.ts
 function isArrayBuffer(value) {
   return value instanceof ArrayBuffer || Object.prototype.toString.call(value) === "[object ArrayBuffer]";
 }
 function toEntry(id, value) {
-  if (value === void 0 || value === null)
-    return void 0;
-  if (isArrayBuffer(value))
-    return { id, bytes: value, size: value.byteLength, storedAt: 0 };
+  if (value === void 0 || value === null) return void 0;
+  if (isArrayBuffer(value)) return { id, bytes: value, size: value.byteLength, storedAt: 0 };
   return value;
 }
-function createModelCache(options = {}) {
-  const factory = options.indexedDB ?? globalThis.indexedDB;
+function createIdbModelStore(options = {}) {
+  const factory = _nullishCoalesce(options.indexedDB, () => ( globalThis.indexedDB));
   const config = {
-    dbName: options.dbName ?? "bfwc-inference-models",
-    storeName: options.storeName ?? "models",
-    version: options.dbVersion ?? 1
+    dbName: _nullishCoalesce(options.dbName, () => ( "bfwc-inference-models")),
+    storeName: _nullishCoalesce(options.storeName, () => ( "models")),
+    version: _nullishCoalesce(options.dbVersion, () => ( 1))
   };
   const raw = options.valueFormat === "raw";
-  const open = lazyIdbStore(factory, config);
-  return {
+  const open = _idb.lazyIdbStore.call(void 0, factory, config);
+  const store = {
     async get(id) {
-      const store = await open();
-      if (!store)
-        return void 0;
-      return toEntry(id, await store.run("readonly", (s) => s.get(id)));
+      const db = await open();
+      if (!db) return void 0;
+      return toEntry(id, await db.run("readonly", (s) => s.get(id)));
     },
     async put(id, entry) {
-      const store = await open();
-      if (!store)
-        return;
+      const db = await open();
+      if (!db) return;
       const value = raw ? entry.bytes : { ...entry, id, storedAt: Date.now() };
-      await store.run("readwrite", (s) => s.put(value, id));
+      await db.run("readwrite", (s) => s.put(value, id));
+    },
+    async putStream(id, body) {
+      const bytes = await collectBytes(body);
+      await store.put(id, { bytes, size: bytes.byteLength });
+    },
+    async open(id) {
+      const entry = await store.get(id);
+      return entry ? { stream: streamOfBytes(entry.bytes), bytes: entry.size } : void 0;
     },
     async has(id) {
-      const store = await open();
-      if (!store)
-        return false;
-      return await store.run("readonly", (s) => s.count(id)) > 0;
+      const db = await open();
+      if (!db) return false;
+      return await db.run("readonly", (s) => s.count(id)) > 0;
+    },
+    async size(id) {
+      return await _asyncOptionalChain([(await store.get(id)), 'optionalAccess', async _2 => _2.size]);
     },
     async delete(id) {
-      await (await open())?.run("readwrite", (s) => s.delete(id));
+      await await _asyncOptionalChain([(await open()), 'optionalAccess', async _3 => _3.run, 'call', async _4 => _4("readwrite", (s) => s.delete(id))]);
     },
     async keys() {
-      const store = await open();
-      if (!store)
-        return [];
-      return (await store.run("readonly", (s) => s.getAllKeys())).map(String);
+      const db = await open();
+      if (!db) return [];
+      return (await db.run("readonly", (s) => s.getAllKeys())).map(String);
     }
   };
+  return store;
+}
+
+// ../packages/local-inference/src/runtimes.ts
+var BROWSER_ENGINE_BASE_URL = "http://browser.local";
+var BFI_ENGINE_BASE_URL = "http://bfi.local";
+var WEBLLM_ENGINE_BASE_URL = "http://webllm.local";
+var KIMI_CODE_CATALOG_ALIASES = {
+  "k2": "moonshotai/kimi-k2",
+  "kimi-k2": "moonshotai/kimi-k2",
+  "kimi-k2-0905": "moonshotai/kimi-k2-0905",
+  "kimi-k2-thinking": "moonshotai/kimi-k2-thinking",
+  "k2.5": "moonshotai/kimi-k2.5",
+  "kimi-k2.5": "moonshotai/kimi-k2.5",
+  "k2.6": "moonshotai/kimi-k2.6",
+  "kimi-k2.6": "moonshotai/kimi-k2.6",
+  "kimi-k2.7-code": "moonshotai/kimi-k2.7-code",
+  "k3": "moonshotai/kimi-k3",
+  "kimi-k3": "moonshotai/kimi-k3",
+  "kimi-k3.1-pro": "moonshotai/kimi-k3.1-pro",
+  // The book prices Kimi's moving alias under its own `~` id; there is no plain `moonshotai/kimi-latest`.
+  "kimi-latest": "~moonshotai/kimi-latest"
+};
+var RUNTIME_DATA = [
+  { id: "bfi-serve", automaticRank: 30, label: "Synapse", onDevice: true, catalog: "probe", tools: "all", reach: "http", ownedBy: "bfi", serverStamped: true },
+  {
+    id: "ollama",
+    automaticRank: 50,
+    label: "Ollama",
+    onDevice: true,
+    defaultBaseUrl: "http://127.0.0.1:11434",
+    catalog: "probe",
+    tools: "probe",
+    reach: "http"
+  },
+  {
+    id: "freetoken",
+    automaticRank: 60,
+    label: "FreeToken",
+    onDevice: true,
+    defaultBaseUrl: "http://127.0.0.1:1919",
+    catalog: "probe",
+    tools: "unknown",
+    reach: "http"
+  },
+  {
+    id: "bfi",
+    automaticRank: 20,
+    label: "Builderforce engine",
+    onDevice: true,
+    defaultBaseUrl: BFI_ENGINE_BASE_URL,
+    catalog: "declared",
+    tools: "all",
+    reach: "page",
+    fallbackReach: "host",
+    serverStamped: true
+  },
+  {
+    id: "webllm",
+    automaticRank: 10,
+    label: "WebLLM",
+    onDevice: true,
+    defaultBaseUrl: WEBLLM_ENGINE_BASE_URL,
+    catalog: "declared",
+    tools: "unknown",
+    reach: "page",
+    serverStamped: true
+  },
+  {
+    id: "browser",
+    automaticRank: 40,
+    // PRD 42 · A1 — generic; the probe row carries the vendor's label ("Gemini Nano",
+    // "Phi-4-mini"), so the picker shows "Gemini Nano (Chrome)" / "Phi-4-mini (Edge)".
+    label: "Built-in model",
+    labelFromProbe: true,
+    onDevice: true,
+    defaultBaseUrl: BROWSER_ENGINE_BASE_URL,
+    catalog: "declared",
+    tools: "unknown",
+    reach: "page",
+    serverStamped: true
+  },
+  { id: "kimi-code", automaticRank: Number.POSITIVE_INFINITY, label: "Kimi Code", onDevice: false, catalog: "declared", tools: "all", reach: "http", gatewayVendor: "kimi-code", catalogAliases: KIMI_CODE_CATALOG_ALIASES, providerSampling: true, accountProvider: "kimi" }
+];
+var LOCAL_RUNTIMES = RUNTIME_DATA;
+var HTTP_LOCAL_RUNTIMES = LOCAL_RUNTIMES.filter((r) => r.reach === "http");
+var LOCAL_RUNTIME_IDS = LOCAL_RUNTIMES.map((r) => r.id);
+var ON_DEVICE_RUNTIME_IDS = LOCAL_RUNTIMES.filter((r) => r.onDevice).map(
+  (r) => r.id
+);
+var SERVER_STAMPED_RUNTIME_IDS = LOCAL_RUNTIMES.filter((r) => r.serverStamped).map(
+  (r) => r.id
+);
+var HOST_FALLBACK_RUNTIMES = LOCAL_RUNTIMES.filter((r) => r.fallbackReach === "host");
+
+// ../packages/local-inference/src/ref.ts
+var LOCAL_MODEL_PREFIX = "local/";
+function formatLocalModelRef(runtime, model) {
+  return `${LOCAL_MODEL_PREFIX}${runtime}/${model}`;
+}
+
+// ../packages/local-inference/src/webllmCatalog.generated.ts
+var WEBLLM_CATALOG = [
+  { modelId: "snowflake-arctic-embed-s-q0f32-MLC-b4", label: "Snowflake Arctic Embed S \xB7 B4", family: "snowflake-arctic-embed", params: 33e6, bytes: 132e6, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 250305577, f16: false, uses: ["embedding"], recommended: true },
+  { modelId: "SmolLM2-135M-Instruct-q0f16-MLC", label: "SmolLM2 135M Instruct", family: "smollm2", params: 135e6, bytes: 27e7, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 377162301, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "SmolLM2-360M-Instruct-q4f16_1-MLC", label: "SmolLM2 360M Instruct", family: "smollm2", params: 36e7, bytes: 2025e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 394327491, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "snowflake-arctic-embed-m-q0f32-MLC-b4", label: "Snowflake Arctic Embed M \xB7 B4", family: "snowflake-arctic-embed", params: 109e6, bytes: 436e6, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 565601894, f16: false, uses: ["embedding"], recommended: true },
+  { modelId: "TinyLlama-1.1B-Chat-v0.4-q4f16_1-MLC-1k", label: "TinyLlama 1.1B Chat v0.4 \xB7 1K", family: "tinyllama", params: 11e8, bytes: 61875e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 708040458, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "TinyLlama-1.1B-Chat-v1.0-q4f16_1-MLC-1k", label: "TinyLlama 1.1B Chat v1.0 \xB7 1K", family: "tinyllama", params: 11e8, bytes: 61875e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 708040458, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "TinyLlama-1.1B-Chat-v0.4-q4f16_1-MLC", label: "TinyLlama 1.1B Chat v0.4", family: "tinyllama", params: 11e8, bytes: 61875e4, contextTokens: 2048, tools: false, lowResource: true, vramBytes: 731109130, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "TinyLlama-1.1B-Chat-v1.0-q4f16_1-MLC", label: "TinyLlama 1.1B Chat v1.0", family: "tinyllama", params: 11e8, bytes: 61875e4, contextTokens: 2048, tools: false, lowResource: true, vramBytes: 731109130, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "gemma3-1b-it-q4f16_1-MLC", label: "Gemma3 1B IT", family: "gemma3", params: 1e9, bytes: 5625e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 745610936, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-3.2-1B-Instruct-q4f16_1-MLC", label: "Llama 3.2 1B Instruct", family: "llama-3.2", params: 1e9, bytes: 5625e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 921740247, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Qwen2-0.5B-Instruct-q4f16_1-MLC", label: "Qwen2 0.5B Instruct", family: "qwen2", params: 5e8, bytes: 28125e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 990505861, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC", label: "Qwen2.5 0.5B Instruct", family: "qwen2.5", params: 5e8, bytes: 28125e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 990505861, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC", label: "Qwen2.5 Coder 0.5B Instruct", family: "qwen2.5-coder", params: 5e8, bytes: 28125e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 990505861, f16: true, uses: ["coding"], recommended: false },
+  { modelId: "snowflake-arctic-embed-s-q0f32-MLC-b32", label: "Snowflake Arctic Embed S \xB7 B32", family: "snowflake-arctic-embed", params: 33e6, bytes: 132e6, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1072504504, f16: false, uses: ["embedding"], recommended: false },
+  { modelId: "phi-1_5-q4f16_1-MLC", label: "Phi 1.5", family: "phi-1_5", params: 142e7, bytes: 79875e4, contextTokens: 2048, tools: false, lowResource: true, vramBytes: 1268871332, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "phi-1_5-q4f16_1-MLC-1k", label: "Phi 1.5 \xB7 1K", family: "phi-1_5", params: 142e7, bytes: 79875e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 1268871332, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3-0.6B-q4f16_1-MLC", label: "Qwen3 0.6B", family: "qwen3", params: 6e8, bytes: 3375e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1471508644, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "snowflake-arctic-embed-m-q0f32-MLC-b32", label: "Snowflake Arctic Embed M \xB7 B32", family: "snowflake-arctic-embed", params: 109e6, bytes: 436e6, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1475881206, f16: false, uses: ["embedding"], recommended: false },
+  { modelId: "gemma-2b-it-q4f16_1-MLC", label: "Gemma 2B IT", family: "gemma", params: 2e9, bytes: 1125e6, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 1548243436, f16: true, bufferBytes: 262144e3, uses: ["chat"], recommended: false },
+  { modelId: "gemma-2b-it-q4f16_1-MLC-1k", label: "Gemma 2B IT \xB7 1K", family: "gemma", params: 2e9, bytes: 1125e6, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 1548243436, f16: true, bufferBytes: 262144e3, uses: ["chat"], recommended: false },
+  { modelId: "stablelm-2-zephyr-1_6b-q4f16_1-MLC-1k", label: "StableLM 2 Zephyr 1.6B \xB7 1K", family: "stablelm-2-zephyr", params: 16e8, bytes: 9e8, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 1585090396, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "gemma-2-2b-it-q4f16_1-MLC-1k", label: "Gemma 2 2B IT \xB7 1K", family: "gemma-2", params: 2e9, bytes: 1125e6, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 1660210381, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3.5-0.8B-q4f16_1-MLC", label: "Qwen3.5 0.8B", family: "qwen3.5", params: 8e8, bytes: 45e7, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1708644106, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2-1.5B-Instruct-q4f16_1-MLC", label: "Qwen2 1.5B Instruct", family: "qwen2", params: 15e8, bytes: 84375e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1708916736, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2-Math-1.5B-Instruct-q4f16_1-MLC", label: "Qwen2 Math 1.5B Instruct", family: "qwen2-math", params: 15e8, bytes: 84375e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1708916736, f16: true, uses: ["math"], recommended: false },
+  { modelId: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", label: "Qwen2.5 1.5B Instruct", family: "qwen2.5", params: 15e8, bytes: 84375e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1708916736, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC", label: "Qwen2.5 Coder 1.5B Instruct", family: "qwen2.5-coder", params: 15e8, bytes: 84375e4, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 1708916736, f16: true, uses: ["coding"], recommended: true },
+  { modelId: "Qwen2.5-Math-1.5B-Instruct-q4f16_1-MLC", label: "Qwen2.5 Math 1.5B Instruct", family: "qwen2.5-math", params: 15e8, bytes: 84375e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1708916736, f16: true, uses: ["math"], recommended: true },
+  { modelId: "SmolLM2-1.7B-Instruct-q4f16_1-MLC", label: "SmolLM2 1.7B Instruct", family: "smollm2", params: 17e8, bytes: 95625e4, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1860373053, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "OLMo-2-0425-1B-Instruct-q4f16_1-MLC", label: "OLMo 2 0425 1B Instruct", family: "olmo-2-0425", params: 1e9, bytes: 5625e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1863057408, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "gemma-2-2b-it-q4f16_1-MLC", label: "Gemma 2 2B IT", family: "gemma-2", params: 2e9, bytes: 1125e6, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 1987366093, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "gemma-2-2b-jpn-it-q4f16_1-MLC", label: "Gemma 2 2B JPN IT", family: "gemma-2", params: 2e9, bytes: 1125e6, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 1987366093, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3-1.7B-q4f16_1-MLC", label: "Qwen3 1.7B", family: "qwen3", params: 17e8, bytes: 984156278, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 2135592796, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "RedPajama-INCITE-Chat-3B-v1-q4f16_1-MLC-1k", label: "RedPajama INCITE Chat 3B v1 \xB7 1K", family: "redpajama-incite-chat", params: 3e9, bytes: 16875e5, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 2140237988, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "stablelm-2-zephyr-1_6b-q4f16_1-MLC", label: "StableLM 2 Zephyr 1.6B", family: "stablelm-2-zephyr", params: 16e8, bytes: 9e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 2189070172, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "phi-2-q4f16_1-MLC-1k", label: "Phi 2 \xB7 1K", family: "phi-2", params: 278e7, bytes: 156375e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 2235532575, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3.5-2B-q4f16_1-MLC", label: "Qwen3.5 2B", family: "qwen3.5", params: 2e9, bytes: 1125e6, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 2354514493, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Hermes-3-Llama-3.2-3B-q4f16_1-MLC", label: "Hermes 3 Llama 3.2 3B", family: "hermes-3-llama-3.2", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 2373651005, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-3.2-3B-Instruct-q4f16_1-MLC", label: "Llama 3.2 3B Instruct", family: "llama-3.2", params: 321e7, bytes: 1816811105, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 2373651005, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Qwen2.5-3B-Instruct-q4f16_1-MLC", label: "Qwen2.5 3B Instruct", family: "qwen2.5", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 2626431222, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC", label: "Qwen2.5 Coder 3B Instruct", family: "qwen2.5-coder", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 2626431222, f16: true, uses: ["coding"], recommended: true },
+  { modelId: "Phi-3-mini-4k-instruct-q4f16_1-MLC-1k", label: "Phi 3 Mini 4k Instruct \xB7 1K", family: "phi-3-mini-4k", params: 382e7, bytes: 214875e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 2642484920, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Phi-3.5-mini-instruct-q4f16_1-MLC-1k", label: "Phi 3.5 Mini Instruct \xB7 1K", family: "phi-3.5-mini", params: 382e7, bytes: 214875e4, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 2642484920, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Ministral-3-3B-Base-2512-q4f16_1-MLC", label: "Ministral 3 3B Base 2512", family: "ministral-3", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 3002796605, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Ministral-3-3B-Instruct-2512-BF16-q4f16_1-MLC", label: "Ministral 3 3B Instruct 2512 BF16", family: "ministral-3", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 3002796605, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Ministral-3-3B-Reasoning-2512-q4f16_1-MLC", label: "Ministral 3 3B Reasoning 2512", family: "ministral-3", params: 3e9, bytes: 16875e5, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 3002796605, f16: true, uses: ["reasoning"], recommended: true },
+  { modelId: "RedPajama-INCITE-Chat-3B-v1-q4f16_1-MLC", label: "RedPajama INCITE Chat 3B v1", family: "redpajama-incite-chat", params: 3e9, bytes: 16875e5, contextTokens: 2048, tools: false, lowResource: false, vramBytes: 3116462244, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "phi-2-q4f16_1-MLC", label: "Phi 2", family: "phi-2", params: 278e7, bytes: 156375e4, contextTokens: 2048, tools: false, lowResource: false, vramBytes: 3202319647, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3-4B-q4f16_1-MLC", label: "Qwen3 4B", family: "qwen3", params: 4e9, bytes: 2279167154, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 3598282916, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Phi-4-mini-instruct-q4f16_1-MLC", label: "Phi 4 Mini Instruct", family: "phi-4-mini", params: 384e7, bytes: 216e7, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 3604563886, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Phi-3-mini-4k-instruct-q4f16_1-MLC", label: "Phi 3 Mini 4k Instruct", family: "phi-3-mini-4k", params: 382e7, bytes: 214875e4, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 3850444472, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Phi-3.5-mini-instruct-q4f16_1-MLC", label: "Phi 3.5 Mini Instruct", family: "phi-3.5-mini", params: 382e7, bytes: 214875e4, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 3850444472, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Qwen3.5-4B-q4f16_1-MLC", label: "Qwen3.5 4B", family: "qwen3.5", params: 4e9, bytes: 225e7, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4055703224, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Phi-3.5-vision-instruct-q4f16_1-MLC", label: "Phi 3.5 Vision Instruct", family: "phi-3.5-vision", params: 415e7, bytes: 2334375e3, contextTokens: 4096, tools: false, lowResource: true, vramBytes: 4144161096, f16: true, uses: ["vision"], recommended: false },
+  { modelId: "Hermes-2-Pro-Mistral-7B-q4f16_1-MLC", label: "Hermes 2 Pro Mistral 7B", family: "hermes-2-pro-mistral", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: true, lowResource: false, vramBytes: 4229200609, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Mistral-7B-Instruct-v0.2-q4f16_1-MLC", label: "Mistral 7B Instruct v0.2", family: "mistral", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4795546993, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Mistral-7B-Instruct-v0.3-q4f16_1-MLC", label: "Mistral 7B Instruct v0.3", family: "mistral", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4795546993, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "NeuralHermes-2.5-Mistral-7B-q4f16_1-MLC", label: "NeuralHermes 2.5 Mistral 7B", family: "neuralhermes-2.5-mistral", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4795546993, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "OpenHermes-2.5-Mistral-7B-q4f16_1-MLC", label: "OpenHermes 2.5 Mistral 7B", family: "openhermes-2.5-mistral", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4795546993, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "WizardMath-7B-V1.1-q4f16_1-MLC", label: "WizardMath 7B V1.1", family: "wizardmath", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 4795546993, f16: true, uses: ["math"], recommended: false },
+  { modelId: "Llama-3-8B-Instruct-q4f16_1-MLC-1k", label: "Llama 3 8B Instruct \xB7 1K", family: "llama-3", params: 8e9, bytes: 45e8, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 4821708964, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-3.1-8B-Instruct-q4f16_1-MLC-1k", label: "Llama 3.1 8B Instruct \xB7 1K", family: "llama-3.1", params: 8e9, bytes: 45e8, contextTokens: 1024, tools: false, lowResource: true, vramBytes: 4821708964, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-2-7b-chat-hf-q4f16_1-MLC-1k", label: "Llama 2 7B Chat HF \xB7 1K", family: "llama-2", params: 7e9, bytes: 39375e5, contextTokens: 1024, tools: false, lowResource: false, vramBytes: 4842869228, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Hermes-3-Llama-3.1-8B-q4f16_1-MLC", label: "Hermes 3 Llama 3.1 8B", family: "hermes-3-llama-3.1", params: 803e7, bytes: 4526847881, contextTokens: 4096, tools: true, lowResource: false, vramBytes: 5112992891, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "Hermes-2-Pro-Llama-3-8B-q4f16_1-MLC", label: "Hermes 2 Pro Llama 3 8B", family: "hermes-2-pro-llama-3", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: true, lowResource: false, vramBytes: 5217850491, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Hermes-2-Theta-Llama-3-8B-q4f16_1-MLC", label: "Hermes 2 Theta Llama 3 8B", family: "hermes-2-theta-llama-3", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5217850491, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC", label: "DeepSeek R1 Distill Llama 8B", family: "deepseek-r1-distill-llama", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5243928576, f16: true, uses: ["reasoning"], recommended: false },
+  { modelId: "Llama-3-8B-Instruct-q4f16_1-MLC", label: "Llama 3 8B Instruct", family: "llama-3", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5243928576, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-3.1-8B-Instruct-q4f16_1-MLC", label: "Llama 3.1 8B Instruct", family: "llama-3.1", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5243928576, f16: true, uses: ["chat"], recommended: true },
+  { modelId: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC", label: "DeepSeek R1 Distill Qwen 7B", family: "deepseek-r1-distill-qwen", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5354731602, f16: true, uses: ["reasoning"], recommended: true },
+  { modelId: "Qwen2-7B-Instruct-q4f16_1-MLC", label: "Qwen2 7B Instruct", family: "qwen2", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5354731602, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2-Math-7B-Instruct-q4f16_1-MLC", label: "Qwen2 Math 7B Instruct", family: "qwen2-math", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5354731602, f16: true, uses: ["math"], recommended: false },
+  { modelId: "Qwen2.5-7B-Instruct-q4f16_1-MLC", label: "Qwen2.5 7B Instruct", family: "qwen2.5", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5354731602, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC", label: "Qwen2.5 Coder 7B Instruct", family: "qwen2.5-coder", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5354731602, f16: true, uses: ["coding"], recommended: true },
+  { modelId: "Qwen3-8B-q4f16_1-MLC", label: "Qwen3 8B", family: "qwen3", params: 8e9, bytes: 45e8, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 5972458209, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "gemma-2-9b-it-q4f16_1-MLC", label: "Gemma 2 9B IT", family: "gemma-2", params: 9e9, bytes: 50625e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 6733965558, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Qwen3.5-9B-q4f16_1-MLC", label: "Qwen3.5 9B", family: "qwen3.5", params: 9e9, bytes: 50625e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 6745499894, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "OLMo-2-1124-7B-Instruct-q4f16_1-MLC", label: "OLMo 2 1124 7B Instruct", family: "olmo-2-1124", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 6793734390, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-2-7b-chat-hf-q4f16_1-MLC", label: "Llama 2 7B Chat HF", family: "llama-2", params: 7e9, bytes: 39375e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 7076860396, f16: true, uses: ["chat"], recommended: false },
+  { modelId: "Llama-2-13b-chat-hf-q4f16_1-MLC", label: "Llama 2 13B Chat HF", family: "llama-2", params: 13e9, bytes: 73125e5, contextTokens: 4096, tools: false, lowResource: false, vramBytes: 12387971236, f16: true, uses: ["chat"], recommended: false }
+];
+
+// ../packages/local-inference/src/catalog.ts
+var MIB = 1024 * 1024;
+var WEBGPU_DEFAULT_BINDING_BYTES = 128 * MIB;
+var WEBLLM_FULL_BINDING_BYTES = 1024 * MIB;
+var GIB = 1024 * MIB;
+function bonsai(size, params, bytes, contextTokens, layers, cpuMinMemory) {
+  const model = `bonsai-${size.toLowerCase()}-q1_0`;
+  return {
+    ref: formatLocalModelRef("bfi", model),
+    format: "gguf",
+    runtime: "bfi",
+    model,
+    label: `Bonsai ${size} (1-bit)`,
+    family: "bonsai",
+    params,
+    bytes,
+    contextTokens,
+    kv: { layers, kvHeads: 8, headDim: 128 },
+    tools: true,
+    uses: ["chat"],
+    recommended: true,
+    source: { kind: "hf-file", repo: `prism-ml/Bonsai-${size}-gguf`, file: `Bonsai-${size}-Q1_0.gguf` },
+    requires: { minBufferBytes: WEBGPU_DEFAULT_BINDING_BYTES, cpu: { minDeviceMemoryBytes: cpuMinMemory } }
+  };
+}
+var ONNX_BONSAI = [
+  { size: "1.7B", params: 17e8, bytes: 9e8, file: "Bonsai-1.7B-q4-ONNX" },
+  { size: "4B", params: 4e9, bytes: 22e8, file: "Bonsai-4B-q4f16-ONNX" },
+  { size: "8B", params: 819e7, bytes: 44e8, file: "Bonsai-8B-q4f16-ONNX" }
+];
+function onnxBonsai(row) {
+  const model = row.file;
+  return {
+    ref: formatLocalModelRef("webllm", model),
+    format: "onnx",
+    runtime: "webllm",
+    model,
+    label: `Bonsai ${row.size} (ONNX q4)`,
+    family: "bonsai",
+    params: row.params,
+    bytes: row.bytes,
+    contextTokens: 32768,
+    tools: false,
+    uses: ["chat"],
+    recommended: false,
+    source: { kind: "hf-file", repo: "prism-ml/Bonsai-ONNX", file: row.file },
+    requires: { minBufferBytes: WEBGPU_DEFAULT_BINDING_BYTES }
+  };
+}
+var ONNX_BONSAI_CATALOG = ONNX_BONSAI.map(onnxBonsai);
+function webllm(entry) {
+  const binding = entry.lowResource ? WEBGPU_DEFAULT_BINDING_BYTES : WEBLLM_FULL_BINDING_BYTES;
+  return {
+    ref: formatLocalModelRef("webllm", entry.modelId),
+    runtime: "webllm",
+    model: entry.modelId,
+    label: entry.label,
+    family: entry.family,
+    params: entry.params,
+    bytes: entry.bytes,
+    contextTokens: entry.contextTokens,
+    tools: entry.tools,
+    uses: entry.uses,
+    recommended: entry.recommended,
+    source: { kind: "webllm", modelId: entry.modelId },
+    requires: {
+      ...entry.f16 ? { f16: true } : {},
+      minBufferBytes: Math.max(binding, _nullishCoalesce(entry.bufferBytes, () => ( 0))),
+      vramBytes: entry.vramBytes
+    }
+  };
+}
+var LOCAL_MODEL_CATALOG = [
+  // CPU floors: the device RAM a row needs to run without a GPU. An unreported RAM reads
+  // as 2 GiB on a phone or tablet (Rust `kv_plan`), so there only 1.7B is offered, and as
+  // 8 GiB on a desktop (`assumedDeviceMemoryBytes`); 4B needs 4 GiB, 8B 8 GiB — and every
+  // row must also fit `cpuMemoryCeiling` (half the RAM, wasm32's cap).
+  bonsai("1.7B", 17e8, 248302272, 32768, 28, 2 * GIB),
+  bonsai("4B", 4e9, 572270624, 32768, 36, 4 * GIB),
+  bonsai("8B", 819e7, 1158654496, 65536, 36, 8 * GIB),
+  ...WEBLLM_CATALOG.map(webllm)
+];
+
+// ../packages/local-inference/src/fit.ts
+function deviceMemoryFit(availableBytes, requiredBytes) {
+  if (availableBytes === null || availableBytes === void 0) return { fits: true };
+  if (availableBytes >= requiredBytes) return { fits: true };
+  return { fits: false, availableBytes, requiredBytes };
+}
+
+// src/engine/residency/weight-store.ts
+var WEIGHT_DB = {
+  dbName: "builderforce-studio-weights",
+  storeName: "weights",
+  dbVersion: 1
+};
+function createWeightStore(indexedDB) {
+  const factory = _nullishCoalesce(indexedDB, () => ( globalThis.indexedDB));
+  const cache = createIdbModelStore({ ...WEIGHT_DB, indexedDB: factory, valueFormat: "raw" });
+  return {
+    async read(key) {
+      try {
+        const entry = await cache.get(key);
+        return _nullishCoalesce(_optionalChain([entry, 'optionalAccess', _5 => _5.bytes]), () => ( null));
+      } catch (e2) {
+        return null;
+      }
+    },
+    async has(key) {
+      try {
+        return await cache.has(key);
+      } catch (e3) {
+        return false;
+      }
+    },
+    async write(key, bytes) {
+      try {
+        await cache.put(key, { bytes, size: bytes.byteLength });
+        return await cache.has(key);
+      } catch (e4) {
+        return false;
+      }
+    },
+    canPersist: () => factory !== void 0
+  };
+}
+var shared = null;
+function weightStore() {
+  shared ??= createWeightStore();
+  return shared;
+}
+
+// src/engine/weight-cache.ts
+var DEFAULT_R2_BASE = "https://api.builderforce.ai/api/studio/weights";
+var HF_BASE = "https://huggingface.co";
+var DEFAULT_WEIGHT_SOURCES = ["r2-proxy", "huggingface-cdn"];
+function deriveR2Base(baseUrl) {
+  if (!baseUrl) return void 0;
+  return `${baseUrl.replace(/\/$/, "")}/api/studio/weights`;
+}
+async function getOrFetchWeight(opts) {
+  const store = weightStore();
+  const cached = await store.read(opts.cacheKey);
+  if (cached) {
+    _optionalChain([opts, 'access', _6 => _6.onProgress, 'optionalCall', _7 => _7(cached.byteLength, cached.byteLength)]);
+    return cached;
+  }
+  const buffer = await fetchFromAnySource(opts);
+  if (!await store.write(opts.cacheKey, buffer)) _optionalChain([opts, 'access', _8 => _8.onPersistFailed, 'optionalCall', _9 => _9()]);
+  return buffer;
+}
+async function fetchFromAnySource(opts) {
+  const errors = [];
+  for (const source of opts.sources) {
+    try {
+      return await fetchFromSource(source, opts);
+    } catch (err) {
+      errors.push(err instanceof Error ? err : new Error(String(err)));
+    }
+  }
+  const detail = errors.map((e) => e.message).join(" | ");
+  throw new Error(`All weight sources failed for ${opts.cacheKey}: ${detail}`);
+}
+async function fetchFromSource(source, opts) {
+  const { url, headers } = resolveSource(source, opts);
+  const res = await fetch(url, { headers, signal: opts.signal });
+  if (!res.ok || !res.body) {
+    throw new Error(`${source} ${url} \u2192 HTTP ${res.status}`);
+  }
+  const totalHeader = res.headers.get("content-length");
+  const total = totalHeader ? Number(totalHeader) : null;
+  const reader = res.body.getReader();
+  const chunks = [];
+  let received = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.byteLength;
+    _optionalChain([opts, 'access', _10 => _10.onProgress, 'optionalCall', _11 => _11(received, total)]);
+  }
+  const buf = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    buf.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return buf.buffer;
+}
+function resolveSource(source, opts) {
+  if (source === "r2-proxy") {
+    const base = _nullishCoalesce(opts.r2Base, () => ( DEFAULT_R2_BASE));
+    return {
+      url: `${base}/${opts.cacheKey}`,
+      headers: { Authorization: `Bearer ${opts.apiKey}` }
+    };
+  }
+  return {
+    url: `${HF_BASE}/${opts.hfRepo}/resolve/main/${opts.hfPath}`,
+    headers: {}
+  };
+}
+
+// src/engine/offline/tokenizer-store.ts
+
+var TOKENIZER_FILES = ["tokenizer.json", "tokenizer_config.json"];
+function tokenizerCacheKey(repo, file) {
+  return `tokenizer/${repo}/${file}`;
+}
+async function isTokenizerStored(repo) {
+  const store = weightStore();
+  const have = await Promise.all(TOKENIZER_FILES.map((f) => store.has(tokenizerCacheKey(repo, f))));
+  return have.every(Boolean);
+}
+async function loadStoredTokenizer(repo) {
+  const store = weightStore();
+  const [json, config] = await Promise.all(TOKENIZER_FILES.map((f) => store.read(tokenizerCacheKey(repo, f))));
+  if (!json || !config) return null;
+  try {
+    const decode = (buf) => JSON.parse(new TextDecoder().decode(buf));
+    return new (0, _transformers.CLIPTokenizer)(decode(json), decode(config));
+  } catch (e5) {
+    return null;
+  }
+}
+async function storeTokenizerFiles(repo, signal) {
+  const store = weightStore();
+  let bytes = 0;
+  for (const file of TOKENIZER_FILES) {
+    const key = tokenizerCacheKey(repo, file);
+    let buf = await store.read(key);
+    if (!buf) {
+      const url = `${HF_BASE}/${repo}/resolve/main/${file}`;
+      const res = await fetch(url, { signal });
+      if (!res.ok) throw new Error(`tokenizer ${url} \u2192 HTTP ${res.status}`);
+      buf = await res.arrayBuffer();
+      if (!await store.write(key, buf)) {
+        throw new Error(`The tokenizer file ${file} could not be saved for offline use.`);
+      }
+    }
+    bytes += buf.byteLength;
+  }
+  return bytes;
 }
 
 // node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/hardwareProbe.js
@@ -225,10 +555,10 @@ var SIMD_PROBE = new Uint8Array([
   26,
   11
 ]);
-var GIB = 1024 * 1024 * 1024;
+var GIB2 = 1024 * 1024 * 1024;
 function probeDeviceMemoryBytes() {
-  const deviceMemory = globalThis.navigator?.deviceMemory;
-  return typeof deviceMemory === "number" && deviceMemory > 0 ? deviceMemory * GIB : void 0;
+  const deviceMemory = _optionalChain([globalThis, 'access', _12 => _12.navigator, 'optionalAccess', _13 => _13.deviceMemory]);
+  return typeof deviceMemory === "number" && deviceMemory > 0 ? deviceMemory * GIB2 : void 0;
 }
 
 // node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/estimates.js
@@ -251,13 +581,13 @@ function estimateReloadCostMs(input) {
 // node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/clock.js
 function now() {
   const g = globalThis;
-  return g.performance?.now?.() ?? Date.now();
+  return _nullishCoalesce(_optionalChain([g, 'access', _14 => _14.performance, 'optionalAccess', _15 => _15.now, 'optionalCall', _16 => _16()]), () => ( Date.now()));
 }
 
 // node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/envProbe.js
 var DEFAULT_RAM_BYTES = 4 * 1024 * 1024 * 1024;
 function probeRamBytes() {
-  return probeDeviceMemoryBytes() ?? DEFAULT_RAM_BYTES;
+  return _nullishCoalesce(probeDeviceMemoryBytes(), () => ( DEFAULT_RAM_BYTES));
 }
 
 // node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/eviction.js
@@ -376,8 +706,8 @@ function createSpillTier(options) {
   }
   async function deleteQuietly(record) {
     try {
-      await storage?.delete(record);
-    } catch {
+      await _optionalChain([storage, 'optionalAccess', _17 => _17.delete, 'call', _18 => _18(record)]);
+    } catch (e6) {
     }
   }
   function fits(incomingBytes) {
@@ -419,7 +749,7 @@ function createSpillTier(options) {
         setIndex(stored);
         options.onSpill(entry, reason);
         return true;
-      } catch {
+      } catch (e7) {
         return false;
       } finally {
         reserved -= entry.bytes;
@@ -439,7 +769,7 @@ function createSpillTier(options) {
       let restored;
       try {
         restored = await storage.reload(record);
-      } catch {
+      } catch (e8) {
         restored = void 0;
       }
       if (!restored) {
@@ -472,7 +802,7 @@ function selectVictims(query) {
     total += entry.bytes;
     for (let i = 0; i < applicable.length; i++) {
       if (quotaApplies(applicable[i], entry))
-        quotaUsed[i] = (quotaUsed[i] ?? 0) + entry.bytes;
+        quotaUsed[i] = (_nullishCoalesce(quotaUsed[i], () => ( 0))) + entry.bytes;
     }
     if (!entry.pinned)
       evictable.push(entry);
@@ -481,7 +811,7 @@ function selectVictims(query) {
     if (total + query.workspaceBytes + incoming.bytes > query.byteBudget)
       return false;
     for (let i = 0; i < applicable.length; i++) {
-      if ((quotaUsed[i] ?? 0) + incoming.bytes > applicable[i].byteCap)
+      if ((_nullishCoalesce(quotaUsed[i], () => ( 0))) + incoming.bytes > applicable[i].byteCap)
         return false;
     }
     return true;
@@ -500,7 +830,7 @@ function selectVictims(query) {
     total -= candidate.bytes;
     for (let i = 0; i < applicable.length; i++) {
       if (quotaApplies(applicable[i], candidate))
-        quotaUsed[i] = (quotaUsed[i] ?? 0) - candidate.bytes;
+        quotaUsed[i] = (_nullishCoalesce(quotaUsed[i], () => ( 0))) - candidate.bytes;
     }
     chosen.push(candidate);
     if (fits())
@@ -521,7 +851,7 @@ function createWorkspaceController(options) {
     const value = Number.isFinite(bytes) ? bytes : floor;
     return Math.min(cap, Math.max(floor, value));
   }
-  let current = clamp3(options.initialBytes ?? bounds.minBytes);
+  let current = clamp3(_nullishCoalesce(options.initialBytes, () => ( bounds.minBytes)));
   return {
     bytes: () => current,
     apply({ onHit, pressure, residentBytes }) {
@@ -562,15 +892,15 @@ function createMemoryManager(options) {
     throw new Error("createMemoryManager: byteBudget must be a finite number > 0");
   }
   const byteBudget = options.byteBudget;
-  const strategy = options.strategy ?? costAwareStrategy();
-  const pressureThreshold = options.pressureThreshold ?? DEFAULT_PRESSURE;
-  const targetWatermark = Math.min(pressureThreshold, options.targetWatermark ?? DEFAULT_WATERMARK);
-  const eventLogLimit = options.eventLogLimit ?? DEFAULT_EVENT_LIMIT;
-  const now2 = options.now ?? (() => Date.now());
-  const ramBytes = options.ramBytes ?? probeRamBytes();
-  const vramBytes = Math.max(0, options.vramBudgetBytes ?? 0);
-  const storageQuotaBytes = options.storageQuotaBytes ?? 0;
-  const quotas = options.quotas ?? [];
+  const strategy = _nullishCoalesce(options.strategy, () => ( costAwareStrategy()));
+  const pressureThreshold = _nullishCoalesce(options.pressureThreshold, () => ( DEFAULT_PRESSURE));
+  const targetWatermark = Math.min(pressureThreshold, _nullishCoalesce(options.targetWatermark, () => ( DEFAULT_WATERMARK)));
+  const eventLogLimit = _nullishCoalesce(options.eventLogLimit, () => ( DEFAULT_EVENT_LIMIT));
+  const now2 = _nullishCoalesce(options.now, () => ( (() => Date.now())));
+  const ramBytes = _nullishCoalesce(options.ramBytes, () => ( probeRamBytes()));
+  const vramBytes = Math.max(0, _nullishCoalesce(options.vramBudgetBytes, () => ( 0)));
+  const storageQuotaBytes = _nullishCoalesce(options.storageQuotaBytes, () => ( 0));
+  const quotas = _nullishCoalesce(options.quotas, () => ( []));
   const residents = /* @__PURE__ */ new Map();
   const log = [];
   let residentTotal = 0;
@@ -592,11 +922,11 @@ function createMemoryManager(options) {
   });
   const workspace = createWorkspaceController({
     bounds: {
-      minBytes: Math.max(0, options.workspace?.minBytes ?? 0),
-      maxBytes: Math.max(0, options.workspace?.maxBytes ?? 0)
+      minBytes: Math.max(0, _nullishCoalesce(_optionalChain([options, 'access', _19 => _19.workspace, 'optionalAccess', _20 => _20.minBytes]), () => ( 0))),
+      maxBytes: Math.max(0, _nullishCoalesce(_optionalChain([options, 'access', _21 => _21.workspace, 'optionalAccess', _22 => _22.maxBytes]), () => ( 0)))
     },
     byteBudget,
-    initialBytes: options.workspace?.initialBytes
+    initialBytes: _optionalChain([options, 'access', _23 => _23.workspace, 'optionalAccess', _24 => _24.initialBytes])
   });
   function putResident(entry) {
     const previous = residents.get(entry.id);
@@ -639,7 +969,7 @@ function createMemoryManager(options) {
   function drop(entry, reason) {
     removeResident(entry.id);
     evictions += 1;
-    strategy.observe?.({ kind: "evict", entry });
+    _optionalChain([strategy, 'access', _25 => _25.observe, 'optionalCall', _26 => _26({ kind: "evict", entry })]);
     record({ kind: "evict", id: entry.id, bytes: entry.bytes, reason });
   }
   function placeTier(entry) {
@@ -665,7 +995,7 @@ function createMemoryManager(options) {
       if (!(entry.bytes >= 0) || !Number.isFinite(entry.bytes)) {
         return { admitted: false, spilled: false, replaced: false, evicted: [], reason: "invalid footprint" };
       }
-      const wantSpill = admitOptions?.spill !== false && spill.enabled;
+      const wantSpill = _optionalChain([admitOptions, 'optionalAccess', _27 => _27.spill]) !== false && spill.enabled;
       if (entry.bytes > byteBudget) {
         const spilledOk = wantSpill && await spill.retain(entry, "entry exceeds the hard byte budget");
         return notAdmitted(spilledOk, "spilled: entry larger than byte budget", "rejected: entry larger than byte budget");
@@ -701,8 +1031,8 @@ function createMemoryManager(options) {
       const tracked = {
         ...entry,
         tier: placeTier(entry),
-        pinned: admitOptions?.pin === true || entry.pinned === true,
-        admittedAt: existing?.admittedAt ?? tick,
+        pinned: _optionalChain([admitOptions, 'optionalAccess', _28 => _28.pin]) === true || entry.pinned === true,
+        admittedAt: _nullishCoalesce(_optionalChain([existing, 'optionalAccess', _29 => _29.admittedAt]), () => ( tick)),
         lastUsedAt: tick,
         hits: 0,
         arcList: "t1"
@@ -710,7 +1040,7 @@ function createMemoryManager(options) {
       putResident(tracked);
       const forgettingPriorSpill = spill.forget(entry.id);
       admissions += 1;
-      strategy.observe?.({ kind: "admit", entry: tracked });
+      _optionalChain([strategy, 'access', _30 => _30.observe, 'optionalCall', _31 => _31({ kind: "admit", entry: tracked })]);
       record({
         kind: "admit",
         id: entry.id,
@@ -747,17 +1077,17 @@ function createMemoryManager(options) {
         const spilled = spill.get(id);
         const ghost = {
           id,
-          group: spilled?.group ?? "",
-          component: spilled?.component,
-          bytes: spilled?.bytes ?? 0,
-          reloadCostMs: spilled?.reloadCostMs ?? 0,
-          reuseProbability: spilled?.reuseProbability ?? 0,
+          group: _nullishCoalesce(_optionalChain([spilled, 'optionalAccess', _32 => _32.group]), () => ( "")),
+          component: _optionalChain([spilled, 'optionalAccess', _33 => _33.component]),
+          bytes: _nullishCoalesce(_optionalChain([spilled, 'optionalAccess', _34 => _34.bytes]), () => ( 0)),
+          reloadCostMs: _nullishCoalesce(_optionalChain([spilled, 'optionalAccess', _35 => _35.reloadCostMs]), () => ( 0)),
+          reuseProbability: _nullishCoalesce(_optionalChain([spilled, 'optionalAccess', _36 => _36.reuseProbability]), () => ( 0)),
           tier: "storage",
           admittedAt: 0,
           lastUsedAt: 0,
           hits: 0
         };
-        strategy.observe?.({ kind: "miss", entry: ghost });
+        _optionalChain([strategy, 'access', _37 => _37.observe, 'optionalCall', _38 => _38({ kind: "miss", entry: ghost })]);
         record({ kind: "miss", id, reason: spilled ? "miss: spilled to storage" : "miss: not resident" });
         return { hit: false };
       }
@@ -770,7 +1100,7 @@ function createMemoryManager(options) {
       };
       putResident(touched);
       hits += 1;
-      strategy.observe?.({ kind: "hit", entry: touched });
+      _optionalChain([strategy, 'access', _39 => _39.observe, 'optionalCall', _40 => _40({ kind: "hit", entry: touched })]);
       record({ kind: "hit", id, reason: `hit #${touched.hits}` });
       applyWorkspace(true);
       return { hit: true, entry: snapshot(touched) };
@@ -919,11 +1249,11 @@ function createLoadRegistry(options) {
     const signal = startOptions.signal;
     const forward = () => controller.abort();
     let promise;
-    if (signal?.aborted) {
+    if (_optionalChain([signal, 'optionalAccess', _41 => _41.aborted])) {
       controller.abort();
       promise = Promise.reject(abortErrorOf(signal));
     } else {
-      signal?.addEventListener("abort", forward, { once: true });
+      _optionalChain([signal, 'optionalAccess', _42 => _42.addEventListener, 'call', _43 => _43("abort", forward, { once: true })]);
       promise = (async () => options.loader(target, controller.signal))();
     }
     const rec = {
@@ -940,11 +1270,11 @@ function createLoadRegistry(options) {
     };
     inFlight.set(target.id, rec);
     promise.then((value) => {
-      signal?.removeEventListener("abort", forward);
+      _optionalChain([signal, 'optionalAccess', _44 => _44.removeEventListener, 'call', _45 => _45("abort", forward)]);
       settle(rec);
       options.onLoaded(rec, value);
     }, (error) => {
-      signal?.removeEventListener("abort", forward);
+      _optionalChain([signal, 'optionalAccess', _46 => _46.removeEventListener, 'call', _47 => _47("abort", forward)]);
       settle(rec);
       options.onFailed(rec, rec.controller.signal.aborted || isAbortError(error));
     });
@@ -1005,13 +1335,13 @@ function predictFromGraph(rootId, graph, index) {
   for (let depth = 0; depth < 8 && frontier.length > 0; depth += 1) {
     const next = [];
     for (const from of frontier) {
-      const fromConfidence = confidence.get(from) ?? 1;
+      const fromConfidence = _nullishCoalesce(confidence.get(from), () => ( 1));
       for (const edge of graph.edges) {
         if (edge.from !== from)
           continue;
         if (seen.has(edge.to))
           continue;
-        const weight = clamp013(edge.weight ?? 1);
+        const weight = clamp013(_nullishCoalesce(edge.weight, () => ( 1)));
         const conf = clamp013(fromConfidence * weight);
         seen.add(edge.to);
         confidence.set(edge.to, conf);
@@ -1041,7 +1371,7 @@ function predictFromHistory(history, index) {
     const to = history[i];
     if (from !== last || to === void 0)
       continue;
-    counts.set(to, (counts.get(to) ?? 0) + 1);
+    counts.set(to, (_nullishCoalesce(counts.get(to), () => ( 0))) + 1);
     total += 1;
   }
   if (total === 0)
@@ -1064,7 +1394,7 @@ function predictFromHistory(history, index) {
 function predictFromContext(context, index) {
   const out = [];
   const profile = context.profile;
-  for (const id of profile?.expects ?? []) {
+  for (const id of _nullishCoalesce(_optionalChain([profile, 'optionalAccess', _48 => _48.expects]), () => ( []))) {
     if (id === context.target)
       continue;
     out.push({
@@ -1079,19 +1409,19 @@ function predictFromContext(context, index) {
     decode: "stage:postprocess",
     postprocess: void 0
   };
-  const nextStage = profile?.stage ? stageExpectation[profile.stage] : void 0;
+  const nextStage = _optionalChain([profile, 'optionalAccess', _49 => _49.stage]) ? stageExpectation[profile.stage] : void 0;
   if (nextStage && index.has(nextStage)) {
     out.push({
       target: targetFor(index, nextStage),
       strategy: "context",
       confidence: 0.6,
-      reason: `context: stage ${profile?.stage} implies ${nextStage}`
+      reason: `context: stage ${_optionalChain([profile, 'optionalAccess', _50 => _50.stage])} implies ${nextStage}`
     });
   }
-  const labels = profile?.labels ?? [];
+  const labels = _nullishCoalesce(_optionalChain([profile, 'optionalAccess', _51 => _51.labels]), () => ( []));
   if (labels.length > 0) {
     for (const candidate of index.values()) {
-      const candidateLabels = candidate.meta?.labels;
+      const candidateLabels = _optionalChain([candidate, 'access', _52 => _52.meta, 'optionalAccess', _53 => _53.labels]);
       if (!Array.isArray(candidateLabels))
         continue;
       const overlap = labels.filter((l) => candidateLabels.includes(l));
@@ -1292,7 +1622,7 @@ function createPrefetchLedger(options) {
       log.push(full);
       if (log.length > options.eventLogLimit)
         log.splice(0, log.length - options.eventLogLimit);
-      options.onEvent?.(full);
+      _optionalChain([options, 'access', _54 => _54.onEvent, 'optionalCall', _55 => _55(full)]);
     },
     events: () => log,
     noteWait(waitMs) {
@@ -1374,31 +1704,31 @@ function createPrefetcher(config) {
   if (typeof loader !== "function") {
     throw new Error("createPrefetcher: config.loader is required");
   }
-  const shouldThrottle = config.shouldThrottle ?? (() => false);
-  const maxConcurrent = Math.max(1, config.maxConcurrent ?? DEFAULT_MAX_CONCURRENT);
-  const maxTargetsPerRequest = Math.max(1, config.maxTargetsPerRequest ?? DEFAULT_MAX_TARGETS_PER_REQUEST);
-  const historyWindow = Math.max(2, config.historyWindow ?? DEFAULT_HISTORY_WINDOW);
-  const minConfidence = config.minConfidence ?? DEFAULT_MIN_CONFIDENCE;
-  const now2 = config.now ?? now;
-  const targets = createTargetIndex(config.targets ?? [], config.maxKnownTargets ?? DEFAULT_MAX_KNOWN_TARGETS);
+  const shouldThrottle = _nullishCoalesce(config.shouldThrottle, () => ( (() => false)));
+  const maxConcurrent = Math.max(1, _nullishCoalesce(config.maxConcurrent, () => ( DEFAULT_MAX_CONCURRENT)));
+  const maxTargetsPerRequest = Math.max(1, _nullishCoalesce(config.maxTargetsPerRequest, () => ( DEFAULT_MAX_TARGETS_PER_REQUEST)));
+  const historyWindow = Math.max(2, _nullishCoalesce(config.historyWindow, () => ( DEFAULT_HISTORY_WINDOW)));
+  const minConfidence = _nullishCoalesce(config.minConfidence, () => ( DEFAULT_MIN_CONFIDENCE));
+  const now2 = _nullishCoalesce(config.now, () => ( now));
+  const targets = createTargetIndex(_nullishCoalesce(config.targets, () => ( [])), _nullishCoalesce(config.maxKnownTargets, () => ( DEFAULT_MAX_KNOWN_TARGETS)));
   const index = targets.index;
   const history = [];
   const ledger = createPrefetchLedger({
     now: now2,
-    eventLogLimit: Math.max(1, config.eventLogLimit ?? DEFAULT_EVENT_LIMIT2),
+    eventLogLimit: Math.max(1, _nullishCoalesce(config.eventLogLimit, () => ( DEFAULT_EVENT_LIMIT2))),
     onEvent: config.onEvent
   });
   const counters = ledger.counters;
   const resident = createResidentStore({
-    budgetBytes: config.residentBudgetBytes ?? Number.POSITIVE_INFINITY,
-    maxEntries: config.maxResidentEntries ?? DEFAULT_MAX_RESIDENT_ENTRIES
+    budgetBytes: _nullishCoalesce(config.residentBudgetBytes, () => ( Number.POSITIVE_INFINITY)),
+    maxEntries: _nullishCoalesce(config.maxResidentEntries, () => ( DEFAULT_MAX_RESIDENT_ENTRIES))
   });
   const tuner = createSelfTuner({
     now: now2,
-    disableAfter: Math.max(1, config.tuning?.disableAfter ?? DEFAULT_DISABLE_AFTER),
-    minSamples: Math.max(1, config.tuning?.minSamples ?? DEFAULT_MIN_SAMPLES),
-    retryAfterMs: Math.max(0, config.tuning?.retryAfterMs ?? 0),
-    maxTrackedLoads: config.tuning?.maxTrackedLoads ?? DEFAULT_MAX_TRACKED_LOADS
+    disableAfter: Math.max(1, _nullishCoalesce(_optionalChain([config, 'access', _56 => _56.tuning, 'optionalAccess', _57 => _57.disableAfter]), () => ( DEFAULT_DISABLE_AFTER))),
+    minSamples: Math.max(1, _nullishCoalesce(_optionalChain([config, 'access', _58 => _58.tuning, 'optionalAccess', _59 => _59.minSamples]), () => ( DEFAULT_MIN_SAMPLES))),
+    retryAfterMs: Math.max(0, _nullishCoalesce(_optionalChain([config, 'access', _60 => _60.tuning, 'optionalAccess', _61 => _61.retryAfterMs]), () => ( 0))),
+    maxTrackedLoads: _nullishCoalesce(_optionalChain([config, 'access', _62 => _62.tuning, 'optionalAccess', _63 => _63.maxTrackedLoads]), () => ( DEFAULT_MAX_TRACKED_LOADS))
   });
   const loads = createLoadRegistry({
     loader,
@@ -1435,7 +1765,7 @@ function createPrefetcher(config) {
   function isPressure() {
     try {
       return shouldThrottle() === true;
-    } catch {
+    } catch (e9) {
       return false;
     }
   }
@@ -1520,23 +1850,23 @@ function createPrefetcher(config) {
         value = await inFlightRecord.promise;
         creditEntry = resident.peek(target.id);
         markClaimed(target.id);
-      } catch {
+      } catch (e10) {
         hit = false;
-        value = await demandLoad(target, options?.signal);
+        value = await demandLoad(target, _optionalChain([options, 'optionalAccess', _64 => _64.signal]));
       }
     } else {
-      value = await demandLoad(target, options?.signal);
+      value = await demandLoad(target, _optionalChain([options, 'optionalAccess', _65 => _65.signal]));
     }
     const waitMs = Math.max(0, now2() - startedAt);
     if (hit) {
       counters.hits += 1;
-      if (creditEntry?.source === "prefetch")
+      if (_optionalChain([creditEntry, 'optionalAccess', _66 => _66.source]) === "prefetch")
         counters.prefetchHits += 1;
     } else {
       counters.misses += 1;
     }
     ledger.noteWait(waitMs);
-    if (creditEntry?.source === "prefetch")
+    if (_optionalChain([creditEntry, 'optionalAccess', _67 => _67.source]) === "prefetch")
       tuner.creditAvoidedWait(creditEntry.loadMs, waitMs);
     pushHistory(target.id);
     evaluateTuner();
@@ -1551,8 +1881,8 @@ function createPrefetcher(config) {
     ], minConfidence);
     if (predictions.length === 0)
       return [];
-    const signal = options?.signal;
-    if (signal?.aborted)
+    const signal = _optionalChain([options, 'optionalAccess', _68 => _68.signal]);
+    if (_optionalChain([signal, 'optionalAccess', _69 => _69.aborted]))
       return [];
     const acted = startPredictions(predictions);
     if (signal) {
@@ -1577,11 +1907,11 @@ function createPrefetcher(config) {
   }
   function prefetch(target, options) {
     targets.remember(target);
-    const strategy = options?.strategy ?? "explicit";
+    const strategy = _nullishCoalesce(_optionalChain([options, 'optionalAccess', _70 => _70.strategy]), () => ( "explicit"));
     const verdict = decideAdmission(target, strategy);
     if (!verdict.admit)
       return Promise.resolve(verdict.result);
-    const rec = startSpeculative(target, strategy, options?.signal);
+    const rec = startSpeculative(target, strategy, _optionalChain([options, 'optionalAccess', _71 => _71.signal]));
     return rec.promise.then(() => "loaded", () => rec.controller.signal.aborted ? "cancelled" : "failed");
   }
   function cancelAll() {
@@ -1632,176 +1962,21 @@ function createPrefetcher(config) {
   };
 }
 
-// src/engine/residency/weight-store.ts
-var WEIGHT_DB = {
-  dbName: "builderforce-studio-weights",
-  storeName: "weights",
-  dbVersion: 1
-};
-function createWeightStore(indexedDB) {
-  const factory = indexedDB ?? globalThis.indexedDB;
-  const cache = createModelCache({ ...WEIGHT_DB, indexedDB: factory, valueFormat: "raw" });
-  return {
-    async read(key) {
-      try {
-        const entry = await cache.get(key);
-        return entry?.bytes ?? null;
-      } catch {
-        return null;
-      }
-    },
-    async has(key) {
-      try {
-        return await cache.has(key);
-      } catch {
-        return false;
-      }
-    },
-    async write(key, bytes) {
-      try {
-        await cache.put(key, { bytes, size: bytes.byteLength });
-        return await cache.has(key);
-      } catch {
-        return false;
-      }
-    },
-    canPersist: () => factory !== void 0
-  };
-}
-var shared = null;
-function weightStore() {
-  shared ??= createWeightStore();
-  return shared;
-}
-
-// src/engine/weight-cache.ts
-var DEFAULT_R2_BASE = "https://api.builderforce.ai/api/studio/weights";
-var HF_BASE = "https://huggingface.co";
-var DEFAULT_WEIGHT_SOURCES = ["r2-proxy", "huggingface-cdn"];
-function deriveR2Base(baseUrl) {
-  if (!baseUrl) return void 0;
-  return `${baseUrl.replace(/\/$/, "")}/api/studio/weights`;
-}
-async function getOrFetchWeight(opts) {
-  const store = weightStore();
-  const cached = await store.read(opts.cacheKey);
-  if (cached) {
-    opts.onProgress?.(cached.byteLength, cached.byteLength);
-    return cached;
-  }
-  const buffer = await fetchFromAnySource(opts);
-  if (!await store.write(opts.cacheKey, buffer)) opts.onPersistFailed?.();
-  return buffer;
-}
-async function fetchFromAnySource(opts) {
-  const errors = [];
-  for (const source of opts.sources) {
-    try {
-      return await fetchFromSource(source, opts);
-    } catch (err) {
-      errors.push(err instanceof Error ? err : new Error(String(err)));
-    }
-  }
-  const detail = errors.map((e) => e.message).join(" | ");
-  throw new Error(`All weight sources failed for ${opts.cacheKey}: ${detail}`);
-}
-async function fetchFromSource(source, opts) {
-  const { url, headers } = resolveSource(source, opts);
-  const res = await fetch(url, { headers, signal: opts.signal });
-  if (!res.ok || !res.body) {
-    throw new Error(`${source} ${url} \u2192 HTTP ${res.status}`);
-  }
-  const totalHeader = res.headers.get("content-length");
-  const total = totalHeader ? Number(totalHeader) : null;
-  const reader = res.body.getReader();
-  const chunks = [];
-  let received = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    received += value.byteLength;
-    opts.onProgress?.(received, total);
-  }
-  const buf = new Uint8Array(received);
-  let offset = 0;
-  for (const chunk of chunks) {
-    buf.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return buf.buffer;
-}
-function resolveSource(source, opts) {
-  if (source === "r2-proxy") {
-    const base = opts.r2Base ?? DEFAULT_R2_BASE;
-    return {
-      url: `${base}/${opts.cacheKey}`,
-      headers: { Authorization: `Bearer ${opts.apiKey}` }
-    };
-  }
-  return {
-    url: `${HF_BASE}/${opts.hfRepo}/resolve/main/${opts.hfPath}`,
-    headers: {}
-  };
-}
-
-// src/engine/offline/tokenizer-store.ts
-import { CLIPTokenizer } from "@huggingface/transformers";
-var TOKENIZER_FILES = ["tokenizer.json", "tokenizer_config.json"];
-function tokenizerCacheKey(repo, file) {
-  return `tokenizer/${repo}/${file}`;
-}
-async function isTokenizerStored(repo) {
-  const store = weightStore();
-  const have = await Promise.all(TOKENIZER_FILES.map((f) => store.has(tokenizerCacheKey(repo, f))));
-  return have.every(Boolean);
-}
-async function loadStoredTokenizer(repo) {
-  const store = weightStore();
-  const [json, config] = await Promise.all(TOKENIZER_FILES.map((f) => store.read(tokenizerCacheKey(repo, f))));
-  if (!json || !config) return null;
-  try {
-    const decode = (buf) => JSON.parse(new TextDecoder().decode(buf));
-    return new CLIPTokenizer(decode(json), decode(config));
-  } catch {
-    return null;
-  }
-}
-async function storeTokenizerFiles(repo, signal) {
-  const store = weightStore();
-  let bytes = 0;
-  for (const file of TOKENIZER_FILES) {
-    const key = tokenizerCacheKey(repo, file);
-    let buf = await store.read(key);
-    if (!buf) {
-      const url = `${HF_BASE}/${repo}/resolve/main/${file}`;
-      const res = await fetch(url, { signal });
-      if (!res.ok) throw new Error(`tokenizer ${url} \u2192 HTTP ${res.status}`);
-      buf = await res.arrayBuffer();
-      if (!await store.write(key, buf)) {
-        throw new Error(`The tokenizer file ${file} could not be saved for offline use.`);
-      }
-    }
-    bytes += buf.byteLength;
-  }
-  return bytes;
-}
-
 // src/engine/residency/session-residency.ts
-import { probeRamBytes as probeRamBytes2 } from "@seanhogg/builderforce-memory-engine/device";
+var _device = require('@seanhogg/builderforce-memory-engine/device');
 var SESSION_COMPONENTS = ["text_encoder", "unet", "vae_decoder"];
-var MIB = 1024 * 1024;
+var MIB2 = 1024 * 1024;
 var RESIDENT_BUDGET_FRACTION = 0.8;
 function residencyBudgetBytes(probed) {
-  const total = probed.approxMemoryMb !== null ? probed.approxMemoryMb * MIB : probeRamBytes2();
+  const total = probed.approxMemoryMb !== null ? probed.approxMemoryMb * MIB2 : _device.probeRamBytes.call(void 0, );
   return Math.max(1, Math.floor(total * RESIDENT_BUDGET_FRACTION));
 }
 function sessionResidentId(modelId, component) {
   return `${modelId}/${component}`;
 }
 var SessionResidency = class {
-  manager;
-  tier;
+  
+  
   constructor(probed, byteBudget = residencyBudgetBytes(probed)) {
     const onGpu = probed.kind === "webgpu" || probed.kind === "webnn";
     this.tier = onGpu ? "vram" : "ram";
@@ -1849,15 +2024,15 @@ async function releaseQuietly(session) {
   if (!session) return;
   try {
     await session.release();
-  } catch {
+  } catch (e11) {
   }
 }
 
 // src/engine/residency/session-loader.ts
-import * as ort3 from "onnxruntime-web";
+
 
 // src/engine/ort-session.ts
-import * as ort2 from "onnxruntime-web";
+
 
 // src/engine/diffusion-models.ts
 var MODEL_REGISTRY = {
@@ -2058,10 +2233,10 @@ var MODEL_REGISTRY = {
 };
 
 // src/engine/onnx-runtime-config.ts
-import * as ort from "onnxruntime-web";
-import { env as hfEnv } from "@huggingface/transformers";
+
+
 function versionMatchedCdn() {
-  const version = ort.env?.versions?.common;
+  const version = _optionalChain([ort, 'access', _72 => _72.env, 'optionalAccess', _73 => _73.versions, 'optionalAccess', _74 => _74.common]);
   return version ? `https://cdn.jsdelivr.net/npm/onnxruntime-web@${version}/dist/` : "https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/";
 }
 var configured = false;
@@ -2069,7 +2244,7 @@ var hostWasmBase = null;
 var lastOptionWasmCdn = null;
 function setOrtWasmBase(url) {
   hostWasmBase = url ? url.endsWith("/") ? url : `${url}/` : null;
-  if (configured) applyWasmPaths(lastOptionWasmCdn ?? hostWasmBase ?? versionMatchedCdn());
+  if (configured) applyWasmPaths(_nullishCoalesce(_nullishCoalesce(lastOptionWasmCdn, () => ( hostWasmBase)), () => ( versionMatchedCdn())));
 }
 var webgpuEnv = null;
 var appliedWasmPaths = null;
@@ -2080,12 +2255,12 @@ function applyToWebGpuOrt() {
   if (appliedNumThreads !== null) webgpuEnv.wasm.numThreads = appliedNumThreads;
 }
 async function configureWebGpuOrt() {
-  const mod = await import("onnxruntime-web/webgpu");
-  webgpuEnv = mod.env?.wasm ? mod.env : null;
+  const mod = await Promise.resolve().then(() => _interopRequireWildcard(require("onnxruntime-web/webgpu")));
+  webgpuEnv = _optionalChain([mod, 'access', _75 => _75.env, 'optionalAccess', _76 => _76.wasm]) ? mod.env : null;
   applyToWebGpuOrt();
 }
 function applyWasmPaths(wasmPaths) {
-  if (hfEnv.backends?.onnx?.wasm) hfEnv.backends.onnx.wasm.wasmPaths = wasmPaths;
+  if (_optionalChain([_transformers.env, 'access', _77 => _77.backends, 'optionalAccess', _78 => _78.onnx, 'optionalAccess', _79 => _79.wasm])) _transformers.env.backends.onnx.wasm.wasmPaths = wasmPaths;
   ort.env.wasm.wasmPaths = wasmPaths;
   appliedWasmPaths = wasmPaths;
   applyToWebGpuOrt();
@@ -2093,11 +2268,11 @@ function applyWasmPaths(wasmPaths) {
 function configureOnnxRuntime(opts = {}) {
   if (configured) return;
   configured = true;
-  lastOptionWasmCdn = opts.wasmCdn ?? null;
-  const wasmPaths = opts.wasmCdn ?? hostWasmBase ?? versionMatchedCdn();
-  const numThreads = opts.numThreads ?? 1;
-  hfEnv.allowLocalModels = false;
-  if (hfEnv.backends?.onnx?.wasm) hfEnv.backends.onnx.wasm.numThreads = numThreads;
+  lastOptionWasmCdn = _nullishCoalesce(opts.wasmCdn, () => ( null));
+  const wasmPaths = _nullishCoalesce(_nullishCoalesce(opts.wasmCdn, () => ( hostWasmBase)), () => ( versionMatchedCdn()));
+  const numThreads = _nullishCoalesce(opts.numThreads, () => ( 1));
+  _transformers.env.allowLocalModels = false;
+  if (_optionalChain([_transformers.env, 'access', _80 => _80.backends, 'optionalAccess', _81 => _81.onnx, 'optionalAccess', _82 => _82.wasm])) _transformers.env.backends.onnx.wasm.numThreads = numThreads;
   applyWasmPaths(wasmPaths);
   ort.env.wasm.numThreads = numThreads;
   appliedNumThreads = numThreads;
@@ -2106,6 +2281,7 @@ function configureOnnxRuntime(opts = {}) {
 
 // src/engine/ort-session.ts
 configureOnnxRuntime();
+var BYTES_PER_MB = 1024 * 1024;
 function materializeTensor(dtype, raw) {
   const shape = [...raw.shape];
   if (dtype === "float32") {
@@ -2131,13 +2307,16 @@ function pickFirstFloat32(result) {
   return null;
 }
 function checkMemoryForModel(approxMemoryMb, minVramMb, modelId) {
-  if (approxMemoryMb === null) return null;
-  if (approxMemoryMb >= minVramMb) return null;
+  const fit = deviceMemoryFit(
+    approxMemoryMb === null ? null : approxMemoryMb * BYTES_PER_MB,
+    minVramMb * BYTES_PER_MB
+  );
+  if (fit.fits || approxMemoryMb === null) return null;
   return `Insufficient memory for ${modelId}: device reports ~${(approxMemoryMb / 1024).toFixed(1)} GB available, model needs at least ~${(minVramMb / 1024).toFixed(1)} GB. ${lighterModelHint(modelId, approxMemoryMb)}`;
 }
 function lighterModelHint(failingModelId, availableMb) {
   const failing = MODEL_REGISTRY[failingModelId];
-  const failingMin = failing?.minVramMb ?? Infinity;
+  const failingMin = _nullishCoalesce(_optionalChain([failing, 'optionalAccess', _83 => _83.minVramMb]), () => ( Infinity));
   const alternatives = Object.values(MODEL_REGISTRY).filter((m) => m.id !== failingModelId).filter((m) => failing === void 0 || m.engine === failing.engine).filter((m) => m.minVramMb < failingMin).filter((m) => availableMb === null || m.minVramMb <= availableMb).sort((a, b) => a.minVramMb - b.minVramMb).map((m) => m.id);
   if (alternatives.length === 0) {
     return "No lighter model is available \u2014 close other GPU-heavy tabs and retry.";
@@ -2195,12 +2374,12 @@ function assertSessionMatchesSpec(sessionLabel, session, specs) {
 // src/engine/progress.ts
 function reportProgress(label, onProgress) {
   console.info(`[builderforce-studio] ${label}`);
-  onProgress?.(label);
+  _optionalChain([onProgress, 'optionalCall', _84 => _84(label)]);
 }
 
 // src/engine/residency/session-loader.ts
 function sessionBufferBytes(bufs) {
-  return bufs.modelBuf.byteLength + (bufs.externalData?.buf.byteLength ?? 0);
+  return bufs.modelBuf.byteLength + (_nullishCoalesce(_optionalChain([bufs, 'access', _85 => _85.externalData, 'optionalAccess', _86 => _86.buf, 'access', _87 => _87.byteLength]), () => ( 0)));
 }
 async function fetchSessionBuffers(file, component, fetchWeight, onProgress) {
   reportProgress(`Downloading ${component} (${file.model})\u2026`, onProgress);
@@ -2261,32 +2440,32 @@ function modelTargets(model, source) {
     return { id: request.cacheKey, bytes: 0, kind: "weights", meta: { request } };
   });
 }
-var WeightPrefetch = class {
-  prefetcher;
-  lifetime = new AbortController();
-  targets;
-  activity;
-  headroomBytes;
-  isPressured;
-  load;
-  isStored;
-  canPersist;
+var WeightPrefetch = (_class = class {
+  
+  __init() {this.lifetime = new AbortController()}
+  
+  
+  
+  
+  
+  
+  
   /** Targets still to warm, in order. */
-  queue = [];
+  __init2() {this.queue = []}
   /** Ids a fetch has claimed — never warmed (or requeued) again. */
-  claimed = /* @__PURE__ */ new Set();
+  __init3() {this.claimed = /* @__PURE__ */ new Set()}
   /** Ids already retried after a failed persist. */
-  retried = /* @__PURE__ */ new Set();
-  active = null;
-  started = false;
-  stopped = false;
-  constructor(refinementModel, source, deps) {
+  __init4() {this.retried = /* @__PURE__ */ new Set()}
+  __init5() {this.active = null}
+  __init6() {this.started = false}
+  __init7() {this.stopped = false}
+  constructor(refinementModel, source, deps) {;_class.prototype.__init.call(this);_class.prototype.__init2.call(this);_class.prototype.__init3.call(this);_class.prototype.__init4.call(this);_class.prototype.__init5.call(this);_class.prototype.__init6.call(this);_class.prototype.__init7.call(this);
     this.activity = deps.activity;
     this.headroomBytes = deps.headroomBytes;
-    this.isPressured = deps.isPressured ?? (() => false);
-    this.load = deps.load ?? getOrFetchWeight;
-    this.isStored = deps.isStored ?? ((key) => weightStore().has(key));
-    this.canPersist = deps.canPersist ?? (() => weightStore().canPersist());
+    this.isPressured = _nullishCoalesce(deps.isPressured, () => ( (() => false)));
+    this.load = _nullishCoalesce(deps.load, () => ( getOrFetchWeight));
+    this.isStored = _nullishCoalesce(deps.isStored, () => ( ((key) => weightStore().has(key))));
+    this.canPersist = _nullishCoalesce(deps.canPersist, () => ( (() => weightStore().canPersist())));
     this.targets = modelTargets(refinementModel, source);
     this.prefetcher = createPrefetcher({
       loader: (target, signal) => this.warmLoad(target, signal),
@@ -2370,9 +2549,9 @@ var WeightPrefetch = class {
   /** The prefetch loader: warm one file into the store, resolving to its size
    *  so no buffer stays resident in the prefetcher. */
   async warmLoad(target, signal) {
-    const request = target.meta?.request;
+    const request = _optionalChain([target, 'access', _88 => _88.meta, 'optionalAccess', _89 => _89.request]);
     if (!request) throw new Error(`WeightPrefetch: unknown weight target '${target.id}'`);
-    const warm = this.active?.id === target.id ? this.active : null;
+    const warm = _optionalChain([this, 'access', _90 => _90.active, 'optionalAccess', _91 => _91.id]) === target.id ? this.active : null;
     if (await this.isStored(request.cacheKey)) return 0;
     signal.throwIfAborted();
     const bytes = await this.load({
@@ -2397,7 +2576,7 @@ var WeightPrefetch = class {
     this.claimed.add(key);
     this.queue = this.queue.filter((target) => target.id !== key);
     const active = this.active;
-    if (active?.id === key) await active.settled;
+    if (_optionalChain([active, 'optionalAccess', _92 => _92.id]) === key) await active.settled;
     return this.load({ ...request, signal: this.lifetime.signal });
   }
   /** Resolves when the engine is idle, or the warm is disposed. */
@@ -2453,7 +2632,7 @@ var WeightPrefetch = class {
     this.stop("engine disposed");
     for (const id of this.prefetcher.residentIds()) this.prefetcher.release(id);
   }
-};
+}, _class);
 function classify(outcome, warm) {
   if (outcome === "loaded") return warm.persistFailed ? "persist-failed" : "done";
   if (outcome === "cancelled") return warm.cancelledByBusy && !warm.tooLarge ? "requeue" : "skip";
@@ -2532,8 +2711,8 @@ function applyGuidance(cond, uncond, guidance) {
 }
 var DEFAULT_LCM_GUIDANCE_SCALE = 8.5;
 function lcmGuidanceCondEmbedding(descriptor) {
-  const dim = descriptor.lcmGuidanceEmbedDim ?? 256;
-  const w = (descriptor.lcmGuidanceScale ?? DEFAULT_LCM_GUIDANCE_SCALE) - 1;
+  const dim = _nullishCoalesce(descriptor.lcmGuidanceEmbedDim, () => ( 256));
+  const w = (_nullishCoalesce(descriptor.lcmGuidanceScale, () => ( DEFAULT_LCM_GUIDANCE_SCALE))) - 1;
   return guidanceScaleEmbedding(w, dim);
 }
 function guidanceScaleEmbedding(w, dim) {
@@ -2551,7 +2730,7 @@ function guidanceScaleEmbedding(w, dim) {
 
 // src/engine/abort.ts
 function throwIfAborted(signal) {
-  if (signal?.aborted) throw new DOMException("Generation aborted", "AbortError");
+  if (_optionalChain([signal, 'optionalAccess', _93 => _93.aborted])) throw new DOMException("Generation aborted", "AbortError");
 }
 
 // src/engine/diffusion-engine.ts
@@ -2570,27 +2749,27 @@ var UNET_INPUT_BUILDERS = {
     // vector, conditioning the UNet as if guidance≈1 and producing washed,
     // out-of-range latents on the refinement pass. See lcmGuidanceCondEmbedding.
     data: lcmGuidanceCondEmbedding(ctx.descriptor),
-    shape: [1, ctx.descriptor.lcmGuidanceEmbedDim ?? 256]
+    shape: [1, _nullishCoalesce(ctx.descriptor.lcmGuidanceEmbedDim, () => ( 256))]
   })
 };
 var KNOWN_UNET_INPUTS = new Set(
   Object.keys(UNET_INPUT_BUILDERS)
 );
 var PROMPT_EMBEDDING_CACHE_SIZE = 8;
-var DiffusionEngine = class {
-  constructor(opts) {
+var DiffusionEngine = (_class2 = class {
+  constructor(opts) {;_class2.prototype.__init8.call(this);_class2.prototype.__init9.call(this);_class2.prototype.__init10.call(this);_class2.prototype.__init11.call(this);_class2.prototype.__init12.call(this);_class2.prototype.__init13.call(this);
     this.opts = opts;
-    this.residency = opts.residency ?? new SessionResidency(opts.probed);
+    this.residency = _nullishCoalesce(opts.residency, () => ( new SessionResidency(opts.probed)));
   }
-  opts;
-  tokenizer = null;
-  textEncoderSession = null;
-  unetSession = null;
-  vaeSession = null;
-  disposed = false;
+  
+  __init8() {this.tokenizer = null}
+  __init9() {this.textEncoderSession = null}
+  __init10() {this.unetSession = null}
+  __init11() {this.vaeSession = null}
+  __init12() {this.disposed = false}
   /** Insertion-ordered, so the first key is the least recently used. */
-  promptEmbeddings = /* @__PURE__ */ new Map();
-  residency;
+  __init13() {this.promptEmbeddings = /* @__PURE__ */ new Map()}
+  
   // -------------------------------------------------------------------------
   async init() {
     const d = this.descriptor;
@@ -2615,7 +2794,7 @@ var DiffusionEngine = class {
     }
     try {
       reportProgress(`Loading CLIP tokenizer (${d.tokenizerRepo})\u2026`, onProgress);
-      this.tokenizer = await loadStoredTokenizer(d.tokenizerRepo) ?? await AutoTokenizer.from_pretrained(d.tokenizerRepo);
+      this.tokenizer = await _asyncNullishCoalesce(await loadStoredTokenizer(d.tokenizerRepo), async () => ( await _transformers.AutoTokenizer.from_pretrained(d.tokenizerRepo)));
       reportProgress("Tokenizer ready.", onProgress);
       reportProgress(`Loading ${d.id} weights (UNet + text-encoder + VAE)\u2026`, onProgress);
       const fetchWeight = (file) => this.fetchWeight(file);
@@ -2655,7 +2834,7 @@ var DiffusionEngine = class {
     if (this.opts.probed.kind === "webgpu" && this.opts.probed.gpuDevice) {
       try {
         this.opts.probed.gpuDevice.destroy();
-      } catch {
+      } catch (e12) {
       }
     }
   }
@@ -2715,11 +2894,11 @@ var DiffusionEngine = class {
     this.assertDenoiseInputs(inputs);
     const { latentH, latentW } = this.latentDims;
     const latentShape = [1, 4, latentH, latentW];
-    const timesteps = inputs.timesteps ?? this.descriptor.defaultTimesteps;
+    const timesteps = _nullishCoalesce(inputs.timesteps, () => ( this.descriptor.defaultTimesteps));
     const sample = new Float32Array(inputs.latent);
     for (let i = 0; i < timesteps.length; i++) {
       throwIfAborted(inputs.signal);
-      inputs.onStep?.(i + 1, timesteps.length);
+      _optionalChain([inputs, 'access', _94 => _94.onStep, 'optionalCall', _95 => _95(i + 1, timesteps.length)]);
       const t = timesteps[i];
       const noisePred = await this.runUnet({
         sample,
@@ -2857,7 +3036,7 @@ var DiffusionEngine = class {
       { [inputIdsSpec.name]: idTensor },
       "text_encoder"
     );
-    const hidden = out.last_hidden_state?.data ?? pickFirstFloat32(out);
+    const hidden = _nullishCoalesce(_optionalChain([out, 'access', _96 => _96.last_hidden_state, 'optionalAccess', _97 => _97.data]), () => ( pickFirstFloat32(out)));
     if (!hidden) {
       throw new Error("Text encoder returned no Float32 output");
     }
@@ -2899,7 +3078,7 @@ var DiffusionEngine = class {
   async fetchWeight(file) {
     const request = {
       ...weightRequest(this.descriptor, file, this.opts),
-      onProgress: (loaded, total) => this.opts.onWeightProgress?.(file, loaded, total)
+      onProgress: (loaded, total) => _optionalChain([this, 'access', _98 => _98.opts, 'access', _99 => _99.onWeightProgress, 'optionalCall', _100 => _100(file, loaded, total)])
     };
     return this.opts.weightPrefetch ? this.opts.weightPrefetch.fetch(request) : getOrFetchWeight(request);
   }
@@ -2947,13 +3126,13 @@ var DiffusionEngine = class {
     if (!pixels) throw new Error("VAE decoder returned no Float32 output");
     return pixels;
   }
-};
+}, _class2);
 
 // src/engine/residency/engine-activity.ts
-var EngineActivity = class {
-  busy = 0;
-  busyListeners = /* @__PURE__ */ new Set();
-  idleWaiters = [];
+var EngineActivity = (_class3 = class {constructor() { _class3.prototype.__init14.call(this);_class3.prototype.__init15.call(this);_class3.prototype.__init16.call(this); }
+  __init14() {this.busy = 0}
+  __init15() {this.busyListeners = /* @__PURE__ */ new Set()}
+  __init16() {this.idleWaiters = []}
   /** Run `work` with the engine marked busy. */
   async run(work) {
     this.busy += 1;
@@ -2984,11 +3163,11 @@ var EngineActivity = class {
       this.busyListeners.delete(listener);
     };
   }
-};
+}, _class3);
 
 // src/engine/residency/lcm-residency.ts
-var LcmResidency = class {
-  constructor(opts) {
+var LcmResidency = (_class4 = class {
+  constructor(opts) {;_class4.prototype.__init17.call(this);
     this.opts = opts;
     this.sessions = new SessionResidency(opts.probed);
     const refinement = opts.refinementModel;
@@ -2998,10 +3177,10 @@ var LcmResidency = class {
       isPressured: () => this.sessions.isPressured()
     }) : null;
   }
-  opts;
-  sessions;
-  activity = new EngineActivity();
-  prefetch;
+  
+  
+  __init17() {this.activity = new EngineActivity()}
+  
   /** A DiffusionEngine for `model`, wired to the shared residency (and, for the
    *  refinement model, to the weight warm). */
   createEngine(model, view) {
@@ -3024,13 +3203,13 @@ var LcmResidency = class {
   /** Begin warming the refinement model's weights while idle. Call only after
    *  the draft engine's init has resolved. */
   prefetchRefinement() {
-    this.prefetch?.start();
+    _optionalChain([this, 'access', _101 => _101.prefetch, 'optionalAccess', _102 => _102.start, 'call', _103 => _103()]);
   }
   /** Stop background warms and drop their records. Idempotent. */
   dispose() {
-    this.prefetch?.dispose();
+    _optionalChain([this, 'access', _104 => _104.prefetch, 'optionalAccess', _105 => _105.dispose, 'call', _106 => _106()]);
   }
-};
+}, _class4);
 
 // src/engine/frame-interpolator.ts
 function slerp(a, b, t) {
@@ -3140,7 +3319,7 @@ function selectiveScanStepCpu(a) {
   for (let c = 0; c < a.channels; c++) {
     for (let k = 0; k < a.order; k++) {
       const idx = c * a.order + k;
-      next[idx] = a.decay * (a.state[idx] ?? 0) + a.gain * a.pooled[c];
+      next[idx] = a.decay * (_nullishCoalesce(a.state[idx], () => ( 0))) + a.gain * a.pooled[c];
     }
   }
   return next;
@@ -3155,7 +3334,7 @@ async function selectiveScanStepGpu(device, a) {
   pv.setFloat32(8, a.decay, true);
   pv.setFloat32(12, a.gain, true);
   const state = new Float32Array(Math.max(1, total));
-  for (let i = 0; i < total; i++) state[i] = a.state[i] ?? 0;
+  for (let i = 0; i < total; i++) state[i] = _nullishCoalesce(a.state[i], () => ( 0));
   const pooled = new Float32Array(Math.max(1, a.channels));
   pooled.set(a.pooled.subarray(0, a.channels));
   const buffers = [];
@@ -3202,7 +3381,7 @@ async function selectiveScanStep(a, device) {
   if (device && a.channels * a.order > 0) {
     try {
       return await selectiveScanStepGpu(device, a);
-    } catch {
+    } catch (e13) {
     }
   }
   return selectiveScanStepCpu(a);
@@ -3321,7 +3500,7 @@ function latentResidualBiasScale(mode, useImg2Img, img2imgNoiseScale) {
 }
 function applyToLatent(args) {
   const { ctx, latent } = args;
-  const noiseScale = args.noiseScale ?? 1;
+  const noiseScale = _nullishCoalesce(args.noiseScale, () => ( 1));
   if (ctx.strength <= 0 || noiseScale <= 0) return latent;
   const channels = 4;
   const spatial = latent.length / channels;
@@ -3337,7 +3516,7 @@ function applyToLatent(args) {
   return out;
 }
 async function advanceState(state, input, opts = {}) {
-  const decay = opts.decay ?? DEFAULT_SCAN_DECAY;
+  const decay = _nullishCoalesce(opts.decay, () => ( DEFAULT_SCAN_DECAY));
   const pooled = new Float32Array(state.channels);
   const stride = Math.max(1, Math.floor(input.length / state.channels));
   for (let c = 0; c < state.channels; c++) {
@@ -3459,9 +3638,9 @@ function parabolicOffset(sm1, s0, sp1) {
   return off < -0.5 ? -0.5 : off > 0.5 ? 0.5 : off;
 }
 function estimateBlockMotion(a, b, width, height, opts = {}) {
-  const blockSize = Math.max(4, Math.floor(opts.blockSize ?? 16));
-  const searchRadius = Math.max(1, Math.floor(opts.searchRadius ?? 8));
-  const levels = Math.max(1, Math.floor(opts.levels ?? 3));
+  const blockSize = Math.max(4, Math.floor(_nullishCoalesce(opts.blockSize, () => ( 16))));
+  const searchRadius = Math.max(1, Math.floor(_nullishCoalesce(opts.searchRadius, () => ( 8))));
+  const levels = Math.max(1, Math.floor(_nullishCoalesce(opts.levels, () => ( 3))));
   const la = luma(a, width, height);
   const lb = luma(b, width, height);
   const cols = Math.ceil(width / blockSize);
@@ -3558,7 +3737,7 @@ function interpolateFrames(a, b, width, height, t, field) {
 }
 
 // src/engine/scene-planner.ts
-import { BuilderforceClient } from "@seanhogg/builderforce-sdk";
+var _builderforcesdk = require('@seanhogg/builderforce-sdk');
 var DEFAULT_PLANNER_MODEL = "googleai/gemini-2.5-flash";
 var CAMERA_MOVES = [
   "static",
@@ -3616,8 +3795,8 @@ var SHOT_PLANNER_SCHEMA = {
   }
 };
 async function planScene(opts, client) {
-  const c = client ?? new BuilderforceClient({ apiKey: opts.apiKey, baseUrl: opts.baseUrl });
-  const model = opts.plannerModel ?? DEFAULT_PLANNER_MODEL;
+  const c = _nullishCoalesce(client, () => ( new (0, _builderforcesdk.BuilderforceClient)({ apiKey: opts.apiKey, baseUrl: opts.baseUrl })));
+  const model = _nullishCoalesce(opts.plannerModel, () => ( DEFAULT_PLANNER_MODEL));
   const director = await directorPass(c, model, opts);
   const planner = await shotPlannerPass(c, model, opts, director);
   const shots = normaliseShotBudget(
@@ -3642,8 +3821,8 @@ Target length: ${opts.totalFrames} frames.`,
     signal: opts.signal
   });
   return {
-    treatment: typeof parsed?.treatment === "string" ? parsed.treatment : opts.request,
-    characters: Array.isArray(parsed?.characters) ? parsed.characters : []
+    treatment: typeof _optionalChain([parsed, 'optionalAccess', _107 => _107.treatment]) === "string" ? parsed.treatment : opts.request,
+    characters: Array.isArray(_optionalChain([parsed, 'optionalAccess', _108 => _108.characters])) ? parsed.characters : []
   };
 }
 async function shotPlannerPass(client, model, opts, director) {
@@ -3662,7 +3841,7 @@ Distribute exactly ${opts.totalFrames} frames across the shots.`,
     schema: SHOT_PLANNER_SCHEMA,
     signal: opts.signal
   });
-  return { shots: Array.isArray(parsed?.shots) ? parsed.shots : [] };
+  return { shots: Array.isArray(_optionalChain([parsed, 'optionalAccess', _109 => _109.shots])) ? parsed.shots : [] };
 }
 function cameraMoveToMotion(move) {
   switch (move) {
@@ -3744,20 +3923,20 @@ async function structuredCall(client, args) {
       signal: args.signal
     });
   } catch (err) {
-    if (args.signal?.aborted || err?.name === "AbortError") throw err;
+    if (_optionalChain([args, 'access', _110 => _110.signal, 'optionalAccess', _111 => _111.aborted]) || _optionalChain([err, 'optionalAccess', _112 => _112.name]) === "AbortError") throw err;
     return null;
   }
-  const text = completion.choices?.[0]?.message?.content;
+  const text = _optionalChain([completion, 'access', _113 => _113.choices, 'optionalAccess', _114 => _114[0], 'optionalAccess', _115 => _115.message, 'optionalAccess', _116 => _116.content]);
   if (!text || typeof text !== "string") return null;
   try {
     return JSON.parse(text);
-  } catch {
+  } catch (e14) {
     const start = text.indexOf("{");
     const end = text.lastIndexOf("}");
     if (start !== -1 && end > start) {
       try {
         return JSON.parse(text.slice(start, end + 1));
-      } catch {
+      } catch (e15) {
         return null;
       }
     }
@@ -3766,7 +3945,7 @@ async function structuredCall(client, args) {
 }
 
 // src/engine/frame-validator.ts
-import { BuilderforceClient as BuilderforceClient2 } from "@seanhogg/builderforce-sdk";
+
 var DEFAULT_VALIDATOR_MODEL = "googleai/gemini-2.5-flash";
 var DEFAULT_PASS_THRESHOLD = 0.6;
 var ISSUE_KINDS = [
@@ -3798,13 +3977,13 @@ var VALIDATION_SCHEMA = {
   }
 };
 async function validateFrame(opts, client) {
-  const threshold = opts.passThreshold ?? DEFAULT_PASS_THRESHOLD;
+  const threshold = _nullishCoalesce(opts.passThreshold, () => ( DEFAULT_PASS_THRESHOLD));
   const characterBlock = opts.characters && opts.characters.length > 0 ? `Characters that must appear exactly as described:
 ` + opts.characters.map((c) => `- ${c.name}: ${c.appearance}`).join("\n") : "No specific characters to verify.";
   try {
-    const c = client ?? new BuilderforceClient2({ apiKey: opts.apiKey, baseUrl: opts.baseUrl });
+    const c = _nullishCoalesce(client, () => ( new (0, _builderforcesdk.BuilderforceClient)({ apiKey: opts.apiKey, baseUrl: opts.baseUrl })));
     const completion = await c.chat.completions.create({
-      model: opts.validatorModel ?? DEFAULT_VALIDATOR_MODEL,
+      model: _nullishCoalesce(opts.validatorModel, () => ( DEFAULT_VALIDATOR_MODEL)),
       messages: [
         { role: "system", content: VALIDATOR_SYSTEM },
         {
@@ -3828,11 +4007,11 @@ ${characterBlock}`
       max_tokens: 600,
       signal: opts.signal
     });
-    const text = completion.choices?.[0]?.message?.content;
+    const text = _optionalChain([completion, 'access', _117 => _117.choices, 'optionalAccess', _118 => _118[0], 'optionalAccess', _119 => _119.message, 'optionalAccess', _120 => _120.content]);
     const verdict = parseVerdict(typeof text === "string" ? text : null);
     if (!verdict) return permissive();
     return { ok: verdict.score >= threshold, score: verdict.score, issues: verdict.issues };
-  } catch {
+  } catch (e16) {
     return permissive();
   }
 }
@@ -3844,13 +4023,13 @@ function parseVerdict(text) {
   let obj;
   try {
     obj = JSON.parse(text);
-  } catch {
+  } catch (e17) {
     const start = text.indexOf("{");
     const end = text.lastIndexOf("}");
     if (start === -1 || end <= start) return null;
     try {
       obj = JSON.parse(text.slice(start, end + 1));
-    } catch {
+    } catch (e18) {
       return null;
     }
   }
@@ -3872,10 +4051,10 @@ function clamp014(x) {
 }
 
 // src/engine/llm-bridge.ts
-import { BuilderforceClient as BuilderforceClient3 } from "@seanhogg/builderforce-sdk";
+
 var SYSTEM_PROMPT = 'You are a visual prompt engineer for a text-to-video diffusion model. Rewrite the user prompt into a single detailed paragraph optimized for a Stable Diffusion-class image model. Include: subject, action, environment, lighting, colour palette, camera angle, and a visual style descriptor (e.g. cinematic, anime, photoreal). Do not use newlines. Do not preface with "Here is" or any meta-commentary \u2014 output only the rewritten prompt. Keep it under 220 characters.';
 async function expandPrompt(opts) {
-  const client = new BuilderforceClient3({
+  const client = new (0, _builderforcesdk.BuilderforceClient)({
     apiKey: opts.apiKey,
     baseUrl: opts.baseUrl
   });
@@ -3886,7 +4065,7 @@ async function expandPrompt(opts) {
       // cascade if this is cooled, but we avoid relying on undocumented
       // "unknown id → substitute" behaviour that a future strict-pin mode
       // would break. Override via `promptModel` if a different model is wanted.
-      model: opts.promptModel ?? "googleai/gemini-2.5-flash-lite",
+      model: _nullishCoalesce(opts.promptModel, () => ( "googleai/gemini-2.5-flash-lite")),
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: opts.prompt }
@@ -3898,10 +4077,10 @@ async function expandPrompt(opts) {
       signal: opts.signal
     });
   } catch (err) {
-    if (opts.signal?.aborted || err?.name === "AbortError") throw err;
+    if (_optionalChain([opts, 'access', _121 => _121.signal, 'optionalAccess', _122 => _122.aborted]) || _optionalChain([err, 'optionalAccess', _123 => _123.name]) === "AbortError") throw err;
     return opts.prompt;
   }
-  const text = completion.choices?.[0]?.message?.content?.trim();
+  const text = _optionalChain([completion, 'access', _124 => _124.choices, 'optionalAccess', _125 => _125[0], 'optionalAccess', _126 => _126.message, 'optionalAccess', _127 => _127.content, 'optionalAccess', _128 => _128.trim, 'call', _129 => _129()]);
   if (!text) {
     return opts.prompt;
   }
@@ -3909,7 +4088,7 @@ async function expandPrompt(opts) {
 }
 
 // src/engine/webcodecs-muxer.ts
-import { Muxer as Mp4Muxer, ArrayBufferTarget as Mp4Target } from "mp4-muxer";
+var _mp4muxer = require('mp4-muxer');
 var AVC_CODEC_CANDIDATES = [
   "avc1.42001f",
   "avc1.42E01E",
@@ -3927,11 +4106,11 @@ async function firstSupportedCodec(candidates, opts, probe) {
         codec,
         width: opts.width,
         height: opts.height,
-        bitrate: opts.bitrate ?? 2e6,
+        bitrate: _nullishCoalesce(opts.bitrate, () => ( 2e6)),
         framerate: opts.fps
       });
-      if (res?.supported) return codec;
-    } catch {
+      if (_optionalChain([res, 'optionalAccess', _130 => _130.supported])) return codec;
+    } catch (e19) {
     }
   }
   return null;
@@ -3945,8 +4124,8 @@ var ENCODING_TABLE = [
     extension: "mp4",
     codecs: AVC_CODEC_CANDIDATES,
     async createMuxer(_codec, opts) {
-      const muxer = new Mp4Muxer({
-        target: new Mp4Target(),
+      const muxer = new (0, _mp4muxer.Muxer)({
+        target: new (0, _mp4muxer.ArrayBufferTarget)(),
         video: { codec: "avc", width: opts.width, height: opts.height, frameRate: opts.fps },
         fastStart: "in-memory"
       });
@@ -3975,7 +4154,7 @@ var ENCODING_TABLE = [
   }
 ];
 async function createWebmMuxer(codec, opts) {
-  const { Muxer, ArrayBufferTarget } = await import("webm-muxer");
+  const { Muxer, ArrayBufferTarget } = await Promise.resolve().then(() => _interopRequireWildcard(require("webm-muxer")));
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),
     video: { codec, width: opts.width, height: opts.height, frameRate: opts.fps }
@@ -4006,7 +4185,7 @@ var UnsupportedVideoEncodingError = class extends Error {
   }
 };
 function videoExtensionForMime(mimeType) {
-  return ENCODING_TABLE.find((r) => r.mimeType === mimeType.split(";")[0].trim())?.extension ?? "mp4";
+  return _nullishCoalesce(_optionalChain([ENCODING_TABLE, 'access', _131 => _131.find, 'call', _132 => _132((r) => r.mimeType === mimeType.split(";")[0].trim()), 'optionalAccess', _133 => _133.extension]), () => ( "mp4"));
 }
 async function muxFramesToVideo(frames, opts) {
   if (typeof VideoEncoder === "undefined") {
@@ -4026,12 +4205,12 @@ async function muxFramesToVideo(frames, opts) {
     codec,
     width: opts.width,
     height: opts.height,
-    bitrate: opts.bitrate ?? 2e6,
+    bitrate: _nullishCoalesce(opts.bitrate, () => ( 2e6)),
     framerate: opts.fps
   });
   const microsPerFrame = Math.round(1e6 / opts.fps);
   for (let i = 0; i < frames.length; i++) {
-    if (opts.signal?.aborted) {
+    if (_optionalChain([opts, 'access', _134 => _134.signal, 'optionalAccess', _135 => _135.aborted])) {
       encoder.close();
       throw new DOMException("Mux aborted", "AbortError");
     }
@@ -4088,7 +4267,7 @@ async function loadWebDitBundle(descriptor, opts) {
     );
   }
   const bundleUrl = descriptor.bundleUrl;
-  const weightSources = opts.weightSources ?? WEBDIT_WEIGHT_SOURCES;
+  const weightSources = _nullishCoalesce(opts.weightSources, () => ( WEBDIT_WEIGHT_SOURCES));
   const onProgress = opts.onProgress;
   configureOnnxRuntime();
   await configureWebGpuOrt();
@@ -4120,7 +4299,7 @@ async function loadWebDitBundle(descriptor, opts) {
     files[rel] = await fetchBundleFile(rel);
   }
   reportProgress(`Building WebDiT bundle (${manifest.backend} backend)\u2026`, onProgress);
-  const { loadBundleFromBuffers } = await import("./webdit-runtime-6GWL2ZAT.mjs");
+  const { loadBundleFromBuffers } = await Promise.resolve().then(() => _interopRequireWildcard(require("./webdit-runtime-5NWF3I47.cjs")));
   const bundle = await loadBundleFromBuffers(manifest, files);
   reportProgress(`WebDiT bundle ready \u2014 ${descriptor.id} (${manifest.architecture}).`, onProgress);
   return bundle;
@@ -4148,9 +4327,9 @@ function collectBundleFilePaths(manifest) {
   return paths;
 }
 async function runWebDitDenoise(bundle, args) {
-  const { runDenoiseLoop } = await import("./webdit-runtime-6GWL2ZAT.mjs");
+  const { runDenoiseLoop } = await Promise.resolve().then(() => _interopRequireWildcard(require("./webdit-runtime-5NWF3I47.cjs")));
   const onProgress = args.onProgress;
-  const frameOffset = args.frameOffset ?? 0;
+  const frameOffset = _nullishCoalesce(args.frameOffset, () => ( 0));
   reportProgress("Running WebDiT denoise loop\u2026", onProgress);
   const result = await runDenoiseLoop(bundle, {
     prompt: args.prompt,
@@ -4173,7 +4352,7 @@ async function runWebDitDenoise(bundle, args) {
     );
     frames[i] = bitmap;
     muxFrames[i] = { rgba };
-    args.onFrame?.(frameOffset + i, bitmap, args.mambaState);
+    _optionalChain([args, 'access', _136 => _136.onFrame, 'optionalCall', _137 => _137(frameOffset + i, bitmap, args.mambaState)]);
   }
   return { frames, muxFrames, width: result.width, height: result.height };
 }
@@ -4217,19 +4396,19 @@ var VideoEngine = class _VideoEngine {
     this.lcmResidency = lcmResidency;
     this.probed = probed;
   }
-  opts;
-  diffusion;
-  mambaState;
-  activeDevice;
-  engineKind;
-  webditBundle;
-  lcmResidency;
+  
+  
+  
+  
+  
+  
+  
   /** The probed device this instance runs on (its GPUDevice runs the Mamba
    *  state advance). The refinement-pass engine is built on the same target by
    *  `lcmResidency.createEngine` — the two-pass quality chain (draft model →
    *  dispose → refinement model) is lcm-diffusion only (cross-family
    *  refinement is rejected in `create()` before either engine is built). */
-  probed;
+  
   /**
    * Construct an engine bound to the host's best available hardware. Returns
    * `null` when no device path is viable — the consumer should render an
@@ -4248,20 +4427,20 @@ var VideoEngine = class _VideoEngine {
     if (descriptor.engine === "webdit-dit") {
       return _VideoEngine.createWebDit(options, descriptor);
     }
-    reportProgress(`Probing hardware (target: ${options.device ?? "auto"})\u2026`, options.onProgress);
-    const probed = await probeDevice(options.device ?? "auto");
+    reportProgress(`Probing hardware (target: ${_nullishCoalesce(options.device, () => ( "auto"))})\u2026`, options.onProgress);
+    const probed = await _chunkJ7SXTSFIcjs.probeDevice.call(void 0, _nullishCoalesce(options.device, () => ( "auto")));
     if (!probed) return null;
     reportProgress(`Hardware ready: ${probed.label} (${probed.kind}).`, options.onProgress);
-    const width = options.width ?? DEFAULT_WIDTH;
-    const height = options.height ?? DEFAULT_HEIGHT;
-    const weightSources = options.weightSources ?? DEFAULT_WEIGHT_SOURCES;
+    const width = _nullishCoalesce(options.width, () => ( DEFAULT_WIDTH));
+    const height = _nullishCoalesce(options.height, () => ( DEFAULT_HEIGHT));
+    const weightSources = _nullishCoalesce(options.weightSources, () => ( DEFAULT_WEIGHT_SOURCES));
     const { model, refinementModel, apiKey } = options;
     const r2Base = deriveR2Base(options.baseUrl);
     const residency = new LcmResidency({ probed, model, refinementModel, apiKey, weightSources, r2Base });
     const diffusion = residency.createEngine(options.model, { width, height, onProgress: options.onProgress });
     await diffusion.init();
     residency.prefetchRefinement();
-    const state = options.mambaState ?? emptyState({ dim: 64, order: 4, channels: 16 });
+    const state = _nullishCoalesce(options.mambaState, () => ( emptyState({ dim: 64, order: 4, channels: 16 })));
     return new _VideoEngine(
       { ...options, weightSources, width, height },
       diffusion,
@@ -4285,7 +4464,7 @@ var VideoEngine = class _VideoEngine {
    */
   static async createWebDit(options, descriptor) {
     reportProgress("Probing hardware (WebDiT requires WebGPU \u2014 no CPU/WebNN fallback)\u2026", options.onProgress);
-    const probed = await probeDevice("webgpu");
+    const probed = await _chunkJ7SXTSFIcjs.probeDevice.call(void 0, "webgpu");
     if (!probed) return null;
     if (!descriptor.available || !descriptor.bundleUrl) {
       reportProgress(
@@ -4294,15 +4473,15 @@ var VideoEngine = class _VideoEngine {
       );
       return null;
     }
-    const width = options.width ?? DEFAULT_WIDTH;
-    const height = options.height ?? DEFAULT_HEIGHT;
-    const weightSources = options.weightSources ?? DEFAULT_WEIGHT_SOURCES;
+    const width = _nullishCoalesce(options.width, () => ( DEFAULT_WIDTH));
+    const height = _nullishCoalesce(options.height, () => ( DEFAULT_HEIGHT));
+    const weightSources = _nullishCoalesce(options.weightSources, () => ( DEFAULT_WEIGHT_SOURCES));
     const bundle = await loadWebDitBundle(descriptor, {
       apiKey: options.apiKey,
       weightSources,
       onProgress: options.onProgress
     });
-    const state = options.mambaState ?? emptyState({ dim: 64, order: 4, channels: 16 });
+    const state = _nullishCoalesce(options.mambaState, () => ( emptyState({ dim: 64, order: 4, channels: 16 })));
     return new _VideoEngine(
       { ...options, weightSources, width, height },
       null,
@@ -4327,11 +4506,11 @@ var VideoEngine = class _VideoEngine {
   async runGenerate(args) {
     const start = performance.now();
     const descriptor = MODEL_REGISTRY[this.opts.model];
-    const steps = args.steps ?? descriptor.defaultSteps;
-    const guidance = args.guidance ?? descriptor.defaultGuidance;
-    const seed = args.seed ?? Date.now();
-    const width = this.opts.width ?? DEFAULT_WIDTH;
-    const height = this.opts.height ?? DEFAULT_HEIGHT;
+    const steps = _nullishCoalesce(args.steps, () => ( descriptor.defaultSteps));
+    const guidance = _nullishCoalesce(args.guidance, () => ( descriptor.defaultGuidance));
+    const seed = _nullishCoalesce(args.seed, () => ( Date.now()));
+    const width = _nullishCoalesce(this.opts.width, () => ( DEFAULT_WIDTH));
+    const height = _nullishCoalesce(this.opts.height, () => ( DEFAULT_HEIGHT));
     const onProgress = args.onProgress;
     if (!args.skipPromptExpansion) {
       reportProgress("Expanding prompt via Builderforce LLM gateway\u2026", onProgress);
@@ -4343,7 +4522,7 @@ var VideoEngine = class _VideoEngine {
       prompt: args.prompt,
       signal: args.signal
     });
-    args.onPromptExpanded?.(resolvedPrompt);
+    _optionalChain([args, 'access', _138 => _138.onPromptExpanded, 'optionalCall', _139 => _139(resolvedPrompt)]);
     if (this.engineKind === "webdit-dit") {
       reportProgress("Generating via WebDiT diffusion-transformer engine\u2026", onProgress);
       const result = await generateWebDitClip(this.webditBundle, {
@@ -4366,8 +4545,8 @@ var VideoEngine = class _VideoEngine {
     if (descriptor.engine !== "lcm-diffusion") {
       throw new Error(`VideoEngine.generate: unexpected engine '${descriptor.engine}' for model '${this.opts.model}'.`);
     }
-    const coherenceMode = args.coherence ?? DEFAULT_COHERENCE;
-    const coherenceStrength = args.coherenceStrength ?? DEFAULT_COHERENCE_STRENGTH;
+    const coherenceMode = _nullishCoalesce(args.coherence, () => ( DEFAULT_COHERENCE));
+    const coherenceStrength = _nullishCoalesce(args.coherenceStrength, () => ( DEFAULT_COHERENCE_STRENGTH));
     reportProgress("Encoding prompt with CLIP text encoder\u2026", onProgress);
     const promptEmbedding = await this.lcmDiffusion.embedPrompt(resolvedPrompt);
     const negativeEmbedding = args.negativePrompt ? await this.lcmDiffusion.embedPrompt(args.negativePrompt) : null;
@@ -4380,12 +4559,12 @@ var VideoEngine = class _VideoEngine {
       coherenceMode,
       coherenceStrength,
       seed,
-      motionAmount: clamp015(args.motionAmount ?? DEFAULT_MOTION_AMOUNT),
-      imgToImgStrength: clamp015(args.imgToImgStrength ?? 0),
+      motionAmount: clamp015(_nullishCoalesce(args.motionAmount, () => ( DEFAULT_MOTION_AMOUNT))),
+      imgToImgStrength: clamp015(_nullishCoalesce(args.imgToImgStrength, () => ( 0))),
       anchorRefreshInterval: normaliseRefreshInterval(args.anchorRefreshInterval),
       cameraMotion: args.cameraMotion,
       interpolationFactor: normaliseFactor(args.interpolationFactor),
-      interpolationBackend: args.interpolationBackend ?? "latent-slerp",
+      interpolationBackend: _nullishCoalesce(args.interpolationBackend, () => ( "latent-slerp")),
       width,
       height,
       label: "Frame",
@@ -4401,14 +4580,14 @@ var VideoEngine = class _VideoEngine {
         seed,
         width,
         height,
-        refinementStrength: clamp015(args.refinementStrength ?? DEFAULT_REFINEMENT_STRENGTH),
+        refinementStrength: clamp015(_nullishCoalesce(args.refinementStrength, () => ( DEFAULT_REFINEMENT_STRENGTH))),
         onProgress,
         onFrame: args.onFrame,
         signal: args.signal
       });
     }
-    const finalFrames = refined?.frames ?? clip.frames;
-    const finalMuxFrames = refined?.muxFrames ?? clip.muxFrames;
+    const finalFrames = _nullishCoalesce(_optionalChain([refined, 'optionalAccess', _140 => _140.frames]), () => ( clip.frames));
+    const finalMuxFrames = _nullishCoalesce(_optionalChain([refined, 'optionalAccess', _141 => _141.muxFrames]), () => ( clip.muxFrames));
     reportProgress(`Encoding ${finalFrames.length} frames to MP4\u2026`, onProgress);
     const { blob } = await muxFramesToVideo(finalMuxFrames, {
       width,
@@ -4445,8 +4624,8 @@ var VideoEngine = class _VideoEngine {
   async runStoryboard(args) {
     const start = performance.now();
     const descriptor = MODEL_REGISTRY[this.opts.model];
-    const width = this.opts.width ?? DEFAULT_WIDTH;
-    const height = this.opts.height ?? DEFAULT_HEIGHT;
+    const width = _nullishCoalesce(this.opts.width, () => ( DEFAULT_WIDTH));
+    const height = _nullishCoalesce(this.opts.height, () => ( DEFAULT_HEIGHT));
     const onProgress = args.onProgress;
     if (this.engineKind === "webdit-dit") {
       if (descriptor.engine !== "webdit-dit") {
@@ -4461,11 +4640,11 @@ var VideoEngine = class _VideoEngine {
         `VideoEngine.generateStoryboard: unexpected engine '${descriptor.engine}' for model '${this.opts.model}'.`
       );
     }
-    const steps = args.steps ?? descriptor.defaultSteps;
-    const guidance = args.guidance ?? descriptor.defaultGuidance;
-    const coherenceMode = args.coherence ?? DEFAULT_COHERENCE;
-    const coherenceStrength = args.coherenceStrength ?? DEFAULT_COHERENCE_STRENGTH;
-    const seedBase = args.seed ?? Date.now();
+    const steps = _nullishCoalesce(args.steps, () => ( descriptor.defaultSteps));
+    const guidance = _nullishCoalesce(args.guidance, () => ( descriptor.defaultGuidance));
+    const coherenceMode = _nullishCoalesce(args.coherence, () => ( DEFAULT_COHERENCE));
+    const coherenceStrength = _nullishCoalesce(args.coherenceStrength, () => ( DEFAULT_COHERENCE_STRENGTH));
+    const seedBase = _nullishCoalesce(args.seed, () => ( Date.now()));
     const interpolationFactor = normaliseFactor(args.interpolationFactor);
     const timesteps = trimTimesteps(descriptor.defaultTimesteps, steps);
     const { storyboard } = args;
@@ -4473,7 +4652,7 @@ var VideoEngine = class _VideoEngine {
     const allMuxFrames = [];
     let allLatents = [];
     const validations = [];
-    const maxRetries = args.validate ? Math.max(0, Math.floor(args.maxValidationRetries ?? 1)) : 0;
+    const maxRetries = args.validate ? Math.max(0, Math.floor(_nullishCoalesce(args.maxValidationRetries, () => ( 1)))) : 0;
     let globalIdx = 0;
     for (let s = 0; s < storyboard.shots.length; s++) {
       throwIfAborted(args.signal);
@@ -4495,9 +4674,9 @@ var VideoEngine = class _VideoEngine {
         guidance,
         coherenceMode,
         coherenceStrength,
-        motionAmount: clamp015(args.motionAmount ?? DEFAULT_MOTION_AMOUNT),
+        motionAmount: clamp015(_nullishCoalesce(args.motionAmount, () => ( DEFAULT_MOTION_AMOUNT))),
         interpolationFactor,
-        interpolationBackend: args.interpolationBackend ?? "latent-slerp",
+        interpolationBackend: _nullishCoalesce(args.interpolationBackend, () => ( "latent-slerp")),
         width,
         height,
         frameOffset: globalIdx,
@@ -4516,7 +4695,7 @@ var VideoEngine = class _VideoEngine {
       allMuxFrames.push(...clip.muxFrames);
       allLatents.push(...clip.latents);
       globalIdx += clip.frames.length;
-      args.onShot?.(s, shot, validation);
+      _optionalChain([args, 'access', _142 => _142.onShot, 'optionalCall', _143 => _143(s, shot, validation)]);
     }
     let finalFrames = allFrames;
     let finalMuxFrames = allMuxFrames;
@@ -4572,9 +4751,9 @@ var VideoEngine = class _VideoEngine {
    * on this path).
    */
   async generateWebDitStoryboard(args, descriptor, width, height, onProgress, start) {
-    const steps = args.steps ?? descriptor.defaultSteps;
-    const guidance = args.guidance ?? descriptor.defaultGuidance;
-    const seedBase = args.seed ?? Date.now();
+    const steps = _nullishCoalesce(args.steps, () => ( descriptor.defaultSteps));
+    const guidance = _nullishCoalesce(args.guidance, () => ( descriptor.defaultGuidance));
+    const seedBase = _nullishCoalesce(args.seed, () => ( Date.now()));
     const { storyboard } = args;
     const allFrames = [];
     const allMuxFrames = [];
@@ -4604,7 +4783,7 @@ var VideoEngine = class _VideoEngine {
       allFrames.push(...shotResult.frames);
       allMuxFrames.push(...shotResult.muxFrames);
       globalIdx += shotResult.frames.length;
-      args.onShot?.(s, shot, null);
+      _optionalChain([args, 'access', _144 => _144.onShot, 'optionalCall', _145 => _145(s, shot, null)]);
     }
     reportProgress(`Encoding ${allFrames.length} frames to MP4\u2026`, onProgress);
     const { blob } = await muxFramesToVideo(allMuxFrames, {
@@ -4680,8 +4859,8 @@ var VideoEngine = class _VideoEngine {
         signal: args.signal,
         onProgress: args.onProgress
       }) : null;
-      const score = validation?.score ?? 1;
-      const prevBestScore = best?.validation?.score ?? -1;
+      const score = _nullishCoalesce(_optionalChain([validation, 'optionalAccess', _146 => _146.score]), () => ( 1));
+      const prevBestScore = _nullishCoalesce(_optionalChain([best, 'optionalAccess', _147 => _147.validation, 'optionalAccess', _148 => _148.score]), () => ( -1));
       if (!best || score > prevBestScore) {
         if (best) closeClip(best.clip);
         best = { clip, validation, state: this.mambaState };
@@ -4766,7 +4945,7 @@ var VideoEngine = class _VideoEngine {
         if (cameraMotion && (cameraMotion.dx !== 0 || cameraMotion.dy !== 0)) {
           transformed = shiftLatent(transformed, latentShape, cameraMotion.dx, cameraMotion.dy);
         }
-        if (cameraMotion?.zoom && cameraMotion.zoom !== 1) {
+        if (_optionalChain([cameraMotion, 'optionalAccess', _149 => _149.zoom]) && cameraMotion.zoom !== 1) {
           transformed = scaleLatent(transformed, latentShape, cameraMotion.zoom);
         }
         const shifted = transformed;
@@ -4814,7 +4993,7 @@ var VideoEngine = class _VideoEngine {
       });
       keyframes.push({ outputIndex: frameIdx, latent: finalLatent });
       keyframeOutputs.push({ rgba, bitmap, pixels });
-      onFrame?.(frameOffset + frameIdx, bitmap, this.mambaState);
+      _optionalChain([onFrame, 'optionalCall', _150 => _150(frameOffset + frameIdx, bitmap, this.mambaState)]);
     }
     const slots = buildInterpolatedSequence(keyframes);
     const frames = new Array(frameCount);
@@ -4870,7 +5049,7 @@ var VideoEngine = class _VideoEngine {
       );
       frames[slot.outputIndex] = bitmap;
       muxFrames[slot.outputIndex] = { rgba };
-      onFrame?.(frameOffset + slot.outputIndex, bitmap, this.mambaState);
+      _optionalChain([onFrame, 'optionalCall', _151 => _151(frameOffset + slot.outputIndex, bitmap, this.mambaState)]);
     }
     return { frames, muxFrames, latents };
   }
@@ -4941,13 +5120,13 @@ var VideoEngine = class _VideoEngine {
       );
       try {
         clip.frames[i].close();
-      } catch {
+      } catch (e20) {
       }
       frames[i] = bitmap;
       muxFrames[i] = { rgba };
       outLatents[i] = refinedLatent;
       refinedCount++;
-      opts.onFrame?.(i, bitmap, this.mambaState);
+      _optionalChain([opts, 'access', _152 => _152.onFrame, 'optionalCall', _153 => _153(i, bitmap, this.mambaState)]);
     }
     reportProgress(`Refinement pass complete (${refinedCount}/${latents.length} frames refined).`, onProgress);
     return { frames, muxFrames, latents: outLatents };
@@ -4997,7 +5176,7 @@ var VideoEngine = class _VideoEngine {
         passThreshold: ctx.passThreshold,
         signal: ctx.signal
       });
-    } catch {
+    } catch (e21) {
       return null;
     }
   }
@@ -5014,9 +5193,9 @@ var VideoEngine = class _VideoEngine {
    *  dispose the engine cannot be reused — create a new one with
    *  VideoEngine.create. */
   async dispose() {
-    this.lcmResidency?.dispose();
-    await this.diffusion?.dispose();
-    await this.webditBundle?.unload();
+    _optionalChain([this, 'access', _154 => _154.lcmResidency, 'optionalAccess', _155 => _155.dispose, 'call', _156 => _156()]);
+    await _optionalChain([this, 'access', _157 => _157.diffusion, 'optionalAccess', _158 => _158.dispose, 'call', _159 => _159()]);
+    await _optionalChain([this, 'access', _160 => _160.webditBundle, 'optionalAccess', _161 => _161.unload, 'call', _162 => _162()]);
   }
   /**
    * Non-null accessor for the lcm-diffusion engine. Every internal caller of
@@ -5042,7 +5221,7 @@ function closeClip(clip) {
   for (const bm of clip.frames) {
     try {
       bm.close();
-    } catch {
+    } catch (e22) {
     }
   }
 }
@@ -5086,8 +5265,8 @@ async function readManifest(model) {
   if (!buf) return null;
   try {
     const parsed = JSON.parse(new TextDecoder().decode(buf));
-    return parsed?.v === 1 && parsed.sizes ? parsed : null;
-  } catch {
+    return _optionalChain([parsed, 'optionalAccess', _163 => _163.v]) === 1 && parsed.sizes ? parsed : null;
+  } catch (e23) {
     return null;
   }
 }
@@ -5120,28 +5299,28 @@ async function prepareModelOffline(opts) {
   if (!store.canPersist()) throw new Error("Offline storage (IndexedDB) is not available in this browser.");
   const source = {
     apiKey: opts.authToken,
-    weightSources: opts.weightSources ?? DEFAULT_WEIGHT_SOURCES,
+    weightSources: _nullishCoalesce(opts.weightSources, () => ( DEFAULT_WEIGHT_SOURCES)),
     r2Base: deriveR2Base(opts.baseUrl)
   };
   const files = modelWeightFiles(descriptor);
   const previous = await readManifest(model);
   const sizes = {};
   for (const f of files) {
-    const known = previous?.sizes[weightKey(model, f)];
+    const known = _optionalChain([previous, 'optionalAccess', _164 => _164.sizes, 'access', _165 => _165[weightKey(model, f)]]);
     if (known !== void 0) sizes[weightKey(model, f)] = known;
   }
   let doneBytes = 0;
   for (let i = 0; i < files.length; i++) {
-    if (signal?.aborted) throw abortError();
+    if (_optionalChain([signal, 'optionalAccess', _166 => _166.aborted])) throw abortError();
     const file = files[i];
     const key = weightKey(model, file);
     const report = (current, currentTotal) => {
       const projected = files.map((f) => sizes[weightKey(model, f)]);
       const totalBytes = currentTotal !== null && projected.every((s, idx) => s !== void 0 || idx === i) ? projected.reduce((sum, s, idx) => sum + (idx === i ? currentTotal : s), 0) : null;
-      opts.onProgress?.({ loadedBytes: doneBytes + current, totalBytes, file, fileIndex: i + 1, fileCount: files.length });
+      _optionalChain([opts, 'access', _167 => _167.onProgress, 'optionalCall', _168 => _168({ loadedBytes: doneBytes + current, totalBytes, file, fileIndex: i + 1, fileCount: files.length })]);
     };
     if (await store.has(key)) {
-      const size = sizes[key] ?? 0;
+      const size = _nullishCoalesce(sizes[key], () => ( 0));
       doneBytes += size;
       report(0, size || null);
       continue;
@@ -5158,19 +5337,19 @@ async function prepareModelOffline(opts) {
         }
       });
     } catch (err) {
-      if (signal?.aborted) throw abortError();
+      if (_optionalChain([signal, 'optionalAccess', _169 => _169.aborted])) throw abortError();
       throw err;
     }
     if (persistFailed) throw new Error(`${file} could not be saved for offline use (storage full or blocked).`);
     sizes[key] = buffer.byteLength;
     doneBytes += buffer.byteLength;
   }
-  if (signal?.aborted) throw abortError();
+  if (_optionalChain([signal, 'optionalAccess', _170 => _170.aborted])) throw abortError();
   let tokenizerBytes;
   try {
     tokenizerBytes = await storeTokenizerFiles(descriptor.tokenizerRepo, signal);
   } catch (err) {
-    if (signal?.aborted) throw abortError();
+    if (_optionalChain([signal, 'optionalAccess', _171 => _171.aborted])) throw abortError();
     throw err;
   }
   const manifest = { v: 1, sizes, tokenizerBytes };
@@ -5179,16 +5358,17 @@ async function prepareModelOffline(opts) {
 }
 
 // src/engine/voice/audio-frames.ts
+var _retrieval = require('@seanhogg/builderforce-memory/retrieval');
 var DEFAULT_SAMPLE_RATE = 24e3;
 var DEFAULT_FRAME_LENGTH = 1024;
 var DEFAULT_HOP_LENGTH = 256;
 var DEFAULT_NUM_MELS = 80;
 function defaultMelConfig(overrides = {}) {
   return {
-    sampleRate: overrides.sampleRate ?? DEFAULT_SAMPLE_RATE,
-    frameLength: overrides.frameLength ?? DEFAULT_FRAME_LENGTH,
-    hopLength: overrides.hopLength ?? DEFAULT_HOP_LENGTH,
-    numMels: overrides.numMels ?? DEFAULT_NUM_MELS
+    sampleRate: _nullishCoalesce(overrides.sampleRate, () => ( DEFAULT_SAMPLE_RATE)),
+    frameLength: _nullishCoalesce(overrides.frameLength, () => ( DEFAULT_FRAME_LENGTH)),
+    hopLength: _nullishCoalesce(overrides.hopLength, () => ( DEFAULT_HOP_LENGTH)),
+    numMels: _nullishCoalesce(overrides.numMels, () => ( DEFAULT_NUM_MELS))
   };
 }
 var hannCache = /* @__PURE__ */ new Map();
@@ -5401,23 +5581,14 @@ function cosineSimilarity(a, b) {
   if (a.length !== b.length) {
     throw new Error(`cosineSimilarity: length mismatch (${a.length} vs ${b.length})`);
   }
-  let dot = 0;
-  let na = 0;
-  let nb = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    na += a[i] * a[i];
-    nb += b[i] * b[i];
-  }
-  const denom = Math.sqrt(na) * Math.sqrt(nb);
-  return denom > 0 ? dot / denom : 0;
+  return _retrieval.cosineSimilarity.call(void 0, a, b);
 }
 
 // src/engine/voice/speaker-encoder.ts
 var DEFAULT_EMBEDDING_DIM = 256;
 function encodeSpeaker(reference, options = {}) {
-  const embeddingDim = options.embeddingDim ?? DEFAULT_EMBEDDING_DIM;
-  const sampleRate = options.sampleRate ?? reference.sampleRate;
+  const embeddingDim = _nullishCoalesce(options.embeddingDim, () => ( DEFAULT_EMBEDDING_DIM));
+  const sampleRate = _nullishCoalesce(options.sampleRate, () => ( reference.sampleRate));
   const numMels = options.numMels;
   const mel = melSpectrogram(reference.samples, { sampleRate, ...numMels ? { numMels } : {} });
   if (mel.frames.length === 0) {
@@ -5474,11 +5645,11 @@ function verifySpeaker(a, b, threshold = 0.75) {
 var DEFAULT_NUM_QUANTIZERS = 4;
 var DEFAULT_CODEBOOK_SIZE = 256;
 var NeuralCodec = class {
-  config;
-  numQuantizers;
-  codebookSize;
+  
+  
+  
   /** `[quantizer][entry] = mel-dim centroid`. */
-  codebooks;
+  
   constructor(options = {}) {
     this.config = defaultMelConfig({
       ...options.sampleRate ? { sampleRate: options.sampleRate } : {},
@@ -5486,9 +5657,9 @@ var NeuralCodec = class {
       ...options.frameLength ? { frameLength: options.frameLength } : {},
       ...options.hopLength ? { hopLength: options.hopLength } : {}
     });
-    this.numQuantizers = options.numQuantizers ?? DEFAULT_NUM_QUANTIZERS;
-    this.codebookSize = options.codebookSize ?? DEFAULT_CODEBOOK_SIZE;
-    this.codebooks = options.codebooks ?? buildSeededCodebooks(this.numQuantizers, this.codebookSize, this.config.numMels);
+    this.numQuantizers = _nullishCoalesce(options.numQuantizers, () => ( DEFAULT_NUM_QUANTIZERS));
+    this.codebookSize = _nullishCoalesce(options.codebookSize, () => ( DEFAULT_CODEBOOK_SIZE));
+    this.codebooks = _nullishCoalesce(options.codebooks, () => ( buildSeededCodebooks(this.numQuantizers, this.codebookSize, this.config.numMels)));
     if (this.codebooks.length !== this.numQuantizers) {
       throw new Error(
         `NeuralCodec: ${this.codebooks.length} codebooks for ${this.numQuantizers} quantizers`
@@ -5595,7 +5766,7 @@ var TEXT_VOCAB_SIZE = ALPHABET.length + 1;
 function tokenizeText(text) {
   const normalized = text.toLowerCase().replace(/\s+/g, " ").trim();
   const tokens = [];
-  for (const ch of normalized) tokens.push(CHAR_TO_ID.get(ch) ?? 0);
+  for (const ch of normalized) tokens.push(_nullishCoalesce(CHAR_TO_ID.get(ch), () => ( 0)));
   const words = [];
   let cursor = 0;
   for (const word of normalized.split(" ")) {
@@ -5619,27 +5790,27 @@ var DEFAULTS = {
   charsPerSecond: 14,
   hiddenDim: 256
 };
-var SSMAcousticModel = class {
-  cfg;
+var SSMAcousticModel = (_class5 = class {
+  
   /** Hashed character-embedding table [vocab][hiddenDim]. */
-  charEmbed;
+  
   /** Speaker-embedding → hidden projection (sign matrix), built lazily per
    *  speaker-dim so a mismatched embedding can't silently mis-multiply. */
-  speakerProj = null;
+  __init18() {this.speakerProj = null}
   /** Per-quantizer output projection: hidden → codebookSize logits. */
-  outProj;
+  
   /** SSM per-channel decay (diagonal A), stable in [0.5, 0.99). */
-  decay;
-  constructor(options = {}) {
+  
+  constructor(options = {}) {;_class5.prototype.__init18.call(this);
     this.cfg = {
-      sampleRate: options.sampleRate ?? DEFAULTS.sampleRate,
-      numMels: options.numMels ?? DEFAULTS.numMels,
-      hopLength: options.hopLength ?? DEFAULTS.hopLength,
-      frameLength: options.frameLength ?? DEFAULTS.frameLength,
-      numQuantizers: options.numQuantizers ?? DEFAULTS.numQuantizers,
-      codebookSize: options.codebookSize ?? DEFAULTS.codebookSize,
-      charsPerSecond: options.charsPerSecond ?? DEFAULTS.charsPerSecond,
-      hiddenDim: options.hiddenDim ?? DEFAULTS.hiddenDim
+      sampleRate: _nullishCoalesce(options.sampleRate, () => ( DEFAULTS.sampleRate)),
+      numMels: _nullishCoalesce(options.numMels, () => ( DEFAULTS.numMels)),
+      hopLength: _nullishCoalesce(options.hopLength, () => ( DEFAULTS.hopLength)),
+      frameLength: _nullishCoalesce(options.frameLength, () => ( DEFAULTS.frameLength)),
+      numQuantizers: _nullishCoalesce(options.numQuantizers, () => ( DEFAULTS.numQuantizers)),
+      codebookSize: _nullishCoalesce(options.codebookSize, () => ( DEFAULTS.codebookSize)),
+      charsPerSecond: _nullishCoalesce(options.charsPerSecond, () => ( DEFAULTS.charsPerSecond)),
+      hiddenDim: _nullishCoalesce(options.hiddenDim, () => ( DEFAULTS.hiddenDim))
     };
     const h = this.cfg.hiddenDim;
     const embedRand = mulberry32(2021);
@@ -5679,7 +5850,7 @@ var SSMAcousticModel = class {
         text.tokens.length - 1,
         Math.floor(f / numFrames * text.tokens.length)
       );
-      const charVec = this.charEmbed[text.tokens[charIdx] ?? 0];
+      const charVec = this.charEmbed[_nullishCoalesce(text.tokens[charIdx], () => ( 0))];
       for (let i = 0; i < h; i++) {
         const input = charVec[i] + speakerVec[i];
         state[i] = this.decay[i] * state[i] + (1 - this.decay[i]) * input;
@@ -5741,7 +5912,7 @@ var SSMAcousticModel = class {
     }
     return out;
   }
-};
+}, _class5);
 function alignWords(text, numFrames, hopLength, sampleRate) {
   if (text.words.length === 0) return [];
   const totalChars = Math.max(1, text.tokens.length);
@@ -5893,17 +6064,17 @@ function markSynthesizedPcm(samples, sampleRate) {
   const watermarkId = newWatermarkId();
   try {
     return { pcm: embedWatermark(samples, sampleRate, watermarkId), watermarkId };
-  } catch {
+  } catch (e24) {
     return { pcm: samples, watermarkId: null };
   }
 }
 
 // src/engine/voice/voice-clone-engine.ts
 var VoiceCloneEngine = class {
-  codec;
-  acoustic;
-  speakerOptions;
-  sampleRate;
+  
+  
+  
+  
   constructor(options = {}) {
     this.codec = new NeuralCodec(options.codec);
     this.sampleRate = this.codec.sampleRate;
@@ -5924,14 +6095,14 @@ var VoiceCloneEngine = class {
   /** Speak `text` in `speaker`'s voice. */
   async synthesize(options) {
     const activeDevice = await this.resolveDevice(options.device);
-    options.signal?.throwIfAborted();
+    _optionalChain([options, 'access', _172 => _172.signal, 'optionalAccess', _173 => _173.throwIfAborted, 'call', _174 => _174()]);
     const text = tokenizeText(options.text);
     const { codec, wordTimestamps } = this.acoustic.generate(
       text,
       options.speaker,
-      options.speed ?? 1
+      _nullishCoalesce(options.speed, () => ( 1))
     );
-    options.signal?.throwIfAborted();
+    _optionalChain([options, 'access', _175 => _175.signal, 'optionalAccess', _176 => _176.throwIfAborted, 'call', _177 => _177()]);
     const { samples } = this.codec.decode(codec);
     peakNormalize(samples, 0.95);
     const durationMs = Math.round(samples.length / this.sampleRate * 1e3);
@@ -5950,8 +6121,8 @@ var VoiceCloneEngine = class {
    *  CPU always works). Never throws on probe failure — degrades to CPU. */
   async resolveDevice(requested) {
     if (requested) return requested;
-    const probed = await probeDevice("auto");
-    return probed?.kind ?? "cpu";
+    const probed = await _chunkJ7SXTSFIcjs.probeDevice.call(void 0, "auto");
+    return _nullishCoalesce(_optionalChain([probed, 'optionalAccess', _178 => _178.kind]), () => ( "cpu"));
   }
 };
 function peakNormalize(samples, target) {
@@ -5966,10 +6137,10 @@ function peakNormalize(samples, target) {
 }
 
 // src/engine/voice/provider.ts
-var SSMVoiceProvider = class {
-  id = "ssm-webgpu";
-  engine;
-  constructor(options) {
+var SSMVoiceProvider = (_class6 = class {
+  __init19() {this.id = "ssm-webgpu"}
+  
+  constructor(options) {;_class6.prototype.__init19.call(this);
     this.engine = new VoiceCloneEngine(options);
   }
   /** Expose the engine for enrolment (`provider.engine.enroll(...)`). */
@@ -5985,7 +6156,7 @@ var SSMVoiceProvider = class {
   synthesize(options) {
     return this.engine.synthesize(options);
   }
-};
+}, _class6);
 async function resolveVoiceProvider(providers) {
   if (providers.length === 0) {
     return { provider: null, reason: "No clone provider is configured." };
@@ -5997,7 +6168,7 @@ async function resolveVoiceProvider(providers) {
       return { provider, reason: null };
     }
     const reason = await provider.unavailableReason();
-    reasons.push(`${provider.id}: ${reason ?? "unavailable"}`);
+    reasons.push(`${provider.id}: ${_nullishCoalesce(reason, () => ( "unavailable"))}`);
   }
   return {
     provider: null,
@@ -6005,7 +6176,7 @@ async function resolveVoiceProvider(providers) {
   };
 }
 function preferenceRank(provider) {
-  if (provider.id === "ssm-webgpu") return hasWebGpu() ? 0 : 2;
+  if (provider.id === "ssm-webgpu") return _chunkJ7SXTSFIcjs.hasWebGpu.call(void 0, ) ? 0 : 2;
   if (provider.id === "tts-server") return 1;
   return 3;
 }
@@ -6047,44 +6218,44 @@ function writeAscii(view, offset, text) {
   for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
 }
 
-export {
-  MODEL_REGISTRY,
-  setOrtWasmBase,
-  configureOnnxRuntime,
-  slerp,
-  planKeyframeIndices,
-  buildInterpolatedSequence,
-  luma,
-  estimateBlockMotion,
-  interpolateFrames,
-  CAMERA_MOVES,
-  planScene,
-  directorPass,
-  shotPlannerPass,
-  cameraMoveToMotion,
-  composeShotPrompt,
-  storyboardFrameCount,
-  normaliseShotBudget,
-  validateFrame,
-  UnsupportedVideoEncodingError,
-  videoExtensionForMime,
-  VideoEngine,
-  getModelOfflineStatus,
-  isModelAvailableOffline,
-  prepareModelOffline,
-  melSpectrogram,
-  melToWaveform,
-  cosineSimilarity,
-  encodeSpeaker,
-  verifySpeaker,
-  NeuralCodec,
-  TEXT_VOCAB_SIZE,
-  tokenizeText,
-  SSMAcousticModel,
-  VoiceCloneEngine,
-  SSMVoiceProvider,
-  resolveVoiceProvider,
-  encodeWav,
-  encodeWavBlob
-};
-//# sourceMappingURL=chunk-HFAPPSAO.mjs.map
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+exports.MODEL_REGISTRY = MODEL_REGISTRY; exports.setOrtWasmBase = setOrtWasmBase; exports.configureOnnxRuntime = configureOnnxRuntime; exports.slerp = slerp; exports.planKeyframeIndices = planKeyframeIndices; exports.buildInterpolatedSequence = buildInterpolatedSequence; exports.luma = luma; exports.estimateBlockMotion = estimateBlockMotion; exports.interpolateFrames = interpolateFrames; exports.CAMERA_MOVES = CAMERA_MOVES; exports.planScene = planScene; exports.directorPass = directorPass; exports.shotPlannerPass = shotPlannerPass; exports.cameraMoveToMotion = cameraMoveToMotion; exports.composeShotPrompt = composeShotPrompt; exports.storyboardFrameCount = storyboardFrameCount; exports.normaliseShotBudget = normaliseShotBudget; exports.validateFrame = validateFrame; exports.UnsupportedVideoEncodingError = UnsupportedVideoEncodingError; exports.videoExtensionForMime = videoExtensionForMime; exports.VideoEngine = VideoEngine; exports.getModelOfflineStatus = getModelOfflineStatus; exports.isModelAvailableOffline = isModelAvailableOffline; exports.prepareModelOffline = prepareModelOffline; exports.melSpectrogram = melSpectrogram; exports.melToWaveform = melToWaveform; exports.cosineSimilarity = cosineSimilarity; exports.encodeSpeaker = encodeSpeaker; exports.verifySpeaker = verifySpeaker; exports.NeuralCodec = NeuralCodec; exports.TEXT_VOCAB_SIZE = TEXT_VOCAB_SIZE; exports.tokenizeText = tokenizeText; exports.SSMAcousticModel = SSMAcousticModel; exports.VoiceCloneEngine = VoiceCloneEngine; exports.SSMVoiceProvider = SSMVoiceProvider; exports.resolveVoiceProvider = resolveVoiceProvider; exports.encodeWav = encodeWav; exports.encodeWavBlob = encodeWavBlob;
+//# sourceMappingURL=chunk-N6W4XEXT.cjs.map

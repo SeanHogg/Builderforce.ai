@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bfiChunks, type BfiCrashes } from './bfiChunks';
+import { bfiChunks, REUSED_PREFIX_USAGE_KEY, type BfiCrashes } from './bfiChunks';
 import type { BfiEngineInstance } from './bfiEngine';
 
 /** A fake engine whose `chat` lets the test drive chunks and settle the call. */
@@ -101,5 +101,27 @@ describe('bfiChunks crash path', () => {
     for (const onCrash of crashes) onCrash(raw);
     await expect(run).rejects.toThrow('bfi_engine_crashed: mapped');
     expect(mapError).toHaveBeenCalledWith(raw);
+  });
+
+  it("regression: the engine's reusedPrefixTokens reaches the closing chunk's usage (and only then)", async () => {
+    const { engine, settle } = fakeEngine();
+    const out: unknown[] = [];
+    const run = (async () => {
+      for await (const c of bfiChunks(engine, '{}', undefined, (e) => e, new Set())) out.push(c);
+    })();
+    settle().resolve(JSON.stringify({ choices: [{ finish_reason: 'stop' }], usage: { prompt_tokens: 9 }, reusedPrefixTokens: 7 }));
+    await run;
+    expect(out[0]).toMatchObject({ usage: { prompt_tokens: 9, [REUSED_PREFIX_USAGE_KEY]: 7 } });
+  });
+
+  it('a result without the reuse field leaves usage untouched', async () => {
+    const { engine, settle } = fakeEngine();
+    const out: unknown[] = [];
+    const run = (async () => {
+      for await (const c of bfiChunks(engine, '{}', undefined, (e) => e, new Set())) out.push(c);
+    })();
+    settle().resolve(JSON.stringify({ choices: [{ finish_reason: 'stop' }], usage: { prompt_tokens: 9 } }));
+    await run;
+    expect((out[0] as { usage: Record<string, unknown> }).usage).toEqual({ prompt_tokens: 9 });
   });
 });

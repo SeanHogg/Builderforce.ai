@@ -72,7 +72,6 @@ __export(src_exports, {
   DEFAULT_MODEL_IDENTITY: () => DEFAULT_MODEL_IDENTITY,
   DEFAULT_MODEL_REMAPPED_TEMPLATE: () => DEFAULT_MODEL_REMAPPED_TEMPLATE,
   DEFAULT_PERSONA: () => DEFAULT_PERSONA,
-  DEFAULT_PREFIX_STORE_BYTES: () => DEFAULT_PREFIX_STORE_BYTES,
   DEFAULT_QUALITY_TOLERANCE: () => DEFAULT_QUALITY_TOLERANCE,
   DEFAULT_ROUTE_THRESHOLD: () => DEFAULT_ROUTE_THRESHOLD,
   DEFAULT_TOOL_FAILURE_STREAK: () => DEFAULT_TOOL_FAILURE_STREAK,
@@ -263,7 +262,6 @@ __export(src_exports, {
   createPageEngineClient: () => createPageEngineClient,
   createPageEngineSet: () => createPageEngineSet,
   createPayloadBudget: () => createPayloadBudget,
-  createPrefixStore: () => createPrefixStore,
   createRunUsageLedger: () => createRunUsageLedger,
   cutMiddleToFit: () => cutMiddleToFit,
   declinesReview: () => declinesReview,
@@ -609,8 +607,6 @@ __export(src_exports, {
   withDirectedMetadata: () => withDirectedMetadata,
   withInjectedMeta: () => withInjectedMeta,
   withObservedModel: () => withObservedModel,
-  withPrefixCache: () => withPrefixCache,
-  withPrefixCaches: () => withPrefixCaches,
   withProvenanceMetadata: () => withProvenanceMetadata,
   withRating: () => withRating,
   withReadyPageModels: () => withReadyPageModels,
@@ -2470,17 +2466,17 @@ async function readErrorBody(res) {
   return res.json().catch(() => ({}));
 }
 async function streamChatCompletion(opts, handlers = {}) {
-  const request2 = new AbortController();
-  const onCallerAbort = () => request2.abort();
-  if (opts.signal?.aborted) request2.abort();
+  const request = new AbortController();
+  const onCallerAbort = () => request.abort();
+  if (opts.signal?.aborted) request.abort();
   else opts.signal?.addEventListener("abort", onCallerAbort, { once: true });
   try {
-    return await runStreamChatCompletion(opts, handlers, request2);
+    return await runStreamChatCompletion(opts, handlers, request);
   } finally {
     opts.signal?.removeEventListener("abort", onCallerAbort);
   }
 }
-async function runStreamChatCompletion(opts, handlers, request2) {
+async function runStreamChatCompletion(opts, handlers, request) {
   const { transport } = opts;
   const token = transport.getToken();
   const headers = { "Content-Type": "application/json" };
@@ -2546,8 +2542,8 @@ async function runStreamChatCompletion(opts, handlers, request2) {
     const attempt = new AbortController();
     attemptSignal = attempt.signal;
     const forwardStop = () => attempt.abort();
-    if (request2.signal.aborted) attempt.abort();
-    else request2.signal.addEventListener("abort", forwardStop, { once: true });
+    if (request.signal.aborted) attempt.abort();
+    else request.signal.addEventListener("abort", forwardStop, { once: true });
     const deadline = headerDeadlineOn ? setTimeout(() => {
       headerTimedOut = true;
       attempt.abort();
@@ -2563,10 +2559,10 @@ async function runStreamChatCompletion(opts, handlers, request2) {
   try {
     res = await retryOnConnectFailure(
       sendOnce,
-      { signal: request2.signal, ...handlers.onConnectRetry ? { onRetry: handlers.onConnectRetry } : {} }
+      { signal: request.signal, ...handlers.onConnectRetry ? { onRetry: handlers.onConnectRetry } : {} }
     );
   } catch (e) {
-    if (opts.signal?.aborted || request2.signal.aborted) throw e;
+    if (opts.signal?.aborted || request.signal.aborted) throw e;
     if (headerTimedOut) {
       const quiet = Math.round(idleMs / 1e3);
       throw new StreamInterruptedError(
@@ -2684,8 +2680,8 @@ async function runStreamChatCompletion(opts, handlers, request2) {
       }
       throw new StreamInterruptedError(`the stream dropped mid-answer: ${describeNetworkError(e)}`, resolvedModel(), failureDetail("body", { bytesReceived }), { pinned });
     }
-    const { done: done2, value } = chunkRead;
-    if (done2) break;
+    const { done, value } = chunkRead;
+    if (done) break;
     bytesReceived += value?.byteLength ?? 0;
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split("\n");
@@ -3470,10 +3466,10 @@ var PRICE_SNAPSHOT = {
   "~anthropic/claude-sonnet-latest": [2e-6, 1e-5],
   "~deepseek/deepseek-flash-latest": [36e-9, 5e-7],
   "~deepseek/deepseek-pro-latest": [999e-10, 5e-6],
-  "~deepseek/deepseek-v4-flash-latest": [4532e-11, 13596e-11],
+  "~deepseek/deepseek-v4-flash-latest": [456e-10, 27e-8],
   "~google/gemini-flash-latest": [15e-7, 75e-7],
   "~google/gemini-pro-latest": [2e-6, 1e-5],
-  "~moonshotai/kimi-latest": [1824e-10, 110055e-10],
+  "~moonshotai/kimi-latest": [1453e-10, 122894e-10],
   "~openai/gpt-astra-latest": [8e-6, 4e-5],
   "~openai/gpt-luna-latest": [1e-7, 5e-7],
   "~openai/gpt-mini-latest": [75e-8, 45e-7],
@@ -3482,7 +3478,7 @@ var PRICE_SNAPSHOT = {
   "~unbiased/pareto-latest": [0, 0],
   "~x-ai/grok-latest": [2e-6, 6e-6],
   "~z-ai/glm-flash-latest": [356e-10, 815e-10],
-  "~z-ai/glm-latest": [699e-10, 14e-7],
+  "~z-ai/glm-latest": [698e-10, 132e-8],
   "aion-labs/aion-2.0": [8e-7, 16e-7],
   "aion-labs/aion-3.0": [3e-6, 6e-6],
   "aion-labs/aion-3.0-mini": [7e-7, 14e-7],
@@ -3542,15 +3538,15 @@ var PRICE_SNAPSHOT = {
   "deepseek/deepseek-chat": [2574e-10, 10287e-10],
   "deepseek/deepseek-chat-v3-0324": [25e-8, 1e-6],
   "deepseek/deepseek-chat-v3.1": [25e-8, 95e-8],
-  "deepseek/deepseek-r1-0528": [571e-9, 2286e-9],
+  "deepseek/deepseek-r1-0528": [5e-7, 218e-8],
   "deepseek/deepseek-v3.1-terminus": [27e-8, 1e-6],
   "deepseek/deepseek-v3.2": [26e-8, 38e-8],
   "deepseek/deepseek-v3.2-exp": [27e-8, 41e-8],
   "deepseek/deepseek-v4-flash": [9e-8, 18e-8],
-  "deepseek/deepseek-v4-flash-0731": [456e-10, 3e-7],
+  "deepseek/deepseek-v4-flash-0731": [456e-10, 27e-8],
   "deepseek/deepseek-v4-flash-0731:batch": [48e-9, 144e-9],
   "deepseek/deepseek-v4-flash-vision-exp": [2156e-10, 6468e-10],
-  "deepseek/deepseek-v4-pro": [42095e-11, 15509e-10],
+  "deepseek/deepseek-v4-pro": [881228e-12, 15069e-10],
   "deepseek/deepseek-v4-pro-0813": [999e-10, 5e-6],
   "deepseek/deepseek-v4.1-flash": [51e-9, 567e-9],
   "deepseek/deepseek-v4.1-flash-1017": [15e-8, 6e-7],
@@ -3644,7 +3640,7 @@ var PRICE_SNAPSHOT = {
   "minimax/minimax-m2.7": [6e-7, 18e-7],
   "minimax/minimax-m3": [3e-7, 12e-7],
   "minimax/minimax-m3:batch": [224e-9, 88e-8],
-  "minimax/minimax-m3.1-flash": [15e-8, 6e-7],
+  "minimax/minimax-m3.1-flash": [75e-9, 3e-7],
   "mistralai/codestral-2508": [3e-7, 9e-7],
   "mistralai/codestral-2508:batch": [15e-8, 45e-8],
   "mistralai/devstral-2512": [4e-7, 2e-6],
@@ -3671,14 +3667,13 @@ var PRICE_SNAPSHOT = {
   "mistralai/voxtral-small-24b-2507": [1e-7, 3e-7],
   "moondream/moondream3-preview": [3e-7, 25e-7],
   "moondream/moondream3.1-9b-a2b": [3e-7, 25e-7],
-  "moonshotai/kimi-k2": [57e-8, 23e-7],
   "moonshotai/kimi-k2-0905": [6e-7, 25e-7],
   "moonshotai/kimi-k2.5": [6e-7, 3e-6],
   "moonshotai/kimi-k2.6": [65e-8, 341e-8],
   "moonshotai/kimi-k2.7-code": [6e-7, 3e-6],
   "moonshotai/kimi-k3": [192e-9, 16e-6],
   "moonshotai/kimi-k3:batch": [228e-8, 114e-7],
-  "moonshotai/kimi-k3.1-pro": [2403e-10, 84023e-10],
+  "moonshotai/kimi-k3.1-pro": [253e-9, 88e-7],
   "moonshotai/kimi-k3.1-pro:batch": [372e-9, 5583e-9],
   "morph/morph-v3-fast": [8e-7, 12e-7],
   "morph/morph-v3-fast:batch": [4e-7, 6e-7],
@@ -3692,10 +3687,10 @@ var PRICE_SNAPSHOT = {
   "nvidia/nemotron-3-nano-30b-a3b": [6e-8, 24e-8],
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": [0, 0],
   "nvidia/nemotron-3-super-120b-a12b": [75e-9, 4e-7],
-  "nvidia/nemotron-3-ultra-550b-a55b": [5e-7, 22e-7],
+  "nvidia/nemotron-3-ultra-550b-a55b": [5e-7, 215e-8],
   "nvidia/nemotron-3-ultra-550b-a55b:free": [0, 0],
   "nvidia/nemotron-3.5-content-safety": [2e-7, 2e-7],
-  "nvidia/nemotron-3.5-lightning": [5e-8, 2e-7],
+  "nvidia/nemotron-3.5-lightning": [7e-8, 2e-7],
   "nvidia/nemotron-3.5-lightning:free": [0, 0],
   "nvidia/nemotron-3.5-super-vl": [15e-8, 45e-8],
   "nvidia/nemotron-3.5-super-vl:free": [0, 0],
@@ -3798,7 +3793,7 @@ var PRICE_SNAPSHOT = {
   "openai/gpt-chat-latest": [5e-6, 3e-5],
   "openai/gpt-oss-120b": [5e-8, 25e-8],
   "openai/gpt-oss-120b:batch": [296e-10, 136e-9],
-  "openai/gpt-oss-20b": [3e-8, 13e-8],
+  "openai/gpt-oss-20b": [75e-9, 3e-7],
   "openai/gpt-oss-20b:batch": [24e-9, 112e-9],
   "openai/gpt-oss-safeguard-20b": [75e-9, 3e-7],
   "openai/o3": [2e-6, 8e-6],
@@ -3868,7 +3863,7 @@ var PRICE_SNAPSHOT = {
   "qwen/qwen4-max": [1425e-9, 4275e-9],
   "radixark/daisyrose-27b": [15e-8, 1875e-9],
   "recursive/flint-v1.0:free": [0, 0],
-  "reflection/beam-1.0-501b-a23b": [25e-8, 1e-6],
+  "reflection/beam-1.0-501b-a23b": [3e-7, 1e-6],
   "rekaai/reka-edge": [1e-7, 1e-7],
   "rekaai/reka-flash-3": [1e-7, 2e-7],
   "relace/relace-apply-3": [85e-8, 125e-8],
@@ -3925,15 +3920,15 @@ var PRICE_SNAPSHOT = {
   "z-ai/glm-4.5v": [6e-7, 18e-7],
   "z-ai/glm-4.6": [5e-7, 2e-6],
   "z-ai/glm-4.6v": [3e-7, 9e-7],
-  "z-ai/glm-4.7": [6e-7, 22e-7],
+  "z-ai/glm-4.7": [4e-7, 175e-8],
   "z-ai/glm-4.7-flash": [605e-10, 4e-7],
   "z-ai/glm-5": [1e-6, 32e-7],
   "z-ai/glm-5-turbo": [12e-7, 4e-6],
   "z-ai/glm-5.1": [14e-7, 44e-7],
-  "z-ai/glm-5.2": [62e-8, 242e-8],
+  "z-ai/glm-5.2": [7e-9, 68e-7],
   "z-ai/glm-5.2:batch": [322e-9, 989e-9],
   "z-ai/glm-5.3": [699e-10, 14e-7],
-  "z-ai/glm-5.3-flash": [15e-8, 5e-7],
+  "z-ai/glm-5.3-flash": [105e-9, 34e-8],
   "z-ai/glm-5.3-flash:batch": [23e-9, 68e-9],
   "z-ai/glm-5.3-flashx": [37e-8, 125e-8],
   "z-ai/glm-5.3-flashx-legal": [37e-8, 125e-8],
@@ -6599,12 +6594,12 @@ function createLocalChatIdentity(options) {
   };
   const awaitImportBinding = (localId) => new Promise((resolve, reject) => {
     let settled2 = false;
-    const settle2 = (done2) => {
+    const settle2 = (done) => {
       if (settled2) return;
       settled2 = true;
       clearTimeout(timer);
       unsubscribe();
-      done2();
+      done();
     };
     const check = () => {
       read2(localId).then((found) => {
@@ -6808,111 +6803,6 @@ function localRuntime(id) {
 }
 var HOST_FALLBACK_RUNTIMES = LOCAL_RUNTIMES.filter((r) => r.fallbackReach === "host");
 
-// ../packages/local-inference/src/modelStore/cacheStorageModelStore.ts
-var LOCAL_MODEL_CACHE = "builderforce-local-models";
-var BYTES_HEADER = "x-builderforce-model-bytes";
-var STORED_AT_HEADER = "x-builderforce-model-stored-at";
-var QUANTIZATION_HEADER = "x-builderforce-model-quantization";
-var PARAMS_HEADER = "x-builderforce-model-params-b";
-function headersFor(meta) {
-  return {
-    "content-type": "application/octet-stream",
-    [STORED_AT_HEADER]: String(Date.now()),
-    ...meta.size !== void 0 ? { [BYTES_HEADER]: String(meta.size) } : {},
-    ...meta.quantization ? { [QUANTIZATION_HEADER]: meta.quantization } : {},
-    ...meta.paramsB !== void 0 ? { [PARAMS_HEADER]: String(meta.paramsB) } : {}
-  };
-}
-function createCacheStorageModelStore(options = {}) {
-  const bucket2 = options.bucket ?? LOCAL_MODEL_CACHE;
-  const storage = () => {
-    const caches = options.caches ?? globalThis.caches;
-    if (!caches) throw new Error("cache_storage_unavailable");
-    return caches;
-  };
-  const entry = async (key) => {
-    const caches = storage();
-    if (!await caches.has(bucket2)) return void 0;
-    return (await caches.open(bucket2)).match(key);
-  };
-  const sizeOf = (res) => Number(res.headers.get(BYTES_HEADER)) || void 0;
-  return {
-    async get(key) {
-      const res = await entry(key);
-      if (!res) return void 0;
-      const bytes = await res.arrayBuffer();
-      const quantization = res.headers.get(QUANTIZATION_HEADER);
-      const paramsB = res.headers.get(PARAMS_HEADER);
-      const stored = {
-        id: key,
-        bytes,
-        size: sizeOf(res) ?? bytes.byteLength,
-        storedAt: Number(res.headers.get(STORED_AT_HEADER)) || 0,
-        ...quantization ? { quantization } : {},
-        ...paramsB !== null ? { paramsB: Number(paramsB) } : {}
-      };
-      return stored;
-    },
-    async put(key, input) {
-      const cache3 = await storage().open(bucket2);
-      await cache3.put(key, new Response(input.bytes.slice(0), { headers: headersFor(input) }));
-    },
-    async putStream(key, body, meta = {}) {
-      const cache3 = await storage().open(bucket2);
-      await cache3.put(key, new Response(body, { headers: headersFor(meta) }));
-    },
-    async open(key) {
-      const res = await entry(key);
-      if (!res?.body) return void 0;
-      return { stream: res.body, bytes: sizeOf(res) ?? 0 };
-    },
-    async has(key) {
-      return await entry(key) !== void 0;
-    },
-    async size(key) {
-      const res = await entry(key);
-      return res ? sizeOf(res) : void 0;
-    },
-    async delete(key) {
-      const caches = storage();
-      if (!await caches.has(bucket2)) return;
-      await (await caches.open(bucket2)).delete(key);
-    },
-    async keys() {
-      const caches = storage();
-      if (!await caches.has(bucket2)) return [];
-      return (await (await caches.open(bucket2)).keys()).map((request2) => request2.url);
-    }
-  };
-}
-
-// ../packages/local-inference/src/modelStore/download.ts
-async function requestPersistentStorage(onFailure) {
-  await globalThis.navigator?.storage?.persist?.().catch((e) => onFailure?.("persist", e));
-}
-async function downloadModel(store, key, source, options = {}) {
-  const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
-  await requestPersistentStorage(options.onFailure);
-  const res = await fetchImpl(source.url, { credentials: "omit", ...options.signal ? { signal: options.signal } : {} });
-  if (!res.ok || !res.body) throw new Error(`download_failed: HTTP ${res.status}`);
-  const total = Number(res.headers.get("content-length")) || source.bytes;
-  let loaded = 0;
-  const counted = res.body.pipeThrough(
-    new TransformStream({
-      transform(chunk2, controller) {
-        loaded += chunk2.byteLength;
-        options.onProgress?.(Math.min(1, loaded / total));
-        controller.enqueue(chunk2);
-      }
-    })
-  );
-  await store.putStream(key, counted, { size: total });
-  if (loaded !== total) {
-    await store.delete(key);
-    throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
-  }
-}
-
 // ../packages/local-inference/src/ref.ts
 var LOCAL_MODEL_PREFIX = "local/";
 var GATEWAY_DIRECT_PREFIX = "direct/";
@@ -6980,6 +6870,62 @@ function hostedCatalogId(ref) {
 function pricedId(ref) {
   return hostedCatalogId(ref) ?? hostedDirectRef(ref) ?? ref;
 }
+
+// ../packages/local-inference/src/endpoint.ts
+function normalizeLocalBaseUrl(raw) {
+  return raw.trim().replace(/\/+$/, "").replace(/\/v1$/i, "");
+}
+function localChatCompletionsUrl(baseUrl) {
+  return `${normalizeLocalBaseUrl(baseUrl)}/v1/chat/completions`;
+}
+var GATEWAY_COMPLETIONS_PATH = "/llm/v1/chat/completions";
+var LOCAL_COMPLETIONS_PATH = "/v1/chat/completions";
+function rewriteToLocalUrl(url) {
+  return url.endsWith(GATEWAY_COMPLETIONS_PATH) ? `${url.slice(0, -GATEWAY_COMPLETIONS_PATH.length)}${LOCAL_COMPLETIONS_PATH}` : url;
+}
+async function fetchLocal(endpoint, fetchImpl, url, init) {
+  const request = { ...init, redirect: "error" };
+  const credential = endpoint.credential;
+  if (!credential) return fetchImpl(url, request);
+  const send = (token2) => fetchImpl(url, { ...request, headers: withBearer(init.headers, token2) });
+  const token = await credential();
+  const res = await send(token);
+  if (res.status !== 401 || !token) return res;
+  const replacement = await credential(token);
+  if (!replacement || replacement === token) return res;
+  await res.body?.cancel().catch(() => void 0);
+  return send(replacement);
+}
+function withBearer(headers, token) {
+  const out = {};
+  new Headers(headers).forEach((value, key) => {
+    if (key !== "authorization") out[key] = value;
+  });
+  if (token) out.authorization = `Bearer ${token}`;
+  return out;
+}
+function localAuthHeaders(endpoint) {
+  return endpoint.token ? { authorization: `Bearer ${endpoint.token}` } : {};
+}
+
+// ../packages/local-inference/src/probe.ts
+function isServableLocalModel(m) {
+  return m.state === void 0 || m.state === "ready";
+}
+function localModelLabel(row, runtimeId) {
+  const runtime = localRuntime(runtimeId);
+  return runtime.labelFromProbe && row?.label || runtime.label;
+}
+
+// ../packages/local-inference/src/bfiLimits.generated.ts
+var BFI_CPU_LIMITS = {
+  cpuKvBudgetBytes: 536870912,
+  cpuWorkingSetBytes: 268435456,
+  wasm32MemoryBytes: 4294967296,
+  deviceMemoryShareDivisor: 2,
+  assumedDeviceMemoryBytes: 2147483648,
+  assumedDesktopMemoryBytes: 8589934592
+};
 
 // ../packages/local-inference/src/webllmCatalog.generated.ts
 var WEBLLM_CATALOG = [
@@ -7157,63 +7103,38 @@ function localCatalogFor(runtime) {
   return LOCAL_MODEL_CATALOG.filter((m) => m.runtime === runtime && isLocalChatModel(m));
 }
 
-// ../packages/local-inference/src/modelStore/hfModelStore.ts
-function hfResolveUrl(repo, file) {
-  return `https://huggingface.co/${repo}/resolve/main/${file}`;
+// ../packages/local-inference/src/catalogPicker.ts
+var LOCAL_PICKER_GROUPS = ["tools", "chat", "coding", "reasoning", "math"];
+function localPickerGroup(row) {
+  if (row.tools) return "tools";
+  for (const group2 of ["coding", "reasoning", "math"]) if (row.uses.includes(group2)) return group2;
+  return "chat";
 }
-function hfRow(ref) {
-  const row = localCatalogModel(ref);
-  if (!row || row.source.kind !== "hf-file") throw new Error(`unknown_model: ${ref}`);
-  return row;
-}
-var urlOf = (ref) => {
-  const { source } = hfRow(ref);
-  return hfResolveUrl(source.repo, source.file);
-};
-function createHfModelStore(options = {}) {
-  const store = options.store ?? createCacheStorageModelStore(options.caches ? { caches: options.caches } : {});
-  return {
-    async status(ref) {
-      try {
-        return await store.has(urlOf(ref)) ? "ready" : "absent";
-      } catch (e) {
-        options.onFailure?.("cache_lookup", e);
-        return "absent";
-      }
-    },
-    async download(ref, onProgress, signal) {
-      await downloadModel(
-        store,
-        urlOf(ref),
-        { url: urlOf(ref), bytes: hfRow(ref).bytes },
-        {
-          ...options.fetch ? { fetch: options.fetch } : {},
-          ...onProgress ? { onProgress } : {},
-          ...signal ? { signal } : {},
-          ...options.onFailure ? { onFailure: options.onFailure } : {}
-        }
-      );
-    },
-    async remove(ref) {
-      await store.delete(urlOf(ref));
-    },
-    async open(ref) {
-      const opened = await store.open(urlOf(ref));
-      if (!opened) throw new Error(`model_not_downloaded: ${ref}`);
-      return { stream: opened.stream, bytes: opened.bytes || hfRow(ref).bytes };
+function localPickerView(rows, options = {}) {
+  const { fits = () => true, pinned = () => false } = options;
+  const byGroup = /* @__PURE__ */ new Map();
+  const more = [];
+  const hidden = [];
+  for (const row of rows) {
+    if (!isLocalChatModel(row)) continue;
+    const held = pinned(row);
+    if (!fits(row) && !held) {
+      hidden.push(row);
+      continue;
     }
-  };
+    if (!row.recommended && !held) {
+      more.push(row);
+      continue;
+    }
+    const group2 = localPickerGroup(row);
+    byGroup.set(group2, [...byGroup.get(group2) ?? [], row]);
+  }
+  const groups = LOCAL_PICKER_GROUPS.flatMap((group2) => {
+    const listed = byGroup.get(group2);
+    return listed ? [{ group: group2, rows: listed }] : [];
+  });
+  return { groups, more, hidden };
 }
-
-// ../packages/local-inference/src/bfiLimits.generated.ts
-var BFI_CPU_LIMITS = {
-  cpuKvBudgetBytes: 536870912,
-  cpuWorkingSetBytes: 268435456,
-  wasm32MemoryBytes: 4294967296,
-  deviceMemoryShareDivisor: 2,
-  assumedDeviceMemoryBytes: 2147483648,
-  assumedDesktopMemoryBytes: 8589934592
-};
 
 // ../packages/local-inference/src/fit.ts
 var VRAM_PER_MAX_BUFFER = 8;
@@ -7258,227 +7179,6 @@ function localModelFit(model, support) {
   if (!model.requires.cpu || !cpu?.supported) return gpu;
   if (cpuFits({ requires: model.requires, bytes: model.bytes ?? 0 }, cpu)) return { fits: true, backend: "cpu" };
   return { fits: false, reason: "memory_insufficient" };
-}
-
-// ../packages/local-inference/src/modelStore/localModelStore.ts
-var BUILT_IN_POLL_MS = 3e3;
-function backendFor(row, options) {
-  const { hf, webllm: webllm2, builtIn } = options;
-  if (row.source.kind === "browser") {
-    return builtIn ? { ready: async () => (await builtIn.entry())?.state === "ready", download: (_r, onProgress, signal) => builtIn.download(onProgress, signal), remove: async () => void 0 } : void 0;
-  }
-  if (row.source.kind === "hf-file") {
-    return hf ? {
-      ready: async (r) => await hf.status(r.ref) === "ready",
-      download: (r, onProgress, signal) => hf.download(r.ref, onProgress, signal),
-      remove: (r) => hf.remove(r.ref)
-    } : void 0;
-  }
-  const { modelId } = row.source;
-  return webllm2 ? {
-    ready: () => webllm2.has(modelId),
-    download: (_r, onProgress, signal) => webllm2.download(modelId, onProgress, signal),
-    remove: () => webllm2.remove(modelId)
-  } : void 0;
-}
-function createLocalModelStore(options) {
-  const catalog = options.catalog ?? LOCAL_MODEL_CATALOG;
-  const listeners = /* @__PURE__ */ new Set();
-  const inFlight = /* @__PURE__ */ new Map();
-  const emit3 = () => {
-    for (const listener of listeners) listener();
-  };
-  const changed2 = () => {
-    for (const engine of options.engines ?? []) engine.invalidate();
-    emit3();
-  };
-  let builtInRow;
-  let builtInPoll;
-  const rowOf2 = (ref) => {
-    const row = catalog.find((m) => m.ref === ref) ?? (builtInRow?.ref === ref ? builtInRow : void 0);
-    if (!row) throw new Error(`unknown_model: ${ref}`);
-    return row;
-  };
-  async function describe3(row, supports) {
-    const pending = inFlight.get(row.ref);
-    if (pending) return { ...row, state: "downloading", progress: pending.progress };
-    const backend = backendFor(row, options);
-    const support = supports.get(row.runtime);
-    if (!backend || !support) return { ...row, state: "unsupported", reason: "engine_unavailable" };
-    const fit = localModelFit(row, support);
-    const ready = await backend.ready(row).catch((e) => {
-      options.onFailure?.(row.runtime, "cache_lookup", e);
-      return false;
-    });
-    if (!fit.fits) return { ...row, state: "unsupported", reason: fit.reason, ...ready ? { downloaded: true } : {} };
-    return { ...row, state: ready ? "ready" : "absent", backend: fit.backend };
-  }
-  async function describeBuiltIn() {
-    const entry = await options.builtIn?.entry().catch((e) => {
-      options.onFailure?.("browser", "cache_lookup", e);
-      return null;
-    });
-    builtInRow = entry?.row;
-    if (!entry) return [];
-    const pending = inFlight.get(entry.row.ref);
-    if (pending) return [{ ...entry.row, state: "downloading", progress: pending.progress }];
-    if (entry.state === "downloading" && !builtInPoll && listeners.size > 0) {
-      builtInPoll = setTimeout(() => {
-        builtInPoll = void 0;
-        changed2();
-      }, BUILT_IN_POLL_MS);
-    }
-    return [{ ...entry.row, state: entry.state === "ready" ? "ready" : entry.state === "downloading" ? "downloading" : "absent" }];
-  }
-  return {
-    async listLocalModels() {
-      const runtimes = [...new Set(catalog.map((m) => m.runtime))];
-      const answers = await Promise.all(
-        runtimes.map(async (runtime) => {
-          const probe = options.support[runtime];
-          return [runtime, probe ? await probe() : null];
-        })
-      );
-      const supports = new Map(answers);
-      const [rows, builtIn] = await Promise.all([
-        Promise.all(catalog.map((row) => describe3(row, supports))),
-        describeBuiltIn()
-      ]);
-      return [...rows, ...builtIn];
-    },
-    download(ref, onProgress, signal) {
-      const existing = inFlight.get(ref);
-      if (existing) return existing.done;
-      const row = rowOf2(ref);
-      const backend = backendFor(row, options);
-      if (!backend) return Promise.reject(new Error(`engine_unavailable: ${row.runtime}`));
-      const entry = { progress: 0, done: Promise.resolve() };
-      entry.done = backend.download(
-        row,
-        (fraction) => {
-          entry.progress = fraction;
-          onProgress?.(fraction);
-          emit3();
-        },
-        signal
-      ).finally(() => {
-        inFlight.delete(ref);
-        changed2();
-      });
-      inFlight.set(ref, entry);
-      emit3();
-      return entry.done;
-    },
-    async remove(ref) {
-      const row = rowOf2(ref);
-      await backendFor(row, options)?.remove(row);
-      changed2();
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    }
-  };
-}
-
-// ../packages/local-inference/src/modelStore/deferredLocalModelStore.ts
-function deferredLocalModelStore(store) {
-  const resolved = async () => store();
-  return {
-    listLocalModels: async () => (await resolved()).listLocalModels(),
-    download: async (ref, onProgress, signal) => (await resolved()).download(ref, onProgress, signal),
-    remove: async (ref) => (await resolved()).remove(ref),
-    subscribe(listener) {
-      let unsubscribe;
-      let gone = false;
-      void resolved().then((real) => {
-        if (!gone) unsubscribe = real.subscribe(listener);
-      });
-      return () => {
-        gone = true;
-        unsubscribe?.();
-      };
-    }
-  };
-}
-
-// ../packages/local-inference/src/endpoint.ts
-function normalizeLocalBaseUrl(raw) {
-  return raw.trim().replace(/\/+$/, "").replace(/\/v1$/i, "");
-}
-function localChatCompletionsUrl(baseUrl) {
-  return `${normalizeLocalBaseUrl(baseUrl)}/v1/chat/completions`;
-}
-var GATEWAY_COMPLETIONS_PATH = "/llm/v1/chat/completions";
-var LOCAL_COMPLETIONS_PATH = "/v1/chat/completions";
-function rewriteToLocalUrl(url) {
-  return url.endsWith(GATEWAY_COMPLETIONS_PATH) ? `${url.slice(0, -GATEWAY_COMPLETIONS_PATH.length)}${LOCAL_COMPLETIONS_PATH}` : url;
-}
-async function fetchLocal(endpoint, fetchImpl, url, init) {
-  const request2 = { ...init, redirect: "error" };
-  const credential = endpoint.credential;
-  if (!credential) return fetchImpl(url, request2);
-  const send = (token2) => fetchImpl(url, { ...request2, headers: withBearer(init.headers, token2) });
-  const token = await credential();
-  const res = await send(token);
-  if (res.status !== 401 || !token) return res;
-  const replacement = await credential(token);
-  if (!replacement || replacement === token) return res;
-  await res.body?.cancel().catch(() => void 0);
-  return send(replacement);
-}
-function withBearer(headers, token) {
-  const out = {};
-  new Headers(headers).forEach((value, key) => {
-    if (key !== "authorization") out[key] = value;
-  });
-  if (token) out.authorization = `Bearer ${token}`;
-  return out;
-}
-function localAuthHeaders(endpoint) {
-  return endpoint.token ? { authorization: `Bearer ${endpoint.token}` } : {};
-}
-
-// ../packages/local-inference/src/probe.ts
-function isServableLocalModel(m) {
-  return m.state === void 0 || m.state === "ready";
-}
-function localModelLabel(row, runtimeId) {
-  const runtime = localRuntime(runtimeId);
-  return runtime.labelFromProbe && row?.label || runtime.label;
-}
-
-// ../packages/local-inference/src/catalogPicker.ts
-var LOCAL_PICKER_GROUPS = ["tools", "chat", "coding", "reasoning", "math"];
-function localPickerGroup(row) {
-  if (row.tools) return "tools";
-  for (const group2 of ["coding", "reasoning", "math"]) if (row.uses.includes(group2)) return group2;
-  return "chat";
-}
-function localPickerView(rows, options = {}) {
-  const { fits = () => true, pinned = () => false } = options;
-  const byGroup = /* @__PURE__ */ new Map();
-  const more = [];
-  const hidden = [];
-  for (const row of rows) {
-    if (!isLocalChatModel(row)) continue;
-    const held = pinned(row);
-    if (!fits(row) && !held) {
-      hidden.push(row);
-      continue;
-    }
-    if (!row.recommended && !held) {
-      more.push(row);
-      continue;
-    }
-    const group2 = localPickerGroup(row);
-    byGroup.set(group2, [...byGroup.get(group2) ?? [], row]);
-  }
-  const groups = LOCAL_PICKER_GROUPS.flatMap((group2) => {
-    const listed = byGroup.get(group2);
-    return listed ? [{ group: group2, rows: listed }] : [];
-  });
-  return { groups, more, hidden };
 }
 
 // ../packages/local-inference/src/weightBytes.ts
@@ -8799,8 +8499,8 @@ var TICKET_INTENT_PATTERNS = [
   /^(?=[\s\S]*(?:\b(?:prds?|specs?|specifications?|roadmaps?|requirements|gap\s+register)\b|\b[\w-]+\.md\b))[\s\S]*?\bitems?\b[^.?!\n]{0,30}\b(?:completed?|done|finished|open|incomplete|outstanding|remaining)\b/i,
   /^(?=[\s\S]*(?:\b(?:prds?|specs?|specifications?|roadmaps?|requirements|gap\s+register)\b|\b[\w-]+\.md\b))[\s\S]*?\b(?:open|incomplete|outstanding|remaining|unfinished)\s+(?:prd\s+)?items?\b/i
 ];
-function pipelineFeaturesOf(request2, context = {}) {
-  const classification = classifyRequest(request2);
+function pipelineFeaturesOf(request, context = {}) {
+  const classification = classifyRequest(request);
   const { intent, ask: text2 } = classification;
   const files = new Set((text2.match(FILE_RE) ?? []).map((m) => m.toLowerCase()));
   const listItems = (text2.match(LIST_ITEM_RE) ?? []).length;
@@ -8986,13 +8686,13 @@ function similarity(a, b) {
   for (const t of a) if (set.has(t)) shared += 1;
   return shared / Math.sqrt(a.length * b.length);
 }
-function lexicalFeatures(request2, examples) {
-  if (request2.length === 0 || examples.length === 0) return [0, 0, 0];
-  const sims = examples.map((ex) => similarity(request2, ex)).sort((x, y) => y - x);
+function lexicalFeatures(request, examples) {
+  if (request.length === 0 || examples.length === 0) return [0, 0, 0];
+  const sims = examples.map((ex) => similarity(request, ex)).sort((x, y) => y - x);
   const best = sims[0] ?? 0;
   const top2 = sims.length > 1 ? (best + sims[1]) / 2 : best;
   const vocab = new Set(examples.flat());
-  const covered = request2.filter((t) => vocab.has(t)).length / request2.length;
+  const covered = request.filter((t) => vocab.has(t)).length / request.length;
   return [best, top2, covered];
 }
 var REASK_SIMILARITY = 0.6;
@@ -9049,7 +8749,7 @@ var TIER3_MIN_MS = 40;
 var TIER3_CANDIDATES = 6;
 var AMBIGUOUS_FLOOR = 0.25;
 var EXAMPLES_SHOWN = 3;
-function logprobPrompt(request2, actions) {
+function logprobPrompt(request, actions) {
   const rows = actions.map((a) => `- ${a.id}: ${a.examples.slice(0, EXAMPLES_SHOWN).map((e) => `"${e}"`).join(", ")}`);
   return [
     "Classify the developer request into exactly one label.",
@@ -9058,7 +8758,7 @@ function logprobPrompt(request2, actions) {
     ...rows,
     `- ${NEEDS_LLM}: anything else \u2014 the request needs a model to reason, write or decide`,
     "",
-    `Request: ${request2.trim()}`
+    `Request: ${request.trim()}`
   ].join("\n");
 }
 function labelProbabilities(logprobs, labels) {
@@ -9076,15 +8776,15 @@ function labelProbabilities(logprobs, labels) {
 var DEFAULT_GATE_BUDGET_MS = 300;
 var LLM_ROUTE_SHOWN = 3;
 var clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
-function slashHit(request2, slash2) {
+function slashHit(request, slash2) {
   if (!slash2) return false;
-  const head = request2.trimStart().split(/\s/, 1)[0] ?? "";
+  const head = request.trimStart().split(/\s/, 1)[0] ?? "";
   return head.toLowerCase() === slash2.toLowerCase();
 }
-function exactHit(request2, action) {
-  return slashHit(request2, action.slash) || (action.patterns ?? []).some((re) => {
+function exactHit(request, action) {
+  return slashHit(request, action.slash) || (action.patterns ?? []).some((re) => {
     re.lastIndex = 0;
-    return re.test(request2);
+    return re.test(request);
   });
 }
 function byP(a, b) {
@@ -9094,13 +8794,13 @@ function thresholdFor(a, ports) {
   const t = thresholdOf(ports.calibration, a.id);
   return a.kind === "answer" ? t.answer : t.prefetch;
 }
-async function tier3(request2, scored, ports, remainingMs) {
+async function tier3(request, scored, ports, remainingMs) {
   const port = ports.logprob;
   const shortlist = scored.slice(0, TIER3_CANDIDATES);
   const labels = [...shortlist.map((s) => s.id), NEEDS_LLM];
   const { signal, dispose } = deadlineSignal(remainingMs, ports.signal);
   try {
-    const logprobs = await withinMs(port.logprobs(logprobPrompt(request2, shortlist.map((s) => s.action)), labels, signal), remainingMs, {});
+    const logprobs = await withinMs(port.logprobs(logprobPrompt(request, shortlist.map((s) => s.action)), labels, signal), remainingMs, {});
     const probs = labelProbabilities(logprobs, labels);
     if (Object.keys(probs).length === 0) return void 0;
     for (const s of shortlist) {
@@ -9112,10 +8812,10 @@ async function tier3(request2, scored, ports, remainingMs) {
     dispose();
   }
 }
-async function classify(request2, registry2, ports) {
+async function classify(request, registry2, ports) {
   const started = clock();
   const tiersRun = [];
-  const done2 = (route, actions, pNeedsLlm2) => ({
+  const done = (route, actions, pNeedsLlm2) => ({
     route,
     actions: actions.map(({ id, p, tier: tier2, features }) => ({ id, p, tier: tier2, features })),
     pNeedsLlm: pNeedsLlm2,
@@ -9123,12 +8823,12 @@ async function classify(request2, registry2, ports) {
     elapsedMs: Math.max(0, clock() - started)
   });
   const offered = offeredActions(registry2, ports);
-  if (!request2.trim() || offered.length === 0 || ports.signal?.aborted) return done2("llm", [], 1);
-  const words3 = tokenize(request2);
+  if (!request.trim() || offered.length === 0 || ports.signal?.aborted) return done("llm", [], 1);
+  const words3 = tokenize(request);
   let exact = false;
   const scored = offered.map((action) => {
     const features = lexicalFeatures(words3, action.examples.map(tokenize));
-    if (exactHit(request2, action)) {
+    if (exactHit(request, action)) {
       exact = true;
       return { id: action.id, action, p: 1, tier: 1, features };
     }
@@ -9144,7 +8844,7 @@ async function classify(request2, registry2, ports) {
   const ambiguous = !exact && top.p >= AMBIGUOUS_FLOOR && top.p < thresholdFor(top.action, ports);
   if (ambiguous && ports.logprob?.warm() && remaining2 >= TIER3_MIN_MS && !ports.signal?.aborted) {
     tiersRun.push(3);
-    const needs = await tier3(request2, scored, ports, remaining2).catch(() => void 0);
+    const needs = await tier3(request, scored, ports, remaining2).catch(() => void 0);
     if (needs !== void 0) {
       pNeedsLlm = needs;
       scored.sort(byP);
@@ -9153,32 +8853,32 @@ async function classify(request2, registry2, ports) {
   const clears = (s) => s.p >= thresholdFor(s.action, ports) && s.p > (s.tier === 3 ? pNeedsLlm : 0);
   const answers = scored.filter((s) => s.action.kind === "answer" && clears(s));
   const prefetches = scored.filter((s) => s.action.kind === "prefetch" && clears(s));
-  if (answers.length > 0) return done2("answer", [...answers, ...prefetches], pNeedsLlm);
-  if (prefetches.length > 0) return done2("prefetch", prefetches, pNeedsLlm);
-  return done2("llm", scored.slice(0, LLM_ROUTE_SHOWN), pNeedsLlm);
+  if (answers.length > 0) return done("answer", [...answers, ...prefetches], pNeedsLlm);
+  if (prefetches.length > 0) return done("prefetch", prefetches, pNeedsLlm);
+  return done("llm", scored.slice(0, LLM_ROUTE_SHOWN), pNeedsLlm);
 }
 
 // ../packages/prefetch/src/runGate.ts
 var PREPARE_BUDGET_MS = 1500;
 var PREVIEW_BUDGET_MS = 3e4;
-async function previewPrefetchAction(port, action, request2, stop) {
+async function previewPrefetchAction(port, action, request, stop) {
   const preview = port.executors[action.id]?.preview;
   if (!preview) return void 0;
   const ms = Math.min(action.budgetMs, PREVIEW_BUDGET_MS);
   const { signal, dispose } = deadlineSignal(ms, stop);
   try {
-    const detail = await withinMs(preview.call(port.executors[action.id], request2, signal), ms, void 0);
+    const detail = await withinMs(preview.call(port.executors[action.id], request, signal), ms, void 0);
     return detail?.trim() || void 0;
   } finally {
     dispose();
   }
 }
-async function runPrefetchAction(port, action, request2, stop) {
+async function runPrefetchAction(port, action, request, stop) {
   const executor = port.executors[action.id];
   if (!executor) return void 0;
   const { signal, dispose } = deadlineSignal(action.budgetMs, stop);
   try {
-    const result = await withinMs(executor.run(request2, signal), action.budgetMs, void 0);
+    const result = await withinMs(executor.run(request, signal), action.budgetMs, void 0);
     return result?.text?.trim() ? result : void 0;
   } finally {
     dispose();
@@ -9188,13 +8888,13 @@ function belowAnswerThreshold(port, action, result) {
   if (result.confidence === void 0) return false;
   return !(result.confidence >= thresholdOf(port.ports.calibration, action.id).answer);
 }
-async function runGate(request2, port, hooks) {
+async function runGate(request, port, hooks) {
   const started = Date.now();
   const stop = hooks.signal;
   if (port.prepare) await withinMs(port.prepare(stop).catch(() => void 0), PREPARE_BUDGET_MS, void 0);
   let decision;
   try {
-    decision = await classify(request2, port.registry, { ...port.ports, ...stop ? { signal: stop } : {} });
+    decision = await classify(request, port.registry, { ...port.ports, ...stop ? { signal: stop } : {} });
   } catch {
     return null;
   }
@@ -9205,19 +8905,19 @@ async function runGate(request2, port, hooks) {
   });
   const ran = [];
   const demoted = [];
-  const done2 = (settled2, extra = {}) => ({ decision, settled: settled2, ran, tail: [], elapsedMs: Date.now() - started, ...extra });
+  const done = (settled2, extra = {}) => ({ decision, settled: settled2, ran, tail: [], elapsedMs: Date.now() - started, ...extra });
   for (const { candidate, action } of chosen.filter((x) => x.action.kind === "answer")) {
     if (stop?.aborted || !port.executors[action.id]) continue;
     let confirmed;
     if (action.sideEffect === "write") {
-      const detail = hooks.confirm ? await previewPrefetchAction(port, action, request2, stop) : void 0;
-      confirmed = hooks.confirm ? await hooks.confirm(action, request2, detail).catch(() => false) : false;
+      const detail = hooks.confirm ? await previewPrefetchAction(port, action, request, stop) : void 0;
+      confirmed = hooks.confirm ? await hooks.confirm(action, request, detail).catch(() => false) : false;
       if (!confirmed || stop?.aborted) {
         ran.push({ candidate, action, result: void 0, confirmed: false });
         continue;
       }
     }
-    const result = await runPrefetchAction(port, action, request2, stop);
+    const result = await runPrefetchAction(port, action, request, stop);
     const entry = { candidate, action, result, ...confirmed !== void 0 ? { confirmed } : {} };
     ran.push(entry);
     if (!result) continue;
@@ -9226,10 +8926,10 @@ async function runGate(request2, port, hooks) {
       continue;
     }
     const answer2 = { ...entry, result };
-    if (await hooks.adopt(answer2)) return done2("answer", { answer: answer2, lead: answer2 });
+    if (await hooks.adopt(answer2)) return done("answer", { answer: answer2, lead: answer2 });
   }
   const prefetches = chosen.filter((x) => x.action.kind === "prefetch" && port.executors[x.action.id]);
-  const results = await Promise.all(prefetches.map(({ action }) => runPrefetchAction(port, action, request2, stop)));
+  const results = await Promise.all(prefetches.map(({ action }) => runPrefetchAction(port, action, request, stop)));
   const tail = [];
   let lead;
   for (const { entry, text: text2 } of demoted) {
@@ -9244,13 +8944,13 @@ async function runGate(request2, port, hooks) {
     tail.push(results[i].text);
     lead ??= entry;
   });
-  return done2(tail.length > 0 ? "prefetch" : "llm", { tail, ...lead ? { lead } : {} });
+  return done(tail.length > 0 ? "prefetch" : "llm", { tail, ...lead ? { lead } : {} });
 }
 
 // ../packages/prefetch/src/confirmRequest.ts
 var REQUEST_ECHO_MAX = 240;
-function prefetchConfirmRequest(action, request2, detail) {
-  const echo = request2.trim();
+function prefetchConfirmRequest(action, request, detail) {
+  const echo = request.trim();
   const said = detail?.trim();
   return {
     name: action.id,
@@ -10511,7 +10211,11 @@ var TOOL_NAME_ALIASES = {
   // NOT apply_patch: it carries patch syntax, edit_file is a unique-string replace - an unknown name gets the normal unknown-tool error.
   write_to_file: "write_file",
   create_file: "write_file",
-  delete: "delete_file"
+  delete: "delete_file",
+  // DEPRECATED rename (CIX-G017): `knowledge.search` searched SOPs/docs, not code, and is now `docs.search`. Persisted
+  // callers and Brain conversation pins still name it; `resolveAdvertisedToolName` reads this table as its last tier.
+  knowledge_search: "docs_search",
+  builtin_knowledge_search: "builtin_docs_search"
 };
 function normalizeToolName(name) {
   return name.trim().toLowerCase();
@@ -10623,7 +10327,11 @@ function resolveAdvertisedToolName(requested, knownNames) {
   const flat = name.replace(NON_IDENT, "_").replace(/^_+|_+$/g, "");
   if (!flat) return null;
   const candidate = flat.toLowerCase().startsWith(BUILTIN_TOOL_PREFIX) ? `${BUILTIN_TOOL_PREFIX}${flat.slice(BUILTIN_TOOL_PREFIX.length)}` : advertisedToolName(flat);
-  return known.has(candidate) ? candidate : null;
+  if (known.has(candidate)) return candidate;
+  const aliased = resolveToolAlias(flat);
+  if (aliased === flat) return null;
+  const renamed = known.has(aliased) ? aliased : advertisedToolName(aliased);
+  return known.has(renamed) ? renamed : null;
 }
 function resolveCallName(raw, knownNames) {
   const alias = resolveToolAlias(raw);
@@ -10982,6 +10690,24 @@ function fileWindowNote(win) {
   return `Showing lines ${win.offset}\u2013${lastLine} of ${win.totalLines}. To continue, call read_file again with offset ${lastLine + 1}.`;
 }
 
+// ../packages/code/src/parse/symbolTypes.ts
+var SYMBOL_KINDS = [
+  "function",
+  "method",
+  "field",
+  "class",
+  "interface",
+  "type",
+  "enum",
+  "const",
+  "struct",
+  "trait",
+  "module",
+  "table",
+  "heading"
+];
+var MAX_SYMBOLS_PER_FILE = 400;
+
 // ../packages/code/src/parse/codeMask.ts
 var SPACES = " ".repeat(256);
 
@@ -11110,22 +10836,6 @@ var CallbackOwnerScan = class {
 };
 
 // ../packages/code/src/parse/symbols.ts
-var SYMBOL_KINDS = [
-  "function",
-  "method",
-  "field",
-  "class",
-  "interface",
-  "type",
-  "enum",
-  "const",
-  "struct",
-  "trait",
-  "module",
-  "table",
-  "heading"
-];
-var MAX_SYMBOLS_PER_FILE = 400;
 var LANGUAGE_BY_EXT = {
   ts: "js",
   tsx: "js",
@@ -11870,6 +11580,7 @@ function shellFailure(code, error) {
 }
 
 // ../packages/tool-output-policy/src/caps.ts
+var import_tokens = require("@seanhogg/builderforce-memory/tokens");
 var DEFAULT_TOOL_OUTPUT_CHARS = 6e3;
 var DEFAULT_COMMAND_TIMEOUT_MS = 10 * 6e4;
 var MAX_BACKGROUND_JOBS = 32;
@@ -11933,7 +11644,7 @@ function pagedReadOffsetsPerPath(tool) {
 var SHELL_TOOLS = /* @__PURE__ */ new Set(["run_command", "exec", "bash", "shell", "process"]);
 var HARD_MAX_TOOL_RESULT_CHARS = 4e5;
 var TOOL_RESULT_WINDOW_SHARE = 0.3;
-var TOOL_RESULT_CHARS_PER_TOKEN = 4;
+var TOOL_RESULT_CHARS_PER_TOKEN = import_tokens.CHARS_PER_TOKEN;
 function toolOutputCap(tool, caps = TOOL_OUTPUT_CAPS) {
   return caps[tool] ?? DEFAULT_TOOL_OUTPUT_CHARS;
 }
@@ -12217,7 +11928,7 @@ function windowReadFile(out, opts = {}) {
   const maxChars = opts.maxChars ?? READ_FILE_RESULT_CHARS;
   const tool = opts.tool ?? "read_file";
   const withNote2 = (result) => opts.advisory && opts.attachAdvisory ? opts.attachAdvisory(result, opts.advisory) : result;
-  const done2 = (served2, truncated) => ({ value: withNote2(served2), served: served2, truncated });
+  const done = (served2, truncated) => ({ value: withNote2(served2), served: served2, truncated });
   const lines = out.content.split("\n");
   const offset = typeof out.offset === "number" && out.offset > 0 ? Math.floor(out.offset) : 1;
   const totalLines = typeof out.totalLines === "number" && out.totalLines > 0 ? Math.floor(out.totalLines) : offset + lines.length - 1;
@@ -12228,7 +11939,7 @@ function windowReadFile(out, opts = {}) {
   };
   const build = (kept, note) => withNote2(served(kept, note));
   const fits = (value) => JSON.stringify(value).length <= maxChars;
-  if (fits(withNote2({ ...out }))) return done2({ ...out }, false);
+  if (fits(withNote2({ ...out }))) return done({ ...out }, false);
   const how = (next) => opts.alone !== void 0 ? `call ${tool} again with ONLY the path ${JSON.stringify(opts.alone)} (offset applies to a single file) and offset ${next}` : `call ${tool} again with offset ${next}`;
   const continuation = (lastLine) => `Showing lines ${offset}\u2013${lastLine} of ${totalLines}. This surface returns at most ~${maxChars.toLocaleString("en-US")} chars per read, so a large file arrives in several windows \u2014 ${how(lastLine + 1)} to continue from exactly where this one stopped. Do not re-request lines you already have.`;
   let lo = 1;
@@ -12249,9 +11960,9 @@ function windowReadFile(out, opts = {}) {
     const head = room >= 200 ? first.slice(0, room) : "";
     const more = lines.length > 1 ? ` The lines AFTER it continue at offset ${offset + 1}: ${how(offset + 1)}.` : "";
     const note = head ? `Line ${offset} of ${totalLines} is longer than the ~${maxChars.toLocaleString("en-US")}-char read budget; the first ${head.length.toLocaleString("en-US")} of its ${first.length.toLocaleString("en-US")} chars are shown. Paging by offset cannot reach the rest of this line \u2014 use ${pagedReadSearchTool(tool)} for the specific symbol instead.${more}` : `Skipped: this file's share of the read budget (~${Math.max(0, maxChars).toLocaleString("en-US")} chars) is too small for even its first line (${first.length.toLocaleString("en-US")} chars). Read it ${opts.alone !== void 0 ? "on its own" : "again with a larger budget"}: ${how(offset)}, or use ${pagedReadSearchTool(tool)} for the specific symbol.`;
-    return done2({ ...out, content: head, offset, totalLines, truncated: true, note }, true);
+    return done({ ...out, content: head, offset, totalLines, truncated: true, note }, true);
   }
-  return done2(served(lines.slice(0, best), continuation(offset + best - 1)), true);
+  return done(served(lines.slice(0, best), continuation(offset + best - 1)), true);
 }
 function isReadFilesResult(out) {
   return !!out && typeof out === "object" && !Array.isArray(out) && out.ok !== false && Array.isArray(out.files);
@@ -13861,7 +13572,7 @@ function looksLikeIdentifier(word) {
   if (/^[A-Z][A-Z0-9]*\d$/.test(word)) return true;
   return false;
 }
-function extractIdentifiers(request2, max = DEFAULTS.maxIdentifiers) {
+function extractIdentifiers(request, max = DEFAULTS.maxIdentifiers) {
   const out = [];
   const seen = /* @__PURE__ */ new Set();
   const add = (word) => {
@@ -13869,7 +13580,7 @@ function extractIdentifiers(request2, max = DEFAULTS.maxIdentifiers) {
     seen.add(word);
     out.push(word);
   };
-  const text2 = request2 ?? "";
+  const text2 = request ?? "";
   for (const span of text2.matchAll(/`([^`\n]{1,120})`/g)) {
     const words3 = span[1].match(TOKEN) ?? [];
     const last = words3[words3.length - 1];
@@ -13908,10 +13619,10 @@ function renderPreSearchBlock(r, maxChars = DEFAULTS.maxChars) {
 - \u2026`;
   return out;
 }
-async function preSearch(request2, ports, options = {}) {
+async function preSearch(request, ports, options = {}) {
   const o = { ...DEFAULTS, ...options };
   const { signal } = options;
-  const identifiers = extractIdentifiers(request2, o.maxIdentifiers);
+  const identifiers = extractIdentifiers(request, o.maxIdentifiers);
   const empty = { identifiers, definitions: [], references: [], block: "" };
   if (identifiers.length === 0 || signal?.aborted) return empty;
   const perId = await Promise.all(identifiers.map(async (identifier) => {
@@ -17340,12 +17051,12 @@ function parseSpecOpenItems(markdown) {
     if (check && !inGap) {
       const text2 = plain2(check[2]);
       const stated = statedBlocker(text2);
-      const done2 = check[1].toLowerCase() === "x";
-      const blocked = !done2 && (stated != null || mentionsBlocked(text2));
+      const done = check[1].toLowerCase() === "x";
+      const blocked = !done && (stated != null || mentionsBlocked(text2));
       raw.push({
         token: leadingToken(text2, true),
         title: text2,
-        status: done2 ? "complete" : blocked ? "blocked" : "incomplete",
+        status: done ? "complete" : blocked ? "blocked" : "incomplete",
         section,
         line: i + 1,
         ...blocked && stated ? { blocker: stated } : {}
@@ -17447,10 +17158,10 @@ function profileWorkload(input) {
 }
 
 // ../packages/workload/src/tokens.ts
-var import_tokens = require("@seanhogg/builderforce-memory/tokens");
-var CHARS_PER_TOKEN = TOOL_RESULT_CHARS_PER_TOKEN;
+var import_tokens2 = require("@seanhogg/builderforce-memory/tokens");
+var CHARS_PER_TOKEN2 = TOOL_RESULT_CHARS_PER_TOKEN;
 function estimateTokensFromChars(charCount) {
-  return Math.ceil(charCount / CHARS_PER_TOKEN);
+  return Math.ceil(charCount / CHARS_PER_TOKEN2);
 }
 
 // src/localFirstTraces.ts
@@ -17951,19 +17662,19 @@ var import_working7 = require("@seanhogg/builderforce-memory/working");
 
 // src/onDevice/utilitySummary.ts
 var CONTEXT_CHARS2 = 800;
-function transcriptSummaryOptions(request2, extra = {}) {
+function transcriptSummaryOptions(request, extra = {}) {
   return {
     kind: "transcript",
-    context: request2.system.slice(0, CONTEXT_CHARS2),
+    context: request.system.slice(0, CONTEXT_CHARS2),
     ...extra,
-    ...request2.signal ? { signal: request2.signal } : {}
+    ...request.signal ? { signal: request.signal } : {}
   };
 }
 function onDeviceFirst(completion, tasks) {
   if (!tasks) return completion;
-  return async (request2) => {
-    const summary = await tasks.summarize(request2.user, transcriptSummaryOptions(request2));
-    return summary?.trim() ? summary : completion(request2);
+  return async (request) => {
+    const summary = await tasks.summarize(request.user, transcriptSummaryOptions(request));
+    return summary?.trim() ? summary : completion(request);
   };
 }
 
@@ -18401,17 +18112,17 @@ function parseFleetBase(raw) {
   if (!Array.isArray(f.params) || f.params.length !== LOCAL_SUCCESS_PARAMS || !f.params.every((p) => typeof p === "number" && Number.isFinite(p))) return void 0;
   return { projectId: f.projectId, version: f.version, params: f.params, evalLoss: typeof f.evalLoss === "number" ? f.evalLoss : null, pulledAt: f.pulledAt };
 }
-function createLocalSuccessFederation(request2, opts = {}) {
+function createLocalSuccessFederation(request, opts = {}) {
   return {
     async push(projectId, contribution) {
-      await request2(`/api/projects/${projectId}/evermind/learn`, {
+      await request(`/api/projects/${projectId}/evermind/learn`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(contribution)
       });
     },
     async pull(projectId) {
-      return parseFleetHead(await request2(`/api/projects/${projectId}/evermind/ml-head?target=${encodeURIComponent(LOCAL_SUCCESS_TARGET)}`));
+      return parseFleetHead(await request(`/api/projects/${projectId}/evermind/ml-head?target=${encodeURIComponent(LOCAL_SUCCESS_TARGET)}`));
     },
     ...opts.project ? { project: opts.project } : {}
   };
@@ -18512,9 +18223,9 @@ function createLocalSuccessRouter(store, opts = {}) {
       }
     },
     record(ref, outcome, scope) {
-      const done2 = writes.then(() => append(ref, outcome, scope)).catch((e) => reportLocalSuccessFailure("record", e));
-      writes = done2;
-      return done2;
+      const done = writes.then(() => append(ref, outcome, scope)).catch((e) => reportLocalSuccessFailure("record", e));
+      writes = done;
+      return done;
     }
   };
   function refreshFleet(scope) {
@@ -18848,8 +18559,8 @@ async function* promptStreamDeltas(stream) {
   let full = "";
   try {
     for (; ; ) {
-      const { done: done2, value } = await reader.read();
-      if (done2) return;
+      const { done, value } = await reader.read();
+      if (done) return;
       if (typeof value !== "string") continue;
       const cumulative = value.startsWith(full);
       const delta = cumulative ? value.slice(full.length) : value;
@@ -19014,7 +18725,7 @@ var promptApiEngine = {
 };
 
 // src/builtInAi/taskSession.ts
-var import_tokens3 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens4 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/onDevice/onDeviceFailure.ts
 function reportOnDeviceFailure(stage, error) {
@@ -19104,7 +18815,7 @@ function sessionBudget(session) {
       } catch (e) {
         reportOnDeviceFailure("measure", e);
       }
-      return (0, import_tokens3.estimateTokens)(text2);
+      return (0, import_tokens4.estimateTokens)(text2);
     },
     release: () => session.destroy?.()
   };
@@ -19301,9 +19012,9 @@ function utilityUsageObserver(ledger, run, onError = () => void 0) {
 }
 
 // src/onDevice/observedTask.ts
-var import_tokens4 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens5 = require("@seanhogg/builderforce-memory/tokens");
 function outputTokens(result) {
-  return (0, import_tokens4.estimateTokens)(typeof result === "string" ? result : JSON.stringify(result) ?? "");
+  return (0, import_tokens5.estimateTokens)(typeof result === "string" ? result : JSON.stringify(result) ?? "");
 }
 async function observedTask(ctx, run) {
   const started = Date.now();
@@ -19325,7 +19036,7 @@ async function observedTask(ctx, run) {
           model: by.model,
           outcome: "served",
           ms,
-          promptTokens: (0, import_tokens4.estimateTokens)(ctx.input),
+          promptTokens: (0, import_tokens5.estimateTokens)(ctx.input),
           completionTokens: outputTokens(result)
         });
       }
@@ -19352,7 +19063,7 @@ var CHUNK_BUDGET_SHARE = 0.8;
 
 // src/onDevice/chunkedSummary.ts
 var import_working8 = require("@seanhogg/builderforce-memory/working");
-var import_tokens5 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens6 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/onDevice/taskPrompts.ts
 var WORDS = { short: "a few sentences", medium: "a short paragraph", long: "several paragraphs" };
@@ -19416,7 +19127,7 @@ function parseJsonReply(reply) {
 var DEFAULT_OUTPUT_TOKENS2 = 512;
 function summaryReserveTokens(o) {
   const expectedOutput = o.maxWords ? Math.ceil(o.maxWords * 1.5) : DEFAULT_OUTPUT_TOKENS2;
-  return (0, import_tokens5.estimateTokens)(summarizePrompt("", o).system) + expectedOutput;
+  return (0, import_tokens6.estimateTokens)(summarizePrompt("", o).system) + expectedOutput;
 }
 function chunkedSummary(input) {
   const { text: text2, budget: budget2, summarizeChunk, reserveTokens, signal } = input;
@@ -19579,7 +19290,7 @@ function deepEq(a, b) {
 }
 
 // src/onDevice/completionOnDeviceTasks.ts
-var import_tokens6 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens7 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/onDevice/heuristicLanguage.ts
 var MIN_DETECT_CHARS = 20;
@@ -19626,7 +19337,7 @@ function servedByRef(kind, ref) {
 function completionOnDeviceTasks(options) {
   const budgetFor = async () => {
     const window2 = typeof options.contextTokens === "function" ? await options.contextTokens().catch(fallbackAfterFailure("contextTokens", void 0)) : options.contextTokens;
-    return { limit: window2 && window2 > 0 ? window2 : DEFAULT_CONTEXT_TOKENS, measure: async (text2) => (0, import_tokens6.estimateTokens)(text2) };
+    return { limit: window2 && window2 > 0 ? window2 : DEFAULT_CONTEXT_TOKENS, measure: async (text2) => (0, import_tokens7.estimateTokens)(text2) };
   };
   const ask2 = (kind, pair, signal, served) => nullOnFailure(async () => {
     const reply = await options.complete(
@@ -19709,7 +19420,7 @@ var rewriterAdapter = {
 };
 
 // src/builtInAi/structuredPrompt.ts
-var import_tokens7 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens8 = require("@seanhogg/builderforce-memory/tokens");
 var SAMPLING = { temperature: 0.2, topK: 3 };
 async function open(system, signal) {
   const factory = promptApiFactory();
@@ -19743,7 +19454,7 @@ var structuredPromptAdapter = {
     const quota = session ? promptApiInputQuota(session) : void 0;
     const budget2 = session ? sessionBudget({
       ...quota !== void 0 ? { inputQuota: quota } : {},
-      measureInputUsage: (text2, o) => promptApiMeasure(session, text2, o?.signal).then((n2) => n2 ?? (0, import_tokens7.estimateTokens)(text2)),
+      measureInputUsage: (text2, o) => promptApiMeasure(session, text2, o?.signal).then((n2) => n2 ?? (0, import_tokens8.estimateTokens)(text2)),
       destroy: () => session.destroy()
     }) : null;
     if (session && !budget2) session.destroy();
@@ -20127,8 +19838,8 @@ var message = (e) => e instanceof Error ? e.message : String(e);
 function servePageEngines(engines, io) {
   const running = /* @__PURE__ */ new Map();
   const engineFor = (runtime) => engines().find((engine) => engine.runtime === runtime);
-  async function chat(request2) {
-    const { id, runtime } = request2;
+  async function chat(request) {
+    const { id, runtime } = request;
     const engine = engineFor(runtime);
     if (!engine) {
       io.reply("pageEngine.error", { id, status: 503, code: `${runtime}_unavailable`, message: `${runtime} is not available here` });
@@ -20138,7 +19849,7 @@ function servePageEngines(engines, io) {
     running.set(id, controller);
     const heartbeat = setInterval(() => io.reply("pageEngine.alive", { id }), PAGE_ENGINE_HEARTBEAT_MS);
     try {
-      const chunks = await engine.chatCompletions(request2.body, controller.signal);
+      const chunks = await engine.chatCompletions(request.body, controller.signal);
       for await (const chunk2 of chunks) {
         if (controller.signal.aborted) break;
         io.reply("pageEngine.chunk", { id, chunk: chunk2 });
@@ -20154,22 +19865,22 @@ function servePageEngines(engines, io) {
       running.delete(id);
     }
   }
-  return io.listen((request2) => {
-    switch (request2.type) {
+  return io.listen((request) => {
+    switch (request.type) {
       case "pageEngine.probe": {
-        const engine = engineFor(request2.runtime);
-        const asked = engine ? engine.probe(request2.fresh ? { fresh: true } : void 0) : Promise.resolve(null);
+        const engine = engineFor(request.runtime);
+        const asked = engine ? engine.probe(request.fresh ? { fresh: true } : void 0) : Promise.resolve(null);
         void asked.catch((e) => {
-          reportPageEngineFailure(request2.runtime, "probe", e);
+          reportPageEngineFailure(request.runtime, "probe", e);
           return null;
-        }).then((probe) => io.reply("pageEngine.probed", { id: request2.id, probe }));
+        }).then((probe) => io.reply("pageEngine.probed", { id: request.id, probe }));
         return;
       }
       case "pageEngine.chat":
-        void chat(request2);
+        void chat(request);
         return;
       case "pageEngine.abort":
-        running.get(request2.id)?.abort();
+        running.get(request.id)?.abort();
         return;
     }
   });
@@ -20771,6 +20482,304 @@ function createBfiWorkerEngine(options) {
   };
 }
 
+// ../packages/local-inference/src/modelStore/idbModelStore.ts
+var import_idb = require("@seanhogg/builderforce-memory/idb");
+
+// ../packages/local-inference/src/modelStore/cacheStorageModelStore.ts
+var LOCAL_MODEL_CACHE = "builderforce-local-models";
+var BYTES_HEADER = "x-builderforce-model-bytes";
+var STORED_AT_HEADER = "x-builderforce-model-stored-at";
+var QUANTIZATION_HEADER = "x-builderforce-model-quantization";
+var PARAMS_HEADER = "x-builderforce-model-params-b";
+function headersFor(meta) {
+  return {
+    "content-type": "application/octet-stream",
+    [STORED_AT_HEADER]: String(Date.now()),
+    ...meta.size !== void 0 ? { [BYTES_HEADER]: String(meta.size) } : {},
+    ...meta.quantization ? { [QUANTIZATION_HEADER]: meta.quantization } : {},
+    ...meta.paramsB !== void 0 ? { [PARAMS_HEADER]: String(meta.paramsB) } : {}
+  };
+}
+function createCacheStorageModelStore(options = {}) {
+  const bucket2 = options.bucket ?? LOCAL_MODEL_CACHE;
+  const storage = () => {
+    const caches = options.caches ?? globalThis.caches;
+    if (!caches) throw new Error("cache_storage_unavailable");
+    return caches;
+  };
+  const entry = async (key) => {
+    const caches = storage();
+    if (!await caches.has(bucket2)) return void 0;
+    return (await caches.open(bucket2)).match(key);
+  };
+  const sizeOf = (res) => Number(res.headers.get(BYTES_HEADER)) || void 0;
+  return {
+    async get(key) {
+      const res = await entry(key);
+      if (!res) return void 0;
+      const bytes = await res.arrayBuffer();
+      const quantization = res.headers.get(QUANTIZATION_HEADER);
+      const paramsB = res.headers.get(PARAMS_HEADER);
+      const stored = {
+        id: key,
+        bytes,
+        size: sizeOf(res) ?? bytes.byteLength,
+        storedAt: Number(res.headers.get(STORED_AT_HEADER)) || 0,
+        ...quantization ? { quantization } : {},
+        ...paramsB !== null ? { paramsB: Number(paramsB) } : {}
+      };
+      return stored;
+    },
+    async put(key, input) {
+      const cache3 = await storage().open(bucket2);
+      await cache3.put(key, new Response(input.bytes.slice(0), { headers: headersFor(input) }));
+    },
+    async putStream(key, body, meta = {}) {
+      const cache3 = await storage().open(bucket2);
+      await cache3.put(key, new Response(body, { headers: headersFor(meta) }));
+    },
+    async open(key) {
+      const res = await entry(key);
+      if (!res?.body) return void 0;
+      return { stream: res.body, bytes: sizeOf(res) ?? 0 };
+    },
+    async has(key) {
+      return await entry(key) !== void 0;
+    },
+    async size(key) {
+      const res = await entry(key);
+      return res ? sizeOf(res) : void 0;
+    },
+    async delete(key) {
+      const caches = storage();
+      if (!await caches.has(bucket2)) return;
+      await (await caches.open(bucket2)).delete(key);
+    },
+    async keys() {
+      const caches = storage();
+      if (!await caches.has(bucket2)) return [];
+      return (await (await caches.open(bucket2)).keys()).map((request) => request.url);
+    }
+  };
+}
+
+// ../packages/local-inference/src/modelStore/download.ts
+async function requestPersistentStorage(onFailure) {
+  await globalThis.navigator?.storage?.persist?.().catch((e) => onFailure?.("persist", e));
+}
+async function downloadModel(store, key, source, options = {}) {
+  const fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
+  await requestPersistentStorage(options.onFailure);
+  const res = await fetchImpl(source.url, { credentials: "omit", ...options.signal ? { signal: options.signal } : {} });
+  if (!res.ok || !res.body) throw new Error(`download_failed: HTTP ${res.status}`);
+  const total = Number(res.headers.get("content-length")) || source.bytes;
+  let loaded = 0;
+  const counted = res.body.pipeThrough(
+    new TransformStream({
+      transform(chunk2, controller) {
+        loaded += chunk2.byteLength;
+        options.onProgress?.(Math.min(1, loaded / total));
+        controller.enqueue(chunk2);
+      }
+    })
+  );
+  await store.putStream(key, counted, { size: total });
+  if (loaded !== total) {
+    await store.delete(key);
+    throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
+  }
+}
+
+// ../packages/local-inference/src/modelStore/hfModelStore.ts
+function hfResolveUrl(repo, file) {
+  return `https://huggingface.co/${repo}/resolve/main/${file}`;
+}
+function hfRow(ref) {
+  const row = localCatalogModel(ref);
+  if (!row || row.source.kind !== "hf-file") throw new Error(`unknown_model: ${ref}`);
+  return row;
+}
+var urlOf = (ref) => {
+  const { source } = hfRow(ref);
+  return hfResolveUrl(source.repo, source.file);
+};
+function createHfModelStore(options = {}) {
+  const store = options.store ?? createCacheStorageModelStore(options.caches ? { caches: options.caches } : {});
+  return {
+    async status(ref) {
+      try {
+        return await store.has(urlOf(ref)) ? "ready" : "absent";
+      } catch (e) {
+        options.onFailure?.("cache_lookup", e);
+        return "absent";
+      }
+    },
+    async download(ref, onProgress, signal) {
+      await downloadModel(
+        store,
+        urlOf(ref),
+        { url: urlOf(ref), bytes: hfRow(ref).bytes },
+        {
+          ...options.fetch ? { fetch: options.fetch } : {},
+          ...onProgress ? { onProgress } : {},
+          ...signal ? { signal } : {},
+          ...options.onFailure ? { onFailure: options.onFailure } : {}
+        }
+      );
+    },
+    async remove(ref) {
+      await store.delete(urlOf(ref));
+    },
+    async open(ref) {
+      const opened = await store.open(urlOf(ref));
+      if (!opened) throw new Error(`model_not_downloaded: ${ref}`);
+      return { stream: opened.stream, bytes: opened.bytes || hfRow(ref).bytes };
+    }
+  };
+}
+
+// ../packages/local-inference/src/modelStore/localModelStore.ts
+var BUILT_IN_POLL_MS = 3e3;
+function backendFor(row, options) {
+  const { hf, webllm: webllm2, builtIn } = options;
+  if (row.source.kind === "browser") {
+    return builtIn ? { ready: async () => (await builtIn.entry())?.state === "ready", download: (_r, onProgress, signal) => builtIn.download(onProgress, signal), remove: async () => void 0 } : void 0;
+  }
+  if (row.source.kind === "hf-file") {
+    return hf ? {
+      ready: async (r) => await hf.status(r.ref) === "ready",
+      download: (r, onProgress, signal) => hf.download(r.ref, onProgress, signal),
+      remove: (r) => hf.remove(r.ref)
+    } : void 0;
+  }
+  const { modelId } = row.source;
+  return webllm2 ? {
+    ready: () => webllm2.has(modelId),
+    download: (_r, onProgress, signal) => webllm2.download(modelId, onProgress, signal),
+    remove: () => webllm2.remove(modelId)
+  } : void 0;
+}
+function createLocalModelStore(options) {
+  const catalog = options.catalog ?? LOCAL_MODEL_CATALOG;
+  const listeners = /* @__PURE__ */ new Set();
+  const inFlight = /* @__PURE__ */ new Map();
+  const emit3 = () => {
+    for (const listener of listeners) listener();
+  };
+  const changed2 = () => {
+    for (const engine of options.engines ?? []) engine.invalidate();
+    emit3();
+  };
+  let builtInRow;
+  let builtInPoll;
+  const rowOf2 = (ref) => {
+    const row = catalog.find((m) => m.ref === ref) ?? (builtInRow?.ref === ref ? builtInRow : void 0);
+    if (!row) throw new Error(`unknown_model: ${ref}`);
+    return row;
+  };
+  async function describe3(row, supports) {
+    const pending = inFlight.get(row.ref);
+    if (pending) return { ...row, state: "downloading", progress: pending.progress };
+    const backend = backendFor(row, options);
+    const support = supports.get(row.runtime);
+    if (!backend || !support) return { ...row, state: "unsupported", reason: "engine_unavailable" };
+    const fit = localModelFit(row, support);
+    const ready = await backend.ready(row).catch((e) => {
+      options.onFailure?.(row.runtime, "cache_lookup", e);
+      return false;
+    });
+    if (!fit.fits) return { ...row, state: "unsupported", reason: fit.reason, ...ready ? { downloaded: true } : {} };
+    return { ...row, state: ready ? "ready" : "absent", backend: fit.backend };
+  }
+  async function describeBuiltIn() {
+    const entry = await options.builtIn?.entry().catch((e) => {
+      options.onFailure?.("browser", "cache_lookup", e);
+      return null;
+    });
+    builtInRow = entry?.row;
+    if (!entry) return [];
+    const pending = inFlight.get(entry.row.ref);
+    if (pending) return [{ ...entry.row, state: "downloading", progress: pending.progress }];
+    if (entry.state === "downloading" && !builtInPoll && listeners.size > 0) {
+      builtInPoll = setTimeout(() => {
+        builtInPoll = void 0;
+        changed2();
+      }, BUILT_IN_POLL_MS);
+    }
+    return [{ ...entry.row, state: entry.state === "ready" ? "ready" : entry.state === "downloading" ? "downloading" : "absent" }];
+  }
+  return {
+    async listLocalModels() {
+      const runtimes = [...new Set(catalog.map((m) => m.runtime))];
+      const answers = await Promise.all(
+        runtimes.map(async (runtime) => {
+          const probe = options.support[runtime];
+          return [runtime, probe ? await probe() : null];
+        })
+      );
+      const supports = new Map(answers);
+      const [rows, builtIn] = await Promise.all([
+        Promise.all(catalog.map((row) => describe3(row, supports))),
+        describeBuiltIn()
+      ]);
+      return [...rows, ...builtIn];
+    },
+    download(ref, onProgress, signal) {
+      const existing = inFlight.get(ref);
+      if (existing) return existing.done;
+      const row = rowOf2(ref);
+      const backend = backendFor(row, options);
+      if (!backend) return Promise.reject(new Error(`engine_unavailable: ${row.runtime}`));
+      const entry = { progress: 0, done: Promise.resolve() };
+      entry.done = backend.download(
+        row,
+        (fraction) => {
+          entry.progress = fraction;
+          onProgress?.(fraction);
+          emit3();
+        },
+        signal
+      ).finally(() => {
+        inFlight.delete(ref);
+        changed2();
+      });
+      inFlight.set(ref, entry);
+      emit3();
+      return entry.done;
+    },
+    async remove(ref) {
+      const row = rowOf2(ref);
+      await backendFor(row, options)?.remove(row);
+      changed2();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    }
+  };
+}
+
+// ../packages/local-inference/src/modelStore/deferredLocalModelStore.ts
+function deferredLocalModelStore(store) {
+  const resolved = async () => store();
+  return {
+    listLocalModels: async () => (await resolved()).listLocalModels(),
+    download: async (ref, onProgress, signal) => (await resolved()).download(ref, onProgress, signal),
+    remove: async (ref) => (await resolved()).remove(ref),
+    subscribe(listener) {
+      let unsubscribe;
+      let gone = false;
+      void resolved().then((real) => {
+        if (!gone) unsubscribe = real.subscribe(listener);
+      });
+      return () => {
+        gone = true;
+        unsubscribe?.();
+      };
+    }
+  };
+}
+
 // src/pageEngines/modelStore.ts
 var builtInPort = (builtIn) => ({
   entry: () => builtIn.entry(),
@@ -20782,267 +20791,6 @@ function createLocalModelStore2({ builtIn, ...options }) {
     ...builtIn ? { builtIn: builtInPort(builtIn) } : {},
     onFailure: (runtime, stage, error) => reportPageEngineFailure(runtime, stage, error)
   });
-}
-
-// src/execution/kvcache/compatibility.ts
-var SEP = "";
-function encodeCompatibilityKey(parts) {
-  const key = [
-    parts.modelId,
-    parts.weightsHash,
-    parts.tokenizerId,
-    parts.positionalConfig,
-    parts.attentionConfig
-  ].join(SEP);
-  return { ...parts, key };
-}
-function parseCompatibilityKey(key) {
-  const [modelId, weightsHash, tokenizerId, positionalConfig, attentionConfig] = key.split(SEP);
-  return {
-    modelId: modelId ?? "",
-    weightsHash: weightsHash ?? "",
-    tokenizerId: tokenizerId ?? "",
-    positionalConfig: positionalConfig ?? "",
-    attentionConfig: attentionConfig ?? ""
-  };
-}
-function compatibilityEquals(a, b) {
-  return a.modelId === b.modelId && a.weightsHash === b.weightsHash && a.tokenizerId === b.tokenizerId && a.positionalConfig === b.positionalConfig && a.attentionConfig === b.attentionConfig;
-}
-function exactPrefixLength(cached2, query) {
-  const n2 = Math.min(cached2.length, query.length);
-  let i = 0;
-  while (i < n2 && cached2[i] === query[i]) i++;
-  return i;
-}
-
-// src/execution/kvcache/backendCache.ts
-var errorMessage2 = (error) => error instanceof Error ? error.message : String(error);
-function withPrefixCache(engine, options) {
-  const { store } = options;
-  const report3 = options.report ?? (() => {
-  });
-  async function* stored(inner, snapshot, signal) {
-    yield* inner;
-    if (snapshot && !signal?.aborted) await snapshot();
-  }
-  async function chatCompletions(body, signal) {
-    const kv = engine.kv;
-    if (!kv) return engine.chatCompletions(body, signal);
-    let tokens;
-    let compatKey = "";
-    let reused = 0;
-    try {
-      tokens = await kv.tokenize(body);
-      compatKey = encodeCompatibilityKey(kv.compatibility()).key;
-      const hit = store.lookup(compatKey, tokens);
-      if (hit && hit.length > 0) {
-        await kv.restore(hit.state);
-        reused = hit.length;
-      }
-    } catch (error) {
-      report3(`prefix cache restore failed, decoding without reuse: ${errorMessage2(error)}`, engine.runtime);
-      reused = 0;
-    }
-    options.onReuse?.(reused);
-    const inner = await engine.chatCompletions(body, signal);
-    const covered = tokens;
-    if (!covered || covered.length === 0 || reused === covered.length) return inner;
-    return stored(
-      inner,
-      async () => {
-        try {
-          const state = await kv.snapshot(covered.length);
-          if (state.tokens.length === covered.length) store.insert(compatKey, state);
-        } catch (error) {
-          report3(`prefix cache snapshot failed: ${errorMessage2(error)}`, engine.runtime);
-        }
-      },
-      signal
-    );
-  }
-  return Object.create(engine, { chatCompletions: { value: chatCompletions } });
-}
-function withPrefixCaches(engines, options) {
-  return engines.map((engine) => withPrefixCache(engine, options));
-}
-
-// src/execution/kvcache/lru.ts
-var LruCache = class {
-  constructor(maxBytes) {
-    this.maxBytes = maxBytes;
-  }
-  maxBytes;
-  map = /* @__PURE__ */ new Map();
-  used = 0;
-  get size() {
-    return this.map.size;
-  }
-  get bytes() {
-    return this.used;
-  }
-  has(key) {
-    return this.map.has(key);
-  }
-  get(key) {
-    const node = this.map.get(key);
-    if (!node) return void 0;
-    this.map.delete(key);
-    this.map.set(key, node);
-    return node.value;
-  }
-  peek(key) {
-    return this.map.get(key)?.value;
-  }
-  /**
-   * Insert or replace `key`, evicting least-recently-used entries until the
-   * cache is back inside `maxBytes`. Returns every key that left the cache —
-   * including `key` itself when the new value is larger than `maxBytes` and
-   * replaced a resident value (a rejected NEW key is simply not inserted).
-   */
-  set(key, value, bytes) {
-    const evicted = [];
-    const size = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
-    const existed = this.remove(key);
-    if (size > this.maxBytes) {
-      if (existed) evicted.push(key);
-      return evicted;
-    }
-    this.map.set(key, { key, value, bytes: size });
-    this.used += size;
-    for (const victim of this.map.keys()) {
-      if (this.used <= this.maxBytes) break;
-      if (victim === key) continue;
-      this.remove(victim);
-      evicted.push(victim);
-    }
-    return evicted;
-  }
-  delete(key) {
-    return this.remove(key);
-  }
-  clear() {
-    this.map.clear();
-    this.used = 0;
-  }
-  /** Keys, least recently used first. */
-  keys() {
-    return [...this.map.keys()];
-  }
-  remove(key) {
-    const node = this.map.get(key);
-    if (!node) return false;
-    this.map.delete(key);
-    this.used -= node.bytes;
-    return true;
-  }
-};
-
-// src/execution/kvcache/radix.ts
-var TokenRadix = class {
-  root = { children: /* @__PURE__ */ new Map() };
-  n = 0;
-  get size() {
-    return this.n;
-  }
-  insert(tokens, value) {
-    let node = this.root;
-    for (const t of tokens) {
-      let child = node.children.get(t);
-      if (!child) {
-        child = { children: /* @__PURE__ */ new Map() };
-        node.children.set(t, child);
-      }
-      node = child;
-    }
-    if (node.value === void 0) this.n++;
-    node.value = value;
-  }
-  /**
-   * Longest stored prefix that is an exact prefix of `tokens`.
-   * Returns undefined when no stored sequence shares the first token.
-   */
-  longestPrefix(tokens) {
-    let node = this.root;
-    let last;
-    for (let i = 0; i < tokens.length; i++) {
-      const t = tokens[i];
-      if (t === void 0) break;
-      const child = node.children.get(t);
-      if (!child) break;
-      node = child;
-      if (node.value !== void 0) last = { length: i + 1, value: node.value };
-    }
-    return last;
-  }
-  clear() {
-    this.root.children.clear();
-    this.root.value = void 0;
-    this.n = 0;
-  }
-};
-
-// src/execution/kvcache/prefixStore.ts
-var DEFAULT_PREFIX_STORE_BYTES = 64 * 1024 * 1024;
-function createPrefixStore(options = {}) {
-  const maxBytes = options.maxBytes ?? DEFAULT_PREFIX_STORE_BYTES;
-  const lru = new LruCache(maxBytes);
-  const trees = /* @__PURE__ */ new Map();
-  const entries = /* @__PURE__ */ new Map();
-  let nextId = 1;
-  const rebuild = (compatKey) => {
-    const tree = new TokenRadix();
-    for (const [id, entry] of entries) if (entry.compatKey === compatKey) tree.insert(entry.tokens, id);
-    if (tree.size > 0) trees.set(compatKey, tree);
-    else trees.delete(compatKey);
-  };
-  const forget2 = (ids2) => {
-    const touched = /* @__PURE__ */ new Set();
-    for (const id of ids2) {
-      const entry = entries.get(id);
-      if (!entry) continue;
-      entries.delete(id);
-      touched.add(entry.compatKey);
-    }
-    for (const compatKey of touched) rebuild(compatKey);
-  };
-  return {
-    lookup(compatKey, tokens) {
-      const match = trees.get(compatKey)?.longestPrefix(tokens);
-      if (!match) return void 0;
-      const state = lru.get(match.value);
-      return state ? { length: match.length, state } : void 0;
-    },
-    insert(compatKey, state) {
-      if (state.tokens.length === 0) return false;
-      const same = trees.get(compatKey)?.longestPrefix(state.tokens);
-      if (same && same.length === state.tokens.length) {
-        lru.delete(same.value);
-        forget2([same.value]);
-      }
-      const id = String(nextId++);
-      const evicted = lru.set(id, state, state.bytes);
-      forget2(evicted.filter((k) => k !== id));
-      if (evicted.includes(id) || !lru.has(id)) return false;
-      entries.set(id, { compatKey, tokens: state.tokens });
-      let tree = trees.get(compatKey);
-      if (!tree) trees.set(compatKey, tree = new TokenRadix());
-      tree.insert(state.tokens, id);
-      return true;
-    },
-    clear() {
-      lru.clear();
-      trees.clear();
-      entries.clear();
-    },
-    get bytes() {
-      return lru.bytes;
-    },
-    get size() {
-      return lru.size;
-    },
-    maxBytes
-  };
 }
 
 // src/builtInAi/builtInModels.ts
@@ -21221,13 +20969,13 @@ function createWebLlmEngine(options = {}) {
     } catch (e) {
       throw new PageEngineError(503, "webllm_engine_unavailable", errorMessage(e));
     }
-    const request2 = { messages, stream: true, stream_options: { include_usage: true } };
-    for (const field2 of FORWARDED_FIELDS) if (body[field2] !== void 0) request2[field2] = body[field2];
+    const request = { messages, stream: true, stream_options: { include_usage: true } };
+    for (const field2 of FORWARDED_FIELDS) if (body[field2] !== void 0) request[field2] = body[field2];
     if (!hasTools(body)) {
-      delete request2.tools;
-      delete request2.tool_choice;
+      delete request.tools;
+      delete request.tool_choice;
     }
-    return interruptible(await live3.chat.completions.create(request2), live3, signal);
+    return interruptible(await live3.chat.completions.create(request), live3, signal);
   }
   const models = {
     // A failed lookup rejects: the model store reads it (and reports why) per row.
@@ -21282,10 +21030,7 @@ function createPageEngineSet(options = {}) {
   const hf = options.hf ?? createHfModelStore2();
   const bfi = options.bfiWorker ? createBfiWorkerEngine({ ...options.bfiWorker, store: hf }) : void 0;
   const webllm2 = createWebLlmEngine(options.webllmWorkerUrl ? { workerUrl: options.webllmWorkerUrl } : {});
-  const engines = withPrefixCaches([...bfi ? [bfi] : [], webllm2, promptApiEngine], {
-    store: options.prefixStore ?? createPrefixStore(),
-    report: (message2, runtime) => reportPageEngineFailure(runtime, "prefix_cache", message2)
-  });
+  const engines = [...bfi ? [bfi] : [], webllm2, promptApiEngine];
   const store = createLocalModelStore2({
     ...bfi ? { hf } : {},
     webllm: webllm2.models,
@@ -21338,7 +21083,113 @@ function decodeCost(input) {
   return { cost: draftCost + verifyCost + rejectCost + acceptCost, applied };
 }
 
+// src/execution/kvcache/compatibility.ts
+var SEP = "";
+function encodeCompatibilityKey(parts) {
+  const key = [
+    parts.modelId,
+    parts.weightsHash,
+    parts.tokenizerId,
+    parts.positionalConfig,
+    parts.attentionConfig
+  ].join(SEP);
+  return { ...parts, key };
+}
+function parseCompatibilityKey(key) {
+  const [modelId, weightsHash, tokenizerId, positionalConfig, attentionConfig] = key.split(SEP);
+  return {
+    modelId: modelId ?? "",
+    weightsHash: weightsHash ?? "",
+    tokenizerId: tokenizerId ?? "",
+    positionalConfig: positionalConfig ?? "",
+    attentionConfig: attentionConfig ?? ""
+  };
+}
+function compatibilityEquals(a, b) {
+  return a.modelId === b.modelId && a.weightsHash === b.weightsHash && a.tokenizerId === b.tokenizerId && a.positionalConfig === b.positionalConfig && a.attentionConfig === b.attentionConfig;
+}
+function exactPrefixLength(cached2, query) {
+  const n2 = Math.min(cached2.length, query.length);
+  let i = 0;
+  while (i < n2 && cached2[i] === query[i]) i++;
+  return i;
+}
+
+// src/execution/kvcache/lru.ts
+var LruCache = class {
+  constructor(maxBytes) {
+    this.maxBytes = maxBytes;
+  }
+  maxBytes;
+  map = /* @__PURE__ */ new Map();
+  used = 0;
+  get size() {
+    return this.map.size;
+  }
+  get bytes() {
+    return this.used;
+  }
+  has(key) {
+    return this.map.has(key);
+  }
+  get(key) {
+    const node = this.map.get(key);
+    if (!node) return void 0;
+    this.map.delete(key);
+    this.map.set(key, node);
+    return node.value;
+  }
+  peek(key) {
+    return this.map.get(key)?.value;
+  }
+  /**
+   * Insert or replace `key`, evicting least-recently-used entries until the
+   * cache is back inside `maxBytes`. Returns every key that left the cache —
+   * including `key` itself when the new value is larger than `maxBytes` and
+   * replaced a resident value (a rejected NEW key is simply not inserted).
+   */
+  set(key, value, bytes) {
+    const evicted = [];
+    const size = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
+    const existed = this.remove(key);
+    if (size > this.maxBytes) {
+      if (existed) evicted.push(key);
+      return evicted;
+    }
+    this.map.set(key, { key, value, bytes: size });
+    this.used += size;
+    for (const victim of this.map.keys()) {
+      if (this.used <= this.maxBytes) break;
+      if (victim === key) continue;
+      this.remove(victim);
+      evicted.push(victim);
+    }
+    return evicted;
+  }
+  delete(key) {
+    return this.remove(key);
+  }
+  clear() {
+    this.map.clear();
+    this.used = 0;
+  }
+  /** Keys, least recently used first. */
+  keys() {
+    return [...this.map.keys()];
+  }
+  remove(key) {
+    const node = this.map.get(key);
+    if (!node) return false;
+    this.map.delete(key);
+    this.used -= node.bytes;
+    return true;
+  }
+};
+
 // src/execution/kvcache/paged.ts
+function kvBytesPerToken(layers, kvDim, elementBytes = 1) {
+  return layers * kvDim * 2 * elementBytes;
+}
 var FNV_OFFSET = 2166136261;
 var FNV_PRIME = 16777619;
 var MIX_SEED = 2538058380;
@@ -21620,7 +21471,7 @@ function createKvCacheRuntime(options = {}) {
   const pageTokens = options.pageTokens ?? 16;
   const layers = options.layers ?? 12;
   const kvDim = options.kvDim ?? 64;
-  const bytesPerToken = layers * kvDim * 2;
+  const bytesPerToken = kvBytesPerToken(layers, kvDim);
   const maxBytes = options.maxBytes ?? 1 * 1024 * 1024;
   const cache3 = new PagedKvCache(maxBytes, pageTokens, bytesPerToken);
   const flags = {
@@ -21648,12 +21499,12 @@ function createKvCacheRuntime(options = {}) {
       sessions3.delete(oldest);
     }
   }
-  function generateOne(request2, batchShare = 1) {
-    const compat = partsOf(request2);
+  function generateOne(request, batchShare = 1) {
+    const compat = partsOf(request);
     const encoded = encodeCompatibilityKey(compat);
-    if (request2.sessionId) noteSession(request2.sessionId);
+    if (request.sessionId) noteSession(request.sessionId);
     const quantPlan = planQuantization({
-      native: request2.model.quantization,
+      native: request.model.quantization,
       backend: "mock",
       preconvert: flags.preconvertQuant,
       preconvertTo
@@ -21664,13 +21515,13 @@ function createKvCacheRuntime(options = {}) {
     let evictedPages = 0;
     if (flags.prefixCache) {
       applied.push("prefixCache");
-      const hit = cache3.lookup(compat, request2.tokens);
+      const hit = cache3.lookup(compat, request.tokens);
       if (hit.compatKey === encoded.key && hit.matched > 0) {
         cachedTokens = hit.matched;
         servedFromCache = true;
       }
     }
-    const computeTokens = Math.max(0, request2.tokens.length - cachedTokens) + (request2.maxNewTokens ?? 0);
+    const computeTokens = Math.max(0, request.tokens.length - cachedTokens) + (request.maxNewTokens ?? 0);
     const speculative = flags.speculativeDecoding && canSpeculative(caps);
     const sparsity = flags.activationSparsity && canActivationSparsity(caps);
     const decode = decodeCost({
@@ -21686,13 +21537,13 @@ function createKvCacheRuntime(options = {}) {
     });
     for (const f of decode.applied) if (!applied.includes(f)) applied.push(f);
     const hitCost = cachedTokens * costs.cacheHitPerToken;
-    const convertCost = quantPlan.converted ? request2.tokens.length * costs.conversionPerToken : 0;
+    const convertCost = quantPlan.converted ? request.tokens.length * costs.conversionPerToken : 0;
     if (quantPlan.converted) applied.push("preconvertQuant");
     const simulatedMs = (hitCost + decode.cost + convertCost) * batchShare;
-    const params = (request2.model.paramsB ?? 1.1) * 1e9;
-    const bw = bandwidthBytes(params, quantPlan, request2.tokens.length, kvDim);
-    const output = request2.output ?? mockOutput(request2.tokens);
-    const baselineOutput = request2.baselineOutput ?? output;
+    const params = (request.model.paramsB ?? 1.1) * 1e9;
+    const bw = bandwidthBytes(params, quantPlan, request.tokens.length, kvDim);
+    const output = request.output ?? mockOutput(request.tokens);
+    const baselineOutput = request.baselineOutput ?? output;
     const qualityScore = scorer({
       output,
       baselineOutput,
@@ -21701,7 +21552,7 @@ function createKvCacheRuntime(options = {}) {
     });
     const withinTolerance = qualityScore >= 1 - qualityTolerance;
     if (flags.prefixCache) {
-      const put = cache3.put(compat, request2.tokens);
+      const put = cache3.put(compat, request.tokens);
       evictedPages = put.evicted;
     }
     return {
@@ -21720,8 +21571,8 @@ function createKvCacheRuntime(options = {}) {
     };
   }
   return {
-    async generate(request2) {
-      return generateOne(request2, 1);
+    async generate(request) {
+      return generateOne(request, 1);
     },
     async generateBatch(requests) {
       if (requests.length === 0) return [];
@@ -21742,9 +21593,9 @@ function createKvCacheRuntime(options = {}) {
         return result;
       });
     },
-    lookup(request2) {
-      const compat = partsOf(request2);
-      const hit = cache3.lookup(compat, request2.tokens);
+    lookup(request) {
+      const compat = partsOf(request);
+      const hit = cache3.lookup(compat, request.tokens);
       return { matched: hit.matched, key: hit.compatKey };
     },
     setEnabled(flag, enabled) {
@@ -21772,7 +21623,7 @@ function createKvCacheRuntime(options = {}) {
 
 // src/execution/adaptive/controller.ts
 var import_device3 = require("@seanhogg/builderforce-memory-engine/device");
-var import_tokens8 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens9 = require("@seanhogg/builderforce-memory/tokens");
 
 // src/execution/clock.ts
 function now() {
@@ -21982,15 +21833,15 @@ function createAdaptiveController(executor, initialConfig = {}) {
   let runs = 0;
   let totalOverheadMs = 0;
   let totalBenefitMs = 0;
-  const decide = (model, request2) => {
+  const decide = (model, request) => {
     const workload = {
       paramsB: model.paramsB,
       quantization: model.quantization,
-      promptTokens: Math.max(1, (0, import_tokens8.estimateTokens)(request2.prompt)),
-      decodeTokens: request2.maxTokens ?? 128,
+      promptTokens: Math.max(1, (0, import_tokens9.estimateTokens)(request.prompt)),
+      decodeTokens: request.maxTokens ?? 128,
       residentBytes: estimateWeightBytes(model.paramsB, model.quantization, 1.2)
     };
-    const facts = request2.hardware ? { ...hardware, ...request2.hardware } : hardware;
+    const facts = request.hardware ? { ...hardware, ...request.hardware } : hardware;
     const planStart = now();
     const plan = planExecution({ workload, hardware: facts, graph: defaultGraph(workload), config });
     const overheadMs = now() - planStart;
@@ -22019,13 +21870,13 @@ function createAdaptiveController(executor, initialConfig = {}) {
   return {
     decide,
     complete,
-    async execute(model, request2) {
+    async execute(model, request) {
       if (!executor) throw new Error("AdaptiveController.execute needs an executor");
-      const decided = decide(model, request2);
+      const decided = decide(model, request);
       const execStart = now();
       const stream = executor.generate(
         { id: model.id, paramsB: model.paramsB, quantization: model.quantization },
-        { prompt: request2.prompt, maxTokens: request2.maxTokens ?? 128, signal: request2.signal }
+        { prompt: request.prompt, maxTokens: request.maxTokens ?? 128, signal: request.signal }
       );
       let tokens = 0;
       for await (const event of stream) {
@@ -25430,21 +25281,21 @@ function citedPathAnchors(answer2) {
   }
   return out;
 }
-function projectMemoryHooks(projectId, request2, chatId, surface2 = "web") {
+function projectMemoryHooks(projectId, request, chatId, surface2 = "web") {
   const json = { "Content-Type": "application/json" };
   const chatParam = chatId != null && chatId > 0 ? `&chatId=${chatId}` : "";
   return {
-    recall: (query) => request2(`/api/projects/${projectId}/evermind/recall`, {
+    recall: (query) => request(`/api/projects/${projectId}/evermind/recall`, {
       method: "POST",
       headers: json,
       body: JSON.stringify({ query, ...chatId != null ? { chatId } : {} })
     }).catch(() => null),
-    answer: (query, opts) => request2(
+    answer: (query, opts) => request(
       `/api/projects/${projectId}/answer?query=${encodeURIComponent(query)}&tools=${opts.toolsAvailable ? "1" : "0"}${chatParam}&surface=${surface2}${opts.model ? `&model=${encodeURIComponent(opts.model)}` : ""}${opts.probe ? "&probe=1" : ""}`
     ).then((r) => r?.answer ?? null).catch(() => null),
     cacheAnswer: (query, answer2, origin, fileAnchors) => {
       const anchors = fileAnchors?.length ? fileAnchors : citedPathAnchors(answer2);
-      void request2(`/api/projects/${projectId}/answer`, {
+      void request(`/api/projects/${projectId}/answer`, {
         method: "POST",
         headers: json,
         // `chatId` is what the server prices the cached answer from (that chat's own
@@ -25687,7 +25538,7 @@ async function readMcpRelayCatalog(response, failure) {
 function createMcpRelay(options) {
   const fetcher = options.fetch ?? fetch;
   const baseUrl = options.baseUrl.replace(/\/+$/, "");
-  function request2(path, init = {}) {
+  function request(path, init = {}) {
     const headers = {
       Accept: "application/json",
       ...options.token ? { Authorization: `Bearer ${options.token}` } : {},
@@ -25698,8 +25549,8 @@ function createMcpRelay(options) {
     return fetcher(baseUrl + path, { ...init, headers, ...signal ? { signal } : {} });
   }
   return {
-    list: async (surface2, failure) => readMcpRelayCatalog(await request2(mcpCatalogPath(surface2, options.catalogNames)), failure),
-    call: (call2) => request2(MCP_CALL_PATH, mcpCallRequest(call2))
+    list: async (surface2, failure) => readMcpRelayCatalog(await request(mcpCatalogPath(surface2, options.catalogNames)), failure),
+    call: (call2) => request(MCP_CALL_PATH, mcpCallRequest(call2))
   };
 }
 
@@ -26662,34 +26513,34 @@ function beginWorkflowStage(sink, scope, stage, now2 = Date.now) {
     report(sink, { ...metric, status: status2, endedAt, durationMs: Math.max(0, endedAt - startedAt), ...counters2 ? { counters: counters2 } : {} });
   };
 }
-function finishMeasurement(done2, value, verdict, counters2) {
+function finishMeasurement(done, value, verdict, counters2) {
   try {
-    done2(verdict?.(value) ?? "completed", counters2?.(value));
+    done(verdict?.(value) ?? "completed", counters2?.(value));
   } catch {
-    done2("completed");
+    done("completed");
   }
 }
 async function measureWorkflow(sink, scope, stage, action, verdict, signal, counters2) {
   if (!sink?.workflow) return action();
-  const done2 = beginWorkflowStage(sink, scope, stage);
+  const done = beginWorkflowStage(sink, scope, stage);
   try {
     const value = await action();
-    finishMeasurement(done2, value, signal?.aborted ? () => "cancelled" : verdict, counters2);
+    finishMeasurement(done, value, signal?.aborted ? () => "cancelled" : verdict, counters2);
     return value;
   } catch (error) {
-    done2(signal?.aborted ? "cancelled" : "failed");
+    done(signal?.aborted ? "cancelled" : "failed");
     throw error;
   }
 }
 function measureWorkflowSync(sink, scope, stage, action, counters2, verdict) {
   if (!sink?.workflow) return action();
-  const done2 = beginWorkflowStage(sink, scope, stage);
+  const done = beginWorkflowStage(sink, scope, stage);
   try {
     const value = action();
-    finishMeasurement(done2, value, verdict, counters2);
+    finishMeasurement(done, value, verdict, counters2);
     return value;
   } catch (error) {
-    done2("failed");
+    done("failed");
     throw error;
   }
 }
@@ -27287,12 +27138,12 @@ function initialModelRunState(input) {
 function requestForTurn(state, hasTools2) {
   return { ...turnRouting(state.policy, hasTools2), ...state.forceToolChoice ? { toolChoice: state.forceToolChoice } : {} };
 }
-function routeAroundFailure(state, request2, failure) {
+function routeAroundFailure(state, request, failure) {
   const policy = reduceRunPolicy(state.policy, {
     type: "transport_failed",
     kind: failure.kind,
     ...failure.status !== void 0 ? { status: failure.status } : {},
-    ...request2.model ? { model: request2.model } : {}
+    ...request.model ? { model: request.model } : {}
   });
   const next = { ...state, policy };
   return policy.outcome.kind === "retry_turn" ? { state: next, retry: requestForTurn(next, true) } : { state: next, retry: null };
@@ -27398,10 +27249,10 @@ async function emit(events, event, meta) {
 
 // ../packages/agent-run/src/turnTail.ts
 var measured = /* @__PURE__ */ new WeakMap();
-function measureTurnTail(state, request2) {
-  const last = request2.at(-1);
+function measureTurnTail(state, request) {
+  const last = request.at(-1);
   measured.set(state, last !== void 0 && (0, import_handoff8.isVolatileTail)(last) ? (0, import_handoff8.messageTokens)(last, import_handoff8.defaultEstimateTokens) : 0);
-  return request2;
+  return request;
 }
 function turnTailTokens(state) {
   return measured.get(state) ?? 0;
@@ -27581,13 +27432,13 @@ function leverOn(ctx, id) {
 }
 function transportSummarizer(ctx) {
   return async (conversationText) => {
-    const request2 = compactionSummaryRequest(conversationText);
+    const request = compactionSummaryRequest(conversationText);
     try {
       const model = ctx.ports.model;
       const routing = ctx.state.model ? turnRouting(ctx.state.model, false) : void 0;
       const asked = {
-        messages: request2.messages,
-        maxTokens: request2.max_tokens,
+        messages: request.messages,
+        maxTokens: request.max_tokens,
         ...routing?.model ? { model: routing.model, strict: routing.strict } : {},
         ...routing && routing.excludeModels.length > 0 ? { excludeModels: routing.excludeModels } : {}
       };
@@ -30719,8 +30570,8 @@ function askOf(req, phase) {
   };
 }
 function routeAround(state, status2) {
-  const request2 = nextTurn(state.model, { hasTools: true });
-  const routed = routeAroundFailure(asModelRunState(state), request2, { kind: "transport", ...status2 !== void 0 ? { status: status2 } : {} });
+  const request = nextTurn(state.model, { hasTools: true });
+  const routed = routeAroundFailure(asModelRunState(state), request, { kind: "transport", ...status2 !== void 0 ? { status: status2 } : {} });
   state.model = routed.state.policy;
   const outcome = retryOutcome(routed.state);
   if (!routed.retry || !outcome) return null;
@@ -30981,12 +30832,12 @@ function causeOf(state) {
   return causes.get(state);
 }
 var SYNTHESIS_MAX_TOKENS = 1e3;
-function measureModelRequest(input, step, request2, operation = "model_request") {
+function measureModelRequest(input, step, request, operation = "model_request") {
   return measureWorkflow(
     input.ports.events,
     { ...workflowScope(input, step), operation },
     "kernel",
-    () => input.ports.model.complete(request2, input.signal),
+    () => input.ports.model.complete(request, input.signal),
     void 0,
     input.signal
   );
@@ -33100,9 +32951,9 @@ async function endStopped(end, ms, saving) {
   return true;
 }
 async function continueChat(runKey, c, steers, start, claim, left, progress = { saving: null }) {
-  const request2 = c.lastRequest;
+  const request = c.lastRequest;
   const binding = bindings.get(runKey);
-  if (!request2 || !binding || steers.length === 0) return false;
+  if (!request || !binding || steers.length === 0) return false;
   const personSpoke = steers.some((m) => m.fromPerson);
   if (!personSpoke && !mayAutoContinue(runKey)) {
     trace(
@@ -33118,8 +32969,8 @@ async function continueChat(runKey, c, steers, start, claim, left, progress = { 
     trace(c, "steer.continue_limit", { continuations: links }, "The run was continued as often as it may be without a new message; the direction waits for your next turn.");
     return false;
   }
-  const chatId = savedChatOf(runKey, request2.lineage);
-  const stopped = { c, runKey, chatId, persistence: request2.persistence, claim, keys: steers.map((m) => m.eventKey) };
+  const chatId = savedChatOf(runKey, request.lineage);
+  const stopped = { c, runKey, chatId, persistence: request.persistence, claim, keys: steers.map((m) => m.eventKey) };
   const ports = binding.ports();
   const turns = [];
   for (const steer of steers) turns.push({ steer, composed: await bounded(left(), compose(steer, ports)) });
@@ -33137,7 +32988,7 @@ async function continueChat(runKey, c, steers, start, claim, left, progress = { 
   const fresh = words3.filter((t) => !t.steer.saved);
   let rows = [];
   if (fresh.length > 0) {
-    const saving = Promise.resolve(request2.persistence.sendMessages(chatId, fresh.map(({ steer, composed }) => {
+    const saving = Promise.resolve(request.persistence.sendMessages(chatId, fresh.map(({ steer, composed }) => {
       const metadata = withDirectedMetadata(null, composed.turn.meta);
       return { role: "user", content: composed.displayContent, ...metadata ? { metadata } : {}, ...steer.eventKey ? { eventKey: steer.eventKey } : {} };
     })));
@@ -33174,10 +33025,10 @@ async function continueChat(runKey, c, steers, start, claim, left, progress = { 
   continuing.add(runKey);
   const row = rows[rows.length - 1];
   const turnText = recordedModelText(content).trim();
-  const userTurn = turnText ? content : request2.userTurn ?? content;
+  const userTurn = turnText ? content : request.userTurn ?? content;
   const recordProgress = !personSpoke;
   start(runKey, {
-    ...request2,
+    ...request,
     ...fresher,
     childWorkRefs: childWorkRefs(steers),
     userTurn,
@@ -33198,10 +33049,10 @@ async function continueOrKeep(runKey, c, steers, start, claim) {
     if (await continueChat(runKey, c, keyed, start, claim, left, progress)) return true;
   } catch (e) {
     if (claimStopped(c, claim)) {
-      const request2 = c.lastRequest;
+      const request = c.lastRequest;
       const keys = keyed.map((m) => m.eventKey);
-      if (request2 && (progress.saving || keyed.some((m) => m.saved))) {
-        await endStopped({ c, runKey, chatId: savedChatOf(runKey, request2.lineage), persistence: request2.persistence, claim, keys }, left(), progress.saving);
+      if (request && (progress.saving || keyed.some((m) => m.saved))) {
+        await endStopped({ c, runKey, chatId: savedChatOf(runKey, request.lineage), persistence: request.persistence, claim, keys }, left(), progress.saving);
       } else {
         forgetPendingWords(runKey, keys);
       }
@@ -33822,7 +33673,7 @@ function createOutbox(opts) {
       if (key === void 0) return flushAll(final);
       return flushKey(key, { final });
     },
-    drainWith(key, request2) {
+    drainWith(key, request) {
       const l = lane(key);
       const run = l.tail.then(async () => {
         await loaded;
@@ -33843,7 +33694,7 @@ function createOutbox(opts) {
         l.inFlight += taken.length;
         try {
           if (!maySend()) throw Object.assign(new Error("platform_send_disabled"), { code: "PLATFORM_SEND_DISABLED" });
-          const result = await request2(opts.coalesce && items.length ? opts.coalesce(items) : items, ctx);
+          const result = await request(opts.coalesce && items.length ? opts.coalesce(items) : items, ctx);
           l.inFlight -= taken.length;
           if (taken.length) void persist((s) => s.remove(ids2));
           return result;
@@ -37414,10 +37265,10 @@ function ticketDescription(task, summary) {
 }
 var MAX_REQUEST_CHARS = 2e3;
 function childTaskBrief(task, ctx, ticketId) {
-  const request2 = ctx.request?.trim();
+  const request = ctx.request?.trim();
   return [
     ticketId != null ? `Ticket #${ticketId}: ${task.title}` : task.title,
-    request2 ? `The goal \u2014 what the user asked for: ${request2.length > MAX_REQUEST_CHARS ? `${request2.slice(0, MAX_REQUEST_CHARS)}\u2026` : request2}` : "",
+    request ? `The goal \u2014 what the user asked for: ${request.length > MAX_REQUEST_CHARS ? `${request.slice(0, MAX_REQUEST_CHARS)}\u2026` : request}` : "",
     task.brief,
     task.paths.length ? `Your slice covers: ${task.paths.join(", ")}. Sibling slices are working beside you on other paths.` : "",
     task.constraints ? `Do not: ${task.constraints}` : "",
@@ -38138,23 +37989,23 @@ function bestEffort(c, what, write2) {
   }
   void Promise.resolve(pending).then(void 0, (e) => unrecorded2(c, what, e));
 }
-function settlePending(c, port, req, request2) {
+function settlePending(c, port, req, request) {
   const pending = c.pendingGate;
   c.pendingGate = null;
   if (!pending) return;
-  const accepted = !isReask(pending.request, request2);
+  const accepted = !isReask(pending.request, request);
   const { runId } = pending;
   if (port.record) bestEffort(c, "calibration", () => port.record({ ...pending.outcome, accepted }));
   if (runId && req.recordRunOutcome) bestEffort(c, "gate-outcome", () => req.recordRunOutcome({ runId, gateAccepted: accepted }));
 }
 function confirmVia(port, runKey, stop) {
-  return async (action, request2, detail) => {
-    if (port.confirm) return port.confirm(action, request2, detail);
+  return async (action, request, detail) => {
+    if (port.confirm) return port.confirm(action, request, detail);
     if (stop?.aborted) return false;
     const onAbort = () => resolveRunConfirm(runKey, false);
     stop?.addEventListener("abort", onAbort, { once: true });
     try {
-      return await requestRunConfirm(runKey, prefetchConfirmRequest(action, request2, detail));
+      return await requestRunConfirm(runKey, prefetchConfirmRequest(action, request, detail));
     } finally {
       stop?.removeEventListener("abort", onAbort);
     }
@@ -38332,17 +38183,17 @@ function resolveServerChatId(chatId, req) {
 }
 
 // src/runStore/runRoute.ts
-function routeInputOf(req, request2, followUp) {
+function routeInputOf(req, request, followUp) {
   return {
-    request: request2,
+    request,
     followUp,
     routing: req.pipeline ? { mode: req.pipeline.routing, threshold: req.pipeline.threshold, quickModel: req.pipeline.quickModel } : defaultPipelineRouting(),
     ...req.phaseModels ? { phaseModels: req.phaseModels } : {},
     ...req.modelStrict ? { modelStrict: true } : {}
   };
 }
-function decideRoute(req, request2, followUp) {
-  const input = routeInputOf(req, request2, followUp);
+function decideRoute(req, request, followUp) {
+  const input = routeInputOf(req, request, followUp);
   return { ...routeRun(input), input };
 }
 function decidedRoute(route) {
@@ -38453,11 +38304,11 @@ function poolAgentsFrom(input) {
   const registered = input.registered.filter((a) => a.status === "active").map((a) => ({ kind: "registered", ref: String(a.id), name: a.name, meta: a.framework, baseModel: null }));
   return [...workforce, ...registered];
 }
-async function loadAgentPoolVia(request2) {
+async function loadAgentPoolVia(request) {
   const [owned, purchased, registered] = await Promise.all([
-    request2(AGENT_POOL_PATHS.owned).catch(() => []),
-    request2(AGENT_POOL_PATHS.purchased).catch(() => []),
-    request2(AGENT_POOL_PATHS.registered).catch(() => [])
+    request(AGENT_POOL_PATHS.owned).catch(() => []),
+    request(AGENT_POOL_PATHS.purchased).catch(() => []),
+    request(AGENT_POOL_PATHS.registered).catch(() => [])
   ]);
   return poolAgentsFrom({ owned: owned ?? [], purchased: purchased ?? [], registered: registered ?? [] });
 }
@@ -38582,10 +38433,10 @@ function brainPersonaAgents(assignments, pool) {
   return out;
 }
 var BRAIN_AGENT_ASSIGNMENTS_PATH = "/api/agent-assignments?scope=brain";
-async function loadBrainPersonaAgentsVia(request2) {
+async function loadBrainPersonaAgentsVia(request) {
   const [assignments, pool] = await Promise.all([
-    request2(BRAIN_AGENT_ASSIGNMENTS_PATH).then((r) => r?.assignments ?? []).catch(() => []),
-    loadAgentPoolVia(request2).catch(() => [])
+    request(BRAIN_AGENT_ASSIGNMENTS_PATH).then((r) => r?.assignments ?? []).catch(() => []),
+    loadAgentPoolVia(request).catch(() => [])
   ]);
   return brainPersonaAgents(assignments, pool);
 }
@@ -40915,10 +40766,10 @@ function brainPlatformTools(run) {
   return {
     toolRowAppended(row) {
       const id = row.tool_call_id;
-      const done2 = id ? ran.get(id) : void 0;
-      if (!done2 || !id) return;
+      const done = id ? ran.get(id) : void 0;
+      if (!done || !id) return;
       ran.delete(id);
-      void after(done2.call, { data: done2.result.data, ...done2.result.isError ? { isError: true } : {} }, row, done2.ctx);
+      void after(done.call, { data: done.result.data, ...done.result.isError ? { isError: true } : {} }, row, done.ctx);
     },
     tools: {
       closed: true,
@@ -41217,10 +41068,10 @@ function toCompletion(result, requested) {
 function brainModelTransport(deps) {
   const { turn, stream, call: call2, windows, mapTailSection } = deps;
   return {
-    async complete(request2, signal) {
+    async complete(request, signal) {
       if (signal?.aborted) throw new Error("run stopped");
-      const tools = request2.tools && request2.tools.length > 0 ? request2.tools : void 0;
-      const session = turn.open(request2);
+      const tools = request.tools && request.tools.length > 0 ? request.tools : void 0;
+      const session = turn.open(request);
       const attempt = async (req) => {
         const tail = mapTailSection ? session.tail?.map(mapTailSection) : session.tail;
         const wire = withTail(req.messages.map(wireRowOf), tail);
@@ -41246,13 +41097,13 @@ function brainModelTransport(deps) {
       };
       let result;
       try {
-        result = await attempt(request2);
+        result = await attempt(request);
       } catch (e) {
         if (signal?.aborted) throw e;
         throw session.failed(e);
       }
       await session.completed(result);
-      return toCompletion(result, request2.model);
+      return toCompletion(result, request.model);
     },
     window: (model) => heldContextWindow(model, windows)
   };
@@ -41583,17 +41434,17 @@ var MAX_LISTED_ITEMS = 25;
 var NOT_A_SPEC = /(^|\/)(readme|changelog|license|contributing|claude|agents|memory|code_of_conduct|security)\.md$/i;
 var MD_PATH = /[\w.@-]+(?:[\\/][\w.@-]+)*\.md\b/gi;
 var SPEC_LIKE = /(?:^|\/)docs\/specs?\/|(?:^|[^a-z])(?:specs?|prds?|roadmap|requirements)(?=[^a-z]|$)/i;
-function namedSpecPaths(request2) {
-  return [...new Set((request2.match(MD_PATH) ?? []).map((p) => normalizeRelPath(p)))].filter((p) => !NOT_A_SPEC.test(p));
+function namedSpecPaths(request) {
+  return [...new Set((request.match(MD_PATH) ?? []).map((p) => normalizeRelPath(p)))].filter((p) => !NOT_A_SPEC.test(p));
 }
-var speaksOfSpec = (request2) => SPEC_LANGUAGE.some((p) => p.test(request2));
-function isSpecTicketingRequest(request2) {
-  return TICKETING_INTENTS.some((p) => p.test(request2)) && (speaksOfSpec(request2) || namedSpecPaths(request2).length > 0);
+var speaksOfSpec = (request) => SPEC_LANGUAGE.some((p) => p.test(request));
+function isSpecTicketingRequest(request) {
+  return TICKETING_INTENTS.some((p) => p.test(request)) && (speaksOfSpec(request) || namedSpecPaths(request).length > 0);
 }
-function specPathsFor(request2, trace2) {
-  const named = namedSpecPaths(request2);
+function specPathsFor(request, trace2) {
+  const named = namedSpecPaths(request);
   if (named.length) return named.slice(0, MAX_SPECS);
-  if (!speaksOfSpec(request2)) return [];
+  if (!speaksOfSpec(request)) return [];
   return readFileAnchors(trace2).map((a) => normalizeRelPath(a.path)).filter((p) => /\.md$/i.test(p) && !NOT_A_SPEC.test(p) && SPEC_LIKE.test(p)).reverse().slice(0, MAX_SPECS);
 }
 function itemLine(i) {
@@ -42023,8 +41874,8 @@ function brainTurnObserver(run, savedTokens = () => 0) {
   let turn;
   let turns = 0;
   const observer = {
-    open(request2) {
-      const tools = request2.tools ?? [];
+    open(request) {
+      const tools = request.tools ?? [];
       const reask = turn !== void 0 && !turn.kept;
       if (turn && reask) {
         turn.live.restart();
@@ -42044,11 +41895,11 @@ function brainTurnObserver(run, savedTokens = () => 0) {
           // call already sends, so the gateway stamps it on this call's own usage row.
           metadata: stampOncePerCall(effect ? { ...run.metadata, memory: effect } : run.metadata, run.metadata),
           kept: false,
-          ...request2.toolChoice ? { toolChoice: request2.toolChoice } : {}
+          ...request.toolChoice ? { toolChoice: request.toolChoice } : {}
         };
       }
       const t = turn;
-      t.role = request2.role ?? (tools.length > 0 ? "code" : "chat");
+      t.role = request.role ?? (tools.length > 0 ? "code" : "chat");
       const maxTokens = turnMaxTokens(req.maxTokens, tools.length > 0);
       return {
         handlers: t.live.handlers,
@@ -42063,7 +41914,7 @@ function brainTurnObserver(run, savedTokens = () => 0) {
         completed(result) {
           last.error = void 0;
           last.abandonedFailure = void 0;
-          last.pending = { result, step: t.step, llmStart: t.llmStart, live: t.live, role: t.role, tools, ...request2.forcedFinish ? { forcedFinish: true } : {} };
+          last.pending = { result, step: t.step, llmStart: t.llmStart, live: t.live, role: t.role, tools, ...request.forcedFinish ? { forcedFinish: true } : {} };
         },
         failed(error) {
           if (!c.abort?.signal.aborted) {
@@ -42130,7 +41981,7 @@ function brainModelRules(model, req) {
 }
 function withoutUncallableTurns(model, req) {
   if (req.runTool) return model;
-  return { ...model, complete: async (request2, signal) => ({ ...await model.complete(request2, signal), toolCalls: [] }) };
+  return { ...model, complete: async (request, signal) => ({ ...await model.complete(request, signal), toolCalls: [] }) };
 }
 
 // src/run/contextSource.ts
@@ -42272,8 +42123,8 @@ async function runPrepared(run) {
     store: brainRunStorePort(c, { toolRowAppended: platform.toolRowAppended, personSteer: people.take })
   };
   const transcript = run.convo.map(toRunMessage);
-  const request2 = transcript.map((row) => row.role).lastIndexOf("user");
-  if (request2 >= 0) transcript[request2] = { ...transcript[request2], task: true };
+  const request = transcript.map((row) => row.role).lastIndexOf("user");
+  if (request >= 0) transcript[request] = { ...transcript[request], task: true };
   const ports = buildBrainRunPorts(binding);
   const signal = c.abort?.signal;
   const outcome = await openRun({
@@ -42342,48 +42193,48 @@ function beginRun(c, outcomeKey, runId) {
 }
 
 // src/runStore/refusedStart.ts
-function handTurnToLiveRun(runKey, request2) {
-  const turn = request2.userTurn;
+function handTurnToLiveRun(runKey, request) {
+  const turn = request.userTurn;
   if (turn === void 0) return;
   const pictures = typeof turn === "string" ? [] : turn.flatMap((p) => p.type === "image_url" ? [{ key: p.image_url.url, name: "image", type: "image", imageUrl: p.image_url.url }] : []);
   queueRunSteering2(runKey, recordedModelText(turn), {
     interrupt: true,
     fromPerson: true,
     // A row exists (the send saved it): it is shown already. Without one, the run saves it as it reads it.
-    ...request2.userTurnMessageId != null ? { saved: true } : { persist: true },
+    ...request.userTurnMessageId != null ? { saved: true } : { persist: true },
     ...pictures.length > 0 ? { attachments: pictures } : {}
   });
 }
 
 // src/runStore/startRun.ts
 var delegatingCells = /* @__PURE__ */ new WeakSet();
-async function startRun(runKey, request2, claim) {
+async function startRun(runKey, request, claim) {
   const driver = getRunDriver();
   if (driver) {
-    await driver.start(runKey, request2);
+    await driver.start(runKey, request);
     return "ran";
   }
   const c = getCell(runKey);
   if (c.running || c.claim && c.claim !== claim) {
-    handTurnToLiveRun(runKey, request2);
+    handTurnToLiveRun(runKey, request);
     return "joined";
   }
-  let lineage = request2.lineage;
-  if (lineage && request2.runId && !lineage.ownerRunId) {
+  let lineage = request.lineage;
+  if (lineage && request.runId && !lineage.ownerRunId) {
     const ownerRunId = cells.get(lineage.ownerKey)?.runId;
     if (ownerRunId) lineage = { ...lineage, ownerRunId };
   }
   const chatId = savedChatOf(runKey, lineage);
-  const steps = batchStepPersistence(request2.persistence, stepDurabilityFor(chatId, runKey));
+  const steps = batchStepPersistence(request.persistence, stepDurabilityFor(chatId, runKey));
   const runPersistence = lineage ? lineagePersistence(steps.persistence, lineage, (msg) => appendRunMessage(chatId, msg)) : steps.persistence;
   let agentRow;
   const holdRunRow = (row) => {
     agentRow = row;
   };
-  const req = { ...request2, lineage, persistence: runPersistence };
-  beginRun(c, chatId, request2.runId);
-  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request2.runId);
-  const { runId: _runId, userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request2;
+  const req = { ...request, lineage, persistence: runPersistence };
+  beginRun(c, chatId, request.runId);
+  c.persistStep = (ev) => persistStep(chatId, runPersistence, ev, request.runId);
+  const { runId: _runId, userTurn: _turn, userTurnMessageId: _row, seed: _seed, seedIds: _seedIds, injectedTurnIds: _injected, priorResearch: _research, ...rerun } = request;
   c.lastRequest = lineage ? { ...rerun, lineage } : rerun;
   const opening = personMarkedRunTurns(req);
   if (opening.seed && c.transcript.length === 0) {
@@ -42760,24 +42611,24 @@ function useBrainChats(options = {}) {
   }, [persistence]);
   const captureOriginalRequest = (0, import_react6.useCallback)(async (id, text2) => {
     if (originalRequestCapturedRef.current.has(id)) return;
-    const request2 = text2.trim();
-    if (!request2) return;
+    const request = text2.trim();
+    if (!request) return;
     const chat = chatsRef.current.find((c) => c.id === id);
     if (chat?.originalRequest?.trim()) return;
     originalRequestCapturedRef.current.add(id);
     const before = chat?.originalRequest;
-    pendingRequestRef.current.set(id, request2);
-    setChats((prev) => prev.map((c) => c.id === id ? { ...c, originalRequest: request2 } : c));
+    pendingRequestRef.current.set(id, request);
+    setChats((prev) => prev.map((c) => c.id === id ? { ...c, originalRequest: request } : c));
     try {
-      const updated = await persistence.updateChat(id, { originalRequest: request2 });
+      const updated = await persistence.updateChat(id, { originalRequest: request });
       pendingRequestRef.current.delete(id);
       setChats(
-        (prev) => prev.map((c) => c.id === id ? { ...c, originalRequest: updated.originalRequest ?? request2 } : c)
+        (prev) => prev.map((c) => c.id === id ? { ...c, originalRequest: updated.originalRequest ?? request } : c)
       );
     } catch {
       pendingRequestRef.current.delete(id);
       originalRequestCapturedRef.current.delete(id);
-      setChats((prev) => prev.map((c) => c.id === id && c.originalRequest === request2 ? { ...c, originalRequest: before } : c));
+      setChats((prev) => prev.map((c) => c.id === id && c.originalRequest === request ? { ...c, originalRequest: before } : c));
     }
   }, [persistence]);
   const summarize = (0, import_react6.useCallback)(async (id) => {
@@ -43587,7 +43438,7 @@ ${extraSystem}` : resolvedSystemPrompt;
     [entryPoint2, fullSystemPrompt, opening, toolSpecs, model, modelStrict, routingMode, pickFallbackModel, windowSources, onDeviceTasks, maxTokens, reasoning, runTool2, needsConfirm, answerQuestion, stream, persistence, onActivity, evermind, augmentSystemPrompt, projectId, chatMode, chatRoster]
   );
   const bindContinuation = useContinuation(persistence, prepareRun);
-  const launch = (0, import_react15.useCallback)(async (id, request2, draftSend = null) => {
+  const launch = (0, import_react15.useCallback)(async (id, request, draftSend = null) => {
     launchingRef.current.add(id);
     try {
       let extra = null;
@@ -43600,13 +43451,13 @@ ${extraSystem}` : resolvedSystemPrompt;
         }
       }
       if (cancelledLaunchRef.current.delete(id) || draftSend?.cancelled) {
-        const row = await stopBeforeStart(id, id, persistence, void 0, extra?.runId ?? request2.runId);
+        const row = await stopBeforeStart(id, id, persistence, void 0, extra?.runId ?? request.runId);
         if (row) updateMessages(id, (prev) => [...prev, row]);
         return;
       }
       if (draftSend) endDraftSend(draftSend);
       bindContinuation(id);
-      await startRun(id, { ...request2, ...extra });
+      await startRun(id, { ...request, ...extra });
     } finally {
       launchingRef.current.delete(id);
       cancelledLaunchRef.current.delete(id);
@@ -43856,12 +43707,12 @@ function listQuery(params) {
   return query ? `?${query}` : "";
 }
 function createBrainRestPersistence(opts) {
-  const { baseUrl, request: request2, getToken } = opts;
-  const getMessages = (chatId, limit) => request2(
+  const { baseUrl, request, getToken } = opts;
+  const getMessages = (chatId, limit) => request(
     `/api/brain/chats/${chatId}/messages${limit != null ? `?limit=${limit}` : ""}`
   ).then((r) => r.messages);
   return {
-    listChats: (params) => request2(`/api/brain/chats${listQuery(params)}`).then((r) => r.chats),
+    listChats: (params) => request(`/api/brain/chats${listQuery(params)}`).then((r) => r.chats),
     /**
      * The archived chats `listChats` hides. The server's `listChats` accepts an
      * `archived` option (`'only' | 'exclude' | 'all'`, default `'exclude'`) — the
@@ -43874,23 +43725,23 @@ function createBrainRestPersistence(opts) {
      * yields an empty archive surface (the live rows it returns all read as
      * un-archived and are filtered out client-side).
      */
-    listArchivedChats: (params) => request2(`/api/brain/chats${listQuery(params)}&archived=only`.replace("?&", "?")).then((r) => (r.chats ?? []).filter((c) => c.isArchived === true)),
-    getChat: (id) => request2(`/api/brain/chats/${id}`),
-    createChat: (body) => request2("/api/brain/chats", { method: "POST", body: JSON.stringify(body) }),
-    updateChat: (id, body) => request2(`/api/brain/chats/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    listArchivedChats: (params) => request(`/api/brain/chats${listQuery(params)}&archived=only`.replace("?&", "?")).then((r) => (r.chats ?? []).filter((c) => c.isArchived === true)),
+    getChat: (id) => request(`/api/brain/chats/${id}`),
+    createChat: (body) => request("/api/brain/chats", { method: "POST", body: JSON.stringify(body) }),
+    updateChat: (id, body) => request(`/api/brain/chats/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
     /** Archives rather than destroys — `archived` is what the server reports. */
-    deleteChat: (id) => request2(`/api/brain/chats/${id}`, { method: "DELETE" }),
+    deleteChat: (id) => request(`/api/brain/chats/${id}`, { method: "DELETE" }),
     /**
      * Archive a chat. The server's archive IS `DELETE /api/brain/chats/:id`
      * (sets `isArchived` and retains the summary) — there is no second route.
      * Named apart from `deleteChat` so Archive is not a call to the destroy
      * method. `deleteChat` is unchanged.
      */
-    archiveChat: (id) => request2(`/api/brain/chats/${id}`, { method: "DELETE" }),
+    archiveChat: (id) => request(`/api/brain/chats/${id}`, { method: "DELETE" }),
     /** Summarize a chat and store the summary on it. */
     summarizeChat: (id) => {
       const path = `/api/brain/chats/${id}/summarize`;
-      const send = (clientResult) => request2(path, {
+      const send = (clientResult) => request(path, {
         method: "POST",
         ...clientResult ? { body: JSON.stringify({ clientResult }), expectedErrors: [400] } : {}
       });
@@ -43909,7 +43760,7 @@ function createBrainRestPersistence(opts) {
      * Reading a chat in VS Code clears its badge on the web too — it is the same
      * server conversation. Best-effort: the run loop never blocks on it.
      */
-    markChatRead: (chatId, seq) => request2(`/api/brain/chats/${chatId}/read`, {
+    markChatRead: (chatId, seq) => request(`/api/brain/chats/${chatId}/read`, {
       method: "POST",
       body: JSON.stringify(seq != null ? { seq } : {})
     }),
@@ -43922,7 +43773,7 @@ function createBrainRestPersistence(opts) {
      * "Connected, yet nothing learned" became an unexplained mystery in the VSIX.
      * Folding it HERE is what stops one host from forgetting again.
      */
-    sendMessages: (chatId, messages) => request2(
+    sendMessages: (chatId, messages) => request(
       `/api/brain/chats/${chatId}/messages`,
       { method: "POST", body: JSON.stringify({ messages }) }
     ).then((r) => attachEvermindLearn(r.messages, r.evermindLearn)),
@@ -43933,7 +43784,7 @@ function createBrainRestPersistence(opts) {
      * with the reply's resolved model, as an `llm_action_ratings` row the learned
      * router ranks on. So the press teaches routing, not just a button colour.
      */
-    setMessageFeedback: (messageId, feedback, context) => request2(`/api/brain/messages/${messageId}/feedback`, {
+    setMessageFeedback: (messageId, feedback, context) => request(`/api/brain/messages/${messageId}/feedback`, {
       method: "PATCH",
       body: JSON.stringify({ feedback, toolName: context?.toolName ?? null })
     }),
@@ -43942,7 +43793,7 @@ function createBrainRestPersistence(opts) {
      * AS the agent, returning the posted assistant turn (attributed through
      * `metadata.authoredBy`).
      */
-    requestAgentReply: (chatId, input) => request2(`/api/brain/chats/${chatId}/agent-reply`, {
+    requestAgentReply: (chatId, input) => request(`/api/brain/chats/${chatId}/agent-reply`, {
       method: "POST",
       body: JSON.stringify(input)
     }).then((r) => r.message),
@@ -43950,7 +43801,7 @@ function createBrainRestPersistence(opts) {
       if (opts.uploadFile) return opts.uploadFile(file);
       const form = new FormData();
       form.append("file", file);
-      return request2(BRAIN_UPLOAD_PATH, { method: "POST", body: form });
+      return request(BRAIN_UPLOAD_PATH, { method: "POST", body: form });
     },
     /** URL to view/download an uploaded file by key. */
     uploadUrl: (key) => brainUploadUrl(baseUrl, key),
@@ -43960,7 +43811,7 @@ function createBrainRestPersistence(opts) {
      * inline as a data URL — see the image prep in the run loop.
      */
     signedUploadUrl: async (key) => {
-      const signed = await request2(BRAIN_UPLOAD_SIGN_PATH, {
+      const signed = await request(BRAIN_UPLOAD_SIGN_PATH, {
         method: "POST",
         body: JSON.stringify({ key })
       });
@@ -45320,22 +45171,22 @@ var cache2;
 function invalidateGatewayModelOptions() {
   cache2 = void 0;
 }
-function loadGatewayModelOptions(request2, cacheKey, labels) {
+function loadGatewayModelOptions(request, cacheKey, labels) {
   if (cache2?.key === cacheKey) return cache2.value;
-  const value = fetchGatewayModelOptions(request2, labels).catch(() => {
+  const value = fetchGatewayModelOptions(request, labels).catch(() => {
     cache2 = void 0;
     return EMPTY_GATEWAY_MODEL_OPTIONS;
   });
   cache2 = { key: cacheKey, value };
   return value;
 }
-async function fetchGatewayModelOptions(request2, labels) {
-  const raw = await request2("/llm/v1/models");
+async function fetchGatewayModelOptions(request, labels) {
+  const raw = await request("/llm/v1/models");
   const plan = gatewayPlanModels(raw);
   const byo = (raw.byo?.models ?? []).filter((m) => typeof m?.id === "string").map((m) => ({ id: m.id, vendor: m.vendor ?? "" }));
   const [configured, paid] = await Promise.all([
-    request2("/api/llm/models").then((r) => (r.models ?? []).filter((m) => typeof m?.ref === "string" && !!m.ref).map((m) => ({ id: m.ref, label: m.name?.trim() || m.ref }))).catch(() => []),
-    raw.canUsePremiumModels === true ? premiumCatalog(request2, labels.paidCostDetail).catch(() => []) : Promise.resolve([])
+    request("/api/llm/models").then((r) => (r.models ?? []).filter((m) => typeof m?.ref === "string" && !!m.ref).map((m) => ({ id: m.ref, label: m.name?.trim() || m.ref }))).catch(() => []),
+    raw.canUsePremiumModels === true ? premiumCatalog(request, labels.paidCostDetail).catch(() => []) : Promise.resolve([])
   ]);
   return {
     surface: { ...raw, data: plan.map((id) => ({ id })) },
@@ -45343,8 +45194,8 @@ async function fetchGatewayModelOptions(request2, labels) {
     identity: gatewayModelIdentity(raw)
   };
 }
-async function premiumCatalog(request2, costTemplate) {
-  const json = await request2("/llm/v1/catalog");
+async function premiumCatalog(request, costTemplate) {
+  const json = await request("/llm/v1/catalog");
   return (json.data ?? []).filter((m) => !!m.id && !m.pool && ((m.pricing?.prompt ?? 0) > 0 || (m.pricing?.completion ?? 0) > 0) && (m.supportedParameters?.includes("tools") ?? false)).sort((a, b) => (a.pricing?.prompt ?? 0) + (a.pricing?.completion ?? 0) - ((b.pricing?.prompt ?? 0) + (b.pricing?.completion ?? 0))).map((m) => ({
     id: m.id,
     cost: premiumCostLabel({ prompt: m.pricing?.prompt ?? 0, completion: m.pricing?.completion ?? 0 }, costTemplate)
@@ -46175,7 +46026,6 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   DEFAULT_MODEL_IDENTITY,
   DEFAULT_MODEL_REMAPPED_TEMPLATE,
   DEFAULT_PERSONA,
-  DEFAULT_PREFIX_STORE_BYTES,
   DEFAULT_QUALITY_TOLERANCE,
   DEFAULT_ROUTE_THRESHOLD,
   DEFAULT_TOOL_FAILURE_STREAK,
@@ -46366,7 +46216,6 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   createPageEngineClient,
   createPageEngineSet,
   createPayloadBudget,
-  createPrefixStore,
   createRunUsageLedger,
   cutMiddleToFit,
   declinesReview,
@@ -46712,8 +46561,6 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   withDirectedMetadata,
   withInjectedMeta,
   withObservedModel,
-  withPrefixCache,
-  withPrefixCaches,
   withProvenanceMetadata,
   withRating,
   withReadyPageModels,

@@ -6,9 +6,8 @@
  * step). Reads only main-thread data (the stations, the graph's index and findings).
  */
 
-import { useMemo, type ReactNode } from 'react';
-import type { Finding, KNode, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
-import { nodeIndex } from '../../graphModel';
+import type { ReactNode } from 'react';
+import type { Finding, KNode } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeGraphLabels } from '../../labels';
 import type { MarkType } from '../../shapes';
 import { bandTitle } from '../../surface/bands';
@@ -27,7 +26,12 @@ export interface StageCardProps {
     cardKey: string | null;
     map: StageMap;
     drill: DrillModel;
-    graph: KnowledgeGraph;
+    /**
+     * The graph's node index and findings by id, the wiring's ONE pair (`useStageWiring`): passed in, never rebuilt here. The card
+     * mounts when the placement settles, and a second pair would be a main-thread walk of the whole graph at that moment.
+     */
+    index: ReadonlyMap<string, KNode>;
+    findings: ReadonlyMap<string, Finding>;
     labels: KnowledgeGraphLabels;
     /** The stage box is narrow (≤ 900px). */
     narrow: boolean;
@@ -68,9 +72,7 @@ export function stationCardOf(
     });
 }
 
-export function StageCard({ cardKey, map, drill, graph, labels, narrow, type, answer, onQuestion, onCallers, callersActive, callersDetail, onOpenPanel, onEnter, onCode, facts, onSimulate, onRestructure, restructureReady }: StageCardProps) {
-    const index = useMemo(() => nodeIndex(graph), [graph]);
-    const findings = useMemo(() => new Map(graph.findings.map((f) => [f.id, f] as const)), [graph]);
+export function StageCard({ cardKey, map, drill, index, findings, labels, narrow, type, answer, onQuestion, onCallers, callersActive, callersDetail, onOpenPanel, onEnter, onCode, facts, onSimulate, onRestructure, restructureReady }: StageCardProps) {
     const station = map.stationOfKey(cardKey);
     if (!station || !cardKey) return null;
     const base = stationCardOf(station, { map, drill, findings, index, labels, facts, restructureReady });
