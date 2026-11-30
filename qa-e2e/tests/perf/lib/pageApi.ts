@@ -42,7 +42,7 @@ export interface InferencePageApi {
 
 export interface WebContainerPageApi {
   /** Boot a runtime and load a static page; ms for the boot and for the preview to report ready. */
-  coldStart(options: { relayUrl: string }): Promise<{ bootMs: number; readyMs: number }>;
+  coldStart(options: { relayUrl: string }): Promise<{ bootMs: number; readyMs: number; reloads: number }>;
   /** Boot, install and `next dev` a minimal Next.js app; ms to the first served page. */
   nextFirstPage(options: { relayUrl: string; warmWorker: boolean }): Promise<{ bootMs: number; installMs: number; firstPageMs: number; status: number }>;
 }

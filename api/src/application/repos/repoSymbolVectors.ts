@@ -4,8 +4,8 @@
  * cheapest cost that serves it).
  *
  * What keeps it nearly free:
- *   • the model is bge-m3 on Workers AI (`MEMORY_VECTOR_SPACES.bge_m3`, the account's free
- *     quota). No Workers AI credential → no index, and search stays keyword-only;
+ *   • the model is the embedder chain's cloud link (Workers AI, the account's free quota;
+ *     `knowledgeEmbedder.ts`). No Workers AI credential → no index, and search stays keyword-only;
  *   • nothing is embedded on a commit. The first `semantic_search` that needs vectors
  *     embeds what is missing, so a repository nobody searches costs nothing;
  *   • a definition is embedded once per TEXT (path + signature line), and the vectors are
@@ -28,16 +28,16 @@ import type { MapSymbol, RepoGraph } from '@builderforce/code/graph';
 import { sha256Hex, type IndexDoc } from '@seanhogg/builderforce-memory/knowledge';
 import type { Env } from '../../env';
 import { fnv1a32 } from '../../domain/shared/strings';
-import { MEMORY_VECTOR_SPACES, embedMemoryTexts, type EmbeddingEnv } from '../memory/memoryEmbedding';
+import { MEMORY_EMBEDDING_FINGERPRINT, embedMemoryTexts, isMemoryEmbeddingCurrent, type EmbeddingEnv } from '../memory/memoryEmbedding';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { bgeM3Embedder } from '../knowledge/knowledgeEmbedder';
+import { KNOWLEDGE_EMBED_LINK, cloudFailoverEmbedder, knowledgeEmbeddingAvailable } from '../knowledge/knowledgeEmbedder';
 import { normalizeScopeDir } from '@builderforce/code/walk';
 import { r2KnowledgeIndexPort } from '../knowledge/knowledgeIndexPort';
 import { repoVectorsObjectKey, type RepoMapKeyParts } from './repoMapStore';
 
 const SOURCE = 'application/repos/repoSymbolVectors.ts';
-const SPACE = MEMORY_VECTOR_SPACES.bge_m3;
-const VECTORS_VERSION = 1;
+/** 2: the object records the embedding fingerprint (1371) instead of a model name and width; a v1 object is stale and re-embedded lazily. */
+const VECTORS_VERSION = 2;
 
 /** Definitions the dense arm covers — 6k × 1024 int8 ≈ 6 MB per repository. */
 export const MAX_DENSE_DEFINITIONS = 6_000;
@@ -55,8 +55,8 @@ export type RepoVectorsEnv = Pick<Env, 'UPLOADS'> & EmbeddingEnv;
 /** The stored object: definition-text hash → base64 int8 vector (unit length × 127). */
 interface StoredVectors {
   version: typeof VECTORS_VERSION;
-  model: string;
-  dims: number;
+  /** What produced `entries` (memory's fingerprint policy) — one fact, width and model included. A stale one is re-embedded, never compared. */
+  fingerprint: string;
   entries: Record<string, string>;
 }
 
@@ -132,7 +132,7 @@ async function readStored(bucket: R2Bucket, key: string): Promise<Map<string, In
     const obj = await bucket.get(key);
     if (!obj) return new Map();
     const parsed = (await obj.json()) as StoredVectors;
-    if (parsed?.version !== VECTORS_VERSION || parsed.model !== SPACE.model || parsed.dims !== SPACE.dims) return new Map();
+    if (parsed?.version !== VECTORS_VERSION || !isMemoryEmbeddingCurrent(parsed.fingerprint)) return new Map();
     return new Map(Object.entries(parsed.entries).map(([hash, b64]) => [hash, fromBase64(b64)]));
   } catch (error) {
     reportCaughtError(error, { source: SOURCE, operation: 'readStored', level: 'warning', context: { key } });
@@ -143,7 +143,7 @@ async function readStored(bucket: R2Bucket, key: string): Promise<Map<string, In
 async function writeStored(bucket: R2Bucket, key: string, vectors: Map<string, Int8Array>): Promise<void> {
   const entries: Record<string, string> = {};
   for (const [hash, v] of vectors) entries[hash] = toBase64(v);
-  const body: StoredVectors = { version: VECTORS_VERSION, model: SPACE.model, dims: SPACE.dims, entries };
+  const body: StoredVectors = { version: VECTORS_VERSION, fingerprint: MEMORY_EMBEDDING_FINGERPRINT, entries };
   try {
     await bucket.put(key, JSON.stringify(body), { httpMetadata: { contentType: 'application/json' } });
   } catch (error) {
@@ -161,7 +161,7 @@ async function embedMissing(env: EmbeddingEnv, missing: Array<[string, string]>,
   const worker = async (): Promise<void> => {
     while (next < batches.length && now() < deadline) {
       const batch = batches[next++]!;
-      const vectors = await embedMemoryTexts(env, batch.map(([, text]) => text), SPACE);
+      const vectors = await embedMemoryTexts(env, batch.map(([, text]) => text));
       // A failed batch ends this worker; its rows are embedded by a later search.
       if (!vectors) return;
       batch.forEach(([hash], i) => {
@@ -241,7 +241,7 @@ async function buildIndex(deps: RepoSymbolIndexDeps, key: string): Promise<RepoS
     docs.push({ id, text: definitionText(r.symbol), hash: r.hash });
   }
   // The stored vectors answer every definition text; only a query reaches Workers AI.
-  const embedder = bgeM3Embedder(deps.env, (text) => {
+  const embedder = cloudFailoverEmbedder(deps.env, (text) => {
     const v = vectors.get(definitionHash(text));
     return v ? Float32Array.from(v, (x) => x / 127) : undefined;
   });
@@ -283,8 +283,8 @@ async function buildIndex(deps: RepoSymbolIndexDeps, key: string): Promise<RepoS
  * one embedding pass. Never throws.
  */
 export async function loadRepoSymbolIndex(deps: RepoSymbolIndexDeps): Promise<RepoSymbolIndex | null> {
-  if (!deps.env.UPLOADS || !SPACE.available(deps.env)) return null;
-  const key = repoVectorsObjectKey(deps.repo, SPACE.id, VECTORS_VERSION);
+  if (!deps.env.UPLOADS || !knowledgeEmbeddingAvailable(deps.env)) return null;
+  const key = repoVectorsObjectKey(deps.repo, KNOWLEDGE_EMBED_LINK.id, VECTORS_VERSION);
   // One pass per COMMIT: two runs on different commits share the stored vectors, not an index.
   const flight = `${key}@${deps.repo.sha}`;
   const pending = inFlight.get(flight);

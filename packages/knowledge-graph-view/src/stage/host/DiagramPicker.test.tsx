@@ -102,6 +102,26 @@ describe('DiagramPicker stage views', () => {
         expect(container.querySelector('[data-diagram-pane]')).toBeNull();
     });
 
+    // regression: `STAGE_CAMERA_VIEWS` (surface/diagrams/catalog.ts) had no reader, so picking the Sequence diagram opened a DOM board
+    // instead of putting the stage camera into sequence mode, and the picker offered camera-backed diagrams that had no camera.
+    it('regression: every sequence-routed diagram puts the stage camera into sequence mode, and is offered only with that camera', () => {
+        const onCamera = vi.fn();
+        const { container, unmount } = render(<Harness onCamera={onCamera} cameras={['sequence']} />);
+        for (const id of ['sequenceDiagram', 'msc']) {
+            onCamera.mockClear();
+            fireEvent.change(select(), { target: { value: id } });
+            expect(onCamera).toHaveBeenCalledTimes(1);
+            expect(onCamera).toHaveBeenCalledWith('sequence');
+            expect(container.querySelector('[data-diagram-pane]')).toBeNull();
+            expect(select().value).toBe('');
+        }
+        unmount();
+
+        render(<Harness onCamera={vi.fn()} cameras={['3d']} />);
+        expect(optionOf('sequenceDiagram')).toBeNull();
+        expect(optionOf('msc')).toBeNull();
+    });
+
     it('omits them without a camera switch, or when the camera is not available', () => {
         const { unmount } = render(<Harness />);
         for (const id of ['sequenceDiagram', 'msc', 'codeCity']) expect(optionOf(id)).toBeNull();

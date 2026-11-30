@@ -45,18 +45,11 @@ const MAX_GRAPH_FILE_BYTES = 256 * 1024;
 const READ_BATCH = 16;
 /** A glob, so the listing returns EVERY file — without one a big repo answers with a folder summary. */
 const ALL_FILES_GLOB = '**/*';
-/** How long a verdict that includes a failed analyzer is kept: its failure is usually the tree's, sometimes the network's. */
-export const FAILED_RETAIN_MS = 2 * 60_000;
-
-/** Whether (and how long) a finished analysis is worth keeping: for good when every analyzer completed, briefly when one failed, never with no snapshot. THE policy of every cache of analyses. */
-export function analysisKeep(snapshot: CodeAnalysisSnapshot | null): boolean | number {
-    return !snapshot ? false : snapshot.tools.every((t) => t.status === 'complete') ? true : FAILED_RETAIN_MS;
-}
+/** THE keep policy of every cache of analyses lives in `analysisRetention.ts`; this is its door for the callers that import it from here. */
+export { analysisKeep, FAILED_RETAIN_MS } from './analysisRetention.js';
 
 /** What the repo graph's reads account for: the files the review lists and the repo map would read. ONE definition (the graph's own read, and a host that rebuilds the reads after a thread hop). */
 export const graphAcceptsOf = (port: Pick<RepoGraphPort, 'accepts'>) => (path: string): boolean => !isSkippedPath(path) && port.accepts(path, 0);
-/** How long an analysis of a tree git cannot identify is kept (it may change unseen). */
-const UNIDENTIFIED_RETAIN_MS = 20_000;
 
 export interface WorkspaceAnalysisDeps {
     /** The surface's capabilities — `shell` runs the analyzers, `repoRead` feeds the repo graph. */
@@ -158,6 +151,13 @@ const cache = createShaCache<Held>({
     keep: (held) => (held.retainMs === 0 ? false : held.retainMs ?? true),
 });
 
+/** How many analyses (scopes, layers) one root keeps, and how many the cache holds across roots: one root's scopes never push out another's. */
+export const ANALYSES_PER_ROOT = 2;
+export const ANALYSES_IN_ALL = 6;
+
+/** The root a cache key (`workspaceAnalysisKey`) belongs to: the group of the per-root bound. */
+export const analysisKeyRoot = (key: string): string => key.split('|')[1] ?? '-';
+
 /** Forget cached analyses (tests; a host that knows the tree changed under the same sha). */
 export function forgetWorkspaceAnalyses(): void {
     cache.clear();
@@ -212,9 +212,8 @@ export async function analyseWorkspace(deps: WorkspaceAnalysisDeps, signal?: Abo
         // A run every asker stopped is nothing: neither part is trustworthy, and none is kept.
         if (shared?.aborted) return { analysis: { snapshot: null, repoGraph: null }, retainMs: 0 };
         if (snapshot === null) return { analysis: { snapshot, repoGraph, ...(graphReads ? { graphReads } : {}) }, retainMs: 0 };
-        const healthy = snapshot.tools.every((t) => t.status === 'complete');
-        const retain = [healthy ? undefined : FAILED_RETAIN_MS, sha ? undefined : UNIDENTIFIED_RETAIN_MS].filter((n): n is number => n !== undefined);
-        return { analysis: { snapshot, repoGraph, ...(graphReads ? { graphReads } : {}) }, ...(retain.length ? { retainMs: Math.min(...retain) } : {}) };
+        const keep = analysisKeep(snapshot, { identified: !!sha });
+        return { analysis: { snapshot, repoGraph, ...(graphReads ? { graphReads } : {}) }, ...(typeof keep === 'number' ? { retainMs: keep } : {}) };
     }, signal, deps.fresh ? { fresh: true } : undefined);
     // The asker who stopped gets nothing, whoever else the run served.
     return signal?.aborted ? { snapshot: null, repoGraph: null } : held.analysis;

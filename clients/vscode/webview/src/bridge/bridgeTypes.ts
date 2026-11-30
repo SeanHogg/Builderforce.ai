@@ -90,7 +90,7 @@ export interface InitData {
    *  the host decides via `init` which surface this panel is — the Brain chat (default),
    *  Project 360, a list-shaped project page (Backlog / PRDs), the Evermind console, or the
    *  split-view Visualization board — same bundle, same transport, one code path. */
-  view?: 'workspace' | 'project360' | 'backlog' | 'prd' | 'roadmap' | 'retros' | 'poker' | 'evermind' | 'voiceMarketplace' | 'visualization' | 'audit-result';
+  view?: 'workspace' | 'project360' | 'backlog' | 'prd' | 'roadmap' | 'retros' | 'poker' | 'evermind' | 'voiceMarketplace' | 'skills' | 'visualization' | 'audit-result';
   /**
    * Which SURFACE the workspace opens at — the difference between "open my chat" and
    * "open my canvas", which used to be the difference between two panels.

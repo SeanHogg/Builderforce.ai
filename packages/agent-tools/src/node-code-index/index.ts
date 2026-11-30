@@ -13,6 +13,7 @@ import {
   chunkRecordDocs,
   chunkRecordId,
   createKnowledgeIndex,
+  isFingerprintCurrent,
   loadKnowledgeIndex,
   sha256Hex,
   type EmbedderPort,
@@ -261,7 +262,7 @@ async function readSharedIndex(input: SearchInput, root: string): Promise<CodeSn
       const result = await sharedSnapshot(input, root);
       if (!result) return result;
       const { snapshot } = result;
-      const active = load(snapshot, snapshot.fingerprint === binding ? input.embedder : undefined);
+      const active = load(snapshot, isFingerprintCurrent(snapshot.fingerprint, binding) ? input.embedder : undefined);
       if (unsubscribe && result.fresh && active && !invalidated) {
         warm.set(cacheKey, { snapshot, active, unsubscribe, binding, deadline: Date.now() + WATCH_REFRESH_MS });
         if (warm.size > MAX_WARM_ROOTS) evictWarm(warm.keys().next().value!);
@@ -371,7 +372,7 @@ export async function benchmarkWorkspaceCodeIndex(input: Omit<SearchInput, "quer
 async function searchSnapshot(
   input: SearchInput, root: string, { snapshot, active: prepared }: CodeSnapshot,
 ): Promise<SemanticSearchResult & { indexedFiles?: number; indexedChunks?: number }> {
-  const active = prepared ?? load(snapshot, snapshot.fingerprint === embedderId(input.embedder) ? input.embedder : undefined);
+  const active = prepared ?? load(snapshot, isFingerprintCurrent(snapshot.fingerprint, embedderId(input.embedder)) ? input.embedder : undefined);
   if (!active) throw new Error("The workspace code index could not be read");
   const hits = await active.search(input.query, {
     k: input.limit,

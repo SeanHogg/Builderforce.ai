@@ -5,8 +5,8 @@
  */
 import { and, desc, eq, gt, ilike, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import { memoryEmbeddingText } from '../memory/memoryEmbedding';
-import { memoryQueryVectors, type MemoryQueryVector } from '../memory/memoryEmbeddingPolicy';
-import { annAcrossSpaces, annRecallProject } from '../memory/memorySemanticRecall';
+import { memoryQueryVector } from '../memory/memoryEmbeddingPolicy';
+import { annRecallProject } from '../memory/memorySemanticRecall';
 import { cutRecall } from './retrievalK';
 import { rankMemoryArms } from '../memory/memoryRecallRanking';
 import { projectFacts } from '../../infrastructure/database/schema';
@@ -49,7 +49,7 @@ const RECALL_CANDIDATE_MULTIPLIER = 4;
  * may be raised once per order" and the run simply started without it.
  *   1. LEXICAL (the original `ILIKE` arm) — kept, because an exact identifier ("QA_CACHE_SOURCE",
  *      "project_facts") is a lookup, not a similarity, and embeddings are worse at it.
- *   2. SEMANTIC - the project ANN read over the active embedding spaces.
+ *   2. SEMANTIC - the project ANN read over the rows whose embedding fingerprint is current.
  *
  * Governed recall consumes the same candidate arms and ranking policy.
  *
@@ -76,9 +76,9 @@ export async function recallProjectFacts(
       env,
       `project_facts:recall:v2:${tenantId}:${projectId}:v:${token}:${limit}:${query}`,
       async () => {
-        const vectors = memoryQueryVectors(env, tenantId, query, ['project_facts']);
+        const queryVector = memoryQueryVector(env, query);
         const pull = Math.min(limit * RECALL_CANDIDATE_MULTIPLIER, 100);
-        const { vector, text } = await loadProjectFactRecallArms(db, tenantId, projectId, query, pull, vectors);
+        const { vector, text } = await loadProjectFactRecallArms(db, tenantId, projectId, query, pull, queryVector);
         const kept = await cutRecall({ env, tenantId, query, ranked: rankMemoryArms(vector, text), requested: limit, textOf: (row) => memoryEmbeddingText(row.key, row.content) });
         return kept.map((row) => ({
           key: row.key,
@@ -206,13 +206,13 @@ export async function loadProjectFactRecallArms(
   projectId: number,
   query: string,
   pull: number,
-  vectors: Promise<MemoryQueryVector[]>,
+  queryVector: Promise<string | null>,
 ): Promise<{ vector: SemanticFactRow[]; text: SemanticFactRow[] }> {
   const matchers = queryTerms(query).map((word) => ilike(projectFacts.content, `%${word}%`));
   const lexical = matchers.length > 0 ? or(...matchers) : undefined;
 
-  const semantic = vectors
-    .then((ready) => recallProjectFactsSemantically(db, tenantId, projectId, ready, pull))
+  const semantic = queryVector
+    .then((literal) => (literal ? recallProjectFactsSemantically(db, tenantId, projectId, literal, pull) : []))
     .catch((err: unknown): SemanticFactRow[] => {
       reportCaughtError(err, { source: 'project-facts', operation: 'semantic-recall', level: 'warning', context: { tenantId, projectId } });
       return [];
@@ -234,12 +234,10 @@ async function recallProjectFactsSemantically(
   db: Db,
   tenantId: number,
   projectId: number,
-  vectors: readonly MemoryQueryVector[],
+  literal: string,
   limit: number,
 ): Promise<SemanticFactRow[]> {
-  const hits = await annAcrossSpaces(vectors, (literal, opts) =>
-    annRecallProject(db, tenantId, projectId, literal, limit, QA_CACHE_SOURCE, opts),
-  );
+  const hits = await annRecallProject(db, tenantId, projectId, literal, limit, QA_CACHE_SOURCE);
   if (!hits.length) return [];
 
   const keys = hits.map((h) => h.key).filter(Boolean);
@@ -251,8 +249,7 @@ async function recallProjectFactsSemantically(
       activeProjectFacts(tenantId, projectId),
       inArray(projectFacts.key, keys),
     ));
-  // A key can only be found in one space (the fallback arm excludes rows the other
-  // space covers), but take the best score defensively rather than the last one.
+  // A key is unique per project, but take the best score defensively rather than the last one.
   const scoreByKey = new Map<string, number>();
   for (const h of hits) scoreByKey.set(h.key, Math.max(scoreByKey.get(h.key) ?? 0, h.vectorScore));
   return rows.map((row) => projectFactCandidate(row, scoreByKey.get(row.key) ?? 0));

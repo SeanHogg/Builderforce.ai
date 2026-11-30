@@ -133,3 +133,37 @@ describe('the per-sha cache', () => {
         expect(work).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('the per-group bound', () => {
+    const groupOf = (key: string): string => key.split(':')[0]!;
+
+    it('keeps up to maxPerGroup entries of each group and evicts that group\'s least recently used', async () => {
+        const cache = createShaCache<number>({ max: 6, maxPerGroup: 2, groupOf });
+        const work = vi.fn(async () => 1);
+        for (const k of ['a:1', 'a:2']) await cache.getOrRun(k, work);
+        await cache.getOrRun('a:1', work); // a:1 is now the more recent of the two
+        await cache.getOrRun('a:3', work); // evicts a:2
+        expect(cache.size).toBe(2);
+        work.mockClear();
+        await cache.getOrRun('a:1', work);
+        expect(work).not.toHaveBeenCalled();
+        await cache.getOrRun('a:2', work);
+        expect(work).toHaveBeenCalledTimes(1);
+    });
+
+    it('regression: analyses of one root do not evict another root\'s', async () => {
+        const cache = createShaCache<number>({ max: 6, maxPerGroup: 2, groupOf });
+        const work = vi.fn(async () => 1);
+        await cache.getOrRun('b:1', work);
+        for (const k of ['a:1', 'a:2', 'a:3', 'a:4']) await cache.getOrRun(k, work);
+        work.mockClear();
+        await cache.getOrRun('b:1', work);
+        expect(work).not.toHaveBeenCalled();
+    });
+
+    it('still bounds the whole cache by max across groups', async () => {
+        const cache = createShaCache<number>({ max: 3, maxPerGroup: 2, groupOf });
+        for (const k of ['a:1', 'b:1', 'c:1', 'd:1']) await cache.getOrRun(k, async () => 1);
+        expect(cache.size).toBe(3);
+    });
+});

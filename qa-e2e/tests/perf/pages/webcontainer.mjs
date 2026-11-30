@@ -11,6 +11,8 @@ import { startPreviewRuntime } from '@seanhogg/builderforce-webcontainers';
 
 const READY_MARKER = 'bf-perf-ready';
 const READY_TIMEOUT_MS = 60_000;
+const RELOAD_AFTER_MS = 4_000;
+const MAX_RELOADS = 3;
 const INSTALL_TIMEOUT_MS = 10 * 60_000;
 const FIRST_PAGE_TIMEOUT_MS = 5 * 60_000;
 
@@ -49,17 +51,33 @@ async function boot(relayUrl, warmWorker) {
 async function coldStart({ relayUrl }) {
   const t0 = performance.now();
   const { runtime, bootMs } = await boot(relayUrl, true);
+  let isReady = false;
   const ready = new Promise((resolve) => {
     const stop = runtime.onPreviewConsole((message) => {
-      if (String(message.text).includes(READY_MARKER)) { stop(); resolve(); }
+      if (String(message.text).includes(READY_MARKER)) { stop(); isReady = true; resolve(); }
     });
   });
   runtime.writeTree(STATIC_PROJECT);
-  const frame = document.createElement('iframe');
-  frame.src = runtime.url;
-  document.body.append(frame);
-  await withTimeout(ready, READY_TIMEOUT_MS, 'the preview');
-  return { bootMs, readyMs: performance.now() - t0 };
+  // Runtime race (reported, not worked around in the runtime): the service worker can ask for a fresh attach while
+  // the first page request is in flight on the port it then replaces; that request is lost and answers 504 after
+  // 30 s. A frame that has not reported within RELOAD_AFTER_MS is replaced (the request now goes over the settled
+  // port) and the number of replacements is returned, so a run that needed one is visible in the results.
+  let frame;
+  let reloads = 0;
+  const load = () => {
+    frame?.remove();
+    frame = document.createElement('iframe');
+    frame.src = runtime.url;
+    document.body.append(frame);
+  };
+  load();
+  const deadline = performance.now() + READY_TIMEOUT_MS;
+  while (!isReady && performance.now() < deadline) {
+    await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, RELOAD_AFTER_MS))]);
+    if (!isReady && reloads < MAX_RELOADS) { reloads++; load(); }
+  }
+  await withTimeout(ready, 1_000, 'the preview');
+  return { bootMs, readyMs: performance.now() - t0, reloads };
 }
 
 async function nextFirstPage({ relayUrl, warmWorker }) {
@@ -77,7 +95,6 @@ async function nextFirstPage({ relayUrl, warmWorker }) {
   });
   const devStart = performance.now();
   const dev = runtime.run('npm', ['run', 'dev']);
-  (async()=>{const r=dev.combinedOutput.getReader();for(;;){const {value,done}=await r.read();if(done)return;console.log('DEVOUT '+value);}})();
   const server = await withTimeout(listening, FIRST_PAGE_TIMEOUT_MS, 'next dev listening');
 
   // The first page: poll the dev server from inside the runtime until it answers 200 (Next compiles on first request).
@@ -86,7 +103,6 @@ async function nextFirstPage({ relayUrl, warmWorker }) {
   while (performance.now() < deadline) {
     const response = await runtime.request(server.port, { url: '/' });
     status = response?.status ?? 0;
-    if (status && status!==200) console.log('RESP '+status+' '+new TextDecoder().decode(response.body).slice(0,1500));
     if (status === 200) break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
@@ -96,21 +112,5 @@ async function nextFirstPage({ relayUrl, warmWorker }) {
   return { bootMs, installMs, firstPageMs, status };
 }
 
-async function dbgStatic({ relayUrl }) {
-  const { runtime } = await boot(relayUrl, true);
-  runtime.writeTree(STATIC_PROJECT);
-  const t = performance.now();
-  const r = await Promise.race([runtime.server.handle('/', ''), new Promise((res) => setTimeout(() => res('TIMEOUT'), 20000))]);
-  return { ms: performance.now() - t, r: r === 'TIMEOUT' ? r : { status: r.status, headers: r.headers, body: String(r.body).slice(0, 300) }, url: runtime.url, root: runtime.root, profile: runtime.profile() };
-}
-async function dbgBoot({ relayUrl }) {
-  const { runtime } = await boot(relayUrl, true);
-  runtime.writeTree(STATIC_PROJECT);
-  const frame = document.createElement('iframe');
-  frame.src = runtime.url;
-  document.body.append(frame);
-  window.__rt = runtime;
-  return { runtime: 'ok', url: runtime.url };
-}
-window.perfWebContainer = { coldStart, nextFirstPage, dbgStatic, dbgBoot };
+window.perfWebContainer = { coldStart, nextFirstPage };
 window.perfReady = true;

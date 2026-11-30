@@ -44,7 +44,7 @@ describe('batchConflictSet — the SET of a multi-row upsert, as SQL text', () =
   });
 
   it('keeps the stored vector when the content hash is unchanged, else takes the incoming (cleared) one', () => {
-    for (const k of ['embedding', 'embeddingModel', 'embeddedAt', 'embedding1024', 'embedding1024Model', 'embedded1024At']) {
+    for (const k of ['embedding1024', 'embedding1024Fingerprint', 'embedded1024At']) {
       const sqlText = text(set[k]);
       expect(sqlText).toMatch(/^CASE WHEN "project_facts"\."content_hash" IS NOT DISTINCT FROM excluded\."content_hash" THEN "project_facts"\."\w+" ELSE excluded\."\w+" END$/);
     }

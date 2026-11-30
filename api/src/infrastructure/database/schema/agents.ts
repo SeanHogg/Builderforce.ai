@@ -1485,19 +1485,24 @@ export const agentMemory = pgTable('agent_memory', {
   originExecutionId: integer('origin_execution_id'),
   /** TTL. NULL = durable. Recall filters expired rows; the retention sweep deletes them. */
   expiresAt:  timestamp('expires_at'),
-  /** SEMANTIC RECALL (1134). The content embedding, its model, and when it was
-   *  taken. NULL embedding = not embedded yet: recall answers from the lexical arm
-   *  and the backfill sweep fills it. The model is recorded because the ANN read
-   *  filters on it — vectors from two model generations are not comparable. */
+  /** SEMANTIC RECALL (1134 → 1256 → 1371). The content embedding of the embedder chain's cloud
+   *  link, the ONE fingerprint that says what produced it (`emb1|vendor|model|…`, memory's
+   *  fingerprint policy), and when it was taken. NULL embedding = not embedded yet: recall answers
+   *  from the lexical arm and the backfill sweep fills it. A row whose fingerprint is not the
+   *  current embedder's (or is NULL — written before 1371) is STALE: the ANN read skips it and the
+   *  sweep re-embeds it in place. */
+  embedding1024:            vector('embedding_1024', { dimensions: 1024 }),
+  embedding1024Fingerprint: text('embedding_1024_fingerprint'),
+  embedded1024At:           timestamp('embedded_1024_at'),
+  /** @deprecated The retired 1536-wide paid space — no code reads or writes it; dropped by the held
+   *  contract migration 1372 (expand/contract push 2, after 1371's backfill has drained). */
   embedding:      vector('embedding', { dimensions: 1536 }),
+  /** @deprecated Per-row model stamp, replaced by `embedding1024Fingerprint`; dropped by 1372. */
   embeddingModel: varchar('embedding_model', { length: 64 }),
+  /** @deprecated Dropped by 1372. */
   embeddedAt:     timestamp('embedded_at'),
-  /** FREE EMBEDDINGS (1256, cost lever `e3_free_embeddings`) — a second vector space
-   *  (Workers AI bge-m3, 1024-d) beside the 1536 column, dual-read until every row has
-   *  one. Its own model stamp because a row can hold both vectors at once. */
-  embedding1024:      vector('embedding_1024', { dimensions: 1024 }),
+  /** @deprecated Per-row model stamp of `embedding1024`, replaced by `embedding1024Fingerprint`; dropped by 1372. */
   embedding1024Model: varchar('embedding_1024_model', { length: 64 }),
-  embedded1024At:     timestamp('embedded_1024_at'),
   createdAt:  timestamp('created_at').notNull().defaultNow(),
   updatedAt:  timestamp('updated_at').notNull().defaultNow(),
 });

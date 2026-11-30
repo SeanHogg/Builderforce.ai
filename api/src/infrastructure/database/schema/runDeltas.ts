@@ -15,8 +15,8 @@
  * `project_id` is a plain id (cross-domain references are ids); the project gate is
  * `application/project/projectOwnership`. The only cross-context key is the tenant FK.
  *
- * `run_delta_findings.embedding` is the bge-m3 1024 space (`MEMORY_VECTOR_SPACES.bge_m3`, 1256's
- * convention): written by the memory embedding backfill's keyset sweep, never on the import path, so a
+ * `run_delta_findings.embedding` is the embedder chain's 1024-wide cloud link, stamped with its
+ * fingerprint (`embedding_fingerprint`, 1371; 1256's convention): written by the memory embedding backfill's keyset sweep, never on the import path, so a
  * write never waits for (or fails for lack of) a vector.
  */
 
@@ -105,6 +105,9 @@ export const runDeltaFindings = pgTable('run_delta_findings', {
   /** The canonical card text the embedding is computed from (rule, anchor, snippet, evidence summary). */
   cardText:       text('card_text').notNull(),
   embedding:      vector('embedding', { dimensions: 1024 }),
+  /** What produced `embedding` (memory's fingerprint policy, 1371). NULL = stale: the sweep re-embeds it. */
+  embeddingFingerprint: text('embedding_fingerprint'),
+  /** @deprecated Per-row model stamp, replaced by `embeddingFingerprint`; dropped by the held contract migration 1372. */
   embeddingModel: varchar('embedding_model', { length: 64 }),
   embeddedAt:     timestamp('embedded_at', { withTimezone: true }),
 }, (t) => [

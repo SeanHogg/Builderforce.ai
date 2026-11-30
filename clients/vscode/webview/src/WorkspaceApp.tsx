@@ -42,6 +42,7 @@ import { Project360Screen } from './screens/Project360Screen';
 import { ProjectPageScreen } from './screens/ProjectPageScreen';
 import { EvermindScreen } from './screens/EvermindScreen';
 import { VoiceMarketplaceScreen } from './screens/VoiceMarketplaceScreen';
+import { SkillsScreen } from './skills/SkillsScreen';
 import { VisualizationPanel } from './visualization/VisualizationPanel';
 import { usePendingDiff } from './visualization/usePendingDiff';
 import { applyLiveOverlay } from '@builderforce/knowledge-browser';
@@ -79,7 +80,8 @@ export function WorkspaceApp() {
   // A pinned on-device model skips this gate's mint; a board that needs the gateway
   // mints for itself (`useBoardAuth`).
   useEffect(() => {
-    if (!init?.signedIn || init.localRoute) return;
+    // The Skills view talks only to the host (its own `state` frames) and never needs a tenant token.
+    if (!init?.signedIn || init.localRoute || init.view === 'skills') return;
     if (init.token || getToken()) {
       setTokenFailed(false);
       return;
@@ -125,6 +127,7 @@ export function WorkspaceApp() {
   if (init.view === 'project360') return <Project360Screen init={init} />;
   if (init.view === 'evermind') return <EvermindScreen init={init} />;
   if (init.view === 'voiceMarketplace') return <VoiceMarketplaceScreen init={init} />;
+  if (init.view === 'skills') return <SkillsScreen />;
   if (isProjectPageView(init.view)) {
     return <ProjectPageScreen init={init} view={init.view} />;
   }

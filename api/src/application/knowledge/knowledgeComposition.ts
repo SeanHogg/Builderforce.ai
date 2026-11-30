@@ -6,7 +6,7 @@
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { r2AnalysisSnapshots } from './knowledgeBlobs';
-import { bgeM3Embedder, knowledgeEmbeddingAvailable } from './knowledgeEmbedder';
+import { cloudFailoverEmbedder, knowledgeEmbeddingAvailable } from './knowledgeEmbedder';
 import type { KnowledgeGraphDeps } from './getKnowledgeGraph';
 import { r2KnowledgeIndexPort, type KnowledgeIndexPort } from './knowledgeIndexPort';
 import type { ExtractedCachePort, KnowledgeStorePort } from './knowledgePorts';
@@ -43,6 +43,6 @@ export function knowledgePortsFor(env: Env, db: Db, tenantId: number, projectId:
       repo: cloudRepoGraphPort(env, db, tenantId, projectId),
       version: () => knowledgeVersion(env, tenantId, projectId),
     },
-    index: r2KnowledgeIndexPort(env, knowledgeEmbeddingAvailable(env) ? bgeM3Embedder(env) : undefined),
+    index: r2KnowledgeIndexPort(env, knowledgeEmbeddingAvailable(env) ? cloudFailoverEmbedder(env) : undefined),
   };
 }

@@ -1,102 +1,54 @@
 /**
- * On-prem's embedder for the knowledge index (DONE.md, deterministic knowledge index archive,
- * "Where it runs"), through the SHARED chain (`resolveWarmEmbedder`: Evermind → Ollama,
- * the first warm one): the Evermind embed of the runtime's ONE SSM memory service
- * while it is warm (initialised, on its GPU) — never loaded for the index's sake — then a
- * resident Ollama embedding model on this machine (the shared `ollamaEmbedderSource` of
- * `@seanhogg/builderforce-local-inference`, over each loopback Ollama provider configured, else
- * Ollama's default local endpoint). None warm ⇒ the index serves exact + lexical. Each engine keeps its own fingerprint.
+ * On-prem's embedder for the knowledge index and the workspace code index: the ONE declared
+ * chain (`EMBEDDER_CHAIN`, `@seanhogg/builderforce-memory/knowledge`) on the `agent-runtime`
+ * surface — Bonsai 4B on `bfi`, through the shared source (`bonsaiEmbedderSource`) and chain
+ * (`resolveWarmEmbedder`). The per-host Evermind, Ollama and BGE embedders this file and
+ * `onPremCodeEmbedder.ts` used to hold are gone: one model, one fingerprint policy.
  *
- * The fingerprint names the checkpoint, its width and its on-disk save: the SSM adapts as
- * it learns and persists the adapted weights, and a vector from before a save is not
- * comparable with one after — a new save is a new fingerprint, and the index re-embeds
- * on idle rather than mixing them.
+ * This runtime does not package the native `bfi` addon (`@seanhogg/bfi-node` ships a binary
+ * per platform, and this package is published without one), so it registers no engine of its
+ * own: a host that does — the Builderforce Desktop service, a deployment that installs the
+ * addon — hands it in with {@link configureOnPremEmbedder}. Until then there is no embedder,
+ * and both indexes serve exact + lexical and say so (`tiers`).
  */
 
-import { statSync } from "node:fs";
-import { basename } from "node:path";
 import type { EmbedderPort } from "@seanhogg/builderforce-memory/knowledge";
-import { batchEmbedder, resolveWarmEmbedder, type WarmEmbedderSource } from "@builderforce/agent-tools/knowledge-index.js";
-import { ollamaEmbedderSource } from "@seanhogg/builderforce-local-inference";
-import { getSsmMemoryService, type SsmMemoryService } from "../../../infra/ssm-memory-service.js";
-import { loadConfig, type BuilderForceAgentsConfig } from "../../../config/config.js";
-import { isLoopbackUrl } from "../../../gateway/net.js";
-import { resolveOllamaApiBase } from "../../models-config.providers.js";
+import {
+  KNOWLEDGE_IDLE_MS,
+  bonsaiEmbedderSource,
+  debouncedIdle,
+  resolveWarmEmbedder,
+  type BfiTextEmbedder,
+  type IdleScheduler,
+  type WarmEmbedderSource,
+} from "@builderforce/agent-tools/knowledge-index.js";
+import { logDebug } from "../../../logger.js";
 
-/** A fixed text whose embedding's length is the model's width. */
-const DIMS_PROBE = "dimensions";
-
-const dimsBySvc = new WeakMap<SsmMemoryService, Promise<number>>();
-
-function dimsOf(svc: SsmMemoryService): Promise<number> {
-  let dims = dimsBySvc.get(svc);
-  if (!dims) {
-    dims = svc.embed(DIMS_PROBE).then((v) => v?.length ?? 0, () => 0);
-    dimsBySvc.set(svc, dims);
-  }
-  return dims;
+export interface OnPremEmbedderConfig {
+  /** The host's embedding engine (`createBfiEmbedder` over `@seanhogg/bfi-node`). */
+  engine: BfiTextEmbedder;
+  /** The model file as `<path>@<save time>`, or undefined when it is not cached. */
+  stamp(): string | undefined;
+  /** The scheduler the load waits for; default the index's own debounce. Injected by tests. */
+  idle?: IdleScheduler;
 }
 
-function savedAt(file: string): number {
-  try {
-    return Math.floor(statSync(file).mtimeMs);
-  } catch {
-    return 0;
-  }
+let source: WarmEmbedderSource | undefined;
+
+/** A host that runs `bfi` natively registers its embedding engine and the model file's stamp. */
+export function configureOnPremEmbedder(config: OnPremEmbedderConfig | undefined): void {
+  source = config
+    ? bonsaiEmbedderSource({
+        engine: config.engine,
+        stamp: config.stamp,
+        // Its own idle scheduler: the index's coalescing one would drop a pending pass for it.
+        idle: config.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS, (e) => logDebug(`[knowledge-index] embedder idle pass failed: ${String(e)}`)),
+        report: (e) => logDebug(`[knowledge-index] embedder could not load: ${String(e)}`),
+      })
+    : undefined;
 }
 
-/** The SSM memory service's embed, while it is warm. */
-export function evermindEmbedderSource(service: () => SsmMemoryService | null = getSsmMemoryService): WarmEmbedderSource {
-  return {
-    id: "evermind",
-    warm: () => service()?.gpuAvailable === true,
-    async port() {
-      const svc = service();
-      if (!svc?.gpuAvailable) return undefined;
-      const dims = await dimsOf(svc);
-      if (dims <= 0) return undefined;
-      return batchEmbedder(svc, `evermind-ssm:${basename(svc.checkpointPath)}@${savedAt(svc.checkpointPath)}`, dims);
-    },
-  };
-}
-
-/**
- * The Ollama endpoints on THIS machine: every configured `ollama` provider with a loopback
- * `baseUrl`, else Ollama's default local endpoint. A provider pointed off the machine is
- * never asked — the index embeds workspace text.
- */
-export function onPremOllamaBases(config: BuilderForceAgentsConfig | undefined): string[] {
-  const configured = Object.values(config?.models?.providers ?? {})
-    .filter((p) => p?.api === "ollama" && isLoopbackUrl(p.baseUrl))
-    .map((p) => resolveOllamaApiBase(p.baseUrl));
-  return [...new Set(configured.length > 0 ? configured : [resolveOllamaApiBase()])];
-}
-
-const ollamaSources = new Map<string, WarmEmbedderSource>();
-
-/** One shared Ollama source per local endpoint (its residency read is kept across runs). */
-export function onPremOllamaSources(config: BuilderForceAgentsConfig | undefined = readConfig()): WarmEmbedderSource[] {
-  return onPremOllamaBases(config).map((baseUrl) => {
-    let source = ollamaSources.get(baseUrl);
-    if (!source) {
-      source = ollamaEmbedderSource((input, init) => fetch(input, init), { baseUrl });
-      ollamaSources.set(baseUrl, source);
-    }
-    return source;
-  });
-}
-
-function readConfig(): BuilderForceAgentsConfig | undefined {
-  try {
-    return loadConfig();
-  } catch {
-    return undefined; // No readable config: Ollama's default local endpoint only.
-  }
-}
-
-/** The warm embedder right now, in the shared order; undefined ⇒ exact + lexical only. */
-export function onPremEmbedder(
-  sources: readonly WarmEmbedderSource[] = [evermindEmbedderSource(), ...onPremOllamaSources()],
-): Promise<EmbedderPort | undefined> {
-  return resolveWarmEmbedder(sources);
+/** The warm embedder right now; undefined ⇒ exact + lexical only. */
+export function onPremEmbedder(): Promise<EmbedderPort | undefined> {
+  return resolveWarmEmbedder(source ? [source] : []);
 }

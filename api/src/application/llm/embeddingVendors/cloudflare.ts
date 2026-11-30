@@ -10,14 +10,14 @@
  * and `imageVendors/cloudflare.ts` (CLOUDFLARE_AI_API_TOKEN + CLOUDFLARE_ACCOUNT_ID);
  * either half missing reads as "unbound" and the cascade skips it.
  *
- * DIMENSIONS DIFFER from the OpenRouter models (bge-m3 / bge-large = 1024, bge-base =
- * 768, bge-small = 384). This vendor serves the general `/v1/embeddings` cascade, whose
- * callers receive `model` with every vector. It is NOT a fallback for the memory store's
- * `vector(1536)` column (pinned to `openrouter/openai/text-embedding-3-small`); bge-m3
- * has its OWN memory column, `embedding_1024` (1256, cost lever `e3_free_embeddings`) —
- * see `application/memory/memoryEmbedding.ts`.
+ * DIMENSIONS DIFFER between the models this vendor serves. It serves the general
+ * `/v1/embeddings` cascade, whose callers receive `model` with every vector. The DEFAULT model
+ * is the embedder chain's declared cloud link (`EMBEDDER_CHAIN`, builderforce-memory) — the
+ * one model the Worker embeds its own stores with (`application/knowledge/knowledgeEmbedder.ts`);
+ * its id and width are read from that declaration, never spelled here.
  */
 
+import { embedderChainFor } from '@seanhogg/builderforce-memory/knowledge';
 import {
   VendorFatalError,
   VendorRetryableError,
@@ -29,11 +29,12 @@ import {
 } from './types';
 import { workersAiCredentials, workersAiRunEndpoint } from '../../../infrastructure/workersAi/workersAiEndpoint';
 
-/** Multilingual, 8K-token context, 1024 dimensions — the default. */
-export const DEFAULT_CLOUDFLARE_EMBEDDING_MODEL = '@cf/baai/bge-m3';
+/** The chain's cloud link: the default model of this vendor, and its width. */
+const CHAIN_LINK = embedderChainFor('api')[0]!;
+export const DEFAULT_CLOUDFLARE_EMBEDDING_MODEL = CHAIN_LINK.model;
 
 const CATALOG: ReadonlyArray<EmbeddingVendorModelEntry> = [
-  { id: DEFAULT_CLOUDFLARE_EMBEDDING_MODEL,  label: 'BGE M3 (Cloudflare)',         brand: 'BAAI', dimensions: 1024 },
+  { id: DEFAULT_CLOUDFLARE_EMBEDDING_MODEL,  label: 'BGE M3 (Cloudflare)',         brand: 'BAAI', dimensions: CHAIN_LINK.dimension! },
   { id: '@cf/baai/bge-large-en-v1.5',        label: 'BGE Large EN v1.5 (Cloudflare)', brand: 'BAAI', dimensions: 1024 },
   { id: '@cf/baai/bge-base-en-v1.5',         label: 'BGE Base EN v1.5 (Cloudflare)',  brand: 'BAAI', dimensions: 768 },
   { id: '@cf/baai/bge-small-en-v1.5',        label: 'BGE Small EN v1.5 (Cloudflare)', brand: 'BAAI', dimensions: 384 },

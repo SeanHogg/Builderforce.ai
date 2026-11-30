@@ -849,18 +849,21 @@ export const projectFacts = pgTable('project_facts', {
   lastRecalledAt: timestamp('last_recalled_at'),
   /** How many times recall has returned this fact (1248). 0 = never. */
   recallCount:    integer('recall_count').notNull().default(0),
-  /** SEMANTIC RECALL (1134) — the same three columns `agent_memory` carries, because
+  /** SEMANTIC RECALL (1134 → 1256 → 1371) — the same three columns `agent_memory` carries, because
    *  governed recall unions both stores and a half-embedded union ranks half by
-   *  meaning and half by keyword. */
+   *  meaning and half by keyword. One vector, ONE fingerprint saying what produced it; a row
+   *  whose fingerprint is not the current embedder's (or is NULL) is stale and re-embedded by the sweep. */
+  embedding1024:            vector('embedding_1024', { dimensions: 1024 }),
+  embedding1024Fingerprint: text('embedding_1024_fingerprint'),
+  embedded1024At:           timestamp('embedded_1024_at'),
+  /** @deprecated The retired 1536-wide paid space — unread and unwritten; dropped by the held contract migration 1372. */
   embedding:      vector('embedding', { dimensions: 1536 }),
+  /** @deprecated Per-row model stamp, replaced by `embedding1024Fingerprint`; dropped by 1372. */
   embeddingModel: varchar('embedding_model', { length: 64 }),
+  /** @deprecated Dropped by 1372. */
   embeddedAt:     timestamp('embedded_at'),
-  /** FREE EMBEDDINGS (1256, cost lever `e3_free_embeddings`) — a second vector space
-   *  (Workers AI bge-m3, 1024-d) beside the 1536 column, dual-read until every row has
-   *  one. Its own model stamp because a row can hold both vectors at once. */
-  embedding1024:      vector('embedding_1024', { dimensions: 1024 }),
+  /** @deprecated Per-row model stamp of `embedding1024`, replaced by `embedding1024Fingerprint`; dropped by 1372. */
   embedding1024Model: varchar('embedding_1024_model', { length: 64 }),
-  embedded1024At:     timestamp('embedded_1024_at'),
   /** Who asserted the fact (1278), so `DELETE …/facts/:key` admits its author (PRD 38
    *  §8.3). Null for agent/host writes and every pre-1278 row. Set on insert only. */
   createdBy:  varchar('created_by', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),

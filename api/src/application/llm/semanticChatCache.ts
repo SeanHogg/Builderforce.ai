@@ -37,9 +37,9 @@
  * (same `response_cache_hit` outcome, never metered as spend) and buckets stay small.
  * Both writes carry the 7-day TTL.
  *
- * Embedding: bge-m3 on Workers AI (free) first, the paid 1536 model only when Workers AI
- * is unconfigured or failed. The space id is part of the namespace, so the two models'
- * vectors never share a bucket.
+ * Embedding: the embedder chain's one cloud embedder (Workers AI, free); a request it cannot
+ * embed is simply not cached. The embedding fingerprint is part of the namespace, so two
+ * embedders' vectors never share a bucket.
  *
  * Index: KV, LSH-bucketed and bounded per bucket (`semanticCache.ts`). Kept over
  * Vectorize on cost (operator, 2026-10-23: always the cheaper option): a lookup is four
@@ -52,7 +52,7 @@ import type { Env } from '../../env';
 import { stableStringify } from '@builderforce/agent-tools';
 import { sha256Hex } from '../../infrastructure/crypto/digest';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { MEMORY_VECTOR_SPACES, embedInFirstSpace } from '../memory/memoryEmbedding';
+import { MEMORY_EMBEDDING_FINGERPRINT, embedMemoryText } from '../memory/memoryEmbedding';
 import { cacheScopeKey, principalScope, type CachePrincipal } from './cacheScope';
 import { cacheEligibilityOf, isCacheableRequest, storeCachedResponse } from './responseCache';
 import { readResponseCacheHit } from './proxyResponseCache';
@@ -115,12 +115,16 @@ export interface SemanticChatPlan {
 
 const asEnv = (env: ProxyEnv): Env => env as unknown as Env;
 
-/** Free bge-m3 first; the paid 1536 space only when Workers AI cannot answer. */
-const CACHE_EMBEDDING_SPACES = [MEMORY_VECTOR_SPACES.bge_m3, MEMORY_VECTOR_SPACES.legacy];
+/**
+ * The vector's identity in a namespace: the embedding fingerprint, made key-safe. A change of
+ * model, recipe revision or width is a different namespace, so two embedders' vectors never share a bucket.
+ */
+const CACHE_EMBEDDING_SPACE = MEMORY_EMBEDDING_FINGERPRINT.replace(/[^A-Za-z0-9._-]/g, '_');
 
+/** The chain's one cloud embedder (free Workers AI); a request it cannot embed is not cached. */
 async function embedCacheQuery(env: Env, text: string): Promise<{ space: string; vector: number[] } | null> {
-  const embedded = await embedInFirstSpace(env, text, CACHE_EMBEDDING_SPACES);
-  return embedded ? { space: embedded.space.id, vector: embedded.vector } : null;
+  const vector = await embedMemoryText(env, text);
+  return vector ? { space: CACHE_EMBEDDING_SPACE, vector } : null;
 }
 
 const defaultLog = (line: Record<string, unknown>): void => {

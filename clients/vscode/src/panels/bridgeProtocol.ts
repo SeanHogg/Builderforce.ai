@@ -220,6 +220,25 @@ export const EVERMIND_HOST_MESSAGES = [
   'evermind.copyText',
 ] as const;
 
+/**
+ * The Skills sidebar view (`experience/skillsView.ts`). Its page also sends `ready`, `run.start`
+ * and `run.stop`, which the Brain slice already names; this slice holds the rest. `skills.mounted`
+ * is the screen's own "I am listening": the host's `state` frame is only sent after it.
+ */
+export const SKILLS_HOST_MESSAGES = [
+  'skills.mounted',
+  'enable',
+  'phone.set',
+  'program.pick',
+  'record.start',
+  'record.stop',
+  'review.compile',
+  'review.discard',
+  'approval.answer',
+  'skill.schedule',
+  'skill.delete',
+] as const;
+
 /** The audit-results panel (`auditResultsPanel.ts`): open a finding's source location. */
 export const AUDIT_HOST_MESSAGES = ['audit.source'] as const;
 
@@ -249,6 +268,7 @@ export const HOST_MESSAGES = [
   ...MODEL_FILE_HOST_MESSAGES,
   ...PROJECT_HOST_MESSAGES,
   ...EVERMIND_HOST_MESSAGES,
+  ...SKILLS_HOST_MESSAGES,
   ...AUDIT_HOST_MESSAGES,
   ...CANVAS_HOST_MESSAGES,
   ...KNOWLEDGE_HOST_MESSAGES,

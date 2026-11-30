@@ -122,7 +122,7 @@ export function registerExperience(context: vscode.ExtensionContext): void {
     report,
   });
 
-  const view = new SkillsViewProvider();
+  const view = new SkillsViewProvider(context);
   const controller = new SkillsController({
     ops,
     helper,

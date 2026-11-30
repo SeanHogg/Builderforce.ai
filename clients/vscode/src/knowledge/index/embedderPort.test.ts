@@ -32,15 +32,14 @@ describe("editor embedder — the declared chain on the vscode surface", () => {
 
   it("reads cold until the idle load lands — never loading on the request — then warm, fingerprinted by the recipe", async () => {
     const embedder = engine(6);
-    configureEditorEmbedder({ engine: () => embedder, stamp: () => "/models/bonsai.gguf@1" });
+    let task: (() => Promise<void>) | undefined;
+    configureEditorEmbedder({ engine: () => embedder, stamp: () => "/models/bonsai.gguf@1", idle: (t) => { task = t; } });
     expect(await editorEmbedder()).toBeUndefined();
     expect(embedder.embed).not.toHaveBeenCalled();
-    // The idle scheduler is the index's own debounce; wait for the load it ran.
-    await vi.waitFor(async () => {
-      const port = await editorEmbedder();
-      expect(port?.dims).toBe(6);
-      expect(parseEmbeddingFingerprint(port?.fingerprint)).toMatchObject({ vendor: link.vendor, model: link.model, dimension: 6, pooling: "last-token", normalised: true });
-    }, { timeout: 5000 });
+    await task?.();
+    const port = await editorEmbedder();
+    expect(port?.dims).toBe(6);
+    expect(parseEmbeddingFingerprint(port?.fingerprint)).toMatchObject({ vendor: link.vendor, model: link.model, dimension: 6, pooling: "last-token", normalised: true });
   });
 
   it("the declared model is a bfi GGUF row of the local-inference catalog — one id, two catalogs held together", () => {

@@ -134,12 +134,12 @@ async function prepareFactRow(
   // the exact opposite of what the comment below it claimed. Losing a write to an
   // embedding outage is the worse failure of the two; the vector is a cache.
   const now = new Date();
-  // Every embedding column (1536 and, since 1256, the free 1024 space) is set or
-  // cleared together, so a rewrite never leaves a vector of the OLD content behind.
+  // The vector, its fingerprint and its time are set or cleared together, so a rewrite
+  // never leaves a vector of the OLD content behind under a current fingerprint.
   // A batch (pack sync) skips the per-fact provider call — that is one subrequest per fact — and stores no
   // vector; the embedding backfill sweep fills it in, exactly as for any fact written while embedding was down.
   const embeddingFields = shared.embed
-    ? await memoryEmbeddingFieldsFor(env, tenantId, memoryEmbeddingText(k, c), now).catch((err: unknown) => {
+    ? await memoryEmbeddingFieldsFor(env, memoryEmbeddingText(k, c), now).catch((err: unknown) => {
       reportCaughtError(err, { source: 'project-facts', operation: 'embed-on-write', level: 'warning', context: { tenantId, projectId } });
       return { ...NO_MEMORY_EMBEDDING };
     })
@@ -245,7 +245,7 @@ const FACT_INSERT_CHUNK = 200;
 /** Columns a batch's conflict update takes from the incoming row; the rest are kept when the row states nothing. */
 const TAKEN_FROM_INCOMING = ['content', 'source', 'expiresAt', 'importance', 'contentHash', 'fileAnchors'] as const;
 /** The vector columns: a rewrite of the SAME content keeps the vector it has (a batch embeds nothing, so excluded holds none). */
-const VECTOR_COLUMNS = ['embedding', 'embeddingModel', 'embeddedAt', 'embedding1024', 'embedding1024Model', 'embedded1024At'] as const;
+const VECTOR_COLUMNS = ['embedding1024', 'embedding1024Fingerprint', 'embedded1024At'] as const;
 const KEPT_WHEN_ABSENT = ['origin', 'originExecutionId', 'originModel', 'originPromptTokens', 'originCompletionTokens'] as const;
 
 /**

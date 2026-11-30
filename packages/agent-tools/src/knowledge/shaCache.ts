@@ -19,6 +19,13 @@ export interface ShaCacheOptions<T> {
     /** Entries kept. Default 8. */
     max?: number;
     /**
+     * Entries kept per GROUP (`groupOf(key)`), least recently used evicted first — so one group's keys (one root's scopes) never push
+     * out another's. `max` stays the ceiling across groups. Needs `groupOf`; absent ⇒ no per-group bound.
+     */
+    maxPerGroup?: number;
+    /** The group a key belongs to (a root, say). Required for `maxPerGroup` to apply. */
+    groupOf?: (key: string) => string;
+    /**
      * Whether a finished result is worth keeping: `true` keeps it (for `ttlMs`, else for
      * good), `false` drops it, a number keeps it that many milliseconds. Default: keep.
      */
@@ -83,6 +90,9 @@ export function createShaCache<T>(opts: ShaCacheOptions<T> = {}): ShaCache<T> {
             const hit = entries.get(key);
             if (hit && !runOpts?.fresh && (hit.expires === undefined || hit.expires > now())) {
                 join(key, hit, signal);
+                // Recently used: last in the map, so eviction (oldest first) takes the entries nobody asked for.
+                entries.delete(key);
+                entries.set(key, hit);
                 return hit.run;
             }
             if (hit) entries.delete(key);
@@ -90,6 +100,11 @@ export function createShaCache<T>(opts: ShaCacheOptions<T> = {}): ShaCache<T> {
             const controller = new AbortController();
             const entry: Entry<T> = { run: undefined as unknown as Promise<T>, waiting: 0, stopped: 0, controller, settled: false };
             entries.set(key, entry);
+            if (opts.maxPerGroup !== undefined && opts.groupOf) {
+                const group = opts.groupOf(key);
+                const mine = [...entries.keys()].filter((k) => opts.groupOf!(k) === group);
+                for (const k of mine.slice(0, Math.max(0, mine.length - opts.maxPerGroup))) entries.delete(k);
+            }
             while (entries.size > max) entries.delete(entries.keys().next().value as string);
             join(key, entry, signal);
             entry.run = work(controller.signal);

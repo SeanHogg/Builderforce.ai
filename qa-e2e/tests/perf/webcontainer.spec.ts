@@ -38,7 +38,7 @@ test('webcontainer: start-up and Next.js first page', async ({ browser, harness,
         await context.close();
       }
     });
-    const startSubject = subject('cold-start', { relayUrl: config.relayUrl, project: 'static index.html, preview reported ready via its console' });
+    const startSubject = subject('cold-start', { relayUrl: config.relayUrl, project: 'static index.html, preview reported ready via its console', frameReloads: start.results.reduce((sum, r) => sum + r.first.reloads + r.second.reloads, 0) });
     startSubject.metrics = {
       coldBootMs: metricOf(start, 'ms', (r) => r.first.bootMs),
       coldPreviewReadyMs: metricOf(start, 'ms', (r) => r.first.readyMs),

@@ -20,6 +20,7 @@ import {
   debouncedIdle,
   resolveWarmEmbedder,
   type BfiTextEmbedder,
+  type IdleScheduler,
   type WarmEmbedderSource,
 } from "@builderforce/agent-tools/knowledge-index";
 
@@ -30,6 +31,8 @@ export interface EditorEmbedderConfig {
   stamp(): string | undefined;
   /** Told why the model could not load. */
   report?(error: unknown): void;
+  /** The scheduler the load waits for; default the index's own debounce. Injected by tests. */
+  idle?: IdleScheduler;
 }
 
 let config: EditorEmbedderConfig | undefined;
@@ -49,7 +52,7 @@ function bonsaiSource(): WarmEmbedderSource | undefined {
   source ??= bonsaiEmbedderSource({
     engine,
     stamp: () => config?.stamp(),
-    idle: debouncedIdle(KNOWLEDGE_IDLE_MS),
+    idle: config.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS),
     ...(config.report ? { report: config.report } : {}),
   });
   return source;

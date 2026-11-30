@@ -62,8 +62,8 @@ import type { Env } from '../../env';
 import { rankMemoryArms } from './memoryRecallRanking';
 import { memoryVersionKey } from './memoryCacheVersion';
 import { memoryEmbeddingText } from './memoryEmbedding';
-import { memoryEmbeddingFieldsFor, memoryQueryVectors } from './memoryEmbeddingPolicy';
-import { annAcrossSpaces, annRecallScoped, type RecalledRow } from './memorySemanticRecall';
+import { memoryEmbeddingFieldsFor, memoryQueryVector } from './memoryEmbeddingPolicy';
+import { annRecallScoped, type RecalledRow } from './memorySemanticRecall';
 import { cutRecall } from '../llm/retrievalK';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { clamp01 } from '../../domain/shared/numbers';
@@ -159,8 +159,8 @@ export async function remember(env: Env, db: Db, ctx: MemoryWriteContext, input:
     // Best-effort: a failed embed leaves the columns null and the backfill sweep
     // retries — a memory that is stored but not yet vectorised is still recalled by
     // the lexical arm, whereas refusing the write would lose the fact entirely.
-    // Which vector space it lands in (1536 paid / 1024 free) is the E3 policy's call.
-    const embeddingFields = await memoryEmbeddingFieldsFor(env, ctx.tenantId, memoryEmbeddingText(key, content), now);
+    // The vector and its fingerprint come from the embedder chain's one cloud embedder.
+    const embeddingFields = await memoryEmbeddingFieldsFor(env, memoryEmbeddingText(key, content), now);
     const owner = { kind: scope.kind, id: scope.id };
 
     await mutateAgentMemoryFact({
@@ -210,11 +210,10 @@ export async function recall(
       async () => {
         // The semantic arm needs a query vector; without one (no key, or the vendor
         // failed) recall is the lexical arm alone, which is the pre-1134 behaviour.
-        // One query vector per vector space the tenant reads (E3 dual-read).
-        const stores = projectScope ? ['agent_memory', 'project_facts'] as const : ['agent_memory'] as const;
-        const queryVectors = memoryQueryVectors(env, ctx.tenantId, query, stores).catch((error: unknown) => {
+        // One query vector, from the same embedder every row is stamped with.
+        const queryVector = memoryQueryVector(env, query).catch((error: unknown) => {
           reportCaughtError(error, { source: 'memory-service', operation: 'query-embedding', level: 'warning' });
-          return [];
+          return null;
         });
         // Pull more candidates per arm than the caller asked for, so fusion has
         // something to choose between rather than re-ordering the final N.
@@ -250,13 +249,13 @@ export async function recall(
                   .limit(perArm);
               })(),
           projectScope
-            ? loadProjectFactRecallArms(db, ctx.tenantId, projectScope.id, query, perArm, queryVectors).catch((error: unknown) => {
+            ? loadProjectFactRecallArms(db, ctx.tenantId, projectScope.id, query, perArm, queryVector).catch((error: unknown) => {
                 reportCaughtError(error, { source: 'memory-service', operation: 'project-recall', level: 'warning' });
                 return { vector: [], text: [] };
               })
             : Promise.resolve({ vector: [], text: [] }),
           scopedKinds.length > 0
-            ? queryVectors.then((vectors) => annAcrossSpaces(vectors, (literal, opts) => annRecallScoped(db, ctx.tenantId, scopedKinds, literal, perArm, opts)))
+            ? queryVector.then((literal) => (literal ? annRecallScoped(db, ctx.tenantId, scopedKinds, literal, perArm) : []))
             : Promise.resolve([] as RecalledRow[]),
         ]);
 

@@ -50,7 +50,6 @@ export type CostLeverId =
   | 'd8_parallel_tool_calls'
   | 'e1_skill_ranking'
   | 'e2_specialists'
-  | 'e3_free_embeddings'
   | 'e5_verified_local_label';
 
 export interface CostLeverSpec {
@@ -96,9 +95,8 @@ export const COST_LEVERS: readonly CostLeverSpec[] = [
   { id: 'd8_parallel_tool_calls', requirement: 'D8', rollout: 100, summary: 'Batch independent tool calls in one turn' },
   { id: 'e1_skill_ranking', requirement: 'E1', rollout: 100, summary: 'Inject only the most relevant approved skills' },
   { id: 'e2_specialists', requirement: 'E2', rollout: 10, summary: 'Admitted small specialist models for narrow jobs' },
-  // Always on (operator, 2026-10-23): recall dual-reads the paid 1536 column for rows the
-  // 1024 backfill has not reached yet, so it never had to wait for the backfill.
-  { id: 'e3_free_embeddings', requirement: 'E3', rollout: 100, summary: 'Free Workers AI embeddings for memory' },
+  // E3 (free Workers AI embeddings for memory) is no longer a lever: it is the ONLY embedder
+  // (CIX-G012, the embedder chain's cloud link), so there is no off arm to roll out.
   { id: 'e5_verified_local_label', requirement: 'E5', rollout: 100, summary: 'Hybrid local label = passed the verifier' },
 ];
 
