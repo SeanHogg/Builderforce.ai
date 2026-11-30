@@ -33,6 +33,7 @@ import { LINKED_WORK_OPEN } from "../finish/index.js";
 import { guardLeversOf, type GuardLevers, type GuardPorts } from "./ports.js";
 import { ForcedLadder, ladderTurn } from "./forced/ladder.js";
 import type { ForcedTurnResult } from "./forced/types.js";
+import { BLOCKER_BRIEF, REPORT_BLOCKER_TOOL } from "./forced/blocker.js";
 import type { CacheServedStreak } from "../tools/cacheServedStreak.js";
 
 export { guardLeversOf, type GuardLevers, type GuardPorts };
@@ -56,6 +57,7 @@ export class RunGuards {
   private readonly levers: GuardLevers;
   /** A3's `finish`: the next turn offers no tools — the run's final report. */
   private finishDue: boolean;
+  private blockerTurn: LoopGuardState["blockerTurn"];
   /** This turn's post-edit verdicts — the D1 code unit's verifier. */
   private turnEdits: VerifyResult[] = [];
   /** D7: the sandbox checks' failures from the last turn, for the next turn's tail. */
@@ -92,6 +94,7 @@ export class RunGuards {
     this.forced = bind?.turns ? new ForcedLadder({ ...resume?.forced }, (note) => this.progress?.setSteer(note), bind, bind.turns) : null;
     this.postEdit = !!levers.d7_deterministic_handlers;
     this.finishDue = resume?.finishDue === true;
+    this.blockerTurn = resume?.blockerTurn;
     this.resumedFinishing = resume?.forced?.finishing === true;
     this.checksNote = resume?.checksNote ?? "";
     this.escalations = resume?.escalations ?? 0;
@@ -105,8 +108,19 @@ export class RunGuards {
   }
 
   /** The forced-turn ladder's decision for this step, or nothing when none is bound. */
-  forcedTurn(ctx: PolicyContext, env: Parameters<NonNullable<GuardsHook["forcedTurn"]>>[1], ports: GuardPorts): Promise<ForcedTurnResult> | undefined {
-    return this.forced ? ladderTurn(this.forced, ctx, env, ports.onEvent) : undefined;
+  async forcedTurn(ctx: PolicyContext, env: Parameters<NonNullable<GuardsHook["forcedTurn"]>>[1], ports: GuardPorts): Promise<ForcedTurnResult | undefined> {
+    if (this.forced) return ladderTurn(this.forced, ctx, env, ports.onEvent);
+    if (!this.finishDue || this.blockerTurn !== "due" || !ports.unverifiedChangeTools) return undefined;
+    this.blockerTurn = "spent";
+    const selected = await env.select();
+    const edits = selected.filter((tool) => ports.unverifiedChangeTools?.includes(tool.function.name));
+    if (ctx.state.writtenPaths.length > 0 || !edits.length) return { selected };
+    this.finishDue = false;
+    this.progress?.setSteer(undefined);
+    return {
+      selected,
+      menu: { tools: [...edits, REPORT_BLOCKER_TOOL], toolChoice: "required", tail: [`Make the smallest useful requested edit now. ${BLOCKER_BRIEF}`] },
+    };
   }
 
   /** A finish turn was decided: sticky for the rest of the run. */
@@ -132,6 +146,7 @@ export class RunGuards {
       // The cascade's seed facts serve A3's escalation too; with both levers off nothing persists.
       ...(this.cascade.on || this.progress ? { cascade: this.cascade.snapshot() } : {}),
       ...(this.finishDue ? { finishDue: true as const } : {}),
+      ...(this.blockerTurn ? { blockerTurn: this.blockerTurn } : {}),
       ...(this.forced && Object.keys(this.forced.state).length > 0 ? { forced: { ...this.forced.state } } : {}),
       ...(this.checksNote ? { checksNote: this.checksNote } : {}),
       ...(this.escalations ? { escalations: this.escalations } : {}),
@@ -265,6 +280,7 @@ export class RunGuards {
       // (its steer) — the verified wrap-up or the ladder's last rung — so the model reports
       // and the run ends. Never an escalation, never a question for the human.
       this.finishDue = true;
+      if (!action.verified && ports.unverifiedChangeTools && !this.blockerTurn) this.blockerTurn = "due";
     }
     // The same mapping as the advisory; this host records the outcome it took and the model.
     const s = progressTraceStep(action, {

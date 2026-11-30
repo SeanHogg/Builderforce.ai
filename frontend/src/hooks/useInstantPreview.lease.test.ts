@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 
 const files = new Map<string, string>();
 vi.mock('@seanhogg/builderforce-webcontainers', () => ({
+  previewOriginTemplate: (template: string) => () => template,
   startPreviewRuntime: async () => ({
     url: 'https://preview.builderforce.ai/__bfwc/abc/',
     fs: {
@@ -24,7 +25,9 @@ const { bootSharedPreviewRuntime } = await import('@/lib/browserRuntime/previewR
 describe('useInstantPreview and the runtime lease', () => {
   it('stops writing once a browser run takes the runtime', async () => {
     const { result } = renderHook(() => useInstantPreview());
-    await act(async () => { await result.current.start({ 'index.html': '<p/>' }); });
+    await act(async () => {
+      expect(await result.current.start({ 'index.html': '<p/>' })).toMatchObject({ kind: 'ready' });
+    });
     expect(result.current.write('index.html', '<p>1</p>')).toBe(true);
     await act(async () => { await bootSharedPreviewRuntime({ id: 'run-target' }); });
     expect(result.current.write('index.html', '<p>2</p>')).toBe(false);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getTableName } from 'drizzle-orm';
-import { creationSessionConnections, creationSessionObjects, creationSessions } from '../../../infrastructure/database/schema';
+import { creationSessionConnections, creationSessionObjects, creationSessionTimeline, creationSessions } from '../../../infrastructure/database/schema';
 import { syncRecords } from '../../../infrastructure/database/schema/sync';
 import { backfillCanvasSyncPage } from './backfillCanvasSyncRecords';
 import { canvasProjectionScope } from './canvasSyncProjection';
@@ -45,6 +45,7 @@ describe('backfillCanvasSyncPage', () => {
     expect(reads.filter((t) => t === 'creation_sessions')).toHaveLength(1);
     expect(reads.filter((t) => t === getTableName(creationSessionObjects))).toHaveLength(1);
     expect(reads.filter((t) => t === getTableName(creationSessionConnections))).toHaveLength(1);
+    expect(reads.filter((t) => t === getTableName(creationSessionTimeline))).toHaveLength(1);
     expect(reads.filter((t) => t === 'sync_records')).toHaveLength(1);
     expect(inserts).toEqual(['sync_records', 'sync_changes']);
     expect(page).toMatchObject({ boards: 2, written: 4, dryRun: false, nextAfterId: boardIds[1] });

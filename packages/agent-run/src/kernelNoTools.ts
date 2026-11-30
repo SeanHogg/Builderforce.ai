@@ -16,6 +16,7 @@ import { emit } from "./runContext.js";
 import { LINKED_WORK_OPEN } from "./policy/finish/index.js";
 import { missingSpecEvidence, specUnverifiedReason } from "./policy/verify/specValidation.js";
 import type { KernelRun } from "./kernelHooks.js";
+import { INVALID_BLOCKER_TURN, REPORT_BLOCKER_TOOL } from "./policy/guards/forced/blocker.js";
 
 type StepAt = { step: number; stepInCall: number };
 
@@ -87,6 +88,9 @@ export function noToolCallsHook(run: KernelRun, deps: NoToolCallsDeps): NonNulla
     if (children) {
       await requeue(pctx, ctx.step, turn.content, children);
       return { action: "continue" };
+    }
+    if (run.selection?.tools?.includes(REPORT_BLOCKER_TOOL)) {
+      return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
     }
     // A turn the person interrupted is not judged: what they steered in is taken first (below), so a steer is never lost to a stall
     // that ends the run, and never spends a re-prompt.

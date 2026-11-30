@@ -27,6 +27,7 @@ import { createMediaUploadQueue, type MediaUploadQueue } from '@/domains/canvas/
 import { reportLocalFirstFailure } from './reportLocalFirstFailure';
 import { studioDestination } from '@/lib/pendingWork';
 import { openWebLocalFirstStore, type WebLocalFirstStorageStatus } from './store';
+import type { SyncTransport } from '@builderforce/local-first';
 import { createWebSyncDriver, type WebSyncDriver } from './webSyncDriver';
 
 export interface StudioRuntime {
@@ -36,6 +37,11 @@ export interface StudioRuntime {
   ctx: BoardWriteContext;
   blobs: BlobStore;
   driver: WebSyncDriver;
+  /**
+   * The sync transport (the driver's): what board-scoped pulls read through. The driver's own
+   * full-destination pull stays OFF; boards are pulled by id (`pullBoardSource`).
+   */
+  transport: SyncTransport;
   queue: MediaUploadQueue;
 }
 
@@ -78,7 +84,7 @@ async function boot(): Promise<StudioRuntime | undefined> {
   driver.start();
   drain();
   void queue.evictUploaded().catch((error: unknown) => reportLocalFirstFailure('studioRuntime.blobEviction', error));
-  return { store, deviceId: handle.deviceId, ctx, blobs, driver, queue };
+  return { store, deviceId: handle.deviceId, ctx, blobs, driver, transport: driver.transport, queue };
 }
 
 /** The page's Studio runtime, booted once; `undefined` where the browser cannot hold it durably. */

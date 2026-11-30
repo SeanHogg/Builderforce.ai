@@ -1,6 +1,7 @@
 /**
  * TEST KIT for the board library: a real IndexedDB-backed store over `fake-indexeddb`, a boards
- * factory, and a fake of the server's `/api/sync/v1/push` (and of the REST read the reconcile uses).
+ * factory, and a fake of the server's `/api/sync/v1/push` and of its board-scoped pull (`transport`,
+ * what `pullBoardSource` reads: the records of the named, readable boards, paged by cursor).
  *
  * The fake mirrors the rules the library relies on, nothing more: receipts keyed by the wire event id
  * (a replay is a `duplicate`), a child held `dependency_pending` until its board and dependencies are
@@ -10,7 +11,7 @@
  */
 
 import { createIndexedDbLocalFirstStore, type IndexedDbLocalFirstStore } from '@builderforce/local-first/indexed-db';
-import type { EntityDestination, HttpSyncFetch, JournalEvent } from '@builderforce/local-first';
+import type { EntityDestination, HttpSyncFetch, JournalEvent, LocalRecord, SyncPullInput, SyncTransport } from '@builderforce/local-first';
 import type { CanvasBoard } from '../../domain/canvasBoard';
 import type { CanvasObject } from '../../domain/canvasObject';
 import { createBlobStore, type BlobStore } from './blobStore';
@@ -77,8 +78,14 @@ export interface FakeBoardServer {
   maxInFlight: number;
   entity(type: string, id: string): Entity | undefined;
   revision(boardId: string): number;
-  /** The REST view of a board (what the reconcile source reads). */
+  /** The server's view of a board as one snapshot (what a fake reconcile source can hand over directly). */
   snapshot(boardId: string): ServerBoardSnapshot;
+  /** The board-scoped pull (`pull` only; pushes go through `fetch`). The board payload carries `canvasRevision`. */
+  transport: SyncTransport;
+  /** Every pull request the transport answered. */
+  pulls: SyncPullInput[];
+  /** The person loses access to the board: a pull no longer carries it. */
+  revoke(boardId: string): void;
   /** A collaborator edits an object on the server (a room/poll delivery, a Brain write). */
   collaboratorEdit(boardId: string, objectId: string, patch: Partial<ObjectPayload['content']>): void;
   collaboratorDeleteObject(boardId: string, objectId: string): void;
@@ -117,8 +124,40 @@ export function createFakeBoardServer(): FakeBoardServer {
     return { status: 'accepted', serverVersion: existing.version };
   }
 
+  const revoked = new Set<string>();
+  const recordOf = (row: Entity): LocalRecord => ({
+    id: row.id,
+    entityType: row.entityType as LocalRecord['entityType'],
+    schemaVersion: 1,
+    version: row.version,
+    destination: ACCOUNT,
+    occurredAt: AT,
+    updatedAt: AT,
+    payload: row.entityType === CANVAS_BOARD ? { ...(row.payload as BoardPayload), canvasRevision: revisions.get(row.id) ?? 0 } : row.payload,
+    ...(row.deleted ? { deletedAt: AT } : {}),
+  });
+  const boardOfEntity = (row: Entity): string | undefined => (row.entityType === CANVAS_BOARD ? row.id : (row.payload as { boardId?: string }).boardId);
+
   const server: FakeBoardServer = {
-    pushes: [], attempts: 0, failWith: [], offline: false, inFlight: 0, maxInFlight: 0,
+    pushes: [], attempts: 0, failWith: [], offline: false, inFlight: 0, maxInFlight: 0, pulls: [],
+    transport: {
+      push: () => Promise.reject(new Error('fake_board_server_pushes_through_fetch')),
+      async pull(input) {
+        server.pulls.push(input);
+        if (server.offline) throw new TypeError('Failed to fetch');
+        const wanted = new Set(input.boardIds ?? []);
+        const rows = [...entities.values()]
+          .filter((row) => { const boardId = boardOfEntity(row); return boardId !== undefined && wanted.has(boardId) && !revoked.has(boardId); })
+          .sort((a, b) => (a.entityType + a.id < b.entityType + b.id ? -1 : 1));
+        // The cursor is the offset into the board's records.
+        const offset = Number(input.cursor ?? 0);
+        const size = input.limit;
+        const page = rows.slice(offset, offset + size);
+        const more = offset + size < rows.length;
+        return { records: page.map(recordOf), ...(more ? { cursor: String(offset + size) } : {}) };
+      },
+    },
+    revoke: (boardId) => { revoked.add(boardId); },
     fetch: async (_url, init) => {
       server.attempts += 1;
       if (server.offline) throw new TypeError('Failed to fetch');

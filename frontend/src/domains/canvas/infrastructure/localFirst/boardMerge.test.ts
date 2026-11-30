@@ -12,6 +12,7 @@ import { captureBoardConflicts, listBoardConflicts, resolveBoardConflict } from 
 import { commitBoardDiff, createBoard } from './boardCommit';
 import { openBoard } from './boardOpen';
 import { readBoard } from './boardReplica';
+import { createPullBoardSource } from './pullBoardSource';
 import type { ObjectPayload } from './boardRecords';
 import {
   ACCOUNT, boardOf, createFakeBoardServer, openTestStore, sticky, testContext, uuid, type FakeBoardServer,
@@ -51,7 +52,7 @@ async function twoDevices() {
   const syncA = syncOf(dbA, server, 'device-a');
   const syncB = syncOf(dbB, server, 'device-b');
   await syncA.syncNow();
-  const source = { read: async (id: string) => server.snapshot(id) };
+  const source = createPullBoardSource({ transport: server.transport, destination: ACCOUNT });
   const opened = await openBoard({ store: dbB, destination: ACCOUNT, source, report: () => undefined }, boardId);
   expect((await opened.reconciled).kind).toBe('seeded');
   return { server, dbA, dbB, a, b, boardId, x, y, syncA, syncB, source };

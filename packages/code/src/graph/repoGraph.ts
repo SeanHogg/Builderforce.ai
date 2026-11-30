@@ -102,7 +102,7 @@ export class RepoGraphBuilder {
    * The `file_idents ⋈ symbols` join (one row per distinct definer of a mentioned name,
    * same-file rows kept), one using file at a time — never materialized as a whole.
    */
-  private *refGroups(): Generator<readonly [string, ReadonlyMap<string, readonly string[]>]> {
+  private *refGroups(fileOrder: readonly number[]): Generator<readonly [string, ReadonlyMap<string, readonly string[]>]> {
     // Each name's distinct definers in first-seen order (a Set keeps insertion order), as the arrays the join hands on.
     const seen = new Map<string, Set<string>>();
     for (const s of this.symbols) {
@@ -111,7 +111,7 @@ export class RepoGraphBuilder {
       else paths.add(s.path);
     }
     const definers = new Map<string, string[]>([...seen].map(([name, paths]) => [name, [...paths]]));
-    for (let f = 0; f < this.paths.length; f += 1) {
+    for (const f of fileOrder) {
       const byIdent = new Map<string, readonly string[]>();
       for (const id of this.mentions[f]!) {
         const ident = this.identNames[id]!;
@@ -123,12 +123,20 @@ export class RepoGraphBuilder {
   }
 
   build(): SerializedRepoGraph {
-    const graph = FileGraph.buildGrouped(this.paths, this.refGroups(), this.imports);
+    // Canonical path order keeps snapshots and rankings stable across host directory listings and archives.
+    const fileOrder = this.paths.map((_, i) => i).sort((a, b) => {
+      const left = this.paths[a]!;
+      const right = this.paths[b]!;
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+    const graph = FileGraph.buildGrouped(fileOrder.map((i) => this.paths[i]!), this.refGroups(fileOrder), this.imports);
     const index = new Map(graph.paths().map((p, i) => [p, i] as const));
+    const symbols: SerializedSymbol[] = this.symbols.map((s) => [index.get(s.path) ?? 0, s.name, s.line, s.signature, s.nested ? 1 : 0]);
+    symbols.sort((a, b) => a[0] - b[0]);
     return {
       version: REPO_GRAPH_VERSION,
       graph: graph.toJSON(),
-      symbols: this.symbols.map((s) => [index.get(s.path) ?? 0, s.name, s.line, s.signature, s.nested ? 1 : 0]),
+      symbols,
       stats: { files: this.paths.length, bytes: this.bytes, truncated: this.truncated },
     };
   }

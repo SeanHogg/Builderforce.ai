@@ -7,9 +7,7 @@
  *
  * `uploadLegalDocumentFile` is the one function here that is NOT called from a
  * `BrainAction`: a browser `File` cannot cross the JSON tool-call boundary, so it is
- * called directly from `CanvasLegalDocumentUpload.tsx`, a real UI control, exactly as
- * `uploadAttachmentSource` in `canvasAttachmentUploadApi.ts` already is for the
- * canvas's other multipart upload.
+ * called directly from `CanvasLegalDocumentUpload.tsx`, a real UI control.
  */
 
 import { apiRequest, getApiBaseUrl } from '@/lib/apiClient';

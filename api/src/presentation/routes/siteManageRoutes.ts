@@ -113,7 +113,7 @@ export function createSiteManageRoutes(db: Db): Hono<HonoEnv> {
     const projectId = positiveId(c.req.param('projectId'));
     if (!projectId) return c.json({ error: 'Invalid project id.' }, 400);
     const result = await verifyCustomDomain(c.env, db, c.get('tenantId') as number, projectId);
-    if (!result.ok) return c.json({ error: result.error }, result.status);
+    if (!result.ok) return c.json({ error: result.error, code: result.code }, result.status);
     return c.json(result.state);
   });
 

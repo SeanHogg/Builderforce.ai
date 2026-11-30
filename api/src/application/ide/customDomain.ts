@@ -227,7 +227,7 @@ export interface DomainOpDeps extends DnsLookupDeps {
 
 export type DomainOpResult =
   | { ok: true; state: CustomDomainState }
-  | { ok: false; status: 400 | 404 | 409; error: string };
+  | { ok: false; status: 400 | 404 | 409; error: string; code?: 'domain_claim_changed' };
 
 /** Shape the stored row into the state the API returns. */
 function toState(row: {
@@ -398,6 +398,17 @@ export async function verifyCustomDomain(
   }
 
   const hostname = row.customDomain;
+  const claim = and(
+    eq(projectSites.projectId, projectId),
+    eq(projectSites.customDomain, hostname),
+    eq(projectSites.customDomainToken, row.customDomainToken),
+  );
+  const changedClaim = {
+    ok: false,
+    status: 409,
+    code: 'domain_claim_changed',
+    error: 'The domain claim changed during verification. Reload its status and try again.',
+  } as const;
   const proof = await verifyChallengeToken('site', hostname, row.customDomainToken, deps);
   if (!proof.verified) {
     const detail = proof.found.length
@@ -407,9 +418,9 @@ export async function verifyCustomDomain(
     const [updated] = await apps
       .update(projectSites)
       .set({ customDomainStatus: 'pending_dns', customDomainError: detail, updatedAt: sql`NOW()` })
-      .where(and(eq(projectSites.projectId, projectId), eq(projectSites.tenantId, tenantId)))
+      .where(and(eq(projectSites.tenantId, tenantId), claim))
       .returning(SITE_DOMAIN_COLUMNS);
-    return { ok: true, state: toState(updated!) };
+    return updated ? { ok: true, state: toState(updated) } : changedClaim;
   }
 
   // Ownership proven. Ask for the certificate — the only step that needs the
@@ -447,12 +458,13 @@ export async function verifyCustomDomain(
       customDomainError: error,
       updatedAt: sql`NOW()`,
     })
-    .where(and(eq(projectSites.projectId, projectId), eq(projectSites.tenantId, tenantId)))
+    .where(and(eq(projectSites.tenantId, tenantId), claim))
     .returning(SITE_DOMAIN_COLUMNS);
 
+  if (!updated) return changedClaim;
   // The routing lookup is cached; a domain that just went active must serve now.
   await invalidateCustomDomain(env, hostname);
-  return { ok: true, state: toState(updated!) };
+  return { ok: true, state: toState(updated) };
 }
 
 /** Disconnect the domain: clears routing, drops the cache entry, and best-effort

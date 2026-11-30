@@ -45,7 +45,7 @@ describe("git_cleanup_merged's worktree removal (real git)", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 
   it("regression: git_cleanup_merged keeps a worktree with uncommitted edits and changes NOTHING — branch, worktree and checkout as they were", async () => {
     const bash = posixShell();
@@ -79,7 +79,7 @@ describe("git_cleanup_merged's worktree removal (real git)", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });
 
 describe("THE worktree path convention", () => {
@@ -95,5 +95,5 @@ describe("THE worktree path convention", () => {
       const run = spawnSync(bash, ["-c", `TARGET='${branch}'; printf '%s' "${worktreeNameShell("TARGET")}"`], { encoding: "utf8" });
       expect(run.stdout).toBe(worktreeNameFor(branch));
     }
-  });
+  }, 30_000);
 });

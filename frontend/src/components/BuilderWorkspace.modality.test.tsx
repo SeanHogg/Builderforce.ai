@@ -70,11 +70,15 @@ vi.mock('@/lib/api', () => ({
 // `QUALITY_INGEST_ENDPOINT` from it at MODULE level. A mock missing an export
 // the graph reads at import time fails the whole suite before a single test
 // runs, which is why this reads as "0 test" rather than as an assertion.
-vi.mock('@/lib/auth', () => ({
+vi.mock('@/lib/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth')>()),
   getStoredTenantToken: () => 'tok',
   AUTH_API_URL: 'http://test',
 }));
-vi.mock('@/lib/apiClient', () => ({ getApiBaseUrl: () => 'http://test' }));
+vi.mock('@/lib/apiClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/apiClient')>()),
+  getApiBaseUrl: () => 'http://test',
+}));
 vi.mock('@/components/ConfirmProvider', () => ({ useConfirm: () => vi.fn(async () => true) }));
 
 // --- The remaining side panels / chrome: render nothing --------------------

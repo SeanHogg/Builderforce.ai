@@ -7,16 +7,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_ERROR_EVENT } from './errors/apiErrorEvent';
 import { resetTransportFailureWindow } from './errors/transportFailure';
+import { writeStoredInferenceMode } from './localFirst/webInferenceMode';
 
-vi.mock('./auth', () => ({
-  AUTH_API_URL: 'https://api.builderforce.test',
+vi.mock('./auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./auth')>()),
   checkUnauthorizedAndRedirect: vi.fn(),
   getStoredTenantToken: vi.fn(() => null),
   getStoredWebToken: vi.fn(() => null),
 }));
 
-vi.mock('@/i18n/config', () => ({
-  LOCALE_HEADER: 'X-BuilderForce-Locale',
+vi.mock('@/i18n/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/i18n/config')>()),
   readLocaleCookie: vi.fn(() => 'en'),
 }));
 
@@ -71,10 +72,13 @@ describe('beginVisit', () => {
 });
 
 describe('visitor event flush', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     resetTransportFailureWindow();
     localStorage.setItem('bf_visitor_id', 'visitor-test');
+    writeStoredInferenceMode('hybrid');
     vi.stubGlobal('navigator', { onLine: true });
+    // The real transport lazily imports the platform gate before it calls fetch.
+    await import('./localFirst/platformPolicy');
   });
   afterEach(() => {
     vi.restoreAllMocks();

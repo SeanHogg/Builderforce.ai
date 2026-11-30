@@ -199,6 +199,12 @@ describe('createHttpSyncTransport', () => {
     expect(result).not.toHaveProperty('changes');
   });
 
+  it('sends the requested board ids in the pull body', async () => {
+    const { calls, fetch } = install(() => jsonResponse({ records: [] }));
+    await transport(fetch).pull({ destination, limit: 50, boardIds: ['b-1', 'b-2'] });
+    expect(JSON.parse(calls[0]?.init.body ?? '')).toEqual({ destination, limit: 50, boardIds: ['b-1', 'b-2'] });
+  });
+
   it('does not invent local records from a changes page', async () => {
     const { fetch } = install(() => jsonResponse({
       changes: [{ clientEntityId: 'ticket-1', body: { title: 'nope' } }],

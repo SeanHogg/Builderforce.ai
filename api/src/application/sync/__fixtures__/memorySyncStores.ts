@@ -18,7 +18,7 @@
  */
 
 import { compareWatermark } from '../../../domain/sync/deltaWatermark';
-import type { LocalRecord } from '../../../domain/sync/syncProtocol';
+import { CANVAS_ENTITY_TYPES, type LocalRecord } from '../../../domain/sync/syncProtocol';
 import type {
   StoredSyncEvent,
   SyncEntityMappingRow,
@@ -94,6 +94,27 @@ export interface MemorySyncStoresOptions {
   referencesInTx?: Partial<SyncReferenceReader>;
   /** Clock stamped on change rows (`recorded_at`). */
   now?: () => Date;
+  /** The boards each user may READ (board membership), by user id. Absent: nobody may read any board. */
+  readableBoards?: Readonly<Record<string, readonly string[]>>;
+  /** What the board-scoped pull's on-demand projection does (it runs before the read). Default: nothing. */
+  projectCanvasBoards?: (tenantId: number, boardIds: readonly string[]) => Promise<void>;
+}
+
+/** One keyset page in (entityType, clientEntityId) order, after `after`. */
+function keysetPage(
+  rows: readonly RecordRow[],
+  after: { entityType: string; clientEntityId: string } | null,
+  limit: number,
+): SyncRecordRow[] {
+  return rows
+    .filter((r) => !after
+      || r.entityType > after.entityType
+      || (r.entityType === after.entityType && r.clientEntityId > after.clientEntityId))
+    .sort((a, b) => (a.entityType === b.entityType
+      ? (a.clientEntityId < b.clientEntityId ? -1 : 1)
+      : (a.entityType < b.entityType ? -1 : 1)))
+    .slice(0, limit)
+    .map(({ tenantId: _tenant, ...row }) => structuredClone(row));
 }
 
 function uniqueViolation(): Error {
@@ -301,17 +322,24 @@ export function createMemorySyncStores(options: MemorySyncStoresOptions): Memory
       return { rows, xmin: horizon };
     },
     async snapshotAfter(tenantId, destinationKey, after, limit) {
-      return state.records
-        .filter((r) => r.tenantId === tenantId && r.destinationKey === destinationKey)
-        .filter((r) => !after
-          || r.entityType > after.entityType
-          || (r.entityType === after.entityType && r.clientEntityId > after.clientEntityId))
-        .sort((a, b) => (a.entityType === b.entityType
-          ? (a.clientEntityId < b.clientEntityId ? -1 : 1)
-          : (a.entityType < b.entityType ? -1 : 1)))
-        .slice(0, limit)
-        .map(({ tenantId: _tenant, ...row }) => structuredClone(row));
+      return keysetPage(state.records.filter((r) => r.tenantId === tenantId && r.destinationKey === destinationKey), after, limit);
     },
+    async readableBoardIds(_tenantId, userId, boardIds) {
+      const readable = new Set(options.readableBoards?.[userId] ?? []);
+      return boardIds.filter((id) => readable.has(id));
+    },
+    async canvasBoardRecordsAfter(tenantId, destinationKey, boardIds, after, limit, readerUserId) {
+      const wanted = new Set(boardIds);
+      const readable = new Set(options.readableBoards?.[readerUserId] ?? []);
+      const boardOf = (r: RecordRow): unknown => (r.entityType === 'canvas-board' ? r.clientEntityId : (r.payload as { boardId?: unknown } | null)?.boardId);
+      return keysetPage(state.records.filter((r) => r.tenantId === tenantId
+        && r.destinationKey === destinationKey
+        && (CANVAS_ENTITY_TYPES as readonly string[]).includes(r.entityType)
+        && typeof boardOf(r) === 'string'
+        && wanted.has(boardOf(r) as string)
+        && readable.has(boardOf(r) as string)), after, limit);
+    },
+    projectCanvasBoards: (tenantId, boardIds) => options.projectCanvasBoards?.(tenantId, boardIds) ?? Promise.resolve(),
     state: () => state,
     advanceGlobalSeq(by) {
       state.seq += by;

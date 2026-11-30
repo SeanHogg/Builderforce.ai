@@ -5,6 +5,7 @@ import type { BrainRunContext } from '../runStore/brainRunContext';
 import { makeCell } from '../runStore/runCell';
 import { settleBrainRun } from './brainSettle';
 import type { LastTurn } from './brainTurn';
+import { brainEventSink } from './eventSink';
 
 // VS Code chat #128305: the ship gate sent a complete final report back, the re-prompt (no tools on offer) ended in an xAI
 // doom-loop StreamInterruptedError, and the run settled as an ERROR although its answer already existed.
@@ -44,4 +45,17 @@ describe('regression: chat #128305 — a failed re-prompt never destroys the ans
     await expect(settleBrainRun(run, failed, { step: 22, error, sentBackAnswer: { step: 21 } })).rejects.toBe(error);
     expect(run.c.trace.some((s) => s.label === KEPT)).toBe(false);
   });
+});
+
+it('records a typed blocker on the Brain timeline and settles it as an incomplete run', async () => {
+  const run = runCtx();
+  const blocker = { reason: 'access_denied', evidence: 'Workspace rejected the edit.', nextAction: 'Grant write access.' } as const;
+  const reason = `${blocker.evidence}\n${blocker.nextAction}`;
+  await brainEventSink(run.c).emit({ kind: 'run.blocked', step: 22, report: blocker });
+  await expect(settleBrainRun(run, { kind: 'failed', reason, blocker, state: {} as RunState }, {
+    step: 22, error: doomLoop(), sentBackAnswer: { step: 21 },
+  })).rejects.toThrow(reason);
+  expect(run.c.trace.find((step) => step.label === 'run.blocked')).toMatchObject({ args: { step: 22, ...blocker } });
+  expect(run.c.trace.some((step) => step.label === KEPT)).toBe(false);
+  expect(run.c.transcript).toEqual([]);
 });

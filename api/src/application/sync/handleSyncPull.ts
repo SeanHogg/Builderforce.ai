@@ -15,7 +15,16 @@
  *
  * A cursor this codec did not mint, or a delta whose following rows may have
  * been swept (`deltaCursorExpired`), is `{ records: [], resnapshotRequired:
- * true }` — never a partial page. Pull never writes.
+ * true }` — never a partial page.
+ *
+ * A BOARD-SCOPED pull (`boardIds`, at most 50) serves the snapshot-mode Canvas
+ * records of those boards only. The ids are first narrowed to the boards the
+ * AUTHENTICATED user may read in the AUTHENTICATED tenant (never a tenant or user
+ * the body names); on the first page those boards are projected on demand
+ * (`projectCanvasBoards`, the Canvas reconciler — so a board no route hook has
+ * projected yet is still served); then the records are keyset-paged with the
+ * usual limit. A full page carries a snapshot cursor, the last page none. That
+ * projection is the only write a pull makes, and it is idempotent.
  */
 
 import {
@@ -28,7 +37,7 @@ import {
 import { WATERMARK_ORIGIN, nextDeltaCursor, type SyncWatermark } from '../../domain/sync/deltaWatermark';
 import { SYNC_CHANGE_RETENTION_DAYS } from '../../domain/sync/syncRetention';
 import type { SyncPullResult } from '../../domain/sync/syncProtocol';
-import { readPullRequest } from './syncEnvelope';
+import { readPullRequest, type PullRequest } from './syncEnvelope';
 import { resolveSyncDestination, type BoundSyncDestination } from './syncDestination';
 import { copyRecord, rowToRecord } from './syncPersist';
 import type { SyncAuthContext, SyncStores } from './syncPorts';
@@ -113,6 +122,44 @@ async function deltaPage(
   });
 }
 
+/**
+ * One page of a board-scoped pull. Board mode never hands over to a delta: its last page has no cursor.
+ */
+async function boardPage(
+  deps: SyncPullDeps,
+  bound: BoundSyncDestination,
+  request: PullRequest & { boardIds: string[] },
+): Promise<SyncPullResponse> {
+  let after: { entityType: string; clientEntityId: string } | null = null;
+  if (request.cursorMalformed) return resnapshot();
+  if (request.cursor !== null) {
+    const decoded = decodeSyncCursor(request.cursor);
+    if (!decoded || decoded.kind !== 'snapshot') return resnapshot();
+    after = { entityType: decoded.afterEntityType, clientEntityId: decoded.afterClientEntityId };
+  }
+  const { tenantId, userId } = deps.auth;
+  const readable = await deps.stores.readableBoardIds(tenantId, userId, request.boardIds);
+  if (readable.length === 0) return page({ records: [] });
+  // Project before the first read: covers writers outside the board routes and boards never backfilled.
+  if (after === null) await deps.stores.projectCanvasBoards(tenantId, readable);
+  const rows = await deps.stores.canvasBoardRecordsAfter(tenantId, bound.key, readable, after, request.limit, userId);
+  const records = rows.map((row) => rowToRecord(row, bound.destination));
+  const last = rows[rows.length - 1];
+  if (rows.length < request.limit || !last) return page({ records });
+  return page({
+    records,
+    cursor: encodeSyncCursor({
+      v: 2,
+      kind: 'snapshot',
+      afterEntityType: last.entityType,
+      afterClientEntityId: last.clientEntityId,
+      // Board mode never hands over to a delta, so no database xmin is read for it.
+      tipTxid: '0',
+      issuedAt: deps.now.getTime(),
+    }),
+  });
+}
+
 /** Serve one pull page. See the module comment for the cursor rules. */
 export async function handleSyncPull(body: unknown, deps: SyncPullDeps): Promise<SyncPullResponse> {
   const read = readPullRequest(body);
@@ -122,6 +169,7 @@ export async function handleSyncPull(body: unknown, deps: SyncPullDeps): Promise
   const bound = await resolveSyncDestination(request.destination, deps.auth, deps.stores, { purpose: 'pull' });
   if (!bound.ok) return { ok: false, status: bound.status, code: bound.code };
 
+  if (request.boardIds !== null) return boardPage(deps, bound, { ...request, boardIds: request.boardIds });
   if (request.cursorMalformed) return resnapshot();
   if (request.cursor === null) {
     const tipTxid = await deps.stores.databaseXmin();

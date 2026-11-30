@@ -18,15 +18,16 @@ A shared Worker is the gateway and control plane (domain mapping, authentication
 id: HOST-01
 program: application-hosting
 priority: P0
-status: planned
+status: in-progress
 arc: run
 source: PRD-31
 dependencies: []
 objective: Shared application gateway.
+design: Resolve a normalized host to a published tenant application revision at the gateway. Pass tenant and revision identity to a separate execution adapter.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Verify two tenants resolve to distinct revisions and unknown or unpublished hosts return 404. Verify the gateway strips inbound identity headers before forwarding.
 evidence:
-  - CI acceptance results
+  - The published-site Worker routes static requests through tenant-owned site records and hands dynamic work to the API binding. The site hosting, site server, custom-domain and route suites passed 54 tests. Persistent application revision routing and the ingress identity contract still need verification.
 blocker: null
 ```
 
@@ -36,18 +37,19 @@ blocker: null
 id: HOST-02
 program: application-hosting
 priority: P0
-status: planned
+status: blocked
 arc: run
 source: PRD-31
 dependencies:
   - WC-06
   - SEC-03
 objective: Enable live preview.
+design: Reuse the signed preview session and wildcard ingress from WC-06. Bind the route to environment and tenant and keep it separate from public application routing.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Load the reference frontend and backend from a browser preview session. Expired tokens and a second tenant cannot reach HTTP or WebSocket routes.
 evidence:
-  - CI acceptance results
-blocker: null
+  - Live preview client and ingress are implemented behind a deployment flag. The full-stack reference preview has yet to pass on the deployed host.
+blocker: Operator must enable PREVIEW_INGRESS_ENABLED in the staged Worker. WC-06 and SEC-03 must then pass the signed HTTP and WebSocket preview tests.
 ```
 
 ### HOST-03 — Application registry
@@ -62,8 +64,9 @@ source: PRD-31
 dependencies:
   - HOST-01
 objective: Application registry.
+design: Persist tenant-owned application records and immutable generation references. Use a stable application identifier and a unique normalized route.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Create, list, revise and archive an application. Parallel registration of one route yields one owner, and a foreign tenant cannot read or change it.
 evidence:
   - CI acceptance results
 blocker: null
@@ -75,15 +78,17 @@ blocker: null
 id: HOST-04
 program: application-hosting
 priority: P1
-status: planned
+status: in-progress
 arc: run
 source: PRD-31
 dependencies: []
 objective: Custom domain mapping.
+design: Use the site TXT challenge and match the hostname and challenge token at the point of applying a verification result. Resolve hostnames only through the verified gateway route.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Claim and verify a domain, then resolve it only to the claiming tenant application. Verify failed TXT checks, duplicate claims, transfers and removals.
+  - Verify a result from an outdated claim leaves the current claim unchanged and reports a conflict. Cover both successful and unsuccessful TXT results.
 evidence:
-  - CI acceptance results
+  - The site hosting, site server, domain and route suites passed 54 tests, including both stale-claim conflict cases. Gateway fixtures verify hostname normalization, missing owners and disabled sites. Live cross-tenant domain transfer and removal are pending.
 blocker: null
 ```
 
@@ -93,16 +98,17 @@ blocker: null
 id: HOST-05
 program: application-hosting
 priority: P1
-status: planned
+status: blocked
 arc: run
 source: PRD-31
 dependencies: []
 objective: TLS certificate automation.
+design: Track certificate lifecycle in a provider adapter after domain ownership is verified. Reconcile pending, active, renewal and revoked states.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Serve HTTPS for a test domain after issuance. Verify invalid and revoked domains cannot serve, and renew the test certificate before expiry.
 evidence:
-  - CI acceptance results
-blocker: null
+  - customDomain.test.ts passed 23 mocked cases. The Cloudflare adapter provisions a hostname, refreshes SSL status and handles terminal status. Live issuance and renewal are pending.
+blocker: Operator must supply a dedicated staging domain and confirm Cloudflare for SaaS is enabled with the zone ID and scoped API token in the staging Worker.
 ```
 
 ### HOST-06 — Persistent cloud execution
@@ -111,18 +117,19 @@ blocker: null
 id: HOST-06
 program: application-hosting
 priority: P1
-status: planned
+status: blocked
 arc: run
 source: PRD-31
 dependencies:
   - HOST-03
   - WC-13
 objective: Persistent cloud execution.
+design: Schedule immutable application revisions in isolated cloud runtimes and restore declared durable storage from WC-13.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Close the authoring browser and verify HTTP availability. Terminate and restart the runtime, then verify committed state and cross-tenant storage isolation.
 evidence:
-  - CI acceptance results
-blocker: null
+  - The existing static site Worker demonstrates a shared frontend, and the W5 persistent execution control plane is pending.
+blocker: Operator must enable a Workers for Platforms dispatch namespace and authorize the Neon project-per-app provisioning credentials for the PRD 31 W5 reference deployment. HOST-03 and WC-13 also gate the reference run.
 ```
 
 ### HOST-07 — Scale-to-zero lifecycle
@@ -136,8 +143,9 @@ arc: run
 source: PRD-31
 dependencies: []
 objective: Scale-to-zero lifecycle.
+design: Use shared ingress to signal activation. Keep persisted state outside the idle instance and serialize startup with a lease.
 acceptance:
-  - Meets the program definition of done in this file.
+  - After the idle period a subsequent request starts one instance, restores data and completes successfully. Exercise concurrent wake requests and a failed startup.
 evidence:
   - CI acceptance results
 blocker: null
@@ -154,8 +162,9 @@ arc: run
 source: PRD-31
 dependencies: []
 objective: Per-application resource metering.
+design: Capture per-application compute seconds, storage bytes and network bytes as idempotent usage events using tenant and revision labels.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Compare recorded usage against a reference workload and reconcile duplicated and late events. Verify costs are visible only to the owning tenant.
 evidence:
   - CI acceptance results
 blocker: null
@@ -172,8 +181,9 @@ arc: run
 source: PRD-31
 dependencies: []
 objective: Development, staging and production.
+design: Assign separate route, secrets and state references per environment. Promote immutable artifact revisions through explicit authorization.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Promote the same artifact digest through development, staging and production while verifying each environment has distinct secrets and state.
 evidence:
   - CI acceptance results
 blocker: null
@@ -190,8 +200,9 @@ arc: run
 source: PRD-31
 dependencies: []
 objective: Deployment versioning and rollback.
+design: Record immutable deployment versions and use compare-and-swap to move the active revision pointer after readiness.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Activate a new revision, roll back to the previous digest and verify both outcomes are audited. A failed health check leaves the active revision reachable.
 evidence:
   - CI acceptance results
 blocker: null
@@ -208,8 +219,9 @@ arc: run
 source: PRD-31
 dependencies: []
 objective: Scheduled and background workloads.
+design: Dispatch scheduled and queued work with deterministic event keys, bounded retries and tenant-specific concurrency limits.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Replay a duplicated scheduled event and verify one durable result. Exercise retries and terminal dead-letter handling while another application continues running.
 evidence:
   - CI acceptance results
 blocker: null
@@ -226,8 +238,9 @@ arc: run
 source: PRD-31
 dependencies: []
 objective: Customer infrastructure providers.
+design: Use a common provider interface for placement, status and deletion. Scope customer credentials to individual installation records.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Provision, redeploy and remove the reference application through a second provider using only its assigned credentials. Revocation fails closed.
 evidence:
   - CI acceptance results
 blocker: null
@@ -244,8 +257,9 @@ arc: run
 source: PRD-31
 dependencies: []
 objective: Multi-tenant scale validation.
+design: Exercise routing and provisioning through production-equivalent limits with tenant-labelled telemetry and an isolated synthetic workload.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Publish latency and error percentiles for the documented 10,000-environment inventory target. Show zero cross-tenant routes and zero lost acknowledged durable writes during recovery.
 evidence:
   - CI acceptance results
 blocker: null

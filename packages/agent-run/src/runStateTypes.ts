@@ -33,6 +33,8 @@ export interface LoopGuardState {
   /** A3: the run's `finish` — the next turn is its final report, with no tools. (A `pendingPause` key in
    *  older saved state is ignored: A3 no longer parks a run on a human question.) */
   finishDue?: true;
+  /** One opportunity to submit a blocker on the generic A3 ladder, persisted across durable ticks. */
+  blockerTurn?: "due" | "spent";
   /** D7: the sandbox checks' failures, for the NEXT turn's tail. */
   checksNote?: string;
   /** A3's forced-turn ladder (a surface that binds `GuardPorts.progress.turns`): the trip a later menu acts on, the deferral, the finish. */

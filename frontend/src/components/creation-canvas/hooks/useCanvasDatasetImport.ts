@@ -1,7 +1,6 @@
 /** Importing a tabular file as a dataset object. */
-import { type AttachmentBytesStrategy, fileToDataUrl, importCanvasFile } from '@/domains/canvas/application/ImportCanvasFile';
+import { type AttachmentBytesStrategy, type CanvasMediaSink, importCanvasFile } from '@/domains/canvas/application/ImportCanvasFile';
 import { type Dispatch, type SetStateAction, useCallback } from 'react';
-import { uploadAttachmentSource } from '@/lib/canvasAttachmentUploadApi';
 import { profileTabular, type TabularSource } from '@/lib/canvasTabularData';
 import { createDefaultCreationData } from '../creationObjectRegistry';
 import { classificationSummary, classifyTabular } from '@/lib/canvasDataGovernance';
@@ -16,36 +15,28 @@ export interface UseCanvasDatasetImportDeps {
   datasetRowLimit: number;
   fmt: Formatter;
   importLabel: CanvasTextTranslator;
-  persistence: 'local' | 'server';
+  /** The board's media sink (`boardMediaSink`): where a retained file's bytes go. */
+  mediaSink: CanvasMediaSink;
   selectedId: string | null;
   setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
   setNotice: (text: string) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasDatasetImport({ canvasText, datasetRowLimit, fmt, importLabel, persistence, selectedId, setNodes, setNotice, t }: UseCanvasDatasetImportDeps) {
+export function useCanvasDatasetImport({ canvasText, datasetRowLimit, fmt, importLabel, mediaSink, selectedId, setNodes, setNotice, t }: UseCanvasDatasetImportDeps) {
   /**
    * How a dropped file's bytes survive past the import that could not read
    * them, so a later tool can still escalate it (OCR on a scan, a multimodal
-   * read on a corrupted document). A signed-in, server-persisted session has a
-   * tenant to scope an R2 upload to and later bill that read to, so its bytes
-   * go there and only a key stays on the canvas object. A local/guest canvas
-   * has neither, so the alternative is to keep the bytes inline as base64 —
-   * unrealized cost if the draft is only ever a scratch board, but not lost if
-   * the person later signs in and the draft is claimed, at which point the
-   * same object can still be escalated.
+   * read on a corrupted document). Device first, for everyone: the bytes go to
+   * this device's blob store and the object carries their media URL; the upload
+   * queue sends them to the workspace's private storage once there is an account
+   * and a network, and sets `sourceFileKey` beside the rewritten URL. A refusal
+   * (a storage cap) reaches the importer, which lands the file without its bytes.
    */
-  const attachmentBytesStrategy: AttachmentBytesStrategy = useCallback(async (file: File) => {
-    if (persistence === 'server') {
-      try {
-        return { sourceFileKey: await uploadAttachmentSource(file) };
-      } catch {
-        return null;
-      }
-    }
-    const url = await fileToDataUrl(file);
-    return url ? { sourceDataUrl: url } : null;
-  }, [persistence]);
+  const attachmentBytesStrategy: AttachmentBytesStrategy = useCallback(
+    async (file: File) => ({ sourceMediaUrl: (await mediaSink(file, 'import')).url }),
+    [mediaSink],
+  );
 
   /** Filling an existing Dataset object from a file reads it through the same
    * engine as a drop, so a workbook picked here loads exactly as one dropped on

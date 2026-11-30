@@ -74,16 +74,20 @@ blocker: null
 id: SEC-03
 program: security-shield
 priority: P0
-status: planned
+status: in-progress
 arc: run
 source: PRD-31-W10
 dependencies:
   - SEC-01
 objective: Mandatory ingress and egress enforcement.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Cloud sandbox egress and browser preview worker egress apply scoped policy before running guest code. Missing, expired, altered and cross-project grants must never widen the default allowlist.
+  - Preview and application ingress reject requests that lack a valid app-scoped grant for protected routes. A valid grant only opens its declared port and route in its own environment.
+  - Runtime integration checks show both the allowed and denied requests through the actual enforcement paths for each supported host, including a replacement runtime after revocation.
 evidence:
-  - CI acceptance results
+  - 2026-11-30 signed egress policy, worker policy route, browser preview origin and egress allowlist suites passed 117 tests in 4 files.
+  - Container preview ingress, preview origin key, preview dev server and sandbox egress handler suites passed 83 tests in 6 files, including the Cloudflare container library contract with a local double.
+  - Production enforcement awaits the deployed isolation probe and `SANDBOX_EGRESS_ENFORCE` rollout (AE-G035), and container ingress remains gated by `PREVIEW_INGRESS_ENABLED` (HOST-G007). External API declarations and runtime/API relay compatibility remain open in HOST-G003 and HOST-G034.
 blocker: null
 ```
 
@@ -118,8 +122,9 @@ arc: run
 source: PRD-31-W10
 dependencies: []
 objective: Malware signature engine.
+design: Scan staged artifacts before promotion with a versioned signature catalog and persist the scanner verdict alongside the artifact digest.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Use an inert positive-control fixture and a clean artifact. Require quarantine on a positive, promotion on a clean scan and fail-closed behavior when the scanner is unavailable.
 evidence:
   - CI acceptance results
 blocker: null
@@ -136,8 +141,9 @@ arc: run
 source: PRD-31-W10
 dependencies: []
 objective: Static and dependency scanning.
+design: Run source, dependency and secret scanning over the exact candidate revision and retain machine-readable findings keyed to commit.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Verify a clean fixture passes, a known vulnerable dependency stops release, and an approved exception expires and blocks the next run.
 evidence:
   - CI acceptance results
 blocker: null
@@ -173,8 +179,9 @@ source: PRD-31-W10
 dependencies:
   - AVR-06
 objective: Agent permission enforcement.
+design: Resolve tenant grants at tool dispatch on the server and local host. Bind each grant to agent, role, resource, scope and expiry.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Verify the same permitted request and same revoked or foreign-tenant request yield matching browser, IDE and cloud decisions. Audit the grant identifier on each denied action.
 evidence:
   - CI acceptance results
 blocker: null
@@ -210,8 +217,9 @@ source: PRD-31-W10
 dependencies:
   - SEC-05
 objective: Automated incident response.
+design: Consume classified detection events into a deterministic containment handler. Preserve an audit record and require explicit approval for any destructive action.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Verify a synthetic finding suspends the affected deployment only, repeated events are idempotent, and restore requires recorded approval.
 evidence:
   - CI acceptance results
 blocker: null
@@ -228,8 +236,9 @@ arc: run
 source: PRD-31-W10
 dependencies: []
 objective: Runtime behavioral monitoring.
+design: Emit tenant-scoped decision counters and lifecycle events from execution hosts with sampled traces and redacted inputs.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Simulate policy denials, timeout and quota exhaustion. Verify all three trigger the configured alert, correlate to the run and omit secret-bearing arguments.
 evidence:
   - CI acceptance results
 blocker: null
@@ -265,8 +274,9 @@ source: PRD-31-W10
 dependencies:
   - SEC-03
 objective: Adversarial and scale testing.
+design: Run isolated policy admission, tenant separation and fault-tolerance suites against synthetic tenants in the load harness.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Verify all critical denied policy fixtures stay denied under load. Record zero cross-tenant routing or data reads and publish p95 policy decision time under the agreed reference load.
 evidence:
   - CI acceptance results
 blocker: null
@@ -283,8 +293,9 @@ arc: run
 source: PRD-31-W10
 dependencies: []
 objective: Governance auditor integration.
+design: Export tenant-scoped release and policy attestations to the governance auditor with immutable references and a replay cursor.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Run a synthetic release and match its resulting evidence to the expected control IDs. Missing evidence produces a tracked finding and replay creates no duplicate.
 evidence:
   - CI acceptance results
 blocker: null
@@ -296,14 +307,15 @@ blocker: null
 id: SEC-15
 program: security-shield
 priority: P1
-status: planned
+status: blocked
 arc: run
 source: PRD-31-W10
 dependencies: []
 objective: SIEM and SOC 2 evidence integration.
+design: Map release, access and incident evidence to owner-approved controls. Deliver retained, signed event batches to the operator-selected SIEM.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Verify one accepted and one rejected evidence batch, replay with deduplication, audit retention and a CPA-issued Type I report for the approved scope.
 evidence:
   - CI acceptance results
-blocker: null
+blocker: Operator must name control owners, confirm the scope and SIEM destination, approve the written controls and engage a CPA to issue the Type I report.
 ```

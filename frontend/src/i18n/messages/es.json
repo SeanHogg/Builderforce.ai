@@ -30667,6 +30667,7 @@
       "cnameRecord": "2. Dirige el tráfico aquí",
       "visit": "Abrir {hostname}",
       "cnameMissing": "La propiedad está verificada, pero el registro CNAME aún no apunta aquí.",
+      "claimChanged": "La solicitud de dominio cambió durante la verificación. Recarga la página y vuelve a intentarlo.",
       "genericError": "Algo salió mal. Inténtalo de nuevo.",
       "status": {
         "unset": "Sin configurar",
@@ -41548,6 +41549,12 @@
       "ingressPreviewOriginInvalid": "La vista previa no pudo iniciarse: su dirección aislada no es válida.",
       "ingressAppOriginMismatch": "El escudo de seguridad bloqueó una solicitud que llegó a la aplicación a través de la vista previa de otra aplicación.",
       "ingressAppOriginRequired": "La aplicación no pudo iniciarse: necesita su propia dirección de vista previa aislada.",
+      "ingressHandoffConflict": "Otra aplicación está usando la vista previa compartida. Detén esa vista previa antes de iniciar esta.",
+      "agentToolNotAllowed": "El agente no tiene permiso para usar esta herramienta.",
+      "agentPathInvalid": "El agente no puede acceder a esta ruta del espacio de trabajo.",
+      "agentServiceNotAllowed": "El agente no tiene permiso para usar este servicio.",
+      "codeBlocked": "El escudo de seguridad bloqueó código que no superó una comprobación de seguridad.",
+      "codeScanIncomplete": "El escudo de seguridad no pudo terminar de analizar el código.",
       "ingressSharedPreviewOrigin": "Esta aplicación comparte su dirección de vista previa con otras aplicaciones.",
       "egressPolicyInvalid": "La política de red de la aplicación no era válida, así que se ejecuta con la más estricta.",
       "processMessageUndeliverable": "Se detuvo un proceso porque no se le pudo entregar un mensaje."

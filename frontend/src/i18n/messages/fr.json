@@ -30667,6 +30667,7 @@
       "cnameRecord": "2. Dirigez le trafic ici",
       "visit": "Ouvrir {hostname}",
       "cnameMissing": "La propriété est vérifiée, mais l'enregistrement CNAME ne pointe pas encore ici.",
+      "claimChanged": "La demande de domaine a changé pendant la vérification. Rechargez la page et réessayez.",
       "genericError": "Une erreur est survenue. Réessayez.",
       "status": {
         "unset": "Non configuré",
@@ -41548,6 +41549,12 @@
       "ingressPreviewOriginInvalid": "L'aperçu n'a pas pu démarrer : son adresse isolée n'est pas valide.",
       "ingressAppOriginMismatch": "Le bouclier de sécurité a bloqué une requête parvenue à l'application par l'aperçu d'une autre application.",
       "ingressAppOriginRequired": "L'application n'a pas pu démarrer : elle a besoin de sa propre adresse d'aperçu isolée.",
+      "ingressHandoffConflict": "Une autre application utilise l'aperçu partagé. Arrêtez cet aperçu avant de lancer celui-ci.",
+      "agentToolNotAllowed": "L'agent n'a pas l'autorisation d'utiliser cet outil.",
+      "agentPathInvalid": "L'agent ne peut pas accéder à ce chemin dans l'espace de travail.",
+      "agentServiceNotAllowed": "L'agent n'a pas l'autorisation d'utiliser ce service.",
+      "codeBlocked": "Le bouclier de sécurité a bloqué du code qui a échoué à un contrôle de sécurité.",
+      "codeScanIncomplete": "Le bouclier de sécurité n'a pas pu terminer l'analyse du code.",
       "ingressSharedPreviewOrigin": "Cette application partage son adresse d'aperçu avec d'autres applications.",
       "egressPolicyInvalid": "La politique réseau de l'application n'était pas valide : elle s'exécute donc avec la plus stricte.",
       "processMessageUndeliverable": "Un processus a été arrêté car un message ne pouvait pas lui être remis."

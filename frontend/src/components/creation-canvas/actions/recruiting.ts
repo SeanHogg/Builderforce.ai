@@ -9,6 +9,8 @@ import { newNode } from '../canvasNodeHelpers';
 import { canvasDocument } from '@/lib/canvasDocuments';
 import { resumeDocumentFromText, resumeDocumentIsThin } from '@builderforce/creation-canvas-contract';
 import { importResumeFromAttachment } from '@/lib/resumeImportApi';
+import { readCanvasMediaBytes } from '@/lib/canvasMediaStore';
+import { attachmentBytesNotHere, attachmentSourceOf, hasAttachmentSource } from '@/domains/canvas/application/attachmentSource';
 import type { CanvasActionContext } from './context';
 
 export function canvasRecruitingActions(ctx: CanvasActionContext): BrainAction[] {
@@ -281,7 +283,7 @@ export function canvasRecruitingActions(ctx: CanvasActionContext): BrainAction[]
       // A scan carries no `canvasDocument` — its markdown was never extracted — but
       // if its bytes were retained at drop time, it is still a résumé source.
       const scanCandidates = all.filter((node) => node.data.kind === 'file'
-        && (typeof node.data.sourceFileKey === 'string' || typeof node.data.sourceDataUrl === 'string'));
+        && hasAttachmentSource(node.data));
       const source = args.objectId
         ? all.find((node) => node.id === args.objectId)
         : candidates.length === 1 ? candidates[0]
@@ -299,9 +301,7 @@ export function canvasRecruitingActions(ctx: CanvasActionContext): BrainAction[]
       let ocr: { provider: string; model: string } | null = null;
 
       if (!document) {
-        const sourceFileKey = typeof source.data.sourceFileKey === 'string' ? source.data.sourceFileKey : undefined;
-        const sourceDataUrl = typeof source.data.sourceDataUrl === 'string' ? source.data.sourceDataUrl : undefined;
-        if (!sourceFileKey && !sourceDataUrl) {
+        if (!hasAttachmentSource(source.data)) {
           return { error: `Object ${source.id} carries no readable text, so there is nothing to structure. If it is a scanned PDF, say that plainly rather than guessing at its contents.` };
         }
         if (persistence !== 'server') {
@@ -309,7 +309,9 @@ export function canvasRecruitingActions(ctx: CanvasActionContext): BrainAction[]
         }
         const attachmentName = typeof source.data.fileName === 'string' ? source.data.fileName : String(source.data.title || 'attachment');
         try {
-          const result = await importResumeFromAttachment({ fileName: attachmentName, sourceFileKey, sourceDataUrl });
+          const retained = await attachmentSourceOf(source.data, readCanvasMediaBytes);
+          if (!retained) return { error: attachmentBytesNotHere(source.id) };
+          const result = await importResumeFromAttachment({ fileName: attachmentName, ...retained });
           document = resumeDocumentFromJson(result.document);
           ocr = { provider: result.provider, model: result.model };
         } catch (error) {

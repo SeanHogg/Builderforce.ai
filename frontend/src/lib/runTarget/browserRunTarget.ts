@@ -19,6 +19,8 @@
  * The application runtime itself is loaded on Run, so bundles pay nothing until then.
  */
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
+import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
+import type { VirtualFileSystem } from '@seanhogg/builderforce-webcontainers';
 import {
   bootSharedPreviewRuntime, releaseSharedPreviewRuntime, replaceProjectFiles, sharedPreviewRuntimeId,
 } from '@/lib/browserRuntime/previewRuntime';
@@ -28,10 +30,10 @@ import { PREVIEW_PYTHON_PROVIDES } from '@/lib/browserRuntime/previewPythonOptio
 import { loadWebcontainers } from '@/lib/browserRuntime/webcontainersPackage';
 import { recordedFailure } from '@/lib/reportError';
 import { PREVIEW_CAPTURE_SCRIPT } from '@/lib/previewCapture/captureScript';
-import { acceptBlueprintInBrowser } from './browserAcceptance';
+import { acceptBlueprintInBrowser, acceptSpecInBrowser, type BrowserAcceptance } from './browserAcceptance';
 import { webHostRelay } from './webHostRelay';
 import { browserRunSession, type BrowserRunHandle } from './browserRunSession';
-import type { Acceptance, RunContext, RunStart, RunTarget } from './runTarget';
+import type { Acceptance, RunContext, RunFiles, RunStart, RunTarget } from './runTarget';
 
 /** The lease id the run target holds the shared runtime under. */
 export const RUN_TARGET_OWNER = 'run-target';
@@ -57,11 +59,53 @@ function unreadableDetail(paths: string[]): string {
   return paths.length > UNREADABLE_SHOWN ? `${shown} (+${paths.length - UNREADABLE_SHOWN})` : shown;
 }
 
+async function acceptWorkspace(
+  blueprint: AppBlueprint | null,
+  projectId: string,
+  files: RunFiles['files'],
+  projectFiles: VirtualFileSystem,
+): Promise<BrowserAcceptance> {
+  const manifestPath = MANIFEST_READ_PATHS.find((path) => Object.hasOwn(files, path));
+  if (process.env.NEXT_RUNTIME || !manifestPath) return acceptBlueprintInBrowser(blueprint, projectFiles);
+
+  const { describeManifestIssue, environmentsOf, parseManifest, toApplicationSpec } =
+    await import('@seanhogg/builderforce-webcontainers-core/manifest');
+  const { manifest, issues } = parseManifest(files[manifestPath]!);
+  const parseError = issues.find((issue) => issue.severity === 'error');
+  if (parseError) return { ok: false, code: 'invalidSpec', detail: describeManifestIssue(parseError) };
+  if (!manifest) return acceptBlueprintInBrowser(blueprint, projectFiles);
+
+  // The canvas has no environment selector. Use the first declared browser environment.
+  const browser = Object.entries(environmentsOf(manifest)).find(([, environment]) => environment?.target === 'browser');
+  if (!browser) {
+    return {
+      ok: false,
+      code: 'invalidSpec',
+      detail: describeManifestIssue({ code: 'invalid-value', path: 'environments', severity: 'error', detail: 'No browser environment is declared.' }),
+    };
+  }
+  if (manifest.services !== undefined) {
+    const result = toApplicationSpec(manifest, browser[0], { projectId });
+    const error = result.issues.find((issue) => issue.severity === 'error');
+    if (!result.spec) return { ok: false, code: 'invalidSpec', ...(error ? { detail: describeManifestIssue(error) } : {}) };
+    const declined = result.declined[0];
+    if (declined) return { ok: false, code: 'serviceDeclined', detail: `${declined.id}: ${declined.reason}` };
+    return acceptSpecInBrowser(result.spec, projectFiles);
+  }
+
+  // Partial v1 manifests still augment detected or stored services.
+  const { applyOverrides, detectApp } = await import('@builderforce/app-detect');
+  const sources = new Map(Object.entries(files));
+  sources.set(manifestPath, JSON.stringify(manifest));
+  const { blueprint: detected } = detectApp(sources, { projectId: blueprint?.projectId });
+  const workspaceBlueprint = blueprint && detected.services.length === 0
+    ? applyOverrides(blueprint, detected.overrides)
+    : detected;
+  return acceptBlueprintInBrowser(workspaceBlueprint, projectFiles);
+}
+
 async function startSerialised(blueprint: AppBlueprint | null, context: RunContext, token: number): Promise<RunStart> {
   const superseded = (): RunStart => ({ ok: false, code: 'superseded' });
-  const accepted = acceptBlueprintInBrowser(blueprint);
-  if (!accepted.ok) return accepted;
-
   const { files, unreadable } = await context.loadFiles();
   if (token !== generation) return superseded();
   if (unreadable.length > 0) return { ok: false, code: 'noFiles', detail: unreadableDetail(unreadable) };
@@ -78,7 +122,8 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
   // costs nothing, rather than a start that never gets going.
   const projectFiles = new wc.VirtualFileSystem();
   projectFiles.writeTree(files);
-  const judged = acceptBlueprintInBrowser(blueprint, projectFiles);
+  const judged = await acceptWorkspace(blueprint, context.projectId, files, projectFiles);
+  if (token !== generation) return superseded();
   if (!judged.ok) return judged;
 
   await disposeCurrent();

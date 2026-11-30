@@ -9,7 +9,7 @@ Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [
 
 WC-02 expands PRD 31 W11 into the canonical infrastructure-as-code contract (`builderforce.json`). An environment declares: applications and services, runtime and language requirements, databases, queues and storage, agents and agent factories, AI models and inference providers, MCP servers and tool permissions, ingress and external API access, scheduled and event-driven jobs, security policies, resource budgets, state persistence policies and deployment targets.
 
-The agent-facing `ai` resource, `app_manifest.schema` and `.validate` already shipped (see [DONE.md](../../DONE.md), 2026-11-25). The `agents` and `state` sections are supported as the built-in capabilities `capabilities.agents` and `capabilities.state` (kinds `source`, `transcripts`, `checkpoints` and `tempFiles`; secrets are refused because they are always secure references and never snapshotted). The `security` section of the strategy sketch is still a **proposed extension, not the supported schema**, tracked by SEC-03.
+The agent-facing `ai` resource, `app_manifest.schema` and `.validate` already shipped (see [DONE.md](../../DONE.md), 2026-11-25). WebContainers Core's runtime capability registry owns `capabilities.agents` and `capabilities.state`. State settings cover `source`, `transcripts`, `checkpoints` and `tempFiles`. The schema refuses secrets in state because they are secure references. The browser run target validates a workspace v1 manifest through the same runtime parser as the VS Code extension. SEC-03 tracks the network controls needed for the manifest security section.
 
 ## State management
 
@@ -61,15 +61,18 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 id: WC-01
 program: webcontainers
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies: []
 objective: Current performance and regression baseline.
 acceptance:
-  - Meets the program definition of done in this file.
+  - `docs/roadmap/BASELINE-<date>.md` records pass/fail and duration for every workspace test suite.
+  - Record browser boot wall time from immediately before `startPreviewRuntime` until relay attachment succeeds. Use a fixed local fixture and a fresh browser context per sample, include the runtime and browser versions, report the sample count and median, and verify a page can load through the completed boot.
 evidence:
-  - CI acceptance results
+  - `docs/roadmap/BASELINE-2026-11-30.md` records regression runs. The MCP workspace rerun built and passed all five package tests. The API guard and focused suite results are recorded in the baseline reruns.
+  - Local relay boot on 2026-11-30 measured a median of 1514.9 ms across 7 fresh Chromium 156.0.8078.4 contexts. The published runtime was 2026.11.30 on Windows with Node v26.13.1 and an Intel Core Ultra 7 165H.
+  - The local HTTPS harness bundled the runtime, served its own relay and worker assets with `previewHeaders`, timed `startPreviewRuntime` after loading the bundle, and verified an HTML fixture in the preview iframe for all 7 samples. Individual times in ms were 4404.5, 2929, 1514.9, 2800.9, 1458.3, 1367.3 and 1136.9.
 blocker: null
 ```
 
@@ -86,9 +89,15 @@ dependencies:
   - WC-01
 objective: Application Manifest v1.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Browser and IDE validate the same v1 files with the runtime's shared manifest parser. The browser validates before replacing the active runtime lease, and the canonical path takes precedence over legacy paths.
+  - The manifest schema and validator use the runtime capability registry. A supported capability configuration passes and an unknown capability or unmet dependency returns an issue with the capability path. Legacy versionless blueprint overrides continue to work.
+  - A v1 file with declared services runs through the shared application-spec converter. A browser environment's effective service commands, database dependencies and ingress routes reach the runtime. A file with only non-browser environments or an invalid route cannot replace an active browser run.
+  - Network settings use the enforced ingress and egress policy from SEC-03. A manifest that requests unauthorized access is rejected before starting services.
 evidence:
-  - CI acceptance results
+  - 2026-11-30 browser run-target and preview suites passed 182 tests in 11 files. The browser accepts a registered state capability, reports an unknown capability before taking over the runtime, and keeps legacy blueprint behavior.
+  - 2026-11-30 VS Code manifest schema, contract, initialization and gate suites passed 65 tests in 4 files.
+  - 2026-11-30 the focused frontend run-target, runtime and preview suites passed 341 tests in 33 files. The project preview uses the shared converter for manifests with declared services, and retains blueprint mapping for partial or versionless manifests. Cloud-only environments, invalid routes and unsupported resources are declined before lease replacement.
+  - The preview's initial target selection still uses the stored blueprint. Network enforcement across deployed hosts remains open under SEC-03.
 blocker: null
 ```
 
@@ -98,16 +107,20 @@ blocker: null
 id: WC-03
 program: webcontainers
 priority: P0
-status: planned
+status: done
 arc: make
 source: PRD-31
 dependencies:
   - WC-02
 objective: Shared application detection.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Each registered detector has a fixture that asserts its own output. The newly covered config detectors also refuse lookalike paths.
+  - The browser and IDE both call `detectApp` in packages/app-detect. The browser applies v1 overrides from the loaded workspace when present and keeps the stored blueprint for workspaces that do not declare a v1 manifest.
 evidence:
-  - CI acceptance results
+  - 2026-11-30 `npm test` in packages/app-detect passed 153 tests in 13 files. Coverage includes 20 positive and lookalike-path cases for the 10 previously uncovered or incidental-only detectors and 3 Wrangler TOML cases covering repeated binding tables, legacy inline bindings and root-scope detection.
+  - The frontend run-target and preview suites passed 182 tests in 11 files, including the browser start path consuming the canonical workspace manifest through `detectApp`. The VS Code manifest suites passed 65 tests in 4 files, including its manifest initialization path.
+  - The API blueprint suites and override-hint regression passed 31 tests in 3 files.
+  - HOST-G005 still needs the hired.video reference blueprint run. Its source configuration was unavailable in this checkout.
 blocker: null
 ```
 
@@ -117,7 +130,7 @@ blocker: null
 id: WC-04
 program: webcontainers
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies:
@@ -125,9 +138,11 @@ dependencies:
   - WC-03
 objective: Multi-service orchestration.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A reference application with frontend, API and database services starts from one manifest, and its services communicate only through the service graph.
+  - The same multi-service reference application runs in both the browser and the IDE.
 evidence:
-  - CI acceptance results
+  - The project preview fixture passes an effective frontend, API and PGlite graph to the runtime. The override replaces the API command, and its database dependency remains in the graph.
+  - WebContainers offline full-stack test passed. React on Vite reached a PHP API backed by PGlite in dependency order. A live browser and IDE run of the same reference manifest is pending.
 blocker: null
 ```
 
@@ -137,16 +152,19 @@ blocker: null
 id: WC-05
 program: webcontainers
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies:
   - WC-04
 objective: Virtual networking and ingress.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Services reach each other through virtual networking and are exposed only through the manifest-declared ingress, verified by an ingress routing test.
+  - An ingress or network capability the host cannot provide fails explicitly with a named capability error.
+  - The browser Run action passes the manifest's root frontend route and relative API route to the runtime, with local Postgres available only through the declared service graph.
 evidence:
-  - CI acceptance results
+  - Frontend tests confirm the Run action passes manifest routes to the runtime and declines an invalid route without replacing the active run.
+  - Nine WebContainers browser runtime tests passed, including offline routing from the frontend's relative /api path to the API backed by PGlite. Hosted browser and IDE ingress and SEC-03 enforcement still need verification.
 blocker: null
 ```
 
@@ -164,7 +182,8 @@ dependencies:
   - SEC-03
 objective: Live application preview.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A running application shows a live preview in both the browser and the IDE from the same manifest.
+  - Preview exposure obeys the SEC-03 security policy, and a preview the host cannot serve fails explicitly rather than showing a blank frame.
 evidence:
   - CI acceptance results
 blocker: null
@@ -183,7 +202,8 @@ dependencies:
   - WC-02
 objective: Python and PHP runtime completion.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Python and PHP reference applications run from the manifest in both the browser and the IDE, with a test per runtime.
+  - A Python or PHP capability a host cannot provide (for example native extensions in the browser) fails explicitly with a named capability error.
 evidence:
   - CI acceptance results
 blocker: null
@@ -201,7 +221,8 @@ source: PRD-31
 dependencies: []
 objective: .NET and Rust runtimes.
 acceptance:
-  - Meets the program definition of done in this file.
+  - .NET and Rust reference applications run from the manifest on every host that supports them, with a test per runtime.
+  - A host that cannot run .NET or Rust reports the capability as unsupported and fails explicitly rather than silently.
 evidence:
   - CI acceptance results
 blocker: null
@@ -220,7 +241,8 @@ dependencies:
   - WC-04
 objective: Database and storage providers.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Manifest-declared databases and storage are provisioned by a provider and reached by the API through the service graph.
+  - Database and storage state survives a forced-termination recovery test using database-native persistence.
 evidence:
   - CI acceptance results
 blocker: null
@@ -238,7 +260,8 @@ source: PRD-31
 dependencies: []
 objective: Redis and queue providers.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Manifest-declared Redis and queue resources are provisioned by a provider and reachable through the service graph.
+  - Queued messages survive a forced-termination recovery test (durable message storage), and an unsupported provider fails explicitly.
 evidence:
   - CI acceptance results
 blocker: null
@@ -307,17 +330,20 @@ blocker: null
 id: WC-14
 program: webcontainers
 priority: P1
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies: []
 objective: Nested execution environments.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A child environment starts from an authorized child manifest and uses independent files, workers, routing and resource accounting.
+  - Parent budget, nesting depth and capability ceilings are enforced. Child cleanup also runs when the parent terminates.
 evidence:
-  - CI acceptance results
+  - The sibling WebContainers Core child-runtime capability suite passed 9 tests. The sibling browser behavior suite stopped at the missing builderforce-memory idb export. Product integration on browser and IDE remains open.
 blocker: null
 ```
+
+**Design.** Drive the existing child runtime registry through a parent-owned lease and policy intersection. Use the normal environment teardown path and attach source mounts with scoped handles.
 
 ### WC-15 — Runtime observability
 
@@ -386,8 +412,9 @@ source: PRD-31
 dependencies:
   - WC-12
 objective: Resource scheduling and quotas.
+design: Reserve declared CPU, memory, time and persistent storage at admission and reconcile leases after termination.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Show a request at quota is admitted, a concurrent excess request is denied, and a recovered lease releases or restores the same reservation exactly once.
 evidence:
   - CI acceptance results
 blocker: null
@@ -404,8 +431,9 @@ arc: make
 source: PRD-31
 dependencies: []
 objective: Multi-tenant runtime virtualization.
+design: Place tenant environments behind distinct runtime identities and scoped state and network bindings while sharing scheduler capacity.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Co-locate synthetic tenants on one scheduler. Verify denied access across identities, noisy-neighbor quotas and zero lost acknowledged writes after one tenant restarts.
 evidence:
   - CI acceptance results
 blocker: null
@@ -417,14 +445,17 @@ blocker: null
 id: WC-20
 program: webcontainers
 priority: P1
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies: []
 objective: AI training and inference services.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A browser manifest admits a local inference service and a bounded training service, exposing only the declared host model and storage resources.
+  - A reference training job saves a checkpoint and reloads its adapter for inference. Stop or quota exhaustion releases the slot and leaves a recoverable checkpoint.
 evidence:
-  - CI acceptance results
+  - The browser LoRA trainer passed 12 tests. The run-target and live preview suites passed 182 tests in 11 files, including registering the Python training provider. A real training checkpoint-to-adapter inference round trip remains open.
 blocker: null
 ```
+
+**Design.** Use the current app runtime providers, training channel and host model relay with manifest admission and scoped capabilities. Bind checkpoints to environment and model revision.

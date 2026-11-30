@@ -1369,6 +1369,14 @@ jobs:
           # Run the frontend-specific Canvas and outcome cases once here.
           - name: conformance (brain-embedded + canvas)
             run: pnpm exec vitest run src/lib/canvasCrossAdapter.test.ts src/lib/brain/webRunOutcome.test.ts
+          - name: unit (1 of 4)
+            unit-shard: 1/4
+          - name: unit (2 of 4)
+            unit-shard: 2/4
+          - name: unit (3 of 4)
+            unit-shard: 3/4
+          - name: unit (4 of 4)
+            unit-shard: 4/4
           # PRD 35 WS4 D3: the Brain's run-store tests. The test files that drive `startRun`
           # (brain-embedded/src/run/parity/oracle.files.txt, guarded by oracle.test.ts) run UNCHANGED
           # on the one agent, and the snapshot suite (src/run/parity) holds its record to what the old
@@ -1431,7 +1439,17 @@ jobs:
         with:
           mode: restore
 
+      - name: Run frontend unit shard
+        if: ${{ matrix.unit-shard != '' }}
+        working-directory: frontend
+        env:
+          UNIT_SHARD: ${{ matrix.unit-shard }}
+        run: |
+          pnpm install --frozen-lockfile
+          node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run --shard="$UNIT_SHARD"
+
       - name: ${{ matrix.name }}
+        if: ${{ matrix.unit-shard == '' }}
         working-directory: frontend
         env:
           NODE_OPTIONS: --max-old-space-size=6144

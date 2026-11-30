@@ -20,17 +20,17 @@ import { PRESCRIPTION_ACTION_UI } from './prescriptionActionUi';
  * frontend dependency), every area, status and route action, in all five catalogs.
  */
 
-const RULES_SOURCE = resolve(__dirname, '../../../../../api/src/domain/replay/prescriptions/rules.ts');
+const PRESCRIPTIONS_DIR = resolve(__dirname, '../../../../../api/src/domain/replay/prescriptions');
 
 function ruleIds(): string[] {
-  const source = readFileSync(RULES_SOURCE, 'utf8');
+  const source = ['rules.ts', 'salesRules.ts'].map((name) => readFileSync(resolve(PRESCRIPTIONS_DIR, name), 'utf8')).join('\n');
   const literal = [...source.matchAll(/^\s+id: '([a-z_]+)',\r?$/gm)].map((m) => m[1]!);
   const factory = [...source.matchAll(/knownCohortRule\('([a-z_]+)'/g)].map((m) => m[1]!);
   return [...literal, ...factory];
 }
 
 /** The page-review rules (§5.2), appended to `PRESCRIPTION_RULES`. */
-const PAGE_RULES_SOURCE = resolve(__dirname, '../../../../../api/src/domain/replay/prescriptions/pageRules.ts');
+const PAGE_RULES_SOURCE = resolve(PRESCRIPTIONS_DIR, 'pageRules.ts');
 
 function pageRuleIds(): string[] {
   const source = readFileSync(PAGE_RULES_SOURCE, 'utf8');

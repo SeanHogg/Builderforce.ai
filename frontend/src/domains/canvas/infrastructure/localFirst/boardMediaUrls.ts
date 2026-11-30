@@ -14,7 +14,7 @@
 
 import type { CanvasBoard } from '../../domain/canvasBoard';
 import type { BlobStore } from './blobStore';
-import { MEDIA_URL_PREFIX, mediaIdsIn, mediaUrl } from './boardRecords';
+import { MEDIA_URL_PREFIX, mediaIdsIn, mediaUrl, replaceMediaRefs } from './boardRecords';
 
 const urlByMedia = new Map<string, string>();
 const mediaByUrl = new Map<string, string>();
@@ -52,6 +52,36 @@ export async function hydrateBoardMedia(blobs: BlobStore, board: CanvasBoard): P
     if (!text.startsWith(MEDIA_URL_PREFIX)) return text;
     return urlByMedia.get(text.slice(MEDIA_URL_PREFIX.length)) ?? text;
   });
+}
+
+/**
+ * The URL a markdown renderer loads for a link or image: `media:<id>[?docx-rel=…]` becomes the object URL
+ * of its bytes WITHOUT the query (an object URL with a query names no blob), or `undefined` when they are
+ * not on this page (the reference stays in the text; `BoardMediaIssues` reports the missing blob). Any
+ * other URL is returned unchanged.
+ *
+ * A text body keeps `media:<id>` both in the store and on screen (hydrate maps whole-string URLs only),
+ * so the renderer resolves it here — and the commit has nothing to put back.
+ */
+export function resolveMarkdownMediaUrl(url: string): string | undefined {
+  if (!url.startsWith(MEDIA_URL_PREFIX)) return url;
+  // The reference (query included) is replaced whole; one this page holds no bytes for is left as it is.
+  const resolved = replaceMediaRefs(url, (mediaId) => urlByMedia.get(mediaId));
+  return resolved.startsWith(MEDIA_URL_PREFIX) ? undefined : resolved;
+}
+
+/** The media id a `media:<id>` reference, or the object URL this page minted for one, names. */
+function mediaIdOf(url: string): string | undefined {
+  return url.startsWith(MEDIA_URL_PREFIX) ? url.slice(MEDIA_URL_PREFIX.length) : mediaByUrl.get(url);
+}
+
+/**
+ * The bytes on this device behind a media URL — `media:<id>` as stored, or its object URL as the open
+ * board holds it; `undefined` for any other URL or a blob that is no longer here.
+ */
+export async function boardMediaBytes(blobs: BlobStore, url: string): Promise<Blob | undefined> {
+  const mediaId = mediaIdOf(url);
+  return mediaId ? blobs.get(mediaId) : undefined;
 }
 
 /** The board with every object URL this page minted for media put back as `media:<id>`. */

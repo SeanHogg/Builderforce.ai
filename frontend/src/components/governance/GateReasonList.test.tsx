@@ -17,7 +17,9 @@ import de from '@/i18n/messages/de.json';
 describe('GateReasonList', () => {
   it('words a known code through its localized key, not through the English message', () => {
     render(<GateReasonList reasons={[{ code: 'scan_failed', scanType: 'SAST', message: 'SAST scan failed' }]} />);
-    expect(screen.getByText('pullRequestSecurityGate.reason.scan_failed')).toBeTruthy();
+    expect(screen.getByRole('listitem')).toHaveTextContent(
+      'pullRequestSecurityGate.reason.scan_failed pullRequestSecurityGate.scanType.SAST',
+    );
     expect(screen.queryByText('SAST scan failed')).toBeNull();
   });
 

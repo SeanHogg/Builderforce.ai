@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CAREER_RUNWAY_BANDS } from '@builderforce/creation-canvas-contract';
+import { CAREER_RUNWAY_BANDS, type MarketSizeVerdictKey } from '@builderforce/creation-canvas-contract';
 import en from '@/i18n/messages/en.json';
 import zh from '@/i18n/messages/zh.json';
 import es from '@/i18n/messages/es.json';
@@ -40,8 +40,10 @@ const FILE_NAMESPACE: Record<string, string> = {
   'academic/derivations.ts': ACADEMIC_NAMESPACE, // imported only by academicObjects
   'careerObjects.ts': CAREER_NAMESPACE,
   'dataScienceObjects.ts': 'creationCanvas.dataScience',
+  'founderMeasureSpecs.ts': FOUNDER_NAMESPACE,
   'founderObjects.ts': FOUNDER_NAMESPACE,
   'hiringObjects.ts': HIRING_NAMESPACE,
+  'ideaLog.ts': FOUNDER_NAMESPACE,
   'legalObjects.ts': LEGAL_NAMESPACE,
   'operationsObjects.ts': OPERATIONS_NAMESPACE,
   'peopleObjects.ts': PEOPLE_NAMESPACE,
@@ -55,6 +57,9 @@ const PINNED_CONSTRUCTORS: Record<string, string> = { founderVerdict: FOUNDER_NA
 /** Keys built from a template, and the values the template can take. */
 const TEMPLATE_KEYS: Record<string, readonly string[]> = {
   'pressure.${band}': ['none', ...CAREER_RUNWAY_BANDS.map((entry) => entry.band)].map((band) => `pressure.${band}`),
+  'marketSize.${key}': Object.keys({
+    consistent: true, inconsistent: true, triangulated: true, divergent: true,
+  } satisfies Record<MarketSizeVerdictKey, true>).map((key) => `marketSize.${key}`),
 };
 
 function sourceFiles(dir: string, out: string[] = []): string[] {

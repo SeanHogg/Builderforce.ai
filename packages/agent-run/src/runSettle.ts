@@ -3,7 +3,7 @@
  * event and return the outcome.
  */
 
-import { RUN_CANCELLED_REASON, type RunMessage, type RunOutcome, type RunState } from "./contract.js";
+import { RUN_CANCELLED_REASON, type RunBlockerReport, type RunMessage, type RunOutcome, type RunState } from "./contract.js";
 import type { PolicyHooks } from "./policy/index.js";
 import { currentView, emit, policyContext, type RunAgentInput } from "./runContext.js";
 import { newApprovalId } from "./runState.js";
@@ -19,6 +19,7 @@ interface SettleExtra {
   question?: string;
   approvalId?: string;
   reason?: string;
+  blocker?: RunBlockerReport;
   /** A non-transport exception that ended the run, for the surface to re-throw (a platform eviction re-arms; it is not a failure). */
   cause?: unknown;
   /** A budget or the failure breaker ended the run. */
@@ -120,11 +121,12 @@ async function settleCore(input: RunAgentInput, hooks: PolicyHooks, state: RunSt
     }
     // Only a TERMINAL settle closes the trace. A paused run resumes into the same run (the person's answer), so a
     // `run.finished(paused)` here would be followed by a second `run.finished` when it ends.
+    if (extra.blocker) await emit(input.ports.events, { kind: "run.blocked", step: state.step, report: extra.blocker });
     await emit(input.ports.events, { kind: "run.finished", step: state.step, outcome: kind });
   }
 
   if (kind === "finished") return { kind, output: extra.output ?? "", state };
   if (kind === "paused") return { kind, question: extra.question ?? "", approvalId: extra.approvalId ?? newApprovalId(state), state };
-  return { kind, reason: extra.reason ?? "failed", state, ...(extra.cause !== undefined ? { cause: extra.cause } : {}), ...(extra.exhausted ? { exhausted: true } : {}), ...(extra.failureStreak !== undefined ? { failureStreak: extra.failureStreak } : {}) };
+  return { kind, reason: extra.reason ?? "failed", state, ...(extra.cause !== undefined ? { cause: extra.cause } : {}), ...(extra.exhausted ? { exhausted: true } : {}), ...(extra.failureStreak !== undefined ? { failureStreak: extra.failureStreak } : {}), ...(extra.blocker ? { blocker: extra.blocker } : {}) };
 }
 

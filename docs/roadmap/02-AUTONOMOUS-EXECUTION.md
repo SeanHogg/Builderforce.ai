@@ -118,16 +118,20 @@ blocker: null
 id: AE-05
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies:
   - AE-02
 objective: Dispatch admission and retry recovery.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Concurrent triggers for the same tenant and ticket admit at most one active execution and tell duplicate callers which execution owns the slot.
+  - Saturation and retryable dispatch failures preserve queued work and its attempt count; a retry succeeds once capacity returns, or terminates at the retry limit with a recorded reason.
+  - A failure after dispatch and before acknowledgement does not start duplicate work; exercise the admission, retry and recovery paths through both public triggers and the coordinator.
 evidence:
-  - CI acceptance results
+  - 2026-11-30 local API verification passed 62 tests in 6 files and 90 tests in 9 files. Coverage includes lane admission, concurrent dispatcher deduplication and caps, deferred dispatch sweep, retries and failure audit.
+  - Still open is the public-trigger replay after an acknowledgement is lost, including a stable duplicate response naming the owning execution.
+  - The isolated dispatchCloudRun.fallbackRefusal test failed. The cloud entitlement denial prevents runner dispatch, but PRD preparation has already run for the pinned host by then. The pinned-host PRD guarantee and refusal ordering still need a common design.
 blocker: null
 ```
 
@@ -158,18 +162,25 @@ blocker: null
 id: AE-07
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies:
   - AE-03
 objective: Deterministic progress detection.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Cloud and IDE change requests reset the stall counter on a material workspace change or a child-delivered workspace change. Ticket writes cannot hide a stall before verification, and a sustained series of duplicate edits, empty diffs or read-only turns triggers a progress check.
+  - Successful platform writes remain progress on platform-only work and while delivering a change that already passed verification. Verify these categories alongside restored counters on resume.
+  - At the stall limit both loops record the reason and allow a structured blocker to end a forced change turn without an edit or an extra retry.
 evidence:
-  - CI acceptance results
+  - 2026-11-30 the shared run-guards suite passed 361 tests in 25 files. The ticket-write regression covers the stall threshold across a saved snapshot, and the verified-wrap-up replay still passes.
+  - Brain IDE progress and ship-gate tests passed 51 tests in 4 files.
+  - The IDE binds platform-write classification. Cloud currently supplies no platform-write credit. The shared runner passed 138 tests across 15 files after adding typed blocker settlement, including both forced-menu paths, rejected no-change claims, redaction and late steering.
+  - Brain host integration passed 54 tests in 5 files and cloud adapter and terminal settlement passed 34 in 4 files. A production cloud and IDE workload still needs to exercise the full progress timeline.
 blocker: null
 ```
+
+For `AE-G005`, the shared runner accepts a bounded `report_blocker` with a reason, evidence and next action on the IDE deferred change turn and the cloud equivalent for an assigned, repository-bound change. It redacts the report before recording an incomplete outcome. The cloud returns its leases and revokes the run principal without finalizing a pull request. A late steer or active child keeps the run open.
 
 ### AE-08 — Typed blocker reporting
 
@@ -215,7 +226,7 @@ blocker: null
 id: AE-10
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies:
@@ -223,9 +234,13 @@ dependencies:
   - AE-09
 objective: Deterministic completion gates.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Cloud and IDE code delivery requires a current diff, successful checks for that diff and independent review under the configured policy.
+  - Failed or stale checks, a self-review, and missing outgoing delivery evidence hold completion and expose a machine-readable reason.
+  - Exercise both a held finish that recovers after new evidence and a verified finish that delivers once. Cover read-only objectives separately so they can finish without a fabricated diff.
 evidence:
-  - CI acceptance results
+  - 2026-11-30 shared finish and progress tests passed 24 tests in 2 files. The 90-test API wave included cloud finish ports, branch CI and draft-PR tests and passed all 9 files.
+  - The 51-test Brain IDE wave included outgoing ship-gate preflight coverage.
+  - Still open is a cloud and IDE delivery fixture that binds evidence to the exact diff, proves the independent review, and rejects a green check for a prior revision before delivering once.
 blocker: null
 ```
 
@@ -254,7 +269,7 @@ blocker: null
 id: AE-12
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies:
@@ -262,9 +277,13 @@ dependencies:
   - WC-13
 objective: Crash recovery and fleet redispatch.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Interrupt a cloud execution before and after an acknowledged write. Eligible redispatch resumes from the durable checkpoint, retries unfinished work once, reconciles acknowledged effects and records the original attempt history. An uncertain mutation requires explicit recovery review.
+  - Concurrent redispatch claims have one owner and stranded work reaches an explicit recoverable or terminal state.
+  - Interrupt an IDE-hosted run and reload the extension. The local journal remains recoverable after a server-list refresh with the same execution or sync identifier, while remote observations do not enter local recovery.
 evidence:
-  - CI acceptance results
+  - 2026-11-30 the 62-test API wave passed write-ahead and reconstruction coverage. The 90-test API wave passed safe host redispatch, unsafe intent refusal and retry ceiling coverage.
+  - VS Code recovery, chat rail and host lifecycle passed 44 tests in 3 files, including a journal whose SyncId collides with a platform execution id. Local-first ingestion passed 16 tests, including legacy mapping migration.
+  - Still open is a crash injection through a live cloud Worker and runner that reconciles an acknowledged write and verifies single ownership of redispatch.
 blocker: null
 ```
 
@@ -292,18 +311,22 @@ blocker: null
 id: AE-14
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies:
   - AVR-04
 objective: Agent-to-agent handoffs.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A parent delegates a bounded task to a named agent; a handoff records the objective, acceptance criteria, authorized resources, budget and parent-run ID.
+  - The child cannot exceed the grant, and replaying a handoff ID returns the same child. The parent sees a typed result or blocker even after either side restarts.
 evidence:
-  - CI acceptance results
+  - Shared agent-run subagent tests passed in the 120-test group. The IDE child journal and child spawner cases passed in the 53-test VS Code run.
+  - Stable replay across both hosts with membership, budget and result evidence remains unverified.
 blocker: null
 ```
+
+Persist the handoff under a stable parent-child ID in the run journal. Use AVR-04 to resolve roles and pass result evidence back through the run inbox.
 
 ### AE-15 — Parallel task execution
 
@@ -370,8 +393,9 @@ arc: make
 source: PRD-37
 dependencies: []
 objective: Autonomous incident remediation.
+design: Link synthetic incident events to a scoped run template with evidence collection and human approval for production mutations. Persist event identity and recovery state.
 acceptance:
-  - Meets the program definition of done in this file.
+  - In staging, replay one synthetic incident twice and verify one run collects evidence, requests approval and executes only the approved remediation after authorization.
 evidence:
   - CI acceptance results
 blocker: null
@@ -440,14 +464,17 @@ blocker: null
 id: AE-22
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies: []
 objective: Model failover and learned routing.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A transient model failure advances to a permitted candidate within the original policy and budget. A terminal data-policy or authorization decision stops the route.
+  - Only verified, attributable execution outcomes update routing evidence. Reserved and duplicate outcome IDs cannot influence learnings, and a held-out replay compares the routing policy to a pinned baseline.
 evidence:
-  - CI acceptance results
+  - The model router passed 36 tests in 4 files, the API learned-routing route tests passed within the 18-test focused run alongside semantic cache, and learned-routing passed 57 tests in 8 files after restoring its locked memory package versions. Replay against a pinned routing baseline and a complete allowed-failover matrix remain open.
 blocker: null
 ```
+
+**Design.** Apply failover classification and policy checks in the shared router on every candidate. Join route evidence to idempotent run outcomes scoped to tenant, task role and model revision.

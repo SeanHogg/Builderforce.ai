@@ -29925,6 +29925,7 @@
       "cnameRecord": "2. Point traffic here",
       "visit": "Open {hostname}",
       "cnameMissing": "Ownership is verified, but the CNAME record is not pointing here yet.",
+      "claimChanged": "The domain claim changed during verification. Reload the page and try again.",
       "genericError": "Something went wrong. Try again.",
       "status": {
         "unset": "Not set",
@@ -40604,6 +40605,12 @@
       "ingressPreviewOriginInvalid": "The preview could not start: its isolated address is not valid.",
       "ingressAppOriginMismatch": "The security shield blocked a request that reached the app through another app's preview.",
       "ingressAppOriginRequired": "The app could not start: it needs its own isolated preview address.",
+      "ingressHandoffConflict": "Another app is using the shared preview. Stop that preview before starting this one.",
+      "agentToolNotAllowed": "The agent does not have permission to use this tool.",
+      "agentPathInvalid": "The agent cannot access this path in the workspace.",
+      "agentServiceNotAllowed": "The agent does not have permission to use this service.",
+      "codeBlocked": "The security shield blocked code that failed a security check.",
+      "codeScanIncomplete": "The security shield could not finish scanning the code.",
       "ingressSharedPreviewOrigin": "This app shares its preview address with other apps.",
       "egressPolicyInvalid": "The app's network policy was not valid, so it runs under the strictest one.",
       "processMessageUndeliverable": "A process was stopped because a message to it could not be delivered."

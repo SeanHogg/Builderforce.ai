@@ -1,5 +1,22 @@
 
 
+import type { CanvasMediaSink } from '@/domains/canvas/application/ImportCanvasFile';
+import { mediaUrl } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
+
+/**
+ * THE sink every byte a board takes in goes through — a dropped or pasted file, a Word figure, an
+ * attachment kept for a later read: this device's blob store, on board `boardId`, for guests and
+ * signed-in people alike. The upload queue sends the bytes on once there is an account and a network.
+ */
+export function boardMediaSink(boardId: string): CanvasMediaSink {
+  return async (file, kind) => {
+    // Loaded on use, as everywhere: the store's runtime stays out of the board's first paint.
+    const { storeCanvasMedia } = await import('@/lib/canvasMediaStore');
+    const source = await storeCanvasMedia(file, kind, boardId);
+    return { url: source.url, reference: mediaUrl(source.id) };
+  };
+}
+
 /** Horizontal gap between objects created by one multi-file drop, so a folder
  * dropped at once lands as a readable row rather than a single stack. */
 export const IMPORT_COLUMN_GAP = 360;

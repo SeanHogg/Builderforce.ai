@@ -45,6 +45,7 @@ export async function settleBrainRun(run: BrainRunContext, outcome: RunOutcome, 
   if (outcome.kind === 'failed') {
     // A Stop settles quietly; a port's exception is re-thrown as it was thrown.
     if (outcome.reason === RUN_CANCELLED_REASON || c.abort?.signal.aborted) return;
+    if (outcome.blocker) throw new Error(outcome.reason);
     if (outcome.cause !== undefined) throw outcome.cause;
     // A turn that could not be recorded (its narration could not be saved) fails the run as it does in the loop.
     if (last.keepFailed !== undefined) throw last.keepFailed;

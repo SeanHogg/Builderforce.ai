@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import { DOCUMENT_REMARK_PLUGINS, MARKDOWN_REHYPE_PLUGINS } from '@/lib/markdownPipeline';
 import styles from '../styles/bodies.module.css';
 import documentsStyles from '../styles/documents.module.css';
@@ -9,6 +9,16 @@ import { DocumentEditor } from '../DocumentEditor';
 import type { CreationBodyProps } from './types';
 import { useCreationNodeActions } from './nodeActions';
 import { AuthoredContent } from './shared';
+import { resolveMarkdownMediaUrl } from '@/domains/canvas/infrastructure/localFirst/boardMediaUrls';
+import { MEDIA_URL_PREFIX } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
+
+/**
+ * A figure the document holds on this device is `media:<id>` in its markdown (an imported Word figure
+ * keeps its `?docx-rel=`): it renders from its object URL. Every other URL — and a figure whose bytes
+ * are not on this page — goes through react-markdown's own safety filter.
+ */
+const documentUrlTransform = (url: string): string =>
+  (url.startsWith(MEDIA_URL_PREFIX) ? resolveMarkdownMediaUrl(url) : undefined) ?? defaultUrlTransform(url);
 
 /**
  * A document object rendered AS a document — the pages, headings, tables and
@@ -72,7 +82,7 @@ export function DocumentBody({ data }: CreationBodyProps) {
     {actions}
     <div className={`${styles.documentSheet} nowheel nodrag`} role="region" aria-label={data.title} tabIndex={0}>
       <div className={styles.documentPage} data-paginated={paginated ? 'true' : undefined}>
-        <div className={documentsStyles.documentMarkdown}><ReactMarkdown remarkPlugins={DOCUMENT_REMARK_PLUGINS} rehypePlugins={MARKDOWN_REHYPE_PLUGINS}>{pages[page] ?? document.markdown}</ReactMarkdown></div>
+        <div className={documentsStyles.documentMarkdown}><ReactMarkdown remarkPlugins={DOCUMENT_REMARK_PLUGINS} rehypePlugins={MARKDOWN_REHYPE_PLUGINS} urlTransform={documentUrlTransform}>{pages[page] ?? document.markdown}</ReactMarkdown></div>
         {paginated && <span className={styles.documentPageNumber} aria-hidden>{page + 1}</span>}
       </div>
     </div>

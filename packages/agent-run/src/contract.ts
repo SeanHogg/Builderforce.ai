@@ -35,6 +35,7 @@ import type { EntryPoint } from "@builderforce/learned-routing";
 import type { ShipPolicy } from "@builderforce/run-guards";
 import type { DeliveryLedger, PlatformTools } from "./surface.js";
 import type { RunEvent } from "./runEvents.js";
+import type { RunBlockerReport } from "./policy/guards/forced/blocker.js";
 import type { RunRef } from "./runRef.js";
 import type { RunState } from "./runStateTypes.js";
 import type { ModelTransport, RunMessage, RunPart } from "./contractModel.js";
@@ -348,8 +349,10 @@ export const RUN_CANCELLED_REASON = "cancelled";
 
 export type RunOutcomeKind = 'finished' | 'paused' | 'yielded' | 'failed';
 
+export type { RunBlockerReport } from "./policy/guards/forced/blocker.js";
+
 export type RunOutcome =
   | { kind: 'finished'; output: string; state: RunState }
   | { kind: 'paused'; question: string; approvalId: string; state: RunState }
   | { kind: 'yielded'; state: RunState }          // maxSteps reached; resume later
-  | { kind: 'failed'; reason: string; state: RunState; cause?: unknown; exhausted?: boolean; failureStreak?: number };  // cause: a non-transport exception the surface may need to re-throw; exhausted: a budget or breaker ended it; failureStreak: the failed calls in a row that tripped the breaker
+  | { kind: 'failed'; reason: string; state: RunState; cause?: unknown; exhausted?: boolean; failureStreak?: number; blocker?: RunBlockerReport };  // cause: a non-transport exception the surface may need to re-throw; exhausted: a budget or breaker ended it; failureStreak: the failed calls in a row that tripped the breaker

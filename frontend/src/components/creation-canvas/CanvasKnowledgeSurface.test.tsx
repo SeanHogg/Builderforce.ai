@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeGraphSource } from '@builderforce/knowledge-graph-view';
 
@@ -33,10 +33,12 @@ const GRAPH = {
 
 function stubSource(graphs: KnowledgeGraph[]) {
   const load = vi.fn(async (_rootId: string, _q?: { focus?: string[] }) => graphs[0] ?? null);
-  const source: KnowledgeGraphSource = {
+  // The surface disposes the source it built on unmount / replacement (the browser source's `dispose`).
+  const source: KnowledgeGraphSource & { dispose(): Promise<void> } = {
     scopes: async () => graphs.map((g) => ({ rootId: g.scope.rootId, title: g.scope.rootId, packs: g.scope.packs })),
     load,
     review: () => (async function* () { /* never reviews here */ })(),
+    dispose: vi.fn(async () => undefined),
   };
   mocks.createKnowledgeSource.mockReturnValue(source);
   return { source, load };
@@ -98,12 +100,11 @@ describe('CanvasKnowledgeSurface', () => {
     expect(load).toHaveBeenCalledWith('p', { focus: [REF] });
   });
 
-  it('opens on the review launcher when the chip asked to choose a folder', async () => {
+  it('opens the Reviews panel when the chip asked to choose a folder', async () => {
     window.history.replaceState(null, '', '/?surface=knowledge&kgReview=1');
     stubSource([]);
     render(<CanvasKnowledgeSurface projectId={7} onExit={vi.fn()} />);
-    const launcher = await screen.findByRole('button', { name: 'Review a folder' });
-    await waitFor(() => expect(document.activeElement).toBe(launcher));
+    expect(await screen.findByTestId('kg-review-idle')).toBeTruthy();
   });
 
   it('hands Fix with agent to the canvas composer as a prefilled draft', async () => {
@@ -132,7 +133,8 @@ describe('CanvasKnowledgeSurface', () => {
     render(<CanvasKnowledgeSurface projectId={7} onExit={onExit} />);
     const region = screen.getByTestId('canvas-knowledge-surface');
     await openList();
-    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Search the graph' }));
+    fireEvent.keyDown(await screen.findByRole('searchbox'), { key: 'Escape' });
     expect(onExit).not.toHaveBeenCalled();
     fireEvent.keyDown(region, { key: 'Escape' });
     expect(onExit).toHaveBeenCalledTimes(1);
@@ -141,6 +143,6 @@ describe('CanvasKnowledgeSurface', () => {
 
 /** The view opens on the 2D graph; these tests read the list (its text alternative), so open it first. */
 async function openList(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole('radio', { name: 'List' })); // the View group is a segmented radio group
+  fireEvent.click(await screen.findByRole('button', { name: 'List' }));
   return screen.findByTestId('kg-list');
 }

@@ -73,7 +73,7 @@ describe('runMemoryEmbeddingBackfill — the fingerprint sweep (1371)', () => {
     const { db, sets } = updatesDb();
     const r = await runMemoryEmbeddingBackfill(cf, db, 4);
     expect(r.runDeltaFindings).toBe(1);
-    expect(Object.keys(sets[0]!).sort()).toEqual(['embedding', 'embeddingFingerprint', 'embeddedAt']);
+    expect(Object.keys(sets[0]!).sort()).toEqual(['embeddedAt', 'embedding', 'embeddingFingerprint']);
     expect(sets[0]!.embeddingFingerprint).toBe(MEMORY_EMBEDDING_FINGERPRINT);
     expect(doubles.dispatch.mock.calls[0]![0].input).toEqual(['card text']);
   });

@@ -190,6 +190,33 @@ export interface SyncPullStore {
     limit: number,
     readerUserId?: string,
   ): Promise<SyncRecordRow[]>;
+  /**
+   * Of `boardIds`, the boards `userId` may READ in the tenant (the same membership rule the Canvas
+   * pull gate uses). One statement, every id a bound parameter.
+   */
+  readableBoardIds(tenantId: number, userId: string, boardIds: readonly string[]): Promise<string[]>;
+  /**
+   * Snapshot page of the Canvas records of THESE boards only (a board by its id, a child by
+   * `payload.boardId`), keyset-paginated by (entityType, clientEntityId) like `snapshotAfter`, with
+   * the same readable-board gate for `readerUserId`.
+   */
+  canvasBoardRecordsAfter(
+    tenantId: number,
+    destinationKey: string,
+    boardIds: readonly string[],
+    after: { entityType: string; clientEntityId: string } | null,
+    limit: number,
+    readerUserId: string,
+  ): Promise<SyncRecordRow[]>;
+}
+
+/**
+ * Bring boards' Canvas pull projection in line with their rows before a board-scoped pull reads it
+ * (`reconcileCanvasBoards`). Wired by the composition (`syncStoresFor`): the projector is a use
+ * case, not part of the persistence adapter.
+ */
+export interface CanvasPullProjector {
+  projectCanvasBoards(tenantId: number, boardIds: readonly string[]): Promise<void>;
 }
 
 /**
@@ -366,8 +393,11 @@ export interface SyncBatchUnit extends SyncUnitOfWork {
  * destination binding, pull), plus ONE transaction per push batch.
  */
 export interface SyncStores
-  extends SyncPullStore, Pick<SyncStoreSet, 'findEvent' | 'acceptedEventIds' | 'findMapping'> {
+  extends SyncPullStore, CanvasPullProjector, Pick<SyncStoreSet, 'findEvent' | 'acceptedEventIds' | 'findMapping'> {
   references: SyncReferenceReader;
   /** One transaction around the whole batch; a throw out of `work` rolls the batch back. */
   transact<R>(work: (batch: SyncBatchUnit) => Promise<R>): Promise<R>;
 }
+
+/** What the persistence adapter itself provides: everything but the projector the composition adds. */
+export type SyncRepositoryStores = Omit<SyncStores, keyof CanvasPullProjector>;

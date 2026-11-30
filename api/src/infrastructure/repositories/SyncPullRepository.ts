@@ -10,10 +10,13 @@
  * statement, so the caller advances its cursor against the snapshot the rows were read in.
  * `minChangeWatermark` / `changesAfter` are served by
  * `idx_sync_changes_destination_txid (tenant_id, destination_key, txid, seq)`.
+ *
+ * A board-scoped pull (`readableBoardIds`, `canvasBoardRecordsAfter`) names at most 50 boards; every
+ * id is a bound parameter (`inArray` / `sql` placeholders), never interpolated text.
  */
 
 import type { SQL } from 'drizzle-orm';
-import { and, asc, eq, gt, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, notInArray, or, sql } from 'drizzle-orm';
 import type { SyncChangeRow, SyncPullStore, SyncRecordRow } from '../../application/sync/syncPorts';
 import { readableBoardIdsSql } from '../../application/creation/sessionMemberSql';
 import { CANVAS_ENTITY_TYPES, type LocalEntityType, type LocalRecord } from '../../domain/sync/syncProtocol';
@@ -64,8 +67,41 @@ function canvasReadableRecords(tenantId: number, readerUserId: string | undefine
   if (!readerUserId) return undefined;
   return or(
     notInArray(syncRecords.entityType, [...CANVAS_ENTITY_TYPES]),
-    sql`CASE WHEN ${syncRecords.entityType} = 'canvas-board' THEN ${syncRecords.clientEntityId} ELSE ${syncRecords.payload} ->> 'boardId' END IN ${readableBoardIdsSql(tenantId, readerUserId)}`,
+    sql`${recordBoardIdSql()} IN ${readableBoardIdsSql(tenantId, readerUserId)}`,
   );
+}
+
+/** The board a Canvas `sync_records` row belongs to: its own id for a board, `payload.boardId` for a child. */
+function recordBoardIdSql(): SQL {
+  return sql`CASE WHEN ${syncRecords.entityType} = 'canvas-board' THEN ${syncRecords.clientEntityId} ELSE ${syncRecords.payload} ->> 'boardId' END`;
+}
+
+/** Strictly after the last served (entityType, clientEntityId) pair; nothing on the first page. */
+function snapshotKeyset(after: { entityType: string; clientEntityId: string } | null): SQL | undefined {
+  return after
+    ? or(
+      gt(syncRecords.entityType, after.entityType),
+      and(eq(syncRecords.entityType, after.entityType), gt(syncRecords.clientEntityId, after.clientEntityId)),
+    )
+    : undefined;
+}
+
+function toRecordRow<R extends { entityType: string; provenance: unknown }>(row: R): Omit<R, 'entityType' | 'provenance'> & Pick<SyncRecordRow, 'entityType' | 'provenance'> {
+  return {
+    ...row,
+    entityType: row.entityType as LocalEntityType,
+    provenance: (row.provenance ?? {}) as Record<string, unknown>,
+  };
+}
+
+/** One keyset page of `sync_records` in (entityType, clientEntityId) order. */
+function selectRecords(db: Db, tenantId: number, limit: number, ...conditions: Array<SQL | undefined>) {
+  return db
+    .select(RECORD_COLUMNS)
+    .from(syncRecords)
+    .where(scopedToTenant(syncRecords, tenantId, ...conditions))
+    .orderBy(asc(syncRecords.entityType), asc(syncRecords.clientEntityId))
+    .limit(limit);
 }
 
 /** The same gate over `sync_changes`, whose board lives in the stored record's payload. */
@@ -143,23 +179,40 @@ export function createSyncPullStore(db: Db, options: { xminWarnAge?: number } = 
     },
 
     async snapshotAfter(tenantId, destinationKey, after, limit, readerUserId): Promise<SyncRecordRow[]> {
-      const afterKeyset = after
-        ? or(
-          gt(syncRecords.entityType, after.entityType),
-          and(eq(syncRecords.entityType, after.entityType), gt(syncRecords.clientEntityId, after.clientEntityId)),
-        )
-        : undefined;
-      const rows = await db
-        .select(RECORD_COLUMNS)
-        .from(syncRecords)
-        .where(scopedToTenant(syncRecords, tenantId, eq(syncRecords.destinationKey, destinationKey), afterKeyset, canvasReadableRecords(tenantId, readerUserId)))
-        .orderBy(asc(syncRecords.entityType), asc(syncRecords.clientEntityId))
-        .limit(limit);
-      return rows.map((row) => ({
-        ...row,
-        entityType: row.entityType as LocalEntityType,
-        provenance: (row.provenance ?? {}) as Record<string, unknown>,
-      }));
+      const rows = await selectRecords(
+        db,
+        tenantId,
+        limit,
+        eq(syncRecords.destinationKey, destinationKey),
+        snapshotKeyset(after),
+        canvasReadableRecords(tenantId, readerUserId),
+      );
+      return rows.map(toRecordRow);
+    },
+
+    async readableBoardIds(tenantId, userId, boardIds): Promise<string[]> {
+      if (boardIds.length === 0) return [];
+      const result = await db.execute(sql`
+        SELECT readable.board_id AS board_id
+        FROM ${readableBoardIdsSql(tenantId, userId)} AS readable(board_id)
+        WHERE readable.board_id IN (${sql.join(boardIds.map((id) => sql`${id}`), sql`, `)})
+      `);
+      return (result.rows as Array<{ board_id: unknown }>).map((row) => String(row.board_id));
+    },
+
+    async canvasBoardRecordsAfter(tenantId, destinationKey, boardIds, after, limit, readerUserId): Promise<SyncRecordRow[]> {
+      if (boardIds.length === 0) return [];
+      const rows = await selectRecords(
+        db,
+        tenantId,
+        limit,
+        eq(syncRecords.destinationKey, destinationKey),
+        inArray(syncRecords.entityType, [...CANVAS_ENTITY_TYPES]),
+        sql`${recordBoardIdSql()} IN (${sql.join(boardIds.map((id) => sql`${id}`), sql`, `)})`,
+        snapshotKeyset(after),
+        canvasReadableRecords(tenantId, readerUserId),
+      );
+      return rows.map(toRecordRow);
     },
   };
 }

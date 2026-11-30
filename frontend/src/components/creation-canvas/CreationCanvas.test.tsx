@@ -1063,7 +1063,10 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // `role="checkbox"` inside the Mode pane, not `menuitemcheckbox` children of a
     // menu, and the accessible name carries the row's description and state.
     const autoApply = screen.getByRole('checkbox', { name: /^Auto mode/ });
+    expect(autoApply).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(autoApply);
     expect(autoApply).toHaveAttribute('aria-checked', 'true');
+    expect(localStorage.getItem('brain.autoApprove')).toBe('1');
     fireEvent.click(autoApply);
     expect(autoApply).toHaveAttribute('aria-checked', 'false');
     expect(localStorage.getItem('brain.autoApprove')).toBe('0');
@@ -1661,7 +1664,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     rerender(<CreationNode {...props} id="model-card" data={{
       kind: 'model3d', title: 'Bracket', status: 'Generated', outputUrl: artifact.url, thumbnailUrl: artifact.previewImageUrl,
     }} />);
-    expect(screen.getByRole('img', { name: 'Bracket preview' })).toHaveAttribute('src', artifact.previewImageUrl);
+    expect(screen.getByRole('img', { name: 'Preview of Bracket' })).toHaveAttribute('src', artifact.previewImageUrl);
   });
 
   it('imports tabular data and creates a connected visualization', async () => {

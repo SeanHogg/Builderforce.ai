@@ -871,15 +871,6 @@ var LOCAL_FIRST_POLICY = Object.freeze({
   gitRemotes: false
 });
 
-// ../packages/local-first/src/records.ts
-var CANVAS_ENTITY_TYPES = [
-  "canvas-board",
-  "canvas-object",
-  "canvas-edge",
-  "canvas-timeline",
-  "canvas-media"
-];
-
 // ../packages/local-first/src/payloadHash.ts
 function fnv1a32(text, seed = 2166136261) {
   let hash = seed >>> 0;
@@ -893,6 +884,15 @@ function hashPayload(payload) {
   const text = JSON.stringify(payload) ?? "null";
   return `fnv1a:${fnv1a32(text).toString(16).padStart(8, "0")}`;
 }
+
+// ../packages/local-first/src/records.ts
+var CANVAS_ENTITY_TYPES = [
+  "canvas-board",
+  "canvas-object",
+  "canvas-edge",
+  "canvas-timeline",
+  "canvas-media"
+];
 
 // ../packages/local-first/src/recordPayloadMarker.ts
 var NULL_PAYLOAD_HASH = hashPayload(null);

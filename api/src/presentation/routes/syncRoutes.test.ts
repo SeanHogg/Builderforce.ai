@@ -109,4 +109,14 @@ describe('sync routes', () => {
     expect(body.records).toEqual([]);
     expect(typeof body.cursor).toBe('string');
   });
+
+  it('refuses a board-scoped pull whose boardIds are not board UUIDs, or more than 50, with 400', async () => {
+    const { routes } = app();
+    const notUuid = await post(routes, '/pull', { destination: { kind: 'bound' }, boardIds: ['not-a-board'] });
+    expect(notUuid.status).toBe(400);
+    expect(await notUuid.json()).toEqual({ error: 'invalid_board_ids' });
+    const many = Array.from({ length: 51 }, (_, n) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`);
+    const tooMany = await post(routes, '/pull', { destination: { kind: 'bound' }, boardIds: many });
+    expect(tooMany.status).toBe(400);
+  });
 });

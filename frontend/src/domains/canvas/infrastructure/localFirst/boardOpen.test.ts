@@ -8,6 +8,7 @@ import { createWebSyncLease } from '@/lib/localFirst/webSyncLease';
 import { commitBoardDiff, createBoard } from './boardCommit';
 import { openBoard, reconcileBoard } from './boardOpen';
 import { readBoard } from './boardReplica';
+import { BOARD_NOT_READABLE, createPullBoardSource } from './pullBoardSource';
 import type { ObjectPayload } from './boardRecords';
 import { ACCOUNT, boardOf, createFakeBoardServer, openTestStore, sticky, testContext, uuid } from './boardTestkit';
 import type { CanvasBoard } from '../../domain/canvasBoard';
@@ -32,7 +33,7 @@ async function syncedBoard() {
   });
   open.push({ close: () => driver.stop() });
   await driver.syncNow();
-  const source = { read: async (id: string) => server.snapshot(id) };
+  const source = createPullBoardSource({ transport: server.transport, destination: ACCOUNT });
   return { server, store, ctx, boardId, x, y, source, options: { store, destination: ACCOUNT, source, report: () => undefined } };
 }
 
@@ -85,6 +86,24 @@ describe('open a board local first', () => {
     expect([title(outcome.rebased!, x), title(outcome.rebased!, y), title(outcome.rebased!, z)]).toEqual(['local', 'peer', 'Z']);
     // The local edit is still owed to the server.
     expect((await store.read((tx) => tx.pending())).some((event) => event.clientEntityId === x)).toBe(true);
+  });
+
+  it('asks the pull for the one board it opens', async () => {
+    const { server, boardId, options } = await syncedBoard();
+    await (await openBoard(options, boardId)).reconciled;
+    expect(server.pulls.map((pull) => pull.boardIds)).toEqual([[boardId]]);
+  });
+
+  it('treats a board whose access was revoked as offline and keeps the replica', async () => {
+    const { server, store, boardId, x } = await syncedBoard();
+    const reported: unknown[] = [];
+    server.revoke(boardId);
+    const outcome = await reconcileBoard({
+      store, destination: ACCOUNT, source: createPullBoardSource({ transport: server.transport, destination: ACCOUNT }), report: (_where, error) => { reported.push(error); },
+    }, boardId, (await readBoard(store, boardId))!);
+    expect(outcome).toEqual({ kind: 'offline', error: BOARD_NOT_READABLE });
+    expect(reported).toHaveLength(1);
+    expect((await readBoard(store, boardId))!.board.nodes.map((node) => node.id)).toContain(x);
   });
 
   it('keeps the replica and reports when the server cannot be read', async () => {

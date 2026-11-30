@@ -33,6 +33,7 @@ import {
   type LocalFirstStore,
   type PlatformPolicy,
   type SyncLease,
+  type SyncTransport,
 } from '@builderforce/local-first';
 import { API_ORIGIN } from '../apiOrigin';
 import { getAuthHeaders } from '../apiClient';
@@ -98,6 +99,11 @@ export interface WebSyncDriver {
   stop(): void;
   status(): WebSyncStatus;
   subscribe(listener: (status: WebSyncStatus) => void): () => void;
+  /**
+   * The driver's own sync transport (same guarded fetch, headers and base URL): what a board-scoped
+   * pull (`pullBoardSource`) reads through, so there is one transport per page, not a second one.
+   */
+  readonly transport: SyncTransport;
 }
 
 const DEFAULT_DEBOUNCE_MS = 400;
@@ -148,13 +154,14 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
     return response;
   };
 
+  const transport = createHttpSyncTransport({
+    fetch: transportFetch,
+    baseUrl: options.baseUrl ?? API_ORIGIN,
+    headers: options.headers ?? (() => getAuthHeaders()),
+  });
   const coordinator = createSyncCoordinator({
     store: options.store,
-    transport: createHttpSyncTransport({
-      fetch: transportFetch,
-      baseUrl: options.baseUrl ?? API_ORIGIN,
-      headers: options.headers ?? (() => getAuthHeaders()),
-    }),
+    transport,
     policy: options.policy ?? webPlatformPolicy(),
     deviceId: options.deviceId,
     lease: options.lease ?? createWebSyncLease({ deviceId: options.deviceId }),
@@ -273,6 +280,7 @@ export function createWebSyncDriver(options: WebSyncDriverOptions): WebSyncDrive
   const onFocus = (): void => { trigger(); };
 
   return {
+    transport,
     trigger,
     syncNow,
     status: () => current,

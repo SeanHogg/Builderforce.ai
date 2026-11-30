@@ -22,7 +22,7 @@ import {
   type SiteTrafficSummary,
 } from '@/lib/growthApi';
 import { useFormat } from "@/i18n/useFormat";
-import { faultText } from '@/lib/apiClient';
+import { ApiRequestError, faultText } from '@/lib/apiClient';
 import { StatTile } from '@/components/ui/StatTile';
 // ---------------------------------------------------------------------------
 // Shared chrome
@@ -147,7 +147,9 @@ export function SiteDomainPanel({ projectId }: { projectId: number }) {
       setState(next);
       setHostname(next.hostname ?? '');
     } catch (e) {
-      setError(faultText(e, t('genericError')));
+      setError(e instanceof ApiRequestError && e.code === 'domain_claim_changed'
+        ? t('claimChanged')
+        : faultText(e, t('genericError')));
     } finally {
       setBusy(false);
     }

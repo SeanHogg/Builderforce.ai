@@ -30667,6 +30667,7 @@
       "cnameRecord": "2. Traffic hierher leiten",
       "visit": "{hostname} öffnen",
       "cnameMissing": "Der Besitz ist bestätigt, aber der CNAME-Eintrag zeigt noch nicht hierher.",
+      "claimChanged": "Der Domainanspruch hat sich während der Prüfung geändert. Lade die Seite neu und versuche es erneut.",
       "genericError": "Etwas ist schiefgelaufen. Bitte erneut versuchen.",
       "status": {
         "unset": "Nicht gesetzt",
@@ -41548,6 +41549,12 @@
       "ingressPreviewOriginInvalid": "Die Vorschau konnte nicht starten: Ihre isolierte Adresse ist ungültig.",
       "ingressAppOriginMismatch": "Der Sicherheitsschild hat eine Anfrage blockiert, die die App über die Vorschau einer anderen App erreicht hat.",
       "ingressAppOriginRequired": "Die App konnte nicht starten: Sie braucht ihre eigene isolierte Vorschauadresse.",
+      "ingressHandoffConflict": "Eine andere App nutzt die gemeinsame Vorschau. Beende diese Vorschau, bevor du die neue startest.",
+      "agentToolNotAllowed": "Der Agent darf dieses Werkzeug nicht verwenden.",
+      "agentPathInvalid": "Der Agent kann auf diesen Pfad im Arbeitsbereich nicht zugreifen.",
+      "agentServiceNotAllowed": "Der Agent darf diesen Dienst nicht verwenden.",
+      "codeBlocked": "Der Sicherheitsschild hat Code blockiert, der eine Sicherheitsprüfung nicht bestanden hat.",
+      "codeScanIncomplete": "Der Sicherheitsschild konnte die Codeprüfung nicht abschließen.",
       "ingressSharedPreviewOrigin": "Diese App teilt ihre Vorschauadresse mit anderen Apps.",
       "egressPolicyInvalid": "Die Netzwerkrichtlinie der App war ungültig, daher läuft sie mit der strengsten.",
       "processMessageUndeliverable": "Ein Prozess wurde beendet, weil ihm eine Nachricht nicht zugestellt werden konnte."

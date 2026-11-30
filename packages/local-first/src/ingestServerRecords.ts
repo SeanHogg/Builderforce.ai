@@ -110,9 +110,19 @@ function sameServerKey(mapping: ServerMapping, serverId: string): boolean {
  * The mapping a server row already has, in its account (earliest wins): a tier ticket's
  * `kind:ref` is its `externalRef`; anything else is its server key (`syncId`, or legacy text).
  */
-function mappingOfRow(tx: LocalFirstTransaction, row: ServerRecordRow): ReturnType<LocalFirstTransaction['mappingByServerId']> {
+async function mappingOfRow(tx: LocalFirstTransaction, row: ServerRecordRow): Promise<ServerMapping | undefined> {
   const ref = parseEntityRef(row.serverId);
   const scope = accountScopeOf(row.destination);
+  if (row.entityType === 'execution' && ref && 'tier' in ref && ref.tier.kind === 'execution') {
+    const current = await tx.mappingByExternalRef('execution', row.serverId, scope);
+    if (current) return current;
+    // Reuse observations from older builds without taking over a host journal whose SyncId
+    // happens to equal the platform execution id.
+    const legacy = await tx.mappingByServerId('execution', ref.tier.ref, scope);
+    const record = legacy && await tx.get<{ executionId?: number }>('execution', legacy.clientEntityId);
+    if (record?.provenance?.evidence === 'server-observed' && String(record.payload.executionId) === ref.tier.ref) return legacy;
+    return undefined;
+  }
   return ref && 'tier' in ref
     ? tx.mappingByExternalRef(row.entityType, tierRefText(ref.tier), scope)
     : tx.mappingByServerId(row.entityType, row.serverId, scope);
@@ -215,7 +225,7 @@ export async function ingestServerRecords(
         await tx.put(record);
         result.written += 1;
       }
-      if (!mapping || mapping.clientEntityId !== clientId) {
+      if (!mapping || mapping.clientEntityId !== clientId || !sameServerKey(mapping, row.serverId)) {
         // A derived link id may already be mapped (this device linked it and the server imported
         // it): keep that mapping's version, only learn the server id; never reset it to 1.
         const known = await tx.mapping(row.entityType, clientId, row.destination);

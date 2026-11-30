@@ -13,7 +13,7 @@ const { AuthProvider, useAuth } = await import('./AuthContext');
  * takes them off the device.
  */
 describe('AuthProvider sign-out and the Brain\'s journal of unsaved words', () => {
-  it('logout removes every journaled word from the device', () => {
+  it('logout removes every journaled word from the device', async () => {
     localStorage.setItem('bf:pendingWords:1:u-1:42', JSON.stringify([{ eventKey: 'steer:x', text: 'not saved yet', session: 's', at: Date.now() }]));
     localStorage.setItem('bf:pendingBeat:s', String(Date.now()));
     localStorage.setItem('unrelated', 'kept');
@@ -25,5 +25,6 @@ describe('AuthProvider sign-out and the Brain\'s journal of unsaved words', () =
     expect(localStorage.getItem('bf:pendingWords:1:u-1:42')).toBeNull();
     expect(localStorage.getItem('bf:pendingBeat:s')).toBeNull();
     expect(localStorage.getItem('unrelated')).toBe('kept');
+    await act(async () => { await vi.dynamicImportSettled(); });
   });
 });

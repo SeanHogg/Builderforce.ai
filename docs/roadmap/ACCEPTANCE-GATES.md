@@ -5,12 +5,12 @@ The mandatory release pipeline from [05-RELIABILITY-RELEASE.md](./05-RELIABILITY
 | # | Stage | Job today | State |
 |---|---|---|---|
 | 1 | Static analysis and type checking | `verify-frontend` (type-check, lint), `verify-api`, `verify-kernel`, `verify-extension`, per-package jobs in `package-npm` | Present. No CodeQL workflow (`REL-G002`) |
-| 2 | Unit and contract tests | `verify-api`, `verify-run-oracles`, `verify-frontend` (guards, oracles, marketing claims), including `check:roadmap-entries` | Partial: frontend unit tests are not run (`REL-G006`) |
+| 2 | Unit and contract tests | `verify-api`, `verify-run-oracles`, `verify-frontend` (guards, unit shards, oracles, marketing claims), including `check:roadmap-entries` | The four frontend Vitest shards await a green release run (`REL-G006`). |
 | 3 | Integration tests | None identified | **Missing** |
 | 4 | Security and malware scanning | None identified | **Missing** (`SEC-05`, `SEC-06`) |
 | 5 | WebContainer golden-path tests | None | **Missing** (`WC-01`, `REL-11`) |
 | 6 | Autonomous execution acceptance | None | **Missing** (`AE-06`) |
-| 7 | Performance regression tests | `scripts/check-worker-size.mjs` inside `cf-build` (bundle size only) | Partial (`REL-16`) |
+| 7 | Performance regression tests | `scripts/check-worker-size.mjs` inside `cf-build` | The November 30 Linux build passed at 8.90 MiB compressed, 89.0% of the limit. The broader performance gates remain open (`REL-16`). |
 | 8 | Package and deployment verification | `package-npm`, `package-extension`, `verify-distribution`, MCP registry probe | Partial: no Worker `--dry-run` (`REL-G007`), migration dry-run absent (`REL-08`) |
 | 9 | Publish verified release | `deploy-api`, `deploy-frontend`, `publish-*`, then `qa-e2e` (separate `qa-e2e.yml` workflow) | Present. `qa-e2e` added for `REL-03` as an advisory, post-deploy check that does not fail the release; a red commit can still reach the CDN (`REL-G008`) |
 

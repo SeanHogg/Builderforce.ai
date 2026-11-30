@@ -288,7 +288,7 @@ describe('HTML files land as documents, not as source code', () => {
   });
 
   it('hands a dropped image to the media sink and carries the media URL, never a data URL', async () => {
-    const sink = vi.fn(async () => ({ url: 'media:11111111-1111-4111-8111-111111111111' }));
+    const sink = vi.fn(async () => ({ url: 'media:11111111-1111-4111-8111-111111111111', reference: 'media:11111111-1111-4111-8111-111111111111' }));
     const result = await importCanvasFile(new File([new Uint8Array([1, 2, 3])], 'p.png', { type: 'image/png' }), t, undefined, { mediaSink: sink });
     expect(sink).toHaveBeenCalledWith(expect.any(File), 'import');
     expect(result.objects[0]).toMatchObject({ kind: 'image', data: { thumbnailUrl: 'media:11111111-1111-4111-8111-111111111111', outputUrl: 'media:11111111-1111-4111-8111-111111111111' } });
@@ -304,5 +304,50 @@ describe('HTML files land as documents, not as source code', () => {
   it('lets a storage refusal reach the caller, so the person is told why', async () => {
     const sink = vi.fn(async () => { throw new Error('quota-exceeded: partition-full'); });
     await expect(importCanvasFile(new File([new Uint8Array([1])], 'p.png', { type: 'image/png' }), t, undefined, { mediaSink: sink })).rejects.toThrow('quota-exceeded');
+  });
+});
+
+describe('a Word file with figures', () => {
+  const FIGURE_ID = '22222222-2222-4222-8222-222222222222';
+  const PACKAGE_ID = '33333333-3333-4333-8333-333333333333';
+
+  /** One paragraph of text and one embedded PNG figure (`rId5` → `word/media/image1.png`). */
+  const reportWithFigure = (): File => file('report.docx', makeZip({
+    'word/document.xml': '<w:body>'
+      + '<w:p><w:r><w:t>Quarterly chart</w:t></w:r></w:p>'
+      + '<w:p><w:r><w:drawing><wp:docPr id="1" name="Chart"/><a:blip r:embed="rId5"/></w:drawing></w:r></w:p>'
+      + '</w:body>',
+    'word/_rels/document.xml.rels': '<Relationships><Relationship Id="rId5" Target="media/image1.png"/></Relationships>',
+    'word/media/image1.png': 'not-really-a-png',
+  }));
+
+  it('holds each figure through the media sink and links it as media:<id> with its docx relationship', async () => {
+    const sink = vi.fn(async (held: File) => {
+      const id = held.name === 'image1.png' ? FIGURE_ID : PACKAGE_ID;
+      return { url: `blob:page/${id}`, reference: `media:${id}` };
+    });
+    const retain = async (held: File) => ({ sourceMediaUrl: (await sink(held)).url });
+    const imported = await importCanvasFile(reportWithFigure(), t, retain, { mediaSink: sink });
+    const [object] = imported.objects;
+    expect(object?.kind).toBe('document');
+    expect(String(object?.data.markdown)).toContain(`](media:${FIGURE_ID}?docx-rel=rId5)`);
+    expect(String(object?.data.markdown)).not.toContain('blob:');
+    // The package itself is retained by reference for the round-trip export.
+    expect(object?.data.sourceMediaUrl).toBe(`blob:page/${PACKAGE_ID}`);
+    expect(object?.data).not.toHaveProperty('sourceDataUrl');
+  });
+
+  it('lands the text without its figures, and makes no request, when there is no sink', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      const imported = await importCanvasFile(reportWithFigure(), t);
+      const markdown = String(imported.objects[0]?.data.markdown);
+      expect(markdown).toContain('Quarterly chart');
+      expect(markdown).not.toContain('![');
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

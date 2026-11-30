@@ -195,6 +195,18 @@ describe("platform progress: a turn that moved the board is not idle", () => {
     }
   });
 
+  it("trips on successful ticket writes before a requested workspace change is verified", () => {
+    const changePorts = { ...ports, ...platformPorts, expectsChange: () => true };
+    const d = new ProgressDetector({}, changePorts);
+    for (let i = 0; i < NO_PROGRESS_TURNS - 1; i++) {
+      d.observe("builtin_tasks_update", { id: 6421 + i, status: "done" }, okData);
+      expect(d.endTurn()).toBeNull();
+    }
+    const resumed = new ProgressDetector(JSON.parse(JSON.stringify(d.snapshot())), changePorts);
+    resumed.observe("builtin_tasks_update", { id: 6421 + NO_PROGRESS_TURNS, status: "done" }, okData);
+    expect(trip(resumed.endTurn())?.kind).toBe("no_progress");
+  });
+
   it("still trips on a read-only platform tool (a list) with no other progress", () => {
     const d = new ProgressDetector({}, { ...ports, ...platformPorts });
     // The repeated list is neither ground nor churn, so the no-progress window fills.

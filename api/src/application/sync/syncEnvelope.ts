@@ -10,12 +10,13 @@
  * - {@link refuseBeforeInsert}: the per-event checks that refuse an event
  *   before any insert — shape, ids, operation, schema version, sequence,
  *   occurredAt (the ONE G25 gate), payload hash, destination, importer owner.
- * - {@link readPullRequest}: the pull envelope (destination, cursor, limit),
+ * - {@link readPullRequest}: the pull envelope (destination, cursor, limit, boardIds?),
  *   with the page bounded by the ONE import bound.
  */
 
 import { orderPushEvents } from './batchIngestPlan';
 import { syncImporterFor } from './importers';
+import { canvasRowId } from '../creation/sync/canvasSyncPayload';
 import { boundImportPage } from '../../domain/sync/importBounds';
 import { occurredAtError } from '../../domain/sync/occurredAtGate';
 import {
@@ -32,6 +33,8 @@ import type { SyncEventInput } from './syncPorts';
 
 export const MAX_PUSH_EVENTS = 100;
 export const MAX_PULL_RECORDS = 500;
+/** The most boards one board-scoped pull may name (each is projected on demand before the read). */
+export const MAX_PULL_BOARD_IDS = 50;
 const OPERATIONS = new Set(['create', 'update', 'delete', 'import']);
 const DESTINATION_FIELDS = ['platformInstance', 'accountId', 'tenantId', 'projectId', 'repository', 'ticketId'] as const;
 
@@ -253,6 +256,11 @@ export interface PullRequest {
   /** A cursor field that is present but not a string — answered with a resnapshot. */
   cursorMalformed: boolean;
   limit: number;
+  /**
+   * A board-scoped pull: the snapshot-mode Canvas records of these boards only (normalised board
+   * UUIDs, deduplicated). Null for an ordinary destination pull.
+   */
+  boardIds: string[] | null;
 }
 
 export type ReadPullRequestResult = { ok: true; request: PullRequest } | { ok: false; code: string };
@@ -273,6 +281,8 @@ export function readPullRequest(body: unknown): ReadPullRequestResult {
     }
     requested = body.limit;
   }
+  const boardIds = readPullBoardIds(body.boardIds);
+  if (boardIds === false) return { ok: false, code: 'invalid_board_ids' };
   const raw = body.cursor;
   const blank = raw == null || (typeof raw === 'string' && raw.trim() === '');
   return {
@@ -282,6 +292,23 @@ export function readPullRequest(body: unknown): ReadPullRequestResult {
       cursor: !blank && typeof raw === 'string' ? raw : null,
       cursorMalformed: !blank && typeof raw !== 'string',
       limit: boundImportPage(requested, MAX_PULL_RECORDS),
+      boardIds,
     },
   };
+}
+
+/**
+ * `boardIds`: absent ⇒ null; otherwise an array of at most {@link MAX_PULL_BOARD_IDS} board UUIDs
+ * (`canvasRowId`, the same rule the Canvas importers apply) — anything else is `false` (a 400).
+ */
+function readPullBoardIds(raw: unknown): string[] | null | false {
+  if (raw === undefined) return null;
+  if (!Array.isArray(raw) || raw.length > MAX_PULL_BOARD_IDS) return false;
+  const ids = new Set<string>();
+  for (const value of raw) {
+    const id = canvasRowId(value);
+    if (!id) return false;
+    ids.add(id);
+  }
+  return [...ids];
 }

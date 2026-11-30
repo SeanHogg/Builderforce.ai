@@ -30,6 +30,8 @@ import { isSpawnTool } from "./policy/subagents/delegationRequest.js";
 import { blocksChildSpawn, CHILD_SPAWN_REFUSAL } from "./policy/subagents/child.js";
 import { withVolatileTail } from "./turnContext.js";
 import { specValidationSection } from "./policy/verify/specValidation.js";
+import { redactJsonText } from "@builderforce/secret-redaction";
+import { REPORT_BLOCKER_TOOL } from "./policy/guards/forced/blocker.js";
 
 /**
  * What the step decided about its menu before the request is built: the schemas the policy selected, and - when the surface forced the
@@ -242,7 +244,11 @@ export async function completeTurn(
   if (downgrade) await emit(input.ports.events, downgrade);
   return {
     content: completion.content ?? "",
-    toolCalls: (completion.toolCalls ?? []).map((call) => ({ id: call.id, name: call.name, arguments: call.arguments })),
+    toolCalls: (completion.toolCalls ?? []).map((call) => ({
+      id: call.id,
+      name: call.name,
+      arguments: call.name === REPORT_BLOCKER_TOOL.function.name ? redactJsonText(call.arguments) : call.arguments,
+    })),
     meta: { model: completion.model, usage: completion.usage, interrupted: completion.interrupted, ...(completion.parts ? { parts: completion.parts } : {}), ...(completion.meta ? { native: completion.meta } : {}) },
   };
 }

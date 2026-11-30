@@ -23,22 +23,22 @@ Capacity groups are the proposed 90-day allocation from the strategy, not existi
 
 | Program | Priority | Capacity group | Open P0 | Done / total | File |
 |---|---|---|---|---|---|
-| WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 13 | 0 / 20 | [01](./docs/roadmap/01-WEBCONTAINERS.md) |
+| WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 12 | 1 / 20 | [01](./docs/roadmap/01-WEBCONTAINERS.md) |
 | AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 17 | 0 / 22 | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) |
 | AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 17 | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) |
 | SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | [04](./docs/roadmap/04-SECURITY-SHIELD.md) |
-| REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 14 | 0 / 16 | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) |
+| REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 10 | 4 / 16 | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) |
 | HOST — Application Hosting | P1 | Hosting, billing and commercialization: 7% (with COM) | 2 | 0 / 13 | [06](./docs/roadmap/06-APPLICATION-HOSTING.md) |
-| AI — Local AI Runtime | P1 | Local AI, Evermind and knowledge: 10% (with MEM) | 3 | 0 / 14 | [07](./docs/roadmap/07-LOCAL-AI-RUNTIME.md) |
+| AI — Local AI Runtime | P1 | Local AI, Evermind and knowledge: 10% (with MEM) | 3 | 1 / 14 | [07](./docs/roadmap/07-LOCAL-AI-RUNTIME.md) |
 | MEM — Evermind and Knowledge | P1 | Local AI, Evermind and knowledge: 10% (with AI) | 3 | 0 / 14 | [08](./docs/roadmap/08-EVERMIND-KNOWLEDGE.md) |
 | UX — Execution Experience | P1 | Other product capabilities: 3% | 5 | 0 / 11 | [09](./docs/roadmap/09-EXECUTION-EXPERIENCE.md) |
-| COM — Commercialization | P1 | Hosting, billing and commercialization: 7% (with HOST) | 4 | 0 / 10 | [10](./docs/roadmap/10-COMMERCIALIZATION.md) |
+| COM — Commercialization | P1 | Hosting, billing and commercialization: 7% (with HOST) | 3 | 1 / 10 | [10](./docs/roadmap/10-COMMERCIALIZATION.md) |
 
 Everything else is in [MAINTENANCE.md](./docs/roadmap/MAINTENANCE.md), [DEFERRED.md](./docs/roadmap/DEFERRED.md) or [RETIREMENT.md](./docs/roadmap/RETIREMENT.md). Other capabilities get no primary engineering time unless they enable execution, satisfy a contractual obligation or fix a critical security issue.
 
 ## Immediate execution order
 
-The first 20 items. Stripe provisioning and other operator-only actions proceed in parallel rather than waiting for rank 20 ([OPERATOR-DECISIONS.md](./docs/roadmap/OPERATOR-DECISIONS.md)).
+The first 20 items. Operator actions proceed in parallel. Stripe tenant provisioning needs verification. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md).
 
 | Rank | Work item | Entries |
 |---|---|---|
@@ -77,9 +77,23 @@ Progression depends on exit gates, not calendar dates. Weeks are indicative. Sec
 | 5 — Agent Factory and intelligent execution | 17–22 | Agent-generated agents, bounded nested runtimes, local routing, knowledge packs, outcome learning | A parent workforce provisions a child, delegates, verifies and releases the resources |
 | 6 — Scale and commercialization | 21–24 | Multi-tenant load, adversarial and failure-injection testing, cost optimization, billing validation | Commercially viable, secure, repeatable autonomous execution and hosting |
 
-Phase 0 status: `REL-04` is done; `REL-03` has its QA secrets in GitHub (added by the operator) and awaits its first green `qa-e2e` run on `main`; `REL-05` is in progress (server/edge side-effect-free fix landed 2026-11-25, size not yet re-measured; last measured 10.82 MiB); `AE-01` and `REL-10` are blocked on operator actions. Operator confirmations 2026-11-25: hosting is Cloudflare, Stripe is already provisioned, and benchmark capture is deprioritized.
+Status 2026-11-30. Phase membership is assigned from the scope above. Each program entry is counted once. Each done entry scores 1, each in-progress entry scores 0.5, and planned and blocked entries score 0.
 
-Phase 1 started 2026-11-25: WC-02 in progress (capabilities.state landed; security section pending SEC-03).
+| Phase | Entries | Done | In progress | Blocked | Planned | Weighted | Entry IDs |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 0 | 12 | 4 | 2 | 2 | 4 | 41.7% | `AE-01`, `REL-01..08`, `REL-10`, `REL-13..14` |
+| 1 | 27 | 1 | 5 | 1 | 20 | 13.0% | `WC-01..13`, `WC-15..17`, `SEC-01..04`, `SEC-09`, `REL-11..12`, `HOST-02`, `UX-01`, `UX-03..04` |
+| 2 | 25 | 0 | 4 | 0 | 21 | 8.0% | `AE-02..13`, `AE-15..17`, `AE-19..21`, `REL-09`, `SEC-07`, `SEC-12`, `UX-02`, `UX-05..06`, `UX-11` |
+| 3 | 25 | 0 | 13 | 0 | 12 | 26.0% | `AVR-01..09`, `AVR-16..17`, `AE-14`, `MEM-01..06`, `MEM-09..10`, `MEM-12..14`, `UX-07`, `SEC-08` |
+| 4 | 11 | 0 | 2 | 2 | 7 | 9.1% | `HOST-01`, `HOST-03..12` |
+| 5 | 27 | 1 | 17 | 8 | 1 | 35.2% | `AVR-10..15`, `AI-01..13`, `MEM-07..08`, `MEM-11`, `WC-14`, `WC-20`, `AE-22`, `UX-08..09` |
+| 6 | 25 | 1 | 0 | 4 | 20 | 4.0% | `COM-01..10`, `WC-18..19`, `HOST-13`, `AI-14`, `AE-18`, `SEC-05..06`, `SEC-10..11`, `SEC-13..15`, `REL-15..16`, `UX-10` |
+| **Overall** | 152 | 7 | 43 | 17 | 85 | 18.8% |  |
+
+- Phase 0. The November 26 release exercised all three order gates in REL-06. The November 30 Worker build passed the REL-05 size budget at 89.0%. REL-03 still needs a green post-deploy Playwright job. REL-02 passed the full local frontend suite and still needs green hosted CI shards. The current versions need a fresh release run.
+- Phase 1. WC-03 passed detector, browser and IDE suites. WC-01 passed seven Chromium boot checks and still needs the complete regression inventory. WC-02, WC-04 and WC-05 now have browser manifest, service graph and ingress proof from frontend and offline runtime tests. The live browser and IDE reference app and SEC-03 deployed enforcement still need verification.
+- Phase 2. AE-05, AE-07, AE-10 and AE-12 have focused evidence. AE-G004 through AE-G006 are closed. Cross-host acceptance workloads still need live verification.
+- Phases 3 through 6. Acceptance and designs are recorded in the program files. Hosted runtime and TLS evidence need provider and staging actions. COM-01 needs deployed Stripe configuration and a test-mode upgrade. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md) and [completed gaps](./DONE.md).
 
 ## Key targets
 
@@ -106,7 +120,7 @@ Public copy states today's evidence. **Available** = shipped and repeatably veri
 
 | P | Promise | Status | Proof still missing | Entry |
 |---|---|---|---|---|
-| P0 | One canvas from idea to real | Beta | A release check per marketed artifact. `qa-e2e` runs after deploy as an advisory check: a failure shows on the run and in its summary but does not fail the release. Its first green run needs the QA secrets | `REL-03` |
+| P0 | One canvas from idea to real | Beta | A release check per marketed artifact. `qa-e2e` runs after deploy as an advisory check: a failure shows on the run and in its summary but does not fail the release. The QA secrets are present. The first green Playwright job is still pending | `REL-03` |
 | P0 | People control agent work | Beta | Wired, failing closed and guarded in CI (2026-11-08). Still missing: a release that ships it on green CI | `AE-19` |
 | P0 | Complete agent auditability | Beta | The `mutationAudit` envelope exists and covers the governance and security writes. Still missing: coverage at every other mutation entry point | `AE-20` |
 | P0 | Private, local AI work | Planned | A boundary manifest per action, shown before execution | `SEC-04` |

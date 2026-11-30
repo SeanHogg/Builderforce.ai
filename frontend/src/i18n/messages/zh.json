@@ -30667,6 +30667,7 @@
       "cnameRecord": "2. 将流量指向这里",
       "visit": "打开 {hostname}",
       "cnameMissing": "所有权已验证，但 CNAME 记录尚未指向这里。",
+      "claimChanged": "域名申领在验证期间发生了变化。请重新加载页面后重试。",
       "genericError": "出错了，请重试。",
       "status": {
         "unset": "未设置",
@@ -41548,6 +41549,12 @@
       "ingressPreviewOriginInvalid": "预览无法启动：其隔离地址无效。",
       "ingressAppOriginMismatch": "安全防护已阻止通过其他应用的预览到达此应用的请求。",
       "ingressAppOriginRequired": "应用无法启动：它需要自己独立的隔离预览地址。",
+      "ingressHandoffConflict": "另一个应用正在使用共享预览。请先停止该预览，再启动此预览。",
+      "agentToolNotAllowed": "此代理无权使用此工具。",
+      "agentPathInvalid": "此代理无法访问工作区中的此路径。",
+      "agentServiceNotAllowed": "此代理无权使用此服务。",
+      "codeBlocked": "安全防护已阻止未通过安全检查的代码。",
+      "codeScanIncomplete": "安全防护未能完成代码扫描。",
       "ingressSharedPreviewOrigin": "此应用与其他应用共用预览地址。",
       "egressPolicyInvalid": "应用的网络策略无效，因此将以最严格的策略运行。",
       "processMessageUndeliverable": "由于无法向某个进程传递消息，该进程已被停止。"

@@ -20,15 +20,16 @@ Stage-to-job mapping, and the stages that have no job yet: [ACCEPTANCE-GATES.md]
 id: REL-01
 program: reliability-release
 priority: P0
-status: planned
+status: done
 arc: other
 source: PRD-45
 dependencies: []
 objective: Capture current benchmarks and test results.
 acceptance:
-  - Meets the program definition of done in this file.
+  - `docs/roadmap/BASELINE-<date>.md` records pass/fail and duration for every workspace test suite.
 evidence:
-  - CI acceptance results
+  - `docs/roadmap/BASELINE-2026-11-30.md` (api, frontend, brain-embedded and every package with a `test` script)
+  - Benchmark capture is deprioritized by the operator; only test results are in scope
 blocker: null
 ```
 
@@ -38,16 +39,23 @@ blocker: null
 id: REL-02
 program: reliability-release
 priority: P0
-status: planned
+status: in-progress
 arc: other
 source: PRD-45
 dependencies:
   - REL-01
 objective: Fix failing frontend unit tests.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A lockfile install resolves every declared frontend dependency and required source-package subpath in both the frontend test runner and the CI frontend test job.
+  - `npm test` in `frontend` exits 0 locally. In CI the frontend guards and all shards of the same Vitest suite exit 0. Record the file and test counts and the CI run link.
 evidence:
-  - CI acceptance results
+  - Historical 2026-11-30 baseline: 227 of 848 files and 24 tests failed (`BASELINE-2026-11-30.md`). Current frontend dependencies include the locked memory and engine exports for `./tokens`, `./idb` and `./device`, and the shared MCP SDK is installed.
+  - Focused Vitest verified the embedded canvas auth boundary, Shield reason copy, catalog validation and the retired workflow redirect exclusion (4 files, 149 passed). The generated Open Graph cards passed both assertions.
+  - Eight corrected fixtures passed 49 assertions. The ratchet fixture passed all 6 assertions on Node 24 after the pure baseline functions moved out of the CLI entry point.
+  - Frontend `npm test` on Node 26 passed all 30 guards, then passed 843/853 test files and 7,505/7,527 tests with one teardown error. This run began before the fixture repairs. The repaired modality fixture passed all 10 tests, the knowledge surface passed all 9, and the selected canvas and auth regressions passed all 3. The quota and setup suites passed 13 tests each on Node 24 and Node 26.
+  - The first full Node 24 run passed 852/854 files and 7,540/7,542 tests with zero teardown errors. Its two remaining fixtures, token renewal and visitor journey, subsequently passed all 24 focused assertions on Node 24.
+  - Final local `npm test` on Node 24.22.3 exited 0 with 30/30 guards, 854/854 files and 7,542/7,542 tests passing. Vitest logged a worker shutdown warning for `evermindEngineGraph.test.ts` and reported no test or process errors.
+  - Four release workflow matrix legs now run the full Vitest suite in shards. A green hosted CI run remains open.
 blocker: null
 ```
 
@@ -64,10 +72,12 @@ dependencies:
   - REL-01
 objective: Run `qa-e2e` in CI.
 acceptance:
-  - `qa-e2e` is its own workflow (`qa-e2e.yml`, started by the Release run's completion) that runs only when that run's `Deploy frontend` job succeeded. It reports Playwright failures (red job, job-summary warning, report artifact) without failing the release.
+  - Run the advisory qa-e2e workflow after a successful frontend deployment on main. Require a successful Playwright job and record pass and skip counts.
+  - When Playwright fails, retain its red job, summary warning and report artifact while allowing the completed release to stand. When no frontend deploy succeeds, skip Playwright.
 evidence:
-  - `.github/workflows/qa-e2e.yml` job `qa-e2e`
-  - Secrets set 2026-11-25; first green `qa-e2e` run on `main` pending
+  - [QA run 45835093207](https://github.com/SeanHogg/Builderforce.ai/actions/runs/45835093207) exercised Playwright after deployment. The job recorded 3 passed, 27 failed and 1 skipped. GitHub reports workflow success because the job is advisory.
+  - [QA run 46422979993](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46422979993) skipped Playwright after the release skipped frontend deployment.
+  - The Studio spec type-checks and Playwright discovers 10 cases locally. A clean post-deploy Playwright job is pending.
 blocker: null
 ```
 
@@ -90,6 +100,7 @@ evidence:
   - `qa-e2e/package.json` `ci` script
   - Audit comments (`fail-open by design`) at each remaining `|| true` / `continue-on-error`
   - `publish-extension` Open VSX step fails on a missing secret or a failed publish; only an already-published version is a no-op (REL-G003)
+  - `publish-extension` VS Marketplace step treats only `vX already exists` as a no-op; any other publish failure fails the job
 blocker: null
 ```
 
@@ -99,18 +110,16 @@ blocker: null
 id: REL-05
 program: reliability-release
 priority: P0
-status: in-progress
+status: done
 arc: other
 source: PRD-45
 dependencies:
   - REL-01
 objective: Fix Worker bundle size.
 acceptance:
-  - `check-worker-size` passes with the frontend Worker at or under 90% of the limit.
+  - Linux CI completes frontend cf-build and check-worker-size records a compressed bundle at or below 90% of the Worker limit.
 evidence:
-  - `frontend/scripts/check-worker-size.mjs` already gates `cf-build`
-  - The recorded 10.82 MiB overage is still open, tracked as `REL-G005`
-  - 2026-11-25: `frontend/next.config.js` marks the memory packages side-effect free in the server/edge compile so unused WGSL kernels tree-shake out. Not yet measured (`cf-build` needs the Linux CI `cf-build` job); `done` only once it prints Worker size OK
+  - [Release 46420401350, Build frontend](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46420401350/job/141854215104) completed cf-build. One Worker size check passed at 8.90 MiB compressed across 393 modules, 89.0% of the 10.00 MiB limit.
 blocker: null
 ```
 
@@ -120,16 +129,17 @@ blocker: null
 id: REL-06
 program: reliability-release
 priority: P0
-status: planned
+status: done
 arc: other
 source: PRD-45
 dependencies:
   - REL-04
 objective: Enforce release dependency ordering.
 acceptance:
-  - Meets the program definition of done in this file.
+  - In a main release that exercises all paths, db:migrate exits successfully before deploy:worker starts, Deploy API completes before Deploy frontend starts, and Package VS Code extension completes before Publish VS Code extension starts. Record job outcomes and timing.
 evidence:
-  - CI acceptance results
+  - [Release 45832497238](https://github.com/SeanHogg/Builderforce.ai/actions/runs/45832497238) passed all four package, publish and deploy jobs, verifying three order checks. The API log starts db:migrate at 13:53:59Z and deploy:worker at 13:54:01Z on 2026-11-26. Deploy API completed at 14:01:42Z before Deploy frontend started at 14:02:05Z. Package VS Code extension completed at 13:52:13Z before Publish VS Code extension started at 13:52:15Z.
+  - The later 2026-11-30 version-bump release 46420401350 skipped the deployments and VS Code publish after failing verification. Rerun the evidence check when the current versions ship.
 blocker: null
 ```
 
@@ -291,8 +301,9 @@ arc: other
 source: PRD-45
 dependencies: []
 objective: Automated crash and fault injection.
+design: Use deterministic fault points in synthetic worker, queue and persistence fixtures to inject interruption around durable writes and dispatch acknowledgments.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Restart the system after interruption before and after acknowledgment. Verify committed effects land once and the run reaches an allowed recovery outcome.
 evidence:
   - CI acceptance results
 blocker: null
@@ -310,8 +321,9 @@ source: PRD-45
 dependencies:
   - REL-01
 objective: Performance regression gates.
+design: Capture baseline, sample size and runtime conditions beside repeatable CI benchmarks. Diff p95 and error rates against per-workload budgets.
 acceptance:
-  - Meets the program definition of done in this file.
+  - CI accepts an in-budget fixture and rejects an injected regression. Upload raw measurements and link repeatable commands for cold boot, recovery and Worker size.
 evidence:
   - CI acceptance results
 blocker: null

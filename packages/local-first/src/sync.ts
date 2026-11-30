@@ -38,6 +38,17 @@ export interface SyncPullResult {
   resnapshotRequired?: boolean;
 }
 
+/**
+ * One pull request. `boardIds` asks for the snapshot-mode canvas records of those boards only (at most
+ * 50; the server keeps the ones the caller may read and projects them first) instead of the delta log.
+ */
+export interface SyncPullInput {
+  destination: EntityDestination;
+  cursor?: string;
+  limit: number;
+  boardIds?: readonly string[];
+}
+
 /** Per-request options. `signal` aborts the request when the sync lease is lost. */
 export interface SyncTransportInit {
   readonly signal?: AbortSignal;
@@ -45,7 +56,7 @@ export interface SyncTransportInit {
 
 export interface SyncTransport {
   push(batch: SyncPushBatch, init?: SyncTransportInit): Promise<SyncReceipt[]>;
-  pull(input: { destination: EntityDestination; cursor?: string; limit: number }, init?: SyncTransportInit): Promise<SyncPullResult>;
+  pull(input: SyncPullInput, init?: SyncTransportInit): Promise<SyncPullResult>;
 }
 
 /**

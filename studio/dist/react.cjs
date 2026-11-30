@@ -7,7 +7,7 @@
 
 
 
-var _chunkN6W4XEXTcjs = require('./chunk-N6W4XEXT.cjs');
+var _chunk5V2YQ4FUcjs = require('./chunk-5V2YQ4FU.cjs');
 
 
 
@@ -32,8 +32,8 @@ var MODEL_LABELS = {
   "ltx2-distilled": "LTX-2 (distilled) \u2014 8-step, fastest WebDiT model (~6 GB)"
 };
 function ModelPicker({ value, onChange, disabled }) {
-  const entries = Object.keys(_chunkN6W4XEXTcjs.MODEL_REGISTRY).filter(
-    (id) => _chunkN6W4XEXTcjs.MODEL_REGISTRY[id].available !== false
+  const entries = Object.keys(_chunk5V2YQ4FUcjs.MODEL_REGISTRY).filter(
+    (id) => _chunk5V2YQ4FUcjs.MODEL_REGISTRY[id].available !== false
   );
   return /* @__PURE__ */ _jsxruntime.jsxs.call(void 0, "div", { className: "bfs-field", children: [
     /* @__PURE__ */ _jsxruntime.jsx.call(void 0, "label", { className: "bfs-label", children: "Diffusion model" }),
@@ -48,12 +48,12 @@ function ModelPicker({ value, onChange, disabled }) {
       }
     ),
     /* @__PURE__ */ _jsxruntime.jsxs.call(void 0, "p", { className: "bfs-hint", children: [
-      _chunkN6W4XEXTcjs.MODEL_REGISTRY[value].defaultSteps,
+      _chunk5V2YQ4FUcjs.MODEL_REGISTRY[value].defaultSteps,
       " step",
-      _chunkN6W4XEXTcjs.MODEL_REGISTRY[value].defaultSteps > 1 ? "s" : "",
+      _chunk5V2YQ4FUcjs.MODEL_REGISTRY[value].defaultSteps > 1 ? "s" : "",
       " ",
       "\xB7 ~",
-      Math.round(_chunkN6W4XEXTcjs.MODEL_REGISTRY[value].minVramMb / 1024),
+      Math.round(_chunk5V2YQ4FUcjs.MODEL_REGISTRY[value].minVramMb / 1024),
       " GB VRAM minimum"
     ] })
   ] });
@@ -619,7 +619,7 @@ function CustomRefinementPicker({
   onChange,
   disabled
 }) {
-  const options = Object.keys(_chunkN6W4XEXTcjs.MODEL_REGISTRY).filter(
+  const options = Object.keys(_chunk5V2YQ4FUcjs.MODEL_REGISTRY).filter(
     (id) => id !== primary
   );
   return /* @__PURE__ */ _jsxruntime.jsxs.call(void 0, "div", { className: "bfs-field", children: [
@@ -688,7 +688,7 @@ function StoryboardEditor({
   busy
 }) {
   const { shots, characters } = storyboard;
-  const totalFrames = _chunkN6W4XEXTcjs.storyboardFrameCount.call(void 0, storyboard);
+  const totalFrames = _chunk5V2YQ4FUcjs.storyboardFrameCount.call(void 0, storyboard);
   const validationByShot = new Map((_nullishCoalesce(validations, () => ( []))).map((v) => [v.shotId, v.validation]));
   const updateShot = (idx, patch) => onChange({ ...storyboard, shots: shots.map((s, i) => i === idx ? { ...s, ...patch } : s) });
   const addShot = () => {
@@ -856,7 +856,7 @@ function StoryboardEditor({
                     value: shot.camera,
                     onChange: (e) => updateShot(idx, { camera: e.target.value }),
                     disabled: busy,
-                    children: _chunkN6W4XEXTcjs.CAMERA_MOVES.map((m) => /* @__PURE__ */ _jsxruntime.jsx.call(void 0, "option", { value: m, children: m }, m))
+                    children: _chunk5V2YQ4FUcjs.CAMERA_MOVES.map((m) => /* @__PURE__ */ _jsxruntime.jsx.call(void 0, "option", { value: m, children: m }, m))
                   }
                 )
               ] }),
@@ -1118,7 +1118,7 @@ function StudioPanel({
       quality,
       customRefinement: refinementOverride
     });
-    const engine = await _chunkN6W4XEXTcjs.VideoEngine.create({
+    const engine = await _chunk5V2YQ4FUcjs.VideoEngine.create({
       apiKey: token,
       baseUrl,
       model: chain.primary,
@@ -1260,7 +1260,7 @@ function StudioPanel({
     const abort = new AbortController();
     abortRef.current = abort;
     try {
-      const planned = await _chunkN6W4XEXTcjs.planScene.call(void 0, {
+      const planned = await _chunk5V2YQ4FUcjs.planScene.call(void 0, {
         apiKey: token,
         baseUrl,
         request: prompt,
@@ -1391,7 +1391,7 @@ function StudioPanel({
     if (!result) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(result.blob);
-    a.download = `builderforce-video-${Date.now()}.${_chunkN6W4XEXTcjs.videoExtensionForMime.call(void 0, result.blob.type)}`;
+    a.download = `builderforce-video-${Date.now()}.${_chunk5V2YQ4FUcjs.videoExtensionForMime.call(void 0, result.blob.type)}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5e3);
   }, [result]);
@@ -1818,7 +1818,7 @@ function StudioPanel({
               // the engine emits one onFrame per storyboard frame, so a 50-
               // frame storyboard would otherwise read "28 / 16". Falls back
               // to `frames` for the single-clip path / pre-plan phase.
-              framesTotal: cinematic && storyboard ? _chunkN6W4XEXTcjs.storyboardFrameCount.call(void 0, storyboard) : frames
+              framesTotal: cinematic && storyboard ? _chunk5V2YQ4FUcjs.storyboardFrameCount.call(void 0, storyboard) : frames
             } : null
           }
         ),
@@ -1931,5 +1931,5 @@ function StudioPanel({
 
 
 
-exports.CAMERA_MOVES = _chunkN6W4XEXTcjs.CAMERA_MOVES; exports.CoherenceControls = CoherenceControls; exports.DebugCopyButton = DebugCopyButton; exports.MODEL_REGISTRY = _chunkN6W4XEXTcjs.MODEL_REGISTRY; exports.ModelPicker = ModelPicker; exports.ProgressFeedback = ProgressFeedback; exports.QUALITY_TIERS = QUALITY_TIERS; exports.QualityTierPicker = QualityTierPicker; exports.StoryboardEditor = StoryboardEditor; exports.StudioPanel = StudioPanel; exports.VideoEngine = _chunkN6W4XEXTcjs.VideoEngine; exports.VideoPreview = VideoPreview; exports.configureOnnxRuntime = _chunkN6W4XEXTcjs.configureOnnxRuntime; exports.hasWebGPUSupport = _chunkJ7SXTSFIcjs.hasWebGpu; exports.planScene = _chunkN6W4XEXTcjs.planScene; exports.probeDevice = _chunkJ7SXTSFIcjs.probeDevice; exports.resolveQualityTier = resolveQualityTier; exports.setOrtWasmBase = _chunkN6W4XEXTcjs.setOrtWasmBase; exports.useEngineStatus = useEngineStatus;
+exports.CAMERA_MOVES = _chunk5V2YQ4FUcjs.CAMERA_MOVES; exports.CoherenceControls = CoherenceControls; exports.DebugCopyButton = DebugCopyButton; exports.MODEL_REGISTRY = _chunk5V2YQ4FUcjs.MODEL_REGISTRY; exports.ModelPicker = ModelPicker; exports.ProgressFeedback = ProgressFeedback; exports.QUALITY_TIERS = QUALITY_TIERS; exports.QualityTierPicker = QualityTierPicker; exports.StoryboardEditor = StoryboardEditor; exports.StudioPanel = StudioPanel; exports.VideoEngine = _chunk5V2YQ4FUcjs.VideoEngine; exports.VideoPreview = VideoPreview; exports.configureOnnxRuntime = _chunk5V2YQ4FUcjs.configureOnnxRuntime; exports.hasWebGPUSupport = _chunkJ7SXTSFIcjs.hasWebGpu; exports.planScene = _chunk5V2YQ4FUcjs.planScene; exports.probeDevice = _chunkJ7SXTSFIcjs.probeDevice; exports.resolveQualityTier = resolveQualityTier; exports.setOrtWasmBase = _chunk5V2YQ4FUcjs.setOrtWasmBase; exports.useEngineStatus = useEngineStatus;
 //# sourceMappingURL=react.cjs.map

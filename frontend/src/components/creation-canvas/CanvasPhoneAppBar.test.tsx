@@ -94,7 +94,7 @@ describe('CanvasPhoneAppBar', () => {
     const sheet = screen.getByTestId('canvas-stage-sheet');
 
     const idea = within(sheet).getByRole('tab', { name: 'Idea, Now' });
-    expect(idea).toHaveTextContent('Now · adds Chat, Board, Ideas, Room');
+    expect(idea).toHaveTextContent('Now · adds Chat, Board, Ideas, Knowledge, Room');
     const make = within(sheet).getByRole('tab', { name: 'Make, Ready' });
     expect(make).toHaveAttribute('data-ready', 'true');
     expect(make).toHaveTextContent('Ready · adds App');
@@ -126,13 +126,13 @@ describe('CanvasPhoneAppBar', () => {
 describe('CanvasSurfaceStrip under a phase', () => {
   const offered = () => within(screen.getByTestId('canvas-surface-strip')).getAllByRole('button').map((button) => button.textContent?.trim());
 
-  it('narrows to the phase: Idea has no App, Run adds Operate, Reach adds Launch', () => {
+  it('narrows to the phase: Idea has Knowledge but no App, Run adds Operate, Reach adds Launch', () => {
     const { rerenderWithPhase } = renderWithPhase(<CanvasSurfaceStrip surface="graph" onChange={vi.fn()} />, { phase: 'idea' });
-    expect(offered()).toEqual(['Chat', 'Board', 'Ideas', 'Room']);
+    expect(offered()).toEqual(['Chat', 'Board', 'Ideas', 'Knowledge', 'Room']);
     rerenderWithPhase(<CanvasSurfaceStrip surface="graph" onChange={vi.fn()} />, { phase: 'run' });
-    expect(offered()).toEqual(['Chat', 'Board', 'Ideas', 'Room', 'App', 'Operate']);
+    expect(offered()).toEqual(['Chat', 'Board', 'Ideas', 'Knowledge', 'Room', 'App', 'Operate']);
     rerenderWithPhase(<CanvasSurfaceStrip surface="graph" onChange={vi.fn()} />, { phase: 'reach' });
-    expect(offered()).toEqual(['Chat', 'Board', 'Ideas', 'Room', 'App', 'Operate', 'Insights', 'Visitors', 'Launch']);
+    expect(offered()).toEqual(['Chat', 'Board', 'Ideas', 'Knowledge', 'Room', 'App', 'Operate', 'Insights', 'Visitors', 'Launch']);
   });
 
   it('draws an icon for every surface it offers, Operate and Launch included', () => {

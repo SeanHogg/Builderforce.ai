@@ -41,6 +41,19 @@ describe('ingestServerRecords', () => {
     expect(deriveRecordSyncStatus({ record: row! })).toBe('synced');
   });
 
+  it('reuses a legacy execution observation when its rail key is namespaced', async () => {
+    const store = createMemoryLocalFirstStore();
+    const legacy: ServerRecordRow = {
+      entityType: 'execution', serverId: '42', payload: { executionId: 42, status: 'running' },
+      updatedAt: NOW().toISOString(), destination: ACCOUNT,
+    };
+    const first = await ingestServerRecords(store, [legacy], { now: NOW });
+    const refresh = await ingestServerRecords(store, [{ ...legacy, serverId: 'execution:42' }], { now: NOW });
+    expect(refresh).toMatchObject({ written: 0, clientIds: first.clientIds });
+    const mapping = await store.read((tx) => tx.mappingByExternalRef('execution', 'execution:42'));
+    expect(mapping).toMatchObject({ clientEntityId: first.clientIds[0], syncId: null });
+  });
+
   it('equal payload: no version bump and nothing written', async () => {
     const store = createMemoryLocalFirstStore();
     await ingestServerRecords(store, [ticketRow('11')], { now: NOW });

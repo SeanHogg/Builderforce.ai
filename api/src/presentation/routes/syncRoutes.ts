@@ -2,7 +2,9 @@
  * Sync routes — mounted under /api/sync/v1 (offline-first batch protocol, G15–G18).
  *
  *   POST /push  → one receipt per event (`handleSyncPush`)
- *   POST /pull  → one cursor page (`handleSyncPull`)
+ *   POST /pull  → one cursor page (`handleSyncPull`); an optional `boardIds` (at most
+ *                 `MAX_PULL_BOARD_IDS`, each a board UUID, else 400 `invalid_board_ids`) asks for
+ *                 those boards' Canvas records only, narrowed to the ones the caller may read
  *
  * The tenant, user and role come from the authenticated token ONLY; a body that
  * names another tenant is refused by the use case, and one that names none is

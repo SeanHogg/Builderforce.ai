@@ -79,6 +79,8 @@ function rowFor(event: RunEvent, meta: { durationMs?: number } | undefined, serv
       return { toolName: 'policy.blocked', category: 'tool', detail: { tool: event.tool, gateId: event.gateId, reason: event.reason }, result: `Blocked ${event.tool}: ${event.reason}` };
     case 'finish.blocked':
       return { toolName: 'finish.blocked', category: 'tool', detail: { reason: event.reason, ...event.detail }, result: event.block };
+    case 'run.blocked':
+      return { toolName: 'run.blocked', category: 'run', detail: { step: event.step, ...event.report }, result: event.report.evidence };
     case 'loop.repetition':
       return {
         toolName: 'llm.repetition_loop', category: 'llm', detail: { step: event.step, model: served(), copies: event.copies },

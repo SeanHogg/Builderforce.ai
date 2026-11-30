@@ -2,7 +2,7 @@
  * runEvents — the typed trace of a run (PRD 35 §3.2). The trace is what every adapter must match: the same scripted
  * task gives the same events on every surface, whether it runs continuously or one step per tick.
  */
-import type { ModelUsage, RunOutcomeKind } from "./contract.js";
+import type { ModelUsage, RunBlockerReport, RunOutcomeKind } from "./contract.js";
 import type { StallAction } from "./policy/hooks.js";
 
 /** Where an event came from when the run is an agent in a Web Container (W12 contract "Events"); all optional, additive. */
@@ -18,6 +18,7 @@ export type RunEvent = RunEventBody & RunEventCorrelation;
 
 type RunEventBody =
   | { kind: 'run.spec_validation'; step: number; completed: number; failed: number; pending: number; unverified: number; incomplete: boolean }
+  | { kind: 'run.blocked'; step: number; report: RunBlockerReport }
   | { kind: 'run.started'; step: number }
   | { kind: 'turn.started'; step: number }
   | { kind: 'model.completed'; step: number; model?: string; usage?: ModelUsage }

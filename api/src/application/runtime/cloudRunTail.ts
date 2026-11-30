@@ -30,6 +30,8 @@ import { lastPersonSteerSender } from './executionSteering';
 import { finalizeCloudRun } from './cloudFinalize';
 import { recordCloudToolEvent } from './cloudToolEvents';
 import { CHILD_WORK_RECORDED, cloudAssignedWork } from './cloudWork';
+import { revokeRunPrincipal } from '../agentIdentity/agentRunIdentity';
+import { redactThenCap } from '../../infrastructure/security/redactSecrets';
 import type { CloudModelPort } from './cloudAdapterModel';
 import type { CloudRunHost } from './cloudRunHost';
 import type { CloudLoopResult } from './cloudRunOpts';
@@ -227,6 +229,15 @@ async function mapOutcome(host: CloudRunHost, outcome: RunOutcome, stash: RunSta
       if (outcome.reason === RUN_CANCELLED_REASON) {
         await cancelOnSteeredStop(host, outcome.state.telemetry);
         return land(host, outcome.state, '', true, stash);
+      }
+      if (outcome.blocker) {
+        const { db, refs } = host;
+        await releaseLeases(host);
+        await revokeRunPrincipal(db, refs.tenantId, refs.executionId).catch(reportedFallback(undefined, {
+          source: 'application/runtime/cloudRunTail.ts', operation: 'revokeBlockedRunPrincipal',
+          context: { executionId: refs.executionId, tenantId: refs.tenantId },
+        }));
+        return { ok: false, output: redactThenCap(outcome.reason, 500), cancelled: false, finished: true };
       }
       // The failure breaker or the step budget ended the run, or the stall policy gave up: it lands with its notice.
       // The notice is the run's output, as the old engine's `loop.output` was: the finalize reports it alongside what was committed.

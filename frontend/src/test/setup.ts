@@ -29,11 +29,9 @@ import { vi } from 'vitest';
  * WEB STORAGE ON NODE ≥ 25.
  *
  * Node ships its own `localStorage` / `sessionStorage` globals, and without `--localstorage-file`
- * they are `undefined` ("localStorage is not available…"). Vitest's jsdom environment copies the
- * window's properties onto `globalThis` but skips keys that already exist — so Node's empty global
- * SHADOWS jsdom's real Storage, and any component that reads storage on mount (`ChatInput` →
- * `useWebInferenceMode` → `getStoredWebToken`) throws "Cannot read properties of undefined". Install
- * an in-memory Storage wherever the global one is unusable, on both `globalThis` and `window`.
+ * localStorage may be `undefined` ("localStorage is not available…"). Vitest skips existing storage
+ * globals when copying jsdom's window, so prefer the browser storage in DOM tests, preserving
+ * Storage.prototype spies and browser quota behavior. Node-only tests can use an in-memory fallback.
  */
 function memoryStorage(): Storage {
   const items = new Map<string, string>();
@@ -46,12 +44,16 @@ function memoryStorage(): Storage {
     setItem: (key: string, value: string) => { items.set(key, String(value)); },
   } as Storage;
 }
+type StorageKey = 'localStorage' | 'sessionStorage';
+const jsdomWindow = (globalThis as { jsdom?: { window: Pick<Window, StorageKey> } }).jsdom?.window;
+
 for (const name of ['localStorage', 'sessionStorage'] as const) {
   for (const target of [globalThis, typeof window !== 'undefined' ? window : undefined]) {
     if (!target) continue;
     const current = Reflect.get(target, name) as Storage | undefined;
-    if (typeof current?.getItem !== 'function') {
-      Object.defineProperty(target, name, { value: memoryStorage(), configurable: true, writable: true });
+    const storage = jsdomWindow?.[name] ?? (typeof current?.getItem === 'function' ? current : memoryStorage());
+    if (storage !== current) {
+      Object.defineProperty(target, name, { value: storage, configurable: true, writable: true });
     }
   }
 }

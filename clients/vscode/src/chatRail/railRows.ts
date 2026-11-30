@@ -115,7 +115,8 @@ export function runRows(runs: readonly WireRun[], chatClientId: string, destinat
       // Never the ingest instant: a payload that changes on every read is never idempotent.
       createdAt: run.createdAt ?? "",
     };
-    rows.push({ entityType: "execution", serverId: String(run.executionId), payload, updatedAt: at, destination });
+    // Platform execution ids and local journal SyncIds have separate namespaces.
+    rows.push({ entityType: "execution", serverId: `execution:${run.executionId}`, payload, updatedAt: at, destination });
   }
   return rows;
 }

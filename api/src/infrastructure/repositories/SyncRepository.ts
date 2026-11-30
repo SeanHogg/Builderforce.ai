@@ -21,7 +21,7 @@ import type {
   SyncEntityMappingRow,
   SyncNamedImporters,
   SyncReferenceReader,
-  SyncStores,
+  SyncRepositoryStores,
   SyncStoreSet,
 } from '../../application/sync/syncPorts';
 import type { LocalEntityType, SyncReceiptStatus } from '../../domain/sync/syncProtocol';
@@ -214,7 +214,7 @@ export function createSyncRepository(
   importersFor: SyncImportersFor,
   references: SyncReferenceReader,
   referencesInTx?: (tx: Tx) => SyncReferenceReader,
-): SyncStores {
+): SyncRepositoryStores {
   return {
     ...createSyncPullStore(db),
     references,

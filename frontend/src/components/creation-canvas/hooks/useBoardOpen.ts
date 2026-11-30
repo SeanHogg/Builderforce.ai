@@ -32,7 +32,7 @@ import { reconcileBoard, type BoardOpenOptions, type ReconcileOutcome } from '@/
 import { readBoard, type BoardReplica } from '@/domains/canvas/infrastructure/localFirst/boardReplica';
 import { isBoardAccepted } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
 import { openBoardSession, setOnScreenBoard, onScreenBoardId, type BoardSession, type BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
-import { createRestBoardSource } from '@/domains/canvas/infrastructure/localFirst/restBoardSource';
+import { createPullBoardSource } from '@/domains/canvas/infrastructure/localFirst/pullBoardSource';
 import { storedTimelineOf } from '@/domains/canvas/infrastructure/localFirst/studioBoards';
 import { awaitBoardCreated, updateLocalCreationSession, writeLocalCreationSession } from '@/lib/pendingWork';
 import type { useTranslations } from 'next-intl';
@@ -134,7 +134,9 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
     return {
       store: runtime.store,
       destination,
-      ...(serverBacked ? { source: createRestBoardSource({
+      ...(serverBacked ? { source: createPullBoardSource({
+        transport: runtime.transport,
+        destination,
         onDetail: (detail) => applyServerDetailRef.current(detail, placeViewport),
         onSnapshot: (snapshot) => captureBoardConflicts(runtime.store, snapshot),
       }) } : {}),

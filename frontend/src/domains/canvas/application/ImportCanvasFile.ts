@@ -131,39 +131,33 @@ export function datasetObjectData(
   };
 }
 
-async function dataUrl(file: File): Promise<string | null> {
-  if (typeof FileReader === 'undefined') return null;
-  return new Promise<string | null>((resolve) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
-    reader.onerror = () => resolve(null);
-    reader.readAsDataURL(file);
-  });
-}
-
-/** Exported for callers building an {@link AttachmentBytesStrategy}: the same
- * base64 read this module uses for images, reused for the guest/local-canvas
- * branch of that strategy. */
-export const fileToDataUrl = dataUrl;
-
 /**
  * Where a file's bytes end up when an attachment that could not be read in the
  * browser is worth keeping for a later, server-side escalation (OCR, a
- * multimodal read) — an R2 key for a signed-in, tenant-owned session, or the
- * bytes themselves, inline, for a local/guest canvas with no tenant to upload
- * to or bill that read to. Returning `null` means "do not retain" — either the
- * caller has no strategy, or the upload/read failed.
+ * multimodal read). `sourceMediaUrl`: this device's blob store, for everyone —
+ * the upload queue sends the bytes to the workspace's private storage once
+ * there is an account and a network, and sets `sourceFileKey` beside the
+ * rewritten URL then. `sourceFileKey`: bytes already in the workspace's
+ * storage. Returning `null` means "do not retain" — either the caller has no
+ * strategy, or the store refused. No strategy writes the bytes inline: a board
+ * that still carries a legacy `sourceDataUrl` is read (`attachmentSource.ts`),
+ * never extended.
  */
-export type AttachmentBytesReference = { sourceFileKey: string } | { sourceDataUrl: string };
+export type AttachmentBytesReference = { sourceFileKey: string } | { sourceMediaUrl: string };
 export type AttachmentBytesStrategy = (file: File) => Promise<AttachmentBytesReference | null>;
 
 /**
- * Where a dropped or pasted file's BYTES go: this device's blob store (`storeCanvasMedia`), which hands
- * back the `media:<id>` URL the object carries until the upload queue replaces it. A port, so the
- * application layer imports no infrastructure; it may throw (a storage cap), and the caller tells the person.
- * No byte of a file is ever written into a board as a data URL.
+ * Where a dropped or pasted file's BYTES go: this device's blob store (`storeCanvasMedia`). `url` is
+ * what renders now (an object URL the board commit writes back as `media:<id>`); `reference` is the
+ * `media:<id>` itself, for a TEXT body that embeds the file (a figure in a document's markdown), which
+ * keeps the reference and resolves it at render. The upload queue replaces both once the bytes are
+ * uploaded. A port, so the application layer imports no infrastructure; it may throw (a storage cap),
+ * and the caller tells the person. No byte of a file is ever written into a board as a data URL.
  */
-export type CanvasMediaSink = (file: File, kind: CanvasVideoCaptureKind) => Promise<{ url: string }>;
+export type CanvasMediaSink = (file: File, kind: CanvasVideoCaptureKind) => Promise<{ url: string; reference: string }>;
+
+/** A Word figure, held on this device through `sink`: the markdown carries its `media:<id>` reference. */
+const figureUploaderOver = (sink: CanvasMediaSink): DocxMediaUploader => async (file) => (await sink(file, 'import')).reference;
 
 /** What an import may be handed besides the file: the sink for its bytes, and the docx figure uploader. */
 export interface ImportMediaOptions {
@@ -175,21 +169,6 @@ export interface ImportMediaOptions {
 async function heldUrl(file: File, media: ImportMediaOptions): Promise<string | null> {
   return media.mediaSink ? (await media.mediaSink(file, 'import')).url : null;
 }
-
-/**
- * Where a figure extracted from a dropped `.docx` goes when the caller named no
- * strategy of its own: the tenant's own R2, through the one canvas upload.
- *
- * Imported lazily and only when a document actually HAS figures, so the import
- * engine — which every one of its tests drives with no network and no session —
- * does not pull the API client into its module graph to convert a text-only
- * file. A guest board has no tenant to upload to, so the upload fails, the
- * uploader returns null, and the figure is dropped rather than inlined.
- */
-const defaultMediaUploader: DocxMediaUploader = async (file) => {
-  const { uploadCanvasFile } = await import('@/lib/canvasMediaStore');
-  return (await uploadCanvasFile(file))?.url ?? null;
-};
 
 async function bytes(file: File): Promise<Uint8Array> {
   return new Uint8Array(await file.arrayBuffer());
@@ -589,8 +568,11 @@ async function deriveObjects(
 
   try {
     if (!oversized && extension === 'docx') {
+      // Figures go where the file's other bytes go: this device's blob store. With no sink there is
+      // nowhere to hold them, so the document lands without its figures — never inlined, never uploaded here.
+      const uploadMedia = media.uploadMedia ?? (media.mediaSink ? figureUploaderOver(media.mediaSink) : undefined);
       const read = await readDocx(await bytes(file), {
-        uploadMedia: media.uploadMedia ?? defaultMediaUploader,
+        ...(uploadMedia ? { uploadMedia } : {}),
         labels: { pageFurniture: t('docxPageFurniture'), header: t('docxHeader'), footer: t('docxFooter') },
       });
       if (read?.markdown) {
@@ -598,16 +580,16 @@ async function deriveObjects(
         // THE SOURCE CONTAINER, kept so an export can write the edited body back
         // into this exact package — its theme, its numbering, its section layout
         // — instead of regenerating a Builderforce-styled document that shares
-        // nothing with the file the person dropped. A KEY only: `sourceDataUrl`
-        // is deliberately ignored here, because a base64 copy of a whole Word
-        // file living in node data is the cost this import path exists to avoid.
+        // nothing with the file the person dropped. A REFERENCE only, never the
+        // bytes: `sourceMediaUrl` while the package is on this device, then the
+        // `sourceFileKey` the upload queue sets beside it, which is what the
+        // export reads.
         const retained = retainAttachmentBytes ? await retainAttachmentBytes(file).catch(() => null) : null;
-        const sourceFileKey = retained && 'sourceFileKey' in retained ? retained.sourceFileKey : null;
         return [documentObject(file, read.markdown, t, {
           ...(read.title ? { documentTitle: read.title } : {}),
           sourceFormat: 'DOCX',
           outputFormat: 'DOCX',
-          ...(sourceFileKey ? { sourceFileKey } : {}),
+          ...(retained ?? {}),
           ...(pages > 1 ? { pageCount: pages } : {}),
           subtitle: t('documentShape', { words: read.markdown.split(/\s+/).length }),
         })];

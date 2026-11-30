@@ -25,7 +25,7 @@ describe('code audit visualizer', () => {
     // Before / After live in the Reviews panel's Server tab; with no baseline "Before" is disabled.
     fireEvent.click(screen.getByTestId('kg-status-chip'));
     expect(screen.getByRole('radio', { name: /codeAudit\.before/ })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: L.close }));
+    fireEvent.keyDown(screen.getByRole('complementary', { name: L.surface.header.paneAnswer }), { key: 'Escape' });
     // The lens tabs are gone: the Duplicates lens is reachable in its report's own words from the More questions menu.
     pickMore(/codeAudit\.duplicates/);
     // Findings are lazy: open the group to see its rows (and where each was seen).

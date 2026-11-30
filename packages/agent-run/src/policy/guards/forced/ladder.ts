@@ -30,6 +30,7 @@ import type { PolicyContext } from "../../hooks.js";
 import { DEFERRED_ENDS_PLANNING, DEFERRED_ENDS_PLANNING_STEERED, FINISH_FINAL_BRIEF, FINISH_RECORD_BRIEF, PROGRESS_FORCED_LABEL } from "./briefs.js";
 import { budgeted, changeBudgetTurn, endPlanning, forcedProgressTurn, noProgressTurn, planBudgetTurn, type Note, type TurnEnv } from "./turns.js";
 import type { DueTrip, ForcedLadderState, ForcedTurn, ForcedTurnResult, ProgressBinding, ProgressTurnOptions } from "./types.js";
+import { BLOCKER_BRIEF, REPORT_BLOCKER_TOOL } from "./blocker.js";
 
 export { FINISH_RECORD_TURNS, PROGRESS_FORCED_LABEL } from "./briefs.js";
 
@@ -143,7 +144,12 @@ export class ForcedLadder {
     const out = forcedProgressTurn(env, selected, advice, { changeOnly: true, noAsk: true, endsPlanning: { step, why: DEFERRED_ENDS_PLANNING } });
     if (out) {
       this.state.deferred = true;
-      this.trace(env.note, step, due, out.forced);
+      this.trace(env.note, step, due, out.forced, 0, this.opts.reportBlocker);
+      if (this.opts.reportBlocker) return {
+        ...out.turn,
+        tools: [...out.turn.tools, REPORT_BLOCKER_TOOL],
+        brief: `${advice} Make the requested change with what you already know. ${BLOCKER_BRIEF}`,
+      };
       return out.turn;
     }
     // Not planning and nothing to force: the finish stands.
@@ -154,14 +160,14 @@ export class ForcedLadder {
     return "steered";
   }
 
-  private trace(note: Note, step: number, due: DueTrip, forced: "hand_off" | "change" | "finish", recordTools = 0): void {
+  private trace(note: Note, step: number, due: DueTrip, forced: "hand_off" | "change" | "finish", recordTools = 0, reportBlocker = false): void {
     const why = due.kind === "finish" && due.verified ? "the change is made and verified" : "the run is not converging";
     const head = `progress check ${due.trip} (${due.signal.kind})`;
     note(
       PROGRESS_FORCED_LABEL,
       { step, trip: due.trip, signal: due.signal.kind, forced, ...(recordTools > 0 ? { recordTools } : {}) },
       forced !== "finish"
-        ? `${head} — this turn offers ${FORCED_MENU[forced]} and requires a call.`
+        ? `${head} — this turn offers ${reportBlocker ? "the change tools and a blocker report" : FORCED_MENU[forced]} and requires a call.`
         : recordTools > 0
           ? `${head} — ${why}: this turn offers only the ${recordTools} ticket tool(s) to record what is still open, and the run writes its final report.`
           : `${head} — ${why}: this turn offers no tools and the run writes its final report.`,

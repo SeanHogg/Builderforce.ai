@@ -1,30 +1,16 @@
-/**
- * W2: Wrangler.toml detector
- *
- * Detects Cloudflare Worker configuration from wrangler.toml/wrangler.jsonc
- * - Service kind (worker)
- * - Bindings (Durable Objects, R2, KV, D1, Queues, AI, etc.)
- * - Secrets from [[vars]] comments
- * - Cron triggers
- */
+/** Read root Wrangler Worker configuration into the shared application blueprint. */
+import type { AppBinding, AppBlueprint, AppService, BindingKind, BlueprintSourceFlags } from '@builderforce/creation-canvas-contract';
+import { BINDING_KINDS, SERVICE_KINDS } from '@builderforce/creation-canvas-contract';
+import { escapeRegExp } from '../pathGlob';
+import type { AppDetector } from '../types';
+import { tomlArrayTables, tomlRootText, tomlString, tomlStringArrays, tomlTables } from './minimalToml';
 
-import type { AppBlueprint, AppService, AppBinding, AppSecret, AppVar } from '@builderforce/creation-canvas-contract';
-import type { BlueprintDetector, BlueprintDetectionResult } from '@builderforce/creation-canvas-contract';
-import { SERVICE_KINDS, BINDING_KINDS } from '@builderforce/creation-canvas-contract';
-
-/** Detect from wrangler.toml content. */
-export function detectFromWrangler(content: string): Partial<AppBlueprint> {
-  const result: Partial<AppBlueprint> = {
-    sources: { wranglerToml: true, packageJson: false, viteConfig: false, nextConfig: false, expoConfig: false, capacitorConfig: false, drizzleConfig: false, prismaSchema: false, dockerfile: false, envExample: false, githubWorkflows: false, builderforceJson: false },
-    overrides: null,
-  };
-
-  // Detect main service
-  const service: AppService = {
+function workerService(): AppService {
+  return {
     id: 'main',
     kind: SERVICE_KINDS.WORKER,
     rootDir: '.',
-    packageManager: 'npm', // Default, will be overridden by package.json detector
+    packageManager: 'npm',
     installCommand: 'npm install',
     devCommand: 'npx wrangler dev',
     buildCommand: 'npx wrangler deploy',
@@ -35,146 +21,98 @@ export function detectFromWrangler(content: string): Partial<AppBlueprint> {
     envVars: [],
     isPrimary: true,
   };
-
-  // Detect bindings from kv_namespaces
-  const kvMatches = content.matchAll(/kv_namespaces\s*=\s*\[([\s\S]*?)\]/g);
-  for (const match of kvMatches) {
-    const bindings = parseBindings(match[1] || '', BINDING_KINDS.KV);
-    result.bindings = [...(result.bindings || []), ...bindings];
-  }
-
-  // Detect R2 buckets
-  const r2Matches = content.matchAll(/r2_buckets\s*=\s*\[([\s\S]*?)\]/g);
-  for (const match of r2Matches) {
-    const bindings = parseBindings(match[1] || '', BINDING_KINDS.R2);
-    result.bindings = [...(result.bindings || []), ...bindings];
-  }
-
-  // Detect D1 databases
-  const d1Matches = content.matchAll(/d1_databases\s*=\s*\[([\s\S]*?)\]/g);
-  for (const match of d1Matches) {
-    const bindings = parseBindings(match[1] || '', BINDING_KINDS.D1);
-    result.bindings = [...(result.bindings || []), ...bindings];
-  }
-
-  // Detect Durable Objects
-  const doMatches = content.matchAll(/durable_objects\s*=\s*\{[\s\S]*?bindings\s*=\s*\[([\s\S]*?)\]/g);
-  for (const match of doMatches) {
-    const classMatches = (match[1] || '').matchAll(/class\s*=\s*["']([^"']+)["']/g);
-    for (const classMatch of classMatches) {
-      if (classMatch[1]) {
-        result.bindings?.push({
-          name: classMatch[1],
-          kind: BINDING_KINDS.DURABLE_OBJECT,
-          className: classMatch[1],
-          required: true,
-        });
-      }
-    }
-  }
-
-  // Detect queues
-  const queueMatches = content.matchAll(/queues\s*=\s*\[([\s\S]*?)\]/g);
-  for (const match of queueMatches) {
-    const bindings = parseBindings(match[1] || '', BINDING_KINDS.QUEUE);
-    result.bindings = [...(result.bindings || []), ...bindings];
-  }
-
-  // Detect AI binding
-  if (content.includes('ai')) {
-    result.bindings?.push({
-      name: 'AI',
-      kind: BINDING_KINDS.AI,
-      required: false,
-    });
-  }
-
-  // Detect Vectorize
-  if (content.includes('vectorize')) {
-    result.bindings?.push({
-      name: 'VECTORIZE',
-      kind: BINDING_KINDS.VECTORIZE,
-      required: false,
-    });
-  }
-
-  // Detect cron triggers
-  const cronMatch = content.match(/triggers\s*=\s*\{[\s\S]*?crons\s*=\s*\[([^\]]+)\]/);
-  if (cronMatch && cronMatch[1]) {
-    const cronExpr = cronMatch[1].trim().replace(/["']/g, '');
-    result.bindings?.push({
-      name: 'CRON',
-      kind: BINDING_KINDS.CRON,
-      cron: cronExpr,
-      required: false,
-    });
-  }
-
-  // Detect vars (non-secret environment variables)
-  const varsMatch = content.match(/vars\s*=\s*\{([\s\S]*?)\}/);
-  if (varsMatch && varsMatch[1]) {
-    const varMatches = varsMatch[1].matchAll(/(\w+)\s*=\s*["']([^"']*)["']/g);
-    for (const varMatch of varMatches) {
-      if (varMatch[1]) {
-        result.vars = result.vars || [];
-        result.vars.push({
-          name: varMatch[1],
-          defaultValue: varMatch[2] || '',
-        });
-      }
-    }
-  }
-
-  // Detect secrets from [[kv_namespaces]] comments or explicit secret declarations
-  const secretMatches = content.matchAll(/#\s*secret\s+(\w+)/g);
-  for (const match of secretMatches) {
-    if (match[1]) {
-      result.secrets = result.secrets || [];
-      result.secrets.push({
-        name: match[1],
-        required: true,
-      });
-    }
-  }
-
-  // If main service has any bindings, include it
-  if (result.bindings && result.bindings.length > 0) {
-    result.services = [service];
-  }
-
-  return result;
 }
 
-function parseBindings(content: string, kind: string): AppBinding[] {
-  const bindings: AppBinding[] = [];
-  const idMatches = content.matchAll(/id\s*=\s*["']([^"']+)["']/g);
-  for (const match of idMatches) {
-    if (match[1]) {
-      bindings.push({
-        name: match[1],
-        kind: kind as any,
-        required: true,
-      });
-    }
+const SIMPLE_BINDINGS: readonly (readonly [table: string, inline: string, kind: BindingKind])[] = [
+  ['kv_namespaces', 'kv_namespaces', BINDING_KINDS.KV],
+  ['r2_buckets', 'r2_buckets', BINDING_KINDS.R2],
+  ['d1_databases', 'd1_databases', BINDING_KINDS.D1],
+  ['queues.producers', 'queues', BINDING_KINDS.QUEUE],
+];
+const QUOTED = String.raw`"(?:[^"\\]|\\.)*"|'[^']*'`;
+
+/** Keep the earlier shorthand forms in addition to standard Wrangler table arrays. */
+function inlineArray(text: string, key: string, prefix = String.raw`(?:^|\n)\s*`): string {
+  return new RegExp(String.raw`${prefix}${escapeRegExp(key)}\s*=\s*\[((?:${QUOTED}|[^\]"'])*)\]`).exec(text)?.[1] ?? '';
+}
+
+function inlineFields(text: string): Map<string, string> {
+  const fields = new RegExp(String.raw`(?:^|,)\s*([A-Za-z0-9_-]+)\s*=\s*(${QUOTED})\s*(?=,|$)`, 'g');
+  return new Map(Array.from(text.matchAll(fields), (match) => [match[1]!, match[2]!]));
+}
+
+function inlineRows(text: string): Map<string, string>[] {
+  const table = new RegExp(String.raw`\{((?:${QUOTED}|[^{}"'])*)\}`, 'g');
+  return Array.from(text.matchAll(table), (match) => inlineFields(match[1]!));
+}
+
+function namedBinding(row: ReadonlyMap<string, string>, kind: BindingKind): AppBinding[] {
+  const name = tomlString(row.get('binding')) ?? tomlString(row.get('id'));
+  return name ? [{ name, kind, required: true }] : [];
+}
+
+function durableBinding(row: ReadonlyMap<string, string>): AppBinding[] {
+  const className = tomlString(row.get('class_name')) ?? tomlString(row.get('class'));
+  const name = tomlString(row.get('name')) ?? className;
+  return name && className ? [{ name, kind: BINDING_KINDS.DURABLE_OBJECT, className, required: true }] : [];
+}
+
+function workerBindings(content: string, tables: ReturnType<typeof tomlTables>): AppBinding[] {
+  const arrayTables = tomlArrayTables(content);
+  const rootText = tomlRootText(content);
+  const bindings = SIMPLE_BINDINGS.flatMap(([table, inline, kind]) => [
+    ...(arrayTables.get(table) ?? []).flatMap((row) => namedBinding(row, kind)),
+    ...inlineRows(inlineArray(rootText, inline)).flatMap((row) => namedBinding(row, kind)),
+  ]);
+  const topLevel = tables.get('');
+  bindings.push(
+    ...(arrayTables.get('durable_objects.bindings') ?? []).flatMap(durableBinding),
+    ...inlineRows(inlineArray(topLevel?.get('durable_objects') ?? '', 'bindings', String.raw`[{,]\s*`)).flatMap(durableBinding),
+  );
+
+  const ai = tomlString(tables.get('ai')?.get('binding'))
+    ?? tomlString(inlineFields((topLevel?.get('ai') ?? '').replace(/^\{\s*|\s*\}$/g, '')).get('binding'));
+  if (ai) bindings.push({ name: ai, kind: BINDING_KINDS.AI, required: false });
+  for (const row of arrayTables.get('vectorize') ?? []) {
+    const name = tomlString(row.get('binding'));
+    if (name) bindings.push({ name, kind: BINDING_KINDS.VECTORIZE, required: false });
   }
+
+  const crons = tomlStringArrays(content, 'crons', 'triggers');
+  const inlineCrons = inlineArray(topLevel?.get('triggers') ?? '', 'crons', String.raw`[{,]\s*`);
+  if (inlineCrons) crons.push(...tomlStringArrays('crons = [' + inlineCrons + ']', 'crons'));
+  if (crons.length > 0) bindings.push({ name: 'CRON', kind: BINDING_KINDS.CRON, cron: crons.join(','), required: false });
   return bindings;
 }
 
-/** Wrangler detector - reads wrangler.toml or wrangler.jsonc */
-export const wranglerDetector: BlueprintDetector = {
+export function detectFromWrangler(content: string): Partial<AppBlueprint> {
+  const tables = tomlTables(content);
+  const root = tables.get('');
+  const bindings = workerBindings(content, tables);
+  const inlineVars = inlineFields((root?.get('vars') ?? '').replace(/^\{\s*|\s*\}$/g, ''));
+  const vars = [...(tables.get('vars') ?? inlineVars)].flatMap(([name, raw]) => {
+    const defaultValue = tomlString(raw);
+    return defaultValue === undefined ? [] : [{ name, defaultValue }];
+  });
+  const secrets = Array.from(content.matchAll(/^\s*#\s*secret\s+(\w+)/gm),
+    (match) => ({ name: match[1]!, required: true }));
+
+  return {
+    sources: { wranglerToml: true } as BlueprintSourceFlags,
+    overrides: null,
+    ...(tomlString(root?.get('main')) || bindings.length > 0 ? { services: [workerService()] } : {}),
+    bindings,
+    vars,
+    secrets,
+  };
+}
+
+export const wranglerDetector: AppDetector = {
   id: 'wrangler',
   name: 'Cloudflare Wrangler',
   reads: ['wrangler.toml', 'wrangler.jsonc'],
-  detect: (files: Map<string, string>) => {
-    const wranglerToml = files.get('wrangler.toml');
-    const wranglerJsonc = files.get('wrangler.jsonc');
-
-    if (wranglerToml) {
-      return detectFromWrangler(wranglerToml);
-    }
-    if (wranglerJsonc) {
-      return detectFromWrangler(wranglerJsonc);
-    }
-    return {};
+  detect(files) {
+    const content = files.get('wrangler.toml') || files.get('wrangler.jsonc');
+    return content ? detectFromWrangler(content) : {};
   },
 };

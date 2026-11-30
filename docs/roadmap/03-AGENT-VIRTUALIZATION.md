@@ -20,17 +20,21 @@ Nested runtimes inherit parent restrictions: maximum depth, execution budgets, p
 id: AVR-01
 program: agent-virtualization
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-49
 dependencies: []
 objective: Portable Brain execution host.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Run the same deterministic agent fixture in the IDE and a WebContainer using the same entry point and manifest. It must produce equivalent tool, checkpoint, and terminal events even when host-specific APIs differ.
+  - Start without browser or Node globals in the core package. Reject a missing mandatory host capability before accepting a run.
 evidence:
-  - CI acceptance results
+  - Shared agent-run tests passed 120 of 120 across compaction, recall and child behavior. Brain IDE progress and completion tests passed 51 of 51.
+  - The same reference workload still needs a real WebContainer run with comparable event traces.
 blocker: null
 ```
+
+Keep the Brain execution and run policy in the shared runtime. Bind filesystem, model transport, persistence and event delivery at host startup through explicit capability ports.
 
 ### AVR-02 — Virtualized VSIX-compatible host APIs
 
@@ -45,11 +49,14 @@ dependencies:
   - AVR-01
 objective: Virtualized VSIX-compatible host APIs.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Run the VSIX adapter contract suite against the real IDE host and a WebContainer adapter. Cover workspace-relative reads and writes, cancellation, configuration and process output.
+  - Reject absent capabilities and paths escaping the authorized workspace, and report a typed error the caller can handle.
 evidence:
   - CI acceptance results
 blocker: null
 ```
+
+Define the minimal VSIX-facing port surface consumed by Brain. Translate its inputs through the WebContainer filesystem and process adapters and reuse the shared workspace path policy.
 
 ### AVR-03 — Agent lifecycle management
 
@@ -64,11 +71,14 @@ dependencies:
   - AVR-01
 objective: Agent lifecycle management.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Create, start, pause, resume, cancel and dispose an agent using one stable ID. A repeated request must not allocate another agent or leave an orphan job.
+  - Kill the host during each active transition and assert that reconciliation reaches a recoverable or terminal state and releases resources.
 evidence:
   - CI acceptance results
 blocker: null
 ```
+
+Persist transitions in the execution journal and bind each agent to a workspace owner and capacity lease. Reconcile the journal and lease after host restart.
 
 ### AVR-04 — Agent manifests and role contracts
 
@@ -83,11 +93,14 @@ dependencies:
   - AVR-03
 objective: Agent manifests and role contracts.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Load the same manifest in the IDE and WebContainer. Reject unknown versions, invalid role references and grants that exceed the parent policy.
+  - Use a fixture to prove the loaded role limits model routing, tools and resources at invocation.
 evidence:
   - CI acceptance results
 blocker: null
 ```
+
+Version the agent manifest separately from runtime state. Resolve role references through registries and intersect requested grants with the parent policy at launch.
 
 ### AVR-05 — Agent-specific LLM configuration
 
@@ -95,17 +108,21 @@ blocker: null
 id: AVR-05
 program: agent-virtualization
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-49
 dependencies: []
 objective: Agent-specific LLM configuration.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Run two agents with different model and role settings in one workspace and verify their requests retain their own model, reasoning and fallback settings across turns.
+  - A missing or denied credential cannot fall through to another agent's credential. A legacy manifest without settings uses the documented workspace default.
 evidence:
-  - CI acceptance results
+  - The agent-tools suite passed 87 of 87, including the shared model-role cases. It proves role resolution in isolation.
+  - The two-agent concurrent credential and fallback case remains open.
 blocker: null
 ```
+
+Resolve each agent's model policy from its own manifest and the existing role router. Pass a credential reference through the authorized transport without persisting credentials in an agent manifest.
 
 ### AVR-06 — Scoped MCP tool registry
 
@@ -113,18 +130,22 @@ blocker: null
 id: AVR-06
 program: agent-virtualization
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-49
 dependencies:
   - AVR-04
 objective: Scoped MCP tool registry.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A role sees only granted workspace MCP tools, and an out-of-scope direct call fails even if its tool name is known.
+  - A child cannot grant itself a parent-denied tool, and a revoked grant applies to the next catalog refresh and invocation.
 evidence:
-  - CI acceptance results
+  - The VS Code suite passed 36 of 36 after installing lockfile dependencies. It exercises authenticated Workspace MCP discovery, writes through a scoped transport and the local code index.
+  - A child trying to invoke a revoked or parent-denied tool through the catalog still needs a shared conformance fixture.
 blocker: null
 ```
+
+Have one scoped catalog serve discovery and dispatch. Evaluate the effective workspace, agent and ancestral grants at dispatch with the same policy used for discovery.
 
 ### AVR-07 — Agent-to-agent communication
 
@@ -132,18 +153,22 @@ blocker: null
 id: AVR-07
 program: agent-virtualization
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-49
 dependencies:
   - AVR-04
 objective: Agent-to-agent communication.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Two agents in one workspace exchange a typed invitation, progress event and reply tied to their run IDs. Duplicate delivery produces one logical inbox message.
+  - Denied senders and recipients in another tenant cannot read or write the inbox. Restart a recipient and verify it resumes consuming from its saved cursor.
 evidence:
-  - CI acceptance results
+  - The shared agent-run suite passed 120 of 120 including the child supervision and handoff cases. IDE child journal and spawner cases passed in the 53-test VS Code run.
+  - The two-agent cross-workspace rejection and restart of a recipient's durable inbox require a paired fixture.
 blocker: null
 ```
+
+Route envelope messages through durable run inboxes with tenant and workspace IDs, sender and recipient claims, delivery IDs and an acknowledgement cursor.
 
 ### AVR-08 — Shared and private agent memory
 
@@ -158,11 +183,14 @@ dependencies:
   - MEM-02
 objective: Shared and private agent memory.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Two authorized agents share a workspace fact, and neither recalls the other's private fact through tool, search or export paths.
+  - Revoke workforce membership and assert shared facts stop resolving. Restart an authorized agent and assert its private facts still resolve.
 evidence:
   - CI acceptance results
 blocker: null
 ```
+
+Bind both stores to authenticated scope using the Evermind ports. Put the owner or workforce membership on every read and write and preserve source attribution through recall.
 
 ### AVR-09 — Agent checkpoint and restart
 
@@ -170,18 +198,22 @@ blocker: null
 id: AVR-09
 program: agent-virtualization
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-49
 dependencies:
   - WC-13
 objective: Agent checkpoint and restart.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Terminate the environment after a checkpoint and resume the agent on a replacement host with the same objective, transcript cursor, roles and remaining budget.
+  - Reject corrupt or incompatible checkpoints and uncertain in-flight mutations. Successful restore must preserve one owner and avoid repeating acknowledged side effects.
 evidence:
-  - CI acceptance results
+  - VS Code run recovery, chat rail and host lifecycle passed 44 of 44. API recovery tests covered receipt gaps, safe redispatch and a one-retry limit.
+  - A replacement WebContainer recovering the full checkpoint and its policy fingerprint remains unverified.
 blocker: null
 ```
+
+Use the WC-13 environment checkpoint ID in the durable run journal alongside policy fingerprints and write-ahead status. Reacquire ownership before restoring any tool access.
 
 ### AVR-10 — Agent Factory
 
@@ -189,7 +221,7 @@ blocker: null
 id: AVR-10
 program: agent-virtualization
 priority: P1
-status: planned
+status: blocked
 arc: make
 source: PRD-49
 dependencies:
@@ -197,11 +229,14 @@ dependencies:
   - SEC-08
 objective: Agent Factory.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A parent in an authorized environment can register a versioned child template, spawn one child, deliver one delegated task, verify the result and terminate the child.
+  - A duplicate spawn request results in one child. Max-child, depth and budget ceilings reject at admission. Closure releases resources and revokes access.
 evidence:
-  - CI acceptance results
-blocker: null
+  - The Agent Factory has no verified parent-to-child lifecycle on the product hosts.
+blocker: Finish the AVR-04 manifest contract and SEC-08 scoped permissions, then validate a parent-to-child task with cleanup.
 ```
+
+**Design.** Persist a versioned template and spawn intent beside the existing run journal. Resolve the role, tool and budget constraints through AVR-04 and SEC-08, and create or recover the child under an idempotency key.
 
 ### AVR-11 — Runtime-within-runtime
 
@@ -209,18 +244,21 @@ blocker: null
 id: AVR-11
 program: agent-virtualization
 priority: P1
-status: planned
+status: blocked
 arc: make
 source: PRD-49
 dependencies:
   - AVR-10
 objective: Runtime-within-runtime.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A child boots with a separate file overlay, process namespace and service identifiers. It can read only its own files and parent mounts granted at admission.
+  - Termination of the child removes its worker, processes and ephemeral files. Parent and sibling remain responsive after normal stop and forced termination.
 evidence:
-  - CI acceptance results
-blocker: null
+  - The WebContainers child-runtime code is present. Its sibling-workspace browser suite could not collect because the installed memory package lacks the idb subpath.
+blocker: AVR-10 must supply the authorized parent-to-child product entry point for isolation and teardown tests.
 ```
+
+**Design.** Use the WebContainer child-runtime capability to issue scoped handles. Track parent-child leases in the environment registry and reap through the same stop path on expiry.
 
 ### AVR-12 — Agent-generated agent code
 
@@ -228,17 +266,20 @@ blocker: null
 id: AVR-12
 program: agent-virtualization
 priority: P1
-status: planned
+status: blocked
 arc: make
 source: PRD-49
 dependencies: []
 objective: Agent-generated agent code.
 acceptance:
-  - Meets the program definition of done in this file.
+  - The factory produces a reviewable source tree, versioned manifest and provenance for a bounded reference task.
+  - Build and reference-task checks run in a restricted runtime. A failing check or approval denial keeps the artifact in draft and prevents promotion.
 evidence:
-  - CI acceptance results
-blocker: null
+  - The factory-generated source workflow has no verified reference run.
+blocker: AVR-14 must define the artifact evaluation and promotion interface before generated artifacts can be approved.
 ```
+
+**Design.** Store generated source as an immutable draft, validate the declared entrypoint and execution policy, and pass the artifact digest to AVR-14 for evaluation and approval.
 
 ### AVR-13 — Specialized knowledge pack generation
 
@@ -246,17 +287,20 @@ blocker: null
 id: AVR-13
 program: agent-virtualization
 priority: P1
-status: planned
+status: in-progress
 arc: make
 source: PRD-49
 dependencies: []
 objective: Specialized knowledge pack generation.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Two pack builds from the same pinned source and policy produce the same index digest. Packs preserve attribution and refer only to permitted tenant sources.
+  - Installing or removing a pack changes the selected agent's retrieval as expected without changing retrieval for sibling agents.
 evidence:
-  - CI acceptance results
+  - The VS Code knowledge pack suites passed 28 tests in 6 files, including the existing review and import paths. Deterministic generation and per-agent pack retrieval still need end-to-end evidence.
 blocker: null
 ```
+
+**Design.** Run the Evermind indexer against authorized, content-addressed snapshots. Publish the index and manifest as a read-only scoped mount with a revocable installation record.
 
 ### AVR-14 — Agent evaluation and promotion
 
@@ -264,17 +308,20 @@ blocker: null
 id: AVR-14
 program: agent-virtualization
 priority: P1
-status: planned
+status: blocked
 arc: make
 source: PRD-49
 dependencies: []
 objective: Agent evaluation and promotion.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A candidate runs against a versioned held-out suite, with measured correctness, authorization and cost evidence tied to its artifact digest.
+  - Only a candidate meeting its configured thresholds can be promoted by an authorized reviewer. A failed evaluation or interrupted promotion leaves the active revision intact.
 evidence:
-  - CI acceptance results
-blocker: null
+  - No held-out promotion run has been verified.
+blocker: Select the approved Agent Factory reference suite and agree the correctness, authorization and cost thresholds used for promotion.
 ```
+
+**Design.** Add an evaluation ledger and a single active-version pointer. Promotion compares the evaluated digest and records the previous version in the same transaction.
 
 ### AVR-15 — Model training and adaptation
 
@@ -282,17 +329,20 @@ blocker: null
 id: AVR-15
 program: agent-virtualization
 priority: P2
-status: planned
+status: in-progress
 arc: make
 source: PRD-49
 dependencies: []
 objective: Model training and adaptation.
 acceptance:
-  - Meets the program definition of done in this file.
+  - An approved training job records dataset, model and quota provenance and produces a versioned adapter that passes the held-out task.
+  - Quota exhaustion or cancellation stops the job and releases resources. An unapproved adapter cannot become the agent's active model.
 evidence:
-  - CI acceptance results
+  - The browser LoRA trainer passed 12 tests in 1 file. Its fixtures cover trainer control and artifact handling. An approved factory job still needs a real dataset-to-evaluation run.
 blocker: null
 ```
+
+**Design.** Submit through the bounded WebContainer training service and register the resulting adapter in the same artifact catalog as AVR-14, with separate permission to promote.
 
 ### AVR-16 — Workforce starter kits
 
@@ -306,11 +356,14 @@ source: PRD-49
 dependencies: []
 objective: Workforce starter kits.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Install a versioned starter kit into an empty workspace and start its agents from the generated manifests. A repeat install is idempotent and a partial failure permits retry.
+  - Show requested grants before activation and exercise least-privilege defaults with the kit's reference workload.
 evidence:
   - CI acceptance results
 blocker: null
 ```
+
+Package declarative role manifests, default scopes and sample objectives in a versioned catalog. Validate with AVR-04 and journal the installation and rollback.
 
 ### AVR-17 — 3D workforce visualization
 
@@ -324,8 +377,11 @@ source: PRD-49
 dependencies: []
 objective: 3D workforce visualization.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Render a three-agent fixture with waiting, running and failed states in a browser. State changes match the same execution transitions seen in the accessible workforce list.
+  - Keyboard and reduced-motion modes provide equivalent status and navigation. The view avoids stale or cross-tenant agent events.
 evidence:
   - CI acceptance results
 blocker: null
 ```
+
+Connect the read-only workforce event projection to the existing 3D renderer and the accessible workforce list. Share the projection and lifecycle labels with UX-07.

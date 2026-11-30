@@ -9,6 +9,7 @@ import { ModelTransportError, freshTally, type RunOutcome, type RunState } from 
 const h = vi.hoisted(() => ({
   finalize: vi.fn(async () => ({ ok: true, output: 'landed' })),
   release: vi.fn(async () => undefined),
+  revoke: vi.fn(async () => undefined),
   commit: vi.fn(async () => true),
   verify: vi.fn(),
   workerCancel: vi.fn(async () => undefined),
@@ -20,6 +21,7 @@ vi.mock('../../buildRuntimeService', () => ({ buildRuntimeService: () => ({ canc
 vi.mock('./cloudFinalize', () => ({ finalizeCloudRun: h.finalize }));
 vi.mock('./cloudToolEvents', () => ({ recordCloudToolEvent: h.toolEvent }));
 vi.mock('../coordination/leaseService', () => ({ releaseAllForExecution: h.release }));
+vi.mock('../agentIdentity/agentRunIdentity', () => ({ revokeRunPrincipal: h.revoke }));
 vi.mock('./cloudAgent/runEndMemory', () => ({
   commitRunMemory: h.commit,
   recordRunVerifyEvents: h.verify,
@@ -45,6 +47,15 @@ const stash = {};
 beforeEach(() => vi.clearAllMocks());
 
 describe('settleCloudRun', () => {
+  it('releases a blocked run and revokes its principal without opening or completing a pull request', async () => {
+    const blocker = { reason: 'access_denied', evidence: 'Workspace rejected the edit.', nextAction: 'Grant write access.' } as const;
+    const reason = `${blocker.evidence}\n${blocker.nextAction}`;
+    const result = await settleCloudRun(host({ opts: { deferFinalize: true } }), { kind: 'failed', reason, blocker, state }, stash, model());
+    expect(result).toEqual({ ok: false, output: reason, cancelled: false, finished: true });
+    expect(h.release).toHaveBeenCalledTimes(1);
+    expect(h.revoke).toHaveBeenCalledWith({}, 1, 9);
+    expect(h.finalize).not.toHaveBeenCalled();
+  });
   it('persists a completed child handoff before returning the settlement and keeps it in review', async () => {
     const child = host({
       opts: { suppressFinalize: true, delegation: { spec: { task: 'Fix the report', workItemIds: ['5'] } } },

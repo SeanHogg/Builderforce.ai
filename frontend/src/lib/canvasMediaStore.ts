@@ -38,6 +38,9 @@ function privateUploadUrl(key: string): string {
 
 export interface UploadedCanvasFile { url: string; storageKey: string }
 
+/** Why a device-media call refused: this browser cannot hold the Studio store. */
+const STUDIO_STORAGE_UNAVAILABLE = 'studio_storage_unavailable';
+
 /**
  * Put a file in the tenant's own R2 and hand back the URL to REFERENCE it by.
  *
@@ -92,7 +95,7 @@ export async function storeCanvasMedia(file: File, captureKind: CanvasVideoCaptu
   const target = boardId ?? onScreenBoardId();
   if (!target) throw new Error('canvas_media_no_board');
   const runtime = await getStudioRuntime();
-  if (!runtime) throw new Error('studio_storage_unavailable');
+  if (!runtime) throw new Error(STUDIO_STORAGE_UNAVAILABLE);
   const kind = sourceKind(file);
   const attached = await attachBoardMedia(runtime.ctx, runtime.blobs, { boardId: target, file, name: file.name });
   const url = registerMediaBlob(attached.mediaId, file);
@@ -108,6 +111,21 @@ export async function storeCanvasMedia(file: File, captureKind: CanvasVideoCaptu
     durationSeconds: metadata.durationSeconds,
     ...(metadata.width ? { width: metadata.width, height: metadata.height } : {}),
   };
+}
+
+/**
+ * The bytes on THIS device behind a canvas media URL (`media:<id>`, or the object URL the open board
+ * holds for it) — the `AttachmentBytesReader` adapter over the Studio runtime's blob store. `undefined`
+ * when the URL names no device media or its blob is gone; throws when this browser holds no store.
+ */
+export async function readCanvasMediaBytes(url: string): Promise<Blob | undefined> {
+  const [{ getStudioRuntime }, { boardMediaBytes }] = await Promise.all([
+    import('@/lib/localFirst/studioRuntime'),
+    import('@/domains/canvas/infrastructure/localFirst/boardMediaUrls'),
+  ]);
+  const runtime = await getStudioRuntime();
+  if (!runtime) throw new Error(STUDIO_STORAGE_UNAVAILABLE);
+  return boardMediaBytes(runtime.blobs, url);
 }
 
 const UPLOADS_PREFIX = '/api/brain/uploads/';

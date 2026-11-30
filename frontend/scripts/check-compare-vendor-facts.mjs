@@ -57,6 +57,18 @@ function isVendorSurface(key) {
   return Boolean(cell) && cell[1] !== 'builderforce';
 }
 
+function isSourceUrl(value) {
+  const url = URL.canParse(value) ? new URL(value) : null;
+  return url?.protocol === 'https:' && value.startsWith('https://') && !url.username && !url.password;
+}
+
+function utcDay(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return NaN;
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return NaN;
+  return new Date(timestamp).toISOString().slice(0, 10) === value ? timestamp : NaN;
+}
+
 // ── the sourced records, read directly from the JSON data file ─────────────
 // Expiry deliberately fails CI on the `reviewBy` date (consistent with
 // MARKETING_CLAIMS): a stale vendor fact must be re-observed or rewritten.
@@ -79,9 +91,9 @@ for (const raw of sourceRecords) {
   for (const f of ['key', 'source', 'observed', 'reviewer', 'reviewBy']) {
     if (!rec[f]) fail(`[sources] ${label}: \`${f}\` is missing.`);
   }
-  if (rec.source && !/^https:\/\//.test(rec.source)) fail(`[sources] ${label}: source must be an https:// primary-source URL.`);
-  const observed = Date.parse(rec.observed ?? '');
-  const reviewBy = Date.parse(rec.reviewBy ?? '');
+  if (rec.source && !isSourceUrl(rec.source)) fail(`[sources] ${label}: source must be an https:// primary-source URL.`);
+  const observed = utcDay(rec.observed);
+  const reviewBy = utcDay(rec.reviewBy);
   if (rec.observed && Number.isNaN(observed)) fail(`[sources] ${label}: observed is not an ISO date.`);
   if (rec.reviewBy && Number.isNaN(reviewBy)) fail(`[sources] ${label}: reviewBy is not an ISO date.`);
   if (!Number.isNaN(observed) && !Number.isNaN(reviewBy)) {
@@ -93,7 +105,10 @@ for (const raw of sourceRecords) {
       fail(`[expired] ${label}: reviewBy ${rec.reviewBy} has passed — re-observe the source or rewrite the copy criteria-first.`);
     }
   }
-  if (rec.key) records.set(rec.key, rec);
+  if (rec.key) {
+    if (records.has(rec.key)) fail(`[sources] ${label}: duplicate source record.`);
+    records.set(rec.key, rec);
+  }
 }
 
 // ── the copy ───────────────────────────────────────────────────────────────

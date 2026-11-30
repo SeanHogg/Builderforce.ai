@@ -199,16 +199,16 @@ describe('single flight', () => {
     const fresh = webToken(900);
     localStorage.setItem(WEB_KEY, webToken(900, 800));
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('must not renew'));
-    const realSet = localStorage.setItem.bind(localStorage);
+    const realSet = Storage.prototype.setItem;
     let raced = false;
-    vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
-      realSet(key, value);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      realSet.call(this, key, value);
       if (key !== 'bf_renew_lock' || raced) return;
       // Another tab's write lands right after ours; it renews and releases a moment later.
       raced = true;
-      realSet(key, JSON.stringify({ tab: 'other-tab', until: Date.now() + 15_000 }));
+      realSet.call(this, key, JSON.stringify({ tab: 'other-tab', until: Date.now() + 15_000 }));
       setTimeout(() => {
-        realSet(WEB_KEY, fresh);
+        realSet.call(this, WEB_KEY, fresh);
         localStorage.removeItem('bf_renew_lock');
       }, 200);
     });

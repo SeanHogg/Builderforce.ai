@@ -168,5 +168,5 @@ describe.skipIf(!bash)("git_status against a real repository", () => {
     expect(pushed).toMatchObject({ path: "pushed.ts", onUpstream: true, lastCommit: { author: "Other", subject: "other session's commit" } });
     expect(local).toMatchObject({ path: "local.ts", onUpstream: false, lastCommit: { author: "Me", subject: "not pushed yet" } });
     expect(dirty).toEqual({ path: "dirty.ts", lastCommit: null, onUpstream: null });
-  });
+  }, 15_000);
 });

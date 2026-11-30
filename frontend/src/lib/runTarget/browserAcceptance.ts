@@ -72,6 +72,12 @@ export function acceptBlueprintInBrowser(blueprint: AppBlueprint | null, files?:
   const { spec, declined } = mapBlueprint(blueprint);
   // A service whose port had to move but whose command cannot be told so never runs on the wrong port.
   if (declined[0]) return { ok: false, code: 'serviceDeclined', detail: declined[0] };
+  return acceptSpecInBrowser(spec, files);
+}
+
+/** Judge canonical manifest specs and mapped blueprints against the same providers. */
+export function acceptSpecInBrowser(spec: ApplicationSpec, files?: VirtualFileSystem): BrowserAcceptance {
+  if (spec.services.length === 0) return { ok: false, code: 'noBlueprint' };
   for (const service of spec.services) {
     const accepts = BROWSER_RUNTIMES[service.runtime];
     const code = service.type === 'database' ? 'databaseDeclined' : 'serviceDeclined';

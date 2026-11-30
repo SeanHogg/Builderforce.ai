@@ -182,6 +182,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
   if (run.stopped || loopResult.cancelled || signal?.aborted) {
     return settle(input, hooks, state, transcript, "failed", { reason: RUN_CANCELLED_REASON });
   }
+  if (run.blocker) return settle(input, hooks, state, transcript, "failed", { reason: loopResult.output, blocker: run.blocker });
   if (loopResult.awaitingInput) {
     const approvalId = loopResult.awaitingInput.approvalId ?? newApprovalId(state);
     state.askedGates = [...state.askedGates, approvalId];

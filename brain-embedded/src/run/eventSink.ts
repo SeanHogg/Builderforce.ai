@@ -22,6 +22,8 @@ import { BUDGET_CONTAINED_STEP } from '../unsettledAnswer';
 /** The trace step for an event, or null when the event has no step of its own. Pure. */
 export function traceStepFor(event: RunEvent, ts: string): BrainTraceEvent | null {
   switch (event.kind) {
+    case 'run.blocked':
+      return { ts, category: 'message', label: event.kind, args: { step: event.step, ...event.report }, result: event.report.evidence };
     case 'run.spec_validation': {
       const { completed, failed, pending, unverified, incomplete } = event;
       return { ts, category: 'message', label: event.kind, args: { completed, failed, pending, unverified, incomplete } };

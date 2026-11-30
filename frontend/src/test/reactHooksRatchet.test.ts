@@ -1,6 +1,4 @@
 // @vitest-environment node
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -20,8 +18,7 @@ type Ratchet = {
   serializeBaseline: (entries: Map<string, number>) => string;
 };
 
-const scriptUrl = pathToFileURL(resolve(__dirname, '../../scripts/check-react-hooks-ratchet.mjs')).href;
-const load = async () => (await import(/* @vite-ignore */ scriptUrl)) as Ratchet;
+const load = async () => (await import('../../scripts/lib/reactHooksBaseline.mjs')) as Ratchet;
 
 const baseline = () => new Map([['a.tsx', 3], ['b.tsx', 2], ['c.tsx', 1]]);
 

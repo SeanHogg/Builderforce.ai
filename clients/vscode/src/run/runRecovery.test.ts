@@ -7,6 +7,7 @@ import {
   type ExecutionValue,
   type LocalFirstStore,
 } from "@builderforce/local-first";
+import { runRows } from "../chatRail/railRows";
 import {
   installRunRecovery,
   type RunRecoveryHostContext,
@@ -236,6 +237,31 @@ describe("installRunRecovery", () => {
     const events = (await store.export()).events;
     expect(events.some((event) => event.clientEntityId === cloudId)).toBe(false);
     expect(events.length).toBe(eventsBefore + 1);
+  });
+
+  it("preserves host recovery when a rail execution id equals a host journal SyncId", async () => {
+    const store = createMemoryLocalFirstStore();
+    const hostId = "host-run";
+    const executionId = 32615;
+    await recordRunStarted(store, deps, { runId: hostId, chatId: "chat-1", destination: ACCOUNT });
+    await store.transact(async (tx) => {
+      await tx.acknowledge((await tx.pending()).map((event) => event.eventId));
+      await tx.putMapping({
+        clientEntityId: hostId, entityType: "execution", destination: ACCOUNT, syncId: executionId, serverVersion: 1,
+      });
+    });
+    const rows = runRows([{ executionId, status: "running" }], "chat-1", ACCOUNT, at.toISOString());
+    const first = await ingestServerRecords(store, rows);
+    const second = await ingestServerRecords(store, rows);
+    expect(second).toMatchObject({ written: 0, clientIds: first.clientIds });
+    const [cloudId] = first.clientIds;
+    expect(cloudId).toBeDefined();
+    expect(cloudId).not.toBe(hostId);
+
+    const installed = installRunRecovery(ctx(), ports(store));
+    expect((await installed.recovered).map((run) => run.runId)).toEqual([hostId]);
+    expect(await statusOf(store, hostId)).toBe("interrupted");
+    expect(await statusOf(store, cloudId!)).toBe("running");
   });
 
   it("regression: an ingested execution an earlier recovery mis-marked is not listed, and its queued interruption is dropped", async () => {

@@ -70,7 +70,7 @@ import {
   ucb1,
   variance,
   webGpuSupport
-} from "./chunk-HMHH6UDI.mjs";
+} from "./chunk-HSCZPTNH.mjs";
 import {
   PREFLIGHT_PROBE_MS,
   bounded,
@@ -86,7 +86,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-HGUX4DCO.mjs";
+} from "./chunk-3RT5AJYO.mjs";
 import {
   BrainRequestError,
   LOCAL_ENGINE_FAILURE_CODES,
@@ -104,7 +104,7 @@ import {
   hasTools,
   memoizedProbe,
   reportPageEngineFailure
-} from "./chunk-DQNLWD4K.mjs";
+} from "./chunk-P5XMMFIK.mjs";
 import {
   ANTHROPIC_RELEASES,
   BACK_TO_BACK_AT,
@@ -445,7 +445,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-5RDXYEXM.mjs";
+} from "./chunk-EFTHUUGY.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -474,13 +474,13 @@ import {
   stripAskUser,
   stripReasoningTagsFromText,
   thoughtTextOf
-} from "./chunk-4VGDXZAU.mjs";
+} from "./chunk-Q5FQLY4T.mjs";
 import {
   HELP_COMMAND_ID,
   createComposerCommandRegistry,
   describeComposerProblem,
   parseComposerInput
-} from "./chunk-PPWDNYV2.mjs";
+} from "./chunk-F42QCBU3.mjs";
 
 // src/config.tsx
 import { createContext, useContext, useEffect, useMemo } from "react";

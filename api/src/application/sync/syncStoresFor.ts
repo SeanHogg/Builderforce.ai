@@ -30,6 +30,7 @@ import { isActiveTenantMember } from '../tenant/tenantRoles';
 import { namedSyncImporters } from './importers/namedSyncImporters';
 import { boardSnapshotScheduler } from '../creation/boardSnapshotWriter';
 import type { CanvasSyncPorts } from '../creation/sync/canvasSyncPorts';
+import { canvasProjectionScope, reconcileCanvasBoards } from '../creation/sync/canvasSyncProjection';
 import { creationSessionQuota } from '../creation/sessionQuota';
 import type { SyncReferenceReader, SyncStores } from './syncPorts';
 
@@ -63,11 +64,15 @@ export function syncStoresFor(db: Db, env: Env): SyncStores {
     sessionQuota: (handle, tenantId, userId) => creationSessionQuota(handle, env, { tenantId, userId }),
     scheduleSnapshot: boardSnapshotScheduler(db),
   };
-  return createSyncRepository(
-    db,
-    (tx) => namedSyncImporters(tx, usage, steps, runOutcomes, runDelta, canvas, env),
-    syncReferenceReader(db, env),
-    // A push batch is ONE transaction: a chat an earlier event created is only visible on it.
-    (tx) => syncReferenceReader(tx as unknown as Db, env),
-  );
+  return {
+    ...createSyncRepository(
+      db,
+      (tx) => namedSyncImporters(tx, usage, steps, runOutcomes, runDelta, canvas, env),
+      syncReferenceReader(db, env),
+      // A push batch is ONE transaction: a chat an earlier event created is only visible on it.
+      (tx) => syncReferenceReader(tx as unknown as Db, env),
+    ),
+    // A board-scoped pull projects its boards first (bounded by the pull's board cap).
+    projectCanvasBoards: (tenantId, boardIds) => reconcileCanvasBoards(db, canvasProjectionScope(tenantId), boardIds),
+  };
 }

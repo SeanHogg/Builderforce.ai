@@ -9,6 +9,8 @@ import { NO_PROGRESS_TURNS } from "@builderforce/run-guards";
 import { runAgent, type ModelCompletion, type ModelRequest, type PlatformTools, type RunPorts } from "../../src/index.js";
 import { TEST_POLICY, TEST_TASK, schemas } from "../support/policyContext.js";
 import { finalSource } from "../../src/kernelHooks.js";
+import { createGuardsHook, type GuardPorts, type RunEvent } from "../../src/index.js";
+import { freshState } from "../../src/runState.js";
 
 const call = (name: string, args: Record<string, unknown>, id: string): ModelCompletion => ({ content: "", toolCalls: [{ id, name, arguments: JSON.stringify(args) }] });
 
@@ -148,4 +150,98 @@ describe("regression: chat #146477 — the final turn through the kernel", () =>
       expect(JSON.stringify(outcome)).not.toMatch(/Paused for a human/);
     });
   }
+});
+
+describe.each(["ide", "cloud"] as const)("%s deferred change blocker", (host) => {
+  const report = { reason: "access_denied", evidence: "The workspace mount rejected writes.", nextAction: "Grant write access to the workspace." } as const;
+
+  async function runBlockedTurn(answer: ModelCompletion, lateSteer?: string) {
+    const requests: ModelRequest[] = [];
+    const events: RunEvent[] = [];
+    const dispatched: string[] = [];
+    const asks: string[] = [];
+    const policy = { ...TEST_POLICY, levers: ["a3_progress_detector"] as const, codeChangeTools: ["edit_file"], modelOptions: { startPhase: "code" as const } };
+    const state = freshState(policy);
+    let drained = false;
+    const guards: GuardPorts = host === "cloud" ? { unverifiedChangeTools: ["edit_file"] } : {
+      progress: {
+        facts: {
+          budgeted: () => true, codeChanged: () => false, progressed: () => false,
+          canAskUser: () => true, obligationTools: () => [],
+        },
+        turns: { handOffTool: "hand_off", askTool: "ask_user", recordTurns: 1, reportBlocker: true },
+      },
+    };
+    state.guards = host === "cloud" ? { finishDue: true, blockerTurn: "due" } : {
+      forced: { due: { kind: "finish", trip: 3, signal: { kind: "no_progress", count: 4 }, note: "Stalled", verified: false } },
+    };
+    const ports: RunPorts = {
+      model: { complete: async (request) => { requests.push(request); return answer; } },
+      capabilities: { capabilities: new Set<Capability>() },
+      store: { load: () => undefined, save: () => undefined },
+      events: { emit: (event) => { events.push(event); } },
+      steering: { drain: () => {
+        if (!lateSteer || drained || requests.length !== 1) return [];
+        drained = true;
+        return [lateSteer];
+      } },
+      human: { ask: async (question) => { asks.push(question); return { kind: "paused" }; } },
+      context: { pack: () => ({ focus: [], facts: [], recall: [] }) },
+      platform: {
+        closed: true, verbatimText: true, schemas: () => schemas(["edit_file", "ask_user", "finish"]),
+        selection: { query: "", limit: 50, required: new Set<string>() },
+        execute: async (name) => { dispatched.push(name); return { data: { ok: true } }; },
+      },
+    };
+    const outcome = await runAgent({ task: TEST_TASK, policy, ports, resume: state, maxSteps: 1, modules: { guards: createGuardsHook(guards) } });
+    return { outcome, requests, events, dispatched, asks };
+  }
+
+  it("accepts only a typed blocker or an offered edit and records a valid blocker without further calls", async () => {
+    const result = await runBlockedTurn(call("report_blocker", report, "block"));
+    expect(result.requests).toHaveLength(1);
+    expect(result.requests[0]?.toolChoice).toBe("required");
+    expect(result.requests[0]?.tools?.map((tool) => tool.function.name)).toEqual(["edit_file", "report_blocker"]);
+    expect(result.outcome).toMatchObject({ kind: "failed", blocker: report });
+    expect(result.events.filter((event) => event.kind === "run.blocked")).toEqual([expect.objectContaining({ report })]);
+    expect(result.dispatched).toEqual([]);
+    expect(result.asks).toEqual([]);
+  });
+
+  it("dispatches a genuine edit and leaves verification for the next step", async () => {
+    const result = await runBlockedTurn(call("edit_file", { path: "src/a.ts", old_string: "x", new_string: "y" }, "edit"));
+    expect(result.outcome.kind).toBe("yielded");
+    expect(result.dispatched).toEqual(["edit_file"]);
+    expect(result.events.some((event) => event.kind === "run.blocked")).toBe(false);
+  });
+
+  it("redacts credentials before emitting or returning a blocker", async () => {
+    const secret = "example-access-secret-0001";
+    const withCredential = { ...report, evidence: `Authorization: Bearer ${secret}`, nextAction: `Remove Bearer ${secret}` };
+    const result = await runBlockedTurn(call("report_blocker", withCredential, "block"));
+    expect(result.outcome).toMatchObject({ kind: "failed", blocker: { reason: report.reason } });
+    const event = result.events.find((row) => row.kind === "run.blocked");
+    expect(event).toBeDefined();
+    expect(JSON.stringify({ outcome: result.outcome, event })).not.toContain(secret);
+  });
+
+  it("keeps a late steering message in the resumable state instead of settling a blocker", async () => {
+    const direction = "The workspace mount is writable now. Try the edit again.";
+    const result = await runBlockedTurn(call("report_blocker", report, "block"), direction);
+    expect(result.outcome.kind).toBe("yielded");
+    expect(result.outcome.state.messages).toContainEqual(expect.objectContaining({ role: "user", content: direction }));
+    expect(result.events.some((event) => event.kind === "run.blocked")).toBe(false);
+  });
+
+  it.each([
+    ["a success claim", { content: "Done, no changes needed." }],
+    ["a malformed report", call("report_blocker", { reason: "done", evidence: "N/A" }, "invalid")],
+    ["an off-menu finish", call("finish", { summary: "Done." }, "finish")],
+    ["a blocker mixed with an edit", { content: "", toolCalls: [...call("report_blocker", report, "block").toolCalls!, ...call("edit_file", { path: "src/a.ts" }, "edit").toolCalls!] }],
+  ])("rejects %s without dispatching a tool", async (_kind, answer) => {
+    const result = await runBlockedTurn(answer);
+    expect(result.outcome).toMatchObject({ kind: "failed", reason: expect.stringContaining("The requested change was not made") });
+    expect(result.events.some((event) => event.kind === "run.blocked")).toBe(false);
+    expect(result.dispatched).toEqual([]);
+  });
 });

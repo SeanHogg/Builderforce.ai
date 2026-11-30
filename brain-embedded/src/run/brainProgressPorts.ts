@@ -46,7 +46,7 @@ export function brainGuardPorts(run: BrainRunContext): GuardPorts {
         // The tools the work-linking directive declares as obligations: a finish may offer ONLY these (VS Code chat #157440).
         obligationTools: () => run.promptTools?.obligation ?? [],
       },
-      turns: { handOffTool: HAND_OFF_TOOL, askTool: ASK_USER_TOOL, recordTurns: FINISH_RECORD_TURNS },
+      turns: { handOffTool: HAND_OFF_TOOL, askTool: ASK_USER_TOOL, recordTurns: FINISH_RECORD_TURNS, reportBlocker: true },
     },
     onEvent: (row, at) => {
       pushTrace(run.c, { ts: nowIso(), category: 'message', label: row.tool, args: { ...(at ? { step: at.step } : {}), ...row.detail }, result: row.result });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callRemoteTool, listRemoteTools } from './mcpWireClient';
 
 function fakeServer() {
@@ -32,6 +32,12 @@ function fakeServer() {
 }
 
 describe('MCP session reuse', () => {
+  beforeEach(() => {
+    // The MCP transport has a stub already. Keep its independent DNS lookup local too.
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ Answer: [] })));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
   it('shares negotiation across listing and dispatch, scoped to the tenant and credential', async () => {
     const server = fakeServer();
     const connection = {

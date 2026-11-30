@@ -54,7 +54,7 @@ export const siteDomainApi = {
     }),
 
   verify: (projectId: number | string): Promise<CustomDomainState> =>
-    apiRequest(`${siteBase(projectId)}/domain/verify`, { method: 'POST' }),
+    apiRequest(`${siteBase(projectId)}/domain/verify`, { method: 'POST', expectedErrors: [409] }),
 
   release: (projectId: number | string): Promise<CustomDomainState> =>
     apiRequest(`${siteBase(projectId)}/domain`, { method: 'DELETE' }),

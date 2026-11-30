@@ -46,7 +46,7 @@ describe('tool names', () => {
   });
 
   it('are all read-only, so none of them trips the confirm-before-mutate gate', () => {
-    for (const a of GUEST_RESEARCH_ACTIONS) expect(a.mutates).toBeUndefined();
+    for (const a of GUEST_RESEARCH_ACTIONS) expect(a.mutates).toBe(false);
   });
 });
 

@@ -25,6 +25,8 @@ export interface UseCanvasFileIntakeDeps {
   flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
   importLabel: CanvasTextTranslator;
   journalRef: RefObject<CanvasJournal>;
+  /** Where dropped and pasted bytes go (`boardMediaSink`): this device's blob store, never the board as a data URL. */
+  mediaSink: CanvasMediaSink;
   openBrainDock: () => void;
   placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
   seatTeammate: (teammate: TeammatePayload, point?: { x: number; y: number; }) => void;
@@ -38,7 +40,7 @@ export interface UseCanvasFileIntakeDeps {
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, canEdit, flowRef, importLabel, journalRef, openBrainDock, placeAppendedRef, seatTeammate, sessionId, setNodes, setNotice, setPrompt, setSelectedId, setSelectedIds, stageActive, t }: UseCanvasFileIntakeDeps) {
+export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, canEdit, flowRef, importLabel, journalRef, mediaSink, openBrainDock, placeAppendedRef, seatTeammate, sessionId, setNodes, setNotice, setPrompt, setSelectedId, setSelectedIds, stageActive, t }: UseCanvasFileIntakeDeps) {
   // The "Translate to <locale>" offer for each imported document (PRD 42 · E2).
   const mediaT = useIntl('studio.media');
   const importTranslation = useCanvasImportTranslation(setNodes, placeAppendedRef);
@@ -71,11 +73,6 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, canE
    * there as an icon.
    */
   const addFilesToCanvas = useCallback(async (files: File[], origin?: { x: number; y: number }, source = 'canvas_drop') => {
-    // Dropped and pasted bytes go to this device's blob store (and the upload queue), never into the board as a data URL.
-    const mediaSink: CanvasMediaSink = async (file, kind) => {
-      const { storeCanvasMedia } = await import('@/lib/canvasMediaStore');
-      return storeCanvasMedia(file, kind, sessionId);
-    };
     if (!canEdit) { setNotice(t('roleCannotEdit')); return; }
     if (!files.length) return;
     const start = origin ?? flowRef.current?.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }) ?? { x: 500, y: 300 };
@@ -161,7 +158,7 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, canE
     // Never overwrite something the person is part-way through typing.
     if (suggestion) setPrompt((current) => current.trim() ? current : suggestion);
     trackActivity('creation_object_added', { sessionId, metadata: { clientSurface: canvasSurface(), objectKinds, source } });
-  }, [attachmentBytesStrategy, canEdit, flowRef, importLabel, journalRef, mediaT, onImported, openBrainDock, placeAppendedRef, sessionId, setNodes, setNotice, setPrompt, setSelectedId, setSelectedIds, t]);
+  }, [attachmentBytesStrategy, canEdit, flowRef, importLabel, journalRef, mediaSink, mediaT, onImported, openBrainDock, placeAppendedRef, sessionId, setNodes, setNotice, setPrompt, setSelectedId, setSelectedIds, t]);
 
   const attachCanvasArtifact = useCallback(
     (file: File) => addFilesToCanvas([file], undefined, 'composer_attachment'),

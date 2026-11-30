@@ -12,7 +12,8 @@ interface AdapterLike {
 
 export async function collectEnvironment(page: Page, browser: Browser, runs: { runs: number; coldRuns: number }): Promise<Environment> {
   const fromPage = await page.evaluate(async () => {
-    const nav = navigator as Navigator & { deviceMemory?: number; gpu?: { requestAdapter(): Promise<AdapterLike | null> } };
+    // Omit the DOM lib's own `gpu`: older Chromium builds still expose only `requestAdapterInfo()`.
+    const nav = navigator as Omit<Navigator, 'gpu'> & { deviceMemory?: number; gpu?: { requestAdapter(): Promise<AdapterLike | null> } };
     let gpu: { available: boolean; vendor?: string; architecture?: string; device?: string; description?: string; reason?: string };
     if (!nav.gpu) {
       gpu = { available: false, reason: 'navigator.gpu is not exposed (WebGPU off in this browser build or flags)' };

@@ -35,7 +35,7 @@ describe('DesktopDownload', () => {
     pretendToBrowseOn('Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
     render(<DesktopDownload />);
 
-    await waitFor(() => expect(screen.getByText('installer.linuxShort')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('desktopApp.installer.linuxShort')).toBeInTheDocument());
     expect(fetchDesktopInstallers).toHaveBeenCalledTimes(1);
 
     const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'));

@@ -46,8 +46,8 @@ describe('product hosts', () => {
 describe('every product host redirect is reachable in production', () => {
   it('runs the Worker for the host root instead of serving the prerendered asset', () => {
     const wrangler = read('../../wrangler.toml');
-    const rule = wrangler.match(/^run_worker_first\s*=\s*(.+)$/m)?.[1];
-    expect(rule, 'frontend/wrangler.toml must declare assets.run_worker_first').toBeDefined();
+    const rule = wrangler.match(/^run_worker_first[ \t]*=[ \t]*\[([^\]]*)\]/m)?.[1];
+    expect(rule, 'frontend/wrangler.toml must declare assets.run_worker_first as an array').toBeDefined();
     expect(rule).toMatch(/(^|[["\s,])"\/"([\]\s,]|$)/);
   });
 

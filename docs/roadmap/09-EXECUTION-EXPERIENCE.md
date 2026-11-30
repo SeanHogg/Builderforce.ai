@@ -130,11 +130,14 @@ source: PRD-21
 dependencies: []
 objective: 3D workforce visualization.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Using an authorized multi-agent fixture, inspect each agent's live state, handoff and outcome in the 3D view and the keyboard-operable workforce list.
+  - Honor reduced motion and recover from a disconnected state with an explicit freshness indicator. Workspace changes clear the previous scope's events.
 evidence:
   - CI acceptance results
 blocker: null
 ```
+
+Use the AVR-17 event projection in both the 3D stage and accessible list. Link selected agents to the existing execution inspector and expose lifecycle labels through the localization system.
 
 ### UX-08 — Agent Factory interface
 
@@ -142,17 +145,20 @@ blocker: null
 id: UX-08
 program: execution-experience
 priority: P1
-status: planned
+status: blocked
 arc: measure
 source: PRD-21
 dependencies: []
 objective: Agent Factory interface.
 acceptance:
-  - Meets the program definition of done in this file.
+  - An authorized reviewer can inspect a draft child template, limits and evaluation evidence, approve or reject it and observe its lifecycle.
+  - An unauthorized user cannot promote or stop another tenant's child. Pending and failed actions remain attributable and can be recovered without duplicate publication.
 evidence:
-  - CI acceptance results
-blocker: null
+  - The factory draft-to-promotion interface has no verified product flow.
+blocker: AVR-10 must supply provisioning and AVR-14 must supply evaluation and promotion results before wiring the interface.
 ```
+
+**Design.** Build on agent manifests, AVR-10 provisioning and AVR-14 evidence and approval APIs. Render the state returned by those APIs and reuse existing intervention controls.
 
 ### UX-09 — Model and resource management
 
@@ -160,17 +166,20 @@ blocker: null
 id: UX-09
 program: execution-experience
 priority: P1
-status: planned
+status: in-progress
 arc: measure
 source: PRD-21
 dependencies: []
 objective: Model and resource management.
 acceptance:
-  - Meets the program definition of done in this file.
+  - The browser and IDE show actual model revision, availability, cache status and active resource quotas for the selected environment.
+  - Download, cancellation and eviction update the displayed state. Permission-denied attempts preserve state and show an actionable localized reason.
 evidence:
-  - CI acceptance results
+  - The model picker uses the shared Local Inference store, whose suite passed 174 tests in 16 files. A browser and IDE quota-management acceptance run remains open.
 blocker: null
 ```
+
+**Design.** Project the shared catalog of AI-02, the verified model cache of AI-07 and environment quota metrics into one scoped view model. Reuse existing model and device controls.
 
 ### UX-10 — Security Shield dashboard
 
@@ -183,8 +192,9 @@ arc: measure
 source: PRD-21
 dependencies: []
 objective: Security Shield dashboard.
+design: Read typed Security Shield policy decisions and alerts through a tenant-scoped service. Reuse existing audit links and localized status labels.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A manager can filter decisions and open a matching audit event. A member outside the scope cannot view it, and errored or empty queries show localized states.
 evidence:
   - CI acceptance results
 blocker: null

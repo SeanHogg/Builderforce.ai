@@ -3,7 +3,7 @@
  *
  * Push POSTs the batch to `POST /api/sync/v1/push` and reads the per-event
  * receipt envelope `{ receipts: SyncReceipt[] }` — one receipt per event, keyed
- * by the store-minted UUID `eventId`. Pull POSTs `{ destination, cursor?, limit }`
+ * by the store-minted UUID `eventId`. Pull POSTs `{ destination, cursor?, limit, boardIds? }`
  * to `POST /api/sync/v1/pull` and reads a `SyncPullResult`. Both routes are
  * `api/src/presentation/routes/syncRoutes.ts`; a refused request is a 400/403
  * `{ error: code }` and surfaces here as `HttpSyncTransportError` with that code
@@ -276,6 +276,7 @@ export function createHttpSyncTransport(options: HttpSyncTransportOptions): Sync
         destination: input.destination,
         limit: input.limit,
         ...(input.cursor !== undefined ? { cursor: input.cursor } : {}),
+        ...(input.boardIds !== undefined ? { boardIds: [...input.boardIds] } : {}),
       };
       const { url, parsed } = await postJson(options, HTTP_SYNC_PULL_PATH, wire, init);
       return readPull(parsed, url);

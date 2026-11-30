@@ -101,6 +101,7 @@ export function cloudSurfacePorts(d: CloudHookDeps): SurfacePorts {
   const guardPorts: GuardPorts = {
     ...(readCommitted ? { read: readCommitted } : {}),
     bound: repoCtx !== null,
+    ...(repoCtx && assignedWork?.length ? { unverifiedChangeTools: ['edit_file', 'write_file', 'delete_file'] } : {}),
     ...(d.sandbox ? { checks: () => d.sandbox!.checks() } : {}),
     resolvedModel: d.resolvedModel,
     ladder: () => d.ladder,

@@ -47,8 +47,8 @@ describe('walkKnowledgeTree', () => {
 
   it('never enters skip dirs (default list and a custom one)', async () => {
     const port = portOf(['a.ts', 'node_modules/p/i.js', 'src/s.ts', 'custom/c.ts']);
-    expect((await run(port)).files).toEqual(['a.ts', 'src/s.ts', 'custom/c.ts']);
-    expect((await run(port, { skipDirs: new Set(['custom']) })).files).toEqual(['a.ts', 'node_modules/p/i.js', 'src/s.ts']);
+    expect((await run(port)).files).toEqual(['a.ts', 'custom/c.ts', 'src/s.ts']);
+    expect((await run(port, { skipDirs: new Set(['custom']) })).files).toEqual(['a.ts', 'src/s.ts', 'node_modules/p/i.js']);
   });
 
   it('never lists a .git FILE and does not treat it as a nested checkout', async () => {

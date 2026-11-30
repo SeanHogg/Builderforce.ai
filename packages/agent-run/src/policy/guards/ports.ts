@@ -74,6 +74,8 @@ export interface GuardPorts {
    * (`GuardsHook.forcedTurn`), instead of a tier escalation / a tools-free final turn. Absent ⇒ the generic handling.
    */
   progress?: ProgressBinding;
+  /** A host without a forced-turn ladder can give an unverified change one last attempted edit or blocker report. */
+  unverifiedChangeTools?: readonly string[];
 }
 
 /** The guard levers this run's policy switched on (`RunPolicy.levers`, `@builderforce/cost-levers` ids). */

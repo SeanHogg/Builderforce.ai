@@ -56,6 +56,7 @@ vi.mock('@seanhogg/builderforce-webcontainers/app', async (importOriginal) => ({
 }));
 
 const { startInBrowser, RUN_TARGET_OWNER } = await import('./browserRunTarget');
+const { startRun } = await import('./runTargetRegistry');
 const { bootSharedPreviewRuntime, sharedPreviewRuntimeOwner } = await import('@/lib/browserRuntime/previewRuntime');
 const { PREVIEW_CAPTURE_SCRIPT } = await import('@/lib/previewCapture/captureScript');
 
@@ -65,6 +66,117 @@ const context = (loadFiles: () => Promise<RunFiles> = async () => FILES): RunCon
 beforeEach(() => { apps.length = 0; runtime.scripts.length = 0; });
 
 describe('startInBrowser', () => {
+  it('starts the application detected from the canonical v1 workspace manifest', async () => {
+    const app = await import('@seanhogg/builderforce-webcontainers/app');
+    const startRuntime = vi.spyOn(app, 'startApplicationRuntime');
+    const files = {
+      ...FILES.files,
+      '.builderforce/builderforce.json': JSON.stringify({
+        version: 1,
+        capabilities: { state: { source: 'snapshot' } },
+        services: { local: { runtime: 'node', command: 'node server.js', port: 4300 } },
+      }),
+      'builderforce.json': '{"version":2}',
+      'server.js': '',
+    };
+    try {
+      const started = await startInBrowser(CANVAS_APP, context(async () => ({ files, unreadable: [] })));
+      expect(started.ok).toBe(true);
+      if (started.ok) await started.session.stop();
+      expect(startRuntime).toHaveBeenCalledWith(expect.objectContaining({
+        services: [expect.objectContaining({ id: 'local', port: 4300 })],
+      }), expect.anything());
+    } finally {
+      startRuntime.mockRestore();
+    }
+  });
+
+  it('rejects unsupported manifest capabilities before starting services or replacing the lease', async () => {
+    const existing = await startInBrowser(CANVAS_APP, context());
+    expect(existing.ok).toBe(true);
+    try {
+      const files = { 'builderforce.json': '{"version":1,"capabilities":{"unrecognized":{}}}' };
+      const outcome = await startInBrowser(CANVAS_APP, context(async () => ({ files, unreadable: [] })));
+      expect(outcome).toEqual({ ok: false, code: 'invalidSpec', detail: expect.stringContaining('capabilities.unrecognized') });
+      expect(apps).toHaveLength(1);
+      expect(apps[0]!.dispose).not.toHaveBeenCalled();
+    } finally {
+      if (existing.ok) await existing.session.stop();
+    }
+  });
+
+  it('keeps the stored blueprint for a versionless manifest', async () => {
+    const files = { ...FILES.files, 'builderforce.json': '{"services":[]}' };
+    const started = await startInBrowser(CANVAS_APP, context(async () => ({ files, unreadable: [] })));
+    expect(started.ok).toBe(true);
+    if (started.ok) await started.session.stop();
+  });
+
+  it('keeps the stored services when the v1 manifest only configures a capability', async () => {
+    const files = { 'builderforce.json': '{"version":1,"capabilities":{"state":{"source":"snapshot"}}}' };
+    const started = await startInBrowser(CANVAS_APP, context(async () => ({ files, unreadable: [] })));
+    expect(started.ok).toBe(true);
+    if (started.ok) await started.session.stop();
+  });
+
+  it.each(['project preview', 'direct browser start'])('starts the effective service graph and ingress from %s', async (entryPoint) => {
+    const app = await import('@seanhogg/builderforce-webcontainers/app');
+    const startRuntime = vi.spyOn(app, 'startApplicationRuntime');
+    const manifest = {
+      version: 1,
+      services: {
+        web: { runtime: 'node', role: 'frontend', command: 'node web.js', port: 4300 },
+        api: { runtime: 'node', command: 'node api.js', port: 4301, uses: ['db'] },
+      },
+      resources: { db: { type: 'postgres' } },
+      ingress: { routes: [{ path: '/', service: 'web' }, { path: '/api', service: 'api' }] },
+      environments: {
+        production: { target: 'cloudflare', tier: 'production' },
+        preview: { target: 'browser', tier: 'non-production', overrides: { services: { api: { command: 'node preview.js' } } } },
+      },
+    };
+    const files = { ...FILES.files, 'builderforce.json': JSON.stringify(manifest) };
+    try {
+      const runContext = context(async () => ({ files, unreadable: [] }));
+      const started = entryPoint === 'project preview'
+        ? await startRun(CANVAS_APP, runContext, { requested: true })
+        : await startInBrowser(null, runContext);
+      if (started.ok) await started.session.stop();
+      expect(started.ok).toBe(true);
+      expect(startRuntime).toHaveBeenCalledWith(expect.objectContaining({
+        projectId: '7',
+        services: expect.arrayContaining([
+          expect.objectContaining({ id: 'db', runtime: 'pglite' }),
+          expect.objectContaining({ id: 'api', command: 'node', args: ['preview.js'], dependsOn: ['db'] }),
+          expect.objectContaining({ id: 'web', role: 'frontend' }),
+        ]),
+        ingress: { routes: [{ path: '/', serviceId: 'web' }, { path: '/api', serviceId: 'api' }] },
+      }), expect.anything());
+    } finally {
+      startRuntime.mockRestore();
+    }
+  });
+
+  it.each([
+    ['a cloud-only environment', { environments: { production: { target: 'cloudflare', tier: 'production' } } }, 'invalidSpec', 'environments'],
+    ['an invalid ingress route', { ingress: { routes: [{ path: '/api', service: 'missing' }] } }, 'invalidSpec', 'ingress'],
+    ['an unsupported resource', { resources: { cache: { type: 'redis' } } }, 'serviceDeclined', 'cache'],
+  ])('declines %s before replacing a working browser run', async (_name, fields, code, detail) => {
+    const existing = await startInBrowser(CANVAS_APP, context());
+    expect(existing.ok).toBe(true);
+    const files = { 'builderforce.json': JSON.stringify({
+      version: 1, services: { web: { runtime: 'node', command: 'node web.js', port: 4300 } }, ...fields,
+    }) };
+    try {
+      const outcome = await startInBrowser(CANVAS_APP, context(async () => ({ files, unreadable: [] })));
+      expect(outcome).toMatchObject({ ok: false, code, detail: expect.stringContaining(detail) });
+      expect(apps).toHaveLength(1);
+      expect(apps[0]!.dispose).not.toHaveBeenCalled();
+    } finally {
+      if (existing.ok) await existing.session.stop();
+    }
+  });
+
   it('mounts the files, installs the capture script, holds the lease and starts the app', async () => {
     const started = await startInBrowser(CANVAS_APP, context());
     expect(started.ok).toBe(true);

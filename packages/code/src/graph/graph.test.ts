@@ -1,6 +1,7 @@
 /** Ports of bf-index `graph.rs` tests — the TS ranker must agree with the Rust one. */
 import { describe, expect, it } from 'vitest';
 import { FileGraph, moduleName, type RefRow } from './graph.js';
+import { RepoGraphBuilder } from './repoGraph.js';
 
 const r = (from: string, ident: string, to: string): RefRow => ({ from, ident, to });
 
@@ -76,4 +77,22 @@ describe('FileGraph (mirror of bf-index graph.rs)', () => {
     expect(grouped.edge(grouped.indexOf('a.ts')!, grouped.indexOf('z.ts')!)).toBe(0);
     expect(grouped.edge(grouped.indexOf('b.ts')!, grouped.indexOf('z.ts')!)).toBeCloseTo(0.5, 12);
   });
+});
+
+it('serializes equivalent repository graphs independently of file traversal order', () => {
+  const files = [
+    ['billing/data.ts', 'export function load() { return 1; }'],
+    ['billing/report.ts', 'import { load } from "./data";\nexport function report() { return load(); }'],
+    ['ops/data.ts', 'export function load() { return 2; }'],
+    ['ops/report.ts', 'export function report() { return load(); }'],
+  ] as const;
+  function build(entries: readonly (typeof files)[number][]) {
+    const builder = new RepoGraphBuilder();
+    for (const [path, source] of entries) builder.addFile(path, source);
+    return builder.build();
+  }
+  const forward = build(files);
+  expect(forward.symbols).toHaveLength(4);
+  expect(forward.graph.out.some((edges) => edges.length > 0)).toBe(true);
+  expect(build([...files].reverse())).toEqual(forward);
 });

@@ -1,4 +1,5 @@
 import { parseEntityRef, parseSyncId, syncIdText, tierRefText, type SyncId } from './entityId.js';
+import { stableEntityId } from './stableEntityId.js';
 
 export type ClientEntityId = string;
 
@@ -56,6 +57,13 @@ export const CANVAS_ENTITY_TYPES = [
   'canvas-timeline',
   'canvas-media',
 ] as const satisfies readonly LocalEntityType[];
+
+/**
+ * THE record id of one canvas transcript message: deterministic from `(board, clientMessageId)`, so the
+ * device that wrote the message and the server's pull projection name the same record (one source of truth).
+ */
+export const canvasTimelineRecordId = (boardId: string, clientMessageId: string): string =>
+  stableEntityId(`canvas-timeline:${boardId}:${clientMessageId}`);
 
 export interface DestinationBinding {
   platformInstance?: string;

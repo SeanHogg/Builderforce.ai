@@ -267,6 +267,21 @@ describe('verifyCustomDomain', () => {
     const result = await verifyCustomDomain(env, db as unknown as Db, 1, 10, { hostnameClient: null });
     expect(result).toMatchObject({ ok: false, status: 400 });
   });
+
+  it.each([false, true])('returns a conflict when proof (verified=%s) loses its claim', async (verified) => {
+    const db = fakeDb([
+      [siteRow({ customDomain: 'example.com', customDomainStatus: 'pending_dns', customDomainToken: 'old-token' })],
+      [],
+    ]);
+    const fetchImpl = fakeFetch([txtAnswer(verified ? 'old-token' : 'another-token')]);
+    const result = await verifyCustomDomain(env, db as unknown as Db, 1, 10, { fetchImpl, hostnameClient: null });
+
+    expect(result).toMatchObject({ ok: false, status: 409, code: 'domain_claim_changed' });
+    const update = db.calls.find((call) => call.kind === 'update');
+    expect(whereColumns(update?.where)).toEqual(expect.arrayContaining([
+      'tenant_id', 'project_id', 'custom_domain', 'custom_domain_token',
+    ]));
+  });
 });
 
 describe('releaseCustomDomain', () => {

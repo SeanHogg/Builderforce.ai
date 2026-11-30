@@ -2887,6 +2887,20 @@ function parseEntityRef(v) {
   return null;
 }
 
+// ../packages/local-first/src/payloadHash.ts
+function fnv1a32(text2, seed = 2166136261) {
+  let hash = seed >>> 0;
+  for (let index = 0; index < text2.length; index += 1) {
+    hash ^= text2.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+function hashPayload(payload) {
+  const text2 = JSON.stringify(payload) ?? "null";
+  return `fnv1a:${fnv1a32(text2).toString(16).padStart(8, "0")}`;
+}
+
 // ../packages/local-first/src/records.ts
 var CANVAS_ENTITY_TYPES = [
   "canvas-board",
@@ -2928,20 +2942,6 @@ function indexKeyOf(index, row) {
   } catch {
     return void 0;
   }
-}
-
-// ../packages/local-first/src/payloadHash.ts
-function fnv1a32(text2, seed = 2166136261) {
-  let hash = seed >>> 0;
-  for (let index = 0; index < text2.length; index += 1) {
-    hash ^= text2.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-function hashPayload(payload) {
-  const text2 = JSON.stringify(payload) ?? "null";
-  return `fnv1a:${fnv1a32(text2).toString(16).padStart(8, "0")}`;
 }
 
 // ../packages/local-first/src/recordPayloadMarker.ts

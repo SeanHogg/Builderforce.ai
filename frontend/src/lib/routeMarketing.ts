@@ -146,7 +146,6 @@ const extra: Record<string, RouteMarketingSource> = {
   // headed "This is part of Builderforce.ai" with three Brain Storm highlights
   // under it. A DETAILS key without a base row is now a test failure.
   '/brainstorm': ownRow('brainstorm', '🧠'),
-  '/workflows': ownRow('workflows', '🔀'),
   '/settings': ownRow('settings', '⚙'),
   '/tenants': ownRow('tenants', '🏢'),
   '/admin': ownRow('admin', '⚙'),
@@ -176,7 +175,6 @@ function detail(slug: string, counts: { highlights?: number; faq?: number } = {}
  */
 const DETAILS: Record<string, DetailSource> = {
   '/brainstorm': detail('brainstorm', { highlights: 3, faq: 3 }),
-  '/workflows': detail('workflows', { highlights: 3, faq: 3 }),
   // The Projects FAQ is shared with the Projects JSON-LD (`projectsTasksSchema`),
   // so it is the one set at `marketing.content.faq.projectsTasks` rather than a
   // copy under this slug.

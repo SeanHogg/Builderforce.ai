@@ -28,6 +28,7 @@ import { measureWorkflow, workflowScope } from "./telemetry/workflowMetrics.js";
 import { isReadOnlyShellCall } from "@builderforce/run-guards";
 import { resolveToolAlias, type ToolSchema } from "@builderforce/agent-tools";
 import type { TurnInterruption, TurnMenu } from "./surface.js";
+import { blockerMessage, INVALID_BLOCKER_TURN, parseRunBlocker, REPORT_BLOCKER_TOOL, type RunBlockerReport } from "./policy/guards/forced/blocker.js";
 
 /** A call that changed (or may have changed) the workspace: a write/edit/delete tool, or a `run_command` the read classifier cannot clear. */
 const MUTATING_TOOLS: ReadonlySet<string> = new Set(["write_file", "edit_file", "delete_file"]);
@@ -60,6 +61,8 @@ export interface KernelRun {
   facts: TurnFacts;
   /** The tools policy's selection for THIS step, made once in `beforeTurn` and reused by the request. */
   selection?: TurnSelection;
+  /** A blocker accepted instead of a change on this invocation's forced turn. */
+  blocker?: RunBlockerReport;
   /** The calls in a row the read cache answered (the no-progress breaker's count). */
   cache: CacheServedStreak;
   /** The run's hold on its USD cap (`RunPolicy.budgets.usd`); absent when the run has none. */
@@ -213,7 +216,23 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       await emit(ports.events, { kind: "loop.repetition", step: ctx.step, copies: loop.copies, block: loop.block });
     },
 
-    beforeToolCalls: (_ctx, turn, calls) => {
+    beforeToolCalls: async (ctx, turn, calls) => {
+      const menu = run.selection?.tools;
+      if (menu?.includes(REPORT_BLOCKER_TOOL)) {
+        if (calls.some((call) => ASK_TOOLS.has(call.name) || resolveToolAlias(call.name) === "finish")) {
+          return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
+        }
+        const request = calls.find((call) => call.name === REPORT_BLOCKER_TOOL.function.name);
+        if (request) {
+          const report = calls.length === 1 && !request.malformed ? parseRunBlocker(request.args) : undefined;
+          if (!report) return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
+          const steered = await takeSteers(ctx);
+          if (steered === "stop") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON };
+          if (steered === "applied" || await takeFollowUps(ctx) || await hooks.finish.liveChildren?.(contextAt(ctx.step, ctx.stepInCall))) return undefined;
+          run.blocker = report;
+          return { action: "stop", ok: false, output: blockerMessage(report) };
+        }
+      }
       // A turn whose calls end the run before any of them dispatches (an addressed reply's `ask_user`).
       const output = ports.extensions?.terminalTurn?.({ content: turn.content ?? "" }, calls.map((c) => ({ name: c.name, args: c.args, malformed: c.malformed })));
       return output === undefined ? undefined : { action: "stop", ok: true, output, finished: true };
@@ -221,6 +240,13 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
 
     beforeDispatch: async (call, ctx) => {
       starts.set(call.id, Date.now());
+      if (call.name === REPORT_BLOCKER_TOOL.function.name) {
+        return { result: { data: { ok: false, error: "A blocker report is only accepted on the offered forced change turn while no child work is running." }, isError: true } };
+      }
+      const menu = run.selection?.tools;
+      if (menu?.includes(REPORT_BLOCKER_TOOL) && !menu.some((tool) => tool.function.name === call.name)) {
+        return { result: { data: { ok: false, error: INVALID_BLOCKER_TURN }, isError: true } };
+      }
       if (blocksChildSpawn(input.task.dispatch, call.name)) {
         return { result: { data: { ok: false, error: CHILD_SPAWN_REFUSAL }, isError: true } };
       }

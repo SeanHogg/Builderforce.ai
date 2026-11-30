@@ -147,6 +147,56 @@ describe('SyncRepository — pull reads', () => {
   });
 });
 
+/**
+ * The values bound as parameters anywhere in a Drizzle SQL tree (never part of the statement text):
+ * `Param` chunks (from `eq`, `inArray`, ...) AND the raw values a `sql\`...${value}\`` template keeps
+ * as plain chunks, which Drizzle's `buildQueryFromSourceParams` binds as `$n` placeholders too.
+ * Inlined text (`sql.raw`, `StringChunk`) is not a value here; it is what `sqlText` reads.
+ */
+function boundParams(node: unknown, seen = new Set<unknown>()): unknown[] {
+  if (node === undefined) return [];
+  if (node === null || typeof node !== 'object') return [node];
+  if (seen.has(node)) return [];
+  seen.add(node);
+  if (Array.isArray(node)) return node.flatMap((child) => boundParams(child, seen));
+  const record = node as { constructor?: { name?: string }; value?: unknown; queryChunks?: unknown[] };
+  if (record.constructor?.name === 'Param') return [record.value];
+  return Array.isArray(record.queryChunks) ? record.queryChunks.flatMap((child) => boundParams(child, seen)) : [];
+}
+
+describe('SyncRepository — board-scoped pull reads', () => {
+  const BOARD = 'b0000001-0000-4000-8000-000000000000';
+  const EVIL = "x') OR TRUE --";
+
+  it('narrows board ids to the readable ones in ONE statement, every id a bound parameter', async () => {
+    const { db, stores } = repo([rowsResult([{ board_id: BOARD }])]);
+    expect(await stores.readableBoardIds(7, 'user-1', [BOARD, EVIL])).toEqual([BOARD]);
+    expect(db.calls).toHaveLength(1);
+    const statement = db.calls[0]?.args[0];
+    expect(sqlText(statement)).not.toContain(BOARD);
+    expect(sqlText(statement)).not.toContain(EVIL);
+    expect(boundParams(statement)).toEqual(expect.arrayContaining([BOARD, EVIL, 'user-1', 7]));
+  });
+
+  it('reads nothing for no board ids', async () => {
+    const { db, stores } = repo();
+    expect(await stores.readableBoardIds(7, 'user-1', [])).toEqual([]);
+    expect(await stores.canvasBoardRecordsAfter(7, 'k', [], null, 10, 'user-1')).toEqual([]);
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it('pages the Canvas records of the named boards with bound ids, the readable gate and the keyset', async () => {
+    const { db, stores } = repo([[]]);
+    await stores.canvasBoardRecordsAfter(7, 'k', [BOARD, EVIL], { entityType: 'canvas-board', clientEntityId: BOARD }, 25, 'user-1');
+    const where = db.calls[0]?.where;
+    expect(whereColumns(where)).toEqual(expect.arrayContaining(['tenant_id', 'destination_key', 'entity_type', 'client_entity_id', 'member_ref', 'ref_id']));
+    expect(sqlText(where)).toContain("'boardId'");
+    expect(sqlText(where)).not.toContain(EVIL);
+    expect(boundParams(where)).toEqual(expect.arrayContaining([BOARD, EVIL]));
+    expect(db.calls[0]?.chain).toEqual(expect.arrayContaining(['orderBy', 'limit']));
+  });
+});
+
 describe('SyncRepository — the unit of work', () => {
   it('hands the importers the same transaction the stores write through', async () => {
     const seen: unknown[] = [];

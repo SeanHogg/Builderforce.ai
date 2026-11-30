@@ -151,9 +151,8 @@ export interface ProgressDetectorPorts extends NoProgressPorts {
   isUnscopedMutation?(tool: string, args: unknown): boolean;
   /** A file deletion. Default: `delete_file`. */
   isDelete?(tool: string): boolean;
-  /** The run was asked for a CHANGE. Only then is a read-only streak a stall — a review
-   *  or analysis run legitimately reads many files and answers. Default: none — the
-   *  `read_only_streak` signal is off. */
+  /** The run was asked for a workspace change. Read-only streaks can stall it, and platform
+   * side effects cannot keep its no-progress window alive before the change is verified. */
   expectsChange?(): boolean;
   isBookkeeping?(tool: string): boolean;
 }
@@ -210,7 +209,12 @@ export class ProgressDetector {
     this.visits = new VisitTally(state.visits);
     this.failures = new FailureTally(state.failures);
     this.edits = new EditRevertTracker(state.edits);
-    this.progress = new NoProgressTracker(state.progress, ports);
+    this.work = new VerifiedWork(state.work);
+    this.progress = new NoProgressTracker(state.progress, {
+      ...ports,
+      isPlatformProgress: (tool, args) =>
+        (ports.expectsChange?.() !== true || this.workVerified) && ports.isPlatformProgress?.(tool, args) === true,
+    });
     this.claims = new UnkeptClaimTracker(state.claims);
     this.readOnlyStreak = new ReadOnlyStreak(state.readOnlyStreak);
     this.trips = state.trips ?? 0;
@@ -222,7 +226,6 @@ export class ProgressDetector {
     this.batching = new BatchingNudge(state.batching);
     this.reverify = new ReverifyTracker(state);
     this.turnCalls = [];
-    this.work = new VerifiedWork(state.work);
     this.suites = new SuiteRepeat(state.suites);
   }
 

@@ -13,7 +13,8 @@
  */
 
 import { stableEntityId, isLocalId, type LocalRecord } from '@builderforce/local-first';
-import type { ChatMode } from '@/lib/brain';
+import { normalizeChatMode, type ChatMode } from '@/lib/brain';
+import { DOCX_RELATIONSHIP_PARAM, withDocxRelationship } from '@/lib/office/docx';
 import type {
   PersistableCanvasConnection,
   PersistableCanvasGraph,
@@ -99,7 +100,7 @@ export type SyncedMediaPayload = Omit<MediaPayload, 'attempts' | 'nextAttemptAt'
 
 export type BoardRecord = LocalRecord<BoardPayload>;
 
-/** The server's board as the reconcile port hands it over (REST today, the pull projector later). */
+/** The server's board as the reconcile port hands it over (built from pulled records: `snapshotsFromPulledRecords`). */
 export interface ServerBoardSnapshot {
   id: string;
   title: string;
@@ -119,8 +120,8 @@ export const eventKey = (entityType: string, id: string, version: number): strin
 /** The key every child event waits on: a board's creating write, whatever local version it was made at. */
 export const boardCreateKey = (boardId: string): string => eventKey(CANVAS_BOARD, boardId, 1);
 
-export const timelineRecordId = (boardId: string, clientMessageId: string): string =>
-  stableEntityId(`canvas-timeline:${boardId}:${clientMessageId}`);
+/** A transcript message's record id: the package's one rule, shared with the server's pull projection. */
+export { canvasTimelineRecordId as timelineRecordId } from '@builderforce/local-first';
 
 /** A record id the sync envelope accepts: a UUID kept as is, anything else made deterministic. */
 export const syncableId = (scope: string, id: string): string => (isLocalId(id) ? id : stableEntityId(`${scope}:${id}`));
@@ -129,7 +130,24 @@ export const syncableId = (scope: string, id: string): string => (isLocalId(id) 
 export const MEDIA_URL_PREFIX = 'media:';
 export const mediaUrl = (mediaId: string): string => `${MEDIA_URL_PREFIX}${mediaId}`;
 
-const MEDIA_REF = /media:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/g;
+/**
+ * One `media:<id>` reference, with the `?docx-rel=<rId>` an imported Word figure carries
+ * (`withDocxRelationship`). The relationship id stops at anything that ends a markdown link or a
+ * quoted attribute, or at the next query parameter.
+ */
+const MEDIA_REF = new RegExp(
+  `${MEDIA_URL_PREFIX}([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:\\?${DOCX_RELATIONSHIP_PARAM}=([^)\\s"'&]+))?`,
+  'g',
+);
+
+/**
+ * `text` with every `media:<id>[?docx-rel=<rId>]` reference handed to `map`; a reference `map`
+ * returns `undefined` for is left as it is. The docx relationship id is passed decoded.
+ */
+export function replaceMediaRefs(text: string, map: (mediaId: string, docxRel?: string) => string | undefined): string {
+  return text.replace(MEDIA_REF, (reference: string, mediaId: string, docxRel: string | undefined) =>
+    map(mediaId, docxRel === undefined ? undefined : decodeURIComponent(docxRel)) ?? reference);
+}
 
 /** The media ids a payload refers to, by `media:<id>` anywhere in it. */
 export function mediaIdsIn(payload: unknown): string[] {
@@ -178,6 +196,86 @@ export function persistedConnectionOf(id: string, payload: EdgePayload): Persist
   };
 }
 
+/**
+ * An edge record's payload in either shape a pull carries: the device's (`data: { label, metadata }`)
+ * or the server importer's / projector's canonical one (flat `label`, `metadata`).
+ */
+function edgePayloadFromWire(payload: EdgePayload & { label?: string | null; metadata?: Record<string, unknown> | null }): EdgePayload {
+  if (payload.data) return payload;
+  return { ...payload, data: { label: payload.label ?? null, metadata: payload.metadata ?? {} } };
+}
+
+const byCreatedAt = (a: { createdAt: string }, b: { createdAt: string }): number =>
+  a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0;
+
+/**
+ * Pure: the boards a board-scoped pull returned, one snapshot per `boardId`. The `canvas-board` record
+ * gives the title, mode, folder and revision (`payload.canvasRevision`, the server-owned board revision,
+ * else the record's version); objects and edges become the graph and transcript messages the timeline
+ * (by `createdAt`). Tombstones are skipped. A board with children but no live board record is not
+ * returned (deleted, or not readable). `versions` holds each record's server version.
+ */
+export function snapshotsFromPulledRecords(records: readonly LocalRecord[]): ServerBoardSnapshot[] {
+  interface Draft {
+    board?: LocalRecord<BoardPayload & { canvasRevision?: number }>;
+    objects: PersistableCanvasObject[];
+    connections: PersistableCanvasConnection[];
+    timeline: Array<Omit<TimelinePayload, 'boardId'>>;
+    versions: Record<string, number>;
+  }
+  const drafts = new Map<string, Draft>();
+  const draftOf = (boardId: string): Draft => {
+    let draft = drafts.get(boardId);
+    if (!draft) {
+      draft = { objects: [], connections: [], timeline: [], versions: {} };
+      drafts.set(boardId, draft);
+    }
+    return draft;
+  };
+  for (const record of records) {
+    if (record.deletedAt) continue;
+    if (record.entityType === CANVAS_BOARD) {
+      const draft = draftOf(record.id);
+      draft.board = record as LocalRecord<BoardPayload & { canvasRevision?: number }>;
+      draft.versions[record.id] = record.version;
+      continue;
+    }
+    const boardId = (record.payload as { boardId?: unknown } | null)?.boardId;
+    if (typeof boardId !== 'string') continue;
+    if (record.entityType === CANVAS_OBJECT) {
+      const draft = draftOf(boardId);
+      draft.objects.push(persistedObjectOf(record.id, record.payload as ObjectPayload));
+      draft.versions[record.id] = record.version;
+    } else if (record.entityType === CANVAS_EDGE) {
+      const draft = draftOf(boardId);
+      draft.connections.push(persistedConnectionOf(record.id, edgePayloadFromWire(record.payload as EdgePayload)));
+      draft.versions[record.id] = record.version;
+    } else if (record.entityType === CANVAS_TIMELINE) {
+      // A device-pushed message keeps only its canonical fields: its record's time stands in for `createdAt`.
+      const draft = draftOf(boardId);
+      const { boardId: _boardId, ...message } = record.payload as TimelinePayload;
+      draft.timeline.push({ ...message, createdAt: message.createdAt ?? record.occurredAt });
+      draft.versions[record.id] = record.version;
+    }
+  }
+  const snapshots: ServerBoardSnapshot[] = [];
+  for (const [id, draft] of drafts) {
+    if (!draft.board) continue;
+    const payload = draft.board.payload;
+    snapshots.push({
+      id,
+      title: payload.title,
+      ...(typeof payload.folder === 'string' ? { folder: payload.folder } : {}),
+      ...(payload.mode !== undefined ? { mode: normalizeChatMode(payload.mode) } : {}),
+      revision: typeof payload.canvasRevision === 'number' ? payload.canvasRevision : draft.board.version,
+      graph: { objects: draft.objects, connections: draft.connections },
+      timeline: draft.timeline.sort(byCreatedAt),
+      versions: draft.versions,
+    });
+  }
+  return snapshots;
+}
+
 /** What changed between two persisted graphs, by id: the objects and connections to write and to delete. */
 export interface GraphDiff {
   upsertObjects: PersistableCanvasObject[];
@@ -196,11 +294,24 @@ export function canonicalJson(value: unknown): string {
 
 export const samePayload = (a: unknown, b: unknown): boolean => canonicalJson(a) === canonicalJson(b);
 
-/** A payload without the fields the upload queue rewrites (`url`, `storageKey`) — everything else a person edited. */
+/** The storage-key field the upload queue sets beside a field it rewrote, when that field is not a plain media URL. */
+const MEDIA_KEY_COMPANION: Readonly<Record<string, string>> = { sourceMediaUrl: 'sourceFileKey' };
+const DEFAULT_MEDIA_COMPANION = 'storageKey';
+
+/** Every field the upload queue rewrites: the URL fields and the storage keys it sets beside them. */
+const MEDIA_LOCATION_KEYS: ReadonlySet<string> = new Set([
+  'url', DEFAULT_MEDIA_COMPANION, ...Object.keys(MEDIA_KEY_COMPANION), ...Object.values(MEDIA_KEY_COMPANION),
+]);
+
+/**
+ * A payload without the fields the upload queue rewrites (`MEDIA_LOCATION_KEYS`) — everything else a
+ * person edited. A text body (a document's markdown) that embeds `media:<id>` is NOT one of them: two
+ * copies that differ only in its rewritten figure URLs still compare as different.
+ */
 function withoutMediaUrls(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutMediaUrls);
   if (value === null || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([key]) => key !== 'url' && key !== 'storageKey').map(([key, child]) => [key, withoutMediaUrls(child)]));
+  return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([key]) => !MEDIA_LOCATION_KEYS.has(key)).map(([key, child]) => [key, withoutMediaUrls(child)]));
 }
 
 /**
@@ -230,18 +341,31 @@ export function diffGraphs(
 }
 
 /**
- * `value` with every `media:<id>` string replaced by the uploaded URL, and `storageKey` set beside it —
- * the rewrite the upload queue journals once the bytes are on the server.
+ * `value` with media `mediaId` pointed at its uploaded URL — the rewrite the upload queue journals once
+ * the bytes are on the server.
+ *
+ *   - A field that IS `media:<id>` becomes the uploaded URL, and the storage key is set beside it under
+ *     the field's companion (`MEDIA_KEY_COMPANION`; `storageKey` for any other field).
+ *   - A string that EMBEDS `media:<id>` (a document's markdown figure) has each reference replaced; an
+ *     imported Word figure keeps its `docx-rel` on the uploaded URL. No companion key is set for it.
  */
 export function rewriteMediaRefs<T>(value: T, mediaId: string, uploaded: { url: string; storageKey: string }): T {
   const ref = mediaUrl(mediaId);
+  const embedded = (text: string): string => replaceMediaRefs(text, (id, docxRel) => {
+    if (id !== mediaId) return undefined;
+    return docxRel === undefined ? uploaded.url : withDocxRelationship(uploaded.url, docxRel);
+  });
   const walk = (node: unknown): unknown => {
+    if (typeof node === 'string') return embedded(node);
     if (Array.isArray(node)) return node.map(walk);
     if (node === null || typeof node !== 'object') return node;
-    const entries = Object.entries(node as Record<string, unknown>);
-    const holdsRef = entries.some(([, child]) => child === ref);
-    const rewritten = Object.fromEntries(entries.map(([key, child]) => [key, child === ref ? uploaded.url : walk(child)]));
-    return holdsRef ? { ...rewritten, storageKey: uploaded.storageKey } : rewritten;
+    const companions: Record<string, string> = {};
+    const rewritten = Object.fromEntries(Object.entries(node as Record<string, unknown>).map(([key, child]) => {
+      if (child !== ref) return [key, walk(child)];
+      companions[MEDIA_KEY_COMPANION[key] ?? DEFAULT_MEDIA_COMPANION] = uploaded.storageKey;
+      return [key, uploaded.url];
+    }));
+    return { ...rewritten, ...companions };
   };
   return walk(value) as T;
 }

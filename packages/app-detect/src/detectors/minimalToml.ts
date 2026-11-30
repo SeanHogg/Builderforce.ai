@@ -3,8 +3,9 @@
  * manifests they parse (pyproject.toml, Pipfile, Cargo.toml). It reads what those
  * manifests use and no more:
  *
- * - tables (`[project]`, `[target.'cfg(unix)'.dependencies]`, the first `[[bin]]`) as
+ * - tables (`[project]`, `[target.'cfg(unix)'.dependencies]`, `[[bin]]`) as
  *   `key → raw value`, keys unquoted and kept dotted (`axum.workspace`);
+ * - independent rows of a repeated array table;
  * - string arrays (`members = [ "api", # comment\n "crates/*" ]`), multi-line, with `#`
  *   inside a quoted string kept and outside one a comment;
  * - a quoted value's string.
@@ -41,6 +42,11 @@ function headerOf(line: string): string | null {
 
 export type TomlTables = Map<string, Map<string, string>>;
 
+function entryOf(line: string): [string, string] | null {
+  const entry = /^((?:"[^"]*"|'[^']*'|[A-Za-z0-9_.\s-])+?)\s*=\s*(.*)$/.exec(line);
+  return entry ? [unquoteKey(entry[1]!), entry[2]!] : null;
+}
+
 /** Every table of `text` (`''` = the top level) → its `key = value` entries (raw values; the first wins). */
 export function tomlTables(text: string): TomlTables {
   const tables: TomlTables = new Map([['', new Map()]]);
@@ -53,12 +59,46 @@ export function tomlTables(text: string): TomlTables {
       tables.set(header, current);
       continue;
     }
-    const entry = /^((?:"[^"]*"|'[^']*'|[A-Za-z0-9_.\s-])+?)\s*=\s*(.*)$/.exec(line);
-    if (!entry) continue;
-    const key = unquoteKey(entry[1]!);
-    if (!current.has(key)) current.set(key, entry[2]!);
+    const entry = entryOf(line);
+    if (entry && !current.has(entry[0])) current.set(...entry);
   }
   return tables;
+}
+
+/** Repeated `[[name]]` rows stay distinct. A regular table ends the current row. */
+export function tomlArrayTables(text: string): Map<string, Map<string, string>[]> {
+  const result = new Map<string, Map<string, string>[]>();
+  let current: Map<string, string> | null = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = stripComment(raw).trim();
+    const header = headerOf(line);
+    if (header !== null) {
+      current = null;
+      if (line.startsWith('[[') && line.endsWith(']]')) {
+        current = new Map();
+        const rows = result.get(header) ?? [];
+        rows.push(current);
+        result.set(header, rows);
+      }
+      continue;
+    }
+    if (current) {
+      const entry = entryOf(line);
+      if (entry && !current.has(entry[0])) current.set(...entry);
+    }
+  }
+  return result;
+}
+
+/** The top-level section, with comments removed and multi-line values intact. */
+export function tomlRootText(text: string): string {
+  const root: string[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = stripComment(raw);
+    if (headerOf(line.trim()) !== null) break;
+    root.push(line);
+  }
+  return root.join('\n');
 }
 
 /** One table's entries (empty when absent). */

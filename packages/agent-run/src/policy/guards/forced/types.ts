@@ -61,6 +61,8 @@ export interface ProgressTurnOptions {
   handOffTool: string;
   /** The conversational question tool. */
   askTool: string;
+  /** The deferred change turn may end with a structured blocker. */
+  reportBlocker?: true;
   /** How many turns a finish may spend recording its remaining work, the finish turn itself included. */
   recordTurns: number;
 }

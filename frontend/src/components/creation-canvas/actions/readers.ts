@@ -2,6 +2,8 @@
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { canvasDocument } from '@/lib/canvasDocuments';
 import { readAttachmentSource } from '@/lib/canvasAttachmentUploadApi';
+import { readCanvasMediaBytes } from '@/lib/canvasMediaStore';
+import { attachmentBytesNotHere, attachmentSourceOf, hasAttachmentSource } from '@/domains/canvas/application/attachmentSource';
 import { aiContextGate, boardInventory, findInInventory, scopeNote } from '@/lib/canvasContextSnapshot';
 import { creationObjectDefinition } from '../creationObjectRegistry';
 import { canvasNodeDimensions } from '../creationCanvasLayout';
@@ -23,7 +25,7 @@ export function canvasReaderActions(ctx: CanvasActionContext): BrainAction[] {
      * handout — stayed an attachment card saying its text could not be extracted, with its
      * bytes sitting in R2 behind a door nothing opened.
      *
-     * The bytes have been retained since `uploadAttachmentSource` shipped. This is the
+     * The bytes are retained at drop time (`attachmentBytesStrategy`). This is the
      * read. It produces a `document`, which is what the canvas already uses for markdown
      * a person edits, exports and asks questions of.
      */
@@ -47,7 +49,7 @@ export function canvasReaderActions(ctx: CanvasActionContext): BrainAction[] {
       // copy of something the board already holds.
       const readable = all.filter((node) => node.data.kind === 'file'
         && !canvasDocument(node.data)
-        && (typeof node.data.sourceFileKey === 'string' || typeof node.data.sourceDataUrl === 'string'));
+        && hasAttachmentSource(node.data));
       const source = args.objectId ? all.find((node) => node.id === args.objectId) : readable.length === 1 ? readable[0] : undefined;
       if (!source) {
         return { error: readable.length
@@ -58,9 +60,7 @@ export function canvasReaderActions(ctx: CanvasActionContext): BrainAction[] {
         return { error: `Object ${source.id} already carries readable text — read it directly rather than re-reading the file.` };
       }
 
-      const sourceFileKey = typeof source.data.sourceFileKey === 'string' ? source.data.sourceFileKey : undefined;
-      const sourceDataUrl = typeof source.data.sourceDataUrl === 'string' ? source.data.sourceDataUrl : undefined;
-      if (!sourceFileKey && !sourceDataUrl) {
+      if (!hasAttachmentSource(source.data)) {
         return { error: `Object ${source.id} kept no bytes, so there is nothing left to read. Ask for the file again.` };
       }
       if (persistence !== 'server') {
@@ -78,7 +78,9 @@ export function canvasReaderActions(ctx: CanvasActionContext): BrainAction[] {
       const fileName = typeof source.data.fileName === 'string' ? source.data.fileName : String(source.data.title || 'attachment');
       let read: Awaited<ReturnType<typeof readAttachmentSource>>;
       try {
-        read = await readAttachmentSource({ fileName, ...(sourceFileKey ? { sourceFileKey } : {}), ...(sourceDataUrl ? { dataUrl: sourceDataUrl } : {}) });
+        const retained = await attachmentSourceOf(source.data, readCanvasMediaBytes);
+        if (!retained) return { error: attachmentBytesNotHere(source.id) };
+        read = await readAttachmentSource({ fileName, ...retained });
       } catch (error) {
         return { error: `Reading the file failed: ${error instanceof Error ? error.message : String(error)}` };
       }

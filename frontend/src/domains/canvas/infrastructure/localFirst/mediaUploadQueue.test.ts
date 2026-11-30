@@ -7,6 +7,7 @@ import { readBoard } from './boardReplica';
 import { MAX_UPLOAD_ATTEMPTS, UPLOAD_BACKOFF_BASE_MS, UPLOAD_BACKOFF_MAX_MS, createMediaUploadQueue, uploadBackoffMs, type CanvasUploader } from './mediaUploadQueue';
 import { listBoardMediaIssues } from './mediaUploadStatus';
 import { ACCOUNT, AT, boardOf, openTestBlobs, openTestStore, sticky, testContext, uuid } from './boardTestkit';
+import { mediaUrl } from './boardRecords';
 
 const open: Array<{ close(): void }> = [];
 afterEach(() => { for (const handle of open.splice(0)) handle.close(); });
@@ -137,6 +138,26 @@ describe('media upload queue', () => {
     expect(await listBoardMediaIssues(store, boardId, new Date(clock))).toMatchObject([{ id: media.mediaId, status: 'failed' }]);
     await queue.retry(media.mediaId);
     expect((await statusOf(store, boardId)).nextAttemptAt).toBeUndefined();
+  });
+
+  it('rewrites a figure embedded in a document\'s markdown, keeping its docx relationship', async () => {
+    const db = `queue-${uuid()}`;
+    const store = openTestStore(indexedDB, db);
+    const blobs = openTestBlobs(indexedDB, `${db}-blobs`);
+    open.push(store, blobs);
+    const ctx = testContext(store);
+    const boardId = uuid();
+    const mediaId = uuid();
+    const documentId = uuid();
+    const document = { ...sticky(documentId, 0, 'Report'), data: { kind: 'document' as const, title: 'Report', markdown: `Intro\n\n![Chart](${mediaUrl(mediaId)}?docx-rel=rId5)` } };
+    await createBoard(ctx, { boardId, destination: ACCOUNT, header: { title: 'Media' }, board: boardOf([document]) });
+    await attachBoardMedia(ctx, blobs, { boardId, mediaId, file: new Blob([new Uint8Array([9])], { type: 'image/png' }), name: 'image1.png' });
+
+    const queue = createMediaUploadQueue({ ctx, blobs, activeTenantId: () => 'tenant-1', upload: uploaded });
+    expect((await queue.drain()).uploaded).toEqual([mediaId]);
+    const data = (await readBoard(store, boardId))!.board.nodes.find((node) => node.id === documentId)!.data;
+    expect(data.markdown).toBe('Intro\n\n![Chart](https://files.example/a?docx-rel=rId5)');
+    expect(data).not.toHaveProperty('storageKey');
   });
 
   it('doubles the wait per attempt up to a ceiling', () => {

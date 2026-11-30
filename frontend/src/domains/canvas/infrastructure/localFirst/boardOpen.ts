@@ -6,9 +6,9 @@
  * on the network, and never report "load failed" while a replica exists — a failed read is the
  * outcome `offline`, with the replica still the thing on screen.
  *
- * The server is reached through ONE port, `BoardReconcileSource` (REST `creationSessionsApi.get` +
- * `timeline.list` today). Serving boards from `/api/sync/v1/pull` later swaps that port and nothing
- * else here.
+ * The server is reached through ONE port, `BoardReconcileSource`: a board-scoped `/api/sync/v1/pull`
+ * (`pullBoardSource.ts`, WC-G009). A board the pull does not carry (not readable, access revoked) is a
+ * failed read — the outcome `offline`, with the replica kept.
  *
  * Which board wins reuses what the canvas already has rather than a second rule: `adoptRemoteBoard`
  * decides whether the server's board is newer and translates its graph (and says what it could not
@@ -25,7 +25,7 @@ import { reportLocalFirstFailure, type LocalFirstFailureSink } from '@/lib/local
 import { ingestFromServer, pendingIdsOf, readBoard, seedFromServer, type BoardReplica } from './boardReplica';
 import type { ServerBoardSnapshot } from './boardRecords';
 
-/** How a board's server copy is read. The one thing that changes when pull replaces REST. */
+/** How a board's server copy is read (`createPullBoardSource`; tests pass a fake). */
 export interface BoardReconcileSource {
   read(boardId: string): Promise<ServerBoardSnapshot>;
 }
