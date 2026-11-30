@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VendorFatalError, VendorRetryableError } from '../vendors/types';
-import { MEMORY_EMBEDDING_1024_DIMS, MEMORY_EMBEDDING_1024_MODEL, MEMORY_EMBEDDING_DIMS, MEMORY_EMBEDDING_MODEL } from '../../memory/memoryEmbedding';
-import { buildCloudflareEmbeddingBody, cloudflareEmbeddingModule, parseCloudflareEmbeddings } from './cloudflare';
+import { MEMORY_EMBEDDING_DIMS } from '../../memory/memoryEmbedding';
+import { KNOWLEDGE_EMBED_LINK } from '../../knowledge/knowledgeEmbedder';
+import { DEFAULT_CLOUDFLARE_EMBEDDING_MODEL as CHAIN_MODEL, buildCloudflareEmbeddingBody, cloudflareEmbeddingModule, parseCloudflareEmbeddings } from './cloudflare';
 import { openRouterEmbeddingModule } from './openrouter';
 import { voyageEmbeddingModule } from './voyage';
 import {
@@ -66,7 +67,7 @@ describe('resolveEmbeddingCandidates', () => {
     expect(c).toEqual([
       { vendor: 'openrouter', model: 'nvidia/llama-nemotron-embed-vl-1b-v2:free' },
       { vendor: 'voyage', model: 'voyage-3-lite' },
-      { vendor: 'cloudflare', model: '@cf/baai/bge-m3' },
+      { vendor: 'cloudflare', model: CHAIN_MODEL },
     ]);
   });
 
@@ -75,7 +76,7 @@ describe('resolveEmbeddingCandidates', () => {
     expect(c).toEqual([
       { vendor: 'openrouter', model: 'openai/text-embedding-3-large' },
       { vendor: 'voyage', model: 'voyage-3-lite' },
-      { vendor: 'cloudflare', model: '@cf/baai/bge-m3' },
+      { vendor: 'cloudflare', model: CHAIN_MODEL },
     ]);
   });
 
@@ -87,12 +88,7 @@ describe('resolveEmbeddingCandidates', () => {
   it('pins Cloudflare for a cloudflare/-prefixed model, and routes a bare @cf/ id to it first', () => {
     expect(resolveEmbeddingCandidates('cloudflare/@cf/baai/bge-large-en-v1.5'))
       .toEqual([{ vendor: 'cloudflare', model: '@cf/baai/bge-large-en-v1.5' }]);
-    expect(resolveEmbeddingCandidates('@cf/baai/bge-m3')[0]).toEqual({ vendor: 'cloudflare', model: '@cf/baai/bge-m3' });
-  });
-
-  it('keeps the memory pin (openrouter/openai/text-embedding-3-small) single-vendor — no cross-width failover', () => {
-    expect(resolveEmbeddingCandidates('openrouter/openai/text-embedding-3-small'))
-      .toEqual([{ vendor: 'openrouter', model: 'openai/text-embedding-3-small' }]);
+    expect(resolveEmbeddingCandidates(CHAIN_MODEL)[0]).toEqual({ vendor: 'cloudflare', model: CHAIN_MODEL });
   });
 });
 
@@ -107,20 +103,11 @@ describe('embedding catalog dimensions', () => {
     }
   });
 
-  it('the pinned memory model is the width the memory column stores', () => {
-    const pinned = MEMORY_EMBEDDING_MODEL.replace(/^openrouter\//, '');
-    expect(openRouterEmbeddingModule.catalog.find((e) => e.id === pinned)?.dimensions).toBe(MEMORY_EMBEDDING_DIMS);
-  });
-
-  it('no Cloudflare model matches the 1536 memory width — it must never be a fallback INTO that column', () => {
-    for (const entry of cloudflareEmbeddingModule.catalog) expect(entry.dimensions).not.toBe(MEMORY_EMBEDDING_DIMS);
-  });
-
-  it('the free memory space (1256, E3) is bge-m3 on Cloudflare, at the width its own column stores', () => {
-    expect(MEMORY_EMBEDDING_1024_MODEL.startsWith('cloudflare/')).toBe(true);
-    const pinned = MEMORY_EMBEDDING_1024_MODEL.replace(/^cloudflare\//, '');
-    expect(cloudflareEmbeddingModule.catalog.find((e) => e.id === pinned)?.dimensions).toBe(MEMORY_EMBEDDING_1024_DIMS);
-    expect(resolveEmbeddingCandidates(MEMORY_EMBEDDING_1024_MODEL)).toEqual([{ vendor: 'cloudflare', model: pinned }]);
+  it('regression: the Cloudflare default IS the embedder chain\'s cloud link, at the width the memory columns store', () => {
+    expect(CHAIN_MODEL).toBe(KNOWLEDGE_EMBED_LINK.model);
+    expect(cloudflareEmbeddingModule.defaultModel).toBe(KNOWLEDGE_EMBED_LINK.model);
+    expect(cloudflareEmbeddingModule.catalog.find((e) => e.id === CHAIN_MODEL)?.dimensions).toBe(MEMORY_EMBEDDING_DIMS);
+    expect(resolveEmbeddingCandidates(`cloudflare/${CHAIN_MODEL}`)).toEqual([{ vendor: 'cloudflare', model: CHAIN_MODEL }]);
   });
 });
 
@@ -135,16 +122,16 @@ describe('cloudflare embedding vendor', () => {
   });
 
   it('sends `text` as an array, even for a single string', () => {
-    expect(buildCloudflareEmbeddingBody({ apiKey: 'k', model: '@cf/baai/bge-m3', input: 'hi' })).toEqual({ text: ['hi'] });
+    expect(buildCloudflareEmbeddingBody({ apiKey: 'k', model: CHAIN_MODEL, input: 'hi' })).toEqual({ text: ['hi'] });
   });
 
   it('normalises `{ result: { data } }` into the OpenAI-shaped envelope', () => {
-    const out = parseCloudflareEmbeddings('@cf/baai/bge-m3', { success: true, result: { shape: [2, 2], data: [[1, 2], [3, 4]] } });
+    const out = parseCloudflareEmbeddings(CHAIN_MODEL, { success: true, result: { shape: [2, 2], data: [[1, 2], [3, 4]] } });
     expect(out.data).toEqual([
       { object: 'embedding', embedding: [1, 2], index: 0 },
       { object: 'embedding', embedding: [3, 4], index: 1 },
     ]);
-    expect(out.model).toBe('@cf/baai/bge-m3');
+    expect(out.model).toBe(CHAIN_MODEL);
   });
 
   it('treats a 200 with no vectors as retryable so the cascade advances', () => {
@@ -166,7 +153,7 @@ describe('cloudflare embedding vendor', () => {
     });
     expect(result.vendorUsed).toBe('cloudflare');
     expect(calls[1]).toEqual({
-      url: 'https://api.cloudflare.com/client/v4/accounts/acct/ai/run/@cf/baai/bge-m3',
+      url: `https://api.cloudflare.com/client/v4/accounts/acct/ai/run/${CHAIN_MODEL}`,
       auth: 'Bearer cf-token',
     });
   });

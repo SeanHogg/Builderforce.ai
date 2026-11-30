@@ -11,8 +11,7 @@
  * PGlite ships no pgvector, so the file runs with `vector(1024)` read as `text` and its HNSW index left out; every
  * other statement (tables, keys, indexes, autovacuum settings) runs as written.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { RUN_DELTA_MIGRATION_SQL } from './__fixtures__/runDeltaMigration';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,9 +23,7 @@ import { runDeltaWriter } from './runDeltaStore';
 
 vi.setConfig({ hookTimeout: 60_000, testTimeout: 60_000 });
 
-const MIGRATION = readFileSync(fileURLToPath(new URL('../../../migrations/1344_run_deltas.sql', import.meta.url).href), 'utf8')
-  .replace(/vector\(1024\)/g, 'text')
-  .replace(/CREATE INDEX IF NOT EXISTS run_delta_findings_embedding_hnsw[\s\S]*?;/, '');
+const MIGRATION = RUN_DELTA_MIGRATION_SQL;
 
 let pg: PGlite;
 let db: ReturnType<typeof drizzle>;

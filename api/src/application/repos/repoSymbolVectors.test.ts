@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RepoGraph, RepoGraphBuilder } from '@builderforce/code/graph';
-import { MEMORY_EMBEDDING_1024_DIMS } from '../memory/memoryEmbedding';
+import { MEMORY_EMBEDDING_DIMS } from '../memory/memoryEmbedding';
 import { clearRepoVectorsL1, definitionHash, loadRepoSymbolIndex, quantize } from './repoSymbolVectors';
 import { fuseDefinitionHits } from './cloudRepoMap';
 
@@ -11,7 +11,7 @@ vi.mock('../llm/embeddingVendors/registry', () => ({
 
 /** A meaning per topic word: billing → axis 0, auth → axis 1, anything else → axis 2. */
 function vectorFor(text: string): number[] {
-  const v = new Array<number>(MEMORY_EMBEDDING_1024_DIMS).fill(0);
+  const v = new Array<number>(MEMORY_EMBEDDING_DIMS).fill(0);
   const t = text.toLowerCase();
   v[t.includes('invoice') || t.includes('billing') ? 0 : t.includes('login') || t.includes('auth') ? 1 : 2] = 1;
   return v;

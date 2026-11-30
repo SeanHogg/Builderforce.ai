@@ -4,7 +4,7 @@
  * place the Worker embeds text. The default model of the chain (Bonsai 4B on `bfi`) cannot load in
  * a Cloudflare Worker — no native addon, no 0.6 GB model in 128 MB — so the Worker embeds with the
  * account's free Workers AI model that the chain declares for it (operator decision: the cloud
- * embedder stays bge-m3). Its fingerprint carries the vendor, the model, the recipe revision, the
+ * embedder stays the Workers AI one). Its fingerprint carries the vendor, the model, the recipe revision, the
  * width and the vendor's own pooling, so a vector of this link is never compared with a Bonsai one.
  *
  * Everything the Worker stores or searches goes through this module: the project graph's cards, the

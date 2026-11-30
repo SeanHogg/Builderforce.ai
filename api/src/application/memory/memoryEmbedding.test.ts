@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EMBEDDER_CHAIN, embedderChainFor, formatEmbeddingFingerprint } from '@seanhogg/builderforce-memory/knowledge';
 import {
   MEMORY_EMBEDDING_DIMS,
-  MEMORY_EMBEDDING_MODEL,
-  MEMORY_VECTOR_SPACES,
+  MEMORY_EMBEDDING_FINGERPRINT,
   embedMemoryText,
-  memoryEmbeddingAvailable,
+  isMemoryEmbeddingCurrent,
   memoryEmbeddingText,
   toVectorLiteral,
 } from './memoryEmbedding';
@@ -17,29 +17,24 @@ vi.mock('../llm/embeddingVendors/registry', () => ({
 
 afterEach(() => dispatch.mockReset());
 
-const env = { OPENROUTER_API_KEY: 'k' } as unknown as Env;
+const env = { CLOUDFLARE_AI_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a' } as unknown as Env;
 const vector = (fill: number) => Array.from({ length: MEMORY_EMBEDDING_DIMS }, () => fill);
+const link = embedderChainFor('api')[0]!;
 
 /**
  * GAP C2 — the write and query sides must land in the SAME vector space, which is
- * only true while the model is pinned and the width is checked. These pin both.
+ * only true while the embedder is the chain's one cloud link and the width is checked.
  */
 describe('memory embeddings', () => {
-  it('pins the vendor as well as the model, so the cascade cannot change the width', () => {
-    expect(MEMORY_EMBEDDING_MODEL.startsWith('openrouter/')).toBe(true);
-    expect(memoryEmbeddingAvailable(env)).toBe(true);
-    expect(memoryEmbeddingAvailable({ VOYAGE_API_KEY: 'v' } as unknown as Env)).toBe(false);
-  });
-
   it('composes doc-side text as key then content', () => {
     expect(memoryEmbeddingText('deploy-command', 'pnpm deploy')).toBe('deploy-command\npnpm deploy');
   });
 
-  it('requests the pinned model and returns the vector', async () => {
+  it('embeds with the chain\'s cloud link and returns the vector', async () => {
     dispatch.mockResolvedValueOnce({ data: [{ index: 0, embedding: vector(0.5) }] });
     const out = await embedMemoryText(env, 'how do we deploy?');
     expect(out).toHaveLength(MEMORY_EMBEDDING_DIMS);
-    expect(dispatch.mock.calls[0]![0]).toMatchObject({ model: MEMORY_EMBEDDING_MODEL });
+    expect(dispatch.mock.calls[0]![0]).toMatchObject({ model: `${link.vendor}/${link.model}` });
   });
 
   it('refuses a wrong-width vector rather than poisoning the index', async () => {
@@ -47,7 +42,8 @@ describe('memory embeddings', () => {
     expect(await embedMemoryText(env, 'q')).toBeNull();
   });
 
-  it('degrades to null when the vendor throws or no key is configured', async () => {
+  it('degrades to null when the vendor throws or no credentials are configured', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     dispatch.mockRejectedValueOnce(new Error('502'));
     expect(await embedMemoryText(env, 'q')).toBeNull();
     expect(await embedMemoryText({} as Env, 'q')).toBeNull();
@@ -66,26 +62,32 @@ describe('toVectorLiteral', () => {
   });
 });
 
-describe('vector spaces (1256, E3)', () => {
-  it('pins the free space to Cloudflare bge-m3 at 1024 dims, the 1536 space unchanged', () => {
-    expect(MEMORY_VECTOR_SPACES.legacy.model).toBe(MEMORY_EMBEDDING_MODEL);
-    expect(MEMORY_VECTOR_SPACES.bge_m3.model.startsWith('cloudflare/')).toBe(true);
-    expect(MEMORY_VECTOR_SPACES.bge_m3.dims).toBe(1024);
-    expect(MEMORY_VECTOR_SPACES.bge_m3.available({ CLOUDFLARE_AI_API_TOKEN: 't' } as unknown as Env)).toBe(false);
-    expect(MEMORY_VECTOR_SPACES.bge_m3.available({ CLOUDFLARE_AI_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a' } as unknown as Env)).toBe(true);
+describe('isMemoryEmbeddingCurrent — the one stale rule', () => {
+  it('is the width and the fingerprint of the chain link, spelled nowhere else', () => {
+    expect(MEMORY_EMBEDDING_DIMS).toBe(link.dimension);
+    expect(MEMORY_EMBEDDING_FINGERPRINT).toBe(formatEmbeddingFingerprint({
+      vendor: link.vendor, model: link.model, revision: link.revision, dimension: link.dimension!, pooling: link.pooling, normalised: link.normalised,
+    }));
   });
 
-  it('checks a literal against its own space width', () => {
-    const v1024 = Array.from({ length: 1024 }, () => 1);
-    expect(toVectorLiteral(v1024)).toBeNull();
-    expect(toVectorLiteral(v1024, MEMORY_VECTOR_SPACES.bge_m3)).not.toBeNull();
-    expect(toVectorLiteral(vector(1), MEMORY_VECTOR_SPACES.bge_m3)).toBeNull();
+  it('regression: a row stamped with the current fingerprint is current', () => {
+    expect(isMemoryEmbeddingCurrent(MEMORY_EMBEDDING_FINGERPRINT)).toBe(true);
   });
 
-  it('requests the bge-m3 model for the free space and refuses a 1536 answer', async () => {
-    dispatch.mockResolvedValueOnce({ data: [{ index: 0, embedding: vector(0.5) }] });
-    const cf = { CLOUDFLARE_AI_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a' } as unknown as Env;
-    expect(await embedMemoryText(cf, 'q', MEMORY_VECTOR_SPACES.bge_m3)).toBeNull();
-    expect(dispatch.mock.calls[0]![0]).toMatchObject({ model: MEMORY_VECTOR_SPACES.bge_m3.model });
+  it('regression: a legacy row with no fingerprint (null / undefined / empty) is stale', () => {
+    expect(isMemoryEmbeddingCurrent(null)).toBe(false);
+    expect(isMemoryEmbeddingCurrent(undefined)).toBe(false);
+    expect(isMemoryEmbeddingCurrent('')).toBe(false);
+  });
+
+  it('regression: the old per-row model stamp and another embedder\'s fingerprint are stale', () => {
+    expect(isMemoryEmbeddingCurrent(`${link.vendor}/${link.model}`)).toBe(false);
+    const bonsai = EMBEDDER_CHAIN[0]!;
+    expect(isMemoryEmbeddingCurrent(formatEmbeddingFingerprint({
+      vendor: bonsai.vendor, model: bonsai.model, revision: bonsai.revision, dimension: link.dimension!, pooling: bonsai.pooling, normalised: bonsai.normalised,
+    }))).toBe(false);
+    expect(isMemoryEmbeddingCurrent(formatEmbeddingFingerprint({
+      vendor: link.vendor, model: link.model, revision: `${link.revision}-next`, dimension: link.dimension!, pooling: link.pooling, normalised: link.normalised,
+    }))).toBe(false);
   });
 });

@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MEMORY_EMBEDDING_1024_MODEL, MEMORY_EMBEDDING_DIMS, MEMORY_EMBEDDING_MODEL, MEMORY_EMBEDDING_1024_DIMS } from './memoryEmbedding';
-import { memoryEmbeddingFieldsFor, memoryQueryVectors, NO_MEMORY_EMBEDDING, backfill1024DrainedKey } from './memoryEmbeddingPolicy';
+import { MEMORY_EMBEDDING_DIMS, MEMORY_EMBEDDING_FINGERPRINT } from './memoryEmbedding';
+import {
+  NO_MEMORY_EMBEDDING,
+  allDrained,
+  backfillDrainedKey,
+  embeddedFields,
+  memoryEmbeddingFieldsFor,
+  memoryQueryVector,
+} from './memoryEmbeddingPolicy';
 import { __clearL1CacheForTests, setCached } from '../../infrastructure/cache/readThroughCache';
 import type { Env } from '../../env';
 
@@ -14,82 +21,70 @@ afterEach(() => {
   __clearL1CacheForTests();
 });
 
-const keys = { OPENROUTER_API_KEY: 'k', CLOUDFLARE_AI_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a' };
-const off = { ...keys, COST_LEVER_E3_FREE_EMBEDDINGS: 'off' } as unknown as Env;
-const on = { ...keys, COST_LEVER_E3_FREE_EMBEDDINGS: 'on' } as unknown as Env;
+const env = { CLOUDFLARE_AI_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a' } as unknown as Env;
 const vec = (dims: number) => Array.from({ length: dims }, () => 0.25);
 
-/** Answer each dispatch with a vector of the width its pinned model produces. */
-function answerByModel(failModel?: string) {
-  dispatch.mockImplementation(async (p: { model: string; input: string[] }) => {
-    if (p.model === failModel) throw new Error('vendor down');
-    const dims = p.model === MEMORY_EMBEDDING_1024_MODEL ? MEMORY_EMBEDDING_1024_DIMS : MEMORY_EMBEDDING_DIMS;
-    return { data: p.input.map((_, index) => ({ index, embedding: vec(dims) })) };
-  });
+function answer() {
+  dispatch.mockImplementation(async (p: { input: string[] }) => ({
+    data: p.input.map((_, index) => ({ index, embedding: vec(MEMORY_EMBEDDING_DIMS) })),
+  }));
 }
 
-describe('memoryEmbeddingFieldsFor (E3 write side)', () => {
-  it('lever off: the 1536 vector, and the 1024 column cleared', async () => {
-    answerByModel();
-    const f = await memoryEmbeddingFieldsFor(off, 1, 'k\nv');
-    expect(f.embeddingModel).toBe(MEMORY_EMBEDDING_MODEL);
-    expect(f.embedding).toMatch(/^\[/);
-    expect([f.embedding1024, f.embedding1024Model, f.embedded1024At]).toEqual([null, null, null]);
-    expect(dispatch.mock.calls.map((c) => c[0].model)).toEqual([MEMORY_EMBEDDING_MODEL]);
+describe('memoryEmbeddingFieldsFor (write side)', () => {
+  it('regression: a write stores the vector with the CURRENT fingerprint and its time, through the chain\'s one embedder', async () => {
+    answer();
+    const at = new Date('2026-11-29T00:00:00Z');
+    const f = await memoryEmbeddingFieldsFor(env, 'k\nv', at);
+    expect(f.embedding1024).toMatch(/^\[/);
+    expect(f.embedding1024Fingerprint).toBe(MEMORY_EMBEDDING_FINGERPRINT);
+    expect(f.embedded1024At).toBe(at);
+    expect(Object.keys(f).sort()).toEqual(['embedded1024At', 'embedding1024', 'embedding1024Fingerprint']);
+    expect(dispatch).toHaveBeenCalledTimes(1);
   });
 
-  it('lever on: the free bge-m3 vector only, the stale 1536 one cleared', async () => {
-    answerByModel();
-    const f = await memoryEmbeddingFieldsFor(on, 1, 'k\nv');
-    expect(f.embedding1024Model).toBe(MEMORY_EMBEDDING_1024_MODEL);
-    expect(f.embedding).toBeNull();
-    expect(dispatch.mock.calls.map((c) => c[0].model)).toEqual([MEMORY_EMBEDDING_1024_MODEL]);
-  });
-
-  it('lever on but bge-m3 down: falls back to the 1536 space', async () => {
+  it('regression: the embedder is down — every column is cleared, so the row is stale (never a vector of old content under a current stamp)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    answerByModel(MEMORY_EMBEDDING_1024_MODEL);
-    const f = await memoryEmbeddingFieldsFor(on, 1, 'k\nv');
-    expect(f.embeddingModel).toBe(MEMORY_EMBEDDING_MODEL);
-    expect(f.embedding1024).toBeNull();
+    dispatch.mockRejectedValue(new Error('vendor down'));
+    expect(await memoryEmbeddingFieldsFor(env, 'k\nv')).toEqual(NO_MEMORY_EMBEDDING);
   });
 
   it('nothing can embed: every column null, the write still proceeds', async () => {
-    expect(await memoryEmbeddingFieldsFor({} as Env, 1, 'k\nv')).toEqual(NO_MEMORY_EMBEDDING);
+    expect(await memoryEmbeddingFieldsFor({} as Env, 'k\nv')).toEqual(NO_MEMORY_EMBEDDING);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('embeddedFields stamps the current fingerprint — the same stamp the backfill writes', () => {
+    const at = new Date();
+    expect(embeddedFields('[1]', at)).toEqual({ embedding1024: '[1]', embedding1024Fingerprint: MEMORY_EMBEDDING_FINGERPRINT, embedded1024At: at });
   });
 });
 
-describe('memoryQueryVectors (E3 read side)', () => {
-  it('lever off: one 1536 query vector', async () => {
-    answerByModel();
-    const v = await memoryQueryVectors(off, 1, 'how do we deploy?');
-    expect(v.map((x) => [x.space.id, x.onlyRowsLacking])).toEqual([['legacy', undefined]]);
+describe('memoryQueryVector (read side)', () => {
+  it('is ONE pgvector literal of the current embedder', async () => {
+    answer();
+    const literal = await memoryQueryVector(env, 'how do we deploy?');
+    expect(literal).toMatch(/^\[/);
+    expect(dispatch).toHaveBeenCalledTimes(1);
   });
 
-  it('lever on: bge-m3 plus the 1536 fallback restricted to rows without a 1024 vector', async () => {
-    answerByModel();
-    const v = await memoryQueryVectors(on, 1, 'how do we deploy?');
-    expect(v.map((x) => [x.space.id, x.onlyRowsLacking])).toEqual([['bge_m3', undefined], ['legacy', 'bge_m3']]);
-  });
-
-  it('lever on and the backfill drained: no paid fallback query embed', async () => {
-    answerByModel();
-    const env = { ...on, AUTH_CACHE_KV: undefined } as unknown as Env;
-    await setCached(env, backfill1024DrainedKey('project_facts'), true);
-    const v = await memoryQueryVectors(env, 1, 'q', ['project_facts']);
-    expect(v.map((x) => x.space.id)).toEqual(['bge_m3']);
-    expect(dispatch.mock.calls.map((c) => c[0].model)).toEqual([MEMORY_EMBEDDING_1024_MODEL]);
-  });
-
-  it('lever on but bge-m3 down: the 1536 vector unrestricted', async () => {
+  it('is null — lexical recall alone — when the embedder is down or unconfigured', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    answerByModel(MEMORY_EMBEDDING_1024_MODEL);
-    const v = await memoryQueryVectors(on, 1, 'q');
-    expect(v.map((x) => [x.space.id, x.onlyRowsLacking])).toEqual([['legacy', undefined]]);
+    dispatch.mockRejectedValue(new Error('vendor down'));
+    expect(await memoryQueryVector(env, 'q')).toBeNull();
+    expect(await memoryQueryVector({} as Env, 'q')).toBeNull();
   });
 
   it('an empty query embeds nothing', async () => {
-    expect(await memoryQueryVectors(on, 1, '  ')).toEqual([]);
+    expect(await memoryQueryVector(env, '  ')).toBeNull();
     expect(dispatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('allDrained', () => {
+  it('is true only when the last lap over EVERY listed store found nothing stale', async () => {
+    const kv = { AUTH_CACHE_KV: undefined } as unknown as Env;
+    await setCached(kv, backfillDrainedKey('agent_memory'), true);
+    expect(await allDrained(kv, ['agent_memory'])).toBe(true);
+    expect(await allDrained(kv, ['agent_memory', 'project_facts'])).toBe(false);
   });
 });

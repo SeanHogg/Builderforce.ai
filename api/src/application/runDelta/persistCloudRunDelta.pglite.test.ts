@@ -12,8 +12,7 @@
  * left out; every other statement runs as written. The sync tables are created inline (the pull
  * path's shape), as in `SyncPullRepository`'s tests.
  */
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { RUN_DELTA_MIGRATION_SQL } from './__fixtures__/runDeltaMigration';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,9 +39,7 @@ function uploadsEnv(): { env: { UPLOADS: unknown }; objects: Map<string, string>
   return { env: { UPLOADS: bucket }, objects };
 }
 
-const MIGRATION = readFileSync(fileURLToPath(new URL('../../../migrations/1344_run_deltas.sql', import.meta.url).href), 'utf8')
-  .replace(/vector\(1024\)/g, 'text')
-  .replace(/CREATE INDEX IF NOT EXISTS run_delta_findings_embedding_hnsw[\s\S]*?;/, '');
+const MIGRATION = RUN_DELTA_MIGRATION_SQL;
 
 /** The minimal `sync_records` / `sync_changes` shape the pull reads (no vector, no txid backfill). */
 const SYNC_TABLES = `

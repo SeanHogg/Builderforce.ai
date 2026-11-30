@@ -80,6 +80,10 @@ export {
 export { folderPrefix, repoGraphUnder, snapshotUnder, underFolder } from './rootRelative.js';
 export { forgetRootPorts, rootManifest, rootPorts, rootStore, type RootPorts } from './rootPorts.js';
 export {
+    DETERMINISTIC_RETAIN_MS, FAILED_RETAIN_MS, UNIDENTIFIED_RETAIN_MS, isTransientToolFailure, type AnalysisKeepOptions,
+} from './analysisRetention.js';
+export {
+    ANALYSES_IN_ALL, ANALYSES_PER_ROOT, analysisKeyRoot,
     analyseWorkspace, analysisKeep, graphAcceptsOf, forgetWorkspaceAnalyses, readRepoGraph, workspaceAnalysisKey,
     type RepoGraphPort, type WorkspaceAnalysis, type WorkspaceAnalysisDeps,
 } from './workspaceAnalysis.js';

@@ -30,6 +30,7 @@ import { isSkippedPath, MAX_LISTED_FILES } from './fsDirectorySource.js';
 import { reviewIgnore } from './graphIgnore.js';
 import { GraphReadTally, type GraphFileReads } from './graphReads.js';
 import { folderPrefix, underFolder } from './rootRelative.js';
+import { analysisKeep } from './analysisRetention.js';
 import { createShaCache } from './shaCache.js';
 import { fingerprintSha, forgetWorkspaceFingerprints, workspaceFingerprint, type WorkspaceFingerprint } from './workspaceFingerprint.js';
 
