@@ -21,6 +21,7 @@ import {
   KNOWLEDGE_IDLE_MS,
   createKnowledgeIndexRegistry,
   debouncedIdle,
+  hostEmbedder,
   type HostKnowledgeIndex,
   type HostKnowledgeIndexCore,
   type IdleScheduler,
@@ -32,7 +33,6 @@ import { rootRelOf } from "@builderforce/agent-tools/knowledge";
 import type { EmbedderPort } from "@seanhogg/builderforce-memory/knowledge";
 import { knowledgeRootId } from "../knowledgeRoots";
 import { workspaceSymbolIndex } from "../../workspace/workspaceSymbols";
-import { editorEmbedder } from "./embedderPort";
 import { messageOf } from "../../shared/messageOf";
 
 export type { HostKnowledgeIndex, HostKnowledgeIndexCore };
@@ -60,7 +60,7 @@ function build(config: EditorKnowledgeIndexConfig): KnowledgeIndexRegistry {
     rootIdOf: knowledgeRootId,
     symbolFiles: config.symbolFiles ?? ((root) => workspaceSymbolIndex(root).filesUnder()),
     ...(config.files ? { files: config.files } : {}),
-    embedder: config.embedder ?? editorEmbedder,
+    embedder: config.embedder ?? hostEmbedder,
     idle: config.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS, logError),
     onError: logError,
   });

@@ -5,7 +5,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { __clearL1CacheForTests } from '../../infrastructure/cache/readThroughCache';
+import { MEMORY_EMBEDDING_FINGERPRINT } from '../memory/memoryEmbedding';
 import {
+  CACHE_EMBEDDING_SPACE,
   groundsHold,
   lookupSemanticChat,
   modelClassOf,
@@ -104,12 +106,17 @@ describe('eligibility', () => {
 
   it('keeps each embedding model in its own namespace', async () => {
     const g = { tenantId: nextTenant() };
-    const free = harness({ embed: async () => ({ space: 'bge_m3', vector: [1, 0, 0] }) });
-    const paid = harness({ embed: async () => ({ space: 'legacy', vector: [1, 0, 0] }) });
-    const a = await planSemanticChat(free.env, req('Is this a refund request?'), g, free.deps);
-    const b = await planSemanticChat(paid.env, req('Is this a refund request?'), g, paid.deps);
-    expect(a?.namespace).toContain(':bge_m3:');
-    expect(b?.namespace).toContain(':legacy:');
+    const first = harness({ embed: async () => ({ space: 'embedder-a', vector: [1, 0, 0] }) });
+    const second = harness({ embed: async () => ({ space: 'embedder-b', vector: [1, 0, 0] }) });
+    const a = await planSemanticChat(first.env, req('Is this a refund request?'), g, first.deps);
+    const b = await planSemanticChat(second.env, req('Is this a refund request?'), g, second.deps);
+    expect(a?.namespace).toContain(':embedder-a:');
+    expect(b?.namespace).toContain(':embedder-b:');
+  });
+
+  it('regression: the default embedder\'s namespace is its fingerprint, key-safe — a new model or recipe revision never shares a bucket', () => {
+    expect(CACHE_EMBEDDING_SPACE).toMatch(/^[A-Za-z0-9._-]+$/);
+    expect(CACHE_EMBEDDING_SPACE).toContain(MEMORY_EMBEDDING_FINGERPRINT.split('|')[1]);
   });
 
   it('no embedding → no plan (the request just dispatches)', async () => {

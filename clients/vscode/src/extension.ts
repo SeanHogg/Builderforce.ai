@@ -108,7 +108,7 @@ import { createProjectDataSnapshots } from "./localFirst/projectDataSnapshots";
 import { bindProjectDataSnapshots } from "./bfApi/projectSnapshotScope";
 import { createPolicyGatesPersistence } from "./platform/policySnapshots";
 import { installHostBfiRuntime } from "./hostBfi/runtime";
-import { configureEditorEmbedder } from "./knowledge/index/embedderPort";
+import { configureHostEmbedder } from "@builderforce/agent-tools/knowledge-index";
 import { messageOf } from "./shared/messageOf";
 import { createModelProvisioner, hostModelProvisioner } from "./hostBfi/provision";
 import { provisionProgressReporter } from "./hostBfi/provisionProgress";
@@ -201,7 +201,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   // The knowledge index's embedder is the declared chain's Bonsai over this host's native
   // engine (no addon ⇒ none: exact + lexical). Resolved per call, so the addon loads only
   // when the index first asks.
-  configureEditorEmbedder({
+  configureHostEmbedder({
     engine: () => hostBfi.embedder(),
     stamp: () => hostBfi.embeddingModelStamp(),
     report: (error) => logLine(`[knowledge-index] embedder: ${messageOf(error)}`),

@@ -56,7 +56,28 @@ function hfSource(ref: string): { repo: string; file: string } {
 export function modelFileStamp(dir: string, ref: string): string | undefined {
     const row = localCatalogModel(ref);
     if (!row || row.source.kind !== 'hf-file') return undefined;
-    const file = path.join(dir, row.source.file);
+    return fileStamp(path.join(dir, row.source.file));
+}
+
+async function sizeOf(file: string): Promise<number> {
+    try {
+        const stat = await fs.stat(file);
+        return stat.isFile() ? stat.size : 0;
+    } catch {
+        return 0;
+    }
+}
+
+/** 4 MiB reads: one bridge round trip per chunk when the webview pulls them. */
+async function openModelFile(ref: string, file: string): Promise<{ stream: ReadableStream<Uint8Array>; bytes: number }> {
+    const bytes = await sizeOf(file);
+    if (bytes === 0) throw new Error(`model_not_downloaded: ${ref}`);
+    const stream = Readable.toWeb(createReadStream(file, { highWaterMark: READ_CHUNK_BYTES })) as unknown as ReadableStream<Uint8Array>;
+    return { stream, bytes };
+}
+
+/** The stamp of one model file, `<path>@<save time>`; undefined when it is not a file. */
+export function fileStamp(file: string): string | undefined {
     try {
         const stat = statSync(file);
         return stat.isFile() ? `${file}@${Math.floor(stat.mtimeMs)}` : undefined;
@@ -65,16 +86,26 @@ export function modelFileStamp(dir: string, ref: string): string | undefined {
     }
 }
 
+/**
+ * `store` with ONE model's bytes read from `file` instead of the store's own directory: a
+ * user-supplied GGUF becomes the model file the host loads. Downloads and removal still go to
+ * `store` (they never touch the user's file).
+ */
+export function withModelFileOverride(store: FileModelStore, file: string): FileModelStore {
+    return {
+        ...store,
+        async status() {
+            return (await sizeOf(file)) > 0 ? 'ready' : 'absent';
+        },
+        async anyReady() {
+            return (await sizeOf(file)) > 0;
+        },
+        open: (ref) => openModelFile(ref, file),
+    };
+}
+
 export function createFileModelStore(dir: string, fetchImpl: FileFetch = (input, init) => fetch(input, init)): FileModelStore {
     const fileOf = (ref: string): string => path.join(dir, hfSource(ref).file);
-    const sizeOf = async (file: string): Promise<number> => {
-        try {
-            const stat = await fs.stat(file);
-            return stat.isFile() ? stat.size : 0;
-        } catch {
-            return 0;
-        }
-    };
 
     /** Part files of `name` in `dir`; `orphans` = only those whose writer is gone. */
     const partsOf = async (name: string, orphans: boolean): Promise<string[]> => {
@@ -138,14 +169,7 @@ export function createFileModelStore(dir: string, fetchImpl: FileFetch = (input,
             return states.includes('ready');
         },
 
-        async open(ref) {
-            const file = fileOf(ref);
-            const bytes = await sizeOf(file);
-            if (bytes === 0) throw new Error(`model_not_downloaded: ${ref}`);
-            // 4 MiB reads: one bridge round trip per chunk when the webview pulls them.
-            const stream = Readable.toWeb(createReadStream(file, { highWaterMark: READ_CHUNK_BYTES })) as unknown as ReadableStream<Uint8Array>;
-            return { stream, bytes };
-        },
+        open: (ref) => openModelFile(ref, fileOf(ref)),
 
         /** One transfer per model in this process: a second caller joins the one running
          *  (the picker and provisioning can both ask). Each hears the progress; one

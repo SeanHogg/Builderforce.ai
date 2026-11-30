@@ -70,9 +70,14 @@ function engineClass(native) {
       return this.#backend;
     }
 
-    /** Load a GGUF the host streams; resolves with `BfiModelInfo`. */
+    /** Load a GGUF the host streams; resolves with `BfiModelInfo`. `options.draftModel`
+     *  (`{ chunks, totalBytes }`) streams a second GGUF right after the first, for speculative
+     *  decoding; only its `totalBytes` crosses to the engine (the bytes follow on `pushChunk`). */
     async load(chunks, totalBytes, onProgress, options) {
       const engine = this.#engine;
+      const { draftModel, ...rest } = options ?? {};
+      const draft = draftModel?.chunks ? draftModel : undefined;
+      const wire = draft ? { ...rest, draftModel: { totalBytes: draft.totalBytes } } : rest;
       let settle;
       const done = new Promise((resolve, reject) => {
         settle = { resolve, reject };
@@ -80,7 +85,7 @@ function engineClass(native) {
       // Claimed synchronously: a `busy:` (or disposed) engine throws HERE, before the
       // stream is touched — its bytes must never reach the load that is running, and
       // (as in bfi-web) the caller keeps its stream.
-      engine.load(totalBytes, JSON.stringify(options ?? {}), (kind, payload) => {
+      engine.load(totalBytes, JSON.stringify(wire), (kind, payload) => {
         if (kind === 'progress') {
           const [loaded, total] = JSON.parse(payload);
           try {
@@ -94,30 +99,36 @@ function engineClass(native) {
       // One chunk in flight: each push settles when the engine takes it. A stream that
       // cannot be read (already locked) fails the claimed load rather than leaving it
       // waiting for a chunk that never comes.
-      let reader;
-      try {
-        reader = chunks.getReader();
-      } catch (e) {
-        engine.failChunks(String(e?.message ?? e));
-        return await done;
-      }
+      // The draft's stream follows the primary's on the same channel: each ends with `endChunks`.
+      const readers = [];
       const pump = (async () => {
-        try {
-          for (;;) {
-            const { done: end, value } = await reader.read();
-            if (end) break;
-            await engine.pushChunk(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+        for (const stream of draft ? [chunks, draft.chunks] : [chunks]) {
+          let reader;
+          try {
+            reader = stream.getReader();
+          } catch (e) {
+            engine.failChunks(String(e?.message ?? e));
+            return;
           }
-          engine.endChunks();
-        } catch (e) {
-          engine.failChunks(String(e?.message ?? e));
-        } finally {
-          reader.releaseLock();
+          readers.push(reader);
+          try {
+            for (;;) {
+              const { done: end, value } = await reader.read();
+              if (end) break;
+              await engine.pushChunk(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+            }
+            engine.endChunks();
+          } catch (e) {
+            engine.failChunks(String(e?.message ?? e));
+            return;
+          } finally {
+            reader.releaseLock();
+          }
         }
       })();
-      // A load that ended early (bad header, unload, trap) stops reading the stream: the
+      // A load that ended early (bad header, unload, trap) stops reading the streams: the
       // engine rejects the push in flight, and cancelling ends the read in flight.
-      done.catch(() => reader.cancel().catch(() => {}));
+      done.catch(() => readers.forEach((reader) => reader.cancel().catch(() => {})));
       try {
         return await done;
       } finally {
@@ -148,6 +159,31 @@ function engineClass(native) {
               settle(reject, new Error(`engine_error: onChunk threw: ${e?.message ?? e}`));
             }
           } else if (kind === 'done') settle(resolve, payload);
+          else settle(reject, failure(kind, payload));
+        });
+        signal?.addEventListener('abort', onAbort, { once: true });
+        if (signal?.aborted) engine.abort();
+      });
+    }
+
+    /** One OpenAI `embeddings` request (`{ input: string | string[] }`) → the embeddings JSON:
+     *  the model's last-token hidden state, L2-normalised, with `bfi.dimensions` / `bfi.pooling`
+     *  / `bfi.revision` naming the recipe. Needs an engine created with `backend: 'cpu'`;
+     *  rejects `aborted` on `signal`. */
+    embed(requestJson, signal) {
+      const engine = this.#engine;
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const onAbort = () => engine.abort();
+        const settle = (fn, value) => {
+          if (settled) return;
+          settled = true;
+          signal?.removeEventListener('abort', onAbort);
+          fn(value);
+        };
+        engine.embed(requestJson, (kind, payload) => {
+          if (settled) return;
+          if (kind === 'done') settle(resolve, payload);
           else settle(reject, failure(kind, payload));
         });
         signal?.addEventListener('abort', onAbort, { once: true });

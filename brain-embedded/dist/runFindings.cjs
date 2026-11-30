@@ -2376,7 +2376,6 @@ function shellFailure(code, error) {
 }
 
 // ../packages/tool-output-policy/src/caps.ts
-var import_tokens = require("@seanhogg/builderforce-memory/tokens");
 var DEFAULT_COMMAND_TIMEOUT_MS = 10 * 6e4;
 var MAX_BACKGROUND_JOBS = 32;
 var BACKGROUND_JOB_LIMIT_ERROR = `too many running background jobs (${MAX_BACKGROUND_JOBS}); stop one with command_stop first`;
@@ -4164,6 +4163,13 @@ var import_ingest = require("@seanhogg/builderforce-memory/ingest");
 // ../packages/agent-tools/src/knowledge/fsDirectorySource.ts
 var import_knowledge8 = require("@seanhogg/builderforce-memory/knowledge");
 
+// ../packages/agent-tools/src/knowledge/knowledgeWalk.ts
+var BUILDERFORCE_INPUTS = /* @__PURE__ */ new Set([".builderforce/ignore", ".builderforce/partitions.json"]);
+function isBuilderforceState(rel2) {
+  const path = toPosixPath(rel2);
+  return path.split("/").includes(".builderforce") && !BUILDERFORCE_INPUTS.has(path);
+}
+
 // ../packages/agent-tools/src/knowledge/statWalk.ts
 var import_knowledge5 = require("@seanhogg/builderforce-memory/knowledge");
 
@@ -4192,13 +4198,6 @@ var isExtractableDocumentType = (mediaType) => EXTRACTABLE_DOCUMENT_MEDIA_TYPES.
 var MAX_ENTRY_BYTES = 8 * 1024 * 1024;
 var MAX_TOTAL_BYTES = 16 * 1024 * 1024;
 
-// ../packages/agent-tools/src/knowledge/fsDirectorySource.ts
-var BUILDERFORCE_INPUTS = /* @__PURE__ */ new Set([".builderforce/ignore", ".builderforce/partitions.json"]);
-function isBuilderforceState(rel2) {
-  const path = toPosixPath(rel2);
-  return path.split("/").includes(".builderforce") && !BUILDERFORCE_INPUTS.has(path);
-}
-
 // ../packages/agent-tools/src/knowledge/shaCache.ts
 function createShaCache(opts = {}) {
   const max = opts.max ?? 8;
@@ -4222,12 +4221,19 @@ function createShaCache(opts = {}) {
       const hit = entries.get(key);
       if (hit && !runOpts?.fresh && (hit.expires === void 0 || hit.expires > now())) {
         join2(key, hit, signal);
+        entries.delete(key);
+        entries.set(key, hit);
         return hit.run;
       }
       if (hit) entries.delete(key);
       const controller = new AbortController();
       const entry = { run: void 0, waiting: 0, stopped: 0, controller, settled: false };
       entries.set(key, entry);
+      if (opts.maxPerGroup !== void 0 && opts.groupOf) {
+        const group2 = opts.groupOf(key);
+        const mine = [...entries.keys()].filter((k) => opts.groupOf(k) === group2);
+        for (const k of mine.slice(0, Math.max(0, mine.length - opts.maxPerGroup))) entries.delete(k);
+      }
       while (entries.size > max) entries.delete(entries.keys().next().value);
       join2(key, entry, signal);
       entry.run = work(controller.signal);
@@ -4314,6 +4320,14 @@ function ignoredRegex(ignored) {
   return dirs.length > 0 ? `^(?:${dirs.join("|")})(?:/|$)` : void 0;
 }
 
+// ../packages/agent-tools/src/knowledge/analysisRetention.ts
+var FAILED_RETAIN_MS = 2 * 6e4;
+var DETERMINISTIC_RETAIN_MS = 6 * 60 * 6e4;
+var TRANSIENT_FAILURE = /time[ds]?[ -]?out|timeout|ETIMEDOUT|abort|cancel|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|socket hang up|fetch failed|network|EBUSY|EMFILE|ENOMEM|killed/i;
+function isTransientToolFailure(tool) {
+  return tool.status === "failed" && TRANSIENT_FAILURE.test(tool.error ?? "");
+}
+
 // ../packages/agent-tools/src/codeAnalysisTool.ts
 function spec(name, version, extraPackages, bin, args) {
   const packages = [`${name}@${version}`, ...extraPackages];
@@ -4390,14 +4404,17 @@ function createAnalyzeCodebaseTool(options = {}) {
       const ignored = l3 ? await l3.ignored().catch(() => []) : void 0;
       const entries = bundledAnalyzers();
       let settledTold = 0;
+      let began = Date.now();
       const tellSettled = () => {
         while (settledTold < tools.length) {
+          tools[settledTold].ms = Date.now() - began;
           settledTold++;
           options.onToolSettled?.();
         }
       };
       for (const analyzer of ANALYZERS) {
         tellSettled();
+        began = Date.now();
         const l3Key = l3 ? await l3.keyOf(analyzer.name).catch(() => void 0) : void 0;
         const l3Hit = l3 && l3Key ? await l3.cache.get(l3Key, analyzer.name).catch(() => void 0) : void 0;
         if (l3Hit?.raw !== void 0) {
@@ -4405,6 +4422,16 @@ function createAnalyzeCodebaseTool(options = {}) {
           tools.push({ name: analyzer.name, version: analyzer.version, status: "complete" });
           continue;
         }
+        const verdicts = l3 && l3Key ? l3.cache.verdicts : void 0;
+        const known = verdicts ? await verdicts.get(l3Key).catch(() => void 0) : void 0;
+        if (known) {
+          outputs.push(null);
+          tools.push({ name: analyzer.name, version: analyzer.version, status: "failed", error: known.error });
+          continue;
+        }
+        const rememberFailure = async (error) => {
+          if (verdicts && !isTransientToolFailure({ status: "failed", error })) await verdicts.put(l3Key, { status: "failed", error }).catch(() => void 0);
+        };
         const entry = entries?.[analyzer.name];
         if (entries && !entry) {
           outputs.push(null);
@@ -4448,8 +4475,10 @@ function createAnalyzeCodebaseTool(options = {}) {
           if (analyzer.name === "jscpd" && !Array.isArray(value.duplicates)) throw new Error("Invalid duplication report");
           if (analyzer.name === "knip" && (!Array.isArray(value.files) || !Array.isArray(value.issues))) throw new Error("Invalid unused-code report");
           const unresolved = analyzer.name === "dependency-cruiser" ? value.modules.flatMap((m) => m.dependencies ?? []).filter((d) => d.couldNotResolve).length : 0;
+          const unresolvedError = `${unresolved} imports could not be resolved; graph coverage is incomplete.`;
           outputs.push(value);
-          tools.push({ name: analyzer.name, version: analyzer.version, status: unresolved ? "failed" : "complete", ...unresolved ? { error: `${unresolved} imports could not be resolved; graph coverage is incomplete.` } : {} });
+          tools.push({ name: analyzer.name, version: analyzer.version, status: unresolved ? "failed" : "complete", ...unresolved ? { error: unresolvedError } : {} });
+          if (unresolved) await rememberFailure(unresolvedError);
           if (l3 && l3Key && !unresolved) await l3.cache.put(l3Key, { result: l3.toResult(analyzer.name, analyzer.version, value), raw: value }).catch(() => void 0);
         } catch (error) {
           if (entry && !launched) {
@@ -4457,8 +4486,10 @@ function createAnalyzeCodebaseTool(options = {}) {
             tools.push({ name: analyzer.name, version: analyzer.version, status: "not_measured", reason: "analyzer-unavailable" });
             continue;
           }
+          const message = String(error).slice(0, 1e3);
           outputs.push(null);
-          tools.push({ name: analyzer.name, version: analyzer.version, status: "failed", error: String(error).slice(0, 1e3) });
+          tools.push({ name: analyzer.name, version: analyzer.version, status: "failed", error: message });
+          await rememberFailure(message);
         }
       }
       tellSettled();
@@ -5940,7 +5971,6 @@ var import_knowledge36 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/workspaceAnalysis.ts
 var MAX_GRAPH_FILE_BYTES = 256 * 1024;
-var FAILED_RETAIN_MS = 2 * 6e4;
 var cache = createShaCache({
   keep: (held) => held.retainMs === 0 ? false : held.retainMs ?? true
 });
@@ -8813,9 +8843,8 @@ var COST_LEVERS = [
   { id: "d8_parallel_tool_calls", requirement: "D8", rollout: 100, summary: "Batch independent tool calls in one turn" },
   { id: "e1_skill_ranking", requirement: "E1", rollout: 100, summary: "Inject only the most relevant approved skills" },
   { id: "e2_specialists", requirement: "E2", rollout: 10, summary: "Admitted small specialist models for narrow jobs" },
-  // Always on (operator, 2026-10-23): recall dual-reads the paid 1536 column for rows the
-  // 1024 backfill has not reached yet, so it never had to wait for the backfill.
-  { id: "e3_free_embeddings", requirement: "E3", rollout: 100, summary: "Free Workers AI embeddings for memory" },
+  // E3 (free Workers AI embeddings for memory) is no longer a lever: it is the ONLY embedder
+  // (CIX-G012, the embedder chain's cloud link), so there is no off arm to roll out.
   { id: "e5_verified_local_label", requirement: "E5", rollout: 100, summary: "Hybrid local label = passed the verifier" }
 ];
 var BY_ID = new Map(COST_LEVERS.map((l) => [l.id, l]));
@@ -11013,7 +11042,7 @@ var ARC_STAGES = ["idea", "make", "run", "measure", "reach"];
 var ARC_STAGE_SET = new Set(ARC_STAGES);
 
 // ../packages/workload/src/tokens.ts
-var import_tokens2 = require("@seanhogg/builderforce-memory/tokens");
+var import_tokens = require("@seanhogg/builderforce-memory/tokens");
 
 // src/handOffParallelism.ts
 var HAND_OFF_MODE_LABEL = "hand_off.mode";

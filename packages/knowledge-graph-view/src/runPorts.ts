@@ -75,14 +75,35 @@ export interface ReviewRunsPort {
     stop(runId: string): Promise<void>;
     /** How the root keeps its review current. Absent ⇒ the host has no schedule and the card is not shown. */
     getSchedule?(rootId: string): Promise<ReviewScheduleRead>;
-    setSchedule?(rootId: string, keep: ReviewKeep): Promise<void>;
+    /** Saves the choice. A host that answers the fresh status (same shape as `getSchedule`) lets the card say at once whether it is armed; one that answers nothing is re-read. */
+    setSchedule?(rootId: string, keep: ReviewKeep): Promise<ReviewScheduleRead | void>;
 }
 
 /** When a root's review runs by itself: after every commit (changed files only), every night at 02:00 (a full review), or only when asked. */
 export type ReviewKeep = 'commit' | 'night' | 'ask';
 
-/** What `getSchedule` answers: the choice, and `noRepository` when "after every commit" cannot run (the root is in no git repository). */
-export interface ReviewScheduleRead { keep: ReviewKeep; noRepository?: boolean }
+/** Why a saved choice is NOT armed: the workspace is untrusted, the root is in no git repository, the folder is not open here, or no schedule runs in this window. */
+export type ReviewScheduleBlocked = 'untrusted' | 'no-repository' | 'root-not-open' | 'not-running';
+
+/** What a scheduled trigger decided (`started`: a review began; each `skipped-*` is why none did). */
+export type ReviewScheduleOutcome = 'started' | 'skipped-reviewing' | 'skipped-in-flight' | 'skipped-unchanged' | 'skipped-late' | 'skipped-no-change' | 'skipped-no-files';
+
+/** The last automatic review's decision for a root, and how the review it started ended (`runOutcome`; absent while it runs). */
+export interface ReviewScheduleLast { at: number; kind: 'commit' | 'night'; outcome: ReviewScheduleOutcome; runOutcome?: 'done' | 'stopped' | 'failed' }
+
+/**
+ * What `getSchedule` answers: the choice, and `noRepository` when "after every commit" cannot run (the root is in no git
+ * repository). Everything after it is optional, so an older host (just `keep`) still reads: `armed` is what actually runs,
+ * `blocked` why the choice is not armed, `nextAt` the epoch ms of the next nightly review, `last` the last automatic one.
+ */
+export interface ReviewScheduleRead {
+    keep: ReviewKeep;
+    noRepository?: boolean;
+    armed?: 'commit' | 'night' | 'none';
+    blocked?: ReviewScheduleBlocked;
+    nextAt?: number;
+    last?: ReviewScheduleLast;
+}
 
 // Agent-run findings (PRD 46 §3.3): consumer-owned. The host's detector returns a structurally identical type; the
 // adapter is where the two meet and the compiler proves they match. This package never imports the detector.

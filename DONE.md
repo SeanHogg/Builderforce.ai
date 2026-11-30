@@ -1,3 +1,23 @@
+## ✅ RESOLVED 2026-11-30 — Re-review of an unchanged tree, and "Keep it current" (AE-G074, AE-G075)
+
+- `AE-G074`: a re-review with no changed files spent about 3 minutes in `analyse` (run `mx2p1h8o-ns2snv`, 176 s at 0/1) because the L3 analysis cache dropped partial results.
+  - One retention policy now serves both the in-thread and host caches (`packages/agent-tools/src/knowledge/analysisRetention.ts`).
+    - A tool that failed for a passing reason (timeout, abort, network, EBUSY/EMFILE/ENOMEM) is retried after 2 minutes.
+    - A tool that failed because of the tree itself, or was `not_measured`, keeps its result for 6 hours (`DETERMINISTIC_RETAIN_MS`), so an environment fix is still picked up.
+    - A fresh ask always re-runs.
+  - The host cache holds 2 analyses per root and 6 in all, with least-recently-used eviction (`createShaCache` `maxPerGroup`/`groupOf`).
+  - The on-disk L3 cache remembers the tree's own failures beside its `ok` results (`<key>.failed.json`, the `L3VerdictStore`); the run delta never reads them.
+  - Each tool entry carries its run time (`ms`), and the journal records it.
+  - A review that joins an analysis already running now gets progress (`l3ProgressFeed.ts`).
+  - Copy diagnostics records why each cache decision was made.
+- `AE-G075`: "Keep it current" said "Saved" even when nothing would run.
+  - `getSchedule`/`setSchedule` now answer what is set to run (`armed`), why nothing will (`blocked`: untrusted / root-not-open / no-repository / not-running), the next nightly time (`nextAt`), and the last automatic review with how it ended, including `skipped-no-files`.
+  - A save waits up to 3 s to learn whether the folder is in a git repository, then returns the fresh status.
+  - One `ReviewKeepStatus` component is shared by `ReviewKeepCard` and `FirstReviewCard`. It has 14 new labels in all five catalogs.
+- Tests written, not run (2026-11-28 strategy).
+  - New `regression:` tests in `l3SharedAnalysis.retention`, `shaCache`, `codeAnalysisTool.verdicts`, `analysisRetention`, `l3AnalysisJournal`, `analyzerCache.verdicts`, `reviewSchedule`, `knowledgeBridgeReadSourceAt`, `knowledgeReviewSessions`, `reviewScheduleStatus`, `reviewScheduleDiagnostics`, `hostReviewRuns`, `ReviewKeepStatus`, and `FirstReviewCard.keepStatus`.
+  - Three existing assertions changed because the status now carries more fields: two `toEqual` → `toMatchObject` in `reviewSchedule.test.ts`, and the no-schedule `getSchedule` answer in `knowledgeBridgeReadSourceAt.test.ts`.
+
 ## ✅ RESOLVED 2026-11-29 — VSIX and Visualizer work offline with a saved account key (VSIX 2026.11.243)
 
 - With a stored key and no network, the webview's root gate (`WorkspaceApp.tsx`) replaced every editor-tab view with a full-screen "Couldn't reach BuilderForce" wall, including the Visualization panel, whose Knowledge view, change tree and local board need no gateway. The wall now applies only to the views that fetch from the gateway. `gatewayOnlyView` in `webview/src/auth/signedOutGate.ts` is the one list: project360, evermind, voiceMarketplace and the `PROJECT_PAGE_VIEWS`. `ProjectPageScreen`'s `PageView` now derives from that list. Every other view renders at once, with a non-blocking `ConnectionStrip` and Retry on `connect-failed`.

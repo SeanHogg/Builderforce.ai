@@ -12,15 +12,13 @@ import { resolveSessionTranscriptsDirForAgent } from "../config/sessions/paths.j
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { onSessionTranscriptUpdate } from "../sessions/transcript-events.js";
 import { resolveUserPath } from "../utils.js";
-import { DEFAULT_GEMINI_EMBEDDING_MODEL } from "./embeddings-gemini.js";
-import { DEFAULT_OPENAI_EMBEDDING_MODEL } from "./embeddings-openai.js";
-import { DEFAULT_VOYAGE_EMBEDDING_MODEL } from "./embeddings-voyage.js";
+import { memoryEmbeddingFingerprint, memoryIndexFingerprintStale } from "./embedding-fingerprint.js";
+import { hostedDefaultModel } from "./embeddings-hosted.js";
 import {
   createEmbeddingProvider,
   type EmbeddingProvider,
   type GeminiEmbeddingClient,
-  type OpenAiEmbeddingClient,
-  type VoyageEmbeddingClient,
+  type BearerEmbeddingClient,
 } from "./embeddings.js";
 import {
   ensureDir,
@@ -42,6 +40,8 @@ type MemoryIndexMeta = {
   model: string;
   provider: string;
   providerKey?: string;
+  /** The memory embedding fingerprint (`embedding-fingerprint.ts`); missing ⇒ stale. */
+  fingerprint?: string;
   chunkTokens: number;
   chunkOverlap: number;
   vectorDims?: number;
@@ -70,9 +70,9 @@ export abstract class MemoryManagerSyncOps {
   protected abstract readonly settings: ResolvedMemorySearchConfig;
   protected provider: EmbeddingProvider | null = null;
   protected fallbackFrom?: "openai" | "local" | "gemini" | "voyage";
-  protected openAi?: OpenAiEmbeddingClient;
+  protected openAi?: BearerEmbeddingClient;
   protected gemini?: GeminiEmbeddingClient;
-  protected voyage?: VoyageEmbeddingClient;
+  protected voyage?: BearerEmbeddingClient;
   protected abstract batch: {
     enabled: boolean;
     wait: boolean;
@@ -692,6 +692,7 @@ export abstract class MemoryManagerSyncOps {
       (this.provider && meta.model !== this.provider.model) ||
       (this.provider && meta.provider !== this.provider.id) ||
       meta.providerKey !== this.providerKey ||
+      memoryIndexFingerprintStale(meta.fingerprint, this.provider, meta.vectorDims) ||
       meta.chunkTokens !== this.settings.chunking.tokens ||
       meta.chunkOverlap !== this.settings.chunking.overlap ||
       (vectorReady && !meta?.vectorDims);
@@ -789,13 +790,9 @@ export abstract class MemoryManagerSyncOps {
     const fallbackFrom = this.provider.id as "openai" | "gemini" | "local" | "voyage";
 
     const fallbackModel =
-      fallback === "gemini"
-        ? DEFAULT_GEMINI_EMBEDDING_MODEL
-        : fallback === "openai"
-          ? DEFAULT_OPENAI_EMBEDDING_MODEL
-          : fallback === "voyage"
-            ? DEFAULT_VOYAGE_EMBEDDING_MODEL
-            : this.settings.model;
+      fallback === "gemini" || fallback === "openai" || fallback === "voyage"
+        ? hostedDefaultModel(fallback)
+        : this.settings.model;
 
     const fallbackResult = await createEmbeddingProvider({
       config: this.cfg,
@@ -900,6 +897,9 @@ export abstract class MemoryManagerSyncOps {
 
       if (this.vector.available && this.vector.dims) {
         nextMeta.vectorDims = this.vector.dims;
+        if (this.provider) {
+          nextMeta.fingerprint = memoryEmbeddingFingerprint(this.provider, this.vector.dims);
+        }
       }
 
       this.writeMeta(nextMeta);
@@ -966,6 +966,9 @@ export abstract class MemoryManagerSyncOps {
     };
     if (this.vector.available && this.vector.dims) {
       nextMeta.vectorDims = this.vector.dims;
+      if (this.provider) {
+        nextMeta.fingerprint = memoryEmbeddingFingerprint(this.provider, this.vector.dims);
+      }
     }
 
     this.writeMeta(nextMeta);

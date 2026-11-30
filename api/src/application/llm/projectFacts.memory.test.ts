@@ -239,10 +239,10 @@ describe('provenance (5301 req 2)', () => {
     const { db, calls } = makeDb();
     await upsertProjectFact(env, db as never, 7, 42, 'k', 'v', 'agent', {
       originExecutionId: 555,
-      origin: { model: 'text-embedding-3-small', promptTokens: 10, completionTokens: 20 },
+      origin: { model: 'test-origin-model', promptTokens: 10, completionTokens: 20 },
     });
     expect(calls.values?.originExecutionId).toBe(555);
-    expect(calls.values?.originModel).toBe('text-embedding-3-small');
+    expect(calls.values?.originModel).toBe('test-origin-model');
   });
 
   it('stamps the model from the execution own LLM trace when the caller has no model', async () => {

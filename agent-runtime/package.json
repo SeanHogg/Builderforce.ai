@@ -62,7 +62,7 @@
     "android:run": "cd ../apps/android && ./gradlew :app:installDebug && adb shell am start -n ai.builderforce.android/.MainActivity",
     "android:test": "cd ../apps/android && ./gradlew :app:testDebugUnitTest",
     "bootstrap": "pnpm install --ignore-scripts && pnpm install",
-    "build": "pnpm canvas:a2ui:bundle && tsdown && pnpm build:plugin-sdk:dts && node --import tsx scripts/write-plugin-sdk-entry-dts.ts && node --import tsx scripts/canvas-a2ui-copy.ts && node --import tsx scripts/copy-hook-metadata.ts && node --import tsx scripts/copy-export-html-templates.ts && node --import tsx scripts/copy-tree-sitter-wasm.ts && node --import tsx scripts/write-build-info.ts && node --import tsx scripts/write-cli-compat.ts",
+    "build": "pnpm canvas:a2ui:bundle && tsdown && pnpm build:plugin-sdk:dts && node --import tsx scripts/write-plugin-sdk-entry-dts.ts && node --import tsx scripts/canvas-a2ui-copy.ts && node --import tsx scripts/copy-hook-metadata.ts && node --import tsx scripts/copy-export-html-templates.ts && node --import tsx scripts/copy-tree-sitter-wasm.ts && node --import tsx scripts/copy-bfi-node-addons.ts && node --import tsx scripts/write-build-info.ts && node --import tsx scripts/write-cli-compat.ts",
     "build:clean": "node scripts/clean-dist.mjs && pnpm build",
     "build:plugin-sdk:dts": "tsc -p tsconfig.plugin-sdk.dts.json",
     "build:windows": "set \"PATH=C:\\Program Files\\Git\\bin;%PATH%\" && pnpm build",
@@ -144,6 +144,7 @@
     "@lydell/node-pty": "1.2.0-beta.3",
     "@modelcontextprotocol/sdk": "^1.32.0",
     "@mozilla/readability": "^0.6.0",
+    "@seanhogg/builderforce-brain-embedded": "^2026.10.98",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "@sinclair/typebox": "0.34.48",
     "@slack/bolt": "^4.6.0",
@@ -218,8 +219,8 @@
   },
   "optionalDependencies": {
     "@napi-rs/keyring": "2.1.2",
-    "@seanhogg/builderforce-memory": "^2026.10.94",
-    "@seanhogg/builderforce-memory-mcp": "^2026.10.67"
+    "@seanhogg/builderforce-memory": "^2026.10.95",
+    "@seanhogg/builderforce-memory-mcp": "^2026.10.95"
   },
   "engines": {
     "node": ">=22.13.0"

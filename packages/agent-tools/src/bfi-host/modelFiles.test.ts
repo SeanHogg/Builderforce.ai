@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { createFileModelStore } from "./modelFiles";
+import { createFileModelStore, fileStamp, modelFileStamp, withModelFileOverride } from "./modelFiles.js";
 
 /**
- * The host's model file cache: a download lands whole or not at all, `status` only
- * looks, and `open` streams the file back as the web `ReadableStream` `BfiEngine.load`
- * takes.
+ * A host's model file cache: a download lands whole or not at all, `status` only looks, and
+ * `open` streams the file back as the web `ReadableStream` `BfiEngine.load` takes.
  */
 
 const BONSAI = "local/bfi/bonsai-1.7b-q1_0";
@@ -63,7 +62,7 @@ describe("createFileModelStore", () => {
 
   it("shares one transfer between two downloads of a model, and sweeps a dead writer's part file", async () => {
     const dir = tempDir();
-    // A crashed window's part (pid 2^31-2 is never live) and a pre-unique-name `.part`.
+    // A crashed process's part (pid 2^31-2 is never live) and a pre-unique-name `.part`.
     writeFileSync(path.join(dir, "Bonsai-1.7B-Q1_0.gguf.part-2147483646-abcd"), "x");
     writeFileSync(path.join(dir, "Bonsai-1.7B-Q1_0.gguf.part"), "x");
     let release!: () => void;
@@ -119,7 +118,7 @@ describe("createFileModelStore", () => {
     expect(readdirSync(dir).filter((f) => f.includes(".part"))).toEqual([]);
   });
 
-  it("keeps the copy another window finished first, discarding its own", async () => {
+  it("keeps the copy another process finished first, discarding its own", async () => {
     const dir = tempDir();
     const store = createFileModelStore(dir, async () => {
       writeFileSync(path.join(dir, "Bonsai-1.7B-Q1_0.gguf"), new Uint8Array(1000).fill(1));
@@ -133,5 +132,42 @@ describe("createFileModelStore", () => {
   it("refuses a ref that is not an hf-file catalog model", async () => {
     const store = createFileModelStore(tempDir(), async () => body(1));
     await expect(store.download("local/webllm/Qwen3-1.7B-q4f16_1-MLC")).rejects.toThrow(/unknown_model/);
+  });
+});
+
+describe("modelFileStamp", () => {
+  it("is `<path>@<save time>` for a cached file, and changes when the file is replaced", () => {
+    const dir = tempDir();
+    const file = path.join(dir, "Bonsai-1.7B-Q1_0.gguf");
+    writeFileSync(file, "x");
+    utimesSync(file, 1000, 1000);
+    expect(modelFileStamp(dir, BONSAI)).toBe(`${file}@1000000`);
+    utimesSync(file, 2000, 2000);
+    expect(modelFileStamp(dir, BONSAI)).toBe(`${file}@2000000`);
+  });
+
+  it("is undefined when the file is not cached, or the ref is not an hf-file row", () => {
+    const dir = tempDir();
+    expect(modelFileStamp(dir, BONSAI)).toBeUndefined();
+    expect(modelFileStamp(dir, "local/webllm/Qwen3-1.7B-q4f16_1-MLC")).toBeUndefined();
+  });
+});
+
+describe("withModelFileOverride", () => {
+  it("regression: a user-supplied GGUF is the file the host reads and stamps, not the catalog file", async () => {
+    const dir = tempDir();
+    const user = path.join(tempDir(), "mine.gguf");
+    writeFileSync(user, new Uint8Array(64).fill(7));
+    const store = withModelFileOverride(createFileModelStore(dir, vi.fn()), user);
+    expect(await store.status(BONSAI)).toBe("ready");
+    expect(await store.anyReady([BONSAI])).toBe(true);
+    expect((await store.open(BONSAI)).bytes).toBe(64);
+    expect(fileStamp(user)).toMatch(/mine\.gguf@\d+$/);
+    expect(fileStamp(path.join(dir, "absent.gguf"))).toBeUndefined();
+  });
+  it("reports an absent user file as absent", async () => {
+    const store = withModelFileOverride(createFileModelStore(tempDir(), vi.fn()), path.join(tempDir(), "none.gguf"));
+    expect(await store.status(BONSAI)).toBe("absent");
+    await expect(store.open(BONSAI)).rejects.toThrow(/model_not_downloaded/);
   });
 });

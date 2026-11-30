@@ -30,6 +30,23 @@ export const REVIEW_CARD_WORDS = {
     keepReadFailed: 'Could not read the current choice; showing the default.',
     keepNoRepository: "No git repository found — 'After every commit' can't run here.",
     keepLoading: 'Reading the choice…',
+    /** Why a saved choice is not running (the status line under the choices). */
+    keepBlockedUntrusted: 'Trust this workspace to let reviews run on their own.',
+    keepBlockedRootNotOpen: "This folder is not open here, so it can't be reviewed on its own.",
+    keepBlockedNotRunning: "Scheduled reviews aren't running in this window — reload the window.",
+    /** When the next one runs. `{time}` is the local time of the night's review. */
+    keepNextCommit: 'Next review: after your next commit',
+    keepNextNight: 'Next review: tonight at {time}',
+    /** The last automatic review. `{when}` a local date and time; `{outcome}` is one of the phrases below. */
+    keepLast: 'Last automatic review: {when} — {outcome}',
+    keepOutcomeStarted: 'it started',
+    keepOutcomeDone: 'it finished',
+    keepOutcomeStopped: 'it was stopped',
+    keepOutcomeFailed: 'it failed',
+    keepOutcomeNoFiles: 'no reviewable file changed',
+    keepOutcomeUnchanged: 'nothing changed since the last one',
+    keepOutcomeLate: 'the editor was asleep at 02:00',
+    keepOutcomeReviewing: 'a review was already running',
     /** Past reviews. `{score}`, `{missing}`. */
     pastTitle: 'Past reviews',
     pastScore: 'maintainability {score} · {missing} missing',

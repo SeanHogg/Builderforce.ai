@@ -156,8 +156,8 @@ const cache = createShaCache<Held>({
 export const ANALYSES_PER_ROOT = 2;
 export const ANALYSES_IN_ALL = 6;
 
-/** The root a cache key (`workspaceAnalysisKey`) belongs to: the group of the per-root bound. */
-export const analysisKeyRoot = (key: string): string => key.split('|')[1] ?? '-';
+/** The root a cache key (`workspaceAnalysisKey`: sha|root|…) belongs to: the group of the per-root bound. A key of no known shape is its own group. */
+export const analysisKeyRoot = (key: string): string => key.split('|')[1] ?? key;
 
 /** Forget cached analyses (tests; a host that knows the tree changed under the same sha). */
 export function forgetWorkspaceAnalyses(): void {

@@ -32,6 +32,8 @@ import { preemptBackground } from "./indexLevels";
 import { onTheWireReport } from "./review/reviewRunRecorder";
 import { stopRunById, trackRun } from "./review/reviewRuns";
 import { journalReview } from "./review/reviewSessionJournal";
+import type { RunEnd } from "./review/reviewScheduleDiagnostics";
+import type { ScheduledReviewEnd } from "./review/reviewSchedule";
 
 interface Session {
   review: RootReview;
@@ -46,6 +48,8 @@ interface Session {
   history?: boolean;
   /** Settles when the started review has ended (set by `start`). */
   ended?: Promise<void>;
+  /** How the started review ended (set when `ended` settles). */
+  end?: RunEnd;
 }
 
 /** The longest a finished run waits on the root's findings (for its score) before it is kept without one. */
@@ -190,6 +194,7 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
       .then(
         async (report) => {
           trail.end(report.aborted ? "stopped" : "done");
+          session.end = report.aborted ? "stopped" : "done";
           await run.finish(report.aborted ? "stopped" : "done", report);
           // What this review left out, from its record (the plan, folders, coverage, uploads).
           const skipped = reviewRecords.get(rootId)?.skipped;
@@ -197,6 +202,7 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
         },
         async (error: unknown) => {
           trail.end(abort.signal.aborted ? "stopped" : "failed", messageOf(error));
+          session.end = abort.signal.aborted ? "stopped" : "failed";
           await run.finish(abort.signal.aborted ? "stopped" : "failed");
           this.post({
             stream: reviewId,
@@ -217,23 +223,27 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
    * A review no panel asked for (the schedule's): plan, then run on that plan, and resolve when it has ended. A plan with
    * nothing to read (a commit that changed no reviewable file) starts no run. Never rejects: a failure is reported.
    */
-  async runUnattended(rootId: string, force: boolean): Promise<void> {
+  async runUnattended(rootId: string, force: boolean): Promise<ScheduledReviewEnd | void> {
     const root = rootById(rootId, workspaceFolders());
     if (!root || this.disposed) return;
     try {
       const history = keptHistory(hostMemento(), rootId);
       const review = reviewRoot(this.secrets, root, { seed: false, ...(history ? {} : { history: false }) });
       const plan = await review.plan(force);
-      if (!force && plan.plan.files === 0) return;
+      // A commit that changed no reviewable file: nothing to read, so no run — said as an end, not a silence.
+      if (!force && plan.plan.files === 0) return "skipped-no-files";
       // Planning took a while: a person may have started a review of the root meanwhile (nothing else refuses it). The check and
       // the start are one synchronous step.
       if (this.disposed || isRootReviewing(rootId)) return;
       const reviewId = `review-${++nextReview}`;
       this.sessions.set(reviewId, { review, plan, force, ...(history ? {} : { history: false }) });
       if (!this.start(reviewId)) return;
-      await this.sessions.get(reviewId)?.ended;
+      const session = this.sessions.get(reviewId);
+      await session?.ended;
+      return session?.end;
     } catch (error) {
       await reportExtensionError(error, { operation: "scheduled review", context: { rootId } });
+      return "failed";
     }
   }
 

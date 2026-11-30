@@ -4,6 +4,7 @@
  * last key and keep, so the reason a run happened can be told.
  */
 
+import type { TimedToolEntry } from "@builderforce/agent-tools";
 import type { WorkspaceExtracted } from "@builderforce/agent-tools/knowledge";
 import { journal, type JournalFields } from "./knowledgeJournal";
 
@@ -34,12 +35,13 @@ export function recordRun(rootId: string, key: string | null, keep: boolean | nu
   lastOf.set(rootId, { key, keep });
 }
 
-/** One field per tool, `name=status` or `name=status(reason)`, plus `truncated` and `keep`. Only fields that exist are included. */
+/** One field per tool, `name=status[:ms]` or `name=status(reason)[:ms]` (ms = the tool's wall time), plus `truncated` and `keep`. Only fields that exist are included. */
 export function toolFields(result: WorkspaceExtracted, keep: boolean | number): JournalFields {
   const fields: JournalFields = {};
   for (const tool of result.snapshot?.tools ?? []) {
-    const detail = (tool as { reason?: string }).reason;
-    fields[tool.name] = detail ? `${tool.status}(${detail})` : tool.status;
+    const { reason: detail, ms } = tool as TimedToolEntry & { reason?: string };
+    const verdict = detail ? `${tool.status}(${detail})` : tool.status;
+    fields[tool.name] = typeof ms === "number" ? `${verdict}:${Math.round(ms)}` : verdict;
   }
   if (result.snapshot?.truncated) fields.truncated = true;
   fields.keep = keep;

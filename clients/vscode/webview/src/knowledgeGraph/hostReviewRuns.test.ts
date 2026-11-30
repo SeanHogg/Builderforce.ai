@@ -36,4 +36,13 @@ describe('hostReviewRuns', () => {
       { op: 'stopRun', runId: 'r1' },
     ]);
   });
+
+  it('regression: a save passes the host\'s fresh status through, so the card can say whether the choice is armed', async () => {
+    const { t, call } = transport();
+    const status = { keep: 'night', armed: 'night', nextAt: 1_700_000_000_000 };
+    call.mockResolvedValueOnce(status as never);
+    const answer = await hostReviewRuns(t).setSchedule!('ws', 'night');
+    expect(call).toHaveBeenCalledWith({ op: 'setSchedule', rootId: 'ws', keep: 'night' });
+    expect(answer).toEqual(status);
+  });
 });

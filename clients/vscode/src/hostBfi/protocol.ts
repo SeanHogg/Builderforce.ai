@@ -10,7 +10,7 @@ export interface HostBfiWorkerData {
   /** Absolute path of the vendored `bfi_web_bg.wasm` copied beside the bundle. */
   wasmPath: string;
   /** Absolute path of the native engine (`out/bfi_node.<platform>-<arch>.node`), when this build ships one
-   *  for this platform — preferred over the wasm (`nativeEngine.ts`). */
+   *  for this platform — preferred over the wasm (`@builderforce/agent-tools/node-bfi-host`). */
   nativePath?: string;
   /** The host's model file cache (`globalStorageUri/local-models/bfi`). */
   modelDir: string;

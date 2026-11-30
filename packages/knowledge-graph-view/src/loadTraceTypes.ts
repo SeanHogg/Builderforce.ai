@@ -56,7 +56,7 @@ export type LoadTraceSchedule =
         armed: 'commit' | 'night' | 'none';
         noRepository: boolean;
         lastSet?: { keep: string; at: number; error?: string };
-        lastTrigger?: { at: number; kind: 'commit' | 'night'; outcome: string; error?: string };
+        lastTrigger?: { at: number; kind: 'commit' | 'night'; outcome: string; error?: string; runOutcome?: 'done' | 'stopped' | 'failed' };
     };
 
 /** `now` is the host's clock, so in-flight ages are measured on the clock that stamped them. */

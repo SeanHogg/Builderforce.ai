@@ -1,7 +1,7 @@
 import { ReadableStream } from "node:stream/web";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VoyageBatchOutputLine, VoyageBatchRequest } from "./batch-voyage.js";
-import type { VoyageEmbeddingClient } from "./embeddings-voyage.js";
+import type { BearerEmbeddingClient } from "./embeddings-hosted.js";
 
 // Mock internal.js if needed, but runWithConcurrency is simple enough to keep real.
 // We DO need to mock retryAsync to avoid actual delays/retries logic complicating tests
@@ -15,7 +15,7 @@ describe("runVoyageEmbeddingBatches", () => {
     vi.unstubAllGlobals();
   });
 
-  const mockClient: VoyageEmbeddingClient = {
+  const mockClient: BearerEmbeddingClient = {
     baseUrl: "https://api.voyageai.com/v1",
     headers: { Authorization: "Bearer test-key" },
     model: "voyage-4-large",

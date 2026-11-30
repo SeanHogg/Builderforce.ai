@@ -7,6 +7,10 @@ import { ANALYZER_VERSIONS, TYPESCRIPT_PIN } from './analyzerPins.js';
 import { GIT, gitText, workspaceFingerprint } from './knowledge/workspaceFingerprint.js';
 import { ignoredGlobs, ignoredRegex, type AnalyzerRunResult } from './delta/adapters/analyzer.js';
 import type { L3CacheBinding } from './delta/adapters/l3Cache.js';
+import { isTransientToolFailure } from './knowledge/analysisRetention.js';
+
+/** A tool's entry in a snapshot, with the wall time its analyzer took (additive and optional: snapshots stored or uploaded without it still parse). */
+export type TimedToolEntry = CodeAnalysisSnapshot['tools'][number] & { ms?: number };
 
 /** The ONE place the analyzer versions are pinned (reported in every analysis record; comparability checks them). */
 export { TYPESCRIPT_PIN };
@@ -154,9 +158,17 @@ export function createAnalyzeCodebaseTool(options: AnalyzeCodebaseOptions = {}):
       const entries = bundledAnalyzers();
       // Every analyzer leaves exactly one entry in `tools` (many paths `continue`), so a settled one is seen as the next starts and after the loop.
       let settledTold = 0;
-      const tellSettled = () => { while (settledTold < tools.length) { settledTold++; options.onToolSettled?.(); } };
+      // Each entry is stamped with the wall time its analyzer took (from the loop head to the moment it is seen settled).
+      let began = Date.now();
+      const tellSettled = () => {
+        while (settledTold < tools.length) {
+          (tools[settledTold] as TimedToolEntry).ms = Date.now() - began;
+          settledTold++; options.onToolSettled?.();
+        }
+      };
       for (const analyzer of ANALYZERS) {
         tellSettled();
+        began = Date.now();
         // The shared L3 cache: this tree's result of this tool, from the indexer's last pass or a run delta's.
         const l3Key = l3 ? await l3.keyOf(analyzer.name).catch(() => undefined) : undefined;
         const l3Hit = l3 && l3Key ? await l3.cache.get(l3Key, analyzer.name).catch(() => undefined) : undefined;
@@ -164,6 +176,16 @@ export function createAnalyzeCodebaseTool(options: AnalyzeCodebaseOptions = {}):
           outputs.push(l3Hit.raw); tools.push({ name: analyzer.name, version: analyzer.version, status: 'complete' });
           continue;
         }
+        // A failure that is the tree's own (not the moment's) is remembered with the tree: running the tool again repeats it, for minutes.
+        const verdicts = l3 && l3Key ? l3.cache.verdicts : undefined;
+        const known = verdicts ? await verdicts.get(l3Key!).catch(() => undefined) : undefined;
+        if (known) {
+          outputs.push(null); tools.push({ name: analyzer.name, version: analyzer.version, status: 'failed', error: known.error });
+          continue;
+        }
+        const rememberFailure = async (error: string): Promise<void> => {
+          if (verdicts && !isTransientToolFailure({ status: 'failed', error })) await verdicts.put(l3Key!, { status: 'failed', error }).catch(() => undefined);
+        };
         const entry = entries?.[analyzer.name];
         // A host that bundles its analyzers never downloads one: a missing entry is "not measured", never zero findings.
         if (entries && !entry) {
@@ -210,7 +232,9 @@ export function createAnalyzeCodebaseTool(options: AnalyzeCodebaseOptions = {}):
           if (analyzer.name === 'jscpd' && !Array.isArray(value.duplicates)) throw new Error('Invalid duplication report');
           if (analyzer.name === 'knip' && (!Array.isArray(value.files) || !Array.isArray(value.issues))) throw new Error('Invalid unused-code report');
           const unresolved = analyzer.name === 'dependency-cruiser' ? value.modules.flatMap((m: { dependencies?: Array<{ couldNotResolve?: boolean }> }) => m.dependencies ?? []).filter((d: { couldNotResolve?: boolean }) => d.couldNotResolve).length : 0;
-          outputs.push(value); tools.push({ name: analyzer.name, version: analyzer.version, status: unresolved ? 'failed' : 'complete', ...(unresolved ? { error: `${unresolved} imports could not be resolved; graph coverage is incomplete.` } : {}) });
+          const unresolvedError = `${unresolved} imports could not be resolved; graph coverage is incomplete.`;
+          outputs.push(value); tools.push({ name: analyzer.name, version: analyzer.version, status: unresolved ? 'failed' : 'complete', ...(unresolved ? { error: unresolvedError } : {}) });
+          if (unresolved) await rememberFailure(unresolvedError);
           if (l3 && l3Key && !unresolved) await l3.cache.put(l3Key, { result: l3.toResult(analyzer.name, analyzer.version, value), raw: value }).catch(() => undefined);
         } catch (error) {
           // A bundled analyzer whose setup or spawn threw never started: not measured (like one that prints nothing), not failed.
@@ -218,7 +242,9 @@ export function createAnalyzeCodebaseTool(options: AnalyzeCodebaseOptions = {}):
             outputs.push(null); tools.push({ name: analyzer.name, version: analyzer.version, status: 'not_measured', reason: 'analyzer-unavailable' });
             continue;
           }
-          outputs.push(null); tools.push({ name: analyzer.name, version: analyzer.version, status: 'failed', error: String(error).slice(0, 1000) });
+          const message = String(error).slice(0, 1000);
+          outputs.push(null); tools.push({ name: analyzer.name, version: analyzer.version, status: 'failed', error: message });
+          await rememberFailure(message);
         }
       }
       tellSettled();

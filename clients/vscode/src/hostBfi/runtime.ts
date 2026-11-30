@@ -22,21 +22,19 @@
  * the addon (its GPU, its RAM — cheap, no wasm), else from what the host can read
  * without the wasm (`bfiSupportWithoutWasm` over `os.totalmem()`).
  *
- * With the native engine (`nativeEngine.ts`) the worker serves the GPU too, and its port
+ * With the native engine (`@builderforce/agent-tools/node-bfi-host`) the worker serves the GPU too, and its port
  * is PREFERRED on the bridge: it owns a Bonsai row even while a webview could serve it.
  */
-import { statSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
-import { embedderChainFor } from "@seanhogg/builderforce-memory/knowledge";
-import { HOST_FALLBACK_RUNTIMES, formatLocalModelRef, localCatalogFor, localCatalogModel, type LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
+import { createEmbeddingHost, createFileModelStore, loadNativeBfi, nativeAddonPath, type FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
+import { addonFileName, loadBfiNode } from "@seanhogg/bfi-node";
+import { HOST_FALLBACK_RUNTIMES, localCatalogFor, type LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
 import { createEngineWorker, type EngineWorkerHandle } from "@seanhogg/builderforce-brain-embedded";
 import { bfiSupportWithoutWasm, createBfiEmbedder, type BfiEmbedder, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
 import type { HostPageEngineBridge, PageEnginePort } from "../panels/pageEngineBridge";
 import { createModelFileServer, type ModelFileServer } from "./modelFileServer";
-import { createFileModelStore, type FileModelStore } from "./modelFiles";
-import { loadNativeBfi, nativeAddonPath } from "./nativeEngine";
 import type { HostBfiWorkerData } from "./protocol";
 
 export interface HostBfiRuntimeOptions {
@@ -49,8 +47,8 @@ export interface HostBfiRuntimeOptions {
   store?: FileModelStore;
   /** The native addon's path (`null` = none); default: detected in `out/`. */
   nativePath?: string | null;
-  /** Loads the addon; injected by tests. */
-  loadNative?: typeof loadNativeBfi;
+  /** Loads the addon (default: `@seanhogg/bfi-node`'s own loader); injected by tests. */
+  loadNative?: (addonPath: string | undefined, onFailure?: (error: unknown) => void) => BfiModule | null;
   spawn?: (script: string, data: HostBfiWorkerData) => Pick<Worker, "postMessage" | "on" | "terminate">;
   /** Idle teardown (default the lifecycle's five minutes). */
   idleMs?: number;
@@ -93,7 +91,7 @@ const REFS = RUNTIMES.flatMap((runtime) => localCatalogFor(runtime).filter((m) =
 
 export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRuntime {
   const out = path.join(options.extensionPath, "out");
-  const addon = options.nativePath === undefined ? nativeAddonPath(out) : (options.nativePath ?? undefined);
+  const addon = options.nativePath === undefined ? nativeAddonPath(out, addonFileName) : (options.nativePath ?? undefined);
   // Loaded once, on first need: attaching the port (a Bonsai is cached — at activation
   // too, since the port's rank depends on it), a support read, the worker's spawn, or a
   // turn asking whether to provision. With nothing cached and no local turn, the addon
@@ -102,7 +100,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
   let loaded: { module: BfiModule | null } | undefined;
   const nativeModule = (): BfiModule | null =>
     (loaded ??= {
-      module: (options.loadNative ?? loadNativeBfi)(addon, (error) =>
+      module: (options.loadNative ?? ((file, onFailure) => loadNativeBfi<BfiModule>({ loadBfiNode }, file, onFailure)))(addon, (error) =>
         console.error("[bfi] the native engine did not load; the host worker runs the wasm:", error),
       ),
     }).module;
@@ -160,35 +158,20 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
     return native ? native.BfiEngine.support() : bfiSupportWithoutWasm(data.deviceMemoryBytes);
   };
 
-  // The declared default embedder of this surface (memory's `EMBEDDER_CHAIN`); its catalog row
-  // says which file holds it.
-  const embedderLink = embedderChainFor("vscode")[0]!;
-  const embeddingRow = (): { file: string } | undefined => {
-    const row = localCatalogModel(formatLocalModelRef("bfi", embedderLink.model));
-    return row?.source.kind === "hf-file" ? { file: row.source.file } : undefined;
-  };
-  let embedder: BfiEmbedder | null | undefined;
+  // The declared default embedder (memory's `EMBEDDER_CHAIN`) over the native addon, and the
+  // model file it reads: the ONE resolver the agent runtime uses too.
+  const embedding = createEmbeddingHost<BfiModule, BfiEmbedder>({
+    native: nativeModule,
+    store,
+    modelDir: data.modelDir,
+    createEmbedder: createBfiEmbedder,
+  });
 
   const runtime: HostBfiRuntime = {
     files: createModelFileServer(store, () => void runtime.refresh(), support),
     store,
-    embedder() {
-      if (embedder !== undefined) return embedder;
-      const native = nativeModule();
-      embedder = native ? createBfiEmbedder({ loadBfi: async () => native, store, model: embedderLink.model }) : null;
-      return embedder;
-    },
-    embeddingModelStamp() {
-      const row = embeddingRow();
-      if (!row) return undefined;
-      const file = path.join(data.modelDir, row.file);
-      try {
-        const stat = statSync(file);
-        return stat.isFile() ? `${file}@${Math.floor(stat.mtimeMs)}` : undefined;
-      } catch {
-        return undefined;
-      }
-    },
+    embedder: () => embedding.embedder(),
+    embeddingModelStamp: () => embedding.stamp(),
     get native() {
       return nativeModule() !== null;
     },
@@ -213,7 +196,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       detach = undefined;
       d?.();
       worker.dispose();
-      embedder?.dispose();
+      embedding.dispose();
     },
   };
 

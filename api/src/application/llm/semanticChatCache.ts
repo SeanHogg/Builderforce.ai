@@ -119,7 +119,7 @@ const asEnv = (env: ProxyEnv): Env => env as unknown as Env;
  * The vector's identity in a namespace: the embedding fingerprint, made key-safe. A change of
  * model, recipe revision or width is a different namespace, so two embedders' vectors never share a bucket.
  */
-const CACHE_EMBEDDING_SPACE = MEMORY_EMBEDDING_FINGERPRINT.replace(/[^A-Za-z0-9._-]/g, '_');
+export const CACHE_EMBEDDING_SPACE = MEMORY_EMBEDDING_FINGERPRINT.replace(/[^A-Za-z0-9._-]/g, '_');
 
 /** The chain's one cloud embedder (free Workers AI); a request it cannot embed is not cached. */
 async function embedCacheQuery(env: Env, text: string): Promise<{ space: string; vector: number[] } | null> {

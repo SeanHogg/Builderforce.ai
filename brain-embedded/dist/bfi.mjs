@@ -25,7 +25,7 @@ import {
   serveEngineWorker,
   servePageEngines,
   webGpuSupport
-} from "./chunk-DZHODG3U.mjs";
+} from "./chunk-HMHH6UDI.mjs";
 import {
   PageEngineError,
   abortReason,
@@ -438,6 +438,104 @@ function createBfiEngine(options) {
   return { runtime: "bfi", baseUrl: BFI_ENGINE_BASE_URL, ...prober, support, chatCompletions };
 }
 
+// src/pageEngines/bfiEmbedder.ts
+var BFI_EMBED_MAX_TOKENS = 1024;
+var BFI_EMBED_BATCH = 8;
+function embedKvBudgetBytes(row) {
+  const kv = row.kv;
+  return kv ? kv.layers * kv.kvHeads * kv.headDim * 2 * 4 * (BFI_EMBED_MAX_TOKENS + 1) : void 0;
+}
+function parseEmbeddings(json, expected) {
+  const parsed = JSON.parse(json);
+  const recipe = parsed.bfi;
+  if (!Array.isArray(parsed.data) || parsed.data.length !== expected || !recipe || !(recipe.dimensions > 0)) {
+    throw new Error(`bfi embed: expected ${expected} vectors with a stated width`);
+  }
+  for (const row of parsed.data) {
+    if (!Array.isArray(row.embedding) || row.embedding.length !== recipe.dimensions) {
+      throw new Error(`bfi embed: a vector is not ${recipe.dimensions} wide`);
+    }
+  }
+  return parsed;
+}
+function createBfiEmbedder(options) {
+  const batch = Math.max(1, options.batch ?? BFI_EMBED_BATCH);
+  const queue = createEngineQueue();
+  let engine;
+  const row = () => {
+    const found = localCatalogModel(formatLocalModelRef("bfi", options.model));
+    if (!found) throw new Error(`bfi embed: "${options.model}" is not in the local model catalog`);
+    return found;
+  };
+  const drop = () => {
+    const dying = engine;
+    engine = void 0;
+    void dying?.then((e) => {
+      try {
+        e.dispose?.();
+      } catch (err) {
+        reportPageEngineFailure("bfi", "unload", err);
+      }
+    }, () => void 0);
+  };
+  const ensure = () => {
+    engine ??= (async () => {
+      const model = row();
+      if (await options.store.status(model.ref) !== "ready") throw new Error("bfi embed: the embedding model is not downloaded");
+      const made = await (await options.loadBfi()).BfiEngine.create({ backend: "cpu" });
+      if (typeof made.embed !== "function") {
+        made.dispose?.();
+        throw new Error("bfi_embed_unsupported: this bfi build predates the embed call; rebuild and re-vendor the addon");
+      }
+      const { stream, bytes } = await options.store.open(model.ref);
+      const source = cancellable(stream);
+      try {
+        const kvBudgetBytes = embedKvBudgetBytes(model);
+        await made.load(source.stream, bytes, void 0, { prefixCacheBudgetBytes: 0, ...kvBudgetBytes ? { kvBudgetBytes } : {} });
+      } catch (e) {
+        made.dispose?.();
+        throw e;
+      } finally {
+        source.cancel();
+      }
+      return made;
+    })();
+    const started = engine;
+    started.catch(() => {
+      if (engine === started) engine = void 0;
+    });
+    return engine;
+  };
+  return {
+    async downloaded() {
+      return await options.store.status(row().ref) === "ready";
+    },
+    async embed(texts, signal) {
+      const release = await queue.acquire(signal);
+      try {
+        const live = await ensure();
+        const vectors = [];
+        let recipe;
+        for (let start = 0; start < texts.length; start += batch) {
+          const slice = texts.slice(start, start + batch);
+          const parsed = parseEmbeddings(await live.embed(JSON.stringify({ input: slice }), signal), slice.length);
+          if (recipe && recipe.dimensions !== parsed.bfi.dimensions) throw new Error("bfi embed: the width changed between batches");
+          recipe = parsed.bfi;
+          for (const item of [...parsed.data].sort((a, b) => a.index - b.index)) vectors.push(Float32Array.from(item.embedding));
+        }
+        if (!recipe) throw new Error("bfi embed: nothing to embed");
+        return { vectors, dimensions: recipe.dimensions, pooling: recipe.pooling, normalised: recipe.normalised, revision: recipe.revision };
+      } catch (e) {
+        if (isWasmTrap(e) || errorMessage(e).startsWith("webgpu_unavailable")) drop();
+        throw e;
+      } finally {
+        release();
+      }
+    },
+    dispose: drop
+  };
+}
+
 // src/pageEngines/bfiWorker.ts
 function relayedStore(post) {
   let seq = 0;
@@ -599,6 +697,7 @@ export {
   BFI_THREADS_START_TIMEOUT_MS,
   BfiThreadsError,
   bfiSupportWithoutWasm,
+  createBfiEmbedder,
   createBfiEngine,
   forgetBfiWeb,
   hfResolveUrl,

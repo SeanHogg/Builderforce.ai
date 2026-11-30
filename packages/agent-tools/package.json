@@ -36,7 +36,8 @@
     "./node-code-index": "./src/node-code-index/index.ts",
     "./node-research": "./src/node-research.ts",
     "./node-prefetch": "./src/node-prefetch.ts",
-    "./node-local-sqlite": "./src/node-local-sqlite.ts",
+    "./node-bfi-host": "./src/node-bfi-host.ts",
+    "./node-local-sqlite":"./src/node-local-sqlite.ts",
     "./node-knowledge-store": "./src/node-knowledge-store.ts"
   },
   "types": "./src/index.ts",
@@ -45,7 +46,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.94",
+    "@seanhogg/builderforce-memory": "^2026.10.95",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "fflate": "^0.8.2",
     "tree-sitter-wasms": "^0.1.11",

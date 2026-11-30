@@ -10,7 +10,7 @@
  * takes the host down is never started again on its own for the same tree.
  */
 
-import { analysisKeep, createShaCache, workspaceAnalysisKey, type WorkspaceExtracted, type WorkspaceExtractedHooks } from "@builderforce/agent-tools/knowledge";
+import { ANALYSES_IN_ALL, ANALYSES_PER_ROOT, analysisKeep, analysisKeyRoot, createShaCache, workspaceAnalysisKey, type WorkspaceExtracted, type WorkspaceExtractedHooks } from "@builderforce/agent-tools/knowledge";
 import type { CapabilityProvider } from "@builderforce/agent-tools";
 import { repoMapPort } from "@builderforce/code/graph";
 import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
@@ -29,7 +29,11 @@ export { holdFreshAnalysis } from "./l3FreshHold";
 
 /** Whether (and how long) the cache keeps a finished analysis. */
 const keepOf = (held: WorkspaceExtracted): boolean | number => analysisKeep(held.snapshot);
-const cache = createShaCache<WorkspaceExtracted>({ max: 2, keep: keepOf });
+/**
+ * Up to two analyses PER ROOT (a review, the indexer's pass and a code action ask with different scopes), a few across roots:
+ * one root's scopes never evict another's, least recently used first.
+ */
+const cache = createShaCache<WorkspaceExtracted>({ max: ANALYSES_IN_ALL, maxPerGroup: ANALYSES_PER_ROOT, groupOf: analysisKeyRoot, keep: keepOf });
 
 /** One local provider per folder, for the cache key's git reads (a fresh one per call would lose its fingerprint memo). */
 const capsOf = new Map<string, CapabilityProvider>();

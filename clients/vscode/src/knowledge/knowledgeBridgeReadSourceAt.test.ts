@@ -123,7 +123,21 @@ describe("KnowledgeBridge and the schedule's runs", () => {
     vi.mocked(activeReviewSchedule).mockReturnValue({ status: () => ({ keep: "commit", noRepository: true }) } as never);
     expect(await bridge().handle({ op: "getSchedule", rootId: "r1" })).toEqual({ keep: "commit", noRepository: true });
     vi.mocked(activeReviewSchedule).mockReturnValue(undefined);
-    expect(await bridge().handle({ op: "getSchedule", rootId: "r1" })).toEqual({ keep: "ask" });
+    // The answer for a window with no schedule is no longer the default dressed as a working choice (AE-G075): it says why.
+    expect(await bridge().handle({ op: "getSchedule", rootId: "r1" })).toEqual({ keep: "ask", blocked: "not-running", armed: "none" });
+  });
+
+  it("regression: getSchedule without a running schedule answers not-running", async () => {
+    vi.mocked(activeReviewSchedule).mockReturnValue(undefined);
+    expect(await bridge().handle({ op: "getSchedule", rootId: "r1" })).toMatchObject({ blocked: "not-running", armed: "none" });
+  });
+
+  it("setSchedule answers the fresh status of the root", async () => {
+    const status = { keep: "night", armed: "night", nextAt: 1_700_000_000_000 };
+    const set = vi.fn(async () => status);
+    vi.mocked(activeReviewSchedule).mockReturnValue({ set } as never);
+    expect(await bridge().handle({ op: "setSchedule", rootId: "r1", keep: "night" })).toEqual(status);
+    expect(set).toHaveBeenCalledWith("r1", "night");
   });
 
   // regression: a report with no host journal and no schedule state left "the radios don't work" undiagnosable.

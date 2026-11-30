@@ -1,40 +1,133 @@
-import { afterEach, describe, expect, it } from "vitest";
-import type { BfiTextEmbedder } from "@builderforce/agent-tools/knowledge-index.js";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { configureHostEmbedder, defaultEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
+import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
+import { formatLocalModelRef, localCatalogModel } from "@seanhogg/builderforce-local-inference";
 import { EMBEDDER_CHAIN } from "@seanhogg/builderforce-memory/knowledge";
-import { configureOnPremEmbedder, onPremEmbedder } from "./onPremEmbedder.js";
+import { installOnPremEmbedder, onPremEmbedder, type OnPremEmbedderDeps } from "./onPremEmbedder.js";
 
 const link = EMBEDDER_CHAIN[0]!;
-
-const engine: BfiTextEmbedder = {
-  embed: async (texts) => ({
-    vectors: texts.map(() => new Float32Array(4)),
-    dimensions: 4,
-    pooling: link.pooling,
-    normalised: link.normalised,
-    revision: link.revision,
-  }),
+const dirs: string[] = [];
+const tempDir = (): string => {
+  const dir = mkdtempSync(path.join(tmpdir(), "bf-onprem-embed-"));
+  dirs.push(dir);
+  return dir;
 };
+afterEach(() => {
+  configureHostEmbedder(undefined);
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
 
-afterEach(() => configureOnPremEmbedder(undefined));
+const addonFileName = (platform = process.platform, arch = process.arch): string => `bfi_node.${platform}-${arch}.node`;
+const module = { BfiEngine: class {} };
 
-describe("on-prem embedder — the declared chain on the agent-runtime surface", () => {
-  it("regression: with no host-registered engine there is no embedder (the Evermind, Ollama and BGE defaults are gone)", async () => {
-    expect(await onPremEmbedder()).toBeUndefined();
-  });
+/** A host with this platform's addon on disk, the model file cached or not. */
+function host(options: { addon?: boolean; model?: boolean } = {}) {
+  const addonDir = tempDir();
+  const modelDir = tempDir();
+  if (options.addon !== false) writeFileSync(path.join(addonDir, addonFileName()), "");
+  const row = localCatalogModel(formatLocalModelRef("bfi", link.model));
+  if (options.model !== false && row?.source.kind === "hf-file") writeFileSync(path.join(modelDir, row.source.file), "x");
+  const store = { status: vi.fn(async () => "ready" as const), open: vi.fn(), download: vi.fn(async () => undefined) } as unknown as FileModelStore;
+  const embedder = {
+    embed: vi.fn(async (texts: readonly string[]) => ({
+      vectors: texts.map(() => new Float32Array(4)),
+      dimensions: 4,
+      pooling: link.pooling,
+      normalised: link.normalised,
+      revision: link.revision,
+    })),
+    dispose: vi.fn(),
+  };
+  const report = vi.fn();
+  let task: (() => Promise<void>) | undefined;
+  const deps: OnPremEmbedderDeps = {
+    face: () => ({ addonFileName, loadBfiNode: () => module }),
+    addonDirs: () => [addonDir],
+    modelDir,
+    store,
+    importBfi: async () => ({ createBfiEmbedder: () => embedder }),
+    report,
+    idle: (t) => { task = t; },
+  };
+  return { deps, store, embedder, report, runIdle: () => task?.() };
+}
 
-  it("is the declared Bonsai link once a host registers its engine and the model file is cached", async () => {
-    let task: (() => Promise<void>) | undefined;
-    configureOnPremEmbedder({ engine, stamp: () => "/home/.builderforce/desktop/models/bonsai.gguf@1", idle: (t) => { task = t; } });
+const messageOf = (call: unknown[]): string => String((call[0] as Error).message);
+
+describe("on-prem embedder: the declared chain on the agent-runtime surface", () => {
+  it("regression: it is wired by DEFAULT: the first request configures the host, and the model is warm after the idle load", async () => {
+    const h = host();
+    installOnPremEmbedder({ ...h.deps, download: false });
     // Cold until the idle load lands: a request never waits on a model load.
     expect(await onPremEmbedder()).toBeUndefined();
-    await task?.();
+    await h.runIdle();
     const port = await onPremEmbedder();
     expect(port?.dims).toBe(4);
     expect(port?.fingerprint).toBe(`emb1|${link.vendor}|${link.model}|${link.revision}|4|${link.pooling}|l2`);
+    expect(h.report).not.toHaveBeenCalled();
   });
 
-  it("no cached model file ⇒ no embedder", async () => {
-    configureOnPremEmbedder({ engine, stamp: () => undefined });
+  it("regression: no addon for this platform degrades to exact + lexical and REPORTS it", async () => {
+    const h = host({ addon: false });
+    installOnPremEmbedder({ ...h.deps, download: false });
     expect(await onPremEmbedder()).toBeUndefined();
+    expect(h.report).toHaveBeenCalledTimes(1);
+    expect(messageOf(h.report.mock.calls[0]!)).toMatch(/^embedder_no_native_bfi:/);
+    expect(h.store.download).not.toHaveBeenCalled();
+  });
+
+  it("regression: no @seanhogg/bfi-node install at all degrades and REPORTS it", async () => {
+    const h = host();
+    installOnPremEmbedder({ ...h.deps, face: () => undefined, download: false });
+    expect(await onPremEmbedder()).toBeUndefined();
+    expect(messageOf(h.report.mock.calls[0]!)).toMatch(/^embedder_no_native_bfi:/);
+  });
+
+  it("regression: an addon that will not load is reported with its own reason, then reads as no engine", async () => {
+    const h = host();
+    const failure = new Error("missing libvulkan");
+    installOnPremEmbedder({ ...h.deps, face: () => ({ addonFileName, loadBfiNode: () => { throw failure; } }), download: false });
+    expect(await onPremEmbedder()).toBeUndefined();
+    expect(h.report).toHaveBeenCalledWith(failure);
+    expect(h.report.mock.calls.some((c) => /^embedder_no_native_bfi:/.test(messageOf(c)))).toBe(true);
+  });
+
+  it("regression: with the addon but no cached model the model is downloaded ONCE, and the degrade is reported", async () => {
+    const h = host({ model: false });
+    installOnPremEmbedder(h.deps);
+    expect(await onPremEmbedder()).toBeUndefined();
+    expect(await onPremEmbedder()).toBeUndefined();
+    expect(h.store.download).toHaveBeenCalledTimes(1);
+    expect(h.store.download).toHaveBeenCalledWith(formatLocalModelRef("bfi", defaultEmbedderLink().model));
+    expect(h.report.mock.calls.some((c) => /^embedder_model_not_cached:/.test(messageOf(c)))).toBe(true);
+  });
+
+  it("opting out of the download leaves it to the user, still reported", async () => {
+    const h = host({ model: false });
+    installOnPremEmbedder({ ...h.deps, download: false });
+    expect(await onPremEmbedder()).toBeUndefined();
+    expect(h.store.download).not.toHaveBeenCalled();
+    expect(h.report).toHaveBeenCalledTimes(1);
+  });
+
+  it("regression: a failed model download is reported, not swallowed", async () => {
+    const h = host({ model: false });
+    (h.store.download as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("HTTP 503"));
+    installOnPremEmbedder(h.deps);
+    await onPremEmbedder();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.report.mock.calls.some((c) => /^embedder_model_download_failed: HTTP 503/.test(messageOf(c)))).toBe(true);
+  });
+
+  it("a failed brain-embedded import fails the model load, which is reported", async () => {
+    const h = host();
+    installOnPremEmbedder({ ...h.deps, importBfi: async () => { throw new Error("Cannot find package"); }, download: false });
+    await onPremEmbedder();
+    await h.runIdle();
+    expect(await onPremEmbedder()).toBeUndefined();
+    expect(h.report.mock.calls.some((c) => String((c[0] as Error).message).includes("Cannot find package"))).toBe(true);
   });
 });

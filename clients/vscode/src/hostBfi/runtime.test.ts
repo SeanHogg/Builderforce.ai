@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHostPageEngineBridge } from "../panels/pageEngineBridge";
-import type { FileModelStore } from "./modelFiles";
+import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 import { installHostBfiRuntime } from "./runtime";
 
 /**

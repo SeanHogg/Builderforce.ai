@@ -7,7 +7,7 @@
  * fresh worker).
  *
  * The engine is the NATIVE addon when this build ships one for this platform and it
- * loads (`nativeEngine.ts`): native wgpu for the GPU, every core for the CPU, so it
+ * loads (`@builderforce/agent-tools/node-bfi-host`): native wgpu for the GPU, every core for the CPU, so it
  * serves both backends. Otherwise the vendored `bfi-web` wasm, CPU only and
  * single-threaded (Node has no WebGPU, and `worker_threads` provides no `Worker` global
  * for wasm-bindgen-rayon's pool).
@@ -17,9 +17,9 @@
  */
 import { readFileSync } from "node:fs";
 import { parentPort, workerData } from "node:worker_threads";
-import { createBfiEngine, forgetBfiWeb, loadBfiWeb, serveEngineWorker } from "@seanhogg/builderforce-brain-embedded/bfi";
-import { createFileModelStore } from "./modelFiles";
-import { loadNativeBfi } from "./nativeEngine";
+import { createBfiEngine, forgetBfiWeb, loadBfiWeb, serveEngineWorker, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
+import { createFileModelStore, loadNativeBfi } from "@builderforce/agent-tools/node-bfi-host";
+import { loadBfiNode } from "@seanhogg/bfi-node";
 import type { HostBfiWorkerData } from "./protocol";
 
 const port = parentPort;
@@ -41,7 +41,7 @@ const served = serveEngineWorker(
   { onFatal: forgetBfiWeb },
 );
 
-const native = loadNativeBfi(data.nativePath, (error) =>
+const native = loadNativeBfi<BfiModule>({ loadBfiNode }, data.nativePath, (error) =>
   console.error("[bfi] the native engine did not load here; the wasm serves instead:", error),
 );
 

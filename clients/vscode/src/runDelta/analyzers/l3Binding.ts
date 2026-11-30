@@ -69,6 +69,10 @@ export function indexerL3Binding(folder: string): L3CacheBinding & { toResult(to
     cache: {
       get: async (key, tool) => (await cache()).get(key, tool),
       put: async (key, entry) => (await cache()).put(key, entry),
+      verdicts: {
+        get: async (key) => (await cache()).verdicts!.get(key),
+        put: async (key, verdict) => (await cache()).verdicts!.put(key, verdict),
+      },
     },
     ignored: async () => (await context()).ignored,
     async keyOf(tool) {

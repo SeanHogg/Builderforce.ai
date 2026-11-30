@@ -19,7 +19,8 @@
 
 import type { KnowledgeKeep } from "../knowledgeProtocol";
 import { messageOf } from "../../shared/messageOf";
-import { createScheduleRecorder, storedText, type ScheduleDiagnostics, type TriggerKind } from "./reviewScheduleDiagnostics";
+import { createScheduleRecorder, storedText, type RunEnd, type ScheduleDiagnostics, type TriggerKind } from "./reviewScheduleDiagnostics";
+import { scheduleStatus, type ScheduleStatus } from "./reviewScheduleStatus";
 
 export type { KnowledgeKeep };
 export type { ScheduleDiagnostics };
@@ -58,12 +59,13 @@ export interface ScheduleMemento {
 
 export interface ScheduleRoot { rootId: string; rootPath: string }
 
-/** What the Keep-it-current card reads for a root. */
-export interface ScheduleStatus {
-  keep: KnowledgeKeep;
-  /** True when the choice needs a git repository and the root is in none. */
-  noRepository?: boolean;
-}
+export type { ScheduleStatus };
+
+/** How a scheduled review ended, as the host's `review` reports it: a run's end, or that the plan had no file to read. */
+export type ScheduledReviewEnd = RunEnd | "skipped-no-files";
+
+/** The longest `set` waits for the watch to say whether the root is in a repository, so its answer can name it. */
+export const REPOSITORY_WAIT_MS = 3_000;
 
 export interface ReviewScheduleDeps {
   /** The workspace state; undefined before activation hands it in (the choice is then kept in memory only). */
@@ -85,8 +87,8 @@ export interface ReviewScheduleDeps {
   head(rootPath: string): Promise<string | undefined>;
   /** A review of the root is running now, whoever started it. */
   isReviewing(rootId: string): boolean;
-  /** Runs one review of the root and resolves when it has ended; `force` reads every file. Never rejects. */
-  review(rootId: string, force: boolean): Promise<void>;
+  /** Runs one review of the root and resolves when it has ended (how, when the host knows); `force` reads every file. Never rejects. */
+  review(rootId: string, force: boolean): Promise<ScheduledReviewEnd | void>;
   /** A caught error: reported, never swallowed. */
   report(error: unknown, operation: string): void;
   now?: () => number;
@@ -95,7 +97,12 @@ export interface ReviewScheduleDeps {
   debounceMs?: number;
 }
 
-interface Armed { keep: KnowledgeKeep; stop(): void }
+interface Armed {
+  keep: KnowledgeKeep;
+  stop(): void;
+  /** Settles (never rejects) once the arm knows whether the root is in a repository; absent when it has nothing to find out. */
+  found?: Promise<void>;
+}
 
 export class ReviewSchedule {
   private readonly armed = new Map<string, Armed>();
@@ -119,14 +126,30 @@ export class ReviewSchedule {
     return isKeep(stored) ? stored : this.kept.get(rootId) ?? DEFAULT_KEEP;
   }
 
-  /** What the card shows: the choice, and whether "after a commit" cannot work because the root is in no repository. */
+  /**
+   * What the card shows: the choice, what is armed, and — when the choice is not armed — why not (an untrusted workspace, a folder
+   * not open here, no repository), when the next nightly review is due, and the last automatic review's decision and end.
+   */
   status(rootId: string): ScheduleStatus {
-    const keep = this.get(rootId);
-    return keep === "commit" && this.noRepo.has(rootId) ? { keep, noRepository: true } : { keep };
+    const armed = this.armed.get(rootId)?.keep;
+    const last = this.recorder.lastAutomatic(rootId);
+    return scheduleStatus({
+      keep: this.get(rootId),
+      trusted: this.deps.trusted?.() !== false,
+      rootOpen: !!this.deps.resolveRoot(rootId),
+      noRepository: this.noRepo.has(rootId),
+      armed: armed === "commit" || armed === "night" ? armed : undefined,
+      nextNightAt: armed === "night" ? this.now() + msUntilNextNight(this.now()) : undefined,
+      last,
+    });
   }
 
-  /** Saves the choice and arms (or disarms) the root at once. Rejects when the choice could not be saved. */
-  async set(rootId: string, keep: KnowledgeKeep): Promise<void> {
+  /**
+   * Saves the choice and arms (or disarms) the root at once, and answers the root's status AFTER arming — so a choice that cannot
+   * run says why in the same answer. For "after a commit" it waits (at most {@link REPOSITORY_WAIT_MS}) for the watch to find out
+   * whether the root is in a repository. Rejects when the choice could not be saved.
+   */
+  async set(rootId: string, keep: KnowledgeKeep): Promise<ScheduleStatus> {
     this.kept.set(rootId, keep);
     try {
       await this.deps.memento()?.update(keepKey(rootId), keep);
@@ -137,6 +160,18 @@ export class ReviewSchedule {
     }
     this.recorder.set(rootId, keep);
     this.arm(rootId);
+    await this.repositoryKnown(rootId);
+    return this.status(rootId);
+  }
+
+  /** Resolves when the root's arm knows whether it is in a repository, or after {@link REPOSITORY_WAIT_MS}, whichever is first. */
+  private async repositoryKnown(rootId: string): Promise<void> {
+    const found = this.armed.get(rootId)?.found;
+    if (!found) return;
+    let timer: unknown;
+    const waited = new Promise<void>((resolve) => { timer = this.setTimer(resolve, REPOSITORY_WAIT_MS); });
+    await Promise.race([found, waited]);
+    this.clearTimer(timer);
   }
 
   /** What Copy diagnostics prints about a root's schedule: the choice, what is stored, what is armed, and the last save and trigger. */
@@ -183,7 +218,7 @@ export class ReviewSchedule {
     if (this.armed.get(rootId)?.keep === keep) return;
     this.disarm(rootId);
     if (keep === "ask") return;
-    this.armed.set(rootId, { keep, stop: keep === "commit" ? this.watchCommits(root) : this.nightly(root) });
+    this.armed.set(rootId, keep === "commit" ? { keep, ...this.watchCommits(root) } : { keep, stop: this.nightly(root) });
   }
 
   /** Starts a review unless one of the root is already running; the HEAD it ran at is remembered once it ends. */
@@ -194,12 +229,20 @@ export class ReviewSchedule {
     this.recorder.trigger(rootId, kind, "started");
     this.inFlight.add(rootId);
     void this.deps.review(rootId, force)
+      .then((end) => this.recordEnd(rootId, kind, end))
       .catch((error: unknown) => {
         this.recorder.trigger(rootId, kind, "started", messageOf(error));
+        this.recorder.runEnded(rootId, kind, "failed");
         this.deps.report(error, "scheduled review");
       })
       .then(() => this.recordHead(rootId))
       .finally(() => this.inFlight.delete(rootId));
+  }
+
+  /** How the review the trigger started ended: a plan with no file to read is a skip the person can be told about; any other end is the run's. */
+  private recordEnd(rootId: string, kind: TriggerKind, end: ScheduledReviewEnd | void): void {
+    if (end === "skipped-no-files") this.recorder.trigger(rootId, kind, "skipped-no-files");
+    else if (end) this.recorder.runEnded(rootId, kind, end);
   }
 
   private async recordHead(rootId: string): Promise<void> {
@@ -219,7 +262,7 @@ export class ReviewSchedule {
     return (await this.deps.hasPending?.(rootPath)) ?? true;
   }
 
-  private watchCommits({ rootId, rootPath }: ScheduleRoot): () => void {
+  private watchCommits({ rootId, rootPath }: ScheduleRoot): Pick<Armed, "stop" | "found"> {
     let seen: string | undefined;
     let timer: unknown;
     let stopped = false;
@@ -239,11 +282,14 @@ export class ReviewSchedule {
       timer = this.setTimer(look, this.deps.debounceMs ?? COMMIT_DEBOUNCE_MS);
     });
     // A root in no repository has nothing to watch: the card says so rather than promising a review that never comes.
-    void Promise.resolve(watcher.repository ?? true).then((found) => { if (!found && !stopped) this.noRepo.add(rootId); }, (error: unknown) => this.deps.report(error, "review schedule: find repository"));
-    return () => {
-      stopped = true;
-      if (timer !== undefined) this.clearTimer(timer);
-      watcher.dispose();
+    const found = Promise.resolve(watcher.repository ?? true).then((inRepository) => { if (!inRepository && !stopped) this.noRepo.add(rootId); }, (error: unknown) => this.deps.report(error, "review schedule: find repository"));
+    return {
+      found,
+      stop: () => {
+        stopped = true;
+        if (timer !== undefined) this.clearTimer(timer);
+        watcher.dispose();
+      },
     };
   }
 

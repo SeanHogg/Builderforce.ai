@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 import { computeBuildId } from "./buildId.mjs";
 import { manifestEditorSchema } from "./scripts/manifest-editor-schema.mjs";
 import { pinnedInstallResolve, sourcePackageAliasMap, sourcePackageRoots } from "../../scripts/sourcePackages.mjs";
-import { addonTagOf, assertAddonFile } from "../../scripts/lib/nativeAddonFormat.mjs";
+import { copyBfiAddons } from "../../scripts/lib/copyBfiAddons.mjs";
 
 const watch = process.argv.includes("--watch");
 const production = process.argv.includes("--production");
@@ -437,7 +437,7 @@ async function treeSitterManifest(codePackage) {
 /**
  * Every native engine addon `@seanhogg/bfi-node` vendors, under its tagged name
  * (`out/bfi_node.<platform>-<arch>.node`). The universal .vsix carries all of them; the
- * host worker picks its own at runtime (`hostBfi/nativeEngine.ts`), and a platform with
+ * host worker picks its own at runtime (`@builderforce/agent-tools/node-bfi-host`), and a platform with
  * none runs the wasm. Each is format-checked against its tag first, so a mislabelled
  * binary fails the build instead of reaching Windows' loader (a modal "Bad Image" dialog
  * no try/catch can intercept).
@@ -448,21 +448,7 @@ async function treeSitterManifest(codePackage) {
  */
 function copyBfiNative() {
   const dir = path.dirname(createRequire(import.meta.url).resolve("@seanhogg/bfi-node/package.json"));
-  const tagOf = (name) => {
-    const tag = addonTagOf(name);
-    return tag && `${tag.platform}-${tag.arch}`;
-  };
-  const target = process.env.BFI_NATIVE_TARGET;
-  const addons = fs.readdirSync(dir).filter((name) => tagOf(name) && (!target || tagOf(name) === target));
-  const keep = new Set(addons);
-  // Matters for harness/integration builds, which don't empty out/: a no-longer-shipped addon would linger.
-  for (const stale of fs.readdirSync("out")) {
-    if (stale === "bfi_node.node" || (tagOf(stale) && !keep.has(stale))) fs.rmSync(path.join("out", stale), { force: true });
-  }
-  for (const name of addons) {
-    assertAddonFile(path.join(dir, name));
-    fs.copyFileSync(path.join(dir, name), path.join("out", name));
-  }
+  const addons = copyBfiAddons({ from: dir, to: "out", target: process.env.BFI_NATIVE_TARGET });
   if (!addons.length) console.warn("[esbuild] no bfi-node addon vendored: the host bfi worker will run the wasm.");
 }
 

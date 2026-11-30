@@ -93,7 +93,7 @@ describe('resolveEmbeddingCandidates', () => {
 });
 
 // ===========================================================================
-// Declared dimensions — the memory store's vector(1536) column is bound to ONE model
+// Declared dimensions — the memory columns are bound to the embedder chain's ONE cloud link
 // ===========================================================================
 
 describe('embedding catalog dimensions', () => {

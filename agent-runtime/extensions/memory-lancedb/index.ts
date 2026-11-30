@@ -23,8 +23,14 @@ import {
   MEMORY_CATEGORIES,
   type MemoryCategory,
   memoryConfigSchema,
-  vectorDimsForModel,
 } from "./config.js";
+import {
+  lancedbFingerprint,
+  readStoredFingerprint,
+  reembedRows,
+  storeIsStale,
+  writeStoredFingerprint,
+} from "./fingerprint.js";
 
 // ============================================================================
 // Types
@@ -70,7 +76,8 @@ class MemoryDB {
 
   constructor(
     private readonly dbPath: string,
-    private readonly vectorDim: number,
+    private readonly model: string,
+    private readonly embed: (text: string) => Promise<number[]>,
   ) {}
 
   private async ensureInitialized(): Promise<void> {
@@ -89,22 +96,52 @@ class MemoryDB {
     const lancedb = await loadLanceDB();
     this.db = await lancedb.connect(this.dbPath);
     const tables = await this.db.tableNames();
+    // The width is the API's answer, never a table of model ids kept here.
+    const dims = (await this.embed("dimensions")).length;
+    const fingerprint = lancedbFingerprint(this.model, dims);
 
-    if (tables.includes(TABLE_NAME)) {
-      this.table = await this.db.openTable(TABLE_NAME);
-    } else {
-      this.table = await this.db.createTable(TABLE_NAME, [
-        {
-          id: "__schema__",
-          text: "",
-          vector: Array.from({ length: this.vectorDim }).fill(0),
-          importance: 0,
-          category: "other",
-          createdAt: 0,
-        },
-      ]);
-      await this.table.delete('id = "__schema__"');
+    if (!tables.includes(TABLE_NAME)) {
+      this.table = await this.createTable(dims);
+      await writeStoredFingerprint(this.dbPath, fingerprint);
+      return;
     }
+    this.table = await this.db.openTable(TABLE_NAME);
+    if (!storeIsStale(await readStoredFingerprint(this.dbPath), fingerprint)) {
+      return;
+    }
+    // Another model or width, or a store written before fingerprints were recorded: its
+    // vectors are not comparable with the query's. Re-embed from the stored text. Every
+    // vector is computed BEFORE the old table is dropped, so a failing API loses nothing.
+    const rows = (await this.table.query().toArray()).map((row) => ({
+      id: row.id as string,
+      text: row.text as string,
+      vector: row.vector as number[],
+      importance: row.importance as number,
+      category: row.category as MemoryEntry["category"],
+      createdAt: row.createdAt as number,
+    }));
+    const next = await reembedRows(rows, this.embed);
+    await this.db.dropTable(TABLE_NAME);
+    this.table = await this.createTable(dims);
+    if (next.length > 0) {
+      await this.table.add(next);
+    }
+    await writeStoredFingerprint(this.dbPath, fingerprint);
+  }
+
+  private async createTable(dims: number): Promise<LanceDB.Table> {
+    const table = await this.db!.createTable(TABLE_NAME, [
+      {
+        id: "__schema__",
+        text: "",
+        vector: Array.from({ length: dims }).fill(0),
+        importance: 0,
+        category: "other",
+        createdAt: 0,
+      },
+    ]);
+    await table.delete('id = "__schema__"');
+    return table;
   }
 
   async store(entry: Omit<MemoryEntry, "id" | "createdAt">): Promise<MemoryEntry> {
@@ -358,9 +395,8 @@ const memoryPlugin = {
   register(api: BuilderForceAgentsPluginApi) {
     const cfg = memoryConfigSchema.parse(api.pluginConfig);
     const resolvedDbPath = api.resolvePath(cfg.dbPath!);
-    const vectorDim = vectorDimsForModel(cfg.embedding.model ?? "text-embedding-3-small");
-    const db = new MemoryDB(resolvedDbPath, vectorDim);
     const embeddings = new Embeddings(cfg.embedding.apiKey, cfg.embedding.model!);
+    const db = new MemoryDB(resolvedDbPath, cfg.embedding.model!, (t) => embeddings.embed(t));
 
     api.logger.info(`memory-lancedb: plugin registered (db: ${resolvedDbPath}, lazy init)`);
 

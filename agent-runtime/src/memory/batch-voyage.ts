@@ -7,7 +7,7 @@ import { applyEmbeddingBatchOutputLine } from "./batch-output.js";
 import { runEmbeddingBatchGroups } from "./batch-runner.js";
 import { uploadBatchJsonlFile } from "./batch-upload.js";
 import { buildBatchHeaders, normalizeBatchBaseUrl } from "./batch-utils.js";
-import type { VoyageEmbeddingClient } from "./embeddings-voyage.js";
+import type { BearerEmbeddingClient } from "./embeddings-hosted.js";
 
 /**
  * Voyage Batch API Input Line format.
@@ -44,7 +44,7 @@ const VOYAGE_BATCH_COMPLETION_WINDOW = "12h";
 const VOYAGE_BATCH_MAX_REQUESTS = 50000;
 
 async function submitVoyageBatch(params: {
-  client: VoyageEmbeddingClient;
+  client: BearerEmbeddingClient;
   requests: VoyageBatchRequest[];
   agentId: string;
 }): Promise<VoyageBatchStatus> {
@@ -77,7 +77,7 @@ async function submitVoyageBatch(params: {
 }
 
 async function readVoyageBatchError(params: {
-  client: VoyageEmbeddingClient;
+  client: BearerEmbeddingClient;
   errorFileId: string;
 }): Promise<string | undefined> {
   try {
@@ -105,7 +105,7 @@ async function readVoyageBatchError(params: {
 }
 
 export async function runVoyageEmbeddingBatches(params: {
-  client: VoyageEmbeddingClient;
+  client: BearerEmbeddingClient;
   agentId: string;
   requests: VoyageBatchRequest[];
   wait: boolean;

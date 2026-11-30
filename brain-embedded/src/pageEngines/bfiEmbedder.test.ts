@@ -120,6 +120,24 @@ describe('createBfiEmbedder', () => {
     expect(instance.dispose).toHaveBeenCalledTimes(1);
   });
 
+  it('regression: a dispose that throws while dropping the engine is reported, not swallowed', async () => {
+    const { module, instance } = fakeBfi(async () => {
+      throw new Error('webgpu_unavailable: the GPU device was lost');
+    });
+    instance.dispose.mockImplementation(() => {
+      throw new Error('dispose blew up');
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const embedder = createBfiEmbedder({ loadBfi: async () => module, store: fakeStore([REF]), model: MODEL });
+      await expect(embedder.embed(['a'])).rejects.toThrow(/webgpu_unavailable/);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('bfi unload failed'));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('runs one call at a time', async () => {
     let running = 0;
     let peak = 0;

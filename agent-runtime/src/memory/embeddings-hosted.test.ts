@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as authModule from "../agents/model-auth.js";
 import { type FetchMock, withFetchPreconnect } from "../test-utils/fetch-mock.js";
-import { createVoyageEmbeddingProvider, normalizeVoyageModel } from "./embeddings-voyage.js";
+import { hostedEmbedderModel } from "@seanhogg/builderforce-memory/knowledge";
+import { createVoyageEmbeddingProvider } from "./embeddings-hosted.js";
 
 vi.mock("../agents/model-auth.js", async () => {
   const { createModelAuthMockModule } = await import("../test-utils/model-auth-mock.js");
@@ -134,9 +135,9 @@ describe("voyage embedding provider", () => {
   });
 
   it("normalizes model names", async () => {
-    expect(normalizeVoyageModel("voyage/voyage-large-2")).toBe("voyage-large-2");
-    expect(normalizeVoyageModel("voyage-4-large")).toBe("voyage-4-large");
-    expect(normalizeVoyageModel("  voyage-lite  ")).toBe("voyage-lite");
-    expect(normalizeVoyageModel("")).toBe("voyage-4-large"); // Default
+    expect(hostedEmbedderModel("voyage", "voyage/voyage-large-2")).toBe("voyage-large-2");
+    expect(hostedEmbedderModel("voyage", "voyage-4-large")).toBe("voyage-4-large");
+    expect(hostedEmbedderModel("voyage", "  voyage-lite  ")).toBe("voyage-lite");
+    expect(hostedEmbedderModel("voyage", "")).toBe("voyage-4-large"); // Default
   });
 });

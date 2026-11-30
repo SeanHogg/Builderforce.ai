@@ -10,8 +10,7 @@ import {
   type EmbeddingProvider,
   type EmbeddingProviderResult,
   type GeminiEmbeddingClient,
-  type OpenAiEmbeddingClient,
-  type VoyageEmbeddingClient,
+  type BearerEmbeddingClient,
 } from "./embeddings.js";
 import { bm25RankToScore, buildFtsQuery, mergeHybridResults } from "./hybrid.js";
 import { readWorkspaceMemoryFile } from "./internal.js";
@@ -47,9 +46,9 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
   protected fallbackFrom?: "openai" | "local" | "gemini" | "voyage";
   protected fallbackReason?: string;
   private readonly providerUnavailableReason?: string;
-  protected openAi?: OpenAiEmbeddingClient;
+  protected openAi?: BearerEmbeddingClient;
   protected gemini?: GeminiEmbeddingClient;
-  protected voyage?: VoyageEmbeddingClient;
+  protected voyage?: BearerEmbeddingClient;
   protected batch: {
     enabled: boolean;
     wait: boolean;

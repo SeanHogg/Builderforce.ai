@@ -20,7 +20,7 @@ import {
   type ModelFileResults,
 } from "../panels/pageEngineBridgeProtocol";
 import type { LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
-import type { FileModelStore } from "./modelFiles";
+import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 import { messageOf } from "../shared/messageOf";
 
 export interface ModelFileIo {

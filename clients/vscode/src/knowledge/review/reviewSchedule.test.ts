@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  COMMIT_DEBOUNCE_MS, DEFAULT_KEEP, keepKey, lastHeadKey, NIGHT_LATE_MS, msUntilNextNight, ReviewSchedule, type KnowledgeKeep, type ReviewScheduleDeps, type ScheduleMemento,
+  COMMIT_DEBOUNCE_MS, DEFAULT_KEEP, keepKey, lastHeadKey, NIGHT_LATE_MS, msUntilNextNight, REPOSITORY_WAIT_MS, ReviewSchedule, type KnowledgeKeep, type ReviewScheduleDeps, type ScheduleMemento,
 } from "./reviewSchedule";
 
 const ROOT = { rootId: "root-a", rootPath: "/work/a" };
@@ -218,13 +218,15 @@ describe("no repository", () => {
   it("is reported on the status of a commit choice when the watch found no repository", async () => {
     const { schedule } = rig({ watchCommits: () => ({ dispose: () => undefined, repository: Promise.resolve(false) }) });
     await schedule.set("root-a", "commit");
-    await vi.waitFor(() => expect(schedule.status("root-a")).toEqual({ keep: "commit", noRepository: true }));
+    // (the status also says what is armed and why not, AE-G075: `toMatchObject` keeps the original assertion on the fields it had)
+    await vi.waitFor(() => expect(schedule.status("root-a")).toMatchObject({ keep: "commit", noRepository: true }));
   });
   it("is not reported when a repository was found", async () => {
     const { schedule } = rig({ watchCommits: () => ({ dispose: () => undefined, repository: Promise.resolve(true) }) });
     await schedule.set("root-a", "commit");
     await Promise.resolve();
-    expect(schedule.status("root-a")).toEqual({ keep: "commit" });
+    expect(schedule.status("root-a")).toMatchObject({ keep: "commit" });
+    expect(schedule.status("root-a").noRepository).toBeUndefined();
   });
 });
 
@@ -335,5 +337,87 @@ describe("diagnostics (Copy diagnostics' schedule line)", () => {
     r.live()[0]!.run();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(r.schedule.diagnostics("root-a").lastTrigger).toMatchObject({ kind: "night", outcome: "skipped-late" });
+  });
+});
+
+describe("status: a choice either works or says why not (AE-G075)", () => {
+  it("regression: a save in an untrusted workspace answers blocked untrusted", async () => {
+    const r = rig({ trusted: () => false });
+    const answer = await r.schedule.set("root-a", "night");
+    expect(answer).toMatchObject({ keep: "night", armed: "none", blocked: "untrusted" });
+    expect(answer.nextAt).toBeUndefined();
+  });
+
+  it("a root that is not open here is blocked root-not-open, whatever was chosen", async () => {
+    const r = rig();
+    expect(await r.schedule.set("ghost", "commit")).toMatchObject({ keep: "commit", armed: "none", blocked: "root-not-open" });
+  });
+
+  it("regression: after every commit in no repository is blocked on the save's answer", async () => {
+    // The watch learns it a tick later: the save's answer waits for it rather than reporting an armed choice.
+    const repository = new Promise<boolean>((resolve) => { setTimeout(() => resolve(false), 0); });
+    const r = rig({ watchCommits: () => ({ dispose: () => undefined, repository }) });
+    const answer = await r.schedule.set("root-a", "commit");
+    expect(answer).toMatchObject({ keep: "commit", noRepository: true, armed: "none", blocked: "no-repository" });
+  });
+
+  it("the wait for the repository is bounded: a watch that never answers does not hang the save", async () => {
+    const r = rig({ watchCommits: () => ({ dispose: () => undefined, repository: new Promise<boolean>(() => undefined) }) });
+    const saved = r.schedule.set("root-a", "commit");
+    await vi.waitFor(() => expect(r.timers.some((t) => t.ms === REPOSITORY_WAIT_MS)).toBe(true));
+    r.timers.find((t) => t.ms === REPOSITORY_WAIT_MS)!.run();
+    expect(await saved).toMatchObject({ keep: "commit", armed: "commit" });
+  });
+
+  it("regression: the keep card learns the next nightly time from an armed night choice", async () => {
+    const r = rig();
+    const answer = await r.schedule.set("root-a", "night");
+    expect(answer).toMatchObject({ armed: "night", nextAt: new Date(2026, 0, 11, 2, 0, 0).getTime() });
+    expect(answer.blocked).toBeUndefined();
+  });
+
+  it("an armed commit choice has no next time, and ask arms nothing", async () => {
+    const r = rig();
+    const commit = await r.schedule.set("root-a", "commit");
+    expect(commit).toMatchObject({ armed: "commit" });
+    expect(commit.nextAt).toBeUndefined();
+    const ask = await r.schedule.set("root-a", "ask");
+    expect(ask).toMatchObject({ keep: "ask", armed: "none" });
+    expect(ask.blocked).toBeUndefined();
+  });
+
+  it("regression: a commit that changed no reviewable file is shown as skipped-no-files", async () => {
+    const r = rig({ review: async () => "skipped-no-files" as const });
+    await r.schedule.set("root-a", "commit");
+    await Promise.resolve();
+    await r.commit("sha-2");
+    await vi.waitFor(() => expect(r.schedule.status("root-a").last).toMatchObject({ kind: "commit", outcome: "skipped-no-files" }));
+  });
+
+  it("records how the review it started ended, on the last automatic review", async () => {
+    const r = rig({ review: async () => "done" as const });
+    await r.schedule.set("root-a", "commit");
+    await Promise.resolve();
+    await r.commit("sha-2");
+    await vi.waitFor(() => expect(r.schedule.status("root-a").last).toMatchObject({ outcome: "started", runOutcome: "done" }));
+  });
+
+  it("a review that rejects ends as failed", async () => {
+    const r = rig({ review: () => Promise.reject(new Error("boom")) });
+    await r.schedule.set("root-a", "commit");
+    await Promise.resolve();
+    await r.commit("sha-2");
+    await vi.waitFor(() => expect(r.schedule.status("root-a").last).toMatchObject({ outcome: "started", runOutcome: "failed" }));
+  });
+
+  it("a watcher event that moved nothing does not replace the last automatic review", async () => {
+    const r = rig({ review: async () => "done" as const });
+    await r.schedule.set("root-a", "commit");
+    await Promise.resolve();
+    await r.commit("sha-2");
+    await vi.waitFor(() => expect(r.schedule.status("root-a").last).toMatchObject({ runOutcome: "done" }));
+    await r.commit("sha-2");
+    expect(r.schedule.status("root-a").last).toMatchObject({ outcome: "started", runOutcome: "done" });
+    expect(r.schedule.diagnostics("root-a").lastTrigger).toMatchObject({ outcome: "skipped-no-change" });
   });
 });

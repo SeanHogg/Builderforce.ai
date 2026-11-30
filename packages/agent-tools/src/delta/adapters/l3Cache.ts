@@ -43,6 +43,19 @@ export interface L3CacheEntry {
 export interface L3ResultCache {
   get(key: string, tool: string): Promise<L3CacheEntry | undefined>;
   put(key: string, entry: L3CacheEntry): Promise<void>;
+  /** Optional: the tree's own failures, remembered by cache key so a tool that fails the same way is not run again (see `analysisRetention`). */
+  verdicts?: L3VerdictStore;
+}
+
+/** A tool's failure that is the tree's own, kept with the tree. */
+export interface L3Verdict {
+  status: 'failed';
+  error: string;
+}
+
+export interface L3VerdictStore {
+  get(key: string): Promise<L3Verdict | undefined>;
+  put(key: string, verdict: L3Verdict): Promise<void>;
 }
 
 /** What an analysis run is handed to read and write the shared cache: the store, the key of each tool on THIS tree, and the run's file universe. */

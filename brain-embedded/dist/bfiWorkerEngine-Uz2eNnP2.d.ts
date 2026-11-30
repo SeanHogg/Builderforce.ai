@@ -1,4 +1,4 @@
-import { L as LocalRuntimeId, a as LocalRuntimeProbe } from './probe-qyswQE8J.cjs';
+import { L as LocalRuntimeId, a as LocalRuntimeProbe } from './probe-qyswQE8J.js';
 
 /**
  * The vocabulary a catalog row is described in — what a model is FOR, and the shape of
@@ -626,6 +626,55 @@ interface BfiEngineOptions {
 declare function createBfiEngine(options: BfiEngineOptions): BfiPageEngine;
 
 /**
+ * The ONE host adapter for `bfi`'s embedding call: the model's own hidden states, by the
+ * recipe in the engine (`bfi_models::embed`: the tokens + the end token, the LAST token's
+ * state after the output norm, L2-normalised), served from the same file store the chat
+ * engine reads.
+ *
+ * It is the embedding twin of `bfiEngine.ts` and takes the same injected `loadBfi` — the
+ * native addon (`@seanhogg/bfi-node`) in the editor and the agent runtime, the wasm
+ * (`@seanhogg/bfi-web`) in a page — so every host embeds through the same engine call and
+ * reads the recipe and the width back from the engine, never from a constant of its own.
+ *
+ * The model is named by the caller: memory's declared embedder chain
+ * (`EMBEDDER_CHAIN`) says which one, and the local-inference catalog's row for that id
+ * says where its weights are and what its attention shape is. Nothing here spells a model.
+ *
+ * It needs the CPU backend: the GPU-resident engine reads back logits only. So it owns an
+ * engine of its own (`create({ backend: 'cpu' })`) and never evicts a chat model from the
+ * chat engine's GPU. Calls are serialized (an engine runs one command at a time), and a
+ * wasm trap or a lost device drops the engine so the next call starts a fresh one.
+ */
+
+/** What the engine's `embed` answers (`BfiEmbeddingsResult`), as this adapter returns it. */
+interface BfiEmbedding {
+    vectors: Float32Array[];
+    /** The model's width, read from its weights by the engine. */
+    dimensions: number;
+    /** The recipe the engine reports: `last-token` pooling, `revision` `r1`. */
+    pooling: string;
+    normalised: boolean;
+    revision: string;
+}
+interface BfiEmbedderOptions {
+    /** Loads the host's `bfi` module (the same function `createBfiEngine` takes). */
+    loadBfi: () => Promise<BfiModule>;
+    store: Pick<HfModelStore, 'status' | 'open'>;
+    /** The model's id in the local-inference catalog (`bonsai-4b-q1_0`), from the declared chain. */
+    model: string;
+    batch?: number;
+}
+interface BfiEmbedder {
+    /** Whether the model's file is in the store. Never loads anything. */
+    downloaded(): Promise<boolean>;
+    /** Embed `texts`, loading the model on first use. Rejects `aborted` on `signal`. */
+    embed(texts: readonly string[], signal?: AbortSignal): Promise<BfiEmbedding>;
+    /** Free the engine. The next `embed` loads again. */
+    dispose(): void;
+}
+declare function createBfiEmbedder(options: BfiEmbedderOptions): BfiEmbedder;
+
+/**
  * `bfi`'s support record WITHOUT the wasm — for the picker on a device with no Bonsai
  * downloaded yet. Listing the catalog must not start a worker or compile 3.7 MB of wasm
  * just to say "Download (250 MB)", so until a model is in the store the record is built
@@ -849,4 +898,4 @@ interface BfiWorkerEngine extends BfiPageEngine {
 /** The PAGE half: a `bfi` page engine whose engine runs in the worker. */
 declare function createBfiWorkerEngine(options: BfiWorkerEngineOptions): BfiWorkerEngine;
 
-export { isBfiThreadsError as $, createPageEngineClient as A, type BfiWorkerEngineOptions as B, type ChatCompletionChunk as C, isPageEngineReply as D, ENGINE_WORKER_FATAL as E, isPageEngineRequest as F, isWasmTrap as G, type HfModelStore as H, serveEngineWorker as I, servePageEngines as J, BFI_THREADS_START_TIMEOUT_MS as K, type LocalCatalogModel as L, type BfiEngineOptions as M, type BfiLoadOptions as N, type BfiPageEngine as O, type PageEngine as P, BfiThreadsError as Q, type BfiThreadsSource as R, type BfiWasmSource as S, type BfiWebImporter as T, type BfiWebModule as U, type RunBfiWorkerOptions as V, type WorkerLike as W, bfiSupportWithoutWasm as X, createBfiEngine as Y, forgetBfiWeb as Z, hfResolveUrl as _, type LocalBackend as a, loadBfiWeb as a0, runBfiWorker as a1, type LocalModelUnfit as b, type BfiEngineInstance as c, type BfiEngineStatic as d, type BfiModelInfo as e, type BfiModule as f, type BfiWorkerEngine as g, type ChatCompletionsRequest as h, ENGINE_WORKER_IDLE_MS as i, ENGINE_WORKER_INVALIDATE as j, type EngineWorker as k, type EngineWorkerEndpoint as l, type EngineWorkerEvents as m, type EngineWorkerHandle as n, type EngineWorkerOptions as o, PAGE_ENGINE_REPLY_TYPES as p, PAGE_ENGINE_REQUEST_TYPES as q, type PageEngineClient as r, type PageEngineClientOptions as s, PageEngineError as t, type PageEnginePort as u, type PageEngineReply as v, type PageEngineRequest as w, type PageEngineServerIo as x, createBfiWorkerEngine as y, createEngineWorker as z };
+export { createBfiEmbedder as $, createPageEngineClient as A, type BfiWorkerEngineOptions as B, type ChatCompletionChunk as C, isPageEngineReply as D, ENGINE_WORKER_FATAL as E, isPageEngineRequest as F, isWasmTrap as G, type HfModelStore as H, serveEngineWorker as I, servePageEngines as J, BFI_THREADS_START_TIMEOUT_MS as K, type LocalCatalogModel as L, type BfiEmbedder as M, type BfiEmbedderOptions as N, type BfiEmbedding as O, type PageEngine as P, type BfiEngineOptions as Q, type BfiLoadOptions as R, type BfiPageEngine as S, BfiThreadsError as T, type BfiThreadsSource as U, type BfiWasmSource as V, type WorkerLike as W, type BfiWebImporter as X, type BfiWebModule as Y, type RunBfiWorkerOptions as Z, bfiSupportWithoutWasm as _, type LocalBackend as a, createBfiEngine as a0, forgetBfiWeb as a1, hfResolveUrl as a2, isBfiThreadsError as a3, loadBfiWeb as a4, runBfiWorker as a5, type LocalModelUnfit as b, type BfiEngineInstance as c, type BfiEngineStatic as d, type BfiModelInfo as e, type BfiModule as f, type BfiWorkerEngine as g, type ChatCompletionsRequest as h, ENGINE_WORKER_IDLE_MS as i, ENGINE_WORKER_INVALIDATE as j, type EngineWorker as k, type EngineWorkerEndpoint as l, type EngineWorkerEvents as m, type EngineWorkerHandle as n, type EngineWorkerOptions as o, PAGE_ENGINE_REPLY_TYPES as p, PAGE_ENGINE_REQUEST_TYPES as q, type PageEngineClient as r, type PageEngineClientOptions as s, PageEngineError as t, type PageEnginePort as u, type PageEngineReply as v, type PageEngineRequest as w, type PageEngineServerIo as x, createBfiWorkerEngine as y, createEngineWorker as z };

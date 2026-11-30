@@ -1,12 +1,16 @@
 import fsSync from "node:fs";
-import type { Llama, LlamaEmbeddingContext, LlamaModel } from "node-llama-cpp";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { defaultEmbedderLink } from "@builderforce/agent-tools/knowledge-index.js";
+import { onPremEmbedder } from "../agents/knowledge/index/onPremEmbedder.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { resolveUserPath } from "../utils.js";
-import { createGeminiEmbeddingProvider, type GeminiEmbeddingClient } from "./embeddings-gemini.js";
-import { createOpenAiEmbeddingProvider, type OpenAiEmbeddingClient } from "./embeddings-openai.js";
-import { createVoyageEmbeddingProvider, type VoyageEmbeddingClient } from "./embeddings-voyage.js";
-import { importNodeLlamaCpp } from "./node-llama.js";
+import {
+  createGeminiEmbeddingProvider,
+  createOpenAiEmbeddingProvider,
+  createVoyageEmbeddingProvider,
+  type BearerEmbeddingClient,
+  type GeminiEmbeddingClient,
+} from "./embeddings-hosted.js";
 
 function sanitizeAndNormalizeEmbedding(vec: number[]): number[] {
   const sanitized = vec.map((value) => (Number.isFinite(value) ? value : 0));
@@ -17,9 +21,7 @@ function sanitizeAndNormalizeEmbedding(vec: number[]): number[] {
   return sanitized.map((value) => value / magnitude);
 }
 
-export type { GeminiEmbeddingClient } from "./embeddings-gemini.js";
-export type { OpenAiEmbeddingClient } from "./embeddings-openai.js";
-export type { VoyageEmbeddingClient } from "./embeddings-voyage.js";
+export type { BearerEmbeddingClient, GeminiEmbeddingClient } from "./embeddings-hosted.js";
 
 export type EmbeddingProvider = {
   id: string;
@@ -41,9 +43,9 @@ export type EmbeddingProviderResult = {
   fallbackFrom?: EmbeddingProviderId;
   fallbackReason?: string;
   providerUnavailableReason?: string;
-  openAi?: OpenAiEmbeddingClient;
+  openAi?: BearerEmbeddingClient;
   gemini?: GeminiEmbeddingClient;
-  voyage?: VoyageEmbeddingClient;
+  voyage?: BearerEmbeddingClient;
 };
 
 export type EmbeddingProviderOptions = {
@@ -62,9 +64,6 @@ export type EmbeddingProviderOptions = {
     modelCacheDir?: string;
   };
 };
-
-export const DEFAULT_LOCAL_MODEL =
-  "hf:ggml-org/embeddinggemma-300m-qat-q8_0-GGUF/embeddinggemma-300m-qat-Q8_0.gguf";
 
 function canAutoSelectLocal(options: EmbeddingProviderOptions): boolean {
   const modelPath = options.local?.modelPath?.trim();
@@ -87,51 +86,38 @@ function isMissingApiKeyError(err: unknown): boolean {
   return message.includes("No API key found for provider");
 }
 
-async function createLocalEmbeddingProvider(
-  options: EmbeddingProviderOptions,
-): Promise<EmbeddingProvider> {
-  const modelPath = options.local?.modelPath?.trim() || DEFAULT_LOCAL_MODEL;
-  const modelCacheDir = options.local?.modelCacheDir?.trim();
+/** The user-supplied GGUF `local.modelPath` names, or undefined for the chain's own model (Bonsai). */
+function userModelFile(options: EmbeddingProviderOptions): string | undefined {
+  const modelPath = options.local?.modelPath?.trim();
+  if (!modelPath || /^(hf:|https?:)/i.test(modelPath)) {
+    return undefined;
+  }
+  return resolveUserPath(modelPath);
+}
 
-  // Lazy-load node-llama-cpp to keep startup light unless local is enabled.
-  const { getLlama, resolveModelFile, LlamaLogLevel } = await importNodeLlamaCpp();
-
-  let llama: Llama | null = null;
-  let embeddingModel: LlamaModel | null = null;
-  let embeddingContext: LlamaEmbeddingContext | null = null;
-
-  const ensureContext = async () => {
-    if (!llama) {
-      llama = await getLlama({ logLevel: LlamaLogLevel.error });
+/**
+ * `provider: "local"` is the ONE on-prem chain: Bonsai on `bfi`, through the shared host
+ * (`onPremEmbedder`). A user-supplied GGUF is the model file that host loads. The model is warm
+ * only after the host's idle pass has loaded it, so a request before then fails with the reason
+ * (the caller falls back or serves FTS-only) instead of loading a model on its path.
+ */
+function createLocalEmbeddingProvider(options: EmbeddingProviderOptions): EmbeddingProvider {
+  const modelFile = userModelFile(options);
+  const embed = async (texts: string[]): Promise<number[][]> => {
+    const port = await onPremEmbedder(modelFile);
+    if (!port) {
+      throw new Error(
+        "the local embedding model is not loaded yet (no native bfi engine on this machine, or the model file is still downloading)",
+      );
     }
-    if (!embeddingModel) {
-      const resolved = await resolveModelFile(modelPath, modelCacheDir || undefined);
-      embeddingModel = await llama.loadModel({ modelPath: resolved });
-    }
-    if (!embeddingContext) {
-      embeddingContext = await embeddingModel.createEmbeddingContext();
-    }
-    return embeddingContext;
+    const vectors = await port.embed(texts);
+    return vectors.map((vector) => sanitizeAndNormalizeEmbedding(Array.from(vector)));
   };
-
   return {
     id: "local",
-    model: modelPath,
-    embedQuery: async (text) => {
-      const ctx = await ensureContext();
-      const embedding = await ctx.getEmbeddingFor(text);
-      return sanitizeAndNormalizeEmbedding(Array.from(embedding.vector));
-    },
-    embedBatch: async (texts) => {
-      const ctx = await ensureContext();
-      const embeddings = await Promise.all(
-        texts.map(async (text) => {
-          const embedding = await ctx.getEmbeddingFor(text);
-          return sanitizeAndNormalizeEmbedding(Array.from(embedding.vector));
-        }),
-      );
-      return embeddings;
-    },
+    model: modelFile ?? defaultEmbedderLink().model,
+    embedQuery: async (text) => (await embed([text]))[0] ?? [],
+    embedBatch: embed,
   };
 }
 
@@ -143,7 +129,7 @@ export async function createEmbeddingProvider(
 
   const createProvider = async (id: EmbeddingProviderId) => {
     if (id === "local") {
-      const provider = await createLocalEmbeddingProvider(options);
+      const provider = createLocalEmbeddingProvider(options);
       return { provider };
     }
     if (id === "gemini") {
@@ -243,38 +229,13 @@ export async function createEmbeddingProvider(
   }
 }
 
-function isNodeLlamaCppMissing(err: unknown): boolean {
-  if (!(err instanceof Error)) {
-    return false;
-  }
-  const code = (err as Error & { code?: unknown }).code;
-  if (code === "ERR_MODULE_NOT_FOUND") {
-    return err.message.includes("node-llama-cpp");
-  }
-  return false;
-}
-
 function formatLocalSetupError(err: unknown): string {
-  const detail = formatErrorMessage(err);
-  const missing = isNodeLlamaCppMissing(err);
   return [
     "Local embeddings unavailable.",
-    missing
-      ? "Reason: optional dependency node-llama-cpp is missing (or failed to install)."
-      : detail
-        ? `Reason: ${detail}`
-        : undefined,
-    missing && detail ? `Detail: ${detail}` : null,
-    "To enable local embeddings:",
-    "1) Use Node 22 LTS (recommended for installs/updates)",
-    missing
-      ? "2) Reinstall BuilderForceAgents (this should install node-llama-cpp): npm i -g @seanhogg/builderforce-agents@latest"
-      : null,
-    "3) If you use pnpm: pnpm approve-builds (select node-llama-cpp), then pnpm rebuild node-llama-cpp",
+    `Reason: ${formatErrorMessage(err)}`,
+    "Local embeddings run the Builderforce on-prem embedder (Bonsai on bfi); it needs the native bfi addon for this platform.",
     ...REMOTE_EMBEDDING_PROVIDER_IDS.map(
       (provider) => `Or set agents.defaults.memorySearch.provider = "${provider}" (remote).`,
     ),
-  ]
-    .filter(Boolean)
-    .join("\n");
+  ].join("\n");
 }

@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import type { L3CacheEntry, L3ResultCache } from "@builderforce/agent-tools";
+import type { L3CacheEntry, L3ResultCache, L3Verdict } from "@builderforce/agent-tools";
 import { CACHE_DIR, ensureIgnoredCacheDir } from "../../shared/ignoredCacheDir";
 
 const ANALYZER_CACHE_SUBDIR = "run-delta-analyzers";
@@ -39,6 +39,25 @@ export function fileAnalyzerCache(root: string): L3ResultCache {
       } catch {
         /* no cache this time */
       }
+    },
+    // A tool's failure that is the tree's own, beside the results as `<key>.failed.json`: the run delta reads `<key>.json` only.
+    verdicts: {
+      async get(key) {
+        try {
+          const v = JSON.parse(await fs.readFile(path.join(dir, `${key}.failed.json`), "utf8")) as L3Verdict;
+          return v?.status === "failed" && typeof v.error === "string" ? v : undefined;
+        } catch {
+          return undefined;
+        }
+      },
+      async put(key, verdict) {
+        try {
+          await ensureIgnoredCacheDir(root, ANALYZER_CACHE_SUBDIR);
+          await fs.writeFile(path.join(dir, `${key}.failed.json`), JSON.stringify(verdict), "utf8");
+        } catch {
+          /* no cache this time */
+        }
+      },
     },
   };
 }

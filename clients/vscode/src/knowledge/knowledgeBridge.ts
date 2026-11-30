@@ -46,6 +46,7 @@ import { assertWritable, packRootGraph, readOnlyPack } from "./packs/packRoots";
 import { linkedKnowledgeClient, linkedProject, loadGraph, log, openRoot, rootKnowledgeFiles, workspaceFolders, type GraphQuery } from "./knowledgeService";
 import { getRun, listRuns } from "./review/reviewRuns";
 import { DEFAULT_KEEP, isKeep } from "./review/reviewSchedule";
+import { notRunningStatus } from "./review/reviewScheduleStatus";
 import { onUnattendedRun } from "./review/reviewRunBroadcast";
 import { activeReviewSchedule, scheduleDiagnosticsOf } from "./review/reviewScheduleHost";
 import { journalTail } from "./knowledgeJournal";
@@ -213,14 +214,14 @@ export class KnowledgeBridge implements vscode.Disposable {
       }
       case "runRecord": return getRun(workspaceRoots().map(rootKnowledgeFiles), call.runId);
       case "stopRun": this.reviews.stopRun(call.runId); return null;
-      case "getSchedule": return this.trace.run("getSchedule", call.rootId, async () => activeReviewSchedule()?.status(call.rootId) ?? { keep: DEFAULT_KEEP });
+      case "getSchedule": return this.trace.run("getSchedule", call.rootId, async () => activeReviewSchedule()?.status(call.rootId) ?? notRunningStatus(DEFAULT_KEEP));
       case "setSchedule": return this.trace.run("setSchedule", call.rootId, async () => {
         const schedule = activeReviewSchedule();
         if (!schedule) throw new Error(vscode.l10n.t("Scheduled reviews are not running in this window."));
         this.rootOf(call.rootId);
         if (!isKeep(call.keep)) throw new Error(vscode.l10n.t("Unknown review schedule."));
-        await schedule.set(call.rootId, call.keep);
-        return null;
+        // The fresh status, the same shape `getSchedule` answers: a choice that cannot run says why on the save itself.
+        return schedule.set(call.rootId, call.keep);
       });
       case "excludeFromReview": {
         const root = this.rootOf(call.rootId);

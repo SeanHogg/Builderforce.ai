@@ -22,6 +22,7 @@
 import { formatLocalModelRef, localCatalogModel, type LocalCatalogModel } from '@seanhogg/builderforce-local-inference';
 import { cancellable } from './bfiStreams';
 import type { BfiModule } from './bfiEngine';
+import { reportPageEngineFailure } from './engineFailure';
 import { createEngineQueue } from './engineQueue';
 import type { HfModelStore } from './hfModelStore';
 import { isWasmTrap } from './remote/engineWorker';
@@ -117,8 +118,9 @@ export function createBfiEmbedder(options: BfiEmbedderOptions): BfiEmbedder {
     void dying?.then((e) => {
       try {
         e.dispose?.();
-      } catch {
-        /* the engine is going away either way */
+      } catch (err) {
+        // The engine is going away either way; the failure is reported, not swallowed.
+        reportPageEngineFailure('bfi', 'unload', err);
       }
     }, () => undefined);
   };

@@ -277,6 +277,27 @@ describe("runUnattended (the schedule's review)", () => {
     await done;
   });
 
+  it("regression: a plan of 0 files resolves skipped-no-files, so the schedule can say the commit changed nothing to review", async () => {
+    const { review } = fakeReview();
+    review.plan.mockImplementation(async (force?: boolean) => ({ plan: { rootId: "ws", files: 0, byPack: {}, unchanged: 0, changed: [], removed: [], skipped: [], estimatedModelCalls: 0, force: !!force }, files: [] }));
+    expect(await rig().sessions.runUnattended("ws", false)).toBe("skipped-no-files");
+  });
+
+  it("resolves with how the run ended: done, and stopped when it was aborted", async () => {
+    const { review, run } = fakeReview();
+    const { sessions } = rig();
+    const done = sessions.runUnattended("ws", true);
+    await vi.waitFor(() => expect(review.run).toHaveBeenCalledTimes(1));
+    run.finish(REPORT);
+    expect(await done).toBe("done");
+
+    const second = fakeReview();
+    const again = rig().sessions.runUnattended("ws", true);
+    await vi.waitFor(() => expect(second.review.run).toHaveBeenCalledTimes(1));
+    second.run.finish({ ...REPORT, aborted: true });
+    expect(await again).toBe("stopped");
+  });
+
   it("uses the history choice kept for the root (a skipped history stays skipped)", async () => {
     memento.store.set("builderforce.knowledge.history.ws", false);
     const { review, run } = fakeReview();

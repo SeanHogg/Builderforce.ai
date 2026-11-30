@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { HOSTED_EMBEDDER_PROVIDERS, hostedEmbedderModel } from "@seanhogg/builderforce-memory/knowledge";
 
 export type MemoryConfig = {
   embedding: {
@@ -17,7 +18,8 @@ export type MemoryConfig = {
 export const MEMORY_CATEGORIES = ["preference", "fact", "decision", "entity", "other"] as const;
 export type MemoryCategory = (typeof MEMORY_CATEGORIES)[number];
 
-const DEFAULT_MODEL = "text-embedding-3-small";
+/** The default model is the chain's (`HOSTED_EMBEDDER_PROVIDERS`), never a constant here. */
+const DEFAULT_MODEL = HOSTED_EMBEDDER_PROVIDERS.openai.defaultModel;
 export const DEFAULT_CAPTURE_MAX_CHARS = 500;
 const LEGACY_STATE_DIRS: string[] = [];
 
@@ -48,25 +50,12 @@ function resolveDefaultDbPath(): string {
 
 const DEFAULT_DB_PATH = resolveDefaultDbPath();
 
-const EMBEDDING_DIMENSIONS: Record<string, number> = {
-  "text-embedding-3-small": 1536,
-  "text-embedding-3-large": 3072,
-};
-
 function assertAllowedKeys(value: Record<string, unknown>, allowed: string[], label: string) {
   const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
   if (unknown.length === 0) {
     return;
   }
   throw new Error(`${label} has unknown keys: ${unknown.join(", ")}`);
-}
-
-export function vectorDimsForModel(model: string): number {
-  const dims = EMBEDDING_DIMENSIONS[model];
-  if (!dims) {
-    throw new Error(`Unsupported embedding model: ${model}`);
-  }
-  return dims;
 }
 
 function resolveEnvVars(value: string): string {
@@ -79,10 +68,9 @@ function resolveEnvVars(value: string): string {
   });
 }
 
+/** The configured model as the chain names it (prefixes stripped, the default when empty). */
 function resolveEmbeddingModel(embedding: Record<string, unknown>): string {
-  const model = typeof embedding.model === "string" ? embedding.model : DEFAULT_MODEL;
-  vectorDimsForModel(model);
-  return model;
+  return hostedEmbedderModel("openai", typeof embedding.model === "string" ? embedding.model : undefined);
 }
 
 export const memoryConfigSchema = {

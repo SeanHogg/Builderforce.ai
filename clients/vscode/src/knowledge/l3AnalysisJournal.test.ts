@@ -34,6 +34,17 @@ describe("toolFields", () => {
     expect(toolFields(result as never, 30_000)).toEqual({ knip: "failed", jscpd: "not_measured(analyzer-unavailable)", truncated: true, keep: 30_000 });
   });
 
+  it("regression: tool entries carry their run time into the journal, with and without a reason", () => {
+    const result = { extracted: [], snapshot: { tools: [
+      { name: "knip", status: "complete", ms: 1234.4 },
+      { name: "jscpd", status: "not_measured", reason: "analyzer-unavailable", ms: 7 },
+      { name: "dependency-cruiser", status: "complete" },
+    ] } };
+    expect(toolFields(result as never, true)).toEqual({
+      knip: "complete:1234", jscpd: "not_measured(analyzer-unavailable):7", "dependency-cruiser": "complete", keep: true,
+    });
+  });
+
   it("a run with no snapshot reports only the keep", () => {
     expect(toolFields({ extracted: [], snapshot: null }, false)).toEqual({ keep: false });
   });

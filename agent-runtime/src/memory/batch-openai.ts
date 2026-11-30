@@ -5,7 +5,7 @@ import { applyEmbeddingBatchOutputLine } from "./batch-output.js";
 import { runEmbeddingBatchGroups } from "./batch-runner.js";
 import { uploadBatchJsonlFile } from "./batch-upload.js";
 import { buildBatchHeaders, normalizeBatchBaseUrl } from "./batch-utils.js";
-import type { OpenAiEmbeddingClient } from "./embeddings-openai.js";
+import type { BearerEmbeddingClient } from "./embeddings-hosted.js";
 
 export type OpenAiBatchRequest = {
   custom_id: string;
@@ -41,7 +41,7 @@ const OPENAI_BATCH_COMPLETION_WINDOW = "24h";
 const OPENAI_BATCH_MAX_REQUESTS = 50000;
 
 async function submitOpenAiBatch(params: {
-  openAi: OpenAiEmbeddingClient;
+  openAi: BearerEmbeddingClient;
   requests: OpenAiBatchRequest[];
   agentId: string;
 }): Promise<OpenAiBatchStatus> {
@@ -69,7 +69,7 @@ async function submitOpenAiBatch(params: {
 }
 
 async function fetchOpenAiFileContent(params: {
-  openAi: OpenAiEmbeddingClient;
+  openAi: BearerEmbeddingClient;
   fileId: string;
 }): Promise<string> {
   const baseUrl = normalizeBatchBaseUrl(params.openAi);
@@ -95,7 +95,7 @@ function parseOpenAiBatchOutput(text: string): OpenAiBatchOutputLine[] {
 }
 
 async function readOpenAiBatchError(params: {
-  openAi: OpenAiEmbeddingClient;
+  openAi: BearerEmbeddingClient;
   errorFileId: string;
 }): Promise<string | undefined> {
   try {
@@ -111,7 +111,7 @@ async function readOpenAiBatchError(params: {
 }
 
 export async function runOpenAiEmbeddingBatches(params: {
-  openAi: OpenAiEmbeddingClient;
+  openAi: BearerEmbeddingClient;
   agentId: string;
   requests: OpenAiBatchRequest[];
   wait: boolean;

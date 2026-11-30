@@ -38,7 +38,15 @@ export interface L3Job {
 
 /** A fresh job's binding to THE L3 cache: never served from it, still written — the new result replaces the stale entry. */
 export function writeOnlyBinding<B extends L3CacheBinding>(binding: B): B {
-  return { ...binding, cache: { get: async () => undefined, put: (key, entry) => binding.cache.put(key, entry) } };
+  const verdicts = binding.cache.verdicts;
+  return {
+    ...binding,
+    cache: {
+      get: async () => undefined, put: (key, entry) => binding.cache.put(key, entry),
+      // A fresh ask never reads a remembered failure either (the tool runs again), and what it finds replaces it.
+      ...(verdicts ? { verdicts: { get: async () => undefined, put: (key, verdict) => verdicts.put(key, verdict) } } : {}),
+    },
+  };
 }
 
 /** The analysis of `job`, in THIS thread: the ONE implementation the worker and the fallback share. */

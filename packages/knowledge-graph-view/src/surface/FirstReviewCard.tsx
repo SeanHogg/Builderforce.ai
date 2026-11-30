@@ -12,6 +12,7 @@ import { primaryButton, quietButton } from '../styles';
 import type { ReviewKeep } from '../types';
 import { FIRST_PHASES } from './firstReviewModel';
 import { counted } from './plural';
+import { ReviewKeepStatus } from './run/ReviewKeepStatus';
 import type { ReviewSchedule } from './run/useReviewSchedule';
 import { TYPE } from './ui/type';
 
@@ -51,7 +52,7 @@ export function FirstReviewCard({ labels, name, files, running, frac, phase, has
     useEffect(() => { card.current?.focus(); }, [running]);
     const pct = frac === undefined ? 0 : Math.round(Math.min(1, frac) * 100);
     const keep = schedule?.state.status === 'ready' ? schedule.state.keep : undefined;
-    const noRepository = schedule?.state.status === 'ready' && schedule.state.noRepository;
+    const noRepository = schedule?.state.status === 'ready' && (schedule.state.noRepository || schedule.state.blocked === 'no-repository');
     return (
         <section
             data-testid="kg-first-review"
@@ -116,6 +117,7 @@ export function FirstReviewCard({ labels, name, files, running, frac, phase, has
                                     </select>
                                 </label>
                             )}
+                            {schedule?.state.status === 'ready' && <ReviewKeepStatus labels={labels} facts={schedule.state} only="blocked" testId="kg-first-keep-status" />}
                         </div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                             <button type="button" data-testid="kg-first-go" style={primaryButton} onClick={() => onStart(history)}>{t.go}</button>

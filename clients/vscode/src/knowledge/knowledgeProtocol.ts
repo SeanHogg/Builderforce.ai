@@ -55,10 +55,33 @@ export interface KnowledgeReviewRequest {
 /** When a root's review runs by itself: after every commit (changed files only), every night at 02:00 (a full review), or only on request. */
 export type KnowledgeKeep = "commit" | "night" | "ask";
 
-/** What `getSchedule` answers: the root's choice, and `noRepository` when "after a commit" cannot work (the root is in no git repository). */
+/** Why the root's chosen keep is NOT armed: the workspace is untrusted, the root is in no repository, the folder is not open here, or no schedule runs in this window. */
+export type KnowledgeScheduleBlocked = "untrusted" | "no-repository" | "root-not-open" | "not-running";
+
+/** What a scheduled trigger decided (`started` is a review that began; every `skipped-*` is why none did). */
+export type KnowledgeTriggerOutcome =
+  | "started" | "skipped-reviewing" | "skipped-in-flight" | "skipped-unchanged" | "skipped-late" | "skipped-no-change" | "skipped-no-files";
+
+/** The last automatic review decision for a root, and how the review it started ended (`runOutcome`; absent while it runs or when none started). */
+export interface KnowledgeScheduleLast {
+  at: number;
+  kind: "commit" | "night";
+  outcome: KnowledgeTriggerOutcome;
+  runOutcome?: "done" | "stopped" | "failed";
+}
+
+/**
+ * What `getSchedule` (and `setSchedule`) answers: the root's choice, and `noRepository` when "after a commit" cannot work (the
+ * root is in no git repository). Every field after it is optional, so an older host's answer (just `keep`) still reads: `armed`
+ * is what actually runs, `blocked` the reason the choice is not armed, `nextAt` the epoch ms of the next nightly review.
+ */
 export interface KnowledgeScheduleState {
   keep: KnowledgeKeep;
   noRepository?: boolean;
+  armed?: "commit" | "night" | "none";
+  blocked?: KnowledgeScheduleBlocked;
+  nextAt?: number;
+  last?: KnowledgeScheduleLast;
 }
 
 /**

@@ -15,8 +15,8 @@
  *
  * Exposed as the shared `repo.semantic` capability, so the SAME `repo_map` and
  * `semantic_search` tool definitions run here as on Desktop. Search is hybrid over the
- * map's definitions: the keyword ranking fused (RRF) with a dense one from free bge-m3
- * vectors embedded lazily and reused across commits (`repoSymbolVectors.ts`); without a
+ * map's definitions: the keyword ranking fused (RRF) with a dense one from the chain's free
+ * cloud embedder's vectors, embedded lazily and reused across commits (`repoSymbolVectors.ts`); without a
  * Workers AI credential it is keyword-only.
  */
 

@@ -17,7 +17,7 @@ export function scheduleLine(schedule: LoadTraceSchedule): string {
         ? `${schedule.lastSet.keep}@${stamp(schedule.lastSet.at)}${schedule.lastSet.error ? ` error=${schedule.lastSet.error}` : ''}`
         : 'none';
     const trigger = schedule.lastTrigger
-        ? `${schedule.lastTrigger.kind}:${schedule.lastTrigger.outcome}@${stamp(schedule.lastTrigger.at)}${schedule.lastTrigger.error ? ` error=${schedule.lastTrigger.error}` : ''}`
+        ? `${schedule.lastTrigger.kind}:${schedule.lastTrigger.outcome}${schedule.lastTrigger.runOutcome ? `>${schedule.lastTrigger.runOutcome}` : ''}@${stamp(schedule.lastTrigger.at)}${schedule.lastTrigger.error ? ` error=${schedule.lastTrigger.error}` : ''}`
         : 'none';
     return `schedule: active=true keep=${schedule.keep} stored=${schedule.stored} armed=${schedule.armed} trusted=${schedule.trusted} `
         + `noRepository=${schedule.noRepository} memento=${schedule.memento} lastSet=${set} lastTrigger=${trigger}`;

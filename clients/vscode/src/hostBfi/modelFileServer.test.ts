@@ -5,7 +5,7 @@ import * as path from "node:path";
 import type { ModelFileEvent } from "../panels/pageEngineBridgeProtocol";
 import { createHostModelStore } from "../../webview/src/engines/hostModelStore";
 import { createModelFileServer } from "./modelFileServer";
-import { createFileModelStore } from "./modelFiles";
+import { createFileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 
 /**
  * ONE copy of a model in the editor: the webview's `bfi` model store (`hostModelStore`)

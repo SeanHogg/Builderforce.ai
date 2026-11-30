@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { agentMemory, projectFacts, runDeltaFindings } from '../../infrastructure/database/schema';
+import { MEMORY_EMBEDDING_DIMS } from './memoryEmbedding';
 
 const repo = resolve(__dirname, '..', '..', '..', '..');
 const migrations = resolve(repo, 'api/migrations');
@@ -55,6 +56,12 @@ describe('1371 — embedding fingerprint EXPAND', () => {
     expect(agentMemory.embedding1024Model.name).toBe('embedding_1024_model');
     expect(projectFacts.embedding1024Model.name).toBe('embedding_1024_model');
     expect(runDeltaFindings.embeddingModel.name).toBe('embedding_model');
+  });
+
+  it('regression: the vector column\'s width is the chain link\'s — the one place a width is declared in SQL is held to it', () => {
+    const m1256 = readFileSync(resolve(migrations, '1256_memory_embedding_1024.sql'), 'utf8');
+    const widths = [...m1256.matchAll(/embedding_1024 vector\((\d+)\)/g)].map((m) => Number(m[1]));
+    expect(widths).toEqual([MEMORY_EMBEDDING_DIMS, MEMORY_EMBEDDING_DIMS]);
   });
 
   it('the contract migration is NOT in the applied track (it is held until the sweep has drained)', () => {

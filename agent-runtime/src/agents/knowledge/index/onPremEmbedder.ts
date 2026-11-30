@@ -1,54 +1,179 @@
 /**
  * On-prem's embedder for the knowledge index and the workspace code index: the ONE declared
- * chain (`EMBEDDER_CHAIN`, `@seanhogg/builderforce-memory/knowledge`) on the `agent-runtime`
- * surface — Bonsai 4B on `bfi`, through the shared source (`bonsaiEmbedderSource`) and chain
- * (`resolveWarmEmbedder`). The per-host Evermind, Ollama and BGE embedders this file and
- * `onPremCodeEmbedder.ts` used to hold are gone: one model, one fingerprint policy.
+ * chain (`EMBEDDER_CHAIN`, `@seanhogg/builderforce-memory/knowledge`), Bonsai 4B on `bfi`, over
+ * the shared host (`@builderforce/agent-tools/knowledge-index` `hostEmbedder`,
+ * `@builderforce/agent-tools/node-bfi-host`): the SAME addon resolver, model file store and
+ * embedding host the editor uses.
  *
- * This runtime does not package the native `bfi` addon (`@seanhogg/bfi-node` ships a binary
- * per platform, and this package is published without one), so it registers no engine of its
- * own: a host that does — the Builderforce Desktop service, a deployment that installs the
- * addon — hands it in with {@link configureOnPremEmbedder}. Until then there is no embedder,
- * and both indexes serve exact + lexical and say so (`tiers`).
+ * It is wired by default. The build ships the native addons beside the bundle
+ * (`dist/bfi-node/`, `scripts/copy-bfi-node-addons.ts`); a source checkout reads the vendored
+ * `packages/bfi-node`. The first request configures the host (the addon loads then, never at
+ * startup), and when the model file is not cached it is downloaded once in the background to
+ * `~/.builderforce/models/bfi` (override `BUILDERFORCE_BFI_MODEL_DIR`; opt out with
+ * `BUILDERFORCE_EMBED_MODEL_DOWNLOAD=0`). Until it lands, and on a machine with no addon, the
+ * indexes serve exact + lexical and the reason is logged once (`hostEmbedder`'s report sink),
+ * never skipped silently.
  */
 
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
 import type { EmbedderPort } from "@seanhogg/builderforce-memory/knowledge";
 import {
   KNOWLEDGE_IDLE_MS,
-  bonsaiEmbedderSource,
+  configureHostEmbedder,
   debouncedIdle,
-  resolveWarmEmbedder,
+  defaultEmbedderLink,
+  hostEmbedder,
+  hostEmbedderConfigured,
   type BfiTextEmbedder,
   type IdleScheduler,
-  type WarmEmbedderSource,
 } from "@builderforce/agent-tools/knowledge-index.js";
-import { logDebug } from "../../../logger.js";
+import {
+  createEmbeddingHost,
+  createFileModelStore,
+  loadNativeBfi,
+  nativeAddonPath,
+  type BfiEmbedderFactoryOptions,
+  type BfiNodeFace,
+  withModelFileOverride,
+  type FileModelStore,
+} from "@builderforce/agent-tools/node-bfi-host";
+import { formatLocalModelRef } from "@seanhogg/builderforce-local-inference";
+import { resolveBuilderForceAgentsPackageRootSync } from "../../../infra/builderforce-root.js";
+import { createSubsystemLogger } from "../../../logging/subsystem.js";
+import { BFI_NODE_DIST_DIR } from "../../bfi-node-dist.js";
 
-export interface OnPremEmbedderConfig {
-  /** The host's embedding engine (`createBfiEmbedder` over `@seanhogg/bfi-node`). */
-  engine: BfiTextEmbedder;
-  /** The model file as `<path>@<save time>`, or undefined when it is not cached. */
-  stamp(): string | undefined;
-  /** The scheduler the load waits for; default the index's own debounce. Injected by tests. */
+const log = createSubsystemLogger("knowledge-index");
+
+/** The native engine module, as far as this file needs to know. */
+type NativeBfi = { BfiEngine: unknown };
+type DisposableEmbedder = BfiTextEmbedder & { dispose(): void };
+
+export interface OnPremEmbedderDeps {
+  /** The `@seanhogg/bfi-node` loader face, or undefined when none is installed. */
+  face?: () => BfiNodeFace<NativeBfi> | undefined;
+  /** The directories the addon may be in, first match wins. */
+  addonDirs?: () => string[];
+  /** Where the model file lives. */
+  modelDir?: string;
+  store?: FileModelStore;
+  /** A user-supplied GGUF the host loads in place of the catalog's model file (`memorySearch.local.modelPath`). */
+  modelFile?: string;
+  /** Loads brain-embedded's `createBfiEmbedder`. */
+  importBfi?: () => Promise<{ createBfiEmbedder(options: BfiEmbedderFactoryOptions<NativeBfi>): DisposableEmbedder }>;
+  /** Download the model when it is not cached (default on; `BUILDERFORCE_EMBED_MODEL_DOWNLOAD=0` turns it off). */
+  download?: boolean;
+  report?: (error: unknown) => void;
+  /** The scheduler the model load waits for; injected by tests. */
   idle?: IdleScheduler;
 }
 
-let source: WarmEmbedderSource | undefined;
+/** Where the addons are: the build's `dist/bfi-node`, else the monorepo's vendored package. */
+function defaultAddonDirs(): string[] {
+  const root = resolveBuilderForceAgentsPackageRootSync({
+    moduleUrl: import.meta.url,
+    argv1: process.argv[1],
+    cwd: process.cwd(),
+  });
+  return root ? [path.join(root, "dist", BFI_NODE_DIST_DIR), path.join(root, "..", "packages", "bfi-node")] : [];
+}
 
-/** A host that runs `bfi` natively registers its embedding engine and the model file's stamp. */
-export function configureOnPremEmbedder(config: OnPremEmbedderConfig | undefined): void {
-  source = config
-    ? bonsaiEmbedderSource({
-        engine: config.engine,
-        stamp: config.stamp,
-        // Its own idle scheduler: the index's coalescing one would drop a pending pass for it.
-        idle: config.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS, (e) => logDebug(`[knowledge-index] embedder idle pass failed: ${String(e)}`)),
-        report: (e) => logDebug(`[knowledge-index] embedder could not load: ${String(e)}`),
-      })
-    : undefined;
+function defaultFace(dirs: string[]): BfiNodeFace<NativeBfi> | undefined {
+  const loader = dirs.map((dir) => path.join(dir, "index.js")).find((file) => existsSync(file));
+  return loader ? (createRequire(import.meta.url)(loader) as BfiNodeFace<NativeBfi>) : undefined;
+}
+
+function defaultModelDir(): string {
+  return process.env.BUILDERFORCE_BFI_MODEL_DIR?.trim() || path.join(os.homedir(), ".builderforce", "models", "bfi");
+}
+
+/**
+ * The embedder over brain-embedded's adapter, which is imported on first use (it is a runtime
+ * dependency, not loaded at startup): a missing package fails the model load, which is reported.
+ */
+function lazyEmbedder(
+  options: BfiEmbedderFactoryOptions<NativeBfi>,
+  importBfi: NonNullable<OnPremEmbedderDeps["importBfi"]>,
+): DisposableEmbedder {
+  let inner: Promise<DisposableEmbedder> | undefined;
+  const get = (): Promise<DisposableEmbedder> => (inner ??= importBfi().then((m) => m.createBfiEmbedder(options)));
+  return {
+    embed: async (texts, signal) => (await get()).embed(texts, signal),
+    dispose() {
+      const dying = inner;
+      inner = undefined;
+      void dying?.then((e) => e.dispose(), () => undefined);
+    },
+  };
+}
+
+let installedModelFile: string | undefined;
+
+/** Configures the host embedder for this process. Idempotent per call: the last one wins. */
+export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
+  installedModelFile = deps.modelFile;
+  const report = deps.report ?? ((e: unknown) => log.warn(`embedder: ${e instanceof Error ? e.message : String(e)}`));
+  const dirs = deps.addonDirs ?? defaultAddonDirs;
+  const modelDir = deps.modelDir ?? defaultModelDir();
+  const baseStore = deps.store ?? createFileModelStore(modelDir);
+  const store = deps.modelFile ? withModelFileOverride(baseStore, deps.modelFile) : baseStore;
+  const importBfi = deps.importBfi ?? (() => import("@seanhogg/builderforce-brain-embedded/bfi") as never);
+
+  let native: NativeBfi | null | undefined;
+  const nativeModule = (): NativeBfi | null => {
+    if (native !== undefined) return native;
+    const where = dirs();
+    const face = (deps.face ?? (() => defaultFace(where)))();
+    const addon = face ? nativeAddonPath(where, face.addonFileName) : undefined;
+    native = face ? loadNativeBfi(face, addon, report) : null;
+    return native;
+  };
+
+  const host = createEmbeddingHost<NativeBfi, DisposableEmbedder>({
+    native: nativeModule,
+    store,
+    modelDir,
+    ...(deps.modelFile ? { modelFile: deps.modelFile } : {}),
+    createEmbedder: (options) => lazyEmbedder(options, importBfi),
+  });
+
+  // One download attempt per process, started the first time a request finds the engine but
+  // no model file. A failure is reported and not retried until the next process.
+  const ref = formatLocalModelRef("bfi", defaultEmbedderLink().model);
+  // A user-supplied file is never downloaded over.
+  const mayDownload = !deps.modelFile && (deps.download ?? process.env.BUILDERFORCE_EMBED_MODEL_DOWNLOAD !== "0");
+  let attempted = false;
+  const startDownload = (): void => {
+    if (attempted || !mayDownload) return;
+    attempted = true;
+    log.info(`embedder: downloading the embedding model (${ref}) to ${modelDir}`);
+    store.download(ref).then(
+      () => log.info("embedder: the embedding model is cached"),
+      (e: unknown) => report(new Error(`embedder_model_download_failed: ${e instanceof Error ? e.message : String(e)}`)),
+    );
+  };
+
+  configureHostEmbedder({
+    engine: () => host.embedder(),
+    stamp: () => {
+      const stamp = host.stamp();
+      if (!stamp && host.embedder()) startDownload();
+      return stamp;
+    },
+    report,
+    idle: deps.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS, (e) => log.debug(`embedder idle pass failed: ${String(e)}`)),
+  });
 }
 
 /** The warm embedder right now; undefined ⇒ exact + lexical only. */
-export function onPremEmbedder(): Promise<EmbedderPort | undefined> {
-  return resolveWarmEmbedder(source ? [source] : []);
+export function onPremEmbedder(modelFile?: string): Promise<EmbedderPort | undefined> {
+  // A user-supplied GGUF (memory `provider: "local"`) reconfigures the ONE host onto that file.
+  if (modelFile && modelFile !== installedModelFile) {
+    installOnPremEmbedder({ modelFile });
+  } else if (!hostEmbedderConfigured()) {
+    installOnPremEmbedder();
+  }
+  return hostEmbedder();
 }
