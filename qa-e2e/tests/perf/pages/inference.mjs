@@ -7,7 +7,7 @@
  * app (`bfi.worker.mjs` is the same one-line `runBfiWorker()`), once restricted to the
  * WebGPU backend and once to the CPU backend.
  */
-import { createPageEngineSet, createPrefixStore } from '@seanhogg/builderforce-brain-embedded';
+import { createPageEngineSet } from '@seanhogg/builderforce-brain-embedded';
 
 const SYSTEM = 'You are a concise assistant.';
 const SHORT_PROMPT = 'Name three uses of a hash map.';
@@ -23,32 +23,20 @@ const VARIANTS = {
 
 const entries = new Map();
 
-/** A prefix store that records the length every lookup restored (0 = a miss): the observable of reuse. */
-function observedPrefixStore(log) {
-  const inner = createPrefixStore();
-  return {
-    lookup(compatKey, tokens) {
-      const hit = inner.lookup(compatKey, tokens);
-      log.push(hit ? hit.length : 0);
-      return hit;
-    },
-    insert: (compatKey, state) => inner.insert(compatKey, state),
-    clear: () => inner.clear(),
-    get bytes() { return inner.bytes; },
-    get size() { return inner.size; },
-    get maxBytes() { return inner.maxBytes; },
-  };
-}
+/**
+ * ONE adapter for the engine's prefix-KV reuse signal (Rust `prefix.rs`, surfaced by bfi-web /
+ * bfi-node as `reusedPrefixTokens` on the chat result; brain-embedded's `bfiChunks` carries it on
+ * the closing chunk's `usage` as `reused_prefix_tokens`). If the engine's field is named
+ * differently, change THIS line. null = the engine does not report reuse (webllm, browser).
+ */
+const reusedPrefixTokensOf = (usage) => (typeof usage?.reused_prefix_tokens === 'number' ? usage.reused_prefix_tokens : null);
 
 function entryFor(variantId) {
   const existing = entries.get(variantId);
   if (existing) return existing;
   const variant = VARIANTS[variantId];
   if (!variant) throw new Error(`unknown variant ${variantId}`);
-  const reuseLog = [];
-  const prefixStore = observedPrefixStore(reuseLog);
   const set = createPageEngineSet({
-    prefixStore,
     ...(variant.runtime === 'bfi'
       ? {
           bfiWorker: {
@@ -59,7 +47,7 @@ function entryFor(variantId) {
         }
       : {}),
   });
-  const entry = { variant, set, prefixStore, reuseLog };
+  const entry = { variant, set };
   entries.set(variantId, entry);
   return entry;
 }
@@ -85,14 +73,8 @@ async function chat(variantId, model, { maxTokens, prompt = 'short' }) {
   const entry = entryFor(variantId);
   const engine = engineOf(entry);
   const body = requestBody(model, prompt, maxTokens);
-  // Prompt size from the engine's own tokenizer, asked BEFORE the clock starts.
+  // Prompt size comes from the completion's own usage.
   let promptTokens = null;
-  try {
-    if (engine.kv) promptTokens = (await engine.kv.tokenize(body)).length;
-  } catch {
-    promptTokens = null;
-  }
-  const logBefore = entry.reuseLog.length;
   const start = performance.now();
   const stream = await engine.chatCompletions(body);
   let first = null;
@@ -121,7 +103,7 @@ async function chat(variantId, model, { maxTokens, prompt = 'short' }) {
     promptTokens,
     prefillTokensPerSecond: promptTokens !== null && ttft > 0 ? promptTokens / (ttft / 1000) : null,
     totalMs: end - start,
-    reusedTokens: entry.reuseLog.length > logBefore ? entry.reuseLog[entry.reuseLog.length - 1] : null,
+    reusedTokens: reusedPrefixTokensOf(usage),
   };
 }
 
@@ -149,9 +131,9 @@ window.perfInference = {
     await chat(variantId, model, { maxTokens: 1 });
     return { ms: performance.now() - start };
   },
-  async clearPrefixCache(variantId) {
-    entryFor(variantId).prefixStore.clear();
-  },
+  // The engine's prefix cache lives in the engine (Rust), which is fresh per harness page; every
+  // measured run opens its own page, so there is nothing to clear and no TS store to drop.
+  async clearPrefixCache() {},
   chat,
 };
 

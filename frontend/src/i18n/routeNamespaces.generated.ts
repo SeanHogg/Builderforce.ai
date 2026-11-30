@@ -82,7 +82,7 @@ const SEGMENT_NAMESPACES: Record<string, readonly string[]> = {
   "sign": ["signDocument"],
   "skills": ["artifactAssigner","catalogActions","catalogAnalytics","catalogInsights","guest","nav","routeMarketing","skillFolder","skillsPage","workspaceSkills"],
   "soc2": ["blog","relatedArticles"],
-  "spawn": ["guest","signInDialog","workspaceChooser"],
+  "spawn": ["desktopApp","guest","signInDialog","workspaceChooser"],
   "studio": ["admin","agentExecution","agentPublish","agentState","aiTraining","artifactReview","assigneeHovercard","attention","benchmark","brain","builderDatabase","builderPanels","builderSearch","builderVersions","canvasCommands","chatInput","chatMessage","chunkError","codeEditor","creationCanvas","evermindBrain","evermindRun","evermindStudio","fileChangeViewer","finetuneStudio","guest","ide","insights","livePreview","mentionPersonality","mergeGrant","modelApiSamples","modelExport","modelSelect","observability","personalitySummary","planBadge","projectEvermind","promptUseCases","pullRequestSecurityGate","pullRequestSet","replay","repoContext","repoSync","runAgentControl","runDelta","signInDialog","siteBadge","sourceControl","taskChanges","templates","ticketRepoSet","upgradeModal","voicePanel","workspaceChooser"],
   "surveys": ["nav","routeMarketing"],
   "talent": ["gigs","guest","messaging","proBonoBadge","profile","talent","trust"],

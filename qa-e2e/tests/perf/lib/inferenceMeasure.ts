@@ -117,7 +117,7 @@ async function measureModel(args: Args, context: Awaited<ReturnType<Browser['new
     decodeTokensPerSecond: metricOf(warm, 'tok/s', (r) => r.chat.decodeTokensPerSecond, { target: judged('decodeTokensPerSecond'), whenMissing: 'the completion was too short to time a decode' }),
     prefillTokensPerSecond: metricOf(warm, 'tok/s', (r) => r.chat.prefillTokensPerSecond, { whenMissing: 'the engine reports no prompt-token count' }),
     peakJsHeapMB: metricOf(warm, 'MB', (r) => r.peakHeap / BYTES_PER_MB),
-    prefixReusedTokens: metricOf(reuse, 'tokens', (r) => r.reusedTokens, { whenMissing: 'the engine exposes no KV prefix port' }),
+    prefixReusedTokens: metricOf(reuse, 'tokens', (r) => r.reusedTokens, { whenMissing: 'the engine reports no prefix-KV reuse (no reusedPrefixTokens)' }),
   };
   return entry;
 }

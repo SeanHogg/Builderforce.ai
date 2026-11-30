@@ -1,0 +1,62 @@
+/**
+ * What `bfi` is told at load, and when a resident engine may be reused — the live seam
+ * for the `execution/kvcache` planning modules (prefix-KV reuse itself is the engine's,
+ * Rust `prefix.rs`; nothing here stores KV).
+ *
+ *  - `compatibility.ts`: {@link kvCompatibilityOf} is the identity the engine's prefix cache is
+ *    scoped by. A resident engine is reused only while it is unchanged; any difference (the
+ *    catalog row's weights, tokenizer family, window, attention shape, or the KV dtype)
+ *    reloads, and a reload starts a fresh prefix cache.
+ *  - `quant.ts` + `paged.ts`: {@link planBfiLoad} sizes the engine's prefix-cache budget as
+ *    a bounded number of tokens of KV at the dtype the backend really stores.
+ */
+import { bytesPerParam, type LocalBackend, type LocalCatalogModel, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
+import { encodeCompatibilityKey } from '../execution/kvcache/compatibility';
+import { kvBytesPerToken } from '../execution/kvcache/paged';
+import { planQuantization } from '../execution/kvcache/quant';
+import type { CompatibilityKey } from '../execution/kvcache/types';
+
+/** `BfiEngine.load`'s options: what the engine accepts today, plus the prefix-cache budget. */
+export interface BfiLoadOptions {
+  /** Total KV-cache budget (bfi-web / bfi-node today). */
+  kvBudgetBytes?: number;
+  /** Prefix-KV cache budget (Rust `prefix.rs` via the shared crate). The ONE place the option's
+   *  name is spelled: adjust {@link BFI_PREFIX_BUDGET_OPTION} if the engine names it differently. */
+  prefixCacheBudgetBytes?: number;
+}
+
+/** The JS option name the engine reads for the prefix-cache budget. */
+export const BFI_PREFIX_BUDGET_OPTION = 'prefixCacheBudgetBytes' satisfies keyof BfiLoadOptions;
+
+/** Tokens of KV the prefix cache may hold (bounded by the model's trained window). */
+export const BFI_PREFIX_CACHE_TOKENS = 16_384;
+
+/** The element width of the KV cache a backend stores: WebGPU f16 where the adapter has it, else f32. */
+function kvElementBytes(backend: LocalBackend, support: LocalDeviceSupport): number {
+  if (backend !== 'webgpu' || !support.f16) return 4;
+  return planQuantization({ native: 'fp16', backend: 'bfi', preconvert: false }).bytesPerParam;
+}
+
+/** The KV dtype a load on `backend` stores, as the compatibility key spells it. */
+const kvDtypeOf = (backend: LocalBackend, support: LocalDeviceSupport): string =>
+  bytesPerParam('fp16') === kvElementBytes(backend, support) ? 'f16' : 'f32';
+
+/** The identity of what a load of `row` on `backend` would hold in its prefix cache. */
+export function kvCompatibilityOf(row: LocalCatalogModel, backend: LocalBackend, support: LocalDeviceSupport): CompatibilityKey {
+  const kv = row.kv;
+  return encodeCompatibilityKey({
+    modelId: row.model,
+    weightsHash: `${row.ref}:${row.bytes}`,
+    tokenizerId: row.family,
+    positionalConfig: `ctx=${row.contextTokens}`,
+    attentionConfig: `${kv ? `layers=${kv.layers}:kvHeads=${kv.kvHeads}:headDim=${kv.headDim}` : 'shape=unknown'}:${backend}:kv=${kvDtypeOf(backend, support)}`,
+  });
+}
+
+/** The load options for `row` on `backend`; `{}` when the row has no KV shape to size from. */
+export function planBfiLoad(row: LocalCatalogModel, backend: LocalBackend, support: LocalDeviceSupport): BfiLoadOptions {
+  if (!row.kv) return {};
+  const perToken = kvBytesPerToken(row.kv.layers, row.kv.kvHeads * row.kv.headDim, kvElementBytes(backend, support));
+  const tokens = Math.min(row.contextTokens, BFI_PREFIX_CACHE_TOKENS);
+  return perToken > 0 && tokens > 0 ? { [BFI_PREFIX_BUDGET_OPTION]: Math.round(perToken * tokens) } : {};
+}

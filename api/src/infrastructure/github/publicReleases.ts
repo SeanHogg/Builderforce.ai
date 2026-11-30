@@ -4,19 +4,10 @@
  * through the cache; a failed read is an empty list, never a throw, because "no
  * installer yet" is a state the page already shows.
  */
+import type { PublicRelease } from '@builderforce/desktop-installers';
 
-export interface PublicReleaseAsset {
-  name: string;
-  url: string;
-}
-
-export interface PublicRelease {
-  tag: string;
-  url: string;
-  draft: boolean;
-  prerelease: boolean;
-  assets: PublicReleaseAsset[];
-}
+// The release shape is part of the installers contract; re-exported so existing importers keep one path.
+export type { PublicRelease, PublicReleaseAsset } from '@builderforce/desktop-installers';
 
 interface GithubRelease {
   tag_name: string;

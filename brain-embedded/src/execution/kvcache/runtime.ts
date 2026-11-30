@@ -9,7 +9,7 @@
 
 import { canActivationSparsity, canContinuousBatch, canSpeculative, decodeCost, isEnabled } from './advanced';
 import { encodeCompatibilityKey } from './compatibility';
-import { PagedKvCache } from './paged';
+import { kvBytesPerToken, PagedKvCache } from './paged';
 import {
   bandwidthBytes,
   DEFAULT_QUALITY_TOLERANCE,
@@ -66,7 +66,7 @@ export function createKvCacheRuntime(options: KvCacheRuntimeOptions = {}): KvCac
   const pageTokens = options.pageTokens ?? 16;
   const layers = options.layers ?? 12;
   const kvDim = options.kvDim ?? 64;
-  const bytesPerToken = layers * kvDim * 2; // K+V, fp-ish units
+  const bytesPerToken = kvBytesPerToken(layers, kvDim); // K+V, fp-ish units
   const maxBytes = options.maxBytes ?? 1 * 1024 * 1024;
   const cache = new PagedKvCache(maxBytes, pageTokens, bytesPerToken);
   const flags: Record<OptimizationFlag, boolean> = {

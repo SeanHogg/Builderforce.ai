@@ -36400,7 +36400,21 @@
     ],
     "privacy": "Indexing, embeddings, memory and training run locally. Your code is never uploaded, and nothing your Evermind learns leaves the machine unless you publish it.",
     "download": "Download for Windows, macOS or Linux",
-    "readMore": "How it works"
+    "readMore": "How it works",
+    "installer": {
+      "windows": "Download for Windows",
+      "mac": "Download for Mac",
+      "linux": "Download for Linux",
+      "windowsShort": "Windows",
+      "macArm": "Mac (Apple chip)",
+      "macIntel": "Mac (Intel)",
+      "linuxShort": "Linux",
+      "alsoFor": "Also for:",
+      "needsComputer": "The desktop app runs on a Windows PC, a Mac or a Linux computer.",
+      "all": "All downloads",
+      "firstRunWindows": "Windows may say “Windows protected your PC”. Tap More info, then Run anyway.",
+      "firstRunMac": "First time on a Mac: if it won’t open, go to System Settings → Privacy & Security and click Open Anyway."
+    }
   },
   "siteBadge": {
     "body": "Free sites show a small “Made with Builderforce.ai” badge.",
@@ -36627,19 +36641,6 @@
       "lede": "Type the game you want. Spawn builds it in Roblox Studio.",
       "start": "Start your free week",
       "fine": "7 days free · then $1.99/month · no card to start"
-    },
-    "download": {
-      "windows": "Download for Windows",
-      "mac": "Download for Mac",
-      "any": "Download Spawn",
-      "windowsShort": "Windows",
-      "macArm": "Mac (Apple chip)",
-      "macIntel": "Mac (Intel)",
-      "alsoFor": "Also for:",
-      "needsComputer": "Spawn runs on a Windows PC or Mac with Roblox Studio.",
-      "all": "All downloads",
-      "firstRunWindows": "Windows may say “Windows protected your PC”. Tap More info, then Run anyway.",
-      "firstRunMac": "First time on a Mac: if it won’t open, go to System Settings → Privacy & Security and click Open Anyway."
     },
     "play": {
       "pick": "Try it: tap a game 👇",

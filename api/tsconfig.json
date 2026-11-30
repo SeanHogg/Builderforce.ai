@@ -52,6 +52,7 @@
       "@seanhogg/builderforce-local-inference": ["../packages/local-inference/src/index.ts"],
       "@seanhogg/builderforce-local-inference/model-store": ["../packages/local-inference/src/modelStore/index.ts"],
       "@builderforce/spend-contract": ["../packages/spend-contract/src/index.ts"],
+      "@builderforce/desktop-installers": ["../packages/desktop-installers/src/index.ts"],
       "@builderforce/voice-provenance": ["../packages/voice-provenance/src/index.ts"],
       "@builderforce/cost-levers": ["../packages/cost-levers/src/index.ts"],
       "@builderforce/difficulty-router": ["../packages/difficulty-router/src/index.ts"],

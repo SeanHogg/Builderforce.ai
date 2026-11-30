@@ -1,12 +1,8 @@
 /**
  * The execution layer's public surface — what the root entry re-exports
- * (`onDeviceExports.ts`): the KV prefix cache and its decorator over a `PageEngine`, the
- * adaptive CPU/GPU controller, and the suggestion-only online learner with its tuning.
+ * (`onDeviceExports.ts`): the KV-cache planning runtime (prefix-KV reuse itself is the bfi
+ * engine's, in Rust), the adaptive CPU/GPU controller, and the suggestion-only online learner with its tuning.
  */
-export { withPrefixCache, withPrefixCaches } from './kvcache/backendCache';
-export type { PrefixCacheOptions } from './kvcache/backendCache';
-export { createPrefixStore, DEFAULT_PREFIX_STORE_BYTES } from './kvcache/prefixStore';
-export type { PrefixStore, PrefixLookup } from './kvcache/prefixStore';
 export { createKvCacheRuntime } from './kvcache/runtime';
 export {
   encodeCompatibilityKey,
@@ -25,8 +21,6 @@ export type {
   KvGenerateRequest,
   KvGenerateResult,
   KvQuantization,
-  KvState,
-  KvStatePort,
   OptimizationFlag,
   QualityScorer,
   QuantPlan,

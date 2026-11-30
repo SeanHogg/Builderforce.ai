@@ -457,10 +457,10 @@ Roots: `BI` = builderforce-inference, `BF` = Builderforce.ai, `WC` = builderforc
 - `bf-local/hub.rs` (its own 0.6 share);
 - WC `adaptive/`.
 
-**KV / prefix cache:** 3 implementations.
+**KV / prefix cache:** ONE owner, Rust `prefix.rs` (decided 2026-11-29). The brain-embedded TypeScript prefix path (`prefixStore`, `radix`, `backendCache`, the `PageEngine.kv` port) is deleted. Its other `execution/kvcache` modules (quant, compatibility, runtime, paged, advanced) are kept and wired into engine load and reuse decisions (`INF-G003`).
 - Rust `prefix.rs` (the real one);
 - `bfi-core/resident` (GPU-resident);
-- WC `kvcache/{paged,radix,lru,quant}.ts`, with **no engine feeding it**.
+- WC `kvcache/{paged,radix,lru,quant}.ts`, with **no engine feeding it** (retire).
 
 **Response caches:** 3.
 - api `{responseCache,proxyResponseCache,semanticCache,semanticChatCache}.ts`;
@@ -502,7 +502,7 @@ Roots: `BI` = builderforce-inference, `BF` = Builderforce.ai, `WC` = builderforc
 | Hardware limits | Rust `kv_plan` → generated `bfiLimits` (already) | `hub.rs` 0.6 share, WC `adaptive/` |
 | Cloud catalog (price, context, tier, roles) | `packages/model-catalog`, generated from ONE pipeline: priceSnapshot + vendor registry + context table | agent-runtime hand tables (`models-config.providers.ts`, `*-models.ts`); api `modelCatalog.ts` reads the same snapshot |
 | Routing order | `packages/model-router` (+ learned, difficulty, cost-levers) | VS Code `modelRouting.ts`, Chrome `route.ts` and `provider-cascade.ts` become thin `CatalogView` bindings; api pickers (`pickCloudModel`, `byo*`, `poolRouting`) collapse into model-router policies |
-| Prefix / KV cache | Rust `prefix.rs` (+ `resident`) | WC `kvcache/*` (no consumer) |
+| Prefix / KV cache | Rust `prefix.rs` (+ `resident`); brain-embedded `execution/kvcache` keeps only planning modules (quant, compatibility, paged, runtime, advanced), no prefix store | WC `kvcache/*` (no consumer); brain-embedded TS `prefixStore`/`radix`/`backendCache` (deleted) |
 | Response cache | one library: MEM `ResponseCache`/`SemanticCache` behind api `cacheScope.ts` | api's own copies |
 | Ollama client | `local-inference` (`probe`, `embed`, + a stream adapter) | agent-runtime `ollama-stream.ts`, Chrome `localRuntimes.ts` probe |
 | Weight store | ONE machine store: `~/.builderforce/models` (`BFI_MODELS_DIR`), with sha256 and resumable download; VS Code `hostBfi/modelFiles.ts` points at it | VS Code `globalStorage/local-models`; the duplicated `models_dir()` in `bf-local`. Browser Cache Storage stays (a different host) |

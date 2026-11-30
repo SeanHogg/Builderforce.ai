@@ -1,12 +1,8 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { openSourceBySlug } from '@/lib/openSourcePackages';
+import { DesktopDownload } from '@/components/desktop/DesktopDownload';
 import { renderInlineCode } from './inlineCode';
 
-/** Synapse ships from its own repository — the `builderforce-inference` row of the
- *  open-source registry; this is its newest release. */
-const SYNAPSE_REPO_URL = openSourceBySlug('builderforce-inference')?.repoUrl;
-const DESKTOP_RELEASES_URL = SYNAPSE_REPO_URL ? `${SYNAPSE_REPO_URL}/releases/latest` : '/open-source';
 const DESKTOP_POST_PATH = '/blog/your-private-evermind-on-your-machine';
 
 type Point = { title: string; desc: string };
@@ -36,11 +32,10 @@ export default async function DesktopAppDownload() {
         .syn-card h3 { font-family: var(--font-display); font-weight: 600; font-size: var(--font-size-body); color: var(--text-primary); margin: 0 0 6px; }
         .syn-card p { font-size: var(--font-size-small); color: var(--text-secondary); line-height: 1.6; margin: 0; }
         .syn-privacy { font-size: var(--font-size-small); color: var(--text-muted); margin: 18px 0 0; }
-        .syn-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
-        .syn-cta a { display: inline-flex; align-items: center; gap: 6px; padding: 12px 22px; border-radius: var(--radius-lg, 12px);
-          font-family: var(--font-display); font-weight: 600; font-size: var(--font-size-small); text-decoration: none; }
-        .syn-cta .syn-primary { background: linear-gradient(135deg, var(--coral-bright), var(--coral-dark)); color: var(--text-on-accent); }
-        .syn-cta .syn-ghost { border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-primary); }
+        .syn-cta { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-top: 18px; }
+        .syn-cta .syn-ghost { display: inline-flex; align-items: center; gap: 6px; padding: 12px 22px; border-radius: var(--radius-lg, 12px);
+          font-family: var(--font-display); font-weight: 600; font-size: var(--font-size-small); text-decoration: none;
+          min-height: 48px; border: 1px solid var(--border-subtle); background: var(--surface-card); color: var(--text-primary); }
         .syn-cta .syn-ghost:hover { border-color: var(--border-accent); }
       `}</style>
       <span className="syn-eyebrow">{t('eyebrow')}</span>
@@ -56,9 +51,7 @@ export default async function DesktopAppDownload() {
       </div>
       <p className="syn-privacy">{t('privacy')}</p>
       <div className="syn-cta">
-        <a href={DESKTOP_RELEASES_URL} className="syn-primary" target="_blank" rel="noopener noreferrer">
-          {t('download')} →
-        </a>
+        <DesktopDownload variant="section" />
         <Link href={DESKTOP_POST_PATH} className="syn-ghost">
           {t('readMore')} →
         </Link>

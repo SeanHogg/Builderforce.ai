@@ -14,6 +14,7 @@
  */
 import {
   isServerStampedRuntimeId,
+  type LegacyRuntimeId,
   normalizeLocalRuntimeId,
   type ServerStampedRuntimeId,
 } from '@seanhogg/builderforce-local-inference';
@@ -24,7 +25,7 @@ import {
  * `bfi-serve`: accepted via `normalizeLocalRuntimeId`, stored as the current id; INF-G019 drops it).
  * Stored provenance always carries the current id.
  */
-export type ClientResultEngine = ServerStampedRuntimeId;
+export type ClientResultEngine = ServerStampedRuntimeId | LegacyRuntimeId;
 
 
 /** `llm_usage_log.model` is varchar(200); the contract is tighter. */

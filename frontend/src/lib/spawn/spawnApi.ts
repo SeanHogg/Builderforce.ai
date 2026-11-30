@@ -8,6 +8,7 @@
  * expected, so a refusal is not filed as a fault.
  */
 import { apiRequest } from '@/lib/apiClient';
+import { oncePerPage } from '@/lib/oncePerPage';
 
 export interface SpawnPack {
   id: string;
@@ -70,28 +71,7 @@ export interface SpawnParentView extends SpawnPrices {
 /** The refusals a Spawn call may answer with — every one is a sentence in `spawn.errors`. */
 const EXPECTED = [400, 402, 403, 404, 409];
 
-/** Where the newest installers are; a null platform has no installer yet. */
-export interface SpawnInstallers {
-  version: string | null;
-  releaseUrl: string | null;
-  windows: string | null;
-  macArm: string | null;
-  macIntel: string | null;
-  /** Optional: older API responses omit it. */
-  linux?: string | null;
-}
-
-/** A public read made once per page load (every button shares it) and retried after a failure. */
-function oncePerPage<T>(path: string): () => Promise<T> {
-  let pending: Promise<T> | null = null;
-  return () => {
-    pending ??= apiRequest<T>(path, { auth: 'none' }).catch((error) => { pending = null; throw error; });
-    return pending;
-  };
-}
-
 export const fetchSpawnPrices = oncePerPage<SpawnPrices>('/api/spawn/prices');
-export const fetchSpawnInstallers = oncePerPage<SpawnInstallers>('/api/spawn/downloads');
 
 export function fetchSpawnAccount(): Promise<SpawnAccount> {
   return apiRequest<SpawnAccount>('/api/spawn/account', { auth: 'tenant', expectedErrors: EXPECTED });

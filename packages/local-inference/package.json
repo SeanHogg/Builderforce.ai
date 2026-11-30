@@ -38,7 +38,7 @@
     }
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.93"
+    "@seanhogg/builderforce-memory": "^2026.10.94"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.0.0",

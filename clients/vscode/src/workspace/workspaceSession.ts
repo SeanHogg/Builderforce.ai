@@ -3,6 +3,11 @@ import * as bfApi from "../bfApi";
 import { currentCapabilityInputs } from "../tools/capabilityContext";
 import { networkDenied } from "../tools/capabilityStates";
 import { messageOf } from "../shared/messageOf";
+import { onceLatch } from "../shared/onceLatch";
+import { reportExtensionError } from "../diagnostics/errorReporter";
+
+/** Gates the "could not load your Canvas sessions" toast to once per extension-host session. */
+const offlineWarningLatch = onceLatch();
 
 /**
  * THE BOARD THIS EDITOR WORKS IN.
@@ -93,12 +98,17 @@ export async function workspaceCanvasSession(
     // board sees exactly what "the canvas doesn't load" looks like, with nothing
     // anywhere saying the session lookup was refused.
     console.error("[builderforce] could not resolve a Canvas session; falling back to a local board", error);
-    void vscode.window.showWarningMessage(
-      vscode.l10n.t(
-        "BuilderForce: could not load your Canvas sessions ({0}). Showing a local board — your conversation is unaffected.",
-        messageOf(error),
-      ),
-    );
+    void reportExtensionError(error, { operation: "workspace:canvasSession", level: "warning" });
+    // Offline must be quiet: two panels resolve a session on every open, so the toast is
+    // shown at most once per extension-host session; later fallbacks only log.
+    if (offlineWarningLatch()) {
+      void vscode.window.showWarningMessage(
+        vscode.l10n.t(
+          "BuilderForce: could not load your Canvas sessions ({0}). Showing a local board — your conversation is unaffected.",
+          messageOf(error),
+        ),
+      );
+    }
     return localSession(ctx);
   }
 }

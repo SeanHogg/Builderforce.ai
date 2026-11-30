@@ -22,8 +22,7 @@ vi.mock("@seanhogg/builderforce-brain-embedded", async (importOriginal) => {
   };
 });
 
-const { resetBrainRunStore } = await import("@seanhogg/builderforce-brain-embedded");
-const { createLocalBrainPersistence, createLocalChatIdentity, getRunSnapshot } = await import("@seanhogg/builderforce-brain-embedded");
+const { createLocalBrainPersistence, createLocalChatIdentity, getRunSnapshot, resetBrainRunStore } = await import("@seanhogg/builderforce-brain-embedded");
 const { fakeGateway } = await import("../../harness/fakeGateway");
 const { createBrainRunHost, CHAT_IDENTITY_TIMEOUT_MS } = await import("./brainRunHost");
 const { transientRunPersistence } = await import("../native/nativeRunStream");

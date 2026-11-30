@@ -743,10 +743,6 @@ export async function startDispatchedExecution(
         actingUserId: opts?.actingUserId ?? null, cloudBound: true,
       });
       if (refusedAsCloud) return refusedAsCloud;
-      // Same order as a run that was cloud-bound from the start: admitted first, then
-      // entitlement / ticket-branch checked (a refusal here fails the admitted run).
-      const refusal = await checkCloudStart();
-      if (refusal) return refuseCloudStart(refusal);
     }
 
     // Every cloud run is driven by the durable runner (CloudRunnerDO). The run carries
@@ -757,6 +753,14 @@ export async function startDispatchedExecution(
     // be QUEUED": a linked GitHub repo whose default branch carries the agent
     // workflow. Resolved inside orchestrate() because it costs a GitHub call.
     const wantsGithubActions = surface === 'github_actions';
+
+    // A host-bound run that fell back to the cloud is entitlement-checked only when the cloud will actually start it
+    // (after admission, as for a run that was cloud-bound from the start). With no executor available nothing is
+    // dispatched to the cloud, and the run ends below as 'runtime unavailable' without being refused for a plan.
+    if (hostBound && (hasCloudRunner || wantsGithubActions)) {
+      const refusal = await checkCloudStart();
+      if (refusal) return refuseCloudStart(refusal);
+    }
 
     // The payload the run is dispatched with. Once `orchestrate` resolves the executor
     // it re-stamps this (and the executions row) with `executor` so the orphan reaper /

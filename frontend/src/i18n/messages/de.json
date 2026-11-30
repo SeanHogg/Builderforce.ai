@@ -37142,7 +37142,21 @@
     ],
     "privacy": "Indexierung, Embeddings, Gedächtnis und Training laufen lokal. Ihr Code wird nie hochgeladen, und nichts, was Ihr Evermind lernt, verlässt den Rechner, solange Sie es nicht veröffentlichen.",
     "download": "Für Windows, macOS oder Linux herunterladen",
-    "readMore": "So funktioniert es"
+    "readMore": "So funktioniert es",
+    "installer": {
+      "windows": "Für Windows laden",
+      "mac": "Für Mac laden",
+      "linux": "Für Linux laden",
+      "windowsShort": "Windows",
+      "macArm": "Mac (Apple-Chip)",
+      "macIntel": "Mac (Intel)",
+      "linuxShort": "Linux",
+      "alsoFor": "Auch für:",
+      "needsComputer": "Die Desktop-App läuft auf einem Windows-PC, einem Mac oder einem Linux-Rechner.",
+      "all": "Alle Downloads",
+      "firstRunWindows": "Windows zeigt eventuell „Der Computer wurde durch Windows geschützt“. Tipp auf Weitere Informationen, dann Trotzdem ausführen.",
+      "firstRunMac": "Zum ersten Mal auf dem Mac: Wenn es sich nicht öffnet, geh zu Systemeinstellungen → Datenschutz & Sicherheit und klick auf Dennoch öffnen."
+    }
   },
   "siteBadge": {
     "body": "Kostenlose Websites zeigen ein kleines „Made with Builderforce.ai“-Abzeichen.",
@@ -37369,19 +37383,6 @@
       "lede": "Schreib das Spiel, das du willst. Spawn baut es in Roblox Studio.",
       "start": "Starte deine Gratis-Woche",
       "fine": "7 Tage gratis · dann 1,99 $/Monat · ohne Karte starten"
-    },
-    "download": {
-      "windows": "Für Windows laden",
-      "mac": "Für Mac laden",
-      "any": "Spawn laden",
-      "windowsShort": "Windows",
-      "macArm": "Mac (Apple-Chip)",
-      "macIntel": "Mac (Intel)",
-      "alsoFor": "Auch für:",
-      "needsComputer": "Spawn läuft auf einem Windows-PC oder Mac mit Roblox Studio.",
-      "all": "Alle Downloads",
-      "firstRunWindows": "Windows zeigt eventuell „Der Computer wurde durch Windows geschützt“. Tipp auf Weitere Informationen, dann Trotzdem ausführen.",
-      "firstRunMac": "Zum ersten Mal auf dem Mac: Wenn es sich nicht öffnet, geh zu Systemeinstellungen → Datenschutz & Sicherheit und klick auf Dennoch öffnen."
     },
     "play": {
       "pick": "Probier’s: tipp ein Spiel an 👇",

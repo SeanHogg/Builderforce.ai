@@ -274,14 +274,17 @@ export function isServerStampedRuntimeId(value: unknown): value is ServerStamped
  * settings, telemetry from older clients). `synapse` was the `bfi serve` engine's id; the label stays "Synapse".
  * INF-G019 drops this table one release after the rename.
  */
-export const LEGACY_RUNTIME_IDS: Readonly<Record<string, LocalRuntimeId>> = { synapse: 'bfi-serve' };
+export const LEGACY_RUNTIME_IDS = { synapse: 'bfi-serve' } as const satisfies Readonly<Record<string, LocalRuntimeId>>;
+
+/** A retired runtime spelling still accepted at a wire boundary (INF-G019 drops it with the table). */
+export type LegacyRuntimeId = keyof typeof LEGACY_RUNTIME_IDS;
 
 /**
  * THE one reader of a runtime id arriving from outside (a ref segment, a setting, a telemetry field): a
  * current id passes through, a retired spelling maps to its current id, anything else is undefined.
  */
 export function normalizeLocalRuntimeId(id: string): LocalRuntimeId | undefined {
-  const legacy = Object.prototype.hasOwnProperty.call(LEGACY_RUNTIME_IDS, id) ? LEGACY_RUNTIME_IDS[id] : undefined;
+  const legacy = Object.prototype.hasOwnProperty.call(LEGACY_RUNTIME_IDS, id) ? LEGACY_RUNTIME_IDS[id as LegacyRuntimeId] : undefined;
   if (legacy) return legacy;
   return isLocalRuntimeId(id) ? id : undefined;
 }

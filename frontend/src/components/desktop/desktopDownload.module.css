@@ -1,0 +1,42 @@
+/* The ONE desktop download button. Theme tokens only; every width works down to 360px. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  border-radius: var(--radius-full);
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+  background: linear-gradient(135deg, var(--coral-bright), var(--coral-dark));
+  color: var(--text-on-accent);
+  transition: transform 120ms ease;
+}
+.button:hover { transform: translateY(-2px); }
+.button:active { transform: translateY(1px); }
+
+.small { composes: button; min-height: 40px; padding: 0 16px; font-size: var(--font-size-body); }
+.big { composes: button; min-height: 64px; padding: 0 32px; font-size: var(--font-size-section); width: fit-content; }
+.section { composes: button; min-height: 48px; padding: 0 22px; font-size: var(--font-size-small); }
+
+.download { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.centered { justify-items: center; text-align: center; }
+.fine { margin: 0; color: var(--text-muted); font-size: var(--font-size-small); }
+.inlineLink { color: var(--text-secondary); font-weight: 700; }
+.inlineLink:hover { color: var(--text-primary); }
+.firstRun {
+  margin: 0;
+  max-width: 46ch;
+  padding: 8px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--info-bg);
+  color: var(--text-primary);
+  font-size: var(--font-size-small);
+  line-height: 1.45;
+}
+
+@media (max-width: 560px) {
+  .big { width: 100%; padding: 0 20px; font-size: var(--font-size-card-title); }
+}

@@ -46,6 +46,7 @@ export {
   isServerStampedRuntimeId,
   normalizeLocalRuntimeId,
   localRuntime,
+  type LegacyRuntimeId,
   type LocalEndpoint,
   type LocalEndpoints,
   type LocalRuntime,

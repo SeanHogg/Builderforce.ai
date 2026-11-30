@@ -99,3 +99,14 @@ describe('vector helpers', () => {
     expect(() => cosineSimilarity([1, 2], [1, 2, 3])).toThrow(/mismatch/);
   });
 });
+
+describe('cosineSimilarity delegates to memory', () => {
+  it('regression: equals memory cosineSimilarity for equal lengths and still throws on a length mismatch', async () => {
+    const { cosineSimilarity: owner } = await import('@seanhogg/builderforce-memory/retrieval');
+    const a = Float32Array.from([1, 2, 3]);
+    const b = Float32Array.from([3, 2, 1]);
+    expect(cosineSimilarity(a, b)).toBe(owner(a, b));
+    expect(cosineSimilarity(a, new Float32Array(3))).toBe(0);
+    expect(() => cosineSimilarity(a, new Float32Array(2))).toThrow(/length mismatch/);
+  });
+});

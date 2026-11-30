@@ -37142,7 +37142,21 @@
     ],
     "privacy": "La indexación, los embeddings, la memoria y el entrenamiento se ejecutan en local. Tu código nunca se sube y nada de lo que aprende tu Evermind sale del equipo salvo que lo publiques.",
     "download": "Descargar para Windows, macOS o Linux",
-    "readMore": "Cómo funciona"
+    "readMore": "Cómo funciona",
+    "installer": {
+      "windows": "Descargar para Windows",
+      "mac": "Descargar para Mac",
+      "linux": "Descargar para Linux",
+      "windowsShort": "Windows",
+      "macArm": "Mac (chip Apple)",
+      "macIntel": "Mac (Intel)",
+      "linuxShort": "Linux",
+      "alsoFor": "También para:",
+      "needsComputer": "La aplicación de escritorio funciona en un PC con Windows, un Mac o un equipo con Linux.",
+      "all": "Todas las descargas",
+      "firstRunWindows": "Windows puede decir “Windows protegió su PC”. Toca Más información y luego Ejecutar de todas formas.",
+      "firstRunMac": "La primera vez en Mac: si no se abre, ve a Ajustes del Sistema → Privacidad y seguridad y pulsa Abrir igualmente."
+    }
   },
   "siteBadge": {
     "body": "Los sitios gratuitos muestran una pequeña insignia «Made with Builderforce.ai».",
@@ -37369,19 +37383,6 @@
       "lede": "Escribe el juego que quieres. Spawn lo construye en Roblox Studio.",
       "start": "Empieza tu semana gratis",
       "fine": "7 días gratis · luego 1,99 $/mes · sin tarjeta para empezar"
-    },
-    "download": {
-      "windows": "Descargar para Windows",
-      "mac": "Descargar para Mac",
-      "any": "Descargar Spawn",
-      "windowsShort": "Windows",
-      "macArm": "Mac (chip Apple)",
-      "macIntel": "Mac (Intel)",
-      "alsoFor": "También para:",
-      "needsComputer": "Spawn funciona en un PC con Windows o un Mac con Roblox Studio.",
-      "all": "Todas las descargas",
-      "firstRunWindows": "Windows puede decir “Windows protegió su PC”. Toca Más información y luego Ejecutar de todas formas.",
-      "firstRunMac": "La primera vez en Mac: si no se abre, ve a Ajustes del Sistema → Privacidad y seguridad y pulsa Abrir igualmente."
     },
     "play": {
       "pick": "Pruébalo: toca un juego 👇",

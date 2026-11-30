@@ -37142,7 +37142,21 @@
     ],
     "privacy": "L’indexation, les embeddings, la mémoire et l’entraînement s’exécutent en local. Votre code n’est jamais envoyé, et rien de ce qu’apprend votre Evermind ne quitte la machine sans que vous le publiiez.",
     "download": "Télécharger pour Windows, macOS ou Linux",
-    "readMore": "Comment ça marche"
+    "readMore": "Comment ça marche",
+    "installer": {
+      "windows": "Télécharger pour Windows",
+      "mac": "Télécharger pour Mac",
+      "linux": "Télécharger pour Linux",
+      "windowsShort": "Windows",
+      "macArm": "Mac (puce Apple)",
+      "macIntel": "Mac (Intel)",
+      "linuxShort": "Linux",
+      "alsoFor": "Aussi pour :",
+      "needsComputer": "L’application de bureau fonctionne sur un PC Windows, un Mac ou un ordinateur Linux.",
+      "all": "Tous les téléchargements",
+      "firstRunWindows": "Windows peut afficher « Windows a protégé votre ordinateur ». Touche Informations complémentaires, puis Exécuter quand même.",
+      "firstRunMac": "Première fois sur Mac : si l’app ne s’ouvre pas, va dans Réglages Système → Confidentialité et sécurité et clique sur Ouvrir quand même."
+    }
   },
   "siteBadge": {
     "body": "Les sites gratuits affichent un petit badge « Made with Builderforce.ai ».",
@@ -37369,19 +37383,6 @@
       "lede": "Écris le jeu que tu veux. Spawn le construit dans Roblox Studio.",
       "start": "Commence ta semaine gratuite",
       "fine": "7 jours gratuits · puis 1,99 $/mois · sans carte pour commencer"
-    },
-    "download": {
-      "windows": "Télécharger pour Windows",
-      "mac": "Télécharger pour Mac",
-      "any": "Télécharger Spawn",
-      "windowsShort": "Windows",
-      "macArm": "Mac (puce Apple)",
-      "macIntel": "Mac (Intel)",
-      "alsoFor": "Aussi pour :",
-      "needsComputer": "Spawn fonctionne sur un PC Windows ou un Mac avec Roblox Studio.",
-      "all": "Tous les téléchargements",
-      "firstRunWindows": "Windows peut afficher « Windows a protégé votre ordinateur ». Touche Informations complémentaires, puis Exécuter quand même.",
-      "firstRunMac": "Première fois sur Mac : si l’app ne s’ouvre pas, va dans Réglages Système → Confidentialité et sécurité et clique sur Ouvrir quand même."
     },
     "play": {
       "pick": "Essaie : touche un jeu 👇",

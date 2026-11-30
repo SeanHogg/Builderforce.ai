@@ -626,7 +626,11 @@ Source: [unified-platform-gap-review.md](../specs/tasks/unified-platform-gap-rev
   - ships the Spawn extension (`UP-G017`);
   - offers three AI-model project types: Scratch, Existing model and Knowledge pack (as starter kits, `UP-G002`);
   - takes extensions from Open VSX and from manually installed VSIX files (the Microsoft marketplace is not licensed for forks).
-  - Downloads: the Synapse links use `builderforce-inference` `releases/latest`, and headless `bfi`/`bf-context` releases are published with `--latest=false` so that link stays on the last installer release. Spawn's button (`/api/spawn/downloads`, a stub) resolves the newest release that has installers. Repoint both when the fork ships. The product name and copy stay "Synapse".
+  - Downloads: there is ONE desktop download (2026-11-29). Spawn is a project type of Synapse, not a separate app.
+    - The `@builderforce/desktop-installers` contract (`pickDesktopInstallers`, `SYNAPSE_REPO` = `builderforce-inference`) feeds `/api/spawn/downloads`.
+    - That route feeds the one `DesktopDownload` component, used on the Spawn and marketing pages. Its fallback is `builderforce-inference` `releases/latest`.
+    - Headless `bfi`/`bf-context` releases stay `--latest=false`.
+    - The product name and copy stay "Synapse".
   - Design: [synapse-vscode-fork.md](../specs/tasks/synapse-vscode-fork.md). Repo `builderforce-inference/app` (user, 2026-11-27).
   - Shipped: batch 1 (the extension API, the Spawn extension and the runtime-id rename) and batch 2 (the AI project types). See DONE.md.
   - CI built Apple Silicon and Intel macOS DMGs, a Linux Debian package and a Windows installer, each with both extensions. The public release is gated on the production API migration. [Four-platform verification](https://github.com/SeanHogg/builderforce-inference/actions/runs/46077559263)
@@ -721,7 +725,7 @@ Target survivors, one per job:
 Gaps:
 
 - `INF-G001` **The vendored `bfi-web` is stale**: 2026.10.10, while the crate is 2026.10.12. It has no drift guard.
-- `INF-G003` **The KV prefix cache has no engine feeding it.** It moved to brain-embedded `execution/kvcache` (`withPrefixCaches` in `pageEngineSet.ts`), but no page engine implements `kv`, so it is a pass-through. Restore and snapshot also run outside the engine queue. Fix in progress (2026-11-28): serialise inside the queue and implement `kv` on the bfi engine if its worker exposes a KV snapshot.
+- `INF-G003` **Three prefix-KV caches; one Rust owner chosen (user, 2026-11-29).** `bfi-runtime/src/engine/prefix.rs` (multi-entry, native only), `bfi-engine/src/chat.rs` (single slot, web and node) and brain-embedded `execution/kvcache` (TypeScript, no engine feeds it). In progress: prefix.rs moves to one shared crate, `chat.rs` is rewired onto it with a budget option and a reuse signal, and the TypeScript prefix path is deleted. The other kvcache modules (quant, compatibility, runtime, paged, advanced) are kept and wired into engine load and reuse decisions; any Rust API they still need is added in the same pass.
 - `INF-G020` **God files found in the restructure review (2026-11-28):** `studio/src/react/components/StudioPanel.tsx` (1253 lines) and `frontend/src/lib/browserRuntime/workspaceShell.ts` (429). Split each into a container, hooks and a typed client. `bfiEngine.ts` (430) is being split with INF-G003.
 - `INF-G005` **About 9 model catalogs exist**, and agent-runtime hard-codes context windows and prices (`models-config.providers.ts`, `*-models.ts`).
 - `INF-G007` **3 fit/hardware-budget implementations exist** (Rust `bfi-runtime` fit and `kv_plan`, TS `local-inference/fit.ts`, webcontainers `adaptive/`). The `bf-local` copy was deleted with Synapse.

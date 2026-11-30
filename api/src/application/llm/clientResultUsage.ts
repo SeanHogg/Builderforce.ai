@@ -9,6 +9,7 @@
  *
  * `recordUsageRow` never throws: usage logging must not fail the request it records.
  */
+import { normalizeLocalRuntimeId } from '@seanhogg/builderforce-local-inference';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import type { ClientResultProvenance } from './clientResult';
@@ -18,10 +19,15 @@ export const CLIENT_RESULT_USAGE_SOURCE = 'client-result';
 export const CLIENT_RESULT_USAGE_ROLE = 'utility';
 const MODEL_REF_MAX = 128;
 
+/** The current runtime id for a provenance's engine — a retired spelling (`synapse`) is stored as its current id. */
+function currentEngine(provenance: ClientResultProvenance): string {
+  return normalizeLocalRuntimeId(provenance.engine) ?? provenance.engine;
+}
+
 /** `local/<engine>/<model>` with the client-chosen model reduced to a safe charset. */
 export function clientResultModelRef(provenance: ClientResultProvenance): string {
   const safe = provenance.model.replace(/[^A-Za-z0-9._:-]+/g, '-').replace(/^-+|-+$/g, '') || 'unknown';
-  return `local/${provenance.engine}/${safe}`.slice(0, MODEL_REF_MAX);
+  return `local/${currentEngine(provenance)}/${safe}`.slice(0, MODEL_REF_MAX);
 }
 
 export async function recordClientResultUsage(
@@ -35,7 +41,7 @@ export async function recordClientResultUsage(
     llmProduct: 'builderforceLLM',
     model: clientResultModelRef(args.provenance),
     usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-    metadata: { source: CLIENT_RESULT_USAGE_SOURCE, engine: args.provenance.engine, clientModel: clientResultModelRef(args.provenance) },
+    metadata: { source: CLIENT_RESULT_USAGE_SOURCE, engine: currentEngine(args.provenance), clientModel: clientResultModelRef(args.provenance) },
     useCase: args.useCase,
     byo: false,
     calls: 1,

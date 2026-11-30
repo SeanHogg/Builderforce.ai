@@ -7,49 +7,11 @@
  * quantization-aware execution, and gated advanced decode paths.
  */
 
-import type { ChatCompletionsRequest } from '../../pageEngines/types';
-
-/** An opaque, byte-sized snapshot of the KV state covering an exact token prefix. */
-export interface KvState {
-  /** The exact token ids the state covers (the prompt prefix it was computed from). */
-  tokens: readonly number[];
-  /** Engine-private payload. Only the engine that produced it can restore it. */
-  data: unknown;
-  /** Resident size of `data`, charged against the prefix store's byte bound. */
-  bytes: number;
-}
-
-/**
- * KV snapshot/restore port a page engine MAY expose (`PageEngine.kv`). `withPrefixCache`
- * serializes whole turns (tokenize → restore → generate → snapshot) behind ONE queue, so
- * one turn's KV state never interleaves with another's.
- *
- * Contract: after `restore(state)` the NEXT chat whose prompt tokens start with
- * `state.tokens` must prefill only the remaining tokens, and must always re-evaluate at
- * least the final prompt token (so a fully matching prompt still yields logits). A failed
- * `restore` must leave the engine clean (as if never restored).
- */
-export interface KvStatePort {
-  /** The five parts that must ALL match before a state may be restored. */
-  compatibility(): CompatibilityParts;
-  /** Token ids of the rendered prompt for this request, using the loaded model's tokenizer. */
-  tokenize(body: ChatCompletionsRequest): number[] | Promise<number[]>;
-  /**
-   * State covering the first `upTo` tokens of the most recently tokenized / generated
-   * prompt. Called after a completion ends.
-   */
-  snapshot(upTo: number): Promise<KvState>;
-  restore(state: KvState): Promise<void>;
-  /** Drop whatever KV state is live. Called when a `restore` throws part-way, so the next
-   *  turn prefills from empty rather than from a half-restored state. */
-  reset?(): void | Promise<void>;
-}
-
 /** Quantization formats Phase 5 routes on. `fp16` is local to this module. */
 export type KvQuantization = 'q4' | 'q5' | 'q8' | 'fp16';
 
 /** Backend kinds a quant plan may target. Matches Phase 1 `BackendKind`. */
-export type KvBackendKind = 'onnx' | 'wllama' | 'webllm' | 'mock';
+export type KvBackendKind = 'onnx' | 'wllama' | 'webllm' | 'bfi' | 'mock';
 
 /**
  * Everything that MUST match before any KV state is reused.

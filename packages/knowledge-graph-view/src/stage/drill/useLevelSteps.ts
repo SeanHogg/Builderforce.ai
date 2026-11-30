@@ -72,7 +72,7 @@ export interface LevelSteps {
 export function useLevelSteps(i: LevelStepsIn): LevelSteps {
     const { bus, state, pending, goal, blocked, add, setTrail, ms, band, candidates, stack, leaveCode, codeBack, outToBand, stepIn } = i;
 
-    // The skip rule (checked as each placement settles): a system or an app that holds exactly one child is not stood on, its child is entered in its place. The
+    // The skip rule: a system or an app that holds exactly one child is not stood on, its child is entered in its place. The
     // placement's own level descriptor says what the level holds; the nest entry follows the frame it was recorded for, and keeps
     // the mark it was entered from (the folder's), apart from the drill key it is rewritten to.
     useEffect(() => bus.onSettle(() => {

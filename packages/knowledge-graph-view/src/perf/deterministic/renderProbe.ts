@@ -137,9 +137,9 @@ export async function probeViews(graph: KnowledgeGraph, host: ViewHost): Promise
         }
 
         // The camera bar's View group only: other segmented controls (the panel dock, drawers) carry `data-seg` too.
-        const bar = (): Element | null => container.querySelector(`[role="radiogroup"][aria-label="${L.viewModesLabel}"]`);
+        const bar = (): Element | null => container.querySelector(`[role="group"][aria-label="${L.viewModesLabel}"]`);
         const seg = (id: string): HTMLButtonElement | null => bar()?.querySelector<HTMLButtonElement>(`[data-seg="${id}"]`) ?? null;
-        const current = (): string | null | undefined => bar()?.querySelector('[data-seg][aria-checked="true"]')?.getAttribute('data-seg');
+        const current = (): string | null | undefined => bar()?.querySelector('[data-seg][aria-pressed="true"]')?.getAttribute('data-seg');
 
         await visit('boot', () => { container = host.render(tree); });
         const first = current();

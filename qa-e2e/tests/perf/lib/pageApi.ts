@@ -21,7 +21,7 @@ export interface ChatRunResult {
   /** Prompt tokens per second of time-to-first-token; null without `promptTokens`. */
   prefillTokensPerSecond: number | null;
   totalMs: number;
-  /** Tokens the KV prefix cache restored instead of prefilling; null when the engine has no KV port. */
+  /** Tokens the engine's prefix-KV cache reused instead of prefilling (bfi `reusedPrefixTokens`); null when the engine reports none. */
   reusedTokens: number | null;
 }
 
@@ -34,7 +34,7 @@ export interface InferencePageApi {
   remove(variant: InferenceVariant, ref: string): Promise<void>;
   /** Load the model into the engine (a one-token completion); ms. */
   load(variant: InferenceVariant, model: string): Promise<{ ms: number }>;
-  /** Drop the KV prefix store so the next run prefills in full. */
+  /** Kept for the harness contract: the engine's prefix cache is per fresh page, so this is a no-op. */
   clearPrefixCache(variant: InferenceVariant): Promise<void>;
   /** One streamed completion over the shared prompt, measured. */
   chat(variant: InferenceVariant, model: string, options: { maxTokens: number; prompt?: 'long' | 'short' }): Promise<ChatRunResult>;

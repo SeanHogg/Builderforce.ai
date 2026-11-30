@@ -10,7 +10,6 @@
  */
 
 import type { LocalRuntimeId, LocalRuntimeProbe } from '@seanhogg/builderforce-local-inference';
-import type { KvStatePort } from '../execution/kvcache/types';
 import { reportPageEngineFailure } from './engineFailure';
 
 /** The request as the streamer sends it: OpenAI `chat.completions` JSON. Gateway-only
@@ -60,13 +59,6 @@ export interface PageEngine {
    * non-2xx and the failover moves on before the user saw anything.
    */
   chatCompletions(body: ChatCompletionsRequest, signal?: AbortSignal): Promise<AsyncIterable<ChatCompletionChunk>>;
-  /**
-   * OPTIONAL KV-state capability. An engine that can snapshot and restore the KV state of
-   * a prompt prefix exposes it here (it may be a getter that is `undefined` until a model
-   * is loaded, or when the loaded model lacks it). `withPrefixCache`
-   * (`execution/kvcache/backendCache.ts`) uses it; engines without it work unchanged.
-   */
-  readonly kv?: KvStatePort;
 }
 
 /** A refusal with the HTTP status the shim answers it with. */

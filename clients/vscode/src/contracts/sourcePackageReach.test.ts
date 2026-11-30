@@ -44,12 +44,12 @@ describe('reachOutside', () => {
     write('shared/unreached.ts', "import '@builderforce/agent-loop';\n");
 
     const scanner = createImportScanner({ ts, repoRoot: fixtureRoot });
-    const reached = await scanner.reachOutside([projectSrc], '@builderforce/');
+    const reached = await scanner.reachOutside([projectSrc], ['@builderforce/', '@seanhogg/builderforce-']);
     // `.js` maps onto the `.ts` source; the import back into the project and the one into
     // `node_modules` are not followed; a sibling nothing imports is not reached.
     expect(reached).toEqual([helper, protocol].sort());
 
-    const sites = await scanner.scan([projectSrc, ...reached], '@builderforce/');
+    const sites = await scanner.scan([projectSrc, ...reached], ['@builderforce/', '@seanhogg/builderforce-']);
     expect(sites.map((site) => site.specifier)).toEqual(['@seanhogg/builderforce-local-inference']);
   });
 });

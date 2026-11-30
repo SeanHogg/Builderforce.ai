@@ -78,7 +78,11 @@ export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<Wa
       if (entry.kind === "dir") {
         const name = entry.path.split("/").pop() ?? entry.path;
         if (!o.dirFilter(name, entry.path)) continue;
-        if (o.maxDepth !== undefined && depthOf(entry.path) - startDepth > o.maxDepth) continue;
+        if (o.maxDepth !== undefined && depthOf(entry.path) - startDepth > o.maxDepth) {
+          // A directory at the depth limit still reports its immediate `.git` as a repo marker: noted, never entered.
+          if (name === ".git" && depthOf(entry.path) - startDepth === o.maxDepth + 1) dirs.push(entry.path);
+          continue;
+        }
         // Prune directories the glob cannot reach so the match budget is not spent on unrelated trees.
         if (o.glob && !dirMayContainGlobMatch(entry.path, o.glob, o.scope)) continue;
         dirs.push(entry.path);

@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { BrandLockup } from '@/components/BrandLockup';
 import { SPAWN_ROUTE } from '@/lib/spawn/spawnLinks';
 import { SpawnAccountLink } from './SpawnAccountLink';
-import { SpawnDownloadButton } from './SpawnDownloadButton';
+import { DesktopDownload } from '@/components/desktop/DesktopDownload';
 import styles from './spawn.module.css';
 
 /**
@@ -24,7 +24,7 @@ export async function SpawnShell({ children }: { children: ReactNode }) {
         </BrandLockup>
         <div className={styles.barActions}>
           <SpawnAccountLink />
-          <span className={styles.barDownload}><SpawnDownloadButton compact /></span>
+          <span className={styles.barDownload}><DesktopDownload variant="compact" /></span>
         </div>
       </header>
       {children}

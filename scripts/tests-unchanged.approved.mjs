@@ -126,6 +126,20 @@ export const APPROVED_PERMANENT = [
     reason: "Stale premise since cda0c33e9: the turn after planning closes is a CODE turn, capped by roleCap.ts (22 tools, no catalog-order backfill), so a 64-tool menu can no longer appear there. The fixture shrinks so that 'a catalog the limit holds whole is never trimmed' still holds under the code cap. Re-approved 2026-11-21 (operator, agent-execution-efficiency review): a tool the conversation already called stays advertised in the next run (runStore/conversationPins.ts, capped at 8 and by the role cap); the old rule dropped it and a run called a tool missing from its menu. Re-approved 2026-11-25 (operator, via the session; 210986709): runs are routed by default and a question starts in the code stage, whose role cap has no hand_off, so the two plan-stage cases name the person's own full-pipeline override to stay on the plan stage they test.",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'clients/vscode/src/contracts/sourcePackageReach.test.ts',
+    blob: '95ae84b334416ccd5574d5a41726719f644d90e3',
+    changed: "The scan needle adds `@seanhogg/builderforce-` beside `@builderforce/`; no assertion changes.",
+    reason: "The local-inference package was renamed to `@seanhogg/builderforce-local-inference` for its npm publish (2026-11-28); the fixture's import moved with it, so the needle must match both prefixes. Approved by the user 2026-11-29.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'agent-runtime/src/agents/converged-coding-tools.test.ts',
+    blob: '2d9b31c2e2005de3f9b1ede529c87bbfaaa16c60',
+    changed: "The 'withholds semantic_search when the desktop probe is absent' case now asserts the local fallback: semantic_search is offered beside repo_map, backed by the local code index.",
+    reason: "Intended change (ef6d7b8c8 'MCP'): repo_map and semantic_search are always offered, falling back to the local code index and repo map when Desktop is absent. Approved by the user 2026-11-29.",
+    approvedBy: APPROVED_BY,
+  },
 ];
 
 /**

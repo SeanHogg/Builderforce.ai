@@ -911,33 +911,60 @@ A legacy read is therefore visible. The deprecation note required by §6 is that
 
 ##### 1.3 Launcher options (item 29)
 
-Added to `LocalLauncherOptions` in `packages/browser/src/launcher/server/launcher.ts`. `assetsDir` is the primary asset source for `launcherAssets.ts` and `dotnetBundle.ts`. `import.meta.url` remains only when `assetsDir` is omitted (dev). Bind stays `127.0.0.1`.
+Added to `LocalLauncherOptions` in `packages/browser/src/launcher/server/launcher.ts`. `assetsDir` is the primary asset source for `launcherAssets.ts` and `dotnetBundle.ts`. `import.meta.url` remains only when `assetsDir` is omitted (dev). **Bind stays `127.0.0.1` unless the host opts in** (`host` / `lan`, below).
 
 ```ts
 assetsDir?: string;
-frameAncestors?: string;                 // default 'self'
-apiIngress?: { prefix: '/api'; target: string };
-setup?: string[];
-startPage?: string;
-reportToken?: string;                    // absent = POST /__bf/report is not mounted
-onReport?(report: PreviewReport): void;
+frameAncestors?: readonly string[];      // https: / vscode-webview: origins; the page origin is always first
+ignoredDirs?: readonly string[];         // file API and live sync skip these
+// Item 29 — each of these also has a manifest field (see "Host-side manifest fields"); the option wins.
+ingress?: readonly { path: string; target: string }[];   // same-origin proxies to host-side services
+ingressAllowedHosts?: readonly string[]; // non-loopback proxy targets: the HOST only, never the manifest
+setup?: readonly string[];               // command lines run before the services start
+startPage?: string;                      // '/mock.html' shown at '/'
+egress?: readonly string[];              // validated: https/wss origins, no path, no bare-suffix wildcard
+cdnPins?: readonly string[];             // 'name@range'
+staticFallback?: boolean;                // default true: no manifest -> serve the project as a static site
+onReport?(report: LauncherReport): void; // after POST /__bf/report was scrubbed and written
 onLog?(line: string): void;
 onError?(error: unknown): void;
-egress?: string[];                       // each entry must be a host; else a typed issue
-cdnPins?: string[];
-ignoredDirs?: string[];                  // file API and live sync skip these
+host?: string; lan?: boolean;            // opt-in LAN access (CLI: --host <addr>, --lan)
+reportToken?: string;                    // unchanged: the PREVIEW origins' POST /__bfwc/report only
 ```
 
-Open as of 2026-11-24: of these, only `frameAncestors` (as a single string) and the existing `dotnetBundleDir` override are in source. The rest is still to build, with these constraints:
+The launcher returns `lanUrl` and `warnings` beside `url`. How each one is held:
 
-- `assetsDir` (already accepted as an alias for `distDir`): resolve explicit paths and check realpath containment for every served asset, the same way `dotnetBundle.ts` does. Prove it through a bundled host, not only `import.meta.url` dev resolution. Keep `distDir` compatible, and test the `dotnetBundleDir` override and its package fallback before changing either.
-- `frameAncestors` becomes a validated allowlist of `https:` or `vscode-webview:` origins. It always includes the launcher page origin.
-- `ignoredDirs` needs tests on both the file API and live sync.
-- `egress` is validated once, by the same read-only-origin rule as the signed web worker policy (ROADMAP, "Apps cannot declare external APIs"). The AI relay does not depend on it. It uses the host path in the W11 ai-resource contract.
-- `apiIngress`: first confirm a same-origin launcher `/api` proxy is still needed, given the shipped service-worker ingress. If it is, reuse `ApplicationSpec.ingress` and its narrowing guarantees rather than a second router.
-- `POST /__bf/report` is separate from the existing preview report route. It writes under `paths.diagnostics`.
+- `assetsDir` (alias for `distDir`): explicit paths, realpath containment for every served asset, the way `dotnetBundle.ts` does. `distDir` stays compatible.
+- `frameAncestors` is a validated allowlist of `https:` or `vscode-webview:` origins; the launcher page origin is always included. `ignoredDirs` is tested on both the file API and live sync.
+- **`egress` has one rule.** It is read by the preview CSP's own egress-source rule (`previewCsp.ts` `isEgressSource`, `MAX_EGRESS`) through `manifestEgress.ts`: an `https`/`wss` origin, no path, no quote or `;`; a wildcard must name a domain (`https://*.example.com`), never a suffix (`https://*.com`) or `*`. An entry the rule refuses is left out and shown as an issue; it is never widened. The accepted list is handed to the page (`LaunchInfo.egress` → `previewEgress`) and is the only widening `sw.js` accepts (`serviceWorkerAllowed`); the URL's `egress` query can never widen it. The AI relay does not depend on it (host path, W11 ai-resource contract).
+- **Ingress proxies are a sibling of `ApplicationSpec.ingress`, not a second router.** The service-worker ingress routes to services running IN the application; a host-side service is outside it, so `/api` to it needs the launcher (`ingress.proxies`, applied on the application's own origin only). Targets are loopback unless the host's `ingressAllowedHosts` names the host; the launcher's own port is refused; only the application's own origin may call (`Sec-Fetch-Site: same-origin`, and `Origin` equal to its own when sent); hop-by-hop headers and the launch token never cross; a `Location` naming the target is rewritten to the proxied path.
+- **`POST /__bf/report` is separate from the preview report route** (`/__bfwc/report`, `reportToken`). It is mounted always, on the host page's origin, behind the **launch token** (403 without it), and its body is credential-scrubbed and capped at 1 MB. The ONE writer (`diagnosticsWriter.ts`) appends it as a JSON line to `launcher-<kind>.jsonl` under `paths.diagnostics` (default `.builderforce/diagnostics`), creating the folder only while every directory on the way is a real directory inside the project; then `onReport` / `onLog` / `onError` are called.
+- **`setup` runs in the page, through the runtime's own spawn path** (`runtime.run`, the one every service uses), sequentially and fail-fast; each step's output goes to `/__bf/report` as a `setup` report. A failing step stops the launch before any service starts.
+- **Static fallback.** A project with no manifest is served as a static site on an origin of its own (`<key>.localhost`, the key derived from the project id): `index.html` (or the start page) at `/`, files by path, GET/HEAD only, never a dotfile, an excluded directory or a link out of the project, and only for the user's or the page's own requests (Fetch Metadata).
+- **LAN access (`host` / `lan`), opt-in.** Beyond loopback EVERY request, on every origin, must carry the launch token (the `x-bfwc-launch-token` header, or the HttpOnly `SameSite=Strict` cookie a first visit to `/?token=…` sets); there is no unauthenticated asset route. The `Host` allowlist stays (an IP literal or the one `host` name answers as the host page; any other name is 403), `frame-ancestors` and the CSP are unchanged, and a warning is printed. `*.localhost` names resolve only on the launcher's machine, so a remote browser reaches the host page and its API, not the application origins.
 
-`POST /__bf/report` (`launcher/server/reportRoute.ts`) checks `reportToken`, then writes the body under the diagnostics folder from §1.1. Starters and `/preview` write `.builderforce/builderforce.json` and never a root manifest.
+Starters and `/preview` write `.builderforce/builderforce.json` and never a root manifest.
+
+##### 1.4a Host-side manifest fields (manifest v1, additive)
+
+Optional keys of `builderforce.json`, read by the local launcher. They are additive, so the manifest **stays `version: 1`**. The spec has no written versioning rule; this follows its precedents: a new optional key or resource type an older reader can ignore stays v1 (`paths`, the `ai` resource), and only a change to what an existing key means is a v2 decision. `ingress.routes` becoming optional loosens, never tightens, what v1 accepts. An older runtime that ignores them still runs the services. Types, validation and the JSON Schema are in `packages/core/src/manifest/` (`types.ts`, `hostSettings.ts`, `schema.ts`); the schema is published at `https://builderforce.ai/schema/app.v1.json` from that same object.
+
+| Key | Shape | Rule |
+|---|---|---|
+| `setup` | `string[]` | Command lines read like a service's `command` (a shell line runs as `bfsh -c`). Run once, in order, before the services; the first non-zero exit stops the launch. |
+| `startPage` | `"/mock.html"` | An HTML file directly in the project, shown at `/` instead of `index.html`. The launcher checks it exists and is contained. |
+| `egress` | `string[]` | Origins previews may reach: `https://api.example.com`, `wss://…`, `https://*.example.com`. No path; a wildcard needs two labels after `*.`; at most 64. Refused entries are issues, never widened. |
+| `cdnPins` | `string[]` | `name@range` (`react@^18.3.0`, `@scope/pkg@~1.2.0`), registry ranges only. Laid over the project's ranges for the package CDN (`withPinnedDependencies`); the CDN's origins carry over. |
+| `ingress.proxies` | `{ path, target }[]` | Same-origin proxy to a host-side service: `path` starts with `/`, is not `/` and never `/__bf…`/`/__bfwc…`; `target` is an http(s) URL with no credentials, query or fragment. Loopback targets only unless the host allows another. `ingress.routes` is now optional (one of the two is required). |
+
+```json
+{ "version": 1,
+  "setup": ["npm install", "npm run build"],
+  "startPage": "/mockup.html",
+  "egress": ["https://api.example.com"],
+  "cdnPins": ["react@^18.3.0"],
+  "ingress": { "proxies": [{ "path": "/api", "target": "http://127.0.0.1:4000" }] } }
+```
 
 ##### 1.4 The one resolver (VSIX)
 

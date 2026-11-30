@@ -27,6 +27,16 @@ import { encodeCompatibilityKey } from './compatibility';
 import { LruCache } from './lru';
 import type { CompatibilityParts } from './types';
 
+/**
+ * KV bytes one token costs: K and V for every layer. `kvDim` is `kvHeads * headDim`;
+ * `elementBytes` is the cache's element width (1 = abstract "fp-ish" units, as the runtime
+ * simulation counts; 2 = f16; 4 = f32). ONE formula for the simulated runtime AND the
+ * `bfi` load plan's prefix-cache budget.
+ */
+export function kvBytesPerToken(layers: number, kvDim: number, elementBytes = 1): number {
+  return layers * kvDim * 2 * elementBytes;
+}
+
 export interface KvPage {
   id: string;
   compatKey: string;

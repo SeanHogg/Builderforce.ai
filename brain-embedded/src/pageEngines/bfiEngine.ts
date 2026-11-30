@@ -42,6 +42,7 @@ import {
 } from '@seanhogg/builderforce-local-inference';
 import { createBfiBackendAdvisor, type BfiBackendAdvisor } from './bfiBackendAdvisor';
 import { bfiChunks, type BfiCrashes } from './bfiChunks';
+import { kvCompatibilityOf, planBfiLoad, type BfiLoadOptions } from './bfiKvPlan';
 import { predictedContext } from './bfiContext';
 import { bfiError, crashError } from './bfiErrors';
 import { cancellable, releasing } from './bfiStreams';
@@ -92,6 +93,7 @@ export interface BfiEngineInstance {
     chunks: ReadableStream<Uint8Array>,
     totalBytes: number,
     onProgress?: (loaded: number, total: number) => void,
+    options?: BfiLoadOptions,
   ): Promise<BfiModelInfo>;
   chat(requestJson: string, onChunk: (chunkJson: string) => void, signal?: AbortSignal): Promise<string>;
   unload(): void;
@@ -170,7 +172,7 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
 
   /** The engine per backend, and the ONE model resident across them. */
   const engines = new Map<LocalBackend, BfiEngineInstance>();
-  let resident: { ref: string; backend: LocalBackend } | undefined;
+  let resident: { ref: string; backend: LocalBackend; compat: string } | undefined;
   const queue = createEngineQueue();
   // What each load actually allocated — the probe's answer once a model has been loaded.
   const served = new Map<string, number>();
@@ -254,9 +256,11 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
   /** `row` resident on `backend`. Called holding the queue, so nothing else loads, evicts
    *  or streams meanwhile; a model resident on another backend (or another model on this
    *  one) is unloaded first. */
-  const residentEngine = async (row: LocalCatalogModel, backend: LocalBackend): Promise<BfiEngineInstance> => {
+  const residentEngine = async (row: LocalCatalogModel, backend: LocalBackend, device: LocalDeviceSupport): Promise<BfiEngineInstance> => {
     const current = engines.get(backend);
-    if (current && resident?.ref === row.ref && resident.backend === backend) return current;
+    // Reused only while the prefix cache's identity is unchanged (`bfiKvPlan.ts`); otherwise reload, which starts a fresh cache.
+    const compat = kvCompatibilityOf(row, backend, device).key;
+    if (current && resident?.ref === row.ref && resident.backend === backend && resident.compat === compat) return current;
     if (resident) {
       const previous = engines.get(resident.backend);
       resident = undefined;
@@ -275,11 +279,12 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     const source = cancellable(stream);
     let info: BfiModelInfo;
     try {
-      info = await engine.load(source.stream, bytes);
+      const loadOptions = planBfiLoad(row, backend, device);
+      info = await engine.load(source.stream, bytes, undefined, Object.keys(loadOptions).length > 0 ? loadOptions : undefined);
     } finally {
       source.cancel();
     }
-    resident = { ref: row.ref, backend };
+    resident = { ref: row.ref, backend, compat };
     if (info.contextTokens > 0 && served.get(row.ref) !== info.contextTokens) {
       served.set(row.ref, info.contextTokens);
       prober.invalidate();
@@ -324,7 +329,7 @@ export function createBfiEngine(options: BfiEngineOptions): BfiPageEngine {
     const release = await queue.acquire(signal);
     let live: BfiEngineInstance;
     try {
-      live = await residentEngine(row, fit.backend);
+      live = await residentEngine(row, fit.backend, device);
     } catch (e) {
       release();
       if (trapped(e)) throw crashError(e);

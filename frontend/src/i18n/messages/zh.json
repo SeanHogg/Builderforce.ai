@@ -37142,7 +37142,21 @@
     ],
     "privacy": "索引、嵌入、记忆和训练都在本地运行。你的代码绝不会上传，你的 Evermind 学到的任何内容，除非你发布，否则都不会离开本机。",
     "download": "下载 Windows、macOS 或 Linux 版",
-    "readMore": "了解原理"
+    "readMore": "了解原理",
+    "installer": {
+      "windows": "下载 Windows 版",
+      "mac": "下载 Mac 版",
+      "linux": "下载 Linux 版",
+      "windowsShort": "Windows",
+      "macArm": "Mac（Apple 芯片）",
+      "macIntel": "Mac（Intel）",
+      "linuxShort": "Linux",
+      "alsoFor": "也适用于：",
+      "needsComputer": "桌面应用可在 Windows 电脑、Mac 或 Linux 电脑上运行。",
+      "all": "全部下载",
+      "firstRunWindows": "Windows 可能会提示“Windows 已保护你的电脑”。点“更多信息”，再点“仍要运行”。",
+      "firstRunMac": "Mac 首次打开：如果打不开，请前往“系统设置 → 隐私与安全性”，点“仍要打开”。"
+    }
   },
   "siteBadge": {
     "body": "免费网站会显示一个小的“Made with Builderforce.ai”徽章。",
@@ -37369,19 +37383,6 @@
       "lede": "输入你想要的游戏，Spawn 就在 Roblox Studio 里把它做出来。",
       "start": "开始免费一周",
       "fine": "7 天免费 · 之后每月 1.99 美元 · 开始时无需银行卡"
-    },
-    "download": {
-      "windows": "下载 Windows 版",
-      "mac": "下载 Mac 版",
-      "any": "下载 Spawn",
-      "windowsShort": "Windows",
-      "macArm": "Mac（Apple 芯片）",
-      "macIntel": "Mac（Intel）",
-      "alsoFor": "也适用于：",
-      "needsComputer": "Spawn 需要装有 Roblox Studio 的 Windows 电脑或 Mac。",
-      "all": "全部下载",
-      "firstRunWindows": "Windows 可能会提示“Windows 已保护你的电脑”。点“更多信息”，再点“仍要运行”。",
-      "firstRunMac": "Mac 首次打开：如果打不开，请前往“系统设置 → 隐私与安全性”，点“仍要打开”。"
     },
     "play": {
       "pick": "试一试：点一个游戏 👇",

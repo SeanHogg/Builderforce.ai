@@ -12,7 +12,6 @@ import {
 } from './compatibility';
 import { LruCache } from './lru';
 import { planQuantization } from './quant';
-import { TokenRadix } from './radix';
 import { createKvCacheRuntime } from './runtime';
 import type { AdvancedCapabilities, KvGenerateRequest } from './types';
 
@@ -68,16 +67,7 @@ describe('compatibility key', () => {
   });
 });
 
-describe('radix + lru primitives', () => {
-  it('finds the longest exact token prefix and nothing semantic', () => {
-    const tree = new TokenRadix<string>();
-    tree.insert([1, 2, 3], 'a');
-    tree.insert([1, 2, 3, 4, 5], 'b');
-    expect(tree.longestPrefix([1, 2, 3, 4, 5, 6])?.value).toBe('b');
-    expect(tree.longestPrefix([1, 2, 9])).toBeUndefined();
-    expect(tree.longestPrefix([9, 1, 2])).toBeUndefined();
-  });
-
+describe('lru primitive', () => {
   it('evicts least-recently-used entries when over capacity', () => {
     const lru = new LruCache<string>(10);
     lru.set('a', 'A', 6);

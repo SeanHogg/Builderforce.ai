@@ -218,7 +218,7 @@
   },
   "optionalDependencies": {
     "@napi-rs/keyring": "2.1.2",
-    "@seanhogg/builderforce-memory": "^2026.10.93",
+    "@seanhogg/builderforce-memory": "^2026.10.94",
     "@seanhogg/builderforce-memory-mcp": "^2026.10.67"
   },
   "engines": {
