@@ -88,7 +88,8 @@ export interface KnowledgeIndexFiles {
  * host has on disk is loaded on idle first, `idleLoadedEmbedder`).
  */
 export interface WarmEmbedderSource {
-    id: 'evermind' | 'ollama';
+    /** The id of the declared chain link this source serves (`EMBEDDER_CHAIN`). */
+    id: string;
     warm(): boolean;
     /** The port over the resident model; undefined when it went cold since `warm()`. */
     port(): EmbedderPort | undefined | Promise<EmbedderPort | undefined>;

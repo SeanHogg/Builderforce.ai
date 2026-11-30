@@ -18,6 +18,7 @@ import {
     type GraphOutline, type KEdge, type KNode, type KnowledgeGraph,
 } from '@seanhogg/builderforce-memory/knowledge';
 import { extensionCategory, fileCategory } from '../fileCategory';
+import { pathOf } from '../graphModel';
 
 export interface OutlineView {
     /** The full graph's files as nodes (kind `file`): the graph's own where it kept them, else built from the outline. */
@@ -115,8 +116,15 @@ export function outlineView(graph: KnowledgeGraph): OutlineView | null {
     return view;
 }
 
-/** Files with source or deployment analysis belong to the code map and architecture tree. */
-export const isArchitectureFile = (node: KNode): boolean => node.pack === 'code' && node.badges?.asset !== 1;
+/** True when a DIRECTORY segment of the path is hidden (starts with `.`): `.github/ci.yml`, `api/.vscode/x.ts`. A root file such as `.eslintrc.js` is not in a hidden folder. */
+export function isInHiddenFolder(path: string): boolean {
+    const dirs = path.split(/[/\\]/).slice(0, -1);
+    return dirs.some((d) => d.startsWith('.') && d !== '.' && d !== '..');
+}
+
+/** Files with source or deployment analysis belong to the code map and architecture tree. Hidden tool folders (`.github`, `.vscode`, `.claude`, ...) are not architecture, whatever their pack. */
+export const isArchitectureFile = (node: KNode): boolean =>
+    node.pack === 'code' && node.badges?.asset !== 1 && !isInHiddenFolder(pathOf(node.ref) ?? '');
 
 /** The files the map reads: the outline's on a truncated graph, else the graph's own file nodes. */
 export function fileNodesOf(graph: KnowledgeGraph): KNode[] {

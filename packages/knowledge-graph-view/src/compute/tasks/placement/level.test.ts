@@ -75,6 +75,22 @@ describe('the level scene (Map and 3D draw ONE level at a time)', () => {
         expect(p.level!.notOnMap).toEqual(lv.notOnMap);
     });
 
+    it('regression: a hidden tool folder (.github) is never a system, app or station of any level', () => {
+        const ci = 'src:sys::.github/workflows/ci.yml';
+        const workflow = { ref: ci, kind: 'file', label: 'ci.yml', pack: 'code', importance: 0.3, origin: 'extracted', partition: 'infrastructure', system: 'repo', app: '.github' } as KnowledgeGraph['nodes'][number];
+        const graph: KnowledgeGraph = { ...oneSystem, nodes: [...oneSystem.nodes, workflow] };
+        const model = buildStageModel(graph);
+        const world = levelOf(graph, model, null);
+        const sys = levelOf(graph, model, { level: 'system', ref: 'repo' });
+        for (const lv of [world, sys]) {
+            expect(lv.children.map((c) => c.name)).not.toContain('.github');
+            expect(lv.children.flatMap((c) => c.refs)).not.toContain(ci);
+        }
+        expect(levelChildren(graph, model, null).map((c) => c.key)).not.toContain('dir:.github');
+        // The same graph without the workflow draws the same children: the hidden folder changes nothing on the map.
+        expect(world.children.map((c) => c.name)).toEqual(levelOf(oneSystem, buildStageModel(oneSystem), null).children.map((c) => c.name));
+    });
+
     it('a footprint is rectangular: aspect = the kind\'s depth ÷ width; heights follow the kind', () => {
         const model = buildStageModel(twoSystems);
         const p = place(twoSystems, model);

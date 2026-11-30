@@ -186,6 +186,22 @@ jobs:
         working-directory: ${{ matrix.builds-first }}
         run: pnpm install --frozen-lockfile
 
+      # The source-only packages this one compiles in (`sources` in .github/scripts/affected-builds.mjs) are
+      # never installed on a clean checkout, so the npm imports in their src resolve from nowhere:
+      # packages/tool-output-policy's `@seanhogg/builderforce-memory/tokens` failed builderforce-mcp's
+      # type-check with TS2307. Install each one that keeps a lockfile, as verify-kernel and the agent
+      # runtime install their source-linked siblings; esbuild then inlines what it imports.
+      - name: Install the compiled-in source packages' dependencies
+        if: matrix.sources
+        env:
+          SOURCES: ${{ join(matrix.sources, ' ') }}
+        run: |
+          for dir in $SOURCES; do
+            if [ -f "$GITHUB_WORKSPACE/$dir/pnpm-lock.yaml" ]; then
+              pnpm --dir "$GITHUB_WORKSPACE/$dir" install --frozen-lockfile
+            fi
+          done
+
       - name: Install
         working-directory: ${{ matrix.dir }}
         run: |
@@ -1056,11 +1072,14 @@ jobs:
       # the run-guards leg with `Cannot find package '@seanhogg/builderforce-memory/knowledge'`.
       # Same two sibling installs as `Verify API`; every leg does them (one rule, not a
       # special case per package), and the leg's own package is already installed above.
+      # packages/tool-output-policy (compiled by run-guards, agent-tools and code) imports
+      # `@seanhogg/builderforce-memory/tokens`, which resolves from ITS node_modules the same way.
       - name: Install the source-linked siblings' dependencies
         run: |
           pnpm --dir ../agent-tools install --frozen-lockfile
           pnpm --dir ../code install --frozen-lockfile
           pnpm --dir ../agent-run install --frozen-lockfile
+          pnpm --dir ../tool-output-policy install --frozen-lockfile
 
       - run: pnpm run test
 

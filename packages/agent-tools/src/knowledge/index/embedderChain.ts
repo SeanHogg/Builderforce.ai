@@ -1,24 +1,29 @@
 /**
- * The host's embedder for the knowledge index (DONE.md, deterministic knowledge index archive,
- * "Where it runs"): the Evermind CPU embed first, then a resident Ollama embedding
- * model — the FIRST that is warm right now. None warm ⇒ no
- * embedder: the index serves exact + lexical and says so (`tiers`), and never mixes
- * vectors of two fingerprints.
+ * The host's embedder for the knowledge index, over the DECLARED chain
+ * (`EMBEDDER_CHAIN` in `@seanhogg/builderforce-memory/knowledge`): the first link whose
+ * source is warm right now. The chain is data — which models, in which order, on which
+ * surface — and this module only walks it. None warm ⇒ no embedder: the index serves
+ * exact + lexical and says so (`tiers`), and never mixes vectors of two fingerprints.
  *
  * Nothing here loads a model on a request's path. A source is warm only while its host
- * already holds one; a model the host merely has ON DISK (an Evermind checkpoint) is
- * loaded on idle first ({@link idleLoadedEmbedder}) and reads cold until it is.
+ * already holds one; a model the host merely has ON DISK is loaded on idle first
+ * ({@link idleLoadedEmbedder}) and reads cold until it is.
  */
 
-import type { EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
+import { EMBEDDER_CHAIN, type EmbedderPort } from '@seanhogg/builderforce-memory/knowledge';
 import type { IdleScheduler, WarmEmbedderSource } from './contract.js';
 
-/** The order the design fixes: Evermind, then Ollama. */
-export const EMBEDDER_ORDER: ReadonlyArray<WarmEmbedderSource['id']> = ['evermind', 'ollama'];
+/** The chain's link ids, in the order the declaration fixes. */
+export const EMBEDDER_ORDER: ReadonlyArray<string> = EMBEDDER_CHAIN.map((link) => link.id);
 
 /** The first warm source's port, in {@link EMBEDDER_ORDER}; undefined when none is warm. */
 export async function resolveWarmEmbedder(sources: readonly WarmEmbedderSource[]): Promise<EmbedderPort | undefined> {
-    const ordered = [...sources].sort((a, b) => EMBEDDER_ORDER.indexOf(a.id) - EMBEDDER_ORDER.indexOf(b.id));
+    // A source the declaration does not name sorts last (it is never preferred over a declared one).
+    const rank = (id: string): number => {
+        const at = EMBEDDER_ORDER.indexOf(id);
+        return at < 0 ? EMBEDDER_ORDER.length : at;
+    };
+    const ordered = [...sources].sort((a, b) => rank(a.id) - rank(b.id));
     for (const source of ordered) {
         let warm = false;
         try { warm = source.warm(); } catch { warm = false; }
@@ -29,33 +34,12 @@ export async function resolveWarmEmbedder(sources: readonly WarmEmbedderSource[]
     return undefined;
 }
 
-/**
- * A single-text embedder (`embed(text)`, e.g. the SSM runtime or memory-mcp's
- * `TextEmbedderLike`) as an {@link EmbedderPort}. The fingerprint names the model and its
- * width, so an index coded under another model is re-embedded, never mixed.
- */
-export function batchEmbedder(single: { embed(text: string): Promise<Float32Array | ArrayLike<number> | null | undefined> }, fingerprint: string, dims: number): EmbedderPort {
-    return {
-        fingerprint: `${fingerprint}:${dims}`,
-        dims,
-        async embed(texts) {
-            const out: Float32Array[] = [];
-            for (const text of texts) {
-                const v = await single.embed(text);
-                if (!v || v.length !== dims) throw new Error(`embedder ${fingerprint} returned ${v ? v.length : 'no'} dims, expected ${dims}`);
-                out.push(v instanceof Float32Array ? v : Float32Array.from(v));
-            }
-            return out;
-        },
-    };
-}
-
 export interface IdleLoadedEmbedderOptions {
     id: WarmEmbedderSource['id'];
     /**
      * The model on disk NOW, as a stamp (its path and save time), or undefined when none
-     * is present. Cheap — it never loads anything. A new stamp (an adapted checkpoint was
-     * saved) drops the loaded port: its vectors are another fingerprint's.
+     * is present. Cheap — it never loads anything. A new stamp (the file was replaced)
+     * drops the loaded port: its vectors are another fingerprint's.
      */
     stamp(): string | undefined;
     /** Load the model the stamp names — run only on idle. Undefined ⇒ it cannot embed. */
@@ -63,6 +47,8 @@ export interface IdleLoadedEmbedderOptions {
     /** The scheduler the load waits for. Its OWN — a coalescing scheduler shared with the
      *  index would let the load replace the index's pending idle pass. */
     idle: IdleScheduler;
+    /** Told why a load failed (the source then stays cold for that stamp). */
+    report?: (error: unknown) => void;
 }
 
 /**
@@ -86,7 +72,10 @@ export function idleLoadedEmbedder(options: IdleLoadedEmbedderOptions): WarmEmbe
         if (attempted !== stamp) {
             attempted = stamp;
             options.idle(async () => {
-                const port = await options.load(stamp).catch(() => undefined);
+                const port = await options.load(stamp).catch((error: unknown) => {
+                    options.report?.(error);
+                    return undefined;
+                });
                 if (port && port.dims > 0 && port.fingerprint) loaded = { stamp, port };
             });
         }

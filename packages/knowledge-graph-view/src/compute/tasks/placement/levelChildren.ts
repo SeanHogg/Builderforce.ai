@@ -10,7 +10,7 @@
  *
  * A system or app is its folder slot (`dir:<path>`; a folder the MarkSet does not hold borrows its biggest station's slot);
  * a station is its station slot; a file or symbol is its node slot. Stations with no code file (`.plans`, `.claude`, root
- * docs) belong to no level: they are counted as "not on the map". {@link Level.below} gives each child its own children
+ * docs), or whose files all sit under hidden tool folders (`.github`, `.vscode`: `isArchitectureFile`), belong to no level: they are counted as "not on the map". {@link Level.below} gives each child its own children
  * (the roof miniatures; the next level's count). Pure; worker-safe.
  */
 

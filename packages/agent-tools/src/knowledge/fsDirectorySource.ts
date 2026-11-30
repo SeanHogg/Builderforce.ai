@@ -11,9 +11,10 @@
  *   read   — the file as text (memory's binary check and size cap decide what is used);
  *   watch  — the port's watcher, reporting root-relative paths of listed files only.
  *
- * Install and build trees, VCS stores, `.worktrees/`, `*.local/`, vendored `_*_src/` and nested git
- * checkouts ({@link WORKSPACE_SKIP_DIRS}, the ONE list every
- * host walks by — the browser's sources test paths with {@link isSkippedPath}) are never walked. Inside
+ * The walk is `knowledgeWalk.ts`, the ONE walker every host uses (this source hashes what it yields; the browser's
+ * File System Access source walks with it too). Install and build trees, VCS stores, `.worktrees/`, `*.local/`,
+ * vendored `_*_src/` and nested git checkouts ({@link WORKSPACE_SKIP_DIRS}, the ONE list every host walks by — the
+ * browser's upload sources test paths with {@link isSkippedPath}) are never walked. Inside
  * `.builderforce/` only the review's own inputs are listed (the ignore file, the layer
  * override) — snapshots and indexes are never sources. `.gitignore` /
  * `.builderforce/ignore` rules are applied by `planReview`. Pure: no `fs`, no `crypto`.
@@ -21,7 +22,8 @@
 
 import { CONTENT_HASH_RULE, contentHash, mediaTypeOfPath, memoryHashCache, msToNs, type DirectorySource, type GitHints, type HashCache } from '@seanhogg/builderforce-memory/knowledge';
 import type { SourceDocument } from '@seanhogg/builderforce-memory/ingest';
-import { isSkippedDirName, isVcsMetadataName, skippedDirReason, WORKSPACE_SKIP_DIRS, type SkippedFolder, toPosixPath, toRepoKey } from '@builderforce/code/walk';
+import { isSkippedDirName, isVcsMetadataName, WORKSPACE_SKIP_DIRS, type SkippedFolder, toPosixPath, toRepoKey } from '@builderforce/code/walk';
+import { isBuilderforceState, listsFile, newWalkState, walkKnowledgeTree } from './knowledgeWalk.js';
 import { slashPath } from './rootRelative.js';
 import { StatWalk } from './statWalk.js';
 import { withDocumentText } from './documents/withDocumentText.js';
@@ -61,8 +63,6 @@ export interface KnowledgeFs {
     watch?(base: string, cb: (paths: string[]) => void): () => void;
 }
 
-/** The review's own inputs inside `.builderforce/` — everything else there is the host's state. */
-const BUILDERFORCE_INPUTS: ReadonlySet<string> = new Set(['.builderforce/ignore', '.builderforce/partitions.json']);
 /**
  * The file count of the L3 analyzer scope (PRD 41 B2 "Large roots"): an analysis over more files is marked `truncated`
  * (`workspaceAnalysis.ts`). The plan itself lists every file: its stat prefilter makes a large root cheap to walk.
@@ -109,21 +109,7 @@ export interface FsDirectorySourceOptions {
     maxListed?: number;
 }
 
-const join = (a: string, b: string): string => (a ? `${a}/${b}` : b);
-
-/**
- * Whether a root-relative path sits in the host's own `.builderforce/` state (at any depth)
- * rather than being one of the review's two inputs — analysis output, snapshots, indexes.
- */
-export function isBuilderforceState(rel: string): boolean {
-    const path = toPosixPath(rel);
-    return path.split('/').includes('.builderforce') && !BUILDERFORCE_INPUTS.has(path);
-}
-
-/** Whether a root-relative file is listed (`.builderforce/` holds only two review inputs). */
-export function listsFile(rel: string): boolean {
-    return !isBuilderforceState(rel);
-}
+export { isBuilderforceState, listsFile };
 
 /** A directory source that remembers the folders its last walk left out. */
 export type FsDirectorySource = DirectorySource & {
@@ -140,14 +126,8 @@ export function createFsDirectorySource(opts: FsDirectorySourceOptions): FsDirec
     const root = slashPath(opts.rootPath);
     const cache: HashCache = opts.hashCache ?? memoryHashCache();
     const now = opts.now ?? Date.now;
-    const walks = (rel: string): boolean => {
-        const name = rel.slice(rel.lastIndexOf('/') + 1);
-        return !isSkippedDirName(name, skipDirs) && !isVcsMetadataName(name);
-    };
-    let skipped: SkippedFolder[] = [];
-    const gitRoots = new Set<string>();
-    const nested = new Set<string>();
-    const underWalked = (rel: string): boolean => !isSkippedPath(rel, skipDirs, nested);
+    const state = newWalkState();
+    const underWalked = (rel: string): boolean => !isSkippedPath(rel, skipDirs, state.nestedCheckouts);
 
     const digest = opts.hash ?? DEFAULT_HASH;
     const hashRule = opts.hashRule ?? (opts.hash ? undefined : DEFAULT_HASH_RULE);
@@ -181,44 +161,9 @@ export function createFsDirectorySource(opts: FsDirectorySourceOptions): FsDirec
 
     /** The walk itself; true when it reached the end (false: stopped at the cap). */
     async function* walkFiles(walk: StatWalk): AsyncGenerator<{ path: string; hash: string; size: number }, boolean> {
-        const queue: string[] = [''];
         let listed = 0;
-        skipped = [];
-        nested.clear();
-        gitRoots.clear();
-        let rootIsRepo = false;
-        while (queue.length > 0) {
-            const dir = queue.shift()!;
-            let entries: Array<[string, 'file' | 'dir']>;
-            try {
-                entries = await fs.readDirectory(dir ? `${root}/${dir}` : root);
-            } catch {
-                continue; // An unreadable folder is skipped, never a failed review.
-            }
-            // A root that is itself a git work tree skips a child folder with its own `.git` DIRECTORY (a vendored clone). A `.git` FILE
-            // is a submodule / worktree link inside this repository: its files are this repository's. A root that is no work tree (a
-            // folder of several repositories) keeps every child.
-            if (entries.some(([name]) => name === '.git')) gitRoots.add(dir);
-            if (!dir) rootIsRepo = entries.some(([name]) => name === '.git');
-            else if (rootIsRepo && entries.some(([name, kind]) => name === '.git' && kind === 'dir')) {
-                nested.add(dir);
-                skipped.push({ path: dir, reason: 'nested-checkout' });
-                continue;
-            }
-            const fileRels: string[] = [];
-            for (const [name, kind] of [...entries].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) {
-                const rel = join(dir, name);
-                if (kind === 'dir') {
-                    if (walks(rel)) queue.push(rel);
-                    else {
-                        const reason = skippedDirReason(name);
-                        if (reason) skipped.push({ path: rel, reason });
-                    }
-                    continue;
-                }
-                if (isVcsMetadataName(name) || !listsFile(rel)) continue; // a `.git` FILE is a link to a repository store, not a source
-                fileRels.push(rel);
-            }
+        // The ONE walker (`knowledgeWalk.ts`) decides what is walked and listed; this source only hashes what it yields.
+        for await (const fileRels of walkKnowledgeTree({ readDirectory: (rel) => fs.readDirectory(rel ? `${root}/${rel}` : root) }, { skipDirs }, state)) {
             // A folder's files are stat'ed and hashed a few at a time (a cold walk of ~16k files one await at a time
             // spent minutes in round trips); the listing order is unchanged.
             // Never starts hashing past the cap: a batch is at most what the cap still allows.
@@ -262,7 +207,7 @@ export function createFsDirectorySource(opts: FsDirectorySourceOptions): FsDirec
         try { return (await fs.readDirectory(folder ? `${root}/${folder}` : root)).some(([name]) => name === '.git'); } catch { return false; }
     };
 
-    const source: FsDirectorySource = { rootId, title, list, read, skippedFolders: () => [...skipped], gitRoots: () => [...gitRoots].sort(), hasGit, ...(watch ? { watch } : {}) };
+    const source: FsDirectorySource = { rootId, title, list, read, skippedFolders: () => [...state.skipped], gitRoots: () => [...state.gitRoots].sort(), hasGit, ...(watch ? { watch } : {}) };
     // pdf/office files are read as bytes and handed to the review as their extracted text (the listing hash stays over the bytes).
     return withDocumentText(source, (path) => fs.readFile(`${root}/${normalizePath(path)}`));
 }

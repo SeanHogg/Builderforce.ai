@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildLines } from './lines';
-import { mapEdges, outlineView } from './outlineGraph';
+import type { KNode } from '@seanhogg/builderforce-memory/knowledge';
+import { isArchitectureFile, isInHiddenFolder, mapEdges, outlineView } from './outlineGraph';
 import { outlineFixture, ref, truncatedFixture as truncated } from './outlineFixture';
 import { buildStations, stationOfRef } from './stations';
 
@@ -47,6 +48,36 @@ describe('outlineView', () => {
     it('is computed once per graph', () => {
         const graph = truncated(true);
         expect(outlineView(graph)).toBe(outlineView(graph));
+    });
+});
+
+describe('isInHiddenFolder', () => {
+    it('is true when any directory segment starts with a dot', () => {
+        expect(isInHiddenFolder('.github/workflows/ci.yml')).toBe(true);
+        expect(isInHiddenFolder('api/.vscode/settings.ts')).toBe(true);
+        expect(isInHiddenFolder('.github\\workflows\\x.yml')).toBe(true);
+    });
+
+    it('is false for a root dotfile, ordinary paths and ./ prefixes', () => {
+        expect(isInHiddenFolder('.eslintrc.js')).toBe(false);
+        expect(isInHiddenFolder('src/app.ts')).toBe(false);
+        expect(isInHiddenFolder('./src/app.ts')).toBe(false);
+        expect(isInHiddenFolder('../src/app.ts')).toBe(false);
+    });
+});
+
+describe('isArchitectureFile', () => {
+    const file = (path: string, over: Partial<KNode> = {}): KNode =>
+        ({ ref: `src:sys::${path}`, kind: 'file', label: path, pack: 'code', importance: 0.5, origin: 'extracted', ...over }) as KNode;
+
+    it('regression: a code-pack file under a hidden tool folder is not architecture', () => {
+        expect(isArchitectureFile(file('.github/workflows/ci.yml'))).toBe(false);
+        expect(isArchitectureFile(file('api/src/index.ts'))).toBe(true);
+    });
+
+    it('still excludes assets and non-code packs', () => {
+        expect(isArchitectureFile(file('api/logo.ts', { badges: { asset: 1 } }))).toBe(false);
+        expect(isArchitectureFile(file('docs/a.md', { pack: 'docs' }))).toBe(false);
     });
 });
 

@@ -25,12 +25,14 @@
  * With the native engine (`nativeEngine.ts`) the worker serves the GPU too, and its port
  * is PREFERRED on the bridge: it owns a Bonsai row even while a webview could serve it.
  */
+import { statSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
-import { HOST_FALLBACK_RUNTIMES, localCatalogFor, type LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
+import { embedderChainFor } from "@seanhogg/builderforce-memory/knowledge";
+import { HOST_FALLBACK_RUNTIMES, formatLocalModelRef, localCatalogFor, localCatalogModel, type LocalDeviceSupport } from "@seanhogg/builderforce-local-inference";
 import { createEngineWorker, type EngineWorkerHandle } from "@seanhogg/builderforce-brain-embedded";
-import { bfiSupportWithoutWasm, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
+import { bfiSupportWithoutWasm, createBfiEmbedder, type BfiEmbedder, type BfiModule } from "@seanhogg/builderforce-brain-embedded/bfi";
 import type { HostPageEngineBridge, PageEnginePort } from "../panels/pageEngineBridge";
 import { createModelFileServer, type ModelFileServer } from "./modelFileServer";
 import { createFileModelStore, type FileModelStore } from "./modelFiles";
@@ -67,6 +69,14 @@ export interface HostBfiRuntime {
   readonly native: boolean;
   /** This engine's device record, without starting the worker. */
   support(): Promise<LocalDeviceSupport>;
+  /**
+   * The ONE embedder (Bonsai, the declared default of the `vscode` surface) over the native
+   * addon, on its own CPU engine; null where the host has no addon. Never over the wasm: its
+   * decode would run on the extension host's thread, which the worker exists to keep free.
+   */
+  embedder(): BfiEmbedder | null;
+  /** The embedding model's cached file as `<path>@<save time>`, or undefined when it is not cached. */
+  embeddingModelStamp(): string | undefined;
   dispose(): void;
 }
 
@@ -150,9 +160,35 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
     return native ? native.BfiEngine.support() : bfiSupportWithoutWasm(data.deviceMemoryBytes);
   };
 
+  // The declared default embedder of this surface (memory's `EMBEDDER_CHAIN`); its catalog row
+  // says which file holds it.
+  const embedderLink = embedderChainFor("vscode")[0]!;
+  const embeddingRow = (): { file: string } | undefined => {
+    const row = localCatalogModel(formatLocalModelRef("bfi", embedderLink.model));
+    return row?.source.kind === "hf-file" ? { file: row.source.file } : undefined;
+  };
+  let embedder: BfiEmbedder | null | undefined;
+
   const runtime: HostBfiRuntime = {
     files: createModelFileServer(store, () => void runtime.refresh(), support),
     store,
+    embedder() {
+      if (embedder !== undefined) return embedder;
+      const native = nativeModule();
+      embedder = native ? createBfiEmbedder({ loadBfi: async () => native, store, model: embedderLink.model }) : null;
+      return embedder;
+    },
+    embeddingModelStamp() {
+      const row = embeddingRow();
+      if (!row) return undefined;
+      const file = path.join(data.modelDir, row.file);
+      try {
+        const stat = statSync(file);
+        return stat.isFile() ? `${file}@${Math.floor(stat.mtimeMs)}` : undefined;
+      } catch {
+        return undefined;
+      }
+    },
     get native() {
       return nativeModule() !== null;
     },
@@ -177,6 +213,7 @@ export function installHostBfiRuntime(options: HostBfiRuntimeOptions): HostBfiRu
       detach = undefined;
       d?.();
       worker.dispose();
+      embedder?.dispose();
     },
   };
 

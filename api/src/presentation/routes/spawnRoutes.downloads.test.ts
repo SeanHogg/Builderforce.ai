@@ -3,7 +3,8 @@ import type { DesktopInstallers } from '@builderforce/desktop-installers';
 import type { Db } from '../../infrastructure/database/connection';
 
 // The cache is out of scope here: read straight through to the producer.
-vi.mock('../../infrastructure/cache/readThroughCache', () => ({
+vi.mock('../../infrastructure/cache/readThroughCache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../infrastructure/cache/readThroughCache')>()),
   getOrSetCached: async (_env: unknown, _key: string, produce: () => Promise<unknown>) => produce(),
 }));
 vi.mock('../../infrastructure/github/publicReleases', () => ({
