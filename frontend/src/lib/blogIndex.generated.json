@@ -1,5 +1,22 @@
 [
   {
+    "slug": "run-your-app-offline-and-behind-your-firewall",
+    "title": "Run your app offline, behind your firewall, and from your phone",
+    "date": "2026-11-30",
+    "description": "BuilderForce WebContainers now reloads a preview with no network, serves its packages from your own infrastructure, lints and type-checks components before they run, and launches a local project from one manifest, including on your phone over the same network.",
+    "tags": [
+      "webcontainers",
+      "open-source",
+      "runtime",
+      "browser",
+      "preview",
+      "developer-tools",
+      "idea-to-real",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "see-your-code-as-a-3d-picture",
     "title": "See your code as a 3D picture, with the code beside it",
     "date": "2026-11-26",
