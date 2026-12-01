@@ -63,7 +63,7 @@
     "@seanhogg/builderforce-brain-ui": "link:../packages/brain-ui",
     "@seanhogg/builderforce-embedded": "link:../builderforce-embedded",
     "@seanhogg/builderforce-insights": "^2026.11.30",
-    "@seanhogg/builderforce-memory": "^2026.10.95",
+    "@seanhogg/builderforce-memory": "^2026.10.96",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "@seanhogg/builderforce-sdk": "link:../sdk",
     "@seanhogg/builderforce-studio": "link:../studio",

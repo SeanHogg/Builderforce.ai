@@ -36,7 +36,7 @@ describe("createEmbeddingHost", () => {
   it("builds ONE embedder over the native module, naming the declared chain's model", async () => {
     const module = { BfiEngine: class {} };
     const embedder = fakeEmbedder();
-    const createEmbedder = vi.fn(() => embedder);
+    const createEmbedder = vi.fn((_options: { model: string; loadBfi: () => Promise<unknown> }) => embedder);
     const host = createEmbeddingHost({ native: () => module, store, modelDir: tempDir(), createEmbedder });
     expect(host.embedder()).toBe(embedder);
     expect(host.embedder()).toBe(embedder);

@@ -19,20 +19,22 @@ Enabling work never outranks a broken execution or Idea→Real journey.
 
 ## Programs
 
+**Overall completion on 2026-11-30 is 4.6% (7 of 152 entries).** Each entry marked `done` counts once. The remaining 145 comprise 43 in progress, 17 blocked and 85 planned. The percentages below measure completed entries.
+
 Capacity groups are the proposed 90-day allocation from the strategy, not existing staffing commitments. "Open P0" counts P0 entries not yet `done`.
 
-| Program | Priority | Capacity group | Open P0 | Done / total | File |
-|---|---|---|---|---|---|
-| WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 12 | 1 / 20 | [01](./docs/roadmap/01-WEBCONTAINERS.md) |
-| AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 17 | 0 / 22 | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) |
-| AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 17 | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) |
-| SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | [04](./docs/roadmap/04-SECURITY-SHIELD.md) |
-| REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 10 | 4 / 16 | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) |
-| HOST — Application Hosting | P1 | Hosting, billing and commercialization: 7% (with COM) | 2 | 0 / 13 | [06](./docs/roadmap/06-APPLICATION-HOSTING.md) |
-| AI — Local AI Runtime | P1 | Local AI, Evermind and knowledge: 10% (with MEM) | 3 | 1 / 14 | [07](./docs/roadmap/07-LOCAL-AI-RUNTIME.md) |
-| MEM — Evermind and Knowledge | P1 | Local AI, Evermind and knowledge: 10% (with AI) | 3 | 0 / 14 | [08](./docs/roadmap/08-EVERMIND-KNOWLEDGE.md) |
-| UX — Execution Experience | P1 | Other product capabilities: 3% | 5 | 0 / 11 | [09](./docs/roadmap/09-EXECUTION-EXPERIENCE.md) |
-| COM — Commercialization | P1 | Hosting, billing and commercialization: 7% (with HOST) | 3 | 1 / 10 | [10](./docs/roadmap/10-COMMERCIALIZATION.md) |
+| Program | Priority | Capacity group | Open P0 | Done / total | Complete | File |
+|---|---|---|---|---|---|---|
+| WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 12 | 1 / 20 | 5.0% | [01](./docs/roadmap/01-WEBCONTAINERS.md) |
+| AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 17 | 0 / 22 | 0.0% | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) |
+| AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 17 | 0.0% | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) |
+| SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | 0.0% | [04](./docs/roadmap/04-SECURITY-SHIELD.md) |
+| REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 10 | 4 / 16 | 25.0% | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) |
+| HOST — Application Hosting | P1 | Hosting, billing and commercialization: 7% (with COM) | 2 | 0 / 13 | 0.0% | [06](./docs/roadmap/06-APPLICATION-HOSTING.md) |
+| AI — Local AI Runtime | P1 | Local AI, Evermind and knowledge: 10% (with MEM) | 3 | 1 / 14 | 7.1% | [07](./docs/roadmap/07-LOCAL-AI-RUNTIME.md) |
+| MEM — Evermind and Knowledge | P1 | Local AI, Evermind and knowledge: 10% (with AI) | 3 | 0 / 14 | 0.0% | [08](./docs/roadmap/08-EVERMIND-KNOWLEDGE.md) |
+| UX — Execution Experience | P1 | Other product capabilities: 3% | 5 | 0 / 11 | 0.0% | [09](./docs/roadmap/09-EXECUTION-EXPERIENCE.md) |
+| COM — Commercialization | P1 | Hosting, billing and commercialization: 7% (with HOST) | 3 | 1 / 10 | 10.0% | [10](./docs/roadmap/10-COMMERCIALIZATION.md) |
 
 Everything else is in [MAINTENANCE.md](./docs/roadmap/MAINTENANCE.md), [DEFERRED.md](./docs/roadmap/DEFERRED.md) or [RETIREMENT.md](./docs/roadmap/RETIREMENT.md). Other capabilities get no primary engineering time unless they enable execution, satisfy a contractual obligation or fix a critical security issue.
 
