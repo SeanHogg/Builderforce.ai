@@ -117,6 +117,10 @@ export interface ComposerCommandText extends ComposerCommandLabels {
   launchStopChoice: string;
   launchTrustChoice: string;
   launchFailed(error: string): string;
+  /** The manifest declares what the local launcher cannot honour (`admitLaunchManifest.ts`). */
+  launchCannotScheduleJob(job: string): string;
+  launchCannotIsolateChildren: string;
+  launchCannotReserveBudget: string;
   /** `/launch <path>` named a file that is not an HTML page. */
   launchNotHtml(file: string): string;
   /** The action that launches that file's folder instead. */
@@ -250,6 +254,9 @@ export function composerCommandText(): ComposerCommandText {
     launchStopChoice: t("Stop the running launcher"),
     launchTrustChoice: t("Trust the launcher's local certificate"),
     launchFailed: (error) => t("The launcher could not start: {0}", error),
+    launchCannotScheduleJob: (job) => t("This launcher cannot schedule manifest jobs (jobs.{0}).", job),
+    launchCannotIsolateChildren: t("This launcher cannot isolate manifest children."),
+    launchCannotReserveBudget: t("This launcher cannot reserve the declared resourceBudget."),
     launchNotHtml: (file) => t("{0} is not an HTML page. Only HTML pages can be launched; launch its folder instead.", file),
     launchFolderAction: t("Launch its folder"),
     launchNoSuchPath: (target) => t("There is no file or folder at {0}.", target),

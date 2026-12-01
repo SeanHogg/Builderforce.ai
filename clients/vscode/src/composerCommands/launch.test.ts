@@ -58,6 +58,17 @@ function setup(files: Record<string, string> = {}, folders = [app], editor: Edit
 const linesOf = (reply: Awaited<ReturnType<ReturnType<typeof setup>["launch"]>>) => (reply.kind === "text" ? reply.lines : []);
 
 describe("/launch", () => {
+  it("reopens a stopped folder on its previous port so the browser storage origin survives", async () => {
+    const { start, launch } = setup();
+    const first = { url: "https://localhost:4100/#token=a", port: 4100, close: vi.fn(async () => undefined) };
+    start.mockImplementationOnce(async () => first);
+    await launch();
+    expect(start.mock.calls[0]![0]).not.toHaveProperty("port");
+    await launch("stop");
+    await launch();
+    expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ projectDir: app.path, port: 4100 }));
+  });
+
   it("runs a detected manifest in memory when the folder has no builderforce.json, and says so", async () => {
     const { start, launch } = setup();
     const reply = await launch();

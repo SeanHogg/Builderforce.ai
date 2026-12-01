@@ -27,6 +27,17 @@ describe("manifestRefusal", () => {
     expect(manifestRefusal("builderforce.json", "{ nope")).toContain("not valid JSON");
   });
 
+  it("refuses a resourceBudget or children declaration the runtime would refuse at Run", () => {
+    const base = JSON.parse(VALID) as Record<string, unknown>;
+    const budget = { cpuMillis: 0, memoryMiB: 64, wallSeconds: 60, storageMiB: 1 };
+    expect(manifestRefusal(".builderforce/builderforce.json", JSON.stringify({ ...base, resourceBudget: budget })))
+      .toContain("resourceBudget.cpuMillis");
+    expect(manifestRefusal(".builderforce/builderforce.json", JSON.stringify({ ...base, children: ["worker"] })))
+      .toContain("children");
+    expect(manifestRefusal(".builderforce/builderforce.json",
+      JSON.stringify({ ...base, resourceBudget: { ...budget, cpuMillis: 100 } }))).toBeNull();
+  });
+
   it("does not refuse the legacy unversioned format: the host reads it itself", () => {
     expect(manifestRefusal("builderforce.json", JSON.stringify({ services: {} }))).toBeNull();
   });

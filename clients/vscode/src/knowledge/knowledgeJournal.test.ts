@@ -17,6 +17,13 @@ describe("knowledgeJournal", () => {
     expect(journalTail(0)).toEqual([]);
   });
 
+  it("regression: a negative or non-numeric count is empty, never the whole ring (`slice(-0)`)", () => {
+    journal("a", { n: 1 }, 1000);
+    expect(journalTail(-3)).toEqual([]);
+    expect(journalTail(Number.NaN)).toEqual([]);
+    expect(journalTail(-0)).toEqual([]);
+  });
+
   it("is bounded: the oldest entries drop past the cap", () => {
     for (let i = 0; i < JOURNAL_CAP + 10; i++) journal("t", { i }, i);
     const all = journalTail(JOURNAL_CAP + 50);
