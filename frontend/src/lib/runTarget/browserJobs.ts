@@ -43,6 +43,15 @@ export function browserJobIssue(jobs: BrowserJobs, spec: ApplicationSpec): strin
 export async function prepareBrowserJobs(projectId: string, environment: string, jobs: BrowserJobs, runtime: PreviewRuntime) {
   const scope = JSON.stringify([projectId, environment]);
   const lease = await claimRuntimeLease(navigator.locks, 'manifest-jobs:' + scope);
+  // The runtime lease accepts one takeover listener. Every scheduled job must wake on transfer.
+  const onOwner = new Set<() => void>();
+  lease.onOwner(() => onOwner.forEach(wake => wake()));
+  const sharedLease = {
+    get state() { return lease.state; },
+    assertFence: (token: number) => lease.assertFence(token),
+    onOwner: (wake: () => void) => { onOwner.add(wake); },
+    release: () => lease.release(),
+  };
   const contexts = new Map<string, ServiceStartContext>();
   const specs = new Map<string, ApplicationSpec['services'][number]>();
   const processes = new Set<ReturnType<PreviewRuntime['run']>>();
@@ -57,7 +66,7 @@ export async function prepareBrowserJobs(projectId: string, environment: string,
       const cursor = readLocalJson<number>(key) ?? Date.now();
       if (lease.state.kind === 'owner' && !writeLocalJson(key, cursor)) throw Error('Cannot persist scheduler state for ' + trigger.id);
       const scheduler = createJobScheduler({
-        triggers: [trigger], since: new Date(cursor), lease,
+        triggers: [trigger], since: new Date(cursor), lease: sharedLease,
         async onFire(_, due, signal) {
           const ctx = contexts.get(serviceOf(job));
           if (disposed || !ctx || signal.aborted || ctx.signal.aborted) return;
@@ -104,6 +113,7 @@ export async function prepareBrowserJobs(projectId: string, environment: string,
     async dispose() {
       if (disposed) return;
       disposed = true;
+      onOwner.clear();
       schedulers.forEach(scheduler => scheduler.stop());
       for (const child of processes) {
         if (child.killTree) child.killTree();
