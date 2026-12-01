@@ -12,7 +12,6 @@ declare global {
   interface Window {
     referenceTrainingFiles(script: string, onSave: string): Record<string, string>;
     trainingFiles(): Promise<string[]>;
-    trainingProbeLog: string[];
     trainedToken(): Promise<number | null>;
     persistRunWorkspace(files: Record<string, string>): Promise<string>;
     readRunWorkspace(checkpointId: string): Promise<{ files: Record<string, string>; label?: string; transcript: string[] }>;
@@ -528,18 +527,23 @@ test('project Run trains a Python adapter and reloads its persisted checkpoint f
       if (service?.state === 'failed') throw Error(service.error);
       return window.trainedToken();
     }), { timeout: 180_000 }).toBeGreaterThanOrEqual(0);
+    await page.waitForFunction(() => Boolean(window.manifestRunSession.url('web')), undefined, { timeout: 120_000 });
     await page.evaluate(() => {
-      window.trainingProbeLog = [];
-      void window.manifestRunSession.logs().pipeTo(new WritableStream({
-        write(entry) { window.trainingProbeLog.push(entry.serviceId + ' ' + entry.text); },
-      }));
+      const frame = document.createElement('iframe');
+      frame.id = 'inference-preview';
+      frame.src = window.manifestRunSession.url('web');
+      document.body.append(frame);
     });
-    await expect.poll(() => page.evaluate(() => window.trainingProbeLog), { timeout: 90_000 }).toEqual(expect.arrayContaining([
-      expect.stringContaining('bystander MODEL GRANT false'), expect.stringContaining('inference DENIED 400'),
-      expect.stringContaining('inference COMPLETION '),
-    ]));
-    const completion = await page.evaluate(() => JSON.parse(window.trainingProbeLog.find(line => line.includes('inference COMPLETION '))!.split('COMPLETION ')[1]!));
-    expect(completion).toMatchObject({ model: 'local:training/train', choices: [{ message: { role: 'assistant', content: expect.any(String) } }] });
+    const body = page.frameLocator('#inference-preview').locator('body');
+    await expect(body).toHaveText('Local inference', { timeout: 120_000 });
+    expect(await body.evaluate(async () => (await fetch('/api/bystander')).json())).toEqual({ granted: false });
+    expect(await body.evaluate(async () => (await fetch('/api/inference/denied')).status)).toBe(400);
+    const result = await body.evaluate(async () => {
+      const response = await fetch('/api/inference/complete');
+      return { status: response.status, text: await response.text() };
+    });
+    expect(result.status, result.text).toBe(200);
+    expect(JSON.parse(result.text)).toMatchObject({ model: 'local:training/train', choices: [{ message: { role: 'assistant', content: expect.any(String) } }] });
     const before = await page.evaluate(() => window.trainedToken());
     await page.evaluate(() => window.manifestRunSession.stop());
     expect(await page.evaluate(() => window.manifestRunSession.services().every(s => s.state === 'stopped'))).toBe(true);

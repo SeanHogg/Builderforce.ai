@@ -8,28 +8,20 @@ const embedding = namedTensors(base).find(tensor => tensor.name.includes('embed'
 
 // The backend queries the host gateway as its own process. The unrelated service has no model address.
 const inferenceSource = `
-const base = process.env.AI_BASE_URL;
-async function ask(model) {
-  const reply = await fetch(base + '/chat/completions', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages: [{ role: 'user', content: 'hello' }], max_tokens: 1 }),
-  });
-  const text = await reply.text();
-  return { status: reply.status, text };
-}
-(async () => {
-  const denied = await ask('local:training/bystander');
-  console.log('DENIED ' + denied.status);
-  for (let i = 0; i < 60; i++) {
-    const answer = await ask('local:training/train');
-    if (answer.status === 200) {
-      console.log('COMPLETION ' + answer.text);
-      return;
-    }
-    if (i === 0) console.log('WAIT ' + answer.status + ' ' + answer.text);
-    await new Promise(resolve => setTimeout(resolve, 500));
+require('http').createServer(async (req, res) => {
+  try {
+    const model = req.url.includes('denied') ? 'local:training/bystander' : 'local:training/train';
+    const reply = await fetch(process.env.AI_BASE_URL + '/chat/completions', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: 'hello' }], max_tokens: 1 }),
+    });
+    res.writeHead(reply.status);
+    res.end(await reply.text());
+  } catch (error) {
+    res.writeHead(500);
+    res.end(String(error));
   }
-})().catch(error => console.log('INFERENCE ERROR ' + error.message));
+}).listen(3001);
 `;
 
 window.referenceTrainingFiles = (script, onSave) => ({
@@ -37,13 +29,16 @@ window.referenceTrainingFiles = (script, onSave) => ({
     version: 1,
     services: {
       train: { runtime: 'python-training', command: 'python train.py' },
-      inference: { runtime: 'node', role: 'backend', command: 'node infer.cjs', uses: ['trained'] },
-      bystander: { runtime: 'node', role: 'backend', command: 'node bystander.cjs' },
+      inference: { runtime: 'node', role: 'backend', command: 'node infer.cjs', port: 3001, uses: ['trained'] },
+      bystander: { runtime: 'node', role: 'backend', command: 'node bystander.cjs', port: 3002 },
+      web: { runtime: 'node', role: 'frontend', command: 'node web.cjs', port: 3000, dependsOn: ['inference', 'bystander'] },
     },
+    ingress: { routes: [{ path: '/api/inference', service: 'inference' }, { path: '/api/bystander', service: 'bystander' }, { path: '/', service: 'web' }] },
     resources: { trained: { type: 'ai', models: ['local:training/train'] } },
   }),
+  'web.cjs': "require('http').createServer((req, res) => { res.setHeader('content-type', 'text/html'); res.end('<body>Local inference</body>'); }).listen(3000)",
   'infer.cjs': inferenceSource,
-  'bystander.cjs': "console.log('MODEL GRANT ' + Boolean(process.env.AI_BASE_URL))",
+  'bystander.cjs': "require('http').createServer((req, res) => res.end(JSON.stringify({ granted: Boolean(process.env.AI_BASE_URL) }))).listen(3002)",
   'base.txt': new Uint8Array(exportSafetensors(base)).toBase64(),
   'tokenizer.json': JSON.stringify(tokenizerJson(tokenizer)),
   'training-input.json': JSON.stringify(Array.from(embedding.data)),
