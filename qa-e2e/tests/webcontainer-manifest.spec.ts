@@ -183,7 +183,7 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
       };
     ` },
     define: { 'import.meta.url': JSON.stringify(address.origin + '/run.js'), 'process.env.NEXT_RUNTIME': '""', 'process.env.NODE_ENV': '"production"',
-      'process.env.NEXT_PUBLIC_PREVIEW_RELAY_URL': JSON.stringify(local.relayUrl), 'process.env': '{}' },
+      'process.env.NEXT_PUBLIC_AUTH_API_URL': JSON.stringify(address.origin), 'process.env.NEXT_PUBLIC_PREVIEW_RELAY_URL': JSON.stringify(local.relayUrl), 'process.env': '{}' },
     plugins: [{ name: 'launcher-runtime-options', setup(builder) {
       builder.onLoad({ filter: /[\\/]webcontainersPackage\.ts$/ }, () => ({
         resolveDir: join(root, 'frontend'), contents: `
@@ -206,14 +206,36 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
 
 for (const [kit, language, extras] of [
   ['react-node', 'node', ['postgres']], ['react-fastapi', 'python', []], ['react-laravel', 'php', []],
-  ['react-dotnet', 'dotnet', []], ['react-dotnet', 'rust', []],
+  ['react-dotnet', 'dotnet', []], ['react-dotnet', 'rust', []], ['react-node', 'nested', []],
 ] as const) {
   test(`project Run serves ${kit} (${language}) without a stored blueprint`, async ({ page, directory }) => {
     test.skip(language === 'dotnet' && !process.env.BFWC_DOTNET_BUNDLE, 'Set BFWC_DOTNET_BUNDLE to the extracted .NET runtime.');
     const { launcher, files } = await launchKit(directory, kit, [...extras], language === 'rust');
     try {
       await bootProjectRun(page, launcher.url);
-      if (kit === 'react-node') {
+      const nested = language === 'nested';
+      if (nested) {
+        const path = '.builderforce/builderforce.json';
+        const budget = { cpuMillis: 500, memoryMiB: 256, wallSeconds: 240, storageMiB: 16 };
+        files[path] = JSON.stringify({ ...JSON.parse(files[path]!), resourceBudget: budget,
+          capabilities: { agents: { maxChildren: 1, maxDepth: 1, tools: [] }, 'child-runtimes': {} },
+          children: { worker: 'nested' } });
+        files['parent-only.txt'] = 'private parent file';
+        files['nested/' + path] = JSON.stringify({ version: 1, resourceBudget: budget,
+          services: { web: { runtime: 'node', command: 'node server.cjs', port: 3000 } } });
+        files['nested/child-only.txt'] = 'child file';
+        files['nested/server.cjs'] = `const fs = require('fs'); require('http').createServer((req,res) => {
+          res.setHeader('Content-Type','application/json'); res.end(JSON.stringify({
+            child: fs.existsSync('child-only.txt'), parent: fs.existsSync('parent-only.txt')
+          }));
+        }).listen(3000);`;
+        // The local HTTPS launcher supplies the platform endpoint's grant. Production
+        // capacity, competing claims and fencing run against PostgreSQL in the API suite.
+        await page.route('**/api/runtime/resource-leases/*', route => route.fulfill({
+          json: { validUntil: new Date(Date.now() + 90_000).toISOString() },
+        }));
+      }
+      if (language === 'node') {
         const path = '.builderforce/builderforce.json';
         const manifest = JSON.parse(files[path]!);
         await expect(page.evaluate(files => window.runManifestKit(files), {
@@ -235,14 +257,26 @@ for (const [kit, language, extras] of [
         frame.src = window.manifestRunSession.url('web')!;
         document.body.append(frame);
       });
-      if (kit === 'react-node') {
+      if (language === 'node') {
         await page.waitForFunction(() => window.manifestRunSession.services().some(s => s.id === 'internal' && s.state === 'live'));
         expect(await page.evaluate(() => window.manifestRunSession.url('internal'))).toBeUndefined();
         expect(await page.evaluate(() => window.manifestRunSession.services().find(s => s.id === 'internal')?.url)).toBeUndefined();
       }
       const body = page.frameLocator('#project-preview').locator('body');
       await expect.poll(() => body.evaluate(async () => await (await fetch('/api/health')).json(),
-        undefined, { timeout: 5000 }).catch(() => null), { timeout: 60_000 }).toMatchObject({ runtime: language, ...(extras.length ? { storage: 'postgres' } : {}) });
+        undefined, { timeout: 5000 }).catch(() => null), { timeout: 60_000 }).toMatchObject({ runtime: nested ? 'node' : language, ...(extras.length ? { storage: 'postgres' } : {}) });
+      if (nested) {
+        const childUrl = await page.evaluate(() => window.manifestRunSession.url('worker/web'));
+        expect(new URL(childUrl).origin).not.toBe(await body.evaluate(() => location.origin));
+        const child = await page.context().newPage();
+        await child.goto(childUrl);
+        await expect.poll(() => child.locator('body').innerText()).toContain('"child":true');
+        expect(await child.locator('body').innerText()).toContain('"parent":false');
+        await page.evaluate(() => window.manifestRunSession.stop());
+        expect(await page.evaluate(() => window.manifestRunSession.services()
+          .filter(s => s.id.startsWith('worker/')).map(s => s.state))).toEqual(['stopped']);
+        await child.close();
+      }
     } finally {
       await launcher.close();
     }

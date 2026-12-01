@@ -153,3 +153,4 @@ export interface EmittedManifest {
 export { previewNetworkIssue } from './previewNetwork';
 export { readResourceBudget, type ResourceBudget } from './resourceBudget';
 export { resourceBudgetManifestSchema, previewManifestSchema } from './resourceBudgetSchema.mjs';
+export { readChildRoots } from './childRoots';

@@ -26,7 +26,7 @@ import { projectRuntimeFiles } from '../browserRuntime/projectRuntimeFiles';
 import {
   bootSharedPreviewRuntime, releaseSharedPreviewRuntime, replaceProjectFiles, sharedPreviewRuntimeId,
 } from '@/lib/browserRuntime/previewRuntime';
-import { prepareApplicationPolicy } from '@/lib/browserRuntime/previewRuntimeOptions';
+import { PER_APP_PREVIEW_ORIGINS, prepareApplicationPolicy } from '@/lib/browserRuntime/previewRuntimeOptions';
 import { PREVIEW_PHP_OPTIONS } from '@/lib/browserRuntime/previewPhpOptions';
 import { PREVIEW_PYTHON_PROVIDES } from '@/lib/browserRuntime/previewPythonOptions';
 import { loadWebcontainers } from '@/lib/browserRuntime/webcontainersPackage';
@@ -90,8 +90,22 @@ async function acceptWorkspace(
   if (denied) return { ok: false, code: 'invalidSpec', detail: describeManifestIssue(denied) };
   const { budget, issue: budgetIssue } = readResourceBudget(manifest);
   if (budgetIssue) return { ok: false, code: 'invalidSpec', detail: budgetIssue };
-  const withBudget = (accepted: BrowserAcceptance): BrowserAcceptance =>
-    budget && accepted.ok ? { ...accepted, resourceBudget: budget } : accepted;
+  const withBudget = async (accepted: BrowserAcceptance): Promise<BrowserAcceptance> => {
+    if (!accepted.ok) return accepted;
+    let tree;
+    if ('children' in manifest) {
+      if (!PER_APP_PREVIEW_ORIGINS) return { ok: false, code: 'runtimeUnavailable', detail: 'children require isolated preview origins' };
+      const sources = await loadDetectionFiles?.();
+      if (sources?.unreadable.length) return { ok: false, code: 'noFiles', detail: unreadableDetail(sources.unreadable) };
+      try {
+        const { planEnvironmentTree } = await import('./childEnvironmentPlan');
+        tree = planEnvironmentTree(manifest, sources?.files ?? files, projectId);
+      } catch (error) {
+        return { ok: false, code: 'invalidSpec', detail: error instanceof Error ? error.message : String(error) };
+      }
+    }
+    return { ...accepted, ...(budget ? { resourceBudget: budget } : {}), ...(tree ? { tree } : {}) };
+  };
   if (manifest.services !== undefined) {
     const result = toApplicationSpec(manifest, browser[0], { projectId });
     const error = result.issues.find((issue) => issue.severity === 'error');
@@ -144,6 +158,9 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
   if (token !== generation) return superseded();
   if (!judged.ok) return judged;
 
+  const children = judged.tree?.children.length
+    ? (await import('./childEnvironmentGroup')).childEnvironmentGroup(context.projectId, judged.tree.children)
+    : undefined;
   const reservation = judged.resourceBudget ? await reservePreviewBudget(context.projectId, judged.resourceBudget) : undefined;
   let running = false;
   try {
@@ -169,7 +186,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
       return { ok: false, code: 'runtimeUnavailable', detail: 'ingress.routes (registerIngress)' };
     }
-    replaceProjectFiles(runtime, files, context.projectId);
+    replaceProjectFiles(runtime, judged.tree?.files ?? files, context.projectId);
     // Every page the app serves answers the agent's `preview_screenshot` from inside itself.
     runtime.setPreviewScripts([PREVIEW_CAPTURE_SCRIPT]);
 
@@ -193,8 +210,10 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       ],
     });
     // Releasing through application disposal also covers ownership revocation.
-    const managed = reservation ? { ...application, dispose: async () => {
-      try { await application.dispose(); } finally { await reservation.release(); }
+    const managed = reservation || children ? { ...application, dispose: async () => {
+      try { await children?.dispose(); } finally {
+        try { await application.dispose(); } finally { await reservation?.release(); }
+      }
     } } : application;
     const handle = browserRunSession(managed, () => {
       if (current !== handle) return;
@@ -212,6 +231,9 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       await handle.session.stop();
       throw error;
     }
+    if (children && token === generation && current === handle && reservation?.active()) {
+      try { await children.start(); } catch (error) { await handle.session.stop(); throw error; }
+    }
     // A newer start, a stop or a revocation while it minted: this application must not start.
     if (token !== generation || current !== handle || (reservation && !reservation.active())) {
       await handle.session.stop();
@@ -224,7 +246,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       if (!(error instanceof app.ApplicationStartError)) recordedFailure('Starting the browser run', undefined)(error);
     });
     running = true;
-    return { ok: true, session: handle.session };
+    return { ok: true, session: children?.attach(handle.session) ?? handle.session };
   } finally {
     if (!running) await reservation?.release();
   }

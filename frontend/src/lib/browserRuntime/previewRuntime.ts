@@ -148,6 +148,15 @@ export function sharedPreviewRuntimeId(): string | null {
   return runtimeId;
 }
 
+export async function bootChildPreviewRuntime(projectId: string, path: string): Promise<PreviewRuntime> {
+  const wc = await loadWebcontainers();
+  const id = await previewRuntimeIdOf('child:' + JSON.stringify([projectId, path]));
+  return wc.startPreviewRuntime({
+    relayUrl: RELAY_URL, id, attribution: false,
+    ...previewShieldOptions(RELAY_URL, () => projectId, template => wc.previewOriginTemplate(template)),
+  });
+}
+
 function bootRuntime(projectId?: string): Promise<PreviewRuntime> {
   booting ??= loadWebcontainers()
     .then(async (wc) => {

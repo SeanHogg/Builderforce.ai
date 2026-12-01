@@ -26,7 +26,7 @@ import {
   type ManifestIssue,
   type ManifestTargetId,
 } from '@seanhogg/builderforce-webcontainers-core/manifest';
-import { MANIFEST_PATH, MANIFEST_READ_PATHS, previewManifestSchema, readResourceBudget, previewNetworkIssue } from '@builderforce/app-detect/manifest';
+import { MANIFEST_PATH, MANIFEST_READ_PATHS, previewManifestSchema, readChildRoots, readResourceBudget, previewNetworkIssue } from '@builderforce/app-detect/manifest';
 import { PREVIEW_DEFAULT_EGRESS } from '@seanhogg/builderforce-webcontainers/preview-headers';
 import { ownedProjectId } from './ownedProjectId';
 import { ReplayRouteError, replayRoute, type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
@@ -223,7 +223,7 @@ const READ_TOOLS: BuiltinTool[] = [
       const issues: ManifestIssue[] = [...parsed.issues];
       let declined: Array<{ id: string; reason: string }> = [];
       if (parsed.manifest) {
-        const budgetIssue = readResourceBudget(parsed.manifest).issue;
+        const budgetIssue = readResourceBudget(parsed.manifest).issue ?? readChildRoots(parsed.manifest).issue;
         if (budgetIssue) issues.push({ code: 'invalid-value', severity: 'error', path: budgetIssue });
         issues.push(...validateManifest(parsed.manifest));
         if (typeof a.environment === 'string' && a.environment.trim()) {

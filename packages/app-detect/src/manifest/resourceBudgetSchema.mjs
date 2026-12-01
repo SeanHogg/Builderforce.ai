@@ -1,7 +1,10 @@
 import schema from './resourceBudget.schema.json' with { type: 'json' };
 
 export function resourceBudgetManifestSchema(v1) {
-  return { ...v1, properties: { ...v1.properties, resourceBudget: schema } };
+  return { ...v1, properties: { ...v1.properties, resourceBudget: schema, children: {
+    type: 'object', propertyNames: { pattern: '^[a-z][a-z0-9-]*$' },
+    additionalProperties: { type: 'string', description: 'Project-relative workspace root containing a child v1 manifest.' },
+  } } };
 }
 
 /** Product-host declarations in addition to the pinned runtime's manifest. */
