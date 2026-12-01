@@ -784,9 +784,7 @@ Gaps:
 - `MEM-G101` Implemented in source. Workspace Memory MCP uses the shared device journal. The cloud retains project facts in `project_facts` and tenant and ticket facts in `agent_memory`. The standalone snapshot serves private memory and explicit import.
 - `MEM-G102` Implemented in source. Cloud and local durable facts share weighted fusion and use importance and recency when serving hosted recall.
 - `MEM-G103` **Implemented.** VS Code advertises `memory__recall` and `memory__remember` through the shared `MemoryCapability` tools. Saved calls retain their existing dispatch IDs.
-- `MEM-G104` **agent-runtime keeps a legacy memory index for compatibility.** Default lexical Markdown recall and compatible QMD fallback use the shared index. Provider-backed notes and transcripts share sync helpers. Provider scoring and batching, transcript vectors, custom SQLite paths and unsupported roots still need adapters.
-  - It uses sqlite-vec with provider embedders, and exposes `memory_search`/`memory_get`.
-  - Location: `agent-runtime/src/memory/*`.
+- `MEM-G104` Implemented in source. One built-in manager handles Markdown, provider-backed transcripts and QMD fallback through the shared Node SQLite adapter. Configured paths and provider settings remain valid. The duplicate binary Markdown index was retired.
 - `MEM-G105` Implemented in source. The Rust wire binding generates from the TypeScript Train Once contract. The release checks the binding and fixture against its pinned memory engine.
 - `MEM-G107` Implemented in source. Train Once uses Procedure in VS Code and on the shared Memory MCP catalog. Saved tool names remain valid.
 - `MEM-G108` Implemented in source. Hosted and guest Brain, VS Code, Canvas, cloud and on-prem runs share their execution references across the records they produce. Train Once retains its persisted replay IDs.

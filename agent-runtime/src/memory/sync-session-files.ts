@@ -9,7 +9,7 @@ import {
 import { indexFileEntryIfChanged } from "./sync-index.js";
 import type { SyncProgressState } from "./sync-progress.js";
 import { bumpSyncProgressCompleted, bumpSyncProgressTotal } from "./sync-progress.js";
-import { deleteStaleIndexedPaths } from "./sync-stale.js";
+import { deleteStaleIndexedPaths } from "@builderforce/agent-tools/node-code-index/sqlite-memory";
 
 const log = createSubsystemLogger("memory");
 
@@ -26,7 +26,6 @@ export async function syncSessionFiles(params: {
   ftsTable: string;
   ftsEnabled: boolean;
   ftsAvailable: boolean;
-  model: string;
   dirtyFiles: Set<string>;
   resetDelta: (absPath: string, size: number) => void;
 }) {
@@ -81,6 +80,5 @@ export async function syncSessionFiles(params: {
     ftsTable: params.ftsTable,
     ftsEnabled: params.ftsEnabled,
     ftsAvailable: params.ftsAvailable,
-    model: params.model,
   });
 }

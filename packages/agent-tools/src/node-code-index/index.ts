@@ -21,14 +21,12 @@ import {
 } from "@seanhogg/builderforce-memory/knowledge";
 import { codeChunks, type CodeChunk } from "@builderforce/code/chunk";
 import { codeIndexStorage, type CodeFileRecord, type StoredCodeIndex } from "./storage.js";
-import { codeIndexPath } from "../node-index-layout.js";
 
 export type { EmbedderPort } from "@seanhogg/builderforce-memory/knowledge";
 
 interface SearchInput {
   root: string;
   files: Pick<RepoReadCapability, "listFiles">;
-  corpus?: "notes";
   query: string;
   scope?: string;
   extension?: string;
@@ -70,10 +68,7 @@ const chunkId = (record: CodeFileRecord, chunk: CodeChunk): string =>
   chunkRecordId({ path: record.path, hash: record.hash, startLine: chunk.startLine, endLine: chunk.endLine, ...(chunk.symbol ? { symbol: chunk.symbol } : {}) });
 const embedderId = (embedder: EmbedderPort | undefined): string =>
   embedder ? JSON.stringify([embedder.fingerprint, embedder.dims]) : "";
-const sharedIndexKey = (root: string, rootId: string | undefined, corpus: "code" | "notes"): string =>
-  JSON.stringify([root, rootId ?? null, corpus]);
-const candidate = (input: Pick<SearchInput, "corpus">, path: string, size: number): boolean =>
-  input.corpus === "notes" ? path.endsWith(".md") && size <= limits.maxFileBytes : isMapCandidate(path, size);
+const sharedIndexKey = (root: string, rootId: string | undefined): string => JSON.stringify([root, rootId ?? null]);
 
 function parser(wasmDir: string | undefined) {
   let current = parsers.get(wasmDir);
@@ -84,18 +79,15 @@ function parser(wasmDir: string | undefined) {
   return current;
 }
 
-async function sourceFile(input: Pick<SearchInput, "corpus">, root: string, path: string) {
+async function sourceFile(root: string, path: string) {
   // The caller has already canonicalized the root. Comparing the target's real
   // relative path to the listed path rejects symlinks without re-resolving the root.
   const resolved = resolveInsideRoot(root, path);
   if (!resolved) return undefined;
   const realPath = toPosixRel(root, await realpath(resolved));
-  const matches = input.corpus === "notes" && process.platform === "win32"
-    ? realPath.toLowerCase() === path.toLowerCase()
-    : realPath === path;
-  if (!matches) return undefined;
+  if (realPath !== path) return undefined;
   const stats = await lstat(resolved);
-  if (!stats.isFile() || !candidate(input, path, stats.size)) return undefined;
+  if (!stats.isFile() || !isMapCandidate(path, stats.size)) return undefined;
   return {
     size: stats.size,
     stamp: JSON.stringify([stats.size, stats.mtimeMs, stats.ctimeMs, stats.ino]),
@@ -135,13 +127,12 @@ async function refresh(input: Omit<SearchInput, "query" | "limit">, root: string
     : await input.files.listFiles(selected, "**/*", { unbounded: true });
   if (!listing.ok) throw new Error("Workspace files could not be listed");
 
-  // Notes come from an explicitly scoped manifest, including the runtime's gitignored memory directory.
-  const ignored = input.corpus === "notes" ? () => false : await gitIgnoredMatcher(root);
+  const ignored = await gitIgnoredMatcher(root);
   const extension = input.extension?.replace(/^\./, "").toLowerCase();
   const paths = [...new Set((listing.paths ?? []).map(toPosixPath))]
     .filter((path) => (!selected || path === selected || path.startsWith(`${selected}/`))
       && (!extension || extname(path).slice(1).toLowerCase() === extension)
-      && candidate(input, path, 0) && !ignored(path)).sort();
+      && isMapCandidate(path, 0) && !ignored(path)).sort();
   const records: CodeFileRecord[] = [];
   const newDocs: IndexDoc[] = [];
   let bytes = 0;
@@ -149,7 +140,7 @@ async function refresh(input: Omit<SearchInput, "query" | "limit">, root: string
   let partial = "truncated" in listing && listing.truncated === true || paths.length > budget.maxFiles;
   let changed = !stored;
   for (const path of paths.slice(0, budget.maxFiles)) {
-    const source = await sourceFile(input, root, path).catch(() => undefined);
+    const source = await sourceFile(root, path).catch(() => undefined);
     if (!source) { partial = true; continue; }
     if (bytes + source.size > budget.maxTotalBytes) { partial = true; break; }
     bytes += source.size;
@@ -164,9 +155,7 @@ async function refresh(input: Omit<SearchInput, "query" | "limit">, root: string
         record = { ...previous, stamp: source.stamp };
       } else {
         lines = content.split(/\r?\n/);
-        const chunks = input.corpus === "notes"
-          ? codeChunks(lines, []).map((chunk) => ({ ...chunk, kind: "markdown" }))
-          : codeChunks(lines, await parser(input.wasmDir).extractSpans(path, content));
+        const chunks = codeChunks(lines, await parser(input.wasmDir).extractSpans(path, content));
         record = { path, stamp: source.stamp, hash, chunks };
       }
     }
@@ -205,7 +194,7 @@ async function refresh(input: Omit<SearchInput, "query" | "limit">, root: string
 }
 
 async function sharedSnapshot(input: SearchInput, root: string) {
-  const storage = await codeIndexStorage(root, input.rootId, undefined, input.corpus).catch(() => undefined);
+  const storage = await codeIndexStorage(root, input.rootId).catch(() => undefined);
   if (!storage) return undefined;
   const lock = await storage.lock();
   if (!lock) {
@@ -229,7 +218,7 @@ function evictWarm(root: string) {
 }
 
 async function readSharedIndex(input: SearchInput, root: string): Promise<CodeSnapshot | undefined | null> {
-  const cacheKey = sharedIndexKey(root, input.rootId, input.corpus ?? "code");
+  const cacheKey = sharedIndexKey(root, input.rootId);
   const existing = warm.get(cacheKey);
   const binding = embedderId(input.embedder);
   if (!input.rebuild && existing && existing.deadline > Date.now() && existing.binding === binding) {
@@ -248,11 +237,10 @@ async function readSharedIndex(input: SearchInput, root: string): Promise<CodeSn
     if (warm.get(cacheKey)?.unsubscribe === unsubscribe) evictWarm(cacheKey);
   };
   try {
-    const workspaceNotes = input.corpus === "notes";
     unsubscribe = (input.watch ?? nodeWatchPort()).subscribe(root, (paths) => {
       // The root index and its lock are generated under a directory the scanner skips.
-      if (paths.some((path) => !isIndexStatePath(root, path, workspaceNotes))) invalidate();
-    }, undefined, { workspaceNotes });
+      if (paths.some((path) => !isIndexStatePath(root, path))) invalidate();
+    });
   } catch {
     // Filesystems without recursive watch can still use the shared on-disk snapshot.
   }
@@ -292,67 +280,14 @@ async function sharedIndexForQuery(input: SearchInput, root: string) {
 }
 
 /** Both Node hosts read the same root snapshot, with one writer across processes. */
-export async function searchWorkspaceCodeIndex(input: SearchInput): Promise<SemanticSearchResult & { indexedFiles?: number; indexedChunks?: number }> {
+export async function searchWorkspaceCodeIndex(input: SearchInput): Promise<SemanticSearchResult & { indexedFiles?: number }> {
   if (input.query.length > 10_000) throw new Error("The workspace search query exceeds 10000 characters");
   const root = await realpath(input.root);
-  let stored = !input.scope && !input.extension ? await sharedIndexForQuery(input, root) : undefined;
-  if (stored === null && input.corpus === "notes") {
-    // A refresh that misses the interactive deadline can still serve an existing
-    // snapshot. searchSnapshot checks the current source hash before showing text.
-    const snapshot = await codeIndexStorage(root, input.rootId, undefined, "notes")
-      .then((storage) => storage.read()).catch(() => undefined);
-    if (snapshot) stored = { snapshot };
-  }
+  const stored = !input.scope && !input.extension ? await sharedIndexForQuery(input, root) : undefined;
   if (stored === null) return { ok: true, query: input.query, results: [], total: 0, indexing: true };
   // A scoped search builds its candidate set from the scope before ranking, so
   // global matches cannot crowd out an in-scope hit. It never replaces the root snapshot.
   return searchSnapshot(input, root, stored ?? await refresh(input, root));
-}
-
-export interface WorkspaceMarkdownIndexInput {
-  root: string;
-  listNotes(): Promise<string[]>;
-  query: string;
-  limit: number;
-  rebuild?: boolean;
-  waitForIndexMs?: number;
-  /** A distinct root identity for a host-granted supplemental notes corpus. */
-  rootId?: string;
-}
-
-/** Workspace notes share the code-index refresh, atomic snapshot and search engine, with an explicit corpus. */
-export function searchWorkspaceMarkdownIndex(input: WorkspaceMarkdownIndexInput) {
-  return searchWorkspaceCodeIndex({
-    root: input.root,
-    files: { listFiles: async () => ({ ok: true, paths: await input.listNotes() }) },
-    corpus: "notes",
-    query: input.query,
-    limit: input.limit,
-    rebuild: input.rebuild,
-    waitForIndexMs: input.waitForIndexMs,
-    rootId: input.rootId,
-    lexicalOnly: true,
-  });
-}
-
-export async function workspaceMarkdownIndexStatus(workspace: string, rootId?: string) {
-  const root = await realpath(workspace);
-  const snapshot = await (await codeIndexStorage(root, rootId, undefined, "notes")).read();
-  return {
-    path: codeIndexPath(root, rootId, "notes"),
-    files: snapshot?.records.length ?? 0,
-    chunks: snapshot?.records.reduce((sum, row) => sum + row.chunks.length, 0) ?? 0,
-    dirty: !snapshot || snapshot.partial,
-  };
-}
-
-/** Release this corpus's subscription while leaving the workspace index on disk. */
-export async function releaseWorkspaceMarkdownIndex(workspace: string, rootId?: string): Promise<void> {
-  const root = await realpath(workspace).catch(() => undefined);
-  if (!root) return;
-  const key = sharedIndexKey(root, rootId, "notes");
-  await pending.get(key)?.catch(() => undefined);
-  evictWarm(key);
 }
 
 /** Build a larger in-memory snapshot for matched-corpus comparisons. Never use the shared workspace cache. */
@@ -371,7 +306,7 @@ export async function benchmarkWorkspaceCodeIndex(input: Omit<SearchInput, "quer
 
 async function searchSnapshot(
   input: SearchInput, root: string, { snapshot, active: prepared }: CodeSnapshot,
-): Promise<SemanticSearchResult & { indexedFiles?: number; indexedChunks?: number }> {
+): Promise<SemanticSearchResult & { indexedFiles?: number }> {
   const active = prepared ?? load(snapshot, isFingerprintCurrent(snapshot.fingerprint, embedderId(input.embedder)) ? input.embedder : undefined);
   if (!active) throw new Error("The workspace code index could not be read");
   const hits = await active.search(input.query, {
@@ -390,7 +325,7 @@ async function searchSnapshot(
     if (!row) continue;
     const { record, chunk } = row;
     if (!content.has(record.path)) {
-      const source = await sourceFile(input, root, record.path).catch(() => undefined);
+      const source = await sourceFile(root, record.path).catch(() => undefined);
       const text = await source?.text().catch(() => undefined);
       content.set(record.path, text !== undefined && sha256Hex(text) === record.hash ? text.split(/\r?\n/) : undefined);
     }
@@ -404,6 +339,5 @@ async function searchSnapshot(
     });
   }
   return { ok: true, query: input.query, results, total: results.length, indexedFiles: snapshot.records.length,
-    ...(input.corpus === "notes" ? { indexedChunks: snapshot.records.reduce((sum, row) => sum + row.chunks.length, 0) } : {}),
     partial: snapshot.partial || results.length !== hits.length };
 }

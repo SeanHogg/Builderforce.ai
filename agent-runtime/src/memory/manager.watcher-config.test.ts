@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { getMemorySearchManager, type MemoryIndexManager } from "./index.js";
-import { getDefaultMemoryWatchPatterns, getDefaultMemoryDirs } from "./internal.js";
+import { getDefaultMemoryDirs } from "./internal.js";
 import { hasNodeSqliteSupport } from "./test-sqlite-support.js";
 
 const { watchMock } = vi.hoisted(() => ({
@@ -55,7 +55,7 @@ describeIfSqlite("memory watcher config", () => {
     }
   });
 
-  it("watches markdown globs and ignores dependency directories", async () => {
+  it("watches literal recursive roots and ignores dependencies and non-Markdown files", async () => {
     workspaceDir = await fs.mkdtemp(path.join(os.tmpdir(), "builderforce-memory-watch-"));
     extraDir = path.join(workspaceDir, "extra");
     // make sure the canonical memory dir exists
@@ -92,19 +92,20 @@ describeIfSqlite("memory watcher config", () => {
       string[],
       Record<string, unknown>,
     ];
-    const defaultPatterns = getDefaultMemoryWatchPatterns(workspaceDir);
-    expect(watchedPaths).toEqual(
-      expect.arrayContaining([...defaultPatterns, path.join(extraDir, "**", "*.md")]),
-    );
+    expect(watchedPaths).toEqual([workspaceDir]);
     expect(options.ignoreInitial).toBe(true);
+    expect(options.followSymlinks).toBe(false);
     expect(options.awaitWriteFinish).toEqual({ stabilityThreshold: 25, pollInterval: 100 });
 
-    const ignored = options.ignored as ((watchPath: string) => boolean) | undefined;
+    const ignored = options.ignored as (watchPath: string, stats?: { isFile(): boolean }) => boolean;
     expect(ignored).toBeTypeOf("function");
     // canonical directory should also be ignored for dependency paths
     const canon = path.join(workspaceDir, ".builderforce", "memory");
     expect(ignored?.(path.join(canon, "node_modules", "pkg", "index.md"))).toBe(true);
     expect(ignored?.(path.join(canon, ".venv", "lib", "python.md"))).toBe(true);
     expect(ignored?.(path.join(canon, "project", "notes.md"))).toBe(false);
+    expect(ignored(path.join(extraDir, "notes.md"))).toBe(false);
+    expect(ignored(path.join(workspaceDir, "other", "notes.md"))).toBe(true);
+    expect(ignored(path.join(canon, "project", "index.sqlite"), { isFile: () => true })).toBe(true);
   });
 });

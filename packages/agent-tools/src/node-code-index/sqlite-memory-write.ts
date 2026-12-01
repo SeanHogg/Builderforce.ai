@@ -1,0 +1,141 @@
+import type { LocalSqliteDb } from "../node-local-sqlite.js";
+import { sqliteMemoryVectorBlob } from "./sqlite-memory-vector.js";
+
+export interface SqliteMemoryFile {
+  path: string;
+  source: string;
+  hash: string;
+  mtimeMs: number;
+  size: number;
+}
+
+export interface SqliteMemoryChunk {
+  id: string;
+  startLine: number;
+  endLine: number;
+  hash: string;
+  text: string;
+  embedding?: readonly number[];
+}
+
+function atomicFileChange(db: LocalSqliteDb, change: () => void): void {
+  db.exec("SAVEPOINT change_memory_file");
+  try {
+    change();
+    db.exec("RELEASE change_memory_file");
+  } catch (error) {
+    try {
+      db.exec("ROLLBACK TO change_memory_file");
+      db.exec("RELEASE change_memory_file");
+    } catch {}
+    throw error;
+  }
+}
+
+function clearFileChunks(db: LocalSqliteDb, file: Pick<SqliteMemoryFile, "path" | "source">, vectorTable?: string, ftsTable?: string): void {
+  if (vectorTable) {
+    try {
+      db.prepare(
+        `DELETE FROM ${vectorTable} WHERE id IN (SELECT id FROM chunks WHERE path = ? AND source = ?)`,
+      ).run(file.path, file.source);
+    } catch {
+      // Some sqlite-vec versions only support removing individual IDs.
+      try {
+        const rows = db.prepare("SELECT id FROM chunks WHERE path = ? AND source = ?").all(file.path, file.source) as Array<{ id: string }>;
+        const remove = db.prepare(`DELETE FROM ${vectorTable} WHERE id = ?`);
+        for (const { id } of rows) remove.run(id);
+      } catch {
+        // The optional extension or table may be unavailable in this host.
+      }
+    }
+  }
+  if (ftsTable) db.prepare(`DELETE FROM ${ftsTable} WHERE path = ? AND source = ?`).run(file.path, file.source);
+  db.prepare("DELETE FROM chunks WHERE path = ? AND source = ?").run(file.path, file.source);
+}
+
+/** Replace one file's rows together while retaining the existing SQLite index format. */
+export function replaceSqliteMemoryFile(params: {
+  db: LocalSqliteDb;
+  file: SqliteMemoryFile;
+  model: string;
+  chunks: readonly SqliteMemoryChunk[];
+  updatedAt: number;
+  /** Trusted host table name. Supply it only after vector loading and table initialization. */
+  vectorTable?: string;
+  /** Trusted host table name. Supply it only when FTS is available. */
+  ftsTable?: string;
+}): void {
+  const { db, file, model, chunks, updatedAt, vectorTable, ftsTable } = params;
+  atomicFileChange(db, () => {
+    clearFileChunks(db, file, vectorTable, ftsTable);
+
+    const insertChunk = db.prepare(
+      `INSERT INTO chunks (id, path, source, start_line, end_line, hash, model, text, embedding, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         hash=excluded.hash,
+         model=excluded.model,
+         text=excluded.text,
+         embedding=excluded.embedding,
+         updated_at=excluded.updated_at`,
+    );
+    const insertVector =
+      vectorTable && db.prepare(`INSERT INTO ${vectorTable} (id, embedding) VALUES (?, ?)`);
+    const insertFts =
+      ftsTable &&
+      db.prepare(
+        `INSERT INTO ${ftsTable} (text, id, path, source, model, start_line, end_line) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      );
+    for (const { id, startLine, endLine, hash, text, embedding = [] } of chunks) {
+      insertChunk.run(
+        id,
+        file.path,
+        file.source,
+        startLine,
+        endLine,
+        hash,
+        model,
+        text,
+        JSON.stringify(embedding),
+        updatedAt,
+      );
+      if (insertVector && embedding.length > 0) {
+        try {
+          db.prepare(`DELETE FROM ${vectorTable} WHERE id = ?`).run(id);
+        } catch {
+          // Keep the insert authoritative if the extension cannot delete an absent ID.
+        }
+        insertVector.run(id, sqliteMemoryVectorBlob(embedding));
+      }
+      if (insertFts) insertFts.run(text, id, file.path, file.source, model, startLine, endLine);
+    }
+    db.prepare(
+      `INSERT INTO files (path, source, hash, mtime, size) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(path) DO UPDATE SET
+         source=excluded.source,
+         hash=excluded.hash,
+         mtime=excluded.mtime,
+         size=excluded.size`,
+    ).run(file.path, file.source, file.hash, file.mtimeMs, file.size);
+  });
+}
+
+export function deleteStaleIndexedPaths(params: {
+  db: LocalSqliteDb;
+  source: string;
+  activePaths: ReadonlySet<string>;
+  vectorTable: string;
+  ftsTable: string;
+  ftsEnabled: boolean;
+  ftsAvailable: boolean;
+}): void {
+  const { db, source, activePaths, vectorTable, ftsTable, ftsEnabled, ftsAvailable } = params;
+  const rows = db.prepare("SELECT path FROM files WHERE source = ?").all(source) as Array<{ path: string }>;
+  for (const { path } of rows) {
+    if (activePaths.has(path)) continue;
+    atomicFileChange(db, () => {
+      clearFileChunks(db, { path, source }, vectorTable, ftsEnabled && ftsAvailable ? ftsTable : undefined);
+      db.prepare("DELETE FROM files WHERE path = ? AND source = ?").run(path, source);
+    });
+  }
+}

@@ -34,6 +34,7 @@
     "./node-desktop": "./src/node-desktop.ts",
     "./node-file-facts": "./src/node-file-facts.ts",
     "./node-code-index": "./src/node-code-index/index.ts",
+    "./node-code-index/sqlite-memory": "./src/node-code-index/sqlite-memory.ts",
     "./node-research": "./src/node-research.ts",
     "./node-prefetch": "./src/node-prefetch.ts",
     "./node-bfi-host": "./src/node-bfi-host.ts",

@@ -1,5 +1,8 @@
+import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { type FSWatcher } from "chokidar";
+import { findSqliteMemoryChunkFileHash, listChunks } from "@builderforce/agent-tools/node-code-index/sqlite-memory";
+import { bm25Search } from "@seanhogg/builderforce-memory/retrieval";
 import { resolveAgentConfig, resolveAgentDir, resolveAgentWorkspaceDir } from "../agents/agent-scope.js";
 import type { ResolvedMemorySearchConfig } from "../agents/memory-search.js";
 import { resolveMemorySearchConfig } from "../agents/memory-search.js";
@@ -13,10 +16,11 @@ import {
   type BearerEmbeddingClient,
 } from "./embeddings.js";
 import { bm25RankToScore, buildFtsQuery, mergeHybridResults } from "./hybrid.js";
-import { readWorkspaceMemoryFile } from "./internal.js";
+import { hashText, normalizeExtraMemoryPaths, readWorkspaceMemoryFile } from "./internal.js";
 import { MemoryManagerEmbeddingOps } from "./manager-embedding-ops.js";
 import { searchKeyword, searchVector } from "./manager-search.js";
 import { extractKeywords } from "./query-expansion.js";
+import { buildSessionEntry, listSessionFilesForAgent, sessionPathForFile } from "./session-files.js";
 import type {
   MemoryEmbeddingProbeResult,
   MemoryProviderStatus,
@@ -30,10 +34,19 @@ const VECTOR_TABLE = "chunks_vec";
 const FTS_TABLE = "chunks_fts";
 const EMBEDDING_CACHE_TABLE = "embedding_cache";
 const BATCH_FAILURE_LIMIT = 2;
+const LEXICAL_WARMUP_BUDGET_MS = 200;
 
 const log = createSubsystemLogger("memory");
 
-const INDEX_CACHE = new Map<string, MemorySearchManager>();
+const INDEX_CACHE = new Map<string, MemoryIndexManager>();
+
+/** Isolate derived note corpora from one another in the runtime's existing private state directory. */
+function lexicalNotesPath(storePath: string, workspaceDir: string, extraPaths: string[]): string {
+  const { dir, name, ext } = path.parse(storePath);
+  const grantedRoots = normalizeExtraMemoryPaths(workspaceDir, extraPaths).sort();
+  const scope = hashText(JSON.stringify([workspaceDir, grantedRoots])).slice(0, 24);
+  return path.join(dir, `${name}.notes-${scope}${ext || ".sqlite"}`);
+}
 
 export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements MemorySearchManager {
   private readonly cacheKey: string;
@@ -41,6 +54,8 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
   protected readonly agentId: string;
   protected readonly workspaceDir: string;
   protected readonly settings: ResolvedMemorySearchConfig;
+  protected readonly scopeKey: string;
+  private readonly verifySharedStore: boolean;
   protected provider: EmbeddingProvider | null;
   private readonly requestedProvider: "openai" | "local" | "gemini" | "voyage" | "auto";
   protected fallbackFrom?: "openai" | "local" | "gemini" | "voyage";
@@ -119,31 +134,26 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       fallback: settings.fallback,
       local: settings.local,
     });
-    const openFallback = () => new MemoryIndexManager({
+    const opened = INDEX_CACHE.get(key);
+    if (opened) return opened;
+    const configured = [cfg.agents?.defaults?.memorySearch, resolveAgentConfig(cfg, agentId)?.memorySearch];
+    const verifySharedStore = configured.some((setting) => setting?.store?.path);
+    const isolatedNotes = !providerResult.provider && settings.query.hybrid.enabled
+      && !settings.sources.includes("sessions") && !verifySharedStore;
+    const effectiveSettings = isolatedNotes ? {
+      ...settings,
+      store: { ...settings.store, path: lexicalNotesPath(settings.store.path, workspaceDir, settings.extraPaths) },
+    } : settings;
+    const manager = new MemoryIndexManager({
       cacheKey: key,
       cfg,
       agentId,
       workspaceDir,
-      settings,
+      settings: effectiveSettings,
+      verifySharedStore,
       providerResult,
       purpose: params.purpose,
     });
-    const configured = [cfg.agents?.defaults?.memorySearch, resolveAgentConfig(cfg, agentId)?.memorySearch];
-    // Keep storage, chunk sizing and scheduling overrides on their configured
-    // backend. A provider-free workspace corpus can use the common lexical index.
-    const hasIndexOverrides = configured.some((setting) => setting?.store || setting?.chunking || setting?.sync || setting?.cache);
-    const sharedEligible = !providerResult.provider && settings.query.hybrid.enabled
-      && !settings.sources.includes("sessions") && !hasIndexOverrides;
-    let shared: MemorySearchManager | undefined;
-    if (sharedEligible) {
-      shared = await import("./workspace-markdown-manager.js").then(({ canIndexWorkspaceNotes, createWorkspaceMarkdownManager }) =>
-        canIndexWorkspaceNotes(workspaceDir, settings.extraPaths) ? createWorkspaceMarkdownManager({
-          workspaceDir, settings, unavailableReason: providerResult.providerUnavailableReason,
-          openFallback, onClose: () => { if (INDEX_CACHE.get(key) === shared) INDEX_CACHE.delete(key); },
-        }) : undefined,
-      ).catch(() => undefined);
-    }
-    const manager = shared ?? openFallback();
     INDEX_CACHE.set(key, manager);
     return manager;
   }
@@ -154,6 +164,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     agentId: string;
     workspaceDir: string;
     settings: ResolvedMemorySearchConfig;
+    verifySharedStore: boolean;
     providerResult: EmbeddingProviderResult;
     purpose?: "default" | "status";
   }) {
@@ -163,6 +174,12 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     this.agentId = params.agentId;
     this.workspaceDir = params.workspaceDir;
     this.settings = params.settings;
+    this.verifySharedStore = params.verifySharedStore;
+    this.scopeKey = hashText(JSON.stringify([
+      params.agentId, params.workspaceDir,
+      normalizeExtraMemoryPaths(params.workspaceDir, params.settings.extraPaths).sort(),
+      [...params.settings.sources].sort(),
+    ]));
     this.provider = params.providerResult.provider;
     this.requestedProvider = params.providerResult.requestedProvider;
     this.fallbackFrom = params.providerResult.fallbackFrom;
@@ -193,7 +210,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     this.ensureSessionListener();
     this.ensureIntervalSync();
     const statusOnly = params.purpose === "status";
-    this.dirty = this.sources.has("memory") && (statusOnly ? !meta : true);
+    this.dirty = this.sources.has("memory") && (!statusOnly || meta?.scopeKey !== this.scopeKey);
     this.batch = this.resolveBatchConfig();
   }
 
@@ -241,10 +258,12 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
 
     // FTS-only mode: no embedding provider available
     if (!this.provider) {
-      if (!this.fts.enabled || !this.fts.available) {
-        log.warn("memory search: no provider and FTS unavailable");
+      if (!this.fts.enabled) {
         return [];
       }
+
+      await this.waitForLexicalWarmup();
+      const scopeAtSearch = this.readMeta()?.scopeKey;
 
       // Extract keywords for better FTS matching on conversational queries
       // e.g., "that thing we discussed about the API" → ["discussed", "API"]
@@ -253,7 +272,9 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
 
       // Search with each keyword and merge results
       const resultSets = await Promise.all(
-        searchTerms.map((term) => this.searchKeyword(term, candidates).catch(() => [])),
+        searchTerms.map((term) => this.fts.available
+          ? this.searchKeyword(term, candidates).catch(() => [])
+          : this.searchStoredText(term, candidates)),
       );
 
       // Merge and deduplicate results, keeping highest score for each chunk
@@ -267,7 +288,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
         }
       }
 
-      const merged = [...seenIds.values()]
+      const merged = (await this.scopedMatches([...seenIds.values()], scopeAtSearch))
         .toSorted((a, b) => b.score - a.score)
         .filter((entry) => entry.score >= minScore)
         .slice(0, maxResults);
@@ -275,6 +296,7 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       return merged;
     }
 
+    const scopeAtSearch = this.readMeta()?.scopeKey;
     const keywordResults = hybrid.enabled
       ? await this.searchKeyword(cleaned, candidates).catch(() => [])
       : [];
@@ -286,12 +308,14 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       : [];
 
     if (!hybrid.enabled) {
-      return vectorResults.filter((entry) => entry.score >= minScore).slice(0, maxResults);
+      const scoped = await this.scopedMatches(vectorResults, scopeAtSearch);
+      return scoped.filter((entry) => entry.score >= minScore).slice(0, maxResults);
     }
 
+    const allowedIds = new Set((await this.scopedMatches([...vectorResults, ...keywordResults], scopeAtSearch)).map((entry) => entry.id));
     const merged = await this.mergeHybridResults({
-      vector: vectorResults,
-      keyword: keywordResults,
+      vector: vectorResults.filter((entry) => allowedIds.has(entry.id)),
+      keyword: keywordResults.filter((entry) => allowedIds.has(entry.id)),
       vectorWeight: hybrid.vectorWeight,
       textWeight: hybrid.textWeight,
       mmr: hybrid.mmr,
@@ -299,6 +323,71 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     });
 
     return merged.filter((entry) => entry.score >= minScore).slice(0, maxResults);
+  }
+
+  /** Legacy rows and explicit shared stores are authorized against their current source text. */
+  private async scopedMatches<T extends MemorySearchResult & { id: string }>(
+    hits: T[],
+    scopeAtSearch: string | undefined,
+  ): Promise<T[]> {
+    const verifyAll = this.verifySharedStore || scopeAtSearch !== this.scopeKey || this.readMeta()?.scopeKey !== this.scopeKey;
+    const verifySessions = !this.provider && this.sources.has("sessions");
+    if (!verifyAll && !verifySessions) return hits;
+    const validated = new Map<string, Promise<string | undefined>>();
+    let sessions: Promise<Map<string, string>> | undefined;
+    const getHash = async ({ path, source }: T): Promise<string | undefined> => {
+      if (source === "memory") {
+        const note = await readWorkspaceMemoryFile(this.workspaceDir, this.settings.extraPaths, { relPath: path });
+        return hashText(note.text);
+      }
+      sessions ??= listSessionFilesForAgent(this.agentId).then((files) => new Map(files.map((file) => [sessionPathForFile(file), file])));
+      const transcript = (await sessions).get(path);
+      return transcript ? (await buildSessionEntry(transcript))?.hash : undefined;
+    };
+    const grants = await Promise.all(hits.map(async (hit) => {
+      if (!verifyAll && hit.source !== "sessions") return true;
+      const source = `${hit.source}:${hit.path}`;
+      let hash = validated.get(source);
+      if (!hash) {
+        hash = getHash(hit).catch(() => undefined);
+        validated.set(source, hash);
+      }
+      const actual = await hash;
+      try {
+        return Boolean(actual && findSqliteMemoryChunkFileHash(this.db, hit.id) === actual);
+      } catch {
+        return false;
+      }
+    }));
+    return hits.filter((_hit, index) => grants[index]);
+  }
+
+  private searchStoredText(query: string, limit: number): Array<MemorySearchResult & { id: string; textScore: number }> {
+    const chunks = listChunks({ db: this.db, sourceFilter: this.buildSourceFilter() });
+    const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
+    const hits = bm25Search(query, chunks.map(({ id, text }) => ({ id, text })));
+    const best = hits[0]?.score;
+    if (!best) return [];
+    return hits.slice(0, limit).map(({ id, score }) => {
+      const chunk = byId.get(id)!;
+      const relativeScore = score / best;
+      return { id, path: chunk.path, startLine: chunk.startLine, endLine: chunk.endLine,
+        snippet: chunk.text.slice(0, SNIPPET_MAX_CHARS), score: relativeScore, textScore: relativeScore,
+        source: chunk.source as MemorySource };
+    });
+  }
+
+  private async waitForLexicalWarmup(): Promise<void> {
+    if (!this.syncing) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.syncing.catch(() => undefined),
+        new Promise<void>((resolve) => { timer = setTimeout(resolve, LEXICAL_WARMUP_BUDGET_MS); }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private async searchVector(
@@ -570,6 +659,6 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       this.sessionUnsubscribe = null;
     }
     this.db.close();
-    INDEX_CACHE.delete(this.cacheKey);
+    if (INDEX_CACHE.get(this.cacheKey) === this) INDEX_CACHE.delete(this.cacheKey);
   }
 }

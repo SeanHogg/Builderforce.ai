@@ -4,3 +4,4 @@
  */
 
 export * from "./chunk.js";
+export * from "./markdown.js";

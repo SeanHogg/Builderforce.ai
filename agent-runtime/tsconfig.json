@@ -31,6 +31,7 @@
       "@builderforce/api-errors": ["../packages/api-errors/src/index.ts"],
       "@builderforce/workspace-mcp": ["../packages/workspace-mcp/src/index.ts"],
       "@builderforce/agent-tools/node-code-index": ["../packages/agent-tools/src/node-code-index/index.ts"],
+      "@builderforce/agent-tools/node-code-index/sqlite-memory": ["../packages/agent-tools/src/node-code-index/sqlite-memory.ts"],
       "@builderforce/code/parse/node": ["../packages/code/src/parse/node/index.ts"],
       "@builderforce/agent-tools/node-git-ignore": ["../packages/agent-tools/src/node-git-ignore.ts"],
       "@builderforce/agent-tools/knowledge": ["../packages/agent-tools/src/knowledge/index.ts"],

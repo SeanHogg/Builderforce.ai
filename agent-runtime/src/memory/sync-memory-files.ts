@@ -4,7 +4,7 @@ import { buildFileEntry, listMemoryFiles, type MemoryFileEntry } from "./interna
 import { indexFileEntryIfChanged } from "./sync-index.js";
 import type { SyncProgressState } from "./sync-progress.js";
 import { bumpSyncProgressTotal } from "./sync-progress.js";
-import { deleteStaleIndexedPaths } from "./sync-stale.js";
+import { deleteStaleIndexedPaths } from "@builderforce/agent-tools/node-code-index/sqlite-memory";
 
 const log = createSubsystemLogger("memory");
 
@@ -22,7 +22,6 @@ export async function syncMemoryFiles(params: {
   ftsTable: string;
   ftsEnabled: boolean;
   ftsAvailable: boolean;
-  model: string;
 }) {
   const files = await listMemoryFiles(params.workspaceDir, params.extraPaths);
   const fileEntries = await Promise.all(
@@ -63,6 +62,5 @@ export async function syncMemoryFiles(params: {
     ftsTable: params.ftsTable,
     ftsEnabled: params.ftsEnabled,
     ftsAvailable: params.ftsAvailable,
-    model: params.model,
   });
 }

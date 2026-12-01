@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { isDependencyDirName } from "@builderforce/code/walk";
+import { isPathInside } from "@builderforce/agent-tools/node-path.js";
 import chokidar, { FSWatcher } from "chokidar";
 import { resolveAgentDir } from "../agents/agent-scope.js";
 import { ResolvedMemorySearchConfig } from "../agents/memory-search.js";
@@ -24,7 +25,7 @@ import {
   ensureDir,
   normalizeExtraMemoryPaths,
   runWithConcurrency,
-  getDefaultMemoryWatchPatterns,
+  getDefaultMemoryWatchPaths,
 } from "./internal.js";
 import { type MemoryFileEntry } from "./internal.js";
 import { ensureMemoryIndexSchema } from "./memory-schema.js";
@@ -45,9 +46,11 @@ type MemoryIndexMeta = {
   chunkTokens: number;
   chunkOverlap: number;
   vectorDims?: number;
+  scopeKey?: string;
 };
 
 const META_KEY = "memory_index_meta_v1";
+export const FTS_ONLY_MODEL = "fts-only";
 const VECTOR_TABLE = "chunks_vec";
 const FTS_TABLE = "chunks_fts";
 const EMBEDDING_CACHE_TABLE = "embedding_cache";
@@ -68,6 +71,7 @@ export abstract class MemoryManagerSyncOps {
   protected abstract readonly agentId: string;
   protected abstract readonly workspaceDir: string;
   protected abstract readonly settings: ResolvedMemorySearchConfig;
+  protected abstract readonly scopeKey: string;
   protected provider: EmbeddingProvider | null = null;
   protected fallbackFrom?: "openai" | "local" | "gemini" | "voyage";
   protected openAi?: BearerEmbeddingClient;
@@ -337,7 +341,10 @@ export abstract class MemoryManagerSyncOps {
     if (!this.sources.has("memory") || !this.settings.sync.watch || this.watcher) {
       return;
     }
-    const watchPaths = new Set<string>(getDefaultMemoryWatchPatterns(this.workspaceDir));
+    // Watching from the workspace allows note directories to be created after
+    // startup. The filter still limits traversal to note roots.
+    const watchPaths = new Set([this.workspaceDir]);
+    const noteRoots = getDefaultMemoryWatchPaths(this.workspaceDir);
     const additionalPaths = normalizeExtraMemoryPaths(this.workspaceDir, this.settings.extraPaths);
     for (const entry of additionalPaths) {
       try {
@@ -345,12 +352,9 @@ export abstract class MemoryManagerSyncOps {
         if (stat.isSymbolicLink()) {
           continue;
         }
-        if (stat.isDirectory()) {
-          watchPaths.add(path.join(entry, "**", "*.md"));
-          continue;
-        }
-        if (stat.isFile() && entry.toLowerCase().endsWith(".md")) {
-          watchPaths.add(entry);
+        if (stat.isDirectory() || (stat.isFile() && entry.toLowerCase().endsWith(".md"))) {
+          noteRoots.push(entry);
+          if (!isPathInside(this.workspaceDir, entry)) watchPaths.add(entry);
         }
       } catch {
         // Skip missing/unreadable additional paths.
@@ -358,13 +362,17 @@ export abstract class MemoryManagerSyncOps {
     }
     this.watcher = chokidar.watch(Array.from(watchPaths), {
       ignoreInitial: true,
-      ignored: (watchPath) => shouldIgnoreMemoryWatchPath(String(watchPath)),
+      followSymlinks: false,
+      ignored: (watchPath, stats) => shouldIgnoreMemoryWatchPath(watchPath)
+        || (stats?.isFile() === true && !watchPath.toLowerCase().endsWith(".md"))
+        || !noteRoots.some((root) => isPathInside(root, watchPath) || isPathInside(watchPath, root)),
       awaitWriteFinish: {
         stabilityThreshold: this.settings.sync.watchDebounceMs,
         pollInterval: 100,
       },
     });
-    const markDirty = () => {
+    const markDirty = (changedPath: string) => {
+      if (!changedPath.toLowerCase().endsWith(".md")) return;
       this.dirty = true;
       this.scheduleWatchSync();
     };
@@ -595,13 +603,12 @@ export abstract class MemoryManagerSyncOps {
     return this.sessionsDirty && this.sessionsDirtyFiles.size > 0;
   }
 
-  private syncSourceOptions(model: string, params: {
+  private syncSourceOptions(params: {
     needsFullReindex: boolean;
     progress?: MemorySyncProgressState;
   }) {
     return {
       ...params,
-      model,
       db: this.db,
       vectorTable: VECTOR_TABLE,
       ftsTable: FTS_TABLE,
@@ -617,12 +624,8 @@ export abstract class MemoryManagerSyncOps {
     needsFullReindex: boolean;
     progress?: MemorySyncProgressState;
   }) {
-    if (!this.provider) {
-      log.debug("Skipping memory file sync in FTS-only mode (no embedding provider)");
-      return;
-    }
     await syncMemoryFiles({
-      ...this.syncSourceOptions(this.provider.model, params),
+      ...this.syncSourceOptions(params),
       workspaceDir: this.workspaceDir,
       extraPaths: this.settings.extraPaths,
       indexFile: (entry) => this.indexFile(entry, { source: "memory" }),
@@ -638,7 +641,7 @@ export abstract class MemoryManagerSyncOps {
       return;
     }
     await syncSessionFiles({
-      ...this.syncSourceOptions(this.provider.model, params),
+      ...this.syncSourceOptions(params),
       agentId: this.agentId,
       dirtyFiles: this.sessionsDirtyFiles,
       resetDelta: (absPath, size) => this.resetSessionDelta(absPath, size),
@@ -677,6 +680,10 @@ export abstract class MemoryManagerSyncOps {
     progress?: (update: MemorySyncProgressUpdate) => void;
   }) {
     const progress = params?.progress ? this.createSyncProgress(params.progress) : undefined;
+    if (!this.provider) {
+      await this.syncLexicalNotes(params?.force, progress);
+      return;
+    }
     if (progress) {
       progress.report({
         completed: progress.completed,
@@ -689,6 +696,7 @@ export abstract class MemoryManagerSyncOps {
     const needsFullReindex =
       params?.force ||
       !meta ||
+      meta.scopeKey !== this.scopeKey ||
       (this.provider && meta.model !== this.provider.model) ||
       (this.provider && meta.provider !== this.provider.id) ||
       meta.providerKey !== this.providerKey ||
@@ -740,6 +748,10 @@ export abstract class MemoryManagerSyncOps {
       const activated =
         this.shouldFallbackOnError(reason) && (await this.activateFallbackProvider(reason));
       if (activated) {
+        if (!this.provider) {
+          await this.syncLexicalNotes(true, progress);
+          return;
+        }
         await this.runSafeReindex({
           reason: params?.reason ?? "fallback",
           force: true,
@@ -749,6 +761,27 @@ export abstract class MemoryManagerSyncOps {
       }
       throw err;
     }
+  }
+
+  private async syncLexicalNotes(force: boolean | undefined, progress?: MemorySyncProgressState) {
+    if (!this.fts.enabled || !this.sources.has("memory")) return;
+    const meta = this.readMeta();
+    const needsFullReindex = Boolean(force || meta?.model !== FTS_ONLY_MODEL
+      || meta.scopeKey !== this.scopeKey || meta.chunkTokens !== this.settings.chunking.tokens
+      || meta.chunkOverlap !== this.settings.chunking.overlap);
+    if (!needsFullReindex && !this.dirty) return;
+    // Refresh the Markdown source in place. Previously indexed session rows stay
+    // available when the configured embedding provider is temporarily missing.
+    await this.syncMemoryFiles({ needsFullReindex, progress });
+    this.writeMeta({
+      model: FTS_ONLY_MODEL,
+      provider: "none",
+      providerKey: this.providerKey ?? undefined,
+      scopeKey: this.scopeKey,
+      chunkTokens: this.settings.chunking.tokens,
+      chunkOverlap: this.settings.chunking.overlap,
+    });
+    this.dirty = false;
   }
 
   private shouldFallbackOnError(message: string): boolean {
@@ -885,9 +918,10 @@ export abstract class MemoryManagerSyncOps {
       }
 
       nextMeta = {
-        model: this.provider?.model ?? "fts-only",
+        model: this.provider?.model ?? FTS_ONLY_MODEL,
         provider: this.provider?.id ?? "none",
         providerKey: this.providerKey!,
+        scopeKey: this.scopeKey,
         chunkTokens: this.settings.chunking.tokens,
         chunkOverlap: this.settings.chunking.overlap,
       };
@@ -958,9 +992,10 @@ export abstract class MemoryManagerSyncOps {
     }
 
     const nextMeta: MemoryIndexMeta = {
-      model: this.provider?.model ?? "fts-only",
+      model: this.provider?.model ?? FTS_ONLY_MODEL,
       provider: this.provider?.id ?? "none",
       providerKey: this.providerKey!,
+      scopeKey: this.scopeKey,
       chunkTokens: this.settings.chunking.tokens,
       chunkOverlap: this.settings.chunking.overlap,
     };

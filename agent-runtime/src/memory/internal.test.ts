@@ -10,7 +10,7 @@ import {
   remapChunkLines,
   getDefaultMemoryFilePaths,
   getDefaultMemoryDirs,
-  getDefaultMemoryWatchPatterns,
+  getDefaultMemoryWatchPaths,
 } from "./internal.js";
 
 describe("normalizeExtraMemoryPaths", () => {
@@ -41,12 +41,7 @@ describe("memory path helpers", () => {
       path.join(workspaceDir, "memory"),
       path.join(resolveAgentRuntimeDir(workspaceDir), "memory"),
     ]);
-    const patterns = getDefaultMemoryWatchPatterns(workspaceDir);
-    expect(patterns).toEqual([
-      ...files,
-      path.join(dirs[0], "**", "*.md"),
-      path.join(dirs[1], "**", "*.md"),
-    ]);
+    expect(getDefaultMemoryWatchPaths(workspaceDir)).toEqual([...files, ...dirs]);
   });
 });
 

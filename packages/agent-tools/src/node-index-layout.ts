@@ -4,7 +4,6 @@
  * knowledge-card index uses (`rootFileStem(rootId)`, `.builderforce/knowledge/<stem>.idx`):
  *
  *   - `<stem>.idx`           the code-chunk index (`@builderforce/agent-tools/node-code-index`);
- *   - `<stem>.notes.idx`     the workspace Markdown corpus, indexed by the same engine;
  *   - `<stem>.symbols.json`  the definition-index snapshot (`WorkspaceSymbolIndex`).
  *
  * A host passes the root id its knowledge index already uses (`vscode:…`, `onprem:…`); a headless
@@ -43,9 +42,8 @@ export function localIndexStem(root: string, rootId?: string): string {
 }
 
 /** `<root>/.builderforce/index/<stem>.idx` — the code-chunk index. */
-export function codeIndexPath(root: string, rootId?: string, corpus: "code" | "notes" = "code"): string {
-  const suffix = corpus === "notes" ? ".notes.idx" : ".idx";
-  return path.join(localIndexDir(root), `${localIndexStem(root, rootId)}${suffix}`);
+export function codeIndexPath(root: string, rootId?: string): string {
+  return path.join(localIndexDir(root), `${localIndexStem(root, rootId)}.idx`);
 }
 
 /** `<root>/.builderforce/index/<stem>.symbols.json` — the definition-index snapshot. */

@@ -2,22 +2,24 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
+import type { BuilderForceAgentsConfig } from "../config/config.js";
+import { getDefaultMemoryDirs, getDefaultMemoryFilePaths } from "./internal.js";
 import { getMemorySearchManager } from "./search-manager.js";
 import { createOpenAIEmbeddingProviderMock } from "./test-embeddings-mock.js";
 import { hasNodeSqliteSupport } from "./test-sqlite-support.js";
 import type { MemorySearchManager } from "./types.js";
 import "./manager.js";
 
-const fixture = vi.hoisted(() => ({ sessionsDir: "" }));
+const fixture = vi.hoisted(() => ({ sessionsDir: "", providerAvailable: true }));
 vi.mock("../config/sessions/paths.js", async (original) => ({
   ...(await original<typeof import("../config/sessions/paths.js")>()),
   resolveSessionTranscriptsDirForAgent: () => fixture.sessionsDir,
 }));
 vi.mock("./embeddings.js", () => ({
-  createEmbeddingProvider: async () => createOpenAIEmbeddingProviderMock({
+  createEmbeddingProvider: async () => fixture.providerAvailable ? createOpenAIEmbeddingProviderMock({
     embedQuery: async () => [1, 0, 0],
     embedBatch: async (texts) => texts.map(() => [1, 0, 0]),
-  }),
+  }) : { provider: null, requestedProvider: "openai" },
 }));
 
 let root: string | undefined;
@@ -25,6 +27,7 @@ let manager: MemorySearchManager | undefined;
 afterEach(async () => {
   await manager?.close?.();
   if (root) await fs.rm(root, { recursive: true, force: true });
+  fixture.providerAvailable = true;
 });
 
 it.runIf(hasNodeSqliteSupport)("reindexes provider-backed session text with original JSONL line ranges", async () => {
@@ -40,17 +43,18 @@ it.runIf(hasNodeSqliteSupport)("reindexes provider-backed session text with orig
     JSON.stringify({ type: "message", message: { role: "assistant", content: "I will use that for our next build." } }),
   ];
   await fs.writeFile(transcript, rows.join("\n"));
-  const opened = await getMemorySearchManager({
-    cfg: { agents: { defaults: { workspace: root, memorySearch: {
+  const cfg: BuilderForceAgentsConfig = { agents: { defaults: { workspace: root, memorySearch: {
       experimental: { sessionMemory: true }, sources: ["sessions"], provider: "openai",
       store: { path: path.join(root, "session-index.sqlite"), vector: { enabled: false } },
       sync: { watch: false, onSearch: false, onSessionStart: false },
       query: { minScore: 0 },
-    } } } },
-    agentId: "main",
-  });
-  manager = opened.manager ?? undefined;
-  if (!manager) throw new Error(opened.error ?? "missing session memory manager");
+    } } } };
+  const open = async (): Promise<MemorySearchManager> => {
+    const opened = await getMemorySearchManager({ cfg, agentId: "main" });
+    if (!opened.manager) throw new Error(opened.error ?? "missing session memory manager");
+    return opened.manager;
+  };
+  manager = await open();
 
   const progress = vi.fn();
   await manager.sync?.({ force: true, progress });
@@ -64,7 +68,23 @@ it.runIf(hasNodeSqliteSupport)("reindexes provider-backed session text with orig
   await fs.writeFile(transcript, [rows[0], ...rows].join("\n"));
   await manager.sync?.({ force: true });
   expect(await manager.search("vermilion")).toEqual([expect.objectContaining({ startLine: 4, endLine: 6 })]);
-  await fs.rm(transcript);
+
+  await manager.close?.();
+  fixture.providerAvailable = false;
+  cfg.agents!.defaults!.memorySearch!.sources = ["memory", "sessions"];
+  await fs.mkdir(getDefaultMemoryDirs(root)[1]!, { recursive: true });
+  await fs.writeFile(getDefaultMemoryFilePaths(root)[0]!, "azure workflow\n");
+  manager = await open();
   await manager.sync?.({ force: true });
-  expect(await manager.search("vermilion")).toEqual([]);
+  expect(await manager.search("azure")).toEqual([expect.objectContaining({ source: "memory" })]);
+  expect(await manager.search("vermilion")).toEqual([expect.objectContaining({
+    source: "sessions", startLine: 4, endLine: 6,
+  })]);
+
+  await manager.close?.();
+  fixture.providerAvailable = true;
+  await fs.rm(transcript);
+  manager = await open();
+  await manager.sync?.({ force: true });
+  expect(manager.status().sourceCounts).toContainEqual({ source: "sessions", files: 0, chunks: 0 });
 });
