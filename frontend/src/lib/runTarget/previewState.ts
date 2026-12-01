@@ -74,7 +74,7 @@ export async function openPreviewState(projectId: string, files: Record<string, 
     clearTimeout(timer);
     if (!dirty) return pending;
     dirty = false;
-    pending = pending.catch(() => undefined).then(() => recovery.checkpoint()).catch(error => {
+    pending = pending.catch(recordedFailure('Retrying a failed preview checkpoint', undefined)).then(() => recovery.checkpoint()).catch(error => {
       dirty = true;
       throw error;
     });

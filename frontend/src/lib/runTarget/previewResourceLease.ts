@@ -94,8 +94,9 @@ export async function reservePreviewBudget(projectId: string, budget: ResourceBu
         if (done || expired) return;
         clearTimeout(expiry);
         schedule(next.validUntil);
-      } catch {
+      } catch (error) {
         // The existing deadline still governs if the server cannot renew.
+        recordedFailure('Renewing preview resources', undefined)(error);
       }
     }, 30_000);
   }
