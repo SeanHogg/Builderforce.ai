@@ -247,11 +247,11 @@ describe('fetchFiles', () => {
 
 describe('fetchFileContent', () => {
   it('mounts the exact bytes of an uploaded prebuilt module through the text-backed workspace', async () => {
-    const module = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0, 128, 255);
-    fetchSpy.mockResolvedValueOnce(new Response(module, { headers: { 'content-type': 'application/wasm' } }));
+    const wasmBytes = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0, 128, 255);
+    fetchSpy.mockResolvedValueOnce(new Response(wasmBytes, { headers: { 'content-type': 'application/wasm' } }));
     const content = await fetchFileContent('proj-1', 'api/service.wasm');
     const files = projectRuntimeFiles({ 'api/service.wasm': content, 'example.txt': content });
-    expect(Array.from(files['api/service.wasm'] as Uint8Array)).toEqual(Array.from(module));
+    expect(Array.from(files['api/service.wasm'] as Uint8Array)).toEqual(Array.from(wasmBytes));
     expect(files['example.txt']).toBe(content);
     expect(projectRuntimeFiles({ 'bad.wasm': 'data:application/wasm;base64,%' })['bad.wasm']).toBe('data:application/wasm;base64,%');
   });

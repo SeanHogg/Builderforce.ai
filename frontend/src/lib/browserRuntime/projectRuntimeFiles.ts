@@ -1,6 +1,5 @@
-import { base64ToBytes } from '../base64Bytes';
+import { base64ToBytes, WASM_DATA_URL } from '../base64Bytes';
 
-export const WASM_DATA_URL = 'data:application/wasm;base64,';
 
 /** A text-backed workspace can carry a prebuilt module as a typed data URL at its .wasm path. */
 export function projectRuntimeFiles(files: Record<string, string>): Record<string, string | Uint8Array> {
@@ -10,7 +9,8 @@ export function projectRuntimeFiles(files: Record<string, string>): Record<strin
     try {
       mounted[path] = base64ToBytes(source.slice(WASM_DATA_URL.length));
     } catch {
-      // Preserve invalid input so the provider reports its normal invalid-module diagnostic.
+      // Let the provider report invalid modules with its normal diagnostic.
+      mounted[path] = source;
     }
   }
   return mounted;
