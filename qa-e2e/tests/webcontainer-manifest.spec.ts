@@ -208,3 +208,48 @@ for (const [kit, language, extras] of [
     }
   });
 }
+test('two co-located project runtimes isolate database writes when one renderer terminates', async ({ page, context, directory }) => {
+  test.setTimeout(420_000);
+  const [firstDir, secondDir] = await Promise.all([
+    mkdtemp(join(directory, 'tenant-a-')), mkdtemp(join(directory, 'tenant-b-')),
+  ]);
+  const first = await launchKit(firstDir, 'react-node', ['postgres']);
+  try {
+    const second = await launchKit(secondDir, 'react-node', ['postgres']);
+    try {
+      const neighbor = await context.newPage();
+      await Promise.all([page.goto(first.launcher.url), neighbor.goto(second.launcher.url)]);
+      const items = (host: Page) => previewBody(host).evaluate(async () => {
+        const response = await (await fetch('/api/items')).json();
+        if (response.storage !== 'postgres') throw new Error('Database is not ready');
+        return response.items.map((item: { name: string }) => item.name) as string[];
+      }, undefined, { timeout: 5000 }).catch(() => null);
+      const add = (host: Page, value: string) => previewBody(host).evaluate(async (_, name) => (
+        await fetch('/api/items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })
+      ).status, value);
+      await Promise.all([page, neighbor].map(host => expect.poll(() => items(host), { timeout: 180_000 }).not.toBeNull()));
+      const originOf = (host: Page) => previewBody(host).evaluate(() => location.origin);
+      expect(await originOf(page)).not.toBe(await originOf(neighbor));
+      expect(await add(page, 'alpha')).toBe(201);
+      expect(await add(neighbor, 'bravo')).toBe(201);
+      expect(await items(page)).not.toContain('bravo');
+      expect(await items(neighbor)).not.toContain('alpha');
+
+      const devtools = await context.newCDPSession(page);
+      const crashed = page.waitForEvent('crash');
+      void devtools.send('Page.crash').catch(() => undefined);
+      await crashed;
+      await page.close();
+      expect(await add(neighbor, 'charlie')).toBe(201);
+      const recovered = await context.newPage();
+      await recovered.goto(first.launcher.url);
+      await expect.poll(() => items(recovered), { timeout: 180_000 }).toContain('alpha');
+      expect(await items(recovered)).not.toContain('bravo');
+      expect(await items(neighbor)).toEqual(expect.arrayContaining(['bravo', 'charlie']));
+    } finally {
+      await second.launcher.close();
+    }
+  } finally {
+    await first.launcher.close();
+  }
+});
