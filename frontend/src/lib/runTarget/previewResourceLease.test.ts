@@ -39,13 +39,37 @@ describe('browser preview lease lifecycle', () => {
   it('transfers the durable reservation on reload and keeps the new receipt when the old owner stops', async () => {
     request.mockResolvedValue(grant(90));
     const first = await reservePreviewBudget('5', budget);
-    const second = await reservePreviewBudget('5', budget);
+    vi.resetModules();
+    const reloaded = await import('./previewResourceLease');
+    const second = await reloaded.reservePreviewBudget('5', budget);
     expect(body(1)).toMatchObject({ leaseId: body(0).leaseId, priorOwner: body(0).ownerId });
     expect(body(1).ownerId).not.toBe(body(0).ownerId);
     await first.release();
-    const third = await reservePreviewBudget('5', budget);
+    vi.resetModules();
+    const third = await (await import('./previewResourceLease')).reservePreviewBudget('5', budget);
     expect(body(3)).toMatchObject({ leaseId: body(0).leaseId, priorOwner: body(1).ownerId });
     await Promise.all([second.release(), third.release()]);
+  });
+
+  it('shares a grant for the same budget and preserves it when an overlapping start is cancelled', async () => {
+    request.mockResolvedValue(grant(90));
+    const running = await reservePreviewBudget('31', budget);
+    const replacement = await reservePreviewBudget('31', budget);
+    expect(request).toHaveBeenCalledTimes(1);
+    await replacement.release();
+    expect(running.active()).toBe(true);
+    expect(request).toHaveBeenCalledTimes(1);
+    await running.release();
+    expect(request.mock.calls.map(([url]) => url.split('/').pop())).toEqual(['reserve', 'release']);
+  });
+
+  it('retries the same durable request after the database commits but the response is lost', async () => {
+    request.mockRejectedValueOnce(new Error('network error')).mockResolvedValue(grant(90));
+    await expect(reservePreviewBudget('51', budget)).rejects.toThrow('network error');
+    vi.resetModules();
+    const recovered = await (await import('./previewResourceLease')).reservePreviewBudget('51', budget);
+    expect(body(1)).toEqual(body(0));
+    await recovered.release();
   });
 
   it('refuses a denied reservation before binding timers or storing a receipt', async () => {

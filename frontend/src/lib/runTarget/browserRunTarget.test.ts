@@ -292,6 +292,16 @@ describe('startInBrowser', () => {
     if (first.ok) await first.session.stop();
   });
 
+  it('releases the page lease and capture script on a provider construction failure', async () => {
+    const app = await import('@seanhogg/builderforce-webcontainers/app');
+    const fail = vi.spyOn(app, 'startApplicationRuntime').mockImplementationOnce(() => { throw new Error('provider boot failure'); });
+    try {
+      await expect(startInBrowser(CANVAS_APP, context())).rejects.toThrow('provider boot failure');
+      expect(sharedPreviewRuntimeOwner()).toBeNull();
+      expect(runtime.scripts.at(-1)).toEqual([]);
+    } finally { fail.mockRestore(); }
+  });
+
   it('a declined start never takes the runtime from the workspace', async () => {
     await bootSharedPreviewRuntime(); // the editor's workspace
     const mounted = new Map(runtime.files);

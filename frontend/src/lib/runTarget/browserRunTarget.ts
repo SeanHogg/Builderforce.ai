@@ -170,6 +170,8 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
   const reservation = judged.resourceBudget ? await reservePreviewBudget(context.projectId, judged.resourceBudget) : undefined;
   let scheduled: Awaited<ReturnType<typeof import('./browserJobs').prepareBrowserJobs>> | undefined;
   let running = false;
+  let unadoptedRuntime: Awaited<ReturnType<typeof bootSharedPreviewRuntime>> | undefined;
+  let unadoptedApp: ReturnType<typeof app.startApplicationRuntime> | undefined;
   try {
     if (token !== generation) return superseded();
     await disposeCurrent();
@@ -185,12 +187,9 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       },
     }, context.projectId);
     booted = runtime;
-    if (token !== generation) {
-      releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
-      return superseded();
-    }
+    unadoptedRuntime = runtime;
+    if (token !== generation) return superseded();
     if (judged.spec.ingress?.routes.length && typeof runtime.registerIngress !== 'function') {
-      releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
       return { ok: false, code: 'runtimeUnavailable', detail: 'ingress.routes (registerIngress)' };
     }
     replaceProjectFiles(runtime, judged.tree?.files ?? files, context.projectId);
@@ -224,6 +223,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
         app.createRustProvider(runtime, { fs: runtime.fs }),
       ],
     });
+    unadoptedApp = application;
     // Releasing through application disposal also covers ownership revocation.
     const stateAbort = new AbortController();
     let saved: Awaited<ReturnType<typeof import('./previewState').openPreviewState>> | undefined;
@@ -242,6 +242,8 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
     }, judged.previewServices, runtime);
     current = handle;
+    unadoptedRuntime = undefined;
+    unadoptedApp = undefined;
     reservation?.bind(() => { void handle.session.stop().catch(recordedFailure('Stopping an expired preview', undefined)); });
     // Restore after mounting the authoritative workspace, before any guest process starts.
     if (judged.state) {
@@ -278,7 +280,17 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     return { ok: true, session: children?.attach(handle.session) ?? handle.session };
   } finally {
     if (!running) {
-      try { await scheduled?.dispose(); } finally { await reservation?.release(); }
+      try {
+        await scheduled?.dispose();
+      } finally {
+        try { await unadoptedApp?.dispose(); } finally {
+          try {
+            if (unadoptedRuntime) {
+              try { unadoptedRuntime.setPreviewScripts([]); } finally { releaseSharedPreviewRuntime(RUN_TARGET_OWNER); }
+            }
+          } finally { await reservation?.release(); }
+        }
+      }
     }
   }
 }

@@ -92,13 +92,14 @@ export function sharedPreviewRuntimeOwner(): string | null {
 }
 
 /** Revoke `previous`, bounded: a revocation that hangs or throws must not hold the runtime forever. */
-async function revoke(previous: PreviewRuntimeOwner): Promise<void> {
+async function revoke(previous: PreviewRuntimeOwner): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<void>((resolve) => { timer = setTimeout(resolve, REVOKE_TIMEOUT_MS); });
+  const timeout = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), REVOKE_TIMEOUT_MS); });
   try {
-    await Promise.race([Promise.resolve().then(() => previous.onRevoked?.()), timeout]);
+    return await Promise.race([Promise.resolve().then(() => previous.onRevoked?.()).then(() => true), timeout]);
   } catch (error) {
     recordedFailure(`Revoking the browser runtime from ${previous.id}`, undefined)(error);
+    return false;
   } finally {
     clearTimeout(timer);
   }
@@ -114,11 +115,12 @@ export function bootSharedPreviewRuntime(claimant: PreviewRuntimeOwner = WORKSPA
     const nextProject = projectId ?? currentProjectId ?? 'workspace';
     const switchProject = booting !== null && nextProject !== currentProjectId;
     const previous = owner;
+    let retired = true;
     if (previous && (switchProject || previous.id !== claimant.id)) {
       owner = null;
-      await revoke(previous);
+      retired = await revoke(previous);
     }
-    if (switchProject && booting) {
+    if ((switchProject || !retired) && booting) {
       const old = await booting;
       old.dispose();
       booting = null;

@@ -57,16 +57,18 @@ describe('the shared runtime lease', () => {
 
   it('bounds a revocation that never settles', async () => {
     vi.useFakeTimers();
-    await lease.bootSharedPreviewRuntime({ id: 'stuck', onRevoked: () => new Promise(() => undefined) });
+    const abandoned = await lease.bootSharedPreviewRuntime({ id: 'stuck', onRevoked: () => new Promise(() => undefined) });
     const claim = lease.bootSharedPreviewRuntime({ id: 'next' });
     await vi.advanceTimersByTimeAsync(lease.REVOKE_TIMEOUT_MS + 1);
-    await expect(claim).resolves.toBeDefined();
+    await expect(claim).resolves.not.toBe(abandoned);
+    expect(abandoned.dispose).toHaveBeenCalledTimes(1);
     expect(lease.sharedPreviewRuntimeOwner()).toBe('next');
   });
 
   it('goes ahead when a revocation throws', async () => {
-    await lease.bootSharedPreviewRuntime({ id: 'broken', onRevoked: () => { throw new Error('boom'); } });
-    await lease.bootSharedPreviewRuntime({ id: 'next' });
+    const abandoned = await lease.bootSharedPreviewRuntime({ id: 'broken', onRevoked: () => { throw new Error('boom'); } });
+    expect(await lease.bootSharedPreviewRuntime({ id: 'next' })).not.toBe(abandoned);
+    expect(abandoned.dispose).toHaveBeenCalledTimes(1);
     expect(lease.sharedPreviewRuntimeOwner()).toBe('next');
   });
 
