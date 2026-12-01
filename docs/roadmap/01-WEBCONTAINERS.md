@@ -55,11 +55,11 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 
 ## Completion status
 
-Fifteen of the twenty entries meet their acceptance criteria. WC-02, WC-05 and WC-06 await deployed security evidence. WC-08 awaits verification of the packaged repair. WC-13 is verifying scheduled-job recovery alongside the other state classes.
+Seventeen of the twenty entries meet their acceptance criteria. WC-02, WC-05 and WC-06 remain blocked on the SEC-03 deployed security check. It requires an operator-selected staging target, enabled preview ingress and authorization to verify egress isolation. The manifest, networking and live-preview sections below record the checks already completed.
 
 ## Local acceptance tests
 
-From `qa-e2e`, run `pnpm exec playwright test -c playwright.offline.config.ts tests/webcontainer-manifest.spec.ts` with Chromium installed. The suite composes starter kits from the registry and launches them on loopback HTTPS. Project Run tests use the frontend run-target registry with the launcher's local origin template and host worker URL. Launcher tests use the runtime package installed by the VS Code extension. The GitHub Actions WebContainer manifest workflow builds the pinned repaired .NET bundle before launching Chromium. To include .NET locally, set BFWC_DOTNET_BUNDLE to the extracted bundle directory. The crash test waits for an HTTP 201 acknowledgement before terminating the renderer and reads the item back in a replacement page.
+From `qa-e2e`, run `pnpm exec playwright test -c playwright.offline.config.ts tests/webcontainer-manifest.spec.ts tests/webcontainer-agent-recovery.spec.ts` with Chromium installed. The suite composes starter kits from the registry and launches them on loopback HTTPS. Project Run tests use the frontend run-target registry with the launcher's local origin template and host worker URL. Launcher tests use the runtime package installed by the VS Code extension. The GitHub Actions WebContainer manifest workflow builds the pinned repaired .NET bundle before launching Chromium. To include .NET locally, set BFWC_DOTNET_BUNDLE to the extracted bundle directory. The crash test waits for an HTTP 201 acknowledgement before terminating the renderer and reads the item back in a replacement page.
 
 ## Entries
 
@@ -227,7 +227,7 @@ blocker: null
 id: WC-08
 program: webcontainers
 priority: P1
-status: blocked
+status: done
 arc: make
 source: PRD-31
 dependencies: []
@@ -236,8 +236,8 @@ acceptance:
   - .NET and Rust reference applications run from the manifest on every host that supports them, with a test per runtime.
   - A host that cannot run .NET or Rust reports the capability as unsupported and fails explicitly rather than silently.
 evidence:
-  - 2026-12-01 the .NET launcher probe did not reach a live API. A second probe supplied the local WASM bundle and reported DLL fetch failures. The runtime bundle generator repair bf7d037 corrected assembly identities. Chromium subsequently reached the repaired React/.NET kit through /api/health and the API identified its runtime as dotnet.
-blocker: The corrected SDK build passed on both hosts. Verification of the CI-packaged VSIX and the new immutable preview bundle remains pending.
+  - Chromium reached the ASP.NET and Rust/WASI manifest applications through Browser Run and the IDE launcher. The ASP.NET browser probe loaded 319 distinct paths from the immutable 2026.11.30-bf7d037 preview bundle and observed dotnet at /api/health. The IDE probe used the packaged VSIX launcher and its offline bundle. The build verifies every file against the runtime manifest.
+blocker: null
 ```
 
 ### WC-09 — Database and storage providers
@@ -323,7 +323,7 @@ blocker: null
 id: WC-13
 program: webcontainers
 priority: P0
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies:
@@ -332,7 +332,7 @@ objective: State persistence and recovery.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - 2026-12-01 the live Chromium recovery test verified a database-native acknowledged write after renderer termination. Other resource classes still need recovery evidence.
+  - Forced Chromium termination tests recovered journaled and snapshotted source, the ordered Studio transcript, agent checkpoint and event journal, recall memory, and content-addressed weights with the network disabled. Durable scratch recovered and ephemeral scratch and session credential writes were excluded. Acknowledged PostgreSQL, S3 and Redis writes survived. The scheduler retained both command and HTTP cursors after a crash, skipped their previously executed minute and ran both on the next tick. Reopened services re-established their connections and stale owners lost their leases.
 blocker: null
 ```
 
