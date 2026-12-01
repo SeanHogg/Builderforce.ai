@@ -29,6 +29,7 @@ import {
   type BrainTransport,
   type PageEngineSet,
 } from '@seanhogg/builderforce-brain-embedded';
+import { createHfModelStore } from '@seanhogg/builderforce-local-inference/model-store';
 import { apiRequest } from '../apiClient';
 import { TRANSPORT_FAILURE_STATUS } from '../errors/transportFailure';
 import { bootWebPlatformPolicy, webInferencePolicyFor, webSignedIn } from '../localFirst/platformPolicy';
@@ -52,6 +53,7 @@ const webLocalSuccessFederation = createLocalSuccessFederation(
  *  model picker drives `store`; the Brain stream below reads `probe` and `fetch`. */
 export function browserPageEngines(): PageEngineSet {
   return (pageEngines ??= createPageEngineSet({
+    hf: createHfModelStore(),
     // `bfi` runs in a dedicated Web Worker (`bfi.worker.ts`), so its CPU backend — the
     // path on a browser without WebGPU — never blocks this page. The binary's URL comes
     // from `@seanhogg/bfi-web/wasm-url` — a relative `new URL(…, import.meta.url)` inside

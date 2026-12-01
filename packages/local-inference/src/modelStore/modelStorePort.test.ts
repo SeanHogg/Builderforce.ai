@@ -107,3 +107,33 @@ describe('downloadModel', () => {
     expect(await store.size('m')).toBe(10);
   });
 });
+
+describe('content-addressed browser weights', () => {
+  it('shares identical downloads and keeps their blob until the final reference is removed', async () => {
+    const caches = new FakeCacheStorage();
+    const store = createCacheStorageModelStore({ bucket: 'weights', caches: caches.asCacheStorage() });
+    await Promise.all(['model-a', 'model-b'].map(key => store.putStream(key, bodyOf(2, 3))));
+    const blobs = await caches.open('weights-sha256');
+    expect((await blobs.keys()).map(k => k.url)).toHaveLength(1);
+    expect((await blobs.keys())[0]?.url).toMatch(/\/sha256\/[0-9a-f]{64}$/);
+    await store.delete('model-a');
+    expect((await store.get('model-b'))?.size).toBe(5);
+    expect(await blobs.keys()).toHaveLength(1);
+    await store.delete('model-b');
+    expect(await blobs.keys()).toEqual([]);
+  });
+
+  it('preserves legacy entries and collects bytes abandoned before alias publication', async () => {
+    const caches = new FakeCacheStorage();
+    const aliases = await caches.open('weights');
+    await aliases.put('legacy', new Response(bytesOf(3, 2, 1)));
+    const blobs = await caches.open('weights-sha256');
+    await blobs.put('https://weights.builderforce.invalid/stage/abandoned', new Response(bytesOf(1)));
+    const store = createCacheStorageModelStore({ bucket: 'weights', caches: caches.asCacheStorage() });
+    expect(new Uint8Array((await store.get('legacy'))!.bytes)).toEqual(new Uint8Array([3, 2, 1]));
+    await store.putStream('another', bodyOf(2));
+    expect(await blobs.keys()).toHaveLength(1);
+    expect(await blobs.match('https://weights.builderforce.invalid/stage/abandoned')).toBeUndefined();
+    expect(await store.has('legacy')).toBe(true);
+  });
+});

@@ -8,6 +8,7 @@
  */
 
 import type { ModelStore, ModelStoreEntry } from './port.js';
+import { contentAddressedCache } from './contentAddressedCache.js';
 
 /** The Cache Storage bucket the page engines' own downloads live in. */
 export const LOCAL_MODEL_CACHE = 'builderforce-local-models';
@@ -42,12 +43,8 @@ export function createCacheStorageModelStore(options: CacheStorageModelStoreOpti
     return caches;
   };
 
-  /** The cached response, or undefined. Looks only — no bucket is created to answer. */
-  const entry = async (key: string): Promise<Response | undefined> => {
-    const caches = storage();
-    if (!(await caches.has(bucket))) return undefined;
-    return (await caches.open(bucket)).match(key);
-  };
+  const content = contentAddressedCache(storage, bucket);
+  const entry = content.match;
   const sizeOf = (res: Response): number | undefined => Number(res.headers.get(BYTES_HEADER)) || undefined;
 
   return {
@@ -69,13 +66,11 @@ export function createCacheStorageModelStore(options: CacheStorageModelStoreOpti
     },
 
     async put(key, input) {
-      const cache = await storage().open(bucket);
-      await cache.put(key, new Response(input.bytes.slice(0), { headers: headersFor(input) }));
+      await content.put(key, new Response(input.bytes.slice(0)).body!, headersFor(input));
     },
 
     async putStream(key, body, meta = {}) {
-      const cache = await storage().open(bucket);
-      await cache.put(key, new Response(body, { headers: headersFor(meta) }));
+      await content.put(key, body, headersFor(meta));
     },
 
     async open(key) {
@@ -93,11 +88,7 @@ export function createCacheStorageModelStore(options: CacheStorageModelStoreOpti
       return res ? sizeOf(res) : undefined;
     },
 
-    async delete(key) {
-      const caches = storage();
-      if (!(await caches.has(bucket))) return;
-      await (await caches.open(bucket)).delete(key);
-    },
+    delete: content.delete,
 
     async keys() {
       const caches = storage();
