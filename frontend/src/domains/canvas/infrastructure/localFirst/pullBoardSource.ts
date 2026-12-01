@@ -17,7 +17,7 @@
  */
 
 import { CANVAS_ENTITY_TYPES, type EntityDestination, type LocalRecord, type SyncTransport } from '@builderforce/local-first';
-import { creationSessionsApi, type CreationSessionDetail } from '@/lib/builderforceApi';
+import { creationSessionsApi, type CreationSessionCollaboration } from '@/lib/builderforceApi';
 import type { BoardReconcileSource } from './boardOpen';
 import { CANVAS_BOARD, snapshotsFromPulledRecords, type ServerBoardSnapshot } from './boardRecords';
 
@@ -25,7 +25,7 @@ export interface PullBoardSourceDeps {
   transport: SyncTransport;
   destination: EntityDestination;
   /** The session facts of each read: role, roster, personal viewport. */
-  onDetail?: (d: CreationSessionDetail) => void;
+  onDetail?: (detail: CreationSessionCollaboration, objectIds: Set<string>) => void;
   /** The snapshot each read produced, before it is reconciled (the place held conflicts are captured). */
   onSnapshot?: (s: ServerBoardSnapshot) => Promise<unknown>;
 }
@@ -81,13 +81,18 @@ export function createPullBoardSource(deps: PullBoardSourceDeps): BoardReconcile
   return {
     async read(boardId: string): Promise<ServerBoardSnapshot> {
       const { onDetail, onSnapshot } = deps;
-      const [snapshots, detail] = await Promise.all([
+      const [snapshots, detail] = await Promise.allSettled([
         pullBoardSnapshots(deps, [boardId]),
-        onDetail ? creationSessionsApi.get(boardId) : Promise.resolve(undefined),
+        onDetail ? creationSessionsApi.collaboration(boardId) : Promise.resolve(undefined),
       ]);
-      const snapshot = snapshots.find((candidate) => candidate.id.toLowerCase() === boardId.toLowerCase());
+      if (snapshots.status === 'rejected') throw snapshots.reason;
+      const snapshot = snapshots.value.find((candidate) => candidate.id.toLowerCase() === boardId.toLowerCase());
       if (!snapshot) throw new Error(BOARD_NOT_READABLE);
-      if (detail) onDetail?.(detail);
+      if (detail.status === 'rejected') throw detail.reason;
+      if (detail.value) {
+        snapshot.role = detail.value.role;
+        onDetail?.(detail.value, new Set(snapshot.graph.objects.map(({ id }) => id)));
+      }
       await onSnapshot?.(snapshot);
       return snapshot;
     },

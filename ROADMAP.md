@@ -36,6 +36,8 @@ Capacity groups are the proposed 90-day allocation from the strategy, not existi
 
 Everything else is in [MAINTENANCE.md](./docs/roadmap/MAINTENANCE.md), [DEFERRED.md](./docs/roadmap/DEFERRED.md) or [RETIREMENT.md](./docs/roadmap/RETIREMENT.md). Other capabilities get no primary engineering time unless they enable execution, satisfy a contractual obligation or fix a critical security issue.
 
+**Studio local-first — about 90% complete (2026-11-30).** Implementation is in place. All 344 focused tests and the local Chromium service-worker check passed. Release acceptance remains open for the authenticated QA suite, prepared-model generation on WebGPU, and a live database outage in an isolated environment (`WC-G007`). [Studio local-first status and acceptance](./docs/specs/make.md#design--studio-local-first)
+
 ## Immediate execution order
 
 The first 20 items. Operator actions proceed in parallel. Stripe tenant provisioning needs verification. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md).

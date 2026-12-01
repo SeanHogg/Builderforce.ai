@@ -40,6 +40,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import styles from './styles/documents.module.css';
 import { htmlToMarkdown, markdownToHtml } from '@/lib/richText';
+import { resolveMarkdownMediaUrl } from '@/domains/canvas/infrastructure/localFirst/boardMediaUrls';
 import {
   RICH_FONTS, RICH_SIZES, escapeHtml, richMarksCss, type RichAlign, type RichMarks,
 } from '@builderforce/creation-canvas-contract';
@@ -198,6 +199,13 @@ export function DocumentEditor({ markdown, label, scale = 'card', onCommit }: Do
     if (!node || loaded.current === markdown) return;
     loaded.current = markdown;
     node.innerHTML = markdownToHtml(markdown) || '<p><br></p>';
+    for (const image of node.querySelectorAll('img[src^="media:"]')) {
+      const reference = image.getAttribute('src')!;
+      const url = resolveMarkdownMediaUrl(reference);
+      if (!url) continue;
+      image.setAttribute('data-media-reference', reference);
+      image.setAttribute('src', url);
+    }
     measure();
   }, [markdown, measure]);
 

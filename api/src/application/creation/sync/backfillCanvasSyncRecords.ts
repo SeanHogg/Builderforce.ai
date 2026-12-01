@@ -47,10 +47,10 @@ export async function backfillCanvasSyncPage(
   if (boards.length === 0) return { boards: 0, written: 0, dryRun, nextAfterId: null };
 
   const changes = await planBoardSetProjection(db, scope, boards, now);
-  if (!dryRun) await writeCanvasProjection(db, scope, changes, now);
+  const written = dryRun ? changes.length : await writeCanvasProjection(db, scope, changes, now);
   return {
     boards: boards.length,
-    written: changes.length,
+    written,
     dryRun,
     nextAfterId: boards.length === limit ? boards[boards.length - 1]!.id : null,
   };

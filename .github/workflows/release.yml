@@ -687,6 +687,7 @@ jobs:
 
       - name: Publish to Open VSX
         working-directory: clients/vscode
+        shell: bash
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
@@ -695,28 +696,50 @@ jobs:
             exit 1
           fi
           version=$(unzip -p builderforce.vsix extension/package.json | jq -er .version)
-          # Only "this version is already on Open VSX" is a no-op; any other publish failure fails the job (REL-G003).
-          code=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "https://open-vsx.org/api/builderforce/builderforce-ai/$version")
-          if [ "$code" = "200" ]; then
-            echo "Open VSX already has $version."
+          url="https://open-vsx.org/api/builderforce/builderforce-ai/universal/$version"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+
+          check_version() {
+            local code
+            if ! code=$(curl -sS --max-time 15 -o "$tmp/listing" -w '%{http_code}' "$url"); then
+              echo "::error::Could not reach Open VSX to check $version."
+              exit 1
+            fi
+            case "$code" in
+              200) ;;
+              404) return 1 ;;
+              *)
+                echo "::error::Open VSX version lookup answered $code for $version."
+                exit 1
+                ;;
+            esac
+            jq -e --arg version "$version" '.version == $version and .targetPlatform == "universal" and .downloadable == true' "$tmp/listing" >/dev/null || return 2
+          }
+
+          if check_version; then
+            echo "Open VSX already has the downloadable universal VSIX for $version."
             exit 0
-          fi
-          if [ "$code" != "404" ]; then
-            echo "::error::Open VSX version lookup answered $code; cannot tell whether $version is published."
+          elif [ "$?" -eq 2 ]; then
+            echo "::error::Open VSX lists $version without a downloadable universal VSIX. Check the version in publisher settings."
             exit 1
           fi
-          # An earlier run's upload can still be processing (inactive, so the lookup above misses it); ovsx then
-          # answers "already published". That is the same no-op; every other failure still fails the job.
-          # The default shell is `bash -e` without pipefail; without it the publish's status is tee's.
-          set -o pipefail
-          log=$(mktemp)
-          if npx --yes ovsx@0.10.12 publish builderforce.vsix -p "$OVSX_PAT" 2>&1 | tee "$log"; then
-            exit 0
+          # An upload accepted by the registry can remain inactive during review.
+          if ! npx --yes ovsx@1.4.0 publish builderforce.vsix -p "$OVSX_PAT" --skip-duplicate 2>&1 | tee "$tmp/publish"; then
+            if ! grep -qF "builderforce.builderforce-ai $version is already published, but currently isn't active" "$tmp/publish"; then
+              exit 1
+            fi
           fi
-          if grep -qF "is already published" "$log"; then
-            echo "::notice::Open VSX already has $version (not yet active)."
-            exit 0
-          fi
+
+          echo "Waiting for Open VSX to make $version publicly downloadable."
+          for attempt in 1 2 3 4 5 6; do
+            if check_version; then
+              echo "Open VSX lists the downloadable universal VSIX for $version."
+              exit 0
+            fi
+            if [ "$attempt" -lt 6 ]; then sleep 20; fi
+          done
+          echo "::error::Open VSX accepted $version, but it is still unavailable at $url. Check the version's review status and namespace ownership in Open VSX publisher settings. See clients/vscode/PUBLISHING.md."
           exit 1
 
   # ── GitHub Action → GitHub Marketplace ───────────────────────────────────

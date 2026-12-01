@@ -4,6 +4,7 @@ import type { BlobStore } from './blobStore';
 import { boardMediaBytes, hydrateBoardMedia, registerMediaBlob, resolveMarkdownMediaUrl } from './boardMediaUrls';
 import { mediaUrl } from './boardRecords';
 import { boardOf, uuid } from './boardTestkit';
+import { privateUploadUrl } from '@/lib/canvasMediaStore';
 
 /** Only `get` is read here: a blob store holding exactly `held`. */
 const blobsHolding = (held: Record<string, Blob>): BlobStore =>
@@ -34,6 +35,17 @@ describe('resolveMarkdownMediaUrl', () => {
 });
 
 describe('hydrateBoardMedia', () => {
+  it('uses retained blobs for uploaded figure URLs and keeps the DOCX relationship', async () => {
+    const id = uuid();
+    const storageKey = '7/private/media/figure.png';
+    const url = privateUploadUrl(storageKey);
+    const board = boardOf([{ id: uuid(), type: 'creation', position: { x: 0, y: 0 }, data: {
+      kind: 'document', title: 'Report', markdown: `![Chart](${url}?docx-rel=rId5)`,
+    } }]);
+    const hydrated = await hydrateBoardMedia(blobsHolding({ [id]: png() }), board, [{ id, payload: { status: 'uploaded', storageKey } }]);
+    expect(hydrated.nodes[0]!.data.markdown).toBe(`![Chart](${mediaUrl(id)}?docx-rel=rId5)`);
+    expect(resolveMarkdownMediaUrl(`${mediaUrl(id)}?docx-rel=rId5`)).toMatch(/^blob:/);
+  });
   it('leaves the reference of a missing blob in place, embedded or whole, and the resolver has nothing for it', async () => {
     const missing = uuid();
     const markdown = `![Chart](${mediaUrl(missing)}?docx-rel=rId5)`;

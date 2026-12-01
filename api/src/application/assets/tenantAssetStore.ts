@@ -72,7 +72,8 @@ export function extensionOf(fileName: string): string {
 }
 
 export function isAllowedAsset(type: string, fileName: string): boolean {
-  return ALLOWED_ASSET_TYPES.includes(type) || ALLOWED_EXTENSIONS.includes(extensionOf(fileName));
+  return ALLOWED_ASSET_TYPES.includes(type)
+    || ((!type || type === 'application/octet-stream') && ALLOWED_EXTENSIONS.includes(extensionOf(fileName)));
 }
 
 /**
@@ -162,13 +163,15 @@ export async function storeTenantAsset(
   if (!bucket) return { error: 'unconfigured' };
   if (!file) return { error: 'no-file' };
 
-  const maxBytes = assetMaxBytes(file.type);
+  const allowInline = isAllowedAsset(file.type, file.name);
+  const opaqueAttachment = options.private && !allowInline;
+  const maxBytes = assetMaxBytes(opaqueAttachment ? 'application/octet-stream' : file.type);
   if (file.size > maxBytes) return { error: 'too-large', maxBytes };
-  if (!isAllowedAsset(file.type, file.name)) return { error: 'type-not-allowed', type: file.type };
+  if (!opaqueAttachment && !allowInline) return { error: 'type-not-allowed', type: file.type };
 
   const key = options.private ? privateMediaKey(actor.tenantId, file.name) : assetKey(actor.tenantId, actor.userId, file.name);
   await bucket.put(key, file.stream(), {
-    httpMetadata: { contentType: file.type },
+    httpMetadata: { contentType: opaqueAttachment ? 'application/octet-stream' : file.type, ...(opaqueAttachment ? { contentDisposition: 'attachment' } : {}) },
     customMetadata: { originalName: file.name, tenantId: String(actor.tenantId), ...(options.private ? { private: '1' } : {}) },
   });
 
@@ -240,6 +243,10 @@ async function objectResponse(bucket: R2Bucket, key: string): Promise<Response |
   if (!object) return 'not-found';
   const headers = new Headers();
   headers.set('Content-Type', object.httpMetadata?.contentType ?? 'application/octet-stream');
+  if (object.httpMetadata?.contentDisposition === 'attachment') {
+    headers.set('Content-Disposition', 'attachment');
+    headers.set('X-Content-Type-Options', 'nosniff');
+  }
   // A private object is only ever served to an authenticated tenant: never a shared cache.
   // A public key is immutable by construction (random UUID), so it is cached aggressively.
   headers.set(

@@ -85,6 +85,19 @@ export async function seedBoardFromSource(
   return readBoard(options.store, boardId);
 }
 
+/** Roster, transcript, and read permissions can change without a Canvas graph revision. */
+function changedAtCurrentRevision(snapshot: ServerBoardSnapshot, replica: BoardReplica): boolean {
+  const header = replica.header.payload;
+  if (snapshot.folder !== undefined && snapshot.folder !== header.serverFolder) return true;
+  if (snapshot.branchParentId !== undefined && snapshot.branchParentId !== header.branchParentId) return true;
+  if (snapshot.role !== undefined && snapshot.role !== header.role) return true;
+  const messages = new Set(replica.timeline.map(({ clientMessageId }) => clientMessageId));
+  if (snapshot.timeline.some(({ clientMessageId }) => !messages.has(clientMessageId))) return true;
+  const isRedacted = (value: unknown) => (value as { redacted?: boolean } | null)?.redacted === true;
+  const redactedIds = new Set(replica.board.nodes.filter(({ data }) => isRedacted(data)).map(({ id }) => id));
+  return snapshot.graph.objects.some(({ id, content }) => isRedacted(content) !== redactedIds.has(id));
+}
+
 export async function reconcileBoard(options: BoardOpenOptions, boardId: string, replica?: BoardReplica): Promise<ReconcileOutcome> {
   const { source } = options;
   if (!source || options.isOnline?.() === false) return { kind: 'offline' };
@@ -98,7 +111,8 @@ export async function reconcileBoard(options: BoardOpenOptions, boardId: string,
     }
     // Unsent edits are not "unsaved": the journal holds them, so they never block adoption — they rebase.
     const signature = boardSignature(replica.board);
-    const decision = await adoptRemoteBoard(boardId, { saving: false, signature, savedSignature: signature, revision: replica.serverRevision ?? -1 }, port);
+    const decision = await adoptRemoteBoard(boardId, { saving: false, signature, savedSignature: signature, revision: replica.serverRevision ?? -1 }, port,
+      () => captured.snapshot !== undefined && changedAtCurrentRevision(captured.snapshot, replica));
     if (!decision.adopt || !captured.snapshot) return { kind: 'current' };
     const pending = await pendingIdsOf(options.store, boardId);
     await ingestFromServer(options.store, captured.snapshot, options.destination, { replaceMissing: true, now: options.now });

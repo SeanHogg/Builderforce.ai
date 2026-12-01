@@ -146,7 +146,7 @@ describe('writeCanvasProjection', () => {
           const entry = { rows };
           inserts.push(entry);
           const done = Promise.resolve([]);
-          return Object.assign(done, { onConflictDoUpdate: () => done });
+          return Object.assign(done, { onConflictDoUpdate: () => ({ returning: () => Promise.resolve(rows) }) });
         },
       }),
     };
@@ -202,7 +202,7 @@ describe('reconcileCanvasBoardSetProjection', () => {
         values: (rows: unknown[]) => {
           inserts.push(rows);
           const done = Promise.resolve([]);
-          return Object.assign(done, { onConflictDoUpdate: () => done });
+          return Object.assign(done, { onConflictDoUpdate: () => ({ returning: () => Promise.resolve(rows) }) });
         },
       }),
     };

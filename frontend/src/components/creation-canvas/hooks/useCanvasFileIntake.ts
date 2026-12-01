@@ -115,8 +115,16 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, canE
       // with the kind it BECAME. "guide.htm → attachment" is the single line that
       // explains why the agent could not read it.
       const importDone = journalRef.current.begin('user', 'file.import', `${file.name} · ${Math.max(1, Math.round(file.size / 1024))}KB`);
+      const mediaWarnings = new Set<string>();
+      const noteMediaFailure = (error: unknown): never => {
+        const refusal = mediaRefusalKey(error);
+        mediaWarnings.add(refusal ? mediaT(refusal) : importLabel('failed', { name: file.name }));
+        throw error;
+      };
       try {
-        const imported = await importCanvasFile(file, importLabel, attachmentBytesStrategy, { mediaSink });
+        const imported = await importCanvasFile(file, importLabel,
+          (attachment) => attachmentBytesStrategy(attachment).catch(noteMediaFailure),
+          { mediaSink: (media, kind) => mediaSink(media, kind).catch(noteMediaFailure) });
         const [first, ...rest] = imported.objects;
         if (!first) throw new Error('The file produced no object');
         importDone({ ok: true, detail: `→ ${imported.objects.map((object) => object.kind).join(', ')}` });
@@ -140,6 +148,7 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, canE
         void onImported(stub.id, first);
         objectKinds.push(first.kind, ...rest.map((object) => object.kind));
         notices.push(imported.notice);
+        notices.push(...mediaWarnings);
         if (!suggestion) suggestion = imported.suggestedPrompt;
       } catch (error) {
         importDone({ ok: false, detail: `unreadable — ${toolErrorMessage(error, 'import failed')}` });

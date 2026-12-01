@@ -45,16 +45,17 @@ export interface BoardViewport { x: number; y: number; zoom: number }
 export interface BoardPayload {
   title: string;
   folder?: string;
+  serverFolder?: string | null;
   mode?: ChatMode;
   initialPrompt?: string;
-  branchParentId?: string;
+  branchParentId?: string | null;
   viewport?: BoardViewport;
   serverRevision?: number;
   /** The role the server last gave THIS person on the board: kept so a viewer who opens it offline cannot edit. This device's own; never sent. */
   role?: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
 }
 
-export type SyncedBoardPayload = Omit<BoardPayload, 'viewport' | 'serverRevision' | 'role'>;
+export type SyncedBoardPayload = Omit<BoardPayload, 'viewport' | 'serverRevision' | 'role' | 'serverFolder' | 'branchParentId'>;
 
 /** One persisted node (`persistedGraphFromBoard`) plus the board it is on. */
 export type ObjectPayload = PersistableCanvasObject & { boardId: string };
@@ -104,7 +105,9 @@ export type BoardRecord = LocalRecord<BoardPayload>;
 export interface ServerBoardSnapshot {
   id: string;
   title: string;
-  folder?: string;
+  folder?: string | null;
+  branchParentId?: string | null;
+  role?: BoardPayload['role'];
   mode?: ChatMode;
   /** `canvasRevision`. */
   revision: number;
@@ -158,7 +161,7 @@ export function mediaIdsIn(payload: unknown): string[] {
 
 /** What leaves the device: the board without this device's own fields. */
 export function syncedBoardPayload(payload: BoardPayload): SyncedBoardPayload {
-  const { viewport: _viewport, serverRevision: _serverRevision, role: _role, ...synced } = payload;
+  const { viewport: _viewport, serverRevision: _serverRevision, role: _role, serverFolder: _serverFolder, branchParentId: _branchParentId, ...synced } = payload;
   return synced;
 }
 
@@ -265,7 +268,8 @@ export function snapshotsFromPulledRecords(records: readonly LocalRecord[]): Ser
     snapshots.push({
       id,
       title: payload.title,
-      ...(typeof payload.folder === 'string' ? { folder: payload.folder } : {}),
+      ...(typeof payload.folder === 'string' || payload.folder === null ? { folder: payload.folder } : {}),
+      ...(typeof payload.branchParentId === 'string' || payload.branchParentId === null ? { branchParentId: payload.branchParentId } : {}),
       ...(payload.mode !== undefined ? { mode: normalizeChatMode(payload.mode) } : {}),
       revision: typeof payload.canvasRevision === 'number' ? payload.canvasRevision : draft.board.version,
       graph: { objects: draft.objects, connections: draft.connections },

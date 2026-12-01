@@ -6,7 +6,7 @@ const get = vi.fn();
 // Spread the real module: the import chain of `./pullBoardSource` reaches other exports (e.g. `parseLlmError`).
 vi.mock('@/lib/builderforceApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/builderforceApi')>()),
-  creationSessionsApi: { get: (id: string) => get(id) },
+  creationSessionsApi: { collaboration: (id: string) => get(id) },
 }));
 
 import { BOARD_NOT_READABLE, PULL_BOARD_PAGE_LIMIT, createPullBoardSource, pullBoardSnapshots } from './pullBoardSource';
@@ -101,7 +101,7 @@ describe('createPullBoardSource', () => {
     const transport = transportOf([{ records: [record('canvas-board', id, { title: 'T' })] }]);
     await createPullBoardSource({ transport, destination: DEST, onDetail }).read(id);
     expect(get).toHaveBeenCalledWith(id);
-    expect(onDetail).toHaveBeenCalledWith(detail);
+    expect(onDetail).toHaveBeenCalledWith(detail, new Set());
   });
 
   it('throws board_not_readable when the pull does not carry the board (revoked, deleted, never shared)', async () => {

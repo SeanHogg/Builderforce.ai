@@ -31,6 +31,7 @@ export function readableBoardIdsSql(tenantId: number, userId: string): SQL {
   return sql`(SELECT ${objects.refId} FROM ${objects} INNER JOIN ${memberships} ON ${memberships.objectId} = ${objects.id} WHERE ${scopedToTenant(
     memberships,
     tenantId,
+    eq(objects.tenantId, tenantId),
     eq(objects.kind, SESSION_OBJECT_KIND),
     eq(memberships.memberKind, SESSION_MEMBER_KIND),
     eq(memberships.memberRef, userId),

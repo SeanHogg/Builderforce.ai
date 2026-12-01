@@ -296,7 +296,11 @@ function inlineLeaves(nodes: readonly ChildNode[], marks: RichMarks): InlineLeaf
     const children = Array.from(element.childNodes);
     const tag = element.tagName;
     if (tag === 'BR') return [{ text: '\n', marks }];
-    if (tag === 'IMG') return [{ text: `![${(element.getAttribute('alt') ?? '').replace(/[[\]]/g, '')}](${element.getAttribute('src') ?? ''})`, marks }];
+    if (tag === 'IMG') {
+      const reference = element.getAttribute('data-media-reference');
+      const source = reference?.startsWith('media:') ? reference : element.getAttribute('src') ?? '';
+      return [{ text: `![${(element.getAttribute('alt') ?? '').replace(/[[\]]/g, '')}](${source})`, marks }];
+    }
     if (tag === 'CODE') return [{ text: `\`${(element.textContent ?? '').replace(/`/g, '')}\``, marks }];
     if (tag === 'A') {
       const href = element.getAttribute('href') ?? '';

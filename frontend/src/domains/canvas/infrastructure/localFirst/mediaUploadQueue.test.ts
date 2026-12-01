@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { indexedDB } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createBoard } from './boardCommit';
+import { commitBoardDiff, createBoard } from './boardCommit';
+import { privateUploadUrl } from '@/lib/canvasMediaStore';
 import { attachBoardMedia } from './boardMedia';
 import { readBoard } from './boardReplica';
 import { MAX_UPLOAD_ATTEMPTS, UPLOAD_BACKOFF_BASE_MS, UPLOAD_BACKOFF_MAX_MS, createMediaUploadQueue, uploadBackoffMs, type CanvasUploader } from './mediaUploadQueue';
@@ -28,6 +29,24 @@ const statusOf = async (store: Parameters<typeof readBoard>[0], boardId: string)
 const uploaded: CanvasUploader = async () => ({ url: 'https://files.example/a', storageKey: 'tenant/private/media/a' });
 
 describe('media upload queue', () => {
+  it('preserves a stale tab’s text edit when a DOCX figure has just uploaded', async () => {
+    const { ctx, blobs, store, boardId, media } = await boardWithMedia();
+    const start = (await readBoard(store, boardId))!;
+    const markdown = `![Chart](${media.url}?docx-rel=rId1)`;
+    const document = { id: uuid(), type: 'creation' as const, position: { x: 0, y: 0 }, data: { kind: 'document' as const, title: 'Report', markdown } };
+    await commitBoardDiff(ctx, boardId, start.board, boardOf([...start.board.nodes, document]));
+    const beforeUpload = (await readBoard(store, boardId))!;
+    const storageKey = '1/private/media/figure.png';
+    const url = privateUploadUrl(storageKey);
+    const queue = createMediaUploadQueue({ ctx, blobs, activeTenantId: () => 'tenant-1', upload: async () => ({ url, storageKey }) });
+    await queue.drain();
+    const edited = { ...document, data: { ...document.data, markdown: `New text\n\n${markdown}` } };
+    const result = await commitBoardDiff(ctx, boardId, beforeUpload.board,
+      boardOf(beforeUpload.board.nodes.map((node) => node.id === document.id ? edited : node)), { baseVersions: beforeUpload.versions });
+    expect(result.conflicts).toEqual([]);
+    const current = await readBoard(store, boardId);
+    expect(current?.board.nodes.find((node) => node.id === document.id)?.data.markdown).toBe(`New text\n\n![Chart](${url}?docx-rel=rId1)`);
+  });
   it('does nothing while an upload is not possible', async () => {
     const { ctx, blobs, store, boardId } = await boardWithMedia();
     const queue = createMediaUploadQueue({ ctx, blobs, activeTenantId: () => undefined, upload: uploaded });

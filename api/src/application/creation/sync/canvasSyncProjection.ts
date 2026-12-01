@@ -32,6 +32,7 @@ import type { Db } from '../../../infrastructure/database/connection';
 import { inTransaction } from '../../../infrastructure/database/connection';
 import {
   creationSessionConnections,
+  creationSessionFolders,
   creationSessionObjects,
   creationSessionTimeline,
   creationSessions,
@@ -87,7 +88,11 @@ export interface CanvasProjectionChange extends DesiredCanvasRecord {
   version: number;
 }
 
-type SessionRow = Pick<typeof creationSessions.$inferSelect, 'id' | 'title' | 'mode' | 'status' | 'updatedAt'> & { canvasRevision?: number | null };
+type SessionRow = Pick<typeof creationSessions.$inferSelect, 'id' | 'title' | 'mode' | 'status' | 'updatedAt'> & {
+  canvasRevision?: number | null;
+  folder?: string | null;
+  branchParentId?: string | null;
+};
 type ObjectRow = typeof creationSessionObjects.$inferSelect;
 type EdgeRow = typeof creationSessionConnections.$inferSelect;
 type TimelineRow = Pick<typeof creationSessionTimeline.$inferSelect, 'id' | 'sessionId' | 'clientMessageId' | 'messageRole' | 'body' | 'metadata' | 'createdAt'>;
@@ -100,14 +105,21 @@ export const PROJECTED_SESSION_COLUMNS = {
   status: creationSessions.status,
   updatedAt: creationSessions.updatedAt,
   canvasRevision: creationSessions.canvasRevision,
+  folder: sql<string | null>`(SELECT ${creationSessionFolders.name} FROM ${creationSessionFolders}
+    WHERE ${creationSessionFolders.id} = ${creationSessions.folderId} AND ${creationSessionFolders.tenantId} = ${creationSessions.tenantId})`,
+  branchParentId: creationSessions.branchParentSessionId,
 };
 
 // The mappers produce exactly the canonical payloads the push importers store (importSyncedCanvas*),
 // so a record a device pushed and one projected from the same row hash identically.
 
 /** The board record. `canvasRevision` is server-owned: the push importer reads only `title` and `mode`. */
-export function boardPayload(row: Pick<SessionRow, 'title' | 'mode' | 'canvasRevision'>): Record<string, unknown> {
-  return { title: row.title, mode: row.mode, canvasRevision: Number(row.canvasRevision ?? 1) };
+export function boardPayload(row: Pick<SessionRow, 'title' | 'mode' | 'canvasRevision' | 'folder' | 'branchParentId'>): Record<string, unknown> {
+  return {
+    title: row.title, mode: row.mode, canvasRevision: Number(row.canvasRevision ?? 1),
+    ...(row.folder !== undefined ? { folder: row.folder } : {}),
+    ...(row.branchParentId !== undefined ? { branchParentId: row.branchParentId } : {}),
+  };
 }
 
 export function objectPayload(row: ObjectRow): Record<string, unknown> {
@@ -237,11 +249,11 @@ export async function writeCanvasProjection(
   scope: CanvasProjectionScope,
   changes: readonly CanvasProjectionChange[],
   now: Date,
-): Promise<void> {
-  if (changes.length === 0) return;
+): Promise<number> {
+  if (changes.length === 0) return 0;
   const key = destinationKey(scope.destination);
-  await inTransaction(db, async (tx) => {
-    await tx.insert(syncRecords).values(changes.map((change) => ({
+  return inTransaction(db, async (tx) => {
+    const applied = await tx.insert(syncRecords).values(changes.map((change) => ({
       tenantId: scope.tenantId,
       entityType: change.entityType,
       clientEntityId: change.clientEntityId,
@@ -258,6 +270,7 @@ export async function writeCanvasProjection(
       payloadHash: hashSyncPayload(change.payload),
     }))).onConflictDoUpdate({
       target: [syncRecords.tenantId, syncRecords.entityType, syncRecords.clientEntityId],
+      setWhere: sql`${syncRecords.version} < excluded.version`,
       set: {
         version: sql`excluded.version`,
         occurredAt: sql`excluded.occurred_at`,
@@ -267,8 +280,10 @@ export async function writeCanvasProjection(
         payloadHash: sql`excluded.payload_hash`,
         provenance: sql`excluded.provenance`,
       },
-    });
-    await tx.insert(syncChanges).values(changes.map((change) => ({
+    }).returning({ entityType: syncRecords.entityType, clientEntityId: syncRecords.clientEntityId });
+    if (!applied.length) return 0;
+    const written = new Set(applied.map(({ entityType, clientEntityId }) => `${entityType}:${clientEntityId}`));
+    await tx.insert(syncChanges).values(changes.filter(({ entityType, clientEntityId }) => written.has(`${entityType}:${clientEntityId}`)).map((change) => ({
       tenantId: scope.tenantId,
       entityType: change.entityType,
       clientEntityId: change.clientEntityId,
@@ -293,6 +308,7 @@ export async function writeCanvasProjection(
       // Unique per (record, version): a retried reconcile that finds the row already at this version writes nothing.
       eventId: crypto.randomUUID(),
     })));
+    return applied.length;
   });
 }
 
@@ -415,8 +431,7 @@ export async function reconcileCanvasBoardSetProjection(
     .from(creationSessions)
     .where(and(inArray(creationSessions.id, ids), eq(creationSessions.tenantId, scope.tenantId)));
   const changes = await planBoardSetProjection(db, scope, sessions, now);
-  await writeCanvasProjection(db, scope, changes, now);
-  return changes.length;
+  return writeCanvasProjection(db, scope, changes, now);
 }
 
 /** Bring ONE board's projection in line with its rows (`reconcileCanvasBoardSetProjection` of one). */

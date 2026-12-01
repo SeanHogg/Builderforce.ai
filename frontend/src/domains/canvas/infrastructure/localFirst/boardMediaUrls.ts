@@ -14,7 +14,8 @@
 
 import type { CanvasBoard } from '../../domain/canvasBoard';
 import type { BlobStore } from './blobStore';
-import { MEDIA_URL_PREFIX, mediaIdsIn, mediaUrl, replaceMediaRefs } from './boardRecords';
+import { privateUploadUrl } from '@/lib/canvasMediaStore';
+import { MEDIA_URL_PREFIX, mediaIdsIn, mediaUrl, replaceMediaRefs, type MediaPayload } from './boardRecords';
 
 const urlByMedia = new Map<string, string>();
 const mediaByUrl = new Map<string, string>();
@@ -40,15 +41,31 @@ function mapStrings<T>(value: T, map: (text: string) => string): T {
 }
 
 /** The board with every `media:<id>` replaced by its object URL; a missing blob's reference is left as it is. */
-export async function hydrateBoardMedia(blobs: BlobStore, board: CanvasBoard): Promise<CanvasBoard> {
-  const ids = mediaIdsIn(board);
-  if (ids.length === 0) return board;
+export async function hydrateBoardMedia(
+  blobs: BlobStore,
+  board: CanvasBoard,
+  media: ReadonlyArray<{ id: string; deletedAt?: string; payload: Pick<MediaPayload, 'status' | 'storageKey'> }> = [],
+): Promise<CanvasBoard> {
+  const uploaded = media.flatMap(({ id, deletedAt, payload }) =>
+    !deletedAt && payload.status === 'uploaded' && payload.storageKey ? [{ id, url: privateUploadUrl(payload.storageKey) }] : []);
+  const ids = new Set([...mediaIdsIn(board), ...uploaded.map(({ id }) => id)]);
+  if (!ids.size) return board;
+  const available = new Set<string>();
   for (const id of ids) {
-    if (urlByMedia.has(id)) continue;
+    if (urlByMedia.has(id)) { available.add(id); continue; }
     const blob = await blobs.get(id);
-    if (blob) registerMediaBlob(id, blob);
+    if (!blob) continue;
+    registerMediaBlob(id, blob);
+    available.add(id);
   }
+  const cached = uploaded.filter(({ id }) => available.has(id)).map(({ id, url }) => ({
+    id,
+    link: new RegExp(`${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[?#)\\s'"<>])`, 'g'),
+  }));
   return mapStrings(board, (text) => {
+    if (text.includes('/api/brain/uploads/')) {
+      for (const { id, link } of cached) text = text.replace(link, mediaUrl(id));
+    }
     if (!text.startsWith(MEDIA_URL_PREFIX)) return text;
     return urlByMedia.get(text.slice(MEDIA_URL_PREFIX.length)) ?? text;
   });

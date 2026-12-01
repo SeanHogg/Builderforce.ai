@@ -158,7 +158,7 @@ import { boundedIntParam, limitParam, offsetParam } from '../../domain/shared/bo
 // already started to differ between the two copies; the public `/api/v1` item CRUD is
 // the third caller. See `creationGraphWriter.ts` for why it returns statements rather
 // than executing them.
-import { validateResourceAccess as validateCreationResourceAccess } from '../../application/creation/resourceAccess';
+import { restrictedResourceContent, validateResourceAccess as validateCreationResourceAccess } from '../../application/creation/resourceAccess';
 import { sanitizeTimelineMetadata, timelineRole } from '../../application/creation/timelineMetadata';
 import { appendTimelineMessage } from '../../application/creation/timelineWriter';
 import {
@@ -502,7 +502,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
         resourceId: null,
         resourceRevision: null,
         searchText: '',
-        content: { kind: object.kind, title: 'Access required', status: 'Permission missing', redacted: true, canRequestAccess: true },
+        content: restrictedResourceContent(object.kind),
       };
     }));
     const visibleIds = new Set(visibleObjects.map((object) => object.id));
@@ -1076,18 +1076,27 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
   router.get('/:id', async (c) => {
     const access = await requireSession(c);
     if (!access) return c.json({ error: 'Session not found' }, 404);
-    const [graph, projectLinks, members, app] = await Promise.all([
-      visibleGraph(access.session.id, access.session.tenantId, access.session.segmentId, c.get('userId') as string),
+    const currentUserId = c.get('userId') as string;
+    const collaboration = async () => {
+      const members = await listSessionRoster(db, access.session);
+      const currentMember = members.find((member) => member.userId === currentUserId);
+      return { role: access.role, currentUserId, members, personalViewport: currentMember?.viewport ?? access.session.viewport };
+    };
+    if (c.req.query('view') === 'collaboration') {
+      const { id, canvasRevision, branchParentSessionId } = access.session;
+      return c.json({ session: { id, canvasRevision, branchParentSessionId }, ...await collaboration() });
+    }
+    const [graph, projectLinks, presence, app] = await Promise.all([
+      visibleGraph(access.session.id, access.session.tenantId, access.session.segmentId, currentUserId),
       // Every link, both kinds: this is a READ of what the board relates to, not
       // a copy, so the app link belongs in it.
       db.select({ projectId: creationSessionProjectLinks.projectId }).from(creationSessionProjectLinks).where(eq(creationSessionProjectLinks.sessionId, access.session.id)),
-      listSessionRoster(db, access.session),
+      collaboration(),
       // The app this board became, if it became one. Rides the session read so
       // the convert action can decide its own state without a second request.
       appForSession(db, access.session.tenantId, access.session.id),
     ]);
-    const currentMember = members.find((member) => member.userId === c.get('userId'));
-    return c.json({ session: access.session, role: access.role, currentUserId: c.get('userId'), objects: graph.objects, connections: graph.connections, projectIds: projectLinks.map((p) => p.projectId), app, members, personalViewport: currentMember?.viewport ?? access.session.viewport });
+    return c.json({ session: access.session, ...presence, objects: graph.objects, connections: graph.connections, projectIds: projectLinks.map((p) => p.projectId), app });
   });
 
   /**

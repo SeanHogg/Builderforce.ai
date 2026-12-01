@@ -1,3 +1,9 @@
+## ✅ RESOLVED 2026-11-30 — Studio media recovery and pull permissions
+
+- `WC-G008` Retained attachment downloads stay private, document editing preserves device references, and partial storage failures are visible. A concurrent figure upload and text edit now merge against the known upload rewrite. Device blobs remain usable through an outage while retained.
+- Board pull applies resource permissions, carries server folder and branch metadata, and uses a lightweight collaboration read. Projected records supply versions for device writes to server-originated objects. Postgres SQL verification covers membership, revocation, redaction and replay.
+- The offline shell precaches its route assets and preserves the Studio or Canvas lens. Chromium verified navigation, reload and the 503 fallback locally. The deployed browser, live outage and prepared-model gates remain open under `WC-G007`.
+
 ## ✅ RESOLVED 2026-11-30 — Studio local-first: media through the blob store, pull-backed board reads, release gate
 
 - **Media through the blob store (`WC-G008`, closed except the edges below).** DOCX figures and retained attachment bytes go through the device blob store. `boardMediaSink(boardId)` in `canvasFileDrop.ts` is the one `CanvasMediaSink`, returning `{ url, reference }`. A `media:<id>[?docx-rel=…]` reference inside markdown renders through `resolveMarkdownMediaUrl` (`DocumentBody` `urlTransform`) and is rewritten to the uploaded URL on upload (`replaceMediaRefs` / `rewriteMediaRefs`; `withDocxRelationship` keeps the `docx-rel`). A `sourceMediaUrl` → `sourceFileKey` companion registry and the new `attachmentSource.ts` (order: `sourceFileKey`, legacy `sourceDataUrl`, `sourceMediaUrl` through a port) replace `defaultMediaUploader` and `uploadAttachmentSource`, both deleted; nothing new writes an inline `sourceDataUrl`. The brain upload route writes to the same UPLOADS bucket under `<tenantId>/private/media`, so server tenant checks are unchanged.

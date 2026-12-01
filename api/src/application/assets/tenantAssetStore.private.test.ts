@@ -64,14 +64,28 @@ describe('private objects (DSR exports) are not assets', () => {
 describe('private canvas media (visibility=private)', () => {
   const file = { name: 'shot.png', type: 'image/png', size: 4, stream: () => new ReadableStream() } as unknown as File;
   const fileBucket = () => {
-    const objects = new Map<string, { body: string; type: string }>();
+    const objects = new Map<string, { contentType: string; contentDisposition?: string }>();
     return {
       objects,
-      put: vi.fn(async (key: string, _b: unknown, o: { httpMetadata: { contentType: string } }) => { objects.set(key, { body: 'x', type: o.httpMetadata.contentType }); }),
-      get: vi.fn(async (key: string) => (objects.has(key) ? { body: 'x', httpMetadata: { contentType: objects.get(key)!.type } } : null)),
-      head: vi.fn(async (key: string) => (objects.has(key) ? { httpMetadata: { contentType: objects.get(key)!.type } } : null)),
+      put: vi.fn(async (key: string, _b: unknown, o: { httpMetadata: { contentType: string; contentDisposition?: string } }) => { objects.set(key, o.httpMetadata); }),
+      get: vi.fn(async (key: string) => (objects.has(key) ? { body: 'x', httpMetadata: objects.get(key)! } : null)),
+      head: vi.fn(async (key: string) => (objects.has(key) ? { httpMetadata: objects.get(key)! } : null)),
     };
   };
+
+  it.each(['report.doc', 'export.zip'])('serves a retained %s only as a private download', async (name) => {
+    const b = fileBucket() as unknown as R2Bucket;
+    const attachment = { ...file, name, type: 'application/octet-stream' } as File;
+    const actor = { tenantId: 7, userId: 'u' };
+    expect(await storeTenantAsset(b, attachment, actor)).toMatchObject({ error: 'type-not-allowed' });
+    const stored = await storeTenantAsset(b, attachment, actor, { private: true });
+    if (!('key' in stored)) throw new Error('Private attachment was rejected');
+    expect(await readTenantAsset(b, stored.key, 8)).toBe('not-found');
+    const response = await readTenantAsset(b, stored.key, 7) as Response;
+    expect(response.headers.get('Content-Type')).toBe('application/octet-stream');
+    expect(response.headers.get('Content-Disposition')).toBe('attachment');
+    expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  });
 
   it('is stored under <tenant>/private/media/ and refused by the unauthenticated /api/assets reader', async () => {
     const b = fileBucket();

@@ -12,7 +12,7 @@ import { useLatestRef } from './useLatestRef';
 import { normalizeChatMode } from '@/lib/brain';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
-import { type CreationSessionDetail, creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
+import { type CreationSessionCollaboration, creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
 import { rejectedObjectKinds } from '../canvasBoardLoad';
 import { faultText } from '@/lib/apiClient';
 import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
@@ -32,7 +32,7 @@ import { reconcileBoard, type BoardOpenOptions, type ReconcileOutcome } from '@/
 import { readBoard, type BoardReplica } from '@/domains/canvas/infrastructure/localFirst/boardReplica';
 import { isBoardAccepted } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
 import { openBoardSession, setOnScreenBoard, onScreenBoardId, type BoardSession, type BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
-import { createPullBoardSource } from '@/domains/canvas/infrastructure/localFirst/pullBoardSource';
+import { BOARD_NOT_READABLE, createPullBoardSource } from '@/domains/canvas/infrastructure/localFirst/pullBoardSource';
 import { storedTimelineOf } from '@/domains/canvas/infrastructure/localFirst/studioBoards';
 import { awaitBoardCreated, updateLocalCreationSession, writeLocalCreationSession } from '@/lib/pendingWork';
 import type { useTranslations } from 'next-intl';
@@ -99,14 +99,13 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
   }, [onScreen, sessionId]);
 
   /** The server's facts about this SESSION (role, roster, personal camera) — not board records. */
-  const applyServerDetail = useCallback((detail: CreationSessionDetail, placeViewport: boolean) => {
+  const applyServerDetail = useCallback((detail: CreationSessionCollaboration, objectIds: Set<string>, placeViewport: boolean) => {
     setBranchParentId(detail.session.branchParentSessionId ?? null);
-    setPersistedObjectIds(new Set(detail.objects.map((object) => object.id)));
+    setPersistedObjectIds(objectIds);
     setMembers(detail.members);
     setAllMembers(detail.members);
     setCurrentUserId(detail.currentUserId || null);
-    const known = new Set(detail.objects.map((object) => object.id));
-    const personalSelection = detail.members.find((member) => member.userId === detail.currentUserId)?.selection?.filter((id) => known.has(id)) ?? [];
+    const personalSelection = detail.members.find((member) => member.userId === detail.currentUserId)?.selection?.filter((id) => objectIds.has(id)) ?? [];
     setSelectedIds(personalSelection);
     setSelectedId(personalSelection.length === 1 ? personalSelection[0]! : null);
     setSessionRole(detail.role);
@@ -119,12 +118,13 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
       pendingViewportRef.current = restored;
       void flowRef.current?.setViewport(restored);
     }
-    commitRevision(detail.session.canvasRevision ?? detail.session.revision ?? 1);
+    commitRevision(detail.session.canvasRevision ?? 1);
   }, [commitRevision, flowRef, pendingViewportRef, setAllMembers, setBranchParentId, setCurrentUserId, setMembers, setPersistedObjectIds, setSelectedId, setSelectedIds, setSessionRole, sessionId, viewportRef]);
   const applyServerDetailRef = useLatestRef(applyServerDetail);
 
   /** The page's own copy of a board: `media:<id>` → the object URL of its bytes. */
-  const renderable = useCallback((runtime: StudioRuntime, board: CanvasBoard): Promise<CanvasBoard> => hydrateBoardMedia(runtime.blobs, board), []);
+  const renderable = useCallback((runtime: StudioRuntime, replica: BoardReplica, board = replica.board): Promise<CanvasBoard> =>
+    hydrateBoardMedia(runtime.blobs, board, replica.media), []);
 
   /** The server, when this board has one and it is reachable — a board the server has never heard of has nothing to reconcile with. */
   const reconcileOptions = useCallback(async (runtime: StudioRuntime, replica: BoardReplica | undefined, placeViewport: boolean): Promise<BoardOpenOptions> => {
@@ -137,7 +137,7 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
       ...(serverBacked ? { source: createPullBoardSource({
         transport: runtime.transport,
         destination,
-        onDetail: (detail) => applyServerDetailRef.current(detail, placeViewport),
+        onDetail: (detail, ids) => applyServerDetailRef.current(detail, ids, placeViewport),
         onSnapshot: (snapshot) => captureBoardConflicts(runtime.store, snapshot),
       }) } : {}),
       isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
@@ -154,7 +154,7 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
     // The mode a person armed (a guest in the homepage composer) rides on the board itself.
     setSessionMode_(normalizeChatMode(header.mode));
     if (header.role) setSessionRole(header.role);
-    if (header.branchParentId) setBranchParentId(header.branchParentId);
+    if (header.branchParentId !== undefined) setBranchParentId(header.branchParentId);
     if (replica.rejected.length) setNotice(t('objectsRejected', { count: replica.rejected.length, kinds: rejectedObjectKinds(replica.rejected) }));
     if (replica.serverRevision !== undefined) commitRevision(replica.serverRevision);
     lastSavedGraphRef.current = boardSignature(board);
@@ -164,18 +164,23 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
 
   /** What a reconcile brought: the server's board (this device's unsent edits laid over it) replaces what is shown. */
   const applyOutcome = useCallback(async (runtime: StudioRuntime, outcome: ReconcileOutcome, notice: string | null): Promise<boolean> => {
+    if (outcome.kind === 'offline' && outcome.error === BOARD_NOT_READABLE) {
+      setServerReady(false);
+      setSessionRole('viewer');
+      await updateLocalCreationSession(sessionId, { role: 'viewer' });
+    }
     if (outcome.kind === 'offline' || outcome.kind === 'current') return false;
     // Two writers touched the same object: the person's own value stays on screen until they choose.
     if ((await listBoardConflicts(runtime.store, sessionId)).length > 0) return false;
-    const shown = await renderable(runtime, outcome.rebased ?? outcome.replica.board);
+    const shown = await renderable(runtime, outcome.replica, outcome.rebased);
     // The session diffs from what the STORE holds; the screen shows `shown`, and the next autosave writes any difference.
     boardSessionRef.current?.rebase(outcome.replica);
-    const stored = await renderable(runtime, outcome.replica.board);
+    const stored = await renderable(runtime, outcome.replica);
     showReplica(outcome.replica, shown);
     lastSavedGraphRef.current = boardSignature(stored);
     if (notice && outcome.rejected.length === 0) setNotice(notice);
     return true;
-  }, [lastSavedGraphRef, renderable, sessionId, setNotice, showReplica]);
+  }, [lastSavedGraphRef, renderable, sessionId, setNotice, setSessionRole, showReplica]);
 
   useEffect(() => {
     let cancelled = false;
@@ -202,7 +207,7 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
       let hadViewport = false;
       if (replica) {
         // One synchronous block: the board, its title and the loaded flags land in the SAME render.
-        const board = showReplica(replica, await renderable(runtime, replica.board));
+        const board = showReplica(replica, await renderable(runtime, replica));
         if (cancelled) return;
         const viewport = replica.header.payload.viewport;
         if (viewport) { hadViewport = true; viewportRef.current = viewport; pendingViewportRef.current = viewport; void flowRef.current?.setViewport(viewport); }
@@ -226,7 +231,7 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
         // First open of a server board on this device: it is seeded into the store, then shown.
         const seeded = await readBoard(runtime.store, sessionId);
         if (cancelled || !seeded) return;
-        const board = showReplica(seeded, await renderable(runtime, seeded.board));
+        const board = showReplica(seeded, await renderable(runtime, seeded));
         boardSessionRef.current?.dispose();
         boardSessionRef.current = openBoardSession(runtime.ctx, seeded);
         onBoardLoaded(board.nodes);
@@ -297,7 +302,7 @@ export function useBoardOpen({ commitRevision, currentGraphRef, flowRef, hydrate
             if (cancelled || !replica || !session.changedExternally(replica)) return;
             if ((await listBoardConflicts(runtime.store, sessionId)).length > 0) return;
             session.rebase(replica);
-            showReplica(replica, await renderable(runtime, replica.board));
+            showReplica(replica, await renderable(runtime, replica));
           }).catch((error: unknown) => reportLocalFirstFailure('useCanvasSession.follow', error));
         }, 150);
       });

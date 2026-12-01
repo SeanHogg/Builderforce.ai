@@ -137,7 +137,7 @@ export async function listBoards(store: LocalFirstStore): Promise<BoardListEntry
     .map((row) => ({
       boardId: row.id,
       title: row.payload.title,
-      ...(row.payload.folder ? { folder: row.payload.folder } : {}),
+      folder: row.payload.serverFolder ?? row.payload.folder,
       updatedAt: row.updatedAt,
       destination: row.destination,
     }))
@@ -239,7 +239,9 @@ export async function ingestFromServer(
     await ingest<BoardPayload>(CANVAS_BOARD, boardId, {
       ...(local ?? {}),
       title: snapshot.title,
-      ...(snapshot.folder !== undefined ? { folder: snapshot.folder } : {}),
+      ...(snapshot.folder !== undefined ? { serverFolder: snapshot.folder } : {}),
+      ...(snapshot.branchParentId !== undefined ? { branchParentId: snapshot.branchParentId } : {}),
+      ...(snapshot.role !== undefined ? { role: snapshot.role } : {}),
       ...(snapshot.mode !== undefined ? { mode: snapshot.mode } : {}),
       serverRevision: snapshot.revision,
     }, versionOf(boardId));

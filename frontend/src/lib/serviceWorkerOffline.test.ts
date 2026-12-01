@@ -8,7 +8,7 @@ describe('offline service worker', () => {
     const listeners = new Map<string, (event: any) => void>();
     const precachedUrls: string[] = [];
     const iconResponse = { source: 'shell-cache' };
-    const fetchFromNetwork = vi.fn(() => Promise.reject(new Error('offline')));
+    const fetchFromNetwork = vi.fn((_request: Request) => Promise.reject(new Error('offline')));
 
     const caches = {
       open: vi.fn(async (name: string) => ({
@@ -60,13 +60,14 @@ describe('offline service worker', () => {
     });
 
     await expect(response).resolves.toBe(iconResponse);
-    expect(fetchFromNetwork).not.toHaveBeenCalled();
+    expect(fetchFromNetwork.mock.calls.map(([request]) => request.url)).toEqual(['https://builderforce.ai/studio/local']);
   });
 });
 
 describe('offline service worker: offline-capable routes', () => {
   /** A fresh SW with in-memory caches and a switchable network. */
   function boot() {
+    const SHELL_CHUNK = '/_next/static/chunks/app/studio/local/page.js';
     const listeners = new Map<string, (event: any) => void>();
     const stores = new Map<string, Map<string, Response>>();
     const keyOf = (r: { url: string } | string) => (typeof r === 'string' ? new URL(r, 'https://builderforce.ai').href : r.url);
@@ -78,10 +79,8 @@ describe('offline service worker: offline-capable routes', () => {
       open: async (name: string) => ({
         match: async (r: any) => store(name).get(keyOf(r)),
         put: async (r: any, res: Response) => { store(name).set(keyOf(r), res); },
-        addAll: async () => {},
-        add: async (path: string) => {
-          if (failShellPrecache) throw new TypeError('shell fetch failed');
-          store(name).set(keyOf(path), new Response('shell'));
+        addAll: async (paths: string[]) => {
+          for (const path of paths) store(name).set(keyOf(path), new Response(`asset:${path}`));
         },
       }),
       match: async (r: any, o?: { cacheName?: string }) =>
@@ -95,6 +94,10 @@ describe('offline service worker: offline-capable routes', () => {
     const network = vi.fn(async (req: { url: string }) => {
       if (!online) throw new TypeError('Failed to fetch');
       if (serverStatus !== 200) return new Response('down', { status: serverStatus });
+      if (req.url.endsWith('/studio/local')) {
+        if (failShellPrecache) throw new TypeError('shell fetch failed');
+        return new Response(`<script src="${SHELL_CHUNK}"></script>`);
+      }
       return new Response(`html:${req.url}`, { status: 200, headers: { 'Cross-Origin-Opener-Policy': 'same-origin' } });
     });
     const source = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
@@ -124,7 +127,7 @@ describe('offline service worker: offline-capable routes', () => {
       await installation;
     };
     return {
-      stores, dispatch, request, install,
+      stores, dispatch, request, install, SHELL_CHUNK,
       setOnline: (v: boolean) => { online = v; },
       failShell: () => { failShellPrecache = true; },
       setServerStatus: (v: number) => { serverStatus = v; },
@@ -154,6 +157,7 @@ describe('offline service worker: offline-capable routes', () => {
       const ok = boot();
       await ok.install();
       expect([...ok.stores.entries()].some(([name, entries]) => name.startsWith('bf-pages-') && entries.has('https://builderforce.ai/studio/local'))).toBe(true);
+      expect([...ok.stores.entries()].some(([name, entries]) => name.startsWith('bf-static-') && entries.has(`https://builderforce.ai${ok.SHELL_CHUNK}`))).toBe(true);
       const failing = boot();
       failing.failShell();
       await expect(failing.install()).resolves.toBeUndefined();
@@ -175,6 +179,14 @@ describe('offline service worker: offline-capable routes', () => {
       expect(res.status).toBe(503);
     });
 
+    it('keeps the Canvas lens and deep-link query for a device-held board', async () => {
+      const sw = boot();
+      await sw.install();
+      sw.setOnline(false);
+      const res = await sw.dispatch(sw.request(`/create/${BOARD}?surface=graph`, { navigate: true }))!;
+      expect(res.headers.get('Location')).toBe(`https://builderforce.ai/studio/local?surface=graph&board=${BOARD}&lens=canvas`);
+    });
+
     it('redirects an unvisited board during a server outage, but passes the 5xx through without a shell', async () => {
       const withShell = boot();
       await withShell.install();
@@ -194,7 +206,8 @@ describe('offline service worker: offline-capable routes', () => {
       sw.setOnline(false);
       for (const path of ['/studio/project/x', `/studio/${BOARD}/extra`, '/studio/not-a-uuid']) {
         const res = await sw.dispatch(sw.request(path, { navigate: true }))!;
-        expect(res.status).toBe(503);
+        expect(await res.clone().text()).toBe('asset:/offline.html');
+        expect(res.headers.has('Location')).toBe(false);
       }
     });
 
@@ -203,7 +216,7 @@ describe('offline service worker: offline-capable routes', () => {
       await sw.install();
       sw.setOnline(false);
       const res = await sw.dispatch(sw.request(`/studio/local?board=${BOARD}`, { navigate: true }))!;
-      expect(await res.text()).toBe('shell');
+      expect(await res.text()).toContain(sw.SHELL_CHUNK);
     });
   });
 

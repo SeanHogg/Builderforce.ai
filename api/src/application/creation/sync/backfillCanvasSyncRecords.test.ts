@@ -28,10 +28,10 @@ function stubDb() {
   });
   const tx = {
     insert: (table: unknown) => ({
-      values: () => {
+      values: (rows: unknown[]) => {
         inserts.push(table === syncRecords ? 'sync_records' : 'sync_changes');
         const done = Promise.resolve([]);
-        return Object.assign(done, { onConflictDoUpdate: () => done });
+        return Object.assign(done, { onConflictDoUpdate: () => ({ returning: () => Promise.resolve(rows) }) });
       },
     }),
   };

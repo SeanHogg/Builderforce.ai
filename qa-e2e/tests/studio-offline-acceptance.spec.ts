@@ -3,7 +3,7 @@
  * with no network and through a platform outage".
  * Contract: docs/specs/make.md › Design — Studio local-first.
  *
- * Six proofs, each against the DEPLOYED product (never run against production data by default):
+ * Ten proofs against the deployed product using the QA workspace:
  *   1. guest: create a board offline, edit it, reload, reconnect — the work is still there and drains;
  *   2. a device-held board opens from the library while offline and says it is available offline;
  *   3. a forced 503 on push keeps the edits and drains them when the route clears;
@@ -23,7 +23,8 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
+import { expect, test } from '../src/sessionFixture';
 import { apiUrl, login } from '../src/bf';
 import { storageStateFor, TENANT_TOKEN_KEY } from '../src/storageState';
 
@@ -37,6 +38,7 @@ function requireSignedIn(): void {
 }
 
 const BOARD_PATH = /\/(?:create|studio)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+const DEVICE_BOARD_PATH = /\/studio\/local\?[^#]*\bboard=([0-9a-f-]{36})/i;
 const SEEDED_RECENT_BOARDS = 20;
 
 /** The sync indicator's pending count ("3 changes waiting"); 0 when nothing is waiting. */
@@ -59,6 +61,13 @@ async function createBoard(page: Page): Promise<string> {
   return BOARD_PATH.exec(page.url())![1]!;
 }
 
+async function startStudioBoard(page: Page): Promise<string> {
+  await page.getByRole('textbox', { name: 'Describe what to build' }).fill('An offline acceptance board');
+  await page.getByRole('button', { name: 'Build it', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${BOARD_PATH.source}|${DEVICE_BOARD_PATH.source}`, 'i'));
+  return (BOARD_PATH.exec(page.url()) ?? DEVICE_BOARD_PATH.exec(page.url()))![1]!;
+}
+
 async function rename(page: Page, title: string): Promise<void> {
   const box = page.getByRole('textbox', { name: /session title/i });
   await box.fill(title);
@@ -77,7 +86,8 @@ test.describe('Studio offline and outage acceptance', () => {
     await visitOnline(page, '/studio');
 
     await context.setOffline(true);
-    const boardId = await createBoard(page);
+    const boardId = await startStudioBoard(page);
+    await page.goto(`/create/${boardId}`);
     await rename(page, 'Offline guest board');
     await page.reload();
     await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Offline guest board');
@@ -95,7 +105,8 @@ test.describe('Studio offline and outage acceptance', () => {
     const context = await browser.newContext({ baseURL, storageState: undefined });
     const page = await context.newPage();
     await visitOnline(page, '/studio');
-    const boardId = await createBoard(page);
+    const boardId = await startStudioBoard(page);
+    await page.goto(`/create/${boardId}`);
     await rename(page, 'Held board');
 
     await visitOnline(page, '/studio');
@@ -122,6 +133,7 @@ test.describe('Studio offline and outage acceptance', () => {
     await createBoard(page);
     await rename(page, 'Held through a 503');
     await expect.poll(() => pendingChanges(page)).toBeGreaterThan(0);
+    await expect.poll(() => pushes, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
     await page.reload();
     await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Held through a 503');
 
@@ -129,7 +141,7 @@ test.describe('Studio offline and outage acceptance', () => {
     await expect.poll(() => pendingChanges(page), { timeout: 30_000 }).toBe(0);
   });
 
-  test('a database outage leaves board edit, reload and Studio usable, and says what is server-only', async ({ page }) => {
+  test('simulated database 503s leave board editing and Studio usable, and report unavailable server-only work', async ({ page }) => {
     requireSignedIn();
     await visitOnline(page, '/studio');
     const boardId = await createBoard(page);
@@ -164,13 +176,36 @@ test.describe('Studio offline and outage acceptance', () => {
 
   test('on-device generation with a prepared model saves a rendition offline', async ({ page, context }) => {
     test.skip(process.env.BF_E2E_PREPARED_MODEL !== '1', 'needs a prepared on-device model (BF_E2E_PREPARED_MODEL=1)');
+    requireSignedIn();
+    test.setTimeout(10 * 60_000);
     await visitOnline(page, '/studio');
     const boardId = await createBoard(page);
-    await visitOnline(page, `/create/${boardId}`);
+    const boardUrl = `${apiUrl()}/api/creation-sessions/${boardId}`;
+    const token = await page.evaluate((key) => localStorage.getItem(key), TENANT_TOKEN_KEY);
+    const headers = { Authorization: `Bearer ${token}` };
+    await expect.poll(async () => (await page.request.get(boardUrl, { headers })).ok()).toBe(true);
+    const sceneId = randomUUID();
+    const scene = { engine: 'device', modelId: 'lcm-tiny-sd', prompt: 'A blue circle on a white background', frames: 1, fps: 1 };
+    const saved = await page.request.put(`${boardUrl}/graph`, { headers, data: {
+      objects: [{ id: sceneId, kind: 'scene', canvasData: { x: 120, y: 140 }, content: { kind: 'scene', title: 'Offline model fixture', scene } }],
+      connections: [],
+    } });
+    expect(saved.ok()).toBe(true);
+    await visitOnline(page, `/create/${boardId}?focus=${sceneId}&surface=scene3d`);
+    const sceneSurface = page.locator('[data-surface="scene3d"]');
+    await sceneSurface.getByRole('button', { name: 'Make available offline' }).click();
+    await expect(sceneSurface.getByRole('status').filter({ hasText: 'Available offline' })).toBeVisible({ timeout: 6 * 60_000 });
     await context.setOffline(true);
     await page.reload();
-    await page.getByRole('button', { name: /generate/i }).first().click();
-    await expect(page.getByText(/rendition|generated|saved/i).first()).toBeVisible({ timeout: 120_000 });
+    await sceneSurface.getByRole('button', { name: 'Generate', exact: true }).click();
+    const rendition = sceneSurface.locator('video[src^="blob:"]');
+    await expect(rendition).toBeVisible({ timeout: 120_000 });
+    // The preview can display an in-memory result before persistence. Reload to prove the saved bytes work.
+    await expect(sceneSurface.getByRole('button', { name: 'Generate', exact: true })).toBeEnabled({ timeout: 30_000 });
+    await expect.poll(async () => {
+      await page.reload();
+      return rendition.count();
+    }, { timeout: 30_000 }).toBeGreaterThan(0);
   });
 
   test('a board held only under the pre-replica local key opens and is migrated', async ({ browser, baseURL }) => {
@@ -309,6 +344,12 @@ test.describe('Studio offline and outage acceptance', () => {
       const objects = JSON.stringify((await response.json() as { objects: unknown[] }).objects);
       return objects.includes('media:') ? 0 : objects.split('/api/brain/uploads/').length - 1;
     }, { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
+
+    // The uploaded references can still render from the device while it retains the bytes.
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByRole('img', { name: 'Offline figure' })).toHaveAttribute('src', /^blob:/);
+    await context.setOffline(false);
 
     // Evict the device copies; the board now renders from the uploaded URL alone.
     await page.evaluate(() => new Promise<void>((resolve, reject) => {

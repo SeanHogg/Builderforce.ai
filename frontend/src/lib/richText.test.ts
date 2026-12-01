@@ -41,6 +41,10 @@ describe('markdownToHtml', () => {
 });
 
 describe('htmlToMarkdown', () => {
+  it('preserves a stored media reference when an editor displays the device blob', () => {
+    expect(htmlToMarkdown('<p><img alt="Figure" src="blob:device" data-media-reference="media:figure?docx-rel=rId1"></p>'))
+      .toBe('![Figure](media:figure?docx-rel=rId1)');
+  });
   it('reads back what a browser editing command produces', () => {
     expect(htmlToMarkdown('<div>plain <b>bold</b> text</div>')).toBe('plain **bold** text');
     expect(htmlToMarkdown('<p><span style="font-weight:bold">via style</span></p>')).toBe('**via style**');

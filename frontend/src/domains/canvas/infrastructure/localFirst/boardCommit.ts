@@ -21,23 +21,28 @@ import {
   type LocalRecord,
 } from '@builderforce/local-first';
 import { persistedGraphFromBoard, type CanvasBoard } from '../../domain/canvasBoard';
+import { privateUploadUrl } from '@/lib/canvasMediaStore';
 import { writeRecord, type JournalContext } from './boardJournal';
 import { recordTabConflict } from './boardConflicts';
 import { childRecordsOf } from './boardReplica';
 import {
   CANVAS_BOARD,
   CANVAS_EDGE,
+  CANVAS_MEDIA,
   CANVAS_OBJECT,
   CANVAS_TIMELINE,
   diffGraphs,
   edgePayloadOf,
+  mediaIdsIn,
   objectPayloadOf,
+  rewriteMediaRefs,
   samePayload,
   sameExceptMediaUrls,
   syncedBoardPayload,
   timelineRecordId,
   type BoardPayload,
   type EdgePayload,
+  type MediaPayload,
   type ObjectPayload,
   type TimelinePayload,
 } from './boardRecords';
@@ -110,6 +115,18 @@ export interface CommitOptions {
   baseVersions?: Readonly<Record<string, number>>;
 }
 
+/** A stale tab may still carry the local URL for an upload that already completed. */
+async function useUploadedMedia<T>(tx: LocalFirstTransaction, boardId: string, payload: T): Promise<T> {
+  const ids = mediaIdsIn(payload);
+  const media = await Promise.all(ids.map((id) => tx.get<MediaPayload>(CANVAS_MEDIA, id)));
+  for (const record of media) {
+    if (!record || record.deletedAt || record.payload.boardId !== boardId || !record.payload.storageKey || record.payload.status !== 'uploaded') continue;
+    const { storageKey } = record.payload;
+    payload = rewriteMediaRefs(payload, record.id, { url: privateUploadUrl(storageKey), storageKey });
+  }
+  return payload;
+}
+
 /** Write a diff of objects and connections under `boardId`; returns how many rows it wrote and tombstoned. */
 async function writeGraphDiff(
   tx: LocalFirstTransaction,
@@ -120,20 +137,31 @@ async function writeGraphDiff(
   options: CommitOptions = {},
 ): Promise<BoardCommitResult> {
   const boardId = header.id;
-  const diff = diffGraphs(persistedGraphFromBoard(prev), persistedGraphFromBoard(next));
+  const prior = persistedGraphFromBoard(prev);
+  const diff = diffGraphs(prior, persistedGraphFromBoard(next));
+  const priorObjects = new Map(prior.objects.map((object) => [object.id, object]));
   const result: BoardCommitResult = { written: 0, deleted: 0, conflicts: [], versions: {} };
   /** One upsert: written, or kept as a conflict when another tab got there first. */
-  const upsert = async <T>(entityType: typeof CANVAS_OBJECT | typeof CANVAS_EDGE, id: string, proposed: T): Promise<void> => {
+  const upsert = async <T>(entityType: typeof CANVAS_OBJECT | typeof CANVAS_EDGE, id: string, draft: T): Promise<void> => {
+    const proposed = await useUploadedMedia(tx, boardId, draft);
     const existing = await tx.get<T>(entityType, id);
+    if (existing && !existing.deletedAt && samePayload(existing.payload, proposed)) {
+      result.versions[id] = existing.version;
+      return;
+    }
     if (existing && editedByAnotherTab(existing, options.baseVersions?.[id], proposed) && sameExceptMediaUrls(existing.payload, proposed)) {
       // The upload queue moved this object's media to its uploaded url: take that, write nothing.
       result.versions[id] = existing.version;
       return;
     }
     if (existing && editedByAnotherTab(existing, options.baseVersions?.[id], proposed)) {
-      await recordTabConflict(tx, ctx, existing, proposed);
-      result.conflicts.push(id);
-      return;
+      const base = entityType === CANVAS_OBJECT ? priorObjects.get(id) : undefined;
+      const rewrittenBase = base && await useUploadedMedia(tx, boardId, objectPayloadOf(boardId, base));
+      if (!rewrittenBase || !samePayload(existing.payload, rewrittenBase)) {
+        await recordTabConflict(tx, ctx, existing, proposed);
+        result.conflicts.push(id);
+        return;
+      }
     }
     const written = await writeRecord(tx, ctx, existing, { entityType, id, payload: proposed, destination: header.destination, boardId });
     result.versions[id] = written.version;

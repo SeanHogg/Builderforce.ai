@@ -93,6 +93,7 @@ export async function adoptRemoteBoard(
   sessionId: string,
   local: LocalBoardState,
   sessions: CanvasSessionPort,
+  acceptCurrentRevision?: () => boolean,
 ): Promise<AdoptRemoteBoardDecision> {
   const blocked = remoteBoardBlocked(local);
   if (blocked) return { adopt: false, reason: blocked };
@@ -100,7 +101,9 @@ export async function adoptRemoteBoard(
   const snapshot = await sessions.read(sessionId);
   // Re-checked AFTER the read, not only before it: a save can land while the
   // request is in flight, and adopting then would roll this browser backwards.
-  if (snapshot.revision <= local.revision) return { adopt: false, reason: 'not-newer' };
+  if (snapshot.revision < local.revision || (snapshot.revision === local.revision && !acceptCurrentRevision?.())) {
+    return { adopt: false, reason: 'not-newer' };
+  }
 
   const { board, rejected } = boardFromPersistedGraph(snapshot.graph);
   return {

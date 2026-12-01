@@ -32,7 +32,7 @@ function probe(url: string, kind: CanvasVideoSourceKind): Promise<{ durationSeco
 }
 
 /** The tenant-authenticated read URL of a private upload; never the public `/api/assets/<key>`. */
-function privateUploadUrl(key: string): string {
+export function privateUploadUrl(key: string): string {
   return `${AUTH_API_URL}/api/brain/uploads/${key.split('/').map(encodeURIComponent).join('/')}`;
 }
 

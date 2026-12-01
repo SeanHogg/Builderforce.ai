@@ -39,7 +39,7 @@ const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE, PAGES_CACHE, RSC_CACHE];
 const OFFLINE_CAPABLE_ROUTES = ['/studio'];
 
 function isOfflineCapable(pathname) {
-  return OFFLINE_CAPABLE_ROUTES.some((r) => pathname === r || pathname.startsWith(r + '/'));
+  return OFFLINE_CAPABLE_ROUTES.some((r) => pathname === r || pathname.startsWith(r + '/')) || DEVICE_BOARD_PATH.test(pathname);
 }
 
 // A board held on this device has no server page until it syncs, and a board
@@ -48,20 +48,20 @@ function isOfflineCapable(pathname) {
 // is precached, kept under its BARE path (one entry for every `?board=`), and a
 // `/studio/<uuid>` navigation that has no cached page is redirected to it.
 const DEVICE_BOARD_SHELL = '/studio/local';
-const DEVICE_BOARD_PATH = /^\/studio\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
-
-function deviceBoardIdOf(pathname) {
-  const match = DEVICE_BOARD_PATH.exec(pathname);
-  return match ? match[1].toLowerCase() : null;
-}
+const DEVICE_BOARD_PATH = /^\/(studio|create)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 // The shell, when it is cached, as a same-origin redirect to a FIXED path with a
 // regex-constrained id; otherwise `otherwise()` (the offline page, or the server's 5xx).
-function deviceBoardFallback(boardId, otherwise) {
+function deviceBoardFallback(url, board, otherwise) {
+  const destination = new URL(DEVICE_BOARD_SHELL, self.location.origin);
+  destination.search = url.search;
+  destination.searchParams.set('board', board[2].toLowerCase());
+  if (board[1] === 'create') destination.searchParams.set('lens', 'canvas');
+  else destination.searchParams.delete('lens');
   return caches.open(PAGES_CACHE)
     .then((cache) => cache.match(DEVICE_BOARD_SHELL))
     .then((shell) => (shell
-      ? Response.redirect(self.location.origin + DEVICE_BOARD_SHELL + '?board=' + encodeURIComponent(boardId), 302)
+      ? Response.redirect(destination.href, 302)
       : otherwise()));
 }
 
@@ -107,6 +107,19 @@ const PRECACHE_URLS = [
   '/agentHost.png',
 ];
 
+/** A device's first offline board open needs the shell's own route chunk as well as its HTML. */
+async function precacheDeviceBoardShell() {
+  const request = new Request(new URL(DEVICE_BOARD_SHELL, self.location.origin));
+  const response = await fetch(request);
+  if (!response.ok || response.redirected) return;
+  const html = await response.clone().text();
+  const assets = [...new Set(Array.from(html.matchAll(/(?:src|href)="(\/_next\/static\/[^"?#]+)"/g), (match) => match[1]))];
+  const staticCache = await caches.open(STATIC_CACHE);
+  await staticCache.addAll(assets);
+  const pages = await caches.open(PAGES_CACHE);
+  await pages.put(request, response);
+}
+
 // ---------------------------------------------------------------------------
 // Install — precache core assets, do NOT self.skipWaiting
 // ---------------------------------------------------------------------------
@@ -116,8 +129,7 @@ self.addEventListener('install', (event) => {
       caches.open(SHELL_CACHE)
         .then((cache) => cache.addAll(PRECACHE_URLS).catch(() => { /* non-fatal */ })),
       // Best effort: a failed shell fetch must not fail the install (it is cached again on the first visit).
-      caches.open(PAGES_CACHE)
-        .then((cache) => cache.add(DEVICE_BOARD_SHELL).catch(() => { /* non-fatal */ })),
+      precacheDeviceBoardShell().catch(() => { /* non-fatal */ }),
     ])
     // Intentionally no self.skipWaiting() — let the update banner drive activation
   );
@@ -160,14 +172,14 @@ self.addEventListener('fetch', (event) => {
       return;
     }
     if (request.mode === 'navigate') {
-      const boardId = deviceBoardIdOf(url.pathname);
+      const board = DEVICE_BOARD_PATH.exec(url.pathname);
       const isShell = url.pathname === DEVICE_BOARD_SHELL;
       event.respondWith(networkFirstWithCache(
         request,
         PAGES_CACHE,
-        boardId ? () => deviceBoardFallback(boardId, offlinePage) : offlinePage,
+        board ? () => deviceBoardFallback(url, board, offlinePage) : offlinePage,
         isShell ? new Request(url.origin + DEVICE_BOARD_SHELL) : request,
-        boardId ? (res) => deviceBoardFallback(boardId, () => res) : undefined,
+        board ? (res) => deviceBoardFallback(url, board, () => res) : undefined,
       ));
       return;
     }

@@ -19,6 +19,7 @@ import type { SQL } from 'drizzle-orm';
 import { and, asc, eq, gt, inArray, notInArray, or, sql } from 'drizzle-orm';
 import type { SyncChangeRow, SyncPullStore, SyncRecordRow } from '../../application/sync/syncPorts';
 import { readableBoardIdsSql } from '../../application/creation/sessionMemberSql';
+import { redactCanvasPullResources } from '../../application/creation/resourceAccess';
 import { CANVAS_ENTITY_TYPES, type LocalEntityType, type LocalRecord } from '../../domain/sync/syncProtocol';
 import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
 import type { Db } from '../database/connection';
@@ -73,7 +74,7 @@ function canvasReadableRecords(tenantId: number, readerUserId: string | undefine
 
 /** The board a Canvas `sync_records` row belongs to: its own id for a board, `payload.boardId` for a child. */
 function recordBoardIdSql(): SQL {
-  return sql`CASE WHEN ${syncRecords.entityType} = 'canvas-board' THEN ${syncRecords.clientEntityId} ELSE ${syncRecords.payload} ->> 'boardId' END`;
+  return sql`CASE WHEN ${syncRecords.entityType} = 'canvas-board' THEN ${syncRecords.clientEntityId}::text ELSE ${syncRecords.payload} ->> 'boardId' END`;
 }
 
 /** Strictly after the last served (entityType, clientEntityId) pair; nothing on the first page. */
@@ -107,7 +108,7 @@ function selectRecords(db: Db, tenantId: number, limit: number, ...conditions: A
 /** The same gate over `sync_changes`, whose board lives in the stored record's payload. */
 function canvasReadableChanges(tenantId: number, readerUserId: string | undefined): SQL {
   if (!readerUserId) return sql`TRUE`;
-  return sql`(${syncChanges.entityType} NOT IN (${sql.join(CANVAS_ENTITY_TYPES.map((type) => sql`${type}`), sql`, `)}) OR CASE WHEN ${syncChanges.entityType} = 'canvas-board' THEN ${syncChanges.clientEntityId} ELSE ${syncChanges.record} -> 'payload' ->> 'boardId' END IN ${readableBoardIdsSql(tenantId, readerUserId)})`;
+  return sql`(${syncChanges.entityType} NOT IN (${sql.join(CANVAS_ENTITY_TYPES.map((type) => sql`${type}`), sql`, `)}) OR CASE WHEN ${syncChanges.entityType} = 'canvas-board' THEN ${syncChanges.clientEntityId}::text ELSE ${syncChanges.record} -> 'payload' ->> 'boardId' END IN ${readableBoardIdsSql(tenantId, readerUserId)})`;
 }
 
 interface DeltaRow {
@@ -175,7 +176,8 @@ export function createSyncPullStore(db: Db, options: { xminWarnAge?: number } = 
         if (row.txid === null || row.seq === null) continue;
         rows.push({ txid: String(row.txid), seq: Number(row.seq), record: row.record as unknown as LocalRecord });
       }
-      return { rows, xmin };
+      const records = await redactCanvasPullResources(db, tenantId, readerUserId, rows.map(({ record }) => record));
+      return { rows: rows.map((row, index) => ({ ...row, record: records[index]! })), xmin };
     },
 
     async snapshotAfter(tenantId, destinationKey, after, limit, readerUserId): Promise<SyncRecordRow[]> {
@@ -187,7 +189,7 @@ export function createSyncPullStore(db: Db, options: { xminWarnAge?: number } = 
         snapshotKeyset(after),
         canvasReadableRecords(tenantId, readerUserId),
       );
-      return rows.map(toRecordRow);
+      return redactCanvasPullResources(db, tenantId, readerUserId, rows.map(toRecordRow));
     },
 
     async readableBoardIds(tenantId, userId, boardIds): Promise<string[]> {
@@ -212,7 +214,7 @@ export function createSyncPullStore(db: Db, options: { xminWarnAge?: number } = 
         snapshotKeyset(after),
         canvasReadableRecords(tenantId, readerUserId),
       );
-      return rows.map(toRecordRow);
+      return redactCanvasPullResources(db, tenantId, readerUserId, rows.map(toRecordRow));
     },
   };
 }

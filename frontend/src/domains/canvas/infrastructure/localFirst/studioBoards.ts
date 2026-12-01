@@ -117,7 +117,7 @@ export function snapshotOfReplica(replica: BoardReplica): LocalCreationSnapshot 
   return {
     version: 1,
     title: payload.title,
-    ...(payload.folder ? { folder: payload.folder } : {}),
+    folder: payload.serverFolder ?? payload.folder,
     ...(payload.initialPrompt ? { initialPrompt: payload.initialPrompt } : {}),
     ...(payload.mode ? { mode: payload.mode } : {}),
     timeline: storedTimelineOf(replica),

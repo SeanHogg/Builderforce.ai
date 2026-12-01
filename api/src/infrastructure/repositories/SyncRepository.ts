@@ -24,7 +24,7 @@ import type {
   SyncRepositoryStores,
   SyncStoreSet,
 } from '../../application/sync/syncPorts';
-import type { LocalEntityType, SyncReceiptStatus } from '../../domain/sync/syncProtocol';
+import { CANVAS_ENTITY_TYPES, hashSyncPayload, type LocalEntityType, type SyncReceiptStatus } from '../../domain/sync/syncProtocol';
 import { inTransaction, type Db, type Tx } from '../database/connection';
 import { syncChanges, syncEntityMappings, syncEvents, syncRecords } from '../database/schema/sync';
 import { scopedToTenant } from '../database/tenantScope';
@@ -176,6 +176,28 @@ async function findMapping(
   entityType: LocalEntityType,
   clientEntityId: string,
 ): Promise<SyncEntityMappingRow | null> {
+  if ((CANVAS_ENTITY_TYPES as readonly LocalEntityType[]).includes(entityType)) {
+    // Server-originated boards and objects do not pass through push. Their authoritative
+    // projection already carries the server id and optimistic version a pulling device uses.
+    const [record] = await db.select({
+      serverId: syncRecords.serverId, serverVersion: syncRecords.version, payloadHash: syncRecords.payloadHash,
+      destinationKey: syncRecords.destinationKey, deletedAt: syncRecords.deletedAt, payload: syncRecords.payload,
+    }).from(syncRecords).where(scopedToTenant(syncRecords, tenantId,
+      eq(syncRecords.entityType, entityType), eq(syncRecords.clientEntityId, clientEntityId),
+    )).limit(1);
+    if (record) {
+      const { payload, ...mapping } = record;
+      if (mapping.deletedAt || !payload || typeof payload !== 'object') return mapping;
+      const fields = payload as Record<string, unknown>;
+      if (entityType === 'canvas-board') {
+        mapping.payloadHash = hashSyncPayload({ title: fields.title, mode: fields.mode });
+      } else if (entityType === 'canvas-timeline') {
+        const { boardId, clientMessageId, role, body } = fields;
+        mapping.payloadHash = hashSyncPayload({ boardId, clientMessageId, role, body });
+      }
+      return mapping;
+    }
+  }
   const [row] = await db
     .select({
       serverId: syncEntityMappings.serverId,

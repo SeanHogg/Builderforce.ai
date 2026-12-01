@@ -65,6 +65,21 @@ describe('open a board local first', () => {
     expect(title((await readBoard(store, boardId))!.board, y)).toBe('peer');
   });
 
+  it('accepts updated folder, branch and transcript metadata at the same graph revision', async () => {
+    const { store, options, source, boardId } = await syncedBoard();
+    const snapshot = await source.read(boardId);
+    await (await openBoard(options, boardId)).reconciled;
+    const branchParentId = uuid();
+    const result = await reconcileBoard({ ...options, source: { read: async () => ({
+      ...snapshot, folder: 'Projects', branchParentId, role: 'viewer',
+      timeline: [{ clientMessageId: 'initial:server', role: 'user', body: 'Opening prompt', createdAt: new Date().toISOString() }],
+    }) } }, boardId, (await readBoard(store, boardId))!);
+    expect(result.kind).toBe('replaced');
+    const board = await readBoard(store, boardId);
+    expect(board?.header.payload).toMatchObject({ serverFolder: 'Projects', branchParentId, role: 'viewer' });
+    expect(board?.timeline).toMatchObject([{ body: 'Opening prompt' }]);
+  });
+
   it('rebases: unsent local edits stay, the peer edit and the peer card arrive, and the merge matches the store', async () => {
     const { server, store, ctx, options, boardId, x, y } = await syncedBoard();
     await (await openBoard(options, boardId)).reconciled;
