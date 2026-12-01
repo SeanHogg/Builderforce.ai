@@ -70,7 +70,7 @@ import {
   ucb1,
   variance,
   webGpuSupport
-} from "./chunk-HMHH6UDI.mjs";
+} from "./chunk-CO34BSO6.mjs";
 import {
   PREFLIGHT_PROBE_MS,
   bounded,
@@ -86,7 +86,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-HGUX4DCO.mjs";
+} from "./chunk-3RT5AJYO.mjs";
 import {
   BrainRequestError,
   LOCAL_ENGINE_FAILURE_CODES,
@@ -104,7 +104,7 @@ import {
   hasTools,
   memoizedProbe,
   reportPageEngineFailure
-} from "./chunk-DQNLWD4K.mjs";
+} from "./chunk-P5XMMFIK.mjs";
 import {
   ANTHROPIC_RELEASES,
   BACK_TO_BACK_AT,
@@ -137,7 +137,6 @@ import {
   MAX_TOOL_RESULT_CHARS,
   MEDIAN_TURN_TOKENS,
   NOT_STARTED_TASK_STATUSES,
-  PLAN_TURN_BUDGET,
   PREVIEW_REVIEW_TOOL,
   PROVENANCE_META_KEY,
   READS_BEFORE_DELEGATION_NUDGE,
@@ -445,7 +444,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-NDE4265K.mjs";
+} from "./chunk-J2PVC232.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -474,13 +473,13 @@ import {
   stripAskUser,
   stripReasoningTagsFromText,
   thoughtTextOf
-} from "./chunk-4VGDXZAU.mjs";
+} from "./chunk-Q5FQLY4T.mjs";
 import {
   HELP_COMMAND_ID,
   createComposerCommandRegistry,
   describeComposerProblem,
   parseComposerInput
-} from "./chunk-PPWDNYV2.mjs";
+} from "./chunk-F42QCBU3.mjs";
 
 // src/config.tsx
 import { createContext, useContext, useEffect, useMemo } from "react";
@@ -11671,55 +11670,15 @@ ${inlineTaskList(plan, all, ids, brief)}`
   };
 }
 
-// src/runStore/brainRunContext.ts
-var DEDUP_READ_TOOLS = /* @__PURE__ */ new Set(["read_file", "search_code", "list_files", "find_symbol", "file_outline", "semantic_search", "repo_map", "read_compressed", "local_research", "recall_facts"]);
-var isDedupableRead = (name) => DEDUP_READ_TOOLS.has(name) || isRepoStateReadTool(name) || isReadOnlyPlatformTool(name);
-function reportToPolicy(run, event) {
-  if (run.view) return run.view.report(event);
-  return run.policy = reduceRunPolicy(run.policy, event);
-}
-function failureAdvisoryFor(run, name, args, out, step) {
-  const attempts = run.failures.record(name, args);
-  const advisory = repeatedFailureAdvisory(name, attempts, failureReason(out));
-  if (advisory) {
-    pushTrace(run.c, {
-      ts: nowIso(),
-      category: "message",
-      label: "tools.repeat_failure_guard",
-      args: { step, tool: name, attempts },
-      result: advisory
-    });
-  }
-  return advisory;
-}
-async function settleReply(run, rawText, result, requested) {
-  const { convo } = run;
-  const text2 = canonicalTurnText(rawText);
-  const tail = convo[convo.length - 1];
-  if (tail?.role === "assistant" && !tail.tool_calls) tail.content = replayTextOf(text2);
-  else convo.push({ role: "assistant", content: replayTextOf(text2) });
-  return persistReply(run, rawText, result, requested);
-}
-async function persistReply(run, rawText, result, requested) {
-  const { c, chatId } = run;
-  const text2 = canonicalTurnText(rawText);
-  const meta = provenanceMetadata(result, requested);
-  const [assistantMsg] = await run.req.persistence.sendMessages(chatId, [{ role: "assistant", content: text2, ...meta ? { metadata: meta } : {} }]);
-  c.streamingText = "";
-  recordAppended(c, assistantMsg);
-  return assistantMsg;
-}
-
-// src/runStore/progressBudget.ts
-function handOffBrief(reason) {
-  return `${reason} Call hand_off NOW. summary = the research for the coders: everything you and any research sub-agents established that the change needs (files, functions, what they do today, decisions, traps). tasks = each one standalone: the files, the change, and how to know it is done. The coding agents start from exactly what you write here; they do not see this conversation.`;
-}
-var HAND_OFF_DUE_BRIEF = handOffBrief(`ANALYSIS IS OVER. You have spent ${PLAN_TURN_BUDGET} turns analysing without changing anything.`);
+// src/runStore/changeRequest.ts
 function isChangeRequest(mode, text2) {
   return mode !== "chat" && classifyRequest(text2).intent === "change";
 }
 function budgeted(run) {
   return isChangeRequest(run.metadata.mode, run.userRequest);
+}
+function progressed(run) {
+  return run.c.codeChanged || run.usedTools.has(HAND_OFF_TOOL) && run.handOffInline !== true;
 }
 
 // src/runStore/requestReading.ts
@@ -13469,6 +13428,45 @@ function deliveryGates(run) {
   ];
 }
 
+// src/runStore/brainRunContext.ts
+var DEDUP_READ_TOOLS = /* @__PURE__ */ new Set(["read_file", "search_code", "list_files", "find_symbol", "file_outline", "semantic_search", "repo_map", "read_compressed", "local_research", "recall_facts"]);
+var isDedupableRead = (name) => DEDUP_READ_TOOLS.has(name) || isRepoStateReadTool(name) || isReadOnlyPlatformTool(name);
+function reportToPolicy(run, event) {
+  if (run.view) return run.view.report(event);
+  return run.policy = reduceRunPolicy(run.policy, event);
+}
+function failureAdvisoryFor(run, name, args, out, step) {
+  const attempts = run.failures.record(name, args);
+  const advisory = repeatedFailureAdvisory(name, attempts, failureReason(out));
+  if (advisory) {
+    pushTrace(run.c, {
+      ts: nowIso(),
+      category: "message",
+      label: "tools.repeat_failure_guard",
+      args: { step, tool: name, attempts },
+      result: advisory
+    });
+  }
+  return advisory;
+}
+async function settleReply(run, rawText, result, requested) {
+  const { convo } = run;
+  const text2 = canonicalTurnText(rawText);
+  const tail = convo[convo.length - 1];
+  if (tail?.role === "assistant" && !tail.tool_calls) tail.content = replayTextOf(text2);
+  else convo.push({ role: "assistant", content: replayTextOf(text2) });
+  return persistReply(run, rawText, result, requested);
+}
+async function persistReply(run, rawText, result, requested) {
+  const { c, chatId } = run;
+  const text2 = canonicalTurnText(rawText);
+  const meta = provenanceMetadata(result, requested);
+  const [assistantMsg] = await run.req.persistence.sendMessages(chatId, [{ role: "assistant", content: text2, ...meta ? { metadata: meta } : {} }]);
+  c.streamingText = "";
+  recordAppended(c, assistantMsg);
+  return assistantMsg;
+}
+
 // src/run/finishSkipsGates.ts
 var FINISH_SKIPS_GATES_LABEL = "loop.finish_skips_delivery_gates";
 async function noteFinishSkipsGates(run, step, content, stopHook) {
@@ -15205,17 +15203,6 @@ function brainCompaction(run) {
   };
 }
 
-// src/runStore/changeRequest.ts
-function isChangeRequest2(mode, text2) {
-  return mode !== "chat" && classifyRequest(text2).intent === "change";
-}
-function budgeted2(run) {
-  return isChangeRequest2(run.metadata.mode, run.userRequest);
-}
-function progressed(run) {
-  return run.c.codeChanged || run.usedTools.has(HAND_OFF_TOOL) && run.handOffInline !== true;
-}
-
 // src/run/brainProgressPorts.ts
 function isReadOnlyCall(tool, args) {
   return isDedupableRead(tool) || isReadOnlyShellCall(tool, args) || isRouterTool(tool);
@@ -15231,7 +15218,7 @@ function brainGuardPorts(run) {
       // A child's report delivered to the inbox (not through `wait_agents`): its files and outcome reach the detector as data.
       childReports: () => run.childReports.splice(0),
       facts: {
-        budgeted: () => budgeted2(run),
+        budgeted: () => budgeted(run),
         codeChanged: () => run.c.codeChanged,
         progressed: () => progressed(run),
         canAskUser: () => run.canAskUser,

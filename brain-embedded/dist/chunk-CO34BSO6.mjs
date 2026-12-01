@@ -3,7 +3,7 @@ import {
   abortReason,
   errorMessage,
   reportPageEngineFailure
-} from "./chunk-DQNLWD4K.mjs";
+} from "./chunk-P5XMMFIK.mjs";
 
 // ../packages/local-inference/src/runtimes.ts
 var BROWSER_ENGINE_BASE_URL = "http://browser.local";
@@ -1315,16 +1315,16 @@ async function downloadModel(store, key, source, options = {}) {
     new TransformStream({
       transform(chunk, controller) {
         loaded += chunk.byteLength;
+        if (loaded > total) throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
         options.onProgress?.(Math.min(1, loaded / total));
         controller.enqueue(chunk);
+      },
+      flush() {
+        if (loaded !== total) throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
       }
     })
   );
   await store.putStream(key, counted, { size: total });
-  if (loaded !== total) {
-    await store.delete(key);
-    throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
-  }
 }
 
 // ../packages/local-inference/src/modelStore/cacheStorageModelStore.ts
@@ -2815,4 +2815,4 @@ export {
   configPatchFromDeltas,
   createControllerTuning
 };
-//# sourceMappingURL=chunk-HMHH6UDI.mjs.map
+//# sourceMappingURL=chunk-CO34BSO6.mjs.map

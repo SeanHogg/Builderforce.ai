@@ -4,7 +4,7 @@ import {
   malformedCallOutcome,
   runAgentLoop,
   trimRepetitionLoop
-} from "./chunk-4VGDXZAU.mjs";
+} from "./chunk-Q5FQLY4T.mjs";
 
 // src/streamFailureDetail.ts
 function hostOf(url) {
@@ -6638,7 +6638,7 @@ var MAX_TOTAL_BYTES = 16 * 1024 * 1024;
 // ../packages/agent-tools/src/knowledge/shaCache.ts
 function createShaCache(opts = {}) {
   const max = opts.max ?? 8;
-  const now = opts.now ?? Date.now;
+  const now = opts.now ?? (() => Date.now());
   const entries = /* @__PURE__ */ new Map();
   const join2 = (key, entry, signal) => {
     entry.waiting += 1;
@@ -13615,14 +13615,14 @@ function messagesTokens(messages) {
 }
 var elisionNote = (chars) => ` \u2026[${chars} chars elided to fit the context budget]`;
 var ELIDE_CAPS = [4e3, 1e3, 200];
-function elideToFit(messages, budget) {
+function elideToFit(messages, budget, pinnedBrief) {
   const out = [...messages];
   let latestUser = -1;
   for (let i = out.length - 1; i >= 0; i--) if (out[i]?.role === "user") {
     latestUser = i;
     break;
   }
-  const candidates = (toolsOnly) => out.map((m, i) => ({ m, i })).filter(({ m, i }) => i !== latestUser && m.role !== "system" && typeof m.content === "string" && (toolsOnly ? m.role === "tool" : m.role !== "tool")).sort((a, b) => b.m.content.length - a.m.content.length || a.i - b.i).map(({ i }) => i);
+  const candidates = (toolsOnly) => out.map((m, i) => ({ m, i })).filter(({ m, i }) => i !== latestUser && m !== pinnedBrief && m.role !== "system" && typeof m.content === "string" && (toolsOnly ? m.role === "tool" : m.role !== "tool")).sort((a, b) => b.m.content.length - a.m.content.length || a.i - b.i).map(({ i }) => i);
   let total = messagesTokens(out);
   for (const toolsOnly of [true, false]) {
     for (const cap2 of ELIDE_CAPS) {
@@ -13697,7 +13697,8 @@ async function compactMessages(messages, opts = CLOUD_COMPACT_DEFAULTS, summariz
   const toolsTokens = toolsTokensOf(opts.tools);
   const beforeTokens = messagesTokens(messages) + toolsTokens;
   const budget = compactionBudget(opts);
-  const untouched = () => ({ messages: [...messages], compacted: false, summarized: false, beforeTokens, afterTokens: beforeTokens, droppedMessages: 0 });
+  const overflow = (estimatedTokens) => estimatedTokens > budget ? { budgetExceeded: { limitTokens: budget, estimatedTokens } } : {};
+  const untouched = () => ({ messages: [...messages], compacted: false, summarized: false, beforeTokens, afterTokens: beforeTokens, droppedMessages: 0, ...overflow(beforeTokens) });
   const mask = opts.maskObservationsAfterTurns ? maskOldObservations(messages, opts.maskObservationsAfterTurns) : { messages, masked: 0 };
   const source = mask.messages;
   const maskedTokens = mask.masked > 0 ? messagesTokens(source) + toolsTokens : beforeTokens;
@@ -13725,15 +13726,17 @@ ${summary.trim()}` : "";
   });
   const packed = pack.dropped > 0 ? pack.messages : [...source];
   const messageBudget = Math.max(0, budget - toolsTokens);
-  const out = !pack.fits || messagesTokens(packed) > messageBudget ? elideToFit(packed, messageBudget) : packed;
+  const out = !pack.fits || messagesTokens(packed) > messageBudget ? elideToFit(packed, messageBudget, brief) : packed;
   const elided = out.some((m, i) => m !== packed[i]);
   if (pack.dropped === 0 && !elided && mask.masked === 0) return untouched();
+  const afterTokens = messagesTokens(out) + toolsTokens;
+  if (afterTokens > budget) return untouched();
   return {
     messages: out,
     compacted: true,
     summarized: pack.summarized && pack.dropped > 0,
     beforeTokens,
-    afterTokens: messagesTokens(out) + toolsTokens,
+    afterTokens,
     droppedMessages: pack.dropped,
     ...mask.masked > 0 ? { maskedObservations: mask.masked } : {}
   };
@@ -14393,6 +14396,15 @@ function createCompactionHook(hookOptions = {}) {
       const options = compactionOptions(ctx, hookOptions);
       const rows = ctx.messages.map(toPackRow);
       const result = await compactMessages(rows, options, options.summarize);
+      if (result.budgetExceeded) {
+        return {
+          messages: [...ctx.messages],
+          dropped: 0,
+          budgetExceeded: result.budgetExceeded,
+          beforeTokens: result.beforeTokens,
+          afterTokens: result.afterTokens
+        };
+      }
       if (!result.compacted) return void 0;
       const fold = result.droppedMessages > 0 ? foldOf(rows, result.messages) : void 0;
       return {
@@ -18418,11 +18430,12 @@ function kernelHooks(run) {
       const view = advertised ? { ...base, tools: [...advertised] } : base;
       const compacted = await hooks.compaction.compact(policyContext(input, state, view, ctx.step, ctx.stepInCall));
       if (compacted) {
-        applyCompaction(state, view, compacted, ctx.step);
+        if (!compacted.budgetExceeded) applyCompaction(state, view, compacted, ctx.step);
         await emit(ports.events, {
           kind: "context.compacted",
           step: ctx.step,
           dropped: compacted.dropped,
+          ...compacted.budgetExceeded ? { budgetExceeded: compacted.budgetExceeded } : {},
           ...compacted.beforeTokens !== void 0 ? { beforeTokens: compacted.beforeTokens } : {},
           ...compacted.afterTokens !== void 0 ? { afterTokens: compacted.afterTokens } : {},
           ...compacted.summarized !== void 0 ? { summarized: compacted.summarized } : {},
@@ -22027,7 +22040,6 @@ export {
   summarizeRouteRuns,
   DECLINE_STATUS,
   offersHandOff,
-  PLAN_TURN_BUDGET,
   reduceRunPolicy,
   isRequestRefusalStatus,
   isCoderReask,
@@ -22298,4 +22310,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-NDE4265K.mjs.map
+//# sourceMappingURL=chunk-J2PVC232.mjs.map
