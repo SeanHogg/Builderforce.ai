@@ -166,6 +166,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     providers: [
       app.createNodeProvider(runtime),
       app.createPgliteProvider(runtime),
+      app.createValkeyProvider(runtime),
       // Training services checkpoint and keep their artifacts through the runtime's training
       // channel (absent until the runtime boots with `python.training`: then they are declined,
       // by the provider, with the reason); `import torch` comes from the boot's torch extension.

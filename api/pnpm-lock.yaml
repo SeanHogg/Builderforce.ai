@@ -10,12 +10,14 @@ overrides:
   '@jridgewell/sourcemap-codec': ^1.6.0
   image-size: ^2.0.3
 
+packageExtensionsChecksum: sha256-5/TmwcCr0EfbqWuwuHRGaJtsoCgyOUXzgdYbRTDCjcI=
+
 patchedDependencies:
   '@seanhogg/builderforce-webcontainers-core@2026.11.30':
-    hash: 510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c
+    hash: 4107d576250369f128e1637343a9fe37b2d9376a925ff26f79cb5dbc9fefd0d1
     path: ../patches/webcontainers/builderforce-webcontainers-core.patch
   '@seanhogg/builderforce-webcontainers@2026.11.30':
-    hash: 9f4b0ce19ccfc5cc1fabc9ee1a8fd3a539e7ffa3e667eaaef4dba39803635a0b
+    hash: bd927bd19f9563b20f7d7acc1840bd84116d0138e18eda9eff1bbf59b36bd0f8
     path: ../patches/webcontainers/builderforce-webcontainers.patch
 
 importers:
@@ -42,10 +44,10 @@ importers:
         version: 2026.10.67
       '@seanhogg/builderforce-webcontainers':
         specifier: 2026.11.30
-        version: 2026.11.30(patch_hash=9f4b0ce19ccfc5cc1fabc9ee1a8fd3a539e7ffa3e667eaaef4dba39803635a0b)(@typescript/typescript6@6.0.2)
+        version: 2026.11.30(patch_hash=bd927bd19f9563b20f7d7acc1840bd84116d0138e18eda9eff1bbf59b36bd0f8)(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(@typescript/typescript6@6.0.2)(gel@2.2.0)
       '@seanhogg/builderforce-webcontainers-core':
         specifier: 2026.11.30
-        version: 2026.11.30(patch_hash=510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c)(@typescript/typescript6@6.0.2)
+        version: 2026.11.30(patch_hash=4107d576250369f128e1637343a9fe37b2d9376a925ff26f79cb5dbc9fefd0d1)(@typescript/typescript6@6.0.2)
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(gel@2.2.0)
@@ -1846,6 +1848,9 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
+  workers-qb@1.16.0:
+    resolution: {integrity: sha512-zcH5zN6t6Ejo+6NC0/eoSogMoJ6C3PHwpLkbBSw7l0kr6mIl0GjBbkdyF+iBA/rGnQvzw7GYS/mFpBH8UDd9QA==}
+
   wrangler@4.157.0:
     resolution: {integrity: sha512-HUft0VZiUbt/oFZXQRDmJAGzPgfDYpdVmJwCGlGBcXrE5IP0yGcTwc1u/H3+bUYhaX2NHoL1sdQqn3zptxyFkA==}
     engines: {node: '>=22.0.0'}
@@ -2286,19 +2291,51 @@ snapshots:
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.30(patch_hash=510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c)(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers-core@2026.11.30(patch_hash=4107d576250369f128e1637343a9fe37b2d9376a925ff26f79cb5dbc9fefd0d1)(@typescript/typescript6@6.0.2)':
     dependencies:
       es-module-lexer: 1.7.0
       fflate: 0.8.3
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@seanhogg/builderforce-webcontainers@2026.11.30(patch_hash=9f4b0ce19ccfc5cc1fabc9ee1a8fd3a539e7ffa3e667eaaef4dba39803635a0b)(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers@2026.11.30(patch_hash=bd927bd19f9563b20f7d7acc1840bd84116d0138e18eda9eff1bbf59b36bd0f8)(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(@typescript/typescript6@6.0.2)(gel@2.2.0)':
     dependencies:
-      '@seanhogg/builderforce-webcontainers-core': 2026.11.30(patch_hash=510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c)(@typescript/typescript6@6.0.2)
+      '@seanhogg/builderforce-webcontainers-core': 2026.11.30(patch_hash=4107d576250369f128e1637343a9fe37b2d9376a925ff26f79cb5dbc9fefd0d1)(@typescript/typescript6@6.0.2)
+      drizzle-orm: 0.45.4(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(gel@2.2.0)
       esbuild-wasm: 0.24.2
       node-forge: 1.4.3
+      workers-qb: 1.16.0
     transitivePeerDependencies:
+      - '@aws-sdk/client-rds-data'
+      - '@cloudflare/workers-types'
+      - '@electric-sql/pglite'
+      - '@libsql/client'
+      - '@libsql/client-wasm'
+      - '@neondatabase/serverless'
+      - '@netlify/db'
+      - '@op-engineering/op-sqlite'
+      - '@opentelemetry/api'
+      - '@planetscale/database'
+      - '@prisma/client'
+      - '@tidbcloud/serverless'
+      - '@types/better-sqlite3'
+      - '@types/pg'
+      - '@types/sql.js'
+      - '@upstash/redis'
+      - '@vercel/postgres'
+      - '@xata.io/client'
+      - better-sqlite3
+      - bun-types
+      - expo-sqlite
+      - gel
+      - knex
+      - kysely
+      - mysql2
+      - pg
+      - postgres
+      - prisma
+      - sql.js
+      - sqlite3
       - typescript
 
   '@sindresorhus/is@7.2.0': {}
@@ -3322,6 +3359,8 @@ snapshots:
       '@cloudflare/workerd-linux-64': 1.20261103.1
       '@cloudflare/workerd-linux-arm64': 1.20261103.1
       '@cloudflare/workerd-windows-64': 1.20261103.1
+
+  workers-qb@1.16.0: {}
 
   wrangler@4.157.0(@cloudflare/workers-types@4.20260313.1)(@types/node@25.5.0):
     dependencies:
