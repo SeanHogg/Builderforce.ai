@@ -5,7 +5,7 @@ The mandatory release pipeline from [05-RELIABILITY-RELEASE.md](./05-RELIABILITY
 | # | Stage | Job today | State |
 |---|---|---|---|
 | 1 | Static analysis and type checking | `verify-frontend` (type-check, lint), `verify-api`, `verify-kernel`, `verify-extension`, per-package jobs in `package-npm` | Present. No CodeQL workflow (`REL-G002`) |
-| 2 | Unit and contract tests | `verify-api`, `verify-run-oracles`, `verify-frontend` (guards, unit shards, oracles, marketing claims), including `check:roadmap-entries` | The four frontend Vitest shards await a green release run (`REL-G006`). |
+| 2 | Unit and contract tests | `verify-api`, `verify-run-oracles`, `verify-frontend` (guards, unit shards, oracles, marketing claims), including `check:roadmap-entries` | All four frontend Vitest shards passed in [release run 46569867671](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46569867671). |
 | 3 | Integration tests | None identified | **Missing** |
 | 4 | Security and malware scanning | None identified | **Missing** (`SEC-05`, `SEC-06`) |
 | 5 | WebContainer golden-path tests | None | **Missing** (`WC-01`, `REL-11`) |

@@ -359,7 +359,6 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
 - `REL-G003` **Resolved (2026-11-25): VS Code release job goes green without publishing.** The Open VSX step now fails on a missing `OVSX_PAT` and on any publish error; only a version Open VSX already lists is a no-op. The Marketplace publish uses OIDC and needs no `VSCE_PAT`.
 - `REL-G004` **`replicaPump.delta.test.ts` times out under machine load.** `packages/agent-tools/src/knowledge/replicaPump.delta.test.ts` exceeds its timeout on a busy machine. Fix: shrink its fixture or raise the per-test timeout to fit its work. Fixing it removes a flaky red from the agent-tools suite.
 
-- `REL-G006` **Frontend Vitest needs a green release run.** Four required unit shards are wired in the release workflow. Use the REL-02 acceptance and run link to verify all shards pass before closing.
 - `REL-G007` **Verify never bundles the Worker.** Add `wrangler deploy --dry-run`; make `deploy-frontend` and VS Code wait for `deploy-api`.
 - `REL-G008` **A red commit still publishes to the CDN.** *Blocker: operator decision; release order is deliberate.*
 - `REL-G009` **Flaky or heap-bound tests:** `CreationCanvas.test.tsx`, `agents/sandbox/registry.test.ts:207`, `useBrainConversation.test.tsx`, `harness/scenarios.test.ts`.

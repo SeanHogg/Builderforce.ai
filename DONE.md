@@ -1,3 +1,7 @@
+## 2026-11-30 — Frontend unit verification
+
+- `REL-02` and `REL-G006` passed their frontend gates. Local verification passed 854 files. Hosted CI passed 30 guards and all four unit shards across 854 files, with 7,550 tests passed and 2 skipped. [release run 46569867671](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46569867671)
+
 ## 2026-11-30 — WebContainer baseline and context compression
 
 - `WC-01` records the REL-01 regression inventory and a median relay attachment time of 1,514.9 ms across seven fresh browser contexts. Every sample loaded the fixture.
