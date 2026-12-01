@@ -11,7 +11,7 @@
  *   0. the required reviewer verdict (sign-off);
  *   1. the completeness self-review (no code deliverable — once);
  *   2. the changed-file source/config policy (`verifyWrittenFiles`, in `policy/guards`);
- *   3. branch CI (red and pending block up to a cap);
+ *   3. branch CI (red and pending block up to a cap; a pass for a prior revision is stale and blocks);
  *   4. honesty (a claimed check that could not have run — once);
  *   5. anti-stub (placeholder code, up to a cap).
  *
@@ -96,7 +96,7 @@ export function finishGateSnapshot(g: FinishGateState): FinishGateSnapshot {
 
 export type FinishBlockReason =
   | "children_running" | "review_verdict_missing" | "no_deliverable" | "source_quality"
-  | "branch_ci" | "branch_ci_pending" | "honesty" | "placeholders" | "claim_evidence";
+  | "branch_ci" | "branch_ci_pending" | "branch_ci_stale" | "honesty" | "placeholders" | "claim_evidence";
 
 export interface FinishGateVerdict {
   block: string | null;
@@ -118,6 +118,8 @@ export interface CiFinishDecision {
   ciVerified: boolean;
   pendingBlocks: number;
   failureBlocks: number;
+  /** The commit the CI verdict was computed for. Null/absent ⇒ unknown, never treated as stale. */
+  revision?: string | null;
 }
 
 /** A placeholder scan result, as `scanForPlaceholders` produces it. */
@@ -134,6 +136,8 @@ export interface FinishGatePorts {
   verify?: (paths: readonly string[]) => Promise<VerifyResult>;
   /** Poll the branch's CI and decide whether it blocks finish. The run's counters tell the decision how many pending / failed blocks it has already spent. */
   pollBranchCi?: (counters: { pendingBlocks: number; failureBlocks: number }) => Promise<CiFinishDecision>;
+  /** The revision (commit SHA) of the run's current diff. With `CiFinishDecision.revision` it binds the CI evidence to the exact diff: a mismatch holds the finish. Null/absent ⇒ unknown, never blocks. */
+  currentRevision?: () => Promise<string | null>;
   /** Scan the written files for placeholder/stub code. */
   scanPlaceholders?: (paths: readonly string[]) => Promise<PlaceholderScan>;
   /** The sub-agents the run started that are still working → the block text; null when none is live. */
@@ -213,6 +217,16 @@ export async function evaluateFinishGates(a: FinishGateArgs): Promise<FinishGate
     gates.ciFailureBlocks = ci.failureBlocks;
     gates.ciVerified = ci.ciVerified;
   }
+  // Completion evidence is bound to the exact diff: a passing CI decision computed for an
+  // earlier revision is not evidence for this one. Unknown on either side ⇒ no opinion.
+  let ciStale: { evidence: string; current: string } | null = null;
+  if (ci && !ci.block && ci.revision && a.ports?.currentRevision) {
+    const current = await a.ports.currentRevision();
+    if (current && current !== ci.revision) {
+      ciStale = { evidence: ci.revision, current };
+      gates.ciVerified = false;
+    }
+  }
   // The run has just PERFORMED its verification action, so every turn a block below
   // forces is asked as `verify`. Idempotent, so a second blocked finish is a no-op.
   if (wrote) a.enterVerify();
@@ -245,6 +259,12 @@ export async function evaluateFinishGates(a: FinishGateArgs): Promise<FinishGate
     // waiting on CI is nobody's failure and the cascade must not punish it.
     const recorded = await blocked("branch_ci", ci.block, { pendingBlocks: gates.ciPendingBlocks, failureBlocks: gates.ciFailureBlocks }, ci.block.slice(0, 300));
     return ciPending ? { ...recorded, reason: "branch_ci_pending" } : recorded;
+  }
+  if (ciStale) {
+    const block =
+      `Cannot finish — the green CI result belongs to a prior revision (${ciStale.evidence.slice(0, 7)}), not the current diff (${ciStale.current.slice(0, 7)}). ` +
+      "Push your latest changes, then call run_checks to re-verify CI against the current diff, and finish again.";
+    return blocked("branch_ci_stale", block, { evidenceRevision: ciStale.evidence, currentRevision: ciStale.current }, block.slice(0, 300));
   }
   if (summary && !gates.finishBlockedOnce && !gates.ciVerified && assertsUnrunVerification(summary)) {
     // The summary claims a check passed, but nothing was (or could be) run. Block once.
