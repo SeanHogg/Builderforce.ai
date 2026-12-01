@@ -131,7 +131,7 @@ export function bootSharedPreviewRuntime(claimant: PreviewRuntimeOwner = WORKSPA
     owner = claimant;
     return runtime;
   });
-  claims = claim.catch(recordedFailure('Acquiring the shared preview runtime', undefined));
+  claims = claim.catch(recordedFailure('Claiming the preview runtime', undefined));
   return claim;
 }
 

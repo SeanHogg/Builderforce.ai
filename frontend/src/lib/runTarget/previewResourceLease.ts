@@ -101,7 +101,7 @@ export async function reservePreviewBudget(projectId: string, budget: ResourceBu
     }, 30_000);
   }
   try {
-    if (!writeSession(storageKey, receipt)) throw new Error('resourceBudget.receiptUnavailable');
+    if (!writeSession(storageKey, receipt)) throw new Error('resourceBudget.receiptUnstorable');
     removeSession(pendingKey);
     schedule(grant.validUntil);
   } catch (error) {
