@@ -83,6 +83,20 @@ beforeEach(() => {
   onCanvasWrite.mockClear();
 });
 
+it('preserves uploaded WASM bytes for Run and varies both representations by Accept', async () => {
+  const bytes = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0, 255);
+  const bucket = { get: async () => ({ size: bytes.length, body: new Response(bytes).body, text: async () => 'editor view' }) };
+  const app = createIdeRoutes();
+  const path = `/projects/${PROJECT}/files/api/service.wasm`;
+  const editor = await app.request(path, {}, { UPLOADS: bucket });
+  expect(await editor.text()).toBe('editor view');
+  expect(editor.headers.get('Vary')).toContain('Accept');
+  const module = await app.request(path, { headers: { accept: 'application/wasm' } }, { UPLOADS: bucket });
+  expect(module.headers.get('content-type')).toBe('application/wasm');
+  expect(module.headers.get('Vary')).toContain('Accept');
+  expect(new Uint8Array(await module.arrayBuffer())).toEqual(bytes);
+});
+
 describe('PUT /projects/:id/files/* — content contract', () => {
   it('refuses HTML written into package.json, stores nothing, and says why', async () => {
     const { status, body } = await put('package.json', '<!doctype html><html><body>oops</body></html>');

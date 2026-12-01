@@ -480,10 +480,12 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const bucket = r2(c);
     if (!bucket) return c.json({ error: 'Storage not configured' }, 503);
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
-    if (path.endsWith('.wasm') && c.req.header('accept') === 'application/wasm') {
+    const wasm = path.endsWith('.wasm');
+    if (wasm) c.header('Vary', 'Accept', { append: true });
+    if (wasm && c.req.header('accept') === 'application/wasm') {
       const object = await readWorkspaceObject(bucket, projectId, path);
       if (!object) return c.json({ error: 'File not found' }, 404);
-      return new Response(object.body, { headers: { 'Content-Type': 'application/wasm', Vary: 'Accept' } });
+      return c.body(object.body, 200, { 'Content-Type': 'application/wasm' });
     }
     const content = await readWorkspaceFile(bucket, projectId, path);
     // Missing is 404, NOT an empty 200 — a blank body for a file that was never
