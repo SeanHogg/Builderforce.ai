@@ -1,5 +1,4 @@
-import { bytesToHex } from '@noble/hashes/utils';
-import { sha256 } from '@noble/hashes/sha256';
+import { Sha256 } from '@seanhogg/builderforce-memory/retrieval';
 
 const ADDRESS = 'x-builderforce-model-content';
 const PREFIX = 'https://weights.builderforce.invalid/';
@@ -60,13 +59,13 @@ export function contentAddressedCache(storage: () => CacheStorage, bucket: strin
         // An interrupted renderer can leave an unpublished stage or blob.
         await collect(aliases, blobs);
         const stage = PREFIX + 'stage/' + crypto.randomUUID();
-        const hash = sha256.create();
+        const hash = new Sha256();
         try {
           const hashed = body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
             transform(chunk, controller) { hash.update(chunk); controller.enqueue(chunk); },
           }));
           await blobs.put(stage, new Response(hashed));
-          const digest = bytesToHex(hash.digest());
+          const digest = hash.hex();
           const address = PREFIX + 'sha256/' + digest;
           if (!await blobs.match(address)) {
             const staged = await blobs.match(stage);
@@ -76,7 +75,6 @@ export function contentAddressedCache(storage: () => CacheStorage, bucket: strin
           // Publish only once the complete, immutable blob is durable.
           await aliases.put(key, new Response(null, { headers: { ...headers, [ADDRESS]: address } }));
         } finally {
-          hash.destroy();
           await collect(aliases, blobs);
         }
       });
