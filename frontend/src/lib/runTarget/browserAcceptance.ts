@@ -58,7 +58,7 @@ export const BROWSER_RUNTIMES: Readonly<Record<string, BrowserAccepts>> = {
 const RUNTIME_DECLINED_AS: Readonly<Record<string, string>> = { workerd: 'wrangler', docker: 'docker' };
 
 export type BrowserAcceptance =
-  | { ok: true; spec: ApplicationSpec }
+  | { ok: true; spec: ApplicationSpec; previewServices?: ReadonlySet<string> }
   | Exclude<Acceptance, { ok: true }>;
 
 function noProvider(service: ServiceSpec): string {

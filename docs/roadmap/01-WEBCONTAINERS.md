@@ -53,6 +53,10 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 - Every runtime exposes resource usage and security events.
 - Unsupported runtime capabilities fail explicitly rather than silently.
 
+## Completion status
+
+Four of the twenty entries meet their acceptance criteria: WC-01, WC-03, WC-04 and WC-07. Sixteen entries remain open. The six local Chromium cases cover browser and IDE launcher paths for Node, Python and PHP, including a Postgres recovery check. Deployed enforcement, additional runtime providers, scheduling, isolation and training recovery have separate acceptance criteria below.
+
 ## Local acceptance tests
 
 From `qa-e2e`, run `pnpm exec playwright test -c playwright.offline.config.ts tests/webcontainer-manifest.spec.ts` with Chromium installed. The suite composes starter kits from the registry and launches them on loopback HTTPS. Project Run tests use the frontend run-target registry with the launcher's local origin template and host worker URL. Launcher tests use the runtime package installed by the VS Code extension. The crash test waits for an HTTP 201 acknowledgement before terminating the renderer and reads the item back in a replacement page.
@@ -102,7 +106,8 @@ evidence:
   - 2026-11-30 VS Code manifest schema, contract, initialization and gate suites passed 65 tests in 4 files.
   - 2026-11-30 the focused frontend run-target, runtime and preview suites passed 341 tests in 33 files. The project preview uses the shared converter for manifests with declared services, and retains blueprint mapping for partial or versionless manifests. Cloud-only environments, invalid routes and unsupported resources are declined before lease replacement.
   - On 2026-12-01 the project preview selected a v1 manifest with no stored blueprint. The run-target, preview and worker policy suites passed 204 tests. Cross-project and superseded policy mints have regression coverage. Deployed network enforcement remains open under SEC-03.
-blocker: null
+  - Browser Run and the VS Code launcher admit the runtime CDN egress grant and reject an additional origin or an ungranted host proxy before service startup. The IDE pins the admitted v1 bytes. A local Chromium project Run rejected an ungranted origin and then served the authorized React/Node/Postgres project.
+blocker: SEC-03 still requires deployed host enforcement evidence.
 ```
 
 ### WC-03 — Shared application detection
@@ -171,7 +176,8 @@ evidence:
   - Frontend tests confirm the Run action passes manifest routes to the runtime and declines an invalid route without replacing the active run.
   - Nine WebContainers browser runtime tests passed, including offline routing from the frontend's relative /api path to the API backed by PGlite. Hosted browser and IDE ingress and SEC-03 enforcement still need verification.
   - 2026-12-01 local browser and IDE launcher probes reached the Node API from the rendered frontend through its relative route. A browser host missing registerIngress now declines a routed app. Verification of hosted ingress grants remains open.
-blocker: null
+  - The project Run Chromium case started a private HTTP service alongside the reference app. Neither the service list nor the session URL lookup published its URL.
+blocker: Protected ingress grants still require verification on a deployed host under SEC-03.
 ```
 
 ### WC-06 — Live application preview
@@ -192,7 +198,7 @@ acceptance:
   - Preview exposure obeys the SEC-03 security policy, and a preview the host cannot serve fails explicitly rather than showing a blank frame.
 evidence:
   - 2026-12-01 live local Chromium runs rendered starter previews using the browser Run and IDE launcher entry points. Frontend tests cover failed dependencies with no previewable service. Hosted SEC-03 enforcement remains open.
-blocker: null
+blocker: The live preview paths pass locally. Hosted preview exposure still depends on SEC-03.
 ```
 
 ### WC-07 — Python and PHP runtime completion
@@ -231,7 +237,7 @@ acceptance:
   - A host that cannot run .NET or Rust reports the capability as unsupported and fails explicitly rather than silently.
 evidence:
   - 2026-12-01 the .NET launcher probe did not reach a live API. A second probe supplied the local WASM bundle and reported DLL fetch failures.
-blocker: null
+blocker: The local .NET launcher failed to fetch runtime DLLs. Successful manifest runs for .NET and Rust on the supported hosts are still required.
 ```
 
 ### WC-09 — Database and storage providers
@@ -270,7 +276,7 @@ acceptance:
   - Queued messages survive a forced-termination recovery test (durable message storage), and an unsupported provider fails explicitly.
 evidence:
   - CI acceptance results
-blocker: null
+blocker: The pinned WebContainers Core resource registry declines browser Redis and queue resources. Provider integration and durable recovery are outstanding.
 ```
 
 ### WC-11 — Scheduled jobs and background workers
@@ -289,7 +295,7 @@ acceptance:
   - Meets the program definition of done in this file.
 evidence:
   - The browser declines a declared job with the runtime capability registry's reason before replacing the active session. The published browser runtime still lacks a scheduler.
-blocker: null
+blocker: The pinned WebContainers Core job capability registry has no browser scheduler. The current browser run target declines a declared job.
 ```
 
 ### WC-12 — Environment lifecycle management

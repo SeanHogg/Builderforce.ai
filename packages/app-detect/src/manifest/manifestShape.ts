@@ -149,3 +149,5 @@ export interface EmittedManifest {
   ingress?: { routes: EmittedIngressRoute[] };
   environments: Record<string, EmittedEnvironment>;
 }
+
+export { previewNetworkIssue } from './previewNetwork';

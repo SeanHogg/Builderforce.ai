@@ -32,6 +32,20 @@ describe('browser session', () => {
     expect(toRunService(snapshot({ id: 'db-migrate' })).previewable).toBe(false);
   });
 
+  it('keeps a private HTTP service in lifecycle diagnostics without publishing its URL', () => {
+    const app = {
+      listServices: () => ['web', 'private'].map(id => snapshot({ id, port: 3000, url: 'https://preview/' + id })),
+      getUrl: (id: string) => 'https://preview/' + id,
+      onStateChange: () => () => undefined,
+      onError: () => () => undefined,
+    } as unknown as ApplicationRuntime;
+    const { session } = browserRunSession(app, undefined, new Set(['web']));
+    expect(session.services()[0]).toMatchObject({ id: 'web', previewable: true, url: 'https://preview/web' });
+    expect(session.services()[1]).toEqual({ id: 'private', label: 'private', state: 'live', previewable: false });
+    expect(session.url('private')).toBeUndefined();
+    expect(session.url('web')).toBe('https://preview/web');
+  });
+
   it('drives the application runtime: restart one service, dispose on stop, logs as lines', async () => {
     const entries = new ReadableStream({
       start(controller) {

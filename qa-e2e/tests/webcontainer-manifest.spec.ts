@@ -10,7 +10,7 @@ declare global {
     runManifestKit(files: Record<string, string>): Promise<void>;
     manifestRunSession: {
       services(): Array<{ id: string; state: string; url?: string; error?: string }>;
-      url(id: string): string;
+      url(id: string): string | undefined;
     };
   }
 }
@@ -35,11 +35,14 @@ test.describe.configure({ timeout: 240_000 });
 async function launchKit(directory: string, kitName: string, extras: string[]) {
   const kitModule = join(directory, 'kits.mjs');
   await build({
-    entryPoints: [join(root, 'packages/ide-templates/src/kits/index.ts')],
+    stdin: { resolveDir: root, contents: `
+      export { composeKit } from './packages/ide-templates/src/kits/index.ts';
+      export { admitLaunchManifest } from './clients/vscode/src/composerCommands/admitLaunchManifest.ts';
+    ` },
     tsconfig: join(root, 'frontend/tsconfig.json'), outfile: kitModule,
     bundle: true, platform: 'node', format: 'esm',
   });
-  const { composeKit } = await import(pathToFileURL(kitModule).href);
+  const { composeKit, admitLaunchManifest } = await import(pathToFileURL(kitModule).href);
   const kit = composeKit(kitName, extras);
   expect(kit.issues).toEqual([]);
   const projectDir = join(directory, 'project');
@@ -50,7 +53,7 @@ async function launchKit(directory: string, kitName: string, extras: string[]) {
   }
 
   const { createLocalLauncher } = await import(launcherModule);
-  const launcher = await createLocalLauncher({ projectDir, tls: { storeDir: join(directory, 'ca') } });
+  const launcher = await createLocalLauncher({ ...await admitLaunchManifest({ projectDir }), tls: { storeDir: join(directory, 'ca') } });
   return { launcher, files: kit.files as Record<string, string> };
 }
 
@@ -153,6 +156,16 @@ for (const [kit, language, extras] of [
       // Drop the launch token so this page hosts only the project Run under test.
       await page.goto(address.origin);
       await page.evaluate(app.outputFiles[0]!.text);
+      if (kit === 'react-node') {
+        const path = '.builderforce/builderforce.json';
+        const manifest = JSON.parse(files[path]!);
+        await expect(page.evaluate(files => window.runManifestKit(files), {
+          ...files, [path]: JSON.stringify({ ...manifest, egress: ['https://ungranted.example'] }),
+        })).rejects.toThrow('egress.0');
+        manifest.services.internal = { runtime: 'node', command: 'node internal.js', port: 4317 };
+        files[path] = JSON.stringify(manifest);
+        files['internal.js'] = "require('node:http').createServer((req,res)=>res.end('internal')).listen(4317)";
+      }
       await page.evaluate(files => window.runManifestKit(files), files);
       await page.waitForFunction(() => {
         const web = window.manifestRunSession.services().find((service: { id: string }) => service.id === 'web');
@@ -162,9 +175,14 @@ for (const [kit, language, extras] of [
       await page.evaluate(() => {
         const frame = document.createElement('iframe');
         frame.id = 'project-preview';
-        frame.src = window.manifestRunSession.url('web');
+        frame.src = window.manifestRunSession.url('web')!;
         document.body.append(frame);
       });
+      if (kit === 'react-node') {
+        await page.waitForFunction(() => window.manifestRunSession.services().some(s => s.id === 'internal' && s.state === 'live'));
+        expect(await page.evaluate(() => window.manifestRunSession.url('internal'))).toBeUndefined();
+        expect(await page.evaluate(() => window.manifestRunSession.services().find(s => s.id === 'internal')?.url)).toBeUndefined();
+      }
       const body = page.frameLocator('#project-preview').locator('body');
       await expect.poll(() => body.evaluate(async () => await (await fetch('/api/health')).json(),
         undefined, { timeout: 5000 }).catch(() => null), { timeout: 60_000 }).toMatchObject({ runtime: language, ...(extras.length ? { storage: 'postgres' } : {}) });

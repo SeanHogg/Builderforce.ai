@@ -22,15 +22,16 @@ export const SERVICE_STATE: Readonly<Record<ServiceState, RunServiceState>> = {
   failed: 'failed',
 };
 
-export function toRunService(snapshot: ServiceSnapshot): RunService {
+export function toRunService(snapshot: ServiceSnapshot, exposed = true): RunService {
+  const previewable = exposed && snapshot.type === 'application' && snapshot.port !== undefined;
   return {
     id: snapshot.id,
     label: snapshot.id,
     state: SERVICE_STATE[snapshot.state],
     // A page a browser can show: an application listening on a port, never the
     // database (its port speaks Postgres) or a one-off step.
-    previewable: snapshot.type === 'application' && snapshot.port !== undefined,
-    ...(snapshot.url ? { url: snapshot.url } : {}),
+    previewable,
+    ...(previewable && snapshot.url ? { url: snapshot.url } : {}),
     ...(snapshot.error ? { error: snapshot.error.message } : {}),
   };
 }
@@ -41,7 +42,8 @@ export interface BrowserRunHandle {
   revoke(): Promise<void>;
 }
 
-export function browserRunSession(app: ApplicationRuntime, onStop: () => void = () => undefined): BrowserRunHandle {
+export function browserRunSession(app: ApplicationRuntime, onStop: () => void = () => undefined, previewServices?: ReadonlySet<string>): BrowserRunHandle {
+  const exposed = (id: string) => previewServices === undefined || previewServices.has(id);
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
   let disposal: Promise<void> | undefined;
@@ -62,10 +64,10 @@ export function browserRunSession(app: ApplicationRuntime, onStop: () => void = 
   const session: RunSession = {
     targetId: 'browser',
     services: () => app.listServices().map((snapshot) => {
-      const service = toRunService(snapshot);
+      const service = toRunService(snapshot, exposed(snapshot.id));
       return disposal ? { id: service.id, label: service.label, previewable: service.previewable, state: 'stopped' } : service;
     }),
-    url: (serviceId) => (disposal ? undefined : app.getUrl(serviceId)),
+    url: (serviceId) => (disposal || !exposed(serviceId) ? undefined : app.getUrl(serviceId)),
     logs: (serviceId) => app.logs(serviceId).pipeThrough(new TransformStream({
       transform(entry, controller) {
         controller.enqueue({ serviceId: entry.serviceId, text: entry.text, at: entry.at } satisfies RunLogLine);

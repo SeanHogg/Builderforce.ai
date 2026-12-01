@@ -19,7 +19,8 @@
  * The application runtime itself is loaded on Run, so bundles pay nothing until then.
  */
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
-import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
+import { PREVIEW_DEFAULT_EGRESS } from '@seanhogg/builderforce-webcontainers/preview-headers';
+import { MANIFEST_READ_PATHS, previewNetworkIssue } from '@builderforce/app-detect/manifest';
 import type { VirtualFileSystem } from '@seanhogg/builderforce-webcontainers';
 import {
   bootSharedPreviewRuntime, releaseSharedPreviewRuntime, replaceProjectFiles, sharedPreviewRuntimeId,
@@ -83,6 +84,8 @@ async function acceptWorkspace(
       detail: describeManifestIssue({ code: 'invalid-value', path: 'environments', severity: 'error', detail: 'No browser environment is declared.' }),
     };
   }
+  const denied = previewNetworkIssue(manifest, browser[0], PREVIEW_DEFAULT_EGRESS);
+  if (denied) return { ok: false, code: 'invalidSpec', detail: describeManifestIssue(denied) };
   if (manifest.services !== undefined) {
     const result = toApplicationSpec(manifest, browser[0], { projectId });
     const error = result.issues.find((issue) => issue.severity === 'error');
@@ -91,7 +94,10 @@ async function acceptWorkspace(
     if (unsupportedJob) return { ok: false, code: 'serviceDeclined', detail: describeManifestIssue(unsupportedJob) };
     const declined = result.declined[0];
     if (declined) return { ok: false, code: 'serviceDeclined', detail: `${declined.id}: ${declined.reason}` };
-    return acceptSpecInBrowser(result.spec, projectFiles);
+    const accepted = acceptSpecInBrowser(result.spec, projectFiles);
+    if (!accepted.ok) return accepted;
+    const previewServices = new Set(result.spec.ingress?.routes.map((route) => route.serviceId));
+    return { ...accepted, previewServices };
   }
 
   // Partial v1 manifests still augment detected or stored services.
@@ -178,7 +184,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     current = null;
     runtime.setPreviewScripts([]);
     releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
-  });
+  }, judged.previewServices);
   current = handle;
   // The application's signed egress policy, before its first process asks for it (W10 control 6).
   try {
