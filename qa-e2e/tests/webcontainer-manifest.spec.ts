@@ -1,16 +1,20 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 declare global {
   interface Window {
+    referenceTrainingFiles(script: string, onSave: string): Record<string, string>;
+    trainingFiles(): Promise<string[]>;
+    trainedToken(): Promise<number | null>;
     runManifestKit(files: Record<string, string>): Promise<void>;
     manifestRunSession: {
       services(): Array<{ id: string; state: string; url?: string; error?: string }>;
       url(id: string): string | undefined;
+      stop(): Promise<void>;
     };
   }
 }
@@ -121,58 +125,71 @@ test('react-node recovers an acknowledged Postgres write after renderer terminat
   }
 });
 
+async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?: number) {
+  const address = new URL(launcherUrl);
+  const token = new URLSearchParams(address.hash.slice(1)).get('token')!;
+  const response = await page.request.get(new URL('/__bf/launch.json', address).href, {
+    headers: { 'x-bfwc-launch-token': token },
+  });
+  expect(response.ok()).toBeTruthy();
+  const local = await response.json();
+
+  // Run the product entry on the local HTTPS host. Bind the three deployment-specific
+  // endpoints (origins, host Worker and telemetry) to the launcher's own settings.
+  const worker = await build({
+    absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'esm',
+    entryPoints: ['frontend/src/lib/browserRuntime/codeScan.worker.ts'],
+  });
+  await page.context().route(address.origin + '/codeScan.worker.ts', route => route.fulfill({
+    contentType: 'application/javascript', body: worker.outputFiles[0]!.text,
+  }));
+  const extension = await build({
+    absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'esm',
+    entryPoints: ['frontend/src/lib/training/torchPythonExtension.ts'],
+  });
+  await page.context().route('**/__bfwc/torch-extension.js', route => route.fulfill({
+    contentType: 'application/javascript', body: extension.outputFiles[0]!.text,
+  }));
+  const app = await build({
+    absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'iife',
+    stdin: { resolveDir: root, contents: `
+      import { startRun, RUN_TARGETS } from './frontend/src/lib/runTarget/runTargetRegistry';
+      window.runManifestKit = async files => {
+        const result = await startRun(null, { projectId: '42', loadFiles: async () => ({ files, unreadable: [] }) },
+          { targets: [RUN_TARGETS.browser], requested: true });
+        if (!result.ok) throw Error(JSON.stringify(result.declined));
+        window.manifestRunSession = result.session;
+      };
+    ` },
+    define: { 'import.meta.url': JSON.stringify(address.origin + '/run.js'), 'process.env.NEXT_RUNTIME': '""', 'process.env.NODE_ENV': '"production"',
+      'process.env.NEXT_PUBLIC_PREVIEW_RELAY_URL': JSON.stringify(local.relayUrl), 'process.env': '{}' },
+    plugins: [{ name: 'launcher-runtime-options', setup(builder) {
+      builder.onLoad({ filter: /[\\/]webcontainersPackage\.ts$/ }, () => ({
+        resolveDir: join(root, 'frontend'), contents: `
+          import * as wc from '@seanhogg/builderforce-webcontainers';
+          export const loadWebcontainersCheck = () => import('@seanhogg/builderforce-webcontainers/check');
+          export const loadWebcontainers = async () => ({ ...wc, startPreviewRuntime: options => wc.startPreviewRuntime({
+            ...options, cspReportUrl: undefined, previewOrigin: wc.previewOriginTemplate(${JSON.stringify(local.previewOriginTemplate)}),
+            ...(${JSON.stringify(local.dotnet?.bundleUrl ? { dotnet: { bundleUrl: local.dotnet.bundleUrl } } : {})}),
+            python: { ...options.python, training: { ...options.python.training, maxFiles: ${JSON.stringify(trainingMaxFiles)} } },
+            node: { workerUrl: ${JSON.stringify(local.hostWorkerUrl)} },
+          }) });
+        `,
+      }));
+    } }],
+  });
+  // Drop the launch token so this page hosts only the project Run under test.
+  await page.goto(address.origin);
+  await page.evaluate(app.outputFiles[0]!.text);
+}
+
 for (const [kit, language, extras] of [
   ['react-node', 'node', ['postgres']], ['react-fastapi', 'python', []], ['react-laravel', 'php', []],
 ] as const) {
   test(`project Run serves ${kit} without a stored blueprint`, async ({ page, directory }) => {
     const { launcher, files } = await launchKit(directory, kit, [...extras]);
     try {
-      const address = new URL(launcher.url);
-      const token = new URLSearchParams(address.hash.slice(1)).get('token')!;
-      const response = await page.request.get(new URL('/__bf/launch.json', address).href, {
-        headers: { 'x-bfwc-launch-token': token },
-      });
-      expect(response.ok()).toBeTruthy();
-      const local = await response.json();
-
-      // Run the product entry on the local HTTPS host. Bind the three deployment-specific
-      // endpoints (origins, host Worker and telemetry) to the launcher's own settings.
-      const worker = await build({
-        absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'esm',
-        entryPoints: ['frontend/src/lib/browserRuntime/codeScan.worker.ts'],
-      });
-      await page.context().route(address.origin + '/codeScan.worker.ts', route => route.fulfill({
-        contentType: 'application/javascript', body: worker.outputFiles[0]!.text,
-      }));
-      const app = await build({
-        absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'iife',
-        stdin: { resolveDir: root, contents: `
-          import { startRun, RUN_TARGETS } from './frontend/src/lib/runTarget/runTargetRegistry';
-          window.runManifestKit = async files => {
-            const result = await startRun(null, { projectId: '42', loadFiles: async () => ({ files, unreadable: [] }) },
-              { targets: [RUN_TARGETS.browser], requested: true });
-            if (!result.ok) throw Error(JSON.stringify(result.declined));
-            window.manifestRunSession = result.session;
-          };
-        ` },
-        define: { 'import.meta.url': JSON.stringify(address.origin + '/run.js'), 'process.env.NEXT_RUNTIME': '""', 'process.env.NODE_ENV': '"production"',
-          'process.env.NEXT_PUBLIC_PREVIEW_RELAY_URL': JSON.stringify(local.relayUrl), 'process.env': '{}' },
-        plugins: [{ name: 'launcher-runtime-options', setup(builder) {
-          builder.onLoad({ filter: /[\\/]webcontainersPackage\.ts$/ }, () => ({
-            resolveDir: join(root, 'frontend'), contents: `
-              import * as wc from '@seanhogg/builderforce-webcontainers';
-              export const loadWebcontainersCheck = () => import('@seanhogg/builderforce-webcontainers/check');
-              export const loadWebcontainers = async () => ({ ...wc, startPreviewRuntime: options => wc.startPreviewRuntime({
-                ...options, cspReportUrl: undefined, previewOrigin: wc.previewOriginTemplate(${JSON.stringify(local.previewOriginTemplate)}),
-                node: { workerUrl: ${JSON.stringify(local.hostWorkerUrl)} },
-              }) });
-            `,
-          }));
-        } }],
-      });
-      // Drop the launch token so this page hosts only the project Run under test.
-      await page.goto(address.origin);
-      await page.evaluate(app.outputFiles[0]!.text);
+      await bootProjectRun(page, launcher.url);
       if (kit === 'react-node') {
         const path = '.builderforce/builderforce.json';
         const manifest = JSON.parse(files[path]!);
@@ -251,5 +268,38 @@ test('two co-located project runtimes isolate database writes when one renderer 
     }
   } finally {
     await first.launcher.close();
+  }
+});
+
+test('project Run trains a Python adapter and reloads its persisted checkpoint for local inference', async ({ page, directory }) => {
+  const { launcher } = await launchKit(directory, 'react-node', []);
+  try {
+    await bootProjectRun(page, launcher.url, 2);
+    const reference = await build({
+      absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'iife',
+      nodePaths: [join(root, 'frontend/node_modules')], entryPoints: ['qa-e2e/fixtures/webcontainer-training.ts'],
+    });
+    await page.evaluate(reference.outputFiles[0]!.text);
+    const script = await readFile(join(root, 'qa-e2e/fixtures/webcontainer-training.py'), 'utf8');
+    await page.evaluate(source => window.runManifestKit(window.referenceTrainingFiles(source,
+      'while not bfwc.training.checkpoint_requested(): pass')), script);
+    await expect.poll(() => page.evaluate(async () => {
+      const service = window.manifestRunSession.services().find(s => s.id === 'train');
+      if (service?.state === 'failed') throw Error(service.error);
+      return window.trainedToken();
+    }), { timeout: 180_000 }).toBeGreaterThanOrEqual(0);
+    const before = await page.evaluate(() => window.trainedToken());
+    await page.evaluate(() => window.manifestRunSession.stop());
+    expect(await page.evaluate(() => window.manifestRunSession.services().every(s => s.state === 'stopped'))).toBe(true);
+    expect(await page.evaluate(() => window.trainedToken())).toBe(before);
+    // Start another training process after stop. Its third file exceeds the configured two-file checkpoint budget.
+    await page.evaluate(source => window.runManifestKit(window.referenceTrainingFiles(source,
+      'with open(checkpoint_dir + "/over-budget.txt", "w") as f: f.write("overflow")\nbfwc.training.save()')), script);
+    await expect.poll(() => page.evaluate(() => window.manifestRunSession.services().find(s => s.id === 'train')?.state),
+      { timeout: 120_000 }).toMatch(/^(failed|stopped|completed)$/);
+    expect(await page.evaluate(() => window.trainingFiles())).toEqual(['adapter_config.json', 'adapter_model.safetensors']);
+    expect(await page.evaluate(() => window.trainedToken())).toBe(before);
+  } finally {
+    await launcher.close();
   }
 });

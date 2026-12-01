@@ -99,7 +99,10 @@ async function acceptWorkspace(
     if (unsupportedJob) return { ok: false, code: 'serviceDeclined', detail: describeManifestIssue(unsupportedJob) };
     const declined = result.declined[0];
     if (declined) return { ok: false, code: 'serviceDeclined', detail: `${declined.id}: ${declined.reason}` };
-    const accepted = acceptSpecInBrowser(result.spec, projectFiles);
+    const services = result.spec.services.map((service) => service.runtime === 'python-training'
+      ? { ...service, runtime: 'python', type: 'training' as const }
+      : service);
+    const accepted = acceptSpecInBrowser({ ...result.spec, services }, projectFiles);
     if (!accepted.ok) return accepted;
     const previewServices = new Set(result.spec.ingress?.routes.map((route) => route.serviceId));
     return withBudget({ ...accepted, previewServices });

@@ -53,6 +53,28 @@ const TRAINING_ONLY = blueprint({
 const context: RunContext = { projectId: '7', loadFiles: async () => ({ files: { 'train.py': 'import torch\n' }, unreadable: [] }) };
 
 describe('startInBrowser — a training service', () => {
+  it('admits a v1 training service alongside an inference service scoped to its declared model', async () => {
+    const files = {
+      'builderforce.json': JSON.stringify({
+        version: 1,
+        services: {
+          train: { runtime: 'python-training', command: 'python train.py' },
+          inference: { runtime: 'node', command: 'node inference.js', uses: ['local-model'] },
+        },
+        resources: { 'local-model': { type: 'ai', models: ['local-model'] } },
+      }),
+      'train.py': 'import torch',
+      'inference.js': '',
+    };
+    const started = await startInBrowser(null, { ...context, loadFiles: async () => ({ files, unreadable: [] }) });
+    expect(started).toMatchObject({ ok: true });
+    expect(specs.at(-1)?.services).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'train', type: 'training', runtime: 'python' }),
+      expect.objectContaining({ id: 'inference', resourceUses: [{ id: 'local-model', type: 'ai', models: ['local-model'] }] }),
+    ]));
+    if (started.ok) await started.session.stop();
+  });
+
   it('registers the python provider with the runtime’s training channel and the torch extension’s packages', async () => {
     const started = await startInBrowser(TRAINING_ONLY, context);
     expect(started.ok).toBe(true);

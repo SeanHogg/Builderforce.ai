@@ -20,6 +20,7 @@
  */
 import type { PreviewRuntime } from '@seanhogg/builderforce-webcontainers';
 import { recordedFailure } from '@/lib/reportError';
+import { previewPythonOptions } from './previewPythonOptions';
 import { PREVIEW_PHP_OPTIONS } from './previewPhpOptions';
 import { previewDotnetOptions } from './previewDotnetOptions';
 import { previewRuntimeIdOf, previewShieldOptions } from './previewRuntimeOptions';
@@ -154,6 +155,7 @@ function bootRuntime(projectId?: string): Promise<PreviewRuntime> {
       return wc.startPreviewRuntime({
         relayUrl: RELAY_URL, id, attribution: false, php: PREVIEW_PHP_OPTIONS,
         // The .NET bundle on the shared preview host (one URL for every application; the API sends it with CORS).
+        python: previewPythonOptions(RELAY_URL),
         dotnet: previewDotnetOptions(RELAY_URL),
         // Read only when per-app origins are on (a test's module mock may not provide it).
         ...previewShieldOptions(RELAY_URL, () => currentProjectId, (template) => wc.previewOriginTemplate(template)),
