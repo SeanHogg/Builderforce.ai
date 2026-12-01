@@ -1,5 +1,5 @@
 import type { ResourceBudget } from '@builderforce/app-detect/manifest';
-import { readSession, writeSession, removeSession } from '@/lib/storage';
+import { readSession, readSessionJson, writeSession, removeSession } from '@/lib/storage';
 import { apiRequest } from '@/lib/apiClient';
 import { recordedFailure } from '@/lib/reportError';
 
@@ -20,6 +20,14 @@ interface LiveGrant {
 
 const liveGrants = new Map<number, LiveGrant>();
 
+/** A stored receipt, or `null` when absent or corrupt: a bad tab-storage value must not block every Run. */
+function readReceipt<T extends Receipt>(key: string): T | null {
+  const value = readSessionJson<Partial<T>>(key);
+  return value && typeof value === 'object' && typeof value.leaseId === 'string' && typeof value.ownerId === 'string'
+    ? value as T
+    : null;
+}
+
 /** A receipt lives outside the guest VFS. A reloaded tab must fence its previous owner. */
 export async function reservePreviewBudget(projectId: string, budget: ResourceBudget): Promise<PreviewReservation> {
   const project = Number(projectId);
@@ -31,11 +39,9 @@ export async function reservePreviewBudget(projectId: string, budget: ResourceBu
     // Cancelling either holder must leave the other one accounted for.
     return live.acquire();
   }
-  const previousText = live?.active() ? null : readSession(storageKey);
-  const previous: Receipt | null = previousText ? JSON.parse(previousText) : null;
+  const previous = live?.active() ? null : readReceipt<Receipt>(storageKey);
   const pendingKey = storageKey + '.pending';
-  const pendingText = readSession(pendingKey);
-  const pending: PendingReceipt | null = pendingText ? JSON.parse(pendingText) : null;
+  const pending = readReceipt<PendingReceipt>(pendingKey);
   const budgetKey = [budget.cpuMillis, budget.memoryMiB, budget.wallSeconds, budget.storageMiB].join('/');
   const retry = pending?.budgetKey === budgetKey ? pending : null;
   const ownerId = retry?.ownerId ?? crypto.randomUUID();

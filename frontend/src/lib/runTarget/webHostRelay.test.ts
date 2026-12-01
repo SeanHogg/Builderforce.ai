@@ -45,6 +45,16 @@ describe('webHostRelay', () => {
     expect(apiRequestStream).not.toHaveBeenCalled();
   });
 
+  it('forwards a body that is not JSON to the gateway instead of failing locally', async () => {
+    apiRequestStream.mockResolvedValue(streamed('data: ok\n\n'));
+    const body = encoder.encode('not json');
+    const relay = webHostRelay({ connectionSecretsUnfilled: unfilled }, { projectId: 'p', services: [] });
+    let text = '';
+    for await (const chunk of relay.forwardAi({ ...request, body })) text += new TextDecoder().decode(chunk);
+    expect(text).toBe('data: ok\n\n');
+    expect(apiRequestStream).toHaveBeenCalledWith(CHAT_COMPLETIONS_PATH, expect.objectContaining({ body }));
+  });
+
   it('leaves the connection vault unfilled', async () => {
     await expect(webHostRelay({ connectionSecretsUnfilled: unfilled }).connectionSecrets('c')).rejects.toThrow('unfilled');
   });

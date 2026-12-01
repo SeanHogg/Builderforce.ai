@@ -124,4 +124,41 @@ describe('startRun', () => {
     expect(outcome).toMatchObject({ ok: false, awaiting: 'browser' });
     expect(outcome.planLimit).toBeInstanceOf(PlanLimitError);
   });
+
+  it('prefers the workspace verdict over the blueprint verdict and falls through on its decline', async () => {
+    const browser: RunTarget = {
+      ...fakeTarget('browser', true, async () => ({ ok: true, session: fakeSession('browser') }), 'request'),
+      acceptsWorkspace: vi.fn(async () => ({ ok: false as const, code: 'invalidSpec' as const, detail: 'egress.1' })),
+    };
+    const container = fakeTarget('container', true, async () => ({ ok: true, session: fakeSession('container') }));
+    const outcome = await startRun(CANVAS_APP, context, { targets: [browser, container] });
+    expect(outcome.ok && outcome.session.targetId).toBe('container');
+    expect(outcome.declined).toEqual([{ targetId: 'browser', code: 'invalidSpec', detail: 'egress.1' }]);
+    expect(browser.start).not.toHaveBeenCalled();
+  });
+
+  it('turns a workspace check that throws into a decline and tries the next target', async () => {
+    const browser: RunTarget = {
+      ...fakeTarget('browser', true, async () => ({ ok: true, session: fakeSession('browser') }), 'request'),
+      acceptsWorkspace: async () => { throw new Error('manifest unreadable'); },
+    };
+    const container = fakeTarget('container', true, async () => ({ ok: true, session: fakeSession('container') }));
+    const outcome = await startRun(CANVAS_APP, context, { targets: [browser, container], requested: true });
+    expect(outcome.ok && outcome.session.targetId).toBe('container');
+    expect(outcome.declined).toEqual([{ targetId: 'browser', code: 'runtimeUnavailable', detail: 'manifest unreadable' }]);
+  });
+
+  it('reads the workspace once for the acceptance check and the start', async () => {
+    const loadFiles = vi.fn(context.loadFiles);
+    const browser: RunTarget = {
+      id: 'browser',
+      startsOn: 'request',
+      accepts: () => ({ ok: true }),
+      acceptsWorkspace: async (_blueprint, ctx) => { await ctx.loadFiles(); return { ok: true }; },
+      start: async (_blueprint, ctx) => { await ctx.loadFiles(); return { ok: true, session: fakeSession('browser') }; },
+    };
+    const outcome = await startRun(CANVAS_APP, { ...context, loadFiles }, { targets: [browser], requested: true });
+    expect(outcome.ok).toBe(true);
+    expect(loadFiles).toHaveBeenCalledTimes(1);
+  });
 });

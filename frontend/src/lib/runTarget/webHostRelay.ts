@@ -15,7 +15,12 @@ export function webHostRelay(app: { connectionSecretsUnfilled: HostRelay['connec
   let localInferenceBusy = false;
   async function* forwardAi(request: AiForwardRequest): AsyncGenerator<Uint8Array> {
     let body: { model?: unknown } | null;
-    try { body = JSON.parse(new TextDecoder().decode(request.body)); } catch { body = null; }
+    try {
+      body = JSON.parse(new TextDecoder().decode(request.body));
+    } catch {
+      // error-logging: a non-JSON body names no local checkpoint; the gateway owns its validation and answers the guest.
+      body = null;
+    }
     if (typeof body?.model === 'string' && body.model.startsWith('local:training/')) {
       const serviceId = body.model.slice('local:training/'.length);
       if (!request.models?.includes(body.model) || !spec?.services.some(service => service.id === serviceId && service.type === 'training')) {

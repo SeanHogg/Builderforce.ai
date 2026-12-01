@@ -80,6 +80,18 @@ export function readLocalJson<T>(key: string): T | null {
   }
 }
 
+/** A per-tab JSON value, or `null` for absent, unparseable or unavailable. */
+export function readSessionJson<T>(key: string): T | null {
+  const raw = readSession(key);
+  if (raw == null) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    // error-logging: a corrupt per-tab value is treated as absent, the documented contract of this door.
+    return null;
+  }
+}
+
 export function writeLocalJson(key: string, value: unknown): boolean {
   return writeLocal(key, JSON.stringify(value));
 }

@@ -85,4 +85,15 @@ describe('browser preview lease lifecycle', () => {
     request.mockResolvedValueOnce({});
     await reservation.release();
   });
+
+  it('treats a corrupt stored receipt as absent instead of failing every start', async () => {
+    window.sessionStorage.setItem('builderforce.preview.resourceLease.12', '{not json');
+    window.sessionStorage.setItem('builderforce.preview.resourceLease.12.pending', '{"leaseId":5}');
+    request.mockResolvedValue(grant(90));
+    const reservation = await reservePreviewBudget('12', budget);
+    expect(typeof body(0).leaseId).toBe('string');
+    expect(body(0)).not.toHaveProperty('priorOwner');
+    expect(JSON.parse(window.sessionStorage.getItem('builderforce.preview.resourceLease.12')!)).toMatchObject({ leaseId: body(0).leaseId });
+    await reservation.release();
+  });
 });
