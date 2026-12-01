@@ -38,7 +38,7 @@ Capacity groups are the proposed 90-day allocation from the strategy, not existi
 
 Everything else is in [MAINTENANCE.md](./docs/roadmap/MAINTENANCE.md), [DEFERRED.md](./docs/roadmap/DEFERRED.md) or [RETIREMENT.md](./docs/roadmap/RETIREMENT.md). Other capabilities get no primary engineering time unless they enable execution, satisfy a contractual obligation or fix a critical security issue.
 
-**Studio local-first — about 90% complete (2026-11-30).** Implementation is in place. All 344 focused tests and the local Chromium service-worker check passed. Release acceptance remains open for the authenticated QA suite, prepared-model generation on WebGPU, and a live database outage in an isolated environment (`WC-G007`). [Studio local-first status and acceptance](./docs/specs/make.md#design--studio-local-first)
+**Studio local-first — about 90% complete (2026-12-01).** Implementation is in place. All 344 focused tests and the local Chromium service-worker check passed. Release acceptance remains open for the authenticated QA suite, prepared-model generation on WebGPU, and a live database outage in an isolated environment (`WC-G007`). [Studio local-first status and acceptance](./docs/specs/make.md#design--studio-local-first)
 
 ## Immediate execution order
 
@@ -95,7 +95,7 @@ Status 2026-12-01. Phase membership is assigned from the scope above. Each progr
 | **Overall** | 152 | 26 | 35 | 19 | 72 | 28.6% |  |
 
 - Phase 0. The November 26 release exercised all three order gates in REL-06. The November 30 Worker build passed the REL-05 size budget at 89.0%. REL-03 still needs a green post-deploy Playwright job. REL-02 passed the full local frontend suite, all four hosted unit shards and 30 frontend guards. The current versions need a fresh release run.
-- Phase 1. WC-03 passed detector, browser and IDE suites. WC-01 records the REL-01 workspace regression inventory and seven verified Chromium boots. WC-02, WC-04 and WC-05 now have browser manifest, service graph and ingress proof from frontend and offline runtime tests. The live browser and IDE reference app and SEC-03 deployed enforcement still need verification.
+- Phase 1. 17 of the 20 WC entries are done, including WC-04, whose reference app ran in the browser and IDE launcher on 2026-12-01. WC-02, WC-05 and WC-06 are blocked: their local browser and IDE checks pass, but deployed enforcement for SEC-03 (in progress) is still unverified.
 - Phase 2. AE-05, AE-07, AE-10 and AE-12 have focused evidence. AE-G004 through AE-G006 are closed. Cross-host acceptance workloads still need live verification.
 - Phases 3 through 6. Acceptance and designs are recorded in the program files. Hosted runtime and TLS evidence need provider and staging actions. COM-01 is in progress. Stripe is configured in GitHub Actions CI/CD, and a deployed test-mode upgrade is still needed. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md) and [completed gaps](./DONE.md).
 
