@@ -55,7 +55,7 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 
 ## Completion status
 
-Fourteen of the twenty entries meet their acceptance criteria. WC-02, WC-05 and WC-06 await deployed security evidence. WC-08 awaits verification of the packaged repair. Provider integration and recovery verification continue for WC-10 and WC-13.
+Fifteen of the twenty entries meet their acceptance criteria. WC-02, WC-05 and WC-06 await deployed security evidence. WC-08 awaits verification of the packaged repair. WC-13 is verifying scheduled-job recovery alongside the other state classes.
 
 ## Local acceptance tests
 
@@ -266,7 +266,7 @@ blocker: null
 id: WC-10
 program: webcontainers
 priority: P1
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies: []
@@ -275,7 +275,7 @@ acceptance:
   - Manifest-declared Redis and queue resources are provisioned by a provider and reachable through the service graph.
   - Queued messages survive a forced-termination recovery test (durable message storage), and an unsupported provider fails explicitly.
 evidence:
-  - The pinned runtime declines Redis and queue resources. Provider implementation and durable recovery tests are in progress.
+  - The pinned Valkey provider exposes authenticated Redis and Redis-backed queues through the service graph. Browser Run and IDE launcher Chromium tests waited for an acknowledged RPUSH, terminated the renderer and recovered the job with LPOP. Native queues and volatile Redis are rejected explicitly. Upstream compatibility tests exercised ioredis, redis-py and an RQ worker.
 blocker: null
 ```
 
