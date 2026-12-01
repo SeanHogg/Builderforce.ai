@@ -107,12 +107,15 @@ export async function runBrowserRuntimeTool(run: ActiveRun, tool: RuntimeToolId,
   const acting = tool === 'runtime.preview_restart' || tool === 'runtime.run_verify' || tool === 'runtime.preview_screenshot';
   if (acting && !deps.ownsRuntime()) return { ok: false, ...base, stopped: true, reason: STOPPED_REASON };
   switch (tool) {
-    case 'runtime.preview_status':
+    case 'runtime.preview_status': {
+      const diagnostics = deps.ownsRuntime() ? session.diagnostics?.() : undefined;
       return {
         ok: true, ...base, holdsRuntime: deps.ownsRuntime(),
         services: session.services().map((s) => ({ id: s.id, state: s.state, ...(s.url ? { url: s.url } : {}), ...(s.error ? { error: s.error } : {}) })),
         declined: run.declined,
+        ...(diagnostics && { diagnostics }),
       };
+    }
     case 'runtime.preview_url': {
       const serviceId = pickService(run, args);
       const url = serviceId ? session.url(serviceId) : undefined;
