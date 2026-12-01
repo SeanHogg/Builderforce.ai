@@ -1,5 +1,6 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { ResourceBudget } from '@builderforce/app-detect/manifest';
+import { previewResourceLeases } from '../database/schema/platform';
 import type { Db } from '../database/connection';
 
 export interface PreviewLeaseKey {
@@ -17,6 +18,9 @@ export async function reservePreviewResources(db: Db, key: PreviewLeaseKey, budg
 }
 
 export async function releasePreviewResources(db: Db, key: PreviewLeaseKey): Promise<void> {
-  await db.execute(sql`UPDATE preview_resource_leases SET released = true WHERE lease_id = ${key.leaseId}::uuid
-    AND tenant_id = ${key.tenantId} AND project_id = ${key.projectId} AND owner_id = ${key.ownerId}::uuid AND NOT released`);
+  await db.update(previewResourceLeases).set({ released: true }).where(and(
+    eq(previewResourceLeases.leaseId, key.leaseId), eq(previewResourceLeases.tenantId, key.tenantId),
+    eq(previewResourceLeases.projectId, key.projectId), eq(previewResourceLeases.ownerId, key.ownerId),
+    eq(previewResourceLeases.released, false),
+  ));
 }

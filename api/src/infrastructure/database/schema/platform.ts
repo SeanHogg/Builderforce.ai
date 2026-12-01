@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 /**
  * Schema — platform context.
  *
@@ -558,3 +559,27 @@ export const queueJobToResume = pgTable('queue_job_to_resume', {
   index('idx_queue_job_to_resume_wake').on(t.status, t.wakeAt),
   uniqueIndex('uq_queue_job_to_resume_awaiting').on(t.awaitingKind, t.awaitingRef),
 ]);
+
+/** Host capacity (tenant 0), default tenant quota (-1), and per-tenant overrides (1372). */
+export const previewResourceLimits = pgTable('preview_resource_limits', {
+  tenantId: bigint('tenant_id', { mode: 'number' }).primaryKey(),
+  cpuMillis: integer('cpu_millis').notNull(),
+  memoryMiB: integer('memory_mib').notNull(),
+  wallSeconds: integer('wall_seconds').notNull(),
+  storageMiB: integer('storage_mib').notNull(),
+});
+
+/** The fenced reservation. Only the admission transaction may issue or transfer ownership. */
+export const previewResourceLeases = pgTable('preview_resource_leases', {
+  leaseId: uuid('lease_id').primaryKey(),
+  tenantId: bigint('tenant_id', { mode: 'number' }).notNull(),
+  projectId: bigint('project_id', { mode: 'number' }).notNull(),
+  ownerId: uuid('owner_id').notNull(),
+  cpuMillis: integer('cpu_millis').notNull(),
+  memoryMiB: integer('memory_mib').notNull(),
+  wallSeconds: integer('wall_seconds').notNull(),
+  storageMiB: integer('storage_mib').notNull(),
+  deadline: timestamp('deadline', { withTimezone: true }).notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  released: boolean('released').default(false).notNull(),
+}, table => [index('preview_resource_live_idx').on(table.expiresAt, table.tenantId).where(sql`not ${table.released}`)]);

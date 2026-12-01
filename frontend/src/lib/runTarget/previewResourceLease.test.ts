@@ -13,11 +13,11 @@ describe('browser preview lease lifecycle', () => {
     vi.useFakeTimers();
     request.mockReset();
     const receipts = new Map<string, string>();
-    vi.stubGlobal('sessionStorage', {
+    vi.stubGlobal('window', { sessionStorage: {
       getItem: (key: string) => receipts.get(key) ?? null,
       setItem: (key: string, value: string) => receipts.set(key, value),
       removeItem: (key: string) => receipts.delete(key),
-    });
+    } });
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 

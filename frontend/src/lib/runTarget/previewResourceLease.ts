@@ -1,4 +1,5 @@
 import type { ResourceBudget } from '@builderforce/app-detect/manifest';
+import { readSession, writeSession, removeSession } from '@/lib/storage';
 import { apiRequest } from '@/lib/apiClient';
 import { recordedFailure } from '@/lib/reportError';
 
@@ -14,7 +15,7 @@ export async function reservePreviewBudget(projectId: string, budget: ResourceBu
   const project = Number(projectId);
   if (!Number.isSafeInteger(project) || project <= 0) throw new Error('resourceBudget.projectId');
   const storageKey = 'builderforce.preview.resourceLease.' + projectId;
-  const previousText = sessionStorage.getItem(storageKey);
+  const previousText = readSession(storageKey);
   const previous: Receipt | null = previousText ? JSON.parse(previousText) : null;
   const ownerId = crypto.randomUUID();
   let leaseId = previous?.leaseId ?? crypto.randomUUID();
@@ -63,7 +64,7 @@ export async function reservePreviewBudget(projectId: string, budget: ResourceBu
     }, 30_000);
   }
   try {
-    sessionStorage.setItem(storageKey, receipt);
+    if (!writeSession(storageKey, receipt)) throw new Error('resourceBudget.receiptUnavailable');
     schedule(grant.validUntil);
   } catch (error) {
     await post('release', {});
@@ -78,7 +79,7 @@ export async function reservePreviewBudget(projectId: string, budget: ResourceBu
       clearTimeout(renewal);
       clearTimeout(expiry);
       try {
-        if (sessionStorage.getItem(storageKey) === receipt) sessionStorage.removeItem(storageKey);
+        if (readSession(storageKey) === receipt) removeSession(storageKey);
       } finally {
         await post('release', {}).catch(recordedFailure('Releasing preview resources', undefined));
       }
