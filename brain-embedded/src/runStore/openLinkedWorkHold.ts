@@ -34,7 +34,7 @@ import { isWorkItemWrite } from '../workItemBookkeeping';
 import type { BrainRunContext } from './brainRunContext';
 import { latestStatus, listChatTickets, listingScopeOf, runOwnedTicketRefs, ticketMovesInRun, ticketsCreatedInRun } from './chatTickets';
 import { continuationLimits } from './deadline';
-import { budgeted } from './progressBudget';
+import { budgeted } from './changeRequest';
 import { nowIso, pushTrace, runTrace } from './runCells';
 
 /** The most times one run is held for its open tickets. */

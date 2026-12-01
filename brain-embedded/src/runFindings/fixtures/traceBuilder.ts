@@ -5,7 +5,7 @@
  *    toolCalls/argBytes/account/advertisedTools/catalogTools, plus usage/finishReason/textChars on the event;
  *  - tool steps: `runStore/callPostStep.ts` (args verbatim, result, isError, resultBytes), and the hand-off's own
  *    steps from `runStore/callPreflight.ts` (`{ …args, auto: true, reason: 'hand_off' }`);
- *  - markers: `loop.hand_off_due` (`runStore/progressBudget.ts`), `llm.role_handoff` (`runPolicyTraces.ts`),
+ *  - markers: `loop.hand_off_due` (`@builderforce/agent-run` `policy/guards/forced`), `llm.role_handoff` (`runPolicyTraces.ts`),
  *    `hand_off.mode` (`handOffParallelism.ts`), `agent.stopped` (`runStore/turnPersistence.ts`).
  * `messages()` persists every step through the shared `stepRow` (agent-loop), exactly as `persistStep` does, so a
  * test reads the run back the way the VS Code host will: `traceWithPersistedSteps(messages, [])`.

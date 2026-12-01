@@ -6033,7 +6033,7 @@
     },
     {
      "role": "user",
-     "content": "<run-state>\n## What this run has already established\nYour own record so far, kept by the runtime — not a new request. Build on it instead of re-deriving it: earlier results may have been compressed out of your context, but what you concluded from them still holds. Re-read a file only when it may have changed since (a command rewrote it) or you need a part you have not seen; re-running a search to verify an edit is fine. If you already know where the change goes, make it.\n\nRead:\n- src/f1.ts\n- src/f10.ts\n- src/f11.ts\n- src/f12.ts\n- src/f13.ts\n- src/f14.ts\n- src/f15.ts\n- src/f16.ts\n- src/f17.ts\n- src/f18.ts\n- src/f2.ts\n- src/f3.ts\n- src/f4.ts\n- src/f5.ts\n- src/f6.ts\n- src/f7.ts\n- src/f8.ts\n- src/f9.ts\n\nFiles already in your context this run — a file marked unchanged is still above you: do not read it again, act on it.\n- src/f18.ts · lines 1 · unchanged\n- src/f17.ts · lines 1 · unchanged\n- src/f16.ts · lines 1 · unchanged\n- src/f15.ts · lines 1 · unchanged\n- src/f14.ts · lines 1 · unchanged\n- src/f13.ts · lines 1 · unchanged\n- src/f12.ts · lines 1 · unchanged\n- src/f11.ts · lines 1 · unchanged\n- src/f10.ts · lines 1 · unchanged\n- src/f9.ts · lines 1 · unchanged\n- src/f8.ts · lines 1 · unchanged\n- src/f7.ts · lines 1 · unchanged\n- src/f6.ts · lines 1 · unchanged\n- src/f5.ts · lines 1 · unchanged\n- src/f4.ts · lines 1 · unchanged\n- src/f3.ts · lines 1 · unchanged\n- src/f2.ts · lines 1 · unchanged\n- src/f1.ts · lines 1 · unchanged\n\nPROGRESS CHECK 3: you have made 6 read-only calls in a row without changing anything. Everything you read is still in your context. If the task is a change, make the first concrete edit NOW with what you already have — do not read another file first. If it is analysis only, write the answer now. Make the change now with what you already know — the edit tools are the only ones offered this turn.\n</run-state>"
+     "content": "<run-state>\n## What this run has already established\nYour own record so far, kept by the runtime — not a new request. Build on it instead of re-deriving it: earlier results may have been compressed out of your context, but what you concluded from them still holds. Re-read a file only when it may have changed since (a command rewrote it) or you need a part you have not seen; re-running a search to verify an edit is fine. If you already know where the change goes, make it.\n\nRead:\n- src/f1.ts\n- src/f10.ts\n- src/f11.ts\n- src/f12.ts\n- src/f13.ts\n- src/f14.ts\n- src/f15.ts\n- src/f16.ts\n- src/f17.ts\n- src/f18.ts\n- src/f2.ts\n- src/f3.ts\n- src/f4.ts\n- src/f5.ts\n- src/f6.ts\n- src/f7.ts\n- src/f8.ts\n- src/f9.ts\n\nFiles already in your context this run — a file marked unchanged is still above you: do not read it again, act on it.\n- src/f18.ts · lines 1 · unchanged\n- src/f17.ts · lines 1 · unchanged\n- src/f16.ts · lines 1 · unchanged\n- src/f15.ts · lines 1 · unchanged\n- src/f14.ts · lines 1 · unchanged\n- src/f13.ts · lines 1 · unchanged\n- src/f12.ts · lines 1 · unchanged\n- src/f11.ts · lines 1 · unchanged\n- src/f10.ts · lines 1 · unchanged\n- src/f9.ts · lines 1 · unchanged\n- src/f8.ts · lines 1 · unchanged\n- src/f7.ts · lines 1 · unchanged\n- src/f6.ts · lines 1 · unchanged\n- src/f5.ts · lines 1 · unchanged\n- src/f4.ts · lines 1 · unchanged\n- src/f3.ts · lines 1 · unchanged\n- src/f2.ts · lines 1 · unchanged\n- src/f1.ts · lines 1 · unchanged\n\nPROGRESS CHECK 3: you have made 6 read-only calls in a row without changing anything. Everything you read is still in your context. If the task is a change, make the first concrete edit NOW with what you already have — do not read another file first. If it is analysis only, write the answer now. Make the requested change with what you already know. If a concrete obstacle prevents the requested edit, call report_blocker alone with what you observed and the action needed to continue.\n</run-state>"
     }
    ],
    "metadata": {
@@ -6053,6 +6053,40 @@
       "parameters": {
        "type": "object",
        "properties": {}
+      }
+     }
+    },
+    {
+     "type": "function",
+     "function": {
+      "name": "report_blocker",
+      "description": "End this run as incomplete when a concrete obstacle prevents the requested edit. Call this alone. Summarize the evidence without including credentials or other secrets.",
+      "parameters": {
+       "type": "object",
+       "properties": {
+        "reason": {
+         "type": "string",
+         "enum": [
+          "access_denied",
+          "missing_dependency",
+          "environment_unavailable",
+          "requirements_conflict"
+         ]
+        },
+        "evidence": {
+         "type": "string",
+         "maxLength": 240
+        },
+        "nextAction": {
+         "type": "string",
+         "maxLength": 240
+        }
+       },
+       "required": [
+        "reason",
+        "evidence",
+        "nextAction"
+       ]
       }
      }
     }
@@ -7705,7 +7739,7 @@
      "signal": "read_only_streak",
      "forced": "change"
     },
-    "result": "progress check 3 (read_only_streak) — this turn offers the change tools alone and requires a call.",
+    "result": "progress check 3 (read_only_streak) — this turn offers the change tools and a blocker report and requires a call.",
     "isError": false,
     "ts": "<iso>"
    },
@@ -7727,7 +7761,7 @@
      "role": "code",
      "toolCalls": 1,
      "argBytes": 35,
-     "advertisedTools": 1,
+     "advertisedTools": 2,
      "catalogTools": 4
     },
     "result": "1 tool call(s) · 0 chars · finish: tool_calls · prompt 10 tok",
@@ -8668,7 +8702,7 @@
      "signal": "read_only_streak",
      "forced": "change"
     },
-    "result": "progress check 3 (read_only_streak) — this turn offers the change tools alone and requires a call."
+    "result": "progress check 3 (read_only_streak) — this turn offers the change tools and a blocker report and requires a call."
    },
    {
     "ts": "<iso>",
@@ -8683,7 +8717,7 @@
      "role": "code",
      "toolCalls": 1,
      "argBytes": 35,
-     "advertisedTools": 1,
+     "advertisedTools": 2,
      "catalogTools": 4
     },
     "usage": {

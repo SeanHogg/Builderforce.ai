@@ -39,7 +39,7 @@ export function toolExposureInTrace(events: readonly BrainTraceEvent[]): ToolExp
   let min: number | null = null;
   let catalog: number | null = null;
   // The progress guard decided a FINISH (`loop.progress_forced`, `forced: 'finish'`): its final report offers nothing ON PURPOSE
-  // (`runStore/progressGuard.ts`) — not a turn starved of tools (VS Code chat #165961). That report is the finish turn itself, or,
+  // (`@builderforce/agent-run` `policy/guards/forced`) — not a turn starved of tools (VS Code chat #165961). That report is the finish turn itself, or,
   // when the finish offered ticket tools (`recordTools`), comes after at most FINISH_RECORD_TURNS record turns. Only the first
   // no-tool turn inside that window is excused; the window closes on it or when it runs out.
   let finishTurnsLeft = 0;

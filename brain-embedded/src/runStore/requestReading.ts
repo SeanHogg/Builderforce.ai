@@ -21,7 +21,7 @@ import type { RunCell } from './runCell';
 import { nowIso, pushTrace } from './runCells';
 import { lastAssistantText, latestUserText } from './convoText';
 import { chatAsksDirective, chatGoalText } from './chatAsks';
-import { isChangeRequest } from './progressBudget';
+import { isChangeRequest } from './changeRequest';
 
 export interface RequestReading {
   /**

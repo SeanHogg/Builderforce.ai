@@ -1,6 +1,6 @@
 /**
  * A FINISHING run's report is never sent back by a delivery gate (VS Code chat #128305). The finish contract is "make no more code
- * changes and run nothing … then write the final report" (`runStore/progressGuard.ts`), so the workspace stop hook or a ship /
+ * changes and run nothing … then write the final report" (`@builderforce/agent-run` `policy/guards/forced`), so the workspace stop hook or a ship /
  * review / pending / delegate / restate gate that would re-prompt the report for more work contradicts it — and on the final turn
  * the model has no tools to do that work with. The run's change stays unshipped and its report says what is left. This leaves ONE
  * trace step, the first time a gate that WOULD have applied was not asked, so triage reads why the run ended unshipped. It is

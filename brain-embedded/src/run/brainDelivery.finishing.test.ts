@@ -3,7 +3,6 @@ import { DEFAULT_SHIP_POLICY, shipPolicyOf } from '@builderforce/run-guards';
 import type { BrainRunContext } from '../runStore/brainRunContext';
 import { makeCell } from '../runStore/runCell';
 import { PendingCalls } from '../runStore/pendingCalls';
-import { RunProgressGuard } from '../runStore/progressGuard';
 import { brainDeliveryLedger } from './brainDelivery';
 import { FINISH_SKIPS_GATES_LABEL } from './finishSkipsGates';
 import type { LastTurn } from './brainTurn';
@@ -38,7 +37,6 @@ function changedRun(): BrainRunContext {
     stopHookRounds: 0,
     pending: new PendingCalls(),
     route: { input: { request: '' }, pipeline: null, start: { startPhase: 'plan' }, skipsVerify: false },
-    progress: new RunProgressGuard(true, true),
   } as unknown as BrainRunContext;
 }
 
@@ -56,13 +54,14 @@ describe('regression: chat #128305 — a finishing run is never sent back by a d
     expect(skipSteps(run)).toEqual([]);
   });
 
-  it('regression: a finishing run is asked no gate, and leaves ONE trace step naming the gates it skipped', async () => {
+  it('regression: the ledger leaves ONE trace step naming the gates a finishing run skipped, however often the agent reports it', async () => {
+    // Whether a run is FINISHING is the agent's (`PolicyContext.finishing`, packages/agent-run policy/guards/forced, covered by its finishingKernel test):
+    // it asks no rung of such a run and calls `finalAccepted`. The Brain's part is the trace step, written once.
     const run = changedRun();
-    run.progress.enterFinish();
     const last: LastTurn = { step: 21 };
     const ledger = brainDeliveryLedger(run, last);
-    expect(await ledger.rungs({ content: REPORT })).toEqual([]);
-    expect(await ledger.rungs({ content: REPORT })).toEqual([]);
+    await ledger.finalAccepted?.({ step: 21, content: REPORT });
+    await ledger.finalAccepted?.({ step: 21, content: REPORT });
     const steps = skipSteps(run);
     expect(steps).toHaveLength(1);
     expect(steps[0]!.args).toMatchObject({ step: 21, gates: ['brain.ship'], files: ['src/a.ts'] });
@@ -71,23 +70,15 @@ describe('regression: chat #128305 — a finishing run is never sent back by a d
 
   it('regression: the FINAL no-tools turn (which the ladder never judges) leaves the step through `finalAccepted`', async () => {
     const run = changedRun();
-    run.progress.enterFinish();
     const ledger = brainDeliveryLedger(run, { step: 21 });
     await ledger.finalAccepted?.({ step: 21, content: REPORT });
     expect(skipSteps(run)).toHaveLength(1);
     expect(skipSteps(run)[0]!.args).toMatchObject({ step: 21, gates: ['brain.ship'] });
   });
 
-  it('`finalAccepted` on a run that is not finishing leaves no step', async () => {
-    const run = changedRun();
-    await brainDeliveryLedger(run, { step: 21 }).finalAccepted?.({ step: 21, content: REPORT });
-    expect(skipSteps(run)).toEqual([]);
-  });
-
   it('a workspace stop hook that would have held the run is named among the skipped gates', async () => {
     const run = changedRun();
     (run.req as { onStop?: unknown }).onStop = async () => 'Update the README.';
-    run.progress.enterFinish();
     await brainDeliveryLedger(run, { step: 21 }).finalAccepted?.({ step: 21, content: REPORT });
     expect(skipSteps(run)[0]!.args).toMatchObject({ gates: ['brain.stop_hook', 'brain.ship'] });
   });
@@ -95,8 +86,7 @@ describe('regression: chat #128305 — a finishing run is never sent back by a d
   it('a finishing run whose answer no gate would hold leaves no step', async () => {
     const run = changedRun();
     run.shipPolicy = shipPolicyOf('leave_uncommitted', 'project_settings');
-    run.progress.enterFinish();
-    expect(await brainDeliveryLedger(run, { step: 3 }).rungs({ content: REPORT })).toEqual([]);
+    await brainDeliveryLedger(run, { step: 3 }).finalAccepted?.({ step: 3, content: REPORT });
     expect(skipSteps(run)).toEqual([]);
   });
 });

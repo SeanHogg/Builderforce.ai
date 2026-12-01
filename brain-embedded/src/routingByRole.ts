@@ -82,7 +82,7 @@ export function routingByRole(turns: readonly ModelTurn[], events: readonly Brai
   // left (`from`), the explicit `hand_off` names the tool it came through (`via`).
   const roleHandoffs = events.filter((e) => e.label === 'llm.role_handoff');
   const hasArg = (e: BrainTraceEvent, key: string): boolean => !!e.args && typeof e.args === 'object' && key in (e.args as Record<string, unknown>);
-  // A3's escalation forces the same single-tool hand_off turn the budget does (`progressBudget.ts` `forcedProgressTurn`).
+  // A3's escalation forces the same single-tool hand_off turn the budget does (`@builderforce/agent-run` `policy/guards/forced`).
   const progressForced = events
     .filter((e) => e.label === PROGRESS_FORCED_LABEL && !!e.args && typeof e.args === 'object')
     .map((e) => e.args as Record<string, unknown>)

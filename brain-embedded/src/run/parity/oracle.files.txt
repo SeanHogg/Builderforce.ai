@@ -43,8 +43,6 @@ brain-embedded/src/runStore/modelPreflightPlan.test.ts
 brain-embedded/src/runStore/modelSignals.test.ts
 brain-embedded/src/runStore/postEditDiagnostics.test.ts
 brain-embedded/src/runStore/postEditStructure.test.ts
-brain-embedded/src/runStore/progressGuard.advisory.test.ts
-brain-embedded/src/runStore/progressGuard.test.ts
 brain-embedded/src/runStore/serverChat.test.ts
 brain-embedded/src/runStore/startRun.lateBackstop.test.ts
 brain-embedded/src/runStore/startRun.settle.test.ts

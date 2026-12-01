@@ -10,7 +10,7 @@
  * Two rules can force that turn. A planner that only reads trips A3's `read_only_streak`
  * (`@builderforce/run-guards`, `readOnlyStreak.ts`) long before the analysis budget runs out: a
  * steer after {@link READ_ONLY_STREAK_TURNS} all-read turns, then an escalation — `hand_off`
- * alone — after as many more (`runStore/progressGuard.ts`). So the analysis-budget case runs
+ * alone — after as many more (`@builderforce/agent-run` `policy/guards/forced`). So the analysis-budget case runs
  * with lever `a3_progress_detector` off, and the escalation case runs with it on (the default);
  * the overlap correction stands down on both.
  */

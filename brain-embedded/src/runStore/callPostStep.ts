@@ -30,7 +30,7 @@ export function callPostStep(run: BrainRunContext): NonNullable<Hooks['afterDisp
     // Router answers, declined confirms and dedupe stubs carry no run of their own.
     if (!pending) return undefined;
     const { ran } = pending;
-    // The host ran this call: the run touched the world again (`cacheServedStreak.ts`).
+    // The host ran this call: the run touched the world again (`@builderforce/agent-run` `policy/tools/cacheServedStreak`).
     run.cacheStreak.ran();
     const args = call.args;
     if (ran.threw) {
