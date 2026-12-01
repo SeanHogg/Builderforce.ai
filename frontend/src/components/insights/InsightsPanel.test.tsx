@@ -149,6 +149,7 @@ describe('InsightsPanel', () => {
 
     fireEvent.click(within(panel).getByRole('tab', { name: 'insights.kinds.tabs.recordings' }));
     expect(await within(panel).findByText('insights.issues.recordingsOfIssue /pricing')).toBeInTheDocument();
+    expect(await within(panel).findByText('replay.list.empty')).toBeInTheDocument();
     // The recordings that hit THIS issue (its fingerprint), within the home's filter.
     expect(replayApi.listRecordings).toHaveBeenCalledWith('site-1', expect.objectContaining({
       filter: { all: [{ field: 'issue', op: 'eq', value: 'fp' }] },
