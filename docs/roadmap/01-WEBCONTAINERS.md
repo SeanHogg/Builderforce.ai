@@ -55,7 +55,7 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 
 ## Completion status
 
-Eleven of the twenty entries meet their acceptance criteria: WC-01, WC-03, WC-04, WC-07, WC-11, WC-14, WC-15, WC-16, WC-17, WC-18 and WC-20. Nine entries remain open. Local Chromium tests exercise both hosts, database crash recovery, project isolation and training checkpoint recovery. Deployed enforcement, additional runtime providers, scheduling, isolation and training recovery have separate acceptance criteria below.
+Twelve of the twenty entries meet their acceptance criteria: WC-01, WC-03, WC-04, WC-07, WC-11, WC-14, WC-15, WC-16, WC-17, WC-18, WC-19 and WC-20. Eight entries remain open. Local Chromium tests exercise both hosts, database crash recovery, project isolation and training checkpoint recovery. Deployed enforcement, additional runtime providers, scheduling, isolation and training recovery have separate acceptance criteria below.
 
 ## Local acceptance tests
 
@@ -438,7 +438,7 @@ blocker: null
 id: WC-19
 program: webcontainers
 priority: P1
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies: []
@@ -447,7 +447,7 @@ design: Place tenant environments behind distinct runtime identities and scoped 
 acceptance:
   - Co-locate synthetic tenants on one scheduler. Verify denied access across identities, noisy-neighbor quotas and zero lost acknowledged writes after one tenant restarts.
 evidence:
-  - 2026-12-01 switching project mounts clears installed dependencies along with source files. Shell and instant-preview tests verify same-project reuse and shell coverage verifies cross-project cleanup. Tenant-scoped database leases now fence stale owners. Changing projects disposes the browser runtime and rebinds the relay. A Chromium test ran two project runtimes in one browser context, crashed one renderer and confirmed acknowledged rows persisted while the other project kept writing. The quota and data-plane checks use separate fixtures.
+  - 2026-12-01 switching project mounts clears installed dependencies along with source files. Shell and instant-preview tests verify same-project reuse and shell coverage verifies cross-project cleanup. Tenant-scoped database leases now fence stale owners. Changing projects disposes the browser runtime and rebinds the relay. A Chromium test ran two project runtimes in one browser context, crashed one renderer and confirmed acknowledged rows persisted while the other project kept writing. A combined Chromium case admitted both synthetic tenants against the same PostgreSQL scheduler, refused an excess reservation and a cross-tenant lease transfer, then fenced the original owner when the crashed project resumed. The neighboring project acknowledged another write during recovery.
 blocker: null
 ```
 

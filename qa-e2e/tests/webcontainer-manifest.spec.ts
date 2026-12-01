@@ -1,5 +1,7 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
+import { PGlite } from '@electric-sql/pglite';
+import { randomUUID } from 'node:crypto';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -148,7 +150,7 @@ test('react-node recovers an acknowledged Postgres write after renderer terminat
   }
 });
 
-async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?: number) {
+async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?: number, projectId = '42') {
   const address = new URL(launcherUrl);
   const token = new URLSearchParams(address.hash.slice(1)).get('token')!;
   const response = await page.request.get(new URL('/__bf/launch.json', address).href, {
@@ -185,7 +187,7 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
     stdin: { resolveDir: root, contents: `
       import { startRun, RUN_TARGETS } from './frontend/src/lib/runTarget/runTargetRegistry';
       window.runManifestKit = async files => {
-        const result = await startRun(null, { projectId: '42', loadFiles: async () => ({ files, unreadable: [] }) },
+        const result = await startRun(null, { projectId: ${JSON.stringify(projectId)}, loadFiles: async () => ({ files, unreadable: [] }) },
           { targets: [RUN_TARGETS.browser], requested: true });
         if (!result.ok) throw Error(JSON.stringify(result.declined));
         window.manifestRunSession = result.session;
@@ -296,28 +298,75 @@ test('two co-located project runtimes isolate database writes when one renderer 
   const [firstDir, secondDir] = await Promise.all([
     mkdtemp(join(directory, 'tenant-a-')), mkdtemp(join(directory, 'tenant-b-')),
   ]);
+  const scheduler = new PGlite();
+  const reserve = 'SELECT outcome, valid_until FROM preview_reserve_resources($1,$2,$3,$4,$5,$6,$7,$8,$9)';
+  const budget = { cpuMillis: 1000, memoryMiB: 512, wallSeconds: 600, storageMiB: 32 };
+  const units = [budget.cpuMillis, budget.memoryMiB, budget.wallSeconds, budget.storageMiB];
+  async function startTenant(host: Page, kit: Awaited<ReturnType<typeof launchKit>>, tenant: number, receipt?: string) {
+    const project = tenant * 10;
+    // The harness supplies the signed-in tenant per host. Admission and fencing use the production SQL.
+    await host.route('**/api/runtime/resource-leases/*', async route => {
+      const request = route.request().postDataJSON();
+      if (request.projectId !== project) return route.fulfill({ status: 404, json: {} });
+      if (route.request().url().endsWith('/release')) {
+        await scheduler.query('UPDATE preview_resource_leases SET released=true WHERE tenant_id=$1 AND project_id=$2 AND lease_id=$3 AND owner_id=$4',
+          [tenant, project, request.leaseId, request.ownerId]);
+        return route.fulfill({ json: { released: true } });
+      }
+      const b = request.resourceBudget;
+      const grant = await scheduler.query<{outcome: string; valid_until: Date}>(reserve, [
+        tenant, project, request.leaseId, request.ownerId, request.priorOwner ?? null, b.cpuMillis, b.memoryMiB, b.wallSeconds, b.storageMiB,
+      ]);
+      const row = grant.rows[0]!;
+      return route.fulfill(row.outcome === 'admitted'
+        ? { json: { validUntil: row.valid_until } }
+        : { status: 409, json: { error: 'resourceBudget.' + row.outcome } });
+    });
+    await bootProjectRun(host, kit.launcher.url, undefined, String(project));
+    if (receipt) await host.evaluate(({ project, receipt }) => sessionStorage.setItem('builderforce.preview.resourceLease.' + project, receipt), { project, receipt });
+    const path = '.builderforce/builderforce.json';
+    await host.evaluate(files => window.runManifestKit(files), { ...kit.files,
+      [path]: JSON.stringify({ ...JSON.parse(kit.files[path]!), resourceBudget: budget }) });
+    await host.waitForFunction(() => Boolean(window.manifestRunSession.url('web')), undefined, { timeout: 120_000 });
+    await host.evaluate(() => {
+      const frame = document.createElement('iframe');
+      frame.id = 'tenant-preview';
+      frame.src = window.manifestRunSession.url('web')!;
+      document.body.append(frame);
+    });
+  }
+  const tenantBody = (host: Page) => host.frameLocator('#tenant-preview').locator('body');
+  await scheduler.exec(await readFile(join(root, 'api/migrations/1372_preview_resource_leases.sql'), 'utf8'));
+  await scheduler.query('UPDATE preview_resource_limits SET cpu_millis=$1,memory_mib=$2,wall_seconds=$3,storage_mib=$4 WHERE tenant_id=-1', units);
   const first = await launchKit(firstDir, 'react-node', ['postgres']);
   try {
     const second = await launchKit(secondDir, 'react-node', ['postgres']);
     try {
       const neighbor = await context.newPage();
-      await Promise.all([page.goto(first.launcher.url), neighbor.goto(second.launcher.url)]);
-      const items = (host: Page) => previewBody(host).evaluate(async () => {
+      await Promise.all([startTenant(page, first, 1), startTenant(neighbor, second, 2)]);
+      const items = (host: Page) => tenantBody(host).evaluate(async () => {
         const response = await (await fetch('/api/items')).json();
         if (response.storage !== 'postgres') throw new Error('Database is not ready');
         return response.items.map((item: { name: string }) => item.name) as string[];
       }, undefined, { timeout: 5000 }).catch(() => null);
-      const add = (host: Page, value: string) => previewBody(host).evaluate(async (_, name) => (
+      const add = (host: Page, value: string) => tenantBody(host).evaluate(async (_, name) => (
         await fetch('/api/items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })
       ).status, value);
       await Promise.all([page, neighbor].map(host => expect.poll(() => items(host), { timeout: 180_000 }).not.toBeNull()));
-      const originOf = (host: Page) => previewBody(host).evaluate(() => location.origin);
+      const originOf = (host: Page) => tenantBody(host).evaluate(() => location.origin);
       expect(await originOf(page)).not.toBe(await originOf(neighbor));
       expect(await add(page, 'alpha')).toBe(201);
       expect(await add(neighbor, 'bravo')).toBe(201);
       expect(await items(page)).not.toContain('bravo');
       expect(await items(neighbor)).not.toContain('alpha');
 
+      const row = (await scheduler.query<{lease_id: string; owner_id: string}>('SELECT lease_id,owner_id FROM preview_resource_leases WHERE tenant_id=1')).rows[0]!;
+      const attempt = async (tenant: number, lease: string, prior: string | null) =>
+        (await scheduler.query<{outcome: string}>(reserve, [tenant, tenant * 10, lease, randomUUID(), prior, ...units])).rows[0]!.outcome;
+      expect(await attempt(1, randomUUID(), null)).toBe('quota');
+      expect(await attempt(2, row.lease_id, row.owner_id)).toBe('unavailable');
+      const receipt = await page.evaluate(() => sessionStorage.getItem('builderforce.preview.resourceLease.10'));
+      expect(receipt).toBeTruthy();
       const devtools = await context.newCDPSession(page);
       const crashed = page.waitForEvent('crash');
       void devtools.send('Page.crash').catch(() => undefined);
@@ -325,15 +374,17 @@ test('two co-located project runtimes isolate database writes when one renderer 
       await page.close();
       expect(await add(neighbor, 'charlie')).toBe(201);
       const recovered = await context.newPage();
-      await recovered.goto(first.launcher.url);
+      await startTenant(recovered, first, 1, receipt!);
       await expect.poll(() => items(recovered), { timeout: 180_000 }).toContain('alpha');
       expect(await items(recovered)).not.toContain('bravo');
+      const owner = (await scheduler.query<{owner_id: string}>('SELECT owner_id FROM preview_resource_leases WHERE lease_id=$1', [row.lease_id])).rows[0];
+      expect(owner?.owner_id).not.toBe(row.owner_id);
       expect(await items(neighbor)).toEqual(expect.arrayContaining(['bravo', 'charlie']));
     } finally {
       await second.launcher.close();
     }
   } finally {
-    await first.launcher.close();
+    try { await first.launcher.close(); } finally { await scheduler.close(); }
   }
 });
 
