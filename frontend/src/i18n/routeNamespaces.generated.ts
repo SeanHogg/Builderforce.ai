@@ -90,7 +90,7 @@ const SEGMENT_NAMESPACES: Record<string, readonly string[]> = {
   "tenants": ["workspacePicker"],
   "tools": ["blog","codeAudit","guest","knowledgeGraph","marketingTrust","relatedArticles","toolReference","tools"],
   "tutorials": ["tutorials"],
-  "workflows": ["guest","nav","routeMarketing","workflowDag","workflowsContent"],
+  "work": ["localWork"],
   "workforce": ["agentCheckout","agentHostChannels","agentHostChat","agentHostNodes","agentHostPanel","agentHostSkills","agentHostTabs","agentOps","artifactReview","assigneeHovercard","attention","audit","brain","calendar","chatInput","chatMessage","chatsView","cloudAgentForm","cofounder","contributorMerge","contributors","creationCanvas","freelancer","gigs","githubActionsSurface","guest","hires","humanRequests","ide","inviteMembers","kanban","marketplace","meetings","memberProfile","mentionPersonality","messaging","milestones","modelSelect","nav","notifications","observability","personalitySummary","personalityUsage","planBadge","points","promptUseCases","psychometricEditor","qa","repoContext","routeMarketing","taskStatus","teamChat","templates","ticketDetailsPanel","timeTracking","upgradeModal","workforce","workforceAddAgent","workforcePlan","workforceRoles"],
 };
 

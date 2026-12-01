@@ -25,7 +25,7 @@ import {
   serveEngineWorker,
   servePageEngines,
   webGpuSupport
-} from "./chunk-HSCZPTNH.mjs";
+} from "./chunk-HMHH6UDI.mjs";
 import {
   PageEngineError,
   abortReason,
@@ -33,7 +33,7 @@ import {
   memoizedProbe,
   reportPageEngineDecision,
   reportPageEngineFailure
-} from "./chunk-P5XMMFIK.mjs";
+} from "./chunk-DQNLWD4K.mjs";
 
 // src/pageEngines/bfiLoader.ts
 import { probeHardwareConcurrency, withTimeout } from "@seanhogg/builderforce-memory-engine/device";

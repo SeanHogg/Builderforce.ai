@@ -7175,7 +7175,11 @@ var ProgressDetector = class {
     this.visits = new VisitTally(state.visits);
     this.failures = new FailureTally(state.failures);
     this.edits = new EditRevertTracker(state.edits);
-    this.progress = new NoProgressTracker(state.progress, ports);
+    this.work = new VerifiedWork(state.work);
+    this.progress = new NoProgressTracker(state.progress, {
+      ...ports,
+      isPlatformProgress: (tool, args) => (ports.expectsChange?.() !== true || this.workVerified) && ports.isPlatformProgress?.(tool, args) === true
+    });
     this.claims = new UnkeptClaimTracker(state.claims);
     this.readOnlyStreak = new ReadOnlyStreak(state.readOnlyStreak);
     this.trips = state.trips ?? 0;
@@ -7187,7 +7191,6 @@ var ProgressDetector = class {
     this.batching = new BatchingNudge(state.batching);
     this.reverify = new ReverifyTracker(state);
     this.turnCalls = [];
-    this.work = new VerifiedWork(state.work);
     this.suites = new SuiteRepeat(state.suites);
   }
   ports;
@@ -10159,6 +10162,27 @@ function noProgressTurn(env, step, selected, cache2) {
   return out.turn;
 }
 
+// ../packages/agent-run/src/policy/guards/forced/blocker.ts
+var REASONS = ["access_denied", "missing_dependency", "environment_unavailable", "requirements_conflict"];
+var MAX_DETAIL = 240;
+var REPORT_BLOCKER_TOOL = {
+  type: "function",
+  function: {
+    name: "report_blocker",
+    description: "End this run as incomplete when a concrete obstacle prevents the requested edit. Call this alone. Summarize the evidence without including credentials or other secrets.",
+    parameters: {
+      type: "object",
+      properties: {
+        reason: { type: "string", enum: [...REASONS] },
+        evidence: { type: "string", maxLength: MAX_DETAIL },
+        nextAction: { type: "string", maxLength: MAX_DETAIL }
+      },
+      required: ["reason", "evidence", "nextAction"]
+    }
+  }
+};
+var BLOCKER_BRIEF = "If a concrete obstacle prevents the requested edit, call report_blocker alone with what you observed and the action needed to continue.";
+
 // ../packages/agent-run/src/policy/guards/forced/ladder.ts
 var FORCED_MENU = {
   hand_off: "hand_off alone",
@@ -10260,7 +10284,12 @@ ${FINISH_RECORD_BRIEF}`);
     const out = forcedProgressTurn(env, selected, advice, { changeOnly: true, noAsk: true, endsPlanning: { step, why: DEFERRED_ENDS_PLANNING } });
     if (out) {
       this.state.deferred = true;
-      this.trace(env.note, step, due, out.forced);
+      this.trace(env.note, step, due, out.forced, 0, this.opts.reportBlocker);
+      if (this.opts.reportBlocker) return {
+        ...out.turn,
+        tools: [...out.turn.tools, REPORT_BLOCKER_TOOL],
+        brief: `${advice} Make the requested change with what you already know. ${BLOCKER_BRIEF}`
+      };
       return out.turn;
     }
     if (!planning) return null;
@@ -10269,13 +10298,13 @@ ${FINISH_RECORD_BRIEF}`);
     this.steer(advice);
     return "steered";
   }
-  trace(note, step, due, forced, recordTools = 0) {
+  trace(note, step, due, forced, recordTools = 0, reportBlocker = false) {
     const why = due.kind === "finish" && due.verified ? "the change is made and verified" : "the run is not converging";
     const head = `progress check ${due.trip} (${due.signal.kind})`;
     note(
       PROGRESS_FORCED_LABEL,
       { step, trip: due.trip, signal: due.signal.kind, forced, ...recordTools > 0 ? { recordTools } : {} },
-      forced !== "finish" ? `${head} \u2014 this turn offers ${FORCED_MENU[forced]} and requires a call.` : recordTools > 0 ? `${head} \u2014 ${why}: this turn offers only the ${recordTools} ticket tool(s) to record what is still open, and the run writes its final report.` : `${head} \u2014 ${why}: this turn offers no tools and the run writes its final report.`
+      forced !== "finish" ? `${head} \u2014 this turn offers ${reportBlocker ? "the change tools and a blocker report" : FORCED_MENU[forced]} and requires a call.` : recordTools > 0 ? `${head} \u2014 ${why}: this turn offers only the ${recordTools} ticket tool(s) to record what is still open, and the run writes its final report.` : `${head} \u2014 ${why}: this turn offers no tools and the run writes its final report.`
     );
   }
   /** Decide one turn: the policy's selection (the hand-off tool leaves it once planning closes) and the forced turn, when a rule forced one. */
@@ -10328,6 +10357,7 @@ var RunGuards = class {
     this.forced = bind?.turns ? new ForcedLadder({ ...resume?.forced }, (note) => this.progress?.setSteer(note), bind, bind.turns) : null;
     this.postEdit = !!levers.d7_deterministic_handlers;
     this.finishDue = resume?.finishDue === true;
+    this.blockerTurn = resume?.blockerTurn;
     this.resumedFinishing = resume?.forced?.finishing === true;
     this.checksNote = resume?.checksNote ?? "";
     this.escalations = resume?.escalations ?? 0;
@@ -10345,6 +10375,7 @@ var RunGuards = class {
   levers;
   /** A3's `finish`: the next turn offers no tools — the run's final report. */
   finishDue;
+  blockerTurn;
   /** This turn's post-edit verdicts — the D1 code unit's verifier. */
   turnEdits = [];
   /** D7: the sandbox checks' failures from the last turn, for the next turn's tail. */
@@ -10361,8 +10392,19 @@ var RunGuards = class {
     ];
   }
   /** The forced-turn ladder's decision for this step, or nothing when none is bound. */
-  forcedTurn(ctx, env, ports) {
-    return this.forced ? ladderTurn(this.forced, ctx, env, ports.onEvent) : void 0;
+  async forcedTurn(ctx, env, ports) {
+    if (this.forced) return ladderTurn(this.forced, ctx, env, ports.onEvent);
+    if (!this.finishDue || this.blockerTurn !== "due" || !ports.unverifiedChangeTools) return void 0;
+    this.blockerTurn = "spent";
+    const selected = await env.select();
+    const edits = selected.filter((tool) => ports.unverifiedChangeTools?.includes(tool.function.name));
+    if (ctx.state.writtenPaths.length > 0 || !edits.length) return { selected };
+    this.finishDue = false;
+    this.progress?.setSteer(void 0);
+    return {
+      selected,
+      menu: { tools: [...edits, REPORT_BLOCKER_TOOL], toolChoice: "required", tail: [`Make the smallest useful requested edit now. ${BLOCKER_BRIEF}`] }
+    };
   }
   /** A finish turn was decided: sticky for the rest of the run. */
   get finishing() {
@@ -10384,6 +10426,7 @@ var RunGuards = class {
       // The cascade's seed facts serve A3's escalation too; with both levers off nothing persists.
       ...this.cascade.on || this.progress ? { cascade: this.cascade.snapshot() } : {},
       ...this.finishDue ? { finishDue: true } : {},
+      ...this.blockerTurn ? { blockerTurn: this.blockerTurn } : {},
       ...this.forced && Object.keys(this.forced.state).length > 0 ? { forced: { ...this.forced.state } } : {},
       ...this.checksNote ? { checksNote: this.checksNote } : {},
       ...this.escalations ? { escalations: this.escalations } : {}
@@ -10487,6 +10530,7 @@ var RunGuards = class {
       }
     } else if (action.kind === "finish") {
       this.finishDue = true;
+      if (!action.verified && ports.unverifiedChangeTools && !this.blockerTurn) this.blockerTurn = "due";
     }
     const s = progressTraceStep(action, {
       outcome,

@@ -70,7 +70,7 @@ import {
   ucb1,
   variance,
   webGpuSupport
-} from "./chunk-HSCZPTNH.mjs";
+} from "./chunk-HMHH6UDI.mjs";
 import {
   PREFLIGHT_PROBE_MS,
   bounded,
@@ -86,7 +86,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-3RT5AJYO.mjs";
+} from "./chunk-HGUX4DCO.mjs";
 import {
   BrainRequestError,
   LOCAL_ENGINE_FAILURE_CODES,
@@ -104,7 +104,7 @@ import {
   hasTools,
   memoizedProbe,
   reportPageEngineFailure
-} from "./chunk-P5XMMFIK.mjs";
+} from "./chunk-DQNLWD4K.mjs";
 import {
   ANTHROPIC_RELEASES,
   BACK_TO_BACK_AT,
@@ -445,7 +445,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-EFTHUUGY.mjs";
+} from "./chunk-NDE4265K.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -474,13 +474,13 @@ import {
   stripAskUser,
   stripReasoningTagsFromText,
   thoughtTextOf
-} from "./chunk-Q5FQLY4T.mjs";
+} from "./chunk-4VGDXZAU.mjs";
 import {
   HELP_COMMAND_ID,
   createComposerCommandRegistry,
   describeComposerProblem,
   parseComposerInput
-} from "./chunk-F42QCBU3.mjs";
+} from "./chunk-PPWDNYV2.mjs";
 
 // src/config.tsx
 import { createContext, useContext, useEffect, useMemo } from "react";
@@ -11133,6 +11133,8 @@ function isUnsettledAnswer(trace2) {
 // src/run/eventSink.ts
 function traceStepFor(event, ts) {
   switch (event.kind) {
+    case "run.blocked":
+      return { ts, category: "message", label: event.kind, args: { step: event.step, ...event.report }, result: event.report.evidence };
     case "run.spec_validation": {
       const { completed, failed: failed2, pending, unverified, incomplete } = event;
       return { ts, category: "message", label: event.kind, args: { completed, failed: failed2, pending, unverified, incomplete } };
@@ -15236,7 +15238,7 @@ function brainGuardPorts(run) {
         // The tools the work-linking directive declares as obligations: a finish may offer ONLY these (VS Code chat #157440).
         obligationTools: () => run.promptTools?.obligation ?? []
       },
-      turns: { handOffTool: HAND_OFF_TOOL, askTool: ASK_USER_TOOL, recordTurns: FINISH_RECORD_TURNS }
+      turns: { handOffTool: HAND_OFF_TOOL, askTool: ASK_USER_TOOL, recordTurns: FINISH_RECORD_TURNS, reportBlocker: true }
     },
     onEvent: (row, at) => {
       pushTrace(run.c, { ts: nowIso(), category: "message", label: row.tool, args: { ...at ? { step: at.step } : {}, ...row.detail }, result: row.result });
@@ -15546,6 +15548,7 @@ async function settleBrainRun(run, outcome, last) {
   if (outcome.kind === "yielded") return;
   if (outcome.kind === "failed") {
     if (outcome.reason === RUN_CANCELLED_REASON || c.abort?.signal.aborted) return;
+    if (outcome.blocker) throw new Error(outcome.reason);
     if (outcome.cause !== void 0) throw outcome.cause;
     if (last.keepFailed !== void 0) throw last.keepFailed;
     if (keptSentBackAnswer(run, last)) {

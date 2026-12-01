@@ -4,7 +4,7 @@ import {
   malformedCallOutcome,
   runAgentLoop,
   trimRepetitionLoop
-} from "./chunk-Q5FQLY4T.mjs";
+} from "./chunk-4VGDXZAU.mjs";
 
 // src/streamFailureDetail.ts
 function hostOf(url) {
@@ -8799,6 +8799,183 @@ var DEFAULT_SECRET_PATTERNS = [
   // Provider token prefixes (PEM blocks included).
   ...SECRET_SHAPES.map(({ id, re }) => ({ id, re, known: true }))
 ];
+var MIN_LENGTH = 18;
+var KEEP_START = 6;
+var KEEP_END = 4;
+function maskToken(token) {
+  if (token.length < MIN_LENGTH) return "***";
+  return `${token.slice(0, KEEP_START)}\u2026${token.slice(-KEEP_END)}`;
+}
+function redactPemBlock(block) {
+  const lines = block.split(/\r?\n/).filter(Boolean);
+  if (lines.length < 2) return "***";
+  const last = lines[lines.length - 1];
+  if (!/-----END /.test(last)) return `${lines[0]}
+\u2026redacted\u2026`;
+  return `${lines[0]}
+\u2026redacted\u2026
+${last}`;
+}
+function redactMatch(match, groups, isKnown, mode = "strict", mask) {
+  if (/PRIVATE KEY(?: BLOCK)?-----/.test(match)) return mask ?? redactPemBlock(match);
+  const token = groups.filter((v) => typeof v === "string" && v.length > 0).at(-1);
+  if (token === void 0) return match;
+  const masked = mask ?? (mode === "display" || isKnown ? maskToken(token) : "***");
+  const at2 = match.lastIndexOf(token);
+  return match.slice(0, at2) + masked + match.slice(at2 + token.length);
+}
+function redactText(text, patterns = DEFAULT_SECRET_PATTERNS, mode = "strict", label) {
+  if (!text) return text;
+  let next = text;
+  for (const { re, known: isKnown, id } of patterns) {
+    next = next.replace(re, (...args) => {
+      const last = args[args.length - 1];
+      const named = typeof last === "object" && last !== null ? last : void 0;
+      let groups = args.slice(1, args.length - (named ? 3 : 2));
+      if (named && "key" in named) {
+        if (named.key !== void 0 && isBenignKey(named.key)) return args[0];
+        groups = groups.slice(1);
+      }
+      return redactMatch(args[0], groups, isKnown === true, mode, label ? label(id ?? "secret") : void 0);
+    });
+  }
+  return next;
+}
+function redactSecrets(text) {
+  return redactText(text);
+}
+function redactJsonText(text, options = {}) {
+  return redactJsonTextAt(text, options, 0);
+}
+var LOSSY_NUMBER = /(?<![\w."])-?\d{16,}|\d[eE][+-]?\d{3,}/;
+var MAX_JSON_PARSE_CHARS = 1048576;
+var MAX_JSON_NESTING = 3;
+function redactJsonTextAt(text, options, jsonDepth) {
+  if (!text) return text;
+  const first = text.trimStart()[0];
+  if (first !== "{" && first !== "[") return redactSecrets(text);
+  if (jsonDepth >= MAX_JSON_NESTING || text.length > MAX_JSON_PARSE_CHARS || LOSSY_NUMBER.test(text)) return redactSecrets(text);
+  try {
+    const parsed = JSON.parse(text);
+    const clean = JSON.stringify(walk(parsed, 0, newWalkContext(options, jsonDepth + 1)));
+    return clean === JSON.stringify(parsed) ? text : clean;
+  } catch {
+    return redactSecrets(text);
+  }
+}
+var SECRET_KEY_ANYWHERE = /password|passwd|passphrase|credential|secret(?!ar|ly)|privatekey|apikey|accesskey|authorization|cookie/;
+var SECRET_KEY_SUFFIX = /token(?:url|uri)?$/;
+var BENIGN_LAST_WORDS = /* @__PURE__ */ new Set([
+  "id",
+  "ids",
+  "count",
+  "name",
+  "consent",
+  "type",
+  "length",
+  "policy",
+  "status",
+  "enabled",
+  "provided",
+  "provider",
+  "mode",
+  "kind",
+  "required"
+]);
+var NON_SECRET_KEY_QUALIFIERS = /* @__PURE__ */ new Set([
+  "primary",
+  "foreign",
+  "sort",
+  "partition",
+  "cache",
+  "hot",
+  "shortcut",
+  "row",
+  "index",
+  "hash",
+  "lookup",
+  "unique",
+  "composite"
+]);
+var CURSOR_WORDS = /* @__PURE__ */ new Set(["page", "next", "prev", "previous", "continuation"]);
+function keyWords(key) {
+  return key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[\s_.-]+/).filter(Boolean);
+}
+function isBenignKey(key) {
+  const words2 = keyWords(key);
+  const last = words2.at(-1);
+  if (last === void 0) return false;
+  if (BENIGN_LAST_WORDS.has(last)) return true;
+  if (last === "key" && words2.length > 1 && NON_SECRET_KEY_QUALIFIERS.has(words2[words2.length - 2])) return true;
+  return last === "token" && words2.length > 1 && CURSOR_WORDS.has(words2[words2.length - 2]);
+}
+function isSecretKey(key) {
+  if (isBenignKey(key)) return false;
+  const k = key.toLowerCase().replace(/[-_.\s]/g, "");
+  return SECRET_KEY_ANYWHERE.test(k) || SECRET_KEY_SUFFIX.test(k);
+}
+var DEFAULT_MAX_DEPTH = 12;
+var SCHEMA_MAP_KEYS = /* @__PURE__ */ new Set(["properties", "patternProperties", "$defs", "definitions"]);
+var newWalkContext = (options, jsonDepth) => ({ options, path: /* @__PURE__ */ new Set(), done: /* @__PURE__ */ new WeakMap(), jsonDepth, circularHits: 0 });
+var isPlainObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v) && !(v instanceof Date) && !(v instanceof Map) && !(v instanceof Set) && !(v instanceof Error);
+function walk(value, depth, ctx, schemaMap = false) {
+  const o = ctx.options;
+  const entries = (list2) => o.maxEntries === void 0 ? list2 : list2.slice(0, o.maxEntries);
+  if (typeof value === "string") {
+    const text = redactJsonTextAt(value, o, ctx.jsonDepth);
+    return o.maxString !== void 0 && text.length > o.maxString ? `${text.slice(0, o.maxString)}\u2026[truncated]` : text;
+  }
+  if (typeof value === "bigint") return value.toString();
+  if (typeof value === "function" || typeof value === "symbol") return String(value);
+  if (value == null || typeof value !== "object") return value;
+  if (value instanceof Date) return value;
+  if (depth >= (o.maxDepth ?? DEFAULT_MAX_DEPTH)) return "[MAX_DEPTH]";
+  if (ctx.path.has(value)) {
+    ctx.circularHits++;
+    return "[CIRCULAR]";
+  }
+  const memoKey = `${depth}|${schemaMap ? 1 : 0}`;
+  const memo = ctx.done.get(value)?.get(memoKey);
+  if (memo !== void 0) return memo;
+  ctx.path.add(value);
+  const circularBefore = ctx.circularHits;
+  try {
+    const result = walkNode(value, depth, ctx, schemaMap, entries);
+    if (ctx.circularHits === circularBefore) {
+      let byDepth = ctx.done.get(value);
+      if (!byDepth) ctx.done.set(value, byDepth = /* @__PURE__ */ new Map());
+      byDepth.set(memoKey, result);
+    }
+    return result;
+  } finally {
+    ctx.path.delete(value);
+  }
+}
+function walkNode(value, depth, ctx, schemaMap, entries) {
+  if (value instanceof Error) {
+    const out2 = {};
+    for (const [k, v] of entries(Object.entries(value))) out2[k] = isSecretKey(k) && v != null ? "[REDACTED]" : walk(v, depth + 1, ctx);
+    out2.name = value.name;
+    out2.message = walk(value.message, depth + 1, ctx);
+    out2.stack = value.stack ? walk(value.stack, depth + 1, ctx) : null;
+    if (value.cause !== void 0) out2.cause = walk(value.cause, depth + 1, ctx);
+    if (typeof AggregateError !== "undefined" && value instanceof AggregateError) {
+      out2.errors = entries(Array.from(value.errors)).map((entry) => walk(entry, depth + 1, ctx));
+    }
+    return out2;
+  }
+  if (Array.isArray(value)) return entries(value).map((entry) => walk(entry, depth + 1, ctx));
+  if (value instanceof Set) return entries([...value]).map((entry) => walk(entry, depth + 1, ctx));
+  if (value instanceof Map) {
+    return entries([...value]).map(([k, v]) => [walk(k, depth + 1, ctx), typeof k === "string" && isSecretKey(k) && v != null ? "[REDACTED]" : walk(v, depth + 1, ctx)]);
+  }
+  const out = {};
+  for (const [key, entry] of entries(Object.entries(value))) {
+    const isFieldDefinition = schemaMap && isPlainObject(entry);
+    out[key] = isSecretKey(key) && entry != null && typeof entry !== "boolean" && !isFieldDefinition ? "[REDACTED]" : walk(entry, depth + 1, ctx, SCHEMA_MAP_KEYS.has(key) && isPlainObject(entry));
+  }
+  return out;
+}
 
 // ../packages/code-shield/src/rules/secretRules.ts
 var LEGACY_SHAPE_RULE_IDS = {
@@ -11565,7 +11742,11 @@ var ProgressDetector = class {
     this.visits = new VisitTally(state.visits);
     this.failures = new FailureTally(state.failures);
     this.edits = new EditRevertTracker(state.edits);
-    this.progress = new NoProgressTracker(state.progress, ports);
+    this.work = new VerifiedWork(state.work);
+    this.progress = new NoProgressTracker(state.progress, {
+      ...ports,
+      isPlatformProgress: (tool, args) => (ports.expectsChange?.() !== true || this.workVerified) && ports.isPlatformProgress?.(tool, args) === true
+    });
     this.claims = new UnkeptClaimTracker(state.claims);
     this.readOnlyStreak = new ReadOnlyStreak(state.readOnlyStreak);
     this.trips = state.trips ?? 0;
@@ -11577,7 +11758,6 @@ var ProgressDetector = class {
     this.batching = new BatchingNudge(state.batching);
     this.reverify = new ReverifyTracker(state);
     this.turnCalls = [];
-    this.work = new VerifiedWork(state.work);
     this.suites = new SuiteRepeat(state.suites);
   }
   ports;
@@ -15554,6 +15734,40 @@ function noProgressTurn(env, step, selected, cache2) {
   return out.turn;
 }
 
+// ../packages/agent-run/src/policy/guards/forced/blocker.ts
+var REASONS = ["access_denied", "missing_dependency", "environment_unavailable", "requirements_conflict"];
+var MAX_DETAIL = 240;
+var REPORT_BLOCKER_TOOL = {
+  type: "function",
+  function: {
+    name: "report_blocker",
+    description: "End this run as incomplete when a concrete obstacle prevents the requested edit. Call this alone. Summarize the evidence without including credentials or other secrets.",
+    parameters: {
+      type: "object",
+      properties: {
+        reason: { type: "string", enum: [...REASONS] },
+        evidence: { type: "string", maxLength: MAX_DETAIL },
+        nextAction: { type: "string", maxLength: MAX_DETAIL }
+      },
+      required: ["reason", "evidence", "nextAction"]
+    }
+  }
+};
+var BLOCKER_BRIEF = "If a concrete obstacle prevents the requested edit, call report_blocker alone with what you observed and the action needed to continue.";
+var INVALID_BLOCKER_TURN = "The requested change was not made. The required turn must call an offered change tool or submit a valid blocker report on its own.";
+function parseRunBlocker(args) {
+  if (Object.keys(args).length !== 3) return void 0;
+  const reason = REASONS.find((candidate) => candidate === args.reason);
+  const evidence = typeof args.evidence === "string" ? args.evidence.trim() : "";
+  const nextAction = typeof args.nextAction === "string" ? args.nextAction.trim() : "";
+  if (!reason || !evidence || !nextAction || evidence.length > MAX_DETAIL || nextAction.length > MAX_DETAIL) return void 0;
+  return { reason, evidence: redactSecrets(evidence), nextAction: redactSecrets(nextAction) };
+}
+function blockerMessage(report3) {
+  return `${report3.evidence}
+${report3.nextAction}`;
+}
+
 // ../packages/agent-run/src/policy/guards/forced/ladder.ts
 var FORCED_MENU = {
   hand_off: "hand_off alone",
@@ -15655,7 +15869,12 @@ ${FINISH_RECORD_BRIEF}`);
     const out = forcedProgressTurn(env, selected, advice, { changeOnly: true, noAsk: true, endsPlanning: { step, why: DEFERRED_ENDS_PLANNING } });
     if (out) {
       this.state.deferred = true;
-      this.trace(env.note, step, due, out.forced);
+      this.trace(env.note, step, due, out.forced, 0, this.opts.reportBlocker);
+      if (this.opts.reportBlocker) return {
+        ...out.turn,
+        tools: [...out.turn.tools, REPORT_BLOCKER_TOOL],
+        brief: `${advice} Make the requested change with what you already know. ${BLOCKER_BRIEF}`
+      };
       return out.turn;
     }
     if (!planning) return null;
@@ -15664,13 +15883,13 @@ ${FINISH_RECORD_BRIEF}`);
     this.steer(advice);
     return "steered";
   }
-  trace(note, step, due, forced, recordTools = 0) {
+  trace(note, step, due, forced, recordTools = 0, reportBlocker = false) {
     const why = due.kind === "finish" && due.verified ? "the change is made and verified" : "the run is not converging";
     const head = `progress check ${due.trip} (${due.signal.kind})`;
     note(
       PROGRESS_FORCED_LABEL,
       { step, trip: due.trip, signal: due.signal.kind, forced, ...recordTools > 0 ? { recordTools } : {} },
-      forced !== "finish" ? `${head} \u2014 this turn offers ${FORCED_MENU[forced]} and requires a call.` : recordTools > 0 ? `${head} \u2014 ${why}: this turn offers only the ${recordTools} ticket tool(s) to record what is still open, and the run writes its final report.` : `${head} \u2014 ${why}: this turn offers no tools and the run writes its final report.`
+      forced !== "finish" ? `${head} \u2014 this turn offers ${reportBlocker ? "the change tools and a blocker report" : FORCED_MENU[forced]} and requires a call.` : recordTools > 0 ? `${head} \u2014 ${why}: this turn offers only the ${recordTools} ticket tool(s) to record what is still open, and the run writes its final report.` : `${head} \u2014 ${why}: this turn offers no tools and the run writes its final report.`
     );
   }
   /** Decide one turn: the policy's selection (the hand-off tool leaves it once planning closes) and the forced turn, when a rule forced one. */
@@ -15723,6 +15942,7 @@ var RunGuards = class {
     this.forced = bind?.turns ? new ForcedLadder({ ...resume?.forced }, (note) => this.progress?.setSteer(note), bind, bind.turns) : null;
     this.postEdit = !!levers.d7_deterministic_handlers;
     this.finishDue = resume?.finishDue === true;
+    this.blockerTurn = resume?.blockerTurn;
     this.resumedFinishing = resume?.forced?.finishing === true;
     this.checksNote = resume?.checksNote ?? "";
     this.escalations = resume?.escalations ?? 0;
@@ -15740,6 +15960,7 @@ var RunGuards = class {
   levers;
   /** A3's `finish`: the next turn offers no tools — the run's final report. */
   finishDue;
+  blockerTurn;
   /** This turn's post-edit verdicts — the D1 code unit's verifier. */
   turnEdits = [];
   /** D7: the sandbox checks' failures from the last turn, for the next turn's tail. */
@@ -15756,8 +15977,19 @@ var RunGuards = class {
     ];
   }
   /** The forced-turn ladder's decision for this step, or nothing when none is bound. */
-  forcedTurn(ctx, env, ports) {
-    return this.forced ? ladderTurn(this.forced, ctx, env, ports.onEvent) : void 0;
+  async forcedTurn(ctx, env, ports) {
+    if (this.forced) return ladderTurn(this.forced, ctx, env, ports.onEvent);
+    if (!this.finishDue || this.blockerTurn !== "due" || !ports.unverifiedChangeTools) return void 0;
+    this.blockerTurn = "spent";
+    const selected = await env.select();
+    const edits = selected.filter((tool) => ports.unverifiedChangeTools?.includes(tool.function.name));
+    if (ctx.state.writtenPaths.length > 0 || !edits.length) return { selected };
+    this.finishDue = false;
+    this.progress?.setSteer(void 0);
+    return {
+      selected,
+      menu: { tools: [...edits, REPORT_BLOCKER_TOOL], toolChoice: "required", tail: [`Make the smallest useful requested edit now. ${BLOCKER_BRIEF}`] }
+    };
   }
   /** A finish turn was decided: sticky for the rest of the run. */
   get finishing() {
@@ -15779,6 +16011,7 @@ var RunGuards = class {
       // The cascade's seed facts serve A3's escalation too; with both levers off nothing persists.
       ...this.cascade.on || this.progress ? { cascade: this.cascade.snapshot() } : {},
       ...this.finishDue ? { finishDue: true } : {},
+      ...this.blockerTurn ? { blockerTurn: this.blockerTurn } : {},
       ...this.forced && Object.keys(this.forced.state).length > 0 ? { forced: { ...this.forced.state } } : {},
       ...this.checksNote ? { checksNote: this.checksNote } : {},
       ...this.escalations ? { escalations: this.escalations } : {}
@@ -15882,6 +16115,7 @@ var RunGuards = class {
       }
     } else if (action.kind === "finish") {
       this.finishDue = true;
+      if (!action.verified && ports.unverifiedChangeTools && !this.blockerTurn) this.blockerTurn = "due";
     }
     const s = progressTraceStep(action, {
       outcome,
@@ -17683,7 +17917,11 @@ ${work}`] : [], ...validation ? [validation] : [], ...made?.tail ?? []];
   if (downgrade) await emit(input.ports.events, downgrade);
   return {
     content: completion.content ?? "",
-    toolCalls: (completion.toolCalls ?? []).map((call) => ({ id: call.id, name: call.name, arguments: call.arguments })),
+    toolCalls: (completion.toolCalls ?? []).map((call) => ({
+      id: call.id,
+      name: call.name,
+      arguments: call.name === REPORT_BLOCKER_TOOL.function.name ? redactJsonText(call.arguments) : call.arguments
+    })),
     meta: { model: completion.model, usage: completion.usage, interrupted: completion.interrupted, ...completion.parts ? { parts: completion.parts } : {}, ...completion.meta ? { native: completion.meta } : {} }
   };
 }
@@ -17919,11 +18157,12 @@ async function settleCore(input, hooks, state, transcript, kind, extra) {
       if (input.ports.events.outcome) await measureWorkflow(input.ports.events, workflowScope(input, state.step), "outcome", () => input.ports.events.outcome(row));
     } catch {
     }
+    if (extra.blocker) await emit(input.ports.events, { kind: "run.blocked", step: state.step, report: extra.blocker });
     await emit(input.ports.events, { kind: "run.finished", step: state.step, outcome: kind });
   }
   if (kind === "finished") return { kind, output: extra.output ?? "", state };
   if (kind === "paused") return { kind, question: extra.question ?? "", approvalId: extra.approvalId ?? newApprovalId(state), state };
-  return { kind, reason: extra.reason ?? "failed", state, ...extra.cause !== void 0 ? { cause: extra.cause } : {}, ...extra.exhausted ? { exhausted: true } : {}, ...extra.failureStreak !== void 0 ? { failureStreak: extra.failureStreak } : {} };
+  return { kind, reason: extra.reason ?? "failed", state, ...extra.cause !== void 0 ? { cause: extra.cause } : {}, ...extra.exhausted ? { exhausted: true } : {}, ...extra.failureStreak !== void 0 ? { failureStreak: extra.failureStreak } : {}, ...extra.blocker ? { blocker: extra.blocker } : {} };
 }
 
 // ../packages/agent-run/src/kernelSteering.ts
@@ -18025,6 +18264,9 @@ function noToolCallsHook(run, deps) {
     if (children) {
       await requeue(pctx, ctx.step, turn.content, children);
       return { action: "continue" };
+    }
+    if (run.selection?.tools?.includes(REPORT_BLOCKER_TOOL)) {
+      return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
     }
     const stalled2 = run.watch.hasInterrupt() || finalTurn ? void 0 : await (hooks.stall.recoverAsync ? hooks.stall.recoverAsync(pctx) : hooks.stall.recover(pctx));
     if (stalled2?.action === "steer" || stalled2?.action === "escalate") await sentBack(ctx.step, turn.content, stalled2.action === "escalate" ? "reply" : "block");
@@ -18211,12 +18453,35 @@ function kernelHooks(run) {
     onRepetitionLoop: async (ctx, loop) => {
       await emit(ports.events, { kind: "loop.repetition", step: ctx.step, copies: loop.copies, block: loop.block });
     },
-    beforeToolCalls: (_ctx, turn, calls) => {
+    beforeToolCalls: async (ctx, turn, calls) => {
+      const menu = run.selection?.tools;
+      if (menu?.includes(REPORT_BLOCKER_TOOL)) {
+        if (calls.some((call) => ASK_TOOLS.has(call.name) || resolveToolAlias(call.name) === "finish")) {
+          return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
+        }
+        const request = calls.find((call) => call.name === REPORT_BLOCKER_TOOL.function.name);
+        if (request) {
+          const report3 = calls.length === 1 && !request.malformed ? parseRunBlocker(request.args) : void 0;
+          if (!report3) return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
+          const steered = await takeSteers(ctx);
+          if (steered === "stop") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON };
+          if (steered === "applied" || await takeFollowUps(ctx) || await hooks.finish.liveChildren?.(contextAt(ctx.step, ctx.stepInCall))) return void 0;
+          run.blocker = report3;
+          return { action: "stop", ok: false, output: blockerMessage(report3) };
+        }
+      }
       const output = ports.extensions?.terminalTurn?.({ content: turn.content ?? "" }, calls.map((c) => ({ name: c.name, args: c.args, malformed: c.malformed })));
       return output === void 0 ? void 0 : { action: "stop", ok: true, output, finished: true };
     },
     beforeDispatch: async (call, ctx) => {
       starts.set(call.id, Date.now());
+      if (call.name === REPORT_BLOCKER_TOOL.function.name) {
+        return { result: { data: { ok: false, error: "A blocker report is only accepted on the offered forced change turn while no child work is running." }, isError: true } };
+      }
+      const menu = run.selection?.tools;
+      if (menu?.includes(REPORT_BLOCKER_TOOL) && !menu.some((tool) => tool.function.name === call.name)) {
+        return { result: { data: { ok: false, error: INVALID_BLOCKER_TURN }, isError: true } };
+      }
       if (blocksChildSpawn(input.task.dispatch, call.name)) {
         return { result: { data: { ok: false, error: CHILD_SPAWN_REFUSAL }, isError: true } };
       }
@@ -18579,6 +18844,7 @@ async function runAgent(input) {
   if (run.stopped || loopResult.cancelled || signal?.aborted) {
     return settle(input, hooks, state, transcript, "failed", { reason: RUN_CANCELLED_REASON });
   }
+  if (run.blocker) return settle(input, hooks, state, transcript, "failed", { reason: loopResult.output, blocker: run.blocker });
   if (loopResult.awaitingInput) {
     const approvalId = loopResult.awaitingInput.approvalId ?? newApprovalId(state);
     state.askedGates = [...state.askedGates, approvalId];
@@ -19042,8 +19308,8 @@ function runOutcomeRequestOf(row, scope) {
 
 // src/runActivity.ts
 var TARGET_KEYS = ["path", "file", "filePath", "command", "cmd", "glob", "query", "q", "search", "url", "name", "title", "id"];
-var MAX_DETAIL = 72;
-function shortenTarget(value, max = MAX_DETAIL) {
+var MAX_DETAIL2 = 72;
+function shortenTarget(value, max = MAX_DETAIL2) {
   const v = value.replace(/\s+/g, " ").trim();
   if (v.length <= max) return v;
   if (v.includes("/") || v.includes("\\")) return `\u2026${v.slice(v.length - (max - 1))}`;
@@ -22032,4 +22298,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-EFTHUUGY.mjs.map
+//# sourceMappingURL=chunk-NDE4265K.mjs.map
