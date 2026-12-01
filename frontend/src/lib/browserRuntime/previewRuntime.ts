@@ -23,6 +23,7 @@ import { recordedFailure } from '@/lib/reportError';
 import { previewPythonOptions } from './previewPythonOptions';
 import { PREVIEW_PHP_OPTIONS } from './previewPhpOptions';
 import { previewDotnetOptions } from './previewDotnetOptions';
+import { projectRuntimeFiles } from './projectRuntimeFiles';
 import { previewRuntimeIdOf, previewShieldOptions } from './previewRuntimeOptions';
 import { attachPreviewSignals } from './previewSignals';
 import { loadWebcontainers } from './webcontainersPackage';
@@ -209,6 +210,7 @@ export function replaceProjectFiles(runtime: PreviewRuntime, files: Record<strin
   timeWrite('rm', { fileCount: stale.length, totalBytes: 0 }, () => {
     for (const path of stale) runtime.fs.rm(path);
   });
-  timeWrite('writeTree', () => measureFiles(files), () => runtime.writeTree(files));
+  const mounted = projectRuntimeFiles(files);
+  timeWrite('writeTree', () => measureFiles(mounted), () => runtime.writeTree(mounted));
   mountedProjects.set(runtime, projectId);
 }

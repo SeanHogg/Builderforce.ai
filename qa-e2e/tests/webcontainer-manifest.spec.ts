@@ -71,6 +71,10 @@ async function launchKit(directory: string, kitName: string, extras: string[], r
     dotnetBundleDir: process.env.BFWC_DOTNET_BUNDLE,
     tls: { storeDir: join(directory, 'ca') },
   });
+  if (rustApi) {
+    const bytes = await readFile(join(projectDir, 'api/health.wasm'));
+    kit.files['api/health.wasm'] = `data:application/wasm;base64,${bytes.toString('base64')}`;
+  }
   return { launcher, files: kit.files as Record<string, string> };
 }
 
@@ -185,9 +189,11 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
 
 for (const [kit, language, extras] of [
   ['react-node', 'node', ['postgres']], ['react-fastapi', 'python', []], ['react-laravel', 'php', []],
+  ['react-dotnet', 'dotnet', []], ['react-dotnet', 'rust', []],
 ] as const) {
-  test(`project Run serves ${kit} without a stored blueprint`, async ({ page, directory }) => {
-    const { launcher, files } = await launchKit(directory, kit, [...extras]);
+  test(`project Run serves ${kit} (${language}) without a stored blueprint`, async ({ page, directory }) => {
+    test.skip(language === 'dotnet' && !process.env.BFWC_DOTNET_BUNDLE, 'Set BFWC_DOTNET_BUNDLE to the extracted .NET runtime.');
+    const { launcher, files } = await launchKit(directory, kit, [...extras], language === 'rust');
     try {
       await bootProjectRun(page, launcher.url);
       if (kit === 'react-node') {
