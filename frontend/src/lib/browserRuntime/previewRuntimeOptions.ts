@@ -44,9 +44,16 @@ export function cspReportUrlFor(apiOrigin: string): string {
 }
 export const CSP_REPORT_URL = cspReportUrlFor(API_ORIGIN);
 
-/** A runtime id the package accepts (`[A-Za-z0-9_-]`): the project's id, else the page's workspace. */
-export function previewRuntimeIdOf(projectId: string | undefined): string {
-  return projectId && /^[A-Za-z0-9_-]{1,64}$/.test(projectId) ? projectId : 'workspace';
+/**
+ * Stable, relay-compatible runtime IDs for server and browser-held workspaces.
+ * Reserve the hash prefix so a literal workspace name cannot impersonate a hash.
+ */
+export async function previewRuntimeIdOf(projectId: string | undefined): Promise<string> {
+  if (!projectId) return 'workspace';
+  if (/^[A-Za-z0-9_-]{1,64}$/.test(projectId) && !projectId.startsWith('local_')) return projectId;
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(projectId)));
+  const encoded = btoa(String.fromCharCode(...hash)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+  return 'local_' + encoded;
 }
 
 /** The package's `previewOriginTemplate`, passed in so this module stays free of the runtime's bundle. */

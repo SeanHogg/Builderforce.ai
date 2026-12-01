@@ -45,8 +45,12 @@ describe('preview shield options', () => {
 
   it('keeps the runtime id inside the package alphabet', async () => {
     const { previewRuntimeIdOf } = await load(false);
-    expect(previewRuntimeIdOf('42')).toBe('42');
-    expect(previewRuntimeIdOf('local:abc')).toBe('workspace');
-    expect(previewRuntimeIdOf(undefined)).toBe('workspace');
+    expect(await previewRuntimeIdOf('42')).toBe('42');
+    const local = await previewRuntimeIdOf('local:abc');
+    expect(local).toMatch(/^local_[A-Za-z0-9_-]{43}$/);
+    expect(await previewRuntimeIdOf('local:abc')).toBe(local);
+    expect(await previewRuntimeIdOf('local:abc/🔐')).not.toBe(local);
+    expect(await previewRuntimeIdOf(local)).not.toBe(local);
+    expect(await previewRuntimeIdOf(undefined)).toBe('workspace');
   });
 });
