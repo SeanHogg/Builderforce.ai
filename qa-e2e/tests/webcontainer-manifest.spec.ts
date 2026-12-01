@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test';
+import { checkRedisRecovery, redisQueueApp } from '../fixtures/webcontainer-redis';
 import { build } from 'esbuild';
 import { PGlite } from '@electric-sql/pglite';
 import { randomUUID } from 'node:crypto';
@@ -86,6 +87,17 @@ async function launchKit(directory: string, kitName: string, extras: string[], r
 }
 
 const previewBody = (page: Page) => page.frameLocator('iframe').first().locator('body');
+
+for (const host of ['Browser Run', 'IDE launcher'] as const) {
+  test(`${host} recovers an acknowledged Redis queue message after renderer termination`, async ({ page, context, directory }, info) => {
+    const launcher = await launchReferenceApp(directory, redisQueueApp);
+    try {
+      await checkRedisRecovery(host, page, context, info, launcher.url, bootProjectRun);
+    } finally {
+      await launcher.close();
+    }
+  });
+}
 
 for (const [kit, language] of [
   ['angular-node', 'node'], ['vue-node', 'node'], ['react-fastapi', 'python'], ['react-laravel', 'php'],
