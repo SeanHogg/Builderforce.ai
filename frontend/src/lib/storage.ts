@@ -69,28 +69,21 @@ export const readSession = (key: string): string | null => readFrom('sessionStor
 export const writeSession = (key: string, value: string): boolean => writeTo('sessionStorage', key, value);
 export const removeSession = (key: string): void => removeFrom('sessionStorage', key);
 
-/** A JSON value, or `null` for absent, unparseable or unavailable. */
-export function readLocalJson<T>(key: string): T | null {
-  const raw = readLocal(key);
+function parseStoredJson<T>(raw: string | null): T | null {
   if (raw == null) return null;
   try {
     return JSON.parse(raw) as T;
   } catch {
+    // error-logging: a corrupt stored value is treated as absent, the documented contract of this door.
     return null;
   }
 }
 
+/** A JSON value, or `null` for absent, unparseable or unavailable. */
+export const readLocalJson = <T>(key: string): T | null => parseStoredJson<T>(readLocal(key));
+
 /** A per-tab JSON value, or `null` for absent, unparseable or unavailable. */
-export function readSessionJson<T>(key: string): T | null {
-  const raw = readSession(key);
-  if (raw == null) return null;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    // error-logging: a corrupt per-tab value is treated as absent, the documented contract of this door.
-    return null;
-  }
-}
+export const readSessionJson = <T>(key: string): T | null => parseStoredJson<T>(readSession(key));
 
 export function writeLocalJson(key: string, value: unknown): boolean {
   return writeLocal(key, JSON.stringify(value));

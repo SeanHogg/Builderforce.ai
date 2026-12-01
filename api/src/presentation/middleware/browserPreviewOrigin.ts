@@ -164,7 +164,7 @@ export async function handleBrowserPreviewOrigin(request: Request, options: Prev
       console.warn('[preview] training extension fetch failed', error);
       return null;
     });
-    if (!asset || asset.status !== 200|| !/^(?:text|application)\/javascript(?:;|$)/i.test(asset.headers.get('Content-Type') ?? '')) {
+    if (!asset || asset.status !== 200 || !/^(?:text|application)\/javascript(?:;|$)/i.test(asset.headers.get('Content-Type') ?? '')) {
       return { kind: 'response', response: respond(502, 'Training extension unavailable.', documentHeaders) };
     }
     return { kind: 'response', response: respond(200, request.method === 'HEAD' ? null : asset.body, PREVIEW_HEADERS.workerScript([])) };
