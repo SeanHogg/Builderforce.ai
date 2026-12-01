@@ -559,10 +559,14 @@ test('project Run trains a Python adapter and reloads its persisted checkpoint f
     await launcher.close();
   }
 });
-test('browser manifest schedules command and HTTP jobs in the declared service', async ({ page, directory }) => {
+test('browser manifest restores command and HTTP job cursors after a renderer crash', async ({ page, context, directory }) => {
+  test.setTimeout(360_000);
   const { launcher } = await launchKit(directory, 'react-node', []);
   try {
-    await bootProjectRun(page, launcher.url);
+    const reopen = await bootProjectRun(page, launcher.url);
+    const minute = Math.floor(Date.now() / 60_000) * 60_000;
+    const beforeTick = minute + 59_700;
+    await page.clock.setFixedTime(beforeTick);
     const files = {
       'builderforce.json': JSON.stringify({
         version: 1, services: { web: { runtime: 'node', command: 'node server.cjs', port: 3000 } },
@@ -573,26 +577,56 @@ test('browser manifest schedules command and HTTP jobs in the declared service',
         },
       }),
       'server.cjs': [
-        "const hits = { command: 0, request: 0 };",
+        "const hits = { command: 0, request: 0, canary: 0 };",
         "require('http').createServer((req, res) => {",
         "  if (req.method === 'POST' && req.url === '/tick') hits.request++;",
         "  if (req.method === 'POST' && req.url === '/command') hits.command++;",
+        "  if (req.method === 'POST' && req.url === '/canary') hits.canary++;",
         "  res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(hits));",
         "}).listen(3000);",
       ].join('\n'),
       'tick.cjs': "require('http').request({hostname:'127.0.0.1', port:3000, path:'/command', method:'POST'}, res=>res.resume()).end();",
     };
     await page.evaluate(files => window.runManifestKit(files), files);
-    await page.waitForFunction(() => Boolean(window.manifestRunSession.url('web')));
-    const url = await page.evaluate(() => window.manifestRunSession.url('web')!);
-    const served = await page.context().newPage();
-    await served.goto(url);
-    await expect.poll(() => served.evaluate(async () => {
-      const hits = await (await fetch('/status')).json();
-      return hits.command > 0 && hits.request > 0;
-    }), { timeout: 110_000 }).toBe(true);
-    await page.evaluate(() => window.manifestRunSession.stop());
-    expect(await page.evaluate(() => window.manifestRunSession.url('web'))).toBeUndefined();
+    const served = await context.newPage();
+    const openService = async (host: Page) => {
+      await expect.poll(() => host.evaluate(() => window.manifestRunSession.url('web'))).toBeTruthy();
+      await served.goto(await host.evaluate(() => window.manifestRunSession.url('web')!));
+    };
+    const hits = () => served.evaluate(async () => (await fetch('/status')).json());
+    const cursors = (host: Page) => host.evaluate(() => Object.keys(localStorage)
+      .filter(key => key.startsWith('builderforce.scheduler.'))
+      .map(key => JSON.parse(localStorage.getItem(key)!)).sort());
+    await openService(page);
+    await page.clock.setFixedTime(beforeTick + 60_000);
+    await expect.poll(hits, { timeout: 60_000 }).toEqual({ command: 1, request: 1, canary: 0 });
+    expect(await cursors(page)).toEqual([minute + 60_000, minute + 60_000]);
+
+    const devtools = await context.newCDPSession(page);
+    const crashed = page.waitForEvent('crash');
+    void devtools.send('Page.crash').catch(() => undefined);
+    await crashed;
+    await page.close();
+
+    const replacement = await context.newPage();
+    await reopen(replacement);
+    expect(await cursors(replacement)).toEqual([minute + 60_000, minute + 60_000]);
+    // Replay the same wall-clock minute. A newly declared job must execute it,
+    // while the already acknowledged command and HTTP jobs must skip it.
+    await replacement.clock.setFixedTime(beforeTick);
+    const manifest = JSON.parse(files['builderforce.json']);
+    manifest.jobs.canary = { schedule: '* * * * *', invoke: { service: 'web', path: '/canary' } };
+    await replacement.evaluate(files => window.runManifestKit(files), {
+      ...files, 'builderforce.json': JSON.stringify(manifest),
+    });
+    await openService(replacement);
+    await replacement.clock.setFixedTime(beforeTick + 60_000);
+    await expect.poll(hits, { timeout: 60_000 }).toEqual({ command: 0, request: 0, canary: 1 });
+    await replacement.clock.setFixedTime(beforeTick + 120_000);
+    await expect.poll(hits, { timeout: 100_000 }).toEqual({ command: 1, request: 1, canary: 2 });
+    expect(await cursors(replacement)).toEqual(Array(3).fill(minute + 120_000));
+    await replacement.evaluate(() => window.manifestRunSession.stop());
+    expect(await replacement.evaluate(() => window.manifestRunSession.url('web'))).toBeUndefined();
   } finally {
     await launcher.close();
   }
