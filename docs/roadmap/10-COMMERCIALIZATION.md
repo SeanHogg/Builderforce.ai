@@ -26,7 +26,7 @@ Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [
 id: COM-01
 program: commercialization
 priority: P0
-status: blocked
+status: in-progress
 arc: reach
 source: PRD-18
 dependencies: []
@@ -36,7 +36,7 @@ acceptance:
   - Run a Stripe test-mode checkout for a dedicated tenant against the deployed test Worker and verify the signed event upgrades that tenant exactly once. Reject a bad signature and verify cancellation or downgrade releases access.
 evidence:
   - Operator reported Stripe provisioned. Read-only checks found no Stripe references in the workflows, no Stripe-named repository Actions or production environment secrets, and no Stripe-named repository Actions variables. The runtime reads Worker-side bindings, which could be configured separately. No paid tenant upgrade has been demonstrated.
-blocker: Operator must confirm the deployed test Worker has STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET, verify the Stripe webhook is registered, and supply a test-mode tenant and checkout evidence.
+  - 2026-12-01 operator confirmed Stripe is configured through GitHub Actions CI/CD, so provisioning is not a blocker. A deployed test-mode checkout upgrade for a dedicated tenant is still needed to close the entry.
 ```
 
 ### COM-02 — Execution metering

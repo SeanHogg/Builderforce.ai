@@ -19,13 +19,13 @@ Enabling work never outranks a broken execution or Idea→Real journey.
 
 ## Programs
 
-**Overall completion on 2026-11-30 is 7.2% (11 of 152 entries).** Each entry marked `done` counts once. The remaining 141 comprise 39 in progress, 17 blocked and 85 planned. The percentages below measure completed entries.
+**Overall completion on 2026-12-01 is 17.1% (26 of 152 entries).** Each entry marked `done` counts once. The remaining 126 comprise 35 in progress, 19 blocked and 72 planned. The percentages below measure completed entries.
 
 Capacity groups are the proposed 90-day allocation from the strategy, not existing staffing commitments. "Open P0" counts P0 entries not yet `done`.
 
 | Program | Priority | Capacity group | Open P0 | Done / total | Complete | File |
 |---|---|---|---|---|---|---|
-| WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 11 | 2 / 20 | 10.0% | [01](./docs/roadmap/01-WEBCONTAINERS.md) |
+| WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 3 | 17 / 20 | 85.0% | [01](./docs/roadmap/01-WEBCONTAINERS.md) |
 | AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 17 | 0 / 22 | 0.0% | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) |
 | AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 17 | 0.0% | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) |
 | SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | 0.0% | [04](./docs/roadmap/04-SECURITY-SHIELD.md) |
@@ -81,23 +81,23 @@ Progression depends on exit gates, not calendar dates. Weeks are indicative. Sec
 | 5 — Agent Factory and intelligent execution | 17–22 | Agent-generated agents, bounded nested runtimes, local routing, knowledge packs, outcome learning | A parent workforce provisions a child, delegates, verifies and releases the resources |
 | 6 — Scale and commercialization | 21–24 | Multi-tenant load, adversarial and failure-injection testing, cost optimization, billing validation | Commercially viable, secure, repeatable autonomous execution and hosting |
 
-Status 2026-11-30. Phase membership is assigned from the scope above. Each program entry is counted once. Each done entry scores 1, each in-progress entry scores 0.5, and planned and blocked entries score 0.
+Status 2026-12-01. Phase membership is assigned from the scope above. Each program entry is counted once. Each done entry scores 1, each in-progress entry scores 0.5, and planned and blocked entries score 0.
 
 | Phase | Entries | Done | In progress | Blocked | Planned | Weighted | Entry IDs |
 |---|---:|---:|---:|---:|---:|---:|---|
 | 0 | 12 | 5 | 1 | 2 | 4 | 45.8% | `AE-01`, `REL-01..08`, `REL-10`, `REL-13..14` |
-| 1 | 27 | 2 | 4 | 1 | 20 | 14.8% | `WC-01..13`, `WC-15..17`, `SEC-01..04`, `SEC-09`, `REL-11..12`, `HOST-02`, `UX-01`, `UX-03..04` |
+| 1 | 27 | 13 | 1 | 4 | 9 | 50.0% | `WC-01..13`, `WC-15..17`, `SEC-01..04`, `SEC-09`, `REL-11..12`, `HOST-02`, `UX-01`, `UX-03..04` |
 | 2 | 25 | 0 | 4 | 0 | 21 | 8.0% | `AE-02..13`, `AE-15..17`, `AE-19..21`, `REL-09`, `SEC-07`, `SEC-12`, `UX-02`, `UX-05..06`, `UX-11` |
 | 3 | 25 | 0 | 13 | 0 | 12 | 26.0% | `AVR-01..09`, `AVR-16..17`, `AE-14`, `MEM-01..06`, `MEM-09..10`, `MEM-12..14`, `UX-07`, `SEC-08` |
 | 4 | 11 | 0 | 2 | 2 | 7 | 9.1% | `HOST-01`, `HOST-03..12` |
-| 5 | 27 | 3 | 15 | 8 | 1 | 38.9% | `AVR-10..15`, `AI-01..13`, `MEM-07..08`, `MEM-11`, `WC-14`, `WC-20`, `AE-22`, `UX-08..09` |
-| 6 | 25 | 1 | 0 | 4 | 20 | 4.0% | `COM-01..10`, `WC-18..19`, `HOST-13`, `AI-14`, `AE-18`, `SEC-05..06`, `SEC-10..11`, `SEC-13..15`, `REL-15..16`, `UX-10` |
-| **Overall** | 152 | 11 | 39 | 17 | 85 | 20.1% |  |
+| 5 | 27 | 5 | 13 | 8 | 1 | 42.6% | `AVR-10..15`, `AI-01..13`, `MEM-07..08`, `MEM-11`, `WC-14`, `WC-20`, `AE-22`, `UX-08..09` |
+| 6 | 25 | 3 | 1 | 3 | 18 | 14.0% | `COM-01..10`, `WC-18..19`, `HOST-13`, `AI-14`, `AE-18`, `SEC-05..06`, `SEC-10..11`, `SEC-13..15`, `REL-15..16`, `UX-10` |
+| **Overall** | 152 | 26 | 35 | 19 | 72 | 28.6% |  |
 
 - Phase 0. The November 26 release exercised all three order gates in REL-06. The November 30 Worker build passed the REL-05 size budget at 89.0%. REL-03 still needs a green post-deploy Playwright job. REL-02 passed the full local frontend suite, all four hosted unit shards and 30 frontend guards. The current versions need a fresh release run.
 - Phase 1. WC-03 passed detector, browser and IDE suites. WC-01 records the REL-01 workspace regression inventory and seven verified Chromium boots. WC-02, WC-04 and WC-05 now have browser manifest, service graph and ingress proof from frontend and offline runtime tests. The live browser and IDE reference app and SEC-03 deployed enforcement still need verification.
 - Phase 2. AE-05, AE-07, AE-10 and AE-12 have focused evidence. AE-G004 through AE-G006 are closed. Cross-host acceptance workloads still need live verification.
-- Phases 3 through 6. Acceptance and designs are recorded in the program files. Hosted runtime and TLS evidence need provider and staging actions. COM-01 needs deployed Stripe configuration and a test-mode upgrade. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md) and [completed gaps](./DONE.md).
+- Phases 3 through 6. Acceptance and designs are recorded in the program files. Hosted runtime and TLS evidence need provider and staging actions. COM-01 is in progress. Stripe is configured in GitHub Actions CI/CD, and a deployed test-mode upgrade is still needed. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md) and [completed gaps](./DONE.md).
 
 ## Key targets
 
