@@ -57,7 +57,8 @@ describe("workspace pre-search and the model-free where-answer", () => {
     await fs.writeFile(path.join(root, "src", "routes.ts"), "import { resolveMembership } from '../auth/auth';\nresolveMembership();\n");
   });
   afterEach(async () => {
-    await fs.rm(root, { recursive: true, force: true });
+    // The index may still be completing its workspace cache write.
+    await fs.rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
   it("finds the definition and its uses before turn 1", async () => {

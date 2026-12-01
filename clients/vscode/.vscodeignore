@@ -38,3 +38,6 @@ analyzers/**
 !out/traceRecorderHooks.mjs
 !out/traceRecorderVitest.mjs
 !out/traceRecorderSetup.mjs
+
+# The .NET boot manifest includes source maps in its verified file inventory.
+!preview-dotnet/**

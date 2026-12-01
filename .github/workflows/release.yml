@@ -504,6 +504,20 @@ jobs:
           node ../../packages/bf-teach-helper/fetch.mjs
           npx --yes @vscode/vsce package --no-dependencies --out builderforce.vsix
 
+      - name: Verify the offline .NET files in the packaged VSIX
+        if: steps.ide-dotnet.outputs.matched == 'true'
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, zipfile
+          with zipfile.ZipFile('clients/vscode/builderforce.vsix') as archive:
+              root = 'extension/preview-dotnet/'
+              manifest = json.loads(archive.read(root + 'manifest.json'))
+              for path, expected in manifest['files'].items():
+                  if hashlib.sha256(archive.read(root + path)).hexdigest() != expected:
+                      raise ValueError(f'Packaged .NET bundle failed integrity check for {path}')
+              print(f"Verified {len(manifest['files'])} files in the packaged .NET runtime")
+          PY
+
       # The gate that the offline suites structurally CANNOT be: it launches a real
       # VS Code, activates the packaged extension in it, and checks that every declared
       # command is registered, every view resolves and the webview bundle boots and
