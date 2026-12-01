@@ -90,7 +90,7 @@ blocker: null
 id: WC-02
 program: webcontainers
 priority: P0
-status: in-progress
+status: blocked
 arc: make
 source: PRD-31
 dependencies:
@@ -162,7 +162,7 @@ blocker: null
 id: WC-05
 program: webcontainers
 priority: P0
-status: in-progress
+status: blocked
 arc: make
 source: PRD-31
 dependencies:
@@ -186,7 +186,7 @@ blocker: Protected ingress grants still require verification on a deployed host 
 id: WC-06
 program: webcontainers
 priority: P0
-status: in-progress
+status: blocked
 arc: make
 source: PRD-31
 dependencies:
@@ -227,7 +227,7 @@ blocker: null
 id: WC-08
 program: webcontainers
 priority: P1
-status: in-progress
+status: blocked
 arc: make
 source: PRD-31
 dependencies: []
@@ -266,7 +266,7 @@ blocker: null
 id: WC-10
 program: webcontainers
 priority: P1
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies: []
@@ -275,8 +275,8 @@ acceptance:
   - Manifest-declared Redis and queue resources are provisioned by a provider and reachable through the service graph.
   - Queued messages survive a forced-termination recovery test (durable message storage), and an unsupported provider fails explicitly.
 evidence:
-  - CI acceptance results
-blocker: The pinned WebContainers Core resource registry declines browser Redis and queue resources. Provider integration and durable recovery are outstanding.
+  - The pinned runtime declines Redis and queue resources. Provider implementation and durable recovery tests are in progress.
+blocker: null
 ```
 
 ### WC-11 — Scheduled jobs and background workers
