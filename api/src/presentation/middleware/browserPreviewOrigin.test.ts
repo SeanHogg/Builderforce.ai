@@ -345,7 +345,7 @@ describe('preview training extension', () => {
       expect(res.status).toBe(200);
       expect(await res.text()).toContain('export');
       expect(upstream).toHaveBeenCalledWith('https://builderforce.ai/runtime-assets/torch-extension.js',
-        { method: 'GET', credentials: 'omit', redirect: 'manual' });
+        { method: 'GET', redirect: 'manual' });
       expect((await get(url, {}, 'POST')).status).toBe(405);
       const registration = await handleBrowserPreviewOrigin(new Request(url, { headers: { 'Service-Worker': 'script' } }), OPTIONS);
       expect(registration?.kind === 'response' && registration.response.status).toBe(403);

@@ -158,7 +158,7 @@ export async function handleBrowserPreviewOrigin(request: Request, options: Prev
     }
     // Mirror only our built Worker module, without forwarding user headers, queries or redirects.
     const asset = await fetch(DEFAULT_APP_ORIGIN + '/runtime-assets/torch-extension.js', {
-      method: request.method, credentials: 'omit', redirect: 'manual',
+      method: request.method, redirect: 'manual',
     });
     if (asset.status !== 200 || !/^(?:text|application)\/javascript(?:;|$)/i.test(asset.headers.get('Content-Type') ?? '')) {
       return { kind: 'response', response: respond(502, 'Training extension unavailable.', documentHeaders) };
