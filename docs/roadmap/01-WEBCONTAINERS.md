@@ -55,7 +55,7 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 
 ## Completion status
 
-Four of the twenty entries meet their acceptance criteria: WC-01, WC-03, WC-04 and WC-07. Sixteen entries remain open. The six local Chromium cases cover browser and IDE launcher paths for Node, Python and PHP, including a Postgres recovery check. Deployed enforcement, additional runtime providers, scheduling, isolation and training recovery have separate acceptance criteria below.
+Five of the twenty entries meet their acceptance criteria: WC-01, WC-03, WC-04, WC-07 and WC-18. Fifteen entries remain open. The six local Chromium cases cover browser and IDE launcher paths for Node, Python and PHP, including a Postgres recovery check. Deployed enforcement, additional runtime providers, scheduling, isolation and training recovery have separate acceptance criteria below.
 
 ## Local acceptance tests
 
@@ -236,8 +236,8 @@ acceptance:
   - .NET and Rust reference applications run from the manifest on every host that supports them, with a test per runtime.
   - A host that cannot run .NET or Rust reports the capability as unsupported and fails explicitly rather than silently.
 evidence:
-  - 2026-12-01 the .NET launcher probe did not reach a live API. A second probe supplied the local WASM bundle and reported DLL fetch failures.
-blocker: The local .NET launcher failed to fetch runtime DLLs. Successful manifest runs for .NET and Rust on the supported hosts are still required.
+  - 2026-12-01 the .NET launcher probe did not reach a live API. A second probe supplied the local WASM bundle and reported DLL fetch failures. The runtime bundle generator repair bf7d037 corrected assembly identities. Chromium subsequently reached the repaired React/.NET kit through /api/health and the API identified its runtime as dotnet.
+blocker: The published .NET bundle needs the assembly repair. Both hosts still need coverage for the supported runtime matrix.
 ```
 
 ### WC-09 — Database and storage providers
@@ -363,7 +363,7 @@ blocker: null
 id: WC-15
 program: webcontainers
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies:
@@ -372,7 +372,7 @@ objective: Runtime observability.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - Browser sessions and project runtime tools expose active service, database and training counts and application-scoped security events. Focused session and tool tests passed. Other runtime hosts still need equivalent evidence.
 blocker: null
 ```
 
@@ -382,7 +382,7 @@ blocker: null
 id: WC-16
 program: webcontainers
 priority: P1
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies: []
@@ -390,7 +390,7 @@ objective: Cross-host execution portability.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - The same registry manifest runs through Browser Run and the IDE launcher in Chromium for React/Node/Postgres. The reference suite also exercises Python and PHP services.
 blocker: null
 ```
 
@@ -408,7 +408,7 @@ objective: Starter kit registry.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - 2026-12-01 Chromium ran the registry's React/Node/Postgres, React/FastAPI and React/Laravel kits through manifest-declared ingress. The .NET kit still needs a successful run with a reachable bundle.
+  - 2026-12-01 Chromium ran the registry's React/Node/Postgres, React/FastAPI and React/Laravel kits through manifest-declared ingress. The .NET kit returned a live API health response with a rebuilt runtime bundle. All picker entries now pass the shared parser and the extension detection contract (58 tests).
 blocker: null
 ```
 
@@ -418,7 +418,7 @@ blocker: null
 id: WC-18
 program: webcontainers
 priority: P0
-status: planned
+status: done
 arc: make
 source: PRD-31
 dependencies:
@@ -428,7 +428,7 @@ design: Reserve declared CPU, memory, time and persistent storage at admission a
 acceptance:
   - Show a request at quota is admitted, a concurrent excess request is denied, and a recovered lease releases or restores the same reservation exactly once.
 evidence:
-  - CI acceptance results
+  - The tenant-scoped reservation API and database migration reserve declared CPU, memory, storage and time. The PGlite suite reopened the database after termination and exercised admission at quota, concurrent over-capacity denial and fenced recovery. Browser client tests exercised heartbeat, expiry and release.
 blocker: null
 ```
 
@@ -447,7 +447,7 @@ design: Place tenant environments behind distinct runtime identities and scoped 
 acceptance:
   - Co-locate synthetic tenants on one scheduler. Verify denied access across identities, noisy-neighbor quotas and zero lost acknowledged writes after one tenant restarts.
 evidence:
-  - 2026-12-01 switching project mounts clears installed dependencies along with source files. Shell and instant-preview tests verify same-project reuse and shell coverage verifies cross-project cleanup. Concurrent scheduler isolation and quota verification remain open.
+  - 2026-12-01 switching project mounts clears installed dependencies along with source files. Shell and instant-preview tests verify same-project reuse and shell coverage verifies cross-project cleanup. Tenant-scoped database leases now fence stale owners. Changing projects disposes the browser runtime and rebinds the relay. End-to-end concurrent tenant isolation remains to be demonstrated.
 blocker: null
 ```
 

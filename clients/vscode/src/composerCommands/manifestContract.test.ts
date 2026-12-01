@@ -6,13 +6,15 @@
  */
 import { describe, expect, it } from "vitest";
 import { parseManifest, validateManifest } from "@seanhogg/builderforce-webcontainers-core/manifest";
-import { composeKit, NAMED_KITS } from "@builderforce/ide-templates/kits";
+import { composeKit, listStarterKits } from "@builderforce/ide-templates/kits";
 import {
   LEGACY_MANIFEST_PATHS, MANIFEST_DIR, MANIFEST_FILE_NAME, MANIFEST_PATH as KIT_MANIFEST_PATH, MANIFEST_READ_PATHS,
 } from "@builderforce/app-detect/manifest";
 import { emitStaticSiteManifest, STATIC_SITE_COMMAND } from "@builderforce/app-detect";
 import { detectWorkspaceManifest } from "./detectManifest";
 import { LEGACY_MANIFEST_FILES, MANIFEST_FILE, MANIFEST_PATH, MANIFEST_READ_ORDER, WORKSPACE_DIR } from "./manifestLocation";
+
+const starterKitIds = listStarterKits().map(({ value }) => value);
 
 /**
  * ONE place for the manifest: the pure packages (app-detect, the starter kits) state it once
@@ -29,7 +31,7 @@ describe("where the manifest lives: app-detect agrees with the runtime", () => {
     expect([...MANIFEST_READ_PATHS]).toEqual([...MANIFEST_READ_ORDER]);
   });
 
-  it.each([...NAMED_KITS])("starter kit %s writes its manifest at .builderforce/builderforce.json, never at the root", (kitId) => {
+  it.each(starterKitIds)("starter kit %s writes its manifest at .builderforce/builderforce.json, never at the root", (kitId) => {
     const { files } = composeKit(kitId);
     expect(files[MANIFEST_PATH]).toBeDefined();
     for (const legacy of LEGACY_MANIFEST_FILES) expect(files[legacy]).toBeUndefined();
@@ -91,7 +93,7 @@ const DETECTION_FIXTURES: Record<string, Record<string, string>> = {
 };
 
 describe("manifests the extension writes parse cleanly in the runtime", () => {
-  it.each([...NAMED_KITS])("starter kit %s: builderforce.json parses and validates with zero issues", (kitId) => {
+  it.each(starterKitIds)("starter kit %s: builderforce.json parses and validates with zero issues", (kitId) => {
     const kit = composeKit(kitId);
     expect(kit.issues).toEqual([]);
     const text = kit.files[MANIFEST_PATH];
@@ -126,7 +128,7 @@ describe("manifests the extension writes parse cleanly in the runtime", () => {
     expect(emitted.notes).toEqual([]);
   });
 
-  it.each([...NAMED_KITS])("starter kit %s, re-detected from its own files: zero issues", (kitId) => {
+  it.each(starterKitIds)("starter kit %s, re-detected from its own files: zero issues", (kitId) => {
     const files = { ...composeKit(kitId).files };
     delete files[MANIFEST_PATH]; // detected from the code, as `/launch` does in a folder with no manifest
     const { manifest, issues } = runtimeIssues(detectWorkspaceManifest(new Map(Object.entries(files))).text);
