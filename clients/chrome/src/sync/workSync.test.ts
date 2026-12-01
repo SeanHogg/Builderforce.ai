@@ -1,5 +1,5 @@
 import { IDBFactory } from 'fake-indexeddb';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createPlatformPolicy, type SyncPushBatch } from '@builderforce/local-first';
 import { createIndexedDbLocalFirstStore, createIndexedDbSyncLease } from '@builderforce/local-first/indexed-db';
 import { createMemoryOutboxStore, createOnlineSignal } from '@builderforce/write-outbox';
@@ -73,5 +73,41 @@ describe('Rovr work replay', () => {
     await granted.flush();
     expect(batches).toHaveLength(1);
     granted.close();
+  });
+
+  it('reports a failed memory-flag PATCH through onError and still marks the task synced', async () => {
+    const baseUrl = 'https://gateway.example.test';
+    const storage = createMemoryKeyValue({ 'session.key': 'fixture', 'session.tenantId': 7, 'session.userId': 'member' });
+    const records = createMemoryRecords();
+    const chat = await records.createChat('Private', 'tenant:7');
+    await records.updateChat(chat.id, { memoryEnabled: false });
+    const task: LocalTask = {
+      id: crypto.randomUUID(), chatId: chat.id, title: 'Quiet', description: '',
+      createdAt: chat.createdAt, state: 'queued', projectId: 42, replay: 'batch-v1', accountId: 'member',
+    };
+    await records.putTask(task);
+    const down = new TypeError('network down');
+    const fetch: ApiFetch = async (url, init) => {
+      const path = new URL(url).pathname;
+      if (path === '/api/auth/tenant-api-key-token') return Response.json({ token: 'authorized', tenantId: 7, userId: 'member' });
+      if (path === '/api/brain/chats/201') throw down;
+      const batch = JSON.parse(String(init?.body)) as SyncPushBatch;
+      const ids: Record<string, number> = { chat: 201, ticket: 202, 'chat-ticket-link': 203 };
+      return Response.json({ receipts: batch.events.map((event) => ({
+        eventId: event.eventId, entityType: event.entityType, clientEntityId: event.clientEntityId,
+        status: 'accepted', receivedAt: chat.createdAt, syncId: ids[event.entityType], serverId: String(ids[event.entityType]), serverVersion: 1,
+      })) });
+    };
+    const db = { indexedDB: new IDBFactory(), dbName: 'rovr-work-sync-flag-test' };
+    const session = createSession({ storage, baseUrl, fetch, now: Date.now });
+    await session.ready();
+    const onError = vi.fn();
+    const replay = createWorkSync({
+      records, store: createIndexedDbLocalFirstStore(db), lease: createIndexedDbSyncLease({ ...db, partition: 'worker-sync' }),
+      deviceId: async () => 'test-rovr', session, policy: createPlatformPolicy({ synchronize: true }), baseUrl, fetch, onError,
+    });
+    await replay(task, 42, session.scope());
+    expect(onError).toHaveBeenCalledWith(expect.anything(), 'sync.chatMemoryFlag');
+    expect(await records.getTask(task.id)).toMatchObject({ state: 'synced', serverTaskId: 202 });
   });
 });
