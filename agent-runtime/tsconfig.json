@@ -31,6 +31,7 @@
       "@builderforce/api-errors": ["../packages/api-errors/src/index.ts"],
       "@builderforce/workspace-mcp": ["../packages/workspace-mcp/src/index.ts"],
       "@builderforce/agent-tools/node-code-index": ["../packages/agent-tools/src/node-code-index/index.ts"],
+      "@builderforce/agent-tools/node-code-index/sqlite-memory": ["../packages/agent-tools/src/node-code-index/sqlite-memory.ts"],
       "@builderforce/code/parse/node": ["../packages/code/src/parse/node/index.ts"],
       "@builderforce/agent-tools/node-git-ignore": ["../packages/agent-tools/src/node-git-ignore.ts"],
       "@builderforce/agent-tools/knowledge": ["../packages/agent-tools/src/knowledge/index.ts"],
@@ -86,15 +87,16 @@
       "@builderforce/knowledge-client": ["../packages/knowledge-client/src/index.ts"],
       // The source-only packages compiled here (knowledge-client, agent-tools, prefetch, ...)
       // install nothing of their own, so every memory subpath they reach resolves from THIS
-      // package's install: ONE wildcard (memory's layout is uniform, `dist/<sub>/index.js`),
+      // package's install: ONE wildcard (memory's layout is uniform, `dist/<sub>/index.d.ts`),
       // so a new subpath needs no entry. The guard holds it (scripts/check-source-package-graph.mjs, rule 9).
-      // The targets are EXTENSIONLESS on purpose: tsdown (rolldown) bundles through these same paths
-      // and probes `index` to the runtime `index.js`, while tsc probes it to `index.d.ts` (types). A
-      // `.d.ts` target hands the bundler a declaration with no values (`/tokens` declares
-      // CHARS_PER_TOKEN only in its index.d.ts, so the CLI threw `CHARS_PER_TOKEN is not defined`),
-      // and a `.js` target makes tsc read the JS file itself and lose the types (TS7016).
-      "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore"],
-      "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index"],
+      // These are the TYPES (`.d.ts`): tsc reads a `.js` target as untyped JS (TS7016), and TS 6 does
+      // not probe an extensionless target to `index.d.ts` through `paths` (TS2307). The RUNTIME files
+      // are mapped separately, for the bundler only: tsdown.config.ts `alias`, built from memory's own
+      // `exports` map (scripts/memoryBundleAlias.ts), because a bundler following these paths would
+      // inline declarations with no values (CHARS_PER_TOKEN lives only in `/tokens`' index.d.ts).
+      // src/memorySubpathPaths.test.ts holds the two views to each other.
+      "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
+      "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       // the tree-sitter extractor (packages/code) loads `web-tree-sitter` lazily; its install lives with
       // packages/code (a declared dependency there), so the types resolve from it.
       "web-tree-sitter": ["../packages/code/node_modules/web-tree-sitter/tree-sitter-web.d.ts"],
