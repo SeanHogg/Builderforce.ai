@@ -285,7 +285,7 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
       if (results.some(Boolean)) changed = true;
     }
     this.lastFullRefresh = Date.now();
-    if (changed) void this.saveSnapshot();
+    if (changed) this.queueSave();
   }
 
   private ensureSnapshot(): Promise<void> {
@@ -298,7 +298,7 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
     // A gitignored file never enters the snapshot — it may be committed (see node-git-ignore).
     const ignored = await gitIgnoredSubset(this.root, batch);
     const results = await Promise.all(batch.map((rel) => (ignored.has(rel) ? this.files.delete(rel) : this.update(rel))));
-    if (results.some(Boolean)) void this.saveSnapshot();
+    if (results.some(Boolean)) this.queueSave();
   }
 
   /** Re-stat one file and re-parse it if it changed. Returns true when the index changed. */
@@ -375,6 +375,19 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
     } catch {
       /* no snapshot yet, or unreadable — the walk rebuilds it */
     }
+  }
+
+  /** Snapshot writes in flight (fire-and-forget by design; tracked so a caller can wait them out). */
+  private readonly pendingSaves = new Set<Promise<void>>();
+
+  private queueSave(): void {
+    const save = this.saveSnapshot().finally(() => this.pendingSaves.delete(save));
+    this.pendingSaves.add(save);
+  }
+
+  /** Resolves once every snapshot write started so far has finished — before the folder is removed or the host shuts down. */
+  async savesSettled(): Promise<void> {
+    while (this.pendingSaves.size > 0) await Promise.all([...this.pendingSaves]);
   }
 
   private async saveSnapshot(): Promise<void> {

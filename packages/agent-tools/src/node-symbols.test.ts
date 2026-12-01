@@ -90,4 +90,12 @@ describe("WorkspaceSymbolIndex", () => {
     const files = await index.filesUnder("api");
     expect(files.map((f) => f.path).sort()).toEqual(["api/src/git.ts", "api/src/other.ts"]);
   });
+
+  it("regression: savesSettled waits for the background snapshot write, so the folder can be removed cleanly", async () => {
+    const cachePath = join(root, ".builderforce", "index", "symbols.json");
+    const index = new WorkspaceSymbolIndex(root, { cachePath });
+    await index.find("buildGitCommand");
+    await index.savesSettled();
+    expect(JSON.parse(await readFile(cachePath, "utf-8")).files.length).toBeGreaterThan(0);
+  });
 });
