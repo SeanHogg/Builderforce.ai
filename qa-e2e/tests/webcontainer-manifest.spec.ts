@@ -649,7 +649,9 @@ for (const host of ['Browser Run', 'IDE launcher']) {
       await target.evaluate(() => {
         const frame = document.createElement('iframe');
         frame.id = 'bucket-preview';
-        frame.src = window.manifestRunSession.url('web');
+        const url = window.manifestRunSession.url('web');
+        if (!url) throw new Error('The web preview stopped before its frame could open.');
+        frame.src = url;
         document.body.append(frame);
       });
       const body = target.frameLocator('#bucket-preview').locator('body');

@@ -107,7 +107,7 @@ try {
   const manifest = order.pop();
   await upload(dir, order);
   await upload(dir, [manifest]); // LAST: the manifest says "this version is complete"
-  log(`mirrored ${DOTNET_BUNDLE_PACKAGE}@${version} (${order.length + 1} files) → r2://${BUCKET}/${bundleObjectKey(version, '')}`);
+  log(`${DRY ? 'verified dry run for' : 'mirrored'} .NET bundle ${version} (${order.length + 1} files) → r2://${BUCKET}/${bundleObjectKey(version, '')}`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

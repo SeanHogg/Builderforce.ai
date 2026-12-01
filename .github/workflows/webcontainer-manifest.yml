@@ -6,6 +6,12 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/webcontainer-manifest.yml'
+      - '.github/actions/preview-dotnet-bundle/**'
+      - 'scripts/lib/dotnetBundleRepair.json'
+      - 'patches/webcontainers/**'
+      - 'frontend/pnpm-lock.yaml'
+      - 'clients/vscode/pnpm-lock.yaml'
+      - 'clients/vscode/scripts/launcher-*'
       - 'qa-e2e/tests/webcontainer-manifest.spec.ts'
       - 'qa-e2e/fixtures/webcontainer-*'
       - 'qa-e2e/fixtures/webcontainer-*/**'

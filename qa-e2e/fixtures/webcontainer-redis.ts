@@ -72,7 +72,9 @@ export async function checkRedisRecovery(
       await target.evaluate(() => {
         const frame = document.createElement('iframe');
         frame.id = 'queue-preview';
-        frame.src = window.manifestRunSession.url('web');
+        const url = window.manifestRunSession.url('web');
+        if (!url) throw new Error('The web preview stopped before its frame could open.');
+        frame.src = url;
         document.body.append(frame);
       });
       body = target.frameLocator('#queue-preview').locator('body');
