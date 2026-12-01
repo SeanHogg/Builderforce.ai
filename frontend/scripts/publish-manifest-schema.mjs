@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_MANIFEST_SCHEMA_URL, APP_MANIFEST_SCHEMA_V1 } from '@seanhogg/builderforce-webcontainers/app';
 
-import { resourceBudgetManifestSchema } from '../../packages/app-detect/src/manifest/resourceBudgetSchema.mjs';
+import { previewManifestSchema } from '../../packages/app-detect/src/manifest/resourceBudgetSchema.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://builderforce.ai/';
@@ -27,5 +27,5 @@ if (!APP_MANIFEST_SCHEMA_URL.startsWith(SITE)) {
 }
 const OUT = path.join(ROOT, 'public', ...APP_MANIFEST_SCHEMA_URL.slice(SITE.length).split('/'));
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, `${JSON.stringify(resourceBudgetManifestSchema(APP_MANIFEST_SCHEMA_V1), null, 2)}\n`);
+fs.writeFileSync(OUT, `${JSON.stringify(previewManifestSchema(APP_MANIFEST_SCHEMA_V1), null, 2)}\n`);
 console.log(`[manifest-schema] published ${path.relative(ROOT, OUT)}`);

@@ -54,7 +54,9 @@ describe("the editor schema built from the runtime's", () => {
     expect(schema.if).toEqual({ required: ["version"] });
     expect(schema.then).toMatchObject(body);
     expect(schema.then).toHaveProperty("properties.resourceBudget.required", ["cpuMillis", "memoryMiB", "wallSeconds", "storageMiB"]);
-    expect(schema.$defs).toEqual($defs);
+    expect(schema.$defs).toMatchObject($defs as object);
+    expect(schema.then).toHaveProperty("properties.egress.type", "array");
+    expect(schema.$defs).toHaveProperty("overrides.properties.egress.type", "array");
   });
 
   it("does not validate an unversioned legacy file, and is never fetched from a URL", () => {

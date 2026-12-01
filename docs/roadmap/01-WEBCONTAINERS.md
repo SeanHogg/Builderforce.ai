@@ -55,7 +55,7 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 
 ## Completion status
 
-Five of the twenty entries meet their acceptance criteria: WC-01, WC-03, WC-04, WC-07 and WC-18. Fifteen entries remain open. The six local Chromium cases cover browser and IDE launcher paths for Node, Python and PHP, including a Postgres recovery check. Deployed enforcement, additional runtime providers, scheduling, isolation and training recovery have separate acceptance criteria below.
+Six of the twenty entries meet their acceptance criteria: WC-01, WC-03, WC-04, WC-07, WC-17 and WC-18. Fourteen entries remain open. Local Chromium tests exercise both hosts, database crash recovery, project isolation and training checkpoint recovery. Deployed enforcement, additional runtime providers, scheduling, isolation and training recovery have separate acceptance criteria below.
 
 ## Local acceptance tests
 
@@ -237,7 +237,7 @@ acceptance:
   - A host that cannot run .NET or Rust reports the capability as unsupported and fails explicitly rather than silently.
 evidence:
   - 2026-12-01 the .NET launcher probe did not reach a live API. A second probe supplied the local WASM bundle and reported DLL fetch failures. The runtime bundle generator repair bf7d037 corrected assembly identities. Chromium subsequently reached the repaired React/.NET kit through /api/health and the API identified its runtime as dotnet.
-blocker: The published .NET bundle needs the assembly repair. Both hosts still need coverage for the supported runtime matrix.
+blocker: The published .NET bundle needs the assembly repair. Chromium passed both the ASP.NET and prebuilt Rust/WASI manifest cases through Browser Run and the IDE launcher. The .NET cases used the rebuilt bundle.
 ```
 
 ### WC-09 — Database and storage providers
@@ -400,7 +400,7 @@ blocker: null
 id: WC-17
 program: webcontainers
 priority: P1
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies: []
@@ -408,7 +408,7 @@ objective: Starter kit registry.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - 2026-12-01 Chromium ran the registry's React/Node/Postgres, React/FastAPI and React/Laravel kits through manifest-declared ingress. The .NET kit returned a live API health response with a rebuilt runtime bundle. All picker entries now pass the shared parser and the extension detection contract (58 tests).
+  - 2026-12-01 Chromium ran the registry's React/Node/Postgres, React/FastAPI and React/Laravel kits through manifest-declared ingress. The .NET kit returned a live API health response with a rebuilt runtime bundle. Chromium also served Angular/Node and Vue/Node through manifest ingress, completing the six named registry kits. All picker entries now pass the shared parser and the extension detection contract (58 tests).
 blocker: null
 ```
 
@@ -447,7 +447,7 @@ design: Place tenant environments behind distinct runtime identities and scoped 
 acceptance:
   - Co-locate synthetic tenants on one scheduler. Verify denied access across identities, noisy-neighbor quotas and zero lost acknowledged writes after one tenant restarts.
 evidence:
-  - 2026-12-01 switching project mounts clears installed dependencies along with source files. Shell and instant-preview tests verify same-project reuse and shell coverage verifies cross-project cleanup. Tenant-scoped database leases now fence stale owners. Changing projects disposes the browser runtime and rebinds the relay. End-to-end concurrent tenant isolation remains to be demonstrated.
+  - 2026-12-01 switching project mounts clears installed dependencies along with source files. Shell and instant-preview tests verify same-project reuse and shell coverage verifies cross-project cleanup. Tenant-scoped database leases now fence stale owners. Changing projects disposes the browser runtime and rebinds the relay. A Chromium test ran two project runtimes in one browser context, crashed one renderer and confirmed acknowledged rows persisted while the other project kept writing. The quota and data-plane checks use separate fixtures.
 blocker: null
 ```
 
@@ -466,7 +466,7 @@ acceptance:
   - A browser manifest admits a local inference service and a bounded training service, exposing only the declared host model and storage resources.
   - A reference training job saves a checkpoint and reloads its adapter for inference. Stop or quota exhaustion releases the slot and leaves a recoverable checkpoint.
 evidence:
-  - The browser LoRA trainer passed 12 tests. The run-target and live preview suites passed 182 tests in 11 files, including registering the Python training provider. A real training checkpoint-to-adapter inference round trip remains open.
+  - The browser LoRA trainer passed 12 tests. The run-target and live preview suites passed 182 tests in 11 files, including registering the Python training provider. Chromium trained a PEFT adapter in a manifest-declared Python service, read it from IndexedDB and generated a token with the restored weights. Stop and checkpoint quota exhaustion each preserved the last good adapter. The test runs inference in the host fixture.
 blocker: null
 ```
 

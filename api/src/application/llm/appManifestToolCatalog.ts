@@ -17,6 +17,7 @@ import {
   BUILTIN_CAPABILITIES,
   RESOURCE_CAPABILITIES,
   describeManifestIssue,
+  environmentsOf,
   manifestHasErrors,
   parseManifest,
   toApplicationSpec,
@@ -25,7 +26,8 @@ import {
   type ManifestIssue,
   type ManifestTargetId,
 } from '@seanhogg/builderforce-webcontainers-core/manifest';
-import { MANIFEST_PATH, MANIFEST_READ_PATHS, resourceBudgetManifestSchema, readResourceBudget } from '@builderforce/app-detect/manifest';
+import { MANIFEST_PATH, MANIFEST_READ_PATHS, previewManifestSchema, readResourceBudget, previewNetworkIssue } from '@builderforce/app-detect/manifest';
+import { PREVIEW_DEFAULT_EGRESS } from '@seanhogg/builderforce-webcontainers/preview-headers';
 import { ownedProjectId } from './ownedProjectId';
 import { ReplayRouteError, replayRoute, type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
 
@@ -196,7 +198,7 @@ const READ_TOOLS: BuiltinTool[] = [
       const capabilities = Object.fromEntries(
         Object.entries(RESOURCE_CAPABILITIES).map(([type, row]) => [type, row[target]]),
       );
-      return { ok: true, target, schema: resourceBudgetManifestSchema(APP_MANIFEST_SCHEMA_V1), fieldGuide: FIELD_GUIDE, capabilities };
+      return { ok: true, target, schema: previewManifestSchema(APP_MANIFEST_SCHEMA_V1), fieldGuide: FIELD_GUIDE, capabilities };
     },
   },
   {
@@ -226,7 +228,12 @@ const READ_TOOLS: BuiltinTool[] = [
         issues.push(...validateManifest(parsed.manifest));
         if (typeof a.environment === 'string' && a.environment.trim()) {
           const projectId = Number.isFinite(Number(a.projectId)) ? String(Number(a.projectId)) : 'validate';
-          const spec = toApplicationSpec(parsed.manifest, a.environment.trim(), { projectId });
+          const environment = a.environment.trim();
+          if (environmentsOf(parsed.manifest)[environment]?.target === 'browser') {
+            const denied = previewNetworkIssue(parsed.manifest, environment, PREVIEW_DEFAULT_EGRESS);
+            if (denied) issues.push(denied);
+          }
+          const spec = toApplicationSpec(parsed.manifest, environment, { projectId });
           issues.push(...spec.issues);
           declined = spec.declined;
         }

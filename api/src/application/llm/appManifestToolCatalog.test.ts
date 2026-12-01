@@ -39,6 +39,13 @@ describe('app manifest tools', () => {
     }
   });
 
+  it('reports the same egress refusal as Run for the selected browser environment', async () => {
+    const content = { ...VALID, environments: { preview: { target: 'browser', tier: 'non-production',
+      overrides: { egress: ['https://ungranted.example'] } } } };
+    const r = await tool('app_manifest.validate').run(ctx, { content, environment: 'preview' });
+    expect(r).toMatchObject({ ok: false, errors: [expect.objectContaining({ path: 'environments.preview.overrides.egress.0' })] });
+  });
+
   it('validate rejects an invalid manifest with errors', async () => {
     const r = (await tool('app_manifest.validate').run(ctx, {
       content: { version: 1, services: { web: { port: 3000 } } },
