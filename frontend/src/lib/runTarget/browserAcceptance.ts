@@ -63,6 +63,7 @@ export type BrowserAcceptance =
       spec: ApplicationSpec;
       resourceBudget?: import('@builderforce/app-detect/manifest').ResourceBudget;
       tree?: import('./childEnvironmentPlan').EnvironmentTree;
+      state?: import('./previewState').PreviewStatePolicy;
       schedule?: { jobs: import('./browserJobs').BrowserJobs; environment: string };
       previewServices?: ReadonlySet<string>;
     }

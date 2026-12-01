@@ -104,7 +104,8 @@ async function acceptWorkspace(
         return { ok: false, code: 'invalidSpec', detail: error instanceof Error ? error.message : String(error) };
       }
     }
-    return { ...accepted, ...(budget ? { resourceBudget: budget } : {}), ...(tree ? { tree } : {}) };
+    const state = manifest.capabilities?.state as import('./previewState').PreviewStatePolicy | undefined;
+    return { ...accepted, ...(state ? { state } : {}), ...(budget ? { resourceBudget: budget } : {}), ...(tree ? { tree } : {}) };
   };
   if (manifest.services !== undefined) {
     const result = toApplicationSpec(manifest, browser[0], { projectId });
@@ -201,7 +202,10 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       scheduled = await prepareBrowserJobs(context.projectId, judged.schedule.environment, judged.schedule.jobs, runtime);
     }
     const node = app.createNodeProvider(runtime);
-    const application = app.startApplicationRuntime(judged.spec, {
+    const spec = judged.state?.tempFiles === 'durable'
+      ? (await import('./previewState')).prepareDurableScratch(judged.spec, runtime.root, runtime.fs)
+      : judged.spec;
+    const application = app.startApplicationRuntime(spec, {
       // The runtime the services spawn on: its port policy puts the app's `dependsOn`
       // graph in force while it runs, and its attributed processes end when it stops.
       runtime,
@@ -221,9 +225,14 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       ],
     });
     // Releasing through application disposal also covers ownership revocation.
-    const managed = reservation || children || scheduled ? { ...application, dispose: async () => {
-      try { await Promise.all([scheduled?.dispose(), children?.dispose()]); } finally {
-        try { await application.dispose(); } finally { await reservation?.release(); }
+    const stateAbort = new AbortController();
+    let saved: Awaited<ReturnType<typeof import('./previewState').openPreviewState>> | undefined;
+    const managed = reservation || children || scheduled || judged.state ? { ...application, dispose: async () => {
+      stateAbort.abort();
+      try {
+        try { await Promise.all([children?.dispose(), scheduled?.dispose()]); } finally { await application.dispose(); }
+      } finally {
+        try { await saved?.close(); } finally { await reservation?.release(); }
       }
     } } : application;
     const handle = browserRunSession(managed, () => {
@@ -234,6 +243,15 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     }, judged.previewServices, runtime);
     current = handle;
     reservation?.bind(() => { void handle.session.stop().catch(recordedFailure('Stopping an expired preview', undefined)); });
+    // Restore after mounting the authoritative workspace, before any guest process starts.
+    if (judged.state) {
+      try {
+        const { openPreviewState } = await import('./previewState');
+        saved = await openPreviewState(context.projectId, judged.tree?.files ?? files, runtime.fs, judged.state, stateAbort.signal);
+        if (stateAbort.signal.aborted) { await saved.close(); return superseded(); }
+        handle.session.checkpoint = saved.checkpoint;
+      } catch (error) { await handle.session.stop(); throw error; }
+    }
     // The application's signed egress policy, before its first process asks for it (W10 control 6).
     try {
       await prepareApplicationPolicy(context.projectId, application.applicationId, sharedPreviewRuntimeId(),

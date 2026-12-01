@@ -13,12 +13,15 @@ declare global {
     trainingFiles(): Promise<string[]>;
     trainingProbeLog: string[];
     trainedToken(): Promise<number | null>;
+    persistRunWorkspace(files: Record<string, string>): Promise<string>;
+    readRunWorkspace(checkpointId: string): Promise<{ files: Record<string, string>; label?: string }>;
     runManifestKit(files: Record<string, string>): Promise<void>;
     manifestRunSession: {
       services(): Array<{ id: string; state: string; url?: string; error?: string }>;
       url(id: string): string | undefined;
       stop(): Promise<void>;
       logs(): ReadableStream<{serviceId: string; text: string}>;
+      checkpoint(): Promise<void>;
     };
   }
 }
@@ -150,7 +153,7 @@ test('react-node recovers an acknowledged Postgres write after renderer terminat
   }
 });
 
-async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?: number, projectId = '42') {
+async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?: number, projectId = '42', recover = false) {
   const address = new URL(launcherUrl);
   const token = new URLSearchParams(address.hash.slice(1)).get('token')!;
   const response = await page.request.get(new URL('/__bf/launch.json', address).href, {
@@ -185,6 +188,17 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
   const app = await build({
     absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'iife',
     stdin: { resolveDir: root, contents: `
+          ${recover ? `
+          import { localFileStore, readLocalWorkspace } from './frontend/src/lib/workspace/localFileStore';
+          import { saveLocalCheckpoint, readLocalCheckpoint } from './frontend/src/lib/creationCheckpoints';
+          window.persistRunWorkspace = async files => {
+            const local = localFileStore('recover-project');
+            for (const [path, text] of Object.entries(files)) await local.write(path, text);
+            return saveLocalCheckpoint('recover-project', 'pre-run', { nodes: [], edges: [] })[0].id;
+          };
+          window.readRunWorkspace = async id => ({ files: await readLocalWorkspace('recover-project'),
+            label: readLocalCheckpoint('recover-project', id)?.label });
+          ` : ''}
       import { startRun, RUN_TARGETS } from './frontend/src/lib/runTarget/runTargetRegistry';
       window.runManifestKit = async files => {
         const result = await startRun(null, { projectId: ${JSON.stringify(projectId)}, loadFiles: async () => ({ files, unreadable: [] }) },
@@ -225,6 +239,26 @@ for (const [kit, language, extras] of [
     try {
       await bootProjectRun(page, launcher.url);
       const nested = language === 'nested';
+      const recover = language === 'journal' || language === 'snapshot';
+      if (recover) {
+        files['.builderforce/builderforce.json'] = JSON.stringify({ version: 1,
+          capabilities: { state: { source: language, tempFiles: language === 'snapshot' ? 'durable' : 'ephemeral' } },
+          services: { web: { runtime: 'node', command: 'node recover.cjs', port: 8080, role: 'frontend' } },
+          ingress: { routes: [{ path: '/', service: 'web' }] },
+        });
+        files['marker.txt'] = 'baseline';
+        files['.env.local'] = 'reference';
+        files['recover.cjs'] = `const fs = require('fs'); const scratch=process.env.TMPDIR || '/tmp'; require('http').createServer((req,res) => {
+          if (req.method === 'POST') {
+            fs.writeFileSync('marker.txt', 'acknowledged');
+            fs.mkdirSync(scratch, {recursive:true}); fs.writeFileSync(scratch+'/marker.txt', 'scratch');
+            fs.writeFileSync('.env.local','session only');
+          }
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({runtime:'node',source:fs.readFileSync('marker.txt','utf8'),
+            scratch:fs.existsSync(scratch+'/marker.txt'),credential:fs.readFileSync('.env.local','utf8')}));
+        }).listen(8080);`;
+      }
       if (nested) {
         const path = '.builderforce/builderforce.json';
         const budget = { cpuMillis: 500, memoryMiB: 256, wallSeconds: 240, storageMiB: 16 };
@@ -275,7 +309,36 @@ for (const [kit, language, extras] of [
       }
       const body = page.frameLocator('#project-preview').locator('body');
       await expect.poll(() => body.evaluate(async () => await (await fetch('/api/health')).json(),
-        undefined, { timeout: 5000 }).catch(() => null), { timeout: 60_000 }).toMatchObject({ runtime: nested ? 'node' : language, ...(extras.length ? { storage: 'postgres' } : {}) });
+        undefined, { timeout: 5000 }).catch(() => null), { timeout: 60_000 }).toMatchObject({ runtime: nested || recover ? 'node' : language, ...(extras.length ? { storage: 'postgres' } : {}) });
+      if (recover) {
+        const checkpointId = await page.evaluate(files => window.persistRunWorkspace(files), files);
+        expect(await body.evaluate(async () => await (await fetch('/write', { method: 'POST' })).json())).toMatchObject({
+          source: 'acknowledged', scratch: true, credential: 'session only',
+        });
+        await page.evaluate(() => window.manifestRunSession.checkpoint());
+        const context = page.context();
+        const devtools = await context.newCDPSession(page);
+        const crashed = page.waitForEvent('crash');
+        void devtools.send('Page.crash').catch(() => undefined);
+        await crashed;
+        await page.close();
+
+        const replacement = await context.newPage();
+        await bootProjectRun(replacement, launcher.url, undefined, '42', true);
+        const restored = await replacement.evaluate(id => window.readRunWorkspace(id), checkpointId);
+        expect(restored.label).toBe('pre-run');
+        expect(restored.files['marker.txt']).toBe('baseline');
+        await replacement.evaluate(files => window.runManifestKit(files), restored.files);
+        await expect.poll(() => replacement.evaluate(() => window.manifestRunSession.url('web')),
+          { timeout: 120_000 }).toBeTruthy();
+        const guest = await context.newPage();
+        await guest.goto(await replacement.evaluate(() => window.manifestRunSession.url('web')!));
+        await expect.poll(() => guest.evaluate(async () => await (await fetch('/state')).json()),
+          { timeout: 60_000 }).toMatchObject({
+          source: 'acknowledged', scratch: language === 'snapshot', credential: 'reference',
+        });
+        await replacement.evaluate(() => window.manifestRunSession.stop());
+      }
       if (nested) {
         const childUrl = await page.evaluate(() => window.manifestRunSession.url('worker/web'));
         expect(new URL(childUrl!).origin).not.toBe(await body.evaluate(() => location.origin));

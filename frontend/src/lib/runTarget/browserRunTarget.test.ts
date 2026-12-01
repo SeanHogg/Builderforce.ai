@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CANVAS_APP, PHP_APP, PYTHON_APP } from './blueprintFixtures';
 import type { RunContext, RunFiles } from './runTarget';
 
+vi.mock('./previewState', () => ({
+  openPreviewState: async () => ({ checkpoint: async () => undefined, close: async () => undefined }),
+}));
+
 /** The page's one runtime, faked at the package boundary so the REAL lease runs. */
 const runtime = vi.hoisted(() => ({
   files: new Map<string, string>(),

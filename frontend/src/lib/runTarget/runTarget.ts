@@ -92,6 +92,8 @@ export interface RunSession {
   logs(serviceId?: string): ReadableStream<RunLogLine>;
   /** Restart one service; the others keep running. */
   restart(serviceId: string): Promise<void>;
+  /** Acknowledge pending resource checkpoints before suspending a recoverable session. */
+  checkpoint?(): Promise<void>;
   /** Stop every service and release the session. */
   stop(): Promise<void>;
   /** Called whenever any service's state or URL changes. Returns the unsubscribe. */
