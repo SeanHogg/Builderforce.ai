@@ -20,7 +20,7 @@ Training proprietary models must not delay reliable autonomous execution.
 id: AI-01
 program: local-ai-runtime
 priority: P0
-status: in-progress
+status: done
 arc: make
 source: PRD-05
 dependencies: []
@@ -29,7 +29,7 @@ acceptance:
   - A supported Chromium profile acquires a real WebGPU adapter and streams an answer from pinned local model weights with inference networking disabled after download.
   - Capture adapter, model digest, time to first token, throughput and peak resident memory in the run artifact. A browser without WebGPU receives the documented CPU option or a capability error.
 evidence:
-  - The Browser Brain page engines passed 109 tests in 16 files. These exercise device selection and inference adapters with fixtures. The real GPU and offline inference measurements still need the Chromium performance workload.
+  - Chromium 156 on AMD RDNA-2 streamed eight chunks offline from digest-verified Bonsai weights. The no-GPU control returned webgpu_unavailable and offered CPU. Timing, memory, protocol and model revision are in docs/roadmap/evidence/ai-01-webgpu-2026-11-30.json.
 blocker: null
 ```
 

@@ -1,3 +1,7 @@
+## 2026-11-30 — Offline browser inference
+
+- `AI-01` streamed from pinned weights on hardware WebGPU with the browser offline. The GPU-disabled control offered CPU. [Measured timings, resident memory and model digest](./docs/roadmap/evidence/ai-01-webgpu-2026-11-30.json)
+
 ## 2026-11-30 — Frontend unit verification
 
 - `REL-02` and `REL-G006` passed their frontend gates. Local verification passed 854 files. Hosted CI passed 30 guards and all four unit shards across 854 files, with 7,550 tests passed and 2 skipped. [release run 46569867671](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46569867671)

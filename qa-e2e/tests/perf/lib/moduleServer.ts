@@ -1,15 +1,15 @@
 /**
- * A tiny loopback static server for the harness's pages, using only node:http.
+ * A tiny loopback static server for the harness's pages, backed by node:http.
  *
- * It serves what the repo's engines need to run in a real browser WITHOUT a bundler (no
- * new dependency): the harness pages (`tests/perf/pages`), and any file under an allowed
- * root at `/@fs/<absolute path>` with bare imports rewritten to such URLs (`rewrite.ts`,
- * `resolve.ts`). Wasm, workers and relative imports then resolve as in a real host.
+ * The inference page and worker use browser bundles so CommonJS dependencies load as
+ * they do in the product. Other harness files are served directly with bare specifiers
+ * rewritten to loopback URLs. Wasm assets keep the URL of their package module.
  *
  *   GET /page/<name>      -> an HTML shell loading /pages/<name>.mjs
  *   GET /pages/<file>     -> a harness page module
  *   GET /@fs/<abs path>   -> a file under an allowed root
  */
+import { buildSync } from 'esbuild';
 import { createServer, type Server } from 'node:http';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve as resolvePath, sep } from 'node:path';
@@ -59,6 +59,25 @@ export async function startModuleServer(options: ModuleServerOptions): Promise<M
   const pagesDir = realpathSync(options.pagesDir);
   const resolver: Resolver = createResolver(options.alsoLookIn);
 
+  const inferenceBundles = new Map<string, string>();
+
+  function inferencePage(name: string): string {
+    const cached = inferenceBundles.get(name);
+    if (cached !== undefined) return cached;
+    const assetModule = '@seanhogg/bfi-web/wasm-url';
+    const assetUrl = resolver(assetModule, pagesDir);
+    if (!assetUrl) throw new Error(`Cannot resolve ${assetModule}`);
+    const result = buildSync({
+      entryPoints: [join(pagesDir, name)], bundle: true, format: 'esm', platform: 'browser',
+      write: false, nodePaths: options.alsoLookIn.map(dir => join(dir, 'node_modules')),
+      define: { 'process.env.NODE_ENV': '"production"' },
+      alias: { [assetModule]: assetUrl }, external: [assetUrl],
+    });
+    const source = result.outputFiles[0]!.text;
+    inferenceBundles.set(name, source);
+    return source;
+  }
+
   function serveFile(file: string): { status: number; type: string; body: Buffer | string } {
     if (!existsSync(file) || !statSync(file).isFile()) return { status: 404, type: 'text/plain', body: 'not found' };
     const real = realpathSync(file);
@@ -78,7 +97,9 @@ export async function startModuleServer(options: ModuleServerOptions): Promise<M
       const harnessFile = /^\/pages\/([A-Za-z0-9._-]+)$/.exec(pathname);
       const fsFile = fromFsUrl(pathname);
       if (page) result = { status: 200, type: MIME['.html']!, body: pageShell(page[1]!) };
-      else if (harnessFile) result = serveFile(join(pagesDir, harnessFile[1]!));
+      else if (harnessFile && (harnessFile[1] === 'inference.mjs' || harnessFile[1] === 'bfi.worker.mjs')) {
+        result = { status: 200, type: MIME['.mjs']!, body: inferencePage(harnessFile[1]) };
+      } else if (harnessFile) result = serveFile(join(pagesDir, harnessFile[1]!));
       else if (fsFile !== undefined) result = serveFile(resolvePath(fsFile));
       else result = { status: 404, type: 'text/plain', body: 'not found' };
     } catch (error) {

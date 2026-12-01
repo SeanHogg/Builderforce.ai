@@ -1,0 +1,47 @@
+{
+  "started": "2026-12-01T04:05:42.410Z",
+  "browser": "156.0.8078.4",
+  "adapter": {
+    "vendor": "amd",
+    "architecture": "rdna-2",
+    "fallback": false
+  },
+  "model": "bonsai-1.7b-q1_0",
+  "download": {
+    "ms": 7026.399999976158
+  },
+  "load": {
+    "ms": 26709
+  },
+  "completion": {
+    "timeToFirstTokenMs": 5690.300000011921,
+    "decodeTokensPerSecond": 0.5166051660516605,
+    "completionChunks": 8,
+    "promptTokens": 31,
+    "prefillTokensPerSecond": 5.447867423498771,
+    "totalMs": 19240.899999976158,
+    "reusedTokens": null
+  },
+  "peakResidentBytes": 5935677440,
+  "samples": 15,
+  "modelRepository": "prism-ml/Bonsai-1.7B-gguf",
+  "revision": "210a9e99f79cb184909d49595906526eb2b3dd9a",
+  "file": "Bonsai-1.7B-Q1_0.gguf",
+  "bytes": 248302272,
+  "sha256": "3d7c6c90dd98717a203adb22d5eacd2581850e40aa5327e144b97766cae5f7e3",
+  "protocol": "Downloaded the pinned file, verified SHA-256, and streamed it from loopback into the production browser store. Loaded the engine with a one-token warmup. Set the Playwright context offline before asking 'Name three uses of a hash map.' with an eight-token cap.",
+  "memoryMethod": "Largest sampled sum of Windows WorkingSet64 over the Chromium process IDs returned by CDP SystemInfo.getProcessInfo. Includes shared pages per process and excludes dedicated GPU memory. Samples span browser setup through completion.",
+  "hardwareDriver": "AMD Radeon 32.0.21045.29003",
+  "noGpuControl": {
+    "chromiumArgs": [
+      "--disable-webgpu",
+      "--disable-gpu",
+      "--disable-software-rasterizer"
+    ],
+    "adapter": false,
+    "gpuModelState": "unsupported",
+    "gpuReason": "webgpu_unavailable",
+    "cpuModelState": "absent",
+    "cpuBackend": "cpu"
+  }
+}
