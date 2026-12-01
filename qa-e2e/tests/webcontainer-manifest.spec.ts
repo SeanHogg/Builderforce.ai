@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test';
+import { checkRedisRecovery, redisQueueApp } from '../fixtures/webcontainer-redis';
 import { build } from 'esbuild';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -61,6 +62,17 @@ async function launchKit(directory: string, kitName: string, extras: string[]) {
 }
 
 const previewBody = (page: Page) => page.frameLocator('iframe').first().locator('body');
+
+for (const host of ['Browser Run', 'IDE launcher'] as const) {
+  test(`${host} recovers an acknowledged Redis queue message after renderer termination`, async ({ page, context, directory }, info) => {
+    const launcher = await launchReferenceApp(directory, redisQueueApp);
+    try {
+      await checkRedisRecovery(host, page, context, info, launcher.url, bootProjectRun);
+    } finally {
+      await launcher.close();
+    }
+  });
+}
 
 for (const [kit, language] of [['react-fastapi', 'python'], ['react-laravel', 'php']] as const) {
   test(`${kit} serves its API through the manifest ingress`, async ({ page, directory }) => {
