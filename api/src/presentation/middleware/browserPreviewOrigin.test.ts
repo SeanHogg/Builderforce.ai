@@ -351,6 +351,14 @@ describe('preview training extension', () => {
       expect(registration?.kind === 'response' && registration.response.status).toBe(403);
       upstream.mockResolvedValueOnce(new Response('<html>', { headers: { 'Content-Type': 'text/html' } }));
       expect((await get(url)).status).toBe(502);
+      // Regression: an unreachable upstream was an uncaught rejection (a 500), not the 502 the page handles.
+      upstream.mockRejectedValueOnce(new TypeError('network down'));
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      try {
+        expect((await get(url)).status).toBe(502);
+      } finally {
+        warn.mockRestore();
+      }
     } finally {
       upstream.mockRestore();
     }

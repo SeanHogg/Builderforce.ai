@@ -157,10 +157,14 @@ export async function handleBrowserPreviewOrigin(request: Request, options: Prev
       return { kind: 'response', response: respond(403, null, documentHeaders) };
     }
     // Mirror only our built Worker module, without forwarding user headers, queries or redirects.
+    // An unreachable upstream is the same 502 as a bad answer, not an uncaught 500 on the preview host.
     const asset = await fetch(DEFAULT_APP_ORIGIN + '/runtime-assets/torch-extension.js', {
       method: request.method, redirect: 'manual',
+    }).catch((error: unknown) => {
+      console.warn('[preview] training extension fetch failed', error);
+      return null;
     });
-    if (asset.status !== 200 || !/^(?:text|application)\/javascript(?:;|$)/i.test(asset.headers.get('Content-Type') ?? '')) {
+    if (!asset || asset.status !== 200|| !/^(?:text|application)\/javascript(?:;|$)/i.test(asset.headers.get('Content-Type') ?? '')) {
       return { kind: 'response', response: respond(502, 'Training extension unavailable.', documentHeaders) };
     }
     return { kind: 'response', response: respond(200, request.method === 'HEAD' ? null : asset.body, PREVIEW_HEADERS.workerScript([])) };
