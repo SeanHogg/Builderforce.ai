@@ -100,7 +100,7 @@
     "@webdit/torch": "file:../webdit/torch",
     "@huggingface/transformers": "^3.8.1",
     "@seanhogg/builderforce-sdk": "^0.8.1",
-    "@seanhogg/builderforce-webcontainers": "^2026.11.29",
+    "@seanhogg/builderforce-webcontainers": "2026.11.30",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.7.2",
@@ -119,6 +119,10 @@
     "vitest": "^4.1.12"
   },
   "pnpm": {
+    "patchedDependencies": {
+      "@seanhogg/builderforce-webcontainers@2026.11.30": "../patches/webcontainers/builderforce-webcontainers.patch",
+      "@seanhogg/builderforce-webcontainers-core@2026.11.30": "../patches/webcontainers/builderforce-webcontainers-core.patch"
+    },
     "overrides": {
       "sharp": "0.35.5",
       "esbuild": "^0.28.2",

@@ -225,8 +225,12 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
     } }],
   });
   // Drop the launch token so this page hosts only the project Run under test.
-  await page.goto(address.origin);
-  await page.evaluate(app.outputFiles[0]!.text);
+  const loadPage = async (target: Page) => {
+    await target.goto(address.origin);
+    await target.evaluate(app.outputFiles[0]!.text);
+  };
+  await loadPage(page);
+  return loadPage;
 }
 
 test('IDE Stop unloads the guest and restarting its launcher preserves acknowledged database state', async ({ page, context, directory }) => {
@@ -273,7 +277,7 @@ for (const [kit, language, extras] of [
     try {
       const nested = language === 'nested';
       const recover = language === 'journal' || language === 'snapshot';
-      await bootProjectRun(page, launcher.url, undefined, '42', recover);
+      const reopen = await bootProjectRun(page, launcher.url, undefined, '42', recover);
       if (recover) {
         files['.builderforce/builderforce.json'] = JSON.stringify({ version: 1,
           capabilities: { state: { source: language, tempFiles: language === 'snapshot' ? 'durable' : 'ephemeral' } },
@@ -358,7 +362,7 @@ for (const [kit, language, extras] of [
         await page.close();
 
         const replacement = await context.newPage();
-        await bootProjectRun(replacement, launcher.url, undefined, '42', true);
+        await reopen(replacement);
         const restored = await replacement.evaluate(id => window.readRunWorkspace(id), checkpointId);
         expect(restored.label).toBe('pre-run');
         expect(restored.files['marker.txt']).toBe('baseline');
@@ -567,3 +571,83 @@ test('browser manifest schedules command and HTTP jobs in the declared service',
     await launcher.close();
   }
 });
+
+async function launchReferenceApp(directory: string, files: Record<string, string>) {
+  const projectDir = join(directory, 'reference');
+  for (const [name, source] of Object.entries(files)) {
+    const path = join(projectDir, name);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, source);
+  }
+  const { createLocalLauncher } = await import(launcherModule);
+  return createLocalLauncher({ projectDir, tls: { storeDir: join(directory, 'ca') } });
+}
+
+const bucketApp = {
+  'builderforce.json': JSON.stringify({
+    version: 1,
+    resources: { files: { type: 'object-storage' } },
+    services: {
+      api: { runtime: 'node', role: 'backend', command: 'node api.js', port: 3001, uses: ['files'] },
+      web: { runtime: 'node', role: 'frontend', command: 'node web.js', port: 3000, dependsOn: ['api'] },
+    },
+    ingress: { routes: [{ path: '/api', service: 'api' }, { path: '/', service: 'web' }] },
+  }),
+  'web.js': `require('http').createServer((q, s) => {
+    s.setHeader('content-type', 'text/html');
+    s.end('<html><body>' + (process.env.S3_ENDPOINT ? 'unexpected bucket grant' : 'Private bucket') + '</body></html>');
+  }).listen(3000);`,
+  'api.js': `require('http').createServer(async (q, s) => {
+    try {
+      const bucket = q.url.includes('undeclared') ? 'other' : process.env.FILES_BUCKET;
+      const response = await fetch(process.env.S3_ENDPOINT + '/' + bucket + '/message', {
+        method: q.method, ...(q.method === 'PUT' ? { body: 'acknowledged object' } : {}),
+      });
+      s.writeHead(response.status); s.end(await response.text());
+    } catch (error) { s.writeHead(500); s.end(String(error)); }
+  }).listen(3001);`,
+};
+
+for (const host of ['Browser Run', 'IDE launcher']) {
+  test(host + ' recovers its private manifest bucket after renderer loss', async ({ page, context, directory }) => {
+    test.setTimeout(360_000);
+    const launcher = await launchReferenceApp(directory, bucketApp);
+    let reload: ((target: Page) => Promise<void>) | undefined;
+    const open = async (target: Page) => {
+      if (host === 'IDE launcher') {
+        await target.goto(launcher.url);
+        const body = previewBody(target);
+        await expect(body).toHaveText('Private bucket', { timeout: 120_000 });
+        return body;
+      }
+      if (reload) await reload(target);
+      else reload = await bootProjectRun(target, launcher.url);
+      await target.evaluate(files => window.runManifestKit(files), bucketApp);
+      await target.waitForFunction(() => Boolean(window.manifestRunSession.url('web')), undefined, { timeout: 120_000 });
+      await target.evaluate(() => {
+        const frame = document.createElement('iframe');
+        frame.id = 'bucket-preview';
+        frame.src = window.manifestRunSession.url('web');
+        document.body.append(frame);
+      });
+      const body = target.frameLocator('#bucket-preview').locator('body');
+      await expect(body).toHaveText('Private bucket', { timeout: 120_000 });
+      return body;
+    };
+    try {
+      const body = await open(page);
+      expect(await body.evaluate(async () => (await fetch('/api/object', { method: 'PUT' })).status)).toBe(200);
+      expect(await body.evaluate(async () => (await fetch('/api/undeclared')).status)).toBe(404);
+      const devtools = await context.newCDPSession(page);
+      const crashed = page.waitForEvent('crash');
+      void devtools.send('Page.crash').catch(() => undefined);
+      await crashed;
+      await page.close();
+      const replacement = await context.newPage();
+      const recovered = await open(replacement);
+      expect(await recovered.evaluate(async () => (await fetch('/api/object')).text())).toBe('acknowledged object');
+    } finally {
+      await launcher.close();
+    }
+  });
+}
