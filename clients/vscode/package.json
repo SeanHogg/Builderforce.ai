@@ -1516,8 +1516,8 @@
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "@seanhogg/builderforce-memory-mcp": "^2026.10.96",
     "@seanhogg/builderforce-studio": "link:../../studio",
-    "@seanhogg/builderforce-webcontainers": "^2026.11.29",
-    "@seanhogg/builderforce-webcontainers-core": "^2026.11.29",
+    "@seanhogg/builderforce-webcontainers": "2026.11.30",
+    "@seanhogg/builderforce-webcontainers-core": "2026.11.30",
     "@types/mocha": "^10.0.10",
     "@types/node": "^20.14.0",
     "@types/react": "^19.3.0",
@@ -1561,7 +1561,8 @@
   },
   "pnpm": {
     "patchedDependencies": {
-      "@seanhogg/builderforce-webcontainers@2026.11.29": "patches/webcontainers-launcher-diagnostics.patch"
+      "@seanhogg/builderforce-webcontainers@2026.11.30": "../../patches/webcontainers/builderforce-webcontainers.patch",
+      "@seanhogg/builderforce-webcontainers-core@2026.11.30": "../../patches/webcontainers/builderforce-webcontainers-core.patch"
     },
     "overrides": {
       "sharp": "0.35.5",

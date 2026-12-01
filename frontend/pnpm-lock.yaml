@@ -28,6 +28,12 @@ patchedDependencies:
   '@cloudflare/next-on-pages@1.13.16':
     hash: d3c629de11483f1518faeb215472cf738e5a71f96d1339f96b179596fe84bdc8
     path: patches/@cloudflare__next-on-pages@1.13.16.patch
+  '@seanhogg/builderforce-webcontainers-core@2026.11.30':
+    hash: 510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c
+    path: ../patches/webcontainers/builderforce-webcontainers-core.patch
+  '@seanhogg/builderforce-webcontainers@2026.11.30':
+    hash: 9f4b0ce19ccfc5cc1fabc9ee1a8fd3a539e7ffa3e667eaaef4dba39803635a0b
+    path: ../patches/webcontainers/builderforce-webcontainers.patch
 
 importers:
 
@@ -91,11 +97,11 @@ importers:
         specifier: link:../studio
         version: link:../studio
       '@seanhogg/builderforce-webcontainers':
-        specifier: ^2026.11.30
-        version: 2026.11.30(@typescript/typescript6@6.0.2)
+        specifier: 2026.11.30
+        version: 2026.11.30(patch_hash=9f4b0ce19ccfc5cc1fabc9ee1a8fd3a539e7ffa3e667eaaef4dba39803635a0b)(@typescript/typescript6@6.0.2)
       '@seanhogg/builderforce-webcontainers-core':
-        specifier: ^2026.11.30
-        version: 2026.11.30(@typescript/typescript6@6.0.2)
+        specifier: 2026.11.30
+        version: 2026.11.30(patch_hash=510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c)(@typescript/typescript6@6.0.2)
       '@xterm/addon-fit':
         specifier: ^0.10.0
         version: 0.10.0(@xterm/xterm@5.5.0)
@@ -6616,16 +6622,16 @@ snapshots:
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.30(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers-core@2026.11.30(patch_hash=510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c)(@typescript/typescript6@6.0.2)':
     dependencies:
       es-module-lexer: 1.7.0
       fflate: 0.8.3
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@seanhogg/builderforce-webcontainers@2026.11.30(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers@2026.11.30(patch_hash=9f4b0ce19ccfc5cc1fabc9ee1a8fd3a539e7ffa3e667eaaef4dba39803635a0b)(@typescript/typescript6@6.0.2)':
     dependencies:
-      '@seanhogg/builderforce-webcontainers-core': 2026.11.30(@typescript/typescript6@6.0.2)
+      '@seanhogg/builderforce-webcontainers-core': 2026.11.30(patch_hash=510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c)(@typescript/typescript6@6.0.2)
       esbuild-wasm: 0.24.2
       node-forge: 1.4.3
     transitivePeerDependencies:
