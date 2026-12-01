@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -62,6 +62,10 @@ async function launchKit(directory: string, kitName: string, extras: string[], r
   const launcher = await createLocalLauncher({
     projectDir, dotnetBundleDir: process.env.BFWC_DOTNET_BUNDLE, tls: { storeDir: join(directory, 'ca') },
   });
+  if (rustApi) {
+    const bytes = await readFile(join(projectDir, 'api/health.wasm'));
+    kit.files['api/health.wasm'] = `data:application/wasm;base64,${bytes.toString('base64')}`;
+  }
   return { launcher, files: kit.files as Record<string, string> };
 }
 
@@ -118,9 +122,11 @@ test('react-node recovers an acknowledged Postgres write after renderer terminat
 
 for (const [kit, language, extras] of [
   ['react-node', 'node', ['postgres']], ['react-fastapi', 'python', []], ['react-laravel', 'php', []],
+  ['react-dotnet', 'dotnet', []], ['react-dotnet', 'rust', []],
 ] as const) {
-  test(`project Run serves ${kit} without a stored blueprint`, async ({ page, directory }) => {
-    const { launcher, files } = await launchKit(directory, kit, [...extras]);
+  test(`project Run serves ${kit} (${language}) without a stored blueprint`, async ({ page, directory }) => {
+    test.skip(language === 'dotnet' && !process.env.BFWC_DOTNET_BUNDLE, 'Set BFWC_DOTNET_BUNDLE to the extracted .NET runtime.');
+    const { launcher, files } = await launchKit(directory, kit, [...extras], language === 'rust');
     try {
       const address = new URL(launcher.url);
       const token = new URLSearchParams(address.hash.slice(1)).get('token')!;
@@ -160,6 +166,7 @@ for (const [kit, language, extras] of [
               export const loadWebcontainers = async () => ({ ...wc, startPreviewRuntime: options => wc.startPreviewRuntime({
                 ...options, cspReportUrl: undefined, previewOrigin: wc.previewOriginTemplate(${JSON.stringify(local.previewOriginTemplate)}),
                 node: { workerUrl: ${JSON.stringify(local.hostWorkerUrl)} },
+                dotnet: ${JSON.stringify(local.dotnet?.bundleUrl ? { bundleUrl: local.dotnet.bundleUrl } : undefined)},
               }) });
             `,
           }));

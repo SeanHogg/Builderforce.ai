@@ -21,6 +21,7 @@
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import type { VirtualFileSystem } from '@seanhogg/builderforce-webcontainers';
+import { projectRuntimeFiles } from '../browserRuntime/projectRuntimeFiles';
 import {
   bootSharedPreviewRuntime, releaseSharedPreviewRuntime, replaceProjectFiles, sharedPreviewRuntimeId,
 } from '@/lib/browserRuntime/previewRuntime';
@@ -124,7 +125,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
   // shared runtime is booted and taken from the workspace — so a decline names it and
   // costs nothing, rather than a start that never gets going.
   const projectFiles = new wc.VirtualFileSystem();
-  projectFiles.writeTree(files);
+  projectFiles.writeTree(projectRuntimeFiles(files));
   const judged = await acceptWorkspace(blueprint, context.projectId, files, projectFiles);
   if (token !== generation) return superseded();
   if (!judged.ok) return judged;
