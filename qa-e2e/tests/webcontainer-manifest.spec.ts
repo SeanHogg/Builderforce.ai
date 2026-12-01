@@ -43,7 +43,7 @@ const test = base.extend<{ directory: string }>({
 test.use({ ignoreHTTPSErrors: true, launchOptions: { args: ['--ignore-certificate-errors'] } });
 test.describe.configure({ timeout: 240_000 });
 
-async function launchKit(directory: string, kitName: string, extras: string[], rustApi = false) {
+async function launchKit(directory: string, kitName: string, extras: string[], rustApi = false, options: { port?: number; distDir?: string } = {}) {
   const kitModule = join(directory, 'kits.mjs');
   await build({
     stdin: { resolveDir: root, contents: `
@@ -74,7 +74,7 @@ async function launchKit(directory: string, kitName: string, extras: string[], r
 
   const { createLocalLauncher } = await import(launcherModule);
   const launcher = await createLocalLauncher({
-    ...await admitLaunchManifest({ projectDir }),
+    ...await admitLaunchManifest({ projectDir }), ...options,
     dotnetBundleDir: process.env.BFWC_DOTNET_BUNDLE,
     tls: { storeDir: join(directory, 'ca') },
   });
@@ -228,6 +228,39 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
   await page.goto(address.origin);
   await page.evaluate(app.outputFiles[0]!.text);
 }
+
+test('IDE Stop unloads the guest and restarting its launcher preserves acknowledged database state', async ({ page, context, directory }) => {
+  const distDir = join(directory, 'assets');
+  const assetModule = pathToFileURL(join(root, 'clients/vscode/scripts/launcher-assets.mjs')).href;
+  (await import(assetModule)).writeIdeLauncherAssets(distDir);
+  const registryEntry = join(directory, 'registry.mjs');
+  await build({ entryPoints: [join(root, 'clients/vscode/src/composerCommands/folderLaunchers.ts')],
+    bundle: true, platform: 'node', format: 'esm', outfile: registryEntry });
+  const { FolderLaunchers } = await import(pathToFileURL(registryEntry).href);
+  const registry = new FolderLaunchers();
+  const start = async (port?: number) => (await launchKit(directory, 'react-node', ['postgres'], false, { port, distDir })).launcher;
+  try {
+    const first = await registry.start(directory, 'local', start);
+    await page.goto(first.url);
+    const body = previewBody(page);
+    await expect.poll(() => body.evaluate(async () => (await (await fetch('/api/health')).json()).storage,
+      undefined, { timeout: 5000 }).catch(() => null), { timeout: 120_000 }).toBe('postgres');
+    expect(await body.evaluate(async () => (await fetch('/api/items', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'before IDE Stop' }) })).status)).toBe(201);
+    await registry.stop(directory);
+    await expect(page).toHaveURL('about:blank', { timeout: 15_000 });
+    const second = await registry.start(directory, 'local', start);
+    expect(new URL(second.url).origin).toBe(new URL(first.url).origin);
+    const next = await context.newPage();
+    await next.goto(second.url);
+    await expect.poll(() => previewBody(next).evaluate(async () => (await (await fetch('/api/items')).json()).items,
+      undefined, { timeout: 5000 }).catch(() => null), { timeout: 120_000 }).toContainEqual(expect.objectContaining({ name: 'before IDE Stop' }));
+    await registry.closeAll((error: unknown) => { throw error; });
+    await expect(next).toHaveURL('about:blank', { timeout: 15_000 });
+  } finally {
+    await registry.closeAll((error: unknown) => { throw error; });
+  }
+});
 
 for (const [kit, language, extras] of [
   ['react-node', 'node', ['postgres']], ['react-fastapi', 'python', []], ['react-laravel', 'php', []],

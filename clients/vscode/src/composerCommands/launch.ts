@@ -55,6 +55,7 @@ import type { ComposerReply, ComposerReplyAction } from "./reply";
 
 /** What `createLocalLauncher` is called with (its options, less what tests override). */
 export interface LaunchRequest {
+  port?: number;
   projectDir: string;
   environment?: string;
   manifestText?: string;
@@ -209,7 +210,8 @@ export function launchExecutor(deps: LaunchDeps): ComposerCommandExecutor {
     const manifestText = detected?.text;
     let launcher: RunningLauncher;
     try {
-      launcher = await launchers.start(folder.path, choice, () => deps.start({
+      launcher = await launchers.start(folder.path, choice, (port) => deps.start({
+        ...(port === undefined ? {} : { port }),
         projectDir: folder.path,
         ...(choice !== undefined ? { environment: choice } : {}),
         ...(manifestText !== undefined ? { manifestText } : {}),
@@ -288,7 +290,7 @@ export function launchExecutor(deps: LaunchDeps): ComposerCommandExecutor {
     }
     let launcher: RunningLauncher;
     try {
-      launcher = await launchers.start(file, undefined, () => deps.start(request), [target.via]);
+      launcher = await launchers.start(file, undefined, (port) => deps.start(port === undefined ? request : { ...request, port }), [target.via]);
     } catch (error) {
       return failed(error);
     }

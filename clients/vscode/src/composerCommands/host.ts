@@ -115,7 +115,10 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
   const existing = hosts.get(ctx);
   if (existing) return existing;
   const port = vscodeWorkspacePort();
-  const launchers = new FolderLaunchers(port.realPath);
+  const launchers = new FolderLaunchers(port.realPath, {
+    read: (key) => ctx.workspaceState.get<number>('launcher.port.' + key),
+    save: (key, value) => ctx.workspaceState.update('launcher.port.' + key, value),
+  });
   allLaunchers.add(launchers);
   const show = registerManifestPreview(ctx.subscriptions);
   const bundledDotnet = vscode.Uri.joinPath(ctx.extensionUri, "preview-dotnet").fsPath;

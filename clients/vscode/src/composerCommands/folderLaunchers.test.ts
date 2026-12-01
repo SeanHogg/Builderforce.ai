@@ -53,6 +53,39 @@ describe("FolderLaunchers", () => {
     expect((await launchers.running("/x"))?.environment).toBe("b");
   });
 
+  it("serializes a new start behind Stop and refuses a stale handle against its replacement", async () => {
+    const launchers = new FolderLaunchers(identity);
+    let closed!: () => void;
+    const first = { ...launcherOf("first"), port: 35001 };
+    first.close.mockImplementation(() => new Promise<void>(resolve => { closed = resolve; }));
+    await launchers.start("/x", "dev", async () => first);
+    const held = (await launchers.running("/x"))!;
+    const stopping = launchers.stop(held);
+    const start = vi.fn(async () => ({ ...launcherOf("second"), port: first.port }));
+    const next = launchers.start("/x", "staging", start);
+    await Promise.resolve();
+    expect(start).not.toHaveBeenCalled();
+    closed();
+    await stopping;
+    const second = await next;
+    expect(start).toHaveBeenCalledWith(first.port);
+    expect(await launchers.stop(held)).toBe(false);
+    expect(second.close).not.toHaveBeenCalled();
+  });
+
+  it("restores the loopback storage origin after extension deactivation", async () => {
+    const saved = new Map<string, number>();
+    const origins = { read: (key: string) => saved.get(key), save: async (key: string, port: number) => { saved.set(key, port); } };
+    const one = new FolderLaunchers(identity, origins);
+    await one.start("/project", "dev", async () => ({ ...launcherOf("one"), port: 35002 }));
+    await one.closeAll(() => undefined);
+    const two = new FolderLaunchers(identity, origins);
+    const reopen = vi.fn(async () => ({ ...launcherOf("two"), port: 35002 }));
+    await two.start("/project", "dev", reopen);
+    expect(reopen).toHaveBeenCalledWith(35002);
+    await two.closeAll(() => undefined);
+  });
+
   it("reports a close that fails by rejecting the replacing launcher, and forgets it", async () => {
     const launchers = new FolderLaunchers(identity);
     const held = launcherOf("held");

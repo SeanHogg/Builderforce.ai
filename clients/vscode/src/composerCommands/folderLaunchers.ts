@@ -16,6 +16,7 @@ import { canonicalKey, realPathOrSelf } from "./realPath";
 export interface RunningLauncher {
   /** `https://localhost:<port>/#token=…` — the fragment carries the per-launch token. */
   readonly url: string;
+  readonly port?: number;
   /** The local CA the launcher's HTTPS certificate chains to (`LocalLauncher.ca`); null/absent without TLS. */
   readonly ca?: LauncherCa | null;
   close(): Promise<void>;
@@ -38,9 +39,15 @@ interface Entry extends HeldLauncher {
 
 export class FolderLaunchers {
   private readonly byKey = new Map<string, Entry>();
+  private readonly closing = new Map<string, Promise<boolean>>();
+  private readonly ports = new Map<string, number>();
+  private disposed = false;
 
   /** `realPath` is the workspace port's, so launchers and the scope checks resolve links the same way. */
-  constructor(private readonly realPath: (file: string) => Promise<string> = realPathOrSelf) {}
+  constructor(
+    private readonly realPath: (file: string) => Promise<string> = realPathOrSelf,
+    private readonly origins?: { read(key: string): number | undefined; save(key: string, port: number): PromiseLike<void> },
+  ) {}
 
   private async keyOf(path: string): Promise<string> {
     return canonicalKey(await this.realPath(path));
@@ -74,16 +81,30 @@ export class FolderLaunchers {
   async start(
     folder: string,
     environment: string | undefined,
-    start: () => Promise<RunningLauncher>,
+    start: (port?: number) => Promise<RunningLauncher>,
     reachedBy: readonly string[] = [],
   ): Promise<RunningLauncher> {
     const key = await this.keyOf(folder);
+    if (this.disposed) throw new Error("The launcher registry was closed");
     const prior = this.byKey.get(key);
     if (prior && prior.environment === environment) return prior.launcher;
     // Registered at once (nothing awaited since the lookup), so the NEWEST request always replaces the newest entry. A held launcher
     // for another environment is closed first, and this start waits for that close — no two servers overlap, and a close that fails
     // rejects this launcher (which the caller reports).
-    const launcher = (prior ? this.stopEntry(prior) : Promise.resolve()).then(() => start());
+    const closing = prior ? this.stopEntry(prior) : this.closing.get(key);
+    const launcher = Promise.resolve(closing).then(async () => {
+      if (this.disposed) throw new Error("The launcher registry was closed");
+      // Browser storage is partitioned by port. Replacing a launcher must reopen
+      // the existing project origin so acknowledged native database writes survive.
+      const previousPort = this.ports.get(key) ?? this.origins?.read(key);
+      const opened = await start(previousPort);
+      if (opened.port !== undefined && opened.port !== previousPort) {
+        try { await this.origins?.save(key, opened.port); }
+        catch (error) { await opened.close(); throw error; }
+        this.ports.set(key, opened.port);
+      }
+      return opened;
+    });
     const names = new Set([key, ...reachedBy.map(canonicalKey)]);
     const entry: Entry = { key, path: folder, environment, launcher, names };
     this.byKey.set(key, entry);
@@ -96,27 +117,27 @@ export class FolderLaunchers {
   /** Close the folder's launcher (by path, or the held one given). False when none was running. */
   async stop(target: string | HeldLauncher): Promise<boolean> {
     const entry = this.byKey.get(typeof target === "string" ? await this.keyOf(target) : target.key);
-    return entry ? this.stopEntry(entry) : false;
+    if (!entry || (typeof target !== "string" && target !== entry)) return false;
+    return this.stopEntry(entry);
   }
 
-  private async stopEntry(entry: Entry): Promise<boolean> {
+  private stopEntry(entry: Entry): Promise<boolean> {
     if (this.byKey.get(entry.key) === entry) this.byKey.delete(entry.key);
-    const launcher = await entry.launcher.catch(() => undefined);
-    await launcher?.close();
-    return launcher !== undefined;
+    const closing = entry.launcher.then(async launcher => {
+      await launcher.close();
+      return true;
+    }, () => false).finally(() => {
+      if (this.closing.get(entry.key) === closing) this.closing.delete(entry.key);
+    });
+    this.closing.set(entry.key, closing);
+    return closing;
   }
 
-  /** Close them all (deactivate). Each close is started at once; failures are reported to `onError`. */
-  closeAll(onError: (error: unknown) => void): Promise<void> {
-    const entries = [...this.byKey.values()];
-    this.byKey.clear();
-    return Promise.all(entries.map(async (entry) => {
-      try {
-        const launcher = await entry.launcher.catch(() => undefined);
-        await launcher?.close();
-      } catch (error) {
-        onError(error);
-      }
-    })).then(() => undefined);
+  /** Deactivation also waits for closes already requested by Stop or replacement. */
+  async closeAll(onError: (error: unknown) => void): Promise<void> {
+    this.disposed = true;
+    const pending = new Set(this.closing.values());
+    for (const entry of [...this.byKey.values()]) pending.add(this.stopEntry(entry));
+    for (const result of await Promise.allSettled(pending)) if (result.status === "rejected") onError(result.reason);
   }
 }
