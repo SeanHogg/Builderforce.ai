@@ -598,6 +598,12 @@ export const APPROVED_THIS_PUSH = [
     reason: 'Operator approval 2026-11-25: close-out now runs inside the run, so isRunning stays true until the close-out settles (bounded by settleMs) and the joined request is applied by that run on release. The invariant (no second run starts; the words are not dropped) is unchanged. Earlier: intended change (chat #276, 2026-11-19), the ticket backstops read the tickets of the chat only where the catalog carries the listing tool.',
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'brain-embedded/src/runStore/progressGuard.advisory.test.ts',
+    changed: 'Deleted with the module it tested (progressGuard.ts, progressBudget.ts, cacheServedStreak.ts).',
+    reason: 'Operator approval 2026-12-01 (standing approval): the Brain progress guard had no live caller after the ship-policy ladder moved into packages/agent-run (loopGuards); dead code is deleted with its tests, and the live ladder stays covered by packages/agent-run/test/guards/loopGuards.test.ts.',
+    approvedBy: APPROVED_BY,
+  },
 ];
 
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];
