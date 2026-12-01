@@ -121,8 +121,11 @@ function runStep(root, task, argv, deadline) {
       } catch { logFile = undefined; }
     }
     const toFile = logFd !== undefined;
+    // Never detached on Windows: a detached child gets no console, so its console grandchild (cmd/pnpm shim -> node/tsc) opens a
+    // NEW visible terminal window that windowsHide cannot reach. Windows does not kill a child when its parent exits, so an
+    // undetached background typecheck still outlives the hook (and taskkill /T still reaches the tree for timeouts).
     const child = spawn(command.file, command.args, {
-      cwd: join(root, task.dir), shell: command.shell, windowsHide: true, detached: toFile || process.platform !== 'win32', env,
+      cwd: join(root, task.dir), shell: command.shell, windowsHide: true, detached: process.platform !== 'win32', env,
       stdio: toFile ? ['ignore', logFd, logFd] : ['ignore', 'pipe', 'pipe'],
     });
     live.add(child);

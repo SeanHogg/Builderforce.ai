@@ -9,15 +9,15 @@
  * treats as offline — the replica stays on screen.
  *
  * Session facts (role, roster, personal viewport) are not board records: when the caller wants them
- * (`onDetail`), `read` fetches the session detail in parallel with the pull — `creationSessionsApi`
- * has no lighter role/roster read.
+ * (`onDetail`), `read` fetches the session's collaboration view (`creationSessionCollaborationApi`,
+ * no canvas graph) in parallel with the pull.
  *
  * The client also drops any record whose board was not asked for: an API that predates `boardIds`
  * ignores the field and answers with the whole destination.
  */
 
 import { CANVAS_ENTITY_TYPES, type EntityDestination, type LocalRecord, type SyncTransport } from '@builderforce/local-first';
-import { creationSessionsApi, type CreationSessionCollaboration } from '@/lib/builderforceApi';
+import { creationSessionCollaborationApi, type CreationSessionCollaboration } from '@/lib/creationSessionCollaborationApi';
 import type { BoardReconcileSource } from './boardOpen';
 import { CANVAS_BOARD, snapshotsFromPulledRecords, type ServerBoardSnapshot } from './boardRecords';
 
@@ -83,7 +83,7 @@ export function createPullBoardSource(deps: PullBoardSourceDeps): BoardReconcile
       const { onDetail, onSnapshot } = deps;
       const [snapshots, detail] = await Promise.allSettled([
         pullBoardSnapshots(deps, [boardId]),
-        onDetail ? creationSessionsApi.collaboration(boardId) : Promise.resolve(undefined),
+        onDetail ? creationSessionCollaborationApi.get(boardId) : Promise.resolve(undefined),
       ]);
       if (snapshots.status === 'rejected') throw snapshots.reason;
       const snapshot = snapshots.value.find((candidate) => candidate.id.toLowerCase() === boardId.toLowerCase());

@@ -8498,10 +8498,6 @@ export interface CreationSessionDetail {
   personalViewport?: { x?: number; y?: number; zoom?: number } | null;
 }
 
-export type CreationSessionCollaboration = Pick<CreationSessionDetail, 'role' | 'members' | 'currentUserId' | 'personalViewport'> & {
-  session: Pick<CreationSessionDetail['session'], 'id' | 'canvasRevision' | 'branchParentSessionId'>;
-};
-
 export interface CreationProjectPrdVersion {
   id: string;
   specId: string;
@@ -8798,7 +8794,6 @@ export const creationSessionsApi = {
   claim: (body: CreationGraphInput & { clientSessionId: string; title: string; initialPrompt?: string; timeline?: Array<{ clientMessageId: string; role: 'user' | 'assistant' | 'system'; body: string; metadata?: CreationTimelineMessage['metadata']; createdAt: string }> }) =>
     request<{ session: { id: string; title?: string; revision?: number; claimed: true; replayed?: boolean } }>('/api/creation-sessions/claim', { method: 'POST', body: JSON.stringify(body) }),
   get: (id: string): Promise<CreationSessionDetail> => request(`/api/creation-sessions/${encodeURIComponent(id)}`),
-  collaboration: (id: string): Promise<CreationSessionCollaboration> => request(`/api/creation-sessions/${encodeURIComponent(id)}?view=collaboration`),
   outcomeMetrics: (id: string): Promise<CreationOutcomeMetrics> => request(`/api/creation-sessions/${encodeURIComponent(id)}/outcome-metrics`),
   attributedOutcomes: (id: string): Promise<AttributedOutcomes> => request(`/api/creation-sessions/${encodeURIComponent(id)}/attributed-outcomes`),
   proofJourney: (id: string): Promise<ProofJourney> => request(`/api/creation-sessions/${encodeURIComponent(id)}/proof-journey`),
