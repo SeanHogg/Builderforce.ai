@@ -55,7 +55,7 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 
 ## Completion status
 
-Twelve of the twenty entries meet their acceptance criteria: WC-01, WC-03, WC-04, WC-07, WC-11, WC-14, WC-15, WC-16, WC-17, WC-18, WC-19 and WC-20. Eight entries remain open. Local Chromium tests exercise both hosts, database crash recovery, project isolation and training checkpoint recovery. Deployed enforcement, additional runtime providers, scheduling, isolation and training recovery have separate acceptance criteria below.
+Fourteen of the twenty entries meet their acceptance criteria. WC-02, WC-05 and WC-06 await deployed security evidence. WC-08 awaits verification of the packaged repair. Provider integration and recovery verification continue for WC-10 and WC-13.
 
 ## Local acceptance tests
 
@@ -237,7 +237,7 @@ acceptance:
   - A host that cannot run .NET or Rust reports the capability as unsupported and fails explicitly rather than silently.
 evidence:
   - 2026-12-01 the .NET launcher probe did not reach a live API. A second probe supplied the local WASM bundle and reported DLL fetch failures. The runtime bundle generator repair bf7d037 corrected assembly identities. Chromium subsequently reached the repaired React/.NET kit through /api/health and the API identified its runtime as dotnet.
-blocker: The published .NET bundle needs the assembly repair. Chromium passed both the ASP.NET and prebuilt Rust/WASI manifest cases through Browser Run and the IDE launcher. The .NET cases used the rebuilt bundle.
+blocker: The corrected SDK build passed on both hosts. Verification of the CI-packaged VSIX and the new immutable preview bundle remains pending.
 ```
 
 ### WC-09 — Database and storage providers
@@ -246,7 +246,7 @@ blocker: The published .NET bundle needs the assembly repair. Chromium passed bo
 id: WC-09
 program: webcontainers
 priority: P0
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies:
@@ -256,7 +256,7 @@ acceptance:
   - Manifest-declared databases and storage are provisioned by a provider and reached by the API through the service graph.
   - Database and storage state survives a forced-termination recovery test using database-native persistence.
 evidence:
-  - 2026-12-01 qa-e2e/tests/webcontainer-manifest.spec.ts created an item through the React preview and Node API, verified HTTP 201, crashed the renderer, reopened the project and read the item through the API from Postgres. Generic storage provisioning and recovery remain open.
+  - PostgreSQL returned an acknowledged row after forced renderer termination. On both Browser Run and the installed IDE launcher the manifest API wrote a private S3 object, denied access to an undeclared bucket and recovered the original bytes after forced renderer termination. The pinned provider uses IndexedDB transactions for acknowledged writes.
 blocker: null
 ```
 
@@ -304,7 +304,7 @@ blocker: null
 id: WC-12
 program: webcontainers
 priority: P0
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies:
@@ -313,7 +313,7 @@ objective: Environment lifecycle management.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - 2026-12-01 browser sessions share a single disposal operation across concurrent stops and revocations. Stopped sessions release the lease and stop exposing service URLs or accepting restarts.
+  - Browser start, replacement, revocation and expiry release runtime claims and reservations. Real Chromium IDE Stop and extension shutdown unloaded the guest. Reopening the project preserved the origin and recovered its acknowledged PostgreSQL row. Concurrent and stale handles are covered by lifecycle tests.
 blocker: null
 ```
 
