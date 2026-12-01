@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { NetworkDenialViolation, runDeniedWorkPhase, runNetworkDenialScenario, type NetworkDenialDriver, type OfflineWorkState } from '../../packages/local-first/src/networkDenialScenario.js';
 import { startFakeSyncServer } from '../../packages/local-first/src/acceptance/fakeSyncServer.js';
-import { accountBrowserRequests, browserRecorderArgs } from '../src/offline/browserRecorder.js';
+import { accountBrowserRequests, browserRecorderArgs, logBrowserPlatformRequests } from '../src/offline/browserRecorder.js';
 
 const TICKET = 'Packaged offline task';
 const SYNC_PATH = '/api/sync/v1/push';
@@ -39,6 +39,15 @@ async function startRovrGateway(profile: string, fakeSyncBase: string) {
       response.end(JSON.stringify({ token: 'fixture-token', tenantId: 7, userId: 'offline-account' }));
       return;
     }
+    // A signed-in, online panel lists the account's chats for its history rollup (App.tsx
+    // `serverChats`) on every sign-in / list change — a legitimate authenticated read that
+    // scales with panel renders, so it is an expected endpoint rather than a leak.
+    if (request.method === 'GET' && path === '/gateway/api/brain/chats' && request.headers.authorization === 'Bearer fixture-token') {
+      request.resume();
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end('[]');
+      return;
+    }
     if (request.method === 'POST' && path === `/gateway${SYNC_PATH}` && request.headers.authorization === 'Bearer fixture-token') {
       try {
         const body: Buffer[] = [];
@@ -54,7 +63,7 @@ async function startRovrGateway(profile: string, fakeSyncBase: string) {
       return;
     }
     request.resume();
-    unexpected.push(`${request.method} ${path}`);
+    unexpected.push(`${request.method} ${request.headers.host ?? 'builderforce.ai'}${path}`);
     response.writeHead(404).end();
   });
   server.on('connection', () => { connections += 1; });
@@ -87,6 +96,7 @@ async function runRovr(inject: boolean): Promise<void> {
   let page: Page;
   let worker: Worker;
   let attempted = () => 0;
+  let platformLog = (): string[] => [];
   let gateway: Awaited<ReturnType<typeof startRovrGateway>> | undefined;
   let granted = false;
   let configured = false;
@@ -113,6 +123,7 @@ async function runRovr(inject: boolean): Promise<void> {
         `--disable-extensions-except=${directory}`, `--load-extension=${directory}`],
     });
     attempted = accountBrowserRequests(context);
+    platformLog = logBrowserPlatformRequests(context);
     worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     if (gateway && !configured) {
       await setStorage({
@@ -179,7 +190,14 @@ async function runRovr(inject: boolean): Promise<void> {
       async observed() {
         const observed = server.observed();
         const gatewayTraffic = (granted ? gateway?.unexpected.length : gateway?.connections()) ?? 0;
-        return { ...observed, platformConnections: observed.platformConnections + gatewayTraffic };
+        // Name the offenders: gateway requests that were not the token exchange / authenticated push,
+        // and every browser-seen platform request that bypassed the gateway for the recorder.
+        const viaRecorder = platformLog().filter((line) => !line.split(' ')[1]!.startsWith('builderforce.ai/'));
+        return {
+          ...observed,
+          platformConnections: observed.platformConnections + gatewayTraffic,
+          unexpected: granted ? [...(gateway?.unexpected.map((line) => `gateway ${line}`) ?? []), ...viaRecorder.map((line) => `recorder ${line}`)] : [],
+        };
       },
       async grant() {
         granted = true;

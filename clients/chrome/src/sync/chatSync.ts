@@ -90,7 +90,7 @@ async function ensureServerChat(deps: ChatSyncDeps, localId: number, scope: stri
   if (chat.memoryEnabled === false) {
     await deps.api
       .request(`/api/brain/chats/${created.id}`, { method: 'PATCH', json: { memoryEnabled: false }, ...(scope !== undefined ? { asScope: scope } : {}) })
-      .catch(() => undefined);
+      .catch((error: unknown) => deps.onError?.(error));
   }
   await deps.records.updateChat(localId, { serverId: created.id });
   return created.id;

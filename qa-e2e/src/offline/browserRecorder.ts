@@ -17,6 +17,16 @@ export function browserRecorderArgs(port: number): string[] {
   ];
 }
 
+/** Every platform request the context saw, as "METHOD host/path" — evidence for a denial failure. */
+export function logBrowserPlatformRequests(context: BrowserContext): () => string[] {
+  const seen: string[] = [];
+  context.on('request', (request) => {
+    const url = new URL(request.url());
+    if (isPlatformHost(url.hostname)) seen.push(`${request.method()} ${url.host}${url.pathname}`);
+  });
+  return () => [...seen];
+}
+
 /** Chromium's request events report attempted traffic before a socket is opened. */
 export function accountBrowserRequests(context: BrowserContext): () => number {
   let attempted = 0;

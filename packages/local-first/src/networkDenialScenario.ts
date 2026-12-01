@@ -20,7 +20,12 @@ export interface NetworkDenialDriver {
   /** Count platform attempts in the current host, excluding requests the policy refused. */
   account(): Promise<{ attempted: number }>;
   /** Accumulated OS/transport observations independent of the application's account. */
-  observed(): Promise<{ platformConnections: number; syncPushes: number }>;
+  observed(): Promise<{
+    platformConnections: number;
+    syncPushes: number;
+    /** The requests behind `platformConnections`, as "METHOD host/path" — named in the failure so CI shows who connected. */
+    unexpected?: readonly string[];
+  }>;
   /** Grant sync against the fake server and wait for the live surface to present its receipt. */
   grant(identity: OfflineWorkIdentity): Promise<void>;
 }
@@ -73,8 +78,9 @@ export async function runNetworkDenialScenario(driver: NetworkDenialDriver): Pro
   await driver.grant(identity);
   const result = await driver.read(identity);
   assertWork(driver.host, result, identity, 'synced', 'grant');
-  const { platformConnections, syncPushes } = await driver.observed();
-  check(driver.host, platformConnections === 0, 'grant', `observed ${platformConnections} unexpected platform connections`);
+  const { platformConnections, syncPushes, unexpected } = await driver.observed();
+  const named = unexpected && unexpected.length > 0 ? `: ${unexpected.join('; ')}` : '';
+  check(driver.host, platformConnections === 0, 'grant', `observed ${platformConnections} unexpected platform connections${named}`);
   check(driver.host, syncPushes === 1, 'grant', `expected one sync push, saw ${syncPushes}`);
   return result;
 }

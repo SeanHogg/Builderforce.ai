@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { createRequire } from "node:module";
 
 export const MEMORY_PACKAGE = "@seanhogg/builderforce-memory";
 
@@ -11,11 +10,13 @@ type ExportEntry = string | { types?: string; import?: string };
  * packages compiled here install nothing, so every memory subpath they import resolves from here.
  */
 export function memoryInstallDir(from: string = import.meta.dirname): string | null {
-  const require = createRequire(join(from, "package.json"));
-  try {
-    return dirname(require.resolve(`${MEMORY_PACKAGE}/package.json`));
-  } catch {
-    return null;
+  // Node's own lookup (each ancestor's node_modules), done by hand: memory's `exports` map lists
+  // neither `./package.json` nor a `require` condition, so require.resolve throws
+  // ERR_PACKAGE_PATH_NOT_EXPORTED for it even when it is installed.
+  for (let dir = from; ; dir = dirname(dir)) {
+    const candidate = join(dir, "node_modules", MEMORY_PACKAGE);
+    if (existsSync(join(candidate, "package.json"))) return candidate;
+    if (dir === dirname(dir)) return null;
   }
 }
 

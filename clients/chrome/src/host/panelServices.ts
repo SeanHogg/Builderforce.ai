@@ -152,7 +152,9 @@ export async function createPanelServices(): Promise<PanelServices> {
   const release = chrome.runtime.getManifest().version;
 
   const reportError = (error: unknown, operation: string): void => {
-    void sendRuntime({ type: 'rovr.error.report', event: errorEvent(error, { operation, release }) }).catch(() => undefined);
+    // Never reported again (that would recurse): a failure to deliver goes to the console.
+    void sendRuntime({ type: 'rovr.error.report', event: errorEvent(error, { operation, release }) })
+      .catch((delivery: unknown) => console.warn(`Rovr: could not deliver error report for ${operation}`, delivery, error));
   };
 
   // The Brain loop's step rows: durable in IndexedDB, drained on open. Their sender is the

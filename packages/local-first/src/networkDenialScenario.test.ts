@@ -75,6 +75,27 @@ function memoryDriver(host: NetworkDenialHost, injection: 'none' | 'attempt' | '
   };
 }
 
+describe('network-denial failure evidence', () => {
+  it('regression: a post-grant violation names the unexpected requests, threshold unchanged', async () => {
+    const driver = memoryDriver('rovr');
+    const base = driver.observed.bind(driver);
+    const grant = driver.grant.bind(driver);
+    let granted = false;
+    driver.grant = async (identity) => { await grant(identity); granted = true; };
+    driver.observed = async () => {
+      const seen = await base();
+      return granted
+        ? { ...seen, platformConnections: 2, unexpected: ['gateway GET builderforce.ai/gateway/x', 'recorder POST api.builderforce.ai/y'] }
+        : seen;
+    };
+    const outcome = runNetworkDenialScenario(driver);
+    await expect(outcome).rejects.toMatchObject({ host: 'rovr', phase: 'grant' });
+    await expect(outcome).rejects.toThrow(
+      'observed 2 unexpected platform connections: gateway GET builderforce.ai/gateway/x; recorder POST api.builderforce.ai/y',
+    );
+  });
+});
+
 describe.each(NETWORK_DENIAL_HOSTS)('network-denial acceptance contract (%s)', (host) => {
   it('restores local work and synchronizes one batch after the grant', async () => {
     await expect(runNetworkDenialScenario(memoryDriver(host))).resolves.toMatchObject({ status: 'synced' });

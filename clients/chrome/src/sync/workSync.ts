@@ -26,6 +26,8 @@ interface WorkSyncDependencies {
   policy: PlatformPolicy;
   baseUrl: string;
   fetch: ApiFetch;
+  /** A best-effort step failed; the sync continues. The host reports it. */
+  onError?(error: unknown, operation: string): void;
 }
 
 async function stageChat(store: LocalFirstStore, chat: LocalChat, destination: EntityDestination, deviceId: string): Promise<void> {
@@ -123,7 +125,7 @@ export function createWorkSync(deps: WorkSyncDependencies) {
       if (chat.memoryEnabled === false) {
         await send(`/api/brain/chats/${ids.chat}`, {
           method: 'PATCH', json: { memoryEnabled: false }, asScope: scope,
-        }).catch(() => undefined);
+        }).catch((error: unknown) => deps.onError?.(error, 'sync.chatMemoryFlag'));
       }
     }
     if (!ids.chat || !ids.task || !ids.link) throw new Error('Rovr work sync is awaiting chat, task and link receipts');

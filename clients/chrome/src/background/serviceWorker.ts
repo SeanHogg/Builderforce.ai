@@ -32,7 +32,9 @@ import { createChatSync, type SyncItem } from '../sync/chatSync';
 import { isRovrRuntimeMessage, type SyncStats, type SyncStatsChanged } from '../sync/runtimeMessages';
 import { createWorkSync } from '../sync/workSync';
 import type { ClientErrorEvent } from '../telemetry/errorEvents';
+import { errorEvent } from '../telemetry/errorEvents';
 import { createErrorReports, REPORT_LANE } from '../telemetry/errorReports';
+import { singleFlight } from '../sync/singleFlight';
 
 /** Partition that holds a local replay receipt. The send queue is a different partition. */
 export const ROVR_REPLAY_PARTITION = 'replayed';
@@ -129,6 +131,7 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
     policy: platformPolicy,
     baseUrl: DEFAULT_BASE_URL,
     fetch: fetchImpl,
+    onError: (error, operation) => reportCaught(error, operation),
   });
 
   // Connectivity, from the worker's own events — the queue waits offline and replays on return.
@@ -177,7 +180,24 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
   };
   const recovered = listen ? recoverTasks() : Promise.resolve();
 
-  const flushAll = async (): Promise<void> => {
+  /**
+   * A caught error that is not fatal to the sync: logged, and filed through the same opt-in
+   * report outbox the panel's `rovr.error.report` uses. A failure to file is logged, never
+   * reported again (no recursion).
+   */
+  const reportCaught = (error: unknown, operation: string): void => {
+    console.warn(`Rovr: ${operation} failed`, error);
+    const release = typeof chrome !== 'undefined' ? chrome.runtime?.getManifest?.().version : undefined;
+    void settings.reportErrors().then((on) => {
+      if (!on) return;
+      errorReports.enqueue(REPORT_LANE, errorEvent(error, { operation, ...(release ? { release } : {}) }));
+      void keepAlarm();
+    }).catch((reportFailure: unknown) => console.error('Rovr: could not file error report', reportFailure));
+  };
+
+  // Grant fires the policy AND the session subscription, plus `online`, the alarm and the panel's
+  // flush message: they must not run overlapping flushes. One runs; the rest share one follow-up.
+  const flushAll = singleFlight(async (): Promise<void> => {
     await session.ready();
     // The persisted policy is read BEFORE anything leaves — on a fresh install it is still
     // loading here, and the answer (denied) is the one that must win. With `synchronize`
@@ -188,7 +208,7 @@ export function bootRovrServiceWorker(options: BootRovrServiceWorkerOptions = {}
     connectivity(browserReached());
     if (!platformPolicy.allows('synchronize')) return;
     await Promise.all([chatSync.flush(), errorReports.flush()]);
-  };
+  });
 
   const stats = (): SyncStats => {
     const a = chatSync.stats();

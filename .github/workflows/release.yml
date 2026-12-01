@@ -625,6 +625,15 @@ jobs:
             exit 1
           fi
           pnpm --dir qa-e2e exec playwright test --config playwright.offline.config.ts web-offline-work.spec.ts
+      - name: Upload offline acceptance traces and report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-acceptance-playwright
+          path: |
+            qa-e2e/test-results
+            qa-e2e/playwright-report
+          if-no-files-found: ignore
 
   publish-extension:
     name: Publish VS Code extension
