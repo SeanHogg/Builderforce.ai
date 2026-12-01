@@ -127,15 +127,18 @@ export function reviewDraft(review: ReviewView): ReviewDraft {
 
 /** The engine's `ReviewEdits`, keyed by step id: removals, pinned values, changed gates, renamed parameters. */
 export function reviewEdits(draft: ReviewDraft, review: ReviewView): ReviewEdits {
-  const edits: ReviewEdits = { name: draft.name, removed: [], fixed: [], approvals: {}, paramNames: {} };
+  const removed: string[] = [];
+  const fixed: string[] = [];
+  const approvals: Record<string, boolean> = {};
+  const paramNames: Record<string, string> = {};
   for (const step of review.steps) {
-    if (draft.removed[step.id]) { edits.removed.push(step.id); continue; }
-    if (draft.fixed[step.id]) edits.fixed.push(step.id);
-    if (draft.approvals[step.id] !== step.requiresApproval) edits.approvals[step.id] = draft.approvals[step.id]!;
+    if (draft.removed[step.id]) { removed.push(step.id); continue; }
+    if (draft.fixed[step.id]) fixed.push(step.id);
+    if (draft.approvals[step.id] !== step.requiresApproval) approvals[step.id] = draft.approvals[step.id]!;
     const paramName = draft.paramNames[step.id];
-    if (paramName) edits.paramNames[step.id] = paramName;
+    if (paramName) paramNames[step.id] = paramName;
   }
-  return edits;
+  return { name: draft.name, removed, fixed, approvals, paramNames };
 }
 
 export function stepText(labels: SkillsLabels, step: ReviewStepView): string {
