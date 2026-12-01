@@ -9,6 +9,8 @@
 
 export * from "./capabilities.js";
 export * from "./modelRoles.js";
+// Versioned per-agent grants (role, tools, model, resource ceilings), refused when they exceed the parent's.
+export * from "./agentRoleManifest.js";
 // THE shape reader of a write call (path, body, replacements, `edits[]` batches) — run-guards reads it too.
 // Path overlap — the rule a planner's hand-off uses to decide which tasks may run side
 // by side in one working tree.
