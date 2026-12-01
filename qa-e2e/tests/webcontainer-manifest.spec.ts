@@ -232,14 +232,15 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
 for (const [kit, language, extras] of [
   ['react-node', 'node', ['postgres']], ['react-fastapi', 'python', []], ['react-laravel', 'php', []],
   ['react-dotnet', 'dotnet', []], ['react-dotnet', 'rust', []], ['react-node', 'nested', []],
+  ['react-node', 'journal', []], ['react-node', 'snapshot', []],
 ] as const) {
   test(`project Run serves ${kit} (${language}) without a stored blueprint`, async ({ page, directory }) => {
     test.skip(language === 'dotnet' && !process.env.BFWC_DOTNET_BUNDLE, 'Set BFWC_DOTNET_BUNDLE to the extracted .NET runtime.');
     const { launcher, files } = await launchKit(directory, kit, [...extras], language === 'rust');
     try {
-      await bootProjectRun(page, launcher.url);
       const nested = language === 'nested';
       const recover = language === 'journal' || language === 'snapshot';
+      await bootProjectRun(page, launcher.url, undefined, '42', recover);
       if (recover) {
         files['.builderforce/builderforce.json'] = JSON.stringify({ version: 1,
           capabilities: { state: { source: language, tempFiles: language === 'snapshot' ? 'durable' : 'ephemeral' } },

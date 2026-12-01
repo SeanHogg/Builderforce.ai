@@ -165,7 +165,7 @@ describe('startInBrowser', () => {
   it.each([
     ['a cloud-only environment', { environments: { production: { target: 'cloudflare', tier: 'production' } } }, 'invalidSpec', 'environments'],
     ['an invalid ingress route', { ingress: { routes: [{ path: '/api', service: 'missing' }] } }, 'invalidSpec', 'ingress'],
-    ['an unsupported scheduled job', { jobs: { nightly: { schedule: '0 3 * * *', run: { service: 'web', command: 'node job.js' } } } }, 'serviceDeclined', 'nightly'],
+    ['an always-on scheduled job', { jobs: { nightly: { availability: 'always-on', schedule: '0 3 * * *', run: { service: 'web', command: 'node job.js' } } } }, 'serviceDeclined', 'nightly'],
     ['egress outside the grant', { egress: ['https://esm.sh', 'https://other.example'] }, 'invalidSpec', 'egress.1'],
     ['a host proxy', { ingress: { routes: [], proxies: [{ path: '/api', target: 'http://localhost:4000' }] } }, 'invalidSpec', 'ingress.proxies'],
     ['environment egress outside the grant', { environments: { dev: { target: 'browser', tier: 'non-production', overrides: { egress: ['*'] } } } }, 'invalidSpec', 'environments.dev.overrides.egress.0'],
