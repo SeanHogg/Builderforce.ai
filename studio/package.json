@@ -119,6 +119,14 @@
     "vitest": "^4.1.12"
   },
   "pnpm": {
+    "packageExtensions": {
+      "@seanhogg/builderforce-webcontainers@2026.11.30": {
+        "dependencies": {
+          "drizzle-orm": "0.45.4",
+          "workers-qb": "1.16.0"
+        }
+      }
+    },
     "patchedDependencies": {
       "@seanhogg/builderforce-webcontainers@2026.11.30": "../patches/webcontainers/builderforce-webcontainers.patch",
       "@seanhogg/builderforce-webcontainers-core@2026.11.30": "../patches/webcontainers/builderforce-webcontainers-core.patch"

@@ -24,6 +24,7 @@ import {
   acceptsPhpService,
   acceptsPythonService,
   acceptsRustService,
+  acceptsValkeyService,
   describeIssue,
   expectedPlatform,
   NODE_DECLINED_COMMANDS,
@@ -47,6 +48,7 @@ const PREVIEW_PHP_PLATFORM = expectedPlatform({ php: PREVIEW_PHP_OPTIONS });
 export const BROWSER_RUNTIMES: Readonly<Record<string, BrowserAccepts>> = {
   node: acceptsNodeService,
   pglite: acceptsPgliteService,
+  valkey: acceptsValkeyService,
   // What the torch extension provides is never declined; training services run where the runtime boots with training.
   python: (service, files) => acceptsPythonService(service, files, PREVIEW_PYTHON_PROVIDES, PREVIEW_PYTHON_TRAINING),
   php: (service, files) => acceptsPhpService(service, files, PREVIEW_PHP_PLATFORM),

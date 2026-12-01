@@ -1,3 +1,5 @@
 *.sh text eol=lf
 .githooks/* text eol=lf
 *.patch -text
+# Unified patch context represents an empty source line with a single space.
+patches/webcontainers/*.patch -whitespace

@@ -24,15 +24,17 @@ overrides:
   glob: ^14.0.2
   minimatch: ^11.0.1
 
+packageExtensionsChecksum: sha256-5/TmwcCr0EfbqWuwuHRGaJtsoCgyOUXzgdYbRTDCjcI=
+
 patchedDependencies:
   '@cloudflare/next-on-pages@1.13.16':
     hash: d3c629de11483f1518faeb215472cf738e5a71f96d1339f96b179596fe84bdc8
     path: patches/@cloudflare__next-on-pages@1.13.16.patch
   '@seanhogg/builderforce-webcontainers-core@2026.11.30':
-    hash: 510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c
+    hash: 4107d576250369f128e1637343a9fe37b2d9376a925ff26f79cb5dbc9fefd0d1
     path: ../patches/webcontainers/builderforce-webcontainers-core.patch
   '@seanhogg/builderforce-webcontainers@2026.11.30':
-    hash: 9f4b0ce19ccfc5cc1fabc9ee1a8fd3a539e7ffa3e667eaaef4dba39803635a0b
+    hash: bd927bd19f9563b20f7d7acc1840bd84116d0138e18eda9eff1bbf59b36bd0f8
     path: ../patches/webcontainers/builderforce-webcontainers.patch
 
 importers:
@@ -98,10 +100,10 @@ importers:
         version: link:../studio
       '@seanhogg/builderforce-webcontainers':
         specifier: 2026.11.30
-        version: 2026.11.30(patch_hash=9f4b0ce19ccfc5cc1fabc9ee1a8fd3a539e7ffa3e667eaaef4dba39803635a0b)(@typescript/typescript6@6.0.2)
+        version: 2026.11.30(patch_hash=bd927bd19f9563b20f7d7acc1840bd84116d0138e18eda9eff1bbf59b36bd0f8)(@typescript/typescript6@6.0.2)
       '@seanhogg/builderforce-webcontainers-core':
         specifier: 2026.11.30
-        version: 2026.11.30(patch_hash=510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c)(@typescript/typescript6@6.0.2)
+        version: 2026.11.30(patch_hash=4107d576250369f128e1637343a9fe37b2d9376a925ff26f79cb5dbc9fefd0d1)(@typescript/typescript6@6.0.2)
       '@xterm/addon-fit':
         specifier: ^0.10.0
         version: 0.10.0(@xterm/xterm@5.5.0)
@@ -2928,6 +2930,101 @@ packages:
   draco3d@1.5.9:
     resolution: {integrity: sha512-MqC0eAfW5gPATGY3GABIyFWpHwdDGAyewTdek5R/e+mhI9ZDUMKb2mTDkTMUW0+Vm7an+ThEMUop3+svS72Uug==}
 
+  drizzle-orm@0.45.4:
+    resolution: {integrity: sha512-NiM1YZpJ2UxyeE67DpDDZ+Tsw4YLX3trSlkNT7Tm9eKoUNb1LvaAaQzXgYQsWs+AQ9TUmmwMmBOCXuqqxUWKKQ==}
+    peerDependencies:
+      '@aws-sdk/client-rds-data': '>=3'
+      '@cloudflare/workers-types': '>=4'
+      '@electric-sql/pglite': '>=0.2.0'
+      '@libsql/client': '>=0.10.0'
+      '@libsql/client-wasm': '>=0.10.0'
+      '@neondatabase/serverless': '>=0.10.0'
+      '@netlify/db': '>=0.4.0'
+      '@op-engineering/op-sqlite': '>=2'
+      '@opentelemetry/api': ^1.4.1
+      '@planetscale/database': '>=1.13'
+      '@prisma/client': '*'
+      '@tidbcloud/serverless': '*'
+      '@types/better-sqlite3': '*'
+      '@types/pg': '*'
+      '@types/sql.js': '*'
+      '@upstash/redis': '>=1.34.7'
+      '@vercel/postgres': '>=0.8.0'
+      '@xata.io/client': '*'
+      better-sqlite3: '>=7'
+      bun-types: '*'
+      expo-sqlite: '>=14.0.0'
+      gel: '>=2'
+      knex: '*'
+      kysely: '*'
+      mysql2: '>=2'
+      pg: '>=8'
+      postgres: '>=3'
+      prisma: '*'
+      sql.js: '>=1'
+      sqlite3: '>=5'
+    peerDependenciesMeta:
+      '@aws-sdk/client-rds-data':
+        optional: true
+      '@cloudflare/workers-types':
+        optional: true
+      '@electric-sql/pglite':
+        optional: true
+      '@libsql/client':
+        optional: true
+      '@libsql/client-wasm':
+        optional: true
+      '@neondatabase/serverless':
+        optional: true
+      '@netlify/db':
+        optional: true
+      '@op-engineering/op-sqlite':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
+      '@planetscale/database':
+        optional: true
+      '@prisma/client':
+        optional: true
+      '@tidbcloud/serverless':
+        optional: true
+      '@types/better-sqlite3':
+        optional: true
+      '@types/pg':
+        optional: true
+      '@types/sql.js':
+        optional: true
+      '@upstash/redis':
+        optional: true
+      '@vercel/postgres':
+        optional: true
+      '@xata.io/client':
+        optional: true
+      better-sqlite3:
+        optional: true
+      bun-types:
+        optional: true
+      expo-sqlite:
+        optional: true
+      gel:
+        optional: true
+      knex:
+        optional: true
+      kysely:
+        optional: true
+      mysql2:
+        optional: true
+      pg:
+        optional: true
+      postgres:
+        optional: true
+      prisma:
+        optional: true
+      sql.js:
+        optional: true
+      sqlite3:
+        optional: true
+
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
@@ -5521,6 +5618,9 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
+  workers-qb@1.16.0:
+    resolution: {integrity: sha512-zcH5zN6t6Ejo+6NC0/eoSogMoJ6C3PHwpLkbBSw7l0kr6mIl0GjBbkdyF+iBA/rGnQvzw7GYS/mFpBH8UDd9QA==}
+
   wrangler@4.87.0:
     resolution: {integrity: sha512-lfhfKwLfQlowwgV0xhlYgE9fU3n0I30d4ccGY/rTCEm/n42Mjvlr0Ng3ZPNqlsrsKBcDR531V7dsPkgELvrk/Q==}
     engines: {node: '>=22.0.0'}
@@ -6622,19 +6722,51 @@ snapshots:
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.30(patch_hash=510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c)(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers-core@2026.11.30(patch_hash=4107d576250369f128e1637343a9fe37b2d9376a925ff26f79cb5dbc9fefd0d1)(@typescript/typescript6@6.0.2)':
     dependencies:
       es-module-lexer: 1.7.0
       fflate: 0.8.3
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@seanhogg/builderforce-webcontainers@2026.11.30(patch_hash=9f4b0ce19ccfc5cc1fabc9ee1a8fd3a539e7ffa3e667eaaef4dba39803635a0b)(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers@2026.11.30(patch_hash=bd927bd19f9563b20f7d7acc1840bd84116d0138e18eda9eff1bbf59b36bd0f8)(@typescript/typescript6@6.0.2)':
     dependencies:
-      '@seanhogg/builderforce-webcontainers-core': 2026.11.30(patch_hash=510339927ff04e84cb1597566f5a14f188fe698dfed837cfcb39c0379a34e70c)(@typescript/typescript6@6.0.2)
+      '@seanhogg/builderforce-webcontainers-core': 2026.11.30(patch_hash=4107d576250369f128e1637343a9fe37b2d9376a925ff26f79cb5dbc9fefd0d1)(@typescript/typescript6@6.0.2)
+      drizzle-orm: 0.45.4
       esbuild-wasm: 0.24.2
       node-forge: 1.4.3
+      workers-qb: 1.16.0
     transitivePeerDependencies:
+      - '@aws-sdk/client-rds-data'
+      - '@cloudflare/workers-types'
+      - '@electric-sql/pglite'
+      - '@libsql/client'
+      - '@libsql/client-wasm'
+      - '@neondatabase/serverless'
+      - '@netlify/db'
+      - '@op-engineering/op-sqlite'
+      - '@opentelemetry/api'
+      - '@planetscale/database'
+      - '@prisma/client'
+      - '@tidbcloud/serverless'
+      - '@types/better-sqlite3'
+      - '@types/pg'
+      - '@types/sql.js'
+      - '@upstash/redis'
+      - '@vercel/postgres'
+      - '@xata.io/client'
+      - better-sqlite3
+      - bun-types
+      - expo-sqlite
+      - gel
+      - knex
+      - kysely
+      - mysql2
+      - pg
+      - postgres
+      - prisma
+      - sql.js
+      - sqlite3
       - typescript
 
   '@sinclair/typebox@0.25.24': {}
@@ -8174,6 +8306,8 @@ snapshots:
       '@types/trusted-types': 2.0.7
 
   draco3d@1.5.9: {}
+
+  drizzle-orm@0.45.4: {}
 
   dunder-proto@1.0.1:
     dependencies:
@@ -11447,6 +11581,8 @@ snapshots:
       '@cloudflare/workerd-linux-64': 1.20260430.1
       '@cloudflare/workerd-linux-arm64': 1.20260430.1
       '@cloudflare/workerd-windows-64': 1.20260430.1
+
+  workers-qb@1.16.0: {}
 
   wrangler@4.87.0(@types/node@20.19.43):
     dependencies:

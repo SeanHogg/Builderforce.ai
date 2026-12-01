@@ -41,6 +41,7 @@ vi.mock('@seanhogg/builderforce-webcontainers/app', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@seanhogg/builderforce-webcontainers/app')>()),
   createNodeProvider: () => ({ id: 'node' }),
   createPgliteProvider: () => ({ id: 'pglite' }),
+  createValkeyProvider: () => ({ id: 'valkey' }),
   startApplicationRuntime: (_spec: unknown, options: { runtime: { portPolicy: unknown }; providers: Array<{ id: string }> }) => {
     // The application runs on the page's one preview runtime (its port policy and processes).
     if (!options.runtime?.portPolicy) throw new Error('startApplicationRuntime needs the preview runtime');
@@ -71,6 +72,30 @@ const context = (loadFiles: () => Promise<RunFiles> = async () => FILES): RunCon
 beforeEach(() => { apps.length = 0; runtime.scripts.length = 0; });
 
 describe('startInBrowser', () => {
+  it('admits the manifest Redis queue and registers its Valkey provider', async () => {
+    const files = {
+      'builderforce.json': JSON.stringify({
+        version: 1,
+        resources: { cache: { type: 'redis' }, tasks: { type: 'queue', engine: 'redis', on: 'cache' } },
+        services: { api: { runtime: 'node', command: 'node worker.js', uses: ['tasks'] } },
+      }),
+      'worker.js': '',
+    };
+    const app = await import('@seanhogg/builderforce-webcontainers/app');
+    const start = vi.spyOn(app, 'startApplicationRuntime');
+    try {
+      const result = await startInBrowser(null, context(async () => ({ files, unreadable: [] })));
+      expect(result.ok).toBe(true);
+      expect(start).toHaveBeenCalledWith(expect.objectContaining({ services: expect.arrayContaining([
+        expect.objectContaining({ id: 'cache', runtime: 'valkey', database: expect.objectContaining({ engine: 'redis', persistent: true }) }),
+        expect.objectContaining({ id: 'api', dependsOn: expect.arrayContaining(['cache']) }),
+      ]) }), expect.objectContaining({ providers: expect.arrayContaining([expect.objectContaining({ id: 'valkey' })]) }));
+      if (result.ok) await result.session.stop();
+    } finally {
+      start.mockRestore();
+    }
+  });
+
   it('starts the application detected from the canonical v1 workspace manifest', async () => {
     const app = await import('@seanhogg/builderforce-webcontainers/app');
     const startRuntime = vi.spyOn(app, 'startApplicationRuntime');
@@ -169,7 +194,7 @@ describe('startInBrowser', () => {
     ['egress outside the grant', { egress: ['https://esm.sh', 'https://other.example'] }, 'invalidSpec', 'egress.1'],
     ['a host proxy', { ingress: { routes: [], proxies: [{ path: '/api', target: 'http://localhost:4000' }] } }, 'invalidSpec', 'ingress.proxies'],
     ['environment egress outside the grant', { environments: { dev: { target: 'browser', tier: 'non-production', overrides: { egress: ['*'] } } } }, 'invalidSpec', 'environments.dev.overrides.egress.0'],
-    ['an unsupported resource', { resources: { cache: { type: 'redis' } } }, 'serviceDeclined', 'cache'],
+    ['an unsupported native queue', { resources: { external: { type: 'queue', engine: 'native' } } }, 'serviceDeclined', 'external'],
   ])('declines %s before replacing a working browser run', async (_name, fields, code, detail) => {
     const existing = await startInBrowser(CANVAS_APP, context());
     expect(existing.ok).toBe(true);
@@ -262,7 +287,7 @@ describe('startInBrowser', () => {
     providerIds.length = 0;
     const started = await startInBrowser(app, context(async () => ({ files, unreadable: [] })));
     expect(started.ok).toBe(true);
-    expect(providerIds.at(-1)).toEqual(['node', 'pglite', 'python', 'php', 'dotnet', 'rust']);
+    expect(providerIds.at(-1)).toEqual(['node', 'pglite', 'valkey', 'python', 'php', 'dotnet', 'rust']);
     if (started.ok) await started.session.stop();
   });
 
