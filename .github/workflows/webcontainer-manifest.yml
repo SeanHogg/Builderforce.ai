@@ -12,7 +12,9 @@ on:
       - 'frontend/pnpm-lock.yaml'
       - 'clients/vscode/pnpm-lock.yaml'
       - 'clients/vscode/scripts/launcher-*'
-      - 'qa-e2e/tests/webcontainer-manifest.spec.ts'
+      - 'qa-e2e/tests/webcontainer-*.spec.ts'
+      - 'packages/local-inference/**'
+      - 'frontend/src/lib/brain/localFirst.ts'
       - 'qa-e2e/fixtures/webcontainer-*'
       - 'qa-e2e/fixtures/webcontainer-*/**'
       - 'frontend/src/lib/runTarget/**'
@@ -42,13 +44,14 @@ jobs:
         run: |
           pnpm --dir frontend install --frozen-lockfile
           pnpm --dir clients/vscode install --frozen-lockfile
+          pnpm --dir packages/local-inference install --frozen-lockfile
           pnpm --dir qa-e2e install --frozen-lockfile
           pnpm --dir qa-e2e exec playwright install --with-deps chromium
       - name: Run browser and IDE manifest scenarios
         working-directory: qa-e2e
         env:
           BFWC_DOTNET_BUNDLE: ${{ github.workspace }}/runtime-source/packages/browser/dotnet-host/out
-        run: pnpm exec playwright test -c playwright.offline.config.ts tests/webcontainer-manifest.spec.ts
+        run: pnpm exec playwright test -c playwright.offline.config.ts tests/webcontainer-manifest.spec.ts tests/webcontainer-agent-recovery.spec.ts
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
