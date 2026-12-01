@@ -149,7 +149,7 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
   }));
   const extension = await build({
     absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'esm',
-    entryPoints: ['frontend/src/lib/training/torchPythonExtension.ts'],
+    nodePaths: [join(root, 'frontend/node_modules')], entryPoints: ['frontend/src/lib/training/torchPythonExtension.ts'],
   });
   await page.context().route('**/__bfwc/torch-extension.js', route => route.fulfill({
     contentType: 'application/javascript', body: extension.outputFiles[0]!.text,
