@@ -80,6 +80,7 @@ export function packageBrowserLoRAArtifact({ lora, model, tokenizer, modelId, pa
   const mergedModel = new EvermindLM(model.config);
   mergedModel.loadWeights(lora.merge({ fp16: false }));
   const evermindPackage = EvermindModelPackage.fromLM(mergedModel, {
+    tokenizer,
     name: modelId,
     version: `1.0.${Date.now()}`,
     fp16: params.precision === 'float16',
