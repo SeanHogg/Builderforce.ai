@@ -20,6 +20,8 @@ it("pins the admitted canonical manifest even when a different legacy file exist
 it.each([
   [{ egress: ["https://ungranted.example"] }, "egress.0"],
   [{ egress: "*" }, "egress"],
+  [{ services: { api: { runtime: "node", command: "node api.js" } },
+     jobs: { tick: { schedule: "* * * * *", run: { service: "api", command: "node tick.js" } } } }, "jobs.tick"],
   [{ children: { worker: "worker" } }, "children"],
   [{ resourceBudget: { cpuMillis: 100, memoryMiB: 64, wallSeconds: 60, storageMiB: 1 } }, "resourceBudget"],
   [{ ingress: { routes: [], proxies: [{ path: "/api", target: "http://localhost" }] } }, "ingress.proxies"],

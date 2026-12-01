@@ -55,11 +55,11 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 
 ## Completion status
 
-Six of the twenty entries meet their acceptance criteria: WC-01, WC-03, WC-04, WC-07, WC-17 and WC-18. Fourteen entries remain open. Local Chromium tests exercise both hosts, database crash recovery, project isolation and training checkpoint recovery. Deployed enforcement, additional runtime providers, scheduling, isolation and training recovery have separate acceptance criteria below.
+Eleven of the twenty entries meet their acceptance criteria: WC-01, WC-03, WC-04, WC-07, WC-11, WC-14, WC-15, WC-16, WC-17, WC-18 and WC-20. Nine entries remain open. Local Chromium tests exercise both hosts, database crash recovery, project isolation and training checkpoint recovery. Deployed enforcement, additional runtime providers, scheduling, isolation and training recovery have separate acceptance criteria below.
 
 ## Local acceptance tests
 
-From `qa-e2e`, run `pnpm exec playwright test -c playwright.offline.config.ts tests/webcontainer-manifest.spec.ts` with Chromium installed. The suite composes starter kits from the registry and launches them on loopback HTTPS. Project Run tests use the frontend run-target registry with the launcher's local origin template and host worker URL. Launcher tests use the runtime package installed by the VS Code extension. The crash test waits for an HTTP 201 acknowledgement before terminating the renderer and reads the item back in a replacement page.
+From `qa-e2e`, run `pnpm exec playwright test -c playwright.offline.config.ts tests/webcontainer-manifest.spec.ts` with Chromium installed. The suite composes starter kits from the registry and launches them on loopback HTTPS. Project Run tests use the frontend run-target registry with the launcher's local origin template and host worker URL. Launcher tests use the runtime package installed by the VS Code extension. The GitHub Actions WebContainer manifest workflow builds the pinned repaired .NET bundle before launching Chromium. To include .NET locally, set BFWC_DOTNET_BUNDLE to the extracted bundle directory. The crash test waits for an HTTP 201 acknowledgement before terminating the renderer and reads the item back in a replacement page.
 
 ## Entries
 
@@ -285,7 +285,7 @@ blocker: The pinned WebContainers Core resource registry declines browser Redis 
 id: WC-11
 program: webcontainers
 priority: P0
-status: planned
+status: done
 arc: make
 source: PRD-31
 dependencies:
@@ -294,8 +294,8 @@ objective: Scheduled jobs and background workers.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - The browser declines a declared job with the runtime capability registry's reason before replacing the active session. The published browser runtime still lacks a scheduler.
-blocker: The pinned WebContainers Core job capability registry has no browser scheduler. The current browser run target declines a declared job.
+  - Browser Run starts session-bound Node jobs on the runtime cron scheduler under a project/environment Web Lock. Each job uses the service identity, root and environment, and records its scheduled instant before dispatch. A Chromium case observed both a command job and an HTTP job reaching the declared service. Always-on scheduling requires another host. The IDE launcher explicitly declines job manifests.
+blocker: null
 ```
 
 ### WC-12 — Environment lifecycle management
@@ -342,7 +342,7 @@ blocker: null
 id: WC-14
 program: webcontainers
 priority: P1
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies: []
@@ -351,7 +351,7 @@ acceptance:
   - A child environment starts from an authorized child manifest and uses independent files, workers, routing and resource accounting.
   - Parent budget, nesting depth and capability ceilings are enforced. Child cleanup also runs when the parent terminates.
 evidence:
-  - The sibling WebContainers Core child-runtime capability suite passed 9 tests. The sibling browser behavior suite stopped at the missing builderforce-memory idb export. Product integration on browser and IDE remains open.
+  - The browser validates child manifests, permitted roots, aggregate reservations and depth before starting a fresh runtime per child. Chromium verified separate preview origins, file visibility and parent-driven cleanup. The IDE refuses children and managed reservations before launch.
 blocker: null
 ```
 
@@ -363,7 +363,7 @@ blocker: null
 id: WC-15
 program: webcontainers
 priority: P0
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies:
@@ -372,7 +372,7 @@ objective: Runtime observability.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - Browser sessions and project runtime tools expose active service, database and training counts and application-scoped security events. Focused session and tool tests passed. Other runtime hosts still need equivalent evidence.
+  - Browser sessions and project runtime tools expose active service, database and training counts and application-scoped security events. Focused session and tool tests passed. The packaged VS Code launcher reports active processes, ports and Shield events. Its Chromium Copy diagnostics case passed.
 blocker: null
 ```
 
@@ -382,7 +382,7 @@ blocker: null
 id: WC-16
 program: webcontainers
 priority: P1
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies: []
@@ -390,7 +390,7 @@ objective: Cross-host execution portability.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - The same registry manifest runs through Browser Run and the IDE launcher in Chromium for React/Node/Postgres. The reference suite also exercises Python and PHP services.
+  - The same registry manifest runs through Browser Run and the IDE launcher in Chromium for React/Node/Postgres. Both entry points also served manifests for FastAPI, Laravel, prebuilt WASI Rust and .NET. The .NET cases used the repaired bundle. The combined host suite ran on GitHub Actions.
 blocker: null
 ```
 
@@ -457,7 +457,7 @@ blocker: null
 id: WC-20
 program: webcontainers
 priority: P1
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies: []
@@ -466,7 +466,7 @@ acceptance:
   - A browser manifest admits a local inference service and a bounded training service, exposing only the declared host model and storage resources.
   - A reference training job saves a checkpoint and reloads its adapter for inference. Stop or quota exhaustion releases the slot and leaves a recoverable checkpoint.
 evidence:
-  - The browser LoRA trainer passed 12 tests. The run-target and live preview suites passed 182 tests in 11 files, including registering the Python training provider. Chromium trained a PEFT adapter in a manifest-declared Python service, read it from IndexedDB and generated a token with the restored weights. Stop and checkpoint quota exhaustion each preserved the last good adapter. The test runs inference in the host fixture.
+  - The browser LoRA trainer passed 12 tests. The run-target and live preview suites passed 182 tests in 11 files, including registering the Python training provider. Chromium trained a PEFT adapter in a manifest-declared Python service, read it from IndexedDB and generated a token with the restored weights. Stop and checkpoint quota exhaustion each preserved the last good adapter. A further Chromium case served local inference via the manifest-declared backend, rejected an unlisted model and verified that a sibling without the grant received no model address.
 blocker: null
 ```
 

@@ -16,6 +16,8 @@ export async function admitLaunchManifest(request: LaunchRequest): Promise<Launc
   const selected = request.environment ?? (environments.find(([, env]) => env?.target === "browser") ?? environments[0])?.[0];
   const denied = previewNetworkIssue(manifest, selected ?? "", PREVIEW_DEFAULT_EGRESS);
   if (denied) throw new Error(describeManifestIssue(denied));
+  const job = Object.keys(manifest.jobs ?? {})[0];
+  if (job) throw new Error("This launcher cannot schedule jobs." + job);
   const children = readChildRoots(manifest);
   if (children.issue) throw new Error(children.issue);
   if (children.roots && Object.keys(children.roots).length) throw new Error("This launcher cannot isolate manifest children.");
