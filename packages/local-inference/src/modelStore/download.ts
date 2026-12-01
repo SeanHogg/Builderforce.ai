@@ -2,7 +2,7 @@
  * The ONE download pipeline into a {@link ModelStore}: fetch a published file, count its
  * bytes through to a 0..1 progress, hand the body to the store, and verify the count.
  * A failed or cancelled download leaves nothing behind (the store's `putStream` is
- * all-or-nothing; a short body is deleted).
+ * all-or-nothing; a short body fails before commit).
  *
  * Downloads happen only when a picker asks (PRD 34 §3.4) — never from a chat turn. The
  * fetch carries no credentials: the files are public, and a credential-free cross-origin
@@ -50,14 +50,14 @@ export async function downloadModel(
     new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, controller) {
         loaded += chunk.byteLength;
+        if (loaded > total) throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
         options.onProgress?.(Math.min(1, loaded / total));
         controller.enqueue(chunk);
+      },
+      flush() {
+        if (loaded !== total) throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
       },
     }),
   );
   await store.putStream(key, counted, { size: total });
-  if (loaded !== total) {
-    await store.delete(key);
-    throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
-  }
 }

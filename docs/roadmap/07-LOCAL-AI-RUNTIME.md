@@ -156,7 +156,7 @@ acceptance:
   - An interrupted shard download resumes from verified data. Corrupt content fails digest verification and cannot load as a ready model.
   - The same revision restarts offline from cache. Eviction removes only inactive content and invalidates the affected inventory.
 evidence:
-  - The Brain page engines passed 109 tests in 16 files, including Hugging Face and local model cache fixtures. Real interrupted download and offline reload against a pinned manifest remain open.
+  - The Brain page engines passed 109 tests in 16 files, including Hugging Face and local model cache fixtures. The shared download stream now rejects short and oversized replacements before commit. Memory, IndexedDB and Cache Storage adapter tests preserve the prior revision in both cases. Local Inference passed all 180 tests and its typecheck. Pinned digest verification, resumable download, offline restart and active-model eviction still need acceptance evidence.
 blocker: null
 ```
 

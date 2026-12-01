@@ -30,6 +30,14 @@ function bodyOf(...parts: number[]): ReadableStream<Uint8Array> {
 }
 
 describe.each(ADAPTERS)('ModelStore contract: %s', (_name, make) => {
+  it.each([4, 16])('keeps the previous revision when a replacement supplies %i of 12 bytes', async length => {
+    const store = make();
+    await store.putStream('m', bodyOf(8), { size: 8 });
+    const fetch = async () => new Response(bodyOf(length), { headers: { 'content-length': '12' } });
+    await expect(downloadModel(store, 'm', { url: 'https://x/m', bytes: 12 }, { fetch })).rejects.toThrow('download_incomplete');
+    expect(await store.size('m')).toBe(8);
+  });
+
   it('puts, gets, sizes, lists and deletes', async () => {
     const store = make();
     expect(await store.get('a')).toBeUndefined();
