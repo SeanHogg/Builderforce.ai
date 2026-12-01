@@ -19,7 +19,8 @@ describe('app manifest tools', () => {
     const r = (await tool('app_manifest.schema').run(ctx, { target: 'cloudflare' })) as Record<string, unknown>;
     expect(r.ok).toBe(true);
     expect(r.target).toBe('cloudflare');
-    expect(r.schema).toBe(APP_MANIFEST_SCHEMA_V1);
+    expect(r.schema).toMatchObject(APP_MANIFEST_SCHEMA_V1);
+    expect(r.schema).toHaveProperty('properties.resourceBudget.properties.cpuMillis.minimum', 1);
     expect(Object.keys(r.capabilities as object).length).toBeGreaterThan(0);
   });
 

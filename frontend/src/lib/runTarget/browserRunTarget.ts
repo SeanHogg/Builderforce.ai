@@ -20,7 +20,7 @@
  */
 import type { AppBlueprint } from '@builderforce/creation-canvas-contract';
 import { PREVIEW_DEFAULT_EGRESS } from '@seanhogg/builderforce-webcontainers/preview-headers';
-import { MANIFEST_READ_PATHS, previewNetworkIssue } from '@builderforce/app-detect/manifest';
+import { MANIFEST_READ_PATHS, readResourceBudget, previewNetworkIssue } from '@builderforce/app-detect/manifest';
 import type { VirtualFileSystem } from '@seanhogg/builderforce-webcontainers';
 import {
   bootSharedPreviewRuntime, releaseSharedPreviewRuntime, replaceProjectFiles, sharedPreviewRuntimeId,
@@ -32,6 +32,7 @@ import { loadWebcontainers } from '@/lib/browserRuntime/webcontainersPackage';
 import { recordedFailure } from '@/lib/reportError';
 import { PREVIEW_CAPTURE_SCRIPT } from '@/lib/previewCapture/captureScript';
 import { acceptBlueprintInBrowser, acceptSpecInBrowser, type BrowserAcceptance } from './browserAcceptance';
+import { reservePreviewBudget } from './previewResourceLease';
 import { webHostRelay } from './webHostRelay';
 import { browserRunSession, type BrowserRunHandle } from './browserRunSession';
 import type { Acceptance, RunContext, RunFiles, RunStart, RunTarget } from './runTarget';
@@ -86,6 +87,10 @@ async function acceptWorkspace(
   }
   const denied = previewNetworkIssue(manifest, browser[0], PREVIEW_DEFAULT_EGRESS);
   if (denied) return { ok: false, code: 'invalidSpec', detail: describeManifestIssue(denied) };
+  const { budget, issue: budgetIssue } = readResourceBudget(manifest);
+  if (budgetIssue) return { ok: false, code: 'invalidSpec', detail: budgetIssue };
+  const withBudget = (accepted: BrowserAcceptance): BrowserAcceptance =>
+    budget && accepted.ok ? { ...accepted, resourceBudget: budget } : accepted;
   if (manifest.services !== undefined) {
     const result = toApplicationSpec(manifest, browser[0], { projectId });
     const error = result.issues.find((issue) => issue.severity === 'error');
@@ -97,7 +102,7 @@ async function acceptWorkspace(
     const accepted = acceptSpecInBrowser(result.spec, projectFiles);
     if (!accepted.ok) return accepted;
     const previewServices = new Set(result.spec.ingress?.routes.map((route) => route.serviceId));
-    return { ...accepted, previewServices };
+    return withBudget({ ...accepted, previewServices });
   }
 
   // Partial v1 manifests still augment detected or stored services.
@@ -110,7 +115,7 @@ async function acceptWorkspace(
   const workspaceBlueprint = blueprint && detected.services.length === 0
     ? applyOverrides(blueprint, detected.overrides)
     : detected;
-  return acceptBlueprintInBrowser(workspaceBlueprint, projectFiles);
+  return withBudget(acceptBlueprintInBrowser(workspaceBlueprint, projectFiles));
 }
 
 async function startSerialised(blueprint: AppBlueprint | null, context: RunContext, token: number): Promise<RunStart> {
@@ -135,77 +140,90 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
   if (token !== generation) return superseded();
   if (!judged.ok) return judged;
 
-  await disposeCurrent();
-  // The capture script belongs to the run: it leaves the preview pages when the run does.
-  let booted: { setPreviewScripts(scripts: string[]): void } | null = null;
-  const runtime = await bootSharedPreviewRuntime({
-    id: RUN_TARGET_OWNER,
-    onRevoked: async () => {
-      const held = current;
-      current = null;
-      await held?.revoke();
-      booted?.setPreviewScripts([]);
-    },
-  }, context.projectId);
-  booted = runtime;
-  if (token !== generation) {
-    releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
-    return superseded();
-  }
-  if (judged.spec.ingress?.routes.length && typeof runtime.registerIngress !== 'function') {
-    releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
-    return { ok: false, code: 'runtimeUnavailable', detail: 'ingress.routes (registerIngress)' };
-  }
-  replaceProjectFiles(runtime, files, context.projectId);
-  // Every page the app serves answers the agent's `preview_screenshot` from inside itself.
-  runtime.setPreviewScripts([PREVIEW_CAPTURE_SCRIPT]);
-
-  const application = app.startApplicationRuntime(judged.spec, {
-    // The runtime the services spawn on: its port policy puts the app's `dependsOn`
-    // graph in force while it runs, and its attributed processes end when it stops.
-    runtime,
-    // Models for the services that declare an `ai` resource: through the signed-in session, never an env key.
-    hostRelay: webHostRelay(app),
-    providers: [
-      app.createNodeProvider(runtime),
-      app.createPgliteProvider(runtime),
-      // Training services checkpoint and keep their artifacts through the runtime's training
-      // channel (absent until the runtime boots with `python.training`: then they are declined,
-      // by the provider, with the reason); `import torch` comes from the boot's torch extension.
-      app.createPythonProvider(runtime, { fs: runtime.fs, provides: PREVIEW_PYTHON_PROVIDES, training: runtime.pythonTraining }),
-      // The same PHP options the runtime booted with, and the PHP its processes report.
-      app.createPhpProvider(runtime, { fs: runtime.fs, php: PREVIEW_PHP_OPTIONS, platform: runtime.phpPlatform }),
-      app.createDotnetProvider(runtime, { fs: runtime.fs }),
-      app.createRustProvider(runtime, { fs: runtime.fs }),
-    ],
-  });
-  const handle = browserRunSession(application, () => {
-    if (current !== handle) return;
-    current = null;
-    runtime.setPreviewScripts([]);
-    releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
-  }, judged.previewServices, runtime);
-  current = handle;
-  // The application's signed egress policy, before its first process asks for it (W10 control 6).
+  const reservation = judged.resourceBudget ? await reservePreviewBudget(context.projectId, judged.resourceBudget) : undefined;
+  let running = false;
   try {
-    await prepareApplicationPolicy(context.projectId, application.applicationId, sharedPreviewRuntimeId(),
-      (runtimeId, applicationId) => wc.previewOriginKey(runtimeId, applicationId));
-  } catch (error) {
-    await handle.session.stop();
-    throw error;
+    if (token !== generation) return superseded();
+    await disposeCurrent();
+    // The capture script belongs to the run: it leaves the preview pages when the run does.
+    let booted: { setPreviewScripts(scripts: string[]): void } | null = null;
+    const runtime = await bootSharedPreviewRuntime({
+      id: RUN_TARGET_OWNER,
+      onRevoked: async () => {
+        const held = current;
+        current = null;
+        await held?.revoke();
+        booted?.setPreviewScripts([]);
+      },
+    }, context.projectId);
+    booted = runtime;
+    if (token !== generation) {
+      releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
+      return superseded();
+    }
+    if (judged.spec.ingress?.routes.length && typeof runtime.registerIngress !== 'function') {
+      releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
+      return { ok: false, code: 'runtimeUnavailable', detail: 'ingress.routes (registerIngress)' };
+    }
+    replaceProjectFiles(runtime, files, context.projectId);
+    // Every page the app serves answers the agent's `preview_screenshot` from inside itself.
+    runtime.setPreviewScripts([PREVIEW_CAPTURE_SCRIPT]);
+
+    const application = app.startApplicationRuntime(judged.spec, {
+      // The runtime the services spawn on: its port policy puts the app's `dependsOn`
+      // graph in force while it runs, and its attributed processes end when it stops.
+      runtime,
+      // Models for the services that declare an `ai` resource: through the signed-in session, never an env key.
+      hostRelay: webHostRelay(app),
+      providers: [
+        app.createNodeProvider(runtime),
+        app.createPgliteProvider(runtime),
+        // Training services checkpoint and keep their artifacts through the runtime's training
+        // channel (absent until the runtime boots with `python.training`: then they are declined,
+        // by the provider, with the reason); `import torch` comes from the boot's torch extension.
+        app.createPythonProvider(runtime, { fs: runtime.fs, provides: PREVIEW_PYTHON_PROVIDES, training: runtime.pythonTraining }),
+        // The same PHP options the runtime booted with, and the PHP its processes report.
+        app.createPhpProvider(runtime, { fs: runtime.fs, php: PREVIEW_PHP_OPTIONS, platform: runtime.phpPlatform }),
+        app.createDotnetProvider(runtime, { fs: runtime.fs }),
+        app.createRustProvider(runtime, { fs: runtime.fs }),
+      ],
+    });
+    // Releasing through application disposal also covers ownership revocation.
+    const managed = reservation ? { ...application, dispose: async () => {
+      try { await application.dispose(); } finally { await reservation.release(); }
+    } } : application;
+    const handle = browserRunSession(managed, () => {
+      if (current !== handle) return;
+      current = null;
+      runtime.setPreviewScripts([]);
+      releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
+    }, judged.previewServices, runtime);
+    current = handle;
+    reservation?.bind(() => { void handle.session.stop().catch(recordedFailure('Stopping an expired preview', undefined)); });
+    // The application's signed egress policy, before its first process asks for it (W10 control 6).
+    try {
+      await prepareApplicationPolicy(context.projectId, application.applicationId, sharedPreviewRuntimeId(),
+        (runtimeId, applicationId) => wc.previewOriginKey(runtimeId, applicationId));
+    } catch (error) {
+      await handle.session.stop();
+      throw error;
+    }
+    // A newer start, a stop or a revocation while it minted: this application must not start.
+    if (token !== generation || current !== handle || (reservation && !reservation.active())) {
+      await handle.session.stop();
+      return superseded();
+    }
+    // Not awaited: the session is the surface's view of the start, service by service.
+    // A service that fails for good is already on the session (its state and error);
+    // anything else is a fault of ours, and recorded.
+    void application.start().catch((error: unknown) => {
+      if (!(error instanceof app.ApplicationStartError)) recordedFailure('Starting the browser run', undefined)(error);
+    });
+    running = true;
+    return { ok: true, session: handle.session };
+  } finally {
+    if (!running) await reservation?.release();
   }
-  // A newer start, a stop or a revocation while it minted: this application must not start.
-  if (token !== generation || current !== handle) {
-    await handle.session.stop();
-    return superseded();
-  }
-  // Not awaited: the session is the surface's view of the start, service by service.
-  // A service that fails for good is already on the session (its state and error);
-  // anything else is a fault of ours, and recorded.
-  void application.start().catch((error: unknown) => {
-    if (!(error instanceof app.ApplicationStartError)) recordedFailure('Starting the browser run', undefined)(error);
-  });
-  return { ok: true, session: handle.session };
 }
 
 /** Start in the browser, after any start already under way; a newer start supersedes this one. */

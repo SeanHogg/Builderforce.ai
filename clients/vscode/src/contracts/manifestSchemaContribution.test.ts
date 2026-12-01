@@ -52,7 +52,8 @@ describe("the editor schema built from the runtime's", () => {
   it("holds a file with a version to the v1 schema in full, with its definitions", () => {
     const { $id: _id, $schema: _meta, title: _title, $defs, ...body } = APP_MANIFEST_SCHEMA_V1 as unknown as Record<string, unknown>;
     expect(schema.if).toEqual({ required: ["version"] });
-    expect(schema.then).toEqual(body);
+    expect(schema.then).toMatchObject(body);
+    expect(schema.then).toHaveProperty("properties.resourceBudget.required", ["cpuMillis", "memoryMiB", "wallSeconds", "storageMiB"]);
     expect(schema.$defs).toEqual($defs);
   });
 

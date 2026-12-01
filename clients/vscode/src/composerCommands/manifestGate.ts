@@ -3,13 +3,16 @@
  * A manifest with errors would fail the launcher and the browser run target, so neither the editor's
  * `write_file` nor a `git_commit` lets one through; every error is named so one fix pass is enough.
  */
+import { readResourceBudget } from "@builderforce/app-detect/manifest";
 import { describeManifestIssue, manifestHasErrors, parseManifest } from "@seanhogg/builderforce-webcontainers-core/manifest";
 import { MANIFEST_READ_ORDER } from "./manifestLocation";
 import { toPosixPath } from "@builderforce/code/walk";
 
 /** A refusal naming every issue, or null when `text` is a manifest the runtime accepts (a legacy file is the host's to read). */
 export function manifestRefusal(relative: string, text: string): string | null {
-  const { issues } = parseManifest(text);
+  const { manifest, issues } = parseManifest(text);
+  const issue = manifest && readResourceBudget(manifest).issue;
+  if (issue) issues.push({ severity: "error", code: "invalid-value", path: issue });
   if (!manifestHasErrors(issues)) return null;
   const errors = issues.filter((issue) => issue.severity === "error").map((issue) => `- ${describeManifestIssue(issue)}`);
   return `Refused: ${relative} is not a valid app manifest:\n${errors.join("\n")}`;

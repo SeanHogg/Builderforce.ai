@@ -237,6 +237,7 @@ import { createYouTubeRoutes }      from './presentation/routes/youtubeRoutes';
 import { maybeHandlePreviewIngress } from './application/runtime/previewIngress';
 import { browserPreviewOrigin } from './presentation/middleware/browserPreviewOrigin';
 import { createCspReportRoutes } from './presentation/routes/cspReportRoutes';
+import { createPreviewResourceRoutes } from './presentation/routes/previewResourceRoutes';
 import { createWorkerPolicyRoutes } from './presentation/routes/workerPolicyRoutes';
 import { createIdeRoutes }         from './presentation/routes/ideRoutes';
 import { createCompileRoutes }     from './presentation/routes/compileRoutes';
@@ -871,6 +872,7 @@ export function buildApp(env: Env): Hono<HonoEnv> {
   // browsers send reports without credentials. Rate-limited per IP; telemetry only.
   app.route('/api/runtime/csp-report', createCspReportRoutes());
   // Signed per-app worker egress policy (W10 control 6). Its own authMiddleware; ahead of `/api/runtime`.
+  app.route('/api/runtime/resource-leases', createPreviewResourceRoutes(db));
   app.route('/api/runtime/worker-policy', createWorkerPolicyRoutes(db));
 
   // GitHub Actions deploy ingress — no JWT: a CI runner has no tenant token.

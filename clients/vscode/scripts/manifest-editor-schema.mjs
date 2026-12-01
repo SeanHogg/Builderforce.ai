@@ -12,8 +12,10 @@
  * @param {Record<string, unknown>} v1 the runtime's `APP_MANIFEST_SCHEMA_V1`
  * @returns {Record<string, unknown>}
  */
+import { resourceBudgetManifestSchema } from '../../../packages/app-detect/src/manifest/resourceBudgetSchema.mjs';
+
 export function manifestEditorSchema(v1) {
-  const { $schema, $id: _id, title, $defs, ...body } = v1;
+  const { $schema, $id: _id, title, $defs, ...body } = resourceBudgetManifestSchema(v1);
   return {
     $schema,
     title,

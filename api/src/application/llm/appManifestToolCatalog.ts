@@ -25,7 +25,7 @@ import {
   type ManifestIssue,
   type ManifestTargetId,
 } from '@seanhogg/builderforce-webcontainers-core/manifest';
-import { MANIFEST_PATH, MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
+import { MANIFEST_PATH, MANIFEST_READ_PATHS, resourceBudgetManifestSchema, readResourceBudget } from '@builderforce/app-detect/manifest';
 import { ownedProjectId } from './ownedProjectId';
 import { ReplayRouteError, replayRoute, type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
 
@@ -196,7 +196,7 @@ const READ_TOOLS: BuiltinTool[] = [
       const capabilities = Object.fromEntries(
         Object.entries(RESOURCE_CAPABILITIES).map(([type, row]) => [type, row[target]]),
       );
-      return { ok: true, target, schema: APP_MANIFEST_SCHEMA_V1, fieldGuide: FIELD_GUIDE, capabilities };
+      return { ok: true, target, schema: resourceBudgetManifestSchema(APP_MANIFEST_SCHEMA_V1), fieldGuide: FIELD_GUIDE, capabilities };
     },
   },
   {
@@ -221,6 +221,8 @@ const READ_TOOLS: BuiltinTool[] = [
       const issues: ManifestIssue[] = [...parsed.issues];
       let declined: Array<{ id: string; reason: string }> = [];
       if (parsed.manifest) {
+        const budgetIssue = readResourceBudget(parsed.manifest).issue;
+        if (budgetIssue) issues.push({ code: 'invalid-value', severity: 'error', path: budgetIssue });
         issues.push(...validateManifest(parsed.manifest));
         if (typeof a.environment === 'string' && a.environment.trim()) {
           const projectId = Number.isFinite(Number(a.projectId)) ? String(Number(a.projectId)) : 'validate';
