@@ -2,11 +2,9 @@
 import type { LocalRecord, SyncPullInput, SyncPullResult, SyncTransport } from '@builderforce/local-first';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const get = vi.fn();
-// Spread the real module: the import chain of `./pullBoardSource` reaches other exports (e.g. `parseLlmError`).
-vi.mock('@/lib/builderforceApi', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/builderforceApi')>()),
-  creationSessionsApi: { collaboration: (id: string) => get(id) },
+const { get } = vi.hoisted(() => ({ get: vi.fn() }));
+vi.mock('@/lib/creationSessionCollaborationApi', () => ({
+  creationSessionCollaborationApi: { get },
 }));
 
 import { BOARD_NOT_READABLE, PULL_BOARD_PAGE_LIMIT, createPullBoardSource, pullBoardSnapshots } from './pullBoardSource';

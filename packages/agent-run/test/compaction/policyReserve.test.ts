@@ -31,6 +31,14 @@ function ctxFor(window: number, chars: number, budgets: { tokens?: number; reser
 }
 
 describe("compaction reserve", () => {
+  it("reports an unfit protected request before changing the source transcript", async () => {
+    const ctx = ctxFor(32_000, 10, { reserveTokens: 8_192 });
+    const messages: RunMessage[] = [{ role: "user", task: true, content: "pinned requirement ".repeat(20_000) }];
+    const original = structuredClone(messages);
+    const result = await compactionHook.compact({ ...ctx, messages });
+    expect(result).toMatchObject({ dropped: 0, messages, budgetExceeded: { limitTokens: 23_808 } });
+    expect(messages).toEqual(original);
+  });
   it("a canvas reserve (its largest reply, 8K) on a 32K window: a reply that fits is not squeezed, and one that would overflow compacts first", async () => {
     // Budget 32K − 8,192 = ~23.8K tokens of transcript, so the 8K reply always fits the window.
     expect(await compactionHook.compact(ctxFor(32_000, 30_000, { reserveTokens: 8_192 }))).toBeUndefined();

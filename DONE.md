@@ -1,3 +1,8 @@
+## 2026-11-30 — WebContainer baseline and context compression
+
+- `WC-01` records the REL-01 regression inventory and a median relay attachment time of 1,514.9 ms across seven fresh browser contexts. Every sample loaded the fixture.
+- `AI-09` preserves a pinned user brief during final truncation and returns a typed outcome if the protected request still exceeds its budget. The shared compaction suite passed 86 tests.
+
 ## ✅ RESOLVED 2026-11-30 — Studio media recovery and pull permissions
 
 - `WC-G008` Retained attachment downloads stay private, document editing preserves device references, and partial storage failures are visible. A concurrent figure upload and text edit now merge against the known upload rewrite. Device blobs remain usable through an outage while retained.

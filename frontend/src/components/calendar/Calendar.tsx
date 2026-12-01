@@ -381,6 +381,7 @@ export function Calendar({
         setDraft(null);
         setOpenEvent(event);
       }}
+      aria-label={continued ? event.subject || t('untitled') : undefined}
       data-conflict={conflicts.has(event.id) || undefined}
       title={conflicts.has(event.id) ? t('conflict') : event.subject || undefined}
     >
@@ -448,7 +449,7 @@ export function Calendar({
                   ...(bar.clippedStart ? { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 } : {}),
                   ...(bar.clippedEnd ? { borderTopRightRadius: 0, borderBottomRightRadius: 0 } : {}),
                 },
-                bar.clippedStart,
+                bar.clippedStart && weekStart > days[0]!,
               ))}
             </div>
           </div>

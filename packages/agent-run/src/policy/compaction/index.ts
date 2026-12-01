@@ -194,6 +194,12 @@ export function createCompactionHook(hookOptions: CompactionHookOptions = {}): C
       const options = compactionOptions(ctx, hookOptions);
       const rows = (ctx.messages as readonly Row[]).map(toPackRow);
       const result = await compactMessages(rows as unknown as Array<Record<string, unknown>>, options, options.summarize);
+      if (result.budgetExceeded) {
+        return {
+          messages: [...ctx.messages], dropped: 0, budgetExceeded: result.budgetExceeded,
+          beforeTokens: result.beforeTokens, afterTokens: result.afterTokens,
+        };
+      }
       if (!result.compacted) return undefined;
       const fold = result.droppedMessages > 0 ? foldOf(rows, result.messages as unknown as PackMessage[]) : undefined;
       return {

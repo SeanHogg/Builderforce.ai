@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { openList } from '@builderforce/knowledge-graph-view/testing';
 import type { KnowledgeGraphSource } from '@builderforce/knowledge-graph-view';
 
 // The browser source (API client, worker review, IndexedDB) is covered in its own package;
@@ -54,7 +55,7 @@ describe('CanvasKnowledgeSurface', () => {
   it("prices the confirm chip from the SERVER's estimate through the same client", async () => {
     stubSource([GRAPH]);
     render(<CanvasKnowledgeSurface projectId={7} onExit={vi.fn()} />);
-    await openList();
+    await openList({ screen, fireEvent });
     const options = mocks.createKnowledgeSource.mock.calls[0]![0] as { callPrice(): Promise<unknown> };
     expect(await options.callPrice()).toEqual({ perCallUsd: 0.01, model: 'm', local: false });
     expect(mocks.judgeEstimate).toHaveBeenCalledTimes(1);
@@ -66,7 +67,7 @@ describe('CanvasKnowledgeSurface', () => {
 
     const region = screen.getByTestId('canvas-knowledge-surface');
     expect(region.getAttribute('aria-label')).toBe('creationCanvas.surface.knowledge.regionLabel');
-    expect(await openList()).toBeTruthy();
+    expect(await openList({ screen, fireEvent })).toBeTruthy();
     expect(screen.getAllByText('a.md').length).toBeGreaterThan(0);
 
     expect(mocks.createClient).toHaveBeenCalledWith(7);
@@ -96,7 +97,7 @@ describe('CanvasKnowledgeSurface', () => {
     window.history.replaceState(null, '', `/?surface=knowledge&kgFocus=${encodeURIComponent(JSON.stringify([REF]))}`);
     const { load } = stubSource([GRAPH]);
     render(<CanvasKnowledgeSurface projectId={7} onExit={vi.fn()} />);
-    await openList();
+    await openList({ screen, fireEvent });
     expect(load).toHaveBeenCalledWith('p', { focus: [REF] });
   });
 
@@ -112,7 +113,7 @@ describe('CanvasKnowledgeSurface', () => {
     const composeDraft = vi.fn();
     render(<CanvasKnowledgeSurface projectId={7} onExit={vi.fn()} composeDraft={composeDraft} />);
     // Finding rows render once their group is opened, and the list holds the findings.
-    const list = await openList();
+    const list = await openList({ screen, fireEvent });
     for (const toggle of list.querySelectorAll('button[aria-expanded="false"]')) fireEvent.click(toggle);
     fireEvent.click(await screen.findByRole('button', { name: 'Fix with agent' }));
     expect(composeDraft).toHaveBeenCalledTimes(1);
@@ -123,7 +124,7 @@ describe('CanvasKnowledgeSurface', () => {
   it('offers no Fix button without a composer', async () => {
     stubSource([GRAPH]);
     render(<CanvasKnowledgeSurface projectId={7} onExit={vi.fn()} />);
-    await openList();
+    await openList({ screen, fireEvent });
     expect(screen.queryByRole('button', { name: 'Fix with agent' })).toBeNull();
   });
 
@@ -132,7 +133,7 @@ describe('CanvasKnowledgeSurface', () => {
     const onExit = vi.fn();
     render(<CanvasKnowledgeSurface projectId={7} onExit={onExit} />);
     const region = screen.getByTestId('canvas-knowledge-surface');
-    await openList();
+    await openList({ screen, fireEvent });
     fireEvent.click(screen.getByRole('button', { name: 'Search the graph' }));
     fireEvent.keyDown(await screen.findByRole('searchbox'), { key: 'Escape' });
     expect(onExit).not.toHaveBeenCalled();
@@ -140,9 +141,3 @@ describe('CanvasKnowledgeSurface', () => {
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 });
-
-/** The view opens on the 2D graph; these tests read the list (its text alternative), so open it first. */
-async function openList(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole('button', { name: 'List' }));
-  return screen.findByTestId('kg-list');
-}

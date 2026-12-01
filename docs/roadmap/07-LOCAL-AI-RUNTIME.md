@@ -190,7 +190,7 @@ blocker: null
 id: AI-09
 program: local-ai-runtime
 priority: P1
-status: in-progress
+status: done
 arc: make
 source: PRD-05
 dependencies: []
@@ -199,7 +199,7 @@ acceptance:
   - A long task fits its context budget after compression while preserving quoted requirements, evidence pointers and unresolved blockers on a held-out fixture.
   - A compression failure preserves the original transcript and returns a typed budget outcome where the request still exceeds limits.
 evidence:
-  - All 83 shared compaction tests in 10 files passed, including budget reserves, preserved source history, failed-summary fallback and model handoffs. A held-out long-task run still needs to verify that requirements, evidence pointers and unresolved blockers survive compression.
+  - All 86 shared compaction tests in 10 files passed. A held-out 20-round investigation fit a 2,000-token budget with the quoted brief, evidence reference and pending approval intact. An oversized protected request returned the original rows and a typed budget outcome through the shared hook.
 blocker: null
 ```
 

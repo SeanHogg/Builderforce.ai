@@ -150,6 +150,34 @@ describe('host knowledge index — search and recall', () => {
         expect(await index.search('retryPolicy')).toEqual([]);
     });
 
+    it('matches a clean build after editing, renaming and deleting workspace sources', async () => {
+        const initial = WORKSPACE_FILES;
+        const revised = initial.flatMap(file => {
+            if (file.path.endsWith('stripeWebhook.ts')) return [];
+            if (file.path.endsWith('session.ts')) return [{ ...file, path: 'src/auth/membership.ts' }];
+            if (file.path.endsWith('invoice.ts')) {
+                return [{ ...file, symbols: file.symbols.map(symbol => ({ ...symbol, name: symbol.name + 'V2' })) }];
+            }
+            return [file];
+        });
+        const incremental = host().index;
+        const previous = await seedCodeCards(incremental, initial);
+        await seedCodeCards(incremental, revised, { previous });
+        const clean = host().index;
+        await seedCodeCards(clean, revised);
+        expect(await incremental.digest()).toEqual(await clean.digest());
+        expect(await incremental.search('handleStripeWebhook')).toEqual([]);
+        for (const [query, path] of [
+            ['resolveMembership', 'src/auth/membership.ts'],
+            ['createInvoiceV2', 'src/billing/invoice.ts'],
+            ['retryPolicy', 'src/net/retryPolicy.ts'],
+        ] as const) {
+            const hits = await incremental.search(query);
+            expect(hits[0]?.id).toBe(srcRef(ROOT, path));
+            expect(hits).toEqual(await clean.search(query));
+        }
+    });
+
     it('similar() keeps only pairs that touch the ids asked about', async () => {
         const embedder = bucketEmbedder();
         const { index } = host({ embedder: async () => embedder });

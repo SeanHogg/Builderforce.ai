@@ -61,7 +61,7 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 id: WC-01
 program: webcontainers
 priority: P0
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies: []

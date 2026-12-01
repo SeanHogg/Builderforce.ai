@@ -245,11 +245,17 @@ export function byStart(a: CalendarEvent, b: CalendarEvent): number {
   return calendarEventStart(a) - calendarEventStart(b);
 }
 
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function calendarDateValue(iso: string, allDay?: boolean): number | null {
+  return dateValue(allDay && CALENDAR_DATE.test(iso) ? iso + 'T00:00:00' : iso);
+}
+
 /** Epoch ms an event starts. `NaN` is impossible here: an event only exists if its
  *  start parsed (see {@link normalizeCalendarEvent}), and an authored one is checked
  *  the same way by the writers below. */
 export function calendarEventStart(event: CalendarEvent): number {
-  return dateValue(event.startISO) ?? 0;
+  return calendarDateValue(event.startISO, event.allDay) ?? 0;
 }
 
 /**
@@ -260,9 +266,15 @@ export function calendarEventStart(event: CalendarEvent): number {
  * anyone working on the 25th" with a no that lasts zero seconds.
  */
 export function calendarEventEnd(event: CalendarEvent): number {
-  const end = event.endISO ? dateValue(event.endISO) : null;
-  if (end !== null && end > calendarEventStart(event)) return end;
-  return event.allDay ? startOfDay(calendarEventStart(event)) + DAY_MS : calendarEventStart(event);
+  const start = calendarEventStart(event);
+  const end = event.endISO ? calendarDateValue(event.endISO, event.allDay) : null;
+  if (end !== null && end > start && !(event.allDay && CALENDAR_DATE.test(event.endISO ?? ''))) return end;
+  if (event.allDay) {
+    const nextDay = new Date(startOfDay(Math.max(start, end ?? start)));
+    nextDay.setDate(nextDay.getDate() + 1);
+    return nextDay.getTime();
+  }
+  return Math.max(start, end ?? start);
 }
 
 /** Whole days an event spans, at least 1. What the month grid packs into lanes. */

@@ -19,19 +19,19 @@ Enabling work never outranks a broken execution or Idea→Real journey.
 
 ## Programs
 
-**Overall completion on 2026-11-30 is 4.6% (7 of 152 entries).** Each entry marked `done` counts once. The remaining 145 comprise 43 in progress, 17 blocked and 85 planned. The percentages below measure completed entries.
+**Overall completion on 2026-11-30 is 5.9% (9 of 152 entries).** Each entry marked `done` counts once. The remaining 143 comprise 41 in progress, 17 blocked and 85 planned. The percentages below measure completed entries.
 
 Capacity groups are the proposed 90-day allocation from the strategy, not existing staffing commitments. "Open P0" counts P0 entries not yet `done`.
 
 | Program | Priority | Capacity group | Open P0 | Done / total | Complete | File |
 |---|---|---|---|---|---|---|
-| WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 12 | 1 / 20 | 5.0% | [01](./docs/roadmap/01-WEBCONTAINERS.md) |
+| WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 11 | 2 / 20 | 10.0% | [01](./docs/roadmap/01-WEBCONTAINERS.md) |
 | AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 17 | 0 / 22 | 0.0% | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) |
 | AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 17 | 0.0% | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) |
 | SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | 0.0% | [04](./docs/roadmap/04-SECURITY-SHIELD.md) |
 | REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 10 | 4 / 16 | 25.0% | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) |
 | HOST — Application Hosting | P1 | Hosting, billing and commercialization: 7% (with COM) | 2 | 0 / 13 | 0.0% | [06](./docs/roadmap/06-APPLICATION-HOSTING.md) |
-| AI — Local AI Runtime | P1 | Local AI, Evermind and knowledge: 10% (with MEM) | 3 | 1 / 14 | 7.1% | [07](./docs/roadmap/07-LOCAL-AI-RUNTIME.md) |
+| AI — Local AI Runtime | P1 | Local AI, Evermind and knowledge: 10% (with MEM) | 3 | 2 / 14 | 14.3% | [07](./docs/roadmap/07-LOCAL-AI-RUNTIME.md) |
 | MEM — Evermind and Knowledge | P1 | Local AI, Evermind and knowledge: 10% (with AI) | 3 | 0 / 14 | 0.0% | [08](./docs/roadmap/08-EVERMIND-KNOWLEDGE.md) |
 | UX — Execution Experience | P1 | Other product capabilities: 3% | 5 | 0 / 11 | 0.0% | [09](./docs/roadmap/09-EXECUTION-EXPERIENCE.md) |
 | COM — Commercialization | P1 | Hosting, billing and commercialization: 7% (with HOST) | 3 | 1 / 10 | 10.0% | [10](./docs/roadmap/10-COMMERCIALIZATION.md) |
@@ -95,7 +95,7 @@ Status 2026-11-30. Phase membership is assigned from the scope above. Each progr
 | **Overall** | 152 | 7 | 43 | 17 | 85 | 18.8% |  |
 
 - Phase 0. The November 26 release exercised all three order gates in REL-06. The November 30 Worker build passed the REL-05 size budget at 89.0%. REL-03 still needs a green post-deploy Playwright job. REL-02 passed the full local frontend suite and still needs green hosted CI shards. The current versions need a fresh release run.
-- Phase 1. WC-03 passed detector, browser and IDE suites. WC-01 passed seven Chromium boot checks and still needs the complete regression inventory. WC-02, WC-04 and WC-05 now have browser manifest, service graph and ingress proof from frontend and offline runtime tests. The live browser and IDE reference app and SEC-03 deployed enforcement still need verification.
+- Phase 1. WC-03 passed detector, browser and IDE suites. WC-01 records the REL-01 workspace regression inventory and seven verified Chromium boots. WC-02, WC-04 and WC-05 now have browser manifest, service graph and ingress proof from frontend and offline runtime tests. The live browser and IDE reference app and SEC-03 deployed enforcement still need verification.
 - Phase 2. AE-05, AE-07, AE-10 and AE-12 have focused evidence. AE-G004 through AE-G006 are closed. Cross-host acceptance workloads still need live verification.
 - Phases 3 through 6. Acceptance and designs are recorded in the program files. Hosted runtime and TLS evidence need provider and staging actions. COM-01 needs deployed Stripe configuration and a test-mode upgrade. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md) and [completed gaps](./DONE.md).
 

@@ -77,8 +77,8 @@ export function createKnowledgeIndexRegistry(o: KnowledgeIndexRegistryOptions): 
 
     const seed = (rootId: string, workspace: string) => async (index: HostKnowledgeIndexCore): Promise<void> => {
         const prior = seeding.get(rootId);
-        if (prior) await prior.catch(() => undefined);
         const work = (async () => {
+            if (prior) await prior.catch(() => undefined);
             const [files, partitions] = await Promise.all([o.symbolFiles!(workspace), readSeedPartitions(o.files, workspace)]);
             const previous = seeded.get(rootId);
             seeded.set(rootId, await seedCodeCards(index, files, { ...(partitions ? { partitions } : {}), ...(previous ? { previous } : {}) }));

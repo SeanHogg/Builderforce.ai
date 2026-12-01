@@ -174,9 +174,10 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       const view = advertised ? { ...base, tools: [...advertised] } : base;
       const compacted = await hooks.compaction.compact(policyContext(input, state, view, ctx.step, ctx.stepInCall));
       if (compacted) {
-        applyCompaction(state, view, compacted, ctx.step);
+        if (!compacted.budgetExceeded) applyCompaction(state, view, compacted, ctx.step);
         await emit(ports.events, {
           kind: "context.compacted", step: ctx.step, dropped: compacted.dropped,
+          ...(compacted.budgetExceeded ? { budgetExceeded: compacted.budgetExceeded } : {}),
           ...(compacted.beforeTokens !== undefined ? { beforeTokens: compacted.beforeTokens } : {}),
           ...(compacted.afterTokens !== undefined ? { afterTokens: compacted.afterTokens } : {}),
           ...(compacted.summarized !== undefined ? { summarized: compacted.summarized } : {}),

@@ -55,7 +55,7 @@ evidence:
   - Frontend `npm test` on Node 26 passed all 30 guards, then passed 843/853 test files and 7,505/7,527 tests with one teardown error. This run began before the fixture repairs. The repaired modality fixture passed all 10 tests, the knowledge surface passed all 9, and the selected canvas and auth regressions passed all 3. The quota and setup suites passed 13 tests each on Node 24 and Node 26.
   - The first full Node 24 run passed 852/854 files and 7,540/7,542 tests with zero teardown errors. Its two remaining fixtures, token renewal and visitor journey, subsequently passed all 24 focused assertions on Node 24.
   - Final local `npm test` on Node 24.22.3 exited 0 with 30/30 guards, 854/854 files and 7,542/7,542 tests passing. Vitest logged a worker shutdown warning for `evermindEngineGraph.test.ts` and reported no test or process errors.
-  - Four release workflow matrix legs now run the full Vitest suite in shards. A green hosted CI run remains open.
+  - Four release workflow matrix legs now run the full Vitest suite in shards. The four frontend specs implicated in release 46563049943 subsequently passed 37 tests locally in UTC after the calendar and fixture fixes. A green hosted CI run remains open.
 blocker: null
 ```
 

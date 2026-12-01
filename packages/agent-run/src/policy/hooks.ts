@@ -79,6 +79,8 @@ export interface CompactionHook {
 
 /** What a compaction did. */
 export interface CompactionResult {
+  /** The input budget cannot fit the protected rows. The original transcript remains available. */
+  budgetExceeded?: { limitTokens: number; estimatedTokens: number };
   /** The compacted transcript. */
   messages: RunMessage[];
   /** How many messages were dropped. */

@@ -198,7 +198,7 @@ acceptance:
   - A failed incremental refresh leaves the last complete revision queryable. A clean full rebuild produces equivalent results for the same tree.
 evidence:
   - The agent-tools suite passed 87 of 87 including fingerprint changes, delta retries, tombstones and committed SQLite store behavior.
-  - Extracting a renamed source and proving incremental rebuild equivalence through the public indexing entry point remains open.
+  - The host index passed 29 tests, including an edited export, renamed file and deleted file in one refresh. The result matched a clean build by digest and lookup. Mid-refresh failure isolation across multiple chunks still needs verification.
 blocker: null
 ```
 

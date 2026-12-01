@@ -107,6 +107,8 @@ export interface CompactResult {
   summarized: boolean;
   beforeTokens: number;
   afterTokens: number;
+  /** Present when even the protected rows and advertised tools exceed the effective input budget. */
+  budgetExceeded?: { limitTokens: number; estimatedTokens: number };
   /** Messages removed (the middle collapsed to one memory note). */
   droppedMessages: number;
   /** Tool results replaced by a one-line placeholder ({@link maskOldObservations}). */
@@ -140,14 +142,14 @@ const ELIDE_CAPS = [4_000, 1_000, 200] as const;
  * directive are never touched, and no message is removed, so tool-call pairing cannot
  * break. Returns the input when nothing shrank.
  */
-export function elideToFit(messages: readonly Msg[], budget: number): Msg[] {
+export function elideToFit(messages: readonly Msg[], budget: number, pinnedBrief?: Msg): Msg[] {
   const out = [...messages];
   let latestUser = -1;
   for (let i = out.length - 1; i >= 0; i--) if (out[i]?.role === 'user') { latestUser = i; break; }
   const candidates = (toolsOnly: boolean): number[] =>
     out
       .map((m, i) => ({ m, i }))
-      .filter(({ m, i }) => i !== latestUser && m.role !== 'system' && typeof m.content === 'string'
+      .filter(({ m, i }) => i !== latestUser && m !== pinnedBrief && m.role !== 'system' && typeof m.content === 'string'
         && (toolsOnly ? m.role === 'tool' : m.role !== 'tool'))
       .sort((a, b) => (b.m.content as string).length - (a.m.content as string).length || a.i - b.i)
       .map(({ i }) => i);
@@ -258,8 +260,11 @@ export async function compactMessages(
   const toolsTokens = toolsTokensOf(opts.tools);
   const beforeTokens = messagesTokens(messages) + toolsTokens;
   const budget = compactionBudget(opts);
+  const overflow = (estimatedTokens: number) => estimatedTokens > budget
+    ? { budgetExceeded: { limitTokens: budget, estimatedTokens } }
+    : {};
   const untouched = (): CompactResult =>
-    ({ messages: [...messages], compacted: false, summarized: false, beforeTokens, afterTokens: beforeTokens, droppedMessages: 0 });
+    ({ messages: [...messages], compacted: false, summarized: false, beforeTokens, afterTokens: beforeTokens, droppedMessages: 0, ...overflow(beforeTokens) });
   // C2: mask stale observations first; packing (and its LLM summary) is the fallback
   // only when masking alone does not fit the budget.
   const mask = opts.maskObservationsAfterTurns
@@ -303,15 +308,17 @@ export async function compactMessages(
   // original transcript and truncate bulky tool results instead of shipping it over cap.
   const packed = pack.dropped > 0 ? (pack.messages as unknown as Msg[]) : [...source];
   const messageBudget = Math.max(0, budget - toolsTokens);
-  const out = !pack.fits || messagesTokens(packed) > messageBudget ? elideToFit(packed, messageBudget) : packed;
+  const out = !pack.fits || messagesTokens(packed) > messageBudget ? elideToFit(packed, messageBudget, brief) : packed;
   const elided = out.some((m, i) => m !== packed[i]);
   if (pack.dropped === 0 && !elided && mask.masked === 0) return untouched();
+  const afterTokens = messagesTokens(out) + toolsTokens;
+  if (afterTokens > budget) return untouched();
   return {
     messages: out,
     compacted: true,
     summarized: pack.summarized && pack.dropped > 0,
     beforeTokens,
-    afterTokens: messagesTokens(out) + toolsTokens,
+    afterTokens,
     droppedMessages: pack.dropped,
     ...(mask.masked > 0 ? { maskedObservations: mask.masked } : {}),
   };

@@ -95,6 +95,35 @@ describe('compactMessages', () => {
     assertPairingValid(r.messages);
   });
 
+  it('fits a long release investigation while retaining its quoted requirement, evidence and unresolved blocker', async () => {
+    const brief = { role: 'user', task: true, content: 'Release requirement: "retain the original capture".' };
+    const evidence = { role: 'assistant', content: 'Acceptance evidence: checks/relay-run-731.json#sample-4.' };
+    const blocker = { role: 'user', content: 'Still blocked on independent approval of the capture.' };
+    const original = [SYS, brief, ...Array.from({ length: 20 }, (_, i) => round(i, 8192)).flat(), evidence, blocker];
+    const limit = 2000;
+    const result = await compactMessages(original, { ...opts, pinTaskBrief: true, maxTokens: limit });
+    expect(result.beforeTokens).toBeGreaterThan(limit);
+    expect(result.afterTokens).toBeLessThanOrEqual(limit);
+    expect(result.droppedMessages).toBeGreaterThan(0);
+    expect(result.messages).toEqual(expect.arrayContaining([brief, evidence, blocker]));
+    expect(result.budgetExceeded).toBeUndefined();
+    assertPairingValid(result.messages);
+  });
+
+  it('retains the complete pinned brief when a failed summary cannot fit the mandatory rows', async () => {
+    const brief = { role: 'user', task: true, content: 'Preserve the quoted requirements. '.repeat(600) + '"Keep draft notes private."' };
+    const steer = { role: 'user', content: 'Evidence: audit/run-183.json. Blocked on owner approval.' };
+    const transcript = [SYS, brief, ...round(1, 8000), ...round(2, 8000), steer];
+    const original = structuredClone(transcript);
+    const result = await compactMessages(transcript, { ...opts, pinTaskBrief: true, maxTokens: 512 }, async () => null);
+    expect(result.messages).toContainEqual(brief);
+    expect(result.messages).toContainEqual(steer);
+    expect(result.budgetExceeded).toEqual({ limitTokens: 512, estimatedTokens: result.afterTokens });
+    expect(result.afterTokens).toBeGreaterThan(512);
+    expect(transcript).toEqual(original);
+    expect(result.messages).toEqual(original);
+  });
+
   it('falls back to the elision marker when the summarizer fails (returns null)', async () => {
     const summarize: CompactionSummarizer = vi.fn(async () => null);
     const big = [SYS, TASK, ...round(1, 8_000), ...round(2, 8_000), ...round(3, 8_000), ...round(4, 200)];
