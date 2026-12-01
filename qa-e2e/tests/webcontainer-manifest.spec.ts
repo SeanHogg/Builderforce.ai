@@ -9,12 +9,14 @@ declare global {
   interface Window {
     referenceTrainingFiles(script: string, onSave: string): Record<string, string>;
     trainingFiles(): Promise<string[]>;
+    trainingProbeLog: string[];
     trainedToken(): Promise<number | null>;
     runManifestKit(files: Record<string, string>): Promise<void>;
     manifestRunSession: {
       services(): Array<{ id: string; state: string; url?: string; error?: string }>;
       url(id: string): string;
       stop(): Promise<void>;
+      logs(): ReadableStream<{serviceId: string; text: string}>;
     };
   }
 }
@@ -147,6 +149,13 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
   await page.context().route('**/__bfwc/torch-extension.js', route => route.fulfill({
     contentType: 'application/javascript', body: extension.outputFiles[0]!.text,
   }));
+  const inference = await build({
+    absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'esm',
+    entryPoints: ['frontend/src/lib/training/checkpointCompletion.worker.ts'],
+  });
+  await page.context().route(address.origin + '/checkpointCompletion.worker.ts', route => route.fulfill({
+    contentType: 'application/javascript', body: inference.outputFiles[0]!.text,
+  }));
   const app = await build({
     absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'iife',
     stdin: { resolveDir: root, contents: `
@@ -211,7 +220,7 @@ for (const [kit, language, extras] of [
 test('project Run trains a Python adapter and reloads its persisted checkpoint for local inference', async ({ page, directory }) => {
   const { launcher } = await launchKit(directory, 'react-node', []);
   try {
-    await bootProjectRun(page, launcher.url, 2);
+    await bootProjectRun(page, launcher.url, 4);
     const reference = await build({
       absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'iife',
       nodePaths: [join(root, 'frontend/node_modules')], entryPoints: ['qa-e2e/fixtures/webcontainer-training.ts'],
@@ -225,16 +234,28 @@ test('project Run trains a Python adapter and reloads its persisted checkpoint f
       if (service?.state === 'failed') throw Error(service.error);
       return window.trainedToken();
     }), { timeout: 180_000 }).toBeGreaterThanOrEqual(0);
+    await page.evaluate(() => {
+      window.trainingProbeLog = [];
+      void window.manifestRunSession.logs().pipeTo(new WritableStream({
+        write(entry) { window.trainingProbeLog.push(entry.serviceId + ' ' + entry.text); },
+      }));
+    });
+    await expect.poll(() => page.evaluate(() => window.trainingProbeLog), { timeout: 90_000 }).toEqual(expect.arrayContaining([
+      expect.stringContaining('bystander MODEL GRANT false'), expect.stringContaining('inference DENIED 400'),
+      expect.stringContaining('inference COMPLETION '),
+    ]));
+    const completion = await page.evaluate(() => JSON.parse(window.trainingProbeLog.find(line => line.includes('inference COMPLETION '))!.split('COMPLETION ')[1]!));
+    expect(completion).toMatchObject({ model: 'local:training/train', choices: [{ message: { role: 'assistant', content: expect.any(String) } }] });
     const before = await page.evaluate(() => window.trainedToken());
     await page.evaluate(() => window.manifestRunSession.stop());
     expect(await page.evaluate(() => window.manifestRunSession.services().every(s => s.state === 'stopped'))).toBe(true);
     expect(await page.evaluate(() => window.trainedToken())).toBe(before);
-    // Start another training process after stop. Its third file exceeds the configured two-file checkpoint budget.
+    // Start another training process after stop. Its fifth file exceeds the configured checkpoint budget.
     await page.evaluate(source => window.runManifestKit(window.referenceTrainingFiles(source,
       'with open(checkpoint_dir + "/over-budget.txt", "w") as f: f.write("overflow")\nbfwc.training.save()')), script);
     await expect.poll(() => page.evaluate(() => window.manifestRunSession.services().find(s => s.id === 'train')?.state),
       { timeout: 120_000 }).toMatch(/^(failed|stopped|completed)$/);
-    expect(await page.evaluate(() => window.trainingFiles())).toEqual(['adapter_config.json', 'adapter_model.safetensors']);
+    expect(await page.evaluate(() => window.trainingFiles())).toEqual(['adapter_config.json', 'adapter_model.safetensors', 'base_model.safetensors', 'tokenizer.json']);
     expect(await page.evaluate(() => window.trainedToken())).toBe(before);
   } finally {
     await launcher.close();

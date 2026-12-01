@@ -34,6 +34,17 @@ describe('webHostRelay', () => {
     await expect(webHostRelay({ connectionSecretsUnfilled: unfilled }).forwardAi(request)[Symbol.asyncIterator]().next()).rejects.toThrow('answered 402');
   });
 
+  it('rejects checkpoint reads unless both the checkpoint and the model grant belong to the manifest', async () => {
+    const localModel = 'local:training/train';
+    const spec = { projectId: 'project', services: [{ id: 'train', runtime: 'python', type: 'training' as const }] };
+    const relay = webHostRelay({ connectionSecretsUnfilled: unfilled }, spec);
+    for (const [model, models] of [[localModel, undefined], [localModel, ['elsewhere']], ['local:training/other', ['local:training/other']]] as const) {
+      const first = relay.forwardAi({ ...request, body: encoder.encode(JSON.stringify({ model })), models })[Symbol.asyncIterator]().next();
+      await expect(first).rejects.toThrow('no grant');
+    }
+    expect(apiRequestStream).not.toHaveBeenCalled();
+  });
+
   it('leaves the connection vault unfilled', async () => {
     await expect(webHostRelay({ connectionSecretsUnfilled: unfilled }).connectionSecrets('c')).rejects.toThrow('unfilled');
   });
