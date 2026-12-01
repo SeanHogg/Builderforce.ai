@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -32,7 +32,7 @@ const test = base.extend<{ directory: string }>({
 test.use({ ignoreHTTPSErrors: true, launchOptions: { args: ['--ignore-certificate-errors'] } });
 test.describe.configure({ timeout: 240_000 });
 
-async function launchKit(directory: string, kitName: string, extras: string[]) {
+async function launchKit(directory: string, kitName: string, extras: string[], rustApi = false) {
   const kitModule = join(directory, 'kits.mjs');
   await build({
     stdin: { resolveDir: root, contents: `
@@ -46,6 +46,15 @@ async function launchKit(directory: string, kitName: string, extras: string[]) {
   const kit = composeKit(kitName, extras);
   expect(kit.issues).toEqual([]);
   const projectDir = join(directory, 'project');
+  if (rustApi) {
+    const manifestPath = '.builderforce/builderforce.json';
+    const manifest = JSON.parse(kit.files[manifestPath]);
+    manifest.services.api.runtime = 'rust';
+    manifest.services.api.command = 'wasmtime run health.wasm';
+    kit.files[manifestPath] = JSON.stringify(manifest);
+    await mkdir(join(projectDir, 'api'), { recursive: true });
+    await copyFile(join(root, 'qa-e2e/fixtures/webcontainer-rust/health.wasm'), join(projectDir, 'api/health.wasm'));
+  }
   for (const [name, source] of Object.entries<string>(kit.files)) {
     const path = join(projectDir, name);
     await mkdir(dirname(path), { recursive: true });
@@ -53,15 +62,23 @@ async function launchKit(directory: string, kitName: string, extras: string[]) {
   }
 
   const { createLocalLauncher } = await import(launcherModule);
-  const launcher = await createLocalLauncher({ ...await admitLaunchManifest({ projectDir }), tls: { storeDir: join(directory, 'ca') } });
+  const launcher = await createLocalLauncher({
+    ...await admitLaunchManifest({ projectDir }),
+    dotnetBundleDir: process.env.BFWC_DOTNET_BUNDLE,
+    tls: { storeDir: join(directory, 'ca') },
+  });
   return { launcher, files: kit.files as Record<string, string> };
 }
 
 const previewBody = (page: Page) => page.frameLocator('iframe').first().locator('body');
 
-for (const [kit, language] of [['react-fastapi', 'python'], ['react-laravel', 'php']] as const) {
-  test(`${kit} serves its API through the manifest ingress`, async ({ page, directory }) => {
-    const { launcher } = await launchKit(directory, kit, []);
+for (const [kit, language] of [
+  ['angular-node', 'node'], ['vue-node', 'node'], ['react-fastapi', 'python'], ['react-laravel', 'php'],
+  ['react-dotnet', 'dotnet'], ['react-dotnet', 'rust'],
+] as const) {
+  test(`${kit} serves its ${language} API through the manifest ingress`, async ({ page, directory }) => {
+    test.skip(language === 'dotnet' && !process.env.BFWC_DOTNET_BUNDLE, 'Set BFWC_DOTNET_BUNDLE to the extracted .NET runtime.');
+    const { launcher } = await launchKit(directory, kit, [], language === 'rust');
     try {
       await page.goto(launcher.url);
       await expect.poll(async () => previewBody(page).evaluate(async () =>
