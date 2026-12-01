@@ -15,7 +15,7 @@ declare global {
     trainingProbeLog: string[];
     trainedToken(): Promise<number | null>;
     persistRunWorkspace(files: Record<string, string>): Promise<string>;
-    readRunWorkspace(checkpointId: string): Promise<{ files: Record<string, string>; label?: string }>;
+    readRunWorkspace(checkpointId: string): Promise<{ files: Record<string, string>; label?: string; transcript: string[] }>;
     runManifestKit(files: Record<string, string>): Promise<void>;
     manifestRunSession: {
       services(): Array<{ id: string; state: string; url?: string; error?: string }>;
@@ -203,13 +203,22 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
           ${recover ? `
           import { localFileStore, readLocalWorkspace } from './frontend/src/lib/workspace/localFileStore';
           import { saveLocalCheckpoint, readLocalCheckpoint } from './frontend/src/lib/creationCheckpoints';
+          import { writeLocalCreationSession, readLocalCreationSession } from './frontend/src/lib/pendingWork';
+          const boardId = '56ac116a-f351-4cfb-b147-20df285813ff';
           window.persistRunWorkspace = async files => {
             const local = localFileStore('recover-project');
             for (const [path, text] of Object.entries(files)) await local.write(path, text);
+            await writeLocalCreationSession(boardId, {
+              nodes: [], edges: [], timeline: [
+                { clientMessageId: crypto.randomUUID(), role: 'user', body: 'update the marker', createdAt: '2026-11-30T00:00:00Z' },
+                { clientMessageId: crypto.randomUUID(), role: 'assistant', body: 'marker updated', createdAt: '2026-11-30T00:00:01Z' },
+              ],
+            });
             return saveLocalCheckpoint('recover-project', 'pre-run', { nodes: [], edges: [] })[0].id;
           };
           window.readRunWorkspace = async id => ({ files: await readLocalWorkspace('recover-project'),
-            label: readLocalCheckpoint('recover-project', id)?.label });
+            label: readLocalCheckpoint('recover-project', id)?.label,
+            transcript: (await readLocalCreationSession(boardId))?.timeline?.map(row => row.body) ?? [] });
           ` : ''}
       import { startRun, RUN_TARGETS } from './frontend/src/lib/runTarget/runTargetRegistry';
       window.runManifestKit = async files => {
@@ -377,6 +386,7 @@ for (const [kit, language, extras] of [
         await reopen(replacement);
         const restored = await replacement.evaluate(id => window.readRunWorkspace(id), checkpointId);
         expect(restored.label).toBe('pre-run');
+        expect(restored.transcript).toEqual(['update the marker', 'marker updated']);
         expect(restored.files['marker.txt']).toBe('baseline');
         await replacement.evaluate(files => window.runManifestKit(files), restored.files);
         await expect.poll(() => replacement.evaluate(() => window.manifestRunSession.url('web')),
