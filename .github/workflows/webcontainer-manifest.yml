@@ -1,0 +1,59 @@
+name: WebContainer manifest acceptance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/webcontainer-manifest.yml'
+      - 'qa-e2e/tests/webcontainer-manifest.spec.ts'
+      - 'qa-e2e/fixtures/webcontainer-*'
+      - 'qa-e2e/fixtures/webcontainer-*/**'
+      - 'frontend/src/lib/runTarget/**'
+      - 'frontend/src/lib/browserRuntime/**'
+      - 'frontend/src/lib/training/**'
+      - 'packages/app-detect/src/manifest/**'
+      - 'packages/ide-templates/src/kits/**'
+      - 'clients/vscode/src/composerCommands/**'
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: SeanHogg/builderforce-webcontainers
+          ref: bf7d037fd25be5cc7491028df70ec1cf8e3747ec
+          path: runtime-source
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: ./runtime-source/.github/actions/dotnet-bundle
+        with:
+          root: runtime-source
+      - name: Install preview hosts and Chromium
+        run: |
+          pnpm --dir frontend install --frozen-lockfile
+          pnpm --dir clients/vscode install --frozen-lockfile
+          pnpm --dir qa-e2e install --frozen-lockfile
+          pnpm --dir qa-e2e exec playwright install --with-deps chromium
+      - name: Run browser and IDE manifest scenarios
+        working-directory: qa-e2e
+        env:
+          BFWC_DOTNET_BUNDLE: ${{ github.workspace }}/runtime-source/packages/browser/dotnet-host/out
+        run: pnpm exec playwright test -c playwright.offline.config.ts tests/webcontainer-manifest.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: manifest-browser-report
+          path: qa-e2e/playwright-report
+          retention-days: 7
