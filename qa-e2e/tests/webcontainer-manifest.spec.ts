@@ -494,6 +494,8 @@ test('two co-located project runtimes isolate database writes when one renderer 
       void devtools.send('Page.crash').catch(() => undefined);
       await crashed;
       await page.close();
+      // Re-establish the surviving preview's service-worker route with a read before submitting a write.
+      await expect.poll(() => items(neighbor), { timeout: 120_000 }).toContain('bravo');
       expect(await add(neighbor, 'charlie')).toBe(201);
       const recovered = await context.newPage();
       await startTenant(recovered, first, 1, receipt!);
