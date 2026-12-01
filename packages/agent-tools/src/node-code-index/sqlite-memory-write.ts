@@ -79,6 +79,8 @@ export function replaceSqliteMemoryFile(params: {
          embedding=excluded.embedding,
          updated_at=excluded.updated_at`,
     );
+    // Prepare the per-id delete first: stale vector rows are removed before replacements land.
+    const removeVector = vectorTable && db.prepare(`DELETE FROM ${vectorTable} WHERE id = ?`);
     const insertVector =
       vectorTable && db.prepare(`INSERT INTO ${vectorTable} (id, embedding) VALUES (?, ?)`);
     const insertFts =
@@ -101,7 +103,7 @@ export function replaceSqliteMemoryFile(params: {
       );
       if (insertVector && embedding.length > 0) {
         try {
-          db.prepare(`DELETE FROM ${vectorTable} WHERE id = ?`).run(id);
+          removeVector && removeVector.run(id);
         } catch {
           // Keep the insert authoritative if the extension cannot delete an absent ID.
         }
