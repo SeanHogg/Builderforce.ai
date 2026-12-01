@@ -20,7 +20,7 @@ export function createPreviewResourceRoutes(db: DbHandle) {
     if (!budget) return c.json({ error: issue ?? 'resourceBudget' }, 400);
     const result = await scopedPreviewResources(db, c.env, scope(c)).reserve(body, budget, body.priorOwner);
     if (!result) return c.json({ error: 'project not found' }, 404);
-    if (result.outcome !== 'admitted') return c.json({ error: 'resourceBudget.' + result.outcome }, 409);
+    if (result.outcome !== 'admitted') return c.json({ error: 'resourceBudget.' + result.outcome, tenantLimit: result.tenantLimit }, 409);
     return c.json({ validUntil: result.validUntil });
   });
   router.post('/release', async (c) => {
