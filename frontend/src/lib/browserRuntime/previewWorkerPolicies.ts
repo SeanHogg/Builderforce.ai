@@ -22,6 +22,7 @@ import { runtimeSecurityApi } from './runtimeSecurityApi';
 export const WORKER_POLICY_RENEW_MS = 5 * 60_000;
 
 interface CachedPolicy {
+  projectId: string;
   policy: string;
   expiresAtMs: number;
   /** The origin key it is bound to: a runtime rebooted under another id opens another origin. */
@@ -29,6 +30,7 @@ interface CachedPolicy {
 }
 
 const policies = new Map<string, CachedPolicy>();
+const pending = new Map<string, symbol>();
 
 function live(entry: CachedPolicy | undefined, now: number): entry is CachedPolicy {
   return !!entry && entry.expiresAtMs - WORKER_POLICY_RENEW_MS > now;
@@ -48,22 +50,28 @@ export function workerPolicyFor(applicationId: string, now: number = Date.now())
 export async function prepareWorkerPolicy(projectId: string, applicationId: string, originKey: string): Promise<void> {
   const now = Date.now();
   const cached = policies.get(applicationId);
-  if (live(cached, now) && cached.originKey === originKey) return;
+  if (live(cached, now) && cached.projectId === projectId && cached.originKey === originKey) return;
   policies.delete(applicationId);
+  pending.delete(applicationId);
   const project = Number(projectId);
   if (!Number.isSafeInteger(project) || project <= 0) return;
+  const request = Symbol();
+  pending.set(applicationId, request);
   try {
     const minted = await runtimeSecurityApi.mintWorkerPolicy(project, applicationId);
     const expiresAtMs = Date.parse(minted.expiresAt);
-    if (minted.originKey !== originKey || !Number.isFinite(expiresAtMs)) return;
-    policies.set(applicationId, { policy: minted.policy, expiresAtMs, originKey });
+    if (pending.get(applicationId) !== request || minted.originKey !== originKey || !Number.isFinite(expiresAtMs)) return;
+    policies.set(applicationId, { projectId, policy: minted.policy, expiresAtMs, originKey });
   } catch (error) {
     // Quiet for the person (the app runs under the most restrictive policy); recorded for us.
     recordedFailure('Minting a worker egress policy', undefined)(error);
+  } finally {
+    if (pending.get(applicationId) === request) pending.delete(applicationId);
   }
 }
 
 /** Test seam: forget every cached policy. */
 export function clearWorkerPolicies(): void {
   policies.clear();
+  pending.clear();
 }

@@ -26,7 +26,7 @@ export type InstantPreviewResult =
  * the next `start`, `write` keeps the preview in step with edits; it reports
  * `false` when the instant preview is not the one showing.
  */
-export function useInstantPreview() {
+export function useInstantPreview(projectId: string = 'workspace') {
   const activeRef = useRef<PreviewRuntime | null>(null);
 
   // A browser run took the runtime: its files are no longer ours to write.
@@ -40,12 +40,12 @@ export function useInstantPreview() {
     } catch (error) {
       return { kind: 'declined', reason: error instanceof Error ? error.message : String(error) };
     }
-    replaceProjectFiles(runtime, files);
+    replaceProjectFiles(runtime, files, projectId);
     const profile = runtime.profile();
     if (!profile.supported) return { kind: 'declined', reason: profile.reason ?? '' };
     activeRef.current = runtime;
     return { kind: 'ready', url: runtime.url };
-  }, []);
+  }, [projectId]);
 
   const write = useCallback((path: string, contents: string): boolean => {
     const runtime = activeRef.current;

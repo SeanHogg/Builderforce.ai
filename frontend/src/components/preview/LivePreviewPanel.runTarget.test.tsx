@@ -102,6 +102,16 @@ describe('LivePreviewPanel — run targets', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('exited with code 1');
   });
 
+  it('reports a failed dependency even when there is no previewable service', async () => {
+    fetchProjectBlueprint.mockResolvedValue(CANVAS_APP);
+    browserStart.mockResolvedValue({ ok: true, session: browserSession([
+      { id: 'db', label: 'db', state: 'failed', previewable: false, error: 'storage unavailable' },
+    ]) });
+    render(<LivePreviewPanel projectId={7} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Run in your browser' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('storage unavailable');
+  });
+
   it('says the app stopped when every service is stopped (the editor took the runtime)', async () => {
     fetchProjectBlueprint.mockResolvedValue(CANVAS_APP);
     browserStart.mockResolvedValue({ ok: true, session: browserSession(LIVE.map((s) => ({ ...s, state: 'stopped' as const }))) });

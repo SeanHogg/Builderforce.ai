@@ -64,8 +64,8 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   const t = useTranslations('ide');
   const tc = useTranslations('common');
   const toast = useToast();
-  const { mountFiles, runCommandAndWait, writeFile: writeRuntimeFile, startShell, startDevServer } = useProjectRuntime();
-  const { start: startInstantPreview, write: writeInstantPreview } = useInstantPreview();
+  const { mountFiles, runCommandAndWait, writeFile: writeRuntimeFile, startShell, startDevServer } = useProjectRuntime(String(store.id));
+  const { start: startInstantPreview, write: writeInstantPreview } = useInstantPreview(String(store.id));
 
   const [phase, setPhase] = useState<RunPhase>('idle');
   const [step, setStep] = useState<RunStep | null>(null);

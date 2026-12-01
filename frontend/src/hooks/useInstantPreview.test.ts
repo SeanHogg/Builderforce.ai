@@ -53,10 +53,11 @@ describe('useInstantPreview', () => {
 
   it('keeps installed packages across runs, so an unchanged package.json does not reinstall', async () => {
     const runtime = fakeRuntime({ supported: true });
-    runtime.files.set('/node_modules/react/index.js', 'module.exports = {}');
     bootsTo(runtime);
     const { result } = renderHook(() => useInstantPreview());
 
+    await result.current.start({ 'index.html': '' });
+    runtime.files.set('/node_modules/react/index.js', 'module.exports = {}');
     await result.current.start({ 'index.html': '' });
     expect([...runtime.files.keys()].sort()).toEqual(['/index.html', '/node_modules/react/index.js']);
   });

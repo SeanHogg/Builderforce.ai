@@ -53,6 +53,10 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 - Every runtime exposes resource usage and security events.
 - Unsupported runtime capabilities fail explicitly rather than silently.
 
+## Local acceptance tests
+
+From `qa-e2e`, run `pnpm exec playwright test -c playwright.offline.config.ts tests/webcontainer-manifest.spec.ts` with Chromium installed. The suite composes starter kits from the registry and launches them on loopback HTTPS. Project Run tests use the frontend run-target registry with the launcher's local origin template and host worker URL. Launcher tests use the runtime package installed by the VS Code extension. The crash test waits for an HTTP 201 acknowledgement before terminating the renderer and reads the item back in a replacement page.
+
 ## Entries
 
 ### WC-01 — Current performance and regression baseline
@@ -97,7 +101,7 @@ evidence:
   - 2026-11-30 browser run-target and preview suites passed 182 tests in 11 files. The browser accepts a registered state capability, reports an unknown capability before taking over the runtime, and keeps legacy blueprint behavior.
   - 2026-11-30 VS Code manifest schema, contract, initialization and gate suites passed 65 tests in 4 files.
   - 2026-11-30 the focused frontend run-target, runtime and preview suites passed 341 tests in 33 files. The project preview uses the shared converter for manifests with declared services, and retains blueprint mapping for partial or versionless manifests. Cloud-only environments, invalid routes and unsupported resources are declined before lease replacement.
-  - The preview's initial target selection still uses the stored blueprint. Network enforcement across deployed hosts remains open under SEC-03.
+  - On 2026-12-01 the project preview selected a v1 manifest with no stored blueprint. The run-target, preview and worker policy suites passed 204 tests. Cross-project and superseded policy mints have regression coverage. Deployed network enforcement remains open under SEC-03.
 blocker: null
 ```
 
@@ -130,7 +134,7 @@ blocker: null
 id: WC-04
 program: webcontainers
 priority: P0
-status: in-progress
+status: done
 arc: make
 source: PRD-31
 dependencies:
@@ -142,7 +146,8 @@ acceptance:
   - The same multi-service reference application runs in both the browser and the IDE.
 evidence:
   - The project preview fixture passes an effective frontend, API and PGlite graph to the runtime. The override replaces the API command, and its database dependency remains in the graph.
-  - WebContainers offline full-stack test passed. React on Vite reached a PHP API backed by PGlite in dependency order. A live browser and IDE run of the same reference manifest is pending.
+  - WebContainers offline full-stack test passed. React on Vite reached a PHP API backed by PGlite in dependency order.
+  - 2026-12-01 the react-node starter with the postgres extra served /api/health from its React preview with storage=postgres. The browser probe called the frontend startInBrowser entry with the kit files. The launcher probe used the same generated manifest and the createLocalLauncher entry used by the VS Code extension. Both ran in Chromium on local HTTPS origins.
 blocker: null
 ```
 
@@ -165,6 +170,7 @@ acceptance:
 evidence:
   - Frontend tests confirm the Run action passes manifest routes to the runtime and declines an invalid route without replacing the active run.
   - Nine WebContainers browser runtime tests passed, including offline routing from the frontend's relative /api path to the API backed by PGlite. Hosted browser and IDE ingress and SEC-03 enforcement still need verification.
+  - 2026-12-01 local browser and IDE launcher probes reached the Node API from the rendered frontend through its relative route. A browser host missing registerIngress now declines a routed app. Verification of hosted ingress grants remains open.
 blocker: null
 ```
 
@@ -174,7 +180,7 @@ blocker: null
 id: WC-06
 program: webcontainers
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies:
@@ -185,7 +191,7 @@ acceptance:
   - A running application shows a live preview in both the browser and the IDE from the same manifest.
   - Preview exposure obeys the SEC-03 security policy, and a preview the host cannot serve fails explicitly rather than showing a blank frame.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 live local Chromium runs rendered starter previews using the browser Run and IDE launcher entry points. Frontend tests cover failed dependencies with no previewable service. Hosted SEC-03 enforcement remains open.
 blocker: null
 ```
 
@@ -195,7 +201,7 @@ blocker: null
 id: WC-07
 program: webcontainers
 priority: P0
-status: planned
+status: done
 arc: make
 source: PRD-31
 dependencies:
@@ -205,7 +211,7 @@ acceptance:
   - Python and PHP reference applications run from the manifest in both the browser and the IDE, with a test per runtime.
   - A Python or PHP capability a host cannot provide (for example native extensions in the browser) fails explicitly with a named capability error.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 the react-fastapi and react-laravel manifests each returned their language from /api/health through a rendered Chromium preview on both the browser Run and VS Code launcher paths. The launcher regression cases are in qa-e2e/tests/webcontainer-manifest.spec.ts. Browser provider tests reject an unavailable Python package or PHP extension by name.
 blocker: null
 ```
 
@@ -215,7 +221,7 @@ blocker: null
 id: WC-08
 program: webcontainers
 priority: P1
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies: []
@@ -224,7 +230,7 @@ acceptance:
   - .NET and Rust reference applications run from the manifest on every host that supports them, with a test per runtime.
   - A host that cannot run .NET or Rust reports the capability as unsupported and fails explicitly rather than silently.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 the .NET launcher probe did not reach a live API. A second probe supplied the local WASM bundle and reported DLL fetch failures.
 blocker: null
 ```
 
@@ -234,7 +240,7 @@ blocker: null
 id: WC-09
 program: webcontainers
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies:
@@ -244,7 +250,7 @@ acceptance:
   - Manifest-declared databases and storage are provisioned by a provider and reached by the API through the service graph.
   - Database and storage state survives a forced-termination recovery test using database-native persistence.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 qa-e2e/tests/webcontainer-manifest.spec.ts created an item through the React preview and Node API, verified HTTP 201, crashed the renderer, reopened the project and read the item through the API from Postgres. Generic storage provisioning and recovery remain open.
 blocker: null
 ```
 
@@ -282,7 +288,7 @@ objective: Scheduled jobs and background workers.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - The browser declines a declared job with the runtime capability registry's reason before replacing the active session. The published browser runtime still lacks a scheduler.
 blocker: null
 ```
 
@@ -292,7 +298,7 @@ blocker: null
 id: WC-12
 program: webcontainers
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies:
@@ -301,7 +307,7 @@ objective: Environment lifecycle management.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 browser sessions share a single disposal operation across concurrent stops and revocations. Stopped sessions release the lease and stop exposing service URLs or accepting restarts.
 blocker: null
 ```
 
@@ -311,7 +317,7 @@ blocker: null
 id: WC-13
 program: webcontainers
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies:
@@ -320,7 +326,7 @@ objective: State persistence and recovery.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 the live Chromium recovery test verified a database-native acknowledged write after renderer termination. Other resource classes still need recovery evidence.
 blocker: null
 ```
 
@@ -388,7 +394,7 @@ blocker: null
 id: WC-17
 program: webcontainers
 priority: P1
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies: []
@@ -396,7 +402,7 @@ objective: Starter kit registry.
 acceptance:
   - Meets the program definition of done in this file.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 Chromium ran the registry's React/Node/Postgres, React/FastAPI and React/Laravel kits through manifest-declared ingress. The .NET kit still needs a successful run with a reachable bundle.
 blocker: null
 ```
 
@@ -426,7 +432,7 @@ blocker: null
 id: WC-19
 program: webcontainers
 priority: P1
-status: planned
+status: in-progress
 arc: make
 source: PRD-31
 dependencies: []
@@ -435,7 +441,7 @@ design: Place tenant environments behind distinct runtime identities and scoped 
 acceptance:
   - Co-locate synthetic tenants on one scheduler. Verify denied access across identities, noisy-neighbor quotas and zero lost acknowledged writes after one tenant restarts.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 switching project mounts clears installed dependencies along with source files. Shell and instant-preview tests verify same-project reuse and shell coverage verifies cross-project cleanup. Concurrent scheduler isolation and quota verification remain open.
 blocker: null
 ```
 

@@ -49,9 +49,7 @@ let generation = 0;
 let chain: Promise<unknown> = Promise.resolve();
 
 async function disposeCurrent(): Promise<void> {
-  const held = current;
-  current = null;
-  if (held) await held.session.stop();
+  await current?.session.stop();
 }
 
 function unreadableDetail(paths: string[]): string {
@@ -63,7 +61,8 @@ async function acceptWorkspace(
   blueprint: AppBlueprint | null,
   projectId: string,
   files: RunFiles['files'],
-  projectFiles: VirtualFileSystem,
+  projectFiles?: VirtualFileSystem,
+  loadDetectionFiles?: RunContext['loadFiles'],
 ): Promise<BrowserAcceptance> {
   const manifestPath = MANIFEST_READ_PATHS.find((path) => Object.hasOwn(files, path));
   if (process.env.NEXT_RUNTIME || !manifestPath) return acceptBlueprintInBrowser(blueprint, projectFiles);
@@ -88,6 +87,8 @@ async function acceptWorkspace(
     const result = toApplicationSpec(manifest, browser[0], { projectId });
     const error = result.issues.find((issue) => issue.severity === 'error');
     if (!result.spec) return { ok: false, code: 'invalidSpec', ...(error ? { detail: describeManifestIssue(error) } : {}) };
+    const unsupportedJob = result.issues.find((issue) => issue.code === 'jobs-not-run');
+    if (unsupportedJob) return { ok: false, code: 'serviceDeclined', detail: describeManifestIssue(unsupportedJob) };
     const declined = result.declined[0];
     if (declined) return { ok: false, code: 'serviceDeclined', detail: `${declined.id}: ${declined.reason}` };
     return acceptSpecInBrowser(result.spec, projectFiles);
@@ -95,7 +96,9 @@ async function acceptWorkspace(
 
   // Partial v1 manifests still augment detected or stored services.
   const { applyOverrides, detectApp } = await import('@builderforce/app-detect');
-  const sources = new Map(Object.entries(files));
+  const detection = await loadDetectionFiles?.();
+  if (detection?.unreadable.length) return { ok: false, code: 'noFiles', detail: unreadableDetail(detection.unreadable) };
+  const sources = new Map(Object.entries(detection?.files ?? files));
   sources.set(manifestPath, JSON.stringify(manifest));
   const { blueprint: detected } = detectApp(sources, { projectId: blueprint?.projectId });
   const workspaceBlueprint = blueprint && detected.services.length === 0
@@ -139,8 +142,15 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     },
   }, context.projectId);
   booted = runtime;
-  if (token !== generation) return superseded();
-  replaceProjectFiles(runtime, files);
+  if (token !== generation) {
+    releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
+    return superseded();
+  }
+  if (judged.spec.ingress?.routes.length && typeof runtime.registerIngress !== 'function') {
+    releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
+    return { ok: false, code: 'runtimeUnavailable', detail: 'ingress.routes (registerIngress)' };
+  }
+  replaceProjectFiles(runtime, files, context.projectId);
   // Every page the app serves answers the agent's `preview_screenshot` from inside itself.
   runtime.setPreviewScripts([PREVIEW_CAPTURE_SCRIPT]);
 
@@ -171,10 +181,18 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
   });
   current = handle;
   // The application's signed egress policy, before its first process asks for it (W10 control 6).
-  await prepareApplicationPolicy(context.projectId, application.applicationId, sharedPreviewRuntimeId(),
-    (runtimeId, applicationId) => wc.previewOriginKey(runtimeId, applicationId));
+  try {
+    await prepareApplicationPolicy(context.projectId, application.applicationId, sharedPreviewRuntimeId(),
+      (runtimeId, applicationId) => wc.previewOriginKey(runtimeId, applicationId));
+  } catch (error) {
+    await handle.session.stop();
+    throw error;
+  }
   // A newer start, a stop or a revocation while it minted: this application must not start.
-  if (token !== generation || current !== handle) return superseded();
+  if (token !== generation || current !== handle) {
+    await handle.session.stop();
+    return superseded();
+  }
   // Not awaited: the session is the surface's view of the start, service by service.
   // A service that fails for good is already on the session (its state and error);
   // anything else is a fault of ours, and recorded.
@@ -199,6 +217,13 @@ export const browserRunTarget: RunTarget = {
   accepts(blueprint): Acceptance {
     const accepted = acceptBlueprintInBrowser(blueprint);
     return accepted.ok ? { ok: true } : accepted;
+  },
+  async acceptsWorkspace(blueprint, context) {
+    const { files, unreadable } = await (context.loadManifestFiles ?? context.loadFiles)();
+    const path = MANIFEST_READ_PATHS.find((entry) => Object.hasOwn(files, entry) || unreadable.includes(entry));
+    if (!path) return acceptBlueprintInBrowser(blueprint);
+    if (unreadable.includes(path)) return { ok: false, code: 'noFiles', detail: path };
+    return acceptWorkspace(blueprint, context.projectId, files, undefined, context.loadFiles);
   },
   start: startInBrowser,
 };

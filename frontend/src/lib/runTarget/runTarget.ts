@@ -91,6 +91,7 @@ export interface RunContext {
   executionId?: number | null;
   /** The project's files, path → content (browser target). */
   loadFiles: () => Promise<RunFiles>;
+  loadManifestFiles?: () => Promise<RunFiles>;
 }
 
 /** The files to mount, and any the store listed but could not read. */
@@ -111,6 +112,7 @@ export interface RunTarget {
   readonly startsOn: 'attach' | 'request';
   /** Whether this target can run the app — synchronous and side-effect free. */
   accepts(blueprint: AppBlueprint | null): Acceptance;
+  acceptsWorkspace?(blueprint: AppBlueprint | null, context: RunContext): Promise<Acceptance>;
   /**
    * Start the app. Resolves `ok: false` when the target turns out unable to run it
    * after all (no container is live). A rejection is a decline too (`runtimeUnavailable`),

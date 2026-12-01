@@ -7,6 +7,11 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 
 const loadLivePreview = vi.hoisted(() => vi.fn());
 
+vi.mock('@/lib/appBlueprintApi', () => ({ fetchProjectBlueprint: async () => null }));
+vi.mock('@/lib/runTarget/projectRunFiles', () => ({
+  loadProjectRunFiles: async () => ({ files: {}, unreadable: [] }),
+}));
+
 vi.mock('@/lib/siteApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/siteApi')>()),
   loadLivePreview,

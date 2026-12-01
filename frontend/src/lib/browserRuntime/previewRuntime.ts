@@ -176,6 +176,7 @@ export function peekSharedPreviewRuntime(): Promise<PreviewRuntime> | null {
 
 /** Any `node_modules` folder — the root's, or a nested service root's (`/api/node_modules/…`). */
 const INSTALLED = /(^|\/)node_modules\//;
+const mountedProjects = new WeakMap<PreviewRuntime, string>();
 const projectReplaceListeners = new Set<(runtime: PreviewRuntime) => void>();
 
 export function onProjectFilesReplacing(listener: (runtime: PreviewRuntime) => void): () => void {
@@ -185,15 +186,18 @@ export function onProjectFilesReplacing(listener: (runtime: PreviewRuntime) => v
 
 /**
  * Make the runtime hold exactly `files` — this project, now — while keeping what
- * `npm install` put in every `node_modules`, so an unchanged `package.json` does not
+ * `npm install` put in every `node_modules`, for the same project, so an unchanged `package.json` does not
  * reinstall (in the root or in a nested service root). One runtime serves the page,
  * so the previous run's files (another project, or files deleted since) go first.
  */
-export function replaceProjectFiles(runtime: PreviewRuntime, files: Record<string, string>): void {
+export function replaceProjectFiles(runtime: PreviewRuntime, files: Record<string, string>, projectId: string): void {
+  const keepDependencies = mountedProjects.get(runtime) === projectId;
+  mountedProjects.delete(runtime);
   for (const listener of projectReplaceListeners) listener(runtime);
-  const stale = runtime.fs.list().filter((path) => !INSTALLED.test(path));
+  const stale = runtime.fs.list().filter((path) => !keepDependencies || !INSTALLED.test(path));
   timeWrite('rm', { fileCount: stale.length, totalBytes: 0 }, () => {
     for (const path of stale) runtime.fs.rm(path);
   });
   timeWrite('writeTree', () => measureFiles(files), () => runtime.writeTree(files));
+  mountedProjects.set(runtime, projectId);
 }

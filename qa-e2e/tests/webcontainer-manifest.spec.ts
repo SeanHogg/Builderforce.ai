@@ -1,0 +1,175 @@
+import { test as base, expect, type Page } from '@playwright/test';
+import { build } from 'esbuild';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+declare global {
+  interface Window {
+    runManifestKit(files: Record<string, string>): Promise<void>;
+    manifestRunSession: {
+      services(): Array<{ id: string; state: string; url?: string; error?: string }>;
+      url(id: string): string;
+    };
+  }
+}
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const launcherModule = pathToFileURL(join(root, 'clients/vscode/node_modules/@seanhogg/builderforce-webcontainers/dist/launcher/server/index.js')).href;
+
+const test = base.extend<{ directory: string }>({
+  directory: async ({}, use) => {
+    const directory = await mkdtemp(join(tmpdir(), 'builderforce-manifest-'));
+    try {
+      await use(directory);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+});
+
+test.use({ ignoreHTTPSErrors: true, launchOptions: { args: ['--ignore-certificate-errors'] } });
+test.describe.configure({ timeout: 240_000 });
+
+async function launchKit(directory: string, kitName: string, extras: string[]) {
+  const kitModule = join(directory, 'kits.mjs');
+  await build({
+    entryPoints: [join(root, 'packages/ide-templates/src/kits/index.ts')],
+    tsconfig: join(root, 'frontend/tsconfig.json'), outfile: kitModule,
+    bundle: true, platform: 'node', format: 'esm',
+  });
+  const { composeKit } = await import(pathToFileURL(kitModule).href);
+  const kit = composeKit(kitName, extras);
+  expect(kit.issues).toEqual([]);
+  const projectDir = join(directory, 'project');
+  for (const [name, source] of Object.entries<string>(kit.files)) {
+    const path = join(projectDir, name);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, source);
+  }
+
+  const { createLocalLauncher } = await import(launcherModule);
+  const launcher = await createLocalLauncher({ projectDir, tls: { storeDir: join(directory, 'ca') } });
+  return { launcher, files: kit.files as Record<string, string> };
+}
+
+const previewBody = (page: Page) => page.frameLocator('iframe').first().locator('body');
+
+for (const [kit, language] of [['react-fastapi', 'python'], ['react-laravel', 'php']] as const) {
+  test(`${kit} serves its API through the manifest ingress`, async ({ page, directory }) => {
+    const { launcher } = await launchKit(directory, kit, []);
+    try {
+      await page.goto(launcher.url);
+      await expect.poll(async () => previewBody(page).evaluate(async () =>
+        (await (await fetch('/api/health')).json()).runtime, undefined, { timeout: 5000 }).catch(() => null),
+        { timeout: 180_000 }).toBe(language);
+    } finally {
+      await launcher.close();
+    }
+  });
+}
+
+test('react-node recovers an acknowledged Postgres write after renderer termination', async ({ page, context, directory }) => {
+  const { launcher } = await launchKit(directory, 'react-node', ['postgres']);
+  try {
+    await page.goto(launcher.url);
+    const body = previewBody(page);
+    await expect.poll(async () => body.evaluate(async () =>
+      (await (await fetch('/api/health')).json()).storage, undefined, { timeout: 5000 }).catch(() => null),
+      { timeout: 120_000 }).toBe('postgres');
+
+    const name = 'recovered item';
+    const status = await body.evaluate(async (_, name) => (await fetch('/api/items', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }),
+    })).status, name);
+    expect(status).toBe(201);
+    const devtools = await context.newCDPSession(page);
+    const crashed = page.waitForEvent('crash');
+    void devtools.send('Page.crash').catch(() => undefined);
+    await crashed;
+    await page.close();
+
+    const replacement = await context.newPage();
+    await replacement.goto(launcher.url);
+    await expect.poll(async () => previewBody(replacement).evaluate(async (_, name) => {
+      const { items, storage } = await (await fetch('/api/items')).json();
+      return storage === 'postgres' && items.some((item: { name: string }) => item.name === name);
+    }, name, { timeout: 5000 }).catch(() => false), { timeout: 120_000 }).toBe(true);
+  } finally {
+    await launcher.close();
+  }
+});
+
+for (const [kit, language, extras] of [
+  ['react-node', 'node', ['postgres']], ['react-fastapi', 'python', []], ['react-laravel', 'php', []],
+] as const) {
+  test(`project Run serves ${kit} without a stored blueprint`, async ({ page, directory }) => {
+    const { launcher, files } = await launchKit(directory, kit, [...extras]);
+    try {
+      const address = new URL(launcher.url);
+      const token = new URLSearchParams(address.hash.slice(1)).get('token')!;
+      const response = await page.request.get(new URL('/__bf/launch.json', address).href, {
+        headers: { 'x-bfwc-launch-token': token },
+      });
+      expect(response.ok()).toBeTruthy();
+      const local = await response.json();
+
+      // Run the product entry on the local HTTPS host. Bind the three deployment-specific
+      // endpoints (origins, host Worker and telemetry) to the launcher's own settings.
+      const worker = await build({
+        absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'esm',
+        entryPoints: ['frontend/src/lib/browserRuntime/codeScan.worker.ts'],
+      });
+      await page.context().route(address.origin + '/codeScan.worker.ts', route => route.fulfill({
+        contentType: 'application/javascript', body: worker.outputFiles[0]!.text,
+      }));
+      const app = await build({
+        absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'iife',
+        stdin: { resolveDir: root, contents: `
+          import { startRun, RUN_TARGETS } from './frontend/src/lib/runTarget/runTargetRegistry';
+          window.runManifestKit = async files => {
+            const result = await startRun(null, { projectId: '42', loadFiles: async () => ({ files, unreadable: [] }) },
+              { targets: [RUN_TARGETS.browser], requested: true });
+            if (!result.ok) throw Error(JSON.stringify(result.declined));
+            window.manifestRunSession = result.session;
+          };
+        ` },
+        define: { 'import.meta.url': JSON.stringify(address.origin + '/run.js'), 'process.env.NEXT_RUNTIME': '""', 'process.env.NODE_ENV': '"production"',
+          'process.env.NEXT_PUBLIC_PREVIEW_RELAY_URL': JSON.stringify(local.relayUrl), 'process.env': '{}' },
+        plugins: [{ name: 'launcher-runtime-options', setup(builder) {
+          builder.onLoad({ filter: /[\\/]webcontainersPackage\.ts$/ }, () => ({
+            resolveDir: join(root, 'frontend'), contents: `
+              import * as wc from '@seanhogg/builderforce-webcontainers';
+              export const loadWebcontainersCheck = () => import('@seanhogg/builderforce-webcontainers/check');
+              export const loadWebcontainers = async () => ({ ...wc, startPreviewRuntime: options => wc.startPreviewRuntime({
+                ...options, cspReportUrl: undefined, previewOrigin: wc.previewOriginTemplate(${JSON.stringify(local.previewOriginTemplate)}),
+                node: { workerUrl: ${JSON.stringify(local.hostWorkerUrl)} },
+              }) });
+            `,
+          }));
+        } }],
+      });
+      // Drop the launch token so this page hosts only the project Run under test.
+      await page.goto(address.origin);
+      await page.evaluate(app.outputFiles[0]!.text);
+      await page.evaluate(files => window.runManifestKit(files), files);
+      await page.waitForFunction(() => {
+        const web = window.manifestRunSession.services().find((service: { id: string }) => service.id === 'web');
+        if (web?.state === 'failed') throw new Error(web.error);
+        return web?.state === 'live' && Boolean(web.url);
+      }, undefined, { timeout: 120_000 });
+      await page.evaluate(() => {
+        const frame = document.createElement('iframe');
+        frame.id = 'project-preview';
+        frame.src = window.manifestRunSession.url('web');
+        document.body.append(frame);
+      });
+      const body = page.frameLocator('#project-preview').locator('body');
+      await expect.poll(() => body.evaluate(async () => await (await fetch('/api/health')).json(),
+        undefined, { timeout: 5000 }).catch(() => null), { timeout: 60_000 }).toMatchObject({ runtime: language, ...(extras.length ? { storage: 'postgres' } : {}) });
+    } finally {
+      await launcher.close();
+    }
+  });
+}

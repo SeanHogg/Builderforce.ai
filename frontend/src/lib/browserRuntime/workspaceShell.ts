@@ -313,7 +313,7 @@ export function createWorkspaceShell(store: WorkspaceFileStore, deps: WorkspaceS
         const revision = generation;
         const { files, unreadable } = await readStoreFiles(store);
         if (revision !== generation) return undefined;
-        replaceProjectFiles(runtime, files);
+        replaceProjectFiles(runtime, files, String(store.id));
         const entry = { key: workspaceKey, files, unreadable, running: 1, generation: revision, controller: new AbortController() };
         mounts.set(runtime, entry);
         const isCurrent = () => mounts.get(runtime) === entry && generation === revision;

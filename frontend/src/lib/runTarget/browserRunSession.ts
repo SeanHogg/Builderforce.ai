@@ -44,46 +44,40 @@ export interface BrowserRunHandle {
 export function browserRunSession(app: ApplicationRuntime, onStop: () => void = () => undefined): BrowserRunHandle {
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
-  let revoked = false;
+  let disposal: Promise<void> | undefined;
   const offState = app.onStateChange(notify);
   const offError = app.onError(notify);
-  const dispose = async () => {
+  function dispose(stopping: boolean): Promise<void> {
+    if (disposal) return disposal;
     offState();
     offError();
-    await app.dispose();
-  };
+    disposal = Promise.resolve().then(() => app.dispose()).finally(() => {
+      if (stopping) onStop();
+      notify();
+      listeners.clear();
+    });
+    return disposal;
+  }
 
   const session: RunSession = {
     targetId: 'browser',
     services: () => app.listServices().map((snapshot) => {
       const service = toRunService(snapshot);
-      return revoked ? { id: service.id, label: service.label, previewable: service.previewable, state: 'stopped' } : service;
+      return disposal ? { id: service.id, label: service.label, previewable: service.previewable, state: 'stopped' } : service;
     }),
-    url: (serviceId) => (revoked ? undefined : app.getUrl(serviceId)),
+    url: (serviceId) => (disposal ? undefined : app.getUrl(serviceId)),
     logs: (serviceId) => app.logs(serviceId).pipeThrough(new TransformStream({
       transform(entry, controller) {
         controller.enqueue({ serviceId: entry.serviceId, text: entry.text, at: entry.at } satisfies RunLogLine);
       },
     })),
-    restart: (serviceId) => (revoked ? Promise.resolve() : app.restart(serviceId)),
-    async stop() {
-      onStop();
-      listeners.clear();
-      if (!revoked) await dispose();
-    },
+    restart: (serviceId) => (disposal ? Promise.resolve() : app.restart(serviceId)),
+    stop: () => dispose(true),
     onState(listener) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
   };
 
-  return {
-    session,
-    async revoke() {
-      if (revoked) return;
-      revoked = true;
-      await dispose();
-      notify();
-    },
-  };
+  return { session, revoke: () => dispose(false) };
 }

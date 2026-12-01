@@ -56,9 +56,13 @@ describe('browser session', () => {
     expect(app.restart).toHaveBeenCalledWith('api');
     const reader = session.logs('api').getReader();
     expect((await reader.read()).value).toEqual({ serviceId: 'api', text: 'listening', at: 1 });
-    await session.stop();
-    expect(app.dispose).toHaveBeenCalled();
-    expect(onStop).toHaveBeenCalled();
+    await Promise.all([session.stop(), session.stop()]);
+    expect(app.dispose).toHaveBeenCalledTimes(1);
+    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(session.url('api')).toBeUndefined();
+    expect(session.services()[0]?.state).toBe('stopped');
+    await session.restart('api');
+    expect(app.restart).toHaveBeenCalledTimes(1);
   });
 
   it('when revoked, disposes the app, reads stopped and tells its listeners', async () => {

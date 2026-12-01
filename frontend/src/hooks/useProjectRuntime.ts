@@ -19,7 +19,7 @@ function forward(output: ReadableStream<string>, onOutput?: (data: string) => vo
  * project's dev server, and give the terminal a shell. Every process runs on
  * the isolated preview origin (see `previewRuntime.ts`).
  */
-export function useProjectRuntime() {
+export function useProjectRuntime(projectId: string = 'workspace') {
   const [state, setState] = useState<RuntimeState>({ status: 'idle' });
   const errorText = useErrorText();
 
@@ -36,8 +36,8 @@ export function useProjectRuntime() {
   }, [errorText]);
 
   const mountFiles = useCallback(async (files: Record<string, string>) => {
-    replaceProjectFiles(await runtime(), files);
-  }, [runtime]);
+    replaceProjectFiles(await runtime(), files, projectId);
+  }, [runtime, projectId]);
 
   /** Run a command to completion; resolves with its exit code. */
   const runCommandAndWait = useCallback(async (command: string, args: string[], onOutput?: (data: string) => void): Promise<number> => {

@@ -22,6 +22,7 @@ vi.mock('@seanhogg/builderforce-webcontainers', async (importOriginal) => {
       onError: () => () => undefined,
       onPreviewConsole: () => () => undefined,
       listProcesses: () => [],
+      registerIngress: () => () => undefined,
       portPolicy: { register: () => () => undefined },
       killApplication: () => undefined,
     }),
@@ -139,7 +140,7 @@ describe('startInBrowser', () => {
     try {
       const runContext = context(async () => ({ files, unreadable: [] }));
       const started = entryPoint === 'project preview'
-        ? await startRun(CANVAS_APP, runContext, { requested: true })
+        ? await startRun(null, runContext, { requested: true })
         : await startInBrowser(null, runContext);
       if (started.ok) await started.session.stop();
       expect(started.ok).toBe(true);
@@ -160,6 +161,7 @@ describe('startInBrowser', () => {
   it.each([
     ['a cloud-only environment', { environments: { production: { target: 'cloudflare', tier: 'production' } } }, 'invalidSpec', 'environments'],
     ['an invalid ingress route', { ingress: { routes: [{ path: '/api', service: 'missing' }] } }, 'invalidSpec', 'ingress'],
+    ['an unsupported scheduled job', { jobs: { nightly: { schedule: '0 3 * * *', run: { service: 'web', command: 'node job.js' } } } }, 'serviceDeclined', 'nightly'],
     ['an unsupported resource', { resources: { cache: { type: 'redis' } } }, 'serviceDeclined', 'cache'],
   ])('declines %s before replacing a working browser run', async (_name, fields, code, detail) => {
     const existing = await startInBrowser(CANVAS_APP, context());

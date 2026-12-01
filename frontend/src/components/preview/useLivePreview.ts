@@ -94,6 +94,7 @@ export function useLivePreview(opts: {
           projectId: hasProject ? String(projectId) : '',
           executionId,
           loadFiles: () => loadProjectRunFiles(projectId ?? ''),
+          loadManifestFiles: () => loadProjectRunFiles(projectId ?? '', true),
         }, { requested: requestN > 0 });
         const declined = withBlueprintError(outcome.declined, readError);
         if (cancelled) {

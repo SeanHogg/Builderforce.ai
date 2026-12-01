@@ -58,6 +58,26 @@ describe('worker policies', () => {
     expect(workerPolicyFor(APP)).toBeUndefined();
   });
 
+  it('discards an outstanding mint when a replacement run selects another origin', async () => {
+    const first = Promise.withResolvers<Awaited<ReturnType<typeof mint>>>();
+    mint.mockReturnValueOnce(first.promise);
+    const old = prepareWorkerPolicy('42', APP, KEY);
+    const other = 'a'.repeat(32);
+    mint.mockResolvedValueOnce({ policy: 'new', expiresAt: inAnHour(), originKey: other });
+    await prepareWorkerPolicy('42', APP, other);
+    first.resolve({ policy: 'old', expiresAt: inAnHour(), originKey: KEY });
+    await old;
+    expect(workerPolicyFor(APP)).toBe('new');
+  });
+
+  it('never reuses a cached grant across projects', async () => {
+    mint.mockResolvedValueOnce({ policy: 'grant', expiresAt: inAnHour(), originKey: KEY });
+    await prepareWorkerPolicy('42', APP, KEY);
+    mint.mockRejectedValueOnce(new Error('wrong project'));
+    await prepareWorkerPolicy('43', APP, KEY);
+    expect(workerPolicyFor(APP)).toBeUndefined();
+  });
+
   it('never mints for a project that is not a stored one', async () => {
     await prepareWorkerPolicy('local-abc', APP, KEY);
     expect(mint).not.toHaveBeenCalled();

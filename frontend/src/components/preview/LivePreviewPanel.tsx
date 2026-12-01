@@ -86,11 +86,19 @@ export function LivePreviewPanel({
     );
   }
 
+  const failures = preview.services.filter((s) => s.state === 'failed').map((s) => (
+    <p key={s.id} className={styles.failure} role="alert">
+      {t('serviceFailed', { service: s.label ?? t('serviceApp') })}
+      {s.error && <span className={styles.declineDetail}>{s.error}</span>}
+    </p>
+  ));
+
   if (!active) {
     return (
       <div className={styles.root}>
         <p className={styles.empty}>{t('unavailable')}</p>
         <p className={styles.hint}>{t('unavailableHint')}</p>
+        {failures}
         <RunTargetNote run={preview.run} />
       </div>
     );
@@ -105,8 +113,6 @@ export function LivePreviewPanel({
       </div>
     );
   }
-
-  const failed = preview.services.filter((s) => s.state === 'failed');
 
   return (
     <div className={styles.root}>
@@ -141,12 +147,7 @@ export function LivePreviewPanel({
         {active.state === 'starting' && <span className={styles.status}>{t('starting')}</span>}
       </div>
       <RunTargetNote run={preview.run} />
-      {failed.map((s) => (
-        <p key={s.id} className={styles.failure} role="alert">
-          {t('serviceFailed', { service: s.label ?? t('serviceApp') })}
-          {s.error && <span className={styles.declineDetail}>{s.error}</span>}
-        </p>
-      ))}
+      {failures}
       {showLogs && hasLogs && <RunLogsView key={active.id} session={preview.session} serviceId={active.id} />}
       {expo && active.url ? (
         <div className={styles.expo}>
@@ -165,7 +166,7 @@ export function LivePreviewPanel({
           {active.state === 'starting' ? t('starting') : undefined}
         </CanvasDeviceFrame>
       ) : (
-        <p className={styles.empty}>{t(`serviceState.${active.state}`)}</p>
+        <p className={styles.empty}>{active.state === 'live' ? t('unavailable') : t(`serviceState.${active.state}`)}</p>
       )}
     </div>
   );

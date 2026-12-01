@@ -82,22 +82,25 @@ export async function startRun(
   const declined: TargetDecline[] = [];
   let planLimit: unknown = undefined;
   const carried = () => (planLimit === undefined ? {} : { planLimit });
-  let remaining = opts.targets ?? runTargetsFor(context);
-  while (remaining.length > 0) {
-    const choice = chooseRunTarget(blueprint, remaining);
-    declined.push(...choice.declined);
-    const target = choice.target;
-    if (!target) break;
-    if (target.startsOn === 'request' && !opts.requested) return { ok: false, declined, awaiting: target.id, ...carried() };
+  let files: ReturnType<RunContext['loadFiles']> | undefined;
+  const runContext = { ...context, loadFiles: () => files ??= context.loadFiles() };
+  for (const target of opts.targets ?? runTargetsFor(context)) {
     try {
-      const started = await target.start(blueprint, context);
+      const verdict = target.acceptsWorkspace
+        ? await target.acceptsWorkspace(blueprint, runContext)
+        : target.accepts(blueprint);
+      if (!verdict.ok) {
+        declined.push(declineOf(target.id, verdict));
+        continue;
+      }
+      if (target.startsOn === 'request' && !opts.requested) return { ok: false, declined, awaiting: target.id, ...carried() };
+      const started = await target.start(blueprint, runContext);
       if (started.ok) return { ok: true, session: started.session, declined, ...carried() };
       declined.push(declineOf(target.id, started));
     } catch (error) {
       if (isPlanLimitError(error)) planLimit = error;
       else declined.push(declineOf(target.id, { code: 'runtimeUnavailable', detail: error instanceof Error ? error.message : String(error) }));
     }
-    remaining = remaining.slice(remaining.indexOf(target) + 1);
   }
   if (planLimit !== undefined) throw new RunPlanLimitError(planLimit, declined);
   return { ok: false, declined };

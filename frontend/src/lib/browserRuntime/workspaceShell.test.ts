@@ -185,11 +185,17 @@ describe('createWorkspaceShell', () => {
 
   it('keeps installed node_modules across runs but replaces the previous project files', async () => {
     const { store } = memoryStore({ 'a.js': 'a' });
-    const fake = fakeRuntime(() => 0, { '/node_modules/react/index.js': 'r', '/stale-from-another-project.js': 's' });
+    const fake = fakeRuntime(() => 0);
+    await run(createWorkspaceShell(store, { boot: async () => fake.runtime }), 'ls');
+    fake.fs.set('/node_modules/react/index.js', 'r');
+    fake.fs.set('/stale-from-another-project.js', 's');
     await run(createWorkspaceShell(store, { boot: async () => fake.runtime }), 'ls');
     expect(fake.fs.has('/node_modules/react/index.js')).toBe(true);
     expect(fake.fs.has('/stale-from-another-project.js')).toBe(false);
     expect(fake.fs.get('/a.js')).toBe('a');
+    const other = { ...store, id: 888 };
+    await run(createWorkspaceShell(other, { boot: async () => fake.runtime }), 'ls');
+    expect(fake.fs.has('/node_modules/react/index.js')).toBe(false);
   });
 
   it('does not save binary or oversized output, and says so', async () => {
@@ -306,7 +312,9 @@ describe('install snapshots in the shell', () => {
   it('does not restore over packages already installed, and saves nothing after a failed install', async () => {
     const { store } = memoryStore({ 'package.json': '{"name":"app"}' });
     const snapshots = snapshotStore();
-    const fake = fakeRuntime(() => 1, { '/node_modules/react/index.js': 'r' });
+    const fake = fakeRuntime(() => 1);
+    await run(createWorkspaceShell(store, { boot: async () => fake.runtime, snapshots: null }), 'ls');
+    fake.fs.set('/node_modules/react/index.js', 'r');
     const result = await run(createWorkspaceShell(store, { boot: async () => fake.runtime, snapshots: snapshots.store }), 'npm install');
     expect(result.ok).toBe(false);
     await settle();
