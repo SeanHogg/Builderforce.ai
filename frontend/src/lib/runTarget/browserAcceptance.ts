@@ -58,7 +58,14 @@ export const BROWSER_RUNTIMES: Readonly<Record<string, BrowserAccepts>> = {
 const RUNTIME_DECLINED_AS: Readonly<Record<string, string>> = { workerd: 'wrangler', docker: 'docker' };
 
 export type BrowserAcceptance =
-  | { ok: true; spec: ApplicationSpec; resourceBudget?: import('@builderforce/app-detect/manifest').ResourceBudget; tree?: import('./childEnvironmentPlan').EnvironmentTree; previewServices?: ReadonlySet<string> }
+  | {
+      ok: true;
+      spec: ApplicationSpec;
+      resourceBudget?: import('@builderforce/app-detect/manifest').ResourceBudget;
+      tree?: import('./childEnvironmentPlan').EnvironmentTree;
+      schedule?: { jobs: import('./browserJobs').BrowserJobs; environment: string };
+      previewServices?: ReadonlySet<string>;
+    }
   | Exclude<Acceptance, { ok: true }>;
 
 function noProvider(service: ServiceSpec): string {

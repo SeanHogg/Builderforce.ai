@@ -70,7 +70,7 @@ async function acceptWorkspace(
   const manifestPath = MANIFEST_READ_PATHS.find((path) => Object.hasOwn(files, path));
   if (process.env.NEXT_RUNTIME || !manifestPath) return acceptBlueprintInBrowser(blueprint, projectFiles);
 
-  const { describeManifestIssue, environmentsOf, parseManifest, toApplicationSpec } =
+  const { describeManifestIssue, environmentsOf, parseManifest, resolveEnvironment, toApplicationSpec } =
     await import('@seanhogg/builderforce-webcontainers-core/manifest');
   const { manifest, issues } = parseManifest(files[manifestPath]!);
   const parseError = issues.find((issue) => issue.severity === 'error');
@@ -110,8 +110,13 @@ async function acceptWorkspace(
     const result = toApplicationSpec(manifest, browser[0], { projectId });
     const error = result.issues.find((issue) => issue.severity === 'error');
     if (!result.spec) return { ok: false, code: 'invalidSpec', ...(error ? { detail: describeManifestIssue(error) } : {}) };
-    const unsupportedJob = result.issues.find((issue) => issue.code === 'jobs-not-run');
-    if (unsupportedJob) return { ok: false, code: 'serviceDeclined', detail: describeManifestIssue(unsupportedJob) };
+    const jobs = resolveEnvironment(manifest, browser[0]).manifest?.jobs;
+    const schedule = jobs && Object.keys(jobs).length ? { jobs, environment: browser[0] } : undefined;
+    if (schedule) {
+      const { browserJobIssue } = await import('./browserJobs');
+      const detail = browserJobIssue(schedule.jobs, result.spec);
+      if (detail) return { ok: false, code: 'serviceDeclined', detail };
+    }
     const declined = result.declined[0];
     if (declined) return { ok: false, code: 'serviceDeclined', detail: `${declined.id}: ${declined.reason}` };
     const services = result.spec.services.map((service) => service.runtime === 'python-training'
@@ -120,7 +125,7 @@ async function acceptWorkspace(
     const accepted = acceptSpecInBrowser({ ...result.spec, services }, projectFiles);
     if (!accepted.ok) return accepted;
     const previewServices = new Set(result.spec.ingress?.routes.map((route) => route.serviceId));
-    return withBudget({ ...accepted, previewServices });
+    return withBudget({ ...accepted, previewServices, schedule });
   }
 
   // Partial v1 manifests still augment detected or stored services.
@@ -162,6 +167,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     ? (await import('./childEnvironmentGroup')).childEnvironmentGroup(context.projectId, judged.tree.children)
     : undefined;
   const reservation = judged.resourceBudget ? await reservePreviewBudget(context.projectId, judged.resourceBudget) : undefined;
+  let scheduled: Awaited<ReturnType<typeof import('./browserJobs').prepareBrowserJobs>> | undefined;
   let running = false;
   try {
     if (token !== generation) return superseded();
@@ -190,6 +196,11 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     // Every page the app serves answers the agent's `preview_screenshot` from inside itself.
     runtime.setPreviewScripts([PREVIEW_CAPTURE_SCRIPT]);
 
+    if (judged.schedule) {
+      const { prepareBrowserJobs } = await import('./browserJobs');
+      scheduled = await prepareBrowserJobs(context.projectId, judged.schedule.environment, judged.schedule.jobs, runtime);
+    }
+    const node = app.createNodeProvider(runtime);
     const application = app.startApplicationRuntime(judged.spec, {
       // The runtime the services spawn on: its port policy puts the app's `dependsOn`
       // graph in force while it runs, and its attributed processes end when it stops.
@@ -197,7 +208,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       // Models for the services that declare an `ai` resource: through the signed-in session, never an env key.
       hostRelay: webHostRelay(app),
       providers: [
-        app.createNodeProvider(runtime),
+        scheduled?.provider(node) ?? node,
         app.createPgliteProvider(runtime),
         // Training services checkpoint and keep their artifacts through the runtime's training
         // channel (absent until the runtime boots with `python.training`: then they are declined,
@@ -210,8 +221,8 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       ],
     });
     // Releasing through application disposal also covers ownership revocation.
-    const managed = reservation || children ? { ...application, dispose: async () => {
-      try { await children?.dispose(); } finally {
+    const managed = reservation || children || scheduled ? { ...application, dispose: async () => {
+      try { await Promise.all([scheduled?.dispose(), children?.dispose()]); } finally {
         try { await application.dispose(); } finally { await reservation?.release(); }
       }
     } } : application;
@@ -242,13 +253,15 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     // Not awaited: the session is the surface's view of the start, service by service.
     // A service that fails for good is already on the session (its state and error);
     // anything else is a fault of ours, and recorded.
-    void application.start().catch((error: unknown) => {
+    void application.start().then(() => scheduled?.start()).catch((error: unknown) => {
       if (!(error instanceof app.ApplicationStartError)) recordedFailure('Starting the browser run', undefined)(error);
     });
     running = true;
     return { ok: true, session: children?.attach(handle.session) ?? handle.session };
   } finally {
-    if (!running) await reservation?.release();
+    if (!running) {
+      try { await scheduled?.dispose(); } finally { await reservation?.release(); }
+    }
   }
 }
 

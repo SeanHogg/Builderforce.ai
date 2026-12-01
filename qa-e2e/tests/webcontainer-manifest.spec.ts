@@ -192,7 +192,7 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
           export const loadWebcontainers = async () => ({ ...wc, startPreviewRuntime: options => wc.startPreviewRuntime({
             ...options, cspReportUrl: undefined, previewOrigin: wc.previewOriginTemplate(${JSON.stringify(local.previewOriginTemplate)}),
             ...(${JSON.stringify(local.dotnet?.bundleUrl ? { dotnet: { bundleUrl: local.dotnet.bundleUrl } } : {})}),
-            python: { ...options.python, training: { ...options.python.training, maxFiles: ${JSON.stringify(trainingMaxFiles)} } },
+            ...(options.python ? { python: { ...options.python, training: { ...options.python.training, maxFiles: ${JSON.stringify(trainingMaxFiles)} } } } : {}),
             node: { workerUrl: ${JSON.stringify(local.hostWorkerUrl)} },
           }) });
         `,
@@ -267,9 +267,9 @@ for (const [kit, language, extras] of [
         undefined, { timeout: 5000 }).catch(() => null), { timeout: 60_000 }).toMatchObject({ runtime: nested ? 'node' : language, ...(extras.length ? { storage: 'postgres' } : {}) });
       if (nested) {
         const childUrl = await page.evaluate(() => window.manifestRunSession.url('worker/web'));
-        expect(new URL(childUrl).origin).not.toBe(await body.evaluate(() => location.origin));
+        expect(new URL(childUrl!).origin).not.toBe(await body.evaluate(() => location.origin));
         const child = await page.context().newPage();
-        await child.goto(childUrl);
+        await child.goto(childUrl!);
         await expect.poll(() => child.locator('body').innerText()).toContain('"child":true');
         expect(await child.locator('body').innerText()).toContain('"parent":false');
         await page.evaluate(() => window.manifestRunSession.stop());
@@ -356,6 +356,44 @@ test('project Run trains a Python adapter and reloads its persisted checkpoint f
       { timeout: 120_000 }).toMatch(/^(failed|stopped|completed)$/);
     expect(await page.evaluate(() => window.trainingFiles())).toEqual(['adapter_config.json', 'adapter_model.safetensors']);
     expect(await page.evaluate(() => window.trainedToken())).toBe(before);
+  } finally {
+    await launcher.close();
+  }
+});
+test('browser manifest schedules command and HTTP jobs in the declared service', async ({ page, directory }) => {
+  const { launcher } = await launchKit(directory, 'react-node', []);
+  try {
+    await bootProjectRun(page, launcher.url);
+    const files = {
+      'builderforce.json': JSON.stringify({
+        version: 1, services: { web: { runtime: 'node', command: 'node server.cjs', port: 3000 } },
+        ingress: { routes: [{ path: '/', service: 'web' }] },
+        jobs: {
+          request: { schedule: '* * * * *', invoke: { service: 'web', path: '/tick' } },
+          command: { schedule: '* * * * *', run: { service: 'web', command: 'node tick.cjs' } },
+        },
+      }),
+      'server.cjs': [
+        "const hits = { command: 0, request: 0 };",
+        "require('http').createServer((req, res) => {",
+        "  if (req.method === 'POST' && req.url === '/tick') hits.request++;",
+        "  if (req.method === 'POST' && req.url === '/command') hits.command++;",
+        "  res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(hits));",
+        "}).listen(3000);",
+      ].join('\n'),
+      'tick.cjs': "require('http').request({hostname:'127.0.0.1', port:3000, path:'/command', method:'POST'}, res=>res.resume()).end();",
+    };
+    await page.evaluate(files => window.runManifestKit(files), files);
+    await page.waitForFunction(() => Boolean(window.manifestRunSession.url('web')));
+    const url = await page.evaluate(() => window.manifestRunSession.url('web')!);
+    const served = await page.context().newPage();
+    await served.goto(url);
+    await expect.poll(() => served.evaluate(async () => {
+      const hits = await (await fetch('/status')).json();
+      return hits.command > 0 && hits.request > 0;
+    }), { timeout: 110_000 }).toBe(true);
+    await page.evaluate(() => window.manifestRunSession.stop());
+    expect(await page.evaluate(() => window.manifestRunSession.url('web'))).toBeUndefined();
   } finally {
     await launcher.close();
   }

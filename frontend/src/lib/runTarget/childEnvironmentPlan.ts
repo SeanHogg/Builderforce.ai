@@ -1,4 +1,4 @@
-import { MANIFEST_READ_PATHS, readChildRoots, readResourceBudget, type ResourceBudget } from '@builderforce/app-detect/manifest';
+import { MANIFEST_READ_PATHS, previewNetworkIssue, readChildRoots, readResourceBudget, type ResourceBudget } from '@builderforce/app-detect/manifest';
 import { narrowChildPolicy } from '@seanhogg/builderforce-webcontainers-core';
 import {
   describeManifestIssue, environmentsOf, parseManifest, toApplicationSpec,
@@ -65,6 +65,8 @@ export function planEnvironmentTree(manifest: AppManifest, files: Record<string,
     }
     const environment = Object.entries(environmentsOf(child)).find(([, value]) => value.target === 'browser');
     if (!environment) fail(prefix + path, 'browser environment required');
+    const denied = previewNetworkIssue(child, environment[0], []);
+    if (denied) fail(prefix + path, describeManifestIssue(denied));
     const converted = toApplicationSpec(child, environment[0], { projectId: projectId + '/' + name });
     if (!converted.spec || converted.declined.length || converted.issues.some(issue => issue.severity === 'error')) fail(prefix + path, 'unsupported child service');
     if (converted.spec.services.some(s => s.runtime !== 'node' || s.type !== 'application')) fail(prefix + path, 'nested host supports Node applications');
