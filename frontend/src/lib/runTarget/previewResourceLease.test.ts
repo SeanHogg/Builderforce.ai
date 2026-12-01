@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@/lib/apiClient';
+import { recordedFailure } from '@/lib/reportError';
 import { reservePreviewBudget } from './previewResourceLease';
 
 vi.mock('@/lib/apiClient', () => ({ apiRequest: vi.fn() }));
+vi.mock('@/lib/reportError', () => ({ recordedFailure: vi.fn((_message, fallback) => () => fallback) }));
 const request = vi.mocked(apiRequest);
 const budget = { cpuMillis: 1000, memoryMiB: 512, wallSeconds: 600, storageMiB: 32 };
 const grant = (seconds: number) => ({ validUntil: new Date(Date.now() + seconds * 1000).toISOString() });
@@ -27,6 +29,7 @@ describe('browser preview lease lifecycle', () => {
     const stop = vi.fn();
     reservation.bind(stop);
     await vi.advanceTimersByTimeAsync(30_000);
+    expect(recordedFailure).toHaveBeenCalledWith(expect.stringContaining('preview'), undefined);
     expect(body(1)).toEqual(body(0));
     expect(reservation.active()).toBe(true);
     await vi.advanceTimersByTimeAsync(60_000);
