@@ -148,3 +148,27 @@ it.runIf(hasNodeSqliteSupport)("searches the same stored chunks when SQLite FTS5
   expect(manager.status()).toMatchObject({ files: 1, chunks: 1, fts: { available: false } });
   expect(await manager.search("garnet")).toEqual([expect.objectContaining({ snippet: "the garnet connector\n", score: 1 })]);
 });
+
+it.runIf(hasNodeSqliteSupport)("regression: reads the stored chunks once per search when FTS5 is unavailable, not once per keyword", async () => {
+  workspace = await fs.mkdtemp(path.join(os.tmpdir(), "builderforce-note-no-fts-once-"));
+  await fs.mkdir(getDefaultMemoryDirs(workspace)[1]!, { recursive: true });
+  await fs.writeFile(getDefaultMemoryFilePaths(workspace)[0]!, "the garnet connector feeds the cobalt relay\n");
+  const result = await getMemorySearchManager({
+    cfg: { agents: { defaults: { workspace, memorySearch: { store: { path: path.join(workspace, "notes.sqlite") } } } } },
+    agentId: "main",
+  });
+  if (!result.manager) throw new Error(result.error ?? "missing manager");
+  manager = result.manager;
+  const internals = manager as MemorySearchManager & {
+    fts: { available: boolean };
+    db: { prepare(sql: string): unknown };
+  };
+  internals.fts.available = false;
+  await manager.sync?.({ force: true });
+
+  const prepare = vi.spyOn(internals.db, "prepare");
+  const hits = await manager.search("garnet cobalt relay");
+  expect(hits).toEqual([expect.objectContaining({ snippet: expect.stringContaining("garnet connector") })]);
+  const chunkScans = prepare.mock.calls.filter(([sql]) => /SELECT id, path, start_line, end_line, text, embedding, source\s+FROM chunks/.test(sql));
+  expect(chunkScans).toHaveLength(1);
+});

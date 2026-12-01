@@ -270,11 +270,13 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
       const keywords = extractKeywords(cleaned);
       const searchTerms = keywords.length > 0 ? keywords : [cleaned];
 
-      // Search with each keyword and merge results
+      // Search with each keyword and merge results. Without FTS, every term ranks the same
+      // stored rows, so the table is read (and each embedding parsed) once per search.
+      const stored = this.fts.available ? undefined : listChunks({ db: this.db, sourceFilter: this.buildSourceFilter() });
       const resultSets = await Promise.all(
-        searchTerms.map((term) => this.fts.available
-          ? this.searchKeyword(term, candidates).catch(() => [])
-          : this.searchStoredText(term, candidates)),
+        searchTerms.map((term) => stored
+          ? this.searchStoredText(term, candidates, stored)
+          : this.searchKeyword(term, candidates).catch(() => [])),
       );
 
       // Merge and deduplicate results, keeping highest score for each chunk
@@ -362,8 +364,11 @@ export class MemoryIndexManager extends MemoryManagerEmbeddingOps implements Mem
     return hits.filter((_hit, index) => grants[index]);
   }
 
-  private searchStoredText(query: string, limit: number): Array<MemorySearchResult & { id: string; textScore: number }> {
-    const chunks = listChunks({ db: this.db, sourceFilter: this.buildSourceFilter() });
+  private searchStoredText(
+    query: string,
+    limit: number,
+    chunks: ReturnType<typeof listChunks>,
+  ): Array<MemorySearchResult & { id: string; textScore: number }> {
     const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
     const hits = bm25Search(query, chunks.map(({ id, text }) => ({ id, text })));
     const best = hits[0]?.score;

@@ -27,7 +27,9 @@ function atomicFileChange(db: LocalSqliteDb, change: () => void): void {
     try {
       db.exec("ROLLBACK TO change_memory_file");
       db.exec("RELEASE change_memory_file");
-    } catch {}
+    } catch {
+      // error-logging: a failed rollback is secondary; the original change error below is the one the caller must see.
+    }
     throw error;
   }
 }
