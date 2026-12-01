@@ -13,6 +13,7 @@ import { baseUrl, projectId } from './src/bf';
  * target URL or the self-test base URL), falling back to BF_BASE_URL.
  */
 function resolvedBaseUrl(): string {
+  if (projectId() == null) return baseUrl();
   try {
     if (existsSync('.auth/config.json')) {
       const cfg = JSON.parse(readFileSync('.auth/config.json', 'utf8')) as { baseUrl?: string };
@@ -33,6 +34,7 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,
+  ...(process.env.BF_QA_BROWSER_LOGIN === '1' ? { workers: 1 } : {}),
   retries: process.env.CI ? 1 : 0,
   reporter: [
     ['list'],

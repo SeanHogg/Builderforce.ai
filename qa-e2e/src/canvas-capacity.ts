@@ -1,3 +1,5 @@
+import { login } from './bf';
+import { TENANT_TOKEN_KEY } from './storageState';
 import { readFile } from 'node:fs/promises';
 
 type StorageState = { cookies?: Array<{ name: string; value: string }>; origins?: Array<{ localStorage?: Array<{ name: string; value: string }> }> };
@@ -15,12 +17,15 @@ if (!baseUrl || !sessionId) {
 
 async function authHeaders(): Promise<Record<string, string>> {
   if (process.env.BF_ACCESS_TOKEN) return { authorization: `Bearer ${process.env.BF_ACCESS_TOKEN}` };
+  if (!process.env.BF_STORAGE_STATE && (process.env.BF_AGENT_TOKEN || process.env.BF_QA_EMAIL)) {
+    const session = await login();
+    return { authorization: `Bearer ${session.tenantToken}` };
+  }
   const state = JSON.parse(await readFile(statePath, 'utf8')) as StorageState;
-  const cookie = (state.cookies || []).map(({ name, value }) => `${name}=${value}`).join('; ');
-  const token = (state.origins || []).flatMap((origin) => origin.localStorage || []).find((item) => /token/i.test(item.name))?.value;
+  const token = state.origins?.flatMap((origin) => origin.localStorage ?? []).find((item) => item.name === TENANT_TOKEN_KEY)?.value
+    ?? state.cookies?.find((item) => item.name === TENANT_TOKEN_KEY)?.value;
   if (token) return { authorization: `Bearer ${token}` };
-  if (cookie) return { cookie };
-  throw new Error(`No authentication found in ${statePath}; set BF_ACCESS_TOKEN or BF_STORAGE_STATE.`);
+  throw new Error(`No workspace token found in ${statePath}.`);
 }
 
 const headers = { ...(await authHeaders()), 'content-type': 'application/json' };

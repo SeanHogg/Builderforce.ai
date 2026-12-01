@@ -10,8 +10,7 @@ capture (frontend) → heatmap + schedule (api: /api/qa/*) → dispatch (QaRunne
 
 ## Two modes
 
-The harness always logs in as an **operator** account (`BF_QA_EMAIL` /
-`BF_QA_PASSWORD`) to read QA config + secrets from the API. What it then tests
+The harness uses the platform-injected `BF_AGENT_TOKEN` or signs in as the configured operator to access the QA API. What it then tests
 depends on `BF_PROJECT_ID`:
 
 ### Self-test (no `BF_PROJECT_ID`) — test the Builderforce app itself
@@ -57,9 +56,15 @@ Or step by step: `npm run pull`, `npm test`, `npm run report`.
 
 ## Configuration
 
-See `.env.example`. The **operator** account (`BF_QA_EMAIL`/`BF_QA_PASSWORD`)
-must be a dedicated, **non-MFA** Builderforce user — never a real customer
-account. In project mode, the site logins are the project's **Credentials**
+Local commands load `qa-e2e/.env`. Exported environment variables take precedence.
+For unattended operator sign-in, set `BF_QA_EMAIL` and `BF_QA_PASSWORD`.
+For OAuth or MFA, set `BF_QA_BROWSER_LOGIN=1`, `BF_QA_EMAIL` and `BF_BASE_URL`.
+Run `pnpm run auth` to create the self-test storage state, then complete sign-in and workspace selection in the Chromium window. The harness checks the account
+with the API and exchanges its web token for a workspace token. Set `BF_QA_TENANT_ID`
+to select a specific workspace. Each independent sign-in opens its own window, so use
+`pnpm exec playwright test --workers=1` for interactive runs.
+
+In project mode, the site logins are the project's **Credentials**
 (personas), managed in-app, not env vars.
 
 ## How it's run in production (no CI)

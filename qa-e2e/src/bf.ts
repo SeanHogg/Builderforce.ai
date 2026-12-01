@@ -18,6 +18,12 @@
  *   BF_QA_TENANT_ID  optional — workspace to select (operator mode)
  */
 
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const envFile = fileURLToPath(new URL('../.env', import.meta.url));
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+
 export interface BfSession {
   webToken: string;
   tenantToken: string;
@@ -87,7 +93,7 @@ function decodeJwtPayload(token: string): { tid?: number; sub?: string; email?: 
  */
 export async function login(): Promise<BfSession> {
   const agentToken = process.env.BF_AGENT_TOKEN?.trim();
-  if (agentToken) {
+  if (agentToken && process.env.BF_QA_BROWSER_LOGIN !== '1') {
     const claims = decodeJwtPayload(agentToken);
     if (!claims.tid) throw new Error('BF_AGENT_TOKEN has no tenant (tid) claim — not a tenant-scoped token.');
     return {
@@ -99,29 +105,41 @@ export async function login(): Promise<BfSession> {
   }
 
   const email = requireEnv('BF_QA_EMAIL');
-  const password = requireEnv('BF_QA_PASSWORD');
-
-  const loginRes = await postJson<{
-    token?: string;
-    user?: { id: string; email: string; name?: string };
-    mfaRequired?: boolean;
-  }>('/api/auth/web/login', { email, password });
-
-  if (loginRes.mfaRequired || !loginRes.token) {
-    throw new Error('QA user requires MFA or login returned no token — use a dedicated non-MFA QA account.');
+  let webToken: string;
+  let selectedTenantId: number | undefined;
+  let user: BfSession['user'];
+  if (process.env.BF_QA_BROWSER_LOGIN === '1') {
+    const { browserSignIn } = await import('./browserSignIn');
+    const browserSession = await browserSignIn(baseUrl());
+    webToken = browserSession.webToken;
+    selectedTenantId = browserSession.tenantId;
+    ({ user } = await getJson<{ user: BfSession['user'] }>('/api/auth/me', webToken));
+    if (user.email.toLowerCase() !== email.trim().toLowerCase()) {
+      throw new Error('The signed-in account differs from BF_QA_EMAIL.');
+    }
+  } else {
+    const password = requireEnv('BF_QA_PASSWORD');
+    const result = await postJson<{ token?: string; user?: BfSession['user']; mfaRequired?: boolean }>(
+      '/api/auth/web/login', { email, password },
+    );
+    if (result.mfaRequired || !result.token) {
+      throw new Error('Password sign-in did not return a token. Use BF_QA_BROWSER_LOGIN=1 for interactive sign-in.');
+    }
+    webToken = result.token;
+    user = result.user ?? { id: 'qa', email };
   }
-  const webToken = loginRes.token;
-  const user = loginRes.user ?? { id: 'qa', email };
 
   const tenantsRes = await getJson<Tenant[] | { tenants: Tenant[] }>('/api/tenants', webToken);
   const tenants = Array.isArray(tenantsRes) ? tenantsRes : (tenantsRes.tenants ?? []);
   if (tenants.length === 0) throw new Error('QA user belongs to no workspace.');
 
-  const wantId = process.env.BF_QA_TENANT_ID ? Number(process.env.BF_QA_TENANT_ID) : null;
-  const tenant = (wantId ? tenants.find((t) => t.id === wantId) : tenants[0]) ?? tenants[0];
+  const wantId = process.env.BF_QA_TENANT_ID ? Number(process.env.BF_QA_TENANT_ID) : selectedTenantId;
+  const tenant = wantId === undefined ? tenants[0] : tenants.find((t) => Number(t.id) === wantId);
+  if (!tenant) throw new Error('Selected workspace is unavailable to the authenticated account.');
 
   const tokenRes = await postJson<{ token: string }>('/api/auth/tenant-token', { tenantId: tenant.id }, webToken);
 
+  if (!tokenRes.token) throw new Error('Workspace token exchange returned no token.');
   return { webToken, tenantToken: tokenRes.token, user, tenant };
 }
 
@@ -133,7 +151,7 @@ export async function login(): Promise<BfSession> {
  * here on. Agent mode has one injected tenant token and nothing to renew.
  */
 export async function renewSession(session: BfSession): Promise<BfSession> {
-  if (process.env.BF_AGENT_TOKEN?.trim()) return session;
+  if (process.env.BF_AGENT_TOKEN?.trim() && process.env.BF_QA_BROWSER_LOGIN !== '1') return session;
   const { token } = await postJson<{ token: string }>('/api/auth/web/renew', {}, session.webToken);
   const tenantRes = await postJson<{ token: string }>('/api/auth/tenant-token', { tenantId: session.tenant.id }, token);
   return { ...session, webToken: token, tenantToken: tenantRes.token };

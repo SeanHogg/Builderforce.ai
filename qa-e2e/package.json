@@ -5,6 +5,7 @@
   "description": "Agentic QA — Playwright harness that pulls AI-generated specs, runs them authenticated, and reports results back to the API.",
   "type": "module",
   "scripts": {
+    "auth": "tsx src/authenticate.ts",
     "pull": "tsx src/pull-tests.ts",
     "test": "playwright test",
     "report": "tsx src/report.ts",

@@ -31,6 +31,8 @@ export default async function globalSetup(): Promise<void> {
   const state = storageStateFor(session, baseUrl());
   mkdirSync(dirname(STATE_PATH), { recursive: true });
   writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
+  // Only the first serial worker can adopt this rotating session.
+  if (process.env.BF_QA_BROWSER_LOGIN === '1') process.env.BF_QA_INITIAL_STATE = STATE_PATH;
   // eslint-disable-next-line no-console
   console.log(`[qa-e2e] authenticated as ${session.user.email} → ${session.tenant.name} (#${session.tenant.id})`);
 }

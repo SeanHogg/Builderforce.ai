@@ -11,9 +11,10 @@
  * Project mode keeps the per-persona storageState the generated specs declare.
  */
 
+import { readFile } from 'node:fs/promises';
 import { test as base } from '@playwright/test';
 import { baseUrl, login, projectId, renewSession, type BfSession } from './bf';
-import { storageStateFor, TENANT_TOKEN_KEY, WEB_TOKEN_KEY } from './storageState';
+import { storageStateFor, TENANT_TOKEN_KEY, WEB_TOKEN_KEY, type BfStorageState } from './storageState';
 
 interface WorkerSession {
   current: BfSession | null;
@@ -30,8 +31,20 @@ async function renewOrSignIn(session: BfSession): Promise<BfSession> {
 }
 
 export const test = base.extend<{ adoptRotatedSession: void }, { bfSession: WorkerSession }>({
-  bfSession: [async ({}, use) => {
-    await use({ current: null });
+  bfSession: [async ({}, use, workerInfo) => {
+    let current: BfSession | null = null;
+    const initial = process.env.BF_QA_INITIAL_STATE;
+    if (initial && process.env.BF_QA_BROWSER_LOGIN === '1' && workerInfo.config.workers === 1 && workerInfo.workerIndex === 0) {
+      const state: BfStorageState = JSON.parse(await readFile(initial, 'utf8'));
+      const items = state.origins.find((o) => o.origin === new URL(baseUrl()).origin)?.localStorage ?? [];
+      const values = new Map(items.map(({ name, value }) => [name, value]));
+      const webToken = values.get(WEB_TOKEN_KEY);
+      const tenantToken = values.get(TENANT_TOKEN_KEY);
+      if (webToken && tenantToken) {
+        current = { webToken, tenantToken, user: JSON.parse(values.get('bf_user')!), tenant: JSON.parse(values.get('bf_tenant')!) };
+      }
+    }
+    await use({ current });
   }, { scope: 'worker' }],
 
   storageState: async ({ storageState, bfSession, baseURL }, use) => {
@@ -43,10 +56,11 @@ export const test = base.extend<{ adoptRotatedSession: void }, { bfSession: Work
     await use(storageStateFor(bfSession.current, baseURL ?? baseUrl()));
   },
 
-  adoptRotatedSession: [async ({ context, bfSession }, use) => {
+  adoptRotatedSession: [async ({ context, bfSession, baseURL }, use) => {
     await use();
     if (projectId() != null || !bfSession.current) return;
-    const stored = (await context.storageState()).origins.flatMap((o) => o.localStorage);
+    const origin = new URL(baseURL ?? baseUrl()).origin;
+    const stored = (await context.storageState()).origins.find((o) => o.origin === origin)?.localStorage ?? [];
     const webToken = stored.find((e) => e.name === WEB_TOKEN_KEY)?.value;
     const tenantToken = stored.find((e) => e.name === TENANT_TOKEN_KEY)?.value;
     if (webToken && webToken !== bfSession.current.webToken) {

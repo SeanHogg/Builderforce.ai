@@ -19,23 +19,23 @@ export const WEB_TOKEN_KEY = 'bf_web_token';
 export const TENANT_TOKEN_KEY = 'bf_tenant_token';
 
 export function storageStateFor(session: BfSession, origin: string): BfStorageState {
-  const { hostname } = new URL(origin);
+  const url = new URL(origin);
   // SameSite=Lax, path=/ — mirrors what the SPA sets so the middleware accepts
   // server-rendered navigations.
   const cookie = (name: string, value: string) => ({
     name,
     value,
-    domain: hostname,
+    domain: url.hostname,
     path: '/',
     expires: Math.floor(Date.now() / 1000) + 60 * 60 * 6,
     httpOnly: false,
-    secure: hostname !== 'localhost',
+    secure: url.protocol === 'https:',
     sameSite: 'Lax' as const,
   });
   return {
     cookies: [cookie(WEB_TOKEN_KEY, session.webToken), cookie(TENANT_TOKEN_KEY, session.tenantToken)],
     origins: [{
-      origin,
+      origin: url.origin,
       localStorage: [
         { name: WEB_TOKEN_KEY, value: session.webToken },
         { name: TENANT_TOKEN_KEY, value: session.tenantToken },
