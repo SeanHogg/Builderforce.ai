@@ -91,7 +91,10 @@ async function acceptWorkspace(
     if (unsupportedJob) return { ok: false, code: 'serviceDeclined', detail: describeManifestIssue(unsupportedJob) };
     const declined = result.declined[0];
     if (declined) return { ok: false, code: 'serviceDeclined', detail: `${declined.id}: ${declined.reason}` };
-    return acceptSpecInBrowser(result.spec, projectFiles);
+    const services = result.spec.services.map((service) => service.runtime === 'python-training'
+      ? { ...service, runtime: 'python', type: 'training' as const }
+      : service);
+    return acceptSpecInBrowser({ ...result.spec, services }, projectFiles);
   }
 
   // Partial v1 manifests still augment detected or stored services.

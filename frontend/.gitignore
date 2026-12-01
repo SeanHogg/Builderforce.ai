@@ -46,3 +46,5 @@ next-env.d.ts
 # The app manifest's JSON schema (the `$schema` URL every builderforce.json carries), published by
 # scripts/publish-manifest-schema.mjs (prebuild/dev) from the pinned runtime — never committed.
 /public/schema/
+
+/public/runtime-assets/torch-extension.js

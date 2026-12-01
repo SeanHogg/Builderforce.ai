@@ -31,6 +31,7 @@ import {
   dotnetWorkerSource, phpWorkerSource, processWorkerSource, pythonWorkerSource, relayHtml, rustWorkerSource, serviceWorkerSource,
 } from '@seanhogg/builderforce-webcontainers/assets';
 import type { PreviewScript } from '@seanhogg/builderforce-webcontainers/preview-headers';
+import { DEFAULT_APP_ORIGIN } from '../../application/shared/appOrigins';
 import { PREVIEW_HOST, previewOriginKeyOf } from '../../domain/shared/previewHosts';
 import {
   INGRESS_HEADERS, PREVIEW_HEADERS, cspReportUrls, previewFrameAncestors, serviceWorkerAllowed, serviceWorkerQueryOf, type HeaderSet,
@@ -148,6 +149,22 @@ export async function handleBrowserPreviewOrigin(request: Request, options: Prev
   // An app host with the flag off: nothing is served there.
   if (!shared && !options.perAppOrigins) return notFound();
 
+  if (url.pathname === BROWSER_PREVIEW_PREFIX + 'torch-extension.js') {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return { kind: 'response', response: respond(405, null, { ...documentHeaders, Allow: 'GET, HEAD' }) };
+    }
+    if (request.headers.has('Service-Worker')) {
+      return { kind: 'response', response: respond(403, null, documentHeaders) };
+    }
+    // Mirror only our built Worker module, without forwarding user headers, queries or redirects.
+    const asset = await fetch(DEFAULT_APP_ORIGIN + '/runtime-assets/torch-extension.js', {
+      method: request.method, credentials: 'omit', redirect: 'manual',
+    });
+    if (asset.status !== 200 || !/^(?:text|application)\/javascript(?:;|$)/i.test(asset.headers.get('Content-Type') ?? '')) {
+      return { kind: 'response', response: respond(502, 'Training extension unavailable.', documentHeaders) };
+    }
+    return { kind: 'response', response: respond(200, request.method === 'HEAD' ? null : asset.body, PREVIEW_HEADERS.workerScript([])) };
+  }
   const script = request.method === 'GET' || request.method === 'HEAD' ? scriptOf(url.pathname) : null;
   if (script) return { kind: 'response', response: await serveScript(request, url, script, options) };
 

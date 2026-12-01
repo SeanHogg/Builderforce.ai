@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BROWSER_PREVIEW_RELAY_URL, browserPreviewOrigin, handleBrowserPreviewOrigin, type PreviewOriginOptions,
 } from './browserPreviewOrigin';
@@ -331,5 +331,28 @@ describe('everything else on a preview host', () => {
     expect(elsewhere.headers.get('content-security-policy')).toBe("default-src 'self'");
     // App hosts are gated by PREVIEW_PER_APP_ORIGINS (unset here: off).
     expect((await app.request(`https://${APP_HOST}/__bfwc/relay.html`, {}, env)).status).toBe(404);
+  });
+});
+
+describe('preview training extension', () => {
+  it.each(['preview.builderforce.ai', APP_HOST])('serves only the trusted frontend asset on %s', async (host) => {
+    const upstream = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('export const loaded = true;', {
+      headers: { 'Content-Type': 'application/javascript; charset=UTF-8' },
+    }));
+    try {
+      const url = `https://${host}/__bfwc/torch-extension.js?untrusted=ignored`;
+      const res = await get(url);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain('export');
+      expect(upstream).toHaveBeenCalledWith('https://builderforce.ai/runtime-assets/torch-extension.js',
+        { method: 'GET', credentials: 'omit', redirect: 'manual' });
+      expect((await get(url, {}, 'POST')).status).toBe(405);
+      const registration = await handleBrowserPreviewOrigin(new Request(url, { headers: { 'Service-Worker': 'script' } }), OPTIONS);
+      expect(registration?.kind === 'response' && registration.response.status).toBe(403);
+      upstream.mockResolvedValueOnce(new Response('<html>', { headers: { 'Content-Type': 'text/html' } }));
+      expect((await get(url)).status).toBe(502);
+    } finally {
+      upstream.mockRestore();
+    }
   });
 });

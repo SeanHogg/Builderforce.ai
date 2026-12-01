@@ -31,7 +31,7 @@ export const PREVIEW_PYTHON_TRAINING = true;
 /** The `python` boot options for a runtime whose relay page is `relayUrl`. */
 export function previewPythonOptions(relayUrl: string): PythonHostOptions {
   return {
-    extensions: [{ moduleUrl: new URL(TORCH_EXTENSION_SCRIPT, relayUrl).href, exportName: TORCH_EXTENSION_EXPORT }],
+    extensions: [{ moduleUrl: new URL(TORCH_EXTENSION_SCRIPT, relayUrl).pathname, exportName: TORCH_EXTENSION_EXPORT }],
     training: { projectId: TRAINING_HOST_PROJECT_ID },
   };
 }
