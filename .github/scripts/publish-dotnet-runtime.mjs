@@ -31,8 +31,11 @@ const WRANGLER = process.platform === 'win32' ? 'wrangler.cmd' : 'wrangler';
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 const at = process.argv.indexOf('--version');
-const version = at >= 0 ? process.argv[at + 1] : lockedVersion(readFileSync(join(ROOT, 'frontend', 'pnpm-lock.yaml'), 'utf8'));
-if (!version) throw new Error('publish-dotnet-runtime: frontend/pnpm-lock.yaml resolves no exact @seanhogg/builderforce-webcontainers version.');
+const runtimeVersion = at >= 0 ? process.argv[at + 1] : lockedVersion(readFileSync(join(ROOT, 'frontend', 'pnpm-lock.yaml'), 'utf8'));
+if (!runtimeVersion) throw new Error('publish-dotnet-runtime: frontend/pnpm-lock.yaml resolves no exact @seanhogg/builderforce-webcontainers version.');
+const repair = JSON.parse(readFileSync(join(ROOT, 'scripts/lib/dotnetBundleRepair.json'), 'utf8'));
+const repaired = runtimeVersion === repair.runtimeVersion;
+const version = repaired ? repair.bundleVersion : runtimeVersion;
 const log = (line) => console.log(`publish-dotnet-runtime: ${line}`);
 
 /** Run wrangler with retries: one flaky upload must not fail the mirror. */
@@ -83,16 +86,21 @@ if (await mirrored()) {
   log(`${version} is already mirrored in ${BUCKET} — a version path is never written twice; nothing to do.`);
   process.exit(0);
 }
-if (!onNpm()) {
+if (!repaired && !onNpm()) {
   console.log(`::warning::${DOTNET_BUNDLE_PACKAGE}@${version} is not on npm: .NET previews decline until its release publishes the bundle (builderforce-webcontainers release.yml, publish-dotnet-runtime).`);
   process.exit(0);
 }
 
 const work = mkdtempSync(join(tmpdir(), 'dotnet-bundle-'));
 try {
-  const tarball = execFileSync(npm, ['pack', `${DOTNET_BUNDLE_PACKAGE}@${version}`, '--pack-destination', work, '--silent'], { encoding: 'utf8', shell: process.platform === 'win32' }).trim().split('\n').pop();
-  execFileSync('tar', ['-xzf', join(work, tarball), '-C', work]);
-  const dir = join(work, 'package');
+  let dir = process.env.BFWC_REPAIRED_DOTNET_DIR;
+  if (repaired) {
+    if (!dir) throw new Error('Supply BFWC_REPAIRED_DOTNET_DIR from the pinned .NET host build.');
+  } else {
+    const tarball = execFileSync(npm, ['pack', `${DOTNET_BUNDLE_PACKAGE}@${version}`, '--pack-destination', work, '--silent'], { encoding: 'utf8', shell: process.platform === 'win32' }).trim().split('\n').pop();
+    execFileSync('tar', ['-xzf', join(work, tarball), '-C', work]);
+    dir = join(work, 'package');
+  }
   const problems = bundleProblems(dir);
   if (problems.length > 0) throw new Error(`${DOTNET_BUNDLE_PACKAGE}@${version} does not match its manifest:\n  ${problems.join('\n  ')}`);
   const order = uploadOrder(JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')));

@@ -25,21 +25,13 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with:
-          repository: SeanHogg/builderforce-webcontainers
-          ref: bf7d037fd25be5cc7491028df70ec1cf8e3747ec
-          path: runtime-source
-          persist-credentials: false
       - uses: pnpm/action-setup@v6
         with:
           version: 10.23.0
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - uses: ./runtime-source/.github/actions/dotnet-bundle
-        with:
-          root: runtime-source
+      - uses: ./.github/actions/preview-dotnet-bundle
       - name: Install preview hosts and Chromium
         run: |
           pnpm --dir frontend install --frozen-lockfile

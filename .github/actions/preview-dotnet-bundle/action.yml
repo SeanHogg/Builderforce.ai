@@ -1,0 +1,17 @@
+name: Build the repaired preview .NET host
+description: Build the approved runtime source with its pinned SDK.
+runs:
+  using: composite
+  steps:
+    - id: source
+      shell: bash
+      run: node -p "'commit=' + require('./scripts/lib/dotnetBundleRepair.json').commit" >> "$GITHUB_OUTPUT"
+    - uses: actions/checkout@v7
+      with:
+        repository: SeanHogg/builderforce-webcontainers
+        ref: ${{ steps.source.outputs.commit }}
+        path: runtime-source
+        persist-credentials: false
+    - uses: ./runtime-source/.github/actions/dotnet-bundle
+      with:
+        root: runtime-source

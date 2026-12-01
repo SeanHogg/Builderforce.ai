@@ -333,6 +333,11 @@ jobs:
         with:
           node-version: 24
 
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+      - uses: ./.github/actions/preview-dotnet-bundle
+
       # Once, before the script fans uploads out (deploy-frontend installs it the same way).
       - name: Install Wrangler
         run: npm install --global wrangler
@@ -341,6 +346,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          BFWC_REPAIRED_DOTNET_DIR: runtime-source/packages/browser/dotnet-host/out
         run: node .github/scripts/publish-dotnet-runtime.mjs
 
   agent:
@@ -475,6 +481,10 @@ jobs:
       - uses: ./.github/actions/prepare-brain
         with:
           mode: restore
+
+      - uses: ./.github/actions/preview-dotnet-bundle
+      - name: Stage the offline .NET launcher bundle
+        run: cp -R runtime-source/packages/browser/dotnet-host/out clients/vscode/preview-dotnet
 
       - name: Build and package the VSIX
         working-directory: clients/vscode

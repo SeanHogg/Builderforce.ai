@@ -8,6 +8,7 @@
  * (`init`), and the answer to a composer line before any run starts (`composer.input`).
  */
 import * as path from "node:path";
+import { existsSync } from "node:fs";
 import * as vscode from "vscode";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -117,6 +118,8 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
   const launchers = new FolderLaunchers(port.realPath);
   allLaunchers.add(launchers);
   const show = registerManifestPreview(ctx.subscriptions);
+  const bundledDotnet = vscode.Uri.joinPath(ctx.extensionUri, "preview-dotnet").fsPath;
+  const dotnetBundleDir = existsSync(path.join(bundledDotnet, "manifest.json")) ? bundledDotnet : undefined;
   const distDir = vscode.Uri.joinPath(ctx.extensionUri, ...LAUNCHER_DIST_DIR).fsPath;
   const caDir = path.join(ctx.globalStorageUri.fsPath, LAUNCHER_CA_DIR);
   // The fallback when `deactivate` did not run first; a second close of a closed registry is a no-op.
@@ -160,7 +163,7 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
             text,
             launchers,
             // The page's own strings in the editor's language, worded when the launcher starts.
-            start: async (request) => createLocalLauncher({ ...await admitLaunchManifest(request), distDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets) }),
+            start: async (request) => createLocalLauncher({ ...await admitLaunchManifest(request), distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets) }),
             trust: (ca, force) => ensureLauncherTrust(ca, launcherTrustDeps(ctx, text), force),
             openExternal: openUrlVerbatim((target) => vscode.env.openExternal(target)),
             editorBrowser,

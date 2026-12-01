@@ -22,7 +22,7 @@ export const DOTNET_BUNDLE_PATH = '/dotnet/';
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
 /** The `dotnet` options for a runtime whose relay is `relayUrl`: the bundle on the relay's own origin. */
-export function previewDotnetOptions(relayUrl: string, version: string = RUNTIME_VERSION): DotnetHostOptions {
+export function previewDotnetOptions(relayUrl: string, version: string = process.env.NEXT_PUBLIC_DOTNET_BUNDLE_VERSION || RUNTIME_VERSION): DotnetHostOptions {
   if (!VERSION.test(version)) return {};
   return { bundleUrl: new URL(`${DOTNET_BUNDLE_PATH}${version}/`, relayUrl).href };
 }

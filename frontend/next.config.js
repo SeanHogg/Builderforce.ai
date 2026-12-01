@@ -29,6 +29,7 @@ const brainVersion = linkedPackageVersion(
   'builderforce-brain-embedded',
   path.join(__dirname, '../brain-embedded/package.json'),
 );
+const dotnetRepair = require('../scripts/lib/dotnetBundleRepair.json');
 const runtimeVersion = linkedPackageVersion(
   'builderforce-webcontainers',
   path.join(__dirname, '../../builderforce-webcontainers/packages/browser/package.json'),
@@ -315,6 +316,7 @@ const nextConfig = {
     NEXT_PUBLIC_APP_VERSION: version,
     NEXT_PUBLIC_BRAIN_VERSION: brainVersion,
     NEXT_PUBLIC_RUNTIME_VERSION: runtimeVersion,
+    NEXT_PUBLIC_DOTNET_BUNDLE_VERSION: runtimeVersion === dotnetRepair.runtimeVersion ? dotnetRepair.bundleVersion : runtimeVersion,
   },
   // Cloudflare Pages (next-on-pages) does not run Next's default image
   // optimizer endpoint (/_next/image), so optimized <Image> requests 404 and
