@@ -1,3 +1,4 @@
+import type { PreviewRuntime } from '@seanhogg/builderforce-webcontainers';
 /**
  * A browser `ApplicationRuntime` seen as a `RunSession` — the adapter half that
  * translates the runtime's lifecycle (discovered → … → running, failed) into the
@@ -42,7 +43,12 @@ export interface BrowserRunHandle {
   revoke(): Promise<void>;
 }
 
-export function browserRunSession(app: ApplicationRuntime, onStop: () => void = () => undefined, previewServices?: ReadonlySet<string>): BrowserRunHandle {
+export function browserRunSession(
+  app: ApplicationRuntime,
+  onStop: () => void = () => undefined,
+  previewServices?: ReadonlySet<string>,
+  host?: Pick<PreviewRuntime, 'security'>,
+): BrowserRunHandle {
   const exposed = (id: string) => previewServices === undefined || previewServices.has(id);
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((listener) => listener());
@@ -63,6 +69,19 @@ export function browserRunSession(app: ApplicationRuntime, onStop: () => void = 
 
   const session: RunSession = {
     targetId: 'browser',
+    diagnostics() {
+      if (disposal || !host) return undefined;
+      const running = app.listServices().filter((service) => service.state === 'running' || service.state === 'ready');
+      const events = host.security().events({ applicationId: app.applicationId });
+      return {
+        activeServices: running.length,
+        runningDatabases: running.filter((service) => service.type === 'database').length,
+        runningTrainingJobs: running.filter((service) => service.type === 'training').length,
+        securityEvents: events.map(({ occurredAt, context, ruleId, reasonCode, action }) => ({
+          occurredAt, serviceId: context.serviceId, ruleId, reasonCode, action,
+        })),
+      };
+    },
     services: () => app.listServices().map((snapshot) => {
       const service = toRunService(snapshot, exposed(snapshot.id));
       return disposal ? { id: service.id, label: service.label, previewable: service.previewable, state: 'stopped' } : service;

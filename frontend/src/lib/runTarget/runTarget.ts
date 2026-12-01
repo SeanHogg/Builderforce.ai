@@ -69,10 +69,24 @@ export interface RunLogLine {
 }
 
 /** A running app on one target. */
+export interface RunDiagnostics {
+  activeServices: number;
+  runningDatabases: number;
+  runningTrainingJobs: number;
+  securityEvents: ReadonlyArray<{
+    occurredAt: number;
+    serviceId: string;
+    ruleId: string;
+    reasonCode: string;
+    action: string;
+  }>;
+}
+
 export interface RunSession {
   readonly targetId: RunTargetId;
   /** Every service, in start order. */
   services(): RunService[];
+  diagnostics?(): RunDiagnostics | undefined;
   url(serviceId: string): string | undefined;
   /** Output, history first then live. A target with no log channel yields an empty, closed stream. */
   logs(serviceId?: string): ReadableStream<RunLogLine>;

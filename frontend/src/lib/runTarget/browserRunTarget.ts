@@ -184,7 +184,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
     current = null;
     runtime.setPreviewScripts([]);
     releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
-  }, judged.previewServices);
+  }, judged.previewServices, runtime);
   current = handle;
   // The application's signed egress policy, before its first process asks for it (W10 control 6).
   try {

@@ -79,6 +79,35 @@ describe('browser session', () => {
     expect(app.restart).toHaveBeenCalledTimes(1);
   });
 
+  it('reports active resources and scoped shield decisions only while the run is live', async () => {
+    const app = {
+      applicationId: 'app:test',
+      listServices: () => [
+        snapshot({ state: 'running', type: 'training' }),
+        snapshot({ state: 'ready', type: 'database' }),
+        snapshot({ state: 'failed', type: 'application' }),
+      ],
+      onStateChange: () => () => undefined, onError: () => () => undefined,
+      dispose: async () => undefined,
+    } as unknown as ApplicationRuntime;
+    const events = vi.fn(() => [{
+      occurredAt: 100, context: { applicationId: 'app:test', serviceId: 'api' },
+      ruleId: 'network.service-graph', reasonCode: 'port.not_owner', action: 'reject',
+      evidence: { raw: 'withheld' },
+    }]);
+    const host = { security: () => ({ events }) } as unknown as Pick<
+      import('@seanhogg/builderforce-webcontainers').PreviewRuntime, 'security'>;
+    const { session, revoke } = browserRunSession(app, undefined, undefined, host);
+    expect(session.diagnostics?.()).toEqual({
+      activeServices: 2, runningDatabases: 1, runningTrainingJobs: 1,
+      securityEvents: [{ occurredAt: 100, serviceId: 'api', ruleId: 'network.service-graph', reasonCode: 'port.not_owner', action: 'reject' }],
+    });
+    expect(events).toHaveBeenCalledWith({ applicationId: 'app:test' });
+    await revoke();
+    expect(session.diagnostics?.()).toBeUndefined();
+    expect(events).toHaveBeenCalledTimes(1);
+  });
+
   it('when revoked, disposes the app, reads stopped and tells its listeners', async () => {
     const app = {
       listServices: () => [snapshot({ id: 'web', port: 5173, url: 'https://p/web' })],
