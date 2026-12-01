@@ -11,7 +11,8 @@ import { applyCaptionTransform, cssMatrix, groundAffine, inverseLinear } from '.
 
 const graph = surfaceFixture();
 const model = buildStageModel(graph);
-const t = PLACEMENTS.map(graph, model, { graph: 1, generation: model.marks.generation, camera: 'map', drill: null, unfolded: null, pins: [], pathId: null, viewportBand: 2, lod: 0 });
+// The Map camera is the level scene now (`captions: []`, 43ae78ba0 / 2026-11-27 'consolidation'); the Graph camera still draws the band captions.
+const t = PLACEMENTS.graph(graph, model, { graph: 1, generation: model.marks.generation, camera: 'graph', drill: null, unfolded: null, pins: [], pathId: null, viewportBand: 2, lod: 0 });
 while (!t.step());
 const map = t.result();
 

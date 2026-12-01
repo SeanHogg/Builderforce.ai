@@ -46,13 +46,17 @@ describe('SymbolCard', () => {
         expect(props.onCode).toHaveBeenCalledTimes(1);
     });
 
-    it('disables Drill in for a symbol with no calls (never hides it), and opens the file only with a host editor', () => {
+    it('disables Drill in for a symbol with no code to go inside (never hides it), and opens the file only with a host editor', () => {
         const onOpenSource = vi.fn();
         mount();
         expect(screen.queryByRole('button', { name: L.surface.code.openFile })).toBeNull();
         document.body.innerHTML = '';
-        mount({ onOpenSource });
+        // 4c46f86b6 (2026-11-28, 'Code'): Drill in goes INSIDE the symbol's code, so it is disabled without a code target (it was: without calls).
+        mount({ symbolRef: 'src:sys::a.ts#missing', slotKey: 'node:src:sys::a.ts#missing' });
         expect((screen.getByRole('button', { name: L.surface.code.drillInAction }) as HTMLButtonElement).disabled).toBe(true);
+        document.body.innerHTML = '';
+        mount({ onOpenSource });
+        expect((screen.getByRole('button', { name: L.surface.code.drillInAction }) as HTMLButtonElement).disabled).toBe(false);
         fireEvent.click(screen.getByRole('button', { name: L.surface.code.openFile }));
         expect(onOpenSource).toHaveBeenCalledWith(expect.objectContaining({ path: 'a.ts', startLine: 1 }));
     });

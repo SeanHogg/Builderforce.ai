@@ -53,15 +53,16 @@ describe('the code pane in the host', () => {
         const { container } = mount(1000);
         const divider = await screen.findByRole('separator', { name: sc.dockAria });
         const picture = container.querySelector<HTMLElement>('[data-map-pane]')!;
-        expect(divider.getAttribute('aria-valuenow')).toBe('360');
+        // 4c46f86b6 (2026-11-28, 'Code'): the pane is the design's `minmax(280px, min(28%, 440px))`: 28% of 1000 = 280 (was 36%).
+        expect(divider.getAttribute('aria-valuenow')).toBe('280');
         fireEvent.keyDown(divider, { key: 'ArrowRight' });
-        expect(divider.getAttribute('aria-valuenow')).toBe('384');
-        expect(picture.style.width).toBe('616px');
+        expect(divider.getAttribute('aria-valuenow')).toBe('304');
+        expect(picture.style.width).toBe('696px');
         fireEvent.keyDown(divider, { key: 'End' });
         expect(picture.style.width).toBe('360px');
         fireEvent.keyDown(divider, { key: 'Home' });
-        expect(divider.getAttribute('aria-valuenow')).toBe('240');
-        expect(picture.style.width).toBe('760px');
+        expect(divider.getAttribute('aria-valuenow')).toBe('280'); // MIN_CODE_PANE_WIDTH (was 240)
+        expect(picture.style.width).toBe('720px');
     });
 
     it('uses the same dock for routes and code and restores the outline from the Code tab', async () => {

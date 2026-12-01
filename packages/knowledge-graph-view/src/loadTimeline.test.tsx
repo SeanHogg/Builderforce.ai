@@ -32,6 +32,8 @@ describe('loadTimeline', () => {
             { call: 'lastSeen', startMs: 10, endMs: 15, outcome: 'miss' },
             { call: 'scopes', startMs: 15, endMs: 45, outcome: 'ok', count: 1 },
             { call: 'load', rootId: 'r', focus: true, startMs: 45, endMs: 245, outcome: 'ok', nodes: 2, edges: 1 },
+            // `painted()` now records the first-paint decision as a mark (0450bf0898, 2026-11-26).
+            { call: 'decision', kind: 'paint', startMs: 245, endMs: 245, outcome: 'ok', reason: 'first screen: fresh' },
         ]);
         expect(snap.firstPaint).toEqual({ ms: 245, from: 'fresh' });
         expect(snap.freshMs).toBe(245);

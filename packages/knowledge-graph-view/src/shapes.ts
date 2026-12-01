@@ -194,7 +194,8 @@ export const SHAPE_OUTLINES: Readonly<Record<NodeShape, readonly Pt[]>> = Object
     cross: cross(1.25, 0.32),
     capsule: [...arc(0.8, 0, 0.45, 0.45, -Math.PI / 2, Math.PI / 2, 8), ...arc(-0.8, 0, 0.45, 0.45, Math.PI / 2, (3 * Math.PI) / 2, 8)],
     hexagon: regular(6, 1.25, 0),
-    slant: [[-0.65, -0.7], [1.25, -0.7], [0.65, 0.7], [-1.25, 0.7]],
+    // A parallelogram leaning right: wide and low enough to stay apart from the square at 8 px (was XOR 0.13 with class's square, < the 0.15 gate).
+    slant: [[-0.2, -0.6], [1.25, -0.6], [0.2, 0.6], [-1.25, 0.6]],
 });
 
 /** 2D-only detail strokes drawn over a shape in the background colour: the drum's lid, the page's fold, the window's title bar. */

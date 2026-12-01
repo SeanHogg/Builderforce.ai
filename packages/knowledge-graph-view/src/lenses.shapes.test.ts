@@ -56,7 +56,8 @@ describe('markTypeOf (PRD 43 B1a rule 2)', () => {
         expect(TYPE_SHAPE).toEqual({
             class: 'square', function: 'circle', source: 'window', test: 'diamond', doc: 'tile', config: 'triangle',
             style: 'funnel', data: 'drum', section: 'banner', entity: 'pentagon', claim: 'smallStar',
-            external: 'cross', unit: 'capsule', system: 'hexagon',
+            // `interface` joined as the slanted parallelogram (a44de213b / 1958de654, 2026-11-26).
+            external: 'cross', unit: 'capsule', system: 'hexagon', interface: 'slant',
         });
         expect(new Set(Object.values(TYPE_SHAPE)).size).toBe(MARK_TYPE_ORDER.length);
     });

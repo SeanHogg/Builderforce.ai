@@ -57,10 +57,11 @@ describe('the station card on the stage (migrated from the SVG map)', () => {
         expect(screen.getByRole('region', { name: 'API' })).toBe(card());
 
         fireEvent.click(screen.getByRole('button', { name: L.surface.map.card.whoCalls }));
-        expect(seen.surface!.question).toBe('callers');
-        // The note card belongs to the pick, not to one action: it stays open and now answers the question.
+        // 35cf25845 (2026-11-27): Who calls TOGGLES the callers on the picture (toggleCallers in useStageWiring) instead of asking
+        // the surface question 'callers'; its pressed state is the answer.
+        expect(screen.getByRole('button', { name: L.surface.map.card.whoCalls }).getAttribute('aria-pressed')).toBe('true');
+        // The note card belongs to the pick, not to one action: it stays open.
         expect(card()).not.toBeNull();
-        expect(card()!.querySelector('[data-note-answer]')?.textContent).toContain(L.surface.questions.callers);
 
         fireEvent.click(screen.getByRole('button', { name: L.surface.map.card.apiContract }));
         expect(seen.surface!.panel).toBe('api');
@@ -85,10 +86,14 @@ describe('the station card on the stage (migrated from the SVG map)', () => {
         expect(seen.surface!.drill.canOut).toBe(true);
 
         const file = seen.surface!.drill.view!.stations.stations.find((s) => s.name === 'useCase.ts')!;
+        // The level scene (0c767de6c, 2026-11-28) swaps the proxies once more after the drill lands. The swap is done when the level's
+        // leaf stations (`st:` proxies) are on the layer too; clicking before that can reach a proxy the swap has already replaced.
+        const leaf = [...seen.surface!.drill.view!.leaves].find((id) => seen.surface!.drill.view!.stations.byId.has(id))!;
+        await proxy(`st:${leaf}`);
         await openCard(`node:${file.refs[0]}`);
-        expect(screen.getByRole('region', { name: 'useCase.ts' })).toBeTruthy();
+        expect(await screen.findByRole('region', { name: 'useCase.ts' })).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: L.surface.map.card.whoCalls }));
-        expect(seen.surface!.question).toBe('callers');
+        expect(screen.getByRole('button', { name: L.surface.map.card.whoCalls }).getAttribute('aria-pressed')).toBe('true'); // 35cf25845: a toggle, not the 'callers' question
         expect(seen.surface!.drill.selected).toBe(file.id);
 
         act(() => seen.surface!.drill.out());

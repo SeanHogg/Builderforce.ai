@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { InstancedMesh, type BufferAttribute, type Object3D } from 'three';
 import { buildStageModel } from '../../compute/tasks/stageModel';
 import { PLACEMENTS, type PlacementReq } from '../../compute/tasks/placement';
+import { placeMap } from '../../compute/tasks/placement/map';
 import { surfaceFixture } from '../../testing';
 import { createWebGLStage } from '../renderer';
 import type { Placement } from '../types';
@@ -48,15 +49,18 @@ describe('MarkLayer carries Placement.aspect', () => {
     it('a placement without aspect draws every mark square; one with it writes its slot into the stale set only', () => {
         const stage = createWebGLStage();
         stage.setMarks(model.marks);
-        const base = place('map');
+        // The Map camera is the level scene now (it carries its own rectangular aspect, 1958de654 / 4c46f86b6); the transit placement is the aspect-less one.
+        const base = placeMap(model, { graph: 1, generation: model.marks.generation, camera: 'map', drill: null, unfolded: null, pins: [], pathId: null, viewportBand: 2, lod: 0 }, graph);
         stage.setPlacement(base, 0, 0);
-        const [mesh] = meshesOf(stage.object!);
+        // Batches are per mark form now (forms.ts, 1958de654 / d2ad5292d: a form with no marks leaves an empty batch), so read the first batch that draws something.
+        const first = stage.marks!.batches.findIndex((b) => b.slots.length > 0);
+        const mesh = meshesOf(stage.object!)[first];
         const ex = mesh!.geometry.getAttribute('extrudeAB') as BufferAttribute;
         expect(ex.itemSize).toBe(4);
         expect(aspectOf(ex.array[3]!, 0)).toBe(1);
         expect(aspectOf(ex.array[3]!, 1)).toBe(1);
 
-        const slot = stage.marks!.batches[0]!.slots[0]!;
+        const slot = stage.marks!.batches[first]!.slots[0]!;
         const aspect = new Float32Array(base.scale.length).fill(1);
         aspect[slot] = 0.6;
         stage.setPlacement({ ...base, aspect }, 0, 400);

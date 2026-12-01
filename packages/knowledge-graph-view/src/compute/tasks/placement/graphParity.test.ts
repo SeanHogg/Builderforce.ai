@@ -202,7 +202,9 @@ describe('Graph placement parity with the 2D graph (PRD 43 P3)', () => {
                     const font = CAPTION_FONT_PX / px, h = font * LINE_EM;
                     const boxes = [
                         ...sdf.map((l) => ({ x: l.anchorX === 'left' ? l.position[0] : l.position[0] - textWidth(l.text.length, font), y: l.position[2], w: textWidth(l.text.length, font), h })),
-                        ...dom.map((c) => ({ x: c.anchor === 'start' ? c.position[0] : c.position[0] - textWidth(c.text.length, font), y: c.position[2], w: textWidth(c.text.length, font), h })),
+                        // A screen-projected caption (`screenText`, 5904cc1f6d / 7dfa42a02c, 2026-11-28) is shifted by its CSS-px offset after
+                        // projection, so its box is the anchor point plus `offsetPx / px` in world units (the sides keep apart by the gap).
+                        ...dom.map((c) => ({ x: (c.anchor === 'start' ? c.position[0] : c.position[0] - textWidth(c.text.length, font)) + (c.offsetPx?.[0] ?? 0) / px, y: c.position[2] + (c.offsetPx?.[1] ?? 0) / px, w: textWidth(c.text.length, font), h })),
                     ];
                     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
                         const a = boxes[i]!, b = boxes[j]!;

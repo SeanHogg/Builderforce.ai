@@ -351,7 +351,8 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
         if (!el) return undefined;
         const key = (e: KeyboardEvent) => {
             if (e.key !== 'Escape' || e.defaultPrevented) return;
-            if ((e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
+            // A key dispatched on the document / window itself has no `closest` (the target is not an Element).
+            if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
             if (!el.isConnected || el.closest('[hidden], [aria-hidden="true"]')) return;
             e.preventDefault();
             onEscape();

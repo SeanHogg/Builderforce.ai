@@ -1,4 +1,3 @@
-import { RESTING_DEPTH } from './depth';
 import { StrictMode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
@@ -84,11 +83,13 @@ describe('the 3D (orbit) placement on the stage', () => {
         const renderer = createNoopStage();
         const { container, rerender } = render(<Stage {...props({ renderer, placement: map })} />);
         expect(container.querySelector('[data-stage-depth]')).toBeNull();
-        expect(renderer.depth).toBe(RESTING_DEPTH);
+        // The Map is the level scene now (an ORBIT rig, `homeRig` carries a `view`; 573923bed / level scene, 2026-11-27..28): the rig holds
+        // the extrude at full on Map too, and the placement's own `RESTING_DEPTH` shapes the marks' heights instead.
+        expect(renderer.depth).toBe(1);
         rerender(<Stage {...props({ renderer, placement: scene })} />);
         expect(renderer.depth).toBe(1);
         rerender(<Stage {...props({ renderer, placement: map })} />);
-        expect(renderer.depth).toBe(RESTING_DEPTH);
+        expect(renderer.depth).toBe(1);
         expect(container.querySelector('[data-stage-depth]')).toBeNull();
     });
 });
@@ -119,10 +120,15 @@ describe('Strict Mode', () => {
         const stage = live as unknown as StageRenderer;
         expect(disposed.has(stage)).toBe(false);
         stage.setMarks(model.marks);
-        stage.setPlacement(map, 0, 0);
+        // The Map is the level scene now and names its marks with DOM chips (no SDF text); the Mind map draws SDF names (1958de654 / 4c46f86b6).
+        const mind = PLACEMENTS.mind(graph, model, { graph: 1, generation: model.marks.generation, camera: 'mind', drill: null, unfolded: null, pins: [], pathId: null, viewportBand: 2, lod: 0 });
+        while (!mind.step());
+        const sdfScene = mind.result();
+        stage.setPlacement(sdfScene, 0, 0);
         const planes: InstancedMesh[] = [];
         (stage.object as Object3D).traverse((o) => { if (o instanceof InstancedMesh && o.name === 'planes') planes.push(o); });
-        expect(planes[0]!.count).toBe(map.planes.length);
+        // 1958de654 (2026-11-26): a `room` plane is a lit slab in the RoomLayer, no longer a backdrop quad of the `planes` mesh.
+        expect(planes[0]!.count).toBe(sdfScene.planes.filter((p) => p.kind !== 'room').length);
         expect(created.n).toBeGreaterThan(0);
     });
 });

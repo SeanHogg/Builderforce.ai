@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { buildStageModel } from '../../compute/tasks/stageModel';
-import { PLACEMENTS } from '../../compute/tasks/placement';
+import { placeMap } from '../../compute/tasks/placement/map';
 import { surfaceFixture } from '../../testing';
 import { stageBus } from '../anchor/stageBus';
 import { createNoopStage } from '../renderer';
@@ -12,10 +12,11 @@ import { DEFAULT_KNOWLEDGE_GRAPH_LABELS } from '../../labels';
 
 const graph = surfaceFixture();
 const model = buildStageModel(graph);
-const t = PLACEMENTS.map(graph, model, { graph: 1, generation: model.marks.generation, camera: 'map', drill: null, unfolded: null, pins: [], pathId: null, viewportBand: 2, lod: 0 });
-while (!t.step());
-const map = t.result();
-const route = map.links.find((b) => b.family === 'route')!;
+// The Map camera is the level scene now and emits no `route` batch (`placeLevel`, 80f2d6bb4 / 710a92285 / 4c46f86b6, 2026-11-28..29); the route polylines
+// are the transit placement's (`placeMap`, the layout drilled levels and the overlay channels use).
+const map = placeMap(model, { graph: 1, generation: model.marks.generation, camera: 'map', drill: null, unfolded: null, pins: [], pathId: null, viewportBand: 2, lod: 0 }, graph);
+// 1958de654 (2026-11-26): a transit route is a raised `hall` bar now (`HALL_FAMILY`), still carrying its `lineIds`.
+const route = map.links.find((b) => b.family === 'hall' && b.lineIds)!;
 
 describe('route → line (a route pick selects its line, as the SVG map\'s hop does)', () => {
     it('the Map placement names the line of every route polyline', () => {

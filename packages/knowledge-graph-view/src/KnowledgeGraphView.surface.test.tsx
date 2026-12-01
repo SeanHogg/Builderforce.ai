@@ -35,7 +35,12 @@ async function mount(graph: KnowledgeGraph = surfaceFixture(), props: Partial<Pa
 const deps = { fireEvent };
 /** A station's a11y proxy on the stage: the proxy layer only, matched by its exact name. */
 const proxies = () => within(document.querySelector('[data-stage-proxies]') as HTMLElement);
-const station = (name: string) => proxies().getByRole('button', { name: new RegExp(`^${name}$`) });
+/**
+ * A station is found by its NAME (what the spine and the Act title say). Its proxy is named by the level scene's tooltip, which is the
+ * path for a single-file station (0c767de6c / 4c46f86b6, 2026-11-28: `db/repo.ts`, not `repositories`); an area with several files keeps its name.
+ */
+const PROXY_NAME: Record<string, string> = { cron: 'cron/job.ts', repositories: 'db/repo.ts', 'Web app': 'web/page.tsx', 'main.tsx': 'web/main.tsx' };
+const station = (name: string) => proxies().getByRole('button', { name: (PROXY_NAME[name] ?? name) });
 /** The drawer, opened on its Act tab (the Act cards and the Details list live there). */
 const aside = () => openAct(deps);
 
@@ -117,7 +122,7 @@ describe('the surface', () => {
         fireEvent.change(screen.getByTestId('kg-pinpoint-file'), { target: { files: [new File(['x'], 'shot.png', { type: 'image/png' })] } });
         await screen.findByText(result.description);
         expect(source.pinpoint).toHaveBeenCalledWith(expect.any(File), 'sys');
-        await waitFor(() => expect(proxyNames()).toEqual(expect.arrayContaining(['API', 'repositories'])));
+        await waitFor(() => expect(proxyNames()).toEqual(expect.arrayContaining(['API', 'db/repo.ts'])));
         const strip = within(screen.getByTestId('kg-path'));
         expect(strip.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter((t) => t === 'API' || t === 'repositories')).toEqual(['API', 'repositories']);
         expect(strip.queryByRole('button', { name: 'main.tsx' })).toBeNull();

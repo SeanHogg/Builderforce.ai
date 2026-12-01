@@ -3,6 +3,8 @@ import type { KNode, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowle
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L } from '../../../labels';
 import { communityKey } from '../../../placement';
 import { makeOverlay, NEUTRAL_SIZE } from '../../../surface/overlays';
+import { MARK_TYPE_ORDER } from '../../../shapes';
+import { FORM_RISE, TYPE_FORM } from '../../../stage/marks/forms';
 import { towerHeight } from '../../../surface/transit/towerHeight';
 import { layoutTransit } from '../../../surface/transitLayout';
 import { withSymbols } from '../../../surface/transit/testFixtures';
@@ -25,6 +27,9 @@ const run = (g: KnowledgeGraph, m: StageModel, r: PlacementReq): Placement => {
     const t = PLACEMENTS[r.camera](g, m, r); while (!t.step()); return t.result();
 };
 
+// 1958de654 (2026-11-26): placeMap extrudes each form to its share of the tower (`FORM_RISE`: a slab is a plate, a puck a coin).
+const riseOf = (slot: number): number => FORM_RISE[TYPE_FORM[MARK_TYPE_ORDER[model.marks.type[slot]!] ?? 'source']];
+
 const BOUND: PlacementChannels = { size: 'use', width: 'use' };
 
 describe('placement channels (PRD 43 B1a rule 7): geometry from the overlay bindings, as data', () => {
@@ -43,7 +48,7 @@ describe('placement channels (PRD 43 B1a rule 7): geometry from the overlay bind
             const size = overlay.style(s).size;
             sizes.add(size);
             expect(p.scale[slot]).toBe(size);
-            expect(p.extrude[slot]).toBe(towerHeight(size, s.cx));
+            expect(p.extrude[slot]).toBe(towerHeight(size, s.cx) * riseOf(slot));
         }
         expect(sizes.size, 'the size channel varies across the fixture').toBeGreaterThan(1);
     });
@@ -69,7 +74,7 @@ describe('placement channels (PRD 43 B1a rule 7): geometry from the overlay bind
         for (const { slot } of p.a11y) {
             const s = model.stations.stations[slot - graph.nodes.length]!;
             expect(p.scale[slot]).toBe(NEUTRAL_SIZE);
-            expect(p.extrude[slot]).toBe(towerHeight(NEUTRAL_SIZE, s.cx));
+            expect(p.extrude[slot]).toBe(towerHeight(NEUTRAL_SIZE, s.cx) * riseOf(slot));
         }
         for (const w of p.links[0]!.width) expect(w).toBe(6);
     });
