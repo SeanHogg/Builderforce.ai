@@ -97,7 +97,7 @@ blocker: null
 id: AE-04
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies:
@@ -108,7 +108,8 @@ acceptance:
   - The top 3 classes by count have a fix and a regression test.
   - Trigger success is at least 99% over 30 days.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 local API verification passed 56 tests in 9 files. The only `auto_run_error` writer (`laneEntryTrigger.ts`) classifies through `classifyTriggerError`; a writer test asserts `detail.errorClass`, and the classifier returns a `TriggerErrorClass` member for Error, string, null, undefined, object, number and Symbol inputs.
+  - Still open are the top 3 classes by production count, which need the AE-01 baseline, and 99% trigger success over 30 days.
 blocker: null
 ```
 
@@ -130,8 +131,9 @@ acceptance:
   - A failure after dispatch and before acknowledgement does not start duplicate work; exercise the admission, retry and recovery paths through both public triggers and the coordinator.
 evidence:
   - 2026-11-30 local API verification passed 62 tests in 6 files and 90 tests in 9 files. Coverage includes lane admission, concurrent dispatcher deduplication and caps, deferred dispatch sweep, retries and failure audit.
-  - Still open is the public-trigger replay after an acknowledgement is lost, including a stable duplicate response naming the owning execution.
-  - The isolated dispatchCloudRun.fallbackRefusal test failed. The cloud entitlement denial prevents runner dispatch, but PRD preparation has already run for the pinned host by then. The pinned-host PRD guarantee and refusal ordering still need a common design.
+  - 2026-12-01 local API verification passed 56 tests in 9 files, plus 85 tests in 6 lane-trigger consumer files. A replay after a lost acknowledgement through human dispatch and lane entry returns a stable 409 `execution_already_live` naming the owning execution and creates no second execution; the lane trigger no longer records a refused replay as dispatched.
+  - The PRD is drafted only on a path that starts the run, and once when an offline pinned host falls back to the cloud. A host-bound run refused on the cloud fallback keeps the PRD drafted before host delivery, by design.
+  - Still open is the coordinator-path replay through a live Worker.
 blocker: null
 ```
 
@@ -240,7 +242,8 @@ acceptance:
 evidence:
   - 2026-11-30 shared finish and progress tests passed 24 tests in 2 files. The 90-test API wave included cloud finish ports, branch CI and draft-PR tests and passed all 9 files.
   - The 51-test Brain IDE wave included outgoing ship-gate preflight coverage.
-  - Still open is a cloud and IDE delivery fixture that binds evidence to the exact diff, proves the independent review, and rejects a green check for a prior revision before delivering once.
+  - 2026-12-01 shared finish tests passed 38 tests in 3 files. The finish gate holds with `branch_ci_stale` when green branch CI belongs to a revision other than the current one, recovers once new evidence arrives, and lets read-only runs finish without a diff.
+  - Still open is wiring the cloud adapter to supply the CI revision (`verdict.sha` in `cloudAgent/finishGates.ts`) and the current revision, so the stale-revision gate is inactive in production until then; plus an IDE delivery fixture and proof of independent review.
 blocker: null
 ```
 

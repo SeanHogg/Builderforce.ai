@@ -19,7 +19,7 @@ Enabling work never outranks a broken execution or Idea→Real journey.
 
 ## Programs
 
-**Overall completion on 2026-12-01 is 17.1% (26 of 152 entries).** Each entry marked `done` counts once. The remaining 126 comprise 35 in progress, 19 blocked and 72 planned. The percentages below measure completed entries.
+**Overall completion on 2026-12-01 is 17.1% (26 of 152 entries).** Each entry marked `done` counts once. The remaining 126 comprise 37 in progress, 19 blocked and 70 planned. The percentages below measure completed entries.
 
 Capacity groups are the proposed 90-day allocation from the strategy, not existing staffing commitments. "Open P0" counts P0 entries not yet `done`.
 

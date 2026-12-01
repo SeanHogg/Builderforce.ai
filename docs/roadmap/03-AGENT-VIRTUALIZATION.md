@@ -86,7 +86,7 @@ Persist transitions in the execution journal and bind each agent to a workspace 
 id: AVR-04
 program: agent-virtualization
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-49
 dependencies:
@@ -96,11 +96,12 @@ acceptance:
   - Load the same manifest in the IDE and WebContainer. Reject unknown versions, invalid role references and grants that exceed the parent policy.
   - Use a fixture to prove the loaded role limits model routing, tools and resources at invocation.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 `packages/agent-tools` `agentRoleManifest` passed 18 tests (22 with `modelRoles`) and type-checks. The loader rejects unknown versions, invalid roles, unknown tools and grants that exceed the parent policy, and omitted limits inherit the parent's; `checkInvocation` refuses role, tool, model and resource violations. A test asserts the module uses no host globals.
+  - WebContainer load of the same manifest remains unverified.
 blocker: null
 ```
 
-Version the agent manifest separately from runtime state. Resolve role references through registries and intersect requested grants with the parent policy at launch.
+Version the agent manifest separately from runtime state. Resolve role references through registries and reject requested grants that exceed the parent policy at launch.
 
 ### AVR-05 — Agent-specific LLM configuration
 
