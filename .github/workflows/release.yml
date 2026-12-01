@@ -483,7 +483,11 @@ jobs:
           mode: restore
 
       - uses: ./.github/actions/preview-dotnet-bundle
+        id: ide-dotnet
+        with:
+          lockfile: clients/vscode/pnpm-lock.yaml
       - name: Stage the offline .NET launcher bundle
+        if: steps.ide-dotnet.outputs.matched == 'true'
         run: cp -R runtime-source/packages/browser/dotnet-host/out clients/vscode/preview-dotnet
 
       - name: Build and package the VSIX

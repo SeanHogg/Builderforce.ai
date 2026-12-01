@@ -1,17 +1,38 @@
 name: Build the repaired preview .NET host
-description: Build the approved runtime source with its pinned SDK.
+description: Build the assembly repair when it matches the installed runtime.
+inputs:
+  lockfile:
+    description: The pnpm lockfile for the host being built.
+    default: frontend/pnpm-lock.yaml
+outputs:
+  matched:
+    description: Whether this runtime uses the repaired bundle.
+    value: ${{ steps.source.outputs.matched }}
 runs:
   using: composite
   steps:
     - id: source
       shell: bash
-      run: node -p "'commit=' + require('./scripts/lib/dotnetBundleRepair.json').commit" >> "$GITHUB_OUTPUT"
+      env:
+        HOST_LOCKFILE: ${{ inputs.lockfile }}
+      run: |
+        node --input-type=module >> "$GITHUB_OUTPUT" <<'JS'
+        import { readFileSync } from 'node:fs';
+        import { lockedVersion } from './scripts/lib/dotnetRuntimeBundle.mjs';
+        const repair = JSON.parse(readFileSync('scripts/lib/dotnetBundleRepair.json', 'utf8'));
+        const version = lockedVersion(readFileSync(process.env.HOST_LOCKFILE, 'utf8'));
+        if (!version) throw new Error('The host lockfile has no exact WebContainers version.');
+        console.log('matched=' + (version === repair.runtimeVersion));
+        console.log('commit=' + repair.commit);
+        JS
     - uses: actions/checkout@v7
+      if: steps.source.outputs.matched == 'true'
       with:
         repository: SeanHogg/builderforce-webcontainers
         ref: ${{ steps.source.outputs.commit }}
         path: runtime-source
         persist-credentials: false
     - uses: ./runtime-source/.github/actions/dotnet-bundle
+      if: steps.source.outputs.matched == 'true'
       with:
         root: runtime-source
