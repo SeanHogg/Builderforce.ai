@@ -14,7 +14,6 @@ import {
 } from './apiClient';
 import { getOrSetClientCached, invalidateClientCache } from '@/infrastructure/http/readThrough';
 import { readSseDataPayloads } from '@seanhogg/builderforce-memory/wire';
-import { readWasmFile } from './base64Bytes';
 import type { ColumnClassification, DatasetUsePolicy } from '@builderforce/creation-canvas-contract';
 import type {
   Project,
@@ -160,7 +159,8 @@ export async function fetchFileContent(
   });
   if (res.status === 404) throw new Error(`File not found: ${filePath}`);
   if (!res.ok) throw new Error('Failed to fetch file content');
-  if (wasm) return readWasmFile(res);
+  // Loaded on demand: the runtime file mount must not join the root layout's static closure.
+  if (wasm) return (await import('./browserRuntime/wasmFileContent')).readWasmFileContent(res);
   return res.text();
 }
 

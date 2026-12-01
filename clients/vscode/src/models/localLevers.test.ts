@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { researchCacheKey } from "@builderforce/agent-tools";
 import { hostCostLeverOn, setHostInstallId } from "../host/hostCostLevers";
 import { preSearchBlock, whereDefinedAnswer, withPreSearch } from "../contextPack/preSearchSource";
+import { workspaceSymbolIndex } from "../workspace/workspaceSymbols";
 import { fileResearchStore } from "../localResearch/researchCacheStore";
 import { workspaceFingerprints } from "../localResearch/researchCapability";
 import { setLocalResearchPort, withLocalResearch } from "../localResearch/researchPort";
@@ -48,7 +49,8 @@ describe("withPreSearch", () => {
   });
 });
 
-describe("workspace pre-search and the model-free where-answer", () => {
+// The first lookup cold-loads the tree-sitter grammars (wasm), which on a loaded runner outlasts the 5 s default.
+describe("workspace pre-search and the model-free where-answer", { timeout: 30_000 }, () => {
   let root: string;
   beforeEach(async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "bf-levers-"));
@@ -57,8 +59,9 @@ describe("workspace pre-search and the model-free where-answer", () => {
     await fs.writeFile(path.join(root, "src", "routes.ts"), "import { resolveMembership } from '../auth/auth';\nresolveMembership();\n");
   });
   afterEach(async () => {
-    // The index may still be completing its workspace cache write.
-    await fs.rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    // The definition index writes its snapshot into `<root>/.builderforce` in the background; wait it out so the removal cannot race it.
+    await workspaceSymbolIndex(root).savesSettled();
+    await fs.rm(root, { recursive: true, force: true });
   });
 
   it("finds the definition and its uses before turn 1", async () => {

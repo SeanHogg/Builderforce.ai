@@ -20,6 +20,8 @@ vi.mock('../../application/project/projectOwnership', () => ({ projectInTenantCa
 vi.mock('../../application/llm/projectFactsStore', () => ({
   hostDirectoryHashReader: () => async () => null,
   parseFactFileAnchors: (value: unknown) => (Array.isArray(value) ? value : undefined),
+  bumpProjectFactsVersion: async () => undefined,
+  projectFactsVersion: async () => 0,
 }));
 vi.mock('../../application/llm/projectFactsRecall', () => ({ recallProjectFacts: mocks.recall }));
 vi.mock('../../application/llm/projectFactsWrite', async () => ({ upsertProjectFact: mocks.upsert, upsertProjectFacts: (await import('../../application/knowledge/factWriterMock.test-util')).batchOverSingle(mocks.upsert as never), deleteProjectFact: vi.fn() }));

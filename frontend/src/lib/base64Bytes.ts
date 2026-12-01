@@ -32,14 +32,3 @@ export function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
   const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
   return base64ToBytes(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '='));
 }
-
-export const WASM_DATA_URL = 'data:application/wasm;base64,';
-
-export async function readWasmFile(res: Response): Promise<string> {
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  // Preserve prebuilt modules read from binary storage in the editor's string-valued file map.
-  if (bytes[0] === 0 && bytes[1] === 0x61 && bytes[2] === 0x73 && bytes[3] === 0x6d) {
-    return WASM_DATA_URL + bytesToBase64(bytes);
-  }
-  return new TextDecoder().decode(bytes);
-}
