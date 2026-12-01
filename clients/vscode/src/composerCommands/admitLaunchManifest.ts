@@ -1,4 +1,4 @@
-import { previewNetworkIssue } from "@builderforce/app-detect/manifest";
+import { previewNetworkIssue, readChildRoots, readResourceBudget } from "@builderforce/app-detect/manifest";
 import { describeManifestIssue, environmentsOf, parseManifest } from "@seanhogg/builderforce-webcontainers-core/manifest";
 import { locateManifest } from "@seanhogg/builderforce-webcontainers/manifest";
 import { PREVIEW_DEFAULT_EGRESS } from "@seanhogg/builderforce-webcontainers/preview-headers";
@@ -16,5 +16,11 @@ export async function admitLaunchManifest(request: LaunchRequest): Promise<Launc
   const selected = request.environment ?? (environments.find(([, env]) => env?.target === "browser") ?? environments[0])?.[0];
   const denied = previewNetworkIssue(manifest, selected ?? "", PREVIEW_DEFAULT_EGRESS);
   if (denied) throw new Error(describeManifestIssue(denied));
+  const children = readChildRoots(manifest);
+  if (children.issue) throw new Error(children.issue);
+  if (children.roots && Object.keys(children.roots).length) throw new Error("This launcher cannot isolate manifest children.");
+  const resources = readResourceBudget(manifest);
+  if (resources.issue) throw new Error(resources.issue);
+  if (resources.budget) throw new Error("This launcher cannot reserve the declared resourceBudget.");
   return { ...request, manifestText: text };
 }

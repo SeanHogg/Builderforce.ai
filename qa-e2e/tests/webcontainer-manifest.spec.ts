@@ -221,7 +221,7 @@ for (const [kit, language, extras] of [
           capabilities: { agents: { maxChildren: 1, maxDepth: 1, tools: [] }, 'child-runtimes': {} },
           children: { worker: 'nested' } });
         files['parent-only.txt'] = 'private parent file';
-        files['nested/' + path] = JSON.stringify({ version: 1, resourceBudget: budget,
+        files['nested/' + path] = JSON.stringify({ version: 1, resourceBudget: budget, ingress: { routes: [{ path: '/', service: 'web' }] },
           services: { web: { runtime: 'node', command: 'node server.cjs', port: 3000 } } });
         files['nested/child-only.txt'] = 'child file';
         files['nested/server.cjs'] = `const fs = require('fs'); require('http').createServer((req,res) => {

@@ -34,7 +34,8 @@ export function childEnvironmentGroup(projectId: string, nodes: ChildEnvironment
     try {
       runtime.writeTree(node.files);
       application = app.startApplicationRuntime(node.spec, { runtime, providers: [app.createNodeProvider(runtime)] });
-      const { session } = browserRunSession(application);
+      const exposed = new Set(node.spec.ingress?.routes.map(route => route.serviceId));
+      const { session } = browserRunSession(application, undefined, exposed, runtime);
       sessions.set(path, session);
       let disposal: Promise<void> | undefined;
       const timer = setTimeout(() => {

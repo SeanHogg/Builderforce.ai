@@ -20,8 +20,10 @@ it("pins the admitted canonical manifest even when a different legacy file exist
 it.each([
   [{ egress: ["https://ungranted.example"] }, "egress.0"],
   [{ egress: "*" }, "egress"],
+  [{ children: { worker: "worker" } }, "children"],
+  [{ resourceBudget: { cpuMillis: 100, memoryMiB: 64, wallSeconds: 60, storageMiB: 1 } }, "resourceBudget"],
   [{ ingress: { routes: [], proxies: [{ path: "/api", target: "http://localhost" }] } }, "ingress.proxies"],
-])("declines an ungranted network declaration before starting a launcher", async (fields, path) => {
+])("declines an unsupported declaration before starting a launcher", async (fields, path) => {
   await expect(admitLaunchManifest({ projectDir: ".", manifestText: JSON.stringify({ version: 1, ...fields as object }) }))
     .rejects.toThrow(String(path));
 });
