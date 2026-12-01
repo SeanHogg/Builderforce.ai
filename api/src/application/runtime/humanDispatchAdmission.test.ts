@@ -42,6 +42,16 @@ describe('admitHumanDispatch', () => {
     expect(enforceConcurrentRunCap).not.toHaveBeenCalled();
   });
 
+  it('a replayed submit after a lost acknowledgement gets a stable 409 naming the first run (AE-05)', async () => {
+    expect(await admitHumanDispatch(env, dbReturning([]), req)).toBeNull();
+    const afterFirst = dbReturning([{ id: 321, status: 'running' }]);
+
+    const replay = await admitHumanDispatch(env, afterFirst, req);
+    expect(replay?.status).toBe(409);
+    expect(replay?.body).toMatchObject({ code: 'execution_already_live', executionId: 321, taskId: 11 });
+    expect(await admitHumanDispatch(env, afterFirst, req)).toEqual(replay);
+  });
+
   it('a paused (parked) run still counts as live, matching the autonomy evaluator', async () => {
     const refusal = await admitHumanDispatch(env, dbReturning([{ id: 5, status: 'paused' }]), req);
     expect(refusal?.status).toBe(409);

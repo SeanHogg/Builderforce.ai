@@ -442,7 +442,7 @@ export async function maybeAutoRunOnLaneEntry(
       if (executionId == null) return false;
     } else {
       const deferred: Promise<unknown>[] = [];
-      await dispatchCloudRunForTask(env, db, runtimeService, (p) => { deferred.push(Promise.resolve(p)); }, {
+      const outcome = await dispatchCloudRunForTask(env, db, runtimeService, (p) => { deferred.push(Promise.resolve(p)); }, {
         taskId: args.taskId,
         tenantId: args.tenantId,
         payload,
@@ -455,6 +455,9 @@ export async function maybeAutoRunOnLaneEntry(
         execMemo,
       });
       await Promise.allSettled(deferred);
+      // Same contract as the role branch: the dispatcher records its own refusal (a replay
+      // the admission dedupes names the live run there), and a refusal is not a dispatch.
+      if (outcome.executionId == null) return false;
     }
 
     // Autonomy TOOK this hop. Every REFUSAL above is recorded, but a success used to

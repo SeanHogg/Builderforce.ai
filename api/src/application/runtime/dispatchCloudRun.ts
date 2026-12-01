@@ -646,24 +646,31 @@ export async function startDispatchedExecution(
   // execution used to skip the draft entirely. Rehearsal never enters this
   // function, so readOnly is always false here. Best-effort: a draft miss
   // still starts the run (the agent can write a PRD later via update_prd).
-  await ensureTaskPrd(
-    env as Env,
-    db,
-    execution.id,
-    { title: taskRow.title, description: taskRow.description },
-    tenantId,
-    taskRow.projectId,
-    taskRow.id,
-    agent.label ?? 'BuilderForce Agent',
-    parseModel(effectivePayload) ?? agent.baseModel,
-  ).catch((error) => reportCaughtError(error, {
-    source: 'application/runtime/dispatchCloudRun.ts',
-    operation: 'startDispatchedExecution',
-    context: {
-      logMessage: '[runtime-dispatch] PRD-first ensure failed',
-      details: { tenantId, executionId: execution.id, taskId: taskRow.id, error },
-    },
-  }));
+  // Drafted only on a path that starts the run (right before host delivery, or once
+  // every cloud refusal has passed), and at most once when an offline host falls back.
+  let prdPrepared = false;
+  const preparePrd = async () => {
+    if (prdPrepared) return;
+    prdPrepared = true;
+    await ensureTaskPrd(
+      env as Env,
+      db,
+      execution.id,
+      { title: taskRow.title, description: taskRow.description },
+      tenantId,
+      taskRow.projectId,
+      taskRow.id,
+      agent.label ?? 'BuilderForce Agent',
+      parseModel(effectivePayload) ?? agent.baseModel,
+    ).catch((error) => reportCaughtError(error, {
+      source: 'application/runtime/dispatchCloudRun.ts',
+      operation: 'startDispatchedExecution',
+      context: {
+        logMessage: '[runtime-dispatch] PRD-first ensure failed',
+        details: { tenantId, executionId: execution.id, taskId: taskRow.id, error },
+      },
+    }));
+  };
 
   const message: DispatchMessage = {
     type: 'task.assign',
@@ -701,6 +708,7 @@ export async function startDispatchedExecution(
       result: `Agent "${agent.label ?? agent.ref ?? 'cloud agent'}" is cloud-only (runtime_support=cloud); the pinned On-Prem host was not used — running in the cloud.`,
     }).catch((error) => reportCaughtError(error, { source: "application/runtime/dispatchCloudRun.ts", operation: "startDispatchedExecution", context: { logMessage: '[runtime-dispatch] route telemetry failed', details: { tenantId, executionId: execution.id, error } } }));
   }
+  if (hostBound) await preparePrd();
   const delivered = hostBound
     && await deliverToPinnedHosts(env, db, waitUntil, { tenantId, executionId: execution.id, cloudAgentRef: agent.ref, targets: hostTargets, message });
 
@@ -763,6 +771,7 @@ export async function startDispatchedExecution(
       const refusal = await checkCloudStart();
       if (refusal) return refuseCloudStart(refusal);
     }
+    await preparePrd();
 
     // The payload the run is dispatched with. Once `orchestrate` resolves the executor
     // it re-stamps this (and the executions row) with `executor` so the orphan reaper /
