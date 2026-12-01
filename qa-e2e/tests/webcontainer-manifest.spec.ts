@@ -98,6 +98,23 @@ for (const [kit, language] of [
   });
 }
 
+test('the packaged IDE launcher copies live resource and security diagnostics', async ({ page, context, directory }) => {
+  const { launcher } = await launchKit(directory, 'react-node', []);
+  try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(launcher.url).origin });
+    await page.goto(launcher.url);
+    await expect.poll(() => previewBody(page).evaluate(async () => (await (await fetch('/api/health')).json()).runtime,
+      undefined, { timeout: 5000 }).catch(() => null), { timeout: 120_000 }).toBe('node');
+    await page.getByRole('button', { name: 'Copy diagnostics' }).click();
+    const report = await page.evaluate(() => navigator.clipboard.readText());
+    expect(report).toMatch(/Processes: [1-9]/);
+    expect(report).toMatch(/Listening ports: [1-9]/);
+    expect(report).toContain('## Security events');
+  } finally {
+    await launcher.close();
+  }
+});
+
 test('react-node recovers an acknowledged Postgres write after renderer termination', async ({ page, context, directory }) => {
   const { launcher } = await launchKit(directory, 'react-node', ['postgres']);
   try {
