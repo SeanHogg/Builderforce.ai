@@ -206,7 +206,7 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       // graph in force while it runs, and its attributed processes end when it stops.
       runtime,
       // Models for the services that declare an `ai` resource: through the signed-in session, never an env key.
-      hostRelay: webHostRelay(app, context.projectId),
+      hostRelay: webHostRelay(app, judged.spec),
       providers: [
         scheduled?.provider(node) ?? node,
         app.createPgliteProvider(runtime),
