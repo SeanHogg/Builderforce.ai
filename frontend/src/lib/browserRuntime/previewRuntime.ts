@@ -79,8 +79,8 @@ export const WORKSPACE_OWNER: PreviewRuntimeOwner = {
 
 /** How long a revoked owner gets to let go before the claimant goes ahead anyway. */
 export const REVOKE_TIMEOUT_MS = 5_000;
-/** Times a claim is retried when another claimant took the runtime while it waited. */
-const CLAIM_ATTEMPTS = 3;
+// Switching project identity must finish disposing the previous relay and workers before boot.
+let claims: Promise<unknown> = Promise.resolve();
 
 let owner: PreviewRuntimeOwner | null = null;
 
@@ -103,23 +103,32 @@ async function revoke(previous: PreviewRuntimeOwner): Promise<void> {
 }
 
 /**
- * Boot the page's runtime (once) and acquire it for `claimant` — every use of the
- * runtime goes through here, so every user holds the lease. After revoking the previous
- * owner it checks it still holds the claim (another claimant may have taken it while it
- * waited) and claims again, a bounded number of times. `projectId` is the runtime's id
- * when this call boots it (ignored once it is booted).
+ * Acquire the page's runtime. An explicit project change starts a fresh runtime,
+ * including its worker, relay, origin bindings and VFS. Requests are ordered so
+ * delayed boots cannot publish a runtime that a different project now holds.
  */
-export async function bootSharedPreviewRuntime(claimant: PreviewRuntimeOwner = WORKSPACE_OWNER, projectId?: string): Promise<PreviewRuntime> {
-  if (projectId) currentProjectId = projectId;
-  const runtime = await bootRuntime(projectId);
-  for (let attempt = 0; attempt < CLAIM_ATTEMPTS; attempt++) {
+export function bootSharedPreviewRuntime(claimant: PreviewRuntimeOwner = WORKSPACE_OWNER, projectId?: string): Promise<PreviewRuntime> {
+  const claim = claims.then(async () => {
+    const nextProject = projectId ?? currentProjectId ?? 'workspace';
+    const switchProject = booting !== null && nextProject !== currentProjectId;
     const previous = owner;
+    if (previous && (switchProject || previous.id !== claimant.id)) {
+      owner = null;
+      await revoke(previous);
+    }
+    if (switchProject && booting) {
+      const old = await booting;
+      old.dispose();
+      booting = null;
+      runtimeId = null;
+    }
+    currentProjectId = nextProject;
+    const runtime = await bootRuntime(nextProject);
     owner = claimant;
-    if (!previous || previous.id === claimant.id) return runtime;
-    await revoke(previous);
-    if (owner?.id === claimant.id) return runtime;
-  }
-  throw new Error('The browser runtime is being claimed by another part of the page; try again.');
+    return runtime;
+  });
+  claims = claim.catch(() => undefined);
+  return claim;
 }
 
 /** Give the runtime back (a no-op unless `ownerId` holds it). Nothing is stopped: the owner did that. */
@@ -132,7 +141,7 @@ let runtimeId: string | null = null;
 /** The project the runtime was last claimed for (shield events no application owns are filed under it). */
 let currentProjectId: string | null = null;
 
-/** The booted runtime's id: the project it was first booted for, else `workspace` ({@link previewRuntimeIdOf}). */
+/** The booted runtime's id: the project it was booted for, else `workspace` ({@link previewRuntimeIdOf}). */
 export function sharedPreviewRuntimeId(): string | null {
   return runtimeId;
 }

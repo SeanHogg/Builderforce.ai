@@ -36,7 +36,7 @@ export function useInstantPreview(projectId: string = 'workspace') {
     activeRef.current = null;
     let runtime: PreviewRuntime;
     try {
-      runtime = await bootSharedPreviewRuntime();
+      runtime = await bootSharedPreviewRuntime(undefined, projectId);
     } catch (error) {
       return { kind: 'declined', reason: error instanceof Error ? error.message : String(error) };
     }

@@ -9,6 +9,7 @@ vi.mock('@seanhogg/builderforce-webcontainers', async (importOriginal) => ({
     onError: () => () => undefined,
     onPreviewConsole: () => () => undefined,
     listProcesses: () => [],
+    dispose: vi.fn(),
   }),
 }));
 
@@ -84,6 +85,17 @@ describe('the shared runtime lease', () => {
     for (const result of settled) {
       if (result.status === 'rejected') expect(String(result.reason)).toMatch(/being claimed by another part of the page/);
     }
+  });
+
+  it('revokes and disposes an entire runtime on a project change, even with the same owner', async () => {
+    const claimant = { id: 'surface', onRevoked: vi.fn() };
+    const first = await lease.bootSharedPreviewRuntime(claimant, '101');
+    expect(await lease.bootSharedPreviewRuntime(claimant, '101')).toBe(first);
+    const second = await lease.bootSharedPreviewRuntime(claimant, '202');
+    expect(claimant.onRevoked).toHaveBeenCalledTimes(1);
+    expect(first.dispose).toHaveBeenCalledTimes(1);
+    expect(second).not.toBe(first);
+    expect(lease.sharedPreviewRuntimeId()).toBe('202');
   });
 
   it('release is a no-op for an owner that does not hold the runtime', async () => {

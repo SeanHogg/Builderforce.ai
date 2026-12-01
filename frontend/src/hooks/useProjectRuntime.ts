@@ -26,14 +26,14 @@ export function useProjectRuntime(projectId: string = 'workspace') {
   const runtime = useCallback(async (): Promise<PreviewRuntime> => {
     setState((current) => (current.status === 'ready' ? current : { status: 'booting' }));
     try {
-      const booted = await bootSharedPreviewRuntime();
+      const booted = await bootSharedPreviewRuntime(undefined, projectId);
       setState((current) => (current.status === 'ready' ? current : { status: 'ready' }));
       return booted;
     } catch (error) {
       setState({ status: 'error', error: errorText(error) });
       throw error;
     }
-  }, [errorText]);
+  }, [errorText, projectId]);
 
   const mountFiles = useCallback(async (files: Record<string, string>) => {
     replaceProjectFiles(await runtime(), files, projectId);

@@ -1,5 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
 import { readFile } from 'node:fs/promises';
+import { URL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
@@ -37,7 +38,7 @@ describe('preview environment resource admission', () => {
       expect((await db.query('SELECT count(*)::int AS n FROM preview_resource_leases WHERE tenant_id=2 AND NOT released')).rows).toEqual([{ n: 1 }]);
       for (let i = 0; i < quota.length; ++i) {
         const excess = [...quota];
-        excess[i] += 1;
+        excess[i] = quota[i]! + 1;
         expect(await grant(3, randomUUID(), randomUUID(), null, excess)).toBe('quota');
       }
     } finally {
