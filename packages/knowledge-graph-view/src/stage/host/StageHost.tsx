@@ -158,7 +158,7 @@ export default function StageHost({ fallback: Fallback, ...p }: StageHostProps) 
     const fallback = <StageFallback key={p.graph.scope.rootId} {...p} fallback={Fallback} />;
     if (renderer === false || failedAt === location) return fallback;
     if (!renderer) return <div style={{ ...BOX, display: 'flex', flexDirection: 'column' }} data-stage-host>
-        {p.tools}<div style={{ flex: 1, minHeight: 0, position: 'relative' }}><LayingOut labels={p.labels} /></div>{p.journey}
+        {p.tools}<div style={{ flex: 1, minHeight: 0, position: 'relative' }}><LayingOut labels={p.labels} />{p.notice}</div>{p.journey}
     </div>;
     return (
         <SurfaceErrorBoundary labels={p.labels} resetKey={location} fallback={fallback}

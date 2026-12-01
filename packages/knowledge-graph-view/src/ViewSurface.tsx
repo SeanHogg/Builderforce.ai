@@ -41,7 +41,7 @@ export function ViewSurface({ scale, ...p }: ViewSurfaceProps) {
     const loading = (
         <div style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             {p.tools}
-            <div style={{ flex: 1, minHeight: 0, position: 'relative' }}><LayingOut labels={p.labels} /></div>
+            <div style={{ flex: 1, minHeight: 0, position: 'relative' }}><LayingOut labels={p.labels} />{p.notice}</div>
             {p.journey}
         </div>
     );

@@ -365,6 +365,7 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
 - `REL-G010` **CI safety:** no ephemeral-DB migrate dry-run; `production` reviewer rule unset; `qa-e2e` in no workflow; no CodeQL workflow.
 - `REL-G011` **`packages/repo-map` (now `packages/code` `/graph`) did not declare `agent-tools`.**
 - `REL-G012` **builderforce-inference console builds only when nested.** *Blocker: operator decision on checkout layout.*
+- `REL-G013` **Open VSX has deactivated `builderforce.builderforce-ai`, so every VS Code release goes red.** Since 629942b30 (2026-12-01) `ovsx publish` answers "2026.11.244 is already published, but currently isn't active and therefore not visible"; `GET /api/builderforce` shows the namespace `verified:false` and no extensions, and the last green publish was 6efc787ae. The Marketplace publish is unaffected. *Blocker: the operator must sign in at open-vsx.org with the account behind `OVSX_PAT` and (1) re-sign the Eclipse Publisher Agreement under Settings → Profile, (2) claim/verify the `builderforce` namespace, then re-run the Release job. No code change can reactivate it.*
 
 ### LLM gateway and routing `[agents]`
 
