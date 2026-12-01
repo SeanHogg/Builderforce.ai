@@ -11,6 +11,7 @@ export default defineConfig({
   test: {
     projects: [
       {
+        resolve: { dedupe: ['@seanhogg/builderforce-memory'] },
         test: {
           name: 'engine',
           environment: 'node',
@@ -23,6 +24,10 @@ export default defineConfig({
         },
       },
       {
+        // `@builderforce/local-inference` is a `link:`ed source package with no installed
+        // node_modules in the studio-only CI job; its bare `@seanhogg/builderforce-memory/*`
+        // imports must resolve from studio's own node_modules (one copy).
+        resolve: { dedupe: ['@seanhogg/builderforce-memory'] },
         test: {
           name: 'react',
           environment: 'jsdom',

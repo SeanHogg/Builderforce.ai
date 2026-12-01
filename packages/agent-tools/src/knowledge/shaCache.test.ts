@@ -44,6 +44,23 @@ describe('the per-sha cache', () => {
         expect(work).toHaveBeenCalledTimes(4);
     });
 
+    it('regression: the default clock is read per call, so a Date swapped after the cache was built still drives expiry', async () => {
+        const cache = createShaCache<number>({ ttlMs: 1000 });
+        const work = vi.fn(async () => 1);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            await cache.getOrRun('k', work);
+            vi.setSystemTime(Date.now() + 500);
+            await cache.getOrRun('k', work);
+            expect(work).toHaveBeenCalledTimes(1);
+            vi.setSystemTime(Date.now() + 600);
+            await cache.getOrRun('k', work);
+            expect(work).toHaveBeenCalledTimes(2);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('expires an entry after its lifetime, whether the cache or the verdict set it', async () => {
         let t = 0;
         const cache = createShaCache<number>({ ttlMs: 100, now: () => t, keep: (v) => (v === 2 ? 10 : true) });

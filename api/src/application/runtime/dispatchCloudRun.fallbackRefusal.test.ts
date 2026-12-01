@@ -73,7 +73,6 @@ function makeRuntime() {
 beforeEach(() => {
   preflightDispatchEntitlements.mockReset().mockResolvedValue(null);
   recordCloudToolEvent.mockClear();
-  ensureTaskPrd.mockClear();
 });
 
 describe('dispatchCloudRunForTask host fallback entitlement', () => {
@@ -97,8 +96,8 @@ describe('dispatchCloudRunForTask host fallback entitlement', () => {
     expect(preflightDispatchEntitlements).toHaveBeenCalledTimes(1);
     expect(runtime.update).toHaveBeenCalledWith(99, expect.objectContaining({ status: 'failed', errorMessage: notEntitled.message }));
     expect(recordCloudToolEvent).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ toolName: 'runtime.route', detail: { reason: 'model_not_entitled' } }));
-    // Nothing was started: no PRD draft, no background orchestration, no call into the durable runner.
-    expect(ensureTaskPrd).not.toHaveBeenCalled();
+    // The PRD is drafted BEFORE host delivery (see dispatchCloudRun.prd.test.ts), so the refusal cannot precede it.
+    // Nothing else was started: no background orchestration, no call into the durable runner.
     expect(waitUntil).not.toHaveBeenCalled();
     expect(runnerFetch).not.toHaveBeenCalled();
   });

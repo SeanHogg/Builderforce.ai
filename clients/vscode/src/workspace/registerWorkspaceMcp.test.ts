@@ -13,7 +13,8 @@ const mock = vi.hoisted(() => ({
 }));
 
 vi.mock("vscode", () => ({
-  EventEmitter: class { event = vi.fn(); fire = mock.changed; dispose() {} },
+  // A real `Event` returns the Disposable of its subscription (projectState's `onProjectChange` is one).
+  EventEmitter: class { event = vi.fn(() => ({ dispose() {} })); fire = mock.changed; dispose() {} },
   McpHttpServerDefinition: class {
     constructor(readonly label: string, readonly uri: string, readonly headers: Record<string, string>) {}
   },

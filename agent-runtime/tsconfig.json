@@ -88,12 +88,13 @@
       // install nothing of their own, so every memory subpath they reach resolves from THIS
       // package's install: ONE wildcard (memory's layout is uniform, `dist/<sub>/index.js`),
       // so a new subpath needs no entry. The guard holds it (scripts/check-source-package-graph.mjs, rule 9).
-      // The targets name the RUNTIME `.js`, not the `.d.ts`: tsdown (rolldown) bundles through these
-      // same paths, and a `.d.ts` target hands it a declaration with no values — `/tokens` declares
-      // CHARS_PER_TOKEN in its own index.d.ts, so the CLI threw `CHARS_PER_TOKEN is not defined`.
-      // tsc maps a `.js` target onto the `.d.ts` beside it, so the types are unchanged.
-      "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.js"],
-      "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.js"],
+      // The targets are EXTENSIONLESS on purpose: tsdown (rolldown) bundles through these same paths
+      // and probes `index` to the runtime `index.js`, while tsc probes it to `index.d.ts` (types). A
+      // `.d.ts` target hands the bundler a declaration with no values (`/tokens` declares
+      // CHARS_PER_TOKEN only in its index.d.ts, so the CLI threw `CHARS_PER_TOKEN is not defined`),
+      // and a `.js` target makes tsc read the JS file itself and lose the types (TS7016).
+      "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore"],
+      "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index"],
       // the tree-sitter extractor (packages/code) loads `web-tree-sitter` lazily; its install lives with
       // packages/code (a declared dependency there), so the types resolve from it.
       "web-tree-sitter": ["../packages/code/node_modules/web-tree-sitter/tree-sitter-web.d.ts"],

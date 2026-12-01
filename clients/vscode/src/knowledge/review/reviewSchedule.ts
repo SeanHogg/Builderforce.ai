@@ -282,7 +282,8 @@ export class ReviewSchedule {
       timer = this.setTimer(look, this.deps.debounceMs ?? COMMIT_DEBOUNCE_MS);
     });
     // A root in no repository has nothing to watch: the card says so rather than promising a review that never comes.
-    const found = Promise.resolve(watcher.repository ?? true).then((inRepository) => { if (!inRepository && !stopped) this.noRepo.add(rootId); }, (error: unknown) => this.deps.report(error, "review schedule: find repository"));
+    // A watch that does not say (`repository` absent ⇒ true) has nothing to find out, so `set` has nothing to wait for either.
+    const found = watcher.repository && watcher.repository.then((inRepository) => { if (!inRepository && !stopped) this.noRepo.add(rootId); }, (error: unknown) => this.deps.report(error, "review schedule: find repository"));
     return {
       found,
       stop: () => {

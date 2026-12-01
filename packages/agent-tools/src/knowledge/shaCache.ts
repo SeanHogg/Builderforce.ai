@@ -67,7 +67,8 @@ interface Entry<T> {
 
 export function createShaCache<T>(opts: ShaCacheOptions<T> = {}): ShaCache<T> {
     const max = opts.max ?? 8;
-    const now = opts.now ?? Date.now;
+    // Read the clock at each call: a bound `Date.now` would keep the real clock after a test (or a host) swaps `Date`.
+    const now = opts.now ?? (() => Date.now());
     const entries = new Map<string, Entry<T>>();
 
     /** Registers one asker with the shared run; aborts it (and forgets it, so a new asker starts afresh) once every asker has stopped. */

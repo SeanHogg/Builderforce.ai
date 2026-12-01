@@ -47,7 +47,9 @@ export function journal(tag: string, fields: JournalFields, at: number = Date.no
 
 /** The newest `n` entries as lines, oldest first. */
 export function journalTail(n: number): string[] {
-  return entries.slice(-Math.max(0, n)).map(formatJournalEntry);
+  // `slice(-0)` is `slice(0)` (everything), so a zero or negative count must short-circuit.
+  if (!(n > 0)) return [];
+  return entries.slice(-n).map(formatJournalEntry);
 }
 
 /** Empties the ring (tests). */
