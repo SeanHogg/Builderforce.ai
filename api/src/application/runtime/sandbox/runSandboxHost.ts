@@ -1,3 +1,4 @@
+import { executionContainer } from './executionContainer';
 /**
  * The run's sandbox, as the run's CloudRunnerDO holds it — the one place a durable run
  * decides which sandbox it has, opens it, hands it to each tick and closes it.
@@ -54,9 +55,9 @@ export class RunSandboxHost {
 
   constructor(private readonly env: Env, private readonly db: Db, private readonly storage: SandboxHostStorage) {}
 
-  private containerTarget(executionId: number): SandboxTarget | null {
+  private containerTarget(run: SandboxRun): SandboxTarget | null {
     const ns = this.env.AGENT_CONTAINER;
-    return ns ? ns.get(ns.idFromName(`exec:${executionId}`)) : null;
+    return ns ? executionContainer(this.env, ns, run.executionId, run.taskId) : null;
   }
 
   /**
@@ -70,7 +71,7 @@ export class RunSandboxHost {
     waiting?: SandboxOpenWait, now: number = Date.now(),
   ): Promise<SandboxPrepared> {
     if (executor === 'github_actions') return { kind: 'actions' };
-    const target = this.containerTarget(run.executionId);
+    const target = this.containerTarget(run);
     if (!target) return { kind: undefined };
     const spec = await buildSandboxOpenSpec(this.env, this.db, run);
     if (!spec) return { kind: undefined };
@@ -110,7 +111,7 @@ export class RunSandboxHost {
   forTick(run: SandboxRun, kind: RunSandboxKind | undefined): RunSandbox | undefined {
     if (kind === 'actions') return createMailboxSandbox(this.mailbox);
     if (kind !== 'container') return undefined;
-    const target = this.containerTarget(run.executionId);
+    const target = this.containerTarget(run);
     return target
       ? createContainerSandbox({ target, executionId: run.executionId, openSpec: () => buildSandboxOpenSpec(this.env, this.db, run) })
       : undefined;

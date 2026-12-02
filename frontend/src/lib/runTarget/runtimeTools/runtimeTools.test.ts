@@ -93,6 +93,8 @@ describe('browser executor', () => {
     const run = browserRun();
     expect(await runBrowserRuntimeTool(run, 'runtime.preview_restart', { projectId: 7, serviceId: 'web' }, deps())).toMatchObject({ ok: true, restarted: true, serviceId: 'web' });
     expect(run.session.restart).toHaveBeenCalledWith('web');
+    expect(await runBrowserRuntimeTool(run, 'runtime.preview_restart', { projectId: 7, serviceId: 'missing' }, deps())).toMatchObject({ ok: false, serviceId: 'missing' });
+    expect(run.session.restart).toHaveBeenCalledTimes(1);
   });
 
   it('refuses to act once the editor took the runtime', async () => {
@@ -136,6 +138,18 @@ describe('browser executor', () => {
     const { runtime, run } = fakeRuntime(Promise.resolve(0));
     await runBrowserRuntimeTool(browserRun(), 'runtime.run_verify', { projectId: 7, command: 'npm test' }, deps({ runtime: () => Promise.resolve(runtime) }));
     expect(run).toHaveBeenCalledWith('npm', ['test'], { cwd: '/web' });
+  });
+
+  it('runs ad-hoc checks inside a manifest service without a stored blueprint and declines unknown services', async () => {
+    const active = { ...browserRun(), blueprint: null };
+    active.session.serviceRoot = id => id === 'api' ? '/nested/api' : undefined;
+    const { runtime, run } = fakeRuntime(Promise.resolve(3), 'check failed');
+    const host = deps({ runtime: () => Promise.resolve(runtime) });
+    const verify = (serviceId: string) => runBrowserRuntimeTool(active, 'runtime.run_verify', { serviceId, command: 'node verify.js' }, host);
+    expect(await verify('unknown')).toMatchObject({ ok: false });
+    expect(run).not.toHaveBeenCalled();
+    expect(await verify('api')).toMatchObject({ ok: false, results: [{ exitCode: 3, output: 'check failed' }] });
+    expect(run).toHaveBeenCalledWith('node', ['verify.js'], { cwd: '/nested/api' });
   });
 
   it('kills a verify command at its deadline', async () => {

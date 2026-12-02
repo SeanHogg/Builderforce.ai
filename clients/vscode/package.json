@@ -50,6 +50,7 @@
   },
   "l10n": "./l10n",
   "activationEvents": [
+    "onCommand:builderforce.workspace.runComposerCommand",
     "onStartupFinished"
   ],
   "enabledApiProposals": [

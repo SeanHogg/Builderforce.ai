@@ -1,3 +1,4 @@
+import { namedContainer } from '../runtime/sandbox/executionContainer';
 /**
  * webScanContainerStages — the IO seam between the Worker-side web scan and the
  * Node container that can do what the Worker cannot.
@@ -134,7 +135,7 @@ export async function dispatchWebScanStages(
   const tlsApplicable = url.protocol === 'https:';
 
   try {
-    const stub = ns.get(ns.idFromName(`web-scan:${input.auditId}`));
+    const stub = namedContainer(ns, `web-scan:${input.auditId}`);
     const healthy = await probeContainerHealth(stub as unknown as { fetch: (i: string, init?: RequestInit) => Promise<Response> });
     if (!healthy) {
       return {

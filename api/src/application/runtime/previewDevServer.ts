@@ -1,3 +1,4 @@
+import { executionContainer } from './sandbox/executionContainer';
 /**
  * The DEV-SERVER run step — what actually makes a live preview exist.
  *
@@ -21,11 +22,9 @@
  * described.
  *
  * ── FLAG GATE ──────────────────────────────────────────────────────────────────────
- * Inert while `PREVIEW_INGRESS_ENABLED` is unset, exactly like the rest of the
- * vertical: {@link previewStepForRun} returns null, so a launch carries no preview spec
- * and nothing changes for any existing run.
+ * {@link previewStepForRun} omits the spec unless ingress is enabled globally or for the run.
  */
-import { PREVIEW_CONTAINER_PATH_PREFIX } from './previewIngress';
+import { PREVIEW_CONTAINER_PATH_PREFIX, previewEnabled, previewIngressConfigured } from './previewIngress';
 import { PREVIEW_HOST } from '../../domain/shared/previewHosts';
 import { mintPreviewToken, PREVIEW_TOKEN_TTL_SECONDS } from './previewToken';
 import { signalPendingWork } from './cronWorkSignal';
@@ -244,11 +243,6 @@ export function buildPreviewDevServerStep(
   };
 }
 
-/** True when the live-preview vertical is switched on for this deployment. */
-export function previewEnabled(env: Env): boolean {
-  return env.PREVIEW_INGRESS_ENABLED === 'true' && !!env.AGENT_CONTAINER;
-}
-
 /**
  * The preview step for a run, or null when the run gets no preview: the feature is off
  * for the deployment, or the tenant's plan does not include `livePreview`.
@@ -267,8 +261,9 @@ export async function previewStepForRun(
   db: Db,
   tenantId: number,
   projectId: number | null,
+  executionId?: number,
 ): Promise<PreviewDevServerStep | null> {
-  if (!previewEnabled(env)) return null;
+  if (!(await previewEnabled(env, executionId, { tenantId }, db))) return null;
   // Machine caller (no user), so the superadmin dimension is skipped by design.
   if (!(await tenantHasFeature(env, tenantId, null, 'livePreview'))) return null;
   const secrets = projectId === null ? {} : await loadProjectSecretValues(db, env, tenantId, projectId);
@@ -294,7 +289,7 @@ export interface PreviewProbe {
 export async function probePreviewDevServer(env: Env, executionId: number): Promise<PreviewProbe> {
   if (!env.AGENT_CONTAINER) return { ok: false, detail: 'container binding unavailable' };
   try {
-    const stub = env.AGENT_CONTAINER.get(env.AGENT_CONTAINER.idFromName(`exec:${executionId}`));
+    const stub = executionContainer(env, env.AGENT_CONTAINER, executionId);
     const res = await stub.fetch(new Request(`https://agent-container${PREVIEW_CONTAINER_PATH_PREFIX}/`, {
       method: 'GET',
       headers: { 'x-builderforce-preview-probe': '1' },
@@ -322,6 +317,7 @@ export interface PreviewRunState {
 export async function resolvePreviewRunState(
   env: Env, db: Db, tenantId: number, executionId: number,
 ): Promise<PreviewRunState> {
+  if (!(await previewEnabled(env, executionId, { tenantId }, db))) return { status: 'unavailable' };
   const lease = await loadPreviewSession(db, tenantId, executionId);
   if (!lease || lease.status === 'failed' || lease.status === 'stopped' || lease.status === 'idle_evicted') {
     return { status: 'unavailable', ...(lease?.detail ? { detail: lease.detail } : {}) };
@@ -354,7 +350,7 @@ export async function handlePreviewOp(
   ctx: { tenantId: number; executionId: number },
   args: Record<string, unknown>,
 ): Promise<{ status: number; body: unknown }> {
-  if (!previewEnabled(env)) {
+  if (!(await previewEnabled(env, ctx.executionId, ctx, db))) {
     return { status: 200, body: { ok: false, error: 'live preview is not enabled' } };
   }
   const action = typeof args.action === 'string' ? args.action : '';
@@ -364,7 +360,7 @@ export async function handlePreviewOp(
     // Acquiring an instance is the moment the plan and the budget apply — not the mint,
     // which only hands out a URL for capacity that was already granted.
     const projectId = await projectIdForExecution(db, tenantId, executionId);
-    const step = await previewStepForRun(env, db, tenantId, projectId);
+    const step = await previewStepForRun(env, db, tenantId, projectId, executionId);
     if (!step) {
       return { status: 200, body: { ok: false, error: 'Live preview is not included in this workspace plan.', reason: 'plan' } };
     }
@@ -426,7 +422,6 @@ export type PreviewMint =
 export async function mintPreviewForExecution(
   env: Env, db: Db, tenantId: number, executionId: number,
 ): Promise<PreviewMint> {
-  if (!previewEnabled(env)) return { available: false };
   const state = await resolvePreviewRunState(env, db, tenantId, executionId);
   if (state.status === 'unavailable') {
     return { available: false, ...(state.detail ? { detail: state.detail } : {}) };
@@ -445,7 +440,7 @@ export async function mintPreviewForExecution(
 export async function mintPreviewForProject(
   env: Env, db: Db, tenantId: number, projectId: number,
 ): Promise<PreviewMint> {
-  if (!previewEnabled(env)) return { available: false };
+  if (!previewIngressConfigured(env)) return { available: false };
   const lease = await loadProjectPreviewSession(db, tenantId, projectId);
   if (!lease) return { available: false };
   return mintPreviewForExecution(env, db, tenantId, lease.executionId);

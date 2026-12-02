@@ -242,6 +242,10 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       runtime.setPreviewScripts([]);
       releaseSharedPreviewRuntime(RUN_TARGET_OWNER);
     }, judged.previewServices, runtime);
+    handle.session.serviceRoot = (id) => {
+      const service = judged.spec.services.find(item => item.id === id);
+      return service ? (service.root ?? '/') : undefined;
+    };
     current = handle;
     unadoptedRuntime = undefined;
     unadoptedApp = undefined;

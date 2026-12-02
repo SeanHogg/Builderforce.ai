@@ -24,6 +24,7 @@ import {
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { TenantRole } from '../../domain/shared/types';
+import { previewEnabled } from './previewIngress';
 import { mintPreviewForExecution } from './previewDevServer';
 import { loadPreviewSession, loadProjectPreviewSession, type PreviewSessionRow } from './previewSessions';
 import { postPreviewControl, runVerifyInSandbox, runWithinBudget, type VerifyRun } from './containerPreviewControl';
@@ -199,9 +200,10 @@ export async function runContainerRuntimeTool(
     };
   }
   const executionId = num(args.executionId);
-  const lease = executionId != null
+  const candidate = executionId != null
     ? await deps.loadPreviewSession(caller.db, caller.tenantId, executionId)
     : await deps.loadProjectPreviewSession(caller.db, caller.tenantId, projectId);
+  const lease = candidate && await previewEnabled(caller.env, candidate.executionId, { tenantId: caller.tenantId }, caller.db) ? candidate : null;
   if (lease && lease.projectId !== projectId) {
     return { ok: false, error: 'That run does not belong to this project.', projectId, executionId };
   }

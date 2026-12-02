@@ -86,6 +86,8 @@ export interface RunSession {
   readonly targetId: RunTargetId;
   /** Every service, in start order. */
   services(): RunService[];
+  /** Working directory mounted for this service by the run target. */
+  serviceRoot?(serviceId: string): string | undefined;
   diagnostics?(): RunDiagnostics | undefined;
   url(serviceId: string): string | undefined;
   /** Output, history first then live. A target with no log channel yields an empty, closed stream. */

@@ -1,0 +1,110 @@
+import { MANIFEST_PATH, MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
+import type { RunSession } from '@/lib/runTarget/runTarget';
+import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
+import { toolErrorMessage } from '@/lib/toolErrorMessage';
+import { notifyWorkspaceFilesChanged } from '@/lib/workspaceFileEvents';
+import { isGeneratedPath } from '@/lib/workspace/generatedPaths';
+import { readStoreFiles } from '@/lib/workspace/readStoreFiles';
+import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
+
+export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (session: RunSession | undefined) => void) {
+  const projectId = String(store.id);
+  let session: RunSession | undefined;
+  let unsubscribe: (() => void) | undefined;
+  let tail: Promise<unknown> = Promise.resolve();
+  let generation = 0;
+
+  function status() {
+    return { ok: true as const, running: Boolean(session), services: session?.services() ?? [], diagnostics: session?.diagnostics?.() };
+  }
+
+  function serialize<T>(work: () => Promise<T>): Promise<T> {
+    // Each caller receives its own outcome. Both settlements release the next command.
+    const result = tail.then(work, work);
+    tail = result;
+    return result;
+  }
+
+  async function release(notify: boolean) {
+    const releasing = generation;
+    const held = session;
+    if (held) await held.stop();
+    if (session !== held) return;
+    unsubscribe?.();
+    unsubscribe = undefined;
+    session = undefined;
+    if (held) withdrawActiveRun(projectId, held);
+    if (notify && releasing === generation) changed(undefined);
+  }
+
+  return {
+    status,
+    writeManifest(source: string) {
+      return serialize(async () => {
+        const { parseManifest, describeManifestIssue } = await import('@seanhogg/builderforce-webcontainers-core/manifest');
+        const { manifest, issues } = parseManifest(source);
+        const issue = issues.find(item => item.severity === 'error');
+        if (issue || !manifest) return { ok: false as const, code: 'invalidSpec', detail: issue ? describeManifestIssue(issue) : 'Expected a v1 application manifest.' };
+        try {
+          await store.write(MANIFEST_PATH, source);
+        } catch (error) {
+          return { ok: false as const, code: 'workspaceWriteFailed', detail: toolErrorMessage(error, 'Saving the application manifest failed.') };
+        }
+        notifyWorkspaceFilesChanged(store.id, [MANIFEST_PATH]);
+        return { ok: true as const, path: MANIFEST_PATH };
+      });
+    },
+    start() {
+      const requested = generation;
+      return serialize(async () => {
+        if (requested !== generation) return { ok: false as const, code: 'superseded' as const };
+        if (session && session.services().some(service => service.state !== 'stopped')) return status();
+        if (session) await release(false);
+        const { startRun, RUN_TARGETS } = await import('@/lib/runTarget/runTargetRegistry');
+        const result = await startRun(null, {
+          projectId,
+          loadManifestFiles: () => readStoreFiles(store, path => MANIFEST_READ_PATHS.includes(path)),
+          loadFiles: () => readStoreFiles(store, path => !isGeneratedPath(path)),
+        }, { requested: true, targets: [RUN_TARGETS.browser] });
+        if (!result.ok) return { ok: false as const, code: result.declined[0]?.code ?? 'runtimeUnavailable', declined: result.declined };
+        if (requested !== generation) {
+          await result.session.stop();
+          return { ok: false as const, code: 'superseded' as const };
+        }
+        session = result.session;
+        publishActiveRun({ projectId, session, declined: result.declined, blueprint: null });
+        unsubscribe = session.onState(() => changed(session));
+        changed(session);
+        return status();
+      });
+    },
+    restart(serviceId: string) {
+      return serialize(async () => {
+        if (!session) return { ok: false as const, code: 'notRunning' };
+        if (!session.services().some(service => service.id === serviceId)) return { ok: false as const, code: 'unknownService', serviceId };
+        try {
+          await session.restart(serviceId);
+        } catch (error) {
+          return { ok: false as const, code: 'serviceRestartFailed', detail: toolErrorMessage(error, 'Restarting the service failed.') };
+        }
+        return status();
+      });
+    },
+    stop() {
+      return serialize(async () => {
+        try {
+          await release(true);
+          return status();
+        } catch (error) {
+          return { ok: false as const, code: 'stopFailed', detail: toolErrorMessage(error, 'Stopping the application failed.') };
+        }
+      });
+    },
+    async detach() {
+      generation++;
+      unsubscribe?.();
+      unsubscribe = undefined;
+      await release(false);
+    },
+  };
+}

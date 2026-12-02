@@ -1,6 +1,9 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary (the `domainExtras.tsx` rule).
 
-import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
+import { createWorkspaceApplication } from './workspaceApplication';
+import { recordedFailure } from '@/lib/reportError';
 import { useTranslations } from 'next-intl';
 import { repairScaffold, type ScaffoldRestoreReason } from '@/lib/scaffoldRepair';
 import { hashString } from '@/lib/hashString';
@@ -70,6 +73,18 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   const [phase, setPhase] = useState<RunPhase>('idle');
   const [step, setStep] = useState<RunStep | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | undefined>();
+  const application = useMemo(() => createWorkspaceApplication(store, session => {
+    const services = session?.services() ?? [];
+    const url = services.find(service => service.previewable && service.url)?.url;
+    setPreviewUrl(url);
+    setStep(null);
+    setPhase(!session || services.every(service => service.state === 'stopped') ? 'idle'
+      : services.some(service => service.state === 'failed') ? 'failed'
+      : services.some(service => service.state === 'live') ? 'live' : 'starting');
+  }), [store]);
+  useEffect(() => () => {
+    void application.detach().catch(recordedFailure('Releasing the Studio application', undefined));
+  }, [application]);
   const [isChecking, setIsChecking] = useState(false);
   const [checkResults, setCheckResults] = useState<CheckResult[] | null>(null);
   // When on, a run is hard-gated on the last check pass — "code must be good
@@ -211,6 +226,16 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       }
       toast.warning(tc('servingPreviewAnyway', { summary }));
     }
+    if (files.some(file => MANIFEST_READ_PATHS.includes(file.path))) {
+      const result = await application.start();
+      if (result.ok) return;
+      // Partial metadata files still use Studio's ordinary scaffold preview.
+      if (result.code !== 'noBlueprint') {
+        log.error('errorPrefix', { message: 'declined' in result ? JSON.stringify(result.declined) : result.code });
+        setPhase('failed');
+        return;
+      }
+    }
     runningRef.current = true;
     setPhase('starting');
     setStep('preparing');
@@ -321,7 +346,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       setStep(null);
       setPhase(live ? 'live' : 'failed');
     }
-  }, [startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, checkResults, gateRunOnChecks, toast, t, tc, store.id]);
+  }, [application, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, checkResults, gateRunOnChecks, toast, t, tc, store.id]);
 
   /**
    * Build the project for publishing, in the browser: its files in, a static
@@ -405,7 +430,15 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     }
   }, [isChecking, assembleMountContents, ensureInstalled, mountFiles, runCommandAndWait, log, store.id]);
 
+  // The agent's launch observes the same workspace check gate as the Run button.
+  const applicationControls = useMemo(() => ({
+    ...application,
+    start: async () => gateRunOnChecks && checkResults?.some(result => result.status === 'fail')
+      ? { ok: false as const, code: 'checksFailed' as const }
+      : application.start(),
+  }), [application, checkResults, gateRunOnChecks]);
   return {
+    application: applicationControls,
     phase,
     step,
     previewUrl,

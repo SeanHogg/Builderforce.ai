@@ -18,7 +18,7 @@ Work only an operator can do: repository settings, secrets, provider accounts an
 | Select the pilot console location and access mechanism for contact data | `UX-G008` | Product decision on authenticated access or time-limited signed access |
 | Confirm the SOC 2 scope and SIEM destination, assign four control owners, approve policies and engage a CPA firm | `SEC-15`, `SEC-G001`, `SEC-G004` | Operator approval and CPA-issued Type I report |
 | Provide a staging domain and confirm Cloudflare for SaaS settings and scoped Worker bindings | `HOST-05` | Test domain, `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_SAAS_API_TOKEN` on the staging Worker |
-| Enable staged preview ingress and authorize the deployed egress isolation probe before enforcement rollout | `HOST-02`, `SEC-03`, `HOST-G007`, `AE-G035` | Confirm `PREVIEW_INGRESS_ENABLED` and the rollout for `SANDBOX_EGRESS_ENFORCE` |
+| Enable staged preview ingress and authorize the deployed egress isolation probe before enforcement rollout | `HOST-02`, `SEC-03`, `HOST-G007`, `AE-G035` | Approved 2026-12-02 for the authenticated test harness in tenant 1, project 11 (`builderforce.ai`), including ingress and egress. Record deployed enforcement results before closing these items. |
 | Enable the Workers for Platforms dispatch namespace and authorize Neon project-per-app provisioning for the W5 reference deployment | `HOST-06`, `HOST-G008` | Cloudflare dispatch namespace and a scoped Neon credential |
 | Identify a consenting paying tenant and authorize invoice and verified execution evidence | `COM-08` | Customer and evidence approval |
 | Secure a customer participant and approve use of baseline and measured outcomes | `COM-09` | Customer approval and measurement access |

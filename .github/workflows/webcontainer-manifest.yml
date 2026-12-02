@@ -44,6 +44,7 @@ jobs:
         run: |
           pnpm --dir frontend install --frozen-lockfile
           pnpm --dir clients/vscode install --frozen-lockfile
+          pnpm --dir packages/builderforce-mcp install --frozen-lockfile
           pnpm --dir packages/local-inference install --frozen-lockfile
           pnpm --dir qa-e2e install --frozen-lockfile
           pnpm --dir qa-e2e exec playwright install --with-deps chromium

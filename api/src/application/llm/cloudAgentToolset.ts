@@ -43,6 +43,8 @@ export const CLOUD_AGENT_PLATFORM_TOOLS: readonly string[] = [
   // The run loop (PRD 31 §W1 item 8): see the app it is changing — status, URL, the
   // dev-server tail, a restart of one service, a screenshot, the declared verify
   // commands. A restart touches only the preview, never source or external systems.
+  // All run modalities can inspect the manifest contract and validate workspace edits before launch.
+  'app_manifest.schema', 'app_manifest.validate',
   'runtime.preview_status', 'runtime.preview_url', 'runtime.preview_logs',
   'runtime.preview_restart', 'runtime.preview_screenshot', 'runtime.run_verify',
   // Projects — read + write (no delete)

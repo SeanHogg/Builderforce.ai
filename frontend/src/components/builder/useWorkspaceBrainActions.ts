@@ -9,6 +9,8 @@ import { notifyWorkspaceFilesChanged } from '@/lib/workspaceFileEvents';
 import { isBrainAutoApprove } from '@/lib/brain/autoApprove';
 import { useRegisterBrainActions, savePrd, saveTasks, type BrainAction } from '@/lib/brain';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
+import { workspaceApplicationActions } from './workspaceApplicationActions';
+import type { WorkspaceRun } from './useWorkspaceRun';
 import { generateImageAssetAction } from './generateImageAssetAction';
 import { generateVideoAssetAction } from './generateVideoAssetAction';
 import type { ProjectModality } from '@/lib/modality';
@@ -37,9 +39,10 @@ export interface WorkspaceBrainTargets {
  * image and video generation for the app's pictures and clips, the voice studio's lines, and the
  * PRD / task generators behind a review.
  */
-export function useWorkspaceBrainActions({ store, projectName, modality, previewUrl, targets, review, media }: {
+export function useWorkspaceBrainActions({ store, application, projectName, modality, previewUrl, targets, review, media }: {
   /** The open workspace's files — what the build tools read and write. */
   store: WorkspaceFileStore;
+  application: WorkspaceRun['application'];
   /** The running preview, while there is one — what `canvas_inspect_preview` measures. */
   previewUrl: string | undefined;
   projectName: string;
@@ -70,6 +73,7 @@ export function useWorkspaceBrainActions({ store, projectName, modality, preview
 
   const actions = useMemo<BrainAction[]>(() => [
     ...buildToolActions,
+    ...workspaceApplicationActions(application),
     inspectPreviewAction({ previewUrl: () => liveRef.current.previewUrl }),
     generateImageAssetAction(media),
     generateVideoAssetAction(media),
@@ -192,7 +196,7 @@ export function useWorkspaceBrainActions({ store, projectName, modality, preview
     },
     // Closures read only the live ref + module imports. `buildToolActions` is the
     // one real dependency: the tools must follow the workspace they edit.
-  ], [buildToolActions, media]);
+  ], [application, buildToolActions, media]);
 
   useRegisterBrainActions(actions);
 }

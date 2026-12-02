@@ -57,6 +57,10 @@ zone_name = "builderforce.ai"
 # `presentation/middleware/browserPreviewOrigin.ts`; the host shape is `domain/shared/previewHosts.ts`.
 
 [vars]
+# Dedicated WebContainer QA ticket in the approved builderforce.ai project (11).
+PREVIEW_INGRESS_TASKS = "7056"
+SANDBOX_EGRESS_TASKS = "7056"
+SANDBOX_EGRESS_TASK_TENANT = "1"
 # Overridden by Cloudflare dashboard secrets for production.
 CORS_ORIGINS = "*"
 ENVIRONMENT  = "production"

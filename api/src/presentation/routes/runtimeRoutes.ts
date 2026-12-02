@@ -25,8 +25,9 @@ import { resumePausedExecution } from '../../application/runtime/executionResume
 import { answerOpenExecutionQuestions, DEFAULT_RESUME_ANSWER } from '../../application/runtime/executionPause';
 import { readToolAuditEvents } from '../../application/runtime/toolAuditRead';
 import {
-  capacityMessage, handlePreviewOp, mintPreviewForExecution, mintPreviewForProject, previewEnabled,
+  capacityMessage, handlePreviewOp, mintPreviewForExecution, mintPreviewForProject,
 } from '../../application/runtime/previewDevServer';
+import { previewEnabled, previewIngressConfigured } from '../../application/runtime/previewIngress';
 import { checkPreviewCapacity } from '../../application/runtime/previewSessions';
 import { agentHostOnlineCondition } from '../../infrastructure/database/agentHostOnline';
 import { resolveArtifacts } from '../../application/artifact/resolveArtifacts';
@@ -837,22 +838,22 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
   // Live container-preview URL for a run (Replit-parity phase 2, flag-gated). Mints a
   // signed, time-limited URL that proxies to the dev server the run started inside its
   // container (see application/runtime/previewDevServer). 404 unless
-  // PREVIEW_INGRESS_ENABLED is set, so the endpoint is inert until an operator turns the
-  // feature on. Tenant-scoped via loadOwnedExecution so a guessed id can't mint another
+  // ingress is enabled globally or for this execution. Tenant-scoped via
+  // loadOwnedExecution so a guessed id can't mint another
   // tenant's preview, and PAID-PLAN gated through the one shared evaluator (402 on a
   // miss) because a preview pins a container instance open for as long as it is watched.
   router.get('/executions/:id/preview-url', async (c) => {
-    if (!previewEnabled(c.env)) return c.json({ error: 'Live preview is not enabled.' }, 404);
+    const id = Number(c.req.param('id'));
+    const tenantId = c.get('tenantId') as number;
+    if (!(await previewEnabled(c.env, id, { tenantId }, db))) return c.json({ error: 'Live preview is not enabled.' }, 404);
     // The runtime router widens Bindings with AGENT_HOST_RELAY; the shared gate is typed
     // against the base HonoEnv, so the context is narrowed at the call (same shape, one
     // extra binding the gate never reads).
     const gate = await requireFeature(c as unknown as Context<HonoEnv>, 'livePreview');
     if (gate) return gate;
-    const id = Number(c.req.param('id'));
     const owned = await loadOwnedExecution(c, runtimeService, id);
     if (!owned) return c.json({ error: 'Execution not found' }, 404);
 
-    const tenantId = c.get('tenantId') as number;
     const capacity = await checkPreviewCapacity(db, tenantId, id);
     if (!capacity.ok) return c.json({ error: capacityMessage(capacity), reason: capacity.reason }, 429);
 
@@ -870,7 +871,7 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
   // project's live preview lease and delegates to the identical minting path, so the two
   // entry points can never hand out differently-scoped URLs.
   router.get('/projects/:projectId/preview-url', async (c) => {
-    if (!previewEnabled(c.env)) return c.json({ error: 'Live preview is not enabled.' }, 404);
+    if (!previewIngressConfigured(c.env)) return c.json({ error: 'Live preview is not enabled.' }, 404);
     // The runtime router widens Bindings with AGENT_HOST_RELAY; the shared gate is typed
     // against the base HonoEnv, so the context is narrowed at the call (same shape, one
     // extra binding the gate never reads).

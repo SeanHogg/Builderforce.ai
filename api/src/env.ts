@@ -31,6 +31,10 @@ export interface Env {
   ENVIRONMENT: string;
   /** 'true' enforces the run-sandbox egress allowlist (`egressAllowlist.ts`); anything else leaves the sandbox as before. */
   SANDBOX_EGRESS_ENFORCE?: string;
+  /** CSV of execution IDs to enforce independently of the Worker-wide switch. */
+  SANDBOX_EGRESS_EXECUTIONS?: string;
+  /** CSV of tasks routed into dedicated task-tagged run containers. */
+  SANDBOX_EGRESS_TASKS?: string;
   /** Secret used to sign JWTs.  Set via `wrangler secret put JWT_SECRET`. */
   JWT_SECRET: string;
   /** Kill switch for the logged-out guest Brain/Ideas chat. Guests can try the
@@ -402,15 +406,20 @@ export interface Env {
    *  shell. Backed by AgentContainerDO via a `[[containers]]` block in wrangler.toml;
    *  binding name `AGENT_CONTAINER`. */
   AGENT_CONTAINER?: DurableObjectNamespace;
+  /** Tenant owning the tasks selected for isolated sandbox routing. */
+  SANDBOX_EGRESS_TASK_TENANT?: string;
 
   /** Live container-preview ingress (Replit-parity phase 2). When set to `'true'`
    *  the Worker proxies `preview.builderforce.ai/<token>/*` HTTP + WebSocket traffic
    *  through {@link AGENT_CONTAINER} to a dev server the run's sandbox started (the
-   *  `/__preview__` passthrough in `container/server.mjs`). Default
-   *  unset ⇒ the ingress is inert (404), so the feature is fully off until an operator
-   *  enables it on a Containers-Paid account. Requires a proxied `preview` DNS record.
+   *  `/__preview__` passthrough in `container/server.mjs`). When unset,
+   *  only operator-selected executions or tasks may serve traffic. Requires a proxied `preview` DNS record.
    *  Toggle via `wrangler secret put PREVIEW_INGRESS_ENABLED`. */
   PREVIEW_INGRESS_ENABLED?: string;
+  /** Optional comma-separated execution IDs for a scoped rollout while global ingress is off. */
+  PREVIEW_INGRESS_EXECUTIONS?: string;
+  /** Optional trusted task IDs whose executions may serve preview traffic. */
+  PREVIEW_INGRESS_TASKS?: string;
 
   /** Per-application preview origins (W10 control 1): when `'true'`, the Worker serves the
    *  relay, service worker and process Workers on `<key>-preview.builderforce.ai` too

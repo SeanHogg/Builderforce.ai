@@ -283,6 +283,27 @@ describe('real Container class', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it('rebuilds selected and unlisted runs in one isolate with independent egress policies', async () => {
+    const AgentContainerDO = await load();
+    const env = { SANDBOX_EGRESS_EXECUTIONS: '9,12' };
+    const selected = fakeCtx('exec:9', { running: true, persisted: { egressStartedRestricted: true } });
+    new AgentContainerDO(selected.ctx as never, env as never);
+    await selected.settled();
+    expect(selected.proxy).toHaveBeenCalledWith({ props: expect.objectContaining({
+      enableInternet: false, interceptAll: true, outboundHandlerOverride: expect.objectContaining({ method: 'egressAllowlist' }),
+    }) });
+
+    const unlisted = fakeCtx('exec:14', { running: true, persisted: {
+      [OUTBOUND_KEY]: { outboundHandlerOverride: { method: 'egressAllowlist' }, hasInterceptAllRegistration: true },
+    } });
+    new AgentContainerDO(unlisted.ctx as never, env as never);
+    await unlisted.settled();
+    expect(unlisted.proxy).toHaveBeenCalledWith({ props: expect.objectContaining({
+      enableInternet: true, outboundHandlerOverride: undefined,
+    }) });
+    expect(unlisted.container.destroy).not.toHaveBeenCalled();
+  });
+
   describe('enforcement OFF: our own stale interception config', () => {
     const ours = () => ({ [OUTBOUND_KEY]: { outboundHandlerOverride: { method: 'egressAllowlist', params: {} }, hasInterceptAllRegistration: true } });
 

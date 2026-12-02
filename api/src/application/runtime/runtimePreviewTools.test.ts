@@ -9,7 +9,7 @@ import { CLOUD_AGENT_PLATFORM_TOOLS } from '../llm/cloudAgentToolset';
 import { TenantRole } from '../../domain/shared/types';
 import type { PreviewSessionRow } from './previewSessions';
 
-const developer = { env: {}, db: {}, tenantId: 3, role: TenantRole.DEVELOPER } as unknown as RuntimeToolCaller;
+const developer = { env: { PREVIEW_INGRESS_ENABLED: 'true', AGENT_CONTAINER: {} }, db: {}, tenantId: 3, role: TenantRole.DEVELOPER } as unknown as RuntimeToolCaller;
 const viewer = { ...developer, role: TenantRole.VIEWER } as RuntimeToolCaller;
 const LIVE = { available: true as const, url: 'https://preview.builderforce.ai/tok/', expiresInSeconds: 900, executionId: 41, status: 'live' as const };
 const LEASE: PreviewSessionRow = { executionId: 41, projectId: 9, port: 5173, status: 'live', detail: null, lastSeenAt: new Date(0) };
@@ -46,6 +46,19 @@ describe('runtime.* catalog', () => {
 });
 
 describe('runContainerRuntimeTool — gates', () => {
+  it('checks a resolved project lease before accessing data or controls in a scoped rollout', async () => {
+    const d = deps();
+    const caller = { ...developer, env: { ...developer.env, PREVIEW_INGRESS_ENABLED: 'false', PREVIEW_INGRESS_EXECUTIONS: '42' } };
+    for (const tool of RUNTIME_TOOL_IDS) {
+      expect(await runContainerRuntimeTool(caller, tool, { projectId: 9 }, d)).toMatchObject({ code: BROWSER_RUN_NOT_ATTACHED });
+    }
+    expect(d.previewControl).not.toHaveBeenCalled();
+    expect(d.runInSandbox).not.toHaveBeenCalled();
+    expect(d.mintPreviewForExecution).not.toHaveBeenCalled();
+    caller.env.PREVIEW_INGRESS_EXECUTIONS = '41';
+    expect(await runContainerRuntimeTool(caller, 'runtime.preview_restart', { projectId: 9 }, d)).toMatchObject({ ok: true });
+  });
+
   it('refuses a project outside the workspace before reading anything', async () => {
     const d = deps({ projectInTenant: vi.fn(async () => false) });
     expect(await runContainerRuntimeTool(developer, 'runtime.preview_url', { projectId: 9 }, d)).toMatchObject({ ok: false });
@@ -61,7 +74,7 @@ describe('runContainerRuntimeTool — gates', () => {
   });
 
   it('lets an agent run an ad-hoc command', async () => {
-    const agent = { env: {}, db: {}, tenantId: 3, isAgent: true } as unknown as RuntimeToolCaller;
+    const agent = { env: { PREVIEW_INGRESS_ENABLED: 'true', AGENT_CONTAINER: {} }, db: {}, tenantId: 3, isAgent: true } as unknown as RuntimeToolCaller;
     expect(await runContainerRuntimeTool(agent, 'runtime.run_verify', { projectId: 9, command: 'npm test' }, deps())).toMatchObject({ ok: true });
   });
 

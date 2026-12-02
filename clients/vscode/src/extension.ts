@@ -392,7 +392,15 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     openBoard: (sessionId) => void openWorkspace(context, undefined, { surface: "graph", sessionId }),
   });
   // The `/` menu's help model follows the workspace (folders, each folder's .builderforce/builderforce.json): re-pushed to every surface.
-  context.subscriptions.push(composerCommandHost(context).onDidChangeHelp(notifyComposerCommands));
+  const composer = composerCommandHost(context);
+  context.subscriptions.push(
+    composer.onDidChangeHelp(notifyComposerCommands),
+    // IDE callers use the same folder, trust and confirmation rules as the chat composer.
+    vscode.commands.registerCommand("builderforce.workspace.runComposerCommand", (line: unknown) => {
+      if (typeof line !== "string") throw new TypeError("A composer command line is required.");
+      return composer.handle(line);
+    }),
+  );
   // BuilderForce in the editor's agent chat area (secondary sidebar), beside Chat /
   // Claude Code / Codex — the same workspace surface as the editor tab.
   registerChatView(context);

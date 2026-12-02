@@ -26,6 +26,7 @@
  * mode that takes attaches from any page, over the relay's registration.
  * An app host serves nothing but these: anything else there is a 404, never the API.
  */
+import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
 import type { MiddlewareHandler } from 'hono';
 import {
   dotnetWorkerSource, phpWorkerSource, processWorkerSource, pythonWorkerSource, relayHtml, rustWorkerSource, serviceWorkerSource,
@@ -161,7 +162,7 @@ export async function handleBrowserPreviewOrigin(request: Request, options: Prev
     const asset = await fetch(DEFAULT_APP_ORIGIN + '/runtime-assets/torch-extension.js', {
       method: request.method, redirect: 'manual',
     }).catch((error: unknown) => {
-      console.warn('[preview] training extension fetch failed', error);
+      reportCaughtError(error, { source: 'presentation/middleware/browserPreviewOrigin.ts', operation: 'fetchTrainingExtension' });
       return null;
     });
     if (!asset || asset.status !== 200 || !/^(?:text|application)\/javascript(?:;|$)/i.test(asset.headers.get('Content-Type') ?? '')) {

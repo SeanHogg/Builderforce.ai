@@ -79,6 +79,17 @@ describe('composeKit — the W11 kit matrix (steps 1–2 inputs)', () => {
     expect(dotnet.api).toMatchObject({ runtime: 'dotnet', command: 'dotnet run' });
   });
 
+  it('seeds an Angular lockfile that matches the manifest frontend package', () => {
+    const { files } = composeKit('angular-node');
+    const pkg = JSON.parse(files['web/package.json']!);
+    const lock = JSON.parse(files['web/package-lock.json']!);
+    expect(lock.lockfileVersion).toBe(3);
+    expect(lock.packages['']).toMatchObject({ dependencies: pkg.dependencies, devDependencies: pkg.devDependencies });
+    for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) {
+      expect(lock.packages['node_modules/' + name]).toMatchObject({ resolved: expect.stringMatching(/^https:/), integrity: expect.stringMatching(/^sha512-/) });
+    }
+  });
+
   it('reports an unknown kit with every valid id, and writes nothing', () => {
     const kit = composeKit('svelte-rust');
     expect(kit.files).toEqual({});

@@ -134,9 +134,9 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
     await fs.writeFile(path.join(development, 'package.json'), JSON.stringify({
       name: 'offline-acceptance-driver', publisher: 'builderforce-test', version: '1.0.0',
       engines: { vscode: '^1.101.0' }, extensionDependencies: [EXTENSION_ID],
-      ...(offline ? { main: './suite.cjs', activationEvents: ['onStartupFinished'] } : {}),
+      main: './suite.cjs', activationEvents: ['onStartupFinished'],
     }));
-    if (offline) await fs.copyFile(extensionTestsPath, path.join(development, 'suite.cjs'));
+    await fs.copyFile(extensionTestsPath, path.join(development, 'suite.cjs'));
     const install = [...args, '--install-extension', path.resolve(vsix), '--force'];
     const cli = resolveCliPathFromVSCodeExecutablePath(vscodeExecutablePath);
     // VS Code's Windows CLI is a cmd wrapper. Use Electron's bundled Node and cli.js directly.
@@ -150,9 +150,9 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
       await exec(cli, install, { timeout: INSTALL_TIMEOUT_MS });
     }
 
-    const launch = async (phase?: 'act' | 'read' | 'grant', ticketId?: string): Promise<void> => {
+    const launch = async (phase?: 'act' | 'read' | 'grant' | 'composer', ticketId?: string): Promise<void> => {
       const launchArgs = [
-        ...(offline ? [workspace, '--password-store=basic'] : []), ...args, '--disable-gpu', '--disable-workspace-trust',
+        ...(phase ? [workspace, '--password-store=basic'] : []), ...args, '--disable-gpu', '--disable-workspace-trust',
       ];
       const extensionTestsEnv = {
         BF_PACKAGED_VSIX_ROOT: extensions,
@@ -160,9 +160,9 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
         BF_VSIX_OFFLINE_RESULT: phase ? phaseOutput : undefined,
         BF_VSIX_OFFLINE_TICKET: ticketId,
         BF_VSIX_OFFLINE_INJECT: inject && phase === 'act' ? '1' : undefined,
-        BF_VSIX_DEBUG_PORT_FILE: phase === 'grant' ? debugPortFile : undefined,
+        BF_VSIX_DEBUG_PORT_FILE: phase === 'grant' || phase === 'composer' ? debugPortFile : undefined,
       };
-      if (phase === 'grant') {
+      if (phase === 'grant' || phase === 'composer') {
         // A window launched with --extensionTestsPath deliberately refuses consent dialogs.
         await exec(vscodeExecutablePath, [
           ...launchArgs, `--extensionDevelopmentPath=${development}`,
@@ -176,6 +176,15 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
     };
     if (!offline) {
       await launch();
+      await fs.mkdir(path.join(userData, 'User'), { recursive: true });
+      await fs.writeFile(path.join(userData, 'User', 'settings.json'), JSON.stringify({
+        'window.dialogStyle': 'custom',
+        // The test connects to the actual launcher. Keep its browser hand-off inside this disposable profile.
+        'workbench.externalBrowser': process.platform === 'win32' ? path.join(process.env.SystemRoot!, 'System32', 'where.exe') : '/usr/bin/true',
+      }));
+      await launch('composer');
+      const result = JSON.parse(await fs.readFile(phaseOutput, 'utf8')) as { verified?: boolean; error?: string };
+      if (!result.verified) throw new Error(result.error ?? 'Packaged composer verification did not finish');
       return;
     }
     const fake = await startFakeSyncServer([80, 443]);

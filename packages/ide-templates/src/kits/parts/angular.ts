@@ -9,6 +9,7 @@
  * serve` is not handed off and would try to boot the CLI's own bundler.
  */
 import { BACKEND_INGRESS_PATH } from '@builderforce/app-detect/manifest';
+import angularLockfile from './angular-package-lock.json';
 import type { KitPart } from '../types';
 import { frontendFragment, KIT_API_PORT, KIT_WEB_PORT } from './fragments';
 
@@ -228,6 +229,8 @@ export const ANGULAR_PART: KitPart = {
   ingress: '/',
   files: {
     'package.json': PACKAGE_JSON,
+    // Refresh with npm install --package-lock-only after changing the starter dependencies.
+    'package-lock.json': JSON.stringify(angularLockfile, null, 2),
     'angular.json': ANGULAR_JSON,
     'tsconfig.json': TSCONFIG,
     'tsconfig.app.json': TSCONFIG_APP,

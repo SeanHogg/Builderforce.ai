@@ -15,7 +15,11 @@ declare global {
     trainedToken(): Promise<number | null>;
     persistRunWorkspace(files: Record<string, string>): Promise<string>;
     readRunWorkspace(checkpointId: string): Promise<{ files: Record<string, string>; label?: string; transcript: string[] }>;
+    installStudioWorkspace(files: Record<string, string>): Promise<void>;
+    studioTool(name: string, args?: Record<string, unknown>): Promise<{ ok: boolean; code?: string; running?: boolean; services?: Array<{ id: string; state: string; url?: string }>; diagnostics?: { runningDatabases: number }; declined?: Array<{ detail?: string }> }>;
     runManifestKit(files: Record<string, string>): Promise<void>;
+    manifestLogTail(): Promise<Array<{ serviceId: string; text: string }>>;
+    manifestTool(tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     manifestRunSession: {
       services(): Array<{ id: string; state: string; url?: string; error?: string }>;
       url(id: string): string | undefined;
@@ -164,7 +168,7 @@ test('react-node recovers an acknowledged Postgres write after renderer terminat
   }
 });
 
-async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?: number, projectId = '42', recover = false) {
+async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?: number, projectId = '42', recover = false, surface?: 'studio' | 'canvas') {
   const address = new URL(launcherUrl);
   const token = new URLSearchParams(address.hash.slice(1)).get('token')!;
   const response = await page.request.get(new URL('/__bf/launch.json', address).href, {
@@ -199,6 +203,17 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
   const app = await build({
     absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'iife',
     stdin: { resolveDir: root, contents: `
+          ${surface === 'studio' ? `
+          import { createWorkspaceApplication } from './frontend/src/components/builder/workspaceApplication';
+          import { workspaceApplicationActions } from './frontend/src/components/builder/workspaceApplicationActions';
+          import { localFileStore } from './frontend/src/lib/workspace/localFileStore';
+          window.installStudioWorkspace = async files => {
+            const store = localFileStore('studio-manifest');
+            for (const [path, content] of Object.entries(files)) await store.write(path, content);
+            const application = createWorkspaceApplication(store, () => {});
+            const actions = workspaceApplicationActions(application);
+            window.studioTool = (name, args = {}) => actions.find(action => action.name === name).run(args);
+          };` : ''}
           ${recover ? `
           import { localFileStore, readLocalWorkspace } from './frontend/src/lib/workspace/localFileStore';
           import { saveLocalCheckpoint, readLocalCheckpoint } from './frontend/src/lib/creationCheckpoints';
@@ -220,6 +235,18 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
             transcript: (await readLocalCreationSession(boardId))?.timeline?.map(row => row.body) ?? [] });
           ` : ''}
       import { startRun, RUN_TARGETS } from './frontend/src/lib/runTarget/runTargetRegistry';
+      ${surface === 'canvas' ? `
+      import { callBrowserRuntimeMcp } from './frontend/src/lib/runTarget/runtimeTools/browserRuntimeMcp';
+      import { defaultBrowserToolDeps } from './frontend/src/lib/runTarget/runtimeTools/browserRuntimeTools';
+      import { peekSharedPreviewRuntime, sharedPreviewRuntimeOwner } from './frontend/src/lib/browserRuntime/previewRuntime';
+      import { RUN_TARGET_OWNER } from './frontend/src/lib/runTarget/browserRunTarget';
+      window.manifestTool = (tool, args) => callBrowserRuntimeMcp({
+        projectId: ${JSON.stringify(projectId)}, session: window.manifestRunSession, blueprint: null, declined: []
+      }, tool, { projectId: ${Number(projectId)}, ...args }, defaultBrowserToolDeps(peekSharedPreviewRuntime,
+        () => sharedPreviewRuntimeOwner() === RUN_TARGET_OWNER));
+      ` : ''}
+      import { readLogTail } from './frontend/src/lib/runTarget/runtimeTools/logTail';
+      window.manifestLogTail = () => readLogTail(window.manifestRunSession.logs(), 60);
       window.runManifestKit = async files => {
         const result = await startRun(null, { projectId: ${JSON.stringify(projectId)}, loadFiles: async () => ({ files, unreadable: [] }) },
           { targets: [RUN_TARGETS.browser], requested: true });
@@ -252,6 +279,38 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
   await loadPage(page);
   return loadPage;
 }
+
+test('Studio Brain authors and operates a manifest application with a private database', async ({ page, directory }) => {
+  const { launcher, files } = await launchKit(directory, 'react-node', ['postgres']);
+  try {
+    await bootProjectRun(page, launcher.url, undefined, '42', false, 'studio');
+    const path = '.builderforce/builderforce.json';
+    const manifest = JSON.parse(files[path]!);
+    const sources = { ...files };
+    delete sources[path];
+    await page.evaluate(files => window.installStudioWorkspace(files), sources);
+    const write = (manifest: unknown) => page.evaluate(manifest =>
+      window.studioTool('workspace_application_write_manifest', { manifest: JSON.stringify(manifest) }), manifest);
+    const start = () => page.evaluate(() => window.studioTool('workspace_application_start'));
+    const status = () => page.evaluate(() => window.studioTool('workspace_application_status'));
+    expect(await write({ ...manifest, jobs: { nightly: { availability: 'always-on', schedule: '0 3 * * *', run: { service: 'web', command: 'node job.js' } } } })).toMatchObject({ ok: true });
+    expect(await start()).toMatchObject({ ok: false, code: 'serviceDeclined', declined: [{ detail: expect.stringContaining('nightly') }] });
+    expect(await write(manifest)).toMatchObject({ ok: true });
+    expect(await start()).toMatchObject({ ok: true, running: true });
+    await expect.poll(async () => (await status()).services?.find(service => service.id === 'web')?.state, { timeout: 120_000 }).toBe('live');
+    const before = await status();
+    const url = before.services?.find(service => service.id === 'web')?.url;
+    expect(url).toBeTruthy();
+    await page.evaluate(url => { const frame = document.createElement('iframe'); frame.id = 'studio-preview'; frame.src = url; document.body.append(frame); }, url!);
+    const body = page.frameLocator('#studio-preview').locator('body');
+    await expect.poll(() => body.evaluate(async () => (await (await fetch('/api/health')).json()).storage).catch(() => null), { timeout: 90_000 }).toBe('postgres');
+    expect(await page.evaluate(() => window.studioTool('workspace_application_restart_service', { serviceId: 'missing' }))).toMatchObject({ ok: false, code: 'unknownService' });
+    expect(await page.evaluate(() => window.studioTool('workspace_application_restart_service', { serviceId: 'api' }))).toMatchObject({ ok: true });
+    await expect.poll(() => body.evaluate(async () => (await (await fetch('/api/health')).json()).storage).catch(() => null), { timeout: 90_000 }).toBe('postgres');
+    expect(await page.evaluate(() => window.studioTool('workspace_application_stop'))).toMatchObject({ ok: true, running: false, services: [] });
+    expect(await status()).toMatchObject({ ok: true, running: false });
+  } finally { await launcher.close(); }
+});
 
 test('IDE Stop unloads the guest and restarting its launcher preserves acknowledged database state', async ({ page, context, directory }) => {
   const distDir = join(directory, 'assets');
@@ -297,7 +356,7 @@ for (const [kit, language, extras] of [
     try {
       const nested = language === 'nested';
       const recover = language === 'journal' || language === 'snapshot';
-      const reopen = await bootProjectRun(page, launcher.url, undefined, '42', recover);
+      const reopen = await bootProjectRun(page, launcher.url, undefined, '42', recover, language === 'node' ? 'canvas' : undefined);
       if (recover) {
         files['.builderforce/builderforce.json'] = JSON.stringify({ version: 1,
           capabilities: { state: { source: language, tempFiles: language === 'snapshot' ? 'durable' : 'ephemeral' } },
@@ -346,14 +405,20 @@ for (const [kit, language, extras] of [
         })).rejects.toThrow('egress.0');
         manifest.services.internal = { runtime: 'node', command: 'node internal.js', port: 4317 };
         files[path] = JSON.stringify(manifest);
+        files[manifest.services.api.root.replace(/^\/+|\/+$/g, '') + '/verify.js'] = "console.log('manifest verification marker'); process.exit(3)";
         files['internal.js'] = "require('node:http').createServer((req,res)=>res.end('internal')).listen(4317)";
       }
       await page.evaluate(files => window.runManifestKit(files), files);
-      await page.waitForFunction(() => {
-        const web = window.manifestRunSession.services().find((service: { id: string }) => service.id === 'web');
-        if (web?.state === 'failed') throw new Error(web.error);
-        return web?.state === 'live' && Boolean(web.url);
-      }, undefined, { timeout: 120_000 });
+      try {
+        await page.waitForFunction(() => {
+          const web = window.manifestRunSession.services().find(service => service.id === 'web');
+          if (web?.state === 'failed') throw new Error(web.error);
+          return web?.state === 'live' && Boolean(web.url);
+        }, undefined, { timeout: 120_000 });
+      } catch (error) {
+        const logs = await page.evaluate(() => window.manifestLogTail());
+        throw new Error([String(error), ...logs.map(line => '[' + line.serviceId + '] ' + line.text)].join('\n'), { cause: error });
+      }
       await page.evaluate(() => {
         const frame = document.createElement('iframe');
         frame.id = 'project-preview';
@@ -362,6 +427,17 @@ for (const [kit, language, extras] of [
       });
       if (language === 'node') {
         await page.waitForFunction(() => window.manifestRunSession.services().some(s => s.id === 'internal' && s.state === 'live'));
+        const call = (tool: string, args: Record<string, unknown> = {}) =>
+          page.evaluate(([tool, args]) => window.manifestTool(tool, args), [tool, args] as const);
+        expect(await call('runtime.preview_status')).toMatchObject({ ok: true, holdsRuntime: true });
+        expect(await call('runtime.preview_url', { serviceId: 'web' })).toMatchObject({ ok: true, serviceId: 'web' });
+        expect(await call('runtime.preview_url', { serviceId: 'internal' })).toMatchObject({ ok: false });
+        expect(await call('runtime.preview_logs', { serviceId: 'api' })).toMatchObject({ ok: true, lines: expect.any(Array) });
+        expect(await call('runtime.run_verify', { serviceId: 'api', command: 'node verify.js' })).toMatchObject({
+          ok: false, results: [{ exitCode: 3, output: expect.stringContaining('manifest verification marker') }],
+        });
+        expect(await call('runtime.preview_restart', { serviceId: 'unknown' })).toMatchObject({ ok: false });
+        expect(await call('runtime.preview_restart', { serviceId: 'api' })).toMatchObject({ ok: true, restarted: true });
         expect(await page.evaluate(() => window.manifestRunSession.url('internal'))).toBeUndefined();
         expect(await page.evaluate(() => window.manifestRunSession.services().find(s => s.id === 'internal')?.url)).toBeUndefined();
       }

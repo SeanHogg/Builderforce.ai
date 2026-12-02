@@ -20,7 +20,7 @@
     "components/reliability/MonitoringSections.tsx": 954,
     "components/workforce/WorkforceAgents.tsx": 809,
     "lib/adminApi.ts": 1779,
-    "lib/builderforceApi.ts": 9712,
+    "lib/builderforceApi.ts": 9451,
     "lib/founderObjects.ts": 1596,
     "lib/founderOpsApi.ts": 823,
     "lib/managerDiagnostics.ts": 1877,
