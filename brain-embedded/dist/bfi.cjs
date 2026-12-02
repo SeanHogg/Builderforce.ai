@@ -2060,16 +2060,16 @@ async function downloadModel(store, key, source, options = {}) {
     new TransformStream({
       transform(chunk, controller) {
         loaded2 += chunk.byteLength;
+        if (loaded2 > total) throw new Error(`download_incomplete: ${loaded2} of ${total} bytes`);
         options.onProgress?.(Math.min(1, loaded2 / total));
         controller.enqueue(chunk);
+      },
+      flush() {
+        if (loaded2 !== total) throw new Error(`download_incomplete: ${loaded2} of ${total} bytes`);
       }
     })
   );
   await store.putStream(key, counted, { size: total });
-  if (loaded2 !== total) {
-    await store.delete(key);
-    throw new Error(`download_incomplete: ${loaded2} of ${total} bytes`);
-  }
 }
 
 // ../packages/local-inference/src/modelStore/hfModelStore.ts

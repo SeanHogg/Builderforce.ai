@@ -9,10 +9,10 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "types": ["node"],
+    "resolveJsonModule": true,
     "paths": {
       "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"]
-    },
-    "resolveJsonModule": true
+    }
   },
   "include": ["src", "tests", "knowledge", "*.ts"]
 }

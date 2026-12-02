@@ -173,4 +173,4 @@ export {
   HELP_COMMAND_ID,
   createComposerCommandRegistry
 };
-//# sourceMappingURL=chunk-PPWDNYV2.mjs.map
+//# sourceMappingURL=chunk-F42QCBU3.mjs.map

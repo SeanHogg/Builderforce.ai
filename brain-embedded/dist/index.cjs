@@ -13892,7 +13892,7 @@ var MAX_TOTAL_BYTES = 16 * 1024 * 1024;
 // ../packages/agent-tools/src/knowledge/shaCache.ts
 function createShaCache(opts = {}) {
   const max = opts.max ?? 8;
-  const now2 = opts.now ?? Date.now;
+  const now2 = opts.now ?? (() => Date.now());
   const entries = /* @__PURE__ */ new Map();
   const join2 = (key, entry, signal) => {
     entry.waiting += 1;
@@ -20783,16 +20783,16 @@ async function downloadModel(store, key, source, options = {}) {
     new TransformStream({
       transform(chunk2, controller) {
         loaded += chunk2.byteLength;
+        if (loaded > total) throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
         options.onProgress?.(Math.min(1, loaded / total));
         controller.enqueue(chunk2);
+      },
+      flush() {
+        if (loaded !== total) throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
       }
     })
   );
   await store.putStream(key, counted, { size: total });
-  if (loaded !== total) {
-    await store.delete(key);
-    throw new Error(`download_incomplete: ${loaded} of ${total} bytes`);
-  }
 }
 
 // ../packages/local-inference/src/modelStore/hfModelStore.ts
@@ -26927,14 +26927,14 @@ function messagesTokens(messages) {
 }
 var elisionNote = (chars) => ` \u2026[${chars} chars elided to fit the context budget]`;
 var ELIDE_CAPS = [4e3, 1e3, 200];
-function elideToFit(messages, budget2) {
+function elideToFit(messages, budget2, pinnedBrief) {
   const out = [...messages];
   let latestUser = -1;
   for (let i = out.length - 1; i >= 0; i--) if (out[i]?.role === "user") {
     latestUser = i;
     break;
   }
-  const candidates = (toolsOnly) => out.map((m, i) => ({ m, i })).filter(({ m, i }) => i !== latestUser && m.role !== "system" && typeof m.content === "string" && (toolsOnly ? m.role === "tool" : m.role !== "tool")).sort((a, b) => b.m.content.length - a.m.content.length || a.i - b.i).map(({ i }) => i);
+  const candidates = (toolsOnly) => out.map((m, i) => ({ m, i })).filter(({ m, i }) => i !== latestUser && m !== pinnedBrief && m.role !== "system" && typeof m.content === "string" && (toolsOnly ? m.role === "tool" : m.role !== "tool")).sort((a, b) => b.m.content.length - a.m.content.length || a.i - b.i).map(({ i }) => i);
   let total = messagesTokens(out);
   for (const toolsOnly of [true, false]) {
     for (const cap2 of ELIDE_CAPS) {
@@ -27009,7 +27009,8 @@ async function compactMessages(messages, opts = CLOUD_COMPACT_DEFAULTS, summariz
   const toolsTokens = toolsTokensOf(opts.tools);
   const beforeTokens = messagesTokens(messages) + toolsTokens;
   const budget2 = compactionBudget(opts);
-  const untouched = () => ({ messages: [...messages], compacted: false, summarized: false, beforeTokens, afterTokens: beforeTokens, droppedMessages: 0 });
+  const overflow = (estimatedTokens) => estimatedTokens > budget2 ? { budgetExceeded: { limitTokens: budget2, estimatedTokens } } : {};
+  const untouched = () => ({ messages: [...messages], compacted: false, summarized: false, beforeTokens, afterTokens: beforeTokens, droppedMessages: 0, ...overflow(beforeTokens) });
   const mask = opts.maskObservationsAfterTurns ? maskOldObservations(messages, opts.maskObservationsAfterTurns) : { messages, masked: 0 };
   const source = mask.messages;
   const maskedTokens = mask.masked > 0 ? messagesTokens(source) + toolsTokens : beforeTokens;
@@ -27037,15 +27038,17 @@ ${summary.trim()}` : "";
   });
   const packed = pack.dropped > 0 ? pack.messages : [...source];
   const messageBudget = Math.max(0, budget2 - toolsTokens);
-  const out = !pack.fits || messagesTokens(packed) > messageBudget ? elideToFit(packed, messageBudget) : packed;
+  const out = !pack.fits || messagesTokens(packed) > messageBudget ? elideToFit(packed, messageBudget, brief) : packed;
   const elided = out.some((m, i) => m !== packed[i]);
   if (pack.dropped === 0 && !elided && mask.masked === 0) return untouched();
+  const afterTokens = messagesTokens(out) + toolsTokens;
+  if (afterTokens > budget2) return untouched();
   return {
     messages: out,
     compacted: true,
     summarized: pack.summarized && pack.dropped > 0,
     beforeTokens,
-    afterTokens: messagesTokens(out) + toolsTokens,
+    afterTokens,
     droppedMessages: pack.dropped,
     ...mask.masked > 0 ? { maskedObservations: mask.masked } : {}
   };
@@ -27705,6 +27708,15 @@ function createCompactionHook(hookOptions = {}) {
       const options = compactionOptions(ctx, hookOptions);
       const rows = ctx.messages.map(toPackRow);
       const result = await compactMessages(rows, options, options.summarize);
+      if (result.budgetExceeded) {
+        return {
+          messages: [...ctx.messages],
+          dropped: 0,
+          budgetExceeded: result.budgetExceeded,
+          beforeTokens: result.beforeTokens,
+          afterTokens: result.afterTokens
+        };
+      }
       if (!result.compacted) return void 0;
       const fold = result.droppedMessages > 0 ? foldOf(rows, result.messages) : void 0;
       return {
@@ -31712,11 +31724,12 @@ function kernelHooks(run) {
       const view = advertised ? { ...base, tools: [...advertised] } : base;
       const compacted = await hooks.compaction.compact(policyContext(input, state, view, ctx.step, ctx.stepInCall));
       if (compacted) {
-        applyCompaction(state, view, compacted, ctx.step);
+        if (!compacted.budgetExceeded) applyCompaction(state, view, compacted, ctx.step);
         await emit(ports.events, {
           kind: "context.compacted",
           step: ctx.step,
           dropped: compacted.dropped,
+          ...compacted.budgetExceeded ? { budgetExceeded: compacted.budgetExceeded } : {},
           ...compacted.beforeTokens !== void 0 ? { beforeTokens: compacted.beforeTokens } : {},
           ...compacted.afterTokens !== void 0 ? { afterTokens: compacted.afterTokens } : {},
           ...compacted.summarized !== void 0 ? { summarized: compacted.summarized } : {},
@@ -37690,55 +37703,15 @@ ${inlineTaskList(plan, all, ids2, brief)}`
   };
 }
 
-// src/runStore/brainRunContext.ts
-var DEDUP_READ_TOOLS = /* @__PURE__ */ new Set(["read_file", "search_code", "list_files", "find_symbol", "file_outline", "semantic_search", "repo_map", "read_compressed", "local_research", "recall_facts"]);
-var isDedupableRead = (name) => DEDUP_READ_TOOLS.has(name) || isRepoStateReadTool(name) || isReadOnlyPlatformTool(name);
-function reportToPolicy(run, event) {
-  if (run.view) return run.view.report(event);
-  return run.policy = reduceRunPolicy(run.policy, event);
-}
-function failureAdvisoryFor(run, name, args, out, step) {
-  const attempts = run.failures.record(name, args);
-  const advisory = repeatedFailureAdvisory(name, attempts, failureReason(out));
-  if (advisory) {
-    pushTrace(run.c, {
-      ts: nowIso(),
-      category: "message",
-      label: "tools.repeat_failure_guard",
-      args: { step, tool: name, attempts },
-      result: advisory
-    });
-  }
-  return advisory;
-}
-async function settleReply(run, rawText, result, requested) {
-  const { convo } = run;
-  const text2 = canonicalTurnText(rawText);
-  const tail = convo[convo.length - 1];
-  if (tail?.role === "assistant" && !tail.tool_calls) tail.content = replayTextOf(text2);
-  else convo.push({ role: "assistant", content: replayTextOf(text2) });
-  return persistReply(run, rawText, result, requested);
-}
-async function persistReply(run, rawText, result, requested) {
-  const { c, chatId } = run;
-  const text2 = canonicalTurnText(rawText);
-  const meta = provenanceMetadata(result, requested);
-  const [assistantMsg] = await run.req.persistence.sendMessages(chatId, [{ role: "assistant", content: text2, ...meta ? { metadata: meta } : {} }]);
-  c.streamingText = "";
-  recordAppended(c, assistantMsg);
-  return assistantMsg;
-}
-
-// src/runStore/progressBudget.ts
-function handOffBrief2(reason) {
-  return `${reason} Call hand_off NOW. summary = the research for the coders: everything you and any research sub-agents established that the change needs (files, functions, what they do today, decisions, traps). tasks = each one standalone: the files, the change, and how to know it is done. The coding agents start from exactly what you write here; they do not see this conversation.`;
-}
-var HAND_OFF_DUE_BRIEF = handOffBrief2(`ANALYSIS IS OVER. You have spent ${PLAN_TURN_BUDGET} turns analysing without changing anything.`);
+// src/runStore/changeRequest.ts
 function isChangeRequest(mode, text2) {
   return mode !== "chat" && classifyRequest(text2).intent === "change";
 }
 function budgeted2(run) {
   return isChangeRequest(run.metadata.mode, run.userRequest);
+}
+function progressed(run) {
+  return run.c.codeChanged || run.usedTools.has(HAND_OFF_TOOL) && run.handOffInline !== true;
 }
 
 // src/runStore/requestReading.ts
@@ -39484,6 +39457,45 @@ function deliveryGates(run) {
   ];
 }
 
+// src/runStore/brainRunContext.ts
+var DEDUP_READ_TOOLS = /* @__PURE__ */ new Set(["read_file", "search_code", "list_files", "find_symbol", "file_outline", "semantic_search", "repo_map", "read_compressed", "local_research", "recall_facts"]);
+var isDedupableRead = (name) => DEDUP_READ_TOOLS.has(name) || isRepoStateReadTool(name) || isReadOnlyPlatformTool(name);
+function reportToPolicy(run, event) {
+  if (run.view) return run.view.report(event);
+  return run.policy = reduceRunPolicy(run.policy, event);
+}
+function failureAdvisoryFor(run, name, args, out, step) {
+  const attempts = run.failures.record(name, args);
+  const advisory = repeatedFailureAdvisory(name, attempts, failureReason(out));
+  if (advisory) {
+    pushTrace(run.c, {
+      ts: nowIso(),
+      category: "message",
+      label: "tools.repeat_failure_guard",
+      args: { step, tool: name, attempts },
+      result: advisory
+    });
+  }
+  return advisory;
+}
+async function settleReply(run, rawText, result, requested) {
+  const { convo } = run;
+  const text2 = canonicalTurnText(rawText);
+  const tail = convo[convo.length - 1];
+  if (tail?.role === "assistant" && !tail.tool_calls) tail.content = replayTextOf(text2);
+  else convo.push({ role: "assistant", content: replayTextOf(text2) });
+  return persistReply(run, rawText, result, requested);
+}
+async function persistReply(run, rawText, result, requested) {
+  const { c, chatId } = run;
+  const text2 = canonicalTurnText(rawText);
+  const meta = provenanceMetadata(result, requested);
+  const [assistantMsg] = await run.req.persistence.sendMessages(chatId, [{ role: "assistant", content: text2, ...meta ? { metadata: meta } : {} }]);
+  c.streamingText = "";
+  recordAppended(c, assistantMsg);
+  return assistantMsg;
+}
+
 // src/run/finishSkipsGates.ts
 var FINISH_SKIPS_GATES_LABEL = "loop.finish_skips_delivery_gates";
 async function noteFinishSkipsGates(run, step, content, stopHook) {
@@ -41220,17 +41232,6 @@ function brainCompaction(run) {
   };
 }
 
-// src/runStore/changeRequest.ts
-function isChangeRequest2(mode, text2) {
-  return mode !== "chat" && classifyRequest(text2).intent === "change";
-}
-function budgeted3(run) {
-  return isChangeRequest2(run.metadata.mode, run.userRequest);
-}
-function progressed(run) {
-  return run.c.codeChanged || run.usedTools.has(HAND_OFF_TOOL) && run.handOffInline !== true;
-}
-
 // src/run/brainProgressPorts.ts
 function isReadOnlyCall(tool, args) {
   return isDedupableRead(tool) || isReadOnlyShellCall(tool, args) || isRouterTool(tool);
@@ -41246,7 +41247,7 @@ function brainGuardPorts(run) {
       // A child's report delivered to the inbox (not through `wait_agents`): its files and outcome reach the detector as data.
       childReports: () => run.childReports.splice(0),
       facts: {
-        budgeted: () => budgeted3(run),
+        budgeted: () => budgeted2(run),
         codeChanged: () => run.c.codeChanged,
         progressed: () => progressed(run),
         canAskUser: () => run.canAskUser,
