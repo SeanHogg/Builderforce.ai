@@ -55,7 +55,7 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 
 ## Completion status
 
-Seventeen of the twenty entries meet their acceptance criteria. WC-02, WC-05 and WC-06 remain blocked on the SEC-03 deployed security check. It requires an operator-selected staging target, enabled preview ingress and authorization to verify egress isolation. The manifest, networking and live-preview sections below record the checks already completed.
+Seventeen of the twenty entries meet their acceptance criteria. WC-02, WC-05 and WC-06 remain blocked on the SEC-03 deployed security check. On 2026-12-02 the operator approved ingress and egress verification for the authenticated harness in tenant 1, project 11 (`builderforce.ai`). Deployed preview and egress enforcement results are pending. The manifest, networking and live-preview sections below record the checks already completed.
 
 ## Local acceptance tests
 
