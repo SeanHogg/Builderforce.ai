@@ -15,6 +15,7 @@
     "noUncheckedIndexedAccess": true,
     "lib": ["ES2022"],
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "noEmit": true
   },
   "include": ["src"],
