@@ -12,6 +12,7 @@ import { turnOptimizationDirective } from '../turnOptimization';
 import { canChangeCodeHere, canReviewInPreview, canShipHere } from '../localWorkspaceTools';
 import { previewReviewDirective } from '../previewReview';
 import { ticketToolVocabulary } from '../ticketToolVocabulary';
+import { shipReviewerOf } from '../selfReviewShip';
 import { latestUserText } from './convoText';
 import { attemptedPublishWhileHeld, publishHold } from './publishHold';
 import { runShipPolicy } from './runShipPolicy';
@@ -95,7 +96,7 @@ export function foldRunDirectives(
     });
   }
   if (canShip) {
-    systemPrompt = `${systemPrompt}\n\n${shipDirective(c.shipPolicy, { chatId: serverChatId })}`;
+    systemPrompt = `${systemPrompt}\n\n${shipDirective(c.shipPolicy, { chatId: serverChatId, reviewer: shipReviewerOf(req) })}`;
   }
   // The Studio's twin: its change lives in a preview no one else can reach, so the
   // session reviews it there and the reviewed tickets close (see `previewReview.ts`).

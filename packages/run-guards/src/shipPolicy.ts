@@ -80,6 +80,9 @@ export type PublishVerb = "commit" | "push" | "pull_request" | "cleanup" | "merg
  */
 export type ShipHost = "editor" | "cloud";
 
+/** Who reviews an editor run's diff before it lands: a fresh reviewer the ship gate runs at push / pull request (the person's independent-review setting bound one), or only the author. */
+export type ShipReviewer = "independent" | "self";
+
 /**
  * The local tools that publish work OUT of the checkout: the in-run {@link PUBLISH_TOOLS}
  * plus `git_cleanup_merged` (it deletes the merged branch on origin). ONE list — the
@@ -318,11 +321,22 @@ const NEVER_ASK =
   "This is a standing rule, not a question: never ask the person whether to commit, push or open a pull request (not in prose, not with ask_user), and never ask them to approve a publish — the policy IS their approval.";
 
 const REVIEW_CHECKLIST =
-  "against what the ticket and the user asked for: bugs, leftover debug code, edits unrelated to the task, missing tests or localisation. If you find a problem, FIX it and review again. Do NOT record builtin_reviews_record with verdict \"complete\" yourself: the author never records its own completion review — the independent review the ship gate runs over your diff records it.";
+  "against what the ticket and the user asked for: bugs, leftover debug code, edits unrelated to the task, missing tests or localisation. If you find a problem, FIX it and review again.";
 
-const SELF_REVIEW = `SELF-REVIEW — read your own diff with \`git_diff\` ${REVIEW_CHECKLIST}`;
+const NO_SELF_RECORD =
+  "Do NOT record builtin_reviews_record with verdict \"complete\" yourself: the author never records its own completion review";
 
-const CLOUD_SELF_REVIEW = `SELF-REVIEW — re-read every file you changed ${REVIEW_CHECKLIST}`;
+const INDEPENDENT_REVIEW =
+  `INDEPENDENT REVIEW — read your diff with \`git_diff\` ${REVIEW_CHECKLIST} Then ship: the ship gate hands the diff to a fresh reviewer on a different model before the push or pull request lands, and records its review. If it requests changes, fix them and ship again. ${NO_SELF_RECORD}.`;
+
+const SELF_REVIEW_COMMIT_ONLY =
+  `SELF-REVIEW — read your own diff with \`git_diff\` ${REVIEW_CHECKLIST} ${NO_SELF_RECORD}: an independent reviewer reviews it when the commit is pushed; this run only commits.`;
+
+const SELF_REVIEW =
+  `SELF-REVIEW — read your own diff with \`git_diff\` ${REVIEW_CHECKLIST} ${NO_SELF_RECORD}. No independent reviewer is set up for this run, so your review is the only one before it ships.`;
+
+const CLOUD_SELF_REVIEW =
+  `SELF-REVIEW — re-read every file you changed ${REVIEW_CHECKLIST} ${NO_SELF_RECORD} — the independent review the ship gate runs over your diff records it.`;
 
 /** Who merges the pull request, and whether a review must be recorded first — from the policy. */
 function mergeSentence(p: ShipPolicy): string {
@@ -357,9 +371,11 @@ function shipStep(p: ShipPolicy, host: ShipHost): string {
   }
 }
 
-/** The self-review step: the editor reads its diff with `git_diff`; a cloud run re-reads the files it changed. */
-function selfReview(host: ShipHost): string {
-  return host === "cloud" ? CLOUD_SELF_REVIEW : SELF_REVIEW;
+/** The review step. Cloud: re-read the files. Editor: an independent reviewer when one is bound and this mode pushes; otherwise the author's review, saying when the independent one runs. */
+function reviewStep(p: ShipPolicy, host: ShipHost, reviewer: ShipReviewer): string {
+  if (host === "cloud") return CLOUD_SELF_REVIEW;
+  if (reviewer === "self") return SELF_REVIEW;
+  return p.mode === "commit" ? SELF_REVIEW_COMMIT_ONLY : INDEPENDENT_REVIEW;
 }
 
 function closeStep(p: ShipPolicy, trackingTicket: string, host: ShipHost): string {
@@ -385,9 +401,15 @@ function closeStep(p: ShipPolicy, trackingTicket: string, host: ShipHost): strin
  * `chatId`, when the run has a server chat, names where its tracking ticket is listed.
  * `host` (default `editor`) picks the wording: a `cloud` host's run never publishes itself, so
  * its ship and close steps name no git tools — the platform opens the pull request.
+ * `reviewer` (default `self`, the claim that is true when nothing is known) says who reviews an
+ * editor run's diff: `independent` when the host bound a reviewer, so step 2 names the ship gate's
+ * reviewer. A cloud host ignores it.
  */
-export function shipDirective(p: ShipPolicy, context: { chatId?: number | null; host?: ShipHost } = {}): string {
+export function shipDirective(
+  p: ShipPolicy, context: { chatId?: number | null; host?: ShipHost; reviewer?: ShipReviewer } = {},
+): string {
   const host = context.host ?? "editor";
+  const reviewer = context.reviewer ?? "self";
   const head = `SHIP POLICY — ${modeSentence(p, host)} (\`${p.mode}\`, set by ${shipSourceLabel(p)}). ${NEVER_ASK}`;
   if (p.mode === "leave_uncommitted") {
     const who = p.source === "subagent"
@@ -408,7 +430,7 @@ export function shipDirective(p: ShipPolicy, context: { chatId?: number | null; 
   return (
     `${head} When your turn changes code, finish it in this order:\n` +
     `1. VERIFY — ${VERIFY_STEP}\n` +
-    `2. ${selfReview(host)}\n` +
+    `2. ${reviewStep(p, host, reviewer)}\n` +
     `3. ${shipStep(p, host)}\n` +
     `4. ${closeStep(p, trackingTicket, host)}\n` +
     `5. ${finalReportLine(p)}\n` +
@@ -422,7 +444,7 @@ export function shipDirective(p: ShipPolicy, context: { chatId?: number | null; 
  * THE "you left it unshipped" re-prompt, or null when the mode ships nothing. Concedes the
  * edit is made and names what is left, rather than accusing the model of doing nothing.
  */
-export function shipNudge(p: ShipPolicy, host: ShipHost = "editor"): string | null {
+export function shipNudge(p: ShipPolicy, host: ShipHost = "editor", reviewer: ShipReviewer = "self"): string | null {
   if (p.mode === "leave_uncommitted") return null;
   if (host === "cloud") {
     return (
@@ -436,9 +458,12 @@ export function shipNudge(p: ShipPolicy, host: ShipHost = "editor"): string | nu
     : p.mode === "commit_push"
       ? "`git_commit` (allowBaseBranch:true, exactly the paths you changed) and `git_push` (allowBaseBranch:true)"
       : "`git_commit` on a `branch` (exactly the paths you changed), `git_push` that branch and `open_pull_request`";
+  const review = reviewer === "independent" && p.mode !== "commit"
+    ? "Then review your diff with `git_diff` — the ship gate's independent reviewer reviews it again before it lands"
+    : "Then self-review your diff with `git_diff`";
   return (
     `You changed code in this run and ended the turn without shipping it. The ship policy is \`${p.mode}\` (set by ${shipSourceLabel(p)}) — finish it now, without asking:` +
-    ` verify it — ${VERIFY_STEP} Then self-review your diff with \`git_diff\`, then ${ship}.` +
+    ` verify it — ${VERIFY_STEP} ${review}, then ${ship}.` +
     " If you genuinely cannot ship — the change is unfinished, or verification fails and you cannot fix it — say so plainly at the TOP of your answer and name exactly what is left."
   );
 }

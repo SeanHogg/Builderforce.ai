@@ -37,6 +37,13 @@ export const CanvasSceneGeneratorPanel = dynamic(
   { ssr: false },
 );
 
+// The `timeline` surface — a video object's editor at full size. Split so a board that
+// never opens a video does not carry the timeline editor in its main chunk.
+export const CanvasTimelineSurface = dynamic(
+  () => import('./CanvasTimelineSurface').then((module) => module.CanvasTimelineSurface),
+  { ssr: false },
+);
+
 // The `model3d` surface — a hand-built 3D model at full size. Real WebGL, so it is split
 // for the same reason the world is: a board that never opens a model must not pay for three.js.
 export const CanvasModel3dSurface = dynamic(

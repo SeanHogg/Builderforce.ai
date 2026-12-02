@@ -65,7 +65,16 @@ describe('career tool catalog', () => {
       // mutates a TENANT'S OWN data rather than something another person reads —
       // and the reason its description insists on a dry run first.
       'hr.hrms_sync',
+      // Publishes to a public job board under the workspace's name.
+      'recruiter.publish_job',
     ].sort());
+  });
+
+  it('declares recruiter.publish_job and hr.profile_audit, and keeps the publisher out of the guest vocabulary', () => {
+    const ids = new Set(CAREER_TOOLS.map((t) => t.tool));
+    expect(ids.has('recruiter.publish_job')).toBe(true);
+    expect(ids.has('hr.profile_audit')).toBe(true);
+    expect(GUEST_SAFE_CAREER_TOOLS).not.toContain('recruiter.publish_job');
   });
 
   /**

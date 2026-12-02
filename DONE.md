@@ -1,3 +1,33 @@
+## ✅ RESOLVED 2026-12-02 — Workspace convergence (UP-G020, UP-G021) and push guards
+
+- **Push guard: `lib/api.ts` size.** The IDE ↔ repo bridge moved to `frontend/src/lib/ideRepoApi.ts`; `api.ts` exports `projectsRequest` for it. `RepoSyncControl.tsx` and `GitHubDeployPanel.tsx` import from the new file.
+- **Push guard: empty `.catch`.** The `DeployRunsPanel.tsx` poll reports through `recordedFailure` and keeps the last good read.
+- **UP-G020.** `openedBoardHref(opened, extra, lens)` builds the URL through `canvasLensSessionPath`. `BuildCanvasRedirect` takes `lens` and `onUnresolved`. `StudioProjectRoute` wraps it, and `app/studio/project/[id]/page.tsx` uses it for plain links; chat and Publish deep links keep the IDE page.
+- **UP-G021.** `builderforce.openAppWorkspace` (`clients/vscode/src/extension.ts`, `package.json`, five `package.nls` and five `l10n` catalogs) opens the `app` surface. `WorkspaceEntrySurface` in `workspace/workspaceInit.ts` names the entry-surface type once.
+
+## ✅ RESOLVED 2026-12-02 — AE-G047 (ship-step wording follows the configured reviewer)
+
+- **Decision (user, 2026-12-02).** The wording is conditional; the editor does not always bind a reviewer. The person's `independentReview` setting (`off` / `auto` / `required`, plus the pinned-model rule in `clients/vscode/src/verify/shipPorts.ts`) stays the control, so `shipPorts.ts` is unchanged.
+- **Three variants** in `packages/run-guards/src/shipPolicy.ts` (`ShipReviewer`, `reviewStep`): INDEPENDENT REVIEW when a reviewer is bound and the mode pushes; SELF-REVIEW saying an independent reviewer reviews it when the commit is pushed (`commit` mode); SELF-REVIEW saying no independent reviewer is set up (none bound, and the default). Cloud wording is byte-for-byte unchanged. `shipNudge` follows the same rule.
+- **Where the reviewer runs.** The ship gate runs it at `git_push` and `open_pull_request` (`runOutgoingGate`), not at `git_commit`.
+- **Wiring.** `shipReviewerOf(req)` in `brain-embedded/src/selfReviewShip.ts` is the one place the fact is derived; `runPreambleDirectives.ts` and `deliveryGates.ts` use it.
+- **Snapshots.** `ship-gate`, `child-report-ship-gate` and `handed-off-commands` were regenerated (only the directive string changed) and approved in `scripts/tests-unchanged.approved.mjs`. `fold-in-tool-loop` already differs from the agent (`role` chat vs code) independent of this change; it was left untouched.
+
+## ✅ RESOLVED 2026-12-02 — Media lens and convergence review (UP-G019, UP-G022; UP-G020 part)
+
+- **UP-G019 — closed, not a duplicate.** `CanvasAppWorkspace.tsx:163` already renders the shared `WorkspaceSidePanels`, so the Canvas app and the Web IDE share `SitePublishPanel` and `FilesPanel`. `CanvasPublishPanel` is the marketplace "Sell" listing and `CanvasFilesPanel` is the board-artifact and Drive library; merging them would mix two domain concepts.
+- **UP-G022 — decided and shipped (2026-12-02, user: the video engine belongs in the Media lens).** `lib/canvasLens.ts` has a `media` row and a `CanvasLensDef.entryObject` field; `/media/<sessionId>` (`app/media/[sessionId]/page.tsx`) mounts `CreationSessionClient` with `lens="media"`. `hooks/useCanvasEntryObject.ts` opens the board's video in the timeline, or creates one when the viewer can edit (a viewer with no video stays on the board). `CanvasTimelineSurface` is lazy-loaded (`canvasLazyPanels.ts`). `/studio/local` honours `?lens=media` through `isCanvasLens`. `/media/<id>` is classified as an app route (`shellRouting.ts`, since `/media` is a public page) and is cross-origin isolated (`middleware.ts`). `surface.media.defaultVideoTitle` is in all five catalogs.
+- **UP-G020 (part).** The Media lens is shipped. The `/studio/project/[id]` merge stays open, blocked on session ↔ project identity. `/p/` is the public poll route, so lenses keep one path per lens.
+
+## ✅ RESOLVED 2026-12-02 — Gap register batch (HOST-G017, DEFER-G012, AE-G026, MAINT-G010, AE-G003; HOST-G004 part)
+
+- **HOST-G017.** The OAuth welcome, OAuth magic-link, auth welcome, account-type-selected and admin password-reset emails go through `background(c, …)` (`presentation/middleware/background.ts`, now with an optional operation label that reports a failure) with `onDeliveryFailure: 'return'` and a `deliveryType`, so they are kept alive past the response and a provider failure is written to the delivery ledger.
+- **DEFER-G012.** `tenantAssetStore.ts` allows `audio/mp4` and `audio/x-m4a`; tests in `tenantAssetStore.test.ts` and `tenantAssetStore.publish.test.ts`.
+- **AE-G026.** `finalSource` returns `"forced"` for a final menu that is the guards' own forced-ladder finish passed through by the surface; `runTurn.ts` treats it as `finalTurn`, so the turn keeps the run's role. It spends nothing. Test in `finalTurnKernel.test.ts`.
+- **MAINT-G010.** `recruiter.publish_job` (mutating, replays `POST /api/ats/postings/:id/distributions`, excluded from the unattended cloud toolset) and `hr.profile_audit` (pure, wraps `auditProfile`) are in `careerToolCatalog.ts`.
+- **AE-G003.** `LocalFirstTransaction.deleteMapping` plus `LocalFirstDelta.deletedMappings`; `retireMisfiledLinks` drops the stray's mapping. Test in `pulledChatTicketLink.test.ts`.
+- **HOST-G004 (part).** `builderforceJsonDetector.ts` returns a `manifest-invalid-json` warning on invalid JSON; the rest of the entry stays open.
+
 ## ✅ RESOLVED 2026-12-02 — Gap register accuracy review
 
 - **AE-G016.** `offline.session` is emitted at `clients/vscode/src/telemetry/offlineSession.ts:19`; `delta.card_opened` and `delta.finding_action` at `clients/vscode/src/runDelta/runDeltaSurface.ts:45,49,53`, with tests beside each.

@@ -1,6 +1,8 @@
 import { render, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { fetchProject } from '@/lib/api';
+import { ensureIdeProjectForStorage } from '@/lib/ideProjectsApi';
+import { creationSessionsApi } from '@/lib/builderforceApi';
 import { legacyCreationHref } from '@/lib/canvas/legacyCreationRoute';
 import { BuildCanvasRedirect } from './BuildCanvasRedirect';
 
@@ -29,4 +31,25 @@ it('keeps resolving the same build when activity attribution is removed', async 
   navigation.search = '?chat=8';
   view.rerender(<BuildCanvasRedirect projectRef="4" />);
   await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
+});
+
+it('opens the board in the requested lens', async () => {
+  navigation.router.replace.mockClear();
+  navigation.search = '';
+  vi.mocked(fetchProject).mockResolvedValue({ id: 4 } as never);
+  vi.mocked(ensureIdeProjectForStorage).mockResolvedValue({ id: 9 } as never);
+  vi.mocked(creationSessionsApi.openIdeProject).mockResolvedValue({ sessionId: 's1', objectId: null } as never);
+  render(<BuildCanvasRedirect projectRef="4" lens="studio" />);
+  await waitFor(() => expect(navigation.router.replace).toHaveBeenCalled());
+  expect(navigation.router.replace.mock.calls[0][0]).toMatch(/^\/studio\//);
+});
+
+it('hands an unresolved board to onUnresolved instead of leaving the page', async () => {
+  navigation.router.replace.mockClear();
+  navigation.search = '';
+  vi.mocked(fetchProject).mockRejectedValue(new Error('nope'));
+  const onUnresolved = vi.fn();
+  render(<BuildCanvasRedirect projectRef="4" onUnresolved={onUnresolved} />);
+  await waitFor(() => expect(onUnresolved).toHaveBeenCalledOnce());
+  expect(navigation.router.replace).not.toHaveBeenCalled();
 });

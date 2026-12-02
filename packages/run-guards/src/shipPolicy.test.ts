@@ -206,6 +206,44 @@ describe("shipDirective / shipNudge", () => {
     expect(n).not.toMatch(/zero tool calls/);
     expect(shipNudge(DEFAULT_SHIP_POLICY)).toMatch(/do not push/);
   });
+
+  it("an independent reviewer is named only where the ship gate runs it (push / pull request)", () => {
+    for (const mode of ["commit_push", "pull_request"] as const) {
+      const d = shipDirective(shipPolicyOf(mode, "project_settings"), { reviewer: "independent" });
+      expect(d).toContain("INDEPENDENT REVIEW —");
+      expect(d).not.toContain("SELF-REVIEW —");
+      expect(d).toContain("fresh reviewer");
+      expect(d).toMatch(/Do NOT record builtin_reviews_record with verdict "complete" yourself/);
+      const order = ["1. VERIFY", "2. INDEPENDENT REVIEW", "3. SHIP", "4. CLOSE", "5. FINAL REPORT"].map((s) => d.indexOf(s));
+      expect(order.every((i) => i >= 0)).toBe(true);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+    }
+  });
+
+  it("in commit mode the independent review is described as happening at push", () => {
+    const d = shipDirective(shipPolicyOf("commit", "project_settings"), { reviewer: "independent" });
+    expect(d).toContain("SELF-REVIEW —");
+    expect(d).toContain("reviews it when the commit is pushed");
+  });
+
+  it("with no reviewer bound the directive does not claim an independent review", () => {
+    const p = shipPolicyOf("commit_push", "project_settings");
+    for (const d of [shipDirective(p), shipDirective(p, { reviewer: "self" })]) {
+      expect(d).toContain("No independent reviewer is set up for this run");
+      expect(d).not.toContain("independent review the ship gate runs");
+    }
+  });
+
+  it("a cloud host ignores the reviewer", () => {
+    const p = shipPolicyOf("pull_request", "project_settings");
+    expect(shipDirective(p, { host: "cloud", reviewer: "independent" })).toBe(shipDirective(p, { host: "cloud" }));
+  });
+
+  it("the nudge names the independent reviewer only where it runs", () => {
+    expect(shipNudge(shipPolicyOf("commit_push", "project_settings"), "editor", "independent")).toContain("independent reviewer");
+    expect(shipNudge(shipPolicyOf("commit", "project_settings"), "editor", "independent")).toContain("self-review");
+    expect(shipNudge(shipPolicyOf("commit_push", "project_settings"))).toContain("self-review");
+  });
 });
 
 describe("gh pr merge / gh pr new", () => {

@@ -29,6 +29,7 @@ import {
 } from '@/lib/siteApi';
 import { useFormat } from '@/i18n/useFormat';
 import { faultMessage } from '@/lib/apiClient';
+import { recordedFailure } from '@/lib/reportError';
 
 /** How often an unfinished run is re-read. */
 export const DEPLOY_RUNS_POLL_MS = 5000;
@@ -117,10 +118,10 @@ export function DeployRunsPanel({ projectId }: DeployRunsPanelProps) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    fetchDeployRuns(projectId).then(setData).catch(() => {
-      // error-logging: a status view — keep the last good read (the panel stays hidden if
-      // there never was one) rather than blanking it on one failed poll.
-    });
+    // A failed poll keeps the last good read rather than blanking the panel.
+    void fetchDeployRuns(projectId)
+      .catch(recordedFailure('Reading deploy runs', null))
+      .then((next) => { if (next) setData(next); });
   }, [projectId]);
 
   useEffect(load, [load]);

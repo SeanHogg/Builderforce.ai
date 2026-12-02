@@ -206,6 +206,10 @@ describe("diffSessionWorktree", () => {
       if (args[0] === "diff" && args[1] === "--name-only") {
         return { stdout: "src/b.ts\nsrc/a.ts\n" };
       }
+      if (args[0] === "diff" && args[1] === "--no-index") {
+        // `git diff --no-index` exits 1 when the files differ.
+        return { stdout: "diff --git a/src/new.ts b/src/new.ts\nnew file mode 100644\n", code: 1 };
+      }
       if (args[0] === "diff") {
         return { stdout: "diff --git a/src/a.ts b/src/a.ts\n" };
       }
@@ -216,7 +220,10 @@ describe("diffSessionWorktree", () => {
     });
     const result = await diffSessionWorktree(worktree, run);
     expect(result).toEqual({
-      diff: "diff --git a/src/a.ts b/src/a.ts\n",
+      diff:
+        "diff --git a/src/a.ts b/src/a.ts\n" +
+        "diff --git a/src/new.ts b/src/new.ts\nnew file mode 100644\n" +
+        "diff --git a/src/new.ts b/src/new.ts\nnew file mode 100644\n",
       files: ["src/a.ts", "src/b.ts", "src/new.ts"],
       truncated: false,
     });
@@ -224,6 +231,8 @@ describe("diffSessionWorktree", () => {
       ["git", "-C", worktree.path, "diff", SHA, "--"],
       ["git", "-C", worktree.path, "diff", "--name-only", SHA, "--"],
       ["git", "-C", worktree.path, "ls-files", "--others", "--exclude-standard"],
+      ["git", "-C", worktree.path, "diff", "--no-index", "--", "/dev/null", "src/new.ts"],
+      ["git", "-C", worktree.path, "diff", "--no-index", "--", "/dev/null", "src/a.ts"],
     ]);
   });
 

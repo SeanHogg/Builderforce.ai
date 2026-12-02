@@ -169,6 +169,7 @@
   "Copying automatically was blocked here — the report is selected below, press Ctrl/Cmd+C to copy it.": "Copying automatically was blocked here — the report is selected below, press Ctrl/Cmd+C to copy it.",
   "Could not build the chat diagnostics report.": "Could not build the chat diagnostics report.",
   "Could not create a Canvas session: {0}": "Could not create a Canvas session: {0}",
+  "Could not open the app workspace: {0}": "Could not open the app workspace: {0}",
   "Could not open Creation Sessions: {0}": "Could not open Creation Sessions: {0}",
   "Could not open {0} — it may already be deleted. Review it in Source Control.": "Could not open {0} — it may already be deleted. Review it in Source Control.",
   "Could not re-read the memory file to compact it.": "Could not re-read the memory file to compact it.",

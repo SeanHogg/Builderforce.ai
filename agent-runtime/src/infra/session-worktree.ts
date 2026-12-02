@@ -244,9 +244,26 @@ function capDiff(diff: string): { diff: string; truncated: boolean } {
   };
 }
 
+/** Diff of one untracked file as an addition. `--no-index` exits 1 when the files differ. */
+async function diffUntrackedFile(run: RunCommand, worktreePath: string, file: string): Promise<string> {
+  const result = await runGit(run, [
+    "-C",
+    worktreePath,
+    "diff",
+    "--no-index",
+    "--",
+    "/dev/null",
+    file,
+  ]);
+  if (result.code !== 0 && result.code !== 1) {
+    throw gitFailure("diff --no-index", result);
+  }
+  return result.stdout;
+}
+
 /**
- * Diff of tracked changes (committed or not) since the worktree was created. Untracked files
- * have no diff body but are listed in `files` so callers can see every touched path.
+ * Diff of everything changed (committed or not) since the worktree was created. Untracked files
+ * are included as additions and listed in `files`.
  */
 export async function diffSessionWorktree(
   worktree: SessionWorktree,
@@ -269,8 +286,12 @@ export async function diffSessionWorktree(
     "--others",
     "--exclude-standard",
   ]);
-  const files = Array.from(new Set([...splitLines(changed), ...splitLines(untracked)])).toSorted();
-  return { ...capDiff(diff), files };
+  const untrackedFiles = splitLines(untracked);
+  const untrackedDiffs = await Promise.all(
+    untrackedFiles.map((file) => diffUntrackedFile(run, worktree.path, file)),
+  );
+  const files = Array.from(new Set([...splitLines(changed), ...untrackedFiles])).toSorted();
+  return { ...capDiff(`${diff}${untrackedDiffs.join("")}`), files };
 }
 
 function validateCommitMessage(message: string): string {

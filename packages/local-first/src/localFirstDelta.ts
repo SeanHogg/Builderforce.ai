@@ -53,6 +53,8 @@ export interface LocalFirstDelta {
   /** Journal events acknowledged (removed from the pending queue). */
   acknowledgedEvents?: string[];
   mappings?: ServerMapping[];
+  /** Mappings removed, by `mappingKey`. An older reader ignores it, which is harmless: readers skip a retired stray's mapping. */
+  deletedMappings?: string[];
   receipts?: SyncReceipt[];
   /**
    * Receipts dropped (by event id) — IN MEMORY only: what a window applies after it published a
@@ -104,6 +106,7 @@ export function isEmptyDelta(delta: LocalFirstDelta): boolean {
     && !delta.events?.length
     && !delta.acknowledgedEvents?.length
     && !delta.mappings?.length
+    && !delta.deletedMappings?.length
     && !delta.receipts?.length
     && !delta.conflicts?.length
     && !(delta.cursors && Object.keys(delta.cursors).length > 0)

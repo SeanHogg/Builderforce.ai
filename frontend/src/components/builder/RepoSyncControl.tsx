@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Select } from '@/components/Select';
-import { ideRepoApi, type RepoSyncStatus } from '@/lib/api';
+import { ideRepoApi, type RepoSyncStatus } from '@/lib/ideRepoApi';
 import { integrationsApi, type IntegrationCredential } from '@/lib/builderforceApi';
 import { usePanelTask } from '@/hooks/usePanelTask';
 import { useConfirm } from '@/components/confirmContext';

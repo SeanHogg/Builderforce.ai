@@ -10,7 +10,7 @@ import { isRestatedReply, restatedReplyNudge } from '../restatedReply';
 import { ticketToolVocabulary } from '../ticketToolVocabulary';
 import { leftChangeUnreviewed, unreviewedChangeNudge } from '../previewReview';
 import { shipNudge } from '@builderforce/run-guards';
-import { leftChangeUnshipped } from '../selfReviewShip';
+import { leftChangeUnshipped, shipReviewerOf } from '../selfReviewShip';
 import { runLeftDelegationUndone } from './earlyDelegation';
 import { runTrace } from './runCells';
 import type { BrainRunContext } from './brainRunContext';
@@ -46,7 +46,7 @@ export function deliveryGates(run: BrainRunContext): DeliveryGate[] {
       id: 'brain.ship',
       entersVerify: true,
       applies: () => !run.shipRecoveryUsed && leftChangeUnshipped({ ...facts(), policy: run.shipPolicy }),
-      nudge: () => shipNudge(run.shipPolicy) ?? '',
+      nudge: () => shipNudge(run.shipPolicy, 'editor', shipReviewerOf(run.req)) ?? '',
       trace: { label: 'loop.recover_unshipped_change', args: files, result: "Run changed code and ended without shipping it under its ship policy — re-prompted to verify, self-review and ship as the policy says." },
       spend: () => { run.shipRecoveryUsed = true; },
     },

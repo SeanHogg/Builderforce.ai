@@ -4,6 +4,7 @@
  * provider tree; consumed by ConditionalAppShell.
  */
 
+import { lensForRoute } from './canvasLens';
 import { PANEL_SURFACES } from './publicDestinations';
 
 /**
@@ -317,6 +318,9 @@ export function classifyShell(pathname: string): ShellKind {
   if (NO_CHROME_PREFIXES.some((p) => underPrefix(pathname, p))) return 'none';
   if (FOOTER_ONLY_PATHS.includes(pathname)) return 'footer';
   if (pathname === '/') return 'public';
+  // A board seen through a lens is an app route even when its path sits under a public
+  // prefix (`/media/<sessionId>` beside the public `/media` page).
+  if (lensForRoute(pathname)) return 'app';
   // A reference surface is public BY DEFINITION — that is the half of §11.4.5
   // that makes the other half cheap. Reading it off the registry rather than
   // off a second prefix list is what stops the two from disagreeing.

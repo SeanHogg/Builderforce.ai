@@ -243,6 +243,8 @@ export class CommittedState {
       this.pendingCounts.add(event);
       change.event();
     }
+    // Deletes run before puts, so a delete followed by a put in one transaction ends up as the put.
+    for (const key of delta.deletedMappings ?? []) if (this.mappings.delete(key)) change.sync();
     for (const raw of delta.mappings ?? []) {
       this.adoptMapping(normalizeServerMapping(raw));
       change.sync();

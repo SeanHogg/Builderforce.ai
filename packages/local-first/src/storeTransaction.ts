@@ -301,6 +301,11 @@ export class Transaction implements LocalFirstTransaction {
     return clone(this.mappings.get(mappingKey({ entityType, clientEntityId, destination })));
   }
 
+  async deleteMapping(entityType: LocalEntityType, clientEntityId: string, destination: EntityDestination): Promise<void> {
+    this.assertMutable();
+    this.mappings.delete(mappingKey({ entityType, clientEntityId, destination }));
+  }
+
   async mappingByServerId(entityType: LocalEntityType, serverId: string | number, scope?: EntityScope): Promise<ServerMapping | undefined> {
     return clone(findByServerId(() => this.mappings.values(), entityType, serverId, scope));
   }
@@ -369,6 +374,8 @@ export class Transaction implements LocalFirstTransaction {
     if (acknowledgedEvents.length > 0) delta.acknowledgedEvents = acknowledgedEvents;
     const mappings = [...this.mappings.upserts()].map(([, row]) => row);
     if (mappings.length > 0) delta.mappings = mappings;
+    const deletedMappings = [...this.mappings.removedKeys()];
+    if (deletedMappings.length > 0) delta.deletedMappings = deletedMappings;
     const receipts = [...this.receipts.upserts()].map(([, row]) => row);
     if (receipts.length > 0) delta.receipts = receipts;
     const conflicts = [...this.conflictRows.upserts()].map(([, row]) => row);

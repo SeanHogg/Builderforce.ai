@@ -254,7 +254,9 @@ async function route(request: NextRequest): Promise<NextResponse> {
     // SharedArrayBuffer), so Run still works after a soft navigation in from a page that
     // was not isolated; only the in-page WASM threads would fall back. The bare `/studio`
     // home is a public page and is not isolated.
-    || pathname.startsWith(`${STUDIO_ROUTE}/`);
+    || pathname.startsWith(`${STUDIO_ROUTE}/`)
+    // The Media lens (`/media/<sessionId>`) is the same board, so it needs the same isolation.
+    || pathname.startsWith('/media/');
 
   // Embedded surfaces (/embed/*) are framed cross-origin by host apps (e.g.
   // BurnRateOS). They authenticate via postMessage (not cookies), so we must NOT
@@ -336,6 +338,8 @@ export const config = {
     // Studio route itself for its IDE page's isolation headers.
     '/',
     '/studio/:path*',
+    // The Media lens's boards (`/media/<sessionId>`), for the same isolation headers.
+    '/media/:path*',
     // Single root-level segment: the surface `[burnrateDomain]` catches, and the
     // only reason middleware sees marketing paths at all. Known segments fall
     // through untouched (see `isUnknownRootSlug`), so behaviour for every

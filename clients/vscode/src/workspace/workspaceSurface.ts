@@ -16,7 +16,7 @@ import type { ModelFileServer } from "../hostBfi/modelFileServer";
 import { captureFromEditor, navigateFromCanvas, openCapturedFile } from "../panels/canvasHostActions";
 import type { WorkspaceCanvasSession } from "./workspaceSession";
 import { postToWebview, respondToWebview, type WebviewInbound, type WebviewOwner } from "../panels/webviewHostBridge";
-import { buildWorkspaceInit } from "./workspaceInit";
+import { buildWorkspaceInit, type WorkspaceEntrySurface } from "./workspaceInit";
 import { createLateRepushLimit } from "./initBudget";
 import { LocalFetchProxy } from "../tools/localFetchProxy";
 import { pickWorkspaceContext } from "../context/contextPicker";
@@ -217,7 +217,7 @@ export class WorkspaceSurface implements vscode.Disposable {
     /** The board for a canvas surface. Sidebar chat opens its board separately. */
     private session: WorkspaceCanvasSession | undefined,
     /** Which surface the LAST entry asked for. */
-    private surfaceRequest: "chat" | "graph",
+    private surfaceRequest: WorkspaceEntrySurface,
     intent?: BrainIntent,
   ) {
     if (intent) this.pendingIntents.push(intent);
@@ -254,7 +254,7 @@ export class WorkspaceSurface implements vscode.Disposable {
    * request and the canvas honours it above its own stored preference (see
    * `initialSurface` in `CreationCanvas`).
    */
-  switchTo(surface: "chat" | "graph", session: WorkspaceCanvasSession): void {
+  switchTo(surface: WorkspaceEntrySurface, session: WorkspaceCanvasSession): void {
     this.surfaceRequest = surface;
     this.session = session;
     this.refresh();

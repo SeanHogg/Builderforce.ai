@@ -54,7 +54,8 @@ export const ALLOWED_ASSET_TYPES: readonly string[] = [
   'text/plain', 'text/markdown', 'text/csv',
   'application/json',
   'video/webm', 'video/mp4',
-  'audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg',
+  // .m4a podcast audio: browsers send audio/mp4 or audio/x-m4a.
+  'audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/x-m4a',
   // A podcast's Podcast 2.0 chapters file (served to podcast apps via a publish signature).
   'application/json+chapters',
   // Office OpenXML — deck templates (.pptx) to fill, plus .docx/.xlsx.

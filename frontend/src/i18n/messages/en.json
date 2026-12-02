@@ -28004,6 +28004,9 @@
           "jump": "Jump"
         }
       },
+      "media": {
+        "defaultVideoTitle": "Untitled video"
+      },
       "backToBoard": "Back to the board",
       "objectLabel": "{title}, at full size",
       "switcher": "Canvas view",

@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import CreationSessionClient from '@/components/canvas/CreationSessionClient';
 import { useBoardSyncOutcome } from '@/components/canvas/useBoardSyncOutcome';
 import { useAuth } from '@/lib/AuthContext';
-import { canvasLensSessionPath, type CanvasLens } from '@/lib/canvasLens';
+import { canvasLensSessionPath, isCanvasLens, type CanvasLens } from '@/lib/canvasLens';
 import { DEVICE_BOARD_PARAM, isBrowserOnline, isDeviceBoardId } from '@/lib/studio/studioHost';
 
 /** The board named by `?board=`, opened from this device's replica. */
@@ -30,5 +30,6 @@ export default function DeviceBoardClient() {
   const params = useSearchParams();
   const boardId = params.get(DEVICE_BOARD_PARAM);
   if (!isDeviceBoardId(boardId)) return <p role="alert" style={{ padding: 24 }}>{t('notFound')}</p>;
-  return <DeviceBoard boardId={boardId.toLowerCase()} lens={params.get('lens') === 'canvas' ? 'canvas' : 'studio'} />;
+  const lensParam = params.get('lens');
+  return <DeviceBoard boardId={boardId.toLowerCase()} lens={isCanvasLens(lensParam) ? lensParam : 'studio'} />;
 }

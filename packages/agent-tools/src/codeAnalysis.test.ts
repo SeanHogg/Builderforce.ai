@@ -35,7 +35,7 @@ describe('measured code analysis', () => {
       stdout: command.includes('depcruise') ? JSON.stringify(dependency) : command.includes('knip') ? JSON.stringify(unused) : '' }));
     const result = await analyzeCodebaseTool.execute({}, { caps: { shell: { run }, repoRead: { readFile: async () => ({ ok: true, content: JSON.stringify(duplicates) }) } } } as never);
     expect((result.data.snapshot as CodeAnalysisSnapshot).issues).toHaveLength(4);
-    expect(run.mock.calls.some(([command]) => command.includes('typescript@5.6.3'))).toBe(true);
+    expect(run.mock.calls.some(([command]) => command.includes('typescript@6.0.2'))).toBe(true);
     run.mockImplementation(async () => { throw new Error('npm unavailable'); });
     const failed = await analyzeCodebaseTool.execute({}, { caps: { shell: { run } } } as never);
     expect((failed.data.snapshot as CodeAnalysisSnapshot).tools.every((t) => t.status === 'failed')).toBe(true);

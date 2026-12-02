@@ -4,6 +4,7 @@ import { editorChatState, sessionTabIcon, sessionTabPrefix } from "../diagnostic
 import { WebviewPanelBase } from "./webviewShared";
 import { workspaceCanvasSession, type WorkspaceCanvasSession } from "../workspace/workspaceSession";
 import { WorkspaceSurface, type BrainInbound, type BrainIntent } from "../workspace/workspaceSurface";
+import type { WorkspaceEntrySurface } from "../workspace/workspaceInit";
 
 
 /**
@@ -37,7 +38,7 @@ export class BuilderForcePanel extends WebviewPanelBase<BrainInbound> {
   static async open(
     ctx: vscode.ExtensionContext,
     intent?: BrainIntent,
-    opts?: { surface?: "chat" | "graph"; sessionId?: string },
+    opts?: { surface?: WorkspaceEntrySurface; sessionId?: string },
   ): Promise<void> {
     const mode = getSessionTabMode();
     const surface = opts?.surface ?? "chat";
@@ -94,7 +95,7 @@ export class BuilderForcePanel extends WebviewPanelBase<BrainInbound> {
     ctx: vscode.ExtensionContext,
     intent: BrainIntent | undefined,
     private readonly mode: SessionTabMode,
-    surface: "chat" | "graph",
+    surface: WorkspaceEntrySurface,
     session: WorkspaceCanvasSession,
   ) {
     super(ctx, { viewType: "builderforce.workspace", title: "BuilderForce", htmlTitle: "BuilderForce" });

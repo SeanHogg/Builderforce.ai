@@ -46,8 +46,11 @@ export interface TurnSelection {
    * role) or the surface's own final turn (`TurnMenu.final`, routed as any no-tool turn the surface asks).
    */
   final?: true;
-  /** Who made the turn final: the guards' A3 finish (spent by `finalTurnDone` once answered) or the surface's menu. */
-  finalBy?: "guards" | "surface";
+  /**
+   * Who made the turn final: the guards' A3 finish (spent by `finalTurnDone` once answered), the guards' forced-ladder finish
+   * (`ladder.ts` `finishTurn`) that the surface passed through (keeps the run's role, spends nothing), or the surface's own menu.
+   */
+  finalBy?: "guards" | "forced" | "surface";
   /** What the guards' forced-turn ladder decided for this step (`GuardsHook.forcedTurn`). */
   forced?: ForcedTurnResult;
   /**
@@ -147,8 +150,9 @@ export async function completeTurn(
   // The model policy is asked about the tools this turn will ADVERTISE: a turn with none
   // is conversation, and asks for the `chat` role.
   // A3's final turn has no tools but is NOT conversation: it keeps the run's role and model (`PolicyContext.finalTurn`).
+  // The guards' forced-ladder finish ("forced") is the same: the guards made it final, the surface only passed it through.
   // A surface's own final turn (`TurnMenu.final`) routes as the surface always asked it (a no-tool turn): only its judgement changes.
-  const mctx = { ...pctx, tools, ...(made?.finalBy === "guards" ? { finalTurn: true as const } : {}) };
+  const mctx = { ...pctx, tools, ...(made?.finalBy === "guards" || made?.finalBy === "forced" ? { finalTurn: true as const } : {}) };
   const decision = await hooks.model.resolve(mctx);
   // The model ASKED for: the policy's pick - absent on purpose after a pin was released -
   // else, only when no policy spoke, the pin. Never the model a previous turn was served,

@@ -15,6 +15,7 @@ function runCtx(shipPolicy: ShipPolicy): BrainRunContext {
     priorReply: null,
     publishHold: null,
     shipPolicy,
+    req: {},
     shipRecoveryUsed: false,
     reviewRecoveryUsed: false,
     delegationRecoveryUsed: false,

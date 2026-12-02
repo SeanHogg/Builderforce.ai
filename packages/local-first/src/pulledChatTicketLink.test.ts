@@ -145,6 +145,26 @@ describe('regression: a pulled chat-ticket-link is stored in the device form', (
       // The server's word: no journal event.
       expect((await store.export()).events.filter((e) => e.entityType === 'chat-ticket-link')).toEqual([]);
     });
+
+    it("the retired stray's mapping is dropped, the derived id carries it, and a reload does not bring it back", async () => {
+      const store = await seeded();
+      await pull(store, undefined);
+      expect(await store.read((tx) => tx.mapping('chat-ticket-link', FOREIGN_LINK, BOUND))).toBeUndefined();
+      expect(await store.read((tx) => tx.mapping('chat-ticket-link', LINK, BOUND))).toMatchObject({ serverId: '900' });
+      const reloaded = createMemoryLocalFirstStore(await store.export());
+      expect(await reloaded.read((tx) => tx.mapping('chat-ticket-link', FOREIGN_LINK, BOUND))).toBeUndefined();
+      expect(await reloaded.read((tx) => tx.mapping('chat-ticket-link', LINK, BOUND))).toMatchObject({ serverId: '900' });
+    });
+  });
+
+  it('deleteMapping removes a committed mapping, and is a no-op for an absent one', async () => {
+    const store = createMemoryLocalFirstStore();
+    await store.transact((tx) => tx.putMapping({ destination: BOUND, entityType: 'chat-ticket-link', clientEntityId: LINK, serverId: '900', serverVersion: 1 }));
+    await store.transact(async (tx) => {
+      await tx.deleteMapping('chat-ticket-link', LINK, BOUND);
+      await tx.deleteMapping('chat-ticket-link', FOREIGN_LINK, BOUND);
+    });
+    expect(await store.read((tx) => tx.mapping('chat-ticket-link', LINK, BOUND))).toBeUndefined();
   });
 
   it("a pulled unlink of another device's link (its id) tombstones the pair where this device holds it", async () => {

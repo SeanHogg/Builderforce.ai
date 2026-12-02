@@ -59,6 +59,7 @@ describe('signPublishAsset', () => {
     expect(isPublishableType('application/json')).toBe(false);
     expect(isPublishableType('image/png')).toBe(false);
     expect(isPublishableType('audio/ogg')).toBe(true);
+    expect(isPublishableType('audio/mp4')).toBe(true);
   });
 
   it('reports unconfigured storage', async () => {

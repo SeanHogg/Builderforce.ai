@@ -121,6 +121,11 @@ describe("finalSource — who makes a turn final", () => {
     expect(asked).toBe(0);
   });
 
+  it("a final menu that is the guards' own forced finish passed through is \"forced\"; without a forced menu it is the surface's", () => {
+    expect(finalSource({ tools: [], final: true }, () => true, { tools: [], final: true })).toBe("forced");
+    expect(finalSource({ tools: [], final: true }, () => true)).toBe("surface");
+  });
+
   it("a surface-forced (`required`) turn wins the step: the guards' finish is deferred (not final, so `finalTurnDone` is not called)", () => {
     let asked = 0;
     expect(finalSource({ tools: [], toolChoice: "required" }, () => { asked += 1; return true; })).toBeUndefined();

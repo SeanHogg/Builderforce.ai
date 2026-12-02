@@ -333,6 +333,15 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
           vscode.l10n.t("Could not create a Canvas session: {0}", (error as Error).message));
       }
     }),
+    // The app workspace (files, run, Publish), the same surface the web Studio lens opens at.
+    vscode.commands.registerCommand("builderforce.openAppWorkspace", async () => {
+      try {
+        await openWorkspace(context, undefined, { surface: "app" });
+      } catch (error) {
+        surfaceError(error, "command:openAppWorkspace",
+          vscode.l10n.t("Could not open the app workspace: {0}", (error as Error).message));
+      }
+    }),
     vscode.commands.registerCommand("builderforce.openCreationSession", async () => {
       try {
         const sessions = await bfApi.listCreationSessions(context.secrets);

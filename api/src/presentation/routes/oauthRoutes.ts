@@ -6,6 +6,7 @@ import { resolveAppBaseUrl, type HonoEnv, type Env } from '../../env';
 import { webAuthMiddleware } from '../middleware/webAuthMiddleware';
 import { sendMagicLinkEmail, sendWelcomeEmail } from '../../infrastructure/email/EmailService';
 import { sendTransactionalEmail } from '../../application/email/sendEmail';
+import { background } from '../middleware/background';
 import { headerHints } from '../../application/email/emailLocaleResolver';
 import { localeFromHeaders, normalizeLocale, type EmailLocale } from '../../infrastructure/email/emailLocale';
 import {
@@ -487,7 +488,7 @@ export function createOAuthRoutes(db: Db): Hono<HonoEnv> {
         // Brand-new account (no provider link, no same-email user) — this is the
         // only signup branch in this handler, so the welcome email belongs here.
         // Fire-and-forget: a mail failure must never block the sign-in redirect.
-        void sendTransactionalEmail(
+        background(c, sendTransactionalEmail(
           c.env,
           db,
           normalizedEmail,
@@ -499,8 +500,8 @@ export function createOAuthRoutes(db: Db): Hono<HonoEnv> {
             undefined,
             locale,
           ),
-          { headers: headerHints(c.req) },
-        );
+          { headers: headerHints(c.req), deliveryType: 'auth:welcome', onDeliveryFailure: 'return' },
+        ), 'oauth.welcomeEmail');
       }
 
       // 4. Link this OAuth provider account
@@ -637,7 +638,7 @@ export function createOAuthRoutes(db: Db): Hono<HonoEnv> {
         const frontendBase = resolveAppBaseUrl(c.env);
         const magicUrl = `${frontendBase}/auth/magic-link?token=${encodeURIComponent(token)}`;
 
-        void sendTransactionalEmail(
+        background(c, sendTransactionalEmail(
           c.env,
           db,
           normalizedEmail,
@@ -649,8 +650,8 @@ export function createOAuthRoutes(db: Db): Hono<HonoEnv> {
             anonId,
             locale,
           ),
-          { storedLocale: user.locale, headers: headerHints(c.req) },
-        );
+          { storedLocale: user.locale, headers: headerHints(c.req), deliveryType: 'auth:magic-link', onDeliveryFailure: 'return' },
+        ), 'oauth.magicLinkEmail');
       }
     }
 

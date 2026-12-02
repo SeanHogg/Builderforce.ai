@@ -28,9 +28,15 @@
  */
 
 import { asksForChange } from '@builderforce/agent-stall';
-import { publishVerbOf, shipNudge, type ShipPolicy } from '@builderforce/run-guards';
+import { publishVerbOf, shipNudge, type ShipPolicy, type ShipReviewer } from '@builderforce/run-guards';
 import type { BrainTraceEvent } from './brainTriage';
 import { canShipHere } from './localWorkspaceTools';
+import type { BrainRunRequest } from './runStore/runTypes';
+
+/** Who reviews this run's diff: the host bound an independent reviewer port (the person's independent-review setting) or not. */
+export function shipReviewerOf(req: Pick<BrainRunRequest, 'reviewer'>): ShipReviewer {
+  return req.reviewer ? 'independent' : 'self';
+}
 
 /**
  * Did this run TRY to publish its work — a commit, a push or a pull request, by tool or

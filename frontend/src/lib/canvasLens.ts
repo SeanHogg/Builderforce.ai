@@ -1,8 +1,8 @@
 /**
  * Canvas LENSES — which route the ONE workspace was opened through, as data.
  *
- * ── ONE SHELL, TWO DEEP LINKS ────────────────────────────────────────────────────
- * Studio (`/studio/<sessionId>`) and the canvas (`/create/<sessionId>`) are the SAME board
+ * ── ONE SHELL, THREE DEEP LINKS ────────────────────────────────────────────────────
+ * Studio (`/studio/<sessionId>`), the canvas (`/create/<sessionId>`) and Media (`/media/<sessionId>`) are the SAME board
  * in the SAME shell: the same session id, the same mounted `CreationCanvas` instance on the
  * shell's stage (`CanvasStage` keys by `persistence:sessionId`), the same App surface over the
  * same session app — and now the same CHROME: the operator's left menu, the top bar, the view
@@ -28,11 +28,14 @@ import type { CanvasPromptPlacement } from './canvasPromptPlacement';
 import { workspaceViewDefinition, type WorkspaceViewId } from './workspaceViews';
 import { studioSessionPath } from './studio/studioHost';
 
-export type CanvasLens = 'canvas' | 'studio';
+export type CanvasLens = 'canvas' | 'studio' | 'media';
 
 /** An edge of the board. Spelled here rather than imported from the canvas's dock module:
  *  `lib/` does not reach into `components/` (it matches `BrainDockSide` structurally). */
 export type CanvasLensDockSide = 'left' | 'right';
+
+/** An object a lens opens on entry, by kind, and the object-scoped surface it opens it in. */
+export interface CanvasLensEntryObject { kind: 'video'; surface: CanvasSurfaceId }
 
 export interface CanvasLensDef {
   id: CanvasLens;
@@ -75,13 +78,19 @@ export interface CanvasLensDef {
   /** The lens the App surface's bar links across to ("Open in Studio"), or null when this
    *  lens is already that one. */
   appSurfaceLink: CanvasLens | null;
+  /** The object the lens opens on arrival (creating one when the board has none and the
+   *  viewer may edit), or null. Object-scoped surfaces need an object, so a lens cannot
+   *  name `timeline` as its `surface`; it names the object instead. */
+  entryObject: CanvasLensEntryObject | null;
 }
 
 export const CANVAS_LENSES: readonly CanvasLensDef[] = [
-  { id: 'canvas', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: null, brainDock: null, promptPlacement: null, tours: true, appSurfaceLink: 'studio' },
+  { id: 'canvas', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: null, brainDock: null, promptPlacement: null, tours: true, appSurfaceLink: 'studio', entryObject: null },
   // Studio: the SAME chrome, opened on the preview. It still expects an app (so entering with
   // none makes one) and needs Make offered for the surface that app lives on.
-  { id: 'studio', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'preview', holdsSurface: false, appModality: 'designer', phaseFloor: 'make', brainDock: null, promptPlacement: null, tours: true, appSurfaceLink: null },
+  { id: 'studio', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'preview', holdsSurface: false, appModality: 'designer', phaseFloor: 'make', brainDock: null, promptPlacement: null, tours: true, appSurfaceLink: null, entryObject: null },
+  // Media: the canvas chrome, opened on the board's video in the timeline editor.
+  { id: 'media', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: 'make', brainDock: null, promptPlacement: null, tours: true, appSurfaceLink: 'studio', entryObject: { kind: 'video', surface: 'timeline' } },
 ];
 
 export const DEFAULT_CANVAS_LENS: CanvasLens = 'canvas';
@@ -105,6 +114,8 @@ export function canvasLensDefinition(id: CanvasLens): CanvasLensDef {
 const STUDIO_LENS_ROUTE = /^\/studio\/(?!project(?:\/|$))[^/]+\/?$/;
 /** A board opened on the canvas: `/create/<sessionId>` (and the creation entries under it). */
 const CANVAS_LENS_ROUTE = /^\/create\/[^/]+/;
+/** A board opened on the media (video) lens: `/media/<sessionId>`. */
+const MEDIA_LENS_ROUTE = /^\/media\/[^/]+\/?$/;
 
 /**
  * Which lens THIS route presents its board through, or null when the route puts no
@@ -114,6 +125,7 @@ const CANVAS_LENS_ROUTE = /^\/create\/[^/]+/;
  */
 export function lensForRoute(pathname: string): CanvasLens | null {
   if (STUDIO_LENS_ROUTE.test(pathname)) return 'studio';
+  if (MEDIA_LENS_ROUTE.test(pathname)) return 'media';
   if (CANVAS_LENS_ROUTE.test(pathname)) return 'canvas';
   return null;
 }
@@ -139,6 +151,7 @@ export function canvasLensExit(def: CanvasLensDef, surface: CanvasSurfaceId): Ca
 const LENS_SESSION_PATHS: Readonly<Record<CanvasLens, (sessionId: string) => string>> = {
   canvas: (sessionId) => `/create/${encodeURIComponent(sessionId)}`,
   studio: studioSessionPath,
+  media: (sessionId) => `/media/${encodeURIComponent(sessionId)}`,
 };
 
 /**

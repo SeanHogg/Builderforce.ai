@@ -28740,6 +28740,9 @@
           "jump": "跳跃"
         }
       },
+      "media": {
+        "defaultVideoTitle": "未命名视频"
+      },
       "backToBoard": "返回画板",
       "objectLabel": "{title}（全屏）",
       "switcher": "画布视图",

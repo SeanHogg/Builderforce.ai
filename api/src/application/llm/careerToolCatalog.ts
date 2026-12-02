@@ -172,6 +172,23 @@ const PURE_TOOLS: BuiltinTool[] = [
     run: async (_ctx, a) => scoreResume(requireResume(a.resumeText)),
   },
   {
+    tool: 'hr.profile_audit',
+    mutates: false,
+    description: 'Grade a public "hire me" profile 0–100 from the fields you pass (headline, bio, skills, discipline, location), with every check weighted and explained and the thin fields named. For the signed-in person\'s own live listing use listing.audit instead — it reads the stored listing.',
+    parameters: obj({ headline: S, bio: S, skills: SA, discipline: S, location: S }),
+    run: async (_ctx, a) => {
+      const profile = {
+        headline: str(a.headline).trim() || null,
+        bio: str(a.bio).trim() || null,
+        skills: strArray(a.skills),
+        discipline: str(a.discipline).trim() || null,
+        location: str(a.location).trim() || null,
+      };
+      if (!profile.headline && !profile.bio) throw new Error('Pass at least a headline or a bio to audit.');
+      return auditProfile(profile);
+    },
+  },
+  {
     tool: 'recruiter.optimize_resume',
     mutates: false,
     description: 'Score a résumé and return the prioritised, ANCHORED edit list — each edit quotes the exact existing text it applies to, why it fails, and what a replacement must preserve. Pass jobDescription to also get the keywords that posting names and the résumé lacks. It deliberately does not write the replacement prose: you do that, in conversation with the person, because only they know what they actually did.',
@@ -778,6 +795,15 @@ const TENANT_TOOLS: BuiltinTool[] = [
     description: 'Post the graded read into a review thread as a message anybody can argue with. It grades the FROZEN document from the request rather than anything you pass in, so the model and every human reviewer are demonstrably reading the same words, and it moves an untouched request to in_review. Use it to give a waiting request a first substantive answer within seconds — then let a person disagree with it in the next message, which is the whole reason this is a thread and not a report.',
     parameters: obj({ reviewId: S }, ['reviewId']),
     run: async (ctx, a) => replayRoute(ctx, 'POST', `/api/career-ai/reviews/${encodeURIComponent(requireText(a.reviewId, 'reviewId', 1))}/ai`, {}),
+  },
+  {
+    tool: 'recruiter.publish_job',
+    mutates: true,
+    description: 'Publish an OPEN job posting to the connected job boards you name (up to 10), and answer with each board\'s verdict and the posting\'s full distribution list. It puts the workspace\'s name on a public board, so confirm the posting and the boards with the person before calling. Boards that already confirmed the posting are skipped.',
+    parameters: obj({ postingId: S, connectorKeys: SA }, ['postingId', 'connectorKeys']),
+    run: async (ctx, a) => replayRoute(ctx, 'POST', `/api/ats/postings/${encodeURIComponent(requireText(a.postingId, 'postingId', 1))}/distributions`, {
+      connectorKeys: strArray(a.connectorKeys),
+    }),
   },
 ];
 

@@ -10,6 +10,7 @@
   "view.chat": "聊天",
   "command.openChat": "BuilderForce：打开对话",
   "command.openCreateCanvas": "BuilderForce：在画布上创建",
+  "command.openAppWorkspace": "BuilderForce：打开应用工作区",
   "command.openVisualization": "BuilderForce：打开可视化面板",
   "command.reviewFolder": "使用 BuilderForce 审阅",
   "command.openKnowledgeGraph": "BuilderForce：打开知识图谱",

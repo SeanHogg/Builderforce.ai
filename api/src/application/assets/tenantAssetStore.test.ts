@@ -51,6 +51,11 @@ describe('isAllowedAsset', () => {
     expect(isAllowedAsset('application/octet-stream', 'deck.pptx')).toBe(true);
   });
 
+  it('allows .m4a podcast audio under either MIME type browsers send', () => {
+    expect(isAllowedAsset('audio/mp4', 'episode.m4a')).toBe(true);
+    expect(isAllowedAsset('audio/x-m4a', 'episode.m4a')).toBe(true);
+  });
+
   it('refuses an unlisted type', () => {
     expect(isAllowedAsset('application/x-msdownload', 'a.exe')).toBe(false);
   });

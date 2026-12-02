@@ -161,7 +161,7 @@ export { gitCommandPattern } from "./evidence/gitCommandPattern.js";
 // THE placeholder table + matcher: the Brain's write guard and the cloud's finish scan both call it.
 export { PLACEHOLDER_PATTERNS, detectPlaceholderMarkers, findPlaceholders, placeholderLines, type PlaceholderMatch, type PlaceholderPattern, type PlaceholderScope } from "./placeholders.js";
 export { isScratchScriptPath, SCRATCH_DIR_SEGMENT } from "./scratchScript.js";
-export { DEFAULT_SHIP_POLICY, REPO_PUBLISH_TOOLS, SHIP_MODES, isShipMode, narrowByHold, narrowShipPolicy, publishAllowed, publishVerbOf, shipDirective, shipNudge, shipPolicyOf, shipSourceLabel, type PublishVerb, type ShipHold, type ShipHost, type ShipMode, type ShipPolicy, type ShipPolicySource } from "./shipPolicy.js";
+export { DEFAULT_SHIP_POLICY, REPO_PUBLISH_TOOLS, SHIP_MODES, isShipMode, narrowByHold, narrowShipPolicy, publishAllowed, publishVerbOf, shipDirective, shipNudge, shipPolicyOf, shipSourceLabel, type PublishVerb, type ShipHold, type ShipHost, type ShipMode, type ShipPolicy, type ShipPolicySource, type ShipReviewer } from "./shipPolicy.js";
 // The typed blocker a run ends on when it cannot make the requested change (AE-08): one closed kind set for every host.
 export {
   AGENT_BLOCKER_KINDS,

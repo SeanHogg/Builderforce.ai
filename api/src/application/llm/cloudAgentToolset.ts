@@ -166,13 +166,14 @@ export const CLOUD_AGENT_PLATFORM_TOOLS: readonly string[] = [
   // person's name — an application an employer reads, a public listing, the opt-in that
   // removes them from every search. An unattended agent must never send one of those on
   // someone's behalf without them seeing the words first, so the tool exists and the
-  // unattended grant does not.
+  // unattended grant does not. `recruiter.publish_job` is excluded for the same reason: it
+  // publishes the workspace's name on a public job board.
   'recruiter.parse_resume', 'recruiter.score_resume', 'recruiter.optimize_resume',
   'recruiter.tailor_resume', 'recruiter.match_job', 'recruiter.summarize_resume',
   'recruiter.extract_skills', 'recruiter.interview_questions', 'recruiter.screen_candidate',
   'recruiter.build_packet', 'recruiter.source_candidates',
   'hr.career360_suggest_targets', 'hr.career360_select_target', 'hr.career360_state',
-  'hr.salary_analyze', 'hr.comp_analyze', 'hr.employer_research',
+  'hr.salary_analyze', 'hr.comp_analyze', 'hr.employer_research', 'hr.profile_audit',
   'listing.get_mine', 'listing.audit', 'listing.readiness',
   'jobs.search', 'jobs.get', 'proposals.mine',
 ];

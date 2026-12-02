@@ -4,6 +4,7 @@ import {
   attemptedPublish,
   declinesShipping,
   leftChangeUnshipped,
+  shipReviewerOf,
 } from './selfReviewShip';
 import { publishHoldFromPersonTurns } from './runStore/publishHold';
 import type { BrainTraceEvent } from './brainTriage';
@@ -100,5 +101,12 @@ describe('declinesShipping', () => {
     for (const t of ['Fix the bug', 'rebase, merge to main and close the ticket', 'commit and push when done', null]) {
       expect(declinesShipping(t), String(t)).toBe(false);
     }
+  });
+});
+
+describe('shipReviewerOf', () => {
+  it('is independent only when the host bound a reviewer port', () => {
+    expect(shipReviewerOf({ reviewer: { review: async () => { throw new Error('unused'); } } as never })).toBe('independent');
+    expect(shipReviewerOf({})).toBe('self');
   });
 });

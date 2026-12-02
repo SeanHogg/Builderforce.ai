@@ -4,12 +4,14 @@
  */
 
 import type {
+  ContentBlock,
   PermissionOption,
   RequestPermissionRequest,
   RequestPermissionResponse,
   SessionNotification,
 } from "@agentclientprotocol/sdk";
 import { buildCliBackendEnv } from "../agents/cli-runner/env.js";
+import type { ImageContent } from "../builderforce/model/types.js";
 import { classifyFailoverReason } from "../agents/embedded-helpers.js";
 import { FailoverError, resolveFailoverStatus } from "../agents/failover-error.js";
 import { callGatewayTool } from "../agents/tools/gateway.js";
@@ -168,6 +170,7 @@ export async function runAcpBackend(params: {
   runId: string;
   timeoutMs: number;
   acpSessionId?: string;
+  images?: ImageContent[];
   provider?: string;
   model?: string;
   sessionKey?: string;
@@ -245,7 +248,15 @@ export async function runAcpBackend(params: {
     prompting = true;
     const response = await raceAbort(
       Promise.race([
-        client.prompt({ sessionId, prompt: [{ type: "text", text: params.prompt }] }),
+        client.prompt({
+          sessionId,
+          prompt: [
+            { type: "text", text: params.prompt },
+            ...(params.images ?? []).map(
+              (image): ContentBlock => ({ type: "image", data: image.data, mimeType: image.mimeType }),
+            ),
+          ],
+        }),
         rejectOnExit(opened),
       ]),
       controller.signal,

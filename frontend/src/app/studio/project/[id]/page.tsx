@@ -1,6 +1,8 @@
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { StudioProject } from '@/components/studio/StudioProject';
-import { studioChatLinkFrom, studioPublishLinkFrom } from '@/lib/studio/studioDeepLink';
+import { StudioProjectRoute } from '@/components/studio/StudioProjectRoute';
+import { namesProjectChat, studioChatLinkFrom, studioPublishLinkFrom } from '@/lib/studio/studioDeepLink';
 
 export const runtime = 'edge';
 
@@ -13,5 +15,9 @@ export default async function StudioProjectPage({ params, searchParams }: { para
   const query = (await searchParams) ?? {};
   const queryParams = { get: (name: string) => { const value = query[name]; return Array.isArray(value) ? value[0] ?? null : value ?? null; } };
   const link = studioChatLinkFrom(queryParams);
-  return <StudioProject projectId={projectId} initialChatId={link.chatId} initialTicket={link.ticket} openPublish={studioPublishLinkFrom(queryParams).openPublish} />;
+  const publish = studioPublishLinkFrom(queryParams);
+  const props = { projectId, initialChatId: link.chatId, initialTicket: link.ticket, openPublish: publish.openPublish };
+  // Plain links converge on the board's Studio lens; chat and Publish deep links keep the IDE until the board reads them.
+  if (namesProjectChat(link) || publish.openPublish || publish.prescriptionId) return <StudioProject {...props} />;
+  return <Suspense fallback={null}><StudioProjectRoute {...props} /></Suspense>;
 }

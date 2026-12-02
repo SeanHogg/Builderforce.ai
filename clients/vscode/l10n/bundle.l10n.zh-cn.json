@@ -169,6 +169,7 @@
   "Copying automatically was blocked here — the report is selected below, press Ctrl/Cmd+C to copy it.": "此处的自动复制被阻止 — 报告已在下方选中，按 Ctrl/Cmd+C 即可复制。",
   "Could not build the chat diagnostics report.": "无法生成对话诊断报告。",
   "Could not create a Canvas session: {0}": "无法创建画布会话：{0}",
+  "Could not open the app workspace: {0}": "无法打开应用工作区：{0}",
   "Could not open Creation Sessions: {0}": "无法打开创作会话：{0}",
   "Could not open {0} — it may already be deleted. Review it in Source Control.": "无法打开 {0} — 该文件可能已被删除。请在源代码管理中查看。",
   "Could not re-read the memory file to compact it.": "无法重新读取记忆文件以进行压缩。",

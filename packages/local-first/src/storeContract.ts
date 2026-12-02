@@ -128,6 +128,8 @@ export interface LocalFirstTransaction {
    */
   putMapping(mapping: ServerMappingInput): Promise<void>;
   mapping(entityType: LocalEntityType, clientEntityId: string, destination: EntityDestination): Promise<ServerMapping | undefined>;
+  /** Remove a mapping (a retired stray's), keyed as `mapping`. A no-op when absent. */
+  deleteMapping(entityType: LocalEntityType, clientEntityId: string, destination: EntityDestination): Promise<void>;
   /**
    * The reverse of `mapping`: the EARLIEST row (`compareMappingAge`: `mappedSeq`, then key — the
    * same order in memory and after a reload) of `entityType` whose server key is `serverId`:

@@ -574,7 +574,7 @@ export function createAuthRoutes(authService: AuthService, tenantService: Tenant
       // role-specific next steps directly — no follow-up account-type email.
       // `stored: user.locale` skips the resolver's lookup: the row is already in
       // hand, and it was captured at register time from this same browser.
-      void sendTransactionalEmail(
+      background(c, sendTransactionalEmail(
         c.env,
         db,
         user.email,
@@ -586,8 +586,8 @@ export function createAuthRoutes(authService: AuthService, tenantService: Tenant
           user.accountType === 'freelancer' ? 'freelancer' : 'standard',
           locale,
         ),
-        { storedLocale: user.locale, headers: headerHints(c.req) },
-      );
+        { storedLocale: user.locale, headers: headerHints(c.req), deliveryType: 'auth:welcome', onDeliveryFailure: 'return' },
+      ), 'auth.welcomeEmail');
     }
 
     // Count and announce only verified signups. This intentionally also runs on
@@ -910,7 +910,7 @@ export function createAuthRoutes(authService: AuthService, tenantService: Tenant
     // The role-specific next steps. Only reachable past the idempotency guard
     // above, so the choice — and this email — happen exactly once per account.
     // Fire-and-forget: mail must not fail the role selection.
-    void sendTransactionalEmail(
+    background(c, sendTransactionalEmail(
       c.env,
       db,
       row.email,
@@ -922,8 +922,8 @@ export function createAuthRoutes(authService: AuthService, tenantService: Tenant
         accountType === 'sales' ? 'standard' : accountType,
         locale,
       ),
-      { storedLocale: row.locale, headers: headerHints(c.req) },
-    );
+      { storedLocale: row.locale, headers: headerHints(c.req), deliveryType: 'auth:account-type-selected', onDeliveryFailure: 'return' },
+    ), 'auth.accountTypeEmail');
 
     return c.json({ user: toUserResponse(row) });
   });

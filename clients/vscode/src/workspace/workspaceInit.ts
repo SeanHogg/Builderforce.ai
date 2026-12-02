@@ -41,6 +41,9 @@ import { currentCapabilityInputs } from "../tools/capabilityContext";
 import { networkDenied } from "../tools/capabilityStates";
 import type { WorkspaceCanvasSession } from "./workspaceSession";
 
+/** The surfaces a host entry can open the board at (ids from `frontend/src/lib/canvasSurfaces.ts`). */
+export type WorkspaceEntrySurface = "chat" | "graph" | "app";
+
 /**
  * The `init` frame for the workspace bundle (board + chat): gateway URL, tenant token,
  * model route, grounding, editor context, labels. Built in ONE place so every host of
@@ -51,7 +54,7 @@ export async function buildWorkspaceInit(
   ctx: vscode.ExtensionContext,
   opts: {
     session?: WorkspaceCanvasSession;
-    surface: "chat" | "graph";
+    surface: WorkspaceEntrySurface;
     boardBeside?: boolean;
     /** The sidebar's first frame uses only the editor's current state. */
     initial?: boolean;

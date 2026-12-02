@@ -28746,6 +28746,9 @@
           "jump": "Sauter"
         }
       },
+      "media": {
+        "defaultVideoTitle": "Vidéo sans titre"
+      },
       "backToBoard": "Retour au tableau",
       "objectLabel": "{title}, en grand",
       "switcher": "Vue du canevas",

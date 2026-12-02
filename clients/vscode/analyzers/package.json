@@ -7,7 +7,7 @@
     "dependency-cruiser": "16.10.4",
     "jscpd": "4.0.5",
     "knip": "5.30.0",
-    "typescript": "5.6.3"
+    "typescript": "6.0.2"
   },
   "overrides": {
     "zod": "4.6.7",

@@ -28746,6 +28746,9 @@
           "jump": "Springen"
         }
       },
+      "media": {
+        "defaultVideoTitle": "Unbenanntes Video"
+      },
       "backToBoard": "Zurück zum Board",
       "objectLabel": "{title}, in voller Größe",
       "switcher": "Canvas-Ansicht",

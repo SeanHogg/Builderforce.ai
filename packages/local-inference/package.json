@@ -17,7 +17,7 @@
   "scripts": {
     "build": "tsup --config tsup.config.ts",
     "prepack": "pnpm run build",
-    "type-check": "tsc6 --noEmit",
+    "type-check": "tsc --noEmit",
     "test": "vitest run"
   },
   "files": ["dist"],
@@ -44,6 +44,7 @@
     "fake-indexeddb": "^6.0.0",
     "tsup": "^8.5.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-7": "npm:typescript@^7.0.2",
     "vitest": "^4.0.18"
   },
   "pnpm": {

@@ -357,6 +357,12 @@ export const APPROVED_THIS_PUSH = [
     reason: "Intended change (cb7d0f2be, PRD 45 deterministic run gates): regeneration became a deliberate operator action. The edited line TIGHTENS the gate (env var alone no longer arms it), so 'refuses to write a snapshot' in snapshot.test.ts still holds in CI, where no REGENERATE.md exists (none is checked in).",
     approvedBy: APPROVED_BY,
   },
+  ...['ship-gate', 'child-report-ship-gate', 'handed-off-commands'].map((id) => ({
+    file: `brain-embedded/src/run/parity/snapshots/${id}.json`,
+    changed: "the ship directive's step 2 now names the run's reviewer (INDEPENDENT REVIEW when a reviewer is bound, else SELF-REVIEW saying none is set up)",
+    reason: "AE-G047, user decision 2026-12-02: the person's independent-review setting decides the reviewer; the prose must match it. Regenerated through the authorized REGENERATE.md path.",
+    approvedBy: APPROVED_BY,
+  })),
   ...['chat-mode-tools', 'stop-during-fold'].map((id) => ({
     file: `brain-embedded/src/run/parity/snapshots/${id}.json`,
     changed: "Additive only, plus JSON key order: the 'Batch independent reads/searches into ONE turn' operating-contract bullet, a between-turns / context-fold activity status, and the run-outcome row in agentOnly.recorded (was empty).",

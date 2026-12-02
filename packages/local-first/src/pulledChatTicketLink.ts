@@ -162,6 +162,7 @@ const hasPendingEvent = (tx: LocalFirstTransaction, row: Pick<LocalRecord, 'id' 
  *   - `D` is a tombstone (this device unlinked the pair): `F` is tombstoned and `D` stays unlinked,
  *     UNLESS `F` is newer than the unlink and `D` has no pending event: the pair was linked again
  *     after the unlink, so `F` revives `D` (moved into it, as when `D` is missing).
+ * In every case the stray's own mapping is dropped (`deleteMapping`), so no mapping outlives its record.
  * A row with a pending local event is skipped. Used by the rail's ingest and the pull's repair.
  * `pairs` narrows the retire to the strays of those derived ids (the ingest checks only the pairs it
  * wrote). Returns how many links were retired.
@@ -192,11 +193,11 @@ export async function retireMisfiledLinks(
     const revives = held !== undefined && typeof held.deletedAt === 'string'
       && Date.parse(stray.updatedAt) > Date.parse(held.deletedAt)
       && !(await hasPendingEvent(tx, held));
+    const mapping = await tx.mapping('chat-ticket-link', stray.id, stray.destination);
     if (!held || revives) {
       const { baseVersion: _base, ...moved } = clone(stray);
       void _base;
       await tx.put<ChatTicketLinkValue>({ ...moved, id: derived, version: held ? held.version + 1 : 1, provenance: serverObservedProvenance() });
-      const mapping = await tx.mapping('chat-ticket-link', stray.id, stray.destination);
       if (mapping) {
         // `D` keeps its own mapping only when it already names the stray's server key; one naming an
         // OLDER key (the pair was unlinked, then linked again elsewhere) is replaced.
@@ -214,6 +215,7 @@ export async function retireMisfiledLinks(
       }
     }
     await tx.put(serverObservedTombstone(stray, at));
+    if (mapping) await tx.deleteMapping('chat-ticket-link', stray.id, stray.destination);
     retired += 1;
   }
   return retired;

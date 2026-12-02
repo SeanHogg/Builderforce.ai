@@ -28746,6 +28746,9 @@
           "jump": "Saltar"
         }
       },
+      "media": {
+        "defaultVideoTitle": "Vídeo sin título"
+      },
       "backToBoard": "Volver al tablero",
       "objectLabel": "{title}, a tamaño completo",
       "switcher": "Vista del lienzo",

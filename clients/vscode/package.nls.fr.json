@@ -10,6 +10,7 @@
   "view.chat": "Discussion",
   "command.openChat": "BuilderForce : Ouvrir la conversation",
   "command.openCreateCanvas": "BuilderForce : Créer sur Canvas",
+  "command.openAppWorkspace": "BuilderForce : Ouvrir l'espace de travail de l'app",
   "command.openVisualization": "BuilderForce : Ouvrir la visualisation",
   "command.reviewFolder": "Analyser avec BuilderForce",
   "command.openKnowledgeGraph": "BuilderForce : Ouvrir le graphe de connaissances",

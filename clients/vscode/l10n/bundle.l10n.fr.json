@@ -169,6 +169,7 @@
   "Copying automatically was blocked here — the report is selected below, press Ctrl/Cmd+C to copy it.": "La copie automatique a été bloquée ici — le rapport est sélectionné ci-dessous, appuyez sur Ctrl/Cmd+C pour le copier.",
   "Could not build the chat diagnostics report.": "Impossible de générer le rapport de diagnostic de la conversation.",
   "Could not create a Canvas session: {0}": "Impossible de créer une session de canevas : {0}",
+  "Could not open the app workspace: {0}": "Impossible d'ouvrir l'espace de travail de l'app : {0}",
   "Could not open Creation Sessions: {0}": "Impossible d’ouvrir les Sessions de création : {0}",
   "Could not open {0} — it may already be deleted. Review it in Source Control.": "Impossible d’ouvrir {0} — le fichier est peut-être déjà supprimé. Consultez-le dans le contrôle de code source.",
   "Could not re-read the memory file to compact it.": "Impossible de relire le fichier de mémoire pour le compacter.",

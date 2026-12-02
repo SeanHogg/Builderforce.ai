@@ -17,6 +17,8 @@
  * string its neighbour assembles slightly differently.
  */
 
+import { canvasLensSessionPath, type CanvasLens } from './canvasLens';
+
 /** What every `…/open` route answers with, narrowed to what a URL needs. */
 export interface OpenedBoard {
   sessionId: string;
@@ -34,12 +36,7 @@ export interface OpenedBoard {
 export function openedBoardHref(
   opened: OpenedBoard,
   extra?: Readonly<Record<string, string | null | undefined>>,
+  lens: CanvasLens = 'canvas',
 ): string {
-  const query = new URLSearchParams();
-  if (opened.objectId) query.set('focus', opened.objectId);
-  for (const [key, value] of Object.entries(extra ?? {})) {
-    if (value) query.set(key, value);
-  }
-  const search = query.toString();
-  return `/create/${encodeURIComponent(opened.sessionId)}${search ? `?${search}` : ''}`;
+  return canvasLensSessionPath(lens, opened.sessionId, { focus: opened.objectId ?? null, ...extra });
 }

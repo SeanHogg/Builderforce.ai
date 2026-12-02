@@ -243,6 +243,11 @@
         "icon": "$(layout)"
       },
       {
+        "command": "builderforce.openAppWorkspace",
+        "title": "%command.openAppWorkspace%",
+        "category": "BuilderForce"
+      },
+      {
         "command": "builderforce.openCreationSession",
         "title": "Open Creation Session…",
         "category": "BuilderForce",
@@ -1594,7 +1599,6 @@
     "tailwindcss": "^3.4.17",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-7": "npm:typescript@^7.0.2",
-    "typescript5": "npm:typescript@5.6.3",
     "tsx": "4.23.15",
     "unpdf": "^1.8.1",
     "use-intl": "^4.14.9",

@@ -95,6 +95,7 @@ export async function runCliAgent(params: {
       runId: params.runId,
       timeoutMs: params.timeoutMs,
       acpSessionId: params.cliSessionId,
+      images: params.images,
       provider: params.provider,
       model: modelId,
       sessionKey: params.sessionKey,

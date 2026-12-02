@@ -160,7 +160,7 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       // The SURFACE may mark its own menu final (`TurnMenu.final`: a finishing run's last, empty menu): it is judged as A3's final turn
       // is: it advertises no tools (the turn is judged against that empty menu) and takes no tool choice. It spends nothing of the
       // guards' pending finish.
-      const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true);
+      const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true, forced?.menu);
       const finalTurn = finalBy !== undefined;
       const advertised = finalTurn ? [] : (menu?.tools ?? forced?.selected ?? (await selectNow()))
         ?.filter((schema) => !blocksChildSpawn(input.task.dispatch, schema.function.name));
@@ -422,10 +422,11 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
 /**
  * Who makes this turn the run's final report, or undefined for an ordinary turn: the SURFACE's own final menu (`TurnMenu.final`)
  * first; else A3's finish (the guards' `finalTurn`) — unless the surface forced the turn (its own required call wins this step and
- * the guards' finish stays pending for the next).
+ * the guards' finish stays pending for the next). A final menu that is the guards' own forced-ladder finish (`forcedMenu`), passed
+ * through unchanged by the surface, is "forced": it keeps the run's role like A3's finish, and spends nothing.
  */
-export function finalSource(menu: TurnMenu | void, guardsFinal: () => boolean): TurnSelection["finalBy"] {
-  if (menu?.final === true) return "surface";
+export function finalSource(menu: TurnMenu | void, guardsFinal: () => boolean, forcedMenu?: TurnMenu): TurnSelection["finalBy"] {
+  if (menu?.final === true) return forcedMenu?.final === true ? "forced" : "surface";
   if (menu?.toolChoice === "required") return undefined;
   return guardsFinal() ? "guards" : undefined;
 }

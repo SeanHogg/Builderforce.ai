@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ideRepoApi, type RepoSyncStatus } from '@/lib/api';
+import { ideRepoApi, type RepoSyncStatus } from '@/lib/ideRepoApi';
 import { faultText } from '@/lib/apiClient';
 interface GitHubDeployPanelProps {
   projectId: number;

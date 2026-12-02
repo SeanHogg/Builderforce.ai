@@ -614,6 +614,7 @@ export const GUEST_CAREER_TOOL_NAMES = [
   'builtin_hr_coach',
   'builtin_hr_value_proposition',
   'builtin_hr_employer_research',
+  'builtin_hr_profile_audit',
   // Direction.
   'builtin_hr_career360_suggest_targets',
   'builtin_hr_career360_select_target',

@@ -12,9 +12,12 @@ import type { HonoEnv } from '../../env';
  * tolerate the absence of an execution context (unit tests and direct handler
  * invocation have none). Written once here rather than re-derived per call site.
  */
-export function background(c: Context<HonoEnv>, work: Promise<unknown> | Promise<unknown>[]): void {
+export function background(c: Context<HonoEnv>, work: Promise<unknown> | Promise<unknown>[], operation?: string): void {
   const promise = Array.isArray(work) ? Promise.all(work) : work;
-  const swallowed = promise.then(() => undefined).catch(() => undefined);
+  const swallowed = promise.then(() => undefined).catch((error) => {
+    // error-logging: best-effort work must never fail the response; a labelled caller still wants the failure seen.
+    if (operation) reportCaughtError(error, { source: 'presentation/middleware/background.ts', operation });
+  });
   try {
     c.executionCtx.waitUntil(swallowed);
   } catch (error) {

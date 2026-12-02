@@ -189,6 +189,7 @@ import { loadMemberSecurityDetail } from '../../application/auth/sessionDirector
 import { magicLinkTokens } from '../../infrastructure/database/schema';
 import { sendAdminPasswordResetEmail } from '../../infrastructure/email/EmailService';
 import { sendTransactionalEmail } from '../../application/email/sendEmail';
+import { background } from '../middleware/background';
 import { runRetentionPurge } from '../../application/maintenance/retentionPurge';
 import { isSafeRelationName, vacuumRelation } from '../../application/maintenance/tableMaintenance';
 import { CRON_SWEEPS } from '../../cronSweeps';
@@ -2657,12 +2658,13 @@ export function createAdminRoutes(): Hono<HonoEnv> {
     // The admin triggering this may not share the target's language, so the
     // resolver's stored-locale lookup (keyed on the TARGET's address) is what
     // matters here; the admin's request headers are only a last resort.
-    void sendTransactionalEmail(
+    background(c, sendTransactionalEmail(
       c.env,
       db,
       user.email,
       ({ locale }) => sendAdminPasswordResetEmail(c.env, user.email, magicUrl, locale),
-    );
+      { deliveryType: 'admin:password-reset', onDeliveryFailure: 'return' },
+    ), 'admin.passwordResetEmail');
 
     await writeAudit(db, 'USER_PASSWORD_RESET_FORCED', actorId, {
       targetUserId: targetId,

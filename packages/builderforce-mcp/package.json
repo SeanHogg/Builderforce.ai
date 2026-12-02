@@ -25,12 +25,13 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
-    "typescript": "npm:@typescript/typescript6@^6.0.2"
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-7": "npm:typescript@^7.0.2"
   },
   "scripts": {
-    "build": "tsc6 && node build.mjs",
+    "build": "tsc && node build.mjs",
     "prepack": "pnpm run build",
-    "type-check": "tsc6 --noEmit --emitDeclarationOnly false",
+    "type-check": "tsc --noEmit --emitDeclarationOnly false",
     "test": "pnpm run build && node --test test/package.test.mjs"
   },
   "pnpm": {
