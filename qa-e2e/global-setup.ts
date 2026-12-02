@@ -13,7 +13,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { login, baseUrl, projectId } from './src/bf';
+import { login, baseUrl, projectId, type BfSession } from './src/bf';
 import { storageStateFor } from './src/storageState';
 
 const STATE_PATH = process.env.BF_STORAGE_STATE ?? '.auth/state.json';
@@ -27,7 +27,10 @@ export default async function globalSetup(): Promise<void> {
     return;
   }
 
-  const session = await login();
+  saveSession(await login());
+}
+
+export function saveSession(session: BfSession): void {
   const state = storageStateFor(session, baseUrl());
   mkdirSync(dirname(STATE_PATH), { recursive: true });
   writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));

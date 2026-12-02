@@ -180,6 +180,11 @@ export function projectId(): number | null {
   return process.env.BF_PROJECT_ID ? Number(process.env.BF_PROJECT_ID) : null;
 }
 
+export async function verifyProjectAccess(session: BfSession, project: number): Promise<void> {
+  if (!Number.isSafeInteger(project) || project <= 0) throw new Error('BF_PROJECT_ID must be a positive integer.');
+  await getJson(`/api/projects/${project}`, session.tenantToken);
+}
+
 export interface RunnerBundleTest { id: string; slug: string; name: string; spec: string; credentialId: string | null }
 export interface RunnerCredential { id: string; label: string; role: string | null; username: string; loginUrl: string | null }
 export interface RunnerBundle {

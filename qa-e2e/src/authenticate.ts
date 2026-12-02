@@ -1,3 +1,10 @@
-import globalSetup from '../global-setup';
+import { saveSession } from '../global-setup';
+import { login, projectId, verifyProjectAccess } from './bf';
 
-await globalSetup();
+const session = await login();
+const project = projectId();
+if (project !== null) {
+  await verifyProjectAccess(session, project);
+  console.log(`[qa-e2e] verified access to project #${project}`);
+}
+saveSession(session);

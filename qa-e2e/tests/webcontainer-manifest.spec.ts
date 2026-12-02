@@ -529,13 +529,13 @@ test('project Run trains a Python adapter and reloads its persisted checkpoint f
       if (service?.state === 'failed') throw Error(service.error);
       return window.trainedToken();
     }), { timeout: 180_000 }).toBeGreaterThanOrEqual(0);
-    await page.waitForFunction(() => Boolean(window.manifestRunSession.url('web')), undefined, { timeout: 120_000 });
-    await page.evaluate(() => {
+    const previewUrl = await page.waitForFunction(() => window.manifestRunSession.url('web') ?? '', undefined, { timeout: 120_000 });
+    await page.evaluate(url => {
       const frame = document.createElement('iframe');
       frame.id = 'inference-preview';
-      frame.src = window.manifestRunSession.url('web');
+      frame.src = url;
       document.body.append(frame);
-    });
+    }, previewUrl);
     const body = page.frameLocator('#inference-preview').locator('body');
     await expect(body).toHaveText('Local inference', { timeout: 120_000 });
     expect(await body.evaluate(async () => (await fetch('/api/bystander')).json())).toEqual({ granted: false });
