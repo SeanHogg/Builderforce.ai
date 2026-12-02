@@ -48,6 +48,20 @@ describe('resolveCanvasBuild', () => {
 });
 
 describe('canvas_create_build starter kits', () => {
+  it.each(['designer', 'mobile', 'webmobile', 'evermind', 'finetune', 'voice'] as const)('provisions the selected %s project on an account board', async modality => {
+    const createBuild = vi.fn(async () => ({ ...build('a', 'Project'), modality, store: localFileStore('canvas-modalities') }));
+    const action = canvasBuildActions({ builds: () => [], createBuild, durableProjects: true }).find(item => item.name === 'canvas_create_build')!;
+    await expect(action.run({ title: 'Project', modality } as never)).resolves.toMatchObject({ ok: true, modality });
+    expect(createBuild).toHaveBeenCalledWith({ title: 'Project', modality });
+  });
+
+  it('requires an account before provisioning a studio from a local board', async () => {
+    const createBuild = vi.fn();
+    const action = canvasBuildActions({ builds: () => [], createBuild }).find(item => item.name === 'canvas_create_build')!;
+    await expect(action.run({ title: 'Voice', modality: 'voice' } as never)).resolves.toMatchObject({ requiresAccount: true });
+    expect(createBuild).not.toHaveBeenCalled();
+  });
+
   it('passes the selected kit to workspace provisioning and refuses mismatched requests before creating anything', async () => {
     const store = localFileStore('canvas-starter-kit');
     const createBuild = vi.fn(async () => ({ ...build('a', 'Store'), store }));

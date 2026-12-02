@@ -72,10 +72,12 @@ function buildActionsFor(
   createApp: CanvasSessionAppActions['createApp'],
   appWritten: CanvasSessionAppActions['appWritten'],
   confirmShellCommand: (command: string) => Promise<boolean>,
+  durableProjects: boolean,
 ): BrainAction[] {
   return canvasBuildActions({
     builds: () => buildsRef.current ?? [],
     createBuild: createApp,
+    durableProjects,
     onFilesChanged: notifyWorkspaceFilesChanged,
     onBuildWritten: appWritten,
     confirmShellCommand,
@@ -125,8 +127,8 @@ export function useCanvasBrainVocabulary({ buildsRef, createApp, appWritten, bui
    */
   const confirmShellCommand = useConfirmShellCommand();
   const canvasBuildActionList = useMemo<BrainAction[]>(() =>
-    buildActionsFor(buildsRef, createApp, appWritten, confirmShellCommand),
-  [appWritten, buildsRef, confirmShellCommand, createApp]);
+    buildActionsFor(buildsRef, createApp, appWritten, confirmShellCommand, persistence === 'server'),
+  [appWritten, buildsRef, confirmShellCommand, createApp, persistence]);
 
   /**
    * The context every board-mutation AI tool GROUP shares — founder-ops, legal

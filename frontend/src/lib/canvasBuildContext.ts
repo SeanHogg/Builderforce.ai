@@ -37,6 +37,8 @@ export interface CanvasBuildToolsContext {
    * re-registers every tool on every board change.
    */
   builds: () => BoundCanvasBuild[];
+  /** Generative studios require a durable project on an account board. */
+  durableProjects?: boolean;
   /**
    * Provision a workspace and put the Builder object on the board. Returns the
    * bound object, so `canvas_create_build` can hand the model something it can
@@ -72,7 +74,7 @@ export function hasCodeWorkspace(modality: unknown): modality is ProjectModality
 
 /**
  * The modality an app is actually created with. A durable project can be any type; a
- * workspace held in this browser (and the Brain's create tool) only one with code, and
+ * workspace held in this browser only one with code, and
  * falls back to a website rather than refusing.
  */
 export function appModalityFor(modality: unknown, durable: boolean): ProjectModality {

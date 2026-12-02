@@ -41,13 +41,14 @@
  * that decision is made and this is not a second one.
  */
 
+import { MODALITIES } from '@/lib/modality';
 import { listStarterKits } from '@builderforce/ide-templates/kits';
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { canvasBuildCommandActions } from '@/lib/canvasBuildCommandAction';
 import { canvasReadBuildFileAction } from '@/lib/canvasBuildReads';
 import { canvasReadPreviewConsoleAction } from '@/lib/canvasPreviewConsoleAction';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
-import { BUILDABLE_MODALITIES, appModalityFor, workspacePathArg, resolveCanvasBuild, buildWorkspaceHelpers } from '@/lib/canvasBuildContext';
+import { BUILDABLE_MODALITIES, appModalityFor, hasCodeWorkspace, workspacePathArg, resolveCanvasBuild, buildWorkspaceHelpers } from '@/lib/canvasBuildContext';
 import type { CanvasBuildToolsContext } from '@/lib/canvasBuildContext';
 import { canvasBuildFileActions } from '@/lib/canvasBuildFileActions';
 import { canvasBuildHistoryActions } from '@/lib/canvasBuildHistoryActions';
@@ -79,7 +80,7 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
 
   const create: BrainAction = {
     name: 'canvas_create_build',
-    description: 'Create a real, runnable code workspace on this board and return its Builder object. Use this the moment the user asks for a website, a web app, or a mobile app — it provisions a seeded starter project (Vite + React for a website, React Native for mobile) that runs in the browser preview and can be published to a real URL. After it returns, author the app with canvas_write_build_file / canvas_edit_build_file. Do NOT describe an app in a document object when the user asked for a working one.',
+    description: 'Create a Builder object and its project on this board. Account boards also support Evermind, fine-tuning and voice studios. Use this the moment the user asks for a website, a web app, or a mobile app — it provisions a seeded starter project (Vite + React for a website, React Native for mobile) that runs in the browser preview and can be published to a real URL. After it returns, author the app with canvas_write_build_file / canvas_edit_build_file. Do NOT describe an app in a document object when the user asked for a working one.',
     mutates: true,
     parameters: {
       type: 'object', required: ['title', 'modality'], additionalProperties: false,
@@ -91,8 +92,8 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
         },
         modality: {
           type: 'string',
-          enum: [...BUILDABLE_MODALITIES],
-          description: 'designer = a website or web app; mobile = a React Native phone app; webmobile = one codebase that is both.',
+          enum: ctx.durableProjects ? MODALITIES.map(entry => entry.id) : [...BUILDABLE_MODALITIES],
+          description: 'designer = a website or web app; mobile = a React Native phone app; webmobile = both. Account projects also support evermind, finetune and voice.',
         },
       },
     },
@@ -100,7 +101,9 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
       const args = raw as { title?: unknown; modality?: unknown; kitId?: unknown };
       const title = typeof args.title === 'string' ? args.title.trim() : '';
       if (!title) return { error: 'A title is required.' };
-      const modality = appModalityFor(args.modality, false);
+      const modality = appModalityFor(args.modality, true);
+      const code = hasCodeWorkspace(modality);
+      if (!code && !ctx.durableProjects) return { requiresAccount: true, error: 'Save this board to an account to create a studio project.' };
       const { kitId } = args;
       if (kitId !== undefined && (typeof kitId !== 'string' || !starterKitIds.includes(kitId))) {
         return { error: 'Choose a starter kit from the kitId options.' };
@@ -108,14 +111,14 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
       if (kitId && args.modality !== 'designer') return { error: 'Starter kits require the designer modality.' };
       try {
         const build = await ctx.createBuild({ title, modality, ...(kitId ? { kitId } : {}) });
-        const paths = await workspacePaths(build.store).catch((): string[] => []);
+        const paths = code ? await workspacePaths(build.store).catch((): string[] => []) : [];
         return {
           ok: true,
           applied: true,
           object: { id: build.objectId, kind: 'build', title: build.title },
           modality,
           files: paths,
-          next: 'The workspace is seeded and runnable. Edit the starter files with canvas_edit_build_file (or canvas_write_build_file for a new file) to build what the user asked for.',
+          next: code ? 'The workspace is seeded and runnable. Edit the starter files with canvas_edit_build_file (or canvas_write_build_file for a new file) to build what the user asked for.' : 'Open the Builder object to use its studio.',
         };
       } catch (error) {
         return { error: toolErrorMessage(error, 'The workspace could not be created.') };

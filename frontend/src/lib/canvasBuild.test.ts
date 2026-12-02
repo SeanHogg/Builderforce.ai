@@ -98,13 +98,13 @@ describe('canvasBuildModality', () => {
 });
 
 describe('createCanvasBuild', () => {
-  it('creates the IDE project that seeds the starter template', async () => {
+  it.each(['designer', 'mobile', 'webmobile', 'evermind', 'finetune', 'voice'] as const)('creates a durable %s IDE project in the board container', async modality => {
     vi.resetModules();
     const createIdeProject = vi.fn().mockResolvedValue(ideProject);
     vi.doMock('@/lib/ideProjectsApi', () => ({ createIdeProject }));
     const { createCanvasBuild } = await import('./canvasBuild');
-    await createCanvasBuild({ title: '  Marketing site  ', modality: 'mobile', containerProjectId: 7 });
-    expect(createIdeProject).toHaveBeenCalledWith({ name: 'Marketing site', modality: 'mobile', containerProjectId: 7 });
+    await createCanvasBuild({ title: '  Studio  ', modality, containerProjectId: 7 });
+    expect(createIdeProject).toHaveBeenCalledWith({ name: 'Studio', modality, containerProjectId: 7 });
     vi.doUnmock('@/lib/api');
   });
 
