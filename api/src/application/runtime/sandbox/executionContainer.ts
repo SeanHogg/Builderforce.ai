@@ -39,7 +39,10 @@ export function executionContainer(env: Env, ns: DurableObjectNamespace, executi
   let target: Promise<ContainerFetch> | undefined;
   return {
     async fetch(input: string | Request, init?: RequestInit) {
-      target ??= resolveTarget();
+      target ??= resolveTarget().catch((error: unknown) => {
+        target = undefined;
+        throw error;
+      });
       return (await target)(input, init);
     },
   };

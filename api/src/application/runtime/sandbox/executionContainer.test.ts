@@ -23,6 +23,16 @@ describe('operator-selected task container routing', () => {
     expect(forwarded.headers.get('x-bf-internal-container-name')).toBe(name);
   });
 
+  it('can retry a failed namespace resolution without forwarding the failed request', async () => {
+    const { binding, fetch, idFromName } = namespace();
+    idFromName.mockImplementationOnce(() => { throw new Error('namespace temporarily unavailable'); });
+    const target = executionContainer({} as Env, binding, 123);
+    await expect(target.fetch('https://agent-container/health')).rejects.toThrow('temporarily unavailable');
+    expect(fetch).not.toHaveBeenCalled();
+    await target.fetch('https://agent-container/health');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('removes execution hints from other named container requests', async () => {
     const { binding, fetch } = namespace();
     await namedContainer(binding, 'managed-host:8').fetch('https://agent-container/health', {
