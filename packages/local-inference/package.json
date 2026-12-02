@@ -45,5 +45,10 @@
     "tsup": "^8.5.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^4.0.18"
+  },
+  "pnpm": {
+    "overrides": {
+      "esbuild@<0.28.1": "^0.28.1"
+    }
   }
 }
