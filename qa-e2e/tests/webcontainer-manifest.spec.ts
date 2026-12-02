@@ -18,6 +18,7 @@ declare global {
     installStudioWorkspace(files: Record<string, string>): Promise<void>;
     studioTool(name: string, args?: Record<string, unknown>): Promise<{ ok: boolean; code?: string; running?: boolean; services?: Array<{ id: string; state: string; url?: string }>; diagnostics?: { runningDatabases: number }; declined?: Array<{ detail?: string }> }>;
     runManifestKit(files: Record<string, string>): Promise<void>;
+    manifestTool(tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     manifestRunSession: {
       services(): Array<{ id: string; state: string; url?: string; error?: string }>;
       url(id: string): string | undefined;
@@ -166,7 +167,7 @@ test('react-node recovers an acknowledged Postgres write after renderer terminat
   }
 });
 
-async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?: number, projectId = '42', recover = false, studio = false) {
+async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?: number, projectId = '42', recover = false, surface?: 'studio' | 'canvas') {
   const address = new URL(launcherUrl);
   const token = new URLSearchParams(address.hash.slice(1)).get('token')!;
   const response = await page.request.get(new URL('/__bf/launch.json', address).href, {
@@ -201,7 +202,7 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
   const app = await build({
     absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, format: 'iife',
     stdin: { resolveDir: root, contents: `
-          ${studio ? `
+          ${surface === 'studio' ? `
           import { createWorkspaceApplication } from './frontend/src/components/builder/workspaceApplication';
           import { workspaceApplicationActions } from './frontend/src/components/builder/workspaceApplicationActions';
           import { localFileStore } from './frontend/src/lib/workspace/localFileStore';
@@ -233,6 +234,16 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
             transcript: (await readLocalCreationSession(boardId))?.timeline?.map(row => row.body) ?? [] });
           ` : ''}
       import { startRun, RUN_TARGETS } from './frontend/src/lib/runTarget/runTargetRegistry';
+      ${surface === 'canvas' ? `
+      import { callBrowserRuntimeMcp } from './frontend/src/lib/runTarget/runtimeTools/browserRuntimeMcp';
+      import { defaultBrowserToolDeps } from './frontend/src/lib/runTarget/runtimeTools/browserRuntimeTools';
+      import { peekSharedPreviewRuntime, sharedPreviewRuntimeOwner } from './frontend/src/lib/browserRuntime/previewRuntime';
+      import { RUN_TARGET_OWNER } from './frontend/src/lib/runTarget/browserRunTarget';
+      window.manifestTool = (tool, args) => callBrowserRuntimeMcp({
+        projectId: ${JSON.stringify(projectId)}, session: window.manifestRunSession, blueprint: null, declined: []
+      }, tool, { projectId: ${Number(projectId)}, ...args }, defaultBrowserToolDeps(peekSharedPreviewRuntime,
+        () => sharedPreviewRuntimeOwner() === RUN_TARGET_OWNER));
+      ` : ''}
       window.runManifestKit = async files => {
         const result = await startRun(null, { projectId: ${JSON.stringify(projectId)}, loadFiles: async () => ({ files, unreadable: [] }) },
           { targets: [RUN_TARGETS.browser], requested: true });
@@ -269,7 +280,7 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
 test('Studio Brain authors and operates a manifest application with a private database', async ({ page, directory }) => {
   const { launcher, files } = await launchKit(directory, 'react-node', ['postgres']);
   try {
-    await bootProjectRun(page, launcher.url, undefined, '42', false, true);
+    await bootProjectRun(page, launcher.url, undefined, '42', false, 'studio');
     const path = '.builderforce/builderforce.json';
     const manifest = JSON.parse(files[path]!);
     const sources = { ...files };
@@ -342,7 +353,7 @@ for (const [kit, language, extras] of [
     try {
       const nested = language === 'nested';
       const recover = language === 'journal' || language === 'snapshot';
-      const reopen = await bootProjectRun(page, launcher.url, undefined, '42', recover);
+      const reopen = await bootProjectRun(page, launcher.url, undefined, '42', recover, language === 'node' ? 'canvas' : undefined);
       if (recover) {
         files['.builderforce/builderforce.json'] = JSON.stringify({ version: 1,
           capabilities: { state: { source: language, tempFiles: language === 'snapshot' ? 'durable' : 'ephemeral' } },
@@ -391,6 +402,7 @@ for (const [kit, language, extras] of [
         })).rejects.toThrow('egress.0');
         manifest.services.internal = { runtime: 'node', command: 'node internal.js', port: 4317 };
         files[path] = JSON.stringify(manifest);
+        files[manifest.services.api.root.replace(/^\/+|\/+$/g, '') + '/verify.js'] = "console.log('manifest verification marker'); process.exit(3)";
         files['internal.js'] = "require('node:http').createServer((req,res)=>res.end('internal')).listen(4317)";
       }
       await page.evaluate(files => window.runManifestKit(files), files);
@@ -407,6 +419,17 @@ for (const [kit, language, extras] of [
       });
       if (language === 'node') {
         await page.waitForFunction(() => window.manifestRunSession.services().some(s => s.id === 'internal' && s.state === 'live'));
+        const call = (tool: string, args: Record<string, unknown> = {}) =>
+          page.evaluate(([tool, args]) => window.manifestTool(tool, args), [tool, args] as const);
+        expect(await call('runtime.preview_status')).toMatchObject({ ok: true, holdsRuntime: true });
+        expect(await call('runtime.preview_url', { serviceId: 'web' })).toMatchObject({ ok: true, serviceId: 'web' });
+        expect(await call('runtime.preview_url', { serviceId: 'internal' })).toMatchObject({ ok: false });
+        expect(await call('runtime.preview_logs', { serviceId: 'api' })).toMatchObject({ ok: true, lines: expect.any(Array) });
+        expect(await call('runtime.run_verify', { serviceId: 'api', command: 'node verify.js' })).toMatchObject({
+          ok: false, results: [{ exitCode: 3, output: expect.stringContaining('manifest verification marker') }],
+        });
+        expect(await call('runtime.preview_restart', { serviceId: 'unknown' })).toMatchObject({ ok: false });
+        expect(await call('runtime.preview_restart', { serviceId: 'api' })).toMatchObject({ ok: true, restarted: true });
         expect(await page.evaluate(() => window.manifestRunSession.url('internal'))).toBeUndefined();
         expect(await page.evaluate(() => window.manifestRunSession.services().find(s => s.id === 'internal')?.url)).toBeUndefined();
       }
