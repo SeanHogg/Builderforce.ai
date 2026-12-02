@@ -448,22 +448,31 @@ async function createGitlabRepo(
   isPrivate: boolean,
 ): Promise<CreateRepoResult> {
   const apiBase = resolveRepoApiTarget({ provider: 'gitlab', host, owner: '', repo: '' }).apiBase;
-  const res = await fetch(`${apiBase}/projects`, {
-    method: 'POST',
-    headers: gitlabHeaders(token, { 'User-Agent': 'BuilderForce-IDE/1.0', 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ name, visibility: isPrivate ? 'private' : 'public', initialize_with_readme: true }),
-  }).catch(() => null);
-  if (!res) return { ok: false, error: 'Repo-create request failed (network)' };
+  let res: Response;
+  try {
+    res = await fetch(`${apiBase}/projects`, {
+      method: 'POST',
+      headers: gitlabHeaders(token, { 'User-Agent': 'BuilderForce-IDE/1.0', 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ name, visibility: isPrivate ? 'private' : 'public', initialize_with_readme: true }),
+    });
+  } catch (error) {
+    return { ok: false, error: `Repo-create request failed (network): ${error instanceof Error ? error.message : String(error)}` };
+  }
   if (!res.ok) {
     return { ok: false, error: `GitLab: ${res.status} ${await gitlabErrorMessage(res)}` };
   }
-  const created = (await res.json().catch(() => null)) as {
+  let created: {
     path?: string;
     path_with_namespace?: string;
     namespace?: { full_path?: string } | null;
     default_branch?: string | null;
     http_url_to_repo?: string;
   } | null;
+  try {
+    created = await res.json();
+  } catch (error) {
+    return { ok: false, error: `GitLab returned an unreadable repo payload: ${error instanceof Error ? error.message : String(error)}` };
+  }
   const owner = created?.namespace?.full_path
     ?? created?.path_with_namespace?.split('/').slice(0, -1).join('/');
   if (!created?.path || !owner) return { ok: false, error: 'GitLab returned an unexpected repo payload' };
@@ -481,12 +490,18 @@ async function createGitlabRepo(
 
 /** GitLab's error text: `message` (a string, or a field → errors map on 400) or `error`. */
 async function gitlabErrorMessage(res: Response): Promise<string> {
-  const text = await res.text().catch(() => '');
-  let parsed: { message?: unknown; error?: unknown } | null = null;
+  let text: string;
+  try {
+    text = await res.text();
+  } catch (error) {
+    return `(unreadable error body: ${error instanceof Error ? error.message : String(error)})`;
+  }
+  let parsed: { message?: unknown; error?: unknown } | null;
   try {
     parsed = JSON.parse(text) as { message?: unknown; error?: unknown };
   } catch {
     // error-logging: not JSON (proxy/HTML error page) — the raw text below is the message.
+    parsed = null;
   }
   const detail = parsed?.message ?? parsed?.error;
   const message = typeof detail === 'string' ? detail : detail != null ? JSON.stringify(detail) : text;
