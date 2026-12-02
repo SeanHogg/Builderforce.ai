@@ -54,9 +54,12 @@ export function SitePublishPanel({ projectId, projectName, onBuild }: SitePublis
 
   useEffect(() => {
     let cancelled = false;
-    setTargetsError('');
     getDeployTargets(projectId)
-      .then((targets) => { if (!cancelled) setStaticTarget(targets.find((x) => x.id === 'static-r2') ?? null); })
+      .then((targets) => {
+        if (cancelled) return;
+        setTargetsError('');
+        setStaticTarget(targets.find((x) => x.id === 'static-r2') ?? null);
+      })
       .catch((e) => { if (!cancelled) setTargetsError(faultText(e, t('deployTargets.loadFailed'))); });
     return () => { cancelled = true; };
   }, [projectId, t]);
@@ -150,10 +153,10 @@ export function SitePublishPanel({ projectId, projectName, onBuild }: SitePublis
       </button>
 
       {staticDecline && (
-        <div style={{ color: 'var(--text-muted)', fontSize: 12.5 }}>{t(deployDeclineKey(staticDecline))}</div>
+        <div className="ui-text-small" style={{ color: 'var(--text-muted)' }}>{t(deployDeclineKey(staticDecline))}</div>
       )}
       {targetsError && (
-        <div style={{ color: 'var(--error-text)', fontSize: 12.5, whiteSpace: 'pre-wrap' }}>{targetsError}</div>
+        <div className="ui-text-small" style={{ color: 'var(--error-text)', whiteSpace: 'pre-wrap' }}>{targetsError}</div>
       )}
 
       {error && (
