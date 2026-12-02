@@ -15,7 +15,7 @@ import * as vscode from 'vscode';
 // This startup entry runs only in the disposable grant window, where VS Code can
 // show its authentication consent dialog. The extension-test window refuses dialogs.
 export async function activate(): Promise<void> {
-  if (process.env.BF_VSIX_OFFLINE_PHASE !== 'grant') return;
+  if (!['grant', 'composer'].includes(process.env.BF_VSIX_OFFLINE_PHASE ?? '')) return;
   try {
     await run();
   } catch (error) {
@@ -34,6 +34,11 @@ export async function run(): Promise<void> {
     assert.ok(extension, 'packaged extension was not installed');
     const location = relative(packagedRoot, extension.extensionPath);
     assert.ok(location && !location.startsWith('..') && !isAbsolute(location), 'extension was loaded outside the installed VSIX directory');
+  }
+  if (process.env.BF_VSIX_OFFLINE_PHASE === 'composer') {
+    await require('./packagedComposer').verifyPackagedComposer();
+    await writeFile(process.env.BF_VSIX_OFFLINE_RESULT!, JSON.stringify({ verified: true }));
+    return;
   }
   if (process.env.BF_VSIX_OFFLINE_PHASE) {
     await require('./offlineHost').runOfflineHostPhase();

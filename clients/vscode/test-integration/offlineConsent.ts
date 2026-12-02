@@ -17,6 +17,27 @@ const ALLOW_BUILDERFORCE_SIGN_IN = `(() => {
   return false;
 })()`;
 
+const WRITE_DETECTED_MANIFEST = `(() => {
+  for (const dialog of document.querySelectorAll('.monaco-dialog-box')) {
+    if (!dialog.textContent?.includes('Write the detected builderforce.json shown in the preview?')) continue;
+    for (const button of dialog.querySelectorAll('.monaco-button')) {
+      if (button.textContent?.trim() === 'Write') { button.click(); return true; }
+    }
+  }
+  return false;
+})()`;
+
+// Keep the certificate inside the disposable profile. This selects the normal "without trusting" action.
+const SKIP_LAUNCHER_TRUST = `(() => {
+  for (const dialog of document.querySelectorAll('.monaco-dialog-box')) {
+    if (!dialog.textContent?.includes('The launcher shows your app over HTTPS.')) continue;
+    for (const button of dialog.querySelectorAll('.monaco-button')) {
+      if (button.textContent?.trim() === 'Launch without trusting') { button.click(); return true; }
+    }
+  }
+  return false;
+})()`;
+const choices = { signIn: ALLOW_BUILDERFORCE_SIGN_IN, writeManifest: WRITE_DETECTED_MANIFEST, skipTrust: SKIP_LAUNCHER_TRUST };
 interface DebugTarget { type?: string; url?: string; webSocketDebuggerUrl?: string }
 
 async function workbenchSocket(portFile: string): Promise<URL | undefined> {
@@ -36,13 +57,13 @@ async function workbenchSocket(portFile: string): Promise<URL | undefined> {
   return url;
 }
 
-async function clickConsent(url: URL): Promise<boolean> {
+async function clickConsent(url: URL, choice: keyof typeof choices): Promise<boolean> {
   const socket = new WebSocket(url);
   try {
     return await new Promise<boolean>((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error('VS Code debugger did not answer')), 2_000);
       socket.addEventListener('open', () => socket.send(JSON.stringify({
-        id: 1, method: 'Runtime.evaluate', params: { expression: ALLOW_BUILDERFORCE_SIGN_IN, returnByValue: true },
+        id: 1, method: 'Runtime.evaluate', params: { expression: choices[choice], returnByValue: true },
       })));
       socket.addEventListener('error', () => {
         clearTimeout(timeout);
@@ -60,17 +81,17 @@ async function clickConsent(url: URL): Promise<boolean> {
   }
 }
 
-export async function approveNativeConsent(portFile: string, signal: AbortSignal): Promise<void> {
+export async function approveNativeConsent(portFile: string, signal: AbortSignal, choice: keyof typeof choices = 'signIn'): Promise<void> {
   const deadline = Date.now() + 45_000;
   let lastError: unknown;
   while (!signal.aborted && Date.now() < deadline) {
     try {
       const url = await workbenchSocket(portFile);
-      if (url && await clickConsent(url)) return;
+      if (url && await clickConsent(url, choice)) return;
     } catch (error) {
       lastError = error;
     }
     await delay(300);
   }
-  if (!signal.aborted) throw new Error('BuilderForce sign-in consent dialog was not accepted', { cause: lastError });
+  if (!signal.aborted) throw new Error(`BuilderForce ${choice} consent dialog was not accepted`, { cause: lastError });
 }
