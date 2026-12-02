@@ -18,6 +18,7 @@ declare global {
     installStudioWorkspace(files: Record<string, string>): Promise<void>;
     studioTool(name: string, args?: Record<string, unknown>): Promise<{ ok: boolean; code?: string; running?: boolean; services?: Array<{ id: string; state: string; url?: string }>; diagnostics?: { runningDatabases: number }; declined?: Array<{ detail?: string }> }>;
     runManifestKit(files: Record<string, string>): Promise<void>;
+    manifestLogTail(): Promise<Array<{ serviceId: string; text: string }>>;
     manifestTool(tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     manifestRunSession: {
       services(): Array<{ id: string; state: string; url?: string; error?: string }>;
@@ -244,6 +245,8 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
       }, tool, { projectId: ${Number(projectId)}, ...args }, defaultBrowserToolDeps(peekSharedPreviewRuntime,
         () => sharedPreviewRuntimeOwner() === RUN_TARGET_OWNER));
       ` : ''}
+      import { readLogTail } from './frontend/src/lib/runTarget/runtimeTools/logTail';
+      window.manifestLogTail = () => readLogTail(window.manifestRunSession.logs(), 60);
       window.runManifestKit = async files => {
         const result = await startRun(null, { projectId: ${JSON.stringify(projectId)}, loadFiles: async () => ({ files, unreadable: [] }) },
           { targets: [RUN_TARGETS.browser], requested: true });
@@ -406,11 +409,16 @@ for (const [kit, language, extras] of [
         files['internal.js'] = "require('node:http').createServer((req,res)=>res.end('internal')).listen(4317)";
       }
       await page.evaluate(files => window.runManifestKit(files), files);
-      await page.waitForFunction(() => {
-        const web = window.manifestRunSession.services().find((service: { id: string }) => service.id === 'web');
-        if (web?.state === 'failed') throw new Error(web.error);
-        return web?.state === 'live' && Boolean(web.url);
-      }, undefined, { timeout: 120_000 });
+      try {
+        await page.waitForFunction(() => {
+          const web = window.manifestRunSession.services().find(service => service.id === 'web');
+          if (web?.state === 'failed') throw new Error(web.error);
+          return web?.state === 'live' && Boolean(web.url);
+        }, undefined, { timeout: 120_000 });
+      } catch (error) {
+        const logs = await page.evaluate(() => window.manifestLogTail());
+        throw new Error([String(error), ...logs.map(line => '[' + line.serviceId + '] ' + line.text)].join('\n'), { cause: error });
+      }
       await page.evaluate(() => {
         const frame = document.createElement('iframe');
         frame.id = 'project-preview';
