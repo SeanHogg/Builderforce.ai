@@ -224,6 +224,8 @@ export interface ProxyChoice {
   /** Trimmed assistant text — `''` when the turn was tool-only, genuinely empty, or the
    *  body was a non-2xx/non-JSON envelope. */
   content: string;
+  /** The model's reasoning path (split off `content` by `splitVendorReasoning`), `''` when the turn carried none. */
+  reasoning: string;
   /** Tool calls the model requested (empty array when none). */
   toolCalls: NonNullable<ProxyChoiceMessage['tool_calls']>;
   /** OpenAI `finish_reason` (`stop` | `tool_calls` | `length` | …), `''` when absent. */

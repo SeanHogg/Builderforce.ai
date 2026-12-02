@@ -22,7 +22,7 @@ import { toAnthropic } from '@seanhogg/builderforce-mcp';
  * module translates OpenAI chat → Anthropic Messages on the way in and Anthropic
  * Messages → an OpenAI chat-completion object on the way out (the `raw` it returns
  * is OpenAI-shaped, so the dispatcher's parser, the empty-200 guard, the cloud
- * loop's `parseLlmChoice`, and the SDK consumer all work unchanged).
+ * turn reader (`readProxyChoice`), and the SDK consumer all work unchanged).
  *
  * Streaming IS implemented (`callStream`): a tenant's connected BYO account is now the
  * PRIMARY path for streaming surfaces too (IDE chat, knowledge authoring, agent replies),

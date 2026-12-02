@@ -17,7 +17,7 @@
  * touching the orchestrator.
  */
 
-import { type SpawnSubagentContext, spawnSubagentDirect } from "../agents/subagent-spawn.js";
+import type { SpawnSubagentContext } from "../agents/subagent-spawn.js";
 import { findAgentRole, getBuiltInAgentRoles } from "../builderforce/agent-roles.js";
 import { globalPersonaRegistry } from "../builderforce/personas.js";
 import type {
@@ -28,8 +28,8 @@ import type {
   ILocalResultBroker,
 } from "../builderforce/ports.js";
 import type { AgentRole } from "../builderforce/types.js";
-import { logDebug } from "../logger.js";
 import { parseAutoTarget } from "./agent-transport.js";
+import { dispatchLocalSubagent } from "./local-subagent-dispatch.js";
 
 export interface LocalAgentTransportOptions {
   /** Returns the spawn context for the *current* dispatch call.
@@ -42,7 +42,6 @@ export interface LocalAgentTransportOptions {
   defaultTimeoutMs?: number;
 }
 
-const DEFAULT_TIMEOUT_MS = 600_000;
 const LOCAL_PREFIX = "local:";
 
 /** Strip "local:" prefix if present. */
@@ -123,50 +122,22 @@ export class LocalAgentTransport implements IAgentTransport {
       };
     }
 
-    const spawnResult = await spawnSubagentDirect(
-      {
-        task: payload.input,
-        label: targetId,
-        agentId: targetId,
-        roleConfig,
-      },
-      this.opts.getContext(),
-    );
-
-    if (spawnResult.status !== "accepted") {
-      return {
-        status: "failed",
-        error: spawnResult.error || "Failed to spawn subagent",
-        targetId,
-      };
+    // Spawn + await + status mapping is owned by dispatchLocalSubagent.
+    const outcome = await dispatchLocalSubagent({
+      params: { task: payload.input, label: targetId, agentId: targetId, roleConfig },
+      ctx: this.opts.getContext(),
+      broker: this.opts.localResultBroker,
+      timeoutMs: payload.timeoutMs ?? this.opts.defaultTimeoutMs,
+      targetLabel: targetId,
+    });
+    if (outcome.status === "failed") {
+      return { status: "failed", error: outcome.error, targetId };
     }
-
-    const timeoutMs = payload.timeoutMs ?? this.opts.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
-    try {
-      const output = await this.opts.localResultBroker.awaitResult(
-        spawnResult.runId ?? "",
-        spawnResult.childSessionKey ?? "",
-        timeoutMs,
-      );
-      return {
-        status: "accepted",
-        targetId,
-        output,
-        ...(spawnResult.childSessionKey ? { childSessionKey: spawnResult.childSessionKey } : {}),
-      };
-    } catch (err) {
-      // The subagent was spawned but we never received its result (timeout or
-      // lifecycle error). We CANNOT assert success: returning `accepted` here
-      // would make the orchestrator mark the task `completed` on a result we
-      // never saw, silently advancing autonomous workflows on unfinished work.
-      logDebug(
-        `[local-agent-transport] awaitResult timed out / failed for runId=${spawnResult.runId}, childSessionKey=${spawnResult.childSessionKey}: ${String(err)}`,
-      );
-      return {
-        status: "failed",
-        error: `Subagent result not received for "${targetId}": ${String(err)}`,
-        targetId,
-      };
-    }
+    return {
+      status: "accepted",
+      targetId,
+      output: outcome.output,
+      ...(outcome.childSessionKey ? { childSessionKey: outcome.childSessionKey } : {}),
+    };
   }
 }

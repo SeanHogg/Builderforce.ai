@@ -64,14 +64,11 @@ describe("resolveSubagentToolPolicy depth awareness", () => {
     expect(isToolAllowedByPolicyName("subagents", policy)).toBe(true);
   });
 
-  it("depth-1 orchestrator (maxSpawnDepth=2) allows sessions_list", () => {
+  it("regression: depth-1 child (maxSpawnDepth=2) is a leaf — shared admission is root-only, so no orchestrator session tools", () => {
     const policy = resolveSubagentToolPolicy(baseCfg, 1);
-    expect(isToolAllowedByPolicyName("sessions_list", policy)).toBe(true);
-  });
-
-  it("depth-1 orchestrator (maxSpawnDepth=2) allows sessions_history", () => {
-    const policy = resolveSubagentToolPolicy(baseCfg, 1);
-    expect(isToolAllowedByPolicyName("sessions_history", policy)).toBe(true);
+    expect(isToolAllowedByPolicyName("sessions_spawn", policy)).toBe(false);
+    expect(isToolAllowedByPolicyName("sessions_list", policy)).toBe(false);
+    expect(isToolAllowedByPolicyName("sessions_history", policy)).toBe(false);
   });
 
   it("depth-1 orchestrator still denies gateway, cron, memory", () => {

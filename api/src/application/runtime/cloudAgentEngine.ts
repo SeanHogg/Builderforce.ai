@@ -19,7 +19,7 @@
  * Framework-free (no Hono), so it is unit-testable against a mocked gateway/DB.
  */
 import type { ArcStage } from '@builderforce/workload';
-import type { RunTally } from '@builderforce/agent-run';
+import type { RequiredReviewSignoff, RunTally } from '@builderforce/agent-run';
 import type { RunBlocker, ShipPolicy } from '@builderforce/run-guards';
 import {
   CURRENT_ENGINE_ID, type AgentEngine, type AgentExecParams, type AgentRunInput, type AgentRunResult, type CapabilityProvider,
@@ -32,7 +32,6 @@ import { loadPersonaSetpoints } from '../artifact/capabilityContext';
 import { runCloudAgent } from './cloudAdapter';
 import { initialCloudLimbicState, recordLimbicState } from './cloudLimbic';
 import { isChildDelegation, type CloudRunDelegation } from './cloudRunDelegation';
-import type { RequiredReviewSignoff } from './cloudAgent/finishGates';
 import type { RunSandbox } from './sandbox/runSandbox';
 import type { CloudLoopState } from './cloudRunState';
 
@@ -47,10 +46,9 @@ export {
   emitCodingModelDegraded, emitModelSelection, isCodingModelDegraded,
 } from './cloudAgent/routing';
 export type { CloudRouting, LearnedRoutingInputs } from './cloudAgent/routing';
-export { matchesRequiredReviewSignoff, missingReviewVerdictMessage, type RequiredReviewSignoff } from './cloudAgent/finishGates';
 export { recordPrdDirective } from './cloudAgent/prd';
 export { recordCloudToolEvent } from './cloudToolEvents';
-export { parseLlmChoice, recordCloudUsage } from './cloudAgent/cloudLlmTurn';
+export { recordCloudUsage } from './cloudAgent/cloudLlmTurn';
 export { prepareCloudRun, markCloudExecutionRunning } from './cloudPrepare';
 export { initialCloudLimbicState, evolveCloudLimbicState, recordLimbicState } from './cloudLimbic';
 export type { CloudLoopState } from './cloudRunState';
@@ -86,8 +84,8 @@ export interface CloudEngineContext {
   requiredSignoff?: RequiredReviewSignoff;
   /** The execution's dispatch payload: the board's provenance (`dispatch.source`, `dispatch.approvalId`) rides it (§6.9). */
   dispatchPayload?: string;
-  /** How this surface drives the engine. Absent ⇒ `worker` (whole loop, one call). */
-  surface?: CloudEngineSurface;
+  /** How this surface drives the engine — every caller (the durable DO tick, a rehearsal) states its own. */
+  surface: CloudEngineSurface;
   /** Its place in a delegation tree (durable surface only) — see {@link CloudRunDelegation}. */
   delegation?: CloudRunDelegation;
   /** The run's ship policy (PRD 48), mapped at prep from the project's settings — see `CloudLoopOpts.shipPolicy`. */
@@ -97,7 +95,6 @@ export interface CloudEngineContext {
 /**
  * The surface a cloud run executes on — the ONE place a caller says how many steps
  * an invocation may take and what happens at the end of it.
- *  - `worker`: the whole loop in one call, finalized (PR/merge) at the end.
  *  - `durable`: `maxSteps` per alarm tick; the resume state is handed back instead of
  *    finalizing, and the tick runs under the cursor-held affective state (the DO
  *    evolves it between ticks). No state ⇒ a pre-affect cursor: no directive.
@@ -105,7 +102,6 @@ export interface CloudEngineContext {
  *    nothing finalized, reads optionally pinned to `frozenReadRef`.
  */
 export type CloudEngineSurface =
-  | { kind: 'worker' }
   | { kind: 'durable'; maxSteps: number; limbicState?: LimbicState; sandbox?: RunSandbox }
   | { kind: 'rehearsal'; maxSteps: number; decorateProvider: (provider: CapabilityProvider) => CapabilityProvider; frozenReadRef?: string };
 
@@ -127,7 +123,7 @@ export class CloudLimbicEngine implements AgentEngine {
 
   async run(input: AgentRunInput): Promise<CloudEngineResult> {
     const rc = this.rc;
-    const surface: CloudEngineSurface = rc.surface ?? { kind: 'worker' };
+    const surface: CloudEngineSurface = rc.surface;
     // Affect: a durable tick runs under the state its cursor carries (evolved tick to tick by the DO);
     // every other surface seeds it here from the personas' setpoints appraised against the task.
     const limbicState = surface.kind === 'durable' ? surface.limbicState : await this.seedLimbicState();

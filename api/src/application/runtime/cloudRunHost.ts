@@ -44,7 +44,7 @@ import {
   emitModelSelection, hasVendorKeys, refuseCloudRunWithoutByo, requestedModelForRole, requestedReviewModel, resolveCloudRouting,
   resolveLearnedRoutingInputs, cloudRunRoleForModelPin, type CloudRouting,
 } from './cloudAgent/routing';
-import { cloudRunRole } from './cloudAgent/cloudRunModelPolicy';
+import { turnRole } from '@builderforce/agent-run';
 import { composeRunProvider } from './cloudAgent/runProvider';
 import { seedWrittenHashes, type WrittenFileHashes } from './cloudAgent/writtenFileHashes';
 import { heartbeatExecution } from './cloudAgent/runContext';
@@ -213,7 +213,7 @@ export async function openCloudRunHost(
   const learned = resume ? { actionType: 'other' as ActionType, actionStats: undefined } : await resolveLearnedRoutingInputs(env, db, { tenantId, projectId, taskRow });
   const roleForPin = cloudRunRoleForModelPin({ spawnRole: opts.delegation?.spec?.role, deliveryRole: opts.requiredSignoff?.roleKey });
   const requested = requestedModelForRole(env, roleForPin, effectiveModel);
-  const runRole = cloudRunRole(opts.delegation?.spec?.role);
+  const runRole = turnRole(opts.delegation?.spec?.role);
   const opening = [{ role: 'system', content: systemPrompt }, { role: 'user', content: input.userContent }];
   const pick = projectInferenceModel
     ? { model: projectInferenceModel, strict: true as const }

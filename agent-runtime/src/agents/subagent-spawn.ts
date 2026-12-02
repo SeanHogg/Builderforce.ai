@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { canSpawnChild, spawnChild } from "@builderforce/agent-run";
+import { spawnChild } from "@builderforce/agent-run";
 import { formatThinkingLevels, normalizeThinkLevel } from "../auto-reply/thinking.js";
 import { modelRoleForAgentRole } from "../builderforce/agent-roles.js";
 import { buildPersonaSystemBlock } from "../builderforce/personas.js";
@@ -12,6 +12,11 @@ import { resolveAgentConfig } from "./agent-scope.js";
 import { AGENT_LANE_SUBAGENT } from "./lanes.js";
 import { resolveSubagentSpawnModel } from "./model-routing.js";
 import { buildSubagentSessionPrompt } from "./subagent-prompt.js";
+import {
+  canSpawnAtDepth,
+  effectiveMaxSpawnDepth,
+  subagentOwnerLabel,
+} from "./subagent-spawn-depth.js";
 import { getSubagentDepthFromSessionStore } from "./subagent-depth.js";
 import { countActiveRunsForSession, registerSubagentRun } from "./subagent-registry.js";
 import { readStringParam } from "./tools/common.js";
@@ -117,8 +122,8 @@ export async function spawnSubagentDirect(
 
   const callerDepth = getSubagentDepthFromSessionStore(requesterInternalKey, { cfg });
   // Config may disable spawning. Shared admission restricts new children to root callers.
-  const maxSpawnDepth = Math.min(cfg.agents?.defaults?.subagents?.maxSpawnDepth ?? 1, 1);
-  if (!canSpawnChild(callerDepth) || maxSpawnDepth < 1) {
+  const maxSpawnDepth = effectiveMaxSpawnDepth(cfg);
+  if (!canSpawnAtDepth(cfg, callerDepth)) {
     return {
       status: "forbidden",
       error: `sessions_spawn is not allowed at this depth (current depth: ${callerDepth}, max: ${maxSpawnDepth})`,
@@ -159,7 +164,7 @@ export async function spawnSubagentDirect(
   try {
     return await spawnChild({
       parentRunId: requesterInternalKey, entryPoint: "on-prem", depth: callerDepth + 1,
-      owner: callerDepth >= 1 ? "the parent orchestrator" : "the main agent", task,
+      owner: subagentOwnerLabel(callerDepth + 1), task,
     }, {
       openRun: async (child) => {
         // Apply roleConfig overrides if provided

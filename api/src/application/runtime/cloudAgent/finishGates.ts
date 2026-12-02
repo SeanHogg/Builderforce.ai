@@ -10,11 +10,8 @@
  * entry the cloud's call sites and tests have always used, which runs the agent's gates through them.
  */
 import {
-  finishGateSnapshot, initialFinishGateState, isInconclusiveFinishBlock,
-  matchesRequiredReviewSignoff, missingReviewVerdictMessage,
-  type FinishBlockReason, type FinishGatePorts, type FinishGateSnapshot, type RequiredReviewSignoff,
+  type FinishGatePorts,
 } from '@builderforce/agent-run';
-import type { FinishGateState } from '@builderforce/agent-run';
 import type { Db } from '../../../infrastructure/database/connection';
 import type { TicketRepoContext } from '../../repos/commitFileAsPendingChange';
 import { verifyWrittenFiles } from '../../repos/verifyWrittenFiles';
@@ -31,11 +28,6 @@ import { recordCloudToolEvent } from '../cloudToolEvents';
 
 /** Whose run the gates' timeline rows belong to. */
 interface CloudRunEvt { tenantId: number; cloudAgentRef?: string; executionId: number; taskId?: number }
-
-export {
-  finishGateSnapshot, initialFinishGateState, isInconclusiveFinishBlock, matchesRequiredReviewSignoff, missingReviewVerdictMessage,
-};
-export type { FinishBlockReason, FinishGateSnapshot, FinishGateState, RequiredReviewSignoff };
 
 /** The couplings the agent's finish gates need, from the cloud's dependencies. */
 export function cloudFinishPorts(a: {

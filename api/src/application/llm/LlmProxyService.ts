@@ -49,6 +49,7 @@ import type { TenantVendorKeys } from './tenantProviderKeyService';
 import type { OpenRouterConnection } from './openRouterConnectionService';
 import type { VendorEgress } from './vendors';
 import type { EffectivePlan } from '../../domain/tenant/effectivePlan';
+import { splitVendorReasoning } from '@builderforce/agent-loop';
 import { resolveProxyConfig, type ProxyRuntime } from './proxyConfig';
 import { ProxyFunding } from './proxyFunding';
 import { ProxyDispatcher } from './proxyDispatcher';
@@ -130,9 +131,13 @@ export async function readProxyChoice(result: { response: Response }): Promise<P
     | null;
   const choice = body?.choices?.[0];
   const message = choice?.message;
+  // Every vendor's reasoning shape (Anthropic thinking, `reasoning_content`, OpenRouter `reasoning`, inline `<think>`)
+  // is split off here, so `content` is the visible answer only and `reasoning` is the thought track.
+  const { content, reasoning } = splitVendorReasoning(message);
   return {
     message,
-    content: (typeof message?.content === 'string' ? message.content : '').trim(),
+    content: content.trim(),
+    reasoning,
     toolCalls: message?.tool_calls ?? [],
     finishReason: choice?.finish_reason ?? '',
     body: body as Record<string, unknown> | null,

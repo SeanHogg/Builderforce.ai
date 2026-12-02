@@ -28,8 +28,6 @@ export type DispatchMessage = {
   executionId: number;
   taskId: number;
   payload?: string;
-  /** Agent runtime engine resolved from the run-target cloud agent (default v1). */
-  engine?: string;
   /** Human label of the executing cloud agent (change traceability). */
   agentLabel?: string;
   /** Repo bound to the task's project, for cloning into the ticket workspace. */

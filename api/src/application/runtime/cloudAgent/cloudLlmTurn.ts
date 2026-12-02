@@ -1,20 +1,18 @@
 /**
  * ONE metered cloud LLM turn — the half of a cloud run that talks to the gateway and
- * accounts for it, used by the engine's loop (`runCloudToolLoop`).
+ * accounts for it, used by the cloud adapter's model port (`cloudAdapterModel.ts`, driven by
+ * `openRun` → `runAgent` on each CloudRunnerDO tick).
  *
- * Split out of `cloudAgentEngine.ts` (see `agent.ts` for why that file is being broken
- * up) together with the model hand-off policy it now drives (`cloudRunModelPolicy.ts`):
- * metering (`recordCloudUsage`), parsing (`parseLlmChoice`), the post-complete
- * telemetry (`recordCloudLlmTurn`).
+ * Metering (`recordCloudUsage`) and the post-complete telemetry (`recordCloudLlmTurn`, which
+ * reads the choice through the gateway's one reader, `readProxyChoice`).
  * The engine re-exports the public names so every existing importer keeps working.
  */
-import { splitVendorReasoning, type ChoiceMessageLike } from '@builderforce/agent-loop';
 import type { RunRef } from '@builderforce/agent-run';
 import type { ModelRole } from '@builderforce/agent-tools';
 import type { Env } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
 import { cloudRunId } from '../../../domain/execution/cloudRunId';
-import { isPremiumModelSelection, llmProxyForPlan } from '../../llm/LlmProxyService';
+import { isPremiumModelSelection, llmProxyForPlan, readProxyChoice } from '../../llm/LlmProxyService';
 import { logTrace } from '../../llm/traceLogger';
 import { clampTokenCount, normalizeByoProvider, recordUsageRow } from '../../llm/usageLedger';
 import type { RawToolCall } from '../cloudAgentTools';
@@ -102,19 +100,6 @@ export async function recordCloudUsage(
   });
 }
 
-/** Parse the assistant turn (content + reasoning + tool calls) off a gateway
- *  chat-completion response body. One reader for both the in-Worker loop and the
- *  container `llm` op. Reasoning comes through {@link splitVendorReasoning} so every
- *  vendor shape (Anthropic thinking, `reasoning_content`, OpenRouter `reasoning`,
- *  inline `<think>`) lands on the same `thinking` timeline row. */
-export function parseLlmChoice(json: unknown): { content: string; reasoning: string; toolCalls: RawToolCall[] } {
-  const j = json as { choices?: Array<{ message?: ChoiceMessageLike & { tool_calls?: unknown } }> } | null;
-  const choice = j?.choices?.[0]?.message;
-  const { content, reasoning } = splitVendorReasoning(choice);
-  const toolCalls = Array.isArray(choice?.tool_calls) ? (choice!.tool_calls as RawToolCall[]) : [];
-  return { content, reasoning, toolCalls };
-}
-
 type CloudLlmTurn =
   | { ok: true; content: string; toolCalls: RawToolCall[]; resolvedModel: string }
   | { ok: false; error: string; resolvedModel: string };
@@ -153,10 +138,9 @@ function turnTelemetry(rc: Pick<CloudLlmTurnCtx, 'turnInput' | 'toolSchemaTokens
 }
 
 /**
- * The post-`complete` half of one cloud LLM turn, shared by {@link runCloudToolLoop}
- * (in-Worker) and the container `llm` op so metering + the `llm.complete` /
- * coding-degraded / `agent.message` telemetry have ONE implementation (the
- * proxy.complete call + the loop-only 429 cascade stay at the call site). Records
+ * The post-`complete` half of one cloud LLM turn, called by the cloud adapter's model
+ * port so metering + the `llm.complete` / coding-degraded / `agent.message` telemetry
+ * have ONE implementation (the proxy.complete call + the 429 cascade stay at the call site). Records
  * usage, shapes a gateway error, parses the choice, and emits the timeline events;
  * `notify` surfaces the assistant message to live subscribers (the loop streams its
  * final turn separately, so it passes false).
@@ -244,9 +228,12 @@ export async function recordCloudLlmTurn(
     writeCloudTrace(text || null, `gateway ${result.response.status} on '${resolvedModel}' (${result.outcome ?? 'error'})`);
     return { ok: false, error: `Gateway ${result.response.status} on model '${resolvedModel}'${chain}: ${text.slice(0, 600)}`, resolvedModel };
   }
-  const upstream = await result.response.json().catch(() => null);
-  writeCloudTrace(upstream, null);
-  const { content, reasoning, toolCalls } = parseLlmChoice(upstream);
+  // The gateway's ONE choice reader (it clones, so the body stays readable): content, reasoning (every vendor shape
+  // lands on the same `thinking` timeline row) and tool calls.
+  const choice = await readProxyChoice(result);
+  writeCloudTrace(choice.body, null);
+  const { content, reasoning } = choice;
+  const toolCalls: RawToolCall[] = choice.toolCalls;
   // Decided on THIS turn, against what THIS turn asked for: a run that floors onto a weaker model for one turn
   // is degraded for the run, whatever the later turns (which lock onto the served model) compare against.
   const weaker = await servedWeakerThanRequested(rc.env, rc.requestedModel, resolvedModel);

@@ -33,6 +33,20 @@
 
 - `AE-G001` **Capture PRD 50 evidence from the updated host builds (MK-50-PIPELINE).** Record a fresh VSIX validation and reconstruct authenticated on-prem and cloud runs. Include a child run with its route, owner attribution, verification and settlement, plus a refused nested spawn. [make.md › PRD 50](../../docs/specs/make.md#prd-50--one-pipeline-validation-and-diagnostic-gaps)
 
+- `AE-G076` **One-pipeline audit 2026-12-02: policy copies still beside `openRun` (in flight).** No surface runs a second agent loop; every surface reaches `openRun → runAgent → runAgentLoop`. Run policy is still duplicated beside it:
+  - **On-prem session layer** (`agent-runtime/src/agents/embedded-runner/*`) keeps its own tool-result trimmer (`tool-result-context-guard.ts`, 1.0 vs the shared 1.2 chars per window token), context pruner (`agent-extensions/context-pruning`), staged compaction (`agents/compaction.ts`, `agent-session.compact`, the overflow retry loop) and auto-continue loop (`continuation-policy.ts`).
+  - **On-prem subagents and dead code:** two local subagent transports (`infra/local-agent-transport.ts`, `transport/local-adapter.ts`), `maxSpawnDepth` read in four places that disagree, and the dead `agents/claude-cli-runner.ts`.
+  - **Shared packages:** the latency-guard store is copied between `packages/model-router` and `packages/run-policy`.
+  - **Cloud:** a dead `MAX_PLACEHOLDER_FINISH_BLOCKS` copy, the `cloudRunRole` forwarder, a vestigial `'worker'` engine surface, test-only re-exports, two gateway-choice parsers, verify-then-remember written twice (`cloudRunTail.ts`, `agentReplyRun.ts`), a no-op steering dedupe, a silent catch in `cloudLiveOrchestration.ts`, and stale `runCloudToolLoop` comments.
+  - **Editor/browser:**
+    - The Brain's `windowFit/*` packer duplicates agent-run `policy/compaction/modelHandOff.ts`.
+    - Placeholder detectors exist twice, as `brain-embedded/src/placeholderGuard.ts` and `api/.../repos/scanForPlaceholders.ts`, with different patterns. The editor binds no `scanPlaceholders` finish port.
+    - Restated-reply detectors exist twice: `restatedReply.ts` and the canvas `echoesEarlierAnswer`.
+    - The canvas `requestsCanvasMutation` duplicates agent-stall `classifyRequest`.
+    - Child "done requires evidence" exists only in VSIX (`childDoneEvidence.ts`).
+    - `hostPickFallback.isFallbackFailure` re-derives the transport failure class.
+    - Five Brain forwarder files only re-export shared functions.
+  - Fix: delete each copy, port any missing behaviour into the shared owner, and add a `regression:` test per behaviour.
 - `AE-G002` **Empty server chats left by the old bind race (chat #165961 follow-up).** Before the chat bind lease, a bind racing the chat's own import left an empty server chat (e.g. 281, tenant 1) beside the real one (282). New ones can no longer be created; the existing orphans remain. Clean up empty, unmapped chats that a later chat with the same client id superseded. *Blocker: operator reviews the tenant-scoped orphan candidate list and explicitly authorizes deletion.*
 - `AE-G003` **Stray `chat-ticket-link` mappings cannot be deleted (chat #165961 follow-up).** The local-first store contract has no mapping-delete API, so a misfiled link's mapping (another device's link id → server id) stays after its record is retired. Readers now ignore it (derived-id ingest; tombstones scan every mapping carrying the key), but it is dead state. Add a mapping-delete to the store contract (storage-format change) and drop strays in `retireMisfiledLinks`.
 - `AE-G007` **The PreFetch cache-hit and latency done-checks are unmeasured.** Add the turn-2 cache-hit probe (at least 90%) and the gate latency measurement (at most 30 ms p50 without tier 3, at most 300 ms p95 with it). [make.md › PreFetch](../../docs/specs/make.md#done-checks--remaining-prefetch)

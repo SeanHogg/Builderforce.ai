@@ -4,10 +4,9 @@
  */
 
 import type { SpawnSubagentContext } from "../agents/subagent-spawn.js";
-import { spawnSubagentDirect } from "../agents/subagent-spawn.js";
 import { loadConfig } from "../config/config.js";
 import { listAgentsForGateway } from "../gateway/session-utils.js";
-import { awaitLocalSubagentResult } from "../infra/local-result-broker.js";
+import { dispatchLocalSubagent } from "../infra/local-subagent-dispatch.js";
 import { getLoadedSkills } from "../infra/skill-registry.js";
 import { globalTaskEngine } from "./task-engine.js";
 import type {
@@ -57,28 +56,23 @@ export class LocalTransportAdapter implements TransportAdapter {
       await globalTaskEngine.updateTaskStatus(task.id, "running");
 
       // Spawn subagent for execution
-      const result = await spawnSubagentDirect(
-        {
+      // Spawn + await + status mapping is owned by dispatchLocalSubagent.
+      const outcome = await dispatchLocalSubagent({
+        params: {
           task: request.input,
           label: request.description,
           agentId: request.agentId,
           model: request.model,
           thinking: request.thinking,
         },
-        this.context,
-      );
+        ctx: this.context,
+      });
 
-      if (result.status === "accepted") {
-        const output = await awaitLocalSubagentResult(
-          result.runId ?? "",
-          result.childSessionKey ?? "",
-          600_000,
-        );
-        await globalTaskEngine.setTaskOutput(task.id, output || "Task completed");
+      if (outcome.status === "completed") {
+        await globalTaskEngine.setTaskOutput(task.id, outcome.output || "Task completed");
         await globalTaskEngine.updateTaskStatus(task.id, "completed");
       } else {
-        // Task failed
-        await globalTaskEngine.setTaskError(task.id, result.error || "Failed to spawn subagent");
+        await globalTaskEngine.setTaskError(task.id, outcome.error);
       }
     } catch (error) {
       await globalTaskEngine.setTaskError(

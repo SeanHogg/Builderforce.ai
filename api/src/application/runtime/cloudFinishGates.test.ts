@@ -12,7 +12,8 @@
  * block message and re-prompts).
  */
 import { describe, it, expect } from 'vitest';
-import { assertsUnrunVerification, hasNoCodeDeliverable, policyGateCallKey } from './cloudAgentTools';
+import { assertsUnrunVerification, hasNoCodeDeliverable } from '@builderforce/agent-run';
+import { policyGateCallKey } from '@builderforce/agent-tools';
 
 describe('hasNoCodeDeliverable (ROADMAP #38 completeness self-review)', () => {
   it('flags an empty deliverable set (nothing written)', () => {

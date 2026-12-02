@@ -9,7 +9,7 @@ import type { ArcStage } from '@builderforce/workload';
 import type { PolicyGate } from '@builderforce/agent-tools';
 import { parseRoutingBias, parseArcStage, parsePolicyGates, parseReviewRole, parseLaneKey, parseOriginatingChatId } from './cloudDispatch';
 import { parseCloudChild, type CloudChildSpec } from './cloudChildRuns';
-import type { RequiredReviewSignoff } from './cloudAgent/finishGates';
+import type { RequiredReviewSignoff } from '@builderforce/agent-run';
 
 export interface CloudTickPayload {
   requiredSignoff?: RequiredReviewSignoff;

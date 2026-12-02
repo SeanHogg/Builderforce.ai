@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchesRequiredReviewSignoff, missingReviewVerdictMessage } from './cloudAgentEngine';
+import { matchesRequiredReviewSignoff, missingReviewVerdictMessage } from '@builderforce/agent-run';
 import { parseReviewRole } from './cloudDispatch';
 
 describe('review verdict finish gate', () => {

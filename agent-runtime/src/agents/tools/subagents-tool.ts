@@ -28,6 +28,7 @@ import { AGENT_LANE_SUBAGENT } from "../lanes.js";
 import { abortEmbeddedRun } from "../embedded.js";
 import { optionalStringEnum } from "../schema/typebox.js";
 import { getSubagentDepthFromSessionStore } from "../subagent-depth.js";
+import { canSpawnAtDepth } from "../subagent-spawn-depth.js";
 import {
   clearSubagentRunSteerRestart,
   listSubagentRunsForRequester,
@@ -199,8 +200,7 @@ function resolveRequesterKey(params: {
   // Check if this sub-agent can spawn children (orchestrator).
   // If so, it should see its own children, not its parent's children.
   const callerDepth = getSubagentDepthFromSessionStore(callerSessionKey, { cfg: params.cfg });
-  const maxSpawnDepth = params.cfg.agents?.defaults?.subagents?.maxSpawnDepth ?? 1;
-  if (callerDepth < maxSpawnDepth) {
+  if (canSpawnAtDepth(params.cfg, callerDepth)) {
     // Orchestrator sub-agent: use its own session key as requester
     // so it sees children it spawned.
     return {

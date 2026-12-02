@@ -99,7 +99,8 @@
     "fake-indexeddb": "^6.2.7",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-7": "npm:typescript@^7.0.2",
-    "vitest": "^4.1.10",
+    "vite": "^8.1.6",
+    "vitest": "^4.1.12",
     "wrangler": "^4.157.0"
   },
   "pnpm": {
@@ -119,7 +120,8 @@
       "sharp": "0.35.5",
       "esbuild": "^0.28.2",
       "@jridgewell/sourcemap-codec": "^1.6.0",
-      "image-size": "^2.0.3"
-    }
-  }
-}
+      "image-size": "^2.0.3",
+      "vite@<8.1.6": "^8.1.6",
+      "cross-spawn@<7.1.0": "^7.1.0",
+      "ws@<8.23.0": "^8.23.0",
+      "node-forge@<1.4.4": "^

@@ -18,11 +18,9 @@ import { assertCloudRunByo } from '../../llm/cloudByoPolicy';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { buildDatabase } from '../../../infrastructure/database/connection';
 import { ideAgents } from '../../../infrastructure/database/schema';
-import { CURRENT_ENGINE_ID } from '@builderforce/agent-tools';
 import type { Env } from '../../../env';
 
 export interface ResolvedCloudAgent {
-  engine: string;
   label?: string;
   ref?: string;
   /**
@@ -58,19 +56,16 @@ export function agentAllowsHostExecution(runtimeSupport: string | undefined): bo
 export const AGENT_DEFAULT_MODEL_SENTINEL = 'builderforce-default';
 
 /**
- * Resolve the runtime engine + display label for a cloud-agent run from its
- * `ide_agents.id`. When a ref resolves, the engine/name/surface/model are read from
- * that agent's record (authoritative, tenant-scoped); otherwise V1 with no label
- * (gateway-default bucket). One indexed lookup per submit (not a hot path).
+ * Resolve the display label, surface and model for a cloud-agent run from its
+ * `ide_agents.id`. When a ref resolves, they are read from that agent's record
+ * (authoritative, tenant-scoped); otherwise no label (gateway-default bucket). One indexed lookup per submit (not a hot path).
  */
 export async function resolveCloudAgent(
   env: Env,
   tenantId: number,
   ref: string | undefined,
 ): Promise<ResolvedCloudAgent> {
-  // The engine is ALWAYS the current version (a code constant) — never read from the
-  // DB. A run is the current engine regardless of any legacy `engine` value on the row.
-  const DEFAULT: ResolvedCloudAgent = { engine: CURRENT_ENGINE_ID, ref, runtimeSurface: null };
+  const DEFAULT: ResolvedCloudAgent = { ref, runtimeSurface: null };
   if (!ref) return DEFAULT;
   const db = buildDatabase(env);
   const rows = await db
@@ -85,7 +80,6 @@ export async function resolveCloudAgent(
     .from(ideAgents)
     .where(and(eq(ideAgents.id, ref), eq(ideAgents.tenantId, tenantId)))
     .limit(1);
-  const engine = CURRENT_ENGINE_ID;
   const label = typeof rows[0]?.name === 'string' && rows[0].name ? rows[0].name : undefined;
   const runtimeSurface = rows[0]?.runtimeSurface ?? null;
   const rawModel = typeof rows[0]?.baseModel === 'string' ? rows[0].baseModel.trim() : '';
@@ -93,7 +87,7 @@ export async function resolveCloudAgent(
   const runtimeSupport = typeof rows[0]?.runtimeSupport === 'string' ? rows[0].runtimeSupport : undefined;
   const preferredRuntime = rows[0]?.preferredRuntime ?? null;
   const active = rows[0] ? isAgentRunnable(rows[0].status) : undefined;
-  return { engine, label, ref, runtimeSurface, baseModel, runtimeSupport, preferredRuntime, active };
+  return { label, ref, runtimeSurface, baseModel, runtimeSupport, preferredRuntime, active };
 }
 /**
  * Load a cloud agent's OWN psychometric profile (ide_agents.psychometric) — the

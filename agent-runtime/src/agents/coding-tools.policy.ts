@@ -7,6 +7,7 @@ import { resolveAgentConfig, resolveAgentIdFromSessionKey } from "./agent-scope.
 import { compileGlobPatterns, matchesAnyGlobPattern } from "./glob-pattern.js";
 import type { AnyAgentTool } from "./coding-tools.types.js";
 import { pickSandboxToolPolicy } from "./sandbox-tool-policy.js";
+import { canSpawnAtDepth } from "./subagent-spawn-depth.js";
 import type { SandboxToolPolicy } from "./sandbox.js";
 import { expandToolGroups, normalizeToolName } from "./tool-policy.js";
 
@@ -69,8 +70,9 @@ const SUBAGENT_TOOL_DENY_LEAF = ["sessions_list", "sessions_history"];
  *
  * Existing delegation trees can retain their session management tools for work already admitted.
  */
-function resolveSubagentDenyList(depth: number, maxSpawnDepth: number): string[] {
-  const isLeaf = depth >= Math.max(1, Math.floor(maxSpawnDepth));
+function resolveSubagentDenyList(cfg: BuilderForceAgentsConfig | undefined, depth: number): string[] {
+  // A sub-agent is a leaf unless shared admission lets it spawn (root-only), whatever the raw config says.
+  const isLeaf = !canSpawnAtDepth(cfg, depth);
   if (isLeaf) {
     return [...SUBAGENT_TOOL_DENY_ALWAYS, ...SUBAGENT_TOOL_DENY_LEAF];
   }
@@ -82,9 +84,8 @@ export function resolveSubagentToolPolicy(
   depth?: number,
 ): SandboxToolPolicy {
   const configured = cfg?.tools?.subagents?.tools;
-  const maxSpawnDepth = cfg?.agents?.defaults?.subagents?.maxSpawnDepth ?? 1;
   const effectiveDepth = typeof depth === "number" && depth >= 0 ? depth : 1;
-  const baseDeny = resolveSubagentDenyList(effectiveDepth, maxSpawnDepth);
+  const baseDeny = resolveSubagentDenyList(cfg, effectiveDepth);
   const deny = [...baseDeny, ...(Array.isArray(configured?.deny) ? configured.deny : [])];
   const allow = Array.isArray(configured?.allow) ? configured.allow : undefined;
   return { allow, deny };

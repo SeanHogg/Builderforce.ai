@@ -56,6 +56,39 @@ describe('readProxyChoice', () => {
     expect((reread as { usage: { total_tokens: number } }).usage.total_tokens).toBe(5);
   });
 
+  it('regression: reasoning is split out of content (structured field, and inline <think>) so it never leaks into the visible reply', async () => {
+    const structured = await readProxyChoice({ response: jsonResponse({ choices: [{ message: { content: 'Reading the file.', reasoning_content: 'Need the current shape first.' } }] }) });
+    expect(structured.content).toBe('Reading the file.');
+    expect(structured.reasoning).toBe('Need the current shape first.');
+
+    const inline = await readProxyChoice({ response: jsonResponse({ choices: [{ message: { content: '<think>weigh the options</think>  Ship it.' } }] }) });
+    expect(inline.content).toBe('Ship it.');
+    expect(inline.content).not.toContain('think');
+    expect(inline.reasoning).toBe('weigh the options');
+
+    const openRouter = await readProxyChoice({ response: jsonResponse({ choices: [{ message: { content: 'Done.', reasoning: 'because' } }] }) });
+    expect(openRouter.content).toBe('Done.');
+    expect(openRouter.reasoning).toBe('because');
+  });
+
+  it('regression: a turn with no reasoning reports reasoning as an empty string, and an empty/malformed body degrades to empty fields', async () => {
+    const plain = await readProxyChoice({ response: jsonResponse({ choices: [{ message: { content: 'hi' } }] }) });
+    expect(plain.reasoning).toBe('');
+    const empty = await readProxyChoice({ response: jsonResponse({ choices: [] }) });
+    expect(empty).toMatchObject({ content: '', reasoning: '', toolCalls: [] });
+    const bad = await readProxyChoice({ response: new Response('nope', { status: 502 }) });
+    expect(bad).toMatchObject({ content: '', reasoning: '', toolCalls: [] });
+  });
+
+  it('regression: tool calls ride alongside reasoning (the cloud turn reader folded into readProxyChoice)', async () => {
+    const choice = await readProxyChoice({ response: jsonResponse({ choices: [{ message: {
+      content: 'Reading the file.', reasoning_content: 'Need the shape.',
+      tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_file', arguments: '{}' } }],
+    } }] }) });
+    expect(choice.toolCalls).toHaveLength(1);
+    expect(choice.reasoning).toBe('Need the shape.');
+  });
+
   it('exposes the full parsed body for callers needing usage/other fields', async () => {
     const result = { response: jsonResponse({ choices: [{ message: { content: 'hi' } }], usage: { total_tokens: 9 } }) };
     const choice = await readProxyChoice(result);

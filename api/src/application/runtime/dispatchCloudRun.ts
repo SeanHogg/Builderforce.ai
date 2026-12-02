@@ -677,7 +677,6 @@ export async function startDispatchedExecution(
     executionId: execution.id,
     taskId: taskRow.id,
     payload: effectivePayload,
-    engine: agent.engine,
     agentLabel: agent.label,
     repo: repoRef ? { repoId: repoRef.repoId, defaultBranch: repoRef.defaultBranch } : undefined,
     task: { title: taskRow.title, description: taskRow.description },
@@ -881,7 +880,7 @@ export async function startDispatchedExecution(
       await recordCloudToolEvent(db, {
         tenantId, cloudAgentRef: agent.ref, executionId: execution.id,
         toolName: 'runtime.dispatch', category: 'planning',
-        detail: { agentType: typeLabel, engine: agent.engine, surface, model: agent.baseModel ?? 'gateway-default', executor },
+        detail: { agentType: typeLabel, surface, model: agent.baseModel ?? 'gateway-default', executor },
         result: `Dispatching ${typeLabel} to the ${executor} cloud executor (model: ${agent.baseModel ?? 'gateway default'}).`,
       });
 

@@ -29,7 +29,7 @@ import {
   isEmbeddedRunActive,
   queueEmbeddedMessage,
   waitForEmbeddedRunEnd,
-} from "./embedded.js";
+} from "./embedded-runner.js";
 import { type AnnounceQueueItem, enqueueAnnounce } from "./subagent-announce-queue.js";
 import { getSubagentDepthFromSessionStore } from "./subagent-depth.js";
 import { sanitizeTextContent, extractAssistantText } from "./tools/sessions-helpers.js";

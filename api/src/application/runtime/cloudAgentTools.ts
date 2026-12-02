@@ -12,7 +12,6 @@
  */
 
 import { buildCoreToolRegistry, type Capability, SKILL_TOOLS, SUBAGENT_TOOLS } from '@builderforce/agent-tools';
-export { policyGateCallKey } from '@builderforce/agent-tools';
 import { isCostLeverOn, type CostLeverId } from '@builderforce/cost-levers';
 import { TenantRole } from '../../domain/shared/types';
 
@@ -23,11 +22,6 @@ export const CLOUD_RUN_TENANT_ROLE = TenantRole.MANAGER;
 
 /** Shape of one tool call in an OpenAI-compatible completion response. */
 export interface RawToolCall { id?: string; type?: string; function?: { name?: string; arguments?: string } }
-
-// The finish helpers (the honesty matcher, the no-code-deliverable check) live in the agent now: re-exported.
-export { assertsUnrunVerification, hasNoCodeDeliverable } from '@builderforce/agent-run';
-
-/** `policyGateCallKey` (the identity of ONE `require-approval` decision) lives in `@builderforce/agent-tools`: re-exported above for the tests that import it here. */
 
 /** The one registry the cloud engine drives (schemas + dispatch). Seeded from the
  *  shared core tools — adding a tool there makes it available to every surface that
@@ -126,14 +120,7 @@ export const CLOUD_AGENT_TOOLS = cloudAgentToolsFor(CLOUD_SURFACE_CAPS);
 // measures liveness from the heartbeat, never the step count — a long, healthy run
 // trips nothing. What ends a run that is NOT healthy is the loop kernel's
 // consecutive-tool-failure breaker (`@builderforce/agent-loop`), the same one every
-// other surface stops on — the Container image and the Actions runner included: both
-// drive the same kernel (`api/runners/github-actions/agentImageLoop.mjs`).
-
-// Anti-stub finish gate: how many finish attempts THIS RUN will have blocked for
-// still shipping placeholder/stub code before letting the PR open anyway (human-
-// reviewed, annotated unverified). The count is carried in `CloudLoopState` so it
-// spans the durable surface's one-step-per-tick ticks — without that it reset every
-// tick and this cap was unreachable, turning a "block twice, then relent" gate into
-// block-forever.
-export const MAX_PLACEHOLDER_FINISH_BLOCKS = 2;
+// other surface stops on — every host funnels through `openRun` → `runAgent` →
+// `runAgentLoop`, so the one kernel owns the breaker. (The anti-stub finish cap lives with
+// the finish gates: `@builderforce/agent-run` `policy/finish/finishTools.ts`.)
 

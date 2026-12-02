@@ -8,6 +8,7 @@
 
 import { subagentSystemPrompt } from "@builderforce/agent-loop";
 import type { DeliveryContext } from "../utils/delivery-context.js";
+import { subagentOwnerLabel } from "./subagent-spawn-depth.js";
 
 export function buildSubagentSessionPrompt(params: {
   /** Prepared by the shared child start; optional for standalone prompt consumers. */
@@ -24,7 +25,7 @@ export function buildSubagentSessionPrompt(params: {
 }): string {
   const taskText = params.task?.trim() ? params.task.replace(/\s+/g, " ").trim() : "{{TASK_DESCRIPTION}}";
   const childDepth = typeof params.childDepth === "number" ? params.childDepth : 1;
-  const owner = childDepth >= 2 ? "the parent orchestrator" : "the main agent";
+  const owner = subagentOwnerLabel(childDepth);
 
   const lines = [
     params.standingPrompt ?? subagentSystemPrompt(undefined, { owner }),

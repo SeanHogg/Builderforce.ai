@@ -7,7 +7,7 @@ import {
 } from "./builderforce-tools.subagents.sessions-spawn.test-harness.js";
 import { resetSubagentRegistryForTests } from "./subagent-registry.js";
 
-vi.mock("./embedded.js", () => ({
+vi.mock("./embedded-runner.js", () => ({
   isEmbeddedRunActive: () => false,
   isEmbeddedRunStreaming: () => false,
   queueEmbeddedMessage: () => false,
