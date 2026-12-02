@@ -300,7 +300,6 @@ export async function extractArchive(params: {
   timeoutMs: number;
   kind?: ArchiveKind;
   stripComponents?: number;
-  tarGzip?: boolean;
   limits?: ArchiveExtractLimits;
   logger?: ArchiveLogger;
 }): Promise<void> {
@@ -320,47 +319,38 @@ export async function extractArchive(params: {
         file: params.archivePath,
         cwd: params.destDir,
         strip,
-        gzip: params.tarGzip,
         preservePaths: false,
         strict: true,
-        onReadEntry(entry) {
+        onEntry(entry) {
           const info = readTarEntryInfo(entry);
 
-          try {
-            validateArchiveEntryPath(info.path);
+          validateArchiveEntryPath(info.path);
 
-            const relPath = stripArchivePath(info.path, strip);
-            if (!relPath) {
-              return;
-            }
-            validateArchiveEntryPath(relPath);
-            resolveArchiveOutputPath({
-              rootDir: params.destDir,
-              relPath,
-              originalPath: info.path,
-            });
-
-            if (
-              info.type === "SymbolicLink" ||
-              info.type === "Link" ||
-              info.type === "BlockDevice" ||
-              info.type === "CharacterDevice" ||
-              info.type === "FIFO" ||
-              info.type === "Socket"
-            ) {
-              throw new Error(`tar entry is a link: ${info.path}`);
-            }
-
-            entryCount += 1;
-            assertArchiveEntryCountWithinLimit(entryCount, limits);
-            budget.addEntrySize(info.size);
-          } catch (err) {
-            const error = err instanceof Error ? err : new Error(String(err));
-            // Node's EventEmitter calls listeners with `this` bound to the
-            // emitter (tar.Unpack), which exposes Parser.abort().
-            const emitter = this as unknown as { abort?: (error: Error) => void };
-            emitter.abort?.(error);
+          const relPath = stripArchivePath(info.path, strip);
+          if (!relPath) {
+            return;
           }
+          validateArchiveEntryPath(relPath);
+          resolveArchiveOutputPath({
+            rootDir: params.destDir,
+            relPath,
+            originalPath: info.path,
+          });
+
+          if (
+            info.type === "SymbolicLink" ||
+            info.type === "Link" ||
+            info.type === "BlockDevice" ||
+            info.type === "CharacterDevice" ||
+            info.type === "FIFO" ||
+            info.type === "Socket"
+          ) {
+            throw new Error(`tar entry is a link: ${info.path}`);
+          }
+
+          entryCount += 1;
+          assertArchiveEntryCountWithinLimit(entryCount, limits);
+          budget.addEntrySize(info.size);
         },
       }),
       params.timeoutMs,

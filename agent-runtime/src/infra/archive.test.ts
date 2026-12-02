@@ -63,15 +63,15 @@ describe("archive utils", () => {
     ).rejects.toThrow(/(escapes destination|absolute)/i);
   });
 
-  it("extracts tar archives", async () => {
+  it.each(["bundle.tar", "bundle.tar.gz", "bundle.tgz"])("extracts %s", async (name) => {
     const workDir = await makeTempDir();
-    const archivePath = path.join(workDir, "bundle.tar");
+    const archivePath = path.join(workDir, name);
     const extractDir = path.join(workDir, "extract");
     const packageDir = path.join(workDir, "package");
 
     await fs.mkdir(packageDir, { recursive: true });
     await fs.writeFile(path.join(packageDir, "hello.txt"), "yo");
-    await tar.c({ cwd: workDir, file: archivePath }, ["package"]);
+    await tar.c({ cwd: workDir, file: archivePath, gzip: name !== "bundle.tar" }, ["package"]);
 
     await fs.mkdir(extractDir, { recursive: true });
     await extractArchive({ archivePath, destDir: extractDir, timeoutMs: 5_000 });
