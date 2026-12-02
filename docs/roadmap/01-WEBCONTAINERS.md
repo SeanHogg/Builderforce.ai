@@ -61,7 +61,7 @@ Seventeen of the twenty entries meet their acceptance criteria. WC-02, WC-05 and
 
 On 2026-12-02 the authenticated harness verified its account, tenant and project through the deployed API. A project 11 application with zero network grants received HTTP 200 from its process-worker bootstrap. Its effective CSP `connect-src` matched all 14 default source expressions, including their paths. The initial project preview request returned HTTP 404 with live ingress disabled. The operator selected a dedicated QA ticket (7056) for the protected container preview and egress checks. The ticket was created in backlog. The test session expired and automatic approval review rejected creating the combined cloud-dispatch and signed-preview helper before it ran. A signed container response and isolation results for this ticket are pending.
 
-The [WebContainer acceptance run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46853315140) passed on the scoped rollout commit. It exercises Chromium with the browser project run target and the IDE launcher. Installed extension, Canvas and Studio evidence is tracked separately from that suite.
+The [WebContainer acceptance run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46853315140) passed on the scoped rollout commit. It exercises Chromium with the browser project run target and the IDE launcher. The [combined Chromium run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46863539372) also passed with Studio and Canvas management enabled.
 
 ## Agent surface verification
 
