@@ -1578,6 +1578,14 @@
       "liveExpires": "Dieser Link läuft in etwa {minutes} Minuten ab. Öffne dieses Panel erneut für einen neuen Link.",
       "qrAltLive": "QR-Code für die URL der Live-Vorschau"
     },
+    "deployTargets": {
+      "loadFailed": "Die verfügbaren Bereitstellungsziele konnten nicht geprüft werden.",
+      "reason": {
+        "storageNotConfigured": "Auf diesem Server ist kein Website-Speicher konfiguriert, daher ist das Veröffentlichen nicht verfügbar.",
+        "noRepoBound": "Verbinde ein Repository mit diesem Projekt, um über GitHub Actions bereitzustellen.",
+        "repoNotGithub": "Das verbundene Repository liegt nicht auf GitHub, daher sind Bereitstellungen über GitHub Actions nicht verfügbar."
+      }
+    },
     "publish": {
       "title": "Im Web veröffentlichen",
       "description": "Erstelle diese App und hoste sie unter einer Subdomain. Statisches Hosting – deine App läuft im Browser.",
@@ -29757,6 +29765,11 @@
     "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, one {Die Aufgabe ist bereits auf dem Board} other {Alle # Aufgaben sind bereits auf dem Board}}",
     "noticeStandupActionItemsPlaced": "{count, plural, one {# Aufgabe auf dem Board platziert} other {# Aufgaben auf dem Board platziert}}",
     "noticeStandupMinutesNeedsAccount": "Melde dich an, um das Protokoll eines Stand-ups zu lesen",
+    "noticeRealizationBuildNeedsAccount": "Melde dich an, um diese Umsetzung zu bauen",
+    "noticeRealizationBuildFailed": "Diese Umsetzung konnte nicht gebaut werden",
+    "noticeRealizationNotLinked": "Diese Website ist mit keiner Umsetzung verknüpft, daher gibt es nichts zu bauen.",
+    "noticeRealizationBuilt": "Gebaut und live unter {url}",
+    "noticeRealizationBuiltNoUrl": "Gebaut. Die Live-Adresse wird noch vergeben.",
     "noticeStandupMinutesFailed": "Das Stand-up-Protokoll konnte nicht gelesen werden",
     "exportUnmaskedColumns": "Export abgelehnt: {columns} enthalten unmaskierte personenbezogene Daten. Maskieren Sie sie zuerst auf der Karte.",
     "inviteLinkHeading": "Per Link einladen",

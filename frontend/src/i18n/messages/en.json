@@ -1564,6 +1564,14 @@
       "liveExpires": "This link expires in about {minutes} minutes. Reopen this panel to get a fresh one.",
       "qrAltLive": "QR code for the live preview URL"
     },
+    "deployTargets": {
+      "loadFailed": "Could not check which deploy targets are available.",
+      "reason": {
+        "storageNotConfigured": "Site storage is not configured on this server, so publishing is unavailable.",
+        "noRepoBound": "Connect a repository to this project to deploy through GitHub Actions.",
+        "repoNotGithub": "The connected repository is not on GitHub, so GitHub Actions deploys are unavailable."
+      }
+    },
     "publish": {
       "title": "Publish to the web",
       "description": "Build this app and host it at a subdomain. Static hosting — your app runs in the browser.",
@@ -29015,6 +29023,11 @@
     "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, one {The action item is already on the board} other {All # action items are already on the board}}",
     "noticeStandupActionItemsPlaced": "{count, plural, one {Placed # action item on the board} other {Placed # action items on the board}}",
     "noticeStandupMinutesNeedsAccount": "Sign in to read a stand-up’s minutes",
+    "noticeRealizationBuildNeedsAccount": "Sign in to build this realization",
+    "noticeRealizationBuildFailed": "Could not build this realization",
+    "noticeRealizationNotLinked": "This website is not linked to a realization, so there is nothing to build.",
+    "noticeRealizationBuilt": "Built and live at {url}",
+    "noticeRealizationBuiltNoUrl": "Built. The live address is still being assigned.",
     "noticeStandupMinutesFailed": "Could not read the stand-up minutes",
     "exportUnmaskedColumns": "Export refused: {columns} hold personal data and are not masked. Mask them on the card first.",
     "inviteLinkHeading": "Invite by link",

@@ -2,6 +2,8 @@
 
 **Priority: P0.** The universal execution environment. The WebContainer evolves from an in-browser development runtime into a portable application and agent execution environment, and the common substrate for applications, agents, AI models and workforces.
 
+**Runtime.** Every consumer (`api`, `frontend`, `studio`) pins the fork `@seanhogg/builderforce-webcontainers@2026.11.30`, built from upstream commit `61727af`, with shared pnpm patches described in [patches/webcontainers/README.md](../../patches/webcontainers/README.md).
+
 Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [00-STRATEGY.md](./00-STRATEGY.md#entry-format).
 
 
@@ -68,7 +70,7 @@ The [WebContainer acceptance run](https://github.com/SeanHogg/Builderforce.ai/ac
 | Entry point | Verified operations |
 |---|---|
 | Canvas agent | Account-board tests create designer, mobile, webmobile, Evermind, fine-tuning and voice projects through the agent. Guests can create the three local code modes. A real Chromium MCP session read status, logs and public URL, denied a private service URL, verified command output and exit status in the backend directory, restarted the service, and received a healthy Node and PostgreSQL response. |
-| Studio workspace Brain | Chromium authored and persisted the manifest, started a React frontend, Node API and private PostgreSQL resource, reached the API through ingress, requested service status, restarted a service and stopped the app. The same session reported an unsupported always-on job. |
+| Studio workspace Brain | Chromium authored and persisted the manifest, started a React frontend, Node API and private PostgreSQL resource, reached the API through ingress, requested service status, restarted a service and stopped the app. The same session reported an unsupported always-on job. The Studio workspace (`frontend/src/components/studio/StudioProject.tsx`) mounts `BuilderWorkspace` and so runs on the frontend's shared runtime (`frontend/src/lib/browserRuntime`, via `useWorkspaceRun` and `useProjectRuntime`); the `studio` package's residency code (`studio/src/engine/residency`) imports only the `@seanhogg/builderforce-webcontainers/ml` entry. |
 | Installed VSIX | In Windows VS Code 1.140.0, the packaged extension authored the manifest through the confirmed composer command, started its HTTPS launcher, stopped the listener and declined an unsupported scheduled job. All eight existing extension-host tests passed as well. |
 | Cloud agent pipeline | Ordinary and chat-originated runs advertise manifest schema discovery and validation alongside preview status, URL, logs, restart and verify. The runtime still applies the host capability and grant checks. |
 

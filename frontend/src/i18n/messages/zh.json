@@ -1564,6 +1564,14 @@
       "liveExpires": "此链接约 {minutes} 分钟后失效。重新打开此面板即可获取新链接。",
       "qrAltLive": "实时预览网址的二维码"
     },
+    "deployTargets": {
+      "loadFailed": "无法检查可用的部署目标。",
+      "reason": {
+        "storageNotConfigured": "此服务器未配置站点存储，因此无法发布。",
+        "noRepoBound": "请为此项目连接一个代码仓库，以通过 GitHub Actions 部署。",
+        "repoNotGithub": "已连接的代码仓库不在 GitHub 上，因此无法使用 GitHub Actions 部署。"
+      }
+    },
     "publish": {
       "title": "发布到网络",
       "description": "构建此应用并托管在子域名上。静态托管——您的应用在浏览器中运行。",
@@ -29751,6 +29759,11 @@
     "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, other {全部 # 项行动项已在画布上}}",
     "noticeStandupActionItemsPlaced": "{count, plural, other {已将 # 项行动项放入画布}}",
     "noticeStandupMinutesNeedsAccount": "登录后可查看站会纪要",
+    "noticeRealizationBuildNeedsAccount": "登录后即可构建此实现",
+    "noticeRealizationBuildFailed": "无法构建此实现",
+    "noticeRealizationNotLinked": "此网站未关联任何实现，因此没有可构建的内容。",
+    "noticeRealizationBuilt": "已构建并上线：{url}",
+    "noticeRealizationBuiltNoUrl": "已构建。上线地址仍在分配中。",
     "noticeStandupMinutesFailed": "无法读取站会纪要",
     "exportUnmaskedColumns": "已拒绝导出：{columns} 包含个人数据且未脱敏。请先在卡片上脱敏。",
     "inviteLinkHeading": "通过链接邀请",

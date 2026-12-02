@@ -5,6 +5,8 @@ import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import { answersComplete, defaultInput, questionIds, type ToolResult } from '@/lib/tools';
 import { createCanvasRealization, listRealizationTargets, rankRealizationIdea, realizationCanvasLanding, type RealizationView } from '@/lib/canvasRealize';
 import { getStoredTenantToken } from '@/lib/auth';
+import { realizationApi } from '@/lib/realizationApi';
+import { actionIsGated, appendProvenance, type ApprovalMode, BRAIN_ACTOR, describeValue, evaluateGate, readProvenance } from '@/lib/canvasApprovalGate';
 import { accountGateResult } from './accountGate';
 import { CANVAS_REALIZE_ACCOUNT_GATE } from '@builderforce/creation-canvas-contract';
 import type { CanvasActionContext } from './context';
@@ -152,8 +154,10 @@ export function canvasRealizationActions(ctx: CanvasActionContext): BrainAction[
      * reviews the plan before any of that exists (see the docstring on
      * `POST /api/realizations/:id/build`). The plan lands immediately as a
      * publishable `website` (the connected `website.publish` / `artifact.publish`
-     * adapter — never a `workflow` card) plus the generated runbook beside it;
-     * going live on the realization project is one click away.
+     * adapter — never a `workflow` card) plus the generated runbook beside it.
+     * Going live is a person's "Approve and build" in the Approval desk (the gated
+     * `website.build` card act); `canvas_build_realization` builds only under a
+     * standing delegation (`autonomous`/`open`).
      */
     name: 'canvas_realize',
     description: 'Turn an idea into one of the platform\'s 8 tested "Idea → Real" proofs — a phone line with real Twilio-signed routes, a pilot, a smoke test, a live production system, etc. — using the platform\'s own realization pipeline, the exact one the /realize page uses. Use this instead of canvas_add_object whenever the user asks to "stand up", "build" or "make real" something matching one of these proof forms. Call canvas_list_realization_targets first if the right targetKey is not obvious; omit it to auto-rank the idea against all 8 and use the top match.',
@@ -198,6 +202,7 @@ export function canvasRealizationActions(ctx: CanvasActionContext): BrainAction[
       if ('error' in landing) return { error: landing.error };
 
       const site = stage.createObject('website');
+      const at = new Date().toISOString();
       site.data = {
         ...site.data,
         kind: 'website',
@@ -206,6 +211,13 @@ export function canvasRealizationActions(ctx: CanvasActionContext): BrainAction[
         status: landing.website.status,
         pages: landing.website.pages,
         websiteTheme: landing.website.websiteTheme,
+        realizationId: realization.id,
+        // A pending, agent-authored entry: it is what puts this website in the Approval
+        // desk, where a person's "Approve and build" is the human half of DEP-G003.
+        provenance: appendProvenance(site.data as Record<string, unknown>, [{
+          id: `realization:${at}`, field: 'realization', from: '—', to: describeValue(realization.title),
+          at, by: BRAIN_ACTOR, source: `realization:${realization.id}`,
+        }]),
       };
       stage.addObject(`Realize "${realization.title}"`, site);
 
@@ -233,8 +245,70 @@ export function canvasRealizationActions(ctx: CanvasActionContext): BrainAction[
         tasks: realization.plan.tasks,
         requiredConnectors: realization.plan.requiredConnectors,
         requiredSecrets: realization.plan.requiredSecrets,
-        nextStep: `A publishable website is on the board. Publish it, or open /realize/${realization.id} to review the plan and build it live — that step creates the real project, publishes it and wires its connectors.`,
+        nextStep: `A publishable website is on the board and waiting in the Approval desk. A person approves and builds it there with "Approve and build" (or opens /realize/${realization.id}) — that step creates the real project, publishes it and wires its connectors. Do not call canvas_build_realization unless the website's approval mode is autonomous or open; under the default mode only that person's "Approve and build" builds it.`,
       };
+    },
+  }, {
+    /**
+     * The gated second half of `canvas_realize`: `POST /api/realizations/:id/build`.
+     *
+     * That call provisions a real project, publishes it and wires its connectors, so
+     * it goes through the SAME approval gate `canvas_invoke_object_action` uses,
+     * evaluated against the website `canvas_realize` landed (its gated `build` act). The model is the actor and may not satisfy a
+     * `required` gate itself — an approval an agent granted to an agent is not review.
+     * Unapproved, nothing is called and the build is returned as proposed.
+     */
+    name: 'canvas_build_realization',
+    description: 'Build a realization planned by canvas_realize LIVE: creates the real project, publishes it and wires its connectors. Only runs when the website canvas_realize put on the board has approval mode autonomous or open; under the default mode a person builds it with "Approve and build" in the Approval desk, and this returns proposed without building. Never builds twice. Pass the realizationId canvas_realize returned and the id of that website object.',
+    parameters: {
+      type: 'object', required: ['realizationId', 'objectId'], additionalProperties: false,
+      properties: {
+        realizationId: { type: 'string', description: 'The realizationId canvas_realize returned.' },
+        objectId: { type: 'string', description: 'The id of the website object canvas_realize put on the board — the object whose approval authorises the build.' },
+      },
+    },
+    mutates: true,
+    run: async (raw: unknown) => {
+      if (!canEdit) return { error: 'The current session role cannot edit this canvas' };
+      if (!getStoredTenantToken()) {
+        requireAccount('realize', t('gateRealizeTitle'), t('gateRealizeBody'));
+        return accountGateResult('canvas_build_realization', CANVAS_REALIZE_ACCOUNT_GATE);
+      }
+      const args = raw as { realizationId?: string; objectId?: string };
+      const realizationId = typeof args.realizationId === 'string' ? args.realizationId.trim() : '';
+      if (!realizationId) return { error: 'Say which realization. Pass the realizationId canvas_realize returned.' };
+      const objectId = typeof args.objectId === 'string' ? args.objectId.trim() : '';
+      if (!objectId) return { error: 'Say which object authorises the build. Pass the id of the website canvas_realize put on the board.' };
+
+      const target = stage.object(objectId);
+      if (!target) return { error: 'Object not found' };
+      // Only an object whose build IS a gated act can stand behind a build;
+      // anything else would evaluate as `open` and wave the build through unreviewed.
+      if (!actionIsGated(target.data.kind, 'build')) {
+        return { error: `Object ${objectId} is a ${target.data.kind}, not the website canvas_realize landed, so it has no gated build. Pass that website's id.`, objectId };
+      }
+      // Already built — by an earlier call or by a person's "Approve and build" in the desk.
+      if (typeof target.data.realizationBuiltAt === 'string') {
+        return { ok: true, built: true, alreadyBuilt: true, url: target.data.realizationUrl, objectId, realizationId };
+      }
+      const gate = evaluateGate({
+        kind: target.data.kind,
+        action: 'build',
+        ...(typeof target.data.approvalMode === 'string' ? { mode: target.data.approvalMode as ApprovalMode } : {}),
+        // The model is acting, so it is the actor. It is deliberately NOT allowed to
+        // satisfy its own `required` gate — an approval an agent granted to an agent is
+        // not review, it is a second copy of the same judgement.
+        actor: BRAIN_ACTOR,
+        provenance: readProvenance(target.data as Record<string, unknown>),
+      });
+      if (!gate.allowed) return { ok: true, proposed: true, objectId, approval: gate.reason, awaitingApproval: true, message: gate.message, next: 'A person can approve and build it from the Approval desk ("Approve and build").' };
+
+      try {
+        const { result } = await realizationApi.build(realizationId);
+        return { ok: true, built: true, reachable: Boolean(result.liveUrl), url: result.liveUrl ?? result.ingressUrl, objectId, approval: gate.reason, realizationId, warnings: result.warnings };
+      } catch (error) {
+        return { error: toolErrorMessage(error, 'That realization could not be built.') };
+      }
     },
   }];
 }

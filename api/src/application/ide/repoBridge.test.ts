@@ -3,7 +3,7 @@
  * file the import skipped (read only in part, past MAX_IMPORT_FILES, unreadable) is never
  * deleted from the repo by the next push, nor is another repo's file.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '../../env';
 
 const mocks = vi.hoisted(() => ({
@@ -50,7 +50,7 @@ vi.mock('../repos/sources/RepoSource', async (importOriginal) => {
   };
 });
 
-import { commitWorkspaceToRepo, importRepoToWorkspace } from './repoBridge';
+import { commitWorkspaceToRepo, createProviderRepo, importRepoToWorkspace } from './repoBridge';
 import { baselineKey, readRepoBaseline } from './workspaceRepoBaseline';
 
 /** An in-memory R2 bucket: put / get / delete / list by prefix; any op can be made to fail. */
@@ -224,5 +224,66 @@ describe('repoBridge: R2 baseline failures are never fatal', () => {
     await bucket.put(baselineKey(7, 'repo-1'), '{ not json');
     await importRepoToWorkspace(envOf(bucket), 1, 7, 'repo-1');
     expect(bucket.objects.get(baselineKey(7, 'repo-1'))).toBe('{ not json');
+  });
+});
+
+describe('repoBridge: createProviderRepo dispatches by provider', () => {
+  const TOKEN = 'glpat-secret-token';
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  function stubFetch(status: number, body: unknown) {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  it('GitLab: POSTs /projects with both auth headers and maps the created project', async () => {
+    const fetchMock = stubFetch(201, {
+      path: 'my-app',
+      path_with_namespace: 'acme/web/my-app',
+      namespace: { full_path: 'acme/web' },
+      default_branch: 'trunk',
+      http_url_to_repo: 'https://gitlab.com/acme/web/my-app.git',
+    });
+    const result = await createProviderRepo('gitlab', null, TOKEN, 'my-app', true);
+    expect(result).toEqual({
+      ok: true,
+      repo: { owner: 'acme/web', repo: 'my-app', defaultBranch: 'trunk', cloneUrl: 'https://gitlab.com/acme/web/my-app.git', host: 'gitlab.com' },
+    });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://gitlab.com/api/v4/projects');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toMatchObject({ Authorization: `Bearer ${TOKEN}`, 'PRIVATE-TOKEN': TOKEN });
+    expect(JSON.parse(init.body as string)).toEqual({ name: 'my-app', visibility: 'private', initialize_with_readme: true });
+  });
+
+  it('GitLab: owner falls back to path_with_namespace, branch to main, host is kept', async () => {
+    const fetchMock = stubFetch(201, { path: 'my-app', path_with_namespace: 'acme/web/my-app', http_url_to_repo: 'https://git.acme.io/acme/web/my-app.git' });
+    const result = await createProviderRepo('gitlab', 'git.acme.io', TOKEN, 'my-app', false);
+    expect(result).toMatchObject({ ok: true, repo: { owner: 'acme/web', defaultBranch: 'main', host: 'git.acme.io' } });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://git.acme.io/api/v4/projects');
+    expect(JSON.parse(init.body as string)).toMatchObject({ visibility: 'public' });
+  });
+
+  it('GitLab: a 4xx surfaces status + message and never the token', async () => {
+    stubFetch(400, { message: { name: ['has already been taken'] } });
+    const result = await createProviderRepo('gitlab', null, TOKEN, 'my-app', true);
+    expect(result.ok).toBe(false);
+    const error = (result as { error: string }).error;
+    expect(error).toMatch(/^GitLab: 400 /);
+    expect(error).toContain('has already been taken');
+    expect(error).not.toContain(TOKEN);
+  });
+
+  it('an unknown provider is refused without a network call', async () => {
+    const fetchMock = stubFetch(201, {});
+    for (const provider of ['gitea', 'constructor']) {
+      expect(await createProviderRepo(provider, null, TOKEN, 'my-app', true)).toEqual({
+        ok: false,
+        error: `Creating a repo is not yet implemented for provider '${provider}'`,
+      });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

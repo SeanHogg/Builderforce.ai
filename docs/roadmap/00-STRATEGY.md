@@ -48,7 +48,7 @@ flowchart TB
     E[Security Shield<br/>Ingress · egress · malware · isolation · policy]
     F[State and knowledge<br/>VFS · checkpoints · journals · Evermind]
   end
-  WC --> H[Browser · Desktop / IDE · Cloudflare · On-premises]
+  WC --> H["Browser · Desktop / IDE · Cloudflare (generated workflow) · On-premises"]
 ```
 
 ## Programs
