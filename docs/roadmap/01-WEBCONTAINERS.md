@@ -59,7 +59,7 @@ Seventeen of the twenty entries meet their acceptance criteria. WC-02, WC-05 and
 
 ## Hosted verification
 
-On 2026-12-02 the authenticated harness verified its account, tenant and project through the deployed API. A project 11 application with zero network grants received HTTP 200 from its process-worker bootstrap. Its effective CSP `connect-src` matched all 14 default source expressions, including their paths. The initial project preview request returned HTTP 404 with live ingress disabled. The operator selected a dedicated QA ticket (7056) for the protected container preview and egress checks.
+On 2026-12-02 the authenticated harness verified its account, tenant and project through the deployed API. A project 11 application with zero network grants received HTTP 200 from its process-worker bootstrap. Its effective CSP `connect-src` matched all 14 default source expressions, including their paths. The initial project preview request returned HTTP 404 with live ingress disabled. The operator selected a dedicated QA ticket (7056) for the protected container preview and egress checks. The ticket was created in backlog. The test session expired and automatic approval review rejected creating the combined cloud-dispatch and signed-preview helper before it ran. A signed container response and isolation results for this ticket are pending.
 
 The [WebContainer acceptance run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46853315140) passed on the scoped rollout commit. It exercises Chromium with the browser project run target and the IDE launcher. Installed extension, Canvas and Studio evidence is tracked separately from that suite.
 
@@ -69,6 +69,7 @@ The [WebContainer acceptance run](https://github.com/SeanHogg/Builderforce.ai/ac
 |---|---|
 | Canvas agent | Account-board tests create designer, mobile, webmobile, Evermind, fine-tuning and voice projects through the agent. Guests can create the three local code modes. A real Chromium MCP session read status, logs and public URL, denied a private service URL, verified command output and exit status in the backend directory, restarted the service, and received a healthy Node and PostgreSQL response. |
 | Studio workspace Brain | Chromium authored and persisted the manifest, started a React frontend, Node API and private PostgreSQL resource, reached the API through ingress, requested service status, restarted a service and stopped the app. The same session reported an unsupported always-on job. |
+| Installed VSIX | In Windows VS Code 1.140.0, the packaged extension authored the manifest through the confirmed composer command, started its HTTPS launcher, stopped the listener and declined an unsupported scheduled job. All eight existing extension-host tests passed as well. |
 | Cloud agent pipeline | Ordinary and chat-originated runs advertise manifest schema discovery and validation alongside preview status, URL, logs, restart and verify. The runtime still applies the host capability and grant checks. |
 
 ## Local acceptance tests
