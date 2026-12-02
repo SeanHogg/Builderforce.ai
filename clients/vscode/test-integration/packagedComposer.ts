@@ -18,14 +18,14 @@ export async function verifyPackagedComposer(): Promise<void> {
   const files = vscode.workspace.fs;
   const uri = (relative: string) => vscode.Uri.joinPath(folder.uri, relative);
   assert.equal((await files.readDirectory(folder.uri)).filter(([name]) => name !== '.vscode').length, 0);
-  const line = (text: string) => vscode.commands.executeCommand<ComposerInputResult>('builderforce.workspace.runComposerCommand', text);
+  const line = async (text: string) => vscode.commands.executeCommand<ComposerInputResult>('builderforce.workspace.runComposerCommand', text);
   const portFile = process.env.BF_VSIX_DEBUG_PORT_FILE;
   assert.ok(portFile);
   await files.writeFile(uri('package.json'), Buffer.from(JSON.stringify({ name: 'qa-app', scripts: { start: 'node server.js' } })));
   await files.writeFile(uri('server.js'), Buffer.from("require('node:http').createServer((req,res)=>res.end('healthy')).listen(3000)"));
   const running = new AbortController();
   try {
-    const [authored] = await Promise.all([line('/manifest init'), approveNativeConsent(portFile, running.signal, 'writeManifest')]);
+    const [authored] = await Promise.all([line('/manifest init').finally(() => running.abort()), approveNativeConsent(portFile, running.signal, 'writeManifest')]);
     assert.ok(authored.handled && authored.reply.kind === 'text' && authored.reply.tone === 'info');
   } finally {
     running.abort();
@@ -37,8 +37,9 @@ export async function verifyPackagedComposer(): Promise<void> {
   assert.ok(service, 'Manifest must describe the detected service');
   const trust = new AbortController();
   try {
-    const [started] = await Promise.all([line('/launch'), approveNativeConsent(portFile, trust.signal, 'skipTrust')]);
-    assert.ok(started.handled && started.reply.kind === 'text' && started.reply.link);
+    const [started] = await Promise.all([line('/launch').finally(() => trust.abort()), approveNativeConsent(portFile, trust.signal, 'skipTrust')]);
+    assert.ok(started.handled && started.reply.kind === 'text' && started.reply.link,
+      started.handled && started.reply.kind === 'text' ? started.reply.lines.join('\n') : 'Expected a launcher link');
     const address = new URL(started.reply.link);
     assert.equal(address.hostname, 'localhost');
     assert.equal(address.protocol, 'https:');
