@@ -57,6 +57,10 @@ zone_name = "builderforce.ai"
 # `presentation/middleware/browserPreviewOrigin.ts`; the host shape is `domain/shared/previewHosts.ts`.
 
 [vars]
+# Dedicated WebContainer QA ticket in the approved builderforce.ai project (11).
+PREVIEW_INGRESS_TASKS = "7056"
+SANDBOX_EGRESS_TASKS = "7056"
+SANDBOX_EGRESS_TASK_TENANT = "1"
 # Overridden by Cloudflare dashboard secrets for production.
 CORS_ORIGINS = "*"
 ENVIRONMENT  = "production"
@@ -234,7 +238,11 @@ bucket_name = "builderforce-uploads"
 #   /replay/r/recorder.<hash>.js      public, max-age=31536000, immutable
 #   /replay/manifest.json             public, max-age=60
 #   /embed/v1.js                      public, max-age=300
-# ReplayConfigService (S4) reads REPLAY_MANIFEST_URL — see [vars] above.
+# ReplayConfigService (S4) reads REPLAY_MANIFEST_URL — see [vars]
+# Dedicated WebContainer QA ticket in the approved builderforce.ai project (11).
+PREVIEW_INGRESS_TASKS = "7056"
+SANDBOX_EGRESS_TASKS = "7056"
+SANDBOX_EGRESS_TASK_TENANT = "1" above.
 [[r2_buckets]]
 binding = "CDN"
 bucket_name = "builderforce-cdn"
@@ -246,7 +254,11 @@ bucket_name = "builderforce-cdn"
 # Do NOT unbind this namespace to cut KV writes: the cron work-gate
 # (`cron:work-pending`, `cron:last-floor-sweep`, …) and cron controls live here
 # too. To stop cache L2 writes (Workers KV Free = 1,000 writes/day) set
-# CACHE_L2_KV = "false" in [vars] instead — L1 still works; cron KV is untouched.
+# CACHE_L2_KV = "false" in [vars]
+# Dedicated WebContainer QA ticket in the approved builderforce.ai project (11).
+PREVIEW_INGRESS_TASKS = "7056"
+SANDBOX_EGRESS_TASKS = "7056"
+SANDBOX_EGRESS_TASK_TENANT = "1" instead — L1 still works; cron KV is untouched.
 [[kv_namespaces]]
 binding = "AUTH_CACHE_KV"
 id = "ce66c3418ad64952b6847227962429d0"
