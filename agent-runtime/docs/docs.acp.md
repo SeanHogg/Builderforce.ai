@@ -117,6 +117,13 @@ In Zed, open the Agent panel and select “BuilderForce Agents ACP” to start a
 - Gateway streaming events are translated back into ACP streaming events.
 - ACP `cancel` maps to Gateway `chat.abort` for the active run.
 
+## Permissions and modes
+
+- Gateway `exec.approval.requested` events for sessions owned by the bridge become ACP `session/request_permission` requests with Allow once, Always allow and Deny options. The selected option is sent back through `exec.approval.resolve`.
+- Cancelling the permission prompt leaves the approval open so another surface (Discord, a phone) or the Gateway timeout can decide. If another surface resolves it first, the bridge ignores the "unknown approval id" error.
+- Session modes are thinking levels (`off`, `minimal`, `low`, `medium`, `high`; `xhigh` is accepted but not yet advertised per model). `newSession` and `loadSession` advertise them, and `setSessionMode` patches `thinkingLevel` and emits `current_mode_update`. Unknown modes are rejected with an invalid-params error.
+- `unstable_setSessionModel` maps to `sessions.patch` with `model`, so the model can change mid-thread.
+
 ## Session Mapping
 
 By default each ACP session is mapped to a dedicated Gateway session key:
@@ -188,6 +195,24 @@ updates. Terminal Gateway states map to ACP `done` with stop reasons:
 - Gateway session state is persisted by the Gateway itself.
 - `--verbose` logs ACP/Gateway bridge events to stderr (never stdout).
 - ACP runs can be canceled and the active run id is tracked per session.
+
+## Surfaces over one runtime
+
+All surfaces can drive the same Gateway through ACP:
+
+- **VS Code:** set `builderforce.agentRuntime.transport` to `acp`. The extension spawns
+  `builderforce acp` (executable from the machine-scoped `builderforce.agentRuntime.acpCommand`).
+  The default stays `inProcess`.
+- **Web:** the browser speaks ACP over the agent-host relay using `acp.message` frames, one
+  `channelId` per tab. The runtime hosts one ACP agent per channel (at most 8).
+- **ACP agents as providers:** set `protocol: "acp"` on a `cliBackends` entry and the Gateway
+  runs that agent (Claude Code, Codex...) through the ACP client. Its permission requests go
+  through the Gateway exec approval flow.
+- **Worktree per session:** `sessions.patch { workspace: "worktree" }` (or `_meta.workspace`
+  on ACP `newSession`) gives a session its own git worktree. `git.diff` and `git.commitPush`
+  operate on that worktree; clients never send a path.
+- **Phone alerts:** set `approvals.exec.push: true` to send exec approval requests as APNs alerts
+  to registered iOS devices.
 
 ## Compatibility
 

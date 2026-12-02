@@ -17,12 +17,15 @@ import type {
   PromptResponse,
   SetSessionModeRequest,
   SetSessionModeResponse,
+  SetSessionModelRequest,
+  SetSessionModelResponse,
   StopReason,
 } from "@agentclientprotocol/sdk";
 import { PROTOCOL_VERSION, RequestError } from "@agentclientprotocol/sdk";
 import type { GatewayClient } from "../gateway/client.js";
 import type { EventFrame } from "../gateway/protocol/index.js";
 import type { SessionsListResult } from "../gateway/session-utils.js";
+import { AcpApprovalBridge } from "./approval-bridge.js";
 import { getAvailableCommands } from "./commands.js";
 import {
   extractAttachmentsFromPrompt,
@@ -32,6 +35,7 @@ import {
 } from "./event-mapper.js";
 import { readBool, readNumber, readString } from "./meta.js";
 import { parseSessionMeta, resetSessionIfNeeded, resolveSessionKey } from "./session-mapper.js";
+import { buildSessionModes, parseModeId } from "./session-modes.js";
 import { defaultAcpSessionStore, type AcpSessionStore } from "./session.js";
 import { ACP_AGENT_INFO, type AcpServerOptions } from "./types.js";
 
@@ -57,6 +61,7 @@ export class AcpGatewayAgent implements Agent {
   private log: (msg: string) => void;
   private sessionStore: AcpSessionStore;
   private pendingPrompts = new Map<string, PendingPrompt>();
+  private approvals: AcpApprovalBridge;
 
   constructor(
     connection: AgentSideConnection,
@@ -68,6 +73,12 @@ export class AcpGatewayAgent implements Agent {
     this.opts = opts;
     this.log = opts.verbose ? (msg: string) => process.stderr.write(`[acp] ${msg}\n`) : () => {};
     this.sessionStore = opts.sessionStore ?? defaultAcpSessionStore;
+    this.approvals = new AcpApprovalBridge({
+      connection,
+      gateway,
+      resolveSessionId: (key) => this.findPendingBySessionKey(key)?.sessionId,
+      log: this.log,
+    });
   }
 
   start(): void {
@@ -94,6 +105,13 @@ export class AcpGatewayAgent implements Agent {
     }
     if (evt.event === "agent") {
       await this.handleAgentEvent(evt);
+      return;
+    }
+    if (evt.event === "exec.approval.requested") {
+      // error-logging: events are dispatched fire-and-forget (server.ts onEvent); the approval stays open for other surfaces or the Gateway timeout
+      await this.approvals.handleRequested(evt.payload).catch((err) => {
+        this.log(`exec approval forward failed: ${String(err)}`);
+      });
     }
   }
 
@@ -139,6 +157,10 @@ export class AcpGatewayAgent implements Agent {
       gateway: this.gateway,
       opts: this.opts,
     });
+    if (readString(params._meta, ["workspace"]) === "worktree") {
+      // The gateway authorizes the patch and creates the worktree; failures reject newSession.
+      await this.gateway.request("sessions.patch", { key: sessionKey, workspace: "worktree" });
+    }
 
     const session = this.sessionStore.createSession({
       sessionId,
@@ -147,7 +169,7 @@ export class AcpGatewayAgent implements Agent {
     });
     this.log(`newSession: ${session.sessionId} -> ${session.sessionKey}`);
     await this.sendAvailableCommands(session.sessionId);
-    return { sessionId: session.sessionId };
+    return { sessionId: session.sessionId, modes: buildSessionModes() };
   }
 
   async loadSession(params: LoadSessionRequest): Promise<LoadSessionResponse> {
@@ -176,7 +198,7 @@ export class AcpGatewayAgent implements Agent {
     });
     this.log(`loadSession: ${session.sessionId} -> ${session.sessionKey}`);
     await this.sendAvailableCommands(session.sessionId);
-    return {};
+    return { modes: buildSessionModes() };
   }
 
   async unstable_listSessions(params: ListSessionsRequest): Promise<ListSessionsResponse> {
@@ -211,15 +233,30 @@ export class AcpGatewayAgent implements Agent {
     if (!params.modeId) {
       return {};
     }
-    try {
-      await this.gateway.request("sessions.patch", {
-        key: session.sessionKey,
-        thinkingLevel: params.modeId,
-      });
-      this.log(`setSessionMode: ${session.sessionId} -> ${params.modeId}`);
-    } catch (err) {
-      this.log(`setSessionMode error: ${String(err)}`);
+    const level = parseModeId(params.modeId);
+    await this.gateway.request("sessions.patch", {
+      key: session.sessionKey,
+      thinkingLevel: level,
+    });
+    this.log(`setSessionMode: ${session.sessionId} -> ${level}`);
+    await this.connection.sessionUpdate({
+      sessionId: session.sessionId,
+      update: { sessionUpdate: "current_mode_update", currentModeId: level },
+    });
+    return {};
+  }
+
+  async unstable_setSessionModel(params: SetSessionModelRequest): Promise<SetSessionModelResponse> {
+    const session = this.sessionStore.getSession(params.sessionId);
+    if (!session) {
+      throw RequestError.invalidParams(undefined, `Session ${params.sessionId} not found`);
     }
+    const modelId = params.modelId?.trim();
+    if (!modelId) {
+      throw RequestError.invalidParams(undefined, "modelId is required");
+    }
+    await this.gateway.request("sessions.patch", { key: session.sessionKey, model: modelId });
+    this.log(`setSessionModel: ${session.sessionId} -> ${modelId}`);
     return {};
   }
 

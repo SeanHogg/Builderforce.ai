@@ -12,6 +12,8 @@ import { createDurableErrorReporter, type DurableErrorReporter } from '../../app
  *      → registered as a broadcast peer on the shared PeerRelay
  *   3. Messages from BuilderForce Agents → broadcast to all clients
  *   4. Messages from any client → forwarded to upstreamSocket
+ *      (acp.message frames pass through unchanged both ways: client frames go upstream,
+ *      upstream frames are broadcast, and each browser filters by its own channelId)
  *   5. When BuilderForce Agents disconnects → send { type:"agent_host_offline" } to clients
  *
  * Chat persistence:

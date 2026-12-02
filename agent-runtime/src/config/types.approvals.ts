@@ -22,6 +22,8 @@ export type ExecApprovalForwardingConfig = {
   sessionFilter?: string[];
   /** Explicit delivery targets (used when mode includes targets). */
   targets?: ExecApprovalForwardTarget[];
+  /** Also send an APNs push alert to registered iOS nodes for each request. Default: false. */
+  push?: boolean;
 };
 
 export type ApprovalsConfig = {

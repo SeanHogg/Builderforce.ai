@@ -242,6 +242,14 @@ export type AcpClientOptions = {
   serverArgs?: string[];
   serverVerbose?: boolean;
   verbose?: boolean;
+  /** Child process environment (default: the host env). */
+  env?: NodeJS.ProcessEnv;
+  /** Resume this agent session via `session/load` when the agent supports it; otherwise a new session is created. */
+  loadSessionId?: string;
+  /** Session update sink (default: print to the terminal). */
+  onSessionUpdate?: (notification: SessionNotification) => void | Promise<void>;
+  /** Permission resolver (default: auto-approve safe kinds, prompt on the terminal otherwise). */
+  onPermission?: (request: RequestPermissionRequest) => Promise<RequestPermissionResponse>;
 };
 
 export type AcpClientHandle = {
@@ -337,6 +345,7 @@ export async function createAcpClient(opts: AcpClientOptions = {}): Promise<AcpC
   const agent = spawn(serverCommand, effectiveArgs, {
     stdio: ["pipe", "pipe", "inherit"],
     cwd,
+    env: opts.env ?? process.env,
   });
 
   if (!agent.stdin || !agent.stdout) {
@@ -347,13 +356,16 @@ export async function createAcpClient(opts: AcpClientOptions = {}): Promise<AcpC
   const output = Readable.toWeb(agent.stdout) as unknown as ReadableStream<Uint8Array>;
   const stream = ndJsonStream(input, output);
 
+  const onSessionUpdate = opts.onSessionUpdate ?? printSessionUpdate;
+  const onPermission =
+    opts.onPermission ?? ((params: RequestPermissionRequest) => resolvePermissionRequest(params));
   const client = new ClientSideConnection(
     () => ({
       sessionUpdate: async (params: SessionNotification) => {
-        printSessionUpdate(params);
+        await onSessionUpdate(params);
       },
       requestPermission: async (params: RequestPermissionRequest) => {
-        return resolvePermissionRequest(params);
+        return onPermission(params);
       },
     }),
     stream,
@@ -370,6 +382,14 @@ export async function createAcpClient(opts: AcpClientOptions = {}): Promise<AcpC
       clientInfo: { name: "builderforce-acp-client", version: "1.0.0" },
     });
     assertAcpMcpCapabilities(mcpServers, initialized.agentCapabilities?.mcpCapabilities);
+    if (opts.loadSessionId) {
+      if (initialized.agentCapabilities?.loadSession) {
+        log(`loading session ${opts.loadSessionId}`);
+        await client.loadSession({ sessionId: opts.loadSessionId, cwd, mcpServers });
+        return { client, agent, sessionId: opts.loadSessionId };
+      }
+      log(`agent cannot load sessions; starting a new one instead of ${opts.loadSessionId}`);
+    }
     log("creating session");
     const session = await client.newSession({ cwd, mcpServers });
     return { client, agent, sessionId: session.sessionId };

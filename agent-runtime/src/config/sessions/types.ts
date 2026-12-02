@@ -101,6 +101,18 @@ export type SessionEntry = {
   lastThreadId?: string | number;
   skillsSnapshot?: SessionSkillSnapshot;
   systemPromptReport?: SessionSystemPromptReport;
+  /** Isolated git worktree the session runs in (set via sessions.patch workspace="worktree"). */
+  worktree?: SessionWorktree;
+};
+
+export type SessionWorktree = {
+  /** Absolute worktree directory (always under <stateDir>/worktrees). */
+  path: string;
+  branch: string;
+  /** Commit the worktree branch was created from. */
+  baseSha: string;
+  /** Top-level directory of the repository the worktree belongs to. */
+  repoRoot: string;
 };
 
 export function mergeSessionEntry(

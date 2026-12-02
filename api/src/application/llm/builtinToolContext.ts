@@ -118,8 +118,10 @@ export async function replayRoute(
   path: string,
   body?: Json,
   /** Send `body.text` as a raw text/plain body instead of JSON (e.g. project file
-   *  contents, whose route reads `c.req.text()`). */
-  opts?: { rawText?: string },
+   *  contents, whose route reads `c.req.text()`). `form` sends a multipart body (e.g. a
+   *  site publish) — no content-type is set so `Request` writes the boundary itself.
+   *  Precedence: `rawText`, then `form`, then the JSON `body`. */
+  opts?: { rawText?: string; form?: FormData },
 ): Promise<unknown> {
   if (!ctx.env) throw new Error('route replay unavailable in this context');
   // The port decides WHERE a replay is served: an explicit per-call binding wins,
@@ -150,12 +152,17 @@ export async function replayRoute(
       );
   const headers: Record<string, string> = { authorization: `Bearer ${bearer}` };
   const rawText = opts?.rawText;
+  const form = opts?.form;
   if (rawText !== undefined) headers['content-type'] = 'text/plain';
-  else if (body !== undefined) headers['content-type'] = 'application/json';
+  else if (form === undefined && body !== undefined) headers['content-type'] = 'application/json';
   const req = new Request(`https://internal${path}`, {
     method,
     headers,
-    body: rawText !== undefined ? rawText : body !== undefined ? JSON.stringify(body) : undefined,
+    body: rawText !== undefined
+      ? rawText
+      : form !== undefined
+        ? form
+        : body !== undefined ? JSON.stringify(body) : undefined,
   });
   const noopCtx = { waitUntil: () => undefined, passThroughOnException: () => undefined } as unknown as ExecutionContext;
   const res = await replay(req, ctx.env, ctx.executionCtx ?? noopCtx);

@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  listApnsRegistrations,
   loadApnsRegistration,
   normalizeApnsEnvironment,
   registerApnsToken,
@@ -50,6 +51,26 @@ describe("push APNs registration store", () => {
     expect(loaded?.topic).toBe("ai.builderforce.ios");
     expect(loaded?.environment).toBe("sandbox");
     expect(loaded?.updatedAtMs).toBe(saved.updatedAtMs);
+  });
+
+  it("lists all stored APNs registrations", async () => {
+    const baseDir = await makeTempDir();
+    expect(await listApnsRegistrations(baseDir)).toEqual([]);
+
+    for (const nodeId of ["ios-node-1", "ios-node-2"]) {
+      await registerApnsToken({
+        nodeId,
+        token: "ABCD1234ABCD1234ABCD1234ABCD1234",
+        topic: "ai.builderforce.ios",
+        baseDir,
+      });
+    }
+
+    const listed = await listApnsRegistrations(baseDir);
+    expect(listed.map((registration) => registration.nodeId).toSorted()).toEqual([
+      "ios-node-1",
+      "ios-node-2",
+    ]);
   });
 
   it("rejects invalid APNs tokens", async () => {

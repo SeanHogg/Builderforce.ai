@@ -34,6 +34,11 @@ import {
   errorShape,
   type SessionsPatchParams,
 } from "./protocol/index.js";
+import {
+  createSessionWorktreeLifecycle,
+  type SessionWorktreeLifecycle,
+  sessionWorktreeErrorShape,
+} from "./session-worktree-ops.js";
 
 function invalid(message: string): { ok: false; error: ErrorShape } {
   return { ok: false, error: errorShape(ErrorCodes.INVALID_REQUEST, message) };
@@ -69,6 +74,7 @@ export async function applySessionsPatchToStore(params: {
   storeKey: string;
   patch: SessionsPatchParams;
   loadGatewayModelCatalog?: () => Promise<ModelCatalogEntry[]>;
+  worktrees?: SessionWorktreeLifecycle;
 }): Promise<{ ok: true; entry: SessionEntry } | { ok: false; error: ErrorShape }> {
   const { cfg, store, storeKey, patch } = params;
   const now = Date.now();
@@ -374,6 +380,31 @@ export async function applySessionsPatchToStore(params: {
         return invalid('invalid groupActivation (use "mention"|"always")');
       }
       next.groupActivation = normalized;
+    }
+  }
+
+  // Applied last so a later validation failure can never orphan a freshly created worktree.
+  if ("workspace" in patch) {
+    const raw = patch.workspace;
+    const worktrees = params.worktrees ?? createSessionWorktreeLifecycle(cfg);
+    try {
+      if (raw === "worktree") {
+        if (!next.worktree) {
+          next.worktree = await worktrees.create({
+            agentId: sessionAgentId,
+            sessionId: next.sessionId,
+          });
+        }
+      } else if (raw === "shared" || raw === null) {
+        if (next.worktree) {
+          await worktrees.remove(next.worktree);
+          delete next.worktree;
+        }
+      } else if (raw !== undefined) {
+        return invalid('invalid workspace (use "shared"|"worktree")');
+      }
+    } catch (err) {
+      return { ok: false, error: sessionWorktreeErrorShape(err) };
     }
   }
 

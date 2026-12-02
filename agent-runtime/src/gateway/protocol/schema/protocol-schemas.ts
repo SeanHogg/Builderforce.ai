@@ -97,6 +97,7 @@ import {
   ShutdownEventSchema,
   TickEventSchema,
 } from "./frames.js";
+import { GitCommitPushParamsSchema, GitDiffParamsSchema } from "./git.js";
 import {
   ChatAbortParamsSchema,
   ChatEventSchema,
@@ -188,6 +189,8 @@ export const ProtocolSchemas: Record<string, TSchema> = {
   SessionsDeleteParams: SessionsDeleteParamsSchema,
   SessionsCompactParams: SessionsCompactParamsSchema,
   SessionsUsageParams: SessionsUsageParamsSchema,
+  GitDiffParams: GitDiffParamsSchema,
+  GitCommitPushParams: GitCommitPushParamsSchema,
   ConfigGetParams: ConfigGetParamsSchema,
   ConfigSetParams: ConfigSetParamsSchema,
   ConfigApplyParams: ConfigApplyParamsSchema,

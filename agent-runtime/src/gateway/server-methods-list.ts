@@ -57,6 +57,8 @@ const BASE_METHODS = [
   "sessions.undo",
   "sessions.delete",
   "sessions.compact",
+  "git.diff",
+  "git.commitPush",
   "last-heartbeat",
   "set-heartbeats",
   "wake",

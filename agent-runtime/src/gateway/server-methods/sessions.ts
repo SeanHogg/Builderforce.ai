@@ -10,9 +10,12 @@ import {
   snapshotSessionOrigin,
   resolveMainSessionKey,
   type SessionEntry,
+  type SessionWorktree,
   updateSessionStore,
 } from "../../config/sessions.js";
 import { createInternalHookEvent, triggerInternalHook } from "../../hooks/internal-hooks.js";
+import { removeSessionWorktree } from "../../infra/session-worktree.js";
+import { logWarn } from "../../logger.js";
 import { normalizeAgentId, parseAgentSessionKey } from "../../routing/session-key.js";
 import {
   ErrorCodes,
@@ -49,7 +52,7 @@ import { undoGatewaySession } from "./sessions-undo.js";
 import type { GatewayRequestHandlers, RespondFn } from "./types.js";
 import { assertValidParams } from "./validation.js";
 
-function requireSessionKey(key: unknown, respond: RespondFn): string | null {
+export function requireSessionKey(key: unknown, respond: RespondFn): string | null {
   const raw =
     typeof key === "string"
       ? key
@@ -141,6 +144,19 @@ async function ensureSessionRuntimeCleanup(params: {
     ErrorCodes.UNAVAILABLE,
     `Session ${params.key} is still active; try again in a moment.`,
   );
+}
+
+async function removeSessionWorktreeBestEffort(key: string, worktree: SessionWorktree | undefined) {
+  if (!worktree) {
+    return;
+  }
+  try {
+    await removeSessionWorktree(worktree);
+  } catch (err) {
+    // Cleanup is best-effort: the session delete/reset must still succeed. The branch is kept
+    // regardless, and a leftover directory is pruned on the next removal attempt.
+    logWarn(`[sessions] failed to remove worktree for ${key} (${worktree.path}): ${String(err)}`);
+  }
 }
 
 export const sessionsHandlers: GatewayRequestHandlers = {
@@ -306,6 +322,7 @@ export const sessionsHandlers: GatewayRequestHandlers = {
       respond(false, undefined, cleanupError);
       return;
     }
+    await removeSessionWorktreeBestEffort(key, entry?.worktree);
     let oldSessionId: string | undefined;
     let oldSessionFile: string | undefined;
     const next = await updateSessionStore(storePath, (store) => {
@@ -424,6 +441,7 @@ export const sessionsHandlers: GatewayRequestHandlers = {
       respond(false, undefined, cleanupError);
       return;
     }
+    await removeSessionWorktreeBestEffort(key, entry?.worktree);
     await updateSessionStore(storePath, (store) => {
       const { primaryKey } = migrateAndPruneSessionStoreKey({ cfg, key, store });
       if (store[primaryKey]) {

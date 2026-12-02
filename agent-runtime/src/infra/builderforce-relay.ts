@@ -24,6 +24,8 @@ import {
   resolveEngineById,
 } from "@builderforce/agent-tools";
 import { WebSocket } from "ws";
+import { AcpRelayChannels } from "../acp/relay-channels.js";
+import { ACP_RELAY_FRAME } from "../acp/relay-stream.js";
 import { buildAssignedCapabilityAppend } from "../agents/assigned-capabilities.js";
 import { resolveRelayTaskModel } from "../agents/model-routing.js";
 import { type OnPremRunSinks } from "../run/onPremAdapter.js";
@@ -174,6 +176,8 @@ export class BuilderforceRelayService implements IRelayService {
   private readonly logPoller: RelayLogPoller;
   private readonly presencePoller: RelayPresencePoller;
   private gatewayClient: GatewayClient | null = null;
+  /** Browser ACP sessions (`acp.message` frames), served over {@link gatewayClient}. */
+  private acpChannels: AcpRelayChannels | null = null;
   /** executionId from the last task.assign / task.broadcast dispatch, if any. */
   private pendingExecutionId: number | null = null;
   /** Abort handles for in-flight ticket runs (the one agent), keyed by executionId,
@@ -933,6 +937,8 @@ export class BuilderforceRelayService implements IRelayService {
     this.presencePoller.clear();
     this.ws?.close(1000, "stopped");
     this.ws = null;
+    this.acpChannels?.closeAll();
+    this.acpChannels = null;
     this.gatewayClient?.stop();
     this.gatewayClient = null;
     // Pending live chunks are dropped on stop, as before; the audit trail is not —
@@ -1152,6 +1158,10 @@ export class BuilderforceRelayService implements IRelayService {
           });
         break;
       }
+
+      case ACP_RELAY_FRAME:
+        this.acpChannels?.handleFrame(msg);
+        break;
 
       case "host.egress.request": {
         // Builderforce asked this machine to make ONE outbound call, because the
@@ -1488,13 +1498,24 @@ export class BuilderforceRelayService implements IRelayService {
   private connectLocalGateway(): void {
     const opts: GatewayClientOptions = {
       url: this.gatewayWsUrl,
-      onEvent: (evt) => this.handleGatewayEvent(evt),
+      onEvent: (evt) => {
+        this.acpChannels?.handleGatewayEvent(evt);
+        this.handleGatewayEvent(evt);
+      },
+      onHelloOk: () => this.acpChannels?.handleGatewayReconnect(),
+      onClose: (code, reason) => this.acpChannels?.handleGatewayDisconnect(`${code}: ${reason}`),
       onConnectError: (err) => {
         logDebug(`[builderforce-relay] local gateway connect error: ${String(err)}`);
       },
     };
     const gw = new GatewayClient(opts);
     this.gatewayClient = gw;
+    // Browsers have no host working directory, so prompts are not prefixed with one.
+    this.acpChannels = new AcpRelayChannels({
+      gateway: gw,
+      send: (frame) => this.sendToRelay(frame),
+      opts: { prefixCwd: false },
+    });
     // GatewayClient has its own backoff reconnect — start it independently of upstream.
     gw.start();
   }

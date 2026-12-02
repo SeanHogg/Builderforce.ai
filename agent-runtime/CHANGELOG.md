@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- ACP: web clients can speak ACP through the agent-host relay (`acp.message` frames, one channel per tab).
+- ACP: VS Code can opt in to the ACP transport (`builderforce.agentRuntime.transport`).
+- ACP: `cliBackends` entries accept `protocol: "acp"` to run an ACP agent as a provider, with permission requests routed through Gateway approvals.
+- Sessions: `sessions.patch { workspace: "worktree" }` gives a session its own git worktree; new `git.diff` and `git.commitPush` Gateway methods.
+- Approvals: `approvals.exec.push` sends exec approval requests as APNs alerts.
+
 ## 2026.3.11
 
 ### Fixes

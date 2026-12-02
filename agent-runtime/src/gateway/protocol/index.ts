@@ -128,6 +128,10 @@ import {
   errorShape,
   type GatewayFrame,
   GatewayFrameSchema,
+  type GitCommitPushParams,
+  GitCommitPushParamsSchema,
+  type GitDiffParams,
+  GitDiffParamsSchema,
   type HelloOk,
   HelloOkSchema,
   type LogsTailParams,
@@ -312,6 +316,9 @@ export const validateSessionsCompactParams = ajv.compile<SessionsCompactParams>(
 );
 export const validateSessionsUsageParams =
   ajv.compile<SessionsUsageParams>(SessionsUsageParamsSchema);
+export const validateGitDiffParams = ajv.compile<GitDiffParams>(GitDiffParamsSchema);
+export const validateGitCommitPushParams =
+  ajv.compile<GitCommitPushParams>(GitCommitPushParamsSchema);
 export const validateConfigGetParams = ajv.compile<ConfigGetParams>(ConfigGetParamsSchema);
 export const validateConfigSetParams = ajv.compile<ConfigSetParams>(ConfigSetParamsSchema);
 export const validateConfigApplyParams = ajv.compile<ConfigApplyParams>(ConfigApplyParamsSchema);
@@ -465,6 +472,8 @@ export {
   SessionsDeleteParamsSchema,
   SessionsCompactParamsSchema,
   SessionsUsageParamsSchema,
+  GitDiffParamsSchema,
+  GitCommitPushParamsSchema,
   ConfigGetParamsSchema,
   ConfigSetParamsSchema,
   ConfigApplyParamsSchema,
@@ -617,6 +626,8 @@ export type {
   SessionsDeleteParams,
   SessionsCompactParams,
   SessionsUsageParams,
+  GitDiffParams,
+  GitCommitPushParams,
   CronJob,
   CronListParams,
   CronStatusParams,

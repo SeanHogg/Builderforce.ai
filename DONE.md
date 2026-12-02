@@ -1,3 +1,33 @@
+## ✅ RESOLVED 2026-12-02 — Gap register accuracy review
+
+- **AE-G016.** `offline.session` is emitted at `clients/vscode/src/telemetry/offlineSession.ts:19`; `delta.card_opened` and `delta.finding_action` at `clients/vscode/src/runDelta/runDeltaSurface.ts:45,49,53`, with tests beside each.
+- **AE-G040.** `api/src/application/swimlane/laneEntryTrigger.ts:227` sets `cloudAgentRef` from the candidate, then the assigned agent, then the submitter.
+- **AVR-G006.** `clients/vscode/src/localFirst/durableLocalFirstStore.ts:17-18` compacts without the cross-window lock, then takes it only to catch up the tail and rename.
+- **AVR-G018.** Already resolved in DONE.md 2026-11-01 (host `meta.text` clipped to a 256-char excerpt); the register line was stale.
+- **SECP-G008.** `api/src/infrastructure/security/wScrubParity.test.ts:28-33` is the secret-redaction parity test between the platform redactor and the runtime scrubber.
+- **MCP-G001–G024** (closed 2026-11-27; the per-gap table moved here from the register):
+- **MCP-G001–G002** — **Resolved.** Platform and Workspace use the shared SDK server. Tenant HTTP calls and the marketplace probe share the SDK-backed transport and client protocol helpers.
+- **MCP-G003** — **Resolved.** The TypeScript relay consumers share the package's tool contract.
+- **MCP-G004–G006** — **Resolved.** OpenAI and Anthropic share the tool converters. Web Brain, Canvas, Chrome, and VS Code use the gateway's canonical provider names for built-in tools, connected actions, and tenant MCP tools. Unambiguous legacy IDs still drive dispatch, saved calls, review, and approval. Tools with colliding aliases use their canonical IDs. Local runtime tools keep their host names.
+- **MCP-G007** — **Resolved.** Platform, Workspace, and Memory apply shared output limits and redaction. Memory MCP `2026.10.86` pins the published `0.1.1` and is available on npm and the MCP Registry.
+- **MCP-G008–G012** — **Resolved for the implemented transports.** Memory reports its package version and binds to loopback. Agent-runtime uses the SDK and no longer advertises duplicate Platform write tools. Standard MCP calls use `arguments`. The legacy REST compatibility route still accepts its original payload.
+- **MCP-G013** — **Resolved for Platform.** The authenticated interactive profile exposes catalog-change notifications, a catalog guide resource, and a discovery prompt. Registry clients use the stateless default profile.
+- **MCP-G014–G016** — **Resolved.** The outbound client reuses sessions, marketplace review uses the shared client, and web and VS Code use the shared remote URL check and show a Streamable HTTP `/mcp` example.
+- **MCP-G017** — **Resolved.** TypeScript consumers share the relay, catalog projection, cache helper, and connector action codec. Rust and mobile use the gateway’s canonical tool schema, approval decision, and protected result text. Native HTTP transports and old-server response compatibility remain.
+- **MCP-G018** — **Resolved.** One VS Code chooser consumes the shared Platform connector catalog for HTTP setup and native stdio installation.
+- **MCP-G019** — **Resolved.** VS Code discovers VS Code, Claude Code, and Cursor configs, including the active Claude project, and imports legacy Synapse settings through native review. Local credentials stay in their host config. The released Memory installer uses the shared codec.
+- **MCP-G020** — **Resolved.** Memory's installer defines the launch spec and generates the Claude plugin manifest. The Builderforce extension uses native editor config for local MCP registrations.
+- **MCP-G021** — **Resolved.** VS Code and the headless runtime share the persisted TypeScript index and search policy. Both legacy `codebase_*` calls use that policy with their original result format, and the REST and MCP routes resolve their aliases through the same catalog lookup. Canonical and legacy git history share a reader and parser.
+- **MCP-G022** — **Headless Markdown cutover implemented.** Hosted fact recall and writes use `MemoryCapability`. Headless Markdown uses the shared `WorkspaceMemoryCapability`. Canonical search returns run-scoped chunk references for `workspace__memory_read`, with path and line citations preserved in results. Saved `memory_search` and `memory_get` calls keep their existing dispatch IDs and inputs.
+- **MCP-G023** — **Closed for Builderforce catalogs.** The combined Synapse catalog was retired. Platform and the native editor advertise independently. Combining tools from both in another client would require verified server and account identity.
+- **MCP-G024** — **Resolved.** Workflow execution uses data-provider handlers. The unused API shim was removed, and saved `mcp` nodes still execute.
+
+## ✅ RESOLVED 2026-12-02 — Deploy and operate from MCP, REST and the VSIX (UP-G009 deploy slice)
+
+- **`site.*` MCP/REST tools.** `api/src/application/llm/siteDeployToolCatalog.ts` adds `site.deploy_targets`, `site.status`, `site.publish`, `site.releases`, `site.restore_release`, `site.deploy_runs` and `site.redeploy_worker`, spread into `builtinMcpService`. Each replays the real `/api/ide/projects/:id/...` route, so tenant ownership, the developer-role gate, the storage 503 and the subdomain 409 are the route's own. `replayRoute` gained `opts.form` for multipart bodies (`builtinToolContext.ts`); `buildPublishForm` validates paths (no `..`, ``, duplicates) and caps (1000 files, 20 MiB). The three writers refuse an agent identity and hand off to the Approval desk. Tests: `siteDeployToolCatalog.test.ts`, `builtinToolContext.replay.test.ts`. `UP-G009` stays open for canvas and build tools.
+- **VSIX Publish Site.** `builderforce.publishSite` (`clients/vscode/src/extension.ts`, `src/projects/publishSite.ts`) finds `dist/`, `build/` or `out/` (else asks for a folder), uploads it to `POST /api/ide/projects/:id/publish` and offers to open the live URL. Strings are localized in the five `package.nls*.json` and `l10n/bundle.l10n*.json` files. Test: `publishSite.test.ts`.
+- **Re-scores.** The Idea → Deploy table in `ROADMAP.md` moves 46% → 55% with the evidence for each cell.
+
 ## ✅ RESOLVED 2026-12-02 — Project company tenancy, the repo merge guard (part), and Worker rollback with live deploy runs (HOST-G006, HOST-G009 part, DEP-G005)
 
 - **`HOST-G006` Project `companyId` is checked against the tenant.** `companyInTenant` in `api/src/application/companies/companyDirectory.ts` answers whether a company belongs to the caller's tenant; `api/src/presentation/routes/projectRoutes.ts` guards `POST /`, the create path of `POST /upsert`, and `POST /scaffold` with it, answering 404 for a foreign `companyId` before anything is written.

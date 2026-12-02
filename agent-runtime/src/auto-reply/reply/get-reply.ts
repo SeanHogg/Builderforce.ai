@@ -163,6 +163,9 @@ export async function getReplyFromConfig(
     triggerBodyNormalized,
     bodyStripped,
   } = sessionState;
+  // Worktree sessions run (cwd, media staging) inside their isolated checkout; directive and
+  // inline-command resolution plus agentDir stay on the agent workspace.
+  const runWorkspaceDir = sessionEntry?.worktree?.path ?? workspaceDir;
 
   await applyResetModelOverride({
     cfg,
@@ -290,7 +293,7 @@ export async function getReplyFromConfig(
     sessionCtx,
     cfg,
     sessionKey,
-    workspaceDir,
+    workspaceDir: runWorkspaceDir,
   });
 
   return runPreparedReply({
@@ -335,7 +338,7 @@ export async function getReplyFromConfig(
     sessionKey,
     sessionId,
     storePath,
-    workspaceDir,
+    workspaceDir: runWorkspaceDir,
     abortedLastRun,
   });
 }

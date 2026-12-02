@@ -261,6 +261,7 @@ const CliBackendWatchdogModeSchema = z
 
 export const CliBackendSchema = z
   .object({
+    protocol: z.enum(["cli", "acp"]).optional(),
     command: z.string(),
     args: z.array(z.string()).optional(),
     output: z.union([z.literal("json"), z.literal("text"), z.literal("jsonl")]).optional(),

@@ -1,5 +1,6 @@
 import type { ImageContent } from "../builderforce/model/types.js";
 import { resolveHeartbeatPrompt } from "../auto-reply/heartbeat.js";
+import { runAcpBackend } from "../acp/provider-runner.js";
 import type { ThinkLevel } from "../auto-reply/thinking.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { shouldLogVerbose } from "../globals.js";
@@ -10,6 +11,7 @@ import { resolveSessionAgentIds } from "./agent-scope.js";
 import { makeBootstrapWarn, resolveBootstrapContextForRun } from "./bootstrap-files.js";
 import { resolveCliBackendConfig } from "./cli-backends.js";
 import { formatCliArgvForLog } from "./cli-runner/argv-log.js";
+import { buildCliBackendEnv } from "./cli-runner/env.js";
 import { deliverCliGovernance, governCliRun } from "./cli-runner/governance.js";
 import {
   appendImagePathsToPrompt,
@@ -82,6 +84,35 @@ export async function runCliAgent(params: {
 
   // The tenant's governance: refuses this backend (failover-eligible) when a gate it cannot be held to is in force.
   const governance = await governCliRun({ provider: params.provider, model: params.model });
+
+  if (backend.protocol === "acp") {
+    // An ACP agent brings its own system prompt; the governance directives ride in front of the turn's prompt.
+    // Its session id is stored where a CLI session id is (`cliSessionIds[provider]`) and comes back as `cliSessionId`.
+    const acp = await runAcpBackend({
+      backend,
+      workspaceDir,
+      prompt: deliverCliGovernance({ governance, systemPromptArg: null, prompt: params.prompt }),
+      runId: params.runId,
+      timeoutMs: params.timeoutMs,
+      acpSessionId: params.cliSessionId,
+      provider: params.provider,
+      model: modelId,
+      sessionKey: params.sessionKey,
+      agentId: params.agentId,
+    });
+    const acpText = acp.text.trim();
+    return {
+      payloads: acpText ? [{ text: acpText }] : undefined,
+      meta: {
+        durationMs: Date.now() - started,
+        agentMeta: {
+          sessionId: acp.acpSessionId,
+          provider: params.provider,
+          model: modelId,
+        },
+      },
+    };
+  }
 
   const extraSystemPrompt = [
     params.extraSystemPrompt?.trim(),
@@ -195,13 +226,7 @@ export async function runCliAgent(params: {
         log.info(`cli argv: ${backend.command} ${formatCliArgvForLog(backend, args, argsPrompt)}`);
       }
 
-      const env = (() => {
-        const next = { ...process.env, ...backend.env };
-        for (const key of backend.clearEnv ?? []) {
-          delete next[key];
-        }
-        return next;
-      })();
+      const env = buildCliBackendEnv(backend);
       const noOutputTimeoutMs = resolveCliNoOutputTimeoutMs({
         backend,
         timeoutMs: params.timeoutMs,

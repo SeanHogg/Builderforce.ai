@@ -56,6 +56,7 @@ import { getProjectNames, invalidateProjectNames } from "./project/projectNames"
 import { newAiProject } from "./projects/newAiProject";
 import { createLocalProjectInteractive, createProjectInteractive } from "./projects/createProjectInteractive";
 import { handlePlanLimit } from "./projects/planLimit";
+import { collectPublishAssets, publishSite, PublishTooLargeError, resolveBuildFolder } from "./projects/publishSite";
 import { ProjectsTreeProvider } from "./project/projectsTree";
 import { SessionsTreeProvider, chatOfSessionNode, type SessionTreeNode } from "./sessions/sessionsTree";
 import { InboxQuickActionsProvider, InboxTreeProvider } from "./tickets/inboxTree";
@@ -671,22 +672,14 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     // The Board renders NATIVELY in a webview from bfApi data (not the embedded web
     // page) — reliable inside a VS Code webview where the /embed iframe is not.
     vscode.commands.registerCommand("builderforce.openBoard", async () => {
-      let project = getSelectedProject();
-      if (!project) {
-        await selectProject(context, projects);
-        project = getSelectedProject();
-      }
+      const project = await ensureSelectedProject(context, projects);
       if (project) BoardPanel.open(context, project.id, project.name);
     }),
     // Project 360 — the whole-picture management view (health wheel, missing items,
     // who's working / idle). Renders NATIVELY as a bundled React webview (the shared
     // <Project360View>, same hosting model as the Brain chat), fed by /api/projects/:id/360.
     vscode.commands.registerCommand("builderforce.openProject360", async () => {
-      let project = getSelectedProject();
-      if (!project) {
-        await selectProject(context, projects);
-        project = getSelectedProject();
-      }
+      const project = await ensureSelectedProject(context, projects);
       if (project) Project360Panel.open(context, project.id, project.name);
     }),
     // Open a list-shaped project page (Backlog, PRDs, …) — NATIVE bundled-React
@@ -699,13 +692,12 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
         { title: vscode.l10n.t("Open a BuilderForce page"), placeHolder: vscode.l10n.t("Manage your project without leaving the editor") },
       );
       if (!pick) return;
-      let project = getSelectedProject();
-      if (!project) {
-        await selectProject(context, projects);
-        project = getSelectedProject();
-      }
+      const project = await ensureSelectedProject(context, projects);
       if (project) ProjectPagePanel.open(context, pick.view, project.id, project.name);
     }),
+    // Publish Site — upload the workspace's built dist/ folder to the same publish route the
+    // Web IDE uses, so the app lands on its xxx.builderforce.ai subdomain.
+    vscode.commands.registerCommand("builderforce.publishSite", () => publishWorkspaceSite(context, projects)),
     vscode.commands.registerCommand("builderforce.deleteSession", async (item: bfApi.BfBrainChat | string | SessionTreeNode) => {
       const id = chatIdOf(item);
       if (id == null) return;
@@ -954,6 +946,58 @@ async function ensureSignedIn(context: vscode.ExtensionContext): Promise<boolean
   );
   if (action === "Sign In") void vscode.commands.executeCommand("builderforce.signIn");
   return false;
+}
+
+/** The selected project, asking the user to pick one first when none is selected. */
+async function ensureSelectedProject(
+  context: vscode.ExtensionContext,
+  projects: ProjectsTreeProvider,
+): Promise<SelectedProject | undefined> {
+  if (!getSelectedProject()) await selectProject(context, projects);
+  return getSelectedProject();
+}
+
+async function publishWorkspaceSite(
+  context: vscode.ExtensionContext,
+  projects: ProjectsTreeProvider,
+): Promise<void> {
+  const project = await ensureSelectedProject(context, projects);
+  if (!project) return;
+  const workspace = vscode.workspace.workspaceFolders?.[0]?.uri;
+  let buildFolder = workspace ? await resolveBuildFolder(vscode.workspace.fs, workspace) : undefined;
+  if (!buildFolder) {
+    const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, defaultUri: workspace });
+    buildFolder = picked?.[0];
+  }
+  if (!buildFolder) {
+    void vscode.window.showWarningMessage(vscode.l10n.t("No build output found. Run your build (for example npm run build) and try again."));
+    return;
+  }
+  const folder = buildFolder;
+  const noBuildOutput = vscode.l10n.t("No build output found. Run your build (for example npm run build) and try again.");
+  try {
+    const result = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: vscode.l10n.t("Publishing site…") },
+      async () => {
+        const assets = await collectPublishAssets(vscode.workspace.fs, folder);
+        // An empty build folder is caught here, before any upload.
+        if (!assets.length) throw new Error(noBuildOutput);
+        return publishSite(context.secrets, project.id, assets);
+      },
+    );
+    if (!result) {
+      void vscode.window.showWarningMessage(vscode.l10n.t("Sign in to BuilderForce to publish your site."));
+      return;
+    }
+    const open = vscode.l10n.t("Open");
+    const choice = await vscode.window.showInformationMessage(vscode.l10n.t("Published to {0}", result.url), open);
+    if (choice === open) void vscode.env.openExternal(vscode.Uri.parse(result.url));
+  } catch (e) {
+    const detail = e instanceof PublishTooLargeError
+      ? vscode.l10n.t("The build output is too large to publish from the editor ({0}).", e.message)
+      : (e as Error).message;
+    void vscode.window.showErrorMessage(vscode.l10n.t("Publish failed: {0}", detail));
+  }
 }
 
 async function selectProject(

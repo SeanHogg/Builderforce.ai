@@ -78,6 +78,10 @@ export const SessionsPatchParamsSchema = Type.Object(
     groupActivation: Type.Optional(
       Type.Union([Type.Literal("mention"), Type.Literal("always"), Type.Null()]),
     ),
+    /** "worktree" isolates the session in its own git worktree; "shared"/null removes it. */
+    workspace: Type.Optional(
+      Type.Union([Type.Literal("shared"), Type.Literal("worktree"), Type.Null()]),
+    ),
   },
   { additionalProperties: false },
 );

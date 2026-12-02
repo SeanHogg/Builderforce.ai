@@ -524,6 +524,11 @@
         "icon": "$(verified)"
       },
       {
+        "command": "builderforce.publishSite",
+        "title": "%command.publishSite%",
+        "icon": "$(cloud-upload)"
+      },
+      {
         "command": "builderforce.openProject360",
         "title": "%command.openProject360%",
         "icon": "$(pie-chart)"
@@ -746,6 +751,11 @@
           "command": "builderforce.openProject360",
           "when": "view == builderforce.work",
           "group": "0_project@4"
+        },
+        {
+          "command": "builderforce.publishSite",
+          "when": "view == builderforce.work",
+          "group": "0_project@7"
         },
         {
           "command": "builderforce.openPage",
@@ -1435,6 +1445,25 @@
           ],
           "description": "%config.sessionTabs.desc%"
         },
+        "builderforce.agentRuntime.transport": {
+          "type": "string",
+          "enum": [
+            "inProcess",
+            "acp"
+          ],
+          "default": "inProcess",
+          "markdownEnumDescriptions": [
+            "%config.agentRuntime.transport.inProcess%",
+            "%config.agentRuntime.transport.acp%"
+          ],
+          "markdownDescription": "%config.agentRuntime.transport.desc%"
+        },
+        "builderforce.agentRuntime.acpCommand": {
+          "type": "string",
+          "default": "builderforce",
+          "scope": "machine",
+          "markdownDescription": "%config.agentRuntime.acpCommand.desc%"
+        },
         "builderforce.agents.enabled": {
           "type": "boolean",
           "default": false,
@@ -1513,6 +1542,7 @@
     "probe": "node esbuild.mjs --harness && node out/harness.cjs probe"
   },
   "devDependencies": {
+    "@agentclientprotocol/sdk": "0.14.1",
     "@babel/parser": "7.29.7",
     "@builderforce/creation-canvas-contract": "link:../../packages/creation-canvas-contract",
     "@builderforce/local-first": "link:../../packages/local-first",

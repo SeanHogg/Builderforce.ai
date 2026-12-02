@@ -1,6 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
-import { createExecApprovalForwarder } from "./exec-approval-forwarder.js";
+import {
+  createExecApprovalForwarder,
+  type ExecApprovalForwarderDeps,
+} from "./exec-approval-forwarder.js";
+
+const warnMock = vi.hoisted(() => vi.fn());
+
+vi.mock("../logging/subsystem.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../logging/subsystem.js")>();
+  return {
+    ...actual,
+    createSubsystemLogger: (subsystem: string) => ({
+      ...actual.createSubsystemLogger(subsystem),
+      warn: warnMock,
+    }),
+  };
+});
 
 const baseRequest = {
   id: "req-1",
@@ -15,6 +31,7 @@ const baseRequest = {
 
 afterEach(() => {
   vi.useRealTimers();
+  warnMock.mockReset();
 });
 
 function getFirstDeliveryText(deliver: ReturnType<typeof vi.fn>): string {
@@ -34,19 +51,23 @@ const TARGETS_CFG = {
   },
 } as BuilderForceAgentsConfig;
 
+const PUSH_TARGETS_CFG = {
+  approvals: { exec: { ...TARGETS_CFG.approvals?.exec, push: true } },
+} as BuilderForceAgentsConfig;
+
 function createForwarder(params: {
   cfg: BuilderForceAgentsConfig;
   deliver?: ReturnType<typeof vi.fn>;
   resolveSessionTarget?: () => { channel: string; to: string } | null;
+  pushAlert?: ExecApprovalForwarderDeps["pushAlert"];
 }) {
   const deliver = params.deliver ?? vi.fn().mockResolvedValue([]);
   const forwarder = createExecApprovalForwarder({
     getConfig: () => params.cfg,
-    deliver: deliver as unknown as NonNullable<
-      NonNullable<Parameters<typeof createExecApprovalForwarder>[0]>["deliver"]
-    >,
+    deliver: deliver as unknown as NonNullable<ExecApprovalForwarderDeps["deliver"]>,
     nowMs: () => 1000,
     resolveSessionTarget: params.resolveSessionTarget ?? (() => null),
+    pushAlert: params.pushAlert,
   });
   return { deliver, forwarder };
 }
@@ -142,5 +163,41 @@ describe("exec approval forwarder", () => {
     });
 
     expect(getFirstDeliveryText(deliver)).toContain("Command:\n````\necho ```danger```\n````");
+  });
+
+  it("sends one push alert when push is enabled", async () => {
+    vi.useFakeTimers();
+    const pushAlert = vi.fn().mockResolvedValue(undefined);
+    const { deliver, forwarder } = createForwarder({ cfg: PUSH_TARGETS_CFG, pushAlert });
+
+    await forwarder.handleRequested(baseRequest);
+
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(pushAlert).toHaveBeenCalledTimes(1);
+    const alert = pushAlert.mock.calls[0]?.[0] as { title: string; body: string };
+    expect(alert.title).toBe("🔒 Exec approval required");
+    expect(alert.body).toContain("Command: `echo hello`");
+    expect(alert.body.length).toBeLessThanOrEqual(180);
+  });
+
+  it("logs push alert failures without throwing", async () => {
+    vi.useFakeTimers();
+    const pushAlert = vi.fn().mockRejectedValue(new Error("apns down"));
+    const { deliver, forwarder } = createForwarder({ cfg: PUSH_TARGETS_CFG, pushAlert });
+
+    await expect(forwarder.handleRequested(baseRequest)).resolves.toBeUndefined();
+
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(warnMock).toHaveBeenCalledWith(expect.stringContaining("apns down"));
+  });
+
+  it("does not send push alerts when push is unset", async () => {
+    vi.useFakeTimers();
+    const pushAlert = vi.fn().mockResolvedValue(undefined);
+    const { forwarder } = createForwarder({ cfg: TARGETS_CFG, pushAlert });
+
+    await forwarder.handleRequested(baseRequest);
+
+    expect(pushAlert).not.toHaveBeenCalled();
   });
 });

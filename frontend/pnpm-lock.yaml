@@ -45,6 +45,9 @@ importers:
 
   .:
     dependencies:
+      '@agentclientprotocol/sdk':
+        specifier: 0.14.1
+        version: 0.14.1(zod@4.6.7)
       '@cloudflare/next-on-pages':
         specifier: 1.13.16
         version: 1.13.16(patch_hash=d3c629de11483f1518faeb215472cf738e5a71f96d1339f96b179596fe84bdc8)(next@15.5.29(@babel/core@7.29.13)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(vercel@47.1.4(@swc/core@1.16.22))(wrangler@4.87.0(@types/node@20.19.43))
@@ -222,6 +225,9 @@ importers:
       yjs:
         specifier: ^13.6.18
         version: 13.6.33
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
     devDependencies:
       '@testing-library/jest-dom':
         specifier: ^6.9.1
@@ -315,6 +321,11 @@ packages:
 
   '@adobe/css-tools@4.5.0':
     resolution: {integrity: sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q==}
+
+  '@agentclientprotocol/sdk@0.14.1':
+    resolution: {integrity: sha512-b6r3PS3Nly+Wyw9U+0nOr47bV8tfS476EgyEMhoKvJCZLbgqoDFN7DJwkxL88RR0aiOqOYV1ZnESHqb+RmdH8w==}
+    peerDependencies:
+      zod: ^4.6.6
 
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
@@ -5757,6 +5768,10 @@ snapshots:
   '@acemir/cssom@0.9.33': {}
 
   '@adobe/css-tools@4.5.0': {}
+
+  '@agentclientprotocol/sdk@0.14.1(zod@4.6.7)':
+    dependencies:
+      zod: 4.6.7
 
   '@alloc/quick-lru@5.3.0': {}
 

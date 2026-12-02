@@ -44,6 +44,11 @@ import { startHeartbeatRunner, type HeartbeatRunner } from "../infra/heartbeat-r
 import { resolveRequiredHomeDir } from "../infra/home-dir.js";
 import { getMachineDisplayName } from "../infra/machine-name.js";
 import { ensureBuilderForceAgentsCliOnPath } from "../infra/path-env.js";
+import {
+  listApnsRegistrations,
+  resolveApnsAuthConfigFromEnv,
+  sendApnsAlert,
+} from "../infra/push-apns.js";
 import { setGatewaySigusr1RestartPolicy, setPreRestartDeferralCheck } from "../infra/restart.js";
 import {
   primeRemoteSkillsCache,
@@ -596,7 +601,38 @@ export async function startGatewayServer(
   }
 
   const execApprovalManager = new ExecApprovalManager();
-  const execApprovalForwarder = createExecApprovalForwarder();
+  const apnsAuthResolution = await resolveApnsAuthConfigFromEnv(process.env);
+  const apnsAuth = apnsAuthResolution.ok ? apnsAuthResolution.value : null;
+  const execApprovalForwarder = createExecApprovalForwarder({
+    pushAlert: apnsAuth
+      ? async ({ title, body }) => {
+          const registrations = await listApnsRegistrations();
+          const results = await Promise.allSettled(
+            registrations.map(async (registration) => {
+              const result = await sendApnsAlert({
+                auth: apnsAuth,
+                registration,
+                nodeId: registration.nodeId,
+                title,
+                body,
+              });
+              if (!result.ok) {
+                const reason = result.reason ? ` (${result.reason})` : "";
+                throw new Error(
+                  `APNs alert to ${registration.nodeId} failed: ${result.status}${reason}`,
+                );
+              }
+            }),
+          );
+          const failures = results.flatMap((result) =>
+            result.status === "rejected" ? [String(result.reason)] : [],
+          );
+          if (failures.length > 0) {
+            throw new Error(failures.join("; "));
+          }
+        }
+      : undefined,
+  });
   const execApprovalHandlers = createExecApprovalHandlers(execApprovalManager, {
     forwarder: execApprovalForwarder,
   });

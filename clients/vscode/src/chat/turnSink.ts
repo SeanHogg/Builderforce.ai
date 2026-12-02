@@ -7,6 +7,11 @@ export interface TurnSink {
   button(cmd: { command: string; title: string }): void;
 }
 
+/** The line a finished tool call leaves in the reply: its label, marked done or failed. */
+export function toolResultLine(label: string, ok: boolean): string {
+  return `\n\n${ok ? "✓" : "✗"} ${label}\n\n`;
+}
+
 /**
  * What a turn is asked: the person's words and the chat it continues (none = a new chat). The model's earlier turns are NOT
  * passed in - the turn reads them from the chat's persisted rows, so every caller continues a chat from the same history.

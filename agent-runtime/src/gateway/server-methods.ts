@@ -10,6 +10,7 @@ import { connectHandlers } from "./server-methods/connect.js";
 import { cronHandlers } from "./server-methods/cron.js";
 import { deviceHandlers } from "./server-methods/devices.js";
 import { execApprovalsHandlers } from "./server-methods/exec-approvals.js";
+import { gitHandlers } from "./server-methods/git.js";
 import { healthHandlers } from "./server-methods/health.js";
 import { logsHandlers } from "./server-methods/logs.js";
 import { modelsHandlers } from "./server-methods/models.js";
@@ -71,6 +72,7 @@ const READ_METHODS = new Set([
   "voicewake.get",
   "sessions.list",
   "sessions.preview",
+  "git.diff",
   "cron.list",
   "cron.status",
   "cron.runs",
@@ -99,6 +101,7 @@ const WRITE_METHODS = new Set([
   "browser.request",
   "push.test",
   "artifacts.sync",
+  "git.commitPush",
 ]);
 
 function authorizeGatewayMethod(method: string, client: GatewayRequestOptions["client"]) {
@@ -194,6 +197,7 @@ export const coreGatewayHandlers: GatewayRequestHandlers = {
   ...ttsHandlers,
   ...skillsHandlers,
   ...sessionsHandlers,
+  ...gitHandlers,
   ...systemHandlers,
   ...updateHandlers,
   ...nodeHandlers,

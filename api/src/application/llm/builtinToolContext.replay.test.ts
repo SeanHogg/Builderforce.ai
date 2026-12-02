@@ -86,3 +86,18 @@ describe('replayRoute failure', () => {
     await expect(replayRoute(ctx(), 'GET', '/api/kanban/tasks/1')).resolves.toEqual({ ok: true });
   });
 });
+
+describe('replayRoute multipart', () => {
+  it('sends opts.form as multipart with a boundary and no forced content-type', async () => {
+    request.mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const form = new FormData();
+    form.append('index.html', new Blob(['<h1>hi</h1>']), 'index.html');
+
+    await replayRoute(ctx(), 'POST', '/api/ide/projects/1/publish', undefined, { form });
+
+    const req = request.mock.calls[0]![0] as Request;
+    expect(req.headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/);
+    const sent = await req.formData();
+    expect([...sent.keys()]).toEqual(['index.html']);
+  });
+});

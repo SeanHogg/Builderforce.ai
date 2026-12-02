@@ -1,6 +1,9 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
-import type { SessionEntry } from "../config/sessions.js";
+import type { SessionEntry, SessionWorktree } from "../config/sessions.js";
+import { SessionWorktreeError } from "../infra/session-worktree.js";
+import { ErrorCodes } from "./protocol/index.js";
+import type { SessionWorktreeLifecycle } from "./session-worktree-ops.js";
 import { applySessionsPatchToStore } from "./sessions-patch.js";
 
 const SUBAGENT_MODEL = "synthetic/hf:moonshotai/Kimi-K2.5";
@@ -313,5 +316,117 @@ describe("gateway sessions patch", () => {
     const entry = await applySubagentModelPatch(cfg);
     expect(entry.providerOverride).toBe("synthetic");
     expect(entry.modelOverride).toBe("hf:moonshotai/Kimi-K2.5");
+  });
+});
+
+describe("gateway sessions patch workspace", () => {
+  const MAIN_KEY = "agent:main:main";
+  const WORKTREE: SessionWorktree = {
+    path: "/state/worktrees/sess-1",
+    branch: "bf/sess-1",
+    baseSha: "a".repeat(40),
+    repoRoot: "/repo",
+  };
+
+  function makeWorktrees() {
+    return {
+      create: vi.fn<SessionWorktreeLifecycle["create"]>(async () => WORKTREE),
+      remove: vi.fn<SessionWorktreeLifecycle["remove"]>(async () => undefined),
+    };
+  }
+
+  async function patchWorkspace(params: {
+    store: Record<string, SessionEntry>;
+    workspace: unknown;
+    worktrees: SessionWorktreeLifecycle;
+  }) {
+    return await applySessionsPatchToStore({
+      cfg: {} as BuilderForceAgentsConfig,
+      store: params.store,
+      storeKey: MAIN_KEY,
+      patch: {
+        key: MAIN_KEY,
+        workspace: params.workspace as "shared" | "worktree" | null,
+      },
+      worktrees: params.worktrees,
+    });
+  }
+
+  test("workspace=worktree creates a worktree for the session", async () => {
+    const worktrees = makeWorktrees();
+    const store: Record<string, SessionEntry> = {
+      [MAIN_KEY]: { sessionId: "sess-1", updatedAt: 1 },
+    };
+    const res = await patchWorkspace({ store, workspace: "worktree", worktrees });
+    expect(res.ok).toBe(true);
+    if (!res.ok) {
+      return;
+    }
+    expect(worktrees.create).toHaveBeenCalledWith({ agentId: "main", sessionId: "sess-1" });
+    expect(res.entry.worktree).toEqual(WORKTREE);
+    expect(store[MAIN_KEY]?.worktree).toEqual(WORKTREE);
+  });
+
+  test("workspace=worktree is a no-op when a worktree already exists", async () => {
+    const worktrees = makeWorktrees();
+    const store: Record<string, SessionEntry> = {
+      [MAIN_KEY]: { sessionId: "sess-1", updatedAt: 1, worktree: WORKTREE },
+    };
+    const res = await patchWorkspace({ store, workspace: "worktree", worktrees });
+    expect(res.ok).toBe(true);
+    expect(worktrees.create).not.toHaveBeenCalled();
+  });
+
+  test.each(["shared", null])("workspace=%s removes the worktree", async (workspace) => {
+    const worktrees = makeWorktrees();
+    const store: Record<string, SessionEntry> = {
+      [MAIN_KEY]: { sessionId: "sess-1", updatedAt: 1, worktree: WORKTREE },
+    };
+    const res = await patchWorkspace({ store, workspace, worktrees });
+    expect(res.ok).toBe(true);
+    if (!res.ok) {
+      return;
+    }
+    expect(worktrees.remove).toHaveBeenCalledWith(WORKTREE);
+    expect(res.entry.worktree).toBeUndefined();
+  });
+
+  test("workspace=shared without a worktree does not touch git", async () => {
+    const worktrees = makeWorktrees();
+    const store: Record<string, SessionEntry> = {
+      [MAIN_KEY]: { sessionId: "sess-1", updatedAt: 1 },
+    };
+    const res = await patchWorkspace({ store, workspace: "shared", worktrees });
+    expect(res.ok).toBe(true);
+    expect(worktrees.remove).not.toHaveBeenCalled();
+  });
+
+  test("rejects invalid workspace values", async () => {
+    const worktrees = makeWorktrees();
+    const res = await patchWorkspace({ store: {}, workspace: "elsewhere", worktrees });
+    expect(res.ok).toBe(false);
+    if (res.ok) {
+      return;
+    }
+    expect(res.error.message).toContain("invalid workspace");
+    expect(worktrees.create).not.toHaveBeenCalled();
+  });
+
+  test("maps worktree failures to gateway errors and leaves the store untouched", async () => {
+    const worktrees = makeWorktrees();
+    worktrees.create.mockRejectedValueOnce(
+      new SessionWorktreeError("invalid", "workspace is not a git repository"),
+    );
+    const store: Record<string, SessionEntry> = {
+      [MAIN_KEY]: { sessionId: "sess-1", updatedAt: 1 },
+    };
+    const res = await patchWorkspace({ store, workspace: "worktree", worktrees });
+    expect(res.ok).toBe(false);
+    if (res.ok) {
+      return;
+    }
+    expect(res.error.code).toBe(ErrorCodes.INVALID_REQUEST);
+    expect(res.error.message).toBe("workspace is not a git repository");
+    expect(store[MAIN_KEY]?.worktree).toBeUndefined();
   });
 });

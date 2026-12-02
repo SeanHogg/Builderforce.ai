@@ -49,6 +49,11 @@ export type AgentContextPruningConfig = {
 };
 
 export type CliBackendConfig = {
+  /**
+   * How the backend is driven (default: cli). `cli` runs one process per turn and parses its output;
+   * `acp` speaks the Agent Client Protocol over stdio, streaming replies and routing permissions to Gateway approvals.
+   */
+  protocol?: "cli" | "acp";
   /** CLI command to execute (absolute path or on PATH). */
   command: string;
   /** Base args applied to every invocation. */

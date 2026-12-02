@@ -36,6 +36,7 @@ import { REPLAY_TOOLS } from './replayToolCatalog';
 import { AGENT_PERSONA_TOOLS } from './agentPersonaToolCatalog';
 import { APP_BLUEPRINT_TOOLS } from './appBlueprintToolCatalog';
 import { APP_MANIFEST_TOOLS } from './appManifestToolCatalog';
+import { SITE_DEPLOY_TOOLS } from './siteDeployToolCatalog';
 import { createRuntimeAgentsTools } from './runtimeAgentsToolCatalog';
 import { RUNTIME_PREVIEW_TOOLS } from './runtimeToolCatalog';
 import { SKILL_LIBRARY_TOOLS } from './skillLibraryToolCatalog';
@@ -4199,6 +4200,8 @@ const CATALOG: BuiltinTool[] = [
   ...APP_BLUEPRINT_TOOLS,
   // ---- App manifest v1: schema + validate (docs/specs/make.md "W11 contract — the app manifest ai resource" §8) ----
   ...APP_MANIFEST_TOOLS,
+  // ---- site.*: publish, releases, rollback, deploy runs over MCP/REST (UP-G009 deploy slice) ----
+  ...SITE_DEPLOY_TOOLS,
   // ---- runtime.agents.*: list/start/steer/cancel/status of manifest-declared agents (W12). The key set is read lazily: it includes these very tools. ----
   ...createRuntimeAgentsTools({ catalogKeys: () => new Set(CATALOG.map((t) => t.tool)) }),
   // ---- Run loop: see the running app (PRD 31 §W1 item 8) ---------------------

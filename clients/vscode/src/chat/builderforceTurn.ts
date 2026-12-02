@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { isRunning, transcriptSeedOf, type BrainRunOpening } from "@seanhogg/builderforce-brain-embedded";
-import type { TurnInput, TurnResult, TurnSink } from "./turnSink";
+import { toolResultLine, type TurnInput, type TurnResult, type TurnSink } from "./turnSink";
+import { confirmToolCall } from "./confirmToolCall";
 import { SECRET_KEY } from "../gateway/gateway";
 import { turnLimbicBlock } from "../memory/personalityLimbic";
 import { resolveModelRoute, routeNeedsLocalModel, routeNeedsSpecificModel, routeRequiresSignIn } from "../models/modelRouting";
@@ -15,7 +16,6 @@ import { getGroundingWithHistory } from "../memory/grounding";
 import { getEditorContextLive } from "../context/editorContext";
 import { getSelectedProject } from "../project/projectState";
 import { PolicyGatesUnavailableError, resolveRunPolicyGates } from "../platform/policyGates";
-import type { NativeApprovalRequest } from "../native/nativeRunTypes";
 import { runViaHost, saveUserRow } from "./participantRun";
 import { hostLog } from "../host/hostLog";
 import { referencesTurnBlock, workspaceReferenceReader } from "./chatReferences";
@@ -230,7 +230,7 @@ export function createBuilderForceTurn(
         modelStrict: modelChoice.modelStrict,
         ...(modelChoice.routingMode ? { routingMode: modelChoice.routingMode } : {}),
       },
-      approve: (req) => confirmToolCall(req, req.agentName),
+      approve: async (req) => (await confirmToolCall(req, req.agentName)) === "apply",
       onModelFallback: (from, reason) => stream.markdown(`_${vscode.l10n.t("Your pick {0} failed; answered with Auto.", from)}${reason ? ` (${reason})` : ""}_\n\n`),
       signal: input.signal,
       labels: {
@@ -242,7 +242,7 @@ export function createBuilderForceTurn(
       events: {
         onText: (delta) => stream.markdown(delta),
         onToolStart: (label) => stream.progress(label),
-        onToolResult: (label, ok) => stream.markdown(`\n\n${ok ? "✓" : "✗"} ${label}\n\n`),
+        onToolResult: (label, ok) => stream.markdown(toolResultLine(label, ok)),
         // An entitlement failure gets the fix appended as a link (Upgrade / Add a card) - the verdict the webview banner renders as a button.
         onError: (message, action) => {
           // A turn nothing could take for a reason sign-in won't fix (`no_local_model`, `no_specific_model`) gets its remedies as buttons.
@@ -259,21 +259,4 @@ export function createBuilderForceTurn(
     // Return the chat id so the NEXT turn of this session resolves the same conversation (see priorBrainChatId).
     return { brainChatId };
   };
-}
-
-/**
- * Ask the person about one paused tool call — this turn's own, or (with `agentName`)
- * one of its sub-agents', which may pause after the turn's reply has finished.
- */
-async function confirmToolCall(req: NativeApprovalRequest, agentName?: string): Promise<boolean> {
-  const prompt = req.gateReason
-    ? vscode.l10n.t('Governance: approve "{0}"? {1}', req.label, req.gateReason)
-    : agentName
-      ? vscode.l10n.t("{0} (a BuilderForce sub-agent) wants to {1}.", agentName, req.label)
-      : vscode.l10n.t("BuilderForce wants to {0}.", req.label);
-  const apply = vscode.l10n.t("Apply");
-  // A gated publish carries the ship gate's evidence line — what was verified, what could not run (OD-3).
-  const options = req.evidence ? { modal: true, detail: vscode.l10n.t("Checks: {0}", req.evidence) } : { modal: true };
-  const pick = await vscode.window.showWarningMessage(prompt, options, apply, vscode.l10n.t("Skip"));
-  return pick === apply;
 }

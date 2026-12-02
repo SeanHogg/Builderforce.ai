@@ -7,6 +7,7 @@ import type {
 } from "../config/types.approvals.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
 import { parseAgentSessionKey } from "../routing/session-key.js";
+import { truncateUtf16Safe } from "../utils.js";
 import { isDeliverableMessageChannel, normalizeMessageChannel } from "../utils/message-channel.js";
 import type {
   ExecApprovalDecision,
@@ -42,9 +43,14 @@ export type ExecApprovalForwarderDeps = {
     cfg: BuilderForceAgentsConfig;
     request: ExecApprovalRequest;
   }) => ExecApprovalForwardTarget | null;
+  /** Sends a push notification for a new approval request (enabled via approvals.exec.push). */
+  pushAlert?: (params: ExecApprovalPushAlert) => Promise<void>;
 };
 
+export type ExecApprovalPushAlert = { title: string; body: string };
+
 const DEFAULT_MODE = "session" as const;
+const PUSH_ALERT_MAX_CHARS = 180;
 
 function normalizeMode(mode?: ExecApprovalForwardingConfig["mode"]) {
   return mode ?? DEFAULT_MODE;
@@ -146,6 +152,14 @@ function buildRequestMessage(request: ExecApprovalRequest, nowMs: number) {
   return lines.join("\n");
 }
 
+function buildPushAlert(requestMessage: string): ExecApprovalPushAlert {
+  const [title = "", ...rest] = requestMessage.split("\n");
+  return {
+    title: truncateUtf16Safe(title, PUSH_ALERT_MAX_CHARS),
+    body: truncateUtf16Safe(rest.join("\n"), PUSH_ALERT_MAX_CHARS),
+  };
+}
+
 function decisionLabel(decision: ExecApprovalDecision): string {
   if (decision === "allow-once") {
     return "allowed once";
@@ -228,6 +242,21 @@ async function deliverToTargets(params: {
   await Promise.allSettled(deliveries);
 }
 
+async function deliverPushAlert(params: {
+  request: ExecApprovalRequest;
+  pushAlert: NonNullable<ExecApprovalForwarderDeps["pushAlert"]>;
+  nowMs: number;
+}) {
+  const [result] = await Promise.allSettled([
+    params.pushAlert(buildPushAlert(buildRequestMessage(params.request, params.nowMs))),
+  ]);
+  if (result.status === "rejected") {
+    log.warn(
+      `exec approvals: failed to send push alert for ${params.request.id}: ${String(result.reason)}`,
+    );
+  }
+}
+
 export function createExecApprovalForwarder(
   deps: ExecApprovalForwarderDeps = {},
 ): ExecApprovalForwarder {
@@ -237,13 +266,11 @@ export function createExecApprovalForwarder(
   const resolveSessionTarget = deps.resolveSessionTarget ?? defaultResolveSessionTarget;
   const pending = new Map<string, PendingApproval>();
 
-  const handleRequested = async (request: ExecApprovalRequest) => {
-    const cfg = getConfig();
-    const config = cfg.approvals?.exec;
-    if (!shouldForward({ config, request })) {
-      return;
-    }
-
+  const forwardToChatTargets = async (
+    cfg: BuilderForceAgentsConfig,
+    config: ExecApprovalForwardingConfig | undefined,
+    request: ExecApprovalRequest,
+  ) => {
     const mode = normalizeMode(config?.mode);
     const targets: ForwardTarget[] = [];
     const seen = new Set<string>();
@@ -306,6 +333,20 @@ export function createExecApprovalForwarder(
       deliver,
       shouldSend: () => pending.get(request.id) === pendingEntry,
     });
+  };
+
+  const handleRequested = async (request: ExecApprovalRequest) => {
+    const cfg = getConfig();
+    const config = cfg.approvals?.exec;
+    if (!shouldForward({ config, request })) {
+      return;
+    }
+
+    const pushAlert = config?.push ? deps.pushAlert : undefined;
+    await Promise.all([
+      forwardToChatTargets(cfg, config, request),
+      pushAlert ? deliverPushAlert({ request, pushAlert, nowMs: nowMs() }) : undefined,
+    ]);
   };
 
   const handleResolved = async (resolved: ExecApprovalResolved) => {
