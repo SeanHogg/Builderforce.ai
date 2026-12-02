@@ -67,7 +67,7 @@ The [WebContainer acceptance run](https://github.com/SeanHogg/Builderforce.ai/ac
 
 | Entry point | Verified operations |
 |---|---|
-| Canvas agent | Create a code build with a registry starter kit, edit workspace files, and verify in the selected manifest service's working directory. Unknown kits and service names produce errors. |
+| Canvas agent | Account-board tests create designer, mobile, webmobile, Evermind, fine-tuning and voice projects through the agent. Guests can create the three local code modes. A real Chromium MCP session read status, logs and public URL, denied a private service URL, verified command output and exit status in the backend directory, restarted the service, and received a healthy Node and PostgreSQL response. |
 | Studio workspace Brain | Chromium authored and persisted the manifest, started a React frontend, Node API and private PostgreSQL resource, reached the API through ingress, requested service status, restarted a service and stopped the app. The same session reported an unsupported always-on job. |
 | Cloud agent pipeline | Ordinary and chat-originated runs advertise manifest schema discovery and validation alongside preview status, URL, logs, restart and verify. The runtime still applies the host capability and grant checks. |
 
