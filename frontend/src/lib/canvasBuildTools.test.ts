@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   appModalityFor,
   hasCodeWorkspace,
@@ -44,6 +44,22 @@ describe('resolveCanvasBuild', () => {
     const builds = [build('a', 'One'), build('b', 'Two')];
     expect(resolveCanvasBuild(builds, 'b')).toEqual({ build: builds[1] });
     expect('error' in resolveCanvasBuild(builds, 'zzz')).toBe(true);
+  });
+});
+
+describe('canvas_create_build starter kits', () => {
+  it('passes the selected kit to workspace provisioning and refuses mismatched requests before creating anything', async () => {
+    const store = localFileStore('canvas-starter-kit');
+    const createBuild = vi.fn(async () => ({ ...build('a', 'Store'), store }));
+    const action = canvasBuildActions({ builds: () => [], createBuild }).find(item => item.name === 'canvas_create_build')!;
+    await expect(action.run({ title: 'Store', modality: 'mobile', kitId: 'react-fastapi' } as never))
+      .resolves.toMatchObject({ error: expect.stringContaining('designer') });
+    await expect(action.run({ title: 'Store', modality: 'designer', kitId: 'missing' } as never))
+      .resolves.toMatchObject({ error: expect.stringContaining('kitId') });
+    expect(createBuild).not.toHaveBeenCalled();
+    await expect(action.run({ title: 'Store', modality: 'designer', kitId: 'react-fastapi' } as never))
+      .resolves.toMatchObject({ ok: true, modality: 'designer' });
+    expect(createBuild).toHaveBeenCalledWith({ title: 'Store', modality: 'designer', kitId: 'react-fastapi' });
   });
 });
 

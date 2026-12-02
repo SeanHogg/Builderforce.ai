@@ -41,6 +41,7 @@
  * that decision is made and this is not a second one.
  */
 
+import { listStarterKits } from '@builderforce/ide-templates/kits';
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { canvasBuildCommandActions } from '@/lib/canvasBuildCommandAction';
 import { canvasReadBuildFileAction } from '@/lib/canvasBuildReads';
@@ -62,6 +63,8 @@ export {
   CANVAS_BUILD_FILE_WRITE_TOOLS, CANVAS_BUILD_TOOLS, CANVAS_BUILD_TOOL_NAMES, CANVAS_BUILD_WORKSPACE_WRITE_TOOLS,
 } from '@/lib/canvasBuildToolNames';
 
+const starterKitIds = listStarterKits().map(kit => kit.value);
+
 /**
  * The canvas's build actions.
  *
@@ -82,6 +85,10 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
       type: 'object', required: ['title', 'modality'], additionalProperties: false,
       properties: {
         title: { type: 'string', description: 'Short product name, e.g. "Recipe Box".' },
+        kitId: {
+          type: 'string', enum: starterKitIds,
+          description: 'For a designer workspace, select a starter kit to seed its framework, backend and application manifest.',
+        },
         modality: {
           type: 'string',
           enum: [...BUILDABLE_MODALITIES],
@@ -90,12 +97,17 @@ export function canvasBuildActions(ctx: CanvasBuildToolsContext): BrainAction[] 
       },
     },
     run: async (raw: unknown) => {
-      const args = raw as { title?: unknown; modality?: unknown };
+      const args = raw as { title?: unknown; modality?: unknown; kitId?: unknown };
       const title = typeof args.title === 'string' ? args.title.trim() : '';
       if (!title) return { error: 'A title is required.' };
       const modality = appModalityFor(args.modality, false);
+      const { kitId } = args;
+      if (kitId !== undefined && (typeof kitId !== 'string' || !starterKitIds.includes(kitId))) {
+        return { error: 'Choose a starter kit from the kitId options.' };
+      }
+      if (kitId && args.modality !== 'designer') return { error: 'Starter kits require the designer modality.' };
       try {
-        const build = await ctx.createBuild({ title, modality });
+        const build = await ctx.createBuild({ title, modality, ...(kitId ? { kitId } : {}) });
         const paths = await workspacePaths(build.store).catch((): string[] => []);
         return {
           ok: true,
