@@ -7,7 +7,7 @@ import {
   setOrtWasmBase,
   storyboardFrameCount,
   videoExtensionForMime
-} from "./chunk-S4AGEWKN.mjs";
+} from "./chunk-DR3YIN4L.mjs";
 import {
   hasWebGpu,
   probeDevice

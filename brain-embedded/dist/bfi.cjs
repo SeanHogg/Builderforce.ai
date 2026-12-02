@@ -1967,6 +1967,95 @@ function createBfiEmbedder(options) {
 // ../packages/local-inference/src/modelStore/idbModelStore.ts
 var import_idb = require("@seanhogg/builderforce-memory/idb");
 
+// ../packages/local-inference/src/modelStore/contentAddressedCache.ts
+var import_retrieval = require("@seanhogg/builderforce-memory/retrieval");
+var ADDRESS = "x-builderforce-model-content";
+var PREFIX = "https://weights.builderforce.invalid/";
+var localWrites = /* @__PURE__ */ new Map();
+async function mutate(name, operation) {
+  if (globalThis.navigator?.locks) return navigator.locks.request(name, operation);
+  if ("location" in globalThis) throw new Error("model_cache_lock_unavailable");
+  const predecessor = localWrites.get(name) ?? Promise.resolve();
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  localWrites.set(name, gate);
+  try {
+    await predecessor;
+    return await operation();
+  } finally {
+    release();
+    if (localWrites.get(name) === gate) localWrites.delete(name);
+  }
+}
+function contentAddressedCache(storage, bucket2) {
+  const blobsName = bucket2 + "-sha256";
+  async function collect(aliases, blobs) {
+    const used = /* @__PURE__ */ new Set();
+    for (const key of await aliases.keys()) {
+      const address = (await aliases.match(key.url))?.headers.get(ADDRESS);
+      if (address) used.add(address);
+    }
+    for (const key of await blobs.keys()) {
+      if (!used.has(key.url)) await blobs.delete(key.url);
+    }
+  }
+  return {
+    async match(key) {
+      const caches = storage();
+      if (!await caches.has(bucket2)) return void 0;
+      const aliases = await caches.open(bucket2);
+      for (; ; ) {
+        const alias = await aliases.match(key);
+        const address = alias?.headers.get(ADDRESS);
+        if (!address) return alias;
+        const blob = await (await caches.open(blobsName)).match(address);
+        if (blob) return new Response(blob.body, { headers: alias.headers });
+        if ((await aliases.match(key))?.headers.get(ADDRESS) === address) return void 0;
+      }
+    },
+    put(key, body, headers) {
+      return mutate(blobsName, async () => {
+        const caches = storage();
+        const aliases = await caches.open(bucket2);
+        const blobs = await caches.open(blobsName);
+        await collect(aliases, blobs);
+        const stage = PREFIX + "stage/" + crypto.randomUUID();
+        const hash = new import_retrieval.Sha256();
+        try {
+          const hashed = body.pipeThrough(new TransformStream({
+            transform(chunk, controller) {
+              hash.update(chunk);
+              controller.enqueue(chunk);
+            }
+          }));
+          await blobs.put(stage, new Response(hashed));
+          const digest = hash.hex();
+          const address = PREFIX + "sha256/" + digest;
+          if (!await blobs.match(address)) {
+            const staged = await blobs.match(stage);
+            if (!staged) throw new Error("model_stage_evicted");
+            await blobs.put(address, staged);
+          }
+          await aliases.put(key, new Response(null, { headers: { ...headers, [ADDRESS]: address } }));
+        } finally {
+          await collect(aliases, blobs);
+        }
+      });
+    },
+    delete(key) {
+      return mutate(blobsName, async () => {
+        const caches = storage();
+        if (!await caches.has(bucket2)) return;
+        const aliases = await caches.open(bucket2);
+        await aliases.delete(key);
+        if (await caches.has(blobsName)) await collect(aliases, await caches.open(blobsName));
+      });
+    }
+  };
+}
+
 // ../packages/local-inference/src/modelStore/cacheStorageModelStore.ts
 var LOCAL_MODEL_CACHE = "builderforce-local-models";
 var BYTES_HEADER = "x-builderforce-model-bytes";
@@ -1989,11 +2078,8 @@ function createCacheStorageModelStore(options = {}) {
     if (!caches) throw new Error("cache_storage_unavailable");
     return caches;
   };
-  const entry = async (key) => {
-    const caches = storage();
-    if (!await caches.has(bucket2)) return void 0;
-    return (await caches.open(bucket2)).match(key);
-  };
+  const content = contentAddressedCache(storage, bucket2);
+  const entry = content.match;
   const sizeOf = (res) => Number(res.headers.get(BYTES_HEADER)) || void 0;
   return {
     async get(key) {
@@ -2013,12 +2099,10 @@ function createCacheStorageModelStore(options = {}) {
       return stored;
     },
     async put(key, input) {
-      const cache = await storage().open(bucket2);
-      await cache.put(key, new Response(input.bytes.slice(0), { headers: headersFor(input) }));
+      await content.put(key, new Response(input.bytes.slice(0)).body, headersFor(input));
     },
     async putStream(key, body, meta = {}) {
-      const cache = await storage().open(bucket2);
-      await cache.put(key, new Response(body, { headers: headersFor(meta) }));
+      await content.put(key, body, headersFor(meta));
     },
     async open(key) {
       const res = await entry(key);
@@ -2032,11 +2116,7 @@ function createCacheStorageModelStore(options = {}) {
       const res = await entry(key);
       return res ? sizeOf(res) : void 0;
     },
-    async delete(key) {
-      const caches = storage();
-      if (!await caches.has(bucket2)) return;
-      await (await caches.open(bucket2)).delete(key);
-    },
+    delete: content.delete,
     async keys() {
       const caches = storage();
       if (!await caches.has(bucket2)) return [];

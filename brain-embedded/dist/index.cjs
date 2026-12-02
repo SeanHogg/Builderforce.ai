@@ -9958,6 +9958,10 @@ function requiredDelegationRole(raw) {
   return isModelRole(role) ? role : null;
 }
 
+// ../packages/agent-tools/src/agentRoleManifest.ts
+var PATH_RESOURCES = "resources";
+var PATH_MAX_DEPTH = `${PATH_RESOURCES}.maxDepth`;
+
 // ../packages/code/src/walk/glob.ts
 var REGEX_SPECIALS = /* @__PURE__ */ new Set([".", "+", "^", "$", "{", "}", "(", ")", "|", "[", "]", "\\", "/"]);
 function globToRegExp(pattern) {
@@ -20690,6 +20694,95 @@ function createBfiWorkerEngine(options) {
 // ../packages/local-inference/src/modelStore/idbModelStore.ts
 var import_idb = require("@seanhogg/builderforce-memory/idb");
 
+// ../packages/local-inference/src/modelStore/contentAddressedCache.ts
+var import_retrieval3 = require("@seanhogg/builderforce-memory/retrieval");
+var ADDRESS = "x-builderforce-model-content";
+var PREFIX2 = "https://weights.builderforce.invalid/";
+var localWrites = /* @__PURE__ */ new Map();
+async function mutate(name, operation) {
+  if (globalThis.navigator?.locks) return navigator.locks.request(name, operation);
+  if ("location" in globalThis) throw new Error("model_cache_lock_unavailable");
+  const predecessor = localWrites.get(name) ?? Promise.resolve();
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  localWrites.set(name, gate);
+  try {
+    await predecessor;
+    return await operation();
+  } finally {
+    release();
+    if (localWrites.get(name) === gate) localWrites.delete(name);
+  }
+}
+function contentAddressedCache(storage, bucket2) {
+  const blobsName = bucket2 + "-sha256";
+  async function collect(aliases, blobs) {
+    const used = /* @__PURE__ */ new Set();
+    for (const key of await aliases.keys()) {
+      const address = (await aliases.match(key.url))?.headers.get(ADDRESS);
+      if (address) used.add(address);
+    }
+    for (const key of await blobs.keys()) {
+      if (!used.has(key.url)) await blobs.delete(key.url);
+    }
+  }
+  return {
+    async match(key) {
+      const caches = storage();
+      if (!await caches.has(bucket2)) return void 0;
+      const aliases = await caches.open(bucket2);
+      for (; ; ) {
+        const alias = await aliases.match(key);
+        const address = alias?.headers.get(ADDRESS);
+        if (!address) return alias;
+        const blob = await (await caches.open(blobsName)).match(address);
+        if (blob) return new Response(blob.body, { headers: alias.headers });
+        if ((await aliases.match(key))?.headers.get(ADDRESS) === address) return void 0;
+      }
+    },
+    put(key, body, headers) {
+      return mutate(blobsName, async () => {
+        const caches = storage();
+        const aliases = await caches.open(bucket2);
+        const blobs = await caches.open(blobsName);
+        await collect(aliases, blobs);
+        const stage = PREFIX2 + "stage/" + crypto.randomUUID();
+        const hash = new import_retrieval3.Sha256();
+        try {
+          const hashed = body.pipeThrough(new TransformStream({
+            transform(chunk2, controller) {
+              hash.update(chunk2);
+              controller.enqueue(chunk2);
+            }
+          }));
+          await blobs.put(stage, new Response(hashed));
+          const digest = hash.hex();
+          const address = PREFIX2 + "sha256/" + digest;
+          if (!await blobs.match(address)) {
+            const staged = await blobs.match(stage);
+            if (!staged) throw new Error("model_stage_evicted");
+            await blobs.put(address, staged);
+          }
+          await aliases.put(key, new Response(null, { headers: { ...headers, [ADDRESS]: address } }));
+        } finally {
+          await collect(aliases, blobs);
+        }
+      });
+    },
+    delete(key) {
+      return mutate(blobsName, async () => {
+        const caches = storage();
+        if (!await caches.has(bucket2)) return;
+        const aliases = await caches.open(bucket2);
+        await aliases.delete(key);
+        if (await caches.has(blobsName)) await collect(aliases, await caches.open(blobsName));
+      });
+    }
+  };
+}
+
 // ../packages/local-inference/src/modelStore/cacheStorageModelStore.ts
 var LOCAL_MODEL_CACHE = "builderforce-local-models";
 var BYTES_HEADER = "x-builderforce-model-bytes";
@@ -20712,11 +20805,8 @@ function createCacheStorageModelStore(options = {}) {
     if (!caches) throw new Error("cache_storage_unavailable");
     return caches;
   };
-  const entry = async (key) => {
-    const caches = storage();
-    if (!await caches.has(bucket2)) return void 0;
-    return (await caches.open(bucket2)).match(key);
-  };
+  const content = contentAddressedCache(storage, bucket2);
+  const entry = content.match;
   const sizeOf = (res) => Number(res.headers.get(BYTES_HEADER)) || void 0;
   return {
     async get(key) {
@@ -20736,12 +20826,10 @@ function createCacheStorageModelStore(options = {}) {
       return stored;
     },
     async put(key, input) {
-      const cache3 = await storage().open(bucket2);
-      await cache3.put(key, new Response(input.bytes.slice(0), { headers: headersFor(input) }));
+      await content.put(key, new Response(input.bytes.slice(0)).body, headersFor(input));
     },
     async putStream(key, body, meta = {}) {
-      const cache3 = await storage().open(bucket2);
-      await cache3.put(key, new Response(body, { headers: headersFor(meta) }));
+      await content.put(key, body, headersFor(meta));
     },
     async open(key) {
       const res = await entry(key);
@@ -20755,11 +20843,7 @@ function createCacheStorageModelStore(options = {}) {
       const res = await entry(key);
       return res ? sizeOf(res) : void 0;
     },
-    async delete(key) {
-      const caches = storage();
-      if (!await caches.has(bucket2)) return;
-      await (await caches.open(bucket2)).delete(key);
-    },
+    delete: content.delete,
     async keys() {
       const caches = storage();
       if (!await caches.has(bucket2)) return [];
@@ -24949,13 +25033,22 @@ function applyReviewRoundCap(verdict, priorBlocking, round) {
     advisories: [...verdict.advisories ?? [], ...moved]
   };
 }
+function reviewerIdentity(model) {
+  return model.trim().toLowerCase();
+}
 function reviewGate(review, authorModels, currentDiffHash) {
   if (!review) {
     return refuse(
       "git_push refused: no independent review. The push gate requires one review sub-run by a model that did not author the change (PRD 45 OD-1); record it with the reviewer port, then push again."
     );
   }
-  if (authorModels.includes(review.reviewerModel)) {
+  const reviewer = reviewerIdentity(review.reviewerModel);
+  if (!reviewer) {
+    return refuse(
+      "git_push refused: the review names no reviewer, so its independence cannot be shown. Record the review with the reviewer model's identity, then push again."
+    );
+  }
+  if (authorModels.some((author) => reviewerIdentity(author) === reviewer)) {
     return refuse(
       `git_push refused: reviewer ${review.reviewerModel} is one of the author models (${authorModels.join(", ")}). Run the review on a different model and push again.`
     );
@@ -25204,6 +25297,70 @@ function shipNudge(p, host = "editor") {
   }
   const ship = p.mode === "commit" ? "`git_commit` (allowBaseBranch:true, exactly the paths you changed) \u2014 do not push" : p.mode === "commit_push" ? "`git_commit` (allowBaseBranch:true, exactly the paths you changed) and `git_push` (allowBaseBranch:true)" : "`git_commit` on a `branch` (exactly the paths you changed), `git_push` that branch and `open_pull_request`";
   return `You changed code in this run and ended the turn without shipping it. The ship policy is \`${p.mode}\` (set by ${shipSourceLabel(p)}) \u2014 finish it now, without asking: verify it \u2014 ${VERIFY_STEP} Then self-review your diff with \`git_diff\`, then ${ship}. If you genuinely cannot ship \u2014 the change is unfinished, or verification fails and you cannot fix it \u2014 say so plainly at the TOP of your answer and name exactly what is left.`;
+}
+
+// ../packages/run-guards/src/runBlocker.ts
+var BLOCKER_KINDS = {
+  access_denied: { agentReportable: true },
+  missing_dependency: { agentReportable: true },
+  environment_unavailable: { agentReportable: true },
+  requirements_conflict: { agentReportable: true },
+  budget_exhausted: { agentReportable: false }
+};
+var RUN_BLOCKER_KINDS = Object.keys(BLOCKER_KINDS);
+var AGENT_BLOCKER_KINDS = RUN_BLOCKER_KINDS.filter((kind) => BLOCKER_KINDS[kind].agentReportable);
+var RUN_BLOCKER_DETAIL_MAX = 240;
+var RUN_BLOCKER_REASON_MAX = 500;
+var InvalidRunBlockerError = class extends Error {
+  constructor(detail) {
+    super(`Invalid run blocker: ${detail}`);
+    this.name = "InvalidRunBlockerError";
+  }
+};
+function isRunBlockerKind(value) {
+  return typeof value === "string" && Object.hasOwn(BLOCKER_KINDS, value);
+}
+var LIMITS = { reason: RUN_BLOCKER_REASON_MAX, evidence: RUN_BLOCKER_DETAIL_MAX, nextAction: RUN_BLOCKER_DETAIL_MAX };
+function boundedText(field2, value) {
+  const text2 = typeof value === "string" ? value.trim() : "";
+  if (!text2) throw new InvalidRunBlockerError(`${field2} is required`);
+  if (text2.length > LIMITS[field2]) throw new InvalidRunBlockerError(`${field2} exceeds ${LIMITS[field2]} characters`);
+  return redactSecrets(text2);
+}
+function createRunBlocker(input) {
+  if (!isRunBlockerKind(input.kind)) throw new InvalidRunBlockerError(`unknown kind ${JSON.stringify(input.kind)}`);
+  return Object.freeze({
+    kind: input.kind,
+    reason: boundedText("reason", input.reason),
+    evidence: boundedText("evidence", input.evidence),
+    nextAction: boundedText("nextAction", input.nextAction)
+  });
+}
+
+// ../packages/run-guards/src/runBudget.ts
+var AXIS_TEXT = {
+  spend: { unit: "millicents", limit: "spend limit (maxSpendMillicents)" },
+  tokens: { unit: "tokens", limit: "token limit (maxTokens)" },
+  wall_clock: { unit: "ms", limit: "wall-clock limit (maxWallClockMs)" }
+};
+function wallClockBreach(limits, usage) {
+  const cap2 = limits.maxWallClockMs;
+  const used = usage.elapsedMs ?? 0;
+  return typeof cap2 === "number" && Number.isFinite(cap2) && used >= cap2 ? { kind: "wall_clock", used, cap: cap2 } : null;
+}
+function runBudgetBlocker(axis, used, cap2) {
+  const { unit, limit } = AXIS_TEXT[axis];
+  return createRunBlocker({
+    kind: "budget_exhausted",
+    reason: `The run reached its ${limit}.`,
+    evidence: `${axis} used ${used} of ${cap2} ${unit}`,
+    nextAction: `Raise the run's ${limit} in the tenant or agent configuration, or continue in a follow-up run.`
+  });
+}
+function evaluateRunBudget(usage, limits) {
+  const breach = runBudgetBreach(limits, usage) ?? wallClockBreach(limits, usage);
+  if (!breach) return { ok: true };
+  return { ok: false, exhausted: breach.kind, used: breach.used, cap: breach.cap, blocker: runBudgetBlocker(breach.kind, breach.used, breach.cap) };
 }
 
 // src/finishReason.ts
@@ -28366,6 +28523,14 @@ async function evaluateFinishGates(a) {
     gates.ciFailureBlocks = ci.failureBlocks;
     gates.ciVerified = ci.ciVerified;
   }
+  let ciStale = null;
+  if (ci && !ci.block && ci.revision && a.ports?.currentRevision) {
+    const current = await a.ports.currentRevision();
+    if (current && current !== ci.revision) {
+      ciStale = { evidence: ci.revision, current };
+      gates.ciVerified = false;
+    }
+  }
   if (wrote) a.enterVerify();
   if (requiredSignoff && !gates.reviewVerdictRecorded) {
     const block = missingReviewVerdictMessage(requiredSignoff);
@@ -28388,6 +28553,10 @@ async function evaluateFinishGates(a) {
   if (ci?.block) {
     const recorded = await blocked("branch_ci", ci.block, { pendingBlocks: gates.ciPendingBlocks, failureBlocks: gates.ciFailureBlocks }, ci.block.slice(0, 300));
     return ciPending ? { ...recorded, reason: "branch_ci_pending" } : recorded;
+  }
+  if (ciStale) {
+    const block = `Cannot finish \u2014 the green CI result belongs to a prior revision (${ciStale.evidence.slice(0, 7)}), not the current diff (${ciStale.current.slice(0, 7)}). Push your latest changes, then call run_checks to re-verify CI against the current diff, and finish again.`;
+    return blocked("branch_ci_stale", block, { evidenceRevision: ciStale.evidence, currentRevision: ciStale.current }, block.slice(0, 300));
   }
   if (summary && !gates.finishBlockedOnce && !gates.ciVerified && assertsUnrunVerification(summary)) {
     gates.finishBlockedOnce = true;
@@ -28911,8 +29080,6 @@ function noProgressTurn(env, step, selected, cache3) {
 }
 
 // ../packages/agent-run/src/policy/guards/forced/blocker.ts
-var REASONS = ["access_denied", "missing_dependency", "environment_unavailable", "requirements_conflict"];
-var MAX_DETAIL = 240;
 var REPORT_BLOCKER_TOOL = {
   type: "function",
   function: {
@@ -28921,9 +29088,9 @@ var REPORT_BLOCKER_TOOL = {
     parameters: {
       type: "object",
       properties: {
-        reason: { type: "string", enum: [...REASONS] },
-        evidence: { type: "string", maxLength: MAX_DETAIL },
-        nextAction: { type: "string", maxLength: MAX_DETAIL }
+        reason: { type: "string", enum: [...AGENT_BLOCKER_KINDS] },
+        evidence: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX },
+        nextAction: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX }
       },
       required: ["reason", "evidence", "nextAction"]
     }
@@ -28933,10 +29100,10 @@ var BLOCKER_BRIEF = "If a concrete obstacle prevents the requested edit, call re
 var INVALID_BLOCKER_TURN = "The requested change was not made. The required turn must call an offered change tool or submit a valid blocker report on its own.";
 function parseRunBlocker(args) {
   if (Object.keys(args).length !== 3) return void 0;
-  const reason = REASONS.find((candidate) => candidate === args.reason);
+  const reason = AGENT_BLOCKER_KINDS.find((candidate) => candidate === args.reason);
   const evidence = typeof args.evidence === "string" ? args.evidence.trim() : "";
   const nextAction = typeof args.nextAction === "string" ? args.nextAction.trim() : "";
-  if (!reason || !evidence || !nextAction || evidence.length > MAX_DETAIL || nextAction.length > MAX_DETAIL) return void 0;
+  if (!reason || !evidence || !nextAction || evidence.length > RUN_BLOCKER_DETAIL_MAX || nextAction.length > RUN_BLOCKER_DETAIL_MAX) return void 0;
   return { reason, evidence: redactSecrets(evidence), nextAction: redactSecrets(nextAction) };
 }
 function blockerMessage(report3) {
@@ -31691,7 +31858,7 @@ function kernelHooks(run) {
       const verdict = run.budget?.beforeTurn();
       if (verdict?.kind === "contain") {
         append({ role: "assistant", content: verdict.text });
-        await emit(ports.events, { kind: "budget.contained", step: ctx.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text });
+        await emit(ports.events, { kind: "budget.contained", step: ctx.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text, blocker: verdict.blocker });
         return { action: "stop", ok: true, finished: true, output: verdict.text };
       }
       if (verdict?.kind === "warn") {
@@ -31998,7 +32165,8 @@ function usdBudget(usdCap, meter) {
       const spentMc = meter.spentMc();
       const unpricedCalls = meter.unpricedCalls();
       const usage = { spendMillicents: spentMc };
-      if (runBudgetBreach(caps, usage)) return { kind: "contain", text: budgetContainedReply(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls };
+      const budget2 = evaluateRunBudget(usage, caps);
+      if (!budget2.ok) return { kind: "contain", text: budgetContainedReply(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: budget2.blocker };
       if (!warned && runBudgetWarnDue(caps, usage)) {
         warned = true;
         return { kind: "warn", text: budgetWarning(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls };
@@ -32796,8 +32964,8 @@ function withObservedModel(chatId, tool, args) {
 
 // src/runActivity.ts
 var TARGET_KEYS = ["path", "file", "filePath", "command", "cmd", "glob", "query", "q", "search", "url", "name", "title", "id"];
-var MAX_DETAIL2 = 72;
-function shortenTarget(value, max = MAX_DETAIL2) {
+var MAX_DETAIL = 72;
+function shortenTarget(value, max = MAX_DETAIL) {
   const v = value.replace(/\s+/g, " ").trim();
   if (v.length <= max) return v;
   if (v.includes("/") || v.includes("\\")) return `\u2026${v.slice(v.length - (max - 1))}`;

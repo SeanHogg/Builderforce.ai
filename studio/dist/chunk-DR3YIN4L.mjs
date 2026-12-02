@@ -1,14 +1,14 @@
-"use strict";Object.defineProperty(exports, "__esModule", {value: true}); function _interopRequireWildcard(obj) { if (obj && obj.__esModule) { return obj; } else { var newObj = {}; if (obj != null) { for (var key in obj) { if (Object.prototype.hasOwnProperty.call(obj, key)) { newObj[key] = obj[key]; } } } newObj.default = obj; return newObj; } } function _nullishCoalesce(lhs, rhsFn) { if (lhs != null) { return lhs; } else { return rhsFn(); } } async function _asyncNullishCoalesce(lhs, rhsFn) { if (lhs != null) { return lhs; } else { return await rhsFn(); } } function _optionalChain(ops) { let lastAccessLHS = undefined; let value = ops[0]; let i = 1; while (i < ops.length) { const op = ops[i]; const fn = ops[i + 1]; i += 2; if ((op === 'optionalAccess' || op === 'optionalCall') && value == null) { return undefined; } if (op === 'access' || op === 'optionalAccess') { lastAccessLHS = value; value = fn(value); } else if (op === 'call' || op === 'optionalCall') { value = fn((...args) => value.call(lastAccessLHS, ...args)); lastAccessLHS = undefined; } } return value; } async function _asyncOptionalChain(ops) { let lastAccessLHS = undefined; let value = ops[0]; let i = 1; while (i < ops.length) { const op = ops[i]; const fn = ops[i + 1]; i += 2; if ((op === 'optionalAccess' || op === 'optionalCall') && value == null) { return undefined; } if (op === 'access' || op === 'optionalAccess') { lastAccessLHS = value; value = await fn(value); } else if (op === 'call' || op === 'optionalCall') { value = await fn((...args) => value.call(lastAccessLHS, ...args)); lastAccessLHS = undefined; } } return value; } var _class; var _class2; var _class3; var _class4; var _class5; var _class6;
-
-
-var _chunkJ7SXTSFIcjs = require('./chunk-J7SXTSFI.cjs');
+import {
+  hasWebGpu,
+  probeDevice
+} from "./chunk-5FM7KAP7.mjs";
 
 // src/engine/diffusion-engine.ts
-var _onnxruntimeweb = require('onnxruntime-web'); var ort4 = _interopRequireWildcard(_onnxruntimeweb); var ort3 = _interopRequireWildcard(_onnxruntimeweb); var ort2 = _interopRequireWildcard(_onnxruntimeweb); var ort = _interopRequireWildcard(_onnxruntimeweb);
-var _transformers = require('@huggingface/transformers');
+import * as ort4 from "onnxruntime-web";
+import { AutoTokenizer } from "@huggingface/transformers";
 
 // ../packages/local-inference/src/modelStore/idbModelStore.ts
-var _idb = require('@seanhogg/builderforce-memory/idb');
+import { lazyIdbStore } from "@seanhogg/builderforce-memory/idb";
 
 // ../packages/local-inference/src/modelStore/streams.ts
 function streamOfBytes(bytes) {
@@ -48,14 +48,14 @@ function toEntry(id, value) {
   return value;
 }
 function createIdbModelStore(options = {}) {
-  const factory = _nullishCoalesce(options.indexedDB, () => ( globalThis.indexedDB));
+  const factory = options.indexedDB ?? globalThis.indexedDB;
   const config = {
-    dbName: _nullishCoalesce(options.dbName, () => ( "bfwc-inference-models")),
-    storeName: _nullishCoalesce(options.storeName, () => ( "models")),
-    version: _nullishCoalesce(options.dbVersion, () => ( 1))
+    dbName: options.dbName ?? "bfwc-inference-models",
+    storeName: options.storeName ?? "models",
+    version: options.dbVersion ?? 1
   };
   const raw = options.valueFormat === "raw";
-  const open = _idb.lazyIdbStore.call(void 0, factory, config);
+  const open = lazyIdbStore(factory, config);
   const store = {
     async get(id) {
       const db = await open();
@@ -82,10 +82,10 @@ function createIdbModelStore(options = {}) {
       return await db.run("readonly", (s) => s.count(id)) > 0;
     },
     async size(id) {
-      return await _asyncOptionalChain([(await store.get(id)), 'optionalAccess', async _2 => _2.size]);
+      return (await store.get(id))?.size;
     },
     async delete(id) {
-      await await _asyncOptionalChain([(await open()), 'optionalAccess', async _3 => _3.run, 'call', async _4 => _4("readwrite", (s) => s.delete(id))]);
+      await (await open())?.run("readwrite", (s) => s.delete(id));
     },
     async keys() {
       const db = await open();
@@ -95,6 +95,9 @@ function createIdbModelStore(options = {}) {
   };
   return store;
 }
+
+// ../packages/local-inference/src/modelStore/contentAddressedCache.ts
+import { Sha256 } from "@seanhogg/builderforce-memory/retrieval";
 
 // ../packages/local-inference/src/runtimes.ts
 var BROWSER_ENGINE_BASE_URL = "http://browser.local";
@@ -345,7 +348,7 @@ function webllm(entry) {
     source: { kind: "webllm", modelId: entry.modelId },
     requires: {
       ...entry.f16 ? { f16: true } : {},
-      minBufferBytes: Math.max(binding, _nullishCoalesce(entry.bufferBytes, () => ( 0))),
+      minBufferBytes: Math.max(binding, entry.bufferBytes ?? 0),
       vramBytes: entry.vramBytes
     }
   };
@@ -375,21 +378,21 @@ var WEIGHT_DB = {
   dbVersion: 1
 };
 function createWeightStore(indexedDB) {
-  const factory = _nullishCoalesce(indexedDB, () => ( globalThis.indexedDB));
+  const factory = indexedDB ?? globalThis.indexedDB;
   const cache = createIdbModelStore({ ...WEIGHT_DB, indexedDB: factory, valueFormat: "raw" });
   return {
     async read(key) {
       try {
         const entry = await cache.get(key);
-        return _nullishCoalesce(_optionalChain([entry, 'optionalAccess', _5 => _5.bytes]), () => ( null));
-      } catch (e2) {
+        return entry?.bytes ?? null;
+      } catch {
         return null;
       }
     },
     async has(key) {
       try {
         return await cache.has(key);
-      } catch (e3) {
+      } catch {
         return false;
       }
     },
@@ -397,7 +400,7 @@ function createWeightStore(indexedDB) {
       try {
         await cache.put(key, { bytes, size: bytes.byteLength });
         return await cache.has(key);
-      } catch (e4) {
+      } catch {
         return false;
       }
     },
@@ -422,11 +425,11 @@ async function getOrFetchWeight(opts) {
   const store = weightStore();
   const cached = await store.read(opts.cacheKey);
   if (cached) {
-    _optionalChain([opts, 'access', _6 => _6.onProgress, 'optionalCall', _7 => _7(cached.byteLength, cached.byteLength)]);
+    opts.onProgress?.(cached.byteLength, cached.byteLength);
     return cached;
   }
   const buffer = await fetchFromAnySource(opts);
-  if (!await store.write(opts.cacheKey, buffer)) _optionalChain([opts, 'access', _8 => _8.onPersistFailed, 'optionalCall', _9 => _9()]);
+  if (!await store.write(opts.cacheKey, buffer)) opts.onPersistFailed?.();
   return buffer;
 }
 async function fetchFromAnySource(opts) {
@@ -457,7 +460,7 @@ async function fetchFromSource(source, opts) {
     if (done) break;
     chunks.push(value);
     received += value.byteLength;
-    _optionalChain([opts, 'access', _10 => _10.onProgress, 'optionalCall', _11 => _11(received, total)]);
+    opts.onProgress?.(received, total);
   }
   const buf = new Uint8Array(received);
   let offset = 0;
@@ -469,7 +472,7 @@ async function fetchFromSource(source, opts) {
 }
 function resolveSource(source, opts) {
   if (source === "r2-proxy") {
-    const base = _nullishCoalesce(opts.r2Base, () => ( DEFAULT_R2_BASE));
+    const base = opts.r2Base ?? DEFAULT_R2_BASE;
     return {
       url: `${base}/${opts.cacheKey}`,
       headers: { Authorization: `Bearer ${opts.apiKey}` }
@@ -482,7 +485,7 @@ function resolveSource(source, opts) {
 }
 
 // src/engine/offline/tokenizer-store.ts
-
+import { CLIPTokenizer } from "@huggingface/transformers";
 var TOKENIZER_FILES = ["tokenizer.json", "tokenizer_config.json"];
 function tokenizerCacheKey(repo, file) {
   return `tokenizer/${repo}/${file}`;
@@ -498,8 +501,8 @@ async function loadStoredTokenizer(repo) {
   if (!json || !config) return null;
   try {
     const decode = (buf) => JSON.parse(new TextDecoder().decode(buf));
-    return new (0, _transformers.CLIPTokenizer)(decode(json), decode(config));
-  } catch (e5) {
+    return new CLIPTokenizer(decode(json), decode(config));
+  } catch {
     return null;
   }
 }
@@ -523,7 +526,7 @@ async function storeTokenizerFiles(repo, signal) {
   return bytes;
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/hardwareProbe.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/hardwareProbe.js
 var SIMD_PROBE = new Uint8Array([
   0,
   97,
@@ -557,11 +560,11 @@ var SIMD_PROBE = new Uint8Array([
 ]);
 var GIB2 = 1024 * 1024 * 1024;
 function probeDeviceMemoryBytes() {
-  const deviceMemory = _optionalChain([globalThis, 'access', _12 => _12.navigator, 'optionalAccess', _13 => _13.deviceMemory]);
+  const deviceMemory = globalThis.navigator?.deviceMemory;
   return typeof deviceMemory === "number" && deviceMemory > 0 ? deviceMemory * GIB2 : void 0;
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/estimates.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/estimates.js
 var DEFAULT_THROUGHPUT = {
   // A RAM hit is not a reload; callers should not ask. Kept non-zero for safety.
   ram: 1e6,
@@ -578,19 +581,19 @@ function estimateReloadCostMs(input) {
   return bytes / throughput;
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/clock.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/shared/clock.js
 function now() {
   const g = globalThis;
-  return _nullishCoalesce(_optionalChain([g, 'access', _14 => _14.performance, 'optionalAccess', _15 => _15.now, 'optionalCall', _16 => _16()]), () => ( Date.now()));
+  return g.performance?.now?.() ?? Date.now();
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/envProbe.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/envProbe.js
 var DEFAULT_RAM_BYTES = 4 * 1024 * 1024 * 1024;
 function probeRamBytes() {
-  return _nullishCoalesce(probeDeviceMemoryBytes(), () => ( DEFAULT_RAM_BYTES));
+  return probeDeviceMemoryBytes() ?? DEFAULT_RAM_BYTES;
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/eviction.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/eviction.js
 function byNumber(pick, direction2) {
   const sign = direction2 === "asc" ? 1 : -1;
   return (a, b) => {
@@ -619,7 +622,7 @@ function clamp01(value) {
   return Math.min(1, Math.max(0, value));
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/pressure.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/pressure.js
 function detectPressure(input) {
   const budget = input.byteBudget > 0 ? input.byteBudget : 1;
   const used = Math.max(0, input.usedBytes);
@@ -675,7 +678,7 @@ function clamp012(value) {
   return Math.min(1, Math.max(0, value));
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/spillTier.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/spillTier.js
 function resolveStorageBudget(configured2, storageQuotaBytes, byteBudget) {
   if (configured2 === 0)
     return 0;
@@ -706,8 +709,8 @@ function createSpillTier(options) {
   }
   async function deleteQuietly(record) {
     try {
-      await _optionalChain([storage, 'optionalAccess', _17 => _17.delete, 'call', _18 => _18(record)]);
-    } catch (e6) {
+      await storage?.delete(record);
+    } catch {
     }
   }
   function fits(incomingBytes) {
@@ -749,7 +752,7 @@ function createSpillTier(options) {
         setIndex(stored);
         options.onSpill(entry, reason);
         return true;
-      } catch (e7) {
+      } catch {
         return false;
       } finally {
         reserved -= entry.bytes;
@@ -769,7 +772,7 @@ function createSpillTier(options) {
       let restored;
       try {
         restored = await storage.reload(record);
-      } catch (e8) {
+      } catch {
         restored = void 0;
       }
       if (!restored) {
@@ -782,7 +785,7 @@ function createSpillTier(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/victims.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/victims.js
 function quotaApplies(quota, entry) {
   if (quota.group !== entry.group)
     return false;
@@ -802,7 +805,7 @@ function selectVictims(query) {
     total += entry.bytes;
     for (let i = 0; i < applicable.length; i++) {
       if (quotaApplies(applicable[i], entry))
-        quotaUsed[i] = (_nullishCoalesce(quotaUsed[i], () => ( 0))) + entry.bytes;
+        quotaUsed[i] = (quotaUsed[i] ?? 0) + entry.bytes;
     }
     if (!entry.pinned)
       evictable.push(entry);
@@ -811,7 +814,7 @@ function selectVictims(query) {
     if (total + query.workspaceBytes + incoming.bytes > query.byteBudget)
       return false;
     for (let i = 0; i < applicable.length; i++) {
-      if ((_nullishCoalesce(quotaUsed[i], () => ( 0))) + incoming.bytes > applicable[i].byteCap)
+      if ((quotaUsed[i] ?? 0) + incoming.bytes > applicable[i].byteCap)
         return false;
     }
     return true;
@@ -830,7 +833,7 @@ function selectVictims(query) {
     total -= candidate.bytes;
     for (let i = 0; i < applicable.length; i++) {
       if (quotaApplies(applicable[i], candidate))
-        quotaUsed[i] = (_nullishCoalesce(quotaUsed[i], () => ( 0))) - candidate.bytes;
+        quotaUsed[i] = (quotaUsed[i] ?? 0) - candidate.bytes;
     }
     chosen.push(candidate);
     if (fits())
@@ -839,7 +842,7 @@ function selectVictims(query) {
   return void 0;
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/workspace.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/workspace.js
 function createWorkspaceController(options) {
   const { bounds, byteBudget } = options;
   const active = bounds.maxBytes > 0 || bounds.minBytes > 0;
@@ -851,7 +854,7 @@ function createWorkspaceController(options) {
     const value = Number.isFinite(bytes) ? bytes : floor;
     return Math.min(cap, Math.max(floor, value));
   }
-  let current = clamp3(_nullishCoalesce(options.initialBytes, () => ( bounds.minBytes)));
+  let current = clamp3(options.initialBytes ?? bounds.minBytes);
   return {
     bytes: () => current,
     apply({ onHit, pressure, residentBytes }) {
@@ -883,7 +886,7 @@ function createWorkspaceController(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/manager.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/memory/manager.js
 var DEFAULT_PRESSURE = 0.85;
 var DEFAULT_WATERMARK = 0.7;
 var DEFAULT_EVENT_LIMIT = 256;
@@ -892,15 +895,15 @@ function createMemoryManager(options) {
     throw new Error("createMemoryManager: byteBudget must be a finite number > 0");
   }
   const byteBudget = options.byteBudget;
-  const strategy = _nullishCoalesce(options.strategy, () => ( costAwareStrategy()));
-  const pressureThreshold = _nullishCoalesce(options.pressureThreshold, () => ( DEFAULT_PRESSURE));
-  const targetWatermark = Math.min(pressureThreshold, _nullishCoalesce(options.targetWatermark, () => ( DEFAULT_WATERMARK)));
-  const eventLogLimit = _nullishCoalesce(options.eventLogLimit, () => ( DEFAULT_EVENT_LIMIT));
-  const now2 = _nullishCoalesce(options.now, () => ( (() => Date.now())));
-  const ramBytes = _nullishCoalesce(options.ramBytes, () => ( probeRamBytes()));
-  const vramBytes = Math.max(0, _nullishCoalesce(options.vramBudgetBytes, () => ( 0)));
-  const storageQuotaBytes = _nullishCoalesce(options.storageQuotaBytes, () => ( 0));
-  const quotas = _nullishCoalesce(options.quotas, () => ( []));
+  const strategy = options.strategy ?? costAwareStrategy();
+  const pressureThreshold = options.pressureThreshold ?? DEFAULT_PRESSURE;
+  const targetWatermark = Math.min(pressureThreshold, options.targetWatermark ?? DEFAULT_WATERMARK);
+  const eventLogLimit = options.eventLogLimit ?? DEFAULT_EVENT_LIMIT;
+  const now2 = options.now ?? (() => Date.now());
+  const ramBytes = options.ramBytes ?? probeRamBytes();
+  const vramBytes = Math.max(0, options.vramBudgetBytes ?? 0);
+  const storageQuotaBytes = options.storageQuotaBytes ?? 0;
+  const quotas = options.quotas ?? [];
   const residents = /* @__PURE__ */ new Map();
   const log = [];
   let residentTotal = 0;
@@ -922,11 +925,11 @@ function createMemoryManager(options) {
   });
   const workspace = createWorkspaceController({
     bounds: {
-      minBytes: Math.max(0, _nullishCoalesce(_optionalChain([options, 'access', _19 => _19.workspace, 'optionalAccess', _20 => _20.minBytes]), () => ( 0))),
-      maxBytes: Math.max(0, _nullishCoalesce(_optionalChain([options, 'access', _21 => _21.workspace, 'optionalAccess', _22 => _22.maxBytes]), () => ( 0)))
+      minBytes: Math.max(0, options.workspace?.minBytes ?? 0),
+      maxBytes: Math.max(0, options.workspace?.maxBytes ?? 0)
     },
     byteBudget,
-    initialBytes: _optionalChain([options, 'access', _23 => _23.workspace, 'optionalAccess', _24 => _24.initialBytes])
+    initialBytes: options.workspace?.initialBytes
   });
   function putResident(entry) {
     const previous = residents.get(entry.id);
@@ -969,7 +972,7 @@ function createMemoryManager(options) {
   function drop(entry, reason) {
     removeResident(entry.id);
     evictions += 1;
-    _optionalChain([strategy, 'access', _25 => _25.observe, 'optionalCall', _26 => _26({ kind: "evict", entry })]);
+    strategy.observe?.({ kind: "evict", entry });
     record({ kind: "evict", id: entry.id, bytes: entry.bytes, reason });
   }
   function placeTier(entry) {
@@ -995,7 +998,7 @@ function createMemoryManager(options) {
       if (!(entry.bytes >= 0) || !Number.isFinite(entry.bytes)) {
         return { admitted: false, spilled: false, replaced: false, evicted: [], reason: "invalid footprint" };
       }
-      const wantSpill = _optionalChain([admitOptions, 'optionalAccess', _27 => _27.spill]) !== false && spill.enabled;
+      const wantSpill = admitOptions?.spill !== false && spill.enabled;
       if (entry.bytes > byteBudget) {
         const spilledOk = wantSpill && await spill.retain(entry, "entry exceeds the hard byte budget");
         return notAdmitted(spilledOk, "spilled: entry larger than byte budget", "rejected: entry larger than byte budget");
@@ -1031,8 +1034,8 @@ function createMemoryManager(options) {
       const tracked = {
         ...entry,
         tier: placeTier(entry),
-        pinned: _optionalChain([admitOptions, 'optionalAccess', _28 => _28.pin]) === true || entry.pinned === true,
-        admittedAt: _nullishCoalesce(_optionalChain([existing, 'optionalAccess', _29 => _29.admittedAt]), () => ( tick)),
+        pinned: admitOptions?.pin === true || entry.pinned === true,
+        admittedAt: existing?.admittedAt ?? tick,
         lastUsedAt: tick,
         hits: 0,
         arcList: "t1"
@@ -1040,7 +1043,7 @@ function createMemoryManager(options) {
       putResident(tracked);
       const forgettingPriorSpill = spill.forget(entry.id);
       admissions += 1;
-      _optionalChain([strategy, 'access', _30 => _30.observe, 'optionalCall', _31 => _31({ kind: "admit", entry: tracked })]);
+      strategy.observe?.({ kind: "admit", entry: tracked });
       record({
         kind: "admit",
         id: entry.id,
@@ -1077,17 +1080,17 @@ function createMemoryManager(options) {
         const spilled = spill.get(id);
         const ghost = {
           id,
-          group: _nullishCoalesce(_optionalChain([spilled, 'optionalAccess', _32 => _32.group]), () => ( "")),
-          component: _optionalChain([spilled, 'optionalAccess', _33 => _33.component]),
-          bytes: _nullishCoalesce(_optionalChain([spilled, 'optionalAccess', _34 => _34.bytes]), () => ( 0)),
-          reloadCostMs: _nullishCoalesce(_optionalChain([spilled, 'optionalAccess', _35 => _35.reloadCostMs]), () => ( 0)),
-          reuseProbability: _nullishCoalesce(_optionalChain([spilled, 'optionalAccess', _36 => _36.reuseProbability]), () => ( 0)),
+          group: spilled?.group ?? "",
+          component: spilled?.component,
+          bytes: spilled?.bytes ?? 0,
+          reloadCostMs: spilled?.reloadCostMs ?? 0,
+          reuseProbability: spilled?.reuseProbability ?? 0,
           tier: "storage",
           admittedAt: 0,
           lastUsedAt: 0,
           hits: 0
         };
-        _optionalChain([strategy, 'access', _37 => _37.observe, 'optionalCall', _38 => _38({ kind: "miss", entry: ghost })]);
+        strategy.observe?.({ kind: "miss", entry: ghost });
         record({ kind: "miss", id, reason: spilled ? "miss: spilled to storage" : "miss: not resident" });
         return { hit: false };
       }
@@ -1100,7 +1103,7 @@ function createMemoryManager(options) {
       };
       putResident(touched);
       hits += 1;
-      _optionalChain([strategy, 'access', _39 => _39.observe, 'optionalCall', _40 => _40({ kind: "hit", entry: touched })]);
+      strategy.observe?.({ kind: "hit", entry: touched });
       record({ kind: "hit", id, reason: `hit #${touched.hits}` });
       applyWorkspace(true);
       return { hit: true, entry: snapshot(touched) };
@@ -1188,7 +1191,7 @@ function snapshot(entry) {
   return { ...entry };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/admission.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/admission.js
 function createAdmissionGate(options) {
   const { ledger } = options;
   const counters = ledger.counters;
@@ -1221,7 +1224,7 @@ function createAdmissionGate(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/loadRegistry.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/loadRegistry.js
 function abortErrorOf(signal) {
   const reason = signal.reason;
   if (reason instanceof Error)
@@ -1249,11 +1252,11 @@ function createLoadRegistry(options) {
     const signal = startOptions.signal;
     const forward = () => controller.abort();
     let promise;
-    if (_optionalChain([signal, 'optionalAccess', _41 => _41.aborted])) {
+    if (signal?.aborted) {
       controller.abort();
       promise = Promise.reject(abortErrorOf(signal));
     } else {
-      _optionalChain([signal, 'optionalAccess', _42 => _42.addEventListener, 'call', _43 => _43("abort", forward, { once: true })]);
+      signal?.addEventListener("abort", forward, { once: true });
       promise = (async () => options.loader(target, controller.signal))();
     }
     const rec = {
@@ -1270,11 +1273,11 @@ function createLoadRegistry(options) {
     };
     inFlight.set(target.id, rec);
     promise.then((value) => {
-      _optionalChain([signal, 'optionalAccess', _44 => _44.removeEventListener, 'call', _45 => _45("abort", forward)]);
+      signal?.removeEventListener("abort", forward);
       settle(rec);
       options.onLoaded(rec, value);
     }, (error) => {
-      _optionalChain([signal, 'optionalAccess', _46 => _46.removeEventListener, 'call', _47 => _47("abort", forward)]);
+      signal?.removeEventListener("abort", forward);
       settle(rec);
       options.onFailed(rec, rec.controller.signal.aborted || isAbortError(error));
     });
@@ -1318,7 +1321,7 @@ function createLoadRegistry(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/predictor.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/predictor.js
 function targetFor(index, id) {
   const known = index.get(id);
   if (known)
@@ -1335,13 +1338,13 @@ function predictFromGraph(rootId, graph, index) {
   for (let depth = 0; depth < 8 && frontier.length > 0; depth += 1) {
     const next = [];
     for (const from of frontier) {
-      const fromConfidence = _nullishCoalesce(confidence.get(from), () => ( 1));
+      const fromConfidence = confidence.get(from) ?? 1;
       for (const edge of graph.edges) {
         if (edge.from !== from)
           continue;
         if (seen.has(edge.to))
           continue;
-        const weight = clamp013(_nullishCoalesce(edge.weight, () => ( 1)));
+        const weight = clamp013(edge.weight ?? 1);
         const conf = clamp013(fromConfidence * weight);
         seen.add(edge.to);
         confidence.set(edge.to, conf);
@@ -1371,7 +1374,7 @@ function predictFromHistory(history, index) {
     const to = history[i];
     if (from !== last || to === void 0)
       continue;
-    counts.set(to, (_nullishCoalesce(counts.get(to), () => ( 0))) + 1);
+    counts.set(to, (counts.get(to) ?? 0) + 1);
     total += 1;
   }
   if (total === 0)
@@ -1394,7 +1397,7 @@ function predictFromHistory(history, index) {
 function predictFromContext(context, index) {
   const out = [];
   const profile = context.profile;
-  for (const id of _nullishCoalesce(_optionalChain([profile, 'optionalAccess', _48 => _48.expects]), () => ( []))) {
+  for (const id of profile?.expects ?? []) {
     if (id === context.target)
       continue;
     out.push({
@@ -1409,19 +1412,19 @@ function predictFromContext(context, index) {
     decode: "stage:postprocess",
     postprocess: void 0
   };
-  const nextStage = _optionalChain([profile, 'optionalAccess', _49 => _49.stage]) ? stageExpectation[profile.stage] : void 0;
+  const nextStage = profile?.stage ? stageExpectation[profile.stage] : void 0;
   if (nextStage && index.has(nextStage)) {
     out.push({
       target: targetFor(index, nextStage),
       strategy: "context",
       confidence: 0.6,
-      reason: `context: stage ${_optionalChain([profile, 'optionalAccess', _50 => _50.stage])} implies ${nextStage}`
+      reason: `context: stage ${profile?.stage} implies ${nextStage}`
     });
   }
-  const labels = _nullishCoalesce(_optionalChain([profile, 'optionalAccess', _51 => _51.labels]), () => ( []));
+  const labels = profile?.labels ?? [];
   if (labels.length > 0) {
     for (const candidate of index.values()) {
-      const candidateLabels = _optionalChain([candidate, 'access', _52 => _52.meta, 'optionalAccess', _53 => _53.labels]);
+      const candidateLabels = candidate.meta?.labels;
       if (!Array.isArray(candidateLabels))
         continue;
       const overlap = labels.filter((l) => candidateLabels.includes(l));
@@ -1457,7 +1460,7 @@ function clamp013(value) {
   return Math.min(1, Math.max(0, value));
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/residentStore.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/residentStore.js
 function isUnclaimedPrefetch(entry) {
   return entry.source === "prefetch" && !entry.claimed;
 }
@@ -1532,7 +1535,7 @@ function createResidentStore(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/selfTuner.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/selfTuner.js
 function createSelfTuner(options) {
   const maxTracked = Math.max(1, options.maxTrackedLoads);
   let outstanding = [];
@@ -1596,7 +1599,7 @@ function createSelfTuner(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/stats.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/stats.js
 function createPrefetchLedger(options) {
   const counters = {
     hits: 0,
@@ -1622,7 +1625,7 @@ function createPrefetchLedger(options) {
       log.push(full);
       if (log.length > options.eventLogLimit)
         log.splice(0, log.length - options.eventLogLimit);
-      _optionalChain([options, 'access', _54 => _54.onEvent, 'optionalCall', _55 => _55(full)]);
+      options.onEvent?.(full);
     },
     events: () => log,
     noteWait(waitMs) {
@@ -1663,7 +1666,7 @@ function createPrefetchLedger(options) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/targetIndex.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/targetIndex.js
 function createTargetIndex(declared, maxLearned) {
   const index = /* @__PURE__ */ new Map();
   for (const target of declared)
@@ -1688,7 +1691,7 @@ function createTargetIndex(declared, maxLearned) {
   };
 }
 
-// node_modules/.pnpm/@seanhogg+builderforce-webc_055c469d214d3ac3081ec27a40b355f5/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/prefetcher.js
+// node_modules/.pnpm/@seanhogg+builderforce-webc_f1c76e7b42917546e1088a84f524e23c/node_modules/@seanhogg/builderforce-webcontainers/dist/prefetch/prefetcher.js
 var DEFAULT_MAX_CONCURRENT = 2;
 var DEFAULT_MAX_TARGETS_PER_REQUEST = 8;
 var DEFAULT_HISTORY_WINDOW = 32;
@@ -1704,31 +1707,31 @@ function createPrefetcher(config) {
   if (typeof loader !== "function") {
     throw new Error("createPrefetcher: config.loader is required");
   }
-  const shouldThrottle = _nullishCoalesce(config.shouldThrottle, () => ( (() => false)));
-  const maxConcurrent = Math.max(1, _nullishCoalesce(config.maxConcurrent, () => ( DEFAULT_MAX_CONCURRENT)));
-  const maxTargetsPerRequest = Math.max(1, _nullishCoalesce(config.maxTargetsPerRequest, () => ( DEFAULT_MAX_TARGETS_PER_REQUEST)));
-  const historyWindow = Math.max(2, _nullishCoalesce(config.historyWindow, () => ( DEFAULT_HISTORY_WINDOW)));
-  const minConfidence = _nullishCoalesce(config.minConfidence, () => ( DEFAULT_MIN_CONFIDENCE));
-  const now2 = _nullishCoalesce(config.now, () => ( now));
-  const targets = createTargetIndex(_nullishCoalesce(config.targets, () => ( [])), _nullishCoalesce(config.maxKnownTargets, () => ( DEFAULT_MAX_KNOWN_TARGETS)));
+  const shouldThrottle = config.shouldThrottle ?? (() => false);
+  const maxConcurrent = Math.max(1, config.maxConcurrent ?? DEFAULT_MAX_CONCURRENT);
+  const maxTargetsPerRequest = Math.max(1, config.maxTargetsPerRequest ?? DEFAULT_MAX_TARGETS_PER_REQUEST);
+  const historyWindow = Math.max(2, config.historyWindow ?? DEFAULT_HISTORY_WINDOW);
+  const minConfidence = config.minConfidence ?? DEFAULT_MIN_CONFIDENCE;
+  const now2 = config.now ?? now;
+  const targets = createTargetIndex(config.targets ?? [], config.maxKnownTargets ?? DEFAULT_MAX_KNOWN_TARGETS);
   const index = targets.index;
   const history = [];
   const ledger = createPrefetchLedger({
     now: now2,
-    eventLogLimit: Math.max(1, _nullishCoalesce(config.eventLogLimit, () => ( DEFAULT_EVENT_LIMIT2))),
+    eventLogLimit: Math.max(1, config.eventLogLimit ?? DEFAULT_EVENT_LIMIT2),
     onEvent: config.onEvent
   });
   const counters = ledger.counters;
   const resident = createResidentStore({
-    budgetBytes: _nullishCoalesce(config.residentBudgetBytes, () => ( Number.POSITIVE_INFINITY)),
-    maxEntries: _nullishCoalesce(config.maxResidentEntries, () => ( DEFAULT_MAX_RESIDENT_ENTRIES))
+    budgetBytes: config.residentBudgetBytes ?? Number.POSITIVE_INFINITY,
+    maxEntries: config.maxResidentEntries ?? DEFAULT_MAX_RESIDENT_ENTRIES
   });
   const tuner = createSelfTuner({
     now: now2,
-    disableAfter: Math.max(1, _nullishCoalesce(_optionalChain([config, 'access', _56 => _56.tuning, 'optionalAccess', _57 => _57.disableAfter]), () => ( DEFAULT_DISABLE_AFTER))),
-    minSamples: Math.max(1, _nullishCoalesce(_optionalChain([config, 'access', _58 => _58.tuning, 'optionalAccess', _59 => _59.minSamples]), () => ( DEFAULT_MIN_SAMPLES))),
-    retryAfterMs: Math.max(0, _nullishCoalesce(_optionalChain([config, 'access', _60 => _60.tuning, 'optionalAccess', _61 => _61.retryAfterMs]), () => ( 0))),
-    maxTrackedLoads: _nullishCoalesce(_optionalChain([config, 'access', _62 => _62.tuning, 'optionalAccess', _63 => _63.maxTrackedLoads]), () => ( DEFAULT_MAX_TRACKED_LOADS))
+    disableAfter: Math.max(1, config.tuning?.disableAfter ?? DEFAULT_DISABLE_AFTER),
+    minSamples: Math.max(1, config.tuning?.minSamples ?? DEFAULT_MIN_SAMPLES),
+    retryAfterMs: Math.max(0, config.tuning?.retryAfterMs ?? 0),
+    maxTrackedLoads: config.tuning?.maxTrackedLoads ?? DEFAULT_MAX_TRACKED_LOADS
   });
   const loads = createLoadRegistry({
     loader,
@@ -1765,7 +1768,7 @@ function createPrefetcher(config) {
   function isPressure() {
     try {
       return shouldThrottle() === true;
-    } catch (e9) {
+    } catch {
       return false;
     }
   }
@@ -1850,23 +1853,23 @@ function createPrefetcher(config) {
         value = await inFlightRecord.promise;
         creditEntry = resident.peek(target.id);
         markClaimed(target.id);
-      } catch (e10) {
+      } catch {
         hit = false;
-        value = await demandLoad(target, _optionalChain([options, 'optionalAccess', _64 => _64.signal]));
+        value = await demandLoad(target, options?.signal);
       }
     } else {
-      value = await demandLoad(target, _optionalChain([options, 'optionalAccess', _65 => _65.signal]));
+      value = await demandLoad(target, options?.signal);
     }
     const waitMs = Math.max(0, now2() - startedAt);
     if (hit) {
       counters.hits += 1;
-      if (_optionalChain([creditEntry, 'optionalAccess', _66 => _66.source]) === "prefetch")
+      if (creditEntry?.source === "prefetch")
         counters.prefetchHits += 1;
     } else {
       counters.misses += 1;
     }
     ledger.noteWait(waitMs);
-    if (_optionalChain([creditEntry, 'optionalAccess', _67 => _67.source]) === "prefetch")
+    if (creditEntry?.source === "prefetch")
       tuner.creditAvoidedWait(creditEntry.loadMs, waitMs);
     pushHistory(target.id);
     evaluateTuner();
@@ -1881,8 +1884,8 @@ function createPrefetcher(config) {
     ], minConfidence);
     if (predictions.length === 0)
       return [];
-    const signal = _optionalChain([options, 'optionalAccess', _68 => _68.signal]);
-    if (_optionalChain([signal, 'optionalAccess', _69 => _69.aborted]))
+    const signal = options?.signal;
+    if (signal?.aborted)
       return [];
     const acted = startPredictions(predictions);
     if (signal) {
@@ -1907,11 +1910,11 @@ function createPrefetcher(config) {
   }
   function prefetch(target, options) {
     targets.remember(target);
-    const strategy = _nullishCoalesce(_optionalChain([options, 'optionalAccess', _70 => _70.strategy]), () => ( "explicit"));
+    const strategy = options?.strategy ?? "explicit";
     const verdict = decideAdmission(target, strategy);
     if (!verdict.admit)
       return Promise.resolve(verdict.result);
-    const rec = startSpeculative(target, strategy, _optionalChain([options, 'optionalAccess', _71 => _71.signal]));
+    const rec = startSpeculative(target, strategy, options?.signal);
     return rec.promise.then(() => "loaded", () => rec.controller.signal.aborted ? "cancelled" : "failed");
   }
   function cancelAll() {
@@ -1963,20 +1966,20 @@ function createPrefetcher(config) {
 }
 
 // src/engine/residency/session-residency.ts
-var _device = require('@seanhogg/builderforce-memory-engine/device');
+import { probeRamBytes as probeRamBytes2 } from "@seanhogg/builderforce-memory-engine/device";
 var SESSION_COMPONENTS = ["text_encoder", "unet", "vae_decoder"];
 var MIB2 = 1024 * 1024;
 var RESIDENT_BUDGET_FRACTION = 0.8;
 function residencyBudgetBytes(probed) {
-  const total = probed.approxMemoryMb !== null ? probed.approxMemoryMb * MIB2 : _device.probeRamBytes.call(void 0, );
+  const total = probed.approxMemoryMb !== null ? probed.approxMemoryMb * MIB2 : probeRamBytes2();
   return Math.max(1, Math.floor(total * RESIDENT_BUDGET_FRACTION));
 }
 function sessionResidentId(modelId, component) {
   return `${modelId}/${component}`;
 }
 var SessionResidency = class {
-  
-  
+  manager;
+  tier;
   constructor(probed, byteBudget = residencyBudgetBytes(probed)) {
     const onGpu = probed.kind === "webgpu" || probed.kind === "webnn";
     this.tier = onGpu ? "vram" : "ram";
@@ -2024,15 +2027,15 @@ async function releaseQuietly(session) {
   if (!session) return;
   try {
     await session.release();
-  } catch (e11) {
+  } catch {
   }
 }
 
 // src/engine/residency/session-loader.ts
-
+import * as ort3 from "onnxruntime-web";
 
 // src/engine/ort-session.ts
-
+import * as ort2 from "onnxruntime-web";
 
 // src/engine/diffusion-models.ts
 var MODEL_REGISTRY = {
@@ -2233,10 +2236,10 @@ var MODEL_REGISTRY = {
 };
 
 // src/engine/onnx-runtime-config.ts
-
-
+import * as ort from "onnxruntime-web";
+import { env as hfEnv } from "@huggingface/transformers";
 function versionMatchedCdn() {
-  const version = _optionalChain([ort, 'access', _72 => _72.env, 'optionalAccess', _73 => _73.versions, 'optionalAccess', _74 => _74.common]);
+  const version = ort.env?.versions?.common;
   return version ? `https://cdn.jsdelivr.net/npm/onnxruntime-web@${version}/dist/` : "https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/";
 }
 var configured = false;
@@ -2244,7 +2247,7 @@ var hostWasmBase = null;
 var lastOptionWasmCdn = null;
 function setOrtWasmBase(url) {
   hostWasmBase = url ? url.endsWith("/") ? url : `${url}/` : null;
-  if (configured) applyWasmPaths(_nullishCoalesce(_nullishCoalesce(lastOptionWasmCdn, () => ( hostWasmBase)), () => ( versionMatchedCdn())));
+  if (configured) applyWasmPaths(lastOptionWasmCdn ?? hostWasmBase ?? versionMatchedCdn());
 }
 var webgpuEnv = null;
 var appliedWasmPaths = null;
@@ -2255,12 +2258,12 @@ function applyToWebGpuOrt() {
   if (appliedNumThreads !== null) webgpuEnv.wasm.numThreads = appliedNumThreads;
 }
 async function configureWebGpuOrt() {
-  const mod = await Promise.resolve().then(() => _interopRequireWildcard(require("onnxruntime-web/webgpu")));
-  webgpuEnv = _optionalChain([mod, 'access', _75 => _75.env, 'optionalAccess', _76 => _76.wasm]) ? mod.env : null;
+  const mod = await import("onnxruntime-web/webgpu");
+  webgpuEnv = mod.env?.wasm ? mod.env : null;
   applyToWebGpuOrt();
 }
 function applyWasmPaths(wasmPaths) {
-  if (_optionalChain([_transformers.env, 'access', _77 => _77.backends, 'optionalAccess', _78 => _78.onnx, 'optionalAccess', _79 => _79.wasm])) _transformers.env.backends.onnx.wasm.wasmPaths = wasmPaths;
+  if (hfEnv.backends?.onnx?.wasm) hfEnv.backends.onnx.wasm.wasmPaths = wasmPaths;
   ort.env.wasm.wasmPaths = wasmPaths;
   appliedWasmPaths = wasmPaths;
   applyToWebGpuOrt();
@@ -2268,11 +2271,11 @@ function applyWasmPaths(wasmPaths) {
 function configureOnnxRuntime(opts = {}) {
   if (configured) return;
   configured = true;
-  lastOptionWasmCdn = _nullishCoalesce(opts.wasmCdn, () => ( null));
-  const wasmPaths = _nullishCoalesce(_nullishCoalesce(opts.wasmCdn, () => ( hostWasmBase)), () => ( versionMatchedCdn()));
-  const numThreads = _nullishCoalesce(opts.numThreads, () => ( 1));
-  _transformers.env.allowLocalModels = false;
-  if (_optionalChain([_transformers.env, 'access', _80 => _80.backends, 'optionalAccess', _81 => _81.onnx, 'optionalAccess', _82 => _82.wasm])) _transformers.env.backends.onnx.wasm.numThreads = numThreads;
+  lastOptionWasmCdn = opts.wasmCdn ?? null;
+  const wasmPaths = opts.wasmCdn ?? hostWasmBase ?? versionMatchedCdn();
+  const numThreads = opts.numThreads ?? 1;
+  hfEnv.allowLocalModels = false;
+  if (hfEnv.backends?.onnx?.wasm) hfEnv.backends.onnx.wasm.numThreads = numThreads;
   applyWasmPaths(wasmPaths);
   ort.env.wasm.numThreads = numThreads;
   appliedNumThreads = numThreads;
@@ -2316,7 +2319,7 @@ function checkMemoryForModel(approxMemoryMb, minVramMb, modelId) {
 }
 function lighterModelHint(failingModelId, availableMb) {
   const failing = MODEL_REGISTRY[failingModelId];
-  const failingMin = _nullishCoalesce(_optionalChain([failing, 'optionalAccess', _83 => _83.minVramMb]), () => ( Infinity));
+  const failingMin = failing?.minVramMb ?? Infinity;
   const alternatives = Object.values(MODEL_REGISTRY).filter((m) => m.id !== failingModelId).filter((m) => failing === void 0 || m.engine === failing.engine).filter((m) => m.minVramMb < failingMin).filter((m) => availableMb === null || m.minVramMb <= availableMb).sort((a, b) => a.minVramMb - b.minVramMb).map((m) => m.id);
   if (alternatives.length === 0) {
     return "No lighter model is available \u2014 close other GPU-heavy tabs and retry.";
@@ -2374,12 +2377,12 @@ function assertSessionMatchesSpec(sessionLabel, session, specs) {
 // src/engine/progress.ts
 function reportProgress(label, onProgress) {
   console.info(`[builderforce-studio] ${label}`);
-  _optionalChain([onProgress, 'optionalCall', _84 => _84(label)]);
+  onProgress?.(label);
 }
 
 // src/engine/residency/session-loader.ts
 function sessionBufferBytes(bufs) {
-  return bufs.modelBuf.byteLength + (_nullishCoalesce(_optionalChain([bufs, 'access', _85 => _85.externalData, 'optionalAccess', _86 => _86.buf, 'access', _87 => _87.byteLength]), () => ( 0)));
+  return bufs.modelBuf.byteLength + (bufs.externalData?.buf.byteLength ?? 0);
 }
 async function fetchSessionBuffers(file, component, fetchWeight, onProgress) {
   reportProgress(`Downloading ${component} (${file.model})\u2026`, onProgress);
@@ -2440,32 +2443,32 @@ function modelTargets(model, source) {
     return { id: request.cacheKey, bytes: 0, kind: "weights", meta: { request } };
   });
 }
-var WeightPrefetch = (_class = class {
-  
-  __init() {this.lifetime = new AbortController()}
-  
-  
-  
-  
-  
-  
-  
+var WeightPrefetch = class {
+  prefetcher;
+  lifetime = new AbortController();
+  targets;
+  activity;
+  headroomBytes;
+  isPressured;
+  load;
+  isStored;
+  canPersist;
   /** Targets still to warm, in order. */
-  __init2() {this.queue = []}
+  queue = [];
   /** Ids a fetch has claimed — never warmed (or requeued) again. */
-  __init3() {this.claimed = /* @__PURE__ */ new Set()}
+  claimed = /* @__PURE__ */ new Set();
   /** Ids already retried after a failed persist. */
-  __init4() {this.retried = /* @__PURE__ */ new Set()}
-  __init5() {this.active = null}
-  __init6() {this.started = false}
-  __init7() {this.stopped = false}
-  constructor(refinementModel, source, deps) {;_class.prototype.__init.call(this);_class.prototype.__init2.call(this);_class.prototype.__init3.call(this);_class.prototype.__init4.call(this);_class.prototype.__init5.call(this);_class.prototype.__init6.call(this);_class.prototype.__init7.call(this);
+  retried = /* @__PURE__ */ new Set();
+  active = null;
+  started = false;
+  stopped = false;
+  constructor(refinementModel, source, deps) {
     this.activity = deps.activity;
     this.headroomBytes = deps.headroomBytes;
-    this.isPressured = _nullishCoalesce(deps.isPressured, () => ( (() => false)));
-    this.load = _nullishCoalesce(deps.load, () => ( getOrFetchWeight));
-    this.isStored = _nullishCoalesce(deps.isStored, () => ( ((key) => weightStore().has(key))));
-    this.canPersist = _nullishCoalesce(deps.canPersist, () => ( (() => weightStore().canPersist())));
+    this.isPressured = deps.isPressured ?? (() => false);
+    this.load = deps.load ?? getOrFetchWeight;
+    this.isStored = deps.isStored ?? ((key) => weightStore().has(key));
+    this.canPersist = deps.canPersist ?? (() => weightStore().canPersist());
     this.targets = modelTargets(refinementModel, source);
     this.prefetcher = createPrefetcher({
       loader: (target, signal) => this.warmLoad(target, signal),
@@ -2549,9 +2552,9 @@ var WeightPrefetch = (_class = class {
   /** The prefetch loader: warm one file into the store, resolving to its size
    *  so no buffer stays resident in the prefetcher. */
   async warmLoad(target, signal) {
-    const request = _optionalChain([target, 'access', _88 => _88.meta, 'optionalAccess', _89 => _89.request]);
+    const request = target.meta?.request;
     if (!request) throw new Error(`WeightPrefetch: unknown weight target '${target.id}'`);
-    const warm = _optionalChain([this, 'access', _90 => _90.active, 'optionalAccess', _91 => _91.id]) === target.id ? this.active : null;
+    const warm = this.active?.id === target.id ? this.active : null;
     if (await this.isStored(request.cacheKey)) return 0;
     signal.throwIfAborted();
     const bytes = await this.load({
@@ -2576,7 +2579,7 @@ var WeightPrefetch = (_class = class {
     this.claimed.add(key);
     this.queue = this.queue.filter((target) => target.id !== key);
     const active = this.active;
-    if (_optionalChain([active, 'optionalAccess', _92 => _92.id]) === key) await active.settled;
+    if (active?.id === key) await active.settled;
     return this.load({ ...request, signal: this.lifetime.signal });
   }
   /** Resolves when the engine is idle, or the warm is disposed. */
@@ -2632,7 +2635,7 @@ var WeightPrefetch = (_class = class {
     this.stop("engine disposed");
     for (const id of this.prefetcher.residentIds()) this.prefetcher.release(id);
   }
-}, _class);
+};
 function classify(outcome, warm) {
   if (outcome === "loaded") return warm.persistFailed ? "persist-failed" : "done";
   if (outcome === "cancelled") return warm.cancelledByBusy && !warm.tooLarge ? "requeue" : "skip";
@@ -2711,8 +2714,8 @@ function applyGuidance(cond, uncond, guidance) {
 }
 var DEFAULT_LCM_GUIDANCE_SCALE = 8.5;
 function lcmGuidanceCondEmbedding(descriptor) {
-  const dim = _nullishCoalesce(descriptor.lcmGuidanceEmbedDim, () => ( 256));
-  const w = (_nullishCoalesce(descriptor.lcmGuidanceScale, () => ( DEFAULT_LCM_GUIDANCE_SCALE))) - 1;
+  const dim = descriptor.lcmGuidanceEmbedDim ?? 256;
+  const w = (descriptor.lcmGuidanceScale ?? DEFAULT_LCM_GUIDANCE_SCALE) - 1;
   return guidanceScaleEmbedding(w, dim);
 }
 function guidanceScaleEmbedding(w, dim) {
@@ -2730,7 +2733,7 @@ function guidanceScaleEmbedding(w, dim) {
 
 // src/engine/abort.ts
 function throwIfAborted(signal) {
-  if (_optionalChain([signal, 'optionalAccess', _93 => _93.aborted])) throw new DOMException("Generation aborted", "AbortError");
+  if (signal?.aborted) throw new DOMException("Generation aborted", "AbortError");
 }
 
 // src/engine/diffusion-engine.ts
@@ -2749,27 +2752,27 @@ var UNET_INPUT_BUILDERS = {
     // vector, conditioning the UNet as if guidance≈1 and producing washed,
     // out-of-range latents on the refinement pass. See lcmGuidanceCondEmbedding.
     data: lcmGuidanceCondEmbedding(ctx.descriptor),
-    shape: [1, _nullishCoalesce(ctx.descriptor.lcmGuidanceEmbedDim, () => ( 256))]
+    shape: [1, ctx.descriptor.lcmGuidanceEmbedDim ?? 256]
   })
 };
 var KNOWN_UNET_INPUTS = new Set(
   Object.keys(UNET_INPUT_BUILDERS)
 );
 var PROMPT_EMBEDDING_CACHE_SIZE = 8;
-var DiffusionEngine = (_class2 = class {
-  constructor(opts) {;_class2.prototype.__init8.call(this);_class2.prototype.__init9.call(this);_class2.prototype.__init10.call(this);_class2.prototype.__init11.call(this);_class2.prototype.__init12.call(this);_class2.prototype.__init13.call(this);
+var DiffusionEngine = class {
+  constructor(opts) {
     this.opts = opts;
-    this.residency = _nullishCoalesce(opts.residency, () => ( new SessionResidency(opts.probed)));
+    this.residency = opts.residency ?? new SessionResidency(opts.probed);
   }
-  
-  __init8() {this.tokenizer = null}
-  __init9() {this.textEncoderSession = null}
-  __init10() {this.unetSession = null}
-  __init11() {this.vaeSession = null}
-  __init12() {this.disposed = false}
+  opts;
+  tokenizer = null;
+  textEncoderSession = null;
+  unetSession = null;
+  vaeSession = null;
+  disposed = false;
   /** Insertion-ordered, so the first key is the least recently used. */
-  __init13() {this.promptEmbeddings = /* @__PURE__ */ new Map()}
-  
+  promptEmbeddings = /* @__PURE__ */ new Map();
+  residency;
   // -------------------------------------------------------------------------
   async init() {
     const d = this.descriptor;
@@ -2794,7 +2797,7 @@ var DiffusionEngine = (_class2 = class {
     }
     try {
       reportProgress(`Loading CLIP tokenizer (${d.tokenizerRepo})\u2026`, onProgress);
-      this.tokenizer = await _asyncNullishCoalesce(await loadStoredTokenizer(d.tokenizerRepo), async () => ( await _transformers.AutoTokenizer.from_pretrained(d.tokenizerRepo)));
+      this.tokenizer = await loadStoredTokenizer(d.tokenizerRepo) ?? await AutoTokenizer.from_pretrained(d.tokenizerRepo);
       reportProgress("Tokenizer ready.", onProgress);
       reportProgress(`Loading ${d.id} weights (UNet + text-encoder + VAE)\u2026`, onProgress);
       const fetchWeight = (file) => this.fetchWeight(file);
@@ -2834,7 +2837,7 @@ var DiffusionEngine = (_class2 = class {
     if (this.opts.probed.kind === "webgpu" && this.opts.probed.gpuDevice) {
       try {
         this.opts.probed.gpuDevice.destroy();
-      } catch (e12) {
+      } catch {
       }
     }
   }
@@ -2894,11 +2897,11 @@ var DiffusionEngine = (_class2 = class {
     this.assertDenoiseInputs(inputs);
     const { latentH, latentW } = this.latentDims;
     const latentShape = [1, 4, latentH, latentW];
-    const timesteps = _nullishCoalesce(inputs.timesteps, () => ( this.descriptor.defaultTimesteps));
+    const timesteps = inputs.timesteps ?? this.descriptor.defaultTimesteps;
     const sample = new Float32Array(inputs.latent);
     for (let i = 0; i < timesteps.length; i++) {
       throwIfAborted(inputs.signal);
-      _optionalChain([inputs, 'access', _94 => _94.onStep, 'optionalCall', _95 => _95(i + 1, timesteps.length)]);
+      inputs.onStep?.(i + 1, timesteps.length);
       const t = timesteps[i];
       const noisePred = await this.runUnet({
         sample,
@@ -3036,7 +3039,7 @@ var DiffusionEngine = (_class2 = class {
       { [inputIdsSpec.name]: idTensor },
       "text_encoder"
     );
-    const hidden = _nullishCoalesce(_optionalChain([out, 'access', _96 => _96.last_hidden_state, 'optionalAccess', _97 => _97.data]), () => ( pickFirstFloat32(out)));
+    const hidden = out.last_hidden_state?.data ?? pickFirstFloat32(out);
     if (!hidden) {
       throw new Error("Text encoder returned no Float32 output");
     }
@@ -3078,7 +3081,7 @@ var DiffusionEngine = (_class2 = class {
   async fetchWeight(file) {
     const request = {
       ...weightRequest(this.descriptor, file, this.opts),
-      onProgress: (loaded, total) => _optionalChain([this, 'access', _98 => _98.opts, 'access', _99 => _99.onWeightProgress, 'optionalCall', _100 => _100(file, loaded, total)])
+      onProgress: (loaded, total) => this.opts.onWeightProgress?.(file, loaded, total)
     };
     return this.opts.weightPrefetch ? this.opts.weightPrefetch.fetch(request) : getOrFetchWeight(request);
   }
@@ -3126,13 +3129,13 @@ var DiffusionEngine = (_class2 = class {
     if (!pixels) throw new Error("VAE decoder returned no Float32 output");
     return pixels;
   }
-}, _class2);
+};
 
 // src/engine/residency/engine-activity.ts
-var EngineActivity = (_class3 = class {constructor() { _class3.prototype.__init14.call(this);_class3.prototype.__init15.call(this);_class3.prototype.__init16.call(this); }
-  __init14() {this.busy = 0}
-  __init15() {this.busyListeners = /* @__PURE__ */ new Set()}
-  __init16() {this.idleWaiters = []}
+var EngineActivity = class {
+  busy = 0;
+  busyListeners = /* @__PURE__ */ new Set();
+  idleWaiters = [];
   /** Run `work` with the engine marked busy. */
   async run(work) {
     this.busy += 1;
@@ -3163,11 +3166,11 @@ var EngineActivity = (_class3 = class {constructor() { _class3.prototype.__init1
       this.busyListeners.delete(listener);
     };
   }
-}, _class3);
+};
 
 // src/engine/residency/lcm-residency.ts
-var LcmResidency = (_class4 = class {
-  constructor(opts) {;_class4.prototype.__init17.call(this);
+var LcmResidency = class {
+  constructor(opts) {
     this.opts = opts;
     this.sessions = new SessionResidency(opts.probed);
     const refinement = opts.refinementModel;
@@ -3177,10 +3180,10 @@ var LcmResidency = (_class4 = class {
       isPressured: () => this.sessions.isPressured()
     }) : null;
   }
-  
-  
-  __init17() {this.activity = new EngineActivity()}
-  
+  opts;
+  sessions;
+  activity = new EngineActivity();
+  prefetch;
   /** A DiffusionEngine for `model`, wired to the shared residency (and, for the
    *  refinement model, to the weight warm). */
   createEngine(model, view) {
@@ -3203,13 +3206,13 @@ var LcmResidency = (_class4 = class {
   /** Begin warming the refinement model's weights while idle. Call only after
    *  the draft engine's init has resolved. */
   prefetchRefinement() {
-    _optionalChain([this, 'access', _101 => _101.prefetch, 'optionalAccess', _102 => _102.start, 'call', _103 => _103()]);
+    this.prefetch?.start();
   }
   /** Stop background warms and drop their records. Idempotent. */
   dispose() {
-    _optionalChain([this, 'access', _104 => _104.prefetch, 'optionalAccess', _105 => _105.dispose, 'call', _106 => _106()]);
+    this.prefetch?.dispose();
   }
-}, _class4);
+};
 
 // src/engine/frame-interpolator.ts
 function slerp(a, b, t) {
@@ -3319,7 +3322,7 @@ function selectiveScanStepCpu(a) {
   for (let c = 0; c < a.channels; c++) {
     for (let k = 0; k < a.order; k++) {
       const idx = c * a.order + k;
-      next[idx] = a.decay * (_nullishCoalesce(a.state[idx], () => ( 0))) + a.gain * a.pooled[c];
+      next[idx] = a.decay * (a.state[idx] ?? 0) + a.gain * a.pooled[c];
     }
   }
   return next;
@@ -3334,7 +3337,7 @@ async function selectiveScanStepGpu(device, a) {
   pv.setFloat32(8, a.decay, true);
   pv.setFloat32(12, a.gain, true);
   const state = new Float32Array(Math.max(1, total));
-  for (let i = 0; i < total; i++) state[i] = _nullishCoalesce(a.state[i], () => ( 0));
+  for (let i = 0; i < total; i++) state[i] = a.state[i] ?? 0;
   const pooled = new Float32Array(Math.max(1, a.channels));
   pooled.set(a.pooled.subarray(0, a.channels));
   const buffers = [];
@@ -3381,7 +3384,7 @@ async function selectiveScanStep(a, device) {
   if (device && a.channels * a.order > 0) {
     try {
       return await selectiveScanStepGpu(device, a);
-    } catch (e13) {
+    } catch {
     }
   }
   return selectiveScanStepCpu(a);
@@ -3500,7 +3503,7 @@ function latentResidualBiasScale(mode, useImg2Img, img2imgNoiseScale) {
 }
 function applyToLatent(args) {
   const { ctx, latent } = args;
-  const noiseScale = _nullishCoalesce(args.noiseScale, () => ( 1));
+  const noiseScale = args.noiseScale ?? 1;
   if (ctx.strength <= 0 || noiseScale <= 0) return latent;
   const channels = 4;
   const spatial = latent.length / channels;
@@ -3516,7 +3519,7 @@ function applyToLatent(args) {
   return out;
 }
 async function advanceState(state, input, opts = {}) {
-  const decay = _nullishCoalesce(opts.decay, () => ( DEFAULT_SCAN_DECAY));
+  const decay = opts.decay ?? DEFAULT_SCAN_DECAY;
   const pooled = new Float32Array(state.channels);
   const stride = Math.max(1, Math.floor(input.length / state.channels));
   for (let c = 0; c < state.channels; c++) {
@@ -3638,9 +3641,9 @@ function parabolicOffset(sm1, s0, sp1) {
   return off < -0.5 ? -0.5 : off > 0.5 ? 0.5 : off;
 }
 function estimateBlockMotion(a, b, width, height, opts = {}) {
-  const blockSize = Math.max(4, Math.floor(_nullishCoalesce(opts.blockSize, () => ( 16))));
-  const searchRadius = Math.max(1, Math.floor(_nullishCoalesce(opts.searchRadius, () => ( 8))));
-  const levels = Math.max(1, Math.floor(_nullishCoalesce(opts.levels, () => ( 3))));
+  const blockSize = Math.max(4, Math.floor(opts.blockSize ?? 16));
+  const searchRadius = Math.max(1, Math.floor(opts.searchRadius ?? 8));
+  const levels = Math.max(1, Math.floor(opts.levels ?? 3));
   const la = luma(a, width, height);
   const lb = luma(b, width, height);
   const cols = Math.ceil(width / blockSize);
@@ -3737,7 +3740,7 @@ function interpolateFrames(a, b, width, height, t, field) {
 }
 
 // src/engine/scene-planner.ts
-var _builderforcesdk = require('@seanhogg/builderforce-sdk');
+import { BuilderforceClient } from "@seanhogg/builderforce-sdk";
 var DEFAULT_PLANNER_MODEL = "googleai/gemini-2.5-flash";
 var CAMERA_MOVES = [
   "static",
@@ -3795,8 +3798,8 @@ var SHOT_PLANNER_SCHEMA = {
   }
 };
 async function planScene(opts, client) {
-  const c = _nullishCoalesce(client, () => ( new (0, _builderforcesdk.BuilderforceClient)({ apiKey: opts.apiKey, baseUrl: opts.baseUrl })));
-  const model = _nullishCoalesce(opts.plannerModel, () => ( DEFAULT_PLANNER_MODEL));
+  const c = client ?? new BuilderforceClient({ apiKey: opts.apiKey, baseUrl: opts.baseUrl });
+  const model = opts.plannerModel ?? DEFAULT_PLANNER_MODEL;
   const director = await directorPass(c, model, opts);
   const planner = await shotPlannerPass(c, model, opts, director);
   const shots = normaliseShotBudget(
@@ -3821,8 +3824,8 @@ Target length: ${opts.totalFrames} frames.`,
     signal: opts.signal
   });
   return {
-    treatment: typeof _optionalChain([parsed, 'optionalAccess', _107 => _107.treatment]) === "string" ? parsed.treatment : opts.request,
-    characters: Array.isArray(_optionalChain([parsed, 'optionalAccess', _108 => _108.characters])) ? parsed.characters : []
+    treatment: typeof parsed?.treatment === "string" ? parsed.treatment : opts.request,
+    characters: Array.isArray(parsed?.characters) ? parsed.characters : []
   };
 }
 async function shotPlannerPass(client, model, opts, director) {
@@ -3841,7 +3844,7 @@ Distribute exactly ${opts.totalFrames} frames across the shots.`,
     schema: SHOT_PLANNER_SCHEMA,
     signal: opts.signal
   });
-  return { shots: Array.isArray(_optionalChain([parsed, 'optionalAccess', _109 => _109.shots])) ? parsed.shots : [] };
+  return { shots: Array.isArray(parsed?.shots) ? parsed.shots : [] };
 }
 function cameraMoveToMotion(move) {
   switch (move) {
@@ -3923,20 +3926,20 @@ async function structuredCall(client, args) {
       signal: args.signal
     });
   } catch (err) {
-    if (_optionalChain([args, 'access', _110 => _110.signal, 'optionalAccess', _111 => _111.aborted]) || _optionalChain([err, 'optionalAccess', _112 => _112.name]) === "AbortError") throw err;
+    if (args.signal?.aborted || err?.name === "AbortError") throw err;
     return null;
   }
-  const text = _optionalChain([completion, 'access', _113 => _113.choices, 'optionalAccess', _114 => _114[0], 'optionalAccess', _115 => _115.message, 'optionalAccess', _116 => _116.content]);
+  const text = completion.choices?.[0]?.message?.content;
   if (!text || typeof text !== "string") return null;
   try {
     return JSON.parse(text);
-  } catch (e14) {
+  } catch {
     const start = text.indexOf("{");
     const end = text.lastIndexOf("}");
     if (start !== -1 && end > start) {
       try {
         return JSON.parse(text.slice(start, end + 1));
-      } catch (e15) {
+      } catch {
         return null;
       }
     }
@@ -3945,7 +3948,7 @@ async function structuredCall(client, args) {
 }
 
 // src/engine/frame-validator.ts
-
+import { BuilderforceClient as BuilderforceClient2 } from "@seanhogg/builderforce-sdk";
 var DEFAULT_VALIDATOR_MODEL = "googleai/gemini-2.5-flash";
 var DEFAULT_PASS_THRESHOLD = 0.6;
 var ISSUE_KINDS = [
@@ -3977,13 +3980,13 @@ var VALIDATION_SCHEMA = {
   }
 };
 async function validateFrame(opts, client) {
-  const threshold = _nullishCoalesce(opts.passThreshold, () => ( DEFAULT_PASS_THRESHOLD));
+  const threshold = opts.passThreshold ?? DEFAULT_PASS_THRESHOLD;
   const characterBlock = opts.characters && opts.characters.length > 0 ? `Characters that must appear exactly as described:
 ` + opts.characters.map((c) => `- ${c.name}: ${c.appearance}`).join("\n") : "No specific characters to verify.";
   try {
-    const c = _nullishCoalesce(client, () => ( new (0, _builderforcesdk.BuilderforceClient)({ apiKey: opts.apiKey, baseUrl: opts.baseUrl })));
+    const c = client ?? new BuilderforceClient2({ apiKey: opts.apiKey, baseUrl: opts.baseUrl });
     const completion = await c.chat.completions.create({
-      model: _nullishCoalesce(opts.validatorModel, () => ( DEFAULT_VALIDATOR_MODEL)),
+      model: opts.validatorModel ?? DEFAULT_VALIDATOR_MODEL,
       messages: [
         { role: "system", content: VALIDATOR_SYSTEM },
         {
@@ -4007,11 +4010,11 @@ ${characterBlock}`
       max_tokens: 600,
       signal: opts.signal
     });
-    const text = _optionalChain([completion, 'access', _117 => _117.choices, 'optionalAccess', _118 => _118[0], 'optionalAccess', _119 => _119.message, 'optionalAccess', _120 => _120.content]);
+    const text = completion.choices?.[0]?.message?.content;
     const verdict = parseVerdict(typeof text === "string" ? text : null);
     if (!verdict) return permissive();
     return { ok: verdict.score >= threshold, score: verdict.score, issues: verdict.issues };
-  } catch (e16) {
+  } catch {
     return permissive();
   }
 }
@@ -4023,13 +4026,13 @@ function parseVerdict(text) {
   let obj;
   try {
     obj = JSON.parse(text);
-  } catch (e17) {
+  } catch {
     const start = text.indexOf("{");
     const end = text.lastIndexOf("}");
     if (start === -1 || end <= start) return null;
     try {
       obj = JSON.parse(text.slice(start, end + 1));
-    } catch (e18) {
+    } catch {
       return null;
     }
   }
@@ -4051,10 +4054,10 @@ function clamp014(x) {
 }
 
 // src/engine/llm-bridge.ts
-
+import { BuilderforceClient as BuilderforceClient3 } from "@seanhogg/builderforce-sdk";
 var SYSTEM_PROMPT = 'You are a visual prompt engineer for a text-to-video diffusion model. Rewrite the user prompt into a single detailed paragraph optimized for a Stable Diffusion-class image model. Include: subject, action, environment, lighting, colour palette, camera angle, and a visual style descriptor (e.g. cinematic, anime, photoreal). Do not use newlines. Do not preface with "Here is" or any meta-commentary \u2014 output only the rewritten prompt. Keep it under 220 characters.';
 async function expandPrompt(opts) {
-  const client = new (0, _builderforcesdk.BuilderforceClient)({
+  const client = new BuilderforceClient3({
     apiKey: opts.apiKey,
     baseUrl: opts.baseUrl
   });
@@ -4065,7 +4068,7 @@ async function expandPrompt(opts) {
       // cascade if this is cooled, but we avoid relying on undocumented
       // "unknown id → substitute" behaviour that a future strict-pin mode
       // would break. Override via `promptModel` if a different model is wanted.
-      model: _nullishCoalesce(opts.promptModel, () => ( "googleai/gemini-2.5-flash-lite")),
+      model: opts.promptModel ?? "googleai/gemini-2.5-flash-lite",
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: opts.prompt }
@@ -4077,10 +4080,10 @@ async function expandPrompt(opts) {
       signal: opts.signal
     });
   } catch (err) {
-    if (_optionalChain([opts, 'access', _121 => _121.signal, 'optionalAccess', _122 => _122.aborted]) || _optionalChain([err, 'optionalAccess', _123 => _123.name]) === "AbortError") throw err;
+    if (opts.signal?.aborted || err?.name === "AbortError") throw err;
     return opts.prompt;
   }
-  const text = _optionalChain([completion, 'access', _124 => _124.choices, 'optionalAccess', _125 => _125[0], 'optionalAccess', _126 => _126.message, 'optionalAccess', _127 => _127.content, 'optionalAccess', _128 => _128.trim, 'call', _129 => _129()]);
+  const text = completion.choices?.[0]?.message?.content?.trim();
   if (!text) {
     return opts.prompt;
   }
@@ -4088,7 +4091,7 @@ async function expandPrompt(opts) {
 }
 
 // src/engine/webcodecs-muxer.ts
-var _mp4muxer = require('mp4-muxer');
+import { Muxer as Mp4Muxer, ArrayBufferTarget as Mp4Target } from "mp4-muxer";
 var AVC_CODEC_CANDIDATES = [
   "avc1.42001f",
   "avc1.42E01E",
@@ -4106,11 +4109,11 @@ async function firstSupportedCodec(candidates, opts, probe) {
         codec,
         width: opts.width,
         height: opts.height,
-        bitrate: _nullishCoalesce(opts.bitrate, () => ( 2e6)),
+        bitrate: opts.bitrate ?? 2e6,
         framerate: opts.fps
       });
-      if (_optionalChain([res, 'optionalAccess', _130 => _130.supported])) return codec;
-    } catch (e19) {
+      if (res?.supported) return codec;
+    } catch {
     }
   }
   return null;
@@ -4124,8 +4127,8 @@ var ENCODING_TABLE = [
     extension: "mp4",
     codecs: AVC_CODEC_CANDIDATES,
     async createMuxer(_codec, opts) {
-      const muxer = new (0, _mp4muxer.Muxer)({
-        target: new (0, _mp4muxer.ArrayBufferTarget)(),
+      const muxer = new Mp4Muxer({
+        target: new Mp4Target(),
         video: { codec: "avc", width: opts.width, height: opts.height, frameRate: opts.fps },
         fastStart: "in-memory"
       });
@@ -4154,7 +4157,7 @@ var ENCODING_TABLE = [
   }
 ];
 async function createWebmMuxer(codec, opts) {
-  const { Muxer, ArrayBufferTarget } = await Promise.resolve().then(() => _interopRequireWildcard(require("webm-muxer")));
+  const { Muxer, ArrayBufferTarget } = await import("webm-muxer");
   const muxer = new Muxer({
     target: new ArrayBufferTarget(),
     video: { codec, width: opts.width, height: opts.height, frameRate: opts.fps }
@@ -4185,7 +4188,7 @@ var UnsupportedVideoEncodingError = class extends Error {
   }
 };
 function videoExtensionForMime(mimeType) {
-  return _nullishCoalesce(_optionalChain([ENCODING_TABLE, 'access', _131 => _131.find, 'call', _132 => _132((r) => r.mimeType === mimeType.split(";")[0].trim()), 'optionalAccess', _133 => _133.extension]), () => ( "mp4"));
+  return ENCODING_TABLE.find((r) => r.mimeType === mimeType.split(";")[0].trim())?.extension ?? "mp4";
 }
 async function muxFramesToVideo(frames, opts) {
   if (typeof VideoEncoder === "undefined") {
@@ -4205,12 +4208,12 @@ async function muxFramesToVideo(frames, opts) {
     codec,
     width: opts.width,
     height: opts.height,
-    bitrate: _nullishCoalesce(opts.bitrate, () => ( 2e6)),
+    bitrate: opts.bitrate ?? 2e6,
     framerate: opts.fps
   });
   const microsPerFrame = Math.round(1e6 / opts.fps);
   for (let i = 0; i < frames.length; i++) {
-    if (_optionalChain([opts, 'access', _134 => _134.signal, 'optionalAccess', _135 => _135.aborted])) {
+    if (opts.signal?.aborted) {
       encoder.close();
       throw new DOMException("Mux aborted", "AbortError");
     }
@@ -4267,7 +4270,7 @@ async function loadWebDitBundle(descriptor, opts) {
     );
   }
   const bundleUrl = descriptor.bundleUrl;
-  const weightSources = _nullishCoalesce(opts.weightSources, () => ( WEBDIT_WEIGHT_SOURCES));
+  const weightSources = opts.weightSources ?? WEBDIT_WEIGHT_SOURCES;
   const onProgress = opts.onProgress;
   configureOnnxRuntime();
   await configureWebGpuOrt();
@@ -4299,7 +4302,7 @@ async function loadWebDitBundle(descriptor, opts) {
     files[rel] = await fetchBundleFile(rel);
   }
   reportProgress(`Building WebDiT bundle (${manifest.backend} backend)\u2026`, onProgress);
-  const { loadBundleFromBuffers } = await Promise.resolve().then(() => _interopRequireWildcard(require("./webdit-runtime-PEHGCXUZ.cjs")));
+  const { loadBundleFromBuffers } = await import("./webdit-runtime-PVZD3PFY.mjs");
   const bundle = await loadBundleFromBuffers(manifest, files);
   reportProgress(`WebDiT bundle ready \u2014 ${descriptor.id} (${manifest.architecture}).`, onProgress);
   return bundle;
@@ -4327,9 +4330,9 @@ function collectBundleFilePaths(manifest) {
   return paths;
 }
 async function runWebDitDenoise(bundle, args) {
-  const { runDenoiseLoop } = await Promise.resolve().then(() => _interopRequireWildcard(require("./webdit-runtime-PEHGCXUZ.cjs")));
+  const { runDenoiseLoop } = await import("./webdit-runtime-PVZD3PFY.mjs");
   const onProgress = args.onProgress;
-  const frameOffset = _nullishCoalesce(args.frameOffset, () => ( 0));
+  const frameOffset = args.frameOffset ?? 0;
   reportProgress("Running WebDiT denoise loop\u2026", onProgress);
   const result = await runDenoiseLoop(bundle, {
     prompt: args.prompt,
@@ -4352,7 +4355,7 @@ async function runWebDitDenoise(bundle, args) {
     );
     frames[i] = bitmap;
     muxFrames[i] = { rgba };
-    _optionalChain([args, 'access', _136 => _136.onFrame, 'optionalCall', _137 => _137(frameOffset + i, bitmap, args.mambaState)]);
+    args.onFrame?.(frameOffset + i, bitmap, args.mambaState);
   }
   return { frames, muxFrames, width: result.width, height: result.height };
 }
@@ -4396,19 +4399,19 @@ var VideoEngine = class _VideoEngine {
     this.lcmResidency = lcmResidency;
     this.probed = probed;
   }
-  
-  
-  
-  
-  
-  
-  
+  opts;
+  diffusion;
+  mambaState;
+  activeDevice;
+  engineKind;
+  webditBundle;
+  lcmResidency;
   /** The probed device this instance runs on (its GPUDevice runs the Mamba
    *  state advance). The refinement-pass engine is built on the same target by
    *  `lcmResidency.createEngine` — the two-pass quality chain (draft model →
    *  dispose → refinement model) is lcm-diffusion only (cross-family
    *  refinement is rejected in `create()` before either engine is built). */
-  
+  probed;
   /**
    * Construct an engine bound to the host's best available hardware. Returns
    * `null` when no device path is viable — the consumer should render an
@@ -4427,20 +4430,20 @@ var VideoEngine = class _VideoEngine {
     if (descriptor.engine === "webdit-dit") {
       return _VideoEngine.createWebDit(options, descriptor);
     }
-    reportProgress(`Probing hardware (target: ${_nullishCoalesce(options.device, () => ( "auto"))})\u2026`, options.onProgress);
-    const probed = await _chunkJ7SXTSFIcjs.probeDevice.call(void 0, _nullishCoalesce(options.device, () => ( "auto")));
+    reportProgress(`Probing hardware (target: ${options.device ?? "auto"})\u2026`, options.onProgress);
+    const probed = await probeDevice(options.device ?? "auto");
     if (!probed) return null;
     reportProgress(`Hardware ready: ${probed.label} (${probed.kind}).`, options.onProgress);
-    const width = _nullishCoalesce(options.width, () => ( DEFAULT_WIDTH));
-    const height = _nullishCoalesce(options.height, () => ( DEFAULT_HEIGHT));
-    const weightSources = _nullishCoalesce(options.weightSources, () => ( DEFAULT_WEIGHT_SOURCES));
+    const width = options.width ?? DEFAULT_WIDTH;
+    const height = options.height ?? DEFAULT_HEIGHT;
+    const weightSources = options.weightSources ?? DEFAULT_WEIGHT_SOURCES;
     const { model, refinementModel, apiKey } = options;
     const r2Base = deriveR2Base(options.baseUrl);
     const residency = new LcmResidency({ probed, model, refinementModel, apiKey, weightSources, r2Base });
     const diffusion = residency.createEngine(options.model, { width, height, onProgress: options.onProgress });
     await diffusion.init();
     residency.prefetchRefinement();
-    const state = _nullishCoalesce(options.mambaState, () => ( emptyState({ dim: 64, order: 4, channels: 16 })));
+    const state = options.mambaState ?? emptyState({ dim: 64, order: 4, channels: 16 });
     return new _VideoEngine(
       { ...options, weightSources, width, height },
       diffusion,
@@ -4464,7 +4467,7 @@ var VideoEngine = class _VideoEngine {
    */
   static async createWebDit(options, descriptor) {
     reportProgress("Probing hardware (WebDiT requires WebGPU \u2014 no CPU/WebNN fallback)\u2026", options.onProgress);
-    const probed = await _chunkJ7SXTSFIcjs.probeDevice.call(void 0, "webgpu");
+    const probed = await probeDevice("webgpu");
     if (!probed) return null;
     if (!descriptor.available || !descriptor.bundleUrl) {
       reportProgress(
@@ -4473,15 +4476,15 @@ var VideoEngine = class _VideoEngine {
       );
       return null;
     }
-    const width = _nullishCoalesce(options.width, () => ( DEFAULT_WIDTH));
-    const height = _nullishCoalesce(options.height, () => ( DEFAULT_HEIGHT));
-    const weightSources = _nullishCoalesce(options.weightSources, () => ( DEFAULT_WEIGHT_SOURCES));
+    const width = options.width ?? DEFAULT_WIDTH;
+    const height = options.height ?? DEFAULT_HEIGHT;
+    const weightSources = options.weightSources ?? DEFAULT_WEIGHT_SOURCES;
     const bundle = await loadWebDitBundle(descriptor, {
       apiKey: options.apiKey,
       weightSources,
       onProgress: options.onProgress
     });
-    const state = _nullishCoalesce(options.mambaState, () => ( emptyState({ dim: 64, order: 4, channels: 16 })));
+    const state = options.mambaState ?? emptyState({ dim: 64, order: 4, channels: 16 });
     return new _VideoEngine(
       { ...options, weightSources, width, height },
       null,
@@ -4506,11 +4509,11 @@ var VideoEngine = class _VideoEngine {
   async runGenerate(args) {
     const start = performance.now();
     const descriptor = MODEL_REGISTRY[this.opts.model];
-    const steps = _nullishCoalesce(args.steps, () => ( descriptor.defaultSteps));
-    const guidance = _nullishCoalesce(args.guidance, () => ( descriptor.defaultGuidance));
-    const seed = _nullishCoalesce(args.seed, () => ( Date.now()));
-    const width = _nullishCoalesce(this.opts.width, () => ( DEFAULT_WIDTH));
-    const height = _nullishCoalesce(this.opts.height, () => ( DEFAULT_HEIGHT));
+    const steps = args.steps ?? descriptor.defaultSteps;
+    const guidance = args.guidance ?? descriptor.defaultGuidance;
+    const seed = args.seed ?? Date.now();
+    const width = this.opts.width ?? DEFAULT_WIDTH;
+    const height = this.opts.height ?? DEFAULT_HEIGHT;
     const onProgress = args.onProgress;
     if (!args.skipPromptExpansion) {
       reportProgress("Expanding prompt via Builderforce LLM gateway\u2026", onProgress);
@@ -4522,7 +4525,7 @@ var VideoEngine = class _VideoEngine {
       prompt: args.prompt,
       signal: args.signal
     });
-    _optionalChain([args, 'access', _138 => _138.onPromptExpanded, 'optionalCall', _139 => _139(resolvedPrompt)]);
+    args.onPromptExpanded?.(resolvedPrompt);
     if (this.engineKind === "webdit-dit") {
       reportProgress("Generating via WebDiT diffusion-transformer engine\u2026", onProgress);
       const result = await generateWebDitClip(this.webditBundle, {
@@ -4545,8 +4548,8 @@ var VideoEngine = class _VideoEngine {
     if (descriptor.engine !== "lcm-diffusion") {
       throw new Error(`VideoEngine.generate: unexpected engine '${descriptor.engine}' for model '${this.opts.model}'.`);
     }
-    const coherenceMode = _nullishCoalesce(args.coherence, () => ( DEFAULT_COHERENCE));
-    const coherenceStrength = _nullishCoalesce(args.coherenceStrength, () => ( DEFAULT_COHERENCE_STRENGTH));
+    const coherenceMode = args.coherence ?? DEFAULT_COHERENCE;
+    const coherenceStrength = args.coherenceStrength ?? DEFAULT_COHERENCE_STRENGTH;
     reportProgress("Encoding prompt with CLIP text encoder\u2026", onProgress);
     const promptEmbedding = await this.lcmDiffusion.embedPrompt(resolvedPrompt);
     const negativeEmbedding = args.negativePrompt ? await this.lcmDiffusion.embedPrompt(args.negativePrompt) : null;
@@ -4559,12 +4562,12 @@ var VideoEngine = class _VideoEngine {
       coherenceMode,
       coherenceStrength,
       seed,
-      motionAmount: clamp015(_nullishCoalesce(args.motionAmount, () => ( DEFAULT_MOTION_AMOUNT))),
-      imgToImgStrength: clamp015(_nullishCoalesce(args.imgToImgStrength, () => ( 0))),
+      motionAmount: clamp015(args.motionAmount ?? DEFAULT_MOTION_AMOUNT),
+      imgToImgStrength: clamp015(args.imgToImgStrength ?? 0),
       anchorRefreshInterval: normaliseRefreshInterval(args.anchorRefreshInterval),
       cameraMotion: args.cameraMotion,
       interpolationFactor: normaliseFactor(args.interpolationFactor),
-      interpolationBackend: _nullishCoalesce(args.interpolationBackend, () => ( "latent-slerp")),
+      interpolationBackend: args.interpolationBackend ?? "latent-slerp",
       width,
       height,
       label: "Frame",
@@ -4580,14 +4583,14 @@ var VideoEngine = class _VideoEngine {
         seed,
         width,
         height,
-        refinementStrength: clamp015(_nullishCoalesce(args.refinementStrength, () => ( DEFAULT_REFINEMENT_STRENGTH))),
+        refinementStrength: clamp015(args.refinementStrength ?? DEFAULT_REFINEMENT_STRENGTH),
         onProgress,
         onFrame: args.onFrame,
         signal: args.signal
       });
     }
-    const finalFrames = _nullishCoalesce(_optionalChain([refined, 'optionalAccess', _140 => _140.frames]), () => ( clip.frames));
-    const finalMuxFrames = _nullishCoalesce(_optionalChain([refined, 'optionalAccess', _141 => _141.muxFrames]), () => ( clip.muxFrames));
+    const finalFrames = refined?.frames ?? clip.frames;
+    const finalMuxFrames = refined?.muxFrames ?? clip.muxFrames;
     reportProgress(`Encoding ${finalFrames.length} frames to MP4\u2026`, onProgress);
     const { blob } = await muxFramesToVideo(finalMuxFrames, {
       width,
@@ -4624,8 +4627,8 @@ var VideoEngine = class _VideoEngine {
   async runStoryboard(args) {
     const start = performance.now();
     const descriptor = MODEL_REGISTRY[this.opts.model];
-    const width = _nullishCoalesce(this.opts.width, () => ( DEFAULT_WIDTH));
-    const height = _nullishCoalesce(this.opts.height, () => ( DEFAULT_HEIGHT));
+    const width = this.opts.width ?? DEFAULT_WIDTH;
+    const height = this.opts.height ?? DEFAULT_HEIGHT;
     const onProgress = args.onProgress;
     if (this.engineKind === "webdit-dit") {
       if (descriptor.engine !== "webdit-dit") {
@@ -4640,11 +4643,11 @@ var VideoEngine = class _VideoEngine {
         `VideoEngine.generateStoryboard: unexpected engine '${descriptor.engine}' for model '${this.opts.model}'.`
       );
     }
-    const steps = _nullishCoalesce(args.steps, () => ( descriptor.defaultSteps));
-    const guidance = _nullishCoalesce(args.guidance, () => ( descriptor.defaultGuidance));
-    const coherenceMode = _nullishCoalesce(args.coherence, () => ( DEFAULT_COHERENCE));
-    const coherenceStrength = _nullishCoalesce(args.coherenceStrength, () => ( DEFAULT_COHERENCE_STRENGTH));
-    const seedBase = _nullishCoalesce(args.seed, () => ( Date.now()));
+    const steps = args.steps ?? descriptor.defaultSteps;
+    const guidance = args.guidance ?? descriptor.defaultGuidance;
+    const coherenceMode = args.coherence ?? DEFAULT_COHERENCE;
+    const coherenceStrength = args.coherenceStrength ?? DEFAULT_COHERENCE_STRENGTH;
+    const seedBase = args.seed ?? Date.now();
     const interpolationFactor = normaliseFactor(args.interpolationFactor);
     const timesteps = trimTimesteps(descriptor.defaultTimesteps, steps);
     const { storyboard } = args;
@@ -4652,7 +4655,7 @@ var VideoEngine = class _VideoEngine {
     const allMuxFrames = [];
     let allLatents = [];
     const validations = [];
-    const maxRetries = args.validate ? Math.max(0, Math.floor(_nullishCoalesce(args.maxValidationRetries, () => ( 1)))) : 0;
+    const maxRetries = args.validate ? Math.max(0, Math.floor(args.maxValidationRetries ?? 1)) : 0;
     let globalIdx = 0;
     for (let s = 0; s < storyboard.shots.length; s++) {
       throwIfAborted(args.signal);
@@ -4674,9 +4677,9 @@ var VideoEngine = class _VideoEngine {
         guidance,
         coherenceMode,
         coherenceStrength,
-        motionAmount: clamp015(_nullishCoalesce(args.motionAmount, () => ( DEFAULT_MOTION_AMOUNT))),
+        motionAmount: clamp015(args.motionAmount ?? DEFAULT_MOTION_AMOUNT),
         interpolationFactor,
-        interpolationBackend: _nullishCoalesce(args.interpolationBackend, () => ( "latent-slerp")),
+        interpolationBackend: args.interpolationBackend ?? "latent-slerp",
         width,
         height,
         frameOffset: globalIdx,
@@ -4695,7 +4698,7 @@ var VideoEngine = class _VideoEngine {
       allMuxFrames.push(...clip.muxFrames);
       allLatents.push(...clip.latents);
       globalIdx += clip.frames.length;
-      _optionalChain([args, 'access', _142 => _142.onShot, 'optionalCall', _143 => _143(s, shot, validation)]);
+      args.onShot?.(s, shot, validation);
     }
     let finalFrames = allFrames;
     let finalMuxFrames = allMuxFrames;
@@ -4751,9 +4754,9 @@ var VideoEngine = class _VideoEngine {
    * on this path).
    */
   async generateWebDitStoryboard(args, descriptor, width, height, onProgress, start) {
-    const steps = _nullishCoalesce(args.steps, () => ( descriptor.defaultSteps));
-    const guidance = _nullishCoalesce(args.guidance, () => ( descriptor.defaultGuidance));
-    const seedBase = _nullishCoalesce(args.seed, () => ( Date.now()));
+    const steps = args.steps ?? descriptor.defaultSteps;
+    const guidance = args.guidance ?? descriptor.defaultGuidance;
+    const seedBase = args.seed ?? Date.now();
     const { storyboard } = args;
     const allFrames = [];
     const allMuxFrames = [];
@@ -4783,7 +4786,7 @@ var VideoEngine = class _VideoEngine {
       allFrames.push(...shotResult.frames);
       allMuxFrames.push(...shotResult.muxFrames);
       globalIdx += shotResult.frames.length;
-      _optionalChain([args, 'access', _144 => _144.onShot, 'optionalCall', _145 => _145(s, shot, null)]);
+      args.onShot?.(s, shot, null);
     }
     reportProgress(`Encoding ${allFrames.length} frames to MP4\u2026`, onProgress);
     const { blob } = await muxFramesToVideo(allMuxFrames, {
@@ -4859,8 +4862,8 @@ var VideoEngine = class _VideoEngine {
         signal: args.signal,
         onProgress: args.onProgress
       }) : null;
-      const score = _nullishCoalesce(_optionalChain([validation, 'optionalAccess', _146 => _146.score]), () => ( 1));
-      const prevBestScore = _nullishCoalesce(_optionalChain([best, 'optionalAccess', _147 => _147.validation, 'optionalAccess', _148 => _148.score]), () => ( -1));
+      const score = validation?.score ?? 1;
+      const prevBestScore = best?.validation?.score ?? -1;
       if (!best || score > prevBestScore) {
         if (best) closeClip(best.clip);
         best = { clip, validation, state: this.mambaState };
@@ -4945,7 +4948,7 @@ var VideoEngine = class _VideoEngine {
         if (cameraMotion && (cameraMotion.dx !== 0 || cameraMotion.dy !== 0)) {
           transformed = shiftLatent(transformed, latentShape, cameraMotion.dx, cameraMotion.dy);
         }
-        if (_optionalChain([cameraMotion, 'optionalAccess', _149 => _149.zoom]) && cameraMotion.zoom !== 1) {
+        if (cameraMotion?.zoom && cameraMotion.zoom !== 1) {
           transformed = scaleLatent(transformed, latentShape, cameraMotion.zoom);
         }
         const shifted = transformed;
@@ -4993,7 +4996,7 @@ var VideoEngine = class _VideoEngine {
       });
       keyframes.push({ outputIndex: frameIdx, latent: finalLatent });
       keyframeOutputs.push({ rgba, bitmap, pixels });
-      _optionalChain([onFrame, 'optionalCall', _150 => _150(frameOffset + frameIdx, bitmap, this.mambaState)]);
+      onFrame?.(frameOffset + frameIdx, bitmap, this.mambaState);
     }
     const slots = buildInterpolatedSequence(keyframes);
     const frames = new Array(frameCount);
@@ -5049,7 +5052,7 @@ var VideoEngine = class _VideoEngine {
       );
       frames[slot.outputIndex] = bitmap;
       muxFrames[slot.outputIndex] = { rgba };
-      _optionalChain([onFrame, 'optionalCall', _151 => _151(frameOffset + slot.outputIndex, bitmap, this.mambaState)]);
+      onFrame?.(frameOffset + slot.outputIndex, bitmap, this.mambaState);
     }
     return { frames, muxFrames, latents };
   }
@@ -5120,13 +5123,13 @@ var VideoEngine = class _VideoEngine {
       );
       try {
         clip.frames[i].close();
-      } catch (e20) {
+      } catch {
       }
       frames[i] = bitmap;
       muxFrames[i] = { rgba };
       outLatents[i] = refinedLatent;
       refinedCount++;
-      _optionalChain([opts, 'access', _152 => _152.onFrame, 'optionalCall', _153 => _153(i, bitmap, this.mambaState)]);
+      opts.onFrame?.(i, bitmap, this.mambaState);
     }
     reportProgress(`Refinement pass complete (${refinedCount}/${latents.length} frames refined).`, onProgress);
     return { frames, muxFrames, latents: outLatents };
@@ -5176,7 +5179,7 @@ var VideoEngine = class _VideoEngine {
         passThreshold: ctx.passThreshold,
         signal: ctx.signal
       });
-    } catch (e21) {
+    } catch {
       return null;
     }
   }
@@ -5193,9 +5196,9 @@ var VideoEngine = class _VideoEngine {
    *  dispose the engine cannot be reused — create a new one with
    *  VideoEngine.create. */
   async dispose() {
-    _optionalChain([this, 'access', _154 => _154.lcmResidency, 'optionalAccess', _155 => _155.dispose, 'call', _156 => _156()]);
-    await _optionalChain([this, 'access', _157 => _157.diffusion, 'optionalAccess', _158 => _158.dispose, 'call', _159 => _159()]);
-    await _optionalChain([this, 'access', _160 => _160.webditBundle, 'optionalAccess', _161 => _161.unload, 'call', _162 => _162()]);
+    this.lcmResidency?.dispose();
+    await this.diffusion?.dispose();
+    await this.webditBundle?.unload();
   }
   /**
    * Non-null accessor for the lcm-diffusion engine. Every internal caller of
@@ -5221,7 +5224,7 @@ function closeClip(clip) {
   for (const bm of clip.frames) {
     try {
       bm.close();
-    } catch (e22) {
+    } catch {
     }
   }
 }
@@ -5265,8 +5268,8 @@ async function readManifest(model) {
   if (!buf) return null;
   try {
     const parsed = JSON.parse(new TextDecoder().decode(buf));
-    return _optionalChain([parsed, 'optionalAccess', _163 => _163.v]) === 1 && parsed.sizes ? parsed : null;
-  } catch (e23) {
+    return parsed?.v === 1 && parsed.sizes ? parsed : null;
+  } catch {
     return null;
   }
 }
@@ -5299,28 +5302,28 @@ async function prepareModelOffline(opts) {
   if (!store.canPersist()) throw new Error("Offline storage (IndexedDB) is not available in this browser.");
   const source = {
     apiKey: opts.authToken,
-    weightSources: _nullishCoalesce(opts.weightSources, () => ( DEFAULT_WEIGHT_SOURCES)),
+    weightSources: opts.weightSources ?? DEFAULT_WEIGHT_SOURCES,
     r2Base: deriveR2Base(opts.baseUrl)
   };
   const files = modelWeightFiles(descriptor);
   const previous = await readManifest(model);
   const sizes = {};
   for (const f of files) {
-    const known = _optionalChain([previous, 'optionalAccess', _164 => _164.sizes, 'access', _165 => _165[weightKey(model, f)]]);
+    const known = previous?.sizes[weightKey(model, f)];
     if (known !== void 0) sizes[weightKey(model, f)] = known;
   }
   let doneBytes = 0;
   for (let i = 0; i < files.length; i++) {
-    if (_optionalChain([signal, 'optionalAccess', _166 => _166.aborted])) throw abortError();
+    if (signal?.aborted) throw abortError();
     const file = files[i];
     const key = weightKey(model, file);
     const report = (current, currentTotal) => {
       const projected = files.map((f) => sizes[weightKey(model, f)]);
       const totalBytes = currentTotal !== null && projected.every((s, idx) => s !== void 0 || idx === i) ? projected.reduce((sum, s, idx) => sum + (idx === i ? currentTotal : s), 0) : null;
-      _optionalChain([opts, 'access', _167 => _167.onProgress, 'optionalCall', _168 => _168({ loadedBytes: doneBytes + current, totalBytes, file, fileIndex: i + 1, fileCount: files.length })]);
+      opts.onProgress?.({ loadedBytes: doneBytes + current, totalBytes, file, fileIndex: i + 1, fileCount: files.length });
     };
     if (await store.has(key)) {
-      const size = _nullishCoalesce(sizes[key], () => ( 0));
+      const size = sizes[key] ?? 0;
       doneBytes += size;
       report(0, size || null);
       continue;
@@ -5337,19 +5340,19 @@ async function prepareModelOffline(opts) {
         }
       });
     } catch (err) {
-      if (_optionalChain([signal, 'optionalAccess', _169 => _169.aborted])) throw abortError();
+      if (signal?.aborted) throw abortError();
       throw err;
     }
     if (persistFailed) throw new Error(`${file} could not be saved for offline use (storage full or blocked).`);
     sizes[key] = buffer.byteLength;
     doneBytes += buffer.byteLength;
   }
-  if (_optionalChain([signal, 'optionalAccess', _170 => _170.aborted])) throw abortError();
+  if (signal?.aborted) throw abortError();
   let tokenizerBytes;
   try {
     tokenizerBytes = await storeTokenizerFiles(descriptor.tokenizerRepo, signal);
   } catch (err) {
-    if (_optionalChain([signal, 'optionalAccess', _171 => _171.aborted])) throw abortError();
+    if (signal?.aborted) throw abortError();
     throw err;
   }
   const manifest = { v: 1, sizes, tokenizerBytes };
@@ -5358,17 +5361,17 @@ async function prepareModelOffline(opts) {
 }
 
 // src/engine/voice/audio-frames.ts
-var _retrieval = require('@seanhogg/builderforce-memory/retrieval');
+import { cosineSimilarity as memoryCosineSimilarity } from "@seanhogg/builderforce-memory/retrieval";
 var DEFAULT_SAMPLE_RATE = 24e3;
 var DEFAULT_FRAME_LENGTH = 1024;
 var DEFAULT_HOP_LENGTH = 256;
 var DEFAULT_NUM_MELS = 80;
 function defaultMelConfig(overrides = {}) {
   return {
-    sampleRate: _nullishCoalesce(overrides.sampleRate, () => ( DEFAULT_SAMPLE_RATE)),
-    frameLength: _nullishCoalesce(overrides.frameLength, () => ( DEFAULT_FRAME_LENGTH)),
-    hopLength: _nullishCoalesce(overrides.hopLength, () => ( DEFAULT_HOP_LENGTH)),
-    numMels: _nullishCoalesce(overrides.numMels, () => ( DEFAULT_NUM_MELS))
+    sampleRate: overrides.sampleRate ?? DEFAULT_SAMPLE_RATE,
+    frameLength: overrides.frameLength ?? DEFAULT_FRAME_LENGTH,
+    hopLength: overrides.hopLength ?? DEFAULT_HOP_LENGTH,
+    numMels: overrides.numMels ?? DEFAULT_NUM_MELS
   };
 }
 var hannCache = /* @__PURE__ */ new Map();
@@ -5581,14 +5584,14 @@ function cosineSimilarity(a, b) {
   if (a.length !== b.length) {
     throw new Error(`cosineSimilarity: length mismatch (${a.length} vs ${b.length})`);
   }
-  return _retrieval.cosineSimilarity.call(void 0, a, b);
+  return memoryCosineSimilarity(a, b);
 }
 
 // src/engine/voice/speaker-encoder.ts
 var DEFAULT_EMBEDDING_DIM = 256;
 function encodeSpeaker(reference, options = {}) {
-  const embeddingDim = _nullishCoalesce(options.embeddingDim, () => ( DEFAULT_EMBEDDING_DIM));
-  const sampleRate = _nullishCoalesce(options.sampleRate, () => ( reference.sampleRate));
+  const embeddingDim = options.embeddingDim ?? DEFAULT_EMBEDDING_DIM;
+  const sampleRate = options.sampleRate ?? reference.sampleRate;
   const numMels = options.numMels;
   const mel = melSpectrogram(reference.samples, { sampleRate, ...numMels ? { numMels } : {} });
   if (mel.frames.length === 0) {
@@ -5645,11 +5648,11 @@ function verifySpeaker(a, b, threshold = 0.75) {
 var DEFAULT_NUM_QUANTIZERS = 4;
 var DEFAULT_CODEBOOK_SIZE = 256;
 var NeuralCodec = class {
-  
-  
-  
+  config;
+  numQuantizers;
+  codebookSize;
   /** `[quantizer][entry] = mel-dim centroid`. */
-  
+  codebooks;
   constructor(options = {}) {
     this.config = defaultMelConfig({
       ...options.sampleRate ? { sampleRate: options.sampleRate } : {},
@@ -5657,9 +5660,9 @@ var NeuralCodec = class {
       ...options.frameLength ? { frameLength: options.frameLength } : {},
       ...options.hopLength ? { hopLength: options.hopLength } : {}
     });
-    this.numQuantizers = _nullishCoalesce(options.numQuantizers, () => ( DEFAULT_NUM_QUANTIZERS));
-    this.codebookSize = _nullishCoalesce(options.codebookSize, () => ( DEFAULT_CODEBOOK_SIZE));
-    this.codebooks = _nullishCoalesce(options.codebooks, () => ( buildSeededCodebooks(this.numQuantizers, this.codebookSize, this.config.numMels)));
+    this.numQuantizers = options.numQuantizers ?? DEFAULT_NUM_QUANTIZERS;
+    this.codebookSize = options.codebookSize ?? DEFAULT_CODEBOOK_SIZE;
+    this.codebooks = options.codebooks ?? buildSeededCodebooks(this.numQuantizers, this.codebookSize, this.config.numMels);
     if (this.codebooks.length !== this.numQuantizers) {
       throw new Error(
         `NeuralCodec: ${this.codebooks.length} codebooks for ${this.numQuantizers} quantizers`
@@ -5766,7 +5769,7 @@ var TEXT_VOCAB_SIZE = ALPHABET.length + 1;
 function tokenizeText(text) {
   const normalized = text.toLowerCase().replace(/\s+/g, " ").trim();
   const tokens = [];
-  for (const ch of normalized) tokens.push(_nullishCoalesce(CHAR_TO_ID.get(ch), () => ( 0)));
+  for (const ch of normalized) tokens.push(CHAR_TO_ID.get(ch) ?? 0);
   const words = [];
   let cursor = 0;
   for (const word of normalized.split(" ")) {
@@ -5790,27 +5793,27 @@ var DEFAULTS = {
   charsPerSecond: 14,
   hiddenDim: 256
 };
-var SSMAcousticModel = (_class5 = class {
-  
+var SSMAcousticModel = class {
+  cfg;
   /** Hashed character-embedding table [vocab][hiddenDim]. */
-  
+  charEmbed;
   /** Speaker-embedding → hidden projection (sign matrix), built lazily per
    *  speaker-dim so a mismatched embedding can't silently mis-multiply. */
-  __init18() {this.speakerProj = null}
+  speakerProj = null;
   /** Per-quantizer output projection: hidden → codebookSize logits. */
-  
+  outProj;
   /** SSM per-channel decay (diagonal A), stable in [0.5, 0.99). */
-  
-  constructor(options = {}) {;_class5.prototype.__init18.call(this);
+  decay;
+  constructor(options = {}) {
     this.cfg = {
-      sampleRate: _nullishCoalesce(options.sampleRate, () => ( DEFAULTS.sampleRate)),
-      numMels: _nullishCoalesce(options.numMels, () => ( DEFAULTS.numMels)),
-      hopLength: _nullishCoalesce(options.hopLength, () => ( DEFAULTS.hopLength)),
-      frameLength: _nullishCoalesce(options.frameLength, () => ( DEFAULTS.frameLength)),
-      numQuantizers: _nullishCoalesce(options.numQuantizers, () => ( DEFAULTS.numQuantizers)),
-      codebookSize: _nullishCoalesce(options.codebookSize, () => ( DEFAULTS.codebookSize)),
-      charsPerSecond: _nullishCoalesce(options.charsPerSecond, () => ( DEFAULTS.charsPerSecond)),
-      hiddenDim: _nullishCoalesce(options.hiddenDim, () => ( DEFAULTS.hiddenDim))
+      sampleRate: options.sampleRate ?? DEFAULTS.sampleRate,
+      numMels: options.numMels ?? DEFAULTS.numMels,
+      hopLength: options.hopLength ?? DEFAULTS.hopLength,
+      frameLength: options.frameLength ?? DEFAULTS.frameLength,
+      numQuantizers: options.numQuantizers ?? DEFAULTS.numQuantizers,
+      codebookSize: options.codebookSize ?? DEFAULTS.codebookSize,
+      charsPerSecond: options.charsPerSecond ?? DEFAULTS.charsPerSecond,
+      hiddenDim: options.hiddenDim ?? DEFAULTS.hiddenDim
     };
     const h = this.cfg.hiddenDim;
     const embedRand = mulberry32(2021);
@@ -5850,7 +5853,7 @@ var SSMAcousticModel = (_class5 = class {
         text.tokens.length - 1,
         Math.floor(f / numFrames * text.tokens.length)
       );
-      const charVec = this.charEmbed[_nullishCoalesce(text.tokens[charIdx], () => ( 0))];
+      const charVec = this.charEmbed[text.tokens[charIdx] ?? 0];
       for (let i = 0; i < h; i++) {
         const input = charVec[i] + speakerVec[i];
         state[i] = this.decay[i] * state[i] + (1 - this.decay[i]) * input;
@@ -5912,7 +5915,7 @@ var SSMAcousticModel = (_class5 = class {
     }
     return out;
   }
-}, _class5);
+};
 function alignWords(text, numFrames, hopLength, sampleRate) {
   if (text.words.length === 0) return [];
   const totalChars = Math.max(1, text.tokens.length);
@@ -6064,17 +6067,17 @@ function markSynthesizedPcm(samples, sampleRate) {
   const watermarkId = newWatermarkId();
   try {
     return { pcm: embedWatermark(samples, sampleRate, watermarkId), watermarkId };
-  } catch (e24) {
+  } catch {
     return { pcm: samples, watermarkId: null };
   }
 }
 
 // src/engine/voice/voice-clone-engine.ts
 var VoiceCloneEngine = class {
-  
-  
-  
-  
+  codec;
+  acoustic;
+  speakerOptions;
+  sampleRate;
   constructor(options = {}) {
     this.codec = new NeuralCodec(options.codec);
     this.sampleRate = this.codec.sampleRate;
@@ -6095,14 +6098,14 @@ var VoiceCloneEngine = class {
   /** Speak `text` in `speaker`'s voice. */
   async synthesize(options) {
     const activeDevice = await this.resolveDevice(options.device);
-    _optionalChain([options, 'access', _172 => _172.signal, 'optionalAccess', _173 => _173.throwIfAborted, 'call', _174 => _174()]);
+    options.signal?.throwIfAborted();
     const text = tokenizeText(options.text);
     const { codec, wordTimestamps } = this.acoustic.generate(
       text,
       options.speaker,
-      _nullishCoalesce(options.speed, () => ( 1))
+      options.speed ?? 1
     );
-    _optionalChain([options, 'access', _175 => _175.signal, 'optionalAccess', _176 => _176.throwIfAborted, 'call', _177 => _177()]);
+    options.signal?.throwIfAborted();
     const { samples } = this.codec.decode(codec);
     peakNormalize(samples, 0.95);
     const durationMs = Math.round(samples.length / this.sampleRate * 1e3);
@@ -6121,8 +6124,8 @@ var VoiceCloneEngine = class {
    *  CPU always works). Never throws on probe failure — degrades to CPU. */
   async resolveDevice(requested) {
     if (requested) return requested;
-    const probed = await _chunkJ7SXTSFIcjs.probeDevice.call(void 0, "auto");
-    return _nullishCoalesce(_optionalChain([probed, 'optionalAccess', _178 => _178.kind]), () => ( "cpu"));
+    const probed = await probeDevice("auto");
+    return probed?.kind ?? "cpu";
   }
 };
 function peakNormalize(samples, target) {
@@ -6137,10 +6140,10 @@ function peakNormalize(samples, target) {
 }
 
 // src/engine/voice/provider.ts
-var SSMVoiceProvider = (_class6 = class {
-  __init19() {this.id = "ssm-webgpu"}
-  
-  constructor(options) {;_class6.prototype.__init19.call(this);
+var SSMVoiceProvider = class {
+  id = "ssm-webgpu";
+  engine;
+  constructor(options) {
     this.engine = new VoiceCloneEngine(options);
   }
   /** Expose the engine for enrolment (`provider.engine.enroll(...)`). */
@@ -6156,7 +6159,7 @@ var SSMVoiceProvider = (_class6 = class {
   synthesize(options) {
     return this.engine.synthesize(options);
   }
-}, _class6);
+};
 async function resolveVoiceProvider(providers) {
   if (providers.length === 0) {
     return { provider: null, reason: "No clone provider is configured." };
@@ -6168,7 +6171,7 @@ async function resolveVoiceProvider(providers) {
       return { provider, reason: null };
     }
     const reason = await provider.unavailableReason();
-    reasons.push(`${provider.id}: ${_nullishCoalesce(reason, () => ( "unavailable"))}`);
+    reasons.push(`${provider.id}: ${reason ?? "unavailable"}`);
   }
   return {
     provider: null,
@@ -6176,7 +6179,7 @@ async function resolveVoiceProvider(providers) {
   };
 }
 function preferenceRank(provider) {
-  if (provider.id === "ssm-webgpu") return _chunkJ7SXTSFIcjs.hasWebGpu.call(void 0, ) ? 0 : 2;
+  if (provider.id === "ssm-webgpu") return hasWebGpu() ? 0 : 2;
   if (provider.id === "tts-server") return 1;
   return 3;
 }
@@ -6218,44 +6221,44 @@ function writeAscii(view, offset, text) {
   for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-exports.MODEL_REGISTRY = MODEL_REGISTRY; exports.setOrtWasmBase = setOrtWasmBase; exports.configureOnnxRuntime = configureOnnxRuntime; exports.slerp = slerp; exports.planKeyframeIndices = planKeyframeIndices; exports.buildInterpolatedSequence = buildInterpolatedSequence; exports.luma = luma; exports.estimateBlockMotion = estimateBlockMotion; exports.interpolateFrames = interpolateFrames; exports.CAMERA_MOVES = CAMERA_MOVES; exports.planScene = planScene; exports.directorPass = directorPass; exports.shotPlannerPass = shotPlannerPass; exports.cameraMoveToMotion = cameraMoveToMotion; exports.composeShotPrompt = composeShotPrompt; exports.storyboardFrameCount = storyboardFrameCount; exports.normaliseShotBudget = normaliseShotBudget; exports.validateFrame = validateFrame; exports.UnsupportedVideoEncodingError = UnsupportedVideoEncodingError; exports.videoExtensionForMime = videoExtensionForMime; exports.VideoEngine = VideoEngine; exports.getModelOfflineStatus = getModelOfflineStatus; exports.isModelAvailableOffline = isModelAvailableOffline; exports.prepareModelOffline = prepareModelOffline; exports.melSpectrogram = melSpectrogram; exports.melToWaveform = melToWaveform; exports.cosineSimilarity = cosineSimilarity; exports.encodeSpeaker = encodeSpeaker; exports.verifySpeaker = verifySpeaker; exports.NeuralCodec = NeuralCodec; exports.TEXT_VOCAB_SIZE = TEXT_VOCAB_SIZE; exports.tokenizeText = tokenizeText; exports.SSMAcousticModel = SSMAcousticModel; exports.VoiceCloneEngine = VoiceCloneEngine; exports.SSMVoiceProvider = SSMVoiceProvider; exports.resolveVoiceProvider = resolveVoiceProvider; exports.encodeWav = encodeWav; exports.encodeWavBlob = encodeWavBlob;
-//# sourceMappingURL=chunk-5V2YQ4FU.cjs.map
+export {
+  MODEL_REGISTRY,
+  setOrtWasmBase,
+  configureOnnxRuntime,
+  slerp,
+  planKeyframeIndices,
+  buildInterpolatedSequence,
+  luma,
+  estimateBlockMotion,
+  interpolateFrames,
+  CAMERA_MOVES,
+  planScene,
+  directorPass,
+  shotPlannerPass,
+  cameraMoveToMotion,
+  composeShotPrompt,
+  storyboardFrameCount,
+  normaliseShotBudget,
+  validateFrame,
+  UnsupportedVideoEncodingError,
+  videoExtensionForMime,
+  VideoEngine,
+  getModelOfflineStatus,
+  isModelAvailableOffline,
+  prepareModelOffline,
+  melSpectrogram,
+  melToWaveform,
+  cosineSimilarity,
+  encodeSpeaker,
+  verifySpeaker,
+  NeuralCodec,
+  TEXT_VOCAB_SIZE,
+  tokenizeText,
+  SSMAcousticModel,
+  VoiceCloneEngine,
+  SSMVoiceProvider,
+  resolveVoiceProvider,
+  encodeWav,
+  encodeWavBlob
+};
+//# sourceMappingURL=chunk-DR3YIN4L.mjs.map

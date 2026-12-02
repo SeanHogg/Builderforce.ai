@@ -1128,6 +1128,10 @@ function requiredDelegationRole(raw) {
   return isModelRole(role) ? role : null;
 }
 
+// ../packages/agent-tools/src/agentRoleManifest.ts
+var PATH_RESOURCES = "resources";
+var PATH_MAX_DEPTH = `${PATH_RESOURCES}.maxDepth`;
+
 // ../packages/code/src/walk/skipDirs.ts
 var VCS_DIRS = [".git", ".hg", ".svn"];
 var DEPENDENCY_DIRS = ["node_modules", ".pnpm-store", ".venv", "venv", ".tox", "__pycache__"];
@@ -7639,6 +7643,99 @@ var REVIEW_CHECKLIST = 'against what the ticket and the user asked for: bugs, le
 var SELF_REVIEW = `SELF-REVIEW \u2014 read your own diff with \`git_diff\` ${REVIEW_CHECKLIST}`;
 var CLOUD_SELF_REVIEW = `SELF-REVIEW \u2014 re-read every file you changed ${REVIEW_CHECKLIST}`;
 
+// ../packages/run-guards/src/runBlocker.ts
+var BLOCKER_KINDS = {
+  access_denied: { agentReportable: true },
+  missing_dependency: { agentReportable: true },
+  environment_unavailable: { agentReportable: true },
+  requirements_conflict: { agentReportable: true },
+  budget_exhausted: { agentReportable: false }
+};
+var RUN_BLOCKER_KINDS = Object.keys(BLOCKER_KINDS);
+var AGENT_BLOCKER_KINDS = RUN_BLOCKER_KINDS.filter((kind) => BLOCKER_KINDS[kind].agentReportable);
+var RUN_BLOCKER_DETAIL_MAX = 240;
+
+// ../packages/spend-contract/src/cost.ts
+var MEDIAN_TURN_TOKENS = Object.freeze({ prompt: 6e3, completion: 400 });
+
+// ../packages/model-catalog/src/price.ts
+var TOKENS_PER_MILLION = 1e6;
+function perMillionToPerToken(usdPerMillion) {
+  return usdPerMillion / TOKENS_PER_MILLION;
+}
+var ZERO_PRICE = Object.freeze({ input: 0, output: 0 });
+
+// ../packages/model-catalog/src/priceTiers.ts
+var tier = (aboveInputTokens, inputPerMillion, outputPerMillion) => ({
+  aboveInputTokens,
+  input: perMillionToPerToken(inputPerMillion),
+  output: perMillionToPerToken(outputPerMillion)
+});
+var PRICE_TIERS = Object.freeze({
+  // Google AI Studio / Vertex list price: $1.25 / $10 per M up to 200K prompt tokens,
+  // $2.50 / $15 above (ai.google.dev/gemini-api/docs/pricing). Verify against vendor pricing page.
+  "gemini-2-5-pro": [tier(2e5, 2.5, 15)],
+  // Anthropic long-context pricing for the 1M-window Sonnet 4 / 4.5: $3 / $15 per M up
+  // to 200K input, $6 / $22.50 above (docs.claude.com pricing, "long context").
+  // Verify against vendor pricing page.
+  "claude-sonnet-4": [tier(2e5, 6, 22.5)],
+  "claude-sonnet-4-5": [tier(2e5, 6, 22.5)],
+  // Claude Haiku 5.5: $0.10 / $0.50 per M for prompts up to 100K, $0.50 / $2.50 beyond
+  // (Anthropic model pricing table, 2026-10). Verify against vendor pricing page.
+  "claude-haiku-5-5": [tier(1e5, 0.5, 2.5)]
+});
+function priceTierFamily(modelId) {
+  let id = (modelId ?? "").trim().toLowerCase();
+  id = id.slice(id.lastIndexOf("/") + 1);
+  id = id.replace(/^(?:[a-z]{2,3}\.)?anthropic\./, "");
+  id = id.replace(/:.*$/, "");
+  id = id.replace(/\./g, "-");
+  id = id.replace(/-\d{8}(?:-v\d+)?$/, "");
+  return id;
+}
+function priceTiersFor(modelId) {
+  return PRICE_TIERS[priceTierFamily(modelId)];
+}
+function priceTierBoundary(modelId) {
+  const tiers = priceTiersFor(modelId);
+  return tiers && tiers.length > 0 ? Math.min(...tiers.map((t) => t.aboveInputTokens)) : void 0;
+}
+
+// ../packages/model-catalog/src/providers.ts
+var LLM_PROVIDER_INFO = [
+  { id: "anthropic", label: "Anthropic (Claude)", credential: "api_key", keyPlaceholder: "sk-ant-\u2026", subscription: "paste", signInDomains: ["claude.ai", "anthropic.com"] },
+  { id: "openai", label: "OpenAI", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: "paste", signInDomains: ["openai.com"] },
+  { id: "google", label: "Google (Gemini)", credential: "api_key", keyPlaceholder: "AIza\u2026", subscription: null },
+  { id: "meta", label: "Meta AI (MUSE)", credential: "api_key", keyPlaceholder: "meta-\u2026", subscription: null },
+  // A Kimi Code subscription issues no API key at all — its own config leaves `api_key`
+  // empty beside an OAuth record — so it connects by device-code redirect, never paste.
+  { id: "kimi", label: "Kimi", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: "device", signInDomains: ["kimi.ai", "kimi.com"] },
+  { id: "moonshot", label: "Moonshot AI", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: null },
+  { id: "qwen", label: "Qwen", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: null },
+  { id: "minimax", label: "MiniMax", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: null },
+  { id: "xai", label: "xAI (Grok)", credential: "api_key", keyPlaceholder: "xai-\u2026", subscription: "paste", signInDomains: ["x.ai"] },
+  { id: "ollama", label: "Ollama Cloud", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: null },
+  {
+    id: "ollama-local",
+    label: "Ollama",
+    credential: "local_runtime",
+    keyPlaceholder: "",
+    subscription: null,
+    localRuntime: { defaultBaseUrl: "http://127.0.0.1:11434", exampleModel: "llama3.1:8b" }
+  },
+  // FreeToken's engine default; it serves whatever model the tenant loaded, so no example.
+  {
+    id: "freetoken",
+    label: "FreeToken",
+    credential: "local_runtime",
+    keyPlaceholder: "",
+    subscription: null,
+    localRuntime: { defaultBaseUrl: "http://127.0.0.1:1919" }
+  }
+];
+var LLM_PROVIDERS = LLM_PROVIDER_INFO.map((p) => p.id);
+var INFO_BY_ID = new Map(LLM_PROVIDER_INFO.map((p) => [p.id, p]));
+
 // src/localWorkspaceTools.ts
 var LOCAL_WORKSPACE_TOOLS = /* @__PURE__ */ new Set([
   ...WORKSPACE_INSPECTION_TOOLS,
@@ -8739,84 +8836,6 @@ function createHistoryCompactionHook(ports) {
   };
 }
 
-// ../packages/model-catalog/src/price.ts
-var TOKENS_PER_MILLION = 1e6;
-function perMillionToPerToken(usdPerMillion) {
-  return usdPerMillion / TOKENS_PER_MILLION;
-}
-var ZERO_PRICE = Object.freeze({ input: 0, output: 0 });
-
-// ../packages/model-catalog/src/priceTiers.ts
-var tier = (aboveInputTokens, inputPerMillion, outputPerMillion) => ({
-  aboveInputTokens,
-  input: perMillionToPerToken(inputPerMillion),
-  output: perMillionToPerToken(outputPerMillion)
-});
-var PRICE_TIERS = Object.freeze({
-  // Google AI Studio / Vertex list price: $1.25 / $10 per M up to 200K prompt tokens,
-  // $2.50 / $15 above (ai.google.dev/gemini-api/docs/pricing). Verify against vendor pricing page.
-  "gemini-2-5-pro": [tier(2e5, 2.5, 15)],
-  // Anthropic long-context pricing for the 1M-window Sonnet 4 / 4.5: $3 / $15 per M up
-  // to 200K input, $6 / $22.50 above (docs.claude.com pricing, "long context").
-  // Verify against vendor pricing page.
-  "claude-sonnet-4": [tier(2e5, 6, 22.5)],
-  "claude-sonnet-4-5": [tier(2e5, 6, 22.5)],
-  // Claude Haiku 5.5: $0.10 / $0.50 per M for prompts up to 100K, $0.50 / $2.50 beyond
-  // (Anthropic model pricing table, 2026-10). Verify against vendor pricing page.
-  "claude-haiku-5-5": [tier(1e5, 0.5, 2.5)]
-});
-function priceTierFamily(modelId) {
-  let id = (modelId ?? "").trim().toLowerCase();
-  id = id.slice(id.lastIndexOf("/") + 1);
-  id = id.replace(/^(?:[a-z]{2,3}\.)?anthropic\./, "");
-  id = id.replace(/:.*$/, "");
-  id = id.replace(/\./g, "-");
-  id = id.replace(/-\d{8}(?:-v\d+)?$/, "");
-  return id;
-}
-function priceTiersFor(modelId) {
-  return PRICE_TIERS[priceTierFamily(modelId)];
-}
-function priceTierBoundary(modelId) {
-  const tiers = priceTiersFor(modelId);
-  return tiers && tiers.length > 0 ? Math.min(...tiers.map((t) => t.aboveInputTokens)) : void 0;
-}
-
-// ../packages/model-catalog/src/providers.ts
-var LLM_PROVIDER_INFO = [
-  { id: "anthropic", label: "Anthropic (Claude)", credential: "api_key", keyPlaceholder: "sk-ant-\u2026", subscription: "paste", signInDomains: ["claude.ai", "anthropic.com"] },
-  { id: "openai", label: "OpenAI", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: "paste", signInDomains: ["openai.com"] },
-  { id: "google", label: "Google (Gemini)", credential: "api_key", keyPlaceholder: "AIza\u2026", subscription: null },
-  { id: "meta", label: "Meta AI (MUSE)", credential: "api_key", keyPlaceholder: "meta-\u2026", subscription: null },
-  // A Kimi Code subscription issues no API key at all — its own config leaves `api_key`
-  // empty beside an OAuth record — so it connects by device-code redirect, never paste.
-  { id: "kimi", label: "Kimi", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: "device", signInDomains: ["kimi.ai", "kimi.com"] },
-  { id: "moonshot", label: "Moonshot AI", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: null },
-  { id: "qwen", label: "Qwen", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: null },
-  { id: "minimax", label: "MiniMax", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: null },
-  { id: "xai", label: "xAI (Grok)", credential: "api_key", keyPlaceholder: "xai-\u2026", subscription: "paste", signInDomains: ["x.ai"] },
-  { id: "ollama", label: "Ollama Cloud", credential: "api_key", keyPlaceholder: "sk-\u2026", subscription: null },
-  {
-    id: "ollama-local",
-    label: "Ollama",
-    credential: "local_runtime",
-    keyPlaceholder: "",
-    subscription: null,
-    localRuntime: { defaultBaseUrl: "http://127.0.0.1:11434", exampleModel: "llama3.1:8b" }
-  },
-  // FreeToken's engine default; it serves whatever model the tenant loaded, so no example.
-  {
-    id: "freetoken",
-    label: "FreeToken",
-    credential: "local_runtime",
-    keyPlaceholder: "",
-    subscription: null,
-    localRuntime: { defaultBaseUrl: "http://127.0.0.1:1919" }
-  }
-];
-var LLM_PROVIDERS = LLM_PROVIDER_INFO.map((p) => p.id);
-var INFO_BY_ID = new Map(LLM_PROVIDER_INFO.map((p) => [p.id, p]));
-
 // ../packages/cost-levers/src/index.ts
 var COST_LEVERS = [
   { id: "a2_run_budget", requirement: "A2", rollout: 100, summary: "Token + USD run budget, shown to the loop" },
@@ -9671,6 +9690,14 @@ async function evaluateFinishGates(a) {
     gates.ciFailureBlocks = ci.failureBlocks;
     gates.ciVerified = ci.ciVerified;
   }
+  let ciStale = null;
+  if (ci && !ci.block && ci.revision && a.ports?.currentRevision) {
+    const current = await a.ports.currentRevision();
+    if (current && current !== ci.revision) {
+      ciStale = { evidence: ci.revision, current };
+      gates.ciVerified = false;
+    }
+  }
   if (wrote) a.enterVerify();
   if (requiredSignoff && !gates.reviewVerdictRecorded) {
     const block = missingReviewVerdictMessage(requiredSignoff);
@@ -9693,6 +9720,10 @@ async function evaluateFinishGates(a) {
   if (ci?.block) {
     const recorded = await blocked("branch_ci", ci.block, { pendingBlocks: gates.ciPendingBlocks, failureBlocks: gates.ciFailureBlocks }, ci.block.slice(0, 300));
     return ciPending ? { ...recorded, reason: "branch_ci_pending" } : recorded;
+  }
+  if (ciStale) {
+    const block = `Cannot finish \u2014 the green CI result belongs to a prior revision (${ciStale.evidence.slice(0, 7)}), not the current diff (${ciStale.current.slice(0, 7)}). Push your latest changes, then call run_checks to re-verify CI against the current diff, and finish again.`;
+    return blocked("branch_ci_stale", block, { evidenceRevision: ciStale.evidence, currentRevision: ciStale.current }, block.slice(0, 300));
   }
   if (summary && !gates.finishBlockedOnce && !gates.ciVerified && assertsUnrunVerification(summary)) {
     gates.finishBlockedOnce = true;
@@ -10175,8 +10206,6 @@ function noProgressTurn(env, step, selected, cache2) {
 }
 
 // ../packages/agent-run/src/policy/guards/forced/blocker.ts
-var REASONS = ["access_denied", "missing_dependency", "environment_unavailable", "requirements_conflict"];
-var MAX_DETAIL = 240;
 var REPORT_BLOCKER_TOOL = {
   type: "function",
   function: {
@@ -10185,9 +10214,9 @@ var REPORT_BLOCKER_TOOL = {
     parameters: {
       type: "object",
       properties: {
-        reason: { type: "string", enum: [...REASONS] },
-        evidence: { type: "string", maxLength: MAX_DETAIL },
-        nextAction: { type: "string", maxLength: MAX_DETAIL }
+        reason: { type: "string", enum: [...AGENT_BLOCKER_KINDS] },
+        evidence: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX },
+        nextAction: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX }
       },
       required: ["reason", "evidence", "nextAction"]
     }
@@ -10937,9 +10966,6 @@ for (const tool of [...SKILL_TOOLS, ...SUBAGENT_TOOLS]) CORE_REGISTRY.register(t
 
 // ../packages/agent-run/src/turnContext.ts
 var import_handoff6 = require("@seanhogg/builderforce-memory/handoff");
-
-// ../packages/spend-contract/src/cost.ts
-var MEDIAN_TURN_TOKENS = Object.freeze({ prompt: 6e3, completion: 400 });
 
 // ../packages/pipeline-route/src/score.ts
 var import_stats2 = require("@seanhogg/builderforce-memory/stats");

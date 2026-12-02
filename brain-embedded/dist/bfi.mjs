@@ -25,7 +25,7 @@ import {
   serveEngineWorker,
   servePageEngines,
   webGpuSupport
-} from "./chunk-CO34BSO6.mjs";
+} from "./chunk-NQ5IODBS.mjs";
 import {
   PageEngineError,
   abortReason,
