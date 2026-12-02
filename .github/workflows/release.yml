@@ -1045,9 +1045,9 @@ jobs:
         include:
           - { name: type-check, run: npm run type-check }
           - { name: guards, run: npm run check }
-          - { name: vitest 1/4, run: npx vitest run --shard=1/4 }
-          # This shard hit a native V8 Zone OOM in the shared thread pool. Isolate the
-          # files in child processes and limit peak RAM while keeping all shard tests.
+            # The shared thread pool hit native V8 JIT allocation failures on shard 1
+            # and a Zone OOM on shard 2. Give these shards one fork at a time.
+            - { name: vitest 1/4, run: npx vitest run --shard=1/4 --pool=forks --maxWorkers=1 }
           - { name: vitest 2/4, run: npx vitest run --shard=2/4 --pool=forks --maxWorkers=1 }
           - { name: vitest 3/4, run: npx vitest run --shard=3/4 }
           - { name: vitest 4/4, run: npx vitest run --shard=4/4 }
