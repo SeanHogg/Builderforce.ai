@@ -1,7 +1,6 @@
 import { taskIdForRolloutExecution } from './executionRolloutTask';
 import type { Env } from '../../../env';
 import { buildDatabase } from '../../../infrastructure/database/connection';
-
 import { executionRolloutIds, executionSelected } from './executionRollout';
 
 type ContainerFetch = (input: string | Request, init?: RequestInit) => Promise<Response>;
@@ -38,8 +37,10 @@ export function executionContainer(env: Env, ns: DurableObjectNamespace, executi
     return fetchNamedContainer(ns, name, executionId);
   }
   let target: Promise<ContainerFetch> | undefined;
-  return { async fetch(input: string | Request, init?: RequestInit) {
-    target ??= resolveTarget();
-    return (await target)(input, init);
-  } };
+  return {
+    async fetch(input: string | Request, init?: RequestInit) {
+      target ??= resolveTarget();
+      return (await target)(input, init);
+    },
+  };
 }

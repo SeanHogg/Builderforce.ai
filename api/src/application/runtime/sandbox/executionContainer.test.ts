@@ -18,7 +18,7 @@ describe('operator-selected task container routing', () => {
     });
     await executionContainer(env, binding, 123, Number(task)).fetch(req);
     expect(idFromName).toHaveBeenCalledWith(name);
-    const forwarded = fetch.mock.calls[0][0] as Request;
+    const forwarded = fetch.mock.calls[0]![0] as Request;
     expect(forwarded.headers.get('x-bf-internal-execution-id')).toBe('123');
     expect(forwarded.headers.get('x-bf-internal-container-name')).toBe(name);
   });
@@ -28,7 +28,7 @@ describe('operator-selected task container routing', () => {
     await namedContainer(binding, 'managed-host:8').fetch('https://agent-container/health', {
       headers: { 'x-bf-internal-execution-id': '123' },
     });
-    const headers = new Headers(fetch.mock.calls[0][1]?.headers);
+    const headers = new Headers(fetch.mock.calls[0]![1]?.headers);
     expect(headers.get('x-bf-internal-container-name')).toBe('managed-host:8');
     expect(headers.has('x-bf-internal-execution-id')).toBe(false);
   });
