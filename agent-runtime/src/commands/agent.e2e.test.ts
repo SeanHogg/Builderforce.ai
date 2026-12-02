@@ -3,7 +3,7 @@ import path from "node:path";
 import { beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { withTempHome as withTempHomeBase } from "../../test/helpers/temp-home.js";
 
-vi.mock("../agents/embedded.js", () => ({
+vi.mock("../agents/embedded-runner.js", () => ({
   abortEmbeddedRun: vi.fn().mockReturnValue(false),
   runEmbeddedAgent: vi.fn(),
   resolveEmbeddedSessionLane: (key: string) => `session:${key.trim() || "main"}`,
@@ -15,7 +15,7 @@ vi.mock("../agents/model-catalog.js", () => ({
 import { telegramPlugin } from "../../extensions/telegram/src/channel.js";
 import { setTelegramRuntime } from "../../extensions/telegram/src/runtime.js";
 import { loadModelCatalog } from "../agents/model-catalog.js";
-import { runEmbeddedAgent } from "../agents/embedded.js";
+import { runEmbeddedAgent } from "../agents/embedded-runner.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import * as configModule from "../config/config.js";
 import { emitAgentEvent, onAgentEvent } from "../infra/agent-events.js";

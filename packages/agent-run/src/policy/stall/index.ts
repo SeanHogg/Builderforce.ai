@@ -61,6 +61,7 @@ import { ANNOUNCED_DELIVERABLE_STEER, announcesDeliverable } from "@builderforce
 import type { StallState } from "../../contract.js";
 import type { DeliveryLedger } from "../../surface.js";
 import { walkLadder, walkLadderAsync } from "./ladder.js";
+import { gateRefused } from "./refusal.js";
 import type { PolicyContext, StallDecision, StallHook, SynthesisWhy } from "../hooks.js";
 
 // ── The re-prompt budget (WS2b's slice of the run) ───────────────────────────
@@ -231,6 +232,9 @@ function narratesFirst(delivery: DeliveryLedger): boolean {
  */
 function narrationRecover(ctx: PolicyContext, only?: "nudge"): StallDecision | undefined {
   const text = ctx.judged ?? (typeof ctx.content === "string" ? ctx.content : "");
+  // A gate refused a call of this run and the model now answers in words: that is "finish and explain why it cannot proceed" - the
+  // answer, never narration to re-prompt (it would send the model back at the calls the gate refused).
+  if (text.trim() && gateRefused(ctx)) return undefined;
   const toolNames = (ctx.tools ?? []).map((t) => t.function?.name ?? "").filter(Boolean);
   const style = ctx.ports?.delivery?.stall;
   // The model that served the turn is the one a failover must skip; the run's held model is the fallback.

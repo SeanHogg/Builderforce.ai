@@ -73,7 +73,7 @@ vi.mock("../../agents/model-catalog.js", () => ({
   ]),
 }));
 
-vi.mock("../../agents/embedded.js", () => {
+vi.mock("../../agents/embedded-runner.js", () => {
   const resolveEmbeddedSessionLane = (key: string) => {
     const cleaned = key.trim() || "main";
     return cleaned.startsWith("session:") ? cleaned : `session:${cleaned}`;
@@ -379,7 +379,7 @@ describe("/compact command", () => {
   });
 
   it("returns null when command is not /compact", async () => {
-    const { compactEmbeddedSession } = await import("../../agents/embedded.js");
+    const { compactEmbeddedSession } = await import("../../agents/embedded-runner.js");
     const cfg = {
       commands: { text: true },
       channels: { whatsapp: { allowFrom: ["*"] } },
@@ -398,7 +398,7 @@ describe("/compact command", () => {
   });
 
   it("rejects unauthorized /compact commands", async () => {
-    const { compactEmbeddedSession } = await import("../../agents/embedded.js");
+    const { compactEmbeddedSession } = await import("../../agents/embedded-runner.js");
     const cfg = {
       commands: { text: true },
       channels: { whatsapp: { allowFrom: ["*"] } },
@@ -422,7 +422,7 @@ describe("/compact command", () => {
   });
 
   it("routes manual compaction with explicit trigger and context metadata", async () => {
-    const { compactEmbeddedSession } = await import("../../agents/embedded.js");
+    const { compactEmbeddedSession } = await import("../../agents/embedded-runner.js");
     const cfg = {
       commands: { text: true },
       channels: { whatsapp: { allowFrom: ["*"] } },

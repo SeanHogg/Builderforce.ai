@@ -6,7 +6,7 @@ import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { withTempHome as withTempHomeHarness } from "../config/home-env.test-harness.js";
 import { getReplyFromConfig } from "./reply.js";
 
-type RunEmbeddedAgent = typeof import("../agents/embedded.js").runEmbeddedAgent;
+type RunEmbeddedAgent = typeof import("../agents/embedded-runner.js").runEmbeddedAgent;
 type RunEmbeddedAgentParams = Parameters<RunEmbeddedAgent>[0];
 type RunEmbeddedAgentReply = Awaited<ReturnType<RunEmbeddedAgent>>;
 
@@ -19,8 +19,8 @@ const embeddedMock = vi.hoisted(() => ({
   isEmbeddedRunStreaming: vi.fn().mockReturnValue(false),
 }));
 
-vi.mock("/src/agents/embedded.js", () => embeddedMock);
-vi.mock("../agents/embedded.js", () => embeddedMock);
+vi.mock("/src/agents/embedded-runner.js", () => embeddedMock);
+vi.mock("../agents/embedded-runner.js", () => embeddedMock);
 vi.mock("../agents/model-catalog.js", () => ({
   loadModelCatalog: vi.fn(),
 }));

@@ -146,6 +146,6 @@ export const DEFAULT_CLOUD_REF = '__default__';
  * instead of a raw provider error (or worse, a quietly platform-billed turn).
  * Returns the typed failure, or null when the run may proceed.
  *
- * Both cloud surfaces (the in-Worker/durable loop and the container `llm` op) call
- * this before their first paid call, so the rule has one implementation.
+ * The cloud run host (`cloudRunHost.ts`, before `openRun` → `runAgent`) calls this
+ * before the run's first paid call, so the rule has one implementation.
  */

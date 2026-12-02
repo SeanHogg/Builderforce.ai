@@ -3,7 +3,7 @@ import {
   compactEmbeddedSession,
   isEmbeddedRunActive,
   waitForEmbeddedRunEnd,
-} from "../../agents/embedded.js";
+} from "../../agents/embedded-runner.js";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import {
   resolveFreshSessionTotalTokens,

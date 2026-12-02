@@ -50,14 +50,13 @@ import {
   C9_TIER_LEVER,
   CLOUD_COMPACT_DEFAULTS,
   OBSERVATION_MASK_TURNS,
-  compactMessages,
   compactionSummaryRequest,
   type CompactionSummarizer,
 } from "./compact.js";
 import { priceTierBoundary } from "@builderforce/model-catalog";
 import { turnRouting } from "../model/index.js";
+import { foldRows } from "./fold.js";
 import { handOff } from "./modelHandOff.js";
-import type { PackMessage } from "./pack.js";
 import { replyReserve, servingModel } from "./reserve.js";
 import { toPackRow, toRunRow } from "./rows.js";
 
@@ -83,6 +82,12 @@ export interface CompactionHookOptions {
   recall?: (query: string, budgetChars: number) => Promise<string>;
   /** Keep the task brief (the FIRST user message) even when a nudge is the latest turn. */
   pinTaskBrief?: boolean;
+  /**
+   * A run with `RunPolicy.modelHandoff` re-packs its context for the incoming model and, by default, does no ordinary compaction (its
+   * session folds). A surface whose session folds THROUGH the agent (the on-prem channel) says so here: the same hook then also folds
+   * the transcript when it outgrows the serving model's window, with the surface's summarizer.
+   */
+  fold?: true;
 }
 
 /** True when the run's policy carries a cost lever by id. */
@@ -161,49 +166,35 @@ export function compactionOptions(ctx: PolicyContext, opts: CompactionHookOption
 }
 
 /**
- * What the fold stands for, for a surface that makes it durable: the memory note the packer wrote for the dropped
- * middle, and how many rows (counted from the first non-system row before the fold) it covers - everything before the
- * verbatim tail. Undefined unless the output reads as the packer's shape, so a surface never keeps from a wrong place.
- */
-function foldOf(before: readonly PackMessage[], after: readonly PackMessage[]): { note: string; covered: number } | undefined {
-  const members = new Set<PackMessage>(before);
-  const noteAt = after.findIndex((m) => !members.has(m) && m.role !== "tool" && !m.tool_calls && typeof m.content === "string");
-  if (noteAt < 0) return undefined;
-  let tail = 0;
-  while (tail < after.length - 1 - noteAt && tail < before.length && after[after.length - 1 - tail] === before[before.length - 1 - tail]) tail += 1;
-  // Whatever sits between the note and the tail must be rows the source held (a re-injected directive), never a copy.
-  for (let i = noteAt + 1; i < after.length - tail; i += 1) if (!members.has(after[i]!)) return undefined;
-  const lead = before.findIndex((m) => m.role !== "system");
-  const covered = before.length - tail - (lead < 0 ? 0 : lead);
-  return covered > 0 ? { note: after[noteAt]!.content as string, covered } : undefined;
-}
-
-/**
  * The compaction hook, as WS2a lands it. Compacts the run's transcript when it
  * outgrows the budget, never dropping the system prompt or the current task, and
  * returns the compacted rows with what it dropped and the reserve it held back.
  * Returns nothing when the transcript already fits. A run whose policy names
- * `modelHandoff` does NOT compact: its session owns the folding, and the agent only
- * re-packs the context when the serving model changes (`./modelHandOff`).
+ * `modelHandoff` re-packs the context when the serving model changes (`./modelHandOff`) and, unless
+ * the surface asks for the ordinary fold too (`CompactionHookOptions.fold`), does nothing else:
+ * its session owns the folding.
  */
 export function createCompactionHook(hookOptions: CompactionHookOptions = {}): CompactionHook {
   if (hookOptions.history) return createHistoryCompactionHook(hookOptions.history);
   return {
     async compact(ctx: PolicyContext): Promise<CompactionResult | void> {
-      if (ctx.policy.modelHandoff) return handOff(ctx);
+      let handed: CompactionResult | undefined;
+      if (ctx.policy.modelHandoff) {
+        handed = (await handOff(ctx)) || undefined;
+        // A hand-off that packed the context for the incoming window is already a fold.
+        if (!hookOptions.fold || (handed && !handed.noteOnly)) return handed;
+      }
       const options = compactionOptions(ctx, hookOptions);
-      const rows = (ctx.messages as readonly Row[]).map(toPackRow);
-      const result = await compactMessages(rows as unknown as Array<Record<string, unknown>>, options, options.summarize);
+      const { result, messages, fold } = await foldRows(handed ? handed.messages : ctx.messages, options, options.summarize);
       if (result.budgetExceeded) {
-        return {
+        return handed ?? {
           messages: [...ctx.messages], dropped: 0, budgetExceeded: result.budgetExceeded,
           beforeTokens: result.beforeTokens, afterTokens: result.afterTokens,
         };
       }
-      if (!result.compacted) return undefined;
-      const fold = result.droppedMessages > 0 ? foldOf(rows, result.messages as unknown as PackMessage[]) : undefined;
+      if (!result.compacted) return handed;
       return {
-        messages: result.messages.map(toRunRow),
+        messages,
         dropped: result.droppedMessages,
         reserveTokens: options.reserveOutputTokens,
         beforeTokens: result.beforeTokens,
@@ -238,5 +229,6 @@ export {
   DEFAULT_PI_COMPACTION_RESERVE_TOKENS_FLOOR,
 } from "./reserve.js";
 export { packHandoff, handoffBudget, defaultEstimateTokens } from "./pack.js";
+export { foldOf, foldRows, type FoldMark, type FoldResult } from "./fold.js";
 export type { CompactionSummarizer, CompactOptions } from "./compact.js";
 export type { PackMessage, PackInput, PackResult, TokenEstimator } from "./pack.js";

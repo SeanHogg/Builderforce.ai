@@ -20,7 +20,7 @@ vi.mock("../agents/model-fallback.js", () => ({
   }),
 }));
 
-vi.mock("../agents/embedded.js", () => ({
+vi.mock("../agents/embedded-runner.js", () => ({
   abortEmbeddedRun: vi.fn().mockReturnValue(false),
   runEmbeddedAgent: (params: unknown) => runEmbeddedAgentMock(params),
   queueEmbeddedMessage: vi.fn().mockReturnValue(false),

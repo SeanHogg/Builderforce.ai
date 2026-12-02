@@ -52,8 +52,9 @@ export function recordLatency(
 
 export interface LatencyGuardInput {
   /** The model the run treats as its primary, by RESOLVED name (what its pin resolved to, else the first that acted). */
-  primary: string | undefined;
-  latency: LatencySamples | undefined;
+  primary?: string | undefined;
+  /** Measured per-model turn durations. Absent => unmeasured => neutral (no model is demoted). */
+  latency?: LatencySamples | undefined;
   /** The primary errored, was rate-limited (429) or is down: latency no longer restricts the hand-off. */
   primaryUnavailable?: boolean;
   maxRatio?: number;

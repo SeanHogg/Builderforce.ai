@@ -35,7 +35,7 @@ export function getQueueEmbeddedMessageMock(): AnyMock {
   return embeddedMocks.queueEmbeddedMessage;
 }
 
-vi.mock("../agents/embedded.js", () => ({
+vi.mock("../agents/embedded-runner.js", () => ({
   abortEmbeddedRun: (...args: unknown[]) => embeddedMocks.abortEmbeddedRun(...args),
   compactEmbeddedSession: (...args: unknown[]) =>
     embeddedMocks.compactEmbeddedSession(...args),

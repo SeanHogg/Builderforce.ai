@@ -1,15 +1,18 @@
 /**
  * policy/compaction/fold - ONE fold of a transcript, and what it stands for.
  *
- * The compaction hook (a run's own transcript) and a surface that folds a transcript of its own outside a run (a manual `/compact`
- * of a stored session) both fold through {@link foldRows}: `compactMessages` over the packer's rows, and the fold's memory note with
- * how many rows it covers, so a surface making the fold durable keeps from the right place.
+ * The compaction hook (a run's own transcript) and a surface that folds a transcript outside a run (a manual `/compact` of a stored
+ * session; a provider's overflow answered on the request in hand) both fold through {@link foldRows}: `compactMessages` over the
+ * packer's rows, the folded rows back in the run's shape, and the fold's memory note with how many rows it covers, so a surface
+ * making the fold durable keeps from the right place.
  *
  * No `node:*` imports, no DOM: this file is compiled into the Worker, the browser and Node.
  */
 
+import type { RunMessage } from "../../contract.js";
 import { compactMessages, type CompactOptions, type CompactResult, type CompactionSummarizer } from "./compact.js";
 import type { PackMessage } from "./pack.js";
+import { toPackRow, toRunRow } from "./rows.js";
 
 /** What a fold stands for: the memory note written for the dropped middle, and how many rows it covers. */
 export interface FoldMark {
@@ -35,19 +38,22 @@ export function foldOf(before: readonly PackMessage[], after: readonly PackMessa
   return covered > 0 ? { note: after[noteAt]!.content as string, covered } : undefined;
 }
 
-/** A fold: the compaction's result and, when rows were dropped, what the fold stands for. */
+/** A fold: the compaction's result, the folded rows in the run's shape, and (when rows were dropped) what the fold stands for. */
 export interface FoldResult {
   result: CompactResult;
+  /** The folded transcript. Present whatever the result says; only meaningful to keep when `result.compacted`. */
+  messages: RunMessage[];
   fold?: FoldMark;
 }
 
 /** Fold `rows` to the budget `options` name, summarising the dropped middle through `summarize`. */
 export async function foldRows(
-  rows: readonly PackMessage[],
+  rows: readonly RunMessage[],
   options: CompactOptions,
   summarize?: CompactionSummarizer,
 ): Promise<FoldResult> {
-  const result = await compactMessages(rows as unknown as Array<Record<string, unknown>>, options, summarize);
-  const fold = result.droppedMessages > 0 ? foldOf(rows, result.messages as unknown as PackMessage[]) : undefined;
-  return { result, ...(fold ? { fold } : {}) };
+  const packed = rows.map(toPackRow);
+  const result = await compactMessages(packed as unknown as Array<Record<string, unknown>>, options, summarize);
+  const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages as unknown as PackMessage[]) : undefined;
+  return { result, messages: result.messages.map(toRunRow), ...(fold ? { fold } : {}) };
 }

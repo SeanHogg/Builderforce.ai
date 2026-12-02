@@ -10,7 +10,7 @@ const agentMocks = vi.hoisted(() => ({
   readWebSelfId: vi.fn().mockReturnValue({ e164: "+1999" }),
 }));
 
-vi.mock("../agents/embedded.js", () => ({
+vi.mock("../agents/embedded-runner.js", () => ({
   abortEmbeddedRun: vi.fn().mockReturnValue(false),
   runEmbeddedAgent: agentMocks.runEmbeddedAgent,
   queueEmbeddedMessage: vi.fn().mockReturnValue(false),

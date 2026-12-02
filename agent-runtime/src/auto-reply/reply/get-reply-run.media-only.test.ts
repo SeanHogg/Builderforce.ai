@@ -5,7 +5,7 @@ vi.mock("../../agents/auth-profiles/session-override.js", () => ({
   resolveSessionAuthProfileOverride: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("../../agents/embedded.js", () => ({
+vi.mock("../../agents/embedded-runner.js", () => ({
   abortEmbeddedRun: vi.fn().mockReturnValue(false),
   isEmbeddedRunActive: vi.fn().mockReturnValue(false),
   isEmbeddedRunStreaming: vi.fn().mockReturnValue(false),

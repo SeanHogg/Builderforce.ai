@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-vi.mock("../agents/embedded.js", () => ({
+vi.mock("../agents/embedded-runner.js", () => ({
   abortEmbeddedRun: vi.fn().mockReturnValue(false),
   runEmbeddedAgent: vi.fn(),
   resolveEmbeddedSessionLane: (key: string) => `session:${key.trim() || "main"}`,

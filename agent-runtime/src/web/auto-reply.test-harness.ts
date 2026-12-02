@@ -29,7 +29,7 @@ type MockWebListener = {
 
 export const TEST_NET_IP = "203.0.113.10";
 
-vi.mock("../agents/embedded.js", () => ({
+vi.mock("../agents/embedded-runner.js", () => ({
   abortEmbeddedRun: vi.fn().mockReturnValue(false),
   isEmbeddedRunActive: vi.fn().mockReturnValue(false),
   isEmbeddedRunStreaming: vi.fn().mockReturnValue(false),

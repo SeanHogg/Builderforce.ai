@@ -42,7 +42,7 @@ export interface RankConnectedOptions {
   /** Latency guard input for the code/verify failover ranking (fix #8). Defaults to the
    *  package store's `latencySnapshot()` with the pool's first model as primary; the
    *  guard applies only when `role` is code or verify — other roles pass it through
-   *  untouched. Set `primaryDown` when the primary is unreachable to lift the guard. */
+   *  untouched. Set `primaryUnavailable` when the primary is unreachable to lift the guard. */
   latency?: LatencyGuardInput;
 }
 
@@ -55,7 +55,7 @@ export function rankConnectedForRole(
   // Fix #8: code/verify failover ranks against measured p50 latency. Default source is
   // the package store; the pool's first model is the primary unless the caller says otherwise.
   const latencyGuard = roleAppliesLatencyGuard(opts.role)
-    ? (opts.latency ?? { primary: models[0], samples: latencySnapshot() })
+    ? (opts.latency ?? { primary: models[0], latency: latencySnapshot() })
     : undefined;
   const byRole = orderForRole(models, objective, view, opts.demotedVendors, latencyGuard, opts.role);
   if (!roleUsesLearnedRanking(opts.role, opts.arcStage)) return byRole;

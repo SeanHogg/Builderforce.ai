@@ -10,7 +10,7 @@ import { withTempHome as withTempHomeBase } from "../../test/helpers/temp-home.j
 
 const state = vi.hoisted(() => ({ govern: vi.fn() }));
 
-vi.mock("../agents/embedded.js", () => ({
+vi.mock("../agents/embedded-runner.js", () => ({
   abortEmbeddedRun: vi.fn().mockReturnValue(false),
   runEmbeddedAgent: vi.fn(),
   resolveEmbeddedSessionLane: (key: string) => `session:${key.trim() || "main"}`,
@@ -21,7 +21,7 @@ vi.mock("../agents/model-catalog.js", () => ({ loadModelCatalog: vi.fn() }));
 
 import { runCliAgent } from "../agents/cli-runner.js";
 import { loadModelCatalog } from "../agents/model-catalog.js";
-import { runEmbeddedAgent } from "../agents/embedded.js";
+import { runEmbeddedAgent } from "../agents/embedded-runner.js";
 import { FailoverError, GOVERNANCE_REFUSAL_CODE } from "../agents/failover-error.js";
 import * as configModule from "../config/config.js";
 import type { RuntimeEnv } from "../runtime.js";

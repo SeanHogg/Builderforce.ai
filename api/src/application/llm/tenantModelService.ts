@@ -9,7 +9,7 @@
  *
  * This is the ONE resolver every surface shares (DRY): the gateway
  * `/v1/chat/completions` route resolves it for Brain/on-prem/external callers, and
- * the cloud agent loop ({@link runCloudToolLoop}) resolves it for V2 runs. No
+ * the cloud run host (`cloudRunHost.ts`, ahead of `openRun` → `runAgent`) resolves it for V2 runs. No
  * surface re-implements the expansion.
  */
 import { and, desc, eq } from 'drizzle-orm';

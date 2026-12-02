@@ -25,6 +25,7 @@ import { classifyTool, CONTROL_TOOL_NAMES, evaluatePolicyGate, normalizeToolName
 import type { ApprovalRefusal } from "../../contract.js";
 import type { GuardControl, PolicyContext, PolicyToolCall } from "../hooks.js";
 import { emit } from "../../runContext.js";
+import { noteGateRefusal } from "../stall/refusal.js";
 import { candidateToolNames } from "./gateToolNames.js";
 import { TOOL_SEARCH_TOOL } from "./searchHelpers.js";
 import { UPDATE_TASK_STATE_TOOL } from "./taskState.js";
@@ -189,6 +190,7 @@ export async function gateCall(
   if (platform?.closed && platform.governanceAfterRewrite && !handledByPolicy && !ctx.ports.extensions?.handles(call.name)) return undefined;
   const decision = evaluatePolicyGateSeam(gates, call.name, call.args, ctx.task.workspace?.defaultRepo, declaredBy(ctx.ports, call.name));
   if (decision.action === "block") {
+    noteGateRefusal(ctx);
     await emit(ctx.ports.events, { kind: "policy.blocked", step: ctx.step, tool: call.name, gateId: decision.gateId, reason: decision.reason });
     return {
       data: { ok: false, gate: decision.gateId, error: `Blocked by governance policy: ${decision.reason}. Do not retry this tool — accomplish the task another way, or finish and explain why it cannot proceed.` },

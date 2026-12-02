@@ -16,7 +16,7 @@ import {
   normalizeProviderId,
   parseModelRef,
 } from "../../agents/model-selection.js";
-import { runEmbeddedAgent } from "../../agents/embedded.js";
+import { runEmbeddedAgent } from "../../agents/embedded-runner.js";
 import { resolveDefaultAgentWorkspaceDir } from "../../agents/workspace.js";
 import type { BuilderForceAgentsConfig } from "../../config/config.js";
 import {

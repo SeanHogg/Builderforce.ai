@@ -54,7 +54,7 @@ vi.mock("../../agents/model-fallback.js", () => ({
 
 const runWithModelFallbackMock = vi.mocked(runWithModelFallback);
 
-vi.mock("../../agents/embedded.js", () => ({
+vi.mock("../../agents/embedded-runner.js", () => ({
   runEmbeddedAgent: vi.fn().mockResolvedValue({
     payloads: [{ text: "test output" }],
     meta: { agentMeta: { usage: { input: 10, output: 20 } } },

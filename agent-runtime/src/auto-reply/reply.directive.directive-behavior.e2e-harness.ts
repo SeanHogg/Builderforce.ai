@@ -2,11 +2,11 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import { withTempHome as withTempHomeBase } from "../../test/helpers/temp-home.js";
 import { loadModelCatalog } from "../agents/model-catalog.js";
-import { runEmbeddedAgent } from "../agents/embedded.js";
+import { runEmbeddedAgent } from "../agents/embedded-runner.js";
 import { loadSessionStore } from "../config/sessions.js";
 
 export { loadModelCatalog } from "../agents/model-catalog.js";
-export { runEmbeddedAgent } from "../agents/embedded.js";
+export { runEmbeddedAgent } from "../agents/embedded-runner.js";
 
 export const MAIN_SESSION_KEY = "agent:main:main";
 

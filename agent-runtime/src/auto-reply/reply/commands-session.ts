@@ -1,4 +1,4 @@
-import { abortEmbeddedRun } from "../../agents/embedded.js";
+import { abortEmbeddedRun } from "../../agents/embedded-runner.js";
 import type { SessionEntry } from "../../config/sessions.js";
 import { updateSessionStore } from "../../config/sessions.js";
 import { logVerbose } from "../../globals.js";

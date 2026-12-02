@@ -1,7 +1,7 @@
 /**
  * Atomic single-PR claim — race-free finalize (ROADMAP #26, migration 0140).
  *
- * Two finalize paths (the inline run-end finalize in runCloudToolLoop and the
+ * Two finalize paths (the run-end finalize in `cloudFinalize` (landed by the cloud run tail after `runAgent`) and the
  * Done-transition finalize in taskRoutes) can fire at the same instant for the
  * same ticket branch. The old guard was a read-time `github_pr_url IS NULL` check,
  * but the URL only exists AFTER the external PR-create returns — so both readers

@@ -76,7 +76,7 @@ describe('latency-aware failover (fix #8)', () => {
   });
 
   it('lifts the guard when the primary is down — the slow candidate is eligible again', () => {
-    const ordered = rankConnectedForRole(POOL, VIEW, { role: 'code', latency: { primaryDown: true } });
+    const ordered = rankConnectedForRole(POOL, VIEW, { role: 'code', latency: { primaryUnavailable: true } });
     // No latency key at all: same-tier candidates keep their given order.
     expect(ordered).toEqual(POOL);
   });

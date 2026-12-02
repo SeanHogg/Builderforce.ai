@@ -55,7 +55,22 @@ These are target capabilities. Browser execution cannot guarantee operation afte
 
 ## Completion status
 
-Seventeen of the twenty entries meet their acceptance criteria. WC-02, WC-05 and WC-06 remain blocked on the SEC-03 deployed security check. It requires an operator-selected staging target, enabled preview ingress and authorization to verify egress isolation. The manifest, networking and live-preview sections below record the checks already completed.
+Seventeen of the twenty entries meet their acceptance criteria. WC-02, WC-05 and WC-06 remain blocked on the SEC-03 deployed security check. On 2026-12-02 the operator approved ingress and egress verification for the authenticated harness in tenant 1, project 11 (`builderforce.ai`). Deployed preview and egress enforcement results are pending. The manifest, networking and live-preview sections below record the checks already completed.
+
+## Hosted verification
+
+On 2026-12-02 the authenticated harness verified its account, tenant and project through the deployed API. A project 11 application with zero network grants received HTTP 200 from its process-worker bootstrap. Its effective CSP `connect-src` matched all 14 default source expressions, including their paths. The initial project preview request returned HTTP 404 with live ingress disabled. The operator selected a dedicated QA ticket (7056) for the protected container preview and egress checks. The ticket was created in backlog. The test session expired and automatic approval review rejected creating the combined cloud-dispatch and signed-preview helper before it ran. On 2026-12-02 the deployed API identified commit `643dc2056`. An unsigned GET on the preview host returned HTTP 404 under the scoped rollout. A signed container response and egress isolation results for this ticket are pending.
+
+The [WebContainer acceptance run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46853315140) passed on the scoped rollout commit. It exercises Chromium with the browser project run target and the IDE launcher. The [combined Chromium run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46863539372) also passed with Studio and Canvas management enabled.
+
+## Agent surface verification
+
+| Entry point | Verified operations |
+|---|---|
+| Canvas agent | Account-board tests create designer, mobile, webmobile, Evermind, fine-tuning and voice projects through the agent. Guests can create the three local code modes. A real Chromium MCP session read status, logs and public URL, denied a private service URL, verified command output and exit status in the backend directory, restarted the service, and received a healthy Node and PostgreSQL response. |
+| Studio workspace Brain | Chromium authored and persisted the manifest, started a React frontend, Node API and private PostgreSQL resource, reached the API through ingress, requested service status, restarted a service and stopped the app. The same session reported an unsupported always-on job. |
+| Installed VSIX | In Windows VS Code 1.140.0, the packaged extension authored the manifest through the confirmed composer command, started its HTTPS launcher, stopped the listener and declined an unsupported scheduled job. All eight existing extension-host tests passed as well. |
+| Cloud agent pipeline | Ordinary and chat-originated runs advertise manifest schema discovery and validation alongside preview status, URL, logs, restart and verify. The runtime still applies the host capability and grant checks. |
 
 ## Local acceptance tests
 

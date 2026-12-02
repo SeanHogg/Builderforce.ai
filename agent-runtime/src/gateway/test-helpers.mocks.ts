@@ -540,9 +540,9 @@ vi.mock("../config/config.js", async () => {
   };
 });
 
-vi.mock("../agents/embedded.js", async () => {
-  const actual = await vi.importActual<typeof import("../agents/embedded.js")>(
-    "../agents/embedded.js",
+vi.mock("../agents/embedded-runner.js", async () => {
+  const actual = await vi.importActual<typeof import("../agents/embedded-runner.js")>(
+    "../agents/embedded-runner.js",
   );
   return {
     ...actual,

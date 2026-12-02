@@ -33,7 +33,7 @@ import { composeDispatcherLabel } from './dispatcherLabel';
 import { cloudRunnerStub } from './cloudRunnerStub';
 import { parseOriginatingChatId } from './cloudDispatch';
 import { resolveDelegatePersona, type PersonaBriefPort } from './cloudSubagent';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 import {
   childHandle,
   childPayload,
@@ -224,7 +224,10 @@ export function buildLiveOrchestration(deps: LiveOrchestrationDeps): Orchestrati
           agentRef: parent.cloudAgentRef,
           agentName: owner,
           content: `**${owner} → ${spec?.asAgent?.name ?? spec?.label ?? handle}:** ${text.trim()}`,
-        }).catch(() => undefined);
+        }).catch(reportedFallback(undefined, {
+          source: 'application/runtime/cloudLiveOrchestration.ts', operation: 'postDirectionToChat',
+          context: { tenantId: parent.tenantId, executionId: parent.executionId, handle },
+        }));
       }
       return { ok: true };
     },

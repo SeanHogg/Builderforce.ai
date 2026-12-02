@@ -21,7 +21,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { recordTypedExecutionClaim } from '../provenance/finishClaimService';
 import { recordCloudToolEvent } from './cloudToolEvents';
-import { applyPendingSteering } from './cloudLoopControl';
+import { drainSteers } from './cloudLoopControl';
 import { pauseExecutionForQuestion } from './executionPause';
 import { redactDeep, redactThenCap } from '../../infrastructure/security/redactSecrets';
 
@@ -161,6 +161,6 @@ export function durableHuman(env: Env, db: Db, run: CloudRunRefs): HumanChannel 
  */
 export function pendingSteering(db: Db, run: CloudRunRefs, stepOf: () => number): SteeringSource {
   return {
-    drain: () => applyPendingSteering(db, { ...base(run), messages: [], step: stepOf() }),
+    drain: () => drainSteers(db, { ...base(run), step: stepOf() }),
   };
 }

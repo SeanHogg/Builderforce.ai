@@ -21,7 +21,7 @@ import { isInternalMessageChannel } from "../../utils/message-channel.js";
 import type { AgentCommandOpts } from "./types.js";
 
 type RunResult = Awaited<
-  ReturnType<(typeof import("../../agents/embedded.js"))["runEmbeddedAgent"]>
+  ReturnType<(typeof import("../../agents/embedded-runner.js"))["runEmbeddedAgent"]>
 >;
 
 const NESTED_LOG_PREFIX = "[agent:nested]";

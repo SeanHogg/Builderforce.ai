@@ -17,21 +17,10 @@
  */
 
 import type { ModelRole } from '@builderforce/agent-tools';
-import { p50, type LatencySamples } from './latency.js';
+import { MAX_FAILOVER_LATENCY_RATIO, withinLatencyBudget, type LatencyGuardInput } from '@builderforce/run-policy';
 
-/** A failover target may be at most this many times slower (p50) than the primary while the primary serves. */
-export const MAX_FAILOVER_LATENCY_RATIO = 3;
-
-export interface LatencyGuardInput {
-  /** The run's primary, by resolved model name — its p50 is the baseline. */
-  primary?: string;
-  /** Measured per-model turn durations, e.g. `latencySnapshot()`. Absent side => unmeasured => neutral. */
-  samples?: LatencySamples;
-  /** The primary is down / unreachable / rate-limited: any model beats none, so the guard lifts. */
-  primaryDown?: boolean;
-  /** Override for {@link MAX_FAILOVER_LATENCY_RATIO} (tests, experiments). */
-  maxRatio?: number;
-}
+// The ratio and the input type are owned by run-policy; re-exported so the router's public surface is unchanged.
+export { MAX_FAILOVER_LATENCY_RATIO, type LatencyGuardInput };
 
 /** The roles whose failover ranking must respect measured latency (code and verify turns). Pure. */
 export function roleAppliesLatencyGuard(role: ModelRole | undefined): boolean {
@@ -44,9 +33,6 @@ export function roleAppliesLatencyGuard(role: ModelRole | undefined): boolean {
  * behind every 0. Feeds one extra sort key; it never adds or drops a model.
  */
 export function latencyDemotion(model: string, input: LatencyGuardInput | undefined): number {
-  if (!input || input.primaryDown || !input.primary || model === input.primary) return 0;
-  const base = p50(input.samples?.[input.primary]);
-  const theirs = p50(input.samples?.[model]);
-  if (base === undefined || base <= 0 || theirs === undefined) return 0;
-  return theirs <= base * (input.maxRatio ?? MAX_FAILOVER_LATENCY_RATIO) ? 0 : 1;
+  // The budget test itself is run-policy's (one rule); this file only maps it to a sort key.
+  return !input || withinLatencyBudget(model, input) ? 0 : 1;
 }

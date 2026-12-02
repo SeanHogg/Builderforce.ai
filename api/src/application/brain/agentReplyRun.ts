@@ -27,7 +27,7 @@ import { codingFallbackSurface } from '../llm/codingFallbackSurface';
 import { readProxyChoice, type LlmProxyService } from '../llm/LlmProxyService';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { requestedReviewModel } from '../runtime/cloudAgent/routing';
-import { applyVerifyPhase, describeVerifyOutcome, runVerifyPhase } from '@builderforce/agent-run';
+import { applyVerifyPhase, runEndTail, runVerifyPhase } from '@builderforce/agent-run';
 import { commitRunMemory, recordRunVerifyEvents } from '../runtime/cloudAgent/runEndMemory';
 import { toGatewayMessage } from '../runtime/cloudAdapterModel';
 import { completeTraced, type BrainCallContext } from './brainLlmCall';
@@ -223,19 +223,23 @@ export async function runAgentReply(input: AgentReplyRunInput): Promise<ReplyTur
 
   // ── VERIFY, then REMEMBER ── best-effort: a chat reply is already written, and nothing here may turn a failure into a lost answer.
   try {
-    const verified = runVerifyPhase({
-      surface: 'brain-reply',
-      writtenPaths: wroteFiles ? ['changed'] : [],
-      results: s.trace
-        .filter((row) => row.category === 'tool' || row.category === 'repetition_loop')
-        .map((row) => ({ command: `brain_tool:${row.label}`, exitCode: row.isError ? 1 : 0 })),
-    });
-    recordRunVerifyEvents({ db, tenantId, executionId: null }, verified);
-    s.policy = applyVerifyPhase(s.policy);
-    await commitRunMemory({
-      db, env, tenantId,
-      summary: s.text?.trim() || userRequest.trim().slice(0, 500),
-      verifyNote: describeVerifyOutcome(verified),
+    await runEndTail({
+      verify: () => runVerifyPhase({
+        surface: 'brain-reply',
+        writtenPaths: wroteFiles ? ['changed'] : [],
+        results: s.trace
+          .filter((row) => row.category === 'tool' || row.category === 'repetition_loop')
+          .map((row) => ({ command: `brain_tool:${row.label}`, exitCode: row.isError ? 1 : 0 })),
+      }),
+      recordEvents: async (verified) => {
+        await recordRunVerifyEvents({ db, tenantId, executionId: null }, verified);
+        s.policy = applyVerifyPhase(s.policy);
+      },
+      commitMemory: (verifyNote) => commitRunMemory({
+        db, env, tenantId,
+        summary: s.text?.trim() || userRequest.trim().slice(0, 500),
+        ...(verifyNote ? { verifyNote } : {}),
+      }),
     });
   } catch (error) {
     reportCaughtError(error, {

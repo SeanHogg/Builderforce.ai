@@ -55,7 +55,7 @@ vi.mock('../provenance/finishClaimService', () => ({ recordTypedExecutionClaim: 
 vi.mock('./executionPause', () => ({ pauseExecutionForQuestion: vi.fn(async () => ({ approvalId: 'appr-1' })) }));
 // The cascade difficulty gate reads/writes the database (a head prior and an outcome row); the fake host has none, so it answers "no prior" and records nothing.
 vi.mock('../llm/difficultyGate', () => ({ shouldSkipWeakAttempt: async () => false, recordCascadeOutcome: async () => undefined, weakPassRate: async () => undefined }));
-vi.mock('./cloudLoopControl', () => ({ applyPendingSteering: async () => [] }));
+vi.mock('./cloudLoopControl', () => ({ drainSteers: async () => [] }));
 vi.mock('../trust/trustService', () => ({ inspectOutboundContent: async () => ({ ok: true }) }));
 vi.mock('./cloudAgent/auditAnalysis', () => ({ ANALYZE_CODEBASE_TOOL: 'analyze_codebase', withSavedAnalysis: async (_d: unknown, _r: unknown, data: unknown) => data }));
 vi.mock('../llm/builtinMcpService', () => ({

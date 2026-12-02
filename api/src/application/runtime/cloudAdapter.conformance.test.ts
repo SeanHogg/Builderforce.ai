@@ -35,7 +35,7 @@ vi.mock('../shared/runTelemetryDatabase', () => ({
 }));
 vi.mock('../provenance/finishClaimService', () => ({ recordTypedExecutionClaim: vi.fn(async () => ({ ok: true })) }));
 vi.mock('./executionPause', () => ({ pauseExecutionForQuestion: vi.fn(async () => ({ approvalId: 'appr-1' })) }));
-vi.mock('./cloudLoopControl', () => ({ applyPendingSteering: async () => [] }));
+vi.mock('./cloudLoopControl', () => ({ drainSteers: async () => [] }));
 vi.mock('../trust/trustService', () => ({ inspectOutboundContent: async () => ({ ok: true }) }));
 vi.mock('./cloudAgent/auditAnalysis', () => ({ ANALYZE_CODEBASE_TOOL: 'analyze_codebase', withSavedAnalysis: async (_d: unknown, _r: unknown, data: unknown) => data }));
 vi.mock('../llm/builtinMcpService', () => ({

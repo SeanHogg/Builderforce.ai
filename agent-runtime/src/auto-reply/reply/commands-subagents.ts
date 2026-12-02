@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { AGENT_LANE_SUBAGENT } from "../../agents/lanes.js";
-import { abortEmbeddedRun } from "../../agents/embedded.js";
+import { abortEmbeddedRun } from "../../agents/embedded-runner.js";
 import type { SubagentRunRecord } from "../../agents/subagent-registry.js";
 import {
   clearSubagentRunSteerRestart,

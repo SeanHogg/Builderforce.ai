@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../cli/deps.js";
 import { makeCfg, makeJob, withTempCronHome } from "./isolated-agent.test-harness.js";
 
-vi.mock("../agents/embedded.js", () => ({
+vi.mock("../agents/embedded-runner.js", () => ({
   abortEmbeddedRun: vi.fn().mockReturnValue(false),
   runEmbeddedAgent: vi.fn(),
   resolveEmbeddedSessionLane: (key: string) => `session:${key.trim() || "main"}`,
@@ -16,7 +16,7 @@ vi.mock("../agents/embedded.js", () => ({
 vi.mock("../agents/model-catalog.js", () => ({ loadModelCatalog: vi.fn() }));
 
 import { loadModelCatalog } from "../agents/model-catalog.js";
-import { runEmbeddedAgent } from "../agents/embedded.js";
+import { runEmbeddedAgent } from "../agents/embedded-runner.js";
 import { runCronIsolatedAgentTurn } from "./isolated-agent.js";
 
 const NOTICE = "The run ended without a reply: its tool calls were refused or failed. Governance gate no-shell refused some of its tool calls.";

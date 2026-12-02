@@ -22,7 +22,7 @@ import {
   resolveThinkingDefault,
 } from "../../agents/model-selection.js";
 import type { MessagingToolSend } from "../../agents/embedded-messaging.js";
-import { runEmbeddedAgent } from "../../agents/embedded.js";
+import { runEmbeddedAgent } from "../../agents/embedded-runner.js";
 import { runSubagentAnnounceFlow } from "../../agents/subagent-announce.js";
 import { countActiveDescendantRuns } from "../../agents/subagent-registry.js";
 import { resolveAgentTimeoutMs } from "../../agents/timeout.js";

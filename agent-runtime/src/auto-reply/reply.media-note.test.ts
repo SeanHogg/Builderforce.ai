@@ -2,7 +2,7 @@ import path from "node:path";
 import "./reply.directive.directive-behavior.e2e-mocks.js";
 import { describe, expect, it, vi } from "vitest";
 import { withTempHome as withTempHomeBase } from "../../test/helpers/temp-home.js";
-import { runEmbeddedAgent } from "../agents/embedded.js";
+import { runEmbeddedAgent } from "../agents/embedded-runner.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { getReplyFromConfig } from "./reply.js";
 

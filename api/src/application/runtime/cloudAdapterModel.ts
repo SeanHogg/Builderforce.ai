@@ -144,7 +144,7 @@ export function cloudModelPort(a: CloudModelPortArgs): CloudModelPort {
         undefined,
         signal,
       );
-      // Shared post-`complete` processing (metering + `llm.complete`/degraded/agent.message telemetry) — identical to the container `llm` op.
+      // Shared post-`complete` processing (metering + `llm.complete`/degraded/agent.message telemetry) — the one place a cloud turn is metered.
       const record = async (): Promise<Awaited<ReturnType<typeof recordCloudLlmTurn>>> => {
         await a.cost.recordTurn(result);
         return recordCloudLlmTurn(result, {

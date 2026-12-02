@@ -1,5 +1,5 @@
 import { resolveSessionAgentId } from "../../agents/agent-scope.js";
-import { abortEmbeddedRun } from "../../agents/embedded.js";
+import { abortEmbeddedRun } from "../../agents/embedded-runner.js";
 import {
   listSubagentRunsForRequester,
   markSubagentRunTerminated,

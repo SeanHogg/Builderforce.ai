@@ -10,7 +10,7 @@ import {
   sanitizeUserFacingText,
 } from "../../agents/embedded-helpers.js";
 import { classifyAgentFailure, shownFailureMessage } from "./agent-failure-kind.js";
-import { runEmbeddedAgent } from "../../agents/embedded.js";
+import { runEmbeddedAgent } from "../../agents/embedded-runner.js";
 import {
   resolveGroupSessionKey,
   resolveSessionTranscriptPath,

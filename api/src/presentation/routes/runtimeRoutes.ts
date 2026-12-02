@@ -942,7 +942,7 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
   // Cancel an execution. Beyond flipping the DB row to CANCELLED, this actually
   // STOPS the work: self-hosted runs get an `execution.cancel` frame relayed to
   // the host (which aborts the live session); cloud runs are halted by the
-  // background loop's per-step cancel poll (see runCloudToolLoop). Without this,
+  // run's per-step cancel poll (the cloud adapter's cancel port, ticked by CloudRunnerDO). Without this,
   // cancel was cosmetic and the agent kept burning tokens to completion.
   router.post('/executions/:id/cancel', requireRole(TenantRole.DEVELOPER), async (c) => {
     const id = Number(c.req.param('id'));

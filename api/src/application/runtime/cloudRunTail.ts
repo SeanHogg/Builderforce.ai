@@ -16,7 +16,7 @@
  *     eviction handling re-arms the run instead of failing it.
  */
 import {
-  ModelTransportError, RUN_CANCELLED_REASON, applyWorkEvidence, describeVerifyOutcome, evaluateRunWork, missingReviewVerdictMessage, tallyVerify, verifyRunWork,
+  ModelTransportError, RUN_CANCELLED_REASON, applyWorkEvidence, evaluateRunWork, missingReviewVerdictMessage, runEndTail, tallyVerify, verifyRunWork,
   type RunOutcome, type RunState, type RunTally, type VerifySandbox,
 } from '@builderforce/agent-run';
 import type { RunSandbox } from './sandbox/runSandbox';
@@ -102,32 +102,34 @@ async function verifyThenRemember(host: CloudRunHost, state: RunState, output: s
   const where = { source: 'application/runtime/cloudRunTail.ts', context: { tenantId: refs.tenantId, executionId: refs.executionId } };
   // Only the I/O is best-effort (a sandbox that cannot run, a memory write that fails). The bookkeeping around it is not: a
   // programming error here (an unseeded host, a bad shape) must surface rather than silently skip the memory write.
-  const outcome = cancelled ? undefined : await verifyRunWork({
-    writtenPaths: host.writtenPaths, declaredChecks: !!host.verify, ciVerified: state.finish.ciVerified,
-  }, host.verify ? {
-    surface: 'sandbox',
-    sandbox: verifySandboxOf(host.verify.sandbox),
-    shell: host.verify.shell,
-    onShellError: (error) => reportCaughtError(error, { ...where, operation: 'sandboxVerify' }),
-  } : {});
-  if (outcome) {
-    if (state.telemetry && outcome.kind === 'ran') tallyVerify(state.telemetry, outcome.mayFinish);
-    await recordRunVerifyEvents({ db, tenantId: refs.tenantId, executionId: refs.executionId, ...(refs.cloudAgentRef ? { cloudAgentRef: refs.cloudAgentRef } : {}) }, outcome);
-  }
   const consolidated = stash.consolidated as { key?: unknown; content?: unknown } | undefined;
   const codeMap = typeof consolidated?.key === 'string' && typeof consolidated.content === 'string'
     ? { key: consolidated.key, content: consolidated.content }
     : undefined;
-  await commitRunMemory({
-    db, env, tenantId: refs.tenantId, projectId: refs.projectId, ticketId: taskRow.id, executionId: refs.executionId,
-    ...(refs.cloudAgentRef ? { cloudAgentRef: refs.cloudAgentRef } : {}),
-    summary: output.trim() || `${refs.agentLabel} finished ${taskRow.title}`,
-    ...(outcome ? { verifyNote: describeVerifyOutcome(outcome) } : {}),
-    writtenPaths: [...host.writtenPaths],
-    // Anchors the run's facts to what it wrote: recall can tell a fact has gone stale once the file changes.
-    ...(host.writtenHashes.size ? { writtenFileHashes: snapshotWrittenHashes(host.writtenHashes) } : {}),
-    ...(codeMap ? { codeMap } : {}),
-  }).catch(reportedFallback(undefined, { ...where, operation: 'commitRunMemory' }));
+  await runEndTail({
+    verify: () => cancelled ? undefined : verifyRunWork({
+      writtenPaths: host.writtenPaths, declaredChecks: !!host.verify, ciVerified: state.finish.ciVerified,
+    }, host.verify ? {
+      surface: 'sandbox',
+      sandbox: verifySandboxOf(host.verify.sandbox),
+      shell: host.verify.shell,
+      onShellError: (error) => reportCaughtError(error, { ...where, operation: 'sandboxVerify' }),
+    } : {}),
+    recordEvents: (outcome) => {
+      if (state.telemetry && outcome.kind === 'ran') tallyVerify(state.telemetry, outcome.mayFinish);
+      return recordRunVerifyEvents({ db, tenantId: refs.tenantId, executionId: refs.executionId, ...(refs.cloudAgentRef ? { cloudAgentRef: refs.cloudAgentRef } : {}) }, outcome);
+    },
+    commitMemory: (verifyNote) => commitRunMemory({
+      db, env, tenantId: refs.tenantId, projectId: refs.projectId, ticketId: taskRow.id, executionId: refs.executionId,
+      ...(refs.cloudAgentRef ? { cloudAgentRef: refs.cloudAgentRef } : {}),
+      summary: output.trim() || `${refs.agentLabel} finished ${taskRow.title}`,
+      ...(verifyNote ? { verifyNote } : {}),
+      writtenPaths: [...host.writtenPaths],
+      // Anchors the run's facts to what it wrote: recall can tell a fact has gone stale once the file changes.
+      ...(host.writtenHashes.size ? { writtenFileHashes: snapshotWrittenHashes(host.writtenHashes) } : {}),
+      ...(codeMap ? { codeMap } : {}),
+    }).catch(reportedFallback(undefined, { ...where, operation: 'commitRunMemory' })),
+  });
 }
 
 /** The code map alone, with a short note of why the run stopped — for the hard stops that do not finalize. Best-effort. */

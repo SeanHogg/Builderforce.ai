@@ -2,8 +2,8 @@
  * The per-REQUEST cost levers a cloud run reads outside the per-tick session
  * (`costLoopSession.ts`): the model pick's exploration (D3), the role reasoning default
  * (D4) and the tool-row budget (C7). Each is one lever decision turned into the exact
- * option the seam already takes, so every cloud executor (the durable loop, the image
- * surfaces' `llm` op) asks the same question the same way, and `cloudAgentEngine.ts`
+ * option the seam already takes, so every cloud executor (the one run `openRun` → `runAgent` drives
+ * on each CloudRunnerDO tick) asks the same question the same way, and `cloudAgentEngine.ts`
  * wires them without growing.
  *
  * Lever off ⇒ `undefined` / the caller's own value: the pre-lever behaviour, byte for byte.

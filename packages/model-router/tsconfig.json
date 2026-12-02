@@ -25,7 +25,8 @@
       "@builderforce/agent-tools": ["../agent-tools/src/index.ts"],
       "@builderforce/learned-routing": ["../learned-routing/src/index.ts"],
       "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],
-      "@builderforce/workload": ["../workload/src/index.ts"]
+      "@builderforce/workload": ["../workload/src/index.ts"],
+      "@builderforce/run-policy": ["../run-policy/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts"],

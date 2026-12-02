@@ -5,10 +5,10 @@
  * iterations, against the durable stores.
  *
  * These are the two contracts that make that real, driven through the primitive the
- * loop and the container `llm` op both call:
+ * cloud adapter's steering and cancel ports call:
  *
- *   • a steer posted mid-run is drained and injected as the NEXT user turn of the
- *     loop's message array (not silently dropped), exactly once;
+ *   • a steer posted mid-run is drained (not silently dropped), exactly once, for
+ *     the agent to inject as the NEXT user turn;
  *   • a cancelled run stops between iterations and never issues another paid call.
  *
  * `pullPendingSteering` (the durable drain) is mocked so the test drives the
@@ -25,10 +25,9 @@ vi.mock('./executionSteering', () => ({
 }));
 
 import {
-  applyPendingSteering,
+  drainSteers,
   startCancelWatcher,
   CANCEL_POLL_MS,
-  type LoopMessage,
 } from './cloudLoopControl';
 import { toolAuditEvents } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
@@ -47,32 +46,31 @@ const RUN = { tenantId: 1, cloudAgentRef: 'agent-x', executionId: 42 };
 
 beforeEach(() => { h.pending.length = 0; });
 
-describe('applyPendingSteering — mid-loop injection (GAP-S5)', () => {
-  it('injects each pending steer as the next user turn of the live conversation', async () => {
+describe('drainSteers — mid-loop steering (GAP-S5)', () => {
+  it('returns each pending steer, in the order the user sent them', async () => {
     const { db } = makeFakeDb();
     h.pending.push(['use the v2 endpoint instead', 'and add a test']);
-    const messages: LoopMessage[] = [
-      { role: 'system', content: 'you are a coding agent' },
-      { role: 'user', content: 'implement the ticket' },
-      { role: 'assistant', content: 'starting' },
-    ];
 
-    const drained = await applyPendingSteering(db, { ...RUN, messages, step: 3 });
+    const drained = await drainSteers(db, { ...RUN, step: 3 });
 
     expect(drained).toEqual(['use the v2 endpoint instead', 'and add a test']);
-    // Appended at the END, in the order the user sent them — the next thing the model reads.
-    expect(messages.slice(3)).toEqual([
-      { role: 'user', content: 'use the v2 endpoint instead' },
-      { role: 'user', content: 'and add a test' },
-    ]);
+  });
+
+  it('regression: two identical steers are two steers - each is returned and recorded (no transcript dedupe)', async () => {
+    const { db, rowsFor } = makeFakeDb();
+    h.pending.push(['Approved.', 'Approved.']);
+
+    const drained = await drainSteers(db, { ...RUN, step: 1 });
+
+    expect(drained).toEqual(['Approved.', 'Approved.']);
+    expect(rowsFor(toolAuditEvents)).toHaveLength(2);
   });
 
   it('records a steer.applied timeline event per steer, attributed to the run', async () => {
     const { db, rowsFor } = makeFakeDb();
     h.pending.push(['change course']);
-    const messages: LoopMessage[] = [{ role: 'user', content: 'go' }];
 
-    await applyPendingSteering(db, { ...RUN, messages, step: 2 });
+    await drainSteers(db, { ...RUN, step: 2 });
 
     const rows = rowsFor(toolAuditEvents);
     expect(rows).toHaveLength(1);
@@ -90,36 +88,20 @@ describe('applyPendingSteering — mid-loop injection (GAP-S5)', () => {
 
   it('is a cheap no-op when nothing is pending (the common case)', async () => {
     const { db, rowsFor } = makeFakeDb();
-    const messages: LoopMessage[] = [{ role: 'user', content: 'go' }];
 
-    expect(await applyPendingSteering(db, { ...RUN, messages })).toEqual([]);
-    expect(messages).toHaveLength(1);
+    expect(await drainSteers(db, RUN)).toEqual([]);
     expect(rowsFor(toolAuditEvents)).toHaveLength(0);
-  });
-
-  it('does not double a steer the caller already holds (the container returns its own state)', async () => {
-    const { db, rowsFor } = makeFakeDb();
-    h.pending.push(['already adopted']);
-    // The container hands its loop state back on every op — the steer is already a turn.
-    const messages: LoopMessage[] = [{ role: 'user', content: 'go' }, { role: 'user', content: 'already adopted' }];
-
-    await applyPendingSteering(db, { ...RUN, messages });
-
-    expect(messages).toHaveLength(2);
-    // Still recorded on the timeline — it WAS applied, it just did not need re-appending.
-    expect(rowsFor(toolAuditEvents)).toHaveLength(1);
   });
 
   it('delivers a steer exactly once across iterations (the drain stamps it consumed)', async () => {
     const { db } = makeFakeDb();
     h.pending.push(['only once']);       // iteration 1 drains it
     h.pending.push([]);                  // iteration 2 sees nothing pending
-    const messages: LoopMessage[] = [{ role: 'user', content: 'go' }];
 
-    await applyPendingSteering(db, { ...RUN, messages, step: 0 });
-    await applyPendingSteering(db, { ...RUN, messages, step: 1 });
+    const first = await drainSteers(db, { ...RUN, step: 0 });
+    const second = await drainSteers(db, { ...RUN, step: 1 });
 
-    expect(messages.filter((m) => m.content === 'only once')).toHaveLength(1);
+    expect([...first, ...second].filter((s) => s === 'only once')).toHaveLength(1);
   });
 });
 
@@ -206,7 +188,7 @@ describe('steering + cancellation compose in one loop (the fallback-run contract
     const { db } = makeFakeDb();
     let status: 'running' | 'cancelled' = 'running';
     const cancel = startCancelWatcher(async () => status === 'cancelled', { intervalMs: 10_000 });
-    const messages: LoopMessage[] = [{ role: 'user', content: 'implement it' }];
+    const delivered: string[] = [];
     h.pending.push([]);                       // iteration 0: nothing pending
     h.pending.push(['actually, stop after the readme']); // iteration 1: a steer lands
     const turns: string[] = [];
@@ -214,7 +196,7 @@ describe('steering + cancellation compose in one loop (the fallback-run contract
     try {
       for (let step = 0; step < 4; step++) {
         if (await cancel.check()) break;
-        await applyPendingSteering(db, { ...RUN, messages, step });
+        delivered.push(...await drainSteers(db, { ...RUN, step }));
         turns.push(`turn-${step}`);
         if (step === 1) status = 'cancelled';
       }
@@ -223,7 +205,7 @@ describe('steering + cancellation compose in one loop (the fallback-run contract
     }
 
     expect(turns).toEqual(['turn-0', 'turn-1']);
-    expect(messages.at(-1)).toEqual({ role: 'user', content: 'actually, stop after the readme' });
+    expect(delivered).toEqual(['actually, stop after the readme']);
     expect(cancel.cancelled()).toBe(true);
   });
 });

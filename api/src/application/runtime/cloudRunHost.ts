@@ -5,7 +5,7 @@
  * capability provider and the cost session. The result is the {@link CloudRunHost} the
  * adapter turns into ports. Nothing here runs a turn or decides what a turn means.
  *
- * Moved out of `cloudAgentEngine.ts` (`runCloudToolLoop`'s setup half): the model-pick seed
+ * Moved out of `cloudAgentEngine.ts` (the engine's setup half): the model-pick seed
  * (learned routing, Evermind, BYO precedence) stays HOST work — what is available to this
  * tenant is a fact about the surface — while the hand-off that follows the pick is the
  * agent's (`policy/model`).

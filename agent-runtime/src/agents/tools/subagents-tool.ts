@@ -25,7 +25,7 @@ import {
 } from "../../shared/subagents-format.js";
 import { INTERNAL_MESSAGE_CHANNEL } from "../../utils/message-channel.js";
 import { AGENT_LANE_SUBAGENT } from "../lanes.js";
-import { abortEmbeddedRun } from "../embedded.js";
+import { abortEmbeddedRun } from "../embedded-runner.js";
 import { optionalStringEnum } from "../schema/typebox.js";
 import { getSubagentDepthFromSessionStore } from "../subagent-depth.js";
 import { canSpawnAtDepth } from "../subagent-spawn-depth.js";

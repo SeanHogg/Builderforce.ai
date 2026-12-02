@@ -92,7 +92,7 @@ export function flagshipsOf(vendor: string, ...shapes: Array<'agentic' | 'chat'>
  * Curated agentic-coding pool — models that reliably (a) honour multi-turn
  * `tools` / `tool_choice` round-trips AND (b) write competent code. This is the
  * SINGLE SOURCE OF TRUTH for "what can drive a cloud coding agent":
- *   - a cloud execution pins its model from here (see `runCloudToolLoop`),
+ *   - a cloud execution pins its model from here (see `cloudRunHost.ts`, which seeds the run's pick before `openRun` → `runAgent`),
  *   - the user-facing cloud-agent model picker is filtered to this list,
  *   - `TOOL_CAPABLE_MODELS` / `STRUCTURED_OUTPUT_MODELS` are DERIVED from it,
  * so the picker, the runtime default, and the capability-reorder can never drift

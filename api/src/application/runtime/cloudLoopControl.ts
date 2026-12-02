@@ -3,20 +3,20 @@
  * things a bounded, session-less loop must do BETWEEN iterations so a human still
  * has the wheel while it runs:
  *
- *   • {@link applyPendingSteering} — drain the execution's pending user steers and
- *     splice them into the live message array as the next user turn, so a follow-up
+ *   • {@link drainSteers} — drain the execution's pending user steers so a follow-up
  *     posted mid-run actually changes course instead of silently no-opping
  *     (GAP-S5). It records the `steer.applied` timeline event and mirrors the turn
- *     onto the live execution stream, exactly once per steer.
+ *     onto the live execution stream, exactly once per steer; the agent's steering
+ *     port hands the drained text to the model.
  *   • {@link startCancelWatcher} — a background poll of the (cross-isolate) cancel
  *     source that aborts the in-flight provider fetch the instant the run is
  *     cancelled, PLUS the between-iteration {@link CooperativeCancel.check} that
  *     stops the loop before it issues the next paid call (GAP-S6).
  *
- * Why a primitive rather than inline code: the cloud loop (`runCloudToolLoop`, ticked by
- * CloudRunnerDO) is the ONLY loop; the container is a sandbox that executes tools and merely
- * reports events back through `/internal/container-op`, so it has no iteration (and no `llm`
- * op) of its own. "What a cloud run does between two turns" therefore has ONE implementation
+ * Why a primitive rather than inline code: the cloud run (`openRun` → `runAgent` via the cloud
+ * adapter, one step per CloudRunnerDO tick) is the ONLY loop; the container is a sandbox that
+ * executes tools and merely reports events back through `/internal/container-op`, so it has no
+ * iteration of its own. "What a cloud run does between two turns" therefore has ONE implementation
  * (THESE functions) and one set of tests.
  *
  * Everything here is best-effort on telemetry (it can never break a run) but is
@@ -28,49 +28,32 @@ import { recordCloudToolEvent } from './cloudToolEvents';
 import { notifyExecutionSubscribers } from './executionEvents';
 import type { Db } from '../../infrastructure/database/connection';
 
-/** One turn of the loop's conversation array (the loose shape both surfaces use). */
-export type LoopMessage = Record<string, unknown>;
-
 /**
- * Drain this execution's pending user steers and inject them as the next user
- * turns of `messages` (mutated in place — it IS the loop's conversation).
+ * Drain this execution's pending user steers, record each on the timeline and mirror it onto the live stream.
+ * The caller (the agent's steering port, `cloudAdapterPorts.pendingSteering`) owns putting them in front of the model.
  *
- * Deduped against user turns already in the conversation: the container hands its
- * own loop state back on every op, so a steer it already adopted must not be
- * doubled. Each steer is drained exactly once regardless (`consumed_at` is stamped
- * by {@link pullPendingSteering}), so the dedupe only protects against re-sending
- * a turn the caller already holds.
+ * A steer is delivered exactly once because draining stamps it consumed (`consumed_at`, by {@link pullPendingSteering}) —
+ * that, not a comparison against the transcript, is the dedupe: two identical steers are two steers.
  *
  * Returns the steers that were drained (in the order the user sent them) — empty
  * when there were none, which is the overwhelmingly common case and costs one
  * indexed read.
  */
-export async function applyPendingSteering(
+export async function drainSteers(
   db: Db,
   args: {
     tenantId: number;
     cloudAgentRef?: string;
     executionId: number;
-    /** The loop's live conversation. Injected turns are appended here. */
-    messages: LoopMessage[];
-    /** Loop iteration index, for the timeline event detail. Omitted by the container. */
+    /** Loop step index, for the timeline event detail. */
     step?: number;
   },
 ): Promise<string[]> {
   const steers = await pullPendingSteering(db, args.tenantId, args.executionId);
   if (steers.length === 0) return [];
 
-  const present = new Set(
-    args.messages
-      .filter((m) => m.role === 'user' && typeof m.content === 'string')
-      .map((m) => m.content as string),
-  );
   const ts = new Date().toISOString();
   for (const steer of steers) {
-    if (!present.has(steer)) {
-      args.messages.push({ role: 'user', content: steer });
-      present.add(steer);
-    }
     await recordCloudToolEvent(db, {
       tenantId: args.tenantId,
       cloudAgentRef: args.cloudAgentRef,

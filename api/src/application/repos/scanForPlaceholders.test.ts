@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as repo from './readRepoContents';
-import { detectPlaceholderMarkers, isScannablePath, scanWrittenForPlaceholders } from './scanForPlaceholders';
+import { detectPlaceholderMarkers } from '@builderforce/run-guards';
+import { isScannablePath, scanWrittenForPlaceholders } from './scanForPlaceholders';
 
 const ctx: repo.RepoReadContext = {
   provider: 'github', host: null, owner: 'a', repo: 'b', token: 't', ref: 'builderforce/task-58',

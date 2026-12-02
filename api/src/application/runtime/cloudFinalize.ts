@@ -45,9 +45,8 @@ import { ticketEvidenceAllowsPullRequest } from '../delivery/ticketPullRequestEv
 /**
  * Land a finished cloud run: open a PR (recording it for the in-product approval
  * flow and the merge sweep), run its security step, and emit the `pr_opened` timeline
- * event. The single finalize implementation, shared by the in-worker tool loop
- * ({@link runCloudToolLoop}) and the long-lived Container executor (which runs the
- * loop in its own process and calls this via the internal container-op endpoint).
+ * event. The single finalize implementation, called from the cloud run tail
+ * (`cloudRunTail.ts`) when `openRun` → `runAgent` returns a terminal outcome on a CloudRunnerDO tick.
  * An eligible run can leave its PR open. The project's settings govern merge,
  * through `repos/prMergeSweep.ts` (PRD 48 §4.3).
  * Never throws.

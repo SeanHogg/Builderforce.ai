@@ -11,7 +11,7 @@ import {
   resolveAgentDir,
 } from "../agents/agent-scope.js";
 import { resolveDefaultModelForAgent } from "../agents/model-selection.js";
-import { runEmbeddedAgent } from "../agents/embedded.js";
+import { runEmbeddedAgent } from "../agents/embedded-runner.js";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 
 /**

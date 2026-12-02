@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
 vi.mock('./cloudToolEvents', () => ({ recordCloudToolEvent: h.record }));
 vi.mock('../provenance/finishClaimService', () => ({ recordTypedExecutionClaim: h.claim }));
 vi.mock('./executionPause', () => ({ pauseExecutionForQuestion: h.pause }));
-vi.mock('./cloudLoopControl', () => ({ applyPendingSteering: h.steers }));
+vi.mock('./cloudLoopControl', () => ({ drainSteers: h.steers }));
 
 import { durableHuman, pendingSteering, timelineSink } from './cloudAdapterPorts';
 
@@ -89,5 +89,11 @@ describe('pendingSteering', () => {
     const drained = await pendingSteering({} as never, run, () => 7).drain();
     expect(drained).toEqual(['go left', 'go left']);
     expect(h.steers.mock.calls[0]?.[1]).toMatchObject({ executionId: 4, step: 7 });
+  });
+
+  it('regression: the drain carries no conversation array - drainSteers records and returns steers, the agent injects them', async () => {
+    h.steers.mockResolvedValueOnce(['go right']);
+    await pendingSteering({} as never, run, () => 1).drain();
+    expect(h.steers.mock.calls.at(-1)?.[1]).not.toHaveProperty('messages');
   });
 });

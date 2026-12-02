@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import { loadModelCatalog } from "../agents/model-catalog.js";
-import { runEmbeddedAgent } from "../agents/embedded.js";
+import { runEmbeddedAgent } from "../agents/embedded-runner.js";
 import { runSubagentAnnounceFlow } from "../agents/subagent-announce.js";
 import { telegramOutbound } from "../channels/plugins/outbound/telegram.js";
 import { setActivePluginRegistry } from "../plugins/runtime.js";

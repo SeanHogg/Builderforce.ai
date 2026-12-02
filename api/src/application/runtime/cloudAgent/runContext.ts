@@ -94,7 +94,7 @@ const beatCacheKey = (executionId: number): string => `exec:beat:${executionId}`
  * measures "last activity" from. A container can spend minutes inside a single
  * `run_command` (a build/test step) with no LLM round-trip, so it pings this on a
  * timer independent of LLM steps; without that the reaper would kill a healthy,
- * busy container mid-build. ONE writer, so the `llm` op and the dedicated
+ * busy container mid-build. ONE writer, so a run tick and the dedicated
  * `heartbeat` op agree. Best-effort — a missed beat is covered by the next one.
  *
  * Throttled to one write per {@link HEARTBEAT_MIN_INTERVAL_MS}: callers beat on every

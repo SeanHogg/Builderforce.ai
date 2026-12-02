@@ -19,14 +19,14 @@
  * it can still finish the work), and a trace step records it, which the copied
  * diagnostics report as its own line.
  *
- * Only COMMENTS are scanned (plus the one code-shaped stub, `throw new Error("not
- * implemented")`): a string such as an input's `placeholder="Search"` is product copy,
- * not unfinished work. Only source files are scanned: a roadmap that lists TODO items is
+ * Only COMMENTS are scanned for prose markers (plus the structural stubs the shared table
+ * names, such as `throw new Error("not implemented")`): a string such as an input's
+ * `placeholder="Search"` is product copy, not unfinished work. Only source files are scanned: a roadmap that lists TODO items is
  * doing its job. Pure: no I/O, no clock.
  */
 
 import type { BrainTraceEvent } from './brainTriage';
-import { isDelegationTool } from '@builderforce/run-guards';
+import { isDelegationTool, placeholderLines } from '@builderforce/run-guards';
 
 /** The trace label a detected placeholder is recorded under. */
 export const PLACEHOLDER_GUARD_LABEL = 'tools.placeholder_guard';
@@ -40,43 +40,10 @@ export interface PlaceholderHit {
 
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|swift|cs|rb|php|sql|sh|ps1|vue|svelte)$/i;
 
-/** Markers that, inside a comment, mean "this is not done". */
-const COMMENT_MARKERS: readonly RegExp[] = [
-  /\bTODO\b/,
-  /\bFIXME\b/,
-  /\bXXX\b/,
-  /\bfor now\b/i,
-  /\b(?:a|the) (?:proper|real|full) implementation (?:would|should|will)\b/i,
-  /\bnot (?:yet )?(?:implemented|wired)\b/i,
-  // The model's own reasoning left in the source — it was talking to itself, not
-  // documenting the code.
-  /\blet me\b/i,
-  /\bI'll\b/,
-];
-
-/** A stub that compiles and throws — unfinished by construction. */
-const STUB_THROW = /throw new Error\(\s*["'`]\s*(?:not (?:yet )?implemented|todo)/i;
-
-/** The comment part of one source line, or null when the line carries none. */
-function commentOf(line: string): string | null {
-  const t = line.trim();
-  if (t.startsWith('//') || t.startsWith('#') || t.startsWith('*') || t.startsWith('/*')) return t;
-  const slash = line.indexOf('//');
-  // `://` is a URL, not a comment.
-  if (slash > 0 && line[slash - 1] !== ':') return line.slice(slash);
-  return null;
-}
-
-/** Every placeholder line in `text`, trimmed and capped — the unit a hit is compared in. */
+/** Every placeholder line in `text`, trimmed and capped — the unit a hit is compared in. The pattern table is ONE
+ *  shared owner (`@builderforce/run-guards` `placeholders.ts`), the same one the cloud's finish scan reads. */
 export function markedLines(text: string): string[] {
-  const out: string[] = [];
-  for (const line of text.split(/\r?\n/)) {
-    const comment = commentOf(line);
-    if ((comment && COMMENT_MARKERS.some((re) => re.test(comment))) || STUB_THROW.test(line)) {
-      out.push(line.trim().slice(0, 160));
-    }
-  }
-  return out;
+  return placeholderLines(text);
 }
 
 /**

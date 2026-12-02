@@ -30,7 +30,7 @@ vi.mock("../../agents/model-fallback.js", async (importOriginal) => {
       real.runWithModelFallback({ ...params, cfg: undefined, fallbacksOverride: state.fallbacks }),
   };
 });
-vi.mock("../../agents/embedded.js", () => ({
+vi.mock("../../agents/embedded-runner.js", () => ({
   queueEmbeddedMessage: vi.fn().mockReturnValue(false),
   runEmbeddedAgent: (params: unknown) => state.runEmbeddedAgentMock(params),
 }));
