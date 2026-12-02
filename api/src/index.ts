@@ -521,7 +521,7 @@ export function buildApp(env: Env): Hono<HonoEnv> {
 
   // Live container-preview ingress (Replit-parity phase 2, flag-gated). A request on
   // `preview.builderforce.ai` is proxied (HTTP + WebSocket) through the run's container
-  // DO to a dev server it started. Inert (404) unless PREVIEW_INGRESS_ENABLED is set —
+  // DO to a dev server it started. Inert (404) unless ingress is enabled for the run —
   // runs BEFORE site-hosting so the reserved `preview` label reaches the proxy, not R2.
   // In-browser canvas previews: the relay page, service worker, process Workers and .NET
   // bundle of the isolated preview origins (`preview.builderforce.ai`, and each app's

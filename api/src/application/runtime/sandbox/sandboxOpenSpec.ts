@@ -48,7 +48,7 @@ export async function buildSandboxOpenSpec(
   // Live preview: the port, the host-tuned config files, the env (project secrets) and the
   // ordered start candidates. Null while preview ingress is off or the plan lacks it.
   const [preview, metadata] = await Promise.all([
-    previewStepForRun(env, db, run.tenantId, run.projectId),
+    previewStepForRun(env, db, run.tenantId, run.projectId, run.executionId),
     githubRequest<{ size?: number }>({ coords: repo.ctx, token: repo.ctx.token, path: repoPath(repo.ctx, '') }),
   ]);
   const sizeKb = metadata.ok ? metadata.data?.size : undefined;

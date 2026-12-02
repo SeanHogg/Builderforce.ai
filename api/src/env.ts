@@ -406,11 +406,12 @@ export interface Env {
   /** Live container-preview ingress (Replit-parity phase 2). When set to `'true'`
    *  the Worker proxies `preview.builderforce.ai/<token>/*` HTTP + WebSocket traffic
    *  through {@link AGENT_CONTAINER} to a dev server the run's sandbox started (the
-   *  `/__preview__` passthrough in `container/server.mjs`). Default
-   *  unset ⇒ the ingress is inert (404), so the feature is fully off until an operator
-   *  enables it on a Containers-Paid account. Requires a proxied `preview` DNS record.
+   *  `/__preview__` passthrough in `container/server.mjs`). When unset,
+   *  only executions selected in PREVIEW_INGRESS_EXECUTIONS may serve traffic. Requires a proxied `preview` DNS record.
    *  Toggle via `wrangler secret put PREVIEW_INGRESS_ENABLED`. */
   PREVIEW_INGRESS_ENABLED?: string;
+  /** Optional comma-separated execution IDs for a scoped rollout while global ingress is off. */
+  PREVIEW_INGRESS_EXECUTIONS?: string;
 
   /** Per-application preview origins (W10 control 1): when `'true'`, the Worker serves the
    *  relay, service worker and process Workers on `<key>-preview.builderforce.ai` too

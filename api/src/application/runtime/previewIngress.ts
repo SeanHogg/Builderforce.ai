@@ -7,16 +7,13 @@
  * dev server — HTTP **and** WebSocket (so Vite/Metro HMR works) — so a phone can load
  * a live, hot-reloading preview by scanning a QR.
  *
- * OFF by default: unless `PREVIEW_INGRESS_ENABLED === 'true'` AND the `AGENT_CONTAINER`
- * binding exists, every preview request is a plain 404 — the feature is fully inert
- * (same shape as the Stripe / managed-TURN "set a secret to enable" seams), so this
- * scaffold ships without changing any behaviour until an operator turns it on against
- * a Containers-Paid account with a proxied `preview` DNS record. The container side of
- * the passthrough is `container/server.mjs` (`/__preview__/*` → the run's dev server).
+ * Ingress requires the container binding and either global enablement or an operator-selected
+ * execution. Signed tokens remain subject to the current settings on every request.
  *
  * `preview` is already a RESERVED_SUBDOMAINS label, so `preview.builderforce.ai` falls
  * through the R2 site-hosting middleware to here instead of being 404'd as a user site.
  */
+import { executionRolloutIds, executionSelected } from './sandbox/executionRollout';
 import { verifyPreviewToken } from './previewToken';
 import { touchPreviewSession } from './previewSessions';
 import type { Env } from '../../env';
@@ -28,6 +25,16 @@ import {
   withSetCookies,
   type HostCookieRead,
 } from '../../domain/shared/hostCookie';
+
+/** Permits resolving a tenant-owned lease or verifying a signed token to learn its execution ID. */
+export function previewIngressConfigured(env: Env): boolean {
+  return !!env.AGENT_CONTAINER && (env.PREVIEW_INGRESS_ENABLED === 'true' || executionRolloutIds(env.PREVIEW_INGRESS_EXECUTIONS).length > 0);
+}
+
+/** Authorizes preview operations only after their execution is known. */
+export function previewEnabled(env: Env, executionId?: number): boolean {
+  return !!env.AGENT_CONTAINER && (env.PREVIEW_INGRESS_ENABLED === 'true' || executionSelected(env.PREVIEW_INGRESS_EXECUTIONS, executionId));
+}
 
 /** Path prefix the container's dev-server passthrough (`server.mjs`) listens on, so a
  *  preview request can't collide with the container's own `/health` / `/run` ops. */
@@ -87,7 +94,7 @@ export async function maybeHandlePreviewIngress(env: Env, req: Request): Promise
   if (host !== PREVIEW_HOST) return null;
 
   // Feature gate: inert unless explicitly enabled AND the container binding is present.
-  if (env.PREVIEW_INGRESS_ENABLED !== 'true' || !env.AGENT_CONTAINER) {
+  if (!env.AGENT_CONTAINER || !previewIngressConfigured(env)) {
     return new Response('Live preview is not enabled.', { status: 404 });
   }
 
@@ -98,11 +105,12 @@ export async function maybeHandlePreviewIngress(env: Env, req: Request): Promise
   const fromPath = looksLikeToken(segments[0] ?? '') ? (segments.shift() as string) : '';
   const carried = fromPath ? null : previewCookieEntry(req);
   const token = fromPath || carried?.value || '';
-  if (!token) return new Response('Missing preview token.', { status: 400 });
+  if (!token && env.PREVIEW_INGRESS_ENABLED === 'true') return new Response('Missing preview token.', { status: 400 });
 
   const secret = env.JWT_SECRET ?? '';
   // Date.now() is available in the Worker runtime (only workflow scripts forbid it).
   const verified = secret ? await verifyPreviewToken(secret, token, Date.now() / 1000) : null;
+  if (!previewEnabled(env, verified?.executionId)) return new Response('Live preview is not enabled.', { status: 404 });
   if (!verified) return new Response('Invalid or expired preview link.', { status: 401 });
 
   // Traffic IS the liveness signal — this is what makes idle eviction a measured fact

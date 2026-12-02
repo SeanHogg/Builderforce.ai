@@ -7,6 +7,10 @@ import {
   buildPreviewDevServerStep,
   capacityMessage,
   previewStepForRun,
+  handlePreviewOp,
+  mintPreviewForExecution,
+  mintPreviewForProject,
+  resolvePreviewRunState,
   PREVIEW_PORT,
   PREVIEW_PUBLIC_ORIGIN,
 } from './previewDevServer';
@@ -102,6 +106,38 @@ describe('previewStepForRun', () => {
     expect(await previewStepForRun({ AGENT_CONTAINER: container } as Env, mockDb, 1, 1)).toBeNull();
     expect(await previewStepForRun({ PREVIEW_INGRESS_ENABLED: 'true' } as Env, mockDb, 1, 1)).toBeNull();
     expect(await previewStepForRun({ PREVIEW_INGRESS_ENABLED: 'false', AGENT_CONTAINER: container } as Env, mockDb, 1, 1)).toBeNull();
+  });
+
+  it('prepares only selected runs and checks their plan before reading secrets', async () => {
+    const env = { PREVIEW_INGRESS_EXECUTIONS: '7, 42', AGENT_CONTAINER: container } as Env;
+    const db = {} as Parameters<typeof previewStepForRun>[1];
+    expect(await previewStepForRun(env, db, 1, 9)).toBeNull();
+    expect(await previewStepForRun(env, db, 1, 9, 8)).toBeNull();
+    expect(hasFeature).not.toHaveBeenCalled();
+    expect((await previewStepForRun(env, db, 1, null, 42))?.port).toBe(PREVIEW_PORT);
+    hasFeature.mockResolvedValue(false);
+    expect(await previewStepForRun(env, db, 1, 9, 42)).toBeNull();
+  });
+
+  it('refuses lifecycle, status and minting for unselected executions before storage access', async () => {
+    const env = { PREVIEW_INGRESS_EXECUTIONS: '7', AGENT_CONTAINER: container } as Env;
+    const db = {} as Parameters<typeof previewStepForRun>[1];
+    for (const action of ['start', 'ready', 'failed', 'probe']) {
+      const result = await handlePreviewOp(env, db, { tenantId: 1, executionId: 8 }, { action, executionId: 7 });
+      expect(result.body).toMatchObject({ ok: false });
+    }
+    expect(await resolvePreviewRunState(env, db, 1, 8)).toEqual({ status: 'unavailable' });
+    expect(await mintPreviewForExecution(env, db, 1, 8)).toEqual({ available: false });
+  });
+
+  it('checks the tenant-owned project lease before probing its execution', async () => {
+    const select = vi.fn().mockReturnValueOnce({ from: () => ({ where: () => ({
+      orderBy: () => ({ limit: async () => [{ executionId: 8 }] }),
+    }) }) });
+    const env = { PREVIEW_INGRESS_EXECUTIONS: '7', AGENT_CONTAINER: container } as Env;
+    const db = { select } as unknown as Parameters<typeof mintPreviewForProject>[1];
+    expect(await mintPreviewForProject(env, db, 1, 9)).toEqual({ available: false });
+    expect(select).toHaveBeenCalledTimes(1);
   });
 
   it('produces the step once the operator turns it on', async () => {
