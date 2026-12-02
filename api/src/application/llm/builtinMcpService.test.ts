@@ -102,6 +102,17 @@ describe('cloud-agent curated platform tool subset', () => {
     }
   });
 
+  it('exposes manifest discovery, validation and preview management on ordinary and chat-originated runs', () => {
+    for (const chat of [undefined, 7]) {
+      const schemas = cloudAgentPlatformToolSchemas(chat);
+      const tools = schemas.map(s => resolveCloudAgentPlatformTool(s.function.name, chat));
+      expect(tools).toEqual(expect.arrayContaining([
+        'app_manifest.schema', 'app_manifest.validate', 'runtime.preview_status',
+        'runtime.preview_url', 'runtime.preview_logs', 'runtime.preview_restart', 'runtime.run_verify',
+      ]));
+    }
+  });
+
   it('grants NO admin/destructive tools to an unattended agent', () => {
     const forbiddenPrefixes = ['api_keys.', 'security.', 'provider_keys.', 'migrations.', 'agent_hosts.', 'board_connections.', 'cron.', 'integrations.'];
     // The ONE safe exception under `security.`: the Security agent files its SOC 2

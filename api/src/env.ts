@@ -402,6 +402,8 @@ export interface Env {
    *  shell. Backed by AgentContainerDO via a `[[containers]]` block in wrangler.toml;
    *  binding name `AGENT_CONTAINER`. */
   AGENT_CONTAINER?: DurableObjectNamespace;
+  /** Tenant owning the tasks selected for isolated sandbox routing. */
+  SANDBOX_EGRESS_TASK_TENANT?: string;
 
   /** Live container-preview ingress (Replit-parity phase 2). When set to `'true'`
    *  the Worker proxies `preview.builderforce.ai/<token>/*` HTTP + WebSocket traffic

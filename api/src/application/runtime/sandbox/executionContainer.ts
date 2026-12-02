@@ -1,7 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { taskIdForRolloutExecution } from './executionRolloutTask';
 import type { Env } from '../../../env';
 import { buildDatabase } from '../../../infrastructure/database/connection';
-import { executions } from '../../../infrastructure/database/schema';
+
 import { executionRolloutIds, executionSelected } from './executionRollout';
 
 type ContainerFetch = (input: string | Request, init?: RequestInit) => Promise<Response>;
@@ -30,8 +30,9 @@ export function executionContainer(env: Env, ns: DurableObjectNamespace, executi
   async function resolveTarget() {
     let name = `exec:${executionId}`;
     if (executionRolloutIds(setting).length) {
-      const taskId = trustedTaskId ?? (await buildDatabase(env).select({ taskId: executions.taskId })
-        .from(executions).where(eq(executions.id, executionId)).limit(1))[0]?.taskId;
+      const tenantId = Number(env.SANDBOX_EGRESS_TASK_TENANT);
+      if (!Number.isSafeInteger(tenantId) || tenantId < 1) throw new Error('Task rollout requires a tenant');
+      const taskId = trustedTaskId ?? await taskIdForRolloutExecution(buildDatabase(env), executionId, { tenantId });
       if (executionSelected(setting, taskId ?? undefined)) name = `wc-task:${taskId}:exec:${executionId}`;
     }
     return fetchNamedContainer(ns, name, executionId);

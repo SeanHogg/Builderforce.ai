@@ -12,7 +12,7 @@ function namespace() {
 describe('operator-selected task container routing', () => {
   it.each([[7056, 'wc-task:7056:exec:123'], [7057, 'exec:123']])('routes trusted task %i', async (task, name) => {
     const { binding, fetch, idFromName } = namespace();
-    const env = { SANDBOX_EGRESS_TASKS: '7056' } as Env;
+    const env = { SANDBOX_EGRESS_TASKS: '7056', SANDBOX_EGRESS_TASK_TENANT: '1' } as Env;
     const req = new Request('https://agent-container/__preview__/health', {
       headers: { 'x-bf-internal-execution-id': '456', 'x-bf-internal-container-name': 'exec:456' },
     });
