@@ -75,7 +75,7 @@ Marketed proofs land as Website / publish via `realizationCanvasDelivery` in `@b
 **Publish paths.** A project ships by one of two routes:
 
 - **One-click static publish:** `POST /api/ide/projects/:projectId/publish` uploads built static assets to R2 and serves them on a subdomain. It needs the `UPLOADS` R2 binding and returns 503 `Storage not configured` without it. `GET /api/ide/projects/:projectId/deploy-targets` (`api/src/application/deploy/deployTargets.ts`) reports this up front with the decline code `storageNotConfigured`, and `SitePublishPanel` disables Publish with the localized reason (`ide.deployTargets.reason.*`).
-- **GitHub Actions:** `POST /api/ide/projects/:projectId/enable-deploys` writes a deploy workflow into the bound GitHub repo; the workflow then calls `POST /api/deploy/github`, authenticated by GitHub OIDC. The deploy-targets endpoint declines it with `noRepoBound` or `repoNotGithub`. Builderforce generates the workflow; it does not run a full-stack deploy itself ([`DEP-G002`](../roadmap/GAP-REGISTER.md)).
+- **GitHub Actions:** `POST /api/ide/projects/:projectId/enable-deploys` writes a deploy workflow into the bound GitHub repo; the workflow then calls `POST /api/deploy/github`, authenticated by GitHub OIDC. The deploy-targets endpoint declines it with `noRepoBound` or `repoNotGithub`. Builderforce generates this workflow for projects whose server code goes beyond canvas handlers; the built app, its datastore, sign-in and canvas handlers already deploy in one click to the subdomain ([`DEP-G002`](../roadmap/GAP-REGISTER.md)).
 
 New operational actions are not complete until they have a real adapter, a terminal deliverable record, an outcome correlation, and a journey test.
 

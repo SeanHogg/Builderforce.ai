@@ -17,7 +17,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * surface instead of a health flag.
  */
 import { and, eq } from 'drizzle-orm';
-import { githubRequest, repoPath, resolveRepoAuth } from '../repos/githubClient';
+import { githubRequest, repoPath, resolveRepoAuth, type ResolvedRepoAuth } from '../repos/githubClient';
 import { resolveDefaultRepoForTask } from '../repos/resolveDefaultRepo';
 import { AGENT_WORKFLOW_PATH, AGENT_WORKFLOW_REVISION, renderAgentWorkflow } from './githubActionsWorkflow';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
@@ -25,9 +25,6 @@ import { projectRepositories } from '../../infrastructure/database/schema';
 import { resolveAppBaseUrl } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-
-/** Just the workflow file's basename — the dispatch endpoint keys on it. */
-const WORKFLOW_FILE = AGENT_WORKFLOW_PATH.split('/').pop() as string;
 
 export type ActionsDispatchResult =
   | { ok: true; queued: true }
@@ -164,31 +161,50 @@ export async function dispatchGithubActionsRun(
 
   const ref = args.ref ?? auth.auth.repo.defaultBranch ?? 'main';
 
-  const res = await githubRequest<undefined>({
-    auth: auth.auth,
-    path: repoPath(auth.auth.coords, `/actions/workflows/${WORKFLOW_FILE}/dispatches`),
-    method: 'POST',
-    body: {
-      ref,
-      // workflow_dispatch inputs are strings on the wire regardless of declared
-      // type; the runner parses.
-      inputs: { execution_id: String(args.executionId) },
-    },
-  });
-
+  const res = await dispatchWorkflow(auth.auth, AGENT_WORKFLOW_PATH, ref, { execution_id: String(args.executionId) });
   if (!res.ok) {
-    // 404 here almost always means the workflow file is missing on `ref` rather
-    // than the repo being absent — GitHub does not distinguish. Say so, because
-    // "run ensureAgentWorkflow" is the fix and the raw 404 does not suggest it.
-    if (res.status === 404) {
-      return {
-        ok: false,
-        code: 'workflow_missing',
-        reason: `${AGENT_WORKFLOW_PATH} not found on '${ref}' — enable the GitHub Actions surface for this repo first`,
-      };
+    // "run ensureAgentWorkflow" is the fix for a missing agent workflow; the
+    // generic wording from dispatchWorkflow does not suggest it.
+    if (res.code === 'workflow_missing') {
+      return { ok: false, code: res.code, reason: `${res.reason} — enable the GitHub Actions surface for this repo first` };
     }
-    return { ok: false, code: res.code, reason: res.reason };
+    return res;
   }
 
   return { ok: true, queued: true };
+}
+
+export type WorkflowDispatchResult = { ok: true } | { ok: false; code: string; reason: string };
+
+/**
+ * Fire `workflow_dispatch` on one workflow file — THE dispatch call, shared by the
+ * agent surface and the Worker redeploy. `inputs` are strings on the wire
+ * regardless of declared type; the runner parses.
+ *
+ *   404 → `workflow_missing`: GitHub does not distinguish "no repo" from "no such
+ *         workflow on `ref`", and the latter is what it almost always means.
+ *   422 → `workflow_outdated`: the file exists but does not declare an input we
+ *         sent (or has no `workflow_dispatch` trigger) — an older revision.
+ */
+export async function dispatchWorkflow(
+  auth: ResolvedRepoAuth,
+  workflowPath: string,
+  ref: string,
+  inputs: Record<string, string>,
+): Promise<WorkflowDispatchResult> {
+  const workflowFile = workflowPath.split('/').pop() as string;
+  const res = await githubRequest<undefined>({
+    auth,
+    path: repoPath(auth.coords, `/actions/workflows/${encodeURIComponent(workflowFile)}/dispatches`),
+    method: 'POST',
+    body: { ref, inputs },
+  });
+  if (res.ok) return { ok: true };
+  if (res.status === 404) {
+    return { ok: false, code: 'workflow_missing', reason: `${workflowPath} not found on '${ref}'` };
+  }
+  if (res.status === 422) {
+    return { ok: false, code: 'workflow_outdated', reason: 're-run Enable deploys to update the workflow' };
+  }
+  return { ok: false, code: res.code, reason: res.reason };
 }

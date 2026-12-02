@@ -161,6 +161,10 @@ on:
       - 'worker/**'
       - '.github/workflows/builderforce-worker-deploy.yml'
   workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit to deploy (rollback); empty = this branch head'
+        required: false
 
 # Two deploys of the same branch must never overlap — the second would race the
 # first's upload and could leave a half-replaced Worker live.
@@ -177,7 +181,10 @@ jobs:
       # Builderforce. No secret of ours is stored in this repo.
       id-token: write
     steps:
+      # A dispatch with \`ref\` redeploys that recorded commit (rollback).
       - uses: actions/checkout@v4
+        with:
+          ref: \${{ inputs.ref || github.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -207,6 +214,7 @@ ${pushSecrets}
         run: |
           set -euo pipefail
           URL=$(grep -oE 'https://[a-z0-9.-]+\\.workers\\.dev' deploy.log | tail -1 || true)
+          SHA=$(git rev-parse HEAD)
 
           echo "### Backend deployed\${URL:+ — $URL}" >> "$GITHUB_STEP_SUMMARY"
           if [ -z "\${URL:-}" ]; then
@@ -226,7 +234,7 @@ ${ctx.handlers.map((h) => `          echo "  ${h.method} \${URL}${h.route === '/
           curl -sS -X POST "$BUILDERFORCE_API/api/deploy/worker" \\
             -H "Authorization: Bearer $TOKEN" \\
             -H "Content-Type: application/json" \\
-            -d "{\\"url\\":\\"$URL\\"}" \\
+            -d "{\\"url\\":\\"$URL\\",\\"sha\\":\\"$SHA\\"}" \\
             || echo "::warning::Could not report the deployed URL to Builderforce."
 `;
 }

@@ -78,6 +78,7 @@ import { APP_PACKAGE_TARGETS, isAppPackageTarget, packageAppTarget } from '../..
 import { publishStaticSite, assetsFromFormData } from '../../application/ide/publishStaticSite';
 import { publishPreviewRelease } from '../../application/ide/publishPreviewRelease';
 import { listDeployTargets } from '../../application/deploy/deployTargets';
+import { listDeployRuns, redeployWorker } from '../../application/deploy/deployRuns';
 import { notePrescriptionPreview } from '../../application/replay/prescriptionReleases';
 import { validateLoRASafetensors } from '../../domain/training/loraArtifact';
 // The dataset-use gate. Training is the one use that cannot be undone, so the boundary
@@ -266,6 +267,8 @@ const EnableDeploysBody = z.object({
   distDir: z.string().optional(),
 });
 const RestoreVersionBody = z.object({ path: zNonEmptyString, at: z.coerce.number() });
+/** A full commit SHA — the allow-list (recorded Worker deploys) is checked in the use case. */
+const WorkerRedeployBody = z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/) });
 /** A version the client may ask for: the automatic ones and a person's named save. `beforeRestore` is the server's own. */
 const CreateCheckpointBody = z.object({
   kind: z.enum(['baseline', 'auto', 'manual']),
@@ -273,7 +276,7 @@ const CreateCheckpointBody = z.object({
   changed: z.array(z.string().max(500)).max(50).optional(),
 });
 const ImportRepoBody = z.object({ repoId: zNonEmptyString, ref: zOptionalString });
-const CommitBody = z.object({ repoId: zNonEmptyString, message: zOptionalString, branch: zOptionalString });
+const CommitBody = z.object({ repoId: zNonEmptyString, message: zOptionalString, branch: zOptionalString, force: z.boolean().optional() });
 const CreateRepoBody = z.object({
   provider: zOptionalString,
   name: zNonEmptyString,
@@ -628,6 +631,28 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     return c.json({ success: true, versionToken: result.versionToken, url: result.url });
   });
 
+  // ---------- Deploy runs (site + backend Worker pipelines, Worker rollback) ----------
+
+  router.get('/projects/:projectId/deploys', async (c) => {
+    const db = requestDb(c);
+    const tenantId = c.get('tenantId') as number;
+    const projectId = await resolveProjectId(db, tenantId, c.req.param('projectId'));
+    if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
+    return c.json(await listDeployRuns(c.env, db, tenantId, projectId));
+  });
+
+  // Redeploying a recorded Worker commit is a publish act, like a site restore — developer+.
+  router.post('/projects/:projectId/deploys/worker/redeploy', requireRole(TenantRole.DEVELOPER), async (c) => {
+    const db = requestDb(c);
+    const tenantId = c.get('tenantId') as number;
+    const projectId = await resolveProjectId(db, tenantId, c.req.param('projectId'));
+    if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
+    const { sha } = await parseBody(c, WorkerRedeployBody);
+    const result = await redeployWorker(c.env, db, tenantId, projectId, sha);
+    if (!result.ok) return c.json({ error: result.error, ...(result.code ? { code: result.code } : {}) }, result.status);
+    return c.json({ success: true, sha });
+  });
+
   // ---------- Designer ↔ repo bridge (import / commit / create / status) ----------
   // R2 is the working store; these sync it with a linked git repo using the shared
   // cloud-native repo helpers (no on-prem host). All tenant-scoped via projectInTenant.
@@ -670,7 +695,7 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const projectId = await resolveProjectId(db, tenantId, c.req.param('projectId'));
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
     const body = await parseBody(c, CommitBody);
-    const result = await commitWorkspaceToRepo(c.env as Env, tenantId, projectId, body.repoId, { message: body.message, branch: body.branch });
+    const result = await commitWorkspaceToRepo(c.env as Env, tenantId, projectId, body.repoId, { message: body.message, branch: body.branch, force: body.force });
     if (!result.ok) return statusResponse(c, { error: result.error }, result.status, { source: 'presentation/routes/ideRoutes.ts', operation: 'commitRepo' });
     await invalidateCached(c.env as Env, repoStatusKey(projectId));
     return c.json(result);

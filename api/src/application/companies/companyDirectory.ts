@@ -77,6 +77,13 @@ export async function employerObjectId(
   return object.id;
 }
 
+/** True when `companyId` is a company of `tenantId` (the guard for any foreign-key write from a request body). */
+export async function companyInTenant(db: Db, tenantId: number, companyId: number): Promise<boolean> {
+  const [row] = await db.select({ id: companies.id }).from(companies)
+    .where(scopedToTenant(companies, tenantId, eq(companies.id, companyId))).limit(1);
+  return !!row;
+}
+
 /** Mark a company as an employer. The role is what makes it appear in the
  *  directory — a CRM vendor or a portfolio company is not one. */
 export async function markAsEmployer(

@@ -22,6 +22,7 @@ import {
   PARTNER_AUDIENCE_KEYS,
 } from '@/lib/builderforceApi';
 import { CAMPAIGN_BLOCKERS } from '@/lib/growthApi';
+import { DEPLOY_RUN_STATES } from '@/lib/siteApi';
 import { HEALTH_SIGNALS } from '@/lib/pm/portfolioHealth';
 import { CREATION_TEMPLATES } from '@/lib/templates/creationTemplates';
 import {
@@ -328,6 +329,15 @@ describe('message catalogs', () => {
     const t = createTranslator({ locale, messages: CATALOGS[locale] });
     const missing = PROVIDER_PROBE_STATES.filter((state) => {
       const key = `providerKeys.diagnostic.state.${state}`;
+      return t(key as never) === key;
+    });
+    expect(missing).toEqual([]);
+  });
+
+  it.each(LOCALES)('%s labels every deploy run state', (locale) => {
+    const t = createTranslator({ locale, messages: CATALOGS[locale] });
+    const missing = DEPLOY_RUN_STATES.filter((state) => {
+      const key = `ide.deployRuns.status.${state}`;
       return t(key as never) === key;
     });
     expect(missing).toEqual([]);

@@ -1649,6 +1649,32 @@
       "restored": "已恢复。站点已重新提供该版本。",
       "restoreFailed": "无法恢复该版本。"
     },
+    "deployRuns": {
+      "title": "部署",
+      "siteWorkflow": "站点工作流",
+      "workerWorkflow": "Worker 工作流",
+      "status": {
+        "queued": "排队中",
+        "in_progress": "进行中",
+        "completed": "已完成",
+        "success": "成功",
+        "failure": "失败",
+        "cancelled": "已取消",
+        "unknown": "未知"
+      },
+      "redeploy": "重新部署此版本",
+      "confirmRedeploy": "确认重新部署",
+      "confirmRedeployHint": "将从此提交重新构建并部署 Worker。",
+      "redeploying": "正在启动…",
+      "redeployStarted": "已开始重新部署。新的运行显示在上方。",
+      "redeployFailed": "无法启动重新部署。",
+      "workflowOutdated": "此仓库的部署工作流已过期。请重新使用“启用 GitHub 部署”以更新工作流，然后重试。",
+      "providerUnsupported": "仅为 GitHub 仓库显示部署运行。",
+      "empty": "暂无运行。",
+      "viewOnGithub": "在 GitHub 上查看",
+      "steps": "步骤",
+      "workerReleases": "Worker 版本"
+    },
     "packaging": {
       "title": "安装到手机",
       "description": "将本次构建打包为可安装的应用，与你刚刚预览的完全一致。",
@@ -36753,7 +36779,11 @@
     "imported": "已从 {ref} 导入 {count, plural, other {# 个文件}}。",
     "pushedPr": "已推送 {count, plural, other {# 个文件}}——已创建 PR #{pr}。",
     "committed": "已向 {branch} 提交 {count, plural, other {# 个文件}}。",
-    "created": "已创建 {repo} 并推送 {count, plural, other {# 个文件}}。"
+    "created": "已创建 {repo} 并推送 {count, plural, other {# 个文件}}。",
+    "remoteChangedTitle": "远程仓库自上次同步后已更改",
+    "remoteChangedMessage": "远程仓库自上次同步后已更改。先导入，还是仍要推送？仍要推送会覆盖远程仓库上的更改。",
+    "pushAnyway": "仍要推送",
+    "remoteChangedImportFirst": "未推送任何内容。请先从仓库导入以获取远程更改。"
   },
   "soc2Tracker": {
     "automation": {

@@ -103,6 +103,8 @@ interface ProbeContext {
 // ---------------------------------------------------------------------------
 
 export interface GithubRun {
+  /** The run id — keys the per-run jobs/steps read ({@link readActionsRunSteps}). */
+  id?: number | null;
   status: string | null;
   conclusion: string | null;
   html_url: string | null;
@@ -127,12 +129,32 @@ export type GithubCredential =
 export async function readLatestActionsRun(
   credential: GithubCredential,
   coords: GitHubCoords,
-  opts: { branch?: string | null; workflow?: string } = {},
+  opts: { branch?: string | null; workflow?: string; perPage?: number } = {},
 ): Promise<GitHubResponse<{ workflow_runs?: GithubRun[] }>> {
   const base = opts.workflow ? `/actions/workflows/${encodeURIComponent(opts.workflow)}/runs` : '/actions/runs';
+  const perPage = Math.min(Math.max(Math.trunc(opts.perPage ?? 1), 1), MAX_RUNS_PER_PAGE);
   return githubRequest<{ workflow_runs?: GithubRun[] }>({
     ...credential,
-    path: repoPath(coords, `${base}?per_page=1&exclude_pull_requests=true${opts.branch ? `&branch=${encodeURIComponent(opts.branch)}` : ''}`),
+    path: repoPath(coords, `${base}?per_page=${perPage}&exclude_pull_requests=true${opts.branch ? `&branch=${encodeURIComponent(opts.branch)}` : ''}`),
+  });
+}
+
+/** Upper bound on one runs listing — a history view, not an export. */
+const MAX_RUNS_PER_PAGE = 20;
+
+export interface GithubJobStep { name: string; status: string; conclusion: string | null; number: number }
+
+export interface GithubRunJob { name: string; status: string; conclusion: string | null; steps?: GithubJobStep[] }
+
+/** The jobs (and their steps) of one Actions run — live progress for an in-flight run. */
+export async function readActionsRunSteps(
+  credential: GithubCredential,
+  coords: GitHubCoords,
+  runId: number,
+): Promise<GitHubResponse<{ jobs?: GithubRunJob[] }>> {
+  return githubRequest<{ jobs?: GithubRunJob[] }>({
+    ...credential,
+    path: repoPath(coords, `/actions/runs/${encodeURIComponent(String(runId))}/jobs`),
   });
 }
 

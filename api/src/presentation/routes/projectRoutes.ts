@@ -24,6 +24,7 @@ import { relayToRoom } from './realtimeRelay';
 import { buildPlanLimitsGuard } from '../middleware/planLimitsGuard';
 import { AGENT_HOST_BASE_PATH, legacyAliasNotice } from '../middleware/legacyAlias';
 import { agentHostInTenant, invalidateAgentHostDirectory, listAgentHostDirectory } from '../../application/agentHost/agentHostDirectory';
+import { companyInTenant } from '../../application/companies/companyDirectory';
 import { projectRoomName } from '../../infrastructure/relay/broadcastRoom';
 import { projectSpend } from '../../application/llm/usageReports';
 import { namedWindowStart } from '../../application/llm/usageQuery';
@@ -75,6 +76,10 @@ type ProjectRecommendation = {
  * No business logic lives here.
  */
 export function createProjectRoutes(projectService: ProjectService, db: Db): Hono<HonoEnv> {
+  /** A body `companyId` that is set but not one of the tenant's companies (`0` is checked too). */
+  const foreignCompany = async (tenantId: number, companyId: number | null | undefined) =>
+    companyId != null && !(await companyInTenant(db, tenantId, companyId));
+
   const router = new Hono<HonoEnv>();
   router.use('*', authMiddleware);
 
@@ -671,6 +676,8 @@ export function createProjectRoutes(projectService: ProjectService, db: Db): Hon
     const tenantId = c.get('tenantId');
     const name = body.name?.trim();
     if (!name) return c.json({ error: 'name is required' }, 400);
+    // 404, not 403: never confirm another tenant's company exists.
+    if (await foreignCompany(tenantId, body.companyId)) return c.json({ error: 'Company not found' }, 404);
 
     const guard = buildPlanLimitsGuard(db, c.env as Env);
     const limitErr = await guard.checkProjectLimit(tenantId);
@@ -765,6 +772,7 @@ export function createProjectRoutes(projectService: ProjectService, db: Db): Hon
       return c.json({ action: 'updated', project: updated.toPlain() });
     }
 
+    if (await foreignCompany(tenantId, body.companyId)) return c.json({ error: 'Company not found' }, 404);
     const created = await projectService.createProjectWithGeneratedKey({
       tenantId,
       name,
@@ -843,6 +851,7 @@ export function createProjectRoutes(projectService: ProjectService, db: Db): Hon
 
     const prompt = body.prompt?.trim();
     if (!prompt) return c.json({ error: 'prompt is required' }, 400);
+    if (await foreignCompany(tenantId, body.companyId)) return c.json({ error: 'Company not found' }, 404);
 
     let recommendation: ProjectRecommendation | null = null;
     try {

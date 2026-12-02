@@ -25,7 +25,7 @@ import type { Env } from '../../env';
 import { IDE_PREFIX } from '../project/projectTemplate';
 import { resolveRepoCredential, isResolveError } from '../repos/resolveRepoCredential';
 import { createRepoSource, makeRepoFetch, isExcludedPath, isBinaryPath, isSecretPath, readSourceFile } from '../repos/sources/RepoSource';
-import { commitFileToRepo, deleteFileFromRepo } from '../repos/commitFileToRepo';
+import { commitFileToRepo, deleteFileFromRepo, resolveRepoRefSha } from '../repos/commitFileToRepo';
 import { createPullRequest } from '../repos/createPullRequest';
 import { decryptCredentials } from '../integrations/credentialCrypto';
 import {
@@ -126,9 +126,11 @@ export async function importRepoToWorkspace(
   }
   const imported = importedPaths.length;
 
+  // The head this import read — the merge guard's "remote unchanged since" mark for the next push.
+  const headSha = await resolveRepoRefSha({ provider: repo.provider, host: repo.host, owner: repo.owner, repo: repo.repo, token }, targetRef);
   await db
     .update(projectRepositories)
-    .set({ lastSyncedRef: targetRef, lastSyncedAt: new Date() })
+    .set({ lastSyncedRef: targetRef, lastSyncedSha: headSha, lastSyncedAt: new Date() })
     .where(and(eq(projectRepositories.id, repoId), eq(projectRepositories.tenantId, tenantId)));
 
   return { ok: true, imported, ref: targetRef, truncated: tree.truncated || files.length >= MAX_IMPORT_FILES || partial > 0 };
@@ -176,7 +178,7 @@ export async function commitWorkspaceToRepo(
   tenantId: number,
   projectId: number,
   repoId: string,
-  opts: { message?: string; branch?: string },
+  opts: { message?: string; branch?: string; force?: boolean },
 ): Promise<RepoBridgeResult<{ branch: string; committed: number; deleted: number; prNumber: number | null; prUrl: string | null }>> {
   const db = buildDatabase(env);
   const resolved = await resolveRepoCredential(db, integrationCredentialSecret(env), tenantId, repoId);
@@ -189,6 +191,17 @@ export async function commitWorkspaceToRepo(
   const branch = opts.branch?.trim() || designerBranch(projectId);
   const message = opts.message?.trim() || `Designer: update from IDE workspace`;
   const directToBase = branch === base;
+  const writeRef = directToBase ? base : branch;
+  const coords = { provider: repo.provider, host: repo.host, owner: repo.owner, repo: repo.repo, token };
+
+  // Merge guard: the ref moved on the remote since our last import/push — refuse rather
+  // than overwrite someone else's work, unless the caller forces it. An unknown head never blocks.
+  if (!opts.force && repo.lastSyncedSha && repo.lastSyncedRef === writeRef) {
+    const head = await resolveRepoRefSha(coords, writeRef);
+    if (head && head !== repo.lastSyncedSha) {
+      return { ok: false, status: 409, error: `'${writeRef}' changed on the remote since the last sync — import it first, or push with force` };
+    }
+  }
 
   const workspace = await listWorkspace(env, projectId);
   if (workspace.length === 0) return { ok: false, status: 400, error: 'Workspace is empty — nothing to commit' };
@@ -196,12 +209,10 @@ export async function commitWorkspaceToRepo(
 
   // Adds / updates.
   let committed = 0;
+  let lastSha: string | null = null;
   for (const f of workspace.slice(0, MAX_COMMIT_FILES)) {
-    const res = await commitFileToRepo({
-      provider: repo.provider, host: repo.host, owner: repo.owner, repo: repo.repo, token,
-      branch, base, path: f.path, content: f.content, message,
-    });
-    if (res.ok) committed += 1;
+    const res = await commitFileToRepo({ ...coords, branch, base, path: f.path, content: f.content, message });
+    if (res.ok) { committed += 1; lastSha = res.commitSha ?? lastSha; }
   }
 
   // Deletions: ONLY what this repo's baseline held and the workspace has since lost (and
@@ -215,8 +226,7 @@ export async function commitWorkspaceToRepo(
     console.warn(`[repoBridge] repo ${repoId} of project ${projectId}: baseline ${baseline.state === 'unreadable' ? `unreadable (${baseline.reason})` : 'missing'}; this push deletes nothing`);
   }
   const deletion = await deleteGoneFiles(src, base, pathsGoneFromWorkspace(baseline, workspacePaths), (path) => deleteFileFromRepo({
-    provider: repo.provider, host: repo.host, owner: repo.owner, repo: repo.repo, token,
-    branch, path, message: `Designer: remove ${path}`,
+    ...coords, branch, path, message: `Designer: remove ${path}`,
   }));
   const deleted = deletion.deleted;
   // What the repo now holds of ours: the workspace, plus every delete still pending (retried next push).
@@ -227,7 +237,7 @@ export async function commitWorkspaceToRepo(
   let prUrl: string | null = null;
   if (!directToBase && committed + deleted > 0) {
     const pr = await createPullRequest({
-      provider: repo.provider, host: repo.host, owner: repo.owner, repo: repo.repo, token,
+      ...coords,
       head: branch, base, title: `Designer changes — project ${projectId}`,
       body: `Changes pushed from the BuilderForce Designer (IDE) workspace.\n\n${committed} file(s) updated, ${deleted} removed.`,
     });
@@ -254,7 +264,7 @@ export async function commitWorkspaceToRepo(
 
   await db
     .update(projectRepositories)
-    .set({ lastSyncedRef: directToBase ? base : branch, lastSyncedAt: new Date() })
+    .set({ lastSyncedRef: writeRef, lastSyncedSha: (await resolveRepoRefSha(coords, writeRef)) ?? lastSha, lastSyncedAt: new Date() })
     .where(and(eq(projectRepositories.id, repoId), eq(projectRepositories.tenantId, tenantId)));
 
   return { ok: true, branch, committed, deleted, prNumber, prUrl };

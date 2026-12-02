@@ -12,12 +12,20 @@ const mocks = vi.hoisted(() => ({
   reads: new Map<string, { content: string; truncated: boolean; truncatedReason?: 'size' | 'incomplete' } | null>(),
   deleteFails: new Set<string>(),
   deleteFileFromRepo: vi.fn(async (input: { path: string }) => ({ ok: !mocks.deleteFails.has(input.path) })),
-  commitFileToRepo: vi.fn(async () => ({ ok: true })),
+  commitFileToRepo: vi.fn(async (): Promise<{ ok: boolean; commitSha?: string | null }> => ({ ok: true })),
+  /** The remote head `resolveRepoRefSha` reports (null = unknown). */
+  remoteHead: null as string | null,
+  resolveRepoRefSha: vi.fn(async (_coords: unknown, _ref: string) => mocks.remoteHead),
+  /** What the repo row says was last synced. */
+  synced: { ref: null as string | null, sha: null as string | null },
+  /** Every `.set(...)` the db received, in order. */
+  sets: [] as Array<Record<string, unknown>>,
 }));
 
 vi.mock('../../infrastructure/database/connection', () => {
   const chain: Record<string, unknown> = {};
-  for (const name of ['update', 'set', 'where', 'insert', 'values', 'select', 'from']) chain[name] = () => chain;
+  for (const name of ['update', 'where', 'insert', 'values', 'select', 'from']) chain[name] = () => chain;
+  chain.set = (values: Record<string, unknown>) => { mocks.sets.push(values); return chain; };
   (chain as { then: unknown }).then = (resolve: (v: unknown) => void) => resolve([]);
   (chain as { catch: unknown }).catch = () => Promise.resolve();
   return { buildDatabase: () => chain };
@@ -26,11 +34,18 @@ vi.mock('../integrations/integrationCredentialSecret', () => ({ integrationCrede
 vi.mock('../repos/resolveRepoCredential', () => ({
   isResolveError: () => false,
   resolveRepoCredential: async (_db: unknown, _secret: string, _tenantId: number, repoId: string) => ({
-    repo: { id: repoId, projectId: 7, provider: 'github', host: null, owner: 'acme', repo: repoId, defaultBranch: 'main', segmentId: null },
+    repo: {
+      id: repoId, projectId: 7, provider: 'github', host: null, owner: 'acme', repo: repoId, defaultBranch: 'main', segmentId: null,
+      lastSyncedRef: mocks.synced.ref, lastSyncedSha: mocks.synced.sha,
+    },
     token: 't',
   }),
 }));
-vi.mock('../repos/commitFileToRepo', () => ({ commitFileToRepo: mocks.commitFileToRepo, deleteFileFromRepo: mocks.deleteFileFromRepo }));
+vi.mock('../repos/commitFileToRepo', () => ({
+  commitFileToRepo: mocks.commitFileToRepo,
+  deleteFileFromRepo: mocks.deleteFileFromRepo,
+  resolveRepoRefSha: mocks.resolveRepoRefSha,
+}));
 vi.mock('../repos/createPullRequest', () => ({ createPullRequest: async () => ({ ok: false }) }));
 vi.mock('../repos/sources/RepoSource', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../repos/sources/RepoSource')>();
@@ -88,6 +103,10 @@ beforeEach(() => {
   mocks.deleteFails.clear();
   mocks.deleteFileFromRepo.mockClear();
   mocks.commitFileToRepo.mockClear();
+  mocks.resolveRepoRefSha.mockClear();
+  mocks.remoteHead = null;
+  mocks.synced = { ref: null, sha: null };
+  mocks.sets.length = 0;
 });
 
 function repoWith(files: Record<string, string>) {
@@ -285,5 +304,65 @@ describe('repoBridge: createProviderRepo dispatches by provider', () => {
       });
     }
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('repoBridge: last_synced_sha and the merge guard (HOST-G009)', () => {
+  const DESIGNER = 'builderforce/designer-7';
+  const lastSet = () => mocks.sets[mocks.sets.length - 1];
+  async function workspaceWith(path = 'a.ts') {
+    const bucket = memoryBucket();
+    await bucket.put(`ide/projects/7/${path}`, 'a');
+    return bucket;
+  }
+
+  it('an import records the head SHA of the ref it read', async () => {
+    repoWith({ 'a.ts': 'a' });
+    mocks.remoteHead = 'sha-imported';
+    expect(await importRepoToWorkspace(envOf(memoryBucket()), 1, 7, 'repo-1')).toMatchObject({ ok: true });
+    expect(mocks.resolveRepoRefSha).toHaveBeenCalledWith(expect.objectContaining({ owner: 'acme', repo: 'repo-1', token: 't' }), 'main');
+    expect(lastSet()).toMatchObject({ lastSyncedRef: 'main', lastSyncedSha: 'sha-imported' });
+  });
+
+  it('a push whose remote head still matches the last sync lands and records the new head', async () => {
+    mocks.synced = { ref: DESIGNER, sha: 'sha-1' };
+    mocks.remoteHead = 'sha-1';
+    mocks.resolveRepoRefSha.mockResolvedValueOnce('sha-1').mockResolvedValueOnce('sha-2');
+    const res = await commitWorkspaceToRepo(envOf(await workspaceWith()), 1, 7, 'repo-1', {});
+    expect(res).toMatchObject({ ok: true, committed: 1 });
+    expect(lastSet()).toMatchObject({ lastSyncedRef: DESIGNER, lastSyncedSha: 'sha-2' });
+  });
+
+  it('a push onto a ref that moved on the remote is refused with 409 and commits nothing', async () => {
+    mocks.synced = { ref: DESIGNER, sha: 'sha-1' };
+    mocks.remoteHead = 'sha-someone-else';
+    const res = await commitWorkspaceToRepo(envOf(await workspaceWith()), 1, 7, 'repo-1', {});
+    expect(res).toMatchObject({ ok: false, status: 409 });
+    expect(mocks.commitFileToRepo).not.toHaveBeenCalled();
+    expect(mocks.sets).toEqual([]);
+  });
+
+  it('force bypasses the guard and records the post-push head', async () => {
+    mocks.synced = { ref: DESIGNER, sha: 'sha-1' };
+    mocks.remoteHead = 'sha-after';
+    const res = await commitWorkspaceToRepo(envOf(await workspaceWith()), 1, 7, 'repo-1', { force: true });
+    expect(res).toMatchObject({ ok: true, committed: 1 });
+    expect(lastSet()).toMatchObject({ lastSyncedRef: DESIGNER, lastSyncedSha: 'sha-after' });
+  });
+
+  it('an unknown remote head never blocks; the last commit SHA is recorded instead', async () => {
+    mocks.synced = { ref: DESIGNER, sha: 'sha-1' };
+    mocks.remoteHead = null;
+    mocks.commitFileToRepo.mockResolvedValueOnce({ ok: true, commitSha: 'sha-commit' });
+    const res = await commitWorkspaceToRepo(envOf(await workspaceWith()), 1, 7, 'repo-1', {});
+    expect(res).toMatchObject({ ok: true, committed: 1 });
+    expect(lastSet()).toMatchObject({ lastSyncedRef: DESIGNER, lastSyncedSha: 'sha-commit' });
+  });
+
+  it('the guard only compares against the ref it last synced', async () => {
+    mocks.synced = { ref: 'main', sha: 'sha-1' };
+    mocks.remoteHead = 'sha-other';
+    const res = await commitWorkspaceToRepo(envOf(await workspaceWith()), 1, 7, 'repo-1', {});
+    expect(res).toMatchObject({ ok: true });
   });
 });

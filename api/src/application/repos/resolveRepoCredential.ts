@@ -26,6 +26,8 @@ export interface ResolvedRepoCredential {
     defaultBranch: string | null;
     projectId: number;
     segmentId: string | null;
+    lastSyncedRef: string | null;
+    lastSyncedSha: string | null;
   };
   token: string;
 }
@@ -84,6 +86,8 @@ export async function resolveRepoCredential(
       defaultBranch: repo.defaultBranch,
       projectId: repo.projectId,
       segmentId: repo.segmentId,
+      lastSyncedRef: repo.lastSyncedRef,
+      lastSyncedSha: repo.lastSyncedSha,
     },
     token,
   };

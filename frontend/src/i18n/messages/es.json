@@ -1663,6 +1663,32 @@
       "restored": "Restaurada. El sitio vuelve a servir esa versión.",
       "restoreFailed": "No se pudo restaurar esa versión."
     },
+    "deployRuns": {
+      "title": "Despliegues",
+      "siteWorkflow": "Flujo del sitio",
+      "workerWorkflow": "Flujo del Worker",
+      "status": {
+        "queued": "En cola",
+        "in_progress": "En curso",
+        "completed": "Completado",
+        "success": "Correcto",
+        "failure": "Fallido",
+        "cancelled": "Cancelado",
+        "unknown": "Desconocido"
+      },
+      "redeploy": "Volver a desplegar esta versión",
+      "confirmRedeploy": "Confirmar despliegue",
+      "confirmRedeployHint": "El Worker se volverá a compilar y desplegar desde este commit.",
+      "redeploying": "Iniciando…",
+      "redeployStarted": "Despliegue iniciado. La nueva ejecución aparece arriba.",
+      "redeployFailed": "No se pudo iniciar el despliegue.",
+      "workflowOutdated": "El flujo de despliegue de este repositorio está desactualizado. Vuelve a usar «Activar despliegues de GitHub» para actualizarlo y reintenta.",
+      "providerUnsupported": "Las ejecuciones de despliegue solo se muestran para repositorios de GitHub.",
+      "empty": "Aún no hay ejecuciones.",
+      "viewOnGithub": "Ver en GitHub",
+      "steps": "Pasos",
+      "workerReleases": "Versiones del Worker"
+    },
     "packaging": {
       "title": "Instalar en un móvil",
       "description": "Empaqueta esta compilación como una app instalable. La misma que acabas de previsualizar.",
@@ -36753,7 +36779,11 @@
     "imported": "{count, plural, one {Se importó # archivo} other {Se importaron # archivos}} desde {ref}.",
     "pushedPr": "{count, plural, one {Se envió # archivo} other {Se enviaron # archivos}}: se abrió la PR n.º {pr}.",
     "committed": "{count, plural, one {Se confirmó # archivo} other {Se confirmaron # archivos}} en {branch}.",
-    "created": "Se creó {repo} y se {count, plural, one {envió # archivo} other {enviaron # archivos}}."
+    "created": "Se creó {repo} y se {count, plural, one {envió # archivo} other {enviaron # archivos}}.",
+    "remoteChangedTitle": "El remoto cambió desde la última sincronización",
+    "remoteChangedMessage": "El remoto cambió desde la última sincronización. ¿Importar primero o enviar de todos modos? Enviar de todos modos sobrescribe los cambios hechos en el remoto.",
+    "pushAnyway": "Enviar de todos modos",
+    "remoteChangedImportFirst": "No se envió nada. Importa primero desde el repositorio para traer los cambios remotos."
   },
   "soc2Tracker": {
     "automation": {

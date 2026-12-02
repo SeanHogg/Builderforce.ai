@@ -1663,6 +1663,32 @@
       "restored": "Restaurée. Le site sert de nouveau cette version.",
       "restoreFailed": "Cette version n'a pas pu être restaurée."
     },
+    "deployRuns": {
+      "title": "Déploiements",
+      "siteWorkflow": "Workflow du site",
+      "workerWorkflow": "Workflow du Worker",
+      "status": {
+        "queued": "En file d'attente",
+        "in_progress": "En cours",
+        "completed": "Terminé",
+        "success": "Réussi",
+        "failure": "Échoué",
+        "cancelled": "Annulé",
+        "unknown": "Inconnu"
+      },
+      "redeploy": "Redéployer cette version",
+      "confirmRedeploy": "Confirmer le redéploiement",
+      "confirmRedeployHint": "Le Worker sera reconstruit et déployé à partir de ce commit.",
+      "redeploying": "Démarrage…",
+      "redeployStarted": "Redéploiement lancé. La nouvelle exécution apparaît ci-dessus.",
+      "redeployFailed": "Le redéploiement n'a pas pu être lancé.",
+      "workflowOutdated": "Le workflow de déploiement de ce dépôt est obsolète. Relancez « Activer les déploiements GitHub » pour le mettre à jour, puis réessayez.",
+      "providerUnsupported": "Les exécutions de déploiement ne sont affichées que pour les dépôts GitHub.",
+      "empty": "Aucune exécution pour l'instant.",
+      "viewOnGithub": "Voir sur GitHub",
+      "steps": "Étapes",
+      "workerReleases": "Versions du Worker"
+    },
     "packaging": {
       "title": "Installer sur un téléphone",
       "description": "Empaquetez ce build en application installable — exactement ce que vous venez de prévisualiser.",
@@ -36753,7 +36779,11 @@
     "imported": "{count, plural, one {# fichier importé} other {# fichiers importés}} depuis {ref}.",
     "pushedPr": "{count, plural, one {# fichier poussé} other {# fichiers poussés}} — PR n° {pr} ouverte.",
     "committed": "{count, plural, one {# fichier validé} other {# fichiers validés}} sur {branch}.",
-    "created": "{repo} créé et {count, plural, one {# fichier poussé} other {# fichiers poussés}}."
+    "created": "{repo} créé et {count, plural, one {# fichier poussé} other {# fichiers poussés}}.",
+    "remoteChangedTitle": "Le dépôt distant a changé depuis la dernière synchronisation",
+    "remoteChangedMessage": "Le dépôt distant a changé depuis la dernière synchronisation. Importer d’abord, ou pousser quand même ? Pousser quand même écrase les modifications faites sur le dépôt distant.",
+    "pushAnyway": "Pousser quand même",
+    "remoteChangedImportFirst": "Rien n’a été poussé. Importez d’abord depuis le dépôt pour récupérer les modifications distantes."
   },
   "soc2Tracker": {
     "automation": {

@@ -4,6 +4,7 @@ import { Select } from '@/components/Select';
 import { ideRepoApi, type RepoSyncStatus } from '@/lib/api';
 import { integrationsApi, type IntegrationCredential } from '@/lib/builderforceApi';
 import { usePanelTask } from '@/hooks/usePanelTask';
+import { useConfirm } from '@/components/confirmContext';
 /**
  * RepoSyncControl — Builder's repo bridge UI. R2 is always the working store; this
  * adds optional git sync on top:
@@ -28,6 +29,7 @@ const input: React.CSSProperties = {
 export function RepoSyncControl({ projectId, onChanged }: { projectId: number; onChanged?: () => void }) {
   const t = useTranslations('repoSync');
   const tc = useTranslations('common');
+  const confirm = useConfirm();
   const [status, setStatus] = useState<RepoSyncStatus | null>(null);
   // `usePanelTask` already reduces a rejection to the reader's-language sentence
   // (`useErrorMessage`), so no call here re-translates it.
@@ -69,8 +71,20 @@ export function RepoSyncControl({ projectId, onChanged }: { projectId: number; o
     const repoId = status?.repoId;
     if (!repoId) return;
     setPending('commit'); setMsg(null);
-    const r = await runTask(() => ideRepoApi.commit(projectId, repoId));
+    let r = await runTask(() => ideRepoApi.commit(projectId, repoId));
     if (r === undefined) return;
+    if (!r.ok) {
+      // The branch moved on the remote since the last sync: pushing now would overwrite it.
+      const pushAnyway = await confirm({
+        title: t('remoteChangedTitle'),
+        message: t('remoteChangedMessage'),
+        confirmLabel: t('pushAnyway'),
+        destructive: true,
+      });
+      if (!pushAnyway) { setMsg(t('remoteChangedImportFirst')); return; }
+      r = await runTask(() => ideRepoApi.commit(projectId, repoId, { force: true }));
+      if (r === undefined || !r.ok) return;
+    }
     setMsg(r.prUrl
       ? t('pushedPr', { count: r.committed, pr: r.prNumber ?? '' })
       : t('committed', { count: r.committed, branch: r.branch }));

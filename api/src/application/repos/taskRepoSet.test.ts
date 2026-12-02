@@ -133,7 +133,7 @@ describe('resolveTaskRepoRouter — spanning', () => {
   it('routes each write to the repo whose pathGlobs claim it', async () => {
     const primary = ctx({ repoId: 'repo-api' });
     vi.mocked(resolveRepoCredential).mockResolvedValue({
-      repo: { id: 'repo-web', provider: 'github', host: null, owner: 'acme', repo: 'web', defaultBranch: 'main', projectId: 1, segmentId: null },
+      repo: { id: 'repo-web', provider: 'github', host: null, owner: 'acme', repo: 'web', defaultBranch: 'main', projectId: 1, segmentId: null, lastSyncedRef: null, lastSyncedSha: null },
       token: 't2',
     });
     const router = await resolveTaskRepoRouter(
@@ -154,7 +154,7 @@ describe('resolveTaskRepoRouter — spanning', () => {
   it('a per-task matchHints override beats the repo-wide hints', async () => {
     const primary = ctx({ repoId: 'repo-api' });
     vi.mocked(resolveRepoCredential).mockResolvedValue({
-      repo: { id: 'repo-docs', provider: 'github', host: null, owner: 'acme', repo: 'docs', defaultBranch: 'main', projectId: 1, segmentId: null },
+      repo: { id: 'repo-docs', provider: 'github', host: null, owner: 'acme', repo: 'docs', defaultBranch: 'main', projectId: 1, segmentId: null, lastSyncedRef: null, lastSyncedSha: null },
       token: 't2',
     });
     const router = await resolveTaskRepoRouter(
@@ -208,7 +208,7 @@ describe('openTaskRepoSetPullRequests', () => {
 
   it('opens one PR per repo that received writes, and skips the ones that did not', async () => {
     vi.mocked(resolveRepoCredential).mockResolvedValue({
-      repo: { id: 'repo-web', provider: 'github', host: null, owner: 'acme', repo: 'web', defaultBranch: 'main', projectId: 1, segmentId: null },
+      repo: { id: 'repo-web', provider: 'github', host: null, owner: 'acme', repo: 'web', defaultBranch: 'main', projectId: 1, segmentId: null, lastSyncedRef: null, lastSyncedSha: null },
       token: 't2',
     });
     vi.mocked(createPullRequest).mockResolvedValue({ ok: true, url: 'https://github.com/acme/web/pull/9', number: 9 });
@@ -234,7 +234,7 @@ describe('openTaskRepoSetPullRequests', () => {
 
   it('reports a provider failure per repo instead of failing the run', async () => {
     vi.mocked(resolveRepoCredential).mockResolvedValue({
-      repo: { id: 'repo-web', provider: 'github', host: null, owner: 'acme', repo: 'web', defaultBranch: 'main', projectId: 1, segmentId: null },
+      repo: { id: 'repo-web', provider: 'github', host: null, owner: 'acme', repo: 'web', defaultBranch: 'main', projectId: 1, segmentId: null, lastSyncedRef: null, lastSyncedSha: null },
       token: 't2',
     });
     vi.mocked(createPullRequest).mockResolvedValue({ ok: false, code: 'provider_error', reason: 'no commits between' });

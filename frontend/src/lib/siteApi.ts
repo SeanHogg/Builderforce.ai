@@ -4,7 +4,7 @@
  * projects / files / datasets / agents calls; both share the IDE route prefix.
  */
 
-import { apiRequest } from './apiClient';
+import { apiRequest, ApiRequestError } from './apiClient';
 import { isPlanLimitError } from './planLimitError';
 import { IDE } from './api';
 
@@ -221,6 +221,102 @@ export async function restoreSiteRelease(
   versionToken: string,
 ): Promise<{ success: boolean; url: string }> {
   return apiRequest(`${IDE}/projects/${projectId}/site/releases/${versionToken}/restore`, { method: 'POST' });
+}
+
+// ---------------------------------------------------------------------------
+// Deploy runs — the CI workflows (site / worker) and Worker rollback
+// ---------------------------------------------------------------------------
+
+export type DeployWorkflow = 'site' | 'worker';
+
+/** Run lifecycle as GitHub Actions reports it. */
+export type DeployRunStatus = 'queued' | 'in_progress' | 'completed';
+
+export interface DeployRunStep {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  number: number;
+}
+
+/** The latest Actions run of one deploy workflow. */
+export interface DeployRun {
+  workflow: DeployWorkflow;
+  id: number | null;
+  status: DeployRunStatus | string;
+  conclusion: string | null;
+  sha: string | null;
+  createdAt: string | null;
+  htmlUrl: string | null;
+  steps?: DeployRunStep[];
+}
+
+/** A Worker build that was deployed — the allow-list a redeploy may pick from. */
+export interface WorkerRelease {
+  sha: string;
+  deployedAt: string;
+}
+
+export interface DeployRunsResult {
+  /** The repo's provider, or null when the project has no repo. */
+  provider: string | null;
+  /** Why there are no runs: `provider_unsupported`, `no_repo`, `no_credential`, or a GitHub error code. */
+  reason?: 'provider_unsupported' | 'no_repo' | 'no_credential' | string;
+  runs: DeployRun[];
+  workerReleases: WorkerRelease[];
+}
+
+/** True while a run has not finished — what keeps a deploy view polling. */
+export function isDeployRunActive(run: Pick<DeployRun, 'status'>): boolean {
+  return run.status === 'queued' || run.status === 'in_progress';
+}
+
+/**
+ * The closed set a run (or step) is DISPLAYED as: its status while it runs, its
+ * conclusion once completed. Anything GitHub adds later folds into `unknown`
+ * rather than reaching the UI as an unlabelled raw value.
+ */
+export const DEPLOY_RUN_STATES = ['queued', 'in_progress', 'completed', 'success', 'failure', 'cancelled', 'unknown'] as const;
+export type DeployRunState = (typeof DEPLOY_RUN_STATES)[number];
+
+export function deployRunState(status: string, conclusion: string | null): DeployRunState {
+  if (status === 'queued' || status === 'in_progress') return status;
+  if (status !== 'completed') return 'unknown';
+  if (!conclusion) return 'completed';
+  if (conclusion === 'success' || conclusion === 'failure' || conclusion === 'cancelled') return conclusion;
+  return 'unknown';
+}
+
+export async function fetchDeployRuns(projectId: number | string): Promise<DeployRunsResult> {
+  return apiRequest<DeployRunsResult>(`${IDE}/projects/${projectId}/deploys`);
+}
+
+/** Error code the redeploy answers when the repo's workflow predates the `ref` input. */
+export const DEPLOY_WORKFLOW_OUTDATED = 'workflow_outdated';
+
+/** A dispatched Worker redeploy — the commit it was started from. */
+export interface WorkerRedeployResult {
+  success: true;
+  sha: string;
+}
+
+/**
+ * Redeploy the Worker from a previously deployed commit. Rejects with an
+ * `ApiRequestError`; use {@link isDeployWorkflowOutdated} to tell the 409 that
+ * asks the user to update the repo's workflow apart from a plain failure.
+ */
+export async function redeployWorker(projectId: number | string, sha: string): Promise<WorkerRedeployResult> {
+  return apiRequest<WorkerRedeployResult>(`${IDE}/projects/${projectId}/deploys/worker/redeploy`, {
+    method: 'POST',
+    body: JSON.stringify({ sha }),
+    // 404 unknown SHA; 409 workflow / repo / credential state; 502 GitHub refused
+    // the dispatch. Each carries the server's `error` text, rendered inline.
+    expectedErrors: [404, 409, 502],
+  });
+}
+
+export function isDeployWorkflowOutdated(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.status === 409 && error.code === DEPLOY_WORKFLOW_OUTDATED;
 }
 
 // ---------------------------------------------------------------------------

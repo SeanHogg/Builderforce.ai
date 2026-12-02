@@ -126,6 +126,24 @@ describe('materialize', () => {
     const satisfied = githubWorkerStrategy.materialize(context({ secretNames: ['TWILIO_AUTH_TOKEN'], requiredSecretNames: ['TWILIO_AUTH_TOKEN'] }));
     expect(satisfied.setupSteps.some((s) => s.key === 'secret:TWILIO_AUTH_TOKEN')).toBe(false);
   });
+
+  describe('the deploy workflow', () => {
+    const workflow = result.files[WORKER_DEPLOY_WORKFLOW_PATH]!;
+
+    it('accepts a commit to redeploy (rollback) on manual dispatch', () => {
+      expect(workflow).toMatch(/workflow_dispatch:\n {4}inputs:\n {6}ref:\n/);
+      expect(workflow).toContain('required: false');
+    });
+
+    it('checks out the requested commit, falling back to the pushed one', () => {
+      expect(workflow).toMatch(/- uses: actions\/checkout@v4\n {8}with:\n {10}ref: \$\{\{ inputs\.ref \|\| github\.sha \}\}/);
+    });
+
+    it('reports the deployed commit alongside the URL', () => {
+      expect(workflow).toContain('SHA=$(git rev-parse HEAD)');
+      expect(workflow).toContain('-d "{\\"url\\":\\"$URL\\",\\"sha\\":\\"$SHA\\"}"');
+    });
+  });
 });
 
 describe('the declarative adapter', () => {

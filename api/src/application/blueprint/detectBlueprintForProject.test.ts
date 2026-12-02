@@ -18,7 +18,7 @@ function deps(over: Partial<DetectBlueprintDeps> = {}) {
   const d: DetectBlueprintDeps = {
     resolveDefaultRepoForProject: async () => ({ repoId: 'r1', provider: 'github', owner: 'acme', repo: 'app', defaultBranch: 'trunk' }),
     resolveRepoCredential: async () => ({
-      repo: { id: 'r1', provider: 'github', host: null, owner: 'acme', repo: 'app', defaultBranch: 'trunk', projectId: 3, segmentId: null },
+      repo: { id: 'r1', provider: 'github', host: null, owner: 'acme', repo: 'app', defaultBranch: 'trunk', projectId: 3, segmentId: null, lastSyncedRef: null, lastSyncedSha: null },
       token: 'tok',
     }),
     resolveRepoRefSha: async (_coords, ref) => (ref === 'trunk' ? 'headsha' : null),

@@ -23,8 +23,12 @@ import { publishStaticSite, assetsFromFormData } from '../../application/ide/pub
 import { recordWorkerDeployment } from '../../application/backend';
 import { parseOptionalBody, z } from './requestBody';
 
-/** The deploy workflow reports the URL it published; the handler answers "url is required". */
-const WorkerDeploymentBody = z.object({ url: z.string().nullish() });
+/** The deploy workflow reports the URL it published (the handler answers "url is
+ *  required") and the commit it deployed — the Worker's release history. */
+const WorkerDeploymentBody = z.object({
+  url: z.string().nullish(),
+  sha: z.string().regex(/^[0-9a-f]{40}$/).nullish(),
+});
 
 export function createDeployRoutes(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
@@ -137,6 +141,10 @@ export function createDeployRoutes(): Hono<HonoEnv> {
       tenantId: Number(binding.tenantId),
       projectId: Number(binding.projectId),
       url: body.url.trim(),
+      // Only a workflow that can redeploy a commit (the current Worker one) reports `sha`.
+      // The AWS/GCP/Azure workflows and a pre-rollback Worker workflow do not, and their
+      // deploys must not enter the rollback allow-list, so there is no OIDC-commit fallback.
+      sha: body.sha ?? null,
     });
     if (!recorded.ok) return c.json({ error: recorded.reason }, 400);
 

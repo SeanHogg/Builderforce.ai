@@ -1649,6 +1649,32 @@
       "restored": "Restored. The site is serving that version again.",
       "restoreFailed": "That version could not be restored."
     },
+    "deployRuns": {
+      "title": "Deploys",
+      "siteWorkflow": "Site workflow",
+      "workerWorkflow": "Worker workflow",
+      "status": {
+        "queued": "Queued",
+        "in_progress": "In progress",
+        "completed": "Completed",
+        "success": "Succeeded",
+        "failure": "Failed",
+        "cancelled": "Cancelled",
+        "unknown": "Unknown"
+      },
+      "redeploy": "Redeploy this version",
+      "confirmRedeploy": "Confirm redeploy",
+      "confirmRedeployHint": "The Worker will be rebuilt and deployed from this commit.",
+      "redeploying": "Starting…",
+      "redeployStarted": "Redeploy started. The new run appears above.",
+      "redeployFailed": "The redeploy could not be started.",
+      "workflowOutdated": "This repo's deploy workflow is out of date. Use “Enable GitHub deploys” again to update the workflow, then retry.",
+      "providerUnsupported": "Deploy runs are shown for GitHub repositories only.",
+      "empty": "No runs yet.",
+      "viewOnGithub": "View on GitHub",
+      "steps": "Steps",
+      "workerReleases": "Worker releases"
+    },
     "packaging": {
       "title": "Install on a phone",
       "description": "Package this build as an installable app. The same build you just previewed.",
@@ -36011,7 +36037,11 @@
     "imported": "{count, plural, one {Imported # file} other {Imported # files}} from {ref}.",
     "pushedPr": "{count, plural, one {Pushed # file} other {Pushed # files}} — PR #{pr} opened.",
     "committed": "{count, plural, one {Committed # file} other {Committed # files}} to {branch}.",
-    "created": "Created {repo} and pushed {count, plural, one {# file} other {# files}}."
+    "created": "Created {repo} and pushed {count, plural, one {# file} other {# files}}.",
+    "remoteChangedTitle": "Remote changed since last sync",
+    "remoteChangedMessage": "Remote changed since last sync. Import first, or push anyway? Pushing anyway overwrites the changes made on the remote.",
+    "pushAnyway": "Push anyway",
+    "remoteChangedImportFirst": "Nothing pushed. Import from the repo first to pick up the remote changes."
   },
   "soc2Tracker": {
     "automation": {

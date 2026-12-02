@@ -14,6 +14,7 @@ import { GitHubDeployPanel } from './builder/GitHubDeployPanel';
 import { SiteDomainPanel, SiteTrafficPanel } from './site/SiteGrowthPanels';
 import { ProjectAppPanel } from './apps/ProjectAppPanel';
 import { SiteReleasePanel } from './site/SiteReleasePanel';
+import { DeployRunsPanel } from './site/DeployRunsPanel';
 import { PrescriptionPreviewPublish } from './site/PrescriptionPreviewPublish';
 import { faultText } from '@/lib/apiClient';
 interface SitePublishPanelProps {
@@ -193,6 +194,8 @@ export function SitePublishPanel({ projectId, projectName, onBuild }: SitePublis
       {/* Going BACK, and going NATIVE. Both need the same build this panel already
           knows how to produce, so they take the same `onBuild`. */}
       <SiteReleasePanel projectId={projectId} onBuild={onBuild} />
+      {/* The CI runs behind those releases, and Worker rollback. Gates itself too. */}
+      <DeployRunsPanel projectId={projectId} />
       <SiteDomainPanel projectId={projectId} />
       <SiteTrafficPanel projectId={projectId} />
       {/* What the app IS — its address, its data and its people — for a project

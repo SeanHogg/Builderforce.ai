@@ -1663,6 +1663,32 @@
       "restored": "Wiederhergestellt. Die Seite liefert wieder diese Version aus.",
       "restoreFailed": "Diese Version konnte nicht wiederhergestellt werden."
     },
+    "deployRuns": {
+      "title": "Deployments",
+      "siteWorkflow": "Website-Workflow",
+      "workerWorkflow": "Worker-Workflow",
+      "status": {
+        "queued": "In Warteschlange",
+        "in_progress": "Läuft",
+        "completed": "Abgeschlossen",
+        "success": "Erfolgreich",
+        "failure": "Fehlgeschlagen",
+        "cancelled": "Abgebrochen",
+        "unknown": "Unbekannt"
+      },
+      "redeploy": "Diese Version erneut deployen",
+      "confirmRedeploy": "Erneutes Deployment bestätigen",
+      "confirmRedeployHint": "Der Worker wird aus diesem Commit neu gebaut und deployt.",
+      "redeploying": "Wird gestartet…",
+      "redeployStarted": "Erneutes Deployment gestartet. Der neue Lauf erscheint oben.",
+      "redeployFailed": "Das erneute Deployment konnte nicht gestartet werden.",
+      "workflowOutdated": "Der Deploy-Workflow dieses Repos ist veraltet. Nutze erneut „GitHub-Deployments aktivieren“, um ihn zu aktualisieren, und versuche es dann noch einmal.",
+      "providerUnsupported": "Deploy-Läufe werden nur für GitHub-Repositories angezeigt.",
+      "empty": "Noch keine Läufe.",
+      "viewOnGithub": "Auf GitHub ansehen",
+      "steps": "Schritte",
+      "workerReleases": "Worker-Releases"
+    },
     "packaging": {
       "title": "Auf dem Handy installieren",
       "description": "Verpacke diesen Build als installierbare App — genau das, was du gerade in der Vorschau gesehen hast.",
@@ -36753,7 +36779,11 @@
     "imported": "{count, plural, one {# Datei} other {# Dateien}} aus {ref} importiert.",
     "pushedPr": "{count, plural, one {# Datei} other {# Dateien}} gepusht – PR Nr. {pr} geöffnet.",
     "committed": "{count, plural, one {# Datei} other {# Dateien}} nach {branch} committet.",
-    "created": "{repo} erstellt und {count, plural, one {# Datei} other {# Dateien}} gepusht."
+    "created": "{repo} erstellt und {count, plural, one {# Datei} other {# Dateien}} gepusht.",
+    "remoteChangedTitle": "Remote seit der letzten Synchronisierung geändert",
+    "remoteChangedMessage": "Das Remote-Repository wurde seit der letzten Synchronisierung geändert. Zuerst importieren oder trotzdem pushen? Trotzdem pushen überschreibt die Änderungen im Remote-Repository.",
+    "pushAnyway": "Trotzdem pushen",
+    "remoteChangedImportFirst": "Nichts gepusht. Importiere zuerst aus dem Repository, um die Remote-Änderungen zu übernehmen."
   },
   "soc2Tracker": {
     "automation": {

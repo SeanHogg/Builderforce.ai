@@ -20,7 +20,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { resolveApiOrigin } from '../../env';
-import { projectBackendRequests, projectBackends, projects } from '../../infrastructure/database/schema';
+import { deploymentEvents, projectBackendRequests, projectBackends, projects } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 import { assertSafeUrl } from '../../infrastructure/net/ssrfGuard';
@@ -559,6 +559,13 @@ export async function materializeBackend(args: {
 }
 
 /**
+ * `deployment_events.environment` of a self-hosted Worker deploy. One row per
+ * reported deploy, `external_ref` = the deployed commit — the Worker's release
+ * history and the allow-list a rollback redeploy is checked against.
+ */
+export const WORKER_DEPLOY_ENVIRONMENT = 'backend-worker';
+
+/**
  * Record where a self-hosted backend actually landed.
  *
  * Without this a self-hosted strategy is generate-only: we write the code and the
@@ -574,7 +581,7 @@ export async function materializeBackend(args: {
 export async function recordWorkerDeployment(
   env: Env,
   db: Db,
-  args: { tenantId: number; projectId: number; url: string },
+  args: { tenantId: number; projectId: number; url: string; sha?: string | null },
 ): Promise<{ ok: true; url: string } | { ok: false; reason: string }> {
   let parsed: URL;
   try {
@@ -589,6 +596,13 @@ export async function recordWorkerDeployment(
     .update(projectBackends)
     .set({ deployedUrl: parsed.origin, lastDeployedAt: new Date(), updatedAt: new Date() })
     .where(scopedToTenant(projectBackends, args.tenantId, eq(projectBackends.id, backend.id)));
+  await db.insert(deploymentEvents).values({
+    tenantId: args.tenantId,
+    projectId: args.projectId,
+    environment: WORKER_DEPLOY_ENVIRONMENT,
+    status: 'success',
+    externalRef: args.sha ?? null,
+  });
   await invalidateIngress(env, backend.ingressToken, args.projectId);
   // A redeploy is exactly when the secret bindings may have changed, so the
   // cached readiness for both the old and the new address has to go.
