@@ -637,6 +637,7 @@ Source: [unified-platform-gap-review.md](../specs/tasks/unified-platform-gap-rev
 - `UP-G004` **The chat composer and view are implemented three times.**
   - Web: `ChatInput`, `CanvasChatSurface`. VS Code: `webview/chat/VsCodeChat*`. Chrome: `sidepanel/ChatView`.
   - Fix: move the composer and view into `brain-ui` and delete the copies.
+  - In the web workspace the copies are `BuilderAgentPanel.tsx` and `CanvasChatSurface.tsx`. Converge them as one `AgentChatSurface` with a `ChatTransport` (HTTP or VS Code postMessage). This is the chat step of the workspace convergence (`UP-G019`–`UP-G021`).
 - `UP-G005` **No code or runtime debugger, resource monitor or database explorer exists in any host.**
 - `UP-G006` **The studios live only in `frontend/src/components`.**
   - These are AI Training, Finetune, Benchmark/Eval, Deployment and Security scan. VS Code mounts only Evermind.
@@ -689,6 +690,18 @@ Source: [unified-platform-gap-review.md](../specs/tasks/unified-platform-gap-rev
   3. A VSIX release.
 
   Without the binaries the Skills view shows "Not available on this system". The macOS binaries also need signing for the Accessibility and Input Monitoring permissions.
+- `UP-G019` **Canvas and the Web IDE keep their own Publish and Files panels.**
+  - Publish: `CanvasPublishPanel.tsx` and `SitePublishPanel.tsx`. The comment at `useCanvasPublishing.ts:250` already calls `SitePublishPanel` "the one place a site is built and published".
+  - Files: `CanvasFilesPanel.tsx` and `FilesPanel.tsx`.
+  - Fix: fold the Canvas realize/approve hooks into `SitePublishPanel` and merge the file panels. Exit: Canvas and the IDE render the same panels, and the existing publish and approval tests pass unchanged. Studio Deploy 60→65.
+- `UP-G020` **Canvas, Studio and the Web IDE are three routes over one workspace.**
+  - All three already run `useBuilderWorkspace` → `useWorkspaceRun` → `previewRuntime`. The Web IDE opens only inside a Studio project (`StudioProject.tsx:69` → `LazyBuilderWorkspace`), and Canvas and Studio sessions both render `CreationSessionClient`, differing only by `lens`.
+  - The entry points are still separate: `StudioHome.tsx`, `StudioProject.tsx` and `BuildCanvasRedirect`.
+  - Fix: one `/p/[id]?lens=` route mounting a `ProjectWorkspace` with Canvas, Code and Media lenses. Redirect `/create`, `/studio/[id]` and `/studio/project/[id]` to it. A canvas session and its build object share one project id. Exit: one URL per project, and switching lens doesn't reboot the WebContainer.
+- `UP-G021` **The VS Code webview cannot host the web workspace.**
+  - The VSIX has its own chat (`VsCodeChatSurface`) and no Idea, Plan or Publish surface from the web.
+  - Fix: a `WorkspaceHost` adapter for auth, files and runtime (follow `UP-G008`), then mount `ProjectWorkspace` and retire `VsCodeChatSurface`. Use the WebContainer runtime if the webview allows cross-origin isolation, otherwise the local launcher. *Risk: WebContainers need COOP/COEP headers that VS Code webviews may not provide.*
+- `UP-G022` **The Media lens has no engine decision.** *Blocker: product decision.* Decide whether the video engine (`@seanhogg/builderforce-studio`) belongs in the Media lens. If it does, lazy-load it so the Canvas and Code lenses don't pay for its bundle. `/studio/local` becomes the workspace's offline mode.
 
 ### MCP consolidation `[platform]` `[agents]`
 
