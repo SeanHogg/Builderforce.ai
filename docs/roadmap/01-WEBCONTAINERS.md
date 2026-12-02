@@ -63,6 +63,14 @@ On 2026-12-02 the authenticated harness verified its account, tenant and project
 
 The [WebContainer acceptance run](https://github.com/SeanHogg/Builderforce.ai/actions/runs/46853315140) passed on the scoped rollout commit. It exercises Chromium with the browser project run target and the IDE launcher. Installed extension, Canvas and Studio evidence is tracked separately from that suite.
 
+## Agent surface verification
+
+| Entry point | Verified operations |
+|---|---|
+| Canvas agent | Create a code build with a registry starter kit, edit workspace files, and verify in the selected manifest service's working directory. Unknown kits and service names produce errors. |
+| Studio workspace Brain | Chromium authored and persisted the manifest, started a React frontend, Node API and private PostgreSQL resource, reached the API through ingress, requested service status, restarted a service and stopped the app. The same session reported an unsupported always-on job. |
+| Cloud agent pipeline | Ordinary and chat-originated runs advertise manifest schema discovery and validation alongside preview status, URL, logs, restart and verify. The runtime still applies the host capability and grant checks. |
+
 ## Local acceptance tests
 
 From `qa-e2e`, run `pnpm exec playwright test -c playwright.offline.config.ts tests/webcontainer-manifest.spec.ts tests/webcontainer-agent-recovery.spec.ts` with Chromium installed. The suite composes starter kits from the registry and launches them on loopback HTTPS. Project Run tests use the frontend run-target registry with the launcher's local origin template and host worker URL. Launcher tests use the runtime package installed by the VS Code extension. The GitHub Actions WebContainer manifest workflow builds the pinned repaired .NET bundle before launching Chromium. To include .NET locally, set BFWC_DOTNET_BUNDLE to the extracted bundle directory. The crash test waits for an HTTP 201 acknowledgement before terminating the renderer and reads the item back in a replacement page.
