@@ -16,13 +16,14 @@ import { createDurableErrorReporter, type DurableErrorReporter } from '../../app
 import { Container } from '@cloudflare/containers';
 import { PREVIEW_CONTROL_STOP_PATH } from '../../application/runtime/previewSessions';
 import { decideJobKeepAlive } from '../../application/runtime/sandbox/jobKeepAlive';
-import { egressAllowlistHandler, egressEnforced, execIdFromName, type EgressHandlerParams } from '../../application/runtime/sandbox/egressAllowlist';
+import { egressAllowlistHandler, execIdFromName, type EgressHandlerParams } from '../../application/runtime/sandbox/egressAllowlist';
 import {
   EGRESS_HANDLER_NAME,
   EXEC_KEY,
   SandboxEgressLifecycle,
   dropStaleEgressConfig,
   nameOf,
+  egressRollout,
   rehydrateRestriction,
   shouldRegisterEgressHandler,
   type EgressHost,
@@ -113,20 +114,38 @@ export class AgentContainerDO extends Container<Env> {
     AgentContainerDO.outboundHandlers = { egressAllowlist: egressAllowlistHandler };
   }
 
+  private readonly egress: SandboxEgressLifecycle;
+
   constructor(ctx: DoCtx, env: Env, options?: ConstructorParameters<typeof Container>[2]) {
     // Nothing touches `this` before super(). With enforcement off the only thing that can happen
     // here is removing OUR OWN stale interception config (see dropStaleEgressConfig).
     const report = (error: unknown, where: string) => durableReporter(env, ctx)(error, { operation: where, level: 'warning' });
-    dropStaleEgressConfig(ctx, env, report);
+    const rollout = egressRollout(ctx, env, report);
+    dropStaleEgressConfig(ctx, rollout, report);
     // Register for every instance that might be (or have been) a run sandbox, a nameless one
     // included: otherwise a rebuilt exec DO would have its persisted override dropped by the library
     // while intercept-all is kept, and interception would apply with open internet.
-    if (shouldRegisterEgressHandler(ctx, env)) AgentContainerDO.registerEgressHandler();
+    if (shouldRegisterEgressHandler(ctx, rollout)) AgentContainerDO.registerEgressHandler();
     super(ctx, env, options);
-    if (egressEnforced(env)) {
+    this.egress = new SandboxEgressLifecycle({
+      ctx: this.ctx as unknown as EgressHost['ctx'],
+      env: this.env,
+      destroy: () => this.destroy(),
+      restrict: async (executionId, internalHost) => {
+        this.enableInternet = false;
+        AgentContainerDO.registerEgressHandler();
+        // `setOutboundHandler` does not enable interception itself (only the constructor and the
+        // allow/deny setters do); an instance built before registration needs it on, or the
+        // library's refresh is a no-op and the container would start open.
+        this.usingInterception = true;
+        await this.setOutboundHandler<EgressHandlerParams>(EGRESS_HANDLER_NAME, { executionId, internalHost });
+      },
+      report: (error, operation, level) => this.reportError(error, { operation, ...(level ? { level } : {}) }),
+    }, rollout);
+    if (this.egress.rollout !== 'off') {
       // Back to restricted BEFORE the library's constructor callback resumes (it reads these only
       // after its first await): internet off, and our override even after an ON, OFF, ON toggle.
-      rehydrateRestriction(this as unknown as RestrictionTarget, this.ctx, env, (error, where) => this.reportError(error, { operation: where, level: 'warning' }));
+      rehydrateRestriction(this as unknown as RestrictionTarget, this.ctx, env, rollout, (error, where) => this.reportError(error, { operation: where, level: 'warning' }));
       // A container left running from before a restart/eviction must have started restricted.
       this.ctx.blockConcurrencyWhile(() => this.egress.destroyIfStartedOpen().then(() => undefined))
         .catch((error: unknown) => this.reportError(error, { operation: 'constructor', level: 'warning' }));
@@ -137,23 +156,6 @@ export class AgentContainerDO extends Container<Env> {
         .catch((error: unknown) => this.reportError(error, { operation: 'constructor', level: 'warning' }));
     }
   }
-
-  /** The egress lifecycle (gate, marker, destroy). Everything about it lives in `sandboxEgressLifecycle.ts`. */
-  private readonly egress = new SandboxEgressLifecycle({
-    ctx: this.ctx as unknown as EgressHost['ctx'],
-    env: this.env,
-    destroy: () => this.destroy(),
-    restrict: async (executionId, internalHost) => {
-      this.enableInternet = false;
-      AgentContainerDO.registerEgressHandler();
-      // `setOutboundHandler` does not enable interception itself (only the constructor and the
-      // allow/deny setters do); an instance built before registration needs it on, or the
-      // library's refresh is a no-op and the container would start open.
-      this.usingInterception = true;
-      await this.setOutboundHandler<EgressHandlerParams>(EGRESS_HANDLER_NAME, { executionId, internalHost });
-    },
-    report: (error, operation, level) => this.reportError(error, { operation, ...(level ? { level } : {}) }),
-  });
 
   override async onStart(): Promise<void> { await this.egress.onStart(this.enableInternet !== false); }
 
@@ -184,8 +186,9 @@ export class AgentContainerDO extends Container<Env> {
         const body = (await request.clone().json().catch(() => null)) as OpenBody | null;
         if (body && typeof body.executionId === 'number') {
           // An `exec:<id>` sandbox only ever serves run <id>; refuse an open for another run.
-          const nameId = execIdFromName(nameOf(this.ctx));
-          if (egressEnforced(this.env) && nameId !== null && nameId !== body.executionId) {
+          const rollout = this.egress.rollout;
+          const nameId = typeof rollout === 'number' ? rollout : execIdFromName(nameOf(this.ctx));
+          if (rollout !== 'off' && nameId !== null && nameId !== body.executionId) {
             return Response.json({ ok: false, error: 'executionId does not match this sandbox' }, { status: 400 });
           }
           await this.ctx.storage.put(EXEC_KEY, body.executionId);
@@ -265,7 +268,7 @@ export class AgentContainerDO extends Container<Env> {
     if (!this.ctx.container?.running) return;
     // A restricted instance whose container never recorded a restricted start (e.g. a destroy that
     // timed out left an open-started one alive) must not be kept warm: destroy it, or retry later.
-    if (egressEnforced(this.env) && (await this.egress.destroyIfStartedOpen())) return;
+    if (this.egress.rollout !== 'off' && (await this.egress.destroyIfStartedOpen())) return;
     const now = Date.now();
     const since = await this.ctx.storage.get<number>(KEEPALIVE_SINCE_KEY).catch((error: unknown) => {
       this.reportError(error, { operation: 'onActivityExpired', level: 'warning' });

@@ -57,11 +57,12 @@ const open = () => new Request('https://agent-container/sandbox/open', { method:
 const other = (path = '/sandbox/run') => new Request(`https://agent-container${path}`, { method: 'POST', body: '{}' });
 const INTERNAL = { SANDBOX_EGRESS_ENFORCE: 'true', INTERNAL_API_BASE_URL: 'https://api.builderforce.ai' };
 
-function makeDo(opts: { name?: string | null; env?: Record<string, string>; running?: boolean; storage?: Map<string, unknown> } = {}) {
+function makeDo(opts: { name?: string | null; opaqueName?: string; env?: Record<string, unknown>; running?: boolean; storage?: Map<string, unknown> } = {}) {
   const storage = opts.storage ?? new Map<string, unknown>();
   const ctx = {
-    id: opts.name === null ? undefined : { name: opts.name ?? 'exec:9' },
+    id: opts.opaqueName ? { equals: (other: unknown) => opts.opaqueName === other } : opts.name === null ? undefined : { name: opts.name ?? 'exec:9' },
     storage: {
+      kv: storage,
       get: vi.fn(async (k: string) => storage.get(k)),
       put: vi.fn(async (k: string, v: unknown) => { storage.set(k, v); }),
       delete: vi.fn(async (k: string) => storage.delete(k)),
@@ -324,5 +325,56 @@ describe('enforcement OFF (default)', () => {
     expect(storage.get('egressStartedRestricted')).toBeUndefined();
     const disabledLogs = infoSpy.mock.calls.filter((c) => String(c[0]).includes('enforcement_disabled'));
     expect(disabledLogs).toHaveLength(1);
+  });
+});
+
+
+describe('operator-selected execution egress', () => {
+  const env = { SANDBOX_EGRESS_EXECUTIONS: '9,12', AGENT_CONTAINER: { idFromName: (name: string) => name } };
+
+  it('starts only the selected execution under its own allowlist', async () => {
+    const selected = makeDo({ env });
+    await selected.container.fetch(open());
+    expect(h.handlerCalls).toHaveLength(1);
+    expect(selected.storage.get('egressVerifiedExecution')).toBe(9);
+    const otherRun = makeDo({ env, name: 'exec:14', running: true });
+    await otherRun.container.fetch(open());
+    expect(otherRun.storage.has('egressPolicy')).toBe(false);
+    expect(h.handlerCalls).toHaveLength(1);
+    expect(h.destroyed).toBe(0);
+  });
+
+  it('recovers selected and unlisted identities from their namespace on a nameless rebuild', async () => {
+    const selected = makeDo({ env, opaqueName: 'exec:9', running: true });
+    await selected.container.fetch(other());
+    expect(h.destroyed).toBe(1);
+    expect(h.handlerCalls[0]?.params).toEqual({ executionId: 9, internalHost: 'api.builderforce.ai' });
+    const otherRun = makeDo({ env, opaqueName: 'exec:14', running: true });
+    await otherRun.container.fetch(open());
+    expect(h.destroyed).toBe(1);
+    expect(h.handlerCalls).toHaveLength(1);
+  });
+
+  it('uses its previously verified execution after a rebuild without a namespace comparison', async () => {
+    const selected = makeDo({ env });
+    await selected.container.fetch(open());
+    await selected.container.onStart();
+    const rebuilt = makeDo({ name: null, env, running: true, storage: selected.storage });
+    await rebuilt.container.fetch(other());
+    expect(h.destroyed).toBe(0);
+    expect(h.handlerCalls).toHaveLength(2);
+    expect(h.handlerCalls[1]?.params).toEqual({ executionId: 9, internalHost: 'api.builderforce.ai' });
+  });
+
+  it('withholds startup when identity is unavailable even if old request attribution exists', async () => {
+    const { container } = makeDo({ env, name: null, storage: new Map([['executionId', 9]]) });
+    expect((await container.fetch(open())).status).toBe(503);
+    expect(h.forwarded).toBe(0);
+  });
+
+  it('retains global enforcement for executions outside the selected list', async () => {
+    const { container } = makeDo({ env: { ...env, SANDBOX_EGRESS_ENFORCE: 'true' }, name: 'exec:15' });
+    await container.fetch(other());
+    expect(h.handlerCalls[0]?.params).toEqual({ executionId: 15, internalHost: 'api.builderforce.ai' });
   });
 });

@@ -1,7 +1,7 @@
 /**
  * The run sandbox's egress-policy LIFECYCLE, extracted from `AgentContainerDO` so the DO keeps
- * thin hooks only. Everything here is inert unless `SANDBOX_EGRESS_ENFORCE=true`
- * (`egressEnforced`, read in `egressAllowlist.ts`), apart from {@link dropStaleEgressConfig} and the
+ * thin hooks only. The global switch or an operator-selected execution enables enforcement.
+ * Inactive instances retain their existing behavior apart from {@link dropStaleEgressConfig} and the
  * marker clears in {@link SandboxEgressLifecycle.onStart} and {@link SandboxEgressLifecycle.onStop}
  * (both run regardless of the flag), which exist to undo our own state.
  *
@@ -12,6 +12,7 @@
  *    written by `onStart`, cleared by every open start, by `onStop`, and by the gate.
  */
 import { egressEnforced, execIdFromName, internalApiHost, isRunSandboxName } from '../../application/runtime/sandbox/egressAllowlist';
+import { executionRolloutIds } from '../../application/runtime/sandbox/executionRollout';
 import type { Env } from '../../env';
 
 export const EXEC_KEY = 'executionId';
@@ -33,11 +34,43 @@ export interface OpenBody { executionId?: number; preview?: { port?: number } }
 /** Reports a swallowed error (the DO's durable error reporter); optional so the free functions stay callable bare. */
 export type ReportFn = (error: unknown, where: string) => void;
 
-type Kv ={ get(key: string): unknown; delete?(key: string): unknown };
+type Kv = { get(key: string): unknown; put?(key: string, value: unknown): void; delete?(key: string): unknown };
 type PersistedConfig = { outboundHandlerOverride?: { method?: string; params?: unknown } };
 
 export const nameOf = (ctx: unknown): string | undefined => (ctx as { id?: { name?: string } }).id?.name;
 const kvOf = (ctx: unknown): Kv | undefined => (ctx as { storage?: { kv?: Kv } }).storage?.kv;
+
+type RolloutEnv = Pick<Env, 'SANDBOX_EGRESS_ENFORCE' | 'SANDBOX_EGRESS_EXECUTIONS' | 'AGENT_CONTAINER'>;
+type EgressRollout = 'global' | 'off' | 'unknown' | number;
+// This key is written only after matching the DO's name or its namespace-derived identity.
+// Older executionId and egressPolicy entries could have originated in the open request.
+const VERIFIED_EXECUTION = 'egressVerifiedExecution';
+
+export function egressRollout(ctx: unknown, env: RolloutEnv, report?: ReportFn): EgressRollout {
+  if (egressEnforced(env)) return 'global';
+  const ids = executionRolloutIds(env.SANDBOX_EGRESS_EXECUTIONS);
+  if (!ids.length) return 'off';
+  const name = nameOf(ctx);
+  if (name !== undefined) return ids.find(id => name === `exec:${id}`) ?? 'off';
+
+  // A DO reconstructed by opaque ID need not have id.name. The namespace still
+  // identifies the exact objects on the operator's list without trusting request fields.
+  const actual = (ctx as { id?: DurableObjectId }).id;
+  try {
+    const namespace = env.AGENT_CONTAINER;
+    if (actual && typeof actual.equals === 'function' && namespace) {
+      return ids.find(id => actual.equals(namespace.idFromName(`exec:${id}`))) ?? 'off';
+    }
+    const saved = kvOf(ctx)?.get(VERIFIED_EXECUTION);
+    if (typeof saved === 'number' && Number.isSafeInteger(saved) && saved > 0) {
+      return ids.includes(saved) ? saved : 'off';
+    }
+  } catch (error) {
+    report?.(error, 'egressRollout');
+    // An unreadable or unresolved identity cannot authorize an open container.
+  }
+  return 'unknown';
+}
 
 /**
  * Synchronous (it runs before `super()`): does persisted state say WE restricted this instance?
@@ -57,32 +90,29 @@ export function hasPersistedEgress(ctx: unknown): boolean {
 /** Should the allowlist handler be registered before `super()`? (Enforcement on, and this is — or
  *  might be, when nameless — a run sandbox.) A nameless rebuild MUST register, or the library drops
  *  the persisted override while keeping intercept-all. */
-export function shouldRegisterEgressHandler(ctx: unknown, env: Pick<Env, 'SANDBOX_EGRESS_ENFORCE'>): boolean {
-  if (!egressEnforced(env)) return false;
+export function shouldRegisterEgressHandler(ctx: unknown, rollout: EgressRollout): boolean {
+  if (rollout !== 'global') return rollout !== 'off';
   const name = nameOf(ctx);
   return isRunSandboxName(name) || name === undefined || hasPersistedEgress(ctx);
 }
 
-/**
- * Enforcement OFF and no container running: delete the library's persisted interception config,
- * UNCONDITIONALLY. This class configures no other interception (no static outbound handlers, no
- * allow/deny lists, no per-host overrides), so every such config in storage is ours — for exec and
- * non-exec instances alike, and including the residue a flag-OFF rebuild leaves behind: with a
- * container running we must keep the config (the library re-applies it to the live container), the
- * library then drops our now-unregistered override and re-persists `{hasInterceptAllRegistration:
- * true}` with no override, and only an unconditional delete on a later stopped rebuild removes it.
- * Without that, intercept-all through the Worker (and TLS interception) would persist while the flag
- * is OFF, and OFF would not be the rollback lever.
- *
- * Reach: turning the flag OFF stops the BLOCKING immediately (nothing registers a handler or gates
- * requests any more), but a running container keeps its Worker proxying and TLS interception until
- * the residue is removed — at the next stopped rebuild, i.e. after the container stops.
- */
-export function dropStaleEgressConfig(ctx: unknown, env: Pick<Env, 'SANDBOX_EGRESS_ENFORCE'>, report?: ReportFn): void {
+/** Remove a stopped instance's stale interception config. For a still-running instance
+ * preserve the live interceptors but release our handler override: another cohort member
+ * may have registered that handler in the same isolate. The library removes the remaining
+ * live interceptors following shutdown. */
+export function dropStaleEgressConfig(ctx: unknown, rollout: EgressRollout, report?: ReportFn): void {
+  if (rollout !== 'off') return;
   try {
-    if (egressEnforced(env) || (ctx as { container?: { running?: boolean } }).container?.running) return;
     const kv = kvOf(ctx);
-    if (kv?.delete && kv.get(LIBRARY_OUTBOUND_KEY) !== undefined) kv.delete(LIBRARY_OUTBOUND_KEY);
+    const saved = kv?.get(LIBRARY_OUTBOUND_KEY) as PersistedConfig | undefined;
+    if (saved === undefined) return;
+    if (!(ctx as { container?: { running?: boolean } }).container?.running) {
+      kv?.delete?.(LIBRARY_OUTBOUND_KEY);
+    } else if (saved?.outboundHandlerOverride?.method === EGRESS_HANDLER_NAME) {
+      const retained = { ...saved };
+      delete retained.outboundHandlerOverride;
+      kv?.put?.(LIBRARY_OUTBOUND_KEY, retained);
+    }
   } catch (error) {
     report?.(error, 'dropStaleEgressConfig'); // best effort: a failed cleanup must never block construction
   }
@@ -98,12 +128,12 @@ export interface RestrictionTarget { enableInternet: boolean; outboundHandlerOve
  * constructor callback reads `enableInternet` and the override only after its first `await`
  * (`container.js`: `await this.scheduleNextAlarm()` precedes `applyOutboundInterception`).
  */
-export function rehydrateRestriction(target: RestrictionTarget, ctx: unknown, env: Pick<Env, 'SANDBOX_EGRESS_ENFORCE' | 'INTERNAL_API_BASE_URL'>, report?: ReportFn): void {
-  if (!egressEnforced(env)) return;
+export function rehydrateRestriction(target: RestrictionTarget, ctx: unknown, env: Pick<Env, 'INTERNAL_API_BASE_URL'>, rollout: EgressRollout, report?: ReportFn): void {
+  if (rollout === 'off') return;
   const name = nameOf(ctx);
-  if (!isRunSandboxName(name) && !hasPersistedEgress(ctx)) return;
+  if (rollout === 'global' && !isRunSandboxName(name) && !hasPersistedEgress(ctx)) return;
   target.enableInternet = false;
-  if (target.outboundHandlerOverride?.method === EGRESS_HANDLER_NAME) return; // the library restored ours
+  if (rollout === 'global' && target.outboundHandlerOverride?.method === EGRESS_HANDLER_NAME) return; // the library restored ours
   let saved: { executionId?: number | null; internalHost?: string | null } | undefined;
   try {
     saved = kvOf(ctx)?.get(EGRESS_KEY) as typeof saved;
@@ -112,7 +142,9 @@ export function rehydrateRestriction(target: RestrictionTarget, ctx: unknown, en
   }
   target.outboundHandlerOverride = {
     method: EGRESS_HANDLER_NAME,
-    params: { executionId: execIdFromName(name) ?? saved?.executionId ?? null, internalHost: saved?.internalHost ?? internalApiHost(env) },
+    params: rollout === 'global'
+      ? { executionId: execIdFromName(name) ?? saved?.executionId ?? null, internalHost: saved?.internalHost ?? internalApiHost(env) }
+      : { executionId: typeof rollout === 'number' ? rollout : null, internalHost: internalApiHost(env) },
   };
 }
 
@@ -125,7 +157,7 @@ interface EgressStorage {
 /** What the lifecycle needs from its DO. */
 export interface EgressHost {
   ctx: { id?: { name?: string }; storage: EgressStorage; container?: { running: boolean } };
-  env: Pick<Env, 'SANDBOX_EGRESS_ENFORCE' | 'INTERNAL_API_BASE_URL'>;
+  env: RolloutEnv & Pick<Env, 'INTERNAL_API_BASE_URL'>;
   destroy(): Promise<void>;
   /** Drop internet, register the handler, turn interception on, install the override. */
   restrict(executionId: number | null, internalHost: string | null): Promise<void>;
@@ -139,7 +171,7 @@ export class SandboxEgressLifecycle {
   /** Tail of the serialized gate chain: concurrent requests queue behind ONE in-flight gate. */
   private gateTail: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly host: EgressHost) {}
+  constructor(private readonly host: EgressHost, readonly rollout: EgressRollout) {}
 
   private get storage(): EgressStorage { return this.host.ctx.storage; }
   private get running(): boolean { return !!this.host.ctx.container?.running; }
@@ -152,7 +184,7 @@ export class SandboxEgressLifecycle {
    */
   async onStart(enableInternet: boolean): Promise<void> {
     if (enableInternet === false) {
-      if (egressEnforced(this.host.env)) await this.storage.put(STARTED_RESTRICTED_KEY, true);
+      if (this.rollout !== 'off') await this.storage.put(STARTED_RESTRICTED_KEY, true);
     } else if ((await this.storage.get(STARTED_RESTRICTED_KEY)) !== undefined) {
       await this.storage.delete(STARTED_RESTRICTED_KEY);
     }
@@ -187,6 +219,7 @@ export class SandboxEgressLifecycle {
   }
 
   private async isRestricted(): Promise<boolean> {
+    if (this.rollout !== 'global') return this.rollout !== 'off';
     const name = nameOf(this.host.ctx);
     if (name !== undefined && !isRunSandboxName(name)) return false; // a scan / managed host is never ours
     return isRunSandboxName(name) || hasPersistedEgress(this.host.ctx) || (await this.storage.get(EXEC_KEY)) !== undefined;
@@ -222,10 +255,11 @@ export class SandboxEgressLifecycle {
    * Concurrent calls are serialized so a request arriving mid-destroy waits for it.
    */
   gate(openBody: OpenBody | null): Promise<Response | null> {
-    if (!egressEnforced(this.host.env)) {
+    if (this.rollout === 'unknown') return Promise.resolve(Response.json({ ok: false, error: 'sandbox execution identity unavailable' }, { status: 503 }));
+    if (this.rollout === 'off') {
       if (!this.disabledLogged) {
         this.disabledLogged = true;
-        console.info(JSON.stringify({ event: 'sandbox.egress.enforcement_disabled', note: 'SANDBOX_EGRESS_ENFORCE is not "true"' }));
+        console.info(JSON.stringify({ event: 'sandbox.egress.enforcement_disabled', note: 'execution is outside the enforced rollout' }));
       }
       return Promise.resolve(null);
     }
@@ -255,15 +289,16 @@ export class SandboxEgressLifecycle {
       if (name !== undefined && !isRunSandboxName(name)) { this.state = 'open'; return null; }
       const saved = await this.storage.get<{ executionId: number | null; internalHost: string | null }>(EGRESS_KEY);
       const execKey = await this.storage.get<number>(EXEC_KEY);
-      if (!isRunSandboxName(name) && !saved && execKey === undefined && !openBody && !hasPersistedEgress(this.host.ctx)) {
+      if (this.rollout === 'global' && !isRunSandboxName(name) && !saved && execKey === undefined && !openBody && !hasPersistedEgress(this.host.ctx)) {
         // Nameless and nothing persisted says it is a run sandbox: let it through (a scan or managed
         // host must not get a permanent 503). NOT cached — an exec sandbox's `/sandbox/open` arrives
         // later and is gated normally.
         return null;
       }
-      const executionId = execIdFromName(name) ?? (typeof openBody?.executionId === 'number' ? openBody.executionId : undefined) ?? saved?.executionId ?? execKey ?? null;
+      const executionId = typeof this.rollout === 'number' ? this.rollout : execIdFromName(name) ?? (typeof openBody?.executionId === 'number' ? openBody.executionId : undefined) ?? saved?.executionId ?? execKey ?? null;
       const internalHost = internalApiHost(this.host.env);
       if (this.state === 'applied' && saved?.executionId === executionId) return null;
+      if (typeof this.rollout === 'number') await this.storage.put(VERIFIED_EXECUTION, this.rollout);
       await this.storage.put(EGRESS_KEY, { executionId, internalHost });
       const marker = await this.storage.get(STARTED_RESTRICTED_KEY);
       if (this.running) {
