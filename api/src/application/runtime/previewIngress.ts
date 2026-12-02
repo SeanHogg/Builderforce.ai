@@ -15,6 +15,8 @@ import { executionContainer } from './sandbox/executionContainer';
  * through the R2 site-hosting middleware to here instead of being 404'd as a user site.
  */
 import { executionRolloutIds, executionSelected } from './sandbox/executionRollout';
+import { taskIdForRolloutExecution } from './sandbox/executionRolloutTask';
+import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { verifyPreviewToken } from './previewToken';
 import { touchPreviewSession } from './previewSessions';
 import type { Env } from '../../env';
@@ -29,12 +31,23 @@ import {
 
 /** Permits resolving a tenant-owned lease or verifying a signed token to learn its execution ID. */
 export function previewIngressConfigured(env: Env): boolean {
-  return !!env.AGENT_CONTAINER && (env.PREVIEW_INGRESS_ENABLED === 'true' || executionRolloutIds(env.PREVIEW_INGRESS_EXECUTIONS).length > 0);
+  return !!env.AGENT_CONTAINER && (env.PREVIEW_INGRESS_ENABLED === 'true'
+    || executionRolloutIds(env.PREVIEW_INGRESS_EXECUTIONS).length > 0
+    || executionRolloutIds(env.PREVIEW_INGRESS_TASKS).length > 0);
 }
 
 /** Authorizes preview operations only after their execution is known. */
-export function previewEnabled(env: Env, executionId?: number): boolean {
-  return !!env.AGENT_CONTAINER && (env.PREVIEW_INGRESS_ENABLED === 'true' || executionSelected(env.PREVIEW_INGRESS_EXECUTIONS, executionId));
+export async function previewEnabled(
+  env: Env, executionId: number | undefined, scope: { tenantId: number } | 'share_token', db?: Db,
+): Promise<boolean> {
+  if (!env.AGENT_CONTAINER) return false;
+  if (env.PREVIEW_INGRESS_ENABLED === 'true') return true;
+  if (!Number.isSafeInteger(executionId) || executionId === undefined || executionId <= 0) return false;
+  if (executionSelected(env.PREVIEW_INGRESS_EXECUTIONS, executionId)) return true;
+  const tasks = executionRolloutIds(env.PREVIEW_INGRESS_TASKS);
+  if (!tasks.length) return false;
+  const taskId = await taskIdForRolloutExecution(db ?? buildDatabase(env), executionId, scope);
+  return taskId !== undefined && tasks.includes(taskId);
 }
 
 /** Path prefix the container's dev-server passthrough (`server.mjs`) listens on, so a
@@ -111,7 +124,7 @@ export async function maybeHandlePreviewIngress(env: Env, req: Request): Promise
   const secret = env.JWT_SECRET ?? '';
   // Date.now() is available in the Worker runtime (only workflow scripts forbid it).
   const verified = secret ? await verifyPreviewToken(secret, token, Date.now() / 1000) : null;
-  if (!previewEnabled(env, verified?.executionId)) return new Response('Live preview is not enabled.', { status: 404 });
+  if (!(await previewEnabled(env, verified?.executionId, 'share_token'))) return new Response('Live preview is not enabled.', { status: 404 });
   if (!verified) return new Response('Invalid or expired preview link.', { status: 401 });
 
   // Traffic IS the liveness signal — this is what makes idle eviction a measured fact

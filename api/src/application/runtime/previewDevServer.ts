@@ -263,7 +263,7 @@ export async function previewStepForRun(
   projectId: number | null,
   executionId?: number,
 ): Promise<PreviewDevServerStep | null> {
-  if (!previewEnabled(env, executionId)) return null;
+  if (!(await previewEnabled(env, executionId, { tenantId }, db))) return null;
   // Machine caller (no user), so the superadmin dimension is skipped by design.
   if (!(await tenantHasFeature(env, tenantId, null, 'livePreview'))) return null;
   const secrets = projectId === null ? {} : await loadProjectSecretValues(db, env, tenantId, projectId);
@@ -317,7 +317,7 @@ export interface PreviewRunState {
 export async function resolvePreviewRunState(
   env: Env, db: Db, tenantId: number, executionId: number,
 ): Promise<PreviewRunState> {
-  if (!previewEnabled(env, executionId)) return { status: 'unavailable' };
+  if (!(await previewEnabled(env, executionId, { tenantId }, db))) return { status: 'unavailable' };
   const lease = await loadPreviewSession(db, tenantId, executionId);
   if (!lease || lease.status === 'failed' || lease.status === 'stopped' || lease.status === 'idle_evicted') {
     return { status: 'unavailable', ...(lease?.detail ? { detail: lease.detail } : {}) };
@@ -350,7 +350,7 @@ export async function handlePreviewOp(
   ctx: { tenantId: number; executionId: number },
   args: Record<string, unknown>,
 ): Promise<{ status: number; body: unknown }> {
-  if (!previewEnabled(env, ctx.executionId)) {
+  if (!(await previewEnabled(env, ctx.executionId, ctx, db))) {
     return { status: 200, body: { ok: false, error: 'live preview is not enabled' } };
   }
   const action = typeof args.action === 'string' ? args.action : '';
@@ -422,7 +422,6 @@ export type PreviewMint =
 export async function mintPreviewForExecution(
   env: Env, db: Db, tenantId: number, executionId: number,
 ): Promise<PreviewMint> {
-  if (!previewEnabled(env, executionId)) return { available: false };
   const state = await resolvePreviewRunState(env, db, tenantId, executionId);
   if (state.status === 'unavailable') {
     return { available: false, ...(state.detail ? { detail: state.detail } : {}) };

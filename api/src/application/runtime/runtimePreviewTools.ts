@@ -203,7 +203,7 @@ export async function runContainerRuntimeTool(
   const candidate = executionId != null
     ? await deps.loadPreviewSession(caller.db, caller.tenantId, executionId)
     : await deps.loadProjectPreviewSession(caller.db, caller.tenantId, projectId);
-  const lease = candidate && previewEnabled(caller.env, candidate.executionId) ? candidate : null;
+  const lease = candidate && await previewEnabled(caller.env, candidate.executionId, { tenantId: caller.tenantId }, caller.db) ? candidate : null;
   if (lease && lease.projectId !== projectId) {
     return { ok: false, error: 'That run does not belong to this project.', projectId, executionId };
   }

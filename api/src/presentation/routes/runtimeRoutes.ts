@@ -844,7 +844,8 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
   // miss) because a preview pins a container instance open for as long as it is watched.
   router.get('/executions/:id/preview-url', async (c) => {
     const id = Number(c.req.param('id'));
-    if (!previewEnabled(c.env, id)) return c.json({ error: 'Live preview is not enabled.' }, 404);
+    const tenantId = c.get('tenantId') as number;
+    if (!(await previewEnabled(c.env, id, { tenantId }, db))) return c.json({ error: 'Live preview is not enabled.' }, 404);
     // The runtime router widens Bindings with AGENT_HOST_RELAY; the shared gate is typed
     // against the base HonoEnv, so the context is narrowed at the call (same shape, one
     // extra binding the gate never reads).
@@ -853,7 +854,6 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
     const owned = await loadOwnedExecution(c, runtimeService, id);
     if (!owned) return c.json({ error: 'Execution not found' }, 404);
 
-    const tenantId = c.get('tenantId') as number;
     const capacity = await checkPreviewCapacity(db, tenantId, id);
     if (!capacity.ok) return c.json({ error: capacityMessage(capacity), reason: capacity.reason }, 429);
 
