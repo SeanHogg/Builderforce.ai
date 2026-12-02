@@ -60,6 +60,7 @@ export function BuilderWorkspace({ project, initialFiles, onProjectUpdate, onOpe
   const revealDockedChat = useCallback(() => setNarrowPane('chat'), [setNarrowPane]);
   useWorkspaceBrainActions({
     store,
+    application: ws.runner.application,
     projectName: project.name,
     modality,
     previewUrl: ws.runner.previewUrl,
