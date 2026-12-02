@@ -19,8 +19,9 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
   }
 
   function serialize<T>(work: () => Promise<T>): Promise<T> {
-    const result = tail.then(work);
-    tail = result.catch(() => undefined); // The caller receives the original error. Later commands can still run.
+    // Each caller receives its own outcome. Both settlements release the next command.
+    const result = tail.then(work, work);
+    tail = result;
     return result;
   }
 
