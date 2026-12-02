@@ -1,3 +1,4 @@
+import { namedContainer } from '../runtime/sandbox/executionContainer';
 /**
  * Cloudflare `AGENT_CONTAINER` adapter for managed AgentHost provisioning.
  *
@@ -30,7 +31,7 @@ export function managedAgentHostContainerRuntime(
       const ns = env.AGENT_CONTAINER;
       if (!ns) return { ok: false, reason: 'AGENT_CONTAINER binding is not configured' };
       try {
-        const stub = ns.get(ns.idFromName(managedHostInstanceName(requestId)));
+        const stub = namedContainer(ns, managedHostInstanceName(requestId));
         const healthy = await probeContainerHealth(stub);
         if (!healthy) return { ok: false, reason: 'managed host container health check failed' };
         return { ok: true };
@@ -47,7 +48,7 @@ export function managedAgentHostContainerRuntime(
       const ns = env.AGENT_CONTAINER;
       if (!ns) return;
       try {
-        const stub = ns.get(ns.idFromName(managedHostInstanceName(requestId)));
+        const stub = namedContainer(ns, managedHostInstanceName(requestId));
         await stub.fetch(new Request(`https://agent-container${PREVIEW_CONTROL_STOP_PATH}`, { method: 'POST' }));
       } catch (error) {
         reportCaughtError(error, {

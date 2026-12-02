@@ -1,3 +1,4 @@
+import { executionContainer } from './sandbox/executionContainer';
 /**
  * Live container preview — the COST CONTROL layer.
  *
@@ -284,7 +285,7 @@ export const PREVIEW_CONTROL_STOP_PATH = '/__preview_control__/stop';
 /** Ask the run's container DO to stop — the instance is the thing we are reclaiming. */
 async function stopPreviewContainer(env: Env, executionId: number): Promise<void> {
   if (!env.AGENT_CONTAINER) return;
-  const stub = env.AGENT_CONTAINER.get(env.AGENT_CONTAINER.idFromName(`exec:${executionId}`));
+  const stub = executionContainer(env, env.AGENT_CONTAINER, executionId);
   await stub.fetch(new Request(`https://agent-container${PREVIEW_CONTROL_STOP_PATH}`, { method: 'POST' }));
 }
 

@@ -1,3 +1,4 @@
+import { executionContainer } from './sandbox/executionContainer';
 /**
  * Reaching a run's container for the `runtime.*` tools: the preview's control routes
  * (`/sandbox/preview/logs`, `/sandbox/preview/restart`, served by `container/server.mjs`
@@ -24,7 +25,7 @@ export async function postPreviewControl(
 ): Promise<PreviewControlReply> {
   const ns = env.AGENT_CONTAINER;
   if (!ns) return { ok: false, error: 'the container binding is unavailable' };
-  const stub = ns.get(ns.idFromName(`exec:${executionId}`));
+  const stub = executionContainer(env, ns, executionId);
   const res = await stub.fetch(`${CONTAINER_ORIGIN}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -50,7 +51,7 @@ export async function runVerifyInSandbox(env: Env, executionId: number, command:
   if (!ns) return { ok: false, error: 'the container binding is unavailable' };
   // No re-open spec: a verify belongs in the clone the run already holds; a recycled
   // instance has nothing to verify, and says so.
-  const sandbox = createContainerSandbox({ target: ns.get(ns.idFromName(`exec:${executionId}`)), executionId, openSpec: async () => null });
+  const sandbox = createContainerSandbox({ target: executionContainer(env, ns, executionId), executionId, openSpec: async () => null });
   return sandbox.run(command, undefined, timeoutMs);
 }
 

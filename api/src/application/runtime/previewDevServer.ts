@@ -1,3 +1,4 @@
+import { executionContainer } from './sandbox/executionContainer';
 /**
  * The DEV-SERVER run step — what actually makes a live preview exist.
  *
@@ -288,7 +289,7 @@ export interface PreviewProbe {
 export async function probePreviewDevServer(env: Env, executionId: number): Promise<PreviewProbe> {
   if (!env.AGENT_CONTAINER) return { ok: false, detail: 'container binding unavailable' };
   try {
-    const stub = env.AGENT_CONTAINER.get(env.AGENT_CONTAINER.idFromName(`exec:${executionId}`));
+    const stub = executionContainer(env, env.AGENT_CONTAINER, executionId);
     const res = await stub.fetch(new Request(`https://agent-container${PREVIEW_CONTAINER_PATH_PREFIX}/`, {
       method: 'GET',
       headers: { 'x-builderforce-preview-probe': '1' },

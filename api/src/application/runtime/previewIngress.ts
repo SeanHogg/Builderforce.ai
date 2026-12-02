@@ -1,3 +1,4 @@
+import { executionContainer } from './sandbox/executionContainer';
 /**
  * Live container-preview ingress — Replit-parity phase 2 (flag-gated).
  *
@@ -123,7 +124,7 @@ export async function maybeHandlePreviewIngress(env: Env, req: Request): Promise
   const rest = segments.join('/');
   const containerUrl = `https://agent-container${PREVIEW_CONTAINER_PATH_PREFIX}/${rest}${url.search}`;
   try {
-    const stub = env.AGENT_CONTAINER.get(env.AGENT_CONTAINER.idFromName(`exec:${verified.executionId}`));
+    const stub = executionContainer(env, env.AGENT_CONTAINER, verified.executionId);
     const proxied = await stub.fetch(new Request(containerUrl, req));
     if (proxied.status === 101) return proxied;
     // A cookie-borne token (already verified above) still under the legacy name is
