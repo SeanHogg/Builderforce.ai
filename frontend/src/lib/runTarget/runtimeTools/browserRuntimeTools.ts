@@ -50,11 +50,13 @@ function pickService(run: ActiveRun, args: Json): string | undefined {
 }
 
 /** The root an ad-hoc command runs in: the named service's, else the app's primary service's. */
-function rootFor(run: ActiveRun, args: Json): string {
+function rootFor(run: ActiveRun, args: Json): string | undefined {
   const services = run.blueprint?.services ?? [];
-  const named = typeof args.serviceId === 'string' ? services.find((s) => s.id === args.serviceId) : undefined;
-  const service = named ?? services.find((s) => s.isPrimary) ?? services[0];
-  return runtimeRoot(service?.rootDir);
+  const requested = typeof args.serviceId === 'string' ? args.serviceId.trim() : '';
+  const service = requested ? services.find(s => s.id === requested) : services.find(s => s.isPrimary) ?? services[0];
+  const id = requested || service?.id || pickService(run, args);
+  if (id && run.session.serviceRoot) return run.session.serviceRoot(id);
+  return requested && !service ? undefined : runtimeRoot(service?.rootDir);
 }
 
 async function readAll(stream: ReadableStream<string>): Promise<string> {
@@ -83,8 +85,12 @@ async function runVerify(run: ActiveRun, args: Json, deps: BrowserToolDeps): Pro
   const declared = (run.blueprint?.services ?? [])
     .filter((service) => service.verifyCommand?.trim())
     .map((service) => ({ line: service.verifyCommand!.trim(), root: runtimeRoot(service.rootDir) }));
+  const root = rootFor(run, args);
+  if (typeof args.command === 'string' && args.command.trim() && root === undefined) {
+    return { ok: false, target: 'browser', reason: 'The requested service has no workspace in this run.' };
+  }
   const commands = typeof args.command === 'string' && args.command.trim()
-    ? [{ line: args.command.trim(), root: rootFor(run, args) }]
+    ? [{ line: args.command.trim(), root: root ?? '/' }]
     : declared.filter((c, i) => declared.findIndex((d) => d.line === c.line && d.root === c.root) === i);
   if (commands.length === 0) return { ok: false, target: 'browser', reason: 'The app declares no verify command; pass `command` to run one.' };
   const booting = deps.runtime();
@@ -130,9 +136,10 @@ export async function runBrowserRuntimeTool(run: ActiveRun, tool: RuntimeToolId,
     case 'runtime.preview_restart': {
       const serviceId = pickService(run, args);
       if (!serviceId) return { ok: false, ...base, reason: 'The app has no service to restart.' };
+      if (!session.services().some(service => service.id === serviceId)) return { ok: false, ...base, serviceId, reason: 'The requested service does not exist in this run.' };
       await session.restart(serviceId);
       const after = session.services().find((s) => s.id === serviceId);
-      return { ok: after?.state !== 'failed', ...base, restarted: true, serviceId, state: after?.state ?? null, ...(after?.error ? { error: after.error } : {}) };
+      return { ok: Boolean(after && after.state !== 'failed'), ...base, restarted: true, serviceId, state: after?.state ?? null, ...(after?.error ? { error: after.error } : {}) };
     }
     case 'runtime.preview_screenshot': {
       const serviceId = pickService(run, args);
