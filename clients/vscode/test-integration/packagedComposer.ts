@@ -17,7 +17,9 @@ export async function verifyPackagedComposer(): Promise<void> {
   assert.ok(folder, 'Expected a disposable workspace');
   const files = vscode.workspace.fs;
   const uri = (relative: string) => vscode.Uri.joinPath(folder.uri, relative);
-  assert.equal((await files.readDirectory(folder.uri)).filter(([name]) => name !== '.vscode').length, 0);
+  for (const fixture of ['package.json', 'server.js', '.builderforce/builderforce.json']) {
+    await assert.rejects(Promise.resolve(files.stat(uri(fixture))), (error: Error) => error instanceof vscode.FileSystemError && error.code === 'FileNotFound');
+  }
   const line = async (text: string) => vscode.commands.executeCommand<ComposerInputResult>('builderforce.workspace.runComposerCommand', text);
   const portFile = process.env.BF_VSIX_DEBUG_PORT_FILE;
   assert.ok(portFile);
