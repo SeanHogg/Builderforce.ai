@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   stopped: 0,
   destroyed: 0,
   forwarded: 0,
+  forwardedHeaders: new Headers(),
   failSetHandler: false,
   /** A running container stays running after destroy() until this is cleared. */
   wedged: false,
@@ -44,7 +45,7 @@ vi.mock('@cloudflare/containers', () => ({
       h.handlerCalls.push({ name, params, enableInternet: this.enableInternet, usingInterception: this.usingInterception });
     }
     onStart() {}
-    async fetch() { h.forwarded += 1; return new Response('proxied'); }
+    async fetch(request: Request) { h.forwardedHeaders = request.headers; h.forwarded += 1; return new Response('proxied'); }
   },
 }));
 vi.mock('../../application/observability/durableErrorReporter', () => ({ createDurableErrorReporter: () => vi.fn() }));
@@ -62,7 +63,7 @@ function makeDo(opts: { name?: string | null; opaqueName?: string; env?: Record<
   const ctx = {
     id: opts.opaqueName ? { equals: (other: unknown) => opts.opaqueName === other } : opts.name === null ? undefined : { name: opts.name ?? 'exec:9' },
     storage: {
-      kv: storage,
+      kv: { get: (k: string) => storage.get(k), put: (k: string, v: unknown) => storage.set(k, v) },
       get: vi.fn(async (k: string) => storage.get(k)),
       put: vi.fn(async (k: string, v: unknown) => { storage.set(k, v); }),
       delete: vi.fn(async (k: string) => storage.delete(k)),
@@ -376,5 +377,48 @@ describe('operator-selected execution egress', () => {
     const { container } = makeDo({ env: { ...env, SANDBOX_EGRESS_ENFORCE: 'true' }, name: 'exec:15' });
     await container.fetch(other());
     expect(h.handlerCalls[0]?.params).toEqual({ executionId: 15, internalHost: 'api.builderforce.ai' });
+  });
+});
+
+describe('operator-selected task egress', () => {
+  const env = { SANDBOX_EGRESS_TASKS: '7056', AGENT_CONTAINER: { idFromName: (name: string) => name } };
+  const named = 'wc-task:7056:exec:9';
+  function health(headers?: HeadersInit) {
+    return new Request('https://agent-container/health', { headers });
+  }
+
+  it('recognizes a tagged task before first start and rehydrates its verified name without hints', async () => {
+    const selected = makeDo({ name: named, env });
+    expect(selected.container.enableInternet).toBe(false);
+    await selected.container.fetch(health());
+    await selected.container.onStart();
+    const rebuilt = makeDo({ name: null, env, running: true, storage: selected.storage });
+    expect(rebuilt.container.enableInternet).toBe(false);
+    await rebuilt.container.fetch(health());
+    expect(h.handlerCalls.map(call => call.params)).toEqual(Array(2).fill({ executionId: 9, internalHost: 'api.builderforce.ai' }));
+    expect(h.destroyed).toBe(0);
+  });
+
+  it('waits for namespace confirmation before first startup on an opaque instance', async () => {
+    const selected = makeDo({ opaqueName: named, env });
+    expect((await selected.container.fetch(health())).status).toBe(503);
+    expect(h.forwarded).toBe(0);
+    expect((await selected.container.fetch(health({ 'x-bf-internal-execution-id': '9' }))).status).toBe(200);
+    expect(h.forwardedHeaders.has('x-bf-internal-execution-id')).toBe(false);
+    expect(h.handlerCalls[0]?.enableInternet).toBe(false);
+    expect(selected.storage.get('egressVerifiedContainerName')).toBe(named);
+  });
+
+  it.each([
+    ['exec:9', 'x-bf-internal-execution-id', '9'],
+    ['managed-host:123', 'x-bf-internal-container-name', 'managed-host:123'],
+    ['web-scan:42', 'x-bf-internal-container-name', 'web-scan:42'],
+  ])('preserves the ordinary policy for a verified %s', async (opaqueName, header, value) => {
+    const existing = makeDo({ opaqueName, env, running: true });
+    expect((await existing.container.fetch(health({ [header]: value }))).status).toBe(200);
+    expect(h.forwardedHeaders.has(header)).toBe(false);
+    expect(h.handlerCalls).toHaveLength(0);
+    expect(h.destroyed).toBe(0);
+    expect(existing.container.enableInternet).toBe(true);
   });
 });

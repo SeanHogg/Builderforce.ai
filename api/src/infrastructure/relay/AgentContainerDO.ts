@@ -20,6 +20,8 @@ import { egressAllowlistHandler, execIdFromName, type EgressHandlerParams } from
 import {
   EGRESS_HANDLER_NAME,
   EXEC_KEY,
+  EXECUTION_HINT,
+  CONTAINER_HINT,
   SandboxEgressLifecycle,
   dropStaleEgressConfig,
   nameOf,
@@ -142,7 +144,7 @@ export class AgentContainerDO extends Container<Env> {
       },
       report: (error, operation, level) => this.reportError(error, { operation, ...(level ? { level } : {}) }),
     }, rollout);
-    if (this.egress.rollout !== 'off') {
+    if (rollout !== 'off' && rollout !== 'awaitingIdentity') {
       // Back to restricted BEFORE the library's constructor callback resumes (it reads these only
       // after its first await): internet off, and our override even after an ON, OFF, ON toggle.
       rehydrateRestriction(this as unknown as RestrictionTarget, this.ctx, env, rollout, (error, where) => this.reportError(error, { operation: where, level: 'warning' }));
@@ -169,6 +171,12 @@ export class AgentContainerDO extends Container<Env> {
   override async fetch(request: Request): Promise<Response> {
     // The secret must be in `envVars` before ANY request can start the container: a /health (web scan, managed host) or a
     // preview hit after an eviction boots it too, and a container started without the secret would 401 every later control call.
+    this.egress.identify(request.headers);
+    if (request.headers.has(EXECUTION_HINT) || request.headers.has(CONTAINER_HINT)) {
+      request = new Request(request);
+      request.headers.delete(EXECUTION_HINT);
+      request.headers.delete(CONTAINER_HINT);
+    }
     const secret = await this.controlSecret();
     let openBody: OpenBody | null = null;
     try {

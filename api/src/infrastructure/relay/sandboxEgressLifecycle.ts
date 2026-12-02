@@ -40,34 +40,73 @@ type PersistedConfig = { outboundHandlerOverride?: { method?: string; params?: u
 export const nameOf = (ctx: unknown): string | undefined => (ctx as { id?: { name?: string } }).id?.name;
 const kvOf = (ctx: unknown): Kv | undefined => (ctx as { storage?: { kv?: Kv } }).storage?.kv;
 
-type RolloutEnv = Pick<Env, 'SANDBOX_EGRESS_ENFORCE' | 'SANDBOX_EGRESS_EXECUTIONS' | 'AGENT_CONTAINER'>;
-type EgressRollout = 'global' | 'off' | 'unknown' | number;
+type RolloutEnv = Pick<Env, 'SANDBOX_EGRESS_ENFORCE' | 'SANDBOX_EGRESS_EXECUTIONS' | 'SANDBOX_EGRESS_TASKS' | 'AGENT_CONTAINER'>;
+type EgressRollout = 'global' | 'off' | 'unknown' | 'awaitingIdentity' | number;
 // This key is written only after matching the DO's name or its namespace-derived identity.
 // Older executionId and egressPolicy entries could have originated in the open request.
 const VERIFIED_EXECUTION = 'egressVerifiedExecution';
 
-export function egressRollout(ctx: unknown, env: RolloutEnv, report?: ReportFn): EgressRollout {
-  if (egressEnforced(env)) return 'global';
-  const ids = executionRolloutIds(env.SANDBOX_EGRESS_EXECUTIONS);
-  if (!ids.length) return 'off';
-  const name = nameOf(ctx);
-  if (name !== undefined) return ids.find(id => name === `exec:${id}`) ?? 'off';
+const VERIFIED_CONTAINER_NAME = 'egressVerifiedContainerName';
+export const EXECUTION_HINT = 'x-bf-internal-execution-id';
+export const CONTAINER_HINT = 'x-bf-internal-container-name';
 
-  // A DO reconstructed by opaque ID need not have id.name. The namespace still
-  // identifies the exact objects on the operator's list without trusting request fields.
-  const actual = (ctx as { id?: DurableObjectId }).id;
+function executionNumber(text: string | null): number | undefined {
+  if (!text || !/^[1-9]\d*$/.test(text)) return undefined;
+  const value = Number(text);
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
+export function egressRollout(ctx: unknown, env: RolloutEnv, report?: ReportFn, hints?: Headers): EgressRollout {
+  const global = egressEnforced(env);
+  const tasks = executionRolloutIds(env.SANDBOX_EGRESS_TASKS);
+  const ids = executionRolloutIds(env.SANDBOX_EGRESS_EXECUTIONS);
+  if (!global && !ids.length && !tasks.length) return 'off';
+
   try {
+    const kv = kvOf(ctx);
+    let name = nameOf(ctx);
+    // Recover a tagged name only from our own verified name marker. The old
+    // executionId key is request attribution and cannot establish task identity.
+    if (name === undefined) {
+      const saved = kv?.get(VERIFIED_CONTAINER_NAME);
+      if (typeof saved === 'string') name = saved;
+    }
+    const actual = (ctx as { id?: DurableObjectId }).id;
     const namespace = env.AGENT_CONTAINER;
-    if (actual && typeof actual.equals === 'function' && namespace) {
-      return ids.find(id => actual.equals(namespace.idFromName(`exec:${id}`))) ?? 'off';
+    if (name === undefined && typeof actual?.equals === 'function' && namespace) {
+      const matches = (candidate: string) => actual.equals(namespace.idFromName(candidate));
+      const selected = ids.find(id => matches(`exec:${id}`));
+      if (selected !== undefined) return selected;
+      if (!tasks.length) return global ? 'global' : 'off';
+      const id = executionNumber(hints?.get(EXECUTION_HINT) ?? null);
+      if (id !== undefined) {
+        const tagged = tasks.map(task => `wc-task:${task}:exec:${id}`).find(matches);
+        name = tagged ?? (matches(`exec:${id}`) ? `exec:${id}` : undefined);
+      }
+      const host = hints?.get(CONTAINER_HINT);
+      if (name === undefined && host && /^(?:managed-host|web-scan):/.test(host) && matches(host)) name = host;
     }
-    const saved = kvOf(ctx)?.get(VERIFIED_EXECUTION);
-    if (typeof saved === 'number' && Number.isSafeInteger(saved) && saved > 0) {
-      return ids.includes(saved) ? saved : 'off';
+    if (name !== undefined) {
+      const tagged = /^wc-task:([1-9]\d*):exec:([1-9]\d*)$/.exec(name);
+      if (tagged) {
+        const execution = executionNumber(tagged[2]!);
+        if (!execution) return 'unknown';
+        // The tag is part of the actual DO identity. Persist before any start so
+        // a rebuild around a running container can install its policy synchronously.
+        if (kv?.get(VERIFIED_CONTAINER_NAME) !== name) {
+          if (!kv?.put) return 'unknown';
+          kv.put(VERIFIED_CONTAINER_NAME, name);
+        }
+        return global || tasks.includes(Number(tagged[1])) || ids.includes(execution) ? execution : 'off';
+      }
+      return global ? 'global' : ids.find(id => name === `exec:${id}`) ?? 'off';
     }
+    if (tasks.length) return 'awaitingIdentity';
+    if (global) return 'global';
+    const saved = kv?.get(VERIFIED_EXECUTION);
+    if (typeof saved === 'number' && Number.isSafeInteger(saved) && saved > 0) return ids.includes(saved) ? saved : 'off';
   } catch (error) {
     report?.(error, 'egressRollout');
-    // An unreadable or unresolved identity cannot authorize an open container.
   }
   return 'unknown';
 }
@@ -91,7 +130,7 @@ export function hasPersistedEgress(ctx: unknown): boolean {
  *  might be, when nameless — a run sandbox.) A nameless rebuild MUST register, or the library drops
  *  the persisted override while keeping intercept-all. */
 export function shouldRegisterEgressHandler(ctx: unknown, rollout: EgressRollout): boolean {
-  if (rollout !== 'global') return rollout !== 'off';
+  if (rollout !== 'global') return rollout !== 'off' && rollout !== 'awaitingIdentity';
   const name = nameOf(ctx);
   return isRunSandboxName(name) || name === undefined || hasPersistedEgress(ctx);
 }
@@ -129,7 +168,7 @@ export interface RestrictionTarget { enableInternet: boolean; outboundHandlerOve
  * (`container.js`: `await this.scheduleNextAlarm()` precedes `applyOutboundInterception`).
  */
 export function rehydrateRestriction(target: RestrictionTarget, ctx: unknown, env: Pick<Env, 'INTERNAL_API_BASE_URL'>, rollout: EgressRollout, report?: ReportFn): void {
-  if (rollout === 'off') return;
+  if (rollout === 'off' || rollout === 'awaitingIdentity') return;
   const name = nameOf(ctx);
   if (rollout === 'global' && !isRunSandboxName(name) && !hasPersistedEgress(ctx)) return;
   target.enableInternet = false;
@@ -171,7 +210,14 @@ export class SandboxEgressLifecycle {
   /** Tail of the serialized gate chain: concurrent requests queue behind ONE in-flight gate. */
   private gateTail: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly host: EgressHost, readonly rollout: EgressRollout) {}
+  constructor(private readonly host: EgressHost, public rollout: EgressRollout) {}
+
+  identify(hints: Headers): void {
+    if (this.rollout === 'awaitingIdentity') {
+      this.rollout = egressRollout(this.host.ctx, this.host.env,
+        (error, where) => this.host.report(error, where, 'warning'), hints);
+    }
+  }
 
   private get storage(): EgressStorage { return this.host.ctx.storage; }
   private get running(): boolean { return !!this.host.ctx.container?.running; }
@@ -219,7 +265,7 @@ export class SandboxEgressLifecycle {
   }
 
   private async isRestricted(): Promise<boolean> {
-    if (this.rollout !== 'global') return this.rollout !== 'off';
+    if (this.rollout !== 'global') return this.rollout !== 'off' && this.rollout !== 'awaitingIdentity';
     const name = nameOf(this.host.ctx);
     if (name !== undefined && !isRunSandboxName(name)) return false; // a scan / managed host is never ours
     return isRunSandboxName(name) || hasPersistedEgress(this.host.ctx) || (await this.storage.get(EXEC_KEY)) !== undefined;
@@ -255,7 +301,7 @@ export class SandboxEgressLifecycle {
    * Concurrent calls are serialized so a request arriving mid-destroy waits for it.
    */
   gate(openBody: OpenBody | null): Promise<Response | null> {
-    if (this.rollout === 'unknown') return Promise.resolve(Response.json({ ok: false, error: 'sandbox execution identity unavailable' }, { status: 503 }));
+    if (this.rollout === 'unknown' || this.rollout === 'awaitingIdentity') return Promise.resolve(Response.json({ ok: false, error: 'sandbox execution identity unavailable' }, { status: 503 }));
     if (this.rollout === 'off') {
       if (!this.disabledLogged) {
         this.disabledLogged = true;
@@ -286,7 +332,7 @@ export class SandboxEgressLifecycle {
     if (this.state === 'applied' && !openBody) return null;
     try {
       const name = nameOf(this.host.ctx);
-      if (name !== undefined && !isRunSandboxName(name)) { this.state = 'open'; return null; }
+      if (this.rollout === 'global' && name !== undefined && !isRunSandboxName(name)) { this.state = 'open'; return null; }
       const saved = await this.storage.get<{ executionId: number | null; internalHost: string | null }>(EGRESS_KEY);
       const execKey = await this.storage.get<number>(EXEC_KEY);
       if (this.rollout === 'global' && !isRunSandboxName(name) && !saved && execKey === undefined && !openBody && !hasPersistedEgress(this.host.ctx)) {

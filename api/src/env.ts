@@ -33,6 +33,8 @@ export interface Env {
   SANDBOX_EGRESS_ENFORCE?: string;
   /** CSV of execution IDs to enforce independently of the Worker-wide switch. */
   SANDBOX_EGRESS_EXECUTIONS?: string;
+  /** CSV of tasks routed into dedicated task-tagged run containers. */
+  SANDBOX_EGRESS_TASKS?: string;
   /** Secret used to sign JWTs.  Set via `wrangler secret put JWT_SECRET`. */
   JWT_SECRET: string;
   /** Kill switch for the logged-out guest Brain/Ideas chat. Guests can try the
