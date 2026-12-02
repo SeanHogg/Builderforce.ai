@@ -33,6 +33,11 @@
     "type-check": "tsc6 --noEmit --emitDeclarationOnly false",
     "test": "pnpm run build && node --test test/package.test.mjs"
   },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@<7.1.0": "^7.1.0"
+    }
+  },
   "files": ["dist"],
   "publishConfig": {
     "access": "public",

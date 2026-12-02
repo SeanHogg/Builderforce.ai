@@ -46,5 +46,10 @@
     "typescript": "^7.0.2",
     "unpdf": "^1.8.1",
     "vitest": "^4.1.12"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@<7.1.0": "^7.1.0"
+    }
   }
 }

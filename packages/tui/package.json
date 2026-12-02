@@ -16,5 +16,10 @@
   },
   "devDependencies": {
     "@types/react": "^19.3.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "ws@<8.23.0": "^8.23.0"
+    }
   }
 }
