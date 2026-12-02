@@ -4,6 +4,7 @@ import { IExecutionRepository } from '../../domain/execution/IExecutionRepositor
 import { persistTransition } from './executionLanding';
 import { stampProducedFromLaneMove } from './stampProducedFromLaneMove';
 import { freshTally, type RunTally } from '@builderforce/agent-run';
+import type { RunBlocker } from '@builderforce/run-guards';
 import { ITaskRepository } from '../../domain/task/ITaskRepository';
 import { IAuditRepository } from '../../domain/audit/IAuditRepository';
 import { Execution } from '../../domain/execution/Execution';
@@ -12,7 +13,7 @@ import {
   AuditEventType, ExecutionStatus,
   asExecutionId, asTaskId, asAgentId, asAgentHostId, asTenantId,
 } from '../../domain/shared/types';
-import { NotFoundError, ForbiddenError, ServiceUnavailableError } from '../../domain/shared/errors';
+import { NotFoundError, ForbiddenError, ServiceUnavailableError, ValidationError } from '../../domain/shared/errors';
 import {
   cloudOrphanReason, cloudSilenceCeilingMs, HOST_ORPHAN_REASON,
   PAUSED_DEADLINE_MS, PAUSED_ORPHAN_REASON,
@@ -43,6 +44,8 @@ export interface UpdateExecutionDto {
   status:        ExecutionStatus;
   result?:       string;
   errorMessage?: string;
+  /** The typed blocker a FAILED run ended on (AE-08); refused on any other status. */
+  blocker?: RunBlocker;
   /** The run's final tally (`RunState.telemetry`), handed to the one outcome-row writer when this update LANDS the run. */
   telemetry?: RunTally;
 }
@@ -461,6 +464,8 @@ export class RuntimeService {
    */
   async update(id: number, dto: UpdateExecutionDto): Promise<Execution> {
     let execution = await this.getExecution(id);
+    // A blocker IS the incomplete outcome: it never rides a run reported as anything but failed.
+    if (dto.blocker && dto.status !== ExecutionStatus.FAILED) throw new ValidationError(`A blocker can only be reported with status 'failed', not '${dto.status}'`);
 
     switch (dto.status) {
       case ExecutionStatus.RUNNING:
@@ -475,7 +480,7 @@ export class RuntimeService {
         execution = execution.markNoChanges(dto.result ?? '');
         break;
       case ExecutionStatus.FAILED:
-        execution = execution.markFailed(dto.errorMessage ?? 'Unknown error');
+        execution = execution.markFailed(dto.errorMessage ?? 'Unknown error', dto.blocker ?? null);
         break;
       default:
         throw new ForbiddenError(`Cannot transition to status '${dto.status}' via this endpoint`);

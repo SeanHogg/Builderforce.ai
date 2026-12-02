@@ -25,6 +25,7 @@ import { coordinateTicket } from '../manager/coordinateTicket';
 import { resolveMemberDisplayName } from '../kanban/roleCapability';
 import { recordActivity, resolveHumanActor } from '../activity/activityLog';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { recordApprovalDecisionEvidence } from '../activity/executionEvidence';
 import { sendSlackNotification } from './approvalNotifier';
 import { relayApprovalEvent, type ApprovalEnv } from './requestApproval';
 import { approvalDecisionHandlerFor, type ApprovalDecisionStatus, type ApprovalRow } from './approvalDecisionHandlers';
@@ -207,6 +208,18 @@ export async function decideApproval(db: Db, env: ApprovalEnv, input: DecideAppr
 
   if (status === 'approved' || status === 'rejected') {
     await bridgeRoleSignoff(db, env, tenantId, userId, existing, status, input.reviewNote, input.runtimeService);
+    // AE-19/AE-20: the ticket ledger shows the hold (`auto_run_awaiting_approval`); it
+    // must also show its release — decided by the SESSION's user and role, and which
+    // run it resumed. Only a run gate that names its ticket has a ledger to write to.
+    const gatedTaskId = parseApprovalReplay(existing.metadata)?.taskId;
+    if (gatedTaskId != null) {
+      await recordApprovalDecisionEvidence(db, {
+        tenantId, taskId: gatedTaskId, approvalId: id, status,
+        reviewedBy: userId, reviewerRole: actor.role,
+        startedExecutionId: effect?.startedExecutionId ?? null,
+        startRefusal: effect?.startRefusal ?? null,
+      });
+    }
   }
 
   // Tell the agent host so its blocked gate resumes.

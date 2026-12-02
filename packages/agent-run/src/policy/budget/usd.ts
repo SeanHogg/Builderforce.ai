@@ -15,7 +15,8 @@
  * Never branches on `RunPolicy.entryPoint`. No `node:*` imports, no DOM.
  */
 
-import { MILLICENTS_PER_USD, runBudgetBreach, runBudgetWarnDue, type RunBudgetCaps } from "@builderforce/spend-contract";
+import { MILLICENTS_PER_USD, runBudgetWarnDue, type RunBudgetCaps } from "@builderforce/spend-contract";
+import { evaluateRunBudget, type RunBlocker } from "@builderforce/run-guards";
 import type { ModelUsage, SpendMeter } from "../../contract.js";
 
 const usd = (millicents: number): string => `$${(millicents / MILLICENTS_PER_USD).toFixed(2)}`;
@@ -63,9 +64,9 @@ export function localSpendMeter(): SpendMeter {
   };
 }
 
-/** What the budget decides before a turn. */
+/** What the budget decides before a turn. A contained run carries the typed `budget_exhausted` blocker (AE-11). */
 export type BudgetVerdict =
-  | { kind: "contain"; text: string; spentMc: number; capMc: number; unpricedCalls: number }
+  | { kind: "contain"; text: string; spentMc: number; capMc: number; unpricedCalls: number; blocker: RunBlocker }
   | { kind: "warn"; text: string; spentMc: number; capMc: number; unpricedCalls: number };
 
 /** One run's hold on its cap. */
@@ -91,7 +92,9 @@ export function usdBudget(usdCap: number | undefined, meter: SpendMeter): UsdBud
       const spentMc = meter.spentMc();
       const unpricedCalls = meter.unpricedCalls();
       const usage = { spendMillicents: spentMc };
-      if (runBudgetBreach(caps, usage)) return { kind: "contain", text: budgetContainedReply(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls };
+      // The cap is judged by the ONE run budget verdict the cloud cost loop holds a run to (`@builderforce/run-guards`).
+      const budget = evaluateRunBudget(usage, caps);
+      if (!budget.ok) return { kind: "contain", text: budgetContainedReply(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls, blocker: budget.blocker };
       if (!warned && runBudgetWarnDue(caps, usage)) {
         warned = true;
         return { kind: "warn", text: budgetWarning(spentMc, capMc, unpricedCalls), spentMc, capMc, unpricedCalls };

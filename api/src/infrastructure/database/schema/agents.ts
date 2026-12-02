@@ -9,6 +9,7 @@
  * and `work ↔ runtime` was one of the import cycles the boundary guard baselined.
  */
 
+import type { RunBlocker } from '@builderforce/run-guards';
 import {
   AnyPgColumn,
   bigint,
@@ -549,6 +550,9 @@ export const executions = pgTable('executions', {
   source:       varchar('source', { length: 16 }).notNull().default('agent'),
   result:       text('result'),
   errorMessage: text('error_message'),
+  /** The typed blocker a FAILED run ended on (AE-08, migration 1373): kind, reason, evidence and next action,
+   *  redacted by `createRunBlocker` before it is written. NULL for every other outcome. */
+  blocker:      jsonb('blocker').$type<RunBlocker>(),
   /** Cloud agent that actually ran this execution (ide_agents.id by value, no FK).
    *  Null for gateway-default / host runs. Written at dispatch so each run's
    *  logs/telemetry scope to the agent that ran IT, not the ticket's current one. */

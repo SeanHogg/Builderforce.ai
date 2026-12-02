@@ -67,6 +67,7 @@ import { readRuntimeDashboard } from '../../application/runtime/runtimeDashboard
 import { ExecutionStatus, TenantRole } from '../../domain/shared/types';
 import type { ResolvedArtifacts } from '../../domain/shared/types';
 import { parseBody, parseOptionalBody, z, zNonEmptyString, zNumberLike, zPositiveInt } from './requestBody';
+import { blockerOnlyWhenFailed, zRunBlocker } from './runBlocker.schemas';
 import { grantMergeFromRequest, refuseMergeGrant, refuseMergeGrantDispatch, zMergeGrant } from './mergeGrantRequest';
 import { mergeGrantView } from '../../application/runtime/mergeGrants';
 import { parseJsonArray } from '../../domain/shared/json';
@@ -218,13 +219,15 @@ const SubmitRunBody = z.object({
 const ExecutionControlBody = z.object({ enabled: z.boolean() });
 const ResumeBody = z.object({ answer: z.string().optional() });
 const MessageBody = z.object({ text: z.string().optional() });
-const ExecutionStateBody = z.object({
+const ExecutionStateBody = blockerOnlyWhenFailed(z.object({
   status: z.enum(ExecutionStatus),
   result: z.string().optional(),
   errorMessage: z.string().optional(),
   /** `reportExecutionState` accepts a numeric string from older hosts. */
   codeChanges: z.union([z.number(), z.string()]).optional(),
-});
+  /** AE-08: the typed blocker a failed run ended on. */
+  blocker: zRunBlocker.optional(),
+}));
 const BroadcastBody = z.object({ payload: z.string().optional().transform(stripClientPolicyGates) });
 
 /**

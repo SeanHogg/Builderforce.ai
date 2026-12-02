@@ -1930,7 +1930,7 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
     const env = c.env as unknown as Env;
     const execution = await reportExecutionState(
       { env, db, runtimeService: buildRuntimeService(env, db), waitUntil: (task) => c.executionCtx.waitUntil(task), tolerateLate: true },
-      { executionId, tenantId: owned.tenantId, status: body.status as ExecutionStatus, result: body.result, errorMessage: body.errorMessage },
+      { executionId, tenantId: owned.tenantId, status: body.status as ExecutionStatus, result: body.result, errorMessage: body.errorMessage, blocker: body.blocker },
     );
     return c.json(execution.toPlain());
   });

@@ -160,3 +160,24 @@ export {
 export { gitCommandPattern } from "./evidence/gitCommandPattern.js";
 export { isScratchScriptPath, SCRATCH_DIR_SEGMENT } from "./scratchScript.js";
 export { DEFAULT_SHIP_POLICY, REPO_PUBLISH_TOOLS, SHIP_MODES, isShipMode, narrowByHold, narrowShipPolicy, publishAllowed, publishVerbOf, shipDirective, shipNudge, shipPolicyOf, shipSourceLabel, type PublishVerb, type ShipHold, type ShipHost, type ShipMode, type ShipPolicy, type ShipPolicySource } from "./shipPolicy.js";
+// The typed blocker a run ends on when it cannot make the requested change (AE-08): one closed kind set for every host.
+export {
+  AGENT_BLOCKER_KINDS,
+  InvalidRunBlockerError,
+  RUN_BLOCKER_DETAIL_MAX,
+  RUN_BLOCKER_KINDS,
+  RUN_BLOCKER_REASON_MAX,
+  createRunBlocker,
+  isRunBlockerKind,
+  type RunBlocker,
+  type RunBlockerKind,
+} from "./runBlocker.js";
+// The run budget verdict (AE-11): cost, token or wall-clock exhausted, as a `budget_exhausted` blocker. Cloud and IDE share it.
+export {
+  evaluateRunBudget,
+  runBudgetBlocker,
+  type RunBudgetAxis,
+  type RunBudgetLimits,
+  type RunBudgetUse,
+  type RunBudgetVerdict,
+} from "./runBudget.js";

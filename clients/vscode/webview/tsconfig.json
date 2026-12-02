@@ -94,6 +94,7 @@
       "@react-three/fiber": ["../../../frontend/node_modules/@react-three/fiber/dist/react-three-fiber.cjs.d.ts"],
       "react/*": ["../node_modules/@types/react/*"],
       "@builderforce/secret-redaction": ["../../../packages/secret-redaction/src/index.ts"],
+      "@builderforce/spend-contract": ["../../../packages/spend-contract/src/index.ts"],
       "@builderforce/code/parse": ["../../../packages/code/src/parse/index.ts"],
       "@builderforce/agent-tools/sampling": ["../../../packages/agent-tools/src/sampling.ts"],
       "@builderforce/code/walk": ["../../../packages/code/src/walk/index.ts"],

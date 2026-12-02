@@ -6,7 +6,7 @@
  */
 import type { CloudLoopState } from './cloudRunState';
 import type { RunTally } from '@builderforce/agent-run';
-import type { ShipPolicy } from '@builderforce/run-guards';
+import type { RunBlocker, ShipPolicy } from '@builderforce/run-guards';
 import type { ArcStage } from '@builderforce/workload';
 import type { RunSandbox } from './sandbox/runSandbox';
 import { type CapabilityProvider, type PolicyGate, type AgentExecParams } from '@builderforce/agent-tools';
@@ -123,4 +123,6 @@ export interface CloudLoopResult {
   telemetry?: RunTally;
   /** MK-09-W5: a terminal, uncancelled run that wrote nothing — the settling surface lands it `no_changes`, never `completed`. */
   noChanges?: boolean;
+  /** AE-08: the typed, redacted blocker a terminal failed run ended on; the settling surface lands it with the failure. */
+  blocker?: RunBlocker;
 }

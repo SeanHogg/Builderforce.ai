@@ -121,7 +121,7 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       const verdict = run.budget?.beforeTurn();
       if (verdict?.kind === "contain") {
         append({ role: "assistant", content: verdict.text });
-        await emit(ports.events, { kind: "budget.contained", step: ctx.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text });
+        await emit(ports.events, { kind: "budget.contained", step: ctx.step, spentMc: verdict.spentMc, capMc: verdict.capMc, unpricedCalls: verdict.unpricedCalls, text: verdict.text, blocker: verdict.blocker });
         return { action: "stop", ok: true, finished: true, output: verdict.text };
       }
       if (verdict?.kind === "warn") {

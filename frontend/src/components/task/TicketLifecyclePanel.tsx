@@ -63,6 +63,9 @@ const KIND_STYLE: Record<LifecycleEventKind, { glyph: string; tone: StatusTone }
   autorun_skipped:          { glyph: '⊘', tone: 'warning' },
   autorun_error:            { glyph: '⚠', tone: 'danger' },
   autorun_awaiting_approval:{ glyph: '⏳', tone: 'warning' },
+  autorun_approval_decided: { glyph: '🔑', tone: 'accent' },
+  // Proof a run produced — dispatch, checks, review, delivery.
+  execution_evidence:       { glyph: '📋', tone: 'neutral' },
   // Not a failure and not progress — the run existed but was not advancing.
   run_lifecycle:            { glyph: '⏸', tone: 'warning' },
   role_event:               { glyph: '◆', tone: 'neutral' },

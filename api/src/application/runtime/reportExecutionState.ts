@@ -21,6 +21,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { executions, projectInsightEvents, projects, tasks } from '../../infrastructure/database/schema';
 import { ExecutionStatus } from '../../domain/shared/types';
 import type { Execution } from '../../domain/execution/Execution';
+import type { RunBlocker } from '@builderforce/run-guards';
 import type { RuntimeService } from './RuntimeService';
 import { notifyExecutionSubscribers } from './executionEvents';
 import { settleLateSteersSafely } from './lateSteerFollowUp';
@@ -31,6 +32,8 @@ export interface ExecutionStateReport {
   status: ExecutionStatus;
   result?: string | null;
   errorMessage?: string | null;
+  /** The typed blocker a failed run ended on (AE-08), already validated by the door's schema. */
+  blocker?: RunBlocker | null;
   /** Explicit changed-line count; a numeric string from older hosts is accepted. */
   codeChanges?: number | string | null;
   /** The person behind the report, when there is one (tenant-JWT door). */
@@ -68,6 +71,7 @@ export async function reportExecutionState(
       status: report.status,
       ...(report.result != null ? { result: report.result } : {}),
       ...(report.errorMessage != null ? { errorMessage: report.errorMessage } : {}),
+      ...(report.blocker != null ? { blocker: report.blocker } : {}),
     });
 
   const terminal = isTerminalStatus(report.status);

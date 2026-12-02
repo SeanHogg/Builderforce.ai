@@ -398,8 +398,14 @@ export function applyReviewRoundCap(
   };
 }
 
+/** One reading of a model identity for the independence check: `Claude-Sonnet ` and `claude-sonnet` are one model. */
+function reviewerIdentity(model: string): string {
+  return model.trim().toLowerCase();
+}
+
 /**
- * OD-1. Refuses when there is no review, the reviewer is one of the author models,
+ * OD-1. Refuses when there is no review, the review names no reviewer, the reviewer is one
+ * of the author models (compared through {@link reviewerIdentity}),
  * the verdict is changes_requested WITH blocking findings (every one is named, numbered —
  * a cap hid the rest and the author fixed them one push at a time), or the diff changed
  * after the review was recorded. Advisory-only is a pass: an advisory never blocks.
@@ -415,7 +421,14 @@ export function reviewGate(
         "by a model that did not author the change (PRD 45 OD-1); record it with the reviewer port, then push again.",
     );
   }
-  if (authorModels.includes(review.reviewerModel)) {
+  const reviewer = reviewerIdentity(review.reviewerModel);
+  if (!reviewer) {
+    return refuse(
+      "git_push refused: the review names no reviewer, so its independence cannot be shown. " +
+        "Record the review with the reviewer model's identity, then push again.",
+    );
+  }
+  if (authorModels.some((author) => reviewerIdentity(author) === reviewer)) {
     return refuse(
       `git_push refused: reviewer ${review.reviewerModel} is one of the author models ` +
         `(${authorModels.join(", ")}). Run the review on a different model and push again.`,

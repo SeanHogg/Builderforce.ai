@@ -39,5 +39,5 @@ export async function persistTransition(
     const saved = await executions.update(entity);
     return { won: saved.status === p.status, execution: saved };
   }
-  return executions.land(entity.id, p.status as TerminalStatus, { result: p.result, errorMessage: p.errorMessage, produced: p.produced, completedAt: p.completedAt }, undefined, { telemetry });
+  return executions.land(entity.id, p.status as TerminalStatus, { result: p.result, errorMessage: p.errorMessage, blocker: p.blocker, produced: p.produced, completedAt: p.completedAt }, undefined, { telemetry });
 }

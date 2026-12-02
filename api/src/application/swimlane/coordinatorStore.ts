@@ -9,6 +9,7 @@
  */
 
 import type { LaneAgentRuntime } from './laneAutoRun';
+import type { RunManifestProps } from '../../domain/execution/runManifest';
 
 export interface BoardLite {
   id: string;
@@ -52,19 +53,8 @@ export interface AssignmentLite {
   position: number;
 }
 
-export interface TicketRunLite {
-  id: string;
-  tenantId: number;
-  boardId: string;
-  taskId: number;
-  currentSwimlaneId: string | null;
-  lifecycle: string;
-  currentWorkflowId: string | null;
-  /** When lifecycle='awaiting_workflow': the spawned run_workflow id being awaited. */
-  awaitingWorkflowId: string | null;
-  stageHistory: string | null;
-  error: string | null;
-}
+/** A ticket run IS the canonical run manifest (AE-03) — one type, not a parallel shape. */
+export type TicketRunLite = RunManifestProps;
 
 export interface DispatchLite {
   id: string;
@@ -148,6 +138,10 @@ export interface CoordinatorStore {
       error: string | null;
       /** Set/clear the parked-on workflow id. Omit to leave it unchanged. */
       awaitingWorkflowId?: string | null;
+      /** Compare-and-set: write only while the row is still in this lifecycle, so a
+       *  concurrent writer wins instead of being overwritten. A miss returns null.
+       *  Omit for an unconditional write. */
+      expectedLifecycle?: string;
     },
   ): Promise<TicketRunLite | null>;
   recordTransition(t: TransitionRecord): Promise<void>;
@@ -184,6 +178,13 @@ export interface CoordinatorStore {
     }>,
   ): Promise<void>;
   getDispatch(id: string, tenantId: number): Promise<DispatchLite | null>;
+  /**
+   * Atomically claim the tenant's oldest `pending` dispatch on a PULL runtime:
+   * flip it to `claimed` with `claimToken` as its externalRef, guarded on it still
+   * being `pending`. Null when there is nothing to claim or a concurrent claimer
+   * won. Optional — in-memory test stores that never exercise the pull lane omit it.
+   */
+  claimPendingDispatch?(tenantId: number, runtime: string, claimToken: string): Promise<DispatchLite | null>;
   listStageDispatches(ticketRunId: string, stageSeq: number, tenantId: number): Promise<DispatchLite[]>;
   maxStageSeq(ticketRunId: string): Promise<number>;
   /**

@@ -1526,6 +1526,10 @@ export type LifecycleEventKind =
   | 'autorun_skipped'
   | 'autorun_error'
   | 'autorun_awaiting_approval'
+  /** A manager decided the approval gate — who, under which role, and the run it resumed. */
+  | 'autorun_approval_decided'
+  /** A run's recorded execution evidence; `stage` says dispatch, checks, review or delivery. */
+  | 'execution_evidence'
   /** A non-terminal RUN state that held the ticket still — an abandoned agent
    *  question timing out, a self-heal re-queue, a backplane crash, a queued run. */
   | 'run_lifecycle'
@@ -1558,6 +1562,8 @@ export interface LifecycleEvent {
    *  the ticket's live-run guard, so this is the fact that explains a long stretch
    *  of `already_running` skips with nothing visibly happening. */
   queuedMs?: number | null;
+  /** The stage an `execution_evidence` event proves. */
+  stage?: 'dispatch' | 'checks' | 'review' | 'delivery' | null;
   source: LifecycleEventSource;
 }
 

@@ -26,23 +26,21 @@
 import { statusResponse } from '../middleware/errorResponse';
 import { integrationCredentialSecret } from '../../application/integrations/integrationCredentialSecret';
 import { Hono } from 'hono';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { hostOrTenantAuth, requestAgentHostId } from '../middleware/hostOrTenantAuth';
 import { agentDispatches } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import type { SwimlaneCoordinator } from '../../application/swimlane/SwimlaneCoordinator';
+import { TicketRunNotFoundError, type SwimlaneCoordinator } from '../../application/swimlane/SwimlaneCoordinator';
 import { makeSwimlaneCoordinator } from '../../application/swimlane/makeCoordinator';
 import type { AgentHostRelayNamespace } from '../../application/swimlane/agentHostStageDispatcher';
 import { resolveDefaultRepoForTask } from '../../application/repos/resolveDefaultRepo';
 import { openDispatchPullRequest } from '../../application/repos/openDispatchPullRequest';
-import type { Env, HonoEnv } from '../../env';
+import type { HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { isTerminalExecutionStatus } from '../../domain/shared/terminalStatus';
 import { parseBody } from './requestBody';
 // The host doors (agentHostRoutes) report into the same coordinator and open PRs
 // through the same helper, so both doors read ONE body contract.
 import { DispatchResultReport, PullRequestBody } from './agentHostRoutes.schemas';
-import { bumpBoardLive } from '../../application/swimlane/boardReads';
 
 type RuntimeEnv = {
   AGENT_HOST_RELAY?: AgentHostRelayNamespace;
@@ -70,31 +68,11 @@ export function createAgentRuntimeRoutes(db: Db): Hono<HonoEnv> {
       return c.json({ error: 'Host dispatches are pushed over the relay, not claimed' }, 409);
     }
 
-    const [candidate] = await db
-      .select()
-      .from(agentDispatches)
-      .where(
-        and(
-          eq(agentDispatches.tenantId, tenantId),
-          eq(agentDispatches.runtime, 'browser'),
-          eq(agentDispatches.status, 'pending'),
-        ),
-      )
-      .orderBy(asc(agentDispatches.createdAt))
-      .limit(1);
-
-    if (!candidate) return c.json({ dispatch: null });
-
+    // The coordinator is the single writer of dispatch state (AE-02): the claim is
+    // its guarded pending -> claimed compare-and-set.
     const claimToken = crypto.randomUUID();
-    // Guard against a race: only claim if it is still pending.
-    const [claimed] = await db
-      .update(agentDispatches)
-      .set({ status: 'claimed', externalRef: claimToken, claimedAt: new Date(), updatedAt: new Date() })
-      .where(scopedToTenant(agentDispatches, tenantId, eq(agentDispatches.id, candidate.id), eq(agentDispatches.status, 'pending')))
-      .returning();
-
-    if (!claimed) return c.json({ dispatch: null }); // lost the race
-    await bumpBoardLive(tenantId, c.env as Env);
+    const claimed = await mkCoordinator(c.env).claimPullDispatch(tenantId, 'browser', claimToken);
+    if (!claimed) return c.json({ dispatch: null }); // nothing pending, or lost the race
 
     // Resolve the repo the agent should code against (default repo of the
     // task's project), so the browser worker can clone/edit/push via the proxy.
@@ -146,13 +124,12 @@ export function createAgentRuntimeRoutes(db: Db): Hono<HonoEnv> {
   router.post('/:dispatchId/running', async (c) => {
     const tenantId = c.get('tenantId') as number;
     const dispatchId = c.req.param('dispatchId');
-    const [row] = await db
-      .update(agentDispatches)
-      .set({ status: 'running', updatedAt: new Date() })
-      .where(and(eq(agentDispatches.id, dispatchId), eq(agentDispatches.tenantId, tenantId)))
-      .returning();
-    if (!row) return c.json({ error: 'Dispatch not found' }, 404);
-    await bumpBoardLive(tenantId, c.env as Env);
+    try {
+      await mkCoordinator(c.env).markDispatchRunning(dispatchId, tenantId);
+    } catch (e) {
+      if (e instanceof TicketRunNotFoundError) return c.json({ error: 'Dispatch not found' }, 404);
+      throw e;
+    }
     return c.json({ ok: true });
   });
 

@@ -20,6 +20,7 @@ import type { OpenTaskPrInput } from '../../application/repos/openTaskPullReques
 import { HOST_TELEMETRY_BATCH_MAX } from '../../application/agentHost/hostTelemetryIngest';
 import { RequestValidationError } from '../../domain/shared/errors';
 import { z, zJsonObject, zNumberLike } from './requestBody';
+import { blockerOnlyWhenFailed, zRunBlocker } from './runBlocker.schemas';
 
 /** Text the handler hands on as `string | undefined`: `null` reads as absent; never trimmed. */
 const zOptionalText = z.string().nullish().transform((value) => value ?? undefined);
@@ -277,11 +278,13 @@ export const ApprovalRequestBody = z.object({
 });
 
 /** `PATCH /:id/executions/:eid/state`. */
-export const ExecutionStateBody = z.object({
+export const ExecutionStateBody = blockerOnlyWhenFailed(z.object({
   status: z.enum(['running', 'completed', 'failed', 'cancelled']),
   result: z.string().nullish(),
   errorMessage: z.string().nullish(),
-});
+  /** AE-08: the typed blocker a failed run ended on. */
+  blocker: zRunBlocker.nullish(),
+}));
 
 // ── Project context ─────────────────────────────────────────────────────────
 

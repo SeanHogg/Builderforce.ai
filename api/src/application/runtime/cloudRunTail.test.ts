@@ -51,7 +51,7 @@ describe('settleCloudRun', () => {
     const blocker = { reason: 'access_denied', evidence: 'Workspace rejected the edit.', nextAction: 'Grant write access.' } as const;
     const reason = `${blocker.evidence}\n${blocker.nextAction}`;
     const result = await settleCloudRun(host({ opts: { deferFinalize: true } }), { kind: 'failed', reason, blocker, state }, stash, model());
-    expect(result).toEqual({ ok: false, output: reason, cancelled: false, finished: true });
+    expect(result).toEqual({ ok: false, output: reason, cancelled: false, finished: true, blocker: { kind: blocker.reason, reason, evidence: blocker.evidence, nextAction: blocker.nextAction } });
     expect(h.release).toHaveBeenCalledTimes(1);
     expect(h.revoke).toHaveBeenCalledWith({}, 1, 9);
     expect(h.finalize).not.toHaveBeenCalled();

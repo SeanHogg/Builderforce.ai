@@ -16351,6 +16351,8 @@
       "autorun_skipped": "自动运行被拒",
       "autorun_error": "自动运行出错",
       "autorun_awaiting_approval": "自动运行待批准",
+      "autorun_approval_decided": "审批已决定",
+      "execution_evidence": "执行证据",
       "role_event": "角色事件"
     },
     "source": {

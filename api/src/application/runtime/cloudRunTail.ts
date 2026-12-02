@@ -32,6 +32,7 @@ import { recordCloudToolEvent } from './cloudToolEvents';
 import { CHILD_WORK_RECORDED, cloudAssignedWork } from './cloudWork';
 import { revokeRunPrincipal } from '../agentIdentity/agentRunIdentity';
 import { redactThenCap } from '../../infrastructure/security/redactSecrets';
+import { createRunBlocker, RUN_BLOCKER_REASON_MAX } from '@builderforce/run-guards';
 import type { CloudModelPort } from './cloudAdapterModel';
 import type { CloudRunHost } from './cloudRunHost';
 import type { CloudLoopResult } from './cloudRunOpts';
@@ -237,7 +238,10 @@ async function mapOutcome(host: CloudRunHost, outcome: RunOutcome, stash: RunSta
           source: 'application/runtime/cloudRunTail.ts', operation: 'revokeBlockedRunPrincipal',
           context: { executionId: refs.executionId, tenantId: refs.tenantId },
         }));
-        return { ok: false, output: redactThenCap(outcome.reason, 500), cancelled: false, finished: true };
+        const output = redactThenCap(outcome.reason, RUN_BLOCKER_REASON_MAX);
+        // The agent's report names its kind as `reason`; the run's settled reason is the blocker's reason.
+        const { reason: kind, evidence, nextAction } = outcome.blocker;
+        return { ok: false, output, cancelled: false, finished: true, blocker: createRunBlocker({ kind, reason: output, evidence, nextAction }) };
       }
       // The failure breaker or the step budget ended the run, or the stall policy gave up: it lands with its notice.
       // The notice is the run's output, as the old engine's `loop.output` was: the finalize reports it alongside what was committed.

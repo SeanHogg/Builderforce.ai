@@ -1,11 +1,10 @@
 import type { ToolSchema } from "@builderforce/agent-tools";
 import { redactSecrets } from "@builderforce/secret-redaction";
+import { AGENT_BLOCKER_KINDS, RUN_BLOCKER_DETAIL_MAX as MAX_DETAIL, type RunBlockerKind } from "@builderforce/run-guards";
 
-const REASONS = ["access_denied", "missing_dependency", "environment_unavailable", "requirements_conflict"] as const;
-const MAX_DETAIL = 240;
-
+/** The agent's own report: `reason` names one of the agent-reportable kinds of the shared closed set. */
 export interface RunBlockerReport {
-  reason: (typeof REASONS)[number];
+  reason: RunBlockerKind;
   evidence: string;
   nextAction: string;
 }
@@ -18,7 +17,7 @@ export const REPORT_BLOCKER_TOOL: ToolSchema = {
     parameters: {
       type: "object",
       properties: {
-        reason: { type: "string", enum: [...REASONS] },
+        reason: { type: "string", enum: [...AGENT_BLOCKER_KINDS] },
         evidence: { type: "string", maxLength: MAX_DETAIL },
         nextAction: { type: "string", maxLength: MAX_DETAIL },
       },
@@ -32,7 +31,7 @@ export const INVALID_BLOCKER_TURN = "The requested change was not made. The requ
 
 export function parseRunBlocker(args: Record<string, unknown>): RunBlockerReport | undefined {
   if (Object.keys(args).length !== 3) return undefined;
-  const reason = REASONS.find((candidate) => candidate === args.reason);
+  const reason = AGENT_BLOCKER_KINDS.find((candidate) => candidate === args.reason);
   const evidence = typeof args.evidence === "string" ? args.evidence.trim() : "";
   const nextAction = typeof args.nextAction === "string" ? args.nextAction.trim() : "";
   if (!reason || !evidence || !nextAction || evidence.length > MAX_DETAIL || nextAction.length > MAX_DETAIL) return undefined;

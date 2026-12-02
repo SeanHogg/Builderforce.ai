@@ -545,6 +545,12 @@ export const APPROVED_THIS_PUSH = [
     approvedBy: APPROVED_BY,
   },
   {
+    file: 'api/src/application/runtime/cloudRunTail.test.ts',
+    changed: "The settle-result `toEqual` now also expects a `blocker` field (AE-08 typed blocker), alongside the fields it already asserted.",
+    reason: "Intended change (AE-08): the cloud settle result now carries the typed, redacted run blocker, and this test pins the exact result shape. No case is removed and no existing expectation is loosened.",
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'clients/vscode/src/nativeBrainRun.setup.test.ts',
     changed: "Deleted; its cases live in `oneRunDoor.test.ts` and `participantRun.test.ts` (both in the oracle list).",
     reason: "Intended change (5eb3411d6): nativeBrainRun was split; the successor suites are larger (92 + 503 lines vs 169).",

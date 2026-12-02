@@ -1,6 +1,7 @@
 import { ExecutionId, TaskId, AgentId, TenantId, AgentHostId, ExecutionStatus } from '../shared/types';
 import { ValidationError } from '../shared/errors';
 import { EXECUTION_TERMINAL_STATUSES } from '../shared/terminalStatus';
+import type { RunBlocker } from '@builderforce/run-guards';
 
 export interface ExecutionProps {
   id:           ExecutionId;
@@ -22,6 +23,8 @@ export interface ExecutionProps {
   /** JSON result returned by the agent. */
   result:       string | null;
   errorMessage: string | null;
+  /** The typed blocker a FAILED run ended on (AE-08), already redacted; null for every other outcome. */
+  blocker?:     RunBlocker | null;
   /**
    * Did this finished run leave anything behind — a commit, a PR, a merge, or a lane
    * move (0385)? `null` = not judged (a legacy row, a cancelled run, or a surface that
@@ -89,6 +92,9 @@ export class Execution {
   }
 
   static reconstitute(props: ExecutionProps): Execution {
+    if (props.blocker && props.status !== ExecutionStatus.FAILED) {
+      throw new ValidationError(`An execution in status '${props.status}' cannot carry a blocker`);
+    }
     return new Execution(props);
   }
 
@@ -110,6 +116,7 @@ export class Execution {
   get cloudAgentRef(): string | null   { return this.props.cloudAgentRef; }
   get result():       string | null    { return this.props.result; }
   get errorMessage(): string | null    { return this.props.errorMessage; }
+  get blocker():      RunBlocker | null { return this.props.blocker ?? null; }
   get produced():     boolean | null   { return this.props.produced; }
   get startedAt():    Date | null      { return this.props.startedAt; }
   get completedAt():  Date | null      { return this.props.completedAt; }
@@ -160,11 +167,12 @@ export class Execution {
     });
   }
 
-  /** Called when the agent reports a failure. */
-  markFailed(errorMessage: string): Execution {
+  /** Called when the agent reports a failure; a typed blocker (AE-08) is the incomplete outcome it ended on. */
+  markFailed(errorMessage: string, blocker: RunBlocker | null = null): Execution {
     this.assertNotTerminal('fail');
     return this.transition(ExecutionStatus.FAILED, {
       errorMessage,
+      blocker,
       completedAt: new Date(),
     });
   }
@@ -212,5 +220,5 @@ export class Execution {
     return new Execution({ ...this.props, ...extra, status, updatedAt: new Date() });
   }
 
-  toPlain(): ExecutionProps { return { ...this.props, source: this.source }; }
+  toPlain(): ExecutionProps { return { ...this.props, source: this.source, blocker: this.blocker }; }
 }

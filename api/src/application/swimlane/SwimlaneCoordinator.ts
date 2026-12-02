@@ -42,6 +42,10 @@ import type {
   LaneLite,
   TicketRunLite,
 } from './coordinatorStore';
+import { InvalidTicketTransitionError, RunManifest } from '../../domain/execution/runManifest';
+
+/** The lifecycle guard's error is owned by the run manifest (AE-03); re-exported for callers. */
+export { InvalidTicketTransitionError };
 
 export interface StageHistoryEntry {
   swimlaneId: string | null;
@@ -101,13 +105,6 @@ export class TicketRunNotFoundError extends Error {
   constructor() {
     super('Ticket run not found.');
     this.name = 'TicketRunNotFoundError';
-  }
-}
-
-export class InvalidTicketTransitionError extends Error {
-  constructor(from: TicketLifecycle, to: TicketLifecycle) {
-    super(`Illegal ticket transition: ${from} -> ${to}.`);
-    this.name = 'InvalidTicketTransitionError';
   }
 }
 
@@ -503,7 +500,48 @@ export class SwimlaneCoordinator {
     });
   }
 
+  /**
+   * A run parked on a spawned `run_workflow` outlived the park-age cap without
+   * that workflow settling: surface it to needs_attention and drop the dangling
+   * awaited-workflow ref. The edge is awaiting_workflow -> needs_attention by
+   * definition, enforced at write time by a compare-and-set on 'awaiting_workflow'
+   * — so a concurrent settle ({@link onSpawnedWorkflowSettled}) wins. Returns null
+   * when it lost that race (nothing written, no transition recorded).
+   */
+  async expireParkedRun(run: Omit<TicketRunLite, 'lifecycle'>, detail: string): Promise<TicketRunLite | null> {
+    return this.writeLifecycle({ ...run, lifecycle: 'awaiting_workflow' }, {
+      next: 'needs_attention',
+      currentSwimlaneId: run.currentSwimlaneId,
+      reason: 'failed',
+      workflowStatus: null,
+      historyStatus: 'park_timeout',
+      toSwimlaneId: run.currentSwimlaneId,
+      error: detail,
+      detail,
+      setAwaitingWorkflowId: null,
+      compareAndSet: true,
+    });
+  }
+
   // ── stage execution (the runtime-agnostic dispatch engine) ─────────────────
+
+  /**
+   * A pull worker claims the tenant's oldest `pending` dispatch on `runtime`
+   * (the browser lane). Null when there is nothing to claim or another worker won.
+   */
+  async claimPullDispatch(tenantId: number, runtime: string, claimToken: string): Promise<DispatchLite | null> {
+    if (!this.store.claimPendingDispatch) {
+      throw new Error('This coordinator store cannot serve pull claims (claimPendingDispatch is not implemented).');
+    }
+    return this.store.claimPendingDispatch(tenantId, runtime, claimToken);
+  }
+
+  /** An executor reports it has started a dispatch it holds. */
+  async markDispatchRunning(dispatchId: string, tenantId: number): Promise<void> {
+    const dispatch = await this.store.getDispatch(dispatchId, tenantId);
+    if (!dispatch) throw new TicketRunNotFoundError();
+    await this.store.updateDispatch(dispatchId, { status: 'running' });
+  }
 
   /**
    * Report a single dispatch's terminal result (agentHost callback or browser pull
@@ -747,34 +785,24 @@ export class SwimlaneCoordinator {
    * a transition audit row, and — when landing in stage_running — launching the
    * stage's dispatches. `intermediate` may be a single state or an ordered chain.
    */
-  private async applyLifecycle(
-    run: TicketRunLite,
-    opts: {
-      next: TicketLifecycle;
-      currentSwimlaneId: string | null;
-      reason: 'autonomous' | 'gate_approved' | 'failed' | 'retry' | 'manual' | 'pending';
-      workflowStatus: WorkflowStatus | null;
-      historyStatus: string;
-      toSwimlaneId: string | null;
-      intermediate?: TicketLifecycle | TicketLifecycle[];
-      error?: string | null;
-      clearError?: boolean;
-      /** Set/clear the parked-on workflow id (omit to leave unchanged). */
-      setAwaitingWorkflowId?: string | null;
-    },
-  ): Promise<TicketRunLite> {
+  private async applyLifecycle(run: TicketRunLite, opts: LifecycleWrite): Promise<TicketRunLite> {
+    const updated = await this.writeLifecycle(run, opts);
+    if (!updated) throw new TicketRunNotFoundError();
+    return updated;
+  }
+
+  /**
+   * The ONE ticket_runs writer. Returns null when the row was not written (not
+   * found, or a compare-and-set lost to a concurrent writer) — and then records
+   * no transition.
+   */
+  private async writeLifecycle(run: TicketRunLite, opts: LifecycleWrite): Promise<TicketRunLite | null> {
     const from = run.lifecycle as TicketLifecycle;
     const intermediates = opts.intermediate
       ? Array.isArray(opts.intermediate) ? opts.intermediate : [opts.intermediate]
       : [];
-    const chain: TicketLifecycle[] = [from, ...intermediates, opts.next];
-    for (let i = 0; i < chain.length - 1; i++) {
-      const a = chain[i];
-      const b = chain[i + 1];
-      if (a && b && !canTransitionTicket(a, b)) {
-        throw new InvalidTicketTransitionError(a, b);
-      }
-    }
+    // The manifest guards its own transitions: throws on the first illegal edge.
+    RunManifest.of(run).transition(...intermediates, opts.next);
 
     const now = new Date();
     const history = parseHistory(run.stageHistory);
@@ -793,8 +821,9 @@ export class SwimlaneCoordinator {
       ...(opts.setAwaitingWorkflowId !== undefined
         ? { awaitingWorkflowId: opts.setAwaitingWorkflowId }
         : {}),
+      ...(opts.compareAndSet ? { expectedLifecycle: from } : {}),
     });
-    if (!updated) throw new TicketRunNotFoundError();
+    if (!updated) return null;
 
     await this.store.recordTransition({
       tenantId: run.tenantId,
@@ -803,7 +832,7 @@ export class SwimlaneCoordinator {
       toSwimlaneId: opts.toSwimlaneId,
       reason: opts.reason,
       workflowStatus: opts.workflowStatus,
-      detail: `${from} -> ${opts.next}`,
+      detail: opts.detail ?? `${from} -> ${opts.next}`,
     });
 
     if (opts.next === 'stage_running') {
@@ -812,4 +841,23 @@ export class SwimlaneCoordinator {
 
     return updated;
   }
+}
+
+/** One lifecycle write, as {@link SwimlaneCoordinator} persists it. */
+interface LifecycleWrite {
+  next: TicketLifecycle;
+  currentSwimlaneId: string | null;
+  reason: 'autonomous' | 'gate_approved' | 'failed' | 'retry' | 'manual' | 'pending';
+  workflowStatus: WorkflowStatus | null;
+  historyStatus: string;
+  toSwimlaneId: string | null;
+  intermediate?: TicketLifecycle | TicketLifecycle[];
+  error?: string | null;
+  clearError?: boolean;
+  /** Set/clear the parked-on workflow id (omit to leave unchanged). */
+  setAwaitingWorkflowId?: string | null;
+  /** Transition audit detail; defaults to "from -> next". */
+  detail?: string;
+  /** Write only while the row is still in the lifecycle this run was read in. */
+  compareAndSet?: boolean;
 }

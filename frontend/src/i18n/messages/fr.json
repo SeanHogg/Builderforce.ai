@@ -16351,6 +16351,8 @@
       "autorun_skipped": "Exécution auto refusée",
       "autorun_error": "Erreur d’exécution auto",
       "autorun_awaiting_approval": "Exécution auto en attente d’approbation",
+      "autorun_approval_decided": "Approbation décidée",
+      "execution_evidence": "Preuve d’exécution",
       "role_event": "Événement de rôle"
     },
     "source": {

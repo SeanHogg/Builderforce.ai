@@ -59,16 +59,19 @@ blocker: Operator runs the script with a manager token for the production tenant
 id: AE-02
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies:
   - AE-01
 objective: Converge `SwimlaneCoordinator` and `ticket_runs`.
 acceptance:
-  - Meets the program definition of done in this file.
+  - Outside the coordinator's store port, no production module writes `ticket_runs`, `swimlane_transitions` or `agent_dispatches`, through Drizzle or raw SQL. A source scan in CI enforces this.
+  - The park-age unpark, the browser pull claim and mark-running all go through the coordinator. A run that a concurrent writer moved first is skipped without a write or a transition row, and store failures propagate.
+  - Every autonomous lane entry, including the one-agent cloud path, creates or re-enters its `ticket_runs` manifest through the coordinator. The coordinator records the run's execution, so a run can be reconstructed from the manifest alone.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 the coordinator is the only writer of `ticket_runs`, `swimlane_transitions` and `agent_dispatches`. The park-age sweep (`parkAgeTimeout.ts`) and `/claim` and `/:id/running` in `agentRuntimeRoutes.ts` were moved behind the existing `CoordinatorStore` port, which gained a compare-and-set `expectedLifecycle` and an optional `claimPendingDispatch`. 3 new test files passed 19 tests (`SwimlaneCoordinator.singleWriter`, `parkAgeTimeout.coordinator` and `agentRuntimeRoutes.coordinator`). The swimlane, maintenance and domain/execution suites passed 555 tests in 42 files with no existing test edited.
+  - In-progress, not done. The third criterion is open in constrained files. The one-agent engine in `laneEntryTrigger.ts` (`dispatchCloudRunForTask`) still creates executions with no `ticket_runs` manifest. It should enter through `SwimlaneCoordinator.enterLaneForTask` and record the execution id on the run. `dispatchCloudRun.ts` writes `executions` directly (`cloudAgentRef`, `payload`) and should go through `RuntimeService.update`.
 blocker: null
 ```
 
@@ -78,16 +81,19 @@ blocker: null
 id: AE-03
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies:
   - AE-02
 objective: Canonical execution manifest and lifecycle.
 acceptance:
-  - Meets the program definition of done in this file.
+  - One run-manifest type and one lifecycle transition table are defined in the domain. The swimlane lifecycle names are aliases of them, not copies.
+  - Every illegal lifecycle transition throws a typed error, and every legal one lands in its target state. The test iterates every pair of states in the table, and states outside the table have no edges.
+  - Every persisted lifecycle change goes through the manifest's guard, including the one-agent cloud path. An illegal change is never written.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 `RunManifest`, `RUN_LIFECYCLE_TRANSITIONS` and `InvalidTicketTransitionError` live in `api/src/domain/execution/runManifest.ts`. `transitions.ts` aliases them and `TicketRunLite` is `RunManifestProps`. The coordinator's single lifecycle write validates through `RunManifest.transition`. `runManifest.test.ts` passed 84 tests in 1 file: 56 illegal and 25 legal pairs iterated from the table, plus path and unknown-state cases.
+  - In-progress, not done. The third criterion is open while the one-agent cloud path writes `executions` without a manifest (see AE-02 evidence). `executions` still has its own state machine (`Execution.ts`), which has not been merged into the manifest.
 blocker: null
 ```
 
@@ -190,16 +196,20 @@ For `AE-G005`, the shared runner accepts a bounded `report_blocker` with a reaso
 id: AE-08
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies:
   - AE-07
 objective: Typed blocker reporting.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A blocker has one closed kind set, including `budget_exhausted`, plus a reason, evidence and a next action. The set is declared once in `@builderforce/run-guards`, and the blocker is redacted with the shared secret redactor before it is persisted.
+  - Cloud and IDE runs persist the blocker as the run's incomplete (failed) outcome and expose it through the existing run read endpoint, `GET /api/runtime/executions/:id`.
+  - Request validation rejects an unknown kind, and a blocker sent with any status other than failed.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 run-guards blocker tests passed 10 tests in 1 file. They cover the closed kind set with `budget_exhausted`, the agent-reportable subset, redaction of every text field, and refusal of an unknown kind or an empty or over-long field. The shared runner's forced-turn blocker tests passed 24 tests in 1 file, with the tool's kinds now taken from run-guards.
+  - 2026-12-01 new API tests passed 18 tests in 2 files. On the cloud path, a settled agent report is landed through RuntimeService and ExecutionRepository and read back redacted from the run endpoint. The state-report door persists and reads back a blocker, and both doors reject an unknown kind or a blocker on a non-failed status. Adjacent runtime, repository, route and CloudRunnerDO tests passed 247 tests in 17 files.
+  - "open: The IDE and host clients do not send a blocker yet: brain-embedded settles one locally, and the agent-runtime relay's state report has no blocker field. Migration 1373 (`executions.blocker`) has not been applied to a database. Typecheck and the full suite were not run."
 blocker: null
 ```
 
@@ -209,16 +219,19 @@ blocker: null
 id: AE-09
 program: autonomous-execution
 priority: P0
-status: planned
+status: done
 arc: make
 source: PRD-37
 dependencies:
   - AE-03
 objective: Independent agent review.
 acceptance:
-  - Meets the program definition of done in this file.
+  - The reviewer identity must differ from every author identity; a self-review holds the ship.
+  - Identities compare trimmed and case-insensitive, so a case or space variant of an author is still the author. An empty or whitespace-only reviewer is refused.
+  - The review is bound to the hash of the exact diff it read.
+  - A review of an earlier revision is stale and refused; a fresh review of the current diff clears it.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 the ship review gate (`reviewGate`, packages/run-guards/src/evidence/gates.ts) enforces all four. It reads identities through one `reviewerIdentity` helper. The new `independentReview.test.ts` hashes real diff text with the shared `contentHash` and passed 9 tests in 1 file. With the existing `gates.test.ts` and `ledger.test.ts`, 58 tests passed in 3 files.
 blocker: null
 ```
 
@@ -410,16 +423,20 @@ blocker: null
 id: AE-19
 program: autonomous-execution
 priority: P0
-status: planned
+status: done
 arc: make
 source: PRD-37
 dependencies:
   - AE-08
 objective: Human approval and steering.
 acceptance:
-  - Meets the program definition of done in this file.
+  - A run the approval gate refuses is held rather than dispatched, and the hold appears on the ticket ledger as `autorun_awaiting_approval`.
+  - Approving through the existing `PATCH /api/approvals/:id` resumes the held run only for a MANAGER+ session holding `approval:approve`. The decider's user and role come from the authenticated session, so a body claiming `role`, `userId` or `isManager` changes nothing. Answering a run question steers the paused run exactly once.
+  - Every approve or reject of a ticket's run gate is recorded on that ticket's ledger as `autorun_approval_decided`, naming the human decider, their role and the run the approval resumed.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 the new `approvalGateResume.test.ts` (route level, forged-body developer refused, manager resume, rejection) and `executionEvidence.ledger.test.ts` (hold and human release on the ledger) passed 7 tests in 2 files.
+  - The surrounding wave passed 95 tests in 9 files, including `assignDispatchRun.integration.test.ts` (the gate holds instead of dispatching), `runDispatchAuthz.test.ts` (MANAGER gate), `decideApproval.test.ts` (an answered question resumes once; a losing concurrent decide does nothing) and `ticketLifecycleLedger.test.ts`. The frontend `TicketLifecyclePanel.test.tsx` passed 11 tests in 1 file.
+  - The decision writer is `recordApprovalDecisionEvidence` (api/src/application/activity/executionEvidence.ts), called from `decideApproval`. It writes through the single tool-audit writer.
 blocker: null
 ```
 
@@ -429,16 +446,20 @@ blocker: null
 id: AE-20
 program: autonomous-execution
 priority: P0
-status: planned
+status: in-progress
 arc: make
 source: PRD-37
 dependencies:
   - AE-10
 objective: Execution evidence and audit trail.
 acceptance:
-  - Meets the program definition of done in this file.
+  - The ticket ledger (`buildTicketLifecycle`) returns each run's recorded dispatch, checks, review and delivery events as `execution_evidence`, tagged with the stage and the execution id.
+  - The whole evidence trail of a ticket comes from one batched run-scoped query (`execution_id IN (…)`) on the existing ledger read path, whatever the number of runs or events. No query runs per event.
+  - Every cloud, self-hosted and IDE run writes at least its dispatch, checks and delivery events under its execution id.
 evidence:
-  - CI acceptance results
+  - 2026-12-01 the new `executionEvidence.ledger.test.ts` passed 4 tests in 1 file. It covers the stage registry, two runs with 8 evidence events across all four stages, and the query count (2 tool-audit reads and 8 reads in total) with the rendered SQL naming both runs and every evidence tool. The related API wave passed 95 tests in 9 files.
+  - The stage registry `EXECUTION_EVIDENCE_STAGE_BY_TOOL` (api/src/application/activity/executionEvidence.ts) classifies events that existing writers already record (`runtime.dispatch`, `build.result`, `security_scan`, `finish.blocked`, `pr_ready_for_review`, `ci.draft_pr`, `pr_opened`, `pr_skipped`, `run.deliverable_evidence` and others). Independent review is also evidenced by `ticket_role_signoffs` as `signoff_recorded`.
+  - open: criterion 3 is unproven. `runtime.dispatch` is written only by the cloud dispatcher, self-hosted and IDE runs push their own tool names, `build.result` exists only when CI is linked, and a task-scoped `pr_opened` with no execution id is not attributed to a run.
 blocker: null
 ```
 

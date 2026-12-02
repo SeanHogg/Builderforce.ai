@@ -144,6 +144,7 @@ export class DrizzleCoordinatorStore implements CoordinatorStore {
       stageHistory: string;
       error: string | null;
       awaitingWorkflowId?: string | null;
+      expectedLifecycle?: string;
     },
   ): Promise<TicketRunLite | null> {
     const [run] = await this.db
@@ -157,7 +158,12 @@ export class DrizzleCoordinatorStore implements CoordinatorStore {
         ...('awaitingWorkflowId' in patch ? { awaitingWorkflowId: patch.awaitingWorkflowId } : {}),
         updatedAt: new Date(),
       })
-      .where(and(eq(ticketRuns.id, id), eq(ticketRuns.tenantId, tenantId)))
+      .where(and(
+        eq(ticketRuns.id, id),
+        eq(ticketRuns.tenantId, tenantId),
+        // Compare-and-set when the caller names the lifecycle it observed.
+        ...(patch.expectedLifecycle !== undefined ? [eq(ticketRuns.lifecycle, patch.expectedLifecycle)] : []),
+      ))
       .returning();
     if (run) await bumpBoardLive(tenantId);
     return run ? toRun(run) : null;
@@ -260,6 +266,30 @@ export class DrizzleCoordinatorStore implements CoordinatorStore {
       .from(agentDispatches)
       .where(and(eq(agentDispatches.id, id), eq(agentDispatches.tenantId, tenantId)));
     return d ? toDispatch(d) : null;
+  }
+
+  async claimPendingDispatch(tenantId: number, runtime: string, claimToken: string): Promise<DispatchLite | null> {
+    const [candidate] = await this.db
+      .select({ id: agentDispatches.id })
+      .from(agentDispatches)
+      .where(and(
+        eq(agentDispatches.tenantId, tenantId),
+        eq(agentDispatches.runtime, runtime),
+        eq(agentDispatches.status, 'pending'),
+      ))
+      .orderBy(asc(agentDispatches.createdAt))
+      .limit(1);
+    if (!candidate) return null;
+    const now = new Date();
+    // Guard against a race: only claim if it is still pending.
+    const [claimed] = await this.db
+      .update(agentDispatches)
+      .set({ status: 'claimed', externalRef: claimToken, claimedAt: now, updatedAt: now })
+      .where(scopedToTenant(agentDispatches, tenantId, eq(agentDispatches.id, candidate.id), eq(agentDispatches.status, 'pending')))
+      .returning();
+    if (!claimed) return null;
+    await bumpBoardLive(tenantId);
+    return toDispatch(claimed);
   }
 
   async listStageDispatches(ticketRunId: string, stageSeq: number, tenantId: number): Promise<DispatchLite[]> {

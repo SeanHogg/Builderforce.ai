@@ -67,6 +67,10 @@ import { activityLogVersionKey } from './activityLog';
 import { isParticipantSatisfied } from '../kanban/participantStates';
 import { isAutoAttestedContribution } from '../kanban/signoffContribution';
 import { DAY_MS } from '../../domain/shared/time';
+import {
+  AUTO_RUN_APPROVAL_DECIDED_TOOL, EXECUTION_EVIDENCE_TOOLS, executionEvidenceStage,
+  type ExecutionEvidenceStage,
+} from './executionEvidence';
 
 // ── Wire vocabulary ─────────────────────────────────────────────────────────
 
@@ -81,6 +85,9 @@ export const AUTORUN_DECISION_TOOLS = [
   'auto_run_skipped',
   'auto_run_error',
   'auto_run_awaiting_approval',
+  // The RELEASE of that hold: a manager decided the gate (AE-19). Same `task:<id>` key,
+  // so the existing decision read carries it — see {@link AUTO_RUN_APPROVAL_DECIDED_TOOL}.
+  AUTO_RUN_APPROVAL_DECIDED_TOOL,
 ] as const;
 
 /**
@@ -125,6 +132,11 @@ export type LifecycleEventKind =
   | 'autorun_skipped'
   | 'autorun_error'
   | 'autorun_awaiting_approval'
+  /** A human decided the approval gate — who, under which role, and the run it resumed. */
+  | 'autorun_approval_decided'
+  /** A run's recorded execution evidence — dispatch, checks, review or delivery.
+   *  See {@link EXECUTION_EVIDENCE_STAGE_BY_TOOL}; the stage rides `stage`. */
+  | 'execution_evidence'
   /** A non-terminal RUN state that held the ticket — paused-timeout, re-queue,
    *  backplane crash, queued. See {@link RUN_LIFECYCLE_TOOLS}. */
   | 'run_lifecycle'
@@ -188,6 +200,8 @@ export interface LifecycleEvent {
   roleKey?: string | null;
   /** The verdict a `signoff_recorded` event carries. */
   verdict?: string | null;
+  /** The lifecycle stage an `execution_evidence` event evidences. */
+  stage?: ExecutionEvidenceStage | null;
   /** Which table this row came from — so the timeline reads as evidence. */
   source: LifecycleEventSource;
 }
@@ -428,14 +442,22 @@ function parseDecisionArgs(raw: string | null): { reason?: AutoRunReason; lane?:
   }
 }
 
-/** `tool_audit_events.tool_name` → ledger event kind. */
-function decisionKind(toolName: string): LifecycleEventKind {
-  switch (toolName) {
-    case 'auto_run_dispatched':        return 'autorun_dispatched';
-    case 'auto_run_error':             return 'autorun_error';
-    case 'auto_run_awaiting_approval': return 'autorun_awaiting_approval';
-    default:                           return 'autorun_skipped';
-  }
+/**
+ * `tool_audit_events.tool_name` → ledger event kind + who drove it. A registry, so a
+ * new decision tool is one row. Every decision is automation's except a gate DECISION,
+ * which a person made (the reviewer rides `actorName`).
+ */
+const DECISION_EVENT_BY_TOOL: Record<(typeof AUTORUN_DECISION_TOOLS)[number], { kind: LifecycleEventKind; actorKind: LifecycleActorKind }> = {
+  auto_run_dispatched:            { kind: 'autorun_dispatched',        actorKind: 'system' },
+  auto_run_skipped:               { kind: 'autorun_skipped',           actorKind: 'system' },
+  auto_run_error:                 { kind: 'autorun_error',             actorKind: 'system' },
+  auto_run_awaiting_approval:     { kind: 'autorun_awaiting_approval', actorKind: 'system' },
+  [AUTO_RUN_APPROVAL_DECIDED_TOOL]: { kind: 'autorun_approval_decided', actorKind: 'human' },
+};
+
+/** `tool_audit_events.tool_name` → ledger event. An unknown name reads as a skip, as before. */
+function decisionEvent(toolName: string): { kind: LifecycleEventKind; actorKind: LifecycleActorKind } {
+  return DECISION_EVENT_BY_TOOL[toolName as keyof typeof DECISION_EVENT_BY_TOOL] ?? DECISION_EVENT_BY_TOOL.auto_run_skipped;
 }
 
 // ── Analysis blocks: the answer, not the raw rows ───────────────────────────
@@ -788,6 +810,8 @@ export async function buildTicketLifecycle(
         args: toolAuditEvents.args,
         result: toolAuditEvents.result,
         cloudAgentRef: toolAuditEvents.cloudAgentRef,
+        // A gate decision names the run it resumed.
+        executionId: toolAuditEvents.executionId,
         ts: toolAuditEvents.ts,
       })
       .from(toolAuditEvents)
@@ -866,6 +890,10 @@ export async function buildTicketLifecycle(
   // round trip on a human-triggered audit read, served by the existing
   // `idx_tool_audit_execution (execution_id)` index and bounded by the ticket's run
   // count. Skipped entirely for a ticket that never ran.
+  //
+  // The SAME query carries every run's execution evidence (AE-20: dispatch, checks,
+  // review, delivery — {@link EXECUTION_EVIDENCE_TOOLS}), so a ticket's whole evidence
+  // trail costs this one batched read however many runs and events it has.
   const execIds = execRows.map((r) => Number(r.id));
   const runLifecycleRows = execIds.length === 0 ? [] : await runTelemetryDatabase(db)
     .select({
@@ -879,7 +907,7 @@ export async function buildTicketLifecycle(
     .where(and(
       eq(toolAuditEvents.tenantId, args.tenantId),
       inArray(toolAuditEvents.executionId, execIds),
-      inArray(toolAuditEvents.toolName, [...RUN_LIFECYCLE_TOOLS]),
+      inArray(toolAuditEvents.toolName, [...RUN_LIFECYCLE_TOOLS, ...EXECUTION_EVIDENCE_TOOLS]),
     ));
 
   const events: LifecycleEvent[] = [];
@@ -977,7 +1005,7 @@ export async function buildTicketLifecycle(
   let lastSkipAt = 0;
   for (const r of decisionRows) {
     const parsed = parseDecisionArgs(r.args);
-    const kind = decisionKind(r.toolName);
+    const { kind, actorKind } = decisionEvent(r.toolName);
     const ts = (r.ts as Date).getTime();
     if (kind !== 'autorun_dispatched' && parsed.reason && ts >= lastSkipAt) {
       lastSkipAt = ts;
@@ -986,11 +1014,13 @@ export async function buildTicketLifecycle(
     events.push({
       at: (r.ts as Date).toISOString(),
       kind,
-      actorKind: 'system',
+      actorKind,
       actorName: r.cloudAgentRef ?? parsed.agentRef ?? null,
       toStatus: parsed.lane ?? null,
       reason: parsed.reason ?? null,
-      agentRef: parsed.agentRef ?? r.cloudAgentRef ?? null,
+      // A person's decision has no agent behind it.
+      agentRef: actorKind === 'human' ? null : parsed.agentRef ?? r.cloudAgentRef ?? null,
+      executionId: r.executionId == null ? null : Number(r.executionId),
       detail: r.result,
       source: 'tool_audit_events',
     });
@@ -1018,11 +1048,14 @@ export async function buildTicketLifecycle(
   // 6. Run-scoped lifecycle states — what a non-terminal run was DOING while the
   //    ticket sat still. The tool name leads the detail because it is the
   //    classification (`runtime.requeue` vs `run.paused_timeout` are different
-  //    findings), and the message follows as the evidence.
+  //    findings), and the message follows as the evidence. The same rows carry each
+  //    run's execution EVIDENCE, tagged with the stage it proves.
   for (const r of runLifecycleRows) {
+    const stage = executionEvidenceStage(r.toolName);
     events.push({
       at: (r.ts as Date).toISOString(),
-      kind: 'run_lifecycle',
+      kind: stage ? 'execution_evidence' : 'run_lifecycle',
+      ...(stage ? { stage } : {}),
       actorKind: 'system',
       actorName: r.cloudAgentRef,
       executionId: r.executionId == null ? null : Number(r.executionId),

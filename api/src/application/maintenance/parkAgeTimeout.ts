@@ -16,16 +16,18 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * age. Run from the frequent scheduled() tick alongside resumeParkedWorkflows;
  * idempotent (only touches rows past the deadline) and cheap on an idle tick.
  *
- * Threshold is env-tunable via PARK_AGE_TIMEOUT_MS (default 6h). Each unpark
- * writes a `swimlane_transitions` audit row (reason 'failed', detail naming the
- * timeout) so the move is visible on the ticket timeline, not silent.
+ * Threshold is env-tunable via PARK_AGE_TIMEOUT_MS (default 6h). The unpark is
+ * written by the SwimlaneCoordinator ({@link SwimlaneCoordinator.expireParkedRun}),
+ * the single writer of run state (AE-02): it guards the edge with the run manifest's
+ * transition table, appends stage history, and writes the `swimlane_transitions`
+ * audit row (reason 'failed', detail naming the timeout) so the move is visible on
+ * the ticket timeline, not silent. This sweep only selects.
  */
 
 import { and, eq, isNotNull, lt } from 'drizzle-orm';
 import { buildDatabase } from '../../infrastructure/database/connection';
-import { ticketRuns, swimlaneTransitions } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { bumpBoardLive } from '../swimlane/boardReads';
+import { ticketRuns } from '../../infrastructure/database/schema';
+import { makeSwimlaneCoordinator } from '../swimlane/makeCoordinator';
 
 /** Default park-age cap before a stuck `awaiting_workflow` ticket is surfaced. */
 export const DEFAULT_PARK_AGE_TIMEOUT_MS = 6 * 60 * 60 * 1000; // 6h
@@ -66,12 +68,19 @@ export async function runParkAgeTimeoutSweep(
 
   // Stale parked tickets: lifecycle still 'awaiting_workflow', an awaited
   // workflow ref present, and parked (updated_at) before the cutoff.
+  // Every manifest column but `lifecycle`, which the WHERE fixes and the
+  // coordinator's compare-and-set re-checks at write time.
   const stale = await db
     .select({
       id: ticketRuns.id,
       tenantId: ticketRuns.tenantId,
+      boardId: ticketRuns.boardId,
+      taskId: ticketRuns.taskId,
       currentSwimlaneId: ticketRuns.currentSwimlaneId,
+      currentWorkflowId: ticketRuns.currentWorkflowId,
       awaitingWorkflowId: ticketRuns.awaitingWorkflowId,
+      stageHistory: ticketRuns.stageHistory,
+      error: ticketRuns.error,
     })
     .from(ticketRuns)
     .where(
@@ -87,38 +96,12 @@ export async function runParkAgeTimeoutSweep(
 
   const detail = `Park-age timeout: parked on run_workflow > ${Math.round(timeoutMs / 60000)}m without the workflow settling; surfaced for review.`;
 
+  const coordinator = makeSwimlaneCoordinator(db, env);
   for (const row of stale) {
     try {
-      // Flip to needs_attention and drop the dangling awaited-workflow ref so the
-      // resume sweep can't later double-resume it. Guard the WHERE on the parked
-      // state so a concurrent settle (resumeParkedWorkflows) wins instead of us.
-      const updated = await db
-        .update(ticketRuns)
-        .set({
-          lifecycle: 'needs_attention',
-          awaitingWorkflowId: null,
-          error: detail,
-          updatedAt: new Date(now),
-        })
-        .where(and(eq(ticketRuns.id, row.id), eq(ticketRuns.lifecycle, 'awaiting_workflow')))
-        .returning({ id: ticketRuns.id });
-
-      if (updated.length === 0) continue; // raced — settled or unparked elsewhere
-      await bumpBoardLive(row.tenantId);
-
-      // Timeline signal so the unpark is visible on the ticket, not silent.
-      await db.insert(swimlaneTransitions).values({
-        tenantId: row.tenantId,
-        ticketRunId: row.id,
-        fromSwimlaneId: row.currentSwimlaneId,
-        toSwimlaneId: row.currentSwimlaneId,
-        reason: 'failed',
-        workflowStatus: null,
-        detail,
-        at: new Date(now),
-      });
-
-      result.unparked++;
+      // Null = raced: settled or unparked elsewhere; nothing written.
+      const unparked = await coordinator.expireParkedRun(row, detail);
+      if (unparked) result.unparked++;
     } catch (e) {
       reportCaughtError(e, { source: "application/maintenance/parkAgeTimeout.ts", operation: "runParkAgeTimeoutSweep", context: { logMessage: `[cron:park-age] unpark of ticket_run ${row.id} failed`, details: e } });
     }

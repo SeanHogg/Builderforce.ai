@@ -407,7 +407,7 @@ export class CloudRunnerDO implements DurableObject {
                 result: result.output,
                 ...(result.telemetry ? { telemetry: result.telemetry } : {}),
               }
-            : { status: ExecutionStatus.FAILED, errorMessage: result.output, ...(result.telemetry ? { telemetry: result.telemetry } : {}) },
+            : { status: ExecutionStatus.FAILED, errorMessage: result.output, ...(result.telemetry ? { telemetry: result.telemetry } : {}), ...(result.blocker ? { blocker: result.blocker } : {}) },
         ).catch((error) => this.reportError(error, { operation: "alarm", level: 'warning', context: { logMessage: '[cloud-runner] terminal transition was rejected', details: {
           executionId: cursor.executionId,
           tenantId: cursor.tenantId,

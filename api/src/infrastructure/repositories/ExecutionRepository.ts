@@ -10,6 +10,7 @@ import { executions as executionsTable } from '../database/schema';
 import type { Db } from '../database/connection';
 import { EXECUTION_NON_TERMINAL_STATUSES } from '../../domain/shared/terminalStatus';
 import { redactJsonText, redactSecrets } from '../security/redactSecrets';
+import { createRunBlocker } from '@builderforce/run-guards';
 
 /** A run the reaper failed, as its fan-out reads it (snake_case: the shape the read-path repair also speaks). */
 export interface ReapedExecutionRow {
@@ -226,6 +227,8 @@ export class ExecutionRepository implements IExecutionRepository {
         status,
         result:       scrub(fields.result),
         errorMessage: scrub(fields.errorMessage),
+        // The typed blocker (AE-08) is rebuilt on the way in, so whatever a caller hands over is bounded and redacted before storage.
+        blocker:      fields.blocker ? createRunBlocker(fields.blocker) : undefined,
         // `?? undefined` is load-bearing: a null (not judged) never overwrites a verdict `finalizeCloudRun` already wrote.
         produced:     fields.produced ?? undefined,
         completedAt:  fields.completedAt ?? now,
@@ -280,6 +283,7 @@ function toDomain(row: Omit<typeof executionsTable.$inferSelect, 'result'> & { r
     cloudAgentRef: row.cloudAgentRef ?? null,
     result:       row.result ?? null,
     errorMessage: row.errorMessage ?? null,
+    blocker:      row.blocker ? createRunBlocker(row.blocker) : null,
     // The autonomy breaker's productivity signal (0385). It MUST survive into
     // `toPlain()` — both breaker call sites read the plain props, and dropping it here
     // would silently restore the failure-only streak with everything else in place.

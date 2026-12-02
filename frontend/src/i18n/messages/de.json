@@ -16351,6 +16351,8 @@
       "autorun_skipped": "Auto-Lauf abgelehnt",
       "autorun_error": "Auto-Lauf-Fehler",
       "autorun_awaiting_approval": "Auto-Lauf wartet auf Freigabe",
+      "autorun_approval_decided": "Freigabe entschieden",
+      "execution_evidence": "Ausführungsnachweis",
       "role_event": "Rollen-Ereignis"
     },
     "source": {

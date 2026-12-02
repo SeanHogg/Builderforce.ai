@@ -1,5 +1,6 @@
 import { Execution } from './Execution';
 import { ExecutionId, TaskId, TenantId, ExecutionStatus } from '../shared/types';
+import type { RunBlocker } from '@builderforce/run-guards';
 
 export interface ExecutionReadOptions {
   /** Skip the `result` blob — for liveness/breaker callers that never read it. */
@@ -35,4 +36,4 @@ export type NonTerminalStatus = Exclude<ExecutionStatus, TerminalStatus>;
 /** What the winner of a landing hands to the outcome owner beyond the row: the run's final tally (`RunState.telemetry`), when it has one. */
 export interface LandContext { telemetry?: object }
 
-export interface LandFields { result?: string | null; errorMessage?: string | null; produced?: boolean | null; completedAt?: Date | null }
+export interface LandFields { result?: string | null; errorMessage?: string | null; produced?: boolean | null; completedAt?: Date | null; blocker?: RunBlocker | null }
