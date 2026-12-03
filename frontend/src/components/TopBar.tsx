@@ -16,10 +16,20 @@ import { MessageHubPanel } from './messages/MessageHub';
 import { NotificationsPanel } from './account/NotificationsPanel';
 import { ManagerStatusIndicator } from './ManagerStatusIndicator';
 import { TenantProjectSwitcher } from './TenantProjectSwitcher';
-import { CanvasTopBarActions } from '@/components/creation-canvas/chrome/CanvasTopBarActions';
+import dynamic from 'next/dynamic';
 import { TopBarArc } from './navigation/TopBarArc';
 import { OnboardingProgressPill } from './OnboardingProgressPill';
 import { useOnboardingPrompt } from '@/lib/onboarding';
+
+/**
+ * Loaded off the first paint: it renders nothing without an active board, and its
+ * sync indicator pulls the local-first board stack, which no other route needs.
+ * `ssr: false` because it reads the board the browser holds.
+ */
+const CanvasTopBarActions = dynamic(
+  () => import('@/components/creation-canvas/chrome/CanvasTopBarActions').then((module) => module.CanvasTopBarActions),
+  { ssr: false },
+);
 
 // Highest authority first, from the ONE ladder — a new role appears here by itself.
 const PREVIEW_ROLES: PreviewRole[] = [...ROLE_ORDER].reverse();

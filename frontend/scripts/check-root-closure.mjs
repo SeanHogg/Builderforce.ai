@@ -45,6 +45,18 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +17 files (2026-12-03, unified Studio + Canvas shell) — the navigation rail and top-bar arc
+ *     (`components/navigation/{RailTop,RailBottom,TopBarArc,NavCollapseToggle,useNewCanvas,
+ *     useLeaveBoardGuard}`) that `Sidebar` and `TopBar` render on EVERY app route, plus the
+ *     small leaves they need (`ui/SegmentedControl`, `usePanelAnchor`, `usePanelGrip`,
+ *     `lib/{commandPalette,escapeLayers,panelGeometry,shortcutLabel,useStageNavigate,workspaceViews}`,
+ *     `lib/canvas/panelDockLink`). The shell chrome is what first paint draws, so lazy-loading it
+ *     would hold navigation behind a chunk. The expensive part was cut instead: the first version
+ *     of the change also pulled 32 modules of the local-first board stack
+ *     (`domains/canvas/*`, `lib/localFirst/*`, `lib/office/*`, `lib/specObjects`) through
+ *     `CanvasTopBarActions` → `StudioSyncStatus` and `useNewCanvas` → `pendingWork`. `TopBar` now
+ *     loads `CanvasTopBarActions` with `next/dynamic` (it renders nothing without a board) and
+ *     `useNewCanvas` imports `pendingWork` inside the click handler.
  *   +2 files (2026-11-28, standalone device work surface) — `components/LocalWorkShellBoundary.tsx`
  *     (10 lines) and `lib/localFirst/localWorkRoute.ts` (13 lines, imports only `i18n/config`,
  *     already in the closure). The boundary decides WHICH shell wraps every route, so it is

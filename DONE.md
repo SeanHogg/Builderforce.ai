@@ -1,3 +1,17 @@
+## ✅ RESOLVED 2026-12-03 — Push guard: `check:root-closure` (unified shell)
+
+- **Cause.** The unified Studio + Canvas shell (`1015551d2`) wired 49 modules into the first paint of every route. 32 of them were the local-first board stack, reached through `TopBar` → `CanvasTopBarActions` → `StudioSyncStatus` and `RailTop` → `useNewCanvas` → `pendingWork`.
+- **Cut.** `TopBar` loads `CanvasTopBarActions` with `next/dynamic` (it renders nothing without a board). `useNewCanvas` imports `pendingWork` inside the click handler, and `useNewCanvas.test.tsx` awaits it.
+- **Raise, argued.** The 17 left are the rail and top-bar arc plus their small leaves, which every app route draws; the header of `scripts/check-root-closure.mjs` says why, and the baseline holds 331 files.
+- **Still open.** The de/es/fr/zh `model_lacks_tools` wording has not been reviewed by a native speaker.
+
+## ✅ RESOLVED 2026-12-03 — Builderforce app manifest for the WebContainer
+
+- **Verdict.** The frontend runs in the browser WebContainer; the API (`wrangler dev` needs workerd) runs on the container target. `.builderforce/builderforce.json` declares `install-web`, `web`, `install-api` and `api`; `web` does not depend on `api`. The browser target judges the manifest as a whole (`acceptSpecInBrowser`, `browserRunTarget.ts:122-127`), so `api` makes it decline the app, and the container target runs both services.
+- **Script.** `frontend/package.json` gains `gen` (the generator chain, once) and `dev:webcontainer` (webpack `next dev` on port 3000). `dev` runs the same steps as before.
+- **Test.** `clients/vscode/src/composerCommands/selfManifest.test.ts` checks the manifest through `manifestRefusal` and that each service root exists.
+- **Still open.** Not run inside a real WebContainer: corepack/pnpm availability, `sharp` wasm fallback, `link:` package builds, esbuild in `build-training-extension.mjs`, first-compile readiness timeout. The runtime cannot place one service per target: environment `overrides` only merge, so a browser-only frontend preview needs a manifest without `api` (or per-service targets in the runtime). That run also needs the hosted API to allow the preview origin through CORS.
+
 ## ✅ RESOLVED 2026-12-03 — VSIX local-first verification
 
 - **Verified by inspection.** Activation awaits no network call. Chats, transcripts, tickets, policy snapshots, project facts and the usage ledger write through `LocalFirstTransaction` in `globalStorageUri`; server sync stays off until `synchronize` is granted. The outbox pauses while the platform is unreachable and replays after. `routeRequiresSignIn` lets local routes run signed out. Signed in and offline, policy falls back to the cache, then the 24 h snapshot, and fails closed for managed work with none. `release.yml` runs the packaged VSIX in a network namespace (create, restart, read, sync replay).
