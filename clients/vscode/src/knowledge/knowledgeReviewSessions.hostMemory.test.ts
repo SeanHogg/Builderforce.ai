@@ -58,7 +58,9 @@ function rig() {
   const planned = async () => {
     sessions.planOver({ rootId: "ws" }, "s1");
     await vi.waitFor(() => expect(posted.some((e) => e.type === "planned")).toBe(true));
-    return (posted.find((e) => e.type === "planned") as Extract<KnowledgeEvent, { type: "planned" }>).reply.reviewId as string;
+    const { reply } = posted.find((e) => e.type === "planned") as Extract<KnowledgeEvent, { type: "planned" }>;
+    if (!("reviewId" in reply)) throw new Error("the plan was cancelled");
+    return reply.reviewId;
   };
   return { sessions, posted, run, planned };
 }

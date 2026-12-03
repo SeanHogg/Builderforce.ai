@@ -106,7 +106,7 @@ describe('Rovr work replay', () => {
       records, store: createIndexedDbLocalFirstStore(db), lease: createIndexedDbSyncLease({ ...db, partition: 'worker-sync' }),
       deviceId: async () => 'test-rovr', session, policy: createPlatformPolicy({ synchronize: true }), baseUrl, fetch, onError,
     });
-    await replay(task, 42, session.scope());
+    await replay(task, 42, session.scope() ?? undefined);
     expect(onError).toHaveBeenCalledWith(expect.anything(), 'sync.chatMemoryFlag');
     expect(await records.getTask(task.id)).toMatchObject({ state: 'synced', serverTaskId: 202 });
   });

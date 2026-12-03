@@ -40,7 +40,7 @@ describe("installNearLimitSnapshot", () => {
 
 describe("snapshots on disk", () => {
   it("writeSnapshot creates the folder and names the file by time", async () => {
-    const writeHeapSnapshot = vi.fn((file: string) => file);
+    const writeHeapSnapshot = vi.fn((file = "") => file);
     const path = await writeSnapshot(join(dir, "heap"), () => new Date("2026-12-02T21:01:46.123Z"), { writeHeapSnapshot });
     expect(path).toBe(join(dir, "heap", "host-2026-12-02T21-01-46-123Z.heapsnapshot"));
     expect(writeHeapSnapshot).toHaveBeenCalledWith(path);

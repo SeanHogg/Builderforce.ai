@@ -77,8 +77,10 @@ export function noteMajorGc(bytes: number, at: number): void {
 }
 
 /** The GC entry kinds `PerformanceObserver` reports: major collections are the ones that free the old space. */
-const isMajorGc = (entry: { kind?: number; detail?: { kind?: number } }): boolean =>
-  (entry.detail?.kind ?? entry.kind) === constants.NODE_PERFORMANCE_GC_MAJOR;
+const isMajorGc = (entry: PerformanceEntry): boolean => {
+  const gc = entry as { kind?: number; detail?: { kind?: number } };
+  return (gc.detail?.kind ?? gc.kind) === constants.NODE_PERFORMANCE_GC_MAJOR;
+};
 
 /**
  * Starts reading the heap after each major GC; returns the stop function. A runtime without GC entries (or an observer that

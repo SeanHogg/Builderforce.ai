@@ -43,7 +43,7 @@ describe("the last-seen read in the worker (AE-G077)", () => {
     const worker = new FakeWorker();
     restore = useGraphWorkerSeams({ file: "fake-worker.js", spawn: () => worker });
     const forwarded: TransferPart[] = [];
-    const answer = lastSeenOffThread({ storageDir: "/g", key: "k" }, (p) => forwarded.push(p));
+    const answer = lastSeenOffThread({ storageDir: "/g", key: "k" }, (p) => { forwarded.push(p); });
     await new Promise<void>((resolve) => setImmediate(resolve));
 
     const { request, id } = worker.request();

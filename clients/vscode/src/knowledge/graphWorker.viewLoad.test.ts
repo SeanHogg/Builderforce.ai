@@ -42,7 +42,7 @@ describe("viewGraphOffThread (AE-G077)", () => {
     const worker = new FakeWorker();
     restore = useGraphWorkerSeams({ file: "fake-worker.js", spawn: () => worker });
     const forwarded: TransferPart[] = [];
-    const answer = viewGraphOffThread({ folderPath: "/ws", rootId: "root", knownVersion: "v-current" }, (p) => forwarded.push(p));
+    const answer = viewGraphOffThread({ folderPath: "/ws", rootId: "root", knownVersion: "v-current" }, (p) => { forwarded.push(p); });
     await new Promise<void>((resolve) => setImmediate(resolve));
 
     const { request, id } = worker.request();
@@ -57,7 +57,7 @@ describe("viewGraphOffThread (AE-G077)", () => {
     const worker = new FakeWorker();
     restore = useGraphWorkerSeams({ file: "fake-worker.js", spawn: () => worker });
     const forwarded: TransferPart[] = [];
-    const answer = viewGraphOffThread({ folderPath: "/ws", rootId: "root" }, (p) => forwarded.push(p));
+    const answer = viewGraphOffThread({ folderPath: "/ws", rootId: "root" }, (p) => { forwarded.push(p); });
     await new Promise<void>((resolve) => setImmediate(resolve));
 
     const built = graph(40);

@@ -36,7 +36,7 @@ describe("pruneSnapshots", () => {
 describe("writeSnapshot retention", () => {
   it("regression: writing a fourth snapshot leaves at most three files in the heap folder", async () => {
     for (let i = 1; i <= SNAPSHOTS_KEPT; i += 1) await seed(`host-old-${i}.heapsnapshot`, i);
-    const writeHeapSnapshot = vi.fn((file: string) => { writeFileSync(file, "x"); return file; });
+    const writeHeapSnapshot = vi.fn((file = "") => { writeFileSync(file, "x"); return file; });
     const path = await writeSnapshot(dir, () => new Date("2026-12-02T21:01:46.123Z"), { writeHeapSnapshot });
     const left = (await readdir(dir)).filter((n) => n.endsWith(".heapsnapshot"));
     expect(left).toHaveLength(SNAPSHOTS_KEPT);

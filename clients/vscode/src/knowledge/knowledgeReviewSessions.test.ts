@@ -55,7 +55,7 @@ function fakeReview() {
   const run = { finish: (_r: ReviewReport | Error) => undefined as void, opts: undefined as Record<string, unknown> | undefined };
   const review = {
     open: { root, files, manifest, pump: undefined },
-    plan: vi.fn(async (force?: boolean) => ({ plan: { rootId: "ws", files: 1, byPack: {}, unchanged: 0, changed: [], removed: [], skipped: [], estimatedModelCalls: 0, force: !!force }, files: [] })),
+    plan: vi.fn(async (force?: boolean) => ({ plan: { rootId: "ws", files: 1, byPack: {}, unchanged: 0, changed: [], removed: [] as string[], skipped: [], estimatedModelCalls: 0, force: !!force }, files: [] })),
     // Like the real one, a running review holds the root (knowledgeService's duringReview).
     run: vi.fn((opts: Record<string, unknown>) => {
       hold("ws", 1);

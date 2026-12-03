@@ -108,7 +108,7 @@ export interface PartitionPromotion {
   /** Rows of a declared type wait in main: folding main now would drop them, so compaction must refuse. */
   hasPendingRows(): boolean;
   /** A delta this window applied but did not commit itself (another window's tail): rows of a declared type in it make main stale. */
-  observe(delta: Pick<LocalFirstDelta, "reset" | "records">): void;
+  observe(delta: Pick<LocalFirstDelta, "reset" | "records" | "stubs" | "deletedRecords">): void;
   /** A whole journal was adopted: check it again, and learn which rows of a declared type its main state holds. */
   observeLoaded(loaded?: LoadedMainRows): void;
   /** This window committed `delta` (a row written to its partition supersedes the main copy it held). */

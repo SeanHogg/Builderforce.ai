@@ -24,9 +24,15 @@ vi.mock("@builderforce/agent-tools/knowledge", () => ({ reviewPacks: () => [], k
 vi.mock("@builderforce/agent-tools/prefetch", () => ({ readPartitions: async () => undefined }));
 
 import { liveWatcherIdle, publishIndexedFacts, setIndexerWatching } from "./indexLevels";
-import { subscribeLiveGraph } from "./knowledgeLive";
+import { subscribeLiveGraph, type LiveGraphHandlers } from "./knowledgeLive";
 
 const secrets = {} as never;
+
+/** The live stream's handlers: patches to `onPatch`, whole-graph refreshes forwarded to a post that nothing here reads. */
+const handlers = (onPatch: LiveGraphHandlers["onPatch"]): LiveGraphHandlers => ({
+  onPatch,
+  forwarded: { stream: "s", post: vi.fn(), onGraph: vi.fn() },
+});
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { setIndexerWatching("r", false); vi.useRealTimers(); vi.clearAllMocks(); });
@@ -35,7 +41,7 @@ describe("the live graph and the background indexer (PRD 41 B6)", () => {
   it("while the indexer watches the root, hears its changed facts and runs no watcher of its own", async () => {
     setIndexerWatching("r", true);
     const onPatch = vi.fn();
-    const stop = subscribeLiveGraph(secrets, "r", { onGraph: vi.fn(), onPatch });
+    const stop = subscribeLiveGraph(secrets, "r", handlers(onPatch));
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.watchFileEdits).not.toHaveBeenCalled();
     publishIndexedFacts({ rootId: "r", paths: ["src/a.ts"], kinds: ["structure", "body", "content"] });
@@ -49,7 +55,7 @@ describe("the live graph and the background indexer (PRD 41 B6)", () => {
   it("switches to its own watcher when the indexer stops (auto-index turned off), and back when it starts again", async () => {
     setIndexerWatching("r", true);
     const onPatch = vi.fn();
-    const stop = subscribeLiveGraph(secrets, "r", { onGraph: vi.fn(), onPatch });
+    const stop = subscribeLiveGraph(secrets, "r", handlers(onPatch));
     setIndexerWatching("r", false);
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.watchFileEdits).toHaveBeenCalledTimes(1);
@@ -63,7 +69,7 @@ describe("the live graph and the background indexer (PRD 41 B6)", () => {
 
   it("switching to the indexer waits for the own watcher's batch in flight before it listens", async () => {
     const onPatch = vi.fn();
-    const stop = subscribeLiveGraph(secrets, "r", { onGraph: vi.fn(), onPatch });
+    const stop = subscribeLiveGraph(secrets, "r", handlers(onPatch));
     await vi.advanceTimersByTimeAsync(0);
     const args = mocks.watchFileEdits.mock.calls[0]![0];
     // The own watcher took a batch (its event arrived through the source's watch) and is still writing it.
@@ -88,7 +94,7 @@ describe("the live graph and the background indexer (PRD 41 B6)", () => {
   });
 
   it("a watcher still starting when the indexer takes over never installs itself", async () => {
-    const stop = subscribeLiveGraph(secrets, "r", { onGraph: vi.fn(), onPatch: vi.fn() });
+    const stop = subscribeLiveGraph(secrets, "r", handlers(vi.fn()));
     setIndexerWatching("r", true); // before the own watcher's partitions read resolved
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.watchFileEdits).not.toHaveBeenCalled();

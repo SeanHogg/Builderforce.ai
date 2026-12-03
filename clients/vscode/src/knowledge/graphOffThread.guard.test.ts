@@ -74,7 +74,7 @@ function fakeWorker(requests: GraphBuildRequest[]): GraphWorkerHandle {
       const m = message as GraphWorkerMessage;
       if (m.type !== "build") return;
       requests.push(m.request);
-      queueMicrotask(() => { for (const l of listeners) l({ type: "done", id: m.id, result: graph(m.request.kind === "pack" ? "pack" : m.request.rootId) }); });
+      queueMicrotask(() => { for (const l of listeners) l({ type: "done", id: m.id, result: graph("rootId" in m.request ? m.request.rootId : "pack") }); });
     },
     on(event: string, listener: (value: any) => void) { if (event === "message") listeners.push(listener); return undefined; },
     terminate: () => Promise.resolve(0),
