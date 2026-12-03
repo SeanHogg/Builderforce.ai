@@ -126,6 +126,8 @@ describe("checks", () => {
     const root = await mkdtemp(join(tmpdir(), "kg-session-"));
     dirs.push(root);
     await writeFile(join(root, "package.json"), JSON.stringify({ scripts }));
+    // The nearest lockfile picks the package manager and the search walks above the temp dir: pin npm so a lockfile in a parent never decides.
+    await writeFile(join(root, "package-lock.json"), "{}");
     return root;
   }
 

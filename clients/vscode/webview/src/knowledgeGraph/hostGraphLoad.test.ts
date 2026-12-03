@@ -26,9 +26,10 @@ function host(current: () => KnowledgeGraph) {
       if (call.knownVersion === version) return { unchanged: { version } } as T;
       const parts: TransferPart[] = [];
       const head = postBounded((p) => parts.push(p), g, GRAPH_RESULT_ARRAYS, { partBytes: 600 });
-      for (const part of parts) for (const l of listeners) l({ loadId: call.loadId, part });
+      // Counted BEFORE delivery: a receiver appends later parts into the first part's items, which a real transport has cloned.
       const counts: Record<string, number> = {};
       for (const p of parts) counts[p.key] = (counts[p.key] ?? 0) + p.items.length;
+      for (const part of parts) for (const l of listeners) l({ loadId: call.loadId, part });
       return { forwardedGraph: { loadId: call.loadId, head, version, parts: counts } } as T;
     },
   };

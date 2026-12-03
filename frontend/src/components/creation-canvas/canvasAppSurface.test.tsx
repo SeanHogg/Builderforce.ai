@@ -238,8 +238,10 @@ describe('the app surface', () => {
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 
-  it('draws no way back where the lens keeps the App as its home (Studio)', () => {
-    renderSurface(<CanvasAppSurface nodes={[]} session={session([])} persistence="server" sessionTitle="" onExit={vi.fn()} />, 'studio');
-    expect(screen.queryByRole('button', { name: 'Back to the board' })).toBeNull();
+  it('draws the way back under Studio too: the lens shares the canvas board and holds no surface as its home', () => {
+    const onExit = vi.fn();
+    renderSurface(<CanvasAppSurface nodes={[]} session={session([])} persistence="server" sessionTitle="" onExit={onExit} />, 'studio');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the board' }));
+    expect(onExit).toHaveBeenCalledTimes(1);
   });
 });

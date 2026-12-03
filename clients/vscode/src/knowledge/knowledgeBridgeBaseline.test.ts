@@ -10,7 +10,10 @@ const host = vi.hoisted(() => ({
 const GRAPH = { scope: { rootId: "r1", packs: ["code"], digest: "d1" }, nodes: [], edges: [], findings: [], stats: { sources: 0, nodes: 0, edges: 0, stale: 0, truncated: false } };
 
 vi.mock("vscode", () => ({ l10n: { t: (s: string) => s }, workspace: { isTrusted: true, workspaceFolders: [] }, window: {} }));
-vi.mock("@seanhogg/builderforce-memory/knowledge", () => ({ factKeyOf: () => undefined }));
+vi.mock("@seanhogg/builderforce-memory/knowledge", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@seanhogg/builderforce-memory/knowledge")>()),
+  factKeyOf: () => undefined,
+}));
 vi.mock("@builderforce/agent-tools/knowledge", () => ({
   factRightsCache: () => ({}), humanFactBatch: vi.fn(), proposeDomainLayout: vi.fn(), readSystems: vi.fn(),
 }));

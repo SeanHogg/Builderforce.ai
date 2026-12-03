@@ -49,7 +49,7 @@ function openRoot(): OpenRoot {
   return {
     root: { rootId: "r1", rootPath: "/w", folderPath: "/w", rel: "", title: "w" },
     source: { rootId: "r1", title: "w", skippedFolders: () => [], async *list() { /* none: the plan is stubbed */ }, read: async () => undefined },
-    store: {},
+    store: { facts: async () => [] },
     manifest: new InMemoryIngestManifest(),
     files: { read: async () => undefined, write: async () => undefined } as unknown as KnowledgeFiles,
   } as unknown as OpenRoot;

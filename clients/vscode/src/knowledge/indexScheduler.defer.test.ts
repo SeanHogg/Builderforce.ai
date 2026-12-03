@@ -62,7 +62,7 @@ describe("the background indexer's heap gate (AE-G077)", () => {
   it("without a gate every pass is admitted (the default)", async () => {
     const q = new IndexQueue();
     const work = vi.fn(async (_batch: string[]) => undefined);
-    const runner = new SliceRunner(q, { clock: realClock, pausedBy: () => undefined, work });
+    const runner = new SliceRunner(q, { clock: realClock, pausedBy: () => undefined, work, yieldTurn: async () => undefined });
     q.push("a", PRIORITY.rest);
     await runner.kick();
     expect(work).toHaveBeenCalledTimes(1);

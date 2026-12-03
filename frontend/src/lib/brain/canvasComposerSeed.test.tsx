@@ -49,9 +49,9 @@ describe('the seed registry', () => {
 
 describe('useCanvasComposerSeed', () => {
   afterEach(() => vi.useRealTimers());
-  const wrap = (onScreen: boolean) => ({ children }: { children: ReactNode }) => (
-    <BoardOnScreenProvider onScreen={onScreen}>{children}</BoardOnScreenProvider>
-  );
+  const wrap = (onScreen: boolean) => function BoardWrapper({ children }: { children: ReactNode }) {
+    return <BoardOnScreenProvider onScreen={onScreen}>{children}</BoardOnScreenProvider>;
+  };
 
   it('writes the draft into the prompt, merging with the person\'s words, and bumps the focus token', () => {
     const setValue = vi.fn();

@@ -679,7 +679,7 @@ Containers (the agent, QA and stage sandboxes, and media rendering) answer `503`
 **How to start it**
 
 1. Open the repo in VS Code with the BuilderForce extension.
-2. In the composer, run `/launch local`. (`/preview` only demos `.universalcode/designs`; it does not launch the manifest.)
+2. In the composer, run `/launch local`. 
 3. Wait for `install-* → migrate → api → web` to turn ready. The first launch installs both projects and applies all
    migrations, so it takes a while; later launches reuse the data.
 4. The preview opens at `/`; the API answers at `/gateway/health`.

@@ -15,12 +15,13 @@ const TEXT = "export const a = 1;\n";
 describe("FactIndex.restore", () => {
   it("regression: a store that fails on page 2 leaves an empty index that re-extracts everything", async () => {
     const hash = nodeContentHash(enc.encode(TEXT));
-    const facts = extractFileFacts("src/a.ts", TEXT);
+    const facts = await extractFileFacts("src/a.ts", TEXT);
     const store = {
       load: async (paging?: { onPage?: (files: unknown[]) => void }) => {
         paging?.onPage?.([{ path: "src/a.ts", entry: { contentHash: hash, factsHash: "f" }, facts }]); // page 1 lands
         throw new Error("page 2 failed");
       },
+      save: async () => undefined,
       settled: async () => undefined,
     } as unknown as FactGraphStore;
     const extracted: string[] = [];

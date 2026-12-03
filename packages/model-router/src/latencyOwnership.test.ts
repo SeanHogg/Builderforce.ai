@@ -21,10 +21,10 @@ describe('regression: the latency rule has ONE owner (run-policy)', () => {
 
   it('latencyDemotion demotes exactly at run-policy’s ratio', () => {
     const samples = { primary: [100], within: [100 * RP_RATIO], over: [100 * RP_RATIO + 1] };
-    const input = { primary: 'primary', samples };
+    const input = { primary: 'primary', latency: samples };
     expect(latencyDemotion('within', input)).toBe(0);
     expect(latencyDemotion('over', input)).toBe(1);
-    expect(latencyDemotion('over', { ...input, primaryDown: true })).toBe(0);
+    expect(latencyDemotion('over', { ...input, primaryUnavailable: true })).toBe(0);
     expect(latencyDemotion('unmeasured', input)).toBe(0);
   });
 });

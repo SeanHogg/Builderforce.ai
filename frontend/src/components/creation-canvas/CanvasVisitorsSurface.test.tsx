@@ -85,11 +85,11 @@ describe('CanvasVisitorsSurface', () => {
     renderSurface();
     const home = await screen.findByTestId('insights-home');
     expect(home).toHaveAttribute('data-site', 'site-1');
-    // The Brain docks right by default, so the panel docks left …
-    expect(home).toHaveAttribute('data-side', 'left');
+    // The Brain docks left by default, so the panel docks right …
+    expect(home).toHaveAttribute('data-side', 'right');
     // … and flips when the Brain moves.
-    act(() => { writeBrainDockPreferences({ ...DEFAULT_BRAIN_DOCK_PREFERENCES, side: 'left' }); });
-    expect(screen.getByTestId('insights-home')).toHaveAttribute('data-side', 'right');
+    act(() => { writeBrainDockPreferences({ ...DEFAULT_BRAIN_DOCK_PREFERENCES, side: 'right' }); });
+    expect(screen.getByTestId('insights-home')).toHaveAttribute('data-side', 'left');
   });
 
   it('says so when the board has no app to record', () => {

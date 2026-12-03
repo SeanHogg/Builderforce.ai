@@ -136,8 +136,12 @@ describe("rows already in the main journal move into their partitions (AE-G077)"
       String(path).endsWith(V4_JOURNAL_FILE) && typeof rest[0] === "number"
         ? Promise.reject(new Error("disk full"))
         : (real as (...args: unknown[]) => unknown)(path, ...rest)) as never);
-    const crashing = createDurableLocalFirstStore(root, { partitions: ALL, ...PROMOTE });
-    await expect(crashing.read(async () => undefined)).rejects.toThrow("disk full");
+    // The move runs behind the read: its failure is reported (onBackgroundError), the read itself still answers.
+    const reported: unknown[] = [];
+    const crashing = createDurableLocalFirstStore(root, { partitions: ALL, ...PROMOTE, onBackgroundError: (error) => { reported.push(error); } });
+    await crashing.read(async () => undefined);
+    await crashing.flush();
+    expect(reported.some((error) => String(error).includes("disk full"))).toBe(true);
     refuse.mockRestore();
     expect(partitionFiles(root, "usage").length).toBeGreaterThan(0); // the leftover a crash leaves
     expect(rowsOfType(mainOf(root)!, "usage")).toHaveLength(5); // main is exactly as it was
@@ -174,5 +178,6 @@ describe("rows already in the main journal move into their partitions (AE-G077)"
     expect(await readUsage(store)).toHaveLength(5);
     store.releasePartitions?.("usage");
     expect(await readUsage(store)).toEqual(["u1:10", "u2:20", "u3:30", "u4:40", "u5:50"]);
+    await store.flush(); // the fold of main the move queued must settle before the directory is removed
   });
 });

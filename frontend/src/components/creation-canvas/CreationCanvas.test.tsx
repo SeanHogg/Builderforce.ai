@@ -1335,8 +1335,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const resizer = screen.getByRole('separator', { name: 'Resize Brain chat' });
     expect(resizer).toHaveAttribute('aria-valuenow', '330');
 
-    // Brain is docked right, so widening it means dragging its edge leftwards.
-    fireEvent.keyDown(resizer, { key: 'ArrowLeft' });
+    // Brain is docked left by default, so widening it means dragging its edge rightwards.
+    fireEvent.keyDown(resizer, { key: 'ArrowRight' });
     expect(screen.getByRole('separator', { name: 'Resize Brain chat' })).toHaveAttribute('aria-valuenow', '354');
     expect(JSON.parse(localStorage.getItem('builderforce:create:brain-dock')!)).toMatchObject({ width: 354 });
 

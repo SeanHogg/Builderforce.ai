@@ -69,7 +69,7 @@ export function CanvasAppSurface({ nodes, session, persistence, sessionTitle, en
   const { app, apps, createApp, importCards, selectApp } = session;
   // The way out is a visible control, not only the switcher chip and Escape — the same
   // "Back to the board" every object surface wears. A lens whose HOME is this surface
-  // (Studio) has nowhere to leave to, so it draws none.
+  // has nowhere to leave to, so it draws none.
   const { lens } = useCanvasSessionFacts();
   const leaves = canvasLensExit(canvasLensDefinition(lens), 'app') != null;
   // Recomputed only when a card's content changes, never on a drag (see `appCardSignature`).

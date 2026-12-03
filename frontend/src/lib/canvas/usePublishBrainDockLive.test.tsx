@@ -12,9 +12,9 @@ const dockAt = (right: number) => {
   return el;
 };
 
-const wrap = (onScreen: boolean) => ({ children }: { children: ReactNode }) => (
-  <BoardOnScreenProvider onScreen={onScreen}>{children}</BoardOnScreenProvider>
-);
+const wrap = (onScreen: boolean) => function BoardWrapper({ children }: { children: ReactNode }) {
+  return <BoardOnScreenProvider onScreen={onScreen}>{children}</BoardOnScreenProvider>;
+};
 
 afterEach(() => vi.unstubAllGlobals());
 

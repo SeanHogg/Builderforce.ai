@@ -55,16 +55,17 @@ describe("runViewBuild (AE-G077)", () => {
   });
 
   it("the second load of a moved graph is written as a delta, and reads as the whole graph", async () => {
+    // A base big enough that one added node is a small delta: a small graph's delta outweighs half its base and compacts to a full write.
     const lastSeen = { storageDir: dir, key: "k", scopes: [] };
-    built.graph = graph(5);
+    built.graph = graph(60);
     await runViewBuild(request({ lastSeen }), stores);
-    built.graph = graph(6);
+    built.graph = graph(61);
     const second = await runViewBuild(request({ lastSeen }), stores);
     if (!second || "unchanged" in second) throw new Error("expected a graph");
     expect(second.summary.lastSeen).toMatchObject({ outcome: "written", mode: "delta" });
     const read = (await readLastSeen(dir, "k"))!;
-    expect(read.graph.nodes).toHaveLength(6);
-    expect(read.graph.scope.digest).toBe("d6");
+    expect(read.graph.nodes).toHaveLength(61);
+    expect(read.graph.scope.digest).toBe("d61");
     expect(read.graph).toEqual(second.graph);
   });
 
