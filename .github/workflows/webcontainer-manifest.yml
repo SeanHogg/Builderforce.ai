@@ -39,6 +39,7 @@ jobs:
         with:
           node-version: 24
       - uses: ./.github/actions/preview-dotnet-bundle
+        id: dotnet
       - name: Install preview hosts and Chromium
         run: |
           pnpm --dir frontend install --frozen-lockfile
@@ -50,7 +51,7 @@ jobs:
       - name: Run browser and IDE manifest scenarios
         working-directory: qa-e2e
         env:
-          BFWC_DOTNET_BUNDLE: ${{ github.workspace }}/runtime-source/packages/browser/dotnet-host/out
+          BFWC_DOTNET_BUNDLE: ${{ steps.dotnet.outputs.dir }}
         run: pnpm exec playwright test -c playwright.offline.config.ts tests/webcontainer-manifest.spec.ts tests/webcontainer-agent-recovery.spec.ts
       - uses: actions/upload-artifact@v4
         if: failure()

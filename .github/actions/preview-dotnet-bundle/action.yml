@@ -1,5 +1,5 @@
 name: Build the repaired preview .NET host
-description: Build the assembly repair when it matches the installed runtime.
+description: Build the assembly repair when it matches the installed runtime; otherwise unpack the published bundle.
 inputs:
   lockfile:
     description: The pnpm lockfile for the host being built.
@@ -8,6 +8,9 @@ outputs:
   matched:
     description: Whether this runtime uses the repaired bundle.
     value: ${{ steps.source.outputs.matched }}
+  dir:
+    description: The .NET runtime bundle directory for the installed runtime (repaired build or published package).
+    value: ${{ steps.bundle.outputs.dir }}
 runs:
   using: composite
   steps:
@@ -24,6 +27,7 @@ runs:
         if (!version) throw new Error('The host lockfile has no exact WebContainers version.');
         console.log('matched=' + (version === repair.runtimeVersion));
         console.log('commit=' + repair.commit);
+        console.log('version=' + version);
         JS
     - uses: actions/checkout@v7
       if: steps.source.outputs.matched == 'true'
@@ -36,3 +40,29 @@ runs:
       if: steps.source.outputs.matched == 'true'
       with:
         root: runtime-source
+    # No repair for this runtime: its release published the bundle to npm at the same version.
+    - id: bundle
+      shell: bash
+      env:
+        MATCHED: ${{ steps.source.outputs.matched }}
+        RUNTIME_VERSION: ${{ steps.source.outputs.version }}
+      run: |
+        node --input-type=module >> "$GITHUB_OUTPUT" <<'JS'
+        import { execFileSync } from 'node:child_process';
+        import { mkdirSync } from 'node:fs';
+        import { join } from 'node:path';
+        import { DOTNET_BUNDLE_PACKAGE, bundleProblems } from './scripts/lib/dotnetRuntimeBundle.mjs';
+        if (process.env.MATCHED === 'true') {
+          console.log('dir=' + join(process.env.GITHUB_WORKSPACE, 'runtime-source/packages/browser/dotnet-host/out'));
+          process.exit(0);
+        }
+        const work = join(process.env.RUNNER_TEMP, 'dotnet-bundle');
+        mkdirSync(work, { recursive: true });
+        const spec = `${DOTNET_BUNDLE_PACKAGE}@${process.env.RUNTIME_VERSION}`;
+        const tarball = execFileSync('npm', ['pack', spec, '--pack-destination', work, '--silent'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim().split('\n').pop();
+        execFileSync('tar', ['-xzf', join(work, tarball), '-C', work]);
+        const dir = join(work, 'package');
+        const problems = bundleProblems(dir);
+        if (problems.length > 0) throw new Error(`${spec} does not match its manifest:\n  ${problems.join('\n  ')}`);
+        console.log('dir=' + dir);
+        JS
