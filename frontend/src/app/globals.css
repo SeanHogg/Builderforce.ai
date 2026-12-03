@@ -2522,7 +2522,7 @@ html[data-theme='light'] .nebula {
   width: 16px;
   height: 2px;
   margin: 7px auto 5px;
-  border-radius: 1px;
+  border-radius: var(--radius-full);
   background: var(--stage-hue, var(--border));
 }
 .nav-stage[data-stage='idea'] { --stage-hue: var(--stage-idea); }
@@ -4076,7 +4076,7 @@ select.input option {
   width: 2px;
   height: 36px;
   margin-top: -18px;
-  border-radius: 1px;
+  border-radius: var(--radius-full);
   background: var(--border-subtle);
   opacity: 0;
   transition: opacity 0.15s;

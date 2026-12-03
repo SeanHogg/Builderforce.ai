@@ -19,8 +19,8 @@
 .card { display:flex; flex-direction:column; min-height:72px; overflow:hidden; border:1px solid var(--border-subtle); border-radius:var(--radius-lg); background:var(--bg-elevated); color:var(--text-primary); text-decoration:none; }
 .card:hover, .card:focus-visible { border-color:var(--text-muted); }
 .thumb { position:relative; height:96px; display:grid; place-items:center; overflow:hidden; border-bottom:1px solid var(--border-subtle); background:color-mix(in srgb,var(--stage,var(--text-muted)) 12%,var(--bg-elevated)); }
-.thumb::before { content:''; position:absolute; left:14%; right:14%; top:18%; height:10px; border-radius:3px; background:color-mix(in srgb,var(--stage,var(--text-muted)) 38%,transparent); }
-.thumb::after { content:''; position:absolute; left:14%; width:38%; bottom:18%; height:28px; border-radius:3px; background:color-mix(in srgb,var(--stage,var(--text-muted)) 24%,transparent); }
+.thumb::before { content:''; position:absolute; left:14%; right:14%; top:18%; height:10px; border-radius:var(--radius-sm); background:color-mix(in srgb,var(--stage,var(--text-muted)) 38%,transparent); }
+.thumb::after { content:''; position:absolute; left:14%; width:38%; bottom:18%; height:28px; border-radius:var(--radius-sm); background:color-mix(in srgb,var(--stage,var(--text-muted)) 24%,transparent); }
 .initial { position:relative; z-index:1; font-size:var(--font-size-card-title); font-weight:700; color:color-mix(in srgb,var(--stage,var(--text-muted)) 70%,var(--text-primary)); }
 .meta { display:grid; gap:4px; padding:10px 12px 12px; min-width:0; }
 .name { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

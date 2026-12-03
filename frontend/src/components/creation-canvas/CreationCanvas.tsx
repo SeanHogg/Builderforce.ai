@@ -915,9 +915,8 @@ export function CreationCanvas({ sessionId, persistence = 'server', lens = 'canv
    * passes the push; an embedding host passes nothing and the button is not drawn.
    */
   onExitToLibrary?: () => void }) {
-  // The 3D scene publishes its view commands to the canvas rail rather than
-  // carrying a toolbar of its own, so both live under one provider — and the app
-  // surface publishes ITS controls into the session bar for the same reason, which
-  // is what leaves this canvas with one bar instead of one per runtime.
+  // The 3D scene publishes its view commands to the canvas rail rather than carrying a toolbar of its own, so both
+  // live under one provider — and the app surface publishes ITS controls into the session bar for the same reason,
+  // which is what leaves this canvas with one bar instead of one per runtime.
   return <ReactFlowProvider><Canvas3DControlsProvider><CanvasSurfaceActionsProvider><CanvasInner sessionId={sessionId} persistence={persistence} lens={lens} initialFocusId={initialFocusId} initialShareOpen={initialShareOpen} initialPrompt={initialPrompt} initialPresent={initialPresent} initialModelComparisonIds={initialModelComparisonIds} stageActive={stageActive} hostSurfaces={hostSurfaces} initialSurface={initialSurface} onExitToLibrary={onExitToLibrary} /></CanvasSurfaceActionsProvider></Canvas3DControlsProvider></ReactFlowProvider>;
 }
