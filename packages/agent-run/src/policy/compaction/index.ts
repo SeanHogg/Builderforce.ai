@@ -44,7 +44,7 @@
  */
 
 import { createHistoryCompactionHook, type HistoryCompactionPorts } from "./history.js";
-import type { CostLeverId, RunMessage } from "../../contract.js";
+import type { CostLeverId } from "../../contract.js";
 import type { CompactionHook, CompactionResult, PolicyContext } from "../hooks.js";
 import {
   C9_TIER_LEVER,
@@ -58,15 +58,12 @@ import { turnRouting } from "../model/index.js";
 import { foldRows } from "./fold.js";
 import { handOff } from "./modelHandOff.js";
 import { replyReserve, servingModel } from "./reserve.js";
-import { toPackRow, toRunRow } from "./rows.js";
 
 /** Cost lever C2 — mask stale tool-result observations before packing. */
 const C2_MASK_LEVER: CostLeverId = "c2_observation_masking";
 /** How many recalled entries the dropped-middle note may draw on. */
 const RECALL_LIMIT = 8;
 
-/** A RunMessage row, widened to what the packer reads (content stays a string). */
-type Row = RunMessage & Record<string, unknown>;
 
 /** The compaction options a hook decides for a run (so adapters can override). */
 export interface CompactionHookOptions {
