@@ -34,6 +34,12 @@ export interface L3Job {
    * cache is never read — and what it measured overwrites that cache's entries for this tree.
    */
   fresh?: boolean;
+  /**
+   * The review plan's Merkle root over the tree the job analyses (`ReviewPlan.merkleRoot`): the tree identity of the shared cache's
+   * key AND, for a root git cannot name, of the on-disk L3 cache's key (`indexerL3Binding`) — so an unchanged tree is a cache hit
+   * after a host restart too. Absent ⇒ git names the tree (and no repository means no on-disk entry), as before.
+   */
+  treeDigest?: string;
 }
 
 /** A fresh job's binding to THE L3 cache: never served from it, still written — the new result replaces the stale entry. */
@@ -51,7 +57,7 @@ export function writeOnlyBinding<B extends L3CacheBinding>(binding: B): B {
 
 /** The analysis of `job`, in THIS thread: the ONE implementation the worker and the fallback share. */
 export function runL3Job(job: L3Job, hooks: WorkspaceExtractedHooks = {}): Promise<WorkspaceExtracted> {
-  const l3 = job.l3RootPath ? indexerL3Binding(job.l3RootPath) : undefined;
+  const l3 = job.l3RootPath ? indexerL3Binding(job.l3RootPath, job.treeDigest) : undefined;
   return analyseWorkspaceExtracted({
     caps: buildLocalCapabilityProvider(job.folderPath),
     rootId: job.rootId,

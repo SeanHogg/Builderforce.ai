@@ -4,7 +4,9 @@ import { normalizeModelComparisonIds } from '@/lib/modelComparisonRequest';
 import { canvasSurfaceDefinition, type CanvasSurfaceId, writeCanvasSurface } from '@/lib/canvasSurfaces';
 import { readCanvasBarCollapsed, writeCanvasBarCollapsed } from '@/lib/canvasChrome';
 import { type CanvasPromptPlacement, DEFAULT_CANVAS_PROMPT_PLACEMENT, readCanvasPromptPlacement, writeCanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
-import { type CanvasPhase, readChosenCanvasPhase, surfacesForPhase, writeCanvasPhase } from '@/lib/canvasPhases';
+import { type CanvasPhase, readChosenCanvasPhase, writeCanvasPhase } from '@/lib/canvasPhases';
+import { viewForStage, workspaceViewDefinition } from '@/lib/workspaceViews';
+import { useReadingRequest } from '../canvasSurfaceActions';
 import { frontierPhase, readinessSignals, type ReadinessNode } from '@/lib/canvasPhaseReadiness';
 import { useCanvasPhaseReadiness } from './useCanvasPhaseReadiness';
 
@@ -132,14 +134,20 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
     ?? storedPhase
     ?? (loadedFrontier?.sessionId === sessionId ? loadedFrontier.phase : undefined)
     ?? frontier;
-  const setPhase = useCallback((next: CanvasPhase) => {
+  const { request: requestReading } = useReadingRequest();
+  const setPhase = useCallback((next: CanvasPhase, options?: { keepSurface?: boolean }) => {
     setPhaseState({ sessionId, phase: next });
     writeCanvasPhase(next, sessionId);
-    // Additive narrowing (see `surfacesForPhase`), so this only ever RESETS the surface
-    // when the one already open falls outside the new phase's offer — pressing Make
-    // while reading the app it built must not silently pull the reader back to the
-    // board over a surface the new phase would still have shown them.
-    if (!surfacesForPhase(next).includes(surface)) setSurface('graph');
-  }, [sessionId, surface, setSurface]);
+    // A lens lifting the phase floor only needs the phase OFFERED (`useCanvasLens`) — it is not
+    // the person selecting a stage, so it must not move them off the view they are on.
+    if (options?.keepSurface) return;
+    // Selecting a stage OPENS that stage's default view (`lib/workspaceViews.ts`: Idea and
+    // Reach the board, Make the preview, Run the runs, Measure the insights). Every default
+    // surface is in its own phase's offer, so this also covers what the old narrowing did —
+    // never leaving the reader on a surface the new phase does not offer.
+    const view = workspaceViewDefinition(viewForStage(next));
+    if (view.reading) requestReading(view.reading);
+    setSurface(view.surface);
+  }, [sessionId, setSurface, requestReading]);
   return { comparisonModelIds, setSurfaceState, surfaceTarget, surface, exitSurface, surfaceDef, setSurface, promptPlacement, setPromptPlacement, barCollapsed, phase, setPhase, phaseReadiness, settleLoadedPhase, setBarCollapsed };
 }

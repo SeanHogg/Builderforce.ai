@@ -192,15 +192,50 @@ export async function removeUnreferencedPartitions(directory: string, referenced
   return removed;
 }
 
+/** How long a set-aside partition file is kept before it is pruned. */
+export const SET_ASIDE_RETENTION_MS = 7 * 86_400_000;
+
+/**
+ * Delete the `<file>.orphaned-<time>` files older than `maxAgeMs` (by the time in their name). A file that will
+ * not go stays for the next pass and is REPORTED. Returns the number removed.
+ */
+export async function pruneSetAsidePartitions(
+  directory: string,
+  onError: (error: unknown) => void,
+  now: number = Date.now(),
+  maxAgeMs: number = SET_ASIDE_RETENTION_MS,
+): Promise<number> {
+  let names: string[];
+  try {
+    names = await fs.readdir(nodePath.join(directory, PARTITIONS_DIR));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
+    onError(error);
+    return 0;
+  }
+  let removed = 0;
+  for (const name of names) {
+    const stamp = /\.orphaned-(\d+)$/.exec(name);
+    if (!stamp || now - Number(stamp[1]) <= maxAgeMs) continue;
+    try {
+      await fs.rm(nodePath.join(directory, PARTITIONS_DIR, name), { force: true });
+      removed += 1;
+    } catch (error) {
+      onError(error);
+    }
+  }
+  return removed;
+}
+
 /**
  * Set aside every partition file no pointer names, instead of deleting it: a v4 journal that was quarantined
  * can leave partitions that hold the only copy of real messages. Renamed `<file>.orphaned-<time>` (no longer
- * a `.journal`, so nothing reads or lists it). Returns the names set aside.
+ * a `.journal`, so nothing reads or lists it). Returns the names set aside. `only`: set aside just the files it accepts.
  */
-export async function setAsideUnreferencedPartitions(directory: string, referenced: ReadonlySet<string>): Promise<string[]> {
+export async function setAsideUnreferencedPartitions(directory: string, referenced: ReadonlySet<string>, only?: (file: string) => boolean): Promise<string[]> {
   const aside: string[] = [];
   for (const file of await listPartitionFiles(directory)) {
-    if (referenced.has(file)) continue;
+    if (referenced.has(file) || (only && !only(file))) continue;
     const target = `${file}.orphaned-${Date.now()}`;
     await fs.rename(nodePath.join(directory, file), nodePath.join(directory, target));
     aside.push(target);

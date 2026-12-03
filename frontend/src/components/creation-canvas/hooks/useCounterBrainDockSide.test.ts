@@ -11,9 +11,9 @@ import {
 afterEach(() => { window.localStorage.clear(); });
 
 describe('useCounterBrainDockSide', () => {
-  it('is the opposite of the default dock (right) when nothing is stored', () => {
+  it('regression: is the opposite of the default dock (LEFT) when nothing is stored', () => {
     const { result } = renderHook(() => useCounterBrainDockSide());
-    expect(result.current).toBe('left');
+    expect(result.current).toBe('right');
   });
 
   it('reads the stored dock side', () => {
@@ -24,16 +24,16 @@ describe('useCounterBrainDockSide', () => {
 
   it('flips live when the dock moves in this tab', () => {
     const { result } = renderHook(() => useCounterBrainDockSide());
-    expect(result.current).toBe('left');
-    act(() => { writeBrainDockPreferences({ ...DEFAULT_BRAIN_DOCK_PREFERENCES, side: 'left' }); });
     expect(result.current).toBe('right');
     act(() => { writeBrainDockPreferences({ ...DEFAULT_BRAIN_DOCK_PREFERENCES, side: 'right' }); });
     expect(result.current).toBe('left');
+    act(() => { writeBrainDockPreferences({ ...DEFAULT_BRAIN_DOCK_PREFERENCES, side: 'left' }); });
+    expect(result.current).toBe('right');
   });
 
-  it('follows a lens that forces the dock (Studio docks the Brain left)', () => {
+  it('regression: neither lens forces the dock any more — a saved side wins in Studio and on the canvas alike', () => {
     window.localStorage.setItem(BRAIN_DOCK_STORAGE_KEY, JSON.stringify({ ...DEFAULT_BRAIN_DOCK_PREFERENCES, side: 'right' }));
-    expect(renderHook(() => useCounterBrainDockSide('studio')).result.current).toBe('right');
+    expect(renderHook(() => useCounterBrainDockSide('studio')).result.current).toBe('left');
     expect(renderHook(() => useCounterBrainDockSide('canvas')).result.current).toBe('left');
   });
 

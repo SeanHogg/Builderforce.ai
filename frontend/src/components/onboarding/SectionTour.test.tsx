@@ -1,0 +1,117 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { SectionTour } from './SectionTour';
+
+const STEPS = [
+  { title: 'First stop', body: 'First body', target: '#first' },
+  { title: 'Second stop', body: 'Second body', target: '#second' },
+];
+
+function renderTour(overrides: Partial<React.ComponentProps<typeof SectionTour>> = {}) {
+  const handlers = { onStart: vi.fn(), onCancel: vi.fn(), onNext: vi.fn(), onBack: vi.fn() };
+  render(
+    <div>
+      <button type="button">behind</button>
+      <SectionTour
+        phase="offer" step={0} steps={STEPS} label="Tour" offerTitle="Offer title" offerBody="Offer body"
+        startLabel="Show me round" cancelLabel="Not now" closeLabel="Close" backLabel="Back" nextLabel="Next" finishLabel="Done"
+        stepLabel={(current, total) => `Stop ${current} of ${total}`}
+        {...handlers}
+        {...overrides}
+      />
+    </div>,
+  );
+  return handlers;
+}
+
+describe('SectionTour — a non-modal card', () => {
+  it('regression: renders a labelled region, not a modal dialog, and blocks nothing', () => {
+    renderTour();
+    const card = screen.getByRole('region', { name: 'Tour' });
+    expect(card).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('[aria-modal]')).toBeNull();
+    // No scrim: the portal root passes pointer events through (only the card takes them),
+    // so the surface behind stays clickable.
+    const root = card.parentElement as HTMLElement;
+    expect(root.className).toMatch(/root/);
+    expect(root.querySelectorAll('[class*="veil"]')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'behind' })).toBeEnabled();
+  });
+
+  it('offers Not now and Show me round', () => {
+    const handlers = renderTour();
+    expect(screen.getByText('Offer title')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(handlers.onCancel).toHaveBeenCalledWith('cancel');
+    fireEvent.click(screen.getByRole('button', { name: 'Show me round' }));
+    expect(handlers.onStart).toHaveBeenCalled();
+  });
+
+  it('steps with Close / Next, and Done on the last stop', () => {
+    const handlers = renderTour({ phase: 'active', step: 0 });
+    expect(screen.getByText('Stop 1 of 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(handlers.onNext).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(handlers.onCancel).toHaveBeenCalledWith('close');
+  });
+
+  it('shows Done on the final stop', () => {
+    renderTour({ phase: 'active', step: 1 });
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+  });
+
+  it('dismisses on Escape', () => {
+    const handlers = renderTour();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(handlers.onCancel).toHaveBeenCalledWith('escape');
+  });
+
+  it('regression: re-measures its host when the host resizes, not only on window resize', () => {
+    let notify: () => void = () => {};
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { notify = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    let left = 40;
+    const { container } = render(
+      <div data-testid="host">
+        <SectionTour
+          phase="offer" step={0} steps={STEPS} label="Tour" offerTitle="t" offerBody="b"
+          startLabel="Go" cancelLabel="No" closeLabel="Close" backLabel="Back" nextLabel="Next" finishLabel="Done"
+          stepLabel={(c, n) => `${c}/${n}`} onStart={vi.fn()} onCancel={vi.fn()} onNext={vi.fn()} onBack={vi.fn()}
+        />
+      </div>,
+    );
+    const host = container.querySelector('[data-testid="host"]') as HTMLElement;
+    host.getBoundingClientRect = () => ({ left, right: left + 300, top: 0, bottom: window.innerHeight, width: 300, height: window.innerHeight }) as DOMRect;
+    act(() => notify());
+    const card = screen.getByRole('region', { name: 'Tour' });
+    expect(card.style.left).toBe(`${left + 16}px`);
+    left = 200; // the rail collapsed or the dock was dragged
+    act(() => notify());
+    expect(card.style.left).toBe(`${left + 16}px`);
+    vi.unstubAllGlobals();
+  });
+
+  it('marks the decorative spotlight aria-hidden', async () => {
+    const target = document.createElement('div');
+    target.id = 'first';
+    target.getBoundingClientRect = () => ({ top: 10, left: 10, width: 50, height: 20, right: 60, bottom: 30 }) as DOMRect;
+    Object.defineProperty(target, 'offsetParent', { value: document.body });
+    target.scrollIntoView = () => {};
+    document.body.appendChild(target);
+    renderTour({ phase: 'active', step: 0 });
+    const spot = await screen.findByTestId('section-tour-highlight');
+    expect(spot).toHaveAttribute('aria-hidden', 'true');
+    target.remove();
+  });
+
+  it('renders no card while idle', () => {
+    renderTour({ phase: 'idle' });
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+});

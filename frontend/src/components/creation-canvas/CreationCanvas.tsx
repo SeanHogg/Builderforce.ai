@@ -121,8 +121,9 @@ import { useCanvasSessionActionHandlers } from './chrome/useCanvasSessionActionH
 import { CanvasComposer } from './CanvasComposer';
 import { useAppAgentDeclarationHost } from './agents/useAppAgentDeclarationHost';
 import { useCanvasPromptPlacement } from './chrome/useCanvasPromptPlacement';
+import { useCanvasComposerSeed } from '@/lib/brain/canvasComposerSeed';
 import { canvasLensDefinition, type CanvasLens } from '@/lib/canvasLens';
-import { CanvasLensBar } from './chrome/CanvasLensBar';
+import { CanvasStatusBar } from './chrome/CanvasStatusBar';
 import { useCanvasLens } from './hooks/useCanvasLens';
 import { useCanvasEntryApp } from './hooks/useCanvasEntryApp';
 import type { CanvasScopeMode } from './chrome/CanvasScopeChip';
@@ -728,6 +729,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
      and is deliberately NOT part of the Brain surface: it stays reachable whether Brain
      is inline in its Object, docked to either edge, or closed entirely. */
   const { brainDockDrawn, placement: effectivePromptPlacement, inBrainPanel: promptInBrainPanel } = useCanvasPromptPlacement({ hostOwnsSurface: !!hostSurfaces?.[surface], brainIsSurface: surfaceDef.brainIsSurface, preference: promptPlacement, setPreference: setPromptPlacement, brainSurfaceOpen, brainPlacement, lensPlacement: lensDef.promptPlacement, askingMode: modeGate.asking });
+  const composerSeedFocus = useCanvasComposerSeed({ value: prompt, setValue: setPrompt, reveal: () => { if (effectivePromptPlacement === 'closed') setPromptPlacement('float'); } });
   // A reader who may not write is offered no way to declare an agent in the app.
   const agentDeclaration = useAppAgentDeclarationHost(canEdit ? boardProjectId : null, setNotice);
   /** THE ONE COMPOSER — see `CanvasComposer`. One element, drawn in exactly one of
@@ -741,7 +743,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
     memoryProjectId={evermindProjectId} memoryLoading={memoryLoading} onTwilioJourney={setTwilioPromptSelected} applyTemplate={applyTemplate} conversationStarted={brainMessages.length > 0}
     input={{
       // NEVER disabled while Brain works: an empty composer offers Stop, typing queues the next turn.
-      value: prompt, onChange: setPrompt, running: thinking, onStop: stopCanvasRun, queued: queuedTurns, modeGate, composerId: canvasComposerId,
+      value: prompt, onChange: setPrompt, focusToken: composerSeedFocus, running: thinking, onStop: stopCanvasRun, queued: queuedTurns, modeGate, composerId: canvasComposerId,
       onAttach: attachCanvasArtifact, onAddContext: openObjectPicker, autoMode: autoApply, onAutoModeChange: setAutoApplyMode,
       modelSelection, modelOptions: canvasModelOptions, onModelSelectionChange: setModelSelection, modelIdentity,
       chatMode: sessionMode, onChatModeChange: setSessionMode, memoryEnabled, onMemoryChange: setMemoryMode,
@@ -790,9 +792,8 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
         phoneViewport={phoneViewport} topChromeRef={topChromeSpaceRef} title={title} surface={surface} setSurface={setSurface}
         collapsed={barCollapsed} roster={rosterMembers} share={sessionActionHandlers.share} inviteMenu={inviteMenu} boardMenu={boardMenuChrome} onExitToLibrary={onExitToLibrary} notice={notice}
       />}
-      {/* A lens with no command bar draws its own one-row bar instead, and it owns the top
-          band: ONE host for `--canvas-top-chrome-space` at a time. */}
-      {!lensDef.chrome.commandBar && <CanvasLensBar hostRef={topChromeSpaceRef} title={title} notice={notice} home={lensState.home} returnHome={lensState.returnHome} busy={thinking} />}
+      {/* The status bar under the stage for every view the App workspace does not cover (it draws the same facts at its own foot). */}
+      {!hostSurfaces && !presentMode && surface !== 'app' && <CanvasStatusBar appId={sessionApp.app?.store.id ?? null} openApp={showApp} />}
       <CanvasNodePanelHost nodePanel={nodePanel} setNodePanel={setNodePanel} anchorFrom={anchorFrom} presentMode={presentMode} nodes={nodes} editable={canEdit && !lockBlocked} updateNodeData={updateNodeData} setInspectorFocus={setInspectorFocus} setSurface={setSurface} inspectorValue={inspectorValue} />
 
       <CanvasObjectPickerHost objectPicker={objectPicker} setObjectPicker={setObjectPicker} onPick={pickObject} />

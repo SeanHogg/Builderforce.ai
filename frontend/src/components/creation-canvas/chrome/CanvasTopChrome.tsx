@@ -5,6 +5,7 @@ import { CanvasPhoneAppBar } from '../CanvasPhoneAppBar';
 import { CanvasSurfaceStrip } from '../CanvasSurfaceStrip';
 import { CanvasSessionPill } from '../CanvasSessionPill';
 import { PhaseModalitySelector } from '../PhaseModalitySelector';
+import { WorkspaceViewBar } from './WorkspaceViewBar';
 import { useCanvasSurfaceDefinition } from '../canvasSurfaceContext';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
 import { CanvasPhasePath } from '../phase/CanvasPhasePath';
@@ -81,6 +82,7 @@ export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, s
           {...(onExitToLibrary ? { onBack: onExitToLibrary } : {})}
         />
         <CanvasSurfaceStrip surface={surface} onChange={setSurface} />
+        {phoneViewport && <WorkspaceViewBar surface={surface} setSurface={setSurface} collapsed={collapsed} />}
         {phoneViewport && pathInChrome && <CanvasPhasePath />}
       </div>
       <CanvasSessionPill notice={notice} />
@@ -95,9 +97,16 @@ export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, s
           the taller of the two things on the top line; on a phone the app-bar wrapper
           above is measured instead, because this one is `display:none` there and a
           hidden box measures zero. */}
-      {canvasChromeShows('surfaces', collapsed) && <div ref={phoneViewport ? undefined : topChromeRef} className={`${commandBarStyles.floatCard} ${commandBarStyles.surfaceChips}`}>
-        <PhaseModalitySelector phase={phase} onPhaseChange={setPhase} surface={surface} onSurfaceChange={setSurface} />
-        {!phoneViewport && pathInChrome && <CanvasPhasePath />}
+      {/* THE ONE VIEW BAR is the card's first row on a desktop (and stays when the rest is
+          folded away — the views are how you move, so they are never collapsed out of reach).
+          `width: max-content` because an absolutely placed card would otherwise shrink to
+          the half of the shell right of its anchor and scroll its own tabs. */}
+      {(!phoneViewport || canvasChromeShows('surfaces', collapsed)) && <div ref={phoneViewport ? undefined : topChromeRef} style={{ width: 'max-content' }} className={`${commandBarStyles.floatCard} ${commandBarStyles.surfaceChips}`}>
+        {!phoneViewport && <WorkspaceViewBar surface={surface} setSurface={setSurface} collapsed={collapsed} />}
+        {canvasChromeShows('surfaces', collapsed) && <>
+          <PhaseModalitySelector phase={phase} onPhaseChange={setPhase} surface={surface} onSurfaceChange={setSurface} />
+          {!phoneViewport && pathInChrome && <CanvasPhasePath />}
+        </>}
       </div>}
   </>;
 }

@@ -6,6 +6,7 @@ import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { BoardOnScreenProvider } from '@/lib/canvas/BoardOnScreenContext';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { useOptionalLiveSession } from '@/lib/live/LiveSessionContext';
+import { usePanelAnchored } from '@/lib/canvas/panelDockLink';
 import { isStageRoute, panelOpen } from '@/lib/workbenchPolicy';
 import styles from './CanvasStage.module.css';
 
@@ -34,6 +35,11 @@ export function CanvasStage() {
 
   const active = canvas?.active ?? null;
   const onStage = isStageRoute(pathname);
+  // A panel anchored BESIDE the Brain leaves the Brain usable: the stage stays in the
+  // tab order and the accessibility tree, and the panel's own scrim (which covers only
+  // the area right of the dock) is what keeps the board under it from being pointed at.
+  const panelBesideBrain = usePanelAnchored();
+  const reachable = onStage || panelBesideBrain;
   // The board is on screen for a stage route AND behind an open panel — "the
   // panel slides OVER a board that stays mounted" (PRD 21 §0) only reads as true
   // if the board is actually visible under it. A route that keeps the whole
@@ -66,8 +72,9 @@ export function CanvasStage() {
       // seen but must be out of the tab order and out of the accessibility tree
       // while the panel owns the interaction, and a board behind a full-screen
       // route is neither seen nor reachable.
-      aria-hidden={onStage ? undefined : 'true'}
-      inert={onStage ? undefined : true}
+      data-panel-anchored={panelBesideBrain ? 'true' : undefined}
+      aria-hidden={reachable ? undefined : 'true'}
+      inert={reachable ? undefined : true}
     >
       {outOfScope && onStage && (
         <p className={styles.outOfScope} role="status">{t('outsideCurrentProject')}</p>

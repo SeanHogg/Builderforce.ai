@@ -9,24 +9,24 @@ describe('canvas lenses — the registry', () => {
     expect(ids).toEqual(['canvas', 'studio']);
   });
 
-  it('keeps the canvas lens a no-op: full chrome, nothing applied on entry', () => {
+  it('keeps the canvas lens on the Board: full chrome, nothing forced on entry', () => {
     expect(canvasLensDefinition('canvas')).toMatchObject({
       chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true },
-      surface: null, holdsSurface: false, appModality: null, phaseFloor: null, brainDock: null, promptPlacement: null,
+      initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: null, brainDock: null, promptPlacement: null,
       tours: true, appSurfaceLink: 'studio',
     });
     expect(canvasLensHome(canvasLensDefinition('canvas'))).toBeNull();
   });
 
-  it('presents Studio as prompt + preview: no canvas chrome, the App surface, a docked conversation', () => {
+  it('regression: Studio draws the SAME chrome as the canvas and differs only in its initial view', () => {
     expect(canvasLensDefinition('studio')).toMatchObject({
-      chrome: { topChrome: false, commandBar: false, shellSidebar: false, shellMobileNav: false, shellTeamBar: false },
-      surface: 'app', holdsSurface: true, appModality: 'designer', phaseFloor: 'make',
-      brainDock: { side: 'left', open: true }, promptPlacement: 'docked',
-      tours: false, appSurfaceLink: null,
+      chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true },
+      initialView: 'preview', holdsSurface: false, appModality: 'designer', phaseFloor: 'make',
+      brainDock: null, promptPlacement: null, tours: true,
     });
-    // The App surface is HOME: Escape and a revealed card come back to it, never strand.
-    expect(canvasLensHome(canvasLensDefinition('studio'))).toBe('app');
+    expect(canvasLensDefinition('studio').chrome).toEqual(canvasLensDefinition('canvas').chrome);
+    // Nothing is HOME any more: both lenses draw the switchers, so nobody is stranded on one surface.
+    expect(canvasLensHome(canvasLensDefinition('studio'))).toBeNull();
   });
 
   it('degrades an unknown id to the canvas lens rather than throwing', () => {
@@ -79,8 +79,8 @@ describe('canvasLensSessionPath — the redirect that keeps the lens', () => {
 });
 
 describe('lensChromeForRoute — what the app shell draws around a board', () => {
-  it('drops the rail, the bottom nav and the team footer for a Studio session only', () => {
-    expect(lensChromeForRoute('/studio/local-abc')).toMatchObject({ shellSidebar: false, shellMobileNav: false, shellTeamBar: false });
+  it('regression: a Studio session shows the left menu, the bottom nav and the team footer like a canvas board', () => {
+    expect(lensChromeForRoute('/studio/local-abc')).toMatchObject({ shellSidebar: true, shellMobileNav: true, shellTeamBar: true });
     expect(lensChromeForRoute('/create/local-abc')).toMatchObject({ shellSidebar: true, shellMobileNav: true, shellTeamBar: true });
     expect(lensChromeForRoute('/pricing')).toBeNull();
   });

@@ -20,6 +20,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { useCart } from '@/lib/CartContext';
 import { useIsWorkspaceAdmin } from '@/lib/rbac';
 import { useTheme } from '@/lib/useTheme';
+import type { ThemePreference } from '@/lib/theme';
 import { useOptionalMessageHub } from '@/components/messages/MessageHubContext';
 import type { IconName } from '@/components/ui/Icon';
 import { useNotificationFeed } from './NotificationFeedContext';
@@ -36,8 +37,6 @@ export interface AccountMenuRow {
   /** Navigates when set; otherwise `onSelect` runs. */
   href?: string;
   onSelect?: () => void;
-  /** A preference flipped in place — the menu stays open so the change is visible. */
-  keepsMenuOpen?: boolean;
   /** Sign out is the one row that reads as a departure rather than a jump. */
   tone?: 'danger';
 }
@@ -47,25 +46,36 @@ export interface AccountMenuSection {
   rows: AccountMenuRow[];
 }
 
+/** The Appearance control: Dark / Light / System, one segmented option each. */
+export interface AccountMenuAppearance {
+  label: string;
+  value: ThemePreference;
+  options: Array<{ id: ThemePreference; label: string; icon: IconName }>;
+  onSelect: (preference: ThemePreference) => void;
+}
+
 export interface AccountMenu {
   /** The person the menu belongs to. */
   name: string;
+  /** The workspace the person is in — the rail's avatar row shows it under the name. */
+  workspace: string | null;
   email: string;
   imageUrl: string | null;
   /** Everything waiting across every row — what the avatar's badge shows. */
   totalCount: number;
+  appearance: AccountMenuAppearance;
   sections: AccountMenuSection[];
 }
 
 export function useAccountMenu(): AccountMenu | null {
   const t = useTranslations('accountMenu');
   const tn = useTranslations('nav');
-  const { user, isAuthenticated, hasTenant, logout } = useAuth();
+  const { user, tenant, isAuthenticated, hasTenant, logout } = useAuth();
   const feed = useNotificationFeed();
   const hub = useOptionalMessageHub();
   const { count: cartCount, openCart } = useCart();
   const isWorkspaceAdmin = useIsWorkspaceAdmin();
-  const { theme, toggle: toggleTheme } = useTheme();
+  const { preference, setPreference } = useTheme();
 
   if (!isAuthenticated || !user) return null;
 
@@ -110,23 +120,23 @@ export function useAccountMenu(): AccountMenu | null {
 
   return {
     name: user.name || user.email,
+    workspace: tenant?.name ?? null,
     email: user.email,
     imageUrl: user.avatar ?? null,
     totalCount: alerts + messages + cartCount,
+    appearance: {
+      label: t('theme'),
+      value: preference,
+      options: [
+        { id: 'dark', label: t('themeDark'), icon: 'moon' },
+        { id: 'light', label: t('themeLight'), icon: 'sun' },
+        { id: 'system', label: t('themeSystem'), icon: 'monitor' },
+      ],
+      onSelect: setPreference,
+    },
     sections: [
       { id: 'waiting', rows: waiting },
       { id: 'settings', rows: settings },
-      {
-        id: 'preferences',
-        rows: [{
-          id: 'theme',
-          label: t('theme'),
-          icon: theme === 'dark' ? 'moon' : 'sun',
-          hint: theme === 'dark' ? t('themeDark') : t('themeLight'),
-          onSelect: toggleTheme,
-          keepsMenuOpen: true,
-        }],
-      },
       {
         id: 'session',
         rows: [{

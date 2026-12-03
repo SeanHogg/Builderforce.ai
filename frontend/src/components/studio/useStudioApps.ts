@@ -6,6 +6,8 @@ import { useAuth } from '@/lib/AuthContext';
 import { creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
 import { listLocalCreationSessions, listWorkspaceBoards, readLocalCreationSession } from '@/lib/pendingWork';
 import { sessionHasApp } from '@/lib/canvasSessionApp';
+import { readChosenCanvasPhase, type CanvasPhase } from '@/lib/canvasPhases';
+import { frontierPhase, readinessSignals, type ReadinessNode } from '@/lib/canvasPhaseReadiness';
 import { reportBackgroundFailure } from '@/lib/reportError';
 import { studioBoardHref, studioSessionPath } from '@/lib/studio/studioHost';
 import type { StudioCard } from './StudioCardList';
@@ -20,6 +22,16 @@ export function summaryHasApp(session: Pick<CreationSessionSummary, 'preview'>):
 }
 
 /**
+ * The arc stage an app board is at — the SAME answer the canvas gives (`useCanvasSurfaceState`):
+ * the stage someone chose for the board, else its frontier computed from what is on it. A server
+ * board's objects are not held here, so without a chosen stage it is still being made (`make`:
+ * it has an app, and nothing says it has gone live).
+ */
+export function appStageOf(sessionId: string, nodes?: readonly ReadinessNode[]): CanvasPhase {
+  return readChosenCanvasPhase(sessionId) ?? (nodes ? frontierPhase(readinessSignals(nodes)) : 'make');
+}
+
+/**
  * The boards this device holds that have an app — a guest's included, and a workspace's own, so the
  * list is whole offline. Read from the replica.
  */
@@ -29,7 +41,7 @@ async function localStudioCards(): Promise<StudioCard[]> {
   for (const entry of entries) {
     const snapshot = await readLocalCreationSession(entry.sessionId);
     if (snapshot && sessionHasApp(snapshot.nodes)) {
-      cards.push({ key: entry.sessionId, href: studioSessionPath(entry.sessionId), title: entry.title, updatedAt: entry.updatedAt, availableOffline: true });
+      cards.push({ key: entry.sessionId, href: studioSessionPath(entry.sessionId), title: entry.title, updatedAt: entry.updatedAt, availableOffline: true, stage: appStageOf(entry.sessionId, snapshot.nodes) });
     }
   }
   return cards;
@@ -64,7 +76,7 @@ export function useStudioApps(): StudioCard[] {
         if (cancelled) return;
         const held = new Set(local.map((card) => card.key));
         const server = sessions.filter(summaryHasApp).filter((session) => !held.has(session.id)).map((session) => ({
-          key: session.id, href: studioSessionPath(session.id), title: session.title, updatedAt: session.lastActivityAt,
+          key: session.id, href: studioSessionPath(session.id), title: session.title, updatedAt: session.lastActivityAt, stage: appStageOf(session.id),
         }));
         setCards([...local, ...server]);
       })

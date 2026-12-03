@@ -734,6 +734,14 @@
     "expandSidebar": "Expandir barra lateral",
     "collapseSidebar": "Contraer barra lateral",
     "closeMenu": "Cerrar menú",
+    "rail": {
+      "newApp": "Nueva app",
+      "home": "Inicio",
+      "help": "Ayuda y comentarios",
+      "leaveTitle": "¿Salir mientras Studio está construyendo?",
+      "leaveMessage": "Studio sigue trabajando en tu solicitud. Ir al inicio de Studio la detiene; tu app y todo lo construido hasta ahora se quedan en este lienzo.",
+      "leaveConfirm": "Salir de todos modos"
+    },
     "bottom": {
       "product": "Producto",
       "pricing": "Precios",
@@ -1642,7 +1650,9 @@
       "aria": "Elemento elegido:",
       "remove": "Quitar el elemento elegido",
       "unresolved": "No se puede localizar el código de ese elemento. Descríbelo en el cuadro de texto.",
-      "whereSelector": "En {page}: {selector}"
+      "whereSelector": "En {page}: {selector}",
+      "whereContext": "Preguntando al Brain sobre: {label}",
+      "ariaContext": "Preguntando al Brain sobre:"
     },
     "releases": {
       "title": "Versiones anteriores",
@@ -5625,6 +5635,10 @@
     "title": "Calidad del producto",
     "subtitle": "Cada error de tu producto: ingerido, agrupado y listo para corregir.",
     "copyDiagnosticsAria": "Copiar todos los grupos de errores coincidentes y los diagnósticos de calidad",
+    "fixWithBrain": "Corregir con el Brain",
+    "fixPrompt": "Encuentra la causa de este error y corrígelo: {title}",
+    "setUpWithBrain": "Pedir al Brain que lo configure",
+    "setUpPrompt": "Ayúdame a conectar una fuente de errores para que Calidad empiece a recopilar los errores de este producto.",
     "loading": "Cargando…",
     "empty": "Aún no hay errores. Conecta una fuente para empezar a ingerir.",
     "summary": {
@@ -5657,7 +5671,8 @@
       "status": "Estado",
       "events": "Eventos",
       "users": "Usuarios",
-      "lastSeen": "Visto por última vez"
+      "lastSeen": "Visto por última vez",
+      "actions": "Acciones"
     },
     "card": {
       "meta": "{events} eventos · {users} usuarios"
@@ -14398,8 +14413,6 @@
   "topbar": {
     "cart": "Carrito de compras",
     "cartWithCount": "Carrito de compras, {count, plural, one {# artículo} other {# artículos}}",
-    "openMenu": "Abrir menú",
-    "marketplace": "Marketplace",
     "previewingAs": "Vista previa como {role} — solo frontend, sin afectar llamadas a la API",
     "previewBadge": "Vista previa: {role}",
     "exitPreview": "Salir de la vista previa de rol",
@@ -14421,6 +14434,7 @@
     "theme": "Apariencia",
     "themeDark": "Oscuro",
     "themeLight": "Claro",
+    "themeSystem": "Sistema",
     "signOut": "Cerrar sesión"
   },
   "managerStatus": {
@@ -28379,7 +28393,6 @@
         "enter": "Ejecuta lo que construye este lienzo",
         "active": "Estás en la app",
         "regionLabel": "Este lienzo, ejecutándose como una sola app",
-        "readings": "Cómo leer la app",
         "run": "Ejecutar",
         "restart": "Reiniciar",
         "starting": "Iniciando…",
@@ -28408,11 +28421,6 @@
           "creating": "Preparándolo…",
           "failed": "No se pudo crear la app. Inténtalo de nuevo.",
           "askBrain": "O simplemente pídeselo a Brain, por ejemplo «Crea una web de marketing para mi panadería»."
-        },
-        "reading": {
-          "preview": "Vista previa",
-          "code": "Código",
-          "database": "Base de datos"
         }
       },
       "insights": {
@@ -30203,7 +30211,90 @@
         }
       }
     },
+    "workspaceViews": {
+      "barLabel": "Vista del espacio de trabajo",
+      "toolsLabel": "Herramientas de la vista",
+      "tabs": {
+        "board": "Tablero",
+        "preview": "Vista previa",
+        "code": "Código",
+        "data": "Datos",
+        "runs": "Ejecuciones",
+        "insights": "Estadísticas"
+      },
+      "status": {
+        "label": "Barra de estado",
+        "brainModel": "Brain · {model}",
+        "brainAuto": "Brain · modelo elegido por tarea",
+        "brainTitle": "El modelo que Brain usó en su último turno"
+      },
+      "topBar": {
+        "label": "Acciones del tablero",
+        "share": "Compartir",
+        "shareTitle": "Invitar a personas a este tablero",
+        "publish": "Publicar",
+        "publishTitle": "Publicar este tablero"
+      }
+    },
     "nextSteps": {
+      "board": {
+        "capture": {
+          "label": "Capturar la idea",
+          "prompt": "Captura la idea detrás de este tablero en una tarjeta: qué es, para quién es y qué problema resuelve."
+        },
+        "interview": {
+          "label": "Planificar una entrevista con clientes",
+          "prompt": "Planifica una entrevista con clientes para esta idea: con quién hablar, las cinco preguntas que hacer y qué contaría como una señal."
+        },
+        "experiment": {
+          "label": "Diseñar un experimento",
+          "prompt": "Diseña el experimento más pequeño que sirva para comprobar si vale la pena construir esta idea, y explica cómo leeremos el resultado."
+        }
+      },
+      "code": {
+        "explain": {
+          "label": "Explicar este archivo",
+          "prompt": "Explica el archivo que tengo abierto: qué hace, cómo encaja con el resto de la app y qué en él parece arriesgado."
+        },
+        "tests": {
+          "label": "Añadir pruebas",
+          "prompt": "Añade pruebas para el comportamiento principal de esta app y ejecútalas. Dime qué cubren y qué no."
+        },
+        "fix": {
+          "label": "Corregir errores",
+          "prompt": "Encuentra y corrige los errores de esta app y confirma después que se ejecuta sin problemas."
+        }
+      },
+      "data": {
+        "table": {
+          "label": "Añadir una tabla",
+          "prompt": "Añade a la base de datos de esta app una tabla para lo que necesita guardar, con columnas sensatas, y conéctala a la app."
+        },
+        "import": {
+          "label": "Importar una hoja de cálculo",
+          "prompt": "Importa una hoja de cálculo a la base de datos de esta app: asigna sus columnas a una tabla y dime qué cambiaste."
+        }
+      },
+      "runs": {
+        "fixBuild": {
+          "label": "Corregir la compilación fallida",
+          "prompt": "Mira la última ejecución fallida, explica qué salió mal y corrígelo."
+        },
+        "deployTarget": {
+          "label": "Configurar un destino de despliegue",
+          "prompt": "Configura dónde se despliega esta app y dime qué falta para publicarla allí."
+        }
+      },
+      "insights": {
+        "whyDrop": {
+          "label": "¿Por qué bajaron las cifras?",
+          "prompt": "Revisa las métricas de este tablero y explica qué cambió y por qué, empezando por la mayor caída de la última semana."
+        },
+        "weeklyGoal": {
+          "label": "Fijar una meta semanal",
+          "prompt": "Propón una meta semanal para la métrica más importante de este tablero y añádela para poder seguirla."
+        }
+      },
       "app": {
         "polish": {
           "label": "Pulir el diseño",
@@ -30292,13 +30383,6 @@
       "deploymentTitle": "{app}: en producción",
       "edgeLabel": "desplegada en",
       "recorded": "En producción en {url}: registrado en el tablero."
-    },
-    "lens": {
-      "barLabel": "Controles de Studio",
-      "returnTo": "Volver a {surface}",
-      "leaveTitle": "¿Salir mientras Studio está construyendo?",
-      "leaveMessage": "Studio sigue trabajando en tu solicitud. Ir al inicio de Studio la detiene; tu app y todo lo construido hasta ahora se quedan en este lienzo.",
-      "leaveConfirm": "Salir de todos modos"
     },
     "proof": {
       "title": "Marcador de la prueba",
@@ -31231,7 +31315,6 @@
     "moreSeats": "{count} puestos más"
   },
   "sessions": {
-    "newCanvas": "+ Nuevo lienzo",
     "active": "Activo",
     "renameAria": "Cambiar el nombre de este lienzo",
     "closeAria": "Cerrar este lienzo (sigue en Recientes)",
@@ -31241,7 +31324,6 @@
     "draftHint": "Guardado solo en este navegador: inicia sesión para conservarlo",
     "signInToKeep": "Inicia sesión para conservar tu trabajo",
     "manage": "Gestionar sesiones y carpetas",
-    "manageAria": "Gestionar sesiones",
     "tiedToProject": "En este proyecto",
     "resizeAria": "Redimensionar el panel de sesiones",
     "synced": "Sincronizado",
@@ -31252,6 +31334,9 @@
   "shellPanel": {
     "crumb": "Espacio de trabajo",
     "title": "Panel"
+  },
+  "slideOutPanel": {
+    "resize": "Cambiar el ancho del panel: las flechas alternan entre estrecho, ancho y completo"
   },
   "profile": {
     "displayName": "Nombre visible",
@@ -37238,7 +37323,13 @@
       "startFailed": "No se pudo iniciar tu sesión. Inténtalo de nuevo.",
       "recentTitle": "Tus proyectos de Studio",
       "yourApps": "Tus apps",
-      "allOnCanvas": "Todo en el lienzo"
+      "allOnCanvas": "Todo en el lienzo",
+      "filterLabel": "Filtrar apps por etapa",
+      "filterAll": "Todas",
+      "filterMaking": "En desarrollo",
+      "filterLive": "En vivo",
+      "filterEmpty": "Aún no hay apps en esta etapa.",
+      "edited": "editada {when}"
     },
     "topBar": {
       "home": "Inicio de Studio",
@@ -40716,6 +40807,7 @@
         "historyFailed": "No se pudieron leer las ejecuciones anteriores.",
         "historyOpen": "{kind}, empezó {started}",
         "runUnavailable": "Esta ejecución ya no se conserva.",
+        "interruptedHostStopped": "El host de extensiones del editor se detuvo mientras se ejecutaba esta revisión (normalmente por falta de memoria), así que la revisión nunca terminó.",
         "stepOutcomes": {
           "ok": "hecho",
           "cached": "reutilizado",

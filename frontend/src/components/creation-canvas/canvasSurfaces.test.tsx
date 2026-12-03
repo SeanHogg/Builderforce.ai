@@ -663,16 +663,22 @@ describe('useCanvasSurfaceState — which phase a canvas opens in', () => {
     expect(result.current.phase).toBe('make');
   });
 
-  it('returns to the board when the open surface leaves the new phase’s offer, and only then', () => {
+  it('regression: selecting a stage opens that stage’s default view (idea board, make preview, run runs, measure insights, reach board)', () => {
     window.localStorage.setItem(canvasPhaseStorageKey('narrow'), 'make');
     const { result } = mount('narrow', BOARDS.idea);
     act(() => { result.current.setSurface('app'); });
     expect(result.current.surface).toBe('app');
-    // Make → Run still offers App: the reader stays on it.
+    // Make → Run opens Runs (the operate surface), where it used to leave the app open.
     act(() => { result.current.setPhase('run'); });
+    expect(result.current.surface).toBe('operate');
+    act(() => { result.current.setPhase('measure'); });
+    expect(result.current.surface).toBe('insights');
+    act(() => { result.current.setPhase('make'); });
     expect(result.current.surface).toBe('app');
-    // Idea no longer offers App: the board.
+    // Idea and Reach open the board — never a surface the phase does not offer.
     act(() => { result.current.setPhase('idea'); });
+    expect(result.current.surface).toBe('graph');
+    act(() => { result.current.setPhase('reach'); });
     expect(result.current.surface).toBe('graph');
   });
 });

@@ -15,7 +15,7 @@ import type { WorkspaceId } from './workspaceId';
  * so "make this bigger" is answered by the same Brain, in the same transcript, as
  * everything else.
  *
- * A pick has one of two anchors:
+ * A pick has one of three anchors:
  *   • `source`   — an element clicked in a live preview, anchored where React rendered
  *                  it (file and line);
  *   • `selector` — an element of a captured page, anchored by its rect-map CSS selector
@@ -30,7 +30,14 @@ import type { WorkspaceId } from './workspaceId';
  */
 export type PreviewPickAnchor =
   | ({ kind: 'source' } & VisualSelection)
-  | { kind: 'selector'; selector: string; label: string; pagePath: string };
+  | { kind: 'selector'; selector: string; label: string; pagePath: string }
+  /**
+   * A ROW someone asked the Brain about ("Fix with the Brain" on an error group,
+   * "Ask the Brain to set this up" on an empty panel) — `lib/brain/useAskBrain`. It has
+   * no element or source location, only a name; the prompt is NOT part of the pick — it goes
+   * into the composer through `canvasComposerSeed`. `icon` is the chip's glyph (an `IconName`).
+   */
+  | { kind: 'context'; label: string; icon?: string };
 
 /** Who made a pick: a preview's workspace, or a host surface (`surface:<name>`). */
 export type PreviewPickOwner = WorkspaceId | `surface:${string}`;
@@ -70,9 +77,9 @@ function serverSnapshot(): readonly PreviewPick[] {
 /** What makes two picks the same element (dedupe, React keys). */
 export function previewPickKey(pick: PreviewPick): string {
   const a = pick.anchor;
-  return a.kind === 'source'
-    ? `${String(pick.owner)}|source|${a.file}:${a.line}:${a.column}`
-    : `${String(pick.owner)}|selector|${a.pagePath}|${a.selector}`;
+  if (a.kind === 'source') return `${String(pick.owner)}|source|${a.file}:${a.line}:${a.column}`;
+  if (a.kind === 'context') return `${String(pick.owner)}|context|${a.label}`;
+  return `${String(pick.owner)}|selector|${a.pagePath}|${a.selector}`;
 }
 
 /** Replace `owner`'s picks with `picks` (duplicates dropped); every other owner's stay. */
@@ -175,6 +182,9 @@ export function previewPickExcerpt(text: string | null, max = 60): string | null
 export function previewPickContext(pick: PreviewPick): string {
   const a = pick.anchor;
   const app = pick.appName ? ` of the app "${pick.appName}"` : '';
+  if (a.kind === 'context') {
+    return `The user is asking about "${previewPickExcerpt(a.label, 160) ?? a.label}"${app}, which they pointed at in a panel. Apply their request to that item.`;
+  }
   if (a.kind === 'selector') {
     const label = previewPickExcerpt(a.label, 80);
     const element = label ? `element \`${label}\` (\`${a.selector}\`)` : `element \`${a.selector}\``;

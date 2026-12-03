@@ -44,6 +44,8 @@ import { createCompactionScheduler } from "./localFirstCompactionScheduler";
 import { createCompactionBackoff } from "./localFirstCompactionBackoff";
 import { createNodeJournalIo, yieldToEventLoop, type JournalStageTiming, type LoadedJournal, type TailRead } from "./localFirstJournalIo";
 import { createPartitionedStorage } from "./localFirstPartitionedStorage";
+import { PARTITION_PROMOTION_ENABLED } from "./localFirstPartitionRegistry";
+import { createPromotionGuard, type PromotionGuard } from "./localFirstPromotionGuard";
 import { V4_JOURNAL_FILE } from "./localFirstPartitionNames";
 import {
   checkSnapshotCache,
@@ -93,8 +95,10 @@ export function createDurableLocalFirstStore(
     ?? ((error: unknown) => console.warn("local-first: background write failed", error));
   // An open or import holds the lock far longer than a commit does (a measured 3.3 s import).
   const openWaitMs = options.lock?.busyTimeoutMs ?? LOCAL_FIRST_OPEN_BUSY_TIMEOUT_MS;
+  // EXPAND/CONTRACT: routing a partitioned store is always on; moving rows and persisting declarations waits for the flag.
+  const promotionEnabled = options.partitionPromotion ?? PARTITION_PROMOTION_ENABLED;
   const partitioned = options.partitions?.length
-    ? createPartitionedStorage({ directory, partitions: options.partitions, lock, openWaitMs, onBackgroundError, ...(options.partitionCompaction ? { compaction: options.partitionCompaction } : {}) })
+    ? createPartitionedStorage({ directory, partitions: options.partitions, lock, openWaitMs, onBackgroundError, declareAll: promotionEnabled, ...(options.partitionCompaction ? { compaction: options.partitionCompaction } : {}) })
     : undefined;
   const listeners = new Set<LocalFirstListener>();
   let quiet = false;
@@ -141,6 +145,7 @@ export function createDurableLocalFirstStore(
   const adopt = (loaded: LoadedJournal, silent: boolean): void => {
     io.adopt(loaded);
     partitioned?.adopted(loaded);
+    partitioned?.observeLoaded();
     if (silent && loaded.state) memory.adoptInitialState(loaded.state);
     else replaceMemory(loaded.latest ?? EMPTY_LOCAL_FIRST_SNAPSHOT, silent);
   };
@@ -197,6 +202,14 @@ export function createDurableLocalFirstStore(
     if (await migrateEventBacklogOnce()) compactAfterOpen = true;
   };
 
+  // A failed promotion never fails the store (it is reported, retried, and blocks compaction); see `localFirstPromotionGuard.ts`.
+  const promotion: PromotionGuard | undefined = partitioned && createPromotionGuard({
+    storage: partitioned, enabled: promotionEnabled, isOpen: () => openDone, report: onBackgroundError,
+    compactNow: () => compaction.compactNow(), compactAfterOpen: () => { compactAfterOpen = true; },
+    retry: () => serialized(() => exclusive(async () => undefined)),
+    ...(options.promotionRetryDelayMs ? { retryDelayMs: options.promotionRetryDelayMs } : {}),
+  });
+
   const openStore = async (): Promise<void> => {
     await partitioned?.ensureV4(); // v4 absent beside a v3: cut it out of v3 (two-phase, `localFirstV4Migration.ts`)
     const loaded = await io.load(yieldToEventLoop);
@@ -204,6 +217,10 @@ export function createDurableLocalFirstStore(
       await importLegacy();
     } else if (loaded.state) {
       adopt(loaded, true);
+      // Rows of a partitioned type still in main go to their partitions (and every declaration is persisted) before
+      // anything can fold main without them. A failed move does not fail the open: the store opens "promotion
+      // pending" — compaction blocked, the failure reported, the move retried (`localFirstPromotionGuard.ts`).
+      await promotion?.promoteOnOpen();
       // The journal is the record, so the cache is not imported — but a small corrupt cache
       // is still moved aside here. Failing to do so must not fail the open.
       await checkSnapshotCache(snapshotFile).catch(onBackgroundError);
@@ -242,6 +259,7 @@ export function createDurableLocalFirstStore(
     for (const delta of read.deltas) {
       memory.applyDelta(delta);
       partitioned?.pointers.apply(delta);
+      partitioned?.observe(delta); // an older build's write can bring rows of a declared type into main
     }
     io.advance(read);
   };
@@ -256,7 +274,7 @@ export function createDurableLocalFirstStore(
     else if (read.kind === "reload") {
       const loaded = await io.load(yieldToEventLoop);
       if (loaded.corrupt) await rebuildCorrupt(loaded, io.frames() > 0 ? memory.view() : undefined); // only state this window really tracked
-      else adopt(loaded, false);
+      else adopt(loaded, false); // rows of a partitioned type another window's fold left in main move in `exclusive`
     }
   };
 
@@ -317,6 +335,8 @@ export function createDurableLocalFirstStore(
         catchingUp = undefined;
         caughtUp();
       }
+      // After EVERY refresh (a tail brings an older build's rows of a declared type as surely as a reload does).
+      await promotion?.promoteAfterRefresh();
       if (onStageTiming) onStageTiming({ stage: "commit.refresh", ms: refreshStart ? Date.now() - refreshStart : 0 });
       return await work();
     } finally {
@@ -332,6 +352,7 @@ export function createDurableLocalFirstStore(
   const compaction = createCompactionScheduler({
     io, view: () => memory.view(), exclusive, serialized, backoff: compactionBackoff, onBackgroundError,
     ...(partitioned ? { partitions: partitioned.compactor() } : {}),
+    ...(promotion ? { blocked: promotion.blocked, onBlocked: promotion.onBlocked } : {}),
     dropReceipts: (eventIds) => { memory.applyDelta({ prunedReceipts: [...eventIds] }); },
     ...(options.compaction ? { policy: options.compaction } : {}),
     ...(options.compactAfterAcknowledged !== undefined ? { compactAfterAcknowledged: options.compactAfterAcknowledged } : {}),
@@ -375,6 +396,9 @@ export function createDurableLocalFirstStore(
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    releasePartitions(entityType) {
+      partitioned?.release(entityType);
     },
     async flush() {
       // A compaction queued by the last commit is part of "everything settled".

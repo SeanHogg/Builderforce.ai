@@ -14,8 +14,9 @@ import { openWorkspace } from "../workspace/openWorkspace";
 import { SELECTED_TENANT_KEY } from "../project/projectState";
 import { getHostKnowledgeIndex } from "./index/hostKnowledgeIndex";
 import {
-  KNOWLEDGE_EVENT, KNOWLEDGE_SOURCES, type KnowledgeCall, type KnowledgeEvent, type KnowledgeFixResult, type KnowledgeFocusFrame, type KnowledgeScopeRow,
+  KNOWLEDGE_EVENT, KNOWLEDGE_SOURCES, type KnowledgeCall, type KnowledgeEvent, type KnowledgeFixResult, type KnowledgeFocusFrame, type KnowledgeForwardedGraph, type KnowledgeForwardedLastSeen, type KnowledgeScopeRow,
 } from "./knowledgeProtocol";
+import { loadForwarded, readLastSeenForwarded, type ForwardedLoad } from "./knowledgeViewLoad";
 import { KnowledgeFixSession } from "./knowledgeFixSession";
 import { createLoadTrace, type TracedCall, type TraceFields } from "./knowledgeLoadTrace";
 import { workspaceKey } from "./knowledgeLastSeen";
@@ -41,6 +42,7 @@ import { subscribeLiveGraph } from "./knowledgeLive";
 import { LastBuiltCounts } from "./lastBuiltCounts";
 import { visualizerSessions } from "./visualizerSession";
 import { onIndexLevel, preemptBackground, requestL3, withdrawL3Request } from "./indexLevels";
+import { vacuumSettled } from "./vacuumRunning";
 import { notReviewedHere } from "./knowledgeNotHere";
 import { assertWritable, packRootGraph, readOnlyPack } from "./packs/packRoots";
 import { linkedKnowledgeClient, linkedProject, loadGraph, log, openRoot, rootKnowledgeFiles, workspaceFolders, type GraphQuery } from "./knowledgeService";
@@ -50,6 +52,8 @@ import { notRunningStatus } from "./review/reviewScheduleStatus";
 import { onUnattendedRun } from "./review/reviewRunBroadcast";
 import { activeReviewSchedule, scheduleDiagnosticsOf } from "./review/reviewScheduleHost";
 import { journalTail } from "./knowledgeJournal";
+import { hostHeapLine } from "../diagnostics/hostHeapLine";
+import { assertHostMemory } from "./hostMemoryLow";
 import { createAgentRuns, type AgentRuns } from "./agentRuns";
 import { beginRootLoad } from "./rootLoads";
 import { localBrainApplication } from "../localFirst/localFirstStore";
@@ -140,14 +144,18 @@ export class KnowledgeBridge implements vscode.Disposable {
     assertWritable(call, this.lastRoot);
     switch (call.op) {
       case "scopes": return this.trace.run("scopes", undefined, async () => (this.lastScopes = await scopeRows(this.host.ctx.workspaceState, this.secrets)), (rows) => ({ count: rows.length }));
-      case "lastSeen": return this.trace.run("lastSeen", undefined, async (traced) => {
+      // Asked as parts: the graph worker reads the file and the host parses nothing (`knowledgeViewLoad.ts`).
+      case "lastSeen": return call.loadId ? this.trace.run("lastSeen", undefined, (traced) => this.lastSeenForwarded(call.loadId!, traced), () => ({})) : this.trace.run("lastSeen", undefined, async (traced) => {
         const seen = await this.seen.read((f) => traced.set(f));
         // The snapshot is the last graph built for its root: the sync status counts from it until a fresher one is built.
         if (seen) this.built.noteSnapshot(seen.rootId, seen.graph);
         return seen;
       }, (seen) => graphFields(seen.graph));
       case "load": return this.trace.run("load", call.rootId, (traced) => this.load(call, traced), (answer) => (isGraph(answer) ? graphFields(answer) : {}));
-      case "loadTrace": return { ...this.trace.snapshot(), log: await this.seen.logTail(), journal: journalTail(80), schedule: scheduleDiagnosticsOf(this.lastRoot) };
+      case "loadTrace": return {
+        ...this.trace.snapshot(), log: await this.seen.logTail(), journal: journalTail(80), schedule: scheduleDiagnosticsOf(this.lastRoot),
+        heap: await hostHeapLine(this.host.ctx.globalStorageUri.fsPath),
+      };
       case "targets": return targetRows();
       case "plan": this.reviews.planOver(call.req, call.stream); return null;
       case "run": return { started: this.reviews.start(call.reviewId) };
@@ -170,6 +178,11 @@ export class KnowledgeBridge implements vscode.Disposable {
         const stopGraph = subscribeLiveGraph(this.secrets, rootId, {
           onGraph: (graph, changed) => { this.built.note(rootId, graph); this.event({ stream, type: "graph", graph, changed }); },
           onPatch: (patch) => this.event({ stream, type: "patch", patch }),
+          // The refresh is built in the worker and forwarded part by part: this host never holds the graph.
+          forwarded: {
+            post: (frame) => this.host.post(frame),
+            onGraph: ({ loadId, head, summary, changed }) => { this.built.noteCounts(rootId, summary.counts); this.event({ stream, type: "graphForwarded", loadId, head, changed }); },
+          },
         }, (id) => this.loadedBy.get(id));
         // The background indexer's level for the root rides the same stream (PRD 41 B6).
         const stopLevel = onIndexLevel(rootId, (status) => this.event({ stream, type: "level", status }));
@@ -227,6 +240,7 @@ export class KnowledgeBridge implements vscode.Disposable {
         const root = this.rootOf(call.rootId);
         const open = openRoot(this.secrets, root);
         // A background indexer pass is not "a review running": it stops first, and is held off until this write ends.
+        await vacuumSettled(root.folderPath);
         const release = await preemptBackground(call.rootId);
         try {
           await excludeFromReview({
@@ -265,6 +279,8 @@ export class KnowledgeBridge implements vscode.Disposable {
 
   /** One root's graph: a pack's, this machine's, the server's (a root no folder here holds), or "not reviewed here"; each branch a timed phase. */
   private async load(call: Extract<KnowledgeCall, { op: "load" }>, traced: TracedCall): Promise<unknown> {
+    // ONE heap gate (`hostHeapBudget.ts`): a host past its budget does not build a whole graph; the load says why.
+    assertHostMemory("view.load");
     this.lastRoot = call.rootId;
     const query: GraphQuery = { ...(call.focus ? { focus: call.focus } : {}), ...(call.maxNodes ? { maxNodes: call.maxNodes } : {}) };
     traced.set({ focus: !!call.focus, ...(call.maxNodes ? { maxNodes: call.maxNodes } : {}) });
@@ -273,11 +289,23 @@ export class KnowledgeBridge implements vscode.Disposable {
     traced.set({ via: pack ? "pack" : "local" });
     // A newer load of the same root stops the one running (`rootLoads.ts`), so loads never queue up in the graph worker.
     const build = beginRootLoad(call.rootId);
-    let graph: KnowledgeGraph | null;
+    let graph: KnowledgeGraph | null = null;
     try {
-      graph = pack
-        ? await traced.timer.phase("pack", () => packRootGraph(pack, query))
-        : await loadGraph(this.secrets, call.rootId, query, traced.timer, (pairs) => traced.set({ nearDuplicates: pairs }), { signal: build.signal, view: true });
+      if (pack) graph = await traced.timer.phase("pack", () => packRootGraph(pack, query));
+      else if (call.loadId) {
+        // The view asked for the graph as parts: the worker's parts go straight to the webview (`knowledgeViewLoad.ts`), so this
+        // host never assembles the payload; a reopen on the current version is answered `unchanged`.
+        const forwarded = await loadForwarded(
+          { secrets: this.secrets, post: (frame) => this.host.post(frame), onNearDuplicates: (pairs) => traced.set({ nearDuplicates: pairs }) },
+          { rootId: call.rootId, query, loadId: call.loadId, ...(call.knownVersion ? { knownVersion: call.knownVersion } : {}),
+            ...(call.focus ? {} : { lastSeen: this.seen.target(this.lastScopes ?? await scopeRows(this.host.ctx.workspaceState, this.secrets)) }) },
+          traced.timer, build.signal,
+        );
+        if (forwarded.kind === "unchanged") return forwarded.reply;
+        if (forwarded.kind === "graph") return this.noteForwarded(call, forwarded, traced);
+      } else {
+        graph = await loadGraph(this.secrets, call.rootId, query, traced.timer, (pairs) => traced.set({ nearDuplicates: pairs }), { signal: build.signal, view: true });
+      }
     } finally {
       build.end();
     }
@@ -298,6 +326,37 @@ export class KnowledgeBridge implements vscode.Disposable {
     }
     traced.set({ via: "not-here" });
     return traced.timer.phase("notHere", () => notReviewedHere(this.secrets, call.rootId));
+  }
+
+  /** The last-seen read through the graph worker: the parts go to the webview, the host notes the counts and says why on a miss. */
+  private async lastSeenForwarded(loadId: string, traced: TracedCall): Promise<KnowledgeForwardedLastSeen | null> {
+    const { storageDir, key } = this.seen.target([]);
+    const read = await readLastSeenForwarded({ post: (frame) => this.host.post(frame) }, { storageDir, key, loadId }, traced.timer);
+    if (read.kind === "miss") {
+      traced.set({ via: read.reason });
+      this.seen.note("lastSeen", `read missed (${read.reason}); key=${key}`);
+      return null;
+    }
+    const { summary } = read;
+    // The snapshot is the last graph built for its root: the sync status counts from it until a fresher one is built.
+    this.built.noteSnapshotCounts(summary.seen?.rootId ?? summary.digest, summary.counts);
+    traced.set({ nodes: summary.nodes, edges: summary.edges, sources: summary.sources, ...(summary.truncated ? { truncated: true } : {}) });
+    return read.reply;
+  }
+
+  /** The host's notes after a forwarded load (rights, the sync status's counts, the worker's last-seen outcome), then its reply. */
+  private noteForwarded(call: Extract<KnowledgeCall, { op: "load" }>, forwarded: Extract<ForwardedLoad, { kind: "graph" }>, traced: TracedCall): KnowledgeForwardedGraph {
+    const { summary, reply } = forwarded;
+    traced.set({ nodes: summary.nodes, edges: summary.edges, sources: summary.sources, ...(summary.truncated ? { truncated: true } : {}) });
+    traced.timer.phase("hostState", () => {
+      this.rights.loaded(call.rootId, summary.digest);
+      // Only a FULL load is what the next open paints first (a focus load is a partial picture), and what the sync status counts.
+      if (!call.focus) {
+        this.built.noteCounts(call.rootId, summary.counts);
+        if (summary.lastSeen) this.seen.noteWorkerWrite(call.rootId, summary.lastSeen);
+      }
+    });
+    return reply;
   }
 
   /** The last-seen file's key: this workspace's folders under the acting tenant + linked project ("local" when unlinked). */

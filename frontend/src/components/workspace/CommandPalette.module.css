@@ -170,28 +170,7 @@
   font-size: 0.68rem;
 }
 
-/* The topbar trigger. Hidden on phones, where the bottom nav is the way around
-   and the topbar has no room for another chip. */
-.trigger {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full, 999px);
-  background: var(--bg-elevated);
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.trigger:hover { border-color: var(--coral-bright); color: var(--text-primary); }
-.trigger:focus-visible { outline: 2px solid var(--coral-bright); outline-offset: 2px; }
-
 @media (max-width: 900px) {
-  .trigger { display: none; }
   .rowPath { display: none; }
   /* The lock chip survives the narrow breakpoint — it is the reason the row
      behaves differently, so hiding it would make the row look broken. */

@@ -22,6 +22,13 @@ describe('StudioSyncStatus', () => {
     expect(status.textContent).toMatch(/creationCanvas\.sync\.pending 3/);
   });
 
+  it('regression: the sentence is also the accessible name and the tooltip, so the dot-only phone width stays named', () => {
+    render(<StudioSyncStatus state="held" pending={3} />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveAttribute('aria-label', status.textContent ?? '');
+    expect(status).toHaveAttribute('title', status.textContent ?? '');
+  });
+
   it('keeps an outage calm: a held count is not an alert', () => {
     render(<StudioSyncStatus state="held" pending={2} />);
     expect(screen.queryByRole('alert')).toBeNull();

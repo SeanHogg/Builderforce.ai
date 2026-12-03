@@ -1,9 +1,29 @@
 import { createHash } from "node:crypto";
-import { destinationKey, isProjectMemoryFactExpired, newLocalRecord, PROJECT_MEMORY_FACT_KIND, type EntityDestination, type LocalFirstStore, type ProjectMemoryFact } from "@builderforce/local-first";
+import { defineRecordIndex, defineRecordPartition, destinationKey, isProjectMemoryFactExpired, newLocalRecord, PROJECT_MEMORY_FACT_KIND, type EntityDestination, type LocalFirstStore, type ProjectMemoryFact } from "@builderforce/local-first";
 import { MEMORY_FACT_PREFIX } from "@builderforce/agent-tools";
 
 const ENTITY_TYPE = "project-data-snapshot";
 const SCHEMA_VERSION = 1;
+
+/**
+ * Snapshot rows are 31 MB on a real store and read only when a project's data is, so each project scope is a
+ * partition that loads on demand (AE-G077). A row id is `<scope key>:<name>` (the key is a hex digest, so it has
+ * no `:`); a run-learning receipt's id is a JSON array and files under one shared home.
+ *
+ * KNOWN LIMIT: that shared `run-learning` partition is UNBOUNDED — one receipt per finished run and policy, never
+ * pruned, all loaded together whenever one is claimed. A per-project home needs the project in the receipt's id
+ * (`claimProjectRunLearning` takes only a run id and policy, and the id is the idempotency key every window
+ * agrees on), so bounding it is a change to that key and its callers, not a home function: tracked, not done here.
+ */
+export const projectDataHomeOf = (id: string): string => {
+  const colon = id.indexOf(":");
+  return id.startsWith("[") || colon < 0 ? "run-learning" : id.slice(0, colon);
+};
+export const PROJECT_DATA_BY_SCOPE = defineRecordIndex<unknown>(ENTITY_TYPE, "vsix.projectData.scope", (row) => projectDataHomeOf(row.id));
+export const PROJECT_DATA_PARTITION = defineRecordPartition<unknown>({
+  index: PROJECT_DATA_BY_SCOPE,
+  homeOf: (row) => projectDataHomeOf(row.id),
+});
 
 export interface ProjectDataScope {
   platform: string;

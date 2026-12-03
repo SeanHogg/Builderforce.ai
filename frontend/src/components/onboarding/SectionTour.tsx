@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useEscapeLayer } from '@/lib/escapeLayers';
 import type { SectionTourExit, SectionTourPhase } from './useSectionTour';
 import styles from './SectionTour.module.css';
 
@@ -44,44 +45,50 @@ function findVisibleTarget(selector: string): HTMLElement | null {
   }) ?? null;
 }
 
-function positionCard(box: Box | null): React.CSSProperties {
-  if (!box) return { top:'50%', left:'50%', transform:'translate(-50%,-50%)' };
-  const width = Math.min(380, window.innerWidth - 28);
-  const height = 250;
-  const gap = 16;
-  if (box.left + box.width + width + gap < window.innerWidth) return { top:Math.min(Math.max(14,box.top),window.innerHeight-height-14), left:box.left+box.width+gap };
-  if (box.left - width - gap > 0) return { top:Math.min(Math.max(14,box.top),window.innerHeight-height-14), left:box.left-width-gap };
-  if (box.top + box.height + height + gap < window.innerHeight) return { top:box.top+box.height+gap, left:Math.min(Math.max(14,box.left),window.innerWidth-width-14) };
-  return { top:Math.max(14,box.top-height-gap), left:Math.min(Math.max(14,box.left),window.innerWidth-width-14) };
-}
+/** Gap between the card and the host's bottom-left corner (the design's `.tour`). */
+const ANCHOR_INSET = 16;
 
+interface Anchor { left:number; bottom:number }
+
+/**
+ * A NON-MODAL card, never a dialog: the offer and every step are a `region` anchored at the
+ * bottom-left of the element this component is rendered inside (its "host" — for the canvas,
+ * the board), with the current stop's target outlined. Nothing is trapped, nothing is dimmed
+ * and no scrim takes pointer events, so the surface behind stays usable; Escape and the
+ * Not now / Close buttons dismiss it. House rule: modals are for destructive approvals only.
+ */
 export function SectionTour(props: SectionTourProps) {
   const { phase, step, steps, onCancel, onStepChange } = props;
   const [mounted,setMounted] = useState(false);
   const [box,setBox] = useState<Box|null>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const previousFocus = useRef<HTMLElement|null>(null);
+  const [anchor,setAnchor] = useState<Anchor>({ left:ANCHOR_INSET, bottom:ANCHOR_INSET });
+  const hostMarker = useRef<HTMLSpanElement>(null);
   const current = steps[step];
 
   useEffect(() => setMounted(true),[]);
-  useEffect(() => {
+  // Escape belongs to the topmost layer: a confirm modal over the tour closes first.
+  useEscapeLayer(phase !== 'idle',() => onCancel('escape'));
+
+  // The card sits in the host's bottom-left corner; the host is whatever element the tour
+  // was rendered inside, found through a hidden marker so the card can still be portalled
+  // out of any clipping or transformed ancestor.
+  const measureHost = useCallback(() => {
+    const host = hostMarker.current?.parentElement;
+    if (!host) return;
+    const rect = host.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    setAnchor({ left:Math.max(ANCHOR_INSET,rect.left+ANCHOR_INSET), bottom:Math.max(ANCHOR_INSET,window.innerHeight-rect.bottom+ANCHOR_INSET) });
+  },[]);
+  useLayoutEffect(() => {
     if (phase === 'idle') return;
-    previousFocus.current = document.activeElement as HTMLElement|null;
-    const frame = requestAnimationFrame(() => cardRef.current?.focus());
-    return () => { cancelAnimationFrame(frame); previousFocus.current?.focus(); };
-  },[phase]);
-  useEffect(() => {
-    if (phase !== 'active') return;
-    const onKey = (event:KeyboardEvent) => { if (event.key === 'Escape') onCancel('escape'); };
-    window.addEventListener('keydown',onKey);
-    return () => window.removeEventListener('keydown',onKey);
-  },[onCancel,phase]);
-  useEffect(() => {
-    if (phase !== 'offer') return;
-    const onKey = (event:KeyboardEvent) => { if (event.key === 'Escape') onCancel('escape'); };
-    window.addEventListener('keydown',onKey);
-    return () => window.removeEventListener('keydown',onKey);
-  },[onCancel,phase]);
+    measureHost();
+    window.addEventListener('resize',measureHost);
+    // Ctrl+B (rail collapse) and a dock resize move the host without a window resize.
+    const host = hostMarker.current?.parentElement;
+    const observer = host && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureHost) : null;
+    if (host) observer?.observe(host);
+    return () => { window.removeEventListener('resize',measureHost); observer?.disconnect(); };
+  },[measureHost,phase]);
 
   const measure = useCallback(() => {
     if (phase !== 'active' || !current) { setBox(null); return; }
@@ -130,20 +137,33 @@ export function SectionTour(props: SectionTourProps) {
     return () => { cancelAnimationFrame(frame); window.removeEventListener('resize',onMove); window.removeEventListener('scroll',onMove,true); };
   },[current,measure,onStepChange,phase,step]);
 
-  if (!mounted || phase === 'idle' || !current) return null;
+  const marker = <span ref={hostMarker} hidden />;
+  if (!mounted || phase === 'idle' || !current) return marker;
   const offer = phase === 'offer';
-  const cardStyle = offer ? undefined : positionCard(box);
-  return createPortal(<div className={styles.root} role="dialog" aria-modal="true" aria-label={props.label}>
-    <div className={`${styles.veil} ${offer ? styles.offerVeil : styles.activeVeil}`} />
-    {!offer && box && <div className={styles.spotlight} style={box} />}
-    <div ref={cardRef} tabIndex={-1} className={`${styles.card} ${offer ? styles.offerCard : ''}`} style={cardStyle}>
-      <button type="button" className={styles.close} aria-label={props.closeLabel} onClick={() => props.onCancel('close')}>×</button>
-      <p className={styles.eyebrow}>{offer ? props.label : props.stepLabel(step+1,steps.length)}</p>
-      <h2 className={styles.title}>{offer ? props.offerTitle : current.title}</h2>
-      <p className={styles.body}>{offer ? props.offerBody : current.body}</p>
-      <div className={styles.actions}>
-        {offer ? <><button type="button" className={styles.button} onClick={() => props.onCancel('cancel')}>{props.cancelLabel}</button><button type="button" className={`${styles.button} ${styles.primary}`} onClick={props.onStart}>{props.startLabel}</button></> : <><button type="button" className={styles.button} onClick={() => props.onCancel('cancel')}>{props.cancelLabel}</button><div className={styles.nav}>{step>0&&<button type="button" className={styles.button} onClick={props.onBack}>{props.backLabel}</button>}<button type="button" className={`${styles.button} ${styles.primary}`} onClick={props.onNext}>{step===steps.length-1?props.finishLabel:props.nextLabel}</button></div></>}
-      </div>
-    </div>
-  </div>,document.body);
+  const cardStyle: React.CSSProperties = { left:anchor.left, bottom:anchor.bottom };
+  return <>
+    {marker}
+    {createPortal(<div className={styles.root}>
+      {!offer && box && <div className={styles.spotlight} style={box} aria-hidden="true" data-testid="section-tour-highlight" />}
+      <section role="region" className={styles.card} style={cardStyle} aria-label={props.label}>
+        <p className={styles.eyebrow}>{offer ? props.label : props.stepLabel(step+1,steps.length)}</p>
+        <h2 className={styles.title}>{offer ? props.offerTitle : current.title}</h2>
+        <p className={styles.body}>{offer ? props.offerBody : current.body}</p>
+        <div className={styles.actions}>
+          {offer
+            ? <>
+              <button type="button" className={styles.button} onClick={() => props.onCancel('cancel')}>{props.cancelLabel}</button>
+              <button type="button" className={`${styles.button} ${styles.primary}`} onClick={props.onStart}>{props.startLabel}</button>
+            </>
+            : <>
+              <button type="button" className={styles.button} onClick={() => props.onCancel('close')}>{props.closeLabel}</button>
+              <div className={styles.nav}>
+                {step>0&&<button type="button" className={styles.button} onClick={props.onBack}>{props.backLabel}</button>}
+                <button type="button" className={`${styles.button} ${styles.primary}`} onClick={props.onNext}>{step===steps.length-1?props.finishLabel:props.nextLabel}</button>
+              </div>
+            </>}
+        </div>
+      </section>
+    </div>,document.body)}
+  </>;
 }

@@ -29,12 +29,13 @@ import {
 import { MIN_QUICK_RUNS_FOR_SUGGESTION, type RouteTotals } from "@builderforce/pipeline-route";
 import { MILLICENTS_PER_USD } from "@builderforce/spend-contract";
 import { localBrainApplication } from "../localFirst/localFirstStore";
+import { USAGE_RETENTION_DAYS } from "../localFirst/localFirstPartitionRegistry";
 import { ensureWorkspaceDirs, workspacePaths } from "../workspace/workspacePaths";
 import { messageOf } from "../shared/messageOf";
 
 export const PIPELINE_ROUTE_REPORT_COMMAND = "builderforce.pipelineRouteReport";
-/** The window the report reads. */
-export const REPORT_DAYS = 30;
+/** The window the report reads: the usage ledger's retention window, so the rows it reads are never folded. */
+export const REPORT_DAYS = USAGE_RETENTION_DAYS;
 
 /** `vscode.l10n.t`'s shape, injected so the renderer stays pure. */
 export type Translate = (message: string, ...args: Array<string | number>) => string;

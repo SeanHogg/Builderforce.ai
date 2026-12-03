@@ -28,6 +28,7 @@ import { shutdownKnowledge } from "./folderKnowledge";
 import { replicateReviewedRoots } from "./knowledgeReplicate";
 import { startBackgroundIndexer } from "./backgroundIndexer";
 import { registerL3RetryCommand } from "./l3RetryCommand";
+import { recoverLeftoverSentinels } from "./l3SentinelRecovery";
 import { KnowledgeReviewSessions } from "./knowledgeReviewSessions";
 import { broadcastUnattendedRun } from "./review/reviewRunBroadcast";
 import { startReviewSchedule } from "./review/reviewScheduleHost";
@@ -56,6 +57,8 @@ export function checkPendingKnowledgeBinding(): Promise<void> {
 
 export function registerKnowledgeCommands(context: vscode.ExtensionContext): void {
   configureKnowledgeHost(context.workspaceState);
+  // A sentinel the previous host left (it died mid-L3-pass) becomes a quarantine entry now, before any pass of this session begins.
+  void recoverLeftoverSentinels(context.workspaceState, undefined, (_rootId, error) => { void reportExtensionError(error, { operation: "l3 sentinel adopt" }); }).catch((error: unknown) => { void reportExtensionError(error, { operation: "l3 sentinel recovery" }); });
   pending = pendingBinding({
     linkedTo: () => linkedProject()?.id,
     onLink: () => replicateReviewedRoots(context, true),

@@ -1,6 +1,11 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { Icon } from './Icon';
 
+/**
+ * A leaf primitive: it knows nothing of the Brain or the router. `actions` is the way
+ * forward when nothing is here yet — a caller that wants "set this up with the Brain"
+ * passes an `AskBrainButton` itself.
+ */
 export function EmptyState({ icon, title, description, actions, className, ...props }: {
   icon?: ReactNode;
   title: ReactNode;

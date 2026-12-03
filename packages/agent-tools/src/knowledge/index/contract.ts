@@ -65,6 +65,11 @@ export interface HostKnowledgeIndexCore extends HostKnowledgeIndex {
     upsertGraph(g: KnowledgeGraph, extraKeys?: ReadonlyMap<string, readonly string[]>): Promise<void>;
     /** Forget cards (a deleted file). */
     remove(ids: string[]): void;
+    /**
+     * Forget the cards of sources that no longer exist: each file ref (`src:<root>::<path>`) and the section cards of it this index
+     * knows. The review's retire reaches the index through this (`ReviewIndexPort.removeSources`). Optional: a host index without it keeps its cards.
+     */
+    removeSources?(fileRefs: readonly string[]): void;
     digest(): Promise<string>;
     size(): Promise<number>;
     /** Run the idle pass now (re-embed on a fingerprint change, compact on churn, persist). Tests and shutdown. */

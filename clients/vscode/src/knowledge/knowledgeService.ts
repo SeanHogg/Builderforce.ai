@@ -27,7 +27,7 @@ import {
 import { readPartitions } from "@builderforce/agent-tools/prefetch";
 import { gitBlobId, gitIndexHints } from "@builderforce/agent-tools/node-knowledge-store";
 import { createKnowledgeClient, type KnowledgeClient } from "@builderforce/knowledge-client";
-import { deferredHashCache, type KnowledgeGraph, type KnowledgeStore, type LocalSnapshotStore, type PlanDetail, type ReviewReport } from "@seanhogg/builderforce-memory/knowledge";
+import { deferredHashCache, type KnowledgeGraph, type KnowledgeStore, type LocalSnapshotStore, type PlanDetail, type ReviewReport, type SimilarPair } from "@seanhogg/builderforce-memory/knowledge";
 import type { IngestManifest } from "@seanhogg/builderforce-memory/ingest";
 import { NOT_SIGNED_IN } from "@seanhogg/builderforce-brain-embedded";
 import { fetchAuthed, type AuthedInit } from "../bfApi";
@@ -41,7 +41,9 @@ import { vscodeKnowledgeFs, workspaceKnowledgeFiles } from "./knowledgeFs";
 import { createDirectorySource } from "./vscodeDirectorySource";
 import type { KnowledgeFiles } from "./knowledgeStores";
 import { openRootKnowledge, rootMigration } from "./folderKnowledge";
-import { configureReplicaLog, duringReview, replicatedStoreOf, type PumpSource } from "./knowledgeReplica";
+import { configureReplicaLog, duringReview, isReviewingUnder, replicatedStoreOf, type PumpSource } from "./knowledgeReplica";
+import { sweepAfterReview } from "./postReviewSweep";
+import { measuredStore } from "./measuredStore";
 import { recordReviewCommit } from "./reviewCommit";
 import { legacyRootIdOf, rememberRoot, rootById, type KnowledgeRoot, type RootsMemento, type WorkspaceFolderRef } from "./knowledgeRoots";
 import type { TrackedJudgement } from "./knowledgeJudgement";
@@ -52,6 +54,7 @@ import { UNTIMED, type LoadTimer } from "./knowledgeLoadTrace";
 import { storedGraphOffThread } from "./graphWorker";
 import { boundsLine, boundsOf } from "./graphBudget";
 import { preemptBackground } from "./indexLevels";
+import { vacuumSettled } from "./vacuumRunning";
 import { useL3GuardLog } from "./l3CrashGuard";
 import { useJournalSink } from "./knowledgeJournal";
 import { untilAborted } from "../run/boundedStep";
@@ -153,7 +156,7 @@ export function openRoot(secrets: vscode.SecretStorage, root: KnowledgeRoot, opt
       onHashCacheError: (error) => log("stat manifest", error),
     }),
     // A kicked pump resolves its source when it STARTS, never holding the client of a project the workspace left.
-    store: replicatedStoreOf(rootId, files, local, pump, !!opts.readThrough, () => openRoot(secrets, root).pump),
+    store: measuredStore(replicatedStoreOf(rootId, files, local, pump, !!opts.readThrough, () => openRoot(secrets, root).pump)),
     local,
     ...(client ? { client } : {}),
     ...(pump ? { pump } : {}),
@@ -220,13 +223,14 @@ export function reviewRoot(
       await open.migrated;
       // A background indexer pass on this root stops first (it reruns after), and none starts again until this review holds
       // the root itself (released inside `duringReview` below, or when the setup fails): the person's review never waits behind one.
+      await vacuumSettled(root.folderPath); // a running VACUUM holds the file's write lock: the review waits, never blocks the host behind it
       const release = await preemptBackground(root.rootId);
       try {
         const p = await ports.full();
         if (reviewedRootsMemento) await rememberRoot(reviewedRootsMemento, root.rootId);
         // The shared runner feeds the knowledge index (reported as the `index` phase).
         recorder.begin();
-        return await duringReview(root.rootId, open.files, open.pump, async () => {
+        const finished = await duringReview(root.rootId, open.files, open.pump, async () => {
           release(); // the root is held by this review now
           // Extraction runs in the worker pool and judging N wide (PRD 41 A8); the caller's options win.
           const report = await runKnowledgeReview(p, { ...reviewParallelism(p.symbolLookup, root.rootPath), judgeFiles: judgeBudgetFiles(), ...opts });
@@ -236,6 +240,10 @@ export function reviewRoot(
           for (const cb of changedListeners) cb(root.rootId);
           return report;
         });
+        // The review has ended and holds nothing: the folder's extract cache is collected with the root's background passes held
+        // off, so an in-flight L3 job's body is never swept (a failure is logged; the review's result stands).
+        void sweepAfterReview({ rootId: root.rootId, folderPath: root.folderPath, listed: opts.plan?.files.map((f) => f.hash) ?? [], busy: () => isReviewingUnder(root.rootId), log });
+        return finished;
       } finally {
         release();
       }
@@ -270,6 +278,33 @@ export function reviewRoot(
 export interface GraphQuery { focus?: string[]; maxNodes?: number }
 
 /**
+ * What a graph build of a root reads, gathered ONCE for every caller (the whole graph, the view's forwarded load): the folder,
+ * the code pack's layers and the index's near-duplicate pairs. Null when the root is not an open workspace folder.
+ */
+export async function graphInputs(
+  secrets: vscode.SecretStorage, rootId: string, q: GraphQuery, timer: LoadTimer, onNearDuplicates?: (pairs: number) => void,
+): Promise<{ folderPath: string; rootId: string; partitions: Awaited<ReturnType<typeof readPartitions>>; nearDuplicates?: SimilarPair[]; focus?: string[]; maxNodes?: number } | null> {
+  const root = rootById(rootId, workspaceFolders());
+  if (!root) return null;
+  const open = openRoot(secrets, root);
+  // Read in parallel: the partitions and the index are independent inputs to the build.
+  const [partitions, index] = await Promise.all([
+    timer.phase("partitions", () => readPartitions({ caps: buildLocalCapabilityProvider(root.folderPath) })),
+    timer.phase("index", () => getHostKnowledgeIndex(rootId).catch(() => undefined)),
+  ]);
+  const nearDuplicates = index ? await timer.phase("nearDuplicates", () => index.nearDuplicates()) : undefined;
+  if (nearDuplicates) onNearDuplicates?.(nearDuplicates.length);
+  // The worker reads the folder's file itself: a legacy import must have landed first.
+  await timer.phase("migrate", () => open.migrated);
+  return {
+    folderPath: root.folderPath, rootId, partitions,
+    ...(nearDuplicates ? { nearDuplicates } : {}),
+    ...(q.focus ? { focus: q.focus } : {}),
+    ...(q.maxNodes ? { maxNodes: q.maxNodes } : {}),
+  };
+}
+
+/**
  * A root's graph, ALWAYS built here from the local store (PRD 41 A7) — linked or not, online or
  * not: the cut, the outline and every badge are computed from the local projection, so the map
  * never depends on the server. Null when this machine holds no review of the root.
@@ -285,27 +320,14 @@ export async function loadGraph(
   onNearDuplicates?: (pairs: number) => void,
   options?: LoadGraphOptions,
 ): Promise<KnowledgeGraph | null> {
-  const root = rootById(rootId, workspaceFolders());
-  if (!root) return null;
-  const open = openRoot(secrets, root);
-  // Read in parallel: the partitions and the index are independent inputs to the build.
-  const [partitions, index] = await Promise.all([
-    timer.phase("partitions", () => readPartitions({ caps: buildLocalCapabilityProvider(root.folderPath) })),
-    timer.phase("index", () => getHostKnowledgeIndex(rootId).catch(() => undefined)),
-  ]);
-  const nearDuplicates = index ? timer.phase("nearDuplicates", () => index.nearDuplicates()) : undefined;
-  if (nearDuplicates) onNearDuplicates?.(nearDuplicates.length);
-  // The worker reads the folder's file itself: a legacy import must have landed first.
-  await timer.phase("migrate", () => open.migrated);
+  const inputs = await graphInputs(secrets, rootId, q, timer, onNearDuplicates);
+  if (!inputs) return null;
   // The build runs in the graph worker (`graphWorker.ts`), never on this thread: the extension host is the webview bridge.
   // Its findings are memory's and the code pack's rules over the whole graph, computed by the build itself.
   const graph = await timer.phase("build", () => storedGraphOffThread({
-    folderPath: root.folderPath, rootId, partitions,
-    ...(nearDuplicates ? { nearDuplicates } : {}),
-    ...(q.focus ? { focus: q.focus } : {}),
-    ...(q.maxNodes ? { maxNodes: q.maxNodes } : {}),
+    ...inputs,
     ...(options?.view ? { view: true } : {}),
-  }, open.local, options?.signal, timer));
+  }, undefined, options?.signal, timer));
   // What the bound cut (graphBudget.ts, applied IN the worker) goes in the load's trace entry, so Copy diagnostics says why edges/findings are fewer.
   const bounds = graph ? boundsOf(graph) : undefined;
   if (bounds) timer.note?.({ bounds: boundsLine(bounds), boundReasons: bounds.reasons });

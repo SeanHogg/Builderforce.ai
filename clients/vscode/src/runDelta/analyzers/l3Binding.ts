@@ -59,7 +59,11 @@ export async function placeInRepository(folder: string): Promise<{ gitRoot: stri
  * tool's key on the folder's tree NOW (the tool runs in the folder over all of it), the ignored folders, and the
  * report → result normalization the run delta's adapters use. Outside a repository: no key, so no cache.
  */
-export function indexerL3Binding(folder: string): L3CacheBinding & { toResult(tool: AnalyzerName, version: string, raw: unknown): AnalyzerRunResult } {
+export function indexerL3Binding(
+  folder: string,
+  /** The plan's Merkle root over the folder's tree: the tree identity for a folder outside any repository (inside one, git's blob ids stay the key, shared with the run delta). */
+  treeDigest?: string,
+): L3CacheBinding & { toResult(tool: AnalyzerName, version: string, raw: unknown): AnalyzerRunResult } {
   let ctx: Promise<RunContext> | undefined;
   const context = () => (ctx ??= runContextOf(folder, { input: { runId: "", mode: "interactive", files: [] }, texts: { before: [], after: [] } }));
   const placed = placeInRepository(folder);
@@ -78,10 +82,10 @@ export function indexerL3Binding(folder: string): L3CacheBinding & { toResult(to
     async keyOf(tool) {
       const spec = INDEXER_TOOLS[tool as AnalyzerName];
       const where = await placed;
-      if (!spec || !where) return undefined;
-      const tree = await scopeTreeHash(where.gitRoot, [where.base]);
+      if (!spec || (!where && !treeDigest)) return undefined;
+      const tree = where ? await scopeTreeHash(where.gitRoot, [where.base]) : treeDigest;
       if (!tree) return undefined;
-      return l3KeyOf({ tool, side: "after", ctx: await context(), entries: { ...(bundledAnalyzers() ?? {}) }, inputs: spec.adapter.inputs, tree, base: where.base });
+      return l3KeyOf({ tool, side: "after", ctx: await context(), entries: { ...(bundledAnalyzers() ?? {}) }, inputs: spec.adapter.inputs, tree, base: where?.base ?? "." });
     },
     toResult: (tool, version, raw) => okResult(tool, version, INDEXER_TOOLS[tool].toResult(raw)),
   };

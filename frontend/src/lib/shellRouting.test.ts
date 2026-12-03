@@ -153,6 +153,14 @@ describe('classifyShell — app-shell deny-list model [1557]', () => {
  * the top-of-funnel nav where the session list, the stage and the team belong. So
  * a person invited to try the thing they were being sold saw a different thing.
  */
+describe('rendersAppShell — the Studio home', () => {
+  it('regression: /studio is the app shell when signed in, and stays the public header for a guest', () => {
+    expect(rendersAppShell('/studio', true)).toBe(true);
+    expect(rendersAppShell('/studio', false)).toBe(false);
+    expect(classifyShell('/studio')).toBe('public');
+  });
+});
+
 describe('rendersAppShell — one shell, signed in or not', () => {
   it('gives an anonymous canvas the operator shell, not marketing chrome', () => {
     expect(rendersAppShell('/create/local-abc123', false)).toBe(true);

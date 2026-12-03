@@ -10,11 +10,12 @@
  */
 
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { writeFileAtomically } from "../localFirst/localFirstAtomicFile";
 import type { KnowledgeGraph } from "@seanhogg/builderforce-memory/knowledge";
 import type { KnowledgeScopeRow } from "./knowledgeProtocol";
+import { deltaBetween, deltaFileFor, dueForCompaction, overlayDeltas, sha1, stateOf, type DeltaState } from "./lastSeenDelta";
 
 /** A graph whose JSON is larger than this is not remembered (the read must stay fast). Room for a 20k-file outline. */
 export const LAST_SEEN_MAX_BYTES = 24 * 1024 * 1024;
@@ -33,8 +34,18 @@ export interface LastSeenRecord {
 export const workspaceKey = (folders: readonly { path: string }[], identity = "local"): string =>
   `${identity}#${folders.map((f) => f.path).sort().join("|")}`;
 
-/** Forgets every remembered graph (sign-out). Never throws. */
+/**
+ * Forgets what THIS thread remembers of the last-seen files under `storageDir` (the writer's reference states). The graph worker
+ * has its own copy of this module and its own states: `clearLastSeen` on the host does not reach them, so the host tells the worker
+ * (`clearLastSeen` message, `graphWorkerEntry.ts`), which calls this.
+ */
+export function forgetLastSeenStates(storageDir: string): void {
+  for (const file of [...states.keys()]) if (file.startsWith(join(storageDir, "knowledge-last-seen"))) states.delete(file);
+}
+
+/** Forgets every remembered graph (sign-out): this thread's states and the files. Never throws. */
 export async function clearLastSeen(storageDir: string): Promise<void> {
+  forgetLastSeenStates(storageDir);
   await rm(join(storageDir, "knowledge-last-seen"), { recursive: true, force: true }).catch(() => undefined);
 }
 
@@ -47,10 +58,14 @@ const chains = new Map<string, Promise<unknown>>();
 /** How a write ended, for the log: never silent (a skip says why, with sizes). */
 export interface LastSeenWriteReport {
   outcome: "written" | "oversize" | "error";
-  /** Bytes serialised (for `oversize`: at least this many, serialising stopped at the cap). */
+  /** Bytes serialised (for `oversize`: at least this many, serialising stopped at the cap). A `delta` write counts only its line. */
   bytes: number;
+  /** `full`: the whole record was written; `delta`: only what moved was appended. Absent on a skip or an error. */
+  mode?: "full" | "delta";
   ms: number;
   error?: string;
+  /** What went wrong on the way to a write that still succeeded (a failed delta append, an unreadable base): never silent. */
+  notes?: string[];
 }
 
 /** Array members serialised per slice, and the pause between slices: a huge graph never holds the host's thread for seconds. */
@@ -96,19 +111,69 @@ export function writeLastSeen(storageDir: string, key: string, record: LastSeenR
   return run;
 }
 
-async function writeOnce(storageDir: string, file: string, record: LastSeenRecord, report?: (r: LastSeenWriteReport) => void): Promise<boolean> {
+/** What each file's last write left (per thread): the reference the next write is a delta against (`lastSeenDelta.ts`). */
+const states = new Map<string, DeltaState>();
+
+/**
+ * The state of a file this thread has not written yet: a plain base with no deltas; anything else is rewritten whole once. A base
+ * that exists but cannot be read or parsed is told to `note` (a file that does not exist yet is the normal first write).
+ */
+async function primeState(file: string, note: (line: string) => void): Promise<DeltaState | undefined> {
+  try {
+    if (await stat(deltaFileFor(file)).then(() => true, () => false)) return undefined;
+    const text = await readFile(file, "utf8");
+    const parsed = JSON.parse(text) as Partial<LastSeenRecord> | null;
+    return isRecord(parsed) ? stateOf(parsed, sha1(text), Buffer.byteLength(text)) : undefined;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") note(`could not read the last-seen base to diff against (${error instanceof Error ? error.message : String(error)}); wrote it whole`);
+    return undefined;
+  }
+}
+
+const isRecord = (p: Partial<LastSeenRecord> | null): p is LastSeenRecord =>
+  !!p && typeof p.rootId === "string" && Array.isArray(p.scopes) && !!p.graph && Array.isArray(p.graph.nodes);
+
+/**
+ * One write: a DELTA appended to the file's delta log when this thread knows what the file holds (only what moved is
+ * serialised and written), else the whole record (the first write, a compaction, a failed append). The whole record is the
+ * form older builds wrote and still reads.
+ */
+async function writeOnce(storageDir: string, file: string, record: LastSeenRecord, onReport?: (r: LastSeenWriteReport) => void): Promise<boolean> {
   const t0 = Date.now();
   let bytes = 0;
+  // What went wrong on the way to a write that still succeeded (a failed append, an unreadable base): carried by the report.
+  const notes: string[] = [];
+  const report = (r: Omit<LastSeenWriteReport, "ms" | "notes">): void => onReport?.({ ...r, ms: Date.now() - t0, ...(notes.length > 0 ? { notes } : {}) });
   try {
+    const state = states.get(file) ?? await primeState(file, (line) => notes.push(line));
+    if (state) {
+      const next = deltaBetween(state, record);
+      if (!next) { states.set(file, state); report({ outcome: "written", bytes: 0, mode: "delta" }); return true; }
+      bytes = Buffer.byteLength(next.line);
+      if (!dueForCompaction(state, bytes)) {
+        try {
+          await appendFile(deltaFileFor(file), next.line, "utf8");
+          states.set(file, next.next);
+          report({ outcome: "written", bytes, mode: "delta" });
+          return true;
+        } catch (error) {
+          notes.push(`delta append failed (${error instanceof Error ? error.message : String(error)}); wrote the whole record`);
+          states.delete(file); // the log is in an unknown state: this write goes whole
+        }
+      }
+    }
     const out = await serialise(record);
-    if ("over" in out) { report?.({ outcome: "oversize", bytes: out.over, ms: Date.now() - t0 }); return false; }
+    if ("over" in out) { states.delete(file); report({ outcome: "oversize", bytes: out.over }); return false; }
     bytes = Buffer.byteLength(out.json);
     await mkdir(join(storageDir, "knowledge-last-seen"), { recursive: true });
     await writeFileAtomically(file, out.json);
-    report?.({ outcome: "written", bytes, ms: Date.now() - t0 });
+    await rm(deltaFileFor(file), { force: true }); // its lines named the base just replaced
+    states.set(file, stateOf(record, sha1(out.json), bytes));
+    report({ outcome: "written", bytes, mode: "full" });
     return true;
   } catch (error) {
-    report?.({ outcome: "error", bytes, ms: Date.now() - t0, error: error instanceof Error ? error.message : String(error) });
+    states.delete(file);
+    report({ outcome: "error", bytes, error: error instanceof Error ? error.message : String(error) });
     return false;
   }
 }
@@ -116,9 +181,13 @@ async function writeOnce(storageDir: string, file: string, record: LastSeenRecor
 /** The remembered record of this workspace, or null on any error; `onMiss` says why (absent file, an unexpected shape, or the error). */
 export async function readLastSeen(storageDir: string, key: string, onMiss?: (reason: string) => void): Promise<LastSeenRecord | null> {
   try {
-    const parsed = JSON.parse(await readFile(fileFor(storageDir, key), "utf8")) as Partial<LastSeenRecord> | null;
-    if (!parsed || typeof parsed.rootId !== "string" || !Array.isArray(parsed.scopes) || !parsed.graph || !Array.isArray(parsed.graph.nodes)) { onMiss?.("unreadable: the file's shape is not a last-seen record"); return null; }
-    return { scopes: parsed.scopes, rootId: parsed.rootId, graph: parsed.graph };
+    const file = fileFor(storageDir, key);
+    const text = await readFile(file, "utf8");
+    const parsed = JSON.parse(text) as Partial<LastSeenRecord> | null;
+    if (!isRecord(parsed)) { onMiss?.("unreadable: the file's shape is not a last-seen record"); return null; }
+    // The base alone is the older form; its delta log (when there is one) is applied over it (`lastSeenDelta.ts`).
+    const deltas = await readFile(deltaFileFor(file), "utf8").catch(() => undefined);
+    return overlayDeltas(parsed, text, deltas);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     onMiss?.(code === "ENOENT" ? "absent: nothing was written for this workspace key (a version/key change, or no earlier write finished)" : `error: ${error instanceof Error ? error.message : String(error)}`);

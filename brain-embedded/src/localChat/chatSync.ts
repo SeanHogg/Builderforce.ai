@@ -14,7 +14,7 @@
  */
 
 import { SCAN_STOP, dropPending, isOwnRecord, isOwnStub, queueImport, type EntityDestination, type LocalFirstStore, type LocalFirstTransaction, type LocalRecord } from '@builderforce/local-first';
-import type { ChatValue, MessageValue } from './records';
+import { scanStubsOrRows, type ChatValue, type MessageValue } from './records';
 import { syncsToPlatform } from './gateLedger';
 import type { RunUsageValue } from './usageLedger';
 
@@ -69,14 +69,22 @@ const BIND_TYPES = ['chat', 'message', 'usage'] as const;
  */
 async function unboundRows<T>(tx: LocalFirstTransaction, type: (typeof BIND_TYPES)[number], deviceId: string, limit: number): Promise<LocalRecord<T>[]> {
   const ids: string[] = [];
-  let sawStubs = false;
-  await tx.scanStubs?.(type, (stub) => {
-    sawStubs = true;
-    if (!stub.unbound || !isOwnStub(stub, deviceId)) return undefined;
-    ids.push(stub.id);
-    return ids.length >= limit ? SCAN_STOP : undefined;
-  });
-  if (sawStubs) {
+  const scanned: LocalRecord<T>[] = [];
+  const path = await scanStubsOrRows<T>(
+    tx,
+    type,
+    (stub) => {
+      if (!stub.unbound || !isOwnStub(stub, deviceId)) return undefined;
+      ids.push(stub.id);
+      return ids.length >= limit ? SCAN_STOP : undefined;
+    },
+    (row) => {
+      if (row.destination.kind !== 'unbound' || !isOwnRecord(row as LocalRecord, deviceId)) return undefined;
+      scanned.push(row as LocalRecord<T>);
+      return scanned.length >= limit ? SCAN_STOP : undefined;
+    },
+  );
+  if (path === 'stubs') {
     const rows: LocalRecord<T>[] = [];
     for (const id of ids) {
       const row = await tx.get<T>(type, id);
@@ -84,14 +92,8 @@ async function unboundRows<T>(tx: LocalFirstTransaction, type: (typeof BIND_TYPE
     }
     return rows;
   }
-  const rows: LocalRecord<T>[] = [];
-  await tx.scan<T>(type, (row) => {
-    if (row.destination.kind !== 'unbound' || !isOwnRecord(row as LocalRecord, deviceId)) return undefined;
-    rows.push(row as LocalRecord<T>);
-    return rows.length >= limit ? SCAN_STOP : undefined;
-  });
   // Cloned before the first write: the scan handed over the store's own rows.
-  return structuredClone(rows);
+  return structuredClone(scanned);
 }
 
 /** Bind every unbound row of `type` of this device, `BIND_SLICE` rows per commit. Returns the rows bound. */

@@ -148,16 +148,29 @@ export function createFsDirectorySource(opts: FsDirectorySourceOptions): FsDirec
         return { hash: await walk.hashOf(rel, stat, () => fs.readFile(abs)), size: st.size };
     };
 
+    /** What the last walk could not see (see `listingReport`): files whose stat/hash failed, a cap hit, a consumer that stopped early. */
+    let hashGaps: ListingGap[] = [];
+    let walkComplete = true;
+
     async function* list(): AsyncIterable<{ path: string; hash: string; size: number }> {
+        hashGaps = [];
+        walkComplete = false; // true only once the walk reached its end
         const walk = await startWalk();
         let complete = false;
         // Saved however the walk ends: a capped walk, or a consumer that stops early, saves what it visited as a merge.
         try {
             complete = yield* walkFiles(walk);
         } finally {
+            walkComplete = complete;
             await walk.end(complete);
         }
     }
+
+    /** The last walk's gaps, so the plan retires nothing it may merely have missed: unreadable folders, unhashable files, a cap hit or a stop. */
+    const listingReport = (): ListingReport => {
+        const skippedFolders = [...state.unreadable, ...hashGaps];
+        return { incomplete: !walkComplete || skippedFolders.length > 0, skippedFolders };
+    };
 
     /** The walk itself; true when it reached the end (false: stopped at the cap). */
     async function* walkFiles(walk: StatWalk): AsyncGenerator<{ path: string; hash: string; size: number }, boolean> {
@@ -173,8 +186,10 @@ export function createFsDirectorySource(opts: FsDirectorySourceOptions): FsDirec
                 const hashed = await Promise.all(batch.map(async (rel) => {
                     try {
                         return { path: rel, ...(await hashOf(rel, walk)) };
-                    } catch {
-                        return undefined; // Deleted mid-walk.
+                    } catch (error) {
+                        // Deleted mid-walk, or unreadable: left out of the listing but REPORTED, so a plan never retires what it merely could not hash.
+                        hashGaps.push({ path: rel, reason: `unhashable: ${error instanceof Error ? error.message : String(error)}` });
+                        return undefined;
                     }
                 }));
                 for (const file of hashed) {

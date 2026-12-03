@@ -21,6 +21,7 @@ import { runL3InWorker } from "./l3Worker";
 import { forgetAnalysisJournal, keyLabel, journalTools, recordRun, whyRan, type AnalysisOutcome } from "./l3AnalysisJournal";
 import { forgetProgressFeeds, leaseFeed } from "./l3ProgressFeed";
 import { journal, type JournalFields } from "./knowledgeJournal";
+import { withHeapCost } from "../diagnostics/heapCost";
 import { messageOf } from "../shared/messageOf";
 import type { L3Job } from "./l3WorkerJob";
 
@@ -75,11 +76,17 @@ async function guarded(job: L3Job, run: () => Promise<WorkspaceExtracted>): Prom
  * The analysis of `job`, from the worker, shared per tree. Progress reaches EVERY asker of the run (`l3ProgressFeed.ts`: a
  * joiner too); warnings only the asker whose run it is. Every call is journaled (`l3AnalysisJournal.ts`).
  */
-export async function sharedAnalysis(job: L3Job, hooks: WorkspaceExtractedHooks = {}): Promise<WorkspaceExtracted> {
+export function sharedAnalysis(job: L3Job, hooks: WorkspaceExtractedHooks = {}): Promise<WorkspaceExtracted> {
+  return withHeapCost("sharedAnalysis", () => analyse(job, hooks));
+}
+
+async function analyse(job: L3Job, hooks: WorkspaceExtractedHooks): Promise<WorkspaceExtracted> {
   const started = Date.now();
   const key = await workspaceAnalysisKey({
     caps: capsFor(job.folderPath), rootId: job.rootId, repoGraph: repoMapPort,
     ...(job.path ? { path: job.path } : {}), ...(job.partitions ? { partitions: job.partitions } : {}),
+    // The plan's own tree identity, when the asker has one: no git read and no tree hash on this thread for ANY root.
+    ...(job.treeDigest ? { treeDigest: job.treeDigest } : {}),
   }, hooks.signal);
   // A root held fresh (the person asked to analyse again, `l3FreshHold.ts`): the first ask of this key under the hold runs the
   // worker whatever either cache holds (the job's `fresh`: the on-disk one too) and REPLACES the entry under the real key;

@@ -9,8 +9,14 @@
  *            file changed its `content` only. A port failure (`facts_grammar_unavailable`, a read) leaves the file
  *            un-applied: the next sync retries it;
  *   sync   — the plan's whole listing: extract what is new or moved since this index last applied it, drop what is gone;
- *   resolution — when the listing's path set (or the aliases) moves, every file is re-resolved (no parse) and only those
- *            whose resolution changed are re-applied, so an incremental index equals a scratch build of the same listing;
+ *   resolution — when the listing's path set moves, only the files it can move are re-resolved (no parse): the importers
+ *            `SpecifierIndex` names (an unresolved specifier the new listing satisfies, the importers of a removed or
+ *            shadowed module); an alias change re-resolves every file. Only those whose resolution changed are
+ *            re-applied, so an incremental index equals a scratch build of the same listing;
+ *
+ * ONE copy of the facts (AE-G077): the graph's resolved objects. A file's RAW facts are derived from them on demand
+ * (`unresolveFileFacts`) and kept only where that is lossy (candidate mounts, guard imports that resolved to nothing).
+ * `unsaved` holds paths and sequence numbers; a change is rebuilt from the graph when it is saved.
  *
  * The knowledge-graph finding rules are not evaluated here: they run inside the graph build, in the graph worker
  * (`graphWorker.ts`), over the graph they read.
@@ -19,7 +25,7 @@
  */
 
 import {
-  hasCandidateMounts, importResolver, isRouterFacts, NO_MODULE_ALIASES, resolutionKey, resolvedKey, resolveFileFacts, unresolveFileFacts,
+  hasCandidateMounts, importResolver, isRouterFacts, NO_MODULE_ALIASES, resolvedKey, resolveFileFacts, unresolveFileFacts,
   type ModuleAliases,
 } from "@builderforce/agent-tools/knowledge";
 import type { CandidateRowsPort, StoredCandidates } from "@builderforce/agent-tools/node-knowledge-store";
@@ -29,6 +35,8 @@ import {
   type FactChange, type FactGraph, type FactKind, type FactRule, type FileFacts, type Finding, type MountFact, type RuleTraceEntry,
 } from "@seanhogg/builderforce-memory/knowledge";
 import type { FactGraphStore } from "./factGraphStore";
+import type { RestoredFile } from "./factGraphPagedLoad";
+import { SpecifierIndex } from "./factSpecifierIndex";
 import { messageOf } from "../shared/messageOf";
 
 /**
@@ -71,6 +79,9 @@ export interface FactIndexOptions {
   log?(what: string, error: unknown): void;
 }
 
+/** What a step re-resolves: every file (the aliases moved), or what a listing change (paths added and removed) can move. */
+type ResolveScope = { all: true } | { added: readonly string[]; removed: readonly string[] };
+
 const ALL: readonly FactKind[] = FACT_KINDS;
 /** Extract failures that are final for the file's bytes (not retried). */
 const FINAL_FACTS_ERRORS = /^file_facts_invalid_order\b/;
@@ -85,10 +96,12 @@ async function forEachLimited<T>(items: readonly T[], width: number, signal: Abo
 
 export class FactIndex {
   private graph: FactGraph = emptyFactGraph();
-  /** RAW facts per path with facts (capped included). */
-  private readonly raw = new Map<string, FileFacts>();
-  /** Each resolved path's resolution key, to re-apply only what a listing change moved. */
-  private readonly keys = new Map<string, string>();
+  /** RAW facts kept ONLY where deriving them from the resolved facts is lossy (candidate mounts, unresolved guard imports). */
+  private readonly kept = new Map<string, FileFacts>();
+  /** Paths whose facts are a ROUTER module's (routes, uses or mounts): what decides a candidate mount. */
+  private readonly routers = new Set<string>();
+  /** Which files a listing change can re-resolve. */
+  private specifiers = new SpecifierIndex();
   /** The content hash this index last applied per path, with facts or without. */
   private readonly hashes = new Map<string, string>();
   /** The root's listed paths (what imports resolve against). */
@@ -97,7 +110,7 @@ export class FactIndex {
   private found: Finding[] = [];
   private neighboursOf: ((path: string) => readonly string[]) | undefined;
   /** Changes applied but not yet saved, by path, with the apply sequence that made them (re-applied on a save conflict). */
-  private readonly unsaved = new Map<string, { change: FactChange; seq: number }>();
+  private readonly unsaved = new Map<string, number>();
   private seq = 0;
   private syncedOnce = false;
   /** Paths whose raw facts hold candidate mounts (re-decided on a router flip; kept in the candidate sidecar). */
@@ -112,30 +125,50 @@ export class FactIndex {
    * `sync` then extracts only what moved since. Nothing stored (or a corrupt store, reset) ⇒ the index starts empty.
    */
   async restore(): Promise<boolean> {
-    const graph = await this.opts.store?.load();
-    if (!graph) return false;
-    this.graph = graph;
+    if (!this.opts.store) return false;
     const stored = (await this.opts.candidates?.load().catch((error: unknown) => { this.opts.log?.("fact candidates load", error); return undefined; })) ?? new Map();
     const withCandidates: string[] = [];
-    for (const [path, entry] of graph.manifest) {
-      const facts = graph.objects.get(entry.factsHash)!;
-      const cand = stored.get(path);
-      // The store's facts are DECIDED; the file's raw candidates (at this very content hash) are put back in their place.
-      const raw = cand && cand.hash === facts.contentHash ? withRawCandidates(unresolveFileFacts(facts), cand.mounts) : unresolveFileFacts(facts);
-      this.raw.set(path, raw);
-      if (hasCandidateMounts(raw)) { withCandidates.push(path); this.candidatePaths.add(path); }
-      this.keys.set(path, resolvedKey(facts));
-      this.hashes.set(path, entry.contentHash);
-      this.listing.add(path);
+    // The store's rows arrive in bounded pages; each page is indexed as it lands and its JSON is gone before the next.
+    let graph: FactGraph | undefined;
+    try {
+      graph = await this.opts.store.load({
+        onPage: (files) => this.takePage(files, stored, withCandidates),
+        onRetry: () => { this.clearRestored(); withCandidates.length = 0; },
+      });
+    } catch (error) {
+      // A load that died part-way (a page failed) must not leave the pages already taken: an EMPTY index re-extracts everything.
+      this.clearRestored();
+      throw error;
     }
+    if (!graph) { this.clearRestored(); return false; }
+    this.graph = graph;
     const byId = new Map<string, Finding>();
     for (const row of graph.derived.values()) for (const f of row.findings) if (!byId.has(f.id)) byId.set(f.id, f);
     this.found = [...byId.values()].sort((a, b) => compare(a.id, b.id));
     this.neighboursOf = undefined;
     // Re-decide every candidate against the RESTORED router set (a target may have changed after the decision was saved):
     // the same path as a router flip, no re-extraction.
-    if (withCandidates.length > 0) this.apply(new Map(), new Map(), false, withCandidates);
+    if (withCandidates.length > 0) this.apply(new Map(), new Map(), undefined, withCandidates);
     return true;
+  }
+
+  /** One restored page: the file's hash and listing entry, its routers-ness, its specifiers, and its raw candidates put back. */
+  private takePage(files: readonly RestoredFile[], stored: ReadonlyMap<string, StoredCandidates>, withCandidates: string[]): void {
+    for (const { path, entry, facts } of files) {
+      const cand = stored.get(path);
+      // The store's facts are DECIDED; the file's raw candidates (at this very content hash) are put back in their place.
+      const raw = cand && cand.hash === facts.contentHash ? withRawCandidates(unresolveFileFacts(facts), cand.mounts) : undefined;
+      if (raw && hasCandidateMounts(raw)) { this.kept.set(path, raw); withCandidates.push(path); this.candidatePaths.add(path); }
+      if (isRouterFacts(raw ?? facts)) this.routers.add(path);
+      this.specifiers.add(path, facts);
+      this.hashes.set(path, entry.contentHash);
+      this.listing.add(path);
+    }
+  }
+
+  /** Forgets what restore pages gave the index (a retried or failed load). */
+  private clearRestored(): void {
+    this.kept.clear(); this.routers.clear(); this.candidatePaths.clear(); this.hashes.clear(); this.listing = new Set(); this.specifiers = new SpecifierIndex();
   }
 
   /** Resolves once every save (and candidate write) queued so far has settled (shutdown, tests). Writes nothing itself. */
@@ -154,7 +187,7 @@ export class FactIndex {
   setAliases(aliases: ModuleAliases): FactIndexUpdate {
     if (canonicalJson(aliases.scopes) === canonicalJson(this.aliases.scopes)) return { changedPaths: [], changedKinds: [], trace: [] };
     this.aliases = aliases;
-    return this.apply(new Map(), new Map(), true);
+    return this.apply(new Map(), new Map(), { all: true });
   }
 
   /** Files whose content moved (`hash: ''` = deleted). */
@@ -183,8 +216,7 @@ export class FactIndex {
 
   /** Whether a file is a ROUTER module by its current facts (routes, uses or mounts): what decides a candidate mount. */
   isRouterFile(path: string): boolean {
-    const f = this.raw.get(path);
-    return f !== undefined && isRouterFacts(f);
+    return this.routers.has(path);
   }
 
   /** Removes the store's unreferenced objects (`FactGraphStore.sweep`: once per session, only when the store moved). */
@@ -222,12 +254,33 @@ export class FactIndex {
         if (FINAL_FACTS_ERRORS.test(messageOf(error))) { rawChanged.set(path, null); applied.set(path, hash); }
       }
     });
-    const listingMoved = listingBefore.size !== this.listing.size || [...this.listing].some((p) => !listingBefore.has(p));
-    return this.apply(rawChanged, applied, listingMoved);
+    const added = [...this.listing].filter((p) => !listingBefore.has(p));
+    const removed = [...listingBefore].filter((p) => !this.listing.has(p));
+    return this.apply(rawChanged, applied, added.length > 0 || removed.length > 0 ? { added, removed } : undefined);
+  }
+
+  /** The resolved facts the graph holds for a path (undefined: none). */
+  private resolvedOf(path: string): FileFacts | undefined {
+    const entry = this.graph.manifest.get(path);
+    return entry && this.graph.objects.get(entry.factsHash);
+  }
+
+  /** A path's RAW facts: the kept ones, else derived from its resolved facts. */
+  private rawOf(path: string): FileFacts | undefined {
+    const kept = this.kept.get(path);
+    if (kept) return kept;
+    const resolved = this.resolvedOf(path);
+    return resolved && unresolveFileFacts(resolved);
+  }
+
+  /** Keeps `raw` only where deriving it from `resolved` would lose something (candidate mounts, guard imports that resolved to nothing). */
+  private retainRaw(path: string, raw: FileFacts, resolved: FileFacts): void {
+    if (hasCandidateMounts(raw) || canonicalJson(unresolveFileFacts(resolved).entryPoints) !== canonicalJson(raw.entryPoints)) this.kept.set(path, raw);
+    else this.kept.delete(path);
   }
 
   private apply(
-    rawChanged: ReadonlyMap<string, FileFacts | null>, applied: ReadonlyMap<string, string>, reresolveAll: boolean, alsoResolve: readonly string[] = [],
+    rawChanged: ReadonlyMap<string, FileFacts | null>, applied: ReadonlyMap<string, string>, scope: ResolveScope | undefined, alsoResolve: readonly string[] = [],
   ): FactIndexUpdate {
     const resolve = importResolver((f) => this.listing.has(f), this.aliases);
     const isRouterFile = (file: string) => this.isRouterFile(file);
@@ -236,27 +289,41 @@ export class FactIndex {
     let routerFlipped = false;
     for (const [path, raw] of rawChanged) {
       const was = this.isRouterFile(path);
-      if (raw === null) { this.raw.delete(path); this.keys.delete(path); changes.push({ path, facts: null }); } else this.raw.set(path, raw);
+      if (raw === null) {
+        const old = this.resolvedOf(path);
+        if (old) this.specifiers.remove(path, old);
+        this.routers.delete(path); this.kept.delete(path);
+        changes.push({ path, facts: null });
+      } else if (isRouterFacts(raw)) this.routers.add(path); else this.routers.delete(path);
       if (was !== this.isRouterFile(path)) routerFlipped = true;
     }
     this.persistCandidates(rawChanged);
-    const toResolve = reresolveAll ? [...this.raw.keys()]
-      : [...new Set([
-        ...[...rawChanged.keys()].filter((p) => this.raw.has(p)),
-        ...alsoResolve.filter((p) => this.raw.has(p)),
-        ...(routerFlipped ? [...this.candidatePaths].filter((p) => this.raw.has(p)) : []),
-      ])];
+    // Only what a listing change can move is re-resolved (never every file): the importers of an unresolved specifier the new
+    // listing satisfies, and of a removed or shadowed module. Candidate mounts depend on the listing too, and there are few.
+    const hasRaw = (p: string): boolean => { const r = rawChanged.get(p); return r !== undefined ? r !== null : this.graph.manifest.has(p); };
+    const toResolve = new Set<string>();
+    const consider = (paths: Iterable<string>): void => { for (const p of paths) if (hasRaw(p)) toResolve.add(p); };
+    if (scope && "all" in scope) consider(this.graph.manifest.keys());
+    else if (scope) { consider(this.specifiers.affected(scope.added, scope.removed, resolve)); consider(this.candidatePaths); }
+    consider(rawChanged.keys());
+    consider(alsoResolve);
+    if (routerFlipped) consider(this.candidatePaths);
     for (const path of toResolve) {
-      const raw = this.raw.get(path)!;
-      const key = resolutionKey(path, raw, resolve, isRouterFile);
-      if (!rawChanged.has(path) && this.keys.get(path) === key) continue;
-      this.keys.set(path, key);
-      changes.push({ path, facts: resolveFileFacts(path, raw, resolve, isRouterFile) });
+      const fresh = rawChanged.get(path) ?? undefined;
+      const raw = fresh ?? this.rawOf(path)!;
+      const resolved = resolveFileFacts(path, raw, resolve, isRouterFile);
+      const old = this.resolvedOf(path);
+      if (!fresh && old && resolvedKey(old) === resolvedKey(resolved)) continue;
+      if (old) this.specifiers.remove(path, old);
+      if (fresh) this.retainRaw(path, fresh, resolved);
+      changes.push({ path, facts: resolved });
     }
     const before = this.graph.manifest;
     const rowsBefore = this.graph.derived.size;
     const result = updateFactGraph(this.graph, changes, this.rules());
     this.graph = result.graph;
+    // Indexed from what the graph now HOLDS, so a later remove of the same facts undoes exactly this add.
+    for (const change of changes) { const held = change.facts ? this.resolvedOf(change.path) : undefined; if (held) this.specifiers.add(change.path, held); }
     this.found = result.findings;
     // Nothing to write when no file moved, no rule reran and no row went (an early-cutoff step): no generation is spent.
     if (result.changed.length > 0 || result.trace.some((t) => t.outcome === "ran") || result.graph.derived.size !== rowsBefore) this.persist(changes);
@@ -302,13 +369,14 @@ export class FactIndex {
   private persist(changes: readonly FactChange[]): void {
     const store = this.opts.store;
     if (!store) return;
-    for (const change of changes) this.unsaved.set(change.path, { change, seq: ++this.seq });
+    for (const change of changes) this.unsaved.set(change.path, ++this.seq);
     const upTo = this.seq;
     void store.save({
       current: () => this.graph,
-      reapply: (loaded) => updateFactGraph(loaded, [...this.unsaved.values()].map((u) => u.change), this.rules()).graph,
+      // The change of each unsaved path is rebuilt from the facts the graph holds NOW (none ⇒ the file is gone).
+      reapply: (loaded) => updateFactGraph(loaded, [...this.unsaved.keys()].map((path): FactChange => ({ path, facts: this.resolvedOf(path) ?? null })), this.rules()).graph,
       adopt: (graph) => { this.graph = graph; this.neighboursOf = undefined; },
-      saved: () => { for (const [path, u] of this.unsaved) if (u.seq <= upTo) this.unsaved.delete(path); },
+      saved: () => { for (const [path, seq] of this.unsaved) if (seq <= upTo) this.unsaved.delete(path); },
     });
   }
 }

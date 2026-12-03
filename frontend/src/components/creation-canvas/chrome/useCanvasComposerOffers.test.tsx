@@ -40,7 +40,7 @@ function Starters({ onPrompt = vi.fn() }: { onPrompt?: (prompt: string) => void 
   </>;
 }
 
-function NextSteps({ conversationStarted, surface = 'app' as const }: { conversationStarted: boolean; surface?: 'app' | 'graph' }) {
+function NextSteps({ conversationStarted, surface = 'app' as const }: { conversationStarted: boolean; surface?: 'app' | 'graph' | 'ideas' }) {
   const steps = useCanvasNextSteps({ surface, conversationStarted, onPrompt: vi.fn() });
   return <ul>{steps?.map((step) => <li key={step.id}>{step.label}</li>)}</ul>;
 }
@@ -118,8 +118,15 @@ describe('the canvas composer\'s next steps — a fixed list, never a model call
     ]);
   });
 
-  it('falls back to the phase\'s starters on a surface without its own list', () => {
+  it('regression: the Board view offers its own next steps instead of the phase starters', () => {
     renderWithPhase(<NextSteps conversationStarted surface="graph" />, { phase: 'measure' });
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Capture the idea', 'Plan a customer interview', 'Design an experiment',
+    ]);
+  });
+
+  it('falls back to the phase\'s starters on a surface that is no view and has no list', () => {
+    renderWithPhase(<NextSteps conversationStarted surface="ideas" />, { phase: 'measure' });
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       'Define the key metric', 'Build a dashboard', 'Read an experiment',
     ]);

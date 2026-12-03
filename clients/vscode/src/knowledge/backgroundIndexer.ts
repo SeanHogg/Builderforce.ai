@@ -26,6 +26,8 @@ import { logLine } from "../diagnostics/errorReporter";
 import { osPowerSource, type PowerSourcePort } from "../power/powerSource";
 import { emitProductEvent } from "../telemetry/productEvents";
 import { beforeKnowledgeShutdown } from "./folderKnowledge";
+import { admitHeavy } from "./hostHeapBudget";
+import { withDeferralNote } from "./hostMemoryLow";
 import { onRunStarted } from "./activeRuns";
 import { ActivityGate, realClock, type Clock } from "./indexBudget";
 import { hostIndexPorts } from "./indexHostPorts";
@@ -145,9 +147,11 @@ export class BackgroundIndexer {
       ports, clock: this.host.clock, gate: this.gate, power: this.host.power,
       priorityOf: (rel) => this.priorityOf(`${root.rootPath}/${rel}`),
       openPaths: () => this.openUnder(root.rootPath),
-      publish: publishIndexLevel,
+      publish: (status) => publishIndexLevel(withDeferralNote(status)),
       telemetry: this.host.telemetry(root),
       log: (what, error) => this.host.log(`index ${what}`, error),
+      // ONE heap gate: over budget a pass is deferred and asks again (`hostHeapBudget.ts`).
+      admit: () => admitHeavy("indexer.pass").admitted,
     });
     const stopWatch = this.host.watch(root.rootPath, (paths) => this.coalescer.push(root, paths));
     const stopPreempt = registerBackgroundPreemptor(root.rootId, () => indexer.preempt());

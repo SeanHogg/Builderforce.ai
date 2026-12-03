@@ -14,23 +14,49 @@
  * run-outcome record's `gateAccepted` — no other store.
  */
 
-import type { LocalFirstStore } from '@builderforce/local-first';
+import { isLiveOwnStub, isOwnRecord, type LocalFirstStore, type LocalRecord } from '@builderforce/local-first';
 import type { PriceBook } from '@builderforce/model-catalog';
 import type { RouteRunRecord } from '@builderforce/pipeline-route';
 import { callCostOrUnknown } from './callCost';
-import { liveRecords, scanLive } from './records';
+import { releasePartitionsOf, scanChatUsage, scanLive, scanStubsOrRows } from './records';
 import type { RunEndOutcome } from '../runStore/runTypes';
 import type { RunOutcomeValue } from './gateLedger';
 import type { RunUsageValue } from './usageLedger';
 
-/** This device's usage rows written at or after `since`, oldest first. */
+/**
+ * This device's usage rows written at or after `since`, oldest first. A READ (a report writes nothing, and a commit
+ * would notify every subscriber): the chats to read are chosen from the stubs — a stub's ordinal is its row's time —
+ * so only chats with a row in the window load, and their partitions are released afterwards.
+ */
 export async function usageRowsSince(store: LocalFirstStore, deviceId: string, since: Date): Promise<RunUsageValue[]> {
   const from = since.toISOString();
-  return store.transact(async (tx) =>
-    (await liveRecords<RunUsageValue>(tx, 'usage', deviceId, (row) => row.payload.at >= from))
-      .map((row) => row.payload)
-      .sort((a, b) => a.at.localeCompare(b.at)),
-  );
+  const sinceMs = since.getTime();
+  try {
+    return await store.read(async (tx) => {
+      const chats = new Set<string>();
+      const rows: RunUsageValue[] = [];
+      const path = await scanStubsOrRows<RunUsageValue>(
+        tx,
+        'usage',
+        (stub) => {
+          if (isLiveOwnStub(stub, deviceId) && (stub.ordinal === undefined || stub.ordinal >= sinceMs)) chats.add(String(stub.home));
+        },
+        (row) => {
+          if (isOwnRecord(row as LocalRecord, deviceId) && !row.deletedAt && row.payload.at >= from) rows.push(structuredClone(row.payload));
+        },
+      );
+      if (path === 'stubs') {
+        for (const chatId of chats) {
+          await scanChatUsage(tx, deviceId, chatId, (row) => {
+            if (row.payload.at >= from) rows.push(structuredClone(row.payload));
+          });
+        }
+      }
+      return rows.sort((a, b) => a.at.localeCompare(b.at));
+    });
+  } finally {
+    releasePartitionsOf(store, 'usage');
+  }
 }
 
 /** How this device's runs since `since` ended, by run id (`recordOutcome`). */

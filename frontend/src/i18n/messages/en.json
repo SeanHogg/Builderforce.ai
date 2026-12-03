@@ -720,6 +720,14 @@
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",
     "closeMenu": "Close menu",
+    "rail": {
+      "newApp": "New app",
+      "home": "Home",
+      "help": "Help and feedback",
+      "leaveTitle": "Leave while Studio is building?",
+      "leaveMessage": "Studio is still working on your request. Going to the Studio home stops it; your app and everything built so far stay on this board.",
+      "leaveConfirm": "Leave anyway"
+    },
     "bottom": {
       "product": "Product",
       "pricing": "Pricing",
@@ -1628,7 +1636,9 @@
       "aria": "Picked element:",
       "remove": "Remove the picked element",
       "unresolved": "That element can't be traced to its source. Describe it in the prompt instead.",
-      "whereSelector": "On {page}: {selector}"
+      "whereSelector": "On {page}: {selector}",
+      "whereContext": "Asking the Brain about: {label}",
+      "ariaContext": "Asking the Brain about:"
     },
     "releases": {
       "title": "Previous versions",
@@ -5596,6 +5606,10 @@
     "title": "Product Quality",
     "subtitle": "Every error across your product — ingested, grouped, and ready to fix.",
     "copyDiagnosticsAria": "Copy every matching error group and Quality diagnostics",
+    "fixWithBrain": "Fix with the Brain",
+    "fixPrompt": "Find the cause of this error and fix it: {title}",
+    "setUpWithBrain": "Ask the Brain to set this up",
+    "setUpPrompt": "Help me connect an error source so Quality starts collecting errors for this product.",
     "loading": "Loading…",
     "empty": "No errors yet. Connect a source to start ingesting.",
     "summary": {
@@ -5628,7 +5642,8 @@
       "status": "Status",
       "events": "Events",
       "users": "Users",
-      "lastSeen": "Last seen"
+      "lastSeen": "Last seen",
+      "actions": "Actions"
     },
     "card": {
       "meta": "{events} events · {users} users"
@@ -14369,8 +14384,6 @@
   "topbar": {
     "cart": "Shopping cart",
     "cartWithCount": "Shopping cart, {count, plural, one {# item} other {# items}}",
-    "openMenu": "Open menu",
-    "marketplace": "Marketplace",
     "previewingAs": "Previewing as {role} — frontend-only, no API calls affected",
     "previewBadge": "Preview: {role}",
     "exitPreview": "Exit role preview",
@@ -14392,6 +14405,7 @@
     "theme": "Appearance",
     "themeDark": "Dark",
     "themeLight": "Light",
+    "themeSystem": "System",
     "signOut": "Sign out"
   },
   "managerStatus": {
@@ -27637,7 +27651,6 @@
         "enter": "Run what this canvas builds",
         "active": "You are in the app",
         "regionLabel": "This canvas, running as one app",
-        "readings": "How to read the app",
         "run": "Run",
         "restart": "Restart",
         "starting": "Starting…",
@@ -27666,11 +27679,6 @@
           "creating": "Setting it up…",
           "failed": "The app could not be created. Try again.",
           "askBrain": "Or just ask Brain, for example “Build a marketing website for my bakery”."
-        },
-        "reading": {
-          "preview": "Preview",
-          "code": "Code",
-          "database": "Database"
         }
       },
       "insights": {
@@ -29465,7 +29473,90 @@
         }
       }
     },
+    "workspaceViews": {
+      "barLabel": "Workspace view",
+      "toolsLabel": "View tools",
+      "tabs": {
+        "board": "Board",
+        "preview": "Preview",
+        "code": "Code",
+        "data": "Data",
+        "runs": "Runs",
+        "insights": "Insights"
+      },
+      "status": {
+        "label": "Status bar",
+        "brainModel": "Brain · {model}",
+        "brainAuto": "Brain · model chosen per task",
+        "brainTitle": "The model Brain used for its last turn"
+      },
+      "topBar": {
+        "label": "Board actions",
+        "share": "Share",
+        "shareTitle": "Invite people to this board",
+        "publish": "Publish",
+        "publishTitle": "Publish this board"
+      }
+    },
     "nextSteps": {
+      "board": {
+        "capture": {
+          "label": "Capture the idea",
+          "prompt": "Capture the idea behind this board as a card: what it is, who it is for and the problem it solves."
+        },
+        "interview": {
+          "label": "Plan a customer interview",
+          "prompt": "Plan a customer interview for this idea: who to talk to, the five questions to ask and what would count as a signal."
+        },
+        "experiment": {
+          "label": "Design an experiment",
+          "prompt": "Design the smallest experiment that would test whether this idea is worth building, and say how we will read the result."
+        }
+      },
+      "code": {
+        "explain": {
+          "label": "Explain this file",
+          "prompt": "Explain the file I have open: what it does, how it fits the rest of the app and anything in it that looks risky."
+        },
+        "tests": {
+          "label": "Add tests",
+          "prompt": "Add tests for the main behaviour of this app and run them. Tell me what they cover and what they do not."
+        },
+        "fix": {
+          "label": "Fix errors",
+          "prompt": "Find and fix the errors in this app, then confirm it runs cleanly."
+        }
+      },
+      "data": {
+        "table": {
+          "label": "Add a table",
+          "prompt": "Add a table to this app's database for what it needs to store, with sensible columns, and connect it to the app."
+        },
+        "import": {
+          "label": "Import a spreadsheet",
+          "prompt": "Import a spreadsheet into this app's database: map its columns to a table and tell me what you changed."
+        }
+      },
+      "runs": {
+        "fixBuild": {
+          "label": "Fix the failed build",
+          "prompt": "Look at the latest failed run, explain what went wrong and fix it."
+        },
+        "deployTarget": {
+          "label": "Set up a deploy target",
+          "prompt": "Set up where this app deploys to and tell me what is still needed to ship it there."
+        }
+      },
+      "insights": {
+        "whyDrop": {
+          "label": "Why did the numbers drop?",
+          "prompt": "Look at this board's metrics and explain what changed and why, starting with the biggest drop in the last week."
+        },
+        "weeklyGoal": {
+          "label": "Set a weekly goal",
+          "prompt": "Suggest a weekly goal for this board's most important metric and add it so we can track it."
+        }
+      },
       "app": {
         "polish": {
           "label": "Polish the design",
@@ -29554,13 +29645,6 @@
       "deploymentTitle": "{app} — live",
       "edgeLabel": "deployed to",
       "recorded": "Live at {url} — recorded on the board."
-    },
-    "lens": {
-      "barLabel": "Studio controls",
-      "returnTo": "Back to {surface}",
-      "leaveTitle": "Leave while Studio is building?",
-      "leaveMessage": "Studio is still working on your request. Going to the Studio home stops it; your app and everything built so far stay on this board.",
-      "leaveConfirm": "Leave anyway"
     },
     "proof": {
       "title": "Proof scoreboard",
@@ -30489,7 +30573,6 @@
     "moreSeats": "{count} more seats"
   },
   "sessions": {
-    "newCanvas": "+ New canvas",
     "active": "Active",
     "renameAria": "Rename this canvas",
     "closeAria": "Close this canvas (it stays in Recents)",
@@ -30499,7 +30582,6 @@
     "draftHint": "Saved in this browser only — sign in to keep it",
     "signInToKeep": "Sign in to keep your work",
     "manage": "Manage sessions & folders",
-    "manageAria": "Manage sessions",
     "tiedToProject": "In this project",
     "resizeAria": "Resize sessions panel",
     "synced": "Synced",
@@ -30510,6 +30592,9 @@
   "shellPanel": {
     "crumb": "Workspace",
     "title": "Panel"
+  },
+  "slideOutPanel": {
+    "resize": "Resize panel — arrow keys switch between narrow, wide and full"
   },
   "profile": {
     "displayName": "Display name",
@@ -36496,7 +36581,13 @@
       "startFailed": "Couldn't start your session. Try again.",
       "recentTitle": "Your Studio projects",
       "yourApps": "Your apps",
-      "allOnCanvas": "All on the canvas"
+      "allOnCanvas": "All on the canvas",
+      "filterLabel": "Filter apps by stage",
+      "filterAll": "All",
+      "filterMaking": "Making",
+      "filterLive": "Live",
+      "filterEmpty": "No apps in this stage yet.",
+      "edited": "edited {when}"
     },
     "topBar": {
       "home": "Studio home",
@@ -39819,6 +39910,7 @@
         "historyFailed": "The past runs could not be read.",
         "historyOpen": "{kind}, started {started}",
         "runUnavailable": "This run is no longer kept.",
+        "interruptedHostStopped": "The editor’s extension host stopped while this review was running (it usually ran out of memory), so the review never finished.",
         "stepOutcomes": { "ok": "done", "cached": "reused", "skipped": "skipped", "failed": "failed" },
         "review": {
           "chipNotReviewed": "Not reviewed · {files}",

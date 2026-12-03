@@ -11,7 +11,8 @@
  */
 
 import type { KnowledgeHostLag, KnowledgeLoadInFlight, KnowledgeLoadPhase, KnowledgeLoadTrace, KnowledgeLoadTraceEntry } from "./knowledgeProtocol";
-import { startHostLag, type HostLagMonitor, type LagSampler } from "./review/reviewHostLag";
+import { startHeapCost, type HeapCostHandle } from "../diagnostics/heapCost";
+import type { LagSampler } from "./review/reviewHostLag";
 import { messageOf } from "../shared/messageOf";
 
 /** Finished calls kept. */
@@ -55,7 +56,8 @@ interface Running {
   rootId?: string;
   startedAt: number;
   active: Map<number, { phase: string; startedAt: number }>;
-  lag?: HostLagMonitor;
+  /** A `load`'s measurement by the ONE cost meter (`heapCost.ts`): its heap line is written when the call ends, its lag rides the entry. */
+  cost?: HeapCostHandle;
 }
 
 const isThenable = (v: unknown): v is PromiseLike<unknown> => !!v && typeof (v as { then?: unknown }).then === "function";
@@ -90,7 +92,7 @@ export function createLoadTrace(opts: LoadTraceOptions = {}): LoadTraceRecorder 
   return {
     async run(op, rootId, fn, describe) {
       const startedAt = now();
-      const live: Running = { op, startedAt, active: new Map(), ...(rootId ? { rootId } : {}), ...(op === "load" ? { lag: startHostLag(opts.lagSampler) } : {}) };
+      const live: Running = { op, startedAt, active: new Map(), ...(rootId ? { rootId } : {}), ...(op === "load" ? { cost: startHeapCost("view.load", opts.lagSampler ? { lagSampler: opts.lagSampler } : {}) } : {}) };
       running.add(live);
       const phases: KnowledgeLoadPhase[] = [];
       let fields: TraceFields = {};
@@ -121,8 +123,7 @@ export function createLoadTrace(opts: LoadTraceOptions = {}): LoadTraceRecorder 
       const finish = (outcome: KnowledgeLoadTraceEntry["outcome"], error?: string): void => {
         finished = true;
         running.delete(live);
-        const hostLag: KnowledgeHostLag | undefined = live.lag?.read();
-        live.lag?.stop();
+        const hostLag: KnowledgeHostLag | undefined = live.cost?.finish().lag;
         keep({
           op, ...(rootId ? { rootId } : {}), startedAt, durationMs: Math.max(0, now() - startedAt), outcome, ...(error ? { error } : {}),
           phases: [...phases], ...fields, ...(hostLag ? { hostLag } : {}),
@@ -142,7 +143,7 @@ export function createLoadTrace(opts: LoadTraceOptions = {}): LoadTraceRecorder 
     },
     snapshot() {
       const inFlight: KnowledgeLoadInFlight[] = [...running].map((r) => {
-        const hostLag = r.lag?.read();
+        const hostLag = r.cost?.lag();
         return {
           op: r.op, ...(r.rootId ? { rootId: r.rootId } : {}), startedAt: r.startedAt,
           phases: [...r.active.values()].map((p) => ({ ...p })), ...(hostLag ? { hostLag } : {}),

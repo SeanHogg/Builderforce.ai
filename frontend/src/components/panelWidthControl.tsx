@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useMediaQuery } from '@/lib/useMediaQuery';
+import { PANEL_WIDTH_ORDER } from '@/lib/panelGeometry';
 
 /**
  * The three widths, and only three (PRD 21 §2.4 / §3.4).
@@ -25,7 +26,9 @@ export const PANEL_WIDTH_TOKEN: Record<PanelWidth, string> = {
   full: 'var(--panel-width-full)',
 };
 
-const WIDTH_ORDER: PanelWidth[] = ['sheet', 'wide', 'full'];
+// The order lives with the width arithmetic (`lib/panelGeometry`), which the drag
+// grip and its keyboard steps share — one list, one store (`bf-panel-width:<key>`).
+const WIDTH_ORDER: readonly PanelWidth[] = PANEL_WIDTH_ORDER;
 
 export const isNamedPanelWidth = (width: PanelWidth | string): width is PanelWidth =>
   width in PANEL_WIDTH_TOKEN;
@@ -48,7 +51,7 @@ export const resolvePanelWidth = (width: PanelWidth | string): string =>
  */
 const MULTI_WIDTH_MIN = 901;
 
-function useWidthChoiceExists(): boolean {
+export function useWidthChoiceExists(): boolean {
   return useMediaQuery(`(min-width: ${MULTI_WIDTH_MIN}px)`);
 }
 

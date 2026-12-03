@@ -52,6 +52,8 @@ export interface ActiveCanvasValue {
    * board and gets the real stage; see {@link shellHostsCanvasStage}.
    */
   stageHosted: boolean;
+  /** A Brain turn is in flight on the board on stage (what `publishBusy` reported); false with none on stage. */
+  busy: boolean;
   /** Canonical project ids referenced by the board, published by the canvas. */
   projectIds: number[];
   /**
@@ -200,6 +202,7 @@ export function ActiveCanvasProvider({
   }, []);
 
   const projectIds = active ? (projectIdsBySession[active.sessionId] ?? []) : [];
+  const busy = active ? Boolean(busyBySession[active.sessionId]) : false;
   const assessmentMode: AssessmentMode = active ? (assessmentModeBySession[active.sessionId] ?? 'open') : 'open';
 
   /**
@@ -215,8 +218,8 @@ export function ActiveCanvasProvider({
   const hosted = stageHosted || active != null;
 
   const value = useMemo<ActiveCanvasValue>(
-    () => ({ active, opened, stageHosted: hosted, projectIds, assessmentMode, open, close, closeBoard, publishBusy, publishProjectIds, publishAssessmentMode }),
-    [active, assessmentMode, close, closeBoard, hosted, open, opened, projectIds, publishAssessmentMode, publishBusy, publishProjectIds],
+    () => ({ active, opened, stageHosted: hosted, busy, projectIds, assessmentMode, open, close, closeBoard, publishBusy, publishProjectIds, publishAssessmentMode }),
+    [active, assessmentMode, busy, close, closeBoard, hosted, open, opened, projectIds, publishAssessmentMode, publishBusy, publishProjectIds],
   );
 
   return <ActiveCanvasContext.Provider value={value}>{children}</ActiveCanvasContext.Provider>;

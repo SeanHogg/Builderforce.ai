@@ -9,7 +9,6 @@ import { legacyBoardId } from '@/domains/canvas/infrastructure/localFirst/boardR
 import { BOARD_PLAN_LIMIT_CODE } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
 import { bindLocalBoard, rememberLastCanvas } from '@/lib/pendingWork';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
-import { StudioSyncIndicator } from '@/components/studio/StudioSyncStatus';
 import { BoardConflictsPanel } from './BoardConflictsPanel';
 import { BoardMediaIssues } from './BoardMediaIssues';
 import { useBoardMediaIssues } from './useBoardMediaIssues';
@@ -119,9 +118,8 @@ export default function CreationSessionClient({ sessionId, lens = 'canvas' }: { 
       error={planError}
       onClose={() => setDismissedFor(sessionId)}
     />
-    {/* Where this device's work stands with the server, and the one notice when two writers touched the same object. */}
+    {/* The one notice when two writers touched the same object (where the work stands with the server is the top bar's Saved). */}
     <div style={{ position: 'fixed', zIndex: 60, top: 76, right: 12, maxWidth: 'calc(100vw - 24px)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, pointerEvents: 'none' }}>
-      <div style={{ pointerEvents: 'auto' }}><StudioSyncIndicator /></div>
       <div style={{ pointerEvents: 'auto' }}><BoardConflictsPanel conflicts={conflicts} resolve={resolve} /></div>
       <div style={{ pointerEvents: 'auto' }}><BoardMediaIssues issues={mediaIssues} retry={retryMedia} /></div>
     </div>

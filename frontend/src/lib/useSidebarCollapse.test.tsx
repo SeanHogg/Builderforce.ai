@@ -1,0 +1,61 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { isEditableTarget, isSidebarHotkey, useSidebarCollapse } from './useSidebarCollapse';
+
+const press = (init: KeyboardEventInit, target: EventTarget = document.body) => {
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+  Object.defineProperty(event, 'target', { value: target });
+  return event;
+};
+
+beforeEach(() => window.localStorage.clear());
+
+describe('isEditableTarget', () => {
+  it('is true for inputs, textareas and contenteditable, false for a plain element', () => {
+    expect(isEditableTarget(document.createElement('input'))).toBe(true);
+    expect(isEditableTarget(document.createElement('textarea'))).toBe(true);
+    const editable = document.createElement('div');
+    Object.defineProperty(editable, 'isContentEditable', { value: true });
+    expect(isEditableTarget(editable)).toBe(true);
+    expect(isEditableTarget(document.createElement('button'))).toBe(false);
+    expect(isEditableTarget(null)).toBe(false);
+  });
+});
+
+describe('isSidebarHotkey', () => {
+  it('accepts Ctrl+B and Cmd+B, in either case', () => {
+    expect(isSidebarHotkey(press({ key: 'b', ctrlKey: true }))).toBe(true);
+    expect(isSidebarHotkey(press({ key: 'B', metaKey: true }))).toBe(true);
+  });
+  it('rejects a bare B, other chords and extra modifiers', () => {
+    expect(isSidebarHotkey(press({ key: 'b' }))).toBe(false);
+    expect(isSidebarHotkey(press({ key: 'k', ctrlKey: true }))).toBe(false);
+    expect(isSidebarHotkey(press({ key: 'b', ctrlKey: true, shiftKey: true }))).toBe(false);
+    expect(isSidebarHotkey(press({ key: 'b', ctrlKey: true, altKey: true }))).toBe(false);
+  });
+  it('ignores Ctrl+B while typing in a field (that is bold, not the rail)', () => {
+    expect(isSidebarHotkey(press({ key: 'b', ctrlKey: true }, document.createElement('textarea')))).toBe(false);
+  });
+});
+
+describe('useSidebarCollapse', () => {
+  it('regression: Ctrl+B toggles the rail and persists it', () => {
+    const { result } = renderHook(() => useSidebarCollapse());
+    expect(result.current.collapsed).toBe(false);
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true })); });
+    expect(result.current.collapsed).toBe(true);
+    expect(window.localStorage.getItem('builderforce-sidebar-collapsed')).toBe('1');
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true, bubbles: true })); });
+    expect(result.current.collapsed).toBe(false);
+  });
+
+  it('does not toggle from inside an input', () => {
+    const { result } = renderHook(() => useSidebarCollapse());
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    act(() => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, bubbles: true })); });
+    expect(result.current.collapsed).toBe(false);
+    input.remove();
+  });
+});

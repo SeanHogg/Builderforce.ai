@@ -57,6 +57,8 @@ export interface L3QuarantinedRoot { rootId: string; where?: string; reason: str
 
 /** What the guard reads and writes of the workspace state. */
 export interface L3GuardMemento {
+  /** Every key held (a VS Code `Memento` has it); the activation recovery scans for leftover sentinels with it. */
+  keys?(): readonly string[];
   get<T>(key: string): T | undefined;
   update(key: string, value: unknown): Thenable<void>;
 }
@@ -172,8 +174,18 @@ export class L3CrashGuard {
     await this.write(l3InFlightKey(this.rootId), undefined);
   }
 
+  /**
+   * Activation: a sentinel the previous host left is converted to a quarantine NOW (not by whichever pass first looks), so the
+   * retry command lists the root and no `begin` of this session can overwrite the proof. Idempotent: read once per session.
+   */
+  adoptLeftover(): Promise<void> {
+    return this.adopt();
+  }
+
   /** A sentinel this session did not write: the previous host died mid-pass. Read once, before any pass of this session. */
   private adopt(): Promise<void> {
+    // No workspace state yet: nothing can have been read, so this is not "read once" (a later look must still find the sentinel).
+    if (!this.adopted && !this.seams.memento()) return Promise.resolve();
     return (this.adopted ??= (async () => {
       const left = this.read<L3InFlight>(l3InFlightKey(this.rootId));
       if (!left || typeof left !== "object") return;
@@ -209,7 +221,8 @@ export class L3CrashGuard {
   }
 
   private async write(key: string, value: unknown): Promise<void> {
-    await Promise.resolve(this.seams.memento()?.update(key, value)).catch(() => undefined);
+    // A state write that fails is told on the guard's one line channel (never thrown into the pass, never silent).
+    await Promise.resolve(this.seams.memento()?.update(key, value)).catch((error: unknown) => this.seams.log(`L3 guard: could not write ${key}: ${error instanceof Error ? error.message : String(error)}`));
   }
 }
 

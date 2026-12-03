@@ -9,7 +9,9 @@
  * - The index is written from the directory listing merged with the new entry (when the port can list), never from
  *   one window's in-memory view; a missing or torn index is rebuilt the same way (read only: `list` never writes).
  * - A run is saved as `running` when it starts and refreshed while it runs; a record still `running` with no
- *   update for {@link RUN_STALE_MS} whose run is not live in this process is read back as `interrupted`.
+ *   update for {@link RUN_STALE_MS} whose run is not live in this process is read back as `interrupted`, with the cause
+ *   `host-stopped` when the `hostStopped` seam says the host that was writing it died (the L3 in-flight sentinel); that
+ *   settlement is written back into the run file the first time it is read, so the cause survives a reload.
  * - Run files that no index lists (past the ring) are pruned when a run finishes, except a record still running
  *   (not stale); temp files older than {@link RUN_STALE_MS} are deleted then too.
  */
@@ -32,6 +34,10 @@ export interface RunStoreOptions {
   now?: () => number;
   /** Whether a run is being written by this process right now (never `interrupted`). */
   isLive?: (runId: string) => boolean;
+  /** Whether the host that was writing this stale `running` record died (the L3 sentinel, `hostStopped.ts`): the cause `host-stopped`. */
+  hostStopped?: (run: KnowledgeStoredRun) => boolean;
+  /** Told when writing a host-stopped record back failed (the record still reads as `interrupted` from the sentinel this session). */
+  onError?: (error: unknown) => void;
 }
 
 export interface RunStore {
@@ -60,6 +66,8 @@ async function writeAtomic(files: KnowledgeFiles, name: string, text: string, at
 
 /** Saves are serialized (one index, read-modify-write): a later run never loses an earlier one's slot. */
 let saving: Promise<unknown> = Promise.resolve();
+/** The runs whose host-stopped settlement is being written back right now (one write per run, whichever store reads it). */
+const persisting = new Set<string>();
 
 /** A temp file of `writeAtomic`: the time it was written (ms) is in its name; undefined for any other file. */
 const tempWrittenAt = (name: string): number | undefined => {
@@ -81,8 +89,23 @@ export function createRunStore(files: KnowledgeFiles, options: RunStoreOptions =
   /** A record left `running` by a window that closed. */
   const settled = (run: KnowledgeStoredRun): KnowledgeStoredRun =>
     run.outcome === undefined && run.endedAt === undefined && now() - run.updatedAt > RUN_STALE_MS && !isLive(run.id)
-      ? { ...run, outcome: "interrupted", endedAt: run.updatedAt }
+      ? { ...run, outcome: "interrupted", endedAt: run.updatedAt, ...(options.hostStopped?.(run) ? { interruptedCause: "host-stopped" as const } : {}) }
       : run;
+
+  /**
+   * {@link settled}, and a run found cut off by a host that died is WRITTEN BACK as settled (`interrupted`, `host-stopped`) the
+   * first time: the sentinel that proves the cause lives only until this session's activation clears it, so a reload would
+   * otherwise read the same record back as an unexplained interruption. The record then reads back as stored.
+   */
+  const settledPersisted = (run: KnowledgeStoredRun): KnowledgeStoredRun => {
+    const out = settled(run);
+    if (out === run || !out.interruptedCause || persisting.has(run.id)) return out;
+    persisting.add(run.id);
+    const write = saving.then(() => writeAtomic(files, runFileName(run.id), JSON.stringify(out), now()));
+    saving = write.catch(() => undefined);
+    void write.catch((error: unknown) => options.onError?.(error)).finally(() => persisting.delete(run.id));
+    return out;
+  };
 
   /** Every run file of the root, newest first, read from the folder (`also`: a record not yet visible there). */
   async function rebuilt(rootId: string, also?: KnowledgeStoredRun): Promise<string[]> {
@@ -147,7 +170,7 @@ export function createRunStore(files: KnowledgeFiles, options: RunStoreOptions =
   return {
     async get(runId) {
       const run = await read(runId);
-      return run ? settled(run) : undefined;
+      return run ? settledPersisted(run) : undefined;
     },
     save(run, opts = {}) {
       const done = saving.then(async () => {
@@ -166,7 +189,7 @@ export function createRunStore(files: KnowledgeFiles, options: RunStoreOptions =
       const runs = await Promise.all((await idsOf(rootId)).map((id) => read(id)));
       return runs.flatMap((r) => {
         if (!r) return [];
-        const { steps: _steps, lanes: _lanes, failures, report, ...summary } = settled(r);
+        const { steps: _steps, lanes: _lanes, failures, report, ...summary } = settledPersisted(r);
         return [{ ...summary, ...(report ? { report: onTheWireReport(report) } : {}), failureCount: failures?.length ?? 0 }];
       });
     },

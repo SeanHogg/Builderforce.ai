@@ -5,12 +5,11 @@
  * load); the log's tail rides `loadTrace` into Copy diagnostics.
  */
 
-import { join } from "node:path";
 import type { KnowledgeGraph } from "@seanhogg/builderforce-memory/knowledge";
 import type { KnowledgeScopeRow } from "./knowledgeProtocol";
 import type { TraceFields } from "./knowledgeLoadTrace";
 import { LAST_SEEN_MAX_BYTES, readLastSeen, writeLastSeen, type LastSeenRecord, type LastSeenWriteReport } from "./knowledgeLastSeen";
-import { createRollingLog, type RollingLog } from "./knowledgeRollingLog";
+import { knowledgeLogFile, sharedRollingLog, type RollingLog } from "./knowledgeRollingLog";
 import { log } from "./knowledgeService";
 import { messageOf } from "../shared/messageOf";
 
@@ -24,18 +23,19 @@ const mb = (n: number): string => `${(n / 1048576).toFixed(1)}MB`;
 
 /** The log line of a last-seen write: written with size and time, or why it was not (over the cap, or the error). */
 export function lastSeenWriteLine(rootId: string, r: LastSeenWriteReport): string {
-  if (r.outcome === "written") return `written root=${rootId} ${r.bytes}B (${mb(r.bytes)}) in ${r.ms}ms`;
+  const notes = r.notes && r.notes.length > 0 ? `; ${r.notes.join("; ")}` : "";
+  if (r.outcome === "written") return `written${r.mode ? ` (${r.mode})` : ""} root=${rootId} ${r.bytes}B (${mb(r.bytes)}) in ${r.ms}ms${notes}`;
   if (r.outcome === "oversize") {
-    return `NOT written root=${rootId}: over the ${mb(LAST_SEEN_MAX_BYTES)} cap (at least ${r.bytes}B counted, ${r.ms}ms); the next open shows no last graph and reads the stored review`;
+    return `NOT written root=${rootId}: over the ${mb(LAST_SEEN_MAX_BYTES)} cap (at least ${r.bytes}B counted, ${r.ms}ms); the next open shows no last graph and reads the stored review${notes}`;
   }
-  return `NOT written root=${rootId}: ${r.error ?? "write failed"} (${r.ms}ms)`;
+  return `NOT written root=${rootId}: ${r.error ?? "write failed"} (${r.ms}ms)${notes}`;
 }
 
 export class KnowledgeLastSeenHost {
   private readonly rolling: RollingLog;
 
   constructor(private readonly storageDir: string, private readonly keyOf: () => string) {
-    this.rolling = createRollingLog(join(storageDir, "knowledge-log", "knowledge.log"), { onError: (error) => log("log file", messageOf(error)) });
+    this.rolling = sharedRollingLog(knowledgeLogFile(storageDir), { onError: (error) => log("log file", messageOf(error)) });
   }
 
   /** ONE line to the BuilderForce output channel AND the persisted rolling log. */
@@ -56,6 +56,16 @@ export class KnowledgeLastSeenHost {
       set({ via: reason });
       this.note("lastSeen", `read missed (${reason}); key=${key}`);
     });
+  }
+
+  /** The last-seen write the graph WORKER made during a forwarded load: its outcome goes to the log like a host write's. */
+  noteWorkerWrite(rootId: string, r: LastSeenWriteReport): void {
+    this.note("lastSeen", lastSeenWriteLine(rootId, r));
+  }
+
+  /** The key, directory and scopes the worker writes the last-seen file under (`StoredGraphRequest.lastSeen`). */
+  target(scopes: KnowledgeScopeRow[]): { storageDir: string; key: string; scopes: KnowledgeScopeRow[] } {
+    return { storageDir: this.storageDir, key: this.keyOf(), scopes };
   }
 
   /** Writes the last full load (serialised in slices that release the thread); every outcome is traced and logged. */

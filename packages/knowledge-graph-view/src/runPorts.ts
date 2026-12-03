@@ -41,6 +41,8 @@ export type StoredReviewRun = Omit<MemoryReviewRun, 'outcome' | 'failures'> & {
     failures: MemoryReviewFailure[];
     /** `interrupted` is the host's word for a run left `running` by a window that closed. */
     outcome?: MemoryReviewRun['outcome'] | 'interrupted';
+    /** Why an `interrupted` run was cut off, when the host knows: `host-stopped` ⇒ the extension host died while it ran. */
+    interruptedCause?: 'host-stopped';
     replica?: ReplicaState;
     /** Why parallel extraction was unavailable (the run extracted on one thread). */
     poolDown?: string;

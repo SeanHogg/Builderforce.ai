@@ -7,6 +7,7 @@ import { rankDestinations, type Ranked } from '@/lib/destinations/registry';
 import { destinationHref, type GatedDestination } from '@/lib/destinations/useDestinations';
 import styles from './CommandPalette.module.css';
 import { Icon } from '@/components/ui/Icon';
+import { OPEN_COMMAND_PALETTE_EVENT } from '@/lib/commandPalette';
 
 const PLAN_LABEL: Record<string, string> = { free: 'Free', pro: 'Pro', teams: 'Teams' };
 
@@ -23,6 +24,9 @@ function planLabel(plan: string | undefined): string {
  * and ranks it against what the person types. It is deliberately the SAME list
  * the rail and the Brain use: a destination that exists is findable here, and a
  * destination this account may not reach is absent from all three.
+ *
+ * It has no trigger of its own: the rail's Search row opens it (`lib/commandPalette`),
+ * and it is mounted once, by the Sidebar.
  *
  * Keyboard is the point — ⌘K / Ctrl+K anywhere, arrows to move, Enter to open,
  * Escape to leave — but every row is also a 44px tap target, because on a phone
@@ -76,6 +80,15 @@ export function CommandPalette() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [hasTenant]);
 
+  // The rail's Search row (and anything else outside this component) opens the
+  // palette through `openCommandPalette()` — one mounted palette, many doors.
+  useEffect(() => {
+    if (!hasTenant) return;
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_COMMAND_PALETTE_EVENT, onOpen);
+  }, [hasTenant]);
+
   useEffect(() => { if (open) inputRef.current?.focus(); }, [open]);
   useEffect(() => { setCursor(0); }, [query]);
 
@@ -100,17 +113,6 @@ export function CommandPalette() {
 
   return (
     <>
-      <button
-        type="button"
-        className={styles.trigger}
-        onClick={() => setOpen(true)}
-        aria-label={tp('openAria')}
-        title={tp('openAria')}
-      >
-        <Icon name="search" size={18} />
-        <span>{tp('trigger')}</span>
-      </button>
-
       {open && (
         <div
           className={styles.overlay}

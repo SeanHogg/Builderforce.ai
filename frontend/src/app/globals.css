@@ -1182,16 +1182,55 @@ html[data-theme='light'] .nebula {
 }
 
 .topbar-left,
-.topbar-center,
+.topbar-crumb,
+.topbar-arc,
 .topbar-right {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.topbar-center {
-  flex: 1;
-  justify-content: center;
+/* brand | crumb | arc | right. The brand cell tracks the rail's width so the
+   top-left corner always lines up with the menu under it. */
+.topbar {
+  justify-content: flex-start;
+}
+
+.topbar-left {
+  flex: none;
+  width: calc(var(--shell-nav-width) - 12px);
+  overflow: hidden;
+  white-space: nowrap;
+  transition: width 0.2s ease;
+}
+
+.shell.nav-collapsed .topbar-left {
+  width: calc(var(--shell-nav-width-collapsed) - 12px);
+}
+
+@media (min-width: 768px) {
+  .shell.nav-collapsed .topbar-left .brand-name,
+  .shell.nav-collapsed .topbar-left .brand-badge {
+    display: none;
+  }
+}
+
+.topbar-crumb {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.topbar-arc {
+  min-width: 0;
+  flex: 0 1 auto;
+  margin-left: 10px;
+  overflow: hidden;
+}
+
+.topbar-right {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
 }
 
 /* ── The account menu ────────────────────────────────────────────────────────
@@ -1351,6 +1390,59 @@ html[data-theme='light'] .nebula {
   line-height: 18px;
   text-align: center;
 }
+
+/* Appearance: Dark / Light / System as a SegmentedControl (components/ui). */
+.account-menu__appearance {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.account-menu__appearance-label {
+  font-size: var(--font-size-field-label);
+  color: var(--text-muted);
+}
+
+/* The same account control seated at the bottom of the left rail: the avatar
+   row (name + workspace; avatar alone on the icon rail), popover beside the rail. */
+.account-menu--rail { display: block; width: 100%; }
+
+.account-menu--rail .account-menu__trigger {
+  width: 100%;
+  min-height: 42px;
+  padding: 5px;
+  gap: 10px;
+  justify-content: flex-start;
+  border-radius: var(--radius-md);
+}
+
+.account-menu__who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.account-menu__who strong,
+.account-menu__who small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu__who strong { color: var(--text-primary); font-weight: 600; font-size: var(--font-size-small); }
+.account-menu__who small { color: var(--text-muted); font-size: var(--font-size-field-label); }
+
+.account-menu--rail .account-menu__popover {
+  top: auto;
+  bottom: 0;
+  left: calc(100% + 8px);
+  right: auto;
+}
+
+.nav.collapsed .account-menu__who { display: none; }
+.nav.collapsed .account-menu--rail .account-menu__trigger { justify-content: center; }
 
 .topbar--role-preview .account-menu__trigger {
   color: rgba(255, 255, 255, 0.92);
@@ -1756,7 +1848,7 @@ html[data-theme='light'] .nebula {
   min-height: 0;
   /* visible so the collapse handle can straddle the right divider */
   overflow: visible;
-  padding: 18px 14px 14px;
+  padding: 8px 8px 8px;
   background: var(--chrome-strong);
   border-right: 1px solid var(--border);
   display: flex;
@@ -1797,6 +1889,60 @@ html[data-theme='light'] .nebula {
 .nav-rail-bottom:empty {
   display: none;
 }
+
+.nav-rail-bottom {
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+/* The rail's top cluster: New app, Search, Home — fixed above the scroll area. */
+.nav-rail-top {
+  display: grid;
+  gap: 2px;
+  flex-shrink: 0;
+  padding-bottom: 6px;
+}
+
+.nav-item--new {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+
+.nav-item--new:hover {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  filter: brightness(1.1);
+}
+
+.nav-item--new:disabled { opacity: 0.6; cursor: default; }
+
+.nav-item__kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--font-size-eyebrow);
+}
+
+.nav.collapsed .nav-item__kbd { display: none; }
+
+/* "All apps" under the session list: the way to the whole library. */
+.nav-sessions__more {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  color: var(--accent);
+  font-size: var(--font-size-small);
+  text-decoration: none;
+}
+
+.nav-sessions__more:hover { background: var(--bg-hover); }
 
 .nav-footer {
   flex-shrink: 0;
@@ -1928,14 +2074,14 @@ html[data-theme='light'] .nebula {
    chevron inside flips direction. */
 .nav-collapse-toggle {
   position: absolute;
-  top: 16px;
-  right: -15px;
+  top: 10px;
+  right: -12px;
   z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 50%;
@@ -2313,7 +2459,7 @@ html[data-theme='light'] .nebula {
 /* Bottom padding matches the expanded rail: the collapse handle no longer
    moves down here, so there is nothing left to reserve room for. */
 .nav.collapsed {
-  padding: 14px 10px 14px;
+  padding: 8px 6px 8px;
 }
 
 .nav.collapsed .nav-section-label {
@@ -2367,6 +2513,47 @@ html[data-theme='light'] .nebula {
 
 .nav.collapsed .nav-item-label {
   display: none;
+}
+
+/* The icon rail has no stage headings: each stage keeps a short tick in its hue. */
+.nav.collapsed .nav-stage::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 2px;
+  margin: 7px auto 5px;
+  border-radius: 1px;
+  background: var(--stage-hue, var(--border));
+}
+.nav-stage[data-stage='idea'] { --stage-hue: var(--stage-idea); }
+.nav-stage[data-stage='make'] { --stage-hue: var(--stage-make); }
+.nav-stage[data-stage='run'] { --stage-hue: var(--stage-run); }
+.nav-stage[data-stage='measure'] { --stage-hue: var(--stage-measure); }
+.nav-stage[data-stage='reach'] { --stage-hue: var(--stage-reach); }
+
+/* ≤1100px there is no room to push the work aside: expanding the menu FLOATS it
+   over the work. The grid keeps the icon-rail column; the nav is lifted out of it. */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .shell,
+  .shell.nav-collapsed {
+    grid-template-columns: var(--shell-nav-width-collapsed) minmax(0, 1fr);
+  }
+  .shell:not(.nav-collapsed) > .nav {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--shell-nav-width);
+    z-index: 45;
+    box-shadow: 0 8px 28px var(--surface-overlay);
+  }
+  .shell:not(.nav-collapsed) .topbar-left {
+    width: calc(var(--shell-nav-width-collapsed) - 12px);
+  }
+  .shell:not(.nav-collapsed) .topbar-left .brand-name,
+  .shell:not(.nav-collapsed) .topbar-left .brand-badge {
+    display: none;
+  }
 }
 
 /* Terminal / shell container: dark pane, full width so xterm fit() gets correct dimensions. */
@@ -2588,7 +2775,7 @@ html[data-theme='light'] .nebula {
   padding: var(--space-3);
 }
 
-@container slide-panel (max-width: 560px) {
+@container slide-panel (max-width: 640px) {
   .slide-panel-body-row {
     flex-direction: column;
   }
@@ -3857,6 +4044,54 @@ select.input option {
   to { transform: translateX(0); }
 }
 
+/* A panel ANCHORED beside the Brain (`SlideOutPanel` `anchorStart`) opens out of the
+   dock's edge rather than in from the viewport's, and while its grip is dragged it
+   follows the pointer with no easing and no text selection. */
+@keyframes panelAnchoredIn {
+  from { transform: translateX(-14px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.slide-panel-drawer[data-anchored='true'] { animation-name: panelAnchoredIn; }
+.slide-panel-drawer[data-dragging='true'] { animation: none; transition: none; user-select: none; }
+
+/* The resize grip (design `#pGrip`): an 8px strip on the edge that faces the stage, a
+   2px bar that appears on hover / focus / drag. Hidden at 640px and below, where the
+   panel is full width and there is nothing to resize. */
+.slide-panel-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  z-index: 2;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.slide-panel-grip[data-edge='left'] { left: 0; }
+.slide-panel-grip[data-edge='right'] { right: 0; }
+.slide-panel-grip::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 2px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 1px;
+  background: var(--border-subtle);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.slide-panel-grip:hover::after,
+.slide-panel-grip:focus-visible::after,
+.slide-panel-drawer[data-dragging='true'] .slide-panel-grip::after {
+  opacity: 1;
+  background: var(--coral-bright);
+}
+.slide-panel-grip:focus-visible { outline: 2px solid var(--focus-color); outline-offset: -2px; }
+@media (max-width: 640px) {
+  .slide-panel-grip { display: none; }
+}
+
 /* Drawer header action (e.g. the ticket drawer's "Lifecycle" button): a labelled
    36px-tall button that collapses to icon-only on a phone, so a header carrying
    several actions still fits one row at 360px. Tap target stays 36×36 either way. */
@@ -3895,7 +4130,6 @@ select.input option {
 /* ── Mobile nav chrome: hidden on desktop (the rail is docked) ── */
 .nav-backdrop,
 .nav-mobile-head,
-.topbar-hamburger,
 .mobile-bottom-nav {
   display: none;
 }
@@ -3980,25 +4214,10 @@ select.input option {
   .shell[data-phone-chrome='stage'] > .mh,
   .shell[data-phone-chrome='stage'] > .topbar { display: none; }
 
-  /* Marketplace chip lives in the bottom bar / drawer on mobile */
-  .topbar-center { display: none; }
-
-  /* Hamburger opens the drawer; desktop auth chips give way to drawer + bottom bar */
-  .topbar-hamburger {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    margin-right: 2px;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--text);
-    cursor: pointer;
-  }
-  .topbar-hamburger:hover { background: var(--bg-hover); }
+  /* The brand opens the drawer on a phone (TopBar); the brand cell stops tracking
+     the rail's width, which is zero here. */
+  .topbar-left,
+  .shell.nav-collapsed .topbar-left { width: auto; }
 
   /* The docked rail column collapses to zero — the sidebar becomes a drawer.
      BOTH width vars must zero out: the shell keeps the `nav-collapsed` class on
@@ -4085,6 +4304,16 @@ select.input option {
   .nav.collapsed .nav-item { padding: 10px 12px; justify-content: flex-start; gap: 10px; }
   .nav.collapsed .nav-item-label { display: inline; }
   .nav.collapsed .nav-item::after { display: none; }
+  .nav.collapsed .nav-stage::before { display: none; }
+  .nav.collapsed .nav-item__kbd { display: inline; }
+  .nav.collapsed .account-menu__who { display: grid; }
+  .nav.collapsed .account-menu--rail .account-menu__trigger { justify-content: flex-start; }
+  /* In the drawer the account menu opens UPWARD over the list, not beside it. */
+  .account-menu--rail .account-menu__popover {
+    bottom: calc(100% + 8px);
+    left: 0;
+    width: min(280px, calc(100vw - 24px));
+  }
 
   /* Hide the desktop collapse chevron in the drawer — the X closes it */
   .nav-collapse-toggle { display: none; }
@@ -4153,7 +4382,7 @@ select.input option {
      wrapping / clipping off the right edge on a phone. */
   .topbar { gap: 6px; padding: 0 8px; }
   .topbar-left { flex-shrink: 0; }
-  .topbar-right { gap: 2px; min-width: 0; }
+  .topbar-right { gap: 2px; min-width: 0; flex: 1 1 auto; justify-content: flex-end; }
 
   /* The tenant→project chip drops the redundant workspace name + separator on
      mobile (the workspace is one tap away in the chip's menu, and the brand

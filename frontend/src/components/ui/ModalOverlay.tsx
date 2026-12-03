@@ -24,8 +24,9 @@
  * everything else is a `SlideOutPanel`.
  */
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { createPortal } from 'react-dom';
+import { useEscapeLayer } from '@/lib/escapeLayers';
 
 export interface ModalOverlayProps {
   /** Defaults to `true`, so a caller that only mounts it when open need not say so. */
@@ -59,16 +60,8 @@ export function ModalOverlay({
   overlayProps,
   children,
 }: ModalOverlayProps) {
-  useEffect(() => {
-    if (!open || !onDismiss) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      onDismiss();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onDismiss]);
+  // A modal is the topmost layer over whatever opened it: Escape closes IT, not the panel under it.
+  useEscapeLayer(open && !!onDismiss, () => onDismiss?.());
 
   if (!open) return null;
 

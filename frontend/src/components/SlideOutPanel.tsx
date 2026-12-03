@@ -10,10 +10,13 @@
  * terminal destructive approval?" — if not, use SlideOutPanel.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { PanelCloseButton } from './PanelCloseButton';
+import { usePanelAnchor } from './usePanelAnchor';
+import { useEscapeLayer } from '@/lib/escapeLayers';
+import { usePanelGrip } from './usePanelGrip';
 import {
   PanelWidthControl,
   resolvePanelWidth as resolveWidth,
@@ -86,6 +89,15 @@ export interface SlideOutPanelProps {
    * so a panel opened from inside it would otherwise render underneath.
    */
   zIndex?: number;
+  /**
+   * A CSS length (e.g. `420px`): where this panel's LEFT edge may sit, so it opens
+   * BESIDE something instead of over it — the Brain dock, on a board. Anchored, the
+   * scrim covers only the area right of it, `sheet` is capped and `wide` takes the rest;
+   * `full` (and a phone) still cover everything. Omit it and nothing changes.
+   */
+  anchorStart?: string;
+  /** Told whether the panel is currently anchored — so what sits beside it can stay live. */
+  onAnchoredChange?: (anchored: boolean) => void;
 }
 
 const overlayStyle: React.CSSProperties = {
@@ -110,8 +122,12 @@ export function SlideOutPanel({
   accentVar,
   side = 'right',
   zIndex = 9998,
+  anchorStart,
+  onAnchoredChange,
 }: SlideOutPanelProps) {
   const tCommon = useTranslations('common');
+  const tPanel = useTranslations('slideOutPanel');
+  const drawerRef = useRef<HTMLDivElement>(null);
   const { effectiveWidth, showControl: showWidthControl, chooseWidth } = usePanelWidth(widthStorageKey, width);
   // Portal to <body> so the fixed drawer escapes ancestor stacking contexts
   // (e.g. the app `.shell` has `position: relative; z-index: 1`, which would
@@ -121,14 +137,21 @@ export function SlideOutPanel({
     setMounted(true);
   }, []);
 
-  // §2.5: "Closes on `Esc` and on scrim click." The scrim was always here; Esc
-  // was not, so a keyboard user could open a panel they could not dismiss.
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, open]);
+  // §2.5: "Closes on `Esc` and on scrim click" — the innermost open panel only.
+  useEscapeLayer(open, onClose);
+
+  const anchor = usePanelAnchor({ open, anchorStart, width: effectiveWidth, onAnchoredChange });
+  // The grip sits on the edge that faces the stage: the left of a right-docked panel,
+  // the right of one docked left or anchored beside the Brain.
+  const gripEdge = anchor.anchored || side === 'left' ? 'right' : 'left';
+  const grip = usePanelGrip({
+    drawerRef,
+    edge: gripEdge,
+    anchored: anchor.anchored,
+    value: effectiveWidth as PanelWidth,
+    onChange: chooseWidth,
+  });
+  const dockedLeft = anchor.anchored || side === 'left';
 
   if (!open || !mounted) return null;
 
@@ -138,22 +161,27 @@ export function SlideOutPanel({
         className="slide-panel-overlay"
         role="presentation"
         onClick={onClose}
-        style={{ ...overlayStyle, zIndex }}
+        style={{ ...overlayStyle, ...anchor.scrimStyle, zIndex }}
         aria-hidden
       />
       <div
+        ref={drawerRef}
         className="slide-panel-drawer"
         role="dialog"
-        aria-modal="true"
+        // Anchored beside the Brain, the thing next to the panel is LIVE — the dialog
+        // is not modal, so a screen reader can still reach the composer it sits beside.
+        aria-modal={anchor.anchored ? undefined : 'true'}
+        data-anchored={anchor.anchored ? 'true' : undefined}
         aria-label={typeof title === 'string' ? title : tCommon('panel')}
         style={{
           position: 'fixed',
           top: 0,
-          ...(side === 'left' ? { left: 0 } : { right: 0 }),
+          ...(dockedLeft ? { left: 0 } : { right: 0 }),
           bottom: 0,
           width: resolveWidth(effectiveWidth),
           maxWidth: '100%',
-          ...(side === 'left'
+          ...anchor.drawerStyle,
+          ...(dockedLeft
             ? { borderRight: '1px solid var(--border-subtle)', boxShadow: '8px 0 24px rgba(0,0,0,0.2)' }
             : { borderLeft: '1px solid var(--border-subtle)', boxShadow: '-8px 0 24px rgba(0,0,0,0.2)' }),
           zIndex: zIndex + 1,
@@ -162,6 +190,17 @@ export function SlideOutPanel({
           overflow: 'hidden',
         }}
       >
+        {/* The resize grip — only where the three widths exist (`showWidthControl`), so a
+            phone and a short confirmation sheet have none. */}
+        {showWidthControl && (
+          <div
+            className="slide-panel-grip"
+            data-edge={gripEdge}
+            aria-label={tPanel('resize')}
+            aria-valuetext={tCommon(`panelWidth.${effectiveWidth as PanelWidth}`)}
+            {...grip}
+          />
+        )}
         {(title != null || headerActions != null) && (
           <div
             className="slide-panel-header"

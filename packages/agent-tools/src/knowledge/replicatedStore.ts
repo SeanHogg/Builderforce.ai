@@ -178,6 +178,10 @@ export function replicatedKnowledgeStore(args: ReplicatedStoreArgs): KnowledgeSt
             return local.batched ? local.batched(run) : run(async () => undefined);
         },
     };
+    // The retire-on-listing pair is the local store's: what the store holds keys for, and forgetting it. The platform's rows for a retired
+    // path go through `markStale` (above), which marks the file key for the replica's delete.
+    if (local.sourcePaths) store.sourcePaths = (scope) => local.sourcePaths!(scope);
+    if (local.dropSources) store.dropSources = (scope, paths) => local.dropSources!(scope, paths);
     if (local.getExtracted) store.getExtracted = (hash) => local.getExtracted!(hash);
     // The re-check channel is the local store's: the pump asks, the next review answers (no replica traffic of its own).
     if (local.markRecheck) store.markRecheck = (hashes) => local.markRecheck!(hashes);

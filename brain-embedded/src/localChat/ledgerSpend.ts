@@ -5,13 +5,13 @@
  * device and the api's ledger run the same arithmetic.
  */
 
-import { isImported, type EntityDestination, type LocalFirstTransaction, type LocalRecord } from '@builderforce/local-first';
+import { destinationKey, isImported, type EntityDestination, type LocalFirstTransaction, type LocalRecord } from '@builderforce/local-first';
 import { pricedId } from '@seanhogg/builderforce-local-inference';
 import { snapshotPriceBook, type PriceBook } from '@builderforce/model-catalog';
-import { foldSpendSavings, type SpendSavingsSummary, type UsageSlice } from '@builderforce/spend-contract';
+import { foldSpendSavings, valueOfSlice, type SliceValue, type SpendSavingsSummary, type UsageSlice } from '@builderforce/spend-contract';
 import { scanChatUsage, scanLive } from './records';
 import { callCostOrUnknown, isOwnKeySpend } from './callCost';
-import type { RunUsageValue } from './usageLedger';
+import { usageCountsOf, type RunUsageValue } from './usageLedger';
 
 /**
  * One ledger row as a fold slice, priced by the device's ONE call-cost rule
@@ -20,11 +20,12 @@ import type { RunUsageValue } from './usageLedger';
  * the fold values `byo` slices at the same list price into `yourKeyUsd`, so the slice's
  * platform cost stays 0 and the call is never counted twice.
  */
-function sliceOf(row: RunUsageValue, book: PriceBook): UsageSlice {
+export function sliceOf(row: RunUsageValue, book: PriceBook): UsageSlice {
   const total = row.promptTokens + row.completionTokens;
   const local = row.savingsSource === 'local_model';
   const avoided = row.savingsSource === 'deterministic';
   const ownKey = isOwnKeySpend(row.route);
+  const counts = usageCountsOf(row);
   // THE unpriced decision, made once by the device cost rule and carried on the slice: an unpriced call adds no
   // platform cost (the number is only filled with 0) and the fold counts its tokens as `unpricedTokens` from the
   // flag — it does not look the price up again. A BYO call is valued in the fold, so only its price can be absent.
@@ -35,7 +36,8 @@ function sliceOf(row: RunUsageValue, book: PriceBook): UsageSlice {
     cacheCreation: row.cacheCreationTokens,
   }, book, row.route);
   const unpriced = !(local || avoided) && cost === undefined;
-  const costMc = local || avoided || ownKey ? 0 : (cost ?? 0);
+  // A daily aggregate carries the SUM of its rows' own figures (`usageFold.ts`): never re-priced from summed tokens.
+  const costMc = row.foldFigures ? row.foldFigures.costMc : local || avoided || ownKey ? 0 : (cost ?? 0);
   return {
     // The model is the id the call is PRICED under (a hosted runtime's registry alias), for the fold's valuation.
     model: pricedId(row.model),
@@ -50,16 +52,28 @@ function sliceOf(row: RunUsageValue, book: PriceBook): UsageSlice {
     cacheCreation: row.cacheCreationTokens,
     total,
     costMc,
-    calls: avoided ? 0 : 1,
-    cacheCalls: row.cacheReadTokens > 0 ? 1 : 0,
+    // A daily aggregate (`usageFold.ts`) stands for several calls: its counts are carried, never re-derived.
+    calls: counts.calls,
+    cacheCalls: counts.cacheCalls,
     savedPrompt: row.savedPrompt ?? 0,
     savedCompletion: row.savedCompletion ?? 0,
     recallPrompt: row.recallPrompt ?? 0,
     savedCostMc: row.savedCostMc ?? 0,
     trimCalls: 0,
     recallCalls: 0,
-    rows: 1,
+    rows: counts.rows,
+    ...(row.foldFigures ? { value: row.foldFigures.value } : {}),
   };
+}
+
+/**
+ * One RAW row's priced figures, by the same functions a reader prices it with: its recorded platform cost
+ * (`sliceOf`) and its list-price valuation / trim / recall / cache nets (`valueOfSlice`). What a fold sums into
+ * its aggregate (`usageFold.ts`), so reading the aggregate gives the figures reading its rows would.
+ */
+export function rowFigures(row: RunUsageValue, book: PriceBook): { costMc: number; value: SliceValue } {
+  const slice = sliceOf(row, book);
+  return { costMc: slice.costMc, value: valueOfSlice(slice, book) };
 }
 
 /**
@@ -90,7 +104,10 @@ export async function importedUsageIds(
 ): Promise<Set<string>> {
   const ids = new Set<string>();
   for (const row of rows) {
-    if (row.route !== 'gateway' && isImported(await tx.mapping('usage', row.clientEventId, destination))) ids.add(row.clientEventId);
+    if (row.route === 'gateway') continue;
+    // A daily aggregate has no mapping of its own: it was folded from rows imported to ITS destination
+    // (`usageFold.ts`), so it counts only against that destination, never against another account's.
+    if (row.fold ? row.fold.imported && row.foldFigures?.destinationKey === destinationKey(destination) : isImported(await tx.mapping('usage', row.clientEventId, destination))) ids.add(row.clientEventId);
   }
   return ids;
 }

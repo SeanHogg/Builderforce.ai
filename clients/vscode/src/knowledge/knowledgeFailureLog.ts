@@ -17,6 +17,8 @@ export interface ReviewFailureContext {
   rootPath?: string;
   /** The phase last reported before the failure (a run only). */
   lastPhase?: string;
+  /** A stable reason code the view can act on (`host_memory_low`); absent for an unexpected error. */
+  code?: string;
 }
 
 export interface FailureSink {
@@ -32,7 +34,7 @@ type FailedEvent = Extract<KnowledgeEvent, { type: "failed" }>;
 const detailOf = (error: unknown): string => (error instanceof Error ? error.stack ?? error.message : String(error));
 
 /** Logs the failure (timestamp, root, review, phase, message, stack) and returns what the view is sent. */
-export function logReviewFailure(sink: FailureSink, ctx: ReviewFailureContext, error: unknown): Pick<FailedEvent, "error" | "detail" | "host" | "rootPath"> {
+export function logReviewFailure(sink: FailureSink, ctx: ReviewFailureContext, error: unknown): Pick<FailedEvent, "error" | "detail" | "host" | "rootPath" | "code"> {
   const message = messageOf(error);
   const detail = detailOf(error);
   const at = (sink.now?.() ?? new Date()).toISOString();
@@ -42,9 +44,10 @@ export function logReviewFailure(sink: FailureSink, ctx: ReviewFailureContext, e
       `  root: ${ctx.rootId ?? "(none)"}${ctx.rootPath ? ` (${ctx.rootPath})` : ""}`,
       `  review: ${ctx.reviewId ?? "(none)"}`,
       `  phase: ${ctx.lastPhase ?? "(none)"}`,
+      ...(ctx.code ? [`  code: ${ctx.code}`] : []),
       `  message: ${message}`,
       ...detail.split("\n").map((line) => `  ${line}`),
     ].join("\n"),
   );
-  return { error: message, detail, host: sink.host, ...(ctx.rootPath ? { rootPath: ctx.rootPath } : {}) };
+  return { error: message, detail, host: sink.host, ...(ctx.rootPath ? { rootPath: ctx.rootPath } : {}), ...(ctx.code ? { code: ctx.code } : {}) };
 }

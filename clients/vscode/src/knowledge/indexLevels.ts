@@ -24,8 +24,11 @@ export const ALL_FACT_KINDS: readonly FactKind[] = ["structure", "body", "conten
 /** Why the indexer's queue is not draining: the person is typing, the window was long unfocused, or a map pass holds the root. */
 export type IndexPauseReason = "typing" | "unfocused" | "pass";
 
-/** Why a requested L3 pass waits although L2 is ready: a review of the person's, or an agent run, holds the root. */
-export type L3Wait = "busy";
+/**
+ * Why a requested L3 pass waits although L2 is ready: a review of the person's, or an agent run, holds the root (`busy`), or the
+ * host is over its heap budget (`memory`, `hostHeapBudget.ts`).
+ */
+export type L3Wait = "busy" | "memory";
 
 /** One root's indexing state, as the visualizer renders it. */
 export interface IndexLevelStatus {
@@ -41,6 +44,10 @@ export interface IndexLevelStatus {
   paused?: IndexPauseReason;
   /** Set while a requested L3 pass waits for the root. */
   l3Waiting?: L3Wait;
+  /** Set while the queued files wait because the host is over its heap budget (the queue keeps its paths and asks again). */
+  deferred?: "memory";
+  /** A localized line for the person when work is deferred for memory (set by the host's publisher, `memoryDeferralNote`). */
+  note?: string;
 }
 
 type Listener<T> = (value: T) => void;

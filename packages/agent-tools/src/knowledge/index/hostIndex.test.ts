@@ -150,6 +150,24 @@ describe('host knowledge index — search and recall', () => {
         expect(await index.search('retryPolicy')).toEqual([]);
     });
 
+    it('regression: removeSources drops the section cards an EARLIER session persisted, which this session never upserted, and keeps a sibling path', async () => {
+        const gone = srcRef(ROOT, 'docs/old.md');
+        const kept = srcRef(ROOT, 'docs/old.mdx'); // shares the prefix, is a different file
+        const engine = createKnowledgeIndex();
+        await engine.upsert([
+            { id: gone, text: 'old file' }, { id: `${gone}#intro`, text: 'old intro' }, { id: `${gone}#usage`, text: 'old usage' },
+            { id: kept, text: 'a sibling' }, { id: srcRef(ROOT, 'docs/new.md'), text: 'new file' },
+        ]);
+        const { files, index } = host();
+        files.store.set(PATH, engine.serialize());
+        expect(await index.size()).toBe(5);
+        index.removeSources([gone]);
+        await index.flush();
+        expect(await index.size()).toBe(2);
+        expect(await index.search('old intro')).not.toContainEqual(expect.objectContaining({ id: `${gone}#intro` }));
+        expect((await index.search('sibling'))[0]?.id).toBe(kept);
+    });
+
     it('matches a clean build after editing, renaming and deleting workspace sources', async () => {
         const initial = WORKSPACE_FILES;
         const revised = initial.flatMap(file => {

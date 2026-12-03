@@ -276,6 +276,11 @@ const l3Worker = harness || integration ? null : { ...options, entryPoints: ["sr
  */
 const graphWorker = harness || integration ? null : { ...options, entryPoints: ["src/knowledge/graphWorkerEntry.ts"], outfile: "out/knowledgeGraphWorker.js" };
 /**
+ * The knowledge file's VACUUM worker (`src/knowledge/vacuumWorkerEntry.ts`): the statement runs here on its own connection,
+ * never on the extension host's thread (`vacuumWorker.ts`). Same options; the bundle must not reach `vscode`.
+ */
+const vacuumWorker = harness || integration ? null : { ...options, entryPoints: ["src/knowledge/vacuumWorkerEntry.ts"], outfile: "out/knowledgeVacuumWorker.js" };
+/**
  * The trace recorder (`src/knowledge/traceRecorder/`): four ESM entries that run in the USER's process or vitest,
  * never in the extension host — the `--import` preload, its `module.register` fallback hooks, the Vite plugin and
  * the vitest worker setup file. ESM (`.mjs`) because Node's `--import` and vite's config loader take them natively;
@@ -478,6 +483,7 @@ if (traceOnlyDir !== undefined) {
   if (outcomeWorker) await (await esbuild.context(outcomeWorker)).watch();
   if (l3Worker) await (await esbuild.context(l3Worker)).watch();
   if (graphWorker) await (await esbuild.context(graphWorker)).watch();
+  if (vacuumWorker) await (await esbuild.context(vacuumWorker)).watch();
   if (traceRecorder) await (await esbuild.context(traceRecorder)).watch();
   console.log("[esbuild] watching…");
 } else {
@@ -492,12 +498,13 @@ if (traceOnlyDir !== undefined) {
     outcomeWorker ? esbuild.build(outcomeWorker) : null,
     l3Worker ? esbuild.build(l3Worker) : null,
     graphWorker ? esbuild.build(graphWorker) : null,
+    vacuumWorker ? esbuild.build(vacuumWorker) : null,
     traceRecorder ? esbuild.build(traceRecorder) : null,
   ]);
   if (!harness && !integration) {
     assertBundledRuntimePaths([
       "out/extension.js",
-      ...["bfiHostWorker", "knowledgeExtractWorker", "runDeltaWorker", "runOutcomeWorker", "knowledgeL3Worker", "knowledgeGraphWorker"].map((n) => `out/${n}.js`),
+      ...["bfiHostWorker", "knowledgeExtractWorker", "runDeltaWorker", "runOutcomeWorker", "knowledgeL3Worker", "knowledgeGraphWorker", "knowledgeVacuumWorker"].map((n) => `out/${n}.js`),
     ]);
   }
 }

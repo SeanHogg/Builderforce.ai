@@ -94,6 +94,7 @@ import { startStallMonitor } from "./run/stallMonitor";
 import { renderWebviewHtml } from "./panels/webviewShared";
 import { VisualizationPanel } from "./panels/visualizationPanel";
 import { registerKnowledgeCommands } from "./knowledge/knowledgeCommands";
+import { registerHeapDiagnostics } from "./diagnostics/heapDiagnosticsHost";
 import { shutdownKnowledge } from "./knowledge/folderKnowledge";
 import { allowsBackgroundPlatformRequests, bindPlatformPolicy, platformPolicy, platformPolicyResolved, platformRequestAccount, withPlatformAuthentication, outboxSendPermission as platformOutboxSendPermission } from "./platform/platformPolicy";
 import { createBackgroundRequestBudget } from "./platform/backgroundRequestBudget";
@@ -491,6 +492,8 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   // Audits run as Brain runs on the ONE run host, so they show in the panel like any chat.
   auditExecution = new AuditExecution(context, runHost);
   diagnostics = new DiagnosticsController(context, auditExecution);
+  // Host heap diagnostics: heap cost lines in knowledge.log, a snapshot on the way to an out-of-memory exit, and the on-demand snapshot command.
+  registerHeapDiagnostics(context);
   context.subscriptions.push(
     auditExecution,
     diagnostics,

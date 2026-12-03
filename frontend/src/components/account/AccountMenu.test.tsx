@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -24,14 +24,18 @@ const state = vi.hoisted(() => ({
   messagesAvailable: true,
   messages: 0,
   cart: 0,
+  preference: 'dark' as 'dark' | 'light' | 'system',
+  setPreference: vi.fn(),
 }));
 
 vi.mock('@/lib/AuthContext', () => ({
-  useAuth: () => ({ user: state.user, isAuthenticated: state.user != null, hasTenant: state.hasTenant, logout: vi.fn() }),
+  useAuth: () => ({ user: state.user, tenant: { name: 'Acme Co' }, isAuthenticated: state.user != null, hasTenant: state.hasTenant, logout: vi.fn() }),
 }));
 vi.mock('@/lib/CartContext', () => ({ useCart: () => ({ count: state.cart, openCart: vi.fn() }) }));
 vi.mock('@/lib/rbac', () => ({ useIsWorkspaceAdmin: () => state.workspaceAdmin }));
-vi.mock('@/lib/useTheme', () => ({ useTheme: () => ({ theme: 'dark', toggle: vi.fn() }) }));
+vi.mock('@/lib/useTheme', () => ({
+  useTheme: () => ({ theme: 'dark', preference: state.preference, setPreference: state.setPreference, toggle: vi.fn() }),
+}));
 vi.mock('@/components/messages/MessageHubContext', () => ({
   useOptionalMessageHub: () => ({ available: state.messagesAvailable, unread: state.messages, openHub: vi.fn() }),
 }));
@@ -50,6 +54,8 @@ describe('the account menu', () => {
     state.messagesAvailable = true;
     state.messages = 0;
     state.cart = 0;
+    state.preference = 'dark';
+    state.setPreference.mockClear();
   });
 
   it('renders nothing at all when nobody is signed in', () => {
@@ -97,5 +103,35 @@ describe('the account menu', () => {
     fireEvent.click(screen.getByRole('button', { name: /account menu/i }));
     expect(screen.queryByRole('menuitem', { name: /^Messages/ })).toBeNull();
     expect(screen.getByRole('menuitem', { name: /^Alerts/ })).toBeInTheDocument();
+  });
+
+  it('regression: Appearance offers Dark, Light and System as one segmented group, replacing the theme toggle row', () => {
+    render(<AccountMenu />);
+    fireEvent.click(screen.getByRole('button', { name: /account menu/i }));
+    const group = screen.getByRole('group', { name: 'Appearance' });
+    expect(group).toBeInTheDocument();
+    expect(within(group).getAllByRole('button').map((button) => button.textContent)).toEqual(['Dark', 'Light', 'System']);
+    expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+    // the old row was a menuitem that flipped the theme in place
+    expect(screen.queryByRole('menuitem', { name: /Appearance/ })).toBeNull();
+  });
+
+  it('chooses System from the Appearance control', () => {
+    state.preference = 'light';
+    render(<AccountMenu />);
+    fireEvent.click(screen.getByRole('button', { name: /account menu/i }));
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'System' }));
+    expect(state.setPreference).toHaveBeenCalledWith('system');
+  });
+
+  it('regression: the rail variant is the same one menu — avatar row with name and workspace, same rows and badge', () => {
+    state.alerts = 1;
+    const { container } = render(<AccountMenu variant="rail" />);
+    expect(container.querySelector('.account-menu--rail')).not.toBeNull();
+    expect(container.querySelector('.account-menu__who')?.textContent).toContain('Ada Lovelace');
+    expect(container.querySelector('.account-menu__who')?.textContent).toContain('Acme Co');
+    fireEvent.click(screen.getByRole('button', { name: /1 waiting/i }));
+    expect(screen.getByRole('menuitem', { name: 'Personal settings' })).toBeInTheDocument();
   });
 });

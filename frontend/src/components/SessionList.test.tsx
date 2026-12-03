@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The rail's Recents come from the device's replica as well as the server: a board made a moment ago, or offline, is listed. */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const world = vi.hoisted(() => ({
@@ -70,13 +70,12 @@ describe('SessionList from the replica', () => {
     expect(link.textContent).toContain('sessions.draft');
   });
 
-  it('makes a board born in a project scope on the device with the project link, and never calls the server for it', async () => {
+  it('regression: no longer owns "new canvas" (it moved to the rail top) and links to the library instead', async () => {
     world.project = { currentProjectId: 12, currentProject: { id: 12, name: 'Apollo' } };
     render(<SessionList />);
-    fireEvent.click(await screen.findByRole('button', { name: /sessions.newCanvas/ }));
-    await waitFor(() => expect(world.push).toHaveBeenCalledWith('/create/made-on-device'));
-    expect(world.created).toHaveBeenCalledWith('', undefined, { id: 12, name: 'Apollo' });
-    expect(world.serverCreate).not.toHaveBeenCalled();
+    expect(await screen.findByRole('link', { name: /sessions.manage/ })).toHaveAttribute('href', '/create');
+    expect(screen.queryByRole('button', { name: /sessions.newCanvas/ })).toBeNull();
+    expect(world.created).not.toHaveBeenCalled();
   });
 
   it('lists a device board tied to the scoped project under "tied", with no server list', async () => {

@@ -23,7 +23,6 @@ import {
   createLocalBrainPersistence,
   createLocalChatIdentity,
   createRunUsageLedger,
-  MESSAGE_PARTITION,
   type BrainPersistenceAdapter,
   type LocalChatIdentity,
   type RunUsageLedger,
@@ -36,6 +35,8 @@ import { mergeLocalTicketSummaries } from "../chatRail/localTicketSummary";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
 import { LOCAL_DEVICE_ID_KEY } from "./localDeviceId";
+import { VSIX_PARTITIONS } from "./localFirstPartitionRegistry";
+import { scheduleUsageUpkeep } from "./localFirstUsageUpkeep";
 
 /** The durable store over this extension's global storage. */
 export function createVsCodeLocalFirstStore(
@@ -44,8 +45,9 @@ export function createVsCodeLocalFirstStore(
 ): DurableLocalFirstStore {
   return createDurableLocalFirstStore(ctx.globalStorageUri.fsPath, {
     beforeWrite,
-    // One partition per chat: the extension no longer reads every message at boot (AE-G031).
-    partitions: [MESSAGE_PARTITION],
+    // Messages, usage and project-data snapshots load on demand, so the extension does not hold them at boot
+    // (AE-G031, AE-G077). Which types is DATA: `localFirstPartitionRegistry.ts`.
+    partitions: VSIX_PARTITIONS,
     onSlowCommit: (ms, frameBytes) => hostLog(`[local-first] slow commit: ${ms} ms, ${frameBytes} byte frame`),
     onBackgroundError: (error) => hostLog(`[local-first] ${messageOf(error)}`),
   });
@@ -103,5 +105,7 @@ export function localBrainApplication(ctx: vscode.ExtensionContext): LocalApplic
     usage: createRunUsageLedger({ store, deviceId }),
   };
   applications.set(ctx, application);
+  // Usage past the retention window folds into daily aggregates, once, well after activation (AE-G077).
+  scheduleUsageUpkeep(store, deviceId, hostLog);
   return application;
 }

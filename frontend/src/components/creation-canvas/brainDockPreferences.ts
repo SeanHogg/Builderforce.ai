@@ -48,7 +48,10 @@ export const BRAIN_DOCK_CHANGED_EVENT = 'builderforce:brain-dock-changed';
 
 export const DEFAULT_BRAIN_DOCK_PREFERENCES: BrainDockPreferences = {
   mode: 'docked',
-  side: 'right',
+  // LEFT: the workspace reads Brain on the left, the stage on the right (the one shell both the
+  // canvas and Studio draw). A person's SAVED side always wins — only a stored choice with no
+  // side, or nothing stored, lands here.
+  side: 'left',
   size: 'slim',
   width: null,
   showExecutionDetail: false,
@@ -88,7 +91,7 @@ export function sanitizeBrainDockPreferences(value: unknown): BrainDockPreferenc
     // small Brain on the board, which is now the Brain Object itself — migrate them
     // to inline rather than silently snapping them back to a full edge panel.
     mode: record.mode === 'inline' || record.mode === 'floating' ? 'inline' : 'docked',
-    side: record.side === 'left' ? 'left' : 'right',
+    side: record.side === 'right' ? 'right' : 'left',
     size: record.size === 'expanded' ? 'expanded' : 'slim',
     width: typeof record.width === 'number' && Number.isFinite(record.width) ? clampBrainDockWidth(record.width) : null,
     showExecutionDetail: record.showExecutionDetail === true,

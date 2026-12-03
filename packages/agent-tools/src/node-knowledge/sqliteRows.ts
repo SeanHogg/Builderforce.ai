@@ -350,3 +350,64 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
 
     close(): void { this.db.close(); }
 }
+
+/** Extract rows deleted per transaction by {@link sweepExtracted}. */
+export const EXTRACTED_SWEEP_BATCH = 500;
+
+/**
+ * Every content hash (and analysis key) the manifests of EVERY root in the file name: the files manifest (`knowledge:<root>`) and
+ * the analysis manifest (`knowledge:<root>:analysis`, its retained keys). The file holds all roots reviewed in a folder and the
+ * `extracted` cache is shared by hash, so a sweep for one root must not collect what another root's manifest still names.
+ */
+export function manifestHashes(persistence: SqliteKnowledgeDb): Promise<Set<string>> {
+    return persistence.readOwn(manifestHashesOf);
+}
+
+/** {@link manifestHashes} over an open connection (a sweep batch re-reads it inside its own write transaction). */
+function manifestHashesOf(db: LocalSqliteDb): Set<string> {
+    const out = new Set<string>();
+    for (const r of rows<{ json: string }>(db, 'SELECT json FROM manifest')) {
+        try {
+            for (const e of JSON.parse(r.json) as Array<{ hash?: unknown }>) if (typeof e?.hash === 'string') out.add(e.hash);
+        } catch { /* an unreadable manifest row names no hash: its bodies are collectable and re-extracted on demand */ }
+    }
+    return out;
+}
+
+export interface ExtractedSweepOptions {
+    /** Rows per write transaction; default {@link EXTRACTED_SWEEP_BATCH}. */
+    batch?: number;
+    /** Hands the event loop back between batches; default a macrotask. */
+    yieldTurn?: () => Promise<void>;
+}
+
+/**
+ * Collects the `extracted` cache: deletes every row whose key (the content hash it was made from) is in NEITHER keep-set — the
+ * hashes of the files currently listed, and the retained keys (the analysis manifest's, see {@link manifestHashes}). Keys only:
+ * no body is read. Rows go in bounded transactions with a yield between them, so the write lock and the host thread are held
+ * for one batch at a time. A body deleted that a file still needs is re-extracted by the next review (a cache miss). Adds
+ * statements only, never a schema change. Returns how many rows were deleted.
+ */
+export async function sweepExtracted(
+    persistence: SqliteKnowledgeDb,
+    keep: { listed: Iterable<string>; retained: Iterable<string> },
+    opts: ExtractedSweepOptions = {},
+): Promise<number> {
+    const kept = new Set<string>([...keep.listed, ...keep.retained]);
+    const doomed = await persistence.readOwn((db) => rows<{ hash: string }>(db, 'SELECT hash FROM extracted').map((r) => r.hash).filter((h) => !kept.has(h)));
+    const batch = Math.max(1, opts.batch ?? EXTRACTED_SWEEP_BATCH);
+    const yieldTurn = opts.yieldTurn ?? ((): Promise<void> => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
+    let deleted = 0;
+    for (let i = 0; i < doomed.length; i += batch) {
+        const chunk = doomed.slice(i, i + batch);
+        await persistence.writeOwn((db) => {
+            // Another window may have written a manifest since `doomed` was computed: re-read the manifests inside this write
+            // transaction and spare any hash a current manifest row names.
+            const named = manifestHashesOf(db);
+            const del = db.prepare('DELETE FROM extracted WHERE hash = ?');
+            for (const hash of chunk) if (!named.has(hash)) { del.run(hash); deleted += 1; }
+        });
+        if (i + batch < doomed.length) await yieldTurn();
+    }
+    return deleted;
+}

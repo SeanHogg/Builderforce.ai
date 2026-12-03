@@ -13,11 +13,13 @@
  */
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { AvatarFace } from '@/components/Avatar';
 import { Icon } from '@/components/ui/Icon';
-import { useAccountMenu, type AccountMenuRow } from './useAccountMenu';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { useEscapeLayer } from '@/lib/escapeLayers';
+import { useAccountMenu, type AccountMenuAppearance, type AccountMenuRow } from './useAccountMenu';
 
 function RowBody({ row }: { row: AccountMenuRow }) {
   return (
@@ -32,24 +34,42 @@ function RowBody({ row }: { row: AccountMenuRow }) {
   );
 }
 
-export function AccountMenu() {
+/** Dark / Light / System — one segmented group, one choice, applied live. */
+function AppearanceControl({ appearance }: { appearance: AccountMenuAppearance }) {
+  return (
+    <div className="account-menu__section account-menu__appearance">
+      <span className="account-menu__appearance-label">{appearance.label}</span>
+      <SegmentedControl
+        block
+        ariaLabel={appearance.label}
+        value={appearance.value}
+        onChange={appearance.onSelect}
+        options={appearance.options.map((option) => ({ value: option.id, label: option.label, icon: option.icon }))}
+      />
+    </div>
+  );
+}
+
+/**
+ * `variant="rail"` is the same control seated at the bottom of the left rail: the
+ * trigger is the avatar row (name + workspace when the rail is wide, the avatar
+ * alone when it is the icon rail) and the popover opens beside the rail. The
+ * rows, badge and gates are the same one menu — there is no second account menu.
+ */
+export function AccountMenu({ variant = 'top' }: { variant?: 'top' | 'rail' }) {
   const t = useTranslations('accountMenu');
   const menu = useAccountMenu();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
+  useEscapeLayer(open, () => setOpen(false));
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     };
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
 
   if (!menu) return null;
@@ -59,10 +79,11 @@ export function AccountMenu() {
     : t('open', { name: menu.name });
 
   return (
-    <div className="account-menu" ref={rootRef}>
+    <div className={`account-menu${variant === 'rail' ? ' account-menu--rail' : ''}`} ref={rootRef}>
       <button
         type="button"
         className="account-menu__trigger"
+        data-label={label}
         onClick={() => setOpen((value) => !value)}
         title={label}
         aria-label={label}
@@ -79,7 +100,14 @@ export function AccountMenu() {
           size={30}
           active
         />
-        <Icon name="chevron-down" size={14} className="ui-icon account-menu__chevron" />
+        {variant === 'rail' ? (
+          <span className="account-menu__who">
+            <strong>{menu.name}</strong>
+            {menu.workspace && <small>{menu.workspace}</small>}
+          </span>
+        ) : (
+          <Icon name="chevron-down" size={14} className="ui-icon account-menu__chevron" />
+        )}
       </button>
 
       {open && (
@@ -93,7 +121,8 @@ export function AccountMenu() {
           </div>
 
           {menu.sections.map((section) => (
-            <div key={section.id} className="account-menu__section">
+            <Fragment key={section.id}>
+            <div className="account-menu__section">
               {section.rows.map((row) => (row.href ? (
                 <Link
                   key={row.id}
@@ -112,16 +141,20 @@ export function AccountMenu() {
                   className={`account-menu__row${row.tone === 'danger' ? ' account-menu__row--danger' : ''}`}
                   onClick={() => {
                     row.onSelect?.();
-                    if (!row.keepsMenuOpen) setOpen(false);
+                    setOpen(false);
                   }}
                 >
                   <RowBody row={row} />
                 </button>
               )))}
             </div>
+            {section.id === 'settings' && <AppearanceControl appearance={menu.appearance} />}
+            </Fragment>
           ))}
         </div>
       )}
     </div>
   );
 }
+
+

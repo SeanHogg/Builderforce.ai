@@ -79,6 +79,7 @@ export function loadDiagnosticSection({ timeline: t, host }: LoadDiagnosticsInpu
         lines.push(`host log (newest ${Math.min(host.log.length, HOST_LOG_LINES)}):`);
         for (const l of host.log.slice(-HOST_LOG_LINES)) lines.push(`  ${l}`);
     }
+    if (host?.heap) lines.push(`host ${host.heap}`);
     // The host's schedule state and diagnostic journal (analysis cache decisions, Stop latency, scheduled triggers).
     lines.push(...hostJournalLines(host));
     const slowPaint = t.firstPaint ? t.firstPaint.ms > SLOW_LOAD_MS : t.nowMs > SLOW_LOAD_MS;

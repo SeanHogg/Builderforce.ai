@@ -9,7 +9,7 @@ import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { ComposeFn, EditorView, KnowledgeGraphSource, SourceLocation } from '@builderforce/knowledge-graph-view';
 import { onHostMessage, request } from '../bridge/vscodeBridge';
 import {
-  KNOWLEDGE_CALL, KNOWLEDGE_EDITOR, KNOWLEDGE_EVENT, KNOWLEDGE_FOCUS, KNOWLEDGE_SOURCES, type KnowledgeEditorFrame, type KnowledgeEventFrame, type KnowledgeFocusFrame, type KnowledgeSourcesFrame,
+  KNOWLEDGE_CALL, KNOWLEDGE_EDITOR, KNOWLEDGE_EVENT, KNOWLEDGE_FOCUS, KNOWLEDGE_GRAPH_PART, KNOWLEDGE_SOURCES, type KnowledgeEditorFrame, type KnowledgeEventFrame, type KnowledgeFocusFrame, type KnowledgeGraphPartFrame, type KnowledgeSourcesFrame,
 } from '../../../src/knowledge/knowledgeProtocol';
 import { composeThrough, createHostKnowledgeGraphSource, reviewCount, type KnowledgeTransport } from './hostKnowledgeGraphSource';
 
@@ -18,6 +18,7 @@ export const bridgeKnowledgeTransport: KnowledgeTransport = {
   call: (call) => request(KNOWLEDGE_CALL, call as unknown as Record<string, unknown>),
   onEvent: (cb) => onHostMessage<KnowledgeEventFrame>(KNOWLEDGE_EVENT, (frame) => { if (frame.event) cb(frame.event); }),
   onSources: (cb) => onHostMessage<KnowledgeSourcesFrame>(KNOWLEDGE_SOURCES, (frame) => { if (frame.rootId) cb(frame.rootId); }),
+  onGraphPart: (cb) => onHostMessage<KnowledgeGraphPartFrame>(KNOWLEDGE_GRAPH_PART, (frame) => { if (frame.loadId && frame.part) cb(frame); }),
 };
 
 export interface KnowledgeHost {

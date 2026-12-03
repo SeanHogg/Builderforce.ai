@@ -6,7 +6,7 @@
  *   - a change batch (the folder's watcher through `watchFileEdits`, or the background indexer's
  *     changed facts when it watches the root) becomes a bounded PATCH read from the changed files'
  *     extracted output (`livePatch.ts`) — never a graph rebuild per change;
- *   - the whole graph (importance, communities, findings) refreshes through ONE `loadGraph` at most
+ *   - the whole graph (importance, communities, findings) refreshes through ONE forwarded worker build (`knowledgeViewLoad.ts`) at most
  *     every 30 s while something changed (`settledThrottle`); a batch of more than
  *     {@link PATCH_MAX_FILES} files (a branch switch) asks for that refresh instead of a patch, and
  *     so does a review (or indexer pass) landing on the root;
@@ -30,20 +30,20 @@ import type { KnowledgeGraphPatch } from "./knowledgeProtocol";
 import { rootById, type KnowledgeRoot } from "./knowledgeRoots";
 import { rootModules } from "./rootModules";
 import { indexerWatches, onIndexedFacts, onIndexerWatching, trackLiveBatch } from "./indexLevels";
-import { loadGraph, log, onKnowledgeChanged, openRoot, workspaceFolders, type GraphQuery } from "./knowledgeService";
+import { log, onKnowledgeChanged, openRoot, workspaceFolders, type GraphQuery } from "./knowledgeService";
 import { LivePatchBuilder, PATCH_MAX_FILES } from "./livePatch";
 import { settledThrottle, SKIPPED } from "@builderforce/knowledge-client/settledThrottle";
 import { beginRootLoad, onRootLoadEnd, rootLoading } from "./rootLoads";
 import { GRAPH_BUILD_ABORTED } from "./graphBuildErrors";
+import { loadForwarded, type ForwardedLoadHost } from "./knowledgeViewLoad";
+import { UNTIMED } from "./knowledgeLoadTrace";
+import type { ViewGraphSummary } from "./graphBuildProtocol";
 
 /** At most one whole-graph refresh per this many ms while the root runs, measured from when the last one settled. */
 export const FULL_REFRESH_MIN_MS = 30_000;
 
 /** Longest a switch to the background indexer waits for the view's own watcher batch in flight. */
 const IN_FLIGHT_WAIT_MS = 5_000;
-/** A re-push whose graph signature AND changed-set both match the last push is dropped inside this window. */
-const SAME_DIGEST_DROP_MS = 60_000;
-
 const norm = (p: string): string => p.replace(/\\/g, "/");
 
 /** The pending changes under `root`, root-relative. */
@@ -59,10 +59,21 @@ export async function pendingUnder(root: Pick<KnowledgeRoot, "rootPath">): Promi
 
 /** What a running root's live stream delivers. */
 export interface LiveGraphHandlers {
-  /** A whole graph (the throttled refresh), with the changed-set. */
-  onGraph(graph: KnowledgeGraph, changed: string[]): void;
   /** A change batch to apply to the graph on screen. */
   onPatch(patch: KnowledgeGraphPatch): void;
+  /**
+   * The whole-graph refresh (AE-G077): built in the graph worker, its parts go to `post` as they arrive, and `onGraph` gets only the
+   * head, the summary and the part counts that complete them (the host never holds the graph).
+   */
+  forwarded: {
+    /**
+     * The live stream this subscription is. Its refreshes' load ids carry it (`live-<stream>-<n>`), so two subscriptions of one
+     * webview never collect each other's parts.
+     */
+    stream: string;
+    post: ForwardedLoadHost["post"];
+    onGraph(push: { loadId: string; head: KnowledgeGraph; version: string; summary: ViewGraphSummary; changed: string[]; parts: Record<string, number> }): void;
+  };
 }
 
 /**
@@ -81,24 +92,12 @@ export function subscribeLiveGraph(
   const watched = new Set<string>();
   let pending: string[] = [];
   let live = true;
-  /** Signature + changed-set of the last whole-graph push, and when: identical re-pushes inside the window are dropped. */
-  let lastPushKey = "";
-  let lastPushAt = 0;
   /** The changed-set last sent (with a patch or a graph): a pending-changes tick that moves nothing sends nothing. */
   let lastChanged = "";
+  /** The version of the graph last forwarded to the view, and a counter for the load ids its parts travel under. */
+  let lastVersion: string | undefined;
+  let forwardedLoads = 0;
   const changedSet = (): string[] => [...new Set([...pending, ...watched])].sort();
-
-  /**
-   * What identifies a pushed graph: the scope digest, the counts, and the live changed-set.
-   * A graph without those (a malformed or partial build) returns null and is ALWAYS pushed —
-   * the no-op guard only applies when the host can prove the picture is identical.
-   */
-  const pushKeyOf = (g: KnowledgeGraph, changed: readonly string[]): string | null => {
-    const s = g?.scope;
-    const st = g?.stats;
-    if (!s || typeof s.digest !== "string" || !st) return null;
-    return `${s.digest}:${st.nodes}:${st.edges}:${st.sources}:${st.stale}|${changed.join(",")}`;
-  };
 
   const open = openRoot(secrets, root);
   const patcher = new LivePatchBuilder({ rootId, store: open.store, manifest: open.manifest });
@@ -121,19 +120,20 @@ export function subscribeLiveGraph(
     try {
       // The hashes this build starts from: patches diff against them once it is on screen.
       const base = await patcher.baseNow().catch((error: unknown) => { log("live patch base", error); return undefined; });
-      const graph = await loadGraph(secrets, rootId, queryOf?.(rootId), undefined, undefined, { signal, view: true });
-      if (!graph || !live) return undefined;
+      // The worker builds, the host forwards its parts to the webview and never holds the graph; a build on the version the view
+      // already holds sends nothing at all (`knowledgeViewLoad.ts`).
+      const out = await loadForwarded(
+        { secrets, post: handlers.forwarded.post },
+        { rootId, query: queryOf?.(rootId) ?? {}, loadId: `live-${handlers.forwarded.stream}-${++forwardedLoads}`, ...(lastVersion ? { knownVersion: lastVersion } : {}) },
+        UNTIMED, signal,
+      );
+      if (out.kind === "none" || !live) return undefined;
+      if (out.kind === "unchanged") { log("live refresh", "skipped: the view holds this version"); return undefined; }
       if (base) patcher.useBase(base);
+      lastVersion = out.summary.version;
       const changed = changedSet();
-      const key = pushKeyOf(graph, changed);
-      // A provably-identical picture inside the window is not pushed again; a graph without an identity always goes out.
-      if (key !== null && key === lastPushKey && Date.now() - lastPushAt < SAME_DIGEST_DROP_MS) {
-        log("live refresh", `skipped same-picture push (${key.slice(0, 80)})`);
-        return undefined;
-      }
-      if (key !== null) { lastPushKey = key; lastPushAt = Date.now(); }
       lastChanged = changed.join("\n");
-      handlers.onGraph(graph, changed);
+      handlers.forwarded.onGraph({ ...out.reply.forwardedGraph, summary: out.summary, changed });
     } catch (error: unknown) {
       // An unlive / dispose / newer build of this root aborted this one: nothing to report. (Returns normally, so the window closes
       // on purpose: the build that superseded it is the fresh graph; no immediate retry.)

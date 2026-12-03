@@ -19,7 +19,7 @@ import { journalWrite, newLocalRecord, type LocalFirstStore } from '@builderforc
 import { servedIdentity } from '@seanhogg/builderforce-local-inference';
 import { offDeviceRouteOf } from './callCost';
 import { snapshotPriceBook, type PriceBook } from '@builderforce/model-catalog';
-import { computeCostMillicents } from '@builderforce/spend-contract';
+import { computeCostMillicents, type SliceValue } from '@builderforce/spend-contract';
 import type { CompletionUsage, StreamChatResult } from '../streamChatCompletion';
 import type { BrainStreamFn } from '../runStore/runTypes';
 import { chatRecordById } from './records';
@@ -81,6 +81,48 @@ export interface RunUsageValue {
   savedCostMc?: number;
   recallPrompt?: number;
   at: string;
+  /**
+   * Present only on a DAILY AGGREGATE (`usageFold.ts`): one row standing for every call of a chat, model, route
+   * and day that fell out of the retention window. Its token and saving fields are the SUMS of those calls;
+   * these are the counts the readers add per row (a raw row counts as one call and one row).
+   */
+  fold?: UsageFold;
+  /** Present with {@link fold}: the aggregate's exact priced figures. */
+  foldFigures?: FoldFigures;
+}
+
+/** What a daily aggregate carries beyond the summed fields of {@link RunUsageValue}. */
+export interface UsageFold {
+  /** The UTC day (`YYYY-MM-DD`) the folded calls were made on. */
+  day: string;
+  /** Model calls folded in (an avoided call is not one). */
+  calls: number;
+  /** Folded calls that read from the prompt cache. */
+  cacheCalls: number;
+  /** Ledger rows folded in. */
+  rows: number;
+  /** The folded calls were imported by the platform (see `importedUsageIds`). */
+  imported: boolean;
+}
+
+/**
+ * What a daily aggregate carries so its spend is EXACT (`usageFold.ts`): the SUM of each folded row's own priced
+ * figures (`ledgerSpend.ts` `rowFigures`, at the book of the fold) — its recorded platform cost, and the list-price
+ * valuation / trim / recall / cache nets, each rounded per ROW — and the destination its rows were bound to. A reader
+ * adds these rather than re-pricing summed tokens, so a chat's spend does not move when its rows fold, and
+ * `imported` counts against that destination only.
+ */
+export interface FoldFigures {
+  costMc: number;
+  value: SliceValue;
+  /** `destinationKey` of the folded rows' destination. */
+  destinationKey: string;
+}
+
+/** What one ledger row counts as, as a reader adds it: a raw row is one row and one call (none when avoided); an aggregate carries its own. */
+export function usageCountsOf(row: RunUsageValue): { calls: number; cacheCalls: number; rows: number } {
+  if (row.fold) return { calls: row.fold.calls, cacheCalls: row.fold.cacheCalls, rows: row.fold.rows };
+  return { calls: row.savingsSource === 'deterministic' ? 0 : 1, cacheCalls: row.cacheReadTokens > 0 ? 1 : 0, rows: 1 };
 }
 
 /**

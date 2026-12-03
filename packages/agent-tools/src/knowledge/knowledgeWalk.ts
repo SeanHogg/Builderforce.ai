@@ -10,7 +10,7 @@
  *     (a vendored clone, reported 'nested-checkout'); a `.git` FILE (submodule / worktree link)
  *     is never a source and never triggers it; a root that is no work tree keeps every child;
  *   - inside `.builderforce/` only the review's two inputs are listed ({@link listsFile});
- *   - entries are sorted by name, so the order is deterministic; an unreadable folder is skipped.
+ *   - entries are sorted by name, so the order is deterministic; an unreadable folder is skipped and reported in `state.unreadable`.
  *
  * It yields a folder's files at a time (root-relative, `/`-separated), so a host can hash a folder
  * in parallel batches without changing the order. Pure: no `fs`, no `crypto`.
@@ -36,13 +36,15 @@ export interface WalkOptions {
 export interface WalkState {
     /** Folders left out by rule, with the reason. */
     skipped: SkippedFolder[];
+    /** Folders the walk could not read (root-relative, "" = the root) and why: reported, so a consumer never mistakes a partial listing for the whole tree. */
+    unreadable: Array<{ path: string; reason: string }>;
     /** Folders (root-relative, "" = the root) that hold a `.git` entry, directory or file. */
     gitRoots: Set<string>;
     /** Nested checkouts: everything under one is skipped too. */
     nestedCheckouts: Set<string>;
 }
 
-export const newWalkState = (): WalkState => ({ skipped: [], gitRoots: new Set(), nestedCheckouts: new Set() });
+export const newWalkState = (): WalkState => ({ skipped: [], unreadable: [], gitRoots: new Set(), nestedCheckouts: new Set() });
 
 /** The review's own inputs inside `.builderforce/` — everything else there is the host's state. */
 const BUILDERFORCE_INPUTS: ReadonlySet<string> = new Set(['.builderforce/ignore', '.builderforce/partitions.json']);
@@ -74,6 +76,7 @@ export async function* walkKnowledgeTree(
 ): AsyncGenerator<string[], boolean> {
     const { skipDirs = WORKSPACE_SKIP_DIRS, maxFiles = Number.POSITIVE_INFINITY, maxDepth = Number.POSITIVE_INFINITY } = opts;
     state.skipped.length = 0;
+    state.unreadable.length = 0;
     state.gitRoots.clear();
     state.nestedCheckouts.clear();
     const queue: Array<{ dir: string; depth: number }> = [{ dir: '', depth: 0 }];
@@ -84,8 +87,10 @@ export async function* walkKnowledgeTree(
         let entries: Array<[string, 'file' | 'dir']>;
         try {
             entries = await port.readDirectory(dir);
-        } catch {
-            continue; // An unreadable folder is skipped, never a failed review.
+        } catch (error) {
+            // An unreadable folder is skipped, never a failed review, but it is REPORTED: the listing is then partial (a caller retires nothing under it).
+            state.unreadable.push({ path: dir, reason: `unreadable: ${error instanceof Error ? error.message : String(error)}` });
+            continue;
         }
         if (entries.some(([name]) => name === '.git')) state.gitRoots.add(dir);
         if (!dir) rootIsRepo = entries.some(([name]) => name === '.git');

@@ -14,14 +14,14 @@ import {
 } from '@/lib/navGroups';
 import { destinationReachable } from '@/lib/shellRouting';
 import { isSeat, seatHueVar } from '@/lib/seats';
-import { signInHref } from '@/lib/auth';
-import { ButtonLink } from '@/components/ui';
 import SessionList from './SessionList';
 import { NavIcon } from './navigation/NavIcon';
 import { isStageRoute } from '@/lib/workbenchPolicy';
 import { useNavGroups } from '@/lib/destinations/useDestinations';
-import { LegalStrip } from './legal/LegalStrip';
-import UsageMeter from './UsageMeter';
+import { NavCollapseToggle } from './navigation/NavCollapseToggle';
+import { RailTop } from './navigation/RailTop';
+import { RailBottom } from './navigation/RailBottom';
+import { CommandPalette } from './workspace/CommandPalette';
 
 // Signed-in only, and it reads the workspace's installs: kept out of the first-paint closure.
 const InstalledAppsNav = dynamic(() => import('./navigation/InstalledAppsNav').then((m) => m.InstalledAppsNav), { ssr: false });
@@ -138,7 +138,6 @@ function GroupLink({ group, active, onNavigate, t, badge = 0, locked = false, lo
 export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen = false, onMobileClose }: SidebarProps) {
   const pathname = usePathname() || '';
   const t = useTranslations('nav');
-  const ts = useTranslations('sessions');
   const { user, isAuthenticated } = useAuth();
 
   const allGroups = useNavGroups();
@@ -183,25 +182,7 @@ export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen = fal
     <>
       <div className={`nav-backdrop${mobileOpen ? ' open' : ''}`} onClick={onMobileClose} aria-hidden="true" />
       <nav className={`nav ${collapsed ? 'collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`}>
-        <button
-          type="button"
-          className="nav-collapse-toggle"
-          onClick={onToggleCollapsed}
-          aria-label={collapsed ? t('expandSidebar') : t('collapseSidebar')}
-          aria-expanded={!collapsed}
-          title={collapsed ? t('expandSidebar') : t('collapseSidebar')}
-        >
-          <svg
-            width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-            style={{ transform: collapsed ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }}
-          >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-          <span className="nav-collapse-tooltip" role="tooltip">
-            {collapsed ? t('expandSidebar') : t('collapseSidebar')}
-          </span>
-        </button>
+        <NavCollapseToggle collapsed={collapsed} onToggle={onToggleCollapsed} />
 
         {/* Mobile drawer header (hidden on desktop via CSS) */}
         <div className="nav-mobile-head">
@@ -213,6 +194,8 @@ export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen = fal
             </svg>
           </button>
         </div>
+
+        <RailTop onNavigate={onMobileClose} />
 
         <div className="nav-main">
           {/* The person's own work leads. Collapsed to the icon rail there is no
@@ -270,53 +253,12 @@ export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen = fal
           {isAuthenticated && <InstalledAppsNav pathname={pathname} collapsed={collapsed} onNavigate={onMobileClose} />}
         </div>
 
-        {/* THE BOTTOM OF THE RAIL — pinned there, not trailing the stage list.
-
-            These three are the shell chrome an operator looks for at the bottom
-            left corner, so that is where they are drawn, however short the stage
-            list above them happens to be. The pin is a `margin-top:auto` on THIS
-            box rather than a `flex-grow` on `.nav-main`, and the difference is
-            the whole bug: growing the nav hands the leftover height to the stage
-            list, which then spaces its own rows out down the rail; putting it in
-            a margin leaves both the list and this cluster at their natural size
-            and lets the empty space sit between them, where nobody reads it.
-
-            One box because all three are optional — the icon rail drops every one
-            of them, a signed-in operator drops the CTA, a stage route drops it too
-            — and whichever survive still have to end up at the bottom. A rule that
-            named one of them would pin the wrong element the moment it was absent. */}
-        <div className="nav-rail-bottom">
-          {/* The one thing a signed-out visitor's rail is missing: the way to keep
-              what they are making. Their board is real and local-first, so this is
-              an offer rather than a wall.
-              NOT on a stage route: the canvas already makes the same offer, in the
-              same colour the "keep your work" state uses, from the top-right CTA
-              (`MarketingHeader`) — a second copy of it down here would be the same
-              offer made twice in two different visual languages on one screen. */}
-          {!collapsed && !isAuthenticated && !onStage && (
-            <div className="nav-footer">
-              <ButtonLink href={signInHref(pathname)} variant="primary" size="sm" block>
-                {ts('signInToKeep')}
-              </ButtonLink>
-            </div>
-          )}
-
-          {/* Usage/consumption meters — the left menu's own "USAGE" section
-              (per hired.video), sitting above the legal menu rather than
-              floating over the board. Collapsed to the icon rail there is no
-              room for it, same rule as the session list and legal strip. */}
-          {!collapsed && <UsageMeter />}
-
-          {/* Copyright + version + Terms/Privacy, always in the rail rather than
-              floating a full-width strip under the whole frame or riding the
-              docked Brain panel's footer — the far-left menu is where an operator
-              already looks for the shell's own chrome, and keeping it here means
-              it never competes with the board for the frame's bottom edge, on a
-              stage route or otherwise. Collapsed to the icon rail there is no
-              room for it, same rule as the session list above. */}
-          {!collapsed && <LegalStrip className="nav-legal" />}
-        </div>
+        {/* Pinned bottom cluster: usage, Help, the avatar row (the one account menu), legal. */}
+        <RailBottom collapsed={collapsed} onNavigate={onMobileClose} />
       </nav>
+      {/* The palette is mounted ONCE, here, outside the nav (a transformed drawer would
+          re-parent its fixed overlay). Its Search row is in `RailTop`; Ctrl/Cmd+K is its own. */}
+      <CommandPalette />
     </>
   );
 }

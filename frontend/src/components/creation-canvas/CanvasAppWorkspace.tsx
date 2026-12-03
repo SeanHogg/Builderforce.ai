@@ -4,7 +4,7 @@
  */
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { CodeReadingIcon, ConsoleReadingIcon, PreviewReadingIcon } from '@/components/canvas/CanvasCommands';
+import { ConsoleReadingIcon } from '@/components/canvas/CanvasCommands';
 import { Icon } from '@/components/ui/Icon';
 import { VoiceGenerateButton } from '@/components/builder/VoiceGenerateButton';
 import { DownloadProjectButton } from '@/components/builder/DownloadProjectButton';
@@ -12,7 +12,8 @@ import { WorkspaceCenter } from '@/components/builder/WorkspaceCenter';
 import { WorkspaceOverlays } from '@/components/builder/WorkspaceOverlays';
 import { WorkspaceSidePanels } from '@/components/builder/WorkspaceSidePanels';
 import { useBuilderWorkspace } from '@/components/builder/useBuilderWorkspace';
-import type { CenterView } from '@/components/builder/CenterViewSwitch';
+import { BrainModelStatus } from './chrome/BrainModelStatus';
+import { useApplyRequestedReading } from './useApplyRequestedReading';
 import type { RunPhase } from '@/components/builder/useWorkspaceRun';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import { canvasLensDefinition, canvasLensSessionPath } from '@/lib/canvasLens';
@@ -24,12 +25,6 @@ import { useCanvasSessionFacts } from './chrome/canvasSessionContext';
 import styles from './styles/surfaces.module.css';
 import chromeStyles from './styles/chrome.module.css';
 import shellStyles from './CreationCanvas.module.css';
-
-const VIEW_ICON: Record<CenterView, () => React.ReactElement> = {
-  preview: PreviewReadingIcon,
-  code: CodeReadingIcon,
-  database: () => <Icon name="database" size={15} />,
-};
 
 /** What the Run control says for each phase of the preview's life. */
 const RUN_LABEL: Record<RunPhase, 'run' | 'restart' | 'starting'> = {
@@ -81,10 +76,14 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
   const voiceState = livePreview ? '' : JSON.stringify([ws.voice.busy, ws.voice.selectedCloneId, ws.voice.text]);
   const appChoices = JSON.stringify(apps.map((candidate) => [candidate.nodeId, candidate.title]));
 
+  // The readings are the view bar's tabs (Preview · Code · Data): it asks, this answers.
+  useApplyRequestedReading(ws.centerViews, ws.selectView);
+
   useCanvasSurfaceActions(() => ({
     // ONE Publish door: while the app is open, the bar's own Publish ships the app's site
     // instead of a second glyph beside it (operator decision, 2026-10-04).
     publish: publishes ? { run: () => ws.openRail('publish'), active: publishOpen } : undefined,
+    readings: ws.centerViews.length > 0 ? { available: ws.centerViews, active: ws.centerView } : undefined,
     status: (
       <span className={styles.appAddress} data-running={runner.phase === 'live'} role="status" aria-live="polite">
         {t(`phase.${runner.phase}` as 'phase.idle')}
@@ -107,20 +106,6 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
           )}
           {/* A type with no live preview (Voice) keeps an explicit button for its one action. */}
           {modalityDef.showRunButton && !livePreview && <VoiceGenerateButton voice={ws.voice} label={modalityCopy.runLabel} />}
-
-          {ws.centerViews.length > 0 && (
-            <div className={styles.segmentedGroup} role="group" aria-label={t('readings')}>
-              {ws.centerViews.map((view) => {
-                const Glyph = VIEW_ICON[view];
-                const name = t(`reading.${view}` as 'reading.preview');
-                return (
-                  <button key={view} type="button" onClick={() => ws.selectView(view)} aria-pressed={ws.centerView === view} aria-label={name} title={name}>
-                    <Glyph />
-                  </button>
-                );
-              })}
-            </div>
-          )}
 
           <div className={styles.segmentedGroup} role="group" aria-label={t('panels')}>
             <button type="button" aria-pressed={filesOpen} aria-label={t('files')} title={t('files')} onClick={() => (filesOpen ? ws.setRailOpen(false) : ws.openRail('files'))}>
@@ -159,7 +144,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
   return (
     <div className={shellStyles.appWorkspace} data-testid="canvas-app-workspace">
       <WorkspaceOverlays ws={ws} />
-      <WorkspaceCenter ws={ws} hidden={ws.narrow && ws.railOpen} />
+      <WorkspaceCenter ws={ws} hidden={ws.narrow && ws.railOpen} statusExtra={<BrainModelStatus />} />
       <WorkspaceSidePanels ws={ws} visible />
     </div>
   );

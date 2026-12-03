@@ -30,13 +30,16 @@ import { FactIndex } from "./factIndex";
 import { registerFactIndex } from "./factFindings";
 import { FactGraphStore } from "./factGraphStore";
 import { folderKnowledge } from "./folderKnowledge";
+import { idleCollectExtracted } from "./extractedSweep";
 import { extractFactsJob, factsJobWidth } from "./review/extractPoolHost";
 import { rootModules } from "./rootModules";
 import { ALL_FACT_KINDS, liveWatcherIdle, publishIndexedFacts, type FactKind } from "./indexLevels";
 import { LIVE_IDLE_WAIT_MS } from "./indexBudget";
 import { listedPaths, listingFilter, planIndex } from "./indexReconcile";
 import { vscodeKnowledgeFs } from "./knowledgeFs";
+import { withHeapCost } from "../diagnostics/heapCost";
 import { isReviewingUnder } from "./knowledgeReplica";
+import { isVacuumRunning } from "./vacuumRunning";
 import { reviewRecords } from "./knowledgeSyncStatus";
 import { rootById, type KnowledgeRoot } from "./knowledgeRoots";
 import { log, onKnowledgeChanged, openRoot, reviewRoot, workspaceFolders } from "./knowledgeService";
@@ -103,7 +106,7 @@ export function hostIndexPorts(secrets: vscode.SecretStorage, root: KnowledgeRoo
     candidates: sqliteCandidateRows(folderKnowledge(root.folderPath).persistence, rootId),
     log: indexLog,
   });
-  const restored = facts.restore().catch((error: unknown) => { indexLog("fact store restore", error); return false; });
+  const restored = withHeapCost("factIndex.restore", () => facts.restore()).catch((error: unknown) => { indexLog("fact store restore", error); return false; });
   const unregister = registerFactIndex(rootId, facts);
   // "Would the plan list this file?", by the rules the last plan read (rebuilt after each plan, on first use).
   let lastDetail: PlanDetail | undefined;
@@ -175,14 +178,19 @@ export function hostIndexPorts(secrets: vscode.SecretStorage, root: KnowledgeRoo
       // then the whole listing.
       await restored;
       const aliased = facts.setAliases((await rootModules(root)).aliases);
-      const synced = await facts.sync(plan.detail.files.map((f) => ({ path: f.path, hash: f.hash })), signal);
+      const synced = await withHeapCost("factIndex.sync", () => facts.sync(plan.detail.files.map((f) => ({ path: f.path, hash: f.hash })), signal));
       return {
         changedPaths: [...new Set([...aliased.changedPaths, ...synced.changedPaths])].sort(),
         changedKinds: ALL_FACT_KINDS.filter((k) => aliased.changedKinds.includes(k) || synced.changedKinds.includes(k)),
       };
     },
     near: (seeds) => facts.near(seeds, 2),
-    sweepFacts: async () => { await restored; return facts.sweep(); },
+    sweepFacts: async () => {
+      await restored;
+      const swept = await facts.sweep();
+      await idleCollectExtracted({ folderPath: root.folderPath, listed: lastDetail?.files.map((f) => f.hash) ?? [], busy: () => isReviewingUnder(rootId) || isVacuumRunning(root.folderPath), log: indexLog });
+      return swept;
+    },
     async wouldList(paths) {
       if (!lastDetail) return [...paths];
       const lists = await listingOf(lastDetail);
@@ -190,7 +198,8 @@ export function hostIndexPorts(secrets: vscode.SecretStorage, root: KnowledgeRoo
     },
     onFactsChanged: (changedPaths, changedKinds) => onFactsChanged(rootId, changedPaths, changedKinds),
     // The folder's own reviews AND its sub-folder roots' (`<rootId>:<rel>`): a folder pass would cover their files too.
-    busy: () => isReviewingUnder(rootId),
+    // A running VACUUM of the folder's file holds the write lock for minutes: passes and L3 defer behind it (`vacuumRunning`).
+    busy: () => isReviewingUnder(rootId) || isVacuumRunning(root.folderPath),
     // An agent/chat run: a requested L3 pass and the queued L3 tasks wait for it (the person is idle while it works). Read by the L3 gate only.
     agentBusy: anyRunActive,
     l3State: l3StateOf(root),

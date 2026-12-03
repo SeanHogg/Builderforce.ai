@@ -33,7 +33,7 @@ import type { RootIndexerDeps } from "./rootIndexer";
 
 /** What the gate reads of its indexer. */
 export interface L3GateHost {
-  deps: Pick<RootIndexerDeps, "gate" | "power" | "ports" | "log" | "clock">;
+  deps: Pick<RootIndexerDeps, "gate" | "power" | "ports" | "log" | "clock" | "admit">;
   passes: PassGuard;
   disposed(): boolean;
   reconciling(): boolean;
@@ -141,6 +141,7 @@ export class L3Gate {
     const { deps } = this.host;
     if (!this.quietForLongPass() || deps.gate.idleForMs() < L3_IDLE_MAINS_MS || deps.ports.busy?.() || deps.ports.agentBusy?.()) return false;
     if (!mayRunL3(await deps.power.current(), deps.gate.idleForMs()) || !this.quietForLongPass() || deps.ports.agentBusy?.()) return false;
+    if (deps.admit && !deps.admit()) return false; // the host heap gate: the queued task stays queued
     const task = takeL3Task(rootPath);
     if (!task) return false;
     try {
@@ -168,6 +169,9 @@ export class L3Gate {
     if (!this.mayLookAtL3()) return "wait";
     if (!direct && deps.gate.idleForMs() < L3_IDLE_MAINS_MS) return "wait";
     if (deps.ports.busy?.() || deps.ports.agentBusy?.()) return this.wait("busy");
+    // The host heap gate (`hostHeapBudget.ts`): over budget the pass is deferred, the request stays and the tick asks again.
+    // Its own reason (`memory`), so the status never blames a review or an agent run for a heap deferral.
+    if (deps.admit && !deps.admit()) return this.wait("memory");
     if (this.tracker) {
       const verdict = await this.tracker.verdict();
       if (verdict !== "unknown") this.staleSinceStart = verdict === "owed";

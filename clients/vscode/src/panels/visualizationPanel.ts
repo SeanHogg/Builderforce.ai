@@ -62,7 +62,8 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     );
     // The CAPTURED webview (via `post`): a knowledge review run can finish after the
     // panel closed, and re-reading `panel.webview` then throws "Webview is disposed".
-    this.knowledge = new KnowledgeBridge({ ctx, post: (msg) => this.post(msg) });
+    // `postAwaited`: the graph's parts are sent one post at a time and waited for, so the host never queues a whole graph ahead of the webview.
+    this.knowledge = new KnowledgeBridge({ ctx, post: (msg) => this.post(msg), postAwaited: (msg) => this.postAwaited(msg) });
     // The code band follows the editor only while the panel shows: hidden, it listens to nothing.
     this.followEditor(this.panel.visible);
     this.panel.onDidChangeViewState((e) => this.followEditor(e.webviewPanel.visible), undefined, this.disposables);

@@ -1,33 +1,50 @@
 import { useCallback, useEffect, useState } from 'react';
-import { applyTheme, currentTheme, THEME_EVENT, type Theme } from './theme';
+import {
+  applyPreference,
+  currentTheme,
+  savedPreference,
+  THEME_EVENT,
+  type Theme,
+  type ThemePreference,
+} from './theme';
 
 /**
- * The live light/dark choice, and the one way to flip it.
+ * The live theme choice, and the ways to change it.
  *
  * `lib/theme.ts` owns the DOM write and the broadcast; this is the React read of
- * it. It exists because a second control now offers the same switch — the header
- * button was joined by a row in the account menu — and "subscribe to
- * THEME_EVENT, seed from `currentTheme()`, toggle to the other one" written
- * twice is two chances for one of them to stop tracking the other.
+ * it. Several controls offer the switch (the header button for signed-out
+ * visitors, the account menu's Appearance control), and "subscribe to
+ * THEME_EVENT, seed from the document" written twice is two chances for one of
+ * them to stop tracking the other.
  *
- * Seeds as `dark` for the server frame (there is no document to ask) and syncs on
- * mount, which is what the toggle has always done.
+ * `theme` is what the document SHOWS (resolved); `preference` is what the person
+ * CHOSE, which may be `system`. Seeds as dark for the server frame (there is no
+ * document to ask) and syncs on mount.
  */
-export function useTheme(): { theme: Theme; toggle: () => void } {
+export function useTheme(): {
+  theme: Theme;
+  preference: ThemePreference;
+  setPreference: (preference: ThemePreference) => void;
+  toggle: () => void;
+} {
   const [theme, setTheme] = useState<Theme>('dark');
+  const [preference, setPreferenceState] = useState<ThemePreference>('dark');
 
   useEffect(() => {
     const sync = (event?: Event) => {
       setTheme(event instanceof CustomEvent ? (event.detail as Theme) : currentTheme());
+      setPreferenceState(savedPreference());
     };
     sync();
     window.addEventListener(THEME_EVENT, sync);
     return () => window.removeEventListener(THEME_EVENT, sync);
   }, []);
 
+  const setPreference = useCallback((next: ThemePreference) => applyPreference(next), []);
+
   const toggle = useCallback(() => {
-    applyTheme(currentTheme() === 'light' ? 'dark' : 'light');
+    applyPreference(currentTheme() === 'light' ? 'dark' : 'light');
   }, []);
 
-  return { theme, toggle };
+  return { theme, preference, setPreference, toggle };
 }

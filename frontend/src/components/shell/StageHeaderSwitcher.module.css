@@ -43,3 +43,33 @@
 @media (max-width: 640px) {
   .cell { padding: 6px 8px; font-size: var(--font-size-eyebrow); }
 }
+
+/* The top bar's variant: flat cells in the bar's own rhythm, never wrapping. */
+.rail[data-compact='true'] { gap: 0; }
+.rail[data-compact='true'] .cell {
+  min-height: 32px;
+  padding: 0 8px;
+  border-color: transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.rail[data-compact='true'] .cell:hover { background: var(--bg-hover); color: var(--text-primary); }
+.rail[data-compact='true'] .cell[data-active='true'] { background: var(--accent-subtle, var(--surface-interactive)); color: var(--text-primary); font-weight: 600; }
+
+/* Not enough room: only the active stage keeps its word. */
+@media (max-width: 1100px) {
+  .rail[data-compact='true'] .cell[data-active='false'] .label { display: none; }
+}
+/* A phone has the drawer and the bottom bar; the arc is not drawn. */
+@media (max-width: 640px) {
+  .rail[data-compact='true'] { display: none; }
+}
+
+/* The panel header's copy of the arc: shown ONLY where the top bar's is hidden (≤640px),
+   so one arc is on screen at every width. */
+.phoneOnly { display: none; min-width: 0; }
+@media (max-width: 640px) {
+  .phoneOnly { display: block; }
+}

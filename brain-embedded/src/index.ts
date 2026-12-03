@@ -32,7 +32,9 @@ export { prefetchConfirmOf, type PrefetchConfirm, type PrefetchResult } from '@b
 export type { RouteReport, RouteRunRecord, ScoreBin } from '@builderforce/pipeline-route';
 export { bindChatHistoryForSync } from './localChat/chatSync';
 // Message rows are stored one partition per chat (AE-G031): a host passes this to its store.
-export { MESSAGE_PARTITION } from './localChat/records';
+export { MESSAGE_PARTITION, USAGE_PARTITION } from './localChat/records';
+// Usage rows older than the retention window fold into daily aggregates (AE-G077).
+export { foldUsageBefore } from './localChat/usageFold';
 
 // Streaming client + tool/message types
 // RepetitionLoopError: a model stuck repeating one block of prose, cut mid-stream.

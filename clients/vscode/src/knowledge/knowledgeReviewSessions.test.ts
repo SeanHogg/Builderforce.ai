@@ -357,3 +357,19 @@ describe("a review's journal", () => {
     expect(journalTail(10).find((l) => l.includes(" review-end:"))).toContain('error="store write failed"');
   });
 });
+
+describe("the plan posted to the view (AE-G077 Phase 2)", () => {
+  it("regression: a plan with thousands of stray removed paths posts their count and a sample of at most 20", async () => {
+    const { review } = fakeReview();
+    const stray = Array.from({ length: 3000 }, (_, i) => `stray/f${i}.ts`);
+    review.plan.mockImplementation(async (force?: boolean) => ({
+      plan: { rootId: "ws", files: 1, byPack: {}, unchanged: 1, changed: [], removed: stray, skipped: [], estimatedModelCalls: 0, force: !!force },
+      files: [],
+    }));
+    const { planned } = rig();
+    const event = await planned({ rootId: "ws" });
+    if (event.type !== "planned" || !("plan" in event.reply)) throw new Error("not planned");
+    expect(event.reply.plan.removedCount).toBe(3000);
+    expect(event.reply.plan.removed).toEqual(stray.slice(0, 20));
+  });
+});

@@ -9,13 +9,15 @@ import { UpgradeModal } from '@/components/UpgradeModal';
 import { StudioApps } from './StudioApps';
 import { StudioRecentProjects } from './StudioRecentProjects';
 import { useStartStudioSession } from './useStartStudioSession';
+import styles from './StudioHome.module.css';
 
 /**
  * The Studio home: "What will you build?".
  *
- * Inside the site's own chrome — `/studio` is a public page (`lib/shellRouting.ts`,
- * `PUBLIC_SHELL_PATHS`), so the header is the one every other page has and this renders a
- * `<section>`, never a second `<main>` (the shell provides `<main id="main-content">`).
+ * Inside the site's own chrome — `/studio` is a public page for a guest (`lib/shellRouting.ts`,
+ * `PUBLIC_SHELL_PATHS`) and an app-shell destination once signed in (`rendersAppShell`), so the
+ * header is the one every other page has and this renders a `<section>`, never a second
+ * `<main>` (the shell provides `<main id="main-content">`).
  *
  * No sign-in to start: "Build it" opens a creation session — a guest's `local-<uuid>` or a
  * server session — on the Studio lens (`/studio/<id>`), the canvas's App surface drawn as
@@ -41,12 +43,13 @@ export function StudioHome() {
     // Mobile: the header is ~56px and the bottom nav 56px+, so a ~660px-tall phone
     // cannot afford 10vh (≈66px) of air above the heading — the composer fell off
     // the first viewport. clamp keeps desktop (tall vh → capped 120px) untouched.
-    <section style={{ width: 'min(760px, 100%)', margin: '0 auto', padding: 'clamp(20px, 5vh, 120px) 16px 40px', boxSizing: 'border-box', display: 'grid', alignContent: 'start', gap: 'clamp(20px, 3vh, 28px)', color: 'var(--text-primary)' }}>
-      <div style={{ textAlign: 'center', display: 'grid', gap: 10 }}>
-        <h1 className="ui-text-hero" style={{ margin: 0 }}>{t('title')}</h1>
-        <p className="ui-text-lede" style={{ margin: 0, color: 'var(--text-secondary)' }}>{t('subtitle')}</p>
+    <section className={styles.page}>
+      <div className={styles.hero}>
+        <h1 className="ui-text-hero">{t('title')}</h1>
+        <p className="ui-text-lede">{t('subtitle')}</p>
       </div>
       {/* THE one composer every prompt uses — not a page-local textarea and button. */}
+      <div className={styles.composer}>
       <ChatInput
         value={prompt}
         onChange={setPrompt}
@@ -65,8 +68,10 @@ export function StudioHome() {
           { id: 'dashboard', label: t('suggestDashboard'), onSelect: () => setPrompt(t('suggestDashboardPrompt')) },
         ]}
       />
-      {error && <p role="alert" style={{ margin: 0, color: 'var(--error-text)' }}>{error}</p>}
+      </div>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
       <StudioApps />
+      {/* A different entity from the apps above: durable Studio IDE projects (`/studio/project/<id>`), not canvas boards. */}
       <StudioRecentProjects />
       <UpgradeModal error={planError} onClose={clearPlanError} />
     </section>

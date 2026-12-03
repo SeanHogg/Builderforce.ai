@@ -14,7 +14,7 @@
  */
 
 import {
-    createKnowledgeIndex, loadKnowledgeIndex, pathOfRef, toCards,
+    createKnowledgeIndex, fileRefOf, loadKnowledgeIndex, pathOfRef, toCards,
     type EmbedderPort, type GraphNeighbours, type IndexDoc, type IndexHit, type IndexParams, type KnowledgeGraph, type SimilarPair,
 } from '@seanhogg/builderforce-memory/knowledge';
 import type { HitMeta, HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles, Recall, RecalledHit } from './contract.js';
@@ -274,14 +274,31 @@ class HostIndex implements HostKnowledgeIndexCore {
     }
 
     remove(ids: string[]): void {
+        void this.ready().then(() => this.exclusive(async () => this.removeNow(ids)))
+            .then(() => this.scheduleIdle(), (e: unknown) => this.o.onError?.(e));
+    }
+
+    /** Inside the exclusive section: drops the cards and every record of them. */
+    private removeNow(ids: Iterable<string>): void {
+        const list = [...ids];
+        this.index!.remove(list);
+        for (const id of list) {
+            this.hashes.delete(id);
+            this.meta.delete(id);
+            this.adjacency.delete(id);
+        }
+        this.churn += list.length;
+    }
+
+    removeSources(fileRefs: readonly string[]): void {
+        if (fileRefs.length === 0) return;
+        const gone = new Set(fileRefs);
         void this.ready().then(() => this.exclusive(async () => {
-            this.index!.remove(ids);
-            for (const id of ids) {
-                this.hashes.delete(id);
-                this.meta.delete(id);
-                this.adjacency.delete(id);
-            }
-            this.churn += ids.length;
+            // The engine's own ids by prefix (ids only): the section cards of EVERY session go with their file's, not just the ones
+            // this session upserted. A prefix also matches a sibling path (`a.ts` / `a.tsx`): `fileRefOf` keeps only the retired files'.
+            const ids = new Set(fileRefs);
+            for (const ref of gone) for (const id of this.index!.ids(ref)) if (gone.has(fileRefOf(id))) ids.add(id);
+            this.removeNow(ids);
         })).then(() => this.scheduleIdle(), (e: unknown) => this.o.onError?.(e));
     }
 

@@ -25,6 +25,11 @@ vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ user: null, isAuthentica
 vi.mock('@/lib/destinations/useDestinations', () => ({ useNavGroups: () => NAV_GROUPS }));
 vi.mock('./SessionList', () => ({ default: () => <div data-testid="sessions" /> }));
 vi.mock('./UsageMeter', () => ({ default: () => <div data-testid="usage" /> }));
+vi.mock('./navigation/RailTop', () => ({ RailTop: () => <div data-testid="rail-top" /> }));
+vi.mock('./workspace/CommandPalette', () => ({ CommandPalette: () => <div data-testid="palette" /> }));
+vi.mock('@/components/account/AccountMenu', () => ({
+  AccountMenu: ({ variant }: { variant?: string }) => <button type="button" data-testid="account" data-variant={variant}>account</button>,
+}));
 vi.mock('./legal/LegalStrip', () => ({
   LegalStrip: ({ className }: { className: string }) => <div className={className} data-testid="legal" />,
 }));
@@ -39,9 +44,28 @@ describe('the sidebar rail', () => {
     expect(bottom!.contains(screen.getByTestId('legal'))).toBe(true);
   });
 
-  it('gives the icon rail no bottom box to pin, since it drops all three rows', () => {
+  it('regression: the icon rail keeps Help and the account trigger, and drops usage and legal', () => {
     render(<Sidebar collapsed onToggleCollapsed={() => {}} />);
-    expect(document.querySelector('.nav-rail-bottom')?.children.length ?? 0).toBe(0);
+    const bottom = document.querySelector('.nav-rail-bottom')!;
+    expect(bottom.contains(screen.getByTestId('account'))).toBe(true);
+    expect(screen.getByTestId('account')).toHaveAttribute('data-variant', 'rail');
+    expect(bottom.querySelector('a[href="/docs"]')).not.toBeNull();
+    expect(screen.queryByTestId('legal')).toBeNull();
+    expect(screen.queryByTestId('usage')).toBeNull();
+  });
+
+  it('regression: the rail bottom renders the account trigger in the wide rail too, above the legal strip', () => {
+    render(<Sidebar collapsed={false} onToggleCollapsed={() => {}} />);
+    const bottom = document.querySelector('.nav-rail-bottom')!;
+    const kids = Array.from(bottom.querySelectorAll('[data-testid]')).map((el) => el.getAttribute('data-testid'));
+    expect(kids.indexOf('account')).toBeGreaterThan(-1);
+    expect(kids.indexOf('account')).toBeLessThan(kids.indexOf('legal'));
+  });
+
+  it('mounts the command palette exactly once, outside the nav', () => {
+    render(<Sidebar collapsed={false} onToggleCollapsed={() => {}} />);
+    expect(screen.getAllByTestId('palette')).toHaveLength(1);
+    expect(document.querySelector('nav')!.contains(screen.getByTestId('palette'))).toBe(false);
   });
 
   it('pins the bottom box by its own margin and lets the nav above it stay content-sized', async () => {

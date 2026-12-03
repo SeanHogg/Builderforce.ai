@@ -37,6 +37,9 @@ export interface CompactionSchedulerPorts {
   dropReceipts?(eventIds: readonly string[]): void;
   /** A partitioned store: each partition compacts on its own tail policy (`localFirstPartitionCompaction.ts`). */
   readonly partitions?: PartitionCompactor;
+  /** Passed to `compactJournal`: true while partitioned rows still sit in main (the fold would drop them). */
+  blocked?(): boolean;
+  onBlocked?(): void;
 }
 
 export interface CompactionScheduler {
@@ -69,7 +72,11 @@ export function createCompactionScheduler(ports: CompactionSchedulerPorts): Comp
           pruned = full.receipts.filter((receipt) => !kept.has(receipt.eventId)).map((receipt) => receipt.eventId);
           return slim;
         };
-        const published = await compactJournal({ io: ports.io, view, exclusive: ports.exclusive, policy });
+        const published = await compactJournal({
+          io: ports.io, view, exclusive: ports.exclusive, policy,
+          ...(ports.blocked ? { blocked: ports.blocked } : {}),
+          ...(ports.onBlocked ? { onBlocked: ports.onBlocked } : {}),
+        });
         if (published && pruned.length > 0) ports.dropReceipts?.(pruned);
         // A partitioned store folds each partition whose own tail is past ITS policy, on this same queue.
         for (const id of ports.partitions?.due() ?? []) await ports.partitions!.compact(id);

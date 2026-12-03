@@ -258,15 +258,17 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const board = () => container.querySelector<HTMLElement>('[data-brain-side]')!;
     const shell = () => container.querySelector<HTMLElement>('[data-fullscreen]')!;
 
-    expect(board()).toHaveAttribute('data-brain-side', 'right');
-    expect(board()).toHaveAttribute('data-brain-open', 'true');
-    expect(shell().style.getPropertyValue('--brain-dock-right')).toBe('330px');
-    expect(shell().style.getPropertyValue('--brain-dock-left')).toBe('0px');
-
-    fireEvent.click(brainMenuItem('Dock Brain to the left'));
+    // regression: the Brain docks LEFT by default (the one workspace shell reads Brain left,
+    // stage right); the person's own choice of the other edge still holds.
     expect(board()).toHaveAttribute('data-brain-side', 'left');
+    expect(board()).toHaveAttribute('data-brain-open', 'true');
     expect(shell().style.getPropertyValue('--brain-dock-left')).toBe('330px');
     expect(shell().style.getPropertyValue('--brain-dock-right')).toBe('0px');
+
+    fireEvent.click(brainMenuItem('Dock Brain to the right'));
+    expect(board()).toHaveAttribute('data-brain-side', 'right');
+    expect(shell().style.getPropertyValue('--brain-dock-right')).toBe('330px');
+    expect(shell().style.getPropertyValue('--brain-dock-left')).toBe('0px');
 
     // A closed Brain claims nothing, so the board takes its full width back.
     fireEvent.click(screen.getByRole('button', { name: 'Close Brain chat' }));
@@ -1084,16 +1086,16 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     render(<CreationCanvas sessionId="brain-dock-preference-test" persistence="local" />);
 
     const dock = screen.getByRole('complementary', { name: 'Brain chat' });
-    expect(dock).toHaveAttribute('data-side', 'right');
+    expect(dock).toHaveAttribute('data-side', 'left');
     expect(dock).toHaveAttribute('data-size', 'slim');
     expect(dock).toHaveAttribute('data-mode', 'docked');
 
-    fireEvent.click(brainMenuItem('Dock Brain to the left'));
+    fireEvent.click(brainMenuItem('Dock Brain to the right'));
     fireEvent.click(brainMenuItem('Expand Brain chat'));
 
-    expect(screen.getByRole('complementary', { name: 'Brain chat' })).toHaveAttribute('data-side', 'left');
+    expect(screen.getByRole('complementary', { name: 'Brain chat' })).toHaveAttribute('data-side', 'right');
     expect(screen.getByRole('complementary', { name: 'Brain chat' })).toHaveAttribute('data-size', 'expanded');
-    expect(JSON.parse(localStorage.getItem('builderforce:create:brain-dock')!)).toMatchObject({ side: 'left', size: 'expanded' });
+    expect(JSON.parse(localStorage.getItem('builderforce:create:brain-dock')!)).toMatchObject({ side: 'right', size: 'expanded' });
 
     // Closing Brain must leave a way back to it — and must NOT take the prompt with
     // it, because the prompt belongs to the page, not to the Brain surface.
@@ -1279,13 +1281,14 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // The Object IS the chat now, so the anchor's way back to a panel is gone too.
     expect(screen.queryByRole('button', { name: 'Open Brain chat' })).not.toBeInTheDocument();
     // An inline Brain is an Object on the board, so the board gives up no width.
+    expect(shell?.style.getPropertyValue('--brain-dock-left')).toBe('0px');
     expect(shell?.style.getPropertyValue('--brain-dock-right')).toBe('0px');
     expect(JSON.parse(localStorage.getItem('builderforce:create:brain-dock')!)).toMatchObject({ mode: 'inline' });
 
     fireEvent.click(brainMenuItem('Dock Brain to the edge'));
     expect(screen.getByRole('complementary', { name: 'Brain chat' })).toHaveAttribute('data-mode', 'docked');
     expect(screen.getAllByRole('log', { name: 'Brain chat history' })).toHaveLength(1);
-    expect(shell?.style.getPropertyValue('--brain-dock-right')).toBe('330px');
+    expect(shell?.style.getPropertyValue('--brain-dock-left')).toBe('330px');
   });
 
   it('collapses the Brain Object to its mark while the conversation is docked', () => {

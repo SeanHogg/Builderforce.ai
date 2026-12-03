@@ -31,6 +31,11 @@ export interface DurableLocalFirstStore extends LocalFirstStore {
    * Rule: `VSIX_LOCAL_FIRST_REDACTION_RULE`, which is `INDEXEDDB_REDACTION_RULE`.
    */
   exportForUploadOrLog(): Promise<LocalFirstSnapshot>;
+  /**
+   * Drop the in-memory rows of every loaded partition of `entityType` (a partitioned store only): the next read
+   * of one loads it again. A housekeeping pass that had to read many partitions calls it so they are not kept.
+   */
+  releasePartitions?(entityType: string): void;
 }
 
 /**
@@ -66,4 +71,12 @@ export interface DurableLocalFirstStoreOptions {
   partitions?: readonly AnyRecordPartition[];
   /** Overrides each partition's own compaction thresholds (tests). */
   partitionCompaction?: Partial<JournalCompactionPolicy>;
+  /**
+   * Persist the declaration of every declared partition and move main's rows of those types into their
+   * partitions (`localFirstPartitionPromotion.ts`). Default `PARTITION_PROMOTION_ENABLED`: false until the
+   * CONTRACT push (an older VSIX cannot write a type the journal declares partitioned). Routing is unaffected.
+   */
+  partitionPromotion?: boolean;
+  /** Delay before promotion retry number `failures` after a failed one (default: 5 s doubling to 15 min). Tests inject one. */
+  promotionRetryDelayMs?: (failures: number) => number;
 }

@@ -164,15 +164,31 @@ export function splitBounded<T>(value: T, paths: readonly string[]): { head: T; 
   return { head: head as T, arrays };
 }
 
-/** The inverse of {@link splitBounded} on the receiving thread: the head's arrays at `paths`, followed by their parts. */
-export function assembleBounded<T>(head: T, parts: PartsReceiver, paths: readonly string[]): T {
+/** The stable code of an assembly that found parts missing (or extra): the head said how many items were sent, fewer or more arrived. */
+export const PARTS_MISSING = "parts_missing";
+
+/**
+ * The inverse of {@link splitBounded} on the receiving thread: the head's arrays at `paths`, followed by their parts.
+ *
+ * `expected` (the number of items sent per array key, carried by the message that completes the result) makes the assembly CHECK
+ * itself: an array whose parts did not all arrive (a dropped post, a part collected under another load) fails with
+ * {@link PARTS_MISSING}, naming the key and the counts, instead of producing a smaller graph that looks complete. Without it
+ * the assembly trusts what arrived (the worker-side callers, which receive in order over one port).
+ */
+export function assembleBounded<T>(head: T, parts: PartsReceiver, paths: readonly string[], expected?: Readonly<Record<string, number>>): T {
   let value: unknown = head;
+  const seen = new Set<string>();
+  const wrong: string[] = [];
   for (const path of paths) {
     value = along(value, path.split("."), "", (array, key) => {
       const arrived = parts.take(key);
+      seen.add(key);
+      if (expected && arrived.length !== (expected[key] ?? 0)) wrong.push(`${key}: ${arrived.length} of ${expected[key] ?? 0} items arrived`);
       return arrived.length === 0 ? [...array] : array.length === 0 ? arrived : [...array, ...arrived];
     });
   }
+  if (expected) for (const [key, count] of Object.entries(expected)) if (count > 0 && !seen.has(key)) wrong.push(`${key}: ${count} items were sent but the head has no such array`);
+  if (wrong.length > 0) throw Object.assign(new Error(`${PARTS_MISSING}: ${wrong.join("; ")}`), { code: PARTS_MISSING });
   return value as T;
 }
 

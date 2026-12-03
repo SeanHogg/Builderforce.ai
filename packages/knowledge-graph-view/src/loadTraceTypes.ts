@@ -68,6 +68,8 @@ export interface LoadTrace {
     log?: string[];
     /** The newest lines of the host's diagnostic journal (analysis cache decisions, Stop latency, schedule), oldest first. */
     journal?: string[];
+    /** The host's heap line (used, limit, the session's five largest heap costs, the newest heap snapshot), when the host reports one. */
+    heap?: string;
     /** The last-viewed root's schedule; absent on a host that does not report it. */
     schedule?: LoadTraceSchedule;
 }

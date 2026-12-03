@@ -15,6 +15,10 @@
 import * as vscode from "vscode";
 import type { PlanDetail } from "@seanhogg/builderforce-memory/knowledge";
 import { logLine, reportExtensionError } from "../diagnostics/errorReporter";
+import { withHeapCost } from "../diagnostics/heapCost";
+import { createPhaseHeapCost } from "../diagnostics/heapCostPhases";
+import { admitHeavy } from "./hostHeapBudget";
+import { refusalOf, type HostMemoryLow } from "./hostMemoryLow";
 import { boundedStep } from "../run/boundedStep";
 import { logReviewFailure } from "./knowledgeFailureLog";
 import type { KnowledgeEvent, KnowledgeReviewRequest } from "./knowledgeProtocol";
@@ -29,9 +33,11 @@ import { extractPoolDown, prewarmExtractPool } from "./review/extractPoolHost";
 import { throttledEmit } from "./review/throttledEmit";
 import { markOwed } from "./review/retryOwed";
 import { preemptBackground } from "./indexLevels";
+import { vacuumSettled } from "./vacuumRunning";
 import { onTheWireReport } from "./review/reviewRunRecorder";
 import { stopRunById, trackRun } from "./review/reviewRuns";
 import { journalReview } from "./review/reviewSessionJournal";
+import { onTheWirePlan } from "./review/wirePlan";
 import type { RunEnd } from "./review/reviewScheduleDiagnostics";
 import type { ScheduledReviewEnd } from "./review/reviewSchedule";
 
@@ -119,6 +125,7 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
           // panel's) starts between them; the owed marks and the plan are written inside the hold. A background indexer pass
           // is not "a review running": it is stopped first (it reruns after) and held off until this hold is taken, so only the
           // person's own reviews refuse.
+          await vacuumSettled(root.folderPath);
           const release = await preemptBackground(root.rootId);
           try {
             if (isRootReviewing(root.rootId)) throw new Error(vscode.l10n.t("A review of this folder is already running."));
@@ -127,17 +134,17 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
             plan = await duringReview(rootId, review.open.files, undefined, async () => {
               release();
               await markOwed(review.open.manifest, rootId, retry);
-              return review.plan(force);
+              return withHeapCost("review.plan", () => review.plan(force));
             });
           } finally {
             release();
           }
         } else {
-          plan = await review.plan(force);
+          plan = await withHeapCost("review.plan", () => review.plan(force));
         }
         const reviewId = `review-${++nextReview}`;
         if (!this.disposed) this.sessions.set(reviewId, { review, plan, force, seed: !!req.seed, ...(history ? {} : { history: false }) });
-        event = { stream, type: "planned", reply: { reviewId, rootId: root.rootId, plan: plan.plan } };
+        event = { stream, type: "planned", reply: { reviewId, rootId: root.rootId, plan: onTheWirePlan(plan.plan) } };
       }
     } catch (error) {
       const where = root ? { stage: "plan" as const, rootId: root.rootId, rootPath: root.rootPath } : { stage: "plan" as const };
@@ -150,6 +157,9 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
   start(reviewId: string): boolean {
     const session = this.sessions.get(reviewId);
     if (!session || session.abort) return false;
+    // ONE heap gate (`hostHeapBudget.ts`): a host past its budget does not take on the whole-tree work; the review fails, stated.
+    const refused = refusalOf(admitHeavy("review.start"));
+    if (refused) { this.refuse(reviewId, session, refused); return true; }
     const abort = new AbortController();
     session.abort = abort;
     prewarmExtractPool(); // the plan is confirmed: the workers load while the review starts
@@ -178,7 +188,9 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
       }),
       onScoreError: (error) => { void reportExtensionError(error, { operation: "review score" }); },
     });
-    session.ended = session.review
+    // Each run phase is a measured operation too (`heapCost.ts`): a phase opens on the first progress event that names it.
+    const phaseCost = createPhaseHeapCost("review.run");
+    session.ended = withHeapCost("review.run", () => session.review
       .run({
         force: session.force,
         plan: session.plan,
@@ -186,11 +198,12 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
         onProgress: (progress) => {
           session.lastPhase = progress.phase;
           latest = progress;
+          phaseCost.enter(progress.phase);
           progressPost.emit();
           run.progress(progress);
         },
         onStep: run.step,
-      })
+      }))
       .then(
         async (report) => {
           trail.end(report.aborted ? "stopped" : "done");
@@ -215,8 +228,22 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
           });
         },
       )
-      .finally(() => { progressPost.cancel(); this.sessions.delete(reviewId); });
+      .finally(() => { phaseCost.end(); progressPost.cancel(); this.sessions.delete(reviewId); });
     return true;
+  }
+
+  /**
+   * The heap gate refused the start: the review fails through the same path every review failure takes (logged, posted as
+   * `failed` on the review's stream, after the caller has the answer to `start`), and nothing runs.
+   */
+  private refuse(reviewId: string, session: Session, error: HostMemoryLow): void {
+    session.ended = Promise.resolve();
+    session.end = "failed";
+    const { rootId, rootPath } = session.review.open.root;
+    void Promise.resolve().then(() => {
+      this.sessions.delete(reviewId);
+      if (!this.disposed) this.post({ stream: reviewId, type: "failed", ...logReviewFailure(this.sink, { stage: "review", reviewId, rootId, rootPath, code: error.code }, error) });
+    });
   }
 
   /**
@@ -229,7 +256,7 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
     try {
       const history = keptHistory(hostMemento(), rootId);
       const review = reviewRoot(this.secrets, root, { seed: false, ...(history ? {} : { history: false }) });
-      const plan = await review.plan(force);
+      const plan = await withHeapCost("review.plan", () => review.plan(force));
       // A commit that changed no reviewable file: nothing to read, so no run — said as an end, not a silence.
       if (!force && plan.plan.files === 0) return "skipped-no-files";
       // Planning took a while: a person may have started a review of the root meanwhile (nothing else refuses it). The check and

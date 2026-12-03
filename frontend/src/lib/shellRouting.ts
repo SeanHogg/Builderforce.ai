@@ -337,6 +337,10 @@ export function classifyShell(pathname: string): ShellKind {
  */
 export function rendersAppShell(pathname: string, isAuthenticated: boolean): boolean {
   if (isReferenceSurface(pathname) && isAuthenticated) return true;
+  // The Studio home is the product's HOME for a signed-in person (the rail's Home item and the
+  // brand link point at it), so it sits inside the app shell like every other destination; a
+  // guest still gets the public site header on it.
+  if (isAuthenticated && PUBLIC_SHELL_PATHS.includes(pathname)) return true;
   if (classifyShell(pathname) !== 'app') return false;
   // A guest gets the same shell as a member on everything but operator tooling.
   // `isLocalFirstAppRoute` is subsumed by the preview rule and kept named

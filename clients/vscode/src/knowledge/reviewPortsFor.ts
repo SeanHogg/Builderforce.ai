@@ -35,8 +35,12 @@ import { storedGraphOffThread } from "./graphWorker";
 import { sharedAnalysis } from "./l3SharedAnalysis";
 import { workspaceRunner } from "./l3Worker";
 import { editorJudgement, judgeConfigured } from "./knowledgeJudgement";
+import { lazyJudgement, lazySimilar, lazyStep, lazySymbols } from "./lazyReviewPorts";
 import type { OpenRoot } from "./knowledgeService";
 import { messageOf } from "../shared/messageOf";
+
+/** Whether a plan has anything for a run to do: a file to read or a path to retire. A plan without it needs none of the run-only ports. */
+const hasWork = (detail: PlanDetail): boolean => detail.plan.changed.length > 0 || detail.plan.removed.length > 0;
 
 /** Longest the plan waits on a step it needs (the code layers, whether a judge is configured). */
 export const PLAN_STEP_MS = 10_000;
@@ -57,8 +61,10 @@ export function rootCodeAnalyzers(args: {
   partitions: FullReviewPorts["partitions"];
   log: Log;
   recorder?: ReviewRecorder;
+  /** The plan's Merkle root over the tree this run analyses (`ReviewPlan.merkleRoot`), once there is a plan: the tree identity of the analysis' cache keys. */
+  treeDigest?: () => string | undefined;
 }): NonNullable<KnowledgeReviewPorts["analyzers"]> {
-  const { open, caps, partitions, log, recorder } = args;
+  const { open, caps, partitions, log, recorder, treeDigest } = args;
   const { root, pump } = open;
   return workspaceCodeAnalyzers({
     caps,
@@ -70,7 +76,8 @@ export function rootCodeAnalyzers(args: {
       ...(!root.rel ? { l3RootPath: root.rootPath } : {}),
       ...(root.rel ? { path: root.rel } : {}),
       ...(partitions ? { partitions } : {}),
-    }, (result) => { if (recorder && result.edges !== undefined) recorder.edges(result.edges); }, sharedAnalysis),
+    }, (result) => { if (recorder && result.edges !== undefined) recorder.edges(result.edges); },
+    (job, hooks) => { const digest = treeDigest?.(); return sharedAnalysis(digest ? { ...job, treeDigest: digest } : job, hooks); }),
     // The analysis is always kept locally (the review stores its output); linked, its snapshot is queued for the project.
     ...(pump ? {
       upload: async (sha: string, snapshot: unknown) => {
@@ -152,23 +159,36 @@ export function reviewPortsFor(deps: RootPortsDeps): RootPortsBuilder {
     : step("history", () => gitHistoryPort(root.rootPath, { onWarn: (message) => log("history", message) }), undefined);
   const index = step("index", () => getHostKnowledgeIndex(root.rootId), undefined, true);
 
-  /** Everything a run uses except the judge: what a map-only pass (the background indexer's, PRD 41 B6) runs on. */
-  const runPorts = async (withAnalyzers: boolean): Promise<FullReviewPorts> => {
-    const [parts, syms, hist] = await Promise.all([partitions(), symbols(), history()]);
+  /** The plan's tree identity, for the analysis' cache keys: set by the plan, so a review run on that plan keys on it. */
+  const lastPlan: { detail?: PlanDetail } = {};
+  const treeDigest = (): string | undefined => lastPlan.detail?.plan.merkleRoot;
+  /** The knowledge index the review feeds, and the one its `similar` asks: each opens at its first use (lazy runs only). */
+  const lazyIndex = lazyStep(() => getHostKnowledgeIndex(root.rootId));
+  const lazySimilarIndex = lazyStep(index);
+
+  /**
+   * Everything a run uses except the judge: what a map-only pass (the background indexer's, PRD 41 B6) runs on. `lazy`: the symbol
+   * index and the knowledge index open when a file or the graph first needs them, not now (a review of an unchanged tree needs neither).
+   */
+  const runPorts = async (withAnalyzers: boolean, lazy = false): Promise<FullReviewPorts> => {
+    const symbolPorts = lazy ? lazySymbols(lazyStep(symbols), root.rel) : undefined;
+    const [parts, syms, hist] = await Promise.all([partitions(), symbolPorts ? [] : symbols(), history()]);
     return {
       source: open.source,
       store: open.store,
       manifest: open.manifest,
       partitions: parts,
-      symbolsOf: indexedSymbolSource(syms, root.rel),
+      symbolsOf: symbolPorts?.symbolsOf ?? indexedSymbolSource(syms, root.rel),
       // The same index hits, as plain data for the extraction pool's jobs (one symbol rule on both paths).
-      symbolLookup: indexedSymbolLookup(syms, root.rel),
-      ...(withAnalyzers ? { analyzers: rootCodeAnalyzers({ open, caps, partitions: parts, log, recorder }) } : {}),
+      symbolLookup: symbolPorts?.symbolLookup ?? indexedSymbolLookup(syms, root.rel),
+      ...(withAnalyzers ? { analyzers: rootCodeAnalyzers({ open, caps, partitions: parts, log, recorder, treeDigest }) } : {}),
       ...(hist ? { history: hist } : {}),
       rootFiles: { fs: vscodeKnowledgeFs(), rootPath: root.rootPath },
       onSignalsSkipped: (skipped) => recorder.signals(skipped),
       // After the review the root's graph feeds the knowledge index (the shared runner does it and reports the phase).
-      index: reviewIndexPort(() => getHostKnowledgeIndex(root.rootId)),
+      index: lazy
+        ? reviewIndexPort(() => lazyIndex.get(), () => lazyIndex.opened() || lazySimilarIndex.opened())
+        : reviewIndexPort(() => getHostKnowledgeIndex(root.rootId)),
       // No `platformGraph`: the knowledge index is fed from the LOCAL graph too, so nothing the editor
       // shows or searches depends on the server's version (PRD 41 A7). That graph is built in the graph worker, never here.
       storedGraph: (rootId) => storedGraphOffThread({ folderPath: root.folderPath, rootId, ...(parts ? { partitions: parts } : {}) }, open.local),
@@ -179,7 +199,24 @@ export function reviewPortsFor(deps: RootPortsDeps): RootPortsBuilder {
   const mapWithAnalyzers = once(() => runPorts(true));
   const mapWithoutAnalyzers = once(() => runPorts(false));
 
+  const mapLazily = once(() => runPorts(true, true));
+
+  /**
+   * A plan with nothing to do (no file changed, none removed): the run's judge, symbol index and knowledge index open only if a file
+   * or the graph turns out to need them (a plan gone stale before the run), so a review of an unchanged tree opens none of them.
+   */
+  const lazyFull = async (): Promise<FullReviewPorts> => {
+    const ports = await mapLazily();
+    const judgeStep = lazyStep(judgement);
+    return {
+      ...ports,
+      ...(await judgeConfigured().catch(() => false) ? { judgement: lazyJudgement(judgeStep) } : {}),
+      similar: lazySimilar(lazySimilarIndex, open.store, root.rootId),
+    };
+  };
+
   const full = once(async (): Promise<FullReviewPorts> => {
+    if (lastPlan.detail && !hasWork(lastPlan.detail)) return lazyFull();
     const [ports, judge, idx] = await Promise.all([mapWithAnalyzers(), judgement(), index()]);
     return {
       ...ports,
@@ -190,9 +227,6 @@ export function reviewPortsFor(deps: RootPortsDeps): RootPortsBuilder {
 
   async function plan({ force, background = false }: { force: boolean; background?: boolean }): Promise<PlanDetail> {
     const started = Date.now();
-    // The run-only setup starts now, in the background; the plan below does not wait for it. A background plan never
-    // starts it: the indexer's passes do not judge, so no judge (no model server) is started for them.
-    if (!background) void full().catch(() => undefined);
     const planOnly = <T>(name: string, work: () => Promise<T>, fallback: T): Promise<T> =>
       boundedStep(work, planMs, {
         fallback,
@@ -213,13 +247,18 @@ export function reviewPortsFor(deps: RootPortsDeps): RootPortsBuilder {
       if (count % WALK_HEARTBEAT_FILES === 0) log("plan", `${count} files counted so far (${walkMs}ms)`);
     });
     try {
-      const planned = await planKnowledgeReviewDetail(
+      const detail = await planKnowledgeReviewDetail(
         { source, store: open.store, manifest: open.manifest, ...(parts ? { partitions: parts } : {}) },
         { force, compare: judge },
       );
+      lastPlan.detail = detail;
       const total = Date.now() - started;
       log("plan", `${root.rootPath}: ${files} files walked in ${walkMs}ms, ports ${portsMs}ms, manifest+diff ${Math.max(0, total - portsMs - walkMs)}ms, total ${total}ms`);
-      return planned;
+      // The run-only setup starts now, in the background, only when the plan has work for it (a changed or removed file). A background
+      // plan never starts it: the indexer's passes do not judge, so no judge (no model server) is started for them. A plan with
+      // nothing to do opens none of it: `full()` hands out lazy ports.
+      if (!background && hasWork(detail)) void full().catch(() => undefined);
+      return detail;
     } catch (error) {
       log("plan failed", `${root.rootPath} after ${Date.now() - started}ms (${files} files walked): ${messageOf(error)}`);
       throw error;

@@ -9,9 +9,12 @@
  */
 
 import { appendFile, mkdir, readFile, rename, stat } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 
 export const ROLLING_LOG_MAX_BYTES = 256 * 1024;
+
+/** The Knowledge view's rolling log under the extension's global storage. */
+export const knowledgeLogFile = (storageDir: string): string => join(storageDir, "knowledge-log", "knowledge.log");
 
 export interface RollingLog {
   append(line: string): void;
@@ -23,6 +26,15 @@ export interface RollingLogOptions {
   maxBytes?: number;
   now?: () => string;
   onError?: (error: unknown) => void;
+}
+
+const shared = new Map<string, RollingLog>();
+
+/** THE rolling log of `file` for this process: the bridge's notes and the heap cost lines append to ONE chain (one rotation). */
+export function sharedRollingLog(file: string, opts: RollingLogOptions = {}): RollingLog {
+  let log = shared.get(file);
+  if (!log) shared.set(file, (log = createRollingLog(file, opts)));
+  return log;
 }
 
 export function createRollingLog(file: string, opts: RollingLogOptions = {}): RollingLog {

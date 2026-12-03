@@ -136,6 +136,14 @@ export abstract class WebviewPanelBase<M extends WebviewInbound = WebviewInbound
     postToWebview(this.webview, msg, this.panel);
   }
 
+  /**
+   * A post the caller waits for: resolves once the webview took the message (true), false when it could not (disposed, not shown).
+   * For a large payload sent in parts (the knowledge graph's), so the sender never gets ahead of what the webview received.
+   */
+  protected postAwaited(msg: unknown): PromiseLike<boolean> {
+    return this.webview.postMessage(msg);
+  }
+
   /** Reply to a webview `request` round-trip; a no-op without an id (fire-and-forget). */
   protected respond(id: string | undefined, ok: boolean, result?: unknown, error?: string): void {
     respondToWebview(this.webview, id, ok, result, error);

@@ -14,6 +14,7 @@
 import {
   emptyFactGraph, loadFactGraph, saveFactGraph, sweepFactStore, type FactGraph, type FactStorePort, type FactStoreVersion, type StoredFactGraph,
 } from "@seanhogg/builderforce-memory/knowledge";
+import { loadFactGraphPaged, type PagedLoadOptions } from "./factGraphPagedLoad";
 import { messageOf } from "../shared/messageOf";
 
 /** How many times one save resolves a conflict before it gives up (the next change saves again). */
@@ -51,10 +52,13 @@ export class FactGraphStore {
   /** The store version after this session's sweep (undefined before it): what a host carries to the next store object. */
   get sweptAt(): FactStoreVersion | undefined { return this.lastSweep; }
 
-  /** The stored graph (manifest verified), or undefined for an empty store — and for a corrupt one, which is reset first. */
-  async load(): Promise<FactGraph | undefined> {
+  /**
+   * The stored graph (manifest verified), or undefined for an empty store — and for a corrupt one, which is reset first. The
+   * rows are read in bounded pages (`factGraphPagedLoad.ts`); `paging.onPage` takes each page as it is restored.
+   */
+  async load(paging?: PagedLoadOptions): Promise<FactGraph | undefined> {
     try {
-      this.stored = await loadFactGraph(this.port, { verify: "manifest" });
+      this.stored = await loadFactGraphPaged(this.port, paging);
       return this.stored.graph.manifest.size > 0 || this.stored.graph.derived.size > 0 ? this.stored.graph : undefined;
     } catch (error) {
       if (!isStoreCorrupt(error)) throw error;

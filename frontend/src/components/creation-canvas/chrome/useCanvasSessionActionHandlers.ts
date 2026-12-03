@@ -1,6 +1,8 @@
-import { useMemo, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
+import { publishBoardTopBarActions, withdrawBoardTopBarActions } from '@/lib/canvas/boardTopBarActions';
 import type { CanvasSessionActionId } from '@/lib/canvasSessionActions';
 import type { useCanvasLiveRoom } from '@/lib/live/useCanvasLiveRoom';
 import type { CanvasSessionActionHandler } from '../CanvasSessionActions';
@@ -67,7 +69,7 @@ export function useCanvasSessionActionHandlers({
   // A surface that ships something of its own (the App surface's site) takes over the ONE
   // Publish door while it is open, rather than adding a second Publish beside this one.
   const surfacePublish = useContributedSurfaceActions().publish;
-  return useMemo(() => {
+  const handlers = useMemo(() => {
     // Every one of these can be pressed from the command bar, the phone's "+" sheet, or
     // (for a few) the board menu, and a sheet that stays open over the panel it just
     // opened is a sheet in the way. Wrapping once here is what keeps that true for an
@@ -152,4 +154,14 @@ export function useCanvasSessionActionHandlers({
       },
     };
   }, [closeActionMenus, diagnosticsOpen, drawingMode, fullscreen, hasAccount, liveRoom, openDiagnostics, openOutcomeMetrics, openReleasesPanel, outcomeMetricsOpen, persistence, presentMode, redo, releaseOpen, requireAccount, router, runWorkflow, sessionId, surfacePublish, setDrawing, setPresentMode, setShareOpen, setTalktrackOpen, shareOpen, standupAction, t, talktrackOpen, timeline, title, toggleFullscreen, undo, walkthroughRef, walkthroughStopCount]);
+  // The two the GLOBAL top bar presses (Share, Publish) — published while THIS board is the one
+  // on screen, so a kept board behind another route never owns the bar.
+  const onScreen = useBoardOnScreen();
+  const { share, publish } = handlers;
+  useEffect(() => {
+    if (!onScreen) return undefined;
+    publishBoardTopBarActions({ sessionId, share, publish });
+    return () => withdrawBoardTopBarActions(sessionId);
+  }, [onScreen, sessionId, share, publish]);
+  return handlers;
 }

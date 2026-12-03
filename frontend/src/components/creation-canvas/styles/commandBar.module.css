@@ -91,7 +91,7 @@
    `data-surface` is published so a surface-specific rule has somewhere to hang without
    this file needing to know which surfaces exist. */
 .commandBar {
-  bottom:14px; gap:7px; padding:6px 7px; flex-wrap:nowrap;
+  bottom:calc(14px + var(--canvas-status-bar-h, 0px)); gap:7px; padding:6px 7px; flex-wrap:nowrap;
   /* -- ONE HEIGHT FOR EVERY CONTROL ON THIS BAR ---------------------------------
      The bar draws controls from six different places - the session-action registry,
      the host's own contributions (Add, the prompt toggle, the green Run, the •••
@@ -454,7 +454,7 @@
        `useChromeSpace` measures off `.canvasPhoneChrome`. The `46px` guess that used to
        sit here was in force at every phone width, because the element the variable is
        measured from was the one element `display:none` on a phone. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .commandBar { left:8px; right:8px; bottom:8px; transform:none; max-width:none; gap:4px; padding:5px; overflow-x:auto; scrollbar-width:none; }
+  :global([data-canvas-shell]:not([data-host='editor'])) .commandBar { left:8px; right:8px; bottom:calc(8px + var(--canvas-status-bar-h, 0px)); transform:none; max-width:none; gap:4px; padding:5px; overflow-x:auto; scrollbar-width:none; }
   :global([data-canvas-shell]:not([data-host='editor'])) .commandBar::-webkit-scrollbar { display:none; }
   :global([data-canvas-shell]:not([data-host='editor'])) .commandBar > * { flex:none; }
   /* The sheet is now the phone's ONLY route to five session actions, so it stops being

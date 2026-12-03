@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { summaryHasApp } from './useStudioApps';
+import { appStageOf, summaryHasApp } from './useStudioApps';
 import { newestStudioCards } from './StudioCardList';
+import { writeCanvasPhase } from '@/lib/canvasPhases';
+
+describe('Studio apps — the stage a card shows', () => {
+  it('is the stage someone chose for the board, else still being made', () => {
+    expect(appStageOf('never-chosen-board')).toBe('make');
+    writeCanvasPhase('run', 'chosen-board');
+    expect(appStageOf('chosen-board')).toBe('run');
+  });
+
+  it('falls back to the board frontier when nothing was chosen and its objects are known', () => {
+    expect(appStageOf('empty-board', [])).toBe('idea');
+  });
+});
 
 describe('Studio apps — which boards the Studio home lists', () => {
   it('lists a server board whose preview holds a build, by kind or by object', () => {

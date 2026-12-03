@@ -49,6 +49,8 @@ export interface RunLabels {
         /** `{started}`. */
         /** A past run the host no longer holds. */
         runUnavailable: string;
+        /** Why an interrupted run was cut off when the extension host stopped while it ran (the run's `interruptedCause`). */
+        interruptedHostStopped: string;
         /** A step's outcome glyph, by outcome (read after the path, never colour alone). */
         stepOutcomes: Record<'ok' | 'cached' | 'skipped' | 'failed', string>;
         filters: Record<'all' | 'failed' | 'skipped' | 'cached', string>;
@@ -95,6 +97,7 @@ export const RUN_DEFAULTS: RunLabels = {
         historyFailed: 'The past runs could not be read.',
         historyOpen: '{kind}, started {started}',
         runUnavailable: 'This run is no longer kept.',
+        interruptedHostStopped: 'The editor’s extension host stopped while this review was running (it usually ran out of memory), so the review never finished.',
         stepOutcomes: { ok: 'done', cached: 'reused', skipped: 'skipped', failed: 'failed' },
         filters: { all: 'All', failed: 'Failed', skipped: 'Skipped', cached: 'Reused' },
         kinds: { review: 'Review', reReview: 'Re-review', seed: 'Server copy' },

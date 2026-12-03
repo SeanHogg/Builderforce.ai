@@ -45,6 +45,13 @@ export interface CompactionPorts {
   /** Run `work` as the lock holder, with memory already caught up with the journal. */
   exclusive<T>(work: () => Promise<T>): Promise<T>;
   policy?: Partial<JournalCompactionPolicy>;
+  /**
+   * True while rows of a partitioned type still sit in main (`localFirstPartitionPromotion.ts`): the fold holds stubs,
+   * not those rows, so folding now would drop them. The job refuses and calls `onBlocked`.
+   */
+  blocked?(): boolean;
+  /** The job refused because `blocked()` held (the host reports it: a refusal is never silent). */
+  onBlocked?(): void;
 }
 
 /** What was folded: the rows, and where the journal stood at that instant. */
@@ -128,6 +135,10 @@ export async function copyCommittedTail(
 export async function compactJournal(ports: CompactionPorts): Promise<boolean> {
   const { io, policy } = ports;
   if (!shouldCompactJournal(io.tail(), policy)) return false;
+  if (ports.blocked?.()) {
+    ports.onBlocked?.();
+    return false;
+  }
   const source: CompactionSource = {
     snapshot: ports.view(),
     baseCommittedBytes: io.committedBytes(),

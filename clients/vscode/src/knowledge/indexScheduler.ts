@@ -65,12 +65,23 @@ export interface SliceRunnerDeps {
   onError?(error: unknown): void;
   /** Hands the event loop back between slices; default a macrotask on `clock`. */
   yieldTurn?(): Promise<void>;
+  /**
+   * The host heap gate (`hostHeapBudget.ts` `admitHeavy`): false ⇒ the pass is deferred — nothing is taken from the queue, the
+   * drain stops and asks again after {@link DEFER_MS}. Absent ⇒ always admitted.
+   */
+  admit?(): boolean;
+  /** Told when a drain stopped because the host is over its heap budget. */
+  onDeferred?(): void;
 }
+
+/** How long a drain deferred by the host heap gate waits before it asks again. */
+export const DEFER_MS = 30_000;
 
 export class SliceRunner {
   private running: Promise<void> | undefined;
   private stopped = false;
   private msPerFile: number | undefined;
+  private deferTimer: unknown;
 
   constructor(private readonly queue: IndexQueue, private readonly deps: SliceRunnerDeps) {}
 
@@ -90,6 +101,8 @@ export class SliceRunner {
 
   stop(): void {
     this.stopped = true;
+    if (this.deferTimer !== undefined) this.deps.clock.clearTimeout(this.deferTimer);
+    this.deferTimer = undefined;
     this.queue.clear();
   }
 
@@ -101,6 +114,12 @@ export class SliceRunner {
     while (!this.stopped && this.queue.size > 0) {
       const paused = this.deps.pausedBy();
       if (paused) { this.deps.onPaused?.(paused); return; }
+      // Over the host's heap budget: the queue keeps its paths, and the drain is rescheduled.
+      if (this.deps.admit && !this.deps.admit()) {
+        this.deps.onDeferred?.();
+        this.deferTimer ??= this.deps.clock.setTimeout(() => { this.deferTimer = undefined; void this.kick(); }, DEFER_MS);
+        return;
+      }
       const batch = this.queue.take(nextSliceSize(this.msPerFile));
       const started = this.deps.clock.now();
       try {

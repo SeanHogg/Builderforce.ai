@@ -4,6 +4,7 @@
 // already, so the directive marks nothing that has not already begun.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { WorkspaceReading } from '@/lib/workspaceViews';
 
 /**
  * The seam that lets a SURFACE put its own controls in the ONE session bar.
@@ -51,6 +52,12 @@ export interface CanvasSurfaceContribution {
    * site). It replaces what Publish does rather than adding a second Publish beside it.
    */
   publish?: { run: () => void; active: boolean };
+  /**
+   * The App surface's readings (Preview · Code · Data) — which the view bar shows as its tabs
+   * rather than the surface drawing a second switch of its own. `available` is what this app
+   * can show (a local app has no Data), `active` is the one on screen.
+   */
+  readings?: { available: readonly WorkspaceReading[]; active: WorkspaceReading };
 }
 
 export interface CanvasSurfaceActionsValue {
@@ -58,6 +65,13 @@ export interface CanvasSurfaceActionsValue {
   contribution: CanvasSurfaceContribution;
   /** Publish this surface's contribution. Pass an empty object to withdraw it. */
   publish: (contribution: CanvasSurfaceContribution) => void;
+  /**
+   * The reading a view tab asked the App surface to open on — held here because the tab can
+   * be pressed while the App surface is not mounted yet (Board → Code), and the surface
+   * applies and clears it once it is. ONE path for "Code was pressed", mounted or not.
+   */
+  requestedReading: WorkspaceReading | null;
+  requestReading: (reading: WorkspaceReading | null) => void;
 }
 
 const EMPTY: CanvasSurfaceContribution = {};
@@ -70,7 +84,8 @@ export function CanvasSurfaceActionsProvider({ children }: { children: ReactNode
   // every render: the setter identity is stable and the value only changes when the
   // contribution does.
   const publish = useCallback((next: CanvasSurfaceContribution) => setContribution(next), []);
-  const value = useMemo(() => ({ contribution, publish }), [contribution, publish]);
+  const [requestedReading, requestReading] = useState<WorkspaceReading | null>(null);
+  const value = useMemo(() => ({ contribution, publish, requestedReading, requestReading }), [contribution, publish, requestedReading]);
   return <CanvasSurfaceActionsContext.Provider value={value}>{children}</CanvasSurfaceActionsContext.Provider>;
 }
 
@@ -101,4 +116,11 @@ export function useCanvasSurfaceActions(build: () => CanvasSurfaceContribution, 
  */
 export function useContributedSurfaceActions(): CanvasSurfaceContribution {
   return useContext(CanvasSurfaceActionsContext)?.contribution ?? EMPTY;
+}
+
+/** The reading a view tab asked for and how to ask for one — see `CanvasSurfaceActionsValue.requestedReading`.
+ *  Inert (null, no-op) outside a provider, so a state hook that selects a view works in a test with none. */
+export function useReadingRequest(): { requested: WorkspaceReading | null; request: (reading: WorkspaceReading | null) => void } {
+  const context = useContext(CanvasSurfaceActionsContext);
+  return useMemo(() => ({ requested: context?.requestedReading ?? null, request: context?.requestReading ?? (() => {}) }), [context?.requestedReading, context?.requestReading]);
 }

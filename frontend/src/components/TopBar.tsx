@@ -1,7 +1,6 @@
 import { Icon } from '@/components/ui/Icon';
 import { Select } from '@/components/Select';
 
-import Link from 'next/link';
 import { BrandLockup } from '@/components/BrandLockup';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -14,17 +13,33 @@ import { ROLE_ORDER } from '@/lib/rbac';
 import { useEmulation } from '@/lib/EmulationContext';
 import ShoppingCart from './ShoppingCart';
 import { MessageHubPanel } from './messages/MessageHub';
-import { AccountMenu } from './account/AccountMenu';
 import { NotificationsPanel } from './account/NotificationsPanel';
 import { ManagerStatusIndicator } from './ManagerStatusIndicator';
 import { TenantProjectSwitcher } from './TenantProjectSwitcher';
-import { CommandPalette } from './workspace/CommandPalette';
+import { CanvasTopBarActions } from '@/components/creation-canvas/chrome/CanvasTopBarActions';
+import { TopBarArc } from './navigation/TopBarArc';
 import { OnboardingProgressPill } from './OnboardingProgressPill';
 import { useOnboardingPrompt } from '@/lib/onboarding';
 
 // Highest authority first, from the ONE ladder — a new role appears here by itself.
 const PREVIEW_ROLES: PreviewRole[] = [...ROLE_ORDER].reverse();
 
+/** The same breakpoint the nav drawer exists at (globals.css, mobile block). */
+const PHONE_QUERY = '(max-width: 767px)';
+
+/**
+ * The top bar is ONE row: brand | crumb | arc | right actions.
+ *
+ *  - brand: the lockup. On a phone it opens the nav drawer instead of navigating.
+ *  - crumb: workspace / project (`TenantProjectSwitcher`, the one switcher).
+ *  - arc: Idea → Make → Run → Measure → Reach, drawn once, here (`TopBarArc`).
+ *  - right: the board's Saved / Share / Publish (`CanvasTopBarActions`, which gates
+ *    itself on an active board), then attention and preview chrome.
+ *
+ * What it no longer carries: the Marketplace link (a REACH row in the menu), the
+ * search trigger (the rail's Search row; Ctrl/Cmd+K is the palette's own) and the
+ * account menu (the avatar row at the bottom of the rail).
+ */
 export default function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
   const t = useTranslations('topbar');
   const tc = useTranslations('common');
@@ -37,56 +52,46 @@ export default function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
   return (
     <header className={`topbar${previewRole ? ' topbar--role-preview' : ''}`}>
       <div className="topbar-left">
-        {/* No menu to open, no button: a canvas lens that draws no rail passes none. */}
-        {onMenuClick && <button
-          type="button"
-          className="topbar-hamburger"
-          onClick={onMenuClick}
-          aria-label={t('openMenu')}
+        {/* No menu to open, no hijack: a canvas lens that draws no rail passes no
+            `onMenuClick`, and the brand stays a plain home link everywhere. */}
+        <BrandLockup
+          href={isAuthenticated ? '/dashboard' : '/'}
+          label={t('brandAlt')}
+          size={28}
+          className="brand"
+          onClick={(event) => {
+            if (onMenuClick && window.matchMedia(PHONE_QUERY).matches) {
+              event.preventDefault();
+              onMenuClick();
+            }
+          }}
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <line x1="3" y1="12" x2="21" y2="12" />
-            <line x1="3" y1="18" x2="21" y2="18" />
-          </svg>
-        </button>}
-        <BrandLockup href={isAuthenticated ? '/dashboard' : '/'} label={t('brandAlt')} size={28} className="brand">
           <span className="brand-name">{t('brandName')}</span>
           <span className="brand-badge">{t('betaBadge')}</span>
         </BrandLockup>
       </div>
-      <div className="topbar-center">
-        {previewRole ? (
+
+      <div className="topbar-crumb">
+        <TenantProjectSwitcher />
+      </div>
+
+      <div className="topbar-arc">
+        <TopBarArc />
+      </div>
+
+      <div className="topbar-right">
+        {previewRole && (
           <span className="topbar-preview-info">
             <span aria-hidden="true"><Icon source="👁" size="1em" /></span>
             {t('previewingAs', { role: previewRole })}
           </span>
-        ) : (
-          <Link href="/marketplace" className="tenant-chip topbar-center-link" style={{ textDecoration: 'none' }}>
-            <Icon name="cart" size={16} />
-            {t('marketplace')}
-          </Link>
         )}
-      </div>
-      <div className="topbar-right">
-        {/* Workspace scope stays in the header. Canvas/session navigation lives in
-            the sidebar, so it has one canonical home instead of two selectors. */}
-        <TenantProjectSwitcher />
-        {/* The room is NOT here. Starting, reading and leaving a call all live in
-            the live dock at the bottom of the shell (`components/live/LiveBar`),
-            because the call's active state IS a band of chrome down there — and
-            a control whose "on" state appears in the opposite corner from its
-            "off" state has two homes. See that file's header. */}
-        {/* Search-first navigation over the shared destination registry. Self-gates
-            on a tenant, and hides its trigger on phones where the bottom nav leads. */}
-        <CommandPalette />
+
+        {/* Saved + Share + Publish — self-gating: nothing renders without an active board. */}
+        <CanvasTopBarActions />
 
         {/* New-account setup progress — self-gates to nothing once onboarding is
-            complete/dismissed or for non-owner members. Nothing replaces it once
-            setup is done: the founder's-journey chip that used to take this slot
-            said the same word ("Idea") that the canvas's own phase stepper and
-            the shell panel's stage switcher already say, on the surface where the
-            chrome has to be quietest. One fact, one place. */}
+            complete/dismissed or for non-owner members. */}
         {isAuthenticated && showOnboarding && <OnboardingProgressPill />}
 
         {/* Role preview — superadmin only, not during emulation */}
@@ -126,22 +131,16 @@ export default function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
             sufficient while onboarding or before a workspace is selected. */}
         {hasTenant && <ManagerStatusIndicator />}
 
-        {/* ONE control for the signed-in person, in the corner their eye already
-            goes to. Alerts, chat, the cart, the theme, Settings and the way out
-            were six buttons here; the badge on the avatar carries their combined
-            count and the menu breaks it back down. See `AccountMenu`. */}
-        <AccountMenu />
-
-        {/* The surfaces those rows open. They are mounted by the SHELL rather
-            than by the rows, because an open conversation or an open cart has to
-            survive the menu closing — and, in the cart's case, a navigation. */}
+        {/* The surfaces the account menu's rows open (it lives in the rail). They
+            are mounted by the SHELL rather than by the rows, because an open
+            conversation or an open cart has to survive the menu closing — and, in
+            the cart's case, a navigation. */}
         {isAuthenticated && <MessageHubPanel meId={user?.id ?? null} />}
         {isAuthenticated && <NotificationsPanel />}
         <ShoppingCart />
 
         {/* The shell is the same surface signed in or out (PRD 21 §0), so the way
-            IN has to live in it — the marketing header used to carry this pair,
-            and a guest on a canvas no longer sees that header. */}
+            IN has to live in it. */}
         {!isAuthenticated && (
           <>
             <ThemeToggleButton />

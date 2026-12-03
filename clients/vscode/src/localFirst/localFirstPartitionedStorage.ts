@@ -9,6 +9,7 @@
  *   v3 -> v4, import, rebuild  `localFirstV4Migration.ts`
  *   old-window v3 writes       `localFirstV4Merge.ts`
  *   retirement                 `localFirstRetire.ts`
+ *   main rows -> partitions    `localFirstPartitionPromotion.ts`  (which types: `localFirstPartitionRegistry.ts`)
  *
  * With no partition declared the store never builds this: its behaviour and files are v3's, unchanged.
  * The store and this module reference each other (the memory store needs the loader, the loader needs a
@@ -21,6 +22,7 @@ import {
   eventBacklogMigrated,
   isRecordPayloadMarker,
   partitionDeclarationOf,
+  partitionTypeOf,
   stubOf,
   type AnyRecordPartition,
   type JournalCompactionPolicy,
@@ -38,6 +40,7 @@ import type { RowVersions } from "./localFirstLegacyMerge";
 import { createPartitionCommit, PointerTracker, type PartitionCommit } from "./localFirstPartitionCommit";
 import { createPartitionCompactor, type PartitionCompactor } from "./localFirstPartitionCompaction";
 import { createPartitionLoader } from "./localFirstPartitionLoader";
+import { createPartitionPromotion, type PartitionPromotion } from "./localFirstPartitionPromotion";
 import { createPartitionRecovery } from "./localFirstPartitionRecovery";
 import { V4_JOURNAL_FILE } from "./localFirstPartitionNames";
 import { reconcilePartitions } from "./localFirstPartitionRebuild";
@@ -54,6 +57,8 @@ export interface PartitionedStorageConfig {
   openWaitMs: number;
   compaction?: Partial<JournalCompactionPolicy>;
   onBackgroundError(error: unknown): void;
+  /** Persist every declared type's declaration, even with no rows (`PARTITION_PROMOTION_ENABLED`). */
+  declareAll: boolean;
 }
 
 /** What the store hands over once its own parts exist. */
@@ -90,6 +95,23 @@ export interface PartitionedStorage {
   planSnapshot(): Promise<LocalFirstSnapshot>;
   mergeV3(): Promise<void>;
   retire(): Promise<void>;
+  /**
+   * After a journal is adopted: rows of a declared type still in main move into their partitions (AE-G077,
+   * `localFirstPartitionPromotion.ts`), under the open lock. Returns the rows moved; the caller folds main after.
+   */
+  promote(): Promise<number>;
+  /** The same, for a caller that already holds the lock with main caught up (a reload under a commit). */
+  promoteLocked(): Promise<number>;
+  /** Drop the loaded rows of every partition of `entityType`: the next read loads it again. */
+  release(entityType: string): void;
+  /** Rows of a declared type wait in main, or (promotion enabled) a declaration is not persisted yet. */
+  hasPending(): boolean;
+  /** Rows of a declared type wait in main: folding main would drop them. */
+  hasPendingRows(): boolean;
+  /** A delta applied from another window's tail: it can bring rows of a declared type. */
+  observe(delta: Pick<LocalFirstDelta, "reset" | "records">): void;
+  /** A whole journal was adopted. */
+  observeLoaded(): void;
 }
 
 export function createPartitionedStorage(config: PartitionedStorageConfig): PartitionedStorage {
@@ -98,6 +120,7 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
   let host!: PartitionHost;
   let onDamaged!: ReturnType<typeof createPartitionRecovery>;
   let compactor!: PartitionCompactor;
+  let promotion!: PartitionPromotion;
   const damaged: ReturnType<typeof createPartitionRecovery> = (id, pointer, reason) => onDamaged(id, pointer, reason);
   const types = partitions.map(partitionDeclarationOf);
   const byType = new Map(partitions.map((partition) => [partition.index.entityType, partition as RecordPartition]));
@@ -153,8 +176,31 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
         onDamaged: damaged,
         onBackgroundError: config.onBackgroundError,
       });
+      promotion = createPartitionPromotion({
+        directory,
+        partitions,
+        pointers,
+        memory: () => host.memory,
+        commitOpenDelta: (delta) => host.commitOpenDelta(delta),
+        underOpenLock: host.underOpenLock,
+        report: config.onBackgroundError,
+        declareAll: config.declareAll,
+      });
     },
     compactor: () => compactor,
+    promote: () => promotion.promote(),
+    promoteLocked: () => promotion.promoteLocked(),
+    release(entityType) {
+      // Only a partition with a pointer can be evicted (one that exists only in memory is left alone), so the
+      // tracker's ids are exactly the evictable ones, with no `view()` (which builds every row and stub).
+      const ids: string[] = [];
+      for (const [id] of pointers.entries()) if (partitionTypeOf(id) === entityType) ids.push(id);
+      host.memory.evictPartitions(ids);
+    },
+    hasPending: () => promotion.hasPending(),
+    hasPendingRows: () => promotion.hasPendingRows(),
+    observe: (delta) => promotion.observe(delta),
+    observeLoaded: () => promotion.observeLoaded(),
 
     adopted(loaded) {
       const table = loaded.state?.table;

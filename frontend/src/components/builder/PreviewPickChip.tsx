@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useRef, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import {
   previewPickExcerpt,
   previewPickKey,
@@ -19,16 +19,19 @@ import {
  * that hosts a preview can carry it unconditionally (the canvas prompt and the Studio
  * workspace's Brain).
  *
- * New picks put the caret in THIS composer: the person just pointed at something, and
- * the next thing they do is say what to change about it.
+ * New element picks put the caret in THIS composer: the person just pointed at something,
+ * and the next thing they do is say what to change about it. A context pick ("Ask the
+ * Brain") does not: its prompt and the focus arrive through the board's registered
+ * receiver (`lib/brain/canvasComposerSeed`), once, in the composer on screen — a row
+ * mounted in a kept, `inert` board must not act on it.
  */
 export const PreviewPickChips = memo(function PreviewPickChips() {
   const picks = usePreviewPicks();
   const rowRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (picks.length === 0) return;
+    if (!picks.some((pick) => pick.anchor.kind !== 'context')) return;
     const box = rowRef.current?.closest('form')?.querySelector('textarea');
-    if (!box) return;
+    if (!box || box.closest('[inert]')) return;
     box.focus();
     box.setSelectionRange(box.value.length, box.value.length);
   }, [picks]);
@@ -45,7 +48,10 @@ function PreviewPickChip({ pick }: { pick: PreviewPick }) {
   const a = pick.anchor;
   let label: string;
   let where: string;
-  if (a.kind === 'selector') {
+  if (a.kind === 'context') {
+    label = a.label;
+    where = t('whereContext', { label: a.label });
+  } else if (a.kind === 'selector') {
     label = previewPickExcerpt(a.label, 28) ?? previewPickExcerpt(a.selector, 28) ?? a.selector;
     where = t('whereSelector', { selector: a.selector, page: a.pagePath });
   } else {
@@ -55,9 +61,9 @@ function PreviewPickChip({ pick }: { pick: PreviewPick }) {
   }
   return (
     <span style={chipStyle} title={where} data-testid="preview-pick-chip" data-anchor={a.kind}>
-      <Icon name="cursor" size={13} />
+      <Icon name={a.kind === 'context' ? ((a.icon as IconName | undefined) ?? 'sparkles') : 'cursor'} size={13} />
       <span style={labelStyle}>
-        <span className="sr-only">{t('aria')} </span>
+        <span className="sr-only">{t(a.kind === 'context' ? 'ariaContext' : 'aria')} </span>
         {label}
       </span>
       <button type="button" style={removeStyle} onClick={() => removePreviewPick(pick)} aria-label={t('remove')} title={t('remove')}>

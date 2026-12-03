@@ -203,7 +203,8 @@ function useShellContent(children: React.ReactNode): React.ReactNode {
     // never mount, which is the same "it leaves your session" bug in a new
     // costume. No `OnboardingGate`, for the same reason the tabbed public
     // routes below skip it: the page stays viewable with or without a workspace.
-    if (isReferenceSurface(pathname)) return <AppShell>{children}</AppShell>;
+    // The Studio home is likewise an app destination once signed in (`rendersAppShell`).
+    if (isReferenceSurface(pathname) || rendersAppShell(pathname, true)) return <AppShell>{children}</AppShell>;
     // A public route that is ALSO an in-app destination with sub-tabs (e.g.
     // /pricing is the Settings "Billing" tab) must keep the app's section-tab
     // bar for signed-in users — PublicShell drops it, so the in-page tab nav

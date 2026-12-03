@@ -139,6 +139,51 @@ export function scanChatMessages(
  */
 export const USAGE_BY_CHAT = defineRecordIndex<RunUsageValue>('usage', 'brain.usage.clientChatId', (row) => row.payload.clientChatId);
 
+/**
+ * Usage rows live in ONE partition per chat, beside the chat's own index (AE-G077): they are the bulk of a
+ * long-lived store (tens of thousands of rows) and are read only by a chat's spend, the route report and the
+ * sync bind, so the main journal keeps stubs and a partition loads when a read names its chat.
+ */
+export const USAGE_PARTITION = defineRecordPartition<RunUsageValue>({
+  index: USAGE_BY_CHAT,
+  homeOf: (row) => row.payload.clientChatId,
+  // The row's time in ms: a reader that only needs the chats with rows before or after an instant (the fold, the
+  // route report) chooses them from the stubs, loading no partition.
+  ordinalOf: (row) => {
+    const at = Date.parse(row.payload.at);
+    return Number.isFinite(at) ? at : undefined;
+  },
+});
+
+/** The id prefix of a daily aggregate row (`usageFold.ts`): its stub's ordinal is its latest call, not a raw row's time. */
+export const USAGE_FOLD_ID_PREFIX = 'usage-fold:';
+
+/**
+ * Visit the STUBS of `type` when the store has any (a partitioned type: loads nothing), else every ROW. The ONE
+ * place that decides "stubs, or a scan" — a caller that finds chats or ids this way then reads only what it chose.
+ * Returns which path ran, so the caller knows what it was handed.
+ */
+export async function scanStubsOrRows<T>(
+  tx: LocalFirstTransaction,
+  type: 'chat' | 'message' | 'usage',
+  visitStub: (stub: Readonly<RecordStub>) => void | ScanStop,
+  visitRow: (row: Readonly<LocalRecord<T>>) => void | ScanStop,
+): Promise<'stubs' | 'rows'> {
+  let sawStubs = false;
+  await tx.scanStubs?.(type, (stub) => {
+    sawStubs = true;
+    return visitStub(stub);
+  });
+  if (sawStubs) return 'stubs';
+  await tx.scan<T>(type, visitRow);
+  return 'rows';
+}
+
+/** A store that can drop a type's loaded partitions (the durable VSIX store); any other has nothing to drop. */
+export const releasePartitionsOf = (store: object, entityType: string): void => {
+  (store as { releasePartitions?(entityType: string): void }).releasePartitions?.(entityType);
+};
+
 /** Visit this device's live usage rows of ONE chat (by its client id) without cloning them. */
 export function scanChatUsage(
   tx: LocalFirstTransaction,

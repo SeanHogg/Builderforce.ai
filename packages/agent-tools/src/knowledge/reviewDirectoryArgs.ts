@@ -12,7 +12,7 @@ import type { KnowledgeReviewOptions, KnowledgeReviewPorts } from './reviewRunne
 export function directoryArgs(
     ports: KnowledgeReviewPorts, opts: KnowledgeReviewOptions, packs: KnowledgePack[],
     progress: KnowledgeReviewOptions['onProgress'], defaultModelCalls: number,
-    extra: Pick<ReviewArgs, 'mechanical' | 'only'> = {},
+    extra: Pick<ReviewArgs, 'mechanical' | 'only' | 'keepPaths'> = {},
 ): ReviewArgs {
     return {
         source: ports.source,

@@ -15,14 +15,22 @@ import styles from './StageHeaderSwitcher.module.css';
  * changes it); `currentStage` is the tenant's actual journey position — the
  * two differ the moment somebody browses a stage they have not reached yet.
  */
-export function StageHeaderSwitcher({ activeStage, currentStage, onSelect }: {
+export function StageHeaderSwitcher({ activeStage, currentStage, onSelect, compact = false, phoneOnly = false }: {
   activeStage: Stage;
   currentStage?: Stage | null;
   onSelect: (stage: Stage) => void;
+  /** The top bar's flat variant: ≤1100px only the active stage keeps its label, ≤640px it is hidden. */
+  compact?: boolean;
+  /**
+   * Drawn only at ≤640px, by CSS on a wrapper. The top bar's arc (`compact`) is hidden at that
+   * width, so exactly one `journey` nav is visible at any width: the panel header's carries the
+   * phone, the top bar's carries everything wider.
+   */
+  phoneOnly?: boolean;
 }) {
   const t = useTranslations('nav');
-  return (
-    <nav className={styles.rail} aria-label={t('journey.label')}>
+  const nav = (
+    <nav className={styles.rail} data-compact={compact || undefined} aria-label={t('journey.label')}>
       {METHOD_STAGES.map((stage) => (
         <button
           key={stage}
@@ -34,9 +42,10 @@ export function StageHeaderSwitcher({ activeStage, currentStage, onSelect }: {
           onClick={() => onSelect(stage)}
         >
           <span className={styles.dot} aria-hidden="true" />
-          {t(`stage.${stage}`)}
+          <span className={styles.label}>{t(`stage.${stage}`)}</span>
         </button>
       ))}
     </nav>
   );
+  return phoneOnly ? <div className={styles.phoneOnly} data-phone-only="true">{nav}</div> : nav;
 }

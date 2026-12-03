@@ -22,11 +22,13 @@ import type { BuilderWorkspaceState } from './useBuilderWorkspace';
  * shows for a project type is decided once. `overlay` is the layout's own floating
  * control, drawn over the centre (Studio's "Ask AI" for types with no docked Brain).
  */
-export function WorkspaceCenter({ ws, hidden = false, overlay }: {
+export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra }: {
   ws: BuilderWorkspaceState;
   /** Hidden rather than unmounted on a narrow screen, so a running preview survives a trip to another pane. */
   hidden?: boolean;
   overlay?: ReactNode;
+  /** The layout's own fact on the status bar, before the Terminal toggle (the canvas: the Brain's model line). */
+  statusExtra?: ReactNode;
 }) {
   const { modalityDef, editor, runner, store, storageProjectId } = ws;
   const codePane = (
@@ -96,6 +98,7 @@ export function WorkspaceCenter({ ws, hidden = false, overlay }: {
             onTerminalInput={ws.handleTerminalInput}
             onOutputReady={ws.logs.onOutputReady}
             summary={<RunStatusItem phase={runner.phase} />}
+            trailing={statusExtra}
             tools={modalityDef.showChecks ? (
               <ChecksControl
                 results={runner.checkResults}

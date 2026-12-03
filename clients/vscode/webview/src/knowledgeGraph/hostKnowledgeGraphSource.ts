@@ -24,12 +24,14 @@ import { blobDataUrl, checkPinpointImage, rootIdOfSourceRef } from '@builderforc
 import { ABORT_GRACE_MS, FixStepError, HOST_CHECK_IDS, ReviewFailure } from '@builderforce/knowledge-graph-view';
 import type { FixCheckResult } from '@builderforce/knowledge-graph-view';
 import type {
-  KnowledgeBaseline, KnowledgeGraphSource, KnowledgeReviewEvent, KnowledgeScopeSummary, KnowledgeSearchHit, NotReviewedHere, PinpointResult,
+  KnowledgeBaseline, KnowledgeGraphSource, KnowledgeReviewEvent, KnowledgeScopeSummary, KnowledgeSearchHit, PinpointResult,
   ComposeFn, LastRecording, ReviewControl, ReviewRequest, RecordTracesResult, ReviewTarget, RunTraces, SourceRange, SourceText, SymbolRecord, SyncStatus, TryRequest, TryResponse,
 } from '@builderforce/knowledge-graph-view';
 import type {
   KnowledgeCall, KnowledgeCheckReply, KnowledgeEvent, KnowledgeDomainLayout, KnowledgeFixPreview, KnowledgeFixResult, KnowledgeHistoryResult, KnowledgeLoadTrace, KnowledgePlanReply, KnowledgeSyncStatus, KnowledgeTargetRow, KnowledgeLastRecording as HostLastRecording, RecordTracesResult as HostRecordTracesResult, RunTraces as HostRunTraces,
 } from '../../../src/knowledge/knowledgeProtocol';
+import { graphLoader, lastSeenLoader, liveGraphParts } from './hostGraphLoad';
+import type { KnowledgeGraphPartFrame } from '../../../src/knowledge/knowledgeProtocol';
 import { hostReviewRuns } from './hostReviewRuns';
 import { hostAgentRuns } from './hostAgentRuns';
 
@@ -39,6 +41,8 @@ export interface KnowledgeTransport {
   onEvent(cb: (event: KnowledgeEvent) => void): () => void;
   /** Every `knowledge.sources` frame (a root's data-source files changed), with the root's id; returns the unsubscribe. Absent ⇒ none arrive. */
   onSources?(cb: (rootId: string) => void): () => void;
+  /** Every `knowledge.graphPart` frame (a bounded part of a `load`'s graph), with its load id; returns the unsubscribe. Absent ⇒ a `load` answers with the whole graph. */
+  onGraphPart?(cb: (frame: KnowledgeGraphPartFrame) => void): () => void;
 }
 
 // The view restates the host's RunTraces shape; this fails to compile when either side drifts from the other.
@@ -147,6 +151,8 @@ export function composeThrough(t: KnowledgeTransport): ComposeFn {
 }
 
 export function createHostKnowledgeGraphSource(t: KnowledgeTransport, opts: HostKnowledgeSourceOptions = {}): KnowledgeGraphSource {
+  const loadGraph = graphLoader(t);
+  const readLastSeen = lastSeenLoader(t);
   async function* review(req: ReviewRequest, ctl: ReviewControl): AsyncGenerator<KnowledgeReviewEvent> {
     opts.onReviewActive?.(true);
     try {
@@ -201,15 +207,15 @@ export function createHostKnowledgeGraphSource(t: KnowledgeTransport, opts: Host
   return {
     scopes: () => t.call<KnowledgeScopeSummary[]>({ op: 'scopes' }),
     // A root with no review on this machine answers `{ notReviewedHere }` (PRD 41 A7), which the view says plainly.
+    // The graph comes as the worker's parts, assembled here, and a reopen on the current version is answered `unchanged` (`hostGraphLoad.ts`).
     load: (rootId, q) => {
       opts.onLoad?.(rootId);
-      return t.call<KnowledgeGraph | NotReviewedHere | null>({
-        op: 'load', rootId, ...(q?.focus ? { focus: q.focus } : {}), ...(q?.maxNodes ? { maxNodes: q.maxNodes } : {}),
-      });
+      return loadGraph(rootId, q);
     },
     // The extension keeps the last full load on disk and answers null for "nothing remembered" (saying why in its trace). A transport
     // failure is NOT swallowed here: the view's timed source records it and the gate reports it before degrading to no last graph.
-    lastSeen: () => t.call<{ scopes: KnowledgeScopeSummary[]; rootId: string; graph: KnowledgeGraph } | null>({ op: 'lastSeen' }).catch(() => null),
+    // The host's graph worker reads the file and forwards its parts (assembled here, `hostGraphLoad.ts`).
+    lastSeen: () => readLastSeen().catch(() => null) as Promise<{ scopes: KnowledgeScopeSummary[]; rootId: string; graph: KnowledgeGraph } | null>,
     async targets(): Promise<ReviewTarget[]> {
       const rows = await t.call<KnowledgeTargetRow[]>({ op: 'targets' });
       return rows.map((r) => ({ id: r.id, kind: r.kind, ...(r.title ? { title: r.title } : {}) }));
@@ -222,9 +228,15 @@ export function createHostKnowledgeGraphSource(t: KnowledgeTransport, opts: Host
     runGated: true,
     subscribeLive(rootId, cb, onPatch) {
       const stream = nextStream('live');
+      const forwarded = liveGraphParts(t);
       const off = t.onEvent((e) => {
         if (e.stream !== stream) return;
         if (e.type === 'graph') cb(opts.overlay ? opts.overlay(e.graph, e.changed) : e.graph);
+        // The refresh the host forwarded part by part: assembled here, never on the host.
+        else if (e.type === 'graphForwarded') {
+          const graph = forwarded.assemble(e.loadId, e.head);
+          cb(opts.overlay ? opts.overlay(graph, e.changed) : graph);
+        }
         // A change batch: the view applies it to the graph on screen, then this host's overlay marks what changed.
         else if (e.type === 'patch' && onPatch) {
           const { changed } = e.patch;
@@ -234,6 +246,7 @@ export function createHostKnowledgeGraphSource(t: KnowledgeTransport, opts: Host
       void t.call({ op: 'live', rootId, stream }).catch(() => undefined);
       return () => {
         off();
+        forwarded.close();
         void t.call({ op: 'unlive', stream }).catch(() => undefined);
       };
     },

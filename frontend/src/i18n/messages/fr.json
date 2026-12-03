@@ -734,6 +734,14 @@
     "expandSidebar": "Développer la barre latérale",
     "collapseSidebar": "Réduire la barre latérale",
     "closeMenu": "Fermer le menu",
+    "rail": {
+      "newApp": "Nouvelle app",
+      "home": "Accueil",
+      "help": "Aide et commentaires",
+      "leaveTitle": "Quitter pendant que Studio construit ?",
+      "leaveMessage": "Studio travaille encore sur votre demande. Aller à l’accueil de Studio l’interrompt ; votre app et tout ce qui a été construit restent sur ce canevas.",
+      "leaveConfirm": "Quitter quand même"
+    },
     "bottom": {
       "product": "Produit",
       "pricing": "Tarifs",
@@ -1642,7 +1650,9 @@
       "aria": "Élément choisi :",
       "remove": "Retirer l'élément choisi",
       "unresolved": "Impossible de retrouver le code de cet élément. Décris-le plutôt dans la zone de saisie.",
-      "whereSelector": "Sur {page} : {selector}"
+      "whereSelector": "Sur {page} : {selector}",
+      "whereContext": "Question au Brain sur : {label}",
+      "ariaContext": "Question au Brain sur :"
     },
     "releases": {
       "title": "Versions précédentes",
@@ -5625,6 +5635,10 @@
     "title": "Qualité produit",
     "subtitle": "Chaque erreur de votre produit : ingérée, regroupée et prête à corriger.",
     "copyDiagnosticsAria": "Copier tous les groupes d’erreurs correspondants et les diagnostics de qualité",
+    "fixWithBrain": "Corriger avec le Brain",
+    "fixPrompt": "Trouve la cause de cette erreur et corrige-la : {title}",
+    "setUpWithBrain": "Demander au Brain de le configurer",
+    "setUpPrompt": "Aide-moi à connecter une source d’erreurs pour que Qualité commence à collecter les erreurs de ce produit.",
     "loading": "Chargement…",
     "empty": "Aucune erreur pour l’instant. Connectez une source pour commencer l’ingestion.",
     "summary": {
@@ -5657,7 +5671,8 @@
       "status": "Statut",
       "events": "Événements",
       "users": "Utilisateurs",
-      "lastSeen": "Vue le"
+      "lastSeen": "Vue le",
+      "actions": "Actions"
     },
     "card": {
       "meta": "{events} événements · {users} utilisateurs"
@@ -14398,8 +14413,6 @@
   "topbar": {
     "cart": "Panier",
     "cartWithCount": "Panier, {count, plural, one {# article} other {# articles}}",
-    "openMenu": "Ouvrir le menu",
-    "marketplace": "Place de marché",
     "previewingAs": "Aperçu en tant que {role} — frontend uniquement, aucun appel API affecté",
     "previewBadge": "Aperçu : {role}",
     "exitPreview": "Quitter l’aperçu de rôle",
@@ -14421,6 +14434,7 @@
     "theme": "Apparence",
     "themeDark": "Sombre",
     "themeLight": "Clair",
+    "themeSystem": "Système",
     "signOut": "Se déconnecter"
   },
   "managerStatus": {
@@ -28379,7 +28393,6 @@
         "enter": "Exécuter ce que ce canevas construit",
         "active": "Vous êtes dans l'app",
         "regionLabel": "Ce canevas, exécuté comme une seule app",
-        "readings": "Comment lire l'app",
         "run": "Exécuter",
         "restart": "Redémarrer",
         "starting": "Démarrage…",
@@ -28408,11 +28421,6 @@
           "creating": "Préparation…",
           "failed": "L’app n’a pas pu être créée. Réessayez.",
           "askBrain": "Ou demandez simplement à Brain, par exemple « Crée un site marketing pour ma boulangerie »."
-        },
-        "reading": {
-          "preview": "Aperçu",
-          "code": "Code",
-          "database": "Base de données"
         }
       },
       "insights": {
@@ -30203,7 +30211,90 @@
         }
       }
     },
+    "workspaceViews": {
+      "barLabel": "Vue de l’espace de travail",
+      "toolsLabel": "Outils de la vue",
+      "tabs": {
+        "board": "Tableau",
+        "preview": "Aperçu",
+        "code": "Code",
+        "data": "Données",
+        "runs": "Exécutions",
+        "insights": "Analyses"
+      },
+      "status": {
+        "label": "Barre d’état",
+        "brainModel": "Brain · {model}",
+        "brainAuto": "Brain · modèle choisi selon la tâche",
+        "brainTitle": "Le modèle utilisé par Brain lors de son dernier tour"
+      },
+      "topBar": {
+        "label": "Actions du tableau",
+        "share": "Partager",
+        "shareTitle": "Inviter des personnes sur ce tableau",
+        "publish": "Publier",
+        "publishTitle": "Publier ce tableau"
+      }
+    },
     "nextSteps": {
+      "board": {
+        "capture": {
+          "label": "Noter l’idée",
+          "prompt": "Note l’idée derrière ce tableau sous forme de carte : ce que c’est, à qui elle s’adresse et quel problème elle résout."
+        },
+        "interview": {
+          "label": "Préparer un entretien client",
+          "prompt": "Prépare un entretien client pour cette idée : à qui parler, les cinq questions à poser et ce qui compterait comme un signal."
+        },
+        "experiment": {
+          "label": "Concevoir une expérience",
+          "prompt": "Conçois la plus petite expérience qui permette de vérifier si cette idée vaut la peine d’être construite, et dis comment nous lirons le résultat."
+        }
+      },
+      "code": {
+        "explain": {
+          "label": "Expliquer ce fichier",
+          "prompt": "Explique le fichier que j’ai ouvert : ce qu’il fait, comment il s’intègre au reste de l’app et ce qui y semble risqué."
+        },
+        "tests": {
+          "label": "Ajouter des tests",
+          "prompt": "Ajoute des tests pour le comportement principal de cette app et exécute-les. Dis-moi ce qu’ils couvrent et ce qu’ils ne couvrent pas."
+        },
+        "fix": {
+          "label": "Corriger les erreurs",
+          "prompt": "Trouve et corrige les erreurs de cette app, puis confirme qu’elle s’exécute sans problème."
+        }
+      },
+      "data": {
+        "table": {
+          "label": "Ajouter une table",
+          "prompt": "Ajoute à la base de données de cette app une table pour ce qu’elle doit enregistrer, avec des colonnes pertinentes, et connecte-la à l’app."
+        },
+        "import": {
+          "label": "Importer un tableur",
+          "prompt": "Importe un tableur dans la base de données de cette app : associe ses colonnes à une table et dis-moi ce que tu as modifié."
+        }
+      },
+      "runs": {
+        "fixBuild": {
+          "label": "Corriger le build en échec",
+          "prompt": "Regarde la dernière exécution en échec, explique ce qui s’est passé et corrige-le."
+        },
+        "deployTarget": {
+          "label": "Configurer une cible de déploiement",
+          "prompt": "Configure l’endroit où cette app se déploie et dis-moi ce qu’il reste à faire pour l’y publier."
+        }
+      },
+      "insights": {
+        "whyDrop": {
+          "label": "Pourquoi les chiffres ont-ils baissé ?",
+          "prompt": "Examine les métriques de ce tableau et explique ce qui a changé et pourquoi, en commençant par la plus forte baisse de la dernière semaine."
+        },
+        "weeklyGoal": {
+          "label": "Fixer un objectif hebdomadaire",
+          "prompt": "Propose un objectif hebdomadaire pour la métrique la plus importante de ce tableau et ajoute-le pour que nous puissions le suivre."
+        }
+      },
       "app": {
         "polish": {
           "label": "Peaufiner le design",
@@ -30292,13 +30383,6 @@
       "deploymentTitle": "{app} — en ligne",
       "edgeLabel": "déployée sur",
       "recorded": "En ligne sur {url} — consigné sur le tableau."
-    },
-    "lens": {
-      "barLabel": "Commandes de Studio",
-      "returnTo": "Retour à {surface}",
-      "leaveTitle": "Quitter pendant que Studio construit ?",
-      "leaveMessage": "Studio travaille encore sur votre demande. Aller à l’accueil de Studio l’interrompt ; votre app et tout ce qui a été construit restent sur ce canevas.",
-      "leaveConfirm": "Quitter quand même"
     },
     "proof": {
       "title": "Tableau de bord de la preuve",
@@ -31231,7 +31315,6 @@
     "moreSeats": "{count} sièges de plus"
   },
   "sessions": {
-    "newCanvas": "+ Nouveau tableau",
     "active": "En cours",
     "renameAria": "Renommer ce tableau",
     "closeAria": "Fermer ce tableau (il reste dans Récents)",
@@ -31241,7 +31324,6 @@
     "draftHint": "Enregistré uniquement dans ce navigateur — connectez-vous pour le conserver",
     "signInToKeep": "Connectez-vous pour conserver votre travail",
     "manage": "Gérer les sessions et les dossiers",
-    "manageAria": "Gérer les sessions",
     "tiedToProject": "Dans ce projet",
     "resizeAria": "Redimensionner le panneau des sessions",
     "synced": "Synchronisé",
@@ -31252,6 +31334,9 @@
   "shellPanel": {
     "crumb": "Espace de travail",
     "title": "Panneau"
+  },
+  "slideOutPanel": {
+    "resize": "Redimensionner le panneau : les flèches alternent entre étroit, large et plein"
   },
   "profile": {
     "displayName": "Nom affiché",
@@ -37238,7 +37323,13 @@
       "startFailed": "Impossible de démarrer votre session. Réessayez.",
       "recentTitle": "Vos projets Studio",
       "yourApps": "Vos applications",
-      "allOnCanvas": "Tout sur le canevas"
+      "allOnCanvas": "Tout sur le canevas",
+      "filterLabel": "Filtrer les apps par étape",
+      "filterAll": "Toutes",
+      "filterMaking": "En création",
+      "filterLive": "En ligne",
+      "filterEmpty": "Aucune app à cette étape pour le moment.",
+      "edited": "modifiée {when}"
     },
     "topBar": {
       "home": "Accueil de Studio",
@@ -40716,6 +40807,7 @@
         "historyFailed": "Impossible de lire les exécutions précédentes.",
         "historyOpen": "{kind}, démarré {started}",
         "runUnavailable": "Cette exécution n’est plus conservée.",
+        "interruptedHostStopped": "L’hôte d’extensions de l’éditeur s’est arrêté pendant cette revue (le plus souvent faute de mémoire) ; la revue n’a donc jamais abouti.",
         "stepOutcomes": {
           "ok": "terminé",
           "cached": "réutilisé",

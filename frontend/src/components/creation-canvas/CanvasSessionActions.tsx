@@ -30,7 +30,6 @@ import { CANVAS_BAR_GROUP_ORDER, type CanvasBarGroupId } from '@/lib/canvasBarGr
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { canvasChromeShows } from '@/lib/canvasChrome';
 import { CanvasBarGroup } from './CanvasBarGroup';
-import { useContributedSurfaceActions } from './canvasSurfaceActions';
 import styles from './styles/chrome.module.css';
 
 /**
@@ -42,8 +41,8 @@ import styles from './styles/chrome.module.css';
  * This renders that, and nothing else decides any of it.
  *
  * ── THE FOUR CHROMES ─────────────────────────────────────────────────────────────
- * `bar`   — the desktop command bar: the surface's own status and controls, then the five
- *           captioned stage groups and the board group, in arc order.
+ * `bar`   — the desktop command bar: the five captioned stage groups and the board group,
+ *           in arc order. (The surface's own status and controls moved to the view bar.)
  * `tiles` — the PHONE's actions sheet, which is what the bar becomes at that width. The
  *           same arc groups, the same captions, drawn as worded 44px tiles — and EVERY
  *           action, including the doors and the roster's Share, because the sheet is the
@@ -161,11 +160,6 @@ export function CanvasSessionActions({
   groupSlots,
 }: CanvasSessionActionsProps) {
   const t = useTranslations('creationCanvas');
-  // What the active surface has put in the bar — a runtime's Run/Stop and its readings,
-  // plus what it REPORTS. Both halves are null on a surface that contributes nothing, so
-  // there is no branch here about which surfaces have runtimes.
-  const { controls, status } = useContributedSurfaceActions();
-  const showsControls = canvasChromeShows('surfaceControls', collapsed);
   const showsActions = canvasChromeShows('actions', collapsed);
 
   /**
@@ -261,14 +255,10 @@ export function CanvasSessionActions({
   const byCluster = new Map(canvasSessionClusters(surface).map((c) => [c.cluster, c.actions]));
 
   return <>
-    {/* What the runtime IS DOING, before what you can do to it — and it survives a
-        collapse, because a folded bar that stops saying an app is running is the exact
-        failure the status/control split exists to prevent. */}
-    {canvasChromeShows('surfaceStatus', collapsed) && status}
-    {/* The surface's own controls come FIRST among the controls: on a running app "Stop"
-        is what the reader is reaching for, and burying it behind undo/redo would make the
-        shared bar worse than the second toolbar it replaces. */}
-    {showsControls && controls}
+    {/* The surface's own status and controls (a running app's Run, Files, Terminal; the
+        insights window) are NOT drawn here any more: they are the open view's tools on the ONE
+        view bar over the stage (`WorkspaceViewBar`), which reads the same contribution — so
+        what Run does can still never disagree, and there is no second row of them. */}
     {CANVAS_BAR_GROUP_ORDER.map((group) => {
       const slots = groupSlots?.[group];
       // The worded doors are drawn by the `doors` variant inside the menu the host hangs

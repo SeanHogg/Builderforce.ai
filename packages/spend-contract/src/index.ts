@@ -99,7 +99,7 @@ export {
   millicentsToUsd,
   type TokenUsage,
 } from './cost.js';
-export { combineSpendSavings, foldSpendSavings, type UsageSlice } from './fold.js';
+export { combineSpendSavings, foldSpendSavings, valueOfSlice, type SliceValue, type UsageSlice } from './fold.js';
 export {
   RUN_BUDGET_WARN_AT,
   runBudgetBreach,

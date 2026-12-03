@@ -3,7 +3,7 @@
  *
  * "Today `Sidebar.tsx` renders `NAV_GROUPS`, so the persistent surface is a site
  * map and the person's own work appears nowhere." This is the person's own work:
- * a **New canvas** action, then **Active** (the board on the stage, with a live
+ * **Active** (the board on the stage, with a live
  * dot) and **Recents** — the durable sessions plus any account-less draft this
  * browser still holds, because an unclaimed board is the work most at risk of
  * being lost and therefore the work that most needs to be visible.
@@ -16,9 +16,9 @@
  * When a Project is scoped in the TopBar, Recents filters to it: sessions tied
  * to that project (directly, or via a tied folder) plus a separate "Unfiled"
  * bucket for anything not yet organized — nothing disappears just because it
- * hasn't been filed. "+ New canvas" is a {@link SplitButton}: the primary
- * action is unchanged, and its caret goes to the Create library (`/create`),
- * which is the ONE place sessions and folders are organized — renamed, filed,
+ * hasn't been filed. Starting a new app is the rail's "New app" row
+ * (`navigation/RailTop`, via `useNewCanvas`); the "All apps" link here goes to
+ * the Create library (`/create`), which is the ONE place sessions and folders are organized — renamed, filed,
  * merged, archived and tied to a Project. A second slide-out that did the same
  * things from this caret used to exist; two surfaces for one job meant whoever
  * found one never learned the other was there.
@@ -31,13 +31,10 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
-import { fetchRecentCanvases, invalidateRecentCanvases, listPendingDrafts, reportStudioFailure, createLocalCreationSession, listWorkspaceBoards, updateLocalCreationSession, type LocalCreationEntry } from '@/lib/pendingWork';
+import { fetchRecentCanvases, invalidateRecentCanvases, listPendingDrafts, reportStudioFailure, listWorkspaceBoards, updateLocalCreationSession, type LocalCreationEntry } from '@/lib/pendingWork';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { Icon } from '@/components/ui/Icon';
 import { CanvasSyncBadge } from '@/components/canvas/CanvasSyncBadge';
-import { startGuestCreationSession } from '@/lib/guestPromptCapture';
-import { SplitButton } from '@/components/ui';
-import { menuItemStyle } from '@/components/workspace/MenuSurface';
 import { usePointerResize } from '@/lib/usePointerResize';
 import {
   SESSION_LIST_MAX_HEIGHT,
@@ -76,12 +73,10 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   // provider, same as TenantProjectSwitcher — it degrades to unfiltered.
   const projectScope = useOptionalProjectScope();
   const currentProjectId = projectScope?.currentProjectId ?? null;
-  const currentProject = projectScope?.currentProject ?? null;
 
   const [recent, setRecent] = useState<CreationSessionSummary[]>([]);
   const [drafts, setDrafts] = useState<LocalCreationEntry[]>([]);
   const [deviceBoards, setDeviceBoards] = useState<LocalCreationEntry[]>([]);
-  const [creating, setCreating] = useState(false);
   // Null keeps the default 42%-of-rail height (globals.css) until a drag sets
   // an explicit px value. Seeded from a stored preference, or — the first
   // time this browser sees the panel — from its own rendered height, so the
@@ -132,24 +127,6 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
     // Read-through and shared with the switcher, so this is not a second request.
     void fetchRecentCanvases(currentProjectId).then(setRecent);
   }, [hasTenant, pathname, currentProjectId, readDevice]);
-
-  const newCanvas = useCallback(async () => {
-    setCreating(true);
-    try {
-      // The board is made on this device FIRST — in the workspace when there is one, unbound for a
-      // guest — and the sync driver sends it; it is real work the moment it exists, with or without
-      // a network. Born in a project scope, it carries the project card (the tie syncs as an object,
-      // checked by the server for tenant and access), so "Tied to this project" lists it with no
-      // server round trip. A guest has no projects, so no card.
-      const tie = hasTenant && currentProject ? { id: currentProject.id, name: currentProject.name } : undefined;
-      onNavigate?.();
-      router.push(`/create/${hasTenant ? createLocalCreationSession('', undefined, tie) : startGuestCreationSession('', { surface: 'brain' })}`);
-    } catch (error) {
-      void reportStudioFailure('SessionList.newCanvas', error);
-    } finally {
-      setCreating(false);
-    }
-  }, [hasTenant, onNavigate, router, currentProject]);
 
   const activeSession = recent.find((session) => session.id === currentId);
   const activeDraft = activeSession ? undefined : drafts.find((draft) => draft.sessionId === currentId);
@@ -237,26 +214,10 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
         className="nav-sessions__scroll"
         style={height != null ? ({ '--nav-sessions-height': `${height}px` } as CSSProperties) : undefined}
       >
-        <SplitButton
-          size="sm"
-          block
-          loading={creating}
-          primaryLabel={t('newCanvas')}
-          onPrimary={newCanvas}
-          menuAriaLabel={t('manageAria')}
-          renderMenu={(close) => (
-            <div className="ui-button-group__menu" role="menu" aria-label={t('manageAria')}>
-              <button
-                type="button"
-                role="menuitem"
-                style={menuItemStyle(false)}
-                onClick={() => { close(); router.push('/create'); }}
-              >
-                {t('manage')}
-              </button>
-            </div>
-          )}
-        />
+        {/* Starting a new app lives in the rail's top cluster (`RailTop`); this is the way to the whole library. */}
+        <Link href="/create" className="nav-sessions__more" onClick={onNavigate}>
+          {t('manage')}
+        </Link>
 
         {activeTitle != null && (
           <>

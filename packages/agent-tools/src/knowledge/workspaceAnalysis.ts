@@ -83,6 +83,12 @@ export interface WorkspaceAnalysisDeps {
      * the key meanwhile join it). The caller makes `l3` write-only for the same ask.
      */
     fresh?: boolean;
+    /**
+     * The identity of the tree the caller has ALREADY computed: the review plan's Merkle root (`ReviewPlan.merkleRoot`, every path and
+     * content hash). {@link workspaceAnalysisKey} keys on it and asks git nothing — no status, no working-tree write, no hashing of the
+     * tree on this thread — so a root git cannot name (no repository) is cached too. Absent ⇒ the git fingerprint, as before.
+     */
+    treeDigest?: string;
 }
 
 export interface WorkspaceAnalysis {
@@ -176,6 +182,7 @@ function scopeOf(deps: WorkspaceAnalysisDeps, fp: Pick<WorkspaceFingerprint, 'pr
 
 /** The cache key for this tree and scope; null ⇒ the tree cannot be identified. */
 export async function workspaceAnalysisKey(deps: WorkspaceAnalysisDeps, signal?: AbortSignal): Promise<string | null> {
+    if (deps.treeDigest) return [`t:${deps.treeDigest}`, ...scopeOf(deps, { prefix: '' })].join('|');
     const fp = await workspaceFingerprint({ caps: deps.caps, ...(signal ? { signal } : {}) });
     const sha = fingerprintSha(fp);
     return sha ? [sha, ...scopeOf(deps, fp)].join('|') : null;

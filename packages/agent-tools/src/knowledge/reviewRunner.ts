@@ -15,7 +15,7 @@
  */
 
 import {
-    DEFAULT_REVIEW_MODEL_CALLS, planDetail, refreshPlan, reviewDirectory, srcRef,
+    DEFAULT_REVIEW_MODEL_CALLS, pathOfRef, planDetail, refreshPlan, reviewDirectory, srcRef,
     type AnalyzerPort, type DirectorySource, type Extracted, type ExtractJob, type ExtractPool, type JudgementPort, type ReviewStep, type KnowledgeGraph,
     type KnowledgePack, type KnowledgeStore, type LiveOverlay, type NodeRef, type PartitionRegistry, type PlanDetail, type ReviewPlan,
     type ReviewArgs, type ReviewProgress, type ReviewReport, type SimilarPair, type FindingsProvider,
@@ -56,13 +56,20 @@ export interface ReviewIndexPort {
     upsertFromGraph(graph: KnowledgeGraph): Promise<void>;
     /** Drops the claim cards `similar` added that no graph upsert backed (a run that stopped early). Required: omitting it leaves them behind and blocks idle saves. */
     discardProvisional(): Promise<void>;
+    /** Forgets the cards of sources the review retired (`src:` file refs); a host index without it keeps them. A failure is `onIndexError`, never a failed review. */
+    removeSources?(fileRefs: readonly string[]): Promise<void>;
 }
 
 /** The review's index port over a host's (lazily opened) knowledge index — ONE adapter for every host. */
-export function reviewIndexPort(index: () => Promise<Pick<HostKnowledgeIndex, 'upsertFromGraph' | 'discardProvisional'>>): ReviewIndexPort {
+export function reviewIndexPort(
+    index: () => Promise<Pick<HostKnowledgeIndex, 'upsertFromGraph' | 'discardProvisional'> & { removeSources?(fileRefs: readonly string[]): void }>,
+    /** A host whose index opens on first use: false ⇒ nothing opened it this run, so there is no provisional card to drop and discarding does not open it. */
+    isOpen?: () => boolean,
+): ReviewIndexPort {
     return {
         upsertFromGraph: async (graph) => (await index()).upsertFromGraph(graph),
-        discardProvisional: async () => (await index()).discardProvisional(),
+        discardProvisional: async () => { if (isOpen && !isOpen()) return; await (await index()).discardProvisional(); },
+        removeSources: async (fileRefs) => { (await index()).removeSources?.(fileRefs); },
     };
 }
 
@@ -223,13 +230,26 @@ function willCompare(ports: Pick<KnowledgeReviewPorts, 'judgement' | 'similar'>)
     return !!ports.judgement && !!ports.similar;
 }
 
+/** The root-relative paths of the sources the root's analyzer outputs are recorded for (`analysisManifestKey`): kept, never retired as strays. */
+async function analysisSourcePaths(manifest: IngestManifest, rootId: string): Promise<ReadonlySet<string>> {
+    const out = new Set<string>();
+    for (const entry of (await manifest.get(analysisManifestKey(rootId))) ?? []) {
+        const path = pathOfRef(entry.id);
+        if (path !== undefined) out.add(path);
+    }
+    return out;
+}
+
 /** The confirm chip's numbers AND the walk behind them: hand it back as `plan` to run the review without re-walking. */
 export async function planKnowledgeReviewDetail(
     ports: KnowledgeReviewPorts,
     /** `compare` overrides the ports-derived answer: a host that knows a judge will be there, but has not started it, counts the compare calls. */
     opts: Pick<KnowledgeReviewOptions, 'force'> & { compare?: boolean } = {},
 ): Promise<PlanDetail> {
-    const options = { ...(opts.force ? { force: true } : {}), compare: opts.compare ?? willCompare(ports) };
+    // Every path the store holds keys for that the fresh listing lacks is `removed` too (a deleted folder or clone), except the sources
+    // the root-level analyzer outputs name: no file lists those, and they are not strays.
+    const keepPaths = await analysisSourcePaths(ports.manifest, ports.source.rootId);
+    const options = { ...(opts.force ? { force: true } : {}), compare: opts.compare ?? willCompare(ports), store: ports.store, keepPaths };
     if (ports.modules) return planDetail(ports.source, ports.manifest, reviewPacks(ports), { ...options, extractorKey: moduleAliasesDigest(ports.modules.aliases) });
     const plan = await planDetail(ports.source, ports.manifest, reviewPacks(ports), options);
     const modules = await rootModuleResolution(ports.source, plan);
@@ -283,7 +303,7 @@ async function reviewOnce(ports: KnowledgeReviewPorts, opts: KnowledgeReviewOpti
 }
 
 const directoryArgsOf = (
-    ports: KnowledgeReviewPorts, opts: KnowledgeReviewOptions, progress: KnowledgeReviewOptions['onProgress'], extra: Pick<ReviewArgs, 'mechanical' | 'only'> = {},
+    ports: KnowledgeReviewPorts, opts: KnowledgeReviewOptions, progress: KnowledgeReviewOptions['onProgress'], extra: Pick<ReviewArgs, 'mechanical' | 'only' | 'keepPaths'> = {},
 ): ReviewArgs => {
     // One run, one landing manifest: what the analyzers produced is recorded only once the review has stored it.
     const manifest = landingManifest(ports.manifest);
@@ -302,17 +322,25 @@ async function reviewAndIndex(
     ports = { ...ports, modules };
     const pool = poolWithAliases(opts.extractPool, modules);
     const passOpts: KnowledgeReviewOptions = { ...opts, ...(plan ? { plan } : {}), ...(pool ? { extractPool: pool } : {}) };
-    const report = await reviewDirectory(directoryArgsOf(ports, passOpts, progress, twoPass ? { mechanical: true } : {}));
+    // A one-pass run with no confirmed plan plans for itself inside memory: it retires strays too, except the analyzers' recorded sources.
+    const keepPaths = plan ? undefined : await analysisSourcePaths(ports.manifest, ports.source.rootId);
+    const report = await reviewDirectory(directoryArgsOf(ports, passOpts, progress, {
+        ...(twoPass ? { mechanical: true } : {}),
+        ...(keepPaths ? { keepPaths } : {}),
+    }));
     // What was edited since the last review is superseded by the files this one judged (or dropped).
     await pruneEditedFiles(ports.manifest, report.rootId);
     // The root's systems (PRD 41 A9): detected from what this review saw, kept with it for the graph build.
-    if (!report.aborted) {
+    // A review that reused the analysis (an unchanged tree, memory's `analysisReused`) saw nothing new: the systems record, the graph
+    // and the index it fed are already what the tree says, and none of them is rebuilt (the index port is not even opened).
+    if (!report.aborted && !report.analysisReused) {
         await recordSystems({
             rootId: report.rootId, rootName: ports.source.title, source: ports.source, manifest: ports.manifest,
             ...(opts.plan ? { plan: opts.plan } : {}),
         }).catch((error: unknown) => ports.onSystemsError?.(error));
     }
-    const graph = await indexReviewed(ports, report.rootId, tell);
+    const graph = report.analysisReused ? null : await indexReviewed(ports, report.rootId, tell);
+    if (!report.aborted && plan) await dropIndexedSources(ports, report.rootId, plan.plan.removed);
     if (!twoPass || report.aborted) return report;
     // The map is complete: say so, then judge in the background of the same run (PRD 41 A10).
     tell({ phase: 'mapped', done: report.awaitingJudge.length, total: report.awaitingJudge.length });
@@ -349,6 +377,16 @@ async function indexReviewed(ports: KnowledgeReviewPorts, rootId: string, tell: 
     }
     tell({ phase: 'index', done: total, total });
     return graph;
+}
+
+/** The review retired these paths: their cards leave the host's knowledge index through the same port that fed it (never a failed review). */
+async function dropIndexedSources(ports: KnowledgeReviewPorts, rootId: string, removed: readonly string[]): Promise<void> {
+    if (removed.length === 0 || !ports.index?.removeSources) return;
+    try {
+        await ports.index.removeSources(removed.map((p) => srcRef(rootId, p)));
+    } catch (error) {
+        ports.onIndexError?.(error);
+    }
 }
 
 export interface StoredGraphArgs {

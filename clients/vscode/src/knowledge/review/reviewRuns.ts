@@ -17,6 +17,8 @@ import type { KnowledgeFiles, ReplicaState } from "@builderforce/agent-tools/kno
 import type { KnowledgeRunSummary, KnowledgeStoredRun } from "../knowledgeProtocol";
 import { createRunRecorder, newRunId, onTheWireReport, runKindOf } from "./reviewRunRecorder";
 import { startHostLag, type LagSampler } from "./reviewHostLag";
+import { wasHostStopped } from "./hostStopped";
+import { journal } from "../knowledgeJournal";
 import { createRunStore } from "./reviewRunStore";
 
 /** The failures a posted run carries; the rest are one `runRecord` call away. */
@@ -37,7 +39,12 @@ export function stopRunById(runId: string): boolean {
   return !!abort;
 }
 
-const storeOf = (files: KnowledgeFiles) => createRunStore(files, { isLive: isRunLive });
+const storeOf = (files: KnowledgeFiles) => createRunStore(files, {
+  isLive: isRunLive,
+  hostStopped: (run) => wasHostStopped(run.root, run.updatedAt),
+  // A host-stopped settlement that could not be written back is reported, never swallowed.
+  onError: (error) => journal("run-store", { error: error instanceof Error ? error.message : String(error) }),
+});
 
 /** A run as it rides the bridge: bounded failures, their true count. */
 export function onTheWire(run: KnowledgeStoredRun): KnowledgeStoredRun {

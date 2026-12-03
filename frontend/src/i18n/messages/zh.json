@@ -720,6 +720,14 @@
     "expandSidebar": "展开侧边栏",
     "collapseSidebar": "收起侧边栏",
     "closeMenu": "关闭菜单",
+    "rail": {
+      "newApp": "新建应用",
+      "home": "主页",
+      "help": "帮助与反馈",
+      "leaveTitle": "在 Studio 构建时离开？",
+      "leaveMessage": "Studio 仍在处理你的请求。前往 Studio 首页会停止它；你的应用和已构建的内容都会保留在这个画布上。",
+      "leaveConfirm": "仍然离开"
+    },
     "bottom": {
       "product": "产品",
       "pricing": "价格",
@@ -1628,7 +1636,9 @@
       "aria": "已选元素：",
       "remove": "移除已选元素",
       "unresolved": "无法追溯到该元素的源代码。请改为在输入框中描述它。",
-      "whereSelector": "位于 {page}：{selector}"
+      "whereSelector": "位于 {page}：{selector}",
+      "whereContext": "正在向 Brain 询问：{label}",
+      "ariaContext": "正在向 Brain 询问："
     },
     "releases": {
       "title": "历史版本",
@@ -5611,6 +5621,10 @@
     "title": "产品质量",
     "subtitle": "汇总产品中的每一个错误——采集、归类，并随时可修复。",
     "copyDiagnosticsAria": "复制所有匹配的错误组和质量诊断",
+    "fixWithBrain": "用 Brain 修复",
+    "fixPrompt": "找出这个错误的原因并修复：{title}",
+    "setUpWithBrain": "让 Brain 来设置",
+    "setUpPrompt": "帮我接入一个错误来源，让质量模块开始收集此产品的错误。",
     "loading": "加载中…",
     "empty": "暂无错误。连接一个数据源即可开始采集。",
     "summary": {
@@ -5643,7 +5657,8 @@
       "status": "状态",
       "events": "事件",
       "users": "用户",
-      "lastSeen": "最近出现"
+      "lastSeen": "最近出现",
+      "actions": "操作"
     },
     "card": {
       "meta": "{events} 个事件 · {users} 个用户"
@@ -14384,8 +14399,6 @@
   "topbar": {
     "cart": "购物车",
     "cartWithCount": "购物车，{count, plural, other {# 件商品}}",
-    "openMenu": "打开菜单",
-    "marketplace": "市场",
     "previewingAs": "以 {role} 身份预览 — 仅前端，不影响任何 API 调用",
     "previewBadge": "预览：{role}",
     "exitPreview": "退出角色预览",
@@ -14407,6 +14420,7 @@
     "theme": "外观",
     "themeDark": "深色",
     "themeLight": "浅色",
+    "themeSystem": "跟随系统",
     "signOut": "退出登录"
   },
   "managerStatus": {
@@ -28373,7 +28387,6 @@
         "enter": "运行此画布所构建的内容",
         "active": "你正在应用中",
         "regionLabel": "此画布，作为一个应用运行",
-        "readings": "查看应用的方式",
         "run": "运行",
         "restart": "重新启动",
         "starting": "正在启动…",
@@ -28402,11 +28415,6 @@
           "creating": "正在设置…",
           "failed": "无法创建应用，请重试。",
           "askBrain": "也可以直接问 Brain，例如“为我的面包店做一个营销网站”。"
-        },
-        "reading": {
-          "preview": "预览",
-          "code": "代码",
-          "database": "数据库"
         }
       },
       "insights": {
@@ -30201,7 +30209,90 @@
         }
       }
     },
+    "workspaceViews": {
+      "barLabel": "工作区视图",
+      "toolsLabel": "视图工具",
+      "tabs": {
+        "board": "看板",
+        "preview": "预览",
+        "code": "代码",
+        "data": "数据",
+        "runs": "运行",
+        "insights": "洞察"
+      },
+      "status": {
+        "label": "状态栏",
+        "brainModel": "Brain · {model}",
+        "brainAuto": "Brain · 按任务选择模型",
+        "brainTitle": "Brain 上一轮使用的模型"
+      },
+      "topBar": {
+        "label": "画布操作",
+        "share": "分享",
+        "shareTitle": "邀请他人加入此画布",
+        "publish": "发布",
+        "publishTitle": "发布此画布"
+      }
+    },
     "nextSteps": {
+      "board": {
+        "capture": {
+          "label": "记录这个想法",
+          "prompt": "把这块画布背后的想法记成一张卡片：它是什么、为谁而做、解决什么问题。"
+        },
+        "interview": {
+          "label": "规划客户访谈",
+          "prompt": "为这个想法规划一次客户访谈：该和谁聊、要问的五个问题，以及怎样才算得到了信号。"
+        },
+        "experiment": {
+          "label": "设计一个实验",
+          "prompt": "设计一个最小的实验，用来检验这个想法是否值得做，并说明我们如何解读结果。"
+        }
+      },
+      "code": {
+        "explain": {
+          "label": "解释这个文件",
+          "prompt": "解释我打开的这个文件：它做什么、与应用的其余部分如何配合，以及其中看起来有风险的地方。"
+        },
+        "tests": {
+          "label": "添加测试",
+          "prompt": "为这个应用的主要行为添加测试并运行。告诉我它们覆盖了什么、没有覆盖什么。"
+        },
+        "fix": {
+          "label": "修复错误",
+          "prompt": "找出并修复这个应用中的错误，然后确认它能正常运行。"
+        }
+      },
+      "data": {
+        "table": {
+          "label": "添加数据表",
+          "prompt": "为这个应用的数据库添加一张表，用来存放它需要保存的内容，列设计要合理，并把它接入应用。"
+        },
+        "import": {
+          "label": "导入电子表格",
+          "prompt": "把一个电子表格导入这个应用的数据库：把它的列映射到一张表，并告诉我你改了什么。"
+        }
+      },
+      "runs": {
+        "fixBuild": {
+          "label": "修复失败的构建",
+          "prompt": "查看最近一次失败的运行，说明出了什么问题并修复它。"
+        },
+        "deployTarget": {
+          "label": "设置部署目标",
+          "prompt": "设置这个应用要部署到哪里，并告诉我要发布到那里还缺什么。"
+        }
+      },
+      "insights": {
+        "whyDrop": {
+          "label": "数据为什么下降了？",
+          "prompt": "查看这块画布的指标，说明发生了什么变化以及原因，从过去一周下降最多的地方开始。"
+        },
+        "weeklyGoal": {
+          "label": "设定每周目标",
+          "prompt": "为这块画布最重要的指标建议一个每周目标，并添加进去，方便我们跟踪。"
+        }
+      },
       "app": {
         "polish": {
           "label": "打磨设计",
@@ -30290,13 +30381,6 @@
       "deploymentTitle": "{app}——已上线",
       "edgeLabel": "部署到",
       "recorded": "已在 {url} 上线——已记录到看板。"
-    },
-    "lens": {
-      "barLabel": "Studio 控件",
-      "returnTo": "返回{surface}",
-      "leaveTitle": "在 Studio 构建时离开？",
-      "leaveMessage": "Studio 仍在处理你的请求。前往 Studio 首页会停止它；你的应用和已构建的内容都会保留在这个画布上。",
-      "leaveConfirm": "仍然离开"
     },
     "noticeFormSent": "表单已发送给 {queued} 位收件人。",
     "noticeFormPosted": "表单已发布到 {published} 个渠道。",
@@ -31231,7 +31315,6 @@
     "moreSeats": "另外 {count} 个席位"
   },
   "sessions": {
-    "newCanvas": "+ 新建画布",
     "active": "进行中",
     "renameAria": "重命名此画布",
     "closeAria": "关闭此画布（仍保留在“最近”中）",
@@ -31241,7 +31324,6 @@
     "draftHint": "仅保存在此浏览器中 —— 登录后才会保留",
     "signInToKeep": "登录以保存你的工作",
     "manage": "管理会话和文件夹",
-    "manageAria": "管理会话",
     "tiedToProject": "在此项目中",
     "resizeAria": "调整会话面板大小",
     "synced": "已同步",
@@ -31252,6 +31334,9 @@
   "shellPanel": {
     "crumb": "工作区",
     "title": "面板"
+  },
+  "slideOutPanel": {
+    "resize": "调整面板宽度——使用方向键在窄、宽、全屏之间切换"
   },
   "profile": {
     "displayName": "显示名称",
@@ -37238,7 +37323,13 @@
       "startFailed": "无法开始你的会话，请重试。",
       "recentTitle": "你的 Studio 项目",
       "yourApps": "你的应用",
-      "allOnCanvas": "在画布上查看全部"
+      "allOnCanvas": "在画布上查看全部",
+      "filterLabel": "按阶段筛选应用",
+      "filterAll": "全部",
+      "filterMaking": "制作中",
+      "filterLive": "已上线",
+      "filterEmpty": "此阶段暂无应用。",
+      "edited": "{when}编辑"
     },
     "topBar": {
       "home": "Studio 首页",
@@ -40716,6 +40807,7 @@
         "historyFailed": "无法读取历史运行。",
         "historyOpen": "{kind}，开始于 {started}",
         "runUnavailable": "此运行已不再保留。",
+        "interruptedHostStopped": "此审查运行期间，编辑器的扩展主机已停止（通常是内存不足），因此审查未能完成。",
         "stepOutcomes": {
           "ok": "完成",
           "cached": "已复用",

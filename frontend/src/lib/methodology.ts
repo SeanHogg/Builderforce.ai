@@ -89,6 +89,13 @@ export const LOOP_CLOSES_IN: Stage = 'measure';
  */
 export const METHOD_STAGES = ARC_STAGES;
 
+export type MethodStage = (typeof METHOD_STAGES)[number];
+
+/** A stage outside the five the method is sold as (e.g. `admin`) is no method stage: `undefined`. */
+export function asMethodStage(stage: Stage | undefined): MethodStage | undefined {
+  return stage && (METHOD_STAGES as readonly Stage[]).includes(stage) ? (stage as MethodStage) : undefined;
+}
+
 /**
  * One way to make an idea real.
  *

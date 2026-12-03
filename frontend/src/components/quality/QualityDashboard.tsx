@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Select } from '@/components/Select';
 import { CopyButton } from '@/components/CopyButton';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { AskBrainButton } from '@/components/ui/AskBrainButton';
 import { ViewToggle, type ViewMode } from '@/components/ViewToggle';
 import { tableWrapStyle, tableStyle, theadRowStyle, thStyle, trStyle, tdStyle } from '@/components/dataTableStyles';
 import { useProjectScope } from '@/lib/ProjectScopeContext';
@@ -16,6 +18,12 @@ import { statusColor } from '@/lib/statusTone';
 import { usePanelTask } from '@/hooks/usePanelTask';
 import { useFormat } from "@/i18n/useFormat";
 import { useErrorMessage } from '@/i18n/useErrorMessage';
+/** What a group hands the Brain: its name as the chip, a localized fix request as the draft. */
+const askToFix = (t: ReturnType<typeof useTranslations>, g: ErrorGroup) => ({
+  label: g.title,
+  prompt: t('fixPrompt', { title: g.title }),
+});
+
 const cardStyle: React.CSSProperties = {
   background: 'var(--bg-base)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)', padding: 16,
 };
@@ -144,7 +152,15 @@ export function QualityDashboard() {
       {loading ? (
         <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{t('loading')}</div>
       ) : groups.length === 0 ? (
-        <div style={{ ...cardStyle, color: 'var(--text-muted)', fontSize: 13 }}>{t('empty')}</div>
+        <EmptyState
+          icon="shield"
+          title={t('empty')}
+          actions={(
+            <AskBrainButton ask={{ label: t('title'), prompt: t('setUpPrompt') }} variant="primary" size="md">
+              {t('setUpWithBrain')}
+            </AskBrainButton>
+          )}
+        />
       ) : view === 'table' ? (
         <div style={tableWrapStyle}>
           <table style={tableStyle}>
@@ -156,6 +172,7 @@ export function QualityDashboard() {
                 <th style={thStyle}>{t('col.events')}</th>
                 <th style={thStyle}>{t('col.users')}</th>
                 <th style={thStyle}>{t('col.lastSeen')}</th>
+                <th style={thStyle}><span className="sr-only">{t('col.actions')}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -170,6 +187,9 @@ export function QualityDashboard() {
                   <td style={tdStyle}>{g.eventCount}</td>
                   <td style={tdStyle}>{g.userCount}</td>
                   <td style={tdStyle}>{fmt.dateTime(g.lastSeen)}</td>
+                  <td style={tdStyle}>
+                    <AskBrainButton ask={askToFix(t, g)}>{t('fixWithBrain')}</AskBrainButton>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -178,7 +198,8 @@ export function QualityDashboard() {
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
           {groups.map((g) => (
-            <button key={g.id} type="button" style={{ ...cardStyle, textAlign: 'left', cursor: 'pointer' }} onClick={() => setOpenId(g.id)}>
+            <div key={g.id} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <button type="button" style={{ ...cardStyle, textAlign: 'left', cursor: 'pointer' }} onClick={() => setOpenId(g.id)}>
               <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
                 <Badge text={t(`level.${g.level}`)} color={LEVEL_COLOR[g.level] ?? 'var(--text-muted)'} />
                 <Badge text={t(`status.${g.status}`)} color={statusColor(STATUS_TONE, g.status)} />
@@ -189,6 +210,8 @@ export function QualityDashboard() {
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6 }}>{fmt.dateTime(g.lastSeen)}</div>
             </button>
+            <AskBrainButton ask={askToFix(t, g)}>{t('fixWithBrain')}</AskBrainButton>
+            </div>
           ))}
         </div>
       )}

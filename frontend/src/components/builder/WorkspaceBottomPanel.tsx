@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Terminal } from '@/components/Terminal';
 import { useWorkspaceCommands, type BottomPanelTab } from '@/lib/workspace/workspaceCommands';
 import { ProblemsPanel } from './ProblemsPanel';
+import { ProblemsStatusItem } from './WorkspaceStatusItems';
 import { ConsolePanel } from './ConsolePanel';
 import { useBuildFailures } from './useBuildFailures';
 import { useConsoleEntries } from './useConsoleEntries';
@@ -27,13 +28,15 @@ const BAR_HEIGHT = 34;
  * for them (`tools`: the checks) on the right.
  * Every pane stays mounted so a terminal keeps its scrollback across tab changes.
  */
-export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInput, onOutputReady, summary, tools }: {
+export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInput, onOutputReady, summary, trailing, tools }: {
   projectId: WorkspaceId;
   onTerminalReady: (write: (data: string) => void) => void;
   onTerminalInput: (data: string) => void;
   onOutputReady: (write: (data: string) => void) => void;
   /** The closed bar's standing facts, at its start (the run status). */
   summary?: ReactNode;
+  /** The closed bar's host-specific facts, before the Terminal toggle (the canvas: the Brain's model line). */
+  trailing?: ReactNode;
   /** The open panel's tools, at the end of its tab row (the checks). */
   tools?: ReactNode;
 }) {
@@ -99,13 +102,10 @@ export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInp
         ) : (
           <>
             {summary}
-            <button type="button" className={styles.statusItem} data-tone={failures.length ? 'error' : 'ok'} onClick={() => open('problems')}>
-              <Icon name={failures.length ? 'warning' : 'check'} size={14} />
-              {failures.length ? t('problemsCount', { count: failures.length }) : t('noProblemsShort')}
-            </button>
+            <ProblemsStatusItem count={failures.length} onOpen={() => open('problems')} />
           </>
         )}
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center' }}>{expanded && tools}</div>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center' }}>{expanded ? tools : trailing}</div>
         <button
           type="button"
           className={styles.statusItem}

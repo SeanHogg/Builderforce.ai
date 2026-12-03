@@ -302,18 +302,12 @@
 }
 @media (max-width:720px) { .appWorkspace { margin:0; border-radius:0; border-inline:0; } }
 
-/* ── A LENS (`lib/canvasLens.ts`) ──────────────────────────────────────────────────
-   The Studio lens is the same board read as prompt + preview: no floating phase/surface
-   card, no session command bar, the Brain conversation docked beside the app, and one
-   slim bar across the top (`CanvasLensBar`). The bar's height is MEASURED into
-   `--canvas-top-chrome-space` (inline, which wins); the value here is only the band before
-   the first measurement lands. The command bar is not drawn, so its band is nothing. */
-.canvasShell[data-lens='studio'] { --canvas-top-chrome-space:56px; --canvas-command-bar-space:0px; }
-/* The dock starts UNDER the bar rather than running beneath it. */
-.canvasShell[data-lens='studio'] .brainDock { top:var(--canvas-top-chrome-space); }
-/* The app fills the stage: no inset card, no bottom band for a bar that is not there. */
-.canvasShell[data-lens='studio'] .appSurface { padding-bottom:0; }
-.canvasShell[data-lens='studio'] .appWorkspace { margin:0; border-radius:0; border-inline:0; border-bottom:0; box-shadow:none; }
+/* ── THE STATUS BAR (`CanvasStatusBar`) ────────────────────────────────────────────
+   While the shell draws the status bar under the stage (every view but the App workspace,
+   which draws its own at its foot) the floating command bar lifts by its height. The
+   command bar's MEASURED band (`--canvas-command-bar-space`) then carries it for the prompt,
+   so nothing sits under the bar. Keyed on the bar's own marker, so there is no flag to carry. */
+.canvasShell:has([data-canvas-status-bar]) { --canvas-status-bar-h:26px; }
 /* How much room the floating command bar takes at the bottom of the canvas. The prompt
    dock, the minimap and anything else that used to sit at `bottom:16px` reads THIS rather
    than each carrying its own guess — the bar's height changes when it folds, and three

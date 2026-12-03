@@ -93,6 +93,11 @@ export interface RootIndexerDeps {
   log(what: string, error: unknown): void;
   /** How often a long pass re-checks that the person is quiet. */
   quietPollMs?: number;
+  /**
+   * The host heap gate (`hostHeapBudget.ts` `admitHeavy`): false ⇒ a pass (a slice, a long pass, an L3 pass) is deferred, not
+   * run, and asks again later. Absent ⇒ always admitted.
+   */
+  admit?(): boolean;
 }
 
 /** How long `dispose` waits for a plan walk in progress. */
@@ -126,15 +131,19 @@ export class RootIndexer {
   private lastUnknownReconcile = Number.NEGATIVE_INFINITY;
   private unknownTimer: unknown;
   private disposed = false;
+  /** The slice runner stopped for the host's heap budget and has not drained since: the status says so. */
+  private memoryDeferred = false;
 
   constructor(private readonly deps: RootIndexerDeps) {
     this.runner = new SliceRunner(this.queue, {
       clock: deps.clock,
       pausedBy: () => this.pausedBy(),
       work: (batch) => this.editedSlice(batch),
-      onDrained: () => { if (!this.passes.running) this.working = null; this.emit(); },
+      onDrained: () => { this.memoryDeferred = false; if (!this.passes.running) this.working = null; this.emit(); },
       onPaused: () => this.emit(),
       onError: (error) => deps.log("index slice", error),
+      // Persistent in the status (`deferred`) until the queue drains, not only a journal line the person never sees.
+      ...(deps.admit ? { admit: () => deps.admit!(), onDeferred: () => { this.memoryDeferred = true; this.emit(); } } : {}),
     });
     this.passes = new PassGuard(deps.clock, () => this.runner.settled(), () => { if (!this.disposed) void this.runner.kick(); });
     this.near = new NearPriority({
@@ -252,6 +261,7 @@ export class RootIndexer {
       pending: this.queue.size,
       ...(this.files !== undefined ? { files: this.files } : {}),
       ...(paused ? { paused } : {}),
+      ...(this.memoryDeferred && this.queue.size > 0 ? { deferred: "memory" as const } : {}),
       ...(this.l3.pending && this.l3.waiting ? { l3Waiting: this.l3.waiting } : {}),
     };
   }
@@ -376,7 +386,7 @@ export class RootIndexer {
     const poll = this.deps.quietPollMs ?? 500;
     while (!this.disposed) {
       const quiet = !this.deps.gate.pausedBy() && this.deps.gate.idleForMs() >= LONG_PASS_IDLE_MS && !this.passes.held() && !this.passes.running
-        && !this.deps.ports.busy?.();
+        && !this.deps.ports.busy?.() && (this.deps.admit?.() ?? true);
       if (quiet) return true;
       await new Promise<void>((resolve) => { this.deps.clock.setTimeout(resolve, poll); });
     }

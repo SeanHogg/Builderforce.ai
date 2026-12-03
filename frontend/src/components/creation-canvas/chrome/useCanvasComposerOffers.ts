@@ -1,5 +1,6 @@
 // No `'use client'`: this module exports hooks, not a component, so a directive marks no boundary (the `domainExtras.tsx` rule).
 
+import { useActiveWorkspaceView } from '../hooks/useWorkspaceView';
 import { useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -76,12 +77,13 @@ export function useCanvasNextSteps({ surface, conversationStarted, onPrompt }: {
 }): readonly ComposerSuggestion[] | undefined {
   const t = useTranslations('creationCanvas');
   const phase = useCanvasPhase()?.phase;
+  const view = useActiveWorkspaceView(surface);
   return useMemo(() => {
     if (!conversationStarted) return undefined;
-    return composerNextSteps(canvasSurfaceDefinition(surface), phase).map((step) => ({
+    return composerNextSteps(canvasSurfaceDefinition(surface), phase, view).map((step) => ({
       id: step.id,
       label: t(step.labelKey as 'startingPoints'),
       onSelect: () => onPrompt(t(step.promptKey as 'startingPoints')),
     }));
-  }, [conversationStarted, surface, phase, t, onPrompt]);
+  }, [conversationStarted, surface, phase, view, t, onPrompt]);
 }

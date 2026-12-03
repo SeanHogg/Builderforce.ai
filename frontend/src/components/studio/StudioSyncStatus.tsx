@@ -39,10 +39,14 @@ export function StudioSyncStatus({ state, pending }: StudioSyncStatusProps) {
       case 'busy': return t('state.busy');
     }
   };
+  const text = `${label()}${pending > 0 ? ` · ${t('pending', { count: pending })}` : ''}`;
   return (
     <span
       role="status"
       aria-live="polite"
+      // The text folds away on a phone (the dot stays), so the sentence is also the name.
+      aria-label={text}
+      title={text}
       data-state={state}
       className="ui-text-small"
       style={{
@@ -55,8 +59,7 @@ export function StudioSyncStatus({ state, pending }: StudioSyncStatusProps) {
     >
       <span aria-hidden="true" style={{ width: 8, height: 8, flexShrink: 0, borderRadius: 'var(--radius-full)', background: TONE[state] }} />
       <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {label()}
-        {pending > 0 && ` · ${t('pending', { count: pending })}`}
+        {text}
       </span>
     </span>
   );

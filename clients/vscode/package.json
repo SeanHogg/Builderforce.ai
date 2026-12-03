@@ -401,6 +401,11 @@
         "category": "BuilderForce"
       },
       {
+        "command": "builderforce.diagnostics.writeHeapSnapshot",
+        "title": "%command.writeHeapSnapshot%",
+        "category": "BuilderForce"
+      },
+      {
         "command": "builderforce.createProject",
         "title": "%command.createProject%",
         "icon": "$(new-folder)"
@@ -1163,6 +1168,12 @@
           "minimum": 0,
           "default": 500,
           "markdownDescription": "%config.knowledgeJudgeBudgetFiles.desc%"
+        },
+        "builderforce.knowledge.hostHeapBudgetMB": {
+          "type": "integer",
+          "minimum": 256,
+          "default": 1600,
+          "markdownDescription": "%config.knowledgeHostHeapBudgetMB.desc%"
         },
         "builderforce.knowledge.autoIndex": {
           "type": "boolean",

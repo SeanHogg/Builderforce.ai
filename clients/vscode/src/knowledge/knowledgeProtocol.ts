@@ -19,7 +19,9 @@
  */
 
 import type { DomainLayout, LastRecording, PinpointMatchResult, RecordTracesProblem, RecordTracesResult, ReplicaState, RunTrace, RunTraceStep, RunTraces } from "@builderforce/agent-tools/knowledge";
-import type { CallSite, Finding, KEdge, KNode, KnowledgeGraph, ReviewPlan, ReviewFailure, ReviewProgress, ReviewReport, ReviewRun } from "@seanhogg/builderforce-memory/knowledge";
+import type { CallSite, Finding, KEdge, KNode, KnowledgeGraph, ReviewFailure, ReviewProgress, ReviewReport, ReviewRun } from "@seanhogg/builderforce-memory/knowledge";
+import type { WirePlan } from "./review/wirePlan";
+import type { TransferPart } from "../workers/boundedTransfer";
 import type { IndexLevelStatus } from "./indexLevels";
 import type { ScheduleDiagnostics } from "./review/reviewScheduleDiagnostics";
 
@@ -37,6 +39,27 @@ export const KNOWLEDGE_EDITOR = "knowledge.editor";
  */
 export const KNOWLEDGE_SOURCES = "knowledge.sources";
 export interface KnowledgeSourcesFrame { rootId: string }
+
+/**
+ * host → webview: one bounded part of a view load's graph (`workers/boundedTransfer.ts`), forwarded as the graph worker sent it.
+ * The host never assembles the graph: the webview collects the parts of `loadId`, and the `load` answer
+ * ({@link KnowledgeForwardedGraph}) carries the head they complete.
+ */
+export const KNOWLEDGE_GRAPH_PART = "knowledge.graphPart";
+export interface KnowledgeGraphPartFrame { loadId: string; part: TransferPart }
+
+/** `load`'s answer when the view already holds the current graph: nothing was sent. */
+export interface KnowledgeGraphUnchanged { unchanged: { version: string } }
+/** `lastSeen`'s answer when the remembered graph crossed as {@link KnowledgeGraphPartFrame}s under `loadId`: the head, with the record's scopes and root. */
+export interface KnowledgeForwardedLastSeen { forwardedLastSeen: { loadId: string; scopes: KnowledgeScopeRow[]; rootId: string; head: KnowledgeGraph; parts: KnowledgePartCounts } }
+/** `load`'s answer for a graph that crossed as {@link KnowledgeGraphPartFrame}s: the head (its big arrays empty), its version and the part counts. */
+export interface KnowledgeForwardedGraph { forwardedGraph: { loadId: string; head: KnowledgeGraph; version: string; parts: KnowledgePartCounts } }
+/**
+ * How many items of each array (by its key, `nodes`, `edges`, `findings`, `outline.files`…) the host sent as parts under a load id.
+ * The head that completes them carries it, so the webview that assembles them fails loudly when a part never arrived instead of
+ * showing a smaller graph.
+ */
+export type KnowledgePartCounts = Record<string, number>;
 
 /** The view's review request (the view package's `ReviewRequest`, restated for the host). */
 export interface KnowledgeReviewRequest {
@@ -93,8 +116,11 @@ export interface KnowledgeNotReviewedHere { notReviewedHere: { canSeed: boolean 
 
 export type KnowledgeCall =
   | { op: "scopes" }
-  | { op: "load"; rootId: string; focus?: string[]; maxNodes?: number }
-  | { op: "lastSeen" }
+  // `loadId` names the graph's forwarded parts (never assembled on the host; the host refuses a load without one, a pack's graph
+  // aside, which it builds itself); `knownVersion` is the version the view holds.
+  | { op: "load"; rootId: string; focus?: string[]; maxNodes?: number; loadId?: string; knownVersion?: string }
+  // `loadId` names the remembered graph's forwarded parts (read in the graph worker; the host never parses the file, and refuses a call without one).
+  | { op: "lastSeen"; loadId?: string }
   | { op: "targets" }
   | { op: "plan"; req: KnowledgeReviewRequest; stream: string }
   | { op: "run"; reviewId: string }
@@ -213,6 +239,8 @@ export interface KnowledgeLoadTrace {
   log?: string[];
   /** The newest lines of the diagnostic journal (`knowledgeJournal.ts`), oldest first. */
   journal?: string[];
+  /** The host heap line: used, limit, the session's five largest heap costs, the newest heap snapshot (`hostHeapLine.ts`). */
+  heap?: string;
   /** The last-viewed root's "Keep it current" state; `active: false` ⇒ the schedule is not running in this window. */
   schedule?: ScheduleDiagnostics | { active: false };
 }
@@ -231,6 +259,8 @@ export interface KnowledgeHostLag { maxMs: number; p99Ms: number; meanMs: number
 
 export type KnowledgeStoredRun = Omit<ReviewRun, "outcome" | "failures"> & {
   outcome?: KnowledgeRunOutcome;
+  /** Why an `interrupted` run was cut off, when the host knows: `host-stopped` ⇒ the extension host died while it ran (the L3 sentinel says so). */
+  interruptedCause?: "host-stopped";
   /** Every failure, oldest first (memory's run keeps them in chunks; the record, the wire and the file carry them flat). */
   failures: ReviewFailure[];
   replica?: ReplicaState;
@@ -364,7 +394,7 @@ export interface KnowledgeTargetRow {
 }
 
 /** What the `planned` event carries: the plan to confirm, or nothing picked. */
-export type KnowledgePlanReply = { reviewId: string; rootId: string; plan: ReviewPlan } | { cancelled: true };
+export type KnowledgePlanReply = { reviewId: string; rootId: string; plan: WirePlan } | { cancelled: true };
 
 export interface KnowledgeFocusFrame {
   focus: string[];
@@ -432,8 +462,11 @@ export type KnowledgeEvent =
   | { stream: string; type: "done"; rootId: string; report: ReviewReport; skipped?: KnowledgeSyncSkipped[] }
   // `error` is the reason shown to the person; the rest is the diagnostic detail the view's
   // *Copy details* carries (the stack, the extension build, the folder) — all logged host-side too.
-  | { stream: string; type: "failed"; error: string; detail?: string; host?: string; rootPath?: string }
+  | { stream: string; type: "failed"; error: string; detail?: string; host?: string; rootPath?: string; code?: string }
   | { stream: string; type: "graph"; graph: KnowledgeGraph; changed: string[] }
+  // The same refresh, forwarded: its big arrays crossed as `knowledge.graphPart` frames under `loadId` ahead of this event, which
+  // carries the head that completes them. An unchanged refresh sends neither.
+  | { stream: string; type: "graphForwarded"; loadId: string; head: KnowledgeGraph; changed: string[]; parts: KnowledgePartCounts }
   // A running root's change batch: applied to the graph on screen (the whole graph follows at most every 30 s).
   | { stream: string; type: "patch"; patch: KnowledgeGraphPatch }
   // PRD 41 B6: the background indexer's level for the root on a live stream (L0–L3 ready, what runs, what waits).

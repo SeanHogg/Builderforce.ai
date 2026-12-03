@@ -56,6 +56,7 @@ export function RunDetail({ labels, run, history, onBack, onRetry, canRetry, onD
                     <span style={TYPE.meta}>{fillTemplate(t.startedAt, { time: whenText(run.startedAt) })} · {fillTemplate(t.duration, { time: spanText(labels, runDurationMs(run)) })}</span>
                 </div>
             </div>
+            {run.outcome === 'interrupted' && run.interruptedCause === 'host-stopped' && <p role="status" data-testid="kg-run-host-stopped" style={{ ...TYPE.meta, margin: 0 }}>{t.interruptedHostStopped}</p>}
             {run.poolDown && <p role="status" data-testid="kg-run-pool-down" style={{ ...TYPE.meta, margin: 0 }}>{fillTemplate(t.poolDown, { reason: run.poolDown })}</p>}
             <Section title={r.detailTimeline}>
                 <RunAxis run={run} labels={labels} />

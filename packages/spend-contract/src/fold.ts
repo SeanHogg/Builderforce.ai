@@ -47,6 +47,41 @@ export interface UsageSlice {
   trimCalls: number;
   recallCalls: number;
   rows: number;
+  /**
+   * The slice's priced figures, when the producer already summed them per row (a device's daily aggregate, which
+   * stands for many calls): `valueOfSlice` of each folded row, added. Absent: the fold derives them from this slice.
+   */
+  value?: SliceValue;
+}
+
+/**
+ * What a slice is WORTH beyond its recorded `costMc`: the list-price valuation of a BYO call, and the net saving
+ * of context trim, recall overhead and the provider's prompt cache, each rounded to millicents PER SLICE. Summable:
+ * the sum over raw rows is what an aggregate of them carries, so folding rows never moves a figure.
+ */
+export interface SliceValue {
+  yourKeyMc: number;
+  trimMc: number;
+  recallMc: number;
+  cacheNetMc: number;
+}
+
+/** {@link SliceValue} of one slice at `book`'s list price (all zero when the model has no list price). */
+export function valueOfSlice(g: UsageSlice, book: PriceBook): SliceValue {
+  const price = listPriceOf(book, g.model);
+  if (!price) return { yourKeyMc: 0, trimMc: 0, recallMc: 0, cacheNetMc: 0 };
+  const net = (g.cacheRead * (1 - CACHE_READ_MULTIPLIER) - g.cacheCreation * (CACHE_CREATION_MULTIPLIER - 1)) * price.input;
+  return {
+    yourKeyMc: g.byo
+      ? computeCostMillicents({ prompt: price.input, completion: price.output }, {
+          promptTokens: g.prompt, completionTokens: g.completion, totalTokens: g.total,
+          cacheReadTokens: g.cacheRead, cacheCreationTokens: g.cacheCreation,
+        })
+      : 0,
+    trimMc: Math.round(g.savedPrompt * price.input * 100_000),
+    recallMc: -Math.round(g.recallPrompt * price.input * 100_000),
+    cacheNetMc: Math.round(net * 100_000),
+  };
 }
 
 const AVOIDED_SOURCES = new Set(['memory_answer', 'evermind_answer', 'response_cache', 'deterministic']);
@@ -123,21 +158,16 @@ export function foldSpendSavings(slices: readonly UsageSlice[], book: PriceBook)
     // price for that model, not left unpriced at $0.
     const price = listPriceOf(book, g.model);
     const pricing = price ? { prompt: price.input, completion: price.output } : undefined;
+    const value = g.value ?? valueOfSlice(g, book);
     if (g.unpriced) spend.unpricedTokens += g.total;
-    else if (g.byo && pricing) {
-      yourKeyMc += computeCostMillicents(pricing, {
-        promptTokens: g.prompt, completionTokens: g.completion, totalTokens: g.total,
-        cacheReadTokens: g.cacheRead, cacheCreationTokens: g.cacheCreation,
-      });
-    }
+    else if (g.byo && pricing) yourKeyMc += value.yourKeyMc;
     // Compaction and recall on real calls — split by the same price the writer used.
     if (pricing && !g.unpriced) {
-      addSaving(acc, 'context_trim', Math.round(g.savedPrompt * pricing.prompt * 100_000), g.savedPrompt, g.trimCalls, true);
-      addSaving(acc, 'recall_overhead', -Math.round(g.recallPrompt * pricing.prompt * 100_000), -g.recallPrompt, g.recallCalls, true);
+      addSaving(acc, 'context_trim', value.trimMc, g.savedPrompt, g.trimCalls, true);
+      addSaving(acc, 'recall_overhead', value.recallMc, -g.recallPrompt, g.recallCalls, true);
       // The provider's own prompt cache: a cache READ costs 0.1× input (saves 0.9×); a
       // cache WRITE costs 1.25× (gives back 0.25×).
-      const net = (g.cacheRead * (1 - CACHE_READ_MULTIPLIER) - g.cacheCreation * (CACHE_CREATION_MULTIPLIER - 1)) * pricing.prompt;
-      addSaving(acc, 'prompt_cache', Math.round(net * 100_000), g.cacheRead, g.cacheCalls, false);
+      addSaving(acc, 'prompt_cache', value.cacheNetMc, g.cacheRead, g.cacheCalls, false);
     } else {
       addSaving(acc, 'context_trim', 0, g.savedPrompt, g.trimCalls, true);
       addSaving(acc, 'recall_overhead', 0, -g.recallPrompt, g.recallCalls, true);
