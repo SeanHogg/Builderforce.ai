@@ -1,4 +1,6 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ healthState: "online", getModels: vi.fn(async () => undefined) }));
 
 vi.mock("vscode", () => ({
   EventEmitter: class {
@@ -8,7 +10,8 @@ vi.mock("vscode", () => ({
   workspace: { getConfiguration: () => ({ get: () => undefined }) },
 }));
 vi.mock("../bfApi", () => ({ getProjectEvermindHead: async () => undefined }));
-vi.mock("../gateway/gateway", () => ({ getModels: async () => undefined, isModelAllowed: () => true }));
+vi.mock("../gateway/gateway", () => ({ getModels: mocks.getModels, isModelAllowed: () => true }));
+vi.mock("../bfApi/platformHealth", () => ({ platformHealth: { state: () => mocks.healthState } }));
 vi.mock("./localModels", () => ({ isLocalModelRef: (model: string) => model.startsWith("local/") }));
 vi.mock("../project/projectState", () => ({ getSelectedProject: () => undefined }));
 vi.mock("./roleModelPin", () => ({ NATIVE_RUN_ROLE: "coder", roleModelPin: () => undefined }));
@@ -31,6 +34,10 @@ describe("the model pick survives a reload", () => {
   // body, which then binds a store on a module the NEXT test shares. Warm it once, outside any test.
   beforeAll(async () => { await import("@seanhogg/builderforce-brain-embedded"); }, 120_000);
   beforeEach(() => vi.resetModules());
+  afterEach(() => {
+    mocks.healthState = "online";
+    mocks.getModels.mockClear();
+  });
 
   it("restores the saved pick at activation", async () => {
     const store = memento();
@@ -62,5 +69,14 @@ describe("the model pick survives a reload", () => {
     const state = await import("./modelState");
     state.bindModelPickStore(store as never);
     expect(await state.resolveEffectiveModelChoice({} as never)).toEqual({});
+  });
+
+  it("keeps a gateway pin without reading the catalog while the platform is unreachable", async () => {
+    mocks.healthState = "unreachable";
+    const state = await import("./modelState");
+    state.bindModelPickStore(memento() as never);
+    state.setSelectedModel("direct/kimi-code/k3");
+    expect(await state.resolveEffectiveModelChoice({} as never)).toMatchObject({ model: "direct/kimi-code/k3" });
+    expect(mocks.getModels).not.toHaveBeenCalled();
   });
 });

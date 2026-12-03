@@ -1409,7 +1409,7 @@ firewall rule (Windows) denies all egress:
 This test is the gate for claiming offline in release notes.
 
 **Remaining (verified 2026-11-17):**
-- The harness exists (`qa-e2e/tests/vsix-offline-acceptance.spec.ts`, `qa-e2e/src/vsix-offline/{egress,launch,ns-listen}.ts`, d6ba59ae2) but no workflow runs it: `.github/workflows` has no `vsix-offline` / `offline-acceptance` job, so it gates nothing.
+- `release.yml` `offline-work-acceptance` runs the packaged VSIX in a network namespace (`run-isolated-offline-vsix.sh` → `test-integration/runTests.ts --offline`, plus `--inject`), covering local work, restart and sync replay. Still open: no CI stage runs an agent turn offline. The A6 Playwright agent-run stage (`qa-e2e/tests/vsix-offline-acceptance.spec.ts`) skips without `BF_A6_LOCAL_MODEL`.
 - No recorded passing run.
 
 ### §A7 The visualizer draws from the local projection — acceptance only

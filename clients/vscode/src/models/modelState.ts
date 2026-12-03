@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { routingModeForSelection, type ChatModelSelection } from "@seanhogg/builderforce-brain-embedded";
 import { getProjectEvermindHead } from "../bfApi";
+import { platformHealth } from "../bfApi/platformHealth";
 import { getModels, isModelAllowed } from "../gateway/gateway";
 import { isLocalModelRef } from "./localModels";
 import { getSelectedProject } from "../project/projectState";
@@ -193,6 +194,8 @@ async function entitled(
   // perfectly good local pin the moment the user signed in — the exact failure this
   // function exists to prevent, inverted.
   if (isLocalModelRef(model)) return model;
+  // Known unreachable: the catalog cannot answer, and the pin is honoured as it would be on a failed read.
+  if (platformHealth.state() === "unreachable") return model;
   const choices = await getModels(secrets).catch(() => undefined);
   if (!choices) return model;
   return isModelAllowed(choices, model) ? model : undefined;

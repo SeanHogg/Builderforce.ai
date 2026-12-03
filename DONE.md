@@ -1,3 +1,9 @@
+## ✅ RESOLVED 2026-12-03 — VSIX local-first verification
+
+- **Verified by inspection.** Activation awaits no network call. Chats, transcripts, tickets, policy snapshots, project facts and the usage ledger write through `LocalFirstTransaction` in `globalStorageUri`; server sync stays off until `synchronize` is granted. The outbox pauses while the platform is unreachable and replays after. `routeRequiresSignIn` lets local routes run signed out. Signed in and offline, policy falls back to the cache, then the 24 h snapshot, and fails closed for managed work with none. `release.yml` runs the packaged VSIX in a network namespace (create, restart, read, sync replay).
+- **Defect fixed.** A signed-in run awaited `getModels` through `entitled` before `startRun`; the read was a bare `fetch` with no timeout, so dropped packets held the run for undici's 300 s. `getModels` and `getPremiumCatalog` (`gateway/gateway.ts`) now carry a 10 s deadline and report through `trackReachability`; `entitled` (`models/modelState.ts`) keeps the pin without a read while `platformHealth` is `unreachable`. Tests in `modelState.test.ts` and `gatewayModelsTimeout.test.ts`.
+- **Still open.** No CI stage runs an agent turn offline (WC-G011).
+
 ## ✅ RESOLVED 2026-12-02 — Workspace convergence (UP-G020, UP-G021) and push guards
 
 - **Push guard: `lib/api.ts` size.** The IDE ↔ repo bridge moved to `frontend/src/lib/ideRepoApi.ts`; `api.ts` exports `projectsRequest` for it. `RepoSyncControl.tsx` and `GitHubDeployPanel.tsx` import from the new file.

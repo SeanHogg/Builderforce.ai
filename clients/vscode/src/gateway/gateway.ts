@@ -220,6 +220,8 @@ export function getWebBaseUrl(): string {
  */
 let modelsCache: { ts: number; data: ModelChoices } | undefined;
 const MODELS_TTL_MS = 5 * 60_000;
+/** A model-list read sits on a run's start path; offline it must fail fast, not hold the run for undici's 300 s. */
+const GATEWAY_READ_TIMEOUT_MS = 10_000;
 
 /** One model served through a tenant's OWN connected provider account (BYO). Mirrors
  *  `byoModelsFor()` in the API's llmRoutes — `vendor` is the provider key the settings
@@ -337,9 +339,10 @@ export async function getModels(
   const key = await getApiKey(secrets);
   if (!key) throw new Error(NOT_SIGNED_IN);
   const headers = gatewayAuthHeaders(key);
-  const res = await fetch(`${getBaseUrl()}/llm/v1/models`, {
+  const res = await trackReachability(fetch(`${getBaseUrl()}/llm/v1/models`, {
     headers,
-  });
+    signal: AbortSignal.timeout(GATEWAY_READ_TIMEOUT_MS),
+  }));
   observeGatewayResponse(res, headers);
   if (!res.ok) throw new Error(`models_failed_${res.status}`);
   const json = (await res.json()) as ModelsResponse;
@@ -429,7 +432,10 @@ async function getConfiguredModels(secrets: vscode.SecretStorage): Promise<Array
  * picked for. Same filter the web picker's coding variant applies.
  */
 async function getPremiumCatalog(): Promise<string[]> {
-  const res = await fetch(`${getBaseUrl()}/llm/v1/catalog`, { headers: { accept: "application/json" } });
+  const res = await trackReachability(fetch(`${getBaseUrl()}/llm/v1/catalog`, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(GATEWAY_READ_TIMEOUT_MS),
+  }));
   if (!res.ok) throw new Error(`catalog_failed_${res.status}`);
   const json = (await res.json()) as { data?: CatalogModel[] };
   return (json.data ?? [])
