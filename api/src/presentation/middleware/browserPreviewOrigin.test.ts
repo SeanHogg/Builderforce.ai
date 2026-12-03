@@ -75,7 +75,7 @@ describe.each([['the shared host', 'preview.builderforce.ai'], ['an app host', A
     );
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('origin-agent-cluster')).toBe('?1');
-    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('cache-control')).toBe('no-store, no-transform');
     expect(res.headers.get('cross-origin-embedder-policy')).toBe('credentialless');
     expect(res.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
     expect(await res.text()).toContain('bfwc:relay-ready');
