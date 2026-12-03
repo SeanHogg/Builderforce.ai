@@ -61,6 +61,27 @@ describe("SpecifierIndex", () => {
     expect(index.sizes).toEqual({ unresolved: 0, stems: 0 });
   });
 
+  it("regression: a bare package with no added path of its name is never put to the resolver", () => {
+    const index = new SpecifierIndex();
+    index.add("a.ts", facts({ specifier: "react" }, { specifier: "lodash/get" }));
+    const asked: string[] = [];
+    const resolve = (_from: string, spec: string) => { asked.push(spec); return undefined; };
+    expect(index.affected(["x.ts"], [], resolve).size).toBe(0);
+    expect(asked).toEqual([]);
+  });
+
+  it("a specifier is put to the resolver when an added path bears its name (an alias can map it), and a directory specifier always is", () => {
+    const index = new SpecifierIndex();
+    index.add("a.ts", facts({ specifier: "@/x" }));
+    index.add("b.ts", facts({ specifier: "../" }));
+    index.add("c.ts", facts({ specifier: "pkg.mod" }));
+    const asked: string[] = [];
+    const resolve = (_from: string, spec: string) => { asked.push(spec); return undefined; };
+    index.affected(["src/x.ts", "pkg/mod.py"], [], resolve);
+    expect(asked.sort()).toEqual(["../", "@/x", "pkg.mod"]);
+    expect([...index.affected(["src/x.ts"], [], (_f, s) => (s === "@/x" ? "src/x.ts" : undefined))]).toEqual(["a.ts"]);
+  });
+
   it("an unresolved group is answered once for all its importers (one resolver call per group, not per file)", () => {
     const index = new SpecifierIndex();
     for (const n of ["a", "b", "c"]) index.add(`${n}.ts`, facts({ specifier: "./x" }));

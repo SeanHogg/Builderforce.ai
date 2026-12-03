@@ -6,7 +6,9 @@
  * pointer, written nowhere — so until this runs the rows exist only in the main journal's old frames. Folding
  * main in that state would drop them (`view()` holds stubs, not partitioned rows). This module closes the gap:
  *
- *   1. PENDING = a stub of a declared type whose partition has no pointer;
+ *   1. PENDING = every row of a declared type the MAIN journal holds (`held`, learnt from an adopted journal and from
+ *      tailed deltas) whatever its partition's pointer state — a partition can have a pointer AND raw rows in main (an
+ *      older window appended one) and folding main would drop them — plus a stub of a declared type with no pointer;
  *   2. per batch of WHOLE partitions, ONE commit (`commitOpenDelta`, under the cross-window lock): each
  *      partition's frame is appended and fsynced FIRST, then the main frame — the commit point — names the stubs and
  *      pointers AND deletes the rows from main (`deletedRecords` with no `deletedStubs` names a main row);
@@ -16,7 +18,7 @@
  * Crash-safe: a crash after the partition frame and before the main frame leaves main exactly as it was (the rows
  * still in its frames, reads unchanged) and a partition file nothing names; the next run sets that file aside and
  * redoes the batch. A crash after the main frame has the rows only in partitions, the old main frames replayed
- * with their deletion. Idempotent: a promoted partition has a pointer, so it is never pending again. A batch is
+ * with their deletion. A row moved into a partition that already has a pointer is APPENDED to it. A batch is
  * whole partitions because a partition with a pointer is read from its file, never from main rows.
  */
 
@@ -24,12 +26,14 @@ import nodePath from "node:path";
 import {
   partitionDeclarationOf,
   partitionIdOf,
+  stubOf,
   type AnyRecordPartition,
   type LocalEntityType,
   type LocalFirstDelta,
   type LocalFirstSnapshot,
   type LocalRecord,
   type MemoryLocalFirstStore,
+  type RecordPartition,
   type RecordStub,
 } from "@builderforce/local-first";
 import { pruneSetAsidePartitions, setAsideUnreferencedPartitions } from "./localFirstPartitionFiles";
@@ -58,13 +62,13 @@ export function pendingPartitions(
 }
 
 /** The partition ids in `pending` cut into batches of at least `limit` rows (the last may be smaller). */
-export function batchesOf(pending: ReadonlyMap<string, readonly RecordStub[]>, limit: number): string[][] {
+export function batchesOf(pending: ReadonlyMap<string, readonly unknown[]>, limit: number): string[][] {
   const batches: string[][] = [];
   let current: string[] = [];
   let rows = 0;
-  for (const [id, stubs] of pending) {
+  for (const [id, group] of pending) {
     current.push(id);
-    rows += stubs.length;
+    rows += group.length;
     if (rows >= limit) {
       batches.push(current);
       current = [];
@@ -92,6 +96,12 @@ export interface PartitionPromotionPorts {
   declareAll: boolean;
 }
 
+/** What an adopted journal's replayed state offers: its main rows by type, and the stubs. */
+export interface LoadedMainRows {
+  typeRows(entityType: LocalEntityType): ReadonlyMap<string, LocalRecord> | undefined;
+  table: { stub(entityType: LocalEntityType, id: string): RecordStub | undefined };
+}
+
 export interface PartitionPromotion {
   /** Rows of a declared type wait in main, or (when `declareAll`) a declaration is not persisted yet. */
   hasPending(): boolean;
@@ -99,8 +109,10 @@ export interface PartitionPromotion {
   hasPendingRows(): boolean;
   /** A delta this window applied but did not commit itself (another window's tail): rows of a declared type in it make main stale. */
   observe(delta: Pick<LocalFirstDelta, "reset" | "records">): void;
-  /** A whole journal was adopted: check it again. */
-  observeLoaded(): void;
+  /** A whole journal was adopted: check it again, and learn which rows of a declared type its main state holds. */
+  observeLoaded(loaded?: LoadedMainRows): void;
+  /** This window committed `delta` (a row written to its partition supersedes the main copy it held). */
+  settle(delta: Pick<LocalFirstDelta, "records" | "stubs" | "deletedRecords">): void;
   /** Under the open lock when something is pending. Returns the rows moved. */
   promote(): Promise<number>;
   /** The caller holds the lock and main is caught up (a commit's refresh, a reload). Returns the rows moved. */
@@ -108,7 +120,15 @@ export interface PartitionPromotion {
 }
 
 export function createPartitionPromotion(ports: PartitionPromotionPorts): PartitionPromotion {
-  const declaredTypes = new Set(ports.partitions.map((partition) => partition.index.entityType as string));
+  /** `ports.partitions` is live: a journal that declares a type makes it active (`localFirstPartitionedStorage.ts`). */
+  const declaredTypes = (): Set<string> => new Set(ports.partitions.map((partition) => partition.index.entityType as string));
+  const keyOf = (row: { entityType: string; id: string }): string => `${row.entityType}/${row.id}`;
+  /** Every row of a declared type the MAIN journal holds (no stub names it as moved), whatever its partition's pointer. */
+  const held = new Map<string, LocalRecord>();
+  const homeOf = (row: LocalRecord): string | number | undefined => {
+    const partition = ports.partitions.find((candidate) => candidate.index.entityType === row.entityType);
+    return partition ? stubOf(partition as RecordPartition, row)?.home : undefined;
+  };
   /**
    * `view()` builds every row and stub, so the check is NOT run per commit unless something could have changed it:
    * the open, an adopted journal, or a foreign delta that carries a row of a declared type (an older build's write).
@@ -120,31 +140,54 @@ export function createPartitionPromotion(ports: PartitionPromotionPorts): Partit
     const declared = new Set((view.partitionDeclarations ?? []).map((declaration) => declaration.entityType as string));
     return {
       view,
-      pending: pendingPartitions(view, declaredTypes),
+      pending: pendingPartitions(view, declaredTypes()),
       missing: ports.partitions.filter((partition) => !declared.has(partition.index.entityType as string)),
     };
   };
   const check = (): { rows: boolean; declarations: boolean } => {
-    if (!unchecked) return { rows: false, declarations: false };
+    const heldRows = held.size > 0;
+    if (!unchecked) return { rows: heldRows, declarations: false };
     const found = scan();
-    const rows = found.pending.size > 0;
+    const rows = heldRows || found.pending.size > 0;
     const declarations = ports.declareAll && found.missing.length > 0;
     if (!rows && !declarations) unchecked = false;
     return { rows, declarations };
   };
 
-  const commitBatch = async (ids: readonly string[], pending: ReadonlyMap<string, readonly RecordStub[]>, declared: Set<string>): Promise<number> => {
+  /** The rows to move, by partition: the resident rows of a stub with no pointer, and every held main row. */
+  const rowsToMove = async (pending: ReadonlyMap<string, readonly RecordStub[]>): Promise<Map<string, LocalRecord[]>> => {
     const memory = ports.memory();
-    const stubs = ids.flatMap((id) => pending.get(id) ?? []);
-    // The rows are resident (they came out of main); a read of a partition with no pointer loads nothing.
-    const rows = await memory.read(async (tx) => {
-      const found: LocalRecord[] = [];
-      for (const stub of stubs) {
-        const row = await tx.get(stub.entityType, stub.id);
-        if (row) found.push(row);
+    const byKey = new Map<string, LocalRecord>();
+    // The resident rows came out of main; a read of a partition with no pointer loads nothing.
+    await memory.read(async (tx) => {
+      for (const stubs of pending.values()) {
+        for (const stub of stubs) {
+          const row = await tx.get(stub.entityType, stub.id);
+          if (row) byKey.set(keyOf(row), row);
+        }
       }
-      return found;
+      for (const [key, row] of held) {
+        if (byKey.has(key)) continue;
+        // A row this window already wrote a newer version of to its partition is superseded, not moved.
+        const stub = await tx.stub?.(row.entityType, row.id);
+        if (stub && stub.version > row.version) held.delete(key);
+        else byKey.set(key, row);
+      }
     });
+    const groups = new Map<string, LocalRecord[]>();
+    for (const row of byKey.values()) {
+      const home = homeOf(row);
+      if (home === undefined) { held.delete(keyOf(row)); continue; }
+      const id = partitionIdOf(row.entityType, home);
+      const group = groups.get(id);
+      if (group) group.push(row);
+      else groups.set(id, [row]);
+    }
+    return groups;
+  };
+
+  const commitBatch = async (ids: readonly string[], groups: ReadonlyMap<string, readonly LocalRecord[]>, declared: Set<string>): Promise<number> => {
+    const rows = ids.flatMap((id) => groups.get(id) ?? []);
     if (rows.length === 0) return 0;
     const declarations = ports.partitions
       .filter((partition) => rows.some((row) => row.entityType === partition.index.entityType) && !declared.has(partition.index.entityType))
@@ -157,7 +200,8 @@ export function createPartitionPromotion(ports: PartitionPromotionPorts): Partit
     };
     await ports.commitOpenDelta(delta);
     for (const declaration of declarations) declared.add(declaration.entityType);
-    memory.evictPartitions(ids);
+    for (const row of rows) held.delete(keyOf(row));
+    ports.memory().evictPartitions(ids);
     return rows.length;
   };
 
@@ -184,9 +228,10 @@ export function createPartitionPromotion(ports: PartitionPromotionPorts): Partit
     const { view, pending } = scan();
     const declared = new Set((view.partitionDeclarations ?? []).map((declaration) => declaration.entityType as string));
     let moved = 0;
-    if (pending.size > 0) {
+    const groups = await rowsToMove(pending);
+    if (groups.size > 0) {
       await clearLeftovers(pending);
-      for (const batch of batchesOf(pending, PROMOTION_BATCH_ROWS)) moved += await commitBatch(batch, pending, declared);
+      for (const batch of batchesOf(groups, PROMOTION_BATCH_ROWS)) moved += await commitBatch(batch, groups, declared);
     }
     if (ports.declareAll) await declareMissing(declared);
     unchecked = false; // reached only when every commit above landed
@@ -200,10 +245,30 @@ export function createPartitionPromotion(ports: PartitionPromotionPorts): Partit
     },
     hasPendingRows: () => check().rows,
     observe(delta) {
-      if (delta.reset || (delta.records ?? []).some((row) => declaredTypes.has(row.entityType as string))) unchecked = true;
+      if (delta.reset) held.clear();
+      for (const gone of delta.deletedRecords ?? []) held.delete(keyOf(gone));
+      const stubbed = new Set((delta.stubs ?? []).map(keyOf));
+      for (const row of delta.records ?? []) {
+        if (!stubbed.has(keyOf(row)) && homeOf(row) !== undefined) held.set(keyOf(row), row);
+      }
+      if (delta.reset || (delta.records ?? []).some((row) => declaredTypes().has(row.entityType as string))) unchecked = true;
     },
-    observeLoaded() {
+    observeLoaded(loaded) {
       unchecked = true;
+      if (!loaded) return; // nothing learnt about main's rows: keep what is held
+      held.clear();
+      for (const type of declaredTypes()) {
+        for (const row of loaded?.typeRows(type as LocalEntityType)?.values() ?? []) {
+          if (homeOf(row) === undefined) continue;
+          const stub = loaded?.table.stub(row.entityType, row.id);
+          if (!stub || stub.version <= row.version) held.set(keyOf(row), row);
+        }
+      }
+    },
+    settle(delta) {
+      const stubbed = new Set((delta.stubs ?? []).map(keyOf));
+      for (const row of delta.records ?? []) if (stubbed.has(keyOf(row))) held.delete(keyOf(row));
+      for (const gone of delta.deletedRecords ?? []) held.delete(keyOf(gone));
     },
     async promote() {
       if (!this.hasPending()) return 0; // the usual open never takes the lock for this

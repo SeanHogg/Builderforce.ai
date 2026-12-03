@@ -10,7 +10,7 @@ describe('the editor knowledge source: history', () => {
         calls.push(call);
         return { commits: [{ sha: 'a', title: 'one', at: '2026-01-01T00:00:00Z', refs: ['r1'], author: 'Sean' }, { sha: 'b', title: 'two', at: '2026-01-02T00:00:00Z', refs: [] }] } as T;
       },
-      onEvent: () => () => undefined,
+      onEvent: () => () => undefined, onGraphPart: () => () => undefined,
     };
     const out = await createHostKnowledgeGraphSource(t).history!('root');
     expect(calls).toEqual([{ op: 'history', rootId: 'root' }]);

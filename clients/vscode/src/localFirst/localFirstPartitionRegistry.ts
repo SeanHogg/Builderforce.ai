@@ -26,6 +26,22 @@ export const VSIX_PARTITIONS: readonly AnyRecordPartition[] = [MESSAGE_PARTITION
 export const PARTITION_PROMOTION_ENABLED = false;
 
 /**
+ * The partitions this build ACTIVELY partitions (routes writes to, declares in the journal), given the types the loaded
+ * journal already declares. Flag on: all of `VSIX_PARTITIONS`. Flag off (the EXPAND step): only `MESSAGE_PARTITION`
+ * (every older build knows it) plus any type the journal ALREADY declares, so this build still reads and writes a
+ * store a later CONTRACT build wrote, but never makes an older build meet a partition type it lacks. A row of a type
+ * that is not active stays an ordinary row in main.
+ */
+export function activePartitions(
+  declaredInJournal: Iterable<string>,
+  enabled: boolean = PARTITION_PROMOTION_ENABLED,
+): readonly AnyRecordPartition[] {
+  if (enabled) return VSIX_PARTITIONS;
+  const declared = new Set(declaredInJournal);
+  return VSIX_PARTITIONS.filter((partition) => partition === MESSAGE_PARTITION || declared.has(partition.index.entityType as string));
+}
+
+/**
  * Usage rows older than this are folded into daily aggregates (`foldUsageBefore`). It is the route report's own
  * window (`REPORT_DAYS` in `models/pipelineRouteReport.ts` is defined AS this), the longest span any reader looks
  * back over row by row.

@@ -20,7 +20,7 @@
  * `.builderforce/ignore` rules are applied by `planReview`. Pure: no `fs`, no `crypto`.
  */
 
-import { CONTENT_HASH_RULE, contentHash, mediaTypeOfPath, memoryHashCache, msToNs, type DirectorySource, type GitHints, type HashCache } from '@seanhogg/builderforce-memory/knowledge';
+import { CONTENT_HASH_RULE, contentHash, mediaTypeOfPath, memoryHashCache, msToNs, type DirectorySource, type GitHints, type HashCache, type ListingGap, type ListingReport } from '@seanhogg/builderforce-memory/knowledge';
 import type { SourceDocument } from '@seanhogg/builderforce-memory/ingest';
 import { isSkippedDirName, isVcsMetadataName, WORKSPACE_SKIP_DIRS, type SkippedFolder, toPosixPath, toRepoKey } from '@builderforce/code/walk';
 import { isBuilderforceState, listsFile, newWalkState, walkKnowledgeTree } from './knowledgeWalk.js';

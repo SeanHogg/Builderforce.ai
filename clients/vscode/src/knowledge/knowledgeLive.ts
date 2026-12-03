@@ -26,7 +26,7 @@ import { detectPendingChanges, watchPendingChanges } from "../git/gitChanges";
 import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
 import { createDirectorySource } from "./vscodeDirectorySource";
 import { vscodeKnowledgeFs } from "./knowledgeFs";
-import type { KnowledgeGraphPatch } from "./knowledgeProtocol";
+import { liveLoadId, type KnowledgeGraphPatch } from "./knowledgeProtocol";
 import { rootById, type KnowledgeRoot } from "./knowledgeRoots";
 import { rootModules } from "./rootModules";
 import { indexerWatches, onIndexedFacts, onIndexerWatching, trackLiveBatch } from "./indexLevels";
@@ -124,7 +124,7 @@ export function subscribeLiveGraph(
       // already holds sends nothing at all (`knowledgeViewLoad.ts`).
       const out = await loadForwarded(
         { secrets, post: handlers.forwarded.post },
-        { rootId, query: queryOf?.(rootId) ?? {}, loadId: `live-${handlers.forwarded.stream}-${++forwardedLoads}`, ...(lastVersion ? { knownVersion: lastVersion } : {}) },
+        { rootId, query: queryOf?.(rootId) ?? {}, loadId: liveLoadId(handlers.forwarded.stream, ++forwardedLoads), ...(lastVersion ? { knownVersion: lastVersion } : {}) },
         UNTIMED, signal,
       );
       if (out.kind === "none" || !live) return undefined;

@@ -53,6 +53,11 @@ const fs = nodeFs.promises;
 export interface PartitionedStorageConfig {
   directory: string;
   partitions: readonly AnyRecordPartition[];
+  /**
+   * Which of `partitions` are ACTIVE (route a write, get declared) given the types the loaded journal already declares.
+   * Default: all of them. The EXPAND step narrows it (`activePartitions` in `localFirstPartitionRegistry.ts`).
+   */
+  select?: (declaredInJournal: ReadonlySet<string>) => readonly AnyRecordPartition[];
   lock: LocalFirstFileLock;
   openWaitMs: number;
   compaction?: Partial<JournalCompactionPolicy>;
@@ -75,6 +80,7 @@ export interface PartitionHost {
 
 export interface PartitionedStorage {
   readonly loader: PartitionLoader;
+  /** The ACTIVE partitions: a live array, re-selected whenever a journal is adopted. */
   readonly partitions: readonly AnyRecordPartition[];
   readonly pointers: PointerTracker;
   readonly commit: PartitionCommit;
@@ -115,7 +121,10 @@ export interface PartitionedStorage {
 }
 
 export function createPartitionedStorage(config: PartitionedStorageConfig): PartitionedStorage {
-  const { directory, partitions } = config;
+  const { directory } = config;
+  const select = config.select ?? (() => config.partitions);
+  // LIVE: the memory store, the commit protocol and every module below hold these arrays, so `reselect` updates them all.
+  const partitions: AnyRecordPartition[] = [...select(new Set())];
   const pointers = new PointerTracker();
   let host!: PartitionHost;
   let onDamaged!: ReturnType<typeof createPartitionRecovery>;
@@ -124,6 +133,13 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
   const damaged: ReturnType<typeof createPartitionRecovery> = (id, pointer, reason) => onDamaged(id, pointer, reason);
   const types = partitions.map(partitionDeclarationOf);
   const byType = new Map(partitions.map((partition) => [partition.index.entityType, partition as RecordPartition]));
+  const reselect = (declaredInJournal: ReadonlySet<string>): void => {
+    const next = select(declaredInJournal);
+    partitions.splice(0, partitions.length, ...next);
+    types.splice(0, types.length, ...next.map(partitionDeclarationOf));
+    byType.clear();
+    for (const partition of next) byType.set(partition.index.entityType, partition as RecordPartition);
+  };
 
   const commit = createPartitionCommit({ directory, pointers, types, onDamaged: damaged });
   const loader = createPartitionLoader({
@@ -154,7 +170,13 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
     loader,
     partitions,
     pointers,
-    commit,
+    commit: {
+      prepare: (delta, first, snapshotAfter) => commit.prepare(delta, first, snapshotAfter),
+      committed(delta) {
+        commit.committed(delta);
+        promotion?.settle(delta); // a row written to its partition supersedes the main copy it held
+      },
+    },
     bind(bound) {
       host = bound;
       onDamaged = createPartitionRecovery({
@@ -204,6 +226,9 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
 
     adopted(loaded) {
       const table = loaded.state?.table;
+      // What the journal already declares decides which types this build actively partitions (before the state is configured).
+      reselect(new Set((table?.view().partitionDeclarations ?? []).map((declaration) => declaration.entityType as string)));
+      promotion?.observeLoaded(loaded.state ?? { typeRows: () => undefined, table: { stub: () => undefined } });
       pointers.seed(table && Object.fromEntries(table.allPartitionIds().flatMap((id) => {
         const pointer = table.pointer(id);
         return pointer ? [[id, pointer] as const] : [];

@@ -14,7 +14,7 @@ function transport(answers: Record<string, unknown> = {}) {
       calls.push(call);
       return answers[call.op] as T;
     },
-    onEvent: () => () => undefined,
+    onEvent: () => () => undefined, onGraphPart: () => () => undefined,
   };
   return { t, calls };
 }

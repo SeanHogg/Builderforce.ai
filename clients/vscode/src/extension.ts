@@ -51,7 +51,7 @@ import { modelChoiceLabels } from "./models/modelChoiceLabels";
 import { buildModelItems, installStepDurability, modelCategoryLabel, type ChatModelSelection, type ModelCategory, type ModelChoiceLabels, NOT_SIGNED_IN } from "@seanhogg/builderforce-brain-embedded";
 import { watchDroppedWorkspace } from "./workspace/workspaceDrop";
 import { SELECTED_TENANT_KEY, getSelectedProject, initProjectState, onProjectChange, setSelectedProject, type SelectedProject } from "./project/projectState";
-import { clearLastSeen } from "./knowledge/knowledgeLastSeen";
+import { clearLastSeenEverywhere } from "./knowledge/knowledgeLastSeenHost";
 import { getProjectNames, invalidateProjectNames } from "./project/projectNames";
 import { newAiProject } from "./projects/newAiProject";
 import { createLocalProjectInteractive, createProjectInteractive } from "./projects/createProjectInteractive";
@@ -1440,7 +1440,7 @@ async function signOut(
   await context.globalState.update(SELECTED_TENANT_KEY, undefined);
   setGroundingSummary(undefined);
   setSelectedProject(undefined);
-  await clearLastSeen(context.globalStorageUri.fsPath); // the next sign-in may be another account's: its graphs are not shown
+  await clearLastSeenEverywhere(context.globalStorageUri.fsPath); // the next sign-in may be another account's: its graphs are not shown
   if (!opts.quiet) vscode.window.showInformationMessage("BuilderForce: signed out.");
   refreshAuthBoundSurfaces();
 }

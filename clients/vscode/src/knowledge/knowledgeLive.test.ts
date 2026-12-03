@@ -2,14 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   log: vi.fn(),
-  loadGraph: vi.fn(async (_s: unknown, _root: string, _q?: unknown) => ({ scope: { rootId: "r" }, nodes: [], edges: [], findings: [] })),
+  /** The forwarded load (the worker builds, parts go to the webview): answers a graph by default; args are (host, call, timer, signal). */
+  loadForwarded: vi.fn(async (_host: unknown, call: { loadId: string }, _timer?: unknown, _signal?: AbortSignal) => ({
+    kind: "graph" as const,
+    reply: { forwardedGraph: { loadId: call.loadId, head: { scope: { rootId: "r" }, nodes: [], edges: [], findings: [] }, version: "v1", parts: {} } },
+    summary: { version: "v1", digest: "d", counts: {} },
+  })),
   reviewed: [] as Array<(rootId: string) => void>,
   onEdited: undefined as ((paths: string[]) => void) | undefined,
   hashes: new Map<string, string>(),
 }));
 
+vi.mock("./knowledgeViewLoad", () => ({ loadForwarded: mocks.loadForwarded }));
 vi.mock("./knowledgeService", () => ({
-  loadGraph: mocks.loadGraph,
   log: mocks.log,
   onKnowledgeChanged: (cb: (rootId: string) => void) => { mocks.reviewed.push(cb); return () => undefined; },
   openRoot: () => ({ store: {}, manifest: {} }),
@@ -35,7 +40,11 @@ import { GRAPH_BUILD_ABORTED } from "./graphBuildErrors";
 import { PATCH_MAX_FILES } from "./livePatch";
 
 const secrets = {} as never;
-const handlers = () => ({ onGraph: vi.fn(), onPatch: vi.fn() });
+/** `onGraph` is the forwarded refresh's push (a head + summary, never a graph): aliased at the top for the assertions. */
+const handlers = () => {
+  const onGraph = vi.fn();
+  return { onGraph, onPatch: vi.fn(), forwarded: { stream: "live-1", post: vi.fn(), onGraph } };
+};
 /** Past the whole-graph refresh window (which opens from the subscription: the Run's own load). */
 const WINDOW = FULL_REFRESH_MIN_MS + 1_000;
 
@@ -53,20 +62,22 @@ async function refreshOnce(queryOf?: (rootId: string) => { focus?: string[]; max
 describe("the editor's Live refresh of a running root", () => {
   it("re-reads the graph by the query the view last loaded the root with", async () => {
     await refreshOnce(() => ({ focus: ["src:r::a.md"], maxNodes: 50 }));
-    expect(mocks.loadGraph).toHaveBeenCalledWith(secrets, "r", { focus: ["src:r::a.md"], maxNodes: 50 }, undefined, undefined, { signal: expect.any(AbortSignal), view: true });
+    expect(mocks.loadForwarded).toHaveBeenCalledWith(
+      expect.objectContaining({ secrets }), expect.objectContaining({ rootId: "r", query: { focus: ["src:r::a.md"], maxNodes: 50 } }), expect.anything(), expect.any(AbortSignal),
+    );
   });
 
   it("asks that of the root it watches, and falls back to an unfocused read when the view recorded none", async () => {
     const queryOf = vi.fn(() => undefined);
     await refreshOnce(queryOf);
     expect(queryOf).toHaveBeenCalledWith("r");
-    expect(mocks.loadGraph).toHaveBeenCalledWith(secrets, "r", undefined, undefined, undefined, { signal: expect.any(AbortSignal), view: true });
+    expect(mocks.loadForwarded).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ rootId: "r", query: {} }), expect.anything(), expect.any(AbortSignal));
   });
 
   it("aborts the build in flight on unlive, and an aborted build is a quiet return (not an error, no push)", async () => {
     let signal: AbortSignal | undefined;
-    mocks.loadGraph.mockImplementationOnce((_s: unknown, _r: string, _q?: unknown, _t?: unknown, _n?: unknown, options?: { signal?: AbortSignal }) => {
-      signal = options?.signal;
+    mocks.loadForwarded.mockImplementationOnce((_h: unknown, _c: unknown, _t?: unknown, abort?: AbortSignal) => {
+      signal = abort;
       return new Promise((_resolve, reject) => {
         signal?.addEventListener("abort", () => reject(Object.assign(new Error(GRAPH_BUILD_ABORTED), { code: GRAPH_BUILD_ABORTED })));
       }) as never;
@@ -91,17 +102,17 @@ describe("the editor's Live refresh of a running root", () => {
     await vi.advanceTimersByTimeAsync(0);
     mocks.reviewed[0]!("r");
     await vi.advanceTimersByTimeAsync(WINDOW);
-    expect(mocks.loadGraph).not.toHaveBeenCalled(); // skipped: the view's load brings a fresh graph
+    expect(mocks.loadForwarded).not.toHaveBeenCalled(); // skipped: the view's load brings a fresh graph
     view.end(); // the skipped refresh asks again by itself: no top-up is lost
     await vi.advanceTimersByTimeAsync(0);
-    expect(mocks.loadGraph).toHaveBeenCalledTimes(1);
+    expect(mocks.loadForwarded).toHaveBeenCalledTimes(1);
     stop();
   });
 
   it("a view load of the root stops the refresh building for it (quietly)", async () => {
     let signal: AbortSignal | undefined;
-    mocks.loadGraph.mockImplementationOnce((_s: unknown, _r: string, _q?: unknown, _t?: unknown, _n?: unknown, options?: { signal?: AbortSignal }) => {
-      signal = options?.signal;
+    mocks.loadForwarded.mockImplementationOnce((_h: unknown, _c: unknown, _t?: unknown, abort?: AbortSignal) => {
+      signal = abort;
       return new Promise((_resolve, reject) => {
         signal?.addEventListener("abort", () => reject(Object.assign(new Error(GRAPH_BUILD_ABORTED), { code: GRAPH_BUILD_ABORTED })));
       }) as never;
@@ -124,7 +135,7 @@ describe("the editor's Live refresh of a running root", () => {
     const h = handlers();
     const stop = subscribeLiveGraph(secrets, "r", h);
     await vi.advanceTimersByTimeAsync(5 * WINDOW);
-    expect(mocks.loadGraph).not.toHaveBeenCalled();
+    expect(mocks.loadForwarded).not.toHaveBeenCalled();
     expect(h.onGraph).not.toHaveBeenCalled();
     stop();
   });
@@ -139,7 +150,7 @@ describe("the editor's Live refresh of a running root", () => {
     mocks.reviewed[0]!("r");
     await vi.advanceTimersByTimeAsync(WINDOW);
     // The burst produced ONE rebuild + push, not three.
-    expect(mocks.loadGraph).toHaveBeenCalledTimes(1);
+    expect(mocks.loadForwarded).toHaveBeenCalledTimes(1);
     expect(h.onGraph).toHaveBeenCalledTimes(1);
     stop();
   });
@@ -162,24 +173,32 @@ describe("the editor's Live refresh of a running root", () => {
     stop();
   });
 
-  it("drops a re-push whose graph identity AND changed-set match the last push (no-op guard)", async () => {
-    // A graph WITH a real identity: same digest + counts every time.
-    const identified = {
-      scope: { rootId: "r", packs: [], digest: "abc123" },
-      nodes: [], edges: [], findings: [],
-      stats: { sources: 5, nodes: 10, edges: 20, stale: 0, truncated: false },
-    };
-    mocks.loadGraph.mockResolvedValue(identified as never);
+  it("a build on the version the view already holds is answered `unchanged`: nothing is pushed, and the next ask names that version", async () => {
     const h = handlers();
     const stop = subscribeLiveGraph(secrets, "r", h);
     await vi.advanceTimersByTimeAsync(0);
     mocks.reviewed[0]!("r");
     await vi.advanceTimersByTimeAsync(WINDOW);
     expect(h.onGraph).toHaveBeenCalledTimes(1);
-    // Same picture again: the no-op guard drops it (the view would re-layout identically).
+    mocks.loadForwarded.mockResolvedValueOnce({ kind: "unchanged", reply: { unchanged: { version: "v1" } } } as never);
     mocks.reviewed[0]!("r");
     await vi.advanceTimersByTimeAsync(WINDOW);
+    expect(mocks.loadForwarded).toHaveBeenCalledTimes(2);
+    expect(mocks.loadForwarded.mock.calls[1]![1]).toMatchObject({ knownVersion: "v1" });
     expect(h.onGraph).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("regression: each refresh's parts travel under an id of this subscription's stream, never reused", async () => {
+    const h = handlers();
+    const stop = subscribeLiveGraph(secrets, "r", h);
+    await vi.advanceTimersByTimeAsync(0);
+    mocks.reviewed[0]!("r");
+    await vi.advanceTimersByTimeAsync(WINDOW);
+    mocks.reviewed[0]!("r");
+    await vi.advanceTimersByTimeAsync(WINDOW);
+    const ids = mocks.loadForwarded.mock.calls.map((c) => (c[1] as { loadId: string }).loadId);
+    expect(ids).toEqual(["live-live-1-1", "live-live-1-2"]);
     stop();
   });
 });
@@ -196,9 +215,9 @@ describe("the editor's Live deltas of a running root", () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(h.onPatch).toHaveBeenCalledTimes(1);
     expect(h.onPatch.mock.calls[0]![0]).toMatchObject({ rootId: "r", files: ["src:r::src/a.ts"], stale: ["src:r::src/a.ts"], changed: ["src/a.ts"], edited: ["src/a.ts"] });
-    expect(mocks.loadGraph).not.toHaveBeenCalled();
+    expect(mocks.loadForwarded).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(WINDOW);
-    expect(mocks.loadGraph).toHaveBeenCalledTimes(1);
+    expect(mocks.loadForwarded).toHaveBeenCalledTimes(1);
     stop();
   });
 
@@ -230,8 +249,8 @@ describe("the editor's Live deltas of a running root", () => {
     mocks.onEdited!(Array.from({ length: PATCH_MAX_FILES + 1 }, (_, i) => `f${i}.ts`));
     await vi.advanceTimersByTimeAsync(WINDOW);
     expect(h.onPatch).not.toHaveBeenCalled();
-    expect(mocks.loadGraph).toHaveBeenCalledTimes(1);
-    expect(h.onGraph.mock.calls[0]![1]).toHaveLength(PATCH_MAX_FILES + 1);
+    expect(mocks.loadForwarded).toHaveBeenCalledTimes(1);
+    expect(h.onGraph.mock.calls[0]![0].changed).toHaveLength(PATCH_MAX_FILES + 1);
     stop();
   });
 });

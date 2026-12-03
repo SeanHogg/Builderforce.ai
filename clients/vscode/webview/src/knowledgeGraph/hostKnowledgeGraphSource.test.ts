@@ -49,6 +49,7 @@ function fakeHost(opts: { cancel?: boolean; fail?: boolean; holdPlan?: boolean; 
       }
     },
     onEvent(cb) { listeners.add(cb); return () => listeners.delete(cb); },
+    onGraphPart: () => () => undefined,
   };
   const planStream = (): string => (calls.find((c) => c.op === 'plan') as Extract<KnowledgeCall, { op: 'plan' }>).stream;
   return { t, calls, emit, listeners, planStream };
@@ -225,8 +226,8 @@ describe('the editor knowledge source — the rest of the port', () => {
     const got: KnowledgeGraph[] = [];
     const stop = source.subscribeLive!('ws', (g) => got.push(g));
     const live = host.calls.find((c) => c.op === 'live') as Extract<KnowledgeCall, { op: 'live' }>;
-    host.emit({ stream: live.stream, type: 'graph', graph: GRAPH, changed: ['a.md'] });
-    host.emit({ stream: 'elsewhere', type: 'graph', graph: GRAPH, changed: [] });
+    host.emit({ stream: live.stream, type: 'graphForwarded', loadId: `live-${live.stream}-1`, head: GRAPH, changed: ['a.md'], parts: {} });
+    host.emit({ stream: 'elsewhere', type: 'graphForwarded', loadId: 'live-elsewhere-1', head: GRAPH, changed: [], parts: {} });
     stop();
     expect(got).toHaveLength(1);
     expect(seen[0]?.changed).toEqual(['a.md']);
@@ -251,9 +252,33 @@ describe('the editor knowledge source — the rest of the port', () => {
   it('asks the host for the last-seen graph, and reads a failed call as nothing remembered', async () => {
     const host = fakeHost();
     expect(await createHostKnowledgeGraphSource(host.t).lastSeen!()).toBeNull();
-    expect(host.calls.at(-1)).toEqual({ op: 'lastSeen' });
-    const broken: KnowledgeTransport = { call: () => Promise.reject(new Error('no host')), onEvent: () => () => undefined };
-    expect(await createHostKnowledgeGraphSource(broken).lastSeen!()).toBeNull();
+    expect(host.calls.at(-1)).toEqual({ op: 'lastSeen', loadId: expect.stringMatching(/^seen-\d+$/) });
+    const broken: KnowledgeTransport = { call: () => Promise.reject(new Error('no host')), onEvent: () => () => undefined, onGraphPart: () => () => undefined };
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await createHostKnowledgeGraphSource(broken).lastSeen!()).toBeNull();
+      // regression: the failure is reported, never swallowed.
+      expect(report).toHaveBeenCalledWith('[builderforce] last-seen read failed', expect.any(Error));
+    } finally {
+      report.mockRestore();
+    }
+  });
+
+  it('regression: a live refresh whose parts did not all arrive is reported and dropped, never shown as a smaller graph', () => {
+    const host = fakeHost();
+    const got: KnowledgeGraph[] = [];
+    const source = createHostKnowledgeGraphSource(host.t);
+    const stop = source.subscribeLive!('ws', (g) => got.push(g));
+    const live = host.calls.find((c) => c.op === 'live') as Extract<KnowledgeCall, { op: 'live' }>;
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      host.emit({ stream: live.stream, type: 'graphForwarded', loadId: `live-${live.stream}-1`, head: GRAPH, changed: [], parts: { nodes: 5 } });
+      expect(got).toHaveLength(0);
+      expect(report).toHaveBeenCalled();
+    } finally {
+      report.mockRestore();
+      stop();
+    }
   });
 
   it('maps the Agent runs drawer onto the host ops the bridge answers (`agentRuns`, `agentRunReport`), and passes a host failure on', async () => {
@@ -266,14 +291,14 @@ describe('the editor knowledge source — the rest of the port', () => {
         if (call.op === 'agentRunReport') return { summary, turns: [], findings: [], files: [], root: '/repo' } as T;
         throw new Error(`unhandled op ${call.op}`);
       },
-      onEvent: () => () => undefined,
+      onEvent: () => () => undefined, onGraphPart: () => () => undefined,
     };
     const port = createHostKnowledgeGraphSource(t).agentRuns!;
     expect(await port.list()).toEqual([summary]);
     expect((await port.report('7', 'ws'))?.root).toBe('/repo');
     await port.report('8');
     expect(calls).toEqual([{ op: 'agentRuns' }, { op: 'agentRunReport', id: '7', rootId: 'ws' }, { op: 'agentRunReport', id: '8' }]);
-    const broken: KnowledgeTransport = { call: () => Promise.reject(new Error('Request "knowledge.call" timed out')), onEvent: () => () => undefined };
+    const broken: KnowledgeTransport = { call: () => Promise.reject(new Error('Request "knowledge.call" timed out')), onEvent: () => () => undefined, onGraphPart: () => () => undefined };
     await expect(createHostKnowledgeGraphSource(broken).agentRuns!.list()).rejects.toThrow('timed out');
   });
 

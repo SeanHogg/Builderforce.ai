@@ -7,7 +7,7 @@ describe('the editor knowledge source — the API sandbox', () => {
     const calls: KnowledgeCall[] = [];
     const t: KnowledgeTransport = {
       call: async <T,>(call: KnowledgeCall) => { calls.push(call); return { status: 200, headers: {}, body: 'ok', ms: 3 } as T; },
-      onEvent: () => () => undefined,
+      onEvent: () => () => undefined, onGraphPart: () => () => undefined,
     };
     const req = { method: 'GET', url: 'http://localhost:3000/users' };
     expect(await createHostKnowledgeGraphSource(t).tryRequest!(req)).toEqual({ status: 200, headers: {}, body: 'ok', ms: 3 });
@@ -15,7 +15,7 @@ describe('the editor knowledge source — the API sandbox', () => {
   });
 
   it('passes the extension refusal through', async () => {
-    const t: KnowledgeTransport = { call: () => Promise.reject(new Error('Send only reaches localhost')), onEvent: () => () => undefined };
+    const t: KnowledgeTransport = { call: () => Promise.reject(new Error('Send only reaches localhost')), onEvent: () => () => undefined, onGraphPart: () => () => undefined };
     await expect(createHostKnowledgeGraphSource(t).tryRequest!({ method: 'GET', url: 'https://x.com' })).rejects.toThrow('localhost');
   });
 });

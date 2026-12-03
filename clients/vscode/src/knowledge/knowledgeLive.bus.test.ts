@@ -7,8 +7,8 @@ const mocks = vi.hoisted(() => ({
   fire: undefined as ((paths: string[]) => void) | undefined,
 }));
 
+vi.mock("./knowledgeViewLoad", () => ({ loadForwarded: mocks.loadGraph }));
 vi.mock("./knowledgeService", () => ({
-  loadGraph: mocks.loadGraph,
   log: vi.fn(),
   onKnowledgeChanged: () => () => undefined,
   openRoot: () => ({ store: {}, manifest: {} }),

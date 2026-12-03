@@ -58,8 +58,8 @@ describe("the production live refresh forwards from the worker (AE-G077)", () =>
     const posted: unknown[] = [];
     const pushed: unknown[] = [];
     const handlers = {
-      onGraph: vi.fn(), onPatch: vi.fn(),
-      forwarded: { post: (frame: unknown) => posted.push(frame), onGraph: (push: unknown) => pushed.push(push) },
+      onPatch: vi.fn(),
+      forwarded: { stream: "s1", post: (frame: unknown) => posted.push(frame), onGraph: (push: unknown) => pushed.push(push) },
     };
     const stop = subscribeLiveGraph(secrets, "r", handlers as never);
     await vi.advanceTimersByTimeAsync(0);
@@ -67,9 +67,9 @@ describe("the production live refresh forwards from the worker (AE-G077)", () =>
     // First refresh: the view holds nothing, so the worker's part is forwarded under a live load id, then the head is pushed.
     mocks.reviewed[0]!("r");
     await vi.advanceTimersByTimeAsync(WINDOW);
-    expect(posted).toEqual([{ type: KNOWLEDGE_GRAPH_PART, loadId: "live-1", part }]);
+    expect(posted).toEqual([{ type: KNOWLEDGE_GRAPH_PART, loadId: "live-s1-1", part }]);
     expect(pushed).toHaveLength(1);
-    expect(pushed[0]).toMatchObject({ loadId: "live-1", version: "v1", head: { nodes: [] }, summary });
+    expect(pushed[0]).toMatchObject({ loadId: "live-s1-1", version: "v1", head: { nodes: [] }, summary, parts: { nodes: 2 } });
 
     // Second refresh: asked WITH the version just forwarded; the worker says unchanged, so nothing is posted or pushed.
     mocks.reviewed[0]!("r");
@@ -80,7 +80,25 @@ describe("the production live refresh forwards from the worker (AE-G077)", () =>
     expect(pushed).toHaveLength(1);
 
     expect(mocks.loadGraph).not.toHaveBeenCalled();
-    expect(handlers.onGraph).not.toHaveBeenCalled();
     stop();
+  });
+
+  it("regression: two overlapping live subscriptions forward under ids of their own streams, so their parts never merge", async () => {
+    const part = { type: "part" as const, key: "nodes", items: [{ ref: "src:r::a.ts" }] };
+    mocks.viewGraphOffThread.mockImplementation(async (_args: unknown, forward: (p: typeof part) => void) => { forward(part); return { unchanged: false, head, summary }; });
+    const posted: Array<{ loadId: string }> = [];
+    const subscribe = (stream: string) => subscribeLiveGraph(secrets, "r", {
+      onPatch: vi.fn(),
+      forwarded: { stream, post: (frame: { loadId: string }) => posted.push(frame), onGraph: vi.fn() },
+    } as never);
+    const stopA = subscribe("a");
+    const stopB = subscribe("b");
+    await vi.advanceTimersByTimeAsync(0);
+    for (const notify of mocks.reviewed) notify("r");
+    // One build per root runs at a time (`rootLoads.ts`): the second subscription's refresh waits for the first, then runs.
+    await vi.advanceTimersByTimeAsync(3 * WINDOW);
+    expect(posted.map((f) => f.loadId).sort()).toEqual(["live-a-1", "live-b-1"]);
+    stopA();
+    stopB();
   });
 });

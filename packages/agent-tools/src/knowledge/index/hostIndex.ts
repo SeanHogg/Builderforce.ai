@@ -297,7 +297,14 @@ class HostIndex implements HostKnowledgeIndexCore {
             // The engine's own ids by prefix (ids only): the section cards of EVERY session go with their file's, not just the ones
             // this session upserted. A prefix also matches a sibling path (`a.ts` / `a.tsx`): `fileRefOf` keeps only the retired files'.
             const ids = new Set(fileRefs);
-            for (const ref of gone) for (const id of this.index!.ids(ref)) if (gone.has(fileRefOf(id))) ids.add(id);
+            const lister = this.index!.ids;
+            if (lister) {
+                for (const ref of gone) for (const id of lister.call(this.index, ref)) if (gone.has(fileRefOf(id))) ids.add(id);
+            } else {
+                // An index without `ids` (a host's own): fall back to the ids this session knows, and say the persisted ones may stay.
+                for (const id of this.meta.keys()) if (gone.has(fileRefOf(id))) ids.add(id);
+                this.o.onError?.(new Error('knowledge index lists no ids: only the cards this session upserted were removed for retired sources'));
+            }
             this.removeNow(ids);
         })).then(() => this.scheduleIdle(), (e: unknown) => this.o.onError?.(e));
     }

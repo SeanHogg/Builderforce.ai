@@ -98,7 +98,7 @@ export function createDurableLocalFirstStore(
   // EXPAND/CONTRACT: routing a partitioned store is always on; moving rows and persisting declarations waits for the flag.
   const promotionEnabled = options.partitionPromotion ?? PARTITION_PROMOTION_ENABLED;
   const partitioned = options.partitions?.length
-    ? createPartitionedStorage({ directory, partitions: options.partitions, lock, openWaitMs, onBackgroundError, declareAll: promotionEnabled, ...(options.partitionCompaction ? { compaction: options.partitionCompaction } : {}) })
+    ? createPartitionedStorage({ directory, partitions: options.partitions, ...(options.activePartitions ? { select: options.activePartitions } : {}), lock, openWaitMs, onBackgroundError, declareAll: promotionEnabled, ...(options.partitionCompaction ? { compaction: options.partitionCompaction } : {}) })
     : undefined;
   const listeners = new Set<LocalFirstListener>();
   let quiet = false;

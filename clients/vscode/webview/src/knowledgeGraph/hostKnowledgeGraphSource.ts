@@ -41,8 +41,8 @@ export interface KnowledgeTransport {
   onEvent(cb: (event: KnowledgeEvent) => void): () => void;
   /** Every `knowledge.sources` frame (a root's data-source files changed), with the root's id; returns the unsubscribe. Absent ⇒ none arrive. */
   onSources?(cb: (rootId: string) => void): () => void;
-  /** Every `knowledge.graphPart` frame (a bounded part of a `load`'s graph), with its load id; returns the unsubscribe. Absent ⇒ a `load` answers with the whole graph. */
-  onGraphPart?(cb: (frame: KnowledgeGraphPartFrame) => void): () => void;
+  /** Every `knowledge.graphPart` frame (a bounded part of a `load`'s graph), with its load id; returns the unsubscribe. */
+  onGraphPart(cb: (frame: KnowledgeGraphPartFrame) => void): () => void;
 }
 
 // The view restates the host's RunTraces shape; this fails to compile when either side drifts from the other.
@@ -212,10 +212,10 @@ export function createHostKnowledgeGraphSource(t: KnowledgeTransport, opts: Host
       opts.onLoad?.(rootId);
       return loadGraph(rootId, q);
     },
-    // The extension keeps the last full load on disk and answers null for "nothing remembered" (saying why in its trace). A transport
-    // failure is NOT swallowed here: the view's timed source records it and the gate reports it before degrading to no last graph.
-    // The host's graph worker reads the file and forwards its parts (assembled here, `hostGraphLoad.ts`).
-    lastSeen: () => readLastSeen().catch(() => null) as Promise<{ scopes: KnowledgeScopeSummary[]; rootId: string; graph: KnowledgeGraph } | null>,
+    // The extension keeps the last full load on disk and answers null for "nothing remembered" (saying why in its trace). The host's
+    // graph worker reads the file and forwards its parts (assembled here, `hostGraphLoad.ts`). A failed call or a failed assembly
+    // is REPORTED, then read as nothing remembered: the view paints without a last graph and loads the stored review instead.
+    lastSeen: () => readLastSeen().catch((error: unknown) => { console.error('[builderforce] last-seen read failed', error); return null; }) as Promise<{ scopes: KnowledgeScopeSummary[]; rootId: string; graph: KnowledgeGraph } | null>,
     async targets(): Promise<ReviewTarget[]> {
       const rows = await t.call<KnowledgeTargetRow[]>({ op: 'targets' });
       return rows.map((r) => ({ id: r.id, kind: r.kind, ...(r.title ? { title: r.title } : {}) }));
@@ -228,13 +228,19 @@ export function createHostKnowledgeGraphSource(t: KnowledgeTransport, opts: Host
     runGated: true,
     subscribeLive(rootId, cb, onPatch) {
       const stream = nextStream('live');
-      const forwarded = liveGraphParts(t);
+      const forwarded = liveGraphParts(t, stream);
       const off = t.onEvent((e) => {
         if (e.stream !== stream) return;
-        if (e.type === 'graph') cb(opts.overlay ? opts.overlay(e.graph, e.changed) : e.graph);
-        // The refresh the host forwarded part by part: assembled here, never on the host.
-        else if (e.type === 'graphForwarded') {
-          const graph = forwarded.assemble(e.loadId, e.head);
+        // The refresh the host forwarded part by part: assembled here, never on the host. One whose parts did not all arrive is
+        // reported and dropped (the graph on screen stays; the next refresh replaces it), never shown as a smaller graph.
+        if (e.type === 'graphForwarded') {
+          let graph: KnowledgeGraph;
+          try {
+            graph = forwarded.assemble(e.loadId, e.head, e.parts);
+          } catch (error) {
+            console.error('[builderforce] live graph refresh dropped', error);
+            return;
+          }
           cb(opts.overlay ? opts.overlay(graph, e.changed) : graph);
         }
         // A change batch: the view applies it to the graph on screen, then this host's overlay marks what changed.

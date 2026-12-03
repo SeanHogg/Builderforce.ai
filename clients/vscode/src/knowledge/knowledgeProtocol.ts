@@ -46,6 +46,13 @@ export interface KnowledgeSourcesFrame { rootId: string }
  * ({@link KnowledgeForwardedGraph}) carries the head they complete.
  */
 export const KNOWLEDGE_GRAPH_PART = "knowledge.graphPart";
+
+/**
+ * The load ids of one live stream's refreshes: `live-<stream>-<n>`. Both ends spell them HERE, so a subscription collects only the
+ * parts of its own stream (two subscriptions of one webview never merge each other's).
+ */
+export const liveLoadPrefix = (stream: string): string => `live-${stream}-`;
+export const liveLoadId = (stream: string, n: number): string => `${liveLoadPrefix(stream)}${n}`;
 export interface KnowledgeGraphPartFrame { loadId: string; part: TransferPart }
 
 /** `load`'s answer when the view already holds the current graph: nothing was sent. */
@@ -463,9 +470,8 @@ export type KnowledgeEvent =
   // `error` is the reason shown to the person; the rest is the diagnostic detail the view's
   // *Copy details* carries (the stack, the extension build, the folder) — all logged host-side too.
   | { stream: string; type: "failed"; error: string; detail?: string; host?: string; rootPath?: string; code?: string }
-  | { stream: string; type: "graph"; graph: KnowledgeGraph; changed: string[] }
-  // The same refresh, forwarded: its big arrays crossed as `knowledge.graphPart` frames under `loadId` ahead of this event, which
-  // carries the head that completes them. An unchanged refresh sends neither.
+  // A whole-graph refresh of a running root: its big arrays crossed as `knowledge.graphPart` frames under `loadId` ahead of this event,
+  // which carries the head that completes them and how many items of each array were sent. An unchanged refresh sends neither.
   | { stream: string; type: "graphForwarded"; loadId: string; head: KnowledgeGraph; changed: string[]; parts: KnowledgePartCounts }
   // A running root's change batch: applied to the graph on screen (the whole graph follows at most every 30 s).
   | { stream: string; type: "patch"; patch: KnowledgeGraphPatch }

@@ -32,6 +32,23 @@ export function specifierGroupKey(importer: string, specifier: string): string {
 
 const specifierOfGroup = (key: string): string => key.slice(key.indexOf(SEP, key.indexOf(SEP) + 1) + 1);
 
+const lastSegment = (s: string): string => s.slice(s.lastIndexOf("/") + 1);
+
+/** The names an added path answers to: its file name, and its module's last segment (`a/b/index.ts` is also `b`). */
+function addedNamesOf(added: readonly string[]): Set<string> {
+  const names = new Set<string>();
+  for (const p of added) { names.add(lastSegment(p).replace(EXT, "")); names.add(lastSegment(stemOf(p))); }
+  return names;
+}
+
+/** Whether `specifier` could resolve to one of the added paths: its last segment (a dotted Python name's last part too) is one of their names. */
+function couldMatch(specifier: string, addedNames: ReadonlySet<string>): boolean {
+  const segment = lastSegment(specifier);
+  // `.`, `..`, `./`: a directory (its `index` / package) — any added path might be it.
+  if (segment === "" || segment === "." || segment === "..") return true;
+  return addedNames.has(segment) || addedNames.has(segment.replace(EXT, "")) || addedNames.has(segment.slice(segment.lastIndexOf(".") + 1));
+}
+
 function addTo(map: Map<string, Set<string>>, key: string, path: string): void {
   let set = map.get(key);
   if (!set) map.set(key, (set = new Set()));
@@ -75,9 +92,14 @@ export class SpecifierIndex {
     const out = new Set<string>();
     for (const p of [...removed, ...added]) for (const importer of this.byTargetStem.get(stemOf(p)) ?? []) out.add(importer);
     if (added.length > 0) {
+      const addedNames = addedNamesOf(added);
       for (const [key, importers] of this.unresolved) {
+        const specifier = specifierOfGroup(key);
+        // A group can only become resolvable through an added path that bears its last name (a bare package no alias maps to an
+        // added file, such as `react`, is skipped here instead of asking the resolver once per group on every listing change).
+        if (!couldMatch(specifier, addedNames)) continue;
         const sample = importers.values().next().value as string | undefined;
-        if (sample !== undefined && resolve(sample, specifierOfGroup(key)) !== undefined) for (const importer of importers) out.add(importer);
+        if (sample !== undefined && resolve(sample, specifier) !== undefined) for (const importer of importers) out.add(importer);
       }
     }
     return out;

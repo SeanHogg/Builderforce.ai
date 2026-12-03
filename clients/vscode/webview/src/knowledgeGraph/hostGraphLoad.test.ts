@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { postBounded, type TransferPart } from '../../../src/workers/boundedTransfer';
 import { GRAPH_RESULT_ARRAYS } from '../../../src/knowledge/graphBuildProtocol';
-import type { KnowledgeCall, KnowledgeGraphPartFrame } from '../../../src/knowledge/knowledgeProtocol';
-import { graphLoader, type GraphLoadTransport } from './hostGraphLoad';
+import { liveLoadId, type KnowledgeCall, type KnowledgeGraphPartFrame } from '../../../src/knowledge/knowledgeProtocol';
+import { graphLoader, HELD_GRAPHS, liveGraphParts, type GraphLoadTransport } from './hostGraphLoad';
 
 const graph = (n: number): KnowledgeGraph => ({
   scope: { rootId: 'r', packs: [], digest: `d${n}` },
@@ -27,7 +27,9 @@ function host(current: () => KnowledgeGraph) {
       const parts: TransferPart[] = [];
       const head = postBounded((p) => parts.push(p), g, GRAPH_RESULT_ARRAYS, { partBytes: 600 });
       for (const part of parts) for (const l of listeners) l({ loadId: call.loadId, part });
-      return { forwardedGraph: { loadId: call.loadId, head, version } } as T;
+      const counts: Record<string, number> = {};
+      for (const p of parts) counts[p.key] = (counts[p.key] ?? 0) + p.items.length;
+      return { forwardedGraph: { loadId: call.loadId, head, version, parts: counts } } as T;
     },
   };
   return { transport, calls, listeners };
@@ -82,11 +84,84 @@ describe('graphLoader (AE-G077)', () => {
     expect(calls).toHaveLength(2);
   });
 
-  it('a transport without a parts channel gets the plain call', async () => {
+  it('a plain graph answer (a pack, a server copy) passes straight through, and is never held', async () => {
     const calls: KnowledgeCall[] = [];
     const g = graph(2);
-    const transport: GraphLoadTransport = { call: async <T,>(call: KnowledgeCall) => { calls.push(call); return g as T; } };
-    expect(await graphLoader(transport)('r')).toBe(g);
-    expect(calls[0]).toEqual({ op: 'load', rootId: 'r' });
+    const transport: GraphLoadTransport = { onGraphPart: () => () => undefined, call: async <T,>(call: KnowledgeCall) => { calls.push(call); return g as T; } };
+    const load = graphLoader(transport);
+    expect(await load('r')).toBe(g);
+    expect(calls[0]).toMatchObject({ op: 'load', rootId: 'r', loadId: expect.stringMatching(/^graph-\d+$/) });
+    await load('r');
+    expect(calls[1]).not.toHaveProperty('knownVersion');
+  });
+
+  it('regression: a graph whose parts did not all arrive fails loudly instead of loading smaller', async () => {
+    const g = graph(30);
+    const transport: GraphLoadTransport = {
+      onGraphPart: () => () => undefined, // every part frame is lost
+      async call<T>(call: KnowledgeCall): Promise<T> {
+        const parts: TransferPart[] = [];
+        const head = postBounded((p) => parts.push(p), g, GRAPH_RESULT_ARRAYS, { partBytes: 600 });
+        const counts: Record<string, number> = {};
+        for (const p of parts) counts[p.key] = (counts[p.key] ?? 0) + p.items.length;
+        return { forwardedGraph: { loadId: (call as { loadId: string }).loadId, head, version: 'v', parts: counts } } as T;
+      },
+    };
+    await expect(graphLoader(transport)('r')).rejects.toThrow(/parts_missing/);
+  });
+
+  it('regression: the graphs a view holds are a short LRU, not one per root and query it ever opened', async () => {
+    const h = host(() => graph(30));
+    const load = graphLoader(h.transport);
+    const roots = ['a', 'b', 'c', 'd'];
+    for (const r of roots) await load(r);
+    h.calls.length = 0;
+    await load('d'); // newest: still held
+    await load('a'); // the oldest was evicted when `d` came in
+    expect(h.calls[0]).toHaveProperty('knownVersion');
+    expect(h.calls[1]).not.toHaveProperty('knownVersion');
+    expect(HELD_GRAPHS).toBe(3);
+  });
+
+  it('load ids are unique across loaders, so two sources of one webview never collect each other\'s parts', async () => {
+    const h = host(() => graph(30));
+    await graphLoader(h.transport)('r');
+    await graphLoader(h.transport)('r');
+    const ids = h.calls.map((c) => (c as { loadId?: string }).loadId);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('liveGraphParts', () => {
+  const partFrames = (loadId: string, g: KnowledgeGraph): { head: KnowledgeGraph; frames: KnowledgeGraphPartFrame[]; counts: Record<string, number> } => {
+    const parts: TransferPart[] = [];
+    const head = postBounded((p) => parts.push(p), g, GRAPH_RESULT_ARRAYS, { partBytes: 600 });
+    const counts: Record<string, number> = {};
+    for (const p of parts) counts[p.key] = (counts[p.key] ?? 0) + p.items.length;
+    return { head, frames: parts.map((part) => ({ loadId, part })), counts };
+  };
+
+  it('regression: two overlapping live subscriptions do not merge each other\'s parts', () => {
+    const listeners = new Set<(f: KnowledgeGraphPartFrame) => void>();
+    const t: GraphLoadTransport = { call: async () => { throw new Error('unused'); }, onGraphPart: (cb) => { listeners.add(cb); return () => listeners.delete(cb); } };
+    const one = liveGraphParts(t, 'live-1');
+    const two = liveGraphParts(t, 'live-11');
+    const a = partFrames(liveLoadId('live-1', 1), graph(30));
+    const b = partFrames(liveLoadId('live-11', 1), graph(40));
+    // Interleaved, as two roots' refreshes can arrive.
+    const frames = [...a.frames.slice(0, 1), ...b.frames.slice(0, 1), ...a.frames.slice(1), ...b.frames.slice(1)];
+    for (const f of frames) for (const l of listeners) l(f);
+    expect(one.assemble(liveLoadId('live-1', 1), a.head, a.counts)).toEqual(graph(30));
+    expect(two.assemble(liveLoadId('live-11', 1), b.head, b.counts)).toEqual(graph(40));
+    one.close();
+    two.close();
+    expect(listeners.size).toBe(0);
+  });
+
+  it('a refresh whose parts were collected under another load is refused, not assembled smaller', () => {
+    const t: GraphLoadTransport = { call: async () => { throw new Error('unused'); }, onGraphPart: () => () => undefined };
+    const live = liveGraphParts(t, 'live-1');
+    const a = partFrames(liveLoadId('live-1', 1), graph(30));
+    expect(() => live.assemble(liveLoadId('live-1', 1), a.head, a.counts)).toThrow(/parts_missing/);
   });
 });

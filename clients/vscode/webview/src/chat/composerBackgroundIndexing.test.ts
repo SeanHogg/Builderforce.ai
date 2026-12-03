@@ -38,7 +38,7 @@ function indexerFrames(): Array<{ type: string; event: KnowledgeEvent }> {
     const level = (i % 4) as 0 | 1 | 2 | 3;
     frames.push({ type: KNOWLEDGE_EVENT, event: { stream: 'live-1', type: 'level', status: { rootId: 'r', ready: level, working: level, pending: i, files: 16_000, ...(i % 2 ? { paused: 'typing' as const } : {}) } } });
   }
-  frames.push({ type: KNOWLEDGE_EVENT, event: { stream: 'live-1', type: 'graph', graph: { scope: { rootId: 'r' }, nodes: [], edges: [], findings: [] } as never, changed: ['src/a.ts'] } });
+  frames.push({ type: KNOWLEDGE_EVENT, event: { stream: 'live-1', type: 'graphForwarded', loadId: 'live-live-1-1', head: { scope: { rootId: 'r' }, nodes: [], edges: [], findings: [] } as never, changed: ['src/a.ts'], parts: {} } });
   return frames;
 }
 

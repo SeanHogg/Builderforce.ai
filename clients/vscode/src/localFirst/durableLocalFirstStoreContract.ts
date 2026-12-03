@@ -69,6 +69,11 @@ export interface DurableLocalFirstStoreOptions {
    * first open cuts v4 out of an existing v3 (`localFirstV4Migration.ts`).
    */
   partitions?: readonly AnyRecordPartition[];
+  /**
+   * Which of `partitions` are ACTIVE given the types the loaded journal already declares (default: all). A type that is
+   * not active is neither routed nor declared, and its rows stay ordinary rows in main (`activePartitions`).
+   */
+  activePartitions?: (declaredInJournal: ReadonlySet<string>) => readonly AnyRecordPartition[];
   /** Overrides each partition's own compaction thresholds (tests). */
   partitionCompaction?: Partial<JournalCompactionPolicy>;
   /**

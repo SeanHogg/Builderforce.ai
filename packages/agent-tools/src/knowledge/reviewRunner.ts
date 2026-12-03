@@ -44,6 +44,7 @@ import { fingerprintSha } from './workspaceFingerprint.js';
 import { runJudgePass } from './reviewJudgePass.js';
 import { directoryArgs } from './reviewDirectoryArgs.js';
 import { isLandingManifest, landingManifest } from './landingManifest.js';
+import { hostWorkOwed, saveIndexedIdentity } from './indexedRecord.js';
 
 /** Judged sections per review before the chip asks again (PRD 38 §8.2). */
 export const KNOWLEDGE_REVIEW_MODEL_CALLS = DEFAULT_REVIEW_MODEL_CALLS;
@@ -69,7 +70,7 @@ export function reviewIndexPort(
     return {
         upsertFromGraph: async (graph) => (await index()).upsertFromGraph(graph),
         discardProvisional: async () => { if (isOpen && !isOpen()) return; await (await index()).discardProvisional(); },
-        removeSources: async (fileRefs) => { (await index()).removeSources?.(fileRefs); },
+        removeSources: async (fileRefs) => { if (isOpen && !isOpen()) return; (await index()).removeSources?.(fileRefs); },
     };
 }
 
@@ -303,7 +304,7 @@ async function reviewOnce(ports: KnowledgeReviewPorts, opts: KnowledgeReviewOpti
 }
 
 const directoryArgsOf = (
-    ports: KnowledgeReviewPorts, opts: KnowledgeReviewOptions, progress: KnowledgeReviewOptions['onProgress'], extra: Pick<ReviewArgs, 'mechanical' | 'only' | 'keepPaths'> = {},
+    ports: KnowledgeReviewPorts, opts: KnowledgeReviewOptions, progress: KnowledgeReviewOptions['onProgress'], extra: Pick<ReviewArgs, 'mechanical' | 'only' | 'keepPaths' | 'retireStrays'> = {},
 ): ReviewArgs => {
     // One run, one landing manifest: what the analyzers produced is recorded only once the review has stored it.
     const manifest = landingManifest(ports.manifest);
@@ -326,21 +327,31 @@ async function reviewAndIndex(
     const keepPaths = plan ? undefined : await analysisSourcePaths(ports.manifest, ports.source.rootId);
     const report = await reviewDirectory(directoryArgsOf(ports, passOpts, progress, {
         ...(twoPass ? { mechanical: true } : {}),
+        // This host opts in to stray retirement (an older host passing neither retires none).
+        ...(plan ? {} : { retireStrays: true as const }),
         ...(keepPaths ? { keepPaths } : {}),
     }));
     // What was edited since the last review is superseded by the files this one judged (or dropped).
     await pruneEditedFiles(ports.manifest, report.rootId);
-    // The root's systems (PRD 41 A9): detected from what this review saw, kept with it for the graph build.
-    // A review that reused the analysis (an unchanged tree, memory's `analysisReused`) saw nothing new: the systems record, the graph
-    // and the index it fed are already what the tree says, and none of them is rebuilt (the index port is not even opened).
-    if (!report.aborted && !report.analysisReused) {
+    // A reused analysis re-does the host's index and systems work unless the host's own record says it finished under this identity
+    // (memory stamps its identity BEFORE the host indexes: a host that died in between must rebuild).
+    const hostOwed = !report.analysisReused || await hostWorkOwed(ports.manifest, report.rootId, report.analysisIdentity);
+    let derivedOk = !report.aborted;
+    if (!report.aborted && hostOwed) {
         await recordSystems({
             rootId: report.rootId, rootName: ports.source.title, source: ports.source, manifest: ports.manifest,
             ...(opts.plan ? { plan: opts.plan } : {}),
-        }).catch((error: unknown) => ports.onSystemsError?.(error));
+        }).catch((error: unknown) => { derivedOk = false; ports.onSystemsError?.(error); });
     }
-    const graph = report.analysisReused ? null : await indexReviewed(ports, report.rootId, tell);
-    if (!report.aborted && plan) await dropIndexedSources(ports, report.rootId, plan.plan.removed);
+    let indexFailed = false;
+    const tracked: KnowledgeReviewPorts = { ...ports, onIndexError: (error) => { indexFailed = true; ports.onIndexError?.(error); } };
+    const graph = hostOwed ? await indexReviewed(tracked, report.rootId, tell) : null;
+    // The host record is written ONLY after indexReviewed and recordSystems both succeeded.
+    if (hostOwed && derivedOk && !indexFailed && report.analysisIdentity && (!ports.index || graph)) {
+        await saveIndexedIdentity(ports.manifest, report.rootId, report.analysisIdentity).catch((error: unknown) => ports.onIndexError?.(error));
+    }
+    // The paths memory retired (planned or not) leave the index; a planned run without the report falls back to the plan's list.
+    if (!report.aborted) await dropIndexedSources(ports, report.rootId, report.retiredPaths ?? plan?.plan.removed ?? []);
     if (!twoPass || report.aborted) return report;
     // The map is complete: say so, then judge in the background of the same run (PRD 41 A10).
     tell({ phase: 'mapped', done: report.awaitingJudge.length, total: report.awaitingJudge.length });

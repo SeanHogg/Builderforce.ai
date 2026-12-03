@@ -92,3 +92,31 @@ describe("bounded worker transfer", () => {
     expect(TRANSFER_BUDGET_BYTES).toBe(256 * 1024 * 1024);
   });
 });
+
+describe("assembleBounded with the counts the sender said it sent", () => {
+  const receiverWith = (key: string, n: number): PartsReceiver => {
+    const parts = new PartsReceiver();
+    parts.accept({ type: "part", key, items: Array.from({ length: n }, (_, i) => item(i)) });
+    return parts;
+  };
+
+  it("assembles when every part arrived", () => {
+    const out = assembleBounded({ nodes: [] as unknown[] }, receiverWith("nodes", 3), ["nodes"], { nodes: 3 });
+    expect(out.nodes).toHaveLength(3);
+  });
+
+  it("regression: an array whose parts did not all arrive fails loudly, naming the key and the counts, instead of loading smaller", () => {
+    const error = thrown(() => assembleBounded({ nodes: [] as unknown[] }, receiverWith("nodes", 2), ["nodes"], { nodes: 3 })) as Error & { code?: string };
+    expect(error.code).toBe("parts_missing");
+    expect(error.message).toContain("nodes: 2 of 3 items arrived");
+  });
+
+  it("fails when parts arrived that the head did not announce, and when announced items have no array to land in", () => {
+    expect((thrown(() => assembleBounded({ nodes: [] as unknown[] }, receiverWith("nodes", 2), ["nodes"], {})) as Error).message).toContain("nodes: 2 of 0");
+    expect((thrown(() => assembleBounded({ nodes: [] as unknown[] }, new PartsReceiver(), ["nodes"], { edges: 4 })) as Error).message).toContain("edges: 4 items were sent");
+  });
+
+  it("without counts it trusts what arrived (the worker-side callers, in order over one port)", () => {
+    expect(assembleBounded({ nodes: [] as unknown[] }, receiverWith("nodes", 2), ["nodes"]).nodes).toHaveLength(2);
+  });
+});
