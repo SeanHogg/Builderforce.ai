@@ -32,33 +32,33 @@ beforeEach(() => {
 });
 
 describe('useNewCanvas', () => {
-  it('makes a board born in a project scope on the device with the project link', async () => {
+  it('makes a board born in a project scope on the device with the project link', () => {
     world.project = { currentProject: { id: 12, name: 'Apollo' } };
     const onNavigate = vi.fn();
     const { result } = renderHook(() => useNewCanvas(onNavigate));
-    await act(async () => result.current.newCanvas());
+    act(() => result.current.newCanvas());
     expect(world.created).toHaveBeenCalledWith('', undefined, { id: 12, name: 'Apollo' });
     expect(world.push).toHaveBeenCalledWith('/create/made-on-device');
     expect(onNavigate).toHaveBeenCalled();
   });
 
-  it('makes an unbound guest board with no project card when there is no workspace', async () => {
+  it('makes an unbound guest board with no project card when there is no workspace', () => {
     world.hasTenant = false;
     const { result } = renderHook(() => useNewCanvas());
-    await act(async () => result.current.newCanvas());
+    act(() => result.current.newCanvas());
     expect(world.guest).toHaveBeenCalledWith('', { surface: 'brain' });
     expect(world.created).not.toHaveBeenCalled();
     expect(world.push).toHaveBeenCalledWith('/create/guest-board');
   });
 
-  it('regression: a double call makes ONE board, and the next app is allowed once the route has moved', async () => {
+  it('regression: a double call makes ONE board, and the next app is allowed once the route has moved', () => {
     const { result, rerender } = renderHook(() => useNewCanvas());
-    await act(async () => { result.current.newCanvas(); result.current.newCanvas(); });
+    act(() => { result.current.newCanvas(); result.current.newCanvas(); });
     expect(world.created).toHaveBeenCalledTimes(1);
     expect(world.push).toHaveBeenCalledTimes(1);
     world.pathname = '/create/made-on-device';
     rerender();
-    await act(async () => result.current.newCanvas());
+    act(() => result.current.newCanvas());
     expect(world.created).toHaveBeenCalledTimes(2);
   });
 
@@ -66,9 +66,9 @@ describe('useNewCanvas', () => {
     const { reportStudioFailure } = await import('@/lib/pendingWork');
     world.created.mockImplementationOnce(() => { throw new Error('disk full'); });
     const { result } = renderHook(() => useNewCanvas());
-    await act(async () => result.current.newCanvas());
+    act(() => result.current.newCanvas());
     expect(reportStudioFailure).toHaveBeenCalledWith('useNewCanvas', expect.any(Error));
-    await act(async () => result.current.newCanvas());
+    act(() => result.current.newCanvas());
     expect(world.push).toHaveBeenCalledTimes(1);
   });
 });

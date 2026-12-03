@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
+import { createLocalCreationSession, reportStudioFailure } from '@/lib/pendingWork';
 import { startGuestCreationSession } from '@/lib/guestPromptCapture';
 
 /**
@@ -31,19 +32,14 @@ export function useNewCanvas(onNavigate?: () => void): { newCanvas: () => void }
   const newCanvas = useCallback(() => {
     if (inFlight.current) return;
     inFlight.current = true;
-    // The board stack loads on the click, not on every first paint (root-closure guard).
-    void (async () => {
-      try {
-        const { createLocalCreationSession } = await import('@/lib/pendingWork');
-        const tie = hasTenant && currentProject ? { id: currentProject.id, name: currentProject.name } : undefined;
-        onNavigate?.();
-        router.push(`/create/${hasTenant ? createLocalCreationSession('', undefined, tie) : startGuestCreationSession('', { surface: 'brain' })}`);
-      } catch (error) {
-        inFlight.current = false;
-        const { reportStudioFailure } = await import('@/lib/pendingWork');
-        void reportStudioFailure('useNewCanvas', error);
-      }
-    })();
+    try {
+      const tie = hasTenant && currentProject ? { id: currentProject.id, name: currentProject.name } : undefined;
+      onNavigate?.();
+      router.push(`/create/${hasTenant ? createLocalCreationSession('', undefined, tie) : startGuestCreationSession('', { surface: 'brain' })}`);
+    } catch (error) {
+      inFlight.current = false;
+      void reportStudioFailure('useNewCanvas', error);
+    }
   }, [hasTenant, onNavigate, router, currentProject]);
 
   return { newCanvas };

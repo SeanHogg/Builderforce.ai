@@ -54,9 +54,8 @@
  *     would hold navigation behind a chunk. The expensive part was cut instead: the first version
  *     of the change also pulled 32 modules of the local-first board stack
  *     (`domains/canvas/*`, `lib/localFirst/*`, `lib/office/*`, `lib/specObjects`) through
- *     `CanvasTopBarActions` → `StudioSyncStatus` and `useNewCanvas` → `pendingWork`. `TopBar` now
- *     loads `CanvasTopBarActions` with `next/dynamic` (it renders nothing without a board) and
- *     `useNewCanvas` imports `pendingWork` inside the click handler.
+ *     `CanvasTopBarActions` → `StudioSyncStatus`. `TopBar` now
+ *     loads `CanvasTopBarActions` with `next/dynamic` (it renders nothing without a board).
  *   +2 files (2026-11-28, standalone device work surface) — `components/LocalWorkShellBoundary.tsx`
  *     (10 lines) and `lib/localFirst/localWorkRoute.ts` (13 lines, imports only `i18n/config`,
  *     already in the closure). The boundary decides WHICH shell wraps every route, so it is
