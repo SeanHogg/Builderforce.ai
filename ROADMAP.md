@@ -99,6 +99,38 @@ Status 2026-12-01. Phase membership is assigned from the scope above. Each progr
 - Phase 2. AE-05, AE-07, AE-10 and AE-12 have focused evidence. AE-G004 through AE-G006 are closed. Cross-host acceptance workloads still need live verification.
 - Phases 3 through 6. Acceptance and designs are recorded in the program files. Hosted runtime and TLS evidence need provider and staging actions. COM-01 is in progress. Stripe is configured in GitHub Actions CI/CD, and a deployed test-mode upgrade is still needed. See [operator decisions](./docs/roadmap/OPERATOR-DECISIONS.md) and [completed gaps](./DONE.md).
 
+## Idea → Deploy (2026-12-02)
+
+Can someone take an idea from capture to a live deployment from any modality, on the shared WebContainers runtime and the agent pipeline? Today: yes for front-end and static apps in the Web IDE and Canvas (build, preview and typecheck in the tab, then one-click static publish); partly for full-stack apps, which run in the browser for the session and reach production only through a generated GitHub Actions workflow; not yet for the cloud agent pipeline (container preview off, `HOST-G007`) or CLI/MCP/REST (canvas tools run only in the frontend, `UP-G009`).
+
+**Method.** Each cell is a 0–100 readiness score for one modality at one stage, judged from the roadmap docs and checked against the code (≥ 75 works end to end, 40–74 partial, < 40 blocked or missing). A modality's score is the mean of its seven stages; the overall score is the mean of the six modality scores, rounded. Baseline is the 2026-12-02 readiness review, before that day's landings. Current re-scores only cells with landed code. A cell reads `baseline→current` where it changed.
+
+| Modality | Idea | Plan | Make | Preview | Verify | Deploy | Operate | Baseline | Current |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Web IDE (frontend `BuilderWorkspace`) | 50 | 70 | 85 | 85 | 75 | 60→65 | 30 | 65 | 66 |
+| Canvas (build object → `BuilderWorkspace`) | 70 | 65 | 80 | 80 | 70 | 55→65 | 30 | 64 | 66 |
+| Studio (workspace Brain) | 30 | 40 | 70 | 70 | 40 | 20 | 20 | 41 | 41 |
+| VSIX (local HTTPS launcher) | 10 | 40 | 70 | 70 | 45 | 35 | 20 | 41 | 41 |
+| Cloud pipeline (`AgentContainerDO`) | 40 | 65 | 50 | 15 | 50 | 40 | 35 | 42 | 42 |
+| CLI / MCP / REST (external agents) | 10 | 40 | 25 | 20 | 20 | 15 | 15 | 21 | 21 |
+| **Stage average** | 35 | 53 | 63 | 57 | 50 | 38→40 | 25 | **46%** | **46%** |
+
+- **Web IDE Deploy 60→65.** The deploy-target registry ([`DEP-G001`](./DONE.md)) says before the click why Publish is unavailable, and GitLab repo creation works ([`DEP-G004`](./DONE.md)). It stays partial: there is no one-click full-stack deploy ([`DEP-G002`](./docs/roadmap/GAP-REGISTER.md)).
+- **Canvas Deploy 55→65.** Canvas inherits the IDE's deploy-target clarity, and Realize → Build now completes behind a human approval ([`DEP-G003`](./DONE.md)): `canvas_realize` leaves the website pending in the Approval desk, a person presses "Approve and build", and the gated `website.build` act builds the realization. It stays partial: a full-stack realization still reaches production only through the generated workflow ([`DEP-G002`](./docs/roadmap/GAP-REGISTER.md)).
+- Not re-scored: VSIX Verify stays 45. The webview typecheck is green (`AE-G069`, [DONE.md](./DONE.md)) and the Windows `node.cmd` guard is fixed, but the other `WC-G006` gate misfires are still open.
+- The overall figure does not move (45.67% → 46.17%, both round to 46%). The weakest stages are still Operate (25%) and Deploy (40%).
+
+**Phases.** Ordered by how many Idea → Deploy paths each unblocks. Each phase has a measurable exit gate. Deploy work adds one entry to the deploy-target registry, not per-modality code.
+
+| Phase | Scope | Status 2026-12-02 | Exit gate |
+|---|---|---|---|
+| R0 — Unblock live preview (Dec 2026) | Finish the `SEC-03` deployed security check (ticket 7056): signed container preview and egress isolation. Enable live container preview (`HOST-G007`). Accept the next webcontainers CSP in the `sw.js` gate (`HOST-G034`). Fix the Windows `node.cmd` guard (`WC-G006`) and the VSIX webview typecheck (`AE-G069`). Close the public `/queue` and `/pilot-report` contacts (`UX-G008`). | `AE-G069` done. `WC-G006`: Windows guard done, other misfires open. `SEC-03` in progress (deployed enforcement unverified). `HOST-G007` *blocked on an operator secret* (`PREVIEW_INGRESS_ENABLED`). `HOST-G034` *blocked on the unpublished webcontainers release*. `UX-G008` *blocked on a product-owner decision* (console location, auth or signed links). | WebContainers 20/20; the cloud pipeline preview URL is live; Cloud pipeline Preview ≥ 70% |
+| R1 — Deploy becomes first-class (Jan 2027) | Deploy-target registry with `static-r2`, `cloudflare-workers` and `github-actions` (`DEP-G001`). One-click full-stack deploy: Worker plus managed Postgres from the manifest (`DEP-G002`). Canvas Realize → Build → Publish behind a human approval gate (`DEP-G003`). Repo creation for every provider (`DEP-G004`). | `DEP-G001`, `DEP-G003` and `DEP-G004` done ([DONE.md](./DONE.md)). `DEP-G002` open ([GAP-REGISTER](./docs/roadmap/GAP-REGISTER.md)). | A manifest app reaches a production URL from the Web IDE and Canvas with no manual workflow edits; Deploy ≥ 70% |
+| R2 — Every modality, one core (Feb 2027) | Merge `SwimlaneCoordinator` / `ticket_runs` into one execution core (`AE-G044`). Parallel tool calls in the IDE agent (`AE-G041`). Arc stage model in the VSIX (`UP-G010`). Canvas tools over MCP/REST/CLI (`UP-G009`). Studio QA deploy and WebGPU release check (`WC-G007`), plus publish from Studio. | Open. `WC-G007` needs a QA-workspace deploy and a WebGPU browser run. | Each modality ≥ 60%; the autonomous-ticket rate is measured again, with a target of ≥ 25% |
+| R3 — Operate and close the loop (Mar 2027) | Persistent jobs through the gateway (browser runs end with the session). Rollback, versioned releases and log streaming on deployed targets (`DEP-G005`). Offline Read/Prove path (`WC-G013`). Experiment verdicts (pursue / pivot / kill) feed Measure (`UX-G005`). Optional Vercel/Netlify deploy entries. | Open ([`DEP-G005`](./docs/roadmap/GAP-REGISTER.md)). | Operate ≥ 60%; overall Idea → Deploy ≥ 75% |
+
+Projected overall from the review: 54% after R0, 64% after R1, 72% after R2, 79% after R3. These are projections, not measurements. This section does not change the 152-entry program counts above.
+
 ## Key targets
 
 Proposed engineering targets, not forecasts. The historical baselines are **not re-measured**; see [BASELINES.md](./docs/roadmap/BASELINES.md).

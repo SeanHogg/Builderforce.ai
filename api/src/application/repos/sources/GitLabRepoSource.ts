@@ -16,6 +16,21 @@ import {
   decodeBase64Utf8,
 } from './repoSourceBase';
 
+/**
+ * The canonical GitLab API request headers. Both auth headers on purpose: Bearer
+ * works for OAuth tokens, PRIVATE-TOKEN for a PAT. `extra` adds to or overrides the
+ * defaults (e.g. a caller-specific User-Agent, Content-Type for a write).
+ */
+export function gitlabHeaders(token: string, extra?: Record<string, string>): Record<string, string> {
+  return {
+    Authorization: `Bearer ${token}`,
+    'PRIVATE-TOKEN': token,
+    'User-Agent': 'Builderforce/1.0',
+    Accept: 'application/json',
+    ...extra,
+  };
+}
+
 interface GlProject { default_branch?: string }
 interface GlTreeNode { path?: string; type?: string }
 interface GlFile { content?: string; encoding?: string; size?: number }
@@ -31,12 +46,7 @@ export class GitLabRepoSource implements RepoSource {
   }
 
   private get headers(): Record<string, string> {
-    return {
-      Authorization: `Bearer ${this.cfg.token}`,
-      'PRIVATE-TOKEN': this.cfg.token,
-      'User-Agent': 'Builderforce/1.0',
-      Accept: 'application/json',
-    };
+    return gitlabHeaders(this.cfg.token);
   }
 
   private async get<T>(path: string): Promise<{ ok: boolean; status: number; body: T | null; res: Response | null }> {

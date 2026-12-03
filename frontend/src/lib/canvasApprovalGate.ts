@@ -61,7 +61,8 @@ export const GATED_ACTIONS: Readonly<Record<string, readonly string[]>> = {
   // Outbound — the CMO half.
   emailCampaign: ['send'],
   socialCampaign: ['publish'],
-  website: ['publish'],
+  // `build` provisions the real project behind a realization website (DEP-G003) — the same outbound shape as `publish`.
+  website: ['publish', 'build'],
   investorUpdate: ['send'],
   // Form Send/Post leave the building the same way a campaign does. Publish
   // stays open so any editor can mint the join address; Send is Manager-gated
@@ -192,6 +193,9 @@ export interface Actor {
   ref: string;
   name?: string;
 }
+
+/** The canvas model acting as itself. One value, so every gate call names the same actor. */
+export const BRAIN_ACTOR: Actor = { kind: 'brain', ref: 'brain', name: 'Brain' };
 
 /**
  * One attributable change to one field.

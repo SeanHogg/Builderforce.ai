@@ -35,6 +35,7 @@ import {
   repoBranches,
 } from '../../infrastructure/database/schema';
 import { resolveRepoApiTarget } from '../repos/repoApiTarget';
+import { gitlabHeaders } from '../repos/sources/GitLabRepoSource';
 import { renderDeployWorkflow, DEPLOY_WORKFLOW_PATH } from './deployWorkflow';
 import { pathsGoneFromWorkspace, readRepoBaseline, recordImportBaseline, writeRepoBaseline } from './workspaceRepoBaseline';
 
@@ -282,6 +283,11 @@ async function tokenForCredential(env: Env, tenantId: number, credentialId: stri
 
 interface CreatedRemoteRepo { owner: string; repo: string; defaultBranch: string; cloneUrl: string | null; host: string | null }
 
+type CreateRepoResult = { ok: true; repo: CreatedRemoteRepo } | { ok: false; error: string };
+
+/** A provider's repo-create call; `host` null means the provider's cloud host. */
+type CreateRepoFn = (host: string | null, token: string, name: string, isPrivate: boolean) => Promise<CreateRepoResult>;
+
 /**
  * Create a clean remote repo via the provider API. Every edition gets a repo with a
  * default branch already on it, because the initial workspace push commits ONTO that
@@ -293,21 +299,33 @@ interface CreatedRemoteRepo { owner: string; repo: string; defaultBranch: string
  * and Server's `PUT /browse` with `sourceBranch` both do — so the reported default
  * branch is what that first commit lands on.
  *
- * GitLab is still refused: that is a provider-level gap (no create path written for
- * it), not the Bitbucket Cloud/Server split this function now handles.
+ * GitLab gets it from `initialize_with_readme`, which commits a README onto the
+ * instance's default branch.
+ *
+ * Providers are dispatched through `REPO_CREATORS`; adding one is a new entry there,
+ * not another branch here. Any provider without an entry is refused.
  */
-async function createProviderRepo(
+export async function createProviderRepo(
   provider: string,
   host: string | null,
   token: string,
   name: string,
   isPrivate: boolean,
-): Promise<{ ok: true; repo: CreatedRemoteRepo } | { ok: false; error: string }> {
-  if (provider === 'bitbucket') return createBitbucketRepo(host, token, name, isPrivate);
-  if (provider !== 'github') {
-    return { ok: false, error: `Creating a repo is not yet implemented for provider '${provider}'` };
-  }
-  const apiBase = resolveRepoApiTarget({ provider, host, owner: '', repo: '' }).apiBase;
+): Promise<CreateRepoResult> {
+  // Own-property check: a bare index would resolve 'constructor' etc. off Object.prototype.
+  const create = Object.prototype.hasOwnProperty.call(REPO_CREATORS, provider) ? REPO_CREATORS[provider] : undefined;
+  if (!create) return { ok: false, error: `Creating a repo is not yet implemented for provider '${provider}'` };
+  return create(host, token, name, isPrivate);
+}
+
+/** GitHub repo creation under the authenticated user; `auto_init` seeds the default branch. */
+async function createGithubRepo(
+  host: string | null,
+  token: string,
+  name: string,
+  isPrivate: boolean,
+): Promise<CreateRepoResult> {
+  const apiBase = resolveRepoApiTarget({ provider: 'github', host, owner: '', repo: '' }).apiBase;
   const res = await fetch(`${apiBase}/user/repos`, {
     method: 'POST',
     headers: {
@@ -351,7 +369,7 @@ async function createBitbucketRepo(
   token: string,
   name: string,
   isPrivate: boolean,
-): Promise<{ ok: true; repo: CreatedRemoteRepo } | { ok: false; error: string }> {
+): Promise<CreateRepoResult> {
   const owner = bitbucketOwnerFromName(name);
   if (!owner) {
     return {
@@ -415,6 +433,87 @@ function bitbucketOwnerFromName(name: string): { owner: string; repo: string } |
   if (slash <= 0 || slash === name.length - 1) return null;
   return { owner: name.slice(0, slash), repo: name.slice(slash + 1) };
 }
+
+/**
+ * GitLab repo (project) creation, under the token owner's personal namespace.
+ *
+ * Auth goes through the shared `gitlabHeaders` (Bearer + PRIVATE-TOKEN). `owner` is the namespace's FULL path (groups nest), so
+ * it is read from `namespace.full_path`, falling back to `path_with_namespace`
+ * minus the project segment.
+ */
+async function createGitlabRepo(
+  host: string | null,
+  token: string,
+  name: string,
+  isPrivate: boolean,
+): Promise<CreateRepoResult> {
+  const apiBase = resolveRepoApiTarget({ provider: 'gitlab', host, owner: '', repo: '' }).apiBase;
+  let res: Response;
+  try {
+    res = await fetch(`${apiBase}/projects`, {
+      method: 'POST',
+      headers: gitlabHeaders(token, { 'User-Agent': 'BuilderForce-IDE/1.0', 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ name, visibility: isPrivate ? 'private' : 'public', initialize_with_readme: true }),
+    });
+  } catch (error) {
+    return { ok: false, error: `Repo-create request failed (network): ${error instanceof Error ? error.message : String(error)}` };
+  }
+  if (!res.ok) {
+    return { ok: false, error: `GitLab: ${res.status} ${await gitlabErrorMessage(res)}` };
+  }
+  let created: {
+    path?: string;
+    path_with_namespace?: string;
+    namespace?: { full_path?: string } | null;
+    default_branch?: string | null;
+    http_url_to_repo?: string;
+  } | null;
+  try {
+    created = await res.json();
+  } catch (error) {
+    return { ok: false, error: `GitLab returned an unreadable repo payload: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  const owner = created?.namespace?.full_path
+    ?? created?.path_with_namespace?.split('/').slice(0, -1).join('/');
+  if (!created?.path || !owner) return { ok: false, error: 'GitLab returned an unexpected repo payload' };
+  return {
+    ok: true,
+    repo: {
+      owner,
+      repo: created.path,
+      defaultBranch: created.default_branch ?? 'main',
+      cloneUrl: created.http_url_to_repo ?? null,
+      host: host ?? defaultProviderHost('gitlab'),
+    },
+  };
+}
+
+/** GitLab's error text: `message` (a string, or a field → errors map on 400) or `error`. */
+async function gitlabErrorMessage(res: Response): Promise<string> {
+  let text: string;
+  try {
+    text = await res.text();
+  } catch (error) {
+    return `(unreadable error body: ${error instanceof Error ? error.message : String(error)})`;
+  }
+  let parsed: { message?: unknown; error?: unknown } | null;
+  try {
+    parsed = JSON.parse(text) as { message?: unknown; error?: unknown };
+  } catch {
+    // error-logging: not JSON (proxy/HTML error page) — the raw text below is the message.
+    parsed = null;
+  }
+  const detail = parsed?.message ?? parsed?.error;
+  const message = typeof detail === 'string' ? detail : detail != null ? JSON.stringify(detail) : text;
+  return message.slice(0, 200);
+}
+
+/** Repo-create implementations by provider id; see `createProviderRepo`. */
+const REPO_CREATORS: Record<string, CreateRepoFn> = {
+  github: createGithubRepo,
+  bitbucket: createBitbucketRepo,
+  gitlab: createGitlabRepo,
+};
 
 /**
  * Create a clean remote repo for a project that has none, bind it (default if

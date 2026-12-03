@@ -8,7 +8,7 @@
 import { Icon } from '@/components/ui/Icon';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { fetchSite, publishSite, type SiteInfo } from '@/lib/siteApi';
+import { deployDeclineKey, fetchSite, getDeployTargets, publishSite, type DeployTargetAvailability, type SiteInfo } from '@/lib/siteApi';
 import { formatBytes } from '@/lib/formatBytes';
 import { GitHubDeployPanel } from './builder/GitHubDeployPanel';
 import { SiteDomainPanel, SiteTrafficPanel } from './site/SiteGrowthPanels';
@@ -48,6 +48,21 @@ export function SitePublishPanel({ projectId, projectName, onBuild }: SitePublis
   const [loaded, setLoaded] = useState(false);
   // The fix-preview publish below builds with the same `onBuild`; the two never run at once.
   const [previewBusy, setPreviewBusy] = useState(false);
+  // Whether the static-r2 target this panel publishes to is usable; null until known.
+  const [staticTarget, setStaticTarget] = useState<DeployTargetAvailability | null>(null);
+  const [targetsError, setTargetsError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    getDeployTargets(projectId)
+      .then((targets) => {
+        if (cancelled) return;
+        setTargetsError('');
+        setStaticTarget(targets.find((x) => x.id === 'static-r2') ?? null);
+      })
+      .catch((e) => { if (!cancelled) setTargetsError(faultText(e, t('deployTargets.loadFailed'))); });
+    return () => { cancelled = true; };
+  }, [projectId, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,6 +106,7 @@ export function SitePublishPanel({ projectId, projectName, onBuild }: SitePublis
 
   const publishing = phase === 'building' || phase === 'uploading';
   const busy = publishing || previewBusy;
+  const staticDecline = staticTarget && !staticTarget.available ? staticTarget.reason : null;
   // Mirrors HOSTING_APEX (api/src/application/ide/siteHosting.ts) — display only;
   // the live URLs come from the server (site.url / pathUrl).
   const apex = 'builderforce.ai';
@@ -126,7 +142,7 @@ export function SitePublishPanel({ projectId, projectName, onBuild }: SitePublis
       <button
         type="button"
         onClick={handlePublish}
-        disabled={busy || !loaded}
+        disabled={busy || !loaded || staticDecline !== null}
         style={{
           padding: '10px 14px', borderRadius: 'var(--radius-md)', border: 'none', cursor: busy ? 'wait' : 'pointer',
           background: busy ? 'var(--bf-surface-2)' : 'var(--coral-bright)',
@@ -135,6 +151,13 @@ export function SitePublishPanel({ projectId, projectName, onBuild }: SitePublis
       >
         {phase === 'building' ? t('publish.building') : phase === 'uploading' ? t('publish.uploading') : site ? t('publish.republish') : t('publish.publish')}
       </button>
+
+      {staticDecline && (
+        <div className="ui-text-small" style={{ color: 'var(--text-muted)' }}>{t(deployDeclineKey(staticDecline))}</div>
+      )}
+      {targetsError && (
+        <div className="ui-text-small" style={{ color: 'var(--error-text)', whiteSpace: 'pre-wrap' }}>{targetsError}</div>
+      )}
 
       {error && (
         <div style={{ color: 'var(--error-text)', fontSize: 12.5, whiteSpace: 'pre-wrap' }}>{error}</div>

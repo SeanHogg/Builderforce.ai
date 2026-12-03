@@ -1578,6 +1578,14 @@
       "liveExpires": "Este enlace caduca en unos {minutes} minutos. Vuelve a abrir este panel para obtener uno nuevo.",
       "qrAltLive": "Código QR de la URL de vista previa en vivo"
     },
+    "deployTargets": {
+      "loadFailed": "No se pudo comprobar qué destinos de despliegue están disponibles.",
+      "reason": {
+        "storageNotConfigured": "El almacenamiento del sitio no está configurado en este servidor, así que no se puede publicar.",
+        "noRepoBound": "Conecta un repositorio a este proyecto para desplegar con GitHub Actions.",
+        "repoNotGithub": "El repositorio conectado no está en GitHub, así que los despliegues con GitHub Actions no están disponibles."
+      }
+    },
     "publish": {
       "title": "Publicar en la web",
       "description": "Compila esta app y alójala en un subdominio. Alojamiento estático: tu app se ejecuta en el navegador.",
@@ -29757,6 +29765,11 @@
     "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, one {La acción ya está en el lienzo} other {Las # acciones ya están en el lienzo}}",
     "noticeStandupActionItemsPlaced": "{count, plural, one {# acción añadida al lienzo} other {# acciones añadidas al lienzo}}",
     "noticeStandupMinutesNeedsAccount": "Inicia sesión para leer el acta de una daily",
+    "noticeRealizationBuildNeedsAccount": "Inicia sesión para construir esta realización",
+    "noticeRealizationBuildFailed": "No se pudo construir esta realización",
+    "noticeRealizationNotLinked": "Este sitio web no está vinculado a ninguna realización, así que no hay nada que construir.",
+    "noticeRealizationBuilt": "Construido y publicado en {url}",
+    "noticeRealizationBuiltNoUrl": "Construido. La dirección pública aún se está asignando.",
     "noticeStandupMinutesFailed": "No se pudo leer el acta de la daily",
     "exportUnmaskedColumns": "Exportación rechazada: {columns} contienen datos personales sin enmascarar. Enmascáralas primero en la tarjeta.",
     "inviteLinkHeading": "Invitar por enlace",

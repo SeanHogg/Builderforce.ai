@@ -3,7 +3,7 @@ import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { COURSE_AUTHORING_CONTRACT, COURSE_AUTHORING_SCHEMA, GUIDED_TOUR_AUTHORING_SCHEMA, WEBSITE_PAGES_SCHEMA, WEBSITE_THEME_SCHEMA } from './authoringSchemas';
 import { sheetFormulaGuidance } from '@/lib/canvasSheet';
 import { FORMULA_FUNCTIONS } from '@/lib/canvasFormula';
-import { approvalGuidance, type ApprovalMode, evaluateGate, readProvenance } from '@/lib/canvasApprovalGate';
+import { approvalGuidance, type ApprovalMode, BRAIN_ACTOR, evaluateGate, readProvenance } from '@/lib/canvasApprovalGate';
 import { CREATION_OBJECT_REGISTRY, creationObjectDefinition, sanitizeCreationObjectPatch } from '../creationObjectRegistry';
 import { emptyShellProblem, TITLE_IS_CONTENT_KINDS } from '../creationObjectAuthorship';
 import type { CreationObjectKind } from '../types';
@@ -300,7 +300,7 @@ export function canvasObjectActions(ctx: CanvasActionContext): BrainAction[] {
         // The model is acting, so it is the actor. It is deliberately NOT allowed to
         // satisfy its own `required` gate — an approval an agent granted to an agent is
         // not review, it is a second copy of the same judgement.
-        actor: { kind: 'brain', ref: 'brain', name: 'Brain' },
+        actor: BRAIN_ACTOR,
         provenance: readProvenance(target.data as Record<string, unknown>),
       });
       if (!gate.allowed) return { error: gate.message, objectId: target.id, action: args.action, awaitingApproval: true };

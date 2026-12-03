@@ -107,6 +107,29 @@ export async function fetchLivePreviewUrl(projectId: number | string): Promise<L
   }
 }
 
+// ---------------------------------------------------------------------------
+// Deploy targets — which deploy paths are usable for a project right now
+// ---------------------------------------------------------------------------
+
+/** Server-side deploy target ids (api/src/application/deploy/deployTargets.ts). */
+export type DeployTargetId = 'static-r2' | 'github-actions' | 'cloudflare-workers';
+
+/** Every decline code the server can send — the one source for the type and its copy keys. */
+export const DEPLOY_DECLINE_CODES = ['storageNotConfigured', 'noRepoBound', 'repoNotGithub'] as const;
+export type DeployDeclineCode = (typeof DEPLOY_DECLINE_CODES)[number];
+
+export type DeployTargetAvailability =
+  | { id: DeployTargetId; available: true }
+  | { id: DeployTargetId; available: false; reason: DeployDeclineCode };
+
+/** Localization key (under the `ide` namespace) for a decline code. */
+export const deployDeclineKey = (reason: DeployDeclineCode) => `deployTargets.reason.${reason}` as const;
+
+export async function getDeployTargets(projectId: number | string): Promise<DeployTargetAvailability[]> {
+  const res = await apiRequest<{ targets: DeployTargetAvailability[] }>(`${IDE}/projects/${projectId}/deploy-targets`);
+  return res?.targets ?? [];
+}
+
 type SiteAssets = Array<{ path: string; data: Uint8Array }>;
 
 /**

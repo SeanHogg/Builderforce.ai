@@ -77,6 +77,7 @@ import { listSiteReleases, restoreSiteRelease } from '../../application/ide/site
 import { APP_PACKAGE_TARGETS, isAppPackageTarget, packageAppTarget } from '../../application/ide/packageApp';
 import { publishStaticSite, assetsFromFormData } from '../../application/ide/publishStaticSite';
 import { publishPreviewRelease } from '../../application/ide/publishPreviewRelease';
+import { listDeployTargets } from '../../application/deploy/deployTargets';
 import { notePrescriptionPreview } from '../../application/replay/prescriptionReleases';
 import { validateLoRASafetensors } from '../../domain/training/loraArtifact';
 // The dataset-use gate. Training is the one use that cannot be undone, so the boundary
@@ -786,6 +787,16 @@ export function createIdeRoutes(): Hono<HonoEnv> {
     const projectId = await resolveProjectId(db, tenantId, c.req.param('projectId'));
     if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
     return c.json({ site: await publishedSiteRecord(db, tenantId, projectId) });
+  });
+
+  // GET /projects/:projectId/deploy-targets — which deploy targets are usable now,
+  // with a decline code per unavailable target (DEP-G001).
+  router.get('/projects/:projectId/deploy-targets', async (c) => {
+    const db = requestDb(c);
+    const tenantId = c.get('tenantId') as number;
+    const projectId = await resolveProjectId(db, tenantId, c.req.param('projectId'));
+    if (!(await projectInTenant(db, tenantId, projectId))) return c.json({ error: 'Project not found' }, 404);
+    return c.json({ targets: await listDeployTargets(c.env as Env, tenantId, projectId) });
   });
 
   // POST /projects/:projectId/publish — deploy built static assets to a subdomain.

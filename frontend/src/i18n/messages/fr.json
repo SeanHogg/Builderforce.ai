@@ -1578,6 +1578,14 @@
       "liveExpires": "Ce lien expire dans environ {minutes} minutes. Rouvrez ce panneau pour en obtenir un nouveau.",
       "qrAltLive": "QR code de l’URL de l’aperçu en direct"
     },
+    "deployTargets": {
+      "loadFailed": "Impossible de vérifier quelles cibles de déploiement sont disponibles.",
+      "reason": {
+        "storageNotConfigured": "Le stockage du site n'est pas configuré sur ce serveur : la publication est donc indisponible.",
+        "noRepoBound": "Connectez un dépôt à ce projet pour déployer via GitHub Actions.",
+        "repoNotGithub": "Le dépôt connecté n'est pas hébergé sur GitHub : les déploiements via GitHub Actions sont donc indisponibles."
+      }
+    },
     "publish": {
       "title": "Publier sur le web",
       "description": "Compilez cette application et hébergez-la sur un sous-domaine. Hébergement statique : votre application s'exécute dans le navigateur.",
@@ -29757,6 +29765,11 @@
     "noticeStandupActionItemsAlreadyOnBoard": "{count, plural, one {L’action est déjà sur le tableau} other {Les # actions sont déjà sur le tableau}}",
     "noticeStandupActionItemsPlaced": "{count, plural, one {# action placée sur le tableau} other {# actions placées sur le tableau}}",
     "noticeStandupMinutesNeedsAccount": "Connectez-vous pour lire le compte rendu d’une mêlée",
+    "noticeRealizationBuildNeedsAccount": "Connectez-vous pour construire cette réalisation",
+    "noticeRealizationBuildFailed": "Impossible de construire cette réalisation",
+    "noticeRealizationNotLinked": "Ce site n’est lié à aucune réalisation : il n’y a rien à construire.",
+    "noticeRealizationBuilt": "Construit et en ligne sur {url}",
+    "noticeRealizationBuiltNoUrl": "Construit. L’adresse en ligne est encore en cours d’attribution.",
     "noticeStandupMinutesFailed": "Impossible de lire le compte rendu de la mêlée",
     "exportUnmaskedColumns": "Export refusé : {columns} contiennent des données personnelles non masquées. Masquez-les d’abord sur la carte.",
     "inviteLinkHeading": "Inviter par lien",

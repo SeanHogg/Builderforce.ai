@@ -1,4 +1,5 @@
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
+import { gitlabHeaders } from './sources/GitLabRepoSource';
 /**
  * repoDelivery — "is this repo's build green, and how many pulls are open",
  * for EVERY provider, read off a scheduled sweep rather than the request.
@@ -238,13 +239,7 @@ function reasonForStatus(status: number): ProjectConnectionReason {
 async function probeGitlab(ctx: ProbeContext, fetchFn = makeRepoFetch()): Promise<RepoDeliveryProbe> {
   const base = `https://${(ctx.host?.trim() || 'gitlab.com')}/api/v4`;
   const project = encodeURIComponent(`${ctx.owner}/${ctx.repo}`);
-  // Both headers, matching GitLabRepoSource: Bearer works for OAuth, PRIVATE-TOKEN for a PAT.
-  const headers = {
-    Authorization: `Bearer ${ctx.token}`,
-    'PRIVATE-TOKEN': ctx.token,
-    'User-Agent': 'Builderforce/1.0',
-    Accept: 'application/json',
-  };
+  const headers = gitlabHeaders(ctx.token);
 
   const [mrs, pipelines] = await Promise.all([
     fetchFn(`${base}/projects/${project}/merge_requests?state=opened&per_page=1`, { headers }),

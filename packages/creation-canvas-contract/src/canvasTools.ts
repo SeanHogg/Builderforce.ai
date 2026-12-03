@@ -303,6 +303,11 @@ export const GUEST_GATED_CANVAS_TOOLS = [
   // `canvas_add_object`; only PERSISTING it as a live, running project
   // (`POST /api/realizations` writes a tenant row) needs the account.
   'canvas_realize',
+  // The gated second half: `POST /api/realizations/:id/build` provisions the real
+  // project. Classified beside `canvas_realize` for the same reason — a guest asking
+  // to "make it live" must hear the true account reason, not an improvised one. On a
+  // signed-in board it still builds only after a HUMAN approves the landed website.
+  'canvas_build_realization',
   // ── Connected social accounts (`/api/social/*`) ──────────────────────────────
   // Gated rather than absent, for the reason this whole set exists, and on the
   // strongest evidence yet that the reason is real.

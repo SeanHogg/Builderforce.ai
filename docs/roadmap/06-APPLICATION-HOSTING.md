@@ -9,6 +9,8 @@ Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [
 
 A shared Worker is the gateway and control plane (domain mapping, authentication, WAF, routing) in front of an application registry and runtime scheduler (tenant identity, manifest, placement, quotas). Arbitrary customer code needs an isolated execution tier: dispatch namespaces, sandboxed runtimes or container infrastructure. Thousands of registered applications do not imply thousands of processes in one Worker isolate.
 
+Today's deploy targets live in one registry, `DEPLOY_TARGETS` in [`api/src/application/deploy/deployTargets.ts`](../../api/src/application/deploy/deployTargets.ts) (`static-r2`, `github-actions`, `cloudflare-workers`), served by `GET /api/ide/projects/:projectId/deploy-targets` with a decline code per unavailable target; a new target is a new entry there. Two gaps remain against this shape: there is no one-click full-stack deploy, since the Workers target only generates a GitHub Actions workflow ([`DEP-G002`](./GAP-REGISTER.md)), and there is no rollback, versioned release history or deploy log streaming ([`DEP-G005`](./GAP-REGISTER.md)).
+
 
 ## Entries
 
