@@ -235,11 +235,13 @@ export async function runAgentReply(input: AgentReplyRunInput): Promise<ReplyTur
         await recordRunVerifyEvents({ db, tenantId, executionId: null }, verified);
         s.policy = applyVerifyPhase(s.policy);
       },
-      commitMemory: (verifyNote) => commitRunMemory({
-        db, env, tenantId,
-        summary: s.text?.trim() || userRequest.trim().slice(0, 500),
-        ...(verifyNote ? { verifyNote } : {}),
-      }),
+      commitMemory: async (verifyNote) => {
+        await commitRunMemory({
+          db, env, tenantId,
+          summary: s.text?.trim() || userRequest.trim().slice(0, 500),
+          ...(verifyNote ? { verifyNote } : {}),
+        });
+      },
     });
   } catch (error) {
     reportCaughtError(error, {

@@ -115,11 +115,11 @@ async function verifyThenRemember(host: CloudRunHost, state: RunState, output: s
       shell: host.verify.shell,
       onShellError: (error) => reportCaughtError(error, { ...where, operation: 'sandboxVerify' }),
     } : {}),
-    recordEvents: (outcome) => {
+    recordEvents: async (outcome) => {
       if (state.telemetry && outcome.kind === 'ran') tallyVerify(state.telemetry, outcome.mayFinish);
-      return recordRunVerifyEvents({ db, tenantId: refs.tenantId, executionId: refs.executionId, ...(refs.cloudAgentRef ? { cloudAgentRef: refs.cloudAgentRef } : {}) }, outcome);
+      await recordRunVerifyEvents({ db, tenantId: refs.tenantId, executionId: refs.executionId, ...(refs.cloudAgentRef ? { cloudAgentRef: refs.cloudAgentRef } : {}) }, outcome);
     },
-    commitMemory: (verifyNote) => commitRunMemory({
+    commitMemory: async (verifyNote) => { await commitRunMemory({
       db, env, tenantId: refs.tenantId, projectId: refs.projectId, ticketId: taskRow.id, executionId: refs.executionId,
       ...(refs.cloudAgentRef ? { cloudAgentRef: refs.cloudAgentRef } : {}),
       summary: output.trim() || `${refs.agentLabel} finished ${taskRow.title}`,
@@ -128,7 +128,7 @@ async function verifyThenRemember(host: CloudRunHost, state: RunState, output: s
       // Anchors the run's facts to what it wrote: recall can tell a fact has gone stale once the file changes.
       ...(host.writtenHashes.size ? { writtenFileHashes: snapshotWrittenHashes(host.writtenHashes) } : {}),
       ...(codeMap ? { codeMap } : {}),
-    }).catch(reportedFallback(undefined, { ...where, operation: 'commitRunMemory' })),
+    }).catch(reportedFallback(undefined, { ...where, operation: 'commitRunMemory' })); },
   });
 }
 
