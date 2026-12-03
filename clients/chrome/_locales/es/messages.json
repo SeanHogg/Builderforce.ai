@@ -913,6 +913,10 @@
     "message": "«Modelo específico» está activado, pero no hay ningún modelo elegido. Elige uno o cambia a Híbrido.",
     "description": "Banner: Specific model is on and no model is picked"
   },
+  "modelLacksTools": {
+    "message": "El modelo que elegiste solo puede conversar: no puede usar las herramientas que modifican tu tablero o tu app. Elige un modelo marcado con Tools o cambia a Híbrido.",
+    "description": "Banner: the picked model can only chat and the turn needs tools"
+  },
   "pickModel": {
     "message": "Elegir un modelo",
     "description": "Button: open the composer's Model tab to pick a model"

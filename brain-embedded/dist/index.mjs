@@ -86,7 +86,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-3RT5AJYO.mjs";
+} from "./chunk-PK4NVAFK.mjs";
 import {
   BrainRequestError,
   LOCAL_ENGINE_FAILURE_CODES,
@@ -94,9 +94,10 @@ import {
   NO_LOCAL_MODEL,
   NO_SPECIFIC_MODEL,
   PROVIDER_AUTH_REQUIRED,
+  TOOLS_UNSUPPORTED,
   brainRequestError,
   chatErrorAction
-} from "./chunk-SFVLTQ7J.mjs";
+} from "./chunk-POX2YHKK.mjs";
 import {
   PageEngineError,
   abortReason,
@@ -226,6 +227,7 @@ import {
   describeBracketDelta,
   describeLiveStep,
   describeStreamFailure,
+  destinationKey,
   detectAnnouncedButUnmadeToolCall,
   detectUnbackedTicketClaim,
   detectUnbackedWriteClaim,
@@ -356,6 +358,7 @@ import {
   parseStepMessage,
   parseSyncId,
   perFileResults,
+  placeholderLines,
   planModelWarning,
   planScopeClash,
   priceTierBoundary,
@@ -438,13 +441,14 @@ import {
   turnInterruption,
   undelegatedRequestNudge,
   utf8ByteLength,
+  valueOfSlice,
   visitTarget,
   withAdvisory,
   withProvenanceMetadata,
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-BCUDI3HC.mjs";
+} from "./chunk-3GBQAFC6.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -1670,6 +1674,11 @@ var GUEST_GATED_CANVAS_TOOLS = [
   // `canvas_add_object`; only PERSISTING it as a live, running project
   // (`POST /api/realizations` writes a tenant row) needs the account.
   "canvas_realize",
+  // The gated second half: `POST /api/realizations/:id/build` provisions the real
+  // project. Classified beside `canvas_realize` for the same reason — a guest asking
+  // to "make it live" must hear the true account reason, not an improvised one. On a
+  // signed-in board it still builds only after a HUMAN approves the landed website.
+  "canvas_build_realization",
   // ── Connected social accounts (`/api/social/*`) ──────────────────────────────
   // Gated rather than absent, for the reason this whole set exists, and on the
   // strongest evidence yet that the reason is real.
@@ -1934,6 +1943,7 @@ var GUEST_CAREER_TOOL_NAMES = [
   "builtin_hr_coach",
   "builtin_hr_value_proposition",
   "builtin_hr_employer_research",
+  "builtin_hr_profile_audit",
   // Direction.
   "builtin_hr_career360_suggest_targets",
   "builtin_hr_career360_select_target",
@@ -3634,6 +3644,30 @@ function scanChatMessages(tx, deviceId, chatId, visit) {
   });
 }
 var USAGE_BY_CHAT = defineRecordIndex("usage", "brain.usage.clientChatId", (row) => row.payload.clientChatId);
+var USAGE_PARTITION = defineRecordPartition({
+  index: USAGE_BY_CHAT,
+  homeOf: (row) => row.payload.clientChatId,
+  // The row's time in ms: a reader that only needs the chats with rows before or after an instant (the fold, the
+  // route report) chooses them from the stubs, loading no partition.
+  ordinalOf: (row) => {
+    const at = Date.parse(row.payload.at);
+    return Number.isFinite(at) ? at : void 0;
+  }
+});
+var USAGE_FOLD_ID_PREFIX = "usage-fold:";
+async function scanStubsOrRows(tx, type, visitStub, visitRow) {
+  let sawStubs = false;
+  await tx.scanStubs?.(type, (stub) => {
+    sawStubs = true;
+    return visitStub(stub);
+  });
+  if (sawStubs) return "stubs";
+  await tx.scan(type, visitRow);
+  return "rows";
+}
+var releasePartitionsOf = (store, entityType) => {
+  store.releasePartitions?.(entityType);
+};
 function scanChatUsage(tx, deviceId, clientChatId, visit) {
   return scanByIndex(tx, USAGE_BY_CHAT, clientChatId, (row) => {
     if (isLiveOwn(row, deviceId)) visit(row);
@@ -3861,12 +3895,199 @@ function callCostOrUnknown(model, tokens, book = snapshotPriceBook(), route) {
   });
 }
 
+// src/localChat/paidRoute.ts
+var DEFAULT_PAID_ROUTE = `anthropic/claude-sonnet-${ANTHROPIC_RELEASES.sonnet[0]}`;
+var ledgerCount = (n2) => typeof n2 === "number" && Number.isFinite(n2) && n2 > 0 ? Math.round(n2) : 0;
+function paidRouteOf(rows, book) {
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const row = rows[i];
+    if (row.route === "local") continue;
+    const price = listPriceOf(book, row.model);
+    if (price) return { prompt: price.input, completion: price.output };
+  }
+  const fallback = listPriceOf(book, DEFAULT_PAID_ROUTE);
+  return fallback ? { prompt: fallback.input, completion: fallback.output } : void 0;
+}
+async function usageRowsOf(tx, deviceId, clientChatId) {
+  const rows = [];
+  await scanChatUsage(tx, deviceId, clientChatId, (row) => {
+    rows.push(row.payload);
+  });
+  return structuredClone(rows).sort((a, b) => a.at.localeCompare(b.at));
+}
+
+// src/localChat/gateLedger.ts
+function syncsToPlatform(row) {
+  return row.route !== "gateway" && row.savingsSource !== "deterministic";
+}
+async function recordAvoidedCall(ctx, input) {
+  const savedPrompt = ledgerCount(input.promptTokens);
+  const savedCompletion = ledgerCount(input.completionTokens);
+  if (savedPrompt + savedCompletion === 0) return;
+  await ctx.store.transact(async (tx) => {
+    const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
+    if (!chat) return;
+    const id = ctx.newId();
+    const at = ctx.now().toISOString();
+    const named = input.model ? listPriceOf(ctx.book(), input.model) : void 0;
+    const pricing = named ? { prompt: named.input, completion: named.output } : paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
+    await tx.put(newLocalRecord({
+      id,
+      entityType: "usage",
+      payload: {
+        clientEventId: id,
+        clientChatId: chat.id,
+        runKey: input.runKey,
+        model: input.model ?? "auto",
+        route: "local",
+        ...input.runId ? { runId: input.runId } : {},
+        promptTokens: 0,
+        completionTokens: 0,
+        cacheReadTokens: 0,
+        cacheCreationTokens: 0,
+        savingsSource: "deterministic",
+        answeredBy: input.actionId,
+        savedPrompt,
+        savedCompletion,
+        savedCostMc: computeCostMillicents(pricing, { promptTokens: savedPrompt, completionTokens: savedCompletion, totalTokens: savedPrompt + savedCompletion }),
+        at
+      },
+      deviceId: ctx.deviceId,
+      destination: chat.destination,
+      occurredAt: at
+    }));
+  });
+}
+async function recordRunOutcome(ctx, input) {
+  if (!input.runId) return;
+  await ctx.store.transact(async (tx) => {
+    const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
+    if (!chat) return;
+    const at = ctx.now().toISOString();
+    const prior = (await tx.get("run-outcome", input.runId))?.payload;
+    const outcome = input.outcome ?? prior?.outcome;
+    const gateAccepted = input.gateAccepted ?? prior?.gateAccepted;
+    await tx.put(newLocalRecord({
+      id: input.runId,
+      entityType: "run-outcome",
+      payload: { runId: input.runId, clientChatId: chat.id, ...outcome ? { outcome } : {}, ...gateAccepted !== void 0 ? { gateAccepted } : {}, at },
+      deviceId: ctx.deviceId,
+      destination: chat.destination,
+      occurredAt: at
+    }));
+  });
+}
+
+// src/localChat/usageLedger.ts
+function usageCountsOf(row) {
+  if (row.fold) return { calls: row.fold.calls, cacheCalls: row.fold.cacheCalls, rows: row.fold.rows };
+  return { calls: row.savingsSource === "deterministic" ? 0 : 1, cacheCalls: row.cacheReadTokens > 0 ? 1 : 0, rows: 1 };
+}
+function servedModel(result, requested) {
+  return servedIdentity(result, requested).name;
+}
+function usageRouteOf(result, requested) {
+  if (servedIdentity(result).onDevice) return "local";
+  return offDeviceRouteOf(servedModel(result, requested) ?? "");
+}
+function runAttribution(input) {
+  return {
+    ...input.role ? { role: input.role } : {},
+    ...input.pipelineRoute === "full" || input.pipelineRoute === "quick" ? { pipelineRoute: input.pipelineRoute } : {},
+    ...input.policy === "role" || input.policy === "tip" ? { policy: input.policy } : {},
+    ...input.gateRoute === "prefetch" || input.gateRoute === "llm" ? { gateRoute: input.gateRoute } : {},
+    ...typeof input.routeScore === "number" && Number.isFinite(input.routeScore) ? { routeScore: input.routeScore } : {},
+    ...input.runId ? { runId: input.runId } : {}
+  };
+}
+function createRunUsageLedger(options) {
+  const ctx = {
+    store: options.store,
+    deviceId: options.deviceId,
+    book: options.book ?? snapshotPriceBook,
+    now: options.now ?? (() => /* @__PURE__ */ new Date()),
+    newId: options.newId ?? (() => crypto.randomUUID())
+  };
+  return {
+    async record(input) {
+      const promptTokens = ledgerCount(input.usage?.prompt);
+      const completionTokens = ledgerCount(input.usage?.completion);
+      if (promptTokens + completionTokens === 0) return;
+      await ctx.store.transact(async (tx) => {
+        const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
+        if (!chat) return;
+        const id = ctx.newId();
+        const at = ctx.now().toISOString();
+        let value = {
+          clientEventId: id,
+          clientChatId: chat.id,
+          runKey: input.runKey,
+          model: input.model,
+          route: input.route,
+          ...input.mode ? { mode: input.mode } : {},
+          ...runAttribution(input),
+          promptTokens,
+          completionTokens,
+          cacheReadTokens: Math.min(ledgerCount(input.usage?.cacheRead), promptTokens),
+          cacheCreationTokens: Math.min(ledgerCount(input.usage?.cacheCreation), promptTokens),
+          at
+        };
+        if (input.route === "local") {
+          const pricing = paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
+          value = {
+            ...value,
+            savingsSource: "local_model",
+            savedPrompt: promptTokens,
+            savedCompletion: completionTokens,
+            savedCostMc: computeCostMillicents(pricing, { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens })
+          };
+        }
+        const record = newLocalRecord({
+          id,
+          entityType: "usage",
+          payload: value,
+          deviceId: ctx.deviceId,
+          destination: chat.destination,
+          occurredAt: at
+        });
+        await tx.put(record);
+        if (syncsToPlatform(value)) {
+          await journalWrite(tx, record, "create", { key: `usage:${id}`, dependsOn: [`chat:${chat.id}`], chatClientId: chat.id });
+        }
+      });
+    },
+    recordAvoided: (input) => recordAvoidedCall(ctx, input),
+    recordOutcome: (input) => recordRunOutcome(ctx, input)
+  };
+}
+function withRunUsage(stream, ledger, context, onError = () => void 0) {
+  return async (opts, handlers) => {
+    const result = await stream(opts, handlers);
+    const runId = opts.metadata?.runId ?? opts.metadata?.guestTurnId;
+    void ledger.record({
+      chatId: context.chatId,
+      runKey: context.runKey,
+      model: servedModel(result, opts.model) ?? "auto",
+      route: usageRouteOf(result, opts.model),
+      usage: result.usage,
+      ...context.mode ? { mode: context.mode } : {},
+      ...opts.role ? { role: opts.role } : {},
+      ...opts.metadata?.pipelineRoute ? { pipelineRoute: opts.metadata.pipelineRoute } : {},
+      ...opts.metadata?.routeScore !== void 0 ? { routeScore: opts.metadata.routeScore } : {},
+      ...opts.metadata?.gateRoute ? { gateRoute: opts.metadata.gateRoute } : {},
+      ...runId ? { runId } : {}
+    }).catch(onError);
+    return result;
+  };
+}
+
 // src/localChat/ledgerSpend.ts
 function sliceOf(row, book) {
   const total = row.promptTokens + row.completionTokens;
   const local = row.savingsSource === "local_model";
   const avoided = row.savingsSource === "deterministic";
   const ownKey = isOwnKeySpend(row.route);
+  const counts2 = usageCountsOf(row);
   const cost = callCostOrUnknown(row.model, {
     prompt: row.promptTokens,
     completion: row.completionTokens,
@@ -3874,7 +4095,7 @@ function sliceOf(row, book) {
     cacheCreation: row.cacheCreationTokens
   }, book, row.route);
   const unpriced = !(local || avoided) && cost === void 0;
-  const costMc = local || avoided || ownKey ? 0 : cost ?? 0;
+  const costMc = row.foldFigures ? row.foldFigures.costMc : local || avoided || ownKey ? 0 : cost ?? 0;
   return {
     // The model is the id the call is PRICED under (a hosted runtime's registry alias), for the fold's valuation.
     model: pricedId(row.model),
@@ -3889,16 +4110,22 @@ function sliceOf(row, book) {
     cacheCreation: row.cacheCreationTokens,
     total,
     costMc,
-    calls: avoided ? 0 : 1,
-    cacheCalls: row.cacheReadTokens > 0 ? 1 : 0,
+    // A daily aggregate (`usageFold.ts`) stands for several calls: its counts are carried, never re-derived.
+    calls: counts2.calls,
+    cacheCalls: counts2.cacheCalls,
     savedPrompt: row.savedPrompt ?? 0,
     savedCompletion: row.savedCompletion ?? 0,
     recallPrompt: row.recallPrompt ?? 0,
     savedCostMc: row.savedCostMc ?? 0,
     trimCalls: 0,
     recallCalls: 0,
-    rows: 1
+    rows: counts2.rows,
+    ...row.foldFigures ? { value: row.foldFigures.value } : {}
   };
+}
+function rowFigures(row, book) {
+  const slice = sliceOf(row, book);
+  return { costMc: slice.costMc, value: valueOfSlice(slice, book) };
 }
 function ledgerSpend(rows, opts) {
   const book = opts.book ?? snapshotPriceBook();
@@ -3910,7 +4137,8 @@ function ledgerSpend(rows, opts) {
 async function importedUsageIds(tx, rows, destination) {
   const ids = /* @__PURE__ */ new Set();
   for (const row of rows) {
-    if (row.route !== "gateway" && isImported(await tx.mapping("usage", row.clientEventId, destination))) ids.add(row.clientEventId);
+    if (row.route === "gateway") continue;
+    if (row.fold ? row.fold.imported && row.foldFigures?.destinationKey === destinationKey(destination) : isImported(await tx.mapping("usage", row.clientEventId, destination))) ids.add(row.clientEventId);
   }
   return ids;
 }
@@ -4246,194 +4474,36 @@ function createLocalBrainPersistence(options) {
   };
 }
 
-// src/localChat/paidRoute.ts
-var DEFAULT_PAID_ROUTE = `anthropic/claude-sonnet-${ANTHROPIC_RELEASES.sonnet[0]}`;
-var ledgerCount = (n2) => typeof n2 === "number" && Number.isFinite(n2) && n2 > 0 ? Math.round(n2) : 0;
-function paidRouteOf(rows, book) {
-  for (let i = rows.length - 1; i >= 0; i -= 1) {
-    const row = rows[i];
-    if (row.route === "local") continue;
-    const price = listPriceOf(book, row.model);
-    if (price) return { prompt: price.input, completion: price.output };
-  }
-  const fallback = listPriceOf(book, DEFAULT_PAID_ROUTE);
-  return fallback ? { prompt: fallback.input, completion: fallback.output } : void 0;
-}
-async function usageRowsOf(tx, deviceId, clientChatId) {
-  const rows = [];
-  await scanChatUsage(tx, deviceId, clientChatId, (row) => {
-    rows.push(row.payload);
-  });
-  return structuredClone(rows).sort((a, b) => a.at.localeCompare(b.at));
-}
-
-// src/localChat/gateLedger.ts
-function syncsToPlatform(row) {
-  return row.route !== "gateway" && row.savingsSource !== "deterministic";
-}
-async function recordAvoidedCall(ctx, input) {
-  const savedPrompt = ledgerCount(input.promptTokens);
-  const savedCompletion = ledgerCount(input.completionTokens);
-  if (savedPrompt + savedCompletion === 0) return;
-  await ctx.store.transact(async (tx) => {
-    const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
-    if (!chat) return;
-    const id = ctx.newId();
-    const at = ctx.now().toISOString();
-    const named = input.model ? listPriceOf(ctx.book(), input.model) : void 0;
-    const pricing = named ? { prompt: named.input, completion: named.output } : paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
-    await tx.put(newLocalRecord({
-      id,
-      entityType: "usage",
-      payload: {
-        clientEventId: id,
-        clientChatId: chat.id,
-        runKey: input.runKey,
-        model: input.model ?? "auto",
-        route: "local",
-        ...input.runId ? { runId: input.runId } : {},
-        promptTokens: 0,
-        completionTokens: 0,
-        cacheReadTokens: 0,
-        cacheCreationTokens: 0,
-        savingsSource: "deterministic",
-        answeredBy: input.actionId,
-        savedPrompt,
-        savedCompletion,
-        savedCostMc: computeCostMillicents(pricing, { promptTokens: savedPrompt, completionTokens: savedCompletion, totalTokens: savedPrompt + savedCompletion }),
-        at
-      },
-      deviceId: ctx.deviceId,
-      destination: chat.destination,
-      occurredAt: at
-    }));
-  });
-}
-async function recordRunOutcome(ctx, input) {
-  if (!input.runId) return;
-  await ctx.store.transact(async (tx) => {
-    const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
-    if (!chat) return;
-    const at = ctx.now().toISOString();
-    const prior = (await tx.get("run-outcome", input.runId))?.payload;
-    const outcome = input.outcome ?? prior?.outcome;
-    const gateAccepted = input.gateAccepted ?? prior?.gateAccepted;
-    await tx.put(newLocalRecord({
-      id: input.runId,
-      entityType: "run-outcome",
-      payload: { runId: input.runId, clientChatId: chat.id, ...outcome ? { outcome } : {}, ...gateAccepted !== void 0 ? { gateAccepted } : {}, at },
-      deviceId: ctx.deviceId,
-      destination: chat.destination,
-      occurredAt: at
-    }));
-  });
-}
-
-// src/localChat/usageLedger.ts
-function servedModel(result, requested) {
-  return servedIdentity(result, requested).name;
-}
-function usageRouteOf(result, requested) {
-  if (servedIdentity(result).onDevice) return "local";
-  return offDeviceRouteOf(servedModel(result, requested) ?? "");
-}
-function runAttribution(input) {
-  return {
-    ...input.role ? { role: input.role } : {},
-    ...input.pipelineRoute === "full" || input.pipelineRoute === "quick" ? { pipelineRoute: input.pipelineRoute } : {},
-    ...input.policy === "role" || input.policy === "tip" ? { policy: input.policy } : {},
-    ...input.gateRoute === "prefetch" || input.gateRoute === "llm" ? { gateRoute: input.gateRoute } : {},
-    ...typeof input.routeScore === "number" && Number.isFinite(input.routeScore) ? { routeScore: input.routeScore } : {},
-    ...input.runId ? { runId: input.runId } : {}
-  };
-}
-function createRunUsageLedger(options) {
-  const ctx = {
-    store: options.store,
-    deviceId: options.deviceId,
-    book: options.book ?? snapshotPriceBook,
-    now: options.now ?? (() => /* @__PURE__ */ new Date()),
-    newId: options.newId ?? (() => crypto.randomUUID())
-  };
-  return {
-    async record(input) {
-      const promptTokens = ledgerCount(input.usage?.prompt);
-      const completionTokens = ledgerCount(input.usage?.completion);
-      if (promptTokens + completionTokens === 0) return;
-      await ctx.store.transact(async (tx) => {
-        const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
-        if (!chat) return;
-        const id = ctx.newId();
-        const at = ctx.now().toISOString();
-        let value = {
-          clientEventId: id,
-          clientChatId: chat.id,
-          runKey: input.runKey,
-          model: input.model,
-          route: input.route,
-          ...input.mode ? { mode: input.mode } : {},
-          ...runAttribution(input),
-          promptTokens,
-          completionTokens,
-          cacheReadTokens: Math.min(ledgerCount(input.usage?.cacheRead), promptTokens),
-          cacheCreationTokens: Math.min(ledgerCount(input.usage?.cacheCreation), promptTokens),
-          at
-        };
-        if (input.route === "local") {
-          const pricing = paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
-          value = {
-            ...value,
-            savingsSource: "local_model",
-            savedPrompt: promptTokens,
-            savedCompletion: completionTokens,
-            savedCostMc: computeCostMillicents(pricing, { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens })
-          };
-        }
-        const record = newLocalRecord({
-          id,
-          entityType: "usage",
-          payload: value,
-          deviceId: ctx.deviceId,
-          destination: chat.destination,
-          occurredAt: at
-        });
-        await tx.put(record);
-        if (syncsToPlatform(value)) {
-          await journalWrite(tx, record, "create", { key: `usage:${id}`, dependsOn: [`chat:${chat.id}`], chatClientId: chat.id });
-        }
-      });
-    },
-    recordAvoided: (input) => recordAvoidedCall(ctx, input),
-    recordOutcome: (input) => recordRunOutcome(ctx, input)
-  };
-}
-function withRunUsage(stream, ledger, context, onError = () => void 0) {
-  return async (opts, handlers) => {
-    const result = await stream(opts, handlers);
-    const runId = opts.metadata?.runId ?? opts.metadata?.guestTurnId;
-    void ledger.record({
-      chatId: context.chatId,
-      runKey: context.runKey,
-      model: servedModel(result, opts.model) ?? "auto",
-      route: usageRouteOf(result, opts.model),
-      usage: result.usage,
-      ...context.mode ? { mode: context.mode } : {},
-      ...opts.role ? { role: opts.role } : {},
-      ...opts.metadata?.pipelineRoute ? { pipelineRoute: opts.metadata.pipelineRoute } : {},
-      ...opts.metadata?.routeScore !== void 0 ? { routeScore: opts.metadata.routeScore } : {},
-      ...opts.metadata?.gateRoute ? { gateRoute: opts.metadata.gateRoute } : {},
-      ...runId ? { runId } : {}
-    }).catch(onError);
-    return result;
-  };
-}
-
 // src/localChat/routeLedger.ts
 async function usageRowsSince(store, deviceId, since) {
   const from = since.toISOString();
-  return store.transact(
-    async (tx) => (await liveRecords(tx, "usage", deviceId, (row) => row.payload.at >= from)).map((row) => row.payload).sort((a, b) => a.at.localeCompare(b.at))
-  );
+  const sinceMs = since.getTime();
+  try {
+    return await store.read(async (tx) => {
+      const chats = /* @__PURE__ */ new Set();
+      const rows = [];
+      const path = await scanStubsOrRows(
+        tx,
+        "usage",
+        (stub) => {
+          if (isLiveOwnStub(stub, deviceId) && (stub.ordinal === void 0 || stub.ordinal >= sinceMs)) chats.add(String(stub.home));
+        },
+        (row) => {
+          if (isOwnRecord(row, deviceId) && !row.deletedAt && row.payload.at >= from) rows.push(structuredClone(row.payload));
+        }
+      );
+      if (path === "stubs") {
+        for (const chatId of chats) {
+          await scanChatUsage(tx, deviceId, chatId, (row) => {
+            if (row.payload.at >= from) rows.push(structuredClone(row.payload));
+          });
+        }
+      }
+      return rows.sort((a, b) => a.at.localeCompare(b.at));
+    });
+  } finally {
+    releasePartitionsOf(store, "usage");
+  }
 }
 async function runOutcomesSince(store, deviceId, since) {
   const from = since.toISOString();
@@ -4918,28 +4988,30 @@ var BIND_SLICE = 1e3;
 var BIND_TYPES = ["chat", "message", "usage"];
 async function unboundRows(tx, type, deviceId, limit) {
   const ids = [];
-  let sawStubs = false;
-  await tx.scanStubs?.(type, (stub) => {
-    sawStubs = true;
-    if (!stub.unbound || !isOwnStub(stub, deviceId)) return void 0;
-    ids.push(stub.id);
-    return ids.length >= limit ? SCAN_STOP : void 0;
-  });
-  if (sawStubs) {
-    const rows2 = [];
+  const scanned = [];
+  const path = await scanStubsOrRows(
+    tx,
+    type,
+    (stub) => {
+      if (!stub.unbound || !isOwnStub(stub, deviceId)) return void 0;
+      ids.push(stub.id);
+      return ids.length >= limit ? SCAN_STOP : void 0;
+    },
+    (row) => {
+      if (row.destination.kind !== "unbound" || !isOwnRecord(row, deviceId)) return void 0;
+      scanned.push(row);
+      return scanned.length >= limit ? SCAN_STOP : void 0;
+    }
+  );
+  if (path === "stubs") {
+    const rows = [];
     for (const id of ids) {
       const row = await tx.get(type, id);
-      if (row) rows2.push(row);
+      if (row) rows.push(row);
     }
-    return rows2;
+    return rows;
   }
-  const rows = [];
-  await tx.scan(type, (row) => {
-    if (row.destination.kind !== "unbound" || !isOwnRecord(row, deviceId)) return void 0;
-    rows.push(row);
-    return rows.length >= limit ? SCAN_STOP : void 0;
-  });
-  return structuredClone(rows);
+  return structuredClone(scanned);
 }
 async function bindInSlices(store, type, deviceId, bind) {
   const bound = [];
@@ -4954,6 +5026,142 @@ async function bindInSlices(store, type, deviceId, bind) {
   }
 }
 
+// src/localChat/usageFold.ts
+var dayOf = (at) => at.slice(0, 10);
+var usageFoldId = (parts) => `${USAGE_FOLD_ID_PREFIX}${[parts.chatId, parts.day, parts.model, parts.route, parts.savings, parts.destination, parts.imported ? "imported" : "local"].join("|")}`;
+var sumOptional = (a, b) => a === void 0 && b === void 0 ? void 0 : (a ?? 0) + (b ?? 0);
+var NO_VALUE = { yourKeyMc: 0, trimMc: 0, recallMc: 0, cacheNetMc: 0 };
+var addValues = (a, b) => ({
+  yourKeyMc: a.yourKeyMc + b.yourKeyMc,
+  trimMc: a.trimMc + b.trimMc,
+  recallMc: a.recallMc + b.recallMc,
+  cacheNetMc: a.cacheNetMc + b.cacheNetMc
+});
+var figuresOf = (row, book) => row.foldFigures ?? rowFigures(row, book);
+function addToAggregate(base, next, id, options = {}) {
+  const counts2 = usageCountsOf(next);
+  const figures = figuresOf(next, options.book ?? snapshotPriceBook());
+  const savedPrompt = sumOptional(base?.savedPrompt, next.savedPrompt);
+  const savedCompletion = sumOptional(base?.savedCompletion, next.savedCompletion);
+  const savedCostMc = sumOptional(base?.savedCostMc, next.savedCostMc);
+  const recallPrompt = sumOptional(base?.recallPrompt, next.recallPrompt);
+  const foldFigures = {
+    costMc: (base?.foldFigures?.costMc ?? 0) + figures.costMc,
+    value: addValues(base?.foldFigures?.value ?? NO_VALUE, figures.value),
+    destinationKey: options.destinationKey ?? base?.foldFigures?.destinationKey ?? next.foldFigures?.destinationKey ?? destinationKey({ kind: "unbound" })
+  };
+  return {
+    clientEventId: id,
+    clientChatId: next.clientChatId,
+    runKey: 0,
+    model: next.model,
+    route: next.route,
+    ...next.savingsSource ? { savingsSource: next.savingsSource } : {},
+    promptTokens: (base?.promptTokens ?? 0) + next.promptTokens,
+    completionTokens: (base?.completionTokens ?? 0) + next.completionTokens,
+    cacheReadTokens: (base?.cacheReadTokens ?? 0) + next.cacheReadTokens,
+    cacheCreationTokens: (base?.cacheCreationTokens ?? 0) + next.cacheCreationTokens,
+    ...savedPrompt !== void 0 ? { savedPrompt } : {},
+    ...savedCompletion !== void 0 ? { savedCompletion } : {},
+    ...savedCostMc !== void 0 ? { savedCostMc } : {},
+    ...recallPrompt !== void 0 ? { recallPrompt } : {},
+    // The latest call's time: the paid route of a chat is read from its latest priced call.
+    at: base && base.at > next.at ? base.at : next.at,
+    fold: {
+      day: dayOf(next.at),
+      calls: (base?.fold?.calls ?? 0) + counts2.calls,
+      cacheCalls: (base?.fold?.cacheCalls ?? 0) + counts2.cacheCalls,
+      rows: (base?.fold?.rows ?? 0) + counts2.rows,
+      // Every row of a group shares it (it is part of the group's id); `foldChatUsage` states it from the mapping.
+      imported: base?.fold?.imported ?? next.fold?.imported ?? false
+    },
+    foldFigures
+  };
+}
+async function isSettled(tx, row) {
+  const value = row.payload;
+  if (value.route === "gateway" || value.savingsSource === "deterministic") return { settled: true, imported: false };
+  if (row.destination.kind !== "bound") return { settled: false, imported: false };
+  const imported = isImported(await tx.mapping("usage", value.clientEventId, row.destination));
+  return { settled: imported, imported };
+}
+async function foldChatUsage(tx, deviceId, clientChatId, cut, book = snapshotPriceBook()) {
+  const candidates = [];
+  await scanChatUsage(tx, deviceId, clientChatId, (row) => {
+    if (!row.payload.fold && row.payload.at < cut) candidates.push(row);
+  });
+  const groups = /* @__PURE__ */ new Map();
+  for (const row of candidates) {
+    const state = await isSettled(tx, row);
+    if (!state.settled) continue;
+    const destination = destinationKey(row.destination);
+    const id = usageFoldId({
+      chatId: clientChatId,
+      day: dayOf(row.payload.at),
+      model: row.payload.model,
+      route: row.payload.route,
+      savings: row.payload.savingsSource ?? "",
+      destination,
+      imported: state.imported
+    });
+    const group = groups.get(id);
+    if (group) group.rows.push(row);
+    else groups.set(id, { id, rows: [row], imported: state.imported, destination });
+  }
+  let folded = 0;
+  for (const { id, rows, imported, destination } of groups.values()) {
+    const existing = await tx.get("usage", id);
+    let aggregate = existing?.payload;
+    for (const row of rows) aggregate = addToAggregate(aggregate, row.payload, id, { book, destinationKey: destination });
+    const payload = { ...aggregate, fold: { ...aggregate.fold, imported } };
+    const first = rows[0];
+    const record = newLocalRecord({
+      id,
+      entityType: "usage",
+      payload,
+      deviceId,
+      destination: first.destination,
+      occurredAt: existing?.occurredAt ?? payload.at
+    });
+    const updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await tx.put(existing ? { ...record, version: existing.version + 1, updatedAt } : record, existing?.version);
+    for (const row of rows) await tx.delete("usage", row.id);
+    folded += rows.length;
+  }
+  return folded;
+}
+async function chatsWithOldUsage(store, deviceId, cutoff) {
+  const cut = cutoff.toISOString();
+  const cutMs = cutoff.getTime();
+  return store.read(async (tx) => {
+    const chats = /* @__PURE__ */ new Set();
+    await scanStubsOrRows(
+      tx,
+      "usage",
+      (stub) => {
+        if (stub.id.startsWith(USAGE_FOLD_ID_PREFIX) || !isLiveOwnStub(stub, deviceId)) return;
+        if (stub.ordinal === void 0 || stub.ordinal < cutMs) chats.add(String(stub.home));
+      },
+      (row) => {
+        if (isOwnRecord(row, deviceId) && !row.payload.fold && row.payload.at < cut) chats.add(row.payload.clientChatId);
+      }
+    );
+    return [...chats];
+  });
+}
+async function foldUsageBefore(store, deviceId, cutoff, book = snapshotPriceBook()) {
+  const cut = cutoff.toISOString();
+  let folded = 0;
+  for (const chatId of await chatsWithOldUsage(store, deviceId, cutoff)) {
+    try {
+      folded += await store.transact((tx) => foldChatUsage(tx, deviceId, chatId, cut, book));
+    } finally {
+      releasePartitionsOf(store, "usage");
+    }
+  }
+  return folded;
+}
+
 // src/providerFailure.ts
 function providerFailureEvent(error) {
   if (error instanceof StreamInterruptedError) {
@@ -4963,6 +5171,7 @@ function providerFailureEvent(error) {
     return { type: "transport_failed", kind: error.unreachable ? "unreachable" : "transport" };
   }
   if (error instanceof BrainRequestError) {
+    if (error.code === TOOLS_UNSUPPORTED) return null;
     if (isRequestRefusalStatus(error.status) && error.status !== DECLINE_STATUS) return null;
     return { type: "transport_failed", kind: "transport", status: error.status };
   }
@@ -6490,7 +6699,7 @@ async function* sessionChunks(session, prompt, signal) {
   }
 }
 async function promptApiCompletions(body, signal) {
-  if (hasTools(body)) throw new PageEngineError(400, "tools_unsupported");
+  if (hasTools(body)) throw new PageEngineError(400, TOOLS_UNSUPPORTED);
   const turn = toPromptApiTurn(body.messages);
   if ("error" in turn) throw new PageEngineError(400, turn.error);
   const factory = promptApiFactory();
@@ -7755,7 +7964,7 @@ function createWebLlmEngine(options = {}) {
     const modelId = typeof body.model === "string" ? body.model : "";
     const row = localCatalogModel(formatLocalModelRef("webllm", modelId));
     if (!row) throw new PageEngineError(404, "model_not_found");
-    if (hasTools(body) && !row.tools) throw new PageEngineError(400, "tools_unsupported");
+    if (hasTools(body) && !row.tools) throw new PageEngineError(400, TOOLS_UNSUPPORTED);
     const messages = toWebLlmMessages(body.messages);
     const ready = await cached2(modelId).catch((e) => {
       throw new PageEngineError(503, "webllm_cache_unreadable", errorMessage(e));
@@ -11703,35 +11912,8 @@ function readRequest(c, convo, mode) {
 // src/placeholderGuard.ts
 var PLACEHOLDER_GUARD_LABEL = "tools.placeholder_guard";
 var SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|swift|cs|rb|php|sql|sh|ps1|vue|svelte)$/i;
-var COMMENT_MARKERS = [
-  /\bTODO\b/,
-  /\bFIXME\b/,
-  /\bXXX\b/,
-  /\bfor now\b/i,
-  /\b(?:a|the) (?:proper|real|full) implementation (?:would|should|will)\b/i,
-  /\bnot (?:yet )?(?:implemented|wired)\b/i,
-  // The model's own reasoning left in the source — it was talking to itself, not
-  // documenting the code.
-  /\blet me\b/i,
-  /\bI'll\b/
-];
-var STUB_THROW = /throw new Error\(\s*["'`]\s*(?:not (?:yet )?implemented|todo)/i;
-function commentOf(line) {
-  const t = line.trim();
-  if (t.startsWith("//") || t.startsWith("#") || t.startsWith("*") || t.startsWith("/*")) return t;
-  const slash = line.indexOf("//");
-  if (slash > 0 && line[slash - 1] !== ":") return line.slice(slash);
-  return null;
-}
 function markedLines(text2) {
-  const out = [];
-  for (const line of text2.split(/\r?\n/)) {
-    const comment = commentOf(line);
-    if (comment && COMMENT_MARKERS.some((re) => re.test(comment)) || STUB_THROW.test(line)) {
-      out.push(line.trim().slice(0, 160));
-    }
-  }
-  return out;
+  return placeholderLines(text2);
 }
 function placeholdersWritten(tool, args) {
   const a = args ?? {};
@@ -12947,6 +13129,9 @@ function unreviewedChangeNudge() {
 }
 
 // src/selfReviewShip.ts
+function shipReviewerOf(req) {
+  return req.reviewer ? "independent" : "self";
+}
 function attemptedPublish(events) {
   return events.some((e) => {
     if (e.category !== "tool") return false;
@@ -13065,7 +13250,7 @@ ${turnOptimizationDirective()}`;
   if (canShip) {
     systemPrompt = `${systemPrompt}
 
-${shipDirective(c.shipPolicy, { chatId: serverChatId })}`;
+${shipDirective(c.shipPolicy, { chatId: serverChatId, reviewer: shipReviewerOf(req) })}`;
   }
   const previewReview = canReviewInPreview(catalogToolNames) ? previewReviewDirective(serverChatId, ticketToolVocabulary(catalogToolNames)) : null;
   if (previewReview) systemPrompt = `${systemPrompt}
@@ -13370,7 +13555,7 @@ function deliveryGates(run) {
       id: "brain.ship",
       entersVerify: true,
       applies: () => !run.shipRecoveryUsed && leftChangeUnshipped({ ...facts(), policy: run.shipPolicy }),
-      nudge: () => shipNudge(run.shipPolicy) ?? "",
+      nudge: () => shipNudge(run.shipPolicy, "editor", shipReviewerOf(run.req)) ?? "",
       trace: { label: "loop.recover_unshipped_change", args: files, result: "Run changed code and ended without shipping it under its ship policy \u2014 re-prompted to verify, self-review and ship as the policy says." },
       spend: () => {
         run.shipRecoveryUsed = true;
@@ -20381,6 +20566,7 @@ export {
   StreamIdleError,
   StreamInterruptedError,
   TICKET_RECORDING_TOOLS,
+  TOOLS_UNSUPPORTED,
   TOOL_ROUTER_DESCRIBE,
   TOOL_ROUTER_FIND,
   TOOL_ROUTER_INVOKE,
@@ -20388,6 +20574,7 @@ export {
   UNBACKED_TICKET_CLAIM_NOTICE,
   UNBACKED_WRITE_CLAIM_NOTICE,
   UNSCOPED_MUTATION_TOOLS,
+  USAGE_PARTITION,
   USAGE_SURFACES,
   USAGE_SURFACE_HEADER,
   WEB_FETCH_TOOL_NAME,
@@ -20530,6 +20717,7 @@ export {
   filterTicketCandidates,
   findTools,
   fingerprintWorkload,
+  foldUsageBefore,
   forgetResolvedModels,
   formatAssistantTranscriptHeading,
   formatBrainDiagnostics,

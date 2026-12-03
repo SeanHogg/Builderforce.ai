@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { RepetitionLoopError, StreamInterruptedError, TransportError } from './streamChatCompletion';
-import { BrainRequestError, brainRequestError, chatErrorAction, LOCAL_ENGINE_FAILURE_CODES, NO_LOCAL_MODEL, NO_SPECIFIC_MODEL, NOT_SIGNED_IN } from './chatError';
+import { BrainRequestError, brainRequestError, chatErrorAction, LOCAL_ENGINE_FAILURE_CODES, NO_LOCAL_MODEL, NO_SPECIFIC_MODEL, NOT_SIGNED_IN, TOOLS_UNSUPPORTED } from './chatError';
 
 describe('brainRequestError', () => {
   it('keeps the human sentence AND the structured entitlement fields', () => {
@@ -81,6 +81,11 @@ describe('chatErrorAction', () => {
 
   it('names Specific-with-no-pick as its own verdict — never a sign-in or a Hybrid remedy', () => {
     expect(chatErrorAction(new Error(NO_SPECIFIC_MODEL))?.kind).toBe('no_specific_model');
+  });
+
+  it('names a chat-only pinned model as its own verdict — from the structured code or the bare message', () => {
+    expect(chatErrorAction(brainRequestError(400, { error: { code: TOOLS_UNSUPPORTED, message: TOOLS_UNSUPPORTED } }))).toEqual({ kind: 'model_lacks_tools' });
+    expect(chatErrorAction(new Error(TOOLS_UNSUPPORTED))).toEqual({ kind: 'model_lacks_tools' });
   });
 
   it('names each on-device engine failure — from the structured code first, else the code in the message', () => {

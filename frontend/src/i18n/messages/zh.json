@@ -13902,6 +13902,7 @@
     "switchToHybrid": "切换到混合模式",
     "downloadLocalModel": "下载本地模型",
     "noSpecificModel": "已开启“指定模型”，但尚未选择模型。请选择一个模型，或切换到混合模式。",
+    "modelLacksTools": "你选择的模型只能聊天，无法使用修改看板或应用的工具。请选择带有 Tools 标记的模型，或切换到混合模式。",
     "pickModel": "选择模型",
     "engineCrashed": "设备上的模型已崩溃。请重新发送以重启它。",
     "engineDetached": "设备上的模型在完成前停止了。请重新发送以重试。",

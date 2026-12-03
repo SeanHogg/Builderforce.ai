@@ -989,6 +989,7 @@
   "Switch to Hybrid": "Switch to Hybrid",
   "Download a local model": "Download a local model",
   "Specific model is on, but no model is picked. Pick one, or switch to Hybrid.": "Specific model is on, but no model is picked. Pick one, or switch to Hybrid.",
+  "The model you picked can only chat — it can't use the tools that change your board or app. Pick a model marked Tools, or switch to Hybrid.": "The model you picked can only chat — it can't use the tools that change your board or app. Pick a model marked Tools, or switch to Hybrid.",
   "Pick a model": "Pick a model",
   "The on-device model crashed. Send again to restart it.": "The on-device model crashed. Send again to restart it.",
   "The on-device model stopped before it finished. Send again to retry.": "The on-device model stopped before it finished. Send again to retry.",

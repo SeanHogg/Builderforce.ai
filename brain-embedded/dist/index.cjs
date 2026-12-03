@@ -150,6 +150,7 @@ __export(src_exports, {
   StreamIdleError: () => StreamIdleError,
   StreamInterruptedError: () => StreamInterruptedError,
   TICKET_RECORDING_TOOLS: () => TICKET_RECORDING_TOOLS,
+  TOOLS_UNSUPPORTED: () => TOOLS_UNSUPPORTED,
   TOOL_ROUTER_DESCRIBE: () => TOOL_ROUTER_DESCRIBE,
   TOOL_ROUTER_FIND: () => TOOL_ROUTER_FIND,
   TOOL_ROUTER_INVOKE: () => TOOL_ROUTER_INVOKE,
@@ -157,6 +158,7 @@ __export(src_exports, {
   UNBACKED_TICKET_CLAIM_NOTICE: () => UNBACKED_TICKET_CLAIM_NOTICE,
   UNBACKED_WRITE_CLAIM_NOTICE: () => UNBACKED_WRITE_CLAIM_NOTICE,
   UNSCOPED_MUTATION_TOOLS: () => UNSCOPED_MUTATION_TOOLS,
+  USAGE_PARTITION: () => USAGE_PARTITION,
   USAGE_SURFACES: () => USAGE_SURFACES,
   USAGE_SURFACE_HEADER: () => USAGE_SURFACE_HEADER,
   WEB_FETCH_TOOL_NAME: () => WEB_FETCH_TOOL_NAME,
@@ -299,6 +301,7 @@ __export(src_exports, {
   filterTicketCandidates: () => filterTicketCandidates,
   findTools: () => findTools,
   fingerprintWorkload: () => fingerprintWorkload,
+  foldUsageBefore: () => foldUsageBefore,
   forgetResolvedModels: () => forgetResolvedModels,
   formatAssistantTranscriptHeading: () => formatAssistantTranscriptHeading,
   formatBrainDiagnostics: () => formatBrainDiagnostics,
@@ -626,6 +629,7 @@ var CONTINUATION_TIMED_OUT = "continuation_timed_out";
 var NOT_SIGNED_IN = "not_signed_in";
 var NO_LOCAL_MODEL = "no_local_model";
 var NO_SPECIFIC_MODEL = "no_specific_model";
+var TOOLS_UNSUPPORTED = "tools_unsupported";
 var LOCAL_ENGINE_FAILURE_CODES = ["bfi_engine_crashed", "page_engine_detached", "model_keeps_crashing"];
 var LOCAL_ENGINE_CODE_RE = new RegExp(`\\b(${LOCAL_ENGINE_FAILURE_CODES.join("|")})\\b`);
 function localEngineCode(code, message2) {
@@ -703,6 +707,7 @@ function chatErrorAction(err) {
     if (err.code === PROVIDER_AUTH_REQUIRED && err.provider) {
       return { kind: "provider_sign_in", provider: err.provider, label: err.providerLabel ?? err.provider };
     }
+    if (err.code === TOOLS_UNSUPPORTED) return { kind: "model_lacks_tools" };
     if (err.status === 401) return { kind: "auth", ...base };
     if (err.unlock === "validate_card" || err.reason === "card_required") {
       return { kind: "validate_card", ...base };
@@ -718,6 +723,7 @@ function chatErrorAction(err) {
   if (message2 === NOT_SIGNED_IN) return { kind: "sign_in" };
   if (message2 === NO_LOCAL_MODEL) return { kind: "no_local_model" };
   if (message2 === NO_SPECIFIC_MODEL) return { kind: "no_specific_model" };
+  if (message2 === TOOLS_UNSUPPORTED) return { kind: "model_lacks_tools" };
   if (message2 === CONTINUATION_TIMED_OUT) return { kind: "continuation_timed_out" };
   const engineCode = localEngineCode(err instanceof BrainRequestError ? err.code : void 0, message2);
   if (engineCode) return { kind: "local_engine_failed", engineCode };
@@ -4028,6 +4034,23 @@ var LLM_PROVIDERS = LLM_PROVIDER_INFO.map((p) => p.id);
 var INFO_BY_ID = new Map(LLM_PROVIDER_INFO.map((p) => [p.id, p]));
 
 // ../packages/spend-contract/src/fold.ts
+function valueOfSlice(g, book2) {
+  const price = listPriceOf(book2, g.model);
+  if (!price) return { yourKeyMc: 0, trimMc: 0, recallMc: 0, cacheNetMc: 0 };
+  const net = (g.cacheRead * (1 - CACHE_READ_MULTIPLIER) - g.cacheCreation * (CACHE_CREATION_MULTIPLIER - 1)) * price.input;
+  return {
+    yourKeyMc: g.byo ? computeCostMillicents({ prompt: price.input, completion: price.output }, {
+      promptTokens: g.prompt,
+      completionTokens: g.completion,
+      totalTokens: g.total,
+      cacheReadTokens: g.cacheRead,
+      cacheCreationTokens: g.cacheCreation
+    }) : 0,
+    trimMc: Math.round(g.savedPrompt * price.input * 1e5),
+    recallMc: -Math.round(g.recallPrompt * price.input * 1e5),
+    cacheNetMc: Math.round(net * 1e5)
+  };
+}
 var AVOIDED_SOURCES = /* @__PURE__ */ new Set(["memory_answer", "evermind_answer", "response_cache", "deterministic"]);
 var LOCAL_MODEL_SOURCE = "local_model";
 function addSaving(acc, source, mc, tokens, events, estimated) {
@@ -4090,21 +4113,13 @@ function foldSpendSavings(slices, book2) {
     platformMc += g.costMc;
     const price = listPriceOf(book2, g.model);
     const pricing = price ? { prompt: price.input, completion: price.output } : void 0;
+    const value = g.value ?? valueOfSlice(g, book2);
     if (g.unpriced) spend.unpricedTokens += g.total;
-    else if (g.byo && pricing) {
-      yourKeyMc += computeCostMillicents(pricing, {
-        promptTokens: g.prompt,
-        completionTokens: g.completion,
-        totalTokens: g.total,
-        cacheReadTokens: g.cacheRead,
-        cacheCreationTokens: g.cacheCreation
-      });
-    }
+    else if (g.byo && pricing) yourKeyMc += value.yourKeyMc;
     if (pricing && !g.unpriced) {
-      addSaving(acc, "context_trim", Math.round(g.savedPrompt * pricing.prompt * 1e5), g.savedPrompt, g.trimCalls, true);
-      addSaving(acc, "recall_overhead", -Math.round(g.recallPrompt * pricing.prompt * 1e5), -g.recallPrompt, g.recallCalls, true);
-      const net = (g.cacheRead * (1 - CACHE_READ_MULTIPLIER) - g.cacheCreation * (CACHE_CREATION_MULTIPLIER - 1)) * pricing.prompt;
-      addSaving(acc, "prompt_cache", Math.round(net * 1e5), g.cacheRead, g.cacheCalls, false);
+      addSaving(acc, "context_trim", value.trimMc, g.savedPrompt, g.trimCalls, true);
+      addSaving(acc, "recall_overhead", value.recallMc, -g.recallPrompt, g.recallCalls, true);
+      addSaving(acc, "prompt_cache", value.cacheNetMc, g.cacheRead, g.cacheCalls, false);
     } else {
       addSaving(acc, "context_trim", 0, g.savedPrompt, g.trimCalls, true);
       addSaving(acc, "recall_overhead", 0, -g.recallPrompt, g.recallCalls, true);
@@ -4414,6 +4429,11 @@ var GUEST_GATED_CANVAS_TOOLS = [
   // `canvas_add_object`; only PERSISTING it as a live, running project
   // (`POST /api/realizations` writes a tenant row) needs the account.
   "canvas_realize",
+  // The gated second half: `POST /api/realizations/:id/build` provisions the real
+  // project. Classified beside `canvas_realize` for the same reason — a guest asking
+  // to "make it live" must hear the true account reason, not an improvised one. On a
+  // signed-in board it still builds only after a HUMAN approves the landed website.
+  "canvas_build_realization",
   // ── Connected social accounts (`/api/social/*`) ──────────────────────────────
   // Gated rather than absent, for the reason this whole set exists, and on the
   // strongest evidence yet that the reason is real.
@@ -4678,6 +4698,7 @@ var GUEST_CAREER_TOOL_NAMES = [
   "builtin_hr_coach",
   "builtin_hr_value_proposition",
   "builtin_hr_employer_research",
+  "builtin_hr_profile_audit",
   // Direction.
   "builtin_hr_career360_suggest_targets",
   "builtin_hr_career360_select_target",
@@ -6496,6 +6517,30 @@ function scanChatMessages(tx, deviceId, chatId, visit) {
   });
 }
 var USAGE_BY_CHAT = defineRecordIndex("usage", "brain.usage.clientChatId", (row) => row.payload.clientChatId);
+var USAGE_PARTITION = defineRecordPartition({
+  index: USAGE_BY_CHAT,
+  homeOf: (row) => row.payload.clientChatId,
+  // The row's time in ms: a reader that only needs the chats with rows before or after an instant (the fold, the
+  // route report) chooses them from the stubs, loading no partition.
+  ordinalOf: (row) => {
+    const at2 = Date.parse(row.payload.at);
+    return Number.isFinite(at2) ? at2 : void 0;
+  }
+});
+var USAGE_FOLD_ID_PREFIX = "usage-fold:";
+async function scanStubsOrRows(tx, type, visitStub, visitRow) {
+  let sawStubs = false;
+  await tx.scanStubs?.(type, (stub) => {
+    sawStubs = true;
+    return visitStub(stub);
+  });
+  if (sawStubs) return "stubs";
+  await tx.scan(type, visitRow);
+  return "rows";
+}
+var releasePartitionsOf = (store, entityType) => {
+  store.releasePartitions?.(entityType);
+};
 function scanChatUsage(tx, deviceId, clientChatId, visit) {
   return scanByIndex(tx, USAGE_BY_CHAT, clientChatId, (row) => {
     if (isLiveOwn(row, deviceId)) visit(row);
@@ -7302,12 +7347,199 @@ function callCostOrUnknown(model, tokens, book2 = snapshotPriceBook(), route) {
   });
 }
 
+// src/localChat/paidRoute.ts
+var DEFAULT_PAID_ROUTE = `anthropic/claude-sonnet-${ANTHROPIC_RELEASES.sonnet[0]}`;
+var ledgerCount = (n2) => typeof n2 === "number" && Number.isFinite(n2) && n2 > 0 ? Math.round(n2) : 0;
+function paidRouteOf(rows, book2) {
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const row = rows[i];
+    if (row.route === "local") continue;
+    const price = listPriceOf(book2, row.model);
+    if (price) return { prompt: price.input, completion: price.output };
+  }
+  const fallback = listPriceOf(book2, DEFAULT_PAID_ROUTE);
+  return fallback ? { prompt: fallback.input, completion: fallback.output } : void 0;
+}
+async function usageRowsOf(tx, deviceId, clientChatId) {
+  const rows = [];
+  await scanChatUsage(tx, deviceId, clientChatId, (row) => {
+    rows.push(row.payload);
+  });
+  return structuredClone(rows).sort((a, b) => a.at.localeCompare(b.at));
+}
+
+// src/localChat/gateLedger.ts
+function syncsToPlatform(row) {
+  return row.route !== "gateway" && row.savingsSource !== "deterministic";
+}
+async function recordAvoidedCall(ctx, input) {
+  const savedPrompt = ledgerCount(input.promptTokens);
+  const savedCompletion = ledgerCount(input.completionTokens);
+  if (savedPrompt + savedCompletion === 0) return;
+  await ctx.store.transact(async (tx) => {
+    const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
+    if (!chat) return;
+    const id = ctx.newId();
+    const at2 = ctx.now().toISOString();
+    const named = input.model ? listPriceOf(ctx.book(), input.model) : void 0;
+    const pricing = named ? { prompt: named.input, completion: named.output } : paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
+    await tx.put(newLocalRecord({
+      id,
+      entityType: "usage",
+      payload: {
+        clientEventId: id,
+        clientChatId: chat.id,
+        runKey: input.runKey,
+        model: input.model ?? "auto",
+        route: "local",
+        ...input.runId ? { runId: input.runId } : {},
+        promptTokens: 0,
+        completionTokens: 0,
+        cacheReadTokens: 0,
+        cacheCreationTokens: 0,
+        savingsSource: "deterministic",
+        answeredBy: input.actionId,
+        savedPrompt,
+        savedCompletion,
+        savedCostMc: computeCostMillicents(pricing, { promptTokens: savedPrompt, completionTokens: savedCompletion, totalTokens: savedPrompt + savedCompletion }),
+        at: at2
+      },
+      deviceId: ctx.deviceId,
+      destination: chat.destination,
+      occurredAt: at2
+    }));
+  });
+}
+async function recordRunOutcome(ctx, input) {
+  if (!input.runId) return;
+  await ctx.store.transact(async (tx) => {
+    const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
+    if (!chat) return;
+    const at2 = ctx.now().toISOString();
+    const prior = (await tx.get("run-outcome", input.runId))?.payload;
+    const outcome = input.outcome ?? prior?.outcome;
+    const gateAccepted = input.gateAccepted ?? prior?.gateAccepted;
+    await tx.put(newLocalRecord({
+      id: input.runId,
+      entityType: "run-outcome",
+      payload: { runId: input.runId, clientChatId: chat.id, ...outcome ? { outcome } : {}, ...gateAccepted !== void 0 ? { gateAccepted } : {}, at: at2 },
+      deviceId: ctx.deviceId,
+      destination: chat.destination,
+      occurredAt: at2
+    }));
+  });
+}
+
+// src/localChat/usageLedger.ts
+function usageCountsOf(row) {
+  if (row.fold) return { calls: row.fold.calls, cacheCalls: row.fold.cacheCalls, rows: row.fold.rows };
+  return { calls: row.savingsSource === "deterministic" ? 0 : 1, cacheCalls: row.cacheReadTokens > 0 ? 1 : 0, rows: 1 };
+}
+function servedModel(result, requested) {
+  return servedIdentity(result, requested).name;
+}
+function usageRouteOf(result, requested) {
+  if (servedIdentity(result).onDevice) return "local";
+  return offDeviceRouteOf(servedModel(result, requested) ?? "");
+}
+function runAttribution(input) {
+  return {
+    ...input.role ? { role: input.role } : {},
+    ...input.pipelineRoute === "full" || input.pipelineRoute === "quick" ? { pipelineRoute: input.pipelineRoute } : {},
+    ...input.policy === "role" || input.policy === "tip" ? { policy: input.policy } : {},
+    ...input.gateRoute === "prefetch" || input.gateRoute === "llm" ? { gateRoute: input.gateRoute } : {},
+    ...typeof input.routeScore === "number" && Number.isFinite(input.routeScore) ? { routeScore: input.routeScore } : {},
+    ...input.runId ? { runId: input.runId } : {}
+  };
+}
+function createRunUsageLedger(options) {
+  const ctx = {
+    store: options.store,
+    deviceId: options.deviceId,
+    book: options.book ?? snapshotPriceBook,
+    now: options.now ?? (() => /* @__PURE__ */ new Date()),
+    newId: options.newId ?? (() => crypto.randomUUID())
+  };
+  return {
+    async record(input) {
+      const promptTokens = ledgerCount(input.usage?.prompt);
+      const completionTokens = ledgerCount(input.usage?.completion);
+      if (promptTokens + completionTokens === 0) return;
+      await ctx.store.transact(async (tx) => {
+        const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
+        if (!chat) return;
+        const id = ctx.newId();
+        const at2 = ctx.now().toISOString();
+        let value = {
+          clientEventId: id,
+          clientChatId: chat.id,
+          runKey: input.runKey,
+          model: input.model,
+          route: input.route,
+          ...input.mode ? { mode: input.mode } : {},
+          ...runAttribution(input),
+          promptTokens,
+          completionTokens,
+          cacheReadTokens: Math.min(ledgerCount(input.usage?.cacheRead), promptTokens),
+          cacheCreationTokens: Math.min(ledgerCount(input.usage?.cacheCreation), promptTokens),
+          at: at2
+        };
+        if (input.route === "local") {
+          const pricing = paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
+          value = {
+            ...value,
+            savingsSource: "local_model",
+            savedPrompt: promptTokens,
+            savedCompletion: completionTokens,
+            savedCostMc: computeCostMillicents(pricing, { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens })
+          };
+        }
+        const record5 = newLocalRecord({
+          id,
+          entityType: "usage",
+          payload: value,
+          deviceId: ctx.deviceId,
+          destination: chat.destination,
+          occurredAt: at2
+        });
+        await tx.put(record5);
+        if (syncsToPlatform(value)) {
+          await journalWrite(tx, record5, "create", { key: `usage:${id}`, dependsOn: [`chat:${chat.id}`], chatClientId: chat.id });
+        }
+      });
+    },
+    recordAvoided: (input) => recordAvoidedCall(ctx, input),
+    recordOutcome: (input) => recordRunOutcome(ctx, input)
+  };
+}
+function withRunUsage(stream, ledger, context, onError = () => void 0) {
+  return async (opts, handlers) => {
+    const result = await stream(opts, handlers);
+    const runId = opts.metadata?.runId ?? opts.metadata?.guestTurnId;
+    void ledger.record({
+      chatId: context.chatId,
+      runKey: context.runKey,
+      model: servedModel(result, opts.model) ?? "auto",
+      route: usageRouteOf(result, opts.model),
+      usage: result.usage,
+      ...context.mode ? { mode: context.mode } : {},
+      ...opts.role ? { role: opts.role } : {},
+      ...opts.metadata?.pipelineRoute ? { pipelineRoute: opts.metadata.pipelineRoute } : {},
+      ...opts.metadata?.routeScore !== void 0 ? { routeScore: opts.metadata.routeScore } : {},
+      ...opts.metadata?.gateRoute ? { gateRoute: opts.metadata.gateRoute } : {},
+      ...runId ? { runId } : {}
+    }).catch(onError);
+    return result;
+  };
+}
+
 // src/localChat/ledgerSpend.ts
 function sliceOf(row, book2) {
   const total = row.promptTokens + row.completionTokens;
   const local = row.savingsSource === "local_model";
   const avoided = row.savingsSource === "deterministic";
   const ownKey = isOwnKeySpend(row.route);
+  const counts2 = usageCountsOf(row);
   const cost = callCostOrUnknown(row.model, {
     prompt: row.promptTokens,
     completion: row.completionTokens,
@@ -7315,7 +7547,7 @@ function sliceOf(row, book2) {
     cacheCreation: row.cacheCreationTokens
   }, book2, row.route);
   const unpriced = !(local || avoided) && cost === void 0;
-  const costMc = local || avoided || ownKey ? 0 : cost ?? 0;
+  const costMc = row.foldFigures ? row.foldFigures.costMc : local || avoided || ownKey ? 0 : cost ?? 0;
   return {
     // The model is the id the call is PRICED under (a hosted runtime's registry alias), for the fold's valuation.
     model: pricedId(row.model),
@@ -7330,16 +7562,22 @@ function sliceOf(row, book2) {
     cacheCreation: row.cacheCreationTokens,
     total,
     costMc,
-    calls: avoided ? 0 : 1,
-    cacheCalls: row.cacheReadTokens > 0 ? 1 : 0,
+    // A daily aggregate (`usageFold.ts`) stands for several calls: its counts are carried, never re-derived.
+    calls: counts2.calls,
+    cacheCalls: counts2.cacheCalls,
     savedPrompt: row.savedPrompt ?? 0,
     savedCompletion: row.savedCompletion ?? 0,
     recallPrompt: row.recallPrompt ?? 0,
     savedCostMc: row.savedCostMc ?? 0,
     trimCalls: 0,
     recallCalls: 0,
-    rows: 1
+    rows: counts2.rows,
+    ...row.foldFigures ? { value: row.foldFigures.value } : {}
   };
+}
+function rowFigures(row, book2) {
+  const slice = sliceOf(row, book2);
+  return { costMc: slice.costMc, value: valueOfSlice(slice, book2) };
 }
 function ledgerSpend(rows, opts) {
   const book2 = opts.book ?? snapshotPriceBook();
@@ -7351,7 +7589,8 @@ function ledgerSpend(rows, opts) {
 async function importedUsageIds(tx, rows, destination) {
   const ids2 = /* @__PURE__ */ new Set();
   for (const row of rows) {
-    if (row.route !== "gateway" && isImported(await tx.mapping("usage", row.clientEventId, destination))) ids2.add(row.clientEventId);
+    if (row.route === "gateway") continue;
+    if (row.fold ? row.fold.imported && row.foldFigures?.destinationKey === destinationKey(destination) : isImported(await tx.mapping("usage", row.clientEventId, destination))) ids2.add(row.clientEventId);
   }
   return ids2;
 }
@@ -7687,194 +7926,36 @@ function createLocalBrainPersistence(options) {
   };
 }
 
-// src/localChat/paidRoute.ts
-var DEFAULT_PAID_ROUTE = `anthropic/claude-sonnet-${ANTHROPIC_RELEASES.sonnet[0]}`;
-var ledgerCount = (n2) => typeof n2 === "number" && Number.isFinite(n2) && n2 > 0 ? Math.round(n2) : 0;
-function paidRouteOf(rows, book2) {
-  for (let i = rows.length - 1; i >= 0; i -= 1) {
-    const row = rows[i];
-    if (row.route === "local") continue;
-    const price = listPriceOf(book2, row.model);
-    if (price) return { prompt: price.input, completion: price.output };
-  }
-  const fallback = listPriceOf(book2, DEFAULT_PAID_ROUTE);
-  return fallback ? { prompt: fallback.input, completion: fallback.output } : void 0;
-}
-async function usageRowsOf(tx, deviceId, clientChatId) {
-  const rows = [];
-  await scanChatUsage(tx, deviceId, clientChatId, (row) => {
-    rows.push(row.payload);
-  });
-  return structuredClone(rows).sort((a, b) => a.at.localeCompare(b.at));
-}
-
-// src/localChat/gateLedger.ts
-function syncsToPlatform(row) {
-  return row.route !== "gateway" && row.savingsSource !== "deterministic";
-}
-async function recordAvoidedCall(ctx, input) {
-  const savedPrompt = ledgerCount(input.promptTokens);
-  const savedCompletion = ledgerCount(input.completionTokens);
-  if (savedPrompt + savedCompletion === 0) return;
-  await ctx.store.transact(async (tx) => {
-    const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
-    if (!chat) return;
-    const id = ctx.newId();
-    const at2 = ctx.now().toISOString();
-    const named = input.model ? listPriceOf(ctx.book(), input.model) : void 0;
-    const pricing = named ? { prompt: named.input, completion: named.output } : paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
-    await tx.put(newLocalRecord({
-      id,
-      entityType: "usage",
-      payload: {
-        clientEventId: id,
-        clientChatId: chat.id,
-        runKey: input.runKey,
-        model: input.model ?? "auto",
-        route: "local",
-        ...input.runId ? { runId: input.runId } : {},
-        promptTokens: 0,
-        completionTokens: 0,
-        cacheReadTokens: 0,
-        cacheCreationTokens: 0,
-        savingsSource: "deterministic",
-        answeredBy: input.actionId,
-        savedPrompt,
-        savedCompletion,
-        savedCostMc: computeCostMillicents(pricing, { promptTokens: savedPrompt, completionTokens: savedCompletion, totalTokens: savedPrompt + savedCompletion }),
-        at: at2
-      },
-      deviceId: ctx.deviceId,
-      destination: chat.destination,
-      occurredAt: at2
-    }));
-  });
-}
-async function recordRunOutcome(ctx, input) {
-  if (!input.runId) return;
-  await ctx.store.transact(async (tx) => {
-    const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
-    if (!chat) return;
-    const at2 = ctx.now().toISOString();
-    const prior = (await tx.get("run-outcome", input.runId))?.payload;
-    const outcome = input.outcome ?? prior?.outcome;
-    const gateAccepted = input.gateAccepted ?? prior?.gateAccepted;
-    await tx.put(newLocalRecord({
-      id: input.runId,
-      entityType: "run-outcome",
-      payload: { runId: input.runId, clientChatId: chat.id, ...outcome ? { outcome } : {}, ...gateAccepted !== void 0 ? { gateAccepted } : {}, at: at2 },
-      deviceId: ctx.deviceId,
-      destination: chat.destination,
-      occurredAt: at2
-    }));
-  });
-}
-
-// src/localChat/usageLedger.ts
-function servedModel(result, requested) {
-  return servedIdentity(result, requested).name;
-}
-function usageRouteOf(result, requested) {
-  if (servedIdentity(result).onDevice) return "local";
-  return offDeviceRouteOf(servedModel(result, requested) ?? "");
-}
-function runAttribution(input) {
-  return {
-    ...input.role ? { role: input.role } : {},
-    ...input.pipelineRoute === "full" || input.pipelineRoute === "quick" ? { pipelineRoute: input.pipelineRoute } : {},
-    ...input.policy === "role" || input.policy === "tip" ? { policy: input.policy } : {},
-    ...input.gateRoute === "prefetch" || input.gateRoute === "llm" ? { gateRoute: input.gateRoute } : {},
-    ...typeof input.routeScore === "number" && Number.isFinite(input.routeScore) ? { routeScore: input.routeScore } : {},
-    ...input.runId ? { runId: input.runId } : {}
-  };
-}
-function createRunUsageLedger(options) {
-  const ctx = {
-    store: options.store,
-    deviceId: options.deviceId,
-    book: options.book ?? snapshotPriceBook,
-    now: options.now ?? (() => /* @__PURE__ */ new Date()),
-    newId: options.newId ?? (() => crypto.randomUUID())
-  };
-  return {
-    async record(input) {
-      const promptTokens = ledgerCount(input.usage?.prompt);
-      const completionTokens = ledgerCount(input.usage?.completion);
-      if (promptTokens + completionTokens === 0) return;
-      await ctx.store.transact(async (tx) => {
-        const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
-        if (!chat) return;
-        const id = ctx.newId();
-        const at2 = ctx.now().toISOString();
-        let value = {
-          clientEventId: id,
-          clientChatId: chat.id,
-          runKey: input.runKey,
-          model: input.model,
-          route: input.route,
-          ...input.mode ? { mode: input.mode } : {},
-          ...runAttribution(input),
-          promptTokens,
-          completionTokens,
-          cacheReadTokens: Math.min(ledgerCount(input.usage?.cacheRead), promptTokens),
-          cacheCreationTokens: Math.min(ledgerCount(input.usage?.cacheCreation), promptTokens),
-          at: at2
-        };
-        if (input.route === "local") {
-          const pricing = paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
-          value = {
-            ...value,
-            savingsSource: "local_model",
-            savedPrompt: promptTokens,
-            savedCompletion: completionTokens,
-            savedCostMc: computeCostMillicents(pricing, { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens })
-          };
-        }
-        const record5 = newLocalRecord({
-          id,
-          entityType: "usage",
-          payload: value,
-          deviceId: ctx.deviceId,
-          destination: chat.destination,
-          occurredAt: at2
-        });
-        await tx.put(record5);
-        if (syncsToPlatform(value)) {
-          await journalWrite(tx, record5, "create", { key: `usage:${id}`, dependsOn: [`chat:${chat.id}`], chatClientId: chat.id });
-        }
-      });
-    },
-    recordAvoided: (input) => recordAvoidedCall(ctx, input),
-    recordOutcome: (input) => recordRunOutcome(ctx, input)
-  };
-}
-function withRunUsage(stream, ledger, context, onError = () => void 0) {
-  return async (opts, handlers) => {
-    const result = await stream(opts, handlers);
-    const runId = opts.metadata?.runId ?? opts.metadata?.guestTurnId;
-    void ledger.record({
-      chatId: context.chatId,
-      runKey: context.runKey,
-      model: servedModel(result, opts.model) ?? "auto",
-      route: usageRouteOf(result, opts.model),
-      usage: result.usage,
-      ...context.mode ? { mode: context.mode } : {},
-      ...opts.role ? { role: opts.role } : {},
-      ...opts.metadata?.pipelineRoute ? { pipelineRoute: opts.metadata.pipelineRoute } : {},
-      ...opts.metadata?.routeScore !== void 0 ? { routeScore: opts.metadata.routeScore } : {},
-      ...opts.metadata?.gateRoute ? { gateRoute: opts.metadata.gateRoute } : {},
-      ...runId ? { runId } : {}
-    }).catch(onError);
-    return result;
-  };
-}
-
 // src/localChat/routeLedger.ts
 async function usageRowsSince(store, deviceId, since) {
   const from = since.toISOString();
-  return store.transact(
-    async (tx) => (await liveRecords(tx, "usage", deviceId, (row) => row.payload.at >= from)).map((row) => row.payload).sort((a, b) => a.at.localeCompare(b.at))
-  );
+  const sinceMs = since.getTime();
+  try {
+    return await store.read(async (tx) => {
+      const chats = /* @__PURE__ */ new Set();
+      const rows = [];
+      const path = await scanStubsOrRows(
+        tx,
+        "usage",
+        (stub) => {
+          if (isLiveOwnStub(stub, deviceId) && (stub.ordinal === void 0 || stub.ordinal >= sinceMs)) chats.add(String(stub.home));
+        },
+        (row) => {
+          if (isOwnRecord(row, deviceId) && !row.deletedAt && row.payload.at >= from) rows.push(structuredClone(row.payload));
+        }
+      );
+      if (path === "stubs") {
+        for (const chatId of chats) {
+          await scanChatUsage(tx, deviceId, chatId, (row) => {
+            if (row.payload.at >= from) rows.push(structuredClone(row.payload));
+          });
+        }
+      }
+      return rows.sort((a, b) => a.at.localeCompare(b.at));
+    });
+  } finally {
+    releasePartitionsOf(store, "usage");
+  }
 }
 async function runOutcomesSince(store, deviceId, since) {
   const from = since.toISOString();
@@ -9006,28 +9087,30 @@ var BIND_SLICE = 1e3;
 var BIND_TYPES = ["chat", "message", "usage"];
 async function unboundRows(tx, type, deviceId, limit) {
   const ids2 = [];
-  let sawStubs = false;
-  await tx.scanStubs?.(type, (stub) => {
-    sawStubs = true;
-    if (!stub.unbound || !isOwnStub(stub, deviceId)) return void 0;
-    ids2.push(stub.id);
-    return ids2.length >= limit ? SCAN_STOP : void 0;
-  });
-  if (sawStubs) {
-    const rows2 = [];
+  const scanned = [];
+  const path = await scanStubsOrRows(
+    tx,
+    type,
+    (stub) => {
+      if (!stub.unbound || !isOwnStub(stub, deviceId)) return void 0;
+      ids2.push(stub.id);
+      return ids2.length >= limit ? SCAN_STOP : void 0;
+    },
+    (row) => {
+      if (row.destination.kind !== "unbound" || !isOwnRecord(row, deviceId)) return void 0;
+      scanned.push(row);
+      return scanned.length >= limit ? SCAN_STOP : void 0;
+    }
+  );
+  if (path === "stubs") {
+    const rows = [];
     for (const id of ids2) {
       const row = await tx.get(type, id);
-      if (row) rows2.push(row);
+      if (row) rows.push(row);
     }
-    return rows2;
+    return rows;
   }
-  const rows = [];
-  await tx.scan(type, (row) => {
-    if (row.destination.kind !== "unbound" || !isOwnRecord(row, deviceId)) return void 0;
-    rows.push(row);
-    return rows.length >= limit ? SCAN_STOP : void 0;
-  });
-  return structuredClone(rows);
+  return structuredClone(scanned);
 }
 async function bindInSlices(store, type, deviceId, bind) {
   const bound = [];
@@ -9040,6 +9123,142 @@ async function bindInSlices(store, type, deviceId, bind) {
     bound.push(...slice);
     if (slice.length < BIND_SLICE) return bound;
   }
+}
+
+// src/localChat/usageFold.ts
+var dayOf = (at2) => at2.slice(0, 10);
+var usageFoldId = (parts) => `${USAGE_FOLD_ID_PREFIX}${[parts.chatId, parts.day, parts.model, parts.route, parts.savings, parts.destination, parts.imported ? "imported" : "local"].join("|")}`;
+var sumOptional = (a, b) => a === void 0 && b === void 0 ? void 0 : (a ?? 0) + (b ?? 0);
+var NO_VALUE = { yourKeyMc: 0, trimMc: 0, recallMc: 0, cacheNetMc: 0 };
+var addValues = (a, b) => ({
+  yourKeyMc: a.yourKeyMc + b.yourKeyMc,
+  trimMc: a.trimMc + b.trimMc,
+  recallMc: a.recallMc + b.recallMc,
+  cacheNetMc: a.cacheNetMc + b.cacheNetMc
+});
+var figuresOf = (row, book2) => row.foldFigures ?? rowFigures(row, book2);
+function addToAggregate(base, next, id, options = {}) {
+  const counts2 = usageCountsOf(next);
+  const figures = figuresOf(next, options.book ?? snapshotPriceBook());
+  const savedPrompt = sumOptional(base?.savedPrompt, next.savedPrompt);
+  const savedCompletion = sumOptional(base?.savedCompletion, next.savedCompletion);
+  const savedCostMc = sumOptional(base?.savedCostMc, next.savedCostMc);
+  const recallPrompt = sumOptional(base?.recallPrompt, next.recallPrompt);
+  const foldFigures = {
+    costMc: (base?.foldFigures?.costMc ?? 0) + figures.costMc,
+    value: addValues(base?.foldFigures?.value ?? NO_VALUE, figures.value),
+    destinationKey: options.destinationKey ?? base?.foldFigures?.destinationKey ?? next.foldFigures?.destinationKey ?? destinationKey({ kind: "unbound" })
+  };
+  return {
+    clientEventId: id,
+    clientChatId: next.clientChatId,
+    runKey: 0,
+    model: next.model,
+    route: next.route,
+    ...next.savingsSource ? { savingsSource: next.savingsSource } : {},
+    promptTokens: (base?.promptTokens ?? 0) + next.promptTokens,
+    completionTokens: (base?.completionTokens ?? 0) + next.completionTokens,
+    cacheReadTokens: (base?.cacheReadTokens ?? 0) + next.cacheReadTokens,
+    cacheCreationTokens: (base?.cacheCreationTokens ?? 0) + next.cacheCreationTokens,
+    ...savedPrompt !== void 0 ? { savedPrompt } : {},
+    ...savedCompletion !== void 0 ? { savedCompletion } : {},
+    ...savedCostMc !== void 0 ? { savedCostMc } : {},
+    ...recallPrompt !== void 0 ? { recallPrompt } : {},
+    // The latest call's time: the paid route of a chat is read from its latest priced call.
+    at: base && base.at > next.at ? base.at : next.at,
+    fold: {
+      day: dayOf(next.at),
+      calls: (base?.fold?.calls ?? 0) + counts2.calls,
+      cacheCalls: (base?.fold?.cacheCalls ?? 0) + counts2.cacheCalls,
+      rows: (base?.fold?.rows ?? 0) + counts2.rows,
+      // Every row of a group shares it (it is part of the group's id); `foldChatUsage` states it from the mapping.
+      imported: base?.fold?.imported ?? next.fold?.imported ?? false
+    },
+    foldFigures
+  };
+}
+async function isSettled(tx, row) {
+  const value = row.payload;
+  if (value.route === "gateway" || value.savingsSource === "deterministic") return { settled: true, imported: false };
+  if (row.destination.kind !== "bound") return { settled: false, imported: false };
+  const imported = isImported(await tx.mapping("usage", value.clientEventId, row.destination));
+  return { settled: imported, imported };
+}
+async function foldChatUsage(tx, deviceId, clientChatId, cut, book2 = snapshotPriceBook()) {
+  const candidates = [];
+  await scanChatUsage(tx, deviceId, clientChatId, (row) => {
+    if (!row.payload.fold && row.payload.at < cut) candidates.push(row);
+  });
+  const groups = /* @__PURE__ */ new Map();
+  for (const row of candidates) {
+    const state = await isSettled(tx, row);
+    if (!state.settled) continue;
+    const destination = destinationKey(row.destination);
+    const id = usageFoldId({
+      chatId: clientChatId,
+      day: dayOf(row.payload.at),
+      model: row.payload.model,
+      route: row.payload.route,
+      savings: row.payload.savingsSource ?? "",
+      destination,
+      imported: state.imported
+    });
+    const group2 = groups.get(id);
+    if (group2) group2.rows.push(row);
+    else groups.set(id, { id, rows: [row], imported: state.imported, destination });
+  }
+  let folded = 0;
+  for (const { id, rows, imported, destination } of groups.values()) {
+    const existing = await tx.get("usage", id);
+    let aggregate = existing?.payload;
+    for (const row of rows) aggregate = addToAggregate(aggregate, row.payload, id, { book: book2, destinationKey: destination });
+    const payload = { ...aggregate, fold: { ...aggregate.fold, imported } };
+    const first = rows[0];
+    const record5 = newLocalRecord({
+      id,
+      entityType: "usage",
+      payload,
+      deviceId,
+      destination: first.destination,
+      occurredAt: existing?.occurredAt ?? payload.at
+    });
+    const updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await tx.put(existing ? { ...record5, version: existing.version + 1, updatedAt } : record5, existing?.version);
+    for (const row of rows) await tx.delete("usage", row.id);
+    folded += rows.length;
+  }
+  return folded;
+}
+async function chatsWithOldUsage(store, deviceId, cutoff) {
+  const cut = cutoff.toISOString();
+  const cutMs = cutoff.getTime();
+  return store.read(async (tx) => {
+    const chats = /* @__PURE__ */ new Set();
+    await scanStubsOrRows(
+      tx,
+      "usage",
+      (stub) => {
+        if (stub.id.startsWith(USAGE_FOLD_ID_PREFIX) || !isLiveOwnStub(stub, deviceId)) return;
+        if (stub.ordinal === void 0 || stub.ordinal < cutMs) chats.add(String(stub.home));
+      },
+      (row) => {
+        if (isOwnRecord(row, deviceId) && !row.payload.fold && row.payload.at < cut) chats.add(row.payload.clientChatId);
+      }
+    );
+    return [...chats];
+  });
+}
+async function foldUsageBefore(store, deviceId, cutoff, book2 = snapshotPriceBook()) {
+  const cut = cutoff.toISOString();
+  let folded = 0;
+  for (const chatId of await chatsWithOldUsage(store, deviceId, cutoff)) {
+    try {
+      folded += await store.transact((tx) => foldChatUsage(tx, deviceId, chatId, cut, book2));
+    } finally {
+      releasePartitionsOf(store, "usage");
+    }
+  }
+  return folded;
 }
 
 // ../packages/run-policy/src/latencyGuard.ts
@@ -9537,6 +9756,7 @@ function providerFailureEvent(error) {
     return { type: "transport_failed", kind: error.unreachable ? "unreachable" : "transport" };
   }
   if (error instanceof BrainRequestError) {
+    if (error.code === TOOLS_UNSUPPORTED) return null;
     if (isRequestRefusalStatus(error.status) && error.status !== DECLINE_STATUS) return null;
     return { type: "transport_failed", kind: "transport", status: error.status };
   }
@@ -13845,7 +14065,7 @@ function toDependencyCruiserRules(reg) {
 }
 
 // ../packages/agent-tools/src/analyzerPins.ts
-var TYPESCRIPT_PIN = "typescript@5.6.3";
+var TYPESCRIPT_PIN = "typescript@6.0.2";
 var ANALYZER_VERSIONS = {
   "dependency-cruiser": "16.10.4",
   jscpd: "4.0.5",
@@ -18898,7 +19118,7 @@ async function* sessionChunks(session, prompt, signal) {
   }
 }
 async function promptApiCompletions(body, signal) {
-  if (hasTools(body)) throw new PageEngineError(400, "tools_unsupported");
+  if (hasTools(body)) throw new PageEngineError(400, TOOLS_UNSUPPORTED);
   const turn = toPromptApiTurn(body.messages);
   if ("error" in turn) throw new PageEngineError(400, turn.error);
   const factory = promptApiFactory();
@@ -21245,7 +21465,7 @@ function createWebLlmEngine(options = {}) {
     const modelId = typeof body.model === "string" ? body.model : "";
     const row = localCatalogModel(formatLocalModelRef("webllm", modelId));
     if (!row) throw new PageEngineError(404, "model_not_found");
-    if (hasTools(body) && !row.tools) throw new PageEngineError(400, "tools_unsupported");
+    if (hasTools(body) && !row.tools) throw new PageEngineError(400, TOOLS_UNSUPPORTED);
     const messages = toWebLlmMessages(body.messages);
     const ready = await cached2(modelId).catch((e) => {
       throw new PageEngineError(503, "webllm_cache_unreadable", errorMessage(e));
@@ -25071,6 +25291,91 @@ function shellPublishHint(command) {
   return "That shell command publishes. Use the git_commit / git_push tools instead: git_push runs the evidence gates and the independent review before the push leaves the machine.";
 }
 
+// ../packages/run-guards/src/placeholders.ts
+var LINE_CAP = 160;
+var PLACEHOLDER_PATTERNS = [
+  // --- Comments that say "this is not done" (the Brain's table). ---
+  { label: "unfinished-work comment", scope: "comment", re: /\b(?:TODO|FIXME|XXX)\b/ },
+  { label: "for-now comment", scope: "comment", re: /\bfor now\b/i },
+  { label: "proper-implementation aside", scope: "comment", re: /\b(?:a|the) (?:proper|real|full) implementation (?:would|should|will)\b/i },
+  { label: "not-wired comment", scope: "comment", re: /\bnot (?:yet )?wired\b/i },
+  // The model's own reasoning left in the source — it was talking to itself, not documenting the code.
+  { label: "model reasoning left in source", scope: "comment", re: /\blet me\b/i },
+  { label: "model reasoning left in source", scope: "comment", re: /\bI'll\b/ },
+  // --- Announced stubs (the cloud's table). ---
+  { label: "placeholder stub comment", scope: "any", re: /\bplaceholder\s+(for|implementation|function|until|that|version)\b|\/\/\s*placeholder\b|\bis\s+(?:just\s+)?a\s+placeholder\b/i },
+  { label: '"in a real \u2026" stub aside', scope: "any", re: /\bin\s+a\s+real\s+(system|implementation|scenario|app|application|world|setup|project|service|codebase)\b/i },
+  { label: '"in production this would" stub', scope: "any", re: /\bin\s+production,?\s+(?:this|you|the|we|it)\b[^.\n]{0,40}\b(would|will|should|must)\b/i },
+  { label: '"assuming \u2026 exists/defined" hand-wave', scope: "any", re: /\bassuming\b[^.\n]{0,70}\b(exist|exists|defined|imported|already|globally|elsewhere)\b/i },
+  { label: "not-implemented stub", scope: "any", re: /\bnot\s+implemented\b|\bnotimplemented\b|\bunimplemented\b/i },
+  { label: "simulated I/O stub", scope: "any", re: /\b(simulate|simulating|simulates|simulation)\b[^.\n]{0,30}\b(email|send|network|api|latency|delay|fetch|request|call|response)\b|\bfor\s+this\s+simulation\b/i },
+  { label: '"replace with actual" token', scope: "any", re: /\b(to\s+be\s+replaced|replace\s+(?:this\s+)?with\s+(?:the\s+)?actual|substituted?\s+with\s+(?:the\s+)?actual|replace\s+with\s+real)\b/i },
+  { label: "bracketed placeholder token", scope: "any", re: /\[(platform\s+name|your[\s_-][a-z ]+|todo|placeholder|insert[\s_-][a-z ]+)\]/i },
+  { label: "mock value stub", scope: "any", re: /\b(mock|dummy|fake|stub(?:bed)?)\s+(email|data|response|value|implementation|return|account|user|result)\b|\breturn\s+(?:a\s+)?mock\b/i },
+  // --- Structural tells: stubs that do NOT announce themselves in a comment. ---
+  // A thrown not-implemented/TODO/stub error — unambiguously unfinished.
+  { label: "not-implemented throw", scope: "any", re: /\bthrow\s+new\s+\w*Error\s*\([^)]*\b(not[\s_-]?implemented|unimplemented|not\s+yet|todo|stub)\b|\bNotImplementedError\b/i },
+  // `return null/undefined/{}/[]/"" as SomeType` — an empty value cast purely to satisfy a return signature.
+  { label: "type-cast empty return", scope: "any", re: /\breturn\s+(?:null|undefined|\{\s*\}|\[\s*\]|''|""|``|0|false)\s+as\b/i },
+  // A leftover work marker in code the agent just wrote for a task it calls done.
+  { label: "TODO/FIXME marker", scope: "any", re: /(?:\/\/|\/\*|\*)\s*(?:todo|fixme)\b/i },
+  // An empty body on a function/arrow with a non-void return type: it can't return what it promises.
+  // The `= {}` guard means typed object-literal assignments don't match; requiring the empty braces at
+  // end-of-line means a `Record<string, {}>` return type doesn't.
+  { label: "empty typed function body", scope: "any", re: /:\s*(?!void\b|Promise<\s*void\s*>|never\b|undefined\b|unknown\b|any\b)[A-Za-z_][\w.<>,\[\] |]*\s*(?:=>\s*)?\{\s*\}[ \t]*$/m },
+  // Hard-coded reserved-example data / obvious secret placeholders standing in for a real value or lookup.
+  { label: "placeholder example/secret literal", scope: "any", re: /@example\.(?:com|org|net)\b|['"`][^'"`]{0,40}(?:your[-_ ]?(?:api[-_ ]?key|token|secret)|xxxx+)[^'"`]{0,40}['"`]/i },
+  // An unresolved git merge-conflict marker: seven `<` at line start followed by whitespace never occurs in finished source.
+  { label: "unresolved merge-conflict marker", scope: "any", re: /^<{7}[ \t].*$[\s\S]*?^>{7}[ \t]/m }
+];
+var GLOBAL = PLACEHOLDER_PATTERNS.map((pattern) => ({
+  pattern,
+  re: new RegExp(pattern.re.source, pattern.re.flags.includes("g") ? pattern.re.flags : `${pattern.re.flags}g`)
+}));
+function commentOf(line) {
+  const t = line.trim();
+  if (t.startsWith("//") || t.startsWith("#") || t.startsWith("*") || t.startsWith("/*")) return t;
+  const slash2 = line.indexOf("//");
+  if (slash2 > 0 && line[slash2 - 1] !== ":") return line.slice(slash2);
+  return null;
+}
+function lineAt(text2, index) {
+  const start = text2.lastIndexOf("\n", index - 1) + 1;
+  const end = text2.indexOf("\n", index);
+  return text2.slice(start, end < 0 ? text2.length : end).replace(/\r$/, "").trim().slice(0, LINE_CAP);
+}
+function findPlaceholders(text2) {
+  const found = [];
+  const seen = /* @__PURE__ */ new Set();
+  const add = (label, line, at2) => {
+    const key = `${label}\0${line}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    found.push({ label, line, at: at2 });
+  };
+  let offset = 0;
+  for (const raw of text2.split("\n")) {
+    const comment = commentOf(raw);
+    if (comment) {
+      for (const { pattern, re } of GLOBAL) {
+        if (pattern.scope !== "comment") continue;
+        re.lastIndex = 0;
+        if (re.test(comment)) add(pattern.label, raw.replace(/\r$/, "").trim().slice(0, LINE_CAP), offset);
+      }
+    }
+    offset += raw.length + 1;
+  }
+  for (const { pattern, re } of GLOBAL) {
+    if (pattern.scope !== "any") continue;
+    re.lastIndex = 0;
+    for (const m of text2.matchAll(re)) add(pattern.label, lineAt(text2, m.index ?? 0), m.index ?? 0);
+  }
+  return found.sort((a, b) => a.at - b.at).map(({ label, line }) => ({ label, line }));
+}
+function placeholderLines(text2) {
+  return [...new Set(findPlaceholders(text2).map((m) => m.line))];
+}
+
 // ../packages/run-guards/src/scratchScript.ts
 var SCRATCH_SCRIPT = /^_[^/\\]*\.(?:cjs|mjs)$/i;
 var SCRATCH_DIR_SEGMENT = "builderforce-scratch";
@@ -25224,9 +25529,12 @@ function finalReportLine(p) {
   return `FINAL REPORT \u2014 state the policy you shipped under, as "Ship policy: ${p.mode} (${shipSourceLabel(p)})".${named}`;
 }
 var NEVER_ASK = "This is a standing rule, not a question: never ask the person whether to commit, push or open a pull request (not in prose, not with ask_user), and never ask them to approve a publish \u2014 the policy IS their approval.";
-var REVIEW_CHECKLIST = 'against what the ticket and the user asked for: bugs, leftover debug code, edits unrelated to the task, missing tests or localisation. If you find a problem, FIX it and review again. Do NOT record builtin_reviews_record with verdict "complete" yourself: the author never records its own completion review \u2014 the independent review the ship gate runs over your diff records it.';
-var SELF_REVIEW = `SELF-REVIEW \u2014 read your own diff with \`git_diff\` ${REVIEW_CHECKLIST}`;
-var CLOUD_SELF_REVIEW = `SELF-REVIEW \u2014 re-read every file you changed ${REVIEW_CHECKLIST}`;
+var REVIEW_CHECKLIST = "against what the ticket and the user asked for: bugs, leftover debug code, edits unrelated to the task, missing tests or localisation. If you find a problem, FIX it and review again.";
+var NO_SELF_RECORD = 'Do NOT record builtin_reviews_record with verdict "complete" yourself: the author never records its own completion review';
+var INDEPENDENT_REVIEW = `INDEPENDENT REVIEW \u2014 read your diff with \`git_diff\` ${REVIEW_CHECKLIST} Then ship: the ship gate hands the diff to a fresh reviewer on a different model before the push or pull request lands, and records its review. If it requests changes, fix them and ship again. ${NO_SELF_RECORD}.`;
+var SELF_REVIEW_COMMIT_ONLY = `SELF-REVIEW \u2014 read your own diff with \`git_diff\` ${REVIEW_CHECKLIST} ${NO_SELF_RECORD}: an independent reviewer reviews it when the commit is pushed; this run only commits.`;
+var SELF_REVIEW = `SELF-REVIEW \u2014 read your own diff with \`git_diff\` ${REVIEW_CHECKLIST} ${NO_SELF_RECORD}. No independent reviewer is set up for this run, so your review is the only one before it ships.`;
+var CLOUD_SELF_REVIEW = `SELF-REVIEW \u2014 re-read every file you changed ${REVIEW_CHECKLIST} ${NO_SELF_RECORD} \u2014 the independent review the ship gate runs over your diff records it.`;
 function mergeSentence(p) {
   if (p.source === "person_grant") {
     return "A person authorized merging this pull request into main: the platform merges it once the security scan and CI pass. Never merge or push the base branch yourself.";
@@ -25251,8 +25559,10 @@ function shipStep(p, host) {
       return "";
   }
 }
-function selfReview(host) {
-  return host === "cloud" ? CLOUD_SELF_REVIEW : SELF_REVIEW;
+function reviewStep(p, host, reviewer) {
+  if (host === "cloud") return CLOUD_SELF_REVIEW;
+  if (reviewer === "self") return SELF_REVIEW;
+  return p.mode === "commit" ? SELF_REVIEW_COMMIT_ONLY : INDEPENDENT_REVIEW;
 }
 function closeStep(p, trackingTicket, host) {
   if (host === "cloud") {
@@ -25272,6 +25582,7 @@ function closeStep(p, trackingTicket, host) {
 }
 function shipDirective(p, context = {}) {
   const host = context.host ?? "editor";
+  const reviewer = context.reviewer ?? "self";
   const head = `SHIP POLICY \u2014 ${modeSentence(p, host)} (\`${p.mode}\`, set by ${shipSourceLabel(p)}). ${NEVER_ASK}`;
   if (p.mode === "leave_uncommitted") {
     const who = p.source === "subagent" ? " You are a sub-agent: your owner verifies the whole fan-out and ships it once, so report the paths you changed and how you verified them." : "";
@@ -25284,19 +25595,20 @@ Do NOT run git_commit, git_push, open_pull_request or git_cleanup_merged, and do
   const trackingTicket = context.chatId != null ? `builtin_chats_list_tickets with chatId=${context.chatId} lists it` : "the one builtin_tickets_from_delta returned for it";
   return `${head} When your turn changes code, finish it in this order:
 1. VERIFY \u2014 ${VERIFY_STEP}
-2. ${selfReview(host)}
+2. ${reviewStep(p, host, reviewer)}
 3. ${shipStep(p, host)}
 4. ${closeStep(p, trackingTicket, host)}
 5. ${finalReportLine(p)}
 ` + (host === "cloud" ? "If a check fails or a call is refused, report the exact error \u2014 never claim a change is verified or shipped when it is not." : "If a commit, push or pull request is refused or fails, report the exact error \u2014 never claim a change shipped when it did not.");
 }
-function shipNudge(p, host = "editor") {
+function shipNudge(p, host = "editor", reviewer = "self") {
   if (p.mode === "leave_uncommitted") return null;
   if (host === "cloud") {
     return `You changed code in this run and ended the turn without finishing it. The ship policy is \`${p.mode}\` (set by ${shipSourceLabel(p)}) \u2014 finish it now, without asking: verify it, re-read every file you changed, then finish the run with a summary \u2014 the platform opens the pull request when the run ends; never push or merge the base branch. If you genuinely cannot finish \u2014 the change is incomplete, or verification fails and you cannot fix it \u2014 say so plainly at the TOP of your answer and name exactly what is left.`;
   }
   const ship = p.mode === "commit" ? "`git_commit` (allowBaseBranch:true, exactly the paths you changed) \u2014 do not push" : p.mode === "commit_push" ? "`git_commit` (allowBaseBranch:true, exactly the paths you changed) and `git_push` (allowBaseBranch:true)" : "`git_commit` on a `branch` (exactly the paths you changed), `git_push` that branch and `open_pull_request`";
-  return `You changed code in this run and ended the turn without shipping it. The ship policy is \`${p.mode}\` (set by ${shipSourceLabel(p)}) \u2014 finish it now, without asking: verify it \u2014 ${VERIFY_STEP} Then self-review your diff with \`git_diff\`, then ${ship}. If you genuinely cannot ship \u2014 the change is unfinished, or verification fails and you cannot fix it \u2014 say so plainly at the TOP of your answer and name exactly what is left.`;
+  const review = reviewer === "independent" && p.mode !== "commit" ? "Then review your diff with `git_diff` \u2014 the ship gate's independent reviewer reviews it again before it lands" : "Then self-review your diff with `git_diff`";
+  return `You changed code in this run and ended the turn without shipping it. The ship policy is \`${p.mode}\` (set by ${shipSourceLabel(p)}) \u2014 finish it now, without asking: verify it \u2014 ${VERIFY_STEP} ${review}, then ${ship}. If you genuinely cannot ship \u2014 the change is unfinished, or verification fails and you cannot fix it \u2014 say so plainly at the TOP of your answer and name exactly what is left.`;
 }
 
 // ../packages/run-guards/src/runBlocker.ts
@@ -27563,6 +27875,72 @@ function createModelHook(options = {}) {
   return recorded ? { ...modelHook, preflight: (ctx) => recordModelPreflight(ctx, recorded) } : modelHook;
 }
 
+// ../packages/agent-run/src/policy/compaction/rows.ts
+function toPackRow(m) {
+  const row = { role: m.role, content: m.content };
+  if (m.task) row.task = true;
+  if (m.parts && m.parts.length > 0) row.parts = m.parts;
+  if (m.meta) row.meta = m.meta;
+  if (m.toolCalls && m.toolCalls.length > 0) {
+    row.tool_calls = m.toolCalls.map((tc) => ({
+      id: tc.id,
+      type: "function",
+      function: { name: tc.name, arguments: tc.arguments }
+    }));
+  }
+  if (m.toolCallId != null) row.tool_call_id = m.toolCallId;
+  return row;
+}
+function toRunRow(m) {
+  const src = m;
+  const toolCalls = Array.isArray(src.tool_calls) ? src.tool_calls.map((tc) => ({
+    id: tc.id ?? "",
+    name: tc.function?.name ?? "",
+    arguments: tc.function?.arguments ?? ""
+  })) : void 0;
+  const out = {
+    role: src.role,
+    content: typeof src.content === "string" ? src.content : JSON.stringify(src.content ?? "")
+  };
+  if (toolCalls && toolCalls.length > 0) out.toolCalls = toolCalls;
+  if (src.tool_call_id != null) out.toolCallId = src.tool_call_id;
+  if (src.task === true) out.task = true;
+  if (Array.isArray(src.parts) && src.parts.length > 0) out.parts = src.parts;
+  if (src.meta) out.meta = src.meta;
+  return out;
+}
+var IMAGE_CHAR_ESTIMATE = 8e3;
+var IMAGE_STAND_IN = "#".repeat(IMAGE_CHAR_ESTIMATE);
+function toHandoffView(m) {
+  const view = toPackRow(m);
+  const role = m.custom ? "assistant" : view.role;
+  const blocks = (m.parts ?? []).filter((p) => p.type === "thinking" || p.type === "image").map((p) => p.type === "image" ? { type: "image", estimate: IMAGE_STAND_IN } : p);
+  if (blocks.length === 0) return role === view.role ? view : { ...view, role };
+  return { ...view, role, content: [...m.content ? [{ type: "text", text: m.content }] : [], ...blocks] };
+}
+function runRowHandoff() {
+  return { toHandoff: toHandoffView, summary: (text2, role) => ({ role, content: text2 }) };
+}
+
+// ../packages/agent-run/src/policy/compaction/fold.ts
+function foldOf(before, after) {
+  const members = new Set(before);
+  const noteAt = after.findIndex((m) => !members.has(m) && m.role !== "tool" && !m.tool_calls && typeof m.content === "string");
+  if (noteAt < 0) return void 0;
+  let tail = 0;
+  while (tail < after.length - 1 - noteAt && tail < before.length && after[after.length - 1 - tail] === before[before.length - 1 - tail]) tail += 1;
+  for (let i = noteAt + 1; i < after.length - tail; i += 1) if (!members.has(after[i])) return void 0;
+  const lead = before.findIndex((m) => m.role !== "system");
+  const covered = before.length - tail - (lead < 0 ? 0 : lead);
+  return covered > 0 ? { note: after[noteAt].content, covered } : void 0;
+}
+async function foldRows(rows, options, summarize) {
+  const packed = rows.map(toPackRow);
+  const result = await compactMessages(packed, options, summarize);
+  const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages) : void 0;
+  return { result, messages: result.messages.map(toRunRow), ...fold ? { fold } : {} };
+}
+
 // ../packages/agent-run/src/runContext.ts
 function policyContext(input, state, view, step, turn) {
   return {
@@ -27696,53 +28074,6 @@ function withHandoffNote(rows, from, to, dropped, access) {
   return [...rows.slice(0, at2), access.summary(text2, role), ...rows.slice(at2)];
 }
 
-// ../packages/agent-run/src/policy/compaction/rows.ts
-function toPackRow(m) {
-  const row = { role: m.role, content: m.content };
-  if (m.task) row.task = true;
-  if (m.parts && m.parts.length > 0) row.parts = m.parts;
-  if (m.meta) row.meta = m.meta;
-  if (m.toolCalls && m.toolCalls.length > 0) {
-    row.tool_calls = m.toolCalls.map((tc) => ({
-      id: tc.id,
-      type: "function",
-      function: { name: tc.name, arguments: tc.arguments }
-    }));
-  }
-  if (m.toolCallId != null) row.tool_call_id = m.toolCallId;
-  return row;
-}
-function toRunRow(m) {
-  const src = m;
-  const toolCalls = Array.isArray(src.tool_calls) ? src.tool_calls.map((tc) => ({
-    id: tc.id ?? "",
-    name: tc.function?.name ?? "",
-    arguments: tc.function?.arguments ?? ""
-  })) : void 0;
-  const out = {
-    role: src.role,
-    content: typeof src.content === "string" ? src.content : JSON.stringify(src.content ?? "")
-  };
-  if (toolCalls && toolCalls.length > 0) out.toolCalls = toolCalls;
-  if (src.tool_call_id != null) out.toolCallId = src.tool_call_id;
-  if (src.task === true) out.task = true;
-  if (Array.isArray(src.parts) && src.parts.length > 0) out.parts = src.parts;
-  if (src.meta) out.meta = src.meta;
-  return out;
-}
-var IMAGE_CHAR_ESTIMATE = 8e3;
-var IMAGE_STAND_IN = "#".repeat(IMAGE_CHAR_ESTIMATE);
-function toHandoffView(m) {
-  const view = toPackRow(m);
-  const role = m.custom ? "assistant" : view.role;
-  const blocks = (m.parts ?? []).filter((p) => p.type === "thinking" || p.type === "image").map((p) => p.type === "image" ? { type: "image", estimate: IMAGE_STAND_IN } : p);
-  if (blocks.length === 0) return role === view.role ? view : { ...view, role };
-  return { ...view, role, content: [...m.content ? [{ type: "text", text: m.content }] : [], ...blocks] };
-}
-function runRowHandoff() {
-  return { toHandoff: toHandoffView, summary: (text2, role) => ({ role, content: text2 }) };
-}
-
 // ../packages/agent-run/src/policy/compaction/modelHandOff.ts
 async function handOff(ctx) {
   const to = servingModel(ctx);
@@ -27846,27 +28177,19 @@ function compactionOptions(ctx, opts = {}) {
     timeoutMs: CLOUD_COMPACT_DEFAULTS.timeoutMs
   };
 }
-function foldOf(before, after) {
-  const members = new Set(before);
-  const noteAt = after.findIndex((m) => !members.has(m) && m.role !== "tool" && !m.tool_calls && typeof m.content === "string");
-  if (noteAt < 0) return void 0;
-  let tail = 0;
-  while (tail < after.length - 1 - noteAt && tail < before.length && after[after.length - 1 - tail] === before[before.length - 1 - tail]) tail += 1;
-  for (let i = noteAt + 1; i < after.length - tail; i += 1) if (!members.has(after[i])) return void 0;
-  const lead = before.findIndex((m) => m.role !== "system");
-  const covered = before.length - tail - (lead < 0 ? 0 : lead);
-  return covered > 0 ? { note: after[noteAt].content, covered } : void 0;
-}
 function createCompactionHook(hookOptions = {}) {
   if (hookOptions.history) return createHistoryCompactionHook(hookOptions.history);
   return {
     async compact(ctx) {
-      if (ctx.policy.modelHandoff) return handOff(ctx);
+      let handed;
+      if (ctx.policy.modelHandoff) {
+        handed = await handOff(ctx) || void 0;
+        if (!hookOptions.fold || handed && !handed.noteOnly) return handed;
+      }
       const options = compactionOptions(ctx, hookOptions);
-      const rows = ctx.messages.map(toPackRow);
-      const result = await compactMessages(rows, options, options.summarize);
+      const { result, messages, fold } = await foldRows(handed ? handed.messages : ctx.messages, options, options.summarize);
       if (result.budgetExceeded) {
-        return {
+        return handed ?? {
           messages: [...ctx.messages],
           dropped: 0,
           budgetExceeded: result.budgetExceeded,
@@ -27874,10 +28197,9 @@ function createCompactionHook(hookOptions = {}) {
           afterTokens: result.afterTokens
         };
       }
-      if (!result.compacted) return void 0;
-      const fold = result.droppedMessages > 0 ? foldOf(rows, result.messages) : void 0;
+      if (!result.compacted) return handed;
       return {
-        messages: result.messages.map(toRunRow),
+        messages,
         dropped: result.droppedMessages,
         reserveTokens: options.reserveOutputTokens,
         beforeTokens: result.beforeTokens,
@@ -27890,6 +28212,17 @@ function createCompactionHook(hookOptions = {}) {
   };
 }
 var compactionHook = createCompactionHook();
+
+// ../packages/agent-run/src/policy/stall/refusal.ts
+var GATE_REFUSED_ID = "gate_refused";
+function noteGateRefusal(ctx) {
+  const said = ctx.state.stall?.said ?? [];
+  if (said.includes(GATE_REFUSED_ID)) return;
+  ctx.state.stall = { ...ctx.state.stall ?? { recoveriesUsed: 0 }, said: [...said, GATE_REFUSED_ID] };
+}
+function gateRefused(ctx) {
+  return (ctx.state.stall?.said ?? []).includes(GATE_REFUSED_ID) || Object.keys(ctx.state.refusedCalls ?? {}).length > 0;
+}
 
 // ../packages/agent-run/src/policy/stall/index.ts
 function currentModel(ctx) {
@@ -27979,6 +28312,7 @@ function narratesFirst(delivery) {
 }
 function narrationRecover(ctx, only) {
   const text2 = ctx.judged ?? (typeof ctx.content === "string" ? ctx.content : "");
+  if (text2.trim() && gateRefused(ctx)) return void 0;
   const toolNames = (ctx.tools ?? []).map((t) => t.function?.name ?? "").filter(Boolean);
   const style = ctx.ports?.delivery?.stall;
   const held = ctx.state.model.model && ctx.state.model.model !== "default" ? ctx.state.model.model : void 0;
@@ -28310,7 +28644,7 @@ function isVerifiablePath(path) {
 }
 var TS_SOURCE = /\.[cm]?[jt]sx?$/i;
 var CONDITIONAL_JSX_CALLBACK = /\b(on[A-Z][A-Za-z0-9_$]*)\s*=\s*\{[^{}]{0,300}\?\s*(?:async\s*)?\(\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\)\s*=>/g;
-function lineAt(source, offset) {
+function lineAt2(source, offset) {
   let line = 1;
   for (let i = 0; i < offset; i += 1) if (source.charCodeAt(i) === 10) line += 1;
   return line;
@@ -28367,7 +28701,7 @@ function inspectAgentSource(path, source) {
     const parameter = match[2];
     findings.push({
       ruleId: "typescript/explicit-conditional-jsx-callback",
-      line: lineAt(source, match.index ?? 0),
+      line: lineAt2(source, match.index ?? 0),
       message: `Parameter '${parameter}' in conditional JSX callback '${prop}' needs an explicit type. Prefer a named callback typed from the component prop contract (for example, \`NonNullable<Props['onChange']>\`) so API changes are checked at the boundary.`
     });
   }
@@ -30622,6 +30956,7 @@ async function gateCall(ctx, call2) {
   if (platform?.closed && platform.governanceAfterRewrite && !handledByPolicy && !ctx.ports.extensions?.handles(call2.name)) return void 0;
   const decision = evaluatePolicyGateSeam(gates, call2.name, call2.args, ctx.task.workspace?.defaultRepo, declaredBy(ctx.ports, call2.name));
   if (decision.action === "block") {
+    noteGateRefusal(ctx);
     await emit(ctx.ports.events, { kind: "policy.blocked", step: ctx.step, tool: call2.name, gateId: decision.gateId, reason: decision.reason });
     return {
       data: { ok: false, gate: decision.gateId, error: `Blocked by governance policy: ${decision.reason}. Do not retry this tool \u2014 accomplish the task another way, or finish and explain why it cannot proceed.` },
@@ -31312,7 +31647,7 @@ async function completeTurn(input, state, hooks, ctx, offered, transcript, pack,
     state.advertisedSignature = advertisedSet;
     await emit(input.ports.events, { kind: "context.tools", step: ctx.step, advertised: tools.length, catalog: offered.length, toolsTokens: toolsTokensOf(tools), loaded: state.loadedTools ?? [] });
   }
-  const mctx = { ...pctx, tools, ...made?.finalBy === "guards" ? { finalTurn: true } : {} };
+  const mctx = { ...pctx, tools, ...made?.finalBy === "guards" || made?.finalBy === "forced" ? { finalTurn: true } : {} };
   const decision = await hooks.model.resolve(mctx);
   const model = decision ? decision.model : input.policy.pinnedModel;
   const brief = await hooks.memory.brief(pctx);
@@ -31878,7 +32213,7 @@ function kernelHooks(run) {
         ...forced?.menu ? { forced: forced.menu } : {}
       });
       const menu = surfaceMenu ?? forced?.menu;
-      const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true);
+      const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true, forced?.menu);
       const finalTurn = finalBy !== void 0;
       const advertised = finalTurn ? [] : (menu?.tools ?? forced?.selected ?? await selectNow())?.filter((schema) => !blocksChildSpawn(input.task.dispatch, schema.function.name));
       run.selection = {
@@ -32099,8 +32434,8 @@ function kernelHooks(run) {
     }
   };
 }
-function finalSource(menu, guardsFinal) {
-  if (menu?.final === true) return "surface";
+function finalSource(menu, guardsFinal, forcedMenu) {
+  if (menu?.final === true) return forcedMenu?.final === true ? "forced" : "surface";
   if (menu?.toolChoice === "required") return void 0;
   return guardsFinal() ? "guards" : void 0;
 }
@@ -37904,35 +38239,8 @@ function readRequest(c, convo, mode) {
 // src/placeholderGuard.ts
 var PLACEHOLDER_GUARD_LABEL = "tools.placeholder_guard";
 var SOURCE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|swift|cs|rb|php|sql|sh|ps1|vue|svelte)$/i;
-var COMMENT_MARKERS = [
-  /\bTODO\b/,
-  /\bFIXME\b/,
-  /\bXXX\b/,
-  /\bfor now\b/i,
-  /\b(?:a|the) (?:proper|real|full) implementation (?:would|should|will)\b/i,
-  /\bnot (?:yet )?(?:implemented|wired)\b/i,
-  // The model's own reasoning left in the source — it was talking to itself, not
-  // documenting the code.
-  /\blet me\b/i,
-  /\bI'll\b/
-];
-var STUB_THROW = /throw new Error\(\s*["'`]\s*(?:not (?:yet )?implemented|todo)/i;
-function commentOf(line) {
-  const t = line.trim();
-  if (t.startsWith("//") || t.startsWith("#") || t.startsWith("*") || t.startsWith("/*")) return t;
-  const slash2 = line.indexOf("//");
-  if (slash2 > 0 && line[slash2 - 1] !== ":") return line.slice(slash2);
-  return null;
-}
 function markedLines(text2) {
-  const out = [];
-  for (const line of text2.split(/\r?\n/)) {
-    const comment = commentOf(line);
-    if (comment && COMMENT_MARKERS.some((re) => re.test(comment)) || STUB_THROW.test(line)) {
-      out.push(line.trim().slice(0, 160));
-    }
-  }
-  return out;
+  return placeholderLines(text2);
 }
 function placeholdersWritten(tool, args) {
   const a = args ?? {};
@@ -39144,6 +39452,9 @@ function unreviewedChangeNudge() {
 }
 
 // src/selfReviewShip.ts
+function shipReviewerOf(req) {
+  return req.reviewer ? "independent" : "self";
+}
 function attemptedPublish(events) {
   return events.some((e) => {
     if (e.category !== "tool") return false;
@@ -39262,7 +39573,7 @@ ${turnOptimizationDirective()}`;
   if (canShip) {
     systemPrompt = `${systemPrompt}
 
-${shipDirective(c.shipPolicy, { chatId: serverChatId })}`;
+${shipDirective(c.shipPolicy, { chatId: serverChatId, reviewer: shipReviewerOf(req) })}`;
   }
   const previewReview = canReviewInPreview(catalogToolNames) ? previewReviewDirective(serverChatId, ticketToolVocabulary(catalogToolNames)) : null;
   if (previewReview) systemPrompt = `${systemPrompt}
@@ -39567,7 +39878,7 @@ function deliveryGates(run) {
       id: "brain.ship",
       entersVerify: true,
       applies: () => !run.shipRecoveryUsed && leftChangeUnshipped({ ...facts(), policy: run.shipPolicy }),
-      nudge: () => shipNudge(run.shipPolicy) ?? "",
+      nudge: () => shipNudge(run.shipPolicy, "editor", shipReviewerOf(run.req)) ?? "",
       trace: { label: "loop.recover_unshipped_change", args: files, result: "Run changed code and ended without shipping it under its ship policy \u2014 re-prompted to verify, self-review and ship as the policy says." },
       spend: () => {
         run.shipRecoveryUsed = true;
@@ -46570,6 +46881,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   StreamIdleError,
   StreamInterruptedError,
   TICKET_RECORDING_TOOLS,
+  TOOLS_UNSUPPORTED,
   TOOL_ROUTER_DESCRIBE,
   TOOL_ROUTER_FIND,
   TOOL_ROUTER_INVOKE,
@@ -46577,6 +46889,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   UNBACKED_TICKET_CLAIM_NOTICE,
   UNBACKED_WRITE_CLAIM_NOTICE,
   UNSCOPED_MUTATION_TOOLS,
+  USAGE_PARTITION,
   USAGE_SURFACES,
   USAGE_SURFACE_HEADER,
   WEB_FETCH_TOOL_NAME,
@@ -46719,6 +47032,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   filterTicketCandidates,
   findTools,
   fingerprintWorkload,
+  foldUsageBefore,
   forgetResolvedModels,
   formatAssistantTranscriptHeading,
   formatBrainDiagnostics,

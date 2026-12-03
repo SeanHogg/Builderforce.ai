@@ -913,6 +913,10 @@
     "message": "已开启“指定模型”，但尚未选择模型。请选择一个模型，或切换到混合模式。",
     "description": "Banner: Specific model is on and no model is picked"
   },
+  "modelLacksTools": {
+    "message": "你选择的模型只能聊天，无法使用修改看板或应用的工具。请选择带有 Tools 标记的模型，或切换到混合模式。",
+    "description": "Banner: the picked model can only chat and the turn needs tools"
+  },
   "pickModel": {
     "message": "选择模型",
     "description": "Button: open the composer's Model tab to pick a model"

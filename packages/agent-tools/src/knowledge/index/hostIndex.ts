@@ -15,7 +15,7 @@
 
 import {
     createKnowledgeIndex, fileRefOf, loadKnowledgeIndex, pathOfRef, toCards,
-    type EmbedderPort, type GraphNeighbours, type IndexDoc, type IndexHit, type IndexParams, type KnowledgeGraph, type SimilarPair,
+    type EmbedderPort, type GraphNeighbours, type IndexDoc, type IndexHit, type IndexParams, type KnowledgeGraph, type NodeRef, type SimilarPair,
 } from '@seanhogg/builderforce-memory/knowledge';
 import type { HitMeta, HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles, Recall, RecalledHit } from './contract.js';
 import { readStoredIndex, writeIndexAtomic, type LoadedIndex } from './persistence.js';
@@ -52,6 +52,8 @@ export interface HostIndexOptions {
 type Edge = { id: string; kind: string; weight: number };
 const clamp01 = (n: number): number => (n > 1 ? 1 : n > 0 ? n : 0);
 const prefixOf = (id: string): string => id.slice(0, id.indexOf(':') + 1);
+/** The file ref of an index card id: every card is stored under its node ref, so the string the engine lists is one. */
+const fileOfCardId = (id: string): string => fileRefOf(id as NodeRef);
 
 class HostIndex implements HostKnowledgeIndexCore {
     private index: LoadedIndex | undefined;
@@ -299,10 +301,10 @@ class HostIndex implements HostKnowledgeIndexCore {
             const ids = new Set(fileRefs);
             const lister = this.index!.ids;
             if (lister) {
-                for (const ref of gone) for (const id of lister.call(this.index, ref)) if (gone.has(fileRefOf(id))) ids.add(id);
+                for (const ref of gone) for (const id of lister.call(this.index, ref)) if (gone.has(fileOfCardId(id))) ids.add(id);
             } else {
                 // An index without `ids` (a host's own): fall back to the ids this session knows, and say the persisted ones may stay.
-                for (const id of this.meta.keys()) if (gone.has(fileRefOf(id))) ids.add(id);
+                for (const id of this.meta.keys()) if (gone.has(fileOfCardId(id))) ids.add(id);
                 this.o.onError?.(new Error('knowledge index lists no ids: only the cards this session upserted were removed for retired sources'));
             }
             this.removeNow(ids);

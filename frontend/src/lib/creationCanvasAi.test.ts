@@ -28,7 +28,8 @@ vi.mock('@/lib/runTarget/runtimeTools/browserRuntimeTools', async (importOrigina
 }));
 
 const { runCreationCanvasAi } = await import('./creationCanvasAi');
-const { StreamInterruptedError, RepetitionLoopError } = await import('@seanhogg/builderforce-brain-embedded');
+const { StreamInterruptedError, RepetitionLoopError, TOOLS_UNSUPPORTED, brainRequestError } = await import('@seanhogg/builderforce-brain-embedded');
+const { modelRefusalAction } = await import('@/components/creation-canvas/brainTurn/modelRefusal');
 // The budgets and the typed outcomes are their own modules — a turn's spending
 // limits and the two ways it can end without failing change for reasons the loop
 // does not. Imported statically because neither reaches a transport.
@@ -309,6 +310,24 @@ describe('runCreationCanvasAi', () => {
 
     // No proven alternative existed, so nothing is recorded against the model and the
     // NEXT turn still has a route.
+    expect(disabled).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a chat-only pinned model refusing tools as the typed verdict, without retrying or disabling it', async () => {
+    const disabled = vi.fn();
+    const refusal = brainRequestError(400, { error: { code: TOOLS_UNSUPPORTED, message: TOOLS_UNSUPPORTED } });
+    mocks.streamChatCompletion.mockRejectedValueOnce(refusal);
+
+    const failure = await runTurn({
+      prompt: 'Update to be an application that can create LLMs', canvasSnapshot: '{"objects":[]}', persistence: 'local',
+      model: 'local/webllm/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC',
+      canvasActions: [{ name: 'canvas_add_object', description: 'Add', parameters: { type: 'object' }, mutates: true, run: vi.fn() }],
+      onModelDisabled: disabled,
+    }).then(() => null, (err: unknown) => err);
+
+    expect(failure).not.toBeNull();
+    expect(modelRefusalAction(failure)).toEqual({ kind: 'model_lacks_tools' });
+    expect(mocks.streamChatCompletion).toHaveBeenCalledTimes(1);
     expect(disabled).not.toHaveBeenCalled();
   });
 

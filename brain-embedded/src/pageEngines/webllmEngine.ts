@@ -23,6 +23,7 @@ import {
   type LocalDeviceSupport,
   type LogprobEngine,
 } from '@seanhogg/builderforce-local-inference';
+import { TOOLS_UNSUPPORTED } from '../chatError';
 import { catalogProbe } from './catalogProbe';
 import type { EngineModelCache } from '@seanhogg/builderforce-local-inference/model-store';
 import { reportPageEngineFailure } from './engineFailure';
@@ -172,7 +173,7 @@ export function createWebLlmEngine(options: WebLlmEngineOptions = {}): WebLlmPag
     const modelId = typeof body.model === 'string' ? body.model : '';
     const row = localCatalogModel(formatLocalModelRef('webllm', modelId));
     if (!row) throw new PageEngineError(404, 'model_not_found');
-    if (hasTools(body) && !row.tools) throw new PageEngineError(400, 'tools_unsupported');
+    if (hasTools(body) && !row.tools) throw new PageEngineError(400, TOOLS_UNSUPPORTED);
     const messages = toWebLlmMessages(body.messages);
     // A cache that cannot be read is a refusal with its reason — never a silent "not
     // downloaded" the person would answer by downloading again.

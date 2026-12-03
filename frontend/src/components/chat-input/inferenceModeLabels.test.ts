@@ -19,6 +19,7 @@ const BANNER_KEYS = [
   'switchToHybrid',
   'downloadLocalModel',
   'noSpecificModel',
+  'modelLacksTools',
   'pickModel',
   // The on-device engine failures (`local_engine_failed`).
   'engineCrashed',

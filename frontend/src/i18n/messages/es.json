@@ -13916,6 +13916,7 @@
     "switchToHybrid": "Cambiar a Híbrido",
     "downloadLocalModel": "Descargar un modelo local",
     "noSpecificModel": "«Modelo concreto» está activado, pero no hay ningún modelo elegido. Elige uno o cambia a Híbrido.",
+    "modelLacksTools": "El modelo que elegiste solo puede conversar: no puede usar las herramientas que modifican tu tablero o tu app. Elige un modelo marcado con Tools o cambia a Híbrido.",
     "pickModel": "Elegir un modelo",
     "engineCrashed": "El modelo de este dispositivo se ha bloqueado. Vuelve a enviar para reiniciarlo.",
     "engineDetached": "El modelo de este dispositivo se detuvo antes de terminar. Vuelve a enviar para reintentarlo.",

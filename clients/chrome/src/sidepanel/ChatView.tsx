@@ -316,6 +316,7 @@ export function ChatView({ chats, chatId, onNewChat, onChatsChanged, onOpenSetti
                 switchToHybrid: t('switchToHybrid'),
                 downloadLocalModel: t('downloadLocalModel'),
                 noSpecificModel: t('noSpecificModel'),
+                modelLacksTools: t('modelLacksTools'),
                 pickModel: t('pickModel'),
                 modelUnresponsive: t('modelUnresponsive'),
                 chooseAnotherModel: t('chooseAnotherModel'),

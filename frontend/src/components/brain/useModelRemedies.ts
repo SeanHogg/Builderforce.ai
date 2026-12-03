@@ -11,6 +11,7 @@ type Remedies = Pick<ChatErrorBannerProps, 'onSwitchToHybrid' | 'onDownloadLocal
     | 'switchToHybrid'
     | 'downloadLocalModel'
     | 'noSpecificModel'
+    | 'modelLacksTools'
     | 'pickModel'
     | 'engineCrashed'
     | 'engineDetached'
@@ -52,6 +53,7 @@ export function useModelRemedies(onDismiss: () => void, composerId: string, retr
       switchToHybrid: t('switchToHybrid'),
       downloadLocalModel: t('downloadLocalModel'),
       noSpecificModel: t('noSpecificModel'),
+      modelLacksTools: t('modelLacksTools'),
       pickModel: t('pickModel'),
       // An on-device engine that crashed, went away mid-answer, or keeps crashing on one
       // model (`local_engine_failed`); the last offers "Pick a model" and "Manage

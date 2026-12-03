@@ -989,6 +989,7 @@
   "Switch to Hybrid": "Passer en Hybride",
   "Download a local model": "Télécharger un modèle local",
   "Specific model is on, but no model is picked. Pick one, or switch to Hybrid.": "« Modèle précis » est activé, mais aucun modèle n’est choisi. Choisissez-en un ou passez en Hybride.",
+  "The model you picked can only chat — it can't use the tools that change your board or app. Pick a model marked Tools, or switch to Hybrid.": "Le modèle choisi ne peut que discuter : il ne peut pas utiliser les outils qui modifient votre tableau ou votre appli. Choisissez un modèle marqué Tools ou passez en Hybride.",
   "Pick a model": "Choisir un modèle",
   "The on-device model crashed. Send again to restart it.": "Le modèle sur cet appareil a planté. Renvoyez le message pour le redémarrer.",
   "The on-device model stopped before it finished. Send again to retry.": "Le modèle sur cet appareil s’est arrêté avant d’avoir terminé. Renvoyez le message pour réessayer.",

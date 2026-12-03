@@ -44,6 +44,8 @@ export interface ChatErrorBannerLabels {
   /** What the banner says when the person runs Specific model with nothing picked —
    *  replaces `no_specific_model`. */
   noSpecificModel: string;
+  /** The `model_lacks_tools` verdict: the picked model can only chat, and the turn needs tools. */
+  modelLacksTools: string;
   /** Open the composer's Model tab, where a model is picked. */
   pickModel: string;
   /** The on-device engine crashed (a wasm trap) — replaces `bfi_engine_crashed`. */
@@ -87,6 +89,7 @@ export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
   switchToHybrid: 'Switch to Hybrid',
   downloadLocalModel: 'Download a local model',
   noSpecificModel: 'Specific model is on, but no model is picked. Pick one, or switch to Hybrid.',
+  modelLacksTools: "The model you picked can only chat — it can't use the tools that change your board or app. Pick a model marked Tools, or switch to Hybrid.",
   pickModel: 'Pick a model',
   engineCrashed: 'The on-device model crashed. Send again to restart it.',
   engineDetached: 'The on-device model stopped before it finished. Send again to retry.',
@@ -207,7 +210,7 @@ export function ChatErrorBanner({
                 ? { label: labels.downloadLocalModel, onClick: onDownloadLocalModel }
                 : kind === 'model_unresponsive' && onPickModel
                   ? { label: labels.chooseAnotherModel, onClick: onPickModel }
-                  : (kind === 'no_specific_model' || keepsCrashing) && onPickModel
+                  : (kind === 'no_specific_model' || kind === 'model_lacks_tools' || keepsCrashing) && onPickModel
                   ? { label: labels.pickModel, onClick: onPickModel }
                   : keepsCrashing && onDownloadLocalModel
                     ? { label: labels.manageLocalModels, onClick: onDownloadLocalModel }

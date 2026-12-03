@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialRunPolicy, reduceRunPolicy } from '@builderforce/run-policy';
-import { brainRequestError } from './chatError';
+import { brainRequestError, TOOLS_UNSUPPORTED } from './chatError';
 import { providerFailureEvent } from './providerFailure';
 import { RepetitionLoopError, StreamInterruptedError, TransportError } from './streamChatCompletion';
 
@@ -41,6 +41,11 @@ describe('providerFailureEvent — the one classification every browser loop rep
     for (const status of [401, 402, 403, 404, 422]) {
       expect(providerFailureEvent(brainRequestError(status, { error: 'refused', code: 'needs_card' }))).toBeNull();
     }
+  });
+
+  it('a chat-only model refusing tools is not a provider failure; a plain 400 still is', () => {
+    expect(providerFailureEvent(brainRequestError(400, { error: { code: TOOLS_UNSUPPORTED, message: TOOLS_UNSUPPORTED } }))).toBeNull();
+    expect(providerFailureEvent(brainRequestError(400, { error: 'bad' }))).toEqual({ type: 'transport_failed', kind: 'transport', status: 400 });
   });
 
   it('a 429 on a releasable pin releases it and retries — the policy firing in the browser', () => {

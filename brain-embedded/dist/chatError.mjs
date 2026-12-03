@@ -6,9 +6,10 @@ import {
   NO_LOCAL_MODEL,
   NO_SPECIFIC_MODEL,
   PROVIDER_AUTH_REQUIRED,
+  TOOLS_UNSUPPORTED,
   brainRequestError,
   chatErrorAction
-} from "./chunk-SFVLTQ7J.mjs";
+} from "./chunk-POX2YHKK.mjs";
 export {
   BrainRequestError,
   CONTINUATION_TIMED_OUT,
@@ -17,6 +18,7 @@ export {
   NO_LOCAL_MODEL,
   NO_SPECIFIC_MODEL,
   PROVIDER_AUTH_REQUIRED,
+  TOOLS_UNSUPPORTED,
   brainRequestError,
   chatErrorAction
 };

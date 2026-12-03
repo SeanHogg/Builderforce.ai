@@ -14,7 +14,7 @@
  */
 
 import { DECLINE_STATUS, isRequestRefusalStatus, type RunPolicyEvent } from '@builderforce/run-policy';
-import { BrainRequestError } from './chatError';
+import { BrainRequestError, TOOLS_UNSUPPORTED } from './chatError';
 import { StreamInterruptedError, TransportError } from './streamChatCompletion';
 
 /** The policy event a provider failure is reported as. */
@@ -44,6 +44,9 @@ export function providerFailureEvent(error: unknown): ProviderFailureEvent | nul
     return { type: 'transport_failed', kind: error.unreachable ? 'unreachable' : 'transport' };
   }
   if (error instanceof BrainRequestError) {
+    // The request's SHAPE is refused by the model itself (a pinned chat-only model asked to call tools): retrying or
+    // re-routing the same pin cannot help, so it surfaces as its verdict rather than "the provider failed".
+    if (error.code === TOOLS_UNSUPPORTED) return null;
     if (isRequestRefusalStatus(error.status) && error.status !== DECLINE_STATUS) return null;
     return { type: 'transport_failed', kind: 'transport', status: error.status };
   }

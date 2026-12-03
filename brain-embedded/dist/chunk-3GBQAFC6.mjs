@@ -1266,6 +1266,23 @@ var LLM_PROVIDERS = LLM_PROVIDER_INFO.map((p) => p.id);
 var INFO_BY_ID = new Map(LLM_PROVIDER_INFO.map((p) => [p.id, p]));
 
 // ../packages/spend-contract/src/fold.ts
+function valueOfSlice(g, book2) {
+  const price = listPriceOf(book2, g.model);
+  if (!price) return { yourKeyMc: 0, trimMc: 0, recallMc: 0, cacheNetMc: 0 };
+  const net = (g.cacheRead * (1 - CACHE_READ_MULTIPLIER) - g.cacheCreation * (CACHE_CREATION_MULTIPLIER - 1)) * price.input;
+  return {
+    yourKeyMc: g.byo ? computeCostMillicents({ prompt: price.input, completion: price.output }, {
+      promptTokens: g.prompt,
+      completionTokens: g.completion,
+      totalTokens: g.total,
+      cacheReadTokens: g.cacheRead,
+      cacheCreationTokens: g.cacheCreation
+    }) : 0,
+    trimMc: Math.round(g.savedPrompt * price.input * 1e5),
+    recallMc: -Math.round(g.recallPrompt * price.input * 1e5),
+    cacheNetMc: Math.round(net * 1e5)
+  };
+}
 var AVOIDED_SOURCES = /* @__PURE__ */ new Set(["memory_answer", "evermind_answer", "response_cache", "deterministic"]);
 var LOCAL_MODEL_SOURCE = "local_model";
 function addSaving(acc, source, mc, tokens, events, estimated) {
@@ -1328,21 +1345,13 @@ function foldSpendSavings(slices, book2) {
     platformMc += g.costMc;
     const price = listPriceOf(book2, g.model);
     const pricing = price ? { prompt: price.input, completion: price.output } : void 0;
+    const value = g.value ?? valueOfSlice(g, book2);
     if (g.unpriced) spend.unpricedTokens += g.total;
-    else if (g.byo && pricing) {
-      yourKeyMc += computeCostMillicents(pricing, {
-        promptTokens: g.prompt,
-        completionTokens: g.completion,
-        totalTokens: g.total,
-        cacheReadTokens: g.cacheRead,
-        cacheCreationTokens: g.cacheCreation
-      });
-    }
+    else if (g.byo && pricing) yourKeyMc += value.yourKeyMc;
     if (pricing && !g.unpriced) {
-      addSaving(acc, "context_trim", Math.round(g.savedPrompt * pricing.prompt * 1e5), g.savedPrompt, g.trimCalls, true);
-      addSaving(acc, "recall_overhead", -Math.round(g.recallPrompt * pricing.prompt * 1e5), -g.recallPrompt, g.recallCalls, true);
-      const net = (g.cacheRead * (1 - CACHE_READ_MULTIPLIER) - g.cacheCreation * (CACHE_CREATION_MULTIPLIER - 1)) * pricing.prompt;
-      addSaving(acc, "prompt_cache", Math.round(net * 1e5), g.cacheRead, g.cacheCalls, false);
+      addSaving(acc, "context_trim", value.trimMc, g.savedPrompt, g.trimCalls, true);
+      addSaving(acc, "recall_overhead", value.recallMc, -g.recallPrompt, g.recallCalls, true);
+      addSaving(acc, "prompt_cache", value.cacheNetMc, g.cacheRead, g.cacheCalls, false);
     } else {
       addSaving(acc, "context_trim", 0, g.savedPrompt, g.trimCalls, true);
       addSaving(acc, "recall_overhead", 0, -g.recallPrompt, g.recallCalls, true);
@@ -6591,7 +6600,7 @@ function toDependencyCruiserRules(reg) {
 }
 
 // ../packages/agent-tools/src/analyzerPins.ts
-var TYPESCRIPT_PIN = "typescript@5.6.3";
+var TYPESCRIPT_PIN = "typescript@6.0.2";
 var ANALYZER_VERSIONS = {
   "dependency-cruiser": "16.10.4",
   jscpd: "4.0.5",
@@ -9346,6 +9355,7 @@ import { sha256Hex as sha256Hex3 } from "@seanhogg/builderforce-memory/knowledge
 // ../packages/agent-tools/src/knowledge/reviewRunner.ts
 import {
   DEFAULT_REVIEW_MODEL_CALLS,
+  pathOfRef as pathOfRef2,
   planDetail,
   refreshPlan as refreshPlan2,
   reviewDirectory as reviewDirectory2,
@@ -9472,7 +9482,7 @@ var TYPESCRIPT_VERSION = TYPESCRIPT_PIN.slice(TYPESCRIPT_PIN.lastIndexOf("@") + 
 // ../packages/agent-tools/src/knowledge/humanFact.ts
 import {
   factRef,
-  pathOfRef as pathOfRef2,
+  pathOfRef as pathOfRef3,
   sha256Hex as sha256Hex4
 } from "@seanhogg/builderforce-memory/knowledge";
 
@@ -9530,7 +9540,7 @@ import {
   canonicalJson as canonicalJson4,
   compareStr as compareStr12,
   factRef as factRef2,
-  pathOfRef as pathOfRef3
+  pathOfRef as pathOfRef4
 } from "@seanhogg/builderforce-memory/knowledge";
 
 // ../packages/agent-tools/src/knowledge/packGraph.ts
@@ -12564,6 +12574,91 @@ function shellPublishHint(command) {
   return "That shell command publishes. Use the git_commit / git_push tools instead: git_push runs the evidence gates and the independent review before the push leaves the machine.";
 }
 
+// ../packages/run-guards/src/placeholders.ts
+var LINE_CAP = 160;
+var PLACEHOLDER_PATTERNS = [
+  // --- Comments that say "this is not done" (the Brain's table). ---
+  { label: "unfinished-work comment", scope: "comment", re: /\b(?:TODO|FIXME|XXX)\b/ },
+  { label: "for-now comment", scope: "comment", re: /\bfor now\b/i },
+  { label: "proper-implementation aside", scope: "comment", re: /\b(?:a|the) (?:proper|real|full) implementation (?:would|should|will)\b/i },
+  { label: "not-wired comment", scope: "comment", re: /\bnot (?:yet )?wired\b/i },
+  // The model's own reasoning left in the source — it was talking to itself, not documenting the code.
+  { label: "model reasoning left in source", scope: "comment", re: /\blet me\b/i },
+  { label: "model reasoning left in source", scope: "comment", re: /\bI'll\b/ },
+  // --- Announced stubs (the cloud's table). ---
+  { label: "placeholder stub comment", scope: "any", re: /\bplaceholder\s+(for|implementation|function|until|that|version)\b|\/\/\s*placeholder\b|\bis\s+(?:just\s+)?a\s+placeholder\b/i },
+  { label: '"in a real \u2026" stub aside', scope: "any", re: /\bin\s+a\s+real\s+(system|implementation|scenario|app|application|world|setup|project|service|codebase)\b/i },
+  { label: '"in production this would" stub', scope: "any", re: /\bin\s+production,?\s+(?:this|you|the|we|it)\b[^.\n]{0,40}\b(would|will|should|must)\b/i },
+  { label: '"assuming \u2026 exists/defined" hand-wave', scope: "any", re: /\bassuming\b[^.\n]{0,70}\b(exist|exists|defined|imported|already|globally|elsewhere)\b/i },
+  { label: "not-implemented stub", scope: "any", re: /\bnot\s+implemented\b|\bnotimplemented\b|\bunimplemented\b/i },
+  { label: "simulated I/O stub", scope: "any", re: /\b(simulate|simulating|simulates|simulation)\b[^.\n]{0,30}\b(email|send|network|api|latency|delay|fetch|request|call|response)\b|\bfor\s+this\s+simulation\b/i },
+  { label: '"replace with actual" token', scope: "any", re: /\b(to\s+be\s+replaced|replace\s+(?:this\s+)?with\s+(?:the\s+)?actual|substituted?\s+with\s+(?:the\s+)?actual|replace\s+with\s+real)\b/i },
+  { label: "bracketed placeholder token", scope: "any", re: /\[(platform\s+name|your[\s_-][a-z ]+|todo|placeholder|insert[\s_-][a-z ]+)\]/i },
+  { label: "mock value stub", scope: "any", re: /\b(mock|dummy|fake|stub(?:bed)?)\s+(email|data|response|value|implementation|return|account|user|result)\b|\breturn\s+(?:a\s+)?mock\b/i },
+  // --- Structural tells: stubs that do NOT announce themselves in a comment. ---
+  // A thrown not-implemented/TODO/stub error — unambiguously unfinished.
+  { label: "not-implemented throw", scope: "any", re: /\bthrow\s+new\s+\w*Error\s*\([^)]*\b(not[\s_-]?implemented|unimplemented|not\s+yet|todo|stub)\b|\bNotImplementedError\b/i },
+  // `return null/undefined/{}/[]/"" as SomeType` — an empty value cast purely to satisfy a return signature.
+  { label: "type-cast empty return", scope: "any", re: /\breturn\s+(?:null|undefined|\{\s*\}|\[\s*\]|''|""|``|0|false)\s+as\b/i },
+  // A leftover work marker in code the agent just wrote for a task it calls done.
+  { label: "TODO/FIXME marker", scope: "any", re: /(?:\/\/|\/\*|\*)\s*(?:todo|fixme)\b/i },
+  // An empty body on a function/arrow with a non-void return type: it can't return what it promises.
+  // The `= {}` guard means typed object-literal assignments don't match; requiring the empty braces at
+  // end-of-line means a `Record<string, {}>` return type doesn't.
+  { label: "empty typed function body", scope: "any", re: /:\s*(?!void\b|Promise<\s*void\s*>|never\b|undefined\b|unknown\b|any\b)[A-Za-z_][\w.<>,\[\] |]*\s*(?:=>\s*)?\{\s*\}[ \t]*$/m },
+  // Hard-coded reserved-example data / obvious secret placeholders standing in for a real value or lookup.
+  { label: "placeholder example/secret literal", scope: "any", re: /@example\.(?:com|org|net)\b|['"`][^'"`]{0,40}(?:your[-_ ]?(?:api[-_ ]?key|token|secret)|xxxx+)[^'"`]{0,40}['"`]/i },
+  // An unresolved git merge-conflict marker: seven `<` at line start followed by whitespace never occurs in finished source.
+  { label: "unresolved merge-conflict marker", scope: "any", re: /^<{7}[ \t].*$[\s\S]*?^>{7}[ \t]/m }
+];
+var GLOBAL = PLACEHOLDER_PATTERNS.map((pattern) => ({
+  pattern,
+  re: new RegExp(pattern.re.source, pattern.re.flags.includes("g") ? pattern.re.flags : `${pattern.re.flags}g`)
+}));
+function commentOf(line) {
+  const t = line.trim();
+  if (t.startsWith("//") || t.startsWith("#") || t.startsWith("*") || t.startsWith("/*")) return t;
+  const slash2 = line.indexOf("//");
+  if (slash2 > 0 && line[slash2 - 1] !== ":") return line.slice(slash2);
+  return null;
+}
+function lineAt(text, index) {
+  const start = text.lastIndexOf("\n", index - 1) + 1;
+  const end = text.indexOf("\n", index);
+  return text.slice(start, end < 0 ? text.length : end).replace(/\r$/, "").trim().slice(0, LINE_CAP);
+}
+function findPlaceholders(text) {
+  const found = [];
+  const seen = /* @__PURE__ */ new Set();
+  const add = (label, line, at2) => {
+    const key = `${label}\0${line}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    found.push({ label, line, at: at2 });
+  };
+  let offset = 0;
+  for (const raw of text.split("\n")) {
+    const comment = commentOf(raw);
+    if (comment) {
+      for (const { pattern, re } of GLOBAL) {
+        if (pattern.scope !== "comment") continue;
+        re.lastIndex = 0;
+        if (re.test(comment)) add(pattern.label, raw.replace(/\r$/, "").trim().slice(0, LINE_CAP), offset);
+      }
+    }
+    offset += raw.length + 1;
+  }
+  for (const { pattern, re } of GLOBAL) {
+    if (pattern.scope !== "any") continue;
+    re.lastIndex = 0;
+    for (const m of text.matchAll(re)) add(pattern.label, lineAt(text, m.index ?? 0), m.index ?? 0);
+  }
+  return found.sort((a, b) => a.at - b.at).map(({ label, line }) => ({ label, line }));
+}
+function placeholderLines(text) {
+  return [...new Set(findPlaceholders(text).map((m) => m.line))];
+}
+
 // ../packages/run-guards/src/scratchScript.ts
 var SCRATCH_SCRIPT = /^_[^/\\]*\.(?:cjs|mjs)$/i;
 var SCRATCH_DIR_SEGMENT = "builderforce-scratch";
@@ -12717,9 +12812,12 @@ function finalReportLine(p) {
   return `FINAL REPORT \u2014 state the policy you shipped under, as "Ship policy: ${p.mode} (${shipSourceLabel(p)})".${named}`;
 }
 var NEVER_ASK = "This is a standing rule, not a question: never ask the person whether to commit, push or open a pull request (not in prose, not with ask_user), and never ask them to approve a publish \u2014 the policy IS their approval.";
-var REVIEW_CHECKLIST = 'against what the ticket and the user asked for: bugs, leftover debug code, edits unrelated to the task, missing tests or localisation. If you find a problem, FIX it and review again. Do NOT record builtin_reviews_record with verdict "complete" yourself: the author never records its own completion review \u2014 the independent review the ship gate runs over your diff records it.';
-var SELF_REVIEW = `SELF-REVIEW \u2014 read your own diff with \`git_diff\` ${REVIEW_CHECKLIST}`;
-var CLOUD_SELF_REVIEW = `SELF-REVIEW \u2014 re-read every file you changed ${REVIEW_CHECKLIST}`;
+var REVIEW_CHECKLIST = "against what the ticket and the user asked for: bugs, leftover debug code, edits unrelated to the task, missing tests or localisation. If you find a problem, FIX it and review again.";
+var NO_SELF_RECORD = 'Do NOT record builtin_reviews_record with verdict "complete" yourself: the author never records its own completion review';
+var INDEPENDENT_REVIEW = `INDEPENDENT REVIEW \u2014 read your diff with \`git_diff\` ${REVIEW_CHECKLIST} Then ship: the ship gate hands the diff to a fresh reviewer on a different model before the push or pull request lands, and records its review. If it requests changes, fix them and ship again. ${NO_SELF_RECORD}.`;
+var SELF_REVIEW_COMMIT_ONLY = `SELF-REVIEW \u2014 read your own diff with \`git_diff\` ${REVIEW_CHECKLIST} ${NO_SELF_RECORD}: an independent reviewer reviews it when the commit is pushed; this run only commits.`;
+var SELF_REVIEW = `SELF-REVIEW \u2014 read your own diff with \`git_diff\` ${REVIEW_CHECKLIST} ${NO_SELF_RECORD}. No independent reviewer is set up for this run, so your review is the only one before it ships.`;
+var CLOUD_SELF_REVIEW = `SELF-REVIEW \u2014 re-read every file you changed ${REVIEW_CHECKLIST} ${NO_SELF_RECORD} \u2014 the independent review the ship gate runs over your diff records it.`;
 function mergeSentence(p) {
   if (p.source === "person_grant") {
     return "A person authorized merging this pull request into main: the platform merges it once the security scan and CI pass. Never merge or push the base branch yourself.";
@@ -12744,8 +12842,10 @@ function shipStep(p, host) {
       return "";
   }
 }
-function selfReview(host) {
-  return host === "cloud" ? CLOUD_SELF_REVIEW : SELF_REVIEW;
+function reviewStep(p, host, reviewer) {
+  if (host === "cloud") return CLOUD_SELF_REVIEW;
+  if (reviewer === "self") return SELF_REVIEW;
+  return p.mode === "commit" ? SELF_REVIEW_COMMIT_ONLY : INDEPENDENT_REVIEW;
 }
 function closeStep(p, trackingTicket, host) {
   if (host === "cloud") {
@@ -12765,6 +12865,7 @@ function closeStep(p, trackingTicket, host) {
 }
 function shipDirective(p, context = {}) {
   const host = context.host ?? "editor";
+  const reviewer = context.reviewer ?? "self";
   const head = `SHIP POLICY \u2014 ${modeSentence(p, host)} (\`${p.mode}\`, set by ${shipSourceLabel(p)}). ${NEVER_ASK}`;
   if (p.mode === "leave_uncommitted") {
     const who = p.source === "subagent" ? " You are a sub-agent: your owner verifies the whole fan-out and ships it once, so report the paths you changed and how you verified them." : "";
@@ -12777,19 +12878,20 @@ Do NOT run git_commit, git_push, open_pull_request or git_cleanup_merged, and do
   const trackingTicket = context.chatId != null ? `builtin_chats_list_tickets with chatId=${context.chatId} lists it` : "the one builtin_tickets_from_delta returned for it";
   return `${head} When your turn changes code, finish it in this order:
 1. VERIFY \u2014 ${VERIFY_STEP}
-2. ${selfReview(host)}
+2. ${reviewStep(p, host, reviewer)}
 3. ${shipStep(p, host)}
 4. ${closeStep(p, trackingTicket, host)}
 5. ${finalReportLine(p)}
 ` + (host === "cloud" ? "If a check fails or a call is refused, report the exact error \u2014 never claim a change is verified or shipped when it is not." : "If a commit, push or pull request is refused or fails, report the exact error \u2014 never claim a change shipped when it did not.");
 }
-function shipNudge(p, host = "editor") {
+function shipNudge(p, host = "editor", reviewer = "self") {
   if (p.mode === "leave_uncommitted") return null;
   if (host === "cloud") {
     return `You changed code in this run and ended the turn without finishing it. The ship policy is \`${p.mode}\` (set by ${shipSourceLabel(p)}) \u2014 finish it now, without asking: verify it, re-read every file you changed, then finish the run with a summary \u2014 the platform opens the pull request when the run ends; never push or merge the base branch. If you genuinely cannot finish \u2014 the change is incomplete, or verification fails and you cannot fix it \u2014 say so plainly at the TOP of your answer and name exactly what is left.`;
   }
   const ship = p.mode === "commit" ? "`git_commit` (allowBaseBranch:true, exactly the paths you changed) \u2014 do not push" : p.mode === "commit_push" ? "`git_commit` (allowBaseBranch:true, exactly the paths you changed) and `git_push` (allowBaseBranch:true)" : "`git_commit` on a `branch` (exactly the paths you changed), `git_push` that branch and `open_pull_request`";
-  return `You changed code in this run and ended the turn without shipping it. The ship policy is \`${p.mode}\` (set by ${shipSourceLabel(p)}) \u2014 finish it now, without asking: verify it \u2014 ${VERIFY_STEP} Then self-review your diff with \`git_diff\`, then ${ship}. If you genuinely cannot ship \u2014 the change is unfinished, or verification fails and you cannot fix it \u2014 say so plainly at the TOP of your answer and name exactly what is left.`;
+  const review = reviewer === "independent" && p.mode !== "commit" ? "Then review your diff with `git_diff` \u2014 the ship gate's independent reviewer reviews it again before it lands" : "Then self-review your diff with `git_diff`";
+  return `You changed code in this run and ended the turn without shipping it. The ship policy is \`${p.mode}\` (set by ${shipSourceLabel(p)}) \u2014 finish it now, without asking: verify it \u2014 ${VERIFY_STEP} ${review}, then ${ship}. If you genuinely cannot ship \u2014 the change is unfinished, or verification fails and you cannot fix it \u2014 say so plainly at the TOP of your answer and name exactly what is left.`;
 }
 
 // ../packages/run-guards/src/runBlocker.ts
@@ -14171,6 +14273,72 @@ function createModelHook(options = {}) {
   return recorded ? { ...modelHook, preflight: (ctx) => recordModelPreflight(ctx, recorded) } : modelHook;
 }
 
+// ../packages/agent-run/src/policy/compaction/rows.ts
+function toPackRow(m) {
+  const row = { role: m.role, content: m.content };
+  if (m.task) row.task = true;
+  if (m.parts && m.parts.length > 0) row.parts = m.parts;
+  if (m.meta) row.meta = m.meta;
+  if (m.toolCalls && m.toolCalls.length > 0) {
+    row.tool_calls = m.toolCalls.map((tc) => ({
+      id: tc.id,
+      type: "function",
+      function: { name: tc.name, arguments: tc.arguments }
+    }));
+  }
+  if (m.toolCallId != null) row.tool_call_id = m.toolCallId;
+  return row;
+}
+function toRunRow(m) {
+  const src = m;
+  const toolCalls = Array.isArray(src.tool_calls) ? src.tool_calls.map((tc) => ({
+    id: tc.id ?? "",
+    name: tc.function?.name ?? "",
+    arguments: tc.function?.arguments ?? ""
+  })) : void 0;
+  const out = {
+    role: src.role,
+    content: typeof src.content === "string" ? src.content : JSON.stringify(src.content ?? "")
+  };
+  if (toolCalls && toolCalls.length > 0) out.toolCalls = toolCalls;
+  if (src.tool_call_id != null) out.toolCallId = src.tool_call_id;
+  if (src.task === true) out.task = true;
+  if (Array.isArray(src.parts) && src.parts.length > 0) out.parts = src.parts;
+  if (src.meta) out.meta = src.meta;
+  return out;
+}
+var IMAGE_CHAR_ESTIMATE = 8e3;
+var IMAGE_STAND_IN = "#".repeat(IMAGE_CHAR_ESTIMATE);
+function toHandoffView(m) {
+  const view = toPackRow(m);
+  const role = m.custom ? "assistant" : view.role;
+  const blocks = (m.parts ?? []).filter((p) => p.type === "thinking" || p.type === "image").map((p) => p.type === "image" ? { type: "image", estimate: IMAGE_STAND_IN } : p);
+  if (blocks.length === 0) return role === view.role ? view : { ...view, role };
+  return { ...view, role, content: [...m.content ? [{ type: "text", text: m.content }] : [], ...blocks] };
+}
+function runRowHandoff() {
+  return { toHandoff: toHandoffView, summary: (text, role) => ({ role, content: text }) };
+}
+
+// ../packages/agent-run/src/policy/compaction/fold.ts
+function foldOf(before, after) {
+  const members = new Set(before);
+  const noteAt = after.findIndex((m) => !members.has(m) && m.role !== "tool" && !m.tool_calls && typeof m.content === "string");
+  if (noteAt < 0) return void 0;
+  let tail = 0;
+  while (tail < after.length - 1 - noteAt && tail < before.length && after[after.length - 1 - tail] === before[before.length - 1 - tail]) tail += 1;
+  for (let i = noteAt + 1; i < after.length - tail; i += 1) if (!members.has(after[i])) return void 0;
+  const lead = before.findIndex((m) => m.role !== "system");
+  const covered = before.length - tail - (lead < 0 ? 0 : lead);
+  return covered > 0 ? { note: after[noteAt].content, covered } : void 0;
+}
+async function foldRows(rows, options, summarize) {
+  const packed = rows.map(toPackRow);
+  const result = await compactMessages(packed, options, summarize);
+  const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages) : void 0;
+  return { result, messages: result.messages.map(toRunRow), ...fold ? { fold } : {} };
+}
+
 // ../packages/agent-run/src/runContext.ts
 function policyContext(input, state, view, step, turn) {
   return {
@@ -14304,53 +14472,6 @@ function withHandoffNote(rows, from, to, dropped, access) {
   return [...rows.slice(0, at2), access.summary(text, role), ...rows.slice(at2)];
 }
 
-// ../packages/agent-run/src/policy/compaction/rows.ts
-function toPackRow(m) {
-  const row = { role: m.role, content: m.content };
-  if (m.task) row.task = true;
-  if (m.parts && m.parts.length > 0) row.parts = m.parts;
-  if (m.meta) row.meta = m.meta;
-  if (m.toolCalls && m.toolCalls.length > 0) {
-    row.tool_calls = m.toolCalls.map((tc) => ({
-      id: tc.id,
-      type: "function",
-      function: { name: tc.name, arguments: tc.arguments }
-    }));
-  }
-  if (m.toolCallId != null) row.tool_call_id = m.toolCallId;
-  return row;
-}
-function toRunRow(m) {
-  const src = m;
-  const toolCalls = Array.isArray(src.tool_calls) ? src.tool_calls.map((tc) => ({
-    id: tc.id ?? "",
-    name: tc.function?.name ?? "",
-    arguments: tc.function?.arguments ?? ""
-  })) : void 0;
-  const out = {
-    role: src.role,
-    content: typeof src.content === "string" ? src.content : JSON.stringify(src.content ?? "")
-  };
-  if (toolCalls && toolCalls.length > 0) out.toolCalls = toolCalls;
-  if (src.tool_call_id != null) out.toolCallId = src.tool_call_id;
-  if (src.task === true) out.task = true;
-  if (Array.isArray(src.parts) && src.parts.length > 0) out.parts = src.parts;
-  if (src.meta) out.meta = src.meta;
-  return out;
-}
-var IMAGE_CHAR_ESTIMATE = 8e3;
-var IMAGE_STAND_IN = "#".repeat(IMAGE_CHAR_ESTIMATE);
-function toHandoffView(m) {
-  const view = toPackRow(m);
-  const role = m.custom ? "assistant" : view.role;
-  const blocks = (m.parts ?? []).filter((p) => p.type === "thinking" || p.type === "image").map((p) => p.type === "image" ? { type: "image", estimate: IMAGE_STAND_IN } : p);
-  if (blocks.length === 0) return role === view.role ? view : { ...view, role };
-  return { ...view, role, content: [...m.content ? [{ type: "text", text: m.content }] : [], ...blocks] };
-}
-function runRowHandoff() {
-  return { toHandoff: toHandoffView, summary: (text, role) => ({ role, content: text }) };
-}
-
 // ../packages/agent-run/src/policy/compaction/modelHandOff.ts
 async function handOff(ctx) {
   const to = servingModel(ctx);
@@ -14454,27 +14575,19 @@ function compactionOptions(ctx, opts = {}) {
     timeoutMs: CLOUD_COMPACT_DEFAULTS.timeoutMs
   };
 }
-function foldOf(before, after) {
-  const members = new Set(before);
-  const noteAt = after.findIndex((m) => !members.has(m) && m.role !== "tool" && !m.tool_calls && typeof m.content === "string");
-  if (noteAt < 0) return void 0;
-  let tail = 0;
-  while (tail < after.length - 1 - noteAt && tail < before.length && after[after.length - 1 - tail] === before[before.length - 1 - tail]) tail += 1;
-  for (let i = noteAt + 1; i < after.length - tail; i += 1) if (!members.has(after[i])) return void 0;
-  const lead = before.findIndex((m) => m.role !== "system");
-  const covered = before.length - tail - (lead < 0 ? 0 : lead);
-  return covered > 0 ? { note: after[noteAt].content, covered } : void 0;
-}
 function createCompactionHook(hookOptions = {}) {
   if (hookOptions.history) return createHistoryCompactionHook(hookOptions.history);
   return {
     async compact(ctx) {
-      if (ctx.policy.modelHandoff) return handOff(ctx);
+      let handed;
+      if (ctx.policy.modelHandoff) {
+        handed = await handOff(ctx) || void 0;
+        if (!hookOptions.fold || handed && !handed.noteOnly) return handed;
+      }
       const options = compactionOptions(ctx, hookOptions);
-      const rows = ctx.messages.map(toPackRow);
-      const result = await compactMessages(rows, options, options.summarize);
+      const { result, messages, fold } = await foldRows(handed ? handed.messages : ctx.messages, options, options.summarize);
       if (result.budgetExceeded) {
-        return {
+        return handed ?? {
           messages: [...ctx.messages],
           dropped: 0,
           budgetExceeded: result.budgetExceeded,
@@ -14482,10 +14595,9 @@ function createCompactionHook(hookOptions = {}) {
           afterTokens: result.afterTokens
         };
       }
-      if (!result.compacted) return void 0;
-      const fold = result.droppedMessages > 0 ? foldOf(rows, result.messages) : void 0;
+      if (!result.compacted) return handed;
       return {
-        messages: result.messages.map(toRunRow),
+        messages,
         dropped: result.droppedMessages,
         reserveTokens: options.reserveOutputTokens,
         beforeTokens: result.beforeTokens,
@@ -14498,6 +14610,17 @@ function createCompactionHook(hookOptions = {}) {
   };
 }
 var compactionHook = createCompactionHook();
+
+// ../packages/agent-run/src/policy/stall/refusal.ts
+var GATE_REFUSED_ID = "gate_refused";
+function noteGateRefusal(ctx) {
+  const said = ctx.state.stall?.said ?? [];
+  if (said.includes(GATE_REFUSED_ID)) return;
+  ctx.state.stall = { ...ctx.state.stall ?? { recoveriesUsed: 0 }, said: [...said, GATE_REFUSED_ID] };
+}
+function gateRefused(ctx) {
+  return (ctx.state.stall?.said ?? []).includes(GATE_REFUSED_ID) || Object.keys(ctx.state.refusedCalls ?? {}).length > 0;
+}
 
 // ../packages/agent-run/src/policy/stall/index.ts
 function currentModel(ctx) {
@@ -14587,6 +14710,7 @@ function narratesFirst(delivery) {
 }
 function narrationRecover(ctx, only) {
   const text = ctx.judged ?? (typeof ctx.content === "string" ? ctx.content : "");
+  if (text.trim() && gateRefused(ctx)) return void 0;
   const toolNames = (ctx.tools ?? []).map((t) => t.function?.name ?? "").filter(Boolean);
   const style = ctx.ports?.delivery?.stall;
   const held = ctx.state.model.model && ctx.state.model.model !== "default" ? ctx.state.model.model : void 0;
@@ -15066,7 +15190,7 @@ function isVerifiablePath(path) {
 }
 var TS_SOURCE = /\.[cm]?[jt]sx?$/i;
 var CONDITIONAL_JSX_CALLBACK = /\b(on[A-Z][A-Za-z0-9_$]*)\s*=\s*\{[^{}]{0,300}\?\s*(?:async\s*)?\(\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\)\s*=>/g;
-function lineAt(source, offset) {
+function lineAt2(source, offset) {
   let line = 1;
   for (let i = 0; i < offset; i += 1) if (source.charCodeAt(i) === 10) line += 1;
   return line;
@@ -15123,7 +15247,7 @@ function inspectAgentSource(path, source) {
     const parameter = match[2];
     findings.push({
       ruleId: "typescript/explicit-conditional-jsx-callback",
-      line: lineAt(source, match.index ?? 0),
+      line: lineAt2(source, match.index ?? 0),
       message: `Parameter '${parameter}' in conditional JSX callback '${prop}' needs an explicit type. Prefer a named callback typed from the component prop contract (for example, \`NonNullable<Props['onChange']>\`) so API changes are checked at the boundary.`
     });
   }
@@ -17248,6 +17372,7 @@ async function gateCall(ctx, call) {
   if (platform?.closed && platform.governanceAfterRewrite && !handledByPolicy && !ctx.ports.extensions?.handles(call.name)) return void 0;
   const decision = evaluatePolicyGateSeam(gates, call.name, call.args, ctx.task.workspace?.defaultRepo, declaredBy(ctx.ports, call.name));
   if (decision.action === "block") {
+    noteGateRefusal(ctx);
     await emit(ctx.ports.events, { kind: "policy.blocked", step: ctx.step, tool: call.name, gateId: decision.gateId, reason: decision.reason });
     return {
       data: { ok: false, gate: decision.gateId, error: `Blocked by governance policy: ${decision.reason}. Do not retry this tool \u2014 accomplish the task another way, or finish and explain why it cannot proceed.` },
@@ -17938,7 +18063,7 @@ async function completeTurn(input, state, hooks, ctx, offered, transcript, pack,
     state.advertisedSignature = advertisedSet;
     await emit(input.ports.events, { kind: "context.tools", step: ctx.step, advertised: tools.length, catalog: offered.length, toolsTokens: toolsTokensOf(tools), loaded: state.loadedTools ?? [] });
   }
-  const mctx = { ...pctx, tools, ...made?.finalBy === "guards" ? { finalTurn: true } : {} };
+  const mctx = { ...pctx, tools, ...made?.finalBy === "guards" || made?.finalBy === "forced" ? { finalTurn: true } : {} };
   const decision = await hooks.model.resolve(mctx);
   const model = decision ? decision.model : input.policy.pinnedModel;
   const brief = await hooks.memory.brief(pctx);
@@ -18504,7 +18629,7 @@ function kernelHooks(run) {
         ...forced?.menu ? { forced: forced.menu } : {}
       });
       const menu = surfaceMenu ?? forced?.menu;
-      const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true);
+      const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true, forced?.menu);
       const finalTurn = finalBy !== void 0;
       const advertised = finalTurn ? [] : (menu?.tools ?? forced?.selected ?? await selectNow())?.filter((schema) => !blocksChildSpawn(input.task.dispatch, schema.function.name));
       run.selection = {
@@ -18725,8 +18850,8 @@ function kernelHooks(run) {
     }
   };
 }
-function finalSource(menu, guardsFinal) {
-  if (menu?.final === true) return "surface";
+function finalSource(menu, guardsFinal, forcedMenu) {
+  if (menu?.final === true) return forcedMenu?.final === true ? "forced" : "surface";
   if (menu?.toolChoice === "required") return void 0;
   return guardsFinal() ? "guards" : void 0;
 }
@@ -22059,6 +22184,7 @@ export {
   parseSyncId,
   syncIdText,
   UNBOUND_DESTINATION,
+  destinationKey,
   defineRecordIndex,
   defineRecordPartition,
   SCAN_STOP,
@@ -22087,6 +22213,7 @@ export {
   listPriceOf,
   snapshotPriceBook,
   ANTHROPIC_RELEASES,
+  valueOfSlice,
   foldSpendSavings,
   combineSpendSavings,
   USAGE_SURFACES,
@@ -22208,6 +22335,7 @@ export {
   applyReviewRoundCap,
   reviewGate,
   shellPublishHint,
+  placeholderLines,
   DEFAULT_SHIP_POLICY,
   isShipMode,
   shipPolicyOf,
@@ -22398,4 +22526,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-BCUDI3HC.mjs.map
+//# sourceMappingURL=chunk-3GBQAFC6.mjs.map

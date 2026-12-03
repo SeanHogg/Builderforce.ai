@@ -450,6 +450,8 @@ interface ChatErrorBannerLabels {
     /** What the banner says when the person runs Specific model with nothing picked —
      *  replaces `no_specific_model`. */
     noSpecificModel: string;
+    /** The `model_lacks_tools` verdict: the picked model can only chat, and the turn needs tools. */
+    modelLacksTools: string;
     /** Open the composer's Model tab, where a model is picked. */
     pickModel: string;
     /** The on-device engine crashed (a wasm trap) — replaces `bfi_engine_crashed`. */

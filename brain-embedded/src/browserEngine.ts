@@ -30,6 +30,7 @@ import {
   type ChatCompletionsRequest,
   type PageEngine,
 } from './pageEngines/types';
+import { TOOLS_UNSUPPORTED } from './chatError';
 import { reportPageEngineFailure } from './pageEngines/engineFailure';
 import { messageText } from './pageEngines/messages';
 import {
@@ -214,7 +215,7 @@ async function promptApiCompletions(
   body: ChatCompletionsRequest,
   signal?: AbortSignal,
 ): Promise<AsyncIterable<ChatCompletionChunk>> {
-  if (hasTools(body)) throw new PageEngineError(400, 'tools_unsupported');
+  if (hasTools(body)) throw new PageEngineError(400, TOOLS_UNSUPPORTED);
   const turn = toPromptApiTurn(body.messages);
   if ('error' in turn) throw new PageEngineError(400, turn.error);
 

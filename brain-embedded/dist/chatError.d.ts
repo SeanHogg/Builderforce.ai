@@ -51,6 +51,11 @@ type ChatErrorActionKind =
  */
  | 'no_specific_model'
 /**
+ * The model the person picked can only chat (catalog `tools: false`) and the turn needs tools. Retrying the same
+ * pin cannot help, so it is its own verdict, never "the provider failed". Offer "Pick a model".
+ */
+ | 'model_lacks_tools'
+/**
  * This device's engine failed the turn — it crashed, went away mid-answer, or keeps
  * crashing on this model ({@link ChatErrorAction.engineCode} says which). Never a
  * sign-in or upgrade prompt: the banner names the failure in the person's language and,
@@ -110,6 +115,9 @@ declare const NO_LOCAL_MODEL = "no_local_model";
  * `no_specific_model` verdict.
  */
 declare const NO_SPECIFIC_MODEL = "no_specific_model";
+/** The code a device engine refuses a tool-bearing request with when the pinned model cannot call tools
+ *  (catalog `tools: false`). {@link chatErrorAction} turns it into the `model_lacks_tools` verdict. */
+declare const TOOLS_UNSUPPORTED = "tools_unsupported";
 /**
  * The page-engine failure codes the banner names (brain-embedded `pageEngines/`): the
  * engine crashed (a wasm trap — it restarts on the next send), the engine serving the
@@ -179,4 +187,4 @@ declare function brainRequestError(status: number, body: unknown, statusText?: s
  */
 declare function chatErrorAction(err: unknown): ChatErrorAction | null;
 
-export { BrainRequestError, CONTINUATION_TIMED_OUT, type ChatErrorAction, type ChatErrorActionKind, LOCAL_ENGINE_FAILURE_CODES, type LocalEngineFailureCode, NOT_SIGNED_IN, NO_LOCAL_MODEL, NO_SPECIFIC_MODEL, PROVIDER_AUTH_REQUIRED, type PlatformRefusedCapability, brainRequestError, chatErrorAction };
+export { BrainRequestError, CONTINUATION_TIMED_OUT, type ChatErrorAction, type ChatErrorActionKind, LOCAL_ENGINE_FAILURE_CODES, type LocalEngineFailureCode, NOT_SIGNED_IN, NO_LOCAL_MODEL, NO_SPECIFIC_MODEL, PROVIDER_AUTH_REQUIRED, type PlatformRefusedCapability, TOOLS_UNSUPPORTED, brainRequestError, chatErrorAction };

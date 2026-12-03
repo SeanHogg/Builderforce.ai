@@ -42,6 +42,7 @@ export function useCanvasTurnErrors({ sessionId, t }: UseCanvasTurnErrorsDeps) {
     const verdict = chatErrorAction(error)?.kind;
     if (verdict === 'no_local_model') return tBrain('noLocalModel');
     if (verdict === 'no_specific_model') return tBrain('noSpecificModel');
+    if (verdict === 'model_lacks_tools') return tBrain('modelLacksTools');
     // A guest who has spent their free turns: the gateway sends `guest_limit_reached`
     // with the cap on the body (GUEST_CHAT_LIMITS), and its own English prose. Say it
     // in the visitor's language, and ARM the conversion CTA in the same step — the

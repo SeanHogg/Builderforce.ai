@@ -4154,7 +4154,7 @@ function toDependencyCruiserRules(reg) {
 }
 
 // ../packages/agent-tools/src/analyzerPins.ts
-var TYPESCRIPT_PIN = "typescript@5.6.3";
+var TYPESCRIPT_PIN = "typescript@6.0.2";
 var ANALYZER_VERSIONS = {
   "dependency-cruiser": "16.10.4",
   jscpd: "4.0.5",
@@ -7626,6 +7626,47 @@ function gitCommandPattern(verbs) {
   return new RegExp(`\\bgit\\s+(?:-[Cc]\\s+\\S+\\s+|-\\S+\\s+|--\\S+(?:=\\S+)?\\s+)*(?:${verbs})\\b`, "i");
 }
 
+// ../packages/run-guards/src/placeholders.ts
+var PLACEHOLDER_PATTERNS = [
+  // --- Comments that say "this is not done" (the Brain's table). ---
+  { label: "unfinished-work comment", scope: "comment", re: /\b(?:TODO|FIXME|XXX)\b/ },
+  { label: "for-now comment", scope: "comment", re: /\bfor now\b/i },
+  { label: "proper-implementation aside", scope: "comment", re: /\b(?:a|the) (?:proper|real|full) implementation (?:would|should|will)\b/i },
+  { label: "not-wired comment", scope: "comment", re: /\bnot (?:yet )?wired\b/i },
+  // The model's own reasoning left in the source — it was talking to itself, not documenting the code.
+  { label: "model reasoning left in source", scope: "comment", re: /\blet me\b/i },
+  { label: "model reasoning left in source", scope: "comment", re: /\bI'll\b/ },
+  // --- Announced stubs (the cloud's table). ---
+  { label: "placeholder stub comment", scope: "any", re: /\bplaceholder\s+(for|implementation|function|until|that|version)\b|\/\/\s*placeholder\b|\bis\s+(?:just\s+)?a\s+placeholder\b/i },
+  { label: '"in a real \u2026" stub aside', scope: "any", re: /\bin\s+a\s+real\s+(system|implementation|scenario|app|application|world|setup|project|service|codebase)\b/i },
+  { label: '"in production this would" stub', scope: "any", re: /\bin\s+production,?\s+(?:this|you|the|we|it)\b[^.\n]{0,40}\b(would|will|should|must)\b/i },
+  { label: '"assuming \u2026 exists/defined" hand-wave', scope: "any", re: /\bassuming\b[^.\n]{0,70}\b(exist|exists|defined|imported|already|globally|elsewhere)\b/i },
+  { label: "not-implemented stub", scope: "any", re: /\bnot\s+implemented\b|\bnotimplemented\b|\bunimplemented\b/i },
+  { label: "simulated I/O stub", scope: "any", re: /\b(simulate|simulating|simulates|simulation)\b[^.\n]{0,30}\b(email|send|network|api|latency|delay|fetch|request|call|response)\b|\bfor\s+this\s+simulation\b/i },
+  { label: '"replace with actual" token', scope: "any", re: /\b(to\s+be\s+replaced|replace\s+(?:this\s+)?with\s+(?:the\s+)?actual|substituted?\s+with\s+(?:the\s+)?actual|replace\s+with\s+real)\b/i },
+  { label: "bracketed placeholder token", scope: "any", re: /\[(platform\s+name|your[\s_-][a-z ]+|todo|placeholder|insert[\s_-][a-z ]+)\]/i },
+  { label: "mock value stub", scope: "any", re: /\b(mock|dummy|fake|stub(?:bed)?)\s+(email|data|response|value|implementation|return|account|user|result)\b|\breturn\s+(?:a\s+)?mock\b/i },
+  // --- Structural tells: stubs that do NOT announce themselves in a comment. ---
+  // A thrown not-implemented/TODO/stub error — unambiguously unfinished.
+  { label: "not-implemented throw", scope: "any", re: /\bthrow\s+new\s+\w*Error\s*\([^)]*\b(not[\s_-]?implemented|unimplemented|not\s+yet|todo|stub)\b|\bNotImplementedError\b/i },
+  // `return null/undefined/{}/[]/"" as SomeType` — an empty value cast purely to satisfy a return signature.
+  { label: "type-cast empty return", scope: "any", re: /\breturn\s+(?:null|undefined|\{\s*\}|\[\s*\]|''|""|``|0|false)\s+as\b/i },
+  // A leftover work marker in code the agent just wrote for a task it calls done.
+  { label: "TODO/FIXME marker", scope: "any", re: /(?:\/\/|\/\*|\*)\s*(?:todo|fixme)\b/i },
+  // An empty body on a function/arrow with a non-void return type: it can't return what it promises.
+  // The `= {}` guard means typed object-literal assignments don't match; requiring the empty braces at
+  // end-of-line means a `Record<string, {}>` return type doesn't.
+  { label: "empty typed function body", scope: "any", re: /:\s*(?!void\b|Promise<\s*void\s*>|never\b|undefined\b|unknown\b|any\b)[A-Za-z_][\w.<>,\[\] |]*\s*(?:=>\s*)?\{\s*\}[ \t]*$/m },
+  // Hard-coded reserved-example data / obvious secret placeholders standing in for a real value or lookup.
+  { label: "placeholder example/secret literal", scope: "any", re: /@example\.(?:com|org|net)\b|['"`][^'"`]{0,40}(?:your[-_ ]?(?:api[-_ ]?key|token|secret)|xxxx+)[^'"`]{0,40}['"`]/i },
+  // An unresolved git merge-conflict marker: seven `<` at line start followed by whitespace never occurs in finished source.
+  { label: "unresolved merge-conflict marker", scope: "any", re: /^<{7}[ \t].*$[\s\S]*?^>{7}[ \t]/m }
+];
+var GLOBAL = PLACEHOLDER_PATTERNS.map((pattern) => ({
+  pattern,
+  re: new RegExp(pattern.re.source, pattern.re.flags.includes("g") ? pattern.re.flags : `${pattern.re.flags}g`)
+}));
+
 // ../packages/run-guards/src/shipPolicy.ts
 var DEFAULT_SHIP_POLICY = Object.freeze({
   mode: "commit",
@@ -7639,9 +7680,12 @@ var RAW_PUSH = gitCommandPattern("push");
 var ghPr = (sub) => new RegExp(`\\bgh\\s+(?:-{1,2}[\\w-]+(?:[=\\s]+[^-\\s]\\S*)?\\s+)*pr\\s+(?:${sub})\\b`, "i");
 var RAW_PR_CREATE = ghPr("create|new");
 var RAW_PR_MERGE = ghPr("merge");
-var REVIEW_CHECKLIST = 'against what the ticket and the user asked for: bugs, leftover debug code, edits unrelated to the task, missing tests or localisation. If you find a problem, FIX it and review again. Do NOT record builtin_reviews_record with verdict "complete" yourself: the author never records its own completion review \u2014 the independent review the ship gate runs over your diff records it.';
-var SELF_REVIEW = `SELF-REVIEW \u2014 read your own diff with \`git_diff\` ${REVIEW_CHECKLIST}`;
-var CLOUD_SELF_REVIEW = `SELF-REVIEW \u2014 re-read every file you changed ${REVIEW_CHECKLIST}`;
+var REVIEW_CHECKLIST = "against what the ticket and the user asked for: bugs, leftover debug code, edits unrelated to the task, missing tests or localisation. If you find a problem, FIX it and review again.";
+var NO_SELF_RECORD = 'Do NOT record builtin_reviews_record with verdict "complete" yourself: the author never records its own completion review';
+var INDEPENDENT_REVIEW = `INDEPENDENT REVIEW \u2014 read your diff with \`git_diff\` ${REVIEW_CHECKLIST} Then ship: the ship gate hands the diff to a fresh reviewer on a different model before the push or pull request lands, and records its review. If it requests changes, fix them and ship again. ${NO_SELF_RECORD}.`;
+var SELF_REVIEW_COMMIT_ONLY = `SELF-REVIEW \u2014 read your own diff with \`git_diff\` ${REVIEW_CHECKLIST} ${NO_SELF_RECORD}: an independent reviewer reviews it when the commit is pushed; this run only commits.`;
+var SELF_REVIEW = `SELF-REVIEW \u2014 read your own diff with \`git_diff\` ${REVIEW_CHECKLIST} ${NO_SELF_RECORD}. No independent reviewer is set up for this run, so your review is the only one before it ships.`;
+var CLOUD_SELF_REVIEW = `SELF-REVIEW \u2014 re-read every file you changed ${REVIEW_CHECKLIST} ${NO_SELF_RECORD} \u2014 the independent review the ship gate runs over your diff records it.`;
 
 // ../packages/run-guards/src/runBlocker.ts
 var BLOCKER_KINDS = {
@@ -9128,6 +9172,72 @@ function turnRouting(state, hasTools) {
   return nextTurn(state, { hasTools });
 }
 
+// ../packages/agent-run/src/policy/compaction/rows.ts
+function toPackRow(m) {
+  const row = { role: m.role, content: m.content };
+  if (m.task) row.task = true;
+  if (m.parts && m.parts.length > 0) row.parts = m.parts;
+  if (m.meta) row.meta = m.meta;
+  if (m.toolCalls && m.toolCalls.length > 0) {
+    row.tool_calls = m.toolCalls.map((tc) => ({
+      id: tc.id,
+      type: "function",
+      function: { name: tc.name, arguments: tc.arguments }
+    }));
+  }
+  if (m.toolCallId != null) row.tool_call_id = m.toolCallId;
+  return row;
+}
+function toRunRow(m) {
+  const src = m;
+  const toolCalls = Array.isArray(src.tool_calls) ? src.tool_calls.map((tc) => ({
+    id: tc.id ?? "",
+    name: tc.function?.name ?? "",
+    arguments: tc.function?.arguments ?? ""
+  })) : void 0;
+  const out = {
+    role: src.role,
+    content: typeof src.content === "string" ? src.content : JSON.stringify(src.content ?? "")
+  };
+  if (toolCalls && toolCalls.length > 0) out.toolCalls = toolCalls;
+  if (src.tool_call_id != null) out.toolCallId = src.tool_call_id;
+  if (src.task === true) out.task = true;
+  if (Array.isArray(src.parts) && src.parts.length > 0) out.parts = src.parts;
+  if (src.meta) out.meta = src.meta;
+  return out;
+}
+var IMAGE_CHAR_ESTIMATE = 8e3;
+var IMAGE_STAND_IN = "#".repeat(IMAGE_CHAR_ESTIMATE);
+function toHandoffView(m) {
+  const view = toPackRow(m);
+  const role = m.custom ? "assistant" : view.role;
+  const blocks = (m.parts ?? []).filter((p) => p.type === "thinking" || p.type === "image").map((p) => p.type === "image" ? { type: "image", estimate: IMAGE_STAND_IN } : p);
+  if (blocks.length === 0) return role === view.role ? view : { ...view, role };
+  return { ...view, role, content: [...m.content ? [{ type: "text", text: m.content }] : [], ...blocks] };
+}
+function runRowHandoff() {
+  return { toHandoff: toHandoffView, summary: (text, role) => ({ role, content: text }) };
+}
+
+// ../packages/agent-run/src/policy/compaction/fold.ts
+function foldOf(before, after) {
+  const members = new Set(before);
+  const noteAt = after.findIndex((m) => !members.has(m) && m.role !== "tool" && !m.tool_calls && typeof m.content === "string");
+  if (noteAt < 0) return void 0;
+  let tail = 0;
+  while (tail < after.length - 1 - noteAt && tail < before.length && after[after.length - 1 - tail] === before[before.length - 1 - tail]) tail += 1;
+  for (let i = noteAt + 1; i < after.length - tail; i += 1) if (!members.has(after[i])) return void 0;
+  const lead = before.findIndex((m) => m.role !== "system");
+  const covered = before.length - tail - (lead < 0 ? 0 : lead);
+  return covered > 0 ? { note: after[noteAt].content, covered } : void 0;
+}
+async function foldRows(rows, options, summarize) {
+  const packed = rows.map(toPackRow);
+  const result = await compactMessages(packed, options, summarize);
+  const fold = result.droppedMessages > 0 ? foldOf(packed, result.messages) : void 0;
+  return { result, messages: result.messages.map(toRunRow), ...fold ? { fold } : {} };
+}
+
 // ../packages/agent-run/src/runContext.ts
 async function emit(events, event, meta) {
   try {
@@ -9210,53 +9320,6 @@ function withHandoffNote(rows, from, to, dropped, access) {
   if (at < 0) return [...rows, access.summary(text, "user")];
   const role = at === 0 || views[at - 1].role === "assistant" ? "user" : "assistant";
   return [...rows.slice(0, at), access.summary(text, role), ...rows.slice(at)];
-}
-
-// ../packages/agent-run/src/policy/compaction/rows.ts
-function toPackRow(m) {
-  const row = { role: m.role, content: m.content };
-  if (m.task) row.task = true;
-  if (m.parts && m.parts.length > 0) row.parts = m.parts;
-  if (m.meta) row.meta = m.meta;
-  if (m.toolCalls && m.toolCalls.length > 0) {
-    row.tool_calls = m.toolCalls.map((tc) => ({
-      id: tc.id,
-      type: "function",
-      function: { name: tc.name, arguments: tc.arguments }
-    }));
-  }
-  if (m.toolCallId != null) row.tool_call_id = m.toolCallId;
-  return row;
-}
-function toRunRow(m) {
-  const src = m;
-  const toolCalls = Array.isArray(src.tool_calls) ? src.tool_calls.map((tc) => ({
-    id: tc.id ?? "",
-    name: tc.function?.name ?? "",
-    arguments: tc.function?.arguments ?? ""
-  })) : void 0;
-  const out = {
-    role: src.role,
-    content: typeof src.content === "string" ? src.content : JSON.stringify(src.content ?? "")
-  };
-  if (toolCalls && toolCalls.length > 0) out.toolCalls = toolCalls;
-  if (src.tool_call_id != null) out.toolCallId = src.tool_call_id;
-  if (src.task === true) out.task = true;
-  if (Array.isArray(src.parts) && src.parts.length > 0) out.parts = src.parts;
-  if (src.meta) out.meta = src.meta;
-  return out;
-}
-var IMAGE_CHAR_ESTIMATE = 8e3;
-var IMAGE_STAND_IN = "#".repeat(IMAGE_CHAR_ESTIMATE);
-function toHandoffView(m) {
-  const view = toPackRow(m);
-  const role = m.custom ? "assistant" : view.role;
-  const blocks = (m.parts ?? []).filter((p) => p.type === "thinking" || p.type === "image").map((p) => p.type === "image" ? { type: "image", estimate: IMAGE_STAND_IN } : p);
-  if (blocks.length === 0) return role === view.role ? view : { ...view, role };
-  return { ...view, role, content: [...m.content ? [{ type: "text", text: m.content }] : [], ...blocks] };
-}
-function runRowHandoff() {
-  return { toHandoff: toHandoffView, summary: (text, role) => ({ role, content: text }) };
 }
 
 // ../packages/agent-run/src/policy/compaction/modelHandOff.ts
@@ -9362,27 +9425,19 @@ function compactionOptions(ctx, opts = {}) {
     timeoutMs: CLOUD_COMPACT_DEFAULTS.timeoutMs
   };
 }
-function foldOf(before, after) {
-  const members = new Set(before);
-  const noteAt = after.findIndex((m) => !members.has(m) && m.role !== "tool" && !m.tool_calls && typeof m.content === "string");
-  if (noteAt < 0) return void 0;
-  let tail = 0;
-  while (tail < after.length - 1 - noteAt && tail < before.length && after[after.length - 1 - tail] === before[before.length - 1 - tail]) tail += 1;
-  for (let i = noteAt + 1; i < after.length - tail; i += 1) if (!members.has(after[i])) return void 0;
-  const lead = before.findIndex((m) => m.role !== "system");
-  const covered = before.length - tail - (lead < 0 ? 0 : lead);
-  return covered > 0 ? { note: after[noteAt].content, covered } : void 0;
-}
 function createCompactionHook(hookOptions = {}) {
   if (hookOptions.history) return createHistoryCompactionHook(hookOptions.history);
   return {
     async compact(ctx) {
-      if (ctx.policy.modelHandoff) return handOff(ctx);
+      let handed;
+      if (ctx.policy.modelHandoff) {
+        handed = await handOff(ctx) || void 0;
+        if (!hookOptions.fold || handed && !handed.noteOnly) return handed;
+      }
       const options = compactionOptions(ctx, hookOptions);
-      const rows = ctx.messages.map(toPackRow);
-      const result = await compactMessages(rows, options, options.summarize);
+      const { result, messages, fold } = await foldRows(handed ? handed.messages : ctx.messages, options, options.summarize);
       if (result.budgetExceeded) {
-        return {
+        return handed ?? {
           messages: [...ctx.messages],
           dropped: 0,
           budgetExceeded: result.budgetExceeded,
@@ -9390,10 +9445,9 @@ function createCompactionHook(hookOptions = {}) {
           afterTokens: result.afterTokens
         };
       }
-      if (!result.compacted) return void 0;
-      const fold = result.droppedMessages > 0 ? foldOf(rows, result.messages) : void 0;
+      if (!result.compacted) return handed;
       return {
-        messages: result.messages.map(toRunRow),
+        messages,
         dropped: result.droppedMessages,
         reserveTokens: options.reserveOutputTokens,
         beforeTokens: result.beforeTokens,

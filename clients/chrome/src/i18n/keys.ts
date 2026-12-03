@@ -302,6 +302,7 @@ export const MESSAGE_KEYS = [
   'switchToHybrid',
   'downloadLocalModel',
   'noSpecificModel',
+  'modelLacksTools',
   'pickModel',
   'modelUnresponsive',
   'chooseAnotherModel',

@@ -39,6 +39,8 @@ export function chatErrorMessage(error: string, action: ChatErrorAction | null, 
       return labels.noLocalModel;
     case 'no_specific_model':
       return labels.noSpecificModel;
+    case 'model_lacks_tools':
+      return labels.modelLacksTools;
     case 'local_engine_failed':
       return engineMessage(action.engineCode, labels, error);
     case 'platform_refused':

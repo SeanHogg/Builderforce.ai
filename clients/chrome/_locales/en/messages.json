@@ -1039,6 +1039,10 @@
     "message": "Specific model is on, but no model is picked. Pick one, or switch to Hybrid.",
     "description": "Banner: Specific model is on and no model is picked"
   },
+  "modelLacksTools": {
+    "message": "The model you picked can only chat — it can't use the tools that change your board or app. Pick a model marked Tools, or switch to Hybrid.",
+    "description": "Banner: the picked model can only chat and the turn needs tools"
+  },
   "pickModel": {
     "message": "Pick a model",
     "description": "Button: open the composer's Model tab to pick a model"

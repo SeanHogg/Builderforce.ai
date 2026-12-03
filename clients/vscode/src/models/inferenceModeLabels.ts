@@ -52,6 +52,7 @@ export function inferenceModeLabels(): Record<string, string> {
     "app.switchToHybrid": t("Switch to Hybrid"),
     "app.downloadLocalModel": t("Download a local model"),
     "app.noSpecificModel": t("Specific model is on, but no model is picked. Pick one, or switch to Hybrid."),
+    "app.modelLacksTools": t("The model you picked can only chat — it can't use the tools that change your board or app. Pick a model marked Tools, or switch to Hybrid."),
     "app.pickModel": t("Pick a model"),
     // The on-device engine failures (`local_engine_failed`): crashed, went away mid-answer,
     // or keeps crashing on one model — the last offers "Pick a model" + "Manage on-device models".

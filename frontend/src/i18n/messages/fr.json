@@ -13916,6 +13916,7 @@
     "switchToHybrid": "Passer en Hybride",
     "downloadLocalModel": "Télécharger un modèle local",
     "noSpecificModel": "« Modèle précis » est activé, mais aucun modèle n’est choisi. Choisissez-en un ou passez en Hybride.",
+    "modelLacksTools": "Le modèle choisi ne peut que discuter : il ne peut pas utiliser les outils qui modifient votre tableau ou votre appli. Choisissez un modèle marqué Tools ou passez en Hybride.",
     "pickModel": "Choisir un modèle",
     "engineCrashed": "Le modèle sur cet appareil a planté. Renvoyez le message pour le redémarrer.",
     "engineDetached": "Le modèle sur cet appareil s’est arrêté avant d’avoir terminé. Renvoyez le message pour réessayer.",

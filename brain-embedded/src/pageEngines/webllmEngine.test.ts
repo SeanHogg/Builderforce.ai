@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { WEBLLM_ENGINE_BASE_URL, type LocalDeviceSupport } from '@seanhogg/builderforce-local-inference';
+import { TOOLS_UNSUPPORTED } from '../chatError';
 import { pageEnginesFetch } from './fetchShim';
 import type { ChatCompletionChunk } from './types';
 import { WEBLLM_MODEL_CACHE, createWebLlmEngine, type WebLlmEngineLike, type WebLlmModule } from './webllmEngine';
@@ -126,8 +127,20 @@ describe('webllm chat', () => {
     expect((await fetch(CHAT_URL, post({ model: QWEN, messages: user, stream: true }))).status).toBe(503);
     expect((await fetch(CHAT_URL, post({ model: 'nope', messages: user, stream: true }))).status).toBe(404);
     const tools = [{ type: 'function', function: { name: 't', parameters: {} } }];
-    expect((await fetch(CHAT_URL, post({ model: QWEN, messages: user, tools, stream: true }))).status).toBe(400);
+    const refused = await fetch(CHAT_URL, post({ model: QWEN, messages: user, tools, stream: true }));
+    expect(refused.status).toBe(400);
+    // The code the chat's error banner turns into "Pick a model" (`chatErrorAction`).
+    expect(await refused.json()).toEqual({ error: { code: TOOLS_UNSUPPORTED, message: TOOLS_UNSUPPORTED } });
     // Nothing was loaded — let alone downloaded — to answer any of them.
+    expect(engines).toHaveLength(0);
+  });
+
+  it('refuses tools on a non-calling build before it so much as checks the cache', async () => {
+    const { fetch, engines, module } = setup({ cached: [QWEN] });
+    const tools = [{ type: 'function', function: { name: 't', parameters: {} } }];
+    const res = await fetch(CHAT_URL, post({ model: QWEN, messages: [{ role: 'user', content: 'x' }], tools, stream: true }));
+    expect(res.status).toBe(400);
+    expect(module.hasModelInCache).not.toHaveBeenCalled();
     expect(engines).toHaveLength(0);
   });
 

@@ -2460,6 +2460,8 @@ function chatErrorMessage(error, action, labels) {
       return labels.noLocalModel;
     case "no_specific_model":
       return labels.noSpecificModel;
+    case "model_lacks_tools":
+      return labels.modelLacksTools;
     case "local_engine_failed":
       return engineMessage(action.engineCode, labels, error);
     case "platform_refused":
@@ -2488,6 +2490,7 @@ var DEFAULT_CHAT_ERROR_LABELS = {
   switchToHybrid: "Switch to Hybrid",
   downloadLocalModel: "Download a local model",
   noSpecificModel: "Specific model is on, but no model is picked. Pick one, or switch to Hybrid.",
+  modelLacksTools: "The model you picked can only chat \u2014 it can't use the tools that change your board or app. Pick a model marked Tools, or switch to Hybrid.",
   pickModel: "Pick a model",
   engineCrashed: "The on-device model crashed. Send again to restart it.",
   engineDetached: "The on-device model stopped before it finished. Send again to retry.",
@@ -2535,7 +2538,7 @@ function ChatErrorBanner({
   } : kind === "auth" && onReconnect ? { label: labels.reconnect, onClick: onReconnect } : kind === "upgrade" && onUpgrade ? {
     label: plan ? labels.upgradeToPlan.replace("{plan}", plan) : labels.upgrade,
     onClick: onUpgrade
-  } : kind === "validate_card" && onValidateCard ? { label: labels.addCard, onClick: onValidateCard } : kind === "sign_in" && onSignIn ? { label: labels.signIn, onClick: onSignIn } : (kind === "no_local_model" || kind === "platform_refused" && action?.setting === "inferenceMode") && onSwitchToHybrid ? { label: labels.switchToHybrid, onClick: onSwitchToHybrid } : kind === "no_local_model" && onDownloadLocalModel ? { label: labels.downloadLocalModel, onClick: onDownloadLocalModel } : kind === "model_unresponsive" && onPickModel ? { label: labels.chooseAnotherModel, onClick: onPickModel } : (kind === "no_specific_model" || keepsCrashing) && onPickModel ? { label: labels.pickModel, onClick: onPickModel } : keepsCrashing && onDownloadLocalModel ? { label: labels.manageLocalModels, onClick: onDownloadLocalModel } : null;
+  } : kind === "validate_card" && onValidateCard ? { label: labels.addCard, onClick: onValidateCard } : kind === "sign_in" && onSignIn ? { label: labels.signIn, onClick: onSignIn } : (kind === "no_local_model" || kind === "platform_refused" && action?.setting === "inferenceMode") && onSwitchToHybrid ? { label: labels.switchToHybrid, onClick: onSwitchToHybrid } : kind === "no_local_model" && onDownloadLocalModel ? { label: labels.downloadLocalModel, onClick: onDownloadLocalModel } : kind === "model_unresponsive" && onPickModel ? { label: labels.chooseAnotherModel, onClick: onPickModel } : (kind === "no_specific_model" || kind === "model_lacks_tools" || keepsCrashing) && onPickModel ? { label: labels.pickModel, onClick: onPickModel } : keepsCrashing && onDownloadLocalModel ? { label: labels.manageLocalModels, onClick: onDownloadLocalModel } : null;
   const secondary = kind === "no_local_model" && onSwitchToHybrid && onDownloadLocalModel ? { label: labels.downloadLocalModel, onClick: onDownloadLocalModel } : keepsCrashing && onPickModel && onDownloadLocalModel ? { label: labels.manageLocalModels, onClick: onDownloadLocalModel } : null;
   const message = chatErrorMessage(error, action, labels);
   const actionStyle = {

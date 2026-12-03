@@ -989,6 +989,7 @@
   "Switch to Hybrid": "切换到混合",
   "Download a local model": "下载本地模型",
   "Specific model is on, but no model is picked. Pick one, or switch to Hybrid.": "已开启“指定模型”，但尚未选择模型。请选择一个模型，或切换到混合模式。",
+  "The model you picked can only chat — it can't use the tools that change your board or app. Pick a model marked Tools, or switch to Hybrid.": "你选择的模型只能聊天，无法使用修改看板或应用的工具。请选择带有 Tools 标记的模型，或切换到混合模式。",
   "Pick a model": "选择模型",
   "The on-device model crashed. Send again to restart it.": "设备上的模型已崩溃。请重新发送以重启它。",
   "The on-device model stopped before it finished. Send again to retry.": "设备上的模型在完成前停止了。请重新发送以重试。",

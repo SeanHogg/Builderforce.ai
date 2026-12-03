@@ -27,6 +27,7 @@ __export(chatError_exports, {
   NO_LOCAL_MODEL: () => NO_LOCAL_MODEL,
   NO_SPECIFIC_MODEL: () => NO_SPECIFIC_MODEL,
   PROVIDER_AUTH_REQUIRED: () => PROVIDER_AUTH_REQUIRED,
+  TOOLS_UNSUPPORTED: () => TOOLS_UNSUPPORTED,
   brainRequestError: () => brainRequestError,
   chatErrorAction: () => chatErrorAction
 });
@@ -36,6 +37,7 @@ var CONTINUATION_TIMED_OUT = "continuation_timed_out";
 var NOT_SIGNED_IN = "not_signed_in";
 var NO_LOCAL_MODEL = "no_local_model";
 var NO_SPECIFIC_MODEL = "no_specific_model";
+var TOOLS_UNSUPPORTED = "tools_unsupported";
 var LOCAL_ENGINE_FAILURE_CODES = ["bfi_engine_crashed", "page_engine_detached", "model_keeps_crashing"];
 var LOCAL_ENGINE_CODE_RE = new RegExp(`\\b(${LOCAL_ENGINE_FAILURE_CODES.join("|")})\\b`);
 function localEngineCode(code, message) {
@@ -113,6 +115,7 @@ function chatErrorAction(err) {
     if (err.code === PROVIDER_AUTH_REQUIRED && err.provider) {
       return { kind: "provider_sign_in", provider: err.provider, label: err.providerLabel ?? err.provider };
     }
+    if (err.code === TOOLS_UNSUPPORTED) return { kind: "model_lacks_tools" };
     if (err.status === 401) return { kind: "auth", ...base };
     if (err.unlock === "validate_card" || err.reason === "card_required") {
       return { kind: "validate_card", ...base };
@@ -128,6 +131,7 @@ function chatErrorAction(err) {
   if (message === NOT_SIGNED_IN) return { kind: "sign_in" };
   if (message === NO_LOCAL_MODEL) return { kind: "no_local_model" };
   if (message === NO_SPECIFIC_MODEL) return { kind: "no_specific_model" };
+  if (message === TOOLS_UNSUPPORTED) return { kind: "model_lacks_tools" };
   if (message === CONTINUATION_TIMED_OUT) return { kind: "continuation_timed_out" };
   const engineCode = localEngineCode(err instanceof BrainRequestError ? err.code : void 0, message);
   if (engineCode) return { kind: "local_engine_failed", engineCode };
@@ -153,6 +157,7 @@ function chatErrorAction(err) {
   NO_LOCAL_MODEL,
   NO_SPECIFIC_MODEL,
   PROVIDER_AUTH_REQUIRED,
+  TOOLS_UNSUPPORTED,
   brainRequestError,
   chatErrorAction
 });

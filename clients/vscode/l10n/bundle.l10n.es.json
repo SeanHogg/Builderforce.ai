@@ -989,6 +989,7 @@
   "Switch to Hybrid": "Cambiar a Híbrido",
   "Download a local model": "Descargar un modelo local",
   "Specific model is on, but no model is picked. Pick one, or switch to Hybrid.": "«Modelo específico» está activado, pero no hay ningún modelo elegido. Elige uno o cambia a Híbrido.",
+  "The model you picked can only chat — it can't use the tools that change your board or app. Pick a model marked Tools, or switch to Hybrid.": "El modelo que elegiste solo puede conversar: no puede usar las herramientas que modifican tu tablero o tu app. Elige un modelo marcado con Tools o cambia a Híbrido.",
   "Pick a model": "Elegir un modelo",
   "The on-device model crashed. Send again to restart it.": "El modelo de este dispositivo se ha bloqueado. Vuelve a enviar para reiniciarlo.",
   "The on-device model stopped before it finished. Send again to retry.": "El modelo de este dispositivo se detuvo antes de terminar. Vuelve a enviar para reintentarlo.",
