@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "builderforce",
+  "resources": { "db": { "type": "postgres", "persistent": true, "extensions": ["vector"] } },
+  "services": {
+    "install-web": { "runtime": "node", "root": "/frontend", "command": "pnpm install", "readiness": { "exitZero": true }, "restart": "never" },
+    "install-api": { "runtime": "node", "root": "/api", "command": "pnpm install", "readiness": { "exitZero": true }, "restart": "never" },
+    "migrate": {
+      "runtime": "node", "root": "/api", "role": "backend", "command": "pnpm run db:migrate",
+      "readiness": { "exitZero": true }, "restart": "never", "uses": ["db"], "dependsOn": ["install-api"],
+      "env": { "NEON_DATABASE_URL": "${DATABASE_URL}", "NEON_FETCH_ENDPOINT": "${DATABASE_HTTP_URL}" }
+    },
+    "api": {
+      "runtime": "workers", "root": "/api", "command": "wrangler dev --generate-secret JWT_SECRET",
+      "port": 8787, "role": "backend", "readiness": { "http": "/health" }, "restart": "on-failure",
+      "uses": ["db"], "dependsOn": ["migrate"],
+      "env": { "ENVIRONMENT": "development", "NEON_DATABASE_URL": "${DATABASE_URL}", "NEON_FETCH_ENDPOINT": "${DATABASE_HTTP_URL}" }
+    },
+    "web": {
+      "runtime": "node", "root": "/frontend", "command": "pnpm run dev:webcontainer",
+      "port": 3000, "role": "frontend", "readiness": { "http": "/" }, "restart": "on-failure", "dependsOn": ["install-web", "api"],
+      "env": { "NEXT_PUBLIC_WORKER_URL": "/gateway", "NEXT_PUBLIC_AUTH_API_URL": "/gateway", "BF_GATEWAY_PROXY": "${API_URL}" }
+    }
+  },
+  "ingress": { "routes": [ { "path": "/gateway", "service": "api" }, { "path": "/", "service": "web" } ] },
+  "environments": {
+    "local": { "target": "browser", "tier": "non-production", "debug": true },
+    "production": { "target": "cloudflare", "tier": "production" }
+  }
+}

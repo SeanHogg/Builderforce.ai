@@ -107,7 +107,7 @@ describe("manifests the extension writes parse cleanly in the runtime", () => {
     const detected = detectWorkspaceManifest(new Map(Object.entries(INGRESS_FIXTURES[name]!)));
     const { manifest, issues } = runtimeIssues(detected.text);
     expect(issues).toEqual([]);
-    expect(manifest?.ingress?.routes.map((route) => route.path)).toEqual(["/api", "/"]);
+    expect(manifest?.ingress?.routes?.map((route) => route.path)).toEqual(["/api", "/"]);
   });
 
   it.each(Object.keys(DETECTION_FIXTURES))("detected app %s: detect → emitManifest → parse + validate with zero issues", (name) => {

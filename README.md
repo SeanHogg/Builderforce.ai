@@ -658,6 +658,42 @@ cd frontend && npm run dev        # :3000
 
 Open [http://localhost:3000](http://localhost:3000). WebGPU training requires Chrome 113+.
 
+### Run in a WebContainer
+
+Builderforce runs inside its own WebContainer runtime, with nothing hosted: no Neon, no Cloudflare, no Docker.
+`.builderforce/builderforce.json` is the manifest that declares it.
+
+**What runs**
+
+| Service | What it is |
+|---|---|
+| `db` | A local Postgres (PGlite, with the `vector` extension), kept in the browser's IndexedDB between launches. |
+| `install-web`, `install-api` | `pnpm install` for `frontend/` and `api/`. |
+| `migrate` | `pnpm run db:migrate`: every migration in `api/migrations`, applied to `db`. |
+| `api` | The Hono API, as a Cloudflare Worker on the WebContainer `workers` runtime (no workerd), reaching `db` through the runtime's Neon-compatible SQL-over-HTTP gateway. Port 8787. |
+| `web` | The Next.js frontend (`pnpm run dev:webcontainer`, webpack, port 3000). It calls the API on its own origin at `/gateway`. |
+
+KV, R2 and Durable Objects (rooms, relays, the Evermind coordinator) run locally. The Durable Objects that are Cloudflare
+Containers (the agent, QA and stage sandboxes, and media rendering) answer `503` here, so those features are off.
+
+**How to start it**
+
+1. Open the repo in VS Code with the BuilderForce extension.
+2. In the composer, run `/launch local`. (`/preview` only demos `.universalcode/designs`; it does not launch the manifest.)
+3. Wait for `install-* → migrate → api → web` to turn ready. The first launch installs both projects and applies all
+   migrations, so it takes a while; later launches reuse the data.
+4. The preview opens at `/`; the API answers at `/gateway/health`.
+
+`/launch stop` stops it. `/launch local` is the only command: the manifest names every service, so there is nothing else to start.
+
+**Optional keys.** Add `api/.dev.vars` (uncommitted) with `OPENROUTER_API_KEY`, `STRIPE_*` or `RESEND_API_KEY` to turn those features on;
+without them they stay off. `JWT_SECRET` is generated for each launch, so a restart signs everyone out.
+
+**Not yet verified end to end.** The runtime pieces (the `workers` runtime, the Neon gateway, `extensions`, env references)
+have unit tests in `builderforce-webcontainers`, and the manifest and frontend base-URL change are tested here. A full
+`/launch local` run (migrate exit 0, `/gateway/health`, sign-up, creating a project, a room WebSocket) has not been run yet;
+record its result here when it has.
+
 ### Deploy to Cloudflare
 
 ```bash

@@ -554,6 +554,12 @@ const nextConfig = {
     ];
     return config;
   },
+  async rewrites() {
+    // A WebContainer preview serves the API on this origin at /gateway: the dev server forwards it to the API
+    // service (the manifest sets BF_GATEWAY_PROXY), so a server-side render and the browser reach it alike.
+    const target = process.env.BF_GATEWAY_PROXY?.trim()
+    return target ? [{ source: '/gateway/:path*', destination: `${target.replace(/\/+$/, '')}/:path*` }] : []
+  },
   async redirects() {
     // Rebrand: the CoderClaw marketing route moved to /agents (BuilderForce Agents).
     return [

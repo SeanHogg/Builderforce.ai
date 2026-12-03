@@ -2,7 +2,7 @@
 
 **Priority: P0.** The universal execution environment. The WebContainer evolves from an in-browser development runtime into a portable application and agent execution environment, and the common substrate for applications, agents, AI models and workforces.
 
-**Runtime.** Every consumer (`api`, `frontend`, `studio`) pins the fork `@seanhogg/builderforce-webcontainers@2026.11.30`, built from upstream commit `61727af`, with shared pnpm patches described in [patches/webcontainers/README.md](../../patches/webcontainers/README.md).
+**Runtime.** Every consumer (`api`, `frontend`, `studio`) pins `@seanhogg/builderforce-webcontainers@2026.11.33` from npm, with no local patches.
 
 Part of the [strategic roadmap](../../ROADMAP.md). Entry fields are defined in [00-STRATEGY.md](./00-STRATEGY.md#entry-format).
 

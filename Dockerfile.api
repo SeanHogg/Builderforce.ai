@@ -29,7 +29,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # the `^4` this package (and drizzle-orm) pins — ERESOLVE, every time. The
 # lockfile already pins a coherent wrangler 4.73.0 / workers-types 4.x pair, so
 # install the way the repo does and the conflict cannot arise.
-COPY patches/webcontainers /repo/patches/webcontainers
 COPY api/package.json api/pnpm-lock.yaml* ./
 RUN corepack enable && corepack prepare pnpm@10.23.0 --activate
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \

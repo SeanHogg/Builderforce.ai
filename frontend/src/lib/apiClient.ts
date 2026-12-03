@@ -31,6 +31,7 @@ import {
   getStoredTenantToken,
   getStoredWebToken,
 } from './auth';
+import { resolveApiBase } from './apiOrigin';
 import { tenantIdFromToken } from './tokenClaims';
 import { planLimitErrorFromResponse } from './planLimitError';
 import { dispatchApiError } from './errors/apiErrorEvent';
@@ -46,7 +47,8 @@ export function getApiBaseUrl(): string {
 
 /** Builderforce worker URL for IDE FILE storage. Projects no longer route here. */
 export function getWorkerUrl(): string | undefined {
-  return process.env.NEXT_PUBLIC_WORKER_URL;
+  const configured = process.env.NEXT_PUBLIC_WORKER_URL;
+  return configured ? resolveApiBase(configured) : undefined;
 }
 
 /**

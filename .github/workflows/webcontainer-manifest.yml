@@ -8,7 +8,6 @@ on:
       - '.github/workflows/webcontainer-manifest.yml'
       - '.github/actions/preview-dotnet-bundle/**'
       - 'scripts/lib/dotnetBundleRepair.json'
-      - 'patches/webcontainers/**'
       - 'frontend/pnpm-lock.yaml'
       - 'clients/vscode/pnpm-lock.yaml'
       - 'clients/vscode/scripts/launcher-*'

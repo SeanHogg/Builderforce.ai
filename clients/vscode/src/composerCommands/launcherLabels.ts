@@ -87,5 +87,8 @@ export function launcherPageLabels(): LauncherLabels {
       "origin",
       "detail",
     ),
+    runningSetup: template("Running setup step {step} of {total}…", "step", "total"),
+    setupFailed: template("Setup stopped the launch: \"{command}\" failed. {reason}", "command", "reason"),
+    staticSiteShown: t("No builderforce.json: showing the project as a static site."),
   };
 }

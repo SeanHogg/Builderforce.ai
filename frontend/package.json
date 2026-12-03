@@ -5,7 +5,9 @@
   "scripts": {
     "postinstall": "node ../scripts/ensure-linked-deps.mjs",
     "clean": "node -e \"const fs=require('fs');const p='.next';if(fs.existsSync(p)){fs.rmSync(p,{recursive:true});console.log('Removed .next');}else{console.log('.next not found');}\"",
-    "dev": "node scripts/gen-route-namespaces.mjs && node scripts/split-message-catalogs.mjs && node scripts/copy-bfi-threads.mjs && node scripts/build-training-extension.mjs && node scripts/publish-manifest-schema.mjs && node scripts/publish-message-catalogs.mjs && node scripts/publish-blog-content.mjs && next dev --turbopack",
+    "gen": "node scripts/gen-route-namespaces.mjs && node scripts/split-message-catalogs.mjs && node scripts/copy-bfi-threads.mjs && node scripts/build-training-extension.mjs && node scripts/publish-manifest-schema.mjs && node scripts/publish-message-catalogs.mjs && node scripts/publish-blog-content.mjs",
+    "dev": "pnpm run gen && next dev --turbopack",
+    "dev:webcontainer": "pnpm run gen && next dev --port 3000 --hostname 0.0.0.0",
     "prebuild": "node scripts/gen-route-namespaces.mjs && node scripts/split-message-catalogs.mjs && node scripts/copy-ort-runtime.mjs && node scripts/copy-bfi-threads.mjs && node scripts/build-training-extension.mjs && node scripts/publish-manifest-schema.mjs && node scripts/publish-message-catalogs.mjs && node scripts/publish-blog-content.mjs && node scripts/gen-blog-og.mjs",
     "build": "next build && node scripts/check-client-router-context.mjs",
     "cf-build": "pnpm run cf-build:pages && pnpm run cf-build:finish",
@@ -68,8 +70,8 @@
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "@seanhogg/builderforce-sdk": "link:../sdk",
     "@seanhogg/builderforce-studio": "link:../studio",
-    "@seanhogg/builderforce-webcontainers": "2026.11.30",
-    "@seanhogg/builderforce-webcontainers-core": "2026.11.30",
+    "@seanhogg/builderforce-webcontainers": "2026.11.33",
+    "@seanhogg/builderforce-webcontainers-core": "2026.11.33",
     "@xterm/addon-fit": "^0.10.0",
     "@xterm/addon-web-links": "^0.11.0",
     "@xterm/xterm": "^5.3.0",
@@ -142,14 +144,6 @@
   },
   "packageManager": "pnpm@10.23.0",
   "pnpm": {
-    "packageExtensions": {
-      "@seanhogg/builderforce-webcontainers@2026.11.30": {
-        "dependencies": {
-          "drizzle-orm": "0.45.4",
-          "workers-qb": "1.16.0"
-        }
-      }
-    },
     "overrides": {
       "d3-array": "^3.2.4",
       "d3-shape": "^3.2.0",
@@ -175,8 +169,6 @@
       "minimatch": "^11.0.1"
     },
     "patchedDependencies": {
-      "@seanhogg/builderforce-webcontainers@2026.11.30": "../patches/webcontainers/builderforce-webcontainers.patch",
-      "@seanhogg/builderforce-webcontainers-core@2026.11.30": "../patches/webcontainers/builderforce-webcontainers-core.patch",
       "@cloudflare/next-on-pages@1.13.16": "patches/@cloudflare__next-on-pages@1.13.16.patch"
     }
   }

@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.245] — `/launch local` runs the full stack
+
+- `/launch local` runs the whole application in the WebContainer: the frontend, the Workers API and Postgres (PGlite with `vector`), using the WebContainers 2026.11.33 runtime.
+
 ## [2026.11.228] — BuilderForce chat agent replaces `@builderforce`
 
 - VS Code no longer supports chat participants in the Copilot harness, so the `@builderforce` participant is retired. Customizations › Migrations no longer flags it.

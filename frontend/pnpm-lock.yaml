@@ -28,18 +28,10 @@ overrides:
   glob: ^14.0.2
   minimatch: ^11.0.1
 
-packageExtensionsChecksum: sha256-5/TmwcCr0EfbqWuwuHRGaJtsoCgyOUXzgdYbRTDCjcI=
-
 patchedDependencies:
   '@cloudflare/next-on-pages@1.13.16':
     hash: d3c629de11483f1518faeb215472cf738e5a71f96d1339f96b179596fe84bdc8
     path: patches/@cloudflare__next-on-pages@1.13.16.patch
-  '@seanhogg/builderforce-webcontainers-core@2026.11.30':
-    hash: 5f8fa818d834573f497107eb12497bfe55a23f4be70210e47191f84f85ad4050
-    path: ../patches/webcontainers/builderforce-webcontainers-core.patch
-  '@seanhogg/builderforce-webcontainers@2026.11.30':
-    hash: 657abfa2080c11593b80a303a406bccbc1be8e649a3e89c08d6f437ac1b756a5
-    path: ../patches/webcontainers/builderforce-webcontainers.patch
 
 importers:
 
@@ -106,11 +98,11 @@ importers:
         specifier: link:../studio
         version: link:../studio
       '@seanhogg/builderforce-webcontainers':
-        specifier: 2026.11.30
-        version: 2026.11.30(patch_hash=657abfa2080c11593b80a303a406bccbc1be8e649a3e89c08d6f437ac1b756a5)(@typescript/typescript6@6.0.2)
+        specifier: 2026.11.33
+        version: 2026.11.33(@typescript/typescript6@6.0.2)
       '@seanhogg/builderforce-webcontainers-core':
-        specifier: 2026.11.30
-        version: 2026.11.30(patch_hash=5f8fa818d834573f497107eb12497bfe55a23f4be70210e47191f84f85ad4050)(@typescript/typescript6@6.0.2)
+        specifier: 2026.11.33
+        version: 2026.11.33(@typescript/typescript6@6.0.2)
       '@xterm/addon-fit':
         specifier: ^0.10.0
         version: 0.10.0(@xterm/xterm@5.5.0)
@@ -1436,6 +1428,9 @@ packages:
     resolution: {integrity: sha512-EPo2w2+RMs+zeSMEnn9phXyu1LryEaZ3x5PHLWcY+FSRGaFdvFIRXjVLKvcGRBKc2ITzZBgzybF8JG5377pvHQ==}
     engines: {node: '>=18'}
 
+  '@seanhogg/builderforce-local-inference@2026.11.4':
+    resolution: {integrity: sha512-+dltB0CEE3zdWVxvrQ48uHMMs4ujPmqsuEPeKcTSJAeIHDIKVwoaClnMRvB6XACCyt/Fakx5kvqMR7QBXejEHg==}
+
   '@seanhogg/builderforce-memory-engine@2026.10.67':
     resolution: {integrity: sha512-ITrY5vSsrpyrKDoSpXNmFhA+VpwsM323cSX4JP/3ipLMZ+oy9wn5LpmtvEWIQNYrvx6MYjEenjtzvk2YfJgvVg==}
     engines: {node: '>=18.0.0'}
@@ -1446,8 +1441,8 @@ packages:
     peerDependencies:
       '@seanhogg/builderforce-memory-engine': ^2026.10.68
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.30':
-    resolution: {integrity: sha512-4i1muy0NY5h2SaTUQKID6OVHZmhdcROyPeWfaQp34CsGPxkDoadq0Tn1SqxrvXnhUKoDRBreqB7SQpL+9jxupA==}
+  '@seanhogg/builderforce-webcontainers-core@2026.11.33':
+    resolution: {integrity: sha512-Hs5QQkeJ9GULswzITZScBuOxIbox6hDeuLeTQsuL55kPmyaZU+lGtPqHZvd65LQLVaUxPdApc/OuGa7Oi7jkRw==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       typescript: '>=5.0.0 <7'
@@ -1455,8 +1450,8 @@ packages:
       typescript:
         optional: true
 
-  '@seanhogg/builderforce-webcontainers@2026.11.30':
-    resolution: {integrity: sha512-mOQ7xxGQkJH1f2m+tZycukTRWs+Q32SRtqwAxyn+ANzzFIRIJTxjCo/e6jK1khszw4rzzscqAB+DnoiyEUzX5g==}
+  '@seanhogg/builderforce-webcontainers@2026.11.33':
+    resolution: {integrity: sha512-WikC8l1Tg1EmXI+lbaeqsXNdWJJBjbIuNixmwSCLwVhtq6qXGKxrnlJDMFhns875FE6rp9hr2AbgfxRkDSL3Hw==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -4985,6 +4980,10 @@ packages:
     resolution: {integrity: sha512-B0Wws90eL0Fm65aH35CA8kM+7/Zzgsaytt0DndBx7VFm3+o9HurVIVRQZ1hvqqYYIyNJq7ycn3kQm2v2FhiWSQ==}
     engines: {node: '>=0.12.18'}
 
+  smol-toml@1.4.2:
+    resolution: {integrity: sha512-rInDH6lCNiEyn3+hH8KVGFdbjc099j47+OSgbMrfDYX1CmXLfdKd7qi6IfcWj2wFxvSVkuI46M+wPGYfEOEj6g==}
+    engines: {node: '>= 18'}
+
   source-map-js@1.2.2:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
     engines: {node: '>=0.10.0'}
@@ -6680,25 +6679,35 @@ snapshots:
     dependencies:
       rrweb: 2.1.7
 
+  '@seanhogg/builderforce-local-inference@2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)':
+    dependencies:
+      '@seanhogg/builderforce-memory': 2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)
+    transitivePeerDependencies:
+      - '@seanhogg/builderforce-memory-engine'
+
   '@seanhogg/builderforce-memory-engine@2026.10.67': {}
 
   '@seanhogg/builderforce-memory@2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
-  '@seanhogg/builderforce-webcontainers-core@2026.11.30(patch_hash=5f8fa818d834573f497107eb12497bfe55a23f4be70210e47191f84f85ad4050)(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers-core@2026.11.33(@typescript/typescript6@6.0.2)':
     dependencies:
       es-module-lexer: 1.7.0
       fflate: 0.8.3
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@seanhogg/builderforce-webcontainers@2026.11.30(patch_hash=657abfa2080c11593b80a303a406bccbc1be8e649a3e89c08d6f437ac1b756a5)(@typescript/typescript6@6.0.2)':
+  '@seanhogg/builderforce-webcontainers@2026.11.33(@typescript/typescript6@6.0.2)':
     dependencies:
-      '@seanhogg/builderforce-webcontainers-core': 2026.11.30(patch_hash=5f8fa818d834573f497107eb12497bfe55a23f4be70210e47191f84f85ad4050)(@typescript/typescript6@6.0.2)
+      '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory-engine': 2026.10.67
+      '@seanhogg/builderforce-webcontainers-core': 2026.11.33(@typescript/typescript6@6.0.2)
       drizzle-orm: 0.45.4
       esbuild-wasm: 0.24.2
       node-forge: 1.4.4
+      smol-toml: 1.4.2
       workers-qb: 1.16.0
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -10800,6 +10809,8 @@ snapshots:
       simple-concat: 1.0.1
 
   simple-icons@16.38.0: {}
+
+  smol-toml@1.4.2: {}
 
   source-map-js@1.2.2: {}
 

@@ -20,9 +20,10 @@
 
 import { API_VERSION_PROBE_TIMEOUT_MS, fetchApiVersionVia } from '@seanhogg/builderforce-brain-embedded';
 import { apiRequest } from './apiClient';
+import { API_ORIGIN } from './apiOrigin';
 import { AMBIENT_REQUEST_ERRORS } from './errors/transportFailure';
 
-const AUTH_API_URL = process.env.NEXT_PUBLIC_AUTH_API_URL || 'https://api.builderforce.ai';
+const AUTH_API_URL = API_ORIGIN;
 
 /**
  * Build-time UI version. DECLARED in `./buildVersion` and re-exported here, so

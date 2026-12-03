@@ -54,7 +54,6 @@ COPY packages/ide-file-contract /repo/packages/ide-file-contract
 COPY packages/bfi-web /repo/packages/bfi-web
 WORKDIR /repo/frontend
 COPY frontend/patches /repo/frontend/patches
-COPY patches/webcontainers /repo/patches/webcontainers
 COPY frontend/package.json frontend/pnpm-lock.yaml* ./
 RUN corepack enable && corepack prepare pnpm@10.23.0 --activate
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
