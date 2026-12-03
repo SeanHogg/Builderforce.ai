@@ -20,7 +20,7 @@ import { namesProjectChat, studioChatHref, studioChatLinkFrom } from '@/lib/stud
 export function BuildCanvasRedirect({ projectRef, lens, onUnresolved }: { projectRef: string; lens?: CanvasLens; onUnresolved?: () => void }) {
   const router = useRouter();
   const onUnresolvedRef = useRef(onUnresolved);
-  onUnresolvedRef.current = onUnresolved;
+  useEffect(() => { onUnresolvedRef.current = onUnresolved; }, [onUnresolved]);
   const search = new URLSearchParams(useSearchParams());
   // ActivityTracker removes this marker. That must not restart project resolution.
   search.delete(LEGACY_CREATION_ROUTE_PARAM);

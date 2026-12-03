@@ -98,7 +98,6 @@ export function useAcpSession(agentHostId: number) {
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
-    setConnection('connecting');
     const client = new AcpRelayClient({
       agentHostId,
       onConnectionChange: setConnection,
@@ -116,8 +115,10 @@ export function useAcpSession(agentHostId: number) {
     return () => {
       client.destroy();
       clientRef.current = null;
+      // The next host starts from `connecting` again; the first mount already does.
+      setConnection('connecting');
     };
-  }, [agentHostId, answerPermission]);
+  }, [agentHostId]);
 
   /** Run one client call, recording a failure unless it is the relay dropping. */
   const run = useCallback(async <T,>(fn: (client: AcpRelayClient) => Promise<T>): Promise<T | undefined> => {
