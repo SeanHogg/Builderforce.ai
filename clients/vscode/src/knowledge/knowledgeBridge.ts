@@ -3,8 +3,7 @@
  * (`knowledgeProtocol.ts`) from the editor's knowledge host (`knowledgeService.ts`), and
  * posts review progress and live graphs back as `knowledge.event`s.
  *
- * Also holds the focus `builderforce.openKnowledgeGraph` asked for, until the view takes it
- * (`takeFocus` on mount, or the `knowledge.focus` frame while it is open).
+ * Also holds the focus `builderforce.openKnowledgeGraph` asked for, until the view takes it.
  */
 
 import * as vscode from "vscode";
@@ -14,9 +13,9 @@ import { openWorkspace } from "../workspace/openWorkspace";
 import { SELECTED_TENANT_KEY } from "../project/projectState";
 import { getHostKnowledgeIndex } from "./index/hostKnowledgeIndex";
 import {
-  KNOWLEDGE_EVENT, KNOWLEDGE_SOURCES, type KnowledgeCall, type KnowledgeEvent, type KnowledgeFixResult, type KnowledgeFocusFrame, type KnowledgeForwardedGraph, type KnowledgeForwardedLastSeen, type KnowledgeScopeRow,
+  KNOWLEDGE_EVENT, KNOWLEDGE_SOURCES, type KnowledgeCall, type KnowledgeEvent, type KnowledgeFixResult, type KnowledgeFocusFrame, type KnowledgeScopeRow,
 } from "./knowledgeProtocol";
-import { loadForwarded, readLastSeenForwarded, type ForwardedLoad } from "./knowledgeViewLoad";
+import { KnowledgeViewLoads } from "./knowledgeViewLoads";
 import { KnowledgeFixSession } from "./knowledgeFixSession";
 import { createLoadTrace, type TracedCall, type TraceFields } from "./knowledgeLoadTrace";
 import { workspaceKey } from "./knowledgeLastSeen";
@@ -53,11 +52,10 @@ import { onUnattendedRun } from "./review/reviewRunBroadcast";
 import { activeReviewSchedule, scheduleDiagnosticsOf } from "./review/reviewScheduleHost";
 import { journalTail } from "./knowledgeJournal";
 import { hostHeapLine } from "../diagnostics/hostHeapLine";
-import { assertHostMemory } from "./hostMemoryLow";
+import { assertHostMemoryResampled } from "./hostMemoryLow";
 import { createAgentRuns, type AgentRuns } from "./agentRuns";
 import { beginRootLoad } from "./rootLoads";
 import { localBrainApplication } from "../localFirst/localFirstStore";
-import { messageOf } from "../shared/messageOf";
 
 /** Search hits the view shows at most. */
 const SEARCH_HITS = 20;
@@ -77,6 +75,8 @@ export function setPendingKnowledgeFocus(frame: KnowledgeFocusFrame): void {
 export interface KnowledgeBridgeHost {
   ctx: vscode.ExtensionContext;
   post(msg: unknown): void;
+  /** Posts and resolves when the webview took the message (the parts' backpressure); `post` is used when absent. */
+  postAwaited?(msg: unknown): PromiseLike<boolean>;
 }
 
 export class KnowledgeBridge implements vscode.Disposable {
@@ -98,6 +98,8 @@ export class KnowledgeBridge implements vscode.Disposable {
   private readonly trace = createLoadTrace({ log: (line) => this.seen.note("timing", line) });
   /** The last-seen file and the persisted rolling log (global storage): its tail rides `loadTrace` into Copy diagnostics. */
   private readonly seen: KnowledgeLastSeenHost;
+  /** The forwarded graph load and last-seen read (parts to the webview) with the host's notes around them. */
+  private readonly viewLoads: KnowledgeViewLoads;
   /** How the view last loaded each root; Live's refresh repeats it. */
   private readonly loadedBy = new Map<string, GraphQuery>();
   /** The counts of the last graph built per root: the sync status reads them instead of building one. */
@@ -125,6 +127,10 @@ export class KnowledgeBridge implements vscode.Disposable {
 
   constructor(private readonly host: KnowledgeBridgeHost) {
     this.seen = new KnowledgeLastSeenHost(host.ctx.globalStorageUri.fsPath, () => this.lastSeenKey());
+    this.viewLoads = new KnowledgeViewLoads({
+      secrets: host.ctx.secrets, post: (frame) => (host.postAwaited ?? host.post).call(host, frame), seen: this.seen, built: this.built, rights: this.rights,
+      scopes: async () => this.lastScopes ?? scopeRows(host.ctx.workspaceState, host.ctx.secrets),
+    });
     this.reviews = new KnowledgeReviewSessions(host.ctx.secrets, (e) => this.event(e), `BuilderForce for VS Code ${host.ctx.extension.packageJSON.version as string}`);
     // A review the schedule runs has no webview of its own: its run records reach this panel here, so its Reviews tab and chip follow it.
     this.stopUnattended = onUnattendedRun((run) => this.event({ stream: "unattended", type: "run", run }));
@@ -145,12 +151,11 @@ export class KnowledgeBridge implements vscode.Disposable {
     switch (call.op) {
       case "scopes": return this.trace.run("scopes", undefined, async () => (this.lastScopes = await scopeRows(this.host.ctx.workspaceState, this.secrets)), (rows) => ({ count: rows.length }));
       // Asked as parts: the graph worker reads the file and the host parses nothing (`knowledgeViewLoad.ts`).
-      case "lastSeen": return call.loadId ? this.trace.run("lastSeen", undefined, (traced) => this.lastSeenForwarded(call.loadId!, traced), () => ({})) : this.trace.run("lastSeen", undefined, async (traced) => {
-        const seen = await this.seen.read((f) => traced.set(f));
-        // The snapshot is the last graph built for its root: the sync status counts from it until a fresher one is built.
-        if (seen) this.built.noteSnapshot(seen.rootId, seen.graph);
-        return seen;
-      }, (seen) => graphFields(seen.graph));
+      case "lastSeen": {
+        const { loadId } = call;
+        if (!loadId) throw new Error("knowledge lastSeen needs a loadId");
+        return this.trace.run("lastSeen", undefined, (traced) => this.viewLoads.lastSeen(loadId, traced), () => ({}));
+      }
       case "load": return this.trace.run("load", call.rootId, (traced) => this.load(call, traced), (answer) => (isGraph(answer) ? graphFields(answer) : {}));
       case "loadTrace": return {
         ...this.trace.snapshot(), log: await this.seen.logTail(), journal: journalTail(80), schedule: scheduleDiagnosticsOf(this.lastRoot),
@@ -166,28 +171,20 @@ export class KnowledgeBridge implements vscode.Disposable {
         return (await index.search(call.q, SEARCH_HITS)).map((h) => ({ ref: h.id, score: h.score, tier: h.tier }));
       }
       case "live": {
-        // The view's Run on a root (it loaded the root once, then subscribes): from here the root RUNS — its session starts
-        // the background indexer for its folder and its save re-seed — and the view hears deltas only.
+        // The view's Run on a root: from here the root RUNS (its session starts the background indexer and the save re-seed)
+        // and the view hears deltas only. Only a root an open workspace folder holds runs; a stale id starts nothing.
         this.live.get(call.stream)?.();
         const { rootId, stream } = call;
         this.seen.note("run", `live start root=${rootId} stream=${stream}`);
-        // Only a root an open workspace folder holds runs: a stale or root-less id subscribes to nothing and never
-        // starts a session or an L3 request (no knowledge work starts for a folder that is not here).
         if (!rootById(rootId, workspaceFolders())) return null;
         visualizerSessions.start(rootId);
         const stopGraph = subscribeLiveGraph(this.secrets, rootId, {
-          onGraph: (graph, changed) => { this.built.note(rootId, graph); this.event({ stream, type: "graph", graph, changed }); },
           onPatch: (patch) => this.event({ stream, type: "patch", patch }),
           // The refresh is built in the worker and forwarded part by part: this host never holds the graph.
-          forwarded: {
-            post: (frame) => this.host.post(frame),
-            onGraph: ({ loadId, head, summary, changed }) => { this.built.noteCounts(rootId, summary.counts); this.event({ stream, type: "graphForwarded", loadId, head, changed }); },
-          },
+          forwarded: this.viewLoads.liveForwarded(rootId, stream, (e) => this.event(e)),
         }, (id) => this.loadedBy.get(id));
-        // The background indexer's level for the root rides the same stream (PRD 41 B6).
+        // The indexer's level rides the same stream (PRD 41 B6); running the view is THE on-demand ask for L3, withdrawn on unlive.
         const stopLevel = onIndexLevel(rootId, (status) => this.event({ stream, type: "level", status }));
-        // The person ran the knowledge view on the root: THE on-demand ask for its analyzers' pass (L3 never runs on its
-        // own), withdrawn when the view stops listening. A quarantined root is refused there, with one output line saying why.
         void requestL3(rootId).catch((error: unknown) => log("L3 request", error));
         this.live.set(stream, () => { stopGraph(); stopLevel(); withdrawL3Request(rootId); visualizerSessions.stop(rootId); });
         return null;
@@ -279,8 +276,6 @@ export class KnowledgeBridge implements vscode.Disposable {
 
   /** One root's graph: a pack's, this machine's, the server's (a root no folder here holds), or "not reviewed here"; each branch a timed phase. */
   private async load(call: Extract<KnowledgeCall, { op: "load" }>, traced: TracedCall): Promise<unknown> {
-    // ONE heap gate (`hostHeapBudget.ts`): a host past its budget does not build a whole graph; the load says why.
-    assertHostMemory("view.load");
     this.lastRoot = call.rootId;
     const query: GraphQuery = { ...(call.focus ? { focus: call.focus } : {}), ...(call.maxNodes ? { maxNodes: call.maxNodes } : {}) };
     traced.set({ focus: !!call.focus, ...(call.maxNodes ? { maxNodes: call.maxNodes } : {}) });
@@ -289,34 +284,30 @@ export class KnowledgeBridge implements vscode.Disposable {
     traced.set({ via: pack ? "pack" : "local" });
     // A newer load of the same root stops the one running (`rootLoads.ts`), so loads never queue up in the graph worker.
     const build = beginRootLoad(call.rootId);
-    let graph: KnowledgeGraph | null = null;
     try {
-      if (pack) graph = await traced.timer.phase("pack", () => packRootGraph(pack, query));
-      else if (call.loadId) {
-        // The view asked for the graph as parts: the worker's parts go straight to the webview (`knowledgeViewLoad.ts`), so this
-        // host never assembles the payload; a reopen on the current version is answered `unchanged`.
-        const forwarded = await loadForwarded(
-          { secrets: this.secrets, post: (frame) => this.host.post(frame), onNearDuplicates: (pairs) => traced.set({ nearDuplicates: pairs }) },
-          { rootId: call.rootId, query, loadId: call.loadId, ...(call.knownVersion ? { knownVersion: call.knownVersion } : {}),
-            ...(call.focus ? {} : { lastSeen: this.seen.target(this.lastScopes ?? await scopeRows(this.host.ctx.workspaceState, this.secrets)) }) },
-          traced.timer, build.signal,
-        );
-        if (forwarded.kind === "unchanged") return forwarded.reply;
-        if (forwarded.kind === "graph") return this.noteForwarded(call, forwarded, traced);
-      } else {
-        graph = await loadGraph(this.secrets, call.rootId, query, traced.timer, (pairs) => traced.set({ nearDuplicates: pairs }), { signal: build.signal, view: true });
+      if (pack) {
+        // The ONE load the HOST builds (a pack's graph is read here, not in the worker), so it is the one the heap gate guards
+        // (`hostHeapBudget.ts`): a host past its budget does not build it, and says why. The ordinary view load builds in the
+        // graph worker and forwards parts, so it is never gated (a gate there would make the view unopenable on an idle host).
+        await assertHostMemoryResampled("pack.load");
+        const graph = await traced.timer.phase("pack", () => packRootGraph(pack, query));
+        traced.timer.phase("hostState", () => {
+          this.rights.loaded(call.rootId, graph?.scope.digest);
+          if (graph && !call.focus) this.built.note(call.rootId, graph);
+        });
+        return graph;
       }
+      // The view asked for the graph as parts: the worker's parts go straight to the webview (`knowledgeViewLoads.ts`), so this
+      // host never assembles the payload; a reopen on the current version is answered `unchanged`.
+      if (!call.loadId) throw new Error("knowledge load needs a loadId");
+      const forwarded = await this.viewLoads.load(
+        { rootId: call.rootId, query, focus: !!call.focus, loadId: call.loadId, ...(call.knownVersion ? { knownVersion: call.knownVersion } : {}) },
+        traced, build.signal,
+      );
+      if (forwarded) return forwarded;
     } finally {
       build.end();
     }
-    // `hostState`: the host-thread steps after the build (rights, counts, the last-seen kick-off), each named in the trace.
-    traced.timer.phase("hostState", () => {
-      this.rights.loaded(call.rootId, graph?.scope.digest);
-      // Only a FULL load is what the next open paints first (a focus load is a partial picture), and what the sync status counts.
-      if (graph && !call.focus) { this.built.note(call.rootId, graph); void this.rememberLastSeen(call.rootId, graph); }
-    });
-    // No local review of an open root: the typed "not reviewed on this machine", never the server's cut.
-    if (graph || pack) return graph;
     // A root listed from the project that no folder here holds (a teammate's, an uploaded pack): no local tree to
     // draw from, so the server's graph is shown read-only (PRD 41 A7 rule 3). Never for a folder open here.
     const server = rootById(call.rootId, workspaceFolders()) ? undefined : linkedKnowledgeClient(this.secrets);
@@ -328,55 +319,11 @@ export class KnowledgeBridge implements vscode.Disposable {
     return traced.timer.phase("notHere", () => notReviewedHere(this.secrets, call.rootId));
   }
 
-  /** The last-seen read through the graph worker: the parts go to the webview, the host notes the counts and says why on a miss. */
-  private async lastSeenForwarded(loadId: string, traced: TracedCall): Promise<KnowledgeForwardedLastSeen | null> {
-    const { storageDir, key } = this.seen.target([]);
-    const read = await readLastSeenForwarded({ post: (frame) => this.host.post(frame) }, { storageDir, key, loadId }, traced.timer);
-    if (read.kind === "miss") {
-      traced.set({ via: read.reason });
-      this.seen.note("lastSeen", `read missed (${read.reason}); key=${key}`);
-      return null;
-    }
-    const { summary } = read;
-    // The snapshot is the last graph built for its root: the sync status counts from it until a fresher one is built.
-    this.built.noteSnapshotCounts(summary.seen?.rootId ?? summary.digest, summary.counts);
-    traced.set({ nodes: summary.nodes, edges: summary.edges, sources: summary.sources, ...(summary.truncated ? { truncated: true } : {}) });
-    return read.reply;
-  }
-
-  /** The host's notes after a forwarded load (rights, the sync status's counts, the worker's last-seen outcome), then its reply. */
-  private noteForwarded(call: Extract<KnowledgeCall, { op: "load" }>, forwarded: Extract<ForwardedLoad, { kind: "graph" }>, traced: TracedCall): KnowledgeForwardedGraph {
-    const { summary, reply } = forwarded;
-    traced.set({ nodes: summary.nodes, edges: summary.edges, sources: summary.sources, ...(summary.truncated ? { truncated: true } : {}) });
-    traced.timer.phase("hostState", () => {
-      this.rights.loaded(call.rootId, summary.digest);
-      // Only a FULL load is what the next open paints first (a focus load is a partial picture), and what the sync status counts.
-      if (!call.focus) {
-        this.built.noteCounts(call.rootId, summary.counts);
-        if (summary.lastSeen) this.seen.noteWorkerWrite(call.rootId, summary.lastSeen);
-      }
-    });
-    return reply;
-  }
-
   /** The last-seen file's key: this workspace's folders under the acting tenant + linked project ("local" when unlinked). */
   private lastSeenKey(): string {
     const project = linkedProject();
     const tenant = this.host.ctx.globalState.get<number>(SELECTED_TENANT_KEY);
     return workspaceKey(workspaceFolders(), project ? `${tenant ?? "none"}:${project.id}` : "local");
-  }
-
-  /** Writes the last full load beside the scopes the view last listed; never throws (the view waits for nothing). */
-  private async rememberLastSeen(rootId: string, graph: KnowledgeGraph): Promise<void> {
-    try {
-      await this.trace.run("rememberLastSeen", rootId, async (traced) => {
-        const scopes = this.lastScopes ?? await scopeRows(this.host.ctx.workspaceState, this.secrets);
-        // Serialised in slices that release the thread (`knowledgeLastSeen.ts`), so a huge graph never blocks the host for seconds.
-        return this.seen.write(rootId, scopes, graph, (f) => traced.set(f));
-      }, () => graphFields(graph));
-    } catch (error) {
-      this.seen.note("lastSeen", `rememberLastSeen failed: ${messageOf(error)}`);
-    }
   }
 
   private rootOf(rootId: string): KnowledgeRoot {

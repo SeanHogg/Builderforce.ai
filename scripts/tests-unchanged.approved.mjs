@@ -36,8 +36,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'api/src/application/runtime/cloudAdapter.sharedTask.test.ts',
-    blob: '51b7a36b24f5ffe8a6c6566adcccbcf4891dea74',
-    changed: "The host fixture's `verifyPin: undefined` becomes `reviewPin: undefined`; every expectation is unchanged. Re-approved 2026-11-25 for an append-only case (2a9de14d9): 'attributes the child to its owner even when the durable cursor describes the child itself'; every existing line unchanged.",
+    blob: 'c2582d26a0d692fd0518dcceca225cccbd768a1b',
+    changed: "The host fixture's `verifyPin: undefined` becomes `reviewPin: undefined`; every expectation is unchanged. Re-approved 2026-11-25 for an append-only case (2a9de14d9): 'attributes the child to its owner even when the durable cursor describes the child itself'; every existing line unchanged. Re-approved 2026-12-03: the cloudLoopControl mock follows the source rename applyPendingSteering → drainSteers; no assertion changed.",
     reason: "Intended change (6e6911185, BYO role routing, chat #153027): code review is its own `review` role, so the cloud host's review pin is named for it. A rename only. The appended case pins sub-agent dispatch attribution (parentRunId is the owner's run, not the child's).",
     approvedBy: APPROVED_BY,
   },

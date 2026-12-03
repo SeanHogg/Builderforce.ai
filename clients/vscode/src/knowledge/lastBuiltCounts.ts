@@ -23,13 +23,7 @@ export class LastBuiltCounts {
     this.byRoot.set(rootId, counts);
   }
 
-  /** The last-seen snapshot's graph (a `lastSeen` read): noted only until a fresher build lands. */
-  noteSnapshot(rootId: string, graph: KnowledgeGraph): void {
-    if (this.byRoot.has(rootId)) return;
-    this.note(rootId, graph);
-  }
-
-  /** The same, from counts the worker made of a last-seen graph the host never held. */
+  /** The last-seen snapshot's counts (a `lastSeen` read; the worker counted it): noted only until a fresher build lands. */
   noteSnapshotCounts(rootId: string, counts: GraphCounts): void {
     if (!this.byRoot.has(rootId)) this.noteCounts(rootId, counts);
   }

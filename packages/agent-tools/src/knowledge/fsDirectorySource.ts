@@ -222,7 +222,7 @@ export function createFsDirectorySource(opts: FsDirectorySourceOptions): FsDirec
         try { return (await fs.readDirectory(folder ? `${root}/${folder}` : root)).some(([name]) => name === '.git'); } catch { return false; }
     };
 
-    const source: FsDirectorySource = { rootId, title, list, read, skippedFolders: () => [...state.skipped], gitRoots: () => [...state.gitRoots].sort(), hasGit, ...(watch ? { watch } : {}) };
+    const source: FsDirectorySource = { rootId, title, list, read, listingReport, skippedFolders: () => [...state.skipped], gitRoots: () => [...state.gitRoots].sort(), hasGit, ...(watch ? { watch } : {}) };
     // pdf/office files are read as bytes and handed to the review as their extracted text (the listing hash stays over the bytes).
     return withDocumentText(source, (path) => fs.readFile(`${root}/${normalizePath(path)}`));
 }

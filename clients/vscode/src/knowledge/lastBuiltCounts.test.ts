@@ -45,12 +45,12 @@ describe("LastBuiltCounts", () => {
 
   it("a last-seen snapshot fills the counts only until a build lands", () => {
     const counts = new LastBuiltCounts();
-    counts.noteSnapshot("r", graph("r", { sources: 1 }));
+    counts.noteSnapshotCounts("r", graphCounts(graph("r", { sources: 1 })));
     expect(counts.get("r")).toEqual(graphCounts(graph("r", { sources: 1 })));
     counts.note("r", graph("r", { sources: 5 }));
     expect(counts.get("r")).toEqual(graphCounts(graph("r", { sources: 5 })));
     // A later snapshot does NOT overwrite the fresher build.
-    counts.noteSnapshot("r", graph("r", { sources: 1 }));
+    counts.noteSnapshotCounts("r", graphCounts(graph("r", { sources: 1 })));
     expect(counts.get("r")).toEqual(graphCounts(graph("r", { sources: 5 })));
   });
 });
