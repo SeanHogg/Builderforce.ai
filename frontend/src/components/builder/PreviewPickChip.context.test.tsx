@@ -48,7 +48,7 @@ describe('PreviewPickChips — a context pick', () => {
     render(<Composer />);
     const box = screen.getByLabelText('prompt') as HTMLTextAreaElement;
     act(() => setPreviewPick({
-      owner: 'workspace:x',
+      owner: 'local:x',
       appName: null,
       anchor: { kind: 'selector', selector: '#a', label: 'A', pagePath: '/' },
     }));
@@ -56,10 +56,10 @@ describe('PreviewPickChips — a context pick', () => {
   });
 
   it('does not focus a composer inside an inert (kept) board', () => {
-    render(<div {...{ inert: '' }}><Composer /></div>);
+    render(<div inert><Composer /></div>);
     const box = screen.getByLabelText('prompt') as HTMLTextAreaElement;
     act(() => setPreviewPick({
-      owner: 'workspace:x',
+      owner: 'local:x',
       appName: null,
       anchor: { kind: 'selector', selector: '#a', label: 'A', pagePath: '/' },
     }));

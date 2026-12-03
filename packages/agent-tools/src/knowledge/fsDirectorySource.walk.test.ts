@@ -62,6 +62,23 @@ describe('review walk exclusions', () => {
     expect(isSkippedPath('vendor-clone/x.ts')).toBe(false);
   });
 
+  it('regression: a throwing readDirectory makes the listing incomplete, names the folder, and lists nothing under it (so nothing under it is retired)', async () => {
+    const base = memoryKnowledgeFs({ '/r/a.ts': 'a', '/r/locked/l.ts': 'l', '/r/ok/k.ts': 'k' });
+    const fs = { ...base, readDirectory: async (path: string) => { if (path === '/r/locked') throw new Error('EACCES'); return base.readDirectory(path); } };
+    const source = createFsDirectorySource({ fs, rootPath: '/r', rootId: 'r', title: 'r' });
+    const paths: string[] = [];
+    for await (const f of source.list()) paths.push(f.path);
+    expect(paths.sort()).toEqual(['a.ts', 'ok/k.ts']);
+    const report = source.listingReport!();
+    expect(report.incomplete).toBe(true);
+    expect(report.skippedFolders).toEqual([{ path: 'locked', reason: 'unreadable: EACCES' }]);
+  });
+
+  it('a clean full walk reports a complete listing with no skipped folders', async () => {
+    const { source } = await walk({ '/r/a.ts': 'a', '/r/ok/k.ts': 'k' });
+    expect(source.listingReport!()).toEqual({ incomplete: false, skippedFolders: [] });
+  });
+
   it('tests paths by the same name rules', () => {
     expect(isSkippedPath('x/.worktrees/a.ts')).toBe(true);
     expect(isSkippedPath('app.local/b.ts')).toBe(true);

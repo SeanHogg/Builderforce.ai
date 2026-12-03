@@ -70,7 +70,12 @@ describe('SlideOutPanel — anchored beside the Brain', () => {
   it('caps the sheet at 560px beside the Brain', async () => {
     render(<SlideOutPanel open onClose={() => {}} title="Quality" width="sheet" widthStorageKey="quality" anchorStart="330px">body</SlideOutPanel>);
     const panel = await dialog();
-    await waitFor(() => expect(panel.style.width).toBe('min(560px, calc(100% - 330px))'));
+    await waitFor(() => expect(panel).toHaveAttribute('data-anchored', 'true'));
+    expect(panel.style.left).toBe('330px');
+    // jsdom's CSSOM (cssstyle) cannot represent `min()` and drops the declaration, so the exact
+    // string is asserted where it is computed (`anchoredPanelWidth`, lib/panelGeometry.test.ts).
+    // What is observable here: the sheet does NOT take the rest of the stage the way `wide` does.
+    expect(panel.style.width).not.toBe('calc(100% - 330px)');
   });
 
   it('full covers the dock, so it does not anchor', async () => {

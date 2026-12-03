@@ -27,8 +27,8 @@ importers:
   .:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.96
-        version: 2026.10.96(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.98
+        version: 2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -851,11 +851,11 @@ packages:
     resolution: {integrity: sha512-ITrY5vSsrpyrKDoSpXNmFhA+VpwsM323cSX4JP/3ipLMZ+oy9wn5LpmtvEWIQNYrvx6MYjEenjtzvk2YfJgvVg==}
     engines: {node: '>=18.0.0'}
 
-  '@seanhogg/builderforce-memory@2026.10.96':
-    resolution: {integrity: sha512-ATQTav4vKn50RJPwmyCWvoufic3VTxI85RZw/42yY0SoADypLmkG16BZjWOu+ya1YXD4qn6o1bo0WUczV8Aldw==}
+  '@seanhogg/builderforce-memory@2026.10.98':
+    resolution: {integrity: sha512-OdAbVbjazAl/cUQK2paizW0jxcEMGVsDZzx+NxSn2JiKW3x8vwmPqbCdvshSEKVIa8+oj0MDbNNLxXYzYY9Iug==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
-      '@seanhogg/builderforce-memory-engine': ^2026.10.67
+      '@seanhogg/builderforce-memory-engine': ^2026.10.68
 
   '@seanhogg/builderforce-sdk@0.8.2':
     resolution: {integrity: sha512-zzkySkqTT514Ibxwc6S6ObPEIRTarp0mb4l5uD/rpzE5inHUfnBfPU8KicASmjKhmaUt/A5AYetckYx/nRAqrA==}
@@ -2429,7 +2429,7 @@ snapshots:
 
   '@seanhogg/builderforce-memory-engine@2026.10.67': {}
 
-  '@seanhogg/builderforce-memory@2026.10.96(@seanhogg/builderforce-memory-engine@2026.10.67)':
+  '@seanhogg/builderforce-memory@2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 

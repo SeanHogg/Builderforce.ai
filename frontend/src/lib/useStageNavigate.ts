@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { groupsForStage, NAV_GROUPS, type Stage } from './navGroups';
 
@@ -10,8 +10,12 @@ import { groupsForStage, NAV_GROUPS, type Stage } from './navGroups';
  */
 export function useStageNavigate(): (stage: Stage) => void {
   const router = useRouter();
+  // Read the router through a ref so the callback identity never changes with it
+  // (a consumer's memo/effect deps must not churn on a router object's identity).
+  const routerRef = useRef(router);
+  useEffect(() => { routerRef.current = router; });
   return useCallback((stage: Stage) => {
     const target = groupsForStage(NAV_GROUPS, stage)[0];
-    if (target) router.push(target.href);
-  }, [router]);
+    if (target) routerRef.current.push(target.href);
+  }, []);
 }

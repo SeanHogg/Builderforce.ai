@@ -20,7 +20,7 @@ import styles from './CanvasTopBarActions.module.css';
  * No phone Brain/App pane toggle: the canvas has no such pane concept — on a phone the Brain is a
  * sheet over the board (`CanvasPhoneAppBar`), not a pane to flip between.
  */
-export function CanvasTopBarActions(): JSX.Element | null {
+export function CanvasTopBarActions() {
   const t = useTranslations('creationCanvas.workspaceViews.topBar');
   const active = useOptionalActiveCanvas()?.active ?? null;
   const actions = useBoardTopBarActions();

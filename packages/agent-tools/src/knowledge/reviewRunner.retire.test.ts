@@ -69,6 +69,39 @@ describe('runKnowledgeReview: retire on listing', () => {
         expect(paths).toContain('out/coverage.json');
     });
 
+    it('regression: an UNPLANNED run drops the cards of the paths memory retired (report.retiredPaths), keeping the analyzers\' recorded source', async () => {
+        const p = await withStrays();
+        await p.store.write({ scope: { rootId: ROOT, title: 'docs', packs: [] }, facts: [], relations: [rel(srcRef(ROOT, 'out/coverage.json'), 'fact:claim:live')] });
+        await p.manifest.set(analysisManifestKey(ROOT), [{ id: srcRef(ROOT, 'out/coverage.json'), hash: 'a1' }]);
+        const removeSources = vi.fn(async (_refs: readonly string[]) => undefined);
+        const index: ReviewIndexPort = { upsertFromGraph: async () => undefined, discardProvisional: async () => undefined, removeSources };
+        await runKnowledgeReview({ ...p, index }, {});
+        expect(removeSources).toHaveBeenCalledTimes(1);
+        expect(removeSources).toHaveBeenCalledWith([srcRef(ROOT, GONE)]);
+    });
+
+    it('regression: the index port\'s removeSources is not called (and the index not opened) when the index is closed', async () => {
+        const removeSources = vi.fn();
+        const open = vi.fn(async () => ({ upsertFromGraph: async () => undefined, discardProvisional: async () => undefined, removeSources }));
+        const closed = reviewIndexPort(open, () => false);
+        await closed.removeSources!([srcRef(ROOT, GONE)]);
+        expect(open).not.toHaveBeenCalled();
+        expect(removeSources).not.toHaveBeenCalled();
+        const opened = reviewIndexPort(open, () => true);
+        await opened.removeSources!([srcRef(ROOT, GONE)]);
+        expect(removeSources).toHaveBeenCalledWith([srcRef(ROOT, GONE)]);
+    });
+
+    it('regression: a review through a closed index retires from the store but never opens the index', async () => {
+        const p = await withStrays();
+        const removeSources = vi.fn();
+        const open = vi.fn(async () => ({ upsertFromGraph: async () => undefined, discardProvisional: async () => undefined, removeSources }));
+        const plan = await planKnowledgeReviewDetail(p);
+        await runKnowledgeReview({ ...p, index: { ...reviewIndexPort(open, () => false), upsertFromGraph: async () => undefined } }, { plan });
+        expect(await p.store.sourcePaths!({ rootId: ROOT })).not.toContain(GONE);
+        expect(removeSources).not.toHaveBeenCalled();
+    });
+
     it('a failing index removal is reported, never a failed review', async () => {
         const p = await withStrays();
         const onIndexError = vi.fn();

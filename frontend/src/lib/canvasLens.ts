@@ -25,7 +25,7 @@ import type { CanvasSurfaceId } from './canvasSurfaces';
 import type { ProjectModality } from './modality';
 import type { CanvasPhase } from './canvasPhases';
 import type { CanvasPromptPlacement } from './canvasPromptPlacement';
-import type { WorkspaceViewId } from './workspaceViews';
+import { workspaceViewDefinition, type WorkspaceViewId } from './workspaceViews';
 import { studioSessionPath } from './studio/studioHost';
 
 export type CanvasLens = 'canvas' | 'studio';
@@ -120,7 +120,7 @@ export function lensForRoute(pathname: string): CanvasLens | null {
 
 /** The surface a lens keeps the reader on, or null when it keeps none (`holdsSurface`). */
 export function canvasLensHome(def: CanvasLensDef): CanvasSurfaceId | null {
-  return def.holdsSurface ? def.surface : null;
+  return def.holdsSurface ? workspaceViewDefinition(def.initialView).surface : null;
 }
 
 /**

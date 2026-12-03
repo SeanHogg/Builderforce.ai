@@ -113,6 +113,16 @@ describe('walkKnowledgeTree', () => {
     expect(complete).toBe(true);
   });
 
+  it('regression: an unreadable folder is reported in state.unreadable (path + reason), not silently dropped', async () => {
+    const state = newWalkState();
+    const files: string[] = [];
+    for await (const batch of walkKnowledgeTree(portOf(['a.ts', 'locked/l.ts', 'ok/k.ts'], { unreadable: ['locked'] }), {}, state)) files.push(...batch);
+    expect(files).toEqual(['a.ts', 'ok/k.ts']);
+    expect(state.unreadable).toEqual([{ path: 'locked', reason: 'unreadable: EACCES' }]);
+    for await (const _ of walkKnowledgeTree(portOf(['a.ts']), {}, state)) void _;
+    expect(state.unreadable).toEqual([]);
+  });
+
   it('clears the state at the start of every walk it is handed', async () => {
     const state = newWalkState();
     for await (const _ of walkKnowledgeTree(portOf(['.worktrees/x.ts']), {}, state)) void _;
