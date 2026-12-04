@@ -140,6 +140,13 @@ export const APPROVED_PERMANENT = [
     reason: "Intended change (ef6d7b8c8 'MCP'): repo_map and semantic_search are always offered, falling back to the local code index and repo map when Desktop is absent. Approved by the user 2026-11-29.",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/agent-run/test/model/createModelHook.test.ts',
+    blob: '33bb2fe7279fc108ead063a5f57023b6ecd038d9',
+    changed: 'The FLASH fixture constant becomes "google/gemini-2.5-flash-lite" (was "google/gemini-2.5-flash"); every expectation is unchanged.',
+    reason: "The regenerated model-catalog price snapshot (502cc4569) no longer lists google/gemini-2.5-flash, so it is not classified as a flash plan model; the fixture needs a listed one. Approved by the user 2026-12-04.",
+    approvedBy: APPROVED_BY,
+  },
 ];
 
 /**

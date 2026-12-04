@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { connect } from 'node:net';
 import * as vscode from 'vscode';
-import type { ComposerInputResult } from '../src/composerCommands/reply';
+import type { ComposerOutcome, ComposerReply } from '../src/composerCommands/reply';
 import { approveNativeConsent } from './offlineConsent';
 
 function connectToLauncher(port: number): Promise<void> {
@@ -12,6 +12,12 @@ function connectToLauncher(port: number): Promise<void> {
   });
 }
 
+function textReply(outcome: ComposerOutcome, tone?: 'info' | 'error'): Extract<ComposerReply, { kind: 'text' }> {
+  assert.ok(outcome.handled && outcome.reply.kind === 'text', 'Expected a text reply');
+  if (tone) assert.equal(outcome.reply.tone, tone, outcome.reply.lines.join('\n'));
+  return outcome.reply;
+}
+
 export async function verifyPackagedComposer(): Promise<void> {
   const folder = vscode.workspace.workspaceFolders?.[0];
   assert.ok(folder, 'Expected a disposable workspace');
@@ -20,7 +26,7 @@ export async function verifyPackagedComposer(): Promise<void> {
   for (const fixture of ['package.json', 'server.js', '.builderforce/builderforce.json']) {
     await assert.rejects(Promise.resolve(files.stat(uri(fixture))), (error: Error) => error instanceof vscode.FileSystemError && error.code === 'FileNotFound');
   }
-  const line = async (text: string) => vscode.commands.executeCommand<ComposerInputResult>('builderforce.workspace.runComposerCommand', text);
+  const line = async (text: string) => vscode.commands.executeCommand<ComposerOutcome>('builderforce.workspace.runComposerCommand', text);
   const portFile = process.env.BF_VSIX_DEBUG_PORT_FILE;
   assert.ok(portFile);
   await files.writeFile(uri('package.json'), Buffer.from(JSON.stringify({ name: 'qa-app', scripts: { start: 'node server.js' } })));
@@ -28,7 +34,7 @@ export async function verifyPackagedComposer(): Promise<void> {
   const running = new AbortController();
   try {
     const [authored] = await Promise.all([line('/manifest init').finally(() => running.abort()), approveNativeConsent(portFile, running.signal, 'writeManifest')]);
-    assert.ok(authored.handled && authored.reply.kind === 'text' && authored.reply.tone === 'info');
+    textReply(authored, 'info');
   } finally {
     running.abort();
   }
@@ -40,15 +46,14 @@ export async function verifyPackagedComposer(): Promise<void> {
   const trust = new AbortController();
   try {
     const [started] = await Promise.all([line('/launch').finally(() => trust.abort()), approveNativeConsent(portFile, trust.signal, 'skipTrust')]);
-    assert.ok(started.handled && started.reply.kind === 'text' && started.reply.link,
-      started.handled && started.reply.kind === 'text' ? started.reply.lines.join('\n') : 'Expected a launcher link');
-    const address = new URL(started.reply.link);
+    const launched = textReply(started);
+    assert.ok(launched.link, launched.lines.join('\n'));
+    const address = new URL(launched.link);
     assert.equal(address.hostname, 'localhost');
     assert.equal(address.protocol, 'https:');
     await connectToLauncher(Number(address.port));
     const stopped = await line('/launch stop');
-    assert.ok(stopped.handled && stopped.reply.kind === 'text' && stopped.reply.tone === 'info');
-    assert.match(stopped.reply.lines.join('\n'), /Stopped the launcher/);
+    assert.match(textReply(stopped, 'info').lines.join('\n'), /Stopped the launcher/);
     await assert.rejects(connectToLauncher(Number(address.port)), { code: 'ECONNREFUSED' });
   } finally {
     trust.abort();
@@ -57,9 +62,7 @@ export async function verifyPackagedComposer(): Promise<void> {
   manifest.jobs = { nightly: { schedule: '0 1 * * *', run: { service, command: 'node server.js' } } };
   await files.writeFile(manifestUri, Buffer.from(JSON.stringify(manifest)));
   const declined = await line('/launch');
-  assert.ok(declined.handled && declined.reply.kind === 'text' && declined.reply.tone === 'error');
-  assert.match(declined.reply.lines.join('\n'), /jobs\.nightly/);
+  assert.match(textReply(declined, 'error').lines.join('\n'), /jobs\.nightly/);
   const stopped = await line('/launch stop');
-  assert.ok(stopped.handled && stopped.reply.kind === 'text' && stopped.reply.tone === 'info');
-  assert.match(stopped.reply.lines.join('\n'), /No launcher is running/);
+  assert.match(textReply(stopped, 'info').lines.join('\n'), /No launcher is running/);
 }

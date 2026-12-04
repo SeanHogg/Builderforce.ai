@@ -35,6 +35,7 @@
       "@builderforce/run-delta/predict": ["../run-delta/src/predict/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/code/parse": ["../code/src/parse/index.ts"],
+      "@builderforce/agent-tools/commit-intent": ["../agent-tools/src/knowledge/dossier/algorithms/commitIntent.ts"],
       "@builderforce/agent-tools/sampling": ["../agent-tools/src/sampling.ts"],
       "@builderforce/code/walk": ["../code/src/walk/index.ts"],
       "@builderforce/agent-tools/knowledge": ["../agent-tools/src/knowledge/index.ts"],

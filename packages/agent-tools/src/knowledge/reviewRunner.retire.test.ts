@@ -5,14 +5,14 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { srcRef, type KnowledgeStore, type StoredFact, type StoredRelation } from '@seanhogg/builderforce-memory/knowledge';
+import { srcRef, type KnowledgeStore, type NodeRef, type StoredFact, type StoredRelation } from '@seanhogg/builderforce-memory/knowledge';
 import { analysisManifestKey, planKnowledgeReviewDetail, reviewIndexPort, runKnowledgeReview, type ReviewIndexPort } from './reviewRunner.js';
 import { ports } from './reviewRunner.fixtures.test-util.js';
 
 const ROOT = 'docs';
 const GONE = 'bf-clean/notes/old.md';
 const fact = (key: string, ...paths: string[]): StoredFact => ({ key, content: key, source: 'test', importance: 1, origin: 'model', fileAnchors: paths.map((path) => ({ path })) });
-const rel = (from: string, to: string): StoredRelation => ({ from, to, kind: 'about', weight: 1, origin: 'model', sourceHash: 'h' });
+const rel = (from: NodeRef, to: NodeRef): StoredRelation => ({ from, to, kind: 'about', weight: 1, origin: 'model', sourceHash: 'h' });
 
 async function withStrays() {
     const p = ports();

@@ -41,7 +41,7 @@ export interface DossierPorts {
 
 export interface DossierArgs {
   rootId: string;
-  /** A NodeRef, path or symbol (`resolveDossierScope`); absent ⇒ the root's system node. */
+  /** A NodeRef, path or symbol (`resolveDossierScope`); absent ⇒ the whole root. */
   scope?: string;
   facets?: readonly DossierFacet[];
 }
@@ -54,12 +54,6 @@ export function dossierKey(version: string, head: string | undefined, scope: str
 /** The key a history is held under. */
 export const historyKey = (rootId: string, head: string): string => `${rootId}|${head}`;
 
-/** The ref of the root's system node (the default scope); the root id itself when the graph names none. */
-function defaultScope(graph: KnowledgeGraph, rootId: string): string {
-  const nodes = graph.nodes as ReadonlyArray<{ id: string; kind?: string }>;
-  return nodes.find((n) => n.kind === "system")?.id ?? rootId;
-}
-
 export class KnowledgeDossier {
   private readonly dossiers = new BoundedCache<CodeDossier>(DOSSIER_CACHE_KEPT);
   private readonly histories = new BoundedCache<readonly HistoryCommit[]>(HISTORY_CACHE_KEPT);
@@ -70,7 +64,7 @@ export class KnowledgeDossier {
     const { rootId, facets } = args;
     const built = await this.ports.graphOf(rootId);
     if (!built) throw new Error(`No knowledge graph for ${rootId}: review the folder first.`);
-    const scope = resolveDossierScope(built.graph, args.scope?.trim() || defaultScope(built.graph, rootId));
+    const scope = resolveDossierScope(built.graph, args.scope?.trim() || rootId);
     if (!scope) throw new Error(`Nothing in the knowledge graph matches "${args.scope ?? ""}".`);
     const rootPath = this.ports.rootPath(rootId);
     const head = rootPath ? await this.ports.headOf(rootPath) : undefined;

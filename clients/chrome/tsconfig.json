@@ -35,6 +35,7 @@
       "@builderforce/sarif": ["../../packages/sarif/src/index.ts"],
       "@builderforce/secret-redaction": ["../../packages/secret-redaction/src/index.ts"],
       "@builderforce/code/parse": ["../../packages/code/src/parse/index.ts"],
+      "@builderforce/agent-tools/commit-intent": ["../../packages/agent-tools/src/knowledge/dossier/algorithms/commitIntent.ts"],
       "@builderforce/agent-tools/sampling": ["../../packages/agent-tools/src/sampling.ts"],
       "@builderforce/device-auth": ["../../packages/device-auth/src/index.ts"],
       "@builderforce/kimi-oauth": ["../../packages/kimi-oauth/src/index.ts"],

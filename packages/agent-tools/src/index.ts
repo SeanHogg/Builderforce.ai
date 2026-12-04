@@ -86,6 +86,8 @@ export * from "./focusPaths.js";
 // `local_research`: a local model reads files and answers; its (question, file set) cache.
 export * from "./researchCache.js";
 export * from "./local-research-tool.js";
+// `code_dossier` and `visualizer_show` (docs/specs/code-dossier.md §7).
+export * from "./knowledge/dossier/tools.js";
 // `repo_map` from the local definition index when Builderforce Desktop is absent.
 // The run delta's L3 analyzer adapters (PRD 41 §B7): one tool per file, over a host process port.
 export * from "./delta/adapters/index.js";

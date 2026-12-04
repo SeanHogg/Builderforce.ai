@@ -25,7 +25,7 @@ describe("promoteOnConsolidationMarker", () => {
   it("does not promote for an ordinary message", async () => {
     const onMarker = vi.fn(async () => undefined);
     const p = promoteOnConsolidationMarker(adapter(), onMarker, () => undefined);
-    await p.sendMessages(7, [{ role: "user", content: "hi" }] as never, undefined);
+    await p.sendMessages(7, [{ role: "user", content: "hi" }] as never);
     expect(onMarker).not.toHaveBeenCalled();
   });
 

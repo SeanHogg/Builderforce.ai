@@ -12,21 +12,14 @@
  * The run's own commits never label the run. Pure: git history is input data, `now` is an input.
  */
 
+import { FIX_MESSAGE_PATTERNS, isFixMessage } from '@builderforce/agent-tools/commit-intent';
 import { codeLanguageOf, maskSource } from '@builderforce/code/parse';
 import { LABEL_WINDOW_DAYS, type RunOutcomeLabel } from '../contract.js';
 import { blamedToRun, runCommitIndex, type FileChange, type HistoryCommit, type RunCommits } from './history.js';
 import { windowEnd, windowedLabel, within } from './window.js';
 
-/** The fix registry's message rule: a conventional `fix:`/`fix(…)`, or a fix/bug/hotfix/regression word. */
-export const FIX_MESSAGE_PATTERNS: readonly RegExp[] = [
-    /^(fix|hotfix|bugfix)(\(.+\))?!?:/i,
-    /\b(fix(e[sd])?|bug(fix)?|hotfix|regression|broke(n)?|crash(es|ed)?)\b/i,
-];
-
-export const isFixMessage = (message: string): boolean => {
-    const subject = message.split('\n')[0] ?? '';
-    return FIX_MESSAGE_PATTERNS.some((p) => p.test(subject));
-};
+/** The fix registry's message rule is the platform's ONE commit classifier (`commitIntent.ts`). */
+export { FIX_MESSAGE_PATTERNS, isFixMessage };
 
 /** A merge is never a fix (its changes are the merged branch's, already seen on their own commits). */
 export const isFixCommit = (commit: HistoryCommit): boolean =>

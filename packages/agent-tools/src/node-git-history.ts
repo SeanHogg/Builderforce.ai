@@ -3,7 +3,7 @@
  * `git log` (PRD 38, Option B+ Contract 1: the `churn` badge; P4: `coChange`). Node-only
  * (`child_process`): the package root and `./knowledge` never import it.
  *
- * One `git log -z --no-renames --name-only --full-diff --since=<n>.days --max-count=<m> --format=${HISTORY_FORMAT} -- .`
+ * One `git log -z --no-renames --name-status --full-diff --since=<n>.days --max-count=<m> --format=${HISTORY_FORMAT} -- .`
  * per call, run in the reviewed folder (so only its commits) and parsed as it streams. `-z`
  * names are NUL-terminated and never quoted, so every name is its real self. Paths come back
  * repo-relative (`--full-diff`: every file of the commit, for its `fileCount`) and are made
@@ -41,8 +41,11 @@ export const RECENT_COMMITS_FORMAT = `${formatEscape(COMMIT_MARK)}%H${formatEsca
 
 const AUTHOR_IDENTITY_FORMAT = `${formatEscape(COMMIT_MARK)}%H|%aI|%an <%ae>${formatEscape(AUTHOR_END)}%s`;
 
-/** THE `--format` of the history port's `-z` log, read back by `commitFilesParser`: `<RS><US>%cI` (committer time, what `--since` filters on). */
-export const HISTORY_FORMAT = `${formatEscape(COMMIT_MARK)}${formatEscape(AUTHOR_END)}%cI`;
+/**
+ * THE `--format` of the history port's `-z` log, read back by `commitFilesParser`: `<RS><US>%cI<US>%H<US>%an<US>%ae<US>%s`
+ * (committer time, what `--since` filters on; then the commit's identity for the code dossier).
+ */
+export const HISTORY_FORMAT = `${formatEscape(COMMIT_MARK)}${["", "%cI", "%H", "%an", "%ae", "%s"].join(formatEscape(AUTHOR_END))}`;
 
 /** One line of `git log` output with only its terminator removed — a path may legally begin or end with spaces. */
 const logLines = (log: string): string[] => log.split(/\r?\n/);
@@ -150,39 +153,72 @@ export async function readRecentCommits(rootDir: string, count: number, options:
   return run.stdout === undefined ? run : { commits: parseRecentCommits(run.stdout) };
 }
 
-/** A header token of the `-z` history log: the marker, then the `%cI` time (a leading newline when it follows a commit). */
-const HISTORY_HEADER = new RegExp(`^\\n?${COMMIT_MARK}${AUTHOR_END}(\\d{4}-\\d\\d-\\d\\dT[^\\n]*)$`);
+/** A header token of the `-z` history log: the marker, the `%cI` time, then (when read) sha, author name, email and subject. A leading newline when it follows a commit. */
+const HISTORY_HEADER = new RegExp(
+  `^\\n?${COMMIT_MARK}${AUTHOR_END}(\\d{4}-\\d\\d-\\d\\dT[^\\n${AUTHOR_END}]*)(?:${AUTHOR_END}([^${AUTHOR_END}]*)${AUTHOR_END}([^${AUTHOR_END}]*)${AUTHOR_END}([^${AUTHOR_END}]*)${AUTHOR_END}([^\\n]*))?$`,
+);
+/** The status letter of a file the commit created. */
+const ADDED_STATUS = "A";
 
-/** Reads `git log -z --name-only --full-diff --format=${HISTORY_FORMAT}` output chunk by chunk, as commits in log order. */
+/** Reads `git log -z --full-diff --format=${HISTORY_FORMAT}` output (`--name-only` or `--name-status`) chunk by chunk, as commits in log order. */
 export interface CommitFilesParser {
   push(chunk: string): void;
   end(): HistoryCommit[];
 }
 
+export interface CommitFilesOptions {
+  /** The log is `--name-status --no-renames`: each name follows its status letter, and created files are reported. */
+  status?: boolean;
+}
+
+interface ParsedCommit {
+  at: string; sha?: string; name?: string; email?: string; subject?: string;
+  all: Set<string>; inRoot: Set<string>; added: Set<string>;
+}
+
+function toHistoryCommit(c: ParsedCommit): HistoryCommit {
+  return {
+    at: c.at, paths: [...c.inRoot], fileCount: c.all.size,
+    ...(c.sha ? { sha: c.sha } : {}),
+    ...(c.name || c.email ? { author: { name: c.name ?? "", email: c.email ?? "" } } : {}),
+    ...(c.subject ? { subject: c.subject } : {}),
+    ...(c.added.size > 0 ? { added: [...c.added] } : {}),
+  };
+}
+
 /**
  * The streaming reader of the history log. With `-z` every name is NUL-terminated and never quoted, so a name holding `"`,
- * `\` or a newline is itself. The header token is `<RS><US><time>`; the first name after it carries the newline git puts
- * after a format line. Paths are repo-relative; `prefix` (the root's `git rev-parse --show-prefix`, `/`-ended or empty) is
- * stripped from those inside the root and the rest are dropped, while `fileCount` counts every distinct file of the commit.
+ * `\` or a newline is itself. The first token after a header carries the newline git puts after a format line. Paths are
+ * repo-relative; `prefix` (the root's `git rev-parse --show-prefix`, `/`-ended or empty) is stripped from those inside the
+ * root and the rest are dropped, while `fileCount` counts every distinct file of the commit.
  */
-export function commitFilesParser(prefix = ""): CommitFilesParser {
-  const out: Array<{ at: string; all: Set<string>; inRoot: Set<string> }> = [];
-  let current: (typeof out)[number] | undefined;
+export function commitFilesParser(prefix = "", options: CommitFilesOptions = {}): CommitFilesParser {
+  const out: ParsedCommit[] = [];
+  let current: ParsedCommit | undefined;
   let afterHeader = false;
+  let status: string | undefined;
   let pending = "";
   const token = (raw: string): void => {
     const header = HISTORY_HEADER.exec(raw);
     if (header) {
-      current = { at: header[1]!, all: new Set(), inRoot: new Set() };
+      const [, at = "", sha, name, email, subject] = header;
+      current = { at, sha, name, email, subject, all: new Set(), inRoot: new Set(), added: new Set() };
       out.push(current);
       afterHeader = true;
+      status = undefined;
       return;
     }
-    const path = afterHeader && raw.startsWith("\n") ? raw.slice(1) : raw;
+    const text = afterHeader && raw.startsWith("\n") ? raw.slice(1) : raw;
     afterHeader = false;
-    if (!current || !path) return;
-    current.all.add(path);
-    if (path.startsWith(prefix) && path.length > prefix.length) current.inRoot.add(path.slice(prefix.length));
+    if (!current || !text) return;
+    if (options.status && status === undefined) { status = text; return; }
+    const created = status === ADDED_STATUS;
+    status = undefined;
+    current.all.add(text);
+    if (!text.startsWith(prefix) || text.length <= prefix.length) return;
+    const path = text.slice(prefix.length);
+    current.inRoot.add(path);
+    if (created) current.added.add(path);
   };
   return {
     push(chunk) {
@@ -193,7 +229,7 @@ export function commitFilesParser(prefix = ""): CommitFilesParser {
     end() {
       if (pending) token(pending);
       pending = "";
-      return out.map((c) => ({ at: c.at, paths: [...c.inRoot], fileCount: c.all.size }));
+      return out.map(toHistoryCommit);
     },
   };
 }
@@ -208,7 +244,7 @@ export function parseCommitFiles(log: string, prefix = ""): HistoryCommit[] {
 type StreamedHistory = { commits: HistoryCommit[] } | { failure: "timeout" | "buffer" | "error" };
 
 /** Runs the history `git log` in `cwd`, parsing stdout as it arrives; never holds the whole output as one string. */
-function streamHistory(cwd: string, args: string[], prefix: string): Promise<StreamedHistory> {
+function streamHistory(cwd: string, args: string[], prefix: string, options: CommitFilesOptions): Promise<StreamedHistory> {
   return new Promise((resolve) => {
     let done = false;
     const finish = (r: StreamedHistory): void => { if (!done) { done = true; clearTimeout(timer); resolve(r); } };
@@ -218,7 +254,7 @@ function streamHistory(cwd: string, args: string[], prefix: string): Promise<Str
     } catch {
       return resolve({ failure: "error" });
     }
-    const parser = commitFilesParser(prefix);
+    const parser = commitFilesParser(prefix, options);
     let bytes = 0;
     const timer = setTimeout(() => { child.kill(); finish({ failure: "timeout" }); }, TIMEOUT_MS);
     child.stdout!.setEncoding("utf8");
@@ -245,8 +281,8 @@ export async function gitHistoryPort(rootDir: string, options: GitHistoryOptions
       // `-- .` picks the root's commits; `--full-diff` lists ALL their files (repo-relative) so the bulk cut sees the whole
       // commit; `--no-renames` names both sides of a move, as files, never a rename pair.
       const run = await streamHistory(rootDir, [
-        "log", "-z", "--no-renames", "--name-only", "--full-diff", `--since=${days}.days`, `--max-count=${max}`, `--format=${HISTORY_FORMAT}`, "--", ".",
-      ], prefix);
+        "log", "-z", "--no-renames", "--name-status", "--full-diff", `--since=${days}.days`, `--max-count=${max}`, `--format=${HISTORY_FORMAT}`, "--", ".",
+      ], prefix, { status: true });
       if ("failure" in run) {
         if (run.failure === "timeout") options.onWarn?.(`git log did not finish within ${TIMEOUT_MS / 1000}s: history (churn, co-change) is missing, not zero.`);
         else if (run.failure === "buffer") options.onWarn?.("git log produced too much output: history (churn, co-change) is missing, not zero.");

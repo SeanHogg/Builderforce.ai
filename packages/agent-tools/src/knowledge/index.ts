@@ -116,6 +116,23 @@ export { istanbulLineHits, lcovLineHits, type CoverageLineHits } from './codeCov
 export { TRACE_DIR, MAX_STEPS_PER_RUN, MAX_TRACE_FILES, MAX_TOTAL_STEPS, MAX_TRACE_FILE_BYTES, readRunTraces, traceSourceState, type LastRecording, type RecordTracesProblem, type RecordTracesResult, type TraceSourceRow, type RunTrace, type RunTraceStep, type RunTraces, type TraceFileProblem, type TraceReport, type TraceSourceState } from './runTraces.js';
 export { CHURN_DAYS, HISTORY_DAYS, HISTORY_MAX_COMMITS, churnCapWarning, churnOf, type HistoryCommit, type HistoryPort } from './historyPort.js';
 export { CODEOWNERS_LOCATIONS } from './codeOwners.js';
+// The code dossier (docs/specs/code-dossier.md): contract, registry, algorithms, ViewSpec and its two tools.
+export { DOSSIER_FACETS, type CodeDossier, type DossierAnswer, type DossierEvidence, type DossierFacet, type DossierGap, type DossierGapReason, type EvidenceSource } from './dossier/model.js';
+export type { DossierExtractor, DossierInputs, DossierScope } from './dossier/inputs.js';
+export type { DossierArgs, DossierCapability, ViewDrawn, VisualizerViewCapability } from './dossier/capability.js';
+export { MAX_SCOPE_QUERY_CHARS, buildDossier, resolveDossierScope, type BuildDossierOptions } from './dossier/build.js';
+export { DOSSIER_EXTRACTORS } from './dossier/extractors/index.js';
+export { FACET_VIEWS } from './dossier/facetViews.js';
+export { VIEW_IDS, VIEW_SPEC_LIMITS, decodeViewSpec, encodeViewSpec, parseViewSpec, type ViewId, type ViewSpec } from './viewSpec.js';
+export { ownershipOf, type AuthorShare } from './dossier/algorithms/ownership.js';
+export { doa, fileAuthors, truckFactor } from './dossier/algorithms/truckFactor.js';
+export { codeAge, type CodeAge } from './dossier/algorithms/codeAge.js';
+export { parseCommitSubject, type CommitIntent } from './dossier/algorithms/commitIntent.js';
+export { isAdrPath, parseAdr, type Adr } from './dossier/algorithms/adr.js';
+export { docCommentAbove, leadingDocComment } from './dossier/algorithms/docComment.js';
+export { testTitles } from './dossier/algorithms/testIntent.js';
+export { glossaryOf, splitIdentifier } from './dossier/algorithms/glossary.js';
+export { DOSSIER_TOOLS, codeDossierTool, visualizerShowTool } from './dossier/tools.js';
 export { blobDataUrl } from './blobDataUrl.js';
 export { gatewayErrorMessage } from './gatewayError.js';
 export {

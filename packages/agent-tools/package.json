@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./knowledge": "./src/knowledge/index.ts",
+    "./commit-intent": "./src/knowledge/dossier/algorithms/commitIntent.ts",
     "./run-traces": "./src/knowledge/runTraces.ts",
     "./gateway-error": "./src/knowledge/gatewayError.ts",
     "./gate-lowering": "./src/gate-lowering.ts",

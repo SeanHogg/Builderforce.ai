@@ -58,13 +58,18 @@ export function knowledgeDossier(): KnowledgeDossier {
   return (instance ??= new KnowledgeDossier(hostPorts()));
 }
 
+/** A root named by a caller (the webview, or the model) must be one an open workspace folder holds. */
+function assertOpenRoot(rootId: string): void {
+  if (!rootById(rootId, workspaceFolders())) throw new Error("This folder is not open in the workspace.");
+}
+
 /** The webview's `dossier` and `takeView` ops (`knowledgeBridge.ts` registers them in one line). */
 export async function knowledgeDossierOp(call: KnowledgeDossierCall, dossier: KnowledgeDossier = knowledgeDossier()): Promise<unknown> {
   switch (call.op) {
     case "takeView": return viewBroker.pendingFrame();
     case "dossier": {
-      // The root must be one an open workspace folder holds (the scope is untrusted text: the graph decides what it names).
-      if (!rootById(call.rootId, workspaceFolders())) throw new Error("This folder is not open in the workspace.");
+      // The scope is untrusted text: the graph decides what it names.
+      assertOpenRoot(call.rootId);
       return dossier.dossier({ rootId: call.rootId, scope: call.scope, ...(call.facets ? { facets: call.facets } : {}) });
     }
   }
@@ -73,10 +78,13 @@ export async function knowledgeDossierOp(call: KnowledgeDossierCall, dossier: Kn
 /** The `knowledge.dossier` capability for a run working in `root`; a call may name another root by id. */
 export function dossierCapabilityFor(root: string, dossier: KnowledgeDossier = knowledgeDossier()): DossierCapability {
   return {
-    dossier: (args) => dossier.dossier({
-      rootId: args.rootId ?? knowledgeRootId(root),
-      ...(args.scope ? { scope: args.scope } : {}),
-      ...(args.facets ? { facets: args.facets } : {}),
-    }),
+    async dossier(args) {
+      if (args.rootId !== undefined) assertOpenRoot(args.rootId);
+      return dossier.dossier({
+        rootId: args.rootId ?? knowledgeRootId(root),
+        ...(args.scope ? { scope: args.scope } : {}),
+        ...(args.facets ? { facets: args.facets } : {}),
+      });
+    },
   };
 }

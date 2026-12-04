@@ -1,8 +1,17 @@
+## ✅ RESOLVED 2026-12-04 — AE-G081: the code-dossier engine the hosts imported was never committed
+
+- **Cause.** The VS Code dossier host, the frontend, `knowledge-graph-view` and `workspace-mcp` imported an `agent-tools` engine that was not on `main`, so their type-checks failed.
+- **Built** from `docs/specs/code-dossier.md` in `packages/agent-tools/src/knowledge/dossier`: the contract, 8 algorithms, 26 extractor rows, `resolveDossierScope` / `buildDossier`, `viewSpec.ts`, the `knowledge.dossier` and `visualizer.view` capabilities, and the `code_dossier` and `visualizer_show` tools. The git history port fills `sha`, `author`, `subject` and `added` from its one `git log`. run-delta's fix-message rule now comes from `commitIntent.ts`.
+- **Fixed on the way.** The editor's default scope read a node field that does not exist (no scope is now the whole root), and a root id named by the model is now checked against the open workspace folders.
+- **Differences from the spec.** The code pack emits no symbol nodes, so `what.exports` reads export names from file text and `what.terms` falls back to file names.
+- **Stale test types fixed with it.** `packagedComposer.ts` now types the composer command's answer as `ComposerOutcome` (not the webview's `ComposerInputResult`); `hostIndex.test.ts` and `reviewRunner.retire.test.ts` follow the current `removeSources?` and `NodeRef` contracts. Type-only changes. The `createModelHook.test.ts` fixture model (dropped from the price snapshot) is recorded in `tests-unchanged.approved.mjs`.
+- **Still open.** The other hosts and the UI: AE-G079.
+
 ## ✅ RESOLVED 2026-12-04 — REL-G014: `main` imported an unreleased memory subpath and failed CI
 
 - **Cause.** `knowledge-notes.ts` imports `@seanhogg/builderforce-memory/workspace`, which existed only in unreleased memory source.
 - **Fix.** Released `@seanhogg/builderforce-memory` 2026.10.99, bumped every consumer and lockfile. Also fixed the type errors it masked: `HistoryCommit` optional `sha`/`author`/`subject`/`added`, nullable digest `username`, Bitbucket author parsing, an extra `opts` argument in `promoteOnConsolidationMarker`, two stale tests, and the entity-catalog ceiling (63 → 68, six machine-written tables from migrations 1372 and 1375).
-- **Still open.** AE-G081 (code-dossier engine never committed).
+- **Follow-up.** AE-G081 (code-dossier engine never committed): resolved below.
 
 ## ✅ RESOLVED 2026-12-04 — Local coding agents (ACP) in the BuilderForce chat, VSIX 2026.11.248
 

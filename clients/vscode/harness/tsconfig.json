@@ -23,6 +23,7 @@
       "@builderforce/agent-skills": ["../../../packages/agent-skills/src/index.ts"],
       "@builderforce/agent-tools": ["../../../packages/agent-tools/src/index.ts"],
       "@builderforce/agent-tools/*": ["../../../packages/agent-tools/src/*"],
+      "@builderforce/agent-tools/commit-intent": ["../../../packages/agent-tools/src/knowledge/dossier/algorithms/commitIntent.ts"],
       "@builderforce/workspace-mcp": ["../../../packages/workspace-mcp/src/index.ts"],
       "@seanhogg/builderforce-mcp": ["../../../packages/builderforce-mcp/src/index.ts"],
       "@seanhogg/builderforce-mcp/server": ["../../../packages/builderforce-mcp/src/server.ts"],

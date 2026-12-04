@@ -62,6 +62,7 @@
       "@builderforce/sarif": ["../../packages/sarif/src/index.ts"],
       "@builderforce/code/parse": ["../../packages/code/src/parse/index.ts"],
       "@builderforce/agent-tools/run-traces": ["../../packages/agent-tools/src/knowledge/runTraces.ts"],
+      "@builderforce/agent-tools/commit-intent": ["../../packages/agent-tools/src/knowledge/dossier/algorithms/commitIntent.ts"],
       "@builderforce/agent-tools/sampling": ["../../packages/agent-tools/src/sampling.ts"],
       "@builderforce/agent-tools/node-git-remote": ["../../packages/agent-tools/src/node-git-remote.ts"],
       "@builderforce/agent-tools/node-git-history": ["../../packages/agent-tools/src/node-git-history.ts"],

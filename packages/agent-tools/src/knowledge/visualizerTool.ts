@@ -1,0 +1,42 @@
+/** `visualizer_show` — put a ViewSpec on the host's visualizer (docs/specs/code-dossier.md §7). */
+
+import { defineTool, type ToolDefinition, type ToolResult } from '../tool.js';
+import { parseViewSpec, VIEW_HEIGHTS, VIEW_IDS } from './viewSpec.js';
+
+const failed = (error: string): ToolResult => ({ data: { ok: false, error } });
+
+export const visualizerShowTool: ToolDefinition = defineTool({
+    name: 'visualizer_show',
+    description: 'Show something in the code visualizer: pick a view, optionally drill to, select or highlight node refs. Returns how much was drawn and which refs are not on the map.',
+    parameters: {
+        type: 'object',
+        properties: {
+            title: { type: 'string', description: 'What this view shows.' },
+            say: { type: 'string', description: 'One sentence shown with the view.' },
+            view: { type: 'string', enum: [...VIEW_IDS] },
+            scope: { type: 'string', description: 'Node ref to drill to.' },
+            select: { type: 'string', description: 'Node ref to select.' },
+            line: { type: 'integer', minimum: 1 },
+            highlight: { type: 'array', items: { type: 'string' }, description: 'Node refs to highlight.' },
+            dimOthers: { type: 'boolean' },
+            lens: { type: 'string' },
+            colourBy: { type: 'string', description: 'A metric id such as owner or churn.' },
+            height: { type: 'string', enum: [...VIEW_HEIGHTS] },
+            pieces: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['title', 'view'],
+    },
+    requires: ['visualizer.view'],
+    async execute(args, ctx): Promise<ToolResult> {
+        const visualizer = ctx.caps.visualizer;
+        if (!visualizer) return failed('No visualizer is available on this surface.');
+        const spec = parseViewSpec(args);
+        if (!spec) return failed(`Invalid view: give a title, a view (one of ${VIEW_IDS.join(', ')}) and well-formed optional fields.`);
+        try {
+            const { drawn, missing } = await visualizer.show(spec);
+            return { data: { ok: true, drawn, missing } };
+        } catch (error) {
+            return failed(error instanceof Error ? error.message : String(error));
+        }
+    },
+});

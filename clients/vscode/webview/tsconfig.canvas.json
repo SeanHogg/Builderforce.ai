@@ -120,6 +120,7 @@
       "@builderforce/knowledge-graph-view/delta": ["../../../packages/knowledge-graph-view/src/delta/index.ts"],
       "@builderforce/knowledge-graph-view/delta/history": ["../../../packages/knowledge-graph-view/src/delta/history/index.ts"],
       "@builderforce/run-delta/run-ids": ["../../../packages/run-delta/src/runIds.ts"],
+      "@builderforce/agent-tools/commit-intent": ["../../../packages/agent-tools/src/knowledge/dossier/algorithms/commitIntent.ts"],
       "@builderforce/agent-tools/sampling": ["../../../packages/agent-tools/src/sampling.ts"],
       "@builderforce/code/walk": ["../../../packages/code/src/walk/index.ts"],
       "@builderforce/agent-tools/knowledge-index": ["../../../packages/agent-tools/src/knowledge-index.ts"],

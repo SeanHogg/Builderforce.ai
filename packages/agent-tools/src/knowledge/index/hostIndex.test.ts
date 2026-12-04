@@ -161,7 +161,7 @@ describe('host knowledge index — search and recall', () => {
         const { files, index } = host();
         files.store.set(PATH, engine.serialize());
         expect(await index.size()).toBe(5);
-        index.removeSources([gone]);
+        index.removeSources!([gone]);
         await index.flush();
         expect(await index.size()).toBe(2);
         expect(await index.search('old intro')).not.toContainEqual(expect.objectContaining({ id: `${gone}#intro` }));
@@ -177,7 +177,7 @@ describe('host knowledge index — search and recall', () => {
         // A host's own engine without `ids`: shadow it on the loaded engine.
         (index as unknown as { index: { ids?: unknown } }).index.ids = undefined;
         const before = await index.size();
-        index.removeSources([gone]);
+        index.removeSources!([gone]);
         await index.flush();
         expect(await index.size()).toBeLessThan(before);
         expect(onError).toHaveBeenCalledTimes(1);

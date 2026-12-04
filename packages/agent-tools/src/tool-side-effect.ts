@@ -45,6 +45,9 @@ export const TOOL_SIDE_EFFECT = {
   // Its answer cache under .builderforce/ is a cache, like the symbol index
   // find_symbol keeps there — no change the person would review.
   local_research: "read",
+  code_dossier: "read",
+  // Opens a panel; nothing in the working tree changes.
+  visualizer_show: "read",
   // Shells out to the analyzers and writes their artifacts under
   // .builderforce/code-analysis/, so it is a working-tree write, not a read.
   analyze_codebase: "mutate",

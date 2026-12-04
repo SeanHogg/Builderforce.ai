@@ -32,6 +32,8 @@ import type { ShellFailureCode, ShellJobStart, ShellJobStatus, ShellRunOptions }
 export type { ShellFailureCode, ShellJobStart, ShellJobStatus, ShellRunOptions } from "./shell-job-types.js";
 import type { LocalResearchCapability } from "./research-capability.js";
 export type { LocalResearchCapability, LocalResearchMessage, ResearchFileFingerprint, ResearchAnswerStore } from "./research-capability.js";
+import type { DossierCapability, VisualizerViewCapability } from "./knowledge/dossier/capability.js";
+export type { DossierCapability, VisualizerViewCapability, ViewDrawn } from "./knowledge/dossier/capability.js";
 
 /**
  * The set of capabilities a tool can require / a surface can provide. Adding a new
@@ -155,7 +157,11 @@ export type Capability =
   /** Propose a reusable SKILL from what this run learned. Distinct from `memory`:
    *  a memory is a fact the agent recalls, a skill is a PROCEDURE another agent
    *  follows, and it reaches other runs only after a human approves it. */
-  | "skill.author";
+  | "skill.author"
+  /** The deterministic code dossier of a scope (`code_dossier`): who/what/where/when/why/how with evidence. */
+  | "knowledge.dossier"
+  /** Put a view on the host's code visualizer (`visualizer_show`). */
+  | "visualizer.view";
 
 /** A capability-scoped service. Each concrete capability interface extends this so
  *  the registry can reason about providers uniformly. Marker only — no members. */
@@ -645,6 +651,8 @@ export interface CapabilityProvider {
   readonly coordination?: CoordinationCapability;
   readonly skillAuthor?: SkillAuthoringCapability;
   readonly orchestration?: OrchestrationCapability;
+  readonly dossier?: DossierCapability;
+  readonly visualizer?: VisualizerViewCapability;
 }
 
 // Surfaces declare their capability set EXPLICITLY (it is the source of truth for

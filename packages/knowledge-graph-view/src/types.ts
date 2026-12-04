@@ -27,7 +27,7 @@
  */
 
 import type { ReactNode } from 'react';
-import type { CodeDossier, DossierFacet } from '@builderforce/agent-tools/knowledge';
+import type { CodeDossier, DossierFacet, ViewId, ViewSpec } from '@builderforce/agent-tools/knowledge';
 import type {
     CallSite, Finding, KEdge, KNode, KnowledgeGraph, ReviewPlan, ReviewProgress as MemoryReviewProgress, ReviewReport,
 } from '@seanhogg/builderforce-memory/knowledge';
@@ -55,7 +55,8 @@ export type LensId =
  * the old tower had, so a stored or deep-linked `3d` still opens the WebGL view), the folder mind
  * map, or the accessible list. A new camera is a value here plus a row in `surface/cameras.tsx`.
  */
-export type ViewMode = 'transit' | 'system' | 'graph' | '3d' | 'map' | 'heat' | 'style' | 'features' | 'sequence' | 'flow' | 'list';
+export type ViewMode = ViewId;
+export type { ViewSpec };
 
 /** What a screenshot pinpointed: the AI read the image, the host matched the strings deterministically. */
 export type PinpointResult = {
