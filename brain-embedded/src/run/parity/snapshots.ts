@@ -5,6 +5,8 @@
  * `PARITY_SNAPSHOT=write` in the environment AND a `REGENERATE.md` in this directory whose contents state the regeneration
  * is authorized (date + reason). The operator DELETES `REGENERATE.md` when done, so the env var alone can never silently
  * re-arm regeneration. PRD 45 (deterministic run gates) is the approved reason the records were regenerated once.
+ * `fold-in-tool-loop` was later hand-updated for one intended change: a forced-ladder finish keeps the run's role
+ * (`agent-run` `finalBy: 'forced'`), so its last step records `code`.
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

@@ -7796,7 +7796,7 @@
      "recallTokens": 0
     }
    },
-   "role": "chat",
+   "role": "code",
    "maxTokens": 4096
   }
  ],
@@ -9311,7 +9311,7 @@
      "model": "fake-model",
      "requestedModel": "default",
      "step": 24,
-     "role": "chat",
+     "role": "code",
      "toolCalls": 0,
      "advertisedTools": 0,
      "catalogTools": 3
@@ -10533,7 +10533,7 @@
      "model": "fake-model",
      "requestedModel": "default",
      "step": 24,
-     "role": "chat",
+     "role": "code",
      "toolCalls": 0,
      "advertisedTools": 0,
      "catalogTools": 3

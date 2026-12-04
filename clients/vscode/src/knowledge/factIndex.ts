@@ -96,7 +96,7 @@ async function forEachLimited<T>(items: readonly T[], width: number, signal: Abo
 
 export class FactIndex {
   private graph: FactGraph = emptyFactGraph();
-  /** RAW facts kept ONLY where deriving them from the resolved facts is lossy (candidate mounts, unresolved guard imports). */
+  /** RAW facts kept ONLY where deriving them from the resolved facts is lossy (candidate mounts, unresolved guard imports); maintained on every re-resolve, fresh or not. */
   private readonly kept = new Map<string, FileFacts>();
   /** Paths whose facts are a ROUTER module's (routes, uses or mounts): what decides a candidate mount. */
   private readonly routers = new Set<string>();
@@ -315,7 +315,8 @@ export class FactIndex {
       const old = this.resolvedOf(path);
       if (!fresh && old && resolvedKey(old) === resolvedKey(resolved)) continue;
       if (old) this.specifiers.remove(path, old);
-      if (fresh) this.retainRaw(path, fresh, resolved);
+      // Every re-resolve re-decides lossiness: a listing change can make a guard resolve to nothing (lossy) or resolve again.
+      this.retainRaw(path, raw, resolved);
       changes.push({ path, facts: resolved });
     }
     const before = this.graph.manifest;

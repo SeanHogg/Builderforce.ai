@@ -132,4 +132,18 @@ describe("FactIndex determinism oracle (§B8.6): incremental dump === scratch du
     expect(u.changedPaths).toEqual(["src/a.ts", "src/b.ts", "src/b/index.ts", "src/c.ts"]);
     expect(index.findings().map((f) => f.id)).toContain("imports-resolved:src/a.ts->src/b/index.ts");
   });
+
+  it("a guard whose module is removed and re-added after an edit keeps its chain (lossy resolve re-retains raw)", async () => {
+    const tree = startTree();
+    const index = indexOver(() => tree);
+    await index.sync(listingOf(tree));
+    const put = (path: string, text: string) => { tree.set(path, text); return index.update([{ path, hash: hashOf(text) }]); };
+    const auth = "export const requireAuth = () => true;\n";
+    await put("src/auth.ts", auth);
+    await put("src/routes.ts", `${tree.get("src/routes.ts")!}export const e1 = 1;\n`);
+    tree.delete("src/auth.ts");
+    await index.update([{ path: "src/auth.ts", hash: "" }]);
+    await put("src/auth.ts", auth);
+    expect(factGraphDump(index.current)).toBe(await scratchDump(tree));
+  });
 });

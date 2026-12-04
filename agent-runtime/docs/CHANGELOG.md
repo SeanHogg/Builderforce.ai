@@ -4,6 +4,10 @@
 
 ### Changes
 
+**CLI**
+
+- Fixed the published package failing at startup with `[builderforce] Failed to start CLI: Error: Cannot find module './impl/format'`.
+
 **ACP**
 
 - ACP clients such as Zed can now approve exec requests via `session/request_permission`, switch thinking-level modes, and change the model mid-session.

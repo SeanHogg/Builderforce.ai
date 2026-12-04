@@ -678,7 +678,7 @@ Containers (the agent, QA and stage sandboxes, and media rendering) answer `503`
 
 **How to start it**
 
-1. Open the repo in VS Code with the BuilderForce extension.
+1. Open the repo in VS Code with the BuilderForce extension, version 2026.11.245 or later.
 2. In the composer, run `/launch local`. 
 3. Wait for `install-* → migrate → api → web` to turn ready. The first launch installs both projects and applies all
    migrations, so it takes a while; later launches reuse the data.
@@ -690,9 +690,10 @@ Containers (the agent, QA and stage sandboxes, and media rendering) answer `503`
 without them they stay off. `JWT_SECRET` is generated for each launch, so a restart signs everyone out.
 
 **Not yet verified end to end.** The runtime pieces (the `workers` runtime, the Neon gateway, `extensions`, env references)
-have unit tests in `builderforce-webcontainers`, and the manifest and frontend base-URL change are tested here. A full
-`/launch local` run (migrate exit 0, `/gateway/health`, sign-up, creating a project, a room WebSocket) has not been run yet;
-record its result here when it has.
+have unit tests in `builderforce-webcontainers`, and the manifest and frontend base-URL change are tested here. VS Code
+extension 2026.11.245, which ships `/launch local`, is published and installs, but a full `/launch local` run (migrate
+exit 0, `/gateway/health`, sign-up, creating a project, a room WebSocket) has not been recorded yet; record its result
+here when it has.
 
 ### Deploy to Cloudflare
 
