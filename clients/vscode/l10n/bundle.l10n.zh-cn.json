@@ -1470,6 +1470,7 @@
   "Some services cannot run in the browser, so nothing was started.": "部分服务无法在浏览器中运行，因此未启动任何内容。",
   "The .NET runtime bundle is not available: {reason}": ".NET 运行时包不可用：{reason}",
   "Not loaded (over a size cap, or outside the project): {path}": "未加载（超出大小上限，或位于项目之外）：{path}",
+  "{count} more files not loaded: the project is over the launcher limit of {maxFiles} files or {maxMegabytes} MB. Launch the app folder itself rather than a parent folder.": "另有 {count} 个文件未加载：项目超出启动器上限（{maxFiles} 个文件或 {maxMegabytes} MB）。请直接启动应用文件夹，而不是其上级文件夹。",
   "Live sync stopped: {message}": "实时同步已停止：{message}",
   "This launch link has no token. Open the exact link the launcher printed.": "此启动链接没有令牌。请打开启动器输出的确切链接。",
   "This launcher serves plain http, and the runtime runs applications only on https preview origins. Start the launcher with https (the default).": "此启动器使用明文 http，而运行时只在 https 预览源上运行应用。请使用 https（默认）启动启动器。",

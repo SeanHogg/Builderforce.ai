@@ -207,6 +207,7 @@ export function launchExecutor(deps: LaunchDeps): ComposerCommandExecutor {
 
     const found = await findFolderManifest(port, folder);
     const detected = found ? undefined : deps.detect(await deps.readFiles(folder.path));
+    if (detected?.recognised === false) return { kind: "text", tone: "info", lines: [text.launchNothingToRun(folder.path)] };
     const manifestText = detected?.text;
     let launcher: RunningLauncher;
     try {

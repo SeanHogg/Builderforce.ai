@@ -2,6 +2,13 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.246] — `/launch` fixes for large repositories
+
+- `/launch` on a large repository loads each service's folder before the rest of the project, so the API no longer fails with "wrangler.toml does not exist".
+- The launcher's "Copy diagnostics" report is limited to 200 issues and the latest 500 log lines, so it can be pasted.
+- `/launch` in a workspace folder with no recognisable app (for example a folder that only holds other repositories) now says there is nothing to launch, instead of starting an empty launcher that reports "Running".
+- Uses the WebContainers 2026.11.34 runtime.
+
 ## [2026.11.245] — `/launch local` runs the full stack
 
 - `/launch local` runs the whole application in the WebContainer: the frontend, the Workers API and Postgres (PGlite with `vector`), using the WebContainers 2026.11.33 runtime.

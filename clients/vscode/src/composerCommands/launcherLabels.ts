@@ -79,6 +79,7 @@ export function launcherPageLabels(): LauncherLabels {
     declinedServices: t("Some services cannot run in the browser, so nothing was started."),
     dotnetDeclined: template("The .NET runtime bundle is not available: {reason}", "reason"),
     skippedFile: template("Not loaded (over a size cap, or outside the project): {path}", "path"),
+    projectCapped: template("{count} more files not loaded: the project is over the launcher limit of {maxFiles} files or {maxMegabytes} MB. Launch the app folder itself rather than a parent folder.", "count", "maxFiles", "maxMegabytes"),
     liveSyncStopped: template("Live sync stopped: {message}", "message"),
     missingToken: t("This launch link has no token. Open the exact link the launcher printed."),
     insecureLauncher: t("This launcher serves plain http, and the runtime runs applications only on https preview origins. Start the launcher with https (the default)."),

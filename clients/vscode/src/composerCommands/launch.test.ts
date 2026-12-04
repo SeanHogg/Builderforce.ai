@@ -157,6 +157,13 @@ describe("/launch", () => {
     expect(linesOf(reply)[0]).toBe(composerCommandText().launchStarted("app", true));
   });
 
+  it("says there is nothing to run, and starts nothing, in a folder detection does not recognise", async () => {
+    const { start, detect, launch } = setup();
+    detect.mockReturnValueOnce({ text: "{}", services: [], resources: [], notes: [], recognised: false });
+    expect(linesOf(await launch())).toEqual([composerCommandText().launchNothingToRun(app.path)]);
+    expect(start).not.toHaveBeenCalled();
+  });
+
   it("shows a detected manifest's notes, worded exactly as /manifest init words them", async () => {
     const { detect, launch } = setup();
     const notes = [detectionNote("secrets-to-vault", { names: ["API_KEY"] }), noteFrom("compose.yaml", detectionNote("compose-no-services", { file: "compose.yaml" }))];

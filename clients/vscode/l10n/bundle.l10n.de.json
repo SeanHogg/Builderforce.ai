@@ -1470,6 +1470,7 @@
   "Some services cannot run in the browser, so nothing was started.": "Einige Dienste können nicht im Browser laufen, daher wurde nichts gestartet.",
   "The .NET runtime bundle is not available: {reason}": "Das .NET-Laufzeitpaket ist nicht verfügbar: {reason}",
   "Not loaded (over a size cap, or outside the project): {path}": "Nicht geladen (über einer Größengrenze oder außerhalb des Projekts): {path}",
+  "{count} more files not loaded: the project is over the launcher limit of {maxFiles} files or {maxMegabytes} MB. Launch the app folder itself rather than a parent folder.": "{count} weitere Dateien nicht geladen: Das Projekt überschreitet das Launcher-Limit von {maxFiles} Dateien oder {maxMegabytes} MB. Starten Sie den App-Ordner selbst statt eines übergeordneten Ordners.",
   "Live sync stopped: {message}": "Live-Synchronisierung gestoppt: {message}",
   "This launch link has no token. Open the exact link the launcher printed.": "Dieser Startlink hat kein Token. Öffnen Sie genau den Link, den der Launcher ausgegeben hat.",
   "This launcher serves plain http, and the runtime runs applications only on https preview origins. Start the launcher with https (the default).": "Dieser Launcher liefert unverschlüsseltes http, und die Laufzeitumgebung führt Anwendungen nur auf https-Vorschau-Ursprüngen aus. Starten Sie den Launcher mit https (Standard).",
