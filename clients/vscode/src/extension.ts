@@ -69,6 +69,8 @@ import { registerTaskActions } from "./tickets/taskActions";
 import { ClosedTasksTreeProvider } from "./tickets/closedTasksTree";
 import { createVsCodeRunHost } from "./brain/brainRunHostPorts";
 import type { BrainRunHost } from "./brain/brainRunHostContract";
+import { createVsCodeLocalAgentRuns } from "./agents/localAgentRunPorts";
+import { localAgentServices } from "./agents/localAgentServices";
 import { installRunRecovery } from "./run/installRunRecovery";
 import { AuditExecution } from "./audit/auditExecution";
 import { appUrl } from "./auth/auth";
@@ -243,6 +245,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     deviceId: localFirst.deviceId,
   }));
   context.subscriptions.push({ dispose: platformPolicy().subscribe(() => refreshWorkspaceSurfaces()) });
+  configurePolicyGatesReporter(logLine);
   // PRD 36: once sync is turned on, this device's chats, transcripts and local-model
   // usage go to the account once. Inert until the `synchronize` capability is granted.
   const chatSync = installChatSync(context);
@@ -396,8 +399,11 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   activeRunHost = runHost;
   context.subscriptions.push({ dispose: () => runHost.dispose() });
   configureWorkspaceSurfaces({
+  // A change in which local agents exist or are installed re-pushes init (the composer's agent picker) to every surface.
+  context.subscriptions.push(localAgentServices(context).registry.onDidChange(() => refreshWorkspaceSurfaces()));
     runHost,
     // The webview's bfi model store is a view of the host's file cache — one download.
+    localAgentRuns: createVsCodeLocalAgentRuns(context, runHost, { onChatsChanged }),
     modelFiles: hostBfi.files,
     onChatsChanged,
     onPlatformWrite,

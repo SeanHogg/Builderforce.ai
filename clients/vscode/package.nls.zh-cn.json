@@ -123,6 +123,7 @@
   "config.agentRuntime.transport.acp": "在独立的 BuilderForce 运行时进程中运行代理，通过 Agent Client Protocol（`builderforce acp`）通信。",
   "config.agentRuntime.acpCommand.desc": "`acp` 传输以 `acp` 参数启动的可执行文件（不使用 shell）：`PATH` 中的命令或完整路径。作用域为本机，因此工作区设置无法更改它。",
   "view.inbox": "收件箱",
+  "config.agents.acp.desc": "在 BuilderForce 聊天中提供的本地编码智能体，通过 Agent Client Protocol 与之通信。内置：`builderforce`、`claude-code`、`codex`、`kimi`、`gemini`。每个条目包含：`id`（必填）、`label`、`command`（`PATH` 中的命令或完整路径）、`args`、`env` 和 `enabled`。使用内置 `id` 的条目会覆盖该智能体；`\"enabled\": false` 会将其隐藏；任何其他 `id` 会注册新的智能体（需要 `command`）。作用域为本机，因此工作区设置无法选择要执行的命令。",
   "command.reviewPullRequests": "BuilderForce：审查拉取请求",
   "command.fixErrors": "BuilderForce：修复生产错误",
   "command.exportDeadLetters": "BuilderForce：导出死信",

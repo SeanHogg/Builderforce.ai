@@ -55,6 +55,7 @@ import {
   reasoningForRun,
   lastServedModel,
   serverChatIdOf,
+  localAgentIdOf,
   type ChatRosterAgent,
 } from '@seanhogg/builderforce-brain-embedded';
 import { AiSurface, PendingQuestionBanner, SurfaceFooter, ToolConfirmBar } from '@seanhogg/builderforce-brain-ui';
@@ -158,8 +159,15 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
   // the Auto-mode switch, the picker's surface (the host's stall failover ordering) and the
   // persona's model (the host decides whether it applies).
   useEffect(() => {
-    setHostRunContext({ chatId, autoApprove, modelSurface, ...(personaModelId ? { personaModel: personaModelId } : {}) });
-  }, [chatId, autoApprove, modelSurface, personaModelId]);
+    // Only an agent the host lists AND found installed runs locally; a stale pick falls through to the Brain.
+    const picked = localAgentIdOf(persona);
+    const localAgent = picked && init.localAgents?.some((a) => a.id === picked && a.available) ? picked : undefined;
+    setHostRunContext({
+      chatId, autoApprove, modelSurface,
+      ...(personaModelId ? { personaModel: personaModelId } : {}),
+      ...(localAgent ? { localAgent } : {}),
+    });
+  }, [chatId, autoApprove, modelSurface, personaModelId, persona, init.localAgents]);
 
   const { memoryEnabled, setMemoryEnabled, evermind } = useChatMemory({
     init, chatId, activeChat, projectId: associatedProjectId, persistence, reloadChats, persistMemory, armMemory,

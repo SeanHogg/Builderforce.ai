@@ -1,7 +1,10 @@
 import * as vscode from "vscode";
 import type { BrainRunHost } from "../brain/brainRunHost";
-import { AcpRuntimeClient } from "../acp/acpRuntimeClient";
-import { acpCommand, agentRuntimeTransport, type AgentRuntimeTransport } from "../acp/agentRuntimeSettings";
+import { sessionUpdateWriter } from "../acp/acpTurnMapping";
+import { chatPromptBlocks } from "../acp/chatPromptBlocks";
+import { agentRuntimeTransport, type AgentRuntimeTransport } from "../acp/agentRuntimeSettings";
+import { localAgentServices } from "../agents/localAgentServices";
+import { BUILDERFORCE_AGENT_ID } from "../agents/localAgentTypes";
 import { createBuilderForceTurn } from "./builderforceTurn";
 import { priorAcpSessionId, priorBrainChatId } from "./participantSession";
 import { signalOfToken, type TurnSink } from "./turnSink";
@@ -47,24 +50,22 @@ function inProcessTurn(ctx: vscode.ExtensionContext, runHost: BrainRunHost): Cha
 }
 
 /**
- * A BuilderForce agent runtime spawned as an ACP server drives the turn: ONE runtime for the workspace, started on the first
- * turn and disposed with the extension.
+ * A BuilderForce agent runtime spawned as an ACP server drives the turn: the shared agent pool's `builderforce` agent (ONE process
+ * per workspace folder, started on the first turn and disposed with the extension), approvals asked through the editor's modal.
  */
 function acpTurn(ctx: vscode.ExtensionContext): ChatTurn {
-  let client: AcpRuntimeClient | undefined;
+  const { pool } = localAgentServices(ctx);
   return async (request, history, stream, signal) => {
     const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (!cwd) {
       stream.markdown(`**${vscode.l10n.t("Error:")}** ${vscode.l10n.t("Open a folder to run BuilderForce through the ACP runtime.")}`);
       return {};
     }
-    if (!client) {
-      client = new AcpRuntimeClient(acpCommand, cwd);
-      ctx.subscriptions.push(client);
-    }
-    const { sessionId } = await client.runTurn(
-      { prompt: request.prompt, references: request.references, sessionId: priorAcpSessionId(history), signal },
-      stream,
+    const { sessionId } = await pool.runTurn(
+      BUILDERFORCE_AGENT_ID,
+      cwd,
+      { prompt: chatPromptBlocks(request.prompt, request.references), sessionId: priorAcpSessionId(history), signal },
+      sessionUpdateWriter(stream),
     );
     // The runtime's session rides the result metadata so the NEXT turn of this chat continues it (see priorAcpSessionId).
     return { metadata: { acpSessionId: sessionId } };

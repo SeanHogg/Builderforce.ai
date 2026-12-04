@@ -180,6 +180,10 @@ export const BRAIN_HOST_MESSAGES = [
   /** A composer line that may be a `/` command (PRD 31 §W11) — request `{ text }` → `ComposerInputResult`
    *  (`composerCommands/reply.ts`): not a command (send it, perhaps unescaped), or the host's reply. Never reaches a model. */
   'composer.input',
+  /** The composer's "Manage local agents…": open the Settings editor at `builderforce.agents.acp`, where the person registers or overrides an agent. */
+  'localAgents.manage',
+  /** Re-detect the local agents (one was installed since the last look); the host re-pushes `init` with the new `localAgents`. */
+  'localAgents.refresh',
 ] as const;
 
 /**

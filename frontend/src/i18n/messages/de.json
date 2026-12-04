@@ -12792,6 +12792,10 @@
         "title": "Ein täglicher KI-Brief, der verifizierte Ergebnisse von bloßen Behauptungen trennt",
         "description": "Bei KI auf dem Laufenden zu bleiben heißt Dutzende Quellen und keine Möglichkeit, Hype von einem reproduzierbaren Ergebnis zu unterscheiden. Der tägliche KI-Brief liest sie für dich, markiert jeden Fund nach Evidenz und Reifegrad, empfiehlt Experimente und landet jeden Morgen in deinem Postfach."
       },
+      "bring-your-own-coding-agent": {
+        "title": "Holen Sie den Coding-Agenten, dem Sie vertrauen, in den Chat",
+        "description": "Claude Code, Codex, Kimi und Gemini CLI leben jeweils in einem eigenen Terminal mit eigenem Verlauf. In der Desktop-App erscheinen sie jetzt in der Auswahl „Handeln als“ des Chats: Der Agent Ihres Vertrauens baut, während BuilderForce Plan, Board und Nachweis behält."
+      },
       "work-across-all-your-repositories": {
         "title": "Mit allen Ihren Repositories gleichzeitig arbeiten",
         "description": "Öffnen Sie den Ordner, der Ihre Repositories enthält, und der Agent nutzt die Regeln, Hooks und die Architektur jedes Repos, jeweils in diesem Repo. Der .builderforce-Ordner ist jetzt zum Einchecken gedacht und wandert mit einem git clone zu Ihrem ganzen Team."

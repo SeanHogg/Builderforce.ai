@@ -123,6 +123,7 @@
   "config.agentRuntime.transport.acp": "Exécuter l'agent dans un processus runtime BuilderForce distinct, piloté via l'Agent Client Protocol (`builderforce acp`).",
   "config.agentRuntime.acpCommand.desc": "L'exécutable que le transport `acp` lance avec l'argument `acp`, sans shell : une commande du `PATH` ou un chemin complet. Portée machine : les paramètres d'un espace de travail ne peuvent pas le modifier.",
   "view.inbox": "Boîte de réception",
+  "config.agents.acp.desc": "Agents de code locaux proposés dans le chat BuilderForce, pilotés via l'Agent Client Protocol. Intégrés : `builderforce`, `claude-code`, `codex`, `kimi`, `gemini`. Chaque entrée : `id` (obligatoire), `label`, `command` (une commande du `PATH` ou un chemin complet), `args`, `env` et `enabled`. Une entrée avec un `id` intégré remplace cet agent ; `\"enabled\": false` le masque ; tout autre `id` enregistre un nouvel agent (il faut un `command`). Portée machine : les paramètres d'un espace de travail ne peuvent pas choisir une commande à exécuter.",
   "command.reviewPullRequests": "BuilderForce : Examiner les pull requests",
   "command.fixErrors": "BuilderForce : Corriger les erreurs de production",
   "command.exportDeadLetters": "BuilderForce : Exporter les lettres mortes",

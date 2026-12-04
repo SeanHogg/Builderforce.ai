@@ -57,11 +57,12 @@ export function PickerShell({
 }
 
 /** One radio row in a picker popover — the `/` menu's row metrics. */
-export function PickerItem({ icon, label, hint, active = false, onClick }: {
+export function PickerItem({ icon, label, hint, active = false, disabled = false, onClick }: {
   icon: React.ReactNode;
   label: string;
   hint?: string;
   active?: boolean;
+  disabled?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -69,6 +70,7 @@ export function PickerItem({ icon, label, hint, active = false, onClick }: {
       type="button"
       role="menuitemradio"
       aria-checked={active}
+      disabled={disabled}
       className={`bf-pmenu__item${active ? ' is-active' : ''}`}
       onClick={onClick}
     >

@@ -1,3 +1,17 @@
+## ✅ RESOLVED 2026-12-04 — Local coding agents (ACP) in the BuilderForce chat, VSIX 2026.11.248
+
+- **Gap.** ACP reached only the native chat participant, and only as one process (`builderforce acp`, setting `agentRuntime.transport=acp`). The webview chat could not use an external agent. No locally installed CLI (Claude Code, Codex, Kimi, Gemini) was detected or offered.
+- **Built.**
+  - **Agent list.** The "Acting as" picker (`PersonaPicker` + `LocalAgentGroup`) has a "Local agents" group next to BuilderForce's assigned agents. It shows installed agents, marks missing ones "Not installed", and has "Re-detect agents" and "Manage local agents…" rows. The shared contract is `brain-embedded/src/localAgents.ts`, using `local-agent:<id>` persona choices.
+  - **Catalog.** The catalog is data (`clients/vscode/src/agents/localAgentCatalog.ts`). The machine-scoped setting `builderforce.agents.acp` registers agents or overrides them.
+  - **Detection and launch.** Detection probes PATH/PATHEXT (`binaryOnPath.ts`). Windows `.cmd` launch goes through `cmd /d /s /c` with strict quoting (`launchCommand.ts`), and stop kills the whole tree with `taskkill /T`.
+  - **One ACP client.** `AcpRuntimeClient` is generalised: launch spec, injected permissions, `session/load` fallback, abortable start, and dispose-safe. `acpAgentPool` keeps one client per agent per folder and serves both the chat participant and the webview.
+  - **Webview runs.** `localAgentWebviewRun.ts` runs a webview turn on the brain-embedded engine-run store, so it gets the same stream, trace, Stop and approval card as a Brain run. Replies and steered words persist to chat history. Auto mode answers `allow_once` only. A steer is queued as the next prompt. The ACP session is kept per chat (`localAgentSessions.ts`, capped at 200).
+  - **Routing.** `runVerbRouter.ts` routes each run verb to the local runner or to the Brain host.
+- **Review.** Opus review found 3 blockers: a refused concurrent start released the live run's relay, dispose during start leaked a process, and Windows `npx` grandchildren survived stop. It also found 8 should-fix items, including Auto granting `allow_always`, auth misclassification, stale persona routing, a refresh message that was never posted, and an overstated privacy claim. All are fixed, each with a `regression:` test.
+- **Shipped with.** Release note migration `1377`, and the blog post `bring-your-own-coding-agent` in 5 languages.
+- **Still open.** Web composer support is AVR-18. One catalog shared with agent-runtime `cliBackends` is AVR-19.
+
 ## ✅ RESOLVED 2026-12-04 — AE-G080: the knowledge indexer ran the extension host out of memory on a multi-root workspace
 
 - **Cause.** VSIX 2026.11.247, with `builderforce.knowledge.autoIndex` on, on a workspace where `c:/code/agentic` holds 5 nested workspace folders (31k files). The host stalled for 18–28 s at a time and then crashed with 0xE0000008 (main-thread OOM, heap 1.7–2.3 GB against a 1.6 GB budget). Four causes:

@@ -313,3 +313,8 @@ export function brainChatLabels(): Record<string, string> {
     "app.hostBusy": t("The extension was busy and could not answer in time — the request timed out. This is usually a heavy local load (chat history or knowledge). Open the BuilderForce output channel to see any stall warnings, then try again."),
   };
 }
+    // The composer's agent picker group for the local coding agents (Claude Code, Codex, ...).
+    "app.localAgents": t("Local agents"),
+    "app.localAgentsManage": t("Manage local agents…"),
+    "app.localAgentsRefresh": t("Re-detect agents"),
+    "app.localAgentUnavailable": t("Not installed"),

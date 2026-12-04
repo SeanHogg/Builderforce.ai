@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { isSubscriptionSignInUrl } from "@builderforce/model-catalog";
 import { artifactRoutePath, type ChatInputAttachment, type SteerTurn } from "@seanhogg/builderforce-brain-embedded";
-import { steerFromMessage } from "../run/steerMessage";
+import { routeRunAutoApprove, routeRunConfirm, routeRunSteer, routeRunStart, routeRunStop } from "../agents/runVerbRouter";
 import { getCurrentUserId } from "../bfApi";
 import { logLine } from "../diagnostics/errorReporter";
 import type { BrainRunHost, WebviewRunStart } from "../brain/brainRunHost";
@@ -33,6 +33,9 @@ import { COMPOSER_COMMANDS_FRAME, type ComposerCommandsFrame } from "../panels/b
 import { messageOf } from "../shared/messageOf";
 
 /** Inbound messages unique to the workspace surface (the shared cases live in the bridge). */
+import type { LocalAgentRuns } from "../agents/localAgentWebviewRun";
+import { openAgentSettings } from "../agents/openAgentSettings";
+import { localAgentServices } from "../agents/localAgentServices";
 export interface BrainInbound extends WebviewInbound {
   name?: string;
   text?: string;
@@ -137,6 +140,8 @@ export interface WorkspaceSurfaceHooks {
    * A project was picked on the canvas (null = all projects). The sidebar owns the
    * selection, so the surface hands the pick to the host's ONE selection path rather
    * than keeping a second copy; the change returns to every surface through `init`.
+  /** The turns the composer routed to a local ACP agent (Claude Code, Codex, ...): they run in the same run store and show in the same panel. */
+  localAgentRuns?: LocalAgentRuns;
    */
   onSelectProject?: (projectId: number | null) => void;
   /** The host's model file cache, which the webview's `bfi` model store is a view of. */
@@ -308,16 +313,23 @@ export class WorkspaceSurface implements vscode.Disposable {
       // here: the host answers with `run.settled` / `run.failed` when the loop ends,
       // which can be minutes later — far past any request timeout.
       case "run.start":
-        if (msg.run && typeof msg.run.chatId === "number") void hooks.runHost?.start(msg.run);
+        routeRunStart(msg.run, hooks);
         break;
       case "run.stop":
-        if (typeof msg.chatId === "number") hooks.runHost?.stop(msg.chatId);
+        routeRunStop(msg.chatId, hooks);
         break;
       case "run.confirm":
-        if (typeof msg.chatId === "number") hooks.runHost?.confirm(msg.chatId, msg.ok === true);
+        routeRunConfirm(msg.chatId, msg.ok === true, hooks);
+        break;
+      // The composer's local-agent picker: register one in the settings, or look for newly installed ones (the registry's change re-pushes init).
+      case "localAgents.manage":
+        void openAgentSettings();
+        break;
+      case "localAgents.refresh":
+        localAgentServices(this.ctx).registry.refresh();
         break;
       case "run.steer":
-        if (typeof msg.chatId === "number") steerFromMessage(hooks.runHost, { ...msg, chatId: msg.chatId }, (text, files) => hostAttachmentIngress(this.ctx.secrets).withInlined(text, files));
+        routeRunSteer(msg, hooks, (text, files) => hostAttachmentIngress(this.ctx.secrets).withInlined(text, files));
         break;
       case "run.clearError":
         if (typeof msg.chatId === "number") hooks.runHost?.clearError(msg.chatId);
@@ -358,7 +370,7 @@ export class WorkspaceSurface implements vscode.Disposable {
       // Scoped to the chat the surface is showing: several chats run at once out in the
       // host, and a switch flipped in one must not answer a confirm parked in another.
       case "run.autoApprove":
-        if (typeof msg.chatId === "number") hooks.runHost?.setAutoApprove(msg.chatId, msg.on === true);
+        routeRunAutoApprove(msg.chatId, msg.on === true, hooks);
         break;
       // ── The canvas half of the protocol ──────────────────────────────────
       // Delegated to `canvasHostActions`, which holds no surface state.

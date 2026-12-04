@@ -124,6 +124,7 @@
   "config.agentRuntime.transport.acp": "Run the agent in a separate BuilderForce runtime process, spoken to over the Agent Client Protocol (`builderforce acp`).",
   "config.agentRuntime.acpCommand.desc": "The executable the `acp` transport starts with the `acp` argument, without a shell: a command on `PATH` or a full path. Machine-scoped, so a workspace's settings cannot change it.",
   "view.inbox": "Inbox",
+  "config.agents.acp.desc": "Local coding agents offered in the BuilderForce chat, spoken to over the Agent Client Protocol. Built-ins: `builderforce`, `claude-code`, `codex`, `kimi`, `gemini`. Each entry: `id` (required), `label`, `command` (a command on `PATH` or a full path), `args`, `env`, and `enabled`. An entry with a built-in `id` overrides that agent; `\"enabled\": false` hides it; any other `id` registers a new agent (it needs a `command`). Machine-scoped, so a workspace's settings cannot choose a command to run.",
   "command.reviewPullRequests": "BuilderForce: Review Pull Requests",
   "command.fixErrors": "BuilderForce: Fix Production Errors",
   "command.exportDeadLetters": "BuilderForce: Export Dead Letters",

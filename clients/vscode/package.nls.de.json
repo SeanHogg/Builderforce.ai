@@ -123,6 +123,7 @@
   "config.agentRuntime.transport.acp": "Den Agenten in einem separaten BuilderForce-Laufzeitprozess ausführen, angesprochen über das Agent Client Protocol (`builderforce acp`).",
   "config.agentRuntime.acpCommand.desc": "Die ausführbare Datei, die der `acp`-Transport mit dem Argument `acp` ohne Shell startet: ein Befehl im `PATH` oder ein vollständiger Pfad. Maschinenbezogen, daher können Arbeitsbereichseinstellungen ihn nicht ändern.",
   "view.inbox": "Posteingang",
+  "config.agents.acp.desc": "Lokale Coding-Agenten, die im BuilderForce-Chat angeboten und über das Agent Client Protocol angesprochen werden. Integriert: `builderforce`, `claude-code`, `codex`, `kimi`, `gemini`. Jeder Eintrag: `id` (erforderlich), `label`, `command` (ein Befehl im `PATH` oder ein vollständiger Pfad), `args`, `env` und `enabled`. Ein Eintrag mit einer integrierten `id` überschreibt diesen Agenten; `\"enabled\": false` blendet ihn aus; jede andere `id` registriert einen neuen Agenten (er benötigt einen `command`). Maschinenbezogen, daher kann die Einstellung eines Arbeitsbereichs keinen auszuführenden Befehl festlegen.",
   "command.reviewPullRequests": "BuilderForce: Pull Requests prüfen",
   "command.fixErrors": "BuilderForce: Produktionsfehler beheben",
   "command.exportDeadLetters": "BuilderForce: Tote Briefe exportieren",

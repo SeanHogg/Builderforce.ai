@@ -2,7 +2,7 @@
   "name": "builderforce-ai",
   "displayName": "BuilderForce.ai",
   "description": "%extension.description%",
-  "version": "2026.11.247",
+  "version": "2026.11.248",
   "publisher": "builderforce",
   "license": "MIT",
   "author": "Sean Hogg",
@@ -1473,6 +1473,47 @@
           "type": "boolean",
           "default": false,
           "scope": "application",
+        "builderforce.agents.acp": {
+          "type": "array",
+          "default": [],
+          "scope": "machine",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+              },
+              "label": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "enabled": {
+                "type": "boolean",
+                "default": true
+              }
+            }
+          },
+          "markdownDescription": "%config.agents.acp.desc%"
+        },
           "markdownDescription": "%config.agents.enabled.desc%"
         },
         "builderforce.agents.phoneApprovals": {

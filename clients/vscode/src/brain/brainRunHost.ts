@@ -431,6 +431,11 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     isSettingUp: (key) => settingUp.has(key),
     // A Stop ends the conversation's work: the turns parked behind the run go with it.
     dropParked: (key) => turnQueue.drop(key),
+    broadcast,
+    relayEngineRun(chatId) {
+      watches.watch(chatId);
+      return { broadcast, release: () => watches.release(chatId) };
+    },
     ownerName: OWNER_NAME,
   });
 

@@ -1,0 +1,26 @@
+import * as vscode from "vscode";
+import { resolveRunConfirm, startEngineRun, stopRun } from "@seanhogg/builderforce-brain-embedded";
+import type { BrainRunHost } from "../brain/brainRunHostContract";
+import { localBrainApplication } from "../localFirst/localFirstStore";
+import { localAgentServices } from "./localAgentServices";
+import { LocalAgentSessions } from "./localAgentSessions";
+import { createLocalAgentRuns, type LocalAgentRuns } from "./localAgentWebviewRun";
+
+/**
+ * The webview's local-agent runs, wired to the editor: the shared agent pool, the run store the Brain loop lives in, the local-first
+ * chat persistence a Brain run saves through, and the run host that relays the run to the panels.
+ */
+export function createVsCodeLocalAgentRuns(ctx: vscode.ExtensionContext, runHost: BrainRunHost, hooks: { onChatsChanged: () => void }): LocalAgentRuns {
+  const { registry, pool } = localAgentServices(ctx);
+  return createLocalAgentRuns({
+    agents: registry,
+    pool,
+    sessions: new LocalAgentSessions(ctx.workspaceState),
+    relay: (chatId) => runHost.relayEngineRun(chatId),
+    broadcast: (message) => runHost.broadcast(message),
+    store: { start: startEngineRun, stop: stopRun, confirm: resolveRunConfirm },
+    persistence: { sendMessages: (chatId, messages) => localBrainApplication(ctx).persistence.sendMessages(chatId, messages) },
+    cwd: () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+    onChatsChanged: hooks.onChatsChanged,
+  });
+}

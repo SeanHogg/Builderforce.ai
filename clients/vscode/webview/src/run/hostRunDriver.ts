@@ -48,6 +48,8 @@ export interface HostRunContext {
   modelSurface: ModelFallbackSurface | null;
   /** The agent persona's own model, as DATA: whether it applies is the HOST's decision (`modelState.resolveEffectiveModelChoice`). */
   personaModel?: string;
+  /** The local coding agent (id) this chat's persona names, when it names one: the host runs the turn through that agent instead of the Brain loop. */
+  localAgent?: string;
 }
 
 let context: HostRunContext = { chatId: null, autoApprove: false, modelSurface: null };
@@ -100,6 +102,7 @@ function serialize(chatId: number, req: BrainRunRequest): Record<string, unknown
     evermind: req.evermind != null,
     modelSurface: context.modelSurface,
     personaModel: context.personaModel,
+    ...(context.localAgent ? { localAgent: context.localAgent } : {}),
   };
 }
 

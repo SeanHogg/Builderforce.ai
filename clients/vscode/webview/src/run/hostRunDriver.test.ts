@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 /**
  * The panel's end of the host-owned run, where "several chats at once" is decided.
@@ -80,6 +80,37 @@ describe("the Auto-mode switch", () => {
     const { driver } = await load();
     driver.setHostRunContext({ chatId: null, autoApprove: true, modelSurface: null });
     expect(autoApproveFrames()).toEqual([]);
+  });
+});
+
+describe("the run.start body", () => {
+  // The doMock below must not leak into the describes that import the real store after this one.
+  afterEach(() => {
+    vi.doUnmock("@seanhogg/builderforce-brain-embedded");
+    vi.resetModules();
+  });
+
+  /** Install the driver with the store's `installRunDriver` captured, then start a run through it. */
+  async function startRun(context: Record<string, unknown>): Promise<Record<string, unknown>> {
+    let captured: { start: (chatId: number, req: unknown) => Promise<void> } | null = null;
+    vi.doMock("@seanhogg/builderforce-brain-embedded", async (orig) => ({
+      ...(await orig<Record<string, unknown>>()),
+      installRunDriver: (d: typeof captured) => { if (d) captured = d; },
+    }));
+    const driver = await import("./hostRunDriver");
+    driver.setHostRunContext({ chatId: 7, autoApprove: false, modelSurface: null, ...context });
+    driver.installHostRunDriver();
+    void captured!.start(7, { userTurn: "hi" });
+    const frame = posted.find((m) => m.type === "run.start");
+    return (frame?.run ?? {}) as Record<string, unknown>;
+  }
+
+  it("carries the local agent the persona names", async () => {
+    expect((await startRun({ localAgent: "claude-code" })).localAgent).toBe("claude-code");
+  });
+
+  it("regression: carries no localAgent field when none is chosen", async () => {
+    expect("localAgent" in (await startRun({}))).toBe(false);
   });
 });
 

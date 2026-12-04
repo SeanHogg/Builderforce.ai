@@ -652,6 +652,10 @@ export {
   AUTONOMY_DIRECTIVE,
   FOLLOW_THROUGH_DIRECTIVE,
   DISCOVERY_DIRECTIVE,
+// A local coding agent (Claude Code, Codex, ...) the composer offers beside the personas — the host-shared contract.
+// The metadata of a steered (mid-turn) user row, shared by every host that saves one.
+export { steerMetadata } from './steerMetadata';
+export { LOCAL_AGENT_CHOICE_PREFIX, localAgentPersonaChoice, localAgentIdOf, type LocalAgentOption } from './localAgents';
   CODE_NAVIGATION_DIRECTIVE,
   DISPATCH_STRATEGY_DIRECTIVE,
   SHIP_CLEANUP_DIRECTIVE,
