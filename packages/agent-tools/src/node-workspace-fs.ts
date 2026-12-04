@@ -23,7 +23,7 @@ const isMissing = (e: unknown): boolean => {
 };
 
 /** The node-disk {@link MemoryWorkspaceFs} rooted at `bfDir` (an absolute `.builderforce/` path). */
-export function nodeWorkspaceFs(bfDir: string): MemoryWorkspaceFs {
+export function nodeBuilderforceFs(bfDir: string): MemoryWorkspaceFs {
   const abs = (rel: string): string => {
     const resolved = resolveInsideRoot(bfDir, rel);
     if (resolved === null) throw new PathEscapesRootError(rel);

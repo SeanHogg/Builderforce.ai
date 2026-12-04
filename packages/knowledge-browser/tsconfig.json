@@ -39,7 +39,6 @@
       // Source-only: the peers live in the HOST's install, as `vitest.config.ts` resolves
       // them, so `tsc -p .` reads them from `frontend/node_modules` too (react and three
       // through their `@types/*`). Named one by one: no catch-all `*` for a source package.
-      "@seanhogg/builderforce-memory/workspace": ["../../frontend/node_modules/@seanhogg/builderforce-memory/workspace"],
       "@seanhogg/builderforce-memory/*": ["../../frontend/node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "react": ["../../frontend/node_modules/@types/react"],
       "react/*": ["../../frontend/node_modules/@types/react/*"],

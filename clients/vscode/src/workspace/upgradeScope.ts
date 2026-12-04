@@ -8,7 +8,7 @@
  */
 
 import * as path from "node:path";
-import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace-fs";
+import { nodeBuilderforceFs } from "@builderforce/agent-tools/node-workspace-fs";
 import { upgradeWorkspace } from "@seanhogg/builderforce-memory/workspace";
 import { KNOWLEDGE_DIRS } from "@builderforce/agent-tools";
 import { hostLog } from "../host/hostLog";
@@ -19,7 +19,7 @@ export async function upgradeBuilderforceScope(
   scopeRoot: string,
   log: (line: string) => void = hostLog,
 ): Promise<void> {
-  const result = await upgradeWorkspace(nodeWorkspaceFs(path.join(scopeRoot, KNOWLEDGE_DIRS.root)));
+  const result = await upgradeWorkspace(nodeBuilderforceFs(path.join(scopeRoot, KNOWLEDGE_DIRS.root)));
   if (result.newer && !loggedNewer.has(scopeRoot)) {
     loggedNewer.add(scopeRoot);
     log(`${scopeRoot}: .builderforce/ is layout v${result.from}, newer than this BuilderForce understands; left untouched.`);

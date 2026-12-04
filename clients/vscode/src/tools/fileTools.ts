@@ -22,6 +22,7 @@ import { editorResearchCapability } from "../localResearch/researchCapability";
 import { isFolderManifest } from "../composerCommands/manifestLocation";
 import { manifestRefusal } from "../composerCommands/manifestGate";
 import { publishGateFor } from "../git/publishGate";
+import { knowledgeToolCaps } from "../knowledge/dossier/agentCaps";
 import { SCRATCH_DIR_NOTE } from "../run/scratchDir";
 
 /**
@@ -114,6 +115,8 @@ export const TOOL_DEFS: ToolDef[] = registry
           // index — resolved only for a call that can use it (`callUsesSemantic`).
           ...(semantic ? { semantic } : {}),
           ...(research ? { research } : {}),
+          // `code_dossier` / `visualizer_show`: built only when this tool requires them.
+          ...knowledgeToolCaps(def.requires, root),
           ...(run?.signal ? { signal: run.signal } : {}),
           ...(run?.defaultRepo ? { defaultRepo: run.defaultRepo } : {}),
           ...(run?.runKey !== undefined ? { jobOwner: run.runKey } : {}),

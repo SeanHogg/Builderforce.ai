@@ -20,6 +20,7 @@
 
 import type { DomainLayout, LastRecording, PinpointMatchResult, RecordTracesProblem, RecordTracesResult, ReplicaState, RunTrace, RunTraceStep, RunTraces } from "@builderforce/agent-tools/knowledge";
 import type { CallSite, Finding, KEdge, KNode, KnowledgeGraph, ReviewFailure, ReviewProgress, ReviewReport, ReviewRun } from "@seanhogg/builderforce-memory/knowledge";
+import type { KnowledgeDossierCall } from "./knowledgeDossierProtocol";
 import type { WirePlan } from "./review/wirePlan";
 import type { TransferPart } from "../workers/boundedTransfer";
 import type { IndexLevelStatus } from "./indexLevels";
@@ -193,7 +194,8 @@ export type KnowledgeCall =
   // Apply it: `accept` names domain ids of the host's OWN recomputed proposal, never paths. Trust-gated; undone by `undoFix`.
   | { op: "organizeDomains"; rootId: string; folder: string; accept: string[] }
   // First-load triage: the timings of the recent scopes / lastSeen / load / baseline / syncStatus calls and the phase a load is in now.
-  | { op: "loadTrace" };
+  | { op: "loadTrace" }
+  | KnowledgeDossierCall;
 
 /** One phase of a traced call (`partitions`, `index`, `nearDuplicates`, `build`, `pack`, `server`, `notHere`) and how long it took. */
 export interface KnowledgeLoadPhase { phase: string; ms: number }

@@ -24,7 +24,7 @@ import { createRepoCapabilities } from "@builderforce/agent-tools/workspace";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
 import type { Capability, CapabilityProvider } from "@builderforce/agent-tools";
 
-import type { LocalResearchCapability, RepoSemanticCapability, RepoSymbolsCapability } from "@builderforce/agent-tools";
+import type { DossierCapability, LocalResearchCapability, RepoSemanticCapability, RepoSymbolsCapability, VisualizerViewCapability } from "@builderforce/agent-tools";
 import { desktopSemanticCapability } from "../context/desktopContext";
 import { createLocalShell } from "./localShell";
 import { workspaceSymbolIndex } from "../workspace/workspaceSymbols";
@@ -60,6 +60,10 @@ export const LOCAL_SURFACE_CAPS: ReadonlySet<Capability> = new Set<Capability>([
   // same `shell` this provider already backs; the capability is separate because what
   // a surface may push to a remote is a different question from whether it has a shell.
   "git.write",
+  // The code dossier (`code_dossier`) and the visualizer's view (`visualizer_show`): backed by the host
+  // (`knowledge/dossier/agentCaps.ts`), supplied per call through `LocalProviderOptions`.
+  "knowledge.dossier",
+  "visualizer.view",
 ]);
 
 /**
@@ -91,6 +95,10 @@ export interface LocalProviderOptions {
   semantic?: RepoSemanticCapability;
   /** The local model `local_research` asks (`localResearch/`). Absent ⇒ that tool refuses. */
   research?: LocalResearchCapability;
+  /** The six-questions dossier of a scope (host-backed, `knowledge/dossier/agentCaps.ts`). Absent ⇒ `code_dossier` refuses. */
+  dossier?: DossierCapability;
+  /** Puts a ViewSpec on the Visualization panel (host-backed). Absent ⇒ `visualizer_show` refuses. */
+  visualizer?: VisualizerViewCapability;
   /** The call's Stop — kills a running ripgrep and ends the fallback walk. */
   signal?: AbortSignal;
   /** The run's default checkout (`resolveDefaultRepo`), handed to the shell. */
@@ -117,5 +125,10 @@ export function buildLocalCapabilityProvider(root: string, options: LocalProvide
   const shell = { ...createLocalShell(rootResolved, { jobOwner: options.jobOwner }), ...(options.defaultRepo ? { defaultRepo: options.defaultRepo } : {}) };
 
   const semantic = options.semantic ?? desktopSemanticCapability(rootResolved, { adaptive: hostCostLeverOn("c4_adaptive_context") });
-  return { capabilities: LOCAL_SURFACE_CAPS, repoRead, repoWrite, symbols, semantic, shell, ...(options.research ? { research: options.research } : {}) };
+  return {
+    capabilities: LOCAL_SURFACE_CAPS, repoRead, repoWrite, symbols, semantic, shell,
+    ...(options.research ? { research: options.research } : {}),
+    ...(options.dossier ? { dossier: options.dossier } : {}),
+    ...(options.visualizer ? { visualizer: options.visualizer } : {}),
+  };
 }

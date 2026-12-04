@@ -5,6 +5,8 @@ import { WorkspaceSurface, type BrainInbound } from "../workspace/workspaceSurfa
 import { asVisualizationFrame } from "./visualizationInitFrame";
 import { KnowledgeBridge, setPendingKnowledgeFocus } from "../knowledge/knowledgeBridge";
 import { KNOWLEDGE_CALL, KNOWLEDGE_EDITOR, KNOWLEDGE_FOCUS, type KnowledgeCall, type KnowledgeEditorFrame, type KnowledgeFocusFrame } from "../knowledge/knowledgeProtocol";
+import { KNOWLEDGE_VIEW_APPLIED, type KnowledgeViewAppliedFrame } from "../knowledge/knowledgeDossierProtocol";
+import { viewBroker } from "../knowledge/dossier/viewBroker";
 import { editorFrameOf, sameFrame } from "../knowledge/knowledgeEditorFrame";
 import { messageOf } from "../shared/messageOf";
 
@@ -121,6 +123,11 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     if (current) current.post({ type: KNOWLEDGE_FOCUS, ...frame });
   }
 
+  /** Posts a frame to the open panel (nothing when none is open): `knowledge.view`. */
+  static postToCurrent(msg: unknown): void {
+    VisualizationPanel.current?.post(msg);
+  }
+
   /** Open (or reveal) the visualization panel in the editor area. Rejects when the
    *  board's session could not be resolved, so a caller can try again later. */
   static open(ctx: vscode.ExtensionContext): Promise<void> {
@@ -139,6 +146,8 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   }
 
   protected async onMessage(msg: BrainInbound): Promise<void> {
+    // The view applied a ViewSpec: the ask that sent it (`visualizer.view`) is answered.
+    if (msg.type === KNOWLEDGE_VIEW_APPLIED) return viewBroker.applied(msg as unknown as KnowledgeViewAppliedFrame);
     if (msg.type !== KNOWLEDGE_CALL) return this.surface.handle(msg);
     const { type: _type, id, ...call } = msg as unknown as KnowledgeCall & { type: string; id?: string };
     try {

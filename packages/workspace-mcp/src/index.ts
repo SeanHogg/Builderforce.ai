@@ -200,6 +200,8 @@ export function createWorkspaceMcpTools(resolve: ResolveWorkspace, options: Work
     fromTool("search", searchCodeTool),
     fromTool("symbol", findSymbolTool),
     fromTool("outline", fileOutlineTool),
+    // Who/what/where/when/why/how of a scope: the shared `code_dossier` tool over the host's `knowledge.dossier` capability.
+    fromTool("dossier", codeDossierTool),
     fromTool("map", repoMapTool, workspaceRepoMap),
     scopedTool("references", "Verify paths and definitions named in prose against the workspace.", {
       type: "object",

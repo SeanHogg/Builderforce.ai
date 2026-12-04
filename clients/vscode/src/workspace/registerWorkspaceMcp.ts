@@ -9,6 +9,7 @@ import { localBrainApplication } from "../localFirst/localFirstStore";
 import { createProjectMemoryMcpTools } from "../memory/projectMemoryMcp";
 import { getSelectedProject, onProjectChange } from "../project/projectState";
 import { knowledgeRootId } from "../knowledge/knowledgeRoots";
+import { dossierCapabilityFor } from "../knowledge/dossier/dossierHost";
 import { buildLocalCapabilityProvider } from "../tools/localCapabilities";
 import { findRipgrep } from "../tools/ripgrep";
 import { hostEmbedder } from "@builderforce/agent-tools/knowledge-index";
@@ -32,7 +33,7 @@ export function registerWorkspaceMcp(context: vscode.ExtensionContext, synchroni
       ? roots.find((folder) => relative(folder, requestedRoot) === "")
       : requestedRoot === undefined && roots.length === 1 ? roots[0] : undefined;
     if (!root) throw new Error("Choose an open, trusted workspace folder as projectRoot");
-    return { root, caps: buildLocalCapabilityProvider(root, { ripgrep: findRipgrep }) };
+    return { root, caps: buildLocalCapabilityProvider(root, { ripgrep: findRipgrep, dossier: dossierCapabilityFor(root) }) };
   }, { grammar: symbolGrammarOptions, watch: vscodeWatchPort(), rootId: knowledgeRootId, embedder: hostEmbedder });
   // The local store opens on the first memory call, not at registration: the listener and the
   // workspace tools never need it, and `localBrainApplication` memoizes per context.

@@ -15,7 +15,8 @@
 import * as vscode from "vscode";
 import { openWorkspace } from "../workspace/openWorkspace";
 import { onProjectChange } from "../project/projectState";
-import { VisualizationPanel } from "../panels/visualizationPanel";
+import { configureDossierHost } from "./dossier/dossierHost";
+import { configureVisualizerViewHost, showInVisualizer } from "./dossier/visualizerViewHost";
 import { rootIdOfSourceRef } from "@builderforce/agent-tools/knowledge";
 import { reviewArgumentOf, rootForPath } from "./knowledgeRoots";
 import { registerKnowledgePackCommands } from "./knowledgePackCommands";
@@ -57,6 +58,9 @@ export function checkPendingKnowledgeBinding(): Promise<void> {
 
 export function registerKnowledgeCommands(context: vscode.ExtensionContext): void {
   configureKnowledgeHost(context.workspaceState);
+  // The code dossier and `visualizer.view` read the extension's secrets and open its panel: configured once, here.
+  configureDossierHost(context);
+  configureVisualizerViewHost(context);
   // A sentinel the previous host left (it died mid-L3-pass) becomes a quarantine entry now, before any pass of this session begins.
   void recoverLeftoverSentinels(context.workspaceState, undefined, (_rootId, error) => { void reportExtensionError(error, { operation: "l3 sentinel adopt" }); }).catch((error: unknown) => { void reportExtensionError(error, { operation: "l3 sentinel recovery" }); });
   pending = pendingBinding({
@@ -91,7 +95,8 @@ export function registerKnowledgeCommands(context: vscode.ExtensionContext): voi
     vscode.commands.registerCommand("builderforce.openKnowledgeGraph", (args?: { focus?: unknown; rootId?: unknown }) => {
       const focus = Array.isArray(args?.focus) ? args.focus.filter((f): f is string => typeof f === "string") : [];
       const rootId = typeof args?.rootId === "string" ? args.rootId : focus.map(rootIdOfSourceRef).find((r): r is string => !!r);
-      return VisualizationPanel.openKnowledge(context, { focus, ...(rootId ? { rootId } : {}) });
+      // ONE path: the same `visualizer.view` the agent's `visualizer_show` tool and `/explain` use.
+      return showInVisualizer({ title: vscode.l10n.t("Knowledge graph"), view: "map", ...(focus.length > 0 ? { highlight: focus } : {}), pieces: [] }, rootId).then(() => undefined);
     }),
     // A selection change re-evaluates the link edge (the watcher owns it; never replicates directly).
     onProjectChange(() => { void pending?.check(); }),

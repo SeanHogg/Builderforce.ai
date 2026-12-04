@@ -28,6 +28,7 @@ import { KnowledgeSourceWatcher } from "./knowledgeSourceWatcher";
 import { BridgeTraces } from "./knowledgeBridgeTraces";
 import { rootSymbols, SymbolsGate } from "./knowledgeSymbols";
 import { openSource, readSource, readSourceAt } from "./sourcePort";
+import { knowledgeDossierOp } from "./dossier/dossierHost";
 import { tryRequestOf } from "./knowledgeTryRequestHost";
 import { rootById, type KnowledgeRoot } from "./knowledgeRoots";
 import { baselineOf, isGraph, scopeRows, targetRows, workspaceRoots } from "./knowledgeScopeRows";
@@ -265,6 +266,7 @@ export class KnowledgeBridge implements vscode.Disposable {
       // The code band: the root must be open here (`rootOf` throws); the path and lines are checked in `sourcePort.ts`.
       case "readSource": return readSource(this.rootOf(call.rootId), call.path, call.startLine, call.endLine);
       case "readSourceAt": return readSourceAt(this.rootOf(call.rootId), call.path, call.rev, call.startLine, call.endLine);
+      case "dossier": case "takeView": return knowledgeDossierOp(call);
       case "openSource": return openSource(this.rootOf(call.rootId), call.path, call.startLine, call.endLine);
     }
   }
