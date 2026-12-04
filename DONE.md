@@ -8,11 +8,11 @@
 - **Fix.**
   - **One walk per root.** Concurrent `backgroundPlan` calls on one root share one walk (`knowledge/sharedPlan.ts`). A joining caller takes on the plan detail and the walk's skipped folders.
   - **The heap gate covers the plan.** The indexer waits for admission before planning and shows `deferred: "memory"` while it waits (`planDeferred`, separate from the slice runner's flag). The scan uses resampled admission (`assertHostMemoryResampled`).
-  - **Nested folders belong to their own root.** One predicate (`nestedFolderRels` / `underNestedFolder` in `knowledgeRoots.ts`) keeps them out of the parent's listing, `rootModules` and the plan, and drops their events from the watcher and the indexer's coalescer.
+  - **Nested folders belong to their own root.** One predicate (`nestedFolderRels` / `nestedFolderMatcher` in `knowledgeRoots.ts`) keeps them out of the parent's listing, `rootModules` and the plan, and drops their events from the watcher and the indexer's coalescer.
   - **Batched removal.** Mass removal reaches the index in batches of 250 (`dropIndexedSources` in agent-tools `reviewRunner.ts`); a failed batch is reported and the rest still run.
   - **No god class.** `rootIndexer.ts` was split into `reconcileLoop.ts`, `unknownReconcile.ts`, `indexWaits.ts` and `rootIndexerPorts.ts`.
 - Every behaviour has a `regression:` test. The fix was reviewed by Sonnet once and by Opus twice (final verdict: SHIP).
-- **Follow-up (in flight).** The nested-folder predicate is recomputed for every watch path, and the walk-skipped registry is not cleared when a root is disposed. Both are being tidied in a follow-up commit.
+- **Follow-up (shipped).** The watch batch builds the nested-folder matcher once (`nestedFolderMatcher`), and the coalescer rejects paths outside the root before running the nested check. The walk-skipped registry is cleared when the indexer stops a root (`forgetWalkSkipped`). Records written by a person's review for a root with no running indexer live until the process ends (one small array per root).
 - **Stop-gap still in place.** `builderforce.knowledge.autoIndex` was turned off in the user's settings; turn it back on once a VSIX with this fix is installed.
 
 ## ✅ RESOLVED 2026-12-04 — WC-G014: VSIX `/launch` hung on "Reading the project files…"

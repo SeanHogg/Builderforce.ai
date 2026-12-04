@@ -14,6 +14,7 @@ import { BackgroundIndexer, L3_CHECK_MS, type IndexerHost } from "./backgroundIn
 import { COALESCE_MS, realClock } from "./indexBudget";
 import { indexerWatches, preemptBackground, requestL3, withdrawL3Request } from "./indexLevels";
 import type { KnowledgeRoot } from "./knowledgeRoots";
+import { recordWalkSkipped, walkSkippedFolders } from "./sharedPlan";
 
 const rootOf = (path: string): KnowledgeRoot => ({ rootId: `id:${path}`, title: path, rootPath: path, folderPath: path, rel: "" });
 
@@ -106,6 +107,38 @@ describe("BackgroundIndexer — one indexer per workspace folder (multi-root)", 
     expect(f.ports.get("id:/a")!.extractEdited).toHaveBeenCalledWith(["src/p.ts"]);
     expect(f.ports.get("id:/a")!.extractEdited).not.toHaveBeenCalledWith(expect.arrayContaining(["pkg/src/n.ts"]));
     expect(f.ports.get("id:/a/pkg")!.extractEdited).toHaveBeenCalledWith(["src/n.ts"]);
+    await bi.dispose();
+  });
+
+  it("regression: a watcher batch of many paths asks the workspace folders once, not once per path", async () => {
+    const f = fakeHost(["/a", "/a/pkg"]);
+    const folders = vi.spyOn(f.host, "folders");
+    const bi = new BackgroundIndexer(f.host);
+    bi.start(true);
+    await vi.advanceTimersByTimeAsync(10);
+    folders.mockClear();
+    f.watchers.get("/a")!(Array.from({ length: 200 }, (_, i) => `/a/src/f${i}.ts`));
+    expect(folders).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(COALESCE_MS + 20);
+    await bi.dispose();
+  });
+
+  it("regression: a stopped root forgets its recorded walk, so a later reader falls back to its own source's folders", async () => {
+    const f = fakeHost(["/a", "/b"]);
+    const bi = new BackgroundIndexer(f.host);
+    bi.start(true);
+    await vi.advanceTimersByTimeAsync(10);
+    const walked = [{ path: "pkg", reason: "nested-checkout" as const }];
+    const own = [{ path: "own", reason: "worktrees" as const }];
+    recordWalkSkipped("id:/a", walked);
+    recordWalkSkipped("id:/b", walked);
+    expect(walkSkippedFolders("id:/a", () => own)).toEqual(walked);
+
+    f.setFolders(["/b"]);
+    bi.syncFolders();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(walkSkippedFolders("id:/a", () => own)).toEqual(own); // stopped
+    expect(walkSkippedFolders("id:/b", () => own)).toEqual(walked); // still running
     await bi.dispose();
   });
 

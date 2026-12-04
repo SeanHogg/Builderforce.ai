@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { knowledgeRootId, legacyRootIdOf, nestedFolderRels, rootById, underNestedFolder } from "./knowledgeRoots";
+import { knowledgeRootId, legacyRootIdOf, nestedFolderMatcher, nestedFolderRels, rootById } from "./knowledgeRoots";
 
 let dir = "";
 let outside = "";
@@ -73,21 +73,35 @@ describe("nestedFolderRels", () => {
   });
 });
 
-describe("underNestedFolder", () => {
+describe("nestedFolderMatcher", () => {
+  const folders = [{ path: "/ws" }, { path: "/ws/pkg" }, { path: "/ws/other" }];
+
+  it("regression: one matcher answers every path of a batch (nested, own, outside)", () => {
+    const matcher = nestedFolderMatcher("/ws", folders, false);
+    const paths = ["/ws/pkg/a.ts", "/ws/other/deep/b.ts", "/ws/src/c.ts", "/elsewhere/d.ts", "/ws/pkgx/e.ts"];
+    expect(paths.map(matcher)).toEqual([true, true, false, false, false]);
+  });
+
+  it("regression: a root with no nested folders matches nothing", () => {
+    expect(nestedFolderMatcher("/ws/pkg", folders, false)("/ws/pkg/a.ts")).toBe(false);
+  });
+});
+
+describe("nestedFolderMatcher: which paths belong to a nested root", () => {
   const at = (...paths: string[]) => paths.map((path) => ({ path }));
   const folders = at("/ws", "/ws/pkg");
 
   it("regression: a path at or under a nested workspace folder belongs to that folder's root, not the parent's", () => {
-    expect(underNestedFolder("/ws/pkg", "/ws", folders, false)).toBe(true);
-    expect(underNestedFolder("/ws/pkg/src/a.ts", "/ws", folders, false)).toBe(true);
-    expect(underNestedFolder("/ws/src/a.ts", "/ws", folders, false)).toBe(false);
-    expect(underNestedFolder("/ws/pkg2/a.ts", "/ws", folders, false)).toBe(false);
+    expect(nestedFolderMatcher("/ws", folders, false)("/ws/pkg")).toBe(true);
+    expect(nestedFolderMatcher("/ws", folders, false)("/ws/pkg/src/a.ts")).toBe(true);
+    expect(nestedFolderMatcher("/ws", folders, false)("/ws/src/a.ts")).toBe(false);
+    expect(nestedFolderMatcher("/ws", folders, false)("/ws/pkg2/a.ts")).toBe(false);
   });
 
   it("regression: the nested folder's own root keeps its paths, and slash and case follow nestedFolderRels", () => {
-    expect(underNestedFolder("/ws/pkg/src/a.ts", "/ws/pkg", folders, false)).toBe(false);
-    expect(underNestedFolder("\\ws\\pkg\\src\\a.ts", "/ws", folders, false)).toBe(true);
-    expect(underNestedFolder("/ws/PKG/a.ts", "/ws", folders, true)).toBe(true);
-    expect(underNestedFolder("/ws/PKG/a.ts", "/ws", folders, false)).toBe(false);
+    expect(nestedFolderMatcher("/ws/pkg", folders, false)("/ws/pkg/src/a.ts")).toBe(false);
+    expect(nestedFolderMatcher("/ws", folders, false)("\\ws\\pkg\\src\\a.ts")).toBe(true);
+    expect(nestedFolderMatcher("/ws", folders, true)("/ws/PKG/a.ts")).toBe(true);
+    expect(nestedFolderMatcher("/ws", folders, false)("/ws/PKG/a.ts")).toBe(false);
   });
 });

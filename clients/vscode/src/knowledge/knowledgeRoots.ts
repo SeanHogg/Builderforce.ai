@@ -65,6 +65,9 @@ export const same = (a: string, b: string, caseInsensitive: boolean = CASE_INSEN
 export const inside = (child: string, parent: string, caseInsensitive: boolean = CASE_INSENSITIVE): boolean =>
   same(child, parent, caseInsensitive) || (child.length > parent.length && same(child.slice(0, parent.length + 1), `${parent}/`, caseInsensitive));
 
+/** `slash` first: a Windows-style path normalises on every platform (`\` is a filename character to a POSIX `path.resolve`). */
+const resolved = (p: string): string => slash(path.resolve(slash(p)));
+
 /**
  * Root-relative paths of the open workspace folders strictly inside `rootPath`. Each is indexed by its OWN root, so the parent's
  * walk leaves it out. Compared like every root path (`inside` over `slash`ed paths, case-insensitive where the file system is):
@@ -72,8 +75,6 @@ export const inside = (child: string, parent: string, caseInsensitive: boolean =
  * `realpath`ed: a symlinked or junctioned nested folder (its workspace path not under the root's by name) is NOT detected.
  */
 export function nestedFolderRels(rootPath: string, folders: readonly WorkspaceFolderRef[], caseInsensitive: boolean = CASE_INSENSITIVE): string[] {
-  // `slash` first: a Windows-style path normalises on every platform (`\` is a filename character to a POSIX `path.resolve`).
-  const resolved = (p: string): string => slash(path.resolve(slash(p)));
   const root = resolved(rootPath);
   const rels = [...new Set(folders
     .map((f) => resolved(f.path))
@@ -84,13 +85,18 @@ export function nestedFolderRels(rootPath: string, folders: readonly WorkspaceFo
 }
 
 /**
- * Whether `absPath` is, or lies under, a workspace folder nested inside `rootPath` — the ONE "belongs to another root" test: the
- * directory source's walk and watch and the indexer's watcher all ask it (over {@link nestedFolderRels}).
+ * The ONE "belongs to another root" test, built ONCE per watch batch: the nested folders' prefixes are worked out here (over
+ * {@link nestedFolderRels}), so each path of a batch costs one resolve and a few string compares, not a rebuild of the set. The
+ * directory source's watch and the indexer's watcher both ask it. Returns whether `abs` is, or lies under, a nested workspace folder.
  */
-export function underNestedFolder(absPath: string, rootPath: string, folders: readonly WorkspaceFolderRef[], caseInsensitive: boolean = CASE_INSENSITIVE): boolean {
-  const target = slash(path.resolve(slash(absPath)));
-  const root = slash(path.resolve(slash(rootPath)));
-  return nestedFolderRels(rootPath, folders, caseInsensitive).some((rel) => inside(target, `${root}/${rel}`, caseInsensitive));
+export function nestedFolderMatcher(rootPath: string, folders: readonly WorkspaceFolderRef[], caseInsensitive: boolean = CASE_INSENSITIVE): (abs: string) => boolean {
+  const root = resolved(rootPath);
+  const prefixes = nestedFolderRels(rootPath, folders, caseInsensitive).map((rel) => `${root}/${rel}`);
+  if (prefixes.length === 0) return () => false;
+  return (abs) => {
+    const target = resolved(abs);
+    return prefixes.some((prefix) => inside(target, prefix, caseInsensitive));
+  };
 }
 
 const folderName = (folder: string): string => path.basename(folder) || "workspace";

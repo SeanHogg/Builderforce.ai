@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { memoryHashCache, sha256Hex } from "@seanhogg/builderforce-memory/knowledge";
 import { createDirectorySource, EVENT_LOOP_YIELD_EVERY, withEventLoopYield, type KnowledgeFs } from "./vscodeDirectorySource";
 
@@ -158,6 +158,17 @@ describe("the editor's DirectorySource with nested workspace folders", () => {
     own.watch!((paths) => seenOwn.push(paths));
     emit(["/ws/src/a.ts", "/ws/pkg/b.ts"]);
     expect(seenOwn).toEqual([["b.ts"]]);
+  });
+
+  it("regression: a watch batch builds the nested-folder matcher once, not once per path", () => {
+    const { fs, emit } = fakeFs(tree);
+    const asked = vi.fn(folders);
+    const source = createDirectorySource({ fs, rootPath: "/ws", rootId: "ws", title: "ws", yieldEvery: 0, workspaceFolders: asked });
+    const seen: string[][] = [];
+    source.watch!((paths) => seen.push(paths));
+    emit(Array.from({ length: 300 }, (_, i) => `/ws/src/f${i}.ts`));
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(seen[0]).toHaveLength(300);
   });
 
   it("the nested folder's own root still lists its files, and a root with no nested folders is unchanged", async () => {

@@ -36,7 +36,8 @@ import { PRIORITY } from "./indexScheduler";
 import { PathCoalescer } from "./indexWatcher";
 import { registerL3Runner } from "./l3Tasks";
 import { vscodeKnowledgeFs } from "./knowledgeFs";
-import { pathKey, rootForPath, underNestedFolder, type KnowledgeRoot } from "./knowledgeRoots";
+import { nestedFolderMatcher, pathKey, rootForPath, type KnowledgeRoot } from "./knowledgeRoots";
+import { forgetWalkSkipped } from "./sharedPlan";
 import { log, workspaceFolders } from "./knowledgeService";
 import { RootIndexer, type IndexRootPorts, type IndexTelemetry } from "./rootIndexer";
 import { AUTO_INDEX_SETTING, autoIndexOn, indexesFolder, visualizerSessions } from "./visualizerSession";
@@ -153,7 +154,7 @@ export class BackgroundIndexer {
       // ONE heap gate: over budget a pass is deferred and asks again (`hostHeapBudget.ts`).
       admit: () => admitHeavy("indexer.pass").admitted,
     });
-    const stopWatch = this.host.watch(root.rootPath, (paths) => this.coalescer.push(root, paths, (abs) => underNestedFolder(abs, root.rootPath, this.host.folders())));
+    const stopWatch = this.host.watch(root.rootPath, (paths) => this.coalescer.push(root, paths, nestedFolderMatcher(root.rootPath, this.host.folders())));
     const stopPreempt = registerBackgroundPreemptor(root.rootId, () => indexer.preempt());
     const stopRequests = registerL3Requester(root.rootId, { request: (scope, opts) => indexer.requestL3(scope, opts), withdraw: (scope) => indexer.withdrawL3(scope) });
     this.roots.set(root.rootId, { root, indexer, ports, stopWatch, unregister: () => { stopPreempt(); stopRequests(); } });
@@ -171,7 +172,7 @@ export class BackgroundIndexer {
       held.ports.dispose();
       // Only once nothing of this indexer writes any more: the live view's own watcher takes over from here — unless the
       // root was started again meanwhile (a folder removed and re-added), whose new indexer is the root's watcher.
-      if (!this.roots.has(rootId)) setIndexerWatching(rootId, false);
+      if (!this.roots.has(rootId)) { setIndexerWatching(rootId, false); forgetWalkSkipped(rootId); }
     }
   }
 

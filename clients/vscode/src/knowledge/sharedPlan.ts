@@ -18,6 +18,11 @@ export function recordWalkSkipped(rootId: string, skipped: SkippedFolders): void
   walkSkipped.set(rootId, [...skipped]);
 }
 
+/** Drops the root's record (its indexer stopped): a later reader falls back to its own source's folders. */
+export function forgetWalkSkipped(rootId: string): void {
+  walkSkipped.delete(rootId);
+}
+
 /** The folders the root's latest walk skipped, whoever walked it; `own` (this source's) when none has been recorded yet. */
 export function walkSkippedFolders(rootId: string, own: () => SkippedFolders): SkippedFolders {
   return walkSkipped.get(rootId) ?? own();

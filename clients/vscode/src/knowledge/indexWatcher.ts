@@ -40,14 +40,14 @@ export class PathCoalescer {
 
   /**
    * Absolute paths a watcher reported under `root`. Paths outside it, or never indexed, are dropped here, and so are those
-   * `excluded` (the caller's "belongs to another root": a workspace folder nested inside this one, `underNestedFolder`).
+   * `excluded` (the caller's "belongs to another root": a workspace folder nested inside this one, `nestedFolderMatcher`).
    */
   push(root: WatchedRoot, absPaths: readonly string[], excluded?: (abs: string) => boolean): void {
     let added = false;
     for (const abs of absPaths) {
-      if (excluded?.(abs)) continue;
+      // Outside the root or never indexed first (cheap string work); the nested-folder test only for what survives.
       const rel = relativeUnder(root.rootPath, abs);
-      if (rel === undefined || !indexedPath(rel)) continue;
+      if (rel === undefined || !indexedPath(rel) || excluded?.(abs)) continue;
       let set = this.pending.get(root.rootId);
       if (!set) this.pending.set(root.rootId, (set = new Set()));
       set.add(rel);

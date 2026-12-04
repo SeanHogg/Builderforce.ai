@@ -12,7 +12,7 @@
 import { createFsDirectorySource, type FsDirectorySource, type FsDirectorySourceOptions, type KnowledgeFs } from "@builderforce/agent-tools/knowledge";
 import { CONTENT_HASH_RULE, DEFAULT_MAX_FILE_BYTES, type HashCache } from "@seanhogg/builderforce-memory/knowledge";
 import { EDITOR_WORKSPACE_SKIP_DIRS } from "../workspace/hostSkipDirs";
-import { nestedFolderRels, pathKey, underNestedFolder, type WorkspaceFolderRef } from "./knowledgeRoots";
+import { nestedFolderMatcher, nestedFolderRels, pathKey, type WorkspaceFolderRef } from "./knowledgeRoots";
 import { nodeContentHash } from "./nodeSha256";
 
 export type { KnowledgeFs };
@@ -86,7 +86,8 @@ function withoutNestedFolders(fs: KnowledgeFs, rootPath: string, folders: () => 
       // The same rule on the watch: an edit under a nested folder is that folder's own root's, never this root's.
       ...(fs.watch ? {
         watch: (base: string, cb: (paths: string[]) => void) => fs.watch!(base, (paths) => {
-          const kept = paths.filter((p) => !underNestedFolder(p, rootPath, folders()));
+          const nestedHere = nestedFolderMatcher(rootPath, folders()); // once per batch, not per path
+          const kept = paths.filter((p) => !nestedHere(p));
           if (kept.length > 0) cb(kept);
         }),
       } : {}),
