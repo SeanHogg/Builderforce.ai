@@ -174,6 +174,7 @@ describe("the platform stays on the gateway when the model does not", () => {
   // the two questions are answered — and they must be answered by DIFFERENT seams.
   const ports = stripComments(fs.readFileSync(path.join(SRC, "brain/brainRunHostPorts.ts"), "utf8"));
   const catalog = stripComments(fs.readFileSync(path.join(SRC, "platform/platformTools.ts"), "utf8"));
+  const runStream = stripComments(fs.readFileSync(path.join(SRC, "brain/runStream.ts"), "utf8"));
 
   it("fetches the tool catalogue from the gateway, never from the route's endpoint", () => {
     expect(ports).toContain("brainToolCatalog(");
@@ -186,7 +187,10 @@ describe("the platform stays on the gateway when the model does not", () => {
 
   it("keeps the run's transport free to be the local one", () => {
     // The whole point: the completion goes to the machine, the catalogue does not.
-    expect(ports).toMatch(/routeStream\(await resolveModelRoute\(secrets, \{ turn: true, \.\.\.\(choice \? \{ choice \} : \{\}\) \}\)/);
+    // The panel's run host delegates its transport to routeStreamForRun…
+    expect(ports).toContain("routeStreamForRun(secrets, onFallback, choice)");
+    // …which resolves the turn's own route, the local one included.
+    expect(runStream).toContain("resolveModelRoute(secrets, { turn: true, ...(choice ? { choice } : {}) })");
   });
 
   it("starts provisioning a local model only from a turn — never from a panel opening or a scan", () => {
@@ -209,7 +213,8 @@ describe("the platform stays on the gateway when the model does not", () => {
     // The seam hands the shared step the surface's handler…
     expect(routing).toContain("...(onFallback ? { onFallback } : {})");
     // …the panel's run host passes one that announces the notice to that chat's panel…
-    expect(ports).toMatch(/routeStream\(await resolveModelRoute\(secrets, \{ turn: true, [^\n]+\}\), await getApiKey\(secrets\), onFallback\)/);
+    expect(ports).toContain("routeStreamForRun(secrets, onFallback, choice)");
+    expect(runStream).toContain("routeStream(route, await getApiKey(secrets), onFallback)");
     expect(host).toContain('type: "run.modelFallback"');
     // …and the participant writes the line into its own response.
     expect(participantRun).toContain('message.type === "run.modelFallback") opts.onModelFallback(message.from, message.reason)');
