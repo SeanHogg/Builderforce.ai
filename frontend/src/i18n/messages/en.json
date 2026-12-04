@@ -40560,7 +40560,6 @@
       "analyzerPending": "{tool} still measuring",
       "analyzerDataStale": "{tool} data is out of date",
       "noAnalyzerHost": "This editor does not run the analyzers",
-      "untrustedWorkspace": "Not run in an untrusted workspace",
       "outputTooLarge": "The tool printed too much output",
       "noDatabase": "No offline vulnerability database yet",
       "noConfig": "The repository has no rules for this tool",

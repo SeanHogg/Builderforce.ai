@@ -21,7 +21,7 @@ const articleLinks = () =>
   });
 
 describe('BlogPageClient with the Daily AI Brief card mounted', () => {
-  beforeEach(() => api.getLatestBrief.mockReset());
+  beforeEach(() => { api.getLatestBrief.mockReset(); });
 
   it('regression: the blog list still pages its articles when a brief exists', async () => {
     api.getLatestBrief.mockResolvedValue({

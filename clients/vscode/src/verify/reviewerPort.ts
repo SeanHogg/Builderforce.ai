@@ -209,9 +209,13 @@ export function createReviewerPort(deps: ReviewerDeps): ReviewerPort {
 
 /** `run` with a signal that aborts at the deadline, rejecting "review timeout" if it has not settled by then (the shared deadline rule). */
 async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
+  const timedOut = (): Error => new Error("review timeout");
   const { signal, dispose } = deadlineSignal(ms);
   try {
-    return await withinMsOrThrow(run(signal), ms, () => new Error("review timeout"));
+    const result = await withinMsOrThrow(run(signal), ms, timedOut);
+    // The deadline's abort can settle the work before the race's own timer fires: a result after the abort is late.
+    if (signal.aborted) throw timedOut();
+    return result;
   } finally {
     dispose();
   }

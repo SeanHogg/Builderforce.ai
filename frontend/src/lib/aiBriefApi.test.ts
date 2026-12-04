@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const transport = vi.hoisted(() => ({ apiRequest: vi.fn() }));
@@ -21,7 +22,7 @@ describe('briefQueryString', () => {
 });
 
 describe('aiBriefApi', () => {
-  beforeEach(() => transport.apiRequest.mockReset());
+  beforeEach(() => { transport.apiRequest.mockReset(); });
 
   it('regression: a 404 on latest resolves to null instead of throwing', async () => {
     transport.apiRequest.mockRejectedValue(new ApiRequestError('no_issue', 404));

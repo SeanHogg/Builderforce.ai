@@ -22,7 +22,7 @@ const issue = (overrides: Partial<BriefIssueDto> = {}): BriefIssueDto => ({
 });
 
 describe('DailyBriefCard', () => {
-  beforeEach(() => api.getLatestBrief.mockReset());
+  beforeEach(() => { api.getLatestBrief.mockReset(); });
 
   it('renders nothing when there is no issue', async () => {
     api.getLatestBrief.mockResolvedValue(null);

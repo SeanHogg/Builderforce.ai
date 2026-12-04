@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { MEMORY_SESSION_DIR } from "@seanhogg/builderforce-memory/workspace";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { BuilderForceAgentsConfig } from "../../../config/config.js";
 import { makeTempWorkspace, writeWorkspaceFile } from "../../../test-helpers/workspace.js";
@@ -56,7 +57,7 @@ async function runNewWithPreviousSessionEntry(params: {
 
   await handler(event);
 
-  const memoryDir = path.join(params.tempDir, ".builderforce", "memory");
+  const memoryDir = path.join(params.tempDir, ".builderforce", MEMORY_SESSION_DIR);
   const files = await fs.readdir(memoryDir);
   const memoryContent =
     files.length > 0 ? await fs.readFile(path.join(memoryDir, files[0]), "utf-8") : "";
@@ -122,7 +123,7 @@ describe("session-memory hook", () => {
     await handler(event);
 
     // Memory directory should not be created for non-command events
-    const memoryDir = path.join(tempDir, ".builderforce", "memory");
+    const memoryDir = path.join(tempDir, ".builderforce", MEMORY_SESSION_DIR);
     await expect(fs.access(memoryDir)).rejects.toThrow();
   });
 
@@ -136,7 +137,7 @@ describe("session-memory hook", () => {
     await handler(event);
 
     // Memory directory should not be created for other commands
-    const memoryDir = path.join(tempDir, ".builderforce", "memory");
+    const memoryDir = path.join(tempDir, ".builderforce", MEMORY_SESSION_DIR);
     await expect(fs.access(memoryDir)).rejects.toThrow();
   });
 

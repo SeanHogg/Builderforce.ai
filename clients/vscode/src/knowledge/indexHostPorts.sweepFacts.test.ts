@@ -20,7 +20,10 @@ vi.mock("@builderforce/agent-tools/knowledge", () => ({
 vi.mock("@builderforce/agent-tools/node-git-history", () => ({ recentCommits: vi.fn() }));
 vi.mock("@builderforce/agent-tools/prefetch", () => ({ readPartitions: vi.fn() }));
 vi.mock("@builderforce/agent-tools/node-knowledge-store", () => ({ sqliteCandidateRows: () => ({}), sqliteFactStore: () => ({}) }));
-vi.mock("@seanhogg/builderforce-memory/knowledge", () => ({ ignoreSourcesOf: () => [] }));
+vi.mock("@seanhogg/builderforce-memory/knowledge", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@seanhogg/builderforce-memory/knowledge")>()),
+  ignoreSourcesOf: () => [],
+}));
 vi.mock("../tools/localCapabilities", () => ({ buildLocalCapabilityProvider: () => ({}) }));
 vi.mock("../workspace/workspaceSymbols", () => ({ symbolGrammarOptions: () => ({}) }));
 vi.mock("./activeRuns", () => ({ anyRunActive: () => false }));

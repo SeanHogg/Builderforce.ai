@@ -88,7 +88,7 @@ export class RootIndexer {
     });
     this.unknown = new UnknownReconcile({
       clock: deps.clock, reconcile: () => this.reconcile(), disposed: () => this.disposed, log: deps.log,
-      ...(deps.ports.wouldList ? { wouldList: (paths: readonly string[]) => deps.ports.wouldList!(paths) } : {}),
+      wouldList: async (paths: readonly string[]) => (deps.ports.wouldList ? deps.ports.wouldList(paths) : [...paths]),
     });
     this.passes = new PassGuard(deps.clock, () => this.runner.settled(), () => { if (!this.disposed) void this.runner.kick(); });
     this.near = new NearPriority({

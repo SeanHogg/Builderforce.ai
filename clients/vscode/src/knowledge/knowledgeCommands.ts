@@ -16,7 +16,10 @@ import * as vscode from "vscode";
 import { openWorkspace } from "../workspace/openWorkspace";
 import { onProjectChange } from "../project/projectState";
 import { configureDossierHost } from "./dossier/dossierHost";
+import { dossierHostPorts } from "./dossier/dossierHostPorts";
 import { configureVisualizerViewHost, showInVisualizer } from "./dossier/visualizerViewHost";
+import { VisualizationPanel } from "../panels/visualizationPanel";
+import { KNOWLEDGE_VIEW } from "./knowledgeDossierProtocol";
 import { rootIdOfSourceRef } from "@builderforce/agent-tools/knowledge";
 import { reviewArgumentOf, rootForPath } from "./knowledgeRoots";
 import { registerKnowledgePackCommands } from "./knowledgePackCommands";
@@ -59,8 +62,11 @@ export function checkPendingKnowledgeBinding(): Promise<void> {
 export function registerKnowledgeCommands(context: vscode.ExtensionContext): void {
   configureKnowledgeHost(context.workspaceState);
   // The code dossier and `visualizer.view` read the extension's secrets and open its panel: configured once, here.
-  configureDossierHost(context);
-  configureVisualizerViewHost(context);
+  configureDossierHost(dossierHostPorts(context));
+  configureVisualizerViewHost(async (frame) => {
+    await VisualizationPanel.openKnowledge(context, { focus: frame.spec.highlight ?? [], ...(frame.rootId ? { rootId: frame.rootId } : {}) });
+    VisualizationPanel.postToCurrent({ type: KNOWLEDGE_VIEW, ...frame });
+  });
   // A sentinel the previous host left (it died mid-L3-pass) becomes a quarantine entry now, before any pass of this session begins.
   void recoverLeftoverSentinels(context.workspaceState, undefined, (_rootId, error) => { void reportExtensionError(error, { operation: "l3 sentinel adopt" }); }).catch((error: unknown) => { void reportExtensionError(error, { operation: "l3 sentinel recovery" }); });
   pending = pendingBinding({

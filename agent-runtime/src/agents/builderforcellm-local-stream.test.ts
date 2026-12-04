@@ -10,6 +10,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { MEMORY_SESSION_DIR } from "@seanhogg/builderforce-memory/workspace";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { classifyLocalBrainRequest } from "./builderforcellm-local-stream.js";
 import { loadBuilderForceAgentsMemory } from "./transformers-stream.js";
@@ -63,8 +64,8 @@ describe("loadBuilderForceAgentsMemory", () => {
     expect(result).not.toContain("Personal data.");
   });
 
-  it("loads today's daily note from workspace/memory/", async () => {
-    const memDir = path.join(resolveAgentRuntimeDir(tmpDir), "memory");
+  it("loads today's daily note from the session memory dir", async () => {
+    const memDir = path.join(resolveAgentRuntimeDir(tmpDir), MEMORY_SESSION_DIR);
     await fs.mkdir(memDir, { recursive: true });
     const today = new Date().toISOString().slice(0, 10);
     await fs.writeFile(path.join(memDir, `${today}.md`), "Today I did X.", "utf-8");

@@ -1,12 +1,7 @@
 import type { KnowledgeGraph } from "@seanhogg/builderforce-memory/knowledge";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../knowledgeService", () => ({ loadGraph: vi.fn(), log: vi.fn(), workspaceFolders: () => [] }));
-vi.mock("../knowledgeRoots", () => ({
-  knowledgeRootId: () => "mine",
-  rootById: (id: string) => (id === "mine" ? { rootPath: "/mine" } : undefined),
-}));
-vi.mock("../sourcePort", () => ({ MAX_SOURCE_FILE_BYTES: 1, resolveInsideRoot: vi.fn() }));
+vi.mock("../knowledgeRoots", () => ({ knowledgeRootId: () => "mine" }));
 
 import { dossierCapabilityFor } from "./dossierHost";
 import { KnowledgeDossier } from "./knowledgeDossier";
@@ -20,7 +15,7 @@ const graph: KnowledgeGraph = {
 
 const service = (): KnowledgeDossier => new KnowledgeDossier({
   graphOf: async () => ({ graph, version: "v1" }),
-  rootPath: () => undefined,
+  rootPath: (id) => (id === "mine" ? "/mine" : undefined),
   headOf: async () => undefined,
   historyOf: async () => undefined,
   readText: async () => undefined,

@@ -9,7 +9,7 @@
  *   - the text: files from disk, contained in the root (`resolveInsideRoot`).
  *
  * A dossier is derived data: cached per (graph version, head sha, scope, facets), never stored. Pure over {@link DossierPorts}
- * (the vscode-bound ports are `dossierHost.ts`), so it is tested without the editor.
+ * (the vscode-bound ports are `dossierHostPorts.ts`), so it is tested without the editor.
  */
 
 import type { KnowledgeGraph } from "@seanhogg/builderforce-memory/knowledge";
@@ -59,6 +59,11 @@ export class KnowledgeDossier {
   private readonly histories = new BoundedCache<readonly HistoryCommit[]>(HISTORY_CACHE_KEPT);
 
   constructor(private readonly ports: DossierPorts) {}
+
+  /** A root a caller names must be one an open workspace folder holds. */
+  isOpenRoot(rootId: string): boolean {
+    return this.ports.rootPath(rootId) !== undefined;
+  }
 
   async dossier(args: DossierArgs): Promise<CodeDossier> {
     const { rootId, facets } = args;

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { RunKnowledgeRecorder } from "@builderforce/agent-tools";
+import { MEMORY_SESSION_DIR } from "@seanhogg/builderforce-memory/workspace";
 import { emitAgentEvent } from "./agent-events.js";
 import {
   buildKnowledgeMemoryEntry,
@@ -207,11 +208,13 @@ describe("on-prem finish path records verify without a shell", () => {
     call("r1", "read_file", "src/seen.ts", false);
     emitAgentEvent({ runId: "rec", stream: "lifecycle", data: { phase: "end" } });
 
-    const memDir = join(dir, ".builderforce", "memory");
+    const memDir = join(dir, ".builderforce", MEMORY_SESSION_DIR);
     let text = "";
     for (let i = 0; i < 50 && !text; i++) {
       await new Promise((r) => setTimeout(r, 10));
-      const files = await readdir(memDir).catch(() => [] as string[]);
+      const files = (await readdir(memDir).catch(() => [] as string[])).filter((f) =>
+        f.endsWith(".md"),
+      );
       if (files[0]) text = await readFile(join(memDir, files[0]), "utf-8");
     }
     expect(text).toContain("**Edited**: src/ok.ts");
