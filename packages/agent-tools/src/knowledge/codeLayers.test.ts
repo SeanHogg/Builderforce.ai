@@ -181,6 +181,11 @@ describe('manifest entry points', () => {
     expect([...manifestEntryPaths(new Map([['edge/wrangler.jsonc', jsonc]]))]).toEqual(['edge/src/index.ts']);
   });
 
+  it('regression: wrangler.toml is read by the shared toml reader (literal string, trailing comment, no top-level main)', () => {
+    expect([...manifestEntryPaths(new Map([['a/wrangler.toml', "main = 'src/w.ts' # entry\n"]]))]).toEqual(['a/src/w.ts']);
+    expect([...manifestEntryPaths(new Map([['b/wrangler.toml', 'name = "x"\n[env.prod]\nmain = "src/p.ts"\n']]))]).toEqual([]);
+  });
+
   it('regression: a literal Vite rollupOptions.input names the entry, and its html input is read for module scripts', async () => {
     const vite = 'export default defineConfig({ build: { rollupOptions: { input: { main: "index.html", admin: \'admin/admin.html\', worker: "src/sw.ts" } } } });';
     const source = files({

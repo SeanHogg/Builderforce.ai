@@ -19,6 +19,8 @@
 import {
   type FetchLike,
   type RepoCommit,
+  type RepoCommitAuthor,
+  type RepoCommitFile,
   type RepoFileRead,
   type RepoSource,
   type RepoSourceConfig,
@@ -26,19 +28,46 @@ import {
   RepoSourceError,
 } from './repoSourceBase';
 import { deriveLanguagesFromTree } from './languageWeighting';
-import { parseBitbucketServerBrowse, resolveRepoApiTarget, type RepoApiTarget } from '../repoApiTarget';
+import { bitbucketServerPathString, parseBitbucketServerBrowse, resolveRepoApiTarget, type RepoApiTarget } from '../repoApiTarget';
 
 interface BbRepo { mainbranch?: { name?: string } }
 interface BbSrcNode { path?: string; type?: string; size?: number }
 interface BbSrcPage { values?: BbSrcNode[]; next?: string }
-interface BbCommit { hash?: string; message?: string; date?: string }
+interface BbCommit { hash?: string; message?: string; date?: string; author?: { raw?: string; user?: { nickname?: string } } }
 interface BbCommitPage { values?: BbCommit[] }
+interface BbDiffstat { status?: string; new?: { path?: string } | null; old?: { path?: string } | null }
+interface BbDiffstatPage { values?: BbDiffstat[] }
+interface BsChange { path?: { toString?: unknown; components?: unknown; name?: unknown } | null; type?: string }
+interface BsChangePage { values?: BsChange[] }
 
 /** Server's `/files` listing: a page of repo-relative file PATHS (strings). */
 interface BsFilesPage { values?: string[]; isLastPage?: boolean; nextPageStart?: number | null }
-interface BsCommit { id?: string; message?: string; authorTimestamp?: number }
+interface BsCommit { id?: string; message?: string; authorTimestamp?: number; author?: { name?: string; emailAddress?: string } }
 interface BsCommitPage { values?: BsCommit[] }
 interface BsDefaultBranch { displayId?: string; id?: string }
+
+/** Cloud's `author.raw` is `Name <email>`; a raw with no address is a bare name. */
+export function parseBitbucketAuthorRaw(raw: string | undefined, nickname?: string): RepoCommitAuthor | undefined {
+  const text = (raw ?? '').trim();
+  if (!text) return undefined;
+  const m = /^(.*?)\s*<([^>]*)>\s*$/.exec(text);
+  return { name: (m ? m[1] : text).trim(), email: m ? m[2].trim() : '', ...(nickname ? { login: nickname } : {}) };
+}
+
+/** Cloud diffstat `status` as the shared status. */
+export function bitbucketCloudStatus(status: string | undefined): RepoCommitFile['status'] {
+  return status === 'added' || status === 'removed' || status === 'renamed' ? status : 'modified';
+}
+
+/** Server `/changes` `type` as the shared status (`COPY` is a new path). */
+export function bitbucketServerStatus(type: string | undefined): RepoCommitFile['status'] {
+  switch (type) {
+    case 'ADD': case 'COPY': return 'added';
+    case 'DELETE': return 'removed';
+    case 'MOVE': return 'renamed';
+    default: return 'modified';
+  }
+}
 
 /** Pages we will walk on either edition before declaring the listing truncated. */
 const MAX_TREE_PAGES = 20;
@@ -231,12 +260,35 @@ export class BitbucketRepoSource implements RepoSource {
         message: c.message ?? '',
         // Server dates are epoch MILLISECONDS; the shared shape is an ISO string.
         date: typeof c.authorTimestamp === 'number' ? new Date(c.authorTimestamp).toISOString() : '',
+        ...(c.author?.name || c.author?.emailAddress ? { author: { name: c.author.name ?? '', email: c.author.emailAddress ?? '' } } : {}),
       }));
     }
     const { ok, body } = await this.getJson<BbCommitPage>(
       `${this.api.repoBase}/commits/${encodeURIComponent(ref)}?pagelen=${Math.min(limit, 100)}`,
     );
     if (!ok || !Array.isArray(body?.values)) return [];
-    return body!.values!.map((c) => ({ sha: c.hash ?? '', message: c.message ?? '', date: c.date ?? '' }));
+    return body!.values!.map((c) => {
+      const author = parseBitbucketAuthorRaw(c.author?.raw, c.author?.user?.nickname);
+      return { sha: c.hash ?? '', message: c.message ?? '', date: c.date ?? '', ...(author ? { author } : {}) };
+    });
+  }
+
+  /** Cloud `/diffstat/{sha}`, Server `/commits/{sha}/changes` — one page of up to 100 files. */
+  async listCommitFiles(sha: string): Promise<RepoCommitFile[]> {
+    if (this.isServer) {
+      const { ok, status, body } = await this.getJson<BsChangePage>(`${this.api.repoBase}/commits/${encodeURIComponent(sha)}/changes?limit=100`);
+      if (!ok) throw new RepoSourceError('bitbucket', status, `commit ${sha} changes fetch failed`);
+      return (body?.values ?? []).flatMap((c) => {
+        const path = bitbucketServerPathString(c.path);
+        return path ? [{ path, status: bitbucketServerStatus(c.type) }] : [];
+      });
+    }
+    const { ok, status, body } = await this.getJson<BbDiffstatPage>(`${this.api.repoBase}/diffstat/${encodeURIComponent(sha)}?pagelen=100`);
+    if (!ok) throw new RepoSourceError('bitbucket', status, `commit ${sha} diffstat fetch failed`);
+    return (body?.values ?? []).flatMap((d) => {
+      const status = bitbucketCloudStatus(d.status);
+      const path = (status === 'removed' ? d.old?.path : d.new?.path) ?? d.new?.path ?? d.old?.path;
+      return path ? [{ path, status }] : [];
+    });
   }
 }

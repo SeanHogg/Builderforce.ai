@@ -9,6 +9,7 @@ import { SNAPSHOT_FILE_MAX_BYTES } from '@builderforce/tool-output-policy';
 import {
   type FetchLike,
   type RepoCommit,
+  type RepoCommitFile,
   type RepoSource,
   type RepoSourceConfig,
   type RepoTreeEntry,
@@ -34,7 +35,17 @@ export function gitlabHeaders(token: string, extra?: Record<string, string>): Re
 interface GlProject { default_branch?: string }
 interface GlTreeNode { path?: string; type?: string }
 interface GlFile { content?: string; encoding?: string; size?: number }
-interface GlCommit { id?: string; message?: string; created_at?: string }
+interface GlCommit { id?: string; message?: string; created_at?: string; author_name?: string; author_email?: string }
+interface GlDiff { new_path?: string; old_path?: string; new_file?: boolean; renamed_file?: boolean; deleted_file?: boolean }
+
+/** One GitLab diff entry as the shared file row (the new path; a rename is `renamed`). */
+export function gitlabCommitFile(d: GlDiff): RepoCommitFile | null {
+  const path = d.new_path || d.old_path;
+  if (!path) return null;
+  if (d.deleted_file) return { path, status: 'removed' };
+  if (d.new_file) return { path, status: 'added' };
+  return { path, status: d.renamed_file ? 'renamed' : 'modified' };
+}
 
 export class GitLabRepoSource implements RepoSource {
   private readonly base: string;
@@ -109,6 +120,20 @@ export class GitLabRepoSource implements RepoSource {
       `/projects/${this.projectId}/repository/commits?ref_name=${encodeURIComponent(ref)}&per_page=${Math.min(limit, 100)}`,
     );
     if (!ok || !Array.isArray(body)) return [];
-    return body.map((c) => ({ sha: c.id ?? '', message: c.message ?? '', date: c.created_at ?? '' }));
+    return body.map((c) => ({
+      sha: c.id ?? '',
+      message: c.message ?? '',
+      date: c.created_at ?? '',
+      ...(c.author_name || c.author_email ? { author: { name: c.author_name ?? '', email: c.author_email ?? '' } } : {}),
+    }));
+  }
+
+  /** `GET /projects/:id/repository/commits/:sha/diff` — one page of up to 100 changed files. */
+  async listCommitFiles(sha: string): Promise<RepoCommitFile[]> {
+    const { ok, status, body } = await this.get<GlDiff[]>(
+      `/projects/${this.projectId}/repository/commits/${encodeURIComponent(sha)}/diff?per_page=100`,
+    );
+    if (!ok) throw new RepoSourceError('gitlab', status, `commit ${sha} diff fetch failed`);
+    return (Array.isArray(body) ? body : []).map(gitlabCommitFile).filter((f): f is RepoCommitFile => f !== null);
   }
 }

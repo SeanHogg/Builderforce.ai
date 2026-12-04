@@ -39,7 +39,7 @@ export interface RepoReadContext {
 }
 
 /** The repo source of `ctx` (GitLab / Bitbucket), its calls through `ctx.fetch` when given. */
-function sourceOf(ctx: RepoReadContext) {
+export function sourceOf(ctx: RepoReadContext) {
   return createRepoSource(
     ctx.provider,
     { owner: ctx.owner, repo: ctx.repo, host: ctx.host, token: ctx.token, maxBrowsePages: ctx.browsePageLimit },

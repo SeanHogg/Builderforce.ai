@@ -36,6 +36,24 @@ export interface RepoCommit {
   message: string;
   /** ISO date string. */
   date: string;
+  /** Who wrote it, when the provider says. Optional: existing readers only ever read sha/message/date. */
+  author?: RepoCommitAuthor;
+}
+
+export interface RepoCommitAuthor {
+  name: string;
+  email: string;
+  /** The provider account (GitHub login / Bitbucket nickname), when the commit is linked to one. */
+  login?: string;
+}
+
+/** What a commit did to one path. `copied` / `changed` collapse into `added` / `modified`. */
+export type RepoCommitFileStatus = 'added' | 'modified' | 'removed' | 'renamed';
+
+/** One file a commit touched (the new path for a rename). */
+export interface RepoCommitFile {
+  path: string;
+  status: RepoCommitFileStatus;
 }
 
 /**
@@ -83,6 +101,11 @@ export interface RepoSource {
    */
   readFile?(path: string, ref: string): Promise<RepoFileRead | null>;
   listCommits(ref: string, limit: number): Promise<RepoCommit[]>;
+  /**
+   * The files commit `sha` touched. Throws `RepoSourceError` when the provider refuses, so a
+   * failure is never mistaken for "touched nothing". A commit's file list never changes.
+   */
+  listCommitFiles(sha: string): Promise<RepoCommitFile[]>;
 }
 
 /** Raised on a hard provider failure (non-2xx that isn't a missing file). */

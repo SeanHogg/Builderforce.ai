@@ -8,6 +8,7 @@ import { fetchProjects } from '@/lib/api';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { openedBoardHref } from '@/lib/openedBoardHref';
 import { KNOWLEDGE_INTENT_PARAMS } from '@builderforce/agent-tools/prefetch';
+import { KNOWLEDGE_VIEW_PARAM } from '@/lib/knowledge/knowledgeChipRoute';
 
 /**
  * A Project opens as live context in the user's most recent Creation Session.
@@ -30,7 +31,7 @@ export function ProjectCanvasRedirect({ id }: { id: string }) {
       // "show me the graph", a chat's knowledge chip — with what it opens on); the board
       // validates it (`CreationSessionClient`).
       const query = new URLSearchParams(window.location.search);
-      const intent = Object.fromEntries(KNOWLEDGE_INTENT_PARAMS.map((key) => [key, query.get(key)]));
+      const intent = Object.fromEntries([...KNOWLEDGE_INTENT_PARAMS, KNOWLEDGE_VIEW_PARAM].map((key) => [key, query.get(key)]));
       if (active) router.replace(openedBoardHref(opened, { surface: query.get('surface'), ...intent }));
     })
       .catch(() => { if (active) router.replace('/projects'); });

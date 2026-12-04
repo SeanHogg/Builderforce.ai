@@ -12,28 +12,48 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
 import { commitShaFor, loadCloudRepoGraph, type CloudRepoMapDeps } from '../repos/cloudRepoMap';
+import type { RepoReadContext } from '../repos/readRepoContents';
 import { resolveDefaultRepoForProject } from '../repos/resolveDefaultRepo';
 import { isResolveError, resolveRepoCredential } from '../repos/resolveRepoCredential';
 import type { LinkedRepoRoot, RepoGraphPort } from './knowledgePorts';
 
 export const linkedRepoRootId = (repoId: string): string => rootIdFor({ host: 'cloud', repoId, folderId: repoId });
 
+/** The project's linked (default) repository as a readable context, or null when none/no credential. */
+export interface LinkedRepoRead {
+  repoId: string;
+  rootId: string;
+  /** The context every repo read goes through: credential + default branch. */
+  read: RepoReadContext;
+}
+
+/**
+ * The ONE resolution of a project's linked repository to a credentialed read context —
+ * shared by the repo-map port below and the dossier's history / file-text port.
+ */
+export async function resolveLinkedRepoRead(db: Db, env: Env, tenantId: number, projectId: number): Promise<LinkedRepoRead | null> {
+  const ref = await resolveDefaultRepoForProject(db, tenantId, projectId);
+  if (!ref) return null;
+  const cred = await resolveRepoCredential(db, integrationCredentialSecret(env), tenantId, ref.repoId);
+  if (isResolveError(cred)) return null;
+  return {
+    repoId: ref.repoId,
+    rootId: linkedRepoRootId(ref.repoId),
+    read: {
+      provider: cred.repo.provider, host: cred.repo.host, owner: cred.repo.owner, repo: cred.repo.repo,
+      token: cred.token, ref: (cred.repo.defaultBranch ?? 'main').trim(),
+    },
+  };
+}
+
 export function cloudRepoGraphPort(env: Env, db: Db, tenantId: number, projectId: number): RepoGraphPort {
   let linked: Promise<LinkedRepoRoot | null> | null = null;
   const resolve = async (): Promise<LinkedRepoRoot | null> => {
-    const ref = await resolveDefaultRepoForProject(db, tenantId, projectId);
-    if (!ref) return null;
-    const cred = await resolveRepoCredential(db, integrationCredentialSecret(env), tenantId, ref.repoId);
-    if (isResolveError(cred)) return null;
-    const deps: CloudRepoMapDeps = {
-      env, tenantId, projectId,
-      repo: {
-        provider: cred.repo.provider, host: cred.repo.host, owner: cred.repo.owner, repo: cred.repo.repo,
-        token: cred.token, ref: (cred.repo.defaultBranch ?? 'main').trim(),
-      },
-    };
+    const found = await resolveLinkedRepoRead(db, env, tenantId, projectId);
+    if (!found) return null;
+    const deps: CloudRepoMapDeps = { env, tenantId, projectId, repo: found.read };
     return {
-      rootId: linkedRepoRootId(ref.repoId),
+      rootId: found.rootId,
       async sha() {
         const r = await commitShaFor(deps);
         return r.ok ? r.sha : null;

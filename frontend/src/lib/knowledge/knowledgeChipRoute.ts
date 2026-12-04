@@ -12,11 +12,28 @@
  */
 
 import { knowledgeSurfaceQuery } from '@builderforce/agent-tools/prefetch';
+import { decodeViewSpec, encodeViewSpec, type ViewSpec } from '@builderforce/agent-tools/knowledge';
 import { knowledgeChipIntent, type KnowledgeChipIntent } from '@builderforce/knowledge-browser';
 
 /** The canvas's knowledge surface for `projectId`, opened on `intent`. */
 export function knowledgeSurfaceHref(projectId: number, intent: Pick<KnowledgeChipIntent, 'focus' | 'review'>): string {
   return `/projects/${projectId}?${knowledgeSurfaceQuery(intent.focus, intent.review)}`;
+}
+
+/** The query param carrying an `encodeViewSpec` ViewSpec (code-dossier §7). Forwarded by the project redirect like the intent params. */
+export const KNOWLEDGE_VIEW_PARAM = 'view';
+
+/** The canvas's knowledge surface for `projectId`, opened to draw `spec`. */
+export function knowledgeViewHref(projectId: number, spec: ViewSpec): string {
+  const query = new URLSearchParams(knowledgeSurfaceQuery(spec.select ? [spec.select] : []));
+  query.set(KNOWLEDGE_VIEW_PARAM, encodeViewSpec(spec));
+  return `/projects/${projectId}?${query.toString()}`;
+}
+
+/** The ViewSpec a board URL's query carries; undefined when absent or hand-edited into nonsense (never a broken board). */
+export function knowledgeViewFromQuery(search: string): ViewSpec | undefined {
+  const raw = new URLSearchParams(search).get(KNOWLEDGE_VIEW_PARAM);
+  return raw ? decodeViewSpec(raw) : undefined;
 }
 
 /** Where a PreFetch chip navigates on the web; undefined when it is not a knowledge chip or there is no project. */

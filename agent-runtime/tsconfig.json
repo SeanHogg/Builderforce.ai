@@ -40,6 +40,7 @@
       // Exact entries: the ONE coding provider (`createRepoCapabilities`) and its Node adapter, imported extensionless (NodeNext does not probe `.ts` through the `/*` form).
       "@builderforce/agent-tools/workspace": ["../packages/agent-tools/src/workspace.ts"],
       "@builderforce/agent-tools/node-workspace": ["../packages/agent-tools/src/node-workspace.ts"],
+      "@builderforce/agent-tools/node-workspace-fs": ["../packages/agent-tools/src/node-workspace-fs.ts"],
       "@builderforce/agent-tools/node-index-layout": ["../packages/agent-tools/src/node-index-layout.ts"],
       "@builderforce/agent-tools/node-symbols": ["../packages/agent-tools/src/node-symbols.ts"],
       "@builderforce/agent-tools/node-watch-port": ["../packages/agent-tools/src/node-watch-port.ts"],

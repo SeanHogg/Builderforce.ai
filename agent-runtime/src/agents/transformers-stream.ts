@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { MEMORY_SESSION_DIR } from "@seanhogg/builderforce-memory/workspace";
 import type { StreamFn } from "../builderforce/agent-loop/index.js";
 import type { AssistantMessage, StopReason, TextContent, Usage } from "../builderforce/model/types.js";
 import { createAssistantMessageEventStream } from "../builderforce/agent-loop/index.js";
@@ -84,7 +85,7 @@ export async function loadBuilderForceAgentsMemory(
   }
 
   // Short-term memory: today's and yesterday's daily notes
-  const memoryDir = path.join(runtimeDir, "memory");
+  const memoryDir = path.join(runtimeDir, MEMORY_SESSION_DIR);
   for (const filename of dailyNoteFilenames()) {
     if (remaining <= 0) {
       break;

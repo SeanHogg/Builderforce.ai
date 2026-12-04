@@ -267,3 +267,54 @@ scoped to the scope. An extractor may set a more specific view (e.g. `how.calls`
 - Tests: one unit test per algorithm (incl. the DOA formula and truck-factor greedy on a fixture), one per extractor row,
   a `CodeDossier` contract snapshot, a `regression:` test per changed behaviour (history fields, szz delegation, AE-G058
   cases, plain words, no remount on focus), existing tests unchanged.
+
+## 11. Answer params
+
+Written by the web workstream so the extractors (A), the labels and card (D) and the web catalogs agree. An answer's
+`params` use EXACTLY these names; `dossier.answers.<id>` in a label bundle is a template with `{param}` holes for them.
+Every value is a plain string or number the extractor has already formatted for reading (lists joined with `, `, at most
+8 items; dates as `YYYY-MM-DD`); a template never branches, so a value never needs a second wording. Placeholders in
+every locale must equal the English ones (the labels test pins it).
+
+| id | params | English template (the web `en.json` text; KGV defaults must be identical) |
+|---|---|---|
+| `who.codeowners` | `owners` | Declared owners: {owners}. |
+| `who.owner` | `name`, `share` (whole percent, 0..100), `majors` (count) | {name} wrote most of it ({share}%), with {majors} major contributors. |
+| `who.truckFactor` | `count`, `people` | Truck factor {count}: it depends on {people}. |
+| `who.lastChangedBy` | `name`, `date` | Last changed by {name} on {date}. |
+| `what.summary` | `text` | {text} |
+| `what.exports` | `names`, `count` (total exported) | Offers {count} exports, including {names}. |
+| `what.routes` | `routes`, `count` | Serves {count} endpoints: {routes}. |
+| `what.data` | `entities` | Defines or touches the data: {entities}. |
+| `what.terms` | `terms` | Its vocabulary: {terms}. |
+| `where.system` | `system` | Part of the {system} application. |
+| `where.layer` | `layer` | Sits in the {layer} layer. |
+| `where.area` | `area`, `neighbours` | Belongs to the {area} area, next to {neighbours}. |
+| `where.deploy` | `units` | Runs as {units}. |
+| `when.trigger` | `kind`, `detail` | Runs when triggered by a {kind}: {detail}. |
+| `when.schedule` | `schedule` | Runs on a schedule: {schedule}. |
+| `when.introduced` | `date`, `bounded` (1 = history cut; not in the sentence, which says "first seen in the history") | First seen in the history on {date}. |
+| `when.changed` | `date`, `count` (changes in the last 90 days), `stability` (whole number 0..100, 100 = steady) | Last changed {date}, with {count} changes in the last 90 days (stability {stability} of 100). |
+| `why.decision` | `title`, `status` | Decided in "{title}" ({status}). |
+| `why.docs` | `docs` | Explained in {docs}. |
+| `why.commits` | `feat`, `fix`, `tickets` | Its changes were {feat} features and {fix} fixes, tied to {tickets}. |
+| `why.tests` | `titles`, `count` | Expected to: {titles} ({count} tests). |
+| `how.calls` | `names`, `count` | Relies on {count} others: {names}. |
+| `how.calledBy` | `names`, `count` | Used by {count} others: {names}. |
+| `how.flow` | `steps` | Flow: {steps}. |
+| `how.externals` | `services` | Talks to {services}. |
+| `how.patterns` | `patterns` | Uses {patterns}. |
+
+Other `dossier` label strings (web: `knowledgeGraph.dossier.*`): `title` "Six questions"; `facets.who|what|where|when|why|how`
+"Who|What|Where|When|Why|How"; `gaps.no-history` "No history on this host", `gaps.no-text` "No file text on this host",
+`gaps.not-found` "Nothing found for this", `gaps.not-applicable` "Does not apply here"; `more` "+{count} more"
+(param `count`); `showInVisualizer` "Show in visualizer"; `evidence` "Evidence".
+
+Web catalog layout: the dotted answer id is a nested path (`knowledgeGraph.dossier.answers.who.owner`), because the
+label mapper reads keys by splitting on `.`.
+
+Web contracts the other workstreams are coded against: `KnowledgeGraphSource.dossier(rootId: string, scope: string, opts?:
+{ facets?: DossierFacet[] }): Promise<CodeDossier | null>` (`scope` = the NodeRef `resolveDossierScope` returned);
+`dossierCardFor(toolResult: unknown)` returns a card model or `undefined`; `<DossierCard card labels openView />` with
+`labels` = `KnowledgeGraphLabels['dossier']` and `openView(spec: ViewSpec)`. The web link is
+`/projects/:id?surface=knowledge&view=<encodeViewSpec(spec)>`.

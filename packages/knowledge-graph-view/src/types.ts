@@ -27,6 +27,7 @@
  */
 
 import type { ReactNode } from 'react';
+import type { CodeDossier, DossierFacet } from '@builderforce/agent-tools/knowledge';
 import type {
     CallSite, Finding, KEdge, KNode, KnowledgeGraph, ReviewPlan, ReviewProgress as MemoryReviewProgress, ReviewReport,
 } from '@seanhogg/builderforce-memory/knowledge';
@@ -327,6 +328,8 @@ export interface KnowledgeGraphSource {
      * not exist at that commit. Absent ⇒ the code pane shows today's file and says the old one is not available.
      */
     readSourceAt?(rootId: string, path: string, rev: string, range: SourceRange): Promise<SourceText | null>;
+    /** The code dossier of a node (who / what / where / when / why / how, each answer with its evidence), derived on the host and never by a model. Absent ⇒ no six-questions section on the card. */
+    dossier?(rootId: string, scope: string, facets?: DossierFacet[]): Promise<CodeDossier>;
     /** The host's timings of the calls the first paint waits on, and the phase a running load is in. Absent ⇒ the view's own timeline only. */
     loadTrace?(): Promise<LoadTrace>;
     /**

@@ -15,6 +15,7 @@ import { reportKnowledgeDegraded } from '@/lib/knowledge/webHost';
 import { webPinpointHost } from '@/lib/knowledge/webPinpoint';
 import { knowledgeIntentFromQuery } from '@builderforce/agent-tools/prefetch';
 import { useKnowledgeGraphLabels } from '@/lib/knowledge/labels';
+import { knowledgeViewFromQuery } from '@/lib/knowledge/knowledgeChipRoute';
 import { useOptionalAuth } from '@/lib/AuthContext';
 import styles from './styles/surfaces.module.css';
 
@@ -46,6 +47,9 @@ export function CanvasKnowledgeSurface({ projectId, onExit, composeDraft }: Canv
   // What a chat's knowledge chip opened the board on (focused refs, or the review
   // launcher) — read once: the view takes it as its initial state.
   const [intent] = useState(() => knowledgeIntentFromQuery(typeof window === 'undefined' ? '' : window.location.search));
+
+  // A dossier link's ViewSpec (`?view=`), read once like the intent.
+  const [viewSpec] = useState(() => knowledgeViewFromQuery(typeof window === 'undefined' ? '' : window.location.search));
 
   // The last-seen graphs are module-level: a sign-out or a workspace switch must not leave one person's graph for the next.
   const auth = useOptionalAuth();
@@ -91,6 +95,7 @@ export function CanvasKnowledgeSurface({ projectId, onExit, composeDraft }: Canv
           confirm={confirmDelete}
           {...(intent.focus.length > 0 ? { initialFocus: intent.focus } : {})}
           openReview={intent.review}
+          {...(viewSpec ? { viewSpec } : {})}
           {...(composeDraft ? { onCompose: composeDraft } : {})}
         />
       ) : (

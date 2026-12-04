@@ -8,6 +8,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { MEMORY_SESSION_DIR } from "@seanhogg/builderforce-memory/workspace";
 import { resolveAgentWorkspaceDir } from "../../../agents/agent-scope.js";
 import type { BuilderForceAgentsConfig } from "../../../config/config.js";
 import { resolveStateDir } from "../../../config/paths.js";
@@ -184,8 +185,8 @@ const saveSessionToMemory: HookHandler = async (event) => {
     const workspaceDir = cfg
       ? resolveAgentWorkspaceDir(cfg, agentId)
       : path.join(resolveStateDir(process.env, os.homedir), "workspace");
-    // Memory logs go in .builderforce/memory inside the workspace (not workspace/memory)
-    const memoryDir = path.join(workspaceDir, ".builderforce", "memory");
+    // Session memory logs go in the short-term dir (.builderforce/memory/session) inside the workspace.
+    const memoryDir = path.join(workspaceDir, ".builderforce", MEMORY_SESSION_DIR);
     await fs.mkdir(memoryDir, { recursive: true });
 
     // Get today's date for filename

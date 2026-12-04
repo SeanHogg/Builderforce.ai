@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { MEMORY_SESSION_DIR } from "@seanhogg/builderforce-memory/workspace";
 import { PERSONAS_SUBDIR } from "./personas.js";
 
 export const BUILDERFORCE_AGENTS_DIR = ".builderforce";
@@ -18,7 +19,11 @@ export const RULES_FILE = "rules.yaml";
 export const GOVERNANCE_FILE = "governance.md";
 export const WORKSPACE_STATE_FILE = "workspace-state.json";
 export const SKILLS_DIR = "skills";
-export const MEMORY_DIR = "memory";
+/**
+ * The SHORT-TERM memory directory (per-run/session notes, git-ignored), relative to `.builderforce/`.
+ * Its layout is owned by the published workspace manifest, never spelled here.
+ */
+export const MEMORY_DIR = MEMORY_SESSION_DIR;
 export const SESSIONS_DIR = "sessions";
 
 export type BuilderForceAgentsDirectory = {

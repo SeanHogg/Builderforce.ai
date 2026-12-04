@@ -2,13 +2,16 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { machineLocalEntries } from "@seanhogg/builderforce-memory/workspace";
 import {
-  MACHINE_LOCAL_ENTRIES,
   ensureBuilderforceGitignore,
   ensureBuilderforceGitignoreSync,
   managedGitignoreBlock,
   mergeGitignore,
 } from "./builderforceGitignore";
+
+// The classification is the manifest's (`machineLocalEntries()`), not this module's.
+const MACHINE_LOCAL_ENTRIES = machineLocalEntries();
 
 const COMMITTED = [
   "rules.md", "rules/", "hooks.json", "design/", "personas/", "methodology/", "context.yaml", "architecture.md",

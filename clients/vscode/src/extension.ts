@@ -21,6 +21,7 @@ import { registerChatSessions } from "./chat/chatSessions";
 import { scanCodebase } from "./diagnostics/codebaseScan";
 import { currentCapabilities } from "./tools/capabilityContext";
 import { runWorkspaceScan } from "./workspace/workspaceScanRun";
+import { upgradeBuilderforceScope } from "./workspace/upgradeScope";
 import { builderforceScopes } from "./workspace/builderforceScopes";
 import { afterWorkspaceScan, syncWorkspaceFacts } from "./workspace/workspaceFactsSync";
 import { watchWorkspaceSymbols } from "./workspace/workspaceSymbolWatch";
@@ -1736,6 +1737,7 @@ async function maybeScan(context: vscode.ExtensionContext, force: boolean): Prom
     routeRequiresSignIn,
     promptNoModel: (reason) => void showNoLocalModelPrompt(reason),
     scopes: builderforceScopes,
+    upgradeScope: (scope) => upgradeBuilderforceScope(scope.root),
     scan: (root, route, f) => scanCodebase(context.secrets, root, route, f),
     setGrounding: setGroundingSummary,
     syncAllowed: () => currentCapabilities().sync,

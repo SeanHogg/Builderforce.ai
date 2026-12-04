@@ -9,7 +9,7 @@ async function workspace(): Promise<string> {
   return fs.mkdtemp(path.join(os.tmpdir(), "bf-notes-"));
 }
 
-const memoryDir = (root: string) => path.join(root, ".builderforce", "memory");
+const memoryDir = (root: string) => path.join(root, ".builderforce", "memory", "session");
 
 describe("appendSessionNote", () => {
   it("summarises the ask instead of a fixed label when the run recorded one", async () => {

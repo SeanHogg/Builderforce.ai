@@ -13,7 +13,8 @@
  *
  * ## Same tree, same shape — deliberately
  *
- * Notes go to `<workspace>/.builderforce/memory/<YYYY-MM-DD>.md`, the exact path and
+ * Notes go to `<workspace>/.builderforce/memory/session/<YYYY-MM-DD>.md` (short-term, this machine only; the
+ * directory comes from `KNOWLEDGE_DIRS.memory`, owned by the workspace manifest), the exact path and
  * format the on-prem loop uses, via the SHARED `knowledge-notes` module. That is the whole
  * point: a developer who runs the CLI in the morning and the editor in the afternoon gets
  * ONE accumulating history, and a later run grounds on both. A near-miss format here would
@@ -43,7 +44,7 @@ import {
 export type { RunActivity };
 
 /**
- * Append a run's note to `<root>/.builderforce/memory/<YYYY-MM-DD>.md`.
+ * Append a run's note to `<root>/.builderforce/memory/session/<YYYY-MM-DD>.md`.
  *
  * Resolves to `true` when a note was written, `false` when there was nothing worth
  * recording OR the write failed — the caller has no decision to make either way, which is

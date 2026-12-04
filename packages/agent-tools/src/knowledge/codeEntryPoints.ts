@@ -18,6 +18,7 @@
  */
 
 import type { DirectorySource } from '@seanhogg/builderforce-memory/knowledge';
+import { parseToml } from './deploy/tomlLite.js';
 
 const base = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 const dirOf = (path: string): string => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
@@ -84,12 +85,8 @@ export function htmlModuleScripts(text: string): string[] {
 /** A Worker's top-level `main`: TOML before the first table, JSON(C) the first `"main"` key. */
 export function wranglerMain(path: string, text: string): string | undefined {
     if (path.endsWith('.toml')) {
-        for (const line of text.split(/\r?\n/)) {
-            if (/^\s*\[/.test(line)) return undefined;
-            const m = /^\s*main\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(line);
-            if (m) return m[1] ?? m[2];
-        }
-        return undefined;
+        const main = parseToml(text).main;
+        return typeof main === 'string' ? main : undefined;
     }
     const uncommented = text.split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join('\n');
     return /"main"\s*:\s*"([^"]*)"/.exec(uncommented)?.[1];

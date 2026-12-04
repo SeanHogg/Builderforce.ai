@@ -37,6 +37,7 @@ import {
   type RecordedCheckResult,
 } from "./run-outcome-memory.js";
 import { logDebug } from "../logger.js";
+import { upgradeKnowledgeWorkspace } from "./knowledge-workspace-upgrade.js";
 import { normalizeBaseUrl } from "../utils/normalize-base-url.js";
 import { getAgentRunContext, onAgentEvent } from "./agent-events.js";
 import type { TeamMemoryEntry } from "./api-contract.js";
@@ -131,7 +132,7 @@ export function buildKnowledgeMemoryEntry(params: {
 
 /**
  * Listens for agent run completions and writes a timestamped activity entry to
- * .builderforce/memory/YYYY-MM-DD.md, then syncs .builderforce/ to Builderforce if credentials
+ * .builderforce/memory/session/YYYY-MM-DD.md, then syncs .builderforce/ to Builderforce if credentials
  * are configured.
  */
 export class KnowledgeLoopService {
@@ -145,6 +146,9 @@ export class KnowledgeLoopService {
     if (this.unsub) {
       return;
     }
+    // Bring this workspace's `.builderforce/` up to the published layout (manifest.json) before
+    // anything writes to it. Best-effort for the loop (a failed upgrade must not stop it) but REPORTED.
+    void upgradeKnowledgeWorkspace(this.opts.workspaceDir);
     // Register with the memory bridge mediator so SsmMemoryService can access
     // team memory without creating a circular dependency.
     registerKnowledgeLoop(this);
@@ -580,7 +584,7 @@ export class KnowledgeLoopService {
 
   /**
    * Pull recent team memory entries from Builderforce.
-   * Caches results in `.builderforce/memory/team-memory.json` (TTL: 5 minutes).
+   * Caches results in `.builderforce/memory/session/team-memory.json` (TTL: 5 minutes).
    * Returns an empty array on error.
    */
   async pullTeamMemory(limit = 20): Promise<TeamMemoryEntry[]> {

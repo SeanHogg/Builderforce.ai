@@ -27,6 +27,9 @@ export type {
   RepoSourceConfig,
   RepoTreeEntry,
   RepoCommit,
+  RepoCommitAuthor,
+  RepoCommitFile,
+  RepoCommitFileStatus,
   RepoFileRead,
   TruncationReason,
 } from './repoSourceBase';

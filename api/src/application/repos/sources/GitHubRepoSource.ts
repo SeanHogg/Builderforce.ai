@@ -8,6 +8,8 @@ import { SNAPSHOT_FILE_MAX_BYTES } from '@builderforce/tool-output-policy';
 import {
   type FetchLike,
   type RepoCommit,
+  type RepoCommitFile,
+  type RepoCommitFileStatus,
   type RepoSource,
   type RepoSourceConfig,
   type RepoTreeEntry,
@@ -23,7 +25,22 @@ interface GhTree { tree?: GhTreeNode[]; truncated?: boolean }
  *  keeps the Worker subrequest budget safe on pathologically large repos. */
 const MAX_SUBTREE_FETCHES = 30;
 interface GhContent { content?: string; encoding?: string; size?: number }
-interface GhCommit { sha?: string; commit?: { message?: string; author?: { date?: string } } }
+interface GhCommit {
+  sha?: string;
+  commit?: { message?: string; author?: { name?: string; email?: string; date?: string } };
+  author?: { login?: string } | null;
+  files?: Array<{ filename?: string; status?: string }>;
+}
+
+/** GitHub's per-file `status` as the shared status (`copied` is a new path, `changed` an edit). */
+export function githubFileStatus(status: string | undefined): RepoCommitFileStatus {
+  switch (status) {
+    case 'added': case 'copied': return 'added';
+    case 'removed': return 'removed';
+    case 'renamed': return 'renamed';
+    default: return 'modified';
+  }
+}
 
 export class GitHubRepoSource implements RepoSource {
   private readonly base: string;
@@ -133,6 +150,18 @@ export class GitHubRepoSource implements RepoSource {
       sha: c.sha ?? '',
       message: c.commit?.message ?? '',
       date: c.commit?.author?.date ?? '',
+      ...(c.commit?.author?.name || c.commit?.author?.email
+        ? { author: { name: c.commit.author.name ?? '', email: c.commit.author.email ?? '', ...(c.author?.login ? { login: c.author.login } : {}) } }
+        : {}),
     }));
+  }
+
+  /** `GET /repos/{o}/{r}/commits/{sha}` — its `files` (GitHub lists up to 300 per commit). */
+  async listCommitFiles(sha: string): Promise<RepoCommitFile[]> {
+    const { ok, status, body } = await this.get<GhCommit>(`/repos/${this.slug}/commits/${encodeURIComponent(sha)}`);
+    if (!ok) throw new RepoSourceError('github', status, `commit ${sha} files fetch failed`);
+    return (body?.files ?? [])
+      .filter((f): f is { filename: string; status?: string } => typeof f.filename === 'string' && f.filename !== '')
+      .map((f) => ({ path: f.filename, status: githubFileStatus(f.status) }));
   }
 }

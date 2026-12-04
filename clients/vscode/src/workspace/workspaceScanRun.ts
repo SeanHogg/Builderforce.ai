@@ -33,6 +33,11 @@ export interface WorkspaceScanPorts {
    * each checkout when it is a container. Omitted ⇒ the folder alone.
    */
   scopes?(root: string): Promise<BuilderforceScope[]>;
+  /**
+   * Bring one scope's `.builderforce/` up to the published layout (manifest.json) BEFORE the scan writes
+   * to it. Rejects when the upgrade failed; the scope's scan still runs. Omitted ⇒ no upgrade.
+   */
+  upgradeScope?(scope: BuilderforceScope): Promise<void>;
   scan(root: string, route: ModelRoute | null, force: boolean): Promise<ScanResult>;
   setGrounding(grounding: string): void;
   /** The `sync` capability (a session AND the `synchronize` grant): the only state that may publish the digest. */
@@ -105,6 +110,14 @@ async function scanOnce(root: string, ports: WorkspaceScanPorts, force: boolean)
     }
     const parts: GroundingPart[] = [];
     for (const scope of scopes) {
+      // The layout upgrade runs before anything is written to this scope; a failure is reported and the scan goes on.
+      if (ports.upgradeScope) {
+        try {
+          await ports.upgradeScope(scope);
+        } catch (e) {
+          ports.error(scope.rel ? `BuilderForce could not upgrade .builderforce/ for ${scope.rel}:` : "BuilderForce could not upgrade .builderforce/:", e);
+        }
+      }
       try {
         const scan = await scanScope(scope.root);
         parts.push({ rel: scope.rel, grounding: scan.grounding });
