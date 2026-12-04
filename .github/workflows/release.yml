@@ -695,9 +695,10 @@ jobs:
 
       # Publishing is version-gated: re-running the workflow on an unbumped
       # version must be a no-op, not a hard failure, because this job shares a
-      # trigger with the deploys below. The listing can lag a version the
-      # Marketplace already owns (an earlier run's upload still validating), so
-      # vsce's "already exists" answer is the same no-op; any other failure fails.
+      # trigger with the deploys below. The listing lookup is best-effort: it can
+      # fail, or lag a version the Marketplace already owns (an earlier run's
+      # upload still validating), so vsce's "already exists" answer is the same
+      # no-op; any other publish failure fails.
       - name: Publish to the Visual Studio Marketplace
         working-directory: clients/vscode
         run: |
@@ -725,6 +726,7 @@ jobs:
             echo "::notice::Marketplace already owns builderforce.builderforce-ai v$version; skipping publish."
             exit 0
           fi
+          echo "::error::vsce publish failed for v$version (see output above)."
           exit 1
 
       - name: Publish to Open VSX
