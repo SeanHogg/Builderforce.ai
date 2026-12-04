@@ -2,6 +2,13 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.247] — `/launch` opens large repositories
+
+- `/launch` on a large repository no longer sits on "Reading the project files…". It skips the tool state kept under `.builderforce/` (caches, agent worktrees), and it stops checking files once the project limit is reached.
+- Your source files load before images, media and other assets, so a large `public/` folder can no longer crowd out the code your services need.
+- The launcher holds up to 30,000 files and 200 MB per project, enough for a full-stack monorepo.
+- Uses the WebContainers 2026.11.35 runtime.
+
 ## [2026.11.246] — `/launch` fixes for large repositories
 
 - `/launch` on a large repository loads each service's folder before the rest of the project, so the API no longer fails with "wrangler.toml does not exist".
