@@ -19,6 +19,18 @@ import type {
 
 const COMMAND = /^\/([a-z][a-z-]*)(?:\s|$)/;
 
+/**
+ * The command name a composer line addresses (`/launch x` → `launch`), or undefined when it is not
+ * command-shaped (`/api/users returns 500`, the `//` escape, prose). This is the ONE grammar:
+ * `parseComposerInput` classifies with it, and a surface that must know BEFORE the host answers (to show the
+ * line as a command at once) asks it too, so the two can never disagree.
+ */
+export function composerCommandName(text: string): string | undefined {
+  const trimmed = text.trim();
+  if (trimmed.startsWith('//')) return undefined;
+  return COMMAND.exec(trimmed)?.[1];
+}
+
 /** Split on whitespace, keeping `"quoted words"` / `'quoted words'` together. */
 function tokenize(rest: string): string[] {
   const tokens: string[] = [];

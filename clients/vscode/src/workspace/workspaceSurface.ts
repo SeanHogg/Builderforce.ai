@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { isSubscriptionSignInUrl } from "@builderforce/model-catalog";
 import { artifactRoutePath, type ChatInputAttachment, type SteerTurn } from "@seanhogg/builderforce-brain-embedded";
-import { steerFromMessage } from "../run/steerMessage";
+import { routeRunAutoApprove, routeRunConfirm, routeRunSteer, routeRunStart, routeRunStop } from "../agents/runVerbRouter";
 import { getCurrentUserId } from "../bfApi";
 import { logLine } from "../diagnostics/errorReporter";
 import type { BrainRunHost, WebviewRunStart } from "../brain/brainRunHost";
@@ -27,10 +27,15 @@ import { testAccountFromEditor } from "../auth/localAccountTest";
 import { handleRunDeltaRequest } from "../runDelta/runDeltaSurface";
 import { emitProductEvent } from "../telemetry/productEvents";
 import type { AttachmentIngressRequest } from "../attachments/attachmentIngress";
+import { startComposerJob } from "../composerCommands/composerJobs";
 import { composerCommandHost } from "../composerCommands/host";
 import type { ComposerCommandsInit } from "../composerCommands/reply";
-import { COMPOSER_COMMANDS_FRAME, type ComposerCommandsFrame } from "../panels/bridgeProtocol";
+import { COMPOSER_COMMANDS_FRAME, COMPOSER_REPLY_FRAME, type ComposerCommandsFrame, type ComposerReplyFrame } from "../panels/bridgeProtocol";
+import { localBrainApplication } from "../localFirst/localFirstStore";
 import { messageOf } from "../shared/messageOf";
+import type { LocalAgentRuns } from "../agents/localAgentWebviewRun";
+import { openAgentSettings } from "../agents/openAgentSettings";
+import { localAgentServices } from "../agents/localAgentServices";
 
 /** Inbound messages unique to the workspace surface (the shared cases live in the bridge). */
 export interface BrainInbound extends WebviewInbound {
@@ -61,6 +66,8 @@ export interface BrainInbound extends WebviewInbound {
    *  per-session tab can name itself and bind to the chat it was opened for. */
   chatId?: number;
   title?: string;
+  /** For `composer.input`: the id the webview minted for the command's reply row (with `chatId`). */
+  jobId?: string;
   /** For `open.web`: a path on the web app to open in the browser (the host owns the
    *  web base URL), e.g. the pricing or billing page behind an upgrade click. */
   path?: string;
@@ -133,6 +140,8 @@ export interface WorkspaceSurfaceHooks {
    * ends a run; surfaces start runs, watch them, and re-attach when reopened.
    */
   runHost?: BrainRunHost;
+  /** The turns the composer routed to a local ACP agent (Claude Code, Codex, ...): they run in the same run store and show in the same panel. */
+  localAgentRuns?: LocalAgentRuns;
   /**
    * A project was picked on the canvas (null = all projects). The sidebar owns the
    * selection, so the surface hands the pick to the host's ONE selection path rather
@@ -308,16 +317,23 @@ export class WorkspaceSurface implements vscode.Disposable {
       // here: the host answers with `run.settled` / `run.failed` when the loop ends,
       // which can be minutes later — far past any request timeout.
       case "run.start":
-        if (msg.run && typeof msg.run.chatId === "number") void hooks.runHost?.start(msg.run);
+        routeRunStart(msg.run, hooks);
         break;
       case "run.stop":
-        if (typeof msg.chatId === "number") hooks.runHost?.stop(msg.chatId);
+        routeRunStop(msg.chatId, hooks);
         break;
       case "run.confirm":
-        if (typeof msg.chatId === "number") hooks.runHost?.confirm(msg.chatId, msg.ok === true);
+        routeRunConfirm(msg.chatId, msg.ok === true, hooks);
+        break;
+      // The composer's local-agent picker: register one in the settings, or look for newly installed ones (the registry's change re-pushes init).
+      case "localAgents.manage":
+        void openAgentSettings();
+        break;
+      case "localAgents.refresh":
+        localAgentServices(this.ctx).registry.refresh();
         break;
       case "run.steer":
-        if (typeof msg.chatId === "number") steerFromMessage(hooks.runHost, { ...msg, chatId: msg.chatId }, (text, files) => hostAttachmentIngress(this.ctx.secrets).withInlined(text, files));
+        routeRunSteer(msg, hooks, (text, files) => hostAttachmentIngress(this.ctx.secrets).withInlined(text, files));
         break;
       case "run.clearError":
         if (typeof msg.chatId === "number") hooks.runHost?.clearError(msg.chatId);
@@ -358,7 +374,7 @@ export class WorkspaceSurface implements vscode.Disposable {
       // Scoped to the chat the surface is showing: several chats run at once out in the
       // host, and a switch flipped in one must not answer a confirm parked in another.
       case "run.autoApprove":
-        if (typeof msg.chatId === "number") hooks.runHost?.setAutoApprove(msg.chatId, msg.on === true);
+        routeRunAutoApprove(msg.chatId, msg.on === true, hooks);
         break;
       // ── The canvas half of the protocol ──────────────────────────────────
       // Delegated to `canvasHostActions`, which holds no surface state.
@@ -520,7 +536,18 @@ export class WorkspaceSurface implements vscode.Disposable {
       // A composer line that may be a `/` command, BEFORE any run starts: run here, never by a model (PRD 31 §W11).
       case "composer.input":
         try {
-          this.respond(msg.id, true, await composerCommandHost(this.ctx).handle(typeof msg.text === "string" ? msg.text : ""));
+          // Acknowledged now; the command's reply is pushed when it finishes (`composerJobs.ts`).
+          this.respond(msg.id, true, await startComposerJob({
+            line: typeof msg.text === "string" ? msg.text : "",
+            ...(typeof msg.chatId === "number" ? { chatId: msg.chatId } : {}),
+            ...(typeof msg.jobId === "string" ? { jobId: msg.jobId } : {}),
+          }, {
+            host: composerCommandHost(this.ctx),
+            post: (reply) => this.post({ type: COMPOSER_REPLY_FRAME, ...reply } satisfies ComposerReplyFrame),
+            // The reply is a row of the chat even if this panel is gone by the time the command settles.
+            record: (chatId, row) => localBrainApplication(this.ctx).persistence.sendMessages(chatId, [row]),
+            report: logLine,
+          }));
         } catch (error) {
           this.respond(msg.id, false, undefined, messageOf(error));
         }

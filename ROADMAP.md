@@ -19,7 +19,7 @@ Enabling work never outranks a broken execution or Idea→Real journey.
 
 ## Programs
 
-**Overall completion on 2026-12-01 is 17.1% (26 of 152 entries).** Each entry marked `done` counts once. The remaining 126 comprise 37 in progress, 19 blocked and 70 planned. The percentages below measure completed entries.
+**Overall completion on 2026-12-04 is 16.9% (26 of 154 entries).** Each entry marked `done` counts once. The remaining 128 comprise 37 in progress, 19 blocked and 72 planned. The percentages below measure completed entries.
 
 Capacity groups are the proposed 90-day allocation from the strategy, not existing staffing commitments. "Open P0" counts P0 entries not yet `done`.
 
@@ -27,7 +27,7 @@ Capacity groups are the proposed 90-day allocation from the strategy, not existi
 |---|---|---|---|---|---|---|
 | WC — WebContainers | P0 | WebContainers and execution infrastructure: 35% | 3 | 17 / 20 | 85.0% | [01](./docs/roadmap/01-WEBCONTAINERS.md) |
 | AE — Autonomous Execution | P0 | Autonomous agents and delivery: 30% (with AVR) | 17 | 0 / 22 | 0.0% | [02](./docs/roadmap/02-AUTONOMOUS-EXECUTION.md) |
-| AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 17 | 0.0% | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) |
+| AVR — Agent Virtualization | P0 | Autonomous agents and delivery: 30% (with AE) | 9 | 0 / 19 | 0.0% | [03](./docs/roadmap/03-AGENT-VIRTUALIZATION.md) |
 | SEC — Security Shield | P0 | Security, reliability and release: 15% (with REL) | 11 | 0 / 15 | 0.0% | [04](./docs/roadmap/04-SECURITY-SHIELD.md) |
 | REL — Reliability and Release | P0 | Security, reliability and release: 15% (with SEC) | 9 | 5 / 16 | 31.3% | [05](./docs/roadmap/05-RELIABILITY-RELEASE.md) |
 | HOST — Application Hosting | P1 | Hosting, billing and commercialization: 7% (with COM) | 2 | 0 / 13 | 0.0% | [06](./docs/roadmap/06-APPLICATION-HOSTING.md) |

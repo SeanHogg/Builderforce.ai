@@ -31,6 +31,8 @@ import { createDurableLocalFirstStore, type DurableLocalFirstStore } from "./dur
 import { chatAccountDestination, chatBindingPort, serverChatSpend, serverChatSpendCache } from "../auth/chatAccount";
 import { gatewaySummaryCompletion } from "../chat/chatSummarizer";
 import { pruneRailReadMarkOnDelete } from "../chatRail/refreshRail";
+import { promoteSessionToLongTerm } from "../memory/longTermPromotion";
+import { promoteOnConsolidationMarker } from "../memory/promoteOnConsolidation";
 import { mergeLocalTicketSummaries } from "../chatRail/localTicketSummary";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
@@ -90,7 +92,8 @@ export function localBrainApplication(ctx: vscode.ExtensionContext): LocalApplic
     deviceId,
     // Deleting a chat also drops its rail read mark (`pruneRailReadMarkOnDelete`). Every chat row's
     // ticket summary is rolled up from the same tickets its rail shows (`mergeLocalTicketSummaries`).
-    persistence: mergeLocalTicketSummaries(pruneRailReadMarkOnDelete(createLocalBrainPersistence({
+    // A saved consolidation marker (auto fold or manual Consolidate) also promotes the session stash to long-term memory.
+    persistence: promoteOnConsolidationMarker(mergeLocalTicketSummaries(pruneRailReadMarkOnDelete(createLocalBrainPersistence({
       store,
       deviceId,
       summarizeUnavailable: vscode.l10n.t("Summarizing a chat needs a BuilderForce account. This conversation is only on this machine."),
@@ -101,7 +104,7 @@ export function localBrainApplication(ctx: vscode.ExtensionContext): LocalApplic
       serverSpend: serverChatSpend(ctx.secrets),
       serverSpendSync: serverChatSpendCache,
       bindChat: (chatId) => identity.bind(chatId),
-    }), store), store),
+    }), store), store), () => promoteSessionToLongTerm(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? ""), hostLog),
     identity,
     usage: createRunUsageLedger({ store, deviceId }),
   };

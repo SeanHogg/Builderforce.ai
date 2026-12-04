@@ -49,6 +49,7 @@ import { findFolderManifest, MANIFEST_PATH } from "./manifestLocation";
 import { legacyManifestAction, staleSchemaAction } from "./manifestMove";
 import { APP_MANIFEST_SCHEMA_URL, hasStaleSchema } from "./manifestSchema";
 import { messageOf } from "../shared/messageOf";
+import { withinMsOrThrow } from "@builderforce/prefetch";
 import { chooseFolder, type ComposerWorkspacePort, type WorkspaceFolderRef } from "./workspacePort";
 import type { EditorBrowser } from "./openExternal";
 import type { ComposerReply, ComposerReplyAction } from "./reply";
@@ -112,10 +113,28 @@ export interface LaunchDeps {
   environments?: (folder?: WorkspaceFolderRef) => Promise<readonly string[]>;
   /** The user's home directory, which is never launched (default: the OS's). */
   homeDir?: string;
+  /**
+   * How long the steps that wait on no one may take before they are reported instead of hanging the command
+   * (default: {@link LAUNCH_STEP_TIMEOUT_MS}; the launcher's own start gets {@link LAUNCH_START_TIMEOUT_MS}).
+   * The interactive steps (the trust question, the folder pick, the outside-workspace approval) are never bounded.
+   */
+  stepTimeoutMs?: number;
 }
+
+/** A browser open (VS Code's, then the system's) that has not answered by now is reported, not waited on. */
+export const LAUNCH_STEP_TIMEOUT_MS = 15_000;
+/** The launcher server's start (a bundle to unpack, a certificate to mint) may be slow, but not unbounded. */
+export const LAUNCH_START_TIMEOUT_MS = 120_000;
 
 export function launchExecutor(deps: LaunchDeps): ComposerCommandExecutor {
   const { port, text, launchers } = deps;
+  const stepMs = deps.stepTimeoutMs ?? LAUNCH_STEP_TIMEOUT_MS;
+  const startMs = deps.stepTimeoutMs ?? LAUNCH_START_TIMEOUT_MS;
+  /** The launcher's start, bounded: a hung start is the launcher's failure, worded like any other. */
+  /** `work`, or a rejection naming `what` once `ms` passes (the shared deadline rule, `@builderforce/prefetch`). */
+  const bounded = <T>(work: Promise<T>, ms: number, what: string): Promise<T> =>
+    withinMsOrThrow(work, ms, () => new Error(`${what} timed out after ${ms < 1000 ? `${ms}ms` : `${Math.round(ms / 1000)}s`}`));
+  const startBounded = (request: LaunchRequest) => bounded(deps.start(request), startMs, "the start");
   /**
    * Where `/launch` (not `external`) opens: VS Code's integrated browser — unless this VS Code has
    * none, the certificate is not trusted (it cannot click through the warning), or opening it
@@ -125,7 +144,7 @@ export function launchExecutor(deps: LaunchDeps): ComposerCommandExecutor {
     if (!available) return { external: true, why: text.launchEditorUnavailable };
     if (!trusted) return { external: true, why: text.launchEditorUntrusted };
     try {
-      await deps.editorBrowser.open(url);
+      await bounded(deps.editorBrowser.open(url), stepMs, "opening it");
       return { external: false };
     } catch (error) {
       return { external: true, why: text.launchEditorFailed(messageOf(error)) };
@@ -151,7 +170,15 @@ export function launchExecutor(deps: LaunchDeps): ComposerCommandExecutor {
     const where: { external: boolean; why?: string } = askedExternal
       ? { external: true }
       : await openInEditor(launcher.url, available, trust.trusted);
-    if (where.external) await deps.openExternal(launcher.url);
+    // The system browser's open is bounded too: an open that never answers is said, and the link in the reply still works.
+    let externalFailure: string | undefined;
+    if (where.external) {
+      try {
+        await bounded(deps.openExternal(launcher.url), stepMs, "opening the browser");
+      } catch (error) {
+        externalFailure = text.launchExternalFailed(messageOf(error));
+      }
+    }
     // In VS Code only on a trusted certificate; an untrusted one is offered `/launch trust` (which asks again, then opens there).
     const inEditor: ComposerReplyAction[] = !available
       ? []
@@ -166,8 +193,8 @@ export function launchExecutor(deps: LaunchDeps): ComposerCommandExecutor {
     ];
     return {
       kind: "text",
-      tone: trust.failed ? "error" : "info",
-      lines: [headline(where.external), ...(where.why ? [where.why] : []), ...more, ...trust.lines],
+      tone: trust.failed || externalFailure ? "error" : "info",
+      lines: [headline(where.external), ...(where.why ? [where.why] : []), ...(externalFailure ? [externalFailure] : []), ...more, ...trust.lines],
       link: launcher.url,
       actions,
     };
@@ -211,7 +238,7 @@ export function launchExecutor(deps: LaunchDeps): ComposerCommandExecutor {
     const manifestText = detected?.text;
     let launcher: RunningLauncher;
     try {
-      launcher = await launchers.start(folder.path, choice, (port) => deps.start({
+      launcher = await launchers.start(folder.path, choice, (port) => startBounded({
         ...(port === undefined ? {} : { port }),
         projectDir: folder.path,
         ...(choice !== undefined ? { environment: choice } : {}),
@@ -291,7 +318,7 @@ export function launchExecutor(deps: LaunchDeps): ComposerCommandExecutor {
     }
     let launcher: RunningLauncher;
     try {
-      launcher = await launchers.start(file, undefined, (port) => deps.start(port === undefined ? request : { ...request, port }), [target.via]);
+      launcher = await launchers.start(file, undefined, (port) => startBounded(port === undefined ? request : { ...request, port }), [target.via]);
     } catch (error) {
       return failed(error);
     }

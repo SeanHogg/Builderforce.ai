@@ -37,6 +37,8 @@ import { knowledgeViewLabels } from "../knowledge/knowledgeLabels";
 import { composerCommandHost } from "../composerCommands/host";
 import { composerCommandWebviewLabels } from "../composerCommands/labels";
 import { platformPolicy } from "../platform/platformPolicy";
+import type { LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
+import { localAgentServices } from "../agents/localAgentServices";
 import { currentCapabilityInputs } from "../tools/capabilityContext";
 import { networkDenied } from "../tools/capabilityStates";
 import type { WorkspaceCanvasSession } from "./workspaceSession";
@@ -109,9 +111,11 @@ export async function buildWorkspaceInit(
     budget.step("pendingChanges", detectPendingChanges(), EMPTY_CHANGE_SET),
     stableGroundingWithin(root, INIT_GROUNDING_BUDGET_MS, { onLate: budget.late }),
     budget.step("composerCommands", composerCommandHost(ctx).init(), emptyCommands, (commands) => commands.help.entries.length > 0),
+    // The local coding agents the composer offers beside the personas (a PATH lookup, no network).
+    budget.step("localAgents", localAgentServices(ctx).registry.list(), [] as LocalAgentOption[]),
   ]);
-  const [token, editorContext, projectNames, personalityBlock, modelChoice, localModels, pendingChanges, grounding, composerCommands] = opts.initial
-    ? [null, editorSnapshot, {}, "", fallbackRoute, [], EMPTY_CHANGE_SET, undefined, emptyCommands] as const
+  const [token, editorContext, projectNames, personalityBlock, modelChoice, localModels, pendingChanges, grounding, composerCommands, localAgents] = opts.initial
+    ? [null, editorSnapshot, {}, "", fallbackRoute, [], EMPTY_CHANGE_SET, undefined, emptyCommands, [] as LocalAgentOption[]] as const
     : await enrich();
   opts.onBuilt?.(budget.hadLate());
   return {
@@ -181,6 +185,8 @@ export async function buildWorkspaceInit(
     labels: { ...authLabels(), ...brainChatLabels(), ...canvasLabels(), ...subagentLabels(), ...localModelLabels(), ...inferenceModeLabels(), ...translationLabels(), ...chatTicketsLabels(), ...interruptedRunsLabels(), ...chatSurfaceLabels(), ...workStatusLabels(), ...connectionsLabels(), ...prefetchLabels(), ...knowledgeViewLabels(), ...composerCommandWebviewLabels() },
     // The composer commands' `/help` model, drawn as the `/` menu's Actions tab.
     composerCommands,
+    // The local ACP agents (Claude Code, Codex, ...) the composer's agent picker lists; a turn routed to one carries `localAgent`.
+    localAgents,
     // The editor's display language: how the shared components format numbers,
     // money and relative times (the strings themselves are already translated above).
     locale: vscode.env.language,

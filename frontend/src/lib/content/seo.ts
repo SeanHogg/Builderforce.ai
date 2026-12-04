@@ -149,6 +149,7 @@ export const RELATED_ARTICLES: Record<string, string[]> = {
     'customer-feedback-to-ten-mockups',
     'build-and-train-evermind-on-the-creation-canvas',
     'multiplayer-creation-canvas-web-vscode',
+    'bring-your-own-coding-agent',
     // The Creator Studio guides, ported with the hired.video corpus — the
     // Canvas is the surface those articles now describe.
     'how-to-make-a-video-resume-in-hired-video-studio',
@@ -165,6 +166,7 @@ export const RELATED_ARTICLES: Record<string, string[]> = {
     'grade-the-proof-and-close-the-loop',
     'idea-to-real-the-operating-methodology',
     'run-your-app-on-the-canvas',
+    'bring-your-own-coding-agent',
     'builderforce-studio-describe-it-run-it',
     'close-the-deal-on-the-board-you-built-it-on',
     'eight-ways-to-make-an-idea-real',

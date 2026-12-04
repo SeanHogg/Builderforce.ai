@@ -13,6 +13,7 @@
 import { isMidTurnMetadata } from '@builderforce/agent-loop';
 import { stopIntent } from '@builderforce/run-guards';
 import { isConsolidationMarker } from '@seanhogg/builderforce-memory/working';
+import { isComposerCommandMessage } from './composerCommandRows';
 import { isStepMessage, type BrainMessage } from './types';
 
 /** Does this user turn's text ask for work (true), or only for the work to stop (false)? */
@@ -30,7 +31,8 @@ export function unansweredTurnIndex(messages: readonly BrainMessage[]): number {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i]!;
     // A step, or a compaction note a failed run persisted mid-run, is not an answer.
-    if (isStepMessage(message) || isConsolidationMarker(message)) continue;
+    // A command row (the person's `/launch`, its host reply) neither asks for model work nor answers it.
+    if (isStepMessage(message) || isConsolidationMarker(message) || isComposerCommandMessage(message)) continue;
     return message.role === 'user' && !isMidTurnMetadata(message.metadata) && startsRun(message.content) ? i : -1;
   }
   return -1;

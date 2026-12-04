@@ -21,9 +21,13 @@ import { rememberProjectFact } from "../bfApi";
 import { getApiKey } from "../gateway/gateway";
 import { resolveModelRoute, routeStream } from "../models/modelRouting";
 import { appendSessionNote } from "../memory/sessionNotes";
+import { stashRunKnowledge } from "../memory/sessionStash";
 import { commitRunKnowledgeIfAllowed, MEMORY_COMMIT_SYSTEM, type FinishedRun } from "@builderforce/agent-run/memory";
 import { readChangedExcerpt } from "../git/changedExcerpt";
 import type { RunNoteOptions } from "../brain/brainRunHost";
+import { hostLog } from "../host/hostLog";
+import { messageOf } from "../shared/messageOf";
+import { readFailureKind } from "../platform/policyReadFailure";
 
 /** The chat whose usage ledger the run-end model call is recorded on. */
 export interface RunEndUsage {
@@ -38,6 +42,20 @@ export interface RunEndUsage {
 
 const LEARNING_POLICY = "editor-project-knowledge-v1";
 
+/**
+ * A run-end write that reaches the platform or a model. The caller (`commitRunKnowledgeIfAllowed`) swallows
+ * a failure so a finished run never fails over its memory; this REPORTS it first (offline: unreachable),
+ * then rethrows to that caller. The run itself is already settled and is never shown as failed for it.
+ */
+async function reportedRunEndWrite<T>(what: string, write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    hostLog(`[run end] ${what} not saved (${readFailureKind(error)}: ${messageOf(error)}); the run itself is unaffected.`);
+    throw error;
+  }
+}
+
 export async function recordEditorRunEnd(
   secrets: vscode.SecretStorage,
   root: string,
@@ -49,7 +67,7 @@ export async function recordEditorRunEnd(
   if (!root) return;
   await appendSessionNote(root, { sessionKey, activity: run.activity });
   // The project the run STARTED in, never the one selected when it settles: a run with
-  // none had no project memory to recall from, so it writes none either.
+  // none had no project memory to recall from, so it writes no PROJECT facts (its local stash still lands).
   const projectId = opts.projectId;
   // The run's server chat rides every fact write (PRD 35 E8): its usage row is the fact's
   // origin cost, and the server applies the chat's own Memory gate to it.
@@ -63,11 +81,11 @@ export async function recordEditorRunEnd(
   // Memory off: one line on the run's trace saying so, so "0 facts written" reads as the
   // switch, not a fault. Said synchronously, before the host stops relaying the run.
   const note = (line: string): void => noteRunStep(usage.runKey, { label: "memory.commit_skipped", args: { reason: "memory-off" }, result: line });
+  // A run with no project still has local memory: its map and facts go to the machine-local session stash
+  // (`stashMap`), so the deps always resolve; only the PROJECT fact write needs a project.
   void commitRunKnowledgeIfAllowed(root, run, opts, async () =>
-    projectId == null
-      ? undefined
-      : {
-          complete: async (user) => {
+    ({
+          complete: (user) => reportedRunEndWrite("learned-facts completion", async () => {
             if (opts.runId && usage.claimLearning && !await usage.claimLearning(opts.runId, LEARNING_POLICY)) return "";
             const [route, serverChatId] = await Promise.all([resolveModelRoute(secrets), usage.identity.serverIdFor(usage.chatId)]);
             const stream = withRunUsage(routeStream(route, await getApiKey(secrets)), usage.ledger, {
@@ -85,11 +103,14 @@ export async function recordEditorRunEnd(
               ...(serverChatId !== undefined ? { metadata: { chatId: serverChatId } } : {}),
             });
             return result.text;
-          },
-          remember: async (key, content) => (await rememberProjectFact(secrets, projectId, key, content, await chatMeta())).ok,
+          }),
+          // No project: nothing to write to the platform; the fact still counts as kept (it lands in the local stash).
+          remember: (key, content) => reportedRunEndWrite("project fact", async () => (projectId == null ? true : (await rememberProjectFact(secrets, projectId, key, content, await chatMeta())).ok)),
           // The evidence the learned facts are extracted from: the editor reads the workspace, the agent may not.
           excerpt: readChangedExcerpt,
-        },
+          // Short-term stash (machine-local) the next consolidation promotes to the committed long-term areas.
+          stashMap: (entry) => stashRunKnowledge(root, entry),
+        }),
     note,
   );
 }

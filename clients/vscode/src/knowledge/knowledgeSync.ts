@@ -14,6 +14,7 @@
  */
 
 import type * as vscode from "vscode";
+import { withinMs } from "@builderforce/prefetch";
 import { graphCounts, readRunTraces, type GraphCounts, type RunTraces } from "@builderforce/agent-tools/knowledge";
 import { gitHistoryPort } from "@builderforce/agent-tools/node-git-history";
 import { vscodeKnowledgeFs } from "./knowledgeFs";
@@ -37,16 +38,6 @@ const COUNT_MAX_NODES = 2000;
  */
 const SERVER_GRAPH_TIMEOUT_MS = 2_000;
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
-  return new Promise<T | undefined>((resolve) => {
-    const t = setTimeout(() => resolve(undefined), ms);
-    p.then(
-      (v) => { clearTimeout(t); resolve(v); },
-      () => { clearTimeout(t); resolve(undefined); },
-    );
-  });
-}
-
 export interface RootSyncStatusOptions {
   serverTimeoutMs?: number;
   /** The counts of the last graph built for the root (`lastBuiltCounts.ts`); absent ⇒ only the review record counts. */
@@ -63,7 +54,7 @@ export async function rootSyncStatus(
   // The server graph is an ENRICHMENT, never a gate: race it against a short bound so
   // the answer always goes out on local counts, even offline.
   const serverTimeoutMs = opts?.serverTimeoutMs ?? SERVER_GRAPH_TIMEOUT_MS;
-  const serverGraph = open.client ? await withTimeout(open.client.graph(root.rootId, { maxNodes: COUNT_MAX_NODES }), serverTimeoutMs) : null;
+  const serverGraph = open.client ? await withinMs(open.client.graph(root.rootId, { maxNodes: COUNT_MAX_NODES }), serverTimeoutMs, undefined) : null;
   const server = serverGraph ? graphCounts(serverGraph) : undefined;
   // The local counts are the last BUILT graph's: a status read never builds one.
   const measured = opts?.lastBuilt?.();

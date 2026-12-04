@@ -19,7 +19,8 @@
 
 import type { BrainTraceEvent } from '../brainTriage';
 import { chatErrorAction } from '../chatError';
-import { emit, getCell, pushTrace, recordRunFailure } from './runCells';
+import type { BrainMessage } from '../types';
+import { emit, emitStreaming, getCell, pushTrace, recordAppended, recordRunFailure } from './runCells';
 import { beginRun } from './beginRun';
 import { requestRunConfirm } from './runControl';
 import type { RunKey } from './runTypes';
@@ -34,6 +35,13 @@ export interface RunEngineControl {
   confirm(req: { name: string; args: unknown }): Promise<boolean>;
   /** Name the turn by the id the host records it under (`snapshot.turn.id`). */
   correlate(id: string): void;
+  /** Append streamed reply text to the live bubble (repaints coalesce to a frame). */
+  text(delta: string): void;
+  /**
+   * Splice a reply the engine's host has just persisted into the transcript (`appended`) and close the live bubble it
+   * was streamed in. A chat-keyed engine (a local ACP agent answering in a Brain chat) persists through its own port.
+   */
+  append(message: BrainMessage): void;
 }
 
 /** A run's body. Resolve when the turn is settled; throw to surface an error. */
@@ -60,6 +68,16 @@ export async function startEngineRun(key: RunKey, engine: BrainRunEngine): Promi
     trace: (event) => pushTrace(c, event),
     confirm: (req) => requestRunConfirm(key, req),
     correlate: (id) => { if (c.turn && !signal.aborted) { c.turn = { ...c.turn, id }; emit(c); } },
+    text: (delta) => {
+      if (signal.aborted || !delta) return;
+      c.streamingText += delta;
+      emitStreaming(c);
+    },
+    append: (message) => {
+      c.streamingText = '';
+      recordAppended(c, message);
+      emit(c);
+    },
   };
   try {
     await engine(control);

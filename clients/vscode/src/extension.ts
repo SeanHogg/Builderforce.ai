@@ -22,6 +22,7 @@ import { scanCodebase } from "./diagnostics/codebaseScan";
 import { currentCapabilities } from "./tools/capabilityContext";
 import { runWorkspaceScan } from "./workspace/workspaceScanRun";
 import { upgradeBuilderforceScope } from "./workspace/upgradeScope";
+import { registerConsolidateMemoryCommand } from "./memory/consolidateMemoryCommand";
 import { builderforceScopes } from "./workspace/builderforceScopes";
 import { afterWorkspaceScan, syncWorkspaceFacts } from "./workspace/workspaceFactsSync";
 import { watchWorkspaceSymbols } from "./workspace/workspaceSymbolWatch";
@@ -68,6 +69,8 @@ import { localChatOf, openableLocalChat, openServerChatOnWeb, type SessionChat }
 import { registerTaskActions } from "./tickets/taskActions";
 import { ClosedTasksTreeProvider } from "./tickets/closedTasksTree";
 import { createVsCodeRunHost } from "./brain/brainRunHostPorts";
+import { createVsCodeLocalAgentRuns } from "./agents/localAgentRunPorts";
+import { localAgentServices } from "./agents/localAgentServices";
 import type { BrainRunHost } from "./brain/brainRunHostContract";
 import { installRunRecovery } from "./run/installRunRecovery";
 import { AuditExecution } from "./audit/auditExecution";
@@ -107,7 +110,7 @@ import { trackOfflineSession } from "./telemetry/offlineSession";
 import { localBrainApplication } from "./localFirst/localFirstStore";
 import { isTokenLimitError, showTokenLimitNotice } from "./dispatch/tokenLimitNotice";
 import { installChatSync } from "./chat/chatSyncHost";
-import { configurePolicyGatesPersistence } from "./platform/policyGates";
+import { configurePolicyGatesPersistence, configurePolicyGatesReporter } from "./platform/policyGates";
 import { createProjectDataSnapshots } from "./localFirst/projectDataSnapshots";
 import { bindProjectDataSnapshots } from "./bfApi/projectSnapshotScope";
 import { createPolicyGatesPersistence } from "./platform/policySnapshots";
@@ -242,6 +245,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   configurePolicyGatesPersistence(createPolicyGatesPersistence(localFirst.store, {
     deviceId: localFirst.deviceId,
   }));
+  configurePolicyGatesReporter(logLine);
   context.subscriptions.push({ dispose: platformPolicy().subscribe(() => refreshWorkspaceSurfaces()) });
   // PRD 36: once sync is turned on, this device's chats, transcripts and local-model
   // usage go to the account once. Inert until the `synchronize` capability is granted.
@@ -395,8 +399,11 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   const runHost = createVsCodeRunHost(context, { onChatsChanged, onPlatformWrite, localModels: getLocalModelsConfig });
   activeRunHost = runHost;
   context.subscriptions.push({ dispose: () => runHost.dispose() });
+  // A change in which local agents exist or are installed re-pushes init (the composer's agent picker) to every surface.
+  context.subscriptions.push(localAgentServices(context).registry.onDidChange(() => refreshWorkspaceSurfaces()));
   configureWorkspaceSurfaces({
     runHost,
+    localAgentRuns: createVsCodeLocalAgentRuns(context, runHost, { onChatsChanged }),
     // The webview's bfi model store is a view of the host's file cache — one download.
     modelFiles: hostBfi.files,
     onChatsChanged,
@@ -800,6 +807,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     watchRejectedEditorKey(context.secrets, () => signOut(context, auth, { quiet: true })),
     vscode.commands.registerCommand("builderforce.pickModel", () => pickModel(context)),
     vscode.commands.registerCommand("builderforce.rescanCodebase", () => maybeScan(context, true)),
+    registerConsolidateMemoryCommand(),
     // The committed `.builderforce/hooks.json` every run in this repository follows.
     vscode.commands.registerCommand("builderforce.editWorkspaceHooks", () =>
       editWorkspaceHooks(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? ""),

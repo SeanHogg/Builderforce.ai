@@ -28,7 +28,7 @@ import type { FinishedRun } from "@builderforce/agent-run/memory";
 import type { ToolDef } from "../tools/fileTools";
 import type { NativeRunLabels } from "../native/nativeRunTypes";
 import type { RunDirectives } from "../hooks/runHooks";
-import type { RunSink, WebviewRunStart } from "./brainRunHostProtocol";
+import type { RunHostMessage, RunSink, WebviewRunStart } from "./brainRunHostProtocol";
 import type { ChildControls, ChildOwner } from "../child/childRunSpawner";
 import type { ChildApprover } from "../child/childApprovalRelay";
 import type { ChildLedger } from "../child/childLedger";
@@ -239,9 +239,21 @@ export interface RunContextPack {
   servedReads?: readonly ServedRead[];
 }
 
+/** The panels' view of ONE run that an engine other than the Brain loop executes (a local ACP agent): its run key is watched until released. */
+export interface EngineRunRelay {
+  /** One message (`run.tool`, `run.settled`, `run.failed`) to every panel. */
+  broadcast(message: RunHostMessage): void;
+  /** Stop watching the run's cell, so the store may evict it. */
+  release(): void;
+}
+
 export interface BrainRunHost {
   /** Run one turn. Resolves when the loop has settled (like `startRun`). */
   start(payload: WebviewRunStart, runId?: string): Promise<void>;
+  /** Relay a run hosted by another engine in the run store (`startEngineRun` on a chat key): its changes reach every panel exactly as a Brain run's do. */
+  relayEngineRun(chatId: number): EngineRunRelay;
+  /** One message to every panel, without watching any run. */
+  broadcast(message: RunHostMessage): void;
   stop(chatId: number): void;
   confirm(chatId: number, ok: boolean): void;
   clearError(chatId: number): void;

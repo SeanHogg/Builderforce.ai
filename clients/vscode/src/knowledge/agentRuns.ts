@@ -21,6 +21,7 @@
  * rather than failing the list; overlapping list calls for the same project share one read.
  */
 
+import { withinMsOrThrow } from "@builderforce/prefetch";
 import { isStepMessage, type BrainChat, type BrainMessage, type BrainPersistenceAdapter } from "@seanhogg/builderforce-brain-embedded";
 import {
   detectRunFindings,
@@ -147,15 +148,11 @@ export function createAgentRuns(store: AgentRunsStore, projectId: () => number |
 
   /** `work`, or a rejection once {@link LIST_TIMEOUT_MS} passes without it settling — which also abandons `run`. */
   function withTimeout<T>(work: Promise<T>, run: ListRun): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        run.abandoned = true;
-        reject(new AgentRunsTimeoutError(timeoutMs));
-      }, timeoutMs);
+    // A late failure of an abandoned list is nobody's to handle (the shared deadline rule swallows it).
+    return withinMsOrThrow(work, timeoutMs, () => {
+      run.abandoned = true;
+      return new AgentRunsTimeoutError(timeoutMs);
     });
-    work.catch(() => undefined); // a late failure of an abandoned list is nobody's to handle
-    return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
   }
 
   return {

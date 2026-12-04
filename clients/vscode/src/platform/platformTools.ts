@@ -7,6 +7,7 @@ import { hostLog } from "../host/hostLog";
 import { namesRunChat } from "../tickets/localTicketScope";
 import { describeNetworkError, retryOnConnectFailure } from "@seanhogg/builderforce-brain-embedded";
 import { messageOf } from "../shared/messageOf";
+import { readFailureKind } from "./policyReadFailure";
 
 /**
  * Platform tools = the SHARED, server-side capability catalog (projects, tasks,
@@ -147,7 +148,9 @@ export async function listPlatformTools(
   let entries: McpToolEntry[];
   try {
     entries = await catalogCache.get(catalogKey, () => platformRelay(url, key).list());
-  } catch {
+  } catch (error) {
+    // Reported, never silent: the run goes on with the local tools only, and the log says why.
+    hostLog(`[platform tools] catalog unavailable (${readFailureKind(error)}: ${messageOf(error)}); the run gets the local tools only.`);
     return [];
   }
 

@@ -1,4 +1,5 @@
 import { readRecentSessionNotes } from "./sessionNotes";
+import { longTermGroundingSection } from "./longTermGrounding";
 import { desktopRepoMapSection } from "../context/desktopContext";
 import { hostCostLeverOn } from "../host/hostCostLevers";
 import { symbolIndexGrounding } from "../workspace/workspaceSymbols";
@@ -41,9 +42,14 @@ export function invalidateStableGrounding(): void {
  * Async and best-effort: an unreadable (or absent) memory tree, desktop service or
  * symbol index degrades to what remains, never to a failed turn.
  */
-export async function getGroundingWithHistory(root: string | undefined): Promise<string | undefined> {
-  const [stable, history] = await Promise.all([stableGroundingWithin(root, RUN_GROUNDING_BUDGET_MS), recentActivitySection(root)]);
-  const sections = [stable, history].filter((s): s is string => !!s);
+export async function getGroundingWithHistory(root: string | undefined, opts: { touched?: readonly string[] } = {}): Promise<string | undefined> {
+  const [stable, longTerm, history] = await Promise.all([
+    stableGroundingWithin(root, RUN_GROUNDING_BUDGET_MS),
+    // The committed long-term memory (`.builderforce/memory/long-term/`), areas nearest the run's touched paths first.
+    longTermGroundingSection(root, opts.touched),
+    recentActivitySection(root),
+  ]);
+  const sections = [stable, longTerm, history].filter((s): s is string => !!s);
   return sections.length ? sections.join("\n\n") : undefined;
 }
 

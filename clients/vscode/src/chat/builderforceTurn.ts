@@ -125,7 +125,8 @@ export function createBuilderForceTurn(
     }).catch(() => undefined);
     // The opening prompt is built from DATA, exactly as the panel's is (`assembleOpening`): the host adds the gates, the rules and the
     // run context (strategy / PRD / project memory) it owns; this turn sends only what it knows.
-    const grounding = await getGroundingWithHistory(root);
+    // The open editor files (root-relative) say which code the run is about: long-term memory for those areas comes first.
+    const grounding = await getGroundingWithHistory(root, { touched: [editorCtx?.activeFile, ...(editorCtx?.openFiles ?? [])].filter((p): p is string => !!p) });
     const opening: BrainRunOpening = {
       hasWorkspace: !!root,
       ...(grounding ? { grounding } : {}),

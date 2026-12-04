@@ -1,5 +1,9 @@
 import * as vscode from "vscode";
-import { routingModeForSelection, type ChatModelSelection } from "@seanhogg/builderforce-brain-embedded";
+import { NOT_SIGNED_IN, routingModeForSelection, type ChatModelSelection } from "@seanhogg/builderforce-brain-embedded";
+import { hostLog } from "../host/hostLog";
+import { readFailureKind } from "../platform/policyReadFailure";
+import { messageOf } from "../shared/messageOf";
+import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
 import { getProjectEvermindHead } from "../bfApi";
 import { platformHealth } from "../bfApi/platformHealth";
 import { getModels, isModelAllowed } from "../gateway/gateway";
@@ -117,7 +121,7 @@ export async function resolveEffectiveModelChoice(secrets: vscode.SecretStorage,
   if (explicit) return explicit;
   const project = getSelectedProject();
   if (project) {
-    const head = await getProjectEvermindHead(secrets, project.id).catch(() => undefined);
+    const head = await readOrDegrade("project Evermind head", () => getProjectEvermindHead(secrets, project.id), START_READ_BUDGET_MS, undefined, "the configured model stands");
     // Every editor turn is a CODING turn, so the project's Evermind is the default only
     // while it clears the coding-quality gate (≥90% of the frontier baseline on the
     // coding eval, for the current head). The gateway enforces the same gate when it
@@ -196,7 +200,13 @@ async function entitled(
   if (isLocalModelRef(model)) return model;
   // Known unreachable: the catalog cannot answer, and the pin is honoured as it would be on a failed read.
   if (platformHealth.state() === "unreachable") return model;
-  const choices = await getModels(secrets).catch(() => undefined);
+  // `getModels` answers from the last-known list when the platform is unreachable; with none, the pick
+  // stands as configured. Either way the run starts within `START_READ_BUDGET_MS`, and a failure is logged.
+  const choices = await getModels(secrets, false, START_READ_BUDGET_MS).catch((error: unknown) => {
+    if (error instanceof Error && error.message === NOT_SIGNED_IN) return undefined;
+    hostLog(`[offline] model entitlement unreadable (${readFailureKind(error)}: ${messageOf(error)}); using the configured model ${model}.`);
+    return undefined;
+  });
   if (!choices) return model;
   return isModelAllowed(choices, model) ? model : undefined;
 }

@@ -12792,6 +12792,10 @@
         "title": "Un resumen diario de IA que separa los resultados verificados de las afirmaciones",
         "description": "Estar al día en IA significa decenas de fuentes y ninguna forma de distinguir el bombo de un resultado reproducible. El Resumen diario de IA las lee por ti, etiqueta cada hallazgo por evidencia y madurez, recomienda experimentos y llega a tu bandeja de entrada cada mañana."
       },
+      "bring-your-own-coding-agent": {
+        "title": "Traiga al chat el agente de programación en el que ya confía",
+        "description": "Claude Code, Codex, Kimi y Gemini CLI viven cada uno en su propia terminal con su propio historial. En la aplicación de escritorio ahora aparecen en el selector Actuar como del chat: el agente en el que confía hace la construcción mientras BuilderForce conserva el plan, el tablero y la prueba."
+      },
       "work-across-all-your-repositories": {
         "title": "Trabaja con todos tus repositorios a la vez",
         "description": "Abre la carpeta que contiene tus repositorios y el agente usa las reglas, los hooks y la arquitectura de cada repo, cada uno en su repo. La carpeta .builderforce ahora está pensada para confirmarse en git, así que viaja con un git clone a todo tu equipo."

@@ -18,6 +18,7 @@
  */
 
 import { loadAgentPoolVia, type PoolAgent, type PoolRequest } from './agentPool';
+import { localAgentIdOf } from './localAgents';
 
 /** The project modalities that carry a Brain persona. */
 export type PersonaModalityId = 'designer' | 'mobile' | 'webmobile' | 'evermind' | 'finetune' | 'voice';
@@ -161,6 +162,7 @@ export function agentPersonaChoice(agent: { kind: string; ref: string }): BrainP
 
 /** The modality a choice names, or null (unknown ids included). */
 export function personaModalityOf(choice: BrainPersonaChoice): PersonaModalityId | null {
+  if (localAgentIdOf(choice) !== undefined) return null; // a local coding agent is not a Brain persona
   if (!choice.startsWith('modality:')) return null;
   const id = choice.slice('modality:'.length);
   return (PERSONA_MODALITY_IDS as readonly string[]).includes(id) ? (id as PersonaModalityId) : null;
@@ -168,6 +170,7 @@ export function personaModalityOf(choice: BrainPersonaChoice): PersonaModalityId
 
 /** The assigned agent a choice names, or null when it names none of `agents`. */
 export function personaAgentOf(choice: BrainPersonaChoice, agents: readonly BrainPersonaAgent[]): BrainPersonaAgent | null {
+  if (localAgentIdOf(choice) !== undefined) return null; // a local coding agent is not a Brain persona
   return agents.find((a) => agentPersonaChoice(a) === choice) ?? null;
 }
 

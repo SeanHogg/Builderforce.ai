@@ -1,5 +1,18 @@
 [
   {
+    "slug": "bring-your-own-coding-agent",
+    "title": "Bring the coding agent you already trust into the chat",
+    "date": "2026-12-04",
+    "description": "Claude Code, Codex, Kimi and Gemini CLI each live in their own terminal with their own history. In the desktop app they now appear in the chat's Acting as picker, so the agent you trust does the build while BuilderForce keeps the plan, the board and the proof.",
+    "tags": [
+      "coding-agents",
+      "desktop-app",
+      "build",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "daily-ai-brief",
     "title": "A daily AI brief that separates verified results from claims",
     "date": "2026-12-04",

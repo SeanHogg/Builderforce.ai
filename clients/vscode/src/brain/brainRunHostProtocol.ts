@@ -56,6 +56,8 @@ export interface WebviewRunStart {
   wakeable?: boolean;
   /** The picker's model surface, so the stall failover keeps ONE ordering function. */
   modelSurface?: ModelFallbackSurface | null;
+  /** Set when the composer routed this turn to a local ACP agent (`LocalAgentOption.id`: Claude Code, Codex, ...) instead of the Brain loop; the host runs it through that agent (`agents/localAgentWebviewRun.ts`). */
+  localAgent?: string;
 }
 
 /** One relayed change of a run — the snapshot, plus only the trace events, appended

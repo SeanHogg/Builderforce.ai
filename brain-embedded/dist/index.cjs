@@ -60,6 +60,7 @@ __export(src_exports, {
   CHAT_STAMPED_CREATE_TOOLS: () => CHAT_STAMPED_CREATE_TOOLS,
   CODE_CHANGE_TOOLS: () => CODE_CHANGE_TOOLS,
   CODE_NAVIGATION_DIRECTIVE: () => CODE_NAVIGATION_DIRECTIVE,
+  COMPOSER_COMMAND_META_KEY: () => COMPOSER_COMMAND_META_KEY,
   CONNECT_RETRY_DELAYS_MS: () => CONNECT_RETRY_DELAYS_MS,
   CONSOLIDATION_MARKER_PREFIX: () => import_working25.CONSOLIDATION_MARKER_PREFIX,
   CONSOLIDATION_META: () => import_working25.CONSOLIDATION_META,
@@ -95,6 +96,7 @@ __export(src_exports, {
   INFERENCE_MODES: () => INFERENCE_MODES,
   INJECTED_TURN_META_KEY: () => INJECTED_TURN_META_KEY,
   JUDGEMENT_SCHEMAS: () => JUDGEMENT_SCHEMAS,
+  LOCAL_AGENT_CHOICE_PREFIX: () => LOCAL_AGENT_CHOICE_PREFIX,
   LOCAL_ENGINE_FAILURE_CODES: () => LOCAL_ENGINE_FAILURE_CODES,
   LOCAL_PICKER_GROUPS: () => LOCAL_PICKER_GROUPS,
   LOCAL_SKIP_CONFIDENCE: () => LOCAL_SKIP_CONFIDENCE,
@@ -231,6 +233,8 @@ __export(src_exports, {
   completeLocalFirst: () => completeLocalFirst,
   completionOnDeviceTasks: () => completionOnDeviceTasks,
   composeEvermindHooks: () => composeEvermindHooks,
+  composerCommandMetadata: () => composerCommandMetadata,
+  composerCommandName: () => composerCommandName,
   computeBrainDiagnostics: () => computeBrainDiagnostics,
   computeRunProgress: () => computeRunProgress,
   configPatchFromDeltas: () => configPatchFromDeltas,
@@ -345,6 +349,7 @@ __export(src_exports, {
   isChatMode: () => isChatMode,
   isCodeChangeTool: () => isCodeChangeTool,
   isCoderReask: () => isCoderReask,
+  isComposerCommandMessage: () => isComposerCommandMessage,
   isConnectFailure: () => isConnectFailure,
   isConnectedAccountUnused: () => isConnectedAccountUnused,
   isConsolidationMarker: () => import_working25.isConsolidationMarker,
@@ -394,6 +399,8 @@ __export(src_exports, {
   loadBrainPersonaAgentsVia: () => loadBrainPersonaAgentsVia,
   loadGatewayModelOptions: () => loadGatewayModelOptions,
   loadOnDeviceAnswerStore: () => loadOnDeviceAnswerStore,
+  localAgentIdOf: () => localAgentIdOf,
+  localAgentPersonaChoice: () => localAgentPersonaChoice,
   localFallbackTrace: () => localFallbackTrace,
   localFirstApplies: () => localFirstApplies,
   localFirstWorkload: () => localFirstWorkload,
@@ -436,6 +443,7 @@ __export(src_exports, {
   parseByoUnresolved: () => parseByoUnresolved,
   parseChatActivity: () => parseChatActivity,
   parseCompatibilityKey: () => parseCompatibilityKey,
+  parseComposerCommandRow: () => parseComposerCommandRow,
   parseComposerInput: () => parseComposerInput,
   parseDirectedRecipients: () => parseDirectedRecipients,
   parseGitShortStatus: () => parseGitShortStatus,
@@ -539,6 +547,7 @@ __export(src_exports, {
   startEngineRun: () => startEngineRun,
   startRun: () => startRun,
   startsRun: () => startsRun,
+  steerMetadata: () => steerMetadata,
   steerModelContent: () => steerModelContent,
   steersByDefault: () => steersByDefault,
   stepRow: () => stepRow,
@@ -6329,6 +6338,37 @@ function userTurnContentOf(m) {
   return [{ type: "text", text: text2 }, ...images.map((url) => ({ type: "image_url", image_url: { url } }))];
 }
 
+// src/composerCommandRows.ts
+var COMPOSER_COMMAND_META_KEY = "composerCommand";
+function composerCommandMetadata(row) {
+  return JSON.stringify({
+    [COMPOSER_COMMAND_META_KEY]: row.kind,
+    ...row.jobId ? { jobId: row.jobId } : {},
+    ...row.reply !== void 0 ? { reply: row.reply } : {}
+  });
+}
+function parseComposerCommandRow(msg) {
+  if (!msg.metadata || !msg.metadata.includes(COMPOSER_COMMAND_META_KEY)) return null;
+  let meta;
+  try {
+    meta = JSON.parse(msg.metadata);
+  } catch {
+    return null;
+  }
+  if (typeof meta !== "object" || meta === null) return null;
+  const record5 = meta;
+  const kind = record5[COMPOSER_COMMAND_META_KEY];
+  if (kind !== "input" && kind !== "reply") return null;
+  return {
+    kind,
+    ...typeof record5.jobId === "string" ? { jobId: record5.jobId } : {},
+    ...record5.reply !== void 0 ? { reply: record5.reply } : {}
+  };
+}
+function isComposerCommandMessage(msg) {
+  return parseComposerCommandRow(msg) !== null;
+}
+
 // src/provenance.ts
 var PROVENANCE_META_KEY = "provenance";
 function asProvenanceAccount(value) {
@@ -6453,7 +6493,7 @@ function transcriptSeedOf(history) {
   const ids2 = [];
   if (!advisoryThreadHistoryAdmitted(history)) return { messages, ids: ids2 };
   for (const m of (0, import_working.scopeToConsolidation)(history)) {
-    if (isStepMessage(m) || isStoppedTurn(m)) continue;
+    if (isStepMessage(m) || isStoppedTurn(m) || isComposerCommandMessage(m)) continue;
     if (m.role === "assistant") {
       const content = replayTextOf(m.content);
       if (!content) continue;
@@ -15696,6 +15736,7 @@ function limbicTraits(profile) {
 
 // ../packages/agent-tools/src/knowledge-notes.ts
 var import_working3 = require("@seanhogg/builderforce-memory/working");
+var import_workspace = require("@seanhogg/builderforce-memory/workspace");
 
 // ../packages/agent-tools/src/toolFailure.ts
 function isFailedToolResult(result) {
@@ -25702,6 +25743,11 @@ function buildComposerDirectives(o) {
 
 // src/composerCommands/parse.ts
 var COMMAND = /^\/([a-z][a-z-]*)(?:\s|$)/;
+function composerCommandName(text2) {
+  const trimmed = text2.trim();
+  if (trimmed.startsWith("//")) return void 0;
+  return COMMAND.exec(trimmed)?.[1];
+}
 function tokenize2(rest) {
   const tokens = [];
   const pattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
@@ -33725,7 +33771,7 @@ async function userSpokeSince(c, persistence, chatId, saved) {
     );
     return false;
   }
-  return rows.some((m) => m.role === "user" && m.seq > after);
+  return rows.some((m) => m.role === "user" && m.seq > after && !isComposerCommandMessage(m));
 }
 async function endStopped(end, ms, saving) {
   const { c, runKey, chatId, persistence, claim, keys } = end;
@@ -35286,7 +35332,7 @@ function chatActivityText(activity, labels) {
 
 // src/modelReply.ts
 function isModelReply(m) {
-  return m.role === "assistant" && !isStepMessage(m) && !(0, import_working12.isConsolidationMarker)(m) && !isActivityMessage(m) && !isStoppedBeforeStart(m);
+  return m.role === "assistant" && !isStepMessage(m) && !(0, import_working12.isConsolidationMarker)(m) && !isActivityMessage(m) && !isStoppedBeforeStart(m) && !isComposerCommandMessage(m);
 }
 
 // src/persistedSteps.ts
@@ -39051,6 +39097,15 @@ async function loadAgentPoolVia(request) {
   return poolAgentsFrom({ owned: owned ?? [], purchased: purchased ?? [], registered: registered ?? [] });
 }
 
+// src/localAgents.ts
+var LOCAL_AGENT_CHOICE_PREFIX = "local-agent:";
+function localAgentPersonaChoice(id) {
+  return `${LOCAL_AGENT_CHOICE_PREFIX}${id}`;
+}
+function localAgentIdOf(choice) {
+  return typeof choice === "string" && choice.startsWith(LOCAL_AGENT_CHOICE_PREFIX) ? choice.slice(LOCAL_AGENT_CHOICE_PREFIX.length) || void 0 : void 0;
+}
+
 // src/brainPersona.ts
 var PERSONA_MODALITY_IDS = ["designer", "mobile", "webmobile", "evermind", "finetune", "voice"];
 var STRATEGY_OKR_NOTE = 'Strategy and goals live as OKRs/Objectives (Objectives + Key Results) in their own tables \u2014 not as tasks on the Kanban board. When the user talks about goals, outcomes, or strategy, you can create and link Objectives and Key Results, and promote an epic titled like "OKR \u2026" into a real Objective, using the platform tools.';
@@ -39131,11 +39186,13 @@ function agentPersonaChoice(agent) {
   return `agent:${agent.kind}:${agent.ref}`;
 }
 function personaModalityOf(choice) {
+  if (localAgentIdOf(choice) !== void 0) return null;
   if (!choice.startsWith("modality:")) return null;
   const id = choice.slice("modality:".length);
   return PERSONA_MODALITY_IDS.includes(id) ? id : null;
 }
 function personaAgentOf(choice, agents) {
+  if (localAgentIdOf(choice) !== void 0) return null;
   return agents.find((a) => agentPersonaChoice(a) === choice) ?? null;
 }
 function agentPersonaPrompt(name) {
@@ -43542,6 +43599,16 @@ async function startEngineRun(key, engine) {
         c.turn = { ...c.turn, id };
         emit2(c);
       }
+    },
+    text: (delta) => {
+      if (signal.aborted || !delta) return;
+      c.streamingText += delta;
+      emitStreaming(c);
+    },
+    append: (message2) => {
+      c.streamingText = "";
+      recordAppended(c, message2);
+      emit2(c);
     }
   };
   try {
@@ -43766,7 +43833,7 @@ function startsRun(text2) {
 function unansweredTurnIndex(messages) {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message2 = messages[i];
-    if (isStepMessage(message2) || (0, import_working22.isConsolidationMarker)(message2)) continue;
+    if (isStepMessage(message2) || (0, import_working22.isConsolidationMarker)(message2) || isComposerCommandMessage(message2)) continue;
     return message2.role === "user" && !isMidTurnMetadata(message2.metadata) && startsRun(message2.content) ? i : -1;
   }
   return -1;
@@ -46784,6 +46851,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   CHAT_STAMPED_CREATE_TOOLS,
   CODE_CHANGE_TOOLS,
   CODE_NAVIGATION_DIRECTIVE,
+  COMPOSER_COMMAND_META_KEY,
   CONNECT_RETRY_DELAYS_MS,
   CONSOLIDATION_MARKER_PREFIX,
   CONSOLIDATION_META,
@@ -46819,6 +46887,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   INFERENCE_MODES,
   INJECTED_TURN_META_KEY,
   JUDGEMENT_SCHEMAS,
+  LOCAL_AGENT_CHOICE_PREFIX,
   LOCAL_ENGINE_FAILURE_CODES,
   LOCAL_PICKER_GROUPS,
   LOCAL_SKIP_CONFIDENCE,
@@ -46955,6 +47024,8 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   completeLocalFirst,
   completionOnDeviceTasks,
   composeEvermindHooks,
+  composerCommandMetadata,
+  composerCommandName,
   computeBrainDiagnostics,
   computeRunProgress,
   configPatchFromDeltas,
@@ -47069,6 +47140,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   isChatMode,
   isCodeChangeTool,
   isCoderReask,
+  isComposerCommandMessage,
   isConnectFailure,
   isConnectedAccountUnused,
   isConsolidationMarker,
@@ -47118,6 +47190,8 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   loadBrainPersonaAgentsVia,
   loadGatewayModelOptions,
   loadOnDeviceAnswerStore,
+  localAgentIdOf,
+  localAgentPersonaChoice,
   localFallbackTrace,
   localFirstApplies,
   localFirstWorkload,
@@ -47160,6 +47234,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   parseByoUnresolved,
   parseChatActivity,
   parseCompatibilityKey,
+  parseComposerCommandRow,
   parseComposerInput,
   parseDirectedRecipients,
   parseGitShortStatus,
@@ -47263,6 +47338,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   startEngineRun,
   startRun,
   startsRun,
+  steerMetadata,
   steerModelContent,
   steersByDefault,
   stepRow,

@@ -1403,6 +1403,37 @@ function isUsageSurface(raw) {
 }
 var USAGE_SURFACE_HEADER = "x-builderforce-surface";
 
+// src/composerCommandRows.ts
+var COMPOSER_COMMAND_META_KEY = "composerCommand";
+function composerCommandMetadata(row) {
+  return JSON.stringify({
+    [COMPOSER_COMMAND_META_KEY]: row.kind,
+    ...row.jobId ? { jobId: row.jobId } : {},
+    ...row.reply !== void 0 ? { reply: row.reply } : {}
+  });
+}
+function parseComposerCommandRow(msg) {
+  if (!msg.metadata || !msg.metadata.includes(COMPOSER_COMMAND_META_KEY)) return null;
+  let meta;
+  try {
+    meta = JSON.parse(msg.metadata);
+  } catch {
+    return null;
+  }
+  if (typeof meta !== "object" || meta === null) return null;
+  const record5 = meta;
+  const kind = record5[COMPOSER_COMMAND_META_KEY];
+  if (kind !== "input" && kind !== "reply") return null;
+  return {
+    kind,
+    ...typeof record5.jobId === "string" ? { jobId: record5.jobId } : {},
+    ...record5.reply !== void 0 ? { reply: record5.reply } : {}
+  };
+}
+function isComposerCommandMessage(msg) {
+  return parseComposerCommandRow(msg) !== null;
+}
+
 // src/provenance.ts
 var PROVENANCE_META_KEY = "provenance";
 function asProvenanceAccount(value) {
@@ -8231,6 +8262,7 @@ function limbicTraits(profile) {
 
 // ../packages/agent-tools/src/knowledge-notes.ts
 import { rankByCount } from "@seanhogg/builderforce-memory/working";
+import { MEMORY_SESSION_DIR } from "@seanhogg/builderforce-memory/workspace";
 
 // ../packages/agent-tools/src/memoryFactKeys.ts
 import { CONSOLIDATED_KEY_PREFIX } from "@seanhogg/builderforce-memory/working";
@@ -19966,7 +19998,7 @@ function chatActivityText(activity, labels) {
 // src/modelReply.ts
 import { isConsolidationMarker } from "@seanhogg/builderforce-memory/working";
 function isModelReply(m) {
-  return m.role === "assistant" && !isStepMessage(m) && !isConsolidationMarker(m) && !isActivityMessage(m) && !isStoppedBeforeStart(m);
+  return m.role === "assistant" && !isStepMessage(m) && !isConsolidationMarker(m) && !isActivityMessage(m) && !isStoppedBeforeStart(m) && !isComposerCommandMessage(m);
 }
 
 // src/persistedSteps.ts
@@ -22212,6 +22244,10 @@ export {
   USAGE_SURFACES,
   isUsageSurface,
   USAGE_SURFACE_HEADER,
+  COMPOSER_COMMAND_META_KEY,
+  composerCommandMetadata,
+  parseComposerCommandRow,
+  isComposerCommandMessage,
   PROVENANCE_META_KEY,
   asProvenanceAccount,
   isConnectedAccountUnused,
@@ -22519,4 +22555,4 @@ export {
   computeBrainDiagnostics,
   buildBrainTriageReport
 };
-//# sourceMappingURL=chunk-NPFZW225.mjs.map
+//# sourceMappingURL=chunk-EY46OI54.mjs.map

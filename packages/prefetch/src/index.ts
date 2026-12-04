@@ -25,6 +25,6 @@ export {
   thresholdOf,
   updateHead,
 } from './calibrate.js';
-export { deadlineSignal, withinMs } from './deadline.js';
+export { deadlineSignal, withinMs, withinMsOrThrow } from './deadline.js';
 export { PREPARE_BUDGET_MS, PREVIEW_BUDGET_MS, belowAnswerThreshold, previewPrefetchAction, runGate, runPrefetchAction, type GateRanAction, type GateRunHooks, type GateRunResult } from './runGate.js';
 export { prefetchConfirmOf, prefetchConfirmRequest, type PrefetchConfirm, type PrefetchConfirmArgs } from './confirmRequest.js';

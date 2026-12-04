@@ -302,6 +302,8 @@ export function brainChatLabels(): Record<string, string> {
     "app.confirmAria": t("Approve this action"),
     "app.confirmEvidence": t("Checks: {evidence}"),
     "app.dismiss": t("Dismiss"),
+    "app.commandRunning": t("Running…"),
+    "app.commandInterrupted": t("Interrupted — no reply was recorded."),
     "app.reconnect": t("Reconnect"),
     "app.byoUnused": t("Your connected {provider} account couldn’t be used this run (its token looks expired or revoked), so it ran on the shared model pool instead of your own model. Reconnect it in the web app under Settings ▸ API Keys."),
     "app.byoOtherWorkspace": t("Your {provider} account is connected in a DIFFERENT workspace, so this run used the shared model pool instead of your own model. Switch to that workspace, or connect it in this one under Settings ▸ API Keys."),
@@ -311,5 +313,10 @@ export function brainChatLabels(): Record<string, string> {
     // was too busy to answer (a heavy local-first bind, a knowledge load). Say so in
     // the editor's language instead of a raw "Request timed out".
     "app.hostBusy": t("The extension was busy and could not answer in time — the request timed out. This is usually a heavy local load (chat history or knowledge). Open the BuilderForce output channel to see any stall warnings, then try again."),
+    // The composer's agent picker group for the local coding agents (Claude Code, Codex, ...).
+    "app.localAgents": t("Local agents"),
+    "app.localAgentsManage": t("Manage local agents…"),
+    "app.localAgentsRefresh": t("Re-detect agents"),
+    "app.localAgentUnavailable": t("Not installed"),
   };
 }

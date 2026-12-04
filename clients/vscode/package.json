@@ -2,7 +2,7 @@
   "name": "builderforce-ai",
   "displayName": "BuilderForce.ai",
   "description": "%extension.description%",
-  "version": "2026.11.247",
+  "version": "2026.11.248",
   "publisher": "builderforce",
   "license": "MIT",
   "author": "Sean Hogg",
@@ -557,6 +557,10 @@
         "command": "builderforce.rescanCodebase",
         "title": "%command.rescanCodebase%",
         "icon": "$(sync)"
+      },
+      {
+        "command": "builderforce.consolidateMemory",
+        "title": "%command.consolidateMemory.title%"
       },
       {
         "command": "builderforce.editWorkspaceHooks",
@@ -1468,6 +1472,47 @@
           "default": "builderforce",
           "scope": "machine",
           "markdownDescription": "%config.agentRuntime.acpCommand.desc%"
+        },
+        "builderforce.agents.acp": {
+          "type": "array",
+          "default": [],
+          "scope": "machine",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+              },
+              "label": {
+                "type": "string"
+              },
+              "command": {
+                "type": "string"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "enabled": {
+                "type": "boolean",
+                "default": true
+              }
+            }
+          },
+          "markdownDescription": "%config.agents.acp.desc%"
         },
         "builderforce.agents.enabled": {
           "type": "boolean",

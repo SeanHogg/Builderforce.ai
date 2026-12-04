@@ -13,6 +13,7 @@
 
 import type { BrainRunRequest } from "@seanhogg/builderforce-brain-embedded";
 import type { BrainRunHostPorts } from "../brain/brainRunHostContract";
+import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
 
 /** The run's default checkout: `current()` is undefined until (and unless) it resolves. */
 export interface RunRepo {
@@ -63,8 +64,9 @@ function augmentFor(ports: SetupPorts, projectId: number | undefined, serverChat
   return {
     augmentSystemPrompt: async (text: string) => {
       const parts = await Promise.all([
-        platform ? platform(projectId!, serverChatId, text).catch(() => "") : "",
-        recent ? recent(chatId).catch(() => "") : "",
+        // Bounded and reported: offline (or a platform that never answers) the section is simply left out.
+        platform ? readOrDegrade("platform context", () => platform(projectId!, serverChatId, text), START_READ_BUDGET_MS, "", "the prompt has no platform context") : "",
+        recent ? readOrDegrade("recent activity", () => recent(chatId), START_READ_BUDGET_MS, "", "the prompt has no recent-activity notes") : "",
       ]);
       return parts.filter((part) => part.trim()).join("\n\n") || undefined;
     },

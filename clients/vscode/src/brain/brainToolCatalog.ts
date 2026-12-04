@@ -25,6 +25,7 @@ import { withChildCommandGuard } from "../subagent/subagentCommandGuard";
 import { ticketBranchReviewToolDef } from "../tickets/ticketBranchTool";
 import { desktopBackedTools } from "../context/desktopContext";
 import { withLocalResearch } from "../localResearch/researchPort";
+import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
 
 export async function brainToolCatalog(
   secrets: vscode.SecretStorage,
@@ -48,7 +49,15 @@ export async function brainToolCatalog(
   // to `chatIdentity.localChatId` is sent as the bound server chat id, so the relay never
   // sees a local chat id (an unbound chat is a named error instead of a 502 round trip).
   // No identity (a surface that never bound one) keeps the old verbatim pass-through.
-  const platformTools = await listPlatformTools(secrets, opts.chatIdentity);
+  // Offline (or a platform that never answers) the platform tools are left out, the reason is logged,
+  // and the local tools below still make the catalog: the turn starts within the budget.
+  const platformTools = await readOrDegrade<ToolDef[]>(
+    "platform tool catalog",
+    () => listPlatformTools(secrets, opts.chatIdentity),
+    START_READ_BUDGET_MS,
+    [],
+    "the run gets the local tools only",
+  );
   // The ticket branch review needs both halves: the project's tickets AND a checkout to
   // compare their branches in.
   // `read_compressed` stays only while Builderforce Desktop has its compressor — a run

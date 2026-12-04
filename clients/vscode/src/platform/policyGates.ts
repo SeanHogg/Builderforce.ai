@@ -22,13 +22,16 @@ import { fetchPolicyGates, fetchProjectShipPolicy, probeEditorKey } from "../bfA
 import { getApiKey } from "../gateway/gateway";
 import type { PolicyGate } from "@builderforce/agent-tools";
 import { DEFAULT_SHIP_POLICY, narrowShipPolicy, type ShipPolicy } from "@builderforce/run-guards";
-import { snapshotPermitsOfflineRun, type PolicySnapshotValue } from "./policySnapshots";
+import { snapshotMayGovern, type PolicySnapshotValue } from "./policySnapshots";
+import { readFailureKind, tagReadFailure } from "./policyReadFailure";
 import { messageOf } from "../shared/messageOf";
+import { withinMs } from "@builderforce/prefetch";
+import { START_READ_BUDGET_MS } from "../shared/degradedRead";
 
 /** Raised when a tenant's gates could not be resolved — the run must not start. */
 export class PolicyGatesUnavailableError extends Error {
-  constructor(cause: unknown) {
-    super(`policy gates unavailable: ${messageOf(cause)}`);
+  constructor(cause: unknown, reason?: string) {
+    super(`policy gates unavailable: ${reason ? `${reason} (${messageOf(cause)})` : messageOf(cause)}`);
     this.name = "PolicyGatesUnavailableError";
   }
 }
@@ -59,6 +62,17 @@ export function configurePolicyGatesPersistence(port: PolicyGatesPersistence | u
   persistence = port;
 }
 
+/** Where the gate resolver reports that an expired snapshot governs an offline run (wired to the log by the composition root). */
+let reportGates: (message: string) => void = () => {};
+
+export function configurePolicyGatesReporter(report: ((message: string) => void) | undefined): void {
+  reportGates = report ?? (() => {});
+}
+
+/** The line stating that the last-known policy governs a run because the platform could not be reached. */
+const unreachableGovernedBy = (snapshot: PolicySnapshotValue): string =>
+  `platform unreachable — governing this run with the policy read at ${snapshot.fetchedAt}`;
+
 /** One cached read: the project's gates, or its ship policy (keyed apart, same windows). */
 interface CachedRead<T> {
   value: T;
@@ -85,15 +99,30 @@ export function resetPolicyGatesCache(): void {
  * read: throw so the caller's failure path (stale cache → durable snapshot → fail closed /
  * default) governs, and nothing is cached or persisted over the recorded policy.
  */
+/**
+ * A policy read on a run's start path, held to `START_READ_BUDGET_MS`. A platform that never answers
+ * (a black-holed network) must not hold the turn for the transport's 60 s: a read cut off at the budget
+ * throws an error TAGGED unreachable, so the failure path below (cache, then the durable snapshot) applies.
+ */
+async function withinPolicyBudget<T>(what: string, work: () => Promise<T>): Promise<T> {
+  const settled = work().then((value) => ({ value }), (error: unknown) => ({ error }));
+  const result = await withinMs<{ value: T } | { error: unknown } | undefined>(settled, START_READ_BUDGET_MS, undefined);
+  if (!result) throw tagReadFailure(new Error(`${what} unreadable: no answer within ${START_READ_BUDGET_MS} ms`), "unreachable");
+  if ("error" in result) throw result.error;
+  return result.value;
+}
+
 async function throwIfSignedIn(secrets: vscode.SecretStorage, what: string): Promise<void> {
   if (!(await getApiKey(secrets))) return;
   // A REFUSED key (revoked/deleted) is not an outage: the user must sign in again, and saying
   // "platform returned no session" sends them to check their network. `probeEditorKey` is the
   // ONE classification of the key exchange (rejected vs unreachable) — reused, not re-derived.
-  if ((await probeEditorKey(secrets)) === "rejected") {
-    throw new Error(vscode.l10n.t("BuilderForce refused your editor key, so your workspace policy could not be read. Sign in again."));
+  // A probe that never answers is the platform being unreachable: it falls through to that verdict.
+  const probe = await withinPolicyBudget("editor key probe", () => probeEditorKey(secrets)).catch(() => "unreachable");
+  if (probe === "rejected") {
+    throw tagReadFailure(new Error(vscode.l10n.t("BuilderForce refused your editor key, so your workspace policy could not be read. Sign in again.")), "refused");
   }
-  throw new Error(`${what} unreadable: the platform returned no session`);
+  throw tagReadFailure(new Error(`${what} unreadable: the platform returned no session`), "unreachable");
 }
 
 /** Effective gates for a run in this editor, or `[]` when signed out. */
@@ -106,7 +135,7 @@ export async function resolveRunPolicyGates(
   const cached = cachedRead<PolicyGate[]>(key);
   if (cached && now - cached.readAt < POLICY_GATES_FRESH_MS) return cached.value;
   try {
-    const read = await fetchPolicyGates(secrets, projectId);
+    const read = await withinPolicyBudget("policy gates", () => fetchPolicyGates(secrets, projectId));
     if (read === undefined) {
       // Signed out: no tenant policy applies this turn, but an empty policy is never cached or
       // persisted, so it can neither outlive the sign-out nor overwrite the recorded snapshot.
@@ -127,8 +156,19 @@ export async function resolveRunPolicyGates(
     if (cached && now - cached.readAt < POLICY_GATES_STALE_MS) return cached.value;
     // Durable last resort: a valid snapshot that permits offline runs still governs
     // this scope across restarts. Missing or expired required policy fails closed.
+    const failure = readFailureKind(e);
     const snapshot = await persistence?.load(key).catch(() => undefined);
-    if (snapshot && snapshotPermitsOfflineRun(snapshot, new Date(now))) return snapshot.gates;
+    if (snapshot && snapshotMayGovern(snapshot, failure, new Date(now))) {
+      // Past its validity window only because the platform cannot be reached: say so.
+      if (now > Date.parse(snapshot.validUntil)) reportGates(unreachableGovernedBy(snapshot));
+      return snapshot.gates;
+    }
+    if (failure === "unreachable" && !snapshot) {
+      throw new PolicyGatesUnavailableError(
+        e,
+        vscode.l10n.t("BuilderForce could not be reached and this project's policy has never been saved on this machine. Connect once to continue."),
+      );
+    }
     throw new PolicyGatesUnavailableError(e);
   }
 }
@@ -151,7 +191,7 @@ export async function resolveRunShipPolicy(
   const cached = cachedRead<ShipPolicy | null>(key);
   if (cached && now - cached.readAt < POLICY_GATES_FRESH_MS) return cached.value ?? DEFAULT_SHIP_POLICY;
   try {
-    const read = await fetchProjectShipPolicy(secrets, projectId);
+    const read = await withinPolicyBudget(`ship policy for project ${projectId}`, () => fetchProjectShipPolicy(secrets, projectId));
     if (read === undefined) {
       // Nothing read: signed out ⇒ the default, nothing cached or recorded; signed in ⇒ failure path.
       await throwIfSignedIn(secrets, `ship policy for project ${projectId}`);
@@ -174,7 +214,11 @@ export async function resolveRunShipPolicy(
       report(`ship policy snapshot for project ${projectId} unreadable: ${String(error)}`);
       return undefined;
     });
-    if (snapshot?.shipPolicy && snapshotPermitsOfflineRun(snapshot, new Date(now))) return narrowShipPolicy(snapshot.shipPolicy, DEFAULT_SHIP_POLICY);
+    const failure = readFailureKind(e);
+    if (snapshot?.shipPolicy && snapshotMayGovern(snapshot, failure, new Date(now))) {
+      if (now > Date.parse(snapshot.validUntil)) report(unreachableGovernedBy(snapshot));
+      return narrowShipPolicy(snapshot.shipPolicy, DEFAULT_SHIP_POLICY);
+    }
     return DEFAULT_SHIP_POLICY;
   }
 }

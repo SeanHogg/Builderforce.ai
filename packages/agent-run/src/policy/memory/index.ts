@@ -140,4 +140,5 @@ export {
   finishedRun,
   type FinishedRun,
   type MemoryCommitDeps,
+  type StashedRunKnowledge,
 } from "./runKnowledgeCommit.js";

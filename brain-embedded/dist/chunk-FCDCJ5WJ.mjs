@@ -1,5 +1,10 @@
 // src/composerCommands/parse.ts
 var COMMAND = /^\/([a-z][a-z-]*)(?:\s|$)/;
+function composerCommandName(text) {
+  const trimmed = text.trim();
+  if (trimmed.startsWith("//")) return void 0;
+  return COMMAND.exec(trimmed)?.[1];
+}
 function tokenize(rest) {
   const tokens = [];
   const pattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
@@ -168,9 +173,10 @@ function createComposerCommandRegistry(entries, labels) {
 }
 
 export {
+  composerCommandName,
   parseComposerInput,
   describeComposerProblem,
   HELP_COMMAND_ID,
   createComposerCommandRegistry
 };
-//# sourceMappingURL=chunk-PPWDNYV2.mjs.map
+//# sourceMappingURL=chunk-FCDCJ5WJ.mjs.map

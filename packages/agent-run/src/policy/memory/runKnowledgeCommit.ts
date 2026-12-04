@@ -16,7 +16,7 @@
  */
 
 import type { RunKnowledgeLog } from "@builderforce/agent-tools";
-import { commitLearnedFacts, type LearnedFactDeps } from "./learnedFacts.js";
+import { commitLearnedFacts, type LearnedFact, type LearnedFactDeps } from "./learnedFacts.js";
 
 /** What a finished run hands its memory commit: the run record's note view and its code map. */
 export type FinishedRun = Pick<RunKnowledgeLog, "activity" | "consolidate"> & {
@@ -40,6 +40,23 @@ export function finishedRun(log: Pick<RunKnowledgeLog, "activity" | "consolidate
 export interface MemoryCommitDeps extends LearnedFactDeps {
   /** A bounded diff / file-head excerpt of the changed paths under `root`. Absent ⇒ none. */
   excerpt?(root: string, changed: readonly string[]): Promise<string>;
+  /**
+   * Stash what the run learned in SHORT-TERM memory (machine-local, `.builderforce/memory/session/`), where a later
+   * consolidation promotes it to the committed long-term areas. Called once at the end of the commit with the run's
+   * code map (`key`/`content` are absent when the run left none) and the facts that landed. Absent ⇒ nothing is stashed.
+   * A throw is swallowed here (the run's memory never fails the run); the adapter reports it itself.
+   */
+  stashMap?(entry: StashedRunKnowledge): Promise<void>;
+}
+
+/** What {@link MemoryCommitDeps.stashMap} receives. */
+export interface StashedRunKnowledge {
+  /** The code map's `consolidatedKey`; absent when the run left no map. */
+  key?: string;
+  content?: string;
+  facts: readonly LearnedFact[];
+  /** ISO timestamp of the commit. */
+  at: string;
 }
 
 /** The run-trace line a run gets when its chat's Memory switch kept every fact unwritten. */
@@ -84,6 +101,14 @@ export async function commitRunKnowledge(root: string, run: FinishedRun, deps: M
   const activity = run.activity;
   // The root, so a tool call given an absolute path still maps as a repo file.
   const map = run.consolidate({ root });
+  const stash = async (facts: readonly LearnedFact[]): Promise<void> => {
+    if (!deps.stashMap || (!map && facts.length === 0)) return;
+    try {
+      await deps.stashMap({ ...(map ? { key: map.key, content: map.content } : {}), facts, at: new Date().toISOString() });
+    } catch {
+      /* the stash is an accelerant; the adapter that owns the disk reports its own failure */
+    }
+  };
   if (map) {
     try {
       await deps.remember(map.key, map.content);
@@ -91,7 +116,7 @@ export async function commitRunKnowledge(root: string, run: FinishedRun, deps: M
       /* the map is an accelerant; the learned facts below still get their chance */
     }
   }
-  if (opts?.learn === false) return;
+  if (opts?.learn === false) return stash([]);
   const changed = [...(activity.created ?? []), ...(activity.edited ?? [])];
   let excerpt = "";
   try {
@@ -100,7 +125,7 @@ export async function commitRunKnowledge(root: string, run: FinishedRun, deps: M
     excerpt = "";
   }
   // `commitLearnedFacts` decides eligibility: changed files, or a read-only run with reads + an answer.
-  await commitLearnedFacts(
+  const landed = await commitLearnedFacts(
     {
       changed,
       ...(activity.read?.length ? { read: activity.read } : {}),
@@ -111,4 +136,5 @@ export async function commitRunKnowledge(root: string, run: FinishedRun, deps: M
     },
     deps,
   );
+  await stash(landed);
 }

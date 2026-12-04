@@ -1,11 +1,13 @@
 import {
   HELP_COMMAND_ID,
+  composerCommandName,
   createComposerCommandRegistry,
   describeComposerProblem,
   parseComposerInput
-} from "./chunk-PPWDNYV2.mjs";
+} from "./chunk-FCDCJ5WJ.mjs";
 export {
   HELP_COMMAND_ID,
+  composerCommandName,
   createComposerCommandRegistry,
   describeComposerProblem,
   parseComposerInput

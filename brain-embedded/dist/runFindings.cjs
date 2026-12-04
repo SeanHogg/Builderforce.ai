@@ -5146,6 +5146,7 @@ function buildCoreToolRegistry() {
 
 // ../packages/agent-tools/src/knowledge-notes.ts
 var import_working2 = require("@seanhogg/builderforce-memory/working");
+var import_workspace = require("@seanhogg/builderforce-memory/workspace");
 
 // ../packages/agent-tools/src/toolFailure.ts
 function isFailedToolResult(result) {

@@ -27,6 +27,7 @@
  */
 
 import type { BrainPersistenceAdapter } from '@seanhogg/builderforce-brain-embedded';
+import type { ComposerJobReply } from '../composerCommands/reply';
 
 /** Answered by every surface — see `webviewHostBridge.handleSharedHostMessage`. */
 export const SHARED_HOST_MESSAGES = [
@@ -177,9 +178,14 @@ export const BRAIN_HOST_MESSAGES = [
   /** The working tree's unified diff (request → string) — the Visualization panel's before/after rows. */
   'changes.diff',
   'fetchLimbic',
-  /** A composer line that may be a `/` command (PRD 31 §W11) — request `{ text }` → `ComposerInputResult`
-   *  (`composerCommands/reply.ts`): not a command (send it, perhaps unescaped), or the host's reply. Never reaches a model. */
+  /** A composer line that may be a `/` command (PRD 31 §W11) — request `{ text, chatId?, jobId? }` → `ComposerInputResult`
+   *  (`composerCommands/reply.ts`): not a command (send it, perhaps unescaped), or an acknowledged job whose reply the HOST
+   *  records in chat `chatId` and pushes as a `composer.reply` frame. Never reaches a model. */
   'composer.input',
+  /** The composer's "Manage local agents…": open the Settings editor at `builderforce.agents.acp`, where the person registers or overrides an agent. */
+  'localAgents.manage',
+  /** Re-detect the local agents (one was installed since the last look); the host re-pushes `init` with the new `localAgents`. */
+  'localAgents.refresh',
 ] as const;
 
 /**
@@ -296,6 +302,17 @@ export const COMPOSER_COMMANDS_FRAME = 'composer.commands' as const;
 export interface ComposerCommandsFrame {
   type: typeof COMPOSER_COMMANDS_FRAME;
   composerCommands: import('../composerCommands/reply').ComposerCommandsInit;
+}
+
+/**
+ * HOST → WEBVIEW: the reply of an acknowledged composer command (`composer.input` answered
+ * `{ handled: true, jobId }`), pushed when the command finishes — however long it waited on the
+ * person (`composerCommands/composerJobs.ts`). The host has already recorded the reply row (`recorded`).
+ */
+export const COMPOSER_REPLY_FRAME = 'composer.reply' as const;
+
+export interface ComposerReplyFrame extends ComposerJobReply {
+  type: typeof COMPOSER_REPLY_FRAME;
 }
 
 /**

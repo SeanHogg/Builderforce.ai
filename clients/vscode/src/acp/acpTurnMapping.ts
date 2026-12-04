@@ -28,7 +28,16 @@ export function permissionResponseFor(decision: ToolCallDecision, options: reado
   return option ? { outcome: { outcome: "selected", optionId: option.optionId } } : CANCELLED;
 }
 
-const FINISHED: ReadonlySet<ToolCallStatus> = new Set(["completed", "failed"]);
+/**
+ * The response for a run the person switched Auto on for: the agent's `allow_once` option, with nobody asked. Never `allow_always`
+ * (a persistent grant the person did not give): an agent that offered no `allow_once` is answered `cancelled`.
+ */
+export function autoApproveResponse(options: readonly PermissionOption[]): RequestPermissionResponse {
+  return permissionResponseFor("apply", options);
+}
+
+/** The tool-call statuses that end a call. */
+export const FINISHED: ReadonlySet<ToolCallStatus> = new Set(["completed", "failed"]);
 
 /**
  * A writer of ONE turn's session updates into its {@link TurnSink}, mirroring the in-process

@@ -386,3 +386,45 @@ blocker: null
 ```
 
 Connect the read-only workforce event projection to the existing 3D renderer and the accessible workforce list. Share the projection and lifecycle labels with UX-07.
+
+### AVR-18 — Local coding agents in the web composer
+
+```yaml roadmap
+id: AVR-18
+program: agent-virtualization
+priority: P1
+status: planned
+arc: make
+source: VSIX 2026.11.248 local ACP agents
+dependencies: []
+objective: The web composer's "Acting as" picker offers the coding agents installed on the person's registered agent host, and runs a chat turn on one through the existing ACP relay.
+acceptance:
+  - With an agent host online that has Claude Code, Codex or Kimi installed, the web PersonaPicker lists them in its "Local agents" group (the same `LocalAgentOption` contract and `local-agent:<id>` choice the VSIX uses), and a turn streams text, tool calls and approval cards into the web chat.
+  - With no agent host online, the group shows the agents as unavailable with the reason, and no turn is sent.
+evidence:
+  - CI acceptance results
+blocker: null
+```
+
+The VSIX side shipped in 2026.11.248: catalog `clients/vscode/src/agents/localAgentCatalog.ts`, runner `localAgentWebviewRun.ts`, and the shared contract `brain-embedded/src/localAgents.ts`. The web app already has an ACP relay (`frontend/src/lib/acpRelayClient.ts`, `hooks/useAcpSession.ts`) to an agent host. The work is to have the host report its detected agents, using the VSIX catalog moved into a package both can import, and to route a web turn for a `local-agent:` choice through that relay.
+
+### AVR-19 — One local-agent catalog for the VSIX and the agent runtime
+
+```yaml roadmap
+id: AVR-19
+program: agent-virtualization
+priority: P1
+status: planned
+arc: make
+source: VSIX 2026.11.248 local ACP agents
+dependencies: []
+objective: agent-runtime `cliBackends` runs Claude Code, Codex, Kimi and Gemini as full ACP agents from the same catalog the VSIX uses, instead of the one-shot, tools-disabled `claude -p` / `codex exec` defaults.
+acceptance:
+  - `resolveCliBackendConfig("kimi")` and `resolveCliBackendConfig("gemini")` resolve with no user config, using `protocol: "acp"` and the catalog's launch command. Claude and Codex default to their ACP adapters, and the old CLI mode stays available by override.
+  - There is one catalog definition per agent, imported by both `clients/vscode/src/agents` and `agent-runtime/src/agents/cli-backends.ts`, and no second copy.
+evidence:
+  - CI acceptance results
+blocker: null
+```
+
+`agent-runtime/src/agents/cli-backends.ts` builds in only `claude-cli` and `codex-cli`, as one-shot processes with "Tools are disabled". `acp/provider-runner.ts` already drives any `protocol: "acp"` backend, so the work is moving the catalog to a shared package and switching the defaults.

@@ -15,9 +15,10 @@ import {
   HELP_COMMAND_ID,
   parseComposerInput,
   type ComposerCommandRegistry,
+  type ComposerInput,
 } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import type { ComposerCommandText } from "./labels";
-import type { ComposerInputResult, ComposerReply } from "./reply";
+import type { ComposerOutcome, ComposerReply } from "./reply";
 import { messageOf } from "../shared/messageOf";
 import { WriteRefusedError, writeRefusedReply } from "./writeContainment";
 
@@ -47,38 +48,55 @@ export interface ComposerDispatchDeps {
 
 const errorReply = (lines: string[]): ComposerReply => ({ kind: "text", tone: "error", lines });
 
-export async function handleComposerInput(text: string, deps: ComposerDispatchDeps): Promise<ComposerInputResult> {
-  const { registry, text: copy, executors } = deps;
+/** A line the registry says is a command (or a typo of one): everything `parseComposerInput` answers except "not a command". */
+export type ComposerCommandInput = Exclude<ComposerInput, { kind: "message" | "escaped" }>;
+
+/** What a line is, before anything runs: ordinary text for the chat (an escaped `//…` with its one slash removed), or a command to answer. */
+export type ComposerLine = { handled: false; text?: string } | { handled: true; input: ComposerCommandInput };
+
+/** The ONE parse step: registry only, no execution. `handleComposerInput` and the host's acknowledged job both start here. */
+export function classifyComposerLine(text: string, registry: Pick<ComposerCommandRegistry, "get">): ComposerLine {
   const input = parseComposerInput(text, registry);
   switch (input.kind) {
     case "message":
       return { handled: false };
     case "escaped":
       return { handled: false, text: input.text };
+    default:
+      return { handled: true, input };
+  }
+}
+
+/** Answer a classified command: run, refuse or explain it. A throw from an executor is reported in the reply, never swallowed. */
+export async function replyToComposerLine(input: ComposerCommandInput, deps: ComposerDispatchDeps): Promise<ComposerReply> {
+  const { registry, text: copy, executors } = deps;
+  switch (input.kind) {
     case "unknown":
-      return { handled: true, reply: { kind: "help", help: registry.helpForUnknown(input.name) } };
+      return { kind: "help", help: registry.helpForUnknown(input.name) };
     case "unavailable":
-      return { handled: true, reply: errorReply([copy.unavailable(input.id, input.reason)]) };
+      return errorReply([copy.unavailable(input.id, input.reason)]);
     case "invalid":
-      return {
-        handled: true,
-        reply: { kind: "help", help: registry.help(input.id), lines: [copy.invalid(input.id), ...input.problems.map((problem) => copy.problem(problem))] },
-      };
+      return { kind: "help", help: registry.help(input.id), lines: [copy.invalid(input.id), ...input.problems.map((problem) => copy.problem(problem))] };
     case "command": {
       if (input.id === HELP_COMMAND_ID) {
         const about = input.args.command;
-        return { handled: true, reply: { kind: "help", help: registry.help(typeof about === "string" ? about : undefined) } };
+        return { kind: "help", help: registry.help(typeof about === "string" ? about : undefined) };
       }
       const run = executors[input.id];
       // A registered id with no executor is a wiring error; it is answered like a command this host does not have.
-      if (!run) return { handled: true, reply: { kind: "help", help: registry.helpForUnknown(input.id) } };
+      if (!run) return { kind: "help", help: registry.helpForUnknown(input.id) };
       try {
-        return { handled: true, reply: await run(input.args) };
+        return await run(input.args);
       } catch (error) {
         // A write the containment check refused at write time: named, in the person's language.
-        if (error instanceof WriteRefusedError) return { handled: true, reply: writeRefusedReply(copy, error.refusals) };
-        return { handled: true, reply: errorReply([copy.failed(input.id, messageOf(error))]) };
+        if (error instanceof WriteRefusedError) return writeRefusedReply(copy, error.refusals);
+        return errorReply([copy.failed(input.id, messageOf(error))]);
       }
     }
   }
+}
+
+export async function handleComposerInput(text: string, deps: ComposerDispatchDeps): Promise<ComposerOutcome> {
+  const line = classifyComposerLine(text, deps.registry);
+  return line.handled ? { handled: true, reply: await replyToComposerLine(line.input, deps) } : line;
 }

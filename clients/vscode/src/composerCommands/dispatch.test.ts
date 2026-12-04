@@ -5,7 +5,7 @@ vi.mock("vscode", () => ({
   l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_, index: string) => String(args[Number(index)])) },
 }));
 
-import { handleComposerInput, type ComposerCommandExecutor } from "./dispatch";
+import { classifyComposerLine, handleComposerInput, type ComposerCommandExecutor } from "./dispatch";
 import { buildComposerCommands } from "./entries";
 import { composerCommandText } from "./labels";
 import type { ComposerReply } from "./reply";
@@ -27,6 +27,18 @@ function setup(hasWorkspace = true) {
   const ranAny = () => Object.values(executors).some((executor) => executor.mock.calls.length > 0);
   return { deps: { registry, text, executors }, executors, ranAny };
 }
+
+describe("classifyComposerLine", () => {
+  it("answers text, an escape and a command from the registry alone, running nothing", () => {
+    const { deps, ranAny } = setup();
+    expect(classifyComposerLine("make the button blue", deps.registry)).toEqual({ handled: false });
+    expect(classifyComposerLine("/api/users returns 500", deps.registry)).toEqual({ handled: false });
+    expect(classifyComposerLine("//help me", deps.registry)).toEqual({ handled: false, text: "/help me" });
+    expect(classifyComposerLine("/launch", deps.registry)).toMatchObject({ handled: true, input: { kind: "command", id: "launch" } });
+    expect(classifyComposerLine("/deploy prod", deps.registry)).toMatchObject({ handled: true, input: { kind: "unknown", name: "deploy" } });
+    expect(ranAny()).toBe(false);
+  });
+});
 
 describe("handleComposerInput", () => {
   it("leaves an ordinary message to the chat", async () => {

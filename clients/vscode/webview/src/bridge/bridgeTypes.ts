@@ -4,7 +4,7 @@
  */
 
 import type { InferenceMode, PlatformPolicySnapshot } from '@builderforce/local-first';
-import type { ModelChoiceLabels } from '@seanhogg/builderforce-brain-embedded';
+import type { ModelChoiceLabels, LocalAgentOption } from '@seanhogg/builderforce-brain-embedded';
 import type { EditorContext } from '@seanhogg/builderforce-brain-embedded';
 import type { PendingChangeSet } from '../../../src/git/gitChangeModel';
 
@@ -154,6 +154,8 @@ export interface InitData {
    * when the user has no profile — a no-op. Fetched once per session by the host.
    */
   personalityBlock?: string;
+  /** Local coding agents (Claude Code, Codex, Kimi, Gemini, registered ACP agents) the composer offers beside the Brain's own agents. Absent from an older host ⇒ none. */
+  localAgents?: LocalAgentOption[];
   /** The installed extension's version, so a copied diagnostics report pins the exact
    *  client build it came from (a stale VSIX is a routine cause of "already fixed" bugs). */
   extensionVersion?: string;
@@ -180,3 +182,6 @@ export interface InitData {
 
 /** Host → webview: the `/` menu's help model, recomputed after `init` (`src/bridgeProtocol.ts`). */
 export type ComposerCommandsFrame = import('../../../src/panels/bridgeProtocol').ComposerCommandsFrame;
+
+/** Host → webview: an acknowledged composer command finished — its reply, by `jobId` (`src/bridgeProtocol.ts`). */
+export type ComposerReplyFrame = import('../../../src/panels/bridgeProtocol').ComposerReplyFrame;

@@ -115,6 +115,7 @@ import {
   CHAT_STAMPED_CREATE_TOOLS,
   CHAT_TICKET_LIST_TOOL,
   CODE_CHANGE_TOOLS,
+  COMPOSER_COMMAND_META_KEY,
   CacheServedStreak,
   DECLINE_STATUS,
   DEFAULT_CHAT_ACTIVITY_LABELS,
@@ -211,6 +212,7 @@ import {
   codeChangeTicketTitle,
   codeChangesOf,
   combineSpendSavings,
+  composerCommandMetadata,
   computeBrainDiagnostics,
   computeCostMillicents,
   computeRunProgress,
@@ -270,6 +272,7 @@ import {
   isChildReportText,
   isCodeChangeTool,
   isCoderReask,
+  isComposerCommandMessage,
   isConnectedAccountUnused,
   isContinuationDirective,
   isCostLeverOn,
@@ -350,6 +353,7 @@ import {
   outgoingGate,
   parseByoUnresolved,
   parseChatActivity,
+  parseComposerCommandRow,
   parseGitShortStatus,
   parseMessageProvenance,
   parseRoleGateRefusal,
@@ -448,7 +452,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-NPFZW225.mjs";
+} from "./chunk-EY46OI54.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -480,10 +484,11 @@ import {
 } from "./chunk-4VGDXZAU.mjs";
 import {
   HELP_COMMAND_ID,
+  composerCommandName,
   createComposerCommandRegistry,
   describeComposerProblem,
   parseComposerInput
-} from "./chunk-PPWDNYV2.mjs";
+} from "./chunk-FCDCJ5WJ.mjs";
 
 // src/config.tsx
 import { createContext, useContext, useEffect, useMemo } from "react";
@@ -3587,7 +3592,7 @@ function transcriptSeedOf(history) {
   const ids = [];
   if (!advisoryThreadHistoryAdmitted(history)) return { messages, ids };
   for (const m of scopeToConsolidation(history)) {
-    if (isStepMessage(m) || isStoppedTurn(m)) continue;
+    if (isStepMessage(m) || isStoppedTurn(m) || isComposerCommandMessage(m)) continue;
     if (m.role === "assistant") {
       const content = replayTextOf(m.content);
       if (!content) continue;
@@ -9985,7 +9990,7 @@ async function userSpokeSince(c, persistence, chatId, saved) {
     );
     return false;
   }
-  return rows.some((m) => m.role === "user" && m.seq > after);
+  return rows.some((m) => m.role === "user" && m.seq > after && !isComposerCommandMessage(m));
 }
 async function endStopped(end, ms, saving) {
   const { c, runKey, chatId, persistence, claim, keys } = end;
@@ -12735,6 +12740,15 @@ async function loadAgentPoolVia(request) {
   return poolAgentsFrom({ owned: owned ?? [], purchased: purchased ?? [], registered: registered ?? [] });
 }
 
+// src/localAgents.ts
+var LOCAL_AGENT_CHOICE_PREFIX = "local-agent:";
+function localAgentPersonaChoice(id) {
+  return `${LOCAL_AGENT_CHOICE_PREFIX}${id}`;
+}
+function localAgentIdOf(choice) {
+  return typeof choice === "string" && choice.startsWith(LOCAL_AGENT_CHOICE_PREFIX) ? choice.slice(LOCAL_AGENT_CHOICE_PREFIX.length) || void 0 : void 0;
+}
+
 // src/brainPersona.ts
 var PERSONA_MODALITY_IDS = ["designer", "mobile", "webmobile", "evermind", "finetune", "voice"];
 var STRATEGY_OKR_NOTE = 'Strategy and goals live as OKRs/Objectives (Objectives + Key Results) in their own tables \u2014 not as tasks on the Kanban board. When the user talks about goals, outcomes, or strategy, you can create and link Objectives and Key Results, and promote an epic titled like "OKR \u2026" into a real Objective, using the platform tools.';
@@ -12815,11 +12829,13 @@ function agentPersonaChoice(agent) {
   return `agent:${agent.kind}:${agent.ref}`;
 }
 function personaModalityOf(choice) {
+  if (localAgentIdOf(choice) !== void 0) return null;
   if (!choice.startsWith("modality:")) return null;
   const id = choice.slice("modality:".length);
   return PERSONA_MODALITY_IDS.includes(id) ? id : null;
 }
 function personaAgentOf(choice, agents) {
+  if (localAgentIdOf(choice) !== void 0) return null;
   return agents.find((a) => agentPersonaChoice(a) === choice) ?? null;
 }
 function agentPersonaPrompt(name) {
@@ -17226,6 +17242,16 @@ async function startEngineRun(key, engine) {
         c.turn = { ...c.turn, id };
         emit(c);
       }
+    },
+    text: (delta) => {
+      if (signal.aborted || !delta) return;
+      c.streamingText += delta;
+      emitStreaming(c);
+    },
+    append: (message) => {
+      c.streamingText = "";
+      recordAppended(c, message);
+      emit(c);
     }
   };
   try {
@@ -17450,7 +17476,7 @@ function startsRun(text2) {
 function unansweredTurnIndex(messages) {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
-    if (isStepMessage(message) || isConsolidationMarker(message)) continue;
+    if (isStepMessage(message) || isConsolidationMarker(message) || isComposerCommandMessage(message)) continue;
     return message.role === "user" && !isMidTurnMetadata(message.metadata) && startsRun(message.content) ? i : -1;
   }
   return -1;
@@ -20476,6 +20502,7 @@ export {
   CHAT_STAMPED_CREATE_TOOLS,
   CODE_CHANGE_TOOLS,
   CODE_NAVIGATION_DIRECTIVE,
+  COMPOSER_COMMAND_META_KEY,
   CONNECT_RETRY_DELAYS_MS,
   CONSOLIDATION_MARKER_PREFIX,
   CONSOLIDATION_META,
@@ -20511,6 +20538,7 @@ export {
   INFERENCE_MODES,
   INJECTED_TURN_META_KEY,
   JUDGEMENT_SCHEMAS,
+  LOCAL_AGENT_CHOICE_PREFIX,
   LOCAL_ENGINE_FAILURE_CODES,
   LOCAL_PICKER_GROUPS,
   LOCAL_SKIP_CONFIDENCE,
@@ -20647,6 +20675,8 @@ export {
   completeLocalFirst,
   completionOnDeviceTasks,
   composeEvermindHooks,
+  composerCommandMetadata,
+  composerCommandName,
   computeBrainDiagnostics,
   computeRunProgress,
   configPatchFromDeltas,
@@ -20761,6 +20791,7 @@ export {
   isChatMode,
   isCodeChangeTool,
   isCoderReask,
+  isComposerCommandMessage,
   isConnectFailure,
   isConnectedAccountUnused,
   isConsolidationMarker2 as isConsolidationMarker,
@@ -20810,6 +20841,8 @@ export {
   loadBrainPersonaAgentsVia,
   loadGatewayModelOptions,
   loadOnDeviceAnswerStore,
+  localAgentIdOf,
+  localAgentPersonaChoice,
   localFallbackTrace,
   localFirstApplies,
   localFirstWorkload,
@@ -20852,6 +20885,7 @@ export {
   parseByoUnresolved,
   parseChatActivity,
   parseCompatibilityKey,
+  parseComposerCommandRow,
   parseComposerInput,
   parseDirectedRecipients,
   parseGitShortStatus,
@@ -20955,6 +20989,7 @@ export {
   startEngineRun,
   startRun,
   startsRun,
+  steerMetadata,
   steerModelContent,
   steersByDefault,
   stepRow,

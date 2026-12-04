@@ -223,6 +223,8 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
   const mentions = useMemo(() => ({ participants: mentionable, onPick: chooseRecipient }), [mentionable, chooseRecipient]);
   const tickets = useMemo(() => ({ tickets: chatTickets, onPick: tagTicket }), [chatTickets, tagTicket]);
   const openAccountSettings = useCallback(() => post('settings'), []);
+  const manageLocalAgents = useCallback(() => post('localAgents.manage'), []);
+  const refreshLocalAgents = useCallback(() => post('localAgents.refresh'), []);
   const context = useMemo(() => (
     <>
       {/* Acting as — WHO the Brain answers as; hidden until there is someone else to be. */}
@@ -233,6 +235,9 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
         agents={personaAgents}
         labels={personaLabels}
         quietAt={DEFAULT_PERSONA}
+        localAgents={init.localAgents}
+        onManageLocalAgents={manageLocalAgents}
+        onRefreshLocalAgents={refreshLocalAgents}
       />
       {/* To — the BRAIN (executes) or a participant (talked to). Self-hides when solo. */}
       <RecipientPicker
@@ -242,7 +247,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
         labels={recipientLabels}
       />
     </>
-  ), [persona, onPersona, personaModalities, personaAgents, personaLabels, participants, recipient, chooseRecipient, recipientLabels]);
+  ), [persona, onPersona, personaModalities, personaAgents, personaLabels, init.localAgents, manageLocalAgents, refreshLocalAgents, participants, recipient, chooseRecipient, recipientLabels]);
   // Messages queued behind the in-flight run — each sends on its own once the run
   // finishes, or is steered into it now. Held turns — the shared chips; a turn addressed to the run (no participant) can be
   // steered into it now instead of after it.

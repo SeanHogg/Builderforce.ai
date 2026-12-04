@@ -8,7 +8,7 @@
 
 import * as vscode from "vscode";
 import { getGlobalRunState, getRunSnapshot, isRunning, type BrainPersistenceAdapter, type BrainStreamFn, type LocalChatIdentity, type ModelFallbackEvent, utilityUsageObserver } from "@seanhogg/builderforce-brain-embedded";
-import { getApiKey, postRunOutcome } from "../gateway/gateway";
+import { postRunOutcome } from "../gateway/gateway";
 import { activeEntityScope } from "../auth/chatAccount";
 import { activeWorkspaceManager, fetchRunContextSection, getCurrentUserId, projectEvermindHooks } from "../bfApi";
 import { localBrainApplication } from "../localFirst/localFirstStore";
@@ -19,7 +19,7 @@ import { editorRunSettings } from "../run/editorRunSettings";
 import { deviceLedgerPorts } from "../run/runUsageLedgerPorts";
 import { auditToolCatalog } from "../audit/auditToolCatalog";
 import { brainToolCatalog } from "./brainToolCatalog";
-import { localWindowModels, localWindowProbes, onDeviceTasks, onDeviceTasksObserving, resolveModelRoute, resolveRunModelChoice, routeStream, streamReviewModel } from "../models/modelRouting";
+import { localWindowModels, localWindowProbes, onDeviceTasks, onDeviceTasksObserving, resolveRunModelChoice, streamReviewModel } from "../models/modelRouting";
 import type { EffectiveModelChoice } from "../models/modelState";
 import { refreshPendingChanges } from "../git/gitChanges";
 import { editorRunSetupPorts } from "../run/runSetupPorts";
@@ -57,6 +57,8 @@ import type { LocalModelsConfig } from "../models/localModels";
 import { resolveRunPolicyGates } from "../platform/policyGates";
 import { editorRunDirectives } from "../hooks/editorDirectives";
 import { withWorkspaceStaleness } from "../memory/memoryStaleness";
+import { evermindWithinBudget } from "../memory/evermindBudget";
+import { routeStreamForRun } from "./runStream";
 
 /** The Sessions-tree overlay source for host-owned runs (one bucket, not per panel). */
 const RUNS_SOURCE = "brain-host";
@@ -179,8 +181,8 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
   // (lazy on purpose: localBrainApplication mints the device id only after
   // globalState persists it, so an eager bind at construction would throw
   // local_device_id_required and crash the extension host on first activation).
-  const streamForRoute = async (onFallback?: (event: ModelFallbackEvent) => void, choice?: EffectiveModelChoice): Promise<BrainStreamFn> =>
-    routeStream(await resolveModelRoute(secrets, { turn: true, ...(choice ? { choice } : {}) }), await getApiKey(secrets), onFallback);
+  const streamForRoute = (onFallback?: (event: ModelFallbackEvent) => void, choice?: EffectiveModelChoice): Promise<BrainStreamFn> =>
+    routeStreamForRun(secrets, onFallback, choice);
   /** Each chat's latest run's file-tool writes (paths as its tools named them), for the run delta. */
   const runWrites = new Map<number, string[]>();
   const host = createBrainRunHost({
@@ -229,7 +231,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     // How a code-changing run's coder did — so the next run's coder is picked on evidence.
     reportOutcome: (outcome) => postRunOutcome(outcome),
     reportRunRecord: (record) => postRunOutcome(record),
-    evermind: (projectId, serverChatId) => withWorkspaceStaleness(projectEvermindHooks(secrets, projectId, serverChatId), workspaceRoot() || undefined),
+    evermind: (projectId, serverChatId) => evermindWithinBudget(withWorkspaceStaleness(projectEvermindHooks(secrets, projectId, serverChatId), workspaceRoot() || undefined)),
     // The ONE api `ContextSource` the native participant and the cloud engine read.
     // Continuity-scoped to the conversation's server chat — an unbound chat has no
     // history there to measure a delta against.

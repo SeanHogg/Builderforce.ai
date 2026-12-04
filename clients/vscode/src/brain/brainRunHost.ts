@@ -53,6 +53,7 @@ import { createRunRelay } from "../run/runRelay";
 import { createLlmFailureLogger } from "../models/llmFailureLog";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
+import { readOrDegrade } from "../shared/degradedRead";
 import { childControls, ownerFinishHold } from "../child/childRunSpawner";
 import { createChildRunHost, ownerOf, type RunSpec } from "../child/childRunHost";
 import { createChildApprovalRelay } from "../child/childApprovalRelay";
@@ -91,14 +92,7 @@ async function bindIdentityWithin(
   timeoutMs: number,
 ): Promise<{ serverChatId: number | null; clientChatId?: string } | undefined> {
   if (!bind) return undefined;
-  try {
-    return await Promise.race([
-      bind(),
-      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), timeoutMs)),
-    ]);
-  } catch {
-    return undefined;
-  }
+  return readOrDegrade("chat identity bind", bind, timeoutMs, undefined, "the run uses the unbound local chat id");
 }
 
 export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
@@ -151,8 +145,9 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       // investigation learns from) belongs to a completed run, read from THIS run's rows only (`settledAnswerOf`).
       const { learn, answer } = settledAnswerOf(chatId, getRunSnapshot(runKey), since.startedAt, since.seen);
       await ports.sessionNote?.(chatId, finishedRun(n, answer), { ...opts, learn });
-    } catch {
-      /* a note is best-effort — never a run failure */
+    } catch (error) {
+      // A note is best-effort — never a run failure — but a failed one is reported, not skipped.
+      hostLog(`[run note] not written for chat ${chatId}: ${messageOf(error)}`);
     }
   };
 
@@ -436,6 +431,11 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
 
   return {
     start,
+    broadcast,
+    relayEngineRun(chatId) {
+      watches.watch(chatId);
+      return { broadcast, release: () => watches.release(chatId) };
+    },
     // A sub-agent's Stop is its own run's Stop, marked as on purpose so it reports
     // "stopped" rather than "failed".
     stop: (runKey) => steering.stop(runKey),

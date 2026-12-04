@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { BrainMessage } from '@seanhogg/builderforce-brain-embedded';
+import { parseComposerCommandRow, type BrainMessage } from '@seanhogg/builderforce-brain-embedded';
 import { CopyButton } from '../CopyButton';
 import type { BrainTimelineLabels } from './labels';
 
@@ -45,6 +45,9 @@ export function MessageActions({
   rating?: MessageRating;
 }) {
   if (!text.trim()) return null;
+  // A composer command's reply is the HOST talking, not a model: nothing to rate, copy as a model answer or regenerate
+  // (the ONE place these actions are decided — every surface mounts this).
+  if (parseComposerCommandRow(message)?.kind === 'reply') return null;
   // Pressing the thumb you already gave clears it — "no opinion" is the absence of
   // a rating, so it deletes the row rather than storing a third state.
   const rate = (next: 1 | -1) => (event: React.MouseEvent) => {

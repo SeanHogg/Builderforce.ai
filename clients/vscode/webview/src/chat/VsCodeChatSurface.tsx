@@ -55,6 +55,9 @@ import {
   reasoningForRun,
   lastServedModel,
   serverChatIdOf,
+  parseComposerCommandRow,
+  localAgentIdOf,
+  type BrainMessage,
   type ChatRosterAgent,
 } from '@seanhogg/builderforce-brain-embedded';
 import { AiSurface, PendingQuestionBanner, SurfaceFooter, ToolConfirmBar } from '@seanhogg/builderforce-brain-ui';
@@ -158,8 +161,15 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
   // the Auto-mode switch, the picker's surface (the host's stall failover ordering) and the
   // persona's model (the host decides whether it applies).
   useEffect(() => {
-    setHostRunContext({ chatId, autoApprove, modelSurface, ...(personaModelId ? { personaModel: personaModelId } : {}) });
-  }, [chatId, autoApprove, modelSurface, personaModelId]);
+    // Only an agent the host lists AND found installed runs locally; a stale pick falls through to the Brain.
+    const picked = localAgentIdOf(persona);
+    const localAgent = picked && init.localAgents?.some((a) => a.id === picked && a.available) ? picked : undefined;
+    setHostRunContext({
+      chatId, autoApprove, modelSurface,
+      ...(personaModelId ? { personaModel: personaModelId } : {}),
+      ...(localAgent ? { localAgent } : {}),
+    });
+  }, [chatId, autoApprove, modelSurface, personaModelId, persona, init.localAgents]);
 
   const { memoryEnabled, setMemoryEnabled, evermind } = useChatMemory({
     init, chatId, activeChat, projectId: associatedProjectId, persistence, reloadChats, persistMemory, armMemory,
@@ -245,8 +255,17 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
   // A starter seeds the box (the person edits and sends it) and hands it focus.
   const pickStarter = useCallback((prompt: string) => { draftStore.set(prompt); setFocusToken((n) => n + 1); }, [draftStore]);
   // `/` commands are answered by the HOST before the turn door (never a model turn); the `/` menu's Actions tab.
-  const composerCommands = useComposerCommands({ init, draftStore, submit, seed: pickStarter });
+  const composerCommands = useComposerCommands({
+    init, draftStore, submit, seed: pickStarter, persistence, ensureChatId, reloadMessages: conv.reloadMessages, messages: conv.messages,
+  });
   const { queueOr } = composerCommands;
+  // "Send again" on a command's row runs the command again (its reply row has nothing to send); never a model turn.
+  const runCommandAgain = composerCommands.run;
+  const replayAny = useCallback((message: BrainMessage) => {
+    const row = parseComposerCommandRow(message);
+    if (!row) replayMessage(message);
+    else if (row.kind === 'input') runCommandAgain(message.content);
+  }, [replayMessage, runCommandAgain]);
   // The seed's auto-send goes through the composer's one submit (the `/` command check + the turn door), never a second path.
   const submitSeed = composerCommands.submit;
   useEffect(() => {
@@ -336,15 +355,18 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
           labels={tlLabels}
           modelIdentity={composerModels?.identity}
           onAnswerQuestion={answerQuestion}
-          onReplayMessage={replayMessage}
+          onReplayMessage={replayAny}
           revealMessage={reveal}
           prefetch={prefetchChips}
           onResolveDelta={pickStarter}
+          renderMessage={composerCommands.renderMessage}
         />
       )}
       notices={(
         <>
-          <ComposerCommandReply reply={composerCommands.reply} init={init} commands={composerCommands.commands} onRun={composerCommands.run} onDismiss={composerCommands.dismiss} />
+          {composerCommands.failure && (
+            <ComposerCommandReply reply={composerCommands.failure} init={init} commands={composerCommands.commands} onRun={composerCommands.run} onDismiss={composerCommands.dismissFailure} />
+          )}
           <VsCodeChatNotices conv={conv} chatsError={vsChats.error} onDismissChatsError={vsChats.clearError} bundle={init.labels} init={init} composerId={composerId} />
         </>
       )}

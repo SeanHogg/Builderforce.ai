@@ -18,6 +18,7 @@ import { replayTextOf } from '@builderforce/agent-loop';
 import { advisoryThreadHistoryAdmitted } from '@builderforce/creation-canvas-contract';
 import { scopeToConsolidation } from '@seanhogg/builderforce-memory/working';
 import { userTurnTextOf } from './attachmentTranscript';
+import { isComposerCommandMessage } from './composerCommandRows';
 import { isStoppedTurn } from './stoppedTurn';
 import type { ChatCompletionMessage } from './streamChatCompletion';
 import { isStepMessage, type BrainMessage } from './types';
@@ -34,7 +35,7 @@ export function transcriptSeedOf(history: BrainMessage[]): { messages: ChatCompl
   // the opening system message, which a later consolidation marker would drop.
   if (!advisoryThreadHistoryAdmitted(history)) return { messages, ids };
   for (const m of scopeToConsolidation(history)) {
-    if (isStepMessage(m) || isStoppedTurn(m)) continue;
+    if (isStepMessage(m) || isStoppedTurn(m) || isComposerCommandMessage(m)) continue;
     if (m.role === 'assistant') {
       const content = replayTextOf(m.content);
       if (!content) continue;

@@ -3,6 +3,8 @@ import { SIDE_EFFECT_GATES_WIRE_LEVEL, type PolicyGate } from "@builderforce/age
 import { renderPlatformContextSection, type RunContextEnvelope } from "@builderforce/run-context";
 import { isShipMode, type ShipPolicy } from "@builderforce/run-guards";
 import { authed } from "./transport";
+import { hostLog } from "../host/hostLog";
+import { readFailureKind } from "../platform/policyReadFailure";
 
 /**
  * The tenant's EFFECTIVE governance gates for a run in this editor — the same
@@ -93,7 +95,8 @@ export async function fetchRunContextSection(
       // capabilities; the cloud executor's versions of those blocks would contradict them.
       omit: ["workspace", "prior_changes", "tooling", "capabilities"],
     });
-  } catch {
+  } catch (error) {
+    hostLog(`[offline] platform run context unavailable (${readFailureKind(error)}: ${error instanceof Error ? error.message : String(error)}); the turn runs without it.`);
     return "";
   }
 }

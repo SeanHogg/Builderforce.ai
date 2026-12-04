@@ -1,0 +1,78 @@
+import { describe, expect, it, vi } from "vitest";
+import { routeRunAutoApprove, routeRunConfirm, routeRunStart, routeRunSteer, routeRunStop } from "./runVerbRouter";
+
+function targets(owns: boolean) {
+  const runHost = { start: vi.fn(), stop: vi.fn(), confirm: vi.fn(), setAutoApprove: vi.fn(), steer: vi.fn(), steerTurns: vi.fn() };
+  const localAgentRuns = {
+    start: vi.fn(async () => undefined),
+    stop: vi.fn(() => owns),
+    confirm: vi.fn(() => owns),
+    setAutoApprove: vi.fn(() => owns),
+    owns: vi.fn(() => owns),
+    steer: vi.fn(),
+  };
+  return { runHost: runHost as never, localAgentRuns: localAgentRuns as never, spies: { runHost, localAgentRuns } };
+}
+const inline = (text: string) => text;
+
+describe("runVerbRouter", () => {
+  it("start: a turn naming a local agent goes to the runner, any other to the Brain host", () => {
+    const t = targets(true);
+    routeRunStart({ chatId: 1, localAgent: "claude-code" } as never, t);
+    expect(t.spies.localAgentRuns.start).toHaveBeenCalledOnce();
+    expect(t.spies.runHost.start).not.toHaveBeenCalled();
+    routeRunStart({ chatId: 2 } as never, t);
+    expect(t.spies.runHost.start).toHaveBeenCalledOnce();
+  });
+
+  it("start: a run without a numeric chat id goes nowhere", () => {
+    const t = targets(false);
+    routeRunStart({ chatId: "x" } as never, t);
+    routeRunStart(undefined, t);
+    expect(t.spies.runHost.start).not.toHaveBeenCalled();
+    expect(t.spies.localAgentRuns.start).not.toHaveBeenCalled();
+  });
+
+  it("stop / confirm / autoApprove: the runner answers for its chat and the Brain host is left alone", () => {
+    const t = targets(true);
+    routeRunStop(1, t);
+    routeRunConfirm(1, true, t);
+    routeRunAutoApprove(1, true, t);
+    expect(t.spies.runHost.stop).not.toHaveBeenCalled();
+    expect(t.spies.runHost.confirm).not.toHaveBeenCalled();
+    expect(t.spies.runHost.setAutoApprove).not.toHaveBeenCalled();
+  });
+
+  it("regression: stop / confirm / autoApprove for a chat the runner does not own still go to the Brain host", () => {
+    const t = targets(false);
+    routeRunStop(1, t);
+    routeRunConfirm(1, true, t);
+    routeRunAutoApprove(1, true, t);
+    expect(t.spies.runHost.stop).toHaveBeenCalledWith(1);
+    expect(t.spies.runHost.confirm).toHaveBeenCalledWith(1, true);
+    expect(t.spies.runHost.setAutoApprove).toHaveBeenCalledWith(1, true);
+  });
+
+  it("steer: a local-agent chat queues on the runner and never reaches the Brain host", () => {
+    const t = targets(true);
+    routeRunSteer({ chatId: 1, text: "more" }, t, inline);
+    expect(t.spies.localAgentRuns.steer).toHaveBeenCalledWith(1, "more");
+    expect(t.spies.runHost.steer).not.toHaveBeenCalled();
+    expect(t.spies.runHost.steerTurns).not.toHaveBeenCalled();
+  });
+
+  it("regression: steer for a non-local chat still goes to the Brain host", () => {
+    const t = targets(false);
+    routeRunSteer({ chatId: 1, text: "more" }, t, inline);
+    expect(t.spies.runHost.steer).toHaveBeenCalledWith(1, "more", undefined);
+    expect(t.spies.localAgentRuns.steer).not.toHaveBeenCalled();
+  });
+
+  it("works with no local runner configured at all", () => {
+    const runHost = { start: vi.fn(), stop: vi.fn(), steer: vi.fn(), steerTurns: vi.fn() };
+    routeRunStart({ chatId: 1, localAgent: "x" } as never, { runHost: runHost as never });
+    routeRunStop(1, { runHost: runHost as never });
+    expect(runHost.start).toHaveBeenCalledOnce();
+    expect(runHost.stop).toHaveBeenCalledWith(1);
+  });
+});

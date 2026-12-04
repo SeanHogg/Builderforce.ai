@@ -153,3 +153,32 @@ describe("resolveRunShipPolicy", () => {
     expect((await loadPolicySnapshot(store, "project:7"))?.payload.shipPolicy).toEqual(leave);
   });
 });
+
+/** An expired snapshot's ship policy still applies (narrowed) when the platform is UNREACHABLE, not when it refused. */
+describe("resolveRunShipPolicy expired snapshot, by failure kind", () => {
+  const leave = shipPolicyOf("leave_uncommitted", "project_settings");
+  const seed = async () => {
+    const store = createMemoryLocalFirstStore();
+    configurePolicyGatesPersistence(createPolicyGatesPersistence(store, { deviceId: "d" }));
+    fetchPolicyGates.mockResolvedValueOnce([]);
+    await resolveRunPolicyGates(secrets, 7);
+    fetchProjectShipPolicy.mockResolvedValueOnce(leave);
+    await resolveRunShipPolicy(secrets, 7, vi.fn());
+    resetPolicyGatesCache();
+  };
+  const expired = () => Date.now() + 25 * 60 * 60_000;
+
+  it("regression: ship policy uses an expired snapshot (narrowed) when unreachable, and reports it", async () => {
+    await seed();
+    const report = vi.fn();
+    fetchProjectShipPolicy.mockRejectedValueOnce(new TypeError("fetch failed"));
+    await expect(resolveRunShipPolicy(secrets, 7, report, expired())).resolves.toEqual(leave);
+    expect(report).toHaveBeenCalledWith(expect.stringContaining("platform unreachable"));
+  });
+
+  it("regression: an expired snapshot's ship policy is NOT used when the platform refused (default instead)", async () => {
+    await seed();
+    fetchProjectShipPolicy.mockRejectedValueOnce(Object.assign(new Error("HTTP 401"), { status: 401 }));
+    await expect(resolveRunShipPolicy(secrets, 7, vi.fn(), expired())).resolves.toBe(DEFAULT_SHIP_POLICY);
+  });
+});

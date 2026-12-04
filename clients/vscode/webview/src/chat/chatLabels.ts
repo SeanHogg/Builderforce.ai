@@ -92,6 +92,10 @@ const PERSONA_KEY: Readonly<Record<string, string>> = {
   defaultBrain: 'app.defaultBrain',
   personas: 'app.personas',
   assignedAgents: 'app.assignedAgents',
+  localAgents: 'app.localAgents',
+  localAgentsManage: 'app.localAgentsManage',
+  localAgentsRefresh: 'app.localAgentsRefresh',
+  localAgentUnavailable: 'app.localAgentUnavailable',
 };
 
 /** The composer's "To" control (shared `RecipientPicker`) copy. */

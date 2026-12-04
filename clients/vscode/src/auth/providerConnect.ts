@@ -31,6 +31,7 @@ import { sleep } from "../shared/sleep";
 import { connectedAccounts } from "./localProviderCredentials";
 import type { ConnectedAccounts } from "@builderforce/provider-connect/accounts";
 import { messageOf } from "../shared/messageOf";
+import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
 
 /** Why a connect did not finish, in the person's language. */
 function failureMessage(label: string, error: unknown): string {
@@ -173,7 +174,15 @@ export async function ensureLocalProviderCredential(
   { prompt }: { prompt: boolean },
 ): Promise<LocalCredentialOutcome> {
   const store = editorAccounts(secrets).store(provider);
-  const first = await store.resolve();
+  // The read goes to BuilderForce (the gateway holds the grant): bounded, so an unreachable platform fails
+  // the turn quickly with a message naming both ways out instead of holding it for the transport's timeout.
+  const first = await readOrDegrade<LocalCredentialOutcome>(
+    `${label} workspace connection`,
+    () => store.resolve(),
+    START_READ_BUDGET_MS,
+    { kind: "unavailable", detail: vscode.l10n.t("BuilderForce could not be reached. Sign in to the Kimi CLI, or reconnect to BuilderForce.") },
+    "the turn cannot use the workspace connection",
+  );
   if (first.kind === "credential" || first.kind === "unavailable" || !prompt || declined.has(provider)) return first;
 
   // Straight into the sign-in: the browser opens with the code and a cancellable progress

@@ -5,7 +5,7 @@
  * awaited by `deactivate`; `context.subscriptions` as the fallback).
  *
  * The chat surface asks it two things: the `/help` model for the `/` menu's Actions tab
- * (`init`), and the answer to a composer line before any run starts (`composer.input`).
+ * (`init`), and the start of an answer to a composer line before any run starts (`composer.input`, `composerJobs.ts`).
  */
 import * as path from "node:path";
 import { existsSync } from "node:fs";
@@ -19,7 +19,7 @@ import { watchComposerHelp } from "./helpRefresh";
 import { ensureLauncherTrust, trustCommandRunner, type CaTrustDecision, type LauncherTrustDeps } from "./launcherTrust";
 import { logLine } from "../diagnostics/errorReporter";
 import { detectWorkspaceManifest } from "./detectManifest";
-import { actionExecutor, handleComposerInput } from "./dispatch";
+import { actionExecutor, classifyComposerLine, replyToComposerLine, type ComposerCommandExecutor } from "./dispatch";
 import { LAUNCH_COMMAND_ID, MANIFEST_COMMAND_ID, MANIFEST_INIT_ACTION, MANIFEST_MOVE_ACTION, STARTER_KIT_COMMAND_ID } from "./entries";
 import { FolderLaunchers } from "./folderLaunchers";
 import { composerCommandText, type ComposerCommandText } from "./labels";
@@ -29,7 +29,7 @@ import { manifestInitExecutor, type ReadFolderFiles } from "./manifestInit";
 import { MANIFEST_READ_ORDER } from "./manifestLocation";
 import { manifestMoveExecutor } from "./manifestMove";
 import { integratedBrowser, openUrlVerbatim } from "./openExternal";
-import type { ComposerCommandsInit, ComposerInputResult } from "./reply";
+import type { ComposerCommandsInit, ComposerOutcome, ComposerReply } from "./reply";
 import { folderManifestWatchers } from "./folderManifestWatchers";
 import { messageOf } from "../shared/messageOf";
 import { starterKitExecutor } from "./starterKit";
@@ -37,11 +37,21 @@ import { registerManifestPreview, vscodeWorkspacePort } from "./vscodeWorkspaceP
 import { readWorkspaceFiles } from "./workspaceFiles";
 import { folderEnvironments, launchEnvironmentChoices, workspaceRegistry } from "./workspaceRegistry";
 
+/** `begin`'s answer: text for the chat, or a command whose reply is still being produced. */
+export type ComposerStarted =
+  | { handled: false; text?: string }
+  | { handled: true; reply: Promise<ComposerReply> };
+
 export interface ComposerCommandHost {
   /** The `/help` model for the `/` menu's Actions tab. */
   init(): Promise<ComposerCommandsInit>;
-  /** Answer a composer line: not a command, or the reply to show. Never reaches a model. */
-  handle(text: string): Promise<ComposerInputResult>;
+  /**
+   * Classify a composer line (registry only) and, for a command, START answering it: the line is not a
+   * command, or `reply` settles when the command finishes (it may wait on the person). Never reaches a model.
+   */
+  begin(text: string): Promise<ComposerStarted>;
+  /** `begin`, awaited to the end: for callers that want the finished reply in one answer (the IDE command `builderforce.workspace.runComposerCommand`). */
+  handle(text: string): Promise<ComposerOutcome>;
   /**
    * The help model, recomputed: a workspace folder was added/removed or a folder's
    * manifest was created/changed/deleted (`helpRefresh.ts`).
@@ -146,45 +156,53 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
   ctx.subscriptions.push(helpChanged);
   watchHelp(ctx, init, (help) => helpChanged.fire(help));
 
+  /** One executor per command, worded for the editor's language at the time of the call. */
+  const executorsFor = (text: ComposerCommandText): Record<string, ComposerCommandExecutor> => ({
+    [STARTER_KIT_COMMAND_ID]: starterKitExecutor({ port, text }),
+    [MANIFEST_COMMAND_ID]: actionExecutor({
+      [MANIFEST_INIT_ACTION]: manifestInitExecutor({ port, text, readFiles: readFolderFiles, detect: detectWorkspaceManifest, show }),
+      [MANIFEST_MOVE_ACTION]: manifestMoveExecutor({ port, text }),
+    }),
+    [LAUNCH_COMMAND_ID]: launchExecutor({
+      port,
+      text,
+      launchers,
+      // The page's own strings in the editor's language, worded when the launcher starts.
+      start: async (request) => createLocalLauncher({ ...await admitLaunchManifest(request, text), distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets) }),
+      trust: (ca, force) => ensureLauncherTrust(ca, launcherTrustDeps(ctx, text), force),
+      openExternal: openUrlVerbatim((target) => vscode.env.openExternal(target)),
+      editorBrowser,
+      readFiles: readFolderFiles,
+      detect: detectWorkspaceManifest,
+      // One folder's own environments judge a name for that folder; with none given, every open folder's.
+      environments: async (folder) => (folder
+        ? folderEnvironments(port, folder, logLine)
+        : (await launchEnvironmentChoices(port, text, logLine)).map((choice) => choice.value)),
+    }),
+  });
+
   const host: ComposerCommandHost = {
     init,
     onDidChangeHelp: helpChanged.event,
-    handle: async (line) => {
+    begin: async (line) => {
       // Worded per call: the editor's language is read when the person types, not at activation.
       const text = composerCommandText();
-      const result = await handleComposerInput(line, {
-        registry: await workspaceRegistry(port, text, logLine),
-        text,
-        executors: {
-          [STARTER_KIT_COMMAND_ID]: starterKitExecutor({ port, text }),
-          [MANIFEST_COMMAND_ID]: actionExecutor({
-            [MANIFEST_INIT_ACTION]: manifestInitExecutor({ port, text, readFiles: readFolderFiles, detect: detectWorkspaceManifest, show }),
-            [MANIFEST_MOVE_ACTION]: manifestMoveExecutor({ port, text }),
-          }),
-          [LAUNCH_COMMAND_ID]: launchExecutor({
-            port,
-            text,
-            launchers,
-            // The page's own strings in the editor's language, worded when the launcher starts.
-            start: async (request) => createLocalLauncher({ ...await admitLaunchManifest(request, text), distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets) }),
-            trust: (ca, force) => ensureLauncherTrust(ca, launcherTrustDeps(ctx, text), force),
-            openExternal: openUrlVerbatim((target) => vscode.env.openExternal(target)),
-            editorBrowser,
-            readFiles: readFolderFiles,
-            detect: detectWorkspaceManifest,
-            // One folder's own environments judge a name for that folder; with none given, every open folder's.
-            environments: async (folder) => (folder
-              ? folderEnvironments(port, folder, logLine)
-              : (await launchEnvironmentChoices(port, text, logLine)).map((choice) => choice.value)),
-          }),
-        },
+      const registry = await workspaceRegistry(port, text, logLine);
+      const parsed = classifyComposerLine(line, registry);
+      if (!parsed.handled) return parsed;
+      const reply = replyToComposerLine(parsed.input, { registry, text, executors: executorsFor(text) }).then((answer) => {
+        // Reported, never only shown: the reply carries the failure to the person, the channel keeps it.
+        // (Only the first line — a launch reply's link carries its token and is never logged.)
+        if (answer.kind === "text" && answer.tone === "error") {
+          logLine(`[composer] ${line.trim().split(/\s+/)[0]}: ${answer.lines[0] ?? ""}`);
+        }
+        return answer;
       });
-      // Reported, never only shown: the reply carries the failure to the person, the channel keeps it.
-      // (Only the first line — a launch reply's link carries its token and is never logged.)
-      if (result.handled && result.reply.kind === "text" && result.reply.tone === "error") {
-        logLine(`[composer] ${line.trim().split(/\s+/)[0]}: ${result.reply.lines[0] ?? ""}`);
-      }
-      return result;
+      return { handled: true, reply };
+    },
+    handle: async (line) => {
+      const started = await host.begin(line);
+      return started.handled ? { handled: true, reply: await started.reply } : started;
     },
   };
   hosts.set(ctx, host);

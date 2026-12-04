@@ -149,6 +149,13 @@ interface ComposerCommandRegistry {
  * - After the name: positional arguments, then `--flag value` or `--flag=v1,v2`.
  */
 
+/**
+ * The command name a composer line addresses (`/launch x` → `launch`), or undefined when it is not
+ * command-shaped (`/api/users returns 500`, the `//` escape, prose). This is the ONE grammar:
+ * `parseComposerInput` classifies with it, and a surface that must know BEFORE the host answers (to show the
+ * line as a command at once) asks it too, so the two can never disagree.
+ */
+declare function composerCommandName(text: string): string | undefined;
 /** Classify a composer's input. Deterministic; never calls a model. */
 declare function parseComposerInput(text: string, registry: Pick<ComposerCommandRegistry, 'get'>): ComposerInput;
 /** English wording for a problem — the default a host overrides with its own catalog. */
@@ -170,4 +177,4 @@ declare const HELP_COMMAND_ID = "help";
  */
 declare function createComposerCommandRegistry(entries: ComposerCommand[], labels: ComposerCommandLabels): ComposerCommandRegistry;
 
-export { type ComposerCommand, type ComposerCommandArg, type ComposerCommandAvailability, type ComposerCommandChoice, type ComposerCommandFlag, type ComposerCommandLabels, type ComposerCommandProblem, type ComposerCommandRegistry, type ComposerHelpEntry, type ComposerHelpModel, type ComposerInput, HELP_COMMAND_ID, createComposerCommandRegistry, describeComposerProblem, parseComposerInput };
+export { type ComposerCommand, type ComposerCommandArg, type ComposerCommandAvailability, type ComposerCommandChoice, type ComposerCommandFlag, type ComposerCommandLabels, type ComposerCommandProblem, type ComposerCommandRegistry, type ComposerHelpEntry, type ComposerHelpModel, type ComposerInput, HELP_COMMAND_ID, composerCommandName, createComposerCommandRegistry, describeComposerProblem, parseComposerInput };

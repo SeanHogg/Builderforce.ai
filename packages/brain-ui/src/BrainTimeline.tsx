@@ -69,7 +69,8 @@ export interface BrainTimelineProps {
   /** Replaces the built-in empty state entirely. */
   emptyState?: React.ReactNode;
   /** Render a message's text. Defaults to the shared <Markdown>. The web app
-   *  passes its richer ChatMessageBubble here so no feature is lost. */
+   *  passes its richer ChatMessageBubble here so no feature is lost. Returning `undefined`
+   *  leaves THAT message to the default renderer (a host that draws only its own kinds of row). */
   renderMessage?: (msg: BrainMessage, ctx: { role: 'user' | 'assistant'; text: string; /** True only for a message someone ELSE wrote — the only text worth translating. */ translate: boolean }) => React.ReactNode;
   /**
    * Whether the viewer wrote this message. A message is offered for translation only when the
@@ -196,10 +197,10 @@ function BrainTimelineInner({
   const { scrollRef, contentRef, onScroll } = useTranscriptScroll(autoScroll, revealMessage, conversationKey);
 
   // Stable, so the memoized rows below are not re-rendered on every streamed token.
-  const renderMsg = useCallback((msg: BrainMessage, role: 'user' | 'assistant', text: string) =>
-    renderMessage ? (
-      renderMessage(msg, { role, text, translate: role === 'user' && isOwnMessage?.(msg) === false })
-    ) : (
+  const renderMsg = useCallback((msg: BrainMessage, role: 'user' | 'assistant', text: string) => {
+    const custom = renderMessage?.(msg, { role, text, translate: role === 'user' && isOwnMessage?.(msg) === false });
+    if (custom !== undefined) return custom;
+    return (
       <TranslatableText
         text={text}
         contentId={`msg:${msg.id}`}
@@ -215,7 +216,8 @@ function BrainTimelineInner({
           />
         )}
       />
-    ), [renderMessage, onInternalLink, onApplyCode, onCreateFile, labels]);
+    );
+  }, [renderMessage, isOwnMessage, onInternalLink, onApplyCode, onCreateFile, labels]);
 
   // The render window (`useRenderWindow`): the newest page, older and newer pages on
   // request, a page around a revealed message — never the whole chat at once.

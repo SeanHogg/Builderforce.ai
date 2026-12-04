@@ -8,14 +8,14 @@
  */
 
 import path from "node:path";
-import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace-fs";
+import { nodeBuilderforceFs } from "@builderforce/agent-tools/node-workspace-fs";
 import { upgradeWorkspace } from "@seanhogg/builderforce-memory/workspace";
 import { KNOWLEDGE_DIRS } from "@builderforce/agent-tools";
 import { logDebug, logWarn } from "../logger.js";
 
 export async function upgradeKnowledgeWorkspace(workspaceDir: string): Promise<void> {
   try {
-    const result = await upgradeWorkspace(nodeWorkspaceFs(path.join(workspaceDir, KNOWLEDGE_DIRS.root)));
+    const result = await upgradeWorkspace(nodeBuilderforceFs(path.join(workspaceDir, KNOWLEDGE_DIRS.root)));
     if (result.newer) {
       logDebug(`[knowledge-loop] ${workspaceDir}: .builderforce/ is newer than this build (v${result.from}); left untouched`);
     } else if (result.applied.length > 0) {

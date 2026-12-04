@@ -16,8 +16,8 @@ vi.mock("../bfApi", () => ({
 const getApiKey = vi.fn(async (): Promise<string | undefined> => undefined);
 vi.mock("../gateway/gateway", () => ({ getApiKey: () => getApiKey() }));
 
-import { POLICY_GATES_FRESH_MS, POLICY_GATES_STALE_MS, PolicyGatesUnavailableError, configurePolicyGatesPersistence, resetPolicyGatesCache, resolveRunPolicyGates } from "./policyGates";
-import { createPolicyGatesPersistence, loadPolicySnapshot, snapshotPermitsOfflineRun } from "./policySnapshots";
+import { POLICY_GATES_FRESH_MS, POLICY_GATES_STALE_MS, PolicyGatesUnavailableError, configurePolicyGatesPersistence, configurePolicyGatesReporter, resetPolicyGatesCache, resolveRunPolicyGates } from "./policyGates";
+import { POLICY_SNAPSHOT_VALID_MS, createPolicyGatesPersistence, loadPolicySnapshot, savePolicySnapshot, snapshotPermitsOfflineRun } from "./policySnapshots";
 
 const secrets = {} as never;
 
@@ -196,5 +196,62 @@ describe("activation wires policy snapshot persistence", () => {
     const source = readFileSync(join(here, "..", "extension.ts"), "utf8");
     const activate = source.slice(source.indexOf("export function activate"));
     expect(activate).toMatch(/configurePolicyGatesPersistence\(\s*createPolicyGatesPersistence\(/);
+  });
+});
+
+/**
+ * Offline must not stop the editor: past the 24 h validity window a snapshot still governs when the
+ * platform is UNREACHABLE (nothing newer can be enforced), but not when it REFUSED the key.
+ */
+describe("resolveRunPolicyGates expired snapshot, by failure kind", () => {
+  const gates = [{ id: "g", tool: "run_command", effect: "block" as const }];
+  const readAt = 1_700_000_000_000;
+  const expiredAt = readAt + POLICY_SNAPSHOT_VALID_MS + 60_000;
+  const seed = async (allowOfflineRuns = true) => {
+    const store = createMemoryLocalFirstStore();
+    await savePolicySnapshot(store, { deviceId: "device-1", now: () => new Date(readAt) }, { scopeKey: "project:7", projectId: 7, gates, allowOfflineRuns });
+    const port = createPolicyGatesPersistence(store, { deviceId: "device-1" });
+    configurePolicyGatesPersistence(port);
+    return store;
+  };
+
+  it("regression: an expired (>24 h) snapshot governs the run when the read fails with TypeError('fetch failed')", async () => {
+    await seed();
+    const report = vi.fn();
+    configurePolicyGatesReporter(report);
+    fetchPolicyGates.mockRejectedValueOnce(new TypeError("fetch failed"));
+    await expect(resolveRunPolicyGates(secrets, 7, expiredAt)).resolves.toEqual(gates);
+    expect(report).toHaveBeenCalledWith(expect.stringContaining(new Date(readAt).toISOString()));
+    configurePolicyGatesReporter(undefined);
+  });
+
+  it("regression: an expired snapshot does NOT govern when the key is rejected (fails closed)", async () => {
+    await seed();
+    getApiKey.mockResolvedValue("bfk_stored");
+    probeEditorKey.mockResolvedValue("rejected");
+    fetchPolicyGates.mockResolvedValueOnce(undefined);
+    await expect(resolveRunPolicyGates(secrets, 7, expiredAt)).rejects.toBeInstanceOf(PolicyGatesUnavailableError);
+  });
+
+  it("regression: an expired snapshot does NOT govern on HTTP 403", async () => {
+    await seed();
+    fetchPolicyGates.mockRejectedValueOnce(Object.assign(new Error("HTTP 403"), { status: 403 }));
+    await expect(resolveRunPolicyGates(secrets, 7, expiredAt)).rejects.toBeInstanceOf(PolicyGatesUnavailableError);
+  });
+
+  it("regression: an expired snapshot with allowOfflineRuns=false fails closed even when unreachable", async () => {
+    await seed(false);
+    fetchPolicyGates.mockRejectedValueOnce(new TypeError("fetch failed"));
+    await expect(resolveRunPolicyGates(secrets, 7, expiredAt)).rejects.toBeInstanceOf(PolicyGatesUnavailableError);
+  });
+
+  it("regression: no snapshot + unreachable fails closed and says to connect once", async () => {
+    configurePolicyGatesPersistence(createPolicyGatesPersistence(createMemoryLocalFirstStore(), { deviceId: "device-1" }));
+    fetchPolicyGates.mockRejectedValueOnce(new TypeError("fetch failed"));
+    const error = await resolveRunPolicyGates(secrets, 7, readAt).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PolicyGatesUnavailableError);
+    expect((error as Error).message).toContain("could not be reached");
+    expect((error as Error).message).toContain("never been saved on this machine");
+    expect((error as Error).message).toContain("Connect once");
   });
 });

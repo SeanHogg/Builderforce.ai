@@ -531,6 +531,14 @@ export {
   declinesShipping,
   unquotedText,
 } from './selfReviewShip';
+// COMPOSER COMMAND ROWS — a `/` command and its host reply, kept in the chat history and never model input.
+export {
+  COMPOSER_COMMAND_META_KEY,
+  composerCommandMetadata,
+  parseComposerCommandRow,
+  isComposerCommandMessage,
+} from './composerCommandRows';
+export type { ComposerCommandRow, ComposerCommandRowKind } from './composerCommandRows';
 // INJECTED TURNS — a user row the person did not write (the editor's Resume continuation): never a person turn.
 export { INJECTED_TURN_META_KEY, injectedTurnIdsOf, isInjectedTurnMetadata, withInjectedMeta } from './injectedTurn';
 export type { UnshippedChangeInput } from './selfReviewShip';
@@ -644,6 +652,10 @@ export {
   loadBrainPersonaAgentsVia,
 } from './brainPersona';
 export type { PersonaModalityId, ModalityPersona, BrainPersonaAgent, BrainPersonaChoice } from './brainPersona';
+// A local coding agent (Claude Code, Codex, ...) the composer offers beside the personas — the host-shared contract.
+// The metadata of a steered (mid-turn) user row, shared by every host that saves one.
+export { steerMetadata } from './steerMetadata';
+export { LOCAL_AGENT_CHOICE_PREFIX, localAgentPersonaChoice, localAgentIdOf, type LocalAgentOption } from './localAgents';
 
 // The editor run's opening prompt: the IDE persona's text and the ONE assembly that
 // builds it from data (`runStore/openingSections.ts`, called by `prepareBrainRun`).

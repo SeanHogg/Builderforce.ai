@@ -21,6 +21,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var composerCommands_exports = {};
 __export(composerCommands_exports, {
   HELP_COMMAND_ID: () => HELP_COMMAND_ID,
+  composerCommandName: () => composerCommandName,
   createComposerCommandRegistry: () => createComposerCommandRegistry,
   describeComposerProblem: () => describeComposerProblem,
   parseComposerInput: () => parseComposerInput
@@ -29,6 +30,11 @@ module.exports = __toCommonJS(composerCommands_exports);
 
 // src/composerCommands/parse.ts
 var COMMAND = /^\/([a-z][a-z-]*)(?:\s|$)/;
+function composerCommandName(text) {
+  const trimmed = text.trim();
+  if (trimmed.startsWith("//")) return void 0;
+  return COMMAND.exec(trimmed)?.[1];
+}
 function tokenize(rest) {
   const tokens = [];
   const pattern = /"([^"]*)"|'([^']*)'|(\S+)/g;
@@ -198,6 +204,7 @@ function createComposerCommandRegistry(entries, labels) {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   HELP_COMMAND_ID,
+  composerCommandName,
   createComposerCommandRegistry,
   describeComposerProblem,
   parseComposerInput

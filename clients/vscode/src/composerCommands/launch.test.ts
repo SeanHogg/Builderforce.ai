@@ -26,6 +26,8 @@ interface EditorSetup {
   environments?: string[] | ((folder?: WorkspaceFolderRef) => string[]);
   /** The user's home directory. */
   home?: string;
+  /** The bound on the browser opens and the launcher start (tests use a few ms). */
+  stepTimeoutMs?: number;
 }
 
 function setup(files: Record<string, string> = {}, folders = [app], editor: EditorSetup = {}) {
@@ -47,7 +49,7 @@ function setup(files: Record<string, string> = {}, folders = [app], editor: Edit
   const known = editor.environments;
   const environments = known ? { environments: async (folder?: WorkspaceFolderRef) => (typeof known === "function" ? known(folder) : known) } : {};
   const execute = launchExecutor({
-    port, text: composerCommandText(), launchers, start, openExternal, editorBrowser, readFiles, detect, homeDir: editor.home ?? path.join(FS_ROOT, "home", "me"), ...environments, ...trust,
+    port, text: composerCommandText(), launchers, start, openExternal, editorBrowser, readFiles, detect, homeDir: editor.home ?? path.join(FS_ROOT, "home", "me"), ...(editor.stepTimeoutMs ? { stepTimeoutMs: editor.stepTimeoutMs } : {}), ...environments, ...trust,
   });
   return {
     port, launchers, start, started, openExternal, openInEditor, detect,
@@ -137,6 +139,30 @@ describe("/launch", () => {
     expect(openExternal).toHaveBeenCalledOnce();
     expect(linesOf(reply).slice(0, 2)).toEqual([text.launchStarted("app", true), text.launchEditorFailed("no editor group")]);
     expect(reply).toMatchObject({ tone: "info" });
+  });
+
+  it("regression: a hung integrated browser falls back to the system browser and the reply says why, instead of hanging", async () => {
+    const { openExternal, openInEditor, launch } = setup({}, [app], { stepTimeoutMs: 20 });
+    openInEditor.mockImplementationOnce(() => new Promise<void>(() => undefined)); // never settles
+    const reply = await launch();
+    const text = composerCommandText();
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith("http://localhost:4000/#token=secret");
+    expect(linesOf(reply).slice(0, 2)).toEqual([text.launchStarted("app", true), text.launchEditorFailed("opening it timed out after 20ms")]);
+    expect(reply).toMatchObject({ tone: "info", link: "http://localhost:4000/#token=secret" });
+  });
+
+  it("regression: a hung system browser is reported with the link kept, instead of hanging", async () => {
+    const { openExternal, launch } = setup({}, [app], { stepTimeoutMs: 20, available: false });
+    openExternal.mockImplementationOnce(() => new Promise<void>(() => undefined));
+    const reply = await launch();
+    expect(linesOf(reply)).toContain(composerCommandText().launchExternalFailed("opening the browser timed out after 20ms"));
+    expect(reply).toMatchObject({ tone: "error", link: "http://localhost:4000/#token=secret" });
+  });
+
+  it("regression: a launcher start that never answers is reported as a failed start, instead of hanging", async () => {
+    const { start, launch } = setup({}, [app], { stepTimeoutMs: 20 });
+    start.mockImplementationOnce(() => new Promise(() => undefined));
+    expect(await launch()).toMatchObject({ tone: "error", lines: [composerCommandText().launchFailed("the start timed out after 20ms")] });
   });
 
   it("treats a manifest environment named like a subcommand as the subcommand", async () => {

@@ -297,6 +297,7 @@ button.ahead:hover{background:var(--panel-2)}
 .ppl .nm{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}.ppl .v{text-align:right;color:var(--muted)}
 .pic{display:flex;align-items:center;gap:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:11.5px;color:var(--muted)}.pic .ic{width:13px;height:13px;color:var(--accent)}
 .basis{margin:2px 2px 0}
+.prov.drv{color:var(--accent)}
 #qs .on .qn .ic{color:var(--on-accent)}
 @media (max-width: 1200px){
   #main{grid-template-columns:minmax(0,1fr) minmax(300px,42%)}
@@ -1058,7 +1059,8 @@ const AUTHORS = {
   helpersMoney: [['Sam Rivera', 100]], strings: [['Sam Rivera', 100]], checkoutV1: [['Marta Diaz', 100]], cartV1: [['Marta Diaz', 100]], taxTable: [['Marta Diaz', 100]],
   db: [['Lena Berg', 85], ['Priya Shah', 15]],
 };
-const GONE = new Set(['Marta Diaz']);   // no commit in the last 180 days
+const GONE = new Set(['Marta Diaz']);
+const acrossFiles = (id, table, pick) => { if (!isDir(id) || table[id] !== undefined) return table[authorRow(id)]; const rows = filesIn(id).map((f) => [f, table[authorRow(f)]]); if (rows.some(([, r]) => r === null)) return null; const ok = rows.filter(([, r]) => r); return ok.length ? ok.map(([, r]) => r).sort(pick)[0] : undefined; };   // no commit in the last 180 days
 // [who, date, sha] of the last change; [date, sha, subject] of the first commit; commit kinds by conventional prefix
 const LAST = { server: ['Tom Okafor', '2026-10-21', 'b81c'], router: ['Priya Shah', '2026-11-30', 'f02d'], OrderService: ['Tom Okafor', '2026-11-28', 'e4a7'], OrderRepo: ['Lena Berg', '2026-11-09', '3c19'], DiscountRule: ['Priya Shah', '2026-05-02', 'd91b'], notify: ['Sam Rivera', '2026-11-25', '77ae'], OrderStatus: ['Priya Shah', '2026-09-14', '5d20'], homePage: ['Ana Costa', '2026-08-03', '1f6b'], ordersPage: ['Lena Berg', '2026-11-26', '9a41'], invoiceJob: ['Sam Rivera', '2026-11-19', 'c3e8'], mailer: ['Sam Rivera', '2026-10-30', '402f'], sharedMoney: ['Ana Costa', '2026-06-11', '6b7d'], dates: ['Tom Okafor', '2026-09-02', 'a5c0'], logger: ['Tom Okafor', '2026-07-22', '28e1'], helpersMoney: ['Sam Rivera', '2026-02-10', '0d93'], strings: ['Sam Rivera', '2026-01-18', 'e7f2'], checkoutV1: ['Marta Diaz', '2025-03-14', '—'], cartV1: ['Marta Diaz', '2025-02-27', '—'], taxTable: ['Marta Diaz', '2025-01-30', '—'], db: ['Lena Berg', '2026-11-09', '3c19'] };
 const FIRST = { server: ['2026-03-03', 'a1f3', 'feat(orders): first orders endpoint'], router: ['2026-03-03', 'a1f3', 'feat(orders): first orders endpoint'], OrderService: ['2026-03-03', 'a1f3', 'feat(orders): first orders endpoint'], OrderRepo: ['2026-04-18', '7c2e', 'refactor(orders): move storage into OrderRepo'], DiscountRule: ['2026-05-02', 'd91b', 'feat(discounts): add discount rules (ORD-41)'], notify: ['2026-06-20', '4be1', 'feat(orders): receipt when an order is placed (ORD-52)'], OrderStatus: ['2026-05-30', '91c4', 'feat(orders): order states (ORD-48)'], homePage: ['2026-03-05', '2a77', 'feat(web): home page'], ordersPage: ['2026-03-12', 'c810', 'feat(web): orders page'], invoiceJob: ['2026-08-11', 'e019', 'feat(jobs): nightly invoices (ORD-63)'], mailer: ['2026-08-11', 'e019', 'feat(jobs): nightly invoices (ORD-63)'], sharedMoney: ['2026-03-05', '2a77', 'feat(web): home page'], dates: ['2026-03-20', '7781', 'chore: date helpers'], logger: ['2026-03-20', '7781', 'chore: date helpers'], helpersMoney: ['2026-01-18', 'e7f2', 'chore: helpers'], strings: ['2026-01-18', 'e7f2', 'chore: helpers'], checkoutV1: null, cartV1: null, taxTable: null, db: ['2026-03-03', 'a1f3', 'feat(orders): first orders endpoint'] };
@@ -1143,7 +1145,7 @@ const EXTRACT = {
       return [{ text: [strong(p[0][0]), ' wrote most of it (' + p[0][1] + '%). ' + knows + (knows === 1 ? ' person has' : ' people have') + ' written at least 5%.'], basis: 'derived', ev: [evFile('history', HISTORY.commits + ' commits · git log')], people: p }]; })()],
     ['truckFactor', (id) => (!isDir(id) ? null : needsHistory() || (() => { const t = truckFactor(id); const gone = t.filter((w) => GONE.has(w));
       return [{ text: [strong(t.length + (t.length === 1 ? ' person' : ' people')), ' would have to leave before nobody knows most of it: ' + t.join(', ') + '.', gone.length ? h('span', { class: 'bad' }, ' ' + gone.join(', ') + ' has not committed in 6 months.') : null], basis: 'derived', ev: [evFile('history', 'degree of authorship · ' + filesIn(id).length + ' files')], warn: t.length < 2 }]; })())],
-    ['lastChangedBy', (id) => needsHistory() || (() => { const r = LAST[authorRow(id)]; if (!r) return null; return [{ text: ['Last changed by ', strong(r[0]), ' on ' + r[1] + '.', GONE.has(r[0]) ? h('span', { class: 'bad' }, ' They have not committed in 6 months.') : null], basis: 'derived', ev: [evCommit(r[2])] }]; })()],
+    ['lastChangedBy', (id) => needsHistory() || (() => { const r = acrossFiles(id, LAST, (a, b) => b[1].localeCompare(a[1])); if (!r) return null; return [{ text: ['Last changed by ', strong(r[0]), ' on ' + r[1] + '.', GONE.has(r[0]) ? h('span', { class: 'bad' }, ' They have not committed in 6 months.') : null], basis: 'derived', ev: [evCommit(r[2])] }]; })()],
   ],
   what: [
     ['summary', (id) => { const d = !isDir(id) && docsOf(id)[0]; return [{ text: N[id].say, basis: d ? 'declared' : 'derived', ev: d ? [evLine(d[1], d[2])] : [fileOf(id) ? evLine(fileOf(id), isDir(id) ? 1 : N[id].a) : evFile('code', pathOf(id))] }]; }],
@@ -1155,17 +1157,17 @@ const EXTRACT = {
   where: [
     ['area', (id) => { const a = areaOf(id); if (a === 'starter') return [{ text: ['The whole app: ' + kids('starter').length + ' areas.'], basis: 'derived', ev: [evFile('code', 'starter/')] }];
       const nb = [...new Set(LINKS.filter(([x, y]) => (x === a || y === a) && N[x].p === 'starter' && N[y].p === 'starter').map(([x, y]) => (x === a ? y : x)))];
-      return [{ text: ['In the ', strong(N[a].label + '/'), ' area' + (id === a ? '' : ', at ' + pathOf(id)) + '. Next to it: ' + nb.map((x) => N[x].label).join(', ') + '.'], basis: 'derived', ev: [evFile('code', N[a].f)] }]; }],
+      return [{ text: ['In the ', strong(N[a].label + '/'), ' area' + (id === a ? '' : ', at ' + pathOf(id)) + '. ' + (nb.length ? 'Next to it: ' + nb.map((x) => N[x].label).join(', ') + '.' : 'Nothing else links to it.')], basis: 'derived', ev: [evFile('code', N[a].f)] }]; }],
     ['layer', (id) => [{ text: ['It sits in the ', strong({ entry: 'front door', logic: 'logic', storage: 'storage' }[N[id].layer] || N[id].layer), ' layer.'], basis: 'derived', ev: [evFile('code', 'what it imports and what imports it')] }]],
     ['deploy', (id) => { const a = areaOf(id), p = PLATFORMS.filter((x) => x.holds.includes(a)); if (a === 'starter') return [{ text: ['It runs in ' + PLATFORMS.map((x) => x.label).join(', ') + '.'], basis: 'declared', ev: [evFile('config', 'wrangler.toml')] }];
       return p.length ? [{ text: ['It runs on the ', strong(p[0].label), '.'], basis: 'declared', ev: [evFile('config', 'wrangler.toml')] }] : { gap: 'not-found', text: 'No deploy config names it, so it runs nowhere.' }; }],
   ],
   when: [
     ['trigger', (id) => { if (ENTRY[id]) return [{ text: ['It starts ' + (ENTRY[id][0] === 'schedule' ? '' : 'when ') + ENTRY[id][1].replace(/^when /, '') + '.'], basis: ENTRY[id][0] === 'schedule' ? 'declared' : 'derived', ev: [ENTRY[id][2].includes('.toml') ? evFile('config', ENTRY[id][2] + ':' + ENTRY[id][3]) : evLine(ENTRY[id][2], ENTRY[id][3])] }];
-      if (isDir(id)) { const e = Object.keys(ENTRY).filter((x) => chain(x).includes(id)); return e.length ? [{ text: ['Things start here when ' + e.map((x) => ENTRY[x][1]).join('; ') + '.'], basis: 'derived', ev: e.map((x) => (ENTRY[x][2].includes('.toml') ? evFile('config', ENTRY[x][2] + ':' + ENTRY[x][3]) : evLine(ENTRY[x][2], ENTRY[x][3]))) }] : null; }
-      const r = reachedFrom(id); return r.length ? [{ text: ['It runs when ' + r.map((x) => ENTRY[x][1] + ' (through ' + N[x].label + ')').join(', or ') + '.'], basis: 'derived', ev: r.map((x) => (ENTRY[x][2].includes('.toml') ? evFile('config', ENTRY[x][2] + ':' + ENTRY[x][3]) : evLine(ENTRY[x][2], ENTRY[x][3]))) }]
+      if (isDir(id)) { const e = Object.keys(ENTRY).filter((x) => chain(x).includes(id)); return e.length ? [{ text: ['Things start here ' + e.map((x) => (ENTRY[x][0] === 'schedule' ? '' : 'when ') + ENTRY[x][1].replace(/^when /, '')).join('; or ') + '.'], basis: 'derived', ev: e.map((x) => (ENTRY[x][2].includes('.toml') ? evFile('config', ENTRY[x][2] + ':' + ENTRY[x][3]) : evLine(ENTRY[x][2], ENTRY[x][3]))) }] : null; }
+      const r = reachedFrom(id); return r.length ? [{ text: ['It runs ' + r.map((x) => (ENTRY[x][0] === 'schedule' ? '' : 'when ') + ENTRY[x][1].replace(/^when /, '') + ' (through ' + N[x].label + ')').join(', or ') + '.'], basis: 'derived', ev: r.map((x) => (ENTRY[x][2].includes('.toml') ? evFile('config', ENTRY[x][2] + ':' + ENTRY[x][3]) : evLine(ENTRY[x][2], ENTRY[x][3]))) }]
         : { gap: 'not-found', text: 'Nothing that starts the app reaches it. It may be unused.' }; }],
-    ['introduced', (id) => needsHistory() || (() => { const r = FIRST[authorRow(id)]; return r ? [{ text: ['It first appeared on ' + r[0] + '.'], basis: 'derived', ev: [evCommit(r[1], r[2])] }] : [{ text: ['It is older than the history read here, which starts on ' + HISTORY.since + '.'], basis: 'derived', ev: [evFile('history', 'git log since ' + HISTORY.since)] }]; })()],
+    ['introduced', (id) => needsHistory() || (() => { const r = acrossFiles(id, FIRST, (a, b) => a[0].localeCompare(b[0])); return r ? [{ text: ['It first appeared on ' + r[0] + '.'], basis: 'derived', ev: [evCommit(r[1], r[2])] }] : [{ text: ['It is older than the history read here, which starts on ' + HISTORY.since + '.'], basis: 'derived', ev: [evFile('history', 'git log since ' + HISTORY.since)] }]; })()],
     ['changed', (id) => needsHistory() || [{ text: ['It changed ', strong(chOf(id) + (chOf(id) === 1 ? ' time' : ' times')), ' in the last 90 days, so it ' + stability(chOf(id)) + '.'], basis: 'derived', ev: [evFile('history', 'git log · 90 days')], warn: chOf(id) >= 10 }]],
   ],
   why: [
@@ -1200,9 +1202,9 @@ const flatText = (t) => [].concat(t).flat(Infinity).map((x) => (x == null ? '' :
 function plainWordsOf(id) {
   const n = N[id], d = dossierOf(id), a = (f, k) => d[f].answers.find((x) => x.key === k), area = areaOf(id);
   const own = a('who', 'codeowners'), main = a('who', 'owner'), run = a('when', 'trigger'), ch = a('when', 'changed');
-  return [strong(n.label), ' is ' + (id === 'starter' ? 'the whole app' : 'a ' + KIND[n.k].toLowerCase() + (area !== id && area !== 'starter' ? ' in ' + N[area].label + '/' : '')) + '. ', n.say, ' ',
+  return [strong(n.label), ' is ' + (id === 'starter' ? 'the whole app' : (/^[aeiou]/i.test(KIND[n.k]) ? 'an ' : 'a ') + KIND[n.k].toLowerCase() + (area !== id && area !== 'starter' ? ' in ' + N[area].label + '/' : '')) + '. ', n.say, ' ',
     own ? flatText(own.text).replace(/ is named as the owner of .*$/, ' looks after it') + (main ? '; ' + main.people[0][0] + ' wrote most of it. ' : '. ') : '',
-    run ? flatText(run.text).replace(/^It /, 'It ') + ' ' : '', ch ? 'It ' + stability(chOf(id)) + '.' : ''];
+    run ? flatText(run.text).replace(/ (through [^)]*)/g, '').split(', or ').slice(0, 2).join(', or ').replace(/.?$/, '. ') : '', ch ? 'It ' + stability(chOf(id)) + '.' : ''];
 }
 
 // where the picture goes for each facet: the nearest level that can draw the subject that way
@@ -1223,7 +1225,7 @@ QUESTIONS.explain = {
 };
 const EVICON = { owners: 'who', history: 'changed', commit: 'changed', code: 'where', docs: 'docs', test: 'coverage', config: 'deploy' };
 const evChip = ([kind, ref, go]) => h('button', { class: 'ev', title: go ? 'Show this line' : 'Open ' + ref, onclick: () => (go ? go() : toast('Would open ' + ref + ' in the editor')) }, icon(EVICON[kind] || 'docs'), h('span', null, ref));
-const basisTag = (b) => h('span', { class: 'prov ' + (b === 'declared' ? 'det' : 'heu'), title: b === 'declared' ? 'Written down in the repository' : 'Worked out from the code or its history' }, b === 'declared' ? 'written down' : 'worked out');
+const basisTag = (b) => h('span', { class: 'prov ' + (b === 'declared' ? 'det' : 'drv'), title: b === 'declared' ? 'Written down in the repository' : 'Worked out from the code or its history' }, b === 'declared' ? 'written down' : 'worked out');
 function statement(a) {
   return h('div', { class: 'stmt' + (a.warn ? ' warn' : '') }, h('p', null, a.text),
     a.people ? h('div', { class: 'ppl' }, a.people.slice(0, 4).map(([who, s]) => h('div', null, h('span', { class: 'nm' }, who, GONE.has(who) ? h('span', { class: 'badge', style: 'margin-left:6px' }, 'inactive') : null), meter(s / 100, GONE.has(who) ? '--bad' : '--accent'), h('span', { class: 'v' }, s + '%')))) : null,

@@ -20,6 +20,9 @@ import { classifyQueue } from "@builderforce/write-outbox";
 import { registerDeadLetterQueue } from "../sync/deadLetterCommand";
 import { createDurableOutbox, outboxSecrets, scopeTenantId, trackReachability } from "../sync/outboxStorage";
 import { gatewayAuthHeaders, observeGatewayResponse } from "../auth/gatewayAuth";
+import { readFailureKind } from "../platform/policyReadFailure";
+import { hostLog } from "../host/hostLog";
+import { messageOf } from "../shared/messageOf";
 
 /** Single source of truth for the SecretStorage key (DRY). */
 export const SECRET_KEY = "builderforce.apiKey";
@@ -332,16 +335,32 @@ interface CatalogModel {
 export async function getModels(
   secrets: vscode.SecretStorage,
   forceRefresh = false,
+  /** A shorter read budget (ms) for a caller on a run's start path; default `GATEWAY_READ_TIMEOUT_MS`. */
+  timeoutMs: number = GATEWAY_READ_TIMEOUT_MS,
 ): Promise<ModelChoices> {
   if (!forceRefresh && modelsCache && Date.now() - modelsCache.ts < MODELS_TTL_MS) {
     return modelsCache.data;
   }
+  try {
+    return await fetchModels(secrets, timeoutMs);
+  } catch (error) {
+    // The platform cannot be reached: the LAST KNOWN list (however old) beats no list, and says so in the log.
+    // A forced refresh asked for the live answer, so it still fails rather than showing an old one as fresh.
+    if (!forceRefresh && modelsCache && readFailureKind(error) === "unreachable") {
+      hostLog(`[models] model list unreachable (${messageOf(error)}); using the one read ${Math.round((Date.now() - modelsCache.ts) / 1000)} s ago.`);
+      return modelsCache.data;
+    }
+    throw error;
+  }
+}
+
+async function fetchModels(secrets: vscode.SecretStorage, timeoutMs: number): Promise<ModelChoices> {
   const key = await getApiKey(secrets);
   if (!key) throw new Error(NOT_SIGNED_IN);
   const headers = gatewayAuthHeaders(key);
   const res = await trackReachability(fetch(`${getBaseUrl()}/llm/v1/models`, {
     headers,
-    signal: AbortSignal.timeout(GATEWAY_READ_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   }));
   observeGatewayResponse(res, headers);
   if (!res.ok) throw new Error(`models_failed_${res.status}`);

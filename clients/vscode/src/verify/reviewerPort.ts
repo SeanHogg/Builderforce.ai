@@ -1,5 +1,6 @@
 /* Independent ship review with bounded retries across the run and account models. */
 import { MAX_BLOCKING_REVIEW_ROUNDS, type ReviewVerdict } from "@builderforce/run-guards";
+import { deadlineSignal, withinMsOrThrow } from "@builderforce/prefetch";
 import { pricedId } from "@seanhogg/builderforce-local-inference";
 import type { ReviewerPort } from "./types";
 import { messageOf } from "../shared/messageOf";
@@ -206,19 +207,13 @@ export function createReviewerPort(deps: ReviewerDeps): ReviewerPort {
   };
 }
 
+/** `run` with a signal that aborts at the deadline, rejecting "review timeout" if it has not settled by then (the shared deadline rule). */
 async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: number): Promise<T> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error("review timeout"));
-      controller.abort();
-    }, ms);
-  });
+  const { signal, dispose } = deadlineSignal(ms);
   try {
-    return await Promise.race([run(controller.signal), timeout]);
+    return await withinMsOrThrow(run(signal), ms, () => new Error("review timeout"));
   } finally {
-    clearTimeout(timer);
+    dispose();
   }
 }
 

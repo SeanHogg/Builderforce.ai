@@ -16,6 +16,7 @@ import {
   type BrainPersonaAgent,
 } from './brainPersona';
 import { AGENT_POOL_PATHS, type PoolAgent } from './agentPool';
+import { localAgentPersonaChoice } from './localAgents';
 
 const reviewer: BrainPersonaAgent = { kind: 'workforce', ref: '12', name: 'Reviewer', baseModel: 'anthropic/claude-sonnet-5' };
 const plain: BrainPersonaAgent = { kind: 'registered', ref: '3', name: 'Ops Bot', baseModel: null };
@@ -104,5 +105,25 @@ describe('loadBrainPersonaAgentsVia', () => {
   it('degrades to no agents when the transport fails', async () => {
     const request = async <T,>(): Promise<T> => { throw new Error('offline'); };
     await expect(loadBrainPersonaAgentsVia(request)).resolves.toEqual([]);
+  });
+});
+
+describe('local agent choices are not Brain personas', () => {
+  const local = localAgentPersonaChoice('claude-code');
+
+  it('applies no persona prompt, overlay, model, modality or agent', () => {
+    expect(personaSystemPrompt(local, [reviewer, plain])).toBeUndefined();
+    expect(personaOverlay(local, [reviewer, plain])).toBeUndefined();
+    expect(personaModel(local, [reviewer, plain])).toBeUndefined();
+    expect(personaModalityOf(local)).toBeNull();
+    expect(personaAgentOf(local, [reviewer, plain])).toBeNull();
+  });
+
+  it('regression: agent and modality choices resolve exactly as before', () => {
+    expect(personaModalityOf(modalityPersonaChoice('designer'))).toBe('designer');
+    expect(personaAgentOf(agentPersonaChoice(reviewer), [reviewer, plain])).toBe(reviewer);
+    expect(personaModel(agentPersonaChoice(reviewer), [reviewer])).toBe('anthropic/claude-sonnet-5');
+    expect(personaSystemPrompt(modalityPersonaChoice('voice'), [])).toBe(MODALITY_PERSONAS.voice.prompt);
+    expect(personaSystemPrompt(DEFAULT_PERSONA, [reviewer])).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 import * as react from 'react';
 import react__default, { ReactNode, HTMLAttributes, KeyboardEvent, RefObject } from 'react';
-import { BrainMessage, ChatActivity, EvermindRecallItem, EvermindLearnTarget, ChatInputAttachment, BrainTraceEvent, BrainRunActivity, ChatErrorAction, ChatActivityLabels, PrefetchResult, PrefetchConfirm, ModelIdentityContext, AskUserPayload, ModelFallbackChannel, ModelFallbackEvent, QueuedItem, LocalModelRow as LocalModelRow$1, InferenceMode, ModelChoiceLabels, ChatModelSelection, ChatModelOptions, LocalModelStore, ComposerHelpModel, Effort, DirectedRecipient, RecipientChoice, ComposerDraftStore, BrainPersonaChoice, BrainPersonaAgent, SavingsSourceKey, SpendSavingsSummary, ChatTicket, ChatDiagnosticsSources, ChatDiagnosticsPlanSnapshot, ChatMode, ContextUsage, OnDeviceTasks } from '@seanhogg/builderforce-brain-embedded';
+import { BrainMessage, ChatActivity, EvermindRecallItem, EvermindLearnTarget, ChatInputAttachment, BrainTraceEvent, BrainRunActivity, ChatErrorAction, ChatActivityLabels, PrefetchResult, PrefetchConfirm, ModelIdentityContext, AskUserPayload, ModelFallbackChannel, ModelFallbackEvent, QueuedItem, LocalModelRow as LocalModelRow$1, InferenceMode, ModelChoiceLabels, ChatModelSelection, ChatModelOptions, LocalModelStore, ComposerHelpModel, Effort, DirectedRecipient, RecipientChoice, ComposerDraftStore, BrainPersonaChoice, BrainPersonaAgent, LocalAgentOption, SavingsSourceKey, SpendSavingsSummary, ChatTicket, ChatDiagnosticsSources, ChatDiagnosticsPlanSnapshot, ChatMode, ContextUsage, OnDeviceTasks } from '@seanhogg/builderforce-brain-embedded';
 export { AskUserMessageLike, AskUserOption, AskUserPayload, BUILDERFORCE_PRODUCT_NAME, ChatModelOptions, ChatModelSelection, DEFAULT_MODEL_IDENTITY, MODEL_CATEGORIES, ModelCategory, ModelChoiceLabels, ModelIdentityContext, ModelItem, PROJECT_EVERMIND_MODEL_PREFIX, PendingAskUser, QueuedItem, QueuedTurns, QueuedTurnsOptions, RoutedProduct, activeModelKey, askUserAnchorId, buildModelItems, byoVendorLabel, displayModelName, filterModelItems, isManagerRole, modelCategoryLabel, modelInUse, parseAskUser, perMillionUsd, premiumCostLabel, productForPlan, productModelName, revealsModelId, selectPendingAskUser, serializeAskUser, stripAskUser } from '@seanhogg/builderforce-brain-embedded';
 
 /**
@@ -848,7 +848,8 @@ interface BrainTimelineProps {
     /** Replaces the built-in empty state entirely. */
     emptyState?: react__default.ReactNode;
     /** Render a message's text. Defaults to the shared <Markdown>. The web app
-     *  passes its richer ChatMessageBubble here so no feature is lost. */
+     *  passes its richer ChatMessageBubble here so no feature is lost. Returning `undefined`
+     *  leaves THAT message to the default renderer (a host that draws only its own kinds of row). */
     renderMessage?: (msg: BrainMessage, ctx: {
         role: 'user' | 'assistant';
         text: string; /** True only for a message someone ELSE wrote — the only text worth translating. */
@@ -2670,6 +2671,13 @@ interface PersonaPickerLabels {
     personas: string;
     /** Heading over the Brain-assigned agents. */
     assignedAgents: string;
+    /** Heading over the local coding agents. */
+    localAgents: string;
+    localAgentsManage: string;
+    /** The row that re-detects the local agents. */
+    localAgentsRefresh: string;
+    /** Secondary text on a local agent that is not installed. */
+    localAgentUnavailable: string;
 }
 declare const DEFAULT_PERSONA_PICKER_LABELS: PersonaPickerLabels;
 /** A modality persona as the host names it (the label is the host's translation). */
@@ -2693,6 +2701,12 @@ interface PersonaPickerProps {
      * assigned or the person moves off the default (from a prior pick or a seed).
      */
     quietAt?: BrainPersonaChoice;
+    /** Local coding agents the host offers (Claude Code, Codex…); the group is omitted when none. */
+    localAgents?: readonly LocalAgentOption[];
+    /** Opens the host's local-agent management; the "Manage" row shows only when given. */
+    onManageLocalAgents?: () => void;
+    /** Looks for newly installed local agents; the "Re-detect" row shows only when given. */
+    onRefreshLocalAgents?: () => void;
 }
 /**
  * The composer's "Acting as" control: WHO the Brain answers as — the default Brain,
@@ -2700,7 +2714,7 @@ interface PersonaPickerProps {
  * composer and the VS Code webview; what a choice DOES to the run is the shared
  * persona domain's (`brainPersona.ts`), so this component only offers and names.
  */
-declare function PersonaPicker({ value, onChange, modalities, agents, labels, disabled, quietAt }: PersonaPickerProps): react.JSX.Element | null;
+declare function PersonaPicker({ value, onChange, modalities, agents, labels, disabled, quietAt, localAgents: offeredAgents, onManageLocalAgents, onRefreshLocalAgents }: PersonaPickerProps): react.JSX.Element | null;
 
 /**
  * HealthRing — a compact "% done" donut for a work item's health, rendered

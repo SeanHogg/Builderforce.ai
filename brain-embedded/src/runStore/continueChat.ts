@@ -25,6 +25,7 @@
  */
 
 import { composeUserTurn, recordedModelText, type ComposedUserTurn } from '../attachmentTranscript';
+import { isComposerCommandMessage } from '../composerCommandRows';
 import type { BrainPersistenceAdapter } from '../config';
 import { withDirectedMetadata } from '../directedMessage';
 import { forgetPendingWords, rememberPendingWords } from '../pendingWords';
@@ -188,7 +189,8 @@ async function userSpokeSince(c: RunCell, persistence: BrainRunRequest['persiste
       'The chat could not be read to see whether the person spoke again; no answer is written to a newer message.');
     return false;
   }
-  return rows.some((m) => m.role === 'user' && m.seq > after);
+  // A `/` command is the person talking to the host, not to the run: it never makes a run's answer stale.
+  return rows.some((m) => m.role === 'user' && m.seq > after && !isComposerCommandMessage(m));
 }
 
 /**

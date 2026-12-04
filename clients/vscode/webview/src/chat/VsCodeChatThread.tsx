@@ -31,9 +31,11 @@ export interface VsCodeChatThreadProps {
    * The user reviews and sends; never auto-sends (PRD 41 "Fix with agent").
    */
   onResolveDelta: (text: string) => void;
+  /** Draws a composer command's rows (the typed line, the host's reply); `undefined` for any other message (`ComposerCommandRows.tsx`). */
+  renderMessage: TimelineProps['renderMessage'];
 }
 
-export function VsCodeChatThread({ init, conv, chatId, labels, modelIdentity, onAnswerQuestion, onReplayMessage, revealMessage, prefetch, onResolveDelta }: VsCodeChatThreadProps) {
+export function VsCodeChatThread({ init, conv, chatId, labels, modelIdentity, onAnswerQuestion, onReplayMessage, revealMessage, prefetch, onResolveDelta, renderMessage }: VsCodeChatThreadProps) {
   // The signed-in user (the token's subject) is the viewer: a teammate's message is offered for translation, the viewer's own never.
   const viewerId = useViewerId();
   const isOwnMessage = useMemo(() => ownMessageOf(viewerId), [viewerId]);
@@ -67,6 +69,7 @@ export function VsCodeChatThread({ init, conv, chatId, labels, modelIdentity, on
         conversationKey={chatId}
         prefetch={prefetch}
         renderAfterMessage={renderRunDeltaAfter}
+        renderMessage={renderMessage}
         // A webview cannot download: the preview's Download goes through the host.
         onDownloadAttachment={downloadAttachment}
       />

@@ -29,6 +29,7 @@ import {
 } from "@builderforce/local-first";
 import type { PolicyGate } from "@builderforce/agent-tools";
 import type { ShipPolicy } from "@builderforce/run-guards";
+import type { ReadFailureKind } from "./policyReadFailure";
 
 /** 2: snapshots may hold compact `sideEffect` gates (read from a server that was told `gates=2`). */
 export const POLICY_SNAPSHOT_SCHEMA_VERSION = 2;
@@ -159,7 +160,18 @@ export async function loadPolicySnapshot(
  * offline execution qualifies — anything else must fail closed for managed work.
  */
 export function snapshotPermitsOfflineRun(value: PolicySnapshotValue, now: Date = new Date()): boolean {
-  return value.offlinePermissions.allowOfflineRuns && now.toISOString() <= value.validUntil;
+  return snapshotMayGovern(value, "other", now);
+}
+
+/**
+ * May this snapshot govern a run now, given WHY the live read failed? The ONE decision both
+ * resolvers use. `allowOfflineRuns: false` never governs. When the platform is UNREACHABLE the
+ * last-known policy governs even past `validUntil` (nothing newer can be read, let alone
+ * enforced); for a refused key or any other failure the validity window still applies.
+ */
+export function snapshotMayGovern(value: PolicySnapshotValue, failure: ReadFailureKind, now: Date = new Date()): boolean {
+  if (!value.offlinePermissions.allowOfflineRuns) return false;
+  return failure === "unreachable" || now.toISOString() <= value.validUntil;
 }
 
 /**

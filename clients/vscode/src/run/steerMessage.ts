@@ -18,6 +18,18 @@ export interface SteerMessage {
   turns?: SteerTurn[];
 }
 
+/** The words of a `run.steer` as ONE text (several turns joined by a blank line), for a run that takes no mid-turn injection (a local ACP agent). Empty when it carries none. */
+export function steerTextOf(msg: SteerMessage, withInlined: (text: string, files: ChatInputAttachment[] | undefined) => string): string {
+  const files = (list: ChatInputAttachment[] | undefined) => (Array.isArray(list) ? list.filter((a) => !a.imageUrl) : undefined);
+  if (Array.isArray(msg.turns)) {
+    return msg.turns
+      .filter((turn) => turn && typeof turn.text === "string")
+      .map((turn) => withInlined(turn.text, files(turn.attachments)))
+      .join("\n\n");
+  }
+  return typeof msg.text === "string" ? withInlined(msg.text, files(msg.attachments)) : "";
+}
+
 export function steerFromMessage(
   host: Pick<BrainRunHost, "steer" | "steerTurns"> | undefined,
   msg: SteerMessage,
