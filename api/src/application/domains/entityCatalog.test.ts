@@ -383,7 +383,16 @@ describe('the entity catalog', () => {
     //    transaction (`runDelta/runDeltaStore.ts`), its evidence an R2 blob under that digest; a hand edit would
     //    make the digest lie. `run_delta_dimensions` / `run_delta_findings` are its cascaded children with no
     //    identity of their own (the findings also carry a model-stamped embedding the backfill sweep owns).
-    expect(missing.length, `uncovered: ${missing.join(', ')}`).toBeLessThan(63);
+    //
+    // Ceiling moved 63 → 68 (2026-12-04) with preview resource leases (1372) and the Daily AI Brief (1375),
+    // adjudicated:
+    //  - `preview_resource_leases` is an admission-control lease with a deadline, reserved through
+    //    `preview_reserve_resources`; a hand edit would bypass the host and tenant limits.
+    //  - `ai_brief_items`, `ai_brief_issues` and `ai_brief_recommendations` are global platform content written
+    //    only by the daily brief pipeline (`aiBrief/aiBriefRepository.ts`) after validation; a generic PATCH would
+    //    publish unassessed text to the blog and the digest email.
+    //  - `ai_brief_issue_items` and `ai_brief_recommendation_items` are their join rows, with no identity of their own.
+    expect(missing.length, `uncovered: ${missing.join(', ')}`).toBeLessThan(68);
   });
 
   it('declares nothing that no migration creates', () => {

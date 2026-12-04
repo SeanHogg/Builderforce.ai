@@ -17,8 +17,8 @@ importers:
   .:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.98
-        version: 2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.99
+        version: 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -844,8 +844,8 @@ packages:
     resolution: {integrity: sha512-ITrY5vSsrpyrKDoSpXNmFhA+VpwsM323cSX4JP/3ipLMZ+oy9wn5LpmtvEWIQNYrvx6MYjEenjtzvk2YfJgvVg==}
     engines: {node: '>=18.0.0'}
 
-  '@seanhogg/builderforce-memory@2026.10.98':
-    resolution: {integrity: sha512-OdAbVbjazAl/cUQK2paizW0jxcEMGVsDZzx+NxSn2JiKW3x8vwmPqbCdvshSEKVIa8+oj0MDbNNLxXYzYY9Iug==}
+  '@seanhogg/builderforce-memory@2026.10.99':
+    resolution: {integrity: sha512-A7DxJzyP9b62CZHtkiIdS5F4nGBavADkbNsHMjLIMWHOtoyKTuEPHHKoNXBfAdHFkhTeCmE8DEkt6f/v6ane/g==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       '@seanhogg/builderforce-memory-engine': ^2026.10.68
@@ -2426,13 +2426,13 @@ snapshots:
 
   '@seanhogg/builderforce-local-inference@2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
-      '@seanhogg/builderforce-memory': 2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
     transitivePeerDependencies:
       - '@seanhogg/builderforce-memory-engine'
 
   '@seanhogg/builderforce-memory-engine@2026.10.67': {}
 
-  '@seanhogg/builderforce-memory@2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)':
+  '@seanhogg/builderforce-memory@2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
@@ -2448,7 +2448,7 @@ snapshots:
   '@seanhogg/builderforce-webcontainers@2026.11.33(@typescript/typescript6@6.0.2)':
     dependencies:
       '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)
-      '@seanhogg/builderforce-memory': 2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
       '@seanhogg/builderforce-webcontainers-core': 2026.11.33(@typescript/typescript6@6.0.2)
       drizzle-orm: 0.45.4

@@ -51,7 +51,8 @@ export function parseBitbucketAuthorRaw(raw: string | undefined, nickname?: stri
   const text = (raw ?? '').trim();
   if (!text) return undefined;
   const m = /^(.*?)\s*<([^>]*)>\s*$/.exec(text);
-  return { name: (m ? m[1] : text).trim(), email: m ? m[2].trim() : '', ...(nickname ? { login: nickname } : {}) };
+  const [, name = text, email = ''] = m ?? [];
+  return { name: name.trim(), email: email.trim(), ...(nickname ? { login: nickname } : {}) };
 }
 
 /** Cloud diffstat `status` as the shared status. */

@@ -75,7 +75,7 @@ afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 
 describe("the live view's listing of a root", () => {
   it("regression: omits a workspace folder nested inside the root, like the plan's walk", async () => {
-    const stop = subscribeLiveGraph({} as never, "r", { onGraph: vi.fn(), onPatch: vi.fn(), forwarded: { stream: "live-1", post: vi.fn(), onGraph: vi.fn() } });
+    const stop = subscribeLiveGraph({} as never, "r", { onPatch: vi.fn(), forwarded: { stream: "live-1", post: vi.fn(), onGraph: vi.fn() } });
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.source).toBeDefined();
     const listed: string[] = [];
@@ -86,7 +86,7 @@ describe("the live view's listing of a root", () => {
   });
 
   it("regression: the live watch drops events under a nested workspace folder (its own root re-extracts them), keeping the root's own", async () => {
-    const stop = subscribeLiveGraph({} as never, "r", { onGraph: vi.fn(), onPatch: vi.fn(), forwarded: { stream: "live-1", post: vi.fn(), onGraph: vi.fn() } });
+    const stop = subscribeLiveGraph({} as never, "r", { onPatch: vi.fn(), forwarded: { stream: "live-1", post: vi.fn(), onGraph: vi.fn() } });
     for (let i = 0; i < 5; i++) await vi.advanceTimersByTimeAsync(0);
     expect(mocks.watched).toBeDefined();
     const seen: string[][] = [];

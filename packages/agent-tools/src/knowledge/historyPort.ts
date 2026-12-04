@@ -28,6 +28,13 @@ export interface HistoryCommit {
     paths: string[];
     /** Files the commit touched in the WHOLE repository (before any root filter): the bulk-change cut reads it. */
     fileCount: number;
+    /** Commit id; with `author`, `subject` and `added`, filled only by a host that reads them (docs/specs/code-dossier.md §5). */
+    sha?: string;
+    author?: { name: string; email: string };
+    /** First line of the commit message. */
+    subject?: string;
+    /** Root-relative paths the commit created. */
+    added?: string[];
 }
 
 export interface HistoryPort {

@@ -18,8 +18,8 @@ export function promoteOnConsolidationMarker<P extends Pick<BrainPersistenceAdap
   report: (line: string) => void,
 ): P {
   const send = persistence.sendMessages.bind(persistence);
-  persistence.sendMessages = async (chatId, messages, opts) => {
-    const saved = await send(chatId, messages, opts);
+  persistence.sendMessages = async (chatId, messages) => {
+    const saved = await send(chatId, messages);
     if (messages.some((m) => isConsolidationMarker({ metadata: (m as { metadata?: string | null }).metadata }))) {
       void onMarker().catch((e: unknown) => report(`[memory] long-term promotion after a consolidation failed: ${String(e)}`));
     }

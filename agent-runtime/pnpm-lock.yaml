@@ -332,11 +332,11 @@ importers:
         specifier: 2.1.2
         version: 2.1.2
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.98
-        version: 2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.99
+        version: 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-mcp':
         specifier: ^2026.10.96
-        version: 2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.8)
+        version: 2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.8)
 
   extensions/a2a:
     devDependencies:
@@ -504,8 +504,8 @@ importers:
         specifier: ^0.26.2
         version: 0.26.2(apache-arrow@18.1.0)
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.98
-        version: 2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.99
+        version: 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -2685,8 +2685,8 @@ packages:
       fake-indexeddb:
         optional: true
 
-  '@seanhogg/builderforce-memory@2026.10.98':
-    resolution: {integrity: sha512-OdAbVbjazAl/cUQK2paizW0jxcEMGVsDZzx+NxSn2JiKW3x8vwmPqbCdvshSEKVIa8+oj0MDbNNLxXYzYY9Iug==}
+  '@seanhogg/builderforce-memory@2026.10.99':
+    resolution: {integrity: sha512-A7DxJzyP9b62CZHtkiIdS5F4nGBavADkbNsHMjLIMWHOtoyKTuEPHHKoNXBfAdHFkhTeCmE8DEkt6f/v6ane/g==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       '@seanhogg/builderforce-memory-engine': ^2026.10.68
@@ -2765,6 +2765,7 @@ packages:
   '@tinyhttp/content-disposition@2.2.4':
     resolution: {integrity: sha512-5Kc5CM2Ysn3vTTArBs2vESUt0AQiWZA86yc1TI3B+lxXmtEq133C1nxXNOgnzhrivdPZIh3zLj5gDnZjoLL5GA==}
     engines: {node: '>=12.17.0'}
+    deprecated: No longer maintained. Use content-disposition@3 instead.
 
   '@tokenizer/inflate@0.4.1':
     resolution: {integrity: sha512-2mAv+8pkG6GIZiF1kNg1jAjh27IDxEPKwdGul3snfztFerfPGI1LjDezZp3i7BElXompqEtPmoPx6c2wgtWsOA==}
@@ -7529,14 +7530,14 @@ snapshots:
 
   '@seanhogg/builderforce-memory-engine@2026.10.67': {}
 
-  '@seanhogg/builderforce-memory-mcp@2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.8)':
+  '@seanhogg/builderforce-memory-mcp@2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.8)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
       '@seanhogg/builderforce-mcp': 0.1.1(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
       '@anthropic-ai/claude-agent-sdk': 0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
-      '@seanhogg/builderforce-memory': 2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
       fake-indexeddb: 6.2.8
     transitivePeerDependencies:
@@ -7544,7 +7545,7 @@ snapshots:
       - supports-color
     optional: true
 
-  '@seanhogg/builderforce-memory@2026.10.98(@seanhogg/builderforce-memory-engine@2026.10.67)':
+  '@seanhogg/builderforce-memory@2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 

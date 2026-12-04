@@ -86,7 +86,7 @@
     "react-dom": { "optional": true }
   },
   "dependencies": {
-    "@seanhogg/builderforce-memory": "^2026.10.98",
+    "@seanhogg/builderforce-memory": "^2026.10.99",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "mp4-muxer": "^5.2.2",
     "webm-muxer": "^5.1.4"

@@ -3,7 +3,7 @@ import { createModelHook, type RecordedModelPreflight, type SurfacePorts } from 
 import { modelHook } from "../../src/policy/model/index.js";
 import { policyCtx } from "../support/policyContext.js";
 
-const FLASH = "google/gemini-2.5-flash";
+const FLASH = "google/gemini-2.5-flash-lite";
 
 describe("createModelHook", () => {
   it("accepts recorded facts instead of a surface policy callback", () => {

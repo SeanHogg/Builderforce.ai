@@ -49,7 +49,7 @@ export interface DigestRecipient {
   id: string;
   email: string;
   displayName: string | null;
-  username: string;
+  username: string | null;
   locale: string | null;
 }
 

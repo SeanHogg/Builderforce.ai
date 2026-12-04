@@ -46,7 +46,7 @@ function stubModel() {
 }
 
 let repo: FakeBriefRepo;
-let onPublished: ReturnType<typeof vi.fn>;
+let onPublished: ReturnType<typeof vi.fn<() => Promise<void>>>;
 let fetched: RawCandidate[];
 
 function deps() {

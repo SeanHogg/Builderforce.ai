@@ -1,3 +1,9 @@
+## ✅ RESOLVED 2026-12-04 — REL-G014: `main` imported an unreleased memory subpath and failed CI
+
+- **Cause.** `knowledge-notes.ts` imports `@seanhogg/builderforce-memory/workspace`, which existed only in unreleased memory source.
+- **Fix.** Released `@seanhogg/builderforce-memory` 2026.10.99, bumped every consumer and lockfile. Also fixed the type errors it masked: `HistoryCommit` optional `sha`/`author`/`subject`/`added`, nullable digest `username`, Bitbucket author parsing, an extra `opts` argument in `promoteOnConsolidationMarker`, two stale tests, and the entity-catalog ceiling (63 → 68, six machine-written tables from migrations 1372 and 1375).
+- **Still open.** AE-G081 (code-dossier engine never committed).
+
 ## ✅ RESOLVED 2026-12-04 — Local coding agents (ACP) in the BuilderForce chat, VSIX 2026.11.248
 
 - **Gap.** ACP reached only the native chat participant, and only as one process (`builderforce acp`, setting `agentRuntime.transport=acp`). The webview chat could not use an external agent. No locally installed CLI (Claude Code, Codex, Kimi, Gemini) was detected or offered.

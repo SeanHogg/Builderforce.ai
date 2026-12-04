@@ -17,7 +17,7 @@ describe("promoteOnConsolidationMarker", () => {
   it("regression: saving a consolidation marker (auto fold or manual) promotes once and returns the saved rows", async () => {
     const onMarker = vi.fn(async () => undefined);
     const p = promoteOnConsolidationMarker(adapter(), onMarker, () => undefined);
-    const saved = await p.sendMessages(7, [marker] as never, undefined);
+    const saved = await p.sendMessages(7, [marker] as never);
     expect(saved).toEqual([{ id: 1 }]);
     expect(onMarker).toHaveBeenCalledTimes(1);
   });
@@ -32,7 +32,7 @@ describe("promoteOnConsolidationMarker", () => {
   it("reports a failed promotion and still resolves the save", async () => {
     const report = vi.fn();
     const p = promoteOnConsolidationMarker(adapter(), async () => { throw new Error("disk"); }, report);
-    await expect(p.sendMessages(7, [marker] as never, undefined)).resolves.toEqual([{ id: 1 }]);
+    await expect(p.sendMessages(7, [marker] as never)).resolves.toEqual([{ id: 1 }]);
     await new Promise((r) => setTimeout(r, 0));
     expect(report).toHaveBeenCalledWith(expect.stringContaining("disk"));
   });
