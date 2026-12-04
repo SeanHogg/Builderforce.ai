@@ -4,14 +4,19 @@
  */
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Icon } from '@/components/ui/Icon';
+import { StartChoiceCard } from '@/components/creation-sessions/StartChoiceCard';
 import { StarterKitPicker } from '@/components/creation-sessions/StarterKitPicker';
 import { hasCodeWorkspace } from '@/lib/canvasBuildTools';
 import { useLocalizedModalities } from '@/lib/useModalityCopy';
 import { useCanvasProjectStarters } from '@/lib/useCanvasProjectStarters';
+import { reportBackgroundFailure } from '@/lib/reportError';
+import { StarterAppNotNeededError } from './hooks/useCanvasSessionApp';
 import type { CanvasProjectStarter } from '@builderforce/ide-templates/project-types';
 import type { ProjectModality } from '@/lib/modality';
 import styles from './styles/surfaces.module.css';
+
+/** Kit choices share the `creating` state with the kinds above them, under this prefix. */
+const KIT_CHOICE_PREFIX = 'kit:';
 
 /**
  * The App surface before the session has an app: pick what you are making, and a real
@@ -47,8 +52,15 @@ export function CanvasAppStart({ durable, onCreate, onStartProject, onStartKit }
     setFailed(false);
     try {
       await choice.run();
-    } catch {
+    } catch (error) {
+      if (error instanceof StarterAppNotNeededError) return;
       setFailed(true);
+      void reportBackgroundFailure({
+        title: 'CanvasAppStartFailed',
+        message: error instanceof Error ? error.message : String(error),
+        level: 'warning',
+        context: { choice: choice.id },
+      });
     } finally {
       setCreating(null);
     }
@@ -60,14 +72,15 @@ export function CanvasAppStart({ durable, onCreate, onStartProject, onStartKit }
       <p>{durable ? t('body') : t('bodyLocal')}</p>
       <div className={styles.appStartKinds}>
         {choices.map((choice) => (
-          <button key={choice.id} type="button" disabled={creating !== null} onClick={() => void create(choice)} aria-busy={creating === choice.id}>
-            <span aria-hidden><Icon source={choice.icon} size={18} /></span>
-            <b>{choice.label}</b>
-            <small>{creating === choice.id ? t('creating') : choice.tagline}</small>
-          </button>
+          <StartChoiceCard key={choice.id} choice={choice} busy={creating === choice.id} disabled={creating !== null} busyLabel={t('creating')} onChoose={() => void create(choice)} />
         ))}
       </div>
-      <StarterKitPicker disabled={creating !== null} onStart={({ value, label }) => void create({ id: `kit:${value}`, run: () => onStartKit(value, label) })} />
+      <StarterKitPicker
+        className={styles.appStartKinds}
+        disabled={creating !== null}
+        busyKitId={creating?.startsWith(KIT_CHOICE_PREFIX) ? creating.slice(KIT_CHOICE_PREFIX.length) : null}
+        onStart={({ value, label }) => void create({ id: `${KIT_CHOICE_PREFIX}${value}`, run: () => onStartKit(value, label) })}
+      />
       {failed && <p role="alert" className={styles.appStartError}>{t('failed')}</p>}
       <p className={styles.appStartHint}>{t('askBrain')}</p>
     </div>

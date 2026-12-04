@@ -27827,6 +27827,7 @@
           "bodyLocal": "Pick what you’re making. It runs right here in your browser. Keep your work to save it to an account.",
           "creating": "Setting it up…",
           "failed": "The app could not be created. Try again.",
+          "kitTagline": "Front end and back end, ready to run in your browser.",
           "askBrain": "Or just ask Brain, for example “Build a marketing website for my bakery”."
         }
       },
@@ -29244,7 +29245,6 @@
     "blankCanvasTagline": "An empty board. Say what you want and it takes shape.",
     "startersLabel": "Ways to start",
     "starterKitLabel": "App starter kit",
-    "starterKitPlaceholder": "Choose a kit",
     "runtimeObject": {
       "projectHealth": "{title} health",
       "projectRoadmap": "{title} roadmap",

@@ -228,6 +228,7 @@
 .appStartKinds button small { grid-column:1/-1; color:var(--canvas-muted); font-size:11px; line-height:1.45; }
 .appStartKinds button:hover:not(:disabled),.appStartKinds button:focus-visible { border-color:var(--canvas-accent); background:var(--canvas-hover); outline:none; }
 .appStartKinds button:disabled { opacity:.6; cursor:progress; }
+.appStartKinds > strong { grid-column:1/-1; color:var(--canvas-ink); font-size:13px; }
 .appStart > .appStartError { color:var(--tone-danger-ink); }
 .appStart > .appStartHint { font-size:11px; }
 

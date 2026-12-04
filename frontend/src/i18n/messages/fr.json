@@ -28569,6 +28569,7 @@
           "bodyLocal": "Choisissez ce que vous créez. Tout tourne ici, dans votre navigateur. Conservez votre travail pour l’enregistrer dans un compte.",
           "creating": "Préparation…",
           "failed": "L’app n’a pas pu être créée. Réessayez.",
+          "kitTagline": "Front-end et back-end, prêts à s’exécuter dans votre navigateur.",
           "askBrain": "Ou demandez simplement à Brain, par exemple « Crée un site marketing pour ma boulangerie »."
         }
       },
@@ -29982,7 +29983,6 @@
     "blankCanvasTagline": "Un tableau vide. Dites ce que vous voulez et il prend forme.",
     "startersLabel": "Façons de démarrer",
     "starterKitLabel": "Kit de démarrage d’application",
-    "starterKitPlaceholder": "Choisir un kit",
     "runtimeObject": {
       "projectHealth": "Santé de {title}",
       "projectRoadmap": "Feuille de route de {title}",

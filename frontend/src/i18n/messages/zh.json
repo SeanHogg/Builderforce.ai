@@ -28563,6 +28563,7 @@
           "bodyLocal": "选择你要做的东西。它直接在你的浏览器中运行。保存你的工作即可存入账户。",
           "creating": "正在设置…",
           "failed": "无法创建应用，请重试。",
+          "kitTagline": "前端与后端，可直接在浏览器中运行。",
           "askBrain": "也可以直接问 Brain，例如“为我的面包店做一个营销网站”。"
         }
       },
@@ -29980,7 +29981,6 @@
     "blankCanvasTagline": "一块空白画板。说出你的需求，它便成形。",
     "startersLabel": "开始方式",
     "starterKitLabel": "应用入门套件",
-    "starterKitPlaceholder": "选择套件",
     "runtimeObject": {
       "projectHealth": "{title} 健康度",
       "projectRoadmap": "{title} 路线图",

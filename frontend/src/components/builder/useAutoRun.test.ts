@@ -21,6 +21,10 @@ describe('hasRunnableEntry', () => {
     expect(hasRunnableEntry([file('index.html')])).toBe(true);
   });
 
+  it('accepts an application manifest, all a starter kit has at a known path', () => {
+    expect(hasRunnableEntry([file('.builderforce/builderforce.json'), file('web/package.json')])).toBe(true);
+  });
+
   it('ignores a directory entry that happens to share the name', () => {
     expect(hasRunnableEntry([{ path: 'index.html', content: '', type: 'directory' } as unknown as FileEntry])).toBe(false);
   });

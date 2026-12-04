@@ -1,14 +1,19 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary (the `domainExtras.tsx` rule).
 
 import { useEffect, useRef } from 'react';
+import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import type { FileEntry } from '@/lib/types';
 import type { RunPhase } from './useWorkspaceRun';
 
 /** Long enough to let a burst of agent writes land as one run, short enough to feel immediate. */
 const AUTO_RUN_DEBOUNCE_MS = 600;
 
-/** Files a preview can start from. A project without either has nothing to show yet. */
-const ENTRY_FILES = new Set(['package.json', 'index.html']);
+/**
+ * Files a preview can start from. A project without any has nothing to show yet. An
+ * application manifest counts: a starter kit keeps its packages in `web/` and `api/`,
+ * so the manifest is the only thing at a known path.
+ */
+const ENTRY_FILES: ReadonlySet<string> = new Set(['package.json', 'index.html', ...MANIFEST_READ_PATHS]);
 
 /** Whether the project has anything a preview could start from. */
 export function hasRunnableEntry(files: readonly FileEntry[]): boolean {

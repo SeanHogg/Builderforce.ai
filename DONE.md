@@ -1,3 +1,9 @@
+## ✅ RESOLVED 2026-12-04 — Canvas App surface: a starter kit never started
+
+- **Cause:** a kit keeps its packages in `web/` and `api/`, with only `.builderforce/builderforce.json` at a known path. `hasRunnableEntry` (`useAutoRun.ts`) looked only for a root `package.json` or `index.html`, so the seeded workspace never ran. It now accepts the application manifest.
+- **Cards:** each kit is a card that creates the app on click (`StartChoiceCard`, shared with the Creation library's `StarterKitPicker`). The Select + Create step is gone.
+- A failed start is now reported (`CanvasAppStartFailed`).
+
 ## ✅ RESOLVED 2026-12-04 — AE-G081: the code-dossier engine the hosts imported was never committed
 
 - **Cause.** The VS Code dossier host, the frontend, `knowledge-graph-view` and `workspace-mcp` imported an `agent-tools` engine that was not on `main`, so their type-checks failed.

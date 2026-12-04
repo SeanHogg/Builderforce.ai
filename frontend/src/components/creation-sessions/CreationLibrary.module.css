@@ -54,34 +54,40 @@
   gap: 12px;
 }
 
-.starterKitPicker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px;
+.starterKitGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
   margin: 12px 0;
   text-align: left;
 }
 
-.starterKitPicker label {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
+.starterKitGrid > strong {
+  grid-column: 1 / -1;
 }
 
-.starterKitPicker select,
-.starterKitPicker button {
-  min-height: 36px;
-  padding: 4px 10px;
+.starterKitGrid button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 12px;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface-raised);
   color: var(--text-primary);
-  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.starterKitPicker button:disabled {
+.starterKitGrid button small {
+  grid-column: 1 / -1;
+}
+
+.starterKitGrid button:disabled {
   opacity: .5;
+  cursor: default;
 }
 
 .starterCard {
