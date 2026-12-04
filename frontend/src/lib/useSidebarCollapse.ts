@@ -47,7 +47,8 @@ export function useSidebarCollapse(routeCollapsed = false): { collapsed: boolean
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!isSidebarHotkey(event)) return;
+      // A held key auto-repeats; one press is one toggle, or holding `[` flickers the rail.
+      if (event.repeat || !isSidebarHotkey(event)) return;
       event.preventDefault();
       toggle();
     };

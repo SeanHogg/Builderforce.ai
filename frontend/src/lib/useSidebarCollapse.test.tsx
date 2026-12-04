@@ -56,6 +56,8 @@ describe('useSidebarCollapse', () => {
     expect(result.current.collapsed).toBe(true);
     act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', ctrlKey: true, bubbles: true })); });
     expect(result.current.collapsed).toBe(true);
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', repeat: true, bubbles: true })); });
+    expect(result.current.collapsed).toBe(true);
     const field = document.createElement('textarea');
     document.body.appendChild(field);
     act(() => { field.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true })); });
