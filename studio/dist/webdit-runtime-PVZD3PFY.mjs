@@ -1,9 +1,9 @@
-import "./chunk-3WOPFBU3.mjs";
-import "./chunk-PAJI6YLR.mjs";
+import "./chunk-DAELOK6S.mjs";
+import "./chunk-CCO2IF6H.mjs";
 
 // node_modules/.pnpm/@webdit+runtime@file+..+web_9071895a3a20f5eafecc8e05e48e76a3/node_modules/@webdit/runtime/src/bundle.ts
 async function buildMiniBundle(env) {
-  const { MiniDitRunner, MiniTextEncoderRunner, MiniVaeRunner } = await import("./runners-mini-DGJBYJ4T.mjs");
+  const { MiniDitRunner, MiniTextEncoderRunner, MiniVaeRunner } = await import("./runners-mini-RTWTRTCQ.mjs");
   const { ditWeights, teWeights, vaeWeights } = await readAllShards(env);
   return {
     manifest: env.manifest,
@@ -19,7 +19,7 @@ async function buildMiniBundle(env) {
   };
 }
 async function buildTorchBundle(env) {
-  const { buildTorchRunners } = await import("./runners-torch-4OYXPR26.mjs");
+  const { buildTorchRunners } = await import("./runners-torch-4JSZ4QPI.mjs");
   const { ditWeights, teWeights, vaeWeights } = await readAllShards(env);
   const parts = buildTorchRunners(env.manifest, ditWeights, teWeights, vaeWeights);
   return {
@@ -36,7 +36,7 @@ async function buildTorchBundle(env) {
   };
 }
 async function readAllShards(env) {
-  const { parseBundleShard: parseBundleShard2 } = await import("./shard-loader-LZMBOS3M.mjs");
+  const { parseBundleShard: parseBundleShard2 } = await import("./shard-loader-QLYJZMZJ.mjs");
   const m = env.manifest;
   const read = env.readShard;
   const ditWeights = /* @__PURE__ */ new Map();
@@ -67,7 +67,7 @@ async function loadBundleFromBuffers(manifest, files) {
 }
 async function buildOrtBundleFromBuffers(manifest, files, readShard) {
   const ort = await import("onnxruntime-web/webgpu");
-  const { OrtDitRunner, OrtTextEncoderRunner, OrtVaeRunner } = await import("./runners-ort-PHTNJDIR.mjs");
+  const { OrtDitRunner, OrtTextEncoderRunner, OrtVaeRunner } = await import("./runners-ort-CU32DB4L.mjs");
   const m = manifest;
   const externalDataFor = async (relPath) => {
     if (!relPath) return void 0;
@@ -439,4 +439,4 @@ export {
   loadBundleFromBuffers,
   runDenoiseLoop
 };
-//# sourceMappingURL=webdit-runtime-6GWL2ZAT.mjs.map
+//# sourceMappingURL=webdit-runtime-PVZD3PFY.mjs.map

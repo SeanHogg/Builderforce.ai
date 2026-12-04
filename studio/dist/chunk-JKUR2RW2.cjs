@@ -1,13 +1,13 @@
 "use strict";Object.defineProperty(exports, "__esModule", {value: true});
 
-var _chunkK2U2AOBXcjs = require('./chunk-K2U2AOBX.cjs');
+var _chunkJZZNPYYZcjs = require('./chunk-JZZNPYYZ.cjs');
 
 // node_modules/.pnpm/@webdit+runtime@file+..+web_9071895a3a20f5eafecc8e05e48e76a3/node_modules/@webdit/runtime/src/shard-loader.ts
 function parseBundleShard2(buf) {
-  return _chunkK2U2AOBXcjs.parseBundleShard.call(void 0, buf).tensors;
+  return _chunkJZZNPYYZcjs.parseBundleShard.call(void 0, buf).tensors;
 }
 
 
 
 exports.parseBundleShard = parseBundleShard2;
-//# sourceMappingURL=chunk-YIZQISMM.cjs.map
+//# sourceMappingURL=chunk-JKUR2RW2.cjs.map

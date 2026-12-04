@@ -1,6 +1,6 @@
 "use strict";Object.defineProperty(exports, "__esModule", {value: true});
 
-var _chunkK2U2AOBXcjs = require('./chunk-K2U2AOBX.cjs');
+var _chunkJZZNPYYZcjs = require('./chunk-JZZNPYYZ.cjs');
 
 // node_modules/.pnpm/@webdit+runtime@file+..+web_9071895a3a20f5eafecc8e05e48e76a3/node_modules/@webdit/runtime/src/runners-mini.ts
 var MiniDitRunner = class {
@@ -120,11 +120,11 @@ function requireWeightWithShape(weights, name) {
       `MiniRunner: missing required weight '${name}'. Available: ${Array.from(weights.keys()).join(", ") || "<none>"}`
     );
   }
-  return { data: _chunkK2U2AOBXcjs.dequantize.call(void 0, t), shape: t.shape };
+  return { data: _chunkJZZNPYYZcjs.dequantize.call(void 0, t), shape: t.shape };
 }
 
 
 
 
 exports.MiniDitRunner = MiniDitRunner; exports.MiniTextEncoderRunner = MiniTextEncoderRunner; exports.MiniVaeRunner = MiniVaeRunner;
-//# sourceMappingURL=runners-mini-QKBH6KTF.cjs.map
+//# sourceMappingURL=runners-mini-EXUVVD4K.cjs.map

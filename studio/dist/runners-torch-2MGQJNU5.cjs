@@ -1,6 +1,6 @@
-import {
-  dequantize
-} from "./chunk-PAJI6YLR.mjs";
+"use strict";Object.defineProperty(exports, "__esModule", {value: true}); function _nullishCoalesce(lhs, rhsFn) { if (lhs != null) { return lhs; } else { return rhsFn(); } } function _optionalChain(ops) { let lastAccessLHS = undefined; let value = ops[0]; let i = 1; while (i < ops.length) { const op = ops[i]; const fn = ops[i + 1]; i += 2; if ((op === 'optionalAccess' || op === 'optionalCall') && value == null) { return undefined; } if (op === 'access' || op === 'optionalAccess') { lastAccessLHS = value; value = fn(value); } else if (op === 'call' || op === 'optionalCall') { value = fn((...args) => value.call(lastAccessLHS, ...args)); lastAccessLHS = undefined; } } return value; }
+
+var _chunkJZZNPYYZcjs = require('./chunk-JZZNPYYZ.cjs');
 
 // node_modules/.pnpm/@webdit+torch@file+..+webdit+torch/node_modules/@webdit/torch/src/dtype.ts
 function newTypedArray(dtype, length) {
@@ -129,11 +129,11 @@ var Tensor = class _Tensor {
       );
     }
   }
-  data;
-  shape;
-  strides;
-  offset;
-  dtype;
+  
+  
+  
+  
+  
   static contiguous(data, shape, dtype) {
     const expected = productOf(shape);
     if (data.length !== expected) {
@@ -519,10 +519,10 @@ var Linear = class {
       );
     }
   }
-  weight;
-  bias;
-  inFeatures;
-  outFeatures;
+  
+  
+  
+  
   forward(x) {
     if (x.shape[x.ndim - 1] !== this.inFeatures) {
       throw new Error(
@@ -550,15 +550,15 @@ var LayerNorm = class {
     if (gamma && beta && gamma.shape[0] !== beta.shape[0]) {
       throw new Error("LayerNorm: gamma and beta must have the same length");
     }
-    this.normalizedShape = (gamma ?? beta)?.shape[0] ?? 0;
+    this.normalizedShape = _nullishCoalesce(_optionalChain([(_nullishCoalesce(gamma, () => ( beta))), 'optionalAccess', _2 => _2.shape, 'access', _3 => _3[0]]), () => ( 0));
     if (this.normalizedShape === 0) {
       throw new Error("LayerNorm: must provide at least one of gamma or beta");
     }
   }
-  gamma;
-  beta;
-  eps;
-  normalizedShape;
+  
+  
+  
+  
   forward(x) {
     if (x.dtype !== "float32") throw new Error("LayerNorm: float32 only");
     if (x.shape[x.ndim - 1] !== this.normalizedShape) {
@@ -658,7 +658,7 @@ function applyRope(x, freqs) {
       const cosBase = s * half;
       const sinBase = s * half;
       const xRow = xOuterOff + s * seqStride;
-      const oRow = oOuterOff + s * (oS[oS.length - 2] ?? headDim);
+      const oRow = oOuterOff + s * (_nullishCoalesce(oS[oS.length - 2], () => ( headDim)));
       for (let i = 0; i < half; i++) {
         const a = xData[xRow + 2 * i * lastStride];
         const b = xData[xRow + (2 * i + 1) * lastStride];
@@ -697,9 +697,9 @@ var TimestepEmbedding = class {
       );
     }
   }
-  proj1;
-  proj2;
-  inDim;
+  
+  
+  
   forward(t) {
     const sinu = sinusoidalEmbedding(t, this.inDim);
     const x = unsqueeze(sinu, 0);
@@ -724,13 +724,13 @@ var MultiHeadAttention = class {
     }
     this.headDim = this.hiddenDim / numHeads;
   }
-  qProj;
-  kProj;
-  vProj;
-  outProj;
-  numHeads;
-  headDim;
-  hiddenDim;
+  
+  
+  
+  
+  
+  
+  
   forward(x, rope) {
     if (x.ndim !== 3) {
       throw new Error(`MultiHeadAttention.forward: expected 3D [B, L, D], got ${x.ndim}D`);
@@ -764,11 +764,11 @@ var TransformerBlock = class {
     this.mlpUp = mlpUp;
     this.mlpDown = mlpDown;
   }
-  norm1;
-  attn;
-  norm2;
-  mlpUp;
-  mlpDown;
+  
+  
+  
+  
+  
   forward(x, condition, rope) {
     if (condition.ndim !== 2) {
       throw new Error(
@@ -804,14 +804,14 @@ var RealMiniDit = class {
     this.outProj = outProj;
     this.rope = ropeFreqs(ropeMaxLen, config.hiddenDim / config.numHeads);
   }
-  config;
-  inProj;
-  tEmb;
-  textPool;
-  blocks;
-  finalNorm;
-  outProj;
-  rope;
+  
+  
+  
+  
+  
+  
+  
+  
   forward(latent, timestep, textEmb) {
     if (latent.ndim !== 5) {
       throw new Error(`RealMiniDit: expected 5D latent, got ${latent.ndim}D`);
@@ -841,7 +841,7 @@ var RealMiniVae = class {
   constructor(proj) {
     this.proj = proj;
   }
-  proj;
+  
   forward(latent) {
     if (latent.ndim !== 5) {
       throw new Error(`RealMiniVae: expected 5D latent, got ${latent.ndim}D`);
@@ -866,7 +866,7 @@ var RealMiniTextEncoder = class {
   constructor(vocab) {
     this.vocab = vocab;
   }
-  vocab;
+  
   forward(inputIds) {
     const L = inputIds.length;
     const D = this.vocab.shape[1];
@@ -891,7 +891,7 @@ function loadRealMini(ditShards, textShards, vaeShards, config = REAL_MINI_CONFI
         `loadRealMini: missing weight '${name}' (have: ${Array.from(shards.keys()).join(", ") || "<none>"})`
       );
     }
-    return tensorOf(dequantize(t), t.shape, "float32");
+    return tensorOf(_chunkJZZNPYYZcjs.dequantize.call(void 0, t), t.shape, "float32");
   };
   const w = (n) => tensorFromShard(ditShards, n);
   const linearOf = (weightName, biasName) => new Linear(w(weightName), biasName ? w(biasName) : null);
@@ -946,7 +946,7 @@ var TorchDitRunner = class {
   constructor(model) {
     this.model = model;
   }
-  model;
+  
   async run(latent, t, textEmb) {
     const latentT = tensorOf(latent.data, [...latent.dims], "float32");
     const textT = tensorOf(textEmb.data, [...textEmb.dims], "float32");
@@ -959,7 +959,7 @@ var TorchTextEncoderRunner = class {
   constructor(model) {
     this.model = model;
   }
-  model;
+  
   async run(inputIds, _attentionMask) {
     const out = this.model.forward(inputIds);
     return { data: out.data, dims: out.shape };
@@ -969,7 +969,7 @@ var TorchVaeRunner = class {
   constructor(model) {
     this.model = model;
   }
-  model;
+  
   async run(latent) {
     const latentT = tensorOf(latent.data, [...latent.dims], "float32");
     const out = this.model.forward(latentT);
@@ -989,10 +989,10 @@ function buildTorchRunners(manifest, ditWeights, textEncoderWeights, vaeWeights)
     vae: new TorchVaeRunner(vae)
   };
 }
-export {
-  TorchDitRunner,
-  TorchTextEncoderRunner,
-  TorchVaeRunner,
-  buildTorchRunners
-};
-//# sourceMappingURL=runners-torch-4OYXPR26.mjs.map
+
+
+
+
+
+exports.TorchDitRunner = TorchDitRunner; exports.TorchTextEncoderRunner = TorchTextEncoderRunner; exports.TorchVaeRunner = TorchVaeRunner; exports.buildTorchRunners = buildTorchRunners;
+//# sourceMappingURL=runners-torch-2MGQJNU5.cjs.map

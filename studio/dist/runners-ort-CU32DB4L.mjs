@@ -1,6 +1,6 @@
 import {
   BUNDLE_IO
-} from "./chunk-PAJI6YLR.mjs";
+} from "./chunk-CCO2IF6H.mjs";
 
 // node_modules/.pnpm/@webdit+runtime@file+..+web_9071895a3a20f5eafecc8e05e48e76a3/node_modules/@webdit/runtime/src/runners-ort.ts
 import * as ort from "onnxruntime-web/webgpu";
@@ -66,4 +66,4 @@ export {
   OrtTextEncoderRunner,
   OrtVaeRunner
 };
-//# sourceMappingURL=runners-ort-PHTNJDIR.mjs.map
+//# sourceMappingURL=runners-ort-CU32DB4L.mjs.map

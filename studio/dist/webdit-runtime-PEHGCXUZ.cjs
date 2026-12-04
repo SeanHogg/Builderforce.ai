@@ -1,9 +1,9 @@
-"use strict";Object.defineProperty(exports, "__esModule", {value: true}); function _interopRequireWildcard(obj) { if (obj && obj.__esModule) { return obj; } else { var newObj = {}; if (obj != null) { for (var key in obj) { if (Object.prototype.hasOwnProperty.call(obj, key)) { newObj[key] = obj[key]; } } } newObj.default = obj; return newObj; } } function _nullishCoalesce(lhs, rhsFn) { if (lhs != null) { return lhs; } else { return rhsFn(); } } function _optionalChain(ops) { let lastAccessLHS = undefined; let value = ops[0]; let i = 1; while (i < ops.length) { const op = ops[i]; const fn = ops[i + 1]; i += 2; if ((op === 'optionalAccess' || op === 'optionalCall') && value == null) { return undefined; } if (op === 'access' || op === 'optionalAccess') { lastAccessLHS = value; value = fn(value); } else if (op === 'call' || op === 'optionalCall') { value = fn((...args) => value.call(lastAccessLHS, ...args)); lastAccessLHS = undefined; } } return value; } var _class;require('./chunk-YIZQISMM.cjs');
-require('./chunk-K2U2AOBX.cjs');
+"use strict";Object.defineProperty(exports, "__esModule", {value: true}); function _interopRequireWildcard(obj) { if (obj && obj.__esModule) { return obj; } else { var newObj = {}; if (obj != null) { for (var key in obj) { if (Object.prototype.hasOwnProperty.call(obj, key)) { newObj[key] = obj[key]; } } } newObj.default = obj; return newObj; } } function _nullishCoalesce(lhs, rhsFn) { if (lhs != null) { return lhs; } else { return rhsFn(); } } function _optionalChain(ops) { let lastAccessLHS = undefined; let value = ops[0]; let i = 1; while (i < ops.length) { const op = ops[i]; const fn = ops[i + 1]; i += 2; if ((op === 'optionalAccess' || op === 'optionalCall') && value == null) { return undefined; } if (op === 'access' || op === 'optionalAccess') { lastAccessLHS = value; value = fn(value); } else if (op === 'call' || op === 'optionalCall') { value = fn((...args) => value.call(lastAccessLHS, ...args)); lastAccessLHS = undefined; } } return value; } var _class;require('./chunk-JKUR2RW2.cjs');
+require('./chunk-JZZNPYYZ.cjs');
 
 // node_modules/.pnpm/@webdit+runtime@file+..+web_9071895a3a20f5eafecc8e05e48e76a3/node_modules/@webdit/runtime/src/bundle.ts
 async function buildMiniBundle(env) {
-  const { MiniDitRunner, MiniTextEncoderRunner, MiniVaeRunner } = await Promise.resolve().then(() => _interopRequireWildcard(require("./runners-mini-QKBH6KTF.cjs")));
+  const { MiniDitRunner, MiniTextEncoderRunner, MiniVaeRunner } = await Promise.resolve().then(() => _interopRequireWildcard(require("./runners-mini-EXUVVD4K.cjs")));
   const { ditWeights, teWeights, vaeWeights } = await readAllShards(env);
   return {
     manifest: env.manifest,
@@ -19,7 +19,7 @@ async function buildMiniBundle(env) {
   };
 }
 async function buildTorchBundle(env) {
-  const { buildTorchRunners } = await Promise.resolve().then(() => _interopRequireWildcard(require("./runners-torch-YO3XQ5VI.cjs")));
+  const { buildTorchRunners } = await Promise.resolve().then(() => _interopRequireWildcard(require("./runners-torch-2MGQJNU5.cjs")));
   const { ditWeights, teWeights, vaeWeights } = await readAllShards(env);
   const parts = buildTorchRunners(env.manifest, ditWeights, teWeights, vaeWeights);
   return {
@@ -36,7 +36,7 @@ async function buildTorchBundle(env) {
   };
 }
 async function readAllShards(env) {
-  const { parseBundleShard: parseBundleShard2 } = await Promise.resolve().then(() => _interopRequireWildcard(require("./shard-loader-KM3EJ67P.cjs")));
+  const { parseBundleShard: parseBundleShard2 } = await Promise.resolve().then(() => _interopRequireWildcard(require("./shard-loader-7TMAVD7F.cjs")));
   const m = env.manifest;
   const read = env.readShard;
   const ditWeights = /* @__PURE__ */ new Map();
@@ -67,7 +67,7 @@ async function loadBundleFromBuffers(manifest, files) {
 }
 async function buildOrtBundleFromBuffers(manifest, files, readShard) {
   const ort = await Promise.resolve().then(() => _interopRequireWildcard(require("onnxruntime-web/webgpu")));
-  const { OrtDitRunner, OrtTextEncoderRunner, OrtVaeRunner } = await Promise.resolve().then(() => _interopRequireWildcard(require("./runners-ort-ZS33O7ZV.cjs")));
+  const { OrtDitRunner, OrtTextEncoderRunner, OrtVaeRunner } = await Promise.resolve().then(() => _interopRequireWildcard(require("./runners-ort-WR2JXQTP.cjs")));
   const m = manifest;
   const externalDataFor = async (relPath) => {
     if (!relPath) return void 0;
@@ -439,4 +439,4 @@ async function encodeText(bundle, prompt) {
 
 
 exports.loadBundleFromBuffers = loadBundleFromBuffers; exports.runDenoiseLoop = runDenoiseLoop;
-//# sourceMappingURL=webdit-runtime-5NWF3I47.cjs.map
+//# sourceMappingURL=webdit-runtime-PEHGCXUZ.cjs.map
