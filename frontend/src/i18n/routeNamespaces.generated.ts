@@ -13,7 +13,7 @@ const SEGMENT_NAMESPACES: Record<string, readonly string[]> = {
   "apps": ["admin","apps","guest","insights","replay"],
   "auth": ["authCallback"],
   "billing": ["billing","collections","guest","merchant","payouts","tax"],
-  "blog": ["blog","blogFigure","catalogAnalytics","catalogInsights","relatedArticles"],
+  "blog": ["aiBrief","blog","blogFigure","catalogAnalytics","catalogInsights","relatedArticles"],
   "book": ["booking"],
   "book-demo": ["bookDemo"],
   "brainstorm": ["nav","routeMarketing","upgradeModal"],

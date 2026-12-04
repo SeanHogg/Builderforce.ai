@@ -2571,8 +2571,8 @@
       "productUpdatesHelp": "新功能与重要变更。",
       "onboardingTips": "使用技巧与指南",
       "onboardingTipsHelp": "偶尔提供的建议，帮助您更好地使用 Builderforce。",
-      "digests": "摘要与汇总",
-      "digestsHelp": "定期汇总您各个项目中的动态。",
+      "digests": "每日 AI 简报",
+      "digestsHelp": "每天早晨一封邮件，汇总当日最重要的 AI 研究、模型和智能体工具。",
       "alwaysOnTitle": "始终发送",
       "alwaysOnBody": "这些邮件属于您账户的组成部分。即使您退订了其他所有邮件，它们仍会照常发送。",
       "alwaysOn": {
@@ -12612,6 +12612,116 @@
     "font_serif": "衬线",
     "font_mono": "等宽"
   },
+  "aiBrief": {
+    "title": "每日 AI 简报",
+    "seo": {
+      "title": "每日 AI 简报 | Builderforce.ai",
+      "description": "每日技术 AI 创新简报：模型、智能体 AI、本地推理、运行时、成本与安全，并附每条内容的证据。",
+      "ogTitle": "每日 AI 简报：当日最重要的 AI 研究与工具",
+      "libraryTitle": "AI 研究库 | 每日 AI 简报",
+      "libraryDescription": "搜索每日 AI 简报评估过的全部发现，可按类别筛选，并查看每条的证据与成熟度。",
+      "libraryOgTitle": "AI 研究库",
+      "issueTitle": "每日 AI 简报，{date} | Builderforce.ai",
+      "notFoundTitle": "未找到该期 | 每日 AI 简报"
+    },
+    "nav": {
+      "label": "每日 AI 简报栏目",
+      "backToBlog": "返回博客",
+      "latest": "最新简报",
+      "library": "研究库"
+    },
+    "card": {
+      "label": "今日 AI 简报",
+      "eyebrow": "每日 AI 简报",
+      "readToday": "阅读今日简报",
+      "browseLibrary": "浏览研究库"
+    },
+    "issue": {
+      "eyebrow": "每日 AI 简报",
+      "itemsHeading": "今日发现（{count}）",
+      "emptyTitle": "暂无简报",
+      "emptyDescription": "首期尚未发布，请在 UTC 09:00 之后再来查看。"
+    },
+    "item": {
+      "maturity": "成熟度：{level}",
+      "openSource": "打开来源：{title}",
+      "publishedOn": "发布于 {date}",
+      "whyItMatters": "为何重要",
+      "novelty": "新颖度",
+      "relevance": "相关度",
+      "scoreOf": "{value} / 5",
+      "repo": "代码仓库",
+      "license": "许可证",
+      "benchmark": "基准测试"
+    },
+    "category": {
+      "llm-innovation": "大模型创新",
+      "local-inference": "本地推理",
+      "agentic-ai": "智能体 AI",
+      "ai-memory": "AI 记忆",
+      "ai-training": "AI 训练",
+      "runtime-innovation": "运行时创新",
+      "agi-si": "AGI 与超级智能",
+      "cost-optimization": "成本优化",
+      "ai-security": "AI 安全",
+      "benchmarks": "基准测试"
+    },
+    "evidence": {
+      "verified": "已验证",
+      "claim": "声明",
+      "unknown": "未评级"
+    },
+    "evidenceHelp": {
+      "verified": "来源展示了可复现的结果或基准测试。",
+      "claim": "来源提出的未经验证的说法。",
+      "unknown": "无法对证据评级。"
+    },
+    "maturity": {
+      "research": "研究阶段",
+      "prototype": "原型",
+      "beta": "测试版",
+      "production": "生产可用"
+    },
+    "recommendations": {
+      "heading": "我们的建议",
+      "intro": "根据今日条目提出的实验、架构改进与路线图机会。",
+      "rank": "#{rank}",
+      "basedOn": "依据："
+    },
+    "archive": {
+      "heading": "往期简报",
+      "itemCount": "{count} 条",
+      "loadMore": "加载更早的简报",
+      "loading": "加载中…",
+      "error": "无法加载往期简报，请重试。"
+    },
+    "library": {
+      "eyebrow": "研究库",
+      "heading": "我们评估过的所有发现",
+      "description": "按关键词和类别搜索每日 AI 简报的完整历史。",
+      "searchPlaceholder": "搜索标题和摘要",
+      "searchLabel": "搜索研究库",
+      "categoryLabel": "按类别筛选",
+      "allCategories": "全部类别",
+      "emptyTitle": "没有匹配项",
+      "emptyDescription": "请换一个关键词，或清除类别筛选。",
+      "clear": "清除筛选",
+      "loadMore": "加载更多",
+      "loading": "加载中…",
+      "error": "无法搜索研究库，请重试。",
+      "retry": "重试"
+    },
+    "email": {
+      "title": "通过邮件接收简报",
+      "help": "每天早晨一封邮件，汇总当日最重要的 AI 研究、模型和智能体工具。",
+      "unsubscribedAll": "您已退订所有邮件。请在设置中重新开启邮件以接收简报。",
+      "guestPrompt": "创建免费账户，每天早晨在收件箱收到每日 AI 简报。",
+      "createAccount": "创建账户",
+      "on": "开",
+      "off": "关",
+      "error": "无法更新您的偏好，请重试。"
+    }
+  },
   "blog": {
     "seo": {
       "title": "博客 — AI 智能体指南、教程与工具对比",
@@ -12664,6 +12774,10 @@
       "tags": "标签"
     },
     "posts": {
+      "daily-ai-brief": {
+        "title": "把已验证的结果与单纯的声称区分开的每日 AI 简报",
+        "description": "想跟上 AI，意味着几十个来源，却无从分辨炒作与可复现的结果。每日 AI 简报替你阅读它们，按证据和成熟度为每个发现打上标签，推荐实验，并在每天早晨送到你的收件箱。"
+      },
       "work-across-all-your-repositories": {
         "title": "同时跨所有仓库工作",
         "description": "打开包含你各个仓库的文件夹，智能体会使用每个仓库自己的规则、钩子和架构，各用各的。.builderforce 文件夹现在是要提交到 git 的，因此会随 git clone 到达你的整个团队。"

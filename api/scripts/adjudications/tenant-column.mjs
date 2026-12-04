@@ -86,6 +86,21 @@ export default {
   release_notes:
     'Builderforce\'s own changelog, marketed to every user. Deliberately NOT tenant-scoped — the table\'s docstring contrasts it with `changelog_entries`, which is each tenant\'s changelog for THEIR product. One global list feeds the "What\'s new" panel and the weekly digest.',
 
+  ai_brief_items:
+    'GLOBAL CATALOGUE: one assessed AI discovery in the platform-wide research library behind the public Daily AI Brief. Collected from public feeds and shown to every visitor, so there is no owning workspace; a tenant-scoped copy would let two workspaces disagree about the same paper.',
+
+  ai_brief_issues:
+    'GLOBAL CATALOGUE: one published Daily AI Brief issue (one per UTC date), served on the public blog and emailed to every verified user. Authored by the platform, not by or for a tenant.',
+
+  ai_brief_issue_items:
+    'GLOBAL CATALOGUE: the ranked items of one Daily AI Brief issue. Hangs off `ai_brief_issues` (cascade) and `ai_brief_items`, both global, so there is no tenant for it to inherit.',
+
+  ai_brief_recommendations:
+    'GLOBAL CATALOGUE: the BuilderForce recommendations written for one Daily AI Brief issue. Hangs off `ai_brief_issues` (cascade), which is global, so there is no tenant for it to inherit.',
+
+  ai_brief_recommendation_items:
+    'GLOBAL CATALOGUE: which library items a Daily AI Brief recommendation is based on. Hangs off `ai_brief_recommendations` (cascade) and `ai_brief_items`, both global.',
+
   role_permission_overrides:
     'platform-wide adjustments to what a ROLE may do. A tenant-level override is a `tenant_custom_roles` row; this is the base grant those start from, so scoping it would leave the base itself undefined.',
 

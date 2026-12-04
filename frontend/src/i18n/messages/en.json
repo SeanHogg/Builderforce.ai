@@ -2571,8 +2571,8 @@
       "productUpdatesHelp": "New features and notable changes.",
       "onboardingTips": "Tips and guides",
       "onboardingTipsHelp": "Occasional pointers on getting more out of Builderforce.",
-      "digests": "Summaries and digests",
-      "digestsHelp": "Periodic roundups of activity across your projects.",
+      "digests": "Daily AI Brief",
+      "digestsHelp": "A morning email with the day's most important AI research, models and agent tooling.",
       "alwaysOnTitle": "Always sent",
       "alwaysOnBody": "These emails are part of your account. They are never suppressed, even if you unsubscribe from everything else.",
       "alwaysOn": {
@@ -12597,6 +12597,116 @@
     "font_serif": "Serif",
     "font_mono": "Mono"
   },
+  "aiBrief": {
+    "title": "Daily AI Brief",
+    "seo": {
+      "title": "Daily AI Brief | Builderforce.ai",
+      "description": "A daily briefing on technical AI innovation: models, agentic AI, local inference, runtimes, cost and security, with the evidence behind every item.",
+      "ogTitle": "Daily AI Brief: the day's most important AI research and tooling",
+      "libraryTitle": "AI Research Library | Daily AI Brief",
+      "libraryDescription": "Search every discovery the Daily AI Brief has assessed, filtered by category, with evidence and maturity for each.",
+      "libraryOgTitle": "AI Research Library",
+      "issueTitle": "Daily AI Brief, {date} | Builderforce.ai",
+      "notFoundTitle": "Issue not found | Daily AI Brief"
+    },
+    "nav": {
+      "label": "Daily AI Brief sections",
+      "backToBlog": "Back to the blog",
+      "latest": "Latest brief",
+      "library": "Research library"
+    },
+    "card": {
+      "label": "Today's Daily AI Brief",
+      "eyebrow": "Daily AI Brief",
+      "readToday": "Read today's brief",
+      "browseLibrary": "Browse the research library"
+    },
+    "issue": {
+      "eyebrow": "Daily AI Brief",
+      "itemsHeading": "Today's discoveries ({count})",
+      "emptyTitle": "No brief yet",
+      "emptyDescription": "The first issue has not been published. Check back after 09:00 UTC."
+    },
+    "item": {
+      "maturity": "Maturity: {level}",
+      "openSource": "Open the source: {title}",
+      "publishedOn": "Published {date}",
+      "whyItMatters": "Why it matters",
+      "novelty": "Novelty",
+      "relevance": "Relevance",
+      "scoreOf": "{value} of 5",
+      "repo": "Repository",
+      "license": "License",
+      "benchmark": "Benchmark"
+    },
+    "category": {
+      "llm-innovation": "LLM innovation",
+      "local-inference": "Local inference",
+      "agentic-ai": "Agentic AI",
+      "ai-memory": "AI memory",
+      "ai-training": "AI training",
+      "runtime-innovation": "Runtime innovation",
+      "agi-si": "AGI and superintelligence",
+      "cost-optimization": "Cost optimization",
+      "ai-security": "AI security",
+      "benchmarks": "Benchmarks"
+    },
+    "evidence": {
+      "verified": "Verified",
+      "claim": "Claim",
+      "unknown": "Unrated"
+    },
+    "evidenceHelp": {
+      "verified": "The source shows reproducible results or benchmarks.",
+      "claim": "An untested claim from the source.",
+      "unknown": "The evidence could not be rated."
+    },
+    "maturity": {
+      "research": "Research",
+      "prototype": "Prototype",
+      "beta": "Beta",
+      "production": "Production"
+    },
+    "recommendations": {
+      "heading": "What we would do about it",
+      "intro": "Experiments, architecture improvements and roadmap opportunities drawn from today's items.",
+      "rank": "#{rank}",
+      "basedOn": "Based on:"
+    },
+    "archive": {
+      "heading": "Recent issues",
+      "itemCount": "{count} items",
+      "loadMore": "Load older issues",
+      "loading": "Loading…",
+      "error": "Could not load the archive. Please try again."
+    },
+    "library": {
+      "eyebrow": "Research library",
+      "heading": "Every discovery we have assessed",
+      "description": "Search the full history of the Daily AI Brief by keyword and category.",
+      "searchPlaceholder": "Search titles and summaries",
+      "searchLabel": "Search the research library",
+      "categoryLabel": "Filter by category",
+      "allCategories": "All categories",
+      "emptyTitle": "Nothing matches",
+      "emptyDescription": "Try a different keyword or clear the category filter.",
+      "clear": "Clear filters",
+      "loadMore": "Load more",
+      "loading": "Loading…",
+      "error": "Could not search the library. Please try again.",
+      "retry": "Try again"
+    },
+    "email": {
+      "title": "Get the brief by email",
+      "help": "A morning email with the day's most important AI research, models and agent tooling.",
+      "unsubscribedAll": "You have unsubscribed from all email. Turn email back on in your settings to receive the brief.",
+      "guestPrompt": "Create a free account to get the Daily AI Brief in your inbox every morning.",
+      "createAccount": "Create an account",
+      "on": "On",
+      "off": "Off",
+      "error": "Could not update your preference. Please try again."
+    }
+  },
   "blog": {
     "seo": {
       "title": "Blog — AI Agent Guides, Tutorials & Tool Comparisons",
@@ -12649,6 +12759,10 @@
       "tags": "Tags"
     },
     "posts": {
+      "daily-ai-brief": {
+        "title": "A daily AI brief that separates verified results from claims",
+        "description": "Keeping up with AI means dozens of sources and no way to tell hype from a reproducible result. The Daily AI Brief reads them for you, labels every discovery by evidence and maturity, recommends experiments, and lands in your inbox each morning."
+      },
       "work-across-all-your-repositories": {
         "title": "Work across all your repositories at once",
         "description": "Open the folder that holds your repositories and the agent uses every repo's own rules, hooks and architecture, each in its own repo. The .builderforce folder is now meant to be committed, so it follows a git clone to your whole team."

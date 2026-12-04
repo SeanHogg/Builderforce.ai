@@ -15,7 +15,14 @@ export interface FeedItem {
   id: string;
   title: string;
   link: string;
+  /** Publication time as an ISO string (RSS `pubDate`, Atom `published` / `updated`, `dc:date`), or null. */
+  published: string | null;
+  /** Plain-text summary (tags stripped, entities decoded, whitespace collapsed), at most `SUMMARY_MAX_CHARS`. */
+  summary: string;
 }
+
+/** Longest `summary` a parsed item carries. */
+export const SUMMARY_MAX_CHARS = 600;
 
 /** Strip CDATA wrappers and decode the handful of XML entities feeds use. */
 function clean(raw: string | undefined): string {
@@ -46,6 +53,43 @@ function atomLink(block: string): string | undefined {
   return (alt ?? links[0])?.[1];
 }
 
+/** HTML (as feeds embed it in descriptions) to plain text, capped at `SUMMARY_MAX_CHARS`. */
+function toPlainSummary(html: string): string {
+  const text = html
+    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > SUMMARY_MAX_CHARS ? `${text.slice(0, SUMMARY_MAX_CHARS - 1).trimEnd()}…` : text;
+}
+
+/** The first publication-time tag that parses to a real date, as ISO; null when none does. */
+function publishedIso(block: string): string | null {
+  for (const tag of ['pubDate', 'published', 'updated', 'dc:date']) {
+    const raw = clean(tagContent(block, tag));
+    if (!raw) continue;
+    const time = Date.parse(raw);
+    if (!Number.isNaN(time)) return new Date(time).toISOString();
+  }
+  return null;
+}
+
+/** The richest short description a feed item offers: Atom summary, RSS description, then full content. */
+function summaryOf(block: string): string {
+  for (const tag of ['summary', 'description', 'content:encoded', 'content']) {
+    const text = toPlainSummary(clean(tagContent(block, tag)));
+    if (text) return text;
+  }
+  return '';
+}
+
 /** Parse a feed body (RSS or Atom) into items, newest-first. */
 export function parseFeed(xml: string): FeedItem[] {
   const items: FeedItem[] = [];
@@ -58,7 +102,7 @@ export function parseFeed(xml: string): FeedItem[] {
     const link = clean(tagContent(block, 'link')) || clean(atomLink(block));
     const id = guid || link || title;
     if (!id) continue;
-    items.push({ id, title, link });
+    items.push({ id, title, link, published: publishedIso(block), summary: summaryOf(block) });
   }
   return items;
 }

@@ -45,6 +45,7 @@ export type LifecycleCategory = (typeof LIFECYCLE_CATEGORIES)[number];
 export interface EmailPreferenceState {
   productUpdates: boolean;
   onboardingTips: boolean;
+  /** The Daily AI Brief opt-out (`BRIEF_EMAIL_CATEGORY`); the column predates the brief and was unused before it. */
   digests: boolean;
   /** CAN-SPAM global opt-out. Overrides every category above. */
   unsubscribedAll: boolean;

@@ -20,6 +20,8 @@ export * from './schema/governance';
 export * from './schema/platform';
 export * from './schema/integrations';
 export * from './schema/growth';
+// Daily AI Brief — the research library + published issues (growth content, own module; migration 1375).
+export * from './schema/aiBrief';
 export * from './schema/hiring';
 export * from './schema/people';
 export * from './schema/investor';

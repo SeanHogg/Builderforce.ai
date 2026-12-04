@@ -139,6 +139,7 @@ import { createJobRoutes, createNotificationRoutes } from './presentation/routes
 import { createEmailPreferenceRoutes } from './presentation/routes/emailPreferenceRoutes';
 import { createAccountBrainPreferenceRoutes } from './presentation/routes/accountBrainPreferenceRoutes';
 import { createReleaseNoteRoutes } from './presentation/routes/releaseNoteRoutes';
+import { createAiBriefRoutes } from './presentation/routes/aiBriefRoutes';
 import { runReleaseDigest } from './application/email/releaseDigest';
 import { createFreelancerMessagingRoutes } from './presentation/routes/freelancerMessagingRoutes';
 import { createGigMarketplaceRoutes, createEngagementBoardRoutes, createDeliverableRoutes } from './presentation/routes/gigMarketplaceRoutes';
@@ -783,6 +784,8 @@ export function buildApp(env: Env): Hono<HonoEnv> {
   // Platform release notes — public published changelog (footer "What's new"
   // panel) + superadmin authoring + manual weekly-digest trigger.
   app.route('/api/release-notes', createReleaseNoteRoutes(db));
+  // Daily AI Brief — PUBLIC reads (latest issue, archive, research library); the daily cron publishes + emails it.
+  app.route('/api/ai-brief', createAiBriefRoutes(db));
   // Gig Marketplace (0293): publish a ticket as a gig, a hired freelancer's scoped
   // board access, and deliverable proposals the employer AI-evaluates.
   app.route('/api/marketplace', createGigMarketplaceRoutes());

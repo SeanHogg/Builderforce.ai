@@ -1,0 +1,17 @@
+{
+  "name": "@builderforce/ai-brief-contract",
+  "version": "2026.12.1",
+  "private": true,
+  "type": "module",
+  "description": "The Daily AI Brief wire contract - radar categories, evidence and maturity levels, the issue / item / recommendation DTOs, the public route table and the date and category guards. Declared once: the api serves it, the frontend blog pages and the email preference toggle read it.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.18"
+  }
+}

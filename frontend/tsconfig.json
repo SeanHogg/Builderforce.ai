@@ -103,6 +103,7 @@
       "@builderforce/run-policy": ["../packages/run-policy/src/index.ts"],
       "@builderforce/agent-stall": ["../packages/agent-stall/src/index.ts"],
       "@builderforce/spend-contract": ["../packages/spend-contract/src/index.ts"],
+      "@builderforce/ai-brief-contract": ["../packages/ai-brief-contract/src/index.ts"],
       "@builderforce/desktop-installers": ["../packages/desktop-installers/src/index.ts"],
       "@builderforce/voice-provenance": ["../packages/voice-provenance/src/index.ts"],
       "@builderforce/agent-tools": ["../packages/agent-tools/src/index.ts"],

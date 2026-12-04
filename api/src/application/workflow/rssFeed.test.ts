@@ -49,6 +49,45 @@ describe('parseFeed (Atom)', () => {
   });
 });
 
+describe('parseFeed (published + summary)', () => {
+  it('reads an RSS pubDate as ISO and a description as plain text', () => {
+    const [item] = parseFeed(`<rss><channel><item>
+      <title>T</title><link>https://ex.com/t</link>
+      <pubDate>Thu, 04 Dec 2026 08:30:00 GMT</pubDate>
+      <description><![CDATA[<p>Hello <b>world</b> &amp; more</p><script>x()</script>]]></description>
+    </item></channel></rss>`);
+    expect(item?.published).toBe('2026-12-04T08:30:00.000Z');
+    expect(item?.summary).toBe('Hello world & more');
+  });
+
+  it('reads Atom published (falling back to updated) and summary, decoding escaped HTML', () => {
+    const items = parseFeed(`<feed>
+      <entry><title>A</title><id>a</id><link href="https://ex.com/a"/>
+        <published>2026-12-03T10:00:00Z</published><updated>2026-12-04T00:00:00Z</updated>
+        <summary>&lt;p&gt;Abstract &lt;i&gt;text&lt;/i&gt;&lt;/p&gt;</summary></entry>
+      <entry><title>B</title><id>b</id><link href="https://ex.com/b"/>
+        <updated>2026-12-02T00:00:00Z</updated></entry>
+    </feed>`);
+    expect(items[0]?.published).toBe('2026-12-03T10:00:00.000Z');
+    expect(items[0]?.summary).toBe('Abstract text');
+    expect(items[1]?.published).toBe('2026-12-02T00:00:00.000Z');
+    expect(items[1]?.summary).toBe('');
+  });
+
+  it('is null for an unparseable date and caps the summary at 600 chars', () => {
+    const [item] = parseFeed(`<rss><item><title>T</title><link>https://ex.com/t</link>
+      <pubDate>not a date</pubDate><description>${'word '.repeat(300)}</description></item></rss>`);
+    expect(item?.published).toBeNull();
+    expect(item?.summary.length).toBeLessThanOrEqual(600);
+    expect(item?.summary.endsWith('…')).toBe(true);
+  });
+
+  it('regression: id, title and link are unchanged for existing callers, and missing extras are empty', () => {
+    const [item] = parseFeed('<rss><item><title>Plain</title><link>https://ex.com/p</link><guid>g1</guid></item></rss>');
+    expect(item).toEqual({ id: 'g1', title: 'Plain', link: 'https://ex.com/p', published: null, summary: '' });
+  });
+});
+
 describe('parseFeed (degenerate)', () => {
   it('falls back to link, then title, for the id', () => {
     const items = parseFeed('<rss><item><title>No guid</title><link>https://ex.com/x</link></item></rss>');

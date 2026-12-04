@@ -5,6 +5,7 @@
  * installer yet" is a state the page already shows.
  */
 import type { PublicRelease } from '@builderforce/desktop-installers';
+import { publicGithubHeaders } from './publicGithubHeaders';
 
 // The release shape is part of the installers contract; re-exported so existing importers keep one path.
 export type { PublicRelease, PublicReleaseAsset } from '@builderforce/desktop-installers';
@@ -20,7 +21,7 @@ interface GithubRelease {
 /** Newest first, as GitHub lists them. `repo` is `owner/name`. */
 export async function fetchPublicReleases(repo: string, fetchFn: typeof fetch = fetch): Promise<PublicRelease[]> {
   const res = await fetchFn(`https://api.github.com/repos/${repo}/releases?per_page=30`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Builderforce-Downloads' },
+    headers: publicGithubHeaders('Builderforce-Downloads'),
   });
   if (!res.ok) return [];
   const rows = (await res.json()) as GithubRelease[];

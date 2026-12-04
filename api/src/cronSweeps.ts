@@ -112,6 +112,7 @@ import { buildScheduledReport } from './application/reports/scheduledReport';
 import { drainExecutionLifecycleOutbox } from './application/runtime/executionLifecycleOutbox';
 import { REPO_DELIVERY_SWEEPS } from './cronSweeps.repoDelivery';
 import { RUN_OUTCOME_SWEEPS } from './cronSweeps.runOutcomes';
+import { AI_BRIEF_SWEEPS } from './cronSweeps.aiBrief';
 import { runStakeholderDigestSweep, runStakeholderReminderSweep } from './application/stakeholderAlignment/StakeholderMapService';
 import { runTriggerSweep } from './application/canvas/runTriggerSweep';
 import { runSignatureReminderSweep } from './application/signature/runSignatureReminderSweep';
@@ -1191,4 +1192,6 @@ export const CRON_SWEEPS: readonly CronSweepDef[] = [
   ...RUN_OUTCOME_SWEEPS,
   // Repo + pull-request delivery: probes, reconcilers, PR conduct / merge (one concern, own module).
   ...REPO_DELIVERY_SWEEPS,
+  // Daily AI Brief: collect + assess + publish, then email (one concern, own module).
+  ...AI_BRIEF_SWEEPS,
 ];

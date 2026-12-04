@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next';
+import { BRIEF_PATHS } from '@builderforce/ai-brief-contract';
 import { BLOG_POSTS } from '@/lib/blogData';
+import { listBriefs } from '@/lib/aiBriefApi';
 import { COMPETITOR_SEO } from '@/lib/content/compare';
 import { SEO_INTEGRATIONS } from '@/lib/content/seo';
 import { publicApiGet } from '@/lib/publicApi';
@@ -21,6 +23,9 @@ import { legalDocHref } from '@/lib/legalDocs';
 import { OPEN_SOURCE_PACKAGES, openSourcePath } from '@/lib/openSourcePackages';
 
 const BASE = 'https://builderforce.ai';
+
+/** Most recent Daily AI Brief issues the sitemap lists (the API's page limit is 30). */
+const BRIEF_SITEMAP_ISSUES = 30;
 
 /** Public (published + public-visibility) freelancer userIds for the sitemap.
  *  Best-effort: empty on any error so sitemap generation never fails. */
@@ -151,6 +156,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: 'monthly' as const,
     priority: 0.6,
   }));
+
+  // Daily AI Brief: the latest-issue page, the library and the last 30 issues. A failed
+  // read is REPORTED and costs only the issue rows — the sitemap is still served.
+  let briefDates: string[] = [];
+  try {
+    briefDates = (await listBriefs(undefined, BRIEF_SITEMAP_ISSUES)).issues.map((issue) => issue.date);
+  } catch (caught) {
+    console.error('sitemap: could not list Daily AI Brief issues', caught);
+  }
+  const briefPages: MetadataRoute.Sitemap = [
+    { url: `${BASE}${BRIEF_PATHS.latest}`, lastModified: now, changeFrequency: 'daily', priority: 0.7 },
+    { url: `${BASE}${BRIEF_PATHS.library}`, lastModified: now, changeFrequency: 'daily', priority: 0.6 },
+    ...briefDates.map((date) => ({
+      url: `${BASE}${BRIEF_PATHS.issue(date)}`,
+      lastModified: date,
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
+    })),
+  ];
 
   // Programmatic SEO leaf pages — "vs {competitor}" and "+ {tool}" long-tail.
   const comparePages: MetadataRoute.Sitemap = Object.values(COMPETITOR_SEO).map((c) => ({
@@ -291,7 +315,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   return [
-    ...staticPages, ...teaserPages, ...foundationPages, ...catalogIndexPages, ...blogPages, ...comparePages, ...openSourcePages,
+    ...staticPages, ...teaserPages, ...foundationPages, ...catalogIndexPages, ...blogPages, ...briefPages, ...comparePages, ...openSourcePages,
     ...integrationPages, ...marketplacePages, ...catalogPages, ...talentPages,
     ...startupPages, ...salaryPages,
   ];

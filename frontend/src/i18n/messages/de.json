@@ -2585,8 +2585,8 @@
       "productUpdatesHelp": "Neue Funktionen und wichtige Änderungen.",
       "onboardingTips": "Tipps und Anleitungen",
       "onboardingTipsHelp": "Gelegentliche Hinweise, wie Sie mehr aus Builderforce herausholen.",
-      "digests": "Zusammenfassungen und Übersichten",
-      "digestsHelp": "Regelmäßige Übersichten der Aktivitäten in Ihren Projekten.",
+      "digests": "Tägliches KI-Briefing",
+      "digestsHelp": "Eine Morgen-E-Mail mit den wichtigsten KI-Forschungsergebnissen, Modellen und Agent-Tools des Tages.",
       "alwaysOnTitle": "Werden immer gesendet",
       "alwaysOnBody": "Diese E-Mails gehören zu Ihrem Konto. Sie werden nie unterdrückt, auch wenn Sie sich von allem anderen abmelden.",
       "alwaysOn": {
@@ -12626,6 +12626,116 @@
     "font_serif": "Serifen",
     "font_mono": "Dickengleich"
   },
+  "aiBrief": {
+    "title": "Tägliches KI-Briefing",
+    "seo": {
+      "title": "Tägliches KI-Briefing | Builderforce.ai",
+      "description": "Ein tägliches Briefing zu technischen KI-Innovationen: Modelle, agentische KI, lokale Inferenz, Laufzeitumgebungen, Kosten und Sicherheit, mit den Belegen zu jedem Eintrag.",
+      "ogTitle": "Tägliches KI-Briefing: die wichtigsten KI-Forschungsergebnisse und Tools des Tages",
+      "libraryTitle": "KI-Forschungsbibliothek | Tägliches KI-Briefing",
+      "libraryDescription": "Durchsuchen Sie alle vom täglichen KI-Briefing bewerteten Entdeckungen, nach Kategorie gefiltert, mit Belegen und Reifegrad.",
+      "libraryOgTitle": "KI-Forschungsbibliothek",
+      "issueTitle": "Tägliches KI-Briefing, {date} | Builderforce.ai",
+      "notFoundTitle": "Ausgabe nicht gefunden | Tägliches KI-Briefing"
+    },
+    "nav": {
+      "label": "Bereiche des täglichen KI-Briefings",
+      "backToBlog": "Zurück zum Blog",
+      "latest": "Aktuelles Briefing",
+      "library": "Forschungsbibliothek"
+    },
+    "card": {
+      "label": "Das tägliche KI-Briefing von heute",
+      "eyebrow": "Tägliches KI-Briefing",
+      "readToday": "Briefing von heute lesen",
+      "browseLibrary": "Forschungsbibliothek durchsuchen"
+    },
+    "issue": {
+      "eyebrow": "Tägliches KI-Briefing",
+      "itemsHeading": "Entdeckungen von heute ({count})",
+      "emptyTitle": "Noch kein Briefing",
+      "emptyDescription": "Die erste Ausgabe ist noch nicht erschienen. Schauen Sie nach 09:00 UTC wieder vorbei."
+    },
+    "item": {
+      "maturity": "Reifegrad: {level}",
+      "openSource": "Quelle öffnen: {title}",
+      "publishedOn": "Veröffentlicht am {date}",
+      "whyItMatters": "Warum es wichtig ist",
+      "novelty": "Neuheit",
+      "relevance": "Relevanz",
+      "scoreOf": "{value} von 5",
+      "repo": "Repository",
+      "license": "Lizenz",
+      "benchmark": "Benchmark"
+    },
+    "category": {
+      "llm-innovation": "LLM-Innovation",
+      "local-inference": "Lokale Inferenz",
+      "agentic-ai": "Agentische KI",
+      "ai-memory": "KI-Gedächtnis",
+      "ai-training": "KI-Training",
+      "runtime-innovation": "Laufzeit-Innovation",
+      "agi-si": "AGI und Superintelligenz",
+      "cost-optimization": "Kostenoptimierung",
+      "ai-security": "KI-Sicherheit",
+      "benchmarks": "Benchmarks"
+    },
+    "evidence": {
+      "verified": "Verifiziert",
+      "claim": "Behauptung",
+      "unknown": "Nicht bewertet"
+    },
+    "evidenceHelp": {
+      "verified": "Die Quelle zeigt reproduzierbare Ergebnisse oder Benchmarks.",
+      "claim": "Eine ungeprüfte Behauptung der Quelle.",
+      "unknown": "Die Belege konnten nicht bewertet werden."
+    },
+    "maturity": {
+      "research": "Forschung",
+      "prototype": "Prototyp",
+      "beta": "Beta",
+      "production": "Produktiv"
+    },
+    "recommendations": {
+      "heading": "Was wir daraus machen würden",
+      "intro": "Experimente, Architekturverbesserungen und Roadmap-Chancen, abgeleitet aus den heutigen Einträgen.",
+      "rank": "#{rank}",
+      "basedOn": "Basierend auf:"
+    },
+    "archive": {
+      "heading": "Aktuelle Ausgaben",
+      "itemCount": "{count} Einträge",
+      "loadMore": "Ältere Ausgaben laden",
+      "loading": "Wird geladen…",
+      "error": "Das Archiv konnte nicht geladen werden. Bitte versuchen Sie es erneut."
+    },
+    "library": {
+      "eyebrow": "Forschungsbibliothek",
+      "heading": "Alle Entdeckungen, die wir bewertet haben",
+      "description": "Durchsuchen Sie den gesamten Verlauf des täglichen KI-Briefings nach Stichwort und Kategorie.",
+      "searchPlaceholder": "Titel und Zusammenfassungen durchsuchen",
+      "searchLabel": "Forschungsbibliothek durchsuchen",
+      "categoryLabel": "Nach Kategorie filtern",
+      "allCategories": "Alle Kategorien",
+      "emptyTitle": "Keine Treffer",
+      "emptyDescription": "Versuchen Sie ein anderes Stichwort oder entfernen Sie den Kategoriefilter.",
+      "clear": "Filter zurücksetzen",
+      "loadMore": "Mehr laden",
+      "loading": "Wird geladen…",
+      "error": "Die Bibliothek konnte nicht durchsucht werden. Bitte versuchen Sie es erneut.",
+      "retry": "Erneut versuchen"
+    },
+    "email": {
+      "title": "Briefing per E-Mail erhalten",
+      "help": "Eine Morgen-E-Mail mit den wichtigsten KI-Forschungsergebnissen, Modellen und Agent-Tools des Tages.",
+      "unsubscribedAll": "Sie haben alle E-Mails abbestellt. Aktivieren Sie E-Mails in den Einstellungen wieder, um das Briefing zu erhalten.",
+      "guestPrompt": "Erstellen Sie ein kostenloses Konto, um das tägliche KI-Briefing jeden Morgen in Ihrem Posteingang zu erhalten.",
+      "createAccount": "Konto erstellen",
+      "on": "An",
+      "off": "Aus",
+      "error": "Ihre Einstellung konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut."
+    }
+  },
   "blog": {
     "seo": {
       "title": "Blog — Anleitungen, Tutorials & Tool-Vergleiche zu AI-Agenten",
@@ -12678,6 +12788,10 @@
       "tags": "Schlagwörter"
     },
     "posts": {
+      "daily-ai-brief": {
+        "title": "Ein täglicher KI-Brief, der verifizierte Ergebnisse von bloßen Behauptungen trennt",
+        "description": "Bei KI auf dem Laufenden zu bleiben heißt Dutzende Quellen und keine Möglichkeit, Hype von einem reproduzierbaren Ergebnis zu unterscheiden. Der tägliche KI-Brief liest sie für dich, markiert jeden Fund nach Evidenz und Reifegrad, empfiehlt Experimente und landet jeden Morgen in deinem Postfach."
+      },
       "work-across-all-your-repositories": {
         "title": "Mit allen Ihren Repositories gleichzeitig arbeiten",
         "description": "Öffnen Sie den Ordner, der Ihre Repositories enthält, und der Agent nutzt die Regeln, Hooks und die Architektur jedes Repos, jeweils in diesem Repo. Der .builderforce-Ordner ist jetzt zum Einchecken gedacht und wandert mit einem git clone zu Ihrem ganzen Team."

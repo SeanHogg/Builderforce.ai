@@ -9,6 +9,7 @@ import { blogTagLabel, localizePost, type BlogText } from '@/lib/blogLocale';
 import JsonLd from '@/components/JsonLd';
 import { blogIndexSchema } from '@/lib/structured-data';
 import { ArticleCardGrid, ArticleRows } from '@/components/blog/ArticleCard';
+import { DailyBriefCard } from '@/components/aiBrief/DailyBriefCard';
 import { CatalogToolbar } from '@/components/CatalogToolbar';
 import { FilterChips, type FilterChip } from '@/components/FilterChips';
 import { Pagination } from '@/components/Pagination';
@@ -266,6 +267,8 @@ export default function BlogPageClient() {
         </div>
 
         <main className="blog-main">
+          <DailyBriefCard />
+
           <CatalogInsightsBar
             entity="articles"
             items={insightItems}

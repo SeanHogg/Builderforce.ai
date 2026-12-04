@@ -2585,8 +2585,8 @@
       "productUpdatesHelp": "Nuevas funciones y cambios destacados.",
       "onboardingTips": "Consejos y guías",
       "onboardingTipsHelp": "Sugerencias ocasionales para sacar más partido a Builderforce.",
-      "digests": "Resúmenes y boletines",
-      "digestsHelp": "Recopilaciones periódicas de la actividad de tus proyectos.",
+      "digests": "Resumen diario de IA",
+      "digestsHelp": "Un correo matutino con la investigación, los modelos y las herramientas de agentes de IA más importantes del día.",
       "alwaysOnTitle": "Siempre se envían",
       "alwaysOnBody": "Estos correos forman parte de tu cuenta. Nunca se suprimen, aunque te des de baja de todo lo demás.",
       "alwaysOn": {
@@ -12626,6 +12626,116 @@
     "font_serif": "Con serifa",
     "font_mono": "Monoespaciada"
   },
+  "aiBrief": {
+    "title": "Resumen diario de IA",
+    "seo": {
+      "title": "Resumen diario de IA | Builderforce.ai",
+      "description": "Un resumen diario de la innovación técnica en IA: modelos, IA agéntica, inferencia local, entornos de ejecución, costes y seguridad, con la evidencia de cada elemento.",
+      "ogTitle": "Resumen diario de IA: la investigación y las herramientas de IA más importantes del día",
+      "libraryTitle": "Biblioteca de investigación en IA | Resumen diario de IA",
+      "libraryDescription": "Busca todos los hallazgos evaluados por el Resumen diario de IA, filtrados por categoría, con su evidencia y madurez.",
+      "libraryOgTitle": "Biblioteca de investigación en IA",
+      "issueTitle": "Resumen diario de IA, {date} | Builderforce.ai",
+      "notFoundTitle": "Edición no encontrada | Resumen diario de IA"
+    },
+    "nav": {
+      "label": "Secciones del Resumen diario de IA",
+      "backToBlog": "Volver al blog",
+      "latest": "Último resumen",
+      "library": "Biblioteca de investigación"
+    },
+    "card": {
+      "label": "Resumen diario de IA de hoy",
+      "eyebrow": "Resumen diario de IA",
+      "readToday": "Leer el resumen de hoy",
+      "browseLibrary": "Explorar la biblioteca de investigación"
+    },
+    "issue": {
+      "eyebrow": "Resumen diario de IA",
+      "itemsHeading": "Hallazgos de hoy ({count})",
+      "emptyTitle": "Aún no hay resumen",
+      "emptyDescription": "Todavía no se ha publicado la primera edición. Vuelve después de las 09:00 UTC."
+    },
+    "item": {
+      "maturity": "Madurez: {level}",
+      "openSource": "Abrir la fuente: {title}",
+      "publishedOn": "Publicado el {date}",
+      "whyItMatters": "Por qué importa",
+      "novelty": "Novedad",
+      "relevance": "Relevancia",
+      "scoreOf": "{value} de 5",
+      "repo": "Repositorio",
+      "license": "Licencia",
+      "benchmark": "Benchmark"
+    },
+    "category": {
+      "llm-innovation": "Innovación en LLM",
+      "local-inference": "Inferencia local",
+      "agentic-ai": "IA agéntica",
+      "ai-memory": "Memoria de IA",
+      "ai-training": "Entrenamiento de IA",
+      "runtime-innovation": "Innovación en entornos de ejecución",
+      "agi-si": "AGI y superinteligencia",
+      "cost-optimization": "Optimización de costes",
+      "ai-security": "Seguridad de la IA",
+      "benchmarks": "Benchmarks"
+    },
+    "evidence": {
+      "verified": "Verificado",
+      "claim": "Afirmación",
+      "unknown": "Sin valorar"
+    },
+    "evidenceHelp": {
+      "verified": "La fuente muestra resultados reproducibles o benchmarks.",
+      "claim": "Una afirmación de la fuente sin contrastar.",
+      "unknown": "No se pudo valorar la evidencia."
+    },
+    "maturity": {
+      "research": "Investigación",
+      "prototype": "Prototipo",
+      "beta": "Beta",
+      "production": "Producción"
+    },
+    "recommendations": {
+      "heading": "Qué haríamos al respecto",
+      "intro": "Experimentos, mejoras de arquitectura y oportunidades de hoja de ruta basados en los elementos de hoy.",
+      "rank": "#{rank}",
+      "basedOn": "Basado en:"
+    },
+    "archive": {
+      "heading": "Ediciones recientes",
+      "itemCount": "{count} elementos",
+      "loadMore": "Cargar ediciones anteriores",
+      "loading": "Cargando…",
+      "error": "No se pudo cargar el archivo. Inténtalo de nuevo."
+    },
+    "library": {
+      "eyebrow": "Biblioteca de investigación",
+      "heading": "Todos los hallazgos que hemos evaluado",
+      "description": "Busca en todo el historial del Resumen diario de IA por palabra clave y categoría.",
+      "searchPlaceholder": "Buscar en títulos y resúmenes",
+      "searchLabel": "Buscar en la biblioteca de investigación",
+      "categoryLabel": "Filtrar por categoría",
+      "allCategories": "Todas las categorías",
+      "emptyTitle": "Sin resultados",
+      "emptyDescription": "Prueba con otra palabra clave o quita el filtro de categoría.",
+      "clear": "Borrar filtros",
+      "loadMore": "Cargar más",
+      "loading": "Cargando…",
+      "error": "No se pudo buscar en la biblioteca. Inténtalo de nuevo.",
+      "retry": "Reintentar"
+    },
+    "email": {
+      "title": "Recibe el resumen por correo",
+      "help": "Un correo matutino con la investigación, los modelos y las herramientas de agentes de IA más importantes del día.",
+      "unsubscribedAll": "Te has dado de baja de todo el correo. Vuelve a activarlo en los ajustes para recibir el resumen.",
+      "guestPrompt": "Crea una cuenta gratuita para recibir el Resumen diario de IA en tu bandeja de entrada cada mañana.",
+      "createAccount": "Crear una cuenta",
+      "on": "Activado",
+      "off": "Desactivado",
+      "error": "No se pudo actualizar tu preferencia. Inténtalo de nuevo."
+    }
+  },
   "blog": {
     "seo": {
       "title": "Blog — Guías, tutoriales y comparativas de herramientas de agentes de AI",
@@ -12678,6 +12788,10 @@
       "tags": "Etiquetas"
     },
     "posts": {
+      "daily-ai-brief": {
+        "title": "Un resumen diario de IA que separa los resultados verificados de las afirmaciones",
+        "description": "Estar al día en IA significa decenas de fuentes y ninguna forma de distinguir el bombo de un resultado reproducible. El Resumen diario de IA las lee por ti, etiqueta cada hallazgo por evidencia y madurez, recomienda experimentos y llega a tu bandeja de entrada cada mañana."
+      },
       "work-across-all-your-repositories": {
         "title": "Trabaja con todos tus repositorios a la vez",
         "description": "Abre la carpeta que contiene tus repositorios y el agente usa las reglas, los hooks y la arquitectura de cada repo, cada uno en su repo. La carpeta .builderforce ahora está pensada para confirmarse en git, así que viaja con un git clone a todo tu equipo."
