@@ -38,10 +38,14 @@ export class PathCoalescer {
     private readonly debounceMs: number = COALESCE_MS,
   ) {}
 
-  /** Absolute paths a watcher reported under `root`. Paths outside it, or never indexed, are dropped here. */
-  push(root: WatchedRoot, absPaths: readonly string[]): void {
+  /**
+   * Absolute paths a watcher reported under `root`. Paths outside it, or never indexed, are dropped here, and so are those
+   * `excluded` (the caller's "belongs to another root": a workspace folder nested inside this one, `underNestedFolder`).
+   */
+  push(root: WatchedRoot, absPaths: readonly string[], excluded?: (abs: string) => boolean): void {
     let added = false;
     for (const abs of absPaths) {
+      if (excluded?.(abs)) continue;
       const rel = relativeUnder(root.rootPath, abs);
       if (rel === undefined || !indexedPath(rel)) continue;
       let set = this.pending.get(root.rootId);

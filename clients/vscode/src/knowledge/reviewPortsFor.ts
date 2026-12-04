@@ -110,6 +110,8 @@ export type FullReviewPorts = KnowledgeReviewPorts & { symbolLookup: SymbolLooku
 export interface RootPortsBuilder {
   /** The plan: the count and the walk behind it; waits only for what planning uses. `background`: never starts the run-only ports, counts no compare calls. */
   plan(opts: { force: boolean; background?: boolean }): Promise<PlanDetail>;
+  /** Records a plan another caller's walk made (a joiner of the single-flight background plan) as this builder's own `lastPlan`. */
+  adopt(detail: PlanDetail): void;
   /** The ports a run (and the judge-model read) uses. */
   full(): Promise<FullReviewPorts>;
   /** The ports of a map-only pass (no judge, no `similar`): the background indexer's L1 pass, and with `analyzers` its L3 pass. */
@@ -265,5 +267,8 @@ export function reviewPortsFor(deps: RootPortsDeps): RootPortsBuilder {
     }
   }
 
-  return { plan, full, mapOnly: (analyzers) => (analyzers ? mapWithAnalyzers() : mapWithoutAnalyzers()), degraded: () => [...degraded] };
+  /** Records a plan another walk made (a single-flight joiner): this builder's tree identity and lazy/full choice read it like their own plan's. */
+  const adopt = (detail: PlanDetail): void => { lastPlan.detail = detail; };
+
+  return { plan, adopt, full, mapOnly: (analyzers) => (analyzers ? mapWithAnalyzers() : mapWithoutAnalyzers()), degraded: () => [...degraded] };
 }

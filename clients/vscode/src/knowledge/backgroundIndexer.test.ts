@@ -94,6 +94,21 @@ describe("BackgroundIndexer — one indexer per workspace folder (multi-root)", 
     await bi.dispose();
   });
 
+  it("regression: a burst inside a workspace folder nested in another root goes to the nested root only, never the parent", async () => {
+    const f = fakeHost(["/a", "/a/pkg"]);
+    const bi = new BackgroundIndexer(f.host);
+    bi.start(true);
+    await vi.advanceTimersByTimeAsync(10);
+    const event = ["/a/src/p.ts", "/a/pkg/src/n.ts"];
+    f.watchers.get("/a")!(event);
+    f.watchers.get("/a/pkg")!(event);
+    await vi.advanceTimersByTimeAsync(COALESCE_MS + 20);
+    expect(f.ports.get("id:/a")!.extractEdited).toHaveBeenCalledWith(["src/p.ts"]);
+    expect(f.ports.get("id:/a")!.extractEdited).not.toHaveBeenCalledWith(expect.arrayContaining(["pkg/src/n.ts"]));
+    expect(f.ports.get("id:/a/pkg")!.extractEdited).toHaveBeenCalledWith(["src/n.ts"]);
+    await bi.dispose();
+  });
+
   it("indexes files open in editors before visible ones", async () => {
     const f = fakeHost(["/a"]);
     f.setEditors({ visible: ["/a/v.ts"], open: ["/a/o.ts"] });

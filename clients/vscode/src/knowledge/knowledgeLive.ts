@@ -190,13 +190,13 @@ export function subscribeLiveGraph(
   };
   const startOwnWatcher = (): void => { const mine = mode; void (async () => {
     try {
-      const listed = createDirectorySource({ fs: vscodeKnowledgeFs(), rootPath: root.rootPath, rootId, title: root.title });
+      const listed = createDirectorySource({ fs: vscodeKnowledgeFs(), rootPath: root.rootPath, rootId, title: root.title, workspaceFolders });
       const source = listed.watch
         ? { ...listed, watch: (cb: (paths: string[]) => void) => listed.watch!((paths) => { batchStarted(); cb(paths); }) }
         : listed;
       const partitions = await readPartitions({ caps: buildLocalCapabilityProvider(root.folderPath) }).catch((error: unknown) => { log("live partitions", error); return undefined; });
       // The root's path aliases, so an edited file's re-extract stores the same resolved edges a review does.
-      const modules = await rootModules(root);
+      const modules = await rootModules(root, workspaceFolders);
       if (!live || mine !== mode) return;
       entityKeys = knownKeysCache(open.store, rootId);
       stopWatch = watchFileEdits({

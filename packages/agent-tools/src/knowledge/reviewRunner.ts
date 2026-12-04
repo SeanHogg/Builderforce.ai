@@ -390,13 +390,21 @@ async function indexReviewed(ports: KnowledgeReviewPorts, rootId: string, tell: 
     return graph;
 }
 
+/** Retired files whose index cards are removed per `removeSources` call. */
+export const RETIRE_BATCH_FILES = 250;
+
 /** The review retired these paths: their cards leave the host's knowledge index through the same port that fed it (never a failed review). */
-async function dropIndexedSources(ports: KnowledgeReviewPorts, rootId: string, removed: readonly string[]): Promise<void> {
+export async function dropIndexedSources(ports: Pick<KnowledgeReviewPorts, 'index' | 'onIndexError'>, rootId: string, removed: readonly string[]): Promise<void> {
     if (removed.length === 0 || !ports.index?.removeSources) return;
-    try {
-        await ports.index.removeSources(removed.map((p) => srcRef(rootId, p)));
-    } catch (error) {
-        ports.onIndexError?.(error);
+    // In bounded batches: the index lists every card id of the batch's files at once, so a mass removal (a folder that became its
+    // own root, a deleted clone: thousands of files) never builds one id set for the whole list. A failing batch is reported and
+    // the rest still go: one bad batch must not leave the later files' cards in the index.
+    for (let i = 0; i < removed.length; i += RETIRE_BATCH_FILES) {
+        try {
+            await ports.index.removeSources(removed.slice(i, i + RETIRE_BATCH_FILES).map((p) => srcRef(rootId, p)));
+        } catch (error) {
+            ports.onIndexError?.(error);
+        }
     }
 }
 

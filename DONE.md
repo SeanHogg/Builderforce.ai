@@ -1,3 +1,20 @@
+## ✅ RESOLVED 2026-12-04 — AE-G080: the knowledge indexer ran the extension host out of memory on a multi-root workspace
+
+- **Cause.** VSIX 2026.11.247, with `builderforce.knowledge.autoIndex` on, on a workspace where `c:/code/agentic` holds 5 nested workspace folders (31k files). The host stalled for 18–28 s at a time and then crashed with 0xE0000008 (main-thread OOM, heap 1.7–2.3 GB against a 1.6 GB budget). Four causes:
+  - the indexer and the startup workspace scan walked the same root at the same time;
+  - the plan walk bypassed the heap gate;
+  - the parent root walked and watched the nested folders, which are also roots of their own;
+  - the map pass never got admitted, so every restart re-planned the whole tree.
+- **Fix.**
+  - **One walk per root.** Concurrent `backgroundPlan` calls on one root share one walk (`knowledge/sharedPlan.ts`). A joining caller takes on the plan detail and the walk's skipped folders.
+  - **The heap gate covers the plan.** The indexer waits for admission before planning and shows `deferred: "memory"` while it waits (`planDeferred`, separate from the slice runner's flag). The scan uses resampled admission (`assertHostMemoryResampled`).
+  - **Nested folders belong to their own root.** One predicate (`nestedFolderRels` / `underNestedFolder` in `knowledgeRoots.ts`) keeps them out of the parent's listing, `rootModules` and the plan, and drops their events from the watcher and the indexer's coalescer.
+  - **Batched removal.** Mass removal reaches the index in batches of 250 (`dropIndexedSources` in agent-tools `reviewRunner.ts`); a failed batch is reported and the rest still run.
+  - **No god class.** `rootIndexer.ts` was split into `reconcileLoop.ts`, `unknownReconcile.ts`, `indexWaits.ts` and `rootIndexerPorts.ts`.
+- Every behaviour has a `regression:` test. The fix was reviewed by Sonnet once and by Opus twice (final verdict: SHIP).
+- **Follow-up (in flight).** The nested-folder predicate is recomputed for every watch path, and the walk-skipped registry is not cleared when a root is disposed. Both are being tidied in a follow-up commit.
+- **Stop-gap still in place.** `builderforce.knowledge.autoIndex` was turned off in the user's settings; turn it back on once a VSIX with this fix is installed.
+
 ## ✅ RESOLVED 2026-12-04 — WC-G014: VSIX `/launch` hung on "Reading the project files…"
 
 - **Cause.** `readProjectTree` (builderforce-webcontainers `packages/browser/src/launcher/server/projectFiles.ts`) walked about 100k files before `/__bf/files` answered. 69k were tool state under `.builderforce/cache` and `.builderforce/worktrees`. Past the file cap it still ran realpath and lstat on every file. Alphabetical breadth-first order read `frontend/public` (107 MB) before `frontend/src`, so the 5,000-file / 50 MB caps cut service sources.

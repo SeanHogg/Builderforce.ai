@@ -11,6 +11,8 @@ const host = vi.hoisted(() => ({
 vi.mock("../knowledge/knowledgeRoots", () => ({
   rootForPath: () => ({ rootId: "root-id", folderPath: "/ws" }),
 }));
+// The heap gate is covered in codebaseScanKnowledge.admission.test.ts; here the host always has the heap.
+vi.mock("../knowledge/hostMemoryLow", () => ({ assertHostMemoryResampled: async () => undefined }));
 vi.mock("../knowledge/knowledgeService", () => ({
   reviewRoot: () => ({ backgroundPlan: host.backgroundPlan }),
   workspaceFolders: () => [{ path: "/ws" }],

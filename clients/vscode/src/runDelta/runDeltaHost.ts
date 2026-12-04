@@ -106,7 +106,7 @@ export function statHashHint(): StatHashHint {
 /** The repository's own aliases when it is not the knowledge folder itself (`repoModules.ts`), else the folder's. */
 async function sideAliases(kroot: KnowledgeRoot, placement: RepoPlacement, repoRoot: string, folderAliases: ModuleAliases): Promise<ModuleAliases> {
   const repo = repoModulesRoot(placement, repoRoot, kroot);
-  return repo ? (await rootModules(repo)).aliases : folderAliases;
+  return repo ? (await rootModules(repo, workspaceFolders)).aliases : folderAliases;
 }
 
 async function knowledgeOf(secrets: vscode.SecretStorage, placement: RepoPlacement, repoRoot: string): Promise<RepoHostSources["knowledge"]> {
@@ -116,7 +116,7 @@ async function knowledgeOf(secrets: vscode.SecretStorage, placement: RepoPlaceme
   await open.migrated;
   const partitions = await readPartitions({ caps: buildLocalCapabilityProvider(kroot.folderPath) });
   const persistence = persistenceOf(kroot.folderPath);
-  const modules = await rootModules(kroot);
+  const modules = await rootModules(kroot, workspaceFolders);
   return {
     rootId: kroot.rootId, folderPath: kroot.folderPath, placement, store: open.local, manifest: open.manifest,
     packs: reviewPacks({ partitions, modules }), partitions,

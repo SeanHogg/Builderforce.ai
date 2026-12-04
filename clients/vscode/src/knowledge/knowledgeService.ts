@@ -43,6 +43,7 @@ import type { KnowledgeFiles } from "./knowledgeStores";
 import { openRootKnowledge, rootMigration } from "./folderKnowledge";
 import { configureReplicaLog, duringReview, isReviewingUnder, replicatedStoreOf, type PumpSource } from "./knowledgeReplica";
 import { sweepAfterReview } from "./postReviewSweep";
+import { recordWalkSkipped, singleFlightPlan, walkSkippedFolders } from "./sharedPlan";
 import { measuredStore } from "./measuredStore";
 import { recordReviewCommit } from "./reviewCommit";
 import { legacyRootIdOf, rememberRoot, rootById, type KnowledgeRoot, type RootsMemento, type WorkspaceFolderRef } from "./knowledgeRoots";
@@ -151,6 +152,8 @@ export function openRoot(secrets: vscode.SecretStorage, root: KnowledgeRoot, opt
     root,
     source: createDirectorySource({
       fs: vscodeKnowledgeFs(), rootPath: root.rootPath, rootId, title: root.title, hashCache,
+      // A workspace folder nested inside this root is indexed by its OWN root: this root's walk leaves it out.
+      workspaceFolders,
       gitHints: (path) => gitIndexHints(path),
       gitBlobId,
       onHashCacheError: (error) => log("stat manifest", error),
@@ -208,13 +211,14 @@ export function reviewRoot(
   const open = opts.open ?? openRoot(secrets, root, { readThrough: !!opts.seed });
   // What this review skips (plan, folders, coverage, uploads during the run) is recorded per root for the sync status.
   // Records land only in `finish()`, which only `run` calls: a background `mapPass` never writes the sync status.
-  const recorder = opts.recorder ?? createReviewRecorder({ rootId: root.rootId, store: reviewRecords, folders: () => open.source.skippedFolders() });
+  const recorder = opts.recorder ?? createReviewRecorder({ rootId: root.rootId, store: reviewRecords, folders: () => walkSkippedFolders(root.rootId, () => open.source.skippedFolders()) });
   const ports = reviewPortsFor({ secrets, open, recorder, log, ...(opts.history === false ? { history: false } : {}) });
   return {
     open,
     async plan(force) {
       await open.migrated;
       const planned = await ports.plan({ force: !!force });
+      recordWalkSkipped(root.rootId, open.source.skippedFolders());
       recorder.planned(planned.plan);
       // The confirm chip states the file budget of the judge pass too (PRD 41 A10).
       return { ...planned, plan: { ...planned.plan, judgeFiles: judgeBudgetFiles() } };
@@ -252,9 +256,18 @@ export function reviewRoot(
       const judgement = (await ports.full()).judgement as Partial<TrackedJudgement> | undefined;
       return judgement?.modelsUsed?.().join(", ") || undefined;
     },
+    // Single-flight per root: the indexer's reconcile and the startup scan never walk the same tree twice at once.
     async backgroundPlan() {
-      await open.migrated;
-      return ports.plan({ force: false, background: true });
+      const detail = await singleFlightPlan(root.rootId, async () => {
+        await open.migrated;
+        const walked = await ports.plan({ force: false, background: true });
+        // What this walk skipped (nested workspace folders, `.worktrees/`, …): a joiner's own source never walked.
+        recordWalkSkipped(root.rootId, open.source.skippedFolders());
+        return walked;
+      });
+      // A joiner never ran the walker's closure: its own ports take the plan too (tree digest, lazy/full choice).
+      ports.adopt(detail);
+      return detail;
     },
     async mapPass({ plan, analyzers, signal }) {
       // Every setup step yields to the pass's signal: a preemption, a keystroke or shutdown never waits on a slow port.

@@ -65,6 +65,34 @@ export const same = (a: string, b: string, caseInsensitive: boolean = CASE_INSEN
 export const inside = (child: string, parent: string, caseInsensitive: boolean = CASE_INSENSITIVE): boolean =>
   same(child, parent, caseInsensitive) || (child.length > parent.length && same(child.slice(0, parent.length + 1), `${parent}/`, caseInsensitive));
 
+/**
+ * Root-relative paths of the open workspace folders strictly inside `rootPath`. Each is indexed by its OWN root, so the parent's
+ * walk leaves it out. Compared like every root path (`inside` over `slash`ed paths, case-insensitive where the file system is):
+ * a sibling whose name merely starts with the root's (`/root2` beside `/root`) is not inside it. Paths are resolved, never
+ * `realpath`ed: a symlinked or junctioned nested folder (its workspace path not under the root's by name) is NOT detected.
+ */
+export function nestedFolderRels(rootPath: string, folders: readonly WorkspaceFolderRef[], caseInsensitive: boolean = CASE_INSENSITIVE): string[] {
+  // `slash` first: a Windows-style path normalises on every platform (`\` is a filename character to a POSIX `path.resolve`).
+  const resolved = (p: string): string => slash(path.resolve(slash(p)));
+  const root = resolved(rootPath);
+  const rels = [...new Set(folders
+    .map((f) => resolved(f.path))
+    .filter((f) => f.length > root.length && inside(f, root, caseInsensitive))
+    .map((f) => f.slice(root.length + 1)))].sort();
+  // A folder under another returned one is never reached by the walk (its holder is already left out): not returned.
+  return rels.filter((rel) => !rels.some((other) => other !== rel && inside(rel, other, caseInsensitive)));
+}
+
+/**
+ * Whether `absPath` is, or lies under, a workspace folder nested inside `rootPath` — the ONE "belongs to another root" test: the
+ * directory source's walk and watch and the indexer's watcher all ask it (over {@link nestedFolderRels}).
+ */
+export function underNestedFolder(absPath: string, rootPath: string, folders: readonly WorkspaceFolderRef[], caseInsensitive: boolean = CASE_INSENSITIVE): boolean {
+  const target = slash(path.resolve(slash(absPath)));
+  const root = slash(path.resolve(slash(rootPath)));
+  return nestedFolderRels(rootPath, folders, caseInsensitive).some((rel) => inside(target, `${root}/${rel}`, caseInsensitive));
+}
+
 const folderName = (folder: string): string => path.basename(folder) || "workspace";
 
 function rootOf(folder: string, rel: string): KnowledgeRoot {

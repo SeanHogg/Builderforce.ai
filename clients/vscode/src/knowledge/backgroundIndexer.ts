@@ -36,7 +36,7 @@ import { PRIORITY } from "./indexScheduler";
 import { PathCoalescer } from "./indexWatcher";
 import { registerL3Runner } from "./l3Tasks";
 import { vscodeKnowledgeFs } from "./knowledgeFs";
-import { pathKey, rootForPath, type KnowledgeRoot } from "./knowledgeRoots";
+import { pathKey, rootForPath, underNestedFolder, type KnowledgeRoot } from "./knowledgeRoots";
 import { log, workspaceFolders } from "./knowledgeService";
 import { RootIndexer, type IndexRootPorts, type IndexTelemetry } from "./rootIndexer";
 import { AUTO_INDEX_SETTING, autoIndexOn, indexesFolder, visualizerSessions } from "./visualizerSession";
@@ -153,7 +153,7 @@ export class BackgroundIndexer {
       // ONE heap gate: over budget a pass is deferred and asks again (`hostHeapBudget.ts`).
       admit: () => admitHeavy("indexer.pass").admitted,
     });
-    const stopWatch = this.host.watch(root.rootPath, (paths) => this.coalescer.push(root, paths));
+    const stopWatch = this.host.watch(root.rootPath, (paths) => this.coalescer.push(root, paths, (abs) => underNestedFolder(abs, root.rootPath, this.host.folders())));
     const stopPreempt = registerBackgroundPreemptor(root.rootId, () => indexer.preempt());
     const stopRequests = registerL3Requester(root.rootId, { request: (scope, opts) => indexer.requestL3(scope, opts), withdraw: (scope) => indexer.withdrawL3(scope) });
     this.roots.set(root.rootId, { root, indexer, ports, stopWatch, unregister: () => { stopPreempt(); stopRequests(); } });

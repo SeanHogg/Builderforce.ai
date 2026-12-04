@@ -9,7 +9,7 @@
  *                re-extracts its files (`extractEdited`: unchanged content is an early cutoff, nothing more runs) and hands
  *                the changed ones to `onFactsChanged` (L2). A batch over {@link BULK_EDIT_FILES} (a branch switch) goes to
  *                the reconcile and its map pass instead. A file the manifest does not know asks for a reconcile — only when
- *                the plan would list it, and at most once per {@link UNKNOWN_RECONCILE_MS};
+ *                the plan would list it, and at most once per `UNKNOWN_RECONCILE_MS`;
  *   L3         — the analyzers' pass ONLY when a person asks for it ({@link RootIndexer.requestL3}), and the queued L3 tasks an
  *                agent run asked for, on their idle and mains-power gate (`l3Gate.ts`, §12.3). Nothing here starts L3 on its own.
  *
@@ -21,84 +21,20 @@
  * (a comment edit moves only `content`). Queue priorities: `nearPriority.ts`.
  */
 
-import type { PowerSourcePort } from "../power/powerSource";
-import { BULK_EDIT_FILES, LONG_PASS_IDLE_MS, PREEMPT_HOLD_MAX_MS, UNKNOWN_RECONCILE_MS, type ActivityGate, type Clock } from "./indexBudget";
+import { BULK_EDIT_FILES, LONG_PASS_IDLE_MS, PREEMPT_HOLD_MAX_MS } from "./indexBudget";
+import { ReconcileLoop } from "./reconcileLoop";
+import { UnknownReconcile } from "./unknownReconcile";
 import { ALL_FACT_KINDS, type FactKind, type IndexLevel, type IndexLevelStatus, type IndexPauseReason } from "./indexLevels";
 import { PassGuard } from "./indexPasses";
+import { waitUntil } from "./indexWaits";
 import type { IndexPlan } from "./indexReconcile";
 import { IndexQueue, PRIORITY, SliceRunner } from "./indexScheduler";
 import { L3Gate } from "./l3Gate";
 import type { L3RequestOptions } from "./l3Requests";
-import type { L3StatePort } from "./l3Persist";
 import { NearPriority } from "./nearPriority";
+import type { RootIndexerDeps } from "./rootIndexerPorts";
 
-/** What one step of the fact graph moved. */
-export interface FactsMoved { changedPaths: readonly string[]; changedKinds: readonly FactKind[] }
-
-export interface IndexRootPorts {
-  rootId: string;
-  /** The reconciling plan (L0). */
-  plan(): Promise<IndexPlan>;
-  /**
-   * Re-extracts edited files: `changed` had new content, `unreviewed` are not in the manifest. `changedKinds` are the
-   * fact kinds that moved (PRD 41 §B1, from the fact graph's kind hashes); absent ⇒ every kind.
-   */
-  extractEdited(paths: readonly string[]): Promise<{ changed: string[]; unreviewed: string[]; changedKinds?: readonly FactKind[] }>;
-  /**
-   * A map-only pass of the review over `plan` (L1); with `analyzers` the bundled analyzers run too (L3). Returns the paths it
-   * extracted and, when known, the kinds that moved — and the reasons of the analyzers that FAILED (the review records a
-   * failure and goes on; L3 treats any as a failed pass).
-   */
-  mapPass(plan: IndexPlan, opts: { analyzers: boolean; signal: AbortSignal; fresh?: boolean }): Promise<{ changed: string[]; changedKinds?: readonly FactKind[]; analyzerFailures?: readonly string[] }>;
-  /**
-   * The analyzers' pass of the sub-folder root at `rel` (its own plan and review, the analysis scoped to it). Absent ⇒ none.
-   * `fresh` (with `mapPass`'s too): the person asked to analyse again — no cached analysis stands in for the analyzers.
-   */
-  subRootPass?(rel: string, signal: AbortSignal, opts?: { fresh?: boolean }): Promise<{ analyzerFailures?: readonly string[] }>;
-  /** The fact graph catches up with the plan's whole listing (extracts what moved, drops what is gone). Absent ⇒ no fact graph. */
-  syncFacts?(plan: IndexPlan, signal: AbortSignal): Promise<FactsMoved>;
-  /** Sweeps the fact store's unreferenced objects (run from the L3 gate's idle hook, once per session). Absent ⇒ no store. */
-  sweepFacts?(): Promise<number>;
-  /** The step after facts changed (L2): the incremental FactRule evaluator has run; the graph's readers re-read. */
-  onFactsChanged(changedPaths: readonly string[], changedKinds: readonly FactKind[]): Promise<void>;
-  /** The files within 2 import hops of these (B6 scheduling 3), by the root's current facts. Absent ⇒ no near level. */
-  near?(seeds: readonly string[]): ReadonlySet<string>;
-  /** A review of the root is running (the person's): long passes wait for it. */
-  busy?(): boolean;
-  /** An agent/chat run is executing: only L3 (the analyzers, seconds of CPU) waits for it. */
-  agentBusy?(): boolean;
-  /** What L3 completed, kept across restarts, and the root's crash quarantine (`l3Persist.ts`). Absent ⇒ the first request of a session runs a pass. */
-  l3State?: L3StatePort;
-  /** Files the root's recent commits touched (`git log -n 200`): queued ahead of the rest (B6 scheduling 4). */
-  recent?(): Promise<ReadonlySet<string>>;
-  /** Of these unknown paths, the ones the plan would list (not ignored, not under a skipped folder). Absent ⇒ all. */
-  wouldList?(paths: readonly string[]): Promise<string[]>;
-  /** Resolves once the live view's own watcher has no batch in flight on the root (bounded): awaited before the first write. */
-  liveIdle?(): Promise<void>;
-}
-
-export type IndexTelemetry = (name: "index.level_ready" | "index.plan_ms", props: Record<string, number | string>) => void;
-
-export interface RootIndexerDeps {
-  ports: IndexRootPorts;
-  clock: Clock;
-  gate: Pick<ActivityGate, "pausedBy" | "idleForMs">;
-  power: PowerSourcePort;
-  /** The file's queue priority (open in an editor, visible, …) — {@link PRIORITY}. */
-  priorityOf(path: string): number;
-  /** Root-relative paths of the files open in editors: the seeds of the near level. Absent ⇒ no near level. */
-  openPaths?(): readonly string[];
-  publish(status: IndexLevelStatus): void;
-  telemetry: IndexTelemetry;
-  log(what: string, error: unknown): void;
-  /** How often a long pass re-checks that the person is quiet. */
-  quietPollMs?: number;
-  /**
-   * The host heap gate (`hostHeapBudget.ts` `admitHeavy`): false ⇒ a pass (a slice, a long pass, an L3 pass) is deferred, not
-   * run, and asks again later. Absent ⇒ always admitted.
-   */
-  admit?(): boolean;
-}
+export type { FactsMoved, IndexRootPorts, IndexTelemetry, RootIndexerDeps } from "./rootIndexerPorts";
 
 /** How long `dispose` waits for a plan walk in progress. */
 export const DISPOSE_PLAN_WAIT_MS = 2_000;
@@ -115,10 +51,7 @@ export class RootIndexer {
   private working: IndexLevel | null = null;
   private files: number | undefined;
   private lastPlan: IndexPlan | undefined;
-  private reconciling: Promise<void> | undefined;
-  private reconcileAgain = false;
-  /** The last long pass was aborted: the next cycle waits for quiet before it plans again. */
-  private resumeAfterAbort = false;
+  private readonly loop: ReconcileLoop;
   /** The fact graph caught up with a whole listing this session. */
   private factsSynced = false;
   private cycleStart = 0;
@@ -128,13 +61,21 @@ export class RootIndexer {
   private recent: ReadonlySet<string> = new Set();
   /** The hand-over from the live view's own watcher: waited for once, before this indexer's first write on the root. */
   private liveHandover: Promise<void> | undefined;
-  private lastUnknownReconcile = Number.NEGATIVE_INFINITY;
-  private unknownTimer: unknown;
+  private readonly unknown: UnknownReconcile;
   private disposed = false;
   /** The slice runner stopped for the host's heap budget and has not drained since: the status says so. */
   private memoryDeferred = false;
+  /** The plan walk waits for the host's heap budget ({@link whenAdmitted}): the status says so while it does. Apart from the runner's flag, which it must not clear. */
+  private planDeferred = false;
 
   constructor(private readonly deps: RootIndexerDeps) {
+    this.loop = new ReconcileLoop({
+      once: () => this.reconcileOnce(),
+      whenQuiet: () => this.whenQuiet(),
+      disposed: () => this.disposed,
+      log: deps.log,
+      settled: () => this.reconcileSettled(),
+    });
     this.runner = new SliceRunner(this.queue, {
       clock: deps.clock,
       pausedBy: () => this.pausedBy(),
@@ -145,6 +86,10 @@ export class RootIndexer {
       // Persistent in the status (`deferred`) until the queue drains, not only a journal line the person never sees.
       ...(deps.admit ? { admit: () => deps.admit!(), onDeferred: () => { this.memoryDeferred = true; this.emit(); } } : {}),
     });
+    this.unknown = new UnknownReconcile({
+      clock: deps.clock, reconcile: () => this.reconcile(), disposed: () => this.disposed, log: deps.log,
+      ...(deps.ports.wouldList ? { wouldList: (paths: readonly string[]) => deps.ports.wouldList!(paths) } : {}),
+    });
     this.passes = new PassGuard(deps.clock, () => this.runner.settled(), () => { if (!this.disposed) void this.runner.kick(); });
     this.near = new NearPriority({
       priorityOf: (p) => deps.priorityOf(p),
@@ -153,7 +98,7 @@ export class RootIndexer {
     });
     this.l3 = new L3Gate({
       deps, passes: this.passes,
-      disposed: () => this.disposed, reconciling: () => !!this.reconciling, sliceBusy: () => this.runner.busy,
+      disposed: () => this.disposed, reconciling: () => !!this.loop.running, sliceBusy: () => this.runner.busy,
       ready: () => this.ready, lastPlan: () => this.lastPlan,
       setWorking: (level) => { this.working = level; }, emit: () => this.emit(), handover: () => this.handover(),
       factsChanged: (paths, kinds) => this.factsChanged(paths, kinds), levelReady: (level, since) => this.levelReady(level, since),
@@ -164,28 +109,19 @@ export class RootIndexer {
 
   /** The reconciling plan and the levels after it. Coalesces: a call while one runs runs once more after it. */
   reconcile(): Promise<void> {
-    if (this.disposed) return Promise.resolve();
-    if (this.reconciling) { this.reconcileAgain = true; return this.reconciling; }
-    const loop = async (): Promise<void> => {
-      do {
-        this.reconcileAgain = false;
-        if (this.resumeAfterAbort && !(await this.whenQuiet())) return;
-        this.resumeAfterAbort = false;
-        await this.reconcileOnce().catch((error: unknown) => this.deps.log("reconcile", error));
-      } while (this.reconcileAgain && !this.disposed);
-    };
-    this.reconciling = loop().finally(() => {
-      this.reconciling = undefined;
-      this.working = null;
-      this.emit();
-      // A request that came before the levels were ready runs now (only a requested pass: nothing starts L3 on its own) — at
-      // the session's FIRST reconcile only. A later one (every refocus runs one) takes the tick's idle gate, so a refocus
-      // between bursts of typing never restarts the analysis.
-      const first = !this.reconciledOnce;
-      this.reconciledOnce = true;
-      if (this.l3.pending && !this.disposed) void this.l3.retryRequested(first);
-    });
-    return this.reconciling;
+    return this.loop.request();
+  }
+
+  /** The reconcile loop ended. */
+  private reconcileSettled(): void {
+    this.working = null;
+    this.emit();
+    // A request that came before the levels were ready runs now (only a requested pass: nothing starts L3 on its own) — at
+    // the session's FIRST reconcile only. A later one (every refocus runs one) takes the tick's idle gate, so a refocus
+    // between bursts of typing never restarts the analysis.
+    const first = !this.reconciledOnce;
+    this.reconciledOnce = true;
+    if (this.l3.pending && !this.disposed) void this.l3.retryRequested(first);
   }
 
   /** Watcher batch (root-relative paths): queued by priority and drained in slices; a bulk batch goes to the reconcile. */
@@ -261,7 +197,7 @@ export class RootIndexer {
       pending: this.queue.size,
       ...(this.files !== undefined ? { files: this.files } : {}),
       ...(paused ? { paused } : {}),
-      ...(this.memoryDeferred && this.queue.size > 0 ? { deferred: "memory" as const } : {}),
+      ...((this.memoryDeferred && this.queue.size > 0) || this.planDeferred ? { deferred: "memory" as const } : {}),
       ...(this.l3.pending && this.l3.waiting ? { l3Waiting: this.l3.waiting } : {}),
     };
   }
@@ -273,12 +209,12 @@ export class RootIndexer {
    */
   async dispose(): Promise<void> {
     this.disposed = true;
-    if (this.unknownTimer !== undefined) this.deps.clock.clearTimeout(this.unknownTimer);
+    this.unknown.dispose();
     this.passes.dispose();
     this.runner.stop();
     const quiet = <T>(p: Promise<T> | undefined): Promise<unknown> => (p ?? Promise.resolve()).catch(() => undefined);
     const planWait = new Promise<void>((resolve) => { this.deps.clock.setTimeout(resolve, DISPOSE_PLAN_WAIT_MS); });
-    await Promise.all([quiet(this.passes.settled()), quiet(this.runner.settled()), Promise.race([quiet(this.reconciling), planWait])]);
+    await Promise.all([quiet(this.passes.settled()), quiet(this.runner.settled()), Promise.race([quiet(this.loop.running), planWait])]);
   }
 
   private handover(): Promise<void> {
@@ -312,18 +248,15 @@ export class RootIndexer {
     this.emit();
   }
 
-  /** A long pass was stopped: what it did not finish is still owed; the reconcile reruns when quiet. */
-  private passAborted(): void {
-    this.resumeAfterAbort = true;
-    this.reconcileAgain = true;
-  }
-
   private async reconcileOnce(): Promise<void> {
-    this.cycleStart = this.deps.clock.now();
     this.working = 0;
     this.emit();
     // Read beside the plan, never waited on by it: a slow or absent git only loses the ordering hint.
     void this.deps.ports.recent?.().then((r) => { this.recent = r; }, (error: unknown) => this.deps.log("recent commits", error));
+    // The plan walk (31k files hashed in this heap) asks the host heap gate like every other heavy step.
+    if (!(await this.whenAdmitted())) return;
+    // The cycle's clock starts when the work does: `index.level_ready` ms excludes the wait for memory.
+    this.cycleStart = this.deps.clock.now();
     const plan = await this.deps.ports.plan();
     if (this.disposed) return;
     this.lastPlan = plan;
@@ -355,7 +288,7 @@ export class RootIndexer {
       return { map, facts };
     });
     if (this.disposed) return;
-    if ("aborted" in outcome) { this.passAborted(); return; }
+    if ("aborted" in outcome) { this.loop.passAborted(); return; }
     this.levelReady(1);
     this.working = 2;
     this.emit();
@@ -375,22 +308,39 @@ export class RootIndexer {
     this.emit();
     const outcome = await this.passes.run("facts", async (signal) => { await this.handover(); return this.deps.ports.syncFacts!(plan, signal); });
     if (this.disposed) return;
-    if ("aborted" in outcome) { this.passAborted(); return; }
+    if ("aborted" in outcome) { this.loop.passAborted(); return; }
     this.factsSynced = true;
     const { changedPaths, changedKinds } = outcome.value;
     if (changedPaths.length > 0 || changedKinds.length > 0) await this.factsChanged(changedPaths, changedKinds);
   }
 
-  /** Resolves true once the person is quiet, no review runs, no preemption holds and no pass (an L3) runs; false when disposed meanwhile. */
-  private async whenQuiet(): Promise<boolean> {
-    const poll = this.deps.quietPollMs ?? 500;
-    while (!this.disposed) {
-      const quiet = !this.deps.gate.pausedBy() && this.deps.gate.idleForMs() >= LONG_PASS_IDLE_MS && !this.passes.held() && !this.passes.running
-        && !this.deps.ports.busy?.() && (this.deps.admit?.() ?? true);
-      if (quiet) return true;
-      await new Promise<void>((resolve) => { this.deps.clock.setTimeout(resolve, poll); });
+  /**
+   * True once the host heap gate admits the plan walk; false when disposed. The wait is UNBOUNDED on purpose: a root that cannot
+   * be planned under the budget stays deferred (and says so: `deferred: "memory"`) rather than walk its tree and risk the host.
+   */
+  private async whenAdmitted(): Promise<boolean> {
+    const { admit } = this.deps;
+    if (!admit) return true;
+    try {
+      return await this.waitFor(() => {
+        const admitted = admit();
+        if (this.planDeferred === admitted) { this.planDeferred = !admitted; this.emit(); }
+        return admitted;
+      });
+    } finally {
+      this.planDeferred = false;
     }
-    return false;
+  }
+
+  /** The ONE poll loop of the gates (`indexWaits.ts`), at the indexer's cadence. */
+  private waitFor(condition: () => boolean): Promise<boolean> {
+    return waitUntil(this.deps.clock, this.deps.quietPollMs ?? 500, () => this.disposed, condition);
+  }
+
+  /** Resolves true once the person is quiet, no review runs, no preemption holds and no pass (an L3) runs; false when disposed meanwhile. */
+  private whenQuiet(): Promise<boolean> {
+    return this.waitFor(() => !this.deps.gate.pausedBy() && this.deps.gate.idleForMs() >= LONG_PASS_IDLE_MS && !this.passes.held() && !this.passes.running
+      && !this.deps.ports.busy?.() && (this.deps.admit?.() ?? true));
   }
 
   private async editedSlice(batch: string[]): Promise<void> {
@@ -400,7 +350,7 @@ export class RootIndexer {
     if (this.disposed) return;
     const { changed, unreviewed, changedKinds } = await this.deps.ports.extractEdited(batch);
     if (this.disposed) return;
-    if (unreviewed.length > 0) void this.unknownPaths(unreviewed);
+    if (unreviewed.length > 0) void this.unknown.ask(unreviewed);
     // Early cutoff: content unchanged ⇒ no facts moved ⇒ nothing derived reruns.
     if (changed.length === 0) return;
     this.working = 2;
@@ -408,23 +358,5 @@ export class RootIndexer {
     await this.factsChanged(changed, changedKinds);
     this.l3.changed();
     if (this.ready === 3) this.ready = 2;
-  }
-
-  /**
-   * Files the manifest does not know (new, or a root never mapped): a reconcile picks them up — only for files the plan
-   * would list (an ignored build output or a file under a skipped folder never walks the tree), and at most once per
-   * {@link UNKNOWN_RECONCILE_MS}; later ones in the window share one reconcile at its end.
-   */
-  private async unknownPaths(paths: readonly string[]): Promise<void> {
-    const listed = this.deps.ports.wouldList ? await this.deps.ports.wouldList(paths).catch((error: unknown) => { this.deps.log("would list", error); return [...paths]; }) : paths;
-    if (listed.length === 0 || this.disposed || this.unknownTimer !== undefined) return;
-    const wait = this.lastUnknownReconcile + UNKNOWN_RECONCILE_MS - this.deps.clock.now();
-    const go = (): void => {
-      this.unknownTimer = undefined;
-      this.lastUnknownReconcile = this.deps.clock.now();
-      void this.reconcile();
-    };
-    if (wait <= 0) go();
-    else this.unknownTimer = this.deps.clock.setTimeout(go, wait);
   }
 }

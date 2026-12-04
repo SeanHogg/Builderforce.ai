@@ -119,3 +119,53 @@ describe("the editor's DirectorySource", () => {
     expect(seen).toEqual([["a.ts"]]);
   });
 });
+
+describe("the editor's DirectorySource with nested workspace folders", () => {
+  const tree = {
+    "/ws/README.md": "# Hi",
+    "/ws/src/a.ts": "export const a = 1;",
+    "/ws/pkg/b.ts": "export const b = 2;",
+    "/ws/pkg/deep/c.ts": "export const c = 3;",
+    "/ws/pkg2/d.ts": "export const d = 4;",
+  };
+  const folders = () => [{ path: "/ws" }, { path: "/ws/pkg" }];
+
+  it("regression: the parent root's plan does not list files under a nested workspace folder (its own root indexes it)", async () => {
+    const { fs } = fakeFs(tree);
+    const source = createDirectorySource({ fs, rootPath: "/ws", rootId: "ws", title: "ws", yieldEvery: 0, workspaceFolders: folders });
+    expect((await listAll(source)).map((e) => e.path).sort()).toEqual(["README.md", "pkg2/d.ts", "src/a.ts"]);
+  });
+
+  it("regression: the nested folder is reported in skippedFolders() with a reason; a look-alike sibling is walked", async () => {
+    const { fs } = fakeFs(tree);
+    const source = createDirectorySource({ fs, rootPath: "/ws", rootId: "ws", title: "ws", yieldEvery: 0, workspaceFolders: folders });
+    await listAll(source);
+    expect(source.skippedFolders()).toEqual([{ path: "pkg", reason: "nested-checkout" }]);
+  });
+
+  it("regression: a watch event under a nested workspace folder is dropped for the parent and still delivered for the nested root", () => {
+    const { fs, emit } = fakeFs(tree);
+    const parent = createDirectorySource({ fs, rootPath: "/ws", rootId: "ws", title: "ws", yieldEvery: 0, workspaceFolders: folders });
+    const seenParent: string[][] = [];
+    const stopParent = parent.watch!((paths) => seenParent.push(paths));
+    emit(["/ws/src/a.ts", "/ws/pkg/b.ts"]);
+    emit(["/ws/pkg/deep/c.ts"]);
+    stopParent();
+    expect(seenParent).toEqual([["src/a.ts"]]);
+
+    const own = createDirectorySource({ fs, rootPath: "/ws/pkg", rootId: "pkg", title: "pkg", yieldEvery: 0, workspaceFolders: folders });
+    const seenOwn: string[][] = [];
+    own.watch!((paths) => seenOwn.push(paths));
+    emit(["/ws/src/a.ts", "/ws/pkg/b.ts"]);
+    expect(seenOwn).toEqual([["b.ts"]]);
+  });
+
+  it("the nested folder's own root still lists its files, and a root with no nested folders is unchanged", async () => {
+    const { fs } = fakeFs(tree);
+    const own = createDirectorySource({ fs, rootPath: "/ws/pkg", rootId: "pkg", title: "pkg", yieldEvery: 0, workspaceFolders: folders });
+    expect((await listAll(own)).map((e) => e.path).sort()).toEqual(["b.ts", "deep/c.ts"]);
+    const plain = createDirectorySource({ fs, rootPath: "/ws", rootId: "ws", title: "ws", yieldEvery: 0, workspaceFolders: () => [{ path: "/ws" }] });
+    expect((await listAll(plain)).length).toBe(5);
+    expect(plain.skippedFolders()).toEqual([]);
+  });
+});

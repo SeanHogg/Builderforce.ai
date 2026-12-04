@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { knowledgeRootId, legacyRootIdOf, rootById } from "./knowledgeRoots";
+import { knowledgeRootId, legacyRootIdOf, nestedFolderRels, rootById, underNestedFolder } from "./knowledgeRoots";
 
 let dir = "";
 let outside = "";
@@ -47,5 +47,47 @@ describe("rootById", () => {
 
   it("still names a folder that does not exist yet", () => {
     expect(rootById(`${knowledgeRootId(dir)}:not/yet`, folders())?.rel).toBe("not/yet");
+  });
+});
+
+describe("nestedFolderRels", () => {
+  const at = (...paths: string[]) => paths.map((path) => ({ path }));
+
+  it("regression: a parent root gets the root-relative paths of the open folders nested inside it", () => {
+    expect(nestedFolderRels("/code/agentic", at("/code/agentic", "/code/agentic/Builderforce.ai", "/code/agentic/packages/memory"))).toEqual(["Builderforce.ai", "packages/memory"]);
+  });
+
+  it("regression: the root itself, siblings and prefix look-alikes (`/root2` beside `/root`) are not nested", () => {
+    expect(nestedFolderRels("/root", at("/root", "/root2", "/root2/inner", "/other/root", "/roo"))).toEqual([]);
+  });
+
+  it("regression: slash and trailing-slash differences are ignored, and case differences are ignored only where paths are case-insensitive", () => {
+    expect(nestedFolderRels("/code/agentic/", at("\\code\\agentic\\Sub\\"), false)).toEqual(["Sub"]);
+    expect(nestedFolderRels("/code/Agentic", at("/code/agentic/Sub"), true)).toEqual(["Sub"]);
+    expect(nestedFolderRels("/code/Agentic", at("/code/agentic/Sub"), false)).toEqual([]);
+  });
+
+  it("regression: a folder under another returned one is dropped (the walk never reaches it)", () => {
+    expect(nestedFolderRels("/r", at("/r", "/r/a", "/r/a/b", "/r/a/b/c", "/r/x/y"))).toEqual(["a", "x/y"]);
+    expect(nestedFolderRels("/r", at("/r/ab", "/r/a"))).toEqual(["a", "ab"]); // a look-alike prefix is not "under"
+  });
+});
+
+describe("underNestedFolder", () => {
+  const at = (...paths: string[]) => paths.map((path) => ({ path }));
+  const folders = at("/ws", "/ws/pkg");
+
+  it("regression: a path at or under a nested workspace folder belongs to that folder's root, not the parent's", () => {
+    expect(underNestedFolder("/ws/pkg", "/ws", folders, false)).toBe(true);
+    expect(underNestedFolder("/ws/pkg/src/a.ts", "/ws", folders, false)).toBe(true);
+    expect(underNestedFolder("/ws/src/a.ts", "/ws", folders, false)).toBe(false);
+    expect(underNestedFolder("/ws/pkg2/a.ts", "/ws", folders, false)).toBe(false);
+  });
+
+  it("regression: the nested folder's own root keeps its paths, and slash and case follow nestedFolderRels", () => {
+    expect(underNestedFolder("/ws/pkg/src/a.ts", "/ws/pkg", folders, false)).toBe(false);
+    expect(underNestedFolder("\\ws\\pkg\\src\\a.ts", "/ws", folders, false)).toBe(true);
+    expect(underNestedFolder("/ws/PKG/a.ts", "/ws", folders, true)).toBe(true);
+    expect(underNestedFolder("/ws/PKG/a.ts", "/ws", folders, false)).toBe(false);
   });
 });

@@ -12,11 +12,12 @@
 import { createFsDirectorySource, type FsDirectorySource, type FsDirectorySourceOptions, type KnowledgeFs } from "@builderforce/agent-tools/knowledge";
 import { CONTENT_HASH_RULE, DEFAULT_MAX_FILE_BYTES, type HashCache } from "@seanhogg/builderforce-memory/knowledge";
 import { EDITOR_WORKSPACE_SKIP_DIRS } from "../workspace/hostSkipDirs";
+import { nestedFolderRels, pathKey, underNestedFolder, type WorkspaceFolderRef } from "./knowledgeRoots";
 import { nodeContentHash } from "./nodeSha256";
 
 export type { KnowledgeFs };
 
-export interface DirectorySourceOptions extends Pick<FsDirectorySourceOptions, "gitHints" | "gitBlobId" | "onHashCacheError"> {
+export interface DirectorySourceOptions extends Pick<FsDirectorySourceOptions, "gitHints" | "gitBlobId" | "onHashCacheError" | "skipHashAbove"> {
   fs: KnowledgeFs;
   /** Absolute path of the folder reviewed. */
   rootPath: string;
@@ -32,6 +33,8 @@ export interface DirectorySourceOptions extends Pick<FsDirectorySourceOptions, "
   yieldEvery?: number;
   /** The macrotask the walk awaits to yield the event loop; a test passes a fake to walk synchronously. */
   yieldDelay?: () => Promise<void>;
+  /** The open workspace folders: those nested inside `rootPath` are another root's tree, never walked from this one (`nestedFolderRels`). */
+  workspaceFolders?: () => readonly WorkspaceFolderRef[];
 }
 
 /** Files listed between event-loop yields on the extension host (a UI thread must keep ticking). */
@@ -59,12 +62,47 @@ export function withEventLoopYield<T extends FsDirectorySource>(source: T, every
   } as T;
 }
 
+/**
+ * A root that does not walk the open workspace folders nested inside it (each is indexed by its own root): `fs` hides those
+ * directories, and the source reports them in `skippedFolders()` (reason `nested-checkout`, the existing rule for "another root's tree").
+ * The set is re-read at the start of every walk (the walk's first read is the root itself), so a folder added later is honoured.
+ */
+function withoutNestedFolders(fs: KnowledgeFs, rootPath: string, folders: () => readonly WorkspaceFolderRef[]): { fs: KnowledgeFs; skipped: () => string[] } {
+  const rootKey = pathKey(rootPath);
+  let rels: string[] = [];
+  let keys = new Set<string>();
+  return {
+    skipped: () => rels,
+    fs: {
+      ...fs,
+      async readDirectory(dir) {
+        if (pathKey(dir) === rootKey) {
+          rels = nestedFolderRels(rootPath, folders());
+          keys = new Set(rels.map((rel) => pathKey(`${rootPath}/${rel}`)));
+        }
+        const entries = await fs.readDirectory(dir);
+        return keys.size === 0 ? entries : entries.filter(([name, kind]) => !(kind === "dir" && keys.has(pathKey(`${dir}/${name}`))));
+      },
+      // The same rule on the watch: an edit under a nested folder is that folder's own root's, never this root's.
+      ...(fs.watch ? {
+        watch: (base: string, cb: (paths: string[]) => void) => fs.watch!(base, (paths) => {
+          const kept = paths.filter((p) => !underNestedFolder(p, rootPath, folders()));
+          if (kept.length > 0) cb(kept);
+        }),
+      } : {}),
+    },
+  };
+}
+
 export function createDirectorySource(opts: DirectorySourceOptions): FsDirectorySource {
-  const { yieldEvery, yieldDelay, ...rest } = opts;
-  return withEventLoopYield(
+  const { yieldEvery, yieldDelay, workspaceFolders, ...rest } = opts;
+  const nested = workspaceFolders ? withoutNestedFolders(rest.fs, rest.rootPath, workspaceFolders) : undefined;
+  const walked = withEventLoopYield(
     // The hash and its rule go together: the stat manifest never reuses a hash made under another rule.
-    createFsDirectorySource({ ...rest, skipDirs: EDITOR_WORKSPACE_SKIP_DIRS, hash: nodeContentHash, hashRule: CONTENT_HASH_RULE, skipHashAbove: DEFAULT_MAX_FILE_BYTES }),
+    createFsDirectorySource({ ...rest, ...(nested ? { fs: nested.fs } : {}), skipDirs: EDITOR_WORKSPACE_SKIP_DIRS, hash: nodeContentHash, hashRule: CONTENT_HASH_RULE, skipHashAbove: rest.skipHashAbove ?? DEFAULT_MAX_FILE_BYTES }),
     yieldEvery ?? EVENT_LOOP_YIELD_EVERY,
     yieldDelay ?? eventLoopYield,
   );
+  if (!nested) return walked;
+  return { ...walked, skippedFolders: () => [...walked.skippedFolders(), ...nested.skipped().map((path) => ({ path, reason: "nested-checkout" as const }))] };
 }

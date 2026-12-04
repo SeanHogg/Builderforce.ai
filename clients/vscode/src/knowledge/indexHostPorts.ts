@@ -27,6 +27,7 @@ import { l3StateOf } from "./l3Persist";
 import { holdFreshAnalysis } from "./l3SharedAnalysis";
 import { sqliteCandidateRows, sqliteFactStore } from "@builderforce/agent-tools/node-knowledge-store";
 import { FactIndex } from "./factIndex";
+import { walkSkippedFolders } from "./sharedPlan";
 import { registerFactIndex } from "./factFindings";
 import { FactGraphStore } from "./factGraphStore";
 import { folderKnowledge } from "./folderKnowledge";
@@ -78,7 +79,8 @@ export function hostIndexPorts(secrets: vscode.SecretStorage, root: KnowledgeRoo
   const open = openRoot(secrets, root);
   // ONE recorder for the indexer's life too. Its counts never reach the sync status: records land only when a review
   // finishes (`run`), and the indexer's passes never call it — the Sync panel's numbers stay the person's last review's.
-  const recorder = createReviewRecorder({ rootId, store: reviewRecords, folders: () => open.source.skippedFolders() });
+  const skippedFolders = () => walkSkippedFolders(rootId, () => open.source.skippedFolders());
+  const recorder = createReviewRecorder({ rootId, store: reviewRecords, folders: skippedFolders });
   let review = reviewRoot(secrets, root, { open, recorder });
   const caps = buildLocalCapabilityProvider(root.folderPath);
   // The edited-file path's packs: the layers only, no warm symbol index (an edited file is read from its NEW content).
@@ -117,7 +119,7 @@ export function hostIndexPorts(secrets: vscode.SecretStorage, root: KnowledgeRoo
       const doc = await open.source.read(path).catch(() => undefined);
       if (doc?.content.kind === "text") ignoreTexts.push({ text: doc.content.text, base });
     }
-    return listingFilter({ ignoreTexts, skippedFolders: open.source.skippedFolders().map((f) => f.path) });
+    return listingFilter({ ignoreTexts, skippedFolders: skippedFolders().map((f) => f.path) });
   })());
 
   return {
@@ -177,7 +179,7 @@ export function hostIndexPorts(secrets: vscode.SecretStorage, root: KnowledgeRoo
       // The stored graph first (only what moved since is extracted), the root's aliases (a change re-resolves every file),
       // then the whole listing.
       await restored;
-      const aliased = facts.setAliases((await rootModules(root)).aliases);
+      const aliased = facts.setAliases((await rootModules(root, workspaceFolders)).aliases);
       const synced = await withHeapCost("factIndex.sync", () => facts.sync(plan.detail.files.map((f) => ({ path: f.path, hash: f.hash })), signal));
       return {
         changedPaths: [...new Set([...aliased.changedPaths, ...synced.changedPaths])].sort(),

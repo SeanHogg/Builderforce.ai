@@ -125,4 +125,13 @@ describe("regression: the analysis is keyed by the plan's Merkle root", () => {
     await h.runner("r1", {});
     expect(h.sharedAnalysis.mock.calls[1]![0]).toMatchObject({ rootId: "r1", treeDigest: "merkle-1" });
   });
+
+  it("regression: a builder that adopts another walk's plan keys the analysis on it and takes the full (non-lazy) path when it has work", async () => {
+    const joiner = build();
+    joiner.adopt(detailOf(["a.ts"]) as never);
+    await joiner.full();
+    await h.runner("r1", {});
+    expect(h.sharedAnalysis.mock.calls[0]![0]).toMatchObject({ rootId: "r1", treeDigest: "merkle-1" });
+    expect(h.editorJudgement).toHaveBeenCalledTimes(1); // the full path opened the judge: not the lazy one
+  });
 });

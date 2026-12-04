@@ -3,6 +3,7 @@ import type * as vscode from "vscode";
 import { sqliteFactStore } from "@builderforce/agent-tools/node-knowledge-store";
 import type { PlanDetail } from "@seanhogg/builderforce-memory/knowledge";
 import { folderKnowledge } from "../knowledge/folderKnowledge";
+import { assertHostMemoryResampled } from "../knowledge/hostMemoryLow";
 import { rootForPath } from "../knowledge/knowledgeRoots";
 import { reviewRoot, workspaceFolders } from "../knowledge/knowledgeService";
 import { hostLog } from "../host/hostLog";
@@ -26,6 +27,10 @@ export interface ScanKnowledge {
 export async function loadScanKnowledge(secrets: vscode.SecretStorage, rootPath: string): Promise<ScanKnowledge> {
   const root = rootForPath(rootPath, workspaceFolders()) ?? rootForPath(rootPath, [{ path: rootPath }]);
   if (!root) throw new Error("workspace_scan_root_unavailable");
+  // The plan walk hashes the whole tree in this heap: it asks the host heap gate like every other heavy step, with the one GC resample
+  // so a transient reading does not fail the scan. A refusal throws HostMemoryLow into the scan's ONE failure path
+  // (`runWorkspaceScan` reports it through `ports.error`).
+  await assertHostMemoryResampled("scan.plan");
   const plan = await reviewRoot(secrets, root).backgroundPlan();
   const { persistence } = folderKnowledge(root.folderPath);
   const store = sqliteFactStore(persistence, root.rootId);
