@@ -1,0 +1,1 @@
+import{W as t,w as a}from"./index.js";async function o(r){const e=new Uint8Array(await r.arrayBuffer());return e[0]===0&&e[1]===97&&e[2]===115&&e[3]===109?t+a(e):new TextDecoder().decode(e)}export{o as readWasmFileContent};
