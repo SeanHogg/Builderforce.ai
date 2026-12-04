@@ -99,6 +99,17 @@ const fixtures: readonly Fixture[] = [
 ];
 
 describe('configuration detectors', () => {
+  it('runs a Capacitor app’s web dev server on its framework’s port', () => {
+    const detect = DETECTOR_BY_ID.get('capacitor-config')!.detect;
+    const config: [string, string] = ['capacitor.config.json', '{}'];
+    expect(detect(new Map([config, ['package.json', '{"dependencies":{"react":"19.0.0"}}']])))
+      .toMatchObject({ services: [{ devCommand: 'npm run dev', ports: [5173] }] });
+    expect(detect(new Map([config]))).toMatchObject({ services: [{ devCommand: 'npm run dev', ports: [3000] }] });
+    // An Ionic Angular app declares only a start script.
+    expect(detect(new Map([config, ['package.json', '{"scripts":{"start":"ng serve"}}']])))
+      .toMatchObject({ services: [{ devCommand: 'npm start' }] });
+  });
+
   it.each(fixtures)('$id extracts its configured settings', ({ id, path, content, expected }) => {
     const detect = DETECTOR_BY_ID.get(id)!.detect;
     expect(detect(new Map([[path, content]]))).toMatchObject(expected);

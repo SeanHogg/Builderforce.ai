@@ -30,6 +30,7 @@ import { runtimeRoot, safeId } from '@builderforce/app-detect';
 import type { AppBlueprint, AppService, ServiceKind } from '@builderforce/creation-canvas-contract';
 import type { ApplicationSpec, ReadinessSpec, ServiceRole, ServiceSpec } from '@seanhogg/builderforce-webcontainers/app';
 import { COMMAND_RUNTIMES, commandOf, commandRuntime, commandWords, ENV_PREFIX, PROCESS_RUNTIME, shellSegments } from './commandLine';
+import type { FormFactor } from './runTarget';
 import { allocatePorts, bindService, propagateMoves } from './servicePorts';
 
 export { commandOf, commandRuntime, commandWords } from './commandLine';
@@ -37,7 +38,7 @@ export { commandOf, commandRuntime, commandWords } from './commandLine';
 export { runtimeRoot } from '@builderforce/app-detect';
 
 /** Which runtime provider runs each blueprint kind, and whether its code runs only in the browser. */
-export const KIND_RUNTIME: Readonly<Record<ServiceKind, { runtime: string; role: ServiceRole }>> = {
+export const KIND_RUNTIME: Readonly<Record<ServiceKind, { runtime: string; role: ServiceRole; formFactor?: FormFactor }>> = {
   // A Worker runs on workerd (`wrangler dev` / Miniflare): declined by kind, whatever its command.
   worker: { runtime: 'workerd', role: 'backend' },
   node: { runtime: 'node', role: 'backend' },
@@ -50,8 +51,8 @@ export const KIND_RUNTIME: Readonly<Record<ServiceKind, { runtime: string; role:
   sveltekit: { runtime: 'node', role: 'backend' },
   remix: { runtime: 'node', role: 'backend' },
   astro: { runtime: 'node', role: 'backend' },
-  'mobile-expo': { runtime: 'expo', role: 'frontend' },
-  'mobile-capacitor': { runtime: 'capacitor', role: 'frontend' },
+  'mobile-expo': { runtime: 'expo', role: 'frontend', formFactor: 'phone' },
+  'mobile-capacitor': { runtime: 'capacitor', role: 'frontend', formFactor: 'phone' },
   python: { runtime: 'python', role: 'backend' },
   php: { runtime: 'php', role: 'backend' },
   dotnet: { runtime: 'dotnet', role: 'backend' },
@@ -59,6 +60,11 @@ export const KIND_RUNTIME: Readonly<Record<ServiceKind, { runtime: string; role:
   // A Python training script (`python train.py`): a `training` service, never a server.
   training: { runtime: 'python', role: 'backend' },
 };
+
+/** Runtimes whose UI is a phone app: the preview opens in a phone frame. */
+export const PHONE_RUNTIMES: ReadonlySet<string> = new Set(
+  Object.values(KIND_RUNTIME).filter((entry) => entry.formFactor === 'phone').map((entry) => entry.runtime),
+);
 
 /** A blueprint `training` service becomes a runtime `training` service: no port, ready once started, checkpointed on stop. */
 export const isTrainingKind = (kind: ServiceKind): boolean => kind === 'training';

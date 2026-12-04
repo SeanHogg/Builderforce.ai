@@ -25,3 +25,13 @@ export default defineConfig({
 
 /** A Vite frontend's manifest fragment: `npm install`, then `npm run dev`. */
 export const VITE_FRONTEND_FRAGMENT: ManifestFragment = frontendFragment({ runtime: 'node', command: 'npm run dev', install: 'npm install' });
+
+/** A scaffold's `package.json` with more pinned dependencies and scripts, so a part builds on it without copying it. */
+export function withDependencies(packageJson: string, dependencies: Record<string, string>, scripts: Record<string, string> = {}): string {
+  const base = JSON.parse(packageJson) as { scripts?: Record<string, string>; dependencies?: Record<string, string> };
+  return JSON.stringify({
+    ...base,
+    scripts: { ...base.scripts, ...scripts },
+    dependencies: { ...base.dependencies, ...dependencies },
+  }, null, 2);
+}

@@ -54,6 +54,17 @@ describe('composeKit — the W11 kit matrix (steps 1–2 inputs)', () => {
     }
   }
 
+  it('runs a mobile kit on its own runtime, installing on node, with a device section in the README', () => {
+    const kit = composeKit('expo-node');
+    expect(kit.manifest.services.web).toMatchObject({ runtime: 'expo', dependsOn: ['install-web', 'api'] });
+    expect(kit.manifest.services['install-web']!.runtime).toBe('node');
+    expect(kit.files['README.md']).toContain('EXPO_PUBLIC_API_URL');
+    const capacitor = composeKit('capacitor-node');
+    expect(capacitor.manifest.services.web!.runtime).toBe('capacitor');
+    expect(capacitor.files['web/package.json']).toContain('@capacitor/core');
+    expect(composeKit('react-node').files['README.md']).not.toContain('## Phone app');
+  });
+
   it('accepts aliases and canonical ids for the same kit', () => {
     expect(resolveKit('react-node').kit).toEqual({ id: 'react-vite-node-express', frontend: 'react-vite', backend: 'node-express', extras: [] });
     expect(composeKit('react-vite-node-express').manifest).toEqual(composeKit('react-node').manifest);

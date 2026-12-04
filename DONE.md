@@ -1,3 +1,9 @@
+## ✅ RESOLVED 2026-12-04 — Mobile starter kits + mobile web runtimes wired
+
+- **Gap.** The browser run target could not run a phone app, and no starter kit made one.
+- **Built.** `@seanhogg/builderforce-webcontainers` 2026.11.38 adds the `expo` / `capacitor` web runtimes; the browser run target registers both, and a phone service shows in the phone frame. app-detect now writes and reads the `expo` / `capacitor` manifest runtimes. New kit parts `expo` and `capacitor` (built on the `react-vite` bytes) pair with every backend, and the picker shows them with the mobile icon. VSIX 2026.11.250. Release note migration `1378`.
+- **Still open.** `tierEnv` has no `expo` / `capacitor` conventions, so those services get only `BUILDERFORCE_*`. The `prod: cloudflare` environment does not run `expo export -p web`. Metro bundling of the Expo kit has not been run in a real browser.
+
 ## ✅ RESOLVED 2026-12-04 — Canvas App surface: a starter kit never started
 
 - **Cause:** a kit keeps its packages in `web/` and `api/`, with only `.builderforce/builderforce.json` at a known path. `hasRunnableEntry` (`useAutoRun.ts`) looked only for a root `package.json` or `index.html`, so the seeded workspace never ran. It now accepts the application manifest.

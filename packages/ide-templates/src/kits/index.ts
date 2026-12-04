@@ -9,9 +9,9 @@
  */
 export { composeKit, composeParts, resolveKit, KIT_README_FILE } from './compose';
 export { KIT_PARTS, NAMED_KITS, findKitPart, listKitOptions, listStarterKits } from './registry';
-export type { KitOptions, KitPartOption } from './registry';
+export type { KitOptions, KitPartOption, StarterKitEntry } from './registry';
 export { installStepId, KIT_API_PORT, KIT_WEB_PORT } from './parts/fragments';
 export type {
-  ComposedKit, KitDefinition, KitIssue, KitIssueCode, KitIssueParams, KitManifest, KitPart, KitPartKind, KitRoot, KitServiceId,
+  ComposedKit, KitDefinition, KitFormFactor, KitIssue, KitIssueCode, KitIssueParams, KitManifest, KitPart, KitPartKind, KitRoot, KitServiceId,
   KitAgentDeclaration, ManifestFragment, ServiceAttachment,
 } from './types';

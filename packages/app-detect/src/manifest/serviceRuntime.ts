@@ -26,8 +26,8 @@ export const KIND_MANIFEST_RUNTIME: Readonly<Record<ServiceKind, { runtime: stri
   sveltekit: { runtime: 'node', role: 'backend' },
   remix: { runtime: 'node', role: 'backend' },
   astro: { runtime: 'node', role: 'backend' },
-  'mobile-expo': { runtime: 'node', role: 'frontend' },
-  'mobile-capacitor': { runtime: 'node', role: 'frontend' },
+  'mobile-expo': { runtime: 'expo', role: 'frontend' },
+  'mobile-capacitor': { runtime: 'capacitor', role: 'frontend' },
   python: { runtime: 'python', role: 'backend' },
   php: { runtime: 'php', role: 'backend' },
   dotnet: { runtime: 'dotnet', role: 'backend' },
@@ -43,6 +43,8 @@ export function kindOfRuntime(runtime: string, role: ServiceRole): ServiceKind |
     case 'php': return 'php';
     case 'dotnet': return 'dotnet';
     case 'rust': return 'rust';
+    case 'expo': return 'mobile-expo';
+    case 'capacitor': return 'mobile-capacitor';
     case 'docker': return 'container';
     default: return null;
   }

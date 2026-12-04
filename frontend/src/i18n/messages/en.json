@@ -27838,6 +27838,7 @@
           "creating": "Setting it up…",
           "failed": "The app could not be created. Try again.",
           "kitTagline": "Front end and back end, ready to run in your browser.",
+          "mobileKitTagline": "Phone app and API, previewed in a phone frame in your browser.",
           "askBrain": "Or just ask Brain, for example “Build a marketing website for my bakery”."
         }
       },

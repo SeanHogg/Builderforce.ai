@@ -31,6 +31,7 @@ export const RUNTIME_PORT_FLAGS: Readonly<Record<string, { words: readonly strin
   uvicorn: { words: ['--port', '{port}'] },
   fastapi: { words: ['--port', '{port}'] },
   'flask run': { words: ['--port', '{port}'] },
+  'expo start': { words: ['--port', '{port}'] },
   vite: { words: ['--port', '{port}'] },
   next: { words: ['-p', '{port}'] },
   php: { words: ['-S', '0.0.0.0:{port}'], at: 'start' },

@@ -10,7 +10,7 @@
  * width. `exp://` URLs cannot load in an iframe, so those render a QR instead.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { CanvasViewport } from '@builderforce/creation-canvas-contract';
 import { CanvasDeviceFrame } from '@/components/creation-canvas/CanvasDeviceFrame';
@@ -40,6 +40,10 @@ export function LivePreviewPanel({
   const tabs = useMemo(() => preview.services.filter((s) => s.previewable), [preview.services]);
   const active = tabs.find((s) => s.id === serviceId) ?? tabs[0];
   const expo = active?.url ? isExpoPreviewUrl(active.url) : false;
+  // A phone app opens in the phone frame; the viewer can still switch.
+  useEffect(() => {
+    if (active?.formFactor === 'phone') setViewport('mobile');
+  }, [active?.id, active?.formFactor]);
   // The browser runtime streams each service's output; a container preview has no log channel yet.
   const hasLogs = preview.session?.targetId === 'browser';
   const allStopped = preview.services.length > 0 && preview.services.every((s) => s.state === 'stopped');

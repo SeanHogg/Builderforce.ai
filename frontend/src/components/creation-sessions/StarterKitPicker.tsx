@@ -15,15 +15,22 @@ export function StarterKitPicker({ className, disabled, busyKitId, onStart }: {
   onStart: (kit: (typeof kits)[number]) => void;
 }) {
   const t = useTranslations('creationCanvas');
-  // A kit is a web app, so it wears the web modality's icon.
-  const icon = useLocalizedModalities().find((modality) => modality.id === 'designer')?.icon;
+  const modalities = useLocalizedModalities();
+  // A kit wears its modality's icon: mobile for phone apps, web otherwise.
+  const appearance = (kit: (typeof kits)[number]) => {
+    const phone = kit.formFactor === 'phone';
+    return {
+      icon: modalities.find((modality) => modality.id === (phone ? 'mobile' : 'designer'))?.icon,
+      tagline: t(phone ? 'surface.app.start.mobileKitTagline' : 'surface.app.start.kitTagline'),
+    };
+  };
   return (
     <div className={className} role="group" aria-label={t('starterKitLabel')}>
       <strong>{t('starterKitLabel')}</strong>
       {kits.map((kit) => (
         <StartChoiceCard
           key={kit.value}
-          choice={{ id: kit.value, label: kit.label, tagline: t('surface.app.start.kitTagline'), icon }}
+          choice={{ id: kit.value, label: kit.label, ...appearance(kit) }}
           busy={busyKitId === kit.value}
           disabled={disabled}
           busyLabel={t('surface.app.start.creating')}

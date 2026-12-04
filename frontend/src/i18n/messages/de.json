@@ -28580,6 +28580,7 @@
           "creating": "Wird eingerichtet…",
           "failed": "Die App konnte nicht erstellt werden. Versuchen Sie es erneut.",
           "kitTagline": "Frontend und Backend, direkt in Ihrem Browser lauffähig.",
+          "mobileKitTagline": "Handy-App und API, im Browser in einem Handy-Rahmen als Vorschau.",
           "askBrain": "Oder fragen Sie einfach Brain, zum Beispiel „Baue eine Marketing-Website für meine Bäckerei“."
         }
       },

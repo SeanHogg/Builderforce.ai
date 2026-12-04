@@ -12,6 +12,9 @@ import type { EmittedManifest, EmittedResource, EmittedService } from '@builderf
 
 export type KitPartKind = 'frontend' | 'backend' | 'extra';
 
+/** The shape of a frontend's UI when it is not a web page. */
+export type KitFormFactor = 'phone';
+
 /** The service a part's files and fragment belong to. */
 export type KitServiceId = 'web' | 'api';
 
@@ -48,6 +51,10 @@ export interface KitPart {
   label: string;
   /** Other names a kit id may use for this part (`react` → `react-vite`). */
   aliases?: readonly string[];
+  /** Set for frontends whose UI is a phone app; hosts show the mobile icon and a phone frame. */
+  formFactor?: KitFormFactor;
+  /** How a phone app runs on a device; the kit README includes it. English, like the other kit text. */
+  deviceNotes?: string;
   serviceId: KitServiceId;
   root: KitRoot;
   /** The ingress path routed to this part's service (`/` for a frontend, `BACKEND_INGRESS_PATH` for a backend). */

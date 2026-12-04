@@ -9,6 +9,7 @@ import type { PreviewRuntime } from '@seanhogg/builderforce-webcontainers';
  * — the surface says so instead of showing a preview that no longer exists.
  */
 import type { ApplicationRuntime, ServiceSnapshot, ServiceState } from '@seanhogg/builderforce-webcontainers/app';
+import { PHONE_RUNTIMES } from './blueprintToApplicationSpec';
 import type { RunLogLine, RunService, RunServiceState, RunSession } from './runTarget';
 
 /** The runtime's lifecycle, as the preview surface states it. */
@@ -32,6 +33,7 @@ export function toRunService(snapshot: ServiceSnapshot, exposed = true): RunServ
     // A page a browser can show: an application listening on a port, never the
     // database (its port speaks Postgres) or a one-off step.
     previewable,
+    ...(PHONE_RUNTIMES.has(snapshot.runtime) ? { formFactor: 'phone' as const } : {}),
     ...(previewable && snapshot.url ? { url: snapshot.url } : {}),
     ...(snapshot.error ? { error: snapshot.error.message } : {}),
   };
@@ -84,7 +86,7 @@ export function browserRunSession(
     },
     services: () => app.listServices().map((snapshot) => {
       const service = toRunService(snapshot, exposed(snapshot.id));
-      return disposal ? { id: service.id, label: service.label, previewable: service.previewable, state: 'stopped' } : service;
+      return disposal ? { id: service.id, label: service.label, previewable: service.previewable, formFactor: service.formFactor, state: 'stopped' } : service;
     }),
     url: (serviceId) => (disposal || !exposed(serviceId) ? undefined : app.getUrl(serviceId)),
     logs: (serviceId) => app.logs(serviceId).pipeThrough(new TransformStream({

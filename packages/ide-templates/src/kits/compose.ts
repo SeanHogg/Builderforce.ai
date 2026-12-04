@@ -74,6 +74,7 @@ export function resolveKit(kitId: string, extras: readonly string[] = []): { kit
 
 /** The README a kit ships at its root: what it is and how to run it. */
 function kitReadme(name: string, parts: readonly KitPart[]): string {
+  const phone = parts.find((part) => part.formFactor === 'phone');
   const lines = parts.map((part) => `- **${part.label}** (\`${part.id}\`) in \`${part.root.slice(1)}/\``);
   return `# ${name}
 
@@ -87,7 +88,7 @@ ${lines.join('\n')}
 - \`/launch prod\` runs the production environment's settings.
 
 The API answers \`GET /health\`, \`GET /api/items\` and \`POST /api/items\`; the web app calls it through \`${BACKEND_INGRESS_PATH}\`.
-`;
+${phone?.deviceNotes ? `\n## Phone app\n\nThe browser preview runs the web target in a phone frame. ${phone.deviceNotes} Native builds run on your machine or in a cloud build service, not in the browser.\n` : ''}`;
 }
 
 /** Merge the parts into one file tree and one manifest. Exported for hosts and tests composing parts directly. */

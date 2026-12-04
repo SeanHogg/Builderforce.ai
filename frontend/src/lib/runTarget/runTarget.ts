@@ -48,6 +48,9 @@ export type Acceptance = { ok: true } | ({ ok: false } & RunDecline);
 
 export type RunServiceState = 'starting' | 'live' | 'failed' | 'stopped';
 
+/** The device a service's UI is built for, when that decides how it is previewed. */
+export type FormFactor = 'phone';
+
 /** One service of a running app, as the preview surface shows it. */
 export interface RunService {
   id: string;
@@ -56,6 +59,8 @@ export interface RunService {
   state: RunServiceState;
   /** It serves pages a browser can show (a frontend or API), not a database or a one-off step. */
   previewable: boolean;
+  /** `phone` opens the preview in a phone frame. Absent = no preference. */
+  formFactor?: FormFactor;
   /** Where a browser reaches it, once it listens. Absent for databases and one-off tasks. */
   url?: string;
   /** The last failure, until the service is live again. */

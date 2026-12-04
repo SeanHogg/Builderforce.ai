@@ -27,6 +27,11 @@ describe('browser session', () => {
     }))).toMatchObject({ state: 'failed', error: 'exit 1' });
   });
 
+  it('marks a mobile runtime’s service for the phone frame', () => {
+    expect(toRunService(snapshot({ runtime: 'expo', port: 8081 })).formFactor).toBe('phone');
+    expect(toRunService(snapshot({ port: 5173 })).formFactor).toBeUndefined();
+  });
+
   it('never offers a database or a one-off step as a page', () => {
     expect(toRunService(snapshot({ id: 'db', type: 'database', runtime: 'pglite', port: 5432 })).previewable).toBe(false);
     expect(toRunService(snapshot({ id: 'db-migrate' })).previewable).toBe(false);

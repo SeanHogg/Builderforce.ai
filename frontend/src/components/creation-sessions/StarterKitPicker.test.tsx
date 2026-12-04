@@ -53,7 +53,16 @@ describe('StarterKitPicker', () => {
     expect(busy.textContent).toContain(copy.surface.app.start.creating);
     for (const card of cards.filter((candidate) => candidate !== busy)) {
       expect(card.getAttribute('aria-busy')).toBe('false');
-      expect(card.textContent).toContain(copy.surface.app.start.kitTagline);
+      expect(card.textContent).toMatch(new RegExp(`${copy.surface.app.start.kitTagline}|${copy.surface.app.start.mobileKitTagline}`));
     }
+  });
+
+  it('words a mobile kit as a phone app, with its own icon', () => {
+    const { cardFor } = renderPicker();
+    const mobile = cardFor(kits.find((kit) => kit.value === 'expo-node')!.label);
+    const web = cardFor(kits.find((kit) => kit.value === 'react-node')!.label);
+    expect(mobile.textContent).toContain(copy.surface.app.start.mobileKitTagline);
+    expect(web.textContent).toContain(copy.surface.app.start.kitTagline);
+    expect(mobile.querySelector('[aria-hidden]')?.innerHTML).not.toBe(web.querySelector('[aria-hidden]')?.innerHTML);
   });
 });

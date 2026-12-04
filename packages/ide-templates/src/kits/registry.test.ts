@@ -1,17 +1,21 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { isRetiredScaffold, RETIRED_SCAFFOLD_CONTENT, VANILLA_TEMPLATE } from '../index';
-import { KIT_PARTS, NAMED_KITS, findKitPart, listKitOptions } from './registry';
+import { KIT_PARTS, NAMED_KITS, findKitPart, listKitOptions, listStarterKits } from './registry';
 
 describe('the kit part registry', () => {
   it('lists every part once, by kind, with the named kits — the ONE list /starter-kit and /help read', () => {
     const options = listKitOptions();
-    expect(options.frontends.map((o) => o.id)).toEqual(['react-vite', 'angular', 'vue-vite']);
+    expect(options.frontends.map((o) => o.id)).toEqual(['react-vite', 'angular', 'vue-vite', 'expo', 'capacitor']);
     expect(options.backends.map((o) => o.id)).toEqual(['node-express', 'python-fastapi', 'laravel', 'dotnet-minimal']);
     // Phase 3 shipped the postgres extra (§W11 Rev 2 item 6); `agents` is the manifest's agents capability.
     expect(options.extras.map((o) => o.id)).toEqual(['postgres', 'agents']);
     expect(options.namedKits).toBe(NAMED_KITS);
     for (const option of [...options.frontends, ...options.backends, ...options.extras]) expect(option.label).not.toBe('');
+  });
+
+  it('marks every mobile kit as a phone app, and no web kit', () => {
+    for (const kit of listStarterKits()) expect(kit.formFactor, kit.value).toBe(/^(expo|capacitor)/.test(kit.value) ? 'phone' : undefined);
   });
 
   it('resolves aliases only within their kind', () => {

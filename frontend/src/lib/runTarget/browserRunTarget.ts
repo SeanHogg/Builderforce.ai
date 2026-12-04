@@ -222,6 +222,9 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
         app.createPhpProvider(runtime, { fs: runtime.fs, php: PREVIEW_PHP_OPTIONS, platform: runtime.phpPlatform }),
         app.createDotnetProvider(runtime, { fs: runtime.fs }),
         app.createRustProvider(runtime, { fs: runtime.fs }),
+        // The web target of Expo / Capacitor apps; native commands are declined by the provider with a reason.
+        app.createMobileWebProvider(runtime, 'expo'),
+        app.createMobileWebProvider(runtime, 'capacitor'),
       ],
     });
     unadoptedApp = application;

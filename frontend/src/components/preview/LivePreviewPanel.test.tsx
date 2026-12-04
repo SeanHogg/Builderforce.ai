@@ -6,6 +6,19 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
 const loadLivePreview = vi.hoisted(() => vi.fn());
+/** Marks the loaded services as a phone app's, as a browser run of a mobile runtime does. */
+const phoneApp = vi.hoisted(() => ({ on: false }));
+
+vi.mock('./useLivePreview', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./useLivePreview')>();
+  return {
+    ...actual,
+    useLivePreview: (options: Parameters<typeof actual.useLivePreview>[0]) => {
+      const preview = actual.useLivePreview(options);
+      return phoneApp.on ? { ...preview, services: preview.services.map((s) => ({ ...s, formFactor: 'phone' as const })) } : preview;
+    },
+  };
+});
 
 vi.mock('@/lib/appBlueprintApi', () => ({ fetchProjectBlueprint: async () => null }));
 vi.mock('@/lib/runTarget/projectRunFiles', () => ({
@@ -27,6 +40,7 @@ const LINK = {
 };
 
 beforeEach(() => {
+  phoneApp.on = false;
   loadLivePreview.mockReset();
   loadLivePreview.mockResolvedValue(LINK);
 });
@@ -103,6 +117,13 @@ describe('LivePreviewPanel', () => {
     expect(iframe).toHaveAttribute('src', 'https://preview.example.test/web');
     fireEvent.click(screen.getByRole('tab', { name: 'API' }));
     expect(screen.getByTitle('Live preview')).toHaveAttribute('src', 'https://preview.example.test/api');
+  });
+
+  it('opens a phone app in the mobile viewport', async () => {
+    phoneApp.on = true;
+    render(<LivePreviewPanel projectId={42} />);
+    await screen.findByTitle('Live preview');
+    await waitFor(() => expect(screen.getByRole('button', { name: /phone|mobile/i })).toHaveAttribute('aria-pressed', 'true'));
   });
 
   it('remints the preview ticket on Restart', async () => {

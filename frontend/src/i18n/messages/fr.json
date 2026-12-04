@@ -28580,6 +28580,7 @@
           "creating": "Préparation…",
           "failed": "L’app n’a pas pu être créée. Réessayez.",
           "kitTagline": "Front-end et back-end, prêts à s’exécuter dans votre navigateur.",
+          "mobileKitTagline": "Application mobile et API, prévisualisées dans un cadre de téléphone dans votre navigateur.",
           "askBrain": "Ou demandez simplement à Brain, par exemple « Crée un site marketing pour ma boulangerie »."
         }
       },

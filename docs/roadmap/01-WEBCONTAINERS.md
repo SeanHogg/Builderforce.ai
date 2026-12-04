@@ -43,6 +43,9 @@ State is configurable per resource, never a whole-VM snapshot. A terminated envi
 | Public hosting | Requires gateway | Requires gateway | Yes | Configurable |
 | Native processes | Restricted | Yes | Host-dependent | Yes |
 | Agent workforce | Yes | Yes | Yes | Yes |
+| Mobile apps | Web preview (phase 1) | Not planned here | Device QR via the container (phase 2); native build (phase 3) | Not planned here |
+
+Mobile phases: (1) browser web preview of Expo and Capacitor apps in a phone frame. The `expo` and `capacitor` providers ship in runtime 2026.11.38 and the frontend registers them; the Expo and Capacitor starter kits pair each with every API backend. Whether Metro bundles in the browser runtime is unverified. (2) The app on a real phone through an `exp://` tunnel from the container. (3) Native binaries from a cloud build (EAS or a Gradle container), a deploy step.
 
 These are target capabilities. Browser execution cannot guarantee operation after the browser closes, and Cloudflare Workers cannot execute arbitrary native binaries. The runtime exposes the constraint through capability detection.
 
