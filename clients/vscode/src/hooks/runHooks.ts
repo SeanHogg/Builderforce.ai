@@ -83,6 +83,8 @@ export function createRunHooks(opts: RunHooksOptions): RunHooks {
   const run = (hook: WorkspaceHook, env: Record<string, string>): Promise<ShellResult> =>
     opts.shell(hook.command!, {
       timeoutMs: hook.timeoutMs,
+      // A checkout's hook runs in that checkout (absolute; the shell port resolves it against its root).
+      ...(hook.cwd ? { cwd: hook.cwd } : {}),
       env: { BUILDERFORCE_HOOK_EVENT: hook.on, BUILDERFORCE_HOOK_ID: hook.id, ...env },
     }).catch((e: unknown) => ({ ok: false, error: messageOf(e) }));
 

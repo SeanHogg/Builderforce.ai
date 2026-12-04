@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Systems decompose — zoom from the system to a line of code</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#8fb6ff}a:hover{color:#bcd3ff}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; height: 680px; box-sizing: border-box; padding: 36px 40px; display: flex; flex-direction: column; gap: 18px; background: #0e1219; color: #e6eaf2; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 24px">
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 700">Zoom like a map: system, components, classes, methods, code</h1>
+<div style="max-width: 560px; color: #9aa5b8; font-size: 14px; line-height: 20px">Each level grows out of the shape above it, on the same floor and with the same camera. The code strip under each picture shows what that level is made of. Choosing a line jumps straight to the level it belongs to.</div>
+</div>
+
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px">
+
+<div style="display: flex; flex-direction: column; background: #121722; border: 1px solid #2a3242; border-radius: 12px; overflow: hidden">
+<div style="padding: 12px 14px 0"><b style="font-size: 14px">1 · System</b><br><span style="color: #9aa5b8">The whole app, as one shape</span></div>
+<div style="position: relative; height: 230px; overflow: hidden; perspective: 900px">
+<div style="position: absolute; left: 50%; top: 54%; width: 220px; height: 200px; margin-left: -110px; margin-top: -100px; transform: rotateX(54deg); transform-style: preserve-3d; background: #141b29; border-radius: 8px">
+<div style="position: absolute; left: 55px; top: 50px; width: 110px; height: 100px; background: #9aa5b8; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)"></div>
+<div style="position: absolute; left: 110px; top: 50px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(6px) rotateX(-54deg); padding: 2px 6px; background: #ffffff; border-radius: 5px; color: #10141c; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600; white-space: nowrap">starter</div>
+</div>
+</div>
+<div style="flex: 1; margin: 0 12px; padding: 10px; background: #0e1219; border: 1px solid #2a3242; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 18px; color: #c7cfdd; white-space: pre">starter/
+  web/   <span style="color: #9aa5b8">screens</span>
+  <span style="color: #ffffff; background: #16233f">api/   logic</span>
+  db/    <span style="color: #9aa5b8">storage</span></div>
+<div style="padding: 10px 12px 12px; font-size: 12px; color: #9aa5b8">3 components inside</div>
+</div>
+
+<div style="display: flex; flex-direction: column; background: #121722; border: 1px solid #2a3242; border-radius: 12px; overflow: hidden">
+<div style="padding: 12px 14px 0"><b style="font-size: 14px">2 · Components</b><br><span style="color: #9aa5b8">The system opens into floors</span></div>
+<div style="position: relative; height: 230px; overflow: hidden; perspective: 900px">
+<div style="position: absolute; left: 50%; top: 54%; width: 220px; height: 200px; margin-left: -110px; margin-top: -100px; transform: rotateX(54deg); transform-style: preserve-3d">
+<div style="position: absolute; left: 0; top: 0; width: 220px; height: 56px; box-sizing: border-box; background: #1a2335; border: 2px solid #34405a; border-radius: 8px; box-shadow: 0 8px 0 #0a0d13"></div>
+<div style="position: absolute; left: 0; top: 72px; width: 220px; height: 56px; box-sizing: border-box; background: #16233f; border: 3px solid #4c8dff; border-radius: 8px; box-shadow: 0 8px 0 #0a0d13"></div>
+<div style="position: absolute; left: 0; top: 144px; width: 220px; height: 56px; box-sizing: border-box; background: #1a2335; border: 2px solid #34405a; border-radius: 8px; box-shadow: 0 8px 0 #0a0d13"></div>
+<div style="position: absolute; left: 90px; top: 12px; width: 30px; height: 26px; box-sizing: border-box; background: #34c38f; border-top: 6px solid #8fe3c2; border-radius: 3px; box-shadow: 0 8px 0 #1d7a58"></div>
+<div style="position: absolute; left: 140px; top: 12px; width: 30px; height: 26px; box-sizing: border-box; background: #34c38f; border-top: 6px solid #8fe3c2; border-radius: 3px; box-shadow: 0 8px 0 #1d7a58"></div>
+<div style="position: absolute; left: 90px; top: 84px; width: 30px; height: 26px; box-sizing: border-box; background: #34c38f; border-top: 6px solid #8fe3c2; border-radius: 3px; box-shadow: 0 8px 0 #1d7a58"></div>
+<div style="position: absolute; left: 140px; top: 84px; width: 30px; height: 26px; box-sizing: border-box; background: #f0a03c; border-top: 6px solid #f8cf95; border-radius: 3px; box-shadow: 0 12px 0 #9a6115"></div>
+<div style="position: absolute; left: 140px; top: 156px; width: 30px; height: 30px; box-sizing: border-box; background: #34c38f; border: 4px solid #8fe3c2; border-radius: 50%; box-shadow: 0 8px 0 #1d7a58"></div>
+<div style="position: absolute; left: 10px; top: 20px; transform-origin: 0 100%; transform: translate(0, -100%) rotateX(-54deg); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8; white-space: nowrap">web</div>
+<div style="position: absolute; left: 10px; top: 92px; transform-origin: 0 100%; transform: translate(0, -100%) rotateX(-54deg); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #e6eaf2; white-space: nowrap">api</div>
+<div style="position: absolute; left: 10px; top: 164px; transform-origin: 0 100%; transform: translate(0, -100%) rotateX(-54deg); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8; white-space: nowrap">db</div>
+</div>
+</div>
+<div style="flex: 1; margin: 0 12px; padding: 10px; background: #0e1219; border: 1px solid #2a3242; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 18px; color: #c7cfdd; white-space: pre">api/
+  server.js
+  router.js
+  <span style="color: #ffffff; background: #16233f">orders/  3 classes</span></div>
+<div style="padding: 10px 12px 12px; font-size: 12px; color: #9aa5b8">api holds the orders component</div>
+</div>
+
+<div style="display: flex; flex-direction: column; background: #121722; border: 1px solid #2a3242; border-radius: 12px; overflow: hidden">
+<div style="padding: 12px 14px 0"><b style="font-size: 14px">3 · Classes</b><br><span style="color: #9aa5b8">Inside orders, and how they connect</span></div>
+<div style="position: relative; height: 230px; overflow: hidden; perspective: 900px">
+<div style="position: absolute; left: 50%; top: 54%; width: 220px; height: 200px; margin-left: -110px; margin-top: -100px; transform: rotateX(54deg); transform-style: preserve-3d; box-sizing: border-box; background: #16233f; border: 3px solid #4c8dff; border-radius: 8px">
+<div aria-hidden="true" style="position: absolute; left: 94px; top: 86px; width: 30px; height: 8px; background: #4c8dff; border-radius: 3px"></div>
+<div aria-hidden="true" style="position: absolute; left: 58px; top: 116px; width: 8px; height: 30px; background: #6f7b90; border-radius: 3px"></div>
+<div style="position: absolute; left: 18px; top: 56px; width: 76px; height: 60px; box-sizing: border-box; background: #f0a03c; border-top: 10px solid #f8cf95; border-radius: 5px; box-shadow: 0 22px 0 #9a6115, 0 0 0 3px #ffffff"></div>
+<div style="position: absolute; left: 124px; top: 60px; width: 70px; height: 54px; box-sizing: border-box; background: #34c38f; border-top: 10px solid #8fe3c2; border-radius: 5px; box-shadow: 0 14px 0 #1d7a58"></div>
+<div style="position: absolute; left: 26px; top: 146px; width: 70px; height: 40px; box-sizing: border-box; border: 3px dashed #8fe3c2; border-radius: 5px"></div>
+<div style="position: absolute; left: 56px; top: 56px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(6px) rotateX(-54deg); padding: 2px 5px; background: #ffffff; border-radius: 5px; color: #10141c; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; white-space: nowrap">OrderService</div>
+<div style="position: absolute; left: 159px; top: 60px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(6px) rotateX(-54deg); padding: 2px 5px; background: #0e1219; border: 1px solid #2a3242; border-radius: 5px; font-family: 'JetBrains Mono', monospace; font-size: 10px; white-space: nowrap">OrderRepo</div>
+<div style="position: absolute; left: 61px; top: 146px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(6px) rotateX(-54deg); padding: 2px 5px; background: #0e1219; border: 1px solid #2a3242; border-radius: 5px; font-family: 'JetBrains Mono', monospace; font-size: 10px; white-space: nowrap">DiscountRule</div>
+</div>
+</div>
+<div style="flex: 1; margin: 0 12px; padding: 10px; background: #0e1219; border: 1px solid #2a3242; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 18px; color: #c7cfdd; white-space: pre"><span style="color: #ffffff; background: #16233f">class OrderService</span>
+class OrderRepo
+interface DiscountRule</div>
+<div style="padding: 10px 12px 12px; font-size: 12px; color: #9aa5b8">Solid line: uses · dashed: fills in a contract</div>
+</div>
+
+<div style="display: flex; flex-direction: column; background: #121722; border: 1px solid #2a3242; border-radius: 12px; overflow: hidden">
+<div style="padding: 12px 14px 0"><b style="font-size: 14px">4 · Methods</b><br><span style="color: #9aa5b8">The class opens into its jobs</span></div>
+<div style="position: relative; height: 230px; overflow: hidden; perspective: 900px">
+<div style="position: absolute; left: 50%; top: 54%; width: 220px; height: 200px; margin-left: -110px; margin-top: -100px; transform: rotateX(54deg); transform-style: preserve-3d; box-sizing: border-box; background: #33260f; border: 4px solid #f0a03c; border-radius: 8px">
+<div aria-hidden="true" style="position: absolute; left: 56px; top: 96px; width: 34px; height: 8px; background: #4c8dff; border-radius: 3px; box-shadow: 0 0 8px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 136px; top: 96px; width: 30px; height: 8px; background: #4c8dff; border-radius: 3px; box-shadow: 0 0 8px #4c8dff"></div>
+<div style="position: absolute; left: 14px; top: 80px; width: 42px; height: 42px; background: #e6eaf2; border-radius: 50%; box-shadow: 0 8px 0 #8a94a8"></div>
+<div style="position: absolute; left: 88px; top: 74px; width: 50px; height: 50px; background: #ffffff; border-radius: 50%; box-shadow: 0 14px 0 #8a94a8, 0 0 0 4px #4c8dff"></div>
+<div style="position: absolute; left: 166px; top: 80px; width: 42px; height: 42px; background: #e6eaf2; border-radius: 50%; box-shadow: 0 8px 0 #8a94a8"></div>
+<div style="position: absolute; left: 113px; top: 74px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(6px) rotateX(-54deg); padding: 2px 5px; background: #ffffff; border-radius: 5px; color: #10141c; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; white-space: nowrap">applyDiscount()</div>
+</div>
+</div>
+<div style="flex: 1; margin: 0 12px; padding: 10px; background: #0e1219; border: 1px solid #2a3242; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 18px; color: #c7cfdd; white-space: pre">class OrderService {
+  listOrders(customer)
+  <span style="color: #ffffff; background: #16233f">applyDiscount(order)</span>
+  save(order)
+}</div>
+<div style="padding: 10px 12px 12px; font-size: 12px; color: #9aa5b8">Glowing lines are the calls between them</div>
+</div>
+
+<div style="display: flex; flex-direction: column; background: #121722; border: 1px solid #4c8dff; border-radius: 12px; overflow: hidden">
+<div style="padding: 12px 14px 0"><b style="font-size: 14px">5 · Code</b><br><span style="color: #9aa5b8">The method opens into its lines</span></div>
+<div style="position: relative; height: 230px; overflow: hidden; perspective: 900px">
+<div style="position: absolute; left: 50%; top: 54%; width: 220px; height: 200px; margin-left: -110px; margin-top: -100px; transform: rotateX(54deg); transform-style: preserve-3d; background: #141b29; border-radius: 8px">
+<div aria-hidden="true" style="position: absolute; left: 104px; top: 140px; width: 10px; height: 60px; background: #4c8dff; border-radius: 3px; box-shadow: 0 0 8px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 30px; top: 132px; width: 84px; height: 10px; background: #263044; border-radius: 3px"></div>
+<div aria-hidden="true" style="position: absolute; left: 30px; top: 40px; width: 10px; height: 100px; background: #263044; border-radius: 3px"></div>
+<div aria-hidden="true" style="position: absolute; left: 104px; top: 70px; width: 10px; height: 72px; background: #4c8dff; border-radius: 3px; box-shadow: 0 0 8px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 104px; top: 70px; width: 90px; height: 10px; background: #4c8dff; border-radius: 3px; box-shadow: 0 0 8px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 184px; top: 10px; width: 10px; height: 70px; background: #4c8dff; border-radius: 3px; box-shadow: 0 0 8px #4c8dff"></div>
+<div style="position: absolute; left: 109px; top: 132px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(4px) rotateX(-54deg); padding: 2px 5px; background: #0e1219; border: 1px solid #4c8dff; border-radius: 5px; font-size: 10px; white-space: nowrap">discount? yes</div>
+<div style="position: absolute; left: 35px; top: 40px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(4px) rotateX(-54deg); padding: 2px 5px; background: #0e1219; border: 1px solid #2a3242; border-radius: 5px; font-size: 10px; color: #c7cfdd; white-space: nowrap">no → as is</div>
+<div style="position: absolute; left: 189px; top: 10px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(4px) rotateX(-54deg); padding: 2px 5px; background: #0e1219; border: 1px solid #4c8dff; border-radius: 5px; font-size: 10px; white-space: nowrap">save()</div>
+</div>
+</div>
+<div style="flex: 1; margin: 0 12px; padding: 10px; background: #0e1219; border: 1px solid #2a3242; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 18px; color: #c7cfdd; white-space: pre">13 rule = rules.for(…)
+<span style="color: #ffffff; background: #16233f">14 if (!rule) return order</span>
+15 total = rule.apply(…)
+16 return save(order)</div>
+<div style="padding: 10px 12px 12px; font-size: 12px; color: #9aa5b8">Each turn in the hallway is a line here</div>
+</div>
+
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 10px 28px; color: #9aa5b8; font-size: 13px">
+<div><b style="color: #e6eaf2">Going in:</b> scroll or pinch to zoom, press Step inside, or choose a line in the code strip.</div>
+<div><b style="color: #e6eaf2">Coming out:</b> the trail at the top, or zoom out. Parents fold back around their members.</div>
+<div><b style="color: #e6eaf2">Grouping:</b> System can group by folder or by layer (screens, logic, storage).</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":680}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

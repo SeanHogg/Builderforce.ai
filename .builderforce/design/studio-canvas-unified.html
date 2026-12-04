@@ -1,0 +1,1671 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Builderforce — one workspace (Studio + Canvas unified)</title>
+<style>
+/* Tokens: the code-visualizer-next palette, so every Builderforce surface reads as one product. */
+:root{
+  --bg:#0d1117;--panel:#12161d;--panel-2:#181d27;--line:#242b37;--text:#e6e9ee;--muted:#9aa4b2;--faint:#6f7a8a;
+  --accent:#4f8cff;--accent-bg:rgba(79,140,255,.14);--accent-bg-2:rgba(79,140,255,.28);--on-accent:#061127;
+  --ok:#3fb27f;--warn:#e3a13b;--bad:#e5636b;
+  --c-idea:#e3a13b;--c-make:#4f8cff;--c-run:#3fb27f;--c-measure:#a07cf0;--c-reach:#e0659a;
+  --shadow:0 8px 28px rgba(0,0,0,.45);
+  /* seat hues: the chip beside a destination says which teammate owns it */
+  --s-brain:#4f8cff;--s-manager:#a07cf0;--s-cto:#2bb5a0;--s-support:#8f86f5;--s-cmo:#e0659a;--s-cfo:#e3a13b;--s-cro:#3fb27f;--s-hr:#ef8a4c;--s-recruiter:#3fb0d8;--s-ceo:#d4b13a;--s-security:#e5636b;
+  --mono:ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+[data-theme="light"]{
+  --bg:#f5f6f8;--panel:#ffffff;--panel-2:#f0f2f5;--line:#dce1e9;--text:#141a24;--muted:#515c6c;--faint:#768294;
+  --accent:#2457d6;--accent-bg:rgba(36,87,214,.09);--accent-bg-2:rgba(36,87,214,.2);--on-accent:#ffffff;
+  --ok:#17875a;--warn:#a96a08;--bad:#c2343f;
+  --c-idea:#b9780c;--c-make:#2457d6;--c-run:#17875a;--c-measure:#7048c8;--c-reach:#c23a76;
+  --shadow:0 8px 28px rgba(20,26,36,.14);
+  --s-brain:#2457d6;--s-manager:#6a3fc4;--s-cto:#0f7f70;--s-support:#5a4fd0;--s-cmo:#c23a76;--s-cfo:#a96a08;--s-cro:#17875a;--s-hr:#b5531a;--s-recruiter:#14799e;--s-ceo:#8a6d0a;--s-security:#c2343f;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.45 var(--sans);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mono{font-family:var(--mono)}
+.cap{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.muted{color:var(--muted)}
+.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.ic.sm{width:13px;height:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel);white-space:nowrap}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:var(--panel-2)}
+.btn.icon{width:28px;padding:0}
+.btn.on{background:var(--accent-bg-2);border-color:transparent}
+.btn:disabled{opacity:.45;cursor:default}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none;display:inline-block}
+.dot.warn{background:var(--warn)}.dot.run{background:var(--accent);animation:pulse 1.2s infinite}.dot.bad{background:var(--bad)}.dot.off{background:var(--faint)}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin .9s linear infinite}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+.seg button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;border:0;border-right:1px solid var(--line);background:none;white-space:nowrap;font-size:12px;color:var(--muted)}
+.seg button:first-child{border-radius:3px 0 0 3px}.seg button:last-child{border-right:0;border-radius:0 3px 3px 0}
+.seg button:hover{background:var(--panel-2);color:var(--text)}
+.seg button.on{background:var(--accent-bg-2);color:var(--text);font-weight:600}
+.seg button .lbl{display:none}.seg button.on .lbl,.seg.labels button .lbl{display:inline}
+.kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid var(--line);border-radius:3px;color:var(--faint)}
+
+/* ---------- shell ---------- */
+/* --navw is the left menu's width: 48px collapsed (icon rail), 236px expanded. The brand cell tracks it so the top-left corner always lines up. */
+#app{--navw:48px;position:relative;display:grid;grid-template-rows:40px minmax(0,1fr);grid-template-columns:var(--navw) minmax(0,1fr);height:100%;transition:grid-template-columns .18s}
+body.navx #app{--navw:236px}
+#top{grid-column:1/3;grid-row:1;display:flex;align-items:center;gap:6px;padding:0 8px 0 0;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
+#brand{width:var(--navw);height:40px;display:flex;align-items:center;gap:9px;padding:0 14px;border:0;border-right:1px solid var(--line);background:none;flex:none;overflow:hidden;transition:width .18s}
+#brand .word{display:none;font-weight:700;white-space:nowrap}
+#brand .beta{display:none;font:600 9.5px var(--mono);letter-spacing:.05em;color:var(--accent);border:1px solid var(--accent-bg-2);border-radius:3px;padding:0 4px;line-height:15px}
+body.navx #brand .word,body.navx #brand .beta{display:inline}
+.logo{width:20px;height:20px;border-radius:5px;background:linear-gradient(135deg,var(--accent),#8a5cf6);display:grid;place-items:center;color:#fff;font:800 11px var(--sans)}
+#crumb{display:flex;align-items:center;gap:2px;min-width:0}
+#crumb button{border:0;background:none;padding:4px 6px;border-radius:4px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+#crumb button:hover{background:var(--panel-2);color:var(--text)}
+#crumb .proj{color:var(--text);font-weight:600;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+#crumb .sep{color:var(--faint)}
+/* the arc, shown ONCE: it is where the project is, and each stage opens its view */
+/* .arcnav is ONE switcher, drawn in the top bar for the app and in a panel header for the destination */
+#arc{margin-left:10px}
+.arcnav{display:flex;align-items:center;gap:0;min-width:0;overflow:hidden}
+.arcnav button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;border:0;background:none;border-radius:4px;font-size:12px;color:var(--muted);white-space:nowrap}
+.arcnav button:hover{background:var(--panel-2);color:var(--text)}
+.arcnav button.on{background:var(--accent-bg);color:var(--text);font-weight:600}
+.arcnav .chev{color:var(--faint);width:12px;height:12px}
+.arcnav .st{width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;flex:none}
+.arcnav .done .st{background:var(--c);border-color:var(--c)}
+.arcnav .now .st{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 25%,transparent)}
+.arcnav .next .st{border-style:dashed}
+#top .right{margin-left:auto;display:flex;align-items:center;gap:4px;flex:none}
+#sync{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;padding:0 6px}
+#update{display:none;align-items:center;gap:6px;height:24px;padding:0 8px;border:1px solid var(--accent);border-radius:12px;background:var(--accent-bg);color:var(--text);font-size:12px}
+#update.show{display:inline-flex}
+.avatar{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#2bb5a0,#2f7fd0);color:#fff;font:600 11px var(--sans);display:grid;place-items:center;border:0;flex:none}
+#paneSeg{display:none}
+body[data-screen="home"] #arc,body[data-screen="home"] #share,body[data-screen="home"] #publish,body[data-screen="home"] #crumb .sep,body[data-screen="home"] #crumb .proj{display:none}
+
+/* ---------- left menu: ONE component, two widths ----------
+   Expanded: New / Search / Home, your apps (Active, Recent), then every destination grouped by
+   arc stage (each group folds and remembers it), then usage, help, you, legal.
+   Collapsed: the same rows as icons; the app list folds away, each stage keeps a hue tick. */
+#rail{grid-column:1;grid-row:2;position:relative;z-index:45;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--panel)}
+#rail .rtop{display:grid;gap:2px;padding:8px 6px 6px}
+#rail .rscroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 6px 8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#rail .rbot{display:grid;gap:2px;padding:6px;border-top:1px solid var(--line)}
+.ritem{position:relative;display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 9px;border:0;border-radius:6px;background:none;color:var(--muted);text-align:left;white-space:nowrap}
+.ritem:hover{background:var(--panel-2);color:var(--text)}
+.ritem.on{background:var(--accent-bg);color:var(--text)}
+.ritem.on::before{content:"";position:absolute;left:-6px;top:7px;bottom:7px;width:3px;border-radius:2px;background:var(--accent)}
+.ritem .ic{width:18px;height:18px}
+.ritem .rl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ritem .seat{flex:none;font:600 9.5px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--seat);border:1px solid color-mix(in srgb,var(--seat) 40%,transparent);border-radius:3px;padding:0 4px;line-height:15px}
+.ritem.new{background:var(--accent);color:var(--on-accent);font-weight:600}
+.ritem.new:hover{background:var(--accent);color:var(--on-accent);filter:brightness(1.1)}
+.ritem.me{height:42px;padding-left:5px}
+.ritem.me .avatar{width:28px;height:28px}
+.ritem.me .who{display:grid;line-height:1.25;min-width:0;flex:1}
+.ritem.me .who b{color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.ritem.me .who small{color:var(--faint);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.ritem.me.on::before{display:none}
+/* stage groups */
+.rstage{margin-top:4px}
+.rstage>.rh{display:flex;align-items:center;gap:8px;width:100%;height:26px;padding:0 9px;border:0;border-radius:4px;background:none;font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.rstage>.rh:hover{color:var(--text)}
+.rstage>.rh .sdot{width:7px;height:7px}
+.rstage>.rh .n{font-weight:400;letter-spacing:0}
+.rstage>.rh .chv{margin-left:auto;width:12px;height:12px;transition:transform .15s}
+.rstage.shut>.rh .chv{transform:rotate(-90deg)}
+.rstage.shut>.rrows{display:none}
+.rrows{display:grid;gap:1px}
+/* your apps */
+.rsess{padding-bottom:6px;margin-bottom:2px;border-bottom:1px solid var(--line)}
+.rsess .rh2{display:flex;align-items:center;gap:6px;padding:8px 9px 3px;font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.rsess .rh2 .dot{width:6px;height:6px}
+.srow{display:flex;align-items:center;border-radius:5px}
+.srow:hover{background:var(--panel-2)}
+.srow.on{background:var(--accent-bg);box-shadow:inset 2px 0 var(--accent)}
+.srow .open{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:30px;padding:0 4px 0 9px;border:0;background:none;color:var(--muted);text-align:left}
+.srow.on .open,.srow .open:hover{color:var(--text)}
+.srow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .sync{font-size:10.5px;color:var(--ok);flex:none}
+.srow .x{flex:none;width:22px;height:22px;margin-right:4px;display:grid;place-items:center;border:0;border-radius:3px;background:none;color:var(--faint);opacity:0}
+.srow:hover .x,.srow.on .x,.srow .x:focus-visible{opacity:1}
+.srow .x:hover{background:var(--panel);color:var(--text)}
+.rsess .more{display:flex;align-items:center;gap:6px;width:100%;height:28px;padding:0 9px;border:0;border-radius:4px;background:none;color:var(--accent);font-size:12px;text-align:left}
+.rsess .more:hover{background:var(--panel-2)}
+.usage{display:grid;gap:5px;padding:6px 9px 8px;font-size:11.5px;color:var(--muted)}
+.usage .ln{display:flex;justify-content:space-between;gap:8px}
+.usage .meter{height:4px;border-radius:2px;background:var(--panel-2);overflow:hidden}
+.usage .meter i{display:block;height:100%;background:var(--accent)}
+.legal{padding:2px 9px 0;font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legal a{color:inherit}
+#navToggle{position:absolute;top:-12px;right:-12px;z-index:3;width:24px;height:24px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--panel);color:var(--muted);box-shadow:0 2px 6px rgba(0,0,0,.18)}
+#navToggle:hover{color:var(--text);border-color:var(--faint)}
+#navToggle .ic{width:13px;height:13px;transition:transform .18s}
+body.navx #navToggle .ic{transform:rotate(180deg)}
+/* collapsed = the icon rail */
+body:not(.navx) .ritem{justify-content:center;padding:0;height:34px}
+body:not(.navx) .ritem .rl,body:not(.navx) .ritem .seat,body:not(.navx) .ritem .kbd,body:not(.navx) .xonly,body:not(.navx) .rstage>.rh{display:none}
+body:not(.navx) .rstage.shut>.rrows{display:grid}
+body:not(.navx) .rstage::before{content:"";display:block;width:16px;height:2px;margin:7px auto 5px;border-radius:1px;background:var(--c)}
+body:not(.navx) .ritem.me{padding:0}
+#userMenu{position:fixed;z-index:75;left:calc(var(--navw) + 8px);bottom:10px;width:260px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:var(--shadow);display:none}
+#userMenu.show{display:block}
+#userMenu .who{display:flex;align-items:center;gap:10px;padding:8px 8px 10px}
+#userMenu .who span:last-child{display:grid;min-width:0}
+#userMenu .who .muted{font-size:11.5px}
+#userMenu .grp{border-top:1px solid var(--line);padding:4px 0}
+#userMenu .grp>button{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 8px;border:0;border-radius:4px;background:none;text-align:left}
+#userMenu .grp>button:hover{background:var(--panel-2)}
+#userMenu .grp>button .kbd,#userMenu .grp>button .tail{margin-left:auto}
+#userMenu .appearance{display:grid;gap:6px;padding:8px}
+#userMenu .appearance .lab{color:var(--muted);font-size:12px}
+#userMenu .appearance .seg{display:grid;grid-template-columns:repeat(3,1fr)}
+#userMenu .appearance .seg button{justify-content:center;height:28px}
+.tip{position:fixed;z-index:60;pointer-events:none;padding:4px 8px;border-radius:4px;background:var(--text);color:var(--bg);font-size:12px;white-space:nowrap;opacity:0;transition:opacity .1s}
+.tip.show{opacity:1}
+
+/* ---------- slide-out panel: a destination opens OVER the work, which stays mounted ----------
+   Three named widths (narrow / wide / full), never a fourth; dragging the edge snaps to one.
+   On an app it opens beside the Brain, so the one composer stays live next to it. */
+#scrim{position:absolute;z-index:38;top:0;right:0;bottom:0;left:0;display:none;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(2px)}
+#scrim.show{display:block}
+#panel{position:absolute;z-index:39;top:0;bottom:0;left:0;display:none;flex-direction:column;min-width:0;max-width:100%;background:var(--bg);border-right:1px solid var(--line);box-shadow:var(--shadow)}
+#panel.show{display:flex;animation:slideIn .18s ease-out}
+#panel.drag{transition:none;user-select:none}
+@keyframes slideIn{from{transform:translateX(-14px);opacity:0}}
+#panel>header{display:flex;align-items:center;gap:12px;height:52px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);background:var(--panel);flex:none;min-width:0}
+#panel .ttl{display:grid;line-height:1.2;min-width:0;flex:none;max-width:40%}
+#panel .ttl .cap{font-size:10px;letter-spacing:.1em}
+#panel .ttl b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pArc{margin:0 auto}
+#panel .acts{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+#pBody{flex:1;min-height:0;display:grid;grid-template-columns:184px minmax(0,1fr)}
+#pBody.solo{grid-template-columns:minmax(0,1fr)}
+#pIndex{display:flex;flex-direction:column;gap:1px;padding:12px 8px;border-right:1px solid var(--line);background:var(--panel);overflow:auto}
+#pBody.solo #pIndex{display:none}
+#pIndex button{display:flex;align-items:center;gap:9px;height:32px;padding:0 10px;border:0;border-radius:5px;background:none;color:var(--muted);text-align:left;white-space:nowrap}
+#pIndex button:hover{background:var(--panel-2);color:var(--text)}
+#pIndex button.on{background:var(--accent-bg);color:var(--text);font-weight:600}
+#pIndex .n{margin-left:auto;font:11px var(--mono);color:var(--faint)}
+#pMain{overflow:auto;padding:24px 28px 48px}
+#pMain .kpis{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+#pMain .phead{display:flex;align-items:flex-end;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+#pMain .phead div{flex:1;min-width:220px}
+#pMain h2{margin:0 0 4px;font-size:20px;font-weight:600}
+#pMain .lede{margin:0;color:var(--muted)}
+#pGrip{position:absolute;top:0;bottom:0;right:-4px;width:8px;cursor:ew-resize;z-index:2}
+#pGrip::after{content:"";position:absolute;top:50%;left:3px;width:2px;height:36px;margin-top:-18px;border-radius:1px;background:var(--line);opacity:0;transition:opacity .15s}
+#pGrip:hover::after,#panel.drag #pGrip::after{opacity:1;background:var(--accent)}
+.lrow{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;align-items:center;gap:2px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin-bottom:8px}
+.lrow .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow .s{grid-column:2;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow .m{grid-row:1/3;grid-column:3;font:12px var(--mono);color:var(--muted);text-align:right;white-space:nowrap}
+.lrow .btn{grid-row:1/3;grid-column:4}
+.lrow .sdot{grid-row:1/3}
+.pfilter{width:100%;max-width:360px;height:30px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+.pempty{display:grid;justify-items:center;gap:8px;max-width:420px;margin:40px auto;padding:28px;border:1px dashed var(--line);border-radius:8px;text-align:center;color:var(--muted)}
+.pempty .ic{width:28px;height:28px;color:var(--faint)}
+.pempty h3{margin:0;font-size:15px;color:var(--text)}
+.pempty p{margin:0 0 6px}
+.prow{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:2px 10px;width:100%;padding:7px 8px;border:0;border-radius:5px;background:none;text-align:left}
+.prow:hover{background:var(--panel-2)}
+.prow.on{background:var(--accent-bg)}
+.prow .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .s{grid-column:2/4;font-size:11.5px;color:var(--faint)}
+.sdot{width:8px;height:8px;border-radius:50%;background:var(--c)}
+
+#main{grid-column:2;grid-row:2;position:relative;min-width:0;min-height:0}
+/* board walkthrough: an anchored card, never a modal — the board stays usable behind it */
+.tour{position:absolute;left:16px;bottom:16px;z-index:5;width:min(360px,calc(100% - 32px));padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:var(--shadow)}
+.tour[hidden]{display:none}
+.tour .cap{color:var(--accent);font-size:10.5px;letter-spacing:.1em}
+.tour h3{margin:4px 0 6px;font-size:15px}
+.tour p{margin:0 0 12px;color:var(--muted)}
+.tour .acts{display:flex;align-items:center;gap:8px}
+.tour .pips{display:flex;gap:4px;margin-right:auto}
+.tour .pips i{width:6px;height:6px;border-radius:50%;background:var(--line)}
+.tour .pips i.on{background:var(--accent)}
+.lane.touring{outline:2px solid var(--c);outline-offset:-2px;background:color-mix(in srgb,var(--c) 9%,transparent)}
+.screen{position:absolute;inset:0;display:none}
+body[data-screen="home"] #home{display:flex}
+body[data-screen="work"] #work{display:grid}
+
+/* ---------- home ---------- */
+#home{flex-direction:column;align-items:center;overflow:auto;padding:min(12vh,110px) 20px 60px}
+#home h1{margin:0 0 8px;font-size:clamp(28px,4.2vw,42px);line-height:1.1;letter-spacing:-.02em;font-weight:700;text-align:center}
+#home .sub{margin:0 0 26px;color:var(--muted);font-size:15px;text-align:center}
+.homeWrap{width:min(720px,100%)}
+.starters{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;justify-content:center}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:12.5px;color:var(--muted)}
+.chip:hover{border-color:var(--faint);color:var(--text)}
+.apps{width:min(980px,100%);margin-top:54px}
+.apps header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.apps header h2{margin:0;font-size:15px}
+.apps header .seg{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden;text-align:left;padding:0}
+.card:hover{border-color:var(--faint)}
+.thumb{height:118px;position:relative;border-bottom:1px solid var(--line);overflow:hidden}
+.thumb i{position:absolute;display:block;border-radius:3px}
+.card .meta{display:grid;gap:4px;padding:10px 12px 12px}
+.card .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .s{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--faint)}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.tag .sdot{width:7px;height:7px}
+
+/* ---------- the ONE composer (home and Brain use the same component) ---------- */
+.composer{border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:var(--shadow);transition:border-color .15s}
+.composer:focus-within{border-color:var(--accent)}
+.composer .ctx{display:none;flex-wrap:wrap;gap:6px;padding:8px 10px 0}
+.composer .ctx.has{display:flex}
+.ctxchip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 4px 0 8px;border:1px solid var(--accent);border-radius:4px;background:var(--accent-bg);font-size:12px}
+.ctxchip button{width:18px;height:18px;border:0;background:none;display:grid;place-items:center;color:var(--muted);padding:0}
+.composer textarea{display:block;width:100%;min-height:52px;max-height:200px;resize:none;border:0;outline:0;background:transparent;padding:12px 14px 4px;font-size:14px;line-height:1.5}
+.composer .bar{display:flex;align-items:center;gap:4px;padding:6px 8px 8px}
+.composer .bar .sp{flex:1}
+.mode{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 6px 0 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel);font-size:12px}
+.send{width:30px;height:30px;border-radius:50%;border:0;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
+.send:disabled{background:var(--panel-2);color:var(--faint);cursor:default}
+.send.stop{background:var(--text);color:var(--bg)}
+.modeMenu{position:absolute;z-index:50;min-width:240px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--panel);box-shadow:var(--shadow);display:none}
+.modeMenu.show{display:block}
+.modeMenu button{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 8px;width:100%;padding:7px 8px;border:0;border-radius:4px;background:none;text-align:left}
+.modeMenu button:hover{background:var(--panel-2)}
+.modeMenu .d{grid-column:2;font-size:11.5px;color:var(--muted)}
+
+/* ---------- workspace ---------- */
+#work{grid-template-columns:minmax(340px,min(36%,460px)) minmax(0,1fr);height:100%}
+#brain{display:grid;grid-template-rows:40px minmax(0,1fr) auto;min-height:0;border-right:1px solid var(--line);background:var(--panel)}
+#brain>header{display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;border-bottom:1px solid var(--line)}
+#brain>header .title{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 6px;border-radius:4px;font-weight:600;min-width:0}
+#brain>header .title:hover{background:var(--panel-2)}
+#brain>header .title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#brain>header .sp{flex:1}
+#thread{overflow:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.msg-you{align-self:flex-end;max-width:88%;padding:9px 13px;border:1px solid var(--line);border-radius:14px 14px 4px 14px;background:var(--panel-2);font-size:13.5px}
+.msg-you .chipline{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.msg-b{font-size:13.5px;line-height:1.6}
+.msg-b p{margin:0 0 8px}.msg-b p:last-child{margin:0}
+.msg-b code{font-family:var(--mono);font-size:12px;padding:1px 4px;border-radius:3px;background:var(--panel-2)}
+.lead{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;margin-bottom:4px}
+.lead .ic{width:14px;height:14px}
+.thinking{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px}
+.thinking .shim{background:linear-gradient(90deg,var(--muted) 0%,var(--text) 50%,var(--muted) 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 1.6s linear infinite}
+@keyframes shim{to{background-position:-200% 0}}
+
+/* work groups: what the Brain DID, as plain verbs; never raw tool output in the chat */
+.work{border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.work>button{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:6px;background:none;text-align:left;color:var(--muted);font-size:12.5px}
+.work>button:hover{background:var(--panel-2)}
+.work>button b{color:var(--text);font-weight:600}
+.work>button .sp{flex:1}
+.work>button .chev{transition:transform .15s}
+.work.open>button .chev{transform:rotate(90deg)}
+.work ol{display:none;list-style:none;margin:0;padding:4px 10px 8px;border-top:1px solid var(--line)}
+.work.open ol{display:block}
+.work li{display:grid;grid-template-columns:16px 58px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:24px;font-size:12px}
+.work li .v{color:var(--muted)}
+.work li .o{font-family:var(--mono);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.work li .t{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.work li .ok{color:var(--ok)}.work li .bad{color:var(--bad)}.work li .wait{color:var(--faint)}
+.work li .ic{width:14px;height:14px}
+.work .raw{grid-column:3/5;font-family:var(--mono);font-size:11px;color:var(--faint);padding:2px 0 4px}
+
+/* question card: the Brain asks before it builds, in one place, never a modal */
+.qcard{border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:var(--shadow)}
+.qcard header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.qcard header b{flex:1;font-size:13.5px}
+.qcard .pager{font-family:var(--mono);font-size:11px;color:var(--faint)}
+.qcard .opts{display:grid;gap:2px;padding:6px}
+.opt{display:grid;grid-template-columns:18px minmax(0,1fr);gap:1px 10px;align-items:start;padding:8px;border:1px solid transparent;border-radius:5px;background:none;text-align:left;width:100%}
+.opt:hover{background:var(--panel-2)}
+.opt.on{border-color:var(--accent);background:var(--accent-bg)}
+.opt .r{margin-top:2px;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--faint)}
+.opt.on .r{border:4px solid var(--accent)}
+.opt .d{grid-column:2;font-size:12px;color:var(--muted)}
+.opt .sw{display:inline-flex;gap:3px;margin-right:6px;vertical-align:-2px}.opt .sw i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.opt input{grid-column:2;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:var(--bg)}
+.qcard footer{display:flex;align-items:center;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}
+.qcard footer .sp{flex:1}
+.qdone{border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.qdone .h{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:12.5px}
+.qdone .row{display:grid;gap:2px;padding:7px 12px;border-top:1px solid var(--line);font-size:12.5px}
+.qdone .row:first-of-type{border-top:0}
+.qdone .row span{font-size:11.5px;color:var(--faint)}
+
+/* checkpoint: a restore point the user can name and go back to */
+.check{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:10px 12px;border:1px solid var(--accent);border-radius:8px;background:var(--accent-bg)}
+.check .ic{color:var(--ok)}
+.check b{font-size:13px}
+.check .s{grid-column:2;font-size:11.5px;color:var(--muted)}
+.check .acts{grid-column:1/4;display:flex;gap:6px;margin-top:8px}
+.check .acts .btn{flex:1}
+.feedback{display:flex;align-items:center;gap:2px;color:var(--faint);font-size:11.5px}
+.feedback .btn{width:24px;height:24px}
+
+.next{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px}
+#brainCompose{padding:8px 10px 10px;border-top:1px solid var(--line)}
+#brainCompose .composer{box-shadow:none;border-radius:8px}
+#brainCompose textarea{min-height:44px;font-size:13.5px;padding:10px 12px 2px}
+
+/* ---------- stage ---------- */
+#stage{display:grid;grid-template-rows:40px minmax(0,1fr) 26px;min-width:0;min-height:0;background:var(--bg)}
+#sbar{display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
+#sbar .tools{display:none;align-items:center;gap:4px;min-width:0;flex:1}
+#sbar .tools.show{display:flex}
+#sbar .sp{flex:1}
+.url{display:flex;align-items:center;gap:6px;height:28px;flex:1;min-width:80px;max-width:520px;padding:0 4px 0 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg);font-size:12px;color:var(--muted);overflow:hidden}
+.url .p{font-family:var(--mono);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.url select{margin-left:auto;border:0;background:none;color:var(--muted);font-size:12px}
+.url select option{background:var(--panel);color:var(--text)}
+#views{flex:none}
+.view{display:none;min-height:0;height:100%;overflow:hidden;position:relative}
+.view.on{display:block}
+
+/* Preview */
+#pvWrap{height:100%;display:grid;place-items:stretch;padding:14px;overflow:auto;transition:padding .2s}
+#pvFrame{margin:0 auto;width:100%;max-width:100%;height:100%;min-height:440px;border:1px solid var(--line);border-radius:8px;overflow:auto;background:var(--panel);position:relative;transition:max-width .25s}
+#pvFrame.tablet{max-width:820px}#pvFrame.phone{max-width:390px}
+.boot{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg)}
+.boot .box{width:min(380px,90%);padding:22px 24px;border:1px solid var(--line);border-radius:8px;background:var(--panel);text-align:center}
+.boot h3{margin:12px 0 4px;font-size:15px}
+.boot p{margin:0 0 14px;color:var(--muted);font-size:12.5px}
+.boot ul{list-style:none;margin:0;padding:0;text-align:left;display:grid;gap:8px;font-size:12.5px}
+.boot li{display:flex;align-items:center;gap:8px;color:var(--faint)}
+.boot li.ok{color:var(--ok)}.boot li.now{color:var(--text);font-weight:600}
+.boot .ring{width:28px;height:28px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);margin:0 auto;animation:spin .9s linear infinite}
+.empty{height:100%;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px}
+.empty b{display:block;color:var(--text);font-size:14px;margin:10px 0 4px}
+
+/* the user's app (content, not chrome: its own palette is intentional) */
+.site{font-family:Georgia,"Times New Roman",serif;color:#2a1a0e;min-height:100%;background:#fffaf2}
+#pvContent{min-height:100%}
+.site nav{display:flex;align-items:center;gap:18px;padding:16px 28px;font:600 13px var(--sans);flex-wrap:wrap}
+.site nav .brandx{font:700 18px Georgia,serif;margin-right:auto;color:#8a2c0d}
+.site nav a{color:#5a3a22;text-decoration:none}
+.site .cta{display:inline-block;padding:9px 16px;border-radius:20px;background:#d1421b;color:#fff;font:600 13px var(--sans);text-decoration:none;border:0}
+.site .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;padding:34px 28px 40px}
+.site h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 12px;color:#3a1606}
+.site .hero p{font:15px/1.5 var(--sans);color:#5a3a22;margin:0 0 18px}
+.site .art{aspect-ratio:1.1;border-radius:18px;background:radial-gradient(circle at 30% 35%,#f6c45a 0 20%,transparent 21%),radial-gradient(circle at 62% 60%,#e9a83c 0 26%,transparent 27%),radial-gradient(circle at 70% 25%,#d1421b 0 8%,transparent 9%),linear-gradient(135deg,#f7dca8,#efb766);box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+.site .menu{padding:10px 28px 30px}
+.site h2{font-size:24px;margin:0 0 14px;color:#3a1606}
+.site .items{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.site .item{padding:14px;border-radius:12px;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.06),0 0 0 1px rgba(90,58,34,.1);font-family:var(--sans)}
+.site .item b{display:block;font:700 15px Georgia,serif;color:#3a1606}
+.site .item span{font-size:12.5px;color:#7a5a42}
+.site .item em{display:block;margin-top:8px;font-style:normal;font-weight:700;color:#d1421b}
+.site .sauce{margin:0 28px 30px;padding:22px;border-radius:16px;background:#3a1606;color:#ffe9c9;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.site .sauce b{font:700 20px Georgia,serif;flex:1;min-width:200px}
+@media (max-width:640px){.site .hero{grid-template-columns:1fr}}
+#pvFrame.phone .site .hero{grid-template-columns:1fr}
+#pvFrame.phone .site nav a:not(.cta){display:none}
+/* Select to edit: the pick becomes a chip in the ONE composer, never a second edit form */
+body.picking .site [data-pick]{cursor:crosshair}
+body.picking .site [data-pick]:hover{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.pickbadge{position:absolute;z-index:5;padding:2px 6px;border-radius:3px;background:var(--accent);color:var(--on-accent);font:600 11px var(--sans);pointer-events:none;display:none}
+
+/* Board: the canvas IS the workflow. Lanes are the arc; cards are the project's parts. */
+#board{height:100%;overflow:auto;background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:18px 18px}
+#lanes{position:relative;display:grid;grid-template-columns:repeat(5,minmax(210px,1fr));gap:0;min-width:1080px;min-height:100%}
+.lane{border-right:1px dashed var(--line);padding:12px 12px 30px;position:relative}
+.lane:last-child{border-right:0}
+.lane.hl{background:color-mix(in srgb,var(--c) 6%,transparent)}
+.lane h4{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.lane h4 .sdot{width:8px;height:8px}
+.lane h4 .n{margin-left:auto;font-family:var(--mono);color:var(--faint);letter-spacing:0}
+.node{position:relative;z-index:1;display:block;width:100%;margin-bottom:12px;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:6px;background:var(--panel);text-align:left;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.node:hover{border-color:var(--faint);border-left-color:var(--c)}
+.node.sel{border-color:var(--accent);border-left-color:var(--c);box-shadow:0 0 0 2px var(--accent-bg-2)}
+.node .k{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--faint);margin-bottom:3px}
+.node .k .ic{width:13px;height:13px}
+.node b{display:block;font-size:13px}
+.node .s{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:var(--muted)}
+.node.ghost{border-style:dashed;border-left-style:dashed;background:transparent;color:var(--muted);box-shadow:none}
+.node.ghost b{font-weight:500}
+#wires{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:visible}
+#wires path{fill:none;stroke:var(--faint);stroke-width:1.3;opacity:.7}
+#wires path.hot{stroke:var(--accent);opacity:1;stroke-width:1.8}
+#bmini{position:absolute;right:14px;bottom:14px;display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--panel);box-shadow:var(--shadow);z-index:3}
+
+/* Code */
+#codeV{display:none;grid-template-columns:220px minmax(0,1fr);height:100%}
+#codeV.on{display:grid}
+#tree{border-right:1px solid var(--line);background:var(--panel);overflow:auto;padding:6px 4px;font-size:12.5px}
+#tree button{display:flex;align-items:center;gap:6px;width:100%;height:24px;padding:0 8px;border:0;border-radius:4px;background:none;text-align:left;color:var(--muted);font-family:var(--mono);font-size:12px}
+#tree button:hover{background:var(--panel-2);color:var(--text)}
+#tree button.on{background:var(--accent-bg);color:var(--text)}
+#tree .ind{padding-left:22px}
+#tree .chg{margin-left:auto;font-size:10px;color:var(--ok)}
+#src{overflow:auto;padding:8px 0;font-family:var(--mono);font-size:12.5px;line-height:20px}
+#src .ln{display:flex;padding-right:12px;border-left:3px solid transparent;white-space:pre}
+#src .ln.add{background:color-mix(in srgb,var(--ok) 10%,transparent);border-left-color:var(--ok)}
+#src .no{width:44px;flex:none;text-align:right;padding-right:14px;color:var(--faint)}
+.k1{color:#c678dd}.k2{color:#61afef}.k3{color:#98c379}.k4{color:#e5c07b}.k5{color:var(--faint)}
+[data-theme="light"] .k1{color:#8b2fc9}[data-theme="light"] .k2{color:#1b62c4}[data-theme="light"] .k3{color:#3b7a1a}[data-theme="light"] .k4{color:#9a6400}
+
+/* Data / Runs / Insights: plain enterprise tables and charts */
+.pad{height:100%;overflow:auto;padding:16px 18px}
+.h2{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.h2 h3{margin:0;font-size:14px}
+.h2 .sp{flex:1}
+table.t{width:100%;border-collapse:collapse;font-size:12.5px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
+table.t th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel-2)}
+table.t td{padding:8px 10px;border-bottom:1px solid var(--line)}
+table.t tr:last-child td{border-bottom:0}
+table.t td.num{font-family:var(--mono);text-align:right}
+.tabs2{display:flex;gap:2px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.tabs2 button{height:30px;padding:0 10px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font-size:12.5px}
+.tabs2 button.on{border-bottom-color:var(--accent);color:var(--text);font-weight:600}
+.run{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin-bottom:8px}
+.run .s{grid-column:2/4;font-size:11.5px;color:var(--faint)}
+.run.failed{border-color:color-mix(in srgb,var(--bad) 50%,var(--line))}
+.run .err{grid-column:2/4;margin-top:6px;padding:8px 10px;border-radius:4px;background:color-mix(in srgb,var(--bad) 8%,var(--bg));font-family:var(--mono);font-size:11.5px;color:var(--bad);white-space:pre-wrap}
+.run .acts{grid-column:2/4;display:flex;gap:6px;margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{padding:12px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.kpi .l{font-size:11.5px;color:var(--muted)}
+.kpi .v{font-size:22px;font-weight:600;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.kpi .d{font-size:11.5px;color:var(--ok)}.kpi .d.neg{color:var(--bad)}
+.chart{padding:12px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin-bottom:12px}
+.chart svg{display:block;width:100%;height:180px}
+.chart .ax{stroke:var(--line)}
+.chart .xl{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;color:var(--faint);margin-top:4px}
+.chart .bar{fill:var(--accent)}.chart .bar2{fill:var(--accent-bg-2)}
+.insight{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);margin-bottom:8px}
+.insight .ic{color:var(--warn)}
+.insight .s{grid-column:2;font-size:12px;color:var(--muted)}
+
+/* status bar */
+#status{display:flex;align-items:center;gap:14px;padding:0 10px;border-top:1px solid var(--line);background:var(--panel);font-size:11.5px;color:var(--muted)}
+#status button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;color:inherit;padding:0 2px;height:22px;border-radius:3px}
+#status button:hover{color:var(--text);background:var(--panel-2)}
+#status .sp{flex:1}
+#status .ic{width:13px;height:13px}
+
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;transition:.2s;padding:8px 14px;border-radius:6px;background:var(--text);color:var(--bg);font-size:12.5px;z-index:80;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* palette */
+#pal{position:fixed;inset:0;z-index:90;display:none;align-items:flex-start;justify-content:center;padding-top:12vh;background:rgba(0,0,0,.35)}
+#pal.show{display:flex}
+#pal .box{width:min(560px,92vw);border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:var(--shadow);overflow:hidden}
+#pal input{width:100%;height:44px;padding:0 14px;border:0;border-bottom:1px solid var(--line);background:none;outline:0;font-size:14px}
+#pal .res{max-height:320px;overflow:auto;padding:4px}
+#pal .res button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:4px;background:none;text-align:left}
+#pal .res button:hover,#pal .res button.on{background:var(--accent-bg)}
+#pal .res .k{margin-left:auto;font-size:11px;color:var(--faint)}
+
+/* ---------- responsive ---------- */
+@media (max-width:1100px){
+  #arc button .lbl,#pArc button .lbl{display:none}#arc button.on .lbl,#pArc button.on .lbl{display:inline}
+  /* not enough room to push the work aside: the expanded menu floats over it instead */
+  body.navx #app{--navw:48px}
+  body.navx #brand .word,body.navx #brand .beta{display:none}
+  /* top:0 — an absolutely placed grid item measures from its own grid area (row 2), not from #app */
+  body.navx #rail{position:absolute;left:0;top:0;bottom:0;width:236px;box-shadow:var(--shadow)}
+}
+@media (max-width:900px){
+  #paneSeg{display:inline-flex}
+  #work{grid-template-columns:minmax(0,1fr)}
+  body[data-pane="chat"] #stage,body[data-pane="stage"] #brain{display:none}
+  #brain{border-right:0}
+  #share,#sync .lbl{display:none}
+  #codeV{grid-template-columns:minmax(0,1fr)}#tree{display:none}
+  #stModel{display:none}
+  #sbar{overflow-x:auto}#sbar .tools{flex:none}
+}
+@media (max-width:640px){
+  #app{grid-template-columns:minmax(0,1fr)}
+  /* phone: the menu is a drawer from the brand button, always drawn expanded */
+  #rail,body.navx #rail{position:fixed;z-index:70;left:0;top:40px;bottom:0;width:min(280px,86vw);transform:translateX(-105%);transition:transform .2s}
+  body.railopen #rail{transform:none;box-shadow:var(--shadow)}
+  #navToggle{display:none}
+  #userMenu{left:8px;bottom:64px}
+  #top{grid-column:1}#brand{width:44px;padding:0 12px}
+  #main{grid-column:1}
+  #panel{width:100%!important;left:0!important}#scrim{left:0!important}
+  #panel>header{gap:8px;padding:0 6px 0 12px}#panel .ttl{max-width:none;flex:1}#pArc,#pWidth{display:none}
+  #pBody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  #pIndex{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:6px}
+  #pMain{padding:16px 14px 40px}
+  .lrow{grid-template-columns:10px minmax(0,1fr) auto}.lrow .m{display:none}.lrow .btn{grid-column:3}
+  #arc{display:none}
+  #crumb{flex:1;min-width:0}#crumb .proj{max-width:100%}#crumb .proj span{overflow:hidden;text-overflow:ellipsis}
+  #publish{padding:0 8px}
+  #crumb #wsBtn,#crumb .sep,#sync{display:none}
+  #status{gap:8px}
+  #home{padding-top:48px}
+  .url{display:none}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-screen="home" data-pane="chat" data-view="preview">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 16 16"><path d="M2.5 7.2 8 2.5l5.5 4.7V13a.5.5 0 0 1-.5.5h-3.2V9.7H6.2v3.8H3a.5.5 0 0 1-.5-.5z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+    <symbol id="i-store" viewBox="0 0 16 16"><path d="M2.5 6 3.5 2.5h9l1 3.5M2.5 6h11M2.5 6v1a1.8 1.8 0 0 0 3.6 0 1.8 1.8 0 0 0 3.6 0 1.8 1.8 0 0 0 3.6 0V6M3.5 8.5v5h9v-5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 16 16"><path d="M8 4c-1.5-1-3.5-1.3-5.5-1v9.5c2-.3 4 0 5.5 1 1.5-1 3.5-1.3 5.5-1V3c-2-.3-4 0-5.5 1zm0 0v9.5"/></symbol>
+    <symbol id="i-team" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.3"/><path d="M1.8 13.2a4.3 4.3 0 0 1 8.4 0M10.5 3.4a2.2 2.2 0 0 1 0 4.2M12 9.3a4 4 0 0 1 2.2 3.9"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M14.2 8h-1.6M3.4 8H1.8M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1M12.4 12.4l-1.1-1.1M4.7 4.7 3.6 3.6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><path d="M6.3 6.3a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.4"/><circle cx="8" cy="11.4" r=".5" fill="currentColor"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.3"/><path d="m10.2 10.2 3.3 3.3"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M14.5 8h-1.6M3.1 8H1.5M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1M12.6 12.6l-1.1-1.1M4.5 4.5 3.4 3.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8z"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-send" viewBox="0 0 16 16"><path d="M8 13V3.5M3.8 7.5 8 3.3l4.2 4.2"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 16 16"><rect x="5.8" y="2" width="4.4" height="7.5" rx="2.2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 16 16"><path d="M12.5 7.5 7.8 12.2a3 3 0 0 1-4.2-4.2l5-5a2 2 0 0 1 2.8 2.8l-5 5a1 1 0 0 1-1.4-1.4L9.5 4.9"/></symbol>
+    <symbol id="i-board" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="4.4" height="4" rx="1"/><rect x="9.8" y="9.5" width="4.4" height="4" rx="1"/><path d="M6.2 4.5H8a1 1 0 0 1 1 1V10a1 1 0 0 0 .8 1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></symbol>
+    <symbol id="i-code" viewBox="0 0 16 16"><path d="m5.5 4.5-3.5 3.5 3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/></symbol>
+    <symbol id="i-db" viewBox="0 0 16 16"><ellipse cx="8" cy="3.8" rx="5" ry="1.8"/><path d="M3 3.8v8.4c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V3.8M3 8c0 1 2.2 1.8 5 1.8S13 9 13 8"/></symbol>
+    <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.2v9.6L12.5 8z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 16 16"><path d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></symbol>
+    <symbol id="i-fwd" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5"/></symbol>
+    <symbol id="i-reload" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.8h-2.8"/></symbol>
+    <symbol id="i-desk" viewBox="0 0 16 16"><rect x="1.8" y="2.8" width="12.4" height="8.4" rx="1"/><path d="M6 13.5h4M8 11.2v2.3"/></symbol>
+    <symbol id="i-tab" viewBox="0 0 16 16"><rect x="3" y="1.8" width="10" height="12.4" rx="1.2"/><path d="M7 12h2"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 16 16"><rect x="4.5" y="1.8" width="7" height="12.4" rx="1.3"/><path d="M7.2 12h1.6"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 16 16"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3.5a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5h3.5"/></symbol>
+    <symbol id="i-pick" viewBox="0 0 16 16"><path d="m3 3 3.5 10 1.6-4.4L12.5 7z"/><path d="m8.5 8.5 4 4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.2 8.4 3 3 6.6-6.8"/></symbol>
+    <symbol id="i-checkc" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.4 8.2 1.9 1.9 3.4-3.6"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2.2 14.3 13H1.7z"/><path d="M8 6.5v3"/><circle cx="8" cy="11.2" r=".5" fill="currentColor"/></symbol>
+    <symbol id="i-err" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m6 6 4 4M10 6l-4 4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.8h5.2L12 4.6v9.1a.5.5 0 0 1-.5.5h-7.5a.5.5 0 0 1-.5-.5V2.3a.5.5 0 0 1 .5-.5zM9 1.8v3h3"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.8 4a1 1 0 0 1 1-1h3.3l1.4 1.5h5.7a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-pkg" viewBox="0 0 16 16"><path d="M8 1.8 13.5 4.8v6.4L8 14.2 2.5 11.2V4.8zM2.5 4.8 8 7.8l5.5-3M8 7.8v6.4"/></symbol>
+    <symbol id="i-term" viewBox="0 0 16 16"><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1"/><path d="m4.5 6.3 2 1.7-2 1.7M8 10.2h3.5"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 16 16"><path d="M4.5 2.5h7v11L8 10.8l-3.5 2.7z"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5 6.5H10a3 3 0 0 1 0 6H6.5M5 6.5 7.5 4M5 6.5 7.5 9"/></symbol>
+    <symbol id="i-up" viewBox="0 0 16 16"><path d="M5 7.5V14M5 7.5H2.8L5 2.5l2.2 5zM11 4.5V13l2.5-1"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1"/><path d="M3 10.5V3a.5.5 0 0 1 .5-.5H11"/></symbol>
+    <symbol id="i-idea" viewBox="0 0 16 16"><path d="M5.8 11.5h4.4M6.3 13.8h3.4M8 1.8a4.2 4.2 0 0 0-2.4 7.7c.4.3.6.8.6 1.3v.7h3.6v-.7c0-.5.2-1 .6-1.3A4.2 4.2 0 0 0 8 1.8z"/></symbol>
+    <symbol id="i-mega" viewBox="0 0 16 16"><path d="M2.5 6.5v3h2l5 3V3.5l-5 3zM12 5.8a3 3 0 0 1 0 4.4"/></symbol>
+    <symbol id="i-share" viewBox="0 0 16 16"><circle cx="4" cy="8" r="1.8"/><circle cx="12" cy="4" r="1.8"/><circle cx="12" cy="12" r="1.8"/><path d="m5.6 7.1 4.8-2.3M5.6 8.9l4.8 2.3"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".9" fill="currentColor"/><circle cx="8" cy="8" r=".9" fill="currentColor"/><circle cx="12.5" cy="8" r=".9" fill="currentColor"/></symbol>
+    <symbol id="i-history" viewBox="0 0 16 16"><path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8M2.5 2.5v2.8h2.8M8 5v3.2l2.2 1.4"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 16 16"><path d="M8 1.8 9.4 6.6 14.2 8 9.4 9.4 8 14.2 6.6 9.4 1.8 8l4.8-1.4z"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="12.4" height="11" rx="1"/><path d="M6.2 2.5v11"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 16 16"><path d="M9.5 2.2c2.3-.6 4.3-.4 4.3-.4s.2 2-.4 4.3a8 8 0 0 1-2.7 3.9L8 12.5 3.5 8l2.5-2.7a8 8 0 0 1 3.5-3.1zM5.5 10.5 3 13M3.5 8 1.8 7.5l2-2h2.5M8 12.5l.5 1.7 2-2V9.7"/><circle cx="10.3" cy="5.7" r="1.1"/></symbol>
+    <symbol id="i-kanban" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="12.4" height="11" rx="1"/><path d="M6 2.5v11M10 2.5v11M3.4 5h1.2M7.4 5h1.2M7.4 7.4h1.2M11.4 5h1.2"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7" rx="1"/><path d="M6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/></symbol>
+    <symbol id="i-bug" viewBox="0 0 16 16"><ellipse cx="8" cy="9" rx="3.3" ry="4.2"/><path d="M8 4.8V13M5.8 3.5 6.8 5M10.2 3.5 9.2 5M4.7 8H2.3M13.7 8h-2.4M4.9 11.2 3 12.6M11.1 11.2 13 12.6"/></symbol>
+    <symbol id="i-siren" viewBox="0 0 16 16"><path d="M4 12.5V9a4 4 0 0 1 8 0v3.5M2.5 12.5h11M8 2v1.5M3.2 4.2l1 1M12.8 4.2l-1 1"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.6"/><circle cx="12.5" cy="3.8" r="1.6"/><circle cx="12.5" cy="12.2" r="1.6"/><path d="M5.1 8h2.4V3.8h3.4M7.5 8v4.2h3.4"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 16 16"><rect x="1.8" y="3.5" width="12.4" height="9" rx="1"/><path d="m2.2 4.2 5.8 4.5 5.8-4.5"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><path d="M9.8 5.8c-.4-.6-1.1-.9-1.8-.9-1 0-1.8.6-1.8 1.4 0 1.9 3.8 1 3.8 3 0 .8-.9 1.4-2 1.4-.8 0-1.5-.3-1.9-.9M8 3.8v1.1M8 11.1v1.1"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 16 16"><path d="M2 12 6 8l2.5 2.5L14 5M10.5 5H14v3.5"/></symbol>
+    <symbol id="i-grad" viewBox="0 0 16 16"><path d="M1.5 6.2 8 3l6.5 3.2L8 9.4zM4.2 7.6v3.2c1 .9 2.4 1.4 3.8 1.4s2.8-.5 3.8-1.4V7.6M14.5 6.2v3.6"/></symbol>
+    <symbol id="i-adduser" viewBox="0 0 16 16"><circle cx="6.5" cy="5.5" r="2.5"/><path d="M2 13.2a4.5 4.5 0 0 1 9 0M12.5 5.5v4M10.5 7.5h4"/></symbol>
+    <symbol id="i-brief" viewBox="0 0 16 16"><rect x="1.8" y="4.5" width="12.4" height="8.7" rx="1"/><path d="M5.8 4.5V3a.8.8 0 0 1 .8-.8h2.8a.8.8 0 0 1 .8.8v1.5M1.8 8.3h12.4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M8 1.8 13 3.6v4c0 3-2.1 5.4-5 6.6-2.9-1.2-5-3.6-5-6.6v-4z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 16 16"><path d="M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 16 16"><path d="M8 2.5v11M4.5 13.5h7M3 4.5h10M4.5 4.5 2.3 9.2a2.3 2.3 0 0 0 4.4 0zM11.5 4.5 9.3 9.2a2.3 2.3 0 0 0 4.4 0z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><circle cx="8" cy="8" r="3.2"/><circle cx="8" cy="8" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 16 16"><path d="M6 2v3M10 2v3M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0zM8 11v3"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="12.4" height="11" rx="1"/><path d="M6.5 2.5v11"/><path d="M2.6 3.3h3.1v9.4H2.6z" fill="currentColor" stroke="none" opacity=".35"/></symbol>
+    <symbol id="i-wide" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="12.4" height="11" rx="1"/><path d="M11 2.5v11"/><path d="M2.6 3.3h7.6v9.4H2.6z" fill="currentColor" stroke="none" opacity=".35"/></symbol>
+    <symbol id="i-full" viewBox="0 0 16 16"><rect x="1.8" y="2.5" width="12.4" height="11" rx="1"/><path d="M2.6 3.3h10.8v9.4H2.6z" fill="currentColor" stroke="none" opacity=".35"/></symbol>
+  </defs>
+</svg>
+
+<div id="app">
+  <header id="top">
+    <button id="brand" aria-label="Builderforce — home"><span class="logo">B</span><span class="word">Builderforce.ai</span><span class="beta">BETA</span></button>
+    <nav id="crumb" aria-label="Where you are">
+      <button id="wsBtn">Builderforce.AI<svg class="ic sm"><use href="#i-down"/></svg></button>
+      <span class="sep">/</span>
+      <button class="proj" id="projBtn" title="Switch app"><span id="projName">Jamaican patties shop</span><svg class="ic sm"><use href="#i-down"/></svg></button>
+    </nav>
+    <nav id="arc" class="arcnav" aria-label="Where this app is in Idea → Make → Run → Measure → Reach"></nav>
+    <div class="right">
+      <span class="seg labels" id="paneSeg" role="group" aria-label="Pane"><button data-pane="chat" class="on"><span class="lbl">Brain</span></button><button data-pane="stage"><span class="lbl">App</span></button></span>
+      <button id="update" title="A new version of Builderforce is ready">New version · <b>Reload</b></button>
+      <span id="sync"><span class="dot"></span><span class="lbl">Saved</span></span>
+      <button class="btn ghost" id="share"><svg class="ic"><use href="#i-share"/></svg>Share</button>
+      <button class="btn primary" id="publish"><svg class="ic"><use href="#i-rocket"/></svg>Publish</button>
+    </div>
+  </header>
+
+  <nav id="rail" aria-label="Builderforce">
+    <button id="navToggle" aria-controls="rail" aria-expanded="false" data-tip="Expand menu · Ctrl B"><svg class="ic"><use href="#i-chev"/></svg></button>
+    <div class="rtop">
+      <button class="ritem new" data-rail="new" data-tip="New app"><svg class="ic"><use href="#i-plus"/></svg><span class="rl">New app</span></button>
+      <button class="ritem" id="search" data-rail="search" data-tip="Search or run · Ctrl K" aria-label="Search and run commands"><svg class="ic"><use href="#i-search"/></svg><span class="rl">Search</span><span class="kbd">Ctrl K</span></button>
+      <button class="ritem on" data-rail="home" data-tip="Home"><svg class="ic"><use href="#i-home"/></svg><span class="rl">Home</span></button>
+    </div>
+    <div class="rscroll">
+      <section class="rsess xonly" id="rSess" aria-label="Your apps"></section>
+      <div id="rStages"></div>
+    </div>
+    <div class="rbot">
+      <div class="usage xonly" aria-label="Usage this month"><span class="ln"><span>Builds this month</span><span class="mono">62 / 100</span></span><span class="meter"><i style="width:62%"></i></span></div>
+      <button class="ritem" data-rail="help" data-tip="Help and feedback"><svg class="ic"><use href="#i-help"/></svg><span class="rl">Help and feedback</span></button>
+      <button class="ritem me" data-rail="me" data-tip="Account, appearance and settings" aria-haspopup="menu" aria-expanded="false"><span class="avatar">SH</span><span class="who rl"><b>Sean Hogg</b><small>Enterprise · BuilderForce.AI</small></span></button>
+      <div class="legal xonly">© 2026 · UI 2026.10.107 · <a href="#" onclick="return false">Terms</a> · <a href="#" onclick="return false">Privacy</a></div>
+    </div>
+  </nav>
+  <div id="userMenu" role="menu" aria-label="Account">
+    <div class="who"><span class="avatar">SH</span><span><b>Sean Hogg</b><span class="muted">Enterprise · BuilderForce.AI</span></span></div>
+    <div class="grp">
+      <button role="menuitem" data-u="account"><svg class="ic"><use href="#i-gear"/></svg>Account settings<span class="kbd">Ctrl ,</span></button>
+      <button role="menuitem" data-u="usage"><svg class="ic"><use href="#i-chart"/></svg>Usage and plan</button>
+      <button role="menuitem" data-u="workspace"><svg class="ic"><use href="#i-team"/></svg>Switch workspace<svg class="ic sm tail"><use href="#i-chev"/></svg></button>
+    </div>
+    <div class="grp appearance">
+      <span class="lab">Appearance</span>
+      <span class="seg labels" id="themeSeg" role="radiogroup" aria-label="Appearance">
+        <button role="radio" data-t="dark"><svg class="ic"><use href="#i-moon"/></svg><span class="lbl">Dark</span></button>
+        <button role="radio" data-t="light"><svg class="ic"><use href="#i-sun"/></svg><span class="lbl">Light</span></button>
+        <button role="radio" data-t="system"><svg class="ic"><use href="#i-desk"/></svg><span class="lbl">System</span></button>
+      </span>
+    </div>
+    <div class="grp">
+      <button role="menuitem" data-u="updates"><svg class="ic"><use href="#i-spark"/></svg>What’s new</button>
+      <button role="menuitem" data-u="docs"><svg class="ic"><use href="#i-book"/></svg>Documentation</button>
+    </div>
+    <div class="grp"><button role="menuitem" data-u="out"><svg class="ic"><use href="#i-back"/></svg>Log out</button></div>
+  </div>
+
+  <main id="main">
+    <div id="scrim"></div>
+    <aside id="panel" aria-labelledby="pTitle">
+      <header>
+        <div class="ttl"><span class="cap" id="pCrumb">Workspace</span><b id="pTitle">Quality</b></div>
+        <nav id="pArc" class="arcnav" aria-label="Stage"></nav>
+        <div class="acts">
+          <button class="btn ghost" id="pProj" data-tip="New items are created under this app"><svg class="ic"><use href="#i-apps"/></svg><span id="pProjName">Jamaican patties shop</span><svg class="ic sm"><use href="#i-down"/></svg></button>
+          <span class="seg" id="pWidth" role="radiogroup" aria-label="Panel width">
+            <button role="radio" data-w="sheet" data-tip="Narrow"><svg class="ic"><use href="#i-sheet"/></svg></button>
+            <button role="radio" data-w="wide" data-tip="Wide"><svg class="ic"><use href="#i-wide"/></svg></button>
+            <button role="radio" data-w="full" data-tip="Full width"><svg class="ic"><use href="#i-full"/></svg></button>
+          </span>
+          <button class="btn icon ghost" id="pClose" data-tip="Close · Esc" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+        </div>
+      </header>
+      <div id="pBody"><nav id="pIndex" aria-label="Sections"></nav><div id="pMain"></div></div>
+      <div id="pGrip" role="separator" aria-orientation="vertical" aria-label="Resize panel" tabindex="0"></div>
+    </aside>
+
+    <!-- HOME: one composer, then your apps -->
+    <section class="screen" id="home" aria-label="Home">
+      <h1>What will you build?</h1>
+      <p class="sub">Describe it. The Brain plans it, builds it, runs it in your browser and publishes it.</p>
+      <div class="homeWrap">
+        <div id="homeCompose"></div>
+        <div class="starters" id="starters"></div>
+      </div>
+      <section class="apps" aria-label="Your apps">
+        <header><h2>Your apps</h2><span class="muted" id="appsCount"></span>
+          <span class="seg labels" role="group" aria-label="Filter"><button class="on" data-f="all"><span class="lbl">All</span></button><button data-f="make"><span class="lbl">Making</span></button><button data-f="run"><span class="lbl">Live</span></button></span>
+        </header>
+        <div class="grid" id="appGrid"></div>
+      </section>
+    </section>
+
+    <!-- WORKSPACE: Brain left, stage right — Studio and Canvas are views of this one shell -->
+    <section class="screen" id="work" aria-label="Workspace">
+      <aside id="brain" aria-label="Brain">
+        <header>
+          <button class="title" id="threadBtn"><svg class="ic" style="color:var(--accent)"><use href="#i-spark"/></svg><span id="threadName">Build the storefront</span><svg class="ic sm"><use href="#i-down"/></svg></button>
+          <span class="sp"></span>
+          <button class="btn icon ghost" data-tip="History and restore points" id="histBtn"><svg class="ic"><use href="#i-history"/></svg></button>
+          <button class="btn icon ghost" data-tip="New conversation" id="newThread"><svg class="ic"><use href="#i-plus"/></svg></button>
+        </header>
+        <div id="thread" aria-live="polite"></div>
+        <div>
+          <div class="next" id="nextSteps"></div>
+          <div id="brainCompose"></div>
+        </div>
+      </aside>
+
+      <section id="stage" aria-label="Your app">
+        <div id="sbar">
+          <span class="seg" id="views" role="tablist" aria-label="View"></span>
+          <div class="tools" data-for="preview">
+            <button class="btn icon ghost" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+            <button class="btn icon ghost" aria-label="Forward"><svg class="ic"><use href="#i-fwd"/></svg></button>
+            <button class="btn icon ghost" id="reload" aria-label="Reload"><svg class="ic"><use href="#i-reload"/></svg></button>
+            <div class="url"><span class="dot" id="urlDot"></span><span class="p" id="urlText">patties.preview.builderforce.ai</span>
+              <select id="route" aria-label="Page"><option>/</option><option>/menu</option><option>/sauce</option><option>/order</option></select></div>
+            <span class="sp"></span>
+            <button class="btn ghost" id="pickBtn"><svg class="ic"><use href="#i-pick"/></svg>Select to edit</button>
+            <span class="seg" id="device" role="group" aria-label="Device">
+              <button class="on" data-d="desk" aria-label="Desktop"><svg class="ic"><use href="#i-desk"/></svg></button>
+              <button data-d="tablet" aria-label="Tablet"><svg class="ic"><use href="#i-tab"/></svg></button>
+              <button data-d="phone" aria-label="Phone"><svg class="ic"><use href="#i-phone"/></svg></button>
+            </span>
+            <button class="btn icon ghost" aria-label="Open in a new tab"><svg class="ic"><use href="#i-ext"/></svg></button>
+          </div>
+          <div class="tools" data-for="board">
+            <span class="muted" style="font-size:12px">The canvas is the workflow — every part of the app on the Idea → Reach arc.</span>
+            <span class="sp"></span>
+            <button class="btn ghost" id="addCard"><svg class="ic"><use href="#i-plus"/></svg>Add</button>
+          </div>
+          <div class="tools" data-for="code">
+            <span class="mono muted" style="font-size:12px" id="codePath">src/App.jsx</span><span class="sp"></span>
+            <button class="btn ghost" id="diffBtn"><svg class="ic"><use href="#i-history"/></svg>Last change</button>
+            <button class="btn ghost"><svg class="ic"><use href="#i-pkg"/></svg>Download</button>
+          </div>
+          <div class="tools" data-for="data"><span class="sp"></span><button class="btn ghost"><svg class="ic"><use href="#i-plus"/></svg>Table</button></div>
+          <div class="tools" data-for="runs"><span class="sp"></span><button class="btn ghost" id="runAgain"><svg class="ic"><use href="#i-play"/></svg>Run build</button></div>
+          <div class="tools" data-for="insights"><span class="sp"></span><span class="seg labels"><button class="on"><span class="lbl">7 days</span></button><button><span class="lbl">30 days</span></button></span></div>
+        </div>
+
+        <div id="views-body" style="min-height:0">
+          <div class="view" data-view="preview"><div id="pvWrap"><div id="pvFrame"><div class="pickbadge" id="pickBadge"></div><div id="pvContent"></div></div></div></div>
+          <div class="view" data-view="board"><div id="board"><div id="lanes"><svg id="wires"></svg></div></div>
+            <div class="tour" id="tour" role="region" aria-label="Board walkthrough" hidden></div>
+            <div id="bmini"><button class="btn icon ghost" aria-label="Fit"><svg class="ic"><use href="#i-fit"/></svg></button><button class="btn icon ghost" aria-label="Zoom out">−</button><button class="btn icon ghost" aria-label="Zoom in">+</button></div></div>
+          <div class="view" data-view="code"><div id="codeV" class="on"><nav id="tree" aria-label="Files"></nav><div id="src"></div></div></div>
+          <div class="view" data-view="data"><div class="pad" id="dataV"></div></div>
+          <div class="view" data-view="runs"><div class="pad" id="runsV"></div></div>
+          <div class="view" data-view="insights"><div class="pad" id="insV"></div></div>
+        </div>
+
+        <footer id="status">
+          <button id="stRun"><span class="dot" id="stDot"></span><span id="stText">Running</span></button>
+          <button id="stProb"><svg class="ic"><use href="#i-checkc"/></svg><span id="probText">No problems</span></button>
+          <span class="sp"></span>
+          <span class="mono" id="stModel">Brain · Plan Opus · Code Sonnet</span>
+          <button id="stTerm"><svg class="ic"><use href="#i-term"/></svg>Terminal</button>
+        </footer>
+      </section>
+    </section>
+  </main>
+</div>
+
+<div class="modeMenu" id="modeMenu" role="menu"></div>
+<div class="tip" id="tip"></div>
+<div id="toast" role="status"></div>
+<div id="pal" role="dialog" aria-label="Search and run"><div class="box"><input id="palIn" placeholder="Search apps, files, views, or ask the Brain…"><div class="res" id="palRes"></div></div></div>
+
+<script>
+(() => {
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const ic = (id, cls = '') => `<svg class="ic ${cls}"><use href="#i-${id}"/></svg>`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms * SPEED));
+let SPEED = 1;
+
+/* ---------------- registry data (one place: arc, views, modes, suggestions) ---------------- */
+const ARC = [
+  { id: 'idea', label: 'Idea', c: 'var(--c-idea)', view: 'board' },
+  { id: 'make', label: 'Make', c: 'var(--c-make)', view: 'preview' },
+  { id: 'run', label: 'Run', c: 'var(--c-run)', view: 'runs' },
+  { id: 'measure', label: 'Measure', c: 'var(--c-measure)', view: 'insights' },
+  { id: 'reach', label: 'Reach', c: 'var(--c-reach)', view: 'board' },
+];
+const VIEWS = [
+  { id: 'board', label: 'Board', icon: 'board' },
+  { id: 'preview', label: 'Preview', icon: 'eye' },
+  { id: 'code', label: 'Code', icon: 'code' },
+  { id: 'data', label: 'Data', icon: 'db' },
+  { id: 'runs', label: 'Runs', icon: 'play' },
+  { id: 'insights', label: 'Insights', icon: 'chart' },
+];
+const MODES = [
+  { id: 'build', label: 'Build', icon: 'spark', d: 'Plans, writes the code and runs it.' },
+  { id: 'plan', label: 'Plan', icon: 'idea', d: 'Talks it through and writes the plan. Changes nothing.' },
+  { id: 'ask', label: 'Ask', icon: 'help', d: 'Answers questions about this app.' },
+];
+// next-step suggestions are fixed registry data per view — never a model call
+const NEXT = {
+  board: ['Capture the idea', 'Plan a customer interview', 'Design an experiment'],
+  preview: ['Polish the design', 'Make it work on phones', 'Write real copy', 'Add online ordering'],
+  code: ['Explain this file', 'Add tests', 'Fix errors'],
+  data: ['Add a table', 'Import a spreadsheet'],
+  runs: ['Fix the failed build', 'Set up a deploy target'],
+  insights: ['Why did orders drop Wednesday?', 'Set a weekly goal'],
+};
+const STARTERS = ['Landing page', 'Booking app', 'Internal dashboard', 'Online store', 'Customer portal'];
+const APPS = [
+  { name: 'Jamaican patties shop', stage: 'make', when: 'Edited 4 min ago', hue: ['#f7dca8', '#d1421b', '#3a1606'] },
+  { name: 'Retrospective board for agile teams', stage: 'run', when: 'Live · 212 visits this week', hue: ['#e7eefc', '#2457d6', '#141a24'] },
+  { name: 'Markdown viewer', stage: 'make', when: 'Edited yesterday', hue: ['#f0f2f5', '#515c6c', '#141a24'] },
+  { name: 'Renewal portal', stage: 'measure', when: 'Live · conversion 4.1%', hue: ['#e9f7f0', '#17875a', '#0f2a1f'] },
+  { name: 'Booking app — barber', stage: 'idea', when: 'Idea · 2 interviews planned', hue: ['#fbf1e0', '#b9780c', '#2a1a0e'] },
+  { name: 'Weekly sales dashboard', stage: 'reach', when: 'Live · shared with 14 people', hue: ['#f3eefc', '#7048c8', '#1d1233'] },
+];
+const BOARD = {
+  idea: [
+    { k: 'Idea', icon: 'idea', t: 'Fresh patties, ordered online', s: 'Problem: no way to pre-order for pickup', view: 'board' },
+    { k: 'Proof', icon: 'checkc', t: '20 pre-orders in week one', s: 'Experiment · not started', ghost: false },
+  ],
+  make: [
+    { k: 'Website', icon: 'eye', t: 'Storefront', s: '<span class="dot"></span>Running', view: 'preview', id: 'site' },
+    { k: 'Data', icon: 'db', t: 'Menu and orders', s: '2 tables · 6 rows', view: 'data', id: 'data' },
+    { k: 'Code', icon: 'code', t: 'Vite + React', s: '9 files · 3 changed', view: 'code' },
+  ],
+  run: [
+    { k: 'Deploy', icon: 'rocket', t: 'Production build', s: '<span class="dot bad"></span>Failed · 1 problem', view: 'runs', id: 'build' },
+    { k: 'Add', icon: 'plus', t: 'Custom domain', s: 'Ask the Brain to connect one', ghost: true },
+  ],
+  measure: [
+    { k: 'Insights', icon: 'chart', t: 'Visits and orders', s: 'Waiting for first visitors', view: 'insights', id: 'ins' },
+  ],
+  reach: [
+    { k: 'Campaign', icon: 'mega', t: 'Launch post', s: 'Draft · Instagram', ghost: true },
+  ],
+};
+const WIRES = [['site', 'data'], ['site', 'build'], ['build', 'ins']];
+
+/* Destinations — the product's nav registry (lib/navGroups.ts) as data: stage, owning seat, its
+   sub-views (the panel's index column) and the panel width it opens at. A new destination is a row
+   here, never a branch in the menu or the panel. `rows` fill the first sub-view; the rest show an
+   honest empty state whose one action routes into the Brain's composer. */
+const DEST = [
+  { id: 'create', stage: 'idea', label: 'Apps and canvases', icon: 'apps', seat: 'Brain', w: 'sheet', body: 'apps', tabs: ['All apps', 'Folders', 'Templates'], desc: 'Everything you have made, by folder.' },
+  { id: 'projects', stage: 'make', label: 'Projects', icon: 'kanban', seat: 'Manager', tabs: ['Projects', 'Tasks', 'Planning', 'Portfolio', 'Ceremonies'], desc: 'Every project, its tasks and who is on them.',
+    kpis: [['Open projects', '4'], ['Tasks in flight', '23'], ['Due this week', '5'], ['Blocked', '2', 'neg']],
+    rows: [['make', 'Scotch & Patty storefront', 'Make · 9 of 14 tasks done', 'Due Fri'], ['run', 'Retrospective board', 'Run · live · 2 open bugs', 'Weekly'], ['measure', 'Renewal portal', 'Measure · conversion goal 5%', 'Q1'], ['idea', 'Barber booking app', 'Idea · 2 interviews planned', '—']] },
+  { id: 'workforce', stage: 'make', label: 'Talent / Workforce', icon: 'team', seat: 'Manager', tabs: ['Workforce', 'Roles', 'Teams', 'Meetings', 'Calendar', 'Talent', 'Approvals'], desc: 'The agents and people doing the work, and what each is on.',
+    kpis: [['Agents', '5'], ['People', '3'], ['Runs today', '18'], ['Waiting for you', '2', 'neg']],
+    rows: [['run', 'Builder agent', 'Builds and fixes apps · Sonnet', '1 run'], ['ok', 'Reviewer agent', 'Reviews every change before publish', 'Idle'], ['ok', 'Ada Mensah', 'Designer · contractor', 'Available'], ['ok', 'Support agent', 'Answers customer email from Knowledge', '14 today']] },
+  { id: 'embedded', stage: 'make', label: 'Embedded', icon: 'chip', seat: 'CTO', tabs: ['Capabilities'], desc: 'Devices and firmware your apps talk to.' },
+  { id: 'quality', stage: 'make', label: 'Quality', icon: 'bug', seat: 'CTO', body: 'quality', tabs: ['Errors', 'Collectors', 'Feedback'], desc: 'Every error across your product — collected, grouped and ready to fix.' },
+  { id: 'reliability', stage: 'make', label: 'Reliability', icon: 'siren', seat: 'CTO', tabs: ['Incidents', 'Monitors', 'On-call', 'Escalation', 'Reporting'], desc: 'Incidents, uptime monitors and who is on call.',
+    kpis: [['Open incidents', '1', 'neg'], ['Uptime · 30d', '99.94%'], ['Monitors', '6'], ['Mean time to fix', '24m']],
+    rows: [['bad', 'Production build failed', 'Scotch & Patty · opened 2h ago', 'SEV 3'], ['ok', 'Preview slow to start', 'Resolved · cold install cache', 'Yesterday'], ['ok', 'Orders API 502s', 'Resolved · upstream timeout', 'Nov 28']] },
+  { id: 'knowledge', stage: 'make', label: 'Knowledge', icon: 'book', seat: 'Support', tabs: ['Knowledge', 'Skills', 'Personas', 'Prompts', 'Facts'], desc: 'What your agents know: docs, skills and facts.',
+    rows: [['ok', 'Menu and prices', 'From the menu_items table · synced', '6 facts'], ['ok', 'Pickup policy', 'Doc · written by you', '1 page'], ['warn', 'Allergy information', 'Missing — customers ask weekly', '—']] },
+  { id: 'orchestration', stage: 'run', label: 'Orchestration', icon: 'flow', seat: 'Brain', tabs: ['Runs', 'Schedules'], desc: 'What runs on its own, and when.' },
+  { id: 'growth', stage: 'run', label: 'Growth', icon: 'mega', seat: 'CMO', tabs: ['Mailboxes', 'Audiences', 'Senders', 'Brand', 'Campaigns'], desc: 'Audiences, campaigns and the brand they go out under.',
+    rows: [['warn', 'Launch post', 'Draft · Instagram', 'Not sent'], ['ok', 'Pickup reminder email', 'Audience: past customers · 212', 'Weekly']] },
+  { id: 'inbox', stage: 'run', label: 'Inbox', icon: 'mail', seat: 'CMO', tabs: ['Mail', 'Phone'], desc: 'Customer email and calls, answered with your Knowledge.' },
+  { id: 'finance', stage: 'run', label: 'Finance', icon: 'coin', seat: 'CFO', tabs: ['Runway', 'Cash flow', 'Dashboard', 'Reports'], desc: 'Runway, cash flow and the reports your accountant asks for.',
+    kpis: [['Runway', '14 mo'], ['Burn · month', '$3,120'], ['Revenue · month', '$1,940'], ['AI spend · month', '$212']] },
+  { id: 'revenue', stage: 'run', label: 'Revenue', icon: 'trend', seat: 'CRO', tabs: ['Pipeline'], desc: 'Deals and what they are worth.' },
+  { id: 'people', stage: 'run', label: 'People', icon: 'team', seat: 'HR', tabs: ['Team'], desc: 'Your team, their roles and time off.' },
+  { id: 'learning', stage: 'run', label: 'Learning', icon: 'grad', seat: 'HR', tabs: ['Courses'], desc: 'Training your team and agents take.' },
+  { id: 'hiring', stage: 'run', label: 'Hiring', icon: 'adduser', seat: 'Recruiter', tabs: ['Pipeline', 'Sourcing', 'Interview kits', 'Offers'], desc: 'Open roles and candidates.' },
+  { id: 'career', stage: 'run', label: 'Résumé', icon: 'file', seat: 'Recruiter', tabs: ['Résumé'], desc: 'Your own profile, for when you are the one hiring out.' },
+  { id: 'investor', stage: 'run', label: 'Investors', icon: 'brief', seat: 'CEO', tabs: ['Companies', 'Round', 'Investors', 'Data room'], desc: 'Your round, your investors and the data room.' },
+  { id: 'governance', stage: 'run', label: 'Governance', icon: 'shield', seat: 'Security', tabs: ['Controls', 'Policies'], desc: 'Controls, policies and evidence for audits.' },
+  { id: 'support', stage: 'run', label: 'Support', icon: 'chat', seat: 'Support', tabs: ['Tickets'], desc: 'Customer questions and how fast they are answered.' },
+  { id: 'disputes', stage: 'run', label: 'Disputes', icon: 'scale', seat: 'CFO', tabs: ['Open'], desc: 'Chargebacks and payment disputes.' },
+  { id: 'insights', stage: 'measure', label: 'Insights', icon: 'chart', tabs: ['Home', 'AI', 'Delivery', 'Autonomy', 'Finance', 'Compliance', 'Alerts'], desc: 'How the whole workspace is doing, across every app.',
+    kpis: [['Visits · 7d', '1,204'], ['Orders · 7d', '96'], ['Deploys · 7d', '11'], ['Failed runs', '1', 'neg']] },
+  { id: 'marketplace', stage: 'reach', label: 'Marketplace', icon: 'store', tabs: ['Apps', 'Templates', 'Talent'], desc: 'Add capabilities, templates and people to your workspace.',
+    rows: [['ok', 'Stripe payments', 'Take card payments on any app', 'Install'], ['ok', 'Pickup time slots', 'Let customers choose a pickup time', 'Install'], ['ok', 'Instagram scheduler', 'Post from Growth on a schedule', 'Install']] },
+  { id: 'developers', stage: 'reach', label: 'Developers', icon: 'code', tabs: ['API keys', 'Webhooks', 'Docs'], desc: 'API keys, webhooks and docs for building on Builderforce.' },
+  { id: 'sales', stage: 'reach', label: 'Sales Hub', icon: 'target', seat: 'CRO', tabs: ['Programme'], desc: 'Resell Builderforce and track your commissions.' },
+  // installed from the marketplace: same row shape, no stage
+  { id: 'app-reviews', installed: true, label: 'Reviews widget', icon: 'plug', tabs: ['Reviews'], desc: 'Installed from the Marketplace · collects reviews on your site.' },
+];
+const destOf = (id) => DEST.find((d) => d.id === id);
+
+/* ---------------- state ---------------- */
+const S = {
+  screen: 'home', view: 'preview', stage: 'make', theme: 'dark', device: 'desk',
+  mode: 'build', ctx: [], running: false, built: true, problems: 1, picking: false, app: APPS[0].name,
+  active: [APPS[0].name, APPS[1].name], panel: null, ptab: null, tour: -1, toured: false,
+};
+// remembered between visits, like the product: the menu's width, each folded stage, each panel's width
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: still works, just forgets */ } },
+};
+const shut = store.get('bf-nav-stage-collapsed', {});
+const pWidths = store.get('bf-panel-width', {});
+
+/* ---------------- tooltip ---------------- */
+const tip = $('#tip');
+document.addEventListener('mouseover', (e) => {
+  const t = e.target.closest('[data-tip]');
+  // the expanded menu already shows its labels; only the icon rail needs tooltips
+  if (!t || (t.closest('#rail') && document.body.classList.contains('navx') && t.id !== 'navToggle')) { tip.classList.remove('show'); return; }
+  const r = t.getBoundingClientRect();
+  tip.textContent = t.dataset.tip;
+  const left = t.closest('#rail') ? r.right + 8 : r.left + r.width / 2 - tip.offsetWidth / 2;
+  const top = t.closest('#rail') ? r.top + r.height / 2 - 12 : r.bottom + 6;
+  tip.style.left = Math.max(6, Math.min(left, innerWidth - tip.offsetWidth - 6)) + 'px';
+  tip.style.top = top + 'px';
+  tip.classList.add('show');
+});
+const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2200); };
+
+/* ---------------- the ONE composer ---------------- */
+function composer(host, { placeholder, big }) {
+  host.innerHTML = `<div class="composer">
+    <div class="ctx"></div>
+    <textarea rows="${big ? 3 : 2}" placeholder="${esc(placeholder)}" aria-label="Message the Brain"></textarea>
+    <div class="bar">
+      <button class="btn icon ghost" data-tip="Attach a file, image or link"><svg class="ic"><use href="#i-clip"/></svg></button>
+      <span class="sp"></span>
+      <button class="mode" aria-haspopup="menu"><span class="ml">Build</span>${ic('down', 'sm')}</button>
+      <button class="btn icon ghost" data-tip="Speak"><svg class="ic"><use href="#i-mic"/></svg></button>
+      <button class="send" aria-label="Send" disabled>${ic('send')}</button>
+    </div></div>`;
+  const ta = $('textarea', host), send = $('.send', host), modeBtn = $('.mode', host);
+  const sync = () => {
+    ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 200) + 'px';
+    if (S.running && host.id === 'brainCompose') { send.disabled = false; send.classList.add('stop'); send.innerHTML = ic('stop'); send.setAttribute('aria-label', 'Stop'); return; }
+    send.classList.remove('stop'); send.innerHTML = ic('send'); send.setAttribute('aria-label', 'Send');
+    send.disabled = !ta.value.trim() && !(host.id === 'brainCompose' && S.ctx.length);
+  };
+  ta.addEventListener('input', sync);
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!send.disabled) send.click(); } });
+  send.addEventListener('click', () => {
+    if (S.running && host.id === 'brainCompose') { stopRun(); return; }
+    const text = ta.value.trim(); if (!text && !S.ctx.length) return;
+    ta.value = ''; sync(); submit(text || 'Change this', host.id);
+  });
+  modeBtn.addEventListener('click', (e) => openModeMenu(e.currentTarget));
+  return { ta, sync, set(v) { ta.value = v; sync(); ta.focus(); }, focus() { ta.focus(); } };
+}
+const homeC = composer($('#homeCompose'), { placeholder: 'Let’s build a…', big: true });
+const brainC = composer($('#brainCompose'), { placeholder: 'Ask the Brain to change anything…' });
+
+function openModeMenu(btn) {
+  const m = $('#modeMenu');
+  m.innerHTML = MODES.map((x) => `<button role="menuitemradio" aria-checked="${x.id === S.mode}" data-m="${x.id}">${ic(x.icon)}<span><b>${x.label}</b>${x.id === S.mode ? ' ✓' : ''}</span><span class="d">${x.d}</span></button>`).join('');
+  const r = btn.getBoundingClientRect();
+  m.classList.add('show');
+  m.style.left = Math.min(r.left, innerWidth - 250) + 'px';
+  m.style.top = (r.top - m.offsetHeight - 6) + 'px';
+  m.onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; S.mode = b.dataset.m; $$('.mode .ml').forEach((l) => (l.textContent = MODES.find((x) => x.id === S.mode).label)); m.classList.remove('show'); };
+}
+document.addEventListener('click', (e) => { if (!e.target.closest('.mode,#modeMenu')) $('#modeMenu').classList.remove('show'); });
+
+function renderCtx() {
+  const box = $('#brainCompose .ctx');
+  box.classList.toggle('has', S.ctx.length > 0);
+  box.innerHTML = S.ctx.map((c, i) => `<span class="ctxchip">${ic(c.icon, 'sm')}${esc(c.label)}<button data-i="${i}" aria-label="Remove">${ic('x', 'sm')}</button></span>`).join('');
+  $$('button', box).forEach((b) => (b.onclick = () => { S.ctx.splice(+b.dataset.i, 1); renderCtx(); brainC.sync(); }));
+  brainC.ta.placeholder = S.ctx.length ? `What should change in ${S.ctx[S.ctx.length - 1].label}?` : 'Ask the Brain to change anything…';
+  brainC.sync();
+}
+function addCtx(label, icon) { if (!S.ctx.some((c) => c.label === label)) S.ctx.push({ label, icon }); renderCtx(); setPane('chat'); brainC.focus(); }
+
+/* ---------------- top bar: arc, theme, palette, update ---------------- */
+/* ONE arc switcher: done/now/next always say where the APP is; `on` is what this switcher is showing */
+function arcHtml(on, title) {
+  const order = ARC.findIndex((a) => a.id === S.stage);
+  return ARC.map((a, i) => {
+    const st = i < order ? 'done' : i === order ? 'now' : 'next';
+    return `${i ? ic('chev', 'chev') : ''}<button class="${st} ${a.id === on ? 'on' : ''}" style="--c:${a.c}" data-stage="${a.id}" title="${title(a)}"><span class="st"></span><span class="lbl">${a.label}</span></button>`;
+  }).join('');
+}
+function renderArc() {
+  $('#arc').innerHTML = arcHtml(S.stage, (a) => `${a.label}: opens ${VIEWS.find((v) => v.id === a.view).label}`);
+  $$('#arc [data-stage]').forEach((b) => (b.onclick = () => { const a = ARC.find((x) => x.id === b.dataset.stage); setView(a.view, a.id); }));
+}
+/* appearance lives in the user menu (bottom-left avatar); 'system' follows the OS */
+const sysDark = matchMedia('(prefers-color-scheme: dark)');
+function setTheme(t) {
+  S.theme = t;
+  document.documentElement.dataset.theme = t === 'system' ? (sysDark.matches ? 'dark' : 'light') : t;
+  $$('#themeSeg button').forEach((b) => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+}
+sysDark.addEventListener('change', () => { if (S.theme === 'system') setTheme('system'); });
+$$('#themeSeg button').forEach((b) => (b.onclick = () => setTheme(b.dataset.t)));
+const meBtn = $('#rail [data-rail="me"]');
+function toggleMe(open = !$('#userMenu').classList.contains('show')) {
+  $('#userMenu').classList.toggle('show', open); meBtn.setAttribute('aria-expanded', open); tip.classList.remove('show');
+}
+document.addEventListener('click', (e) => { if (!e.target.closest('#userMenu,[data-rail="me"]')) toggleMe(false); });
+$$('#userMenu [data-u]').forEach((b) => (b.onclick = () => { toggleMe(false); toast(`${b.textContent.trim()} opens in the same shell`); }));
+setTimeout(() => $('#update').classList.add('show'), 6000);
+$('#update').onclick = () => { $('#update').classList.remove('show'); toast('Reloaded to the new version — your work was saved first'); };
+$('#publish').onclick = () => { setView('runs', 'run'); toast('Publishing runs the production build first'); };
+$('#share').onclick = () => toast('Invite link copied — guests can view and comment');
+
+/* ---------------- left menu: collapsed icon rail ⇄ expanded menu ---------------- */
+const narrow = () => innerWidth <= 1100, phone = () => innerWidth <= 640;
+let navPref = store.get('bf-nav-expanded', true);
+// Below 1100px expanding floats over the work and is not remembered: the saved choice is for a desk.
+function setNav(x, remember = !narrow()) {
+  document.body.classList.toggle('navx', x);
+  if (remember) { navPref = x; store.set('bf-nav-expanded', x); }
+  const lab = x ? 'Collapse menu · Ctrl B' : 'Expand menu · Ctrl B';
+  $('#navToggle').dataset.tip = lab; $('#navToggle').setAttribute('aria-label', lab); $('#navToggle').setAttribute('aria-expanded', x);
+  tip.classList.remove('show');
+  requestAnimationFrame(placePanel);
+}
+const settleNav = () => { if (phone()) return; setNav(narrow() ? false : navPref, false); };
+function openDrawer(open) { document.body.classList.toggle('railopen', open); if (open) document.body.classList.add('navx'); else settleNav(); }
+// leaving the menu by choosing something closes the drawer / the floating menu, never the desk menu
+const afterPick = () => { if (phone()) openDrawer(false); else if (narrow() && document.body.classList.contains('navx')) setNav(false, false); };
+
+function renderNav() {
+  const act = S.active.map((n) => APPS.find((a) => a.name === n)).filter(Boolean);
+  const rec = APPS.filter((a) => !S.active.includes(a.name));
+  const row = (a, active) => {
+    const on = S.screen === 'work' && a.name === S.app && !S.panel;
+    return `<div class="srow ${on ? 'on' : ''}"><button class="open" data-app="${esc(a.name)}"><span class="sdot" style="--c:var(--c-${a.stage})"></span><span class="t">${esc(a.name)}</span>${active && on ? '<span class="sync">Synced</span>' : ''}</button>${active ? `<button class="x" data-close="${esc(a.name)}" aria-label="Close ${esc(a.name)} — it stays in Recent" title="Close — it stays in Recent">${ic('x', 'sm')}</button>` : ''}</div>`;
+  };
+  $('#rSess').innerHTML = (act.length ? `<div class="rh2"><span class="dot"></span>Active (${act.length})</div>${act.map((a) => row(a, true)).join('')}` : '') +
+    `<div class="rh2">Recent (${rec.length + 23})</div>${rec.slice(0, 4).map((a) => row(a, false)).join('')}` +
+    `<button class="more" data-dest="create">All apps and folders${ic('chev', 'sm')}</button>`;
+  const item = (d) => {
+    const seat = d.seat ? `<span class="seat" style="--seat:var(--s-${d.seat.toLowerCase()})">${d.seat}</span>` : '';
+    return `<button class="ritem ${S.panel === d.id ? 'on' : ''}" data-dest="${d.id}" data-tip="${esc(d.label)}${d.seat ? ' · ' + d.seat : ''}">${ic(d.icon)}<span class="rl">${esc(d.label)}</span>${seat}</button>`;
+  };
+  const group = (key, label, c, rows) => `<div class="rstage ${shut[key] ? 'shut' : ''}" style="--c:${c}" data-stage="${key}">
+      <button class="rh" data-fold="${key}" aria-expanded="${!shut[key]}"><span class="sdot" style="--c:${c}"></span>${label}<span class="n">${rows.length}</span>${ic('down', 'chv')}</button>
+      <div class="rrows">${rows.map(item).join('')}</div></div>`;
+  $('#rStages').innerHTML = ARC.map((a) => group(a.id, a.label, a.c, DEST.filter((d) => d.stage === a.id))).join('') +
+    group('installed', 'Installed', 'var(--faint)', DEST.filter((d) => d.installed));
+  $$('#rail .rtop .ritem').forEach((b) => b.classList.toggle('on', !S.panel && b.dataset.rail === 'home' && S.screen === 'home'));
+}
+
+$('#rail').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'navToggle') { setNav(!document.body.classList.contains('navx')); return; }
+  if (b.dataset.fold) { const k = b.dataset.fold; shut[k] = !shut[k]; store.set('bf-nav-stage-collapsed', shut); renderNav(); return; }
+  if (b.dataset.close) { closeApp(b.dataset.close); return; }
+  if (b.dataset.app) { closePanel(); openApp(b.dataset.app); afterPick(); return; }
+  if (b.dataset.dest) { openPanel(b.dataset.dest); afterPick(); return; }
+  const r = b.dataset.rail;
+  if (r === 'me') { toggleMe(); return; }
+  afterPick();
+  if (r === 'search') { openPal(); return; }
+  if (r === 'home') { closePanel(); goHome(); return; }
+  if (r === 'new') { closePanel(); goHome(); homeC.focus(); return; }
+  if (r === 'help') toast('Help and feedback opens as a panel too');
+});
+// the floating (narrow) menu closes when you click back into the work
+document.addEventListener('click', (e) => { if (narrow() && !phone() && document.body.classList.contains('navx') && !e.target.closest('#rail,#userMenu,#pal')) setNav(false, false); });
+function closeApp(name) {
+  S.active = S.active.filter((n) => n !== name);
+  if (S.screen === 'work' && S.app === name) goHome(); else renderNav();
+  toast(`${name} closed — it stays in Recent`);
+}
+$('#projBtn').onclick = () => openPanel('create');
+$('#brand').onclick = () => { if (phone()) openDrawer(!document.body.classList.contains('railopen')); else { closePanel(); goHome(); } };
+addEventListener('resize', () => { if (!phone()) document.body.classList.remove('railopen'); settleNav(); placePanel(); });
+
+/* ---------------- slide-out panel ---------------- */
+const WIDTHS = ['sheet', 'wide', 'full'];
+function openPanel(id, tab) {
+  const d = destOf(id); if (!d) return;
+  S.panel = id; S.ptab = tab || d.tabs[0];
+  toggleMe(false);
+  $('#pCrumb').textContent = d.installed ? 'Installed app' : 'Workspace';
+  $('#pTitle').textContent = d.label;
+  $('#pProjName').textContent = S.app.length > 26 ? S.app.slice(0, 24) + '…' : S.app;
+  $('#pArc').innerHTML = d.stage ? arcHtml(d.stage, (a) => `Open ${a.label}`) : '';
+  $$('#pArc [data-stage]').forEach((b) => (b.onclick = () => openPanel(DEST.find((x) => x.stage === b.dataset.stage).id)));
+  $('#pBody').classList.toggle('solo', d.tabs.length < 2);
+  $('#pIndex').innerHTML = d.tabs.map((t) => `<button data-tab="${esc(t)}">${esc(t)}</button>`).join('');
+  $$('#pIndex button').forEach((b) => (b.onclick = () => { S.ptab = b.dataset.tab; renderPanelBody(); }));
+  renderPanelBody();
+  $('#panel').classList.add('show'); $('#scrim').classList.add('show');
+  placePanel(); renderNav();
+}
+function closePanel() {
+  if (!S.panel) return;
+  S.panel = null; $('#panel').classList.remove('show'); $('#scrim').classList.remove('show'); renderNav();
+}
+/* width: one of three, per destination. On an app (desk widths) it opens beside the Brain. */
+function placePanel() {
+  if (!S.panel) return;
+  const d = destOf(S.panel), w = pWidths[d.id] || d.w || 'wide', P = $('#panel');
+  const anchor = !phone() && w !== 'full' && S.screen === 'work' && innerWidth > 900 ? $('#brain').offsetWidth : 0;
+  P.style.left = anchor + 'px'; $('#scrim').style.left = anchor + 'px';
+  P.style.width = w === 'full' ? '100%' : w === 'sheet' ? 'min(560px, 100%)' : anchor ? `calc(100% - ${anchor}px)` : 'min(1180px, 100%)';
+  S.pAnchor = anchor;
+  $$('#pWidth button').forEach((b) => { const on = b.dataset.w === w; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+}
+function setPanelWidth(w) { pWidths[S.panel] = w; store.set('bf-panel-width', pWidths); placePanel(); }
+$$('#pWidth button').forEach((b) => (b.onclick = () => setPanelWidth(b.dataset.w)));
+$('#pClose').onclick = closePanel;
+$('#scrim').onclick = closePanel;
+$('#pProj').onclick = () => openPanel('create');
+// drag the edge: live while dragging, then it snaps to the nearest named width (never a fourth)
+$('#pGrip').addEventListener('pointerdown', (e) => {
+  const P = $('#panel'), host = $('#main').getBoundingClientRect();
+  P.classList.add('drag'); $('#pGrip').setPointerCapture(e.pointerId);
+  const move = (ev) => { P.style.width = Math.max(360, Math.min(ev.clientX - host.left - S.pAnchor, host.width - S.pAnchor)) + 'px'; };
+  const up = () => {
+    P.classList.remove('drag'); $('#pGrip').removeEventListener('pointermove', move);
+    const px = P.offsetWidth;
+    setPanelWidth(px < 760 ? 'sheet' : !S.pAnchor && px > host.width - 40 ? 'full' : 'wide');
+  };
+  $('#pGrip').addEventListener('pointermove', move); $('#pGrip').addEventListener('pointerup', up, { once: true });
+});
+$('#pGrip').addEventListener('keydown', (e) => {
+  const i = WIDTHS.indexOf(pWidths[S.panel] || destOf(S.panel).w || 'wide');
+  if (e.key === 'ArrowRight') setPanelWidth(WIDTHS[Math.min(2, i + 1)]);
+  if (e.key === 'ArrowLeft') setPanelWidth(WIDTHS[Math.max(0, i - 1)]);
+});
+
+/* "Ask the Brain" from anywhere in a panel: the same composer, with this as context */
+function askBrain(label, icon, prompt) {
+  if (S.screen !== 'work') openApp(S.app);
+  if (!S.pAnchor || phone()) closePanel();
+  addCtx(label, icon);
+  if (prompt) brainC.set(prompt);
+}
+const lrow = ([c, t, s, m], act = 'Ask the Brain') => {
+  const color = ARC.some((a) => a.id === c) ? `var(--c-${c})` : c === 'run' ? 'var(--accent)' : `var(--${c})`;
+  return `<div class="lrow"><span class="sdot" style="--c:${color}"></span><span class="t">${esc(t)}</span><span class="s">${esc(s)}</span><span class="m">${esc(m)}</span><button class="btn" data-ask="${esc(t)}">${ic('spark')}${act}</button></div>`;
+};
+const kpis = (list) => `<div class="kpis">${list.map(([l, v, neg]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v" ${neg ? 'style="color:var(--bad)"' : ''}>${esc(v)}</div></div>`).join('')}</div>`;
+const pHead = (d, extra = '') => `<div class="phead"><div><h2>${esc(d.tabs.length > 1 ? S.ptab : d.label)}</h2><p class="lede">${esc(d.desc)}</p></div>${extra}</div>`;
+const pEmpty = (d) => `<div class="pempty">${ic(d.icon)}<h3>Nothing in ${esc(S.ptab)} yet</h3><p>Tell the Brain what you need here and it sets it up — the same way it builds your app.</p><button class="btn primary" data-ask="${esc(d.label + ' · ' + S.ptab)}" data-prompt="Set up ${esc(S.ptab.toLowerCase())} in ${esc(d.label)}">${ic('spark')}Ask the Brain to set it up</button></div>`;
+
+function renderPanelBody() {
+  const d = destOf(S.panel), m = $('#pMain'), first = S.ptab === d.tabs[0];
+  $$('#pIndex button').forEach((b) => { const on = b.dataset.tab === S.ptab; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'true' : 'false'); });
+  if (d.body === 'apps') renderAppsPanel(d);
+  else if (d.body === 'quality') renderQuality(d);
+  else m.innerHTML = pHead(d) + (first && (d.kpis || d.rows) ? (d.kpis ? kpis(d.kpis) : '') + (d.rows ? d.rows.map((r) => lrow(r)).join('') : '') : pEmpty(d));
+  $$('#pMain [data-ask]').forEach((b) => (b.onclick = () => askBrain(b.dataset.ask, d.icon, b.dataset.prompt || '')));
+  m.scrollTop = 0;
+}
+function renderAppsPanel(d) {
+  const m = $('#pMain');
+  if (S.ptab === 'Folders') { m.innerHTML = pHead(d) + [['ok', 'Client work', '3 apps', ''], ['ok', 'Experiments', '5 apps', ''], ['warn', 'Unfiled', '29 apps', '']].map((r) => lrow(r, 'Open')).join(''); return; }
+  if (S.ptab === 'Templates') { m.innerHTML = pHead(d) + STARTERS.map((s) => lrow(['ok', s, 'Starts a new app from this', ''], 'Use')).join(''); return; }
+  m.innerHTML = pHead(d, '<input class="pfilter" id="appFilter" placeholder="Filter apps…" aria-label="Filter apps">') + '<div id="appRows"></div>';
+  const draw = (q = '') => {
+    const groups = [['Active', APPS.filter((a) => S.active.includes(a.name))], ['Recent', APPS.filter((a) => !S.active.includes(a.name))]];
+    $('#appRows').innerHTML = groups.map(([g, list]) => {
+      const rows = list.filter((a) => a.name.toLowerCase().includes(q.toLowerCase()));
+      return rows.length ? `<p class="cap" style="margin:14px 0 6px">${g}</p>` + rows.map((a) => `<button class="prow ${a.name === S.app && S.screen === 'work' ? 'on' : ''}" data-open="${esc(a.name)}"><span class="sdot" style="--c:var(--c-${a.stage})"></span><span class="t">${esc(a.name)}</span><span class="tag">${ARC.find((x) => x.id === a.stage).label}</span><span class="s">${esc(a.when)}</span></button>`).join('') : '';
+    }).join('');
+    $$('#appRows [data-open]').forEach((b) => (b.onclick = () => { closePanel(); openApp(b.dataset.open); }));
+  };
+  draw(); $('#appFilter').oninput = (e) => draw(e.target.value);
+}
+function renderQuality(d) {
+  const m = $('#pMain');
+  if (S.ptab === 'Collectors') { m.innerHTML = pHead(d) + [['ok', 'Builderforce.AI', 'Built in · every app you publish', '5,198 events'], ['warn', 'Direct / removed app', 'Events from an app you deleted', '3,694 events']].map((r) => lrow(r)).join(''); return; }
+  if (S.ptab !== 'Errors') { m.innerHTML = pHead(d) + pEmpty(d); return; }
+  // same chart primitive as the Insights view: bars on one axis, a title, an HTML axis
+  const ev = [96, 160, 74, 40, 38, 41, 44, 52, 48, 70, 88, 56, 34, 704, 72, 70, 82, 60, 128, 236, 252, 140, 118, 150, 531, 200, 196, 226, 382, 18];
+  const W = 600, H = 160, max = 720, bw = W / ev.length;
+  const bars = ev.map((v, i) => `<rect class="${i === 13 || i === 24 ? 'bar' : 'bar2'}" x="${i * bw + bw * 0.15}" y="${H - 18 - (v / max) * (H - 30)}" width="${bw * 0.7}" height="${(v / max) * (H - 30)}" rx="1.5"><title>Day ${i + 1}: ${v} events</title></rect>`).join('');
+  m.innerHTML = pHead(d) + kpis([['Events collected', '8,892'], ['Error groups', '1,016', 1], ['Users affected', '18'], ['Window', '30 days']]) +
+    `<div class="chart"><div class="h2"><h3>Events per day</h3><span class="sp"></span><span class="muted" style="font-size:11.5px">solid: the two spikes</span></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line class="ax" x1="0" x2="${W}" y1="${H - 18}" y2="${H - 18}"/>${bars}</svg><div class="xl">${['Nov 3', 'Nov 8', 'Nov 13', 'Nov 18', 'Nov 23', 'Nov 28', 'Dec 3'].map((x) => `<span>${x}</span>`).join('')}</div></div>` +
+    `<p class="cap" style="margin:18px 0 8px">Top error groups</p>` +
+    [['bad', 'TypeError: Cannot read properties of undefined (reading “price”)', 'src/Menu.jsx:42 · Scotch & Patty · 9 users', '412 events'],
+     ['bad', 'RangeError: Maximum call stack size exceeded', 'esbuild crypto helper · production build', '3 events'],
+     ['warn', 'Failed to fetch /api/orders', 'Retrospective board · 4 users', '61 events'],
+     ['warn', 'Hydration mismatch in <Hero>', 'Renewal portal · 2 users', '18 events']].map((r) => lrow(r, 'Fix with the Brain')).join('');
+  $$('#pMain [data-ask]').forEach((b) => (b.dataset.prompt = 'Fix this error'));
+}
+
+/* palette */
+const PAL = () => [
+  ...VIEWS.map((v) => ({ icon: v.icon, t: `Open ${v.label}`, k: 'View', run: () => { if (S.screen !== 'work') openApp(S.app); setView(v.id); } })),
+  ...APPS.map((a) => ({ icon: 'apps', t: a.name, k: 'App', run: () => { closePanel(); openApp(a.name); } })),
+  ...DEST.map((d) => ({ icon: d.icon, t: d.label, k: d.stage ? ARC.find((a) => a.id === d.stage).label : 'Installed', run: () => openPanel(d.id) })),
+  { icon: 'file', t: 'src/App.jsx', k: 'File', run: () => { openApp(S.app); setView('code'); } },
+  { icon: 'spark', t: 'Ask the Brain…', k: 'Brain', run: () => { openApp(S.app); brainC.focus(); } },
+];
+function openPal() { $('#pal').classList.add('show'); $('#palIn').value = ''; drawPal(''); $('#palIn').focus(); }
+function drawPal(q) {
+  const list = PAL().filter((x) => x.t.toLowerCase().includes(q.toLowerCase())).slice(0, 9);
+  $('#palRes').innerHTML = list.map((x, i) => `<button class="${i ? '' : 'on'}" data-i="${i}">${ic(x.icon)}<span>${esc(x.t)}</span><span class="k">${x.k}</span></button>`).join('');
+  $$('#palRes button').forEach((b) => (b.onclick = () => { $('#pal').classList.remove('show'); list[+b.dataset.i].run(); }));
+}
+
+$('#palIn').oninput = (e) => drawPal(e.target.value);
+$('#palIn').onkeydown = (e) => { if (e.key === 'Enter') { const b = $('#palRes button.on'); if (b) b.click(); } };
+$('#pal').onclick = (e) => { if (e.target.id === 'pal') $('#pal').classList.remove('show'); };
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPal(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && !phone()) { e.preventDefault(); setNav(!document.body.classList.contains('navx')); }
+  if (e.key === 'Escape') {
+    // the innermost thing closes first: palette, then menu, then panel, then the phone drawer
+    if ($('#pal').classList.contains('show')) { $('#pal').classList.remove('show'); return; }
+    if ($('#userMenu').classList.contains('show')) { toggleMe(false); return; }
+    if (S.picking) { togglePick(false); return; }
+    if (S.panel) { closePanel(); return; }
+    if (document.body.classList.contains('railopen')) openDrawer(false);
+  }
+});
+
+/* ---------------- screens ---------------- */
+function goHome() {
+  S.screen = 'home'; document.body.dataset.screen = 'home';
+  renderNav(); placePanel();
+}
+function openApp(name) {
+  S.app = name; $('#projName').textContent = name;
+  const a = APPS.find((x) => x.name === name);
+  S.screen = 'work'; document.body.dataset.screen = 'work';
+  if (!S.active.includes(name)) S.active.push(name);
+  renderNav(); requestAnimationFrame(placePanel);
+  if (a && a.name !== APPS[0].name) { S.stage = a.stage; }
+  if (!$('#thread').children.length) seedThread();
+  renderArc(); setView(S.view === 'preview' && a && a.stage !== 'make' ? ARC.find((x) => x.id === a.stage).view : S.view);
+}
+function setPane(p) { document.body.dataset.pane = p; $$('#paneSeg button').forEach((b) => b.classList.toggle('on', b.dataset.pane === p)); }
+$$('#paneSeg button').forEach((b) => (b.onclick = () => setPane(b.dataset.pane)));
+
+/* home content */
+$('#starters').innerHTML = STARTERS.map((s) => `<button class="chip" data-s="${esc(s)}">${esc(s)}</button>`).join('');
+$$('#starters .chip').forEach((b) => (b.onclick = () => homeC.set(`A ${b.dataset.s.toLowerCase()} for `)));
+function thumb(h) {
+  return `<div class="thumb" style="background:${h[0]}"><i style="left:12px;top:12px;width:46px;height:7px;background:${h[2]};opacity:.75"></i><i style="right:12px;top:12px;width:30px;height:7px;background:${h[1]}"></i>
+  <i style="left:12px;top:34px;width:52%;height:12px;background:${h[2]}"></i><i style="left:12px;top:52px;width:38%;height:6px;background:${h[2]};opacity:.4"></i>
+  <i style="left:12px;top:68px;width:46px;height:14px;border-radius:7px;background:${h[1]}"></i><i style="right:12px;top:34px;width:34%;height:62px;border-radius:8px;background:${h[1]};opacity:.25"></i></div>`;
+}
+function renderApps(f = 'all') {
+  const pick = (a) => f === 'all' || (f === 'make' ? ['idea', 'make'].includes(a.stage) : ['run', 'measure', 'reach'].includes(a.stage));
+  const list = APPS.filter(pick);
+  $('#appsCount').textContent = `${list.length}`;
+  $('#appGrid').innerHTML = list.map((a) => `<button class="card" data-app="${esc(a.name)}">${thumb(a.hue)}<div class="meta"><span class="t">${esc(a.name)}</span><span class="s"><span class="tag"><span class="sdot" style="--c:var(--c-${a.stage})"></span>${ARC.find((x) => x.id === a.stage).label}</span>·<span>${esc(a.when)}</span></span></div></button>`).join('');
+  $$('#appGrid .card').forEach((c) => (c.onclick = () => openApp(c.dataset.app)));
+}
+$$('.apps .seg button').forEach((b) => (b.onclick = () => { $$('.apps .seg button').forEach((x) => x.classList.toggle('on', x === b)); renderApps(b.dataset.f); }));
+
+/* ---------------- stage: views ---------------- */
+$('#views').innerHTML = VIEWS.map((v) => `<button role="tab" data-v="${v.id}" data-tip="${v.label}">${ic(v.icon)}<span class="lbl">${v.label}</span></button>`).join('');
+$$('#views button').forEach((b) => (b.onclick = () => setView(b.dataset.v)));
+function setView(v, stage) {
+  S.view = v;
+  if (stage) S.stage = stage;
+  else { const a = ARC.find((x) => x.view === v && (v !== 'board' || ['idea', 'reach'].includes(S.stage))); if (a && v !== 'board') S.stage = a.id; if (['code', 'data'].includes(v)) S.stage = 'make'; }
+  document.body.dataset.view = v;
+  $$('#views button').forEach((b) => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  $$('#sbar .tools').forEach((t) => t.classList.toggle('show', t.dataset.for === v));
+  $$('.view').forEach((x) => x.classList.toggle('on', x.dataset.view === v));
+  renderArc(); renderNext();
+  if (v === 'board') renderBoard();
+  if (v === 'code') renderCode();
+  if (v === 'data') renderData();
+  if (v === 'runs') renderRuns();
+  if (v === 'insights') renderInsights();
+  if (v === 'preview') renderPreview();
+  if (innerWidth <= 900 && S.screen === 'work') setPane('stage');
+}
+function renderNext() {
+  const list = NEXT[S.view] || [];
+  $('#nextSteps').innerHTML = list.map((t) => `<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+  $$('#nextSteps .chip').forEach((b) => (b.onclick = () => brainC.set(b.dataset.t)));
+}
+
+/* Preview */
+function siteHtml(route) {
+  if (route === '/sauce') return `<div class="site"><nav><span class="brandx" data-pick="Brand">Scotch &amp; Patty</span><a>Menu</a><a>Sauce</a><a class="cta">Order for pickup</a></nav><div class="sauce" data-pick="Sauce banner" style="margin-top:20px"><b>Scotch bonnet pepper sauce — small batch, properly hot.</b><a class="cta">Add a bottle · $9</a></div></div>`;
+  return `<div class="site">
+    <nav><span class="brandx" data-pick="Brand">Scotch &amp; Patty</span><a>Menu</a><a>Sauce</a><a>Find us</a><a class="cta" data-pick="Order button">Order for pickup</a></nav>
+    <section class="hero"><div><h1 data-pick="Hero heading">Real Jamaican patties, baked every morning.</h1><p data-pick="Hero text">Flaky, golden, and filled the way they are in Kingston. Order ahead and pick up hot.</p><a class="cta" data-pick="Hero button">See today’s menu</a></div><div class="art" data-pick="Hero image" role="img" aria-label="Patties"></div></section>
+    <section class="menu" data-pick="Menu"><h2>Today’s menu</h2><div class="items">
+      <div class="item"><b>Spicy beef</b><span>Scotch bonnet, thyme</span><em>$4.50</em></div>
+      <div class="item"><b>Curry chicken</b><span>Slow-cooked, mild</span><em>$4.50</em></div>
+      <div class="item"><b>Callaloo</b><span>Vegetarian</span><em>$4.00</em></div>
+      <div class="item"><b>Coco bread</b><span>Make it a sandwich</span><em>+$1.50</em></div></div></section>
+    <section class="sauce" data-pick="Sauce banner"><b>Our scotch bonnet sauce, now by the bottle.</b><a class="cta">Add a bottle · $9</a></section>
+  </div>`;
+}
+function renderPreview() {
+  const f = $('#pvFrame'); f.className = S.device === 'desk' ? '' : S.device;
+  if (!S.built) return;
+  if (!$('#pvContent .site')) $('#pvContent').innerHTML = siteHtml($('#route').value);
+}
+async function bootPreview(steps = ['Preparing files', 'Installing packages', 'Starting the dev server']) {
+  setStatus('run', 'Starting…');
+  $('#urlDot').className = 'dot run';
+  const draw = (i) => `<div class="boot"><div class="box"><div class="ring"></div><h3>Starting your preview…</h3><p>This happens by itself when you open the app and whenever its files change.</p><ul>${steps.map((s, j) => `<li class="${j < i ? 'ok' : j === i ? 'now' : ''}">${ic(j < i ? 'check' : j === i ? 'reload' : 'dots', j === i ? 'spin' : '')}${s}</li>`).join('')}</ul></div></div>`;
+  for (let i = 0; i < steps.length; i++) { $('#pvContent').innerHTML = draw(i); await wait(900); if (!S.running && S.stopped) return; }
+  $('#pvContent').innerHTML = siteHtml($('#route').value);
+  $('#urlDot').className = 'dot';
+  setStatus('ok', 'Running');
+}
+function setStatus(kind, text) { $('#stDot').className = 'dot ' + (kind === 'ok' ? '' : kind); $('#stText').textContent = text; }
+$('#route').onchange = () => { if (S.built) $('#pvContent').innerHTML = siteHtml($('#route').value); };
+$('#reload').onclick = () => bootPreview(['Starting the dev server']);
+$$('#device button').forEach((b) => (b.onclick = () => { S.device = b.dataset.d; $$('#device button').forEach((x) => x.classList.toggle('on', x === b)); renderPreview(); }));
+function togglePick(on = !S.picking) {
+  S.picking = on; document.body.classList.toggle('picking', on); $('#pickBtn').classList.toggle('on', on);
+  if (on) toast('Click any part of your app — it goes to the Brain as context');
+  $('#pickBadge').style.display = 'none';
+}
+$('#pickBtn').onclick = () => togglePick();
+$('#pvFrame').addEventListener('mousemove', (e) => {
+  if (!S.picking) return;
+  const t = e.target.closest('[data-pick]'); const b = $('#pickBadge');
+  if (!t) { b.style.display = 'none'; return; }
+  const fr = $('#pvFrame').getBoundingClientRect(), r = t.getBoundingClientRect();
+  b.textContent = t.dataset.pick; b.style.display = 'block';
+  b.style.left = (r.left - fr.left + $('#pvFrame').scrollLeft) + 'px'; b.style.top = Math.max(0, r.top - fr.top + $('#pvFrame').scrollTop - 22) + 'px';
+});
+$('#pvFrame').addEventListener('click', (e) => {
+  if (!S.picking) return;
+  const t = e.target.closest('[data-pick]'); if (!t) return;
+  e.preventDefault(); addCtx(t.dataset.pick, 'pick'); togglePick(false);
+});
+
+/* Board */
+function renderBoard() {
+  const lanes = $('#lanes');
+  $$('.lane', lanes).forEach((l) => l.remove());
+  ARC.forEach((a) => {
+    const nodes = BOARD[a.id];
+    const lane = document.createElement('section');
+    lane.className = 'lane' + (a.id === S.stage ? ' hl' : ''); lane.style.setProperty('--c', a.c);
+    lane.innerHTML = `<h4><span class="sdot" style="--c:${a.c}"></span>${a.label}<span class="n">${nodes.filter((n) => !n.ghost).length}</span></h4>` +
+      nodes.map((n) => `<button class="node ${n.ghost ? 'ghost' : ''}" ${n.id ? `data-id="${n.id}"` : ''} ${n.view ? `data-view="${n.view}"` : ''} data-t="${esc(n.t)}"><span class="k">${ic(n.icon)}${n.k}</span><b>${esc(n.t)}</b><span class="s">${n.s}</span></button>`).join('');
+    lanes.appendChild(lane);
+  });
+  $$('#lanes .node').forEach((n) => {
+    n.onclick = () => {
+      $$('#lanes .node').forEach((x) => x.classList.toggle('sel', x === n));
+      if (n.classList.contains('ghost')) { addCtx(n.dataset.t, 'board'); brainC.set(`Set up: ${n.dataset.t}`); return; }
+      if (n.dataset.view && n.dataset.view !== 'board') setView(n.dataset.view);
+      else addCtx(n.dataset.t, 'board');
+    };
+    n.onmouseenter = () => drawWires(n.dataset.id); n.onmouseleave = () => drawWires();
+  });
+  requestAnimationFrame(() => drawWires());
+  if (!S.toured && S.tour < 0) S.tour = 0;
+  renderTour();
+}
+/* Walkthrough: an anchored card on the board, not a modal — the board stays live behind it.
+   Stops are DATA; each one lights a lane. */
+const TOUR = [
+  { lane: null, cap: 'What you were given', h: () => `${ARC.reduce((n, a) => n + BOARD[a.id].filter((x) => !x.ghost).length, 0)} things are on this board`, p: 'Rather than reading them all at once, step through them in 3 short stops — what each group is, and which one to start with.' },
+  { lane: 'idea', cap: 'Stop 1 of 3 · Idea', h: () => 'What you are proving', p: 'The problem, and the proof you agreed on: 20 pre-orders in week one.' },
+  { lane: 'make', cap: 'Stop 2 of 3 · Make', h: () => 'What is built', p: 'The storefront, its menu data and the code. Click any of them to open it.' },
+  { lane: 'run', cap: 'Stop 3 of 3 · Run', h: () => 'Start here', p: 'The production build failed. Click it to see why, or ask the Brain to fix it.' },
+];
+function renderTour() {
+  const box = $('#tour'); if (!box) return;
+  $$('#lanes .lane').forEach((l, i) => l.classList.toggle('touring', S.tour > 0 && ARC[i].id === TOUR[S.tour].lane));
+  if (S.tour < 0 || S.toured) { box.hidden = true; return; }
+  const t = TOUR[S.tour], last = S.tour === TOUR.length - 1;
+  box.hidden = false;
+  box.innerHTML = `<p class="cap">${t.cap}</p><h3>${esc(t.h())}</h3><p>${esc(t.p)}</p><div class="acts"><span class="pips">${TOUR.slice(1).map((_, i) => `<i class="${i + 1 === S.tour ? 'on' : ''}"></i>`).join('')}</span>
+    <button class="btn" data-t="skip">${S.tour ? 'Close' : 'Not now'}</button><button class="btn primary" data-t="next">${S.tour === 0 ? 'Show me round' : last ? 'Done' : 'Next'}</button></div>`;
+  $('[data-t="skip"]', box).onclick = () => { S.toured = true; S.tour = -1; renderTour(); };
+  $('[data-t="next"]', box).onclick = () => {
+    if (last) { S.toured = true; S.tour = -1; } else S.tour++;
+    renderTour();
+    const lane = $$('#lanes .lane')[ARC.findIndex((a) => a.id === (TOUR[S.tour] || {}).lane)];
+    if (lane) lane.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+  };
+}
+function drawWires(hot) {
+  const lanes = $('#lanes'), svg = $('#wires'), base = lanes.getBoundingClientRect();
+  svg.setAttribute('width', lanes.scrollWidth); svg.setAttribute('height', lanes.scrollHeight);
+  svg.innerHTML = WIRES.map(([a, b]) => {
+    const A = $(`.node[data-id="${a}"]`, lanes), B = $(`.node[data-id="${b}"]`, lanes); if (!A || !B) return '';
+    const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+    const same = Math.abs(ra.left - rb.left) < 4;
+    let d;
+    if (same) { const x = ra.left - base.left + ra.width / 2, y1 = ra.bottom - base.top, y2 = rb.top - base.top; d = `M${x} ${y1} L${x} ${y2}`; }
+    else { const x1 = ra.right - base.left, y1 = ra.top - base.top + ra.height / 2, x2 = rb.left - base.left, y2 = rb.top - base.top + rb.height / 2, m = (x1 + x2) / 2; d = `M${x1} ${y1} C${m} ${y1},${m} ${y2},${x2} ${y2}`; }
+    return `<path d="${d}" class="${hot && (a === hot || b === hot) ? 'hot' : ''}"/>`;
+  }).join('');
+}
+$('#addCard').onclick = () => brainC.set('Add to the board: ');
+addEventListener('resize', () => { if (S.view === 'board') drawWires(); });
+
+/* Code */
+const FILES = {
+  'index.html': ['<span class="k5">&lt;!doctype html&gt;</span>', '<span class="k1">&lt;div</span> <span class="k2">id</span>=<span class="k3">"root"</span><span class="k1">&gt;&lt;/div&gt;</span>', '<span class="k1">&lt;script</span> <span class="k2">type</span>=<span class="k3">"module"</span> <span class="k2">src</span>=<span class="k3">"/src/main.jsx"</span><span class="k1">&gt;&lt;/script&gt;</span>'],
+  'src/App.jsx': [
+    '<span class="k1">import</span> { Menu } <span class="k1">from</span> <span class="k3">"./components/Menu"</span>;',
+    '<span class="k1">import</span> { SauceBanner } <span class="k1">from</span> <span class="k3">"./components/SauceBanner"</span>;',
+    '',
+    '<span class="k1">export default function</span> <span class="k2">App</span>() {',
+    '  <span class="k1">return</span> (',
+    '    <span class="k4">&lt;main&gt;</span>',
+    '      <span class="k4">&lt;Nav</span> <span class="k2">brand</span>=<span class="k3">"Scotch &amp; Patty"</span> <span class="k4">/&gt;</span>',
+    '      <span class="k4">&lt;Hero</span>',
+    '        <span class="k2">title</span>=<span class="k3">"Real Jamaican patties, baked every morning."</span>',
+    '        <span class="k2">cta</span>=<span class="k3">"See today’s menu"</span>',
+    '      <span class="k4">/&gt;</span>',
+    '      <span class="k4">&lt;Menu</span> <span class="k2">items</span>={menu} <span class="k4">/&gt;</span>',
+    '      <span class="k4">&lt;SauceBanner</span> <span class="k2">price</span>={<span class="k2">9</span>} <span class="k4">/&gt;</span>',
+    '    <span class="k4">&lt;/main&gt;</span>',
+    '  );',
+    '}',
+  ],
+  'src/components/Menu.jsx': ['<span class="k1">export function</span> <span class="k2">Menu</span>({ items }) {', '  <span class="k1">return</span> <span class="k4">&lt;section</span> <span class="k2">className</span>=<span class="k3">"menu"</span><span class="k4">&gt;</span>{items.map(<span class="k2">Item</span>)}<span class="k4">&lt;/section&gt;</span>;', '}'],
+  'src/components/SauceBanner.jsx': ['<span class="k1">export function</span> <span class="k2">SauceBanner</span>({ price }) { <span class="k5">/* … */</span> }'],
+  'src/index.css': ['<span class="k2">.hero</span> { <span class="k2">display</span>: grid; <span class="k2">gap</span>: <span class="k4">24px</span>; }'],
+  'package.json': ['{', '  <span class="k3">"name"</span>: <span class="k3">"scotch-and-patty"</span>,', '  <span class="k3">"scripts"</span>: { <span class="k3">"dev"</span>: <span class="k3">"vite"</span>, <span class="k3">"build"</span>: <span class="k3">"vite build"</span> }', '}'],
+};
+const CHANGED = { 'src/App.jsx': [7, 8, 9, 10, 11, 12, 13], 'src/components/Menu.jsx': [1, 2, 3], 'src/components/SauceBanner.jsx': [1] };
+let curFile = 'src/App.jsx', showDiff = false;
+function renderCode() {
+  const tree = [['folder', 'src', 0], ['file', 'src/App.jsx', 1], ['folder', 'components', 1], ['file', 'src/components/Menu.jsx', 2], ['file', 'src/components/SauceBanner.jsx', 2], ['file', 'src/index.css', 1], ['file', 'index.html', 0], ['file', 'package.json', 0]];
+  $('#tree').innerHTML = tree.map(([k, p, d]) => k === 'folder' ? `<button style="padding-left:${8 + d * 14}px" disabled>${ic('folder')}${p}</button>` : `<button style="padding-left:${8 + d * 14}px" data-f="${p}" class="${p === curFile ? 'on' : ''}">${ic('file')}${p.split('/').pop()}${CHANGED[p] ? '<span class="chg">M</span>' : ''}</button>`).join('');
+  $$('#tree [data-f]').forEach((b) => (b.onclick = () => { curFile = b.dataset.f; renderCode(); }));
+  $('#codePath').textContent = curFile;
+  const add = showDiff ? CHANGED[curFile] || [] : [];
+  $('#src').innerHTML = FILES[curFile].map((l, i) => `<div class="ln ${add.includes(i + 1) ? 'add' : ''}"><span class="no">${i + 1}</span>${l || ' '}</div>`).join('');
+}
+$('#diffBtn').onclick = () => { showDiff = !showDiff; $('#diffBtn').classList.toggle('on', showDiff); renderCode(); };
+
+/* Data */
+function renderData() {
+  $('#dataV').innerHTML = `<div class="tabs2"><button class="on">menu_items</button><button>orders</button></div>
+  <table class="t"><thead><tr><th>Name</th><th>Description</th><th style="text-align:right">Price</th><th>Available</th></tr></thead><tbody>
+  ${[['Spicy beef', 'Scotch bonnet, thyme', '4.50', 'Yes'], ['Curry chicken', 'Slow-cooked, mild', '4.50', 'Yes'], ['Callaloo', 'Vegetarian', '4.00', 'Yes'], ['Coco bread', 'Make it a sandwich', '1.50', 'Yes'], ['Scotch bonnet sauce', '250 ml bottle', '9.00', 'Yes'], ['Saltfish', 'Weekends', '5.00', 'No']].map((r) => `<tr><td>${r[0]}</td><td class="muted">${r[1]}</td><td class="num">${r[2]}</td><td>${r[3]}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+/* Runs: the failed production build, with ONE way to fix it — into the Brain */
+function renderRuns() {
+  const fail = S.problems > 0;
+  $('#runsV').innerHTML = `<div class="h2"><h3>Runs</h3><span class="muted">builds, deploys and checks for this app</span></div>
+  ${fail ? `<div class="run failed"><span class="dot bad"></span><b>Production build</b><span class="mono muted">12s</span><span class="s">vite build · 4 min ago · started by Publish</span>
+    <div class="err">RangeError: Maximum call stack size exceeded\n    at esbuild/lib/main.js (crypto)</div>
+    <div class="acts"><button class="btn primary" id="fixBuild">${ic('spark')}Fix with the Brain</button><button class="btn" id="viewLog">${ic('term')}Full log</button></div></div>` :
+  `<div class="run"><span class="dot"></span><b>Production build</b><span class="mono muted">9s</span><span class="s">vite build · just now · 59 packages · 212 kB</span></div>`}
+  <div class="run"><span class="dot"></span><b>Preview</b><span class="mono muted">running</span><span class="s">dev server · patties.preview.builderforce.ai</span></div>
+  <div class="run"><span class="dot"></span><b>Checks</b><span class="mono muted">3 / 3</span><span class="s">renders · no console errors · works at 375px</span></div>`;
+  const fx = $('#fixBuild'); if (fx) fx.onclick = () => { addCtx('Production build failed', 'warn'); brainC.set('Fix the production build'); };
+  const vl = $('#viewLog'); if (vl) vl.onclick = () => toast('The terminal opens under the stage');
+}
+$('#runAgain').onclick = () => { setStatus('run', 'Building…'); setTimeout(() => { setStatus(S.problems ? 'bad' : 'ok', S.problems ? 'Build failed' : 'Running'); renderRuns(); }, 1200); };
+$('#stProb').onclick = () => { if (S.problems) setView('runs', 'run'); };
+function renderProblems() {
+  $('#probText').textContent = S.problems ? `${S.problems} problem` : 'No problems';
+  $('#stProb use').setAttribute('href', S.problems ? '#i-err' : '#i-checkc');
+  $('#stProb').style.color = S.problems ? 'var(--bad)' : '';
+}
+
+/* Insights */
+function renderInsights() {
+  const d = [42, 58, 31, 64, 88, 120, 97], o = [3, 5, 2, 6, 9, 14, 11], days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const W = 600, H = 180, max = 130, bw = W / d.length;
+  const bars = d.map((v, i) => `<rect class="bar2" x="${i * bw + bw * 0.18}" y="${H - 22 - (v / max) * (H - 40)}" width="${bw * 0.64}" height="${(v / max) * (H - 40)}" rx="2"/><rect class="bar" x="${i * bw + bw * 0.18}" y="${H - 22 - (o[i] * 8 / max) * (H - 40)}" width="${bw * 0.64}" height="${(o[i] * 8 / max) * (H - 40)}" rx="2"><title>${days[i]}: ${v} visits, ${o[i]} orders</title></rect>`).join('');
+  $('#insV').innerHTML = `<div class="kpis">
+    <div class="kpi"><div class="l">Visits</div><div class="v">500</div><div class="d">+18% vs last week</div></div>
+    <div class="kpi"><div class="l">Orders</div><div class="v">50</div><div class="d">+9 vs last week</div></div>
+    <div class="kpi"><div class="l">Conversion</div><div class="v">10.0%</div><div class="d neg">−0.8 pts</div></div>
+    <div class="kpi"><div class="l">Proof goal</div><div class="v">50 / 20</div><div class="d">Pre-orders · met</div></div></div>
+  <div class="chart"><div class="h2"><h3>Visits and orders</h3><span class="sp"></span><span class="muted" style="font-size:11.5px">light: visits · solid: orders × 8</span></div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line class="ax" x1="0" x2="${W}" y1="${H - 22}" y2="${H - 22}"/>${bars}</svg><div class="xl">${days.map((x) => `<span>${x}</span>`).join('')}</div></div>
+  <div class="insight">${ic('warn')}<b>Wednesday orders dropped by half</b><button class="btn" id="askIns">${ic('spark')}Ask why</button><span class="s">Visits fell 47% while conversion held — a traffic problem, not a page problem.</span></div>`;
+  $('#askIns').onclick = () => { addCtx('Wednesday orders dropped', 'chart'); brainC.set('Why did orders drop on Wednesday?'); };
+}
+
+/* ---------------- the Brain thread ---------------- */
+const thread = $('#thread');
+const add = (html, cls) => { const el = document.createElement('div'); if (cls) el.className = cls; el.innerHTML = html; thread.appendChild(el); thread.scrollTop = thread.scrollHeight; return el; };
+const you = (t, chips = []) => add(`${chips.length ? `<div class="chipline">${chips.map((c) => `<span class="ctxchip" style="padding-right:8px">${ic(c.icon, 'sm')}${esc(c.label)}</span>`).join('')}</div>` : ''}${esc(t)}`, 'msg-you');
+const brainSay = (html, lead) => add(`${lead ? `<div class="lead">${ic('spark')}${lead}</div>` : ''}${html}`, 'msg-b');
+
+function workGroup(title, steps, { open = false, live = false } = {}) {
+  const el = add(`<button aria-expanded="${open}">${ic(live ? 'reload' : 'checkc', live ? 'spin' : '')}<span><b class="wt">${esc(title)}</b> <span class="wm"></span></span><span class="sp"></span>${ic('chev', 'chev')}</button><ol></ol>`, 'work' + (open ? ' open' : ''));
+  const ol = $('ol', el), btn = $('button', el);
+  btn.onclick = () => { el.classList.toggle('open'); btn.setAttribute('aria-expanded', el.classList.contains('open')); };
+  const row = (s, state) => `<li data-raw="${esc(s.raw || '')}"><span class="${state}">${ic(state === 'ok' ? 'check' : state === 'bad' ? 'x' : state === 'now' ? 'reload' : 'dots', state === 'now' ? 'spin' : '')}</span><span class="v">${s.v}</span><span class="o">${esc(s.o)}</span><span class="t">${s.t || ''}</span></li>`;
+  const api = {
+    el,
+    set(i, state) { const li = ol.children[i]; if (li) li.outerHTML = row(steps[i], state); else ol.insertAdjacentHTML('beforeend', row(steps[i], state)); bindRaw(); meta(); thread.scrollTop = thread.scrollHeight; },
+    done(t) { $('.wt', el).textContent = t || title; btn.firstElementChild.outerHTML = ic('checkc'); btn.firstElementChild.style.color = 'var(--ok)'; meta(true); },
+  };
+  function meta(fin) { const n = ol.children.length; $('.wm', el).textContent = `· ${n} step${n === 1 ? '' : 's'}${fin ? ' · ' + (steps.time || '1m 04s') : ''}`; }
+  function bindRaw() { $$('li', ol).forEach((li) => (li.onclick = () => { const r = li.nextElementSibling; if (r && r.classList.contains('raw')) { r.remove(); return; } if (li.dataset.raw) li.insertAdjacentHTML('afterend', `<div class="raw">${esc(li.dataset.raw)}</div>`); })); }
+  if (!live) { steps.forEach((s, i) => api.set(i, s.state || 'ok')); api.done(); }
+  return api;
+}
+const BUILD_STEPS = Object.assign([
+  { v: 'Read', o: 'project setup · Vite + React', t: '0.4s', raw: 'package.json · vite.config.js · src/main.jsx' },
+  { v: 'Plan', o: 'pages: Home, Menu, Sauce, Order', t: '6.1s' },
+  { v: 'Write', o: 'src/App.jsx', t: '+16', raw: '+16 −2 lines' },
+  { v: 'Write', o: 'src/components/Menu.jsx', t: '+3' },
+  { v: 'Write', o: 'src/components/SauceBanner.jsx', t: '+1' },
+  { v: 'Write', o: 'src/index.css', t: '+48' },
+  { v: 'Install', o: '59 packages', t: '11s' },
+  { v: 'Start', o: 'dev server', t: '3.2s' },
+  { v: 'Check', o: 'renders · no console errors', t: 'ok' },
+  { v: 'Check', o: 'works on a 375px phone', t: 'ok' },
+], { time: '1m 04s' });
+
+function checkpoint(title, sub) {
+  const el = add(`${ic('checkc')}<b>${esc(title)}</b><button class="btn icon ghost" data-tip="Keep as a restore point">${ic('bookmark')}</button><span class="s">${esc(sub)}</span>
+    <div class="acts"><button class="btn" data-a="details">What changed</button><button class="btn" data-a="preview">${ic('eye')}Preview</button></div>`, 'check');
+  $('[data-a="details"]', el).onclick = () => { showDiff = true; $('#diffBtn').classList.add('on'); setView('code'); };
+  $('[data-a="preview"]', el).onclick = () => setView('preview');
+  $('[data-tip]', el).onclick = (e) => { e.currentTarget.classList.toggle('on'); toast('Restore point kept — find it in History'); };
+  add(`<button class="btn icon ghost" data-tip="Undo this change">${ic('undo')}</button><button class="btn icon ghost" data-tip="Good answer">${ic('up')}</button><button class="btn icon ghost" data-tip="Copy">${ic('copy')}</button><span style="margin-left:6px">Today at 9:37 PM</span>`, 'feedback');
+}
+
+const QUESTIONS = [
+  { q: 'What should the site mainly do?', opts: [['Take pickup orders', 'Menu, cart and a pickup time — pay in store.'], ['Show the menu', 'A good-looking menu, hours and directions.'], ['Sell the sauce online', 'Ship bottles of scotch bonnet sauce.'], ['All of the above', 'Orders first; sauce shop as a second page.']] },
+  { q: 'What should the design feel like?', opts: [['Warm and homemade', 'Cream, deep brown, pepper red.', ['#f7dca8', '#3a1606', '#d1421b']], ['Bold street food', 'Black, yellow, big type.', ['#111', '#f6c400', '#1f8a3b']], ['Clean and modern', 'White, one accent colour.', ['#fff', '#141a24', '#2457d6']]] },
+  { q: 'What is it called?', opts: [['Scotch & Patty', ''], ['Kingston Kitchen', ''], ['Yard Patties', '']] },
+];
+function askQuestions() {
+  return new Promise((resolve) => {
+    const answers = []; let i = 0;
+    const el = add('', 'qcard');
+    const draw = () => {
+      const Q = QUESTIONS[i];
+      el.innerHTML = `<header><b>${esc(Q.q)}</b><span class="pager">${i + 1} / ${QUESTIONS.length}</span></header><div class="opts">
+        ${Q.opts.map((o, j) => `<button class="opt" data-j="${j}"><span class="r"></span><span>${o[2] ? `<span class="sw">${o[2].map((c) => `<i style="background:${c};box-shadow:0 0 0 1px var(--line)"></i>`).join('')}</span>` : ''}<b>${esc(o[0])}</b></span>${o[1] ? `<span class="d">${esc(o[1])}</span>` : ''}</button>`).join('')}
+        <div class="opt" data-j="own"><span class="r"></span><input placeholder="Write your own…" aria-label="Write your own answer"></div></div>
+        <footer><button class="btn ghost" data-a="back" ${i ? '' : 'disabled'}>Back</button><span class="sp"></span><button class="btn ghost" data-a="skip">Skip</button><button class="btn primary" data-a="ok" disabled>${i === QUESTIONS.length - 1 ? 'Build it' : 'Next'}</button></footer>`;
+      let pick = null;
+      const ok = $('[data-a="ok"]', el);
+      $$('.opt', el).forEach((o) => (o.onclick = () => { $$('.opt', el).forEach((x) => x.classList.toggle('on', x === o)); pick = o.dataset.j; ok.disabled = pick === 'own' && !$('input', el).value.trim(); if (pick === 'own') $('input', el).focus(); }));
+      $('input', el).oninput = (e) => { pick = 'own'; $$('.opt', el).forEach((x) => x.classList.toggle('on', x.dataset.j === 'own')); ok.disabled = !e.target.value.trim(); };
+      $('[data-a="back"]', el).onclick = () => { i--; answers.pop(); draw(); };
+      const next = (val) => { answers.push([Q.q, val]); i++; if (i < QUESTIONS.length) draw(); else finish(); };
+      $('[data-a="skip"]', el).onclick = () => next('Skipped — the Brain chooses');
+      ok.onclick = () => next(pick === 'own' ? $('input', el).value.trim() : Q.opts[+pick][0]);
+      thread.scrollTop = thread.scrollHeight;
+    };
+    const finish = () => {
+      el.className = 'qdone';
+      el.innerHTML = `<div class="h">${ic('checkc')}Your answers</div>${answers.map(([q, a]) => `<div class="row"><span>${esc(q)}</span>${esc(a)}</div>`).join('')}`;
+      resolve(answers);
+    };
+    draw();
+  });
+}
+
+function seedThread() {
+  you('create a website that sells jamaican patties and scotch bonnet hot pepper sauce');
+  const qd = add(`<div class="h">${ic('checkc')}Your answers</div>${[['What should the site mainly do?', 'All of the above'], ['What should the design feel like?', 'Warm and homemade'], ['What is it called?', 'Scotch & Patty']].map(([q, a]) => `<div class="row"><span>${q}</span>${a}</div>`).join('')}`, 'qdone');
+  workGroup('Built the storefront', BUILD_STEPS);
+  brainSay('<p>Scotch &amp; Patty is running. Pickup orders come first; the sauce has its own page. The menu reads from the <code>menu_items</code> table, so you can change prices in <b>Data</b> without asking me.</p><p>Not connected yet: payments. Orders are paid in the shop.</p>');
+  checkpoint('Storefront built and checked', 'Renders, no console errors, works on phones · 3 files changed');
+  S.built = true;
+}
+
+let runToken = 0;
+function stopRun() { S.running = false; S.stopped = true; runToken++; brainC.sync(); setStatus('ok', 'Stopped'); add(`<span class="muted">Stopped. Nothing after the last finished step was kept.</span>`, 'thinking'); }
+
+async function submit(text, from) {
+  if (S.running) return;
+  const fresh = from === 'homeCompose';
+  if (fresh) {
+    const name = text.length > 42 ? text.slice(0, 40) + '…' : text;
+    S.app = name; $('#projName').textContent = name; $('#threadName').textContent = 'New app';
+    APPS.unshift({ name, stage: 'idea', when: 'Just now', hue: ['#eef2fb', '#4f8cff', '#141a24'] }); renderApps();
+    thread.innerHTML = ''; S.built = false; S.stage = 'make'; S.view = 'preview'; S.problems = 0; renderProblems();
+    S.screen = 'work'; document.body.dataset.screen = 'work'; S.active.unshift(name); closePanel(); renderNav();
+    setView('preview'); setPane('chat');
+    $('#pvContent').innerHTML = `<div class="empty"><div>${ic('eye')}<b>Your app appears here</b>Answer the Brain’s questions, or skip them — it starts building either way.</div></div>`;
+  }
+  const chips = S.ctx.splice(0); renderCtx();
+  you(text, chips);
+  S.running = true; S.stopped = false; brainC.sync(); const tok = ++runToken;
+  const think = add(`${ic('spark')}<span class="shim">Thinking</span>`, 'thinking');
+  await wait(900); if (tok !== runToken) return; think.remove();
+
+  if (fresh && S.mode === 'build') {
+    brainSay('<p>A few quick choices before I build — skip any and I’ll pick.</p>', 'Asking what the site should be');
+    await askQuestions(); if (tok !== runToken) return;
+  }
+  if (S.mode !== 'build') {
+    await wait(700); if (tok !== runToken) return;
+    brainSay(S.mode === 'plan' ? '<p><b>Plan</b> — nothing changed yet:</p><p>1. Add an <code>orders</code> pickup-time field.<br>2. Show a cart drawer on every page.<br>3. Email the shop on each order.</p><p>Say <b>build it</b> to go ahead.</p>' : '<p>The menu is read from <code>menu_items</code> in <b>Data</b>. Prices there update the site on the next reload.</p>');
+    S.running = false; brainC.sync(); return;
+  }
+  const fixing = chips.some((c) => /build failed/i.test(c.label)) || /fix/i.test(text) && S.problems;
+  const steps = fixing ? Object.assign([
+    { v: 'Read', o: 'build log · esbuild crypto RangeError', t: '0.2s' },
+    { v: 'Find', o: 'vite 7.1 + esbuild 0.25 recursion', t: '3.4s' },
+    { v: 'Edit', o: 'package.json · pin esbuild 0.24.2', t: '+1' },
+    { v: 'Install', o: '1 package changed', t: '4s' },
+    { v: 'Run', o: 'vite build', t: '9s' },
+  ], { time: '24s' }) : fresh ? BUILD_STEPS : Object.assign([
+    { v: 'Read', o: chips.length ? `${chips[0].label} · src/App.jsx` : 'src/App.jsx', t: '0.3s' },
+    { v: 'Write', o: 'src/App.jsx', t: '+4' },
+    { v: 'Check', o: 'preview reloaded · no errors', t: 'ok' },
+  ], { time: '12s' });
+  const g = workGroup(fixing ? 'Fixing the production build' : fresh ? 'Building the storefront' : 'Making the change', steps, { live: true, open: true });
+  if (fresh || !S.built) $('#pvContent').innerHTML = '';
+  let booting = null;
+  for (let i = 0; i < steps.length; i++) {
+    g.set(i, 'now'); await wait(fresh ? 650 : 550); if (tok !== runToken) return;
+    g.set(i, 'ok');
+    if (fresh && steps[i].v === 'Install') booting = bootPreview();
+  }
+  if (booting) await booting;
+  if (tok !== runToken) return;
+  g.done(fixing ? 'Fixed the production build' : fresh ? 'Built the storefront' : 'Made the change');
+  g.el.classList.remove('open');
+  S.running = false; S.built = true; brainC.sync();
+  if (fixing) { S.problems = 0; renderProblems(); BOARD.run[0].s = '<span class="dot"></span>Passed · 212 kB'; if (S.view === 'runs') renderRuns(); }
+  if (!fresh && !fixing) { const h = $('#pvContent h1'); if (h) h.textContent = 'Golden patties, baked fresh every morning.'; }
+  brainSay(fixing ? '<p>The build failed because the newest esbuild recursed while loading its crypto helper under this Vite version. I pinned esbuild to <code>0.24.2</code>; the production build passes (212 kB).</p>' : fresh ? '<p>Your storefront is running in the preview. Pickup orders come first; the sauce has its own page.</p><p>Not connected yet: payments.</p>' : '<p>Done — the change is live in the preview.</p>');
+  checkpoint(fixing ? 'Production build passes' : fresh ? 'Storefront built and checked' : 'Change made', fixing ? '1 file changed · build 9s' : fresh ? 'Renders, no console errors, works on phones · 6 files' : '1 file changed');
+  if (fresh) $('#threadName').textContent = 'Build the storefront';
+}
+
+/* ---------------- boot ---------------- */
+// deep links for review: #work, #board, #runs, #light, #new, #menu, #fast,
+// #rail (collapsed menu), #wide (expanded menu), #p=quality (open a panel), #notour
+const h = location.hash.slice(1).split(',');
+if (h.includes('notour')) S.toured = true;
+renderArc(); renderApps(); renderProblems(); renderNav(); setView('preview'); renderCtx();
+if (h.includes('fast')) SPEED = 0.2;
+setTheme(h.includes('light') ? 'light' : 'dark');
+if (h.includes('rail')) navPref = false;
+if (h.includes('wide')) navPref = true;
+settleNav();
+if (h.includes('menu')) toggleMe(true);
+if (h.some((x) => ['work', ...VIEWS.map((v) => v.id)].includes(x))) { openApp(APPS[0].name); const v = h.find((x) => VIEWS.some((y) => y.id === x)); if (v) setView(v); }
+const ph = h.find((x) => x.startsWith('p='));
+if (ph) openPanel(ph.slice(2));
+if (h.includes('new')) { homeC.set('create a website that sells jamaican patties and scotch bonnet pepper sauce'); }
+})();
+</script>
+</body>
+</html>

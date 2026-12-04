@@ -57,6 +57,13 @@ export interface WorkspaceHook {
    */
   blockOnFailure: boolean;
   timeoutMs: number;
+  /**
+   * Run-time only — a hooks.json cannot set these (`parseHooksFile` never emits them). Set by the
+   * loader for a hook that came from a checkout's `.builderforce/` inside a container:
+   * `cwd` is that checkout's absolute path (the command runs there), `scope` its root-relative path.
+   */
+  cwd?: string;
+  scope?: string;
 }
 
 export interface ParsedHooks {
@@ -155,9 +162,20 @@ export function appliesToRun(hook: WorkspaceHook, codeChanged: boolean): boolean
  * exact set: editing a prompt needs no re-approval, adding or changing a command does.
  */
 export function commandsDigest(hooks: readonly WorkspaceHook[]): string {
-  const commands = hooks.filter((h) => h.command).map((h) => `${h.on}\u0000${h.tool}\u0000${h.command}`).sort();
+  // A hook from a checkout also hashes WHERE it runs, so moving one between scopes asks again; an
+  // unscoped hook hashes exactly as it always has, which keeps existing approvals valid.
+  const commands = hooks
+    .filter((h) => h.command)
+    .map((h) => `${h.on}\u0000${h.tool}\u0000${h.command}${h.scope ? `\u0000@${h.scope}` : ""}`)
+    .sort();
   if (commands.length === 0) return "";
   return createHash("sha256").update(commands.join("\n")).digest("hex");
+}
+
+/** One command's line in the approval dialog; a checkout's hook is prefixed with its repo path. */
+export function hookApprovalLine(h: WorkspaceHook): string {
+  const where = h.scope ? `${h.scope}/ — ` : "";
+  return `${where}${h.on}${h.on === "preTool" || h.on === "postTool" ? ` (${h.tool})` : ""}: ${h.command}`;
 }
 
 /** A starter file, written by the "Edit Workspace Hooks" command when none exists. */

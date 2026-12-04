@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { createHash } from "node:crypto";
 import type { PlanDetail } from "@seanhogg/builderforce-memory/knowledge";
 import { hostLog } from "../host/hostLog";
+import { ensureBuilderforceGitignore } from "../workspace/builderforceGitignore";
 import { routeComplete, type ModelRoute } from "../models/modelRouting";
 import { loadScanKnowledge, type ScanFactSummary } from "./codebaseScanKnowledge";
 
@@ -226,6 +227,7 @@ export async function scanCodebase(
 
   // Write the on-prem-style .builderforce/ structure.
   await fs.mkdir(path.join(bfDir, "memory"), { recursive: true });
+  await ensureBuilderforceGitignore(bfDir);
   await writeProjection(path.join(bfDir, "context.yaml"), buildContextYaml(data, root) + "\n");
   await writeProjection(
     path.join(bfDir, "project-map.md"),
@@ -237,7 +239,7 @@ export async function scanCodebase(
   );
   await writeProjection(
     path.join(bfDir, "README.md"),
-    "# .builderforce\n\nWorkspace knowledge the BuilderForce agent uses for grounding:\n\n- `context.yaml` — detected languages + sub-projects\n- `project-map.md` — full directory map\n- `architecture.md` — overview summary\n- `memory/` — session knowledge appended over time\n\nSafe to commit or gitignore.\n\n## Team directives — commit these\n\nWritten by you, not the scan, and shared with everyone who opens the repository:\n\n- `rules.md` — standing instructions the agent follows on every task here\n- `hooks.json` — actions at lifecycle points of every run (`stop`, `preTool`, `postTool`, `runEnd`), e.g. `{ \"hooks\": [{ \"on\": \"stop\", \"prompt\": \"Update README.md and DONE.md with the work completed.\" }] }`. Commands need a one-time approval on each machine. Run **BuilderForce: Edit Workspace Hooks** to start one.\n",
+    "# .builderforce\n\nWorkspace knowledge the BuilderForce agent uses for grounding:\n\n- `context.yaml` — detected languages + sub-projects\n- `project-map.md` — full directory map\n- `architecture.md` — overview summary\n- `memory/` — session notes appended over time (machine-local, not committed)\n\n## What is committed\n\nThe core files in this folder are committed and shared with everyone who clones the repository: `rules.md`, `rules/`, `hooks.json`, `design/`, `personas/`, `methodology/`, `context.yaml`, `project-map.md`, `architecture.md`, `README.md`, `builderforce.json`, `project.json`, `delta.json`, `partitions.json`, `ignore` and `notes/`.\n\nMachine-local output (caches, logs, diagnostics, indexes, traces, sessions, worktrees, memory, locks) is listed in `.builderforce/.gitignore`. BuilderForce keeps the managed block in that file up to date; any lines you add outside the block are kept.\n\n## Team directives\n\nWritten by you, not the scan, and shared with everyone who opens the repository:\n\n- `rules.md` — standing instructions the agent follows on every task here\n- `hooks.json` — actions at lifecycle points of every run (`stop`, `preTool`, `postTool`, `runEnd`), e.g. `{ \"hooks\": [{ \"on\": \"stop\", \"prompt\": \"Update README.md and DONE.md with the work completed.\" }] }`. Commands need a one-time approval on each machine. Run **BuilderForce: Edit Workspace Hooks** to start one.\n\n## Folders that contain several repositories\n\nWhen the open folder is a container of several repositories (not itself a repository), each repository's own `.builderforce/` is read as well (rules, hooks, architecture).\n",
   );
   await fs.appendFile(path.join(bfDir, "memory", ".gitkeep"), "", "utf8");
 

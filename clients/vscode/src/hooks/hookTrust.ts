@@ -9,7 +9,7 @@
  */
 
 import * as vscode from "vscode";
-import type { WorkspaceHook } from "./hookConfig";
+import { hookApprovalLine, type WorkspaceHook } from "./hookConfig";
 
 const APPROVED_KEY = "builderforce.hooks.approvedDigest";
 
@@ -32,7 +32,7 @@ export async function hookCommandsAllowed(
 
   const ask = (async () => {
     const allow = vscode.l10n.t("Allow commands");
-    const commands = hooks.filter((h) => h.command).map((h) => `${h.on}${h.on === "preTool" || h.on === "postTool" ? ` (${h.tool})` : ""}: ${h.command}`);
+    const commands = hooks.filter((h) => h.command).map(hookApprovalLine);
     const choice = await vscode.window.showWarningMessage(
       vscode.l10n.t("This workspace's .builderforce/hooks.json runs commands during BuilderForce agent runs. Allow them on this machine?"),
       { modal: true, detail: commands.join("\n") },

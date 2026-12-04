@@ -1,0 +1,1903 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Visualizer — three questions</title>
+<style>
+:root{
+  --bg:#0d1117;--panel:#12161d;--panel-2:#181d27;--line:#242b37;--text:#e6e9ee;--muted:#9aa4b2;--faint:#6f7a8a;
+  --accent:#4f8cff;--accent-bg:rgba(79,140,255,.14);--accent-bg-2:rgba(79,140,255,.28);--on-accent:#061127;
+  --ok:#3fb27f;--warn:#e3a13b;--bad:#e5636b;
+  --s-floor:#151a23;--s-room:#1e2531;--s-node:#6f86a8;--s-node-top:#a3b6d3;--s-warn:#d9973a;--s-warn-top:#f1c680;
+  --s-add:#3fb27f;--s-bad:#d95560;--s-puck:#c9d3e2;--s-store:#5b9aa8;--s-store-top:#9ccbd6;--s-hall:#2c3545;--s-lit:#4f8cff;--s-edge:#5a667b;--s-sel:#ffffff;
+  --mono:ui-monospace,"Cascadia Code","SF Mono",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+[data-theme="light"]{
+  --bg:#f5f6f8;--panel:#ffffff;--panel-2:#f0f2f5;--line:#dce1e9;--text:#141a24;--muted:#515c6c;--faint:#768294;
+  --accent:#2457d6;--accent-bg:rgba(36,87,214,.09);--accent-bg-2:rgba(36,87,214,.2);--on-accent:#ffffff;
+  --ok:#17875a;--warn:#a96a08;--bad:#c2343f;
+  --s-floor:#e8ecf2;--s-room:#dbe2ec;--s-node:#7f95b6;--s-node-top:#b4c4dc;--s-warn:#dd9a36;--s-warn-top:#f3cd8e;
+  --s-add:#2f9b6b;--s-bad:#d2505b;--s-puck:#55657d;--s-store:#4f8f9e;--s-store-top:#8fc1cc;--s-hall:#c2cbd8;--s-lit:#2457d6;--s-edge:#8a96a9;--s-sel:#101622;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.45 var(--sans);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.mono{font-family:var(--mono)}
+.cap{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0}
+.btn{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:var(--panel);white-space:nowrap}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.icon{width:28px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+select.btn{padding-right:6px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.ic .f{fill:currentColor;stroke:none}
+#top{display:flex;align-items:center;gap:6px;min-height:38px;padding:0 8px;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
+#spine{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden}
+#spine button{border:0;background:none;padding:4px 6px;border-radius:4px;font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+#spine button:hover{background:var(--panel-2);color:var(--text)}
+#spine button.on{color:var(--text);background:var(--accent-bg)}
+#spine .sep{color:var(--faint)}
+#ask{display:none;width:260px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:4px;background:var(--bg)}
+#top .right{margin-left:auto;display:flex;align-items:center;gap:2px}
+#top.asking #ask{display:block}#top.asking #askBtn{display:none}
+.btn.ghost:hover{background:var(--panel-2)}.btn.ghost[aria-expanded="true"]{background:var(--accent-bg)}
+.status{display:inline-flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.dot.warn{background:var(--warn)}.dot.run{background:var(--accent)}
+
+#src{flex:1;min-height:0;overflow:auto;padding:6px 0;background:var(--bg);font-family:var(--mono);font-size:12.5px;line-height:20px}
+#src .ln{display:flex;align-items:center;width:100%;border:0;background:none;padding:0 12px 0 0;text-align:left;font:inherit;color:var(--muted);border-left:3px solid transparent}
+#src .ln:hover,#src .ln.hov{background:var(--panel-2)}
+#src .ln.in{color:var(--text);background:var(--accent-bg);border-left-color:var(--accent)}
+#src .ln.cur{color:var(--text);background:var(--accent-bg-2);border-left-color:var(--text);font-weight:600}
+#src .no{width:36px;flex:none;text-align:right;padding-right:10px;color:var(--faint)}
+#src .gl{width:18px;flex:none;display:flex;align-items:center}
+#src .tx{white-space:pre}
+#say b{font-weight:600}
+.gm{display:inline-block;flex:none}
+
+#stagecol{display:flex;flex-direction:column;min-width:0;min-height:0}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:4px}
+.seg>:first-child{border-radius:3px 0 0 3px}.seg>:last-child,.seg>:last-child>button{border-radius:0 3px 3px 0}
+.seg button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 7px;border:0;border-right:1px solid var(--line);background:var(--panel);white-space:nowrap;font-size:12px}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:var(--panel-2)}
+.seg button.on{background:var(--accent-bg-2);font-weight:600}
+.menuwrap{position:relative;display:inline-flex}
+#src .lens{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;padding:4px 12px 1px 0;font:11px/16px var(--sans);color:var(--faint);border-left:3px solid transparent}
+#src .lens.in{background:var(--accent-bg);border-left-color:var(--accent)}
+#src .lens .lk{display:inline-flex;align-items:center;gap:4px;height:16px;border:0;background:none;padding:0;font:inherit;color:var(--muted);cursor:pointer}
+#src .lens .lk:hover{color:var(--accent);text-decoration:underline}
+#src .lens .chip{display:inline-flex;align-items:center;gap:4px}
+#src .lens .ic{width:12px;height:12px}
+#src .lens .warn{color:var(--warn)}#src .lens .added{color:var(--ok)}#src .lens .changed{color:var(--warn)}#src .lens .removed{color:var(--bad)}
+#src .gw{display:inline-flex}#src .gw .ic{width:13px;height:13px;color:var(--warn)}
+#src .lnrow{position:relative}
+#src .lnrow .la{position:absolute;right:6px;top:0;height:20px;display:flex;align-items:center;gap:2px}
+#src .lnrow .la .btn{width:22px;height:20px}#src .lnrow .la .ic{width:14px;height:14px}
+#src .lnrow .la .btn:not(.keep){opacity:0}#src .lnrow:hover .la .btn,#src .lnrow .la .btn:focus-visible{opacity:1}
+#src .lnrow .la .keep{color:var(--warn)}
+.lb .ap{display:inline-flex;vertical-align:-2px;margin-right:4px;color:var(--warn)}.lb .ap .ic{width:12px;height:12px}.lb.on .ap{color:var(--warn)}
+#cmp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:6px 10px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+#cmp[hidden]{display:none}
+#cmp .what{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-size:12px}#cmp .what>.ic{color:var(--accent)}
+#cmp .sub{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cmp .commits{display:flex;align-items:center;flex-wrap:wrap;min-width:0}
+#cmp .commit{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 6px;border:0;border-radius:4px;background:none;font-size:12px;color:var(--muted)}
+#cmp .commit+.commit:before{content:"";width:14px;height:1px;margin-right:4px;background:var(--line)}
+#cmp .commit i{width:9px;height:9px;border-radius:50%;border:2px solid var(--faint);flex:none}
+#cmp .commit.past i{border-color:var(--accent)}#cmp .commit.on i{background:var(--accent);border-color:var(--accent)}
+#cmp .commit.on{color:var(--text)}#cmp .commit:hover{background:var(--panel-2)}
+#cmp .sha{font-family:var(--mono)}
+#src .ln.add{background:color-mix(in srgb,var(--ok) 15%,transparent);border-left-color:var(--ok)}
+#src .ln.del{background:color-mix(in srgb,var(--bad) 15%,transparent);border-left-color:var(--bad)}#src .ln.del .tx{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--bad) 60%,transparent)}
+#src .ln{position:relative}#src .ln.add .no:before,#src .ln.del .no:before{position:absolute;left:5px}#src .ln.add .no:before{content:"+";color:var(--ok)}#src .ln.del .no:before{content:"−";color:var(--bad)}
+.menu{position:absolute;right:0;top:calc(100% + 4px);z-index:6;display:flex;flex-direction:column;min-width:220px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--panel);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.menu button{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border:0;border-radius:4px;background:none;text-align:left;font-size:12px;color:var(--text)}
+.menu button:hover{background:var(--panel-2)}.menu button.on{background:var(--accent-bg)}
+.seg button.past{color:var(--text)}.seg button.future{color:var(--faint)}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--bg)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl.drag{cursor:grabbing}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:3px;padding:1px 6px;font:11.5px/1.5 var(--mono);white-space:nowrap}
+.lb.on{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}
+.lb.warn{border-color:var(--warn)}
+.lb.ghost{color:var(--muted)}
+.lb .pin{display:inline-block;min-width:15px;margin-right:5px;border-radius:8px;background:var(--bad);color:#fff;text-align:center;font:600 10px/15px var(--sans)}
+#note{position:absolute;left:10px;top:10px;width:min(360px,calc(100% - 130px));display:flex;flex-direction:column;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:12px;color:var(--muted);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+#note .hd{display:flex;align-items:center;gap:8px;padding:9px 12px 0;color:var(--text)}
+#note .hd b{font:600 13px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#note .kind{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+#note .facts{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 12px 0}
+#note .facts span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}#note .facts .ic{width:13px;height:13px}#note .facts .bad{color:var(--bad)}
+#note .acts{display:flex;flex-wrap:wrap;gap:6px;padding:9px 12px 10px}
+.btn.sm{height:26px;padding:0 9px;display:inline-flex;align-items:center;gap:6px;font-size:12px}.btn.sm .ic{width:14px;height:14px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+#note b{color:var(--text);font-weight:600}
+#nav{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:2px;padding:3px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+#nav .btn{border-color:transparent;background:transparent}#nav .btn:hover{background:var(--panel-2)}
+#help{position:absolute;left:10px;max-width:calc(100% - 70px);bottom:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none}
+#zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#zticks{position:relative;display:flex;flex-direction:column;padding-left:12px;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+#zticks:before{content:"";position:absolute;left:7px;top:12px;bottom:12px;width:1px;background:var(--line)}
+#zticks button{height:24px;border:0;background:none;padding:0 8px 0 6px;font-size:11.5px;color:var(--muted);text-align:left}
+#zticks button:hover{color:var(--text)}#zticks button.on{color:var(--text);font-weight:600}
+#zthumb{position:absolute;left:4px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+#zhint{max-width:210px;padding:2px 8px;border:1px solid var(--line);border-radius:4px;background:var(--panel);font-size:11.5px;color:var(--muted);text-align:right}
+#stage.flat #nav [data-cam="up"],#stage.flat #nav [data-cam="down"],#stage.flat #nav [data-cam="top"]{display:none}
+.lb.peek{pointer-events:none;border-color:var(--accent)}
+#legend{pointer-events:auto;display:flex;flex-direction:column;gap:7px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:11.5px;color:var(--muted)}
+#legend .khead{display:flex;align-items:center;gap:8px}
+#legend .fold{width:22px;height:22px;margin-left:auto}#legend .fold .ic{transition:transform .2s}#legend .fold:not(.open) .ic{transform:rotate(-90deg)}
+#legend .swatches,#legend .shapes{display:flex;flex-wrap:wrap;gap:4px 14px}
+#legend .shapes{padding-top:7px;border-top:1px solid var(--line)}
+#legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#legend .swatches .sw{width:14px}#legend .swatches span:only-child .sw{width:44px}
+#list{position:absolute;inset:0;overflow:auto;padding:16px;display:none}
+#list table{width:100%;border-collapse:collapse;font-size:12.5px}
+#list th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:1px solid var(--line)}
+#list td{padding:8px 10px;border-bottom:1px solid var(--line)}
+#list tr.rowbtn{cursor:pointer}#list tr.rowbtn:hover{background:var(--panel-2)}#list tr.on{background:var(--accent-bg)}
+
+#panel{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+.card{border:1px solid var(--line);border-radius:4px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.card.warn{border-color:var(--warn)}
+.card h4{margin:0;font-size:13px;font-weight:600;display:flex;gap:8px;align-items:flex-start}
+.card p{margin:0;color:var(--muted);font-size:12.5px}
+.card .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pinno{flex:none;width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font:600 11px/18px var(--sans);text-align:center}
+.prov{font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.prov.det{color:var(--ok)}.prov.heu{color:var(--warn)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:12.5px}
+.kv span:nth-child(odd){color:var(--muted)}
+.link{border:0;background:none;padding:0;color:var(--accent);font-family:var(--mono);font-size:12px;text-decoration:underline}
+table.mx{border-collapse:collapse;font-size:11.5px;width:100%}
+table.mx th{font-weight:500;color:var(--muted);text-align:left;padding:3px 4px}
+table.mx td{padding:0;border:1px solid var(--panel)}
+table.mx td div{height:20px;text-align:center;line-height:20px}
+.diff{font:12px/18px var(--mono);border:1px solid var(--line);border-radius:4px;overflow:auto;background:var(--bg)}
+.diff div{padding:0 8px;white-space:pre}.diff .add{background:rgba(63,178,127,.14)}
+.bar{height:6px;border-radius:3px;background:var(--panel-2);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.field{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.field input,.field select{height:28px;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:0 8px;color:var(--text)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:6px 12px;border-radius:4px;background:var(--text);color:var(--bg);font-size:12px;display:none}
+/* the three questions, and the panels that answer them */
+.menu.l{left:0;right:auto}
+.lb.quiet{opacity:0;pointer-events:none}.lb.quiet.on,.lb.quiet.hot{opacity:1}
+.lb.tag{pointer-events:none;font-family:var(--sans);font-size:11px;color:var(--muted);background:var(--panel-2)}
+#src .fx{margin-left:auto;padding-left:10px;display:inline-flex;gap:3px}#src .fx span{display:inline-flex}#src .fx .ic{width:13px;height:13px}
+#src .fx .s0{color:var(--bad)}#src .fx .s1{color:var(--warn)}
+#src .ln.flag{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--text)}
+.card h4 .ic{margin-top:1px;color:var(--muted)}
+.big{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 16px;color:var(--muted);font-size:12.5px}
+.big b{margin-right:5px;font-size:20px;font-weight:600;color:var(--text)}
+.stack{display:flex;gap:1px;height:12px;border-radius:3px;overflow:hidden}.stack button{min-width:4px;border:0;padding:0}.stack button:hover{filter:brightness(1.25)}
+.keys{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:11.5px;color:var(--muted)}.keys span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.sub{margin-top:4px;font-size:11px;font-weight:600;color:var(--muted)}
+.rows{display:flex;flex-direction:column}
+.rows button{display:flex;align-items:center;gap:8px;min-height:26px;padding:0 4px;border:0;border-radius:4px;background:none;text-align:left;font-size:12.5px}
+.rows button:hover{background:var(--panel-2)}.rows button.on{background:var(--accent-bg)}
+.rows .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:12px}.rows .v{margin-left:auto;color:var(--muted);white-space:nowrap}
+.badge{padding:0 6px;border:1px solid var(--line);border-radius:3px;font-size:10.5px;line-height:16px;color:var(--muted);white-space:nowrap}
+.drow{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px}
+.drow>.ic{color:var(--muted)}.drow b{font-weight:600}.drow .std{grid-column:2/4;font-size:11.5px;color:var(--muted)}.drow.locked b{color:var(--muted)}
+span.bar{display:block;width:100%}
+.st{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}.st.s2{background:var(--s-node)}.st.s1{background:var(--s-warn)}.st.s0{background:var(--s-bad)}.st.sn{background:var(--line)}
+.diff .del{background:color-mix(in srgb,var(--bad) 15%,transparent)}
+#panes{display:none}
+/* layout: three questions across the top; the answer and its code on the left; the picture on the right */
+#app{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100%}
+#qs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line);background:var(--panel)}
+#qs button{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 10px;padding:8px 14px;border:0;border-right:1px solid var(--line);border-bottom:2px solid transparent;background:none;text-align:left}
+#qs button:last-child{border-right:0}#qs button:hover{background:var(--panel-2)}
+#qs button.on{border-bottom-color:var(--accent);background:var(--accent-bg)}
+#qs .qn{grid-row:1/3;display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line);border-radius:50%;font-size:12px;font-weight:600;color:var(--muted)}
+#qs .on .qn{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+#qs .qt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:600}
+#qs .qs{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;color:var(--muted)}
+#main{display:grid;grid-template-columns:minmax(320px,min(38%,500px)) minmax(0,1fr);min-height:0}
+#side{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;border-right:1px solid var(--line);background:var(--panel)}
+#answer{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto;padding:10px}
+#code{display:flex;flex-direction:column;min-height:0;max-height:40vh;border-top:1px solid var(--line)}
+#code.shut #src,#code.shut #say{display:none}#code.shut #codeFold .ic{transform:rotate(180deg)}
+#filebar{display:flex;align-items:center;gap:8px;height:32px;padding:0 4px 0 12px;border-bottom:1px solid var(--line);font-size:12px}
+#filebar .path{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-weight:600}
+#filebar .note{margin-left:auto;color:var(--muted);white-space:nowrap}
+#say{padding:8px 12px;border-top:1px solid var(--line);font-size:12.5px}
+.arow{flex:none;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.arow.on{border-color:var(--accent)}
+.ahead{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:start;gap:0 10px;width:100%;padding:8px 10px;border:0;border-radius:5px;background:none;text-align:left}
+button.ahead:hover{background:var(--panel-2)}
+.arow.on .ahead{border-radius:5px 5px 0 0;background:var(--accent-bg)}
+.ahead .lead{grid-row:1/3;display:grid;place-items:center;min-height:20px;color:var(--muted)}
+.at{font-size:13px;font-weight:600}.al{overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--muted)}
+.abody{display:flex;flex-direction:column;gap:8px;padding:10px;border-top:1px solid var(--line);font-size:12.5px}
+.abody p{margin:0;color:var(--muted)}.abody .bad{color:var(--bad)}
+.abody .row,.gap .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.back{align-self:flex-start}.back .ic{transform:rotate(-90deg)}
+.rows .own{display:flex;align-items:center;gap:8px;min-height:26px;padding:0 4px}
+.tally{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}.tally span{display:inline-flex;align-items:baseline;gap:5px}.tally b{font-size:18px;font-weight:600;color:var(--text)}
+.wall{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:6px 10px;margin-top:4px}
+.wall .gl{padding-top:5px;font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
+.wall .tiles,.areas{display:flex;flex-wrap:wrap;gap:4px}
+.tile,.areas button{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border:1px solid var(--line);border-radius:4px;background:none;font-size:12px}
+.tile:hover,.areas button:hover{border-color:var(--faint)}.tile.on{border-color:var(--accent);background:var(--accent-bg);font-weight:600}
+.areas button{font-family:var(--mono);font-size:11.5px}
+.st.su{background:none;border:1.5px dashed var(--faint)}
+.gap{display:grid;grid-template-columns:10px minmax(0,1fr);gap:6px 8px;padding:8px;border:1px solid var(--line);border-radius:4px}
+.gap>.st{margin-top:4px}.gap .row{grid-column:2}
+span.bar{display:block;width:100%}
+#forms{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 150px)}
+#forms .seg{background:var(--panel)}
+#note{top:46px;width:min(330px,calc(100% - 150px))}
+#note .hint{margin:0;padding:8px 12px 10px;border-top:1px solid var(--line)}
+#note .facts .st{align-self:center}
+#legend .fold{width:22px;height:22px;margin-left:auto}#legend .fold .ic{transition:transform .2s}#legend .fold:not(.open) .ic{transform:rotate(-90deg)}
+#panes{display:none}
+@media (max-width: 900px){
+  #main{grid-template-columns:minmax(0,1fr)}
+  #panes{display:inline-flex}
+  body[data-pane="answer"] #stagecol,body[data-pane="picture"] #side{display:none}
+  #side{border-right:0}
+  #askBtn{display:none}
+  #top{flex-wrap:wrap;gap:6px 8px;padding:6px 10px}#top .right{margin-left:0;flex:1;justify-content:flex-end;flex-wrap:wrap}
+  #spine{order:3;flex-basis:100%}
+  #qs button{padding:8px 10px}#qs .qs{display:none}#qs .qt{white-space:normal}
+  #note{width:calc(100% - 120px)}#zhint{display:none}
+  #code{max-height:30vh}
+}
+@media (max-width: 560px){#qs button{grid-template-columns:minmax(0,1fr)}#qs .qn{display:none}#qs .qt{font-size:12px}#note{top:86px}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body data-pane="answer">
+<div id="app">
+  <header id="top">
+    <button class="btn icon ghost" id="outBtn"></button>
+    <nav id="spine" aria-label="Where you are, in the code and in the picture"></nav>
+    <div class="right">
+      <span class="seg" id="panes" role="group" aria-label="Pane"><button data-pane="answer">Answer</button><button data-pane="picture">Picture</button></span>
+      <input id="ask" list="asklist" placeholder="Open a file, class or function…" aria-label="Open a file, class or function">
+      <datalist id="asklist"></datalist>
+      <button class="btn icon ghost" id="askBtn" title="Open a file, class or function" aria-label="Open a file, class or function"></button>
+      <button class="btn ghost status" id="reviewBtn"></button>
+      <button class="btn icon ghost" id="themeBtn" title="Switch between dark and light" aria-label="Switch between dark and light"></button>
+    </div>
+  </header>
+  <nav id="qs" aria-label="What do you want to know?"></nav>
+  <div id="main">
+    <section id="side" aria-label="Answer">
+      <div id="answer"></div>
+      <section id="code" aria-label="The code behind the answer">
+        <div id="filebar"><span class="cap">Code</span><span class="path" id="fpath"></span><span class="note" id="fnote"></span><button class="btn icon ghost" id="codeFold" title="Show or hide the code" aria-label="Show or hide the code"></button></div>
+        <div id="src" aria-label="Source"></div>
+        <div id="say"></div>
+      </section>
+    </section>
+    <section id="stagecol" aria-label="Picture">
+      <div id="cmp" hidden></div>
+      <div id="stage">
+        <canvas id="gl" tabindex="0" aria-label="3D picture of this level. Drag to rotate, scroll to zoom, arrow keys rotate, Enter goes inside, Escape goes out."></canvas>
+        <div id="labels"></div>
+        <div id="list"></div>
+        <div id="forms"></div>
+        <div id="note"></div>
+        <div id="help"><div id="legend"></div></div>
+        <div id="zoom"><div id="zticks" role="group" aria-label="Zoom level"></div><div id="zhint" aria-live="polite"></div></div>
+        <div id="nav" role="group" aria-label="Camera">
+          <button class="btn icon" data-cam="left" title="Rotate left" aria-label="Rotate left"></button>
+          <button class="btn icon" data-cam="right" title="Rotate right" aria-label="Rotate right"></button>
+          <button class="btn icon" data-cam="up" title="Tilt up" aria-label="Tilt up"></button>
+          <button class="btn icon" data-cam="down" title="Tilt down" aria-label="Tilt down"></button>
+          <button class="btn icon" data-cam="in" title="Zoom in" aria-label="Zoom in"></button>
+          <button class="btn icon" data-cam="out" title="Zoom out" aria-label="Zoom out"></button>
+          <button class="btn icon" data-cam="top" title="Look from above" aria-label="Look from above"></button>
+          <button class="btn icon" data-cam="fit" title="Reset the camera" aria-label="Reset the camera"></button>
+          <button class="btn icon ghost" title="Drag to rotate. Scroll to zoom: keep zooming into a shape to go inside it, zoom out to come back. Right-drag to pan. Double-click a shape to enter, Esc to go out." aria-label="How to move around" tabindex="0"></button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script type="text/plain" id="three-core">/*__THREE_CORE__*/</script>
+<script type="text/plain" id="three-module">/*__THREE_MODULE__*/</script>
+<script type="module">
+// ---- three.js, embedded so this file runs on its own ----------------------------------------------
+let THREE = null;
+try {
+  const blob = (t) => URL.createObjectURL(new Blob([t], { type: 'text/javascript' }));
+  const core = blob(document.getElementById('three-core').textContent);
+  const mod = document.getElementById('three-module').textContent.split('"./three.core.min.js"').join(JSON.stringify(core));
+  THREE = await import(blob(mod));
+} catch (e) { console.error('three.js failed to load', e); }
+
+// ===================================================================================================
+// THE SYSTEM: one tree, read by the code pane and by the picture
+// ===================================================================================================
+const N = {
+  starter: { p: null, k: 'system', label: 'starter', f: 'starter/', a: 1, b: 6, scene: true, risk: 1, cx: 2, tests: '2 of 3 components have tests', tag: '3 components', layer: 'logic', owner: 'platform', say: 'The whole app. Screens ask the logic for orders; the logic reads and writes storage.' },
+  web: { p: 'starter', k: 'component', label: 'web', f: 'starter/', a: 2, b: 2, risk: 0, cx: 1, tests: '2 tests', tag: 'screens', layer: 'entry', owner: 'web', say: 'The screens people see: the home page and the orders page. The orders page also reads db directly.' },
+  api: { p: 'starter', k: 'component', label: 'api', f: 'api/', a: 1, b: 7, scene: true, risk: 2, cx: 3, tests: 'server and router only', tag: '5 files', layer: 'logic', owner: 'api', say: 'The logic. Every visit arrives at server.js, the router picks where it goes, and the orders classes do the work.' },
+  db: { p: 'starter', k: 'store', label: 'db', f: 'starter/', a: 4, b: 4, risk: 0, cx: 1, tests: '1 test', tag: 'storage', layer: 'storage', owner: 'data', say: 'Where orders are kept. Only OrderRepo reads and writes it.' },
+  server: { p: 'api', k: 'file', label: 'server.js', f: 'api/server.js', a: 1, b: 9, risk: 0, cx: 1, tests: '1 test', tag: 'entry', layer: 'entry', owner: 'api', say: 'The reception desk. Every visit arrives here first and is handed to the router.' },
+  router: { p: 'api', k: 'file', label: 'router.js', f: 'api/router.js', a: 1, b: 8, risk: 0, cx: 2, tests: '1 test', tag: '', layer: 'logic', owner: 'api', say: 'Decides which class answers a visit. Requests for orders go to OrderService.' },
+  OrderService: { p: 'api', k: 'class', label: 'OrderService', f: 'api/orders/service.js', a: 4, b: 22, scene: true, risk: 3, cx: 3, tests: 'none reach it', tag: 'no test', layer: 'logic', owner: 'api', pattern: '', say: 'Gathers a customer’s orders, applies their discount and saves the result. Nothing tests it yet.' },
+  OrderRepo: { p: 'api', k: 'class', label: 'OrderRepo', f: 'api/orders/repo.js', a: 3, b: 11, risk: 0, cx: 1, tests: '2 tests', tag: '', layer: 'storage', owner: 'data', pattern: 'Repository', say: 'The only class that talks to storage: it finds orders and writes them back.' },
+  DiscountRule: { p: 'api', k: 'iface', label: 'DiscountRule', f: 'api/orders/discount.js', a: 1, b: 4, risk: 0, cx: 1, tests: 'a contract, nothing to run', tag: 'interface', layer: 'logic', owner: 'api', pattern: 'Strategy', say: 'A contract: anything that can turn a total into a discounted total.' },
+  listOrders: { p: 'OrderService', k: 'method', label: 'listOrders()', f: 'api/orders/service.js', a: 7, b: 10, risk: 2, cx: 1, tests: 'none reach it', tag: '', layer: 'logic', owner: 'api', say: 'Finds the customer’s orders, then runs each one through applyDiscount().' },
+  applyDiscount: { p: 'OrderService', k: 'method', label: 'applyDiscount()', f: 'api/orders/service.js', a: 12, b: 17, scene: true, risk: 3, cx: 3, tests: 'none reach it', tag: '2 turns', layer: 'logic', owner: 'api', say: 'Looks up the customer’s discount. With no discount the order is left alone. Otherwise it lowers the total and saves the order.' },
+  save: { p: 'OrderService', k: 'method', label: 'save()', f: 'api/orders/service.js', a: 19, b: 21, risk: 2, cx: 1, tests: 'none reach it', tag: '', layer: 'logic', owner: 'api', say: 'Hands the order to OrderRepo to be written to storage.' },
+};
+const SAY = {
+  'api/server.js:8': 'Hand the visit to the router.',
+  'api/router.js:4': 'A turn: only requests for /orders go on to OrderService.',
+  'api/router.js:5': 'Ask OrderService for this customer’s orders.',
+  'api/router.js:7': 'Anything else is answered with “not found”.',
+  'api/orders/service.js:8': 'Ask OrderRepo for this customer’s orders.',
+  'api/orders/service.js:9': 'Run every order through applyDiscount().',
+  'api/orders/service.js:13': 'Ask the discount rules whether this customer gets a discount.',
+  'api/orders/service.js:14': 'A turn: with no discount, hand the order back unchanged and stop here.',
+  'api/orders/service.js:15': 'Lower the order’s total by the discount.',
+  'api/orders/service.js:16': 'Pass the order to save(), which writes it to storage.',
+  'api/orders/service.js:20': 'OrderRepo writes the order to storage.',
+  'api/orders/repo.js:5': 'Read this customer’s orders from storage.',
+  'api/orders/repo.js:9': 'Write the order to storage.',
+};
+// each line: [text, owner node]
+const FILES = {
+  'starter/': [['starter/', 'starter'], ['  web/          screens · 2 pages', 'web'], ['  api/          logic · 5 files', 'api'], ['  db/           storage · 1 schema', 'db'], ['  package.json', 'starter'], ['  README.md', 'starter']],
+  'api/': [['api/', 'api'], ['  server.js       start, handleVisit', 'server'], ['  router.js       go', 'router'], ['  orders/', 'api'], ['    service.js    class OrderService', 'OrderService'], ['    repo.js       class OrderRepo', 'OrderRepo'], ['    discount.js   interface DiscountRule', 'DiscountRule']],
+  'api/server.js': [["import { go } from './router.js';", 'router'], ['', 'server'], ['export function start() {', 'server'], ['  listen(8080, handleVisit);', 'server'], ['}', 'server'], ['', 'server'], ['function handleVisit(visit) {', 'server'], ['  return go(visit);', 'server'], ['}', 'server']],
+  'api/router.js': [["import { OrderService } from './orders/service.js';", 'OrderService'], ['', 'router'], ['export function go(visit) {', 'router'], ["  if (visit.path === '/orders') {", 'router'], ['    return orders.listOrders(visit.customer);', 'router'], ['  }', 'router'], ['  return notFound();', 'router'], ['}', 'router']],
+  'api/orders/service.js': [["import { OrderRepo } from './repo.js';", 'OrderRepo'], ["import { DiscountRule } from './discount.js';", 'DiscountRule'], ['', 'api'], ['export class OrderService {', 'OrderService'], ['  constructor(repo, rules) { … }', 'OrderService'], ['', 'OrderService'], ['  listOrders(customer) {', 'listOrders'], ['    const orders = this.repo.find(customer);', 'listOrders'], ['    return orders.map(o => this.applyDiscount(o));', 'listOrders'], ['  }', 'listOrders'], ['', 'OrderService'], ['  applyDiscount(order) {', 'applyDiscount'], ['    const rule = this.rules.for(order.customer);', 'applyDiscount'], ['    if (!rule) return order;', 'applyDiscount'], ['    order.total = rule.apply(order.total);', 'applyDiscount'], ['    return this.save(order);', 'applyDiscount'], ['  }', 'applyDiscount'], ['', 'OrderService'], ['  save(order) {', 'save'], ['    return this.repo.write(order);', 'save'], ['  }', 'save'], ['}', 'OrderService']],
+  'api/orders/repo.js': [["import { db } from '../../db/client.js';", 'db'], ['', 'api'], ['export class OrderRepo {', 'OrderRepo'], ['  find(customer) {', 'OrderRepo'], ["    return db.query('orders', { customer });", 'OrderRepo'], ['  }', 'OrderRepo'], ['', 'OrderRepo'], ['  write(order) {', 'OrderRepo'], ["    return db.save('orders', order);", 'OrderRepo'], ['  }', 'OrderRepo'], ['}', 'OrderRepo']],
+  'api/orders/discount.js': [['/** Turns a total into a discounted total. */', 'DiscountRule'], ['export interface DiscountRule {', 'DiscountRule'], ['  apply(total: number): number;', 'DiscountRule'], ['}', 'DiscountRule']],
+};
+const KIND = { system: 'System', component: 'Area', store: 'Storage', file: 'File', class: 'Class', iface: 'Interface', method: 'Method', table: 'Table', state: 'State' };
+const RISK = ['none', 'low', 'medium', 'high'];
+const DEPTH = ['starter', 'api', 'OrderService', 'applyDiscount'];
+const LEVELS = ['System', 'Component', 'Class', 'Method'];
+
+// Where shapes stand on the floor, per level. [x, z, width, depth]; world units, floor is 17 x 13.
+const MAP = {
+  starter: { s: { web: [-5, -2.6, 3.4, 2.6], api: [0, 0.4, 4.6, 3.4], db: [5.2, 2.8, 2.2, 2.2] }, l: [['web', 'api', 1], ['api', 'db', 1], ['web', 'db', 0]] },
+  api: { s: { server: [-5, 3.2, 2.3, 1.6], router: [-0.8, 3.2, 2.3, 1.6], OrderService: [-0.8, -0.4, 2.9, 2.1], OrderRepo: [3.9, -0.4, 2.3, 1.7], DiscountRule: [-5, -0.4, 2.3, 1.5], db: [3.9, -3.9, 1.7, 1.7] }, l: [['server', 'router', 1], ['router', 'OrderService', 1], ['OrderService', 'OrderRepo', 1], ['OrderRepo', 'db', 1], ['OrderService', 'DiscountRule', 0]] },
+  OrderService: { s: { listOrders: [-4.6, 0.2, 2.1, 2.1], applyDiscount: [0, 0.2, 2.6, 2.6], save: [4.6, 0.2, 2.1, 2.1], DiscountRule: [0, -3.7, 2.2, 1.4], router: [-4.6, 3.9, 2.1, 1.4], OrderRepo: [4.6, -3.7, 2.1, 1.5] }, l: [['router', 'listOrders', 1], ['listOrders', 'applyDiscount', 1], ['applyDiscount', 'save', 1], ['save', 'OrderRepo', 1], ['applyDiscount', 'DiscountRule', 0]] },
+};
+// Flow stop: [type, key, x, z, step height, label, owner, line]. node = a shape; turn = a decision or a line; end = where a branch stops.
+const FLOW = {
+  starter: { n: [['end', 'in', -6, 3.6, 0, 'another app asks', 'api', null], ['node', 'api', -1, 1, 1], ['node', 'db', 4.6, -2, 2], ['node', 'web', -5.4, -2.6, 0]], l: [['in', 'api', 1], ['api', 'db', 1], ['web', 'api', 0]] },
+  api: { n: [['node', 'server', -6, 3.8, 0], ['node', 'router', -2.6, 3.8, 1], ['turn', 'q', 0.4, 1.8, 2, 'for /orders? · line 4', 'router', 4], ['end', 'nf', -3, -0.2, 1, 'not found · line 7', 'router', 7], ['node', 'OrderService', 3.8, 1.8, 3], ['node', 'OrderRepo', 3.8, -1.8, 4], ['node', 'db', 0, -4, 5], ['node', 'DiscountRule', 6.4, 4.2, 2]], l: [['server', 'router', 1], ['router', 'q', 1], ['q', 'nf', 0], ['q', 'OrderService', 1], ['OrderService', 'OrderRepo', 1], ['OrderRepo', 'db', 1], ['OrderService', 'DiscountRule', 0]] },
+  OrderService: { n: [['node', 'router', -6, 4, 0], ['node', 'listOrders', -3.2, 2.2, 1], ['node', 'applyDiscount', 0, 0.4, 2], ['turn', 'q', 2.9, -1, 3, 'discount? · line 14', 'applyDiscount', 14], ['end', 'ret', 0.2, -3.4, 2, 'order returned as is', 'applyDiscount', 14], ['node', 'save', 5.6, -2.6, 4], ['node', 'OrderRepo', 2.8, -4.6, 5]], l: [['router', 'listOrders', 1], ['listOrders', 'applyDiscount', 1], ['applyDiscount', 'q', 1], ['q', 'ret', 0], ['q', 'save', 1], ['save', 'OrderRepo', 1]] },
+  applyDiscount: { n: [['node', 'listOrders', 0, 4.6, 0], ['turn', 't13', 0, 2.4, 1, '13 · ask for the discount rule', 'applyDiscount', 13], ['turn', 't14', 0, 0.2, 2, '14 · no discount? stop here', 'applyDiscount', 14], ['end', 'ret', -4.6, 0.2, 1, 'order returned as is', 'applyDiscount', 14], ['turn', 't15', 0, -2, 3, '15 · lower the total', 'applyDiscount', 15], ['turn', 't16', 4, -2, 4, '16 · hand to save()', 'applyDiscount', 16], ['node', 'save', 4, -4.4, 5]], l: [['listOrders', 't13', 1], ['t13', 't14', 1], ['t14', 'ret', 0], ['t14', 't15', 1], ['t15', 't16', 1], ['t16', 'save', 1]] },
+};
+// Call: [from, to, label, node whose code makes the call, line of the call]
+const SEQ = {
+  starter: { p: ['web', 'api', 'db'], m: [['web', 'api', 'asks for /orders', 'router', 4], ['api', 'db', 'find the orders', 'OrderRepo', 5], ['api', 'db', 'write each order', 'OrderRepo', 9]] },
+  api: { p: ['server', 'router', 'OrderService', 'DiscountRule', 'OrderRepo', 'db'], m: [['server', 'router', 'go(visit)', 'server', 8], ['router', 'OrderService', 'listOrders()', 'router', 5], ['OrderService', 'OrderRepo', 'find()', 'listOrders', 8], ['OrderService', 'DiscountRule', 'for()', 'applyDiscount', 13], ['OrderService', 'OrderRepo', 'write()', 'save', 20], ['OrderRepo', 'db', 'db.save()', 'OrderRepo', 9]] },
+  OrderService: { p: ['listOrders', 'applyDiscount', 'save', 'DiscountRule', 'OrderRepo'], m: [['listOrders', 'OrderRepo', 'repo.find()', 'listOrders', 8], ['listOrders', 'applyDiscount', 'applyDiscount(o)', 'listOrders', 9], ['applyDiscount', 'DiscountRule', 'rules.for()', 'applyDiscount', 13], ['applyDiscount', 'save', 'save(order)', 'applyDiscount', 16], ['save', 'OrderRepo', 'repo.write()', 'save', 20]] },
+  applyDiscount: { p: ['applyDiscount', 'DiscountRule', 'save', 'OrderRepo'], m: [['applyDiscount', 'DiscountRule', 'rules.for(customer)', 'applyDiscount', 13], ['applyDiscount', 'DiscountRule', 'rule.apply(total)', 'applyDiscount', 15], ['applyDiscount', 'save', 'save(order)', 'applyDiscount', 16], ['save', 'OrderRepo', 'repo.write(order)', 'save', 20]] },
+};
+const STEPS = [['server', 8, 'server.js takes the visit'], ['router', 5, 'router picks OrderService'], ['listOrders', 8, 'listOrders() finds the orders'], ['applyDiscount', 13, 'applyDiscount() asks for the rule'], ['applyDiscount', 15, 'the total is lowered'], ['save', 20, 'save() hands it on'], ['OrderRepo', 9, 'OrderRepo writes it'], ['db', null, 'storage keeps it']];
+// a view is offered only at the levels where the code has what it needs
+const onMap = (sc) => !!MAP[sc];
+const VIEWS = [
+  { id: 'city', label: 'City', icon: 'tower', can: onMap },
+  { id: 'map', label: 'Map', can: onMap },
+  { id: 'matrix', label: 'Matrix', can: onMap },
+  { id: 'deploy', label: 'Where it runs', can: (sc) => sc === 'starter' },
+  { id: 'flow', label: 'Flow', can: (sc) => !!FLOW[sc] },
+  { id: 'sequence', label: 'Sequence', can: (sc) => !!SEQ[sc] },
+  { id: 'system', label: 'Layers', can: onMap },
+  { id: 'graph', label: 'Graph', can: onMap },
+  { id: 'mind', label: 'Mind map', can: onMap },
+  { id: 'heat', label: 'Heat', can: onMap },
+  { id: 'list', label: 'List', can: () => true },
+];
+const OWNERCOL = { web: '#8b7fd6', api: '#4f8cff', data: '#3fa39a', platform: '#8a94a6' };
+// what each colour means, per Colour by: [css colour, words]
+const STEP3 = (good, part, none) => [['var(--s-node)', good], ['var(--s-warn)', part], ['var(--s-bad)', none], ['var(--s-hall)', 'Does not apply']];
+const SWATCH = {
+  risk: [['var(--s-node)', 'Fine'], ['var(--s-warn)', 'Needs a look']],
+  activity: [['linear-gradient(90deg,var(--s-node),var(--s-bad))', 'Quiet → changed often']],
+  owner: Object.entries(OWNERCOL).map(([k, c]) => [c, k]),
+  fund: STEP3('In place', 'Partly there', 'Missing'),
+};
+
+// ===================================================================================================
+// THE REST OF THE CODEBASE: the directories around the orders code, so there is a whole system to look at
+// ===================================================================================================
+Object.assign(N.starter, { b: 10, tag: '7 areas', tests: '4 of 7 areas have tests', say: 'The whole app. Screens ask the logic for orders, timed work sends invoices, and the logic reads and writes storage.' });
+Object.assign(N.web, { f: 'web/', a: 1, b: 3, scene: true, tag: '2 pages' });
+Object.assign(N.api, { b: 9, tag: '7 files' });
+Object.assign(N.db, { f: 'db/schema.sql', a: 1, b: 19, scene: true, tag: '4 tables', say: 'Where orders are kept: four tables. Only OrderRepo should read and write them.' });
+const NONE = 'none reach it';
+const part = (p, k, label, f, a, b, say, more) => Object.assign({ p, k, label, f, a, b, risk: 0, cx: 1, tests: '1 test', tag: '', layer: 'logic', owner: 'platform', say }, more);
+const TABLE = { layer: 'storage', owner: 'data', tests: 'a table, nothing to run' }, STATE = { owner: 'api', tests: 'a state, nothing to run' };
+Object.assign(N, {
+  jobs: part('starter', 'component', 'jobs', 'jobs/', 1, 3, 'Work that runs on a timer. Every night it emails each customer an invoice.', { scene: true, risk: 2, cx: 2, tests: NONE, tag: 'timed work', owner: 'api' }),
+  shared: part('starter', 'component', 'shared', 'shared/', 1, 4, 'Small helpers every other area may use: money, dates and the logger.', { scene: true, tests: '2 tests', tag: 'helpers' }),
+  helpers: part('starter', 'component', 'helpers', 'helpers/', 1, 3, 'A second helpers directory. It repeats what shared/ already has.', { scene: true, risk: 2, tests: NONE, tag: 'copies shared' }),
+  legacy: part('starter', 'component', 'legacy', 'legacy/', 1, 4, 'The old checkout. Nothing uses it any more.', { scene: true, risk: 1, tests: NONE, tag: 'unused' }),
+  homePage: part('web', 'file', 'home.page.js', 'web/home.page.js', 1, 5, 'The home page: a welcome and a link to your orders.', { layer: 'entry', owner: 'web' }),
+  ordersPage: part('web', 'file', 'orders.page.js', 'web/orders.page.js', 4, 7, 'The orders page. It reads orders straight from storage instead of asking the logic.', { layer: 'entry', owner: 'web', risk: 2, cx: 2 }),
+  notify: part('api', 'file', 'notify.js', 'api/orders/notify.js', 4, 7, 'Tells the customer an order was placed: writes a log line, then sends the receipt.', { owner: 'api' }),
+  OrderStatus: part('api', 'file', 'OrderStatus', 'api/orders/status.js', 1, 8, 'The steps an order moves through, and which step may follow which.', { scene: true, owner: 'api', tag: '5 states' }),
+  draft: part('OrderStatus', 'state', 'draft', 'api/orders/status.js', 3, 3, 'A new order nobody has placed yet. It can be placed or cancelled.', STATE),
+  placed: part('OrderStatus', 'state', 'placed', 'api/orders/status.js', 4, 4, 'The customer placed the order. It can be paid or cancelled.', STATE),
+  paid: part('OrderStatus', 'state', 'paid', 'api/orders/status.js', 5, 5, 'The order is paid. The only way on is to ship it.', STATE),
+  shipped: part('OrderStatus', 'state', 'shipped', 'api/orders/status.js', 6, 6, 'The order is on its way. Nothing follows.', STATE),
+  cancelled: part('OrderStatus', 'state', 'cancelled', 'api/orders/status.js', 7, 7, 'The order was called off. Nothing follows.', STATE),
+  invoiceJob: part('jobs', 'file', 'invoiceJob.js', 'jobs/invoiceJob.js', 4, 11, 'Every night: fetch all orders and email an invoice for each. A failed email is dropped silently.', { risk: 3, cx: 3, tests: NONE, owner: 'api' }),
+  mailer: part('jobs', 'file', 'mailer.js', 'jobs/mailer.js', 3, 6, 'Sends one email through the mail server.', { risk: 2, tests: NONE, owner: 'api' }),
+  sharedMoney: part('shared', 'file', 'money.js', 'shared/money.js', 1, 4, 'Writes an amount the way customers read it.', { tests: '2 tests' }),
+  dates: part('shared', 'file', 'dates.js', 'shared/dates.js', 1, 7, 'Date helpers. toFiscalWeek() is exported and nothing calls it.', {}),
+  logger: part('shared', 'file', 'log.js', 'shared/log.js', 1, 4, 'The logger: one place that writes what happened, so it can be found later.', {}),
+  helpersMoney: part('helpers', 'file', 'money.js', 'helpers/money.js', 1, 4, 'A copy of shared/money.js.', { risk: 2, tests: NONE }),
+  strings: part('helpers', 'file', 'strings.js', 'helpers/strings.js', 1, 3, 'One function, padLeft(), that nothing calls.', { tests: NONE }),
+  checkoutV1: part('legacy', 'file', 'checkoutV1.js', 'legacy/checkoutV1.js', 1, 5, 'The old checkout. Replaced by api/orders in March.', { risk: 1, cx: 3, tests: NONE }),
+  cartV1: part('legacy', 'file', 'cartV1.js', 'legacy/cartV1.js', 1, 4, 'The old cart. Nothing imports it.', { tests: NONE }),
+  taxTable: part('legacy', 'file', 'taxTable.js', 'legacy/taxTable.js', 1, 4, 'Tax rates for the old checkout.', { tests: NONE }),
+  customers: part('db', 'table', 'customers', 'db/schema.sql', 1, 4, 'One row per customer.', TABLE),
+  orders: part('db', 'table', 'orders', 'db/schema.sql', 5, 10, 'One row per order. Each belongs to one customer.', TABLE),
+  orderLines: part('db', 'table', 'order_lines', 'db/schema.sql', 11, 15, 'The items on an order. Each belongs to one order.', TABLE),
+  discounts: part('db', 'table', 'discounts', 'db/schema.sql', 16, 19, 'A customer’s discount, when they have one.', TABLE),
+});
+// what is measured about each part: [lines, changes in the last 90 days]
+const MEASURED = {
+  server: [60, 4], router: [85, 6], OrderService: [420, 23], OrderRepo: [140, 5], DiscountRule: [30, 1], listOrders: [40, 9], applyDiscount: [90, 14], save: [25, 3],
+  notify: [55, 7], OrderStatus: [40, 2], homePage: [70, 2], ordersPage: [160, 11], invoiceJob: [210, 8], mailer: [120, 3], sharedMoney: [45, 1], dates: [95, 2], logger: [80, 1],
+  helpersMoney: [45, 0], strings: [60, 0], checkoutV1: [610, 0], cartV1: [380, 0], taxTable: [350, 0],
+};
+Object.entries(MEASURED).forEach(([id, [loc, ch]]) => Object.assign(N[id], { loc, ch }));
+
+Object.assign(FILES, {
+  'starter/': [['starter/', 'starter'], ['  web/          screens · 2 pages', 'web'], ['  api/          logic · 7 files', 'api'], ['  jobs/         timed work · 2 files', 'jobs'], ['  shared/       helpers · 3 files', 'shared'], ['  helpers/      helpers · 2 files', 'helpers'], ['  legacy/       old checkout · 3 files', 'legacy'], ['  db/           storage · 4 tables', 'db'], ['  package.json', 'starter'], ['  README.md', 'starter']],
+  'web/': [['web/', 'web'], ['  home.page.js     the home page', 'homePage'], ['  orders.page.js   the orders page', 'ordersPage']],
+  'web/home.page.js': [['export function HomePage() {', 'homePage'], ["  return page('Welcome', [", 'homePage'], ["    link('/orders', 'Your orders'),", 'homePage'], ['  ]);', 'homePage'], ['}', 'homePage']],
+  'web/orders.page.js': [["import { db } from '../db/client.js';", 'db'], ["import { formatMoney } from '../shared/money.js';", 'sharedMoney'], ['', 'web'], ['export function OrdersPage(customer) {', 'ordersPage'], ["  const rows = db.query('orders', { customer });", 'ordersPage'], ['  return table(rows.map((o) => formatMoney(o.total)));', 'ordersPage'], ['}', 'ordersPage']],
+  'jobs/': [['jobs/', 'jobs'], ['  invoiceJob.js   runNightly', 'invoiceJob'], ['  mailer.js       send', 'mailer']],
+  'jobs/invoiceJob.js': [["import { OrderService } from '../api/orders/service.js';", 'OrderService'], ["import { send } from './mailer.js';", 'mailer'], ['', 'jobs'], ['export async function runNightly() {', 'invoiceJob'], ["  const orders = service.listOrders('everyone');", 'invoiceJob'], ['  for (const order of orders) {', 'invoiceJob'], ['    try {', 'invoiceJob'], ['      await send(order.customer, invoiceFor(order));', 'invoiceJob'], ['    } catch (e) {}', 'invoiceJob'], ['  }', 'invoiceJob'], ['}', 'invoiceJob']],
+  'jobs/mailer.js': [["import { formatMoney } from '../helpers/money.js';", 'helpersMoney'], ['', 'jobs'], ['export function send(to, invoice) {', 'mailer'], ["  console.log('sending', to);", 'mailer'], ['  return smtp.deliver(to, render(invoice));', 'mailer'], ['}', 'mailer']],
+  'shared/': [['shared/', 'shared'], ['  money.js   formatMoney', 'sharedMoney'], ['  dates.js   today, toFiscalWeek', 'dates'], ['  log.js     log', 'logger']],
+  'shared/money.js': [['/** Writes an amount the way customers read it. */', 'sharedMoney'], ['export function formatMoney(amount) {', 'sharedMoney'], ["  return '$' + amount.toFixed(2);", 'sharedMoney'], ['}', 'sharedMoney']],
+  'shared/dates.js': [['export function today() {', 'dates'], ['  return new Date().toISOString().slice(0, 10);', 'dates'], ['}', 'dates'], ['', 'dates'], ['export function toFiscalWeek(date) {', 'dates'], ['  return Math.ceil(dayOfYear(date) / 7);', 'dates'], ['}', 'dates']],
+  'shared/log.js': [['export const log = {', 'logger'], ["  info: (text, data) => write('info', text, data),", 'logger'], ["  error: (text, error) => write('error', text, error),", 'logger'], ['};', 'logger']],
+  'helpers/': [['helpers/', 'helpers'], ['  money.js     formatMoney', 'helpersMoney'], ['  strings.js   padLeft', 'strings']],
+  'helpers/money.js': [['// copied from shared/money.js', 'helpersMoney'], ['export function formatMoney(amount) {', 'helpersMoney'], ["  return '$' + amount.toFixed(2);", 'helpersMoney'], ['}', 'helpersMoney']],
+  'helpers/strings.js': [['export function padLeft(text, width) {', 'strings'], ["  return text.padStart(width, ' ');", 'strings'], ['}', 'strings']],
+  'legacy/': [['legacy/', 'legacy'], ['  checkoutV1.js   checkout', 'checkoutV1'], ['  cartV1.js       addToCart', 'cartV1'], ['  taxTable.js     TAX, taxFor', 'taxTable']],
+  'legacy/checkoutV1.js': [['// Old checkout. Replaced by api/orders in March.', 'checkoutV1'], ['export function checkout(cart) {', 'checkoutV1'], ['  const tax = taxFor(cart.total);', 'checkoutV1'], ['  return charge(cart.total + tax);', 'checkoutV1'], ['}', 'checkoutV1']],
+  'legacy/cartV1.js': [['export function addToCart(cart, item) {', 'cartV1'], ['  cart.items.push(item);', 'cartV1'], ['  return cart;', 'cartV1'], ['}', 'cartV1']],
+  'legacy/taxTable.js': [['export const TAX = { standard: 0.08, reduced: 0.03 };', 'taxTable'], ['export function taxFor(total) {', 'taxTable'], ['  return total * TAX.standard;', 'taxTable'], ['}', 'taxTable']],
+  'db/schema.sql': [['CREATE TABLE customers (', 'customers'], ['  id INTEGER PRIMARY KEY,', 'customers'], ['  name TEXT', 'customers'], [');', 'customers'],
+    ['CREATE TABLE orders (', 'orders'], ['  id INTEGER PRIMARY KEY,', 'orders'], ['  customer_id INTEGER REFERENCES customers(id),', 'orders'], ['  status TEXT,', 'orders'], ['  total NUMERIC', 'orders'], [');', 'orders'],
+    ['CREATE TABLE order_lines (', 'orderLines'], ['  order_id INTEGER REFERENCES orders(id),', 'orderLines'], ['  item TEXT,', 'orderLines'], ['  price NUMERIC', 'orderLines'], [');', 'orderLines'],
+    ['CREATE TABLE discounts (', 'discounts'], ['  customer_id INTEGER REFERENCES customers(id),', 'discounts'], ['  percent NUMERIC', 'discounts'], [');', 'discounts']],
+  'api/orders/notify.js': [["import { send } from '../../jobs/mailer.js';", 'mailer'], ["import { log } from '../../shared/log.js';", 'logger'], ['', 'api'], ['export function notifyPlaced(order) {', 'notify'], ["  log.info('order placed', order.id);", 'notify'], ['  return send(order.customer, receiptFor(order));', 'notify'], ['}', 'notify']],
+  'api/orders/status.js': [['// What an order can become next.', 'OrderStatus'], ['export const NEXT = {', 'OrderStatus'], ["  draft: ['placed', 'cancelled'],", 'draft'], ["  placed: ['paid', 'cancelled'],", 'placed'], ["  paid: ['shipped'],", 'paid'], ['  shipped: [],', 'shipped'], ['  cancelled: [],', 'cancelled'], ['};', 'OrderStatus']],
+});
+FILES['api/'].push(['    notify.js     notifyPlaced', 'notify'], ['    status.js     what an order can become', 'OrderStatus']);
+Object.assign(SAY, {
+  'web/orders.page.js:5': 'Reads the orders straight from storage, skipping the logic.',
+  'jobs/invoiceJob.js:5': 'Ask OrderService for every order.',
+  'jobs/invoiceJob.js:8': 'Email one invoice and wait for it.',
+  'jobs/mailer.js:5': 'Hand the email to the mail server.',
+  'api/orders/notify.js:5': 'Write one line to the log: an order was placed.',
+  'api/orders/notify.js:6': 'Send the receipt through the mailer in jobs/.',
+});
+
+// where each area stands at the top level, and what stands inside the new ones. A link may carry a label: [from, to, lit, label]
+MAP.starter = {
+  s: { web: [-5.6, -3.6, 3.2, 2.4], api: [-0.4, -0.2, 4.4, 3.2], jobs: [5.2, -1.2, 3.0, 2.2], shared: [-5.6, 0.9, 3.0, 2.2], helpers: [-5.6, 4.3, 3.0, 2.0], legacy: [0.4, 4.6, 3.6, 2.0], db: [5.6, 3.6, 2.2, 2.2] },
+  l: [['web', 'api', 1], ['api', 'db', 1], ['web', 'db', 0], ['jobs', 'api', 0], ['api', 'jobs', 0], ['jobs', 'helpers', 0], ['api', 'shared', 0], ['web', 'shared', 0]],
+};
+Object.assign(MAP.api.s, { notify: [3.9, 3.2, 2.2, 1.5], OrderStatus: [-5, -3.9, 2.3, 1.6], mailer: [7.2, 3.2, 1.8, 1.3] });
+MAP.api.l.push(['OrderService', 'notify', 0], ['notify', 'mailer', 0], ['OrderService', 'OrderStatus', 0]);
+Object.assign(MAP, {
+  web: { s: { homePage: [-3.4, 1.4, 2.4, 1.8], ordersPage: [0.8, 1.4, 2.6, 1.8], api: [0.8, -3.4, 2.8, 2.0], db: [5.6, 1.4, 1.7, 1.7], sharedMoney: [-3.4, -3.4, 2.0, 1.4] }, l: [['homePage', 'ordersPage', 1], ['ordersPage', 'api', 1], ['ordersPage', 'db', 0], ['ordersPage', 'sharedMoney', 0]] },
+  jobs: { s: { invoiceJob: [-2.5, 0.8, 2.6, 2.0], mailer: [2.5, 0.8, 2.3, 1.7], OrderService: [-2.5, -3.6, 2.4, 1.7], helpersMoney: [2.5, -3.6, 2.0, 1.4] }, l: [['invoiceJob', 'mailer', 1], ['invoiceJob', 'OrderService', 0], ['mailer', 'helpersMoney', 0]] },
+  shared: { s: { sharedMoney: [-4, 0, 2.2, 1.6], dates: [0, 0, 2.2, 1.6], logger: [4, 0, 2.2, 1.6] }, l: [] },
+  helpers: { s: { helpersMoney: [-2.4, 0, 2.2, 1.6], strings: [2.4, 0, 2.2, 1.6] }, l: [] },
+  legacy: { s: { checkoutV1: [-4, 0, 2.4, 1.8], cartV1: [0, 0, 2.2, 1.6], taxTable: [4, 0, 2.2, 1.6] }, l: [['checkoutV1', 'taxTable', 0]] },
+  db: { s: { customers: [-4.4, 1.8, 2, 2], orders: [0, 0, 2.2, 2.2], orderLines: [4.4, -1.8, 2, 2], discounts: [-4.4, -2.8, 2, 2] }, l: [['customers', 'orders', 0, 'one → many'], ['orders', 'orderLines', 0, 'one → many'], ['customers', 'discounts', 0, 'one → one']] },
+  OrderStatus: { s: { draft: [-5.6, 1, 1.8, 1.8], placed: [-1.9, 1, 1.8, 1.8], paid: [1.8, 1, 1.8, 1.8], shipped: [5.5, 1, 1.8, 1.8], cancelled: [-1.9, -3.2, 1.8, 1.8] }, l: [['draft', 'placed', 1, 'place'], ['placed', 'paid', 1, 'pay'], ['paid', 'shipped', 1, 'ship'], ['draft', 'cancelled', 0, 'cancel'], ['placed', 'cancelled', 0, 'cancel']] },
+});
+// where each area runs, read from the deploy config. An area in no list runs nowhere.
+const PLATFORMS = [
+  { id: 'browser', label: 'Browser', x: -5.7, w: 4.2, holds: ['web'] },
+  { id: 'worker', label: 'Edge worker', x: 0, w: 5, holds: ['jobs', 'api', 'shared', 'helpers'] },
+  { id: 'data', label: 'Database', x: 5.7, w: 4.2, holds: ['db'] },
+];
+
+// ===================================================================================================
+// VERSIONS: the same tree at another moment. A restructure is a proposed version, history is a past one;
+// both are a patch over today's tables, and the picture and the code show whichever side you pick.
+// ===================================================================================================
+const LIVE = { N, MAP, FILES, SEQ, FLOW };
+const BASE = structuredClone(LIVE);
+// take shapes out of a version everywhere they appear: the tree, the maps, the flows and the sequences
+function drop(T, ids) {
+  const gone = new Set(ids);
+  ids.forEach((id) => { delete T.N[id]; delete T.MAP[id]; delete T.FLOW[id]; delete T.SEQ[id]; });
+  Object.values(T.MAP).forEach((m) => { ids.forEach((id) => delete m.s[id]); m.l = m.l.filter(([a, b]) => !gone.has(a) && !gone.has(b)); });
+  Object.values(T.FLOW).forEach((f) => { f.n = f.n.filter((r) => !gone.has(r[1]) && !(r[0] !== 'node' && gone.has(r[6]))); const keys = new Set(f.n.map((r) => r[1])); f.l = f.l.filter(([a, b]) => keys.has(a) && keys.has(b)); });
+  Object.values(T.SEQ).forEach((q) => { q.p = q.p.filter((id) => !gone.has(id)); q.m = q.m.filter((m) => !gone.has(m[0]) && !gone.has(m[1]) && !gone.has(m[3])); });
+}
+const dropListing = (T, owner) => { T.FILES['api/'] = T.FILES['api/'].filter((r) => r[1] !== owner); T.N.api.b = T.FILES['api/'].length; };
+const ORDER_LISTS = (T, rows) => { T.FILES['api/orders/service.js'] = rows; };
+
+// an anti-pattern and how it should be structured instead
+const REFACTORS = {
+  god: {
+    at: 'OrderService', scene: 'api', name: 'God class',
+    why: 'OrderService finds orders, prices them and stores them: three reasons to change in one class.',
+    good: 'Pricing becomes its own class behind DiscountRule, storing stays with OrderRepo, and OrderService only coordinates.',
+    say: ['One class finds the orders, works out the discount and saves the result.', 'OrderService asks OrderRepo for the orders, asks Pricing for each price, and hands the result back to OrderRepo.'],
+    changed: ['OrderService', 'listOrders', 'api'], born: { Pricing: 'OrderService' },
+    patch(T) {
+      drop(T, ['applyDiscount', 'save']);
+      Object.assign(T.N.OrderService, { a: 4, b: 13, risk: 1, cx: 1, say: 'Coordinates: finds the orders through OrderRepo, prices each with Pricing and stores the result.' });
+      Object.assign(T.N.listOrders, { a: 7, b: 12, say: 'Finds the orders, prices each one, stores them and returns them.' });
+      T.N.Pricing = { p: 'api', k: 'class', label: 'Pricing', f: 'api/orders/pricing.js', a: 3, b: 10, risk: 1, cx: 2, tests: 'none reach it', tag: 'new', layer: 'logic', owner: 'api', pattern: '', say: 'Works out a price: asks DiscountRule for the customer’s rule and lowers the total.' };
+      T.MAP.api.s.OrderService = [-0.8, -0.4, 2.5, 1.8]; T.MAP.api.s.Pricing = [-2.6, -3.6, 2.3, 1.6];
+      T.MAP.api.l = T.MAP.api.l.filter(([a, b]) => !(a === 'OrderService' && b === 'DiscountRule')).concat([['OrderService', 'Pricing', 1], ['Pricing', 'DiscountRule', 0]]);
+      T.MAP.OrderService = { s: { listOrders: [0, 0.2, 2.6, 2.6], router: [-4.6, 3.9, 2.1, 1.4], Pricing: [-4.2, -3.7, 2.2, 1.5], OrderRepo: [4.2, -3.7, 2.1, 1.5] }, l: [['router', 'listOrders', 1], ['listOrders', 'Pricing', 1], ['listOrders', 'OrderRepo', 1]] };
+      T.SEQ.api = { p: ['server', 'router', 'OrderService', 'Pricing', 'DiscountRule', 'OrderRepo', 'db'], m: [['server', 'router', 'go(visit)', 'server', 8], ['router', 'OrderService', 'listOrders()', 'router', 5], ['OrderService', 'OrderRepo', 'find()', 'listOrders', 8], ['OrderService', 'Pricing', 'price(o)', 'listOrders', 9], ['Pricing', 'DiscountRule', 'for()', 'Pricing', 6], ['OrderService', 'OrderRepo', 'write()', 'listOrders', 10], ['OrderRepo', 'db', 'db.save()', 'OrderRepo', 9]] };
+      T.SEQ.OrderService = { p: ['listOrders', 'Pricing', 'DiscountRule', 'OrderRepo'], m: [['listOrders', 'OrderRepo', 'repo.find()', 'listOrders', 8], ['listOrders', 'Pricing', 'pricing.price(o)', 'listOrders', 9], ['Pricing', 'DiscountRule', 'rules.for()', 'Pricing', 6], ['listOrders', 'OrderRepo', 'repo.write()', 'listOrders', 10]] };
+      T.FLOW.OrderService = { n: [['node', 'router', -6, 4, 0], ['node', 'listOrders', -2.4, 1.6, 1], ['node', 'Pricing', 1.8, -0.6, 2], ['node', 'OrderRepo', 4.8, -3.4, 3]], l: [['router', 'listOrders', 1], ['listOrders', 'Pricing', 1], ['Pricing', 'OrderRepo', 1]] };
+      ORDER_LISTS(T, [["import { OrderRepo } from './repo.js';", 'OrderRepo'], ["import { Pricing } from './pricing.js';", 'Pricing'], ['', 'api'], ['export class OrderService {', 'OrderService'], ['  constructor(repo, pricing) { … }', 'OrderService'], ['', 'OrderService'], ['  listOrders(customer) {', 'listOrders'], ['    const orders = this.repo.find(customer);', 'listOrders'], ['    const priced = orders.map((o) => this.pricing.price(o));', 'listOrders'], ['    priced.forEach((o) => this.repo.write(o));', 'listOrders'], ['    return priced;', 'listOrders'], ['  }', 'listOrders'], ['}', 'OrderService']]);
+      T.FILES['api/orders/pricing.js'] = [["import { DiscountRule } from './discount.js';", 'DiscountRule'], ['', 'Pricing'], ['export class Pricing {', 'Pricing'], ['  constructor(rules) { … }', 'Pricing'], ['  price(order) {', 'Pricing'], ['    const rule = this.rules.for(order.customer);', 'Pricing'], ['    if (!rule) return order;', 'Pricing'], ['    return { ...order, total: rule.apply(order.total) };', 'Pricing'], ['  }', 'Pricing'], ['}', 'Pricing']];
+      const i = T.FILES['api/'].findIndex((r) => r[1] === 'OrderService'); T.FILES['api/'].splice(i + 1, 0, ['    pricing.js    class Pricing', 'Pricing']); T.N.api.b = T.FILES['api/'].length;
+    },
+  },
+  skip: {
+    at: 'web', scene: 'starter', name: 'Layer skipped',
+    why: 'The orders page reads db directly, so a change to storage can break a page without the logic knowing.',
+    good: 'Every screen goes through api; only OrderRepo talks to db.',
+    say: ['The orders page reaches past the logic straight into storage.', 'The page asks api, and api is the only way into storage.'],
+    changed: ['web', 'ordersPage'], born: {},
+    patch(T) {
+      T.MAP.starter.l = T.MAP.starter.l.filter(([a, b]) => !(a === 'web' && b === 'db')); T.N.web.say = 'The screens people see. They ask api for everything.';
+      delete T.MAP.web.s.db; T.MAP.web.l = T.MAP.web.l.filter(([, b]) => b !== 'db');
+      T.FILES['web/orders.page.js'] = [["import { api } from '../api/client.js';", 'api'], ["import { formatMoney } from '../shared/money.js';", 'sharedMoney'], ['', 'web'], ['export function OrdersPage(customer) {', 'ordersPage'], ["  const rows = api.get('/orders', { customer });", 'ordersPage'], ['  return table(rows.map((o) => formatMoney(o.total)));', 'ordersPage'], ['}', 'ordersPage']];
+      Object.assign(T.N.ordersPage, { risk: 0, say: 'The orders page. It asks api for the orders.' });
+    },
+  },
+  dead: {
+    at: 'legacy', scene: 'starter', name: 'Unused directory',
+    why: 'Nothing imports legacy/, no test runs it, it has not changed in 90 days and it is not deployed anywhere.',
+    good: 'The directory is gone: three files fewer to read, search and keep building. History still has them.',
+    say: ['legacy/ sits in the codebase and nothing reaches it.', 'legacy/ is gone. Nothing else changed, because nothing used it.'],
+    changed: ['starter'], born: {},
+    patch(T) { drop(T, ['legacy', 'checkoutV1', 'cartV1', 'taxTable']); T.FILES['starter/'] = T.FILES['starter/'].filter((r) => r[1] !== 'legacy'); T.N.starter.b = T.FILES['starter/'].length; },
+  },
+  merge: {
+    at: 'helpers', scene: 'starter', name: 'Copied directory',
+    why: 'helpers/money.js is a copy of shared/money.js, so a fix to one is missed in the other. Its only other file holds a function nothing calls.',
+    good: 'One place for helpers: shared/. The mailer imports formatMoney from there.',
+    say: ['Two directories do the same job, and the mailer uses the copy.', 'helpers/ has folded into shared/. The mailer uses the original.'],
+    changed: ['mailer', 'jobs', 'shared'], born: { helpers: 'shared', helpersMoney: 'sharedMoney', strings: 'shared' },
+    patch(T) {
+      drop(T, ['helpers', 'helpersMoney', 'strings']); T.FILES['starter/'] = T.FILES['starter/'].filter((r) => r[1] !== 'helpers'); T.N.starter.b = T.FILES['starter/'].length;
+      T.MAP.starter.l.push(['jobs', 'shared', 0]);
+      T.MAP.jobs.s.sharedMoney = [2.5, -3.6, 2.0, 1.4]; T.MAP.jobs.l.push(['mailer', 'sharedMoney', 0]);
+      T.FILES['jobs/mailer.js'][0] = ["import { formatMoney } from '../shared/money.js';", 'sharedMoney'];
+    },
+  },
+  cycle: {
+    at: 'notify', scene: 'starter', name: 'Loop',
+    why: 'api calls into jobs to send mail, and jobs calls back into api for orders. Neither can be changed or tested without the other.',
+    good: 'api leaves a message in an outbox in shared/, and jobs picks it up. The arrows run one way.',
+    say: ['notify.js reaches into jobs/, and jobs/ reaches back into api/.', 'notify.js leaves a message in the outbox. jobs/ still uses api/, but not the other way round.'],
+    changed: ['notify', 'api', 'jobs'], born: {},
+    patch(T) {
+      T.MAP.starter.l = T.MAP.starter.l.filter(([a, b]) => !(a === 'api' && b === 'jobs'));
+      delete T.MAP.api.s.mailer; T.MAP.api.s.logger = [7.2, 3.2, 1.8, 1.3];
+      T.MAP.api.l = T.MAP.api.l.filter(([, b]) => b !== 'mailer').concat([['notify', 'logger', 0]]);
+      T.FILES['api/orders/notify.js'] = [["import { outbox } from '../../shared/outbox.js';", 'shared'], ["import { log } from '../../shared/log.js';", 'logger'], ['', 'api'], ['export function notifyPlaced(order) {', 'notify'], ["  log.info('order placed', order.id);", 'notify'], ["  return outbox.add('receipt', order);", 'notify'], ['}', 'notify']];
+      T.N.notify.say = 'Tells the customer an order was placed: writes a log line and leaves a message in the outbox.';
+    },
+  },
+  unusedfn: {
+    at: 'dates', scene: 'shared', name: 'Never called',
+    why: 'toFiscalWeek() in shared/dates.js and padLeft() in helpers/strings.js are exported and nothing calls them.',
+    good: 'Both functions are deleted. If someone needs them again, history has them.',
+    say: ['dates.js carries a function nothing calls.', 'dates.js holds only what is used.'],
+    changed: ['dates', 'shared'], born: {},
+    patch(T) { T.FILES['shared/dates.js'] = T.FILES['shared/dates.js'].slice(0, 3); T.N.dates.b = 3; T.N.dates.say = 'Date helpers: today().'; drop(T, ['strings']); T.FILES['helpers/'] = T.FILES['helpers/'].filter((r) => r[1] !== 'strings'); T.N.helpers.b = T.FILES['helpers/'].length; },
+  },
+};
+const ANTI = Object.fromEntries(Object.entries(REFACTORS).map(([k, r]) => [r.at, k]));
+
+// git history, oldest first; the last commit is today
+const COMMITS = [
+  { id: 'a1f3', msg: 'First orders endpoint', who: 'api team', when: 'Mar 3', say: 'The first version: OrderService read and wrote the database itself.', added: ['server', 'router', 'OrderService', 'listOrders', 'save'], changed: [],
+    patch(T) {
+      COMMITS[1].patch(T); drop(T, ['OrderRepo']); dropListing(T, 'OrderRepo');
+      ORDER_LISTS(T, [["import { db } from '../../db/client.js';", 'db'], ['', 'api'], ['export class OrderService {', 'OrderService'], ['  listOrders(customer) {', 'listOrders'], ["    return db.query('orders', { customer });", 'listOrders'], ['  }', 'listOrders'], ['', 'OrderService'], ['  save(order) {', 'save'], ["    return db.insert('orders', order);", 'save'], ['  }', 'save'], ['}', 'OrderService']]);
+      Object.assign(T.N.OrderService, { a: 3, b: 11 }); Object.assign(T.N.listOrders, { a: 4, b: 6, say: 'Reads the customer’s orders straight from the database.' }); Object.assign(T.N.save, { a: 8, b: 10, say: 'Writes the order straight to the database.' });
+      T.MAP.api.l.push(['OrderService', 'db', 1]); T.FLOW.api.l.push(['OrderService', 'db', 1]);
+      T.MAP.OrderService = { s: { listOrders: [-2.6, 0.2, 2.1, 2.1], save: [2.6, 0.2, 2.1, 2.1], router: [-4.6, 3.9, 2.1, 1.4], db: [4.6, -3.7, 1.6, 1.6] }, l: [['router', 'listOrders', 1], ['listOrders', 'db', 1], ['save', 'db', 0]] };
+      T.SEQ.api = { p: ['server', 'router', 'OrderService', 'db'], m: [['server', 'router', 'go(visit)', 'server', 8], ['router', 'OrderService', 'listOrders()', 'router', 5], ['OrderService', 'db', 'db.query()', 'listOrders', 5]] };
+      T.SEQ.OrderService = { p: ['listOrders', 'save', 'db'], m: [['listOrders', 'db', 'db.query()', 'listOrders', 5], ['save', 'db', 'db.insert()', 'save', 9]] };
+      T.FLOW.OrderService = { n: [['node', 'router', -6, 4, 0], ['node', 'listOrders', -2.4, 1.6, 1], ['node', 'db', 2.6, -2.6, 2], ['node', 'save', 4.2, 1.8, 1]], l: [['router', 'listOrders', 1], ['listOrders', 'db', 1], ['save', 'db', 0]] };
+    } },
+  { id: '7c2e', msg: 'Move storage into OrderRepo', who: 'data team', when: 'Apr 18', say: 'Storage moved out of OrderService into a class of its own, OrderRepo.', changed: ['OrderService', 'listOrders', 'save'],
+    patch(T) {
+      drop(T, ['DiscountRule', 'applyDiscount']); dropListing(T, 'DiscountRule');
+      ORDER_LISTS(T, [["import { OrderRepo } from './repo.js';", 'OrderRepo'], ['', 'api'], ['export class OrderService {', 'OrderService'], ['  constructor(repo) { … }', 'OrderService'], ['', 'OrderService'], ['  listOrders(customer) {', 'listOrders'], ['    return this.repo.find(customer);', 'listOrders'], ['  }', 'listOrders'], ['', 'OrderService'], ['  save(order) {', 'save'], ['    return this.repo.write(order);', 'save'], ['  }', 'save'], ['}', 'OrderService']]);
+      Object.assign(T.N.OrderService, { a: 3, b: 13, risk: 2, cx: 2 }); Object.assign(T.N.listOrders, { a: 6, b: 8, say: 'Asks OrderRepo for the customer’s orders.' }); Object.assign(T.N.save, { a: 10, b: 12 });
+      T.MAP.OrderService.s.listOrders = [-2.6, 0.2, 2.1, 2.1]; T.MAP.OrderService.s.save = [2.6, 0.2, 2.1, 2.1]; T.MAP.OrderService.l.push(['listOrders', 'OrderRepo', 1]);
+      T.SEQ.api.m = [['server', 'router', 'go(visit)', 'server', 8], ['router', 'OrderService', 'listOrders()', 'router', 5], ['OrderService', 'OrderRepo', 'find()', 'listOrders', 7], ['OrderRepo', 'db', 'db.query()', 'OrderRepo', 5]];
+      T.SEQ.OrderService = { p: ['listOrders', 'save', 'OrderRepo'], m: [['listOrders', 'OrderRepo', 'repo.find()', 'listOrders', 7], ['save', 'OrderRepo', 'repo.write()', 'save', 11]] };
+      T.FLOW.OrderService = { n: [['node', 'router', -6, 4, 0], ['node', 'listOrders', -2.4, 1.6, 1], ['node', 'OrderRepo', 2.6, -2.6, 2], ['node', 'save', 4.2, 1.8, 1]], l: [['router', 'listOrders', 1], ['listOrders', 'OrderRepo', 1], ['save', 'OrderRepo', 0]] };
+    } },
+  { id: 'd91b', msg: 'Add discount rules', who: 'api team', when: 'May 2', say: 'Discounts arrived: applyDiscount() and the DiscountRule contract.', changed: ['OrderService', 'listOrders'], patch: null },
+];
+// a shape that is new in a version grows out of the shape it came from, and merges back into it going the other way
+const HISTORY_BORN = { OrderRepo: 'OrderService', DiscountRule: 'OrderService', applyDiscount: 'listOrders' };
+const DIFFCOL = { added: '--s-add', changed: '--s-warn', removed: '--s-bad' };
+const DIFFWORD = { added: 'new', changed: 'changed', removed: 'goes away' };
+
+// each version is built once and kept
+const versions = new Map();
+function tablesOf(key, patch) { if (!versions.has(key)) { const T = structuredClone(BASE); if (patch) patch(T); versions.set(key, T); } return versions.get(key); }
+// [before, after] of what is being compared; history's first commit has no before
+function sides() {
+  const c = S.cmp;
+  if (c.kind === 'refactor') return [tablesOf('now'), tablesOf('r:' + c.id, REFACTORS[c.id].patch)];
+  const at = COMMITS[c.at], prev = COMMITS[c.at - 1];
+  return [prev ? tablesOf('c:' + prev.id, prev.patch) : null, tablesOf('c:' + at.id, at.patch)];
+}
+const sourceOf = (c) => (c.kind === 'refactor' ? REFACTORS[c.id] : COMMITS[c.at]);
+const versionKey = () => (S.cmp ? [S.cmp.kind, S.cmp.id || S.cmp.at, S.cmp.phase].join(':') : 'now');
+let DIFF = {}, LDIFF = {}, BORN = {};
+// put the chosen side into the live tables and work out what differs from the other side
+function syncVersion() {
+  const c = S.cmp, both = c ? sides() : null, after = !c || c.phase !== 'before' || !both[0];
+  const shown = c ? both[after ? 1 : 0] : tablesOf('now');
+  Object.entries(LIVE).forEach(([k, live]) => { Object.keys(live).forEach((x) => delete live[x]); Object.assign(live, structuredClone(shown[k])); });
+  DIFF = {}; LDIFF = {}; BORN = {};
+  if (c) {
+    const src = sourceOf(c), [b, a] = both, other = after ? b : a;
+    BORN = c.kind === 'refactor' ? src.born : HISTORY_BORN;
+    if (other) Object.keys(N).forEach((id) => { if (!other.N[id]) DIFF[id] = after ? 'added' : 'removed'; });
+    else (src.added || []).forEach((id) => { DIFF[id] = 'added'; });
+    (src.changed || []).forEach((id) => { if (N[id] && !DIFF[id]) DIFF[id] = 'changed'; });
+    if (other) {
+      const links = (T) => new Set(Object.values(T.MAP).flatMap((m) => m.l.map(([x, y]) => x + '|' + y)));
+      const mine = links(shown), theirs = links(other);
+      mine.forEach((k) => { if (!theirs.has(k)) LDIFF[k] = after ? 'added' : 'removed'; });
+    }
+  }
+  // a place that does not exist in this version falls back to the nearest one that does
+  let sc = S.scene; while (sc && !(N[sc] && N[sc].scene && (MAP[sc] || FLOW[sc]))) sc = BASE.N[sc] && BASE.N[sc].p;
+  S.scene = sc || 'starter';
+  if (!N[S.sel]) { S.sel = S.scene; S.line = null; }
+  if (S.line && (!FILES[N[S.sel].f] || S.line > FILES[N[S.sel].f].length)) S.line = null;
+}
+// which lines of \`mine\` the other version also has (longest common subsequence)
+function keptLines(mine, theirs) {
+  const m = mine.length, n = theirs.length, L = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = mine[i] === theirs[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const kept = new Array(m).fill(false); let i = 0, j = 0;
+  while (i < m && j < n) { if (mine[i] === theirs[j]) { kept[i] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  return kept;
+}
+let playTimer = null;
+function openRestructure(id) { const r = REFACTORS[id]; clearTimeout(playTimer); set({ cmp: { kind: 'refactor', id, phase: 'before' }, scene: r.scene, sel: r.at, line: null, menu: false }); playTimer = setTimeout(play, 700); }
+function openHistory() { clearTimeout(playTimer); set({ cmp: { kind: 'history', at: COMMITS.length - 1, phase: 'after' } }); }
+function closeCompare() { clearTimeout(playTimer); set({ cmp: null }); }
+// play the change: a restructure goes before → after; history replays every commit in order
+function play() {
+  clearTimeout(playTimer);
+  const c = S.cmp; if (!c) return;
+  if (c.kind === 'refactor') {
+    if (c.phase === 'after') { set({ cmp: Object.assign({}, c, { phase: 'before' }) }); playTimer = setTimeout(play, 1300); }
+    else set({ cmp: Object.assign({}, c, { phase: 'after' }) });
+    return;
+  }
+  let i = 0;
+  const step = () => { if (!S.cmp) return; set({ cmp: Object.assign({}, S.cmp, { at: i, phase: 'after' }) }); if (++i < COMMITS.length) playTimer = setTimeout(step, 1700); };
+  step();
+}
+
+// ===================================================================================================
+// STATE AND NAVIGATION: one location, moved from either pane
+// ===================================================================================================
+const S = { q: 'look', item: { look: 'size', clean: 'dead', basics: 'log' }, scene: 'starter', sel: 'starter', line: null, view: 'city', dim: '3d', menu: null, cmp: null, callers: false, overlay: 'risk', tab: 'answer', codeOpen: true, fixed: false, done: new Set(), fixFor: 'tests', filter: 'all', sim: { discount: true, i: -1 }, review: { run: false, n: 11 }, legend: false };
+const chain = (id) => { const a = []; let c = id; while (c && N[c]) { a.unshift(c); c = N[c].p; } return a; };
+const kids = (id) => Object.keys(N).filter((k) => N[k].p === id);
+const depthOf = (id) => chain(id).length - 1;
+const FIXED = new Set(['OrderService', 'listOrders', 'applyDiscount', 'save']);
+const riskOf = (id) => (S.fixed && FIXED.has(id) ? 0 : N[id].risk);
+const testsOf = (id) => (S.fixed && FIXED.has(id) ? (id === 'OrderService' ? '3 tests' : '1 test') : N[id].tests);
+const untested = (id) => testsOf(id) === 'none reach it';
+const callersOf = (id) => new Set(Object.values(SEQ).flatMap((q) => q.m).filter((m) => m[1] === id && m[0] !== id).map((m) => m[0]));
+const hasMap = () => !!MAP[S.scene];
+const viewsHere = () => VIEWS.filter((v) => v.can(S.scene));
+const viewNow = () => (viewsHere().some((v) => v.id === S.view) ? S.view : viewsHere()[0].id);
+
+function set(patch, how) {
+  const before = S.scene;
+  Object.assign(S, patch);
+  syncVersion();
+  renderUI();
+  stage.sync(before !== S.scene ? (how || (depthOf(S.scene) > depthOf(before) ? 'in' : 'out')) : null);
+}
+const here = (id) => !!N[id] || (toast('Not in this version'), false);
+const go = (id) => here(id) && set({ scene: N[id].scene ? id : N[id].p, sel: id, line: null });
+const goLine = (id, line) => here(id) && set({ scene: N[id].scene ? id : N[id].p, sel: id, line });
+const callAt = (id, line) => here(id) && set({ sel: id, line });
+const LEVEL_NAMES = LEVELS.concat('Line');
+const levelNow = () => (S.line ? 4 : depthOf(S.scene));
+const levelTarget = (i) => { const path = chain(S.sel); return chain(S.scene)[i] || (path[i] && N[path[i]].scene ? path[i] : DEPTH[i]); };
+const toLevel = (i) => { if (i === 4) { if (!S.line) goLine('applyDiscount', 14); } else { const t = levelTarget(i); set({ scene: t, sel: t, line: null }); } };
+const levelButtons = () => LEVEL_NAMES.map((label, i) => h('button', { class: i === levelNow() ? 'on' : i < levelNow() ? 'past' : 'future', 'aria-pressed': i === levelNow(), onclick: () => toLevel(i) }, label));
+const select = (id) => { if (N[id].p !== S.scene && id !== S.scene) return go(id); if (S.sel === id && N[id].scene && !S.line && id !== S.scene) return enter(id); set({ sel: id, line: null }); };
+// go inside the selected shape; a shape picked from further down (a building in the city) takes you to where it lives
+const canEnter = (id) => !!N[id] && id !== S.scene && !chain(S.scene).includes(id) && (!!N[id].scene || N[id].p !== S.scene);
+const enter = (id) => { const t = id || S.sel; if (!canEnter(t)) return; if (N[t].scene) set({ scene: t, sel: t, line: null }, 'in'); else go(t); };
+const out = () => { const p = N[S.scene].p; if (p) set({ scene: p, sel: S.scene, line: null }, 'out'); };
+
+// ===================================================================================================
+// WHAT IS KNOWN ABOUT THE CODE: sizes, the three fundamentals, clean-ups, and the three questions that order it all
+// ===================================================================================================
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+const DIRS = new Set(['system', 'component', 'store']), FILEK = new Set(['file', 'class', 'iface']), NOTHING_TO_TEST = new Set(['iface', 'table', 'state']);
+const isDir = (id) => DIRS.has(N[id].k);
+const filesIn = (id) => (FILEK.has(N[id].k) ? [id] : kids(id).flatMap(filesIn));
+const locOf = (id) => (isDir(id) ? sum(filesIn(id).map((f) => N[f].loc || 0)) : N[id].loc || 0);
+const chOf = (id) => (isDir(id) ? sum(filesIn(id).map((f) => N[f].ch || 0)) : N[id].ch || 0);
+const degreeOf = (id) => { const seen = new Set(); Object.values(MAP).forEach((m) => m.l.forEach(([a, b]) => { if (a === id || b === id) seen.add(a + '|' + b); })); return seen.size; };
+const unplaced = () => kids('starter').filter((id) => !PLATFORMS.some((p) => p.holds.includes(id)));
+
+// the fundamentals: what every codebase needs, in four groups. Each is checked one of two ways:
+//   on: [...]  the parts that need it; a FLAG marks each place that falls short (sev 0 = missing, 1 = partly there)
+//   whole: n   one answer for the whole project (2 in place, 1 partly, 0 missing, null = cannot be read from the code)
+const GROUPS = [['rel', 'Reliability'], ['sec', 'Security'], ['del', 'Delivery'], ['ops', 'Operating']];
+const FUND = {
+  log: { g: 'rel', label: 'Logging', icon: 'log', bar: 'Every way in and every failure writes one line through the logger.', prov: ['heu', 'heuristic · new check'], on: ['server', 'router', 'OrderService', 'notify', 'invoiceJob', 'mailer', 'logger'] },
+  err: { g: 'rel', label: 'Error handling', icon: 'err', bar: 'Every catch reports or rethrows, and every call to the outside is guarded.', prov: ['det', 'deterministic · silent-catch rules'], on: ['server', 'router', 'OrderService', 'OrderRepo', 'notify', 'ordersPage', 'invoiceJob', 'mailer', 'logger'] },
+  test: { g: 'rel', label: 'Tests', icon: 'coverage', bar: 'A test reaches every public method and both sides of every turn.', prov: ['heu', 'heuristic · static reach'] },
+  valid: { g: 'rel', label: 'Input checks', icon: 'err', bar: 'Everything that arrives from outside is checked before it is used.', prov: ['heu', 'heuristic · entry points'], on: ['server', 'router', 'ordersPage'] },
+  timeout: { g: 'rel', label: 'Timeouts and retries', icon: 'err', bar: 'Every call to another system has a time limit, and brief failures are retried.', prov: ['heu', 'heuristic · outside calls'], on: ['mailer', 'OrderRepo'] },
+  health: { g: 'rel', label: 'Health check', icon: 'err', bar: 'One address answers “I am up”, so a host can restart the app when it is not.', prov: ['det', 'deterministic · routes'], whole: 0, at: ['router'], evidence: 'No /health route. Nothing can tell whether the app is up.', fix: 'health' },
+  authn: { g: 'sec', label: 'Sign-in on every way in', icon: 'lock', bar: 'Every route and page knows who is asking before it answers.', prov: ['heu', 'heuristic · entry points'], on: ['server', 'router', 'ordersPage'] },
+  authz: { g: 'sec', label: 'Permission checks', icon: 'lock', bar: 'Data is only handed to someone allowed to see it.', prov: ['heu', 'heuristic · data access'], on: ['listOrders', 'OrderRepo'] },
+  secrets: { g: 'sec', label: 'Secrets kept out of code', icon: 'lock', bar: 'No keys or passwords in the code or its history.', prov: ['det', 'deterministic · secret scan'], whole: 2, evidence: 'No keys or passwords found in 19 files.' },
+  deps: { g: 'sec', label: 'Safe dependencies', icon: 'lock', bar: 'No package in use has a known security problem.', prov: ['det', 'deterministic · advisory lookup'], whole: 1, evidence: '2 of 14 packages have a known problem; both have a fixed version.', fix: 'deps' },
+  rate: { g: 'sec', label: 'Rate limiting', icon: 'lock', bar: 'One caller cannot flood the app.', prov: ['heu', 'heuristic · middleware'], whole: 0, at: ['server'], evidence: 'Nothing limits how often one caller may ask.' },
+  ci: { g: 'del', label: 'Checks on every change', icon: 'fix', bar: 'Tests and checks run automatically before a change is merged.', prov: ['det', 'deterministic · workflow files'], whole: 1, evidence: 'Tests run after merging to main, not on the change itself.' },
+  lint: { g: 'del', label: 'Lint and types', icon: 'fix', bar: 'A linter and a type check run with the tests.', prov: ['det', 'deterministic · config files'], whole: 2, evidence: 'A linter and a type check are set up and pass.' },
+  lock: { g: 'del', label: 'Lockfile', icon: 'fix', bar: 'The exact package versions are written down and committed.', prov: ['det', 'deterministic · files'], whole: 2, evidence: 'package-lock.json is committed and matches package.json.' },
+  migr: { g: 'del', label: 'Database migrations', icon: 'fix', bar: 'Every change to the tables is a numbered step that can be replayed.', prov: ['det', 'deterministic · files'], whole: 0, at: ['db'], evidence: 'db/schema.sql is edited by hand. There is no record of how the tables changed.' },
+  config: { g: 'del', label: 'Settings per environment', icon: 'fix', bar: 'Ports, addresses and switches come from the environment, not the code.', prov: ['heu', 'heuristic · literals'], on: ['server', 'mailer', 'logger'] },
+  docs: { g: 'del', label: 'README and docs', icon: 'fix', bar: 'A newcomer can run the app from the README alone.', prov: ['heu', 'heuristic · README sections'], whole: 1, evidence: 'README.md exists but does not say how to run or test the app.' },
+  metrics: { g: 'ops', label: 'Metrics and tracing', icon: 'deploy', bar: 'How long requests take and how often they fail is measured.', prov: ['heu', 'heuristic · instrumentation'], whole: 0, at: ['server'], evidence: 'Nothing measures request time or failure rate.' },
+  cache: { g: 'ops', label: 'Caching and slow paths', icon: 'deploy', bar: 'Nothing waits in a loop, and stable answers are kept instead of recomputed.', prov: ['det', 'deterministic · I/O in a loop'], on: ['invoiceJob', 'ordersPage', 'OrderRepo'] },
+  alerts: { g: 'ops', label: 'Alerts', icon: 'deploy', bar: 'Someone is told when the app breaks.', prov: ['heu', 'needs your host'], whole: null, evidence: 'Cannot be read from the code. Connect your host to check.' },
+  backups: { g: 'ops', label: 'Backups', icon: 'deploy', bar: 'The data can be restored after a mistake.', prov: ['heu', 'needs your host'], whole: null, evidence: 'Cannot be read from the code. Connect your database host to check.' },
+  flags: { g: 'ops', label: 'Feature switches', icon: 'deploy', bar: 'A risky change can be turned off without a release.', prov: ['heu', 'heuristic · literals'], whole: 0, evidence: 'No switches found. Every change is live the moment it ships.' },
+};
+const FLAGS = [
+  { id: 'e-catch', k: 'err', at: 'invoiceJob', line: 9, sev: 0, fix: 'swallow', text: 'The error is swallowed: a failed invoice email disappears without a trace.' },
+  { id: 'e-smtp', k: 'err', at: 'mailer', line: 5, sev: 0, fix: 'guardSmtp', text: 'A call to the mail server with no guard: if it is down, the whole job stops.' },
+  { id: 'e-repo', k: 'err', at: 'OrderRepo', line: 5, sev: 1, fix: 'guardRepo', text: 'If storage is down, the visitor sees a raw crash.' },
+  { id: 'l-visit', k: 'log', at: 'server', line: 7, sev: 0, fix: 'visitlog', text: 'A visit arrives and nothing writes it down.' },
+  { id: 'l-job', k: 'log', at: 'invoiceJob', line: 4, sev: 0, fix: 'joblog', text: 'Runs every night and nothing records that it ran.' },
+  { id: 'l-console', k: 'log', at: 'mailer', line: 4, sev: 1, fix: 'console', text: 'Writes to the console instead of the logger, so it is lost once deployed.' },
+  { id: 't-turn', k: 'test', at: 'applyDiscount', line: 14, sev: 0, fix: 'tests', text: 'No test takes the no-discount turn.' },
+  { id: 't-list', k: 'test', at: 'listOrders', line: 8, sev: 0, fix: 'tests', text: 'Nothing runs listOrders().' },
+  { id: 't-save', k: 'test', at: 'save', line: 20, sev: 0, fix: 'tests', text: 'Nothing runs save().' },
+  { id: 't-job', k: 'test', at: 'invoiceJob', line: 4, sev: 0, fix: null, text: 'No test runs the nightly invoice job.' },
+  { id: 't-mail', k: 'test', at: 'mailer', line: 3, sev: 0, fix: null, text: 'No test sends an email.' },
+  { id: 'v-customer', k: 'valid', at: 'router', line: 5, sev: 0, fix: 'valid', text: 'visit.customer goes straight into the lookup without being checked.' },
+  { id: 'o-smtp', k: 'timeout', at: 'mailer', line: 5, sev: 0, fix: null, text: 'No time limit on the mail server call: a hung server hangs the nightly job.' },
+  { id: 'o-repo', k: 'timeout', at: 'OrderRepo', line: 5, sev: 1, fix: null, text: 'A brief storage hiccup fails the visit; nothing tries again.' },
+  { id: 'a-orders', k: 'authn', at: 'router', line: 5, sev: 0, fix: 'authn', text: 'Anyone can ask for any customer’s orders: nothing checks who is asking.' },
+  { id: 'a-page', k: 'authn', at: 'ordersPage', line: 5, sev: 0, fix: null, text: 'The orders page shows whichever customer it is given.' },
+  { id: 'z-list', k: 'authz', at: 'listOrders', line: 8, sev: 0, fix: null, text: 'Does not check that the orders belong to the person asking.' },
+  { id: 'c-port', k: 'config', at: 'server', line: 4, sev: 1, fix: 'config', text: 'The port number is written into the code.' },
+  { id: 'p-loop', k: 'cache', at: 'invoiceJob', line: 8, sev: 1, fix: null, text: 'Waits for each email inside the loop: 1,000 customers means 1,000 waits in a row.' },
+  { id: 'p-page', k: 'cache', at: 'ordersPage', line: 5, sev: 1, fix: null, text: 'Reads every order on every page view; nothing is kept between visits.' },
+];
+const flagOpen = (x) => !S.done.has(x.id) && !(S.fixed && x.k === 'test' && FIXED.has(x.at));
+const flagsAt = (f, no) => FLAGS.filter((x) => N[x.at] && N[x.at].f === f && x.line === no && flagOpen(x));
+const wholeOf = (k) => (S.done.has('w-' + k) ? 2 : FUND[k].whole);
+// how a part does on one fundamental: 2 good, 1 partly, 0 missing, null does not apply. A directory is as good as its weakest part.
+function basic(id, k) {
+  const n = N[id], f = FUND[k]; if (!n) return null;
+  if ('whole' in f) { const at = f.at || [], within = (a, b) => { for (let p = a; p; p = N[p] && N[p].p) if (p === b) return true; return false; }; return id === 'starter' || at.some((a) => within(a, id) || within(id, a)) ? wholeOf(k) : null; }   // a project-wide check marks only the part it lives in, never every building
+  if (isDir(id)) { const vs = kids(id).map((c) => basic(c, k)).filter((v) => v != null); return vs.length ? Math.min(...vs) : null; }
+  const base = k === 'test' ? (NOTHING_TO_TEST.has(n.k) ? null : untested(id) ? 0 : 2) : f.on.includes(id) ? 2 : null;
+  if (base == null) return null;
+  return Math.min(base, ...FLAGS.filter((x) => x.k === k && x.at === id && flagOpen(x)).map((x) => x.sev));
+}
+const short = (id, k) => { const v = basic(id, k); return v != null && v < 2; };
+const basicWord = (v) => (v == null ? '—' : ['missing', 'partly', 'in place'][v]);
+const fundStatus = (k) => ('whole' in FUND[k] ? wholeOf(k) : basic('starter', k));
+const gapsOf = (k) => FLAGS.filter((x) => x.k === k && flagOpen(x) && N[x.at]).sort((a, b) => a.sev - b.sev);
+const fundTally = () => { const t = { 2: 0, 1: 0, 0: 0, null: 0 }; Object.keys(FUND).forEach((k) => { t[fundStatus(k)]++; }); return t; };
+
+// a fix for a flag, previewed in the Fix panel and applied on a branch
+const FIXES = {
+  tests: { about: 'No test reaches OrderService', title: 'Add tests for the three methods', prov: ['det', 'deterministic · 1 new file'], branch: 'fix/order-tests', closes: ['t-turn', 't-list', 't-save'],
+    diff: ['+ // api/orders/service.test.js', "+ test('lists a customer’s orders', …)", "+ test('lowers the total when a rule applies', …)", "+ test('leaves the order alone with no rule', …)"] },
+  swallow: { about: 'A failed invoice email disappears', title: 'Report the error instead of dropping it', prov: ['det', 'deterministic · 1 line'], branch: 'fix/report-invoice-errors', closes: ['e-catch'],
+    diff: ['      try {', '        await send(order.customer, invoiceFor(order));', '-     } catch (e) {}', "+     } catch (e) { log.error('invoice email failed', e); }"] },
+  guardSmtp: { about: 'The mail server call has no guard', title: 'Guard the call and say what failed', prov: ['det', 'deterministic · 1 call'], branch: 'fix/guard-mail-server', closes: ['e-smtp'],
+    diff: ['-   return smtp.deliver(to, render(invoice));', '+   return smtp.deliver(to, render(invoice)).catch((e) => {', "+     log.error('mail server refused', e);", '+     throw e;', '+   });'] },
+  guardRepo: { about: 'Storage down shows a raw crash', title: 'Turn the failure into one the visitor can be told about', prov: ['det', 'deterministic · 1 call'], branch: 'fix/storage-down', closes: ['e-repo'],
+    diff: ["-     return db.query('orders', { customer });", "+     try { return db.query('orders', { customer }); }", "+     catch (e) { throw new StorageDown('orders', e); }"] },
+  visitlog: { about: 'Visits are not written down', title: 'Log each visit as it arrives', prov: ['det', 'deterministic · 1 line'], branch: 'fix/log-visits', closes: ['l-visit'],
+    diff: ['  function handleVisit(visit) {', "+   log.info('visit', visit.path);", '    return go(visit);'] },
+  joblog: { about: 'The nightly job leaves no record', title: 'Log when the job starts and what it did', prov: ['det', 'deterministic · 2 lines'], branch: 'fix/log-nightly-job', closes: ['l-job'],
+    diff: ['  export async function runNightly() {', "+   log.info('nightly invoices: started');", "    const orders = service.listOrders('everyone');", '    …', "+   log.info('nightly invoices: done', orders.length);"] },
+  console: { about: 'The mailer writes to the console', title: 'Use the logger', prov: ['det', 'deterministic · 1 line'], branch: 'fix/mailer-logger', closes: ['l-console'],
+    diff: ["-   console.log('sending', to);", "+   log.info('sending invoice', to);"] },
+};
+const fixApplied = (key) => (key === 'tests' ? S.fixed : FIXES[key].closes.every((id) => S.done.has(id)));
+function applyFix(key, on) {
+  if (key === 'tests') return set({ fixed: on });
+  FIXES[key].closes.forEach((id) => (on ? S.done.add(id) : S.done.delete(id))); set({});
+}
+
+// clean-ups, biggest win first. Each is backed by a restructure in REFACTORS, so it can be previewed before and after.
+const CLEAN_KINDS = [['remove', 'Remove'], ['merge', 'Merge'], ['split', 'Split'], ['untangle', 'Untangle']];
+const FINDINGS = [
+  { id: 'dead', kind: 'remove', title: 'Nothing uses legacy/', effort: 'Small', pts: 12, payoff: () => '−' + sum(['checkoutV1', 'cartV1', 'taxTable'].map((id) => BASE.N[id].loc)).toLocaleString() + ' lines · −1 directory', prov: ['det', 'deterministic · unused files'], marks: ['legacy', 'checkoutV1', 'cartV1', 'taxTable'] },
+  { id: 'god', kind: 'split', title: 'OrderService does three jobs', effort: 'Medium', pts: 10, payoff: () => BASE.N.OrderService.loc + ' lines become 2 small classes', prov: ['heu', 'heuristic · god class'], marks: ['OrderService', 'api'] },
+  { id: 'merge', kind: 'merge', title: 'helpers/ repeats shared/', effort: 'Small', pts: 8, payoff: () => '−1 directory · 1 copy gone', prov: ['det', 'deterministic · copied code'], marks: ['helpers', 'helpersMoney', 'sharedMoney', 'shared'] },
+  { id: 'cycle', view: 'matrix', kind: 'untangle', title: 'api and jobs depend on each other', effort: 'Medium', pts: 8, payoff: () => '1 loop gone', prov: ['det', 'deterministic · dependency loop'], marks: ['api', 'jobs', 'notify', 'invoiceJob', 'mailer'] },
+  { id: 'skip', kind: 'untangle', title: 'The orders page reads storage directly', effort: 'Small', pts: 6, payoff: () => '1 shortcut gone', prov: ['det', 'deterministic · layer rule'], marks: ['web', 'db', 'ordersPage'] },
+  { id: 'unusedfn', kind: 'remove', title: 'Two functions nothing calls', effort: 'Small', pts: 3, payoff: () => '−2 functions', prov: ['det', 'deterministic · unused exports'], marks: ['dates', 'strings'] },
+];
+const openFindings = () => FINDINGS.filter((f) => !S.done.has(f.id));
+const rankOf = (f) => openFindings().indexOf(f) + 1;
+
+Object.assign(FIXES, {
+  valid: { about: 'The customer number is never checked', title: 'Refuse a visit without a real customer number', prov: ['det', 'deterministic · 1 guard'], branch: 'fix/check-customer', closes: ['v-customer'],
+    diff: ["    if (visit.path === '/orders') {", "+     if (!isCustomerId(visit.customer)) return badRequest('customer');", '      return orders.listOrders(visit.customer);'] },
+  authn: { about: 'Anyone can ask for anyone’s orders', title: 'Ask who is calling before answering', prov: ['det', 'deterministic · 1 guard'], branch: 'fix/sign-in-on-orders', closes: ['a-orders'],
+    diff: ["    if (visit.path === '/orders') {", '+     const who = signedIn(visit);', '+     if (!who) return signInFirst();', '      return orders.listOrders(visit.customer);'] },
+  config: { about: 'The port is written into the code', title: 'Read the port from the environment', prov: ['det', 'deterministic · 1 line'], branch: 'fix/port-from-env', closes: ['c-port'],
+    diff: ['-   listen(8080, handleVisit);', '+   listen(env.PORT, handleVisit);'] },
+  health: { about: 'Nothing can tell whether the app is up', title: 'Add a /health route', prov: ['det', 'deterministic · 1 route'], branch: 'fix/health-route', closes: ['w-health'],
+    diff: ['  export function go(visit) {', "+   if (visit.path === '/health') return ok({ up: true });", "    if (visit.path === '/orders') {"] },
+  deps: { about: 'Two packages have a known problem', title: 'Move both to their fixed versions', prov: ['det', 'deterministic · package.json'], branch: 'fix/safe-dependencies', closes: ['w-deps'],
+    diff: ['-   "mail-kit": "2.1.0",', '+   "mail-kit": "2.1.4",', '-   "tiny-query": "0.9.2",', '+   "tiny-query": "0.9.7",'] },
+});
+
+// THE THREE QUESTIONS. Each owns a list of rows; opening a row is the only thing that changes what the picture shows.
+// a row: { id, show(): what the picture becomes, lens: { dim(id), cage(id), lit } }
+const show = (scene, view, sel, more) => () => Object.assign({ scene, sel: sel || scene, view, overlay: 'risk' }, more);
+const LOOK = [
+  { id: 'size', icon: 'tower', title: 'How big is it?', line: () => filesIn('starter').length + ' files · ' + locOf('starter').toLocaleString() + ' lines · ' + kids('starter').length + ' areas', show: show('starter', 'city'), lens: { lit: true }, body: bodySize },
+  { id: 'hot', icon: 'changed', title: 'What changes most?', line: () => { const top = filesIn('starter').sort((a, b) => chOf(b) - chOf(a))[0]; return N[top].f + ' · ' + chOf(top) + ' changes in 90 days'; }, show: show('starter', 'city', null, { overlay: 'activity' }), body: bodyHot },
+  { id: 'deps', icon: 'matrix', title: 'How do the parts depend on each other?', line: () => MAP.starter.l.length + ' links between ' + kids('starter').length + ' areas', show: show('starter', 'matrix'), body: bodyDeps },
+  { id: 'runs', icon: 'deploy', title: 'Where does it run?', line: () => PLATFORMS.map((p) => p.label).join(' · '), show: show('starter', 'deploy'), body: bodyRuns },
+  { id: 'journey', icon: 'where', title: 'What happens when someone asks for orders?', line: () => STEPS.length + ' steps, from server.js to storage', show: show('api', 'flow', 'server'), lens: { lit: true }, body: bodyJourney },
+  { id: 'data', icon: 'data', title: 'What data does it keep?', line: () => kids('db').length + ' tables', show: show('db', 'map'), body: bodyData },
+  { id: 'states', icon: 'states', title: 'What can an order become?', line: () => kids('OrderStatus').map((id) => N[id].label).join(' → '), show: show('OrderStatus', 'map'), lens: { lit: true }, body: bodyStates },
+  { id: 'owners', icon: 'look', title: 'Who owns what?', line: () => Object.keys(OWNERCOL).join(' · '), show: show('starter', 'city', null, { overlay: 'owner' }), body: bodyOwners },
+  { id: 'patterns', icon: 'patterns', title: 'What patterns does it use?', line: () => 'Repository · Strategy', show: show('api', 'map'), lens: { dim: (id) => !N[id].pattern }, body: bodyPatterns },
+  { id: 'api', icon: 'api', title: 'What does it promise to the outside?', line: () => 'GET /orders', show: show('api', 'map', 'router'), lens: { lit: true }, body: bodyApi },
+  { id: 'history', icon: 'changed', title: 'How did it get here?', line: () => COMMITS.length + ' commits, ' + COMMITS[0].when + ' to ' + COMMITS[COMMITS.length - 1].when, show: show('api', 'city', null, { cmp: { kind: 'history', at: COMMITS.length - 1, phase: 'after' } }), body: bodyHistory },
+  { id: 'diagrams', icon: 'map', title: 'Every way to draw it', line: () => DIAGRAMS.filter((d) => d.open).length + ' diagrams ready · ' + DIAGRAMS.filter((d) => d.lock).length + ' need more than the code', show: null, body: bodyDiagrams },
+];
+const QUESTIONS = {
+  look: { label: 'What does it look like?', stat: () => LOOK[0].line(), rows: () => LOOK },
+  clean: { label: 'What can I clean up?', stat: () => openFindings().length + ' clean-ups · maintainability ' + cleanScore() + ' / 100',
+    rows: () => FINDINGS.map((f) => ({ id: f.id, show: show(REFACTORS[f.id].scene, f.view || 'city', REFACTORS[f.id].at), lens: { dim: (id) => !f.marks.includes(id) } })) },
+  basics: { label: 'What fundamentals am I missing?', stat: () => { const t = fundTally(); return t[0] + ' missing · ' + t[1] + ' partly · ' + t[2] + ' in place'; },
+    rows: () => Object.keys(FUND).map((k) => ({ id: k, show: show('starter', 'city', null, { overlay: 'fund' }), lens: { cage: (id) => !('whole' in FUND[k]) && !isDir(id) && short(id, k) } })) },
+};
+const cleanScore = () => 100 - sum(openFindings().map((f) => f.pts));
+const rowNow = () => QUESTIONS[S.q].rows().find((r) => r.id === S.item[S.q]) || {};
+// what the open row says about each shape; "who calls this" borrows the lens until another row is opened
+const lensNow = () => (S.callers ? { dim: (id) => id !== S.sel && !callersOf(S.sel).has(id) } : rowNow().lens || {});
+function openRow(id, more) {
+  clearTimeout(playTimer); S.item[S.q] = id;
+  const r = rowNow();
+  set(Object.assign({ line: null, cmp: null, callers: false, tab: 'answer', menu: null }, r.show ? r.show() : null, more));
+}
+function setQ(q) { S.q = q; openRow(S.item[q]); }
+const toQ = (q, id) => { S.q = q; openRow(id); };
+
+// every diagram the picture can be, in plain words, with the standard it corresponds to and where its facts come from
+const at = (scene, view, sel) => () => set({ scene, sel: sel || scene, line: null, view });
+const DIAGRAMS = [
+  { icon: 'tower', name: 'City', std: 'Software city · hotspots', src: 'from code + history', open: at('starter', 'city') },
+  { icon: 'map', name: 'Map', std: 'C4 containers and components · UML package and component', src: 'from code', open: at('starter', 'map') },
+  { icon: 'system', name: 'Layers', std: 'Layered architecture', src: 'from code', open: at('api', 'system') },
+  { icon: 'matrix', name: 'Matrix', std: 'Dependency structure matrix', src: 'from code', open: at('starter', 'matrix') },
+  { icon: 'patterns', name: 'Classes', std: 'UML class', src: 'from code', open: at('api', 'map', 'OrderService') },
+  { icon: 'data', name: 'Data', std: 'Entity-relationship', src: 'from the schema', open: at('db', 'map') },
+  { icon: 'states', name: 'States', std: 'UML state machine', src: 'from code', open: at('OrderStatus', 'map') },
+  { icon: 'deploy', name: 'Where it runs', std: 'UML deployment', src: 'from config', open: at('starter', 'deploy') },
+  { icon: 'flow', name: 'Flow', std: 'UML activity · flowchart', src: 'from code', open: at('api', 'flow') },
+  { icon: 'sequence', name: 'Sequence', std: 'UML sequence and communication', src: 'order from code', open: at('api', 'sequence') },
+  { icon: 'graph', name: 'Graph', std: 'Node-link graph', src: 'from code', open: at('api', 'graph') },
+  { icon: 'mind', name: 'Mind map', std: 'Folder tree', src: 'from code', open: at('starter', 'mind') },
+  { icon: 'list', name: 'List', std: 'The same level as text', src: 'from code', open: at('starter', 'list') },
+  { icon: 'lock', name: 'Timing and object snapshots', std: 'UML timing · UML object', src: 'needs traces', lock: 'Needs recorded runs. Sequence shows the order of calls today, not how long they take.', act: ['Turn on traces', () => toast('Would turn on run traces for this project')] },
+  { icon: 'lock', name: 'Data flow and threat model', std: 'Data flow diagram · trust boundaries', src: 'not collected', lock: 'Which part reads and writes which data is not collected yet.' },
+  { icon: 'lock', name: 'Process, goals and strategy', std: 'BPMN · ArchiMate · Wardley map', src: 'needs input', lock: 'These describe the business, not the code. Import a file to show one here.', act: ['Import a file', () => toast('Would open the import dialog')] },
+];
+
+// ===================================================================================================
+// DOM HELPERS AND SMALL MARKS
+// ===================================================================================================
+const $ = (s) => document.querySelector(s);
+function h(tag, attrs, ...children) {
+  const e = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat(Infinity)) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return e;
+}
+const fill = (el, ...children) => { el.replaceChildren(...children.flat(Infinity).filter((c) => c != null && c !== false).map((c) => (c.nodeType ? c : document.createTextNode(String(c))))); return el; };
+const ICONS = {
+  map: '<circle cx="3" cy="4" r="1.6"/><circle cx="13" cy="12" r="1.6"/><path d="M4.6 4H7l2 8h2.4"/>',
+  flow: '<path d="M2 8h4M6 8l3-4h5M6 8l3 4h5"/>',
+  sequence: '<path d="M4 2v12M12 2v12M4 5.5h7M9.5 4l1.5 1.5L9.5 7M12 10.5H5M6.5 9L5 10.5 6.5 12"/>',
+  system: '<path d="M8 2l6 3-6 3-6-3zM2 8l6 3 6-3M2 11l6 3 6-3"/>',
+  graph: '<circle cx="4" cy="4" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="8" cy="12" r="1.6"/><path d="M5.6 4.2l4.8.6M4.7 5.5l2.6 5M11.3 6.5L8.8 10.5"/>',
+  mind: '<circle cx="8" cy="8" r="2"/><path d="M8 6V2M10 8h4M8 10v4M6 8H2"/>',
+  tower: '<path d="M2 14h12M3.5 14V9h3v5M7.5 14V4h3v10M11.5 14V7h2.5v7"/>',
+  heat: '<rect x="2.5" y="2.5" width="4.5" height="4.5"/><rect class="f" x="9" y="2.5" width="4.5" height="4.5"/><rect class="f" x="2.5" y="9" width="4.5" height="4.5"/><rect x="9" y="9" width="4.5" height="4.5"/>',
+  list: '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
+  cube: '<path d="M8 2l5.5 3v6L8 14l-5.5-3V5zM2.5 5L8 8l5.5-3M8 8v6"/>',
+  flat: '<rect x="3" y="3" width="10" height="10"/>',
+  out: '<path d="M8 13V3M4 7l4-4 4 4"/>',
+  inside: '<path d="M8 2v8M5 7l3 3 3-3M3 13.5h10"/>',
+  callers: '<path d="M2 4h4l3 4M2 12h4l3-4M9 8h5M12 6l2 2-2 2"/>',
+  play: '<path class="f" d="M5 3l8 5-8 5z"/>',
+  search: '<circle cx="7" cy="7" r="4"/><path d="M10 10l4 4"/>',
+  theme: '<circle cx="8" cy="8" r="5.5"/><path class="f" d="M8 2.5a5.5 5.5 0 0 1 0 11z"/>',
+  panels: '<rect x="2" y="3" width="12" height="10" rx="1"/><path d="M10 3v10"/>',
+  where: '<circle cx="3.5" cy="12.5" r="1.5"/><path d="M5 12.5h3.5a2.25 2.25 0 0 0 0-4.5h-1a2.25 2.25 0 0 1 0-4.5H13M11 1.5l2 2-2 2"/>',
+  wrong: '<path d="M8 2.5l6 11H2zM8 6.5v3.5"/><circle class="f" cx="8" cy="12" r=".8"/>',
+  notest: '<rect x="2.5" y="2.5" width="11" height="11" stroke-dasharray="2.2 1.8"/>',
+  patterns: '<rect x="2.5" y="2.5" width="4.5" height="4.5"/><rect x="9" y="9" width="4.5" height="4.5"/><path d="M7 4.75h4.25V9M9 11.25H4.75V7"/>',
+  changed: '<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/>',
+  copied: '<rect x="2.5" y="5" width="7" height="8.5"/><path d="M6.5 5V2.5h7V11h-4"/>',
+  unused: '<circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/>',
+  docs: '<path d="M4 2h5l3 3v9H4zM9 2v3h3M6 8.5h4M6 11h4"/>',
+  layers: '<path d="M8 2l6 3-6 3-6-3zM2 8l6 3 6-3M2 11l6 3 6-3"/>',
+  more: '<circle class="f" cx="3.5" cy="8" r="1.2"/><circle class="f" cx="8" cy="8" r="1.2"/><circle class="f" cx="12.5" cy="8" r="1.2"/>',
+  act: '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.2"/>',
+  coverage: '<path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M5.8 8l1.6 1.6 2.9-3"/>',
+  api: '<path d="M6 2.5c-1.4 0-2 .7-2 2v1.6c0 .9-.6 1.9-1.5 1.9.9 0 1.5 1 1.5 1.9v1.6c0 1.3.6 2 2 2M10 2.5c1.4 0 2 .7 2 2v1.6c0 .9.6 1.9 1.5 1.9-.9 0-1.5 1-1.5 1.9v1.6c0 1.3-.6 2-2 2"/>',
+  simulate: '<path class="f" d="M5 3l8 5-8 5z"/>',
+  fix: '<path d="M10.5 2.5a3 3 0 0 0-3.2 4L2.5 11.3l2.2 2.2 4.8-4.8a3 3 0 0 0 4-3.2l-1.9 1.1-1.6-1.6z"/>',
+  review: '<path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8s-2.5 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+  close: '<path d="M4 4l8 8M12 4L4 12"/>',
+  rotl: '<path d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3"/>',
+  rotr: '<path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/>',
+  tiltu: '<path d="M8 13V3M4.5 6.5L8 3l3.5 3.5M3 13.5h10"/>',
+  tiltd: '<path d="M8 3v10M4.5 9.5L8 13l3.5-3.5M3 2.5h10"/>',
+  zin: '<circle cx="7" cy="7" r="4.5"/><path d="M10.3 10.3L14 14M5 7h4M7 5v4"/>',
+  zout: '<circle cx="7" cy="7" r="4.5"/><path d="M10.3 10.3L14 14M5 7h4"/>',
+  top: '<rect x="3" y="3" width="10" height="10"/><circle class="f" cx="8" cy="8" r="1.3"/>',
+  home: '<path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h8V6.5"/>',
+  help: '<circle cx="8" cy="8" r="5.5"/><path d="M6.3 6.3a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.4"/><circle class="f" cx="8" cy="11.5" r=".75"/>',
+  chev: '<path d="M4.5 6.5L8 10l3.5-3.5"/>',
+  restructure: '<rect x="1.5" y="5.5" width="4.5" height="5"/><path d="M6 8h2.5M8.5 8l2.5-3.5h3M8.5 8l2.5 3.5h3"/>',
+};
+Object.assign(ICONS, {
+  look: '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c2.2 2 2.2 9 0 11M8 2.5c-2.2 2-2.2 9 0 11"/>',
+  clean: '<path d="M13.5 2.5L8 8M9.5 9.5l-3-3-4 4.5 2.5 2.5zM4 12l1.5-1.5"/>',
+  basics: '<path d="M2.5 4.5L4 6l2.5-3M2.5 10.5L4 12l2.5-3M9 5h4.5M9 11h4.5"/>',
+  matrix: '<rect x="2.5" y="2.5" width="11" height="11"/><path d="M2.5 6.2h11M2.5 9.8h11M6.2 2.5v11M9.8 2.5v11"/>',
+  deploy: '<rect x="2" y="3" width="12" height="4" rx="1"/><rect x="2" y="9" width="12" height="4" rx="1"/><circle class="f" cx="4.5" cy="5" r=".8"/><circle class="f" cx="4.5" cy="11" r=".8"/>',
+  log: '<path d="M3.5 2h9v12h-9zM6 5.5h4M6 8h4M6 10.5h2.5"/>',
+  err: '<circle cx="8" cy="8" r="5.5"/><path d="M8 4.8v3.9"/><circle class="f" cx="8" cy="11" r=".8"/>',
+  tangled: '<path d="M4 6.5a4.2 4.2 0 0 1 7.6-1.6M12 9.5a4.2 4.2 0 0 1-7.6 1.6M11.8 2.2v2.9H8.9M4.2 13.8v-2.9h2.9"/>',
+  big: '<path d="M2.5 13.5v-11M2.5 2.5h2M2.5 13.5h2M8 13.5v-9h5.5v9z"/>',
+  data: '<ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>',
+  states: '<circle cx="4" cy="8" r="2"/><circle cx="12" cy="8" r="2"/><path d="M6 8h4M8.5 6.5L10 8l-1.5 1.5"/>',
+  lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
+});
+ICONS.nolog = ICONS.log; ICONS.swallow = ICONS.err;
+function icon(name) { const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.setAttribute('viewBox', '0 0 16 16'); el.setAttribute('class', 'ic'); el.setAttribute('aria-hidden', 'true'); el.innerHTML = ICONS[name]; return el; }
+const iconBtn = (name, label, attrs) => h('button', Object.assign({ class: 'btn icon', title: label, 'aria-label': label }, attrs), icon(name));
+const cssv = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+// the small 2D mark of a kind, used in the outline, the code gutter, the spine and the legend
+function mark(kind, risk, px) {
+  const s = px || 12, c = risk >= 3 ? 'var(--s-warn)' : 'var(--s-node)';
+  const st = {
+    method: `width:${s - 2}px;height:${s - 2}px;border-radius:50%;background:var(--s-puck)`,
+    iface: `width:${s + 1}px;height:${s - 2}px;border:1.5px dashed ${c};border-radius:2px`,
+    component: `width:${s + 2}px;height:${s - 3}px;border:1.5px solid var(--s-edge);border-radius:2px;background:var(--s-room)`,
+    system: `width:${s + 2}px;height:${s - 3}px;border:1.5px solid var(--s-edge);border-radius:2px;background:var(--s-room)`,
+    store: `width:${s - 1}px;height:${s - 1}px;border-radius:50%;background:var(--s-store);border:2px solid var(--s-store-top)`,
+    turn: `width:${s - 3}px;height:${s - 3}px;border:1.5px solid var(--s-lit);border-radius:2px;background:var(--panel-2)`,
+    call: `width:${s + 4}px;height:3px;border-radius:2px;background:var(--s-lit)`,
+    table: `width:${s - 2}px;height:${s - 2}px;border-radius:50%;background:var(--s-store);border:2px solid var(--s-store-top)`,
+    state: `width:${s - 1}px;height:${s - 1}px;border-radius:35%;background:var(--s-puck)`,
+  }[kind] || `width:${s + 1}px;height:${s - 2}px;background:${c};border-top:3px solid ${risk >= 3 ? 'var(--s-warn-top)' : 'var(--s-node-top)'};border-radius:2px`;
+  return h('span', { class: 'gm', style: st, 'aria-hidden': 'true' });
+}
+function toast(text) { const t = $('#toast'); t.textContent = text; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 1800); }
+
+// ===================================================================================================
+// LEFT: THE CODE PANE
+// ===================================================================================================
+function renderSpine() {
+  const path = chain(S.sel), parts = [];
+  path.forEach((id, i) => {
+    if (i) parts.push(h('span', { class: 'sep', 'aria-hidden': 'true' }, '›'));
+    parts.push(h('button', { class: id === S.sel && !S.line ? 'on' : '', onclick: () => go(id) }, N[id].label));
+  });
+  if (S.line) parts.push(h('span', { class: 'sep', 'aria-hidden': 'true' }, '›'), h('button', { class: 'on' }, 'line ' + S.line));
+  fill($('#spine'), parts);
+}
+// the code is the evidence for whatever the answer points at: the same place as the picture, never a separate view
+function renderCode() {
+  const n = N[S.sel], fund = S.q === 'basics' ? S.item.basics : null;
+  $('#code').classList.toggle('shut', !S.codeOpen);
+  $('#fpath').textContent = n.f;
+  const side = S.cmp && (S.cmp.phase === 'before' && sides()[0] ? 'before' : 'after');
+  const sideName = !S.cmp ? '' : S.cmp.kind === 'refactor' ? (side === 'before' ? 'Today' : 'Proposed') : (side === 'before' ? COMMITS[S.cmp.at - 1].id : COMMITS[S.cmp.at].id);
+  $('#fnote').textContent = (S.cmp ? sideName + ' · ' : '') + (S.line ? 'line ' + S.line : n.a === n.b ? 'line ' + n.a : 'lines ' + n.a + '–' + n.b);
+  fill($('#codeFold'), icon('chev')); $('#codeFold').setAttribute('aria-expanded', !!S.codeOpen);
+  let kept = null;
+  if (S.cmp) { const [b, a] = sides(), other = side === 'before' ? a : b, theirs = other && other.FILES[n.f] ? other.FILES[n.f].map((r) => r[0]) : []; kept = keptLines(FILES[n.f].map((r) => r[0]), theirs); }
+  const lines = FILES[n.f].map(([text, owner], i) => {
+    const no = i + 1, o = N[owner] || N[n.p] || n, local = o.f === n.f;
+    const flags = S.cmp ? [] : flagsAt(n.f, no).filter((x) => !fund || x.k === fund);   // while a fundamental is open, only its flags show
+    const cls = 'ln' + (S.line === no ? ' cur' : no >= n.a && no <= n.b ? ' in' : '') + (kept && !kept[i] ? (side === 'before' ? ' del' : ' add') : '') + (fund && flags.length ? ' flag' : '');
+    const sym = local && o.a === no && !!N[owner] && !isDir(owner);   // the first line of a class, a method, a table or a state
+    const shown = sym || (!local && text.trim() && N[owner]);
+    const glyph = !shown ? null : !S.cmp && ANTI[owner] ? h('span', { class: 'gw', title: REFACTORS[ANTI[owner]].name }, icon('wrong')) : mark(o.k, riskOf(owner), 11);
+    const pick = (SAY[n.f + ':' + no] || flags.length) && local ? () => goLine(owner, no) : () => go(owner);
+    const row = h('button', { class: cls, 'data-owner': owner, 'data-no': no, onclick: pick, onmouseenter: () => stage.hover(owner), onmouseleave: () => stage.hover(null) },
+      h('span', { class: 'no' }, no), h('span', { class: 'gl' }, glyph), h('span', { class: 'tx' }, text || ' '),
+      flags.length ? h('span', { class: 'fx' }, flags.map((x) => h('span', { class: 's' + x.sev, title: FUND[x.k].label + ': ' + x.text }, icon(FUND[x.k].icon)))) : null);
+    const tail = !local && text.trim() && N[owner] ? rowActions(owner) : null;
+    return [sym ? codeLens(owner, text, cls.includes(' in') || cls.includes(' cur')) : null, tail ? h('div', { class: 'lnrow' }, row, tail) : row];
+  });
+  fill($('#src'), lines);
+  const focus = $('#src .flag') || $('#src .cur') || $('#src .in');
+  if (focus) focus.scrollIntoView({ block: 'nearest' });
+  const cmpSay = S.cmp && (S.cmp.kind === 'refactor' ? REFACTORS[S.cmp.id].say[side === 'before' ? 0 : 1] : COMMITS[S.cmp.at].say);
+  const lineSay = S.line && !S.cmp ? [SAY[n.f + ':' + S.line]].concat(flagsAt(n.f, S.line).filter((x) => !fund || x.k === fund).map((x) => x.text)).filter(Boolean).join(' ') : S.line && SAY[n.f + ':' + S.line];
+  fill($('#say'), h('b', null, S.cmp ? (side === 'before' ? 'Before: ' : 'After: ') : 'In plain words: '), cmpSay || lineSay || n.say);
+}
+// what you can do with a symbol, written above it in the code the way an editor's code lens does
+function codeLens(id, text, inRange) {
+  const n = N[id], indent = text.length - text.trimStart().length, callers = callersOf(id).size, anti = !S.cmp && ANTI[id];
+  const act = (ic, label, on, cls) => h('button', { class: 'lk' + (cls ? ' ' + cls : ''), onclick: (e) => { e.stopPropagation(); on(); } }, icon(ic), label);
+  const chip = (ic, label, cls) => h('span', { class: 'chip ' + cls }, icon(ic), label);
+  return h('div', { class: 'lens' + (inRange ? ' in' : ''), style: 'padding-left:' + (57 + indent * 7.5) + 'px' },
+    id === S.scene && n.p ? act('out', 'Out to ' + N[n.p].label, out) : n.scene ? act('inside', 'Go inside', () => enter(id)) : null,
+    callers ? act('callers', callers + (callers === 1 ? ' caller' : ' callers'), () => set({ sel: id, line: null, callers: true })) : null,
+    untested(id) ? act('notest', 'No test · Simulate', () => set({ sel: id, tab: 'simulate' }), 'warn') : null,
+    anti ? chip('wrong', REFACTORS[anti].name, 'warn') : null,
+    anti ? act('restructure', 'Restructure', () => openRestructure(anti)) : null,
+    S.cmp && DIFF[id] ? chip('changed', DIFFWORD[DIFF[id]], DIFF[id]) : null);
+}
+// icon actions at the end of a row that names a shape (a folder listing, an import)
+function rowActions(id) {
+  const n = N[id], anti = !S.cmp && ANTI[id];
+  const acts = [anti ? iconBtn('restructure', REFACTORS[anti].name + ': see it restructured', { class: 'btn icon ghost keep', onclick: () => openRestructure(anti) }) : null,
+    n.scene && id !== S.scene ? iconBtn('inside', 'Go inside ' + n.label, { class: 'btn icon ghost', onclick: () => enter(id) }) : null].filter(Boolean);
+  return acts.length ? h('span', { class: 'la' }, acts) : null;
+}
+function markHover(id) { document.querySelectorAll('#src .ln').forEach((el) => el.classList.toggle('hov', !!id && el.dataset.owner === id)); }
+
+// ===================================================================================================
+// RIGHT: TOOLBAR, INFO CARD, JOURNEY
+// ===================================================================================================
+// a row of icon buttons where the active one shows its label; what does not fit sits behind one More button
+function iconSeg(name, aria, entries, current, pick, max) {
+  const ic = (e) => icon(e.icon || e.id);
+  const btn = (e) => h('button', { class: current === e.id ? 'on' : '', title: e.label, 'aria-label': e.label, 'aria-pressed': current === e.id, onclick: () => pick(e.id) }, ic(e), current === e.id ? e.label : null);
+  const rest = entries.slice(max), cur = rest.find((e) => e.id === current);
+  const more = !rest.length ? null : h('span', { class: 'menuwrap' },
+    h('button', { class: cur ? 'on' : '', title: 'More', 'aria-label': 'More: ' + aria, 'aria-expanded': S.menu === name, onclick: (e) => { e.stopPropagation(); set({ menu: S.menu === name ? null : name }); } }, cur ? ic(cur) : icon('more'), cur ? cur.label : null),
+    S.menu === name ? h('div', { class: 'menu l', role: 'menu' }, rest.map((e) => h('button', { role: 'menuitem', class: current === e.id ? 'on' : '', onclick: () => pick(e.id) }, ic(e), e.label))) : null);
+  return h('span', { class: 'seg', role: 'group', 'aria-label': aria }, entries.slice(0, max).map(btn), more);
+}
+// the three questions across the top: the only navigation there is
+function renderQuestions() {
+  fill($('#qs'), Object.entries(QUESTIONS).map(([k, q], i) => h('button', { class: S.q === k ? 'on' : '', 'aria-pressed': S.q === k, onclick: () => setQ(k) },
+    h('span', { class: 'qn' }, i + 1), h('span', { class: 'qt' }, q.label), h('span', { class: 'qs' }, q.stat()))));
+}
+// what a view says about itself, where the picture needs a word on how to read it
+const VIEW_NOTE = {
+  sequence: () => 'Each call is a bridge, in order, coming toward you. Pick a call to see its line.',
+  flow: (sc) => 'Every turn inside ' + N[sc].label + ' as a climbing walkway. Pick a turn to see its line.',
+  matrix: () => 'Each part sits on the diagonal. A tile in its row is something it uses: blue runs forward, amber points backwards, red is a loop.',
+  deploy: () => 'Bridges are calls that cross the network. ' + (unplaced().map((id) => N[id].label + '/').join(', ') || 'Nothing') + ' runs nowhere.',
+};
+const COLOUR_SAYS = { risk: () => 'Colour · needs a look', activity: () => 'Colour · how often it changes', owner: () => 'Colour · who owns it', fund: () => 'Colour · ' + FUND[S.item.basics].label };
+// on the picture: how it is drawn, what is selected, and what the colours mean. Everything else lives in the answer.
+function renderInfo() {
+  const view = viewNow(), n = N[S.sel], risk = riskOf(S.sel), nm = S.line ? n.label + ' · line ' + S.line : n.label;
+  const fund = S.q === 'basics' ? S.item.basics : 'test', v = basic(S.sel, fund);
+  const dims = [['3d', '3D', 'cube'], ['flat', 'Flat', 'flat']].map(([k, t, ic]) => h('button', { class: S.dim === k ? 'on' : '', title: t + ' picture', 'aria-label': t + ' picture', 'aria-pressed': S.dim === k, onclick: () => set({ dim: k }) }, icon(ic), S.dim === k ? t : null));
+  fill($('#forms'), iconSeg('views', 'Shown as', viewsHere(), view, (k) => set({ view: k, menu: null }), 4), h('span', { class: 'seg', role: 'group', 'aria-label': '3D or flat picture' }, dims));
+  let hint = VIEW_NOTE[view] ? VIEW_NOTE[view](S.scene) : S.callers ? 'Lit shapes call ' + n.label + '.' : null;
+  if (!S.callers && S.q === 'look' && ((rowNow().show || (() => ({})))().view === view) && !matchMedia('(max-width: 900px)').matches) hint = null;   // the open answer already says it, and the card must not cover the picture
+  if (S.cmp) { const src = sourceOf(S.cmp), before = S.cmp.phase === 'before' && (S.cmp.kind === 'refactor' || S.cmp.at > 0); hint = S.cmp.kind === 'refactor' ? (before ? src.why : 'Good looks like: ' + src.good) : src.msg + ' · ' + src.who + ' · ' + src.when; }
+  const act = (ic, label, attrs) => h('button', Object.assign({ class: 'btn sm', title: label }, attrs), icon(ic), label);
+  fill($('#note'),
+    h('div', { class: 'hd' }, mark(S.line ? 'turn' : n.k, risk, 14), h('b', { title: nm }, nm), h('span', { class: 'kind' }, S.line ? 'Line' : KIND[n.k])),
+    h('div', { class: 'facts' },
+      locOf(S.sel) ? h('span', null, locOf(S.sel).toLocaleString() + ' lines · ' + chOf(S.sel) + ' changes') : null,
+      v == null ? null : h('span', { class: v < 2 ? 'bad' : '' }, h('i', { class: 'st s' + v }), FUND[fund].label + ': ' + basicWord(v)),
+      S.cmp && DIFF[S.sel] ? h('span', null, h('i', { class: 'sw', style: 'background:var(' + DIFFCOL[DIFF[S.sel]] + ')' }), DIFFWORD[DIFF[S.sel]][0].toUpperCase() + DIFFWORD[DIFF[S.sel]].slice(1)) : null,
+      !S.cmp && ANTI[S.sel] ? h('span', { class: 'bad' }, icon('wrong'), REFACTORS[ANTI[S.sel]].name) : null),
+    h('div', { class: 'acts' },
+      act('inside', 'Go inside', { class: 'btn sm primary', disabled: !canEnter(S.sel), title: canEnter(S.sel) ? 'Go inside' : 'Nothing further inside', onclick: () => enter() }),
+      act('callers', 'Who calls it', { 'aria-pressed': !!S.callers, onclick: () => set({ callers: !S.callers }) }),
+      !S.cmp && ANTI[S.sel] ? act('clean', 'Clean-up', { onclick: () => toQ('clean', ANTI[S.sel]) }) : null),
+    hint ? h('p', { class: 'hint' }, hint) : null);
+  $('#note').style.display = $('#forms').style.display = view === 'list' ? 'none' : '';
+  const L = (k, t) => h('span', null, mark(k, 0, 12), t);
+  fill($('#legend'),
+    h('div', { class: 'khead' }, h('span', { class: 'cap' }, S.cmp ? 'Showing changes' : COLOUR_SAYS[S.overlay]()),
+      h('button', { class: 'btn icon ghost fold' + (S.legend ? ' open' : ''), title: S.legend ? 'Hide the shapes' : 'Show the shapes', 'aria-label': S.legend ? 'Hide the shapes' : 'Show the shapes', 'aria-expanded': !!S.legend, onclick: () => set({ legend: !S.legend }) }, icon('chev'))),
+    h('div', { class: 'swatches' }, (S.cmp ? Object.entries(DIFFCOL).map(([d, c]) => ['var(' + c + ')', DIFFWORD[d][0].toUpperCase() + DIFFWORD[d].slice(1)]) : SWATCH[S.overlay]).map(([c, t]) => h('span', null, h('i', { class: 'sw', style: 'background:' + c }), t))),
+    S.legend ? h('div', { class: 'shapes' }, L('component', 'Area'), L('class', 'Class or file'), L('iface', 'Interface'), L('method', 'Method'), L('store', 'Storage or table'), L('state', 'State'), L('turn', 'Line · turn'), L('call', 'Call on the path')) : null);
+}
+function copyMermaid() {
+  const s = SEQ[S.scene] || SEQ.api, id = (x) => N[x].label.replace(/[^A-Za-z0-9]/g, '');
+  const text = ['sequenceDiagram'].concat(s.p.map((p) => `  participant ${id(p)} as ${N[p].label}`), s.m.map(([a, b, t]) => `  ${id(a)}->>${id(b)}: ${t}`)).join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('Sequence copied as Mermaid'), () => { toast('Copy is blocked here; the diagram text is in the console'); console.log(text); });
+}
+function renderList() {
+  const view = viewNow(), el = $('#list');
+  el.style.display = view === 'list' ? 'block' : 'none';
+  $('#gl').style.visibility = view === 'list' ? 'hidden' : 'visible';
+  $('#labels').style.display = $('#help').style.display = $('#nav').style.display = $('#zoom').style.display = view === 'list' ? 'none' : '';
+  fill($('#zticks'), levelButtons(), h('i', { id: 'zthumb' }));
+  if (view !== 'list') return;
+  const rows = kids(S.scene).map((id) => h('tr', { class: 'rowbtn' + (id === S.sel ? ' on' : ''), tabindex: 0, onclick: () => select(id), onkeydown: (e) => { if (e.key === 'Enter') select(id); } },
+    h('td', { class: 'mono' }, mark(N[id].k, riskOf(id)), ' ', N[id].label), h('td', null, KIND[N[id].k]), h('td', null, RISK[riskOf(id)]), h('td', null, N[id].cx + ' of 5'), h('td', null, testsOf(id))));
+  const turns = hasMap() ? [] : FLOW[S.scene].n.filter((s) => s[0] === 'turn').map(([t, key, x, z, y, text, owner, line]) => h('tr', { class: 'rowbtn' + (S.line === line ? ' on' : ''), tabindex: 0, onclick: () => goLine(owner, line) },
+    h('td', { class: 'mono' }, mark('turn', 0), ' ', text), h('td', null, 'Line'), h('td', null, '—'), h('td', null, '—'), h('td', null, testsOf(owner))));
+  fill(el, h('table', null, h('thead', null, h('tr', null, ['Name', 'Kind', 'Risk', 'Complexity', 'Tests'].map((t) => h('th', null, t)))), h('tbody', null, rows, turns)),
+    h('p', { style: 'color:var(--muted);font-size:12px' }, 'The same level as text. Works with a screen reader and without 3D.'));
+}
+
+// ===================================================================================================
+// THE DRAWER: every panel in one place
+// ===================================================================================================
+const SHEETS = { simulate: 'Walk it with values', fix: 'Fix', review: 'Review', api: 'API' };
+const fileLink = (id, line, text) => h('button', { class: 'link', onclick: () => goLine(id, line) }, text);
+const prompted = () => toast('Sent to the composer as a request');
+const strong = (t) => h('b', { style: 'color:var(--text)' }, t);
+const meter = (frac, tone) => h('span', { class: 'bar' }, h('i', { style: `width:${Math.round(frac * 100)}%;background:var(${tone})` }));
+const toneOf = (frac) => (frac >= 0.8 ? '--ok' : frac >= 0.55 ? '--warn' : '--bad');
+const hoverOn = (id) => ({ onmouseenter: () => stage.hover(id), onmouseleave: () => stage.hover(null) });
+const prov = (p) => h('span', { class: 'prov ' + p[0] }, p[1]);
+// one row of an answer: a headline you can read without opening it, and the detail when it is the open one
+function arow(id, lead, title, line, body) {
+  const on = S.item[S.q] === id;
+  return h('section', { class: 'arow' + (on ? ' on' : '') },
+    h('button', { class: 'ahead', 'aria-expanded': on, onclick: () => openRow(id) }, h('span', { class: 'lead' }, lead), h('span', { class: 'at' }, title), h('span', { class: 'al' }, line)),
+    on ? h('div', { class: 'abody' }, body()) : null);
+}
+function rankRows(ids, val, unit, n) {
+  return h('div', { class: 'rows' }, ids.slice().sort((a, b) => val(b) - val(a)).slice(0, n || 3).map((id) => h('button', Object.assign({ onclick: () => set({ sel: id, line: null }) }, hoverOn(id)),
+    mark(N[id].k, riskOf(id)), h('span', { class: 'nm' }, N[id].f.endsWith('/') ? N[id].label : N[id].f), h('span', { class: 'v' }, val(id).toLocaleString() + unit))));
+}
+const goRows = (ids, val) => h('div', { class: 'rows' }, ids.map((id) => h('button', Object.assign({ onclick: () => set({ sel: id, line: null }) }, hoverOn(id)), mark(N[id].k, riskOf(id)), h('span', { class: 'nm' }, N[id].label), h('span', { class: 'v' }, val(id)))));
+
+// ---- 1. What does it look like? -------------------------------------------------------------------
+function bodySize() {
+  const areas = kids('starter'), total = locOf('starter') || 1, tint = (i) => `color-mix(in srgb,var(--accent) ${92 - i * 11}%,var(--panel-2))`;
+  return [h('div', { class: 'stack', role: 'group', 'aria-label': 'Size of each area' }, areas.map((a, i) => h('button', Object.assign({ style: `flex:${Math.max(locOf(a), total * 0.03)};background:${tint(i)}`, title: N[a].label + ' · ' + locOf(a).toLocaleString() + ' lines', 'aria-label': N[a].label + ', ' + locOf(a).toLocaleString() + ' lines', onclick: () => set({ sel: a, line: null }) }, hoverOn(a))))),
+    h('div', { class: 'keys' }, areas.map((a, i) => h('span', null, h('i', { class: 'sw', style: 'background:' + tint(i) }), N[a].label + ' ' + Math.round(locOf(a) / total * 100) + '%'))),
+    h('p', null, 'Each area is a district; each file is a building, as tall and as wide as it is long. Zoom into a district to go inside it.'),
+    h('span', { class: 'sub' }, 'Biggest files'), rankRows(filesIn('starter'), locOf, ' lines')];
+}
+function bodyHot() {
+  return [h('p', null, 'Redder buildings changed more often in the last 90 days. A file that is both big and changed often is where most mistakes are made.'),
+    rankRows(filesIn('starter'), chOf, ' changes', 4),
+    h('span', { class: 'sub' }, 'Never touched'), h('p', null, filesIn('starter').filter((id) => !chOf(id)).map((id) => N[id].f).join(' · ') || 'Every file changed at least once.')];
+}
+function bodyDeps() {
+  const loops = MAP.starter.l.filter(([a, b]) => a < b && MAP.starter.l.some(([x, y]) => x === b && y === a));
+  return [h('p', null, VIEW_NOTE.matrix()),
+    loops.length ? h('div', { class: 'row' }, h('span', { class: 'bad' }, loops.map(([a, b]) => a + ' ⇄ ' + b).join(' · ') + ' depend on each other.'), h('button', { class: 'link', style: 'font-family:var(--sans)', onclick: () => toQ('clean', 'cycle') }, 'See the clean-up')) : h('p', null, 'No loops.'),
+    h('span', { class: 'sub' }, 'Most connected'), rankRows(filesIn('starter'), degreeOf, ' links')];
+}
+function bodyRuns() {
+  const names = (ids) => ids.filter((id) => N[id]).map((id) => N[id].label).join(' · ') || '—';
+  return [h('div', { class: 'kv' }, PLATFORMS.flatMap((p) => [h('span', null, p.label), h('span', null, names(p.holds))]), h('span', null, 'Runs nowhere'), h('span', { style: 'color:var(--warn)' }, names(unplaced()))),
+    h('p', null, VIEW_NOTE.deploy()), prov(['det', 'from the deploy config'])];
+}
+function bodyJourney() {
+  let now = STEPS.findIndex(([id, line]) => id === S.sel && line === (S.line || null));
+  if (now < 0) now = STEPS.findIndex(([id]) => id === S.sel);
+  const to = (i) => { const s = STEPS[Math.max(0, Math.min(STEPS.length - 1, i))]; s[1] ? goLine(s[0], s[1]) : go(s[0]); };
+  return [h('div', { class: 'rows' }, STEPS.map(([id, line, label], i) => h('button', { class: i === now ? 'on' : '', 'aria-current': i === now ? 'step' : null, onclick: () => to(i) }, h('span', { class: 'pinno', style: 'background:var(--accent)' }, i + 1), h('span', { class: 'nm', style: 'font-family:var(--sans)' }, label)))),
+    h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => to(now + 1) }, icon('play'), 'Next step'), h('button', { class: 'btn sm', onclick: () => set({ scene: 'api', sel: 'api', line: null, view: 'sequence' }) }, icon('sequence'), 'As a sequence'), h('button', { class: 'btn sm', onclick: () => set({ tab: 'simulate' }) }, icon('simulate'), 'Walk it with values'), h('button', { class: 'btn sm', onclick: copyMermaid }, 'Copy as Mermaid'))];
+}
+function bodyData() { return [goRows(kids('db'), (id) => (N[id].b - N[id].a - 1) + ' columns'), h('p', null, 'Zoom into storage and each table is a drum. A link says how rows relate: one customer has many orders.'), prov(['det', 'from db/schema.sql'])]; }
+function bodyStates() { return [goRows(kids('OrderStatus'), (id) => { const out = MAP.OrderStatus.l.filter(([a]) => a === id).map(([, b]) => b); return out.length ? 'then ' + out.join(' or ') : 'the end'; }), prov(['det', 'from api/orders/status.js'])]; }
+function bodyOwners() {
+  return [h('div', { class: 'rows' }, Object.entries(OWNERCOL).map(([o, c]) => { const mine = filesIn('starter').filter((id) => N[id].owner === o); return h('div', { class: 'own' }, h('i', { class: 'sw', style: 'background:' + c }), h('span', { class: 'nm', style: 'font-family:var(--sans)' }, o + ' team'), h('span', { class: 'v' }, mine.length + ' files · ' + sum(mine.map(locOf)).toLocaleString() + ' lines')); })),
+    prov(['det', 'from the owners file'])];
+}
+function bodyPatterns() {
+  const one = (name, text, id) => h('p', null, h('button', { class: 'link', onclick: () => go(id) }, id), ' ', strong(name + '. '), text);
+  return [one('Repository', 'One class owns every read and write to storage.', 'OrderRepo'), one('Strategy', 'Discounts sit behind one contract, so a new rule needs no change to OrderService.', 'DiscountRule'),
+    h('div', { class: 'row' }, h('button', { class: 'link', style: 'font-family:var(--sans)', onclick: () => setQ('clean') }, 'The anti-patterns are under “What can I clean up?”'))];
+}
+function bodyApi() { return PANELS.api().slice(1); }
+function bodyHistory() {
+  const c = S.cmp && S.cmp.kind === 'history' ? S.cmp : null;
+  return [h('div', { class: 'rows' }, COMMITS.map((m, i) => h('button', { class: c && c.at === i ? 'on' : '', onclick: () => set({ cmp: { kind: 'history', at: i, phase: 'after' } }) }, h('span', { class: 'nm' }, m.id), h('span', { style: 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, m.msg), h('span', { class: 'v' }, m.when)))),
+    h('div', { class: 'row' }, h('button', { class: 'btn sm', onclick: () => { if (!S.cmp) openHistory(); play(); } }, icon('play'), 'Replay from the start'))];
+}
+function bodyDiagrams() {
+  return DIAGRAMS.map((d) => h('div', { class: 'drow' + (d.lock ? ' locked' : '') }, icon(d.icon), h('b', null, d.name),
+    d.open ? h('button', { class: 'btn sm', onclick: d.open }, 'Open') : h('span', { class: 'badge' }, d.src),
+    h('span', { class: 'std' }, d.std + (d.open ? ' · ' + d.src : '')),
+    d.lock ? h('span', { class: 'std' }, d.lock, d.act ? [' ', h('button', { class: 'link', style: 'font-family:var(--sans)', onclick: d.act[1] }, d.act[0])] : null) : null));
+}
+function lookAnswer() { return LOOK.map((r) => arow(r.id, icon(r.icon), r.title, r.line(), r.body)); }
+
+// ---- 2. What can I clean up? ----------------------------------------------------------------------
+function bodyFinding(f) {
+  const r = REFACTORS[f.id], done = S.done.has(f.id), showing = S.cmp && S.cmp.kind === 'refactor' && S.cmp.id === f.id;
+  return [h('p', null, r.why), h('p', null, strong('Good looks like: '), r.good),
+    h('div', { class: 'row' }, h('span', { class: 'badge' }, f.effort + ' effort'), h('span', { class: 'badge' }, f.payoff()), prov(f.prov)),
+    done ? h('div', { class: 'row' }, h('span', { style: 'color:var(--ok)' }, 'On a branch · not merged'), h('button', { class: 'btn', onclick: () => { S.done.delete(f.id); set({}); } }, 'Undo'))
+      : h('div', { class: 'row' }, h('button', { class: 'btn sm primary', onclick: () => (showing ? closeCompare() : openRestructure(f.id)) }, icon('restructure'), showing ? 'Back to today' : 'See before and after'),
+        h('button', { class: 'btn sm', onclick: () => { S.done.add(f.id); toast('Applied on branch cleanup/' + f.id); set({ cmp: null }); } }, icon('fix'), 'Do it on a branch'), h('button', { class: 'btn', onclick: prompted }, 'Prompt'))];
+}
+function cleanAnswer() {
+  const open = openFindings(), score = cleanScore(), count = (k) => FINDINGS.filter((f) => k === 'all' || f.kind === k).length;
+  return [h('div', { class: 'card' },
+      h('div', { class: 'big' }, h('span', null, 'Maintainability', h('b', { style: 'margin-left:6px' }, score), '/ 100')), meter(score / 100, toneOf(score / 100)),
+      h('p', null, open.length ? open.length + (open.length === 1 ? ' clean-up is' : ' clean-ups are') + ' left, biggest win first. Each one is shown before and after, and nothing changes until you say so.' : 'Everything is on a branch, waiting to be merged.')),
+    h('span', { class: 'seg', role: 'group', 'aria-label': 'Kind of clean-up' }, [['all', 'All']].concat(CLEAN_KINDS).map(([k, t]) => h('button', { class: S.filter === k ? 'on' : '', 'aria-pressed': S.filter === k, onclick: () => set({ filter: k }) }, t + ' ' + count(k)))),
+    FINDINGS.filter((f) => S.filter === 'all' || f.kind === S.filter).map((f) => arow(f.id, S.done.has(f.id) ? h('i', { class: 'st s2' }) : h('span', { class: 'pinno' }, rankOf(f)), f.title, CLEAN_KINDS.find(([k]) => k === f.kind)[1] + ' · ' + f.payoff(), () => bodyFinding(f)))];
+}
+
+// ---- 3. What fundamentals am I missing? -----------------------------------------------------------
+const stClass = (v) => 'st s' + (v == null ? 'u' : v);
+function gapCard(x) {
+  const where = N[x.at].f.split('/').pop() + ':' + x.line;
+  return h('div', { class: 'gap' }, h('i', { class: stClass(x.sev) }), h('span', null, x.text, ' ', fileLink(x.at, x.line, where)),
+    h('span', { class: 'row' }, x.fix ? h('button', { class: 'btn sm primary', onclick: () => set({ fixFor: x.fix, tab: 'fix' }) }, icon('fix'), 'Preview the fix') : null, h('button', { class: 'btn sm', onclick: prompted }, 'Prompt')));
+}
+function fundDetail(k) {
+  const f = FUND[k], v = fundStatus(k), gaps = 'whole' in f ? [] : gapsOf(k), areas = kids('starter');
+  return h('section', { class: 'arow on' },
+    h('div', { class: 'ahead' }, h('span', { class: 'lead' }, h('i', { class: stClass(v) })), h('span', { class: 'at' }, f.label), h('span', { class: 'al' }, v == null ? 'Cannot tell from the code' : ['Missing', 'Partly there', 'In place'][v] + ('whole' in f ? '' : ' · ' + gaps.length + (gaps.length === 1 ? ' gap' : ' gaps')))),
+    h('div', { class: 'abody' },
+      h('p', null, strong('Good looks like: '), f.bar),
+      'whole' in f ? h('p', null, strong('What was found: '), v === 2 && f.whole !== 2 ? 'Fixed on a branch.' : f.evidence)
+        : h('div', { class: 'areas', role: 'group', 'aria-label': 'By area' }, areas.map((a) => { const av = basic(a, k); return h('button', Object.assign({ title: N[a].label + ': ' + basicWord(av), onclick: () => set({ scene: a, sel: a, line: null }) }, hoverOn(a)), h('i', { class: 'st s' + (av == null ? 'n' : av) }), N[a].label); })),
+      'whole' in f ? h('p', null, f.at ? 'Marked on the picture: ' + f.at.map((a) => N[a].label).join(', ') + ', where it belongs.' : 'This is checked for the project as a whole, so no single part is marked on the picture.') : null,
+      gaps.map(gapCard),
+      'whole' in f && v !== 2 ? h('div', { class: 'row' }, f.fix ? h('button', { class: 'btn sm primary', onclick: () => set({ fixFor: f.fix, tab: 'fix' }) }, icon('fix'), 'Preview the fix') : null, v == null ? h('button', { class: 'btn sm', onclick: () => toast('Would open the host connection') }, 'Connect your host') : h('button', { class: 'btn sm', onclick: prompted }, 'Prompt')) : null,
+      k === 'test' ? h('p', null, 'Reach is worked out from the code, not measured. ', h('button', { class: 'link', style: 'font-family:var(--sans)', onclick: () => toast('Would add v8 coverage to the test config') }, 'Turn on measured coverage')) : null,
+      prov(f.prov)));
+}
+function basicsAnswer() {
+  const t = fundTally(), k = S.item.basics, total = Object.keys(FUND).length;
+  return [h('div', { class: 'card' },
+      h('div', { class: 'tally' }, [[0, 'missing'], [1, 'partly there'], [2, 'in place'], [null, 'cannot tell']].map(([v, w]) => h('span', null, h('i', { class: stClass(v) }), h('b', null, t[v]), w))),
+      meter(t[2] / total, toneOf(t[2] / total)),
+      h('div', { class: 'wall' }, GROUPS.flatMap(([g, label]) => [h('span', { class: 'gl' }, label),
+        h('span', { class: 'tiles' }, Object.keys(FUND).filter((x) => FUND[x].g === g).map((x) => h('button', { class: 'tile' + (x === k ? ' on' : ''), 'aria-pressed': x === k, title: FUND[x].label + ': ' + (fundStatus(x) == null ? 'cannot tell from the code' : basicWord(fundStatus(x))), onclick: () => openRow(x) }, h('i', { class: stClass(fundStatus(x)) }), FUND[x].label)))]))),
+    fundDetail(k)];
+}
+const ANSWERS = { look: lookAnswer, clean: cleanAnswer, basics: basicsAnswer };
+const PANELS = {
+  api() {
+    return [h('h3', { class: 'cap' }, 'API · what the routes promise'),
+      h('div', { class: 'card' }, h('h4', null, h('span', { class: 'mono', style: 'color:var(--ok)' }, 'GET'), h('span', { class: 'mono' }, '/orders')), h('div', { class: 'kv' }, h('span', null, 'In the contract'), h('span', { style: 'color:var(--warn)' }, 'undocumented'), h('span', null, 'Parameter'), h('span', { class: 'mono' }, 'customer'), h('span', null, 'Responses tested'), h('span', null, '200 ✓ · 404 ✓'), h('span', null, 'Handled at'), fileLink('router', 5, 'router.js:5')),
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { S.sim = { discount: true, i: -1 }; set({ tab: 'simulate' }); } }, 'Try it · simulated'), h('button', { class: 'btn', onclick: () => go('router') }, 'Show its path'))),
+      h('div', { class: 'card' }, h('h4', null, 'Export'), h('div', { class: 'row' }, ['Copy as curl', 'OpenAPI', 'Postman', 'Contract tests'].map((t) => h('button', { class: 'btn', onclick: () => toast(t + ': not wired in this prototype') }, t))))];
+  },
+  simulate() {
+    const sim = S.sim, path = sim.discount ? [['applyDiscount', 13], ['applyDiscount', 14], ['applyDiscount', 15], ['applyDiscount', 16], ['save', 20]] : [['applyDiscount', 13], ['applyDiscount', 14]];
+    const stepTo = (i) => { sim.i = Math.max(-1, Math.min(path.length - 1, i)); if (sim.i < 0) go('applyDiscount'); else goLine(path[sim.i][0], path[sim.i][1]); };
+    const line = sim.i >= 0 ? path[sim.i][1] : null, done = sim.i === path.length - 1;
+    const total = sim.discount && sim.i >= 2 ? '108.00' : '120.00';
+    return [h('h3', { class: 'cap' }, 'Simulate · walk it with values'),
+      h('div', { class: 'card' }, h('label', { class: 'field' }, 'Customer number', h('input', { value: '1042', 'aria-label': 'Customer number' })),
+        h('label', { class: 'field' }, 'Does this customer have a discount?', h('select', { onchange: (e) => { S.sim = { discount: e.target.value === 'yes', i: -1 }; go('applyDiscount'); } }, h('option', { value: 'yes', selected: sim.discount }, 'Yes, 10% off'), h('option', { value: 'no', selected: !sim.discount }, 'No'))),
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => stepTo(-1) }, 'Reset'), h('button', { class: 'btn', disabled: sim.i < 0, onclick: () => stepTo(sim.i - 1) }, '◀ Step'), h('button', { class: 'btn primary', disabled: done, onclick: () => stepTo(sim.i + 1) }, 'Step ▶'), h('button', { class: 'btn', disabled: done, onclick: () => stepTo(path.length - 1) }, 'Run to end')),
+        h('p', null, sim.i < 0 ? 'Not started. Each step moves the code and the picture together.' : 'Step ' + (sim.i + 1) + ' of ' + path.length + ' · line ' + line)),
+      h('div', { class: 'card' }, h('h4', null, 'Values now'), h('div', { class: 'kv' }, h('span', null, 'order.customer'), h('span', { class: 'mono' }, '1042'), h('span', null, 'rule'), h('span', { class: 'mono' }, sim.i >= 0 ? (sim.discount ? '10% off' : 'none') : '—'), h('span', null, 'order.total'), h('span', { class: 'mono' }, total))),
+      done ? h('div', { class: 'card' }, h('h4', null, 'What comes out'), h('p', null, sim.discount ? 'The order is saved with its total lowered to 108.00.' : 'The order is returned as it was. Nothing is saved.'), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => toast('Would save this walk as service.test.js') }, 'Save this walk as a test'))) : null,
+      h('p', { style: 'color:var(--faint);font-size:11.5px;margin:0' }, 'Simulated from the code, not executed. Recorded values: not set up.')];
+  },
+  fix() {
+    const key = FIXES[S.fixFor] ? S.fixFor : 'tests', fx = FIXES[key], ok = fixApplied(key);
+    const checks = [['Typecheck', true], ['Tests', ok], ['Re-scan: finding gone', ok], ['Agent review', ok]];
+    return [h('h3', { class: 'cap' }, 'Fix · ' + fx.about),
+      h('div', { class: 'card' }, h('h4', null, fx.title), h('span', { class: 'prov ' + fx.prov[0] }, fx.prov[1]),
+        h('div', { class: 'diff' }, fx.diff.map((t) => h('div', { class: t[0] === '+' ? 'add' : t[0] === '-' ? 'del' : '' }, t))),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: ok, onclick: () => { applyFix(key, true); toast('Applied on branch ' + fx.branch); } }, 'Apply to branch ' + fx.branch), h('button', { class: 'btn', disabled: !ok, onclick: () => applyFix(key, false) }, 'Undo')),
+        h('p', null, 'Runs as you, on a branch. Nothing reaches main until the checks pass and you merge.')),
+      h('div', { class: 'card' }, h('h4', null, 'Resolved only when every check passes'), h('div', { class: 'kv' }, checks.flatMap(([t, done]) => [h('span', null, t), h('span', { style: `color:${done ? 'var(--ok)' : 'var(--faint)'}` }, done ? '✓ passed' : 'waiting')]))),
+      h('div', { class: 'card' }, h('h4', null, 'Fix queue'), h('div', { class: 'rows' }, Object.entries(FIXES).map(([k, x]) => h('button', { class: k === key ? 'on' : '', 'aria-pressed': k === key, onclick: () => set({ fixFor: k }) }, h('span', { class: 'nm', style: 'font-family:var(--sans)' }, x.about), h('span', { class: 'v' }, fixApplied(k) ? 'resolved' : 'open')))))];
+  },
+  review() {
+    const r = S.review;
+    const start = () => { r.run = true; r.n = 0; clearInterval(r.t); r.t = setInterval(() => { r.n++; if (r.n >= 11) { r.run = false; clearInterval(r.t); } renderChrome(); renderAnswer(); }, 350); renderChrome(); renderAnswer(); };
+    const stop = () => { clearInterval(r.t); r.run = false; r.stopped = r.n < 11; renderChrome(); renderAnswer(); };
+    const states = [['Not reviewed', 'Review starter'], ['Counting', 'Start review'], ['Out of date', 'Update review'], ['Reviewing · n of N', 'Stop'], ['Stopping', 'Force stop after 30 s'], ['Stopped at n%', 'Resume'], ['Upload failed', 'Retry upload · Diagnose'], ['In sync', 'Review again']];
+    return [h('h3', { class: 'cap' }, 'Review and sync'),
+      h('div', { class: 'card' }, h('h4', null, r.run ? 'Reviewing · ' + r.n + ' of 11 files' : r.n < 11 ? 'Stopped at ' + Math.round(r.n / 11 * 100) + '% · ' + (11 - r.n) + ' left' : 'Reviewed · in sync'), h('div', { class: 'bar' }, h('i', { style: `width:${r.n / 11 * 100}%` })),
+        h('p', null, r.run ? 'Reading and saving on this machine. Closing this panel does not stop the review.' : '11 files here and on the server. Nothing waiting to upload.'),
+        h('div', { class: 'row' }, r.run ? h('button', { class: 'btn', onclick: stop }, 'Stop') : h('button', { class: 'btn primary', onclick: start }, r.n < 11 ? 'Resume · ' + (11 - r.n) + ' left' : 'Review again'), h('button', { class: 'btn', onclick: () => toast('Diagnostics copied') }, 'Copy diagnostics'))),
+      h('div', { class: 'card' }, h('h4', null, 'What a review does'), h('div', { class: 'kv' }, ['Count', 'Start the workers', 'Read and save', 'Map the code', 'Judge the most connected', 'Update the map and upload'].flatMap((t, i) => [h('span', null, (i + 1) + ' · ' + t), h('span', null, r.run ? (i < 2 ? '✓' : i === 2 ? 'now' : '') : r.n >= 11 ? '✓' : '')]))),
+      h('div', { class: 'card' }, h('h4', null, 'Every state of the chip and its one button'), h('div', { class: 'kv' }, states.flatMap(([a, b]) => [h('span', null, a), h('span', null, b)]))),
+      h('div', { class: 'card' }, h('h4', null, 'Data sources'), h('div', { class: 'kv' }, h('span', null, 'Code and calls'), h('span', null, 'collected'), h('span', null, 'Coverage'), h('span', { style: 'color:var(--warn)' }, 'not set up'), h('span', null, 'Runtime traces'), h('span', { style: 'color:var(--warn)' }, 'not set up'), h('span', null, 'Commit history'), h('span', null, 'collected')))];
+  },
+};
+// the answer column: the open question's rows, or one tool sheet with a way back
+function renderAnswer() {
+  const el = $('#answer');
+  if (SHEETS[S.tab]) fill(el, h('button', { class: 'btn sm back', onclick: () => set({ tab: 'answer' }) }, icon('out'), 'Back to the answer'), PANELS[S.tab]());
+  else fill(el, ANSWERS[S.q]());
+  const open = el.querySelector('.arow.on');
+  // a new question or sheet starts at its top, so the summary is the first thing read; a new row within it is brought into view
+  const page = S.q + ':' + S.tab, at = page + ':' + S.item[S.q];
+  if (renderAnswer.page !== page) el.scrollTop = 0;
+  else if (open && renderAnswer.at !== at) open.scrollIntoView({ block: 'nearest' });
+  renderAnswer.page = page; renderAnswer.at = at;
+}
+function renderChrome() {
+  const r = S.review;
+  fill($('#reviewBtn'), h('span', { class: 'dot' + (r.run ? ' run' : r.n < 11 ? ' warn' : '') }), r.run ? 'Reviewing · ' + r.n + ' of 11' : r.n < 11 ? 'Stopped · ' + (11 - r.n) + ' left' : null);
+  $('#reviewBtn').title = r.run || r.n < 11 ? 'Open the review' : 'Reviewed · in sync';
+  $('#reviewBtn').setAttribute('aria-label', $('#reviewBtn').title);
+  const parent = N[S.scene].p, outBtn = $('#outBtn');
+  outBtn.disabled = !parent; outBtn.title = parent ? 'Out to ' + N[parent].label : 'Top level'; outBtn.setAttribute('aria-label', outBtn.title);
+  document.querySelectorAll('#panes button').forEach((b) => b.classList.toggle('on', b.dataset.pane === document.body.dataset.pane));
+}
+function renderCompare() {
+  const el = $('#cmp'), c = S.cmp; el.hidden = !c; if (!c) return;
+  const hasBefore = c.kind === 'refactor' || c.at > 0;
+  const side = (k, label) => h('button', { class: c.phase === k ? 'on' : '', 'aria-pressed': c.phase === k, disabled: k === 'before' && !hasBefore, onclick: () => { clearTimeout(playTimer); set({ cmp: Object.assign({}, c, { phase: k }) }); } }, label);
+  const what = c.kind === 'refactor'
+    ? [icon('restructure'), h('b', null, 'Restructure'), h('span', { class: 'sub' }, REFACTORS[c.id].name + ' in ' + REFACTORS[c.id].at)]
+    : [icon('changed'), h('b', null, 'History'), h('span', { class: 'commits', role: 'group', 'aria-label': 'Commits' }, COMMITS.map((m, i) => h('button', { class: 'commit' + (i === c.at ? ' on' : i < c.at ? ' past' : ''), title: m.id + ' · ' + m.msg + ' · ' + m.who + ' · ' + m.when, 'aria-pressed': i === c.at, onclick: () => { clearTimeout(playTimer); set({ cmp: Object.assign({}, c, { at: i, phase: 'after' }) }); } }, h('i'), h('span', { class: 'sha' }, m.id), i === c.at ? h('span', null, m.msg) : null)))];
+  fill(el, h('span', { class: 'what' }, what),
+    h('span', { class: 'seg', role: 'group', 'aria-label': 'Before or after' }, side('before', 'Before'), side('after', 'After')),
+    iconBtn('simulate', c.kind === 'refactor' ? 'Play the restructure' : 'Replay the history'),
+    c.kind === 'refactor' ? h('button', { class: 'btn sm primary', disabled: S.done.has(c.id), onclick: () => { S.done.add(c.id); toast('Applied on branch cleanup/' + c.id); set({ tab: 'answer' }); } }, icon('fix'), S.done.has(c.id) ? 'On a branch' : 'Apply on a branch') : null,
+    iconBtn('close', 'Stop comparing', { class: 'btn icon ghost' }));
+  el.querySelector('[aria-label="Play the restructure"],[aria-label="Replay the history"]').addEventListener('click', play);
+  el.querySelector('[aria-label="Stop comparing"]').addEventListener('click', closeCompare);
+}
+function renderUI() { renderChrome(); renderQuestions(); renderCompare(); renderSpine(); renderAnswer(); renderCode(); renderInfo(); renderList(); }
+
+// ===================================================================================================
+// THE 3D STAGE: real geometry, a free camera, one set of shapes placed by the view
+// ===================================================================================================
+const stage = (() => {
+  const canvas = $('#gl'), wrap = $('#stage'), labelRoot = $('#labels');
+  if (!THREE) return { sync() {}, hover() {}, ok: false };
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { return { sync() {}, hover() {}, ok: false }; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 300);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x38404c, 1.15); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(7, 14, 9); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 50 }); sun.shadow.bias = -0.0004; scene.add(sun);
+  const world = new THREE.Group(); scene.add(world);
+
+  const G = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 48), hex: new THREE.CylinderGeometry(0.5, 0.5, 1, 6), ball: new THREE.SphereGeometry(0.5, 24, 16), cone: new THREE.ConeGeometry(0.5, 1, 20), ring: new THREE.TorusGeometry(1, 0.045, 8, 64) };
+  G.boxEdges = new THREE.EdgesGeometry(G.box);
+  const C = (name) => new THREE.Color(cssv(name));
+  const std = (color, extra) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.72, metalness: 0.04 }, extra));
+
+  // camera: spherical around a target; `cam` eases toward `goal`
+  const HOME = { theta: -0.55, phi: 0.95, r: 21, x: 0, y: 0.4, z: 0 };
+  const cam = Object.assign({}, HOME), goal = Object.assign({}, HOME);
+  let NEAR = 7.5, FAR = 38, lock = 0;
+  const fitTo = { r: HOME.r, x: 0, z: 0 };
+  let fitIts = [], fitLks = [];
+  function fit() {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, top = 1;
+    const grow = (x, z) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
+    fitIts.forEach((it) => { const w = it.w / 2, d = (it.d || it.w) / 2; grow(it.x - w, it.z - d); grow(it.x + w, it.z + d); top = Math.max(top, it.y + it.h); });
+    fitLks.forEach((l) => [l.a, l.b].forEach((ep) => { if (ep && ep.z != null) grow((x0 + x1) / 2, ep.z); }));
+    if (x0 > x1) { x0 = z0 = -4; x1 = z1 = 4; }
+    const half = 38 * Math.PI / 360, side = Math.atan(Math.tan(half) * (camera.aspect || 1));
+    const rad = Math.hypot(x1 - x0, z1 - z0, top) / 2 + 0.6;
+    fitTo.r = Math.max(12, rad / Math.sin(Math.min(half, side)) * 0.9); fitTo.x = (x0 + x1) / 2; fitTo.z = (z0 + z1) / 2;
+    NEAR = fitTo.r * 0.58; FAR = fitTo.r * 1.45;
+  }
+  const isFlat = () => S.dim === 'flat';
+  const angle = () => { const v = viewNow(); return isFlat() ? { phi: 0.02, theta: 0 } : { phi: v === 'system' ? 0.42 : v === 'sequence' ? 0.88 : v === 'city' ? 1.0 : v === 'matrix' ? 0.5 : HOME.phi, theta: v === 'sequence' ? -0.38 : v === 'matrix' ? 0 : HOME.theta }; };
+  const home = (keep) => Object.assign(goal, { y: HOME.y, r: fitTo.r, x: fitTo.x, z: fitTo.z }, angle(), keep && !isFlat() ? { theta: goal.theta } : null);
+  // semantic zoom: the shape you are zooming into opens as you approach, then you are inside it
+  let zt = null, opened = null, flatK = 1, hintText = '';
+  const peek = h('div', { class: 'lb peek' });
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  function zoomTarget(e) { const got = e && e.clientX != null && hit(e), under = got && got.rec && got.rec.spec.id; const up = (id) => (id && N[id] ? N[id].p : null); return [under, up(under), S.sel, up(S.sel), ...kids(S.scene)].find((id) => id && N[id].scene && id !== S.scene) || null; }
+  function shell(rec, a) {
+    const m = rec.mesh;
+    m.children.forEach((c) => {
+      if (c.userData.cap) { c.material.transparent = a > 0; c.material.opacity = 1 - 0.85 * a; c.material.depthWrite = !a; }
+      if (c.userData.mini) { c.scale.y = c.userData.sy * (1 + 3 * a); c.position.y = 0.5 + c.scale.y / 2; }
+    });
+    if (a > 0) { m.material.transparent = true; m.material.opacity = 1 - 0.82 * a; m.material.depthWrite = false; } else paint(rec);
+  }
+  function openUp(rec, a) {
+    if (opened && (opened !== rec || a < 0.02)) { shell(opened, 0); opened = null; }
+    if (!rec || a < 0.02) { peek.style.display = 'none'; return; }
+    opened = rec; shell(rec, a);
+    if (a > 0.2) { peek.textContent = 'Inside: ' + (kids(rec.spec.id).map((k) => N[k].label).join(' · ') || 'the lines of ' + N[rec.spec.id].label); toScreen(rec.cur.x, (rec.cur.y + rec.cur.sy) * flatK + 1.3, rec.cur.z, peek); } else peek.style.display = 'none';
+  }
+  function rail(a, back) {
+    const thumb = document.getElementById('zthumb');
+    if (thumb) thumb.style.top = (12 + Math.max(0, Math.min(4, levelNow() + a - back)) * 24 - 3.5) + 'px';
+    const parent = N[S.scene].p;
+    const text = a > 0.05 && zt ? 'Keep zooming · going inside ' + N[zt].label : back > 0.05 && parent ? 'Keep zooming out · back to ' + N[parent].label : zoomTarget() ? 'Zoom into a shape to go inside it' : 'Deepest level · zoom out to come back';
+    if (text !== hintText) { hintText = text; document.getElementById('zhint').textContent = text; }
+  }
+  function placeCamera() {
+    const sp = Math.sin(cam.phi), cp = Math.cos(cam.phi);
+    camera.position.set(cam.x + cam.r * sp * Math.sin(cam.theta), cam.y + cam.r * cp, cam.z + cam.r * sp * Math.cos(cam.theta));
+    camera.lookAt(cam.x, cam.y, cam.z);
+  }
+
+  let items = new Map();   // key -> { spec, mesh, cur:{x,y,z,sx,sy,sz}, label }
+  let links = [];          // { mesh, a, b, t, w, parts[], pick, label, lit }
+  let floorRec = null, ring = null, hoverKey = null, hoverId = null, linksAt = 0, shown = new Set();   // shown: the ids standing in the picture now
+  const leaving = [];      // records of the level being left, fading while they move away
+  const FLOOR = { x: 0, y: -0.31, z: 0, sx: 17.6, sy: 0.3, sz: 13.6 };
+  const ROUND = { puck: 1, drum: 1, hub: 1, end: 1, state: 1 };
+  const specBox = (it) => it && { x: it.x, y: it.y, z: it.z, sx: it.w, sy: it.h, sz: ROUND[it.kind] ? it.w : it.d };
+  // a level drawn small on the roof of the shape that holds it: the same mapping the roof miniatures use
+  const anchorOf = (b) => b && { x: b.x, z: b.z, roof: b.y + b.sy, fx: 1.25 * b.sx / 17, fz: 1.25 * b.sz / 13 };
+  const toMini = (A, p) => ({ x: A.x + p.x * A.fx, z: A.z + p.z * A.fz, y: A.roof + p.y * A.fx, sx: p.sx * A.fx, sz: p.sz * A.fz, sy: p.sy * A.fx });
+  const toOuter = (A, p) => ({ x: (p.x - A.x) / A.fx, z: (p.z - A.z) / A.fz, y: (p.y - A.roof) / A.fx, sx: p.sx / A.fx, sz: p.sz / A.fz, sy: p.sy / A.fx });
+  // a move is a timed tween, not an exponential chase, so you can watch each shape travel to its new place
+  const MOVE = 760, STAGGER = 45;
+  const inOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+  let moveUntil = 0;
+  function retarget(rec, to, delay, dur) {
+    const now = performance.now(), d = reduced ? 0 : dur == null ? MOVE : dur;
+    rec.from = Object.assign({}, rec.cur); rec.to = to; rec.t0 = now + (reduced ? 0 : delay || 0); rec.dur = d;
+    moveUntil = Math.max(moveUntil, rec.t0 + d);
+  }
+  function tween(rec, now) {
+    const p = rec.dur ? clamp01((now - rec.t0) / rec.dur) : 1, e = inOut(p);
+    for (const k in rec.to) rec.cur[k] = rec.from[k] + (rec.to[k] - rec.from[k]) * e;
+    return p;
+  }
+  const place = (rec) => { const c = rec.cur; rec.mesh.scale.set(c.sx, c.sy, c.sz); rec.mesh.position.set(c.x, c.y + c.sy / 2, c.z); };
+  // a record leaving the scene: it moves to `to` (or shrinks where it stands) while it fades, then is removed
+  function leave(r, to, now) {
+    if (r.label) r.label.remove();
+    if (now || reduced) { world.remove(r.mesh); return; }
+    retarget(r, to || Object.assign({}, r.cur, { sy: 0.01, sx: r.cur.sx * 0.6, sz: r.cur.sz * 0.6 }), 0, MOVE * 0.7); leaving.push(r);
+  }
+  const fade = (mesh, a) => mesh.traverse((o) => { if (o.material) { o.material.transparent = true; o.material.opacity = Math.min(o.material.opacity, a); o.material.depthWrite = false; } });
+
+  // ---- layout: what stands where for this level and view ------------------------------------------
+  const FOOT = { component: [2.5, 1.7], store: [1.6, 1.6], file: [2.0, 1.4], class: [2.1, 1.5], iface: [2.0, 1.3], method: [1.7, 1.7], system: [2.4, 1.6], table: [1.8, 1.8], state: [1.7, 1.7] };
+  const KINDMESH = { component: 'slab', system: 'slab', store: 'drum', file: 'box', class: 'box', iface: 'iface', method: 'puck', table: 'drum', state: 'state' };
+  const HEIGHT = { component: 0.45, system: 0.45, store: 1.0, table: 0.7, state: 0.45 };
+  function heightOf(id) { const n = N[id]; return HEIGHT[n.k] || (n.k === 'method' ? 0.35 + n.cx * 0.22 : 0.45 + n.cx * 0.36); }
+  function nodeItem(id, x, z, w, d, y, view) {
+    const n = N[id];
+    return { key: 'n:' + id, id, kind: KINDMESH[n.k], x, z, y: y || 0, w, d, h: heightOf(id, view), label: n.label, ghost: n.p !== S.scene && id !== S.scene, pick: () => select(id), dbl: () => enter(id) };
+  }
+  // each view is one function that says what stands where; the shapes themselves are shared
+  function layFlow(sc, its, lks, view) {
+    const cfg = FLOW[sc], at = {};
+    cfg.n.forEach(([type, key, x, z, step, text, owner, line]) => {
+      const y = step * 0.55;
+      if (type === 'node') { const f = FOOT[N[key].k]; const it = nodeItem(key, x, z, f[0], f[1], y, view); its.push(it); at[key] = it.key; return; }
+      const on = !!line && S.sel === owner && S.line === line;
+      const pick = line ? () => goLine(owner, line) : () => go(owner);
+      const it = type === 'turn' ? { key: 't:' + key, kind: 'turn', x, z, y, w: 0.8, d: 0.8, h: 0.8, label: text, on, pick, dbl: pick } : { key: 'e:' + key, kind: 'end', x, z, y, w: 0.6, d: 0.6, h: 0.6, label: text, on: false, pick, dbl: pick };
+      its.push(it); at[key] = it.key;
+    });
+    cfg.l.forEach(([a, b, lit]) => lks.push({ a: { key: at[a], deck: true }, b: { key: at[b], deck: true }, t: 0.09, w: 0.5, lit: !!lit, kind: 'deck' }));
+  }
+  function laySequence(sc, its, lks, view) {
+    const cfg = SEQ[sc], n = cfg.p.length, gap = Math.min(3.6, 13 / (n - 1)), rows = Math.min(1.6, 7 / cfg.m.length);
+    cfg.p.forEach((id, i) => {
+      const f = FOOT[N[id].k], x = (i - (n - 1) / 2) * gap, w = Math.min(f[0], gap - 0.5);
+      const it = nodeItem(id, x, -4.6, w, Math.min(f[1], 1.4), 0, view); it.ghost = false; its.push(it);
+      lks.push({ a: { key: it.key, z: -3.6, y: 0.04 }, b: { key: it.key, z: 5.2, y: 0.04 }, t: 0.05, w: 0.12, kind: 'rail' });
+    });
+    cfg.m.forEach(([a, b, text, owner, line], i) => {
+      const z = -2.6 + i * rows, on = S.sel === owner && S.line === line;
+      lks.push({ a: { key: 'n:' + a, z, y: 1.15 }, b: { key: 'n:' + b, z, y: 1.15 }, t: 0.1, w: 0.22, lit: true, on, kind: 'call', label: (i + 1) + ' · ' + text, pick: () => callAt(owner, line) });
+    });
+  }
+  // links on the floor between shapes that are standing; one that comes or goes in a comparison is lifted into a bridge
+  function floorLinks(list, its, lks, w, lift) {
+    const have = new Set(its.map((i) => i.key));
+    list.forEach(([a, b, lit, label]) => {
+      if (!have.has('n:' + a) || !have.has('n:' + b)) return;
+      const diff = LDIFF[a + '|' + b], y = diff ? 1.05 : lift ? lift(a, b) : 0.1;
+      lks.push({ a: { key: 'n:' + a, y }, b: { key: 'n:' + b, y }, t: 0.08, w, lit: !!lit, kind: 'floor', diff, label });
+    });
+  }
+  const own = (sc) => Object.keys(MAP[sc].s).filter((id) => N[id] && N[id].p === sc);
+  function layMap(sc, its, lks, view) {
+    const cfg = MAP[sc], ids = Object.keys(cfg.s), pos = {};
+    ids.forEach((id) => { pos[id] = cfg.s[id].slice(); });
+    const small = (id) => FOOT[N[id].k];
+    if (view === 'graph' || view === 'mind') ids.forEach((id, i) => { const a = (i / ids.length) * Math.PI * 2 - Math.PI / 2, f = small(id); pos[id] = [Math.cos(a) * 5.4, Math.sin(a) * 3.9, f[0], f[1]]; });
+    if (view === 'heat') ids.slice().sort((x, y) => N[y].cx - N[x].cx || riskOf(y) - riskOf(x)).forEach((id, i, arr) => { const f = small(id), gap = Math.min(2.5, 15 / arr.length); pos[id] = [(i - (arr.length - 1) / 2) * gap, 0, Math.min(f[0], gap - 0.4), f[1]]; });
+    if (view === 'system') { const rowsBy = { entry: [], logic: [], storage: [] }; ids.forEach((id) => rowsBy[N[id].layer].push(id)); Object.entries({ entry: 3.9, logic: 0, storage: -3.9 }).forEach(([layer, z]) => rowsBy[layer].forEach((id, i, arr) => { const f = small(id), gap = Math.min(3.4, 15.5 / arr.length); pos[id] = [(i - (arr.length - 1) / 2) * gap, z, Math.min(f[0], gap - 0.4), f[1]]; })); }
+    ids.forEach((id) => its.push(nodeItem(id, pos[id][0], pos[id][1], pos[id][2], pos[id][3], 0, view)));
+    if (view === 'mind') { its.push({ key: 'hub', kind: 'hub', x: 0, z: 0, y: 0, w: 1.5, d: 1.5, h: 0.5, label: N[sc].label, pick: () => go(sc), dbl: () => out() }); ids.forEach((id) => lks.push({ a: { key: 'hub', y: 0.1 }, b: { key: 'n:' + id, y: 0.1 }, t: 0.06, w: 0.14, kind: 'floor' })); }
+    else if (view !== 'heat') floorLinks(cfg.l, its, lks, view === 'graph' ? 0.16 : 0.34);
+  }
+  // City: every area is a district and what is inside it stands on it as buildings. Footprint and height are size in lines.
+  function layCity(sc, its, lks, view) {
+    const cfg = MAP[sc], ids = own(sc), SLAB = 0.26;
+    const top = Math.max(1, ...ids.flatMap((id) => (kids(id).length ? kids(id) : [id])).map((id) => N[id].loc || 0));
+    const tall = (id) => (N[id].loc ? 0.4 + 3.1 * N[id].loc / top : heightOf(id));
+    ids.forEach((id) => {
+      const [x, z, w, d] = cfg.s[id], ks = kids(id);
+      if (!ks.length) { const f = FOOT[N[id].k], it = nodeItem(id, x, z, Math.min(w, f[0]), Math.min(d, f[1]), 0, view); it.h = Math.min(tall(id), 2.4); its.push(it); return; }
+      its.push(Object.assign(nodeItem(id, x, z, w, d, 0, view), { kind: 'slab', h: SLAB, district: true, noMini: true }));
+      const cols = Math.ceil(Math.sqrt(ks.length * w / d)), rows = Math.ceil(ks.length / cols), cell = Math.min(w / cols, d / rows);
+      ks.forEach((k, i) => {
+        const s = cell * 0.74 * (0.55 + 0.45 * Math.sqrt((N[k].loc || 0) / top)), kind = KINDMESH[N[k].k];
+        its.push({ key: 'n:' + k, id: k, kind: kind === 'slab' ? 'box' : kind, x: x - w / 2 + ((i % cols) + 0.5) * w / cols, z: z - d / 2 + (Math.floor(i / cols) + 0.5) * d / rows, y: SLAB, w: s, d: s, h: tall(k), label: N[k].label, quiet: true, pick: () => set({ sel: k, line: null }), dbl: () => go(k) });
+      });
+    });
+    floorLinks(cfg.l, its, lks, 0.3);
+  }
+  // Matrix: the parts in layer order on the diagonal; a tile at (row, column) says the row's part uses the column's part
+  const LAYER_ORDER = { entry: 0, logic: 1, storage: 2 };
+  function layMatrix(sc, its, lks, view) {
+    const ids = own(sc).sort((a, b) => LAYER_ORDER[N[a].layer] - LAYER_ORDER[N[b].layer]), n = ids.length, cell = Math.min(1.5, 9.5 / n), at = (i) => (i - (n - 1) / 2) * cell;
+    const uses = new Set(MAP[sc].l.map(([a, b]) => a + '|' + b));
+    ids.forEach((a, i) => {
+      its.push(Object.assign(nodeItem(a, at(i), at(i), cell * 0.82, cell * 0.82, 0, view), { h: Math.min(heightOf(a), 0.7), noMini: true }));
+      ids.forEach((b, j) => {
+        if (i === j) return;
+        const on = uses.has(a + '|' + b), loop = on && uses.has(b + '|' + a), tone = !on ? 'none' : loop ? 'bad' : i > j ? 'warn' : 'use';
+        its.push({ key: 'c:' + a + '|' + b, kind: 'cell', tone, x: at(j), z: at(i), y: 0, w: cell * 0.82, d: cell * 0.82, h: on ? 0.14 : 0.03, quiet: true, label: on ? N[a].label + ' uses ' + N[b].label + (loop ? ' · and back: a loop' : i > j ? ' · points backwards' : '') : '', pick: () => on && set({ sel: a, line: null }) });
+      });
+    });
+  }
+  // Where it runs: the platforms from the deploy config, with each area standing on the one that runs it
+  function layDeploy(sc, its, lks, view) {
+    const DECK = 0.3, onPlat = {};
+    PLATFORMS.forEach((p) => {
+      const held = p.holds.filter((id) => N[id]);
+      its.push({ key: 'p:' + p.id, kind: 'plat', x: p.x, z: -0.6, y: 0, w: p.w, d: 8.6, h: DECK, label: p.label, lz: 4.1, pick: () => {} });   // lz: the name sits at the front edge, clear of what stands on it
+      held.forEach((id, i) => { onPlat[id] = p.id; its.push(nodeItem(id, p.x, -0.6 + (i - (held.length - 1) / 2) * 2.05, p.w - 1.6, 1.5, DECK, view)); });
+    });
+    unplaced().forEach((id, i) => its.push(Object.assign(nodeItem(id, -1.5 + i * 3, 5.4, 2.6, 1.4, 0, view), { ghost: true, label: N[id].label + ' · runs nowhere' })));
+    its.push({ key: 'e:timer', kind: 'end', x: 0, z: -5.9, y: 0, w: 0.6, d: 0.6, h: 0.6, label: 'Nightly timer', on: false, pick: () => go('jobs') });
+    if (N.jobs) lks.push({ a: { key: 'e:timer', y: 0.3 }, b: { key: 'n:jobs', y: 0.5 }, t: 0.06, w: 0.14, kind: 'floor' });
+    floorLinks(MAP[sc].l, its, lks, 0.3, (a, b) => (onPlat[a] && onPlat[a] === onPlat[b] ? DECK + 0.08 : 1.3));
+  }
+  const LAY = { flow: layFlow, sequence: laySequence, city: layCity, matrix: layMatrix, deploy: layDeploy };
+  function layout() {
+    const view = viewNow(), its = [], lks = [];
+    if (view !== 'list') (LAY[view] || layMap)(S.scene, its, lks, view);   // the List is text; nothing stands in the picture
+    return { its, lks, view };
+  }
+
+  // ---- colour: what the overlay and the question say about a shape --------------------------------
+  const CELLCOL = { use: '--s-lit', warn: '--s-warn', bad: '--s-bad', none: '--s-hall' };
+  const lighter = (c) => c.clone().lerp(new THREE.Color('#ffffff'), 0.35);
+  const PLAIN = () => ({ body: C('--s-node'), top: C('--s-node-top') }), WARN = () => ({ body: C('--s-warn'), top: C('--s-warn-top') });
+  function tone(it) {
+    if (it.kind === 'turn') return { body: it.on ? C('--s-sel') : C('--s-room'), top: C('--s-lit') };
+    if (it.kind === 'end' || it.kind === 'hub') return { body: C('--s-edge'), top: C('--s-edge') };
+    if (it.kind === 'plat') return { body: C('--s-room'), top: C('--s-lit') };
+    if (it.kind === 'cell') { const c = C(CELLCOL[it.tone]); return { body: c, top: c }; }
+    const n = N[it.id], risk = S.cmp ? 0 : riskOf(it.id);
+    if (S.cmp && DIFF[it.id]) { const c = C(DIFFCOL[DIFF[it.id]]); return { body: c, top: lighter(c) }; }
+    if (it.district) return { body: C('--s-room'), top: C('--s-edge') };
+    if (!S.cmp && S.overlay === 'owner') { const c = new THREE.Color(OWNERCOL[n.owner]); return { body: c, top: lighter(c) }; }
+    if (!S.cmp && S.overlay === 'fund') { const v = basic(it.id, S.item.basics); return v == null ? { body: C('--s-hall'), top: C('--s-edge') } : v === 2 ? PLAIN() : v === 1 ? WARN() : { body: C('--s-bad'), top: C('--s-warn-top') }; }
+    const heat = viewNow() === 'heat';
+    if (heat || (!S.cmp && S.overlay === 'activity')) { const t = Math.min(1, heat ? (n.cx - 1) / 2 : chOf(it.id) / Math.max(1, ...[...shown].map(chOf))); return { body: C('--s-node').lerp(C('--s-bad'), t), top: C('--s-node-top').lerp(C('--s-warn-top'), t) }; }
+    if (it.kind === 'slab') return { body: C('--s-room'), top: C('--s-edge') };
+    if (it.kind === 'drum') return { body: C('--s-store'), top: C('--s-store-top') };
+    if (it.kind === 'puck' || it.kind === 'state') return risk >= 3 ? WARN() : { body: C('--s-puck'), top: C('--s-puck') };
+    return risk >= 3 ? WARN() : PLAIN();
+  }
+
+  // ---- meshes --------------------------------------------------------------------------------------
+  const ROUNDKIND = new Set(['method', 'table', 'state']);
+  const sigOf = (it) => it.kind + (it.noMini ? '!' : '');   // when this changes the mesh is rebuilt: another shape, or with nothing on its roof
+  function build(it) {
+    const t = tone(it);
+    let m;
+    if (it.kind === 'slab' || it.kind === 'plat') { m = new THREE.Mesh(G.box, std(t.body)); m.add(new THREE.LineSegments(G.boxEdges, new THREE.LineBasicMaterial({ color: t.top }))); }
+    else if (it.kind === 'box') { m = new THREE.Mesh(G.box, std(t.body)); const cap = new THREE.Mesh(G.box, std(t.top)); cap.scale.set(1.004, 0.16, 1.004); cap.position.y = 0.42; cap.userData.cap = true; m.add(cap); }
+    else if (it.kind === 'iface') { m = new THREE.Mesh(G.box, std(t.body, { transparent: true, opacity: 0.16, depthWrite: false })); const e = new THREE.LineSegments(G.boxEdges, new THREE.LineDashedMaterial({ color: t.top, dashSize: 0.09, gapSize: 0.06 })); e.computeLineDistances(); m.add(e); }
+    else if (it.kind === 'puck') m = new THREE.Mesh(G.cyl, std(t.body));
+    else if (it.kind === 'drum') { m = new THREE.Mesh(G.cyl, std(t.body)); const cap = new THREE.Mesh(G.cyl, std(t.top)); cap.scale.set(1.004, 0.12, 1.004); cap.position.y = 0.44; cap.userData.cap = true; m.add(cap); }
+    else if (it.kind === 'turn') { m = new THREE.Mesh(G.box, std(t.body)); m.add(new THREE.LineSegments(G.boxEdges, new THREE.LineBasicMaterial({ color: t.top }))); }
+    else if (it.kind === 'hub' || it.kind === 'state') m = new THREE.Mesh(G.hex, std(t.body));
+    else if (it.kind === 'cell') m = new THREE.Mesh(G.box, std(t.body));
+    else m = new THREE.Mesh(G.ball, std(t.body));
+    m.castShadow = it.kind !== 'cell'; m.receiveShadow = true; m.userData.key = it.key;
+    // a shape you can go inside shows what is inside it, small, on its roof
+    if (!it.noMini && it.id && N[it.id].scene && it.id !== S.scene && MAP[it.id]) {
+      const inner = MAP[it.id].s;
+      Object.keys(inner).filter((k) => N[k] && N[k].p === it.id).forEach((k) => {
+        const [x, z, w, d] = inner[k], round = ROUNDKIND.has(N[k].k);
+        const c = new THREE.Mesh(round ? G.cyl : G.box, std(riskOf(k) >= 3 ? C('--s-warn') : round ? C('--s-puck') : C('--s-node-top')));
+        c.scale.set(w / 17 * 1.25, 0.22 / it.h, d / 13 * 1.25); c.position.set(x / 17 * 1.25, 0.5 + 0.11 / it.h, z / 13 * 1.25); c.castShadow = true; c.userData.mini = true; c.userData.sy = c.scale.y; m.add(c);
+      });
+    }
+    return m;
+  }
+  // the rank of the clean-up pinned on this shape: a finding shows on the deepest shape on screen that holds it
+  function pinOf(id) {
+    if (S.cmp || S.q !== 'clean') return 0;
+    const f = openFindings().find((x) => chain(REFACTORS[x.id].at).reverse().find((c) => shown.has(c)) === id);
+    return f ? rankOf(f) : 0;
+  }
+  function paint(rec) {
+    const it = rec.spec, t = tone(it), m = rec.mesh, lens = lensNow();
+    const on = it.id ? it.id === S.sel && !S.line : !!it.on;
+    const hot = it.key === hoverKey || (!!hoverId && it.id === hoverId);
+    const dim = !!(it.id && lens.dim && lens.dim(it.id));
+    m.material.color.copy((it.kind === 'puck' || it.kind === 'state') && on ? C('--s-sel') : t.body);
+    if (it.kind !== 'iface') { m.material.transparent = !!(it.ghost || dim); m.material.opacity = dim ? 0.3 : it.ghost ? 0.62 : 1; m.material.depthWrite = !dim; }
+    m.material.emissive.copy(hot ? C('--s-lit') : new THREE.Color(0));
+    m.material.emissiveIntensity = 0.35;
+    m.children.forEach((c) => { if (c.userData.cap) c.material.color.copy(t.top); else if (c.isLineSegments && c !== rec.cage) c.material.color.copy(on ? C('--s-sel') : t.top); });
+    // a dashed red cage: this is where the question finds something missing
+    const need = !!(it.id && !it.district && lens.cage && lens.cage(it.id));
+    if (need && !rec.cage) { rec.cage = new THREE.LineSegments(G.boxEdges, new THREE.LineDashedMaterial({ color: C('--s-bad'), dashSize: 0.1, gapSize: 0.07 })); rec.cage.computeLineDistances(); rec.cage.scale.set(1.18, 1.12, 1.18); m.add(rec.cage); }
+    if (!need && rec.cage) { m.remove(rec.cage); rec.cage = null; }
+    const pin = it.id ? pinOf(it.id) : 0, anti = !S.cmp && it.id && ANTI[it.id];
+    const text = it.label + (S.cmp && it.id && DIFF[it.id] ? ' · ' + DIFFWORD[DIFF[it.id]] : '') + (anti && pin ? ' · ' + REFACTORS[anti].name : '') + (it.id && S.item[S.q] === 'patterns' && N[it.id].pattern ? ' · ' + N[it.id].pattern : '') + (need ? ' · ' + basicWord(basic(it.id, S.item.basics)) : '');
+    rec.label.hidden = !it.label;
+    rec.label.className = 'lb' + (on ? ' on' : '') + (it.id && riskOf(it.id) >= 3 ? ' warn' : '') + (it.ghost ? ' ghost' : '') + (it.quiet ? ' quiet' : '') + (hot || pin || need ? ' hot' : '');
+    fill(rec.label, pin ? h('span', { class: 'pin' }, pin) : null, anti ? h('span', { class: 'ap', title: REFACTORS[anti].name }, icon('wrong')) : null, text);
+  }
+  function addLabel(pick, dbl) { const el = h('button', { class: 'lb', tabindex: -1, onclick: pick, ondblclick: dbl || null }); labelRoot.append(el); return el; }
+  function clearLinks() { links.forEach((l) => { l.parts.forEach((p) => world.remove(p)); if (l.el) l.el.remove(); }); links = []; }
+  function buildLinks(lks) {
+    clearLinks();
+    lks.forEach((s) => {
+      const showLit = s.lit && (s.kind === 'call' || lensNow().lit);
+      const mat = s.diff ? std(C(DIFFCOL[s.diff]), { emissive: C(DIFFCOL[s.diff]), emissiveIntensity: 0.5 }) : s.kind === 'rail' ? std(C('--s-edge')) : std(s.on ? C('--s-sel') : showLit ? C('--s-lit') : C('--s-hall'), showLit ? { emissive: s.on ? C('--s-sel') : C('--s-lit'), emissiveIntensity: 0.55 } : null);
+      const mesh = new THREE.Mesh(G.box, mat); mesh.castShadow = s.kind !== 'rail'; mesh.receiveShadow = true;
+      const rec = Object.assign({ mesh, parts: [mesh] }, s);
+      if (s.pick) mesh.userData.pick = s.pick;
+      if (s.kind === 'call') {
+        rec.head = new THREE.Mesh(G.cone, mat); rec.postA = new THREE.Mesh(G.cyl, std(C('--s-edge'))); rec.postB = new THREE.Mesh(G.cyl, std(C('--s-edge')));
+        rec.head.userData.pick = s.pick; rec.parts.push(rec.head, rec.postA, rec.postB);
+        rec.el = addLabel(s.pick); rec.el.textContent = s.label; if (s.on) rec.el.classList.add('on');
+      }
+      if (s.label && s.kind !== 'call') { rec.el = addLabel(null); rec.el.className = 'lb tag'; rec.el.textContent = s.label; }   // what a link means: "one → many", "pay"
+      if (showLit && s.kind !== 'call') { rec.pulse = new THREE.Mesh(G.ball, new THREE.MeshBasicMaterial({ color: C('--s-sel') })); rec.pulse.scale.setScalar(0.2); rec.parts.push(rec.pulse); }
+      rec.parts.forEach((p) => world.add(p));
+      links.push(rec);
+    });
+  }
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vd = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
+  function endPoint(ep, v) { const r = items.get(ep.key); if (!r) return v.set(0, 0, 0); return v.set(r.cur.x, ep.deck ? r.cur.y - 0.05 : ep.y != null ? ep.y : r.cur.y, ep.z != null ? ep.z : r.cur.z); }
+  function placeLinks(time) {
+    links.forEach((l) => {
+      endPoint(l.a, va); endPoint(l.b, vb); vd.subVectors(vb, va); const len = Math.max(vd.length(), 0.001);
+      l.mesh.position.copy(va).addScaledVector(vd, 0.5); l.mesh.scale.set(len, l.t, l.w); l.mesh.quaternion.setFromUnitVectors(X, vd.clone().normalize());
+      if (l.head) {
+        l.head.scale.set(0.42, 0.5, 0.42); l.head.position.copy(vb).addScaledVector(vd, -0.25 / len); l.head.quaternion.setFromUnitVectors(Y, vd.clone().normalize());
+        l.mesh.scale.x = Math.max(len - 0.5, 0.01); l.mesh.position.copy(va).addScaledVector(vd, (len - 0.5) / 2 / len);
+        [[l.postA, va], [l.postB, vb]].forEach(([p, v]) => { p.scale.set(0.07, v.y, 0.07); p.position.set(v.x, v.y / 2, v.z); });
+        l.mid = va.clone().addScaledVector(vd, 0.5); l.mid.y += 0.25;
+      }
+      if (l.el && !l.head) { l.mid = va.clone().addScaledVector(vd, 0.5); l.mid.y += 0.4; }
+      if (l.pulse) { const k = reduced ? 0.5 : (time * 0.00045 + l.mesh.id * 0.13) % 1; l.pulse.position.copy(va).addScaledVector(vd, k); l.pulse.position.y += 0.16; }
+    });
+  }
+
+  // ---- sync: reconcile the scene with the state ---------------------------------------------------
+  function sync(dir) {
+    const { its, lks, view } = layout();
+    fitIts = its; fitLks = lks; fit();
+    // a level change is one continuous move: the shape you enter grows into the room and what was on its roof
+    // grows into the new level, while the level you leave slides away and fades (and the reverse on the way out)
+    let from = null, away = null, order = 0;
+    if (dir) {
+      if (opened) shell(opened, 0);
+      const A = dir === 'in' ? anchorOf(items.get('n:' + S.scene) && items.get('n:' + S.scene).cur) : dir === 'out' ? anchorOf(specBox(its.find((i) => i.key === 'n:' + sync.scene))) : null;
+      if (A) { from = dir === 'in' ? (p) => toMini(A, p) : (p) => toOuter(A, p); away = dir === 'in' ? (p) => toOuter(A, p) : (p) => toMini(A, p); }
+      items.forEach((r) => leave(r, away ? away(r.cur) : null, dir === 'theme')); if (floorRec) leave(floorRec, away ? away(floorRec.cur) : null, dir === 'theme');
+      items = new Map(); floorRec = null; zt = null; opened = null;
+    }
+    if (!peek.parentNode) labelRoot.append(peek);
+    const seen = new Set(); shown = new Set(its.filter((i) => i.id).map((i) => i.id));
+    its.forEach((it) => {
+      seen.add(it.key);
+      let rec = items.get(it.key);
+      const to = specBox(it);
+      const origin = !from && it.id && BORN[it.id] && items.get('n:' + BORN[it.id]);   // a new shape grows out of the one it came from
+      if (!rec) { rec = { spec: it, mesh: build(it), cur: from ? from(to) : origin ? Object.assign({}, origin.cur) : Object.assign({}, to, dir === 'theme' ? null : { y: 0, sy: 0.01 }), label: addLabel(it.pick, it.dbl), vk: versionKey(), sig: sigOf(it) }; world.add(rec.mesh); items.set(it.key, rec); }
+      else if (rec.sig !== sigOf(it) || (rec.vk !== versionKey() && it.id && N[it.id].scene)) { if (opened === rec) opened = null; world.remove(rec.mesh); rec.cage = null; rec.mesh = build(it); world.add(rec.mesh); rec.vk = versionKey(); rec.sig = sigOf(it); }   // its roof shows this version's insides
+      rec.spec = it;
+      if (!rec.to || Object.keys(to).some((k) => Math.abs(to[k] - rec.to[k]) > 1e-4)) retarget(rec, to, dir === 'theme' ? 0 : order++ * STAGGER, dir === 'theme' ? 0 : null);
+      rec.label.onclick = it.pick; rec.label.ondblclick = it.dbl || null;
+      paint(rec);
+    });
+    items.forEach((rec, key) => {
+      if (seen.has(key)) return;
+      const into = rec.spec.id && BORN[rec.spec.id] && its.find((i) => i.key === 'n:' + BORN[rec.spec.id]);   // and merges back into it
+      leave(rec, into ? Object.assign(specBox(into), { sy: 0.01 }) : null, dir === 'theme'); items.delete(key);
+    });
+    if (moveUntil > performance.now()) linksAt = moveUntil - MOVE * 0.25;
+    buildLinks(lks);
+    // floor: tinted by the level you are inside
+    if (floorRec) world.remove(floorRec.mesh);
+    const floor = new THREE.Mesh(G.box, std(S.scene === 'starter' ? C('--s-floor') : C('--s-room'), { roughness: 0.95 })); floor.receiveShadow = true;
+    floorRec = { mesh: floor, cur: from ? from(FLOOR) : Object.assign({}, FLOOR) }; retarget(floorRec, Object.assign({}, FLOOR), 0, from ? null : 0);
+    floor.add(new THREE.LineSegments(G.boxEdges, new THREE.LineBasicMaterial({ color: riskOf(S.scene) >= 3 ? C('--s-warn') : S.scene === 'starter' ? C('--s-edge') : C('--s-lit') })));
+    world.add(floor);
+    if (ring) world.remove(ring);
+    ring = new THREE.Mesh(G.ring, new THREE.MeshBasicMaterial({ color: C('--s-lit') })); ring.rotation.x = Math.PI / 2; world.add(ring);
+    hemi.groundColor.set(cssv('--bg')); sun.intensity = document.documentElement.dataset.theme === 'dark' ? 1.7 : 2.1;
+    // camera: entering feels like the zoom carried on; a view change eases to that view's best angle
+    if (dir === 'in' || dir === 'out') { home(true); lock = performance.now() + 260; if (!from) { cam.x = goal.x; cam.z = goal.z; } }
+    if (view !== sync.view || S.dim !== sync.dim) { home(); zt = null; }
+    if (!sync.view) Object.assign(cam, goal);
+    sync.view = view; sync.dim = S.dim; sync.scene = S.scene;
+    wrap.classList.toggle('flat', isFlat()); sun.castShadow = !isFlat();
+  }
+
+  // ---- frame ---------------------------------------------------------------------------------------
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const proj = new THREE.Vector3();
+  function toScreen(x, y, z, el) {
+    proj.set(x, y, z).project(camera);
+    if (proj.z > 1 || proj.z < -1) { el.style.display = 'none'; return; }
+    el.style.display = ''; el.style.left = ((proj.x + 1) / 2 * wrap.clientWidth) + 'px'; el.style.top = ((1 - proj.y) / 2 * wrap.clientHeight - 6) + 'px';
+  }
+  let last = performance.now();
+  function frame() {
+    const now = performance.now();   // one clock for tweens, links and camera
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const k = reduced ? 1 : 1 - Math.exp(-dt * 10), kc = reduced ? 1 : now < moveUntil ? 1 - Math.exp(-dt * 4.5) : k;
+    for (const p of ['theta', 'phi', 'r', 'x', 'y', 'z']) cam[p] += (goal[p] - cam[p]) * kc;
+    placeCamera();
+    items.forEach((rec) => {
+      const c = rec.cur;
+      tween(rec, now); place(rec);
+      toScreen(c.x, (c.y + c.sy) * flatK + 0.15, c.z + (rec.spec.lz || 0), rec.label);
+    });
+    flatK += ((isFlat() ? 0.03 : 1) - flatK) * k; world.scale.y = flatK;
+    if (floorRec) { tween(floorRec, now); place(floorRec); }
+    for (let i = leaving.length - 1; i >= 0; i--) { const r = leaving[i], p = tween(r, now); if (p >= 1) { world.remove(r.mesh); leaving.splice(i, 1); continue; } place(r); fade(r.mesh, 1 - p); }
+    const showLinks = now >= linksAt;
+    links.forEach((l) => { l.parts.forEach((part) => { part.visible = showLinks; }); if (l.el && !showLinks) l.el.style.display = 'none'; });
+    placeLinks(now);
+    if (showLinks) links.forEach((l) => { if (l.el && l.mid) toScreen(l.mid.x, l.mid.y * flatK, l.mid.z, l.el); });
+    const near = zt ? clamp01((fitTo.r - cam.r) / (fitTo.r - NEAR)) : 0;
+    openUp(zt ? items.get('n:' + zt) : null, near); rail(near, clamp01((cam.r - fitTo.r) / (FAR - fitTo.r)));
+    const selRec = items.get('n:' + S.sel);
+    if (ring) { ring.visible = !!selRec && !S.line; if (selRec) { const c = selRec.cur, rr = Math.max(c.sx, c.sz) * 0.78; ring.scale.set(rr, rr, 1); ring.position.set(c.x, c.y + 0.03, c.z); } }
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  function resize() { const w = wrap.clientWidth, hgt = wrap.clientHeight; if (!w || !hgt) return; renderer.setSize(w, hgt, false); camera.aspect = w / hgt; camera.updateProjectionMatrix(); if (fitIts.length) { fit(); goal.r = fitTo.r; goal.x = fitTo.x; goal.z = fitTo.z; } }
+  new ResizeObserver(resize).observe(wrap);
+
+  // ---- input: orbit, pan, zoom, pick --------------------------------------------------------------
+  const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  function hit(e) {
+    const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    const targets = [...items.values()].map((r2) => r2.mesh).concat(links.flatMap((l) => (l.pick ? [l.mesh, l.head] : [])));
+    const got = ray.intersectObjects(targets, false)[0];
+    if (!got) return null;
+    if (got.object.userData.pick) return { pick: got.object.userData.pick };
+    const rec = items.get(got.object.userData.key); return rec ? { rec } : null;
+  }
+  function setHover(key, id) { if (key === hoverKey && id === hoverId) return; hoverKey = key; hoverId = id; items.forEach(paint); }
+  const pointers = new Map(); let drag = null, pinch = 0;
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, e);
+    drag = { x: e.clientX, y: e.clientY, moved: 0, pan: e.button === 2 || e.button === 1 || e.shiftKey }; canvas.classList.add('drag');
+    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, e);
+    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) zoomBy(pinch / d, null); pinch = d; return; }
+    if (!drag) { const got = hit(e); const rec = got && got.rec; setHover(rec ? rec.spec.key : null, null); markHover(rec && rec.spec.id ? rec.spec.id : null); canvas.style.cursor = got ? 'pointer' : ''; return; }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+    if (drag.pan) { const s = goal.r * 0.0016, c = Math.cos(goal.theta), sn = Math.sin(goal.theta); goal.x -= (dx * c + dy * sn) * s; goal.z -= (-dx * sn + dy * c) * s; goal.x = Math.max(fitTo.x - 10, Math.min(fitTo.x + 10, goal.x)); goal.z = Math.max(fitTo.z - 8, Math.min(fitTo.z + 8, goal.z)); }
+    else { goal.theta -= dx * 0.007; if (!isFlat()) goal.phi = Math.max(0.12, Math.min(1.5, goal.phi - dy * 0.006)); }   // flat: drag still spins the map
+  });
+  const up = (e) => {
+    pointers.delete(e.pointerId); pinch = 0; canvas.classList.remove('drag');
+    if (drag && drag.moved < 5 && e.type === 'pointerup') { const got = hit(e); if (got) (got.pick || got.rec.spec.pick)(); }
+    drag = null;
+  };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('dblclick', (e) => { const got = hit(e); if (got && got.rec && got.rec.spec.dbl) got.rec.spec.dbl(); });
+  // zoom; past the near limit on a shape with an inside you go inside it, past the far limit you come out
+  function zoomBy(f, e) {
+    if (performance.now() < lock) return;
+    if (f < 1 && (!zt || goal.r >= fitTo.r * 0.97)) zt = zoomTarget(e);
+    goal.r = goal.r * f;
+    const rec = zt && items.get('n:' + zt), to = f < 1 && rec ? rec.cur : f > 1 ? fitTo : null;
+    if (to) { goal.x += (to.x - goal.x) * 0.3; goal.z += (to.z - goal.z) * 0.3; }
+    if (goal.r < NEAR) {
+      if (zt) { enter(zt); return; }
+      goal.r = NEAR;
+    }
+    if (goal.r > FAR) { if (N[S.scene].p) { out(); return; } goal.r = FAR; }
+  }
+  wrap.addEventListener('wheel', (e) => { if (viewNow() === 'list') return; e.preventDefault(); zoomBy(Math.exp(Math.max(-240, Math.min(240, e.deltaY)) * 0.0026), e); }, { passive: false });
+  canvas.addEventListener('keydown', (e) => {
+    const k = e.key;
+    const flat = isFlat();
+    if (k === 'ArrowLeft') flat ? goal.x -= 1 : goal.theta -= 0.2; else if (k === 'ArrowRight') flat ? goal.x += 1 : goal.theta += 0.2;
+    else if (k === 'ArrowUp') flat ? goal.z -= 1 : goal.phi = Math.max(0.12, goal.phi - 0.12); else if (k === 'ArrowDown') flat ? goal.z += 1 : goal.phi = Math.min(1.5, goal.phi + 0.12);
+    else if (k === '+' || k === '=') zoomBy(0.72); else if (k === '-') zoomBy(1.38);
+    else if (k === 'Enter') enter(); else if (k === 'Escape' || k === 'Backspace') out(); else return;
+    e.preventDefault();
+  });
+  $('#nav').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-cam]'); if (!c) return;
+    ({ left: () => { goal.theta -= 0.35; }, right: () => { goal.theta += 0.35; }, up: () => { goal.phi = Math.max(0.12, goal.phi - 0.18); }, down: () => { goal.phi = Math.min(1.5, goal.phi + 0.18); }, in: () => zoomBy(0.72), out: () => zoomBy(1.38), top: () => { goal.phi = 0.12; goal.theta = 0; }, fit: () => home() })[c.dataset.cam]();
+  });
+
+  resize(); requestAnimationFrame(frame);
+  return { ok: true, sync, hover(id) { setHover(null, id); } };
+})();
+
+// ===================================================================================================
+// WIRING
+// ===================================================================================================
+$('#themeBtn').addEventListener('click', () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; renderUI(); stage.sync('theme'); });
+[['#outBtn', 'out'], ['#askBtn', 'search'], ['#themeBtn', 'theme']].forEach(([sel, name]) => $(sel).append(icon(name)));
+['rotl', 'rotr', 'tiltu', 'tiltd', 'zin', 'zout', 'top', 'home', 'help'].forEach((name, i) => $('#nav').children[i].append(icon(name)));
+document.addEventListener('click', (e) => { if (S.menu && !e.target.closest('.menuwrap')) set({ menu: false }); });
+$('#outBtn').addEventListener('click', () => out());
+$('#askBtn').addEventListener('click', () => { $('#top').classList.add('asking'); $('#ask').focus(); });
+$('#ask').addEventListener('blur', () => $('#top').classList.remove('asking'));
+$('#reviewBtn').addEventListener('click', () => set({ tab: 'review' }));
+$('#panes').addEventListener('click', (e) => { const b = e.target.closest('[data-pane]'); if (b) { document.body.dataset.pane = b.dataset.pane; renderChrome(); } });
+fill($('#asklist'), Object.keys(N).map((id) => h('option', { value: N[id].label })));
+$('#ask').addEventListener('change', (e) => { const q = e.target.value.trim().toLowerCase(); const id = Object.keys(N).find((k) => N[k].label.toLowerCase() === q) || Object.keys(N).find((k) => q && N[k].label.toLowerCase().includes(q)); if (id) { go(id); e.target.value = ''; } else if (q) toast('Nothing called “' + e.target.value + '” here'); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.activeElement && document.activeElement.tagName !== 'INPUT' && document.activeElement !== $('#gl')) out(); });
+if (!stage.ok) { S.view = 'list'; toast('3D is not available here; showing the List view'); }
+renderUI();
+stage.sync('in');
+$('#codeFold').addEventListener('click', () => set({ codeOpen: !S.codeOpen }));
+window.__viz = { S, set, go, goLine, setQ, toQ, openRow, openRestructure };   // for driving the prototype from a screenshot harness
+</script>
+</body>
+</html>

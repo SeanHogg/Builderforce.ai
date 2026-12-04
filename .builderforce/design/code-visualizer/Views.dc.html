@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One canvas, every view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#8fb6ff}a:hover{color:#bcd3ff}
+</style>
+</helmet>
+<div style="width: 1440px; height: 820px; box-sizing: border-box; padding: 40px 48px; display: flex; flex-direction: column; gap: 24px; background: #0e1219; color: #e6eaf2; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 24px">
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 700">One canvas. The same rooms, rearranged.</h1>
+<div style="max-width: 560px; color: #9aa5b8; font-size: 14px; line-height: 20px">Switching view never swaps the picture. The same five objects glide to new places on the same 3D floor, keep their shape, colour and name, and the scene always fills the panel.</div>
+</div>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px">
+
+<div style="position: relative; overflow: hidden; perspective: 1100px; background: #121722; border: 1px solid #2a3242; border-radius: 12px">
+<div style="position: absolute; left: 16px; top: 12px; font-weight: 700; font-size: 14px">Map <span style="font-weight: 400; color: #9aa5b8">· follow one journey, door to storage</span></div>
+<div style="position: absolute; left: 50%; top: 56%; width: 380px; height: 300px; margin-left: -190px; margin-top: -150px; transform: rotateX(54deg); transform-style: preserve-3d; background: #141b29; border-radius: 8px">
+<div aria-hidden="true" style="position: absolute; left: 50px; top: 150px; width: 280px; height: 10px; background: #4c8dff; border-radius: 3px; box-shadow: 0 0 12px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 20px; top: 130px; width: 30px; height: 50px; box-sizing: border-box; border: 4px solid #4c8dff; border-right: 0; border-radius: 25px 0 0 25px"></div>
+<div style="position: absolute; left: 70px; top: 125px; width: 56px; height: 46px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 20px 0 #1d7a58"></div>
+<div style="position: absolute; left: 150px; top: 128px; width: 50px; height: 42px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 14px 0 #1d7a58"></div>
+<div style="position: absolute; left: 224px; top: 122px; width: 56px; height: 50px; box-sizing: border-box; background: #f0a03c; border-top: 8px solid #f8cf95; border-radius: 4px; box-shadow: 0 26px 0 #9a6115"></div>
+<div style="position: absolute; left: 304px; top: 124px; width: 48px; height: 48px; box-sizing: border-box; background: #34c38f; border: 5px solid #8fe3c2; border-radius: 50%; box-shadow: 0 18px 0 #1d7a58"></div>
+<div style="position: absolute; left: 76px; top: 40px; width: 44px; height: 44px; background: #34c38f; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%)"></div>
+<div style="position: absolute; left: 98px; top: 125px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(6px) rotateX(-54deg); padding: 2px 6px; background: #0e1219; border: 1px solid #2a3242; border-radius: 5px; font-family: 'JetBrains Mono', monospace; font-size: 11px; white-space: nowrap">server.js</div>
+<div style="position: absolute; left: 252px; top: 122px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(6px) rotateX(-54deg); padding: 2px 6px; background: #0e1219; border: 1px solid #f0a03c; border-radius: 5px; font-family: 'JetBrains Mono', monospace; font-size: 11px; white-space: nowrap">orders</div>
+</div>
+</div>
+
+<div style="position: relative; overflow: hidden; perspective: 1100px; background: #121722; border: 1px solid #2a3242; border-radius: 12px">
+<div style="position: absolute; left: 16px; top: 12px; font-weight: 700; font-size: 14px">System <span style="font-weight: 400; color: #9aa5b8">· which floor everything lives on</span></div>
+<div style="position: absolute; left: 50%; top: 56%; width: 380px; height: 300px; margin-left: -190px; margin-top: -150px; transform: rotateX(54deg); transform-style: preserve-3d">
+<div style="position: absolute; left: 0; top: 0; width: 380px; height: 90px; background: #141b29; border-radius: 8px"></div>
+<div style="position: absolute; left: 0; top: 104px; width: 380px; height: 90px; background: #141b29; border-radius: 8px"></div>
+<div style="position: absolute; left: 0; top: 208px; width: 380px; height: 90px; background: #141b29; border-radius: 8px"></div>
+<div style="position: absolute; left: 60px; top: 226px; width: 56px; height: 46px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 20px 0 #1d7a58"></div>
+<div style="position: absolute; left: 110px; top: 128px; width: 50px; height: 42px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 14px 0 #1d7a58"></div>
+<div style="position: absolute; left: 220px; top: 124px; width: 56px; height: 50px; box-sizing: border-box; background: #f0a03c; border-top: 8px solid #f8cf95; border-radius: 4px; box-shadow: 0 26px 0 #9a6115"></div>
+<div style="position: absolute; left: 166px; top: 20px; width: 48px; height: 48px; box-sizing: border-box; background: #34c38f; border: 5px solid #8fe3c2; border-radius: 50%; box-shadow: 0 18px 0 #1d7a58"></div>
+<div style="position: absolute; left: 280px; top: 230px; width: 44px; height: 44px; background: #34c38f; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%)"></div>
+<div style="position: absolute; left: 8px; top: 30px; transform-origin: 0 100%; transform: translate(0, -100%) rotateX(-54deg); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8; white-space: nowrap">Storage</div>
+<div style="position: absolute; left: 8px; top: 134px; transform-origin: 0 100%; transform: translate(0, -100%) rotateX(-54deg); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8; white-space: nowrap">Logic</div>
+<div style="position: absolute; left: 8px; top: 238px; transform-origin: 0 100%; transform: translate(0, -100%) rotateX(-54deg); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8; white-space: nowrap">Front doors</div>
+</div>
+</div>
+
+<div style="position: relative; overflow: hidden; perspective: 1100px; background: #121722; border: 1px solid #2a3242; border-radius: 12px">
+<div style="position: absolute; left: 16px; top: 12px; font-weight: 700; font-size: 14px">Graph <span style="font-weight: 400; color: #9aa5b8">· everything that talks to everything</span></div>
+<div style="position: absolute; left: 50%; top: 56%; width: 380px; height: 300px; margin-left: -190px; margin-top: -150px; transform: rotateX(54deg); transform-style: preserve-3d; background: #141b29; border-radius: 8px">
+<svg aria-hidden="true" width="380" height="300" viewBox="0 0 380 300" style="position: absolute; left: 0; top: 0; fill: none; stroke: #4a5670; stroke-width: 3"><path d="M190 150 L80 70 M190 150 L300 80 M190 150 L90 240 M190 150 L290 230 M300 80 L290 230"></path></svg>
+<div style="position: absolute; left: 162px; top: 127px; width: 56px; height: 46px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 20px 0 #1d7a58"></div>
+<div style="position: absolute; left: 55px; top: 49px; width: 50px; height: 42px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 14px 0 #1d7a58"></div>
+<div style="position: absolute; left: 272px; top: 55px; width: 56px; height: 50px; box-sizing: border-box; background: #f0a03c; border-top: 8px solid #f8cf95; border-radius: 4px; box-shadow: 0 26px 0 #9a6115"></div>
+<div style="position: absolute; left: 266px; top: 206px; width: 48px; height: 48px; box-sizing: border-box; background: #34c38f; border: 5px solid #8fe3c2; border-radius: 50%; box-shadow: 0 18px 0 #1d7a58"></div>
+<div style="position: absolute; left: 68px; top: 218px; width: 44px; height: 44px; background: #34c38f; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%)"></div>
+</div>
+</div>
+
+<div style="position: relative; overflow: hidden; perspective: 1100px; background: #121722; border: 1px solid #2a3242; border-radius: 12px">
+<div style="position: absolute; left: 16px; top: 12px; font-weight: 700; font-size: 14px">Mind map <span style="font-weight: 400; color: #9aa5b8">· folders branching from the middle</span></div>
+<div style="position: absolute; left: 50%; top: 56%; width: 380px; height: 300px; margin-left: -190px; margin-top: -150px; transform: rotateX(54deg); transform-style: preserve-3d; background: #141b29; border-radius: 8px">
+<svg aria-hidden="true" width="380" height="300" viewBox="0 0 380 300" style="position: absolute; left: 0; top: 0; fill: none; stroke: #4a5670; stroke-width: 3"><path d="M190 150 L70 150 M190 150 L310 150 M190 150 L190 50 M190 150 L190 250"></path></svg>
+<div style="position: absolute; left: 164px; top: 124px; width: 52px; height: 52px; background: #9aa5b8; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)"></div>
+<div style="position: absolute; left: 42px; top: 127px; width: 56px; height: 46px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 20px 0 #1d7a58"></div>
+<div style="position: absolute; left: 165px; top: 29px; width: 50px; height: 42px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 14px 0 #1d7a58"></div>
+<div style="position: absolute; left: 282px; top: 125px; width: 56px; height: 50px; box-sizing: border-box; background: #f0a03c; border-top: 8px solid #f8cf95; border-radius: 4px; box-shadow: 0 26px 0 #9a6115"></div>
+<div style="position: absolute; left: 166px; top: 226px; width: 48px; height: 48px; box-sizing: border-box; background: #34c38f; border: 5px solid #8fe3c2; border-radius: 50%; box-shadow: 0 18px 0 #1d7a58"></div>
+<div style="position: absolute; left: 190px; top: 124px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(6px) rotateX(-54deg); padding: 2px 6px; background: #0e1219; border: 1px solid #2a3242; border-radius: 5px; font-family: 'JetBrains Mono', monospace; font-size: 11px; white-space: nowrap">api</div>
+</div>
+</div>
+
+<div style="position: relative; overflow: hidden; perspective: 1100px; background: #121722; border: 1px solid #2a3242; border-radius: 12px">
+<div style="position: absolute; left: 16px; top: 12px; font-weight: 700; font-size: 14px">Heat <span style="font-weight: 400; color: #9aa5b8">· riskiest rooms stand tallest</span></div>
+<div style="position: absolute; left: 50%; top: 56%; width: 380px; height: 300px; margin-left: -190px; margin-top: -150px; transform: rotateX(54deg); transform-style: preserve-3d; background: #141b29; border-radius: 8px">
+<div style="position: absolute; left: 40px; top: 110px; width: 60px; height: 60px; box-sizing: border-box; background: #f0a03c; border-top: 8px solid #f8cf95; border-radius: 4px; box-shadow: 0 70px 0 #9a6115"></div>
+<div style="position: absolute; left: 120px; top: 114px; width: 56px; height: 52px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 30px 0 #1d7a58"></div>
+<div style="position: absolute; left: 196px; top: 118px; width: 50px; height: 44px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 16px 0 #1d7a58"></div>
+<div style="position: absolute; left: 266px; top: 118px; width: 46px; height: 46px; box-sizing: border-box; background: #34c38f; border: 5px solid #8fe3c2; border-radius: 50%; box-shadow: 0 10px 0 #1d7a58"></div>
+<div style="position: absolute; left: 326px; top: 120px; width: 40px; height: 40px; background: #34c38f; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%)"></div>
+<div style="position: absolute; left: 70px; top: 110px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(6px) rotateX(-54deg); padding: 2px 6px; background: #0e1219; border: 1px solid #f0a03c; border-radius: 5px; font-family: 'JetBrains Mono', monospace; font-size: 11px; white-space: nowrap">orders · no test</div>
+</div>
+</div>
+
+<div style="position: relative; overflow: hidden; perspective: 1100px; background: #121722; border: 1px solid #2a3242; border-radius: 12px">
+<div style="position: absolute; left: 16px; top: 12px; font-weight: 700; font-size: 14px">Sequence <span style="font-weight: 400; color: #9aa5b8">· who calls whom, in order</span></div>
+<div style="position: absolute; left: 50%; top: 56%; width: 380px; height: 300px; margin-left: -190px; margin-top: -150px; transform: rotateX(54deg); transform-style: preserve-3d; background: #141b29; border-radius: 8px">
+<svg aria-hidden="true" width="380" height="300" viewBox="0 0 380 300" style="position: absolute; left: 0; top: 0; fill: none; stroke: #4a5670; stroke-width: 2; stroke-dasharray: 4 5"><path d="M68 60 V290 M152 60 V290 M236 60 V290 M320 60 V290"></path></svg>
+<div aria-hidden="true" style="position: absolute; left: 68px; top: 110px; width: 84px; height: 8px; background: #4c8dff; border-radius: 3px; box-shadow: 0 0 10px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 152px; top: 160px; width: 84px; height: 8px; background: #4c8dff; border-radius: 3px; box-shadow: 0 0 10px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 236px; top: 210px; width: 84px; height: 8px; background: #4c8dff; border-radius: 3px; box-shadow: 0 0 10px #4c8dff"></div>
+<div style="position: absolute; left: 40px; top: 14px; width: 56px; height: 46px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 20px 0 #1d7a58"></div>
+<div style="position: absolute; left: 127px; top: 18px; width: 50px; height: 42px; box-sizing: border-box; background: #34c38f; border-top: 8px solid #8fe3c2; border-radius: 4px; box-shadow: 0 14px 0 #1d7a58"></div>
+<div style="position: absolute; left: 208px; top: 10px; width: 56px; height: 50px; box-sizing: border-box; background: #f0a03c; border-top: 8px solid #f8cf95; border-radius: 4px; box-shadow: 0 26px 0 #9a6115"></div>
+<div style="position: absolute; left: 296px; top: 12px; width: 48px; height: 48px; box-sizing: border-box; background: #34c38f; border: 5px solid #8fe3c2; border-radius: 50%; box-shadow: 0 18px 0 #1d7a58"></div>
+<div style="position: absolute; left: 110px; top: 108px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(4px) rotateX(-54deg); font-size: 11px; color: #e6eaf2; white-space: nowrap">1 · asks the router</div>
+<div style="position: absolute; left: 194px; top: 158px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(4px) rotateX(-54deg); font-size: 11px; color: #e6eaf2; white-space: nowrap">2 · get the orders</div>
+<div style="position: absolute; left: 278px; top: 208px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(4px) rotateX(-54deg); font-size: 11px; color: #e6eaf2; white-space: nowrap">3 · read what was saved</div>
+</div>
+</div>
+
+</div>
+<div style="display: flex; gap: 24px; color: #9aa5b8; font-size: 13px">
+<div>3D, Style, Features and List follow the same rule: 3D lets the camera orbit this floor; Style and Features group the rooms into labelled floors; List is the text version for screen readers and when 3D is unavailable.</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

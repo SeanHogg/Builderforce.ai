@@ -12664,6 +12664,10 @@
       "tags": "标签"
     },
     "posts": {
+      "work-across-all-your-repositories": {
+        "title": "同时跨所有仓库工作",
+        "description": "打开包含你各个仓库的文件夹，智能体会使用每个仓库自己的规则、钩子和架构，各用各的。.builderforce 文件夹现在是要提交到 git 的，因此会随 git clone 到达你的整个团队。"
+      },
       "how-to-run-effective-one-on-ones": {
         "title": "如何开好一对一沟通（并真正跟进落实）",
         "description": "写给经理的一对一指南，建立信任并尽早发现问题——沟通节奏、议程、谁主导对话，以及如何跟踪行动事项，确保没有遗漏。"

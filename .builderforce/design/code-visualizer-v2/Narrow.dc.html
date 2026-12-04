@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Narrow side panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.cv{--bg:#0f1218;--panel:#161a22;--panel2:#1d222c;--raise:#262c38;--border:#2e3544;--text:#e7e9ef;--muted:#a0a9ba;--faint:#7d879a;--accent:#5b95ff;--accent-soft:rgba(91,149,255,.16);--accent-strong:rgba(91,149,255,.30);--on-accent:#0a1226;--ok:#34c38f;--ok-top:#8fe3c2;--ok-side:#1d7a58;--warn:#f0a03c;--warn-top:#f8cf95;--warn-side:#9a6115;--bad:#ef5b64;--puck:#e6eaf2;--puck-side:#8a94a8;--floor:#141a26;--room:#1b2333;--hall:#2b3549;--lit:#5b95ff;--sel:#ffffff;--sel-ink:#10141c;--edge:#6f7b90;--violation:#f87171;font-family:Inter,system-ui,sans-serif;color:var(--text);background:var(--bg)}
+.cv.light{--bg:#f1f5f9;--panel:#ffffff;--panel2:#f7f9fc;--raise:#eef2f7;--border:#d6dce6;--text:#0f172a;--muted:#475569;--faint:#64748b;--accent:#2d60ff;--accent-soft:rgba(45,96,255,.10);--accent-strong:rgba(45,96,255,.22);--on-accent:#ffffff;--ok:#10a36f;--ok-top:#6fd3ad;--ok-side:#0b6e4b;--warn:#e08a1e;--warn-top:#f6c583;--warn-side:#93580d;--bad:#c62f3a;--puck:#475569;--puck-side:#1e293b;--floor:#e6ebf2;--room:#dbe3ee;--hall:#b9c4d4;--lit:#2d60ff;--sel:#0f172a;--sel-ink:#ffffff;--edge:#7c8799;--violation:#b91c1c}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:var(--accent)}a:hover{color:var(--text)}
+.cv button{font:inherit;color:inherit}
+.cv .mk{transition:left .45s ease,top .45s ease,width .45s ease,height .45s ease,box-shadow .25s ease}
+.cap{margin:0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){.cv .mk{transition:none}}
+</style>
+</helmet>
+<div class="cv {{themeClass}}" style="width: 420px; height: 960px; display: flex; flex-direction: column; gap: 4px; overflow: hidden; box-sizing: border-box; padding-top: 6px; font-size: 13px; line-height: 18px">
+
+<div style="flex: none; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px">
+<button type="button" style="flex: 1; min-width: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer"><span aria-hidden="true" style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--ok)"></span><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Reviewed 12 min ago · in sync</span></button>
+<button type="button" aria-haspopup="dialog" style="flex: none; width: 96px; height: 44px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); font-size: 12px; font-weight: 600; cursor: pointer">Risk ▾</button>
+</div>
+
+<nav aria-label="Where you are, in the code and in the picture" style="flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; padding: 0 10px">
+<button type="button" style="display: flex; align-items: center; gap: 5px; min-width: 44px; height: 44px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer"><span aria-hidden="true" style="width: 14px; height: 10px; flex: none; box-sizing: border-box; border: 2px solid var(--edge); border-radius: 3px; background: var(--panel2)"></span><span class="mono">starter</span></button>
+<span aria-hidden="true" style="color: var(--faint); font-size: 12px">›</span>
+<button type="button" style="display: flex; align-items: center; gap: 5px; min-width: 44px; height: 44px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer"><span aria-hidden="true" style="width: 14px; height: 10px; flex: none; box-sizing: border-box; border: 2px solid var(--edge); border-radius: 3px; background: var(--panel2)"></span><span class="mono">api</span></button>
+<span aria-hidden="true" style="color: var(--faint); font-size: 12px">›</span>
+<button type="button" style="display: flex; align-items: center; gap: 5px; min-width: 44px; height: 44px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer"><span aria-hidden="true" style="width: 13px; height: 10px; flex: none; box-sizing: border-box; background: var(--warn); border-top: 3px solid var(--warn-top); border-radius: 2px"></span><span class="mono">OrderService</span></button>
+<span aria-hidden="true" style="color: var(--faint); font-size: 12px">›</span>
+<button type="button" aria-current="location" style="display: flex; align-items: center; gap: 5px; min-width: 44px; height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer"><span aria-hidden="true" style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--puck)"></span><span class="mono">applyDiscount()</span></button>
+</nav>
+
+<div role="group" aria-label="Which pane" style="flex: none; box-sizing: border-box; height: 44px; margin: 0 12px; display: flex; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--panel)">
+<button type="button" aria-pressed="false" style="flex: 1; height: 100%; border: 0; background: transparent; font-size: 13px; font-weight: 600; cursor: pointer">Code</button>
+<button type="button" aria-pressed="true" style="flex: 1; height: 100%; border: 0; background: var(--accent); color: var(--on-accent); font-size: 13px; font-weight: 700; cursor: pointer">Picture</button>
+</div>
+
+<div role="group" aria-label="View" style="flex: none; height: 44px; display: flex; align-items: center; gap: 2px; padding: 0 12px; overflow-x: auto; scrollbar-width: none">
+<button type="button" aria-pressed="true" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--accent); background: var(--accent-soft); font-size: 12px; font-weight: 700">Map</span></button>
+<button type="button" aria-pressed="false" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; font-weight: 500">System</span></button>
+<button type="button" aria-pressed="false" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; font-weight: 500">Graph</span></button>
+<button type="button" aria-pressed="false" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; font-weight: 500; white-space: nowrap">Mind map</span></button>
+<button type="button" aria-pressed="false" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; font-weight: 500; white-space: nowrap">Tower 3D</span></button>
+<button type="button" aria-pressed="false" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; font-weight: 500">Heat</span></button>
+<button type="button" aria-pressed="false" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; font-weight: 500">List</span></button>
+</div>
+
+<div role="group" aria-label="Questions" style="flex: none; height: 44px; display: flex; align-items: center; gap: 2px; padding: 0 12px; overflow-x: auto; scrollbar-width: none">
+<button type="button" aria-pressed="true" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--accent); background: var(--accent-soft); font-size: 12px; font-weight: 700; white-space: nowrap">Where does it go?</span></button>
+<button type="button" aria-pressed="false" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; font-weight: 500; white-space: nowrap">What is wrong here?</span></button>
+<button type="button" aria-pressed="false" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; font-weight: 500; white-space: nowrap">What has no test?</span></button>
+<button type="button" aria-pressed="false" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; font-weight: 500; white-space: nowrap">What patterns are here?</span></button>
+<button type="button" aria-pressed="false" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; font-weight: 500; white-space: nowrap">What changed?</span></button>
+<button type="button" aria-haspopup="menu" style="flex: none; height: 44px; padding: 0 3px; border: 0; background: transparent; cursor: pointer"><span style="display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel); font-size: 12px; font-weight: 500; white-space: nowrap">More ▾</span></button>
+</div>
+
+<div role="img" aria-label="The OrderService class opened: three method pucks, listOrders(), applyDiscount() selected and ringed, and save(), joined by lit calls inside an orange-bordered room, with DiscountRule above and OrderRepo to the right" style="position: relative; flex: 1 1 270px; min-height: 200px; box-sizing: border-box; margin: 0 12px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); perspective: 900px">
+<div aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 340px; height: 300px; margin-left: -170px; margin-top: -150px; transform: rotateX(54deg); transform-style: preserve-3d; box-sizing: border-box; border-radius: 12px; background: var(--room); border: 3px solid var(--warn); box-shadow: 0 12px 0 rgba(0,0,0,.35)">
+<div style="position: absolute; left: 164px; top: 106px; width: 0; height: 20px; border-left: 2px dashed var(--edge)"></div>
+<div style="position: absolute; left: 82px; top: 178px; width: 40px; height: 8px; border-radius: 4px; background: var(--lit); box-shadow: 0 0 14px var(--lit)"></div>
+<div style="position: absolute; left: 208px; top: 178px; width: 42px; height: 8px; border-radius: 4px; background: var(--lit); box-shadow: 0 0 14px var(--lit)"></div>
+<div style="position: absolute; left: 276px; top: 92px; width: 8px; height: 62px; border-radius: 4px; background: var(--lit); box-shadow: 0 0 14px var(--lit)"></div>
+<div style="position: absolute; left: 114px; top: 56px; width: 100px; height: 50px; box-sizing: border-box; border-radius: 6px; border: 3px dashed var(--ok-top)"></div>
+<div style="position: absolute; left: 244px; top: 46px; width: 70px; height: 46px; box-sizing: border-box; border-radius: 6px; background: var(--ok); border-top: 10px solid var(--ok-top); box-shadow: 0 10px 0 var(--ok-side); opacity: .7"></div>
+<div style="position: absolute; left: 22px; top: 158px; width: 64px; height: 64px; border-radius: 50%; background: var(--puck); box-shadow: 0 9px 0 var(--puck-side)"></div>
+<div style="position: absolute; left: 122px; top: 126px; width: 86px; height: 86px; border-radius: 50%; background: var(--sel); box-shadow: 0 12px 0 var(--puck-side), 0 0 0 5px var(--lit)"></div>
+<div style="position: absolute; left: 250px; top: 158px; width: 64px; height: 64px; border-radius: 50%; background: var(--puck); box-shadow: 0 9px 0 var(--puck-side)"></div>
+<span class="mono" style="position: absolute; left: 170px; top: 10px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(10px) rotateX(-54deg); padding: 2px 8px; border-radius: 6px; font-size: 12px; line-height: 16px; white-space: nowrap; background: var(--bg); color: var(--text); border: 1px solid var(--warn)">OrderService · no test</span>
+<span class="mono" style="position: absolute; left: 164px; top: 56px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(10px) rotateX(-54deg); padding: 2px 8px; border-radius: 6px; font-size: 12px; line-height: 16px; white-space: nowrap; background: var(--bg); color: var(--text); border: 1px solid var(--border)">DiscountRule</span>
+<span class="mono" style="position: absolute; left: 279px; top: 46px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(10px) rotateX(-54deg); padding: 2px 8px; border-radius: 6px; font-size: 12px; line-height: 16px; white-space: nowrap; background: var(--bg); color: var(--text); border: 1px solid var(--border)">OrderRepo</span>
+<span class="mono" style="position: absolute; left: 54px; top: 158px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(10px) rotateX(-54deg); padding: 2px 8px; border-radius: 6px; font-size: 12px; line-height: 16px; white-space: nowrap; background: var(--bg); color: var(--text); border: 1px solid var(--border)">listOrders()</span>
+<span class="mono" style="position: absolute; left: 165px; top: 126px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(10px) rotateX(-54deg); padding: 2px 8px; border-radius: 6px; font-size: 12px; line-height: 16px; white-space: nowrap; background: var(--sel); color: var(--sel-ink); border: 1px solid var(--sel); font-weight: 600">applyDiscount()</span>
+<span class="mono" style="position: absolute; left: 282px; top: 158px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(10px) rotateX(-54deg); padding: 2px 8px; border-radius: 6px; font-size: 12px; line-height: 16px; white-space: nowrap; background: var(--bg); color: var(--text); border: 1px solid var(--border)">save()</span>
+</div>
+</div>
+
+<section aria-label="Code peek" style="flex: none; box-sizing: border-box; margin: 0 12px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--panel)">
+<div style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--border)">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column"><h2 class="cap">Code · lines 12–17</h2><span class="mono" style="font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">api/orders/service.js</span></div>
+<button type="button" style="flex: none; height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--accent); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap">Open full code</button>
+</div>
+<div class="mono" style="padding: 2px 0; font-size: 11.5px; line-height: 24px; background: var(--bg)">
+<button type="button" style="display: flex; align-items: center; width: 100%; height: 24px; padding: 0 10px 0 4px; border: 0; background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); color: var(--text); text-align: left; cursor: pointer"><span style="width: 24px; flex: none; text-align: right; padding-right: 6px; color: var(--accent)">12</span><span aria-hidden="true" style="width: 16px; flex: none; display: flex; align-items: center"><span style="width: 9px; height: 9px; border-radius: 50%; background: var(--puck)"></span></span><span style="white-space: pre">  applyDiscount(order) {</span></button>
+<button type="button" style="display: flex; align-items: center; width: 100%; height: 24px; padding: 0 10px 0 4px; border: 0; background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); color: var(--text); text-align: left; cursor: pointer"><span style="width: 24px; flex: none; text-align: right; padding-right: 6px; color: var(--accent)">13</span><span aria-hidden="true" style="width: 16px; flex: none"></span><span style="white-space: pre">    const rule = this.rules.for(order.customer);</span></button>
+<button type="button" aria-current="true" style="display: flex; align-items: center; width: 100%; height: 24px; padding: 0 10px 0 4px; border: 0; background: var(--accent-strong); box-shadow: inset 3px 0 0 var(--sel); color: var(--text); font-weight: 600; text-align: left; cursor: pointer"><span style="width: 24px; flex: none; text-align: right; padding-right: 6px; color: var(--text)">14</span><span aria-hidden="true" style="width: 16px; flex: none; display: flex; align-items: center"><span style="width: 9px; height: 9px; box-sizing: border-box; border: 2px solid var(--lit); border-radius: 2px; background: var(--panel2)"></span></span><span style="white-space: pre">    if (!rule) return order;</span></button>
+<button type="button" style="display: flex; align-items: center; width: 100%; height: 24px; padding: 0 10px 0 4px; border: 0; background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); color: var(--text); text-align: left; cursor: pointer"><span style="width: 24px; flex: none; text-align: right; padding-right: 6px; color: var(--accent)">15</span><span aria-hidden="true" style="width: 16px; flex: none"></span><span style="white-space: pre">    order.total = rule.apply(order.total);</span></button>
+<button type="button" style="display: flex; align-items: center; width: 100%; height: 24px; padding: 0 10px 0 4px; border: 0; background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); color: var(--text); text-align: left; cursor: pointer"><span style="width: 24px; flex: none; text-align: right; padding-right: 6px; color: var(--accent)">16</span><span aria-hidden="true" style="width: 16px; flex: none"></span><span style="white-space: pre">    return this.save(order);</span></button>
+<button type="button" style="display: flex; align-items: center; width: 100%; height: 24px; padding: 0 10px 0 4px; border: 0; background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); color: var(--text); text-align: left; cursor: pointer"><span style="width: 24px; flex: none; text-align: right; padding-right: 6px; color: var(--accent)">17</span><span aria-hidden="true" style="width: 16px; flex: none"></span><span style="white-space: pre">  }</span></button>
+</div>
+<p style="margin: 0; padding: 6px 12px 8px; border-top: 1px solid var(--border); font-size: 11px; line-height: 15px; color: var(--muted)">Tap a line: the picture goes there. Tap a shape: these lines follow.</p>
+</section>
+
+<section aria-label="Act" style="flex: none; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 0; border-top: 1px solid var(--border); background: var(--panel)">
+<h2 class="cap">At applyDiscount() · 1 to check</h2>
+<div style="display: flex; align-items: center; gap: 8px; min-height: 44px">
+<span aria-hidden="true" style="width: 20px; height: 20px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #ffffff; background: var(--bad)">1</span>
+<b style="flex: 1; min-width: 0; font-size: 12.5px; line-height: 17px">The no-discount turn is never run</b>
+<button type="button" style="flex: none; height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; cursor: pointer">Simulate</button>
+<button type="button" style="flex: none; height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; font-size: 12px; font-weight: 600; cursor: pointer">Prompt</button>
+</div>
+<div style="display: flex; align-items: center; gap: 6px">
+<a href="Panels.dc.html" style="flex: 1; height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 12px; font-weight: 600; text-decoration: none">Coverage</a>
+<a href="Panels.dc.html" style="flex: 1; height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 12px; font-weight: 600; text-decoration: none">API</a>
+<a href="Panels.dc.html" style="flex: 1.4; height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 12px; font-weight: 700; text-decoration: none; white-space: nowrap">Fix queue · 2</a>
+</div>
+</section>
+
+<section aria-label="Journey, step by step" style="flex: none; box-sizing: border-box; height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-top: 1px solid var(--border); background: var(--panel)">
+<button type="button" aria-label="Previous step" style="flex: none; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); font-size: 16px; cursor: pointer">‹</button>
+<button type="button" aria-label="Next step" style="flex: none; width: 44px; height: 44px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 16px; font-weight: 700; cursor: pointer">›</button>
+<div style="flex: 1; min-width: 0; font-size: 12px; line-height: 16px"><b>Step 4 of 8</b> · applyDiscount() asks for the rule</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":420,"height":960}}'>
+class Component extends DCLogic { renderVals() { return { themeClass: (this.props.theme ?? 'dark') === 'light' ? 'light' : '' }; } }
+</script>
+</body>
+</html>

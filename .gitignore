@@ -75,9 +75,8 @@ worker/secrets.json
 # Strategy, competitor analysis, pitch decks, GTM research — operator-only; this repo is public
 docs/private/
 
-# Runtime workspace/session data (transient)
-.builderforce/*
-!.builderforce/builderforce.json
+# Runtime session data (transient). The rest of .builderforce/ is committed; its machine-local
+# output is listed in .builderforce/.gitignore (managed by the extension).
 .builderforce/sessions/
 agent-runtime/.builderforce/
 agent-runtime/.builderforce/sessions/

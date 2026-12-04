@@ -12678,6 +12678,10 @@
       "tags": "Etiquetas"
     },
     "posts": {
+      "work-across-all-your-repositories": {
+        "title": "Trabaja con todos tus repositorios a la vez",
+        "description": "Abre la carpeta que contiene tus repositorios y el agente usa las reglas, los hooks y la arquitectura de cada repo, cada uno en su repo. La carpeta .builderforce ahora está pensada para confirmarse en git, así que viaja con un git clone a todo tu equipo."
+      },
       "how-to-run-effective-one-on-ones": {
         "title": "Cómo dirigir reuniones 1:1 eficaces (y hacer seguimiento de verdad)",
         "description": "Una guía para responsables sobre reuniones 1:1 que generan confianza y sacan a la luz los problemas pronto: la cadencia, la agenda, quién lleva la conversación y cómo hacer seguimiento de las acciones para que nada se pierda."

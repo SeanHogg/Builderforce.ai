@@ -12678,6 +12678,10 @@
       "tags": "Schlagwörter"
     },
     "posts": {
+      "work-across-all-your-repositories": {
+        "title": "Mit allen Ihren Repositories gleichzeitig arbeiten",
+        "description": "Öffnen Sie den Ordner, der Ihre Repositories enthält, und der Agent nutzt die Regeln, Hooks und die Architektur jedes Repos, jeweils in diesem Repo. Der .builderforce-Ordner ist jetzt zum Einchecken gedacht und wandert mit einem git clone zu Ihrem ganzen Team."
+      },
       "how-to-run-effective-one-on-ones": {
         "title": "So führen Sie wirksame 1:1-Gespräche (und verfolgen die Umsetzung wirklich)",
         "description": "Ein Leitfaden für Führungskräfte zu 1:1-Gesprächen, die Vertrauen aufbauen und Probleme früh sichtbar machen – der Rhythmus, die Agenda, wer das Gespräch trägt und wie Sie Aufgaben nachverfolgen, damit nichts durchrutscht."

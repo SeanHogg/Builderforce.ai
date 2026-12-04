@@ -10,6 +10,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { DIRECTIVES_DIR, HOOKS_FILE, RULES_FILE, commandsDigest, parseHooksFile, type WorkspaceHook } from "./hookConfig";
+import { builderforceScopes, type BuilderforceScope } from "../workspace/builderforceScopes";
 
 export interface WorkspaceDirectives {
   hooks: WorkspaceHook[];
@@ -19,9 +20,19 @@ export interface WorkspaceDirectives {
   rules: string;
   /** Fingerprint of the commands the hooks would run ('' when none). */
   digest: string;
+  /** The files that contributed, by scope (`rel` '' = the open folder) — so a problem can open the right one. */
+  sources: DirectiveSource[];
 }
 
-export const NO_DIRECTIVES: WorkspaceDirectives = { hooks: [], problems: [], rules: "", digest: "" };
+export interface DirectiveSource {
+  rel: string;
+  /** Absolute path of a contributing `hooks.json` / `rules.md`. */
+  file: string;
+  /** This hooks file had entries skipped. */
+  hasProblems: boolean;
+}
+
+export const NO_DIRECTIVES: WorkspaceDirectives = { hooks: [], problems: [], rules: "", digest: "", sources: [] };
 
 interface Cached<T> {
   version: string;
@@ -52,14 +63,66 @@ export function directivesPath(root: string, file: typeof HOOKS_FILE | typeof RU
   return path.join(root, DIRECTIVES_DIR, file);
 }
 
-/** The workspace's directives, or none when no folder is open. */
-export async function loadWorkspaceDirectives(root: string): Promise<WorkspaceDirectives> {
-  if (!root) return NO_DIRECTIVES;
+interface ScopeDirectives {
+  scope: BuilderforceScope;
+  hooks: WorkspaceHook[];
+  problems: string[];
+  rules: string;
+}
+
+/** One scope's own `.builderforce/` files. */
+async function readScope(scope: BuilderforceScope): Promise<ScopeDirectives> {
   const [parsed, rules] = await Promise.all([
-    readVersioned(directivesPath(root, HOOKS_FILE), { hooks: [], problems: [] }, parseHooksFile),
-    readVersioned(directivesPath(root, RULES_FILE), "", (raw) => raw.trim()),
+    readVersioned(directivesPath(scope.root, HOOKS_FILE), { hooks: [], problems: [] }, parseHooksFile),
+    readVersioned(directivesPath(scope.root, RULES_FILE), "", (raw) => raw.trim()),
   ]);
-  return { hooks: parsed.hooks, problems: parsed.problems, rules, digest: commandsDigest(parsed.hooks) };
+  return { scope, hooks: parsed.hooks, problems: parsed.problems, rules };
+}
+
+/** The sections of a container's rules: its own, then each checkout's under a heading naming where it applies. */
+function aggregateRules(parts: readonly ScopeDirectives[]): string {
+  return parts
+    .filter((p) => p.rules)
+    .map((p) =>
+      p.scope.kind === "folder"
+        ? `## Workspace rules\n\n${p.rules}`
+        : `## Rules for ${p.scope.rel}/\n\nThese apply to files under \`${p.scope.rel}/\`.\n\n${p.rules}`)
+    .join("\n\n");
+}
+
+/** A checkout's hook, told where it lives: it runs there, and its id is unique across scopes. */
+function scopedHook(hook: WorkspaceHook, scope: BuilderforceScope): WorkspaceHook {
+  return { ...hook, id: `${scope.rel}/${hook.id}`, cwd: scope.root, scope: scope.rel };
+}
+
+function aggregate(parts: readonly ScopeDirectives[]): WorkspaceDirectives {
+  const hooks = parts.flatMap((p) => (p.scope.kind === "folder" ? p.hooks : p.hooks.map((h) => scopedHook(h, p.scope))));
+  const problems = parts.flatMap((p) =>
+    p.scope.kind === "folder" ? p.problems : p.problems.map((m) => `${p.scope.rel}/${DIRECTIVES_DIR}/${HOOKS_FILE}: ${m}`));
+  const sources = parts.flatMap((p) => [
+    ...(p.hooks.length > 0 || p.problems.length > 0
+      ? [{ rel: p.scope.rel, file: directivesPath(p.scope.root, HOOKS_FILE), hasProblems: p.problems.length > 0 }]
+      : []),
+    ...(p.rules ? [{ rel: p.scope.rel, file: directivesPath(p.scope.root, RULES_FILE), hasProblems: false }] : []),
+  ]);
+  return { hooks, problems, rules: aggregateRules(parts), digest: commandsDigest(hooks), sources };
+}
+
+/**
+ * The workspace's directives, or none when no folder is open. A repository reads its own
+ * `.builderforce/`; a container (`builderforceScopes`) reads its own AND every checkout's.
+ */
+export async function loadWorkspaceDirectives(openRoot: string): Promise<WorkspaceDirectives> {
+  if (!openRoot) return NO_DIRECTIVES;
+  const scopes = await builderforceScopes(openRoot);
+  const parts = await Promise.all(scopes.map(readScope));
+  if (parts.length === 1) {
+    // Today's result, byte for byte: bare rules text, unprefixed problems, an unscoped digest.
+    const only = parts[0]!;
+    const base = aggregate(parts);
+    return { ...base, rules: only.rules };
+  }
+  return aggregate(parts);
 }
 
 /** Forget every cached read — a test, or a workspace switch. */

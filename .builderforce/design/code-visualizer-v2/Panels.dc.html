@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panels — Coverage, Patterns, API, Simulate, Resolve</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.cv{--bg:#0f1218;--panel:#161a22;--panel2:#1d222c;--raise:#262c38;--border:#2e3544;--text:#e7e9ef;--muted:#a0a9ba;--faint:#7d879a;--accent:#5b95ff;--accent-soft:rgba(91,149,255,.16);--accent-strong:rgba(91,149,255,.30);--on-accent:#0a1226;--ok:#34c38f;--ok-top:#8fe3c2;--ok-side:#1d7a58;--warn:#f0a03c;--warn-top:#f8cf95;--warn-side:#9a6115;--bad:#ef5b64;--puck:#e6eaf2;--puck-side:#8a94a8;--floor:#141a26;--room:#1b2333;--hall:#2b3549;--lit:#5b95ff;--sel:#ffffff;--sel-ink:#10141c;--edge:#6f7b90;--violation:#f87171;font-family:Inter,system-ui,sans-serif;color:var(--text);background:var(--bg)}
+.cv.light{--bg:#f1f5f9;--panel:#ffffff;--panel2:#f7f9fc;--raise:#eef2f7;--border:#d6dce6;--text:#0f172a;--muted:#475569;--faint:#64748b;--accent:#2d60ff;--accent-soft:rgba(45,96,255,.10);--accent-strong:rgba(45,96,255,.22);--on-accent:#ffffff;--ok:#10a36f;--ok-top:#6fd3ad;--ok-side:#0b6e4b;--warn:#e08a1e;--warn-top:#f6c583;--warn-side:#93580d;--bad:#c62f3a;--puck:#475569;--puck-side:#1e293b;--floor:#e6ebf2;--room:#dbe3ee;--hall:#b9c4d4;--lit:#2d60ff;--sel:#0f172a;--sel-ink:#ffffff;--edge:#7c8799;--violation:#b91c1c}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:var(--accent)}a:hover{color:var(--text)}
+.cv button{font:inherit;color:inherit}
+.cv .mk{transition:left .45s ease,top .45s ease,width .45s ease,height .45s ease,box-shadow .25s ease}
+.cap{margin:0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){.cv .mk{transition:none}}
+</style>
+<style>
+.cv{--add:rgba(52,195,143,.16);--del:rgba(239,91,100,.16)}
+.cv.light{--add:rgba(16,163,111,.14);--del:rgba(198,47,58,.12)}
+.cv .card{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--border);border-radius:12px;background:var(--panel);overflow:hidden;font-size:11.5px;line-height:16px}
+.cv .ch{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border)}
+.cv .cb{flex:1;min-height:0;padding:8px 10px;display:flex;flex-direction:column;gap:7px;overflow:hidden}
+.cv .cf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 10px;border-top:1px solid var(--border);background:var(--panel2)}
+.cv .xb{width:24px;height:24px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--border);border-radius:6px;background:transparent;cursor:pointer}
+.cv .fc{display:inline-flex;align-items:center;height:18px;padding:0 7px;border:0;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:10.5px;font-weight:500;cursor:pointer;white-space:nowrap}
+.cv .b{display:inline-flex;align-items:center;height:26px;padding:0 9px;border-radius:7px;border:1px solid var(--border);background:transparent;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.cv .bp{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.cv .pv{font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.cv .pd{color:var(--ok)}
+.cv .ph{color:var(--warn)}
+.cv .pr{color:var(--accent)}
+.cv .lab{font-size:10.5px;line-height:14px;color:var(--muted)}
+.cv .row{display:flex;align-items:center;gap:6px}
+.cv .box{border:1px solid var(--border);border-radius:8px;background:var(--bg)}
+.cv .pin{width:18px;height:18px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#ffffff;background:var(--bad)}
+.cv .seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}
+.cv .seg button{height:22px;padding:0 8px;border:0;border-radius:6px;background:transparent;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
+.cv .seg button[aria-pressed="true"],.cv .seg button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+</style>
+</helmet>
+<div class="cv {{themeClass}}" style="width: 1440px; height: 900px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; padding: 14px; overflow: hidden; font-size: 13px; line-height: 18px">
+
+<header style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 700">Panels open over the picture; the code never leaves</h1>
+<p style="margin: 0; color: var(--muted); font-size: 13px">Every row in a panel carries a file:line chip. Choosing one moves the code pane and the picture together.</p>
+</header>
+
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 14px">
+
+<!-- 1 COVERAGE -->
+<section class="card" aria-label="Coverage">
+<div class="ch"><div style="flex: 1; min-width: 0"><h2 class="cap">Coverage</h2><div class="lab">What the tests reach, and what they miss</div></div><button type="button" class="xb" aria-label="Close Coverage panel"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill: none; stroke: var(--muted); stroke-width: 1.6"><path d="M2 2l8 8M10 2l-8 8"></path></svg></button></div>
+<div class="cb">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<div class="box" style="padding: 6px 7px; display: flex; flex-direction: column; gap: 3px"><span class="lab">Packages measuring coverage</span><b style="font-size: 16px; line-height: 20px">1 of 3</b><span class="pv pd" style="align-self: flex-start">deterministic</span></div>
+<div class="box" style="padding: 6px 7px; display: flex; flex-direction: column; gap: 3px"><span class="lab">Lines reached by a test</span><span style="font-size: 12px; font-weight: 700; line-height: 20px">Not set up</span><span class="row" style="gap: 4px"><span class="pv pr">runtime</span><a href="#" style="font-size: 10.5px">why</a></span></div>
+<div class="box" style="padding: 6px 7px; display: flex; flex-direction: column; gap: 3px"><span class="lab">Complex functions no test reaches</span><b style="font-size: 16px; line-height: 20px; color: var(--warn)">2</b><span class="pv ph" style="align-self: flex-start">heuristic</span></div>
+<div class="box" style="padding: 6px 7px; display: flex; flex-direction: column; gap: 3px"><span class="lab">End-to-end tests</span><b style="font-size: 16px; line-height: 20px">1</b><span class="pv pd" style="align-self: flex-start">deterministic</span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div class="lab"><b style="color: var(--text)">Complex code that tests do not reach</b></div>
+<div class="row" style="align-items: stretch; gap: 4px">
+<span class="lab" aria-hidden="true" style="writing-mode: vertical-rl; transform: rotate(180deg); text-align: center">more complex</span>
+<div style="position: relative; flex: 1; height: 76px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 50%; height: 50%; background: var(--del); border-right: 1px dashed var(--bad); border-bottom: 1px dashed var(--bad)"></div>
+<span class="mono" style="position: absolute; left: 4px; bottom: 2px; font-size: 10px; color: var(--muted)">danger zone: top left</span>
+<span aria-hidden="true" style="position: absolute; left: 14%; top: 12%; width: 9px; height: 9px; border-radius: 50%; background: var(--warn)"></span><span class="mono" style="position: absolute; left: 14%; top: 8%; margin-left: 13px; font-size: 10px">applyDiscount()</span>
+<span aria-hidden="true" style="position: absolute; left: 30%; top: 38%; width: 9px; height: 9px; border-radius: 50%; background: var(--warn)"></span><span class="mono" style="position: absolute; left: 30%; top: 34%; margin-left: 13px; font-size: 10px">listOrders()</span>
+<span aria-hidden="true" style="position: absolute; left: 78%; top: 66%; width: 9px; height: 9px; border-radius: 50%; background: var(--ok)"></span><span class="mono" style="position: absolute; right: 4px; top: 54%; font-size: 10px; color: var(--muted)">OrderRepo</span>
+</div>
+</div>
+<div class="lab" style="text-align: center">less tested to more tested</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div class="lab"><b style="color: var(--text)">Gaps to close, riskiest first</b></div>
+<div class="box row" style="padding: 4px 6px; justify-content: space-between"><span class="row"><b class="mono" style="font-size: 11px">applyDiscount()</b><button type="button" class="fc">service.js:14</button></span><span class="row"><button type="button" class="b" style="height: 22px">Run with values</button><button type="button" class="b" style="height: 22px">Prompt tests</button></span></div>
+<div class="box row" style="padding: 4px 6px; justify-content: space-between"><span class="row"><b class="mono" style="font-size: 11px">listOrders()</b><button type="button" class="fc">service.js:8</button></span><span class="row"><button type="button" class="b" style="height: 22px">Run with values</button><button type="button" class="b" style="height: 22px">Prompt tests</button></span></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div class="lab"><b style="color: var(--text)">Test shape</b></div>
+<div class="row" style="gap: 2px; height: 20px">
+<div style="flex: 4; height: 20px; display: flex; align-items: center; padding: 0 6px; border-radius: 4px 0 0 4px; background: var(--accent-strong); font-size: 10.5px; font-weight: 600">Unit 4</div>
+<div style="flex: 2; height: 20px; display: flex; align-items: center; padding: 0 6px; background: var(--accent-soft); font-size: 10.5px; font-weight: 600">Integration 1</div>
+<div style="flex: 2; height: 20px; display: flex; align-items: center; padding: 0 6px; border-radius: 0 4px 4px 0; background: var(--panel2); border: 1px solid var(--border); box-sizing: border-box; font-size: 10.5px; font-weight: 600">End-to-end 1</div>
+</div>
+</div>
+</div>
+<div class="cf"><button type="button" class="b bp">Apply: turn on v8 coverage</button><span class="lab">Lines reached will then be measured.</span></div>
+</section>
+
+<!-- 2 PATTERNS -->
+<section class="card" aria-label="Patterns">
+<div class="ch"><div style="flex: 1; min-width: 0"><h2 class="cap">Patterns</h2><div class="lab">Which designs are used, and where they go wrong</div></div><button type="button" class="xb" aria-label="Close Patterns panel"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill: none; stroke: var(--muted); stroke-width: 1.6"><path d="M2 2l8 8M10 2l-8 8"></path></svg></button></div>
+<div class="cb">
+<div role="table" aria-label="Pattern family by layer" style="display: grid; grid-template-columns: 72px repeat(5, minmax(0, 1fr)); gap: 2px; font-size: 10px">
+<div role="row" style="display: contents"><span role="columnheader"></span><span role="columnheader" class="lab" style="font-size: 9.5px">Entry</span><span role="columnheader" class="lab" style="font-size: 9.5px">Presentation</span><span role="columnheader" class="lab" style="font-size: 9.5px">Application</span><span role="columnheader" class="lab" style="font-size: 9.5px">Domain</span><span role="columnheader" class="lab" style="font-size: 9.5px">Infrastructure</span></div>
+<div role="row" style="display: contents"><span role="rowheader" class="lab" style="line-height: 20px">Creational</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-soft)">1</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span></div>
+<div role="row" style="display: contents"><span role="rowheader" class="lab" style="line-height: 20px">Structural</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-soft)">1</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-strong)">2</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-soft)">1</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-strong)">2</span></div>
+<div role="row" style="display: contents"><span role="rowheader" class="lab" style="line-height: 20px">Behavioural</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-soft)">1</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-strong)">2</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span></div>
+<div role="row" style="display: contents"><span role="rowheader" class="lab" style="line-height: 20px">Enterprise</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-soft)">1</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-strong)">2</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-soft)">1</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-soft)">1</span></div>
+<div role="row" style="display: contents"><span role="rowheader" class="lab" style="line-height: 20px">Anti-pattern</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span><span role="cell" style="height: 20px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-soft); border: 2px solid var(--warn); font-weight: 700">1</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span><span role="cell" style="height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--panel2)">0</span></div>
+</div>
+<div class="lab">Darker means more found in that layer. Outlined means something to fix.</div>
+
+<div class="box" style="padding: 8px; display: flex; flex-direction: column; gap: 6px; border-color: var(--warn)">
+<div class="row" style="justify-content: space-between">
+<span class="row"><input type="checkbox" id="gm" checked style="margin: 0; width: 15px; height: 15px; accent-color: var(--accent)"><label for="gm" style="font-weight: 700; font-size: 12px">God module</label><span class="pv ph">Heuristic</span></span>
+<button type="button" class="fc">service.js:4</button>
+</div>
+<div style="display: grid; grid-template-columns: 112px minmax(0, 1fr) 62px; gap: 4px 6px; align-items: center">
+<span class="lab">Lines</span><div style="position: relative; height: 8px; border-radius: 4px; background: var(--panel2)"><div style="width: 91%; height: 8px; border-radius: 4px; background: var(--warn)"></div><div aria-hidden="true" style="position: absolute; left: 66.6%; top: -3px; width: 2px; height: 14px; background: var(--text)"></div></div><span class="mono" style="font-size: 10px">412 / 300</span>
+<span class="lab">Exports</span><div style="position: relative; height: 8px; border-radius: 4px; background: var(--panel2)"><div style="width: 73%; height: 8px; border-radius: 4px; background: var(--warn)"></div><div aria-hidden="true" style="position: absolute; left: 66.6%; top: -3px; width: 2px; height: 14px; background: var(--text)"></div></div><span class="mono" style="font-size: 10px">11 / 10</span>
+<span class="lab">Worst function complexity</span><div style="position: relative; height: 8px; border-radius: 4px; background: var(--panel2)"><div style="width: 60%; height: 8px; border-radius: 4px; background: var(--ok)"></div><div aria-hidden="true" style="position: absolute; left: 66.6%; top: -3px; width: 2px; height: 14px; background: var(--text)"></div></div><span class="mono" style="font-size: 10px">9 / 10</span>
+</div>
+<div style="font-size: 11px; line-height: 15px"><b>Why:</b> <span style="color: var(--muted)">api/orders/ holds too much, so every change touches it.</span></div>
+<div style="font-size: 11px; line-height: 15px"><b>Good looks like:</b> <span style="color: var(--muted)">one job per module, each under its limit.</span></div>
+<div class="row"><button type="button" class="b" style="height: 24px">Fix</button><button type="button" class="b" style="height: 24px">Show in Tower</button></div>
+</div>
+</div>
+<div class="cf"><span class="lab" style="flex: 1">1 selected · nothing changes until you apply</span><button type="button" class="b bp">Preview 1 fix</button></div>
+</section>
+
+<!-- 3 API -->
+<section class="card" aria-label="API">
+<div class="ch"><div style="flex: 1; min-width: 0"><h2 class="cap">API</h2><div class="lab">The endpoints this system offers, and how well they are covered</div></div><button type="button" class="xb" aria-label="Close API panel"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill: none; stroke: var(--muted); stroke-width: 1.6"><path d="M2 2l8 8M10 2l-8 8"></path></svg></button></div>
+<div class="cb">
+<div role="list" aria-label="Endpoints" style="display: flex; flex-direction: column; gap: 3px">
+<div role="listitem" class="row" style="height: 26px; padding: 0 6px; border-radius: 6px; background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent)"><span class="mono pv pr" style="width: 30px; text-align: center; box-sizing: border-box">GET</span><b class="mono" style="font-size: 11.5px; flex: 1">/orders</b><span class="lab">in contract</span><span class="row" style="gap: 4px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--ok)"></span><span class="lab" style="color: var(--text)">tested</span></span></div>
+<div role="listitem" class="row" style="height: 26px; padding: 0 6px"><span class="mono pv ph" style="width: 30px; text-align: center; box-sizing: border-box">POST</span><span class="mono" style="font-size: 11.5px; flex: 1">/orders</span><span class="lab">in contract</span><span class="row" style="gap: 4px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--warn)"></span><span class="lab" style="color: var(--text)">untested</span></span></div>
+<div role="listitem" class="row" style="height: 26px; padding: 0 6px"><span class="mono pv pr" style="width: 30px; text-align: center; box-sizing: border-box">GET</span><span class="mono" style="font-size: 11.5px; flex: 1">/health</span><span class="lab" style="color: var(--warn)">undocumented</span><span class="row" style="gap: 4px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--ok)"></span><span class="lab" style="color: var(--text)">tested</span></span></div>
+</div>
+<div class="box" style="padding: 8px; display: flex; flex-direction: column; gap: 6px">
+<div class="row" style="justify-content: space-between"><b class="mono" style="font-size: 12px">GET /orders</b><span class="pv pd">deterministic</span></div>
+<div class="row" style="align-items: flex-start"><span class="lab" style="width: 78px; flex: none">Parameters</span><span style="font-size: 11px"><span class="mono">customer</span> <span class="lab">query · text · required</span></span></div>
+<div class="row" style="align-items: flex-start"><span class="lab" style="width: 78px; flex: none">Responses tested</span><span class="row" style="font-size: 11px; gap: 10px"><span class="row" style="gap: 4px"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" style="fill: none; stroke: var(--ok); stroke-width: 2"><path d="M2 6.5l3 3 5-6"></path></svg><span class="mono">200</span></span><span class="row" style="gap: 4px"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" style="fill: none; stroke: var(--bad); stroke-width: 2"><path d="M2 2l8 8M10 2l-8 8"></path></svg><span class="mono">404</span><span class="lab">not tested</span></span></span></div>
+<div class="row"><span class="lab" style="width: 78px; flex: none">Who calls it</span><button type="button" class="fc">router.js:5</button><span class="lab">go() sends /orders here</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div class="row"><span class="lab"><b style="color: var(--text)">Try it</b></span><span class="pv ph">sandbox</span></div>
+<div class="row"><label for="tryurl" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Request URL</label><input id="tryurl" value="/orders?customer=7" readonly class="mono" style="flex: 1; min-width: 0; height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); color: var(--text); font-size: 11px"><button type="button" class="b bp">Send</button></div>
+<div class="lab">Runs against a throwaway copy. Nothing real is changed.</div>
+</div>
+</div>
+</div>
+<div class="cf"><button type="button" class="b">Copy as curl</button><button type="button" class="b">Export OpenAPI</button><button type="button" class="b">Export Postman</button><button type="button" class="b bp">Contract tests</button></div>
+</section>
+
+<!-- 4 SIMULATE -->
+<section class="card" aria-label="Simulate">
+<div class="ch"><div style="flex: 1; min-width: 0"><h2 class="cap">Simulate</h2><div class="lab">Walk applyDiscount() with values. The code pane is the stepper.</div></div><button type="button" class="xb" aria-label="Close Simulate panel"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill: none; stroke: var(--muted); stroke-width: 1.6"><path d="M2 2l8 8M10 2l-8 8"></path></svg></button></div>
+<div class="cb">
+<div class="row" style="justify-content: space-between"><div class="seg" role="group" aria-label="Wording"><button type="button" aria-pressed="true">Plain words</button><button type="button" aria-pressed="false">Developer</button></div><span class="lab">Simulated, not executed</span></div>
+<div style="display: grid; grid-template-columns: 90px minmax(0, 1fr) 110px; gap: 6px; align-items: end">
+<div style="display: flex; flex-direction: column; gap: 2px"><label class="lab" for="cust">Customer number</label><input id="cust" value="7" readonly class="mono" style="height: 24px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font-size: 11px; width: 100%"></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="lab" id="dlab">Does this customer have a discount?</span><div class="seg" role="group" aria-labelledby="dlab" style="align-self: flex-start"><button type="button" aria-pressed="false">Yes</button><button type="button" aria-pressed="true">No</button></div></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><label class="lab" for="from">Start from</label><select id="from" style="height: 24px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font-size: 11px; width: 100%"><option style="background: var(--panel); color: var(--text)">Last recorded visit</option><option style="background: var(--panel); color: var(--text)">Empty values</option><option style="background: var(--panel); color: var(--text)">A saved test</option></select></div>
+</div>
+<div class="row" style="align-items: stretch; gap: 8px; flex: 1; min-height: 0">
+<div class="mono" style="flex: 0 0 292px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); padding: 4px 0; font-size: 10.5px; line-height: 14px; overflow: hidden">
+<div class="row" style="padding: 0 6px 3px; justify-content: space-between; border-bottom: 1px solid var(--border); margin-bottom: 3px"><span style="font-size: 10px; color: var(--muted)">api/orders/service.js</span><button type="button" class="fc">service.js:14</button></div>
+<div style="display: flex"><span style="width: 24px; text-align: right; padding-right: 6px; color: var(--faint)">12</span><span style="white-space: pre">  applyDiscount(order) {</span></div>
+<div style="padding-left: 24px; font-family: Inter, system-ui, sans-serif; font-style: italic; color: var(--muted)">order = total 80, customer 7</div>
+<div style="display: flex"><span style="width: 24px; text-align: right; padding-right: 6px; color: var(--faint)">13</span><span style="white-space: pre">    const rule = this.rules.for(order.customer);</span></div>
+<div style="padding-left: 24px; font-family: Inter, system-ui, sans-serif; font-style: italic; color: var(--muted)">rule = none</div>
+<div style="display: flex; background: var(--accent-strong); box-shadow: inset 3px 0 0 var(--sel); font-weight: 600"><span style="width: 24px; text-align: right; padding-right: 6px; color: var(--accent)">14</span><span style="white-space: pre">    if (!rule) return order;</span></div>
+<div style="padding-left: 24px; font-family: Inter, system-ui, sans-serif; font-style: italic; color: var(--muted)">no rule, so the order is handed back</div>
+<div style="display: flex; opacity: .7"><span style="width: 24px; text-align: right; padding-right: 6px; color: var(--faint)">15</span><span style="white-space: pre">    order.total = rule.apply(order.total);</span></div>
+<div style="padding-left: 24px; font-family: Inter, system-ui, sans-serif; font-style: italic; color: var(--muted)">skipped</div>
+<div style="display: flex; opacity: .7"><span style="width: 24px; text-align: right; padding-right: 6px; color: var(--faint)">16</span><span style="white-space: pre">    return this.save(order);</span></div>
+<div style="padding-left: 24px; font-family: Inter, system-ui, sans-serif; font-style: italic; color: var(--muted)">skipped</div>
+<div style="display: flex; opacity: .7"><span style="width: 24px; text-align: right; padding-right: 6px; color: var(--faint)">17</span><span style="white-space: pre">  }</span></div>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+<div class="box" style="padding: 5px 6px"><div class="lab"><b style="color: var(--text)">Variables at line 14</b></div><div class="mono" style="font-size: 10.5px; line-height: 15px">order.total <b>80</b><br>rule <b>none</b></div></div>
+<div class="box" style="padding: 5px 6px; border-color: var(--ok)"><div class="lab">Result</div><b style="font-size: 11.5px">order returned as is</b></div>
+</div>
+</div>
+<div class="row" style="flex-wrap: wrap"><button type="button" class="b" style="height: 24px">Reset</button><button type="button" class="b" style="height: 24px">◀ Step</button><button type="button" class="b bp" style="height: 24px">Step ▶</button><button type="button" class="b" style="height: 24px">Run to end</button><span class="lab" style="margin-left: auto"><b style="color: var(--text)">Step 2 of 4</b></span></div>
+</div>
+<div class="cf"><button type="button" class="b bp">Save this walk as a test</button><span class="lab">Recorded values: not set up</span></div>
+</section>
+
+<!-- 5 RESOLVE -->
+<section class="card" aria-label="Resolve">
+<div class="ch"><div style="flex: 1; min-width: 0"><h2 class="cap">Resolve</h2><div class="lab">Fix it on a branch, check it, then merge</div></div><button type="button" class="xb" aria-label="Close Resolve panel"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill: none; stroke: var(--muted); stroke-width: 1.6"><path d="M2 2l8 8M10 2l-8 8"></path></svg></button></div>
+<div class="cb" style="gap: 6px">
+<div class="row"><span class="pin" aria-hidden="true">1</span><b style="font-size: 12px; flex: 1">No test reaches OrderService</b><span class="pv pd">deterministic</span></div>
+<div class="row" style="justify-content: space-between"><div class="seg" role="tablist" aria-label="Fix kind"><button type="button" role="tab" aria-selected="true">Deterministic fix</button><button type="button" role="tab" aria-selected="false">Prompt</button></div><div class="seg" role="group" aria-label="Compare"><button type="button" aria-pressed="false">Before</button><button type="button" aria-pressed="true">After</button></div></div>
+<div class="box mono" style="font-size: 10.5px; line-height: 14px; overflow: hidden">
+<div class="row" style="padding: 3px 6px; border-bottom: 1px solid var(--border); justify-content: space-between"><span>api/orders/service.test.js <span style="color: var(--ok)">new</span></span><button type="button" class="fc">service.test.js:1</button></div>
+<div style="padding: 0 6px; background: var(--add); white-space: pre">+ import { OrderService } from './service.js';</div>
+<div style="padding: 0 6px; background: var(--add); white-space: pre">+ test('no discount returns the order', () =&gt; {</div>
+<div style="padding: 0 6px; background: var(--add); white-space: pre">+   /* walks line 14 */ });</div>
+<div class="row" style="padding: 3px 6px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border)"><span>package.json</span></div>
+<div style="padding: 0 6px; background: var(--del); white-space: pre">- "test": "echo no tests"</div>
+<div style="padding: 0 6px; background: var(--add); white-space: pre">+ "test": "node --test"</div>
+</div>
+<ol aria-label="Progress" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px">
+<li style="display: flex; flex-direction: column; gap: 2px; align-items: flex-start"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 50%; background: var(--ok)"></span><span class="lab" style="font-size: 10px">Choose</span></li>
+<li style="display: flex; flex-direction: column; gap: 2px; align-items: flex-start"><span aria-hidden="true" style="width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--accent); background: var(--panel)"></span><span style="font-size: 10px; line-height: 13px; font-weight: 700">Preview</span></li>
+<li style="display: flex; flex-direction: column; gap: 2px; align-items: flex-start"><span aria-hidden="true" style="width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--border)"></span><span class="lab" style="font-size: 10px; line-height: 13px">Apply to branch <span class="mono">fix/order-tests</span></span></li>
+<li style="display: flex; flex-direction: column; gap: 2px; align-items: flex-start"><span aria-hidden="true" style="width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--border)"></span><span class="lab" style="font-size: 10px">Run checks</span></li>
+<li style="display: flex; flex-direction: column; gap: 2px; align-items: flex-start"><span aria-hidden="true" style="width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--border)"></span><span class="lab" style="font-size: 10px">Resolved</span></li>
+</ol>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; font-size: 11px">
+<span class="row" style="gap: 5px"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" style="fill: none; stroke: var(--ok); stroke-width: 2"><path d="M2 6.5l3 3 5-6"></path></svg>Typecheck</span>
+<span class="row" style="gap: 5px; color: var(--muted)"><span aria-hidden="true" style="width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--faint)"></span>Tests</span>
+<span class="row" style="gap: 5px; color: var(--muted)"><span aria-hidden="true" style="width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--faint)"></span>Re-scan</span>
+<span class="row" style="gap: 5px; color: var(--muted)"><span aria-hidden="true" style="width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--faint)"></span>Agent review</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<div class="lab"><b style="color: var(--text)">Fix queue · 2</b></div>
+<div class="box row" style="padding: 3px 6px"><span class="pin" aria-hidden="true">1</span><span style="flex: 1; font-size: 11px">No test reaches OrderService</span><span class="pv pr">previewing</span></div>
+<div class="box row" style="padding: 3px 6px"><span class="pin" aria-hidden="true">2</span><span style="flex: 1; font-size: 11px">No-discount turn never run</span><button type="button" class="fc">service.js:14</button><span class="pv" style="color: var(--muted)">waiting</span></div>
+</div>
+</div>
+<div class="cf"><button type="button" class="b bp">Apply to branch</button><button type="button" class="b">Undo</button><span class="lab" style="flex: 1 1 100%">Runs as you on a branch. Nothing reaches main until checks pass and you merge.</span></div>
+</section>
+
+<!-- 6 MORE -->
+<section class="card" aria-label="More panels">
+<div class="ch"><div style="flex: 1; min-width: 0"><h2 class="cap">More</h2><div class="lab">Agent runs, domains, compare and insights</div></div><button type="button" class="xb" aria-label="Close More panel"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill: none; stroke: var(--muted); stroke-width: 1.6"><path d="M2 2l8 8M10 2l-8 8"></path></svg></button></div>
+<div class="cb" style="gap: 9px">
+<div style="display: flex; flex-direction: column; gap: 5px">
+<h3 class="cap" style="font-size: 10.5px">Agent runs</h3>
+<div class="row" style="justify-content: space-between"><div class="row" style="gap: 3px" role="img" aria-label="Eight turns: six fine, one with a finding, one failed"><span style="width: 14px; height: 14px; border-radius: 3px; background: var(--ok)"></span><span style="width: 14px; height: 14px; border-radius: 3px; background: var(--ok)"></span><span style="width: 14px; height: 14px; border-radius: 3px; background: var(--ok)"></span><span style="width: 14px; height: 14px; border-radius: 3px; background: var(--warn)"></span><span style="width: 14px; height: 14px; border-radius: 3px; background: var(--ok)"></span><span style="width: 14px; height: 14px; border-radius: 3px; background: var(--ok)"></span><span style="width: 14px; height: 14px; border-radius: 3px; background: var(--bad)"></span><span style="width: 14px; height: 14px; border-radius: 3px; background: var(--panel2); border: 1px solid var(--border); box-sizing: border-box"></span></div><span class="lab"><b style="color: var(--text)">3 files touched</b> · <span class="mono">service.js</span></span></div>
+<div class="row"><button type="button" class="b" style="height: 24px">Show on graph</button><button type="button" class="b" style="height: 24px">Review</button><button type="button" class="b" style="height: 24px">Fix</button></div>
+</div>
+<div style="height: 1px; background: var(--border)"></div>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<h3 class="cap" style="font-size: 10.5px">Domains</h3>
+<div class="row" style="justify-content: space-between"><span style="font-size: 11.5px">Organise loose files by domain <span class="lab">4 files into orders and billing</span></span><span class="row"><button type="button" class="b bp" style="height: 24px">Apply</button><button type="button" class="b" style="height: 24px">Undo</button></span></div>
+</div>
+<div style="height: 1px; background: var(--border)"></div>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<h3 class="cap" style="font-size: 10.5px">Compare</h3>
+<div class="row" style="justify-content: space-between"><div class="seg" role="group" aria-label="Compare time"><button type="button" aria-pressed="false">Before</button><button type="button" aria-pressed="true">After</button></div><span class="lab">vs. the review of Nov 21</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 10px; font-size: 11px">
+<span>Classes with no test</span><span class="mono">3 to 2</span><b style="color: var(--ok)">better</b>
+<span>Complex functions no test reaches</span><span class="mono">1 to 2</span><b style="color: var(--bad)">worse</b>
+</div>
+<h3 class="cap" style="font-size: 10.5px; margin-top: 2px">Insights</h3>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<button type="button" class="box" style="text-align: left; padding: 5px 7px; cursor: pointer; display: flex; flex-direction: column; gap: 1px"><span class="lab">Nodes by kind</span><b style="font-size: 14px; line-height: 18px">41</b><span class="lab" style="color: var(--accent)">Open list</span></button>
+<button type="button" class="box" style="text-align: left; padding: 5px 7px; cursor: pointer; display: flex; flex-direction: column; gap: 1px"><span class="lab">Most depended on</span><b class="mono" style="font-size: 11.5px; line-height: 18px">OrderRepo</b><span class="lab" style="color: var(--accent)">Open graph</span></button>
+<button type="button" class="box" style="text-align: left; padding: 5px 7px; cursor: pointer; display: flex; flex-direction: column; gap: 1px"><span class="lab">Findings by kind</span><b style="font-size: 14px; line-height: 18px">2</b><span class="lab" style="color: var(--accent)">Open fix queue</span></button>
+</div>
+</div>
+</div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic { renderVals() { return { themeClass: (this.props.theme ?? 'dark') === 'light' ? 'light' : '' }; } }
+</script>
+</body>
+</html>

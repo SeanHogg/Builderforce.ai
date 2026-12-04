@@ -12678,6 +12678,10 @@
       "tags": "Étiquettes"
     },
     "posts": {
+      "work-across-all-your-repositories": {
+        "title": "Travaillez sur tous vos dépôts à la fois",
+        "description": "Ouvrez le dossier qui contient vos dépôts et l'agent utilise les règles, les hooks et l'architecture de chaque dépôt, chacun dans son dépôt. Le dossier .builderforce est désormais fait pour être versionné : il suit un git clone jusqu'à toute votre équipe."
+      },
       "how-to-run-effective-one-on-ones": {
         "title": "Comment mener des points individuels efficaces (et suivre vraiment la suite donnée)",
         "description": "Un guide pour managers sur les points individuels qui instaurent la confiance et font remonter les problèmes tôt : la cadence, l'ordre du jour, qui porte la conversation et comment suivre les actions pour que rien ne passe à la trappe."

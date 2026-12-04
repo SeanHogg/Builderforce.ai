@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start from the code — the picture follows</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#8fb6ff}a:hover{color:#bcd3ff}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; height: 820px; box-sizing: border-box; display: flex; flex-direction: column; background: #0e1219; color: #e6eaf2; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #2a3242; background: #121722">
+<div role="group" aria-label="Start from" style="display: flex; align-items: center; gap: 2px; padding: 3px; background: #0e1219; border: 1px solid #2a3242; border-radius: 9px">
+<span style="padding: 0 8px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8">Start from</span>
+<a href="Main.dc.html" style="display: flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 6px; color: #c7cfdd; font-size: 13px; font-weight: 600; text-decoration: none">A page of the app</a>
+<button type="button" aria-pressed="true" style="height: 34px; padding: 0 12px; background: #2563d9; border: 0; border-radius: 6px; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer">The code</button>
+<button type="button" style="height: 34px; padding: 0 12px; background: none; border: 0; border-radius: 6px; color: #c7cfdd; font-size: 13px; font-weight: 600; cursor: pointer">The whole system</button>
+</div>
+<label style="flex: 1 1 320px; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; background: #0e1219; border: 1px solid #2a3242; border-radius: 8px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#9aa5b8" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 L14 14"></path></svg>
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Open a file, class or function</span>
+<input type="text" value="OrderService.applyDiscount" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #e6eaf2; font-family: 'JetBrains Mono', monospace; font-size: 13px">
+<span style="font-size: 12px; color: #9aa5b8; white-space: nowrap">a file, a class or a function</span>
+</label>
+<nav aria-label="Where you are" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+<button type="button" style="min-height: 30px; padding: 0 6px; background: none; border: 0; color: #9aa5b8; font-family: inherit; font-size: 12px; cursor: pointer">starter</button><span aria-hidden="true" style="color: #6f7b90">›</span>
+<button type="button" style="min-height: 30px; padding: 0 6px; background: none; border: 0; color: #9aa5b8; font-family: inherit; font-size: 12px; cursor: pointer">api</button><span aria-hidden="true" style="color: #6f7b90">›</span>
+<button type="button" style="min-height: 30px; padding: 0 6px; background: none; border: 0; color: #9aa5b8; font-family: inherit; font-size: 12px; cursor: pointer">orders</button><span aria-hidden="true" style="color: #6f7b90">›</span>
+<button type="button" style="min-height: 30px; padding: 0 6px; background: none; border: 0; color: #9aa5b8; font-family: inherit; font-size: 12px; cursor: pointer">OrderService</button><span aria-hidden="true" style="color: #6f7b90">›</span>
+<span style="padding: 4px 8px; background: #1c2230; border: 1px solid #4c8dff; border-radius: 6px; color: #e6eaf2; font-weight: 600">applyDiscount()</span>
+</nav>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex">
+
+<section aria-label="Code" style="flex: 0 0 580px; box-sizing: border-box; border-right: 1px solid #2a3242; background: #121722; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #2a3242">
+<div style="flex: 1; min-width: 0"><div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600">api/orders/service.js</div><div style="font-size: 12px; color: #9aa5b8">Your cursor is on line 14, inside applyDiscount()</div></div>
+<button type="button" style="min-height: 32px; padding: 0 10px; background: none; border: 1px solid #2a3242; border-radius: 6px; color: #e6eaf2; font-size: 12px; font-weight: 600; cursor: pointer">Open in editor</button>
+</div>
+<div role="group" aria-label="In this file" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid #2a3242; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+<button type="button" style="display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; background: #151a24; border: 1px solid #f0a03c; border-radius: 6px; color: #e6eaf2; font-family: inherit; font-size: 12px; cursor: pointer"><span aria-hidden="true" style="width: 14px; height: 11px; box-sizing: border-box; background: #f0a03c; border-top: 3px solid #f8cf95; border-radius: 2px"></span>class OrderService</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; background: #151a24; border: 1px solid #2a3242; border-radius: 6px; color: #c7cfdd; font-family: inherit; font-size: 12px; cursor: pointer"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #e6eaf2"></span>listOrders</button>
+<button type="button" aria-pressed="true" style="display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; background: #16233f; border: 1px solid #4c8dff; border-radius: 6px; color: #e6eaf2; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 2px #4c8dff"></span>applyDiscount</button>
+<button type="button" style="display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; background: #151a24; border: 1px solid #2a3242; border-radius: 6px; color: #c7cfdd; font-family: inherit; font-size: 12px; cursor: pointer"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: #e6eaf2"></span>save</button>
+</div>
+<div style="flex: 1; min-height: 0; overflow: hidden; padding: 10px 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 21px; color: #9aa5b8; white-space: pre">
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">1</span><span style="width: 20px"></span>import { <a href="#OrderRepo">OrderRepo</a> } from './repo.js';</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">2</span><span style="width: 20px"></span>import { <a href="#DiscountRule">DiscountRule</a> } from './discount.js';</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">3</span><span style="width: 20px"></span></div>
+<div style="display: flex; align-items: center; padding: 0 14px; color: #e6eaf2"><span style="width: 22px; color: #6f7b90">4</span><span style="width: 20px; display: flex; align-items: center"><span aria-hidden="true" style="width: 13px; height: 10px; box-sizing: border-box; background: #f0a03c; border-top: 3px solid #f8cf95; border-radius: 2px"></span></span>export class OrderService {</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">5</span><span style="width: 20px"></span>  constructor(repo, rules) { … }</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">6</span><span style="width: 20px"></span></div>
+<div style="display: flex; align-items: center; padding: 0 14px; color: #c7cfdd"><span style="width: 22px; color: #6f7b90">7</span><span style="width: 20px; display: flex; align-items: center"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 50%; background: #e6eaf2"></span></span>  listOrders(customer) {</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">8</span><span style="width: 20px"></span>    const orders = this.repo.<a href="#OrderRepo-find">find</a>(customer);</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">9</span><span style="width: 20px"></span>    return orders.map(o =&gt; this.<a href="#applyDiscount">applyDiscount</a>(o));</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">10</span><span style="width: 20px"></span>  }</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">11</span><span style="width: 20px"></span></div>
+<div style="display: flex; align-items: center; padding: 0 14px; background: #16233f; box-shadow: inset 3px 0 0 #4c8dff; color: #e6eaf2"><span style="width: 22px; color: #8fb6ff">12</span><span style="width: 20px; display: flex; align-items: center"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 2px #4c8dff"></span></span>  applyDiscount(order) {</div>
+<div style="display: flex; padding: 0 14px; background: #16233f; box-shadow: inset 3px 0 0 #4c8dff; color: #e6eaf2"><span style="width: 22px; color: #8fb6ff">13</span><span style="width: 20px"></span>    const rule = this.rules.<a href="#DiscountRule-for">for</a>(order.customer);</div>
+<div style="display: flex; padding: 0 14px; background: #1d2d50; box-shadow: inset 3px 0 0 #4c8dff; color: #ffffff"><span style="width: 22px; color: #8fb6ff">14</span><span style="width: 20px"></span>    if (!rule) return order;<span aria-hidden="true" style="display: inline-block; width: 2px; height: 16px; margin-left: 1px; vertical-align: middle; background: #ffffff"></span></div>
+<div style="display: flex; padding: 0 14px; background: #16233f; box-shadow: inset 3px 0 0 #4c8dff; color: #e6eaf2"><span style="width: 22px; color: #8fb6ff">15</span><span style="width: 20px"></span>    order.total = rule.apply(order.total);</div>
+<div style="display: flex; padding: 0 14px; background: #16233f; box-shadow: inset 3px 0 0 #4c8dff; color: #e6eaf2"><span style="width: 22px; color: #8fb6ff">16</span><span style="width: 20px"></span>    return this.<a href="#save">save</a>(order);</div>
+<div style="display: flex; padding: 0 14px; background: #16233f; box-shadow: inset 3px 0 0 #4c8dff; color: #e6eaf2"><span style="width: 22px; color: #8fb6ff">17</span><span style="width: 20px"></span>  }</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">18</span><span style="width: 20px"></span></div>
+<div style="display: flex; align-items: center; padding: 0 14px; color: #c7cfdd"><span style="width: 22px; color: #6f7b90">19</span><span style="width: 20px; display: flex; align-items: center"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 50%; background: #e6eaf2"></span></span>  save(order) {</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">20</span><span style="width: 20px"></span>    return this.repo.<a href="#OrderRepo-write">write</a>(order);</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">21</span><span style="width: 20px"></span>  }</div>
+<div style="display: flex; padding: 0 14px"><span style="width: 22px; color: #6f7b90">22</span><span style="width: 20px"></span>}</div>
+</div>
+<div style="padding: 12px 14px; border-top: 1px solid #2a3242; display: flex; flex-direction: column; gap: 8px">
+<div style="padding: 10px 12px; background: #151a24; border: 1px solid #4c8dff; border-radius: 8px; font-size: 13px; line-height: 19px"><b>In plain words:</b> applyDiscount() looks up the customer's discount. With no discount the order is left alone. Otherwise it lowers the total and saves the order.</div>
+<div style="font-size: 12px; color: #9aa5b8">The mark beside a line is that thing's shape in the picture. Click a name to fly there. Select lines to light up the hallways they use.</div>
+</div>
+</section>
+
+<main style="position: relative; flex: 1; min-width: 0; overflow: hidden; perspective: 1600px">
+
+<div style="position: absolute; left: 50%; top: 52%; width: 680px; height: 500px; margin-left: -340px; margin-top: -250px; transform: rotateX(54deg); transform-style: preserve-3d; background: #141b29; border-radius: 10px; box-shadow: 0 10px 0 #0a0d13">
+
+<div style="position: absolute; left: 60px; top: 80px; width: 560px; height: 300px; box-sizing: border-box; background: #33260f; border: 5px solid #f0a03c; border-radius: 10px"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 126px; top: 280px; width: 18px; height: 132px; background: #4c8dff; border-radius: 4px; box-shadow: 0 0 18px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 180px; top: 226px; width: 90px; height: 18px; background: #4c8dff; border-radius: 4px; box-shadow: 0 0 18px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 370px; top: 226px; width: 70px; height: 18px; background: #4c8dff; border-radius: 4px; box-shadow: 0 0 18px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 466px; top: 66px; width: 18px; height: 126px; background: #4c8dff; border-radius: 4px; box-shadow: 0 0 18px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 311px; top: 150px; width: 12px; height: 32px; background: #6f7b90; border-radius: 3px"></div>
+
+<div style="position: absolute; left: 270px; top: 96px; width: 94px; height: 56px; box-sizing: border-box; border: 3px dashed #8fe3c2; border-radius: 6px"></div>
+
+<div style="position: absolute; left: 90px; top: 190px; width: 90px; height: 90px; background: #e6eaf2; border-radius: 50%; box-shadow: 0 14px 0 #8a94a8"></div>
+<div style="position: absolute; left: 267px; top: 182px; width: 104px; height: 104px; background: #ffffff; border-radius: 50%; box-shadow: 0 30px 0 #8a94a8, 0 0 0 6px #4c8dff"></div>
+<div style="position: absolute; left: 430px; top: 190px; width: 90px; height: 90px; background: #e6eaf2; border-radius: 50%; box-shadow: 0 14px 0 #8a94a8"></div>
+
+<div style="position: absolute; left: 92px; top: 412px; width: 80px; height: 60px; box-sizing: border-box; background: #34c38f; border-top: 10px solid #8fe3c2; border-radius: 5px; box-shadow: 0 16px 0 #1d7a58; opacity: 0.75"></div>
+<div style="position: absolute; left: 445px; top: 0px; width: 60px; height: 60px; box-sizing: border-box; background: #34c38f; border: 6px solid #8fe3c2; border-radius: 50%; box-shadow: 0 16px 0 #1d7a58; opacity: 0.75"></div>
+
+<div style="position: absolute; left: 70px; top: 82px; transform-origin: 0 100%; transform: translate(0, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #f0a03c; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; white-space: nowrap">OrderService · class · no test</div>
+<div style="position: absolute; left: 317px; top: 96px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 2px 6px; background: #0e1219; border: 1px solid #2a3242; border-radius: 5px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #c7cfdd; white-space: nowrap">DiscountRule · interface</div>
+<div style="position: absolute; left: 135px; top: 190px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; white-space: nowrap">listOrders()</div>
+<div style="position: absolute; left: 319px; top: 182px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(12px) rotateX(-54deg); padding: 3px 8px; background: #ffffff; border-radius: 6px; color: #10141c; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; white-space: nowrap">applyDiscount() · line 14</div>
+<div style="position: absolute; left: 475px; top: 190px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; white-space: nowrap">save()</div>
+<div style="position: absolute; left: 132px; top: 412px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 2px 6px; background: #0e1219; border: 1px solid #2a3242; border-radius: 5px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #c7cfdd; white-space: nowrap">router · calls in</div>
+<div style="position: absolute; left: 520px; top: 30px; transform-origin: 0 100%; transform: translate(0, -50%) translateZ(8px) rotateX(-54deg); padding: 2px 6px; background: #0e1219; border: 1px solid #2a3242; border-radius: 5px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #c7cfdd; white-space: nowrap">OrderRepo → database</div>
+</div>
+
+<div style="position: absolute; left: 16px; top: 12px; display: flex; align-items: center; gap: 8px">
+<button type="button" style="min-height: 36px; padding: 0 12px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer">↑ Out to the orders component</button>
+<div role="group" aria-label="How deep you are" style="display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; font-size: 12px"><span style="color: #9aa5b8">System</span><span aria-hidden="true" style="color: #6f7b90">›</span><span style="color: #9aa5b8">Component</span><span aria-hidden="true" style="color: #6f7b90">›</span><span style="color: #9aa5b8">Class</span><span aria-hidden="true" style="color: #6f7b90">›</span><span style="font-weight: 700">Method</span><span aria-hidden="true" style="color: #6f7b90">›</span><span style="color: #9aa5b8">Code</span></div>
+</div>
+
+<div role="status" style="position: absolute; left: 16px; bottom: 16px; max-width: 360px; padding: 8px 12px; background: #151a24; border: 1px solid #4c8dff; border-radius: 8px; font-size: 12px; line-height: 17px; color: #e6eaf2">You opened <b>OrderService.applyDiscount</b>. The camera flew into the OrderService room and raised that method. Move the cursor to save() and the picture follows.</div>
+
+<div style="position: absolute; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 420px">
+<a href="FlowSequence.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 14px; background: #2563d9; border-radius: 8px; color: #ffffff; font-size: 13px; font-weight: 600; text-decoration: none">See it as a Flow</a>
+<a href="FlowSequence.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 14px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 600; text-decoration: none">See it as a Sequence</a>
+<button type="button" style="min-height: 40px; padding: 0 14px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer">Step inside applyDiscount()</button>
+</div>
+
+<section aria-label="Shapes in this picture" style="position: absolute; right: 16px; top: 12px; display: flex; flex-wrap: wrap; gap: 6px 12px; max-width: 360px; padding: 8px 12px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; font-size: 12px; color: #c7cfdd">
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 14px; height: 11px; box-sizing: border-box; background: #f0a03c; border-top: 3px solid #f8cf95; border-radius: 2px"></span>Class</span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 50%; background: #e6eaf2"></span>Method</span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 14px; height: 11px; box-sizing: border-box; border: 2px dashed #8fe3c2; border-radius: 2px"></span>Interface</span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 16px; height: 5px; border-radius: 2px; background: #4c8dff"></span>Call</span>
+</section>
+</main>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":820}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review and sync — every state</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.cv{--bg:#0f1218;--panel:#161a22;--panel2:#1d222c;--raise:#262c38;--border:#2e3544;--text:#e7e9ef;--muted:#a0a9ba;--faint:#7d879a;--accent:#5b95ff;--accent-soft:rgba(91,149,255,.16);--accent-strong:rgba(91,149,255,.30);--on-accent:#0a1226;--ok:#34c38f;--ok-top:#8fe3c2;--ok-side:#1d7a58;--warn:#f0a03c;--warn-top:#f8cf95;--warn-side:#9a6115;--bad:#ef5b64;--puck:#e6eaf2;--puck-side:#8a94a8;--floor:#141a26;--room:#1b2333;--hall:#2b3549;--lit:#5b95ff;--sel:#ffffff;--sel-ink:#10141c;--edge:#6f7b90;--violation:#f87171;font-family:Inter,system-ui,sans-serif;color:var(--text);background:var(--bg)}
+.cv.light{--bg:#f1f5f9;--panel:#ffffff;--panel2:#f7f9fc;--raise:#eef2f7;--border:#d6dce6;--text:#0f172a;--muted:#475569;--faint:#64748b;--accent:#2d60ff;--accent-soft:rgba(45,96,255,.10);--accent-strong:rgba(45,96,255,.22);--on-accent:#ffffff;--ok:#10a36f;--ok-top:#6fd3ad;--ok-side:#0b6e4b;--warn:#e08a1e;--warn-top:#f6c583;--warn-side:#93580d;--bad:#c62f3a;--puck:#475569;--puck-side:#1e293b;--floor:#e6ebf2;--room:#dbe3ee;--hall:#b9c4d4;--lit:#2d60ff;--sel:#0f172a;--sel-ink:#ffffff;--edge:#7c8799;--violation:#b91c1c}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:var(--accent)}a:hover{color:var(--text)}
+.cv button{font:inherit;color:inherit}
+.cv .mk{transition:left .45s ease,top .45s ease,width .45s ease,height .45s ease,box-shadow .25s ease}
+.cap{margin:0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){.cv .mk{transition:none}}
+</style>
+<style>
+.cv .chip{position:relative;display:inline-flex;align-items:center;gap:8px;height:28px;box-sizing:border-box;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;color:var(--text);text-decoration:none}
+.cv .dot{width:8px;height:8px;flex:none;border-radius:50%}
+.cv .btn{display:inline-flex;align-items:center;height:28px;padding:0 12px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:var(--on-accent);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.cv .btn:disabled{background:var(--raise);border-color:var(--border);color:var(--muted);cursor:not-allowed}
+.cv .btn.sec{background:transparent;border-color:var(--border);color:var(--text);font-weight:600}
+.cv .btn.stop{background:transparent;border-color:var(--bad);color:var(--bad)}
+.cv .th{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cv .lab{font-size:11px;line-height:15px;color:var(--muted)}
+.cv .row{display:flex;align-items:center;gap:6px}
+.cv .fc{display:inline-flex;align-items:center;height:18px;padding:0 7px;border:0;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:10.5px;font-weight:500;cursor:pointer;white-space:nowrap}
+.cv .seg{display:flex;gap:2px;padding:2px;border:1px solid var(--border);border-radius:8px;background:var(--bg)}
+.cv .seg button{flex:1;height:26px;padding:0 8px;border:0;border-radius:6px;background:transparent;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.cv .seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.cv .tab{height:30px;padding:0 10px;border:0;border-bottom:2px solid transparent;background:transparent;font-size:12px;font-weight:600;cursor:pointer;color:var(--muted)}
+.cv .tab[aria-selected="true"]{border-bottom-color:var(--accent);color:var(--text)}
+.cv .tr{display:grid;grid-template-columns:128px minmax(0, 1fr) 218px 104px;gap:10px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--border)}
+.cv .ol{display:flex;align-items:center;gap:8px;padding:5px 12px;border-bottom:1px solid var(--border);font-size:11.5px}
+</style>
+</helmet>
+<div class="cv {{themeClass}}" style="width: 1440px; height: 640px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; padding: 12px 14px; overflow: hidden; font-size: 13px; line-height: 18px">
+
+<header style="display: flex; flex-direction: column; gap: 2px">
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 700">One chip, one button: review and sync</h1>
+<p style="margin: 0; color: var(--muted); font-size: 13px">The chip says the state. The button is the one thing to do next. The chip opens the tab that explains it.</p>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex; gap: 14px; align-items: flex-start">
+
+<!-- STATE MATRIX -->
+<section aria-label="State matrix" style="flex: 1 1 880px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div role="table" aria-label="Review and sync states" style="border: 1px solid var(--border); border-radius: 12px; background: var(--panel); overflow: hidden">
+<div role="row" class="tr" style="padding: 7px 12px; background: var(--panel2)"><span role="columnheader" class="th">State</span><span role="columnheader" class="th">Chip</span><span role="columnheader" class="th">Button</span><span role="columnheader" class="th">Chip opens</span></div>
+
+<div role="row" class="tr"><span role="rowheader" style="font-weight: 600">Never reviewed</span>
+<span role="cell"><a href="#" class="chip"><span class="dot" aria-hidden="true" style="background: var(--faint)"></span>Not reviewed · 11 files</a></span>
+<span role="cell"><button type="button" class="btn">Review starter</button></span>
+<span role="cell" class="lab">Review</span></div>
+
+<div role="row" class="tr"><span role="rowheader" style="font-weight: 600">Counting</span>
+<span role="cell"><a href="#" class="chip"><span aria-hidden="true" style="width: 10px; height: 10px; box-sizing: border-box; flex: none; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--accent)"></span>Counting · 7 so far</a></span>
+<span role="cell"><button type="button" class="btn" disabled>Start review</button></span>
+<span role="cell" class="lab">Review</span></div>
+
+<div role="row" class="tr"><span role="rowheader" style="font-weight: 600">Out of date</span>
+<span role="cell"><a href="#" class="chip"><span class="dot" aria-hidden="true" style="background: var(--warn)"></span>Reviewed Nov 21 · 3 not stored</a></span>
+<span role="cell"><button type="button" class="btn">Update review</button></span>
+<span role="cell" class="lab">Server</span></div>
+
+<div role="row" class="tr"><span role="rowheader" style="font-weight: 600">Running</span>
+<span role="cell"><a href="#" class="chip"><span class="dot" aria-hidden="true" style="background: var(--accent)"></span>Reviewing · 6 of 11 · about 1 min left<span aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 55%; height: 3px; background: var(--accent)"></span></a></span>
+<span role="cell"><button type="button" class="btn sec">Stop</button></span>
+<span role="cell" class="lab">Review</span></div>
+
+<div role="row" class="tr"><span role="rowheader" style="font-weight: 600">Stopping</span>
+<span role="cell"><a href="#" class="chip"><span class="dot" aria-hidden="true" style="background: var(--warn)"></span>Stopping · saving what was read</a></span>
+<span role="cell" class="row"><button type="button" class="btn sec">Stop</button><span class="lab" style="line-height: 13px">Force stop after 30 s</span></span>
+<span role="cell" class="lab">Review</span></div>
+
+<div role="row" class="tr"><span role="rowheader" style="font-weight: 600">Stopped</span>
+<span role="cell"><a href="#" class="chip"><span class="dot" aria-hidden="true" style="background: var(--warn)"></span>Stopped at 55% · 5 left</a></span>
+<span role="cell"><button type="button" class="btn">Resume</button></span>
+<span role="cell" class="lab">Runs</span></div>
+
+<div role="row" class="tr"><span role="rowheader" style="font-weight: 600">Upload failed</span>
+<span role="cell"><a href="#" class="chip" style="border-color: var(--bad)"><span class="dot" aria-hidden="true" style="background: var(--bad)"></span>2 files failed to upload</a></span>
+<span role="cell" class="row"><button type="button" class="btn">Retry upload</button><button type="button" class="btn sec">Diagnose</button></span>
+<span role="cell" class="lab">Server</span></div>
+
+<div role="row" class="tr" style="border-bottom: 0"><span role="rowheader" style="font-weight: 600">Up to date</span>
+<span role="cell"><a href="#" class="chip"><span class="dot" aria-hidden="true" style="background: var(--ok)"></span>Reviewed 12 min ago · in sync</a></span>
+<span role="cell"><button type="button" class="btn">Review again</button></span>
+<span role="cell" class="lab">Runs</span></div>
+</div>
+
+<div style="border: 1px solid var(--border); border-radius: 12px; background: var(--panel); overflow: hidden">
+<div class="ol" style="padding-top: 6px; padding-bottom: 6px; background: var(--panel2)"><h2 class="th" style="margin: 0">Other states</h2></div>
+<div class="ol"><b style="width: 96px; flex: none">Empty</b><span style="flex: 1">Nothing reviewed in this folder yet</span><button type="button" class="btn" style="height: 24px">Review this folder</button></div>
+<div class="ol"><b style="width: 96px; flex: none">Slow load</b><span style="flex: 1">Still loading the review state. This is taking longer than usual.</span><span class="lab">the chip stays, the button waits</span></div>
+<div class="ol"><b style="width: 96px; flex: none">Review failed</b><span style="flex: 1">The review failed. What was read is kept.</span><button type="button" class="btn sec" style="height: 24px">Copy details</button></div>
+<div class="ol" style="border-bottom: 0"><b style="width: 96px; flex: none">Other machine</b><span style="flex: 1">Not reviewed on this machine: use the server's copy</span><button type="button" class="btn sec" style="height: 24px">Use server copy</button></div>
+</div>
+</section>
+
+<!-- REVIEWS PANEL + SUMMARIES -->
+<div style="flex: 0 0 480px; width: 480px; align-self: stretch; display: flex; flex-direction: column; gap: 8px; min-height: 0">
+<section aria-label="Reviews panel, running" style="flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); overflow: hidden">
+<div class="row" style="gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border)">
+<div role="img" aria-label="55 percent done" style="width: 44px; height: 44px; flex: none; border-radius: 50%; background: conic-gradient(var(--accent) 0 55%, var(--border) 0); display: flex; align-items: center; justify-content: center"><div style="width: 34px; height: 34px; border-radius: 50%; background: var(--panel); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700">55%</div></div>
+<div style="flex: 1; min-width: 0"><div class="row"><b class="mono" style="font-size: 14px">starter</b><span class="cap" style="font-size: 10px">Reviewing</span></div><div class="lab">Started 10:42 · about 1 min left</div></div>
+<button type="button" aria-label="Close panel. The review keeps running" title="the review keeps running" style="width: 26px; height: 26px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: transparent; cursor: pointer"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill: none; stroke: var(--muted); stroke-width: 1.6"><path d="M2 2l8 8M10 2l-8 8"></path></svg></button>
+</div>
+<div role="tablist" aria-label="Reviews" style="display: flex; padding: 0 6px; border-bottom: 1px solid var(--border)">
+<button type="button" role="tab" class="tab" aria-selected="true">Review</button><button type="button" role="tab" class="tab" aria-selected="false">Runs · 4</button><button type="button" role="tab" class="tab" aria-selected="false">Server · 3</button><button type="button" role="tab" class="tab" aria-selected="false">Diagnostics</button>
+</div>
+<div style="flex: 1; min-height: 0; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
+<div style="display: flex; flex-direction: column; gap: 3px"><span class="th" style="font-size: 10px">What to read</span><div class="seg" role="group" aria-label="What to read"><button type="button" aria-pressed="true">What changed · 3 files</button><button type="button" aria-pressed="false">Everything again · 11 files</button></div></div>
+<ol aria-label="Steps" style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px">
+<li class="row"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="flex: none; fill: none; stroke: var(--ok); stroke-width: 2"><path d="M2.5 7.5l3 3 6-7"></path></svg><span>Count</span><span class="lab" style="margin-left: auto">11 files</span></li>
+<li class="row"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="flex: none; fill: none; stroke: var(--ok); stroke-width: 2"><path d="M2.5 7.5l3 3 6-7"></path></svg><span>Start the workers</span><span class="lab" style="margin-left: auto">8 ready</span></li>
+<li style="display: flex; flex-direction: column; gap: 3px; padding: 5px 8px; margin: 0 -8px; border-radius: 8px; background: var(--accent-soft)"><span class="row"><span aria-hidden="true" style="width: 14px; height: 14px; flex: none; display: inline-flex; align-items: center; justify-content: center"><span style="width: 9px; height: 9px; border-radius: 50%; background: var(--accent)"></span></span><b>Read and save</b><span class="lab" style="margin-left: auto">6 of 11</span></span><span aria-hidden="true" style="display: block; height: 5px; margin-left: 20px; border-radius: 3px; background: var(--border)"><span style="display: block; width: 55%; height: 5px; border-radius: 3px; background: var(--accent)"></span></span><span class="lab" style="margin-left: 20px">2 files/s · 4 of 8 workers busy</span></li>
+<li class="row" style="color: var(--muted)"><span aria-hidden="true" style="width: 12px; height: 12px; box-sizing: border-box; margin: 0 1px; flex: none; border-radius: 50%; border: 2px solid var(--faint)"></span><span>Map the code</span></li>
+<li class="row" style="color: var(--muted)"><span aria-hidden="true" style="width: 12px; height: 12px; box-sizing: border-box; margin: 0 1px; flex: none; border-radius: 50%; border: 2px solid var(--faint)"></span><span>Judge the most connected</span></li>
+<li class="row" style="color: var(--muted)"><span aria-hidden="true" style="width: 12px; height: 12px; box-sizing: border-box; margin: 0 1px; flex: none; border-radius: 50%; border: 2px solid var(--faint)"></span><span>Update the map and upload</span></li>
+</ol>
+<div style="display: flex; flex-direction: column; gap: 3px"><span class="th" style="font-size: 10px">Where the time goes</span>
+<div class="row" style="align-items: flex-start; font-size: 11.5px; line-height: 16px"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" style="flex: none; margin-top: 2px; fill: none; stroke: var(--warn); stroke-width: 1.8"><path d="M7 2l6 10H1z"></path></svg><span>A file hit the 10 s limit <button type="button" class="fc">service.js</button></span></div>
+<div class="row" style="align-items: flex-start; font-size: 11.5px; line-height: 16px"><svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true" style="flex: none; margin-top: 2px; fill: none; stroke: var(--warn); stroke-width: 1.8"><path d="M7 2l6 10H1z"></path></svg><span>The slowest file waited for a worker</span></div>
+</div>
+<div class="row" style="font-size: 11.5px"><span class="th" style="font-size: 10px; flex: none">Reading now</span><button type="button" class="fc">api/orders/service.js</button><button type="button" class="fc">api/orders/repo.js</button></div>
+</div>
+<div class="row" style="justify-content: space-between; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--border); background: var(--panel2)"><span class="lab">Closing this panel does not stop the review.</span><button type="button" class="btn stop">Stop</button></div>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 5px; font-size: 11px; line-height: 14px">
+<a href="#" style="display: block; padding: 5px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--muted); text-decoration: none"><b style="color: var(--text)">Runs</b> · pace bars, history, run detail (timeline, failures by reason with Retry these, slowest files)</a>
+<a href="#" style="display: block; padding: 5px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--muted); text-decoration: none"><b style="color: var(--text)">Server</b> · here vs server bars, not stored, upload queue with Upload now, data Collected / Estimated / Not set up, skipped files, revision Before / After</a>
+<a href="#" style="display: block; padding: 5px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--muted); text-decoration: none"><b style="color: var(--text)">Diagnostics</b> · collapsible groups, Refresh, Copy diagnostics</a>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":640}}'>
+class Component extends DCLogic { renderVals() { return { themeClass: (this.props.theme ?? 'dark') === 'light' ? 'light' : '' }; } }
+</script>
+</body>
+</html>

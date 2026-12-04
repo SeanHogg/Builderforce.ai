@@ -12,6 +12,8 @@
 
 import type { ModelRoute } from "../models/modelRouting";
 import type { ScanResult } from "../diagnostics/codebaseScan";
+import type { BuilderforceScope } from "./builderforceScopes";
+import { combineGrounding, type GroundingPart } from "./combineGrounding";
 
 export interface WorkspaceScanPorts {
   /** The first workspace folder's fs path, if any. */
@@ -26,6 +28,11 @@ export interface WorkspaceScanPorts {
   noModelReason(route: ModelRoute): "no_local_model" | "no_specific_model" | null;
   routeRequiresSignIn(route: ModelRoute): boolean;
   promptNoModel(reason: "no_local_model" | "no_specific_model"): void;
+  /**
+   * The `.builderforce/` scopes of the open folder (`builderforceScopes`): the folder itself, plus
+   * each checkout when it is a container. Omitted ⇒ the folder alone.
+   */
+  scopes?(root: string): Promise<BuilderforceScope[]>;
   scan(root: string, route: ModelRoute | null, force: boolean): Promise<ScanResult>;
   setGrounding(grounding: string): void;
   /** The `sync` capability (a session AND the `synchronize` grant): the only state that may publish the digest. */
@@ -79,17 +86,36 @@ async function scanOnce(root: string, ports: WorkspaceScanPorts, force: boolean)
   const usable = !noModel && (!!key || !ports.routeRequiresSignIn(route));
   if (!usable && force && noModel) ports.promptNoModel(noModel);
 
+  /** One scope's scan (the repository's own `.builderforce/` is written in that repository). */
+  const scanScope = async (scopeRoot: string): Promise<ScanResult> => {
+    const scan = await ports.scan(scopeRoot, usable ? route : null, force);
+    // A cache hit that skipped the overview for want of a route is stale once a route is usable: redo it once.
+    if (usable && !force && skippedForNoRoute(scan)) return ports.scan(scopeRoot, route, true);
+    return scan;
+  };
+
   const work = async () => {
+    // A repository is one scope; a container is the folder plus each checkout, scanned in turn.
+    let scopes: BuilderforceScope[];
     try {
-      let scan = await ports.scan(root, usable ? route : null, force);
-      // A cache hit that skipped the overview for want of a route is stale once a route is usable: redo it once.
-      if (usable && !force && skippedForNoRoute(scan)) scan = await ports.scan(root, route, true);
-      ports.setGrounding(scan.grounding);
-      // The digest goes to the project's facts in the background, only when the `sync` capability is granted.
-      if (key && ports.syncAllowed()) void ports.afterScan(root, scan).catch((e) => ports.error("BuilderForce workspace digest failed:", e));
+      scopes = ports.scopes ? await ports.scopes(root) : [{ root, rel: "", kind: "folder" }];
     } catch (e) {
-      ports.error("BuilderForce codebase scan failed:", e);
+      ports.error("BuilderForce could not list the workspace's repositories:", e);
+      scopes = [{ root, rel: "", kind: "folder" }];
     }
+    const parts: GroundingPart[] = [];
+    for (const scope of scopes) {
+      try {
+        const scan = await scanScope(scope.root);
+        parts.push({ rel: scope.rel, grounding: scan.grounding });
+        // The digest goes to the project's facts in the background, only when the `sync` capability is granted
+        // — for the open folder only: a checkout's scan is written in place, not published separately.
+        if (scope.kind === "folder" && key && ports.syncAllowed()) void ports.afterScan(root, scan).catch((e) => ports.error("BuilderForce workspace digest failed:", e));
+      } catch (e) {
+        ports.error(scope.rel ? `BuilderForce codebase scan failed for ${scope.rel}:` : "BuilderForce codebase scan failed:", e);
+      }
+    }
+    if (parts.length > 0) ports.setGrounding(combineGrounding(parts));
   };
 
   if (force) {

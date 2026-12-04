@@ -9,6 +9,7 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { ensureBuilderforceGitignoreSync } from "./builderforceGitignore";
 
 export type WorkspacePathKey = "logs" | "diagnostics" | "methodology";
 
@@ -85,13 +86,10 @@ export function workspacePaths(root: string, overrides?: ManifestPathOverrides |
   };
 }
 
-const GITIGNORE = ["logs/", "diagnostics/", "cache/", ""].join("\n");
-
-/** Creates the standard folders and the gitignore that keeps machine-local output out of git. */
+/** Creates the standard folders and applies the managed `.builderforce/.gitignore` policy. */
 export function ensureWorkspaceDirs(paths: WorkspacePaths): void {
   for (const dir of [paths.root, paths.methodology, paths.logs, paths.diagnostics, paths.rules, paths.personas, paths.cache]) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  const ignore = path.join(paths.root, ".gitignore");
-  if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, GITIGNORE, "utf8");
+  ensureBuilderforceGitignoreSync(paths.root);
 }

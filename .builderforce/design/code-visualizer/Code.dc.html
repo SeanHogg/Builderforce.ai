@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code panel, linked to the picture</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#8fb6ff}a:hover{color:#bcd3ff}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; height: 780px; box-sizing: border-box; display: flex; flex-direction: column; background: #0e1219; color: #e6eaf2; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px">
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid #2a3242; background: #121722">
+<div style="font-size: 16px; font-weight: 700">Every shape has a code button</div>
+<div style="color: #9aa5b8">Press it to open the Code panel. Scroll the code and the picture follows. Click a method in the code and the picture steps inside it.</div>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex">
+
+<div style="position: relative; flex: 1; min-width: 0; overflow: hidden; perspective: 1500px">
+<div style="position: absolute; left: 16px; top: 12px; display: flex; align-items: center; gap: 8px">
+<button type="button" style="min-height: 36px; padding: 0 12px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer">↑ Out to api</button>
+<div role="group" aria-label="How deep you are" style="display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; font-size: 12px"><span style="color: #9aa5b8">Building</span><span aria-hidden="true" style="color: #6f7b90">›</span><span style="font-weight: 700">Room: server.js</span><span aria-hidden="true" style="color: #6f7b90">›</span><span style="color: #9aa5b8">Hallways</span><span aria-hidden="true" style="color: #6f7b90">›</span><span style="color: #9aa5b8">Code</span></div>
+</div>
+
+<div style="position: absolute; left: 50%; top: 56%; width: 620px; height: 480px; margin-left: -310px; margin-top: -240px; transform: rotateX(54deg); transform-style: preserve-3d; box-sizing: border-box; background: #173a31; border: 5px solid #34c38f; border-radius: 10px; box-shadow: 0 10px 0 #0a0d13">
+<div aria-hidden="true" style="position: absolute; left: 296px; top: 300px; width: 18px; height: 170px; background: #263044; border-radius: 4px"></div>
+<div aria-hidden="true" style="position: absolute; left: 130px; top: 221px; width: 350px; height: 18px; background: #4c8dff; border-radius: 4px; box-shadow: 0 0 18px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 296px; top: 70px; width: 18px; height: 150px; background: #263044; border-radius: 4px"></div>
+<div style="position: absolute; left: 255px; top: 180px; width: 100px; height: 100px; background: #e6eaf2; border-radius: 50%; box-shadow: 0 22px 0 #8a94a8"></div>
+<div style="position: absolute; left: 60px; top: 190px; width: 80px; height: 80px; background: #9aa5b8; border-radius: 50%; box-shadow: 0 14px 0 #5d6779"></div>
+<div style="position: absolute; left: 470px; top: 186px; width: 88px; height: 88px; background: #ffffff; border-radius: 50%; box-shadow: 0 18px 0 #8a94a8, 0 0 0 5px #4c8dff"></div>
+<div style="position: absolute; left: 265px; top: 10px; width: 80px; height: 80px; background: #9aa5b8; border-radius: 50%; box-shadow: 0 14px 0 #5d6779"></div>
+
+<div style="position: absolute; left: 305px; top: 180px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; white-space: nowrap"><span>start()</span><button type="button" aria-label="Show the code for start" style="width: 28px; height: 24px; display: flex; align-items: center; justify-content: center; background: #1c2230; border: 1px solid #2a3242; border-radius: 5px; cursor: pointer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="#e6eaf2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5 L2.5 9 L6 13 M12 5 L15.5 9 L12 13"></path></svg></button></div>
+<div style="position: absolute; left: 100px; top: 190px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; white-space: nowrap"><span>readSettings()</span><button type="button" aria-label="Show the code for readSettings" style="width: 28px; height: 24px; display: flex; align-items: center; justify-content: center; background: #1c2230; border: 1px solid #2a3242; border-radius: 5px; cursor: pointer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="#e6eaf2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5 L2.5 9 L6 13 M12 5 L15.5 9 L12 13"></path></svg></button></div>
+<div style="position: absolute; left: 514px; top: 186px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; background: #ffffff; border-radius: 6px; color: #10141c; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; white-space: nowrap"><span>handleVisit()</span><button type="button" aria-pressed="true" aria-label="Code for handleVisit is showing" style="width: 28px; height: 24px; display: flex; align-items: center; justify-content: center; background: #2563d9; border: 0; border-radius: 5px; cursor: pointer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5 L2.5 9 L6 13 M12 5 L15.5 9 L12 13"></path></svg></button></div>
+<div style="position: absolute; left: 305px; top: 10px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #c7cfdd; white-space: nowrap"><span>shutDown()</span><button type="button" aria-label="Show the code for shutDown" style="width: 28px; height: 24px; display: flex; align-items: center; justify-content: center; background: #1c2230; border: 1px solid #2a3242; border-radius: 5px; cursor: pointer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="#e6eaf2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5 L2.5 9 L6 13 M12 5 L15.5 9 L12 13"></path></svg></button></div>
+</div>
+
+<div role="status" style="position: absolute; left: 16px; bottom: 12px; padding: 6px 10px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; font-size: 12px; color: #c7cfdd">The ringed room is the part of the code on screen in the panel</div>
+</div>
+
+<aside aria-label="Code" style="flex: 0 0 520px; box-sizing: border-box; border-left: 1px solid #2a3242; background: #121722; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #2a3242">
+<button type="button" aria-expanded="true" aria-label="Collapse the code panel" style="width: 32px; height: 32px; background: none; border: 1px solid #2a3242; border-radius: 6px; color: #e6eaf2; font-size: 16px; cursor: pointer">›</button>
+<div style="flex: 1; min-width: 0"><div style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600">api/server.js</div><div style="font-size: 12px; color: #9aa5b8">Showing handleVisit() · lines 18 to 31</div></div>
+<button type="button" style="min-height: 32px; padding: 0 10px; background: none; border: 1px solid #2a3242; border-radius: 6px; color: #e6eaf2; font-size: 12px; font-weight: 600; cursor: pointer">Open in editor</button>
+</div>
+<div style="position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex">
+<div style="flex: 1; padding: 12px 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 22px; color: #9aa5b8; white-space: pre">
+<div style="padding: 0 14px"><span style="color: #6f7b90">12  </span>function start() {</div>
+<div style="padding: 0 14px"><span style="color: #6f7b90">13  </span>  const settings = <a href="#readSettings">readSettings</a>();</div>
+<div style="padding: 0 14px"><span style="color: #6f7b90">14  </span>  listen(settings.port, <a href="#handleVisit">handleVisit</a>);</div>
+<div style="padding: 0 14px"><span style="color: #6f7b90">15  </span>}</div>
+<div style="padding: 0 14px"><span style="color: #6f7b90">16  </span></div>
+<div style="padding: 0 14px; background: #16233f; box-shadow: inset 3px 0 0 #4c8dff; color: #e6eaf2"><span style="color: #8fb6ff">18  </span>function handleVisit(visit) {</div>
+<div style="padding: 0 14px; background: #16233f; box-shadow: inset 3px 0 0 #4c8dff; color: #e6eaf2"><span style="color: #8fb6ff">19  </span>  if (visit.signedIn) {</div>
+<div style="padding: 0 14px; background: #16233f; box-shadow: inset 3px 0 0 #4c8dff; color: #e6eaf2"><span style="color: #8fb6ff">20  </span>    return <a href="#router-go">router.go</a>(visit);</div>
+<div style="padding: 0 14px; background: #16233f; box-shadow: inset 3px 0 0 #4c8dff; color: #e6eaf2"><span style="color: #8fb6ff">21  </span>  }</div>
+<div style="padding: 0 14px; background: #16233f; box-shadow: inset 3px 0 0 #4c8dff; color: #e6eaf2"><span style="color: #8fb6ff">22  </span>  return <a href="#showSignIn">showSignIn</a>();</div>
+<div style="padding: 0 14px; background: #16233f; box-shadow: inset 3px 0 0 #4c8dff; color: #e6eaf2"><span style="color: #8fb6ff">23  </span>}</div>
+<div style="padding: 0 14px"><span style="color: #6f7b90">24  </span></div>
+<div style="padding: 0 14px"><span style="color: #6f7b90">25  </span>function shutDown() {</div>
+<div style="padding: 0 14px"><span style="color: #6f7b90">26  </span>  closeConnections();</div>
+<div style="padding: 0 14px"><span style="color: #6f7b90">27  </span>}</div>
+</div>
+<div aria-hidden="true" style="flex: 0 0 10px; margin: 8px 4px; background: #1c2230; border-radius: 5px; position: relative"><div style="position: absolute; left: 0; top: 34%; width: 10px; height: 38%; background: #4c8dff; border-radius: 5px"></div></div>
+</div>
+<div style="padding: 12px; border-top: 1px solid #2a3242; display: flex; flex-direction: column; gap: 10px">
+<div style="padding: 10px 12px; background: #151a24; border: 1px solid #4c8dff; border-radius: 8px; font-size: 13px; line-height: 19px"><b>In plain words:</b> if the visitor is signed in, send them on to the router. Otherwise show the sign-in page.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="min-height: 36px; padding: 0 12px; background: #2563d9; border: 0; border-radius: 8px; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer">Step inside handleVisit()</button>
+<button type="button" style="min-height: 36px; padding: 0 12px; background: none; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer">Try it with values</button>
+</div>
+<div style="font-size: 12px; color: #9aa5b8">Underlined names are other rooms. Click one to go there in the picture.</div>
+</div>
+</aside>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":780}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

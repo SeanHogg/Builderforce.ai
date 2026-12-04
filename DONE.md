@@ -1,3 +1,10 @@
+## ✅ RESOLVED 2026-12-04 — WC-G014: VSIX `/launch` hung on "Reading the project files…"
+
+- **Cause.** `readProjectTree` (builderforce-webcontainers `packages/browser/src/launcher/server/projectFiles.ts`) walked about 100k files before `/__bf/files` answered. 69k were tool state under `.builderforce/cache` and `.builderforce/worktrees`. Past the file cap it still ran realpath and lstat on every file. Alphabetical breadth-first order read `frontend/public` (107 MB) before `frontend/src`, so the 5,000-file / 50 MB caps cut service sources.
+- **Fix (webcontainers 2026.11.35, `76eb341`).** Directories under the root `.builderforce/` are never read or sent; one predicate covers the snapshot, changes and watch events. Past-cap files are counted from the dirent alone. Each service root reads its sources, then its own assets, before the rest of the project. Caps are now 30,000 files and 200 MB. Each behaviour has a `regression:` test.
+- **Shipped.** VSIX 2026.11.247 (`fd4eb9728`) depends on 2026.11.35.
+- **Still open.** Not yet confirmed by a live `/launch` on Builderforce.ai. The page can now receive up to 200 MB of JSON in one response; if that proves heavy, the next step is loading assets on demand.
+
 ## ✅ RESOLVED 2026-12-03 — Push guard: `check:root-closure` (unified shell)
 
 - **Cause.** The unified Studio + Canvas shell (`1015551d2`) wired 49 modules into the first paint of every route. 32 of them were the local-first board stack, reached through `TopBar` → `CanvasTopBarActions` → `StudioSyncStatus` and `RailTop` → `useNewCanvas` → `pendingWork`.

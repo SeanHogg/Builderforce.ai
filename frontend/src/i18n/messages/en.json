@@ -12649,6 +12649,10 @@
       "tags": "Tags"
     },
     "posts": {
+      "work-across-all-your-repositories": {
+        "title": "Work across all your repositories at once",
+        "description": "Open the folder that holds your repositories and the agent uses every repo's own rules, hooks and architecture, each in its own repo. The .builderforce folder is now meant to be committed, so it follows a git clone to your whole team."
+      },
       "how-to-run-effective-one-on-ones": {
         "title": "How to Run Effective 1:1s (and Actually Track the Follow-Through)",
         "description": "A manager's guide to 1:1s that build trust and surface problems early — the cadence, the agenda, who owns the conversation, and how to track action items so nothing falls through."

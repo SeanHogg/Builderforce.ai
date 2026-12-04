@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Feature inventory</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.cv{--bg:#0f1218;--panel:#161a22;--panel2:#1d222c;--raise:#262c38;--border:#2e3544;--text:#e7e9ef;--muted:#a0a9ba;--faint:#7d879a;--accent:#5b95ff;--accent-soft:rgba(91,149,255,.16);--accent-strong:rgba(91,149,255,.30);--on-accent:#0a1226;--ok:#34c38f;--ok-top:#8fe3c2;--ok-side:#1d7a58;--warn:#f0a03c;--warn-top:#f8cf95;--warn-side:#9a6115;--bad:#ef5b64;--puck:#e6eaf2;--puck-side:#8a94a8;--floor:#141a26;--room:#1b2333;--hall:#2b3549;--lit:#5b95ff;--sel:#ffffff;--sel-ink:#10141c;--edge:#6f7b90;--violation:#f87171;font-family:Inter,system-ui,sans-serif;color:var(--text);background:var(--bg)}
+.cv.light{--bg:#f1f5f9;--panel:#ffffff;--panel2:#f7f9fc;--raise:#eef2f7;--border:#d6dce6;--text:#0f172a;--muted:#475569;--faint:#64748b;--accent:#2d60ff;--accent-soft:rgba(45,96,255,.10);--accent-strong:rgba(45,96,255,.22);--on-accent:#ffffff;--ok:#10a36f;--ok-top:#6fd3ad;--ok-side:#0b6e4b;--warn:#e08a1e;--warn-top:#f6c583;--warn-side:#93580d;--bad:#c62f3a;--puck:#475569;--puck-side:#1e293b;--floor:#e6ebf2;--room:#dbe3ee;--hall:#b9c4d4;--lit:#2d60ff;--sel:#0f172a;--sel-ink:#ffffff;--edge:#7c8799;--violation:#b91c1c}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+a{color:var(--accent)}a:hover{color:var(--text)}
+.cv button{font:inherit;color:inherit}
+.cv .mk{transition:left .45s ease,top .45s ease,width .45s ease,height .45s ease,box-shadow .25s ease}
+.cap{margin:0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){.cv .mk{transition:none}}
+</style>
+<style>
+.cv .col{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.cv .r{display:flex;align-items:center;gap:10px;padding:4px 0;border-top:1px solid var(--border);line-height:15px}
+.cv .f{flex:1;min-width:0;font-size:12px;color:var(--text)}
+.cv .p{flex:none;width:52px;box-sizing:border-box;text-align:center;font-size:10px;font-weight:700;line-height:14px;text-transform:uppercase;border:1px solid var(--muted);border-radius:4px;color:var(--muted)}
+.cv .p.b{color:var(--ok);border-color:var(--ok)}
+.cv .p.m{color:var(--accent);border-color:var(--accent)}
+.cv .p.s{color:var(--warn);border-color:var(--warn)}
+.cv .p.n{color:var(--text);border-color:var(--text)}
+.cv .w{flex:none;width:158px;text-align:right;font-size:11.5px;color:var(--muted)}
+.cv .lg{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+.cv .bd{font-size:11px;font-weight:600;line-height:16px;padding:2px 9px;border:1px solid var(--border);border-radius:999px;color:var(--text);background:var(--panel)}
+</style>
+</helmet>
+<div class="cv {{themeClass}}" style="width: 1200px; height: 1800px; box-sizing: border-box; padding: 36px 40px; overflow: hidden; display: flex; flex-direction: column; gap: 12px; font-size: 12px; line-height: 16px">
+
+<header style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 30px; line-height: 34px; font-weight: 700">Feature inventory</h1>
+<p style="margin: 0; font-size: 14px; line-height: 18px; color: var(--muted)">Taken from the shipped package, its open specs and the three earlier mockups; where each feature lives in this design.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 18px">
+<span class="lg"><span class="p b">built</span>in the package today</span>
+<span class="lg"><span class="p m">mockup</span>drawn before, not built</span>
+<span class="lg"><span class="p s">spec</span>written down, not built</span>
+<span class="lg"><span class="p n">new</span>introduced by this design</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<span class="lg" style="margin-right: 4px">Where it lives, the five boards:</span>
+<span class="bd">Explore</span><span class="bd">Narrow</span><span class="bd">Views</span><span class="bd">Panels</span><span class="bd">Review</span>
+</div>
+<div style="padding: 8px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); font-size: 13px; line-height: 18px"><b>One location, two panes.</b> Code on the left, picture on the right, always the same place: system › component › class › method › line. Moving in either pane moves both.</div>
+</header>
+
+<div style="flex: 1; min-height: 0; display: flex; gap: 20px; overflow: hidden">
+
+<div class="col">
+
+<section>
+<h2 class="cap" style="margin-bottom: 4px">1 · Navigation</h2>
+<div class="r"><span class="f">Location spine (system › component › class › method › line), every crumb clickable</span><span class="p b">built</span><span class="w">Explore: header, both panes</span></div>
+<div class="r"><span class="f">Semantic zoom System → Classes → Methods → Code</span><span class="p b">built</span><span class="w">Explore: depth trail, + / − zoom</span></div>
+<div class="r"><span class="f">Go inside / Out: double-click or Enter in, Esc out</span><span class="p b">built</span><span class="w">Explore: Step inside, Out to</span></div>
+<div class="r"><span class="f">Unfold / Fold satellites</span><span class="p b">built</span><span class="w">Explore: selection card</span></div>
+<div class="r"><span class="f">Code pane: source, outline, tabs, enclosing-symbol header (CodeDock)</span><span class="p b">built</span><span class="w">Explore: permanent left pane</span></div>
+<div class="r"><span class="f">Code drives the picture: click a line, class or method (Follow editor, in part)</span><span class="p b">built</span><span class="w">Explore: every line, always on</span></div>
+<div class="r"><span class="f">Picture drives the code: pick a shape, its lines light up (Show code, in part)</span><span class="p b">built</span><span class="w">Explore: every shape, always on</span></div>
+<div class="r"><span class="f">Shape marks in the code gutter (line ↔ shape)</span><span class="p n">new</span><span class="w">Explore: code gutter</span></div>
+<div class="r"><span class="f">Outline tree of the system at the current level</span><span class="p n">new</span><span class="w">Explore: top of code pane</span></div>
+<div class="r"><span class="f">Folder listing as the "code" of a system or component</span><span class="p n">new</span><span class="w">Explore: code pane, upper levels</span></div>
+<div class="r"><span class="f">Follow editor / Pinned, status strip "following file · Ln N"</span><span class="p b">built</span><span class="w">Explore: code pane header</span></div>
+<div class="r"><span class="f">Open in editor, Open at line</span><span class="p b">built</span><span class="w">Explore: code pane header</span></div>
+<div class="r"><span class="f">Ask the code (question as a sentence + answer note) and host search</span><span class="p b">built</span><span class="w">Explore: header</span></div>
+<div class="r"><span class="f">Screenshot pinpoint (paste an image, match to code)</span><span class="p b">built</span><span class="w">Explore: Ask field menu</span></div>
+<div class="r"><span class="f">"Showing N of M · Show all" scale line</span><span class="p b">built</span><span class="w">Explore: under the picture</span></div>
+<div class="r"><span class="f">Start from a screen of the app (route picker, FP2)</span><span class="p s">spec</span><span class="w">Explore: journeys start at front doors</span></div>
+<div class="r"><span class="f">Start-here tour (FP7)</span><span class="p s">spec</span><span class="w">Explore: Journey strip, first run</span></div>
+<div class="r"><span class="f">Right-click menu: Open, Ask, Fix, Show callers, Rename (FP10)</span><span class="p s">spec</span><span class="w">Explore: selection card actions</span></div>
+<div class="r"><span class="f">Plain-language names with a developer toggle (FP6)</span><span class="p s">spec</span><span class="w">Explore: "In plain words"</span></div>
+</section>
+
+<section>
+<h2 class="cap" style="margin-bottom: 4px">2 · Views (cameras)</h2>
+<div style="font-size: 11.5px; color: var(--muted); padding-bottom: 4px">All views read the same shapes; switching moves them, never swaps the picture. The code pane stays put.</div>
+<div class="r"><span class="f"><b>Map</b>: transit lines per entry point, layer bands, termini, HTTP walls; 2D / towers toggle</span><span class="p b">built</span><span class="w">Explore + Views</span></div>
+<div class="r"><span class="f"><b>System</b>: tier rows, deployable units, stores and externals</span><span class="p b">built</span><span class="w">Explore + Views</span></div>
+<div class="r"><span class="f"><b>Graph</b>: importance layout, bundles, 2,000-node cap; edges imports / calls / co-changed / links</span><span class="p b">built</span><span class="w">Explore + Views</span></div>
+<div class="r"><span class="f"><b>Mind map</b>: radial folder tree</span><span class="p b">built</span><span class="w">Explore + Views</span></div>
+<div class="r"><span class="f"><b>3D / Tower</b>: stacked planes, extruded towers, orbit</span><span class="p b">built</span><span class="w">Explore + Views</span></div>
+<div class="r"><span class="f"><b>Heat</b>: grid per tier; colour by, size by, files / functions</span><span class="p b">built</span><span class="w">Explore + Views</span></div>
+<div class="r"><span class="f"><b>Style</b>: verdict on six architecture styles, 14 checks</span><span class="p b">built</span><span class="w">Views</span></div>
+<div class="r"><span class="f"><b>Features</b>: capabilities, endpoints, entry points, patterns, most depended on</span><span class="p b">built</span><span class="w">Views</span></div>
+<div class="r"><span class="f"><b>Sequence</b>: lifelines, messages in call-site order, bands Systems / Classes / Methods</span><span class="p b">built</span><span class="w">Explore: every level, in 3D, zooms in</span></div>
+<div class="r"><span class="f"><b>Flow</b>: every turn at a level, as a raised 3D walkway</span><span class="p b">built</span><span class="w">Explore: every level, in 3D, zooms in</span></div>
+<div class="r"><span class="f"><b>Call tree, Data flow</b> diagrams</span><span class="p m">mockup</span><span class="w">Views (Sequence variants)</span></div>
+<div class="r"><span class="f"><b>List</b>: accessible table, no-WebGL fallback</span><span class="p b">built</span><span class="w">Explore + Views</span></div>
+<div class="r"><span class="f"><b>4+1 coverage table</b> (data only)</span><span class="p b">built</span><span class="w">Not a view; noted on Views</span></div>
+</section>
+
+<section>
+<h2 class="cap" style="margin-bottom: 4px">3 · Shapes and visual channels</h2>
+<div class="r"><span class="f">14 shapes: class, function, source, test, doc, config, style, data, section, entity, claim, external, unit, system (shapes.ts)</span><span class="p b">built</span><span class="w">Explore: legend, all shapes; gutter</span></div>
+<div class="r"><span class="f">Interface drawn as a dashed class square (today a plain class square)</span><span class="p n">new</span><span class="w">Explore: needs a decision</span></div>
+<div class="r"><span class="f">Line (a turn inside a method) as its own mark</span><span class="p n">new</span><span class="w">Explore at method level</span></div>
+<div class="r"><span class="f">Channels: colour, size·height, ring·fill·bar, line width, pulse, outline, issue pins</span><span class="p b">built</span><span class="w">Explore: Overlays; Panels</span></div>
+<div class="r"><span class="f">Metrics: anti-patterns, complexity, coverage gap, usage, churn, hidden coupling, changed, owner</span><span class="p b">built</span><span class="w">Explore: Overlays</span></div>
+<div class="r"><span class="f">Presets: Risk, Quality, Activity, Ownership, Custom</span><span class="p b">built</span><span class="w">Explore: Overlays button</span></div>
+<div class="r"><span class="f">"Not set up" for a metric with no data (never zero)</span><span class="p b">built</span><span class="w">Panels</span></div>
+<div class="r"><span class="f">Line styles: untested dashed, cycle, describes, wall; calls / composes / uses / extends / implements</span><span class="p b">built</span><span class="w">Explore: legend</span></div>
+<div class="r"><span class="f">Numbered issue pins, faded marks outside the answer</span><span class="p b">built</span><span class="w">Explore: picture + Act</span></div>
+<div class="r"><span class="f">Provenance badges: deterministic / heuristic / runtime</span><span class="p b">built</span><span class="w">Explore: Act cards; Panels</span></div>
+</section>
+
+<section>
+<h2 class="cap" style="margin-bottom: 4px">9 · Hosts and layouts</h2>
+<div class="r"><span class="f">VS Code webview (full ports: code, runs, fixes)</span><span class="p b">built</span><span class="w">Explore</span></div>
+<div class="r"><span class="f">Web canvas, code-audit result, Chrome side panel (no readSource, so no code band)</span><span class="p b">built</span><span class="w">Narrow; web code pane = outline only</span></div>
+<div class="r"><span class="f">Narrow side panel (420 px)</span><span class="p m">mockup</span><span class="w">Narrow: Code and Picture as two tabs</span></div>
+<div class="r"><span class="f">Light and dark themes</span><span class="p b">built</span><span class="w">Every board; Explore has a switch</span></div>
+<div class="r"><span class="f">Keyboard: focus proxies, arrows, Enter in, Esc out; reduced motion</span><span class="p b">built</span><span class="w">Explore</span></div>
+<div class="r"><span class="f">Fullscreen</span><span class="p">none</span><span class="w">Not drawn</span></div>
+</section>
+
+</div>
+
+<div class="col">
+
+<section>
+<h2 class="cap" style="margin-bottom: 4px">4 · Questions and lenses</h2>
+<div class="r"><span class="f">Where does it go? · What is wrong? · What has no test? · What patterns are here? · What changed?</span><span class="p b">built</span><span class="w">Explore: question chips</span></div>
+<div class="r"><span class="f">More: Who else calls these? · What is copied? · What is never called? · What do the docs claim? · How is it layered? · What do we know about it?</span><span class="p b">built</span><span class="w">Explore: More questions</span></div>
+<div class="r"><span class="f">Lenses without a question twin: Security, Live, Compare, Structure</span><span class="p b">built</span><span class="w">Explore: More questions</span></div>
+<div class="r"><span class="f">Pattern family filter chip</span><span class="p b">built</span><span class="w">Explore: question chips</span></div>
+<div class="r"><span class="f">Commit scrubber, Before / After, Compare panel</span><span class="p b">built</span><span class="w">Explore: time control; Panels</span></div>
+<div class="r"><span class="f">Hidden coupling, "usually changes with these"</span><span class="p b">built</span><span class="w">Explore: selection card details</span></div>
+<div class="r"><span class="f">Show in Tower with its own legend</span><span class="p b">built</span><span class="w">Panels: Patterns</span></div>
+<div class="r"><span class="f">Answers as a numbered walkthrough on the picture (FP3)</span><span class="p s">spec</span><span class="w">Explore: Journey strip</span></div>
+</section>
+
+<section>
+<h2 class="cap" style="margin-bottom: 4px">5 · Journeys, walkthrough and simulate</h2>
+<div class="r"><span class="f">Path strip: stops, Step, Run to end, Reset, Copy as Mermaid</span><span class="p b">built</span><span class="w">Explore: Journey strip, code and picture move together</span></div>
+<div class="r"><span class="f">Walkthrough in plain words (doors, hallways, rooms)</span><span class="p b">built</span><span class="w">Explore: "In plain words" + Journey strip</span></div>
+<div class="r"><span class="f">Call sites: numbered arcs, step card (call n of N, line, awaited, Into, Open callee)</span><span class="p b">built</span><span class="w">Explore at method level</span></div>
+<div class="r"><span class="f">Trace "how does this reach that"</span><span class="p b">built</span><span class="w">Explore: selection card</span></div>
+<div class="r"><span class="f">Simulate with values (hop by hop; stubs; Save as test; "simulated, not executed")</span><span class="p b">built</span><span class="w">Panels: Simulate (code pane is the stepper)</span></div>
+<div class="r"><span class="f">Recorded runtime values (wired, nothing produces them)</span><span class="p s">spec</span><span class="w">Panels: Simulate, "not set up"</span></div>
+<div class="r"><span class="f">Plain-language simulate form for non-developers</span><span class="p m">mockup</span><span class="w">Panels: Simulate, plain-words mode</span></div>
+</section>
+
+<section>
+<h2 class="cap" style="margin-bottom: 4px">6 · Panels and reports</h2>
+<div class="r"><span class="f">Coverage: KPIs, complexity-vs-coverage scatter, riskiest gaps, test shape, apply v8 config</span><span class="p b">built</span><span class="w">Panels</span></div>
+<div class="r"><span class="f">Patterns: family × layer matrix, detectors, anti-pattern cards (Why / Good looks like / After), preview, multiselect apply</span><span class="p b">built</span><span class="w">Panels</span></div>
+<div class="r"><span class="f">God-module measures against limits</span><span class="p b">built</span><span class="w">Panels</span></div>
+<div class="r"><span class="f">API: endpoints in contract / undocumented, parameters, tested, callers, Try it, curl / OpenAPI / Postman, contract tests</span><span class="p b">built</span><span class="w">Panels</span></div>
+<div class="r"><span class="f">API request builder (environments, headers, schema mismatch check)</span><span class="p m">mockup</span><span class="w">Panels</span></div>
+<div class="r"><span class="f">Domains: organise loose files, apply / undo</span><span class="p b">built</span><span class="w">Panels</span></div>
+<div class="r"><span class="f">Agent runs: turn strip, findings, files touched, Fix, Review, Show on graph</span><span class="p b">built</span><span class="w">Panels</span></div>
+<div class="r"><span class="f">Insights: metric tiles and charts</span><span class="p b">built</span><span class="w">Explore: Act › Details</span></div>
+<div class="r"><span class="f">Node inspector: kind, pack, partition, origin, facts, claims, Add / Delete fact</span><span class="p b">built</span><span class="w">Explore: selection card details</span></div>
+</section>
+
+<section>
+<h2 class="cap" style="margin-bottom: 4px">7 · Acting on what you see</h2>
+<div class="r"><span class="f">Act rail: "At {place} · N issues", up to 3 cards, done-when</span><span class="p b">built</span><span class="w">Explore: right rail</span></div>
+<div class="r"><span class="f">Fix queue</span><span class="p b">built</span><span class="w">Explore: Act; Panels: Resolve</span></div>
+<div class="r"><span class="f">Fix flow: codemod or prompt → preview → apply to fix/… branch → checks → resolved / undo, before / after</span><span class="p b">built</span><span class="w">Panels: Resolve</span></div>
+<div class="r"><span class="f">Fix with agent (templated request into the one composer), batch</span><span class="p b">built</span><span class="w">Explore: Prompt; Panels</span></div>
+<div class="r"><span class="f">Prompt tests, Keep this run as a test, Diagnose with the agent</span><span class="p b">built</span><span class="w">Explore + Panels</span></div>
+<div class="r"><span class="f">Tickets (everything goes through the composer)</span><span class="p">none</span><span class="w">—</span></div>
+<div class="r"><span class="f">Export: Mermaid, OpenAPI, Postman, curl, diagnostics, knowledge packs</span><span class="p b">built</span><span class="w">Explore + Panels + Review</span></div>
+<div class="r"><span class="f">HTML / image export (FP8)</span><span class="p s">spec</span><span class="w">Not drawn</span></div>
+<div class="r"><span class="f">Editing code in the visualizer (deferred)</span><span class="p s">spec</span><span class="w">Not drawn; code pane is read-only</span></div>
+</section>
+
+<section>
+<h2 class="cap" style="margin-bottom: 4px">8 · Review and sync</h2>
+<div class="r"><span class="f">Status chip + one action button (Not reviewed, Counting, Ready, Reviewing, Stopping, Stopped, Upload failed, In sync / out of date)</span><span class="p b">built</span><span class="w">Explore: header; Review</span></div>
+<div class="r"><span class="f">Reviews panel tabs: Review, Runs, Server, Diagnostics</span><span class="p b">built</span><span class="w">Review</span></div>
+<div class="r"><span class="f">Scope (What changed / Everything again), plan with estimate, Start, Stop, Force stop, Resume</span><span class="p b">built</span><span class="w">Review</span></div>
+<div class="r"><span class="f">Run phases, pace, where the time goes, failures by reason, slowest files, run detail</span><span class="p b">built</span><span class="w">Review</span></div>
+<div class="r"><span class="f">Server parity, not stored, upload queue, retry, data sources, skipped files</span><span class="p b">built</span><span class="w">Review</span></div>
+<div class="r"><span class="f">Copy diagnostics, Refresh</span><span class="p b">built</span><span class="w">Review</span></div>
+<div class="r"><span class="f">Empty, loading, slow-load, failed, "use the server's copy" states</span><span class="p b">built</span><span class="w">Review</span></div>
+</section>
+
+</div>
+</div>
+
+<footer style="padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); display: flex; flex-direction: column; gap: 4px">
+<h2 class="cap">Open decisions</h2>
+<div style="font-size: 12px; line-height: 16px"><b>1. Interface shape.</b> Today an interface is a class square. This design draws it as a dashed square. Keep the 14 shapes as they are, or add the variant?</div>
+<div style="font-size: 12px; line-height: 16px"><b>2. Depth names.</b> The package says System › Module › Class › Method. This design says System › Component › Class › Method › Line.</div>
+<div style="font-size: 12px; line-height: 16px"><b>3. Code pane on the web.</b> The browser host cannot read source. The design falls back to the outline; a readSource port for the web would close the gap.</div>
+<div style="font-size: 12px; line-height: 16px"><b>4. Simulate.</b> Two earlier designs disagree (developer stepper vs plain-words form). This design uses the code pane as the stepper and offers a plain-words mode.</div>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1200,"height":1800}}'>class Component extends DCLogic { renderVals() { return { themeClass: (this.props.theme ?? 'dark') === 'light' ? 'light' : '' }; } }</script>
+</body>
+</html>

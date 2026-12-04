@@ -23,13 +23,17 @@
 
 import { rankByCount } from "@seanhogg/builderforce-memory/working";
 import { isTestSourcePath } from "@builderforce/code/parse";
+import { MEMORY_SESSION_DIR } from "@seanhogg/builderforce-memory/workspace";
 
 /** Directory names of the on-disk knowledge tree, so no surface spells them itself. */
 export const KNOWLEDGE_DIRS = {
   /** Root of the per-workspace knowledge tree. */
   root: ".builderforce",
-  /** Dated activity notes, appended to by every completed run. */
-  memory: "memory",
+  /**
+   * Dated activity notes, appended to by every completed run. SHORT-TERM memory: the layout
+   * (`memory/session/`, git-ignored) is owned by the published workspace manifest, never spelled here.
+   */
+  memory: MEMORY_SESSION_DIR,
   /** Structured per-session handoffs. */
   sessions: "sessions",
 } as const;

@@ -5,25 +5,29 @@
  * the BuilderForce chat turn (`builderforceTurn.ts`).
  */
 
+import * as path from "node:path";
 import * as vscode from "vscode";
 import { createLocalShell } from "../tools/localShell";
 import { HOOKS_FILE, STARTER_HOOKS_FILE } from "./hookConfig";
 import { hookCommandsAllowed } from "./hookTrust";
 import { createRunHooks, NO_RUN_HOOKS, type RunDirectives } from "./runHooks";
-import { directivesPath, loadWorkspaceDirectives } from "./workspaceDirectives";
+import { directivesPath, loadWorkspaceDirectives, type WorkspaceDirectives } from "./workspaceDirectives";
 
 /** Problem sets already reported — a broken file is flagged once, not on every run. */
 const reported = new Set<string>();
 
-function reportProblems(root: string, problems: readonly string[]): void {
+function reportProblems(root: string, loaded: WorkspaceDirectives): void {
+  const { problems } = loaded;
   const key = problems.join("\n");
   if (!problems.length || reported.has(key)) return;
   reported.add(key);
+  // The hooks.json of the first scope that has problems; the open folder's when none is named.
+  const file = loaded.sources.find((s) => s.hasProblems)?.file ?? directivesPath(root, HOOKS_FILE);
   const open = vscode.l10n.t("Open hooks.json");
   void vscode.window
     .showWarningMessage(vscode.l10n.t("Some entries in .builderforce/hooks.json were skipped: {0}", problems.join("; ")), open)
     .then((choice) => {
-      if (choice === open) void vscode.window.showTextDocument(vscode.Uri.file(directivesPath(root, HOOKS_FILE)));
+      if (choice === open) void vscode.window.showTextDocument(vscode.Uri.file(file));
     });
 }
 
@@ -34,7 +38,7 @@ export async function editorRunDirectives(
   scope: "run" | "subagent",
 ): Promise<RunDirectives | undefined> {
   const loaded = await loadWorkspaceDirectives(root);
-  reportProblems(root, loaded.problems);
+  reportProblems(root, loaded);
   if (!loaded.rules && loaded.hooks.length === 0) return undefined;
   if (loaded.hooks.length === 0) return { rules: loaded.rules, hooks: NO_RUN_HOOKS };
   const shell = createLocalShell(root);
@@ -44,7 +48,9 @@ export async function editorRunDirectives(
       hooks: loaded.hooks,
       scope,
       commandsAllowed: await hookCommandsAllowed(state, loaded.digest, loaded.hooks),
-      shell: (command, options) => shell.run(command, options),
+      // A checkout hook carries its absolute directory; the shell takes a root-relative one.
+      shell: (command, options) =>
+        shell.run(command, options.cwd && path.isAbsolute(options.cwd) ? { ...options, cwd: path.relative(root, options.cwd) } : options),
     }),
   };
 }

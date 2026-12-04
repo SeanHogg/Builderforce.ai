@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Simulate a journey with your own values</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#8fb6ff}a:hover{color:#bcd3ff}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 1440px; height: 760px; box-sizing: border-box; display: flex; flex-direction: column; background: #0e1219; color: #e6eaf2; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px">
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid #2a3242; background: #121722">
+<a href="Main.dc.html" style="display: flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-weight: 600; text-decoration: none">← Back to the map</a>
+<div style="font-size: 16px; font-weight: 700">Try it: a visitor opens the home page</div>
+<div style="color: #9aa5b8">Nothing real runs. The walk is worked out from the code and the last recorded values.</div>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex">
+
+<form aria-label="Values to try" style="flex: 0 0 300px; box-sizing: border-box; padding: 16px; border-right: 1px solid #2a3242; background: #121722; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8">What goes in</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Which page is opened
+<input type="text" value="/orders" style="min-height: 40px; padding: 0 10px; background: #0e1219; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-family: 'JetBrains Mono', monospace; font-size: 13px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Is the visitor signed in?
+<select style="min-height: 40px; padding: 0 10px; background: #0e1219; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px"><option>Yes</option><option>No</option></select></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Customer number
+<input type="text" value="1042" style="min-height: 40px; padding: 0 10px; background: #0e1219; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-family: 'JetBrains Mono', monospace; font-size: 13px"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-weight: 600">Start from
+<select style="min-height: 40px; padding: 0 10px; background: #0e1219; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px"><option>Last recorded visit</option><option>Empty values</option><option>A saved test</option></select></label>
+<div style="display: flex; gap: 8px">
+<button type="button" style="flex: 1; min-height: 44px; background: #2563d9; border: 0; border-radius: 8px; color: #ffffff; font-size: 14px; font-weight: 700; cursor: pointer">▶ Walk it through</button>
+<button type="button" aria-label="Reset the values" style="width: 44px; min-height: 44px; background: none; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 16px; cursor: pointer">↺</button>
+</div>
+<div style="display: flex; gap: 4px">
+<button type="button" style="flex: 1; min-height: 36px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 12px; font-weight: 600; cursor: pointer">‹ Step back</button>
+<button type="button" style="flex: 1; min-height: 36px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 12px; font-weight: 600; cursor: pointer">Step on ›</button>
+<button type="button" style="flex: 1; min-height: 36px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 12px; font-weight: 600; cursor: pointer">To the end</button>
+</div>
+</form>
+
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="position: relative; flex: 1; overflow: hidden; perspective: 1500px">
+<div style="position: absolute; left: 50%; top: 54%; width: 720px; height: 300px; margin-left: -360px; margin-top: -150px; transform: rotateX(54deg); transform-style: preserve-3d; background: #141b29; border-radius: 10px; box-shadow: 0 10px 0 #0a0d13">
+<div aria-hidden="true" style="position: absolute; left: 60px; top: 141px; width: 470px; height: 18px; background: #4c8dff; border-radius: 4px; box-shadow: 0 0 18px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 530px; top: 141px; width: 110px; height: 18px; background: #263044; border-radius: 4px"></div>
+<div aria-hidden="true" style="position: absolute; left: 311px; top: 30px; width: 18px; height: 110px; background: #263044; border-radius: 4px"></div>
+<div aria-hidden="true" style="position: absolute; left: 20px; top: 118px; width: 40px; height: 64px; box-sizing: border-box; border: 5px solid #4c8dff; border-right: 0; border-radius: 32px 0 0 32px"></div>
+<div style="position: absolute; left: 110px; top: 102px; width: 110px; height: 96px; box-sizing: border-box; background: #34c38f; border-top: 14px solid #8fe3c2; border-radius: 6px; box-shadow: 0 34px 0 #1d7a58"></div>
+<div style="position: absolute; left: 266px; top: 108px; width: 108px; height: 86px; box-sizing: border-box; background: #34c38f; border-top: 14px solid #8fe3c2; border-radius: 6px; box-shadow: 0 28px 0 #1d7a58"></div>
+<div style="position: absolute; left: 424px; top: 96px; width: 116px; height: 108px; box-sizing: border-box; background: #f0a03c; border-top: 14px solid #f8cf95; border-radius: 6px; box-shadow: 0 44px 0 #9a6115, 0 0 0 4px #ffffff"></div>
+<div style="position: absolute; left: 590px; top: 100px; width: 100px; height: 100px; box-sizing: border-box; background: #3a4660; border: 8px solid #5d6b88; border-radius: 50%; box-shadow: 0 30px 0 #232b3c"></div>
+<div style="position: absolute; left: 272px; top: 0; width: 96px; height: 40px; box-sizing: border-box; background: #3a4660; border-top: 10px solid #5d6b88; border-radius: 6px; box-shadow: 0 14px 0 #232b3c"></div>
+<div style="position: absolute; left: 165px; top: 102px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #4c8dff; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; white-space: nowrap">server.js</div>
+<div style="position: absolute; left: 320px; top: 108px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #4c8dff; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; white-space: nowrap">router</div>
+<div style="position: absolute; left: 482px; top: 96px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 4px 10px; background: #ffffff; border-radius: 6px; color: #10141c; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; white-space: nowrap">orders service · here now</div>
+<div style="position: absolute; left: 640px; top: 100px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #c7cfdd; white-space: nowrap">database · next</div>
+<div style="position: absolute; left: 320px; top: 0; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; font-size: 12px; color: #c7cfdd; white-space: nowrap">Sign-in page · not taken</div>
+<div style="position: absolute; left: 400px; top: 141px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(4px) rotateX(-54deg); padding: 2px 8px; background: #16233f; border: 1px solid #4c8dff; border-radius: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px; white-space: nowrap">customer 1042</div>
+</div>
+<div role="status" style="position: absolute; left: 16px; bottom: 12px; padding: 6px 10px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; font-size: 12px; color: #c7cfdd">Step 4 of 5 · grey rooms are not reached with these values</div>
+</div>
+
+<section aria-label="What happened at each step" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 12px; border-top: 1px solid #2a3242; background: #121722">
+<div style="padding: 8px 10px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; font-size: 12px"><b style="color: #8fb6ff">1 · Door</b><br>Home page opened<br><span style="font-family: 'JetBrains Mono', monospace; color: #9aa5b8">in: /orders</span></div>
+<div style="padding: 8px 10px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; font-size: 12px"><b style="color: #8fb6ff">2 · server.js</b><br>Signed in, so carry on<br><span style="font-family: 'JetBrains Mono', monospace; color: #9aa5b8">signedIn: yes</span></div>
+<div style="padding: 8px 10px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; font-size: 12px"><b style="color: #8fb6ff">3 · router</b><br>Chose the orders room<br><span style="font-family: 'JetBrains Mono', monospace; color: #9aa5b8">/orders → orders</span></div>
+<div style="padding: 8px 10px; background: #16233f; border: 1px solid #4c8dff; border-radius: 8px; font-size: 12px"><b style="color: #8fb6ff">4 · orders service</b><br>Asks for this customer's orders<br><span style="font-family: 'JetBrains Mono', monospace; color: #c7cfdd">customer: 1042</span></div>
+<div style="padding: 8px 10px; background: #151a24; border: 1px dashed #2a3242; border-radius: 8px; font-size: 12px; color: #9aa5b8"><b>5 · database</b><br>Not reached yet<br><span style="font-family: 'JetBrains Mono', monospace">out: waiting</span></div>
+</section>
+</div>
+
+<aside aria-label="Outcome" style="flex: 0 0 300px; box-sizing: border-box; padding: 16px; border-left: 1px solid #2a3242; background: #121722; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8">What comes out</div>
+<p style="margin: 0; font-size: 14px; line-height: 21px">With these values the visitor is taken straight to their orders. The sign-in page is skipped.</p>
+<div style="padding: 10px 12px; background: #151a24; border: 1px solid #f0a03c; border-radius: 8px"><b style="color: #f5b968">Worth knowing</b><br>Step 4 has no test, so this path is unchecked today.</div>
+<div style="padding: 10px 12px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px"><b>Try the other way</b><br>Set "signed in" to No to watch the visitor go to the sign-in page instead.</div>
+<div style="flex: 1"></div>
+<button type="button" style="min-height: 40px; background: #2563d9; border: 0; border-radius: 8px; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer">Save this walk as a test</button>
+<button type="button" style="min-height: 40px; background: none; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer">Run it for real</button>
+<button type="button" style="min-height: 40px; background: none; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer">Copy as a diagram</button>
+</aside>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

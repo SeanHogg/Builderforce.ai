@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Code Visualizer — Walkthrough</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+body{margin:0}
+a{color:#8fb6ff}a:hover{color:#bcd3ff}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 860px; box-sizing: border-box; display: flex; flex-direction: column; background: #0e1219; color: #e6eaf2; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 18px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #2a3242; background: #121722">
+<div role="group" aria-label="Start from" style="display: flex; align-items: center; gap: 2px; padding: 3px; background: #0e1219; border: 1px solid #2a3242; border-radius: 9px">
+<span style="padding: 0 8px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8">Start from</span>
+<button type="button" aria-pressed="true" style="height: 32px; padding: 0 12px; background: #2563d9; border: 0; border-radius: 6px; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer">A page of the app</button>
+<a href="CodeFirst.dc.html" style="display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; color: #c7cfdd; font-size: 13px; font-weight: 600; text-decoration: none">The code</a>
+<a href="Decompose.dc.html" style="display: flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; color: #c7cfdd; font-size: 13px; font-weight: 600; text-decoration: none">The whole system</a>
+</div>
+<nav aria-label="Where you are" style="display: flex; align-items: center; gap: 6px; font-weight: 600">
+<button type="button" style="min-height: 32px; padding: 0 8px; background: none; border: 0; color: #9aa5b8; font-size: 13px; font-weight: 600; cursor: pointer">starter</button>
+<span aria-hidden="true" style="color: #6f7b90">›</span>
+<button type="button" style="min-height: 32px; padding: 0 8px; background: none; border: 0; color: #9aa5b8; font-size: 13px; font-weight: 600; cursor: pointer">api</button>
+<span aria-hidden="true" style="color: #6f7b90">›</span>
+<button type="button" style="min-height: 32px; padding: 0 10px; background: #1c2230; border: 1px solid #4c8dff; border-radius: 6px; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer">server.js</button>
+</nav>
+<label style="flex: 1 1 320px; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; background: #0e1219; border: 1px solid #2a3242; border-radius: 8px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#9aa5b8" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 L14 14"></path></svg>
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Ask about this code</span>
+<input type="text" value="where does server.js go?" style="flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #e6eaf2; font-family: inherit; font-size: 13px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9aa5b8; white-space: nowrap">answered as a path · 5 steps</span>
+</label>
+<div style="display: flex; align-items: center; gap: 0; border: 1px solid #2a3242; border-radius: 8px; overflow: hidden">
+<button type="button" style="display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; background: #151a24; border: 0; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #34c38f"></span>Reviewed 1 hour ago · in sync</button>
+<button type="button" style="min-height: 36px; padding: 0 14px; background: #2563d9; border: 0; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer">Review again</button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #2a3242; background: #121722">
+<div role="group" aria-label="View" style="display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: #0e1219; border: 1px solid #2a3242; border-radius: 9px">
+<button type="button" aria-pressed="true" title="Map" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; background: #2563d9; border: 0; border-radius: 6px; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="14" r="1.5"></circle><circle cx="14" cy="4" r="1.5"></circle><path d="M5.5 14 H10 V4 H12.5"></path></svg>Map</button>
+<button type="button" aria-label="System" title="System" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 L16 5.5 L9 9 L2 5.5 Z"></path><path d="M2 9 L9 12.5 L16 9"></path><path d="M2 12.5 L9 16 L16 12.5"></path></svg></button>
+<button type="button" aria-label="Graph" title="Graph" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="5" r="2"></circle><circle cx="14" cy="6" r="2"></circle><circle cx="9" cy="14" r="2"></circle><path d="M6 5.3 L12 5.8 M5 6.8 L8 12.3 M13 7.8 L10 12.3"></path></svg></button>
+<button type="button" aria-label="Mind map" title="Mind map" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="2.5"></circle><path d="M9 6.5 V2 M9 11.5 V16 M6.5 9 H2 M11.5 9 H16"></path></svg></button>
+<button type="button" aria-label="3D" title="3D" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 L15.5 5.5 V12.5 L9 16 L2.5 12.5 V5.5 Z"></path><path d="M2.5 5.5 L9 9 L15.5 5.5 M9 9 V16"></path></svg></button>
+<button type="button" aria-label="Heat" title="Heat" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1"></rect><rect x="10" y="2.5" width="5.5" height="5.5" rx="1"></rect><rect x="2.5" y="10" width="5.5" height="5.5" rx="1"></rect><rect x="10" y="10" width="5.5" height="5.5" rx="1" fill="#c7cfdd"></rect></svg></button>
+<button type="button" aria-label="Style" title="Style" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="13" height="3" rx="1"></rect><rect x="2.5" y="7.5" width="13" height="3" rx="1"></rect><rect x="2.5" y="12" width="13" height="3" rx="1"></rect></svg></button>
+<button type="button" aria-label="Features" title="Features" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5 L10.9 6.6 L15.4 7.1 L12.1 10.1 L13 14.6 L9 12.3 L5 14.6 L5.9 10.1 L2.6 7.1 L7.1 6.6 Z"></path></svg></button>
+<button type="button" aria-label="Sequence" title="Sequence" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5 V15.5 M14 2.5 V15.5 M4 6.5 H13 M11 4.5 L13 6.5 L11 8.5 M14 11.5 H5 M7 9.5 L5 11.5 L7 13.5"></path></svg></button>
+<button type="button" aria-label="List" title="List" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.5 H15.5 M6.5 9 H15.5 M6.5 13.5 H15.5"></path><circle cx="3" cy="4.5" r="0.8"></circle><circle cx="3" cy="9" r="0.8"></circle><circle cx="3" cy="13.5" r="0.8"></circle></svg></button>
+</div>
+<div role="group" aria-label="Reports" style="display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: #0e1219; border: 1px solid #2a3242; border-radius: 9px">
+<button type="button" aria-label="Coverage report" title="Coverage" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 L15 4.5 V9 C15 12.5 12.5 15 9 16 C5.5 15 3 12.5 3 9 V4.5 Z"></path><path d="M6.3 9 L8.3 11 L11.8 7"></path></svg></button>
+<button type="button" aria-label="Patterns report" title="Patterns" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="5" height="5" rx="1"></rect><circle cx="13" cy="5" r="2.5"></circle><path d="M5 10.5 L7.5 15.5 H2.5 Z"></path><rect x="10.5" y="10.5" width="5" height="5" rx="1"></rect></svg></button>
+<button type="button" aria-label="API report" title="API" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5 L2.5 9 L6 13 M12 5 L15.5 9 L12 13 M10 3.5 L8 14.5"></path></svg></button>
+<button type="button" aria-label="Agent runs" title="Agent runs" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="6.5"></circle><path d="M7.5 6.3 L12 9 L7.5 11.7 Z"></path></svg></button>
+</div>
+<div role="group" aria-label="What the picture shows" style="display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: #0e1219; border: 1px solid #2a3242; border-radius: 9px">
+<button type="button" aria-haspopup="menu" aria-label="Risk overlays: what colour, size and outlines mean" title="Risk overlays" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="2.3"></circle><path d="M1.8 9 C4 5 6.5 3.8 9 3.8 C11.5 3.8 14 5 16.2 9 C14 13 11.5 14.2 9 14.2 C6.5 14.2 4 13 1.8 9 Z"></path></svg></button>
+<button type="button" aria-haspopup="menu" aria-label="History: see the code at an earlier change" title="History" style="width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 6px; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#c7cfdd" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="6.5"></circle><path d="M9 5 V9 L11.8 10.8"></path></svg></button>
+</div>
+</div>
+
+<div role="group" aria-label="Questions" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid #2a3242">
+<button type="button" aria-pressed="true" style="min-height: 30px; padding: 0 12px; background: #16233f; border: 1px solid #4c8dff; border-radius: 16px; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer">Where does it go?</button>
+<button type="button" style="min-height: 30px; padding: 0 12px; background: none; border: 1px solid #2a3242; border-radius: 16px; color: #c7cfdd; font-size: 13px; font-weight: 600; cursor: pointer">What is wrong?</button>
+<button type="button" style="min-height: 30px; padding: 0 12px; background: none; border: 1px solid #2a3242; border-radius: 16px; color: #c7cfdd; font-size: 13px; font-weight: 600; cursor: pointer">What has no test?</button>
+<button type="button" style="min-height: 30px; padding: 0 12px; background: none; border: 1px solid #2a3242; border-radius: 16px; color: #c7cfdd; font-size: 13px; font-weight: 600; cursor: pointer">What patterns are here?</button>
+<button type="button" style="min-height: 30px; padding: 0 12px; background: none; border: 1px solid #2a3242; border-radius: 16px; color: #c7cfdd; font-size: 13px; font-weight: 600; cursor: pointer">What changed?</button>
+<button type="button" aria-haspopup="menu" style="min-height: 30px; padding: 0 12px; background: none; border: 1px solid #2a3242; border-radius: 16px; color: #c7cfdd; font-size: 13px; font-weight: 600; cursor: pointer">More questions ▾</button>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap">
+
+<aside aria-label="Journeys" style="flex: 0 0 240px; box-sizing: border-box; padding: 14px 12px; border-right: 1px solid #2a3242; background: #121722; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8">Journeys through the code</div><button type="button" aria-expanded="true" aria-label="Collapse the journeys panel" style="width: 32px; height: 32px; background: none; border: 1px solid #2a3242; border-radius: 6px; color: #e6eaf2; font-size: 16px; cursor: pointer">‹</button></div>
+<button type="button" aria-pressed="true" style="display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 10px; text-align: left; background: #16233f; border: 1px solid #4c8dff; border-radius: 8px; color: #e6eaf2; font-size: 13px; cursor: pointer"><span aria-hidden="true" style="flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; background: #4c8dff"></span><span><b>A visitor opens the home page</b><br><span style="color: #9aa5b8">5 steps · 1 thing to check</span></span></button>
+<button type="button" style="display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 10px; text-align: left; background: none; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; cursor: pointer"><span aria-hidden="true" style="flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; background: #f0a03c"></span><span><b>A customer signs in</b><br><span style="color: #9aa5b8">4 steps</span></span></button>
+<button type="button" style="display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 10px; text-align: left; background: none; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; cursor: pointer"><span aria-hidden="true" style="flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; background: #34c38f"></span><span><b>Another app asks for orders</b><br><span style="color: #9aa5b8">3 steps</span></span></button>
+<div style="margin-top: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8">Areas of the building</div>
+<button type="button" style="min-height: 36px; padding: 0 10px; text-align: left; background: none; border: 0; border-radius: 6px; color: #c7cfdd; font-size: 13px; cursor: pointer">Front doors <span style="color: #9aa5b8">· 3</span></button>
+<button type="button" style="min-height: 36px; padding: 0 10px; text-align: left; background: none; border: 0; border-radius: 6px; color: #c7cfdd; font-size: 13px; cursor: pointer">Logic <span style="color: #9aa5b8">· 3</span></button>
+<button type="button" style="min-height: 36px; padding: 0 10px; text-align: left; background: none; border: 0; border-radius: 6px; color: #c7cfdd; font-size: 13px; cursor: pointer">Screens and storage <span style="color: #9aa5b8">· 3</span></button>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<div style="position: relative; flex: 1; min-height: 520px; overflow: hidden; perspective: 1700px; background: #0e1219">
+
+<div style="position: absolute; left: 50%; top: 50%; width: 720px; height: 640px; margin-left: -360px; margin-top: -350px; transform: rotateX(54deg) scale(1.08); transform-style: preserve-3d">
+<div style="position: absolute; left: 0; top: 0; width: 720px; height: 300px; background: #141b29; border-radius: 10px 10px 0 0"></div>
+<div style="position: absolute; left: 0; top: 300px; width: 720px; height: 200px; background: #121823"></div>
+<div style="position: absolute; left: 0; top: 500px; width: 720px; height: 140px; background: #151d2c; border-radius: 0 0 10px 10px; box-shadow: 0 10px 0 #0a0d13"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 376px; top: 250px; width: 18px; height: 150px; background: #263044; border-radius: 4px"></div>
+<div aria-hidden="true" style="position: absolute; left: 376px; top: 490px; width: 18px; height: 150px; background: #263044; border-radius: 4px"></div>
+<div aria-hidden="true" style="position: absolute; left: 591px; top: 500px; width: 18px; height: 140px; background: #263044; border-radius: 4px"></div>
+<div aria-hidden="true" style="position: absolute; left: 141px; top: 310px; width: 18px; height: 90px; background: #263044; border-radius: 4px"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 141px; top: 500px; width: 18px; height: 140px; background: #4c8dff; border-radius: 4px; box-shadow: 0 0 18px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 210px; top: 441px; width: 120px; height: 18px; background: #4c8dff; border-radius: 4px; box-shadow: 0 0 18px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 440px; top: 441px; width: 100px; height: 18px; background: #4c8dff; border-radius: 4px; box-shadow: 0 0 18px #4c8dff"></div>
+<div aria-hidden="true" style="position: absolute; left: 591px; top: 250px; width: 18px; height: 140px; background: #4c8dff; border-radius: 4px; box-shadow: 0 0 18px #4c8dff"></div>
+
+<div style="position: absolute; left: 105px; top: 216px; width: 90px; height: 90px; background: #34c38f; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%)"></div>
+<div style="position: absolute; left: 320px; top: 138px; width: 130px; height: 90px; background: #34c38f; border-top: 14px solid #8fe3c2; box-sizing: border-box; border-radius: 6px; box-shadow: 0 22px 0 #1d7a58"></div>
+<div style="position: absolute; left: 550px; top: 118px; width: 100px; height: 100px; box-sizing: border-box; background: #34c38f; border: 8px solid #8fe3c2; border-radius: 50%; box-shadow: 0 32px 0 #1d7a58"></div>
+<div style="position: absolute; left: 330px; top: 350px; width: 110px; height: 90px; box-sizing: border-box; background: #34c38f; border-top: 14px solid #8fe3c2; border-radius: 6px; box-shadow: 0 30px 0 #1d7a58"></div>
+<div style="position: absolute; left: 540px; top: 346px; width: 120px; height: 110px; box-sizing: border-box; background: #f0a03c; border-top: 14px solid #f8cf95; border-radius: 6px; box-shadow: 0 44px 0 #9a6115"></div>
+<div style="position: absolute; left: 90px; top: 364px; width: 120px; height: 100px; box-sizing: border-box; background: #34c38f; border-top: 14px solid #8fe3c2; border-radius: 6px; box-shadow: 0 36px 0 #1d7a58, 0 0 0 4px #ffffff"></div>
+
+<div aria-hidden="true" style="position: absolute; left: 121px; top: 640px; width: 58px; height: 66px; box-sizing: border-box; border: 5px solid #4c8dff; border-top: 0; border-radius: 0 0 29px 29px; background: #16233f; transform-origin: 50% 0; transform: rotateX(90deg)"></div>
+<div aria-hidden="true" style="position: absolute; left: 356px; top: 640px; width: 58px; height: 66px; box-sizing: border-box; border: 5px solid #6f7b90; border-top: 0; border-radius: 0 0 29px 29px; background: #1c2230; transform-origin: 50% 0; transform: rotateX(90deg)"></div>
+<div aria-hidden="true" style="position: absolute; left: 571px; top: 640px; width: 58px; height: 66px; box-sizing: border-box; border: 5px solid #6f7b90; border-top: 0; border-radius: 0 0 29px 29px; background: #1c2230; transform-origin: 50% 0; transform: rotateX(90deg)"></div>
+
+<div style="position: absolute; left: 8px; top: 40px; transform-origin: 0 100%; transform: translate(0, -100%) rotateX(-54deg); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8; white-space: nowrap">Screens and storage</div>
+<div style="position: absolute; left: 8px; top: 336px; transform-origin: 0 100%; transform: translate(0, -100%) rotateX(-54deg); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8; white-space: nowrap">Logic</div>
+<div style="position: absolute; left: 8px; top: 536px; transform-origin: 0 100%; transform: translate(0, -100%) rotateX(-54deg); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8; white-space: nowrap">Front doors</div>
+
+<div style="position: absolute; left: 150px; top: 700px; transform-origin: 50% 0; transform: translate(-50%, 0) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #4c8dff; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap"><span><span style="color: #8fb6ff">1</span> · Home page</span></div>
+<div style="position: absolute; left: 385px; top: 700px; transform-origin: 50% 0; transform: translate(-50%, 0) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; font-size: 12px; font-weight: 600; color: #c7cfdd; white-space: nowrap">Sign in</div>
+<div style="position: absolute; left: 600px; top: 700px; transform-origin: 50% 0; transform: translate(-50%, 0) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; font-size: 12px; font-weight: 600; color: #c7cfdd; white-space: nowrap">Orders API</div>
+
+<div style="position: absolute; left: 150px; top: 364px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 4px 10px; background: #ffffff; border-radius: 6px; color: #10141c; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; white-space: nowrap"><span><span style="color: #1d4fb8">2</span> · server.js</span> <a href="Code.dc.html" aria-label="Show the code for server.js" style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 20px; margin-left: 4px; vertical-align: middle; background: #2563d9; border-radius: 5px"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 18 18" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5 L2.5 9 L6 13 M12 5 L15.5 9 L12 13"></path></svg></a></div>
+<div style="position: absolute; left: 385px; top: 372px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #4c8dff; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; white-space: nowrap"><span><span style="color: #8fb6ff">3</span> · router</span></div>
+<div style="position: absolute; left: 600px; top: 346px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #f0a03c; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; white-space: nowrap"><span><span style="color: #8fb6ff">4</span> · orders service · no test</span></div>
+<div style="position: absolute; left: 600px; top: 118px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #4c8dff; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 600; white-space: nowrap"><span><span style="color: #8fb6ff">5</span> · database</span></div>
+<div style="position: absolute; left: 385px; top: 138px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #c7cfdd; white-space: nowrap">Dashboard page</div>
+<div style="position: absolute; left: 150px; top: 226px; transform-origin: 50% 100%; transform: translate(-50%, -100%) translateZ(8px) rotateX(-54deg); padding: 3px 8px; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #c7cfdd; white-space: nowrap">server.test.js</div>
+</div>
+
+<div style="position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 8px">
+<button type="button" style="min-height: 36px; padding: 0 12px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer">↑ Out to api</button>
+<div role="group" aria-label="How deep you are" style="display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; font-size: 12px">
+<span style="font-weight: 700; color: #e6eaf2">System</span><span aria-hidden="true" style="color: #6f7b90">›</span><span style="color: #9aa5b8">Component</span><span aria-hidden="true" style="color: #6f7b90">›</span><span style="color: #9aa5b8">Class</span><span aria-hidden="true" style="color: #6f7b90">›</span><span style="color: #9aa5b8">Method</span><span aria-hidden="true" style="color: #6f7b90">›</span><span style="color: #9aa5b8">Code</span>
+</div>
+</div>
+
+<div role="status" style="position: absolute; left: 12px; bottom: 12px; padding: 6px 10px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; font-size: 12px; color: #c7cfdd">6 rooms · 8 hallways · 3 front doors · 11 source files</div>
+
+<div style="position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px">
+<section aria-label="Legend" style="width: 228px; box-sizing: border-box; padding: 10px 12px; background: #151a24; border: 1px solid #2a3242; border-radius: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; font-size: 12px; color: #e6eaf2">
+<div style="grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8"><span>Legend</span><button type="button" aria-label="Collapse legend" style="width: 28px; height: 28px; background: none; border: 0; color: #9aa5b8; font-size: 14px; cursor: pointer">–</button></div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: none; width: 14px; height: 16px; box-sizing: border-box; border: 3px solid #4c8dff; border-bottom: 0; border-radius: 7px 7px 0 0"></span>Front door</div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: none; width: 18px; height: 6px; border-radius: 2px; background: #4c8dff"></span>Hallway</div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: none; width: 16px; height: 13px; box-sizing: border-box; border-top: 4px solid #e6eaf2; border-radius: 2px; background: #9aa5b8"></span>Class or file</div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: none; width: 14px; height: 14px; border-radius: 50%; background: #e6eaf2"></span>Method</div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: none; width: 16px; height: 13px; box-sizing: border-box; border: 2px dashed #9aa5b8; border-radius: 2px"></span>Interface</div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: none; width: 16px; height: 12px; box-sizing: border-box; border: 2px solid #6f7b90; border-radius: 3px; background: #1a2335"></span>Component</div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: none; width: 14px; height: 14px; background: #9aa5b8; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%)"></span>Test</div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 3px solid #e6eaf2; border-radius: 50%; background: #9aa5b8"></span>Storage</div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: none; width: 14px; height: 14px; background: #9aa5b8; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)"></span>Whole system</div>
+<div style="grid-column: 1 / -1; height: 1px; background: #2a3242"></div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: none; width: 14px; height: 14px; border-radius: 3px; background: #34c38f"></span>Healthy</div>
+<div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: none; width: 14px; height: 14px; border-radius: 3px; background: #f0a03c"></span>Needs a look</div>
+<div style="grid-column: 1 / -1; color: #9aa5b8">Shape = what it is · colour follows Risk · taller = used by more of the app</div>
+<button type="button" style="grid-column: 1 / -1; min-height: 32px; background: none; border: 1px solid #2a3242; border-radius: 6px; color: #e6eaf2; font-size: 12px; font-weight: 600; cursor: pointer">See all 14 shapes</button>
+</section>
+<div style="display: flex; align-items: flex-end; gap: 8px">
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; font-size: 12px; color: #c7cfdd">Depth<input type="range" min="0" max="100" value="60" style="width: 96px"></label>
+<div role="group" aria-label="Move and zoom" style="display: grid; grid-template-columns: repeat(4, 44px); gap: 4px">
+<button type="button" aria-label="Move left" style="height: 44px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 16px; cursor: pointer">←</button>
+<button type="button" aria-label="Move up" style="height: 44px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 16px; cursor: pointer">↑</button>
+<button type="button" aria-label="Move down" style="height: 44px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 16px; cursor: pointer">↓</button>
+<button type="button" aria-label="Move right" style="height: 44px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 16px; cursor: pointer">→</button>
+<button type="button" aria-label="Zoom in" style="height: 44px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 16px; cursor: pointer">+</button>
+<button type="button" aria-label="Zoom out" style="height: 44px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 16px; cursor: pointer">−</button>
+<button type="button" style="height: 44px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 12px; font-weight: 600; cursor: pointer">Fit</button>
+<button type="button" aria-label="Full screen" style="height: 44px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 16px; cursor: pointer">⤢</button>
+</div>
+</div>
+</div>
+</div>
+
+<section aria-label="The story, step by step" style="display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; padding: 10px 12px; border-top: 1px solid #2a3242; background: #121722">
+<div style="display: flex; flex-direction: column; justify-content: center; gap: 6px; padding-right: 8px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8">The story</div><button type="button" aria-expanded="true" aria-label="Collapse the story strip" style="width: 32px; height: 28px; background: none; border: 1px solid #2a3242; border-radius: 6px; color: #e6eaf2; font-size: 14px; cursor: pointer">⌄</button></div>
+<div style="display: flex; gap: 4px">
+<button type="button" aria-label="Previous step" style="width: 44px; height: 36px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; cursor: pointer">‹</button>
+<button type="button" aria-label="Play the walkthrough" style="width: 44px; height: 36px; background: #2563d9; border: 0; border-radius: 8px; color: #ffffff; cursor: pointer">▶</button>
+<button type="button" aria-label="Next step" style="width: 44px; height: 36px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; cursor: pointer">›</button>
+</div>
+</div>
+<button type="button" style="flex: 1 1 150px; min-height: 64px; padding: 8px 10px; text-align: left; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 12px; cursor: pointer"><span><b style="color: #8fb6ff">1 · Door</b><br>Someone opens the home page</span></button>
+<button type="button" aria-current="step" style="flex: 1 1 150px; min-height: 64px; padding: 8px 10px; text-align: left; background: #16233f; border: 1px solid #4c8dff; border-radius: 8px; color: #e6eaf2; font-size: 12px; cursor: pointer"><span><b style="color: #8fb6ff">2 · Room</b><br>server.js answers the knock</span></button>
+<button type="button" style="flex: 1 1 150px; min-height: 64px; padding: 8px 10px; text-align: left; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 12px; cursor: pointer"><span><b style="color: #8fb6ff">3 · Decision</b><br>The router picks which way to go</span></button>
+<button type="button" style="flex: 1 1 150px; min-height: 64px; padding: 8px 10px; text-align: left; background: #151a24; border: 1px solid #f0a03c; border-radius: 8px; color: #e6eaf2; font-size: 12px; cursor: pointer"><span><b style="color: #f5b968">4 · Room · no test</b><br>The orders service gathers the orders</span></button>
+<button type="button" style="flex: 1 1 150px; min-height: 64px; padding: 8px 10px; text-align: left; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 12px; cursor: pointer"><span><b style="color: #8fb6ff">5 · Storage</b><br>The database hands back what was saved</span></button>
+<div style="display: flex; flex-direction: column; gap: 4px"><a href="Simulate.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 30px; padding: 0 12px; background: #2563d9; border-radius: 8px; color: #ffffff; font-size: 12px; font-weight: 600; text-decoration: none">Try it with values</a><button type="button" style="min-height: 30px; padding: 0 12px; background: none; border: 1px solid #2a3242; border-radius: 8px; color: #c7cfdd; font-size: 12px; font-weight: 600; cursor: pointer">Enlarge as sequence</button></div>
+</section>
+</main>
+
+<aside aria-label="What happens here" style="flex: 1 1 300px; max-width: 100%; box-sizing: border-box; padding: 14px; border-left: 1px solid #2a3242; background: #121722; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #9aa5b8">Step 2 of 5 · Room</div>
+<div style="display: flex; align-items: center; gap: 8px"><button type="button" style="min-height: 32px; padding: 0 10px; background: #151a24; border: 1px solid #2a3242; border-radius: 16px; color: #e6eaf2; font-size: 12px; font-weight: 600; cursor: pointer">Fix queue · 1</button><button type="button" aria-expanded="true" aria-label="Collapse the explanation panel" style="width: 32px; height: 32px; background: none; border: 1px solid #2a3242; border-radius: 6px; color: #e6eaf2; font-size: 16px; cursor: pointer">›</button></div>
+</div>
+<h2 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 18px; line-height: 24px">server.js</h2>
+<p style="margin: 0; font-size: 14px; line-height: 21px; color: #e6eaf2">This is the reception desk. Every visit to the app arrives here first, and it sends the visitor on to the right place.</p>
+<div style="padding: 10px 12px; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-weight: 700">From here you can go to</div>
+<button type="button" style="min-height: 36px; padding: 0 10px; text-align: left; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; color: #e6eaf2; font-size: 13px; cursor: pointer">router → decides the next room</button>
+<button type="button" style="min-height: 36px; padding: 0 10px; text-align: left; background: #0e1219; border: 1px solid #2a3242; border-radius: 6px; color: #e6eaf2; font-size: 13px; cursor: pointer">server.test.js → checks this room works</button>
+</div>
+<div style="padding: 10px 12px; background: #151a24; border: 1px solid #f0a03c; border-radius: 8px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-weight: 700; color: #f5b968">1 thing to check on this journey</div>
+<div>The orders service (step 4) has no test, so a mistake there would not be caught before it reaches customers.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="min-height: 36px; padding: 0 12px; background: #2563d9; border: 0; border-radius: 8px; color: #ffffff; font-size: 13px; font-weight: 600; cursor: pointer">Ask BuilderForce to fix</button>
+<button type="button" style="min-height: 36px; padding: 0 12px; background: none; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer">Show me</button>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="min-height: 36px; padding: 0 12px; background: none; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: pointer">Step inside this room</button>
+<a href="CodeFirst.dc.html" style="display: flex; align-items: center; min-height: 36px; padding: 0 12px; background: none; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 600; text-decoration: none">Open the code beside the picture</a>
+</div>
+<button type="button" aria-expanded="false" style="min-height: 40px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; background: #151a24; border: 1px solid #2a3242; border-radius: 8px; color: #e6eaf2; font-size: 13px; font-weight: 700; cursor: pointer"><span>Insights and details</span><span aria-hidden="true">▾</span></button>
+</aside>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
