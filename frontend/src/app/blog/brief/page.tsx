@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { BRIEF_PATHS, type BriefIssueDto } from '@builderforce/ai-brief-contract';
 import BriefIssueView from '@/components/aiBrief/BriefIssueView';
 import { getLatestBrief } from '@/lib/aiBriefApi';
+import { recordedFailure } from '@/lib/reportError';
 import { pageMetadata } from '@/lib/seo';
 
 // next-on-pages requires every non-static route to opt into the Edge Runtime.
@@ -20,11 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The latest issue, or the empty state when none is published or the read failed (reported). */
 export default async function LatestBriefPage() {
-  let issue: BriefIssueDto | null = null;
-  try {
-    issue = await getLatestBrief();
-  } catch (caught) {
-    console.error('Daily AI Brief: could not load the latest issue', caught);
-  }
+  const issue: BriefIssueDto | null = await getLatestBrief().catch(
+    recordedFailure('Loading the latest Daily AI Brief issue', null),
+  );
   return <BriefIssueView issue={issue} section="latest" />;
 }

@@ -46,14 +46,31 @@ export interface PublicApiOptions {
  */
 export async function publicApiGet<T>(path: string, options: PublicApiOptions = {}): Promise<T | null> {
   try {
-    const response = await fetch(`${API_BASE}${path}`, {
-      next: { revalidate: options.revalidateSeconds ?? DEFAULT_REVALIDATE_SECONDS },
-    });
+    const response = await publicFetch(path, options);
     if (!response.ok) return null;
     return (await response.json()) as T;
   } catch {
     return null;
   }
+}
+
+/**
+ * GET a public endpoint where "not found" is an answer and every other failure is a
+ * fault: 404 resolves to `null`, any other non-2xx (or a network failure) THROWS with
+ * the path and status in the message. For a caller that reports the failure itself
+ * before deciding what an absent body means, instead of collapsing it to `null`.
+ */
+export async function publicApiGetOrThrow<T>(path: string, options: PublicApiOptions = {}): Promise<T | null> {
+  const response = await publicFetch(path, options);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Public API request ${path} failed with ${response.status}`);
+  return (await response.json()) as T;
+}
+
+function publicFetch(path: string, options: PublicApiOptions): Promise<Response> {
+  return fetch(`${API_BASE}${path}`, {
+    next: { revalidate: options.revalidateSeconds ?? DEFAULT_REVALIDATE_SECONDS },
+  });
 }
 
 // ── Published website pages (`/api/public/web/:owner/p/*`) ───────────────────

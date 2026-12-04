@@ -11,7 +11,7 @@ vi.mock("vscode", () => ({
   l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_m, i: string) => String(args[Number(i)])) },
 }));
 
-import { getRunSnapshot, resetBrainRunStore, type BrainStreamFn } from "@seanhogg/builderforce-brain-embedded";
+import { getRunSnapshot, resetBrainRunStore, type BrainStreamFn, type EvermindRunHooks } from "@seanhogg/builderforce-brain-embedded";
 import { fakeGateway, type GatewayScript } from "../../harness/fakeGateway";
 import type { ToolDef } from "../tools/fileTools";
 import { createBrainRunHost, type BrainRunHostPorts, type RunHostMessage } from "./brainRunHost";
@@ -75,7 +75,7 @@ describe("a chat turn with BuilderForce unreachable", () => {
   });
 
   it("regression: a project-memory recall that fetch-fails degrades to 'no memory this turn' and is reported", async () => {
-    const hooks = evermindWithinBudget({ recall: async () => { throw fetchFailed(); }, answer: async () => { throw fetchFailed(); } } as never);
+    const hooks = evermindWithinBudget<EvermindRunHooks>({ recall: async () => { throw fetchFailed(); }, answer: async () => { throw fetchFailed(); } } as never);
     await expect(hooks!.recall("q")).resolves.toBeNull();
     await expect(hooks!.answer!("q", {} as never)).resolves.toBeNull();
     expect(mocks.log).toHaveBeenCalledWith(expect.stringContaining("project memory recall unavailable (unreachable: fetch failed)"));
@@ -85,7 +85,7 @@ describe("a chat turn with BuilderForce unreachable", () => {
   it("regression: a project-memory recall that never answers is cut off at its budget", async () => {
     vi.useFakeTimers();
     try {
-      const hooks = evermindWithinBudget({ recall: () => new Promise(() => undefined) } as never, 100);
+      const hooks = evermindWithinBudget<EvermindRunHooks>({ recall: () => new Promise(() => undefined) } as never, 100);
       const pending = hooks!.recall("q");
       await vi.advanceTimersByTimeAsync(101);
       await expect(pending).resolves.toBeNull();

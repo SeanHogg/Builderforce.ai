@@ -22,10 +22,13 @@ import {
   type BriefLibraryQuery,
 } from '@builderforce/ai-brief-contract';
 import { ApiRequestError, apiRequest } from './apiClient';
-import { API_ORIGIN } from './apiOrigin';
+import { publicApiGetOrThrow } from './publicApi';
 
 /** Seconds a server render may reuse a response. The API's own version-token cache is the real freshness gate. */
 const SERVER_REVALIDATE_SECONDS = 300;
+
+const serverGet = <T>(path: string): Promise<T | null> =>
+  publicApiGetOrThrow<T>(path, { revalidateSeconds: SERVER_REVALIDATE_SECONDS });
 
 /** `?a=1&b=2` from the defined, non-empty entries; '' when there are none. */
 export function briefQueryString(params: Record<string, string | number | undefined | null>): string {
@@ -36,13 +39,6 @@ export function briefQueryString(params: Record<string, string | number | undefi
   }
   const qs = search.toString();
   return qs ? `?${qs}` : '';
-}
-
-async function serverGet<T>(path: string): Promise<T | null> {
-  const res = await fetch(`${API_ORIGIN}${path}`, { next: { revalidate: SERVER_REVALIDATE_SECONDS } });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`AI brief request ${path} failed with ${res.status}`);
-  return (await res.json()) as T;
 }
 
 async function browserGet<T>(path: string): Promise<T | null> {

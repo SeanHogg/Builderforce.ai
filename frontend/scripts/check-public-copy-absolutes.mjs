@@ -40,7 +40,7 @@ export const PUBLIC_NAMESPACES = [
   'marketing', 'marketingNav', 'marketingTrust', 'marketingDeck', 'honestMarketing',
   'home', 'features', 'featuresPage', 'compare', 'pricing', 'product', 'about',
   'evermind', 'method', 'methodology', 'agents', 'openSource', 'burnrateMarketing',
-  'routeMarketing', 'newsletter', 'blog', 'realize', 'bookDemo',
+  'routeMarketing', 'newsletter', 'blog', 'realize', 'bookDemo', 'aiBrief',
 ];
 
 /**

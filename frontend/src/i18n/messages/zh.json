@@ -12619,7 +12619,7 @@
       "description": "每日技术 AI 创新简报：模型、智能体 AI、本地推理、运行时、成本与安全，并附每条内容的证据。",
       "ogTitle": "每日 AI 简报：当日最重要的 AI 研究与工具",
       "libraryTitle": "AI 研究库 | 每日 AI 简报",
-      "libraryDescription": "搜索每日 AI 简报评估过的全部发现，可按类别筛选，并查看每条的证据与成熟度。",
+      "libraryDescription": "搜索每日 AI 简报评估过的发现，可按类别筛选，并查看每条的证据与成熟度。",
       "libraryOgTitle": "AI 研究库",
       "issueTitle": "每日 AI 简报，{date} | Builderforce.ai",
       "notFoundTitle": "未找到该期 | 每日 AI 简报"
@@ -12697,7 +12697,7 @@
     },
     "library": {
       "eyebrow": "研究库",
-      "heading": "我们评估过的所有发现",
+      "heading": "我们评估过的发现",
       "description": "按关键词和类别搜索每日 AI 简报的完整历史。",
       "searchPlaceholder": "搜索标题和摘要",
       "searchLabel": "搜索研究库",
@@ -12776,7 +12776,7 @@
     "posts": {
       "daily-ai-brief": {
         "title": "把已验证的结果与单纯的声称区分开的每日 AI 简报",
-        "description": "想跟上 AI，意味着几十个来源，却无从分辨炒作与可复现的结果。每日 AI 简报替你阅读它们，按证据和成熟度为每个发现打上标签，推荐实验，并在每天早晨送到你的收件箱。"
+        "description": "想跟上 AI，意味着几十个来源，却无从分辨炒作与可复现的结果。每日 AI 简报替你阅读它们，按证据和成熟度为这些发现打上标签，推荐实验，并在每天早晨送到你的收件箱。"
       },
       "bring-your-own-coding-agent": {
         "title": "把你已经信任的编程智能体请进聊天",
@@ -12784,7 +12784,7 @@
       },
       "work-across-all-your-repositories": {
         "title": "同时跨所有仓库工作",
-        "description": "打开包含你各个仓库的文件夹，智能体会使用每个仓库自己的规则、钩子和架构，各用各的。.builderforce 文件夹现在是要提交到 git 的，因此会随 git clone 到达你的整个团队。"
+        "description": "打开包含你各个仓库的文件夹，智能体会使用它当前所在仓库的规则、钩子和架构。.builderforce 文件夹现在是要提交到 git 的，因此会随 git clone 到达你的整个团队。"
       },
       "how-to-run-effective-one-on-ones": {
         "title": "如何开好一对一沟通（并真正跟进落实）",

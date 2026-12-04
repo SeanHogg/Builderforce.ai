@@ -12633,7 +12633,7 @@
       "description": "Un point quotidien sur l’innovation technique en IA : modèles, IA agentique, inférence locale, environnements d’exécution, coûts et sécurité, avec les preuves de chaque élément.",
       "ogTitle": "Brief IA quotidien : la recherche et les outils d’IA les plus importants du jour",
       "libraryTitle": "Bibliothèque de recherche en IA | Brief IA quotidien",
-      "libraryDescription": "Recherchez toutes les découvertes évaluées par le Brief IA quotidien, filtrées par catégorie, avec preuves et maturité.",
+      "libraryDescription": "Recherchez les découvertes évaluées par le Brief IA quotidien, filtrées par catégorie, avec preuves et maturité.",
       "libraryOgTitle": "Bibliothèque de recherche en IA",
       "issueTitle": "Brief IA quotidien, {date} | Builderforce.ai",
       "notFoundTitle": "Édition introuvable | Brief IA quotidien"
@@ -12711,7 +12711,7 @@
     },
     "library": {
       "eyebrow": "Bibliothèque de recherche",
-      "heading": "Toutes les découvertes que nous avons évaluées",
+      "heading": "Les découvertes que nous avons évaluées",
       "description": "Recherchez dans tout l’historique du Brief IA quotidien par mot-clé et par catégorie.",
       "searchPlaceholder": "Rechercher dans les titres et les résumés",
       "searchLabel": "Rechercher dans la bibliothèque de recherche",
@@ -12790,7 +12790,7 @@
     "posts": {
       "daily-ai-brief": {
         "title": "Un brief IA quotidien qui sépare les résultats vérifiés des simples affirmations",
-        "description": "Rester à jour en IA, c'est des dizaines de sources et aucun moyen de distinguer le battage d'un résultat reproductible. Le Brief IA quotidien les lit pour vous, étiquette chaque découverte selon la preuve et la maturité, recommande des expériences et arrive dans votre boîte de réception chaque matin."
+        "description": "Rester à jour en IA, c'est des dizaines de sources et aucun moyen de distinguer le battage d'un résultat reproductible. Le Brief IA quotidien les lit pour vous, étiquette les découvertes selon la preuve et la maturité, recommande des expériences et arrive dans votre boîte de réception chaque matin."
       },
       "bring-your-own-coding-agent": {
         "title": "Amenez dans le chat l'agent de programmation en qui vous avez déjà confiance",
@@ -12798,7 +12798,7 @@
       },
       "work-across-all-your-repositories": {
         "title": "Travaillez sur tous vos dépôts à la fois",
-        "description": "Ouvrez le dossier qui contient vos dépôts et l'agent utilise les règles, les hooks et l'architecture de chaque dépôt, chacun dans son dépôt. Le dossier .builderforce est désormais fait pour être versionné : il suit un git clone jusqu'à toute votre équipe."
+        "description": "Ouvrez le dossier qui contient vos dépôts et l'agent utilise les règles, les hooks et l'architecture du dépôt sur lequel il travaille. Le dossier .builderforce est désormais fait pour être versionné : il suit un git clone jusqu'à toute votre équipe."
       },
       "how-to-run-effective-one-on-ones": {
         "title": "Comment mener des points individuels efficaces (et suivre vraiment la suite donnée)",

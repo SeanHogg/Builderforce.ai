@@ -1,7 +1,7 @@
 ---
 title: Work across all your repositories at once
 date: 2026-12-04
-description: Open the folder that holds your repositories and the agent uses every repo's own rules, hooks and architecture, each in its own repo. The .builderforce folder is now meant to be committed, so it follows a git clone to your whole team.
+description: Open the folder that holds your repositories and the agent uses the rules, hooks and architecture of whichever repo it is working in. The .builderforce folder is now meant to be committed, so it follows a git clone to your whole team.
 tags: [agents, developer-tools, architecture, teams, idea-to-real, product]
 author: Sean Hogg
 ---

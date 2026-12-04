@@ -12601,10 +12601,10 @@
     "title": "Daily AI Brief",
     "seo": {
       "title": "Daily AI Brief | Builderforce.ai",
-      "description": "A daily briefing on technical AI innovation: models, agentic AI, local inference, runtimes, cost and security, with the evidence behind every item.",
+      "description": "A daily briefing on technical AI innovation: models, agentic AI, local inference, runtimes, cost and security, with the evidence behind each item.",
       "ogTitle": "Daily AI Brief: the day's most important AI research and tooling",
       "libraryTitle": "AI Research Library | Daily AI Brief",
-      "libraryDescription": "Search every discovery the Daily AI Brief has assessed, filtered by category, with evidence and maturity for each.",
+      "libraryDescription": "Search the discoveries the Daily AI Brief has assessed, filtered by category, with evidence and maturity for each.",
       "libraryOgTitle": "AI Research Library",
       "issueTitle": "Daily AI Brief, {date} | Builderforce.ai",
       "notFoundTitle": "Issue not found | Daily AI Brief"
@@ -12682,7 +12682,7 @@
     },
     "library": {
       "eyebrow": "Research library",
-      "heading": "Every discovery we have assessed",
+      "heading": "The discoveries we have assessed",
       "description": "Search the full history of the Daily AI Brief by keyword and category.",
       "searchPlaceholder": "Search titles and summaries",
       "searchLabel": "Search the research library",
@@ -12700,7 +12700,7 @@
       "title": "Get the brief by email",
       "help": "A morning email with the day's most important AI research, models and agent tooling.",
       "unsubscribedAll": "You have unsubscribed from all email. Turn email back on in your settings to receive the brief.",
-      "guestPrompt": "Create a free account to get the Daily AI Brief in your inbox every morning.",
+      "guestPrompt": "Create a free account to get the Daily AI Brief in your inbox each morning.",
       "createAccount": "Create an account",
       "on": "On",
       "off": "Off",
@@ -12761,7 +12761,7 @@
     "posts": {
       "daily-ai-brief": {
         "title": "A daily AI brief that separates verified results from claims",
-        "description": "Keeping up with AI means dozens of sources and no way to tell hype from a reproducible result. The Daily AI Brief reads them for you, labels every discovery by evidence and maturity, recommends experiments, and lands in your inbox each morning."
+        "description": "Keeping up with AI means dozens of sources and no way to tell hype from a reproducible result. The Daily AI Brief reads them for you, labels the discoveries by evidence and maturity, recommends experiments, and lands in your inbox each morning."
       },
       "bring-your-own-coding-agent": {
         "title": "Bring the coding agent you already trust into the chat",
@@ -12769,7 +12769,7 @@
       },
       "work-across-all-your-repositories": {
         "title": "Work across all your repositories at once",
-        "description": "Open the folder that holds your repositories and the agent uses every repo's own rules, hooks and architecture, each in its own repo. The .builderforce folder is now meant to be committed, so it follows a git clone to your whole team."
+        "description": "Open the folder that holds your repositories and the agent uses the rules, hooks and architecture of whichever repo it is working in. The .builderforce folder is now meant to be committed, so it follows a git clone to your whole team."
       },
       "how-to-run-effective-one-on-ones": {
         "title": "How to Run Effective 1:1s (and Actually Track the Follow-Through)",

@@ -12633,7 +12633,7 @@
       "description": "Un resumen diario de la innovación técnica en IA: modelos, IA agéntica, inferencia local, entornos de ejecución, costes y seguridad, con la evidencia de cada elemento.",
       "ogTitle": "Resumen diario de IA: la investigación y las herramientas de IA más importantes del día",
       "libraryTitle": "Biblioteca de investigación en IA | Resumen diario de IA",
-      "libraryDescription": "Busca todos los hallazgos evaluados por el Resumen diario de IA, filtrados por categoría, con su evidencia y madurez.",
+      "libraryDescription": "Busca los hallazgos evaluados por el Resumen diario de IA, filtrados por categoría, con su evidencia y madurez.",
       "libraryOgTitle": "Biblioteca de investigación en IA",
       "issueTitle": "Resumen diario de IA, {date} | Builderforce.ai",
       "notFoundTitle": "Edición no encontrada | Resumen diario de IA"
@@ -12711,7 +12711,7 @@
     },
     "library": {
       "eyebrow": "Biblioteca de investigación",
-      "heading": "Todos los hallazgos que hemos evaluado",
+      "heading": "Los hallazgos que hemos evaluado",
       "description": "Busca en todo el historial del Resumen diario de IA por palabra clave y categoría.",
       "searchPlaceholder": "Buscar en títulos y resúmenes",
       "searchLabel": "Buscar en la biblioteca de investigación",
@@ -12790,7 +12790,7 @@
     "posts": {
       "daily-ai-brief": {
         "title": "Un resumen diario de IA que separa los resultados verificados de las afirmaciones",
-        "description": "Estar al día en IA significa decenas de fuentes y ninguna forma de distinguir el bombo de un resultado reproducible. El Resumen diario de IA las lee por ti, etiqueta cada hallazgo por evidencia y madurez, recomienda experimentos y llega a tu bandeja de entrada cada mañana."
+        "description": "Estar al día en IA significa decenas de fuentes y ninguna forma de distinguir el bombo de un resultado reproducible. El Resumen diario de IA las lee por ti, etiqueta los hallazgos por evidencia y madurez, recomienda experimentos y llega a tu bandeja de entrada cada mañana."
       },
       "bring-your-own-coding-agent": {
         "title": "Traiga al chat el agente de programación en el que ya confía",
@@ -12798,7 +12798,7 @@
       },
       "work-across-all-your-repositories": {
         "title": "Trabaja con todos tus repositorios a la vez",
-        "description": "Abre la carpeta que contiene tus repositorios y el agente usa las reglas, los hooks y la arquitectura de cada repo, cada uno en su repo. La carpeta .builderforce ahora está pensada para confirmarse en git, así que viaja con un git clone a todo tu equipo."
+        "description": "Abre la carpeta que contiene tus repositorios y el agente usa las reglas, los hooks y la arquitectura del repo en el que está trabajando. La carpeta .builderforce ahora está pensada para confirmarse en git, así que viaja con un git clone a todo tu equipo."
       },
       "how-to-run-effective-one-on-ones": {
         "title": "Cómo dirigir reuniones 1:1 eficaces (y hacer seguimiento de verdad)",

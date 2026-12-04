@@ -560,6 +560,10 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - `ensure-linked-builds` hashes every linked source file even when nothing changed.
   - Fix: measure the per-step `[prepublish]` timings first, then split the entry, keep the stamp independent of the version, and cache the hash.
   - Fixing this unblocks faster ship loops.
+- `AE-G081` **The VS Code code dossier imports an `agent-tools` engine that was never committed** (2026-12-04).
+  - `clients/vscode/src/knowledge/dossier/{agentCaps,dossierHost,knowledgeDossier}.ts` (commits ae1a74f01, b3c1e0201 on main) import `DossierCapability`, `VisualizerViewCapability`, `buildDossier`, `DOSSIER_EXTRACTORS`, `resolveDossierScope`, `CodeDossier` and `DossierFacet` from `@builderforce/agent-tools`, and the `knowledge.dossier` / `visualizer.view` capabilities. None exist in `packages/agent-tools/src`, so the vscode typecheck fails on main and the pre-push hook blocks every push.
+  - Fix: commit the `agent-tools` half per `docs/specs/code-dossier.md` (extractors, scope resolver, capability ids).
+  - Blocker: that engine is in-flight work from the session building the code dossier; it is not in the checkout. Fixing this unblocks the vscode typecheck and the code dossier.
 - `AE-G073` **The knowledge view's perf baseline gate still fails with 12 regressions** (2026-11-29).
   - Fixed: all 8 `view:*:main.reads.settle` (0→7186). `StageCard` rebuilt `nodeIndex` and the findings map that `useStageWiring` already builds, so it now takes both as props. Regression test: `StageCard.reads.test.tsx`.
   - Deliberate, and the baseline needs re-approving: `worker:insights:*` (generator yields, folded-finding weighting), `wire:*:placement`/`markPaint` (level descriptor, height, hidden stations), and `worker:stage:*` (Map/3D level scene).

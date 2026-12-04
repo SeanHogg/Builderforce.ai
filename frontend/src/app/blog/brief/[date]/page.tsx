@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { BRIEF_PATHS, isBriefDate } from '@builderforce/ai-brief-contract';
 import BriefIssueView from '@/components/aiBrief/BriefIssueView';
 import { getBrief } from '@/lib/aiBriefApi';
+import { recordedFailure } from '@/lib/reportError';
 import { pageMetadata } from '@/lib/seo';
 
 export const runtime = 'edge';
@@ -11,7 +12,7 @@ export const runtime = 'edge';
 export async function generateMetadata({ params }: { params: Promise<{ date: string }> }): Promise<Metadata> {
   const { date } = await params;
   const t = await getTranslations('aiBrief.seo');
-  const issue = isBriefDate(date) ? await getBrief(date).catch(() => null) : null;
+  const issue = isBriefDate(date) ? await getBrief(date).catch(recordedFailure('Reading a Daily AI Brief issue for metadata', null)) : null;
   if (!issue) return { title: t('notFoundTitle') };
   return pageMetadata({
     title: t('issueTitle', { date }),

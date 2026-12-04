@@ -5,6 +5,7 @@ import { listBriefs } from '@/lib/aiBriefApi';
 import { COMPETITOR_SEO } from '@/lib/content/compare';
 import { SEO_INTEGRATIONS } from '@/lib/content/seo';
 import { publicApiGet } from '@/lib/publicApi';
+import { recordedFailure } from '@/lib/reportError';
 import { startupProfilePath } from '@builderforce/creation-canvas-contract';
 import { listPublicStartupSlugs } from '@/lib/startupDirectory';
 import {
@@ -159,12 +160,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Daily AI Brief: the latest-issue page, the library and the last 30 issues. A failed
   // read is REPORTED and costs only the issue rows — the sitemap is still served.
-  let briefDates: string[] = [];
-  try {
-    briefDates = (await listBriefs(undefined, BRIEF_SITEMAP_ISSUES)).issues.map((issue) => issue.date);
-  } catch (caught) {
-    console.error('sitemap: could not list Daily AI Brief issues', caught);
-  }
+  const briefDates: string[] = await listBriefs(undefined, BRIEF_SITEMAP_ISSUES).then(
+    (list) => list.issues.map((issue) => issue.date),
+    recordedFailure('Listing Daily AI Brief issues for the sitemap', [] as string[]),
+  );
   const briefPages: MetadataRoute.Sitemap = [
     { url: `${BASE}${BRIEF_PATHS.latest}`, lastModified: now, changeFrequency: 'daily', priority: 0.7 },
     { url: `${BASE}${BRIEF_PATHS.library}`, lastModified: now, changeFrequency: 'daily', priority: 0.6 },

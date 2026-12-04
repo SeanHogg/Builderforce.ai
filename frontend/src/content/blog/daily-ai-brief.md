@@ -1,7 +1,7 @@
 ---
 title: A daily AI brief that separates verified results from claims
 date: 2026-12-04
-description: Keeping up with AI means dozens of sources and no way to tell hype from a reproducible result. The Daily AI Brief reads them for you, labels every discovery by evidence and maturity, recommends experiments, and lands in your inbox each morning.
+description: Keeping up with AI means dozens of sources and no way to tell hype from a reproducible result. The Daily AI Brief reads them for you, labels the discoveries by evidence and maturity, recommends experiments, and lands in your inbox each morning.
 tags: [llm, agents, local-models, methodology, idea-to-real, product]
 author: Sean Hogg
 ---

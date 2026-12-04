@@ -39,8 +39,8 @@ function setup(files: Record<string, string> = {}, folders = [app], editor: Edit
     started.push({ request, launcher });
     return launcher;
   });
-  const openExternal = vi.fn(async (_url: string) => undefined);
-  const openInEditor = vi.fn(async (_url: string) => undefined);
+  const openExternal = vi.fn(async (_url: string): Promise<void> => undefined);
+  const openInEditor = vi.fn(async (_url: string): Promise<void> => undefined);
   const detect = vi.fn((): DetectedManifest => ({ text: "{\"detected\":true}", services: ["web"], resources: [] as string[], notes: [] as DetectionNote[] }));
   const readFiles = vi.fn(async () => new Map<string, string>());
   const available = vi.fn(async () => editor.available ?? true);

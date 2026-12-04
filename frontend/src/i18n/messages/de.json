@@ -12633,7 +12633,7 @@
       "description": "Ein tägliches Briefing zu technischen KI-Innovationen: Modelle, agentische KI, lokale Inferenz, Laufzeitumgebungen, Kosten und Sicherheit, mit den Belegen zu jedem Eintrag.",
       "ogTitle": "Tägliches KI-Briefing: die wichtigsten KI-Forschungsergebnisse und Tools des Tages",
       "libraryTitle": "KI-Forschungsbibliothek | Tägliches KI-Briefing",
-      "libraryDescription": "Durchsuchen Sie alle vom täglichen KI-Briefing bewerteten Entdeckungen, nach Kategorie gefiltert, mit Belegen und Reifegrad.",
+      "libraryDescription": "Durchsuchen Sie die vom täglichen KI-Briefing bewerteten Entdeckungen, nach Kategorie gefiltert, mit Belegen und Reifegrad.",
       "libraryOgTitle": "KI-Forschungsbibliothek",
       "issueTitle": "Tägliches KI-Briefing, {date} | Builderforce.ai",
       "notFoundTitle": "Ausgabe nicht gefunden | Tägliches KI-Briefing"
@@ -12711,7 +12711,7 @@
     },
     "library": {
       "eyebrow": "Forschungsbibliothek",
-      "heading": "Alle Entdeckungen, die wir bewertet haben",
+      "heading": "Die Entdeckungen, die wir bewertet haben",
       "description": "Durchsuchen Sie den gesamten Verlauf des täglichen KI-Briefings nach Stichwort und Kategorie.",
       "searchPlaceholder": "Titel und Zusammenfassungen durchsuchen",
       "searchLabel": "Forschungsbibliothek durchsuchen",
@@ -12790,7 +12790,7 @@
     "posts": {
       "daily-ai-brief": {
         "title": "Ein täglicher KI-Brief, der verifizierte Ergebnisse von bloßen Behauptungen trennt",
-        "description": "Bei KI auf dem Laufenden zu bleiben heißt Dutzende Quellen und keine Möglichkeit, Hype von einem reproduzierbaren Ergebnis zu unterscheiden. Der tägliche KI-Brief liest sie für dich, markiert jeden Fund nach Evidenz und Reifegrad, empfiehlt Experimente und landet jeden Morgen in deinem Postfach."
+        "description": "Bei KI auf dem Laufenden zu bleiben heißt Dutzende Quellen und keine Möglichkeit, Hype von einem reproduzierbaren Ergebnis zu unterscheiden. Der tägliche KI-Brief liest sie für dich, markiert die Funde nach Evidenz und Reifegrad, empfiehlt Experimente und landet jeden Morgen in deinem Postfach."
       },
       "bring-your-own-coding-agent": {
         "title": "Holen Sie den Coding-Agenten, dem Sie vertrauen, in den Chat",
@@ -12798,7 +12798,7 @@
       },
       "work-across-all-your-repositories": {
         "title": "Mit allen Ihren Repositories gleichzeitig arbeiten",
-        "description": "Öffnen Sie den Ordner, der Ihre Repositories enthält, und der Agent nutzt die Regeln, Hooks und die Architektur jedes Repos, jeweils in diesem Repo. Der .builderforce-Ordner ist jetzt zum Einchecken gedacht und wandert mit einem git clone zu Ihrem ganzen Team."
+        "description": "Öffnen Sie den Ordner, der Ihre Repositories enthält, und der Agent nutzt die Regeln, Hooks und die Architektur des Repos, in dem er gerade arbeitet. Der .builderforce-Ordner ist jetzt zum Einchecken gedacht und wandert mit einem git clone zu Ihrem ganzen Team."
       },
       "how-to-run-effective-one-on-ones": {
         "title": "So führen Sie wirksame 1:1-Gespräche (und verfolgen die Umsetzung wirklich)",
