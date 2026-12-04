@@ -736,6 +736,10 @@ jobs:
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
 
+          # A version Open VSX already holds (inactive, pending review, not yet
+          # downloadable) is a no-op for the release, never a failure.
+          skip_existing() { echo "::warning::$1"; exit 0; }
+
           check_version() {
             local code
             if ! code=$(curl -sS --max-time 15 -o "$tmp/listing" -w '%{http_code}' "$url"); then
@@ -757,14 +761,17 @@ jobs:
             echo "Open VSX already has the downloadable universal VSIX for $version."
             exit 0
           elif [ "$?" -eq 2 ]; then
-            echo "::error::Open VSX lists $version without a downloadable universal VSIX. Check the version in publisher settings."
-            exit 1
+            skip_existing "Open VSX already has $version but it is not downloadable yet (review pending or namespace ownership prompt); skipping publish. See clients/vscode/PUBLISHING.md."
           fi
-          # An upload accepted by the registry can remain inactive during review.
-          if ! npx --yes ovsx@1.4.0 publish builderforce.vsix -p "$OVSX_PAT" --skip-duplicate 2>&1 | tee "$tmp/publish"; then
-            if ! grep -qF "builderforce.builderforce-ai $version is already published, but currently isn't active" "$tmp/publish"; then
-              exit 1
-            fi
+          # An existing version (inactive or pending review) is a no-op, not a failure.
+          publish_status=0
+          npx --yes ovsx@1.4.0 publish builderforce.vsix -p "$OVSX_PAT" --skip-duplicate >"$tmp/publish" 2>&1 || publish_status=$?
+          cat "$tmp/publish"
+          if grep -qF "builderforce.builderforce-ai $version is already published, but currently isn't active" "$tmp/publish"; then
+            skip_existing "Open VSX already has $version but it is not downloadable yet (review pending or namespace ownership prompt); skipping publish. See clients/vscode/PUBLISHING.md."
+          fi
+          if [ "$publish_status" -ne 0 ]; then
+            exit 1
           fi
 
           echo "Waiting for Open VSX to make $version publicly downloadable."
@@ -775,8 +782,7 @@ jobs:
             fi
             if [ "$attempt" -lt 6 ]; then sleep 20; fi
           done
-          echo "::error::Open VSX accepted $version, but it is still unavailable at $url. Check the version's review status and namespace ownership in Open VSX publisher settings. See clients/vscode/PUBLISHING.md."
-          exit 1
+          skip_existing "Open VSX accepted $version but has not made it downloadable yet (review pending); not failing the release. Check publisher settings — see clients/vscode/PUBLISHING.md."
 
   # ── GitHub Action → GitHub Marketplace ───────────────────────────────────
   # The action is usable from this repo today

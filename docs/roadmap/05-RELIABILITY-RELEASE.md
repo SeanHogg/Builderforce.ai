@@ -99,7 +99,7 @@ acceptance:
 evidence:
   - `qa-e2e/package.json` `ci` script
   - Audit comments (`fail-open by design`) at each remaining `|| true` / `continue-on-error`
-  - `publish-extension` Open VSX step fails on a missing secret or a failed publish; only an already-published version is a no-op (REL-G003)
+  - `publish-extension` Open VSX step fails only on a missing secret, a failed publish or an unreachable registry; an existing version, including one accepted but inactive or pending review, is a no-op with a warning (REL-G003)
   - `publish-extension` VS Marketplace step treats only `vX already exists` as a no-op; any other publish failure fails the job
 blocker: null
 ```
