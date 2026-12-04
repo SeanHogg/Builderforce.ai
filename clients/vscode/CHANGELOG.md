@@ -2,6 +2,11 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.249] — Local coding agents in the BuilderForce chat
+
+- Pick a coding agent installed on your machine (ACP) from the BuilderForce chat and run it there.
+- Republishes the 2026.11.247 and 2026.11.248 changes, which did not reach the Marketplace.
+
 ## [2026.11.247] — `/launch` opens large repositories
 
 - `/launch` on a large repository no longer sits on "Reading the project files…". It skips the tool state kept under `.builderforce/` (caches, agent worktrees), and it stops checking files once the project limit is reached.

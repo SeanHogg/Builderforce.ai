@@ -704,7 +704,13 @@ jobs:
           # The default shell is `bash -e` without pipefail; without it the publish's status is tee's.
           set -o pipefail
           version=$(unzip -p builderforce.vsix extension/package.json | jq -er .version)
-          listing=$(npx --yes @vscode/vsce@4.1.1 show builderforce.builderforce-ai --json)
+          # In Actions vsce writes its errors to stdout, so a failed query must be printed
+          # from the capture. The publish below still rejects a version that already exists.
+          if ! listing=$(npx --yes @vscode/vsce@4.1.1 show builderforce.builderforce-ai --json); then
+            echo "$listing"
+            echo "::warning::Marketplace listing query failed; letting the publish decide."
+            listing='{"versions":[]}'
+          fi
           if jq -e --arg version "$version" \
             'any(.versions[]; .version == $version and ((.targetPlatform // "universal") == "universal"))' \
             <<< "$listing" > /dev/null; then
