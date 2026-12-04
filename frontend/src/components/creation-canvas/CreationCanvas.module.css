@@ -3,7 +3,7 @@
    `./styles/*.module.css` (stage, command bar, chrome, phase, composer, Brain, node,
    bodies, inspector, surfaces, panels, documents, dashboards, ads, world…), each
    imported by the components it styles. */
-.canvasShell {
+.canvasShell, .canvasPortal {
   /* The Canvas follows the shell's light-theme brand hierarchy: primary actions,
      focus treatments and object-picker glyphs are brand blue on paper. */
   --canvas-accent: var(--coral-bright);
@@ -302,12 +302,6 @@
 }
 @media (max-width:720px) { .appWorkspace { margin:0; border-radius:0; border-inline:0; } }
 
-/* ── THE STATUS BAR (`CanvasStatusBar`) ────────────────────────────────────────────
-   While the shell draws the status bar under the stage (every view but the App workspace,
-   which draws its own at its foot) the floating command bar lifts by its height. The
-   command bar's MEASURED band (`--canvas-command-bar-space`) then carries it for the prompt,
-   so nothing sits under the bar. Keyed on the bar's own marker, so there is no flag to carry. */
-.canvasShell:has([data-canvas-status-bar]) { --canvas-status-bar-h:26px; }
 /* How much room the floating command bar takes at the bottom of the canvas. The prompt
    dock, the minimap and anything else that used to sit at `bottom:16px` reads THIS rather
    than each carrying its own guess — the bar's height changes when it folds, and three
@@ -392,7 +386,8 @@
 /* The Canvas is a workspace, so its dark theme uses layered ink surfaces instead
    of the marketing site's near-black background. This keeps hierarchy visible
    without turning cards and controls into bright white islands. */
-:global(html:not([data-theme='light'])) .canvasShell {
+:global(html:not([data-theme='light'])) .canvasShell,
+:global(html:not([data-theme='light'])) .canvasPortal {
   /* Dark uses the brighter blue rung needed to carry on ink. */
   --canvas-accent:#3978f6;
   --canvas-board:#09111f;
@@ -457,15 +452,15 @@
    ring keeps a 3:1 edge in both themes where a bright stage hue alone would not on
    white. Declared on BOTH theme blocks' shell through the attribute rules below, which
    carry no theme of their own: the tokens they read are themed already. */
-.canvasShell {
+.canvasShell, .canvasPortal {
   --canvas-phase-hue:var(--canvas-accent); --canvas-phase-ring:color-mix(in srgb, var(--canvas-phase-hue) 78%, var(--canvas-ink));
   --canvas-phase-warn-mark:var(--tone-warning-mark); --canvas-phase-warn-ink:var(--tone-warning-ink); --canvas-phase-warn-bg:var(--tone-warning-bg);
 }
 /* The warning tone's light values are dark amber INK for paper; on the dark board they
    would sink, so the advisory carries its own bright rung here. */
-:global(html:not([data-theme='light'])) .canvasShell { --canvas-phase-warn-mark:#f59e0b; --canvas-phase-warn-ink:#fcd34d; --canvas-phase-warn-bg:rgba(245,158,11,.14); }
-.canvasShell[data-phase='idea'] { --canvas-phase-hue:var(--stage-idea); }
-.canvasShell[data-phase='make'] { --canvas-phase-hue:var(--stage-make); }
-.canvasShell[data-phase='run'] { --canvas-phase-hue:var(--stage-run); }
-.canvasShell[data-phase='measure'] { --canvas-phase-hue:var(--stage-measure); }
-.canvasShell[data-phase='reach'] { --canvas-phase-hue:var(--stage-reach); }
+:global(html:not([data-theme='light'])) .canvasShell, :global(html:not([data-theme='light'])) .canvasPortal { --canvas-phase-warn-mark:#f59e0b; --canvas-phase-warn-ink:#fcd34d; --canvas-phase-warn-bg:rgba(245,158,11,.14); }
+.canvasShell[data-phase='idea'], .canvasPortal[data-phase='idea'] { --canvas-phase-hue:var(--stage-idea); }
+.canvasShell[data-phase='make'], .canvasPortal[data-phase='make'] { --canvas-phase-hue:var(--stage-make); }
+.canvasShell[data-phase='run'], .canvasPortal[data-phase='run'] { --canvas-phase-hue:var(--stage-run); }
+.canvasShell[data-phase='measure'], .canvasPortal[data-phase='measure'] { --canvas-phase-hue:var(--stage-measure); }
+.canvasShell[data-phase='reach'], .canvasPortal[data-phase='reach'] { --canvas-phase-hue:var(--stage-reach); }

@@ -120,6 +120,7 @@
     "components/navigation/TopBarArc.tsx",
     "components/navigation/useLeaveBoardGuard.ts",
     "components/navigation/useNewCanvas.ts",
+    "components/navigation/useRecentBoards.ts",
     "components/onboarding/HiredWizardSteps.tsx",
     "components/onboarding/WizardAuditStep.tsx",
     "components/onboarding/WizardReposStep.tsx",

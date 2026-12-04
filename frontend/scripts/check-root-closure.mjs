@@ -45,6 +45,9 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   +1 file (2026-12-04, Studio header project switcher) — `components/navigation/useRecentBoards.ts`,
+ *     the session loader moved OUT of `SessionList` (already in the closure) so the switcher reads the
+ *     same list. A move, not new weight: it imports only what `SessionList` already imported.
  *   +17 files (2026-12-03, unified Studio + Canvas shell) — the navigation rail and top-bar arc
  *     (`components/navigation/{RailTop,RailBottom,TopBarArc,NavCollapseToggle,useNewCanvas,
  *     useLeaveBoardGuard}`) that `Sidebar` and `TopBar` render on EVERY app route, plus the

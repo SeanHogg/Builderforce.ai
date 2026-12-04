@@ -59,6 +59,7 @@ export function BrainErrorBanner({
   const plan = action?.requiredPlan?.replace(/^./, (ch: string) => ch.toUpperCase());
 
   return (
+    <>
     <ChatErrorBanner
       {...(className ? { className } : {})}
       error={message}
@@ -91,5 +92,12 @@ export function BrainErrorBanner({
         borderRadius: 'var(--radius-md)',
       }}
     />
+    {onRetry && <button
+      type="button"
+      className="btn-ghost"
+      style={{ alignSelf: 'flex-start', margin: '6px 12px 0' }}
+      onClick={() => { onDismiss(); onRetry(); }}
+    >{t('tryAgain')}</button>}
+    </>
   );
 }

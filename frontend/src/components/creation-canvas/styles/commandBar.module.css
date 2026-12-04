@@ -8,8 +8,7 @@
    There is no chrome band. The canvas takes the whole shell and every control floats
    over it in one of three regions, declared in `lib/canvasChrome.ts`:
 
-     .sessionPill    top left      is the work somewhere safe
-     .surfaceChips   top centre    how it is being READ (and which phase you are in)
+     StudioHeader    top           where you are, the arc, what the session reports
      .commandBar     bottom centre what you DO to it — including how work LEAVES it
 
    `handoff` (Publish, the overflow) used to be a fourth region, `topRight`, and used
@@ -37,26 +36,6 @@
   backdrop-filter:blur(10px);
   box-shadow:0 1px 2px var(--canvas-shadow), 0 14px 34px -14px var(--canvas-shadow);
 }
-.sessionPill, .surfaceChips { min-height:var(--canvas-top-card-h); }
-
-.sessionPill { top:14px; left:calc(14px + var(--brain-dock-left, 0px)); gap:7px; padding:6px 10px 6px 8px; min-width:0; }
-
-/* On the canvas, framing nothing. This is the piece the redesign is most often judged
-   by: the old switcher sat inside a band that drew a hard line across the window under
-   it, so the board began below the chrome instead of behind it. */
-/* Centred on the OPEN board, not on the window: with Brain docked to one edge, a card
-   centred on the viewport sits a third of the way under it. Same correction the minimap
-   and the prompt dock already make, from the same two variables. */
-/* Column, not row: the fused widget stacks the phase stepper over the (phase-narrowed)
-   modality tabs, so this card's own flex axis has to flip from `.floatCard`'s row —
-   see `PhaseModalitySelector`. */
-.surfaceChips {
-  top:14px; padding:6px; gap:0;
-  flex-direction:column; align-items:stretch;
-  left:calc(50% + (var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px)) / 2);
-  transform:translateX(-50%);
-}
-
 /* ── THE DOORS OUT, INSIDE THE BAR ─────────────────────────────────────────────────
    `.handoffGroup` is a plain row, not a card — it has no border, no plate and no
    shadow of its own, because `.commandBar` already draws one and a bordered card
@@ -91,7 +70,7 @@
    `data-surface` is published so a surface-specific rule has somewhere to hang without
    this file needing to know which surfaces exist. */
 .commandBar {
-  bottom:calc(14px + var(--canvas-status-bar-h, 0px)); gap:7px; padding:6px 7px; flex-wrap:nowrap;
+  bottom:14px; gap:7px; padding:6px 7px; flex-wrap:nowrap;
   /* -- ONE HEIGHT FOR EVERY CONTROL ON THIS BAR ---------------------------------
      The bar draws controls from six different places - the session-action registry,
      the host's own contributions (Add, the prompt toggle, the green Run, the •••
@@ -156,6 +135,10 @@
    sheet is `position:absolute; right:0`, and its containing block has to be the
    control that opened it or it opens off the button that spawned it. */
 .rosterInviteAnchor { position:relative; display:flex; align-items:center; }
+/* In the header (`data-menus="down"`) the same sheets drop DOWN from their trigger. */
+:global([data-menus='down']) .shareMenu,
+:global([data-menus='down']) .moreMenu,
+:global([data-menus='down']) .templateMenu { top:calc(100% + 8px); bottom:auto; }
 
 /* The ONE way a piece of canvas chrome names a group of controls — the ••• sheet's
    section headings and the command bar's group captions are the same idea at the same
@@ -329,10 +312,6 @@
    would otherwise squeeze the labels out one character at a time. */
 .surfaceTabs { display:flex; flex:none; align-items:center; gap:2px; padding:3px; border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:var(--canvas-panel-muted); }
 
-/* Inside the floating chip card the trough IS the card — a second border and a second
-   fill one pixel apart is the "bar inside a bar" the redesign removed everywhere else. */
-.surfaceChips .surfaceTabs { padding:0; border:0; background:transparent; }
-
 /* ── THE PHONE'S ACTIONS SHEET ────────────────────────────────────────────────────
    The command bar, as one scrolling sheet. It borrows `.moreMenu`'s box (that is what
    `CanvasMenuSheet` draws) and re-lays its body: the captioned arc groups stacked down
@@ -400,15 +379,6 @@
    here now, so a rule written there matched nothing (CSS-Module hashing). The shell is found by
    `data-canvas-shell` instead of a class. The editor host (`data-host="editor"`) keeps desktop chrome. */
 @media (max-width:767px) {
-  /* The header has already given up its save button and its collaborators by here, so
-       the segmented switcher stands down too and the phone's own control column carries
-       the surface decision. Exactly ONE of the two is ever on screen.
-
-       The CARD stands down, not just the tabs inside it. `.surfaceTabs` is only ever drawn
-       inside `.surfaceChips`, so hiding the inner group left the phone with an empty float
-       card — invisible while it was 3px of padding, a 44px hole once the top row got one
-       shared height. Hiding the card is the same decision stated on the box that has it. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .surfaceChips { display:none; }
   /* ── The phone's session actions ────────────────────────────────────────────────
        `display:none` on a class name is what used to take undo, redo, diagnostics, the
        outcome scorecard AND every way to invite anybody off a phone — silently, because
@@ -447,14 +417,7 @@
        collapse rule exists to protect, and a 360px screen is exactly where "who else is
        editing this" is hardest to work out from the board itself. The bar scrolls
        sideways instead, which loses placement and never loses a control. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .sessionPill { left:8px; top:8px; right:auto; max-width:calc(100% - 16px); gap:4px; padding:4px 7px 4px 6px; }
-  /* NO LITERAL HERE ANY MORE. The fused phase/surface widget stands down
-       (`.surfaceChips { display:none }` above) and the canvas app bar plus the surface
-       strip take the top of the screen instead — a real, always-present band that
-       `useChromeSpace` measures off `.canvasPhoneChrome`. The `46px` guess that used to
-       sit here was in force at every phone width, because the element the variable is
-       measured from was the one element `display:none` on a phone. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .commandBar { left:8px; right:8px; bottom:calc(8px + var(--canvas-status-bar-h, 0px)); transform:none; max-width:none; gap:4px; padding:5px; overflow-x:auto; scrollbar-width:none; }
+  :global([data-canvas-shell]:not([data-host='editor'])) .commandBar { left:8px; right:8px; bottom:8px; transform:none; max-width:none; gap:4px; padding:5px; overflow-x:auto; scrollbar-width:none; }
   :global([data-canvas-shell]:not([data-host='editor'])) .commandBar::-webkit-scrollbar { display:none; }
   :global([data-canvas-shell]:not([data-host='editor'])) .commandBar > * { flex:none; }
   /* The sheet is now the phone's ONLY route to five session actions, so it stops being

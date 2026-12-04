@@ -13595,6 +13595,7 @@
     }
   },
   "brain": {
+    "tryAgain": "Réessayer",
     "timeline": {
       "thinking": "Réflexion…",
       "live": {
@@ -22743,6 +22744,15 @@
     "provenanceOn": "Revu le {date}"
   },
   "creationCanvas": {
+    "brainHistory": "Historique de la session",
+    "promptPlacement": {
+      "label": "Emplacement du prompt",
+      "docked": "Ancrer le prompt dans Brain",
+      "float": "Faire flotter le prompt au-dessus du tableau",
+      "closed": "Fermer le prompt",
+      "floatingNote": "Le prompt est flottant.",
+      "dockHere": "Ancrer ici"
+    },
     "sync": {
       "state": {
         "idle": "Enregistré",
@@ -30261,6 +30271,7 @@
       }
     },
     "phasePath": {
+      "badgeNext": "Étape suivante",
       "kicker": "{phase} · {count, plural, one {à # étape} other {à # étapes}}",
       "goTo": "Aller à {phase}",
       "letBrain": "Laisser Brain {verb}",
@@ -30363,7 +30374,18 @@
         }
       }
     },
+    "studioHeader": {
+      "savedInBrowser": "Enregistré dans <b>ce navigateur</b>",
+      "projectSwitcher": "Changer d’application (actuelle : {title})",
+      "yourApps": "Vos applications",
+      "newApp": "Nouvelle application",
+      "noApps": "Aucune autre application pour l’instant.",
+      "loadFailed": "Impossible de charger vos applications.",
+      "breadcrumb": "Où vous êtes",
+      "back": "Retour à votre bibliothèque"
+    },
     "workspaceViews": {
+      "terminalShortcut": "Ctrl `",
       "barLabel": "Vue de l’espace de travail",
       "toolsLabel": "Outils de la vue",
       "tabs": {
@@ -30375,7 +30397,7 @@
         "insights": "Analyses"
       },
       "status": {
-        "label": "Barre d’état",
+        "label": "État de l’application",
         "brainModel": "Brain · {model}",
         "brainAuto": "Brain · modèle choisi selon la tâche",
         "brainTitle": "Le modèle utilisé par Brain lors de son dernier tour"

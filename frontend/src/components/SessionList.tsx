@@ -30,8 +30,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
-import { creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
-import { fetchRecentCanvases, invalidateRecentCanvases, listPendingDrafts, reportStudioFailure, listWorkspaceBoards, updateLocalCreationSession, type LocalCreationEntry } from '@/lib/pendingWork';
+import { creationSessionsApi } from '@/lib/builderforceApi';
+import { invalidateRecentCanvases, reportStudioFailure, updateLocalCreationSession } from '@/lib/pendingWork';
+import { useRecentBoards, type RecentEntry } from '@/components/navigation/useRecentBoards';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { Icon } from '@/components/ui/Icon';
 import { CanvasSyncBadge } from '@/components/canvas/CanvasSyncBadge';
@@ -55,14 +56,6 @@ function activeCanvasId(pathname: string): string | null {
   return /^\/create\/([^/]+)/.exec(pathname)?.[1] ?? null;
 }
 
-interface RecentEntry {
-  id: string;
-  title: string;
-  draft: boolean;
-  /** Tied to the currently scoped Project — only meaningful when one is scoped. */
-  tied: boolean;
-}
-
 export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   const t = useTranslations('sessions');
   const tc = useTranslations('common');
@@ -74,9 +67,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   const projectScope = useOptionalProjectScope();
   const currentProjectId = projectScope?.currentProjectId ?? null;
 
-  const [recent, setRecent] = useState<CreationSessionSummary[]>([]);
-  const [drafts, setDrafts] = useState<LocalCreationEntry[]>([]);
-  const [deviceBoards, setDeviceBoards] = useState<LocalCreationEntry[]>([]);
+  const { entries, recent, setRecent, drafts, deviceBoards, readDevice } = useRecentBoards(currentProjectId, pathname);
   // Null keeps the default 42%-of-rail height (globals.css) until a drag sets
   // an explicit px value. Seeded from a stored preference, or — the first
   // time this browser sees the panel — from its own rendered height, so the
@@ -114,20 +105,6 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
     closeBoard({ sessionId: currentId, persistence: hasTenant ? 'server' : 'local' });
   } : null;
 
-  /** The device's boards, from the replica: unbound drafts, and the workspace's own boards held here. */
-  const readDevice = useCallback(() => {
-    void Promise.all([listPendingDrafts(), listWorkspaceBoards()])
-      .then(([pending, workspace]) => { setDrafts(pending); setDeviceBoards(workspace); })
-      .catch((error: unknown) => void reportStudioFailure('SessionList.device', error));
-  }, []);
-
-  useEffect(() => {
-    readDevice();
-    if (!hasTenant) return;
-    // Read-through and shared with the switcher, so this is not a second request.
-    void fetchRecentCanvases(currentProjectId).then(setRecent);
-  }, [hasTenant, pathname, currentProjectId, readDevice]);
-
   const activeSession = recent.find((session) => session.id === currentId);
   const activeDraft = activeSession ? undefined : drafts.find((draft) => draft.sessionId === currentId);
   const activeDevice = activeSession || activeDraft ? undefined : deviceBoards.find((board) => board.sessionId === currentId);
@@ -161,25 +138,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
     }
   };
 
-  const serverIds = new Set(recent.map((session) => session.id));
-  const allEntries: RecentEntry[] = [
-    ...drafts
-      .filter((draft) => draft.sessionId !== currentId)
-      .map((draft) => ({ id: draft.sessionId, title: draft.title || t('untitled'), draft: true, tied: false })),
-    // The workspace's boards this device holds that the server list does not (yet): made a moment ago, or offline.
-    ...deviceBoards
-      .filter((board) => board.sessionId !== currentId && !serverIds.has(board.sessionId))
-      .map((board) => ({ id: board.sessionId, title: board.title || t('untitled'), draft: false, tied: currentProjectId != null && (board.projectIds ?? []).includes(currentProjectId) })),
-    ...recent
-      .filter((session) => session.id !== currentId)
-      .map((session) => ({
-        id: session.id,
-        title: session.title || t('untitled'),
-        draft: false,
-        tied: currentProjectId != null
-          && ((session.projectIds ?? []).includes(currentProjectId) || session.folderProjectId === currentProjectId),
-      })),
-  ];
+  const allEntries: RecentEntry[] = entries.filter((entry) => entry.id !== currentId);
 
   const scoped = currentProjectId != null;
   // Each bucket gets its own RECENT_LIMIT budget rather than splitting one

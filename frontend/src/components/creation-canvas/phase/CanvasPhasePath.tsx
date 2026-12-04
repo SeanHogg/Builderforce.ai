@@ -1,11 +1,24 @@
 // No 'use client' directive: rendered only inside `CreationCanvas`, which declares it.
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { nextPhaseOffer } from '@/lib/canvasPhaseReadiness';
+import { nextPhaseOffer, type CanvasPhaseReadiness } from '@/lib/canvasPhaseReadiness';
+import type { CanvasPhase } from '@/lib/canvasPhases';
+import type { CanvasPhaseReadinessState } from '../hooks/useCanvasPhaseReadiness';
 import { useCanvasPhase, useLetBrain } from './CanvasPhaseContext';
 import styles from '../styles/phase.module.css';
 import chromeStyles from '../styles/chrome.module.css';
 import surfacesStyles from '../styles/surfaces.module.css';
+
+function offerOf(phase: CanvasPhase, current: CanvasPhaseReadiness, readiness: CanvasPhaseReadinessState) {
+  return current.ready && current.advisories.length === 0 ? nextPhaseOffer(phase, readiness.byPhase) : null;
+}
+
+/** What the path has to say about a phase, or null when it has nothing. */
+export function phasePathKind(phase: CanvasPhase, current: CanvasPhaseReadiness, readiness: CanvasPhaseReadinessState): 'offer' | 'advisory' | 'missing' | null {
+  if (!current.ready) return 'missing';
+  if (current.advisories.length > 0) return 'advisory';
+  return offerOf(phase, current, readiness) ? 'offer' : null;
+}
 
 /**
  * THE PATH — what an unready phase is missing, and the shortest way there.
@@ -27,7 +40,10 @@ import surfacesStyles from '../styles/surfaces.module.css';
  * Self-contained: it reads the phase from `CanvasPhaseContext` and returns null when
  * there is nothing to say.
  */
-export function CanvasPhasePath() {
+export function CanvasPhasePath({ onStay }: {
+  /** Set by a host that can close the card itself; "stay" calls it instead of dismissing in memory. */
+  onStay?: () => void;
+} = {}) {
   const t = useTranslations('creationCanvas');
   const tn = useTranslations('nav');
   const phaseValue = useCanvasPhase();
@@ -38,7 +54,9 @@ export function CanvasPhasePath() {
   const { phase, current, setPhase, readiness } = phaseValue;
   const stage = (id: string) => tn(`stage.${id}` as 'stage.idea');
   const toggleLabel = collapsed ? t('phasePath.expand') : t('phasePath.collapse');
-  const offer = current.ready && current.advisories.length === 0 ? nextPhaseOffer(phase, readiness.byPhase) : null;
+  const kind = phasePathKind(phase, current, readiness);
+  const offer = offerOf(phase, current, readiness);
+  if (!kind) return null;
 
   if (offer) {
     if (dismissedIn === phase) return null;
@@ -49,16 +67,14 @@ export function CanvasPhasePath() {
           <button type="button" className={surfacesStyles.phasePathButton} data-primary="true" onClick={() => setPhase(offer)}>
             {t('phasePath.goTo', { phase: stage(offer) })}
           </button>
-          <button type="button" className={surfacesStyles.phasePathButton} onClick={() => setDismissedIn(phase)}>
+          <button type="button" className={surfacesStyles.phasePathButton} onClick={() => (onStay ? onStay() : setDismissedIn(phase))}>
             {t('phasePath.stay', { phase: stage(phase) })}
           </button>
         </div>
       </div>
     );
   }
-  if (current.ready && current.advisories.length === 0) return null;
-
-  if (current.ready) {
+  if (kind === 'advisory') {
     const advisory = current.advisories[0]!;
     return (
       <div className={chromeStyles.phasePath} role="status" data-tone="warning" data-testid="canvas-phase-path">

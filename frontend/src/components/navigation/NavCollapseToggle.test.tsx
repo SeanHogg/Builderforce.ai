@@ -8,7 +8,7 @@ describe('NavCollapseToggle', () => {
     render(<NavCollapseToggle collapsed={false} onToggle={vi.fn()} />);
     const button = screen.getByRole('button', { name: 'nav.collapseSidebar' });
     expect(button).toHaveAttribute('aria-expanded', 'true');
-    expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+B Meta+B');
+    expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+B Meta+B [');
   });
 
   it('offers to expand a collapsed rail and reports it collapsed', () => {
@@ -25,6 +25,6 @@ describe('NavCollapseToggle', () => {
 
   it('regression: the tooltip hint uses the device modifier, not a hard-coded Ctrl', () => {
     render(<NavCollapseToggle collapsed={false} onToggle={vi.fn()} />);
-    expect(screen.getByRole('tooltip').textContent).toMatch(/^nav\.collapseSidebar · (Ctrl|⌘) B$/);
+    expect(screen.getByRole('tooltip').textContent).toMatch(/^nav\.collapseSidebar · (Ctrl|⌘) B · \[$/);
   });
 });

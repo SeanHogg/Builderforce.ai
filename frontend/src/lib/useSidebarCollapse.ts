@@ -9,18 +9,21 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
 }
 
-/** Ctrl/Cmd+B, not typed into a field, no other modifier. */
+/** Ctrl/Cmd+B or a bare `[`, not typed into a field, no other modifier. */
 export function isSidebarHotkey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'target'>): boolean {
-  if (event.key.toLowerCase() !== 'b' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return false;
-  return !isEditableTarget(event.target);
+  if (event.altKey || event.shiftKey) return false;
+  const command = event.ctrlKey || event.metaKey;
+  const chord = command && event.key.toLowerCase() === 'b';
+  const bare = !command && event.key === '[';
+  return (chord || bare) && !isEditableTarget(event.target);
 }
 
 /**
  * Shared sidebar collapse state for the app + public shells. The user's manual
  * preference persists to localStorage; pass `routeCollapsed` for routes that
  * force icon-only mode (IDE/project pages). Manual choice is never overwritten
- * except when a route forces collapse. Ctrl/Cmd+B toggles it from anywhere
- * that is not a text field.
+ * except when a route forces collapse. Ctrl/Cmd+B or `[` toggles it from
+ * anywhere that is not a text field.
  */
 export function useSidebarCollapse(routeCollapsed = false): { collapsed: boolean; toggle: () => void } {
   // `readLocal` is null on the server and in Safari private mode alike — this

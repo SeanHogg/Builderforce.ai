@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveCanvasPromptPlacement, toggledCanvasPromptPlacement } from './canvasPromptPlacement';
+import { effectiveCanvasPromptPlacement } from './canvasPromptPlacement';
 
 const base = { hostOwnsSurface: false, brainIsSurface: false, preference: 'float' as const, brainDockDrawn: true };
 
@@ -27,12 +27,5 @@ describe('effectiveCanvasPromptPlacement', () => {
   it('falls back to the preference when the lens has nowhere to dock into', () => {
     expect(effectiveCanvasPromptPlacement({ ...base, preference: 'float', brainDockDrawn: false, lensPlacement: 'docked' })).toBe('float');
     expect(effectiveCanvasPromptPlacement({ ...base, preference: 'float', lensPlacement: null })).toBe('float');
-  });
-});
-
-describe('toggledCanvasPromptPlacement', () => {
-  it('closes an open prompt and re-opens a closed one floating', () => {
-    expect(toggledCanvasPromptPlacement('docked')).toBe('closed');
-    expect(toggledCanvasPromptPlacement('closed')).toBe('float');
   });
 });

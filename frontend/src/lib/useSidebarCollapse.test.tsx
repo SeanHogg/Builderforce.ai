@@ -50,6 +50,19 @@ describe('useSidebarCollapse', () => {
     expect(result.current.collapsed).toBe(false);
   });
 
+  it('toggles on a bare [, but not with Ctrl or while typing', () => {
+    const { result } = renderHook(() => useSidebarCollapse());
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true })); });
+    expect(result.current.collapsed).toBe(true);
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '[', ctrlKey: true, bubbles: true })); });
+    expect(result.current.collapsed).toBe(true);
+    const field = document.createElement('textarea');
+    document.body.appendChild(field);
+    act(() => { field.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true })); });
+    expect(result.current.collapsed).toBe(true);
+    field.remove();
+  });
+
   it('does not toggle from inside an input', () => {
     const { result } = renderHook(() => useSidebarCollapse());
     const input = document.createElement('input');

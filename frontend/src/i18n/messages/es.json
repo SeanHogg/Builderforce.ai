@@ -13595,6 +13595,7 @@
     }
   },
   "brain": {
+    "tryAgain": "Reintentar",
     "timeline": {
       "thinking": "Pensando…",
       "live": {
@@ -22743,6 +22744,15 @@
     "provenanceOn": "Revisado el {date}"
   },
   "creationCanvas": {
+    "brainHistory": "Historial de la sesión",
+    "promptPlacement": {
+      "label": "Ubicación del prompt",
+      "docked": "Acoplar el prompt en Brain",
+      "float": "Hacer flotar el prompt sobre el tablero",
+      "closed": "Cerrar el prompt",
+      "floatingNote": "El prompt está flotando.",
+      "dockHere": "Acoplar aquí"
+    },
     "sync": {
       "state": {
         "idle": "Guardado",
@@ -30261,6 +30271,7 @@
       }
     },
     "phasePath": {
+      "badgeNext": "Siguiente paso",
       "kicker": "{phase} · {count, plural, one {a # paso} other {a # pasos}}",
       "goTo": "Ir a {phase}",
       "letBrain": "Que Brain se encargue: {verb}",
@@ -30363,7 +30374,18 @@
         }
       }
     },
+    "studioHeader": {
+      "savedInBrowser": "Guardado en <b>este navegador</b>",
+      "projectSwitcher": "Cambiar de app (actual: {title})",
+      "yourApps": "Tus apps",
+      "newApp": "Nueva app",
+      "noApps": "Aún no hay otras apps.",
+      "loadFailed": "No se pudieron cargar tus apps.",
+      "breadcrumb": "Dónde estás",
+      "back": "Volver a tu biblioteca"
+    },
     "workspaceViews": {
+      "terminalShortcut": "Ctrl `",
       "barLabel": "Vista del espacio de trabajo",
       "toolsLabel": "Herramientas de la vista",
       "tabs": {
@@ -30375,7 +30397,7 @@
         "insights": "Estadísticas"
       },
       "status": {
-        "label": "Barra de estado",
+        "label": "Estado de la app",
         "brainModel": "Brain · {model}",
         "brainAuto": "Brain · modelo elegido por tarea",
         "brainTitle": "El modelo que Brain usó en su último turno"

@@ -533,15 +533,13 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     await waitFor(() => expect(screen.queryAllByRole('button', { name: 'Switch to Hybrid' })).toHaveLength(0));
   });
 
-  it('files undo and redo under Make, with the composer that leads it', () => {
+  it('files undo and redo under Make', () => {
     render(<CreationCanvas sessionId="history-controls-test" persistence="local" />);
     // `History` was a caption naming the implementation. Taking a change back is how you
-    // SHAPE what is on the board, which is what Make means — and the prompt, the other
-    // way you shape it, leads the same group instead of sitting among nine zoom glyphs.
+    // SHAPE what is on the board, which is what Make means.
     const group = screen.getByRole('group', { name: 'Make — shape what is on the board' });
     expect(group).toContainElement(screen.getByRole('button', { name: 'Undo canvas change' }));
     expect(group).toContainElement(screen.getByRole('button', { name: 'Redo canvas change' }));
-    expect(group).toContainElement(screen.getByTestId('canvas-prompt-toggle'));
   });
 
   it('keeps the canvas view controls reachable from the board sheet', () => {
@@ -550,7 +548,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const controls = screen.getByRole('group', { name: 'Canvas view controls' });
     expect(controls).toContainElement(screen.getByRole('button', { name: 'Zoom in' }));
     expect(controls).toContainElement(screen.getByRole('button', { name: 'Zoom out' }));
-    expect(controls).toContainElement(screen.getByRole('button', { name: 'Fit canvas to view' }));
+    expect(within(controls).getByRole('button', { name: 'Fit canvas to view' })).toBeInTheDocument();
     expect(controls).toContainElement(screen.getByRole('button', { name: 'Arrange canvas objects' }));
   });
 
@@ -1183,12 +1181,12 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
 
     // Dock the prompt into the Brain panel's column, then close it outright — both are
     // legitimate choices while the board is on screen. Docked, the prompt has no header
-    // of its own (the panel's is above it), so the way to put it away is the command
-    // bar's prompt toggle — the control that exists in every placement.
+    // of its own (the panel's is above it), so the way to put it away is the stage
+    // toolbar's placement control — the one that exists in every placement.
     fireEvent.click(screen.getByTestId('canvas-prompt-dock'));
     expect(screen.getByTestId('canvas-composer')).toHaveAttribute('data-placement', 'docked');
     expect(screen.getByRole('complementary', { name: 'Brain chat' })).toContainElement(screen.getByTestId('canvas-composer'));
-    fireEvent.click(screen.getByTestId('canvas-prompt-toggle'));
+    fireEvent.click(screen.getByTestId('canvas-prompt-placement-closed'));
     expect(screen.queryByTestId('canvas-composer')).not.toBeInTheDocument();
 
     // Chat becomes the surface: there is no Brain dock left to join and no board behind

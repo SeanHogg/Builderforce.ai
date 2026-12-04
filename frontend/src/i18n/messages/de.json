@@ -13595,6 +13595,7 @@
     }
   },
   "brain": {
+    "tryAgain": "Erneut versuchen",
     "timeline": {
       "thinking": "Denkt nach…",
       "live": {
@@ -22743,6 +22744,15 @@
     "provenanceOn": "Geprüft am {date}"
   },
   "creationCanvas": {
+    "brainHistory": "Sitzungsverlauf",
+    "promptPlacement": {
+      "label": "Position der Eingabe",
+      "docked": "Eingabe im Brain andocken",
+      "float": "Eingabe über dem Board schweben lassen",
+      "closed": "Eingabe schließen",
+      "floatingNote": "Die Eingabe schwebt.",
+      "dockHere": "Hier andocken"
+    },
     "sync": {
       "state": {
         "idle": "Gespeichert",
@@ -30261,6 +30271,7 @@
       }
     },
     "phasePath": {
+      "badgeNext": "Nächster Schritt",
       "kicker": "{phase} · {count, plural, one {noch # Schritt} other {noch # Schritte}}",
       "goTo": "Zu {phase}",
       "letBrain": "Brain soll {verb}",
@@ -30363,7 +30374,18 @@
         }
       }
     },
+    "studioHeader": {
+      "savedInBrowser": "In <b>diesem Browser</b> gespeichert",
+      "projectSwitcher": "App wechseln (aktuell: {title})",
+      "yourApps": "Deine Apps",
+      "newApp": "Neue App",
+      "noApps": "Noch keine anderen Apps.",
+      "loadFailed": "Deine Apps konnten nicht geladen werden.",
+      "breadcrumb": "Wo du bist",
+      "back": "Zurück zur Bibliothek"
+    },
     "workspaceViews": {
+      "terminalShortcut": "Strg `",
       "barLabel": "Arbeitsbereich-Ansicht",
       "toolsLabel": "Werkzeuge der Ansicht",
       "tabs": {
@@ -30375,7 +30397,7 @@
         "insights": "Einblicke"
       },
       "status": {
-        "label": "Statusleiste",
+        "label": "App-Status",
         "brainModel": "Brain · {model}",
         "brainAuto": "Brain · Modell je nach Aufgabe",
         "brainTitle": "Das Modell, das Brain im letzten Durchgang verwendet hat"

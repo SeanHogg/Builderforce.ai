@@ -115,34 +115,28 @@ describe('the captioned groups on the bar', () => {
     // The RAIL's word, not a canvas copy of it.
     expect(within(make).getByText('Make')).toHaveAttribute('aria-hidden', 'true');
     expect(within(make).getByRole('button', { name: 'Undo canvas change' })).toBeInTheDocument();
-    // The composer's own bubble LEADS Make. It used to be last in a run of nine `View`
-    // glyphs, which said it was chrome; it is the main input to the canvas.
-    expect(within(make).getAllByRole('button')[0]).toBe(within(make).getByTestId('canvas-prompt-toggle'));
   });
 
-  /** Putting something down is the whole of "what if?", so the palette's door leads Idea. */
-  it('leads Idea with the one door onto the palette', () => {
+  /** Putting something down is a board view tool, so its door is in the stage toolbar. */
+  it('puts the one door onto the palette in the stage toolbar, not on the bar', () => {
     render(<CreationCanvas sessionId="bar-group-idea-test" persistence="local" />);
 
-    const idea = screen.getByRole('group', { name: 'Idea — put something on the board' });
-    expect(within(idea).getByText('Idea')).toBeInTheDocument();
-    expect(within(idea).getAllByRole('button')[0]).toBe(within(idea).getByTestId('canvas-quick-add'));
+    expect(within(screen.getByTestId('stage-toolbar')).getByTestId('canvas-quick-add')).toBeInTheDocument();
+    expect(within(screen.getByTestId('canvas-command-bar')).queryByTestId('canvas-quick-add')).toBeNull();
   });
 
-  /**
-   * Who is here, who works here, how to invite somebody and where the work GOES are one
-   * named set: Reach is "get it in front of people", and every one of those is that.
-   */
-  it('gathers the people and the doors out into Reach', () => {
+  /** Who is here, how to invite somebody and where the work GOES are in the header. */
+  it('gathers the people and the doors out in the header', () => {
     render(<CreationCanvas sessionId="bar-group-reach-test" persistence="local" />);
 
-    const reach = screen.getByRole('group', { name: 'Reach — share it, and take it out of here' });
-    expect(within(reach).getByLabelText('Active collaborators')).toBeInTheDocument();
-    expect(within(reach).getByRole('button', { name: 'Invite collaborators' })).toBeInTheDocument();
-    // ONE worded button, closing the group. Publish is a row underneath it, not a second
-    // word beside it — see `canvasSessionActions.ts` for why that pairing was a fork.
-    expect(within(reach).getByTestId('canvas-make-it-real')).toBeInTheDocument();
-    expect(within(reach).queryByRole('button', { name: 'Publish' })).toBeNull();
+    const header = screen.getByTestId('studio-header');
+    expect(within(header).getByLabelText('Active collaborators')).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: 'Invite collaborators' })).toBeInTheDocument();
+    // ONE worded button. Publish is a row underneath it, not a second word beside it —
+    // see `canvasSessionActions.ts` for why that pairing was a fork.
+    expect(within(header).getByTestId('canvas-make-it-real')).toBeInTheDocument();
+    expect(within(header).queryByRole('button', { name: 'Publish' })).toBeNull();
+    expect(within(screen.getByTestId('canvas-command-bar')).queryByTestId('canvas-make-it-real')).toBeNull();
   });
 
   /**

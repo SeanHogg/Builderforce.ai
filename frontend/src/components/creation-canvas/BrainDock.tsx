@@ -66,6 +66,7 @@ export interface BrainDockProps extends BrainSurfaceBodyProps {
   /** Move the prompt back out onto the board. Passed only when the prompt is in here,
    *  which is the only state in which this panel is the one thing that can release it. */
   onUndockPrompt?: () => void;
+  onHistory?: () => void;
   mode: BrainDockMode;
   side: BrainDockSide;
   size: BrainDockSize;
@@ -82,7 +83,7 @@ export interface BrainDockProps extends BrainSurfaceBodyProps {
 
 /** The edge placement: a full-height panel the board reserves width for. */
 export function BrainDock({
-  mode, side, size, width, composer, onUndockPrompt,
+  mode, side, size, width, composer, onUndockPrompt, onHistory,
   onModeChange, onSideChange, onSizeChange, onWidthChange, onExecutionDetailChange, onClose,
   ...conversation
 }: BrainDockProps) {
@@ -178,6 +179,7 @@ export function BrainDock({
             onSizeChange={onSizeChange}
             onExecutionDetailChange={onExecutionDetailChange}
             onClose={onClose}
+            {...(onHistory ? { onHistory } : {})}
             {...(composer && onUndockPrompt ? { onUndockPrompt } : {})}
           />}
         />}

@@ -13566,6 +13566,7 @@
     }
   },
   "brain": {
+    "tryAgain": "Try again",
     "timeline": {
       "thinking": "Thinking…",
       "live": {
@@ -22718,6 +22719,15 @@
     "provenanceOn": "Reviewed {date}"
   },
   "creationCanvas": {
+    "brainHistory": "Session history",
+    "promptPlacement": {
+      "label": "Prompt placement",
+      "docked": "Dock the prompt in Brain",
+      "float": "Float the prompt over the board",
+      "closed": "Close the prompt",
+      "floatingNote": "The prompt is floating.",
+      "dockHere": "Dock here"
+    },
     "sync": {
       "state": {
         "idle": "Saved",
@@ -29523,6 +29533,7 @@
       }
     },
     "phasePath": {
+      "badgeNext": "Next step",
       "kicker": "{phase} · {count, plural, one {# step away} other {# steps away}}",
       "goTo": "Go to {phase}",
       "letBrain": "Let Brain {verb}",
@@ -29625,7 +29636,18 @@
         }
       }
     },
+    "studioHeader": {
+      "savedInBrowser": "Saved in <b>this browser</b>",
+      "projectSwitcher": "Switch app (current: {title})",
+      "yourApps": "Your apps",
+      "newApp": "New app",
+      "noApps": "No other apps yet.",
+      "loadFailed": "Your apps could not be loaded.",
+      "breadcrumb": "Where you are",
+      "back": "Back to your library"
+    },
     "workspaceViews": {
+      "terminalShortcut": "Ctrl `",
       "barLabel": "Workspace view",
       "toolsLabel": "View tools",
       "tabs": {
@@ -29637,7 +29659,7 @@
         "insights": "Insights"
       },
       "status": {
-        "label": "Status bar",
+        "label": "App status",
         "brainModel": "Brain · {model}",
         "brainAuto": "Brain · model chosen per task",
         "brainTitle": "The model Brain used for its last turn"

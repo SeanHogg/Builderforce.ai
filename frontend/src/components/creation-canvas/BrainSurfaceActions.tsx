@@ -39,6 +39,8 @@ export interface BrainSurfaceActionsProps {
    * once it no longer has a header of its own to carry it.
    */
   onUndockPrompt?: () => void;
+  /** Open the session's history. Omitted by a placement with no history to open. */
+  onHistory?: () => void;
 }
 
 /**
@@ -49,7 +51,7 @@ export interface BrainSurfaceActionsProps {
  * it shares the body's view through `brainSurfaceView`, so it can live up here and that
  * row is gone.
  */
-export function BrainSurfaceActions({ onClose, ...menu }: BrainSurfaceActionsProps) {
+export function BrainSurfaceActions({ onClose, onHistory, ...menu }: BrainSurfaceActionsProps) {
   const t = useTranslations('creationCanvas');
   const { view, setView } = useBrainSurfaceView();
 
@@ -66,6 +68,7 @@ export function BrainSurfaceActions({ onClose, ...menu }: BrainSurfaceActionsPro
           surface, including the ones that hide the board. */}
       <CopyCanvasDiagnosticsButton />
       <BrainSurfaceMenu {...menu} />
+      {onHistory && <button type="button" aria-label={t('brainHistory')} title={t('brainHistory')} onClick={onHistory}><Icon name="clock" size={15} /></button>}
       {onClose && <button type="button" aria-label={t('closeBrain')} title={t('closeBrain')} onClick={onClose}><Icon name="close" size={15} /></button>}
     </div>
   );

@@ -13,8 +13,8 @@
  *   `docked` — inside the Brain panel, under the transcript. What you want once the
  *              conversation matters more than the board: one column, prompt at the
  *              bottom, exactly like every chat.
- *   `closed` — gone, with the board whole. Reachable again from the command bar's
- *              prompt toggle, which is why closing it is safe rather than a trap.
+ *   `closed` — gone, with the board whole. Reachable again from the stage toolbar's
+ *              placement control, which is why closing it is safe rather than a trap.
  *
  * ── WHY IT IS REMEMBERED ─────────────────────────────────────────────────────────
  * Same reason the surface and the folded bar are: it is a place somebody chose to work,
@@ -31,6 +31,13 @@ export const CANVAS_PROMPT_PLACEMENTS = ['float', 'docked', 'closed'] as const;
 export type CanvasPromptPlacement = (typeof CANVAS_PROMPT_PLACEMENTS)[number];
 
 export const DEFAULT_CANVAS_PROMPT_PLACEMENT: CanvasPromptPlacement = 'float';
+
+/** The placement control's choices, in the order it draws them. `labelKey` is under `creationCanvas`. */
+export const PROMPT_PLACEMENT_OPTIONS = [
+  { id: 'docked', icon: 'workspace', labelKey: 'promptPlacement.docked' },
+  { id: 'float', icon: 'message', labelKey: 'promptPlacement.float' },
+  { id: 'closed', icon: 'close', labelKey: 'promptPlacement.closed' },
+] as const satisfies readonly { id: CanvasPromptPlacement; icon: 'workspace' | 'message' | 'close'; labelKey: string }[];
 
 export const CANVAS_PROMPT_PLACEMENT_KEY = 'builderforce:create:promptPlacement';
 
@@ -53,19 +60,6 @@ export function writeCanvasPromptPlacement(placement: CanvasPromptPlacement): vo
   try {
     window.localStorage.setItem(CANVAS_PROMPT_PLACEMENT_KEY, placement);
   } catch { /* storage can be unavailable in hardened contexts */ }
-}
-
-/**
- * What the command bar's prompt toggle does.
- *
- * It is a two-state control over a three-state value: press it and the prompt is either
- * back where you last had it, or gone. Closing remembers nothing, so re-opening restores
- * `float` rather than a placement the person may have set months ago — the toggle is for
- * "get this out of my way for a minute", and the dock is a decision made deliberately in
- * the prompt's own header.
- */
-export function toggledCanvasPromptPlacement(current: CanvasPromptPlacement): CanvasPromptPlacement {
-  return current === 'closed' ? DEFAULT_CANVAS_PROMPT_PLACEMENT : 'closed';
 }
 
 /**

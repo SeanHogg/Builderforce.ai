@@ -4,9 +4,9 @@
 
 /* THE FUSED WIDGET — phase stepper over modality tabs, one card. See
    `PhaseModalitySelector`. `.phaseModalityGroup` is the flex column the two rows
-   stack in; `.surfaceChips` already supplies the card's own border/shadow/background,
+   stack in; the host (the phone's sheet) supplies the border and background,
    so neither row draws one of its own — same "trough IS the card" rule `.surfaceTab`
-   follows against `.surfaceChips`. */
+   follows. */
 .phaseModalityGroup { display:flex; flex-direction:column; }
 .phaseStepper { display:flex; align-items:center; gap:2px; padding:2px 4px 6px; }
 .phaseStep {

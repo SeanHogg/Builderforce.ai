@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { CanvasSurfaceProvider } from '../canvasSurfaceContext';
 import { renderWithPhase } from '../phase/testPhaseProvider';
@@ -36,13 +36,16 @@ function chrome(surface: CanvasSurfaceId, phoneViewport = false) {
 const paths = () => screen.queryAllByTestId('canvas-phase-path');
 
 describe('CanvasTopChrome — the path card', () => {
-  it('stands under the phase card on the board in an unready phase', () => {
+  it('opens from the header badge on the board in an unready phase', () => {
     renderWithPhase(chrome('graph'), { phase: 'measure', signals: {} });
+    expect(paths()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /away/ }));
     expect(paths()).toHaveLength(1);
   });
 
   it('stands down on the Room, where the scene carries it', () => {
     renderWithPhase(chrome('room'), { phase: 'measure', signals: {} });
+    expect(screen.queryByRole('button', { name: /away/ })).toBeNull();
     expect(paths()).toHaveLength(0);
   });
 

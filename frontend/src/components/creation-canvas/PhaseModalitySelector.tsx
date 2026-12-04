@@ -1,11 +1,9 @@
 // No 'use client' directive, for the reason `CanvasSurfaceSwitcher` and every other
 // leaf under `CreationCanvas` state: the client boundary is already declared above it.
-import { useTranslations } from 'next-intl';
-import { CANVAS_PHASES, surfacesAddedByPhase, surfacesForPhase, type CanvasPhase } from '@/lib/canvasPhases';
-import type { CanvasPhaseReadiness } from '@/lib/canvasPhaseReadiness';
+import { surfacesForPhase, type CanvasPhase } from '@/lib/canvasPhases';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { CanvasSurfaceSwitcher } from './CanvasSurfaceSwitcher';
-import { useCanvasPhase } from './phase/CanvasPhaseContext';
+import { PhaseStepper } from './phase/PhaseStepper';
 import styles from './styles/phase.module.css';
 
 /**
@@ -46,78 +44,12 @@ export interface PhaseModalitySelectorProps {
   variant?: 'card' | 'sheet';
 }
 
-type StepState = 'now' | 'done' | 'ready' | 'needs';
-
-function stepState(step: CanvasPhase, phase: CanvasPhase, readiness: CanvasPhaseReadiness | undefined): StepState {
-  if (step === phase) return 'now';
-  if (!readiness) return 'ready';
-  if (readiness.done) return 'done';
-  return readiness.ready ? 'ready' : 'needs';
-}
-
-function DoneGlyph() {
-  return <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.4 6.3l2.3 2.3 4.9-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-}
-
-function LockGlyph() {
-  return <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><rect x="2.5" y="5.4" width="7" height="4.8" rx="1.1" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="M4.2 5.4V4a1.8 1.8 0 013.6 0v1.4" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>;
-}
-
 export function PhaseModalitySelector({ phase, onPhaseChange, surface, onSurfaceChange, variant = 'card' }: PhaseModalitySelectorProps) {
-  const t = useTranslations('nav');
-  const tc = useTranslations('creationCanvas');
-  const phaseValue = useCanvasPhase();
-  const allowed = surfacesForPhase(phase);
-
-  const statusOf = (step: CanvasPhase) => {
-    const readiness = phaseValue?.readiness.byPhase[step];
-    const state = stepState(step, phase, readiness);
-    const needs = readiness?.missing[0];
-    const label = state === 'needs' && needs
-      ? tc('phase.needs', { phase: t(`stage.${needs.satisfiedIn}` as 'stage.idea') })
-      : tc(`phase.${state}` as 'phase.ready');
-    return { state, readiness, label };
-  };
-
   return (
     <div className={styles.phaseModalityGroup} data-variant={variant}>
-      <div className={styles.phaseStepper} role="tablist" aria-label={t('journey.label')}>
-        {CANVAS_PHASES.map((step) => {
-          const active = step === phase;
-          const { state, readiness, label } = statusOf(step);
-          const name = t(`stage.${step}` as 'stage.idea');
-          return (
-            <button
-              key={step}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-label={`${name}, ${label}`}
-              data-stage={step}
-              data-ready={readiness ? String(readiness.ready) : undefined}
-              data-state={state}
-              className={styles.phaseStep}
-              // Pressing the phase you are already on is a no-op rather than a reset —
-              // unlike a surface, there is no "board" a phase returns you to. Pressing an
-              // UNREADY phase still switches: the lock is a sign, not a gate.
-              onClick={() => onPhaseChange(step)}
-            >
-              <span className={styles.phaseStepDot} aria-hidden />
-              <span className={styles.phaseStepName}>{name}</span>
-              {readiness?.done && !active && <i className={styles.phaseStepGlyph} aria-hidden><DoneGlyph /></i>}
-              {readiness && !readiness.ready && <i className={styles.phaseStepGlyph} aria-hidden><LockGlyph /></i>}
-              {variant === 'sheet' && <small className={styles.phaseStepStatus} aria-hidden>
-                {label}
-                {surfacesAddedByPhase(step).length > 0 && ` · ${tc('phase.adds', {
-                  surfaces: surfacesAddedByPhase(step).map((id) => tc(`surface.${id}.label` as 'surface.chat.label')).join(', '),
-                })}`}
-              </small>}
-            </button>
-          );
-        })}
-      </div>
+      <PhaseStepper phase={phase} onPhaseChange={onPhaseChange} variant={variant} />
       <div className={styles.phaseModalityDivider} aria-hidden />
-      <CanvasSurfaceSwitcher surface={surface} onChange={onSurfaceChange} variant="header" allowedIds={allowed} />
+      <CanvasSurfaceSwitcher surface={surface} onChange={onSurfaceChange} variant="header" allowedIds={surfacesForPhase(phase)} />
     </div>
   );
 }

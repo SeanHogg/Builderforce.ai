@@ -379,13 +379,13 @@ describe('the board rail', () => {
    * switcher, and that is a worded STRIP under the canvas app bar now — so there is no
    * floating rail left at any width.
    */
-  it('gives add-to-canvas to the bar and the view commands to the board menu, and keeps no floating rail', () => {
+  it('gives add-to-canvas to the stage toolbar and the view commands to the board menu, and keeps no floating rail', () => {
     render(<CreationCanvas sessionId="board-rail-test" persistence="local" />);
 
-    // ONE door onto the palette, and it is on the bar, leading Idea.
+    // ONE door onto the palette, and it is a board view tool in the stage toolbar.
     const add = screen.getAllByRole('button', { name: 'Add to the board' });
     expect(add).toHaveLength(1);
-    expect(add[0].closest('[data-testid="canvas-command-bar"]')).not.toBeNull();
+    expect(add[0].closest('[data-testid="stage-toolbar"]')).not.toBeNull();
 
     // MOVING THE VIEWPORT IS NOT A STAGE OF ANYTHING, so it cannot be captioned by the
     // arc — and a floating pill in the corner would have put "what can I do here" back

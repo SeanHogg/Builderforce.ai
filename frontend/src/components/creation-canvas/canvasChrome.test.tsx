@@ -133,25 +133,23 @@ describe('the collapsed session bar', () => {
     // so it is not a fixture to assert on here.
     const roster = screen.getByLabelText('Active collaborators');
     expect(within(roster).getAllByRole('button').length).toBeGreaterThan(0);
-    // The roster survives INSIDE the command bar — the element the collapse acts on —
-    // which is the whole reason `canvasChrome.ts` places it there.
-    expect(within(screen.getByTestId('canvas-command-bar')).getByLabelText('Active collaborators')).toBe(roster);
+    // The roster survives the collapse in the header, where it is drawn.
+    expect(within(screen.getByTestId('studio-header')).getByLabelText('Active collaborators')).toBe(roster);
   });
 
   /**
-   * ── THE ROW LIVES IN THE BAR ─────────────────────────────────────────────────────
+   * ── THE ROW LIVES IN THE HEADER ─────────────────────────────────────────────────────
    * The canvas used to float this card in the top-right corner (or portal it into
    * whichever header the shell had mounted) — two bars of controls in one corner,
    * which the operator read (correctly) as one thing drawn twice, and a row that read
    * differently signed in versus signed out because the two headers are structurally
-   * different chromes. It draws inside `.commandBar` instead now, on every surface
-   * with no header involved at all.
+   * different chromes. It draws inside the studio's own header now.
    */
-  it('draws its doors-out row inside the command bar, on every surface', () => {
+  it('draws its doors-out row inside the header', () => {
     render(<CreationCanvas sessionId="chrome-bar-test" persistence="local" />);
 
     const handoff = screen.getByTestId('canvas-handoff');
-    expect(within(screen.getByTestId('canvas-command-bar')).getByTestId('canvas-handoff')).toBe(handoff);
+    expect(within(screen.getByTestId('studio-header')).getByTestId('canvas-handoff')).toBe(handoff);
     // Drawn ONCE, not duplicated by whatever renders around the canvas.
     expect(screen.getAllByTestId('canvas-handoff')).toHaveLength(1);
   });
@@ -162,11 +160,11 @@ describe('the collapsed session bar', () => {
    * doors-out group at the other end of the bar, or the sheet would open off the
    * button that spawned it.
    */
-  it('opens the invite sheet from the roster row, not the doors-out group', () => {
+  it('opens the invite sheet from the header roster, not the doors-out group', () => {
     render(<CreationCanvas sessionId="chrome-roster-invite-test" persistence="local" />);
 
     const rosterInvite = screen.getByTestId('canvas-roster-invite');
-    expect(within(screen.getByTestId('canvas-command-bar')).getByTestId('canvas-roster-invite')).toBe(rosterInvite);
+    expect(within(screen.getByTestId('studio-header')).getByTestId('canvas-roster-invite')).toBe(rosterInvite);
     expect(within(rosterInvite).getByRole('button', { name: 'Invite collaborators' })).toBeInTheDocument();
     expect(within(screen.getByTestId('canvas-handoff')).queryByRole('button', { name: 'Invite collaborators' })).toBeNull();
 

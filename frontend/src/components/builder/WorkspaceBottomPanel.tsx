@@ -47,7 +47,8 @@ export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInp
   const consoleEntries = useConsoleEntries(projectId);
 
   useWorkspaceCommands(projectId, (command) => {
-    if (command.type !== 'showPanel') return;
+    if (command.type !== 'showPanel' && command.type !== 'togglePanel') return;
+    if (command.type === 'togglePanel' && expanded && tab === command.panel) { setExpanded(false); return; }
     setTab(command.panel);
     setExpanded(true);
   });

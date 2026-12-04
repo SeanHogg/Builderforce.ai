@@ -13581,6 +13581,7 @@
     }
   },
   "brain": {
+    "tryAgain": "重试",
     "timeline": {
       "thinking": "思考中…",
       "live": {
@@ -22743,6 +22744,15 @@
     "provenanceOn": "审阅于 {date}"
   },
   "creationCanvas": {
+    "brainHistory": "会话历史",
+    "promptPlacement": {
+      "label": "提示框位置",
+      "docked": "将提示框停靠在 Brain 中",
+      "float": "让提示框浮在画板上",
+      "closed": "关闭提示框",
+      "floatingNote": "提示框正在浮动。",
+      "dockHere": "停靠到这里"
+    },
     "sync": {
       "state": {
         "idle": "已保存",
@@ -30259,6 +30269,7 @@
       }
     },
     "phasePath": {
+      "badgeNext": "下一步",
       "kicker": "{phase} · 还差 {count} 步",
       "goTo": "前往{phase}",
       "letBrain": "让 Brain {verb}",
@@ -30361,7 +30372,18 @@
         }
       }
     },
+    "studioHeader": {
+      "savedInBrowser": "已保存在<b>此浏览器</b>中",
+      "projectSwitcher": "切换应用（当前：{title}）",
+      "yourApps": "你的应用",
+      "newApp": "新建应用",
+      "noApps": "还没有其他应用。",
+      "loadFailed": "无法加载你的应用。",
+      "breadcrumb": "当前位置",
+      "back": "返回你的资料库"
+    },
     "workspaceViews": {
+      "terminalShortcut": "Ctrl `",
       "barLabel": "工作区视图",
       "toolsLabel": "视图工具",
       "tabs": {
@@ -30373,7 +30395,7 @@
         "insights": "洞察"
       },
       "status": {
-        "label": "状态栏",
+        "label": "应用状态",
         "brainModel": "Brain · {model}",
         "brainAuto": "Brain · 按任务选择模型",
         "brainTitle": "Brain 上一轮使用的模型"

@@ -123,7 +123,10 @@ import { useAppAgentDeclarationHost } from './agents/useAppAgentDeclarationHost'
 import { useCanvasPromptPlacement } from './chrome/useCanvasPromptPlacement';
 import { useCanvasComposerSeed } from '@/lib/brain/canvasComposerSeed';
 import { canvasLensDefinition, type CanvasLens } from '@/lib/canvasLens';
-import { CanvasStatusBar } from './chrome/CanvasStatusBar';
+import { AppHealthPill } from './chrome/AppHealthPill';
+import { BoardViewControls } from './chrome/BoardViewControls';
+import { PromptPlacementControl } from './chrome/PromptPlacementControl';
+import { StudioHeaderActions } from './chrome/StudioHeaderActions';
 import { useCanvasLens } from './hooks/useCanvasLens';
 import { useCanvasEntryApp } from './hooks/useCanvasEntryApp'; import { useCanvasEntryObject } from './hooks/useCanvasEntryObject';
 import type { CanvasScopeMode } from './chrome/CanvasScopeChip';
@@ -728,7 +731,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   /* The prompt sits bottom-centre, where every chat product people already use puts it,
      and is deliberately NOT part of the Brain surface: it stays reachable whether Brain
      is inline in its Object, docked to either edge, or closed entirely. */
-  const { brainDockDrawn, placement: effectivePromptPlacement, inBrainPanel: promptInBrainPanel } = useCanvasPromptPlacement({ hostOwnsSurface: !!hostSurfaces?.[surface], brainIsSurface: surfaceDef.brainIsSurface, preference: promptPlacement, setPreference: setPromptPlacement, brainSurfaceOpen, brainPlacement, lensPlacement: lensDef.promptPlacement, askingMode: modeGate.asking });
+  const { brainDockDrawn, placement: effectivePromptPlacement, inBrainPanel: promptInBrainPanel, control: promptControlProps, panelMoves: promptMoves } = useCanvasPromptPlacement({ presentMode, openBrainDock: () => updateBrainDock({ open: true }), hostOwnsSurface: !!hostSurfaces?.[surface], brainIsSurface: surfaceDef.brainIsSurface, preference: promptPlacement, setPreference: setPromptPlacement, brainSurfaceOpen, brainPlacement, lensPlacement: lensDef.promptPlacement, askingMode: modeGate.asking });
   const composerSeedFocus = useCanvasComposerSeed({ value: prompt, setValue: setPrompt, reveal: () => { if (effectivePromptPlacement === 'closed') setPromptPlacement('float'); } });
   // A reader who may not write is offered no way to declare an agent in the app.
   const agentDeclaration = useAppAgentDeclarationHost(canEdit ? boardProjectId : null, setNotice);
@@ -790,20 +793,17 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
     <CanvasShell shellRef={shellRef} fullscreen={fullscreen} hosted={!!hostSurfaces} lens={lens} brainDockSide={brainDock.side} brainDockReserved={brainDockReserved} phase={{ phase, setPhase, readiness: phaseReadiness, askBrain: startCanvasTurn, publishApp, appendAtCenter: cardsEditable ? appendAtCenter : null, openSurface: setSurface }}>
       {lensDef.chrome.topChrome && <CanvasTopChrome
         phoneViewport={phoneViewport} topChromeRef={topChromeSpaceRef} title={title} surface={surface} setSurface={setSurface}
-        collapsed={barCollapsed} roster={rosterMembers} share={sessionActionHandlers.share} inviteMenu={inviteMenu} boardMenu={boardMenuChrome} onExitToLibrary={onExitToLibrary} notice={notice}
+        collapsed={barCollapsed} roster={rosterMembers} share={sessionActionHandlers.share} inviteMenu={inviteMenu} boardMenu={boardMenuChrome} onExitToLibrary={onExitToLibrary} notice={notice} sessionId={hostSurfaces ? null : sessionId}
+        actions={<StudioHeaderActions runnableApp={runnableApp} openApp={showApp} hosted={!!hostSurfaces} makeItReal={makeItRealChrome} terminal={{ appId: sessionApp.app?.store.id ?? null, enabled: stageActive && !presentMode }} people={{ members: rosterMembers, followingUserId, currentUserId, setFollowingUserId, seatedAgents, surface, handlers: sessionActionHandlers, collapsed: barCollapsed, inviteMenu: phoneViewport ? null : inviteMenu }} />}
+        promptControl={promptControlProps && <PromptPlacementControl {...promptControlProps} />}
+        health={!hostSurfaces && !presentMode && surface !== 'app' && <AppHealthPill appId={sessionApp.app?.store.id ?? null} openApp={showApp} />}
       />}
-      {/* The status bar under the stage for every view the App workspace does not cover (it draws the same facts at its own foot). */}
-      {!hostSurfaces && !presentMode && surface !== 'app' && <CanvasStatusBar appId={sessionApp.app?.store.id ?? null} openApp={showApp} />}
       <CanvasNodePanelHost nodePanel={nodePanel} setNodePanel={setNodePanel} anchorFrom={anchorFrom} presentMode={presentMode} nodes={nodes} editable={canEdit && !lockBlocked} updateNodeData={updateNodeData} setInspectorFocus={setInspectorFocus} setSurface={setSurface} inspectorValue={inspectorValue} />
 
       <CanvasObjectPickerHost objectPicker={objectPicker} setObjectPicker={setObjectPicker} onPick={pickObject} />
 
       {lensDef.chrome.commandBar && <CanvasDesktopCommandBar
-        phoneViewport={phoneViewport} hostRef={commandBarSpaceRef} surface={surface} setSurface={setSurface} collapsed={barCollapsed} setCollapsed={setBarCollapsed}
-        handlers={sessionActionHandlers} makeItReal={makeItRealChrome} boardMenu={boardMenuChrome} inviteMenu={inviteMenu} runnableApp={runnableApp}
-        objectPickerOpen={objectPickerOpen} setObjectPicker={setObjectPicker} setNodePanel={setNodePanel}
-        roster={rosterMembers} followingUserId={followingUserId} currentUserId={currentUserId} setFollowingUserId={setFollowingUserId} seatedAgents={seatedAgents}
-        promptToggleable={!presentMode && !surfaceDef.brainIsSurface} promptPlacement={promptPlacement} setPromptPlacement={setPromptPlacement} promptOpen={effectivePromptPlacement !== 'closed'}
+        phoneViewport={phoneViewport} hostRef={commandBarSpaceRef} surface={surface} collapsed={barCollapsed} setCollapsed={setBarCollapsed} handlers={sessionActionHandlers} boardMenu={boardMenuChrome}
         canvasUsesTwilio={twilioPromptSelected || boardUsesTwilio(nodes)} selectedNode={selectedNode} captureDisabled={!canEdit || lockBlocked} onCapture={addHostCapture}
       />}
 
@@ -816,6 +816,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
         onPointerDown={onCanvasPointerDown} onPointerMove={onCanvasPointerMove} onPointerUp={onCanvasPointerUp} onPointerCancel={onCanvasPointerCancel} onPointerLeave={onCanvasPointerLeave}
         onDragEnter={onCanvasDragEnter} onDragLeave={onCanvasDragLeave} onDrop={onDrop}
       >
+        {!phoneViewport && surface === 'graph' && <BoardViewControls addOpen={objectPickerOpen} canAdd={cardsEditable} setObjectPicker={setObjectPicker} setNodePanel={setNodePanel} onFit={fitViewAction} />}
         <CanvasIntakeNotices dragging={fileDragging} importTranslation={importTranslation} />
         <CanvasDrawingToolbar drawing={drawing} setDrawing={setDrawing} />
         <CanvasPresentBar presentMode={presentMode} steps={presentationSteps} step={presentStep} onMove={movePresentation} setPresentMode={setPresentMode} />
@@ -882,8 +883,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
         <CanvasMergePanel review={mergeReview} setReview={setMergeReview} onApply={applyMerge} />
 
         <CanvasBrainDockHost
-          drawn={brainDockDrawn} conversation={brainConversation} composer={composer} promptInPanel={promptInBrainPanel} onUndockPrompt={lensDef.promptPlacement ? null : () => setPromptPlacement('float')}
-          mode={brainPlacement} preferences={brainDock} updateBrainDock={updateBrainDock}
+          drawn={brainDockDrawn} conversation={brainConversation} composer={composer} promptInPanel={promptInBrainPanel} {...promptMoves} onHistory={openHistory} mode={brainPlacement} preferences={brainDock} updateBrainDock={updateBrainDock}
         />
         {/* Floating over the board. A docked prompt is not drawn here at all — it is a row
             inside the panel above, and rendering it in both places would mount the same

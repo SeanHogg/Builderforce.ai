@@ -7,7 +7,7 @@ import styles from './workspaceChrome.module.css';
 /**
  * The problems count on a status bar — one button, whichever bar draws it: the workspace's own
  * bottom panel (`WorkspaceBottomPanel`) and the canvas's status bar for the views that have no
- * workspace mounted (`CanvasStatusBar`). `count` is the recorded build and runtime failures;
+ * workspace mounted (`AppHealthPill`). `count` is the recorded build and runtime failures;
  * pressing it opens the Problems tab, which is the host's to open.
  */
 export function ProblemsStatusItem({ count, onOpen }: { count: number; onOpen: () => void }) {

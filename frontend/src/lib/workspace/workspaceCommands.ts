@@ -17,6 +17,8 @@ export type WorkspaceCommand =
   | { type: 'openSettings' }
   /** Bring a bottom-panel tab forward (a publish shows its output). */
   | { type: 'showPanel'; panel: BottomPanelTab }
+  /** Open a bottom-panel tab, or close the panel when that tab is already showing. */
+  | { type: 'togglePanel'; panel: BottomPanelTab }
   /** Open a file in the Code view (a chat's "files changed" card). */
   | { type: 'openFile'; path: string };
 

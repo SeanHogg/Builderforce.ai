@@ -57,6 +57,7 @@ export interface CanvasAppWorkspaceProps {
  */
 export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: CanvasAppWorkspaceProps) {
   const t = useTranslations('creationCanvas.surface.app');
+  const tViews = useTranslations('creationCanvas.workspaceViews');
   const ws = useBuilderWorkspace({ store: app.store, name: app.title, modality: app.modality, initialFiles });
   const { runner, store, modalityDef, modalityCopy, livePreview } = ws;
   // "Open in Studio" is the SAME board seen through the Studio lens — every app has it,
@@ -112,7 +113,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
               <Icon name="folder" size={15} />
             </button>
             {livePreview && (
-              <button type="button" aria-label={t('terminal')} title={t('terminal')} onClick={() => sendWorkspaceCommand(store.id, { type: 'showPanel', panel: 'terminal' })}>
+              <button type="button" aria-label={t('terminal')} title={`${t('terminal')} · ${tViews('terminalShortcut')}`} onClick={() => sendWorkspaceCommand(store.id, { type: 'togglePanel', panel: 'terminal' })}>
                 <ConsoleReadingIcon />
               </button>
             )}
@@ -139,7 +140,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
         </div>
       </CanvasBarGroup>
     ),
-  }), [runner.phase, runLabel, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, studioHref, store.id, ws.durable, livePreview, modalityDef.showRunButton, voiceState, runner.run, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t]);
+  }), [runner.phase, runLabel, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, studioHref, store.id, ws.durable, livePreview, modalityDef.showRunButton, voiceState, runner.run, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews]);
 
   return (
     <div className={shellStyles.appWorkspace} data-testid="canvas-app-workspace">

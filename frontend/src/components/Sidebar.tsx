@@ -182,8 +182,6 @@ export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen = fal
     <>
       <div className={`nav-backdrop${mobileOpen ? ' open' : ''}`} onClick={onMobileClose} aria-hidden="true" />
       <nav className={`nav ${collapsed ? 'collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`}>
-        <NavCollapseToggle collapsed={collapsed} onToggle={onToggleCollapsed} />
-
         {/* Mobile drawer header (hidden on desktop via CSS) */}
         <div className="nav-mobile-head">
           <span className="nav-mobile-title">{t('menu')}</span>
@@ -255,6 +253,8 @@ export default function Sidebar({ collapsed, onToggleCollapsed, mobileOpen = fal
 
         {/* Pinned bottom cluster: usage, Help, the avatar row (the one account menu), legal. */}
         <RailBottom collapsed={collapsed} onNavigate={onMobileClose} />
+
+        <NavCollapseToggle collapsed={collapsed} onToggle={onToggleCollapsed} />
       </nav>
       {/* The palette is mounted ONCE, here, outside the nav (a transformed drawer would
           re-parent its fixed overlay). Its Search row is in `RailTop`; Ctrl/Cmd+K is its own. */}

@@ -2,16 +2,17 @@ import { useTranslations } from 'next-intl';
 import { useModKeyLabel } from '@/lib/shortcutLabel';
 
 /**
- * The round chevron on the rail's top edge. The handle that collapses the rail is
- * the handle that expands it again, in the SAME place; only the chevron flips.
- * Ctrl/Cmd+B does the same thing (`useSidebarCollapse`).
+ * The chevron at the foot of the rail, behind a divider. The handle that collapses the
+ * rail is the handle that expands it again, in the SAME place; only the chevron flips.
+ * Ctrl/Cmd+B and `[` do the same thing (`useSidebarCollapse`).
  */
-/** The toggle's key; the modifier before it is the device's own (`useModKeyLabel`). */
+/** The toggle's keys; the modifier before the first is the device's own (`useModKeyLabel`). */
 const TOGGLE_KEY = 'B';
+const BARE_TOGGLE_KEY = '[';
 
 export function NavCollapseToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const t = useTranslations('nav');
-  const shortcut = `${useModKeyLabel()} ${TOGGLE_KEY}`;
+  const shortcut = `${useModKeyLabel()} ${TOGGLE_KEY} · ${BARE_TOGGLE_KEY}`;
   const label = collapsed ? t('expandSidebar') : t('collapseSidebar');
   return (
     <button
@@ -20,7 +21,7 @@ export function NavCollapseToggle({ collapsed, onToggle }: { collapsed: boolean;
       onClick={onToggle}
       aria-label={label}
       aria-expanded={!collapsed}
-      aria-keyshortcuts="Control+B Meta+B"
+      aria-keyshortcuts="Control+B Meta+B ["
       title={label}
     >
       <svg

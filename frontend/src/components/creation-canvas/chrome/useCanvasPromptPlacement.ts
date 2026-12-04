@@ -3,6 +3,7 @@
 import { effectiveCanvasPromptPlacement, type CanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
 import { useOnPreviewPick } from '@/lib/workspace/previewPick';
 import type { BrainDockMode } from '../brainDockPreferences';
+import type { PromptPlacementControlProps } from './PromptPlacementControl';
 
 /** What decides where THE ONE COMPOSER goes on this render. */
 export interface CanvasPromptPlacementInputs {
@@ -20,6 +21,10 @@ export interface CanvasPromptPlacementInputs {
   /** The first-run question is holding a turn — it is asked IN the composer, so a closed
    *  composer is drawn floating rather than holding the turn behind a question nobody sees. */
   askingMode?: boolean;
+  /** A presentation offers no control that moves the prompt. */
+  presentMode: boolean;
+  /** Draw the Brain panel — docking with it closed has to have somewhere to go. */
+  openBrainDock: () => void;
 }
 
 export interface CanvasPromptPlacementState {
@@ -28,6 +33,10 @@ export interface CanvasPromptPlacementState {
   placement: CanvasPromptPlacement;
   /** The composer renders as the Brain panel's last row. */
   inBrainPanel: boolean;
+  /** The stage toolbar's placement control, or null where the reader cannot move the prompt. */
+  control: PromptPlacementControlProps | null;
+  /** The Brain panel's moves — each null while a lens pins the prompt where it is. */
+  panelMoves: { onUndockPrompt: (() => void) | null; onDockPrompt: (() => void) | null };
 }
 
 /**
@@ -51,5 +60,21 @@ export function useCanvasPromptPlacement(inputs: CanvasPromptPlacementInputs): C
   const placement = inputs.askingMode && chosen === 'closed' && !inputs.hostOwnsSurface ? 'float' : chosen;
   const { setPreference } = inputs;
   useOnPreviewPick(() => { if (placement === 'closed') setPreference('float'); });
-  return { brainDockDrawn, placement, inBrainPanel: placement === 'docked' };
+  const movable = !inputs.lensPlacement;
+  const choose = (next: CanvasPromptPlacement) => {
+    setPreference(next);
+    if (next === 'docked') inputs.openBrainDock();
+  };
+  return {
+    brainDockDrawn,
+    placement,
+    inBrainPanel: placement === 'docked',
+    control: movable && !inputs.presentMode && !inputs.brainIsSurface
+      ? { value: placement, onChange: choose, dockAvailable: inputs.brainPlacement === 'docked' }
+      : null,
+    panelMoves: {
+      onUndockPrompt: movable ? () => setPreference('float') : null,
+      onDockPrompt: movable && !inputs.presentMode && placement === 'float' ? () => setPreference('docked') : null,
+    },
+  };
 }

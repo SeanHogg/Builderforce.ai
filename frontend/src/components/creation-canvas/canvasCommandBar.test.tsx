@@ -59,7 +59,7 @@ describe('the floating command bar', () => {
     render(<CreationCanvas sessionId="command-bar-run" persistence="local" />);
 
     // A fresh board carries a Brain conversation and nothing else.
-    expect(within(screen.getByTestId('canvas-command-bar')).queryByTestId('canvas-run')).toBeNull();
+    expect(screen.queryByTestId('canvas-run')).toBeNull();
   });
 
   /**
