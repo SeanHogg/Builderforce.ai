@@ -12648,13 +12648,17 @@
       "label": "Das tägliche KI-Briefing von heute",
       "eyebrow": "Tägliches KI-Briefing",
       "readToday": "Briefing von heute lesen",
-      "browseLibrary": "Forschungsbibliothek durchsuchen"
+      "browseLibrary": "Forschungsbibliothek durchsuchen",
+      "emptyHeading": "Jeden Morgen ab 09:00 UTC eine neue Ausgabe",
+      "emptyDescription": "Jeden Morgen aus mehr als 15 KI-Forschungsquellen zusammengestellt, mit den Belegen hinter jedem Eintrag.",
+      "openBrief": "Tägliches KI-Briefing öffnen",
+      "loading": "Tägliches KI-Briefing wird geladen"
     },
     "issue": {
       "eyebrow": "Tägliches KI-Briefing",
       "itemsHeading": "Entdeckungen von heute ({count})",
       "emptyTitle": "Noch kein Briefing",
-      "emptyDescription": "Die erste Ausgabe ist noch nicht erschienen. Schauen Sie nach 09:00 UTC wieder vorbei."
+      "emptyDescription": "Jeden Morgen ab 09:00 UTC erscheint eine neue Ausgabe, zusammengestellt aus mehr als 15 KI-Forschungsquellen. Stöbern Sie in der Forschungsbibliothek oder im Archiv unten, oder erhalten Sie jede Ausgabe per E-Mail."
     },
     "item": {
       "maturity": "Reifegrad: {level}",
@@ -12723,6 +12727,8 @@
       "loadMore": "Mehr laden",
       "loading": "Wird geladen…",
       "error": "Die Bibliothek konnte nicht durchsucht werden. Bitte versuchen Sie es erneut.",
+      "freshTitle": "Die Bibliothek ist vorerst leer",
+      "freshDescription": "Die Bibliothek füllt sich mit jeder veröffentlichten Ausgabe. Jeden Morgen ab 09:00 UTC erscheint eine neue.",
       "retry": "Erneut versuchen"
     },
     "email": {
@@ -17475,6 +17481,8 @@
         "daily": "Täglich",
         "weekly-mon": "Wöchentlich (Montag)",
         "weekly-fri": "Wöchentlich (Freitag)",
+        "manual": "Manuell (auf Abruf)",
+        "manualNoCron": "kein Zeitplan, läuft bei Aufrufen oder über Jetzt ausführen",
         "everyFiveMinutes": "alle 5 Minuten (mit Arbeits-Gate)"
       },
       "table": {
@@ -21409,6 +21417,10 @@
       "blog": {
         "title": "Blog",
         "tagline": "Wie das Produkt gebaut wird."
+      },
+      "dailyBrief": {
+        "title": "Tägliches KI-Briefing",
+        "tagline": "Jeden Morgen eine neue Ausgabe."
       },
       "tutorials": {
         "title": "Tutorials",

@@ -35,7 +35,7 @@ const arxiv = (category: string, label: string): BriefSource => ({
   label,
   group: 'research',
   kind: 'arxiv',
-  url: `http://export.arxiv.org/api/query?search_query=cat:${category}&sortBy=submittedDate&sortOrder=descending&max_results=30`,
+  url: `https://export.arxiv.org/api/query?search_query=cat:${category}&sortBy=submittedDate&sortOrder=descending&max_results=30`,
   homepage: `https://arxiv.org/list/${category}/recent`,
 });
 
@@ -107,7 +107,7 @@ export const BRIEF_SOURCES: readonly BriefSource[] = [
     label: 'LangChain Blog',
     group: 'agentic',
     kind: 'rss',
-    url: 'https://blog.langchain.dev/rss/',
+    url: 'https://www.langchain.com/blog/rss.xml',
     homepage: 'https://blog.langchain.dev',
   },
   {
@@ -147,7 +147,7 @@ export const BRIEF_SOURCES: readonly BriefSource[] = [
     label: 'Epoch AI',
     group: 'models-benchmarks',
     kind: 'rss',
-    url: 'https://epoch.ai/blog/rss.xml',
+    url: 'https://epochai.substack.com/feed',
     homepage: 'https://epoch.ai/blog',
   },
   {

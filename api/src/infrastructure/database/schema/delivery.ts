@@ -2396,6 +2396,8 @@ export const releaseDigestRuns = pgTable('release_digest_runs', {
   sent:         integer('sent').notNull().default(0),
   suppressed:   integer('suppressed').notNull().default(0),
   failed:       integer('failed').notNull().default(0),
+  /** A rotating walk (Daily AI Brief email) has wrapped from the audience's tail to its head; migration 1379. */
+  wrapped:      boolean('wrapped').notNull().default(false),
   startedAt:    timestamp('started_at').notNull().defaultNow(),
   updatedAt:    timestamp('updated_at').notNull().defaultNow(),
   completedAt:  timestamp('completed_at'),

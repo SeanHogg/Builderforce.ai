@@ -15,6 +15,8 @@ import type {
 
 export class FakeBriefRepo implements AiBriefRepository {
   items: StoredItem[] = [];
+  /** The `ai_brief_item_sources` pairs: item id -> the sources that reported it (its own included). */
+  itemSources = new Map<string, Set<string>>();
   issues = new Map<string, IssueRecord>();
   publishCalls = 0;
   /** What `insertItems` stamps as `discoveredAt`. */
@@ -31,7 +33,12 @@ export class FakeBriefRepo implements AiBriefRepository {
     for (const item of items) {
       if (this.items.some((existing) => existing.fingerprint === item.fingerprint)) continue;
       this.seq += 1;
-      const stored: StoredItem = { ...item, id: `item-${String(this.seq).padStart(4, '0')}`, discoveredAt: this.clock() };
+      const { corroboratedBy, ...row } = item;
+      const id = `item-${String(this.seq).padStart(4, '0')}`;
+      const sources = new Set([item.sourceKey, ...(corroboratedBy ?? [])]);
+      this.itemSources.set(id, sources);
+      // The count is DERIVED from the pairs (sources - 1), as the SQL read does.
+      const stored: StoredItem = { ...row, id, discoveredAt: this.clock(), corroborations: sources.size - 1 };
       this.items.push(stored);
       written.push(stored);
     }
@@ -45,8 +52,9 @@ export class FakeBriefRepo implements AiBriefRepository {
       .slice(0, limit);
   }
 
-  async isIssuePublished(date: string): Promise<boolean> {
-    return Boolean(this.issues.get(date)?.publishedAt);
+  async issueState(date: string): Promise<{ published: boolean; emailed: boolean }> {
+    const issue = this.issues.get(date);
+    return { published: Boolean(issue?.publishedAt), emailed: Boolean(issue?.emailedAt) };
   }
 
   async publishIssue(issue: NewIssue, publishedAt: Date): Promise<void> {
@@ -129,6 +137,7 @@ export function storedItem(n: number, overrides: Partial<StoredItem> = {}): Stor
     license: null,
     benchmark: null,
     score: 10,
+    corroborations: 0,
     ...overrides,
   };
 }

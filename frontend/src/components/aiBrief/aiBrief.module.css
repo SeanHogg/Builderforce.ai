@@ -159,6 +159,23 @@
   gap: 10px;
   margin-bottom: 20px;
 }
+.headerLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-lg);
+  color: var(--coral-bright);
+  font-weight: 600;
+  text-decoration: none;
+}
+.headerLink:hover { background: var(--bg-elevated); }
+
+/* Holds roughly the empty card's height while the read is in flight, so the list below does not jump. */
+.teaserSkeleton { min-height: 220px; justify-content: center; }
+@media (max-width: 640px) { .teaserSkeleton { min-height: 300px; } }
 .teaserActions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 
 .primaryLink {

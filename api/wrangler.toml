@@ -74,6 +74,8 @@ APP_URL      = "https://builderforce.ai"
 REPLAY_CDN_ORIGIN   = "https://cdn.builderforce.ai"
 REPLAY_MANIFEST_URL = "https://cdn.builderforce.ai/replay/manifest.json"
 NOTIFICATION_EMAIL_FROM = "Builderforce <notifications@builderforce.ai>"
+# AI_BRIEF_EMAIL_DAILY_CAP = "90" - the Daily AI Brief's daily email send ceiling (default 90 when unset, blank or
+# not a number): headroom under Resend Free's 100/day for transactional mail. Uncomment to change it.
 # CACHE_L2_KV = "false" — set 2026-10-19. Workers KV Free allows 1,000 writes/day, so
 # the L2 semantic cache is pinned off to stop spending that quota on cache writes. L1
 # (in-memory, per-isolate) still works; `cacheL2Kv()` in

@@ -28,7 +28,9 @@ const required = [
 const chrome = [
   'title', 'seo.title', 'seo.description', 'seo.ogTitle', 'seo.libraryTitle', 'seo.libraryDescription',
   'seo.libraryOgTitle', 'seo.issueTitle', 'seo.notFoundTitle', 'nav.label', 'nav.backToBlog', 'nav.latest',
-  'nav.library', 'card.label', 'card.eyebrow', 'card.readToday', 'card.browseLibrary', 'issue.eyebrow',
+  'nav.library', 'card.label', 'card.eyebrow', 'card.readToday', 'card.browseLibrary', 'card.emptyHeading',
+  'card.emptyDescription', 'card.openBrief', 'card.loading', 'library.freshTitle', 'library.freshDescription',
+  'issue.eyebrow',
   'issue.itemsHeading', 'issue.emptyTitle', 'issue.emptyDescription', 'item.maturity', 'item.openSource',
   'item.publishedOn', 'item.whyItMatters', 'item.novelty', 'item.relevance', 'item.scoreOf', 'item.repo',
   'item.license', 'item.benchmark', 'recommendations.heading', 'recommendations.intro', 'recommendations.rank',

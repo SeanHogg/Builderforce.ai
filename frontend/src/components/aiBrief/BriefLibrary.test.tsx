@@ -53,4 +53,11 @@ describe('BriefLibrary URL sync', () => {
     fireEvent.click(await screen.findByText('aiBrief.library.clear'));
     expect(routing.pushed.at(-1)).toBe('/blog/brief/library');
   });
+
+  it('regression: an unfiltered empty library says it fills as issues publish, with no clear action', async () => {
+    render(<BriefLibrary />);
+    expect(await screen.findByText('aiBrief.library.freshTitle')).toBeTruthy();
+    expect(screen.getByText('aiBrief.library.freshDescription')).toBeTruthy();
+    expect(screen.queryByText('aiBrief.library.clear')).toBeNull();
+  });
 });

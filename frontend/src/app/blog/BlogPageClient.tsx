@@ -10,6 +10,7 @@ import JsonLd from '@/components/JsonLd';
 import { blogIndexSchema } from '@/lib/structured-data';
 import { ArticleCardGrid, ArticleRows } from '@/components/blog/ArticleCard';
 import { DailyBriefCard } from '@/components/aiBrief/DailyBriefCard';
+import { BriefHeaderLink } from '@/components/aiBrief/BriefHeaderLink';
 import { CatalogToolbar } from '@/components/CatalogToolbar';
 import { FilterChips, type FilterChip } from '@/components/FilterChips';
 import { Pagination } from '@/components/Pagination';
@@ -264,6 +265,7 @@ export default function BlogPageClient() {
           <div className="blog-hero-badge"><Icon source="📝" size="1em" /> {t('badge')}</div>
           <h1 className="blog-hero-title">{t('title')}</h1>
           <p className="blog-hero-desc">{t('desc')}</p>
+          <BriefHeaderLink />
         </div>
 
         <main className="blog-main">

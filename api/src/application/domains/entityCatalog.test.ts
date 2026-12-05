@@ -392,6 +392,9 @@ describe('the entity catalog', () => {
     //    only by the daily brief pipeline (`aiBrief/aiBriefRepository.ts`) after validation; a generic PATCH would
     //    publish unassessed text to the blog and the digest email.
     //  - `ai_brief_issue_items` and `ai_brief_recommendation_items` are their join rows, with no identity of their own.
+    //
+    // The Daily AI Brief's staging tables (1379: `ai_brief_days`, `ai_brief_candidates`, `ai_brief_source_runs`,
+    // `ai_brief_item_sources`) did NOT move the ceiling: they are registered, read-only, in `growth/entities.ts`.
     expect(missing.length, `uncovered: ${missing.join(', ')}`).toBeLessThan(68);
   });
 

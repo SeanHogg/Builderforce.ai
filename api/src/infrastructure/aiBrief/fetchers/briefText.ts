@@ -1,8 +1,10 @@
 /** Text normalisation shared by the Daily AI Brief fetchers: titles on one line, summaries capped like `parseFeed`'s. */
+import { stripControlChars } from '../../../application/aiBrief/controlChars';
 import { SUMMARY_MAX_CHARS } from '../../../application/workflow/rssFeed';
 
+/** One trimmed line, with NUL and the other C0 control characters removed (`stripControlChars`). */
 export function oneLine(text: string | null | undefined): string {
-  return (text ?? '').replace(/\s+/g, ' ').trim();
+  return stripControlChars(text ?? '').replace(/\s+/g, ' ').trim();
 }
 
 /** Collapse whitespace and cap at the feed-summary limit, ending in an ellipsis when cut. */

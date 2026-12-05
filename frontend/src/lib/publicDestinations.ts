@@ -130,6 +130,9 @@ export const PUBLIC_DESTINATIONS: PublicDestination[] = [
   // ── Learn ▾ · READ — long-form, and deliberately NOT panels: an article
   //    wants the whole screen, and nobody reads a tutorial over their own board.
   { id: 'blog', seat: 'CMO', icon: '📝', marketingHref: '/blog', appHref: '/blog', kind: 'link', placement: 'read', panel: false },
+  // The Daily AI Brief sits beside Blog: it is published under /blog, but a reader looking for it
+  // should not have to know that, nor wait for the first issue to find the page.
+  { id: 'dailyBrief', seat: 'CMO', icon: '🗞', marketingHref: '/blog/brief', appHref: '/blog/brief', kind: 'link', placement: 'read', panel: false },
   { id: 'tutorials', seat: 'Support', icon: '🎓', marketingHref: '/tutorials', appHref: '/tutorials', kind: 'link', placement: 'read', panel: false },
   { id: 'compare', seat: 'CMO', icon: '⚖️', marketingHref: '/compare', appHref: '/compare', kind: 'link', placement: 'read', panel: false },
   // The method itself, named as its own page rather than left embedded only in
@@ -361,7 +364,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
   // Pricing — not an article you go and read afterwards.
   { titleKey: 'colProduct', ids: ['canvas', 'studio', 'spawn', 'marketplace', 'features', 'pricing', 'compare', 'about'] },
   { titleKey: 'colPlatform', ids: ['evermind', 'ref.integrations', 'embedded', 'models', 'prompts', 'openSource'] },
-  { titleKey: 'colLearn', ids: ['method', 'blog', 'tutorials', 'diagnostics', 'soc2', 'media'] },
+  { titleKey: 'colLearn', ids: ['method', 'blog', 'dailyBrief', 'tutorials', 'diagnostics', 'soc2', 'media'] },
   { titleKey: 'colGetStarted', ids: ['demo', 'sell', 'signIn'] },
 ];
 

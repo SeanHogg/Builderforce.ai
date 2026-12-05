@@ -434,7 +434,7 @@ export interface AdminSystemHealth {
 // tick instead of waiting out the floor interval.
 // ---------------------------------------------------------------------------
 
-export type AdminCronCadence = 'frequent' | 'daily' | 'weekly-mon' | 'weekly-fri';
+export type AdminCronCadence = 'frequent' | 'daily' | 'weekly-mon' | 'weekly-fri' | 'manual';
 
 export interface AdminCronSweep {
   key: string;

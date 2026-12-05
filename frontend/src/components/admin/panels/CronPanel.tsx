@@ -27,7 +27,10 @@ import { useConfirm } from '@/components/ConfirmProvider';
 import { AdminError, AdminLoading, AdminPanelHeader, errText, useAdminData } from '../adminShared';
 import { useAdminFormat } from '../adminShared';
 
-const CADENCE_ORDER: readonly AdminCronCadence[] = ['frequent', 'daily', 'weekly-mon', 'weekly-fri'];
+const CADENCE_ORDER: readonly AdminCronCadence[] = ['frequent', 'daily', 'weekly-mon', 'weekly-fri', 'manual'];
+
+/** The caption beside a cadence heading when it has no cron expression of its own. */
+const cadenceCaption = (cadence: AdminCronCadence, cron: string | null): string | null => (cron ? null : cadence === 'manual' ? 'cadence.manualNoCron' : 'cadence.everyFiveMinutes');
 
 /** ms → a compact operator-readable duration ("45s", "30m", "6h"). */
 function fmtInterval(ms: number): string {
@@ -281,7 +284,7 @@ export default function CronPanel() {
               <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--text-strong)' }}>
                 {t(`cadence.${cadence}`)}
                 <code className="text-muted" style={{ fontWeight: 400, fontSize: 12, marginLeft: 8 }}>
-                  {cron ?? t('cadence.everyFiveMinutes')}
+                  {cron ?? t(cadenceCaption(cadence, cron)!)}
                 </code>
               </h3>
               <button

@@ -9,6 +9,8 @@
  *
  * The routes take the application read use cases (`aiBriefReadsFor`) and never touch a table; every read is
  * cached under the `ai-brief` version token there. The wire shapes are `@builderforce/ai-brief-contract`.
+ * Every read also fires the lazy brief trigger (a port, `BriefTrigger`) inside `waitUntil`, after which the
+ * response proceeds without waiting for it.
  */
 import { Hono } from 'hono';
 import { isBriefDate, isRadarCategory } from '@builderforce/ai-brief-contract';
@@ -22,11 +24,21 @@ import {
   LIBRARY_MAX_LIMIT,
   aiBriefReadsFor,
 } from '../../application/aiBrief/aiBriefReads';
+import type { BriefTrigger } from '../../application/aiBrief/lazyBriefTrigger';
+import { background } from '../middleware/background';
 import { limitParam } from './queryParams';
 
-export function createAiBriefRoutes(db: Db) {
+export function createAiBriefRoutes(db: Db, advanceBrief?: BriefTrigger) {
   const router = new Hono<HonoEnv>();
   const reads = (env: unknown) => aiBriefReadsFor(env as Env, db);
+
+  // Mode 'lazy': a read advances today's brief. The WHOLE check (the done-flag KV read, the lease claim, the stages)
+  // is handed to `waitUntil` through `background`, which reports a rejection and a missing execution context; nothing
+  // is awaited before `next()`, so the response never waits on it.
+  router.use('*', async (c, next) => {
+    if (advanceBrief) background(c, advanceBrief(c.env as Env), 'advanceBrief');
+    await next();
+  });
 
   router.get('/latest', async (c) => {
     const issue = await reads(c.env).latest();

@@ -14,7 +14,7 @@ Der tägliche KI-Brief erscheint unter [/blog/brief](/blog/brief). Jeden Tag sam
   "title": "Von der Informationsflut in dein Postfach",
   "steps": [
     { "label": "Quellen", "note": "Forschungsarbeiten, Modell- und Labor-Blogs, neue Open-Source-Repositories, neu gelistete Modelle. Eine Quelle ist eine Zeile in einem Register, eine neue hinzuzufügen ist also günstig.", "hue": "read" },
-    { "label": "Bewerten", "note": "Jeder neue Fund wird kategorisiert, zusammengefasst und nach Evidenz, Reifegrad, Neuheit und Relevanz bewertet. Nichts wird erfunden: Ein fehlendes Repository, eine fehlende Lizenz oder ein fehlender Benchmark bleibt leer.", "hue": "prove" },
+    { "label": "Bewerten", "note": "Regelbasierte Bewertung und klassisches maschinelles Lernen (Schlagwortgewichte, TF-IDF-artige Seltenheit der Begriffe, Titelähnlichkeit) kategorisieren jeden neuen Fund, fassen ihn aus dem Originaltext der Quelle zusammen und bewerten Evidenz, Reifegrad, Neuheit und Relevanz. Kein KI-Modell schreibt oder bewertet etwas, und nichts wird erfunden: Ein fehlendes Repository, eine fehlende Lizenz oder ein fehlender Benchmark bleibt leer.", "hue": "prove" },
     { "label": "Brief", "note": "Die stärksten Einträge des letzten Tages, über Kategorien hinweg ausgewogen, mit Schlagzeile und empfohlenen Experimenten.", "hue": "idea", "tag": "täglich veröffentlicht" },
     { "label": "E-Mail und Bibliothek", "note": "Jeden Morgen in dein Postfach geliefert und dauerhaft in einer durchsuchbaren Forschungsbibliothek aufbewahrt.", "hue": "reach" }
   ],

@@ -4,12 +4,14 @@
  *   - each source has its own 10 s timeout (`AbortSignal.timeout`), so one slow feed cannot stall the run;
  *   - a failing source is REPORTED (logged with its key, counted in `errors`) and the rest carry on;
  *   - a candidate with no canonical URL, no title, or older than `MAX_CANDIDATE_AGE_DAYS` is dropped;
- *   - candidates whose fingerprint is already stored (or repeated in this run) are skipped;
+ *   - candidates whose fingerprint is already stored are skipped (and returned as `known`); a URL repeated in this
+ *     run by ANOTHER source is kept once, with that source on `alsoFrom` (a corroboration, not a silent drop);
  *   - at most `MAX_NEW_CANDIDATES` survive: the newest of each source, taken round-robin across sources
  *     so one prolific feed (arXiv) cannot crowd out the rest.
  */
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { fingerprintUrl } from './canonicalUrl';
+import { stripControlChars } from './controlChars';
 import type { AiBriefRepository, Candidate, FetchersByKind, RawCandidate } from './briefPorts';
 import type { BriefSource } from './briefSources';
 
@@ -26,6 +28,8 @@ export interface CollectDeps {
   sources: readonly BriefSource[];
   fetchFn?: typeof fetch;
   now: Date;
+  /** Cap on survivors; default `MAX_NEW_CANDIDATES`. The staged pipeline passes its per-stage cap. */
+  maxCandidates?: number;
 }
 
 export interface SourceFailure {
@@ -40,6 +44,8 @@ export interface CollectResult {
   candidates: Candidate[];
   /** Candidates dropped because their fingerprint was already stored. */
   alreadyKnown: number;
+  /** Those already-known candidates themselves: a known URL reported by another source is a corroboration. */
+  known: Candidate[];
   failures: SourceFailure[];
 }
 
@@ -106,28 +112,42 @@ export async function collectCandidates(deps: CollectDeps): Promise<CollectResul
   const fetched = batches.reduce((total, batch) => total + batch.raw.length, 0);
   const oldest = deps.now.getTime() - MAX_CANDIDATE_AGE_DAYS * 86_400_000;
 
-  const seen = new Set<string>();
+  // The first sighting of a URL in this batch is the candidate; the same URL from ANOTHER source is not dropped
+  // silently - it is recorded on that candidate (`alsoFrom`) and becomes a corroboration pair downstream.
+  const firstSeen = new Map<string, Candidate>();
   const perSource: Candidate[][] = [];
   for (const batch of batches) {
     const list: Candidate[] = [];
     for (const raw of [...batch.raw].sort(byNewest)) {
-      const title = raw.title.trim();
+      // Control characters (a NUL fails the whole insert) are stripped here for EVERY source, whatever its fetcher did.
+      const title = stripControlChars(raw.title).trim();
       if (!title) continue;
       if (raw.publishedAt && Date.parse(raw.publishedAt) < oldest) continue;
-      const fingerprint = await fingerprintUrl(raw.url);
-      if (!fingerprint || seen.has(fingerprint)) continue;
-      seen.add(fingerprint);
-      list.push({ ...raw, title, sourceKey: batch.sourceKey, fingerprint });
+      const url = stripControlChars(raw.url);
+      const fingerprint = await fingerprintUrl(url);
+      if (!fingerprint) continue;
+      const first = firstSeen.get(fingerprint);
+      if (first) {
+        if (first.sourceKey !== batch.sourceKey && !(first.alsoFrom ?? []).includes(batch.sourceKey)) {
+          first.alsoFrom = [...(first.alsoFrom ?? []), batch.sourceKey];
+        }
+        continue;
+      }
+      const candidate: Candidate = { ...raw, url, title, summary: stripControlChars(raw.summary), sourceKey: batch.sourceKey, fingerprint };
+      firstSeen.set(fingerprint, candidate);
+      list.push(candidate);
     }
     perSource.push(list);
   }
+  const seen = new Set(firstSeen.keys());
 
   const known = await deps.repo.existingFingerprints([...seen]);
   const fresh = perSource.map((list) => list.filter((candidate) => !known.has(candidate.fingerprint)));
   return {
     fetched,
-    candidates: balance(fresh, MAX_NEW_CANDIDATES),
+    candidates: balance(fresh, deps.maxCandidates ?? MAX_NEW_CANDIDATES),
     alreadyKnown: [...seen].filter((fingerprint) => known.has(fingerprint)).length,
+    known: perSource.flatMap((list) => list.filter((candidate) => known.has(candidate.fingerprint))),
     failures,
   };
 }

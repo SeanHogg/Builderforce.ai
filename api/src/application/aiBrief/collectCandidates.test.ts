@@ -126,3 +126,96 @@ describe('collectCandidates', () => {
     expect(result.candidates.map((c) => c.url)).toEqual(['https://a.test/newer', 'https://a.test/older']);
   });
 });
+
+describe('collectCandidates: control characters', () => {
+  it('regression: a NUL (and other C0 control characters) in a title, summary or URL is stripped, so no insert can fail on it', async () => {
+    const poisoned = { ...raw('https://a.test/p\u0000ost'), title: 'Agents\u0000 and\u0007 tools\u0000', summary: 'line one\nline\u0001 two\t.' };
+    const result = await collectCandidates({
+      repo,
+      sources: [source('a')],
+      fetchers: fetchersReturning({ a: [poisoned] }),
+      now: NOW,
+    });
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0]).toMatchObject({ url: 'https://a.test/post', title: 'Agents and tools', summary: 'line one\nline two\t.' });
+    expect(JSON.stringify(result.candidates)).not.toContain('\\u0000');
+  });
+
+  it('a title that is ONLY control characters is dropped as blank', async () => {
+    const result = await collectCandidates({
+      repo,
+      sources: [source('a')],
+      fetchers: fetchersReturning({ a: [{ ...raw('https://a.test/blank'), title: '\u0000\u0000 ' }] }),
+      now: NOW,
+    });
+    expect(result.candidates).toEqual([]);
+  });
+});
+
+describe('collectCandidates: staged-pipeline seams', () => {
+  it('regression: honours a per-call candidate cap smaller than the default', async () => {
+    const result = await collectCandidates({
+      repo,
+      sources: [source('a')],
+      fetchers: fetchersReturning({ a: [raw('https://a.test/1'), raw('https://a.test/2'), raw('https://a.test/3')] }),
+      now: NOW,
+      maxCandidates: 2,
+    });
+    expect(result.candidates).toHaveLength(2);
+  });
+
+  it('regression: returns the already-known candidates so another source\'s report can corroborate them', async () => {
+    const known = await fingerprintUrl('https://a.test/known');
+    repo.items.push({ fingerprint: known! } as never);
+    const result = await collectCandidates({
+      repo,
+      sources: [source('b')],
+      fetchers: fetchersReturning({ b: [raw('https://a.test/known'), raw('https://a.test/new')] }),
+      now: NOW,
+    });
+    expect(result.known.map((candidate) => [candidate.sourceKey, candidate.url])).toEqual([['b', 'https://a.test/known']]);
+    expect(result.candidates.map((candidate) => candidate.url)).toEqual(['https://a.test/new']);
+  });
+
+  it('regression: a URL repeated by ANOTHER source in the batch is kept once with that source on alsoFrom, not silently dropped', async () => {
+    const result = await collectCandidates({
+      repo,
+      sources: [source('a'), source('b'), source('c')],
+      fetchers: fetchersReturning({
+        a: [raw('https://x.test/story')],
+        b: [raw('https://x.test/story?utm_source=feed')],
+        c: [raw('https://x.test/story#frag'), raw('https://c.test/own')],
+      }),
+      now: NOW,
+    });
+    const story = result.candidates.find((candidate) => candidate.url === 'https://x.test/story')!;
+    expect(story.sourceKey).toBe('a');
+    expect(story.alsoFrom).toEqual(['b', 'c']);
+    // A candidate nobody else reported carries no alsoFrom at all (the field is absent, not an empty list).
+    expect(result.candidates.find((candidate) => candidate.url === 'https://c.test/own')).not.toHaveProperty('alsoFrom');
+  });
+
+  it('regression: the same source repeating its own URL is a repeat, not a corroboration', async () => {
+    const result = await collectCandidates({
+      repo,
+      sources: [source('a')],
+      fetchers: fetchersReturning({ a: [raw('https://x.test/story'), raw('https://x.test/story#again')] }),
+      now: NOW,
+    });
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0]).not.toHaveProperty('alsoFrom');
+  });
+
+  it('regression: a known library URL that two other sources repeat carries both on alsoFrom', async () => {
+    const known = await fingerprintUrl('https://a.test/known');
+    repo.items.push({ fingerprint: known! } as never);
+    const result = await collectCandidates({
+      repo,
+      sources: [source('b'), source('c')],
+      fetchers: fetchersReturning({ b: [raw('https://a.test/known')], c: [raw('https://a.test/known')] }),
+      now: NOW,
+    });
+    expect(result.known).toHaveLength(1);
+    expect(result.known[0]).toMatchObject({ sourceKey: 'b', alsoFrom: ['c'] });
+  });
+});

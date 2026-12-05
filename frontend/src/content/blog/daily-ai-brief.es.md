@@ -14,7 +14,7 @@ El Resumen diario de IA se publica en [/blog/brief](/blog/brief). Cada día reú
   "title": "Del torrente de información a tu bandeja de entrada",
   "steps": [
     { "label": "Fuentes", "note": "Artículos de investigación, blogs de modelos y laboratorios, repositorios de código abierto nuevos, modelos recién listados. Una fuente es una fila en un registro, así que añadir una es barato.", "hue": "read" },
-    { "label": "Evaluar", "note": "Cada hallazgo nuevo se clasifica, se resume y se puntúa en evidencia, madurez, novedad y relevancia. No se inventa nada: un repositorio, una licencia o un benchmark ausentes se quedan en blanco.", "hue": "prove" },
+    { "label": "Evaluar", "note": "Una puntuación basada en reglas y aprendizaje automático clásico (pesos de palabras clave, rareza de términos al estilo TF-IDF, similitud de títulos) clasifica cada hallazgo nuevo, lo resume a partir del texto de la propia fuente y lo puntúa en evidencia, madurez, novedad y relevancia. Ningún modelo de IA escribe ni puntúa nada, y no se inventa nada: un repositorio, una licencia o un benchmark ausentes se quedan en blanco.", "hue": "prove" },
     { "label": "Resumen", "note": "Lo más sólido del último día, equilibrado entre categorías, con un titular y experimentos recomendados.", "hue": "idea", "tag": "publicado cada día" },
     { "label": "Correo y biblioteca", "note": "Llega cada mañana a tu bandeja de entrada y se conserva para siempre en una biblioteca de investigación en la que puedes buscar.", "hue": "reach" }
   ],

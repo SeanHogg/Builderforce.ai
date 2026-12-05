@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { BriefIssueDto } from '@builderforce/ai-brief-contract';
+import { BRIEF_PATHS, type BriefIssueDto } from '@builderforce/ai-brief-contract';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { BriefArchiveList } from './BriefArchiveList';
 import { BriefEmailToggle } from './BriefEmailToggle';
@@ -50,7 +51,11 @@ export default function BriefIssueView({ issue, section }: { issue: BriefIssueDt
             <span className={styles.eyebrow}>{t('issue.eyebrow')}</span>
             <h1 className={styles.title}>{t('title')}</h1>
           </header>
-          <EmptyState title={t('issue.emptyTitle')} description={t('issue.emptyDescription')} />
+          <EmptyState
+            title={t('issue.emptyTitle')}
+            description={t('issue.emptyDescription')}
+            actions={<Link href={BRIEF_PATHS.library} className={styles.primaryLink}>{t('card.browseLibrary')}</Link>}
+          />
           <BriefEmailToggle />
         </>
       )}

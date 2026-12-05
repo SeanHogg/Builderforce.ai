@@ -27,6 +27,7 @@ const itemRow = (n: number) => ({
   license: null,
   benchmark: null,
   score: 11,
+  corroborations: 0,
 });
 
 const assessed = (n: number): AssessedItem => ({
@@ -60,15 +61,61 @@ describe('AiBriefDbRepository', () => {
     expect(values[0]!.discoveredAt).toBe(values[1]!.discoveredAt);
   });
 
+  it('regression: insertItems writes one pair row per source of each STORED item (its own plus the corroborators), and derives the count', async () => {
+    const { db, repo } = repoOver([[itemRow(1)], []]);
+    const stored = await repo.insertItems([
+      { ...assessed(1), corroboratedBy: ['hn', 'arxiv', 'metr'] },
+      assessed(2),
+    ]);
+
+    // Item 2 conflicted on its fingerprint (not returned), so it gets NO pair rows.
+    expect(db.calls.map((call) => call.kind)).toEqual(['insert', 'insert']);
+    expect(db.calls[1]!.chain).toEqual(['values', 'onConflictDoNothing']);
+    expect(db.calls[1]!.payload).toEqual([
+      { itemId: 'item-1', sourceKey: 'metr' },
+      { itemId: 'item-1', sourceKey: 'hn' },
+      { itemId: 'item-1', sourceKey: 'arxiv' },
+    ]);
+    expect(stored[0]!.corroborations).toBe(2);
+  });
+
+  it('insertItems with no stored row issues no pair statement', async () => {
+    const { db, repo } = repoOver([[]]);
+    expect(await repo.insertItems([assessed(1)])).toEqual([]);
+    expect(db.calls).toHaveLength(1);
+  });
+
+  it('the item pair rows never carry the removed corroborations column into the item insert', async () => {
+    const { db, repo } = repoOver([[itemRow(1)], []]);
+    await repo.insertItems([{ ...assessed(1), corroboratedBy: ['hn'] }]);
+    const values = db.calls[0]!.payload as Array<Record<string, unknown>>;
+    expect(values[0]).not.toHaveProperty('corroborations');
+    expect(values[0]).not.toHaveProperty('corroboratedBy');
+  });
+
   it('insertItems with nothing to write issues no statement', async () => {
     const { db, repo } = repoOver([]);
     expect(await repo.insertItems([])).toEqual([]);
     expect(db.calls).toHaveLength(0);
   });
 
-  it('isIssuePublished is true only when a published row exists', async () => {
-    expect(await repoOver([[{ id: 'i' }]]).repo.isIssuePublished('2026-12-04')).toBe(true);
-    expect(await repoOver([[]]).repo.isIssuePublished('2026-12-04')).toBe(false);
+  it('issueState reports published and emailed independently, and neither for a missing issue', async () => {
+    const at = new Date('2026-12-04T09:00:00Z');
+    expect(await repoOver([[{ publishedAt: at, emailedAt: null }]]).repo.issueState('2026-12-04')).toEqual({ published: true, emailed: false });
+    expect(await repoOver([[{ publishedAt: at, emailedAt: at }]]).repo.issueState('2026-12-04')).toEqual({ published: true, emailed: true });
+    expect(await repoOver([[{ publishedAt: null, emailedAt: null }]]).repo.issueState('2026-12-04')).toEqual({ published: false, emailed: false });
+    expect(await repoOver([[]]).repo.issueState('2026-12-04')).toEqual({ published: false, emailed: false });
+  });
+
+  it('regression: every item read selects the DERIVED corroboration count instead of a stored column', async () => {
+    const { db, repo } = repoOver([[itemRow(1)], [itemRow(1)]]);
+    await repo.itemsDiscoveredSince(new Date(), 5);
+    await repo.searchLibrary({ limit: 5 });
+    for (const call of db.calls) {
+      const selection = call.args[0] as Record<string, unknown>;
+      expect(Object.keys(selection)).toContain('corroborations');
+      expect(Object.keys(selection)).toContain('fingerprint');
+    }
   });
 
   it('publishIssue writes the issue, links, recommendations and their citations in one transaction', async () => {

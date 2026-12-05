@@ -12634,13 +12634,17 @@
       "label": "今日 AI 简报",
       "eyebrow": "每日 AI 简报",
       "readToday": "阅读今日简报",
-      "browseLibrary": "浏览研究库"
+      "browseLibrary": "浏览研究库",
+      "emptyHeading": "每天早晨 UTC 09:00 起更新一期",
+      "emptyDescription": "每天早晨从 15 个以上的 AI 研究来源精选整理，并附上每条内容背后的证据。",
+      "openBrief": "打开每日 AI 简报",
+      "loading": "正在加载每日 AI 简报"
     },
     "issue": {
       "eyebrow": "每日 AI 简报",
       "itemsHeading": "今日发现（{count}）",
       "emptyTitle": "暂无简报",
-      "emptyDescription": "首期尚未发布，请在 UTC 09:00 之后再来查看。"
+      "emptyDescription": "每天 UTC 09:00 起发布新一期，内容从 15 个以上的 AI 研究来源精选整理。你可以浏览下方的研究库或往期存档，也可以通过电子邮件接收每一期。"
     },
     "item": {
       "maturity": "成熟度：{level}",
@@ -12709,6 +12713,8 @@
       "loadMore": "加载更多",
       "loading": "加载中…",
       "error": "无法搜索研究库，请重试。",
+      "freshTitle": "研究库暂时为空",
+      "freshDescription": "研究库会随着每期简报的发布而充实。每天 UTC 09:00 起发布新一期。",
       "retry": "重试"
     },
     "email": {
@@ -17475,6 +17481,8 @@
         "daily": "每日",
         "weekly-mon": "每周（周一）",
         "weekly-fri": "每周（周五）",
+        "manual": "手动（按需运行）",
+        "manualNoCron": "无定时计划，由读取请求或“立即运行”触发",
         "everyFiveMinutes": "每 5 分钟（受工作闸门控制）"
       },
       "table": {
@@ -21409,6 +21417,10 @@
       "blog": {
         "title": "博客",
         "tagline": "产品是如何构建出来的。"
+      },
+      "dailyBrief": {
+        "title": "每日 AI 简报",
+        "tagline": "每天早晨一期新内容。"
       },
       "tutorials": {
         "title": "教程",

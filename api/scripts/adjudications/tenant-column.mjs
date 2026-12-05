@@ -98,6 +98,18 @@ export default {
   ai_brief_recommendations:
     'GLOBAL CATALOGUE: the BuilderForce recommendations written for one Daily AI Brief issue. Hangs off `ai_brief_issues` (cascade), which is global, so there is no tenant for it to inherit.',
 
+  ai_brief_candidates:
+    'GLOBAL CATALOGUE: a raw discovery collected from a public feed and waiting to be assessed into the platform-wide Daily AI Brief library. Pipeline working state with no owning workspace; deleted once assessed.',
+
+  ai_brief_source_runs:
+    'GLOBAL CATALOGUE: the per-source, per-UTC-date read log of the Daily AI Brief collector (which public feeds were read today and whether each succeeded). Platform operations data, not tenant data.',
+
+  ai_brief_item_sources:
+    'GLOBAL CATALOGUE: which public sources reported a Daily AI Brief library item (its own source plus every other source that reported the same story). Hangs off `ai_brief_items` (cascade), which is global, so there is no tenant for it to inherit.',
+
+  ai_brief_days:
+    'GLOBAL CATALOGUE: one row per UTC brief day holding the Daily AI Brief pipeline\'s lease, done stamp and failure backoff. Platform operations state for a platform-wide pipeline, not tenant data.',
+
   ai_brief_recommendation_items:
     'GLOBAL CATALOGUE: which library items a Daily AI Brief recommendation is based on. Hangs off `ai_brief_recommendations` (cascade) and `ai_brief_items`, both global.',
 

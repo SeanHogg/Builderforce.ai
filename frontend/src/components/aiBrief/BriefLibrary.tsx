@@ -47,6 +47,8 @@ export default function BriefLibrary() {
 
   const setCategory = (id: string) =>
     router.push(libraryHref(pathname, { q: filters.q, category: id as RadarCategory | '' }), { scroll: false });
+  /** A search or category is applied: an empty result is "nothing matches", not "nothing published yet". */
+  const filtered = filters.q.trim() !== '' || filters.category !== '';
   const clear = () => router.push(libraryHref(pathname, { q: '', category: '' }), { scroll: false });
 
   return (
@@ -78,11 +80,15 @@ export default function BriefLibrary() {
       )}
 
       {!results.failed && !results.loading && results.items.length === 0 && (
-        <EmptyState
-          title={t('library.emptyTitle')}
-          description={t('library.emptyDescription')}
-          actions={<button type="button" className={styles.button} onClick={clear}>{t('library.clear')}</button>}
-        />
+        filtered ? (
+          <EmptyState
+            title={t('library.emptyTitle')}
+            description={t('library.emptyDescription')}
+            actions={<button type="button" className={styles.button} onClick={clear}>{t('library.clear')}</button>}
+          />
+        ) : (
+          <EmptyState title={t('library.freshTitle')} description={t('library.freshDescription')} />
+        )
       )}
 
       {results.items.length > 0 && (

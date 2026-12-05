@@ -24,7 +24,7 @@ The Daily AI Brief is published at [/blog/brief](/blog/brief). Each day it colle
   "title": "From the firehose to your inbox",
   "steps": [
     { "label": "Sources", "note": "Research papers, model and lab blogs, new open-source repositories, newly listed models. A source is a row in a registry, so adding one is cheap.", "hue": "read" },
-    { "label": "Assess", "note": "Each new discovery is categorised, summarised, and graded on evidence, maturity, novelty and relevance. Nothing is invented: a missing repository, licence or benchmark stays blank.", "hue": "prove" },
+    { "label": "Assess", "note": "Rules-based scoring and classical ML (keyword weights, TF-IDF-style term rarity, title similarity) categorise each new discovery, summarise it from the source's own text, and grade it on evidence, maturity, novelty and relevance. No AI model writes or scores anything, and nothing is invented: a missing repository, licence or benchmark stays blank.", "hue": "prove" },
     { "label": "Brief", "note": "The strongest items of the last day, balanced across categories, with a headline and recommended experiments.", "hue": "idea", "tag": "published daily" },
     { "label": "Email and library", "note": "Delivered each morning to your inbox, and kept forever in a research library you can search.", "hue": "reach" }
   ],

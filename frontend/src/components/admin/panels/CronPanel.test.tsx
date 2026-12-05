@@ -78,6 +78,28 @@ describe('CronPanel', () => {
     expect(screen.getByText('admin.cron.badge.unavailable')).toBeInTheDocument();
   });
 
+  it('regression: a manual-cadence sweep (ai-brief) is listed with its own label and a Run now button, not hidden', async () => {
+    const base = state();
+    vi.spyOn(adminApi, 'cronState').mockResolvedValue({
+      ...base,
+      cadences: [...base.cadences, { cadence: 'manual', cron: null, sweeps: 1 }],
+      sweeps: [...base.sweeps, { key: 'ai-brief', cadence: 'manual', description: 'Advance the Daily AI Brief.', dispatches: false, available: true, enabled: true }],
+    });
+    const run = vi.spyOn(adminApi, 'cronRun').mockResolvedValue(runResult({
+      target: 'ai-brief',
+      results: [{ key: 'ai-brief', cadence: 'manual', ok: true, ms: 50, summary: 'stages=3' }],
+    }));
+    render(<CronPanel />);
+    expect(await screen.findByText('ai-brief')).toBeInTheDocument();
+    expect(screen.getByText(/admin\.cron\.cadence\.manual$/)).toBeInTheDocument();
+    // A manual group has no cron expression: it says so rather than claiming the 5-minute tick.
+    expect(screen.getByText('admin.cron.cadence.manualNoCron')).toBeInTheDocument();
+    const row = screen.getByText('ai-brief').closest('tr')!;
+    await act(async () => { fireEvent.click(row.querySelector('button')!); });
+    await waitFor(() => expect(run).toHaveBeenCalledWith('ai-brief'));
+    expect(await screen.findByText('stages=3')).toBeInTheDocument();
+  });
+
   /**
    * The non-obvious failure this panel was built for: an idle gate reads as healthy
    * but means "nothing signalled", and a board of stalled tickets never signals.

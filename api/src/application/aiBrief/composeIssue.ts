@@ -1,25 +1,23 @@
 /**
- * Step 4 of the Daily AI Brief: compose the issue from the selected items.
+ * Step 4 of the Daily AI Brief: compose the issue from the selected items - deterministic, no model.
  *
- * Fewer than `MIN_ISSUE_ITEMS` qualifying items means NO issue that day - reported in the sweep summary,
- * not an error. Otherwise ONE `completeJson` call writes the headline, a summary (<= 3 sentences) and up
- * to three recommendations (experiments, architecture improvements or roadmap opportunities for
- * BuilderForce), each naming the items it is based on.
+ *   headline         "<top item's title>: N developments across K areas"
+ *   summary          one template sentence naming the top categories and their counts, plus the lead item
+ *   recommendations  for each of the top `MAX_RECOMMENDATIONS` items with relevance >= `MIN_RECOMMENDATION_RELEVANCE`,
+ *                    the category's template from `RECOMMENDATION_TEMPLATES`, citing exactly that item
  *
- * The model sees items under short keys (`i1`, `i2`, ...) and cites those; a key that is not one of the
- * selected items is discarded, and a recommendation left citing nothing is discarded with it. A
- * recommendation that cites nothing real is an unsupported claim, so it never reaches the page.
+ * Fewer than `MIN_ISSUE_ITEMS` items means NO issue that day - reported in the sweep summary, not an error.
+ * Items arrive ranked (`selectIssueItems`), so the first one is the lead.
  */
-import { asJsonObject } from '../../domain/shared/json';
-import { completeJson, jsonSchemaFormat, type JsonDispatch } from '../llm/completeJson';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { IssueRecommendationRecord, StoredItem } from './briefPorts';
 import { describeBriefSource } from './briefSources';
+import { RECOMMENDATION_TEMPLATES } from './radarKeywords';
 import { MIN_ISSUE_ITEMS } from './rankItems';
-import { trimmedText } from './trimmedText';
 
-const SOURCE = 'application/aiBrief/composeIssue.ts';
 export const MAX_RECOMMENDATIONS = 3;
+export const MIN_RECOMMENDATION_RELEVANCE = 4;
+const HEADLINE_TITLE_CHARS = 80;
+const TOP_CATEGORIES = 3;
 
 export interface ComposedIssue {
   headline: string;
@@ -29,104 +27,56 @@ export interface ComposedIssue {
 
 export type ComposeResult =
   | { ok: true; issue: ComposedIssue }
-  | { ok: false; reason: 'too-few-items' | 'llm-failed' };
+  | { ok: false; reason: 'too-few-items' };
 
-const COMPOSE_SCHEMA = jsonSchemaFormat('ai_brief_issue', {
-  type: 'object',
-  additionalProperties: false,
-  required: ['headline', 'summary', 'recommendations'],
-  properties: {
-    headline: { type: 'string' },
-    summary: { type: 'string' },
-    recommendations: {
-      type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['title', 'rationale', 'itemKeys'],
-        properties: {
-          title: { type: 'string' },
-          rationale: { type: 'string' },
-          itemKeys: { type: 'array', items: { type: 'string' } },
-        },
-      },
-    },
-  },
-});
+const humanCategory = (category: string): string => category.replace(/-/g, ' ');
 
-const SYSTEM_PROMPT = [
-  "You write today's Daily AI Brief for BuilderForce, a platform for autonomous agent execution, in-browser",
-  'runtimes (WebContainers), local LLM inference, model training and cutting AI spend.',
-  'Given the day\'s assessed items (each has a key like i1), return JSON:',
-  '- headline: one specific line (max 100 characters) naming the most important development. No hype.',
-  '- summary: at most 3 sentences on what happened today and why it matters.',
-  `- recommendations: exactly ${MAX_RECOMMENDATIONS}, each an experiment, an architecture improvement or a roadmap opportunity for BuilderForce, with a title, a rationale grounded in the items, and itemKeys listing the item keys it is based on.`,
-  'Use only facts present in the items. Do not invent results, repositories or numbers.',
-].join('\n');
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
 
-function promptFor(items: readonly StoredItem[]): string {
-  return JSON.stringify(
-    items.map((item, index) => ({
-      key: `i${index + 1}`,
-      source: describeBriefSource(item.sourceKey).label,
-      category: item.category,
-      title: item.title,
-      summary: item.summary,
-      whyItMatters: item.whyItMatters,
-      evidence: item.evidence,
-      maturity: item.maturity,
-      benchmark: item.benchmark,
-    })),
+/** Categories by item count (ties in first-seen = rank order). */
+function categoryCounts(items: readonly StoredItem[]): Array<[string, number]> {
+  const counts = new Map<string, number>();
+  for (const item of items) counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+export function composeHeadline(items: readonly StoredItem[]): string {
+  const areas = categoryCounts(items).length;
+  return clip(`${clip(items[0]!.title, HEADLINE_TITLE_CHARS)}: ${items.length} developments across ${areas} ${areas === 1 ? 'area' : 'areas'}`, 140);
+}
+
+export function composeSummary(items: readonly StoredItem[]): string {
+  const top = categoryCounts(items).slice(0, TOP_CATEGORIES).map(([category, n]) => `${humanCategory(category)} (${n})`);
+  const lead = items[0]!;
+  return clip(
+    `Today's brief tracks ${items.length} developments. Most active areas: ${top.join(', ')}. ` +
+      `Lead item: ${clip(lead.title, 120)} from ${describeBriefSource(lead.sourceKey).label}.`,
+    700,
   );
 }
 
-/** The model's reply as a composed issue, citing only real items; null when it is unusable. */
-export function parseComposition(value: unknown, items: readonly StoredItem[]): ComposedIssue | null {
-  const body = asJsonObject(value);
-  if (!body || !Array.isArray(body.recommendations)) return null;
-  const headline = trimmedText(body.headline, 140);
-  const summary = trimmedText(body.summary, 700);
-  if (!headline || !summary) return null;
-
-  const idByKey = new Map(items.map((item, index) => [`i${index + 1}`, item.id]));
-  const recommendations: IssueRecommendationRecord[] = [];
-  for (const entry of body.recommendations) {
-    if (recommendations.length >= MAX_RECOMMENDATIONS) break;
-    const raw = asJsonObject(entry);
-    if (!raw) continue;
-    const title = trimmedText(raw.title, 160);
-    const rationale = trimmedText(raw.rationale, 600);
-    const keys = Array.isArray(raw.itemKeys) ? raw.itemKeys : [];
-    const itemIds = [...new Set(keys.map((key) => idByKey.get(String(key))).filter((id): id is string => Boolean(id)))];
-    if (!title || !rationale || itemIds.length === 0) continue;
-    recommendations.push({ rank: recommendations.length + 1, title, rationale, itemIds });
-  }
-  return recommendations.length > 0 ? { headline, summary, recommendations } : null;
+export function composeRecommendations(items: readonly StoredItem[]): IssueRecommendationRecord[] {
+  const byRelevance = [...items].sort((a, b) => b.relevance - a.relevance || b.score - a.score);
+  const strong = byRelevance.filter((item) => item.relevance >= MIN_RECOMMENDATION_RELEVANCE);
+  // A day with nothing that relevant still gets its single best lead, so the page is never recommendation-free.
+  const picked = (strong.length > 0 ? strong : byRelevance.slice(0, 1)).slice(0, MAX_RECOMMENDATIONS);
+  return picked.map((item, index) => {
+    const template = RECOMMENDATION_TEMPLATES[item.category];
+    return {
+      rank: index + 1,
+      title: clip(`${template.prefix}: ${item.title}`, 160),
+      rationale: clip(`${template.rationale} Why it matters: ${item.whyItMatters}`, 600),
+      itemIds: [item.id],
+    };
+  });
 }
 
-export async function composeIssue(dispatch: JsonDispatch, items: readonly StoredItem[]): Promise<ComposeResult> {
+export function composeIssue(items: readonly StoredItem[]): ComposeResult {
   if (items.length < MIN_ISSUE_ITEMS) return { ok: false, reason: 'too-few-items' };
-
-  const answer = await completeJson<ComposedIssue>(
-    dispatch,
-    {
-      system: SYSTEM_PROMPT,
-      user: promptFor(items),
-      schema: COMPOSE_SCHEMA,
-      temperature: 0.3,
-      maxTokens: 2_000,
-      useCase: 'ai-brief-compose',
-    },
-    (value) => parseComposition(value, items),
-  );
-  if (!answer.ok) {
-    reportCaughtError(new Error(`ai-brief composition failed: ${answer.reason} - ${answer.detail}`), {
-      source: SOURCE,
-      operation: 'composeIssue',
-      level: 'warning',
-      context: { reason: answer.reason, status: answer.status, items: items.length },
-    });
-    return { ok: false, reason: 'llm-failed' };
-  }
-  return { ok: true, issue: answer.value };
+  return {
+    ok: true,
+    issue: { headline: composeHeadline(items), summary: composeSummary(items), recommendations: composeRecommendations(items) },
+  };
 }

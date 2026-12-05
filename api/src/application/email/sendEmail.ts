@@ -29,7 +29,9 @@ import type { EmailLocale } from '../../infrastructure/email/emailLocale';
 import { signState, verifyState } from '../../infrastructure/auth/oauthState';
 import {
   canSendLifecycleEmail,
+  consentAllows,
   normalizeEmailKey,
+  type EmailPreferenceState,
   type LifecycleCategory,
 } from './emailPreferences';
 import {
@@ -59,6 +61,11 @@ export interface SendOptions {
   storedLocale?: string | null;
   /** Stable template/purpose label shown in the SuperAdmin delivery ledger. */
   deliveryType?: string;
+  /**
+   * Lifecycle only: the recipient's consent, already resolved (`getEmailPreferencesBatch`). When given,
+   * `sendLifecycleEmail` makes no preference read of its own.
+   */
+  preferences?: EmailPreferenceState;
   /** Verification uses a typed failure result so routes never catch providers. */
   onDeliveryFailure?: 'throw' | 'return';
 }
@@ -148,7 +155,12 @@ export async function sendLifecycleEmail(
   send: (ctx: LifecycleSendContext) => Promise<void>,
   opts?: SendOptions,
 ): Promise<DeliveryResult | 'suppressed'> {
-  if (!(await canSendLifecycleEmail(env, db, to, category))) return 'suppressed';
+  // A bulk sender that already read the whole batch's consent in ONE query hands it in (`opts.preferences`), which
+  // skips the per-recipient cached read; the rule applied is the same `consentAllows` either way.
+  const allowed = opts?.preferences
+    ? consentAllows(opts.preferences, category)
+    : await canSendLifecycleEmail(env, db, to, category);
+  if (!allowed) return 'suppressed';
 
   const [locale, unsubscribeUrl] = await Promise.all([
     resolveEmailLocale(env, db, { email: to, stored: opts?.storedLocale, headers: opts?.headers }),

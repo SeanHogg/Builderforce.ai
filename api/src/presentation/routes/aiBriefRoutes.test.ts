@@ -116,3 +116,45 @@ describe('GET /library', () => {
     expect(await res.json()).toEqual({ error: 'invalid_cursor' });
   });
 });
+
+describe('lazy brief trigger', () => {
+  const executionCtx = { waitUntil: vi.fn(), passThroughOnException: vi.fn() };
+
+  it('regression: the read never waits on the trigger (a trigger that never settles does not delay the response)', async () => {
+    const waitUntil = vi.fn();
+    const hanging = vi.fn(() => new Promise<void>(() => {}));
+    reads.latest.mockResolvedValue(issue);
+    const routes = createAiBriefRoutes({} as never, hanging);
+    const res = await routes.request('/latest', {}, {}, { waitUntil, passThroughOnException: vi.fn() } as never);
+    expect(res.status).toBe(200);
+    expect(hanging).toHaveBeenCalledTimes(1);
+    // The whole check is handed to the platform to finish after the response.
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: every public read calls the trigger with the env before serving', async () => {
+    const trigger = vi.fn(async () => {});
+    reads.latest.mockResolvedValue(issue);
+    reads.issues.mockResolvedValue({ issues: [], nextCursor: null });
+    reads.issueByDate.mockResolvedValue(issue);
+    reads.library.mockResolvedValue({ items: [], nextCursor: null });
+    const routes = createAiBriefRoutes({} as never, trigger);
+    const env = { AUTH_CACHE_KV: undefined };
+
+    for (const path of ['/latest', '/issues', '/issues/2026-12-04', '/library']) {
+      expect((await routes.request(path, {}, env, executionCtx as never)).status).toBe(200);
+    }
+    expect(trigger).toHaveBeenCalledTimes(4);
+    expect(trigger).toHaveBeenCalledWith(env);
+  });
+
+  it('a failing or absent trigger never changes the response', async () => {
+    reads.latest.mockResolvedValue(issue);
+    const throwing = createAiBriefRoutes({} as never, vi.fn(async () => { throw new Error('boom'); }));
+    // A trigger that throws is reported, and the read is still served.
+    expect((await throwing.request('/latest', {}, {}, executionCtx as never)).status).toBe(200);
+    // No execution context in this request: the trigger still runs un-kept-alive (reported), the read is still served.
+    expect((await throwing.request('/latest')).status).toBe(200);
+    expect((await app().request('/latest', {}, {}, executionCtx as never)).status).toBe(200);
+  });
+});

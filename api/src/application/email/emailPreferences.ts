@@ -25,7 +25,7 @@
  * after a TTL.
  */
 
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { emailPreferences, users } from '../../infrastructure/database/schema';
@@ -117,9 +117,40 @@ export async function canSendLifecycleEmail(
   email: string,
   category: LifecycleCategory,
 ): Promise<boolean> {
-  const prefs = await getEmailPreferences(env, db, email);
+  return consentAllows(await getEmailPreferences(env, db, email), category);
+}
+
+/** The consent rule itself, on an already-resolved state: a global opt-out wins over the category flag. */
+export function consentAllows(prefs: EmailPreferenceState, category: LifecycleCategory): boolean {
   if (prefs.unsubscribedAll) return false;
   return prefs[CATEGORY_FIELD[category]];
+}
+
+/**
+ * Consent for MANY addresses in ONE query (`inArray` on the lower-cased key), for a bulk send that would otherwise
+ * pay the per-recipient cached read (a KV get, a select and a KV put each). Every requested address is in the
+ * result: one with no row gets the all-allowed default, exactly as `getEmailPreferences` reads it. Not cached - the
+ * caller holds the map for the one batch it is sending.
+ */
+export async function getEmailPreferencesBatch(
+  db: Db,
+  emails: readonly string[],
+): Promise<Map<string, EmailPreferenceState>> {
+  const keys = [...new Set(emails.map(normalizeEmailKey))];
+  const result = new Map<string, EmailPreferenceState>(keys.map((key) => [key, DEFAULT_EMAIL_PREFERENCES]));
+  if (keys.length === 0) return result;
+  const rows = await db
+    .select({
+      email:           emailPreferences.email,
+      productUpdates:  emailPreferences.productUpdates,
+      onboardingTips:  emailPreferences.onboardingTips,
+      digests:         emailPreferences.digests,
+      unsubscribedAll: emailPreferences.unsubscribedAll,
+    })
+    .from(emailPreferences)
+    .where(inArray(emailPreferences.email, keys));
+  for (const { email, ...state } of rows) result.set(normalizeEmailKey(email), state);
+  return result;
 }
 
 /**

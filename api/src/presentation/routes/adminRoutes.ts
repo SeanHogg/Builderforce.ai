@@ -1714,8 +1714,8 @@ export function createAdminRoutes(): Hono<HonoEnv> {
 
   // -------------------------------------------------------------------------
   // POST /api/admin/cron/:target — force-run scheduled work NOW. `:target` is a
-  // sweep key, a cadence group (frequent | daily | weekly-mon | weekly-fri), or
-  // `all`. Body: { timeoutMs? }.
+  // sweep key, a cadence group (frequent | daily | weekly-mon | weekly-fri | manual), or
+  // `all`. Body: { timeoutMs? }. `manual` sweeps are never dispatched by a cron tick.
   //
   // WHY: Cloudflare delivers crons to scheduled(), never to a URL, so before this
   // route a change to any cron-path sweep could only be observed by waiting out

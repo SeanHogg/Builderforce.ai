@@ -12648,13 +12648,17 @@
       "label": "Le Brief IA quotidien du jour",
       "eyebrow": "Brief IA quotidien",
       "readToday": "Lire le brief du jour",
-      "browseLibrary": "Parcourir la bibliothèque de recherche"
+      "browseLibrary": "Parcourir la bibliothèque de recherche",
+      "emptyHeading": "Une nouvelle édition chaque matin dès 09:00 UTC",
+      "emptyDescription": "Sélectionné chaque matin parmi plus de 15 sources de recherche en IA, avec les preuves derrière chaque élément.",
+      "openBrief": "Ouvrir le Brief IA quotidien",
+      "loading": "Chargement du Brief IA quotidien"
     },
     "issue": {
       "eyebrow": "Brief IA quotidien",
       "itemsHeading": "Découvertes du jour ({count})",
       "emptyTitle": "Pas encore de brief",
-      "emptyDescription": "La première édition n’est pas encore publiée. Revenez après 09:00 UTC."
+      "emptyDescription": "Une nouvelle édition paraît chaque matin dès 09:00 UTC, sélectionnée parmi plus de 15 sources de recherche en IA. Parcourez la bibliothèque de recherche ou les archives ci-dessous, ou recevez chaque édition par e-mail."
     },
     "item": {
       "maturity": "Maturité : {level}",
@@ -12723,6 +12727,8 @@
       "loadMore": "Charger plus",
       "loading": "Chargement…",
       "error": "Impossible de rechercher dans la bibliothèque. Veuillez réessayer.",
+      "freshTitle": "La bibliothèque est vide pour l’instant",
+      "freshDescription": "La bibliothèque se remplit au fil des éditions. Une nouvelle édition paraît chaque matin dès 09:00 UTC.",
       "retry": "Réessayer"
     },
     "email": {
@@ -17475,6 +17481,8 @@
         "daily": "Quotidien",
         "weekly-mon": "Hebdomadaire (lundi)",
         "weekly-fri": "Hebdomadaire (vendredi)",
+        "manual": "Manuel (à la demande)",
+        "manualNoCron": "aucun horaire, s'exécute lors des lectures ou via Exécuter maintenant",
         "everyFiveMinutes": "toutes les 5 minutes (sous barrière de travail)"
       },
       "table": {
@@ -21409,6 +21417,10 @@
       "blog": {
         "title": "Blog",
         "tagline": "Comment le produit se construit."
+      },
+      "dailyBrief": {
+        "title": "Brief IA quotidien",
+        "tagline": "Une nouvelle édition chaque matin."
       },
       "tutorials": {
         "title": "Tutoriels",

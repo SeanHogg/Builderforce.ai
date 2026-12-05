@@ -12619,13 +12619,17 @@
       "label": "Today's Daily AI Brief",
       "eyebrow": "Daily AI Brief",
       "readToday": "Read today's brief",
-      "browseLibrary": "Browse the research library"
+      "browseLibrary": "Browse the research library",
+      "emptyHeading": "A new issue from 09:00 UTC each morning",
+      "emptyDescription": "Curated every morning from 15+ AI research sources, with the evidence behind each item.",
+      "openBrief": "Open the Daily AI Brief",
+      "loading": "Loading the Daily AI Brief"
     },
     "issue": {
       "eyebrow": "Daily AI Brief",
       "itemsHeading": "Today's discoveries ({count})",
       "emptyTitle": "No brief yet",
-      "emptyDescription": "The first issue has not been published. Check back after 09:00 UTC."
+      "emptyDescription": "A new issue publishes from 09:00 UTC each morning, curated from 15+ AI research sources. Browse the research library or the archive below, or get each issue by email."
     },
     "item": {
       "maturity": "Maturity: {level}",
@@ -12694,6 +12698,8 @@
       "loadMore": "Load more",
       "loading": "Loading…",
       "error": "Could not search the library. Please try again.",
+      "freshTitle": "The library is empty for now",
+      "freshDescription": "The library fills as issues publish. A new issue appears from 09:00 UTC each morning.",
       "retry": "Try again"
     },
     "email": {
@@ -17460,6 +17466,8 @@
         "daily": "Daily",
         "weekly-mon": "Weekly (Monday)",
         "weekly-fri": "Weekly (Friday)",
+        "manual": "Manual (run on demand)",
+        "manualNoCron": "no schedule, runs from reads or Run now",
         "everyFiveMinutes": "every 5 minutes (work-gated)"
       },
       "table": {
@@ -21384,6 +21392,10 @@
       "blog": {
         "title": "Blog",
         "tagline": "How the product gets built."
+      },
+      "dailyBrief": {
+        "title": "Daily AI Brief",
+        "tagline": "A new issue every morning."
       },
       "tutorials": {
         "title": "Tutorials",

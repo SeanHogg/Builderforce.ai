@@ -42,11 +42,14 @@ import type { TickDispatchBudget } from './tickDispatchBudget';
 
 /**
  * Cadence groups. `frequent` is the every-5-minute tick (the KV-gated one); the
- * rest map 1:1 onto the cron expressions declared in `api/wrangler.toml`.
+ * scheduled ones map 1:1 onto the cron expressions declared in `api/wrangler.toml`.
+ * `manual` is the exception: NO cron expression maps to it (see {@link CADENCE_BY_CRON}), so
+ * `scheduled()` never dispatches a `manual` sweep - it runs only when an operator forces it
+ * (`POST /api/admin/cron/:target`, by key, by the `manual` group or with `all`).
  */
-export type CronCadence = 'frequent' | 'daily' | 'weekly-mon' | 'weekly-fri';
+export type CronCadence = 'frequent' | 'daily' | 'weekly-mon' | 'weekly-fri' | 'manual';
 
-export const CRON_CADENCES: readonly CronCadence[] = ['frequent', 'daily', 'weekly-mon', 'weekly-fri'];
+export const CRON_CADENCES: readonly CronCadence[] = ['frequent', 'daily', 'weekly-mon', 'weekly-fri', 'manual'];
 
 /**
  * Cron expression (as delivered in `ScheduledController.cron`) → cadence group.

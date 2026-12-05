@@ -5,7 +5,7 @@
  * Global platform content: nothing here is tenant-scoped (adjudicated in
  * `scripts/adjudications/tenant-column.mjs`). Reads only ever serve PUBLISHED issues.
  */
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import type { EvidenceLevel, MaturityLevel, RadarCategory } from '@builderforce/ai-brief-contract';
 import type {
   AiBriefRepository,
@@ -21,14 +21,25 @@ import { inTransaction, type Db } from '../database/connection';
 import {
   aiBriefIssueItems,
   aiBriefIssues,
+  aiBriefItemSources,
   aiBriefItems,
   aiBriefRecommendationItems,
   aiBriefRecommendations,
 } from '../database/schema';
 
-type ItemRow = typeof aiBriefItems.$inferSelect;
+/** An item row plus its DERIVED corroboration count (other sources that reported it). */
+type ItemRow = typeof aiBriefItems.$inferSelect & { corroborations: number };
 
 const TOP_CATEGORIES = 3;
+
+/**
+ * The corroboration count is never stored: it is the item's `ai_brief_item_sources` pairs minus its own source,
+ * computed here in every read. Every item has at least its own pair, so the floor of 0 only guards a legacy row.
+ */
+const corroborationCount = sql<number>`(SELECT GREATEST(count(*) - 1, 0)::int FROM ai_brief_item_sources AS pair WHERE pair.item_id = ${aiBriefItems.id})`;
+
+/** Every item column plus the derived count: the one projection every item read selects. */
+const itemColumns = { ...getTableColumns(aiBriefItems), corroborations: corroborationCount };
 
 function toStored(row: ItemRow): StoredItem {
   return {
@@ -51,6 +62,7 @@ function toStored(row: ItemRow): StoredItem {
     license: row.license,
     benchmark: row.benchmark,
     score: row.score,
+    corroborations: row.corroborations,
   };
 }
 
@@ -100,12 +112,22 @@ export class AiBriefDbRepository implements AiBriefRepository {
       )
       .onConflictDoNothing({ target: aiBriefItems.fingerprint })
       .returning();
-    return rows.map(toStored);
+
+    // The pairs of the rows actually written: the item's own source plus the other sources that reported it.
+    const byFingerprint = new Map(items.map((item) => [item.fingerprint, item]));
+    const pairs = rows.flatMap((row) => {
+      const source = byFingerprint.get(row.fingerprint);
+      const others = source?.corroboratedBy ?? [];
+      return [...new Set([row.sourceKey, ...others])].map((sourceKey) => ({ itemId: row.id, sourceKey }));
+    });
+    if (pairs.length > 0) await this.db.insert(aiBriefItemSources).values(pairs).onConflictDoNothing();
+
+    return rows.map((row) => toStored({ ...row, corroborations: pairs.filter((pair) => pair.itemId === row.id).length - 1 }));
   }
 
   async itemsDiscoveredSince(since: Date, limit: number): Promise<StoredItem[]> {
     const rows = await this.db
-      .select()
+      .select(itemColumns)
       .from(aiBriefItems)
       .where(gte(aiBriefItems.discoveredAt, since))
       .orderBy(desc(aiBriefItems.discoveredAt), desc(aiBriefItems.id))
@@ -113,13 +135,13 @@ export class AiBriefDbRepository implements AiBriefRepository {
     return rows.map(toStored);
   }
 
-  async isIssuePublished(date: string): Promise<boolean> {
+  async issueState(date: string): Promise<{ published: boolean; emailed: boolean }> {
     const [row] = await this.db
-      .select({ id: aiBriefIssues.id })
+      .select({ publishedAt: aiBriefIssues.publishedAt, emailedAt: aiBriefIssues.emailedAt })
       .from(aiBriefIssues)
-      .where(and(eq(aiBriefIssues.issueDate, date), isNotNull(aiBriefIssues.publishedAt)))
+      .where(eq(aiBriefIssues.issueDate, date))
       .limit(1);
-    return Boolean(row);
+    return { published: Boolean(row?.publishedAt), emailed: Boolean(row?.emailedAt) };
   }
 
   async publishIssue(issue: NewIssue, publishedAt: Date): Promise<void> {
@@ -222,7 +244,7 @@ export class AiBriefDbRepository implements AiBriefRepository {
       );
     }
     const rows = await this.db
-      .select()
+      .select(itemColumns)
       .from(aiBriefItems)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(aiBriefItems.discoveredAt), desc(aiBriefItems.id))
@@ -238,7 +260,7 @@ export class AiBriefDbRepository implements AiBriefRepository {
   private async hydrate(issue: typeof aiBriefIssues.$inferSelect): Promise<IssueRecord> {
     const [linked, recs] = await Promise.all([
       this.db
-        .select({ item: aiBriefItems })
+        .select({ item: itemColumns })
         .from(aiBriefIssueItems)
         .innerJoin(aiBriefItems, eq(aiBriefIssueItems.itemId, aiBriefItems.id))
         .where(eq(aiBriefIssueItems.issueId, issue.id))

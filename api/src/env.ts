@@ -528,6 +528,13 @@ export interface Env {
   CRON_FLOOR_INTERVAL_MS?: string;
 
   /**
+   * Daily Daily-AI-Brief email ceiling (sends per UTC day), keeping the brief inside Resend Free's 100/day
+   * with headroom for transactional mail. Unset or invalid -> 90 (`application/aiBrief/sendDailyBriefEmail.ts`).
+   * Set via a `[vars]` entry; not a secret.
+   */
+  AI_BRIEF_EMAIL_DAILY_CAP?: string;
+
+  /**
    * DEDICATED KV namespace for the shared (L2) semantic response cache
    * (`/v1/semantic-cache`), holding the LSH bucket index that lets a paraphrased
    * prompt answered on one surface (web or agent) be reused by the other.

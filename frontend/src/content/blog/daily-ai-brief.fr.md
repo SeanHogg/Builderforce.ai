@@ -14,7 +14,7 @@ Le Brief IA quotidien est publié sur [/blog/brief](/blog/brief). Chaque jour, i
   "title": "Du flot d'informations à votre boîte de réception",
   "steps": [
     { "label": "Sources", "note": "Articles de recherche, blogs de modèles et de laboratoires, nouveaux dépôts open source, modèles nouvellement listés. Une source est une ligne dans un registre : en ajouter une coûte peu.", "hue": "read" },
-    { "label": "Évaluer", "note": "Chaque nouvelle découverte est classée, résumée et notée sur la preuve, la maturité, la nouveauté et la pertinence. Rien n'est inventé : un dépôt, une licence ou un benchmark absents restent vides.", "hue": "prove" },
+    { "label": "Évaluer", "note": "Un scoring à base de règles et de l'apprentissage automatique classique (poids de mots-clés, rareté des termes de type TF-IDF, similarité des titres) classent chaque nouvelle découverte, la résument à partir du texte de la source et la notent sur la preuve, la maturité, la nouveauté et la pertinence. Aucun modèle d'IA n'écrit ni ne note rien, et rien n'est inventé : un dépôt, une licence ou un benchmark absents restent vides.", "hue": "prove" },
     { "label": "Brief", "note": "Les éléments les plus solides de la dernière journée, équilibrés entre catégories, avec un titre et des expériences recommandées.", "hue": "idea", "tag": "publié chaque jour" },
     { "label": "E-mail et bibliothèque", "note": "Livré chaque matin dans votre boîte de réception, et conservé à jamais dans une bibliothèque de recherche où vous pouvez chercher.", "hue": "reach" }
   ],

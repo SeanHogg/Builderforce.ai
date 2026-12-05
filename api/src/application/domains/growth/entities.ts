@@ -74,6 +74,12 @@ import {
   websitePages,
   youtubeUploads,
 } from '../../../infrastructure/database/schema/growth';
+import {
+  aiBriefCandidates,
+  aiBriefDays,
+  aiBriefItemSources,
+  aiBriefSourceRuns,
+} from '../../../infrastructure/database/schema/aiBrief';
 import { defineDomainEntities, entity } from '../entityDefinition';
 
 export const GROWTH_ENTITIES = defineDomainEntities('growth', [
@@ -179,4 +185,12 @@ export const GROWTH_ENTITIES = defineDomainEntities('growth', [
   /** An MP4 export job (S4b). Read-only: its status moves only through the runner's
    *  capability-token callbacks in `replayVideoExport`, which also meter the units. */
   entity(replayExports, { readOnly: true }),
+  /** The Daily AI Brief's global working state (no tenant column, so the generic layer can neither list nor edit
+   *  it). Each has a single writer in `infrastructure/aiBrief/`: the day lease and its backoff, the pending
+   *  candidates, the per-source read log and the per-item source pairs. A hand edit of any would be a false
+   *  statement about what the pipeline did. */
+  entity(aiBriefDays, { readOnly: true }),
+  entity(aiBriefCandidates, { readOnly: true }),
+  entity(aiBriefSourceRuns, { readOnly: true, order: 'fetched_at' }),
+  entity(aiBriefItemSources, { readOnly: true, order: 'first_seen_at' }),
 ]);
