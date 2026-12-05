@@ -16,7 +16,10 @@ const world = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: world.push }), usePathname: () => world.pathname }));
 vi.mock('@/components/ToastProvider', () => ({ useToast: () => ({ warning: vi.fn() }) }));
-vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ hasTenant: true }) }));
+vi.mock('@/lib/AuthContext', () => {
+  const session = { hasTenant: true, authReady: true, tenant: null, user: null };
+  return { useAuth: () => session, useOptionalAuth: () => session };
+});
 vi.mock('@/lib/ProjectScopeContext', () => ({ useOptionalProjectScope: () => world.project }));
 vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { create: world.serverCreate, update: vi.fn() } }));
 vi.mock('@/lib/canvas/ActiveCanvasContext', () => ({ useOptionalActiveCanvas: () => null }));
