@@ -89,6 +89,8 @@ export {
 export {
     analyseWorkspaceExtracted, type WorkspaceExtracted, type WorkspaceExtractedHooks, type WorkspaceExtractedRunner,
 } from './workspaceExtracted.js';
+export type { CodeAnalyzerProgress } from './analysisProgress.js';
+export { analyzerToolsOf, forgetAnalyzerTools, noteAnalyzerTools } from './analyzerTools.js';
 export { mapYielding, YIELD_EVERY, yieldToEventLoop } from './yieldLoop.js';
 export {
     EDIT_DEBOUNCE_MS, currentFileHashes, editedManifestKey, knownKeysCache, markFileEdited, markFilesEdited, markFilesEditedDetailed, pruneEditedFiles, watchFileEdits,

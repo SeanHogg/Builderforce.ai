@@ -12,7 +12,8 @@
  * Host-agnostic: no `worker_threads`, no `vscode`.
  */
 
-import type { AnalyzerProgress, Extracted } from '@seanhogg/builderforce-memory/knowledge';
+import type { CodeAnalyzerProgress } from './analysisProgress.js';
+import type { Extracted } from '@seanhogg/builderforce-memory/knowledge';
 import type { CodeAnalysisSnapshot } from '../codeAnalysis.js';
 import { extractedOf } from './codeAnalyzers.js';
 import type { GraphFileReads } from './graphReads.js';
@@ -34,7 +35,7 @@ export interface WorkspaceExtracted {
 /** What a run reports while it works: the asker's own signal and its two callbacks. */
 export interface WorkspaceExtractedHooks {
     signal?: AbortSignal;
-    onProgress?(progress: AnalyzerProgress): void;
+    onProgress?(progress: CodeAnalyzerProgress): void;
     onWarn?(message: string): void;
 }
 

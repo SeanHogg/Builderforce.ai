@@ -41,6 +41,19 @@ const storeOn = (files: KnowledgeFiles, opts: Parameters<typeof createRunStore>[
 /** Waits for every queued (fire-and-forget) save in this process to land. */
 const settle = (files: KnowledgeFiles) => storeOn(files).idle();
 
+describe("analyzer states on a tracked run", () => {
+  it("are posted and kept with the run", async () => {
+    const files = memoryFiles();
+    const analyzers = { limitMs: 300_000, tools: [{ name: "knip" as const, state: "failed" as const, error: "timed out after 300s" }] };
+    const posted: KnowledgeStoredRun[] = [];
+    const run = trackRun({ rootId: "root-a", request: {}, files, post: (r) => posted.push(r), replica: async () => undefined, analyzers: () => analyzers });
+    await run.finish("done", report);
+    await settle(files);
+    expect(posted.at(-1)!.analyzers).toEqual(analyzers);
+    expect((await getRun([files], run.id))!.analyzers).toEqual(analyzers);
+  });
+});
+
 describe("the run store", () => {
   it("keeps the last 20 runs per root, newest first, and deletes the older run files", async () => {
     const files = memoryFiles();

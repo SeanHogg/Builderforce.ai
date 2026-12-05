@@ -12,6 +12,8 @@
  * {@link noteGraphReads} / {@link takeGraphReads} carry one to the other per root, in process.
  */
 
+import { createRootNotes } from './rootNotes.js';
+
 /** Why a source file was not added to the repo graph. */
 export type GraphSkipReason = 'too-large' | 'unreadable' | 'unsupported' | 'listing-truncated';
 
@@ -45,17 +47,14 @@ export class GraphReadTally {
     }
 }
 
-const noted = new Map<string, GraphFileReads>();
+const noted = createRootNotes<GraphFileReads>();
 
 /** Remembers the latest reading of a root's repo graph (root-relative file paths). */
 export function noteGraphReads(rootId: string, reads: GraphFileReads | undefined): void {
-    if (reads) noted.set(rootId, reads);
-    else noted.delete(rootId);
+    noted.note(rootId, reads);
 }
 
 /** The reading noted for a root, once: the systems record takes it and it is forgotten. */
 export function takeGraphReads(rootId: string): GraphFileReads | undefined {
-    const reads = noted.get(rootId);
-    noted.delete(rootId);
-    return reads;
+    return noted.take(rootId);
 }

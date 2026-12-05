@@ -19,11 +19,11 @@
  */
 
 import { hashText } from '@seanhogg/builderforce-memory/ingest';
-import type { AnalyzerProgress, PartitionRegistry } from '@seanhogg/builderforce-memory/knowledge';
+import type { PartitionRegistry } from '@seanhogg/builderforce-memory/knowledge';
 import type { CapabilityProvider } from '../capabilities.js';
 import type { CodeAnalysisSnapshot } from '../codeAnalysis.js';
 import type { AnalyzeCodebaseOptions } from '../codeAnalysisTool.js';
-import { createAnalysisProgress, type AnalysisProgress } from './analysisProgress.js';
+import { createAnalysisProgress, type AnalysisProgress, type CodeAnalyzerProgress } from './analysisProgress.js';
 import { runCodeAnalysis } from './codeAnalyzers.js';
 import type { SerializedRepoGraphShape } from './codeExtracted.js';
 import { isSkippedPath, MAX_LISTED_FILES } from './fsDirectorySource.js';
@@ -70,7 +70,7 @@ export interface WorkspaceAnalysisDeps {
      * Progress of the run THIS call starts: repo-graph file reads plus one unit per analyzer tool. A call that
      * joins a run already in flight (see the cache) gets none.
      */
-    onProgress?(progress: AnalyzerProgress): void;
+    onProgress?(progress: CodeAnalyzerProgress): void;
     /**
      * THE L3 result cache shared with the run delta (`delta/adapters/l3Cache.ts`): the three analyzers read their result
      * for this tree from it and write fresh ones to it, under the same key and shape the run delta uses — so a delta reuses
@@ -209,7 +209,8 @@ export async function analyseWorkspace(deps: WorkspaceAnalysisDeps, signal?: Abo
                 ...(deps.path ? { path: deps.path } : {}),
                 ...(deps.partitions ? { partitions: deps.partitions } : {}),
                 ...(deps.l3 ? { l3: deps.l3 } : {}),
-                onToolSettled: () => progress.toolSettled(),
+                onToolStarted: (name) => progress.toolStarted(name),
+                onToolSettled: (tool) => progress.toolSettled(tool),
             }),
             readRepoGraph({ ...deps, progress, onScope, onReads: (reads) => { graphReads = reads; deps.onReads?.(reads); } }, shared),
         ]);

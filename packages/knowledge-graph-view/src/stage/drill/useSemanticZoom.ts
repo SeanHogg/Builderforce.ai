@@ -192,6 +192,8 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
         const station = s.map.stations.byId.get(stationId);
         const slot = station ? bus.slotOf(s.map.keyOfStation(station)) : folderOfKey(stationId) !== null ? bus.slotOf(markOfFolderId(p?.level, stationId)) : -1;
         const scale = p && slot >= 0 ? p.scale[slot] ?? 0 : 0;
+        // A station the level on show does not draw is a jump: it is entered with its parent levels.
+        if (station && slot < 0) { s.drill.enterPath(stationId); return; }
         if (!rig || !p || !(scale > 0) || s.band >= CODE || !hasSemanticMap(cameraOf(p))) { s.drill.enter(stationId); return; }
         rig.flyTo(p.position[slot * 3]!, p.position[slot * 3 + 2]!, zoomForBand(s.band + 1, scale), now(), ms, p.position[slot * 3 + 1]);
     }, [bus, ms]);

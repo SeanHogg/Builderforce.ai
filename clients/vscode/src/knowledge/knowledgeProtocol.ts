@@ -18,6 +18,7 @@
  * Types only, plus the frame names: no `vscode`, no React.
  */
 
+import type { AnalyzerToolsProgress } from "@builderforce/agent-tools";
 import type { DomainLayout, LastRecording, PinpointMatchResult, RecordTracesProblem, RecordTracesResult, ReplicaState, RunTrace, RunTraceStep, RunTraces } from "@builderforce/agent-tools/knowledge";
 import type { CallSite, Finding, KEdge, KNode, KnowledgeGraph, ReviewFailure, ReviewProgress, ReviewReport, ReviewRun } from "@seanhogg/builderforce-memory/knowledge";
 import type { KnowledgeDossierCall } from "./knowledgeDossierProtocol";
@@ -275,6 +276,8 @@ export type KnowledgeStoredRun = Omit<ReviewRun, "outcome" | "failures"> & {
   replica?: ReplicaState;
   /** Why the extraction pool was unavailable (the run extracted on one thread); absent ⇒ it was not. */
   poolDown?: string;
+  /** Where each analyzer of the analyse phase stands; absent when no analyzer ran, and on older records. */
+  analyzers?: AnalyzerToolsProgress;
   /** Event-loop stall sampled during the run; absent on older records. */
   hostLag?: KnowledgeHostLag;
   /** The slowest save of this run's record to disk (ms). */

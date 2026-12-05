@@ -12,6 +12,9 @@ import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { dirKey } from '../../compute/tasks/markSet';
 import { tailOf } from '../outlineGraph';
 import type { LevelDescriptor } from '../../stage/types';
+import type { ArchitectureGroup } from '../codeHierarchy';
+import type { DepthCrumb } from '../DepthTrail';
+import type { StationModel } from '../stations';
 import { modulesOfFiles, systemName, systemsOf } from '../systems';
 import type { DrillFrame, DrillLevel } from './drillView';
 
@@ -43,6 +46,43 @@ export function folderFrameOf(graph: KnowledgeGraph, path: string): DrillFrame |
     const systems = systemsOf(graph);
     if (systems.some((s) => s.path === path)) return { level: 'system', ref: path, name: systemName(systems, path) ?? tailOf(path) };
     return appsOf(graph).has(path) ? { level: 'app', ref: path, name: tailOf(path) } : null;
+}
+
+/**
+ * The system and app frames above a station, outermost first: where a jump straight to it must stand so "out" climbs one level
+ * at a time. A parent holding exactly one child is left out (the skip rule would enter that child again, and "out" never leave).
+ */
+export function parentFramesOf(graph: KnowledgeGraph, world: StationModel, stationId: string): DrillFrame[] {
+    const station = world.byId.get(stationId);
+    if (!station) return [];
+    const frames: DrillFrame[] = [];
+    for (const [level, path] of [['system', station.system], ['app', station.app]] as const) {
+        if (!path) continue;
+        const children = new Set(world.stations.filter((s) => s[level] === path).map((s) => (level === 'system' ? s.app ?? s.id : s.id)));
+        const frame = children.size > 1 ? folderFrameOf(graph, path) : null;
+        if (frame && LEVEL_RANK[frame.level] > LEVEL_RANK[frames.at(-1)?.level ?? 'world']) frames.push(frame);
+    }
+    return frames;
+}
+
+/** A group with no frame of its own sits below the app and above the package (a layer, an area). */
+const groupRank = (id: string): number => (id.startsWith('system:') ? LEVEL_RANK.system : id.startsWith('app:') ? LEVEL_RANK.app : (LEVEL_RANK.app + LEVEL_RANK.package) / 2);
+
+/**
+ * The trail's crumbs below the root: the drill's own (`crumbs[i]` is `stack[i]`'s) with the architecture groups the stack does
+ * not stand in placed by level. Such a group climbs to the nearest frame above it, the root only when there is none.
+ */
+export function trailBelowRoot(stack: readonly DrillFrame[], crumbs: readonly DepthCrumb[], groups: readonly ArchitectureGroup[]): (DepthCrumb | (ArchitectureGroup & { depth: number }))[] {
+    const stood = new Set(stack.map((f) => `${f.level}:${f.ref}`));
+    const structural = structuralDepth(stack);
+    const above = [
+        ...crumbs.slice(0, structural).map((crumb, i) => ({ rank: LEVEL_RANK[stack[i]!.level], crumb })),
+        ...groups.filter((g) => !stood.has(g.id)).map((g) => {
+            const rank = groupRank(g.id);
+            return { rank, crumb: { ...g, depth: stack.filter((f) => LEVEL_RANK[f.level] < rank).length } };
+        }),
+    ].sort((a, b) => a.rank - b.rank);
+    return [...above.map((a) => a.crumb), ...crumbs.slice(structural)];
 }
 
 /**

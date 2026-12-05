@@ -4,6 +4,7 @@
  * record lacks is absent here, and the card shows nothing for it.
  */
 
+import type { ReviewAnalyzerTools } from '../../runPorts';
 import type { StoredReviewRun } from '../../types';
 import { extractProgress, type ExtractProgress } from './runPace';
 import { reasonKind, slowestOf } from './runModel';
@@ -18,7 +19,7 @@ export interface NowSteps {
     /** Absent when the record names no judge budget. */
     judge?: { state: StepState; count: number; done: number; total: number };
     /** Map the code (dependency graph, duplication, unused code): present once the record has an `analyse` phase. A total of 0 or 1 is "not known yet". */
-    analyse?: { state: StepState; done: number; total: number };
+    analyse?: { state: StepState; done: number; total: number; tools?: ReviewAnalyzerTools };
     update: { state: StepState };
 }
 
@@ -53,7 +54,7 @@ export function nowSteps(run: StoredReviewRun, judgeBudget?: number): NowSteps {
         },
         workers: { state: extract ? 'done' : plan ? 'active' : 'pending', ...(gap !== undefined && gap >= 0 ? { ms: gap } : {}) },
         read: { state: stateOf(extract), ...((): { progress?: ExtractProgress } => { const p = extractProgress(run); return p ? { progress: p } : {}; })() },
-        ...(analyse ? { analyse: { state: reached('index') || reached('mapped') ? 'done' : stateOf(analyse), done: analyse.done ?? 0, total: analyse.total ?? 0 } } : {}),
+        ...(analyse ? { analyse: { state: reached('index') || reached('mapped') ? 'done' : stateOf(analyse), done: analyse.done ?? 0, total: analyse.total ?? 0, ...(run.analyzers ? { tools: run.analyzers } : {}) } } : {}),
         ...(budget !== undefined && budget > 0
             ? { judge: { state: stateOf(judge), count: budget, done: judge?.done ?? 0, total: judge?.total ?? budget } }
             : {}),

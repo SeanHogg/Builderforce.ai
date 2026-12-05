@@ -18,7 +18,7 @@ import { useComputed } from '../../compute/useComputed';
 import { fillTemplate } from '../../labels';
 import { nodeIndex, pathOf } from '../../graphModel';
 import { entryFileOf, fileRefOf, stationOfRef } from '../../surface/stations';
-import { folderIdOfMark } from '../../surface/transit/levelFrames';
+import { folderIdOfMark, trailBelowRoot } from '../../surface/transit/levelFrames';
 import type { SceneProps } from '../../surface/registry';
 import { stageBus, StageBusContext } from '../anchor/stageBus';
 import { useLadderSteps } from './useLadderSteps';
@@ -238,10 +238,12 @@ export function useStageWiring(p: SceneProps, renderer: StageRenderer, marks: Ma
     const fileFrame = drill.stack.find((frame) => frame.level === 'class');
     const fileGroups = fileFrame ? dock.codeFiles?.get(fileFrame.ref)?.architecture : undefined;
     const singleFile = component?.refs.length === 1;
+    // A file, or a package of one file, says the package itself: its crumb is left out.
+    const packageDepth = fileFrame || singleFile ? drill.stack.findIndex((frame) => frame.level === 'package') + 1 : 0;
     const ancestors = [
         rootCrumb!,
-        ...(fileGroups ?? architectureGroupsOf(component, systems, p.rootTitle, layers)).map((group) => ({ ...group, depth: 0 })),
-        ...(fileFrame || singleFile ? drillCrumbs.filter((crumb) => crumb.depth !== 1) : drillCrumbs),
+        ...trailBelowRoot(drill.stack, drillCrumbs, fileGroups ?? architectureGroupsOf(component, systems, p.rootTitle, layers))
+            .filter((crumb) => !('level' in crumb) || crumb.depth !== packageDepth),
     ];
     const codeSelection = d.sourceRef;
     const openFile = (ref: string) => {

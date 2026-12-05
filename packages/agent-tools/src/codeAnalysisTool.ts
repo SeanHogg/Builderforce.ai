@@ -4,7 +4,8 @@ import { scopeArgError } from './scopeArg.js';
 import { normalizeAnalysis, type CodeAnalysisSnapshot } from './codeAnalysis.js';
 import { ANALYZERS, bundledAnalyzers } from './analyzerSpecs.js';
 import { GIT, gitText, workspaceFingerprint } from './knowledge/workspaceFingerprint.js';
-import type { AnalyzerSide } from './delta/adapters/analyzer.js';
+import type { AnalyzerName } from './analyzerSpecs.js';
+import { ANALYZER_TIMEOUT_MS, type AnalyzerSide } from './delta/adapters/analyzer.js';
 import { settleAnalyzer, type AnalyzeL3 } from './settleAnalyzer.js';
 import { shellAnalyzerExec } from './shellAnalyzerExec.js';
 
@@ -19,11 +20,21 @@ export type { AnalyzerName, AnalyzerSpec, BundledAnalyzerEntries } from './analy
 /** A tool's entry in a snapshot, with the wall time its analyzer took (additive and optional: snapshots stored or uploaded without it still parse). */
 export type TimedToolEntry = CodeAnalysisSnapshot['tools'][number] & { ms?: number };
 
+/** Every analyzer's state while an analysis runs, for the per-tool progress bars. */
+export type AnalyzerToolState = 'pending' | 'running' | 'complete' | 'failed' | 'not_measured';
+export interface AnalyzerToolProgress { name: AnalyzerName; state: AnalyzerToolState; startedAt?: number; ms?: number; error?: string }
+/** Every analyzer's state in run order, and the time limit each one has. */
+export interface AnalyzerToolsProgress { limitMs: number; tools: AnalyzerToolProgress[] }
+
 export interface AnalyzeCodebaseOptions {
   /** Layer registry whose disallowed pairs become the import graph's `forbidden` rules. */
   partitions?: PartitionRegistry;
   /** Told each time one analyzer tool has settled (complete, failed or not measured), in order: the run's progress. */
-  onToolSettled?(): void;
+  onToolSettled?(tool: TimedToolEntry): void;
+  /** Told as each analyzer tool begins, in {@link ANALYZERS} order. */
+  onToolStarted?(name: AnalyzerName): void;
+  /** Wall-clock bound of ONE analyzer tool (setup included); default {@link ANALYZER_TIMEOUT_MS}. */
+  analyzerTimeoutMs?: number;
   /**
    * THE L3 result cache shared with the run delta (`delta/adapters/l3Cache.ts`): a tool whose result is stored for this
    * tree is not run again, and a fresh result is stored. The tools then exclude the folders git ignores, exactly as the
@@ -34,6 +45,7 @@ export interface AnalyzeCodebaseOptions {
 
 export function createAnalyzeCodebaseTool(options: AnalyzeCodebaseOptions = {}): ToolDefinition {
   const l3 = options.l3;
+  const timeoutMs = options.analyzerTimeoutMs ?? ANALYZER_TIMEOUT_MS;
   return defineTool({
     name: 'analyze_codebase',
     description: 'Measure JS/TS import edges and cycles (runtime and type-only, apart) and layer-rule violations with the built-in import graph, duplicate code with jscpd, and unused-file/export/dependency candidates with Knip. Runs the analyzers bundled with the host when it ships them; jscpd and Knip otherwise download their pinned packages through npm cache on first use, and the import graph (built in, no npm form) is not_measured where the host does not bundle it. An analyzer that cannot start is reported not_measured, never as zero findings. Writes per-scan artifacts under .builderforce/code-analysis. The audit host saves the full snapshot for the visualizer; cloud images return a bounded summary after upload. Report findings normally after this tool. Preserve failed-tool coverage; do not claim missing results are clean.',
@@ -54,14 +66,19 @@ export function createAnalyzeCodebaseTool(options: AnalyzeCodebaseOptions = {}):
         side: 'after', dir: '.', changed: [], entries: entries ?? {}, bundled: entries !== undefined,
         ...(ignored ? { ignored } : {}), ...(options.partitions ? { partitions: options.partitions } : {}),
       };
-      const exec = shellAnalyzerExec(ctx);
       for (const analyzer of ANALYZERS) {
+        options.onToolStarted?.(analyzer.name);
         // Each entry is stamped with the wall time its analyzer took.
         const began = Date.now();
-        const settled = await settleAnalyzer(analyzer, { exec, side, scope, ...(l3 ? { l3 } : {}) });
+        // Each tool has its own time limit beside the run's Stop, so one slow tool cannot hold the whole analysis.
+        const deadline = AbortSignal.timeout(timeoutMs);
+        const toolCtx = { ...ctx, signal: ctx.signal ? AbortSignal.any([ctx.signal, deadline]) : deadline };
+        const timedOut = (): string | undefined => (deadline.aborted && !ctx.signal?.aborted ? `${analyzer.name} timed out after ${Math.round(timeoutMs / 1000)}s` : undefined);
+        const settled = await settleAnalyzer(analyzer, { exec: shellAnalyzerExec(toolCtx), side, scope, timedOut, ...(l3 ? { l3 } : {}) });
         outputs.push(settled.raw);
-        tools.push({ ...settled.tool, ms: Date.now() - began } as TimedToolEntry);
-        options.onToolSettled?.();
+        const tool = { ...settled.tool, ms: Date.now() - began } as TimedToolEntry;
+        tools.push(tool);
+        options.onToolSettled?.(tool);
       }
       const { commit, branch, dirty, dirtyHash } = await workspaceFingerprint(ctx);
       const remote = (await gitText(ctx, `${GIT} remote get-url origin`))?.trim().replace(/^git@github.com:/, 'https://github.com/').replace(/\.git$/, '');

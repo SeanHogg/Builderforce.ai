@@ -13,6 +13,7 @@
  */
 
 import type { Finding, ReviewProgress, ReviewReport, ReviewRunOutcome, ReviewStep } from "@seanhogg/builderforce-memory/knowledge";
+import type { AnalyzerToolsProgress } from "@builderforce/agent-tools";
 import type { KnowledgeFiles, ReplicaState } from "@builderforce/agent-tools/knowledge";
 import type { KnowledgeRunSummary, KnowledgeStoredRun } from "../knowledgeProtocol";
 import { createRunRecorder, newRunId, onTheWireReport, runKindOf } from "./reviewRunRecorder";
@@ -65,6 +66,8 @@ export interface TrackRunArgs {
   replica(): Promise<ReplicaState | undefined>;
   /** Why parallel extraction was unavailable (the run extracted on one thread), read when the run is posted or kept. */
   poolDown?: () => string | undefined;
+  /** Where each analyzer stands (the analyse phase), read when the run is posted or kept. */
+  analyzers?: () => AnalyzerToolsProgress | undefined;
   /** A run record that could not be kept is reported, never a failed review. */
   onSaveError?(error: unknown): void;
   /** The root's findings once a run is done (the recorder scores them once); a failure is reported here and the run is kept without a score. */
@@ -94,7 +97,8 @@ export function trackRun(args: TrackRunArgs): RunTracker {
   const withPool = (run: KnowledgeStoredRun): KnowledgeStoredRun => {
     const down = args.poolDown?.();
     const hostLag = lag.read();
-    return { ...run, ...(down ? { poolDown: down } : {}), ...(hostLag ? { hostLag } : {}), ...(saveMsMax !== undefined ? { saveMsMax } : {}) };
+    const analyzers = args.analyzers?.();
+    return { ...run, ...(down ? { poolDown: down } : {}), ...(analyzers ? { analyzers } : {}), ...(hostLag ? { hostLag } : {}), ...(saveMsMax !== undefined ? { saveMsMax } : {}) };
   };
   const recorder = createRunRecorder({ id: newRunId(), root: args.rootId, kind: runKindOf(args.request), ...(args.request.history === false ? { history: false } : {}), post: (run) => args.post(onTheWire(withPool(run))) });
   const id = recorder.run.id;

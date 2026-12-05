@@ -49,10 +49,11 @@ export function codeAnalyzers(deps: CodeAnalyzersDeps): AnalyzerPort {
  */
 export async function runCodeAnalysis(
     ctx: ToolContext,
-    opts: { path?: string; partitions?: PartitionRegistry; onToolSettled?(): void; l3?: AnalyzeCodebaseOptions['l3'] } = {},
+    opts: { path?: string; partitions?: PartitionRegistry; onToolStarted?: AnalyzeCodebaseOptions['onToolStarted']; onToolSettled?: AnalyzeCodebaseOptions['onToolSettled']; l3?: AnalyzeCodebaseOptions['l3'] } = {},
 ): Promise<CodeAnalysisSnapshot | null> {
     const tool = createAnalyzeCodebaseTool({
         ...(opts.partitions ? { partitions: opts.partitions } : {}),
+        ...(opts.onToolStarted ? { onToolStarted: opts.onToolStarted } : {}),
         ...(opts.onToolSettled ? { onToolSettled: opts.onToolSettled } : {}),
         ...(opts.l3 ? { l3: opts.l3 } : {}),
     });

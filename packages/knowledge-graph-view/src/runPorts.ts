@@ -32,6 +32,12 @@ export type ReplicaState = {
     lastPack?: { bytes: number; jsonBytes: number; percent: number; parts: number; files: number; mode: 'delta' | 'reconcile' | 'full' };
 };
 
+/** Where each code analyzer of a run stands, and the time limit each has (restated from agent-tools' `AnalyzerToolsProgress`). */
+export type ReviewAnalyzerTools = {
+    limitMs: number;
+    tools: Array<{ name: string; state: 'pending' | 'running' | 'complete' | 'failed' | 'not_measured'; startedAt?: number; ms?: number; error?: string }>;
+};
+
 /**
  * A review run as the host records it (PRD 41 A8): memory's `ReviewRun` (phases, lanes, the last steps, every
  * failure, the outcome and report) plus where the replica queue stood when it ended.
@@ -46,6 +52,8 @@ export type StoredReviewRun = Omit<MemoryReviewRun, 'outcome' | 'failures'> & {
     replica?: ReplicaState;
     /** Why parallel extraction was unavailable (the run extracted on one thread). */
     poolDown?: string;
+    /** Where each analyzer of the analyse phase stands; absent when no analyzer ran, and on older records. */
+    analyzers?: ReviewAnalyzerTools;
     /** Event-loop stall of the host during the run (ms); absent on older records. */
     hostLag?: { maxMs: number; p99Ms: number; meanMs: number };
     /** The slowest save of the run record to disk (ms). */

@@ -29,6 +29,8 @@ export interface SettleEnv {
   /** The directory under analysis, relative to the repository root. */
   scope: string;
   l3?: AnalyzeL3;
+  /** The timeout message when the tool's OWN time limit (not the run's Stop) ended it; undefined otherwise. */
+  timedOut?(): string | undefined;
 }
 
 /** What the model and the verdict store read for a launcher failure code (a launch error's own message passes through). */
@@ -50,8 +52,9 @@ export async function settleAnalyzer(analyzer: AnalyzerSpec, env: SettleEnv): Pr
   const verdicts = l3 && l3Key ? l3.cache.verdicts : undefined;
   const known = verdicts ? await verdicts.get(l3Key!).catch(() => undefined) : undefined;
   if (known) return done({ status: 'failed', error: known.error });
-  const fail = async (error: string, raw: unknown = null): Promise<SettledAnalyzer> => {
-    if (verdicts && !isTransientToolFailure({ status: 'failed', error })) await verdicts.put(l3Key!, { status: 'failed', error }).catch(() => undefined);
+  // `durable`: kept even when the message reads as transient (a tool past its time limit on this tree would wait as long again).
+  const fail = async (error: string, raw: unknown = null, durable = false): Promise<SettledAnalyzer> => {
+    if (verdicts && (durable || !isTransientToolFailure({ status: 'failed', error }))) await verdicts.put(l3Key!, { status: 'failed', error }).catch(() => undefined);
     return done({ status: 'failed', error }, raw);
   };
 
@@ -59,6 +62,9 @@ export async function settleAnalyzer(analyzer: AnalyzerSpec, env: SettleEnv): Pr
   // `npmExec` / `silentIsUnavailable` apply only where the host bundles nothing / bundles this tool (the launcher gates them).
   const run = await runBundled(name, env.side, env.exec, undefined, { ...launch.options(env.side, env.exec), scope: env.scope, npmExec: true, silentIsUnavailable: true });
   if (isRunResult(run)) {
+    // Checked only on a failed launch, so a report that arrived in time is never recorded as a timeout.
+    const timeout = env.timedOut?.();
+    if (timeout) return fail(timeout, null, true);
     return run.status === 'skipped' ? done({ status: 'not_measured', reason: 'analyzer-unavailable' }) : fail(failureText(run.reason, launch.reportLabel));
   }
   const unresolved = launch.unresolved?.(run.report) ?? 0;

@@ -14,6 +14,7 @@ import { Bar } from '../drawers/ui';
 import { counted } from '../plural';
 import { stationName } from '../stationName';
 import { TYPE } from '../ui/type';
+import { AnalyzerBars } from './AnalyzerBars';
 import { nowSteps, timeLines, type StepState } from './nowModel';
 import { RunSteps } from './RunSteps';
 import { activePhase, lanesOf, rateText, spanText } from './runModel';
@@ -111,6 +112,7 @@ export function ReviewNow({ labels, run, progress, judgeFiles, onOpenRun }: Revi
                         {mapping.state === 'active' && (mapping.total > 1
                             ? <Bar frac={mapping.done / mapping.total} label={labels.phases.analyse} height={8} />
                             : <Bar frac={0} indeterminate label={labels.phases.analyse} height={8} />)}
+                        {steps?.analyse?.tools && <AnalyzerBars labels={labels} tools={steps.analyse.tools} live={run?.endedAt === undefined} />}
                     </Step>
                 )}
                 {steps?.judge && (

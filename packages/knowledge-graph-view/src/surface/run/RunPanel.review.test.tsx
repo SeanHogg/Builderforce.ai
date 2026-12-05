@@ -116,6 +116,30 @@ describe('the Review tab', () => {
         expect(screen.queryByTestId('kg-see-failures')).toBeNull();
     });
 
+    it('under Map the code, shows a bar per analyzer; a finished run stops the running one; one analyzer shows no rows', () => {
+        const { port, push } = portOf();
+        render(<Harness port={port} review={machine({ status: 'running' })} />);
+        const phases: ReturnType<typeof liveRun>['phases'] = [...liveRun().phases, { phase: 'analyse', startedAt: RUN_AT, done: 1, total: 3 }];
+        const analyzers = {
+            limitMs: 300_000,
+            tools: [
+                { name: 'dependency-cruiser', state: 'complete' as const, ms: 4_000 },
+                { name: 'jscpd', state: 'running' as const, startedAt: Date.now() },
+                { name: 'knip', state: 'pending' as const },
+            ],
+        };
+        push(liveRun({ phases, analyzers }));
+        const rows = () => within(screen.getByTestId('kg-analyzer-bars')).getAllByRole('listitem');
+        expect(rows()).toHaveLength(3);
+        const running = within(rows()[1]!).getByRole('progressbar');
+        expect(running.getAttribute('aria-label')).toBe('jscpd');
+        expect(rows()[1]!.textContent).toContain('stops at');
+        push(liveRun({ phases, analyzers, endedAt: RUN_AT + 10_000 }));
+        expect(rows()[1]!.textContent).toContain(r.analyzerStopped);
+        push(liveRun({ phases, analyzers: { limitMs: 300_000, tools: analyzers.tools.slice(0, 1) } }));
+        expect(screen.queryByTestId('kg-analyzer-bars')).toBeNull();
+    });
+
     it('under where the time goes, "see them" and "slowest files" open the run in the Runs tab', async () => {
         const run = liveRun({ failures: [{ path: 'a.ts', phase: 'extract', reason: 'request timed out' }], steps: [{ path: 'a.ts', phase: 'extract', ms: 60_000, outcome: 'failed', reason: 'request timed out' }] });
         const { port, push } = portOf({ get: vi.fn(async () => run) });

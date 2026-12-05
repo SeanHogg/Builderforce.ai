@@ -35,6 +35,7 @@ import { markOwed } from "./review/retryOwed";
 import { preemptBackground } from "./indexLevels";
 import { vacuumSettled } from "./vacuumRunning";
 import { onTheWireReport } from "./review/reviewRunRecorder";
+import { analyzerToolsOf, forgetAnalyzerTools } from "@builderforce/agent-tools/knowledge";
 import { stopRunById, trackRun } from "./review/reviewRuns";
 import { journalReview } from "./review/reviewSessionJournal";
 import { onTheWirePlan } from "./review/wirePlan";
@@ -172,6 +173,7 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
     // Stop by review id (`stop`) and by run id (`stopRun`) both abort this signal: the press is timed here, at the one place both reach.
     abort.signal.addEventListener("abort", () => trail.stopped(session.lastPhase), { once: true });
     // The run record (PRD 41 A8): folded from the review's progress and steps, posted throttled, kept on disk at the end.
+    forgetAnalyzerTools(rootId); // the last run's analyzer rows never show on this one
     const run = trackRun({
       rootId,
       request: { force: session.force, seed: !!session.seed, ...(session.history === false ? { history: false } : {}) },
@@ -180,6 +182,7 @@ export class KnowledgeReviewSessions implements vscode.Disposable {
       post: (record) => this.post({ stream: reviewId, type: "run", run: record }),
       replica: async () => (pump ? replicaStatusOf(rootId, files) : undefined),
       poolDown: extractPoolDown,
+      analyzers: () => analyzerToolsOf(rootId),
       onSaveError: (error) => log("run record", error),
       // The run's score is the root's findings, read once when the run is done (never longer than SCORE_MS).
       findings: () => boundedStep(async () => (await loadGraph(this.secrets, rootId))?.findings, SCORE_MS, {

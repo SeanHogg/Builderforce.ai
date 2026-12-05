@@ -8,26 +8,39 @@
  */
 
 import type { AnalyzerProgress } from '@seanhogg/builderforce-memory/knowledge';
-import { ANALYZERS } from '../codeAnalysisTool.js';
+import { ANALYZERS, type AnalyzerName, type AnalyzerToolProgress, type AnalyzerToolsProgress, type TimedToolEntry } from '../codeAnalysisTool.js';
+import { ANALYZER_TIMEOUT_MS } from '../delta/adapters/analyzer.js';
+
+/** The progress that crosses the worker: memory's counts, plus where each analyzer tool stands. */
+export type CodeAnalyzerProgress = AnalyzerProgress & { analyzers?: AnalyzerToolsProgress };
 
 export interface AnalysisProgress {
     /** The listing is known: `files` will be read, plus the analyzer tools. Idempotent (the first call wins). */
     plan(files: number): void;
     /** `count` more files were read; `path` is the last of them. */
     filesRead(count: number, path?: string): void;
+    /** One analyzer tool began; `done` is unchanged. */
+    toolStarted(name: AnalyzerName): void;
     /** One analyzer tool settled (complete, failed or not measured). */
-    toolSettled(): void;
+    toolSettled(tool: TimedToolEntry): void;
     /** The run is over: everything is counted done. */
     finish(): void;
 }
 
-export function createAnalysisProgress(onProgress?: (p: AnalyzerProgress) => void): AnalysisProgress {
+export function createAnalysisProgress(onProgress?: (p: CodeAnalyzerProgress) => void): AnalysisProgress {
     let done = 0;
     let total = 0;
     let planned = false;
+    const tools: AnalyzerToolProgress[] = ANALYZERS.map((a) => ({ name: a.name, state: 'pending' }));
+    const update = (name: string, change: Partial<AnalyzerToolProgress>): void => {
+        const row = tools.find((t) => t.name === name);
+        if (row) Object.assign(row, change);
+    };
     const emit = (path?: string): void => {
         if (!planned || !onProgress) return;
-        onProgress({ done: Math.min(done, total), total, ...(path ? { path } : {}) });
+        // The rows are copied: a report already handed over never changes under its reader.
+        const analyzers = { limitMs: ANALYZER_TIMEOUT_MS, tools: tools.map((t) => ({ ...t })) };
+        onProgress({ done: Math.min(done, total), total, ...(path ? { path } : {}), analyzers });
     };
     return {
         plan(files) {
@@ -37,7 +50,12 @@ export function createAnalysisProgress(onProgress?: (p: AnalyzerProgress) => voi
             emit();
         },
         filesRead(count, path) { done += count; emit(path); },
-        toolSettled() { done += 1; emit(); },
+        toolStarted(name) { update(name, { state: 'running', startedAt: Date.now() }); emit(); },
+        toolSettled({ name, status, ms, error }) {
+            update(name, { state: status, ...(ms !== undefined ? { ms } : {}), ...(status === 'failed' && error ? { error } : {}) });
+            done += 1;
+            emit();
+        },
         finish() {
             if (!planned) { planned = true; total = ANALYZERS.length; }
             done = total;

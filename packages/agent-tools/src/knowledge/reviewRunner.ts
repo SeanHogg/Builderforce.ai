@@ -23,6 +23,8 @@ import {
 import type { IngestManifest } from '@seanhogg/builderforce-memory/ingest';
 import type { CapabilityProvider } from '../capabilities.js';
 import type { CodeAnalysisSnapshot } from '../codeAnalysis.js';
+import type { CodeAnalyzerProgress } from './analysisProgress.js';
+import { noteAnalyzerTools } from './analyzerTools.js';
 import { isCodePath, type SymbolSource } from './codePack.js';
 import { readEntryPaths } from './codeEntryPoints.js';
 import { buildCodeGraph } from './codeGraph.js';
@@ -538,7 +540,12 @@ export function workspaceCodeAnalyzers(deps: WorkspaceAnalyzersDeps): AnalyzerPo
     }, signal));
     return {
         async analyse(rootId, signal, onProgress) {
-            const done = await run(rootId, { ...(signal ? { signal } : {}), ...(onProgress ? { onProgress } : {}), ...(deps.onWarn ? { onWarn: deps.onWarn } : {}) });
+            // Noted before memory's count moves, so the run record posted for it reads the latest tool states.
+            const tap = (p: CodeAnalyzerProgress): void => {
+                if (p.analyzers) noteAnalyzerTools(rootId, p.analyzers);
+                onProgress?.(p);
+            };
+            const done = await run(rootId, { ...(signal ? { signal } : {}), onProgress: tap, ...(deps.onWarn ? { onWarn: deps.onWarn } : {}) });
             // What the repo graph read of each system goes to the systems record the review writes (see `recordSystems`).
             noteGraphReads(rootId, done.graphReads);
             // The snapshot is relative to the root (its manifest, its refs, the platform's graph of it) — the upload too.
