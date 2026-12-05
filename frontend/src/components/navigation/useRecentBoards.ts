@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { useAuth } from '@/lib/AuthContext';
+import { useViewerSession } from '@/lib/viewerSession';
 import type { CreationSessionSummary } from '@/lib/builderforceApi';
 import { fetchRecentCanvases, listPendingDrafts, listWorkspaceBoards, reportStudioFailure, type LocalCreationEntry } from '@/lib/pendingWork';
 
@@ -21,7 +21,7 @@ export interface RecentEntry {
  */
 export function useRecentBoards(projectId: number | null, refreshKey = '') {
   const t = useTranslations('sessions');
-  const { hasTenant } = useAuth();
+  const { hasTenant } = useViewerSession();
   const [recent, setRecent] = useState<CreationSessionSummary[]>([]);
   const [drafts, setDrafts] = useState<LocalCreationEntry[]>([]);
   const [deviceBoards, setDeviceBoards] = useState<LocalCreationEntry[]>([]);

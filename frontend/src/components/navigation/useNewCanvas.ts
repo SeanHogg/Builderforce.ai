@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/AuthContext';
+import { useViewerSession } from '@/lib/viewerSession';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { createLocalCreationSession, reportStudioFailure } from '@/lib/pendingWork';
 import { startGuestCreationSession } from '@/lib/guestPromptCapture';
@@ -21,7 +21,7 @@ import { startGuestCreationSession } from '@/lib/guestPromptCapture';
  */
 export function useNewCanvas(onNavigate?: () => void): { newCanvas: () => void } {
   const router = useRouter();
-  const { hasTenant } = useAuth();
+  const { hasTenant } = useViewerSession();
   const currentProject = useOptionalProjectScope()?.currentProject ?? null;
   const pathname = usePathname();
   /** A board is being made and the route has not moved yet: a second call would make a second board. */

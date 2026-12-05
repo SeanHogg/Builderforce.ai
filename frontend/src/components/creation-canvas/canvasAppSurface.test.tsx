@@ -174,15 +174,27 @@ describe('the app surface', () => {
     expect(screen.queryByRole('button', { name: /Evermind/ })).toBeNull();
   });
 
-  it('passes the selected starter kit to the workspace creator', async () => {
+  it('creates the app from a starter kit as soon as its card is clicked', async () => {
     const actions = session([]);
     renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" onExit={vi.fn()} />);
-    const picker = screen.getByRole('combobox', { name: 'App starter kit' });
-    fireEvent.change(picker, { target: { value: 'react-node' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: /React \(Vite\) \+ Node\.js \(Express\)/ }));
     await waitFor(() => expect(actions.createApp).toHaveBeenCalledWith({
       title: 'React (Vite) + Node.js (Express)', modality: 'designer', kitId: 'react-node',
     }));
+  });
+
+  it('disables the kit cards while another choice is being created', () => {
+    const actions = session([], { createApp: vi.fn(() => new Promise<never>(() => {})) });
+    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" onExit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Website/ }));
+    expect(screen.getByRole('button', { name: /React \(Vite\) \+ Node\.js \(Express\)/ })).toBeDisabled();
+  });
+
+  it('says so when a starter kit cannot be created', async () => {
+    const actions = session([], { createApp: vi.fn().mockRejectedValue(new Error('nope')) });
+    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" onExit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /React \(Vite\) \+ Node\.js \(Express\)/ }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
   it('starts a movie on the current board through the shared starter registry', async () => {

@@ -12,7 +12,7 @@ const world = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: world.push }), usePathname: () => world.pathname }));
-vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ hasTenant: world.hasTenant }) }));
+vi.mock('@/lib/viewerSession', () => ({ useViewerSession: () => ({ hasTenant: world.hasTenant }) }));
 vi.mock('@/lib/ProjectScopeContext', () => ({ useOptionalProjectScope: () => world.project }));
 vi.mock('@/lib/guestPromptCapture', () => ({ startGuestCreationSession: world.guest }));
 vi.mock('@/lib/pendingWork', () => ({
