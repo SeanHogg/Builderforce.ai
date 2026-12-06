@@ -37,12 +37,13 @@
  * reports a large `freedMb` will still show a high ratio on the next tick, and that is
  * the storage system behaving normally, not the sweep failing.
  */
-import { sql } from 'drizzle-orm';
+import { queryDatabaseSize } from './databaseSize';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { buildDatabase, buildTransactionalDatabase, type Db } from '../../infrastructure/database/connection';
+import { buildDatabase, databaseForConnection } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { SWEPT_TABLES, type SweptConnection } from './sweptTables';
-import { compressDays, compressedWindow, runRetentionPurge } from './retentionPurge';
+import { compressDays, compressedWindow } from './retentionPurge';
+import { runOperation } from '../operations/runOperation';
 import { runBloatReclaim, runTableVacuum } from './tableMaintenance';
 
 /**
@@ -64,17 +65,17 @@ import { runBloatReclaim, runTableVacuum } from './tableMaintenance';
 export const DEFAULT_STORAGE_CEILING_BYTES = 500 * 1000 * 1000;
 
 /** Ratio at which compression begins, and the pressure applied from there. */
-export const PRESSURE_WARN_RATIO = 0.8;
+const PRESSURE_WARN_RATIO = 0.8;
 /** Ratio at which every compressible window goes to its floor. */
-export const PRESSURE_CRITICAL_RATIO = 0.9;
+const PRESSURE_CRITICAL_RATIO = 0.9;
 
 /** Both endpoints this platform maintains. The apps database is deliberately absent:
  *  it holds no swept log tables, so there is nothing here that could relieve it. */
 const CONNECTIONS: readonly SweptConnection[] = ['primary', 'transactional'];
 
-export type PressureTier = 'ok' | 'warn' | 'critical';
+type PressureTier = 'ok' | 'warn' | 'critical';
 
-export interface EndpointStorage {
+interface EndpointStorage {
   connection: SweptConnection;
   databaseName: string | null;
   totalBytes: number;
@@ -87,7 +88,7 @@ export interface EndpointStorage {
   error?: string;
 }
 
-export interface StoragePressureResult {
+interface StoragePressureResult {
   endpoints: EndpointStorage[];
   /** The highest pressure across the endpoints — what the purge pass ran at. */
   pressure: number;
@@ -113,10 +114,6 @@ export function tierFor(ratio: number): { tier: PressureTier; pressure: number }
   return { tier: 'ok', pressure: 0 };
 }
 
-function dbFor(env: Env, connection: SweptConnection): Db {
-  return connection === 'primary' ? buildDatabase(env) : buildTransactionalDatabase(env);
-}
-
 /**
  * Measure one endpoint's total size.
  *
@@ -129,17 +126,13 @@ function dbFor(env: Env, connection: SweptConnection): Db {
  * Never throws: an unreachable endpoint is reported as an error row so the OTHER one is
  * still measured and still relieved.
  */
-export async function measureEndpointStorage(env: Env, connection: SweptConnection): Promise<EndpointStorage> {
+async function measureEndpointStorage(env: Env, connection: SweptConnection): Promise<EndpointStorage> {
   const ceilingBytes = storageCeilingBytes(env);
   try {
-    const [row] = (await dbFor(env, connection).execute(sql`
-      SELECT current_database() AS "databaseName",
-             pg_database_size(current_database())::bigint AS "totalBytes"
-    `)).rows as Array<{ databaseName: string; totalBytes: number | string }>;
-    const totalBytes = Number(row?.totalBytes ?? 0);
+    const { databaseName, totalBytes } = await queryDatabaseSize(databaseForConnection(env, connection));
     const ratio = totalBytes / ceilingBytes;
     const { tier, pressure } = tierFor(ratio);
-    return { connection, databaseName: row?.databaseName ?? null, totalBytes, ceilingBytes, ratio, tier, pressure };
+    return { connection, databaseName, totalBytes, ceilingBytes, ratio, tier, pressure };
   } catch (error) {
     return {
       connection,
@@ -157,12 +150,12 @@ export async function measureEndpointStorage(env: Env, connection: SweptConnecti
 /** Every endpoint's fill ratio. The read half of this module, exported on its own so a
  *  superadmin surface can show the same number the sweep acts on rather than a second
  *  query that could disagree with it. */
-export function measureStorage(env: Env): Promise<EndpointStorage[]> {
+function measureStorage(env: Env): Promise<EndpointStorage[]> {
   return Promise.all(CONNECTIONS.map((connection) => measureEndpointStorage(env, connection)));
 }
 
 /** One window a pressure level shortens: a row purge, or a payload redaction. */
-export interface CompressedWindow {
+interface CompressedWindow {
   relation: string;
   window: 'rows' | 'payload';
   fromDays: number;
@@ -218,7 +211,14 @@ export async function runStoragePressureSweep(env: Env, now: number = Date.now()
   // Best-effort per stage, exactly as the sweeps it drives behave: a database that
   // refuses a vacuum must not cost us the purge that already succeeded.
   const stages: Array<{ name: string; run: () => Promise<unknown> }> = [
-    { name: 'purge', run: () => runRetentionPurge(env, now, buildDatabase(env), { pressure }) },
+    {
+      name: 'purge',
+      // Through `runOperation`, so the compressed purge is recorded like every other `retention` run.
+      run: async () => {
+        const purge = await runOperation('retention', { env, db: buildDatabase(env), trigger: 'group', params: { pressure } });
+        if (!purge.ok) throw new Error(purge.summary ?? 'retention failed');
+      },
+    },
     { name: 'vacuum', run: () => runTableVacuum(env) },
     {
       name: 'reclaim',
@@ -238,7 +238,7 @@ export async function runStoragePressureSweep(env: Env, now: number = Date.now()
         source: 'application/maintenance/storagePressure.ts',
         operation: 'runStoragePressureSweep',
         level: 'warning',
-        context: { logMessage: `[cron:db-pressure] ${stage.name} failed at tier ${tier}`, details: { tier, pressure } },
+        context: { logMessage: `[db-pressure] ${stage.name} failed at tier ${tier}`, details: { tier, pressure } },
       });
     }
   }

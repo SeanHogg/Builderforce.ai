@@ -57,8 +57,8 @@ export function resolveCloudSurface(agentSurface: string | undefined | null, has
  * outlast the ~30s serverless wall, so {@link chooseCloudExecutor} fails fast to
  * `unavailable` rather than starting a run that provably cannot finish.
  */
-export type CloudExecutor = 'durable' | 'github_actions';
-export type CloudDispatchTarget = CloudExecutor | 'unavailable';
+type CloudExecutor = 'durable' | 'github_actions';
+type CloudDispatchTarget = CloudExecutor | 'unavailable';
 
 /**
  * Decide which cloud executor a run lands on. Pure + exhaustively testable:
@@ -364,7 +364,7 @@ export function parseRoleInstruction(payload: string | null | undefined): string
   }
 }
 
-export interface FollowUpContext { directive: string; priorExecutionId: number | null }
+interface FollowUpContext { directive: string; priorExecutionId: number | null }
 
 /**
  * Parse a follow-up directive off a re-run's payload. A "Send" on a TERMINAL run
@@ -436,7 +436,7 @@ export function buildFollowUpPayload(priorPayload: string | null | undefined, fo
   return JSON.stringify(obj);
 }
 
-export interface RemediationContext { attempt: number; maxAttempts: number; buildError: string; runUrl: string | null; phase: 'pre_merge' | 'post_merge' }
+interface RemediationContext { attempt: number; maxAttempts: number; buildError: string; runUrl: string | null; phase: 'pre_merge' | 'post_merge' }
 
 /** Parse a build-failure remediation block off an auto-fix run's payload. `phase`
  *  distinguishes a PR-branch (pre-merge) failure from a deploy-branch (post-merge)
@@ -510,7 +510,7 @@ export function withExecutor(payload: string | null | undefined, executor: Cloud
  * run then edited over the git API and could not build or test). The executor alone no
  * longer says, because every cloud run is the same durable executor.
  */
-export type RunSandboxStamp = 'container' | 'actions' | 'none';
+type RunSandboxStamp = 'container' | 'actions' | 'none';
 
 export function withRunSandbox(payload: string | null | undefined, sandbox: RunSandboxStamp): string {
   let obj: Record<string, unknown> = {};

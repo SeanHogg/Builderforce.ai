@@ -9,7 +9,7 @@ import { and, eq, gte, lte } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { contributorDailyMetrics, contributors } from '../../infrastructure/database/schema';
 
-export interface ExecutiveSummary {
+interface ExecutiveSummary {
   reportType: 'executive_summary';
   from: string;
   to: string;

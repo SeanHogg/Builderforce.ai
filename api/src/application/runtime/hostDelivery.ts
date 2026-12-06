@@ -19,7 +19,7 @@ import type { AgentHostRelayDO } from '../../infrastructure/relay/AgentHostRelay
  * relay Durable Object. Declared here rather than imported from the route module
  * so the dependency arrow stays inward.
  */
-export type DispatchEnv = Env & {
+type DispatchEnv = Env & {
   AGENT_HOST_RELAY?: DurableObjectNamespace<AgentHostRelayDO>;
 };
 

@@ -21,12 +21,15 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * gateway) flows through here, so this one function is the only place to change it.
  */
 import { and, eq } from 'drizzle-orm';
+import { millicentsToUsdString } from '../../domain/shared/money';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { listTenantProviderKeys } from './tenantProviderKeyService';
 import { getMemberSpendAvailability } from '../consumption/memberSpend';
 import { tenantMembers, users } from '../../infrastructure/database/schema';
-import { TenantPlan } from '../../domain/shared/types';
+import type { TenantPlan } from '../../domain/shared/types';
+import { parsePlan } from '../../domain/tenant/effectivePlan';
+import { isPaidPlan, type PlanTier } from '@builderforce/spend-contract';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
 import { resolveTokenLimits } from '../../domain/tenant/PlanLimits';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
@@ -38,7 +41,7 @@ export type TokenExhaustionReason = 'daily_exhausted' | 'monthly_exhausted';
 /** Why an interactive dispatch was refused. A superset of {@link TokenExhaustionReason}
  *  because the gate now also pre-blocks on the PER-SEAT monthly spend cap — which is
  *  not a tenant-pool exhaustion at all, and must not be reported as one. */
-export type DispatchBlockReason = TokenExhaustionReason | 'member_spend_exhausted';
+type DispatchBlockReason = TokenExhaustionReason | 'member_spend_exhausted';
 
 export interface TenantTokenAvailability {
   /** True when the tenant may spend on our pool (neither daily nor monthly cap hit). */
@@ -53,40 +56,26 @@ export interface TenantTokenAvailability {
   usageToday: number;
   usageMonth: number;
   /** The plan the tenant is currently entitled to (drives the upgrade copy). */
-  effectivePlan: 'free' | 'pro' | 'teams';
-}
-
-/** Map a TenantPlan enum back to the string form used in user-facing copy. */
-function planString(plan: TenantPlan): 'free' | 'pro' | 'teams' {
-  if (plan === TenantPlan.TEAMS) return 'teams';
-  if (plan === TenantPlan.PRO) return 'pro';
-  return 'free';
-}
-
-/** Map an effective-plan string (as the gateway carries it) to the TenantPlan enum. */
-function toTenantPlanEnum(ep: 'free' | 'pro' | 'teams'): TenantPlan {
-  if (ep === 'teams') return TenantPlan.TEAMS;
-  if (ep === 'pro') return TenantPlan.PRO;
-  return TenantPlan.FREE;
+  effectivePlan: PlanTier;
 }
 
 /** The token caps a tenant is held to RIGHT NOW — plan defaults, the per-tenant
- *  `tokenDailyLimitOverride`, redeemed AI-token credits and the superadmin bypass,
+ *  `tenantUsageOverride`, redeemed AI-token credits and the superadmin bypass,
  *  all applied. `-1` = unlimited. */
-export interface TenantTokenLimits {
+interface TenantTokenLimits {
   dailyLimit: number;
   monthlyLimit: number;
-  effectivePlan: 'free' | 'pro' | 'teams';
+  effectivePlan: PlanTier;
 }
 
 /** Options shared by {@link resolveTenantTokenLimits} and {@link getTenantTokenAvailability}. */
-export interface TenantTokenLimitOpts {
+interface TenantTokenLimitOpts {
   actingUserId?: string | null;
   actingIsSuperadmin?: boolean;
   /** A caller that ALREADY resolved the tenant's plan snapshot (the gateway holds
    *  it on `access`) passes it here so this skips the tenant-row read — no redundant
    *  query on the hot path. The DECISION still lives here; only the input is reused. */
-  planSnapshot?: { effectivePlan: 'free' | 'pro' | 'teams'; tokenDailyLimitOverride: number | null };
+  planSnapshot?: { effectivePlan: PlanTier; tenantUsageOverride: number | null };
 }
 
 /**
@@ -103,16 +92,16 @@ export async function resolveTenantTokenLimits(
   env?: Env,
 ): Promise<TenantTokenLimits> {
   let effectivePlanEnum: TenantPlan;
-  let tokenDailyLimitOverride: number | null;
+  let tenantUsageOverride: number | null;
   if (opts?.planSnapshot) {
-    effectivePlanEnum = toTenantPlanEnum(opts.planSnapshot.effectivePlan);
-    tokenDailyLimitOverride = opts.planSnapshot.tokenDailyLimitOverride;
+    effectivePlanEnum = parsePlan(opts.planSnapshot.effectivePlan);
+    tenantUsageOverride = opts.planSnapshot.tenantUsageOverride;
   } else {
     const row = await loadTenantPlanRow(env, tenantId, db);
     effectivePlanEnum = effectivePlanOf(row);
-    tokenDailyLimitOverride = row?.tokenDailyLimitOverride ?? null;
+    tenantUsageOverride = row?.tenantUsageOverride ?? null;
   }
-  const effectivePlan = planString(effectivePlanEnum);
+  const effectivePlan: PlanTier = effectivePlanEnum;
 
   // Redeemed AI-token credits lift both caps. Read BEFORE the plan resolve because
   // it is an input to it, and cached 60s so the hot path pays a Map lookup rather
@@ -124,7 +113,7 @@ export async function resolveTenantTokenLimits(
   // already unlimited by plan (Teams / -1 override) is done here — no superadmin lookup.
   const planLimits = resolveTokenLimits({
     effectivePlan: effectivePlanEnum,
-    tokenDailyLimitOverride,
+    tenantUsageOverride,
     isSuperadmin: false,
     bonusTokens,
   });
@@ -142,7 +131,7 @@ export async function resolveTenantTokenLimits(
   // `users.isSuperadmin` is the sole, revocation-safe source of truth (fresh per
   // call). Only consulted for a capped tenant, so unlimited tenants pay nothing.
   if (await resolveSuperadminUnlimited(db, tenantId, opts, env)) {
-    const superLimits = resolveTokenLimits({ effectivePlan: effectivePlanEnum, tokenDailyLimitOverride, isSuperadmin: true });
+    const superLimits = resolveTokenLimits({ effectivePlan: effectivePlanEnum, tenantUsageOverride, isSuperadmin: true });
     return { ...superLimits, effectivePlan };
   }
   return { ...planLimits, effectivePlan };
@@ -154,7 +143,7 @@ export async function resolveTenantTokenLimits(
  * "out of tokens" and the superadmin bypass are defined exactly once.
  *
  * Unlimited callers short-circuit to `hasTokens: true` without a usage scan: a tenant
- * on a plan with no cap (or a `tokenDailyLimitOverride` of -1), OR a superadmin. The
+ * on a plan with no cap (or a `tenantUsageOverride` of -1), OR a superadmin. The
  * superadmin verdict is granted from — in order — (1) `opts.actingIsSuperadmin` when
  * the caller already resolved its principal (the gateway passes `access.isSuperadmin`,
  * covering `bfk_*` key-creators with no user row); (2) `opts.actingUserId` resolved
@@ -294,21 +283,21 @@ export async function tenantHasSuperadminMember(db: Db, tenantId: number, env?: 
 /** The 429 body an interactive run path returns when the tenant is out of tokens.
  *  Codes mirror the LLM gateway's `enforceTokenCaps` so a client that already
  *  handles the gateway's 429 handles these identically. */
-export interface TokenGateBlock {
+interface TokenGateBlock {
   error: string;
   /** `member_spend_cap_exceeded` is the SAME code the gateway returns for the same
    *  condition, so a client branches on one value regardless of which surface refused
    *  first — the pre-block and the gateway block must not read as different failures. */
   code: 'plan_token_limit_exceeded' | 'plan_monthly_token_limit_exceeded' | 'member_spend_cap_exceeded';
   reason: DispatchBlockReason;
-  effectivePlan: 'free' | 'pro' | 'teams';
+  effectivePlan: PlanTier;
 }
 
 /** Plan-tailored upgrade hint appended to a cap-exceeded message. THE single source
  *  of this copy — the LLM gateway's `enforceTokenCaps` imports it too, so every
  *  daily/monthly cap message reads identically. */
-export function tokenGateUpgradeHint(effectivePlan: 'free' | 'pro' | 'teams', window: 'daily' | 'monthly'): string {
-  if (effectivePlan === 'free') {
+export function tokenGateUpgradeHint(effectivePlan: PlanTier, window: 'daily' | 'monthly'): string {
+  if (!isPaidPlan(effectivePlan)) {
     return window === 'monthly'
       ? ' Upgrade to Pro at builderforce.ai/pricing for a higher monthly allowance.'
       : ' Upgrade to Pro at builderforce.ai/pricing.';
@@ -366,7 +355,7 @@ export async function checkTenantTokenGate(
         ...(opts.actingIsSuperadmin !== undefined ? { actingIsSuperadmin: opts.actingIsSuperadmin } : {}),
       });
       if (spend.seatControlsEnabled && spend.capMillicents != null && !spend.hasBudget) {
-        const capUsd = (spend.capMillicents / 100_000).toFixed(2);
+        const capUsd = millicentsToUsdString(spend.capMillicents);
         return {
           error: `Monthly AI spend cap reached for this seat ($${capUsd}). New paid model usage is paused `
             + 'until the cap resets or your workspace owner raises it. Connect your own model key to keep '
@@ -423,7 +412,8 @@ export async function tenantFundsOwnLlmRuns(env: Env | undefined, tenantId: numb
       async () => (await listTenantProviderKeys(env, tenantId)).length > 0,
       { kvTtlSeconds: 120 },
     );
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/tenantTokenAvailability.ts', operation: 'tenantFundsOwnLlmRuns', context: { tenantId } });
     return false;
   }
 }

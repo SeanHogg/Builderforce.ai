@@ -14,6 +14,7 @@
  * `mapInvoice` shapes are byte-identical to the raw-SQL implementation they replace.
  */
 import { Hono } from 'hono';
+import { centsToDecimalString } from '../../domain/shared/money';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { webAuthMiddleware } from '../middleware/webAuthMiddleware';
@@ -623,7 +624,7 @@ export function createTimecardRoutes(): Hono<HonoEnv> {
         target: freelancerInvoices.timecardId,
         set: { amountCents: sql`EXCLUDED.amount_cents`, updatedAt: sql`NOW()` },
       });
-    await notify(db, c.env, { userId: card.userId, tenantId, kind: 'timecard_approved', title: 'Your timecard was approved', body: `${card.currency ?? 'USD'} ${((Number(card.amountCents) || 0) / 100).toFixed(2)}`, ref: id });
+    await notify(db, c.env, { userId: card.userId, tenantId, kind: 'timecard_approved', title: 'Your timecard was approved', body: `${card.currency ?? 'USD'} ${centsToDecimalString(Number(card.amountCents) || 0)}`, ref: id });
     return c.json({ ok: true, status: 'approved' });
   });
 
@@ -739,7 +740,7 @@ async function markInvoicePaid(db: Db, env: Parameters<typeof notify>[1], invId:
   await db.update(timecards).set({ status: 'paid', updatedAt: sql`NOW()` }).where(eq(timecards.id, inv.timecardId));
   // Lifetime-earnings stat on the worker's for-hire profile just changed.
   await invalidateCached(env as Env, freelancerStatsCacheKey(inv.freelancerUserId));
-  await notify(db, env, { userId: inv.freelancerUserId, tenantId: Number(inv.tenantId), kind: 'paid', title: 'You were paid', body: `${inv.currency ?? 'USD'} ${((Number(inv.amountCents) || 0) / 100).toFixed(2)}`, ref: inv.timecardId });
+  await notify(db, env, { userId: inv.freelancerUserId, tenantId: Number(inv.tenantId), kind: 'paid', title: 'You were paid', body: `${inv.currency ?? 'USD'} ${centsToDecimalString(Number(inv.amountCents) || 0)}`, ref: inv.timecardId });
 }
 
 const mapInvoice = (r: Record<string, unknown>) => ({

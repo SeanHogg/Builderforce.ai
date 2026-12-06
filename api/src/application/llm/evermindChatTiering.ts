@@ -35,15 +35,12 @@
 
 /** The minimum a candidate needs to be tiered. Structural, so both the lexical
  *  `RankedEvermindRecall` and any future ranked shape satisfy it without a conversion. */
-export interface ChatTierable {
+interface ChatTierable {
   /** The chat that contributed this memory; absent for project-wide memories. */
   chatId?: number;
 }
 
-/** Which tier a returned memory came from — recorded so a recall is explainable. */
-export type RecallTier = 'chat' | 'project';
-
-export interface TieredRecall<T> {
+interface TieredRecall<T> {
   items: T[];
   /** How many of {@link items} came from the current chat. */
   fromChat: number;

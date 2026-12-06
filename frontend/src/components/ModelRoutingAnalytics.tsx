@@ -6,6 +6,8 @@
  */
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { millicentsToUsd } from '@builderforce/spend-contract';
 import { formatUsdSpend } from '@/lib/formatSpend';
 import { learnedRoutingApi, type ModelAnalyticsResponse } from '@/lib/learnedRoutingApi';
 import { EMPTY_VALUE } from '@/i18n/format';
@@ -26,9 +28,10 @@ function fmtScore(n: number): string {
 function fmtPct(n: number): string {
   return `${Math.round(n * 100)}%`;
 }
-const fmtUsd = (millicents: number | null): string => (millicents === null ? EMPTY_VALUE : formatUsdSpend(millicents / 100_000));
+const fmtUsd = (millicents: number | null): string => (millicents === null ? EMPTY_VALUE : formatUsdSpend(millicentsToUsd(millicents)));
 
 export function ModelRoutingAnalytics() {
+  const t = useTranslations('modelRoutingAnalytics');
   const errorMessage = useErrorMessage();
   const fmt = useFormat();
   const [scope, setScope] = useState<Scope>('tenant');
@@ -62,9 +65,9 @@ export function ModelRoutingAnalytics() {
     <div style={{ ...cardStyle, marginTop: 24 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 12, flexWrap: 'wrap' }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: 16, color: 'var(--text-primary)' }}>Learned model routing</h3>
+          <h3 style={{ margin: 0, fontSize: 16, color: 'var(--text-primary)' }}>{t('title')}</h3>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
-            Models ranked by how they’ve actually performed per kind of task — the order the router seeds new runs from.
+            {t('subtitle')}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 4 }}>
@@ -82,20 +85,19 @@ export function ModelRoutingAnalytics() {
                 cursor: 'pointer',
               }}
             >
-              {s === 'tenant' ? 'This workspace' : 'Global'}
+              {s === 'tenant' ? t('scopeTenant') : t('scopeGlobal')}
             </button>
           ))}
         </div>
       </div>
 
       {loading ? (
-        <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Loading…</p>
+        <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{t('loading')}</p>
       ) : error ? (
         <p style={{ fontSize: 13, color: 'var(--red-bright, var(--red-bright))' }}>{error}</p>
       ) : !data || data.byAction.length === 0 ? (
         <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-          No routing data yet. As cloud runs finish, each is scored and the best model per task type is learned here.
-          Until then, runs use the curated default order.
+          {t('empty')}
         </p>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -106,11 +108,11 @@ export function ModelRoutingAnalytics() {
                 <thead>
                   <tr style={{ color: 'var(--text-secondary)', textAlign: 'left' }}>
                     <th style={{ padding: '4px 8px', fontWeight: 500 }}>#</th>
-                    <th style={{ padding: '4px 8px', fontWeight: 500 }}>Model</th>
-                    <th style={{ padding: '4px 8px', fontWeight: 500, textAlign: 'right' }}>Avg score</th>
-                    <th style={{ padding: '4px 8px', fontWeight: 500, textAlign: 'right' }}>Merge rate</th>
-                    <th style={{ padding: '4px 8px', fontWeight: 500, textAlign: 'right' }}>Runs</th>
-                    <th style={{ padding: '4px 8px', fontWeight: 500, textAlign: 'right' }}>Avg cost</th>
+                    <th style={{ padding: '4px 8px', fontWeight: 500 }}>{t('colModel')}</th>
+                    <th style={{ padding: '4px 8px', fontWeight: 500, textAlign: 'right' }}>{t('colScore')}</th>
+                    <th style={{ padding: '4px 8px', fontWeight: 500, textAlign: 'right' }}>{t('colMerge')}</th>
+                    <th style={{ padding: '4px 8px', fontWeight: 500, textAlign: 'right' }}>{t('colRuns')}</th>
+                    <th style={{ padding: '4px 8px', fontWeight: 500, textAlign: 'right' }}>{t('colCost')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -130,7 +132,7 @@ export function ModelRoutingAnalytics() {
           ))}
           {data.updatedAt && (
             <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
-              Updated {fmt.dateTime(data.updatedAt)} · scope {data.scope}
+              {t('updated', { when: fmt.dateTime(data.updatedAt), scope: data.scope === 'global' ? t('scopeGlobal') : t('scopeTenant') })}
             </p>
           )}
         </div>

@@ -38,7 +38,7 @@ export function canonicalUri(path: string): string {
   return path.split('/').map((seg) => encodeRfc3986(seg)).join('/');
 }
 
-export interface SignRequestArgs {
+interface SignRequestArgs {
   method: string;
   /** Already-percent-encoded path, e.g. from {@link canonicalUri}. */
   path: string;
@@ -57,7 +57,7 @@ export interface SignRequestArgs {
   now?: Date;
 }
 
-export interface SignedRequest {
+interface SignedRequest {
   headers: Record<string, string>;
 }
 

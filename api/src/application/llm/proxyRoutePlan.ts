@@ -29,7 +29,7 @@ export function callerModelOf(body: ChatCompletionRequest): unknown {
   return typeof raw === 'string' && raw.trim() ? canonicalModelId(raw) : raw;
 }
 
-export interface RoutePlan {
+interface RoutePlan {
   seed: readonly string[];
   seedHead: readonly string[];
   /** The seed's head (caller pin OR the strongest connected flagship): bypasses vendor cooldown. */

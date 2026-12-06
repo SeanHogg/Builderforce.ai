@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 /**
  * BYO LLM provider keys — a tenant stores its own vendor credential so the
  * gateway can proxy model calls with the tenant's auth and meter usage.
@@ -66,6 +66,13 @@ import { loadTenantProviderRows, invalidateTenantProviderRows } from './tenantPr
 import { byoSelectedModelRefs } from './byoModelRouting';
 import { compareByoPrecedence } from './byoProviderLadder';
 
+/** The report details for a best-effort credential read that degrades to "nothing connected". */
+const credentialFailure = (read: string, tenantId: number) => ({
+  source: 'application/llm/tenantProviderKeyService.ts',
+  operation: `resolveTenantLlmCredentials.${read}`,
+  context: { tenantId },
+});
+
 export {
   SUPPORTED_PROVIDERS,
   PROVIDER_VENDOR_MAP,
@@ -124,7 +131,7 @@ export function byoVendorIdsFromSummaries(summaries: readonly ProviderRouteSpec[
 
 /** Just the resolved-credential fields the BYO vendor-id derivation needs — so the
  *  proxy (which holds the fields, not a credentials object) shares the one helper. */
-export interface ResolvedByoCredentials {
+interface ResolvedByoCredentials {
   anthropicOAuthToken?: string | null;
   openaiCodexAuth?: { accessToken: string; accountId: string } | null;
   xaiOAuthToken?: string | null;
@@ -274,7 +281,7 @@ export async function setTenantProviderOAuth(
   await Promise.all([invalidateProviderModelCaches(env, tenantId, provider), invalidateTenantProviderRows(env, tenantId)]);
 }
 
-export interface OpenAICodexResolution {
+interface OpenAICodexResolution {
   auth: { accessToken: string; accountId: string } | null;
   reason?: ByoUnresolvedReason;
 }
@@ -304,7 +311,7 @@ export async function resolveOpenAICodexResolution(env: Env, tenantId: number, f
   }
 }
 
-export interface XaiOAuthResolution { token: string | null; reason?: ByoUnresolvedReason }
+interface XaiOAuthResolution { token: string | null; reason?: ByoUnresolvedReason }
 
 export async function resolveXaiOAuthResolution(env: Env, tenantId: number, fresh = false): Promise<XaiOAuthResolution> {
   const row = await loadProviderRow(env, tenantId, 'xai', fresh);
@@ -327,7 +334,7 @@ export async function resolveXaiOAuthResolution(env: Env, tenantId: number, fres
   }
 }
 
-export interface KimiOAuthResolution {
+interface KimiOAuthResolution {
   token: string | null;
   reason?: ByoUnresolvedReason;
   /** The token's absolute expiry (epoch ms) when one resolved — the local-credential
@@ -533,7 +540,8 @@ export async function resolveTenantVendorKeys(env: Env, tenantId: number): Promi
   let rows: Awaited<ReturnType<typeof loadTenantProviderRows>>;
   try {
     rows = await loadTenantProviderRows(env, tenantId);
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/tenantProviderKeyService.ts', operation: 'resolveTenantVendorKeys', context: { tenantId } });
     return {};
   }
   const out: TenantVendorKeys = {};
@@ -624,16 +632,16 @@ export interface TenantLlmCredentials {
  */
 export async function resolveTenantLlmCredentials(env: Env, tenantId: number): Promise<TenantLlmCredentials> {
   const [anthropicRes, openaiRes, xaiRes, kimiRes, vendorKeys, configured, openRouterConnections, modelSelections] = await Promise.all([
-    resolveAnthropicResolution(env, tenantId).catch(() => ({ auth: null }) as AnthropicResolution),
-    resolveOpenAICodexResolution(env, tenantId).catch(() => ({ auth: null }) as OpenAICodexResolution),
-    resolveXaiOAuthResolution(env, tenantId).catch(() => ({ token: null }) as XaiOAuthResolution),
-    resolveKimiOAuthResolution(env, tenantId).catch(() => ({ token: null }) as KimiOAuthResolution),
+    resolveAnthropicResolution(env, tenantId).catch(reportedFallback({ auth: null } as AnthropicResolution, credentialFailure('anthropic', tenantId))),
+    resolveOpenAICodexResolution(env, tenantId).catch(reportedFallback({ auth: null } as OpenAICodexResolution, credentialFailure('openai-codex', tenantId))),
+    resolveXaiOAuthResolution(env, tenantId).catch(reportedFallback({ token: null } as XaiOAuthResolution, credentialFailure('xai-oauth', tenantId))),
+    resolveKimiOAuthResolution(env, tenantId).catch(reportedFallback({ token: null } as KimiOAuthResolution, credentialFailure('kimi-oauth', tenantId))),
     resolveTenantVendorKeys(env, tenantId),
     listTenantProviderKeys(env, tenantId),
-    listOpenRouterConnections(env, tenantId).catch(() => [] as OpenRouterConnection[]),
+    listOpenRouterConnections(env, tenantId).catch(reportedFallback([] as OpenRouterConnection[], credentialFailure('openrouter-connections', tenantId))),
     // Cached, and advisory: an unreadable selection degrades to each provider's default
     // flagship — the routing that existed before selections did — never to a failed call.
-    listProviderModelSelections(env, tenantId).catch(() => ({}) as ProviderModelSelections),
+    listProviderModelSelections(env, tenantId).catch(reportedFallback({} as ProviderModelSelections, credentialFailure('model-selections', tenantId))),
   ]);
   // A connected Kimi SUBSCRIPTION becomes the `kimi` vendor key. Kimi's OAuth access
   // token is a plain Bearer against the same endpoint an api key would have used, so
@@ -646,7 +654,7 @@ export async function resolveTenantLlmCredentials(env: Env, tenantId: number): P
   // one exists — a tenant with no keyed connection never pays for that read, and neither does
   // one with no connections at all.
   const openRouterModelKeys = openRouterConnections.some((c) => c.hasKey)
-    ? await resolveOpenRouterConnectionKeys(env, tenantId).catch(() => ({}))
+    ? await resolveOpenRouterConnectionKeys(env, tenantId).catch(reportedFallback({}, credentialFailure('openrouter-connection-keys', tenantId)))
     : {};
   const anthropicOAuthToken = anthropicRes.auth?.mode === 'oauth' ? anthropicRes.auth.accessToken : null;
   const creds: TenantLlmCredentials = {
@@ -695,7 +703,7 @@ export async function resolveTenantLlmCredentials(env: Env, tenantId: number): P
   // key that will not apply) moves behind every healthy account instead of leading each
   // request with a dead attempt (VS Code chat #6: ~1,770 such attempts in one night).
   const [alerted, lowHeadroom, alertedConnections] = await Promise.all([
-    loadAlertedByoVendors(env, tenantId, byoVendorIds).catch(() => new Set<string>()),
+    loadAlertedByoVendors(env, tenantId, byoVendorIds).catch(reportedFallback(new Set<string>(), credentialFailure('alerted-vendors', tenantId))),
     loadLowHeadroomVendors(env, tenantId, byoVendorIds),
     loadAlertedConnectionIds(env, tenantId, openRouterConnections.map((c) => c.id)),
   ]);
@@ -788,7 +796,8 @@ export async function providersConnectedInOtherWorkspaces(
         inArray(tenantLlmProviderKeys.provider, providers as readonly string[] as string[]),
       ));
     return rows.map((r) => r.provider).filter(isSupportedProvider);
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/tenantProviderKeyService.ts', operation: 'providersConnectedInOtherWorkspaces', context: { tenantId } });
     return [];
   }
 }

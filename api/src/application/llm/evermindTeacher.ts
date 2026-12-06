@@ -73,7 +73,7 @@ export function teacherRequest(mode: TeacherMode, input: string): DeferredLlmReq
   };
 }
 
-export interface TeacherExemplar {
+interface TeacherExemplar {
   /** The frontier model that actually produced the exemplar. */
   model: string;
   /** The exemplar text to adapt the SSM on. */
@@ -98,7 +98,7 @@ export type TeacherFailureReason =
   | 'exception';
 
 /** The outcome of one teacher call — an exemplar, or the REASON there isn't one. */
-export type TeacherResult =
+type TeacherResult =
   | { ok: true; exemplar: TeacherExemplar }
   | { ok: false; reason: TeacherFailureReason; detail?: string };
 

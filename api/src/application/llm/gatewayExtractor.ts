@@ -16,7 +16,7 @@ import type { LlmComplete } from '../compile';
 import type { Env } from '../../env';
 import { ideProxy, readProxyChoice } from './LlmProxyService';
 
-export interface GatewayExtractorOptions {
+interface GatewayExtractorOptions {
   /** Metering label, so extraction traffic is attributable per caller. */
   useCase?: string;
   /** Reply ceiling. Extraction replies are JSON documents, not prose. */

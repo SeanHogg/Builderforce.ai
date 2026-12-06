@@ -11,6 +11,7 @@
  * workspace on every tick would spend more than the work it measures.
  */
 
+import type { PlanTier } from '@builderforce/spend-contract';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { agentBenchmarkCases } from '../../infrastructure/database/schema';
@@ -32,7 +33,7 @@ export interface BenchmarkSweepResult {
 /** Ask the model one case's prompt and return its answer plus how long it took. */
 async function answerCase(
   env: Env,
-  plan: { effectivePlan: 'free' | 'pro' | 'teams'; premiumOverride: boolean },
+  plan: { effectivePlan: PlanTier; premiumOverride: boolean },
   benchmarkCase: BenchmarkCase,
 ): Promise<{ answer: string; durationMs: number; model: string | null }> {
   const started = Date.now();

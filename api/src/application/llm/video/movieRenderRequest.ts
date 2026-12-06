@@ -28,7 +28,7 @@ export const MAX_SERVER_RENDER_SECONDS = 10 * 60;
 /** Most items one render may place. */
 export const MAX_SERVER_RENDER_ITEMS = 200;
 
-export type MovieRenderBuild = { ok: true; request: MovieRenderRequest } | { ok: false; error: string };
+type MovieRenderBuild = { ok: true; request: MovieRenderRequest } | { ok: false; error: string };
 
 function sourceUrl(source: CanvasVideoSource, tenantId: number, publicOrigin: string): string | null {
   if (source.storageKey) {

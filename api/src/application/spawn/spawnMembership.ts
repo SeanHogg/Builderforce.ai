@@ -19,7 +19,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { settings } from '../../infrastructure/database/schema';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
-import { buildPaymentProvider } from '../../infrastructure/payment';
+import { startCheckout } from '../finance/startCheckout';
 import type { WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
 import { assertCovers } from '../finance/verifiedCheckout';
 import { SPAWN_PLAN } from './spawnCatalog';
@@ -143,20 +143,24 @@ export async function startSpawnMembership(
   env: Env,
   input: { tenantId: number; userId: string; billingEmail?: string | null; appUrl: string; returnTo?: SpawnReturn },
 ): Promise<{ checkoutUrl: string; sessionId: string }> {
-  if (!env.STRIPE_SECRET_KEY) throw new SpawnError('Payments are not configured', 400, 'payments_unavailable');
   await assertSpawnAge(db, env, input.userId);
   const back = spawnReturnUrl(input.appUrl, input.returnTo);
 
-  return buildPaymentProvider(env).createSubscriptionCheckoutSession({
-    amountCents: SPAWN_PLAN.monthlyCents,
-    currency: SPAWN_PLAN.currency,
-    productName: 'Spawn membership',
-    billingEmail: input.billingEmail ?? null,
-    interval: 'month',
-    successUrl: `${back}joined={CHECKOUT_SESSION_ID}`,
-    cancelUrl: `${back}joined=cancelled`,
-    metadata: { purchaseKind: SPAWN_PLAN_KIND, tenantId: String(input.tenantId) },
-    idempotencyKey: `spawn-plan:${input.tenantId}:${new Date().toISOString().slice(0, 10)}`,
+  return startCheckout(env, {
+    notConfigured: () => new SpawnError('Payments are not configured', 400, 'payments_unavailable'),
+    key: `spawn-plan:${input.tenantId}`,
+    daily: true,
+    open: (provider, idempotencyKey) => provider.createSubscriptionCheckoutSession({
+      amountCents: SPAWN_PLAN.monthlyCents,
+      currency: SPAWN_PLAN.currency,
+      productName: 'Spawn membership',
+      billingEmail: input.billingEmail ?? null,
+      interval: 'month',
+      successUrl: `${back}joined={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${back}joined=cancelled`,
+      metadata: { purchaseKind: SPAWN_PLAN_KIND, tenantId: String(input.tenantId) },
+      idempotencyKey,
+    }),
   });
 }
 

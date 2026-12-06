@@ -16,7 +16,7 @@ import { computeRecordedCostMillicents, usageDatabaseOf } from '../../llm/usageL
 import { loadPriceBook, priceForUsage } from '../../llm/catalogView';
 import type { ProxyResult } from '../../llm/proxyTypes';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
-import { RUN_BUDGET_WARN_AT } from '@builderforce/spend-contract';
+import { RUN_BUDGET_WARN_AT, millicentsToUsdString } from '@builderforce/spend-contract';
 import { resolveRunTokenCap, runBudgetUsedShare, type RunLimits, type RunUsage } from '../../../domain/containment/runLimits';
 
 export interface RunSpend {
@@ -43,7 +43,10 @@ export async function readRunTokenCap(db: Db, tenantId: number, executionId: num
       .where(and(eq(executions.id, executionId), eq(executions.tenantId, tenantId))).limit(1);
     const parsed = run?.payload ? JSON.parse(run.payload) as { containmentLimits?: { maxTokens?: unknown } } : null;
     override = parsed?.containmentLimits?.maxTokens;
-  } catch { override = undefined; }
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/runtime/costLoop/runBudget.ts', operation: 'readRunTokenCap' });
+    override = undefined;
+  }
   return resolveRunTokenCap(plan, override);
 }
 
@@ -71,7 +74,7 @@ export const CONVERGE_AT = RUN_BUDGET_WARN_AT;
 export function renderBudget(limits: RunLimits, usage: RunUsage): string {
   const parts: string[] = [];
   if (limits.maxSpendMillicents != null) {
-    parts.push(`~$${(Math.max(0, limits.maxSpendMillicents - usage.spendMillicents) / 100_000).toFixed(2)}`);
+    parts.push(`~$${millicentsToUsdString(Math.max(0, limits.maxSpendMillicents - usage.spendMillicents))}`);
   }
   if (limits.maxTokens != null) parts.push(`~${Math.max(0, limits.maxTokens - (usage.tokens ?? 0))} tokens`);
   if (parts.length === 0) return '';

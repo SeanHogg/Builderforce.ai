@@ -28,7 +28,7 @@ export type HeartbeatOptions = {
  * still lands inside the window (12 min). This is the ONLY liveness source while
  * the socket is open — the relay DO no longer sends its own heartbeat.
  */
-export const RELAY_HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000;
+const RELAY_HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000;
 
 /**
  * Sends a periodic HTTP PATCH heartbeat to keep `lastSeenAt` fresh in the

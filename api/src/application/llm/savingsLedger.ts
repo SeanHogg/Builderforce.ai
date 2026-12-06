@@ -24,7 +24,7 @@ import { isUsageSurface, recordUsageRow, type UsageSavings, type UsageSurface } 
 
 /** What can stand in for a model call. */
 /** local_model is a REAL call on the person's machine (PRD 36), never an avoided one. */
-export type AvoidedCallSource = Exclude<NonNullable<UsageSavings['source']>, 'local_model'>;
+type AvoidedCallSource = Exclude<NonNullable<UsageSavings['source']>, 'local_model'>;
 
 /**
  * A caller-supplied surface, or `web` — the same default the usage ledger records.
@@ -35,7 +35,7 @@ export function normalizeUsageSurface(raw: unknown): UsageSurface {
   return isUsageSurface(raw) ? raw : 'web';
 }
 
-export interface AvoidedCall {
+interface AvoidedCall {
   tenantId: number;
   userId?: string | null;
   projectId?: number | null;

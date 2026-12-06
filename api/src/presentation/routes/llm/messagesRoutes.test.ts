@@ -5,7 +5,7 @@ import type { HonoEnv } from '../../../env';
 const mocks = vi.hoisted(() => ({
   access: {
     tenantId: 7, userId: 'u1', effectivePlan: 'free', premiumOverride: false, isSuperadmin: false,
-    tokenDailyLimitOverride: null, tenantApiKeyId: null, agentHostId: null,
+    tenantUsageOverride: null, tenantApiKeyId: null, agentHostId: null,
   } as Record<string, unknown>,
   caps: vi.fn(),
   gates: vi.fn(),

@@ -36,7 +36,7 @@ import { scoreJob, type ScoredPair } from './scoring';
 export const SPECIALIST_SWEEP_BUDGET_MS = 8 * 60_000;
 
 /** The model calls a pass makes — the gateway in production, fakes in tests. */
-export interface SpecialistEvalPorts {
+interface SpecialistEvalPorts {
   /** One strict-pinned completion; null on any failure or empty answer. */
   complete(model: string, request: SpecialistRequest): Promise<string | null>;
   /** The judge for `judge`-scored jobs, pinned to the job's reference model. */
@@ -66,14 +66,14 @@ export function gatewaySpecialistPorts(env: Env): SpecialistEvalPorts {
   };
 }
 
-export interface SpecialistJobOutcome {
+interface SpecialistJobOutcome {
   jobId: SpecialistJobId;
   status: 'evaluated' | 'insufficient_cases' | 'out_of_time';
   cases: number;
   verdicts: Array<{ model: string; ratio: number | null; change: AdmissionChange | 'unscored' }>;
 }
 
-export interface SpecialistSweepResult {
+interface SpecialistSweepResult {
   skipped: boolean;
   jobs: SpecialistJobOutcome[];
 }

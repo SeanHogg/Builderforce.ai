@@ -70,7 +70,7 @@ export interface AttendanceInput {
   declinedInvite?: boolean;
 }
 
-export interface AttendanceResult extends AttendanceInput {
+interface AttendanceResult extends AttendanceInput {
   verdict: AttendanceVerdict;
   /** How {@link verdict} was arrived at — persisted so a later re-conclude can refresh
    *  an inferred verdict without discarding a human's correction. */
@@ -184,7 +184,7 @@ export interface Reassignment {
 }
 
 /** Why a reassignment pass did nothing. Surfaced so a no-op reads as a decision. */
-export type ReassignmentBlockReason =
+type ReassignmentBlockReason =
   | 'not_granted'      // the workspace/project never granted the authority
   | 'no_absentees'     // everyone expected turned up
   | 'no_agents'        // nobody to hand the work to

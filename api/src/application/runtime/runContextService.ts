@@ -36,7 +36,7 @@ import { projectInTenant } from '../project/projectOwnership';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
 
 /** The minimal write-through store the cognition layer needs, over `run_context_state`. */
-export interface RunContextFactStore {
+interface RunContextFactStore {
   remember(key: string, content: string, opts?: { tags?: string[]; importance?: number; ttlMs?: number }): Promise<void>;
   recall(key: string): Promise<{ content: string } | undefined>;
   forget(key: string): Promise<void>;
@@ -77,7 +77,7 @@ export function runContextFactStore(core: Db, tenantId: number, scope: string): 
   };
 }
 
-export interface BuildRunContextResult {
+interface BuildRunContextResult {
   /** What the surface should send THIS turn (the delta when reconciliation ran). */
   envelope: RunContextEnvelope;
   /** The full, unreconciled assembly — for observability and for `reconcile: false`. */
@@ -88,7 +88,7 @@ export interface BuildRunContextResult {
   reconciled?: ReconciledRunContext;
 }
 
-export interface BuildRunContextOptions extends AssembleRunContextParams {
+interface BuildRunContextOptions extends AssembleRunContextParams {
   /**
    * false → skip reconciliation and return the whole assembly. The right choice for a
    * COLD start (a fresh conversation has been told nothing, so every block is a delta

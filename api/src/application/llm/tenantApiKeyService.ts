@@ -126,7 +126,7 @@ export const SITE_KEY_PREFIX = 'bfr_';
 /** The `client` a site key is minted with (not a device-flow app). */
 export const REPLAY_KEY_CLIENT = 'replay';
 
-export type TenantApiKeyClient = DeviceClient | typeof REPLAY_KEY_CLIENT;
+type TenantApiKeyClient = DeviceClient | typeof REPLAY_KEY_CLIENT;
 
 export interface TenantApiKeyRow {
   id:               string;
@@ -141,7 +141,7 @@ export interface TenantApiKeyRow {
   createdAt:        Date;
 }
 
-export interface MintedTenantApiKey {
+interface MintedTenantApiKey {
   /** Raw `bfk_*` key — only available at mint time. */
   key:        string;
   id:         string;
@@ -545,7 +545,7 @@ export interface TenantApiKeyUsageRow {
   userId:           string | null;
 }
 
-export interface TenantApiKeyUsageSummary {
+interface TenantApiKeyUsageSummary {
   /** Total rows matching the (tenantId, keyId, days) filter. */
   total:            number;
   /** Sum of `total_tokens` across the same window. */

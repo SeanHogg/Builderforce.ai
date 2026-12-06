@@ -7,7 +7,7 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 
 export const normalizeDiscountCode = (value: string): string => value.trim().toUpperCase();
 
-export interface ReservedDiscount {
+interface ReservedDiscount {
   redemptionId: string;
   discountId: string;
   code: string;

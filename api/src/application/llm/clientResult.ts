@@ -25,7 +25,7 @@ import {
  * `bfi-serve`: accepted via `normalizeLocalRuntimeId`, stored as the current id; INF-G019 drops it).
  * Stored provenance always carries the current id.
  */
-export type ClientResultEngine = ServerStampedRuntimeId | LegacyRuntimeId;
+type ClientResultEngine = ServerStampedRuntimeId | LegacyRuntimeId;
 
 
 /** `llm_usage_log.model` is varchar(200); the contract is tighter. */
@@ -64,7 +64,7 @@ export interface ClientSupplied<T> {
   provenance: ClientResultProvenance;
 }
 
-export type ParsedClientResult<T> =
+type ParsedClientResult<T> =
   | ({ ok: true } & ClientSupplied<T>)
   | { ok: false; reason: string };
 

@@ -1,0 +1,11 @@
+{
+  "name": "@builderforce/operations-contract",
+  "version": "2026.12.1",
+  "private": true,
+  "type": "module",
+  "description": "The Operations API wire contract (GET/POST/PATCH /api/admin/operations*): operation modes, groups, views, run results and the margin overview. Declared once: the api routes build these shapes and the SuperAdmin Operations page reads them.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts"
+}

@@ -81,3 +81,4 @@ export {
   type ParsedAnthropicId,
 } from './anthropic.js';
 export { CLOUD_ORDERS, isCloudOrder, type CloudOrder } from './cloudOrder.js';
+export { DEFAULT_MODELS, defaultModelFor, type DefaultModelRole } from './defaultModels.js';

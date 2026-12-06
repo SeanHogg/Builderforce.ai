@@ -19,7 +19,7 @@ import type { Execution } from '../../domain/execution/Execution';
 import type { RunMilestonePhase } from '../brain/ChatTicketService';
 
 /** A ticket lane move (or terminal stamp) driven by an execution. */
-export interface TaskStatusSyncInfo {
+interface TaskStatusSyncInfo {
   tenantId: number; taskId: number; projectId: number;
   fromStatus: string; toStatus: string; terminal: boolean;
   /** WHICH agent moved the lane — the execution's cloud agent ref / host id. */
@@ -27,7 +27,7 @@ export interface TaskStatusSyncInfo {
 }
 
 /** An execution advanced its ticket into a new non-terminal lane. */
-export interface LaneEntryInfo {
+interface LaneEntryInfo {
   tenantId: number; taskId: number; projectId: number; status: string;
   /** The lane the just-completed run was dispatched FOR (stamped in its payload
    *  by the auto-run trigger). Lets the trigger skip a same-lane re-entry loop
@@ -36,15 +36,15 @@ export interface LaneEntryInfo {
   originLaneKey?: string;
 }
 
-export interface NextStatusQuery {
+interface NextStatusQuery {
   projectId: number; fromStatus: string;
 }
 
-export interface RunningStatusQuery {
+interface RunningStatusQuery {
   projectId: number; fromStatus: string; dispatchedLaneKey: string | null;
 }
 
-export interface RunMilestoneInfo {
+interface RunMilestoneInfo {
   tenantId: number; taskId: number; projectId: number; taskType: string;
   agentRef: string | null; executionId: number;
   phase: RunMilestonePhase;
@@ -61,22 +61,22 @@ export interface RunFinalizedInfo {
   status: 'completed' | 'failed'; actAsRole: string | null; laneServed: string | null;
 }
 
-export interface ManagedRunStatusInfo {
+interface ManagedRunStatusInfo {
   tenantId: number; taskId: number; projectId: number; executionId: number;
   status: 'running' | 'completed' | 'failed'; fromStatus: string;
   actAsRole: string | null; laneServed: string | null;
 }
 
-export interface ManagedRunStatusResult {
+interface ManagedRunStatusResult {
   managed: boolean; toStatus: string;
 }
 
-export interface PolicyGateScope {
+interface PolicyGateScope {
   tenantId: number; projectId: number | null; agentRef: string | null;
 }
 
 /** The persistence the service cannot run without. */
-export interface RuntimeRepositories {
+interface RuntimeRepositories {
   executions: IExecutionRepository;
   tasks: ITaskRepository;
   audit: IAuditRepository;

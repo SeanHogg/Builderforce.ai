@@ -27,11 +27,11 @@ import { invalidateTaskAssignees } from '../task/taskAssigneeCache';
 import { membershipChanged } from './membershipChanged';
 import type { TenantService } from './TenantService';
 
-export type MemberRoleChangeScope =
+type MemberRoleChangeScope =
   | { kind: 'tenant_manager'; tenantService: Pick<TenantService, 'changeMemberRole'> }
   | { kind: 'platform_admin'; ipAddress: string | null };
 
-export type MemberRoleChange =
+type MemberRoleChange =
   | { ok: true; tenant: Tenant | null }
   | { ok: false; reason: 'not_member' };
 

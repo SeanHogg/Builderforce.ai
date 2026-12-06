@@ -1,3 +1,4 @@
+import type { PlanTier } from '@builderforce/spend-contract';
 import { TenantPlan, TenantBillingStatus } from '../shared/types';
 
 /**
@@ -25,7 +26,27 @@ import { TenantPlan, TenantBillingStatus } from '../shared/types';
  * a two-value contract that any new tier would have to be added to in all three.
  * This is the one declaration; the others re-export it.
  */
-export type EffectivePlan = 'free' | 'pro' | 'teams';
+export type EffectivePlan = PlanTier;
+
+/**
+ * THE converter from a plan string (the gateway's `EffectivePlan`, a stored `plan`
+ * column, a wire value) to the {@link TenantPlan} enum. Anything that is not
+ * `pro` / `teams` is `free`, so a missing or unknown value can never read as paid.
+ */
+export function parsePlan(raw: string | null | undefined): TenantPlan {
+  if (raw === TenantPlan.TEAMS) return TenantPlan.TEAMS;
+  if (raw === TenantPlan.PRO) return TenantPlan.PRO;
+  return TenantPlan.FREE;
+}
+
+/**
+ * True when the tenant has an ACTIVE paid subscription: billing status `active` on a
+ * plan that is not free. A trial does not count; this gates purchases that need a
+ * real subscription to attach to (Business Phone, Managed AgentHost).
+ */
+export function isActivePayingTenant(tenant: { billingStatus?: string | null; plan?: string | null }): boolean {
+  return tenant.billingStatus === TenantBillingStatus.ACTIVE && tenant.plan !== TenantPlan.FREE;
+}
 
 export interface EffectivePlanInput {
   /** The tenant's nominal plan (free/pro/teams). */

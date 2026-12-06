@@ -19,12 +19,13 @@
  */
 
 import { and, eq, inArray } from 'drizzle-orm';
+import { millicentsToCents } from '../../domain/shared/money';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { ledgerEntries, studioVoiceCloneLicenses, studioVoiceClones } from '../../infrastructure/database/schema';
 import { trustedReturnUrl } from '../shared/trustedReturnUrl';
-import { buildPaymentProvider } from '../../infrastructure/payment';
+import { startCheckout } from '../finance/startCheckout';
 import { bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import { ListingError } from '../marketplace/creationListings';
 import { resolveTakeRateBps } from '../marketplace/listingCommerce';
@@ -34,14 +35,13 @@ import { recordSaleSplit } from '../finance/saleLedger';
 /** What this flow calls itself in checkout metadata. */
 export const VOICE_PURCHASE_KIND = 'marketplace_voice';
 
-const MILLICENTS_PER_CENT = 1000;
 const refuse = (message: string, status: 400 | 403 | 404) => new ListingError(message, status);
 
 type CloneRow = typeof studioVoiceClones.$inferSelect;
 
 /** A voice price in whole cents (a sub-cent price still charges one cent). */
 export function voicePriceCents(clone: Pick<CloneRow, 'priceMillicents'>): number {
-  return clone.priceMillicents <= 0 ? 0 : Math.max(1, Math.ceil(clone.priceMillicents / MILLICENTS_PER_CENT));
+  return clone.priceMillicents <= 0 ? 0 : Math.max(1, millicentsToCents(clone.priceMillicents, 'ceil'));
 }
 
 async function loadPurchasableVoice(db: Db, cloneId: number): Promise<CloneRow | null> {
@@ -95,27 +95,30 @@ export async function startVoiceCheckout(
   const held = await voiceLicenseStatus(db, input.tenantId, clone.id);
   if (held === 'active') throw new ListingError('You already own this', 400);
   if (held !== null) throw new ListingError('You already own a revoked license for this voice; it cannot be bought again', 400);
-  if (!env.STRIPE_SECRET_KEY) throw new ListingError('Payments are not configured on this deployment', 400);
 
   const base = trustedReturnUrl(env, input.returnUrl, '/marketplace/voices');
-  const session = await buildPaymentProvider(env).createOneTimeCheckoutSession({
-    amountCents: priceCents,
-    currency: 'USD',
-    productName: clone.name,
-    billingEmail: input.buyerEmail ?? null,
-    // Only ORIGIN + PATH of the caller's url are kept; the voice id is re-attached
-    // from the row so the return leg knows WHICH purchase to complete.
-    successUrl: `${base.origin}${base.pathname}?checkout={CHECKOUT_SESSION_ID}&voice=${clone.id}`,
-    cancelUrl: `${base.origin}${base.pathname}?checkout=cancelled`,
-    metadata: {
-      purchaseKind: VOICE_PURCHASE_KIND,
-      cloneId: String(clone.id),
-      buyerTenantId: String(input.tenantId),
-      buyerUserId: input.buyerUserId,
-    },
+  const session = await startCheckout(env, {
+    notConfigured: () => new ListingError('Payments are not configured on this deployment', 400),
     // Buyer user and price are part of the key: a different buyer in the same workspace, or
     // the same buyer after a price change, must get a fresh session, never a replay of the old.
-    idempotencyKey: `voice-checkout:${clone.id}:${input.tenantId}:${input.buyerUserId}:${priceCents}`,
+    key: `voice-checkout:${clone.id}:${input.tenantId}:${input.buyerUserId}:${priceCents}`,
+    open: (provider, idempotencyKey) => provider.createOneTimeCheckoutSession({
+      amountCents: priceCents,
+      currency: 'USD',
+      productName: clone.name,
+      billingEmail: input.buyerEmail ?? null,
+      // Only ORIGIN + PATH of the caller's url are kept; the voice id is re-attached
+      // from the row so the return leg knows WHICH purchase to complete.
+      successUrl: `${base.origin}${base.pathname}?checkout={CHECKOUT_SESSION_ID}&voice=${clone.id}`,
+      cancelUrl: `${base.origin}${base.pathname}?checkout=cancelled`,
+      metadata: {
+        purchaseKind: VOICE_PURCHASE_KIND,
+        cloneId: String(clone.id),
+        buyerTenantId: String(input.tenantId),
+        buyerUserId: input.buyerUserId,
+      },
+      idempotencyKey,
+    }),
   });
   return { checkoutUrl: session.checkoutUrl };
 }

@@ -10,7 +10,7 @@ import { TenantPlan } from '../../domain/shared/types';
  * while every turn passed the gate untouched.
  */
 describe('resolveMeterLimits', () => {
-  const free = { effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: null };
+  const free = { effectivePlan: TenantPlan.FREE, tenantUsageOverride: null };
 
   /**
    * EVERY meter, asserted by shape rather than by a fixed-length array. The
@@ -37,11 +37,11 @@ describe('resolveMeterLimits', () => {
   });
 
   it('honours an explicit unlimited override without a superadmin', () => {
-    allUnlimited(resolveMeterLimits({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: -1, isSuperadmin: false }));
+    allUnlimited(resolveMeterLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: -1, isSuperadmin: false }));
   });
 
   it('lifts only the token axis for a positive token override', () => {
-    const limits = resolveMeterLimits({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: 500_000, isSuperadmin: false });
+    const limits = resolveMeterLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: 500_000, isSuperadmin: false });
     expect(limits.tokens).toBe(-1);         // an explicit grant is not undercut by the monthly cap
     expect(limits.ingestion).toBeGreaterThan(0);  // a different axis stays capped
     expect(limits.cloudRuns).toBeGreaterThan(0);

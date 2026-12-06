@@ -15,7 +15,7 @@ export interface BatchSettleContext {
 }
 
 /** What the provider answered for one job. */
-export interface BatchCompletion {
+interface BatchCompletion {
   /** The model's text (OpenAI-shape `choices[0].message.content`). */
   content: string;
   /** The model that answered. */

@@ -2041,7 +2041,24 @@
     "message": "Die gesuchte Seite existiert nicht oder wurde verschoben.",
     "home": "Zurück zur Startseite"
   },
+  "modelRoutingAnalytics": {
+    "title": "Gelerntes Modell-Routing",
+    "subtitle": "Modelle, geordnet nach ihrer tatsächlichen Leistung je Aufgabenart — die Reihenfolge, mit der der Router neue Läufe startet.",
+    "scopeTenant": "Dieser Arbeitsbereich",
+    "scopeGlobal": "Global",
+    "loading": "Wird geladen…",
+    "empty": "Noch keine Routing-Daten. Sobald Cloud-Läufe enden, wird jeder bewertet und das beste Modell je Aufgabenart hier gelernt. Bis dahin gilt die kuratierte Standardreihenfolge.",
+    "colModel": "Modell",
+    "colScore": "Ø Bewertung",
+    "colMerge": "Merge-Rate",
+    "colRuns": "Läufe",
+    "colCost": "Ø Kosten",
+    "updated": "Aktualisiert {when} · Geltungsbereich {scope}"
+  },
   "common": {
+    "schedule": {
+      "manualProcessing": "Läuft, wenn ein Betreiber fällige Arbeit verarbeitet. Es wird nicht nach einer Uhr ausgelöst."
+    },
     "unfiled": "Nicht abgelegt",
     "deleteRoadmapItemConfirm": "Dieses Roadmap-Element löschen?",
     "removeAgentFromProjectConfirm": "„{name}“ aus diesem Projekt entfernen? Die agentenspezifischen Fähigkeiten werden gelöscht.",
@@ -16621,7 +16638,7 @@
       "releaseNotes": "Neuerungen",
       "salesLeads": "Sales-Leads",
       "salesCommissions": "Verkaufsprovisionen",
-      "cron": "Geplante Läufe",
+      "operations": "Betrieb",
       "broadcasts": "Ankündigungen",
       "llmRatings": "Bewertungen",
       "visitorFlow": "Besucherfluss",
@@ -17438,93 +17455,116 @@
         "governance": "Sicherheit, Architektur & Governance"
       }
     },
-    "cron": {
-      "title": "Geplante Läufe",
-      "subtitle": "Cloudflare liefert Cron-Trigger an den Worker, nie an eine URL. Erzwinge hier einen Lauf, statt auf das Arbeits-Gate zu warten.",
-      "forceNote": "Ein Lauf von hier umgeht das KV-Arbeits-Gate und verschiebt den Mindestintervall-Timer nicht – ein erzwungener Lauf verzögert also nie den nächsten echten Tick. Um das Gate selbst zu testen, nutze „Ausstehende Arbeit signalisieren“.",
-      "gate": {
-        "heading": "KV-Arbeits-Gate",
-        "checkedAt": "Geprüft {at}",
-        "wouldRun": "Der nächste Tick würde den Datenbank-Durchlauf ausführen",
-        "wouldSkip": "Der nächste Tick würde übersprungen – Postgres bleibt schlafend",
-        "reason": {
-          "signal": "ein Schreibvorgang hat ausstehende Arbeit signalisiert",
-          "floor": "das Mindestintervall ist abgelaufen",
-          "idle": "nichts signalisiert und das Mindestintervall ist nicht fällig",
-          "kv-unavailable": "KV ist nicht erreichbar, das Gate lässt daher durch",
-          "due": "ein Zeitplan wurde vor dem Mindestintervall fällig"
-        },
-        "floorInterval": "Mindestintervall",
-        "overridden": "überschrieben",
-        "lastFloor": "Letzter Mindest-Durchlauf",
-        "nextFloor": "Nächster Mindest-Durchlauf",
-        "never": "Nie",
-        "asap": "Nächster Tick",
-        "explainIdle": "Ein untätiges Gate bedeutet nicht, dass nichts aussteht. Das Signal wird nur gesetzt, wenn ein Ticket seine Gates tatsächlich passiert – ein Board voller blockierter Tickets signalisiert also nichts und wartet auf den Mindest-Durchlauf.",
-        "kvUnbound": "AUTH_CACHE_KV ist nicht gebunden – das Gate lässt durch und jeder Tick führt den Durchlauf aus.",
-        "signalled": "Ausstehende Arbeit signalisiert – der nächste geplante Tick führt den Durchlauf aus.",
-        "nextDue": "Nächster fälliger Zeitplan",
-        "noSchedules": "Nichts aktiviert",
-        "dueState": {
-          "none": "kein Zeitplan aktiviert",
-          "future": "wartend",
-          "due": "jetzt fällig",
-          "stuck": "blockiert"
-        }
+    "operations": {
+      "title": "Betrieb",
+      "subtitle": "Nichts hier läuft nach einer Uhr. Verarbeite fällige Arbeit und starte Wartung von Hand; die Datenbank wacht nur bei echtem Datenverkehr oder bei deiner Aktion auf.",
+      "run": "Ausführen",
+      "running": "Läuft…",
+      "runGroup": "▶ Gruppe ausführen",
+      "runDueNow": "▶ Fälliges jetzt ausführen",
+      "toggle": "{key} ein- oder ausschalten",
+      "status": { "on": "Ein", "off": "Aus" },
+      "mode": {
+        "event": "Ereignis",
+        "lazy": "beim Lesen",
+        "manual": "manuell"
       },
-      "actions": {
-        "runFrequent": "▶ 5-Minuten-Tick ausführen",
-        "signal": "⚑ Ausstehende Arbeit signalisieren",
-        "run": "Ausführen",
-        "runGroup": "▶ Gruppe ausführen",
-        "running": "Läuft…",
-        "toggle": "{sweep} ein- oder ausschalten"
+      "group": {
+        "due": "Fällige Arbeit",
+        "maintenance": "Wartung",
+        "insights": "Insights",
+        "billing": "Abrechnung",
+        "integrations": "Integrationen",
+        "comms": "Kommunikation",
+        "agents": "Agenten"
       },
-      "cadence": {
-        "frequent": "Häufiger Tick",
-        "daily": "Täglich",
-        "weekly-mon": "Wöchentlich (Montag)",
-        "weekly-fri": "Wöchentlich (Freitag)",
-        "manual": "Manuell (auf Abruf)",
-        "manualNoCron": "kein Zeitplan, läuft bei Aufrufen oder über Jetzt ausführen",
-        "everyFiveMinutes": "alle 5 Minuten (mit Arbeits-Gate)"
-      },
-      "table": {
-        "sweep": "Lauf",
-        "description": "Aufgabe",
-        "lastRun": "Letzter erzwungener Lauf",
-        "enabled": "Aktiv"
+      "groupHint": {
+        "due": "Kundenseitige Zeitpläne, die warten, bis du sie verarbeitest.",
+        "maintenance": "Aufbewahrung, Vacuum, Speichermessung und Aufräumen.",
+        "insights": "Aggregationen, Labels, Warnungen und Zusammenfassungen.",
+        "billing": "Pro Monat idempotent, ein später Lauf holt also nach.",
+        "integrations": "Synchronisierungen und Health-Checks verbundener Dienste.",
+        "comms": "Erinnerungen, Benachrichtigungen und Release-Zusammenfassungen.",
+        "agents": "Startet echte Agenten-Läufe und verbraucht Tokens."
       },
       "badge": {
         "dispatches": "startet Agenten-Läufe",
         "unavailable": "in dieser Umgebung deaktiviert",
-        "paused": "vom Betreiber pausiert"
+        "paused": "vom Betreiber pausiert",
+        "stale": "Lauf überfällig"
       },
-      "status": {
-        "on": "Ein",
-        "off": "Aus"
-      },
-      "outcome": {
-        "ok": "OK in {ms} ms",
-        "noop": "nichts zu tun",
+      "lastRun": {
+        "never": "Nie ausgeführt",
+        "ok": "OK",
         "failed": "Fehlgeschlagen",
-        "timedOut": "Läuft nach {ms} ms noch – Ergebnis in den Logs prüfen",
-        "skipped": "Übersprungen (deaktiviert)"
+        "unfinished": "Nicht beendet",
+        "byOperator": "von {actor}",
+        "trigger": {
+          "manual": "von einem Betreiber",
+          "event": "durch ein Ereignis",
+          "lazy": "beim Lesen",
+          "group": "in einem Gruppenlauf"
+        }
       },
-      "result": {
-        "heading": "{target} erzwungen:",
-        "summary": "{ok} von {total} Läufen in {ms} ms abgeschlossen · {dispatched} Agenten-Läufe gestartet"
+      "progress": {
+        "pending": "Wartet",
+        "running": "Läuft…",
+        "ok": "Fertig",
+        "failed": "Fehlgeschlagen",
+        "skipped": "Übersprungen"
+      },
+      "skipped": {
+        "disabled": "deaktiviert",
+        "unavailable": "in dieser Umgebung nicht verfügbar",
+        "afterFailed": "{after} ist fehlgeschlagen"
       },
       "confirm": {
-        "title": "Geplanten Lauf erzwingen?",
-        "dispatch": "„{target}“ auszuführen startet echte Agenten-Läufe in allen Workspaces ({count} der ausgewählten Läufe verteilen Arbeit). Das verbraucht Tokens und ist kein Probelauf.",
+        "title": "Abläufe ausführen, die Agenten starten?",
+        "dispatch": "„{target}“ auszuführen startet echte Agenten-Läufe in allen Workspaces ({count} der ausgewählten Abläufe verteilen Arbeit). Das verbraucht Tokens und ist kein Probelauf.",
         "confirmLabel": "Jetzt ausführen"
       },
-      "stall": {
-        "heading": "{count, plural, one {Geplante Arbeit ist blockiert — # Zeitplantabelle} other {Geplante Arbeit ist blockiert — # Zeitplantabellen}}",
-        "since": "Blockiert seit {since}, beobachtet in {observations, plural, one {# Durchlauf} other {# Durchläufen}}.",
-        "explain": "Diese Zeilen sind seit mehr als einem vollen Mindestintervall fällig — jeder Sweep, der sie abarbeiten könnte, ist also bereits mindestens einmal gelaufen und hat es nicht getan. Das Gate behandelt sie nicht mehr als fällig, weil es sonst die Datenbank bei jedem Tick wecken würde; sie laufen jetzt nur noch im Mindestintervall-Sweep. Prüfen Sie unten, ob der zuständige Sweep pausiert ist oder fehlschlägt.",
-        "overdue": "fällig {due}, {overdue} überfällig"
+      "indicators": {
+        "workWaiting": "Wartende Arbeit",
+        "since": "seit {when}",
+        "nothingWaiting": "Nichts wartet",
+        "due": "Fällige Zeitpläne",
+        "dueSince": "{count, plural, one {# fällig seit {time}} other {# fällig seit {time}}}",
+        "nothingDue": "Nichts fällig",
+        "nextDue": "Nächster fälliger Zeitplan",
+        "noneArmed": "Nichts aktiviert"
+      },
+      "stalled": {
+        "heading": "{count, plural, one {# blockierter Zeitplan} other {# blockierte Zeitpläne}}",
+        "explain": "Diese Zeitpläne sind seit langer Zeit überfällig. Führe die Gruppe „Fällige Arbeit“ aus oder prüfe, ob der zugehörige Ablauf aktiv ist und nicht fehlschlägt.",
+        "since": "blockiert seit {when}"
+      },
+      "margin": {
+        "heading": "Marge in diesem Monat",
+        "month": "{month}",
+        "target": "Ziel {pct}",
+        "plan": "Tarif",
+        "revenue": "Umsatz",
+        "cost": "Kosten",
+        "marginPct": "Marge",
+        "belowTarget": "unter Ziel",
+        "belowTargetHeading": "Mandanten unter Ziel",
+        "noneBelow": "Kein Mandant liegt unter dem Ziel.",
+        "databasesHeading": "Datenbankgröße",
+        "dbUsage": "{used} von {cap} ({pct})",
+        "cloudflareLink": "Cloudflare-Dashboard",
+        "neonLink": "Neon-Dashboard",
+        "planName": {
+          "free": "Free",
+          "pro": "Pro",
+          "teams": "Teams",
+          "agenthost": "Managed AgentHost",
+          "api": "API"
+        },
+        "project": {
+          "core": "Core",
+          "operational": "Operativ",
+          "apps": "Apps"
+        }
       }
     },
     "broadcasts": {

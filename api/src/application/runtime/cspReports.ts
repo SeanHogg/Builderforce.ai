@@ -26,7 +26,7 @@ export const CSP_REPORT_RPM = 60;
 
 export const CSP_REPORT_CONTENT_TYPES = ['application/csp-report', 'application/reports+json'] as const;
 
-export interface CspViolationRecord {
+interface CspViolationRecord {
   /** Hostname of the blocked URL, or a CSP keyword (`inline`, `eval`, …), or `other`. */
   blocked: string;
   /** The effective directive (`connect-src`, `script-src-elem`, …), or `unknown`. */
@@ -35,7 +35,7 @@ export interface CspViolationRecord {
   documentPath: string | null;
 }
 
-export type CspReportOutcome =
+type CspReportOutcome =
   | { outcome: 'accepted'; records: CspViolationRecord[] }
   | { outcome: 'unsupported_media_type' }
   | { outcome: 'too_large' }

@@ -47,7 +47,7 @@ export type VendorApiKeyEnv = {
   [K in keyof VendorEnv]-?: Exclude<VendorEnv[K], null | undefined> extends string ? K : never
 }[keyof VendorEnv] & string;
 
-export interface OpenAICompatibleVendorOptions {
+interface OpenAICompatibleVendorOptions {
   /** Registry id (must be a member of {@link VendorId}). */
   id: VendorId;
   /** Full chat-completions URL, e.g. `https://api.groq.com/openai/v1/chat/completions`. */

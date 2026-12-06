@@ -11,6 +11,7 @@
  * reader actually sees. None of them carries English of its own.
  */
 
+import { centsToDecimalString, type PlanTier } from '@builderforce/spend-contract';
 import { BRAND, QUOTABLE_IDS } from './content/brand';
 import { COMPARE_ARENAS, type CompetitorSeo } from './content/compare';
 import { contentKey, rawList, type CopyReader } from './content/copy';
@@ -453,7 +454,7 @@ export function compareSchema(t: CopyReader) {
 /** Pricing page: Product with Offers + FAQ + BreadcrumbList */
 export function pricingSchema(t: CopyReader, pricing?: {
   currency: string;
-  plans: Array<{ id: 'free' | 'pro' | 'teams'; name: string; monthly: number; minimumSeats: number; ctaHref: string }>;
+  plans: Array<{ id: PlanTier; name: string; monthly: number; minimumSeats: number; ctaHref: string }>;
 }) {
   const offers = pricing?.plans.map((plan) => ({
     '@type': 'Offer',
@@ -903,7 +904,7 @@ export function publishedAgentSchema(agent: {
         provider: { '@id': `${BRAND.url}/#organization` },
         offers: {
           '@type': 'Offer',
-          price: (cents / 100).toFixed(2),
+          price: centsToDecimalString(cents),
           priceCurrency: 'USD',
           ...(agent.priceUnit ? { unitText: agent.priceUnit } : {}),
         },

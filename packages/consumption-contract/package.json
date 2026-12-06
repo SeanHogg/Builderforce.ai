@@ -1,0 +1,17 @@
+{
+  "name": "@builderforce/consumption-contract",
+  "version": "2026.12.1",
+  "private": true,
+  "type": "module",
+  "description": "The consumption-meter contract — the ONE registry of every metered resource (key, unit kind, period, i18n label key) and the wire shape of a meter snapshot. Declared once: the api builds GET /api/consumption from it, the frontend's sidebar usage meter renders from it. Adding a meter is one registry entry.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.18"
+  }
+}

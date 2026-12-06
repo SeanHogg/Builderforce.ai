@@ -9,8 +9,8 @@
  */
 import { and, eq, gte, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { getTenantUsageTotalsForEnv } from './tokenUsage';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
+import { isDailyCapExhausted } from './dailyCapGate';
 import { recordUsageRow, resolvePaidOverflowCapMillicents, usageRequestCountSql, type RecordUsageRow } from './usageLedger';
 import { raiseProviderAuthAlertsFromFailovers } from './byoCredentialAlerting';
 import { USAGE_WINDOW_DAYS } from './openRouterConnectionService';
@@ -124,16 +124,14 @@ export async function isPaidOverflowExhausted(
   access: Pick<TenantAccess, 'isSuperadmin' | 'paidOverflowDailyCap' | 'effectivePlan' | 'tenantId'>,
 ): Promise<boolean> {
   if (access.isSuperadmin) return false;
-  const cap = resolvePaidOverflowCapMillicents(access.paidOverflowDailyCap, access.effectivePlan);
-  if (cap < 0) return false; // unlimited
-  try {
-    // Shared per-tenant cached totals (see tokenUsage) — not a SUM per request.
-    const totals = await getTenantUsageTotalsForEnv(env, access.tenantId);
-    return Math.max(0, totals.paidOverflowMillicents) >= cap;
-  } catch (error) {
-    reportCaughtError(error, { source: 'application/llm/gatewayUsageLog.ts', operation: 'isPaidOverflowExhausted' });
-    return false; // fail open — never let the cap query break a request
-  }
+  return isDailyCapExhausted({
+    env,
+    tenantId: access.tenantId,
+    cap: resolvePaidOverflowCapMillicents(access.paidOverflowDailyCap, access.effectivePlan),
+    bucket: 'paidOverflowMillicents',
+    source: 'application/llm/gatewayUsageLog.ts',
+    operation: 'isPaidOverflowExhausted',
+  });
 }
 
 /**
@@ -162,7 +160,7 @@ export async function findRecentIdempotentUsage(
 }
 
 /** One provider's BYO usage over a trailing window, as the provider cards show it. */
-export interface ByoProviderUsage {
+interface ByoProviderUsage {
   periodDays: number;
   requests: number;
   tokens: number;
@@ -187,7 +185,7 @@ export async function byoUsageByProvider(env: Env, tenantId: number): Promise<Ma
       AND byo_provider IS NOT NULL
       AND created_at >= NOW() - (${USAGE_WINDOW_DAYS} || ' days')::interval
     GROUP BY byo_provider
-  `).catch(() => ({ rows: [] }));
+  `).catch(reportedFallback({ rows: [] }, { source: 'application/llm/gatewayUsageLog.ts', operation: 'byoUsageByProvider', context: { tenantId } }));
   return new Map(
     (usageResult.rows as Array<Record<string, unknown>>).map((row) => [String(row.provider), {
       periodDays: USAGE_WINDOW_DAYS,

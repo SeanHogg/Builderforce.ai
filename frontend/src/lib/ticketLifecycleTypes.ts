@@ -1,3 +1,5 @@
+import type { PlanTier } from '@builderforce/spend-contract';
+
 /** Why a ticket will / will not auto-run its assigned agent (board triage). */
 export type AutoRunReason =
   | 'will_run'
@@ -216,7 +218,7 @@ export interface LifecycleTenantTokens {
   dailyLimit: number;
   usageMonth: number;
   monthlyLimit: number;
-  effectivePlan: 'free' | 'pro' | 'teams';
+  effectivePlan: PlanTier;
 }
 
 /** How the ticket came into existence — `manager_card` is a grooming card that is

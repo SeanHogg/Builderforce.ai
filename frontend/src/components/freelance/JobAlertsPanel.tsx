@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { createJobAlert, deleteJobAlert, listJobAlerts, updateJobAlert, type JobAlert } from '@/lib/freelance/jobSeeker';
 import { faultMessage } from '@/lib/apiClient';
+import { ManualScheduleNote } from '@/components/ui/ManualScheduleNote';
 const card: React.CSSProperties = {
   background: 'var(--bg-base)', border: '1px solid var(--border-subtle)',
   borderRadius: 'var(--radius-lg)', padding: 18,
@@ -82,7 +83,8 @@ export function JobAlertsPanel() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={card}>
         <div style={{ fontSize: 'var(--font-size-body)', fontWeight: 700, color: 'var(--text-primary)' }}>{t('newTitle')}</div>
-        <p style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', margin: '4px 0 12px' }}>{t('newSubtitle')}</p>
+        <p style={{ fontSize: 'var(--font-size-small)', color: 'var(--text-muted)', margin: '4px 0 4px' }}>{t('newSubtitle')}</p>
+        <div style={{ marginBottom: 12 }}><ManualScheduleNote /></div>
         <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
           <input style={input} placeholder={t('namePlaceholder')} value={draft.name}
             onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} />

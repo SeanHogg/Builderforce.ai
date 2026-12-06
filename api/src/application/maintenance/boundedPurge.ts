@@ -47,7 +47,7 @@ export function boundedDelete(db: Db, table: PgTable, expired: SQL): PurgeStatem
   return db.delete(table).where(sql`ctid = any(array(select ctid from ${table} where ${expired} limit ${PURGE_BATCH_ROWS}))`);
 }
 
-export interface NamedPurge {
+interface NamedPurge {
   name: string;
   statement: PurgeStatement;
 }

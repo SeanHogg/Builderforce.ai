@@ -1,21 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Env } from '../../env';
-import { applyCronControls, cronSweepEnabled, readCronControls, writeCronControl } from './cronControls';
-import type { CronSweepDef } from './cronSweepRunner';
+import { cronSweepEnabled, readCronControls, writeCronControl } from './cronControls';
 
-const def = (key: string, available?: (env: Env) => boolean): CronSweepDef => ({
-  key, cadence: 'frequent', description: `${key} test sweep`, available, run: async () => null,
-});
-
-describe('cron controls', () => {
-  it('defaults every unmentioned sweep on and composes with environment availability', () => {
+describe('operation controls', () => {
+  it('defaults every unmentioned operation on, and honours an explicit off', () => {
     expect(cronSweepEnabled({}, 'manager')).toBe(true);
-    const [off, envOff] = applyCronControls(
-      [def('manager'), def('demo-reseed', () => false)],
-      { manager: false },
-    );
-    expect(off!.available!({} as Env)).toBe(false);
-    expect(envOff!.available!({} as Env)).toBe(false);
+    expect(cronSweepEnabled({ manager: false }, 'manager')).toBe(false);
+    expect(cronSweepEnabled({ manager: false }, 'demo-reseed')).toBe(true);
   });
 
   it('fails open when KV is absent or contains invalid data', async () => {

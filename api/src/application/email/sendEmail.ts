@@ -218,7 +218,7 @@ export async function verifyUnsubscribeToken(secret: string, token: string): Pro
  * unsubscribes, which is what CAN-SPAM requires. Routing it through the app would
  * make the opt-out depend on the SPA booting.
  */
-export async function buildUnsubscribeUrl(env: Env, email: string): Promise<string> {
+async function buildUnsubscribeUrl(env: Env, email: string): Promise<string> {
   const token = await signUnsubscribeToken(env.JWT_SECRET, email);
   const apiOrigin = env.INTERNAL_API_BASE_URL ?? 'https://api.builderforce.ai';
   return `${apiOrigin.replace(/\/$/, '')}/api/email-preferences/unsubscribe?token=${encodeURIComponent(token)}`;

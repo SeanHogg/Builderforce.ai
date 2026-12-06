@@ -11,14 +11,14 @@
  * trace on the server. Every other frame type passes through unchanged.
  */
 
-export type DispatchFrameError =
+type DispatchFrameError =
   | 'task_required'
   | 'task_title_required'
   | 'execution_id_invalid'
   | 'task_id_invalid'
   | 'payload_invalid';
 
-export type ValidateDispatchFrameResult =
+type ValidateDispatchFrameResult =
   | { ok: true; frame: unknown }
   | { ok: false; error: DispatchFrameError };
 

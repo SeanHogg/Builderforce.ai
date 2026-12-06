@@ -1,42 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminApi, type AuditLogEntry } from '@/lib/adminApi';
 import { downloadText } from '@/lib/download';
-import { AdminError, AdminLoading, errText } from '@/components/admin/adminShared';
+import { AdminError, AdminLoading, errText, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
 
 export default function AuditLogPanel() {
   const { fmtDateTime } = useAdminFormat();
   const t = useTranslations('admin');
-  const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
-  const [auditTotal, setAuditTotal] = useState(0);
   const [auditEventFilter, setAuditEventFilter] = useState('');
   const [auditOffset, setAuditOffset] = useState(0);
   const [auditExporting, setAuditExporting] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
   // Keep the latest filter available to reload without forcing a re-fetch on
-  // every keystroke — reload only re-runs when the offset changes.
+  // every keystroke — the fetch only re-runs when the offset changes or reload() is called.
   const eventFilterRef = useRef(auditEventFilter);
   eventFilterRef.current = auditEventFilter;
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError('');
-    adminApi
-      .auditLog({ event: eventFilterRef.current || undefined, limit: 50, offset: auditOffset })
-      .then((r) => {
-        setAuditEntries(r.entries);
-        setAuditTotal(r.total);
-      })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setLoading(false));
-  }, [auditOffset]);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  const { data, loading, error, reload, setError } = useAdminData(
+    () => adminApi.auditLog({ event: eventFilterRef.current || undefined, limit: 50, offset: auditOffset }),
+    [auditOffset],
+  );
+  const auditEntries: AuditLogEntry[] = data?.entries ?? [];
+  const auditTotal = data?.total ?? 0;
 
   if (loading && auditEntries.length === 0) return <AdminLoading />;
 

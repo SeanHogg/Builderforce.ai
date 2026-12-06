@@ -40,7 +40,7 @@ import { parseJsonOr } from '../../domain/shared/json';
  */
 
 /** A human directing execution, or the platform running its own machinery. */
-export type ExecutionAuthorityKind = 'human' | 'system';
+type ExecutionAuthorityKind = 'human' | 'system';
 
 export interface ExecutionAuthority {
   kind: ExecutionAuthorityKind;

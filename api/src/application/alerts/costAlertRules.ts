@@ -24,7 +24,7 @@ export const RUN_OUTLIER_HISTORY_DAYS = 30;
 export const RUN_OUTLIER_MIN_SAMPLES = 20;
 export const RUN_OUTLIER_MIN_USD = 0.5;
 
-export interface SpendSpikeVerdict {
+interface SpendSpikeVerdict {
   spike: boolean;
   medianUsd: number;
   thresholdUsd: number;

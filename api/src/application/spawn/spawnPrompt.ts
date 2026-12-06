@@ -18,13 +18,13 @@ const MAX_ERROR_CHARS = 600;
 const MAX_HISTORY = 8;
 const MAX_HISTORY_CHARS = 1_500;
 
-export interface SpawnPlaceScript {
+interface SpawnPlaceScript {
   path: string;
   kind: string;
   source: string;
 }
 
-export interface SpawnPlaceSnapshot {
+interface SpawnPlaceSnapshot {
   /** The Explorer tree, one `path [Class]` per line, as the plugin lists it. */
   tree: string;
   scripts: SpawnPlaceScript[];
@@ -32,12 +32,12 @@ export interface SpawnPlaceSnapshot {
   errors: string[];
 }
 
-export interface SpawnTurn {
+interface SpawnTurn {
   role: 'player' | 'spawn';
   text: string;
 }
 
-export interface SpawnBuildRequest {
+interface SpawnBuildRequest {
   prompt: string;
   place: SpawnPlaceSnapshot;
   history: SpawnTurn[];

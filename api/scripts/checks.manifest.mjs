@@ -64,6 +64,10 @@ export default [
   // only: the whole-repository total is too slow for a guard. It re-runs itself under tsx (agent-runtime's install).
   ['check:code-size', '../../scripts/measure-code-size.mjs', '--check', '--scopes'],
   ['check:rerun-with-tsx', '../../scripts/lib/rerunWithTsx.test.mjs'],
+  // Zero-cost-platform §3.2: a Durable Object accepts WebSockets hibernatably (HibernatingRoom), never with a raw
+  // `.accept()` that pins it in memory. The rule's own test runs next to it (plain node:test).
+  ['check:do-accept', 'check-do-accept.mjs'],
+  ['check:do-accept-rule', 'lib/doAccept.test.mjs'],
   ['check:shape-lint', 'check-shape-lint.mjs'],
   ['check:tenant-column', 'check-tenant-column.mjs'],
   ['check:polymorphic-fk', 'check-polymorphic-fk.mjs'],

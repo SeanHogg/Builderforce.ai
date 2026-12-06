@@ -329,7 +329,7 @@ export function isLiveLearnTarget(head: ProjectEvermindHead): boolean {
 }
 
 /** One target that received a contribution in a fan-out. */
-export interface EvermindContribution {
+interface EvermindContribution {
   projectId: number;
   ref: string | null;
   version: number;
@@ -371,7 +371,7 @@ export async function contributeTextToProjectEverminds(
 }
 
 /** Minimal R2 slice we use for writing model versions (keeps this mockable). */
-export interface ArtifactWriteStore {
+interface ArtifactWriteStore {
   put(key: string, value: ArrayBuffer | string): Promise<unknown>;
 }
 
@@ -703,7 +703,7 @@ export const QUARANTINE_FAILURE_STREAK = 3;
 
 /** Outcome of a benchmark-gated enable attempt. `ok:false` carries WHY so the route
  *  (and UI) can tell the operator the head isn't fit to serve yet. */
-export type SetInferenceResult =
+type SetInferenceResult =
   | { ok: true; inferenceEnabled: boolean }
   | { ok: false; reason: 'not_ready'; readiness: EvermindServeReadiness };
 
@@ -1055,7 +1055,7 @@ export async function getProjectEvermindActivity(
  * How a single enqueued contribution ended up. `pending` is transient; `merged` and
  * `dropped` are terminal, so a poller has a defined stopping condition.
  */
-export type ProjectEvermindContributionState = 'pending' | 'merged' | 'dropped' | 'unknown';
+type ProjectEvermindContributionState = 'pending' | 'merged' | 'dropped' | 'unknown';
 
 /**
  * The status of ONE contribution, from enqueue through to what the merge made of it.
@@ -1066,7 +1066,7 @@ export type ProjectEvermindContributionState = 'pending' | 'merged' | 'dropped' 
  * teacher fault is a `merged` row carrying a `skipReason`: the contribution DID learn,
  * un-distilled, which is exactly what the ring records.
  */
-export interface ProjectEvermindContributionStatus {
+interface ProjectEvermindContributionStatus {
   contributionId: number;
   state: ProjectEvermindContributionState;
   /** 'text' = a run/exemplar — the only value written today. 'delta' (a pre-diffed
@@ -1350,19 +1350,19 @@ export async function getProjectEvermindContributions(
 }
 
 /** A scored recall match — a recent contribution plus its 0..1 relevance to a task. */
-export type ProjectEvermindValidateMatch = RankedEvermindRecall;
+type ProjectEvermindValidateMatch = RankedEvermindRecall;
 
 /** How a Validate ranking was produced: the model's own SSM embedding (semantic recall,
  *  matching what inference actually retrieves) or a lexical TF-cosine fallback used when
  *  the model/coordinator can't be reached. */
-export type ProjectEvermindRecallMethod = 'embedding' | 'lexical';
+type ProjectEvermindRecallMethod = 'embedding' | 'lexical';
 
 /**
  * The Validate result: for a candidate task prompt, which of the project Evermind's
  * learned memories would answer it (ranked, best first), plus the id of the top
  * match. Read-only preview — never teaches or merges.
  */
-export interface ProjectEvermindValidateResult {
+interface ProjectEvermindValidateResult {
   prompt: string;
   version: number;
   seeded: boolean;
@@ -1462,7 +1462,7 @@ export async function validateProjectEvermindRecall(
 }
 
 /** One recalled memory for a Brain reply — a learned exemplar + its relevance. */
-export interface ProjectEvermindRecallItem {
+interface ProjectEvermindRecallItem {
   id: number;
   text: string;
   score: number;
@@ -1473,7 +1473,7 @@ export interface ProjectEvermindRecallItem {
 
 /** The reply-time recall payload the Brain run loop consumes (mirrors brain-embedded
  *  `EvermindRecallResult`): the project's learning posture + the recalled memories. */
-export interface ProjectEvermindRecallResult {
+interface ProjectEvermindRecallResult {
   seeded: boolean;
   version: number;
   mode: ProjectEvermindMode;
@@ -1670,7 +1670,7 @@ export interface MemoryExtractEntry {
 /** Outcome of an extract-memories run: which keys were absorbed (queued for learning),
  *  which were skipped and why, and the merged version after a single closing flush — so
  *  the caller only compacts entries the model has actually taken in. */
-export interface MemoryExtractResult {
+interface MemoryExtractResult {
   /** Keys accepted into the learn queue — the safe-to-compact set. */
   absorbed: string[];
   /** Number of accepted memories written to project facts on explicit import. */

@@ -5,6 +5,7 @@
  * Part of the `modelPool` split (see `modelPool.ts`, the public barrel).
  */
 
+import { isPaidPlan } from '@builderforce/spend-contract';
 import { QWEN4_35B_A3B } from './vendors/openRouterModelIds';
 import { autoRoutableModelsByTier } from './vendors';
 import type { EffectivePlan } from '../../domain/tenant/effectivePlan';
@@ -229,7 +230,7 @@ export const PRO_FREE_ATTEMPT_BUDGET = 5;
  * free coding pool) explicitly and never consult this.
  */
 export function freeAttemptBudgetForPlan(effectivePlan: EffectivePlan): number {
-  return effectivePlan === 'free' ? FREE_ATTEMPT_BUDGET : PRO_FREE_ATTEMPT_BUDGET;
+  return !isPaidPlan(effectivePlan) ? FREE_ATTEMPT_BUDGET : PRO_FREE_ATTEMPT_BUDGET;
 }
 
 /**

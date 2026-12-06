@@ -58,7 +58,7 @@ export interface SemanticEntryMeta {
 interface SemanticEntry { e: number[]; r: string; t: number; m?: SemanticEntryMeta }
 
 /** One candidate a lookup scored, best first. */
-export interface SemanticCandidate {
+interface SemanticCandidate {
   response: string;
   score: number;
   meta: SemanticEntryMeta | undefined;

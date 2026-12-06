@@ -30,7 +30,7 @@ import { lateSteerRetryPredicate } from './lateSteerStore';
 export const REAP_BATCH_LIMIT = 100;
 
 /** ISO cutoffs for each stale category, computed once per tick by the reaper. */
-export interface StaleCutoffs {
+interface StaleCutoffs {
   running: string;
   cloudRunning: string;
   queued: string;
@@ -43,7 +43,7 @@ export interface StaleCutoffs {
   liveRunsStartedAfter: string;
 }
 
-export interface StalePredicates {
+interface StalePredicates {
   /** Hung self-hosted HOST runs (cloud runs have their own, tighter, category). */
   hostRunning: SQL;
   /** Cloud run candidates silent past the 90s pull floor (per-surface ceiling applied later). */
@@ -86,7 +86,7 @@ export function stalePredicates(c: StaleCutoffs): StalePredicates {
   };
 }
 
-export type StaleProbe = Record<StaleCategory, boolean>;
+type StaleProbe = Record<StaleCategory, boolean>;
 
 /**
  * The probe's whole answer: the stale categories, plus whether any run is still in flight.
@@ -99,7 +99,7 @@ export type StaleProbe = Record<StaleCategory, boolean>;
  * for up to 72 hours) is excluded on purpose: nothing about it changes on a timer, and counting
  * it would hold the gate open for days on a question nobody has answered.
  */
-export interface StaleWorkProbe extends StaleProbe {
+interface StaleWorkProbe extends StaleProbe {
   liveRuns: boolean;
   lateSteerRetries: boolean;
   /** MK-09-D2. Not a stale category: it must not wake the other sweeps, but it must not be skipped by the idle return. */

@@ -21,7 +21,7 @@ export interface TenantMemberProps {
   seatKind: SeatKind;
 }
 
-export interface TenantProps {
+interface TenantProps {
   id: TenantId;
   name: string;
   slug: string;

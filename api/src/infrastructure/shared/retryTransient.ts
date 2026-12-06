@@ -23,6 +23,21 @@ export interface RetryTransientOptions {
 const DEFAULT_ATTEMPTS = 3;
 const DEFAULT_BASE_DELAY_MS = 120;
 
+/**
+ * The ONE exponential-backoff formula: `base * factor ** attempt`, optionally capped.
+ * `attempt` is 0-based (the delay after the first failure is `base`). Pure, with no
+ * jitter — durable schedules (a stored "retry at" time) want a deterministic curve;
+ * {@link retryTransient} adds its own jitter for in-process sleeps.
+ */
+export function exponentialBackoffMs(
+  attempt: number,
+  opts: { baseMs: number; capMs?: number; factor?: number; maxExponent?: number },
+): number {
+  const exponent = Math.min(Math.max(0, Math.floor(attempt) || 0), opts.maxExponent ?? 30);
+  const raw = opts.baseMs * (opts.factor ?? 2) ** exponent;
+  return opts.capMs === undefined ? raw : Math.min(raw, opts.capMs);
+}
+
 export async function retryTransient<T>(
   operation: () => Promise<T>,
   isTransient: (error: unknown) => boolean,
@@ -38,7 +53,7 @@ export async function retryTransient<T>(
       if (attempt >= attempts - 1 || !isTransient(error)) throw error;
       // Exponential backoff with jitter so two racing writers do not re-collide
       // in lockstep on the retry.
-      const delay = base * 2 ** attempt + Math.floor(Math.random() * base);
+      const delay = exponentialBackoffMs(attempt, { baseMs: base }) + Math.floor(Math.random() * base);
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }

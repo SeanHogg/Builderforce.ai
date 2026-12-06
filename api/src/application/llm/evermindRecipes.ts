@@ -29,7 +29,7 @@ import {
 
 /** The canonical recipe ids. Kept in lockstep with `frontend/src/lib/evermindRecipes.ts`. */
 export const EVERMIND_RECIPE_IDS = ['coding', 'assistant', 'docs', 'seed-published', 'blank'] as const;
-export type EvermindRecipeId = (typeof EVERMIND_RECIPE_IDS)[number];
+type EvermindRecipeId = (typeof EVERMIND_RECIPE_IDS)[number];
 
 /** The recipe applied when creation supplies an unknown/missing id. */
 export const DEFAULT_EVERMIND_RECIPE: EvermindRecipeId = 'coding';
@@ -43,7 +43,7 @@ export function toEvermindRecipeId(x: unknown): EvermindRecipeId {
   return isEvermindRecipeId(x) ? x : DEFAULT_EVERMIND_RECIPE;
 }
 
-export interface EvermindRecipeInput {
+interface EvermindRecipeInput {
   recipe: EvermindRecipeId;
   /** Frontier-LLM teacher to distil runs through (any gateway model id). Applied
    *  only for the starter-base recipes; ignored when seeding a published model. */
@@ -55,7 +55,7 @@ export interface EvermindRecipeInput {
 }
 
 /** Why a published model could not be copied into a project base. */
-export type SeedFromPublishedRefusal = 'unconfigured' | 'invalid_slug' | 'not_published' | 'artifact_missing' | 'malformed';
+type SeedFromPublishedRefusal = 'unconfigured' | 'invalid_slug' | 'not_published' | 'artifact_missing' | 'malformed';
 
 /** The status each refusal answers with — decided here, once, not by regex on the sentence at a route. */
 const SEED_FROM_PUBLISHED_STATUS: Readonly<Record<SeedFromPublishedRefusal, 400 | 404 | 503>> = {
@@ -80,7 +80,7 @@ export class SeedFromPublishedError extends Error {
   }
 }
 
-export interface SeedFromPublishedResult {
+interface SeedFromPublishedResult {
   version: number;
 }
 

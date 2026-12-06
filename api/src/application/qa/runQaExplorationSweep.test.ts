@@ -40,4 +40,15 @@ describe('runQaExplorationSweep', () => {
     expect(updates[1]?.nextRunAt).toBeInstanceOf(Date);
     expect(res.rearmed).toBe(1);
   });
+
+  it('regression: malformed cron string does not abort the QA sweep', async () => {
+    // The malformed row comes FIRST: before the safe wrapper, its throw escaped the loop and the
+    // schedules behind it never ran. The sweep must finish, report it, and disable only that row.
+    const { db, updates } = fakeDb([schedule('bad', 'not a cron'), schedule('after-1', '0 9 * * *'), schedule('after-2', '*/15 * * * *')]);
+    await expect(runQaExplorationSweep({} as Env, db)).resolves.toMatchObject({ rearmed: 2 });
+    expect(updates).toHaveLength(3);
+    expect(updates[0]).toMatchObject({ enabled: false, nextRunAt: null, lastStatus: 'invalid_cron' });
+    expect(updates[1]?.enabled).toBeUndefined();
+    expect(updates[2]?.enabled).toBeUndefined();
+  });
 });

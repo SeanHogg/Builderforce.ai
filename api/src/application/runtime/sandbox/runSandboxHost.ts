@@ -25,13 +25,13 @@ import { reportedFallback } from '../../observability/caughtErrorReporter';
 export type RunSandboxKind = 'container' | 'actions';
 
 /** The prep tick's answer: the sandbox the run has (or none), or a wait the cursor must carry to the next tick. */
-export type SandboxPrepared =
+type SandboxPrepared =
   | { kind: RunSandboxKind | undefined }
   | { wait: SandboxOpenWait; delayMs: number }
   | { refused: { code: string; error: string } };
 
 /** What the host needs to know about the run. */
-export interface SandboxRun {
+interface SandboxRun {
   executionId: number;
   tenantId: number;
   projectId: number;

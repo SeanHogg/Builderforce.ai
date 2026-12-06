@@ -16,7 +16,7 @@ import { isPlatformOperator } from '../tenant/platformOperator';
 import { REPLAY_TOOL_IDS } from './replayToolCatalog';
 import { PLATFORM_OPERATOR_TOOL_IDS } from './platformOperatorTools';
 
-export interface BuiltinToolFeatureGate {
+interface BuiltinToolFeatureGate {
   feature: PlanFeature;
   tools: readonly string[];
 }

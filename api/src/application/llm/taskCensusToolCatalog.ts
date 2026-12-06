@@ -34,7 +34,7 @@ const N = { type: 'number' } as const;
 const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required });
 
 export const TASK_CENSUS_GROUP_BY = ['status', 'type', 'parent', 'assignee'] as const;
-export type TaskCensusGroupBy = (typeof TASK_CENSUS_GROUP_BY)[number];
+type TaskCensusGroupBy = (typeof TASK_CENSUS_GROUP_BY)[number];
 
 /** Most `groups` one census returns; the rest are summed into `otherGroups`. A parent
  *  or assignee breakdown on a big board can have hundreds of keys. */
@@ -68,7 +68,7 @@ function countBy(rows: readonly Json[], by: TaskCensusGroupBy): Array<[string, n
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
-export interface TaskCensus {
+interface TaskCensus {
   scope: string;
   total: number;
   byStatus: Record<string, number>;

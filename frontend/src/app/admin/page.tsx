@@ -12,7 +12,7 @@ import { adminSubHref, resolveAdminRoute } from '@/lib/adminGroups';
 import { TenantApiKeysAdminTab } from '@/components/admin/TenantApiKeysAdminTab';
 import { LlmTracesPanel } from './LlmTracesPanel';
 import HealthPanel from '@/components/admin/panels/HealthPanel';
-import CronPanel from '@/components/admin/panels/CronPanel';
+import OperationsPanel from '@/components/admin/operations/OperationsPanel';
 import BillingPanel from '@/components/admin/panels/BillingPanel';
 import UsagePanel from '@/components/admin/panels/UsagePanel';
 import LlmRatingsPanel from '@/components/admin/panels/LlmRatingsPanel';
@@ -57,7 +57,7 @@ import EmailDeliveriesPanel from '@/components/admin/panels/EmailDeliveriesPanel
 // ADMIN_GROUP_META), so one flat registry covers every sub-view.
 const ADMIN_PANELS: Record<string, () => React.JSX.Element> = {
   health: HealthPanel,
-  cron: CronPanel,
+  operations: OperationsPanel,
   outcomes: OutcomeMetricsPanel,
   directory: UsersPanel,
   creationSessions: CreationSessionsPanel,

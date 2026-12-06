@@ -62,7 +62,7 @@ const PERIOD_MS = PERIOD_DAYS * DAY_MS;
 /** Most installs one sweep tick closes. Bounds the cron's subrequest cost. */
 const SWEEP_BATCH = 40;
 
-export interface PeriodClose {
+interface PeriodClose {
   installId: string;
   units: number;
   chargeCents: number;
@@ -93,7 +93,21 @@ export async function closeMeteredPeriod(
   // Cross-tenant: the sweep has no tenant of its own, and a close is addressed by
   // the install rather than by the workspace it belongs to. `scheduled_sweep` is
   // the reason exactly — this runs with no session and no caller.
-  const [row] = await db
+  const [row] = await selectInstallsToClose(db)
+    .where(acrossTenants(
+      tenantExtensionInstalls,
+      'scheduled_sweep',
+      eq(tenantExtensionInstalls.id, installId),
+    ))
+    .limit(1);
+  if (!row) return null;
+  return closeLoadedPeriod(db, env, row);
+}
+
+/** The install + package + version + buyer a close needs, in ONE joined read, so a sweep
+ *  loads a whole page of installs with one query instead of one read per install. */
+function selectInstallsToClose(db: Db) {
+  return db
     .select({
       install: tenantExtensionInstalls,
       pkg: extensionPackages,
@@ -103,15 +117,17 @@ export async function closeMeteredPeriod(
     .from(tenantExtensionInstalls)
     .innerJoin(extensionPackages, eq(extensionPackages.id, tenantExtensionInstalls.packageId))
     .innerJoin(extensionVersions, eq(extensionVersions.id, tenantExtensionInstalls.versionId))
-    .innerJoin(tenants, eq(tenants.id, tenantExtensionInstalls.tenantId))
-    .where(acrossTenants(
-      tenantExtensionInstalls,
-      'scheduled_sweep',
-      eq(tenantExtensionInstalls.id, installId),
-    ))
-    .limit(1);
-  if (!row) return null;
+    .innerJoin(tenants, eq(tenants.id, tenantExtensionInstalls.tenantId));
+}
 
+interface InstallToClose {
+  install: typeof tenantExtensionInstalls.$inferSelect;
+  pkg: typeof extensionPackages.$inferSelect;
+  version: typeof extensionVersions.$inferSelect;
+  buyer: typeof tenants.$inferSelect;
+}
+
+async function closeLoadedPeriod(db: Db, env: Env, row: InstallToClose): Promise<PeriodClose | null> {
   const { install, pkg, buyer } = row;
   // `none` means a free install and there is nothing to meter. A `cancelled` one
   // is closed on the way out (see `cancelPlan`) and must not be closed again
@@ -229,7 +245,7 @@ async function moveWatermark(db: Db, tenantId: number, installId: string, to: Da
     .where(scopedToTenant(tenantExtensionInstalls, tenantId, eq(tenantExtensionInstalls.id, installId)));
 }
 
-export interface BillingSweepResult {
+interface BillingSweepResult {
   considered: number;
   closed: number;
   billedCents: number;
@@ -260,9 +276,9 @@ export async function runExtensionBillingSweep(
   const db = deps.db ?? buildDatabase(env);
   const cutoff = new Date(nowMs - PERIOD_MS);
 
-  const due = await db
-    .select({ id: tenantExtensionInstalls.id })
-    .from(tenantExtensionInstalls)
+  // ONE joined read for the whole page: each close gets its install, package and buyer
+  // handed to it rather than re-reading them per install.
+  const due = await selectInstallsToClose(db)
     .where(acrossTenants(
       tenantExtensionInstalls,
       'scheduled_sweep',
@@ -285,9 +301,11 @@ export async function runExtensionBillingSweep(
     .limit(SWEEP_BATCH);
 
   const result: BillingSweepResult = { considered: due.length, closed: 0, billedCents: 0, uninvoiced: 0 };
-  for (const row of due) {
+  // Closes stay sequential on purpose: each places a payment-processor call, and the
+  // page is bounded by SWEEP_BATCH to cap the cron's subrequest cost.
+  for (const loaded of due) {
     try {
-      const close = await closeMeteredPeriod(db, env, row.id);
+      const close = await closeLoadedPeriod(db, env, loaded);
       if (!close) continue;
       if (close.billed) {
         result.closed += 1;
@@ -297,7 +315,7 @@ export async function runExtensionBillingSweep(
     } catch (error) {
       reportCaughtError(error, {
         source: 'application/developer/extensionBilling.ts',
-        operation: `runExtensionBillingSweep:${row.id}`,
+        operation: `runExtensionBillingSweep:${loaded.install.id}`,
       });
     }
   }
@@ -384,7 +402,8 @@ export async function setSubscriptionState(
     ))
     .returning({ id: tenantExtensionInstalls.id, tenantId: tenantExtensionInstalls.tenantId });
 
-  for (const row of rows) await invalidateInstalls(env, row.tenantId);
+  // One invalidation per distinct tenant, issued together rather than one await per row.
+  await Promise.all([...new Set(rows.map((r) => r.tenantId))].map((tenantId) => invalidateInstalls(env, tenantId)));
   return rows.length;
 }
 

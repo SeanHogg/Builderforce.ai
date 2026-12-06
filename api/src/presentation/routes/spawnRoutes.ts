@@ -20,7 +20,8 @@ import { parseBody, z, zNonEmptyString } from './requestBody';
 import { spawnAccount, spawnPriceList } from '../../application/spawn/spawnAccount';
 import { recordBirthMonth } from '../../application/spawn/spawnAge';
 import { completeSpawnMembership, startSpawnMembership } from '../../application/spawn/spawnMembership';
-import { completeSpawnTopUp, startSpawnTopUp } from '../../application/spawn/spawnTopUp';
+import { completePrepaidPack, startPrepaidPack } from '../../application/billing/prepaidPacks';
+import { spawnPackProduct } from '../../application/spawn/spawnPacks';
 import { runSpawnBuild } from '../../application/spawn/spawnBuild';
 import { synapseInstallers } from '../../application/desktop/synapseInstallers';
 import { startSpawnTrial } from '../../application/spawn/spawnTrial';
@@ -109,12 +110,12 @@ export function createSpawnRoutes(db: Db): Hono<HonoEnv> {
 
   router.post('/tokens', requireRole(TenantRole.MANAGER), async (c) => {
     const body = await parseBody(c, PackBody);
-    return c.json(await startSpawnTopUp(db, c.env as Env, { ...who(c), packId: body.packId, appUrl: appUrl(c) }));
+    return c.json(await startPrepaidPack(db, c.env as Env, spawnPackProduct, { ...who(c), packId: body.packId, appUrl: appUrl(c) }));
   });
 
   router.post('/tokens/complete', requireRole(TenantRole.MANAGER), async (c) => {
     const body = await parseBody(c, SessionBody);
-    return c.json(await completeSpawnTopUp(db, c.env as Env, { tenantId: who(c).tenantId, checkoutSessionId: body.sessionId }));
+    return c.json(await completePrepaidPack(db, c.env as Env, spawnPackProduct, { tenantId: who(c).tenantId, checkoutSessionId: body.sessionId }));
   });
 
   // The builder. The body is the plugin's place snapshot; `readBuildRequest` bounds it.

@@ -51,7 +51,7 @@ export interface LiveRunsQuery {
   taskRuns?: number | 'all';
 }
 
-export interface ActiveRunRow {
+interface ActiveRunRow {
   id: number;
   status: string;
   taskId: number;
@@ -66,7 +66,7 @@ export interface ActiveRunRow {
   createdAt: Date | string;
 }
 
-export interface LiveRunsResponse {
+interface LiveRunsResponse {
   version: string;
   unchanged?: true;
   active?: Array<ActiveRunRow & { kind: 'cloud' | 'on-prem'; elapsedMs: number | null }>;

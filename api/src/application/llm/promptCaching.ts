@@ -35,7 +35,7 @@ import { isVolatileContent } from '@seanhogg/builderforce-memory/handoff';
  * gateway selects `'1h'` only when the caller passes `_builderforce.cacheTtl:'1h'`
  * (see {@link resolveCacheTtl} in LlmProxyService) — otherwise the 5-min default.
  */
-export type CacheTtl = '5m' | '1h';
+type CacheTtl = '5m' | '1h';
 
 const EPHEMERAL = { type: 'ephemeral' as const };
 const EPHEMERAL_1H = { type: 'ephemeral' as const, ttl: '1h' as const };

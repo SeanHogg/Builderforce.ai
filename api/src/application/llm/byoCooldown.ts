@@ -25,17 +25,18 @@
  */
 
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
 import { getOrSetCached, invalidateCached, setCached } from '../../infrastructure/cache/readThroughCache';
 import type { CacheEnv } from '../../infrastructure/cache/readThroughCache';
 
 /** Narrow env slice — mirrors `CooldownEnv` / `VendorHealthEnv`. */
-export interface ByoCooldownEnv {
+interface ByoCooldownEnv {
   AUTH_CACHE_KV?: KVNamespace;
   CACHE_L2_KV?: string;
 }
 
 /** A stored bench. `until` is epoch-ms; `strikes` drives the doubling ladder. */
-export interface ByoCooldownRecord {
+interface ByoCooldownRecord {
   until: number;
   strikes: number;
   /** Why the model was benched — surfaced in the `cooled` routing metadata. */
@@ -64,7 +65,7 @@ const byoCooldownKey = (tenantId: number, vendor: string, model: string): string
  */
 export function byoCooldownTtlSeconds(strikes: number): number {
   const n = Math.max(1, Math.floor(strikes) || 1);
-  return Math.min(BASE_TTL_SECONDS * 2 ** (n - 1), MAX_TTL_SECONDS);
+  return exponentialBackoffMs(n - 1, { baseMs: BASE_TTL_SECONDS, capMs: MAX_TTL_SECONDS });
 }
 
 const finiteNum = (v: string | null): number | null => {

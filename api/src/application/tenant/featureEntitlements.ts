@@ -5,6 +5,7 @@ import {
   type PlanFeature,
 } from '../../domain/tenant/planFeatures';
 import { TenantPlan } from '../../domain/shared/types';
+import { parsePlan } from '../../domain/tenant/effectivePlan';
 import type { Env } from '../../env';
 import { resolveIsSuperadmin } from '../../infrastructure/auth/superadminFlag';
 import { resolveTenantPlan } from './tenantPlanSnapshot';
@@ -53,12 +54,8 @@ export function resolveAllFeatureEntitlements(input: {
   return { entitled, requiredPlan };
 }
 
-/** Map the gateway's string effectivePlan to the plan enum. */
-export function toTenantPlan(ep: 'free' | 'pro' | 'teams'): TenantPlan {
-  if (ep === 'pro') return TenantPlan.PRO;
-  if (ep === 'teams') return TenantPlan.TEAMS;
-  return TenantPlan.FREE;
-}
+/** Kept for `preDispatchGates.test.ts`, which pins this export; the converter is {@link parsePlan}. */
+export { parsePlan as toTenantPlan };
 
 /**
  * Resolve a caller's entitlement to `feature` — plan + superadmin + comped override +
@@ -85,7 +82,7 @@ export async function resolveFeatureEntitlement(
   ]);
   return evaluateFeatureEntitlement({
     feature,
-    effectivePlan: toTenantPlan(access.effectivePlan),
+    effectivePlan: parsePlan(access.effectivePlan),
     premiumOverride: access.premiumOverride,
     isSuperadmin,
     heldFeatures,

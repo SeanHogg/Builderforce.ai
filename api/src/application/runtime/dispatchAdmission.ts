@@ -74,7 +74,7 @@ export async function findLiveExecutionForTask(
   return findLiveExecution([...rows].reverse());
 }
 
-export interface PreAdmitArgs {
+interface PreAdmitArgs {
   tenantId: number;
   taskId: number;
   actingUserId?: string | null;
@@ -98,7 +98,7 @@ export async function preAdmitRun(env: Env, db: Db, args: PreAdmitArgs): Promise
   }
 }
 
-export interface AdmitAfterInsertArgs {
+interface AdmitAfterInsertArgs {
   tenantId: number;
   taskId: number;
   executionId: number;
@@ -144,7 +144,7 @@ async function rankAdmission(db: Db | Tx, args: AdmitAfterInsertArgs): Promise<A
 /** How long an admission waits for its tenant's lock before dropping to the (reported) unlocked fallback. */
 const ADMISSION_LOCK_TIMEOUT = '5s';
 
-export interface AdmitCloudRunArgs {
+interface AdmitCloudRunArgs {
   tenantId: number;
   taskId: number;
   executionId: number;
@@ -289,14 +289,14 @@ export function admissionRefusalOf(result: unknown): AdmissionRefusal | null {
 }
 
 /** A refused dispatch, in the shape `dispatchCloudRunForTask` returns (structurally a `CloudDispatchOutcome`). */
-export interface AdmissionOutcome {
+interface AdmissionOutcome {
   executionId: null;
   refusal: { reason: 'already_running' | 'concurrent_run_limit'; message: string };
   /** An AUTONOMOUS caller's refusal: no failed run was left for the circuit breaker, and the ticket stays eligible. */
   deferred?: true;
 }
 
-export interface AdmissionOutcomeContext {
+interface AdmissionOutcomeContext {
   tenantId: number;
   taskId: number;
   cloudAgentRef: string;

@@ -35,9 +35,8 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  */
 import type { Env } from '../../env';
 import { buildDatabase } from '../../infrastructure/database/connection';
-import {
-  ceremonySchedules, marketingCampaigns, qaSchedules, reportSchedules, socialCampaigns, workflowTriggers,
-} from '../../infrastructure/database/schema';
+import { marketingCampaigns, socialCampaigns } from '../../infrastructure/database/schema';
+import { DUE_SCHEDULE_KINDS } from '../schedule/dueScheduleKinds';
 import { and, eq, inArray, isNotNull, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { dueStatuses, type CampaignKind } from '../shared/campaignLifecycle';
 
@@ -193,7 +192,7 @@ export function cronGateIsBound(env: CronSignalEnv): boolean {
  * it and {@link publishNextDue} decides what to raise from it — so the boundary
  * between "due" and "stuck" can never drift between the gate and the diagnostic.
  */
-export type ScheduleDueState = 'none' | 'future' | 'due' | 'stuck';
+type ScheduleDueState = 'none' | 'future' | 'due' | 'stuck';
 
 export function classifyDueTime(nextDueMs: number | null, nowMs: number, intervalMs: number): ScheduleDueState {
   if (nextDueMs == null) return 'none';
@@ -202,7 +201,7 @@ export function classifyDueTime(nextDueMs: number | null, nowMs: number, interva
 }
 
 /** One armed schedule row that has been due for longer than a floor interval. */
-export interface StalledSchedule {
+interface StalledSchedule {
   /** Schedule table the overdue row lives in (see SCHEDULE_SOURCES). */
   table: string;
   /** The row's `next_run_at`, epoch-ms. */
@@ -212,7 +211,7 @@ export interface StalledSchedule {
 }
 
 /** What the cron panel needs to tell "idle" from "jammed". */
-export interface ScheduleStallReport {
+interface ScheduleStallReport {
   /** Epoch-ms the CURRENT stall was first seen — carried across ticks, so this is
    *  "jammed since", not "noticed this tick". */
   firstDetectedMs: number;
@@ -271,7 +270,7 @@ export async function signalPendingWorkIfDueWithin(
   return true;
 }
 
-export interface CronGateDecision {
+interface CronGateDecision {
   /** Whether this tick should run the Postgres fan-out. */
   run: boolean;
   /** Why it runs (or is idle) — logged so the gate's behaviour is observable. */
@@ -457,13 +456,12 @@ const campaignArmed = (kind: CampaignKind, status: AnyColumn): SQL => inArray(st
  * to the gate and waited for the floor sweep.
  */
 const SCHEDULE_SOURCES = [
-  { name: 'workflow_triggers', table: workflowTriggers, nextRunAt: workflowTriggers.nextRunAt, armed: flagged(workflowTriggers.enabled) },
-  { name: 'ceremony_schedules',table: ceremonySchedules,nextRunAt: ceremonySchedules.nextRunAt,armed: flagged(ceremonySchedules.enabled) },
-  { name: 'report_schedules',  table: reportSchedules,  nextRunAt: reportSchedules.nextRunAt,  armed: flagged(reportSchedules.isEnabled) },
-  { name: 'qa_schedules',      table: qaSchedules,      nextRunAt: qaSchedules.nextRunAt,      armed: flagged(qaSchedules.enabled) },
+  // The cron-schedule tables come from the `dueSchedules` registry (the sweeps' own kinds), so a
+  // scheduled surface added there is probed here without a second list.
+  ...DUE_SCHEDULE_KINDS.map((kind) => ({ name: kind.name, table: kind.table, nextRunAt: kind.nextRunAt, armed: flagged(kind.enabled) })),
   { name: 'marketing_campaigns', table: marketingCampaigns, nextRunAt: marketingCampaigns.scheduledAt, armed: campaignArmed('email', marketingCampaigns.status) },
   { name: 'social_campaigns',    table: socialCampaigns,    nextRunAt: socialCampaigns.scheduledAt,    armed: campaignArmed('social', socialCampaigns.status) },
-] as const;
+];
 
 /**
  * Publish the earliest armed `next_run_at` across every schedule table to KV, so the
@@ -488,7 +486,7 @@ const SCHEDULE_SOURCES = [
  * platform, so any table whose earliest armed row is overdue by more than one floor
  * interval is written to the stall report and logged (rate-limited).
  */
-export interface NextDuePublication {
+interface NextDuePublication {
   /** The due time handed to the gate, epoch-ms: the earliest armed `next_run_at` across every
    *  schedule table among rows NOT yet stuck (see {@link classifyDueTime}). */
   earliestMs: number | null;

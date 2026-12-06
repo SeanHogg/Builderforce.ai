@@ -16,7 +16,7 @@ function fakeDb(results: unknown[][]): Db {
   return { select: () => makeChain() } as unknown as Db;
 }
 
-const freeTenant = { plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null };
+const freeTenant = { plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null };
 const freeCap = PLAN_LIMITS[TenantPlan.FREE].maxConcurrentCloudRuns;
 
 describe('plan limits for concurrent cloud runs (PRD 09 D8)', () => {
@@ -32,8 +32,8 @@ describe('plan limits for concurrent cloud runs (PRD 09 D8)', () => {
   });
 
   it('a -1 token override lifts the cap (a superadmin is lifted by the shared tenant-cap policy, below)', () => {
-    expect(resolveConcurrentCloudRuns({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: -1 })).toBe(-1);
-    expect(resolveConcurrentCloudRuns({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: null })).toBe(freeCap);
+    expect(resolveConcurrentCloudRuns({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: -1 })).toBe(-1);
+    expect(resolveConcurrentCloudRuns({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: null })).toBe(freeCap);
   });
 });
 
@@ -63,7 +63,7 @@ describe('enforceConcurrentRunCap', () => {
   });
 
   it('an unlimited plan skips the live-run count entirely', async () => {
-    const unlimited = { ...freeTenant, tokenDailyLimitOverride: -1 };
+    const unlimited = { ...freeTenant, tenantUsageOverride: -1 };
     expect((await enforceConcurrentRunCap(fakeDb([[unlimited], [], [{ n: 999 }]]), 1)).allowed).toBe(true);
   });
 

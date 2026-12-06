@@ -70,7 +70,7 @@ function markerExtra(metadata: string | null): Record<string, unknown> {
   }
 }
 
-export type AdvisorInviteResult = (AdvisoryThreadState & { tenantId: number }) | { error: string };
+type AdvisorInviteResult = (AdvisoryThreadState & { tenantId: number }) | { error: string };
 
 /**
  * The only act that admits the thread to aiContext. Does not lower the stored

@@ -11,7 +11,7 @@
 import { isFreeModelId } from '@builderforce/model-catalog';
 import { tierForModel, vendorForModel, vendorRunsOnDevice } from './vendors';
 
-export type CostSource = 'estimated' | 'unpriced';
+type CostSource = 'estimated' | 'unpriced';
 
 /** A model that legitimately costs nothing: a free-tier catalog entry or one on the tenant's own hardware. */
 function isFreeToServe(model: string): boolean {

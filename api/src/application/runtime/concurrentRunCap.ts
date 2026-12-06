@@ -75,7 +75,7 @@ export async function liveCloudExecutionIds(db: Db | Tx, tenantId: number): Prom
   return rows.map((r) => r.id);
 }
 
-export type ConcurrentRunCapResult = MonthlyTenantCapResult;
+type ConcurrentRunCapResult = MonthlyTenantCapResult;
 
 /** May this tenant start ONE more cloud run right now? Fails open on any lookup error. */
 export async function enforceConcurrentRunCap(

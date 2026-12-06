@@ -17,7 +17,7 @@
  *  for an abandoned job). Measured from the first renewal for it, reset by a job-free check. */
 export const JOB_KEEPALIVE_MAX_MS = 60 * 60_000;
 
-export interface KeepAliveDecision {
+interface KeepAliveDecision {
   /** Renew the activity timer (true) or stop the container (false). */
   keep: boolean;
   /** The keep-alive start to persist; null = clear it. */

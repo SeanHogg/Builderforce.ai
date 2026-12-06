@@ -53,7 +53,7 @@ type AdaptTokenizer = Parameters<typeof adaptAndDiff>[1];
 export type EvermindAdaptation = AdaptResult | null;
 
 /** What the coordinator records about one entry's learning step. */
-export interface EvermindDistilledEntry {
+interface EvermindDistilledEntry {
   /** The diff to merge, or null when nothing was trainable. */
   adapted: EvermindAdaptation;
   /** True when a frontier teacher's exemplar is what was learned. */
@@ -81,7 +81,7 @@ export interface EvermindDistilledEntry {
 
 /** Where a deferred teacher's answer goes back to: the project coordinator that queued
  *  the entry, with the entry's own provenance. */
-export interface TeacherDeferral {
+interface TeacherDeferral {
   db: Db;
   projectId: number;
   chatId?: number | null;

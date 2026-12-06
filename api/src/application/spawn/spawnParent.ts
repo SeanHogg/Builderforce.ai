@@ -6,7 +6,7 @@
  * flow with two differences: the checkout returns to the parent page (`spawnReturn`),
  * and it is pre-filled with the grown-up's email from the trial. Nothing here
  * grants anything by itself — memberships and tokens still arrive only through
- * `completeSpawnMembership` / `completeSpawnTopUp`, verified against the processor.
+ * `completeSpawnMembership` / `completePrepaidPack`, verified against the processor.
  */
 import { eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
@@ -15,7 +15,9 @@ import { users } from '../../infrastructure/database/schema';
 import { spawnPriceList } from './spawnAccount';
 import { completeSpawnMembership, getSpawnMembership, startSpawnMembership, type SpawnMembershipStatus } from './spawnMembership';
 import { readSpawnParentToken, type SpawnParentGrant } from './spawnParentLink';
-import { completeSpawnTopUp, startSpawnTopUp } from './spawnTopUp';
+import { completePrepaidPack, startPrepaidPack } from '../billing/prepaidPacks';
+import { spawnPackProduct } from './spawnPacks';
+import type { SpawnReturn } from './spawnReturn';
 import { spawnTrialView } from './spawnTrial';
 import { spawnWallet } from './spawnWallet';
 
@@ -71,16 +73,17 @@ export async function completeParentMembership(db: Db, env: Env, input: { token:
 
 export async function startParentTopUp(db: Db, env: Env, input: { token: string; packId: string; appUrl: string }) {
   const grant = await grantOf(env, input.token);
-  return startSpawnTopUp(db, env, {
+  const returnTo: SpawnReturn = { kind: 'parent', token: input.token };
+  return startPrepaidPack(db, env, spawnPackProduct, {
     ...grant,
     packId: input.packId,
     appUrl: input.appUrl,
     billingEmail: await billingEmail(db, env, grant.tenantId),
-    returnTo: { kind: 'parent', token: input.token },
+    returnTo,
   });
 }
 
 export async function completeParentTopUp(db: Db, env: Env, input: { token: string; sessionId: string }) {
   const grant = await grantOf(env, input.token);
-  return completeSpawnTopUp(db, env, { tenantId: grant.tenantId, checkoutSessionId: input.sessionId });
+  return completePrepaidPack(db, env, spawnPackProduct, { tenantId: grant.tenantId, checkoutSessionId: input.sessionId });
 }

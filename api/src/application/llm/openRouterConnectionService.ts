@@ -395,7 +395,7 @@ export async function openRouterConnectionUsage(
   return attributeUsageToConnections(connections, await openRouterModelUsage(env, tenantId));
 }
 
-export interface UpsertOpenRouterConnectionInput {
+interface UpsertOpenRouterConnectionInput {
   /** Omit to CREATE; supply to update that connection in place. */
   id?: number;
   label: string;
@@ -407,7 +407,7 @@ export interface UpsertOpenRouterConnectionInput {
   clearKey?: boolean;
 }
 
-export type UpsertFailure =
+type UpsertFailure =
   | 'label_required'
   | 'models_required'
   | 'too_many_models'
@@ -416,7 +416,7 @@ export type UpsertFailure =
   | 'duplicate_label'
   | 'not_found';
 
-export type UpsertResult =
+type UpsertResult =
   | { ok: true; connection: OpenRouterConnection }
   | { ok: false; reason: UpsertFailure };
 

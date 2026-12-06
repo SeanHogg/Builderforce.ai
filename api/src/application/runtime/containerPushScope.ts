@@ -17,7 +17,7 @@
 const FLUSH = '0000';
 const COMMAND = /^([0-9a-f]{40}|[0-9a-f]{64}) ([0-9a-f]{40}|[0-9a-f]{64}) (\S+)$/;
 
-export interface RefUpdate {
+interface RefUpdate {
   readonly ref: string;
   readonly newSha: string;
 }

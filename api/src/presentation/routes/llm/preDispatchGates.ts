@@ -11,8 +11,9 @@ import type { Context } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { getLimits } from '../../../domain/tenant/PlanLimits';
+import { hasUnlimitedUsageOverride } from '../../../domain/tenant/limitResolver';
+import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import type { ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
-import { toTenantPlan } from '../../../application/tenant/featureEntitlements';
 import {
   createCacheIdempotencyStore,
   IDEMPOTENCY_KEY_HEADER,
@@ -36,8 +37,8 @@ export function readIdempotencyKey(c: Context<HonoEnv>): { blocked: Response } |
 
 /** Clamp `max_tokens` down to the plan ceiling (never reject). Superadmins and unlimited daily-limit overrides bypass. */
 export function clampMaxTokens(access: TenantAccess, body: { max_tokens?: unknown }): void {
-  const ceiling = getLimits(toTenantPlan(access.effectivePlan)).maxTokensPerRequest;
-  const exempt = access.isSuperadmin || access.tokenDailyLimitOverride === -1;
+  const ceiling = getLimits(parsePlan(access.effectivePlan)).maxTokensPerRequest;
+  const exempt = access.isSuperadmin || hasUnlimitedUsageOverride(access);
   if (!exempt && ceiling > 0 && typeof body.max_tokens === 'number' && body.max_tokens > ceiling) body.max_tokens = ceiling;
 }
 

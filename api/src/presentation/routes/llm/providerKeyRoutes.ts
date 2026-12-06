@@ -40,6 +40,7 @@ import { mountProviderModelRoutes } from '../providerModelRoutes';
 import { mountSubscriptionOAuthRoutes } from '../subscriptionOAuthRoutes';
 import { mountLocalCredentialRoutes } from '../localCredentialRoutes';
 import { KIMI_CODE_API_HOST } from '@builderforce/kimi-oauth';
+import { reportedFallback } from '../../../application/observability/caughtErrorReporter';
 import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
 
 export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
@@ -54,7 +55,8 @@ export function mountProviderKeyRoutes(router: Hono<HonoEnv>): void {
     // this stays a single cheap read in the steady state.
     const [alerts, usageByProvider] = await Promise.all([
       Promise.all(details.map((d) =>
-        loadProviderAuthAlert(c.env, access.tenantId, d.provider).catch(() => null))),
+        loadProviderAuthAlert(c.env, access.tenantId, d.provider)
+          .catch(reportedFallback(null, { source: 'presentation/routes/llm/providerKeyRoutes.ts', operation: 'listProviderKeys.authAlert', context: { tenantId: access.tenantId } })))),
       byoUsageByProvider(c.env, access.tenantId),
     ]);
     // `providers` (id array) kept for backward compatibility; `details` carries auth type

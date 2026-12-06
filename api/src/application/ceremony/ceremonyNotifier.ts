@@ -67,7 +67,7 @@ async function ptoRefs(
   return out;
 }
 
-export interface CeremonyInviteResult {
+interface CeremonyInviteResult {
   /** Humans who received an in-app notification (and email, when bound). */
   notified: number;
   /** True when this call was the one that stamped `notified_at` on the session. */

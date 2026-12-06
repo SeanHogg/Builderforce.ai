@@ -26,7 +26,7 @@ describe('sumTenantOutboundFetches', () => {
 describe('enforceOutboundFetchCap', () => {
   it('free tenant under the 500/mo cap → allowed', async () => {
     const db = mockDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [{ used: 10 }],
     ]);
     expect(await enforceOutboundFetchCap(db, 1)).toEqual({ allowed: true });
@@ -34,7 +34,7 @@ describe('enforceOutboundFetchCap', () => {
 
   it('free tenant over the 500/mo cap → blocked with plan + numbers', async () => {
     const db = mockDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [{ used: 501 }],
     ]);
     const r = await enforceOutboundFetchCap(db, 1);
@@ -47,7 +47,7 @@ describe('enforceOutboundFetchCap', () => {
   });
 
   it('teams tenant → unlimited, allowed without a usage scan', async () => {
-    const db = mockDb([[{ plan: 'teams', billingStatus: 'active', trialEndsAt: null, tokenDailyLimitOverride: null }]]);
+    const db = mockDb([[{ plan: 'teams', billingStatus: 'active', trialEndsAt: null, tenantUsageOverride: null }]]);
     expect(await enforceOutboundFetchCap(db, 1)).toEqual({ allowed: true });
   });
 

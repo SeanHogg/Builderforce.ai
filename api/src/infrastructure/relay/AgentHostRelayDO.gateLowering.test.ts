@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PolicyGate } from '@builderforce/agent-tools';
 
 import { AgentHostRelayDO } from './AgentHostRelayDO';
+import { fakeRoomState } from '../rooms/roomTestDoubles';
 
 /**
  * Governance class gates at the host relay: the relay is where a frame is SENT to a host, so it is where a host that predates
@@ -10,10 +11,9 @@ import { AgentHostRelayDO } from './AgentHostRelayDO';
  */
 
 function relayWithHost(gatesLevel: string | null) {
-  const state = { waitUntil: () => {} } as unknown as DurableObjectState;
-  const relay = new AgentHostRelayDO(state, {});
+  const relay = new AgentHostRelayDO(fakeRoomState().state, {});
   const sent: string[] = [];
-  const ws = { readyState: 1, accept: () => {}, send: (d: string) => { sent.push(d); }, close: () => {}, addEventListener: () => {} };
+  const ws = { readyState: 1, send: (d: string) => { sent.push(d); }, close: () => {} };
   (relay as unknown as { attachUpstream(ws: WebSocket): void }).attachUpstream(ws as unknown as WebSocket);
   (relay as unknown as { hostGatesLevel: string | null }).hostGatesLevel = gatesLevel;
   return { relay, sent };

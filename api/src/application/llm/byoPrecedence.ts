@@ -47,7 +47,7 @@ function readOrEmpty<T>(read: Promise<T[]>, operation: string): Promise<T[]> {
 const CONNECTION_PREFIX = 'openrouter:';
 
 /** One rankable account: a connected provider, or a named OpenRouter connection. */
-export type PrecedenceRef =
+type PrecedenceRef =
   | { kind: 'provider'; provider: LlmProvider }
   | { kind: 'connection'; connectionId: number };
 
@@ -77,7 +77,7 @@ export function parsePrecedenceRef(raw: unknown): PrecedenceRef | null {
 }
 
 /** One entry of the precedence list as the settings UI renders it. */
-export interface PrecedenceEntry {
+interface PrecedenceEntry {
   /** Wire ref — the id the UI sends back in a reorder. */
   ref: string;
   kind: 'provider' | 'connection';

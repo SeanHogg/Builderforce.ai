@@ -44,6 +44,7 @@ import {
   siteUsers,
 } from '../../infrastructure/database/schema';
 import { buildPaymentProvider } from '../../infrastructure/payment';
+import { startCheckout } from '../finance/startCheckout';
 import { assertCovers, verifyPaidCheckout } from '../finance/verifiedCheckout';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { registerObject } from '../kernel/ObjectRegistry';
@@ -201,10 +202,6 @@ export async function startSiteSubscriptionCheckout(
     returnUrl: string;
   },
 ): Promise<{ checkoutUrl: string }> {
-  if (!env.STRIPE_SECRET_KEY) {
-    throw new ListingError('Payments are not configured on this deployment', 400);
-  }
-
   // Cross-tenant by design and by necessity: the listing belongs to the SELLER's
   // workspace, and the person subscribing has no workspace at all.
   const [listing] = await db
@@ -235,24 +232,28 @@ export async function startSiteSubscriptionCheckout(
   if (!user) throw new ListingError('Sign in first', 403);
 
   const base = new URL(input.returnUrl);
-  const session = await buildPaymentProvider(env).createSubscriptionCheckoutSession({
-    amountCents: priceCents,
-    currency: listing.currency ?? 'USD',
-    // The APP's name, not ours: this charge appears on a consumer's statement
-    // and they have never heard of Builderforce.
-    productName: listing.name,
-    billingEmail: user.email,
-    interval: 'month',
-    successUrl: `${base.origin}${base.pathname}?subscribed={CHECKOUT_SESSION_ID}`,
-    cancelUrl: `${base.origin}${base.pathname}?subscribed=cancelled`,
-    metadata: {
-      purchaseKind: PURCHASE_KIND,
-      listingId: listing.id,
-      listingSlug: listing.slug,
-      siteId: String(input.siteId),
-      siteUserId: String(input.siteUserId),
-    },
-    idempotencyKey: `site-sub:${listing.id}:${input.siteId}:${input.siteUserId}`,
+  const session = await startCheckout(env, {
+    notConfigured: () => new ListingError('Payments are not configured on this deployment', 400),
+    key: `site-sub:${listing.id}:${input.siteId}:${input.siteUserId}`,
+    open: (provider, idempotencyKey) => provider.createSubscriptionCheckoutSession({
+      amountCents: priceCents,
+      currency: listing.currency ?? 'USD',
+      // The APP's name, not ours: this charge appears on a consumer's statement
+      // and they have never heard of Builderforce.
+      productName: listing.name,
+      billingEmail: user.email,
+      interval: 'month',
+      successUrl: `${base.origin}${base.pathname}?subscribed={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${base.origin}${base.pathname}?subscribed=cancelled`,
+      metadata: {
+        purchaseKind: PURCHASE_KIND,
+        listingId: listing.id,
+        listingSlug: listing.slug,
+        siteId: String(input.siteId),
+        siteUserId: String(input.siteUserId),
+      },
+      idempotencyKey,
+    }),
   });
   return { checkoutUrl: session.checkoutUrl };
 }

@@ -24,7 +24,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { insertToolAudit } from '../audit/toolAuditWrite';
 
 /** The status the execution landed with — what the board and the timeline show. */
-export type LandedStatus = 'finished' | 'failed' | 'cancelled';
+type LandedStatus = 'finished' | 'failed' | 'cancelled';
 
 export const OUTCOME_ROW_TOOL = 'run.outcome';
 
@@ -46,7 +46,7 @@ function countsOf(telemetry: object | undefined): Record<string, unknown> {
 }
 
 /** What the terminal writer needs of an execution (the entity's plain shape, or a reaped row). */
-export interface TerminalExecution {
+interface TerminalExecution {
   id: unknown;
   tenantId: unknown;
   cloudAgentRef: string | null;

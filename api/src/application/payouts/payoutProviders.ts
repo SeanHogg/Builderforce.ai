@@ -29,6 +29,7 @@
 
 import { isProviderOAuthConfigured, type OAuthProviderConfig } from '../shared/providerOAuthConnect';
 import { stripeRequest } from '../../infrastructure/payment/stripeHttp';
+import { centsToDecimalString } from '../../domain/shared/money';
 
 export const PAYOUT_PROVIDER_NAMES = ['stripe', 'paypal', 'bank', 'wise'] as const;
 export type PayoutProviderName = (typeof PAYOUT_PROVIDER_NAMES)[number];
@@ -49,7 +50,7 @@ export interface PayoutField {
 }
 
 /** What a connected destination looks like to a UI. No secrets, ever. */
-export interface PayoutAccountSummary {
+interface PayoutAccountSummary {
   /** e.g. "Chase •••• 4321", "ada@example.com", "acct_1Nc…". */
   label: string;
   /** ISO-4217, when the destination pins one. */
@@ -57,7 +58,7 @@ export interface PayoutAccountSummary {
   country: string | null;
 }
 
-export interface PayoutRequest {
+interface PayoutRequest {
   amountCents: number;
   currency: string;
   /** Idempotency key — a retried webhook must never pay twice. */
@@ -194,7 +195,7 @@ const paypalPayout: PayoutProvider = {
         items: [{
           recipient_type: 'EMAIL',
           receiver,
-          amount: { value: (request.amountCents / 100).toFixed(2), currency: request.currency.toUpperCase() },
+          amount: { value: centsToDecimalString(request.amountCents), currency: request.currency.toUpperCase() },
           note: request.memo.slice(0, 200),
           sender_item_id: request.reference,
         }],

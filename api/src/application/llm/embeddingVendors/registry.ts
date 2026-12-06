@@ -78,7 +78,7 @@ export function parseEmbeddingVendorPrefix(modelId: string): { vendor: Embedding
 
 type EmbeddingDispatchBody = Omit<EmbeddingGenParams, 'apiKey' | 'model'>;
 
-export interface EmbeddingDispatchAttempt {
+interface EmbeddingDispatchAttempt {
   vendor: EmbeddingVendorId;
   model: string;
   status: number;
@@ -106,14 +106,14 @@ export class EmbeddingCascadeExhaustedError extends Error {
   }
 }
 
-export interface EmbeddingDispatchParams extends EmbeddingDispatchBody {
+interface EmbeddingDispatchParams extends EmbeddingDispatchBody {
   env: EmbeddingVendorEnv;
   /** Caller-pinned model id (may be vendor-prefixed). When omitted, each vendor
    *  in the cascade uses its own `defaultModel`. */
   model?: string;
 }
 
-export interface EmbeddingDispatchResult extends EmbeddingGenResult {
+interface EmbeddingDispatchResult extends EmbeddingGenResult {
   vendorUsed: EmbeddingVendorId;
   attempts: EmbeddingDispatchAttempt[];
 }

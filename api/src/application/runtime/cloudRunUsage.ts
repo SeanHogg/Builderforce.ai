@@ -27,7 +27,7 @@ function phaseOf(metadata: unknown): string | null {
 }
 
 /** The `usage_snapshots` row shape the trace consumers already render. */
-export interface CloudRunUsagePoint {
+interface CloudRunUsagePoint {
   id: number;
   tenantId: number;
   agentHostId: null;

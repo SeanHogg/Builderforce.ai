@@ -55,6 +55,7 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm';
+import { MILLICENTS_PER_USD, millicentsToUsd } from '../../domain/shared/money';
 import { sessionMemberCountSql } from '../creation/sessionMembers';
 
 /** The definition set these numbers were computed under. Bump on any change to
@@ -440,9 +441,9 @@ export const OUTCOME_METRICS: readonly OutcomeMetricSpec[] = [
     definition: 'Attributed cost per successful delivery. Not measured until authoritative cost telemetry is attached.',
     session: (f) =>
       num(f.deliveries) > 0 && nullable(f.cost_millicents) != null
-        ? num(f.cost_millicents) / 100_000 / num(f.deliveries)
+        ? millicentsToUsd(num(f.cost_millicents)) / num(f.deliveries)
         : null,
-    aggregate: sql`SUM(cost_millicents)::float / 100000 / NULLIF(SUM(deliveries), 0)`,
+    aggregate: sql`SUM(cost_millicents)::float / ${MILLICENTS_PER_USD}::float / NULLIF(SUM(deliveries), 0)`,
   },
   {
     key: 'latencyPerDelivery',

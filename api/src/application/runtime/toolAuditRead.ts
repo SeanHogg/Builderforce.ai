@@ -16,13 +16,13 @@ import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
 import { DEFAULT_CLOUD_REF } from './cloudAgent/agent';
 import { synthesizeRunFailedEvent, type ToolAuditEventRow } from './toolAuditReadRepair';
 
-export type ToolAuditScope =
+type ToolAuditScope =
   /** A cloud agent by ref; `DEFAULT_CLOUD_REF` = runs with no named agent. */
   | { kind: 'cloudAgent'; ref: string }
   /** A self-hosted agent host, optionally narrowed to one run or session. */
   | { kind: 'agentHost'; agentHostId: number; runId?: string | null; sessionKey?: string | null };
 
-export interface ToolAuditReadOptions {
+interface ToolAuditReadOptions {
   limit: number;
   order: 'newest' | 'oldest';
   /** One run's events only — authoritative, and the trigger for the failure repair. */

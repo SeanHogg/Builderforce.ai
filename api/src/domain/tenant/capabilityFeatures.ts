@@ -57,7 +57,7 @@ export function isCapabilityFeature(feature: PlanFeature): boolean {
  * capability, and "Upgrade to Teams" would send a person to the wrong door. The
  * answer names the listing to install instead.
  */
-export interface CapabilityRequiredBody {
+interface CapabilityRequiredBody {
   error: string;
   code: 'capability_required';
   feature: PlanFeature;

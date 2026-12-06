@@ -51,7 +51,7 @@ export async function loadActiveAdmissions(db: Db): Promise<SpecialistAdmission[
 }
 
 /** One candidate's verdict from a sweep pass. */
-export interface AdmissionVerdict {
+interface AdmissionVerdict {
   jobId: SpecialistJobId;
   model: string;
   dataset: string;

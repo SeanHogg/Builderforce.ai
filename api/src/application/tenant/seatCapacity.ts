@@ -31,7 +31,7 @@ import { countPending } from '../kernel/InvitationService';
 import type { TenantPlan } from '../../domain/shared/types';
 import { resolveTenantEffectivePlan } from './tenantPlanSnapshot';
 
-export type SeatCapacity = {
+type SeatCapacity = {
   plan: TenantPlan;
   maxSeats: number;
   members: number;

@@ -18,6 +18,7 @@ import {
 } from './reconciler';
 import type { BoardProvider, ChangeSet, NormalizedTicket } from './providers';
 import { HOUR_MS } from '../../domain/shared/time';
+import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
 
 // ---------------------------------------------------------------------------
 // Persistence port (implemented by a Drizzle adapter in the route layer)
@@ -144,9 +145,8 @@ const MAX_OUTBOX_ATTEMPTS = 6;
 
 /** Exponential backoff (capped) for outbox retries. Pure helper, exported for tests. */
 export function computeBackoffMs(attempts: number): number {
-  const base = 1000; // 1s
-  const capped = Math.min(Math.max(attempts, 0), 20); // guard against huge exponents
-  return Math.min(base * 2 ** capped, HOUR_MS); // cap at 1h
+  // 1s base, exponent clamped at 20 against huge attempt counts, capped at 1h.
+  return exponentialBackoffMs(attempts, { baseMs: 1000, capMs: HOUR_MS, maxExponent: 20 });
 }
 
 export class SyncEngine {

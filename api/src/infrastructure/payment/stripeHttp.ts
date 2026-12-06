@@ -13,9 +13,9 @@
  *  - {@link stripePost} is the common form-POST that throws `"<failure>: <stripe message>"`.
  */
 
-export type StripeMethod = 'GET' | 'POST' | 'DELETE';
+type StripeMethod = 'GET' | 'POST' | 'DELETE';
 
-export interface StripeRequestInit {
+interface StripeRequestInit {
   method?: StripeMethod;
   /** Form-encoded body (POST). */
   params?: URLSearchParams;

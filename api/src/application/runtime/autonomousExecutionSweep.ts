@@ -77,7 +77,7 @@ const RUNNABLE_STATUSES: string[] = [
  */
 export const MAX_CANDIDATES_PER_TICK = 400;
 
-export interface AutonomousSweepResult {
+interface AutonomousSweepResult {
   candidates: number;
   dispatched: number;
   /** Tenants skipped because they were out of tokens. */

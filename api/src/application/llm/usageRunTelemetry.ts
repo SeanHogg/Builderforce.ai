@@ -28,7 +28,7 @@ export const TURN_INDEX_HEADER = 'x-builderforce-turn-index';
 /** A turn index above this is not a run's loop position — it is a broken client. */
 const TURN_INDEX_MAX = 100_000;
 
-export interface UsageRunTelemetry {
+interface UsageRunTelemetry {
   entryPoint: ClientEntryPoint | null;
   turnIndex: number | null;
   toolSchemaTokens: number | null;

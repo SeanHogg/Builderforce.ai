@@ -22,17 +22,18 @@ import { buildDatabase, type Db } from '../../infrastructure/database/connection
 import { tenants } from '../../infrastructure/database/schema';
 import { OUTAGE_STALE_TTL_SECONDS, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { TenantBillingStatus, TenantPlan } from '../../domain/shared/types';
-import { resolveEffectivePlan, type EffectivePlan } from '../../domain/tenant/effectivePlan';
+import type { PlanTier } from '@builderforce/spend-contract';
+import { parsePlan, resolveEffectivePlan, type EffectivePlan } from '../../domain/tenant/effectivePlan';
 import { isCardValidated, type CardValidationStatus } from './cardValidationService';
 import { tenantPlanCacheKey } from './tenantPlanCache';
 
 /** The cached row. Dates are ISO strings because the row round-trips through KV as JSON. */
-export interface TenantPlanRow {
+interface TenantPlanRow {
   id: number;
   plan: string | null;
   billingStatus: string | null;
   trialEndsAt: string | null;
-  tokenDailyLimitOverride: number | null;
+  tenantUsageOverride: number | null;
   paidOverflowDailyCap: number | null;
   premiumDailyCap: number | null;
   imageCreditsDailyLimit: number | null;
@@ -43,7 +44,7 @@ export interface TenantPlanRow {
 }
 
 export interface TenantPlanSnapshot {
-  plan: 'free' | 'pro' | 'teams';
+  plan: PlanTier;
   billingStatus: 'none' | 'pending' | 'active' | 'trialing' | 'past_due' | 'cancelled';
   effectivePlan: EffectivePlan;
   /**
@@ -52,7 +53,7 @@ export interface TenantPlanSnapshot {
    *   -1   → unlimited (skip the gate)
    *   >= 0 → use this value
    */
-  tokenDailyLimitOverride: number | null;
+  tenantUsageOverride: number | null;
   /**
    * Per-tenant daily ceiling on paid-overflow spend (millicents), or null to use
    * the plan default. -1 = unlimited (gate skipped). See migration 0130 and
@@ -104,7 +105,7 @@ export async function loadTenantPlanRow(env: Env | undefined, tenantId: number, 
         plan: tenants.plan,
         billingStatus: tenants.billingStatus,
         trialEndsAt: tenants.trialEndsAt,
-        tokenDailyLimitOverride: tenants.tokenDailyLimitOverride,
+        tenantUsageOverride: tenants.tenantUsageOverride,
         paidOverflowDailyCap: tenants.paidOverflowDailyCap,
         premiumDailyCap: tenants.premiumDailyCap,
         imageCreditsDailyLimit: tenants.imageCreditsDailyLimit,
@@ -130,11 +131,14 @@ export async function loadTenantPlanRow(env: Env | undefined, tenantId: number, 
  * (paid) OR an unexpired trial → the tenant's plan; everything else → free.
  * A missing tenant is free. Never re-derive this inline.
  */
-export function effectivePlanOf(row: Pick<TenantPlanRow, 'plan' | 'billingStatus' | 'trialEndsAt'> | null, now = new Date()): TenantPlan {
+export function effectivePlanOf(
+  row: { plan?: string | null; billingStatus?: string | null; trialEndsAt?: string | Date | null } | null,
+  now = new Date(),
+): TenantPlan {
   if (!row) return TenantPlan.FREE;
   return resolveEffectivePlan(
     {
-      plan: (row.plan as TenantPlan) ?? TenantPlan.FREE,
+      plan: parsePlan(row.plan),
       billingStatus: (row.billingStatus as TenantBillingStatus) ?? TenantBillingStatus.NONE,
       trialEndsAt: row.trialEndsAt ? new Date(row.trialEndsAt) : null,
     },
@@ -149,7 +153,7 @@ export function toTenantPlanSnapshot(row: TenantPlanRow, now = new Date()): Tena
     plan: (row.plan ?? 'free') as TenantPlanSnapshot['plan'],
     billingStatus: (row.billingStatus ?? 'none') as TenantPlanSnapshot['billingStatus'],
     effectivePlan: effectivePlanOf(row, now) as EffectivePlan,
-    tokenDailyLimitOverride: row.tokenDailyLimitOverride ?? null,
+    tenantUsageOverride: row.tenantUsageOverride ?? null,
     paidOverflowDailyCap: row.paidOverflowDailyCap ?? null,
     premiumDailyCap: row.premiumDailyCap ?? null,
     imageCreditsDailyLimit: row.imageCreditsDailyLimit ?? null,

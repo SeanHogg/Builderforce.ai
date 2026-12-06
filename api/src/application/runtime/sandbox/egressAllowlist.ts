@@ -53,7 +53,7 @@ const READ = ['GET', 'HEAD'] as const;
 
 const GIT_UPLOAD_PACK_CONTENT_TYPE = 'application/x-git-upload-pack-request';
 
-export interface EgressRule {
+interface EgressRule {
   /** Host pattern: exact, or `*.x` for subdomains of x only. */
   host: string;
   /** Methods allowed on any path. */
@@ -107,7 +107,7 @@ const ALWAYS_DENIED_NAMES: readonly string[] = [
   'instance-data',
 ];
 
-export type EgressVerdict = { allowed: true } | { allowed: false; reason: string; detail?: string };
+type EgressVerdict = { allowed: true } | { allowed: false; reason: string; detail?: string };
 
 /** Lower-case, drop the trailing dot and IPv6 brackets. */
 export function normalizeEgressHost(host: string): string {
@@ -155,7 +155,7 @@ export function internalPathAllowed(path: string, executionId: number | null): b
   return path.startsWith(prefix) && ['info/refs', 'git-upload-pack', 'git-receive-pack'].includes(path.slice(prefix.length));
 }
 
-export interface EgressRequestContext {
+interface EgressRequestContext {
   /** The Worker's own hostname (from the environment) and the run it serves. */
   internal?: { host: string | null; executionId: number | null };
   /** The request's content-type header, for the git POST rule. */

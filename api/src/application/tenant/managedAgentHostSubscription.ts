@@ -14,6 +14,7 @@ import { agentHosts, carts, managedAgentHostRequests, settings } from '../../inf
 import type { WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
+import { isActivePayingTenant } from '../../domain/tenant/effectivePlan';
 
 type ManagedAgentHostRequestRow = typeof managedAgentHostRequests.$inferSelect;
 
@@ -23,7 +24,7 @@ export const MANAGED_AGENT_HOST_FEATURE = 'managed_agent_host';
 export type ManagedAgentHostStatus = 'active' | 'past_due' | 'cancelled';
 export type ManagedAgentHostRequestStatus = 'pending' | 'provisioning' | 'active' | 'cancelled' | 'failed';
 
-export interface ManagedAgentHostEntitlement {
+interface ManagedAgentHostEntitlement {
   status: string;
   quantity: number;
   orderId: string | null;
@@ -57,7 +58,7 @@ export function managedAgentHostCheckoutBlock(
   requested: number,
 ): { status: 403 | 409; error: string } | null {
   const plan = tenant.effectivePlan ?? tenant.plan;
-  if (tenant.billingStatus !== 'active' || plan === 'free') {
+  if (!isActivePayingTenant({ billingStatus: tenant.billingStatus, plan })) {
     return { status: 403, error: 'Managed AgentHost requires an active Pro or Teams plan' };
   }
   if (existing?.status === 'active' && existing.quantity >= requested) {
@@ -229,7 +230,7 @@ export async function provisionManagedAgentHostRequest(
 }
 
 /** Who is reading the request list: one workspace, or the operator queue across all of them. */
-export type ManagedAgentHostRequestScope = { tenantId: number } | 'platform';
+type ManagedAgentHostRequestScope = { tenantId: number } | 'platform';
 
 /**
  * The ONE managed-host request list, newest first, optionally one status. The tenant

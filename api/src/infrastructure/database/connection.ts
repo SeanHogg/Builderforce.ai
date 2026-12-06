@@ -136,6 +136,17 @@ export function buildTransactionalDatabase(env: Env): Db {
   return siblingDatabase(env, buildDatabase(env), 'operational');
 }
 
+/** The two endpoints a maintenance / retention pass walks: the core database or the operational one. */
+export type DatabaseConnection = 'primary' | 'transactional';
+
+/**
+ * The ONE primary-or-transactional pick. `core` defaults to the memoised core handle; a caller that
+ * already holds one (a request handle, an injected test double) passes it so `primary` is that handle.
+ */
+export function databaseForConnection(env: Env, connection: DatabaseConnection, core: Db = buildDatabase(env)): Db {
+  return connection === 'primary' ? core : siblingDatabase(env, core, 'operational');
+}
+
 /**
  * One sibling handle per core handle and role, built on first use.
  *

@@ -72,7 +72,7 @@ export interface FollowUpPriorRun {
 }
 
 /** The refusals a follow-up honours: billing entitlements (cf. `ENTITLEMENT_REFUSALS`). */
-export type FollowUpEntitlementRefusal = 'cloud_run_limit' | 'tenant_token_limit';
+type FollowUpEntitlementRefusal = 'cloud_run_limit' | 'tenant_token_limit';
 
 export type FollowUpRunOutcome =
   | { kind: 'started'; executionId: number; dispatch: unknown }

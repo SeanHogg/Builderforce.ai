@@ -27,7 +27,7 @@ import { coercePolicyGates } from '@builderforce/agent-tools';
 import { notifyExecutionSubscribers } from './executionEvents';
 import { EXECUTION_NON_TERMINAL_STATUSES } from '../../domain/shared/terminalStatus';
 
-export interface SubmitTaskDto {
+interface SubmitTaskDto {
   taskId:      number;
   agentId?:    number;
   agentRegistrationId?: string;
@@ -40,7 +40,7 @@ export interface SubmitTaskDto {
   source?:     'agent' | 'vscode' | 'brain';
 }
 
-export interface UpdateExecutionDto {
+interface UpdateExecutionDto {
   status:        ExecutionStatus;
   result?:       string;
   errorMessage?: string;

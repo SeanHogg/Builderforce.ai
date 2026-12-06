@@ -28,7 +28,7 @@ import type { Env } from '../../env';
  * repair themselves on the owner's next visit.
  */
 
-export type StarterWorkspaceOutcome =
+type StarterWorkspaceOutcome =
   | { created: true; tenantId: number; projectCreated: boolean }
   | { created: false; reason: 'not-a-builder' | 'already-has-workspace' | 'in-progress' | 'failed' };
 

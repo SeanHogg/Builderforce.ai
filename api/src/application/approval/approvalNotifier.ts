@@ -9,15 +9,16 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * delivery — the agentHost relay push, or the cloud execution stream — stays at
  * the call site, since the transport differs.)
  */
-import { eq, and, or } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { escapeHtml } from '@builderforce/creation-canvas-contract';
-import { tenantMembers, users } from '../../infrastructure/database/schema';
+import { users } from '../../infrastructure/database/schema';
 import type { Db } from '../../infrastructure/database/connection';
+import { getEmailProvider, isEmailConfigured, type EmailEnv } from '../../infrastructure/email/emailProviders';
+import { resolveAppBaseUrl } from '../../env';
+import { listTenantRecipients } from '../tenant/tenantRecipients';
 
-interface NotifierEnv {
+interface NotifierEnv extends EmailEnv {
   SLACK_APPROVAL_WEBHOOK_URL?: string;
-  RESEND_API_KEY?: string;
-  NOTIFICATION_EMAIL_FROM?: string;
   APP_URL?: string;
 }
 
@@ -58,33 +59,33 @@ export async function sendTeamsNotification(
   });
 }
 
+/** Whether any email transport is configured — the gate every notification fan-out checks before resolving recipients. */
+export const emailNotificationsEnabled = isEmailConfigured;
+
+/**
+ * Email a notification to each recipient through the provider chain (Cloudflare →
+ * Resend → SendPulse) — the same transport as every other mail. Best-effort: one
+ * recipient's failure is reported and never blocks the others. One message per
+ * recipient, so addresses are never exposed to each other.
+ */
 export async function sendEmailNotification(
-  apiKey: string,
-  from: string,
+  env: EmailEnv,
   to: string[],
   subject: string,
   html: string,
 ): Promise<void> {
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ from, to, subject, html }),
-  }).catch((error) => { /* best-effort */ 
-    reportCaughtError(error, { source: "application/approval/approvalNotifier.ts", operation: "sendEmailNotification" });
-  });
+  const provider = getEmailProvider(env);
+  if (!provider) return;
+  for (const recipient of to) {
+    await provider.send({ to: recipient, subject, html }).catch((error) => { /* best-effort */
+      reportCaughtError(error, { source: "application/approval/approvalNotifier.ts", operation: "sendEmailNotification" });
+    });
+  }
 }
 
 /** Manager/owner email addresses for a tenant — the notification recipients. */
 export async function getManagerEmails(db: Db, tenantId: number): Promise<string[]> {
-  const rows = await db
-    .select({ email: users.email })
-    .from(tenantMembers)
-    .innerJoin(users, eq(tenantMembers.userId, users.id))
-    .where(and(
-      eq(tenantMembers.tenantId, tenantId),
-      eq(tenantMembers.isActive, true),
-      or(eq(tenantMembers.role, 'manager'), eq(tenantMembers.role, 'owner')),
-    ));
+  const rows = await listTenantRecipients(db, tenantId);
   return rows.map((r) => r.email);
 }
 
@@ -99,7 +100,7 @@ export async function notifyApprovalRequested(
   db: Db,
   args: { tenantId: number; approvalId: string; kind: string; actionType: string; description: string },
 ): Promise<void> {
-  const link = `${env.APP_URL ?? 'https://builderforce.ai'}/approvals/${args.approvalId}`;
+  const link = `${resolveAppBaseUrl(env)}/approvals/${args.approvalId}`;
   const isQuestion = args.kind === 'question' || args.kind === 'feedback';
   const verb = isQuestion ? 'needs your input' : 'requires your approval';
 
@@ -112,7 +113,7 @@ export async function notifyApprovalRequested(
     );
   }
 
-  if (env.RESEND_API_KEY && env.NOTIFICATION_EMAIL_FROM) {
+  if (emailNotificationsEnabled(env)) {
     const emails = await getManagerEmails(db, args.tenantId);
     if (emails.length > 0) {
       const subject = `[Builderforce] ${isQuestion ? 'An agent needs your input' : 'Approval required'}: ${args.actionType}`;
@@ -122,7 +123,7 @@ export async function notifyApprovalRequested(
   <li><strong>Detail:</strong> ${escapeHtml(args.description)}</li>
 </ul>
 <p><a href="${link}">${isQuestion ? 'Answer the agent' : 'Review approval'}</a></p>`;
-      await sendEmailNotification(env.RESEND_API_KEY, env.NOTIFICATION_EMAIL_FROM, emails, subject, html);
+      await sendEmailNotification(env, emails, subject, html);
     }
   }
 }
@@ -137,13 +138,12 @@ export async function notifyRequesterOfOwnApproval(
   db: Db,
   args: { userId: string; description: string },
 ): Promise<void> {
-  if (!env.RESEND_API_KEY || !env.NOTIFICATION_EMAIL_FROM) return;
+  if (!emailNotificationsEnabled(env)) return;
   const [row] = await db.select({ email: users.email }).from(users).where(eq(users.id, args.userId)).limit(1);
   if (!row?.email) return;
-  const link = `${env.APP_URL ?? 'https://builderforce.ai'}/workforce?tab=approvals`;
+  const link = `${resolveAppBaseUrl(env)}/workforce?tab=approvals`;
   await sendEmailNotification(
-    env.RESEND_API_KEY,
-    env.NOTIFICATION_EMAIL_FROM,
+    env,
     [row.email],
     '[Builderforce] Synapse is waiting for your approval',
     `<p>${escapeHtml(args.description)}</p><p><a href="${link}">Approve or decline</a></p>`,

@@ -41,8 +41,9 @@ import {
   templateLicenses,
 } from '../../infrastructure/database/schema';
 import { verifyJwt } from '../../infrastructure/auth/JwtService';
-import { buildPaymentProvider } from '../../infrastructure/payment';
+import { startCheckout } from '../finance/startCheckout';
 import type { WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
+import { signedTenantId } from '../../infrastructure/payment/signedTenantId';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { registerObject } from '../kernel/ObjectRegistry';
 import { fireEventTriggers } from '../workflow/eventTriggers';
@@ -508,9 +509,6 @@ export async function startListingCheckout(
   if (await holdsLicence(db, input.tenantId, input.buyerRef, listing.id)) {
     throw new ListingError('You already own this', 400);
   }
-  if (!env.STRIPE_SECRET_KEY) {
-    throw new ListingError('Payments are not configured on this deployment', 400);
-  }
 
   const quantity = marketplaceListingQuantity(input.quantity);
   let returnUrls: ReturnType<typeof checkoutReturnUrls>;
@@ -520,29 +518,33 @@ export async function startListingCheckout(
     if (error instanceof InvalidReturnPathError) throw new ListingError(error.message, 400);
     throw error;
   }
-  const session = await buildPaymentProvider(env).createMarketplaceListingCheckoutSession({
-    amountCents: priceCents,
-    currency: listing.currency ?? 'USD',
-    productName: listing.name,
-    quantity,
-    billingEmail: input.buyerEmail ?? null,
-    // `{CHECKOUT_SESSION_ID}` is substituted by Stripe, so the value that comes
-    // back is one Stripe minted — and it is still re-read from Stripe before it
-    // grants anything.
-    ...returnUrls,
-    metadata: {
-      purchaseKind: MARKETPLACE_LISTING_KIND,
-      listingId: listing.id,
-      listingSlug: listing.slug,
-      buyerRef: input.buyerRef,
-      buyerTenantId: String(input.tenantId),
-      // ownFlow fills `event.tenantId` from this, not from `buyerTenantId`.
-      tenantId: String(input.tenantId),
-      quantity: String(quantity),
-    },
-    idempotencyKey: quantity === 1
+  const session = await startCheckout(env, {
+    notConfigured: () => new ListingError('Payments are not configured on this deployment', 400),
+    key: quantity === 1
       ? `mp-checkout:${listing.id}:${input.buyerRef}`
       : `mp-checkout:${listing.id}:${input.buyerRef}:${quantity}`,
+    open: (provider, idempotencyKey) => provider.createMarketplaceListingCheckoutSession({
+      amountCents: priceCents,
+      currency: listing.currency ?? 'USD',
+      productName: listing.name,
+      quantity,
+      billingEmail: input.buyerEmail ?? null,
+      // `{CHECKOUT_SESSION_ID}` is substituted by Stripe, so the value that comes
+      // back is one Stripe minted — and it is still re-read from Stripe before it
+      // grants anything.
+      ...returnUrls,
+      metadata: {
+        purchaseKind: MARKETPLACE_LISTING_KIND,
+        listingId: listing.id,
+        listingSlug: listing.slug,
+        buyerRef: input.buyerRef,
+        buyerTenantId: String(input.tenantId),
+        // ownFlow fills `event.tenantId` from this, not from `buyerTenantId`.
+        tenantId: String(input.tenantId),
+        quantity: String(quantity),
+      },
+      idempotencyKey,
+    }),
   });
   return { checkoutUrl: session.checkoutUrl };
 }
@@ -608,10 +610,9 @@ export async function recordMarketplaceListingEvent(
   if (event.purchaseKind && event.purchaseKind !== MARKETPLACE_LISTING_KIND) return false;
   const checkoutSessionId = event.checkoutSessionId;
   if (!checkoutSessionId) return false;
-  const tenantId = event.tenantId
-    ?? Number(event.metadata?.buyerTenantId ?? event.metadata?.tenantId);
+  const tenantId = event.tenantId ?? signedTenantId(event.metadata, 'buyerTenantId', 'tenantId');
   const buyerRef = event.metadata?.buyerRef;
-  if (!Number.isInteger(tenantId) || tenantId <= 0 || !buyerRef) return false;
+  if (!tenantId || !buyerRef) return false;
   await completeListingCheckout(db, env, {
     tenantId,
     buyerRef,

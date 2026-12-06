@@ -49,7 +49,7 @@ import {
 } from './providerAuthAlerts';
 
 /** What one raised alert did — so a caller (the sweep) can tally without re-reading. */
-export interface RaiseAlertOutcome {
+interface RaiseAlertOutcome {
   /** The provider had no live alert before this one: the owner has now been told. */
   transitioned: boolean;
   /** Admin addresses the notification went to (empty when nothing was sent). */

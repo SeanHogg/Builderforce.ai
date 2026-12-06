@@ -50,7 +50,7 @@ export interface EvermindCodingEval {
 }
 
 /** Why the gate is open or closed — the console renders a message per reason. */
-export type EvermindCodingGateReason =
+type EvermindCodingGateReason =
   | 'qualified'
   | 'unseeded'
   | 'quarantined'

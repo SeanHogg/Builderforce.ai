@@ -11,7 +11,7 @@ import { parseRoutingBias, parseArcStage, parsePolicyGates, parseReviewRole, par
 import { parseCloudChild, type CloudChildSpec } from './cloudChildRuns';
 import type { RequiredReviewSignoff } from '@builderforce/agent-run';
 
-export interface CloudTickPayload {
+interface CloudTickPayload {
   requiredSignoff?: RequiredReviewSignoff;
   originatingChatId?: number;
   routingBias?: Record<string, number>;

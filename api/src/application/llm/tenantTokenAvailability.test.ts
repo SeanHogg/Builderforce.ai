@@ -27,12 +27,12 @@ function fakeDb(results: unknown[][]): Db {
 }
 
 const activePro = {
-  plan: 'pro', billingStatus: 'active', trialEndsAt: null, tokenDailyLimitOverride: null,
+  plan: 'pro', billingStatus: 'active', trialEndsAt: null, tenantUsageOverride: null,
 };
 
 describe('getTenantTokenAvailability', () => {
   it('unlimited override short-circuits with no usage scan', async () => {
-    const db = fakeDb([[{ ...activePro, tokenDailyLimitOverride: -1 }]]);
+    const db = fakeDb([[{ ...activePro, tenantUsageOverride: -1 }]]);
     const a = await getTenantTokenAvailability(db, 1);
     expect(a.hasTokens).toBe(true);
     expect(a.reason).toBeNull();
@@ -44,7 +44,7 @@ describe('getTenantTokenAvailability', () => {
     // override 1000 → daily cap 1000, monthly unlimited. Usage day 1000 >= cap.
     // Selects: tenant row, tenant-superadmin lookup (none), usage scan.
     const db = fakeDb([
-      [{ ...activePro, tokenDailyLimitOverride: 1000 }],
+      [{ ...activePro, tenantUsageOverride: 1000 }],
       [],
       [{ day: 1000, month: 1000 }],
     ]);
@@ -55,7 +55,7 @@ describe('getTenantTokenAvailability', () => {
 
   it('has tokens when usage is under the cap', async () => {
     const db = fakeDb([
-      [{ ...activePro, tokenDailyLimitOverride: 1000 }],
+      [{ ...activePro, tenantUsageOverride: 1000 }],
       [],
       [{ day: 10, month: 10 }],
     ]);
@@ -66,7 +66,7 @@ describe('getTenantTokenAvailability', () => {
 
   it('a free (billing none) tenant resolves to the free plan copy', async () => {
     const db = fakeDb([
-      [{ plan: 'pro', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'pro', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [],
       [{ day: 0, month: 0 }],
     ]);
@@ -79,7 +79,7 @@ describe('getTenantTokenAvailability', () => {
     // Order of selects with actingUserId: tenant row, then users.isSuperadmin. The
     // superadmin short-circuit skips both the tenant-member lookup and the usage scan.
     const db = fakeDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [{ isSuperadmin: true }],
     ]);
     const a = await getTenantTokenAvailability(db, 1, { actingUserId: 'user_admin' });
@@ -95,7 +95,7 @@ describe('getTenantTokenAvailability', () => {
     // manager sweep + autonomous executor never freeze a superadmin-owned account.
     // Selects: tenant row, then tenant-superadmin lookup (FOUND) → no usage scan.
     const db = fakeDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [{ isSuperadmin: true }],
     ]);
     const a = await getTenantTokenAvailability(db, 1);
@@ -110,7 +110,7 @@ describe('getTenantTokenAvailability', () => {
     // covers bfk_* key-creators that have no user row. Only the tenant row is read —
     // no users.isSuperadmin query, no tenant-member lookup, no usage scan.
     const db = fakeDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
     ]);
     const a = await getTenantTokenAvailability(db, 1, { actingIsSuperadmin: true });
     expect(a.hasTokens).toBe(true);
@@ -122,7 +122,7 @@ describe('getTenantTokenAvailability', () => {
     // actingIsSuperadmin=false → NO users.isSuperadmin query; the tenant-member lookup
     // (empty here) is the only superadmin resolution, then the usage scan.
     const db = fakeDb([
-      [{ ...activePro, tokenDailyLimitOverride: 1000 }],
+      [{ ...activePro, tenantUsageOverride: 1000 }],
       [],
       [{ day: 1000, month: 1000 }],
     ]);
@@ -134,7 +134,7 @@ describe('getTenantTokenAvailability', () => {
   it('a non-superadmin acting user is still gated by the tenant cap', async () => {
     // Selects: tenant row, acting-user superadmin (false), tenant-superadmin (none), usage.
     const db = fakeDb([
-      [{ ...activePro, tokenDailyLimitOverride: 1000 }],
+      [{ ...activePro, tenantUsageOverride: 1000 }],
       [{ isSuperadmin: false }],
       [],
       [{ day: 1000, month: 1000 }],
@@ -148,7 +148,7 @@ describe('getTenantTokenAvailability', () => {
 describe('checkTenantTokenGate', () => {
   it('returns null (proceed) when the tenant has budget', async () => {
     const db = fakeDb([
-      [{ ...activePro, tokenDailyLimitOverride: 1000 }],
+      [{ ...activePro, tenantUsageOverride: 1000 }],
       [],
       [{ day: 10, month: 10 }],
     ]);
@@ -157,7 +157,7 @@ describe('checkTenantTokenGate', () => {
 
   it('returns a 429 block with the gateway daily code when the daily cap is hit', async () => {
     const db = fakeDb([
-      [{ ...activePro, tokenDailyLimitOverride: 1000 }],
+      [{ ...activePro, tenantUsageOverride: 1000 }],
       [],
       [{ day: 1000, month: 1000 }],
     ]);
@@ -176,7 +176,7 @@ describe('checkTenantTokenGate', () => {
 describe('resolveTenantTokenLimits (the limit the dashboard + cost forecast DISPLAY)', () => {
   it('applies the per-tenant daily override instead of the plan default', async () => {
     // Pro plan default is 1M/day; the override (2500) is what the gate enforces.
-    const db = fakeDb([[{ ...activePro, tokenDailyLimitOverride: 2500 }], []]);
+    const db = fakeDb([[{ ...activePro, tenantUsageOverride: 2500 }], []]);
     const l = await resolveTenantTokenLimits(db, 1);
     expect(l.dailyLimit).toBe(2500);
     expect(l.monthlyLimit).toBe(-1);
@@ -184,14 +184,14 @@ describe('resolveTenantTokenLimits (the limit the dashboard + cost forecast DISP
   });
 
   it('falls back to the plan default when no override is set', async () => {
-    const db = fakeDb([[{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }], []]);
+    const db = fakeDb([[{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }], []]);
     const l = await resolveTenantTokenLimits(db, 1);
     expect(l.dailyLimit).toBe(10_000);
   });
 
   it('a superadmin acting user reads unlimited (-1), matching the gate', async () => {
     const db = fakeDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [{ isSuperadmin: true }],
     ]);
     const l = await resolveTenantTokenLimits(db, 1, { actingUserId: 'u1' });
@@ -202,7 +202,7 @@ describe('resolveTenantTokenLimits (the limit the dashboard + cost forecast DISP
   it('issues no usage scan (limits only)', async () => {
     // Only the tenant row + tenant-superadmin lookup are queued; a usage scan would
     // consume a third result set, which the gate (not this) performs.
-    const db = fakeDb([[{ ...activePro, tokenDailyLimitOverride: 1000 }], [], [{ day: 999999, month: 999999 }]]);
+    const db = fakeDb([[{ ...activePro, tenantUsageOverride: 1000 }], [], [{ day: 999999, month: 999999 }]]);
     const l = await resolveTenantTokenLimits(db, 1);
     expect(l.dailyLimit).toBe(1000);
   });

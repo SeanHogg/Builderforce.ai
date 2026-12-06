@@ -82,7 +82,7 @@ export interface WorkerEgressPolicy {
 export const DEFAULT_WORKER_EGRESS_POLICY: WorkerEgressPolicy = Object.freeze({ id: null, connectSources: Object.freeze([]) });
 
 /** What a policy id binds: one application of one project of one tenant, and the origins it may add. */
-export interface WorkerEgressPolicyBinding {
+interface WorkerEgressPolicyBinding {
   tenantId: number;
   projectId: number;
   /** `app:<projectId>:<16 hex>` — the runtime's stable application id. */

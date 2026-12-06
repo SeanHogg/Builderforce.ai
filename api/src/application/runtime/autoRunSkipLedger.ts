@@ -46,7 +46,7 @@ const markerKey = (tenantId: number, taskId: number): string => `autorun-skip:${
  *  is a different fact about the ticket, and the ledger surfaces the lane. */
 const skipState = (lane: string | null | undefined, reason: string): string => `${lane ?? '-'}|${reason}`;
 
-export interface AutoRunSkipArgs {
+interface AutoRunSkipArgs {
   tenantId: number;
   taskId: number;
   /** Whose timeline the skip lands on (candidate agent, staffed agent, or the dispatcher). */

@@ -118,12 +118,12 @@ export class ImageCascadeExhaustedError extends Error {
   }
 }
 
-export interface ImageDispatchParams extends ImageDispatchBody {
+interface ImageDispatchParams extends ImageDispatchBody {
   env: ImageVendorEnv;
   modelChain: string[];
 }
 
-export interface ImageDispatchResult extends ImageGenResult {
+interface ImageDispatchResult extends ImageGenResult {
   modelUsed: string;
   vendorUsed: ImageVendorId;
   attempts: ImageDispatchAttempt[];

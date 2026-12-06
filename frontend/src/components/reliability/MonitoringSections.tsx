@@ -14,6 +14,7 @@
 
 import { Icon } from '@/components/ui/Icon';
 import { LabelField } from '@/components/ui/Field';
+import { ManualScheduleNote } from '@/components/ui/ManualScheduleNote';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useCopyToClipboard } from '@/lib/useCopyToClipboard';
@@ -730,6 +731,7 @@ function MonitorPanel({
                 <input className="input" type="number" value={intervalSeconds} onChange={(e) => setIntervalSeconds(e.target.value)} />
               </LabelField>
             )}
+            <ManualScheduleNote />
             {monitorType === 'http_check' && (
               <div style={{ display: 'grid', gap: 10 }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>

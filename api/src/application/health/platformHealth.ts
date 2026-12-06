@@ -29,6 +29,7 @@ import {
 } from '../llm/LlmProxyService';
 import { FREE_IMAGE_MODEL_POOL, PAID_IMAGE_MODEL_POOL } from '../llm/ImageProxyService';
 import { storageCeilingBytes, tierFor } from '../maintenance/storagePressure';
+import { queryDatabaseSize } from '../maintenance/databaseSize';
 import { screenshotConfigured } from '../web/webScreenshot';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { parseJsonArray } from '../../domain/shared/json';
@@ -51,7 +52,7 @@ export async function databaseSection(db: Db): Promise<{ ok: boolean; latencyMs:
 
 // ── platform: whole-platform counts for the operator ──────────────────────────
 
-export async function platformSection(db: Db, env: Env) {
+async function platformSection(db: Db, env: Env) {
   const [counts] = (await db.execute(sql`
     SELECT
       (SELECT COUNT(*)::int FROM users)       AS "userCount",
@@ -87,7 +88,7 @@ export async function platformSection(db: Db, env: Env) {
 //                   paid-only pro pool, and the premium-fallback tail that is appended
 //                   to EVERY chain but belongs to neither pool [1430].
 
-export async function planPoolsSection(env: Env) {
+async function planPoolsSection(env: Env) {
   const [free, pro] = await Promise.all([
     llmProxyForPlan(env, 'free').status(),
     llmProxyForPlan(env, 'pro').status(),
@@ -103,7 +104,7 @@ export async function planPoolsSection(env: Env) {
   };
 }
 
-export async function operatorPoolsSection(env: Env) {
+async function operatorPoolsSection(env: Env) {
   const [free, pro, premiumFallback] = await Promise.all([
     adminPoolProxy(env, FREE_MODEL_POOL, 'builderforceLLM').status(),
     adminPoolProxy(env, PRO_PAID_MODEL_POOL, 'builderforceLLMPro').status(),
@@ -205,9 +206,7 @@ export async function inspectDatabase(db: Db, name: DatabaseTarget, env: Env) {
   const started = Date.now();
   const ceilingBytes = storageCeilingBytes(env);
   try {
-    const [database] = (await db.execute(sql`
-      SELECT current_database() AS "databaseName", pg_database_size(current_database())::bigint AS "totalBytes"
-    `)).rows as Array<{ databaseName: string; totalBytes: number | string }>;
+    const database = await queryDatabaseSize(db);
     const tables = (await db.execute(sql`
       SELECT relname AS name,
         pg_total_relation_size(relid)::bigint AS "totalBytes",
@@ -221,10 +220,10 @@ export async function inspectDatabase(db: Db, name: DatabaseTarget, env: Env) {
       ORDER BY pg_total_relation_size(relid) DESC
       LIMIT 100
     `)).rows;
-    const totalBytes = Number(database?.totalBytes ?? 0);
+    const totalBytes = database.totalBytes;
     return {
       name, ok: true, latencyMs: Date.now() - started,
-      databaseName: database?.databaseName ?? null,
+      databaseName: database.databaseName,
       totalBytes,
       ceilingBytes,
       ratio: ceilingBytes > 0 ? totalBytes / ceilingBytes : 0,
@@ -240,7 +239,7 @@ export async function inspectDatabase(db: Db, name: DatabaseTarget, env: Env) {
   }
 }
 
-export function databasesSection(primary: Db, env: Env) {
+function databasesSection(primary: Db, env: Env) {
   return Promise.all([
     inspectDatabase(primary, 'primary', env),
     inspectDatabase(buildTransactionalDatabase(env), 'transactional', env),

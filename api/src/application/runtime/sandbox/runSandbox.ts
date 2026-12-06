@@ -40,7 +40,7 @@ export interface SandboxFsResult {
 
 /** A post-edit check verdict: the D1 cascade's code-unit verifier; `steer` is the
  *  failures the model reads under D7. */
-export interface SandboxCheckVerdict {
+interface SandboxCheckVerdict {
   passed: boolean;
   verifier: string;
   reason?: string;
@@ -52,7 +52,7 @@ export interface SandboxCheckVerdict {
  * Worker isolate): a cloud run spans ticks, so a job started on one must be pollable on
  * the next, and the sandbox's close kills every job the run left.
  */
-export interface SandboxJobs {
+interface SandboxJobs {
   /** Start `command` in `cwd` (repo-relative; absent = the clone's root). */
   start(command: string, cwd?: string): Promise<ShellJobStart>;
   /** The job's state, after waiting up to `waitMs` for it to end. `signal` aborting ends
@@ -95,7 +95,7 @@ export function toShellResult(r: SandboxRunReply | { ok: false; error: string })
 export type SandboxJobPath = '/sandbox/job/start' | '/sandbox/job/poll' | '/sandbox/job/kill';
 
 /** One request to the sandbox — a transport's own way of asking (HTTP call, mailbox post). */
-export type SandboxRequest = <T>(path: SandboxJobPath, body: Record<string, unknown>, signal?: AbortSignal) => Promise<T | { ok: false; error: string }>;
+type SandboxRequest = <T>(path: SandboxJobPath, body: Record<string, unknown>, signal?: AbortSignal) => Promise<T | { ok: false; error: string }>;
 
 /** How long one poll request holds the sandbox: a longer wait is several slices, so an
  *  interrupted wait frees the sandbox (a pull-driven runner serves one request at a time)
@@ -140,7 +140,7 @@ export function sandboxJobsOver(request: SandboxRequest): SandboxJobs {
 }
 
 /** One `/sandbox/git` request to the sandbox — a transport's own way of asking. */
-export type SandboxGitRequest = (body: Record<string, unknown>) => Promise<{ ok: boolean; error?: string; base?: string; output?: string }>;
+type SandboxGitRequest = (body: Record<string, unknown>) => Promise<{ ok: boolean; error?: string; base?: string; output?: string }>;
 
 /** {@link ShellGit} over any transport — ONE mapping for both. */
 export function sandboxGitOver(request: SandboxGitRequest): ShellGit {

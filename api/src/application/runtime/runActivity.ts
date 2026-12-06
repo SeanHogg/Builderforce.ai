@@ -18,7 +18,7 @@ import { liveExecution } from '../rehearsal/executionMode';
  */
 export const MAX_ACTIVITY_DAYS = 30;
 
-export interface DayCount { daysAgo: number; count: number }
+interface DayCount { daysAgo: number; count: number }
 
 /** Place `daysAgo` counts into an oldest-first series of `days` points. Pure. */
 export function fillDailySeries(rows: readonly DayCount[], days: number): number[] {

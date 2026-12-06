@@ -52,7 +52,7 @@ const { createLlmRoutes } = await import('./llmRoutes');
 function mockDb() {
   const queue: unknown[][] = [
     [{ id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null }],
-    [{ id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: null }],
+    [{ id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null }],
   ];
   const select = vi.fn(() => ({
     from: () => {

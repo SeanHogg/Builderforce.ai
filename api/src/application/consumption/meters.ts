@@ -15,7 +15,7 @@ import { parseJsonObject } from '../../domain/shared/json';
 import { tenants } from '../../infrastructure/database/schema';
 import { siblingDatabase, type Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { resolveEffectivePlan } from '../../domain/tenant/effectivePlan';
+import { effectivePlanOf } from '../tenant/tenantPlanSnapshot';
 import { resolveAllFeatureEntitlements, type FeatureEntitlementSet } from '../tenant/featureEntitlements';
 import { heldCapabilityFeatures } from '../tenant/heldCapabilities';
 import { usageSnapshot } from '../replay/replayUsage';
@@ -35,27 +35,9 @@ import { aiCreditBalance } from '../points/aiCredits';
 import { DAY_MS } from '../../domain/shared/time';
 import { periodSpendSavings, type SpendSavingsSummary } from '../llm/spendSavingsSummary';
 
-export type MeterKey = 'ai_tokens' | 'ingestion' | 'error_events' | 'outbound_fetches' | 'cloud_runs' | 'stage_sandbox_runs' | 'feedback_submissions' | 'replay_recordings';
-export type MeterUnit = 'tokens' | 'bytes' | 'events' | 'fetches' | 'runs' | 'sandbox_runs' | 'submissions' | 'recordings';
-
-export interface MeterSnapshot {
-  key: MeterKey;
-  unit: MeterUnit;
-  used: number;
-  /** Monthly allowance; -1 = unlimited. */
-  limit: number;
-  unlimited: boolean;
-  /** Remaining this month; -1 when unlimited. */
-  remaining: number;
-  /** 0–100, clamped; 0 when unlimited. */
-  percentUsed: number;
-  /** Month-to-date daily series (one entry per elapsed UTC day) for a sparkline.
-   *  Omitted for meters that don't carry a daily trend. */
-  trend?: number[];
-  /** Optional scoped totals beneath this meter (for example, ingestion bytes by
-   * integration provider; unattributed rows can remain only in the aggregate). */
-  breakdown?: Array<{ key: string; used: number }>;
-}
+// The meter keys, units, order and wire shape are declared ONCE in the shared
+// registry — this module only supplies each meter's accountant.
+import { knownMeterDefinition, orderMeters, type MeterKey, type MeterSnapshot } from '@builderforce/consumption-contract';
 
 /**
  * Densify a sparse per-day series into one value per elapsed UTC day from
@@ -112,14 +94,14 @@ export interface ConsumptionSnapshot {
 
 /** The cached meter half of the snapshot — everything but the per-caller fields
  *  `getConsumptionSnapshot` adds on top. */
-export type MeterSnapshotSet = Omit<ConsumptionSnapshot, 'limitsLiftedBySuperadmin' | 'spendSavings'>;
+type MeterSnapshotSet = Omit<ConsumptionSnapshot, 'limitsLiftedBySuperadmin' | 'spendSavings'>;
 
 /** Assemble one meter from a raw used/limit pair (-1 limit = unlimited). */
-function makeMeter(key: MeterKey, unit: MeterUnit, used: number, limit: number, trend?: number[]): MeterSnapshot {
+export function makeMeter(key: MeterKey, used: number, limit: number, trend?: number[]): MeterSnapshot {
   const unlimited = limit < 0;
   return {
     key,
-    unit,
+    unit: knownMeterDefinition(key).unit as MeterSnapshot['unit'],
     used,
     limit,
     unlimited,
@@ -147,7 +129,7 @@ export interface MeterLimits {
  */
 export function resolveMeterLimits(input: {
   effectivePlan: TenantPlan;
-  tokenDailyLimitOverride: number | null;
+  tenantUsageOverride: number | null;
   isSuperadmin: boolean;
   /** Redeemed AI-token credits. Forwarded to the TOKEN resolve only — credits buy
    *  inference, not ingestion or error events, and the sibling resolvers below
@@ -182,7 +164,7 @@ export function resolveMeterLimits(input: {
  * capped member.
  */
 /** The snapshot's cache key for one tenant, month (`YYYY-MM`) and bucket. */
-export function consumptionSnapshotCacheKey(tenantId: number, monthKey: string, superadmin: boolean): string {
+function consumptionSnapshotCacheKey(tenantId: number, monthKey: string, superadmin: boolean): string {
   return `consumption-meter:v6:${tenantId}:${monthKey}:${superadmin ? 'sa' : 'plan'}`;
 }
 
@@ -251,7 +233,7 @@ export async function buildConsumptionSnapshot(
         plan: tenants.plan,
         billingStatus: tenants.billingStatus,
         trialEndsAt: tenants.trialEndsAt,
-        tokenDailyLimitOverride: tenants.tokenDailyLimitOverride,
+        tenantUsageOverride: tenants.tenantUsageOverride,
         premiumOverride: tenants.premiumOverride,
         settings: tenants.settings,
       })
@@ -262,12 +244,8 @@ export async function buildConsumptionSnapshot(
 
   const tenantRow = tenantRows[0];
   const billingStatus = (tenantRow?.billingStatus ?? 'none') as TenantBillingStatus;
-  const effectivePlan = resolveEffectivePlan({
-    plan: (tenantRow?.plan ?? 'free') as TenantPlan,
-    billingStatus,
-    trialEndsAt: tenantRow?.trialEndsAt ?? null,
-  });
-  const override = tenantRow?.tokenDailyLimitOverride ?? null;
+  const effectivePlan = effectivePlanOf(tenantRow ?? null);
+  const override = tenantRow?.tenantUsageOverride ?? null;
 
   // A SUPERADMIN operator is never capped. Resolving limits here without that
   // authority made this snapshot disagree with what is actually enforced: the
@@ -291,7 +269,7 @@ export async function buildConsumptionSnapshot(
     cloudRuns: cloudRunsLimit,
     stageSandboxRuns: stageSandboxRunsLimit,
     feedbackSubmissions: feedbackSubmissionsLimit,
-  } = resolveMeterLimits({ effectivePlan, tokenDailyLimitOverride: override, isSuperadmin, bonusTokens });
+  } = resolveMeterLimits({ effectivePlan, tenantUsageOverride: override, isSuperadmin, bonusTokens });
 
   // Every meter comes back per-day; the month-to-date total is the day sum (one
   // grouped scan per meter does the work of the old single-total query) and the
@@ -327,15 +305,16 @@ export async function buildConsumptionSnapshot(
       heldFeatures,
     }),
     replayExcluded,
-    meters: [
-      makeMeter('ai_tokens', 'tokens', tokensUsed, tokenLimit, tokensTrend),
-      makeMeter('cloud_runs', 'runs', cloudRunsUsed, cloudRunsLimit, cloudRunsTrend),
-      makeMeter('stage_sandbox_runs', 'sandbox_runs', stageSandboxRunsUsed, stageSandboxRunsLimit, stageSandboxRunsTrend),
-      { ...makeMeter('ingestion', 'bytes', ingestionUsed, ingestionLimit, ingestionTrend), breakdown: ingestionByProvider },
-      makeMeter('error_events', 'events', errorEventsUsed, errorEventsLimit, errorEventsTrend),
-      makeMeter('outbound_fetches', 'fetches', outboundFetchesUsed, outboundFetchesLimit, outboundFetchesTrend),
-      makeMeter('feedback_submissions', 'submissions', feedbackSubmissionsUsed, feedbackSubmissionsLimit, feedbackSubmissionsTrend),
-      ...(replayUsage ? [makeMeter('replay_recordings', 'recordings', replayUsage.used, replayUsage.limit)] : []),
-    ],
+    // Emitted in registry order — the registry, not this list, owns the sequence.
+    meters: orderMeters([
+      makeMeter('ai_tokens', tokensUsed, tokenLimit, tokensTrend),
+      makeMeter('cloud_runs', cloudRunsUsed, cloudRunsLimit, cloudRunsTrend),
+      makeMeter('stage_sandbox_runs', stageSandboxRunsUsed, stageSandboxRunsLimit, stageSandboxRunsTrend),
+      { ...makeMeter('ingestion', ingestionUsed, ingestionLimit, ingestionTrend), breakdown: ingestionByProvider },
+      makeMeter('error_events', errorEventsUsed, errorEventsLimit, errorEventsTrend),
+      makeMeter('outbound_fetches', outboundFetchesUsed, outboundFetchesLimit, outboundFetchesTrend),
+      makeMeter('feedback_submissions', feedbackSubmissionsUsed, feedbackSubmissionsLimit, feedbackSubmissionsTrend),
+      ...(replayUsage ? [makeMeter('replay_recordings', replayUsage.used, replayUsage.limit)] : []),
+    ]),
   };
 }

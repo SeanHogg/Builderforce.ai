@@ -17,7 +17,7 @@ import { telemetrySpans } from '../../infrastructure/database/schema';
 import { resolveCallerTenant } from '../middleware/callerTenant';
 import type { HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
-import { MILLICENTS_PER_USD } from '../../domain/shared/money';
+import { MILLICENTS_PER_USD, usdToMillicents } from '../../domain/shared/money';
 import { limitParam } from './queryParams';
 import { parseBody, z } from './requestBody';
 
@@ -78,7 +78,7 @@ export function createTelemetryRoutes(db: Db): Hono<HonoEnv> {
       outputTokens:     span.outputTokens ?? null,
       // Store cost as millicents integer (avoids float precision issues)
       estimatedCostUsd: span.estimatedCostUsd != null
-        ? Math.round(span.estimatedCostUsd * 100_000)
+        ? usdToMillicents(span.estimatedCostUsd)
         : null,
       error:            span.error ?? null,
       ts:               span.ts ? new Date(span.ts) : now,

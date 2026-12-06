@@ -13,6 +13,7 @@
  * The stall ladder, the forced no-tools synthesis, compaction and the model hand-off are the
  * agent's (`policy/*`) — this replaces the bespoke loop in the retired `agentReplyLoop.ts`.
  */
+import type { PlanTier } from '@builderforce/spend-contract';
 import { ASK_USER_TOOL, askUserBlock, readOpenAiToolCalls, type StepRowInput } from '@builderforce/agent-loop';
 import {
   DEFAULT_READS_BEFORE_NUDGE, ModelTransportError, openRun,
@@ -52,7 +53,7 @@ export interface AgentReplyRunInput {
   replyTemp: number;
   pinnedModel: string | undefined;
   byoVendors: ReadonlySet<string>;
-  plan: { effectivePlan: 'free' | 'pro' | 'teams'; premiumOverride: boolean };
+  plan: { effectivePlan: PlanTier; premiumOverride: boolean };
   call: BrainCallContext;
 }
 

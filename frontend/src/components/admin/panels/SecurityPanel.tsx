@@ -8,7 +8,7 @@
  * with setErrorMsg.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   adminApi,
@@ -18,18 +18,15 @@ import {
 } from '@/lib/adminApi';
 import { downloadText } from '@/lib/download';
 import { Select } from '@/components/Select';
-import { AdminError, errText } from '../adminShared';
+import { AdminError, useAdminData } from '../adminShared';
 import { useAdminFormat } from '../adminShared';
 import { useErrorText } from '@/i18n/useErrorMessage';
 export default function SecurityPanel() {
   const errorText = useErrorText();
   const { fmtDateTime } = useAdminFormat();
   const t = useTranslations('admin');
-  const [tenants, setTenants] = useState<AdminTenant[]>([]);
   const [securityTenantId, setSecurityTenantId] = useState<number | null>(null);
-  const [securityUsers, setSecurityUsers] = useState<AdminSecurityUser[]>([]);
   const [securityUserId, setSecurityUserId] = useState<string | null>(null);
-  const [securityDetails, setSecurityDetails] = useState<AdminSecurityDetails | null>(null);
 
   const [securityMfaCode, setSecurityMfaCode] = useState('');
   const [securityRecoveryCode, setSecurityRecoveryCode] = useState('');
@@ -37,65 +34,54 @@ export default function SecurityPanel() {
   const [securityMfaManualKey, setSecurityMfaManualKey] = useState('');
   const [securityRecoveryCodes, setSecurityRecoveryCodes] = useState<string[]>([]);
 
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState('');
+  // Action messages (MFA instructions + mutation errors) live here; the three
+  // fetch errors come from their own useAdminData and are merged for the banner.
+  const [actionMsg, setErrorMsg] = useState('');
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setErrorMsg('');
-    (async () => {
-      const tenantsData = await adminApi.tenants();
-      setTenants(tenantsData);
-      const tid = securityTenantId ?? tenantsData[0]?.id ?? null;
-      if (tid && !tenantsData.find((x) => x.id === tid)) setSecurityTenantId(tenantsData[0]?.id ?? null);
-      else if (tid !== securityTenantId) setSecurityTenantId(tid);
-      if (tid) {
-        const usersData = await adminApi.securityUsers(tid);
-        setSecurityUsers(usersData);
-        if (securityUserId) {
-          const details = await adminApi.securityDetails(tid, securityUserId);
-          setSecurityDetails(details);
-        } else setSecurityDetails(null);
-      } else setSecurityUsers([]);
-    })()
-      .catch((e) => setErrorMsg(errText(e)))
-      .finally(() => setLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const tenantsQ = useAdminData<AdminTenant[]>(() => adminApi.tenants());
+  const tenants = tenantsQ.data ?? [];
+  const usersQ = useAdminData<AdminSecurityUser[]>(
+    () => (securityTenantId ? adminApi.securityUsers(securityTenantId) : Promise.resolve([])),
+    [securityTenantId],
+  );
+  const securityUsers = usersQ.data ?? [];
+  const detailsQ = useAdminData<AdminSecurityDetails | null>(
+    () => (securityTenantId && securityUserId
+      ? adminApi.securityDetails(securityTenantId, securityUserId)
+      : Promise.resolve(null)),
+    [securityTenantId, securityUserId],
+  );
+  // Hide stale details the moment the selection is cleared (before the refetch lands).
+  const securityDetails = securityUserId ? detailsQ.data : null;
 
+  const loading = tenantsQ.loading || usersQ.loading || detailsQ.loading;
+  const errorMsg = actionMsg || tenantsQ.error || usersQ.error || detailsQ.error;
+
+  // Default / repair the selected workspace whenever the tenant list (re)loads.
+  const tenantList = tenantsQ.data;
   useEffect(() => {
-    reload();
-  }, [reload]);
+    if (!tenantList) return;
+    setSecurityTenantId((cur) => {
+      if (cur && tenantList.some((x) => x.id === cur)) return cur;
+      return tenantList[0]?.id ?? null;
+    });
+  }, [tenantList]);
+
+  const reload = () => {
+    setErrorMsg('');
+    tenantsQ.reload();
+    usersQ.reload();
+    detailsQ.reload();
+  };
 
   const handleSecurityTenantChange = (tid: number | null) => {
     setSecurityTenantId(tid);
     setSecurityUserId(null);
-    setSecurityDetails(null);
-    if (!tid) {
-      setSecurityUsers([]);
-      return;
-    }
-    setLoading(true);
     setErrorMsg('');
-    adminApi
-      .securityUsers(tid)
-      .then(setSecurityUsers)
-      .catch((e) => setErrorMsg(errText(e)))
-      .finally(() => setLoading(false));
   };
 
   const handleSecurityUserSelect = (uid: string | null) => {
     setSecurityUserId(uid);
-    if (!uid || !securityTenantId) {
-      setSecurityDetails(null);
-      return;
-    }
-    setLoading(true);
-    adminApi
-      .securityDetails(securityTenantId, uid)
-      .then(setSecurityDetails)
-      .catch((e) => setErrorMsg(errText(e)))
-      .finally(() => setLoading(false));
   };
 
   return (

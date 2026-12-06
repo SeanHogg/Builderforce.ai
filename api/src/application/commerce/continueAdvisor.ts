@@ -29,7 +29,7 @@ import { acrossTenants } from '../../infrastructure/database/tenantScope';
 
 /** The second-session write. Defaults to {@link reserveContinuation}; tests pass a
  *  fake so the reuse of host and service is asserted without the overlap transaction. */
-export type ContinueBooker = (
+type ContinueBooker = (
   db: Db,
   env: Env,
   tenantId: number,

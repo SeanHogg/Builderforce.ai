@@ -60,7 +60,7 @@ export function previewFrameAncestors(corsOrigins: string | undefined, environme
 export const INGRESS_HEADERS: Readonly<HeaderSet> = Object.freeze({ 'X-Content-Type-Options': 'nosniff', 'Origin-Agent-Cluster': '?1' });
 
 /** The configuration a `sw.js` URL carries (`?mode=relay&policy=<id>&egress=<sources>&report=<url>`). */
-export interface ServiceWorkerQuery {
+interface ServiceWorkerQuery {
   mode: string | null;
   policy: string | null;
   egress: string[];

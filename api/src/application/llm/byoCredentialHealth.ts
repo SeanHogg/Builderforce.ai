@@ -100,7 +100,7 @@ export interface ProbeDiagnostic extends UpstreamDiagnostic {
   model: string;
 }
 
-export interface ByoProbeResult {
+interface ByoProbeResult {
   provider: LlmProvider;
   ok: boolean;
   /** `ready` on success, else a short machine status the UI localizes: the unresolved
@@ -123,7 +123,7 @@ export interface ByoProbeResult {
   checkedAt: string;
 }
 
-export interface ProbeOptions {
+interface ProbeOptions {
   /** Pre-resolved credential set, so a caller probing several providers for one tenant
    *  resolves it ONCE instead of per provider — the sweep does exactly that. */
   creds?: TenantLlmCredentials;
@@ -441,7 +441,7 @@ export async function probeByoProvider(
  * case what is under test is "do these model ids still route", not "is the tenant's
  * credential good". `ownKey` is what tells the two apart in the operator-facing copy.
  */
-export interface OpenRouterConnectionProbeResult {
+interface OpenRouterConnectionProbeResult {
   connectionId: number;
   ok: boolean;
   /** `ready` on success, else a short machine status the UI localizes.

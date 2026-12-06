@@ -25,7 +25,7 @@ import { containerGitUrl, mintContainerRunToken } from '../containerRunToken';
 import { internalApiBaseUrl } from './egressAllowlist';
 import { isExecutionCancelled, type SandboxRunContext } from '../cloudAgent/runContext';
 
-export interface SandboxCallbackResult {
+interface SandboxCallbackResult {
   status: number;
   body: unknown;
 }

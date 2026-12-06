@@ -62,8 +62,8 @@ import type { Env, HonoEnv } from '../../env';
 import { resolveAppBaseUrl } from '../../env';
 import { resolveChatAccess } from '../../application/brain/chatAccess';
 import { BrainService } from '../../application/brain/BrainService';
-import { getLimits, type PlanLimits } from '../../domain/tenant/PlanLimits';
-import { resolveTenantEffectivePlan } from '../../application/tenant/tenantPlanSnapshot';
+import { getLimits, type PlanLimits } from '../../domain/tenant/planLimitTable';
+import { effectivePlanOf, resolveTenantEffectivePlan } from '../../application/tenant/tenantPlanSnapshot';
 import {
   PRESENCE_ACTIVE_WINDOW_MS, listSessionRoster, presenceRowOn, presenceWriteDue, resolvePresenceAccess,
 } from '../../application/creation/sessionPresence';
@@ -76,8 +76,7 @@ import {
   sessionMemberRole, setSessionMemberPreferences, setSessionMemberRole, type SessionKey,
 } from '../../application/creation/sessionMembers';
 import { listActivePresenceMembers, parseKnownPresence, presenceDelta } from '../../application/creation/presenceDelta';
-import { resolveEffectivePlan } from '../../domain/tenant/effectivePlan';
-import { TenantBillingStatus, TenantPlan, TenantRole } from '../../domain/shared/types';
+import { TenantPlan, TenantRole } from '../../domain/shared/types';
 import { backfillCanvasSyncPage } from '../../application/creation/sync/backfillCanvasSyncRecords';
 import { canvasProjectionScope, reconcileCanvasBoards, touchedBoardIds } from '../../application/creation/sync/canvasSyncProjection';
 import { notify } from '../../application/notifications/notify';
@@ -94,7 +93,7 @@ import {
 import { broadcastRoom, creationSessionRoomName } from '../../infrastructure/relay/broadcastRoom';
 import { relayToRoom } from './realtimeRelay';
 import { sendTransactionalEmail } from '../../application/email/sendEmail';
-import { sendCreationSessionInviteEmail } from '../../infrastructure/email/EmailService';
+import { isEmailConfigured, sendCreationSessionInviteEmail } from '../../infrastructure/email/EmailService';
 import { reportCaughtError, reportedFallback } from '../../application/observability/caughtErrorReporter';
 import { bumpPublicCanvasVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { isOutcomePhase, normalizeOutcomeAction, recordOutcomeEvent } from '../../application/outcomes/outcomeLedger';
@@ -518,11 +517,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       billingStatus: tenants.billingStatus,
       trialEndsAt: tenants.trialEndsAt,
     }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
-    return tenant ? resolveEffectivePlan({
-      plan: tenant.plan as TenantPlan,
-      billingStatus: tenant.billingStatus as TenantBillingStatus,
-      trialEndsAt: tenant.trialEndsAt,
-    }) : TenantPlan.FREE;
+    return effectivePlanOf(tenant ?? null);
   }
 
   async function creationLimits(tenantId: number): Promise<PlanLimits> {
@@ -2481,7 +2476,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       const [inviter] = await db.select({ name: users.displayName, email: users.email }).from(users)
         .where(eq(users.id, c.get('userId') as string)).limit(1);
       let emailSent = false;
-      if (c.env.RESEND_API_KEY) {
+      if (isEmailConfigured(c.env)) {
         try {
           await sendTransactionalEmail(c.env, db, email, ({ locale }) => sendCreationSessionInviteEmail(c.env, email, {
             sessionTitle: access.session.title,
@@ -2543,7 +2538,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const [inviter] = await db.select({ name: users.displayName, email: users.email }).from(users)
       .where(eq(users.id, c.get('userId') as string)).limit(1);
     let emailSent = false;
-    if (c.env.RESEND_API_KEY) {
+    if (isEmailConfigured(c.env)) {
       try {
         await sendTransactionalEmail(c.env, db, target.email, ({ locale }) => sendCreationSessionInviteEmail(c.env, target.email, {
           sessionTitle: access.session.title,

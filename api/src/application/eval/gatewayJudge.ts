@@ -4,6 +4,7 @@
  * a judge call is billed/capped exactly like any other completion — no out-of-band
  * model access, no duplicated wiring.
  */
+import type { PlanTier } from '@builderforce/spend-contract';
 import { llmProxyForPlan, readProxyChoice } from '../llm/LlmProxyService';
 import type { EvalJudge } from './semanticEval';
 import type { Env } from '../../env';
@@ -12,7 +13,7 @@ import type { Env } from '../../env';
  *  failure returns '' so {@link evaluateResponse} degrades to the lexical backend. */
 export function gatewayJudge(
   env: Env,
-  effectivePlan: 'free' | 'pro' | 'teams',
+  effectivePlan: PlanTier,
   premiumOverride: boolean,
 ): EvalJudge {
   return async (prompt: string): Promise<string> => {

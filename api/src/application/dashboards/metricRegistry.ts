@@ -11,6 +11,7 @@
  */
 
 import type { Db } from '../../infrastructure/database/connection';
+import { millicentsToUsd } from '../../domain/shared/money';
 import { computeEngineeringInsights } from '../insights/engineeringInsights';
 import { computeFinanceInsights } from '../insights/financeInsights';
 import { computeAllocationInsights } from '../insights/allocationInsights';
@@ -37,8 +38,6 @@ import { EXIT_METRICS } from './exitMetrics';
 import { tenantCostSummary } from '../costMetrics/costMetricsService';
 import type { CostGroupMetrics } from '../costMetrics/costMetricsShape';
 
-/** Millicents → USD (llm_usage_log.cost_usd_millicents is 1e-5 USD units). */
-const MILLICENTS_PER_USD = 100_000;
 
 export interface MetricDef {
   /** Human label for the widget header / query answer. */
@@ -110,7 +109,7 @@ export const METRIC_REGISTRY: Record<string, MetricDef> = {
     // Daily LLM spend (USD) over the window — the trend behind the MTD scalar.
     async series(db, tenantId, days) {
       const points = await dailySumSeries(usageDatabaseOf(db), llmUsageLog, llmUsageLog.tenantId, llmUsageLog.createdAt, llmUsageLog.costUsdMillicents, tenantId, days);
-      return points.map((p) => ({ day: p.day, value: p.value / MILLICENTS_PER_USD }));
+      return points.map((p) => ({ day: p.day, value: millicentsToUsd(p.value) }));
     },
   },
   'finance.forecast': {

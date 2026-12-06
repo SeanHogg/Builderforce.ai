@@ -226,7 +226,7 @@ export function resolveGatewayMcpTool(tools: readonly McpToolEntry[], name: stri
 }
 
 /** Identity of the caller a tool runs as. Absent for pure machine (API-key) callers. */
-export interface GatewayMcpCaller {
+interface GatewayMcpCaller {
   userId?: string | null;
   role?: TenantRole;
   /** Raw bearer forwarded so route-replay tools run as the caller. */

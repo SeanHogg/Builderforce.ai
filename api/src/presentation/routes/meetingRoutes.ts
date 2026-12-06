@@ -16,7 +16,7 @@ import { reportCaughtError } from '../../application/observability/caughtErrorRe
  */
 import { Hono, type Context } from 'hono';
 import { and, desc, eq, inArray, gte, lte, or, isNull } from 'drizzle-orm';
-import type { Env, HonoEnv } from '../../env';
+import { resolveAppBaseUrl, type Env, type HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { authMiddleware, isManager } from '../middleware/authMiddleware';
 import { scope } from './requestScope';
@@ -257,7 +257,7 @@ export function createMeetingRoutes(db: Db): Hono<HonoEnv> {
 
     // Mirror scheduled meetings onto the organizer's calendar (best-effort).
     if (scheduledAt && userId) {
-      const joinUrl = `${(env.APP_URL ?? 'https://builderforce.ai').replace(/\/$/, '')}/meetings?join=${meeting.id}`;
+      const joinUrl = `${resolveAppBaseUrl(env)}/meetings?join=${meeting.id}`;
       const attendeeEmails = rows.map((a) => a.email).filter((e): e is string => !!e && e !== body.organizerEmail);
       const synced = await pushMeetingEvent(db, env, tenantId, userId, {
         title, startISO: scheduledAt.toISOString(),

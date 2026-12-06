@@ -32,8 +32,9 @@ import type { Env } from '../../env';
 import { COMM_CREDITS } from '../kernel/denominations';
 import { prepaidBalance, type PrepaidRefusal, type PrepaidReservation } from '../kernel/prepaidBalance';
 
-/** The comms account, in US cents — the shared prepaid-balance primitive. */
-const comms = prepaidBalance(COMM_CREDITS, 'comms');
+/** The comms account, in US cents — the shared prepaid-balance primitive. Exported for
+ *  the pack product (`commsPacks.ts`), the only other writer. */
+export const comms = prepaidBalance(COMM_CREDITS, 'comms');
 
 interface CommsMovement {
   tenantId: number; cents: number; reference: string; memo: string; metadata?: Record<string, unknown>;

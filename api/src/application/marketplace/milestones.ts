@@ -24,6 +24,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { Env } from '../../env';
+import { centsToDecimalString } from '../../domain/shared/money';
 import type { Db, Tx } from '../../infrastructure/database/connection';
 import {
   engagementMilestones,
@@ -562,7 +563,7 @@ async function announce(env: Env, db: Db, milestone: Milestone, input: MoveMiles
   // The party that did NOT act is the one who needs telling.
   const recipient = input.party === 'client' ? milestone.freelancerUserId : null;
   if (!recipient) return;
-  const money = `${(milestone.amountCents / 100).toFixed(2)} ${milestone.currency}`;
+  const money = `${centsToDecimalString(milestone.amountCents)} ${milestone.currency}`;
   const titles: Partial<Record<MilestoneAction, string>> = {
     fund: `Funded: ${milestone.title} (${money} held)`,
     approve: `Approved: ${milestone.title}`,

@@ -158,7 +158,7 @@ import {
 import { PREMIUM_REQUEST_SURCHARGE_MILLICENTS } from './usageLedger';
 import { catalogEntry, tierForModel, vendorForModel } from './vendors';
 import { evaluatePremiumModelAccess } from '../../domain/tenant/planFeatures';
-import { TenantPlan } from '../../domain/shared/types';
+import { parsePlan } from '../../domain/tenant/effectivePlan';
 import { getPullRequestDiffSummary } from '../repos/getPullRequestDiffSummary';
 
 /** Sentinel extensionId the gateway routes to this in-process catalog. Defined in
@@ -166,15 +166,6 @@ import { getPullRequestDiffSummary } from '../repos/getPullRequestDiffSummary';
  *  ("how is a platform tool addressed?") and a caller that needs one usually needs
  *  the other, without importing this module's whole dependency graph. */
 export { BUILTIN_EXTENSION_ID } from './toolNaming';
-
-/** Map the gateway's string effectivePlan onto the plan enum the pure entitlement
- *  evaluators take. (The gateway speaks 'free'|'pro'|'teams'; the domain speaks the
- *  enum.) */
-function toTenantPlanEnum(ep: 'free' | 'pro' | 'teams'): TenantPlan {
-  if (ep === 'pro') return TenantPlan.PRO;
-  if (ep === 'teams') return TenantPlan.TEAMS;
-  return TenantPlan.FREE;
-}
 
 type Json = Record<string, unknown>;
 
@@ -593,7 +584,7 @@ const CATALOG: BuiltinTool[] = [
       const entry = catalogEntry(model);
       const premiumSelection = isPremiumModelSelection(model, access.effectivePlan, access.premiumOverride);
       const premiumAccess = evaluatePremiumModelAccess({
-        effectivePlan: toTenantPlanEnum(access.effectivePlan),
+        effectivePlan: parsePlan(access.effectivePlan),
         premiumOverride: access.premiumOverride,
         isSuperadmin: await resolveIsSuperadmin(ctx.env, ctx.userId),
         cardValidated: access.cardValidated,
@@ -4281,7 +4272,7 @@ function putManagerConfig(ctx: BuiltinCtx, projectId: unknown, patch: Json): Pro
  * What the autonomy trigger decided for this write — returned to the MCP caller so
  * an agent knows whether its assignment/lane move actually started work.
  */
-export interface McpAutoRunOutcome {
+interface McpAutoRunOutcome {
   /** True when autonomy dispatched (or is dispatching) a run for this ticket. */
   dispatched: boolean;
   reason: AutoRunReason;

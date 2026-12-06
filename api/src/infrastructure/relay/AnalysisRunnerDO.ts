@@ -63,7 +63,8 @@ import {
 } from '../../application/repoanalysis/types';
 import { analysisPlanConfig } from '../../application/repoanalysis/analysisPlan';
 import type { Env } from '../../env';
-import { parseJsonOr } from '../../domain/shared/json';
+import { parseJsonOr, readJsonBody } from '../../domain/shared/json';
+import { jsonResponse } from '../http/jsonResponse';
 
 interface StartBody {
   runId: string;
@@ -151,18 +152,18 @@ export class AnalysisRunnerDO implements DurableObject {
   private async handleFetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'POST' && url.pathname.endsWith('/start')) {
-      const body = (await request.json().catch(() => null)) as StartBody | null;
+      const body = await readJsonBody<StartBody>(request);
       if (!body?.runId) return new Response('bad request', { status: 400 });
       await this.start(body);
-      return new Response(JSON.stringify({ ok: true }), { status: 202, headers: { 'Content-Type': 'application/json' } });
+      return jsonResponse({ ok: true }, 202);
     }
     if (request.method === 'POST' && url.pathname.endsWith('/retry')) {
-      const body = (await request.json().catch(() => null)) as RetryBody | null;
+      const body = await readJsonBody<RetryBody>(request);
       if (!body?.runId || !Array.isArray(body.kinds) || body.kinds.length === 0) {
         return new Response('bad request', { status: 400 });
       }
       await this.retry(body);
-      return new Response(JSON.stringify({ ok: true }), { status: 202, headers: { 'Content-Type': 'application/json' } });
+      return jsonResponse({ ok: true }, 202);
     }
     return new Response('not found', { status: 404 });
   }

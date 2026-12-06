@@ -5,6 +5,7 @@ export * from './EmptyState';
 export * from './Field';
 export * from './Icon';
 export * from './InlineNameForm';
+export * from './ManualScheduleNote';
 export * from './PageHeader';
 export * from './SectionState';
 export * from './Surface';

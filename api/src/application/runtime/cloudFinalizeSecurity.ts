@@ -13,7 +13,7 @@ import { runPullRequestSecurityStep } from '../security/pullRequestSecurityStep'
 import { gateReason, type PinnedVerdict } from '../security/securityMergeGate';
 import { recordCloudToolEvent } from './cloudToolEvents';
 
-export interface RunGateArgs {
+interface RunGateArgs {
   tenantId: number;
   cloudAgentRef: string | undefined;
   executionId: number;

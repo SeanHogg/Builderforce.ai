@@ -1,14 +1,13 @@
 import type { Env } from '../../env';
-import type { CronSweepDef } from './cronSweepRunner';
 
 /**
- * Platform-wide kill switches for scheduled work. Stored in KV so the cron path can
- * inspect them without waking Postgres. Missing/corrupt state fails open: existing
- * deployments keep running until an operator explicitly disables a sweep.
+ * Platform-wide per-operation switches (the Operations page's enable toggle). Stored in KV so a run
+ * can read them without waking Postgres. Missing/corrupt state fails open: existing deployments keep
+ * running until an operator explicitly disables an operation. Keys are operation registry keys.
  */
-export const CRON_CONTROLS_KV_KEY = 'cron-controls:v1';
+const CRON_CONTROLS_KV_KEY = 'cron-controls:v1';
 
-export type CronControlState = Record<string, boolean>;
+type CronControlState = Record<string, boolean>;
 
 export async function readCronControls(env: Pick<Env, 'AUTH_CACHE_KV'>): Promise<CronControlState> {
   if (!env.AUTH_CACHE_KV) return {};
@@ -28,23 +27,12 @@ export function cronSweepEnabled(controls: CronControlState, key: string): boole
   return controls[key] !== false;
 }
 
-/** Compose the persisted switch with a sweep's environment availability predicate. */
-export function applyCronControls(
-  defs: readonly CronSweepDef[],
-  controls: CronControlState,
-): CronSweepDef[] {
-  return defs.map((def) => ({
-    ...def,
-    available: (env: Env) => cronSweepEnabled(controls, def.key) && (def.available?.(env) ?? true),
-  }));
-}
-
 export async function writeCronControl(
   env: Pick<Env, 'AUTH_CACHE_KV'>,
   key: string,
   enabled: boolean,
 ): Promise<CronControlState> {
-  if (!env.AUTH_CACHE_KV) throw new Error('AUTH_CACHE_KV is not bound; cron controls cannot be persisted.');
+  if (!env.AUTH_CACHE_KV) throw new Error('AUTH_CACHE_KV is not bound; operation controls cannot be persisted.');
   const controls = await readCronControls(env);
   controls[key] = enabled;
   await env.AUTH_CACHE_KV.put(CRON_CONTROLS_KV_KEY, JSON.stringify(controls));

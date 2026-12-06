@@ -9,16 +9,16 @@ import {
   asTenantId,
 } from '../../domain/shared/types';
 import { NotFoundError, ValidationError } from '../../domain/shared/errors';
-import { trialDaysRemaining } from '../../domain/tenant/effectivePlan';
+import { isActivePayingTenant, trialDaysRemaining } from '../../domain/tenant/effectivePlan';
 import type { PaymentProvider, WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
-import { PLAN_LIMITS } from '../../domain/tenant/PlanLimits';
+import { PLAN_LIMITS } from '../../domain/tenant/planLimitTable';
 import { SEAT_KIND, type SeatKind } from '../../domain/tenant/SeatKind';
 import { membershipChanged, type MembershipChange } from './membershipChanged';
 import type { Env } from '../../env';
 import { invalidateTenantPlan } from './tenantPlanCache';
 import { tenantRoleForListing } from './tenantRoles';
 
-export interface CreateTenantDto {
+interface CreateTenantDto {
   name: string;
   ownerUserId: string;
 }
@@ -387,7 +387,7 @@ export class TenantService {
     cancelUrl: string;
   }): Promise<{ checkoutUrl: string; sessionId: string }> {
     const tenant = await this.getTenant(tenantId);
-    if (tenant.billingStatus !== TenantBillingStatus.ACTIVE || tenant.plan === TenantPlan.FREE) {
+    if (!isActivePayingTenant(tenant)) {
       throw new ValidationError('Business Phone requires an active Pro or Teams plan');
     }
     const result = await this.payment.createBusinessPhoneCheckoutSession({ tenantId, ...input });
@@ -404,7 +404,7 @@ export class TenantService {
     cancelUrl: string;
   }): Promise<{ checkoutUrl: string; sessionId: string }> {
     const tenant = await this.getTenant(tenantId);
-    if (tenant.billingStatus !== TenantBillingStatus.ACTIVE || tenant.plan === TenantPlan.FREE) {
+    if (!isActivePayingTenant(tenant)) {
       throw new ValidationError('Managed AgentHost requires an active Pro or Teams plan');
     }
     const result = await this.payment.createManagedAgentHostCheckoutSession({ tenantId, ...input });

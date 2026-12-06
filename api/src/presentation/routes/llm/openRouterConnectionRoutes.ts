@@ -22,7 +22,8 @@ import {
 } from '../../../application/llm/openRouterConnectionService';
 import { clearConnectionAuthAlert, loadConnectionAuthAlert } from '../../../application/llm/providerAuthAlerts';
 import { probeOpenRouterConnection } from '../../../application/llm/byoCredentialHealth';
-import { toTenantPlan } from '../../../application/tenant/featureEntitlements';
+import { reportedFallback } from '../../../application/observability/caughtErrorReporter';
+import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import { evaluatePremiumModelAccess, premiumModelGateBody } from '../../../domain/tenant/planFeatures';
 import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
 
@@ -34,7 +35,7 @@ import { requireTenantAccess, respondToAccessError, type TenantAccess } from './
  */
 function requireOpenRouterEntitlement(c: Context<HonoEnv>, access: TenantAccess): Response | null {
   const premium = evaluatePremiumModelAccess({
-    effectivePlan: toTenantPlan(access.effectivePlan),
+    effectivePlan: parsePlan(access.effectivePlan),
     premiumOverride: access.premiumOverride,
     isSuperadmin: access.isSuperadmin,
     cardValidated: access.cardValidated,
@@ -58,9 +59,10 @@ export function mountOpenRouterConnectionRoutes(router: Hono<HonoEnv>): void {
     // this surface reported neither number.
     const [alerts, usage] = await Promise.all([
       Promise.all(connections.map((connection) =>
-        loadConnectionAuthAlert(c.env, access.tenantId, connection.id).catch(() => null))),
+        loadConnectionAuthAlert(c.env, access.tenantId, connection.id)
+          .catch(reportedFallback(null, { source: 'presentation/routes/llm/openRouterConnectionRoutes.ts', operation: 'listConnections.authAlert', context: { tenantId: access.tenantId } })))),
       openRouterConnectionUsage(c.env, access.tenantId, connections)
-        .catch((): Record<number, OpenRouterConnectionUsage> => ({})),
+        .catch(reportedFallback<Record<number, OpenRouterConnectionUsage>>({}, { source: 'presentation/routes/llm/openRouterConnectionRoutes.ts', operation: 'listConnections.usage', context: { tenantId: access.tenantId } })),
     ]);
     return c.json({
       connections: connections.map((connection, i) => ({

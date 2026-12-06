@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ConsumptionMeterCard } from '@/components/UsageMeter';
 import { useConsumption } from '@/lib/useConsumption';
-import { qualityApi, type QualityCollectorConsumption, type MeterSnapshot } from '@/lib/builderforceApi';
+import type { MeterSnapshot } from '@builderforce/consumption-contract';
+import { qualityApi, type QualityCollectorConsumption } from '@/lib/builderforceApi';
 
 /**
  * Reuses the canonical Errors allowance meter. With no collector it displays the

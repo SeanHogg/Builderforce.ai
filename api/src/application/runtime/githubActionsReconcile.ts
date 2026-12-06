@@ -94,7 +94,7 @@ export const ACTIONS_SCHEDULE_GRACE_MS = 6 * 60_000;
 export const ACTIONS_RECONCILE_MAX_CANDIDATES = 25;
 
 /** The subset of a GitHub workflow-run object this decision needs. */
-export interface ActionsRunView {
+interface ActionsRunView {
   status: string | null;
   conclusion: string | null;
   displayTitle: string | null;
@@ -140,7 +140,7 @@ export function countBlockingUnattributedRuns(runs: ActionsRunView[], dispatched
  *  problem yet". */
 const LIVE_RUN_STATUSES = new Set(['queued', 'waiting', 'requested', 'pending', 'in_progress']);
 
-export type ActionsVerdict =
+type ActionsVerdict =
   /** Nothing conclusive — leave the run alone (the 20-minute ceiling is the backstop). */
   | { action: 'wait'; why: string }
   /** Terminal, with a reason naming the actual cause. */

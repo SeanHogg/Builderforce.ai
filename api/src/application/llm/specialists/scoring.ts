@@ -25,7 +25,7 @@ export interface ScoredPair {
   candidate: string | null;
 }
 
-export interface JobScores {
+interface JobScores {
   candidate: EvalSummary;
   frontier: EvalSummary;
 }

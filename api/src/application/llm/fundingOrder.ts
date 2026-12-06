@@ -26,7 +26,7 @@ import type { CloudOrder } from '@builderforce/model-catalog';
 /** The per-request `routingMode` a client may send. */
 export type RequestedRoutingMode = 'auto' | 'byo_pool';
 
-export interface FundingOrderInput {
+interface FundingOrderInput {
   /** The turn's explicit choice, when the client sent one. */
   requested?: RequestedRoutingMode;
   /** The person's account preference; absent for callers with no person (agent runs). */

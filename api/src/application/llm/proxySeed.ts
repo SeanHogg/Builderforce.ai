@@ -73,13 +73,13 @@ function capOwnerServedPerVendor(chain: readonly string[], ownerServed: (model: 
 }
 
 /** The routing evidence a caller may thread into seed composition. */
-export interface SeedRoutingOptions {
+interface SeedRoutingOptions {
   estimatedTokens?: number;
   roleStats?: ReadonlyArray<ActionModelRankStat>;
   prices?: PriceBook;
 }
 
-export interface CompletionSeed {
+interface CompletionSeed {
   /** The full ordered seed handed to the chain composer. */
   seed: readonly string[];
   /** The deliberately-seeded head (honoured caller pin and/or connected accounts). */

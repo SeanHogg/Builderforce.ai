@@ -7,7 +7,7 @@ export const PROVIDER_AUTH_FAILED = 'provider_auth_failed' as const;
 export const PROVIDER_REAUTH_PROMPT =
   'The repository credential was rejected. Reconnect the GitHub App or token in project settings, then retry the run.';
 
-export type ProviderAuthOutcome = {
+type ProviderAuthOutcome = {
   outcome: typeof PROVIDER_AUTH_FAILED;
   prompt: string;
 };

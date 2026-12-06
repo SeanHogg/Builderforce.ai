@@ -183,7 +183,7 @@ export const REPLAY_MACHINE_SUBJECT = 'agentHost:mcp';
  *  request is handed straight to `app.request` — so it only has to outlive one call. */
 const IN_PROCESS_TOKEN_TTL_SECONDS = 300;
 
-export type ReplayAuthPlan =
+type ReplayAuthPlan =
   /** A real person's still-authoritative bearer token. Never set for an agent run. */
   | { kind: 'forward'; forwardToken: string; subject: string }
   /** Mint an in-process token AS this person (a gateway-key caller that resolved to a member). */

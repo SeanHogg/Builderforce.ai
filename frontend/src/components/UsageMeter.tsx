@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { type MeterSnapshot } from '@/lib/builderforceApi';
+import { meterDefinition, type MeterKey, type MeterSnapshot, type MeterUnitKind } from '@builderforce/consumption-contract';
 import { useConsumption } from '@/lib/useConsumption';
 import { Sparkline } from '@/components/charts/Sparkline';
 
@@ -27,12 +27,12 @@ import { Sparkline } from '@/components/charts/Sparkline';
 
 const COLLAPSE_STORAGE_KEY = 'bf.usageMeter.collapsed';
 
-/** Per-unit short format. Unit symbols (K/M/MB/GB) are universal, left literal. */
-function formatAmount(unit: MeterSnapshot['unit'], n: number): string {
+/** Per-unit-kind short format (the kind comes from the registry). Unit symbols (K/M/MB/GB) are universal, left literal. */
+function formatAmount(unitKind: MeterUnitKind, n: number): string {
   if (n < 0) return '∞';
   const short = (value: number, suffix: string) =>
     `${Number.isInteger(value) ? value : value.toFixed(1)}${suffix}`;
-  if (unit === 'bytes') {
+  if (unitKind === 'bytes') {
     if (n >= 1_000_000_000) return short(n / 1_000_000_000, ' GB');
     if (n >= 1_000_000) return short(n / 1_000_000, ' MB');
     if (n >= 1_000) return short(n / 1_000, ' KB');
@@ -68,7 +68,7 @@ interface MeterPresentation {
   insightHref: string;
 }
 
-const METER_PRESENTATION: Record<MeterSnapshot['key'], MeterPresentation> = {
+const METER_PRESENTATION: Record<MeterKey, MeterPresentation> = {
   ai_tokens: { icon: '⚡', configHref: '/settings/integrations', insightHref: '/insights/ai' },
   cloud_runs: { icon: '☁️', configHref: '/create?filter=build', insightHref: '/insights/finance' },
   stage_sandbox_runs: { icon: '🧪', configHref: '/marketplace', insightHref: '/insights/finance' },
@@ -113,7 +113,11 @@ export function ConsumptionMeterCard({
   periodLabel?: string;
 }) {
   const t = useTranslations('usageMeter');
-  const { percentUsed, unlimited, unit } = meter;
+  // The registry names the card (full catalog path) and says how its amounts read.
+  const tCatalog = useTranslations();
+  const { percentUsed, unlimited } = meter;
+  const definition = meterDefinition(meter.key);
+  const unit: MeterUnitKind = definition?.unitKind ?? 'count';
 
   const amount = formatAmount(unit, meter.limit);
   const allowanceLabel = unlimited
@@ -124,7 +128,7 @@ export function ConsumptionMeterCard({
   const presentation = meterPresentation(meter.key);
   // Same skew rule as the presentation lookup: an unnamed meter shows its raw
   // key rather than throwing on a catalog miss.
-  const meterKeyLabel = t.has(`meter.${meter.key}` as never) ? t(`meter.${meter.key}` as never) : meter.key;
+  const meterKeyLabel = definition && tCatalog.has(definition.labelKey as never) ? tCatalog(definition.labelKey as never) : meter.key;
   const meterName = title ?? meterKeyLabel;
 
   if (usageOnly) {

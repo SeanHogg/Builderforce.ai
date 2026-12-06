@@ -43,7 +43,7 @@ import { coerceJsonObject } from '../../domain/shared/jsonColumn';
  * surface must pass `tenant`, which is why scope is a required tagged value rather
  * than an optional tenant id that a forgotten argument would silently widen.
  */
-export type UsageScope =
+type UsageScope =
   | { kind: 'tenant'; tenantId: number }
   | { kind: 'platform' }
   | { kind: 'orphaned' };
@@ -86,9 +86,6 @@ export function usageWhere(f: UsageFilter): SQL {
 }
 
 // ── Windows ───────────────────────────────────────────────────────────────────
-
-/** The named windows the dashboard and project spend pages offer (UTC). */
-export type NamedUsageWindow = 'today' | 'week' | 'month';
 
 /** Start of a named window: today = UTC midnight, week = the last 7 days incl.
  *  today, month = the 1st. Anything unrecognised reads as `today`, which is what
@@ -215,7 +212,7 @@ const DIMENSIONS = {
   },
 } as const;
 
-export interface UsageDimensionKeys {
+interface UsageDimensionKeys {
   model: { model: string };
   productModel: { llmProduct: string; model: string };
   day: { day: string };
@@ -228,10 +225,10 @@ export interface UsageDimensionKeys {
   credential: { type: 'integration' | 'api_key'; id: string };
 }
 
-export type UsageDimension = keyof UsageDimensionKeys;
-export type UsageGroup<D extends UsageDimension> = UsageDimensionKeys[D] & UsageTotals & { modelCount: number };
+type UsageDimension = keyof UsageDimensionKeys;
+type UsageGroup<D extends UsageDimension> = UsageDimensionKeys[D] & UsageTotals & { modelCount: number };
 
-export interface UsageBreakdownOptions {
+interface UsageBreakdownOptions {
   /** Largest first by this measure; `key` = ascending by the dimension (a day series). */
   orderBy?: 'tokens' | 'cost' | 'requests' | 'key';
   limit?: number;
@@ -276,7 +273,7 @@ export async function readUsageBreakdown<D extends UsageDimension>(
 
 // ── Row listing ───────────────────────────────────────────────────────────────
 
-export interface UsageLedgerRow {
+interface UsageLedgerRow {
   id: number;
   createdAt: string;
   userId: string | null;
@@ -347,7 +344,7 @@ export async function readUsageRows(
 
 // ── Spend summaries (ticket / run) ────────────────────────────────────────────
 
-export interface UsageCostSummary {
+interface UsageCostSummary {
   estimatedCostUsd: number;
   totalTokens: number;
   requests: number;

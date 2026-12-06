@@ -21,12 +21,12 @@ import type { Db } from '../../infrastructure/database/connection';
 import { executionMessages } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 
-export type ExecutionMessageRole = 'user' | 'assistant';
+type ExecutionMessageRole = 'user' | 'assistant';
 
 /** What became of a steer that landed after its run's last turn (migration 1152). */
 export type LateSteerOutcomeKind = 'started' | 'awaiting_approval' | 'refused' | 'failed' | 'released';
 
-export interface ExecutionMessageRow {
+interface ExecutionMessageRow {
   role: ExecutionMessageRole;
   text: string;
   ts: string;

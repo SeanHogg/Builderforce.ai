@@ -82,7 +82,7 @@ export const CACHEABLE_USE_CASES: ReadonlySet<string> = new Set([
  *  the same sweep; short enough that a model or prompt change washes through fast. */
 const RESPONSE_CACHE_TTL_SECONDS = 15 * 60;
 
-export interface ResponseCacheKeyParts {
+interface ResponseCacheKeyParts {
   tenantId: number;
   /**
    * Who the cached answer may be replayed to (see `cacheScope`). Absent = the
@@ -118,7 +118,7 @@ export async function responseCacheKey(parts: ResponseCacheKeyParts): Promise<st
   return `respcache:${scope}:${await sha256Hex(canonical)}`;
 }
 
-export interface CacheEligibilityInput {
+interface CacheEligibilityInput {
   useCase: string | null | undefined;
   temperature: number | null | undefined;
   hasTools: boolean;
@@ -159,7 +159,7 @@ export function isCacheableRequest(input: CacheEligibilityInput): boolean {
 }
 
 /** What is stored: the raw upstream JSON body plus the model that produced it. */
-export interface CachedResponse {
+interface CachedResponse {
   /** The upstream chat-completion body, verbatim. */
   body: unknown;
   resolvedModel: string;

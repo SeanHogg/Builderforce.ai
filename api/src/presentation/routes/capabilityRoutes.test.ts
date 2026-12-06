@@ -28,13 +28,15 @@ vi.mock('../middleware/authMiddleware', async (importOriginal) => {
 });
 vi.mock('../../application/rbac/effectivePermissions', () => ({ memberHasPermission: mocks.memberHasPermission }));
 vi.mock('../../application/tenant/capabilityState', () => ({ capabilityState: mocks.capabilityState }));
-vi.mock('../../application/commerce/replayPacks', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../application/commerce/replayPacks')>();
-  return { ...real, loadReplayPacks: mocks.loadReplayPacks, startReplayPackCheckout: mocks.startReplayPackCheckout };
-});
+// The route is an adapter over the shared pack flow; the replay entry is just data.
+vi.mock('../../application/billing/prepaidPacks', () => ({
+  listPrepaidPacks: mocks.loadReplayPacks,
+  startPrepaidPack: mocks.startReplayPackCheckout,
+}));
+vi.mock('../../application/commerce/replayPackProduct', () => ({ replayPackProduct: { kind: 'replay_pack' } }));
 
 import { errorHandler } from '../middleware/errorHandler';
-import { ReplayCommerceError } from '../../application/commerce/replayPacks';
+import { PrepaidPackError } from '../../application/billing/prepaidPackProduct';
 import { createCapabilityRoutes } from './capabilityRoutes';
 
 const ctx = { waitUntil: () => {}, passThroughOnException: () => {} } as never;
@@ -108,14 +110,15 @@ describe('POST /session-replay/packs/:packId/checkout', () => {
     const res = await post('manager');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ checkoutUrl: 'https://checkout.stripe.com/pay/cs_1' });
-    expect(mocks.startReplayPackCheckout).toHaveBeenCalledWith({}, {}, {
-      tenantId: 7, buyerRef: 'u1', actorId: 'u1', packId: 'p10k', returnUrl: 'https://builderforce.ai/apps/insights',
+    expect(mocks.startReplayPackCheckout).toHaveBeenCalledWith({}, {}, { kind: 'replay_pack' }, {
+      tenantId: 7, userId: 'u1', packId: 'p10k',
+      appUrl: 'https://builderforce.ai/apps/insights', returnTo: 'https://builderforce.ai/apps/insights',
     });
   });
 
   it('answers 503 when payments are not configured', async () => {
     mocks.memberHasPermission.mockResolvedValue(true);
-    mocks.startReplayPackCheckout.mockRejectedValue(new ReplayCommerceError('Payments are not configured', 503));
+    mocks.startReplayPackCheckout.mockRejectedValue(new PrepaidPackError('Payments are not configured', 503, 'payments_unavailable'));
     expect((await post('owner')).status).toBe(503);
   });
 

@@ -37,7 +37,7 @@ import { HOUR_MS } from '../../domain/shared/time';
 export const SNAPSHOTABLE_LENSES = [
   'engineering', 'dora', 'finance', 'allocation', 'compliance',
 ] as const;
-export type SnapshotableLens = (typeof SNAPSHOTABLE_LENSES)[number];
+type SnapshotableLens = (typeof SNAPSHOTABLE_LENSES)[number];
 
 export function isSnapshotableLens(x: unknown): x is SnapshotableLens {
   return typeof x === 'string' && (SNAPSHOTABLE_LENSES as readonly string[]).includes(x);

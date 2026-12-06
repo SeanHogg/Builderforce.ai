@@ -39,14 +39,14 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 /** Where the press happened. A canvas turn and a coding run are rated against
  *  very different expectations, so the summary can split by this. */
 export const RATING_SURFACES = ['brain', 'canvas', 'vscode', 'execution'] as const;
-export type RatingSurface = (typeof RATING_SURFACES)[number];
+type RatingSurface = (typeof RATING_SURFACES)[number];
 
 /** What was rated: a whole assistant reply, or one tool execution inside it. */
 export const RATING_SUBJECT_KINDS = ['turn', 'tool'] as const;
-export type RatingSubjectKind = (typeof RATING_SUBJECT_KINDS)[number];
+type RatingSubjectKind = (typeof RATING_SUBJECT_KINDS)[number];
 
 /** +1 up, -1 down, 0 = the user cleared their vote (the row is deleted). */
-export type RatingValue = 1 | -1 | 0;
+type RatingValue = 1 | -1 | 0;
 
 export interface ActionRatingInput {
   surface?: string;
@@ -106,7 +106,7 @@ export interface RatingBucket {
 }
 
 /** The shape the rollup query returns, before scoring. */
-export interface RatingRow {
+interface RatingRow {
   model: string;
   actionType: string;
   toolName: string | null;
@@ -147,7 +147,7 @@ export function summarizeRatingRows(rows: readonly RatingRow[]): RatingBucket[] 
  * A bucket with only one rated model has no comparison to make and is omitted:
  * "X is best at Y, out of one candidate" is not a finding.
  */
-export interface RatingLeader {
+interface RatingLeader {
   actionType: ActionType;
   toolName: string | null;
   winner: RatingBucket;

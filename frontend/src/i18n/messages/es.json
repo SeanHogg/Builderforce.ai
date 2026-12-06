@@ -2041,7 +2041,24 @@
     "message": "La página que buscas no existe o se ha movido.",
     "home": "Volver al inicio"
   },
+  "modelRoutingAnalytics": {
+    "title": "Enrutamiento de modelos aprendido",
+    "subtitle": "Modelos ordenados según su rendimiento real por tipo de tarea: el orden con el que el enrutador inicia las nuevas ejecuciones.",
+    "scopeTenant": "Este espacio de trabajo",
+    "scopeGlobal": "Global",
+    "loading": "Cargando…",
+    "empty": "Aún no hay datos de enrutamiento. A medida que terminan las ejecuciones en la nube, cada una se puntúa y aquí se aprende el mejor modelo por tipo de tarea. Hasta entonces, las ejecuciones usan el orden predeterminado.",
+    "colModel": "Modelo",
+    "colScore": "Puntuación media",
+    "colMerge": "Tasa de fusión",
+    "colRuns": "Ejecuciones",
+    "colCost": "Coste medio",
+    "updated": "Actualizado {when} · ámbito {scope}"
+  },
   "common": {
+    "schedule": {
+      "manualProcessing": "Se ejecuta cuando un operador procesa el trabajo pendiente. No se dispara por reloj."
+    },
     "unfiled": "Sin archivar",
     "deleteRoadmapItemConfirm": "¿Eliminar este elemento de la hoja de ruta?",
     "removeAgentFromProjectConfirm": "¿Quitar «{name}» de este proyecto? Se borrarán sus capacidades por agente.",
@@ -16621,7 +16638,7 @@
       "releaseNotes": "Novedades",
       "salesLeads": "Leads de ventas",
       "salesCommissions": "Comisiones de ventas",
-      "cron": "Tareas programadas",
+      "operations": "Operaciones",
       "broadcasts": "Comunicados",
       "llmRatings": "Valoraciones",
       "visitorFlow": "Flujo de visitantes",
@@ -17438,93 +17455,116 @@
         "governance": "Seguridad, arquitectura y gobernanza"
       }
     },
-    "cron": {
-      "title": "Tareas programadas",
-      "subtitle": "Cloudflare entrega los disparadores cron al Worker, nunca a una URL. Fuerza una ejecución aquí en lugar de esperar a la compuerta de trabajo.",
-      "forceNote": "Ejecutar una tarea aquí omite la compuerta KV y no mueve el temporizador del intervalo mínimo, así que una ejecución forzada nunca retrasa el siguiente disparo real. Usa «Señalar trabajo pendiente» para probar la compuerta en sí.",
-      "gate": {
-        "heading": "Compuerta de trabajo (KV)",
-        "checkedAt": "Consultado {at}",
-        "wouldRun": "El siguiente disparo ejecutaría el barrido de base de datos",
-        "wouldSkip": "El siguiente disparo se omitiría: Postgres sigue dormido",
-        "reason": {
-          "signal": "una escritura señaló trabajo pendiente",
-          "floor": "ha transcurrido el intervalo mínimo",
-          "idle": "nada señalado y el intervalo mínimo no ha vencido",
-          "kv-unavailable": "KV no está disponible, así que la compuerta permite pasar",
-          "due": "una programación venció antes que el intervalo mínimo"
-        },
-        "floorInterval": "Intervalo mínimo",
-        "overridden": "sobrescrito",
-        "lastFloor": "Último barrido mínimo",
-        "nextFloor": "Próximo barrido mínimo",
-        "never": "Nunca",
-        "asap": "Siguiente disparo",
-        "explainIdle": "Una compuerta inactiva no significa que no haya nada pendiente. La señal solo se emite cuando un ticket supera realmente sus compuertas, así que un tablero de tickets estancados no señala nada y espera al barrido mínimo.",
-        "kvUnbound": "AUTH_CACHE_KV no está vinculado, así que la compuerta permite pasar y cada disparo ejecuta el barrido.",
-        "signalled": "Trabajo pendiente señalado: el siguiente disparo programado ejecutará el barrido.",
-        "nextDue": "Próxima programación",
-        "noSchedules": "Nada activo",
-        "dueState": {
-          "none": "ninguna programación activa",
-          "future": "en espera",
-          "due": "vencida ahora",
-          "stuck": "atascada"
-        }
+    "operations": {
+      "title": "Operaciones",
+      "subtitle": "Nada aquí se ejecuta por reloj. Procesa el trabajo pendiente y lanza el mantenimiento a mano; la base de datos solo despierta con tráfico real o cuando actúas tú.",
+      "run": "Ejecutar",
+      "running": "Ejecutando…",
+      "runGroup": "▶ Ejecutar el grupo",
+      "runDueNow": "▶ Ejecutar lo pendiente ahora",
+      "toggle": "Activar o desactivar {key}",
+      "status": { "on": "Sí", "off": "No" },
+      "mode": {
+        "event": "evento",
+        "lazy": "al leer",
+        "manual": "manual"
       },
-      "actions": {
-        "runFrequent": "▶ Ejecutar el disparo de 5 minutos",
-        "signal": "⚑ Señalar trabajo pendiente",
-        "run": "Ejecutar",
-        "runGroup": "▶ Ejecutar el grupo",
-        "running": "Ejecutando…",
-        "toggle": "Activar o desactivar {sweep}"
+      "group": {
+        "due": "Trabajo pendiente",
+        "maintenance": "Mantenimiento",
+        "insights": "Insights",
+        "billing": "Facturación",
+        "integrations": "Integraciones",
+        "comms": "Comunicaciones",
+        "agents": "Agentes"
       },
-      "cadence": {
-        "frequent": "Disparo frecuente",
-        "daily": "Diario",
-        "weekly-mon": "Semanal (lunes)",
-        "weekly-fri": "Semanal (viernes)",
-        "manual": "Manual (bajo demanda)",
-        "manualNoCron": "sin horario, se ejecuta con las lecturas o con Ejecutar ahora",
-        "everyFiveMinutes": "cada 5 minutos (con compuerta de trabajo)"
-      },
-      "table": {
-        "sweep": "Tarea",
-        "description": "Qué hace",
-        "lastRun": "Última ejecución forzada",
-        "enabled": "Activo"
+      "groupHint": {
+        "due": "Programaciones de cara al cliente que esperan a que las proceses.",
+        "maintenance": "Retención, vacuum, medición de almacenamiento y limpieza.",
+        "insights": "Agregaciones, etiquetas, alertas y resúmenes.",
+        "billing": "Idempotente por mes, así que una ejecución tardía se pone al día.",
+        "integrations": "Sincronizaciones y comprobaciones de estado de los servicios conectados.",
+        "comms": "Recordatorios, alertas y resúmenes de versiones.",
+        "agents": "Inicia ejecuciones reales de agentes y consume tokens."
       },
       "badge": {
         "dispatches": "inicia ejecuciones de agentes",
         "unavailable": "desactivada en este entorno",
-        "paused": "pausada por un operador"
+        "paused": "pausada por un operador",
+        "stale": "ejecución atrasada"
       },
-      "status": {
-        "on": "Sí",
-        "off": "No"
-      },
-      "outcome": {
-        "ok": "Correcto en {ms} ms",
-        "noop": "nada que hacer",
+      "lastRun": {
+        "never": "Nunca ejecutada",
+        "ok": "Correcta",
         "failed": "Falló",
-        "timedOut": "Sigue en ejecución tras {ms} ms: consulta los registros para ver el resultado",
-        "skipped": "Omitida (desactivada)"
+        "unfinished": "Sin terminar",
+        "byOperator": "por {actor}",
+        "trigger": {
+          "manual": "por un operador",
+          "event": "por un evento",
+          "lazy": "al leer",
+          "group": "en una ejecución de grupo"
+        }
       },
-      "result": {
-        "heading": "Forzado {target}:",
-        "summary": "{ok} de {total} tareas completadas en {ms} ms · {dispatched} ejecuciones de agentes iniciadas"
+      "progress": {
+        "pending": "En espera",
+        "running": "Ejecutando…",
+        "ok": "Hecho",
+        "failed": "Falló",
+        "skipped": "Omitida"
+      },
+      "skipped": {
+        "disabled": "desactivada",
+        "unavailable": "no disponible en este entorno",
+        "afterFailed": "{after} falló"
       },
       "confirm": {
-        "title": "¿Forzar una tarea programada?",
-        "dispatch": "Ejecutar «{target}» inicia ejecuciones reales de agentes en todos los espacios de trabajo ({count} de las tareas seleccionadas despachan trabajo). Esto consume tokens y no es una simulación.",
+        "title": "¿Ejecutar operaciones que inician agentes?",
+        "dispatch": "Ejecutar «{target}» inicia ejecuciones reales de agentes en todos los espacios de trabajo ({count} de las operaciones seleccionadas despachan trabajo). Esto consume tokens y no es una simulación.",
         "confirmLabel": "Ejecutar ahora"
       },
-      "stall": {
-        "heading": "{count, plural, one {El trabajo programado está atascado — # tabla de programación} other {El trabajo programado está atascado — # tablas de programación}}",
-        "since": "Atascado desde {since}, detectado en {observations, plural, one {# ciclo} other {# ciclos}}.",
-        "explain": "Estas filas llevan vencidas más de un intervalo mínimo completo, así que cada barrido que podría procesarlas ya se ejecutó al menos una vez sin conseguirlo. La compuerta deja de tratarlas como vencidas —de lo contrario despertaría la base de datos en cada ciclo—, por lo que ahora solo se ejecutan en el barrido de intervalo mínimo. Comprueba abajo si el barrido responsable está pausado o fallando.",
-        "overdue": "vencía el {due}, {overdue} de retraso"
+      "indicators": {
+        "workWaiting": "Trabajo en espera",
+        "since": "desde {when}",
+        "nothingWaiting": "Nada en espera",
+        "due": "Programaciones vencidas",
+        "dueSince": "{count, plural, one {# vencida desde {time}} other {# vencidas desde {time}}}",
+        "nothingDue": "Nada vencido",
+        "nextDue": "Próxima programación",
+        "noneArmed": "Nada activo"
+      },
+      "stalled": {
+        "heading": "{count, plural, one {# programación atascada} other {# programaciones atascadas}}",
+        "explain": "Estas programaciones llevan mucho tiempo vencidas. Ejecuta el grupo de trabajo pendiente o comprueba que su operación esté activada y no falle.",
+        "since": "atascada desde {when}"
+      },
+      "margin": {
+        "heading": "Margen de este mes",
+        "month": "{month}",
+        "target": "objetivo {pct}",
+        "plan": "Plan",
+        "revenue": "Ingresos",
+        "cost": "Coste",
+        "marginPct": "Margen",
+        "belowTarget": "bajo el objetivo",
+        "belowTargetHeading": "Clientes bajo el objetivo",
+        "noneBelow": "Ningún cliente está bajo el objetivo.",
+        "databasesHeading": "Tamaño de la base de datos",
+        "dbUsage": "{used} de {cap} ({pct})",
+        "cloudflareLink": "Panel de Cloudflare",
+        "neonLink": "Panel de Neon",
+        "planName": {
+          "free": "Free",
+          "pro": "Pro",
+          "teams": "Teams",
+          "agenthost": "Managed AgentHost",
+          "api": "API"
+        },
+        "project": {
+          "core": "Core",
+          "operational": "Operativa",
+          "apps": "Apps"
+        }
       }
     },
     "broadcasts": {

@@ -28,8 +28,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { ledgerEntries, tenants } from '../../infrastructure/database/schema';
-import { TenantPlan, TenantBillingStatus } from '../../domain/shared/types';
-import { resolveEffectivePlan } from '../../domain/tenant/effectivePlan';
+import { effectivePlanOf } from '../tenant/tenantPlanSnapshot';
 import { resolveTokenLimits } from '../../domain/tenant/PlanLimits';
 import { AI_CREDITS } from '../kernel/denominations';
 import { sumTenantTextTokensDayAndMonth } from '../llm/tokenUsage';
@@ -95,7 +94,7 @@ export async function runAiCreditReconcileSweep(db: Db, env: Env): Promise<Credi
       plan: tenants.plan,
       billingStatus: tenants.billingStatus,
       trialEndsAt: tenants.trialEndsAt,
-      tokenDailyLimitOverride: tenants.tokenDailyLimitOverride,
+      tenantUsageOverride: tenants.tenantUsageOverride,
     })
     .from(tenants)
     // `tenants` is the root of tenancy, not a tenant-owned table — the id list IS the scope.
@@ -111,12 +110,8 @@ export async function runAiCreditReconcileSweep(db: Db, env: Env): Promise<Credi
     // already includes the credits and find no overage at all, which is the one
     // mistake that would make this sweep quietly do nothing.
     const { monthlyLimit } = resolveTokenLimits({
-      effectivePlan: resolveEffectivePlan({
-        plan: (row.plan as TenantPlan) ?? TenantPlan.FREE,
-        billingStatus: (row.billingStatus ?? 'none') as TenantBillingStatus,
-        trialEndsAt: row.trialEndsAt ?? null,
-      }),
-      tokenDailyLimitOverride: row.tokenDailyLimitOverride ?? null,
+      effectivePlan: effectivePlanOf(row),
+      tenantUsageOverride: row.tenantUsageOverride ?? null,
       isSuperadmin: false,
     });
 

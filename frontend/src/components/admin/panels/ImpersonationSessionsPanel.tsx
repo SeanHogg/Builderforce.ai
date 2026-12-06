@@ -1,35 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminApi, type ImpersonationSession } from '@/lib/adminApi';
-import { AdminError, AdminLoading, errText } from '@/components/admin/adminShared';
+import { AdminError, AdminLoading, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
 import { formatElapsedBetween } from '@/lib/duration';
 
 export default function ImpersonationSessionsPanel() {
   const { fmtDateTime } = useAdminFormat();
   const t = useTranslations('admin');
-  const [impSessions, setImpSessions] = useState<ImpersonationSession[]>([]);
-  const [impSessionsTotal, setImpSessionsTotal] = useState(0);
   const [impSessionsOffset, setImpSessionsOffset] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError('');
-    adminApi
-      .impersonationList({ limit: 50, offset: impSessionsOffset })
-      .then((r) => {
-        setImpSessions(r.sessions);
-        setImpSessionsTotal(r.total);
-      })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setLoading(false));
-  }, [impSessionsOffset]);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  const { data, loading, error, reload } = useAdminData(
+    () => adminApi.impersonationList({ limit: 50, offset: impSessionsOffset }),
+    [impSessionsOffset],
+  );
+  const impSessions: ImpersonationSession[] = data?.sessions ?? [];
+  const impSessionsTotal = data?.total ?? 0;
 
   if (loading && impSessions.length === 0) return <AdminLoading />;
 

@@ -10,7 +10,7 @@ import { isVideoAspectRatio, type VideoClipRequest } from '../videoVendors/types
 /** Default clip length — the cheapest model's only length, and a natural shot. */
 export const DEFAULT_CLIP_SECONDS = 5;
 
-export type ClipRequestBuild = { ok: true; request: VideoClipRequest } | { ok: false; error: string };
+type ClipRequestBuild = { ok: true; request: VideoClipRequest } | { ok: false; error: string };
 
 export function buildClipRequest(input: {
   prompt: string;

@@ -11,6 +11,7 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm';
+import { usdToMillicents } from '../../domain/shared/money';
 import {
   RUN_OUTLIER_HISTORY_DAYS, RUN_OUTLIER_MIN_SAMPLES, RUN_OUTLIER_MIN_USD, RUN_OUTLIER_MULTIPLIER,
   RUN_OUTLIER_PERCENTILE,
@@ -39,7 +40,7 @@ export function runOutlierStatement(lookbackHours: number, rowLimit: number): SQ
       FROM recent r
       JOIN hist h ON h.tenant_id = r.tenant_id AND h.action_type = r.action_type
      WHERE r.cost_usd_millicents > ${RUN_OUTLIER_MULTIPLIER}::int * h.p90
-       AND r.cost_usd_millicents >= ${Math.round(RUN_OUTLIER_MIN_USD * 100_000)}::int
+       AND r.cost_usd_millicents >= ${usdToMillicents(RUN_OUTLIER_MIN_USD)}::int
      ORDER BY r.cost_usd_millicents DESC
      LIMIT ${rowLimit}
   `;

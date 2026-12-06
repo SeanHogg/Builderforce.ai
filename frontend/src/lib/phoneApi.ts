@@ -15,6 +15,7 @@
  */
 import { apiRequestStream } from './apiClient';
 import { jsonOrThrow } from './apiEnvelope';
+import type { PrepaidPackCompletion, PrepaidPackDto } from './prepaidPacks';
 
 export type PhoneRefusalReason =
   | 'addon_inactive'
@@ -97,10 +98,7 @@ export interface CallLogRow {
   occurredAt: string;
 }
 
-export interface TopUpPack {
-  id: string;
-  cents: number;
-}
+export type TopUpPack = PrepaidPackDto;
 
 /**
  * Read a refusal out of a non-OK response.
@@ -183,7 +181,7 @@ export async function startTopUp(packId: string): Promise<string> {
 
 /** Settles the session the processor redirected back with. Idempotent server-side,
  *  so a refresh of the success URL credits once. */
-export async function completeTopUp(sessionId: string): Promise<{ applied: boolean; balanceCents: number; creditedCents: number }> {
+export async function completeTopUp(sessionId: string): Promise<PrepaidPackCompletion> {
   const res = await apiRequestStream('/api/phone/topup/complete', {
     method: 'POST', auth: 'tenant', body: JSON.stringify({ sessionId }),
   });

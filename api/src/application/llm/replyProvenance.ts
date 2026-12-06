@@ -15,7 +15,7 @@
  */
 
 /** Which account served a completed turn — see brain-embedded `ProvenanceAccount`. */
-export type ReplyAccount = 'own' | 'shared' | 'shared_byo_unused';
+type ReplyAccount = 'own' | 'shared' | 'shared_byo_unused';
 
 /**
  * Classify a served turn:

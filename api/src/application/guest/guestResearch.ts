@@ -30,7 +30,7 @@
 
 import type { Env } from '../../env';
 import type { WebSearchResult } from '@builderforce/agent-tools';
-import { GUEST_RESEARCH_LIMITS } from '../../domain/tenant/PlanLimits';
+import { GUEST_RESEARCH_LIMITS } from '../../domain/tenant/guestLimits';
 import { consumeGuestAllowance, type GuestAllowance } from './guestDailyCounter';
 import { platformWebSearchBacking } from '../runtime/webSearchCredential';
 import { searchWeb } from '../runtime/cloudWeb';

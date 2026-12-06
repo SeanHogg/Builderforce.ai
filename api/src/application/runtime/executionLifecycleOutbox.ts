@@ -11,7 +11,7 @@ import { submittingUserId } from './dispatcherLabel';
 
 const MAX_ATTEMPTS = 8;
 
-export interface LifecycleOutboxDrainResult {
+interface LifecycleOutboxDrainResult {
   claimed: number;
   projected: number;
   retried: number;

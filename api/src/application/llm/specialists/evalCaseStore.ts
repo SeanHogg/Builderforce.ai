@@ -47,7 +47,7 @@ export const MAX_CAPTURED_REQUEST_CHARS = 40_000;
 
 const caseCountKey = (jobId: SpecialistJobId): string => `llm:specialist-cases:v1:${jobId}`;
 
-export interface CaptureDeps {
+interface CaptureDeps {
   db?: Db;
   random?: () => number;
 }

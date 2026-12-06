@@ -17,7 +17,7 @@ import { cta, deliver, MUTED, p, type EmailEnv } from './EmailService';
 import { emailCopy, fillCopy } from './emailMessages';
 import { DEFAULT_EMAIL_LOCALE, type EmailLocale } from './emailLocale';
 
-export type SpawnParentNotice = 'start' | 'midway' | 'lastDay' | 'ended';
+type SpawnParentNotice = 'start' | 'midway' | 'lastDay' | 'ended';
 
 interface NoticeCopy {
   subject: string;
@@ -176,7 +176,7 @@ const COPY: Record<EmailLocale, SpawnParentCopy> = {
   },
 };
 
-export interface SpawnParentEmailVars {
+interface SpawnParentEmailVars {
   player: string;
   endDate: string;
   daysLeft: number;

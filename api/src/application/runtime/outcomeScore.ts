@@ -34,7 +34,7 @@ export interface OutcomeScoreInputs {
   approved: boolean;
 }
 
-export interface OutcomeScore {
+interface OutcomeScore {
   score: number;
   terms: { merge: number; ci: number; completion: number; efficiency: number };
 }
@@ -94,7 +94,7 @@ export function finalizeLearnWeight(s: {
 
 /** What a finished run left behind — the inputs both the learn weight and the
  *  productivity verdict are computed from, so the two can never disagree. */
-export interface RunProduct {
+interface RunProduct {
   prOpened: boolean;
   /** The run committed at least one file. */
   producedChanges: boolean;

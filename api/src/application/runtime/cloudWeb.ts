@@ -373,7 +373,7 @@ export async function fetchVendorJson(url: string, opts: {
 /** Everything the `search` half needs: which vendor adapter to call, how it is addressed
  *  and authenticated, and — when a tenant is in scope — who to meter the query against.
  *  Assembled from {@link resolveWebSearchBacking}. */
-export interface CloudWebSearchBacking {
+interface CloudWebSearchBacking {
   vendor: WebSearchVendor;
   auth: WebSearchAuth;
   /** Consumption metering. Search bills per QUERY, so a real (uncached) query is one

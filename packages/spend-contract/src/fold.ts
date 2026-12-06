@@ -19,7 +19,7 @@
  */
 
 import { priceForUsage, type PriceBook } from '@builderforce/model-catalog';
-import { CACHE_CREATION_MULTIPLIER, CACHE_READ_MULTIPLIER, computeCostMillicents, millicentsToUsd } from './cost.js';
+import { CACHE_CREATION_MULTIPLIER, CACHE_READ_MULTIPLIER, computeCostMillicents, millicentsToUsd, usdToMillicents } from './cost.js';
 import type { SavingsBreakdown, SavingsBySource, SavingsSourceKey, SpendBreakdown, SpendSavingsSummary } from './index.js';
 
 /** One grouped slice of usage — the unit both grains (and both hosts) fold. */
@@ -88,9 +88,9 @@ export function valueOfSlice(g: UsageSlice, book: PriceBook): SliceValue {
           cacheReadTokens: g.cacheRead, cacheCreationTokens: g.cacheCreation,
         })
       : 0,
-    trimMc: Math.round(g.savedPrompt * price.input * 100_000),
-    recallMc: -Math.round(g.recallPrompt * price.input * 100_000),
-    cacheNetMc: Math.round(net * 100_000),
+    trimMc: usdToMillicents(g.savedPrompt * price.input),
+    recallMc: -usdToMillicents(g.recallPrompt * price.input),
+    cacheNetMc: usdToMillicents(net),
   };
 }
 
@@ -205,7 +205,7 @@ export function combineSpendSavings(a: SpendSavingsSummary, b: SpendSavingsSumma
   };
   const acc: SourceAccumulator = new Map();
   for (const row of [...a.saved.bySource, ...b.saved.bySource]) {
-    addSaving(acc, row.source, Math.round(row.usd * 100_000), row.tokens, row.events, row.estimated);
+    addSaving(acc, row.source, usdToMillicents(row.usd), row.tokens, row.events, row.estimated);
   }
   return { spend, ...savedFrom(acc, spend.totalUsd) };
 }

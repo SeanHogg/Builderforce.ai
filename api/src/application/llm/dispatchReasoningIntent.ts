@@ -19,9 +19,9 @@ import { peekOpenRouterReasoningSlugs } from './modelCatalog';
 import { parseClientReasoningIntent, type ReasoningParamOpts } from './reasoningCapability';
 import { effectiveReasoningExecParams } from './roleReasoning';
 
-export type DispatchReasoningIntent = { execParams: AgentExecParams } & ReasoningParamOpts;
+type DispatchReasoningIntent = { execParams: AgentExecParams } & ReasoningParamOpts;
 
-export interface DispatchReasoningInput {
+interface DispatchReasoningInput {
   /** The request body's raw `reasoning` field (untrusted). */
   reasoning: unknown;
   /** The request body's raw `role` field (untrusted; validated here). */

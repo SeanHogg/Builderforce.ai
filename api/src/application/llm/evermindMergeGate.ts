@@ -24,7 +24,7 @@ import {
 } from '@seanhogg/builderforce-memory-engine';
 
 /** A gated merge plus the model the scorer already loaded with its merged weights. */
-export interface GatedEvermindMerge {
+interface GatedEvermindMerge {
   merge: GatedMergeResult;
   /**
    * The model holding the MERGED checkpoint, when scoring had to load it — so the caller

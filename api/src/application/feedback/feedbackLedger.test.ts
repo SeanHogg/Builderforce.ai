@@ -26,7 +26,7 @@ describe('sumTenantFeedbackSubmissions', () => {
 describe('enforceFeedbackSubmissionsCap', () => {
   it('free tenant under the monthly cap → allowed', async () => {
     const db = mockDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [{ used: 10 }],
     ]);
     expect(await enforceFeedbackSubmissionsCap(db, 1)).toEqual({ allowed: true });
@@ -34,7 +34,7 @@ describe('enforceFeedbackSubmissionsCap', () => {
 
   it('free tenant over the cap → refused with the plan and the numbers', async () => {
     const db = mockDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [{ used: 200 }],
     ]);
     const r = await enforceFeedbackSubmissionsCap(db, 1);
@@ -47,7 +47,7 @@ describe('enforceFeedbackSubmissionsCap', () => {
   });
 
   it('teams tenant → unlimited, allowed without a usage scan', async () => {
-    const db = mockDb([[{ plan: 'teams', billingStatus: 'active', trialEndsAt: null, tokenDailyLimitOverride: null }]]);
+    const db = mockDb([[{ plan: 'teams', billingStatus: 'active', trialEndsAt: null, tenantUsageOverride: null }]]);
     expect(await enforceFeedbackSubmissionsCap(db, 1)).toEqual({ allowed: true });
   });
 

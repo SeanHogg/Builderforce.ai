@@ -102,7 +102,7 @@ export interface SemanticChatDeps {
 }
 
 /** One request's resolved semantic-cache plan. */
-export interface SemanticChatPlan {
+interface SemanticChatPlan {
   tenantId: number;
   useCase: string;
   namespace: string;

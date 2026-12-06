@@ -45,7 +45,7 @@ export const SPAWN_ROOTS = [
   'Teams',
 ] as const;
 
-export type SpawnScriptKind = 'Script' | 'LocalScript' | 'ModuleScript';
+type SpawnScriptKind = 'Script' | 'LocalScript' | 'ModuleScript';
 
 /** Classes an `instance` op may create. Building, UI, effects, values and wiring — no asset loaders. */
 export const SPAWN_CLASSES: ReadonlySet<string> = new Set([
@@ -95,7 +95,7 @@ const MAX_STRING_CHARS = 2_000;
 const MAX_PROPERTIES = 40;
 
 /** A property value the plugin knows how to apply. Typed values are one-key objects. */
-export type SpawnValue =
+type SpawnValue =
   | string
   | number
   | boolean
@@ -120,7 +120,7 @@ export interface RejectedOp {
   reason: string;
 }
 
-export interface ReadOpsResult {
+interface ReadOpsResult {
   ops: SpawnOp[];
   rejected: RejectedOp[];
 }

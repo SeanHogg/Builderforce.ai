@@ -16,6 +16,7 @@
  */
 
 import type { Env } from '../../env';
+import { readJsonBody } from '../../domain/shared/json';
 import { buildDatabase } from '../database/connection';
 import { storeTenantAsset } from '../../application/assets/tenantAssetStore';
 import { recordUsageRow } from '../../application/llm/usageLedger';
@@ -46,7 +47,7 @@ export class MediaJobDO implements DurableObject {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'POST' && url.pathname.endsWith('/start')) {
-      const body = (await request.json().catch(() => null)) as StartBody | null;
+      const body = await readJsonBody<StartBody>(request);
       if (!body?.job?.id) return new Response('bad request', { status: 400 });
       await this.state.storage.put(JOB_KEY, body.job);
       await this.state.storage.put(ORIGIN_KEY, body.publicOrigin);

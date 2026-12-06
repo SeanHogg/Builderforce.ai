@@ -1,7 +1,8 @@
-import { createDurableErrorReporter, type DurableErrorReporter } from '../../application/observability/durableErrorReporter';
 import { CANVAS_PRESENCE_FRAME, canvasPresenceFrame } from '@builderforce/creation-canvas-contract';
 import { relayIdentityFromHeaders } from '../../domain/shared/relayIdentity';
-import { PeerRelay, type RelayPeer } from './peerRelay';
+import { HibernatingRoom } from '../rooms/HibernatingRoom';
+import { helloFrame } from '../rooms/roomFrames';
+import type { PeerRelayOptions } from './peerRelay';
 
 /**
  * SessionRoomDO — the WebSocket room for collaborative sessions (planning poker,
@@ -41,98 +42,58 @@ import { PeerRelay, type RelayPeer } from './peerRelay';
  *  3. **A per-peer rate limit.** Pointer frames arrive at pointer speed; the token
  *     bucket in {@link PeerRelay} bounds what one socket can make the room fan out.
  *
- * Rooms that never opt in behave exactly as before: their sockets have no message
- * listener at all.
+ * Rooms that never opt in behave exactly as before: a fan-out socket's frames are
+ * ignored. The socket plumbing (hibernation, `/broadcast`, the 426) is
+ * {@link HibernatingRoom}'s.
  */
-export class SessionRoomDO implements DurableObject {
-  // Required brand for the DurableObjectNamespace<T> generic constraint.
-  declare readonly '__DURABLE_OBJECT_BRAND': never;
-
-  /** Fan-out members. Every socket is here, whether or not it may relay. */
-  private clients = new Set<WebSocket>();
+export class SessionRoomDO extends HibernatingRoom {
+  constructor(state: DurableObjectState, env: unknown) {
+    super(state, env, { source: 'infrastructure/relay/SessionRoomDO.ts', broadcast: true });
+  }
 
   /**
    * The peer half. Only sockets the route admitted as peers are registered, so a
    * poker room's relay stays empty and its `announce*` calls never fire.
    */
-  private relay = new PeerRelay({
-    allowFrames: [CANVAS_PRESENCE_FRAME],
-    sanitize: (frame) => canvasPresenceFrame(frame),
-    // Both ids are stamped: `from` attributes the SOCKET (two tabs, one person),
-    // `userId` attributes the PERSON, which is what the roster is keyed by.
-    stamp: (peer) => ({ type: CANVAS_PRESENCE_FRAME, from: peer.id, userId: peer.ref }),
-    // A pointer at 20/s with headroom for a burst after a stall.
-    framesPerSecond: 30,
-    burst: 60,
-    maxFrameChars: 512,
-  });
-
-  /** Bound once here so no call site can forget the runtime override. */
-  private readonly reportError: DurableErrorReporter;
-
-  constructor(private state: DurableObjectState, private env: unknown) {
-    this.reportError = createDurableErrorReporter('infrastructure/relay/SessionRoomDO.ts', env, state);
+  protected override relayOptions(): PeerRelayOptions {
+    return {
+      allowFrames: [CANVAS_PRESENCE_FRAME],
+      sanitize: (frame) => canvasPresenceFrame(frame),
+      // Both ids are stamped: `from` attributes the SOCKET (two tabs, one person),
+      // `userId` attributes the PERSON, which is what the roster is keyed by.
+      stamp: (peer) => ({ type: CANVAS_PRESENCE_FRAME, from: peer.id, userId: peer.ref }),
+      // A pointer at 20/s with headroom for a burst after a stall.
+      framesPerSecond: 30,
+      burst: 60,
+      maxFrameChars: 512,
+    };
   }
 
-  async fetch(request: Request): Promise<Response> {
-    const url = new URL(request.url);
-
-    if (request.headers.get('Upgrade') !== 'websocket') {
-      // Internal broadcast trigger from the REST routes.
-      if (request.method === 'POST' && url.pathname.endsWith('/broadcast')) {
-        let frame = '{"type":"changed"}';
-        try {
-          const body = await request.text();
-          if (body) frame = body;
-        } catch (error) { /* keep default */
-          this.reportError(error, { operation: "fetch" });
-        }
-        this.broadcast(frame);
-        return new Response(null, { status: 204 });
-      }
-      return new Response('Expected WebSocket upgrade', { status: 426 });
-    }
-
-    const { 0: client, 1: server } = new WebSocketPair();
-    server.accept();
-    this.clients.add(server);
+  protected async onUpgrade(request: Request): Promise<Response> {
+    const { server, response } = this.acceptSocket();
 
     // The route decides whether this socket may relay; the client cannot ask.
     const identity = relayIdentityFromHeaders(request.headers);
     const peer = identity ? this.relay.add(server, { ...identity, kind: identity.kind ?? 'human' }) : null;
 
-    server.addEventListener('close', () => this.drop(server));
-    server.addEventListener('error', () => this.drop(server));
-    if (peer) server.addEventListener('message', (event: MessageEvent) => this.onPeerFrame(peer, event));
-
     // The same `connected` frame for both kinds of connection. A peer does NOT get
     // a roster here: identity and membership are the presence poll's to answer, and
     // a second answer from the relay is a second thing that can disagree with it.
-    try {
-      server.send('{"type":"connected"}');
-    } catch (error) {
-      this.reportError(error, { operation: "fetch" });
-    }
+    this.sendFrame(server, helloFrame({}, 'connected'));
     if (peer) this.relay.announceJoin(peer);
 
-    return new Response(null, { status: 101, webSocket: client });
+    return response;
   }
 
-  /** Relay one peer frame. A refusal (malformed, disallowed, rate-limited) is silent. */
-  private onPeerFrame(peer: RelayPeer, event: MessageEvent): void {
-    this.relay.relay(peer, typeof event.data === 'string' ? event.data : null);
+  /** Relay one peer frame. A refusal (malformed, disallowed, rate-limited) is silent; a fan-out socket sends nothing the room reads. */
+  protected onFrame(ws: WebSocket, message: string | ArrayBuffer): void {
+    const peer = this.peerOf(ws);
+    if (peer) this.relay.relay(peer, typeof message === 'string' ? message : null);
   }
 
-  private drop(ws: WebSocket): void {
-    this.clients.delete(ws);
+  protected onSocketGone(ws: WebSocket): void {
     const peer = this.relay.remove(ws);
     // A cursor must not outlive its owner: peers drop the pointer on `leave`.
     if (peer) this.relay.announceLeave(peer);
-  }
-
-  private broadcast(data: string): void {
-    for (const ws of [...this.clients]) {
-      try { ws.send(data); } catch { this.drop(ws); }
-    }
   }
 }

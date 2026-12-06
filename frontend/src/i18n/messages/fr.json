@@ -2041,7 +2041,24 @@
     "message": "La page que vous recherchez n’existe pas ou a été déplacée.",
     "home": "Retour à l’accueil"
   },
+  "modelRoutingAnalytics": {
+    "title": "Routage de modèles appris",
+    "subtitle": "Modèles classés selon leurs performances réelles par type de tâche — l’ordre à partir duquel le routeur lance les nouvelles exécutions.",
+    "scopeTenant": "Cet espace de travail",
+    "scopeGlobal": "Global",
+    "loading": "Chargement…",
+    "empty": "Aucune donnée de routage pour l’instant. À mesure que les exécutions cloud se terminent, chacune est notée et le meilleur modèle par type de tâche est appris ici. D’ici là, les exécutions suivent l’ordre par défaut.",
+    "colModel": "Modèle",
+    "colScore": "Score moyen",
+    "colMerge": "Taux de fusion",
+    "colRuns": "Exécutions",
+    "colCost": "Coût moyen",
+    "updated": "Mis à jour {when} · portée {scope}"
+  },
   "common": {
+    "schedule": {
+      "manualProcessing": "S’exécute lorsqu’un opérateur traite le travail échu. Rien ne se déclenche sur une horloge."
+    },
     "unfiled": "Non classé",
     "deleteRoadmapItemConfirm": "Supprimer cet élément de la feuille de route ?",
     "removeAgentFromProjectConfirm": "Retirer « {name} » de ce projet ? Ses capacités par agent seront effacées.",
@@ -16621,7 +16638,7 @@
       "releaseNotes": "Nouveautés",
       "salesLeads": "Leads commerciaux",
       "salesCommissions": "Commissions commerciales",
-      "cron": "Tâches planifiées",
+      "operations": "Opérations",
       "broadcasts": "Annonces",
       "llmRatings": "Évaluations",
       "visitorFlow": "Parcours visiteurs",
@@ -17438,93 +17455,116 @@
         "governance": "Sécurité, architecture et gouvernance"
       }
     },
-    "cron": {
-      "title": "Tâches planifiées",
-      "subtitle": "Cloudflare transmet les déclencheurs cron au Worker, jamais à une URL. Forcez une exécution ici au lieu d’attendre la barrière de travail.",
-      "forceNote": "Exécuter une tâche ici contourne la barrière KV et ne réinitialise pas le minuteur du seuil : une exécution forcée ne retarde donc jamais le prochain déclenchement réel. Utilisez « Signaler du travail en attente » pour tester la barrière elle-même.",
-      "gate": {
-        "heading": "Barrière de travail (KV)",
-        "checkedAt": "Vérifié {at}",
-        "wouldRun": "Le prochain déclenchement lancerait le balayage de la base de données",
-        "wouldSkip": "Le prochain déclenchement serait ignoré — Postgres reste en veille",
-        "reason": {
-          "signal": "une écriture a signalé du travail en attente",
-          "floor": "l’intervalle seuil est écoulé",
-          "idle": "rien n’a été signalé et le seuil n’est pas échu",
-          "kv-unavailable": "KV est injoignable, la barrière laisse donc passer",
-          "due": "une planification est arrivée à échéance avant l’intervalle plancher"
-        },
-        "floorInterval": "Intervalle seuil",
-        "overridden": "remplacé",
-        "lastFloor": "Dernier balayage seuil",
-        "nextFloor": "Prochain balayage seuil",
-        "never": "Jamais",
-        "asap": "Prochain déclenchement",
-        "explainIdle": "Une barrière inactive ne signifie pas qu’il n’y a rien en attente. Le signal ne part que lorsqu’un ticket franchit réellement ses barrières : un tableau de tickets bloqués ne signale donc rien et attend le balayage seuil.",
-        "kvUnbound": "AUTH_CACHE_KV n’est pas lié : la barrière laisse passer et chaque déclenchement lance le balayage.",
-        "signalled": "Travail en attente signalé — le prochain déclenchement planifié lancera le balayage.",
-        "nextDue": "Prochaine échéance planifiée",
-        "noSchedules": "Aucune planification active",
-        "dueState": {
-          "none": "aucune planification active",
-          "future": "en attente",
-          "due": "échue maintenant",
-          "stuck": "bloquée"
-        }
+    "operations": {
+      "title": "Opérations",
+      "subtitle": "Rien ici ne s’exécute sur une horloge. Traitez le travail échu et lancez la maintenance à la main ; la base de données ne se réveille que pour du trafic réel ou lorsque vous agissez.",
+      "run": "Lancer",
+      "running": "En cours…",
+      "runGroup": "▶ Lancer le groupe",
+      "runDueNow": "▶ Lancer l’échu maintenant",
+      "toggle": "Activer ou désactiver {key}",
+      "status": { "on": "Oui", "off": "Non" },
+      "mode": {
+        "event": "événement",
+        "lazy": "à la lecture",
+        "manual": "manuel"
       },
-      "actions": {
-        "runFrequent": "▶ Lancer le tick de 5 minutes",
-        "signal": "⚑ Signaler du travail en attente",
-        "run": "Lancer",
-        "runGroup": "▶ Lancer le groupe",
-        "running": "En cours…",
-        "toggle": "Activer ou désactiver {sweep}"
+      "group": {
+        "due": "Travail échu",
+        "maintenance": "Maintenance",
+        "insights": "Insights",
+        "billing": "Facturation",
+        "integrations": "Intégrations",
+        "comms": "Communications",
+        "agents": "Agents"
       },
-      "cadence": {
-        "frequent": "Tick fréquent",
-        "daily": "Quotidien",
-        "weekly-mon": "Hebdomadaire (lundi)",
-        "weekly-fri": "Hebdomadaire (vendredi)",
-        "manual": "Manuel (à la demande)",
-        "manualNoCron": "aucun horaire, s'exécute lors des lectures ou via Exécuter maintenant",
-        "everyFiveMinutes": "toutes les 5 minutes (sous barrière de travail)"
-      },
-      "table": {
-        "sweep": "Tâche",
-        "description": "Rôle",
-        "lastRun": "Dernière exécution forcée",
-        "enabled": "Active"
+      "groupHint": {
+        "due": "Planifications visibles des clients, qui attendent que vous les traitiez.",
+        "maintenance": "Rétention, vacuum, mesure du stockage et nettoyage.",
+        "insights": "Agrégats, étiquettes, alertes et synthèses.",
+        "billing": "Idempotent par mois : une exécution tardive rattrape le retard.",
+        "integrations": "Synchronisations et contrôles de santé des services connectés.",
+        "comms": "Rappels, alertes et synthèses de versions.",
+        "agents": "Démarre de vraies exécutions d’agents et consomme des jetons."
       },
       "badge": {
         "dispatches": "démarre des exécutions d’agents",
         "unavailable": "désactivée dans cet environnement",
-        "paused": "mise en pause par un opérateur"
+        "paused": "mise en pause par un opérateur",
+        "stale": "exécution en retard"
       },
-      "status": {
-        "on": "Oui",
-        "off": "Non"
-      },
-      "outcome": {
-        "ok": "OK en {ms} ms",
-        "noop": "rien à faire",
+      "lastRun": {
+        "never": "Jamais exécutée",
+        "ok": "OK",
         "failed": "Échec",
-        "timedOut": "Toujours en cours après {ms} ms — consultez les journaux pour le résultat",
-        "skipped": "Ignorée (désactivée)"
+        "unfinished": "Non terminée",
+        "byOperator": "par {actor}",
+        "trigger": {
+          "manual": "par un opérateur",
+          "event": "par un événement",
+          "lazy": "à la lecture",
+          "group": "lors d’une exécution de groupe"
+        }
       },
-      "result": {
-        "heading": "{target} forcé :",
-        "summary": "{ok} tâches sur {total} terminées en {ms} ms · {dispatched} exécutions d’agents démarrées"
+      "progress": {
+        "pending": "En attente",
+        "running": "En cours…",
+        "ok": "Terminé",
+        "failed": "Échec",
+        "skipped": "Ignorée"
+      },
+      "skipped": {
+        "disabled": "désactivée",
+        "unavailable": "indisponible dans cet environnement",
+        "afterFailed": "{after} a échoué"
       },
       "confirm": {
-        "title": "Forcer une tâche planifiée ?",
-        "dispatch": "Lancer « {target} » démarre de véritables exécutions d’agents dans tous les espaces de travail ({count} des tâches sélectionnées déclenchent du travail). Cela consomme des jetons et n’est pas un essai à blanc.",
+        "title": "Lancer des opérations qui démarrent des agents ?",
+        "dispatch": "Lancer « {target} » démarre de véritables exécutions d’agents dans tous les espaces de travail ({count} des opérations sélectionnées déclenchent du travail). Cela consomme des jetons et n’est pas un essai à blanc.",
         "confirmLabel": "Lancer maintenant"
       },
-      "stall": {
-        "heading": "{count, plural, one {Le travail planifié est bloqué — # table de planification} other {Le travail planifié est bloqué — # tables de planification}}",
-        "since": "Bloqué depuis {since}, observé sur {observations, plural, one {# cycle} other {# cycles}}.",
-        "explain": "Ces lignes sont échues depuis plus d’un intervalle plancher complet : chaque balayage capable de les traiter s’est donc déjà exécuté au moins une fois sans y parvenir. La barrière cesse de les considérer comme échues — sinon elle réveillerait la base de données à chaque cycle — et elles ne s’exécutent plus que lors du balayage plancher. Vérifiez ci-dessous si le balayage concerné est en pause ou en échec.",
-        "overdue": "échéance {due}, {overdue} de retard"
+      "indicators": {
+        "workWaiting": "Travail en attente",
+        "since": "depuis {when}",
+        "nothingWaiting": "Rien en attente",
+        "due": "Planifications échues",
+        "dueSince": "{count, plural, one {# échue depuis {time}} other {# échues depuis {time}}}",
+        "nothingDue": "Rien d’échu",
+        "nextDue": "Prochaine échéance planifiée",
+        "noneArmed": "Aucune planification active"
+      },
+      "stalled": {
+        "heading": "{count, plural, one {# planification bloquée} other {# planifications bloquées}}",
+        "explain": "Ces planifications sont échues depuis longtemps. Lancez le groupe du travail échu, ou vérifiez que son opération est activée et n’échoue pas.",
+        "since": "bloquée depuis {when}"
+      },
+      "margin": {
+        "heading": "Marge de ce mois",
+        "month": "{month}",
+        "target": "objectif {pct}",
+        "plan": "Offre",
+        "revenue": "Revenus",
+        "cost": "Coûts",
+        "marginPct": "Marge",
+        "belowTarget": "sous l’objectif",
+        "belowTargetHeading": "Clients sous l’objectif",
+        "noneBelow": "Aucun client n’est sous l’objectif.",
+        "databasesHeading": "Taille des bases de données",
+        "dbUsage": "{used} sur {cap} ({pct})",
+        "cloudflareLink": "Tableau de bord Cloudflare",
+        "neonLink": "Tableau de bord Neon",
+        "planName": {
+          "free": "Free",
+          "pro": "Pro",
+          "teams": "Teams",
+          "agenthost": "Managed AgentHost",
+          "api": "API"
+        },
+        "project": {
+          "core": "Core",
+          "operational": "Opérationnelle",
+          "apps": "Apps"
+        }
       }
     },
     "broadcasts": {

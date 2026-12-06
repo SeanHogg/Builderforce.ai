@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl';
+import { millicentsToUsdInput, usdToMillicents } from '@builderforce/spend-contract';
 import { adminApi } from '@/lib/adminApi';
 import { TenantIntegerOverrideEditor } from './TenantIntegerOverrideEditor';
 
@@ -14,13 +15,6 @@ import { TenantIntegerOverrideEditor } from './TenantIntegerOverrideEditor';
  *   null → plan default ($10/day) · -1 → unlimited · >= 0 → millicents/day.
  * Thin config over the shared {@link TenantIntegerOverrideEditor}.
  */
-
-/** 1 USD = 100,000 millicents. */
-const MILLICENTS_PER_USD = 100_000;
-
-function millicentsToUsdStr(millicents: number): string {
-  return (millicents / MILLICENTS_PER_USD).toFixed(2).replace(/\.00$/, '');
-}
 
 interface Props {
   tenantId: number;
@@ -41,12 +35,12 @@ export function TenantPremiumCapEditor({ tenantId, value, onChange }: Props) {
         summary: (v) =>
           v === null ? t('tenants.premiumCap.summaryPlanDefault')
           : v === -1 ? t('tenants.premiumCap.summaryUnlimited')
-          : t('tenants.premiumCap.summaryCustom', { value: millicentsToUsdStr(v) }),
-        toInput: (stored) => millicentsToUsdStr(stored),
+          : t('tenants.premiumCap.summaryCustom', { value: millicentsToUsdInput(v) }),
+        toInput: (stored) => millicentsToUsdInput(stored),
         fromInput: (input) => {
           const dollars = Number(input);
           if (!Number.isFinite(dollars) || dollars < 0) return null;
-          return Math.round(dollars * MILLICENTS_PER_USD);
+          return usdToMillicents(dollars);
         },
         customPrefix: '$',
         customSuffix: t('tenants.premiumCap.suffix'),

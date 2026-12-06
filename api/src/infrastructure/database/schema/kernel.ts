@@ -252,6 +252,8 @@ export const ledgerEntries = pgTable('ledger_entries', {
   amount:        numeric('amount', { precision: 20, scale: 6 }).notNull(),
   balanceAfter:  numeric('balance_after', { precision: 20, scale: 6 }),
   /** 'grant' | 'spend' | 'refund' | 'payout' | 'commission' | 'adjustment' | 'hold' |
+   *  'wallet_hold' | 'wallet_hold_release' (a prepaid wallet's reserve-then-settle hold and
+   *  its cancellation, distinct from escrow's 'hold'; `kernel/ledgerHolds.ts`) |
    *  'maintenance_cost' (a hosted app's agent-run cost, debited against its
    *  seller — see `application/marketplace/appMaintenanceCost.ts`). */
   entryKind:     varchar('entry_kind', { length: 24 }).notNull(),
@@ -261,6 +263,9 @@ export const ledgerEntries = pgTable('ledger_entries', {
   memo:          text('memo'),
   metadata:      jsonb('metadata'),
   occurredAt:    timestamp('occurred_at').notNull().defaultNow(),
+  /** A grant's expiry (the unspent remainder stops counting after it) or a `hold`'s
+   *  lapse time. NULL = never. See `application/kernel/ledgerExpiry.ts` (1382). */
+  expiresAt:     timestamp('expires_at'),
   createdAt:     timestamp('created_at').notNull().defaultNow(),
 }, (t) => [
   uniqueIndex('uq_ledger_entries_reference').on(t.tenantId, t.denomination, t.reference),

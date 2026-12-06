@@ -6,6 +6,7 @@
  * (availability over a perfectly precise cap), matching the other usage gates.
  */
 
+import { isPaidPlan } from '@builderforce/spend-contract';
 import type { Context } from 'hono';
 import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
 import type { HonoEnv } from '../../env';
@@ -52,5 +53,5 @@ export async function enforceMediaCreditCap(
 
 /** The upgrade nudge every media refusal appends on the free plan. */
 export function freePlanUpgradeHint(access: TenantAccess, noun: string): string {
-  return access.effectivePlan === 'free' ? ` Upgrade to Pro at builderforce.ai/pricing for a higher ${noun} budget.` : '';
+  return !isPaidPlan(access.effectivePlan) ? ` Upgrade to Pro at builderforce.ai/pricing for a higher ${noun} budget.` : '';
 }

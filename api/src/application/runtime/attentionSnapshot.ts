@@ -53,7 +53,7 @@ export interface AttentionItem {
   approvalId?: string;
 }
 
-export interface AttentionSnapshot {
+interface AttentionSnapshot {
   tasks: Record<number, AttentionItem>;
   chats: Record<number, AttentionItem & { taskId: number }>;
   chatUnread: Record<number, number>;

@@ -1,3 +1,4 @@
+import { isPaidPlan } from '@builderforce/spend-contract';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { byoVendorLabel, perMillionUsd, productForPlan, type ChatModelOptions, type ModelIdentityContext } from '@seanhogg/builderforce-brain-ui';
@@ -121,7 +122,7 @@ function load(): Promise<LlmModelLists> {
           ? await getPremiumModelCatalog(models).catch(() => [] as ModelRecord[])
           : [];
         const value: LlmModelLists = {
-          models, freeModels: res.freeModels ?? (res.effectivePlan === 'free' ? models : []), codingModels: res.codingModels ?? [], teacherModels, tenantModels,
+          models, freeModels: res.freeModels ?? (!isPaidPlan(res.effectivePlan) ? models : []), codingModels: res.codingModels ?? [], teacherModels, tenantModels,
           isPaid, byoModels, byoProviders, fundingSurface, canChooseModel, canUseFrontierModels,
           canUsePremiumModels,
           ...(res.premiumInfo ? { premiumInfo: res.premiumInfo } : {}),

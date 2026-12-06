@@ -113,7 +113,7 @@ export interface CloudRunHost {
   cancel: CooperativeCancel;
 }
 
-export type OpenedCloudRun = { host: CloudRunHost } | { stopped: CloudLoopResult };
+type OpenedCloudRun = { host: CloudRunHost } | { stopped: CloudLoopResult };
 
 /**
  * Resolve everything the run needs. A run the platform halted, or one whose workspace

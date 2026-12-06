@@ -18,7 +18,7 @@ import { personHadTrial, spawnTrialView, type SpawnTrialView } from './spawnTria
 import { spawnWallet } from './spawnWallet';
 import type { PrepaidStatementRow } from '../kernel/prepaidBalance';
 
-export interface SpawnAccountView {
+interface SpawnAccountView {
   age: SpawnAgeStatus;
   minAge: number;
   membership: SpawnMembershipStatus;

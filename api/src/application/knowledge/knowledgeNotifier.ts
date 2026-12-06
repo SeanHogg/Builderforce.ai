@@ -8,13 +8,13 @@
  */
 import { eq, and, inArray } from 'drizzle-orm';
 import { tenantMembers, users } from '../../infrastructure/database/schema';
-import { sendSlackNotification, sendEmailNotification } from '../approval/approvalNotifier';
+import { sendSlackNotification, sendEmailNotification, emailNotificationsEnabled } from '../approval/approvalNotifier';
+import type { EmailEnv } from '../../infrastructure/email/emailProviders';
+import { resolveAppBaseUrl } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 
-export interface KnowledgeNotifierEnv {
+export interface KnowledgeNotifierEnv extends EmailEnv {
   SLACK_APPROVAL_WEBHOOK_URL?: string;
-  RESEND_API_KEY?: string;
-  NOTIFICATION_EMAIL_FROM?: string;
   APP_URL?: string;
 }
 
@@ -30,7 +30,7 @@ export async function getUserEmails(db: Db, tenantId: number, userIds: string[])
 }
 
 function docLink(env: KnowledgeNotifierEnv, documentId: string): string {
-  return `${env.APP_URL ?? 'https://builderforce.ai'}/knowledge/${documentId}`;
+  return `${resolveAppBaseUrl(env)}/knowledge/${documentId}`;
 }
 
 /** Notify a single user they were invited to collaborate on a page. */
@@ -48,12 +48,11 @@ export async function notifyCollaboratorInvited(
       `:page_facing_up: *You were invited to ${roleWord} a document*\n*${args.title}*\nOpen it at: ${link}`,
     );
   }
-  if (env.RESEND_API_KEY && env.NOTIFICATION_EMAIL_FROM) {
+  if (emailNotificationsEnabled(env)) {
     const emails = await getUserEmails(db, args.tenantId, [args.userId]);
     if (emails.length > 0) {
       await sendEmailNotification(
-        env.RESEND_API_KEY,
-        env.NOTIFICATION_EMAIL_FROM,
+        env,
         emails,
         `[Builderforce] You were invited to ${roleWord} “${args.title}”`,
         `<p>You have been invited to ${roleWord} a document.</p>
@@ -79,12 +78,11 @@ export async function notifyTrainingAssigned(
       `:mortar_board: *Training assigned* — *${args.title}*${due}\nRead & acknowledge at: ${link}`,
     );
   }
-  if (env.RESEND_API_KEY && env.NOTIFICATION_EMAIL_FROM) {
+  if (emailNotificationsEnabled(env)) {
     const emails = await getUserEmails(db, args.tenantId, args.userIds);
     if (emails.length > 0) {
       await sendEmailNotification(
-        env.RESEND_API_KEY,
-        env.NOTIFICATION_EMAIL_FROM,
+        env,
         emails,
         `[Builderforce] Training assigned: “${args.title}”${due}`,
         `<p>You have been assigned a document to read and acknowledge as training.</p>

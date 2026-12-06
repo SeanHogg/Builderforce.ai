@@ -23,7 +23,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 
 type Row = Record<string, unknown>;
 
-export interface ProbeRow {
+interface ProbeRow {
   host_running: unknown;
   cloud_running: unknown;
   queued: unknown;

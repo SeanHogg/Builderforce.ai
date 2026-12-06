@@ -12,7 +12,7 @@ import {
   appendGuestRoomMessages, setGuestRoomTitle, leaveGuestRoom, relayToGuestRoom,
   guestRoomCanvas, putGuestRoomCanvas,
 } from '../../application/guest/guestRoomClient';
-import { GUEST_CHAT_LIMITS, GUEST_ROOM_LIMITS } from '../../domain/tenant/PlanLimits';
+import { GUEST_CHAT_LIMITS, GUEST_ROOM_LIMITS } from '../../domain/tenant/guestLimits';
 import {
   consumeGuestResearchCall, guestWebSearch, guestWebFetch, guestGeocode,
 } from '../../application/guest/guestResearch';

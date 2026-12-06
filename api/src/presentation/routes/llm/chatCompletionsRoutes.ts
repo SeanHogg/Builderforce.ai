@@ -6,6 +6,7 @@
  * and the response derivations (`application/llm/gatewayChatSupport`), and the
  * header/envelope shaping (`chatCompletionResponse`).
  */
+import { isPaidPlan } from '@builderforce/spend-contract';
 import type { Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { getClientIp, getUserAgent } from '../../middleware/requestClaims';
@@ -18,7 +19,8 @@ import {
   type ChatCompletionRequest,
 } from '../../../application/llm/LlmProxyService';
 import { parseClientReasoningIntent } from '../../../application/llm/reasoningCapability';
-import { normalizeByoProvider } from '../../../application/llm/usageLedger';
+import { byoProviderStamp } from '../../../application/llm/usageLedger';
+import { EMPTY_USAGE } from '../../../application/llm/proxyTypes';
 import { logTrace, logStreamedTrace } from '../../../application/llm/traceLogger';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { roleRoutingStats } from '../../../application/llm/routingTable';
@@ -120,7 +122,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
 
     const llmProduct = productNameForPlan(access.effectivePlan, access.premiumOverride);
     // Premium override forces the Pro OpenRouter key path; otherwise plan-driven.
-    const isPro = access.premiumOverride || access.effectivePlan !== 'free';
+    const isPro = access.premiumOverride || isPaidPlan(access.effectivePlan);
 
     // Validate required key for the active plan up-front so callers get a clear 503.
     const requiredKey = isPro ? c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY : c.env.OPENROUTER_API_KEY;
@@ -233,7 +235,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       tenantApiKeyId: access.tenantApiKeyId, attribution: { agentHostId: access.agentHostId, ...workHints, role: bodyRole }, traceId,
       paidOverflow: result.paidOverflow,
       byo: result.byoFunded ?? false,
-      byoProvider: result.byoFunded ? normalizeByoProvider(result.resolvedVendor) : null,
+      byoProvider: byoProviderStamp(result),
       premiumSurcharge: platformSurcharge,
       premium: premiumServed,
       ...readUsageRunTelemetry((name) => c.req.header(name), bodyAny),
@@ -302,7 +304,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       logUsage(c.env, c.executionCtx, {
         ...usageRow,
         streamed: false,
-        usage: result.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        usage: result.usage ?? EMPTY_USAGE,
         surface: resolveUsageSurface(c, access),
       });
       recordBrainChatModelActivity();

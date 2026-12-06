@@ -74,7 +74,7 @@
       "table": 1,
       "data-table-class": 1
     },
-    "components/admin/panels/CronPanel.tsx": {
+    "components/admin/operations/MarginStrip.tsx": {
       "table": 1,
       "data-table-class": 1
     },

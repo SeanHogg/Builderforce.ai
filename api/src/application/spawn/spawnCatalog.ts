@@ -4,14 +4,15 @@
  * Spawn (`spawn.builderforce.ai`) is the Roblox game builder for players 13 and up.
  * A membership is $1.99 a month and opens the builder; the building itself is paid
  * from a prepaid token wallet topped up in four fixed packs. Packs, not an amount
- * field, for the reason `commsTopUp.ts` gives: a free-text amount is a price the
- * buyer sets, and fixed packs make `assertCovers` a real check.
+ * field, for the reason `commsPacks.ts` gives: a free-text amount is a price the
+ * buyer sets, and fixed packs make `assertCovers` a real check. The pack flow itself is
+ * `billing/prepaidPacks.ts`; `spawnPacks.ts` is this catalog as its Spawn entry.
  *
  * A token here is a model token, one for one: a build that read 9,000 tokens and
  * wrote 3,000 spends 12,000. Larger packs carry more tokens per dollar, and the
  * per-pack number is the one the buyer is shown, so there is no hidden rate.
  */
-import { PLAN_LIMITS } from '../../domain/tenant/PlanLimits';
+import { PLAN_LIMITS } from '../../domain/tenant/planLimitTable';
 import { TenantPlan } from '../../domain/shared/types';
 
 export const SPAWN_PLAN = {
@@ -24,7 +25,7 @@ export const SPAWN_PLAN = {
  *  it is the COPPA line — nobody younger may hold an account that stores their work. */
 export const SPAWN_MIN_AGE = 13;
 
-export interface SpawnTokenPack {
+interface SpawnTokenPack {
   id: string;
   /** US cents charged. */
   cents: number;

@@ -33,7 +33,7 @@ export interface CardValidationState {
 }
 
 /** Result of the webhook-driven validation write. */
-export interface CardValidatedOutcome {
+interface CardValidatedOutcome {
   /** False when no tenant matches the customer (unknown customer / test event). */
   known: boolean;
   /**

@@ -15,9 +15,10 @@
 import type { WebhookEvent } from './PaymentProvider';
 import { WebhookUpstreamError } from './PaymentProvider';
 import { stripeRequest } from './stripeHttp';
+import { signedTenantField } from './signedTenantId';
 
 /** The parsed webhook envelope, as StripeProvider.parseWebhook reads it. */
-export interface StripeWebhookEnvelope {
+interface StripeWebhookEnvelope {
   type: string;
   data: { object: Record<string, unknown> };
 }
@@ -40,12 +41,11 @@ export async function stripePurchaseReversal(
   const meta = await fetchPaymentIntentMetadata(secretKey, intentId);
   const kind = meta?.['purchaseKind'];
   if (!meta || !kind) return null;
-  const rawTenantId = Number(meta['buyerTenantId'] ?? meta['tenantId']);
   return {
     type: 'purchase.reversed',
     purchaseKind: kind,
     metadata: meta,
-    ...(Number.isInteger(rawTenantId) && rawTenantId > 0 ? { tenantId: rawTenantId } : {}),
+    ...signedTenantField(meta, 'buyerTenantId', 'tenantId'),
     externalCustomerId: typeof obj['customer'] === 'string' ? obj['customer'] : '',
     externalSubscriptionId: '',
     raw: event,

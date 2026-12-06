@@ -1,6 +1,8 @@
-import { createDurableErrorReporter, type DurableErrorReporter } from '../../application/observability/durableErrorReporter';
-import { PeerRelay, type RelayPeer } from './peerRelay';
+import { parseTypedFrame } from '../../domain/shared/json';
 import { relayIdentityFromHeaders, type RelayHeaderIdentity } from '../../domain/shared/relayIdentity';
+import { HibernatingRoom } from '../rooms/HibernatingRoom';
+import { helloFrame } from '../rooms/roomFrames';
+import type { PeerRelayOptions } from './peerRelay';
 
 /**
  * CeremonyRoomDO — a live multiplayer relay for a standup/planning "ceremony"
@@ -40,9 +42,10 @@ import { relayIdentityFromHeaders, type RelayHeaderIdentity } from '../../domain
  *  - `{type:"changed"}` is SERVER-ONLY: produced by the internal `POST …/broadcast`, and DROPPED when a client sends one
  *  - on disconnect: `{type:"presence", action:"leave", peer:{id}}` is broadcast
  */
-export class CeremonyRoomDO implements DurableObject {
-  // Required brand for the DurableObjectNamespace<T> generic constraint.
-  declare readonly '__DURABLE_OBJECT_BRAND': never;
+export class CeremonyRoomDO extends HibernatingRoom {
+  constructor(state: DurableObjectState, env: unknown) {
+    super(state, env, { source: 'infrastructure/relay/CeremonyRoomDO.ts', broadcast: true });
+  }
 
   /**
    * Open frame set on purpose: a ceremony relays cursors, drag previews, `changed`
@@ -50,78 +53,32 @@ export class CeremonyRoomDO implements DurableObject {
    * an allow-list would have to be extended for every time signaling changed. The
    * rate limit still applies, so "open" is not "unbounded".
    */
-  private relay = new PeerRelay({
-    framesPerSecond: 40,
-    burst: 80,
-    // A WebRTC offer/answer carries a full SDP, which is routinely several KB and
-    // occasionally tens of them (many codecs, many candidates). The cap is a
-    // sanity bound on one frame, not a protocol opinion — set below it and the
-    // symptom is a call that silently never connects.
-    maxFrameChars: 65_536,
-  });
-
-  /**
-   * The route-asserted identity per socket. Keyed by peer id rather than stored on the
-   * peer so `PeerRelay` stays the shared, surface-agnostic primitive it is.
-   */
-  private asserted = new Map<string, RelayHeaderIdentity>();
-
-  /** Bound once here so no call site can forget the runtime override. */
-  private readonly reportError: DurableErrorReporter;
-
-  constructor(private state: DurableObjectState, private env: unknown) {
-    this.reportError = createDurableErrorReporter('infrastructure/relay/CeremonyRoomDO.ts', env, state);
+  protected override relayOptions(): PeerRelayOptions {
+    return {
+      framesPerSecond: 40,
+      burst: 80,
+      // A WebRTC offer/answer carries a full SDP, which is routinely several KB and
+      // occasionally tens of them (many codecs, many candidates). The cap is a
+      // sanity bound on one frame, not a protocol opinion — set below it and the
+      // symptom is a call that silently never connects.
+      maxFrameChars: 65_536,
+    };
   }
 
-  async fetch(request: Request): Promise<Response> {
-    const url = new URL(request.url);
-
-    if (request.headers.get('Upgrade') !== 'websocket') {
-      // Internal broadcast trigger (parity with SessionRoomDO; lets a future
-      // server-side path push `changed` without a connected client).
-      if (request.method === 'POST' && url.pathname.endsWith('/broadcast')) {
-        let frame = '{"type":"changed"}';
-        try {
-          const body = await request.text();
-          if (body) frame = body;
-        } catch (error) { /* keep default */
-          this.reportError(error, { operation: "fetch" });
-        }
-        this.relay.broadcast(frame);
-        return new Response(null, { status: 204 });
-      }
-      return new Response('Expected WebSocket upgrade', { status: 426 });
-    }
-
-    const { 0: client, 1: server } = new WebSocketPair();
-    server.accept();
-
-    // The identity the ROUTE authenticated, if it passed one. Read before the socket is
-    // registered so the first `join` frame already resolves against it.
+  protected async onUpgrade(request: Request): Promise<Response> {
+    // The identity the ROUTE authenticated, if it passed one. It rides on the socket
+    // (`asserted`), so a wake-up cannot lose it, and is stored before the first frame.
     const identity = relayIdentityFromHeaders(request.headers);
+    const { server, response } = this.acceptSocket(identity ? { asserted: identity } : {});
     const peer = this.relay.add(server);
-    if (identity) this.asserted.set(peer.id, identity);
-
-    server.addEventListener('message', (ev) => this.onMessage(peer, ev));
-    server.addEventListener('close', () => this.onClose(peer));
-    server.addEventListener('error', () => this.onClose(peer));
-
-    try { server.send(JSON.stringify({ type: 'hello', id: peer.id })); } catch (error) {
-      this.reportError(error, { operation: "fetch" });
-    }
-
-    return new Response(null, { status: 101, webSocket: client });
+    this.sendFrame(server, helloFrame({ id: peer.id }));
+    return response;
   }
 
-  private onMessage(peer: RelayPeer, ev: MessageEvent): void {
-    if (typeof ev.data !== 'string') return;
-    let msg: Record<string, unknown>;
-    try {
-      msg = JSON.parse(ev.data) as Record<string, unknown>;
-    } catch {
-      return; // ignore non-JSON frames
-    }
-    if (!msg || typeof msg.type !== 'string') return;
+  protected onFrame(ws: WebSocket, message: string | ArrayBuffer): void {
+    const peer = this.peerOf(ws);
+    const msg = parseTypedFrame(message);
+    if (!peer || !msg || typeof message !== 'string') return;
 
     // `changed` IS A SERVER SIGNAL. It used to be relayed verbatim from whichever client
     // had just committed a mutation, which made the refresh fan-out depend on that client
@@ -140,7 +97,7 @@ export class CeremonyRoomDO implements DurableObject {
 
     if (msg.type === 'join') {
       // The route's assertion wins over anything the client declared. See the class doc.
-      const claimed = this.asserted.get(peer.id);
+      const claimed = this.attachmentOf<{ asserted?: RelayHeaderIdentity }>(ws).asserted;
       this.relay.identify(peer, claimed
         ? { name: claimed.name ?? String(msg.name ?? ''), kind: claimed.kind ?? 'human', ref: claimed.ref }
         : { name: String(msg.name ?? ''), kind: String(msg.kind ?? ''), ref: String(msg.ref ?? '') });
@@ -152,12 +109,11 @@ export class CeremonyRoomDO implements DurableObject {
 
     // All other frames (cursor, drag, changed, …) relay verbatim to OTHER
     // clients, stamped with the sender so the UI can attribute them.
-    this.relay.relay(peer, ev.data);
+    this.relay.relay(peer, message);
   }
 
-  private onClose(peer: RelayPeer): void {
-    this.asserted.delete(peer.id);
-    if (!this.relay.remove(peer.ws)) return;
-    this.relay.announceLeave(peer);
+  protected onSocketGone(ws: WebSocket): void {
+    const peer = this.relay.remove(ws);
+    if (peer) this.relay.announceLeave(peer);
   }
 }

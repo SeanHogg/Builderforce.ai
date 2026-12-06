@@ -15,14 +15,16 @@
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import { users, businessContacts, incidentEvents } from '../../infrastructure/database/schema';
-import { sendSlackNotification, sendTeamsNotification, sendEmailNotification, getManagerEmails } from '../approval/approvalNotifier';
+import {
+  sendSlackNotification, sendTeamsNotification, sendEmailNotification, emailNotificationsEnabled, getManagerEmails,
+} from '../approval/approvalNotifier';
+import type { EmailEnv } from '../../infrastructure/email/emailProviders';
+import { resolveAppBaseUrl } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 
-interface NotifierEnv {
+interface NotifierEnv extends EmailEnv {
   SLACK_APPROVAL_WEBHOOK_URL?: string;
   TEAMS_WEBHOOK_URL?: string;
-  RESEND_API_KEY?: string;
-  NOTIFICATION_EMAIL_FROM?: string;
   APP_URL?: string;
 }
 
@@ -88,7 +90,7 @@ export interface NotifyIncidentArgs {
  */
 export async function notifyIncident(env: NotifierEnv, db: Db, args: NotifyIncidentArgs): Promise<string[]> {
   const { incident } = args;
-  const link = `${env.APP_URL ?? 'https://builderforce.ai'}/incidents/${incident.id}`;
+  const link = `${resolveAppBaseUrl(env)}/incidents/${incident.id}`;
   const sev = incident.severity.toUpperCase();
   const system = incident.affectedSystem ? ` · ${incident.affectedSystem}` : '';
   const title = `[${sev}] Incident: ${incident.title}`;
@@ -124,11 +126,11 @@ export async function notifyIncident(env: NotifierEnv, db: Db, args: NotifyIncid
   }
 
   // Email — resolved recipients, falling back to managers/owners when none resolved.
-  if (args.notifyEmail !== false && env.RESEND_API_KEY && env.NOTIFICATION_EMAIL_FROM) {
+  if (args.notifyEmail !== false && emailNotificationsEnabled(env)) {
     const to = emails.length ? emails : await getManagerEmails(db, args.tenantId);
     if (to.length) {
       const html = `<p><strong>${title}</strong></p>${args.note ? `<p>${args.note}</p>` : ''}<ul><li>Status: ${incident.status}</li>${incident.affectedSystem ? `<li>System: ${incident.affectedSystem}</li>` : ''}</ul><p><a href="${link}">Open the incident</a></p>`;
-      await sendEmailNotification(env.RESEND_API_KEY, env.NOTIFICATION_EMAIL_FROM, to, title, html);
+      await sendEmailNotification(env, to, title, html);
       delivered.push('email');
       await logEvent('email', to.join(', '));
     }

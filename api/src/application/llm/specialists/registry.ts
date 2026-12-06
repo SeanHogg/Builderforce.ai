@@ -31,7 +31,7 @@ export type SpecialistJobId = 'compaction_summary' | 'task_action_type';
  *     output on each case against the case's own instruction and input, and the two
  *     means are compared.
  */
-export type SpecialistScorer =
+type SpecialistScorer =
   | { kind: 'label'; labelOf: (output: string) => string | null }
   | { kind: 'judge' };
 

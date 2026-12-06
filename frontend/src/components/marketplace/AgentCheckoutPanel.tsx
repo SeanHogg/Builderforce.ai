@@ -25,6 +25,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { agentCheckoutApi } from '@/lib/builderforceApi';
 import { isPurchaseRequiredError } from '@/lib/planLimitError';
+import { formatCents } from '@/lib/canvasMoney';
 
 export interface AgentCheckoutPanelProps {
   agentId: string;
@@ -87,7 +88,7 @@ export function AgentCheckoutPanel({
   const isFree = priceCents <= 0;
   const priceLabel = isFree
     ? t('free')
-    : `$${(priceCents / 100).toFixed(2)}${pricingModel === 'consumption' && priceUnit ? ` ${priceUnit}` : ''}`;
+    : `${formatCents(priceCents)}${pricingModel === 'consumption' && priceUnit ? ` ${priceUnit}` : ''}`;
 
   /** Acquire the agent. Safe to call for free, bought and just-paid agents alike. */
   const hire = useCallback(async () => {

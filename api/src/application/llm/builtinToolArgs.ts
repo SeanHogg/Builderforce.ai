@@ -37,7 +37,7 @@ import { parseJsonObject, parseJsonOr } from '../../domain/shared/json';
 type Json = Record<string, unknown>;
 
 /** One argument whose value can never satisfy its declared type. */
-export interface BuiltinToolArgIssue {
+interface BuiltinToolArgIssue {
   field: string;
   /** The declared JSON-schema type. */
   expected: string;

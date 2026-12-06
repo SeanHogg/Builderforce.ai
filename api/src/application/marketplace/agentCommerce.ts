@@ -55,7 +55,7 @@ import {
 } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { publicAgentScope } from './publicAgentScope';
-import { buildPaymentProvider } from '../../infrastructure/payment';
+import { startCheckout } from '../finance/startCheckout';
 import { ListingError } from './creationListings';
 import { resolveTakeRateBps } from './listingCommerce';
 import { verifyPaidCheckout, assertCovers } from '../finance/verifiedCheckout';
@@ -159,31 +159,32 @@ export async function startAgentCheckout(
   if (await holdsAgentPurchase(db, input.tenantId, agent.id)) {
     throw new ListingError('You already own this', 400);
   }
-  if (!env.STRIPE_SECRET_KEY) {
-    throw new ListingError('Payments are not configured on this deployment', 400);
-  }
 
   const base = trustedReturnUrl(env, input.returnUrl, DEFAULT_RETURN_PATH);
-  const session = await buildPaymentProvider(env).createOneTimeCheckoutSession({
-    amountCents: agent.priceCents,
-    currency: 'USD',
-    productName: agent.name,
-    billingEmail: input.buyerEmail ?? null,
-    // Only the ORIGIN and PATH of the caller's url are kept, so a return url
-    // cannot smuggle a query string back through the processor. The agent id is
-    // re-attached here, from the row, because the buyer comes back needing to say
-    // WHICH purchase to complete and the processor substitutes only the session id.
-    successUrl: `${base.origin}${base.pathname}?checkout={CHECKOUT_SESSION_ID}&agent=${agent.id}`,
-    cancelUrl: `${base.origin}${base.pathname}?checkout=cancelled`,
-    metadata: {
-      purchaseKind: AGENT_PURCHASE_KIND,
-      agentId: agent.id,
-      buyerTenantId: String(input.tenantId),
-      // Carried because the WEBHOOK leg has no session to read it from, and the
-      // purchase row records who bought it. The redirect leg has both and agrees.
-      buyerUserId: input.buyerUserId,
-    },
-    idempotencyKey: `wf-checkout:${agent.id}:${input.tenantId}`,
+  const session = await startCheckout(env, {
+    notConfigured: () => new ListingError('Payments are not configured on this deployment', 400),
+    key: `wf-checkout:${agent.id}:${input.tenantId}`,
+    open: (provider, idempotencyKey) => provider.createOneTimeCheckoutSession({
+      amountCents: agent.priceCents,
+      currency: 'USD',
+      productName: agent.name,
+      billingEmail: input.buyerEmail ?? null,
+      // Only the ORIGIN and PATH of the caller's url are kept, so a return url
+      // cannot smuggle a query string back through the processor. The agent id is
+      // re-attached here, from the row, because the buyer comes back needing to say
+      // WHICH purchase to complete and the processor substitutes only the session id.
+      successUrl: `${base.origin}${base.pathname}?checkout={CHECKOUT_SESSION_ID}&agent=${agent.id}`,
+      cancelUrl: `${base.origin}${base.pathname}?checkout=cancelled`,
+      metadata: {
+        purchaseKind: AGENT_PURCHASE_KIND,
+        agentId: agent.id,
+        buyerTenantId: String(input.tenantId),
+        // Carried because the WEBHOOK leg has no session to read it from, and the
+        // purchase row records who bought it. The redirect leg has both and agrees.
+        buyerUserId: input.buyerUserId,
+      },
+      idempotencyKey,
+    }),
   });
   return { checkoutUrl: session.checkoutUrl };
 }

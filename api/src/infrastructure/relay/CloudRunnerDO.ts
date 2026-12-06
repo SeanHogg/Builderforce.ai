@@ -40,6 +40,8 @@ import type { CloudRunDelegation } from '../../application/runtime/cloudRunDeleg
 import { buildRuntimeService } from '../../buildRuntimeService';
 import type { RuntimeService } from '../../application/runtime/RuntimeService';
 import { ExecutionStatus, asExecutionId } from '../../domain/shared/types';
+import { readJsonBody } from '../../domain/shared/json';
+import { jsonResponse } from '../http/jsonResponse';
 import { buildExecutionRepository } from '../../buildExecutionRepository';
 import { TERMINAL_EXECUTION_STATUSES } from '../../domain/execution/Execution';
 import type { ResolvedArtifacts } from '../../domain/shared/types';
@@ -131,17 +133,17 @@ export class CloudRunnerDO implements DurableObject {
   private async handleFetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'POST' && url.pathname.endsWith('/start')) {
-      const body = (await request.json().catch(() => null)) as StartBody | null;
+      const body = await readJsonBody<StartBody>(request);
       if (!body || typeof body.executionId !== 'number') return new Response('bad request', { status: 400 });
       await this.start(body);
-      return new Response(JSON.stringify({ ok: true }), { status: 202, headers: { 'Content-Type': 'application/json' } });
+      return jsonResponse({ ok: true }, 202);
     }
     // Resume a run paused on ask_human: a human answered (delivered as a pending
     // steer the loop drains on its next tick), so flip back to running and re-arm
     // the alarm. The cursor (incl. loop resume state) was kept across the pause.
     if (request.method === 'POST' && url.pathname.endsWith('/resume')) {
       const cursor = (await this.state.storage.get<Cursor>(CURSOR_KEY)) ?? null;
-      if (!cursor) return new Response(JSON.stringify({ ok: false, reason: 'no paused run' }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+      if (!cursor) return jsonResponse({ ok: false, reason: 'no paused run' }, 409);
       await markCloudExecutionRunning(this.runtimeService, cursor.executionId);
       // An Actions run released its runner while it waited: queue a fresh one.
       if (cursor.sandbox === 'actions') {
@@ -156,11 +158,11 @@ export class CloudRunnerDO implements DurableObject {
       // authoritative "actually resumed" point (a wake with no cursor 409s above).
       // The approval id (threaded from the answer) uniquifies the idempotency key so
       // each ask_human Q&A cycle narrates exactly one resumed line.
-      const body = (await request.json().catch(() => null)) as { approvalId?: string } | null;
+      const body = await readJsonBody<{ approvalId?: string }>(request);
       await this.runtimeService.postLifecycleMilestoneById(cursor.executionId, 'resumed', {
         eventNonce: typeof body?.approvalId === 'string' ? body.approvalId : null,
       });
-      return new Response(JSON.stringify({ ok: true }), { status: 202, headers: { 'Content-Type': 'application/json' } });
+      return jsonResponse({ ok: true }, 202);
     }
     // The run's GitHub Actions runner: it cannot be called, so it polls here for the
     // engine's next sandbox request and posts each result back (`sandbox/sandboxMailbox.ts`).
@@ -168,7 +170,7 @@ export class CloudRunnerDO implements DurableObject {
       return Response.json(await this.sandboxHost.handleRunnerPoll((await this.state.storage.get<Cursor>(CURSOR_KEY)) != null));
     }
     if (request.method === 'POST' && url.pathname.endsWith('/sandbox/result')) {
-      const body = (await request.json().catch(() => null)) as { id?: unknown; result?: unknown } | null;
+      const body = await readJsonBody<{ id?: unknown; result?: unknown }>(request);
       const taken = typeof body?.id === 'string' && this.sandboxHost.handleRunnerResult(body.id, body.result);
       return Response.json({ ok: taken }, { status: taken ? 200 : 409 });
     }

@@ -94,7 +94,7 @@ export async function loadWriteAheadRunState(opDb: Db, executionId: number): Pro
 }
 
 /** What the reaper may do with a stranded write-ahead host run. */
-export type WriteAheadDecision =
+type WriteAheadDecision =
   | { safeToRedispatch: true }
   | { safeToRedispatch: false; reason: string };
 

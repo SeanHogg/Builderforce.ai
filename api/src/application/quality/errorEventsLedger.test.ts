@@ -26,7 +26,7 @@ describe('sumTenantErrorEvents', () => {
 describe('enforceErrorEventsCap', () => {
   it('free tenant under the 10K monthly cap → allowed', async () => {
     const db = mockDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [{ used: 100 }],
     ]);
     expect(await enforceErrorEventsCap(db, 1)).toEqual({ allowed: true });
@@ -34,7 +34,7 @@ describe('enforceErrorEventsCap', () => {
 
   it('free tenant over the 10K cap → blocked with plan + numbers', async () => {
     const db = mockDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [{ used: 10_001 }],
     ]);
     const r = await enforceErrorEventsCap(db, 1);
@@ -47,7 +47,7 @@ describe('enforceErrorEventsCap', () => {
   });
 
   it('teams tenant → unlimited, allowed without a usage scan', async () => {
-    const db = mockDb([[{ plan: 'teams', billingStatus: 'active', trialEndsAt: null, tokenDailyLimitOverride: null }]]);
+    const db = mockDb([[{ plan: 'teams', billingStatus: 'active', trialEndsAt: null, tenantUsageOverride: null }]]);
     expect(await enforceErrorEventsCap(db, 1)).toEqual({ allowed: true });
   });
 });

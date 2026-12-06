@@ -20,7 +20,7 @@ import {
 } from './projectFactsStore';
 
 /** A fact's content plus its production cost, when known. */
-export interface ProjectFactRecord {
+interface ProjectFactRecord {
   content: string;
   origin: FactOriginCost | null;
   /** Files the cached answer was about, so a replay can drop it when they change. */

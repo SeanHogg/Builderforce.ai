@@ -1,8 +1,10 @@
 import { CANVAS_PRESENCE_FRAME, canvasPresenceFrame, guestRoomOccupantId } from '@builderforce/creation-canvas-contract';
-import { createDurableErrorReporter, type DurableErrorReporter } from '../../application/observability/durableErrorReporter';
 import { verifyGuestToken } from '../../application/guest/guestToken';
-import { GUEST_CHAT_LIMITS, GUEST_ROOM_LIMITS } from '../../domain/tenant/PlanLimits';
-import { PeerRelay, type RelayPeer } from './peerRelay';
+import { parseTypedFrame, readJsonBody } from '../../domain/shared/json';
+import { GUEST_CHAT_LIMITS, GUEST_ROOM_LIMITS } from '../../domain/tenant/guestLimits';
+import { HibernatingRoom } from '../rooms/HibernatingRoom';
+import { helloFrame } from '../rooms/roomFrames';
+import type { PeerRelayOptions, RelayPeer } from './peerRelay';
 
 /**
  * GuestRoomDO — a SHARED, invitable free session for LOGGED-OUT visitors.
@@ -50,7 +52,7 @@ import { PeerRelay, type RelayPeer } from './peerRelay';
 type Channel = 'chat' | 'media';
 
 /** Which surface a room was opened from — see {@link RoomMeta.surface}. */
-export type RoomSurface = 'chat' | 'canvas';
+type RoomSurface = 'chat' | 'canvas';
 
 interface RoomMeta {
   code: string;
@@ -143,34 +145,33 @@ export function guestRoomRelayFrame(
   return state ? { ...state, type: CANVAS_PRESENCE_FRAME, userId: guestRoomOccupantId(occupant) } : null;
 }
 
-export class GuestRoomDO implements DurableObject {
-  // Required brand for the DurableObjectNamespace<T> generic constraint.
-  declare readonly '__DURABLE_OBJECT_BRAND': never;
-
+export class GuestRoomDO extends HibernatingRoom {
   /**
    * Sockets, their channels and the fan-out. `ref` carries the visitorId; the
    * roster still publishes the SOCKET id as `ref` so the shared media hook
    * (`useMediaRoom`) attributes tiles without a guest-specific branch, and a
    * visitor id never reaches another visitor's browser.
    */
-  private relay = new PeerRelay({
-    idPrefix: 'g',
-    // Open frame set: guest rooms carry typing/busy hints AND the WebRTC
-    // offer/answer/ICE traffic of the camera meeting. Rate-limited, not unbounded.
-    framesPerSecond: 40,
-    burst: 80,
-    // Big enough for a full WebRTC SDP — see CeremonyRoomDO for why this is not 4KB.
-    maxFrameChars: 65_536,
-    // A shared canvas's pointers, typing and Brain runs ride this room too; their one
-    // frame type is shaped and attributed by the room, never by the sender.
-    sanitize: (frame, peer) => guestRoomRelayFrame(
-      frame,
-      peer.channel,
-      this.participants.find((p) => p.visitorId === peer.ref) ?? null,
-    ),
-    stamp: (peer) => ({ from: peer.id, name: peer.name }),
-    publicPeer: (peer) => ({ id: peer.id, name: peer.name, kind: 'human', ref: peer.id }),
-  });
+  protected override relayOptions(): PeerRelayOptions {
+    return {
+      idPrefix: 'g',
+      // Open frame set: guest rooms carry typing/busy hints AND the WebRTC
+      // offer/answer/ICE traffic of the camera meeting. Rate-limited, not unbounded.
+      framesPerSecond: 40,
+      burst: 80,
+      // Big enough for a full WebRTC SDP — see CeremonyRoomDO for why this is not 4KB.
+      maxFrameChars: 65_536,
+      // A shared canvas's pointers, typing and Brain runs ride this room too; their one
+      // frame type is shaped and attributed by the room, never by the sender.
+      sanitize: (frame, peer) => guestRoomRelayFrame(
+        frame,
+        peer.channel,
+        this.participants.find((p) => p.visitorId === peer.ref) ?? null,
+      ),
+      stamp: (peer) => ({ from: peer.id, name: peer.name }),
+      publicPeer: (peer) => ({ id: peer.id, name: peer.name, kind: 'human', ref: peer.id }),
+    };
+  }
   /** Monotonic message id. Seeded from the retained window's HIGHEST id, not its
    *  length — after trimming, `length` would re-issue ids that are still in use. */
   private seq = 0;
@@ -180,11 +181,8 @@ export class GuestRoomDO implements DurableObject {
   /** Visitors who have already converted this room into a real account chat. */
   private claimedBy: string[] = [];
 
-  /** Bound once here so no call site can forget the runtime override. */
-  private readonly reportError: DurableErrorReporter;
-
-  constructor(private state: DurableObjectState, private env: { JWT_SECRET?: string }) {
-    this.reportError = createDurableErrorReporter('infrastructure/relay/GuestRoomDO.ts', env, state);
+  constructor(state: DurableObjectState, env: { JWT_SECRET?: string }) {
+    super(state, env, { source: 'infrastructure/relay/GuestRoomDO.ts' });
     // Hydrate before ANY request is served — the turn counter must never restart
     // at zero just because the DO was evicted between two sends.
     this.state.blockConcurrencyWhile(async () => {
@@ -285,11 +283,8 @@ export class GuestRoomDO implements DurableObject {
 
   // ── HTTP + WebSocket ───────────────────────────────────────────────────────
 
-  async fetch(request: Request): Promise<Response> {
-    const url = new URL(request.url);
+  protected async handleHttp(request: Request, url: URL): Promise<Response> {
     const path = url.pathname.replace(/^.*?(\/[^/]*)$/, '$1');
-
-    if (request.headers.get('Upgrade') === 'websocket') return this.onUpgrade(request, url);
 
     switch (path) {
       case '/open':   return this.handleOpen(request);
@@ -306,7 +301,7 @@ export class GuestRoomDO implements DurableObject {
   }
 
   private async body<T>(request: Request): Promise<T> {
-    return (await request.json().catch(() => ({}))) as T;
+    return (await readJsonBody<T>(request)) ?? ({} as T);
   }
 
   /** Create the room if it does not exist yet, then admit the caller as host. */
@@ -502,22 +497,21 @@ export class GuestRoomDO implements DurableObject {
 
   // ── Relay ──────────────────────────────────────────────────────────────────
 
-  private async onUpgrade(request: Request, url: URL): Promise<Response> {
+  protected async onUpgrade(_request: Request, url: URL): Promise<Response> {
     const meta = await this.live();
     if (!meta) return new Response('Room is closed', { status: 410 });
 
     // The signed `rid` is the membership proof — a room code pasted into the URL
     // without a token bound to it gets nothing.
     const token = url.searchParams.get('token') ?? '';
-    const identity = await verifyGuestToken(token, this.env.JWT_SECRET ?? '');
+    const identity = await verifyGuestToken(token, (this.env as { JWT_SECRET?: string }).JWT_SECRET ?? '');
     if (!identity || identity.roomCode !== meta.code) return new Response('Not a member of this room', { status: 401 });
 
     if (this.relay.size >= GUEST_ROOM_LIMITS.maxSockets) return new Response('Room is full', { status: 409 });
     const channel: Channel = url.searchParams.get('channel') === 'media' ? 'media' : 'chat';
     const known = this.participants.find((p) => p.visitorId === identity.visitorId);
 
-    const { 0: client, 1: server } = new WebSocketPair();
-    server.accept();
+    const { server, response } = this.acceptSocket();
     const peer = this.relay.add(server, {
       channel,
       ref: identity.visitorId,
@@ -525,25 +519,17 @@ export class GuestRoomDO implements DurableObject {
       name: known?.name ?? 'Guest',
     });
 
-    server.addEventListener('message', (ev) => this.onMessage(peer, ev));
-    server.addEventListener('close', () => this.onClose(peer));
-    server.addEventListener('error', () => this.onClose(peer));
-
-    this.send(peer, { type: 'hello', id: peer.id, self: { name: peer.name } });
+    this.send(peer, helloFrame({ id: peer.id, self: { name: peer.name } }));
     this.send(peer, { type: 'roster', peers: this.relay.roster(channel) });
     this.relay.announceJoin(peer);
 
-    return new Response(null, { status: 101, webSocket: client });
+    return response;
   }
 
-  private onMessage(peer: Peer, ev: MessageEvent): void {
-    let msg: Record<string, unknown>;
-    try {
-      msg = JSON.parse(typeof ev.data === 'string' ? ev.data : '');
-    } catch {
-      return; // ignore non-JSON frames
-    }
-    if (!msg || typeof msg.type !== 'string') return;
+  protected onFrame(ws: WebSocket, message: string | ArrayBuffer): void {
+    const peer = this.peerOf(ws);
+    const msg = parseTypedFrame(message);
+    if (!peer || !msg || typeof message !== 'string') return;
 
     if (msg.type === 'join') {
       const name = clean(msg.name, 40);
@@ -565,12 +551,12 @@ export class GuestRoomDO implements DurableObject {
 
     // Everything else (typing, busy, rtc-offer/answer/ice, m-state, …) relays
     // verbatim to the OTHER peers ON THE SAME CHANNEL, stamped with the sender.
-    this.relay.relay(peer, ev.data);
+    this.relay.relay(peer, message);
   }
 
-  private onClose(peer: Peer): void {
-    if (!this.relay.remove(peer.ws)) return;
-    this.relay.announceLeave(peer);
+  protected onSocketGone(ws: WebSocket): void {
+    const peer = this.relay.remove(ws);
+    if (peer) this.relay.announceLeave(peer);
   }
 
   private send(peer: Peer, frame: unknown): void {

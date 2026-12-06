@@ -4,7 +4,7 @@ import { llmUsageLog, toolAuditEvents } from '../../infrastructure/database/sche
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
 
 /** One model a run used, and whether the tenant's own credential paid for it. */
-export interface ExecutionModelUse {
+interface ExecutionModelUse {
   model: string;
   byo: boolean;
   provider: string | null;

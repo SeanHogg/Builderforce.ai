@@ -45,6 +45,7 @@ import type {
 import { PaymentNotConfiguredError } from './PaymentProvider';
 import { checkoutSessionParams, type CheckoutLineItem, type HostedCheckoutDescriptor } from './stripeCheckoutSession';
 import { stripePurchaseReversal } from './stripePurchaseReversal';
+import { signedTenantField } from './signedTenantId';
 import { verifyStripeSignature } from './stripeWebhookSignature';
 import { derivedIdempotencyKey, stripePost as stripePostWith, stripeRequest } from './stripeHttp';
 import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
@@ -621,7 +622,6 @@ export class StripeProvider implements PaymentProvider {
         const meta = (obj['metadata'] ?? {}) as Record<string, string>;
         const sub = obj['subscription'] as string | null;
         const customer = obj['customer'] as string;
-        const rawTenantId = Number(meta['tenantId']);
 
         // `setup` mode = the explicit CARD-VALIDATION flow (a $0 SetupIntent), not a
         // subscription purchase. Stripe reuses checkout.session.completed for both, so
@@ -636,7 +636,7 @@ export class StripeProvider implements PaymentProvider {
             type: 'card.validated',
             externalCustomerId: customer,
             externalSubscriptionId: '',
-            ...(Number.isInteger(rawTenantId) && rawTenantId > 0 ? { tenantId: rawTenantId } : {}),
+            ...signedTenantField(meta, 'tenantId'),
             billingEmail:
               (obj['customer_email'] as string | undefined) ??
               ((obj['customer_details'] as Record<string, string> | undefined)?.['email']),
@@ -667,13 +667,12 @@ export class StripeProvider implements PaymentProvider {
         // name: `invoice.paid` is what workspace `integration` triggers subscribe to,
         // and the tenant on it is the SELLER (`invoiceTenantId`), not a buyer.
         if (meta['purchaseKind'] === 'tenant_invoice') {
-          const sellerTenantId = Number(meta['invoiceTenantId']);
           return {
             type: 'invoice.paid',
             purchaseKind: 'tenant_invoice',
             checkoutSessionId: obj['id'] as string,
             metadata: meta,
-            ...(Number.isInteger(sellerTenantId) && sellerTenantId > 0 ? { tenantId: sellerTenantId } : {}),
+            ...signedTenantField(meta, 'invoiceTenantId'),
             externalCustomerId: customer ?? '',
             externalSubscriptionId: '',
             billingEmail: (obj['customer_email'] as string | undefined) ?? customerDetails?.['email'],
@@ -686,7 +685,7 @@ export class StripeProvider implements PaymentProvider {
             type: 'addon.activated', purchaseKind: 'business_phone',
             activationCents: Number(meta['activationCents']), monthlyCents: Number(meta['monthlyCents']),
             cartId: meta['cartId'],
-            ...(Number.isInteger(rawTenantId) && rawTenantId > 0 ? { tenantId: rawTenantId } : {}),
+            ...signedTenantField(meta, 'tenantId'),
             externalCustomerId: customer, externalSubscriptionId: sub ?? '',
             billingEmail: (obj['customer_email'] as string | undefined) ?? customerDetails?.['email'], raw: event,
           };
@@ -701,7 +700,7 @@ export class StripeProvider implements PaymentProvider {
           const common = {
             purchaseKind: ownFlow,
             checkoutSessionId: obj['id'] as string,
-            ...(Number.isInteger(rawTenantId) && rawTenantId > 0 ? { tenantId: rawTenantId } : {}),
+            ...signedTenantField(meta, 'tenantId'),
             externalCustomerId: customer ?? '',
             billingEmail: (obj['customer_email'] as string | undefined) ?? customerDetails?.['email'],
             metadata: meta,
@@ -725,7 +724,7 @@ export class StripeProvider implements PaymentProvider {
 
         return {
           type: 'subscription.activated',
-          ...(Number.isInteger(rawTenantId) && rawTenantId > 0 ? { tenantId: rawTenantId } : {}),
+          ...signedTenantField(meta, 'tenantId'),
           ...(meta['discountRedemptionId'] ? { discountRedemptionId: meta['discountRedemptionId'] } : {}),
           ...(meta['salesReferralId'] ? { salesReferralId: meta['salesReferralId'] } : {}),
           externalCustomerId: customer,
@@ -748,9 +747,8 @@ export class StripeProvider implements PaymentProvider {
         const customer = obj['customer'] as string;
         const meta = (obj['metadata'] ?? {}) as Record<string, string>;
         if (meta['purchaseKind'] === 'business_phone') {
-          const rawTenantId = Number(meta['tenantId']);
           const addonType = addonStateOf(status);
-          return addonType ? { type: addonType, purchaseKind: 'business_phone', activationCents: Number(meta['activationCents']), monthlyCents: Number(meta['monthlyCents']), ...(Number.isInteger(rawTenantId) && rawTenantId > 0 ? { tenantId: rawTenantId } : {}), externalCustomerId: customer, externalSubscriptionId: obj['id'] as string, raw: event } : null;
+          return addonType ? { type: addonType, purchaseKind: 'business_phone', activationCents: Number(meta['activationCents']), monthlyCents: Number(meta['monthlyCents']), ...signedTenantField(meta, 'tenantId'), externalCustomerId: customer, externalSubscriptionId: obj['id'] as string, raw: event } : null;
         }
 
         // A MARKETPLACE EXTENSION plan, not the workspace's own. Branched here
@@ -770,13 +768,12 @@ export class StripeProvider implements PaymentProvider {
         // Any other self-named subscription (Spawn, a site subscription) is an
         // add-on of its own flow, for the reason the two branches above give.
         if (meta['purchaseKind']) {
-          const rawTenantId = Number(meta['tenantId']);
           const addonType = addonStateOf(status);
           return addonType
             ? {
                 type: addonType,
                 purchaseKind: meta['purchaseKind'],
-                ...(Number.isInteger(rawTenantId) && rawTenantId > 0 ? { tenantId: rawTenantId } : {}),
+                ...signedTenantField(meta, 'tenantId'),
                 externalCustomerId: customer,
                 externalSubscriptionId: obj['id'] as string,
                 metadata: meta,
@@ -803,8 +800,7 @@ export class StripeProvider implements PaymentProvider {
       case 'customer.subscription.deleted': {
         const meta = (obj['metadata'] ?? {}) as Record<string, string>;
         if (meta['purchaseKind'] === 'business_phone') {
-          const rawTenantId = Number(meta['tenantId']);
-          return { type: 'addon.cancelled', purchaseKind: 'business_phone', activationCents: Number(meta['activationCents']), monthlyCents: Number(meta['monthlyCents']), ...(Number.isInteger(rawTenantId) && rawTenantId > 0 ? { tenantId: rawTenantId } : {}), externalCustomerId: obj['customer'] as string, externalSubscriptionId: obj['id'] as string, raw: event };
+          return { type: 'addon.cancelled', purchaseKind: 'business_phone', activationCents: Number(meta['activationCents']), monthlyCents: Number(meta['monthlyCents']), ...signedTenantField(meta, 'tenantId'), externalCustomerId: obj['customer'] as string, externalSubscriptionId: obj['id'] as string, raw: event };
         }
         // Same branch, same reason as `customer.subscription.updated` above.
         if (meta['purchaseKind'] === 'extension_plan') {
@@ -817,11 +813,10 @@ export class StripeProvider implements PaymentProvider {
           };
         }
         if (meta['purchaseKind']) {
-          const rawTenantId = Number(meta['tenantId']);
           return {
             type: 'addon.cancelled',
             purchaseKind: meta['purchaseKind'],
-            ...(Number.isInteger(rawTenantId) && rawTenantId > 0 ? { tenantId: rawTenantId } : {}),
+            ...signedTenantField(meta, 'tenantId'),
             externalCustomerId: obj['customer'] as string,
             externalSubscriptionId: obj['id'] as string,
             metadata: meta,
@@ -877,12 +872,11 @@ export class StripeProvider implements PaymentProvider {
 
       case 'setup_intent.setup_failed': {
         const meta = (obj['metadata'] ?? {}) as Record<string, string>;
-        const rawTenantId = Number(meta['tenantId']);
         return {
           type: 'card.validation_failed',
           externalCustomerId: obj['customer'] as string,
           externalSubscriptionId: '',
-          ...(Number.isInteger(rawTenantId) && rawTenantId > 0 ? { tenantId: rawTenantId } : {}),
+          ...signedTenantField(meta, 'tenantId'),
           raw: event,
         };
       }

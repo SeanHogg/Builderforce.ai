@@ -21,7 +21,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * bounded per table by `pressureFloorDays` — see {@link RetentionOptions.pressure} and
  * `storagePressure.ts`, which is the only caller that passes one.
  */
-import { buildDatabase, buildTransactionalDatabase, type Db } from '../../infrastructure/database/connection';
+import { buildDatabase, databaseForConnection, type Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { SWEPT_TABLES, type SweptConnection } from './sweptTables';
 import { runPurgeBatch } from './boundedPurge';
@@ -33,7 +33,7 @@ import { runReplayRetention } from '../replay/replayRetention';
 
 const cutoff = (now: number, days: number) => new Date(now - days * DAY_MS);
 
-export interface RetentionOptions {
+interface RetentionOptions {
   /**
    * How hard to compress every window, 0 = the declared policy and 1 = each table's
    * own `pressureFloorDays`. Interpolated linearly, so the tables with the most room
@@ -79,8 +79,7 @@ export async function runRetentionPurge(
   db: Db = buildDatabase(env),
   options: RetentionOptions = {},
 ): Promise<void> {
-  const transactionalDb = buildTransactionalDatabase(env);
-  const dbFor = (connection: 'primary' | 'transactional'): Db => (connection === 'primary' ? db : transactionalDb);
+  const dbFor = (connection: SweptConnection): Db => databaseForConnection(env, connection, db);
   const windowFor = (table: { retentionDays: number; pressureFloorDays?: number }) => compressedWindow(table, options.pressure);
 
   const report = (name: string, err: unknown) =>

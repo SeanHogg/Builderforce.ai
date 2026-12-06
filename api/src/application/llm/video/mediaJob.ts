@@ -19,8 +19,8 @@ import { VendorFatalError, VendorRetryableError, type VideoClipRequest } from '.
 import { VIDEO_REGISTRY, videoSecondsFor } from '../videoVendors/registry';
 import type { VideoVendorEnv } from '../videoVendors/types';
 
-export type MediaJobKind = 'clip' | 'render';
-export type MediaJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+type MediaJobKind = 'clip' | 'render';
+type MediaJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 
 /** One placed item of a server-rendered movie — the timeline already resolved
  *  to fetchable URLs (see `movieRenderRequest.ts`). */
@@ -43,9 +43,9 @@ export interface MovieRenderRequest {
   items: MovieRenderItem[];
 }
 
-export interface MediaJobAttempt { model: string; status: number; error: string }
+interface MediaJobAttempt { model: string; status: number; error: string }
 
-export interface ClipJobState {
+interface ClipJobState {
   request: VideoClipRequest;
   /** Prefixed model ids, walked in order. */
   chain: string[];
@@ -54,7 +54,7 @@ export interface ClipJobState {
   attempts: MediaJobAttempt[];
 }
 
-export interface MediaJobResult {
+interface MediaJobResult {
   url: string;
   storageKey: string;
   mimeType: string;
@@ -79,7 +79,7 @@ export interface MediaJobState {
   error?: string;
 }
 
-export interface StoredMedia { url: string; storageKey: string }
+interface StoredMedia { url: string; storageKey: string }
 
 export interface MediaJobDeps {
   vendorEnv: VideoVendorEnv;
@@ -94,7 +94,7 @@ export interface MediaJobDeps {
   renderMovie(request: MovieRenderRequest): Promise<{ bytes: ArrayBuffer; mimeType: string }>;
 }
 
-export interface MediaJobStep {
+interface MediaJobStep {
   state: MediaJobState;
   /** Milliseconds until the next step, or null when the job is finished. */
   nextStepInMs: number | null;
@@ -104,7 +104,7 @@ export interface MediaJobStep {
 export const MEDIA_JOB_DEADLINE_MS = 20 * 60_000;
 
 /** What a client may see — no tenant ids, no vendor handles. */
-export interface MediaJobView {
+interface MediaJobView {
   id: string;
   kind: MediaJobKind;
   status: MediaJobStatus;

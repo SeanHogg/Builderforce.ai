@@ -40,7 +40,7 @@ export interface DayFoldResult {
   skipped: Array<{ day: string; error: string }>;
 }
 
-export interface DayFoldSpec {
+interface DayFoldSpec {
   /** Physical relation being folded — used only to name the relation in a log line. */
   relation: string;
   /** Its timestamp column, as a raw identifier (`ts`, `created_at`). Interpolated into

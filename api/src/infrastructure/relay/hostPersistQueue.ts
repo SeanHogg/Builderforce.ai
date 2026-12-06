@@ -26,7 +26,7 @@ export const HOST_PERSIST_MAX_WAIT_MS = 1_000;
 const HOST_PERSIST_MAX_ENTRIES = 1_000;
 
 /** The batched ingest endpoints (agentHostTelemetryRoutes): body `{ events: [...] }`. */
-export type HostTelemetryEndpoint = '/tool-audit' | '/usage-snapshot' | '/file-change';
+type HostTelemetryEndpoint = '/tool-audit' | '/usage-snapshot' | '/file-change';
 
 export interface PersistedChatMessage {
   role: string;

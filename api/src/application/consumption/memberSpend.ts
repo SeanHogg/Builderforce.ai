@@ -21,33 +21,26 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { and, eq, gte, sql as dsql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
+import { listTenantRecipients } from '../tenant/tenantRecipients';
 import { llmUsageLog, tenantMembers, tenants, users } from '../../infrastructure/database/schema';
 import { getOrSetCached, invalidateCached, getCacheVersion, bumpCacheVersion, peekCached, setCached } from '../../infrastructure/cache/readThroughCache';
 import { resolveSuperadminUnlimited } from '../llm/tenantTokenAvailability';
 import { getLimits } from '../../domain/tenant/PlanLimits';
-import { TenantPlan } from '../../domain/shared/types';
+import { parsePlan } from '../../domain/tenant/effectivePlan';
+import type { PlanTier } from '@builderforce/spend-contract';
 import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot';
 import { utcMonthStart, utcNextMonthStart } from '../llm/tokenUsage';
 import { notify } from '../notifications/notify';
 import { usageDatabaseOf } from '../llm/usageLedger';
 
-/** Millicents per US dollar — the unit `llm_usage_log.cost_usd_millicents` is
- *  stamped in (1 millicent = 1/100000 USD). Amounts are stored as millicents and
- *  surfaced to the UI as dollars. */
-export const MILLICENTS_PER_USD = 100_000;
-export function usdToMillicents(usd: number): number { return Math.round(usd * MILLICENTS_PER_USD); }
-export function millicentsToUsd(mc: number): number { return mc / MILLICENTS_PER_USD; }
+/** The millicent↔USD conversion is declared once in `@builderforce/spend-contract`;
+ *  re-exported here for this module's historical importers. */
+export { MILLICENTS_PER_USD, millicentsToUsd, usdToMillicents } from '../../domain/shared/money';
+import { millicentsToUsdString } from '../../domain/shared/money';
 
 /** Notification thresholds (% of cap) — the owner + seat are pinged once as each is
  *  first crossed in a billing month. 100 = cap reached (paid spend paused). */
 const NOTIFY_LEVELS = [50, 80, 100] as const;
-
-/** Map the string effectivePlan the gateway carries to the TenantPlan enum. */
-function toPlanEnum(ep: 'free' | 'pro' | 'teams'): TenantPlan {
-  if (ep === 'teams') return TenantPlan.TEAMS;
-  if (ep === 'pro') return TenantPlan.PRO;
-  return TenantPlan.FREE;
-}
 
 /**
  * Resolve a seat's EFFECTIVE monthly spend cap (millicents) from its per-seat
@@ -73,8 +66,8 @@ export function resolveMemberSpendCapMillicents(
 
 /** True when the plan includes per-seat cost controls (Teams). One check so the
  *  gate and the owner UI agree on who the feature is available to. */
-export function seatCostControlsEnabled(effectivePlan: 'free' | 'pro' | 'teams'): boolean {
-  return getLimits(toPlanEnum(effectivePlan)).seatCostControls;
+export function seatCostControlsEnabled(effectivePlan: PlanTier): boolean {
+  return getLimits(parsePlan(effectivePlan)).seatCostControls;
 }
 
 // ── cache keys ──────────────────────────────────────────────────────────────
@@ -136,7 +129,7 @@ async function sumMemberSpendMillicents(db: Db, env: Env | undefined, tenantId: 
   return getOrSetCached(env, spendKey(tenantId, userId, monthKeyOf(monthStart)), compute, { kvTtlSeconds: 60, l1TtlMs: 30_000 });
 }
 
-export interface MemberSpendAvailability {
+interface MemberSpendAvailability {
   /** True when the plan offers per-seat cost controls (Teams). */
   seatControlsEnabled: boolean;
   /** True when the seat may still spend on paid models (cap not reached / no cap). */
@@ -163,7 +156,7 @@ export async function getMemberSpendAvailability(
   env: Env | undefined,
   tenantId: number,
   userId: string,
-  opts: { effectivePlan: 'free' | 'pro' | 'teams'; actingUserId?: string | null; actingIsSuperadmin?: boolean },
+  opts: { effectivePlan: PlanTier; actingUserId?: string | null; actingIsSuperadmin?: boolean },
 ): Promise<MemberSpendAvailability> {
   if (!seatCostControlsEnabled(opts.effectivePlan)) return UNGATED;
   const cfg = await loadMemberSpendConfig(db, env, tenantId, userId);
@@ -224,8 +217,8 @@ export async function maybeEmitSpendNotification(
       .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.userId, userId)));
     await setCached(env, notifiedKey, level, SPEND_NOTIFY_CACHE);
 
-    const capUsd = millicentsToUsd(availability.capMillicents).toFixed(2);
-    const spentUsd = millicentsToUsd(availability.spentMillicents).toFixed(2);
+    const capUsd = millicentsToUsdString(availability.capMillicents);
+    const spentUsd = millicentsToUsdString(availability.spentMillicents);
     const memberName = state?.name || 'A team member';
 
     // The seat's own notification (addressed to them).
@@ -244,10 +237,7 @@ export async function maybeEmitSpendNotification(
     });
 
     // Every active owner (they own the budget) — skip the seat if they ARE the owner.
-    const owners = await db
-      .select({ userId: tenantMembers.userId })
-      .from(tenantMembers)
-      .where(and(eq(tenantMembers.tenantId, tenantId), eq(tenantMembers.role, 'owner'), eq(tenantMembers.isActive, true)));
+    const owners = await listTenantRecipients(db, tenantId, ['owner']);
     for (const o of owners) {
       if (o.userId === userId) continue;
       await notify(db, env, {
@@ -287,7 +277,7 @@ export interface SeatSpend {
 
 export interface TeamSpendOverview {
   seatControlsEnabled: boolean;
-  effectivePlan: 'free' | 'pro' | 'teams';
+  effectivePlan: PlanTier;
   /** Team-wide default per-seat cap (millicents); null = no default. */
   defaultCapMillicents: number | null;
   periodStart: string;
@@ -307,7 +297,7 @@ export async function getTeamSpendOverview(db: Db, env: Env | undefined, tenantI
   const compute = async (): Promise<TeamSpendOverview> => {
     const tenantRow = await loadTenantPlanRow(env, tenantId, db);
     const effectivePlan = effectivePlanOf(tenantRow);
-    const planString = effectivePlan === TenantPlan.TEAMS ? 'teams' : effectivePlan === TenantPlan.PRO ? 'pro' : 'free';
+    const planString: PlanTier = effectivePlan;
     const defaultCap = tenantRow?.memberDefaultSpendCapMillicents ?? null;
 
     const [members, spendRows] = await Promise.all([

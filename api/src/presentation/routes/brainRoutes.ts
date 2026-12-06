@@ -29,7 +29,7 @@ import { sendChatInviteEmail } from '../../infrastructure/email/EmailService';
 import { sendTransactionalEmail } from '../../application/email/sendEmail';
 import { headerHints } from '../../application/email/emailLocaleResolver';
 import { handleAssetSign, handleAssetUpload, handleTenantAssetRead } from './assetRoutes';
-import type { Env, HonoEnv } from '../../env';
+import { resolveAppBaseUrl, type Env, type HonoEnv } from '../../env';
 import type { BrainService } from '../../application/brain/BrainService';
 import type { ArchivedFilter } from '../../application/brain/brainChats';
 import { runWrittenTurnEffects } from '../../application/brain/writtenTurnEffects';
@@ -619,7 +619,7 @@ export function createBrainRoutes(brainService: BrainService, db: Db): Hono<Hono
         try {
           const [inviter] = await db.select({ name: users.displayName, email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
           const inviterName = inviter?.name || inviter?.email || 'A teammate';
-          const appUrl = (c.env as { APP_URL?: string }).APP_URL || 'https://builderforce.ai';
+          const appUrl = resolveAppBaseUrl(c.env);
           const chatUrl = `${appUrl}/ide/dashboard?chat=${id}`;
           if (result.status === 'active' && result.memberUserId) {
             await notify(db, c.env as Env, {

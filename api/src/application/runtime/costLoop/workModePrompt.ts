@@ -11,7 +11,7 @@
  * Both off = the prompt word for word as it was.
  */
 
-export interface WorkModePromptOptions {
+interface WorkModePromptOptions {
   /** The surface has a real shell (the Container) — otherwise the durable, shell-free one. */
   shell?: boolean;
   diffEdits: boolean;

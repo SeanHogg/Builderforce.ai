@@ -11,6 +11,7 @@ import {
   type AgentPerfRollup,
 } from '@/lib/api';
 import type { PublishedAgent } from '@/lib/types';
+import { centsToDecimalString } from '@builderforce/spend-contract';
 import { canDeleteAgent, isAgentOwner } from '@/lib/agentPermissions';
 import { useTranslations } from 'next-intl';
 import { CapabilitiesContent } from '@/components/CapabilitiesContent';
@@ -144,7 +145,7 @@ export function CloudAgentSlideOutPanel({
     if (!open) return;
     setActiveTab(initialTab);
     setForm(formFromAgent(agent));
-    setPriceDollars(((agent.price_cents ?? 0) / 100).toFixed(2));
+    setPriceDollars(centsToDecimalString(agent.price_cents));
     setPricingModel(agent.pricing_model ?? 'flat_fee');
     setPriceUnit(agent.price_unit ?? '');
     setError('');

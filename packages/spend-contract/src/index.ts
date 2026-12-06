@@ -94,9 +94,15 @@ export {
   CACHE_CREATION_MULTIPLIER,
   CACHE_READ_MULTIPLIER,
   MEDIAN_TURN_TOKENS,
+  MILLICENTS_PER_CENT,
   MILLICENTS_PER_USD,
   computeCostMillicents,
+  centsToDecimalString,
+  millicentsToCents,
   millicentsToUsd,
+  millicentsToUsdInput,
+  millicentsToUsdString,
+  usdToMillicents,
   type TokenUsage,
 } from './cost.js';
 export { combineSpendSavings, foldSpendSavings, valueOfSlice, type SliceValue, type UsageSlice } from './fold.js';
@@ -109,3 +115,15 @@ export {
   type RunBudgetCaps,
   type RunBudgetUsage,
 } from './runBudget.js';
+export { PLAN_TIERS, isPaidPlan, isPlanTier, type PlanTier } from './plan.js';
+export {
+  PLAN_LIMIT_CODES,
+  buildPlanLimitRefusal,
+  isPlanLimitCode,
+  isPlanLimitRefusal,
+  type PlanLimitAction,
+  type PlanLimitCode,
+  type PlanLimitRefusal,
+  type PlanLimitRefusalInput,
+  type PlanLimitUnit,
+} from './planLimitRefusal.js';

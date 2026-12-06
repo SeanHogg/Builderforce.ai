@@ -7,22 +7,15 @@
  * credentials) to `/render` and receives the MP4 bytes in the response; the job
  * stores them in the tenant's R2. One instance per job
  * (`idFromName('media-render:<jobId>')`).
+ *
+ * Port, internet access (the renderer downloads each clip from its public URL), the
+ * error hook and the minute recorder are {@link ManagedContainerDO}'s.
  */
-import { Container } from '@cloudflare/containers';
-import type { Env } from '../../env';
+import { ManagedContainerDO } from './ManagedContainerDO';
 
-export class MediaRenderContainerDO extends Container<Env> {
-  /** The container's HTTP server listens here (see media-render/server.mjs). */
-  defaultPort = 8080;
+export class MediaRenderContainerDO extends ManagedContainerDO {
+  protected readonly containerKind = 'media-render';
 
   /** A render is one-shot per job; a short keep-warm window bounds idle billing. */
   sleepAfter = '2m';
-
-  /** The renderer downloads each clip from its public URL. */
-  enableInternet = true;
-
-  override async onError(error: unknown): Promise<unknown> {
-    console.error('[MediaRenderContainerDO] container error', error);
-    return error;
-  }
 }

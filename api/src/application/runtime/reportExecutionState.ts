@@ -26,7 +26,7 @@ import type { RuntimeService } from './RuntimeService';
 import { notifyExecutionSubscribers } from './executionEvents';
 import { settleLateSteersSafely } from './lateSteerFollowUp';
 
-export interface ExecutionStateReport {
+interface ExecutionStateReport {
   executionId: number;
   tenantId: number;
   status: ExecutionStatus;
@@ -40,7 +40,7 @@ export interface ExecutionStateReport {
   userId?: string | null;
 }
 
-export interface ReportExecutionStateDeps {
+interface ReportExecutionStateDeps {
   env: Env;
   db: Db;
   runtimeService: RuntimeService;

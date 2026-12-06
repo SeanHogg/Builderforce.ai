@@ -12,6 +12,7 @@
  * caller's value are dropped by every checkout builder.
  */
 import { ValidationError } from '../../domain/shared/errors';
+import { DEFAULT_APP_URL, resolveAppBaseUrl } from '../../env';
 import { appOrigins, isDevEnvironment } from './appOrigins';
 
 export interface ReturnUrlEnv {
@@ -20,14 +21,13 @@ export interface ReturnUrlEnv {
   APP_URL?: string | undefined;
 }
 
-const DEFAULT_WEB_ORIGIN = 'https://builderforce.ai';
 
 function configuredWebOrigin(env: ReturnUrlEnv): string {
-  const first = (env.APP_URL ?? DEFAULT_WEB_ORIGIN).split(',')[0]!.trim();
+  const first = resolveAppBaseUrl(env);
   try {
     return new URL(first).origin;
   } catch {
-    return DEFAULT_WEB_ORIGIN;
+    return DEFAULT_APP_URL;
   }
 }
 

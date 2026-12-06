@@ -25,7 +25,7 @@ import { estimateTokensFromChars } from '@builderforce/workload';
 
 const MAX_OUTPUT_TOKENS = 12_000;
 
-export interface SpawnBuildResult {
+interface SpawnBuildResult {
   buildId: string;
   reply: string;
   refused: boolean;

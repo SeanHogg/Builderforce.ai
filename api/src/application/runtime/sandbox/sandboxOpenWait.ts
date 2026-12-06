@@ -18,7 +18,7 @@ export const CAPACITY_WAIT_BASE_MS = 15_000;
 export const CAPACITY_WAIT_CAP_MS = 3 * 60_000;
 export const CAPACITY_WAIT_MAX_MS = 10 * 60_000;
 
-export type SandboxWaitStep =
+type SandboxWaitStep =
   | { exhausted: false; wait: SandboxOpenWait; delayMs: number }
   | { exhausted: true; waitedMs: number };
 

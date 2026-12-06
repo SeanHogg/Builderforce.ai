@@ -46,7 +46,7 @@ const READ_TTL_SECONDS = 60;
 /** A remaining/limit window resetting sooner than this is throughput, not quota. */
 export const MIN_QUOTA_WINDOW_MS = 5 * 60_000;
 
-export interface AccountHeadroom {
+interface AccountHeadroom {
   /** Used share (0..1) of the most-used window the provider reported. */
   usedFraction: number;
   /** When that window resets (epoch ms), when the provider said. */

@@ -39,7 +39,7 @@ export function isFreeTierModel(model: string): boolean {
  * every rule below: a caller that forgot it would quietly treat the tenant's own account
  * as the operator's free tier (capped, twinned). A caller with no tenant passes `() => false`.
  */
-export type OwnerServedPredicate = (model: string) => boolean;
+type OwnerServedPredicate = (model: string) => boolean;
 
 /**
  * Seed for a free-first turn: `head` (an honoured caller pin) leads, then every free-tier

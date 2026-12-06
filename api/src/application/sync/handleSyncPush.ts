@@ -56,13 +56,14 @@ import { normalisedKeyOf, resolveSyncDestination, type BoundSyncDestination } fr
 import { persistAccepted, persistConflict, replayReceipt, type ApplyScope } from './syncPersist';
 import type { SyncAuthContext, SyncImportContext, SyncStores, SyncStoreSet } from './syncPorts';
 import {
+  CHUNK_CONFLICT_BASE_DELAY_MS,
   CHUNK_CONFLICT_RETRIES,
   PUSH_CHUNK_EVENTS,
-  conflictBackoff,
   isTransactionConflict,
   lazyChunk,
   type SyncChunkUnit,
 } from './syncChunking';
+import { retryTransient } from '../../infrastructure/shared/retryTransient';
 
 export interface SyncPushDeps {
   auth: SyncAuthContext;
@@ -260,7 +261,10 @@ async function commitChunk(
   bound: BoundSyncDestination,
   acceptedBefore: ReadonlySet<string>,
 ): Promise<{ receipts: Map<string, SyncReceipt>; effects: BatchEffects }> {
-  for (let attempt = 1; ; attempt += 1) {
+  let attempt = 0;
+  // A deadlock / serialization victim is retried with the shared jittered backoff.
+  return retryTransient(async () => {
+    attempt += 1;
     ownedChatsByPush.delete(deps);
     const unit = lazyChunk(deps.stores);
     const accepted = new Set(acceptedBefore);
@@ -276,10 +280,9 @@ async function commitChunk(
       return { receipts, effects };
     } catch (error) {
       await unit.settle(error).catch(reportedFallback(undefined, { source: 'application/sync/handleSyncPush.ts', operation: 'settleFailedChunk', context: { attempt } }));
-      if (attempt > CHUNK_CONFLICT_RETRIES || !isTransactionConflict(error)) throw error;
-      await conflictBackoff(attempt);
+      throw error;
     }
-  }
+  }, isTransactionConflict, { attempts: CHUNK_CONFLICT_RETRIES + 1, baseDelayMs: CHUNK_CONFLICT_BASE_DELAY_MS });
 }
 
 /** Accept one push batch. See the module comment for the decision order. */

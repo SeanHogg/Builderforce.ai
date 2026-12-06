@@ -14,6 +14,7 @@
  *     the floor is never held to more than a run can spend.
  * Fails OPEN on any error: a usage-scan hiccup must not block a human clicking Run.
  */
+import type { PlanTier } from '@builderforce/spend-contract';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { resolveRunTokenCap } from '../../domain/containment/runLimits';
@@ -23,13 +24,13 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 /** Fewest tokens in which an agent run can plausibly plan, act and report. */
 export const MIN_VIABLE_RUN_TOKENS = 5_000;
 
-export interface InsufficientRunBudget {
+interface InsufficientRunBudget {
   error: string;
   code: 'insufficient_run_budget';
   remainingTokens: number;
   minimumTokens: number;
   window: 'daily' | 'monthly';
-  effectivePlan: 'free' | 'pro' | 'teams';
+  effectivePlan: PlanTier;
 }
 
 /** The tokens left in the TIGHTEST capped window, and which window that is; null = uncapped. */

@@ -25,7 +25,7 @@ import {
   type EvermindCodingGate,
 } from './evermindCodingGate';
 
-export type RecordCodingEvalResult =
+type RecordCodingEvalResult =
   | { ok: true; gate: EvermindCodingGate }
   | { ok: false; status: 409; headVersion: number; error: string };
 
@@ -90,7 +90,7 @@ export function parseProjectEvermindModel(model: string): { tenantId: number; pr
 }
 
 /** The gate's answer for one Evermind route on a coding turn. */
-export interface EvermindCodingRoute {
+interface EvermindCodingRoute {
   model: string;
   qualified: boolean;
   /** The head's verdict, when the route named a project head this tenant owns. */

@@ -260,9 +260,9 @@ export function createAnthropicStreamEncoder(opts: { messageId: string; model: s
       const delta = choice?.delta;
 
       if (chunk.usage) {
-        const u = pickUsage(chunk.usage);
-        inputTokens = u.prompt_tokens ?? inputTokens;
-        outputTokens = u.completion_tokens ?? outputTokens;
+        const u = toLlmUsage(pickUsage(chunk.usage));
+        inputTokens = u.promptTokens || inputTokens;
+        outputTokens = u.completionTokens || outputTokens;
       }
 
       if (typeof delta?.content === 'string' && delta.content.length > 0) {

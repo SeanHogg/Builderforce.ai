@@ -285,7 +285,7 @@ export function createAuthRoutes(authService: AuthService, tenantService: Tenant
     const limited = await slidingWindowLimited(c, `device-auth:start:${ip}`, 60);
     if (limited) return limited;
     const body = await parseOptionalBody(c, DeviceCodeBody);
-    const appUrl = c.env.APP_URL || 'https://builderforce.ai';
+    const appUrl = resolveAppBaseUrl(c.env);
     const start = await deviceAuth.start(appUrl, body.client ?? undefined);
     return c.json(start);
   });

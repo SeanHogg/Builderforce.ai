@@ -4,6 +4,7 @@
  * `LlmProxyService.ts`, which re-exports every symbol here.
  */
 
+import { isPaidPlan } from '@builderforce/spend-contract';
 import { isPremiumModelSelection as isPremiumByFacts } from '@builderforce/model-catalog';
 import type { EffectivePlan } from '../../domain/tenant/effectivePlan';
 import { vendorForModel } from './vendors';
@@ -47,7 +48,7 @@ export function resolveRouting(
     effectivePlan === 'teams' ? 'builderforceLLMTeams'
     : effectivePlan === 'pro' ? 'builderforceLLMPro'
     :                            'builderforceLLM';
-  if (effectivePlan === 'free') {
+  if (!isPaidPlan(effectivePlan)) {
     // Free pool fails fast (15s/attempt) so it reaches the guaranteed paid
     // backstop within the caller's deadline. Paid plans keep the default budget.
     return { productName, modelPool: FREE_MODEL_POOL, vendorCallTimeoutMs: FREE_VENDOR_CALL_TIMEOUT_MS };

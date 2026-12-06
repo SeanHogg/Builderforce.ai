@@ -247,7 +247,7 @@ export function subrequestExhaustedResponse(
 
 /** Everything a fail-closed BYO 503 needs to explain itself. Built at the one call
  *  site in the all-cooled branch of `completeChat`; every field is diagnostics, never routing. */
-export interface ByoUnavailableContext {
+interface ByoUnavailableContext {
   /** Every model id the gateway CONSIDERED for this request, in the order it would
    *  have walked them (the composed seed). Empty means the seed itself came out empty
    *  — which is itself the finding, and `connectedVendors` says whether that was

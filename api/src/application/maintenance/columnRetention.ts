@@ -20,7 +20,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { REDACT_BATCH_ROWS } from './boundedPurge';
 
-export interface ColumnRetention {
+interface ColumnRetention {
   name: string;
   /** Days before the fat part is shed. */
   afterDays: number;

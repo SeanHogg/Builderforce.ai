@@ -42,7 +42,7 @@ import {
 type Env = HonoEnv['Bindings'];
 
 /** The typed failure codes a fail-closed cloud run surfaces instead of a provider error. */
-export type CloudByoFailureCode = 'byo_key_missing' | 'byo_key_error';
+type CloudByoFailureCode = 'byo_key_missing' | 'byo_key_error';
 
 export interface CloudByoFailure {
   ok: false;
@@ -55,7 +55,7 @@ export interface CloudByoFailure {
   message: string;
 }
 
-export interface CloudByoAllowed {
+interface CloudByoAllowed {
   ok: true;
   auth: AnthropicAuth;
 }

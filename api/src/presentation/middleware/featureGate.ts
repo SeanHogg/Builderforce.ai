@@ -3,7 +3,8 @@ import type { Env, HonoEnv } from '../../env';
 import { TenantPlan } from '../../domain/shared/types';
 import { resolveIsSuperadmin } from '../../infrastructure/auth/superadminFlag';
 import { resolveTenantPlan } from '../../application/tenant/tenantPlanSnapshot';
-import { resolveFeatureEntitlement, toTenantPlan } from '../../application/tenant/featureEntitlements';
+import { resolveFeatureEntitlement } from '../../application/tenant/featureEntitlements';
+import { parsePlan } from '../../domain/tenant/effectivePlan';
 import {
   CANVAS_CAPABILITY_FEATURES,
   evaluateFeatureEntitlement,
@@ -68,7 +69,7 @@ export async function resolveCanvasCapabilities(
     resolveTenantPlan(env, tenantId),
     resolveIsSuperadmin(env, userId),
   ]);
-  const effectivePlan = toTenantPlan(access.effectivePlan);
+  const effectivePlan = parsePlan(access.effectivePlan);
   return Object.entries(CANVAS_CAPABILITY_FEATURES)
     .filter(([, feature]) => evaluateFeatureEntitlement({
       feature, effectivePlan, premiumOverride: access.premiumOverride, isSuperadmin,
@@ -104,7 +105,7 @@ export async function resolveFrontierAccess(
     listTenantProviderKeys(env, tenantId).catch(() => []),
   ]);
   return evaluateFrontierAccess({
-    effectivePlan: toTenantPlan(access.effectivePlan),
+    effectivePlan: parsePlan(access.effectivePlan),
     premiumOverride: access.premiumOverride,
     isSuperadmin,
     hasConnectedByoFrontier: providers.length > 0,
@@ -166,7 +167,7 @@ export async function resolvePremiumModelAccess(
     resolveIsSuperadmin(env, userId),
   ]);
   return evaluatePremiumModelAccess({
-    effectivePlan: toTenantPlan(access.effectivePlan),
+    effectivePlan: parsePlan(access.effectivePlan),
     premiumOverride: access.premiumOverride,
     isSuperadmin,
     cardValidated: access.cardValidated,

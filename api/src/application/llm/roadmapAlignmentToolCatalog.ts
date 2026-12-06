@@ -71,7 +71,7 @@ export const MAX_ALIGN_TICKETS = 5000;
 const CACHE_TTL_SECONDS = 3600;
 
 /** The repo source: a reader plus, when the provider has one, the commit sha to cache by. */
-export interface RoadmapRepoSource {
+interface RoadmapRepoSource {
   repoLabel: string;
   read(path: string, maxChars: number): Promise<{ ok: true; content: string; truncated: boolean } | { ok: false; reason: string }>;
   commitSha(): Promise<string | null>;

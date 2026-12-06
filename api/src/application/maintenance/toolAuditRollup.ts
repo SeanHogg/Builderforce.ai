@@ -69,7 +69,7 @@ export const TOOL_AUDIT_ROLLUP_AFTER_DAYS = 30;
 /** What one fold pass did. The shared {@link DayFoldResult} — this rollup and the usage
  *  ledger's report the same four facts, and keeping two identical interfaces in step by
  *  hand buys nothing. */
-export type ToolAuditRollupResult = DayFoldResult;
+type ToolAuditRollupResult = DayFoldResult;
 
 /**
  * Fold one calendar day of raw events into `tool_audit_daily` and delete them.

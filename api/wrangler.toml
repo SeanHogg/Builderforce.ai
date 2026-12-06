@@ -220,6 +220,12 @@ name = "builderforce-media-render"
 binding = "UPLOADS"
 bucket_name = "builderforce-uploads"
 
+# Cloudflare Email Sending — the FIRST transport of the email provider chain
+# (api/src/infrastructure/email/emailProviders.ts). No destination restriction: it
+# sends to any recipient. Resend then SendPulse follow it when it fails.
+[[send_email]]
+name = "SEND_EMAIL"
+
 # The documents Worker (documents/wrangler.toml, docs/specs/documents-service.md): every render, watermark and text
 # extraction goes through this binding (`DocumentsPort`), so this bundle carries no unpdf, pdf-lib, pptxgenjs or jszip.
 # Internal only — the binding is the credential. `builderforce-documents` must exist before this Worker deploys

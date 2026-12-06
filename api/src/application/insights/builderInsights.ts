@@ -18,7 +18,7 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { utcDayStart } from '../llm/tokenUsage';
 import { resolveTenantPlan } from '../tenant/tenantPlanSnapshot';
 import { resolveTokenLimits } from '../../domain/tenant/PlanLimits';
-import { TenantPlan } from '../../domain/shared/types';
+import { parsePlan } from '../../domain/tenant/effectivePlan';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { MILLICENTS_PER_USD } from '../../domain/shared/money';
 import { HOUR_MS } from '../../domain/shared/time';
@@ -49,12 +49,6 @@ export interface BuilderInsightsSnapshot {
   topModel: { model: string; tokens: number } | null;
   costPerMergedPrUsd: number | null;
   tip: string | null;
-}
-
-function toTenantPlan(ep: 'free' | 'pro' | 'teams'): TenantPlan {
-  if (ep === 'pro') return TenantPlan.PRO;
-  if (ep === 'teams') return TenantPlan.TEAMS;
-  return TenantPlan.FREE;
 }
 
 /**
@@ -139,8 +133,8 @@ export async function buildBuilderInsightsSnapshot(
   // Resolve the tenant's effective daily token cap (-1 / 0 → unlimited → null).
   const plan = await resolveTenantPlan(env, scope.tenantId);
   const { dailyLimit } = resolveTokenLimits({
-    effectivePlan: toTenantPlan(plan.effectivePlan),
-    tokenDailyLimitOverride: plan.tokenDailyLimitOverride,
+    effectivePlan: parsePlan(plan.effectivePlan),
+    tenantUsageOverride: plan.tenantUsageOverride,
   });
   const dailyCapTokens = dailyLimit > 0 ? dailyLimit : null;
   const pctOfDailyCap = computePctOfCap(todayTokens, dailyCapTokens);

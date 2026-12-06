@@ -133,7 +133,7 @@ async function ensureDemoTenant(env: Env, db: Db, bp: DemoBlueprint, ownerUserId
       plan: 'pro',
       billingStatus: 'active',
       isDemo: true,
-      tokenDailyLimitOverride: DEMO_TOKEN_DAILY_LIMIT,
+      tenantUsageOverride: DEMO_TOKEN_DAILY_LIMIT,
       paidOverflowDailyCap: 0,
       updatedAt: new Date(),
     }).where(eq(tenants.id, existing.id));
@@ -155,7 +155,7 @@ async function ensureDemoTenant(env: Env, db: Db, bp: DemoBlueprint, ownerUserId
     billingStatus: 'active',
     isDemo: true,
     demoPersona: bp.key,
-    tokenDailyLimitOverride: DEMO_TOKEN_DAILY_LIMIT,
+    tenantUsageOverride: DEMO_TOKEN_DAILY_LIMIT,
     paidOverflowDailyCap: 0,
   }).returning({ id: tenants.id });
   const tenantId = inserted!.id;

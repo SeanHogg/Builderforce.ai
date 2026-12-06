@@ -26,7 +26,7 @@ import { r2Capabilities, r2WorkspaceFs } from '../../ide/r2WorkspaceFs';
 import { WORKSPACE_BRANCH } from '../../ide/workspaceStore';
 import { applyTaskWorkspaceChanges } from '../../ide/taskWorkspaceTarget';
 
-export interface IdeWorkspaceRunRef {
+interface IdeWorkspaceRunRef {
   tenantId: number;
   taskId: number;
   executionId: number;

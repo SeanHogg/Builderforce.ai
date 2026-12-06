@@ -31,7 +31,7 @@ export interface ApprovalGateTask {
   assignedAgentHostId: number | null;
 }
 
-export type ExecutionApprovalGateResult =
+type ExecutionApprovalGateResult =
   | { allowed: true }
   | {
       allowed: false;
@@ -41,7 +41,7 @@ export type ExecutionApprovalGateResult =
     };
 
 /** Run context replayed when a `task.execution` approval is approved. */
-export interface ApprovalReplay {
+interface ApprovalReplay {
   taskId: number;
   /** The original submit payload (carries the cloud-agent ref + model + repo pin). */
   payload?: string;

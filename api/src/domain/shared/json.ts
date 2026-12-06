@@ -143,3 +143,39 @@ export function asJsonRecord(value: unknown): Record<string, unknown> {
 export function extractJsonObject(text: string): Record<string, unknown> | null {
   return asJsonObject(extractJsonPayload(text));
 }
+
+// ── Inbound bodies and frames ────────────────────────────────────────────────
+
+/** The `error` every route and Durable Object answers an unreadable JSON body with. */
+export const INVALID_JSON_ERROR = 'invalid_json';
+
+/**
+ * THE guard for a JSON request body: the parsed value, or `null` when the body is not
+ * JSON (an empty body, bad syntax, a literal `null`). Sixteen handlers each wrote their
+ * own try/catch around `request.json()` or a catch-to-null on it; the
+ * caller now states only what an unreadable body means to it (usually
+ * {@link INVALID_JSON_ERROR} with a 400).
+ */
+export async function readJsonBody<T = unknown>(request: Request): Promise<T | null> {
+  return (await request.json().catch(() => null)) as T | null;
+}
+
+/**
+ * THE guard for one WebSocket frame: a plain JSON object, or `null` for a binary frame,
+ * invalid JSON, an array or a scalar. A hostile or buggy client sends all of these; none
+ * may throw out of a socket handler.
+ */
+export function parseJsonFrame(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw !== 'string' || raw.length === 0) return null;
+  try {
+    return asJsonObject(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/** {@link parseJsonFrame} for a protocol where every frame carries a string `type`. */
+export function parseTypedFrame(raw: unknown): (Record<string, unknown> & { type: string }) | null {
+  const frame = parseJsonFrame(raw);
+  return frame && typeof frame.type === 'string' ? (frame as Record<string, unknown> & { type: string }) : null;
+}

@@ -49,10 +49,10 @@ export interface KimiOAuthTokens {
 }
 
 /** What `start` hands the browser. */
-export type KimiDeviceAuthorization = KimiDeviceAuthorizationFields;
+type KimiDeviceAuthorization = KimiDeviceAuthorizationFields;
 
 /** Polling outcome. `pending` is the normal answer until the user approves. */
-export type KimiDevicePoll =
+type KimiDevicePoll =
   | { kind: 'tokens'; tokens: KimiOAuthTokens }
   | { kind: 'pending' }
   /** Kimi asked us to back off; the caller widens its interval. */

@@ -7,6 +7,7 @@
  * reads the choice through the gateway's one reader, `readProxyChoice`).
  * The engine re-exports the public names so every existing importer keeps working.
  */
+import type { PlanTier } from '@builderforce/spend-contract';
 import type { RunRef } from '@builderforce/agent-run';
 import type { ModelRole } from '@builderforce/agent-tools';
 import type { Env } from '../../../env';
@@ -14,7 +15,7 @@ import type { Db } from '../../../infrastructure/database/connection';
 import { cloudRunId } from '../../../domain/execution/cloudRunId';
 import { isPremiumModelSelection, llmProxyForPlan, readProxyChoice } from '../../llm/LlmProxyService';
 import { logTrace } from '../../llm/traceLogger';
-import { clampTokenCount, normalizeByoProvider, recordUsageRow } from '../../llm/usageLedger';
+import { byoProviderStamp, clampTokenCount, recordUsageRow } from '../../llm/usageLedger';
 import type { RawToolCall } from '../cloudAgentTools';
 import { recordCloudToolEvent } from '../cloudToolEvents';
 import { notifyExecutionSubscribers } from '../executionEvents';
@@ -52,7 +53,7 @@ export async function recordCloudUsage(
      *  (any-paid-OpenRouter) turn, which adds the flat per-request surcharge on top of
      *  the metered token cost. Omit and a premium cloud turn would be billed at plain
      *  OpenRouter cost, i.e. the surcharge silently lost on this surface. */
-    effectivePlan?: 'free' | 'pro' | 'teams';
+    effectivePlan?: PlanTier;
     premiumOverride?: boolean;
     platformSurcharge?: boolean;
   },
@@ -115,7 +116,7 @@ interface CloudLlmTurnCtx {
   fallbackModel?: string;
   /** The run's effective plan + premium override — needed to price a PREMIUM
    *  (any-paid-OpenRouter) turn's flat per-request surcharge. */
-  effectivePlan?: 'free' | 'pro' | 'teams';
+  effectivePlan?: PlanTier;
   premiumOverride?: boolean;
   /** What kind of call this turn was, for the usage row (see {@link recordCloudUsage}). */
   role?: ModelRole;
@@ -204,7 +205,7 @@ export async function recordCloudLlmTurn(
       turnIndex: opts.step != null ? opts.step + 1 : null,
       ...turnTelemetry(rc),
       byo: result.byoFunded ?? false,
-      byoProvider: result.byoFunded ? normalizeByoProvider(result.resolvedVendor) : null,
+      byoProvider: byoProviderStamp(result),
       platformSurcharge: result.platformSurcharge,
     });
   }

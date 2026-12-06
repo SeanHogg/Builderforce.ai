@@ -13,7 +13,7 @@ const CLIENT_INFO = { name: 'builderforce-gateway', title: 'Builderforce', versi
 const REQUEST_TIMEOUT_MS = 20_000;
 
 /** One tool exactly as the far server advertises it, before we namespace it. */
-export interface RemoteToolDescriptor {
+interface RemoteToolDescriptor {
   name: string;
   description: string;
   parameters: Record<string, unknown>;
@@ -23,7 +23,7 @@ export interface RemoteToolDescriptor {
 
 /** Everything a call needs about ONE server. Deliberately not the DB row: this
  *  module knows nothing about tenants, sealing or storage. */
-export interface McpServerConnection {
+interface McpServerConnection {
   serverUrl: string;
   /** Fully-formed `Authorization` header value, or null for an open server. */
   authorization: string | null;
@@ -36,7 +36,7 @@ export interface McpServerConnection {
 export { McpAuthChallenge };
 
 /** What a transport probe resolved to, so the caller can persist it. */
-export interface McpListResult {
+interface McpListResult {
   tools: RemoteToolDescriptor[];
   /** The transport that actually answered — never `auto`. */
   protocol: Exclude<McpProtocol, 'auto'>;

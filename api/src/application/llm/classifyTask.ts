@@ -44,7 +44,7 @@ import type { DeferredLlmRequest } from './batch/batchTypes';
 import { resolveSpecialist } from './specialists/resolveSpecialist';
 import { captureSpecialistSample, type SpecialistRequest } from './specialists/evalCaseStore';
 
-export interface TaskClassification {
+interface TaskClassification {
   actionType: ActionType;
   confidence: number;
 }
@@ -111,12 +111,12 @@ export function classificationBatchRequest(task: { title: string; description?: 
 }
 
 /** Who the classification is for — gates the specialist lever and scopes its eval sample. */
-export interface ClassificationScope {
+interface ClassificationScope {
   tenantId?: number | null;
 }
 
 /** The task row the caller caches the verdict on — what a deferred pass needs to land. */
-export interface ClassificationDeferral extends ClassificationScope {
+interface ClassificationDeferral extends ClassificationScope {
   db: Db;
   tenantId: number;
   taskId: number;

@@ -105,7 +105,7 @@ export async function gatherTeardownFacts(
 
 // ── terminal-state teardown ───────────────────────────────────────────────────
 
-export type TeardownOutcome =
+type TeardownOutcome =
   | { deleted: true; branch: string; commits: number }
   | { deleted: false; refusal: TeardownRefusal | 'delete_failed'; reason: string };
 

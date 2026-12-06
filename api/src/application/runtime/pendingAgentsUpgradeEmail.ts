@@ -1,3 +1,4 @@
+import { isPaidPlan, type PlanTier } from '@builderforce/spend-contract';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { escapeHtml } from '@builderforce/creation-canvas-contract';
 /**
@@ -15,17 +16,17 @@ import { escapeHtml } from '@builderforce/creation-canvas-contract';
  * throws — the sweep keeps going.
  */
 import type { Db } from '../../infrastructure/database/connection';
-import { getManagerEmails, sendEmailNotification } from '../approval/approvalNotifier';
+import { emailNotificationsEnabled, getManagerEmails, sendEmailNotification } from '../approval/approvalNotifier';
 import { utcDayStart } from '../llm/tokenUsage';
 import type { TokenExhaustionReason } from '../llm/tenantTokenAvailability';
-import type { Env } from '../../env';
+import { resolveAppBaseUrl, type Env } from '../../env';
 
-export interface PendingAgentsUpgradeArgs {
+interface PendingAgentsUpgradeArgs {
   tenantId: number;
   /** How many agent-owned tickets are queued but blocked on tokens. */
   pendingAgents: number;
   reason: TokenExhaustionReason | null;
-  effectivePlan: 'free' | 'pro' | 'teams';
+  effectivePlan: PlanTier;
 }
 
 /** KV dedupe key — one send per tenant per UTC day. */
@@ -45,7 +46,7 @@ export function buildUpgradeCopy(args: Pick<PendingAgentsUpgradeArgs, 'pendingAg
   const window = args.reason === 'monthly_exhausted' ? 'monthly' : 'daily';
   const subject = `${n} ${n === 1 ? 'agent is' : 'agents are'} waiting — you're out of ${window} tokens`;
   const intro = `${agents} queued and ready to run on your boards, but execution is paused because your ${window} token budget is used up.`;
-  const upgradeHint = args.effectivePlan === 'free'
+  const upgradeHint = !isPaidPlan(args.effectivePlan)
     ? 'Upgrade to Pro for a much higher token budget and keep your agents working around the clock.'
     : args.effectivePlan === 'pro'
       ? 'Upgrade to Teams for an even higher budget so your agents never wait.'
@@ -59,7 +60,7 @@ export function buildUpgradeCopy(args: Pick<PendingAgentsUpgradeArgs, 'pendingAg
  */
 export async function sendPendingAgentsUpgradeEmail(env: Env, db: Db, args: PendingAgentsUpgradeArgs): Promise<boolean> {
   if (args.pendingAgents <= 0) return false;
-  if (!env.RESEND_API_KEY || !env.NOTIFICATION_EMAIL_FROM) return false;
+  if (!emailNotificationsEnabled(env)) return false;
 
   // Per-day dedupe. When KV is unbound (local/dev) we fall through and always send;
   // production always has AUTH_CACHE_KV bound.
@@ -74,8 +75,9 @@ export async function sendPendingAgentsUpgradeEmail(env: Env, db: Db, args: Pend
   if (emails.length === 0) return false;
 
   const { subject, intro, upgradeHint } = buildUpgradeCopy(args);
-  const pricingUrl = `${env.APP_URL ?? 'https://builderforce.ai'}/pricing`;
-  const boardUrl = `${env.APP_URL ?? 'https://builderforce.ai'}/tasks`;
+  const appBase = resolveAppBaseUrl(env);
+  const pricingUrl = `${appBase}/pricing`;
+  const boardUrl = `${appBase}/tasks`;
   const html = `
     <div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px">
       <h2 style="margin:0 0 12px">${escapeHtml(String(args.pendingAgents))} ${args.pendingAgents === 1 ? 'agent is' : 'agents are'} waiting to work</h2>
@@ -87,7 +89,7 @@ export async function sendPendingAgentsUpgradeEmail(env: Env, db: Db, args: Pend
       <p style="color:#888;font-size:13px"><a href="${boardUrl}" style="color:#888">View your boards</a></p>
     </div>`;
 
-  await sendEmailNotification(env.RESEND_API_KEY, env.NOTIFICATION_EMAIL_FROM, emails, subject, html);
+  await sendEmailNotification(env, emails, subject, html);
 
   if (kv) {
     // Expire the flag shortly after UTC midnight so tomorrow's block re-nudges.

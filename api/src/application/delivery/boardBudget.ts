@@ -11,6 +11,7 @@
  */
 
 import { and, eq, sql } from 'drizzle-orm';
+import { millicentsToCents } from '../../domain/shared/money';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { boards, llmUsageLog, tasks } from '../../infrastructure/database/schema';
@@ -25,8 +26,6 @@ import { listBoardMilestonesSince, type BoardMilestone } from './boardMilestones
 
 const boardLedger = accountLedger(POINTS, 'board-points');
 
-/** Cost is stored in millicents (1/100000 USD); a cent is 1000 of them. */
-const MILLICENTS_PER_CENT = 1000;
 const MILESTONE_LOOKBACK_DAYS = 365;
 
 /**
@@ -96,5 +95,5 @@ async function projectSpendUsdCents(env: Env, db: Db, tenantId: number, projectI
     .select({ total: sql<string>`coalesce(sum(${llmUsageLog.costUsdMillicents}), 0)` })
     .from(llmUsageLog)
     .where(and(eq(llmUsageLog.tenantId, tenantId), eq(llmUsageLog.projectId, projectId)));
-  return Math.round(Number(row?.total ?? 0) / MILLICENTS_PER_CENT);
+  return millicentsToCents(Number(row?.total ?? 0));
 }

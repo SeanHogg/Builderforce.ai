@@ -69,7 +69,7 @@ export interface BatchTickDeps {
   now(): Date;
 }
 
-export interface BatchTickSummary {
+interface BatchTickSummary {
   submitted: number;
   batches: number;
   settled: number;

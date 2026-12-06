@@ -133,7 +133,7 @@ async function readRecentOutcomes(db: Db): Promise<{ rows: OutcomeRow[]; skipped
   return { rows, skipped };
 }
 
-export interface DifficultyTrainingResult {
+interface DifficultyTrainingResult {
   rows: number;
   skipped: number;
   /** Tenants whose own head was fitted and cached. */

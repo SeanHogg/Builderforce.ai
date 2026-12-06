@@ -57,7 +57,7 @@ import { userAccount, type LedgerAccount } from '../kernel/ledgerAccount';
  * `connections.user_id` of its own, so it names its destination explicitly
  * (`tenants.publisher_payout_connection_id`) instead of having one inferred.
  */
-export type PayoutDestination =
+type PayoutDestination =
   | { defaultForUserId: string }
   | { connectionId: number };
 
@@ -101,7 +101,7 @@ export function payoutBalance(earnedCents: number, paidCents: number): PayoutBal
 }
 
 /** Everything that has left a person's account, in every workspace. */
-export interface PersonPayoutLedger {
+interface PersonPayoutLedger {
   paidCents: number;
   payouts: PayoutRecord[];
 }

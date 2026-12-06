@@ -25,7 +25,7 @@ export interface IdeWorkspaceRun {
 }
 
 /** Prompt-facing view of the bound coding target (git, IDE workspace, or neither). */
-export interface WorkspacePromptView {
+interface WorkspacePromptView {
   repo: { owner: string; repo: string; base: string } | null;
   ide?: { projectId: number; projectName: string };
   reason?: string;

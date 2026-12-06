@@ -16,7 +16,7 @@
 
 import type { ModelTier } from '@builderforce/model-catalog';
 
-export interface ComposeCascadeOptions {
+interface ComposeCascadeOptions {
   /** Caller-hint + pool, in the order the gateway intends to try. */
   seed: readonly string[];
   /**

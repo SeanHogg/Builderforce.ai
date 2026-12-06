@@ -22,7 +22,7 @@ import type { MemoryCapability, MemoryRecallResult } from '@builderforce/agent-t
 import { replayAgentAnswer } from '../../llm/agentAnswerReplay';
 import { CLOUD_RUN_TENANT_ROLE } from '../cloudAgentTools';
 
-export interface AnswerReplayScope {
+interface AnswerReplayScope {
   env: unknown;
   db: unknown;
   tenantId: number;

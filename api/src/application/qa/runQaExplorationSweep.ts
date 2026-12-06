@@ -12,20 +12,16 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * surface) then claims the queued exploration via POST /api/qa/explorations/claim.
  */
 
-import { and, asc, eq, isNull, lte, or } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
-import { qaExplorations, qaSchedules, qaTargets } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { qaExplorations, qaTargets } from '../../infrastructure/database/schema';
 import { QaHeatmapService } from './QaHeatmapService';
 import { buildExplorationPlan } from './qaTypes';
 import { deriveTargetZones } from './deriveTargetRoutes';
 import { dispatchQaRunner } from './dispatchQaRunner';
-import { safeNextCronTime } from '../workflow/safeNextCronTime';
+import { armNextRun, rearmSchedule, selectDue } from '../schedule/dueSchedules';
+import { QA_SCHEDULES } from '../schedule/dueScheduleKinds';
 import type { Env } from '../../env';
-import { DAY_MS } from '../../domain/shared/time';
-
-/** Max schedules processed per sweep — bounds work per cron tick. */
-const SWEEP_LIMIT = 25;
 
 async function resolveTargetUrl(
   db: Db,
@@ -53,26 +49,19 @@ async function resolveTargetUrl(
 export async function runQaExplorationSweep(env: Env, db: Db = buildDatabase(env)): Promise<{ enqueued: number; rearmed: number }> {
   const now = new Date();
 
-  const due = await db
-    .select()
-    .from(qaSchedules)
-    .where(and(eq(qaSchedules.enabled, true), or(isNull(qaSchedules.nextRunAt), lte(qaSchedules.nextRunAt, now))))
-    .orderBy(asc(qaSchedules.nextRunAt))
-    .limit(SWEEP_LIMIT);
+  const due = await selectDue(db, QA_SCHEDULES, now);
 
   let enqueued = 0;
   let rearmed = 0;
   const heatmap = new QaHeatmapService(db, env);
 
   for (const s of due) {
-    // A malformed cron can't be re-armed: disable just this row (null next_run_at
-    // counts as due, so leaving it enabled would retry it every pass) and move on.
-    const armed = safeNextCronTime(s.cron, now, s.timezone, 'application/qa/runQaExplorationSweep.ts');
-    const recordResult = (lastStatus: string, nextRunAt: Date | null) => db.update(qaSchedules)
-      .set({ lastRunAt: now, lastStatus, nextRunAt, updatedAt: now, ...(nextRunAt === null ? { enabled: false } : {}) })
-      .where(and(eq(qaSchedules.tenantId, s.tenantId), eq(qaSchedules.id, s.id)));
-    if ('invalid' in armed) {
-      await recordResult('invalid_cron', null);
+    // A malformed cron can't be re-armed: the kind disables just this row (null next_run_at
+    // counts as due, so leaving it enabled would retry it every pass) and the sweep moves on.
+    const armed = armNextRun(QA_SCHEDULES, s.cron, s.timezone, now, 'application/qa/runQaExplorationSweep.ts');
+    const recordResult = (lastStatus: string) => rearmSchedule(db, QA_SCHEDULES, s, { now, armed, set: { lastStatus } });
+    if (armed.invalid) {
+      await recordResult('invalid_cron');
       continue;
     }
     let lastStatus = 'enqueued';
@@ -125,8 +114,8 @@ export async function runQaExplorationSweep(env: Env, db: Db = buildDatabase(env
       reportCaughtError(err, { source: "application/qa/runQaExplorationSweep.ts", operation: "runQaExplorationSweep", context: { logMessage: `[qa-sweep] schedule ${s.id} failed`, details: err } });
     }
 
-    // Re-arm from the cron expression so a malformed cron can't wedge the row.
-    await recordResult(lastStatus, armed.next ?? new Date(now.getTime() + DAY_MS));
+    // Re-arm from the cron expression (an unsatisfiable one retries in a day).
+    await recordResult(lastStatus);
     rearmed++;
   }
 

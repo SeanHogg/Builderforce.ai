@@ -53,7 +53,7 @@ export const PREVIEW_PORT = 5173;
 export const PREVIEW_PUBLIC_ORIGIN = `https://${PREVIEW_HOST}`;
 
 /** A file the step writes into the workspace before starting the server. */
-export interface PreviewConfigFile {
+interface PreviewConfigFile {
   /** Repo-relative path. */
   path: string;
   contents: string;
@@ -69,7 +69,7 @@ export interface PreviewConfigFile {
  * override is written into every workspace, so keying a framework off it would select
  * that framework for every project (a Next app with a `dev` script started Vite).
  */
-export interface PreviewStartCandidate {
+interface PreviewStartCandidate {
   /** Repo-relative file(s) whose presence selects this candidate — ANY one is enough,
    *  because a framework accepts several config filenames. Absent = always matches. */
   when?: string | readonly string[];
@@ -270,7 +270,7 @@ export async function previewStepForRun(
   return buildPreviewDevServerStep(PREVIEW_PORT, secrets);
 }
 
-export interface PreviewProbe {
+interface PreviewProbe {
   ok: boolean;
   /** HTTP status the dev server answered through the passthrough, when it answered. */
   status?: number;
@@ -303,7 +303,7 @@ export async function probePreviewDevServer(env: Env, executionId: number): Prom
 }
 
 /** What the mint endpoint reports about a run's preview. */
-export interface PreviewRunState {
+interface PreviewRunState {
   status: 'live' | 'starting' | 'unavailable';
   detail?: string;
   port?: number;
@@ -410,7 +410,7 @@ export function capacityMessage(verdict: Exclude<PreviewCapacityVerdict, { ok: t
 }
 
 /** A minted preview link, or the reason there isn't one. */
-export type PreviewMint =
+type PreviewMint =
   | { available: true; url: string; expiresInSeconds: number; executionId: number; status: 'live' | 'starting' }
   | { available: false; detail?: string };
 

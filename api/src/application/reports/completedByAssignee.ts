@@ -36,7 +36,7 @@ export interface CompletedTaskRow {
   assignedAgentRef:    string | null;
 }
 
-export interface AssigneeRollup {
+interface AssigneeRollup {
   assigneeKind: 'human' | 'agent_host' | 'cloud_agent' | 'unassigned';
   assigneeId:   string;
   assigneeName: string;

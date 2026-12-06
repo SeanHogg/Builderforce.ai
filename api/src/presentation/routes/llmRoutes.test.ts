@@ -355,7 +355,7 @@ type TenantRow = {
   id: number;
   plan: 'free' | 'pro' | 'teams';
   billingStatus: string;
-  tokenDailyLimitOverride?: number | null;
+  tenantUsageOverride?: number | null;
   premiumOverride?: boolean;
 };
 
@@ -705,7 +705,7 @@ describe('POST /provider-keys/:provider/test', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
     }));
     mocks.resolveTenantLlmCredentials.mockResolvedValue({
       anthropicOAuthToken: null,
@@ -876,7 +876,7 @@ describe('POST /provider-keys/:provider/test', () => {
     });
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
       agentHostRows: [{ id: 7, connectedAt: new Date(), lastSeenAt: new Date() }],
     }));
     mocks.llmProxyForPlan.mockReturnValue({
@@ -911,7 +911,7 @@ describe('PUT /provider-keys/<local runtime>', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow: { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
     }));
   });
 
@@ -1027,7 +1027,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
     });
     mocks.buildDatabase.mockReturnValue(db);
 
@@ -1043,8 +1043,8 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      // tokenDailyLimitOverride === -1 (unlimited via superadmin) → strict allowed
-      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: -1 },
+      // tenantUsageOverride === -1 (unlimited via superadmin) → strict allowed
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: -1 },
       usageRow:  { used: 0 },
     });
     mocks.buildDatabase.mockReturnValue(db);
@@ -1068,7 +1068,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
       usageRow:  { used: 0 },
     }));
     mocks.resolveTenantLlmCredentials.mockResolvedValue({
@@ -1112,7 +1112,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
       usageRow:  { used: 0 },
     }));
     mocks.resolveTenantLlmCredentials.mockResolvedValue({
@@ -1150,7 +1150,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
       usageRow:  { used: 0 },
     }));
     mocks.resolveTenantLlmCredentials.mockResolvedValue({
@@ -1169,7 +1169,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
     }));
     mocks.resolveTenantLlmCredentials.mockResolvedValue({
       anthropicOAuthToken: null, openaiCodexAuth: null, xaiOAuthToken: null,
@@ -1195,7 +1195,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
       usageRow:  { used: 0 },
     });
     mocks.buildDatabase.mockReturnValue(db);
@@ -1211,7 +1211,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
     });
     mocks.buildDatabase.mockReturnValue(db);
 
@@ -1237,7 +1237,7 @@ describe('POST /v1/chat/completions strict-pin gate', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
     });
     mocks.buildDatabase.mockReturnValue(db);
 
@@ -1288,7 +1288,7 @@ describe('POST /v1/chat/completions agentic-turn capability floor', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
       usageRow:  { used: 0, day: 0, month: 0 },
     }));
     mocks.llmProxyForPlan.mockReturnValue(fakeProxyService());
@@ -1339,7 +1339,7 @@ describe('POST /v1/chat/completions monthly token cap', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
       // Under the daily cap (10K) but over the monthly allowance (50K).
       usageRow:  { day: 100, month: 60_000 },
     });
@@ -1359,7 +1359,7 @@ describe('POST /v1/chat/completions monthly token cap', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
       usageRow:  { day: 100, month: 100 },
     });
     mocks.buildDatabase.mockReturnValue(db);
@@ -1375,7 +1375,7 @@ describe('POST /v1/chat/completions monthly token cap', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     const db = mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'teams', billingStatus: 'active', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'teams', billingStatus: 'active', tenantUsageOverride: null },
       // Huge usage — teams monthly is -1 (unlimited), so this must NOT block.
       usageRow:  { day: 100, month: 99_000_000 },
     });
@@ -1411,7 +1411,7 @@ describe('POST /v1/chat/completions unpinned free-plan turn', () => {
   function freeTenantDb() {
     return mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'free', billingStatus: 'none', tenantUsageOverride: null },
       usageRow:  { day: 100, month: 100 },
     });
   }
@@ -1494,7 +1494,7 @@ describe('POST /v1/chat/completions trace-id leak boundary [1300]', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
       usageRow:  { used: 0 },
     }));
     // Proxy returns a success — but with rich SERVER-SIDE diagnostics (attempts
@@ -1543,7 +1543,7 @@ describe('POST /v1/chat/completions trace-id leak boundary [1300]', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
       usageRow:  { used: 0 },
     }));
     mocks.llmProxyForPlan.mockReturnValue({
@@ -1591,7 +1591,7 @@ describe('POST /v1/chat/completions idempotency replay [1232]', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
       usageRow:  { used: 0 },
     }));
     // If replay short-circuits correctly, the proxy is never invoked.
@@ -1720,7 +1720,7 @@ describe('POST /v1/messages cloud-agent BYO gate', () => {
     mocks.hashSecret.mockResolvedValue('hash_of_bfk_test');
     mocks.buildDatabase.mockReturnValue(mockDb({
       keyRow:    { id: 'kid', tenantId: 1, revokedAt: null, allowedOrigins: null },
-      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tokenDailyLimitOverride: null },
+      tenantRow: { id: 1, plan: 'pro', billingStatus: 'active', tenantUsageOverride: null },
       usageRow:  { used: 0 },
     }));
   }

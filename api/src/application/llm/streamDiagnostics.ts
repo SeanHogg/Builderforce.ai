@@ -33,7 +33,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 /** What the terminal frame carries. Mirrors the non-streaming envelope's fields so a
  *  consumer reads the same names on both surfaces. */
-export interface StreamDiagnosticsPayload {
+interface StreamDiagnosticsPayload {
   /** Every model attempted before the one that answered, in order. */
   failovers: ReadonlyArray<{ model: string; vendor: string; code: number; kind?: string }>;
   /** The model that actually served the stream. */
@@ -46,7 +46,7 @@ export interface StreamDiagnosticsPayload {
   traceId?: string;
 }
 
-export interface StreamDiagnosticsOptions {
+interface StreamDiagnosticsOptions {
   payload: StreamDiagnosticsPayload;
   /**
    * Called once, after the stream closes, IF it produced no assistant content and no

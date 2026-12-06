@@ -22,9 +22,10 @@ import { evaluateMetric } from './metricEvaluators';
 import {
   sendSlackNotification,
   sendEmailNotification,
+  emailNotificationsEnabled,
   getManagerEmails,
 } from '../approval/approvalNotifier';
-import type { Env } from '../../env';
+import { resolveAppBaseUrl, type Env } from '../../env';
 
 export type Comparator = 'gt' | 'lt' | 'gte' | 'lte';
 
@@ -92,17 +93,17 @@ export async function notifyAlert(
 ): Promise<{ slack: boolean; email: boolean }> {
   let slack = false;
   let email = false;
-  const link = `${env.APP_URL ?? 'https://builderforce.ai'}/alerts`;
+  const link = `${resolveAppBaseUrl(env)}/alerts`;
 
   if (args.notifySlack && env.SLACK_APPROVAL_WEBHOOK_URL) {
     await sendSlackNotification(env.SLACK_APPROVAL_WEBHOOK_URL, `:rotating_light: ${args.message}\nView alerts: ${link}`);
     slack = true;
   }
-  if (args.notifyEmail && env.RESEND_API_KEY && env.NOTIFICATION_EMAIL_FROM) {
+  if (args.notifyEmail && emailNotificationsEnabled(env)) {
     const emails = await getManagerEmails(db, args.tenantId);
     if (emails.length > 0) {
       const html = `<p>${escapeHtml(args.message)}</p><p><a href="${link}">View alerts</a></p>`;
-      await sendEmailNotification(env.RESEND_API_KEY, env.NOTIFICATION_EMAIL_FROM, emails, '[Builderforce] Alert triggered', html);
+      await sendEmailNotification(env, emails, '[Builderforce] Alert triggered', html);
       email = true;
     }
   }

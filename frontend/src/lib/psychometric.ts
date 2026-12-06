@@ -6,6 +6,7 @@
  * is keyed by dimension-id strings served by the catalog endpoint — the frontend
  * never hardcodes them.
  */
+import type { PlanTier } from '@builderforce/spend-contract';
 
 export interface CatalogDimension {
   id: string;
@@ -47,7 +48,7 @@ export interface EnneagramType {
 export interface PsychometricCatalog {
   entitled: boolean;
   /** The lowest plan that unlocks the feature — advertised in the locked upsell. */
-  requiredPlan?: 'free' | 'pro' | 'teams';
+  requiredPlan?: PlanTier;
   frameworks: CatalogFramework[];
   questions: CatalogQuestion[];
   enneagram: EnneagramType[];

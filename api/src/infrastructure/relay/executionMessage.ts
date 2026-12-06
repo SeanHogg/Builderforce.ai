@@ -6,7 +6,7 @@
  * without WebSocket plumbing.
  */
 
-export interface ExecutionMessageFrame {
+interface ExecutionMessageFrame {
   type: 'execution.message';
   executionId?: number;
   text: string;
@@ -16,7 +16,7 @@ export interface ExecutionMessageFrame {
   messageId?: number;
 }
 
-export type BuildExecutionMessageResult =
+type BuildExecutionMessageResult =
   | { ok: true; frame: ExecutionMessageFrame }
   | { ok: false; error: 'text_required' };
 
@@ -41,7 +41,7 @@ export function buildExecutionMessageFrame(payload: unknown): BuildExecutionMess
  * the live agent session (and, for V2, the in-flight SDK run) so cancel actually
  * halts work + token spend instead of only flipping the DB status.
  */
-export interface ExecutionCancelFrame {
+interface ExecutionCancelFrame {
   type: 'execution.cancel';
   executionId?: number;
 }

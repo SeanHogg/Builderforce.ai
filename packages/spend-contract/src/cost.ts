@@ -18,9 +18,42 @@ export const MILLICENTS_PER_USD = 100_000;
  */
 export const MEDIAN_TURN_TOKENS = Object.freeze({ prompt: 6_000, completion: 400 });
 
+/** 1 US cent = 1,000 millicents. */
+export const MILLICENTS_PER_CENT = 1_000;
+
 /** Convert a millicents amount to USD. Nullish → 0. */
 export function millicentsToUsd(millicents: number | null | undefined): number {
   return Number(millicents ?? 0) / MILLICENTS_PER_USD;
+}
+
+/** Convert a USD amount to whole millicents (rounded). Nullish → 0. */
+export function usdToMillicents(usd: number | null | undefined): number {
+  return Math.round(Number(usd ?? 0) * MILLICENTS_PER_USD);
+}
+
+/** Millicents as a fixed-decimal USD string with no symbol ("1.25"). Nullish → "0.00". */
+export function millicentsToUsdString(millicents: number | null | undefined, digits = 2): string {
+  return millicentsToUsd(millicents).toFixed(digits);
+}
+
+/** Millicents as a USD string for an input field: whole dollars drop the ".00" ("5", "5.25"). */
+export function millicentsToUsdInput(millicents: number | null | undefined): string {
+  return millicentsToUsdString(millicents).replace(/\.00$/, '');
+}
+
+/** Integer cents as a fixed-decimal string with no symbol ("12.34") — the shape payment and
+ *  ad-network APIs and form fields take. Nullish → "0.00". */
+export function centsToDecimalString(cents: number | null | undefined): string {
+  return (Number(cents ?? 0) / 100).toFixed(2);
+}
+
+/** Convert millicents to whole cents. `round` picks the rounding (default nearest; `ceil`
+ *  for a charge that must never under-bill). Nullish → 0. */
+export function millicentsToCents(
+  millicents: number | null | undefined,
+  round: 'round' | 'ceil' | 'floor' = 'round',
+): number {
+  return Math[round](Number(millicents ?? 0) / MILLICENTS_PER_CENT);
 }
 
 /** Cache-tier multipliers relative to the base input (prompt) price. cache_read is billed
@@ -54,5 +87,5 @@ export function computeCostMillicents(
     cacheRead * pricing.prompt * CACHE_READ_MULTIPLIER +
     cacheCreation * pricing.prompt * CACHE_CREATION_MULTIPLIER +
     usage.completionTokens * pricing.completion;
-  return Math.round(usd * 100_000);
+  return usdToMillicents(usd);
 }

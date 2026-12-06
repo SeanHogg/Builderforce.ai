@@ -44,7 +44,7 @@ export function deferredBackoffMs(attempts: number, random: number = Math.random
   return Math.round(base * (0.75 + random * 0.5));
 }
 
-export interface DeferredDispatchSweepResult { claimed: number; started: number; stillDeferred: number; abandoned: number }
+interface DeferredDispatchSweepResult { claimed: number; started: number; stillDeferred: number; abandoned: number }
 
 /**
  * Claim up to `limit` due rows: bump `attempts`, take the lease, skip rows another tick holds. The returned `claimedAt`

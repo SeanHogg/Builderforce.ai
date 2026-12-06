@@ -29,7 +29,7 @@ export interface DispatchRefusal {
   retryAfterSeconds?: number;
 }
 
-export interface HumanDispatchRequest {
+interface HumanDispatchRequest {
   tenantId: number;
   taskId: number;
   userId: string;

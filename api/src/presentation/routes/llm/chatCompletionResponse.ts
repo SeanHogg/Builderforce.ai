@@ -19,10 +19,10 @@ import type { TokenCapUsage } from './gatewayGuards';
 import type { TenantAccess } from './access';
 
 /** What one `complete()` call on the gateway proxy resolves to. */
-export type CompletionResult = Awaited<ReturnType<ReturnType<typeof llmProxyForPlan>['complete']>>;
+type CompletionResult = Awaited<ReturnType<ReturnType<typeof llmProxyForPlan>['complete']>>;
 
 /** Everything the response headers are derived from. */
-export interface CompletionHeaderInput {
+interface CompletionHeaderInput {
   access: TenantAccess;
   result: CompletionResult;
   traceId: string;

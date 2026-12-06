@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../../observability/caughtErrorReporter';
 /**
  * Vendor registry — single source of truth for which vendor owns which model,
  * how to classify a model's tier, and how to walk a multi-vendor cascade.
@@ -481,7 +481,7 @@ export class CascadeExhaustedError extends Error {
 
 /** `AccountScopeParams`: which vendors are ONE connected account, and whose quota is
  *  shared — so an account-level failure skips its remaining models (`accountFailure.ts`). */
-export interface DispatchParams extends DispatchBody, AccountScopeParams {
+interface DispatchParams extends DispatchBody, AccountScopeParams {
   env: VendorEnv;
   modelChain: string[];
   /**
@@ -514,7 +514,7 @@ export interface DispatchResult extends VendorCallResult {
   attempts: DispatchAttempt[];
 }
 
-export interface StreamDispatchResult extends VendorStreamResult {
+interface StreamDispatchResult extends VendorStreamResult {
   modelUsed: string;
   vendorUsed: VendorId;
   attempts: DispatchAttempt[];
@@ -607,7 +607,7 @@ async function dispatchInternal<R extends VendorCallResult | VendorStreamResult>
     }
     // Re-check cooldown from the second candidate onward — see `isCooled`. A store
     // failure must never block a dispatch, so an error degrades to "not cooled".
-    if (isCooled && attempts.length > 0 && await isCooled(vendorId, model).catch(() => false)) {
+    if (isCooled && attempts.length > 0 && await isCooled(vendorId, model).catch(reportedFallback(false, { source: 'application/llm/vendors/registry.ts', operation: 'isCooled', context: { vendorId, model } }))) {
       skippedCooled.push(`${vendorId}:${model}`);
       continue;
     }

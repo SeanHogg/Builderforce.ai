@@ -9,6 +9,7 @@
  */
 import { apiRequest } from '@/lib/apiClient';
 import { oncePerPage } from '@/lib/oncePerPage';
+import type { PrepaidPackCompletion } from '@/lib/prepaidPacks';
 
 export interface SpawnPack {
   id: string;
@@ -118,7 +119,7 @@ export async function startSpawnParentTokens(t: string, packId: string): Promise
   return res.checkoutUrl;
 }
 
-export function completeSpawnParentTokens(t: string, sessionId: string): Promise<{ applied: boolean; creditedTokens: number; balance: number }> {
+export function completeSpawnParentTokens(t: string, sessionId: string): Promise<PrepaidPackCompletion> {
   return apiRequest('/api/spawn/parent/tokens/complete', {
     method: 'POST', auth: 'none', body: JSON.stringify({ t, sessionId }), expectedErrors: EXPECTED,
   });
@@ -146,7 +147,7 @@ export async function startSpawnTokens(packId: string): Promise<string> {
   return res.checkoutUrl;
 }
 
-export function completeSpawnTokens(sessionId: string): Promise<{ applied: boolean; creditedTokens: number; balance: number }> {
+export function completeSpawnTokens(sessionId: string): Promise<PrepaidPackCompletion> {
   return apiRequest('/api/spawn/tokens/complete', {
     method: 'POST', auth: 'tenant', body: JSON.stringify({ sessionId }), expectedErrors: EXPECTED,
   });

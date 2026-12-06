@@ -26,7 +26,7 @@ export type ScheduleCreateBody = {
   subjectRef?: string | null;
 };
 
-export type ExistingReportSchedule = {
+type ExistingReportSchedule = {
   reportType: string;
   subjectKind: string | null;
   subjectRef: string | null;
@@ -43,18 +43,18 @@ export type ReportSchedulePatchSet = {
 };
 
 /** Columns `POST /api/reports/schedules` inserts (tenant is the caller's to add). */
-export type ReportScheduleCreateValues = ReportSchedulePatchSet & {
+type ReportScheduleCreateValues = ReportSchedulePatchSet & {
   reportType: ReportType;
   schedule: ReportCadence;
   deliveryHour: number;
   recipients: string;
 };
 
-export type SchedulePatchResult =
+type SchedulePatchResult =
   | { set: ReportSchedulePatchSet }
   | { error: string };
 
-export type ScheduleCreateResult =
+type ScheduleCreateResult =
   | { values: ReportScheduleCreateValues }
   | { error: string };
 

@@ -91,7 +91,7 @@ export const QUEUED_DEADLINE_MS = 15 * 60_000; // 15 min
  *  here so all four reaper deadlines read together. */
 export { PAUSED_DEADLINE_MS } from './orphanReasons';
 
-export interface ReapResult {
+interface ReapResult {
   failedRunning: number;
   failedQueued: number;
   /** Runs parked on an unanswered `ask_human` question past PAUSED_DEADLINE_MS,

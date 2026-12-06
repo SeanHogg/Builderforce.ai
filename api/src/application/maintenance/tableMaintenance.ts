@@ -36,7 +36,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { buildDatabase, buildTransactionalDatabase, type Db } from '../../infrastructure/database/connection';
+import { databaseForConnection, type Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { SWEPT_TABLES, reclaimableRelations, type SweptConnection } from './sweptTables';
 
@@ -63,11 +63,7 @@ export async function vacuumRelation(db: Db, relation?: string, options: { full?
   await db.execute(sql.raw(relation ? `VACUUM (${mode}) "${relation}"` : `VACUUM (${mode})`));
 }
 
-function dbFor(env: Env, connection: SweptConnection): Db {
-  return connection === 'primary' ? buildDatabase(env) : buildTransactionalDatabase(env);
-}
-
-export interface TableVacuumResult {
+interface TableVacuumResult {
   vacuumed: string[];
   failed: Array<{ relation: string; error: string }>;
 }
@@ -83,7 +79,7 @@ export async function runTableVacuum(env: Env): Promise<TableVacuumResult> {
   for (const entry of SWEPT_TABLES) {
     for (const connection of entry.connections) {
       try {
-        await vacuumRelation(dbFor(env, connection), entry.relation);
+        await vacuumRelation(databaseForConnection(env, connection), entry.relation);
         result.vacuumed.push(entry.relation);
       } catch (error) {
         result.failed.push({ relation: entry.relation, error: error instanceof Error ? error.message : 'VACUUM failed' });
@@ -112,10 +108,10 @@ export const RECLAIM_MIN_BLOAT_RATIO = 0.5;
  * endpoint's worst table starve the other endpoint indefinitely — which is precisely when
  * both are near the ceiling and both need the rewrite.
  */
-export const RECLAIM_MAX_PER_CONNECTION = 1;
+const RECLAIM_MAX_PER_CONNECTION = 1;
 /** Percentage of pages the live-size sample reads. Small on purpose: the answer only has
  *  to separate "mostly empty" from "mostly full", and the sample detoasts what it reads. */
-export const LIVE_SAMPLE_PERCENT = 5;
+const LIVE_SAMPLE_PERCENT = 5;
 /** Below this many sampled rows the average is noise, and the planner estimate is used. */
 export const LIVE_SAMPLE_MIN_ROWS = 50;
 
@@ -130,7 +126,7 @@ const ROW_OVERHEAD_BYTES = 28;
 /** The line pointer alone — `pg_column_size(t.*)` already counts the tuple header. */
 const LINE_POINTER_BYTES = 4;
 
-export interface RelationBloat {
+interface RelationBloat {
   relation: string;
   connection: SweptConnection;
   /** Heap + TOAST on disk (`pg_table_size`), excluding indexes. */
@@ -174,7 +170,7 @@ export async function measureBloat(env: Env, connection: SweptConnection): Promi
   // it silently skips, which reads as the reclaim being broken.
   const relations = reclaimableRelations(connection).filter(isSafeRelationName);
   if (relations.length === 0) return [];
-  const db = dbFor(env, connection);
+  const db = databaseForConnection(env, connection);
   const rows = (await db.execute(sql`
     SELECT c.relname                                   AS relation,
            pg_table_size(c.oid)::bigint                AS "tableBytes",
@@ -224,7 +220,7 @@ export async function measureBloat(env: Env, connection: SweptConnection): Promi
   return measured;
 }
 
-export interface BloatReclaimResult {
+interface BloatReclaimResult {
   /** Relations measured across both connections. */
   inspected: number;
   /** Relations past both thresholds — may exceed what was reclaimed this run. */
@@ -271,7 +267,7 @@ export async function runBloatReclaim(env: Env): Promise<BloatReclaimResult> {
 
   for (const target of targets) {
     try {
-      await vacuumRelation(dbFor(env, target.connection), target.relation, { full: true });
+      await vacuumRelation(databaseForConnection(env, target.connection), target.relation, { full: true });
       const [after] = (await measureBloat(env, target.connection)).filter((m) => m.relation === target.relation);
       result.reclaimed.push({ relation: target.relation, beforeBytes: target.tableBytes, afterBytes: after?.tableBytes ?? target.tableBytes });
     } catch (error) {

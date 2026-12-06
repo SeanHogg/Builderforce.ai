@@ -46,7 +46,7 @@ import type { AgentExecParams, AgentThinkLevel } from '@builderforce/agent-tools
 import { escalateThinkLevel } from './roleReasoning';
 
 /** Which reasoning param, if any, a model family accepts. */
-export type ModelReasoningSupport =
+type ModelReasoningSupport =
   /** Direct Anthropic Messages vendor — native extended `thinking`. */
   | { kind: 'anthropic-thinking' }
   /** OpenAI o-series / gpt-5 — `reasoning_effort`. */
@@ -61,7 +61,7 @@ export type ModelReasoningSupport =
 const ANTHROPIC_THINKING_RE = /^claude-/i;
 
 /** Thinking depth levels Anthropic's `output_config.effort` accepts. */
-export type AnthropicEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+type AnthropicEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 // OpenAI reasoning families, with an optional `openai/` (OpenRouter) prefix:
 //   o1 | o3 | o4 | o4-mini | o3-mini | gpt-5 | gpt-5-mini | gpt-5-codex …

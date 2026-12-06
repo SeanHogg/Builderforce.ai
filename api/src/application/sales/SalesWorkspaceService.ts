@@ -7,6 +7,7 @@ import {
   salesReferrals, salesWeeklyGoals, users,
 } from '../../infrastructure/database/schema';
 import { notify } from '../notifications/notify';
+import { listSuperadmins } from '../admin/superadminDirectory';
 import { PayoutAccountService, payoutBalance } from '../payouts/PayoutAccountService';
 import { userAccount } from '../kernel/ledgerAccount';
 import {
@@ -164,7 +165,7 @@ export class SalesWorkspaceService {
     const [session] = await this.db.select({ id: creationSessions.id, createdBy: creationSessions.createdBy, tenantId: creationSessions.tenantId }).from(creationSessions).where(eq(creationSessions.id, sessionId)).limit(1);
     if (!session || session.createdBy !== ownerUserId) return null;
     await this.db.insert(salesCanvasSessions).values({ ownerUserId, sessionId: session.id, tenantId: session.tenantId }).onConflictDoUpdate({ target: salesCanvasSessions.ownerUserId, set: { sessionId: session.id, tenantId: session.tenantId } });
-    const admins = await this.db.select({ id: users.id }).from(users).where(eq(users.isSuperadmin, true));
+    const admins = await listSuperadmins(this.db);
     const board = { id: session.id, tenantId: session.tenantId };
     const objectId = admins.length ? await sessionObjectIdFor(this.db, env, board) : null;
     if (objectId) {

@@ -26,7 +26,7 @@ import { resolveAppBaseUrl } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 
-export type ActionsDispatchResult =
+type ActionsDispatchResult =
   | { ok: true; queued: true }
   | { ok: false; code: string; reason: string };
 
@@ -174,7 +174,7 @@ export async function dispatchGithubActionsRun(
   return { ok: true, queued: true };
 }
 
-export type WorkflowDispatchResult = { ok: true } | { ok: false; code: string; reason: string };
+type WorkflowDispatchResult = { ok: true } | { ok: false; code: string; reason: string };
 
 /**
  * Fire `workflow_dispatch` on one workflow file — THE dispatch call, shared by the

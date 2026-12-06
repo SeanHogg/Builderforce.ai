@@ -2027,7 +2027,24 @@
     "message": "您查找的页面不存在或已被移动。",
     "home": "返回首页"
   },
+  "modelRoutingAnalytics": {
+    "title": "学习型模型路由",
+    "subtitle": "按各模型在每类任务上的实际表现排序，即路由器为新运行选择模型的顺序。",
+    "scopeTenant": "此工作区",
+    "scopeGlobal": "全局",
+    "loading": "加载中…",
+    "empty": "暂无路由数据。云端运行结束后会逐个评分，并在此学习每类任务的最佳模型。在此之前，运行将使用精选的默认顺序。",
+    "colModel": "模型",
+    "colScore": "平均得分",
+    "colMerge": "合并率",
+    "colRuns": "运行次数",
+    "colCost": "平均成本",
+    "updated": "更新于 {when} · 范围：{scope}"
+  },
   "common": {
+    "schedule": {
+      "manualProcessing": "在管理员处理到期工作时运行，不会按时钟自动触发。"
+    },
     "unfiled": "未归档",
     "deleteRoadmapItemConfirm": "删除此路线图项？",
     "removeAgentFromProjectConfirm": "将“{name}”从此项目中移除？其各自的智能体能力将被清除。",
@@ -16621,7 +16638,7 @@
       "releaseNotes": "更新日志",
       "salesLeads": "销售线索",
       "salesCommissions": "销售佣金",
-      "cron": "定时任务",
+      "operations": "运维操作",
       "broadcasts": "广播",
       "llmRatings": "评分",
       "visitorFlow": "访客流向",
@@ -17438,93 +17455,116 @@
         "governance": "安全、架构与治理"
       }
     },
-    "cron": {
-      "title": "定时任务",
-      "subtitle": "Cloudflare 只把定时触发器发送给 Worker，而不会发送到某个 URL。可在此直接强制执行，无需等待工作闸门。",
-      "forceNote": "在此执行会绕过 KV 工作闸门，且不会重置底线计时器，因此强制执行绝不会延迟下一次真实的定时触发。若要测试闸门本身，请使用“标记待处理工作”。",
-      "gate": {
-        "heading": "KV 工作闸门",
-        "checkedAt": "检查时间：{at}",
-        "wouldRun": "下一次触发将执行数据库扫描",
-        "wouldSkip": "下一次触发将跳过 —— Postgres 保持休眠",
-        "reason": {
-          "signal": "有写入操作标记了待处理工作",
-          "floor": "已达到底线间隔",
-          "idle": "没有任何标记，且底线尚未到期",
-          "kv-unavailable": "KV 不可用，闸门按放行处理",
-          "due": "计划任务先于兜底周期到期"
-        },
-        "floorInterval": "底线间隔",
-        "overridden": "已被覆盖",
-        "lastFloor": "上次底线扫描",
-        "nextFloor": "下次底线扫描",
-        "never": "从未",
-        "asap": "下一次触发",
-        "explainIdle": "闸门空闲并不代表没有待处理的工作。只有当工单真正通过其闸门时才会发出标记，所以一块全是停滞工单的看板不会发出任何标记，只能等待底线扫描。",
-        "kvUnbound": "未绑定 AUTH_CACHE_KV，闸门按放行处理，因此每次触发都会执行扫描。",
-        "signalled": "已标记待处理工作 —— 下一次定时触发将执行扫描。",
-        "nextDue": "下一个到期计划",
-        "noSchedules": "无已启用计划",
-        "dueState": {
-          "none": "未启用任何计划",
-          "future": "等待中",
-          "due": "现已到期",
-          "stuck": "已卡住"
-        }
+    "operations": {
+      "title": "运维操作",
+      "subtitle": "这里的一切都不按时钟运行。请手动处理到期工作并执行维护；数据库仅在真实流量或你操作时才会唤醒。",
+      "run": "执行",
+      "running": "执行中…",
+      "runGroup": "▶ 执行整组",
+      "runDueNow": "▶ 立即处理到期工作",
+      "toggle": "开启或关闭 {key}",
+      "status": { "on": "开启", "off": "关闭" },
+      "mode": {
+        "event": "事件触发",
+        "lazy": "读取时",
+        "manual": "手动"
       },
-      "actions": {
-        "runFrequent": "▶ 执行 5 分钟触发",
-        "signal": "⚑ 标记待处理工作",
-        "run": "执行",
-        "runGroup": "▶ 执行整组",
-        "running": "执行中…",
-        "toggle": "开启或关闭 {sweep}"
+      "group": {
+        "due": "到期工作",
+        "maintenance": "维护",
+        "insights": "洞察",
+        "billing": "计费",
+        "integrations": "集成",
+        "comms": "通信",
+        "agents": "智能体"
       },
-      "cadence": {
-        "frequent": "高频触发",
-        "daily": "每日",
-        "weekly-mon": "每周（周一）",
-        "weekly-fri": "每周（周五）",
-        "manual": "手动（按需运行）",
-        "manualNoCron": "无定时计划，由读取请求或“立即运行”触发",
-        "everyFiveMinutes": "每 5 分钟（受工作闸门控制）"
-      },
-      "table": {
-        "sweep": "任务",
-        "description": "作用",
-        "lastRun": "上次强制执行",
-        "enabled": "运行状态"
+      "groupHint": {
+        "due": "面向客户的计划任务，等你处理后才会执行。",
+        "maintenance": "数据保留、清理、存储统计和收尾。",
+        "insights": "汇总、标签、告警和摘要。",
+        "billing": "按月幂等，因此迟到的执行也能补上。",
+        "integrations": "与已连接服务的同步和健康检查。",
+        "comms": "提醒、告警和版本摘要。",
+        "agents": "会启动真实的智能体运行并消耗额度。"
       },
       "badge": {
         "dispatches": "会启动智能体运行",
         "unavailable": "在此环境中已禁用",
-        "paused": "已由管理员暂停"
+        "paused": "已由管理员暂停",
+        "stale": "已逾期未运行"
       },
-      "status": {
-        "on": "开启",
-        "off": "关闭"
-      },
-      "outcome": {
-        "ok": "成功，耗时 {ms} 毫秒",
-        "noop": "无事可做",
+      "lastRun": {
+        "never": "从未运行",
+        "ok": "成功",
         "failed": "失败",
-        "timedOut": "已超过 {ms} 毫秒仍在运行 —— 请查看日志获取结果",
-        "skipped": "已跳过（已禁用）"
+        "unfinished": "未完成",
+        "byOperator": "由 {actor}",
+        "trigger": {
+          "manual": "由管理员",
+          "event": "由事件",
+          "lazy": "读取时",
+          "group": "整组运行中"
+        }
       },
-      "result": {
-        "heading": "已强制执行 {target}：",
-        "summary": "{total} 个任务中有 {ok} 个完成，耗时 {ms} 毫秒 · 启动了 {dispatched} 次智能体运行"
+      "progress": {
+        "pending": "等待中",
+        "running": "执行中…",
+        "ok": "完成",
+        "failed": "失败",
+        "skipped": "已跳过"
+      },
+      "skipped": {
+        "disabled": "已禁用",
+        "unavailable": "在此环境中不可用",
+        "afterFailed": "{after} 失败"
       },
       "confirm": {
-        "title": "要强制执行定时任务吗？",
-        "dispatch": "执行“{target}”会在所有工作区启动真实的智能体运行（所选任务中有 {count} 个会派发工作）。这会消耗额度，并非演练。",
+        "title": "要执行会启动智能体的操作吗？",
+        "dispatch": "执行“{target}”会在所有工作区启动真实的智能体运行（所选操作中有 {count} 个会派发工作）。这会消耗额度，并非演练。",
         "confirmLabel": "立即执行"
       },
-      "stall": {
-        "heading": "{count, plural, other {计划任务已卡住 — # 张计划表}}",
-        "since": "自 {since} 起卡住，已在 {observations, plural, other {# 次}} 触发中观察到。",
-        "explain": "这些行的到期时间已超过一个完整的兜底周期，因此每个本可处理它们的扫描任务都至少运行过一次却未能清除。网关不再将它们视为到期项——否则每次触发都会唤醒数据库——所以它们现在只在兜底扫描时运行。请检查下方对应的扫描任务是否已暂停或正在失败。",
-        "overdue": "到期时间 {due}，已逾期 {overdue}"
+      "indicators": {
+        "workWaiting": "等待中的工作",
+        "since": "自 {when} 起",
+        "nothingWaiting": "没有等待的工作",
+        "due": "到期计划",
+        "dueSince": "{count, plural, other {# 项自 {time} 起到期}}",
+        "nothingDue": "没有到期项",
+        "nextDue": "下一个到期计划",
+        "noneArmed": "无已启用计划"
+      },
+      "stalled": {
+        "heading": "{count, plural, other {# 个计划已卡住}}",
+        "explain": "这些计划已逾期很久。请执行“到期工作”组，或检查对应操作是否已启用且没有失败。",
+        "since": "自 {when} 起卡住"
+      },
+      "margin": {
+        "heading": "本月毛利率",
+        "month": "{month}",
+        "target": "目标 {pct}",
+        "plan": "套餐",
+        "revenue": "收入",
+        "cost": "成本",
+        "marginPct": "毛利率",
+        "belowTarget": "低于目标",
+        "belowTargetHeading": "低于目标的租户",
+        "noneBelow": "没有租户低于目标。",
+        "databasesHeading": "数据库大小",
+        "dbUsage": "{used} / {cap}（{pct}）",
+        "cloudflareLink": "Cloudflare 控制台",
+        "neonLink": "Neon 控制台",
+        "planName": {
+          "free": "Free",
+          "pro": "Pro",
+          "teams": "Teams",
+          "agenthost": "托管 AgentHost",
+          "api": "API"
+        },
+        "project": {
+          "core": "核心库",
+          "operational": "运营库",
+          "apps": "应用库"
+        }
       }
     },
     "broadcasts": {

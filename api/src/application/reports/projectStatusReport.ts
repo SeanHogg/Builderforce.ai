@@ -19,9 +19,9 @@ import { projects } from '../../infrastructure/database/schema';
 import { computeProjectDeliverySignals, type ProjectDeliverySignals } from '../insights/projectDeliverySignals';
 
 /** Coarse delivery verdict for a project row. */
-export type ProjectStatusVerdict = 'on_track' | 'at_risk' | 'blocked' | 'no_data';
+type ProjectStatusVerdict = 'on_track' | 'at_risk' | 'blocked' | 'no_data';
 
-export interface ProjectStatusRow {
+interface ProjectStatusRow {
   projectId: number;
   name: string;
   status: string;
@@ -51,7 +51,7 @@ export function classifyProjectStatus(sig: ProjectDeliverySignals | undefined, c
 
 const REPORT_WINDOW_DAYS = 30;
 
-export interface ProjectStatusReport {
+interface ProjectStatusReport {
   reportType: 'project_status';
   windowDays: number;
   generatedAt: string;

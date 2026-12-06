@@ -35,7 +35,7 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 /** Human-readable meeting titles per ceremony kind. Mirrors meetingRoutes' defaults. */
 const TITLES: Record<string, string> = { standup: 'Daily Standup', planning: 'Planning Session' };
 
-export interface CeremonyMeetingRef {
+interface CeremonyMeetingRef {
   meetingId: string;
   /** The media relay key — clients join `media:<roomKey>` via the meetings room socket. */
   roomKey: string;

@@ -76,7 +76,7 @@ export interface LocalCredentialModel {
   contextWindow?: number;
 }
 
-export interface LocalCredentialBody {
+interface LocalCredentialBody {
   provider: LlmProvider;
   runtime: string;
   accessToken: string;
@@ -87,7 +87,7 @@ export interface LocalCredentialBody {
   models: LocalCredentialModel[];
 }
 
-export type LocalCredentialResult =
+type LocalCredentialResult =
   | { kind: 'credential'; body: LocalCredentialBody }
   | { kind: 'unsupported' }
   | { kind: 'not_connected' }

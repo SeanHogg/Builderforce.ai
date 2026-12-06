@@ -22,6 +22,7 @@ import {
   type LlmProvider,
 } from './tenantProviderKeyService';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { reportedFallback } from '../observability/caughtErrorReporter';
 
 type ChatMessage = { role?: string; content?: unknown };
 
@@ -175,7 +176,7 @@ export function providersConnectedElsewhereCached(env: Env, userId: string, tena
     `byo-other-workspace:${userId}:${tenantId}`,
     () => providersConnectedInOtherWorkspaces(env, userId, tenantId, SUPPORTED_PROVIDERS),
     { kvTtlSeconds: 300, l1TtlMs: 60_000 },
-  ).catch(() => [] as LlmProvider[]);
+  ).catch(reportedFallback([] as LlmProvider[], { source: 'application/llm/gatewayChatSupport.ts', operation: 'providersConnectedElsewhereCached', context: { tenantId } }));
 }
 
 /**

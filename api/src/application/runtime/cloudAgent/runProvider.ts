@@ -20,7 +20,7 @@ import { sandboxShell, withSandbox } from '../sandbox/sandboxProvider';
 import type { RunSandbox } from '../sandbox/runSandbox';
 import type { VerifyShell } from '@builderforce/agent-run';
 
-export interface RunProviderArgs {
+interface RunProviderArgs {
   env: Env;
   db: Db;
   built: CapabilityProvider;
@@ -34,7 +34,7 @@ export interface RunProviderArgs {
   decorate?: (provider: CapabilityProvider) => CapabilityProvider;
 }
 
-export interface RunProvider {
+interface RunProvider {
   provider: CapabilityProvider;
   /** The sandbox shell the run-end verify runs through (heartbeat + cancel), when sandboxed. */
   verify?: { sandbox: RunSandbox; shell: VerifyShell };

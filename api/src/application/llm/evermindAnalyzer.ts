@@ -72,7 +72,7 @@ const REVIEW_BATCH_SIZE = 24;
  *                 message, a truncated fragment. Nothing to correct — just forget it.
  *   `redundant` — duplicates another memory; keeping both dilutes recall.
  */
-export type KnowledgeVerdict = 'ok' | 'incoherent' | 'incorrect' | 'outdated' | 'unusable' | 'redundant';
+type KnowledgeVerdict = 'ok' | 'incoherent' | 'incorrect' | 'outdated' | 'unusable' | 'redundant';
 
 /** Verdicts that mean "this memory should not stay as it is". */
 const ACTIONABLE: ReadonlySet<KnowledgeVerdict> = new Set<KnowledgeVerdict>(['incoherent', 'incorrect', 'outdated', 'unusable', 'redundant']);
@@ -98,7 +98,7 @@ export interface KnowledgeFinding {
 }
 
 /** The result of an analysis pass (no writes). */
-export interface KnowledgeAnalysis {
+interface KnowledgeAnalysis {
   version: number;
   /** How many memories were reviewed. */
   analyzed: number;
@@ -117,7 +117,7 @@ export interface KnowledgeAnalysis {
 }
 
 /** The result of APPLYING findings — what was actually repaired. */
-export interface KnowledgeRepairResult {
+interface KnowledgeRepairResult {
   /** Memories re-taught with corrected knowledge. */
   corrected: number;
   /** Memories dropped from the recall ring (unrepairable or superseded). */

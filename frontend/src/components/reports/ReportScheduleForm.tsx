@@ -11,7 +11,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Select } from '@/components/Select';
-import { Button, LabelField } from '@/components/ui';
+import { Button, LabelField, ManualScheduleNote } from '@/components/ui';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 import {
   boardPackSessionId,
@@ -125,6 +125,8 @@ export function ReportScheduleForm({ schedule, onSubmit, onCancel }: {
         disabled={saving}
       />
       {editing && <p style={hintStyle}>{t('fixedOnEdit')}</p>}
+      <ManualScheduleNote />
+
 
       <RecipientsField id="report-schedule-recipients" value={recipientsText} onChange={setRecipientsText} disabled={saving} />
 

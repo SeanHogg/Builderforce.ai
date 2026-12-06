@@ -2,6 +2,7 @@
  * POST /v1/embeddings — OpenAI-compatible. OpenRouter first, Voyage / Cloudflare
  * Workers AI as failover, metered onto the tenant's token budget.
  */
+import { isPaidPlan } from '@builderforce/spend-contract';
 import type { Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { statusResponse } from '../../middleware/errorResponse';
@@ -29,7 +30,7 @@ export function mountEmbeddingsRoutes(router: Hono<HonoEnv>): void {
     // OpenRouter's endpoint is down — so a single-vendor outage no longer fails
     // every vector workflow. Both vendors are optional; the cascade skips any
     // vendor without a key, and only 503s if NEITHER is configured.
-    const openRouterKey = access.effectivePlan === 'free'
+    const openRouterKey = !isPaidPlan(access.effectivePlan)
       ? c.env.OPENROUTER_API_KEY
       : (c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY);
     if (!openRouterKey && !c.env.VOYAGE_API_KEY && !(c.env.CLOUDFLARE_AI_API_TOKEN && c.env.CLOUDFLARE_ACCOUNT_ID)) {

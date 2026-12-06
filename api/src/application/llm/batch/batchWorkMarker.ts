@@ -14,7 +14,7 @@ import { reportCaughtError } from '../../observability/caughtErrorReporter';
 
 const MARKER_KEY = 'llm-batch:open';
 /** 26h: the 24h SLA, plus two hours for the tick that runs the last overdue job. */
-export const MARKER_TTL_SECONDS = 26 * 60 * 60;
+const MARKER_TTL_SECONDS = 26 * 60 * 60;
 
 export async function markBatchWork(env: Env): Promise<void> {
   const kv = env.AUTH_CACHE_KV;

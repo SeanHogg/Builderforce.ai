@@ -141,7 +141,7 @@ export const ENTITLEMENT_REFUSALS: ReadonlySet<CloudDispatchRefusalReason> = new
   'cloud_run_limit', 'tenant_token_limit', 'execution_disabled', 'model_not_entitled', 'agent_budget_exhausted',
 ]);
 
-export interface CloudDispatchRefusal {
+interface CloudDispatchRefusal {
   reason: CloudDispatchRefusalReason;
   /** Actionable prose — rendered straight into an HTTP error body and an agent's tool error. */
   message: string;

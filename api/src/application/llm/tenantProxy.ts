@@ -21,6 +21,7 @@
  * `model:` through {@link byoAwareModel} — a non-BYO explicit model (e.g. an agent's
  * default base model) must not shadow the connected flagship.
  */
+import type { PlanTier } from '@builderforce/spend-contract';
 import {
   llmProxyForPlan,
   CODING_BACKSTOP_MODELS,
@@ -46,6 +47,7 @@ import { resolveTenantPlan } from '../tenant/tenantPlanSnapshot';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { strictWhenConnected } from './fundingOrder';
+import { reportedFallback } from '../observability/caughtErrorReporter';
 
 /** The routing-ORDER options a tenant's credentials contribute to any proxy. */
 export type ByoRoutingOptions = Pick<
@@ -74,17 +76,17 @@ export function byoRoutingOptions(creds: TenantLlmCredentials): ByoRoutingOption
   };
 }
 
-export interface TenantProxyOptions {
+interface TenantProxyOptions {
   /** Restrict failover to the curated coding pool + paid coding backstop (agentic
    *  tool-loops). Mirrors the gateway's agentic branch. */
   codingOnly?: boolean;
   /** Close the funded paid-overflow path (e.g. tenant hit its overflow $ cap). */
   disablePaidOverflow?: boolean;
   /** Pre-resolved plan, when the caller already has it (skips the extra DB read). */
-  plan?: { effectivePlan: 'free' | 'pro' | 'teams'; premiumOverride: boolean };
+  plan?: { effectivePlan: PlanTier; premiumOverride: boolean };
 }
 
-export interface TenantProxyResult {
+interface TenantProxyResult {
   proxy: LlmProxyService;
   /** Gateway vendor ids the tenant can serve from their OWN connected account. Pass to
    *  {@link byoAwareModel} / `explicitModelPreemptsByo` to gate an explicit model pin. */
@@ -107,7 +109,7 @@ export interface TenantProxyResult {
    * the plan (a second DB round-trip for something already resolved) or guesses, and
    * guessing is how a failover ends up pointing at a model the tenant cannot reach.
    */
-  plan: { effectivePlan: 'free' | 'pro' | 'teams'; premiumOverride: boolean };
+  plan: { effectivePlan: PlanTier; premiumOverride: boolean };
 }
 
 /** True when a resolved BYO api-key set has at least one usable key. */
@@ -131,11 +133,14 @@ export async function tenantProxyForPlan(
       ? Promise.resolve(opts.plan)
       : resolveTenantPlan(env, tenantId)
           .then((p) => ({ effectivePlan: p.effectivePlan, premiumOverride: p.premiumOverride }))
-          .catch(() => ({ effectivePlan: 'free' as const, premiumOverride: false })),
+          .catch(reportedFallback(
+            { effectivePlan: 'free' as const, premiumOverride: false },
+            { source: 'application/llm/tenantProxy.ts', operation: 'tenantProxyForPlan.plan', context: { tenantId } },
+          )),
     // A credential-resolution failure degrades to "nothing connected" — typed as
     // `TenantLlmCredentials` so this literal cannot silently omit a field the routing
     // options read (it omitted `alertedVendors` and widened the union instead).
-    resolveTenantLlmCredentials(env, tenantId).catch((): TenantLlmCredentials => ({
+    resolveTenantLlmCredentials(env, tenantId).catch(reportedFallback<TenantLlmCredentials>({
       anthropicOAuthToken: null,
       openaiCodexAuth: null,
       xaiOAuthToken: null,
@@ -148,7 +153,7 @@ export async function tenantProxyForPlan(
       openRouterConnections: [],
       openRouterModelKeys: {},
       registeredModels: [],
-    })),
+    }, { source: 'application/llm/tenantProxy.ts', operation: 'tenantProxyForPlan.credentials', context: { tenantId } })),
   ]);
 
   // The DISPATCH vendor ids (a subscription rides `openai-codex` / `xai-oauth`, not the

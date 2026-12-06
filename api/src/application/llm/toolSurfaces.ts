@@ -39,10 +39,10 @@ import { CONNECTOR_EXTENSION_ID } from '../connectors/connectorTools';
 import type { McpToolEntry } from './mcpExtensionService';
 
 /** The three sources the gateway unions, as a surface refers to them. */
-export type ToolSource = 'builtin' | 'connectors' | 'extensions';
+type ToolSource = 'builtin' | 'connectors' | 'extensions';
 
 /** How a surface picks first-party platform tools out of the catalog. */
-export type BuiltinSelection =
+type BuiltinSelection =
   /** Everything the catalog holds. */
   | { kind: 'all' }
   /** Only tools whose `domain.method` id has one of these domains. */

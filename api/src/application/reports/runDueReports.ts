@@ -11,18 +11,14 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * hour-granular; the ~5-minute tick fires a due digest within minutes of its hour.
  */
 
-import { and, eq, isNull, lte, or } from 'drizzle-orm';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
-import { reportSchedules } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { sendReportEmail } from '../../infrastructure/email/EmailService';
 import { sendTransactionalEmail } from '../email/sendEmail';
+import { rearmSchedule, selectDue } from '../schedule/dueSchedules';
+import { REPORT_SCHEDULES } from '../schedule/dueScheduleKinds';
 import type { Env } from '../../env';
 
-/** Bound the per-tick batch so one tenant with many schedules can't run away. */
-const MAX_SCHEDULES_PER_TICK = 200;
-
-export interface ScheduleRowForGen {
+interface ScheduleRowForGen {
   /** The delivering schedule row, so a generator can resolve its period from exactly that row. */
   scheduleId?: string;
   reportType: string;
@@ -79,11 +75,7 @@ export function computeNextRun(schedule: string, deliveryHour: number | null, no
 export async function runDueReports(env: Env, generate: ScheduledReportGenerator, db: Db = buildDatabase(env)): Promise<{ processed: number }> {
   const now = new Date();
 
-  const due = await db
-    .select()
-    .from(reportSchedules)
-    .where(and(eq(reportSchedules.isEnabled, true), or(isNull(reportSchedules.nextRunAt), lte(reportSchedules.nextRunAt, now))))
-    .limit(MAX_SCHEDULES_PER_TICK);
+  const due = await selectDue(db, REPORT_SCHEDULES, now);
 
   for (const s of due) {
     try {
@@ -116,10 +108,10 @@ export async function runDueReports(env: Env, generate: ScheduledReportGenerator
     // Advance the watermark regardless of success so a failing schedule paces out
     // (it retries on its next cadence, not every tick).
     try {
-      await db
-        .update(reportSchedules)
-        .set({ lastRunAt: now, nextRunAt: computeNextRun(s.schedule, s.deliveryHour, now), updatedAt: now })
-        .where(eq(reportSchedules.id, s.id));
+      await rearmSchedule(db, REPORT_SCHEDULES, s, {
+        now,
+        armed: { nextRunAt: computeNextRun(s.schedule, s.deliveryHour, now), invalid: false },
+      });
     } catch (err) {
       reportCaughtError(err, { source: "application/reports/runDueReports.ts", operation: "runDueReports", context: { logMessage: '[cron:reports] watermark update failed', details: s.id } });
     }

@@ -61,7 +61,7 @@ export interface TraceResult {
  * run driven from a DO alarm) must still be traceable rather than silently untraced.
  * {@link enqueueTrace} degrades to a swallowed floating promise when there is none.
  */
-export type TraceCtx = { waitUntil(promise: Promise<unknown>): void };
+type TraceCtx = { waitUntil(promise: Promise<unknown>): void };
 
 /** Hand a best-effort write to `waitUntil` when there is one, else let it float.
  *  Either way the promise's rejection is already caught by the caller. */

@@ -62,7 +62,7 @@ import { byoVendorIdsFromCredentials, resolveTenantLlmCredentials, type TenantLl
 import { buildHostEgressForVendors } from './hostEgress';
 import { vendorForModel, vendorRequiresLocalEgress, type VendorId } from './vendors';
 
-export interface ByoRoleOrderModel {
+interface ByoRoleOrderModel {
   /** The routed model ref, e.g. `direct/kimi-code/k3` or `openrouter/<org>/<slug>`. */
   ref: string;
   /** The gateway vendor that dispatches it. */
@@ -78,14 +78,14 @@ export interface ByoRoleOrderModel {
   callableByGateway: boolean;
 }
 
-export interface ByoRoleOrder {
+interface ByoRoleOrder {
   /** The role the order is for; null for a call that named none (the tenant's precedence). */
   role: ModelRole | null;
   models: ByoRoleOrderModel[];
 }
 
 /** What the order is asked for — the gateway inputs a client can name. */
-export interface ByoRoleOrderQuery {
+interface ByoRoleOrderQuery {
   /** Absent = the call named no role — the gateway's `role: undefined`, not `code`. */
   role?: ModelRole;
   /** The project the turn is attributed to, already validated as the tenant's. */
@@ -97,7 +97,7 @@ export interface ByoRoleOrderQuery {
 
 /** The cached answer: the order plus whether a BYO provider is configured — the input the
  *  route's funding-order read needs (`resolveFundingOrder`), without a second credential read. */
-export interface ByoRoleOrderAnswer extends ByoRoleOrder {
+interface ByoRoleOrderAnswer extends ByoRoleOrder {
   byoConfigured: boolean;
 }
 
@@ -120,7 +120,7 @@ export function parseByoOrderQuery(raw: { role?: unknown; arcStage?: unknown; ag
 const NEUTRAL_LATENCY: LatencyGuardInput = Object.freeze({});
 
 /** What one order is computed from, already resolved. */
-export interface ByoRoleOrderCall {
+interface ByoRoleOrderCall {
   /** Absent = no role: the tenant's precedence, as the gateway orders a role-less call. */
   role?: ModelRole;
   arcStage?: ArcStage;

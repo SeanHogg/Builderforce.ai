@@ -8,4 +8,13 @@
  * rule a device prices its own calls with, and re-exported here for the api's modules.
  */
 
-export { MILLICENTS_PER_USD, millicentsToUsd } from '@builderforce/spend-contract';
+export {
+  MILLICENTS_PER_CENT,
+  MILLICENTS_PER_USD,
+  centsToDecimalString,
+  millicentsToCents,
+  millicentsToUsd,
+  millicentsToUsdInput,
+  millicentsToUsdString,
+  usdToMillicents,
+} from '@builderforce/spend-contract';

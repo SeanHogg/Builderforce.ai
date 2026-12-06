@@ -21,7 +21,7 @@ import { invalidateAgentHostDirectory } from '../agentHost/agentHostDirectory';
 import { bumpTenantAgentHostCount } from './tenantResourceCounts';
 import { invalidateTenantPlan } from './tenantPlanCache';
 
-export interface ManagedAgentHostRuntimeDeps {
+interface ManagedAgentHostRuntimeDeps {
   runtime: ManagedAgentHostRuntime;
   env?: Env;
 }

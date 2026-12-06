@@ -26,7 +26,7 @@ import type { Env, HonoEnv } from '../../../env';
 import { getClientIp } from '../../middleware/requestClaims';
 import { RequestValidationError } from '../../../domain/shared/errors';
 import { sha256Hex } from '../../../domain/shared/hash';
-import { GUEST_CHAT_LIMITS } from '../../../domain/tenant/PlanLimits';
+import { GUEST_CHAT_LIMITS } from '../../../domain/tenant/guestLimits';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { ChatCompletionBody, gatewayRefusalBody, parseGatewayBody } from '../llmRoutes.schemas';
 import {

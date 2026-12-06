@@ -3,6 +3,7 @@
  * All requests use the Web JWT (not tenant token). Requires user.isSuperadmin and WebJWT with sa: true.
  */
 
+import type { PlanTier } from '@builderforce/spend-contract';
 import { adminRequest, apiRequestText } from './apiClient';
 import { getStoredWebToken } from './auth';
 import type { LlmModelStatus, VendorId } from './builderforceApi';
@@ -65,8 +66,8 @@ export interface AdminTenant {
   name: string;
   slug: string;
   status: string;
-  plan: 'free' | 'pro' | 'teams';
-  effectivePlan: 'free' | 'pro' | 'teams';
+  plan: PlanTier;
+  effectivePlan: PlanTier;
   billingStatus: string;
   billingEmail: string | null;
   billingUpdatedAt: string | null;
@@ -80,7 +81,7 @@ export interface AdminTenant {
    *   -1   → unlimited
    *   >= 0 → use this value
    */
-  tokenDailyLimitOverride: number | null;
+  tenantUsageOverride: number | null;
   /**
    * Per-tenant daily ceiling on FUNDED paid-overflow spend (millicents, 1/100000 USD).
    *   null → plan default (free = $0.50/day; pro/teams = unlimited)
@@ -425,84 +426,6 @@ export interface AdminSystemHealth {
     failedExecutions24h: number;
   };
   databases: AdminSystemDatabase[];
-}
-
-// ---------------------------------------------------------------------------
-// Scheduled sweeps (GET/POST /api/admin/cron) — mirrors application/runtime/
-// cronSweepRunner.ts. Cloudflare delivers crons to scheduled(), never to a URL,
-// so this is the only in-product way to see the work-gate's state and to force a
-// tick instead of waiting out the floor interval.
-// ---------------------------------------------------------------------------
-
-export type AdminCronCadence = 'frequent' | 'daily' | 'weekly-mon' | 'weekly-fri' | 'manual';
-
-export interface AdminCronSweep {
-  key: string;
-  cadence: AdminCronCadence;
-  description: string;
-  /** Can start billable agent runs — confirm before forcing. */
-  dispatches: boolean;
-  /** False when an env flag disables it (e.g. the demo reseed). */
-  available: boolean;
-  /** Persisted operator switch; false skips scheduled and forced runs. */
-  enabled: boolean;
-}
-
-export interface AdminCronState {
-  now: string;
-  gate: {
-    /** What the next frequent tick would do if it fired right now. */
-    wouldRun: boolean;
-    /** `due` = a schedule came due before the floor did; the gate wakes for it. */
-    reason: 'signal' | 'due' | 'floor' | 'idle' | 'kv-unavailable';
-    floorDue: boolean;
-    floorIntervalMs: number;
-    floorIntervalOverridden: boolean;
-    lastFloorSweepAt: string | null;
-    nextFloorDueAt: string | null;
-    /** Earliest armed schedule across every schedule table. */
-    nextDueAt: string | null;
-    /**
-     * How that due time reads against the clock. `stuck` = overdue by more than a
-     * whole floor interval: the gate correctly refuses to re-open on it (that would
-     * pin Neon awake), so only the floor sweep still runs it.
-     */
-    dueState: 'none' | 'future' | 'due' | 'stuck';
-    kvBound: boolean;
-  };
-  /** Non-null = scheduled work is JAMMED rather than idle. */
-  scheduleStall: {
-    jammedSince: string;
-    observedAt: string;
-    observations: number;
-    tables: Array<{ table: string; dueAt: string; overdueMs: number }>;
-  } | null;
-  cadences: Array<{ cadence: AdminCronCadence; cron: string | null; sweeps: number }>;
-  sweeps: AdminCronSweep[];
-  /** False when KV is unbound, so switches cannot safely survive a deploy. */
-  controlsPersisted: boolean;
-}
-
-export interface AdminCronOutcome {
-  key: string;
-  cadence: AdminCronCadence;
-  ok: boolean;
-  ms: number;
-  summary: string | null;
-  error?: string;
-  /** Outlived the response deadline — still running, NOT cancelled. */
-  timedOut?: boolean;
-  /** Skipped because the sweep is unavailable in this environment. */
-  skipped?: boolean;
-}
-
-export interface AdminCronRunResult {
-  target: string;
-  kind: 'sweep' | 'cadence' | 'all';
-  ranAt: string;
-  totalMs: number;
-  dispatchesReserved: number;
-  results: AdminCronOutcome[];
 }
 
 /** One zero-filled daily point (matches the API MetricPoint). */
@@ -1076,13 +999,13 @@ export const adminApi = {
    */
   async setTenantTokenLimitOverride(
     tenantId: number,
-    tokenDailyLimitOverride: number | null,
-  ): Promise<{ id: number; tokenDailyLimitOverride: number | null }> {
-    return adminRequest<{ id: number; tokenDailyLimitOverride: number | null }>(
+    tenantUsageOverride: number | null,
+  ): Promise<{ id: number; tenantUsageOverride: number | null }> {
+    return adminRequest<{ id: number; tenantUsageOverride: number | null }>(
       `/api/admin/tenants/${tenantId}/token-limit-override`,
       {
         method: 'PATCH',
-        body: JSON.stringify({ tokenDailyLimitOverride }),
+        body: JSON.stringify({ tenantUsageOverride }),
       },
     );
   },
@@ -1176,11 +1099,6 @@ export const adminApi = {
     });
   },
 
-  /** Scheduled sweeps + the live KV work-gate decision. */
-  async cronState(): Promise<AdminCronState> {
-    return adminRequest<AdminCronState>('/api/admin/cron');
-  },
-
   async discountCodes(): Promise<AdminDiscountCode[]> {
     const res = await adminRequest<{ discountCodes: AdminDiscountCode[] }>('/api/admin/discount-codes');
     return res.discountCodes ?? [];
@@ -1198,30 +1116,6 @@ export const adminApi = {
       method: 'PATCH', body: JSON.stringify(input),
     });
     return res.discountCode;
-  },
-
-  /** Enable or pause one registered sweep platform-wide. */
-  async cronSetEnabled(key: string, enabled: boolean): Promise<{ key: string; enabled: boolean }> {
-    return adminRequest(`/api/admin/cron/${encodeURIComponent(key)}`, {
-      method: 'PATCH', body: JSON.stringify({ enabled }),
-    });
-  },
-
-  /**
-   * Force-run scheduled work now. `target` is a sweep key, a cadence group, or
-   * 'all'. `timeoutMs` bounds how long the RESPONSE waits per sweep — a slower
-   * sweep keeps running server-side and is reported `timedOut`, never cancelled.
-   */
-  async cronRun(target: string, timeoutMs?: number): Promise<AdminCronRunResult> {
-    return adminRequest<AdminCronRunResult>(`/api/admin/cron/${encodeURIComponent(target)}`, {
-      method: 'POST',
-      body: JSON.stringify(timeoutMs ? { timeoutMs } : {}),
-    });
-  },
-
-  /** Set the KV pending-work flag so the NEXT real cron tick runs the fan-out. */
-  async cronSignal(): Promise<{ ok: boolean; gate: { wouldRun: boolean; reason: string } }> {
-    return adminRequest('/api/admin/cron/signal', { method: 'POST', body: JSON.stringify({}) });
   },
 
   /** Filtered page of the platform error log, plus its answer-first rollup. */

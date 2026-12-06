@@ -16,7 +16,6 @@ export const IMAGE_PRODUCT_NAMES = ['builderforceImage', 'builderforceImagePro']
 export const VIDEO_PRODUCT_NAMES = ['builderforceVideo', 'builderforceVideoPro'] as const;
 
 export type ImageProductName = (typeof IMAGE_PRODUCT_NAMES)[number];
-export type VideoProductName = (typeof VIDEO_PRODUCT_NAMES)[number];
 
 /** Every media product — what the text-token cap excludes. */
 export const MEDIA_PRODUCT_NAMES: readonly string[] = [...IMAGE_PRODUCT_NAMES, ...VIDEO_PRODUCT_NAMES];

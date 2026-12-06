@@ -15,7 +15,7 @@ const NO_INSTANCE_ERROR = 'there is no container instance that can be provided t
 const NO_INSTANCE_BODY = /no container instance available/i;
 
 /** The failure of one `/sandbox/open`: the HTTP status and body text, or the error it threw. */
-export interface SandboxOpenFailure {
+interface SandboxOpenFailure {
   status?: number;
   text?: string;
   message?: string;

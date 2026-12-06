@@ -11,13 +11,15 @@
  * and write the SAME usage rows (`logUsage`); `/v1/messages` differs only in its
  * Anthropic-shaped errors (`anthropicErrors`) and wire format.
  */
+import { isPaidPlan } from '@builderforce/spend-contract';
 import type { Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { RequestValidationError } from '../../../domain/shared/errors';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { ResponsesBody, gatewayRefusalBody, parseGatewayBody } from '../llmRoutes.schemas';
 import { newTraceId, productNameForPlan, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
-import { normalizeByoProvider } from '../../../application/llm/usageLedger';
+import { byoProviderStamp, normalizeByoProvider } from '../../../application/llm/usageLedger';
+import { EMPTY_USAGE } from '../../../application/llm/proxyTypes';
 import { vendorForModel } from '../../../application/llm/vendors';
 import {
   isCloudAgentExecutionRequest,
@@ -288,7 +290,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     // The tenant may still bring a non-Anthropic account (Kimi, OpenAI, Meta, …), so the
     // pool-key check comes after their credentials are known: refusing them for a missing
     // OPENROUTER key would blame our pool for a turn that never needed it.
-    const isPro = access.premiumOverride || access.effectivePlan !== 'free';
+    const isPro = access.premiumOverride || isPaidPlan(access.effectivePlan);
     const requiredKey = isPro ? c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY : c.env.OPENROUTER_API_KEY;
     if (!requiredKey && !tenantCanSelfFund({ vendorKeys: tenantVendorKeys })) {
       return c.json(anthropicErrorBody(503, 'LLM proxy not configured', 'proxy_unconfigured'), 503);
@@ -318,7 +320,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       attribution: { agentHostId: access.agentHostId, ...workHints }, traceId,
       paidOverflow: result.paidOverflow,
       byo: result.byoFunded ?? false,
-      byoProvider: result.byoFunded ? normalizeByoProvider(result.resolvedVendor) : null,
+      byoProvider: byoProviderStamp(result),
       premium: premiumServed,
       premiumSurcharge: premiumServed || result.platformSurcharge === true,
       surface: resolveUsageSurface(c, access),
@@ -363,7 +365,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     if (!undispatched) {
       logUsage(c.env, c.executionCtx, {
         ...usageRow, streamed: false,
-        usage: result.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        usage: result.usage ?? EMPTY_USAGE,
       });
     }
     logTrace(c.env, c.executionCtx, { ...traceBase, streamed: false, usage: result.usage ?? null, responseBody: openaiJson, errorMessage: null });

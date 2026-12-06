@@ -1,40 +1,46 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  settleReplayPack: vi.fn(),
+  settle: vi.fn(),
   refundReplayPackOrder: vi.fn(),
 }));
 
 vi.mock('../commerce/replayPackSettlement', () => ({
   REPLAY_PACK_ORDER_PREFIX: 'RP-',
-  settleReplayPack: mocks.settleReplayPack,
   refundReplayPackOrder: mocks.refundReplayPackOrder,
+}));
+// Each product's settler is `prepaidPackSettler(product)`; the real one is covered by `prepaidPacks.test.ts`.
+vi.mock('./prepaidPackProducts', () => ({
+  PREPAID_PACK_PRODUCTS: [{ kind: 'comms_topup' }, { kind: 'spawn_tokens' }, { kind: 'replay_pack' }],
+}));
+vi.mock('./prepaidPacks', () => ({
+  prepaidPackSettler: (product: { kind: string }) =>
+    (db: unknown, env: unknown, settlement: unknown) => mocks.settle(product.kind, db, env, settlement),
 }));
 
 import { oneOffSettlerFor, orderRefunderFor } from './purchaseRegistry';
-import { REPLAY_PACK_KIND } from '../commerce/replayPacks';
 
+const REPLAY_PACK_KIND = 'replay_pack';
 const db = {} as never;
 const env = {} as never;
 
 beforeEach(() => {
-  mocks.settleReplayPack.mockReset();
+  mocks.settle.mockReset();
   mocks.refundReplayPackOrder.mockReset();
 });
 
-describe('purchase registry — Insights recording packs', () => {
-  it('registers a one-off settler for replay_pack that delegates to settleReplayPack', async () => {
-    expect(REPLAY_PACK_KIND).toBe('replay_pack');
-    const settler = oneOffSettlerFor(REPLAY_PACK_KIND);
+describe('purchase registry — wallet packs', () => {
+  it.each(['comms_topup', 'spawn_tokens', REPLAY_PACK_KIND])('registers a one-off settler for %s that delegates to the pack flow', async (kind) => {
+    const settler = oneOffSettlerFor(kind);
     expect(settler).not.toBeNull();
-    mocks.settleReplayPack.mockResolvedValue(true);
+    mocks.settle.mockResolvedValue(true);
     const settlement = { checkoutSessionId: 'cs_1', tenantId: 7, metadata: { packId: 'p10k' } };
     await expect(settler!(db, env, settlement)).resolves.toBe(true);
-    expect(mocks.settleReplayPack).toHaveBeenCalledWith(db, env, settlement);
+    expect(mocks.settle).toHaveBeenCalledWith(kind, db, env, settlement);
   });
 
   it('passes an unretryable null straight through', async () => {
-    mocks.settleReplayPack.mockResolvedValue(null);
+    mocks.settle.mockResolvedValue(null);
     await expect(oneOffSettlerFor(REPLAY_PACK_KIND)!(db, env, { checkoutSessionId: 'cs_2', metadata: {} })).resolves.toBeNull();
   });
 

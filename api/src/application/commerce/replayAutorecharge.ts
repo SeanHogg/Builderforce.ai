@@ -16,16 +16,19 @@ import type { Env } from '../../env';
 import { settings } from '../../infrastructure/database/schema';
 import { replayPack, REPLAY_AUTORECHARGE_THRESHOLD } from './replayCatalog';
 import { replayWalletSnapshot } from './replayWallet';
-import { loadReplayPacks, ReplayCommerceError, startReplayPackCheckout } from './replayPacks';
+import { startPrepaidPack } from '../billing/prepaidPacks';
+import { PrepaidPackError } from '../billing/prepaidPackProduct';
+import { loadReplayPacks, ReplayCommerceError } from './replayPacks';
+import { replayPackProduct } from './replayPackProduct';
 
 export const REPLAY_AUTORECHARGE_FEATURE = 'replay_autorecharge';
 
-export interface ReplayAutorechargeSettings {
+interface ReplayAutorechargeSettings {
   packId: string;
   threshold: number;
 }
 
-export interface ReplayAutorechargeNotice {
+interface ReplayAutorechargeNotice {
   /** Hosted checkout — there is no off-session charge on PaymentProvider. */
   kind: 'email_topup';
   reason: 'no_off_session_charge';
@@ -112,12 +115,13 @@ export async function maybeOfferReplayAutorecharge(
   if (snapshot.credits >= pack.units * chosen.threshold) return null;
 
   try {
-    const started = await startReplayPackCheckout(db, env, {
+    const started = await startPrepaidPack(db, env, replayPackProduct, {
       tenantId: input.tenantId,
-      buyerRef: 'autorecharge',
+      userId: null, // an emailed link, not a member pressing Buy
       packId: pack.id,
       billingEmail: input.billingEmail ?? null,
-      returnUrl: input.returnUrl,
+      appUrl: input.returnUrl,
+      returnTo: input.returnUrl,
       now: input.now,
     });
     return {
@@ -131,7 +135,7 @@ export async function maybeOfferReplayAutorecharge(
       body: `Your workspace is below ${(chosen.threshold * 100).toFixed(0)}% of the ${pack.id} pack. PaymentProvider cannot charge a saved card, so this is a top-up link rather than an automatic charge:\n\n${started.checkoutUrl}\n`,
     };
   } catch (err) {
-    if (err instanceof ReplayCommerceError && err.status === 503) return null;
+    if (err instanceof PrepaidPackError && err.status === 503) return null;
     throw err;
   }
 }

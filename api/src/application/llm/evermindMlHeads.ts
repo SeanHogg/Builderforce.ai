@@ -128,7 +128,7 @@ export function parseMlHeadContribution(raw: unknown, door: MlHeadDoor): { ok: t
 }
 
 /** One merge round's result. */
-export interface MlHeadRound {
+interface MlHeadRound {
   /** The head after the round: version + 1 when accepted, unchanged when refused. */
   head: EvermindMlHead;
   accepted: boolean;
@@ -163,7 +163,7 @@ export function mergeMlHeadRound(
 }
 
 /** A head as the read serves it: flat parameters, never base64 (null before the first merge). */
-export interface MlHeadView {
+interface MlHeadView {
   target: string;
   version: number;
   params: number[] | null;

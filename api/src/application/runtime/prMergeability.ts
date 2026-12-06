@@ -8,7 +8,7 @@ import { executions } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 
-export interface PrMergeabilityRecord {
+interface PrMergeabilityRecord {
   mergeable: boolean | null;
   mergeableState: string | null;
   /** True only when the provider says the head merges against the base. Unknown is not clean. */

@@ -22,7 +22,7 @@
 import type { TenantPlan } from '../shared/types';
 import type { PlanFeature } from './planFeatures';
 
-export type UpgradeRequiredCode =
+type UpgradeRequiredCode =
   | 'upgrade_required'
   | 'plan_limit_reached'
   | 'CREATION_SESSION_QUOTA'

@@ -23,7 +23,7 @@ import {
 
 export type ReportScheduleRow = typeof reportSchedules.$inferSelect;
 
-export type ScheduleWriteResult =
+type ScheduleWriteResult =
   | { ok: true; row: ReportScheduleRow }
   | { ok: false; status: 400 | 404; error: string };
 

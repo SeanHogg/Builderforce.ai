@@ -1,0 +1,67 @@
+/**
+ * THE PLAN-LIMIT REFUSAL — the one 402 body every plan allowance and wallet gate answers
+ * with, declared ONCE for the api (which builds it) and the frontend (which opens one
+ * `PlanLimitWall` from it).
+ *
+ * A refusal carries a stable `code`, never prose: the wall's copy comes from the client's
+ * own catalogs (`planLimitWall.<code>.title|body`), with the numbers interpolated from
+ * `used` / `limit` / `resetsAt`. 429 is reserved for true rate limiting.
+ */
+import type { PlanTier } from './plan.js';
+
+export const PLAN_LIMIT_CODES = [
+  /** A paid model is blocked at zero credits; Auto still works. */
+  'ai_credits_exhausted',
+  /** A shell run is blocked: the container-minute allowance is used AND credits are at zero. */
+  'container_minutes_exhausted',
+  /** A capped writer is blocked at the data cap. */
+  'storage_cap_reached',
+  /** A Free-plan BYO call with no credits for the per-call service fee. */
+  'byo_fee_unfunded',
+  /** An API key whose `api_usd` balance cannot cover the hold. */
+  'api_balance_exhausted',
+  /** An API key past its per-key monthly budget. */
+  'api_key_budget_exceeded',
+  /** A feature or resource count the plan does not include (replaces ad-hoc "Upgrade to Pro…" strings). */
+  'plan_feature_unavailable',
+  /** Auto's rolling request window is used up (`resetsAt` says when it reopens). */
+  'auto_window_exhausted',
+] as const;
+export type PlanLimitCode = (typeof PLAN_LIMIT_CODES)[number];
+
+export type PlanLimitUnit = 'credits' | 'minutes' | 'bytes' | 'requests' | 'usd_cents';
+export type PlanLimitAction = 'upgrade' | 'buy_credits' | 'top_up_api' | 'manage_storage';
+
+export interface PlanLimitRefusal {
+  /** Same value as `code`, for older clients that read `error`. */
+  error: PlanLimitCode;
+  code: PlanLimitCode;
+  plan: PlanTier;
+  /** In the meter's unit. */
+  used?: number;
+  limit?: number;
+  unit?: PlanLimitUnit;
+  /** ISO instant a window or period resets. */
+  resetsAt?: string;
+  actions: PlanLimitAction[];
+}
+
+/** True when `raw` names one of the {@link PLAN_LIMIT_CODES}. */
+export function isPlanLimitCode(raw: unknown): raw is PlanLimitCode {
+  return typeof raw === 'string' && (PLAN_LIMIT_CODES as readonly string[]).includes(raw);
+}
+
+/** True when a parsed 402 body is a {@link PlanLimitRefusal} the wall can render. */
+export function isPlanLimitRefusal(body: unknown): body is PlanLimitRefusal {
+  if (body == null || typeof body !== 'object') return false;
+  const candidate = body as { code?: unknown; actions?: unknown };
+  return isPlanLimitCode(candidate.code) && Array.isArray(candidate.actions);
+}
+
+/** What a gate supplies; `error` is derived from `code`. */
+export type PlanLimitRefusalInput = Omit<PlanLimitRefusal, 'error'>;
+
+/** Build the body from a gate's facts — the one place `error` is filled from `code`. */
+export function buildPlanLimitRefusal(input: PlanLimitRefusalInput): PlanLimitRefusal {
+  return { error: input.code, ...input };
+}

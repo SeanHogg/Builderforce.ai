@@ -28,7 +28,7 @@ import { cloudReasoningExecParams } from './costLoop/runLevers';
 import type { CostLoopSession } from './costLoop/costLoopSession';
 import type { RunLimits } from '../../domain/containment/runLimits';
 
-export interface CloudModelPortArgs {
+interface CloudModelPortArgs {
   env: Env;
   db: Db;
   proxy: LlmProxyService;

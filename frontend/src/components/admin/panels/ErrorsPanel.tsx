@@ -1,5 +1,5 @@
 import { Icon } from '@/components/ui/Icon';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   adminApi,
@@ -7,7 +7,7 @@ import {
   type AdminErrorFilters,
   type AdminErrorPage,
 } from '@/lib/adminApi';
-import { AdminError, AdminLoading, errText } from '@/components/admin/adminShared';
+import { AdminError, AdminLoading, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
 import { useFormat } from "@/i18n/useFormat";
 
@@ -54,9 +54,6 @@ export default function ErrorsPanel() {
   const fmt = useFormat();
   const t = useTranslations('admin');
 
-  const [page, setPage] = useState<AdminErrorPage | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
   const [windowHours, setWindowHours] = useState<Window>(24);
@@ -80,17 +77,7 @@ export default function ErrorsPanel() {
     [windowHours, handled, source, operation, applied, offset],
   );
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError('');
-    adminApi
-      .errors(filters)
-      .then(setPage)
-      .catch((e) => setError(errText(e)))
-      .finally(() => setLoading(false));
-  }, [filters]);
-
-  useEffect(() => { reload(); }, [reload]);
+  const { data: page, loading, error, reload } =useAdminData<AdminErrorPage>(() => adminApi.errors(filters), [filters]);
 
   // Any filter change invalidates the current page position.
   const resetTo = useCallback((apply: () => void) => { apply(); setOffset(0); setExpandedId(null); }, []);

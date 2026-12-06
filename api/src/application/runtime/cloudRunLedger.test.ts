@@ -21,7 +21,7 @@ function fakeDb(results: unknown[][]): Db {
   return { select: () => makeChain() } as unknown as Db;
 }
 
-const freeTenant = { plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null };
+const freeTenant = { plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null };
 
 describe('enforceCloudRunCap', () => {
   it('blocks a free tenant over its monthly cloud-run allowance', async () => {

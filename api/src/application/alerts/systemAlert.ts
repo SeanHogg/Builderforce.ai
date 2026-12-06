@@ -28,9 +28,9 @@ export const SYSTEM_ALERT_METRICS = {
   runAnomaly: 'run_anomaly',
   evalDrift: 'eval_drift',
 } as const;
-export type SystemAlertMetric = (typeof SYSTEM_ALERT_METRICS)[keyof typeof SYSTEM_ALERT_METRICS];
+type SystemAlertMetric = (typeof SYSTEM_ALERT_METRICS)[keyof typeof SYSTEM_ALERT_METRICS];
 
-export interface SystemAlert {
+interface SystemAlert {
   tenantId: number;
   metric: SystemAlertMetric;
   message: string;

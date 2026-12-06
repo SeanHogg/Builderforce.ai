@@ -85,7 +85,7 @@ import {
 } from '../../application/developer/publishers';
 import { setPartnerTrack } from '../../application/developer/partnerPrograms';
 import { invalidatePublicCatalog } from '../../application/developer/extensionRepository';
-import { buildTransactionalDatabase, type Db } from '../../infrastructure/database/connection';
+import { buildTransactionalDatabase, databaseForConnection, type Db } from '../../infrastructure/database/connection';
 import { requestDb } from '../../application/shared/dbHandle';
 import { writeAdminAudit, type AdminAuditOpts } from '../../infrastructure/audit/adminAudit';
 import { reviewFeedbackSubmission } from '../../application/feedback/feedbackEngine';
@@ -1252,7 +1252,7 @@ export function createAdminRoutes(): Hono<HonoEnv> {
         t.billing_updated_at AS "billingUpdatedAt",
         t.external_customer_id AS "externalCustomerId",
         t.external_subscription_id AS "externalSubscriptionId",
-        t.token_daily_limit_override AS "tokenDailyLimitOverride",
+        t.token_daily_limit_override AS "tenantUsageOverride",
         t.paid_overflow_daily_cap AS "paidOverflowDailyCap",
         t.premium_daily_cap AS "premiumDailyCap",
         t.image_credits_daily_limit AS "imageCreditsDailyLimit",
@@ -1288,7 +1288,7 @@ export function createAdminRoutes(): Hono<HonoEnv> {
 
   // -------------------------------------------------------------------------
   // PATCH /api/admin/tenants/:id/token-limit-override
-  // Body: { tokenDailyLimitOverride: number | null }
+  // Body: { tenantUsageOverride: number | null }
   //   null → clear override (revert to plan default)
   //   -1   → unlimited (skip the gate entirely)
   //   >= 0 → use this value as the daily token cap
@@ -1298,23 +1298,23 @@ export function createAdminRoutes(): Hono<HonoEnv> {
     if (!tenantId) return c.json({ error: 'Invalid tenant id' }, 400);
 
     const body = await parseBody(c, TokenLimitOverrideBody);
-    const value = body.tokenDailyLimitOverride;
+    const value = body.tenantUsageOverride;
     if (value !== null && value !== undefined) {
       if (!Number.isInteger(value) || value < -1) {
         return c.json({
-          error: 'tokenDailyLimitOverride must be null, -1 (unlimited), or a non-negative integer',
+          error: 'tenantUsageOverride must be null, -1 (unlimited), or a non-negative integer',
         }, 400);
       }
     }
     const next = value === undefined ? null : value;
 
     const db = requestDb(c);
-    const [before] = await db.select({ prev: tenants.tokenDailyLimitOverride }).from(tenants).where(eq(tenants.id, tenantId));
+    const [before] = await db.select({ prev: tenants.tenantUsageOverride }).from(tenants).where(eq(tenants.id, tenantId));
     const [updated] = await db
       .update(tenants)
-      .set({ tokenDailyLimitOverride: next, updatedAt: new Date() })
+      .set({ tenantUsageOverride: next, updatedAt: new Date() })
       .where(eq(tenants.id, tenantId))
-      .returning({ id: tenants.id, tokenDailyLimitOverride: tenants.tokenDailyLimitOverride });
+      .returning({ id: tenants.id, tenantUsageOverride: tenants.tenantUsageOverride });
 
     if (!updated) return c.json({ error: 'Tenant not found' }, 404);
     await invalidateTenantPlan(c.env, tenantId);
@@ -1322,13 +1322,13 @@ export function createAdminRoutes(): Hono<HonoEnv> {
     // Forensic trail: who flipped a tenant's token cap, from what to what, and when.
     await writeAudit(db, 'TOKEN_LIMIT_OVERRIDE_CHANGED', c.get('userId') as string, {
       tenantId,
-      metadata: { from: before?.prev ?? null, to: updated.tokenDailyLimitOverride },
+      metadata: { from: before?.prev ?? null, to: updated.tenantUsageOverride },
       ipAddress: getClientIp(c),
     }).catch((error) => {
       reportCaughtError(error, { source: "presentation/routes/adminRoutes.ts", operation: "createAdminRoutes" });
     });
 
-    return c.json({ id: updated.id, tokenDailyLimitOverride: updated.tokenDailyLimitOverride });
+    return c.json({ id: updated.id, tenantUsageOverride: updated.tenantUsageOverride });
   });
 
   // -------------------------------------------------------------------------
@@ -1585,7 +1585,7 @@ export function createAdminRoutes(): Hono<HonoEnv> {
     if (body.table != null && !isSafeRelationName(body.table)) {
       return c.json({ error: 'Invalid table name.' }, 400);
     }
-    const db = body.target === 'primary' ? requestDb(c) : buildTransactionalDatabase(c.env);
+    const db = databaseForConnection(c.env as Env, body.target, requestDb(c));
     try {
       // Same statement builder the daily maintenance sweep uses, so the quoting rule
       // and the relation-name guard cannot diverge between the two callers.

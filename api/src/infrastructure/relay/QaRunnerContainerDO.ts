@@ -11,23 +11,16 @@
  *
  * Bound in wrangler.toml as `QA_RUNNER_CONTAINER` (a `[[containers]]` block).
  * One instance per exploration (`idFromName('qa-exec:<explorationId>')`).
+ *
+ * The runner reaches the public API + the site-under-test from the container, so
+ * internet stays on (the {@link ManagedContainerDO} default).
  */
-import { Container } from '@cloudflare/containers';
-import type { Env } from '../../env';
+import { ManagedContainerDO } from './ManagedContainerDO';
 
-export class QaRunnerContainerDO extends Container<Env> {
-  /** The container's HTTP server listens here (see qa-e2e/src/server.ts). */
-  defaultPort = 8080;
+export class QaRunnerContainerDO extends ManagedContainerDO {
+  protected readonly containerKind = 'qa-runner';
 
   /** Keep warm briefly after a run so a follow-up exploration reuses the warm
    *  browser process, then sleep to stop billing. */
   sleepAfter = '10m';
-
-  /** The runner reaches the public API + the site-under-test from the container. */
-  enableInternet = true;
-
-  override async onError(error: unknown): Promise<unknown> {
-    console.error('[QaRunnerContainerDO] container error', error);
-    return error;
-  }
 }

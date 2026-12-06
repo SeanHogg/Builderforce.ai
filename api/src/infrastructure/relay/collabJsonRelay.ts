@@ -3,7 +3,7 @@
  * surfaces that carry no `Y.Doc`. Pure: what to forward to the other participants, or null to drop.
  */
 
-export interface RelaySender { userId: string; name: string; color: string }
+interface RelaySender { userId: string; name: string; color: string }
 
 export interface JsonFrame { type: string; [key: string]: unknown }
 

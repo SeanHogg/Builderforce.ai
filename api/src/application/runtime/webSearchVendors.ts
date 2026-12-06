@@ -58,7 +58,7 @@ export const CREDENTIALED_WEB_SEARCH_VENDOR_IDS = ['tavily', 'ollama', 'exa', 'l
  *  keyless in this sense too: it is addressed by an operator-set URL, not a credential. */
 export const KEYLESS_WEB_SEARCH_VENDOR_IDS = ['searxng', 'wikipedia'] as const;
 
-export type WebSearchVendorId =
+type WebSearchVendorId =
   | (typeof CREDENTIALED_WEB_SEARCH_VENDOR_IDS)[number]
   | (typeof KEYLESS_WEB_SEARCH_VENDOR_IDS)[number];
 

@@ -28,7 +28,7 @@ import {
   type BatchVendor,
 } from './batchTypes';
 
-export interface BatchUseCaseSpec {
+interface BatchUseCaseSpec {
   /** The ledger `use_case` the settled usage row is written under — the synchronous
    *  call's own, so spend per use case reads the same whichever path served it. */
   useCase: string;
@@ -64,7 +64,7 @@ export const BATCH_USE_CASES: Readonly<Record<BatchCallbackKind, BatchUseCaseSpe
   evermind_teacher: { useCase: 'task_execution', tenantFunded: true, platformFunded: true, models: null },
 };
 
-export type BatchTargetResult = { ok: true; target: BatchTarget } | { ok: false; reason: string };
+type BatchTargetResult = { ok: true; target: BatchTarget } | { ok: false; reason: string };
 
 /** A pinned model id → its batch provider and the id that provider knows it by. */
 export function pinnedBatchModel(pinned: string): { vendor: BatchVendor; model: string } | { reason: string } {

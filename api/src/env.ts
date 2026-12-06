@@ -754,11 +754,16 @@ export interface Env {
    *  Set via: wrangler secret put TEAMS_WEBHOOK_URL */
   TEAMS_WEBHOOK_URL?: string;
 
-  /** Resend API key for email notifications.
+  /** Cloudflare Email Sending binding (`[[send_email]] name = "SEND_EMAIL"`, no destination
+   *  restriction). The FIRST transport of the email provider chain when present; Resend
+   *  and SendPulse follow it. See `infrastructure/email/emailProviders.ts`. */
+  SEND_EMAIL?: SendEmail;
+
+  /** Resend API key for email notifications — the second transport of the chain.
    *  Set via: wrangler secret put RESEND_API_KEY */
   RESEND_API_KEY?: string;
 
-  /** Static SendPulse API key used only when Resend exhausts its daily/monthly quota.
+  /** Static SendPulse API key, the last transport of the chain (tried when Resend exhausts its daily/monthly quota).
    *  Set via: wrangler secret put SENDPULSE_API_KEY */
   SENDPULSE_API_KEY?: string;
 
@@ -830,11 +835,19 @@ export interface Env {
  * config shares the var) — the first entry is the canonical origin. Trailing
  * slashes are stripped so callers can always append `/path`.
  */
-export function resolveAppBaseUrl(env: { APP_URL?: string }): string {
-  return (env.APP_URL ?? 'https://builderforce.ai')
+export function resolveAppBaseUrl(env: { APP_URL?: string | undefined }): string {
+  return (env.APP_URL || DEFAULT_APP_URL)
     .split(',')[0]!
     .trim()
     .replace(/\/$/, '');
+}
+
+/** The production app origin — the value `APP_URL` falls back to everywhere. */
+export const DEFAULT_APP_URL = 'https://builderforce.ai';
+
+/** Every entry of the `APP_URL` allow-list (trimmed, non-empty) — for callers that must accept any of the app's origins, not just the canonical first. */
+export function resolveAppUrlEntries(env: { APP_URL?: string | undefined }): string[] {
+  return (env.APP_URL || DEFAULT_APP_URL).split(',').map((entry) => entry.trim()).filter(Boolean);
 }
 
 /**

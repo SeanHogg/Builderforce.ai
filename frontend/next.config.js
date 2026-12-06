@@ -329,6 +329,8 @@ const nextConfig = {
   eslint: { ignoreDuringBuilds: process.env.NEXT_SKIP_BUILD_CHECKS === '1' },
   typescript: { ignoreBuildErrors: process.env.NEXT_SKIP_BUILD_CHECKS === '1' },
   transpilePackages: ['@monaco-editor/react', 'monaco-editor', '@seanhogg/builderforce-studio', '@seanhogg/builderforce-sdk', '@seanhogg/builderforce-brain-ui'],
+  // The shared shell reaches the 3D canvas. Compile only the drei exports it imports.
+  experimental: { optimizePackageImports: ['@react-three/drei'] },
   // Turbopack powers local development. Keep its behavior aligned with the
   // webpack production build below: resolve linked workspace packages from the
   // monorepo root, and prevent browser bundles from following Transformers.js

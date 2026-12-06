@@ -90,6 +90,14 @@ export interface LlmUsage {
   reasoningTokens?: number;
 }
 
+/** The usage of a call that consumed nothing (a deterministic or avoided answer, an absent
+ *  upstream report). THE zero-usage value — never re-spell `{ promptTokens: 0, … }`. */
+export const EMPTY_USAGE: Readonly<LlmUsage> = Object.freeze({
+  promptTokens: 0,
+  completionTokens: 0,
+  totalTokens: 0,
+});
+
 /**
  * The ONE vendor-wire → ledger usage mapping (snake_case `VendorUsage` → `LlmUsage`).
  * Absent optional tiers stay absent, so "not reported" is never misrecorded as 0.

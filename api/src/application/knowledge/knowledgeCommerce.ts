@@ -41,7 +41,7 @@ import {
   marketplaceKnowledge,
 } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { buildPaymentProvider } from '../../infrastructure/payment';
+import { startCheckout } from '../finance/startCheckout';
 import { ListingError } from '../marketplace/creationListings';
 import { platformTakeRateBps, lifetimeSellerCents, takeRateThresholdCents } from '../marketplace/listingCommerce';
 import { verifyPaidCheckout, assertCovers } from '../finance/verifiedCheckout';
@@ -115,34 +115,35 @@ export async function startKnowledgeCheckout(
   if (await holdsKnowledgePurchase(db, input.tenantId, listing.id)) {
     throw new ListingError('You already own this', 400);
   }
-  if (!env.STRIPE_SECRET_KEY) {
-    throw new ListingError('Payments are not configured on this deployment', 400);
-  }
 
   const base = new URL(input.returnUrl);
-  const session = await buildPaymentProvider(env).createOneTimeCheckoutSession({
-    amountCents: listing.priceCents,
-    currency: listing.currency ?? 'USD',
-    productName: listing.title,
-    billingEmail: input.buyerEmail ?? null,
-    // Only the ORIGIN and PATH of the caller's url are kept, so a return url
-    // cannot smuggle a query string back through the processor. The listing id is
-    // re-attached here, from the row, because the buyer comes back needing to say
-    // WHICH purchase to complete and the processor substitutes only the session id.
-    successUrl: `${base.origin}${base.pathname}?checkout={CHECKOUT_SESSION_ID}&listing=${listing.id}`,
-    cancelUrl: `${base.origin}${base.pathname}?checkout=cancelled`,
-    metadata: {
-      purchaseKind: KNOWLEDGE_PURCHASE_KIND,
-      listingId: listing.id,
-      buyerTenantId: String(input.tenantId),
-      // `tenantId` too, so the webhook parser fills `event.tenantId` and the
-      // integration trigger fires for the buyer's workspace like every other flow.
-      tenantId: String(input.tenantId),
-      // Carried because the WEBHOOK leg has no session to read it from, and the
-      // purchase row records who bought it. The redirect leg has both and agrees.
-      buyerUserId: input.buyerUserId,
-    },
-    idempotencyKey: `kn-checkout:${listing.id}:${input.tenantId}`,
+  const session = await startCheckout(env, {
+    notConfigured: () => new ListingError('Payments are not configured on this deployment', 400),
+    key: `kn-checkout:${listing.id}:${input.tenantId}`,
+    open: (provider, idempotencyKey) => provider.createOneTimeCheckoutSession({
+      amountCents: listing.priceCents,
+      currency: listing.currency ?? 'USD',
+      productName: listing.title,
+      billingEmail: input.buyerEmail ?? null,
+      // Only the ORIGIN and PATH of the caller's url are kept, so a return url
+      // cannot smuggle a query string back through the processor. The listing id is
+      // re-attached here, from the row, because the buyer comes back needing to say
+      // WHICH purchase to complete and the processor substitutes only the session id.
+      successUrl: `${base.origin}${base.pathname}?checkout={CHECKOUT_SESSION_ID}&listing=${listing.id}`,
+      cancelUrl: `${base.origin}${base.pathname}?checkout=cancelled`,
+      metadata: {
+        purchaseKind: KNOWLEDGE_PURCHASE_KIND,
+        listingId: listing.id,
+        buyerTenantId: String(input.tenantId),
+        // `tenantId` too, so the webhook parser fills `event.tenantId` and the
+        // integration trigger fires for the buyer's workspace like every other flow.
+        tenantId: String(input.tenantId),
+        // Carried because the WEBHOOK leg has no session to read it from, and the
+        // purchase row records who bought it. The redirect leg has both and agrees.
+        buyerUserId: input.buyerUserId,
+      },
+      idempotencyKey,
+    }),
   });
   return { checkoutUrl: session.checkoutUrl };
 }

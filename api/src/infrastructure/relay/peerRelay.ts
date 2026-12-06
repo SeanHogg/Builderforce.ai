@@ -26,7 +26,15 @@
  * it in the DO, as `GuestRoomDO` does with its transcript and turn budget.
  */
 
+import { parseTypedFrame } from '../../domain/shared/json';
+import { patchAttachment, readAttachment } from '../rooms/socketAttachment';
 import { fullBucket, takeToken } from './tokenBucket';
+
+/** Attachment key the relay keeps its peer snapshot under (see `rooms/socketAttachment.ts`). */
+const PEER_KEY = 'peer';
+
+/** What a peer is, minus the socket and the in-memory rate bucket — what survives hibernation. */
+type PeerSnapshot = Pick<RelayPeer, 'id' | 'name' | 'kind' | 'ref' | 'channel' | 'fixedIdentity'>;
 
 /** A connected socket and the identity the room attributes its frames to. */
 export interface RelayPeer {
@@ -48,14 +56,14 @@ export interface RelayPeer {
 }
 
 /** The identity a route (or the DO) asserts for a socket at connect time. */
-export interface RelayIdentity {
+interface RelayIdentity {
   name?: string;
   kind?: string;
   ref?: string;
   channel?: string;
 }
 
-export interface PeerRelayOptions {
+interface PeerRelayOptions {
   /** Prefix for room-local peer ids, so a log line says which room shape it came from. */
   idPrefix?: string;
   /**
@@ -115,7 +123,37 @@ export class PeerRelay {
       ...fullBucket(this.opts, this.clock()),
     };
     this.peers.set(ws, peer);
+    this.persist(peer);
     return peer;
+  }
+
+  /**
+   * Rebuild the peer map from the sockets a hibernated room still holds
+   * (`state.getWebSockets()`), reading each one's attachment. Call once, from the
+   * room's constructor: after a wake the Map is empty while the sockets are not, and a
+   * relay that forgot them would fan out to nobody and never announce their leave.
+   * The rate bucket restarts full — a room only hibernates once idle, when it would
+   * have refilled anyway. Returns the peers restored.
+   */
+  rehydrate(sockets: readonly WebSocket[]): RelayPeer[] {
+    const restored: RelayPeer[] = [];
+    for (const ws of sockets) {
+      if (this.peers.has(ws)) continue;
+      const snapshot = readAttachment<{ [PEER_KEY]?: PeerSnapshot }>(ws)[PEER_KEY];
+      if (!snapshot || typeof snapshot.id !== 'string') continue;
+      const peer: RelayPeer = { ...snapshot, ws, ...fullBucket(this.opts, this.clock()) };
+      this.peers.set(ws, peer);
+      // New ids must not collide with a restored one.
+      this.seq = Math.max(this.seq, Number(/\d+$/.exec(peer.id)?.[0] ?? 0));
+      restored.push(peer);
+    }
+    return restored;
+  }
+
+  /** Write the peer's snapshot onto its socket so a wake-up can rebuild it. */
+  private persist(peer: RelayPeer): void {
+    const { id, name, kind, ref, channel, fixedIdentity } = peer;
+    patchAttachment(peer.ws, { [PEER_KEY]: { id, name, kind, ref, channel, fixedIdentity } satisfies PeerSnapshot });
   }
 
   /** Forget a socket. Returns the peer when it was still registered. */
@@ -144,9 +182,11 @@ export class PeerRelay {
    */
   identify(peer: RelayPeer, identity: RelayIdentity): void {
     if (identity.name != null) peer.name = String(identity.name);
-    if (peer.fixedIdentity) return;
-    if (identity.kind != null) peer.kind = String(identity.kind);
-    if (identity.ref != null) peer.ref = String(identity.ref);
+    if (!peer.fixedIdentity) {
+      if (identity.kind != null) peer.kind = String(identity.kind);
+      if (identity.ref != null) peer.ref = String(identity.ref);
+    }
+    this.persist(peer);
   }
 
   /** Drop every peer (the room is over). Sockets are closed by the caller. */
@@ -203,13 +243,8 @@ export class PeerRelay {
    */
   accept(peer: RelayPeer, raw: unknown): string | null {
     if (typeof raw !== 'string' || raw.length === 0 || raw.length > this.opts.maxFrameChars) return null;
-    let parsed: Record<string, unknown>;
-    try {
-      parsed = JSON.parse(raw) as Record<string, unknown>;
-    } catch {
-      return null;
-    }
-    if (!parsed || typeof parsed !== 'object' || typeof parsed.type !== 'string') return null;
+    const parsed = parseTypedFrame(raw);
+    if (!parsed) return null;
     if (this.opts.allowFrames && !this.opts.allowFrames.includes(parsed.type)) return null;
     const shaped = this.opts.sanitize ? this.opts.sanitize(parsed, peer) : parsed;
     if (!shaped) return null;

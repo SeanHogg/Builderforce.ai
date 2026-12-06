@@ -25,7 +25,7 @@ function mockDb(queue: unknown[][]): Db {
   return { select: () => chain } as unknown as Db;
 }
 
-const FREE_TENANT = [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }];
+const FREE_TENANT = [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }];
 const SUPERADMIN_MEMBER = [{ isSuperadmin: true }];
 const NO_SUPERADMIN_MEMBER: unknown[] = [];
 

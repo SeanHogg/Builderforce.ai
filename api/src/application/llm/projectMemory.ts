@@ -35,7 +35,7 @@ import { memoryReplayable, promisesUnfinishedWork } from '@builderforce/agent-st
 import { cacheScopeDigest, principalScope, type CachePrincipal } from './cacheScope';
 
 /** Where a memory-first answer came from — drives the provenance chip the surfaces render. */
-export type MemoryAnswerSource = 'qa-cache' | 'evermind';
+type MemoryAnswerSource = 'qa-cache' | 'evermind';
 
 export interface MemoryAnswer {
   text: string;
@@ -51,7 +51,7 @@ export interface MemoryAnswer {
   costBasis?: FactOriginCost;
 }
 
-export interface ResolveMemoryDeps {
+interface ResolveMemoryDeps {
   /**
    * Run the project's Evermind SSM (hard-pinned, no cascade) on `question`, returning
    * its raw text or null on miss/error. Injected by the caller, which already owns an
@@ -114,7 +114,7 @@ function hashQuestion(normalized: string): string {
 const QA_KEY_GENERATION = 'v3';
 
 /** Whose Q&A row this is. Tenant and project are also row columns; the key adds the rest. */
-export interface QaCacheScope {
+interface QaCacheScope {
   tenantId: number;
   projectId: number;
   principal?: CachePrincipal | null;

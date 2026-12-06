@@ -23,12 +23,14 @@ import { buildTransactionalDatabase, hasSiblingDatabase, siblingDatabaseOf } fro
 import { clearProviderAuthAlertAfterByoSuccess } from './providerAuthAlerts';
 import { providerForVendor } from './llmProviderCatalog';
 import { sql, type SQL } from 'drizzle-orm';
-import { addUsageToTenantTotals, getTenantUsageTotalsForEnv } from './tokenUsage';
+import { addUsageToTenantTotals } from './tokenUsage';
+import { isDailyCapExhausted } from './dailyCapGate';
 import { pickPersistedMetadata } from './usageMetadata';
 import { readPipelineAttribution } from './pipelineRouteAttribution';
 import { IDEMPOTENCY_KEY_MAX_LENGTH } from '../shared/idempotentReplay';
 import { loadTenantProviderRows } from './tenantProviderRows';
-import { computeCostMillicents, type UsageSurface } from '@builderforce/spend-contract';
+import { resolveOverriddenLimit } from '../../domain/tenant/limitResolver';
+import { computeCostMillicents, isPaidPlan, type PlanTier, type UsageSurface } from '@builderforce/spend-contract';
 import { COST_LEVER_ARMS_KEY, costLeverArmsStamp } from '../costMetrics/leverArms';
 
 /** The cache-tier multipliers and the per-call cost rule (millicents, cache tiers
@@ -42,7 +44,7 @@ export { CACHE_CREATION_MULTIPLIER, CACHE_READ_MULTIPLIER, computeCostMillicents
 export const BATCH_PRICE_MULTIPLIER = 0.5;
 
 /** How a call was billed by its provider: the ordinary synchronous rate, or the batch rate. */
-export type UsagePricingTier = 'standard' | 'batch';
+type UsagePricingTier = 'standard' | 'batch';
 
 /** The per-token prices a call is billed at for its pricing tier. Pure. */
 export function pricingForTier(
@@ -78,7 +80,7 @@ export const PREMIUM_REQUEST_SURCHARGE_MILLICENTS = 1_000; // $0.01 / request
  * reads as a circuit breaker rather than a quota. A tenant that genuinely needs more
  * sets an explicit cap — or `-1` to opt out entirely.
  */
-export const DEFAULT_PREMIUM_DAILY_CAP_MILLICENTS = 1_000_000; // $10.00
+const DEFAULT_PREMIUM_DAILY_CAP_MILLICENTS = 1_000_000; // $10.00
 
 /**
  * Resolve a tenant's effective daily PREMIUM cap (millicents) from its per-tenant
@@ -95,9 +97,7 @@ export const DEFAULT_PREMIUM_DAILY_CAP_MILLICENTS = 1_000_000; // $10.00
 export function resolvePremiumDailyCapMillicents(
   override: number | null | undefined,
 ): number {
-  if (override === -1) return -1;
-  if (override != null && override >= 0) return override;
-  return DEFAULT_PREMIUM_DAILY_CAP_MILLICENTS;
+  return resolveOverriddenLimit(override, DEFAULT_PREMIUM_DAILY_CAP_MILLICENTS);
 }
 
 /**
@@ -120,17 +120,14 @@ export async function isPremiumCapExhausted(
   opts?: { isSuperadmin?: boolean },
 ): Promise<boolean> {
   if (opts?.isSuperadmin) return false;
-  const cap = resolvePremiumDailyCapMillicents(capOverride);
-  if (cap < 0) return false; // unlimited
-  try {
-    // The shared cached totals read the SAME database the rows are written to
-    // (`resolveUsageDatabase`), so a split deployment never sums an empty primary copy.
-    const totals = await getTenantUsageTotalsForEnv(env, tenantId);
-    return Math.max(0, totals.premiumMillicents) >= cap;
-  } catch (error) {
-    reportCaughtError(error, { source: 'application/llm/usageLedger.ts', operation: 'isPremiumCapExhausted' });
-    return false; // fail open
-  }
+  return isDailyCapExhausted({
+    env,
+    tenantId,
+    cap: resolvePremiumDailyCapMillicents(capOverride),
+    bucket: 'premiumMillicents',
+    source: 'application/llm/usageLedger.ts',
+    operation: 'isPremiumCapExhausted',
+  });
 }
 
 /**
@@ -144,11 +141,9 @@ export async function isPremiumCapExhausted(
  */
 export function resolvePaidOverflowCapMillicents(
   override: number | null | undefined,
-  effectivePlan: 'free' | 'pro' | 'teams',
+  effectivePlan: PlanTier,
 ): number {
-  if (override === -1) return -1;
-  if (override != null && override >= 0) return override;
-  return effectivePlan === 'free' ? DEFAULT_PAID_OVERFLOW_CAP_MILLICENTS : -1;
+  return resolveOverriddenLimit(override, isPaidPlan(effectivePlan) ? -1 : DEFAULT_PAID_OVERFLOW_CAP_MILLICENTS);
 }
 
 /** Coerce one token count to a non-negative finite integer. Upstream usage SHOULD
@@ -222,6 +217,15 @@ export function normalizeByoProvider(vendor: string): string {
 }
 
 /**
+ * THE `byoProvider` stamp of a usage row: the normalized provider that served a call the
+ * tenant funded with its own key, `null` for a platform-funded call. Every writer of a row
+ * derives the column from the proxy result through this, never by inlining the ternary.
+ */
+export function byoProviderStamp(result: { byoFunded?: boolean; resolvedVendor?: string | null }): string | null {
+  return result.byoFunded && result.resolvedVendor ? normalizeByoProvider(result.resolvedVendor) : null;
+}
+
+/**
  * Who produced a usage row. Exactly one of the agent dimensions is set in
  * practice:
  *   • agentHostId      → a self-hosted (on-prem) agent host's gateway call.
@@ -286,7 +290,7 @@ export interface UsageSavings {
  * the same forgiving promotion `readChatAttribution` does for the chat: anything absent,
  * non-numeric or negative reads as nothing.
  */
-export function readMemoryEffect(metadata: Record<string, unknown> | null | undefined): UsageSavings | null {
+function readMemoryEffect(metadata: Record<string, unknown> | null | undefined): UsageSavings | null {
   const m = metadata && typeof metadata === 'object' ? (metadata as { memory?: unknown }).memory : null;
   if (!m || typeof m !== 'object') return null;
   const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
@@ -299,7 +303,7 @@ export function readMemoryEffect(metadata: Record<string, unknown> | null | unde
 
 /** NET list-price value of a row's savings, in millicents: what the saved tokens would
  *  have cost minus what recall added. Zero when the model has no catalog price. */
-export function computeSavedCostMillicents(
+function computeSavedCostMillicents(
   pricing: { prompt: number; completion: number } | undefined,
   savings: UsageSavings | null,
 ): number {
@@ -317,7 +321,7 @@ export function computeSavedCostMillicents(
   return saved - overhead;
 }
 
-export interface UsageAttribution {
+interface UsageAttribution {
   agentHostId?: number | null;
   cloudAgentRef?: string | null;
   executionId?: number | null;
@@ -510,9 +514,7 @@ export async function recordProxyUsage(
     useCase:    opts.useCase,
     attribution: opts.attribution ?? null,
     byo,
-    byoProvider: byo && opts.result.resolvedVendor
-      ? normalizeByoProvider(opts.result.resolvedVendor)
-      : null,
+    byoProvider: byoProviderStamp(opts.result),
     surface:    opts.surface ?? null,
     premiumSurcharge: opts.result.platformSurcharge ?? false,
   });

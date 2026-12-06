@@ -11,7 +11,7 @@ export type MonthlyTenantCapResult =
 
 type ResolveMonthlyLimit = (input: {
   effectivePlan: TenantPlan;
-  tokenDailyLimitOverride: number | null;
+  tenantUsageOverride: number | null;
 }) => number;
 
 export interface ResolveTenantCapLimitOptions {
@@ -40,7 +40,7 @@ export async function resolveTenantCapLimit({
   const effectivePlan = effectivePlanOf(tenantRow);
   const limit = resolveLimit({
     effectivePlan,
-    tokenDailyLimitOverride: tenantRow?.tokenDailyLimitOverride ?? null,
+    tenantUsageOverride: tenantRow?.tenantUsageOverride ?? null,
   });
   if (limit < 0) return { unlimited: true };
   if (await resolveSuperadminUnlimited(db, tenantId, { actingUserId }, env)) {

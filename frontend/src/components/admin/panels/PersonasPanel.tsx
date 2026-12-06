@@ -1,8 +1,8 @@
 import { Icon } from '@/components/ui/Icon';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminApi, type AdminPlatformPersona } from '@/lib/adminApi';
-import { errText, AdminError, AdminLoading } from '@/components/admin/adminShared';
+import { errText, AdminError, AdminLoading, useAdminData } from '@/components/admin/adminShared';
 import { BUILTIN_PERSONAS, type Persona } from '@/lib/marketplaceData';
 import PsychometricEditor from '@/components/PsychometricEditor';
 import { useConfirm } from '@/components/ConfirmProvider';
@@ -10,33 +10,14 @@ import { useConfirm } from '@/components/ConfirmProvider';
 export default function PersonasPanel() {
   const t = useTranslations('admin');
   const confirm = useConfirm();
-  const [platformPersonas, setPlatformPersonas] = useState<AdminPlatformPersona[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [initialLoaded, setInitialLoaded] = useState(false);
-  const [error, setError] = useState('');
+  const { data, loading, error, reload, setError } = useAdminData<AdminPlatformPersona[]>(() => adminApi.personas());
+  const platformPersonas = data ?? [];
 
   const [personaForm, setPersonaForm] = useState<Partial<AdminPlatformPersona> & { name: string } | null>(null);
   const [personaSaving, setPersonaSaving] = useState(false);
   const [personaSeedBusy, setPersonaSeedBusy] = useState(false);
 
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      setPlatformPersonas(await adminApi.personas());
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setLoading(false);
-      setInitialLoaded(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  if (loading && !initialLoaded) return <AdminLoading />;
+  if (loading && !data) return <AdminLoading />;
 
   return (
     <div>

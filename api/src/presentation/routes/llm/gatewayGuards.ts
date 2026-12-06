@@ -10,7 +10,7 @@ import { reportCaughtError } from '../../../application/observability/caughtErro
 import { readUsageWorkHints, resolveUsageWorkHints, withVerifiedChat, type UsageWorkHints } from '../../../application/llm/usageWorkHints';
 import { isUsageSurface, type UsageSurface } from '../../../application/llm/usageLedger';
 import { IMAGE_PRODUCT_NAMES, IMAGE_TOKEN_COST } from '../../../application/llm/mediaProducts';
-import { toTenantPlan } from '../../../application/tenant/featureEntitlements';
+import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import { requestDb } from '../../../application/shared/dbHandle';
 import {
   secondsUntilNextUtcMidnight,
@@ -18,7 +18,8 @@ import {
   getTenantDayMonthTokens,
 } from '../../../application/llm/tokenUsage';
 import { getTenantTokenAvailability, tokenGateUpgradeHint } from '../../../application/llm/tenantTokenAvailability';
-import { getMemberSpendAvailability, maybeEmitSpendNotification, millicentsToUsd } from '../../../application/consumption/memberSpend';
+import { getMemberSpendAvailability, maybeEmitSpendNotification } from '../../../application/consumption/memberSpend';
+import { millicentsToUsdString } from '../../../domain/shared/money';
 import { resolveImageCreditsDailyLimit } from '../../../domain/tenant/PlanLimits';
 import { isReservedClientRunId } from '../../../domain/execution/cloudRunId';
 import { freePlanUpgradeHint, type MediaCreditPolicy } from '../mediaCreditGate';
@@ -143,7 +144,7 @@ export async function enforceTokenCaps(
       actingIsSuperadmin: access.isSuperadmin,
       // The gateway already resolved the plan snapshot on `access` — reuse it so the
       // shared resolver skips a redundant tenant-row read on this hot path.
-      planSnapshot: { effectivePlan: access.effectivePlan, tokenDailyLimitOverride: access.tokenDailyLimitOverride },
+      planSnapshot: { effectivePlan: access.effectivePlan, tenantUsageOverride: access.tenantUsageOverride },
     },
     c.env,
   );
@@ -237,7 +238,7 @@ export async function enforceTokenCaps(
         reportCaughtError(error, { source: 'presentation/routes/llm/gatewayGuards.ts', operation: 'enforceTokenCaps' });
       }); }
       if (!spend.hasBudget) {
-        const capUsd = millicentsToUsd(spend.capMillicents).toFixed(2);
+        const capUsd = millicentsToUsdString(spend.capMillicents);
         const retryAfter = secondsUntilNextUtcMonth();
         return {
           blocked: c.json({
@@ -245,7 +246,7 @@ export async function enforceTokenCaps(
             code: 'member_spend_cap_exceeded',
             plan: access.effectivePlan,
             spendCapUsd: Number(capUsd),
-            spentUsd: Number(millicentsToUsd(spend.spentMillicents).toFixed(2)),
+            spentUsd: Number(millicentsToUsdString(spend.spentMillicents)),
             terminal: true,
             retryAfter,
           }, 429, { 'Retry-After': String(retryAfter) }),
@@ -263,7 +264,7 @@ export function premiumCapExceededBody(cap: number) {
   return {
     error: {
       message:
-        `Daily premium-model budget exhausted (cap $${(cap / 100_000).toFixed(2)}/day). `
+        `Daily premium-model budget exhausted (cap $${millicentsToUsdString(cap)}/day). `
         + 'Premium pins resume at UTC midnight; your plan pool is unaffected. '
         + 'Raise or remove the cap from workspace billing settings.',
       type: 'premium_daily_cap_exceeded',
@@ -286,6 +287,6 @@ export const IMAGE_CREDIT_POLICY: MediaCreditPolicy = {
   products: IMAGE_PRODUCT_NAMES,
   unitTokens: IMAGE_TOKEN_COST,
   code: 'image_credit_limit_exceeded',
-  dailyLimit: (access) => resolveImageCreditsDailyLimit(access.imageCreditsDailyLimit, toTenantPlan(access.effectivePlan)),
+  dailyLimit: (access) => resolveImageCreditsDailyLimit(access.imageCreditsDailyLimit, parsePlan(access.effectivePlan)),
   message: (limit, access) => `Daily image generation limit reached (${limit} image${limit === 1 ? '' : 's'} / day).${freePlanUpgradeHint(access, 'image')}`,
 };

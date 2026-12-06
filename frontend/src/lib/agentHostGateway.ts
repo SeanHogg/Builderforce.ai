@@ -30,7 +30,6 @@ export interface AgentHostGatewayOptions {
 export class AgentHostGateway {
   private ws: WebSocket | null = null;
   private destroyed = false;
-  private pingInterval: ReturnType<typeof setInterval> | null = null;
   private readonly reconnector: Reconnector | null;
   private attempted = false;
 
@@ -48,8 +47,9 @@ export class AgentHostGateway {
     if (!this.ws) { this.reconnector?.closed(); return; }
 
     this.ws.addEventListener('open', () => {
+      // No keep-alive timer: the relay is a hibernating room that sends no heartbeat, and a
+      // reconnect (below) is what recovers a connection the network dropped.
       this.reconnector?.opened();
-      this.schedulePings();
       this.opts.onEvent({ type: 'connected' });
     });
 
@@ -74,7 +74,6 @@ export class AgentHostGateway {
     });
 
     this.ws.addEventListener('close', (ev) => {
-      this.clearPings();
       if (this.destroyed) return;
       this.opts.onEvent({ type: 'disconnected', code: ev.code, reason: ev.reason });
       this.reconnector?.closed(ev.code);
@@ -96,7 +95,6 @@ export class AgentHostGateway {
   destroy(): void {
     this.destroyed = true;
     this.reconnector?.stop();
-    this.clearPings();
     this.ws?.close(1000, 'destroyed');
     this.ws = null;
   }
@@ -105,19 +103,4 @@ export class AgentHostGateway {
     return this.ws?.readyState === WebSocket.OPEN;
   }
 
-  private schedulePings(): void {
-    this.clearPings();
-    this.pingInterval = setInterval(() => {
-      if (this.ws?.readyState === WebSocket.OPEN) {
-        this.ws.send(JSON.stringify({ type: 'ping' }));
-      }
-    }, 30_000);
-  }
-
-  private clearPings(): void {
-    if (this.pingInterval !== null) {
-      clearInterval(this.pingInterval);
-      this.pingInterval = null;
-    }
-  }
 }

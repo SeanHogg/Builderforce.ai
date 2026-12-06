@@ -21,13 +21,13 @@ export function isLocalRuntimeProvider(provider: LlmProvider): boolean {
   return llmProviderInfo(provider).credential === 'local_runtime';
 }
 
-export interface SelfHostedCredentialInput {
+interface SelfHostedCredentialInput {
   baseUrl?: string | null;
   model?: string | null;
   apiKey?: string | null;
 }
 
-export type SelfHostedCredentialResult =
+type SelfHostedCredentialResult =
   | { ok: true; value: string }
   | { ok: false; error: string };
 

@@ -23,7 +23,7 @@ import type { Env } from '../../env';
 import { resolveMemoryAnswer } from './projectMemory';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 
-export interface AgentReplayQuestion {
+interface AgentReplayQuestion {
   tenantId: number;
   projectId: number | null;
   /** Who the run acts for — the replay is scoped to exactly this principal. */
@@ -37,7 +37,7 @@ export interface AgentReplayQuestion {
   question: string;
 }
 
-export interface AgentReplayAnswer {
+interface AgentReplayAnswer {
   answer: string;
   source: 'memory';
 }

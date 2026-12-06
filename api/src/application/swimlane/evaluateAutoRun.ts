@@ -12,6 +12,7 @@
  * diagnostic can never disagree about whether a ticket runs — the triage UI shows
  * precisely the condition the trigger evaluates.
  */
+import type { PlanTier } from '@builderforce/spend-contract';
 import { and, asc, eq } from 'drizzle-orm';
 import { swimlanes, swimlaneRequirements, tasks } from '../../infrastructure/database/schema';
 import { forLane, laneAgentAssignments } from './laneAgentAssignments';
@@ -549,7 +550,7 @@ export interface TenantTokenVerdict {
   dailyLimit: number;
   usageMonth: number;
   monthlyLimit: number;
-  effectivePlan: 'free' | 'pro' | 'teams';
+  effectivePlan: PlanTier;
 }
 
 /**

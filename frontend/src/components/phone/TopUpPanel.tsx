@@ -46,7 +46,7 @@ export function TopUpPanel() {
     setSettled(true);
     completeTopUp(sessionId)
       .then(async (result) => {
-        setNotice(t('topUp.credited', { amount: formatCents(result.creditedCents, { locale }) }));
+        setNotice(t('topUp.credited', { amount: formatCents(result.credited, { locale }) }));
         await refresh();
       })
       .catch((cause) => setError(faultText(cause, t('topUp.failed'))));
@@ -82,7 +82,7 @@ export function TopUpPanel() {
             disabled={busy !== null}
             onClick={() => void buy(pack.id)}
           >
-            {formatCents(pack.cents, { locale })}
+            {formatCents(pack.amountCents, { locale })}
           </button>
         ))}
       </div>

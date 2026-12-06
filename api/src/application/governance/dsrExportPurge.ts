@@ -16,6 +16,7 @@
  */
 import { and, asc, eq, like, lt, ne, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
+import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
 import { dataSubjectRequests } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { deletePrivateObject } from '../assets/tenantAssetStore';
@@ -36,7 +37,7 @@ const HOUR_MS = 3_600_000;
 const SOURCE = 'application/governance/dsrExportPurge.ts';
 
 export function purgeBackoffMs(failures: number): number {
-  return Math.min(HOUR_MS * 2 ** Math.max(0, failures - 1), PURGE_MAX_BACKOFF_MS);
+  return exponentialBackoffMs(failures - 1, { baseMs: HOUR_MS, capMs: PURGE_MAX_BACKOFF_MS });
 }
 
 /** `updated_at` at the millisecond precision a JS `Date` cursor carries, so the keyset is exact. */

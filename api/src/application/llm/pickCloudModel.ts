@@ -4,6 +4,7 @@
  * it and its option/result types.
  */
 
+import { isPaidPlan } from '@builderforce/spend-contract';
 import type { ActionType } from '@builderforce/learned-routing';
 import {
   qualityEvidence,
@@ -180,7 +181,7 @@ export function pickCloudModel(
     // with no override and no BYO silently auto-routed to the free coding pool — and
     // because a cloud run shows no paywall, there was nothing anywhere saying why.
     const canChooseModel = premiumOverride || opts?.isSuperadmin === true
-      || effectivePlan !== 'free' || explicitIsByo;
+      || isPaidPlan(effectivePlan) || explicitIsByo;
     // A PREMIUM pin (paid OpenRouter model off the plan pool) additionally needs the
     // card-validated entitlement — a cloud run never passes the route's premium gate,
     // so it is enforced here or nowhere. Un-entitled → ignore the pin and use the

@@ -1,3 +1,4 @@
+import type { PlanTier } from '@builderforce/spend-contract';
 import { apiRequest } from './apiClient';
 
 /**
@@ -13,7 +14,7 @@ import { apiRequest } from './apiClient';
  * copied — and `/pricing` now reads through this too.
  */
 
-export type BillingPlan = 'free' | 'pro' | 'teams';
+export type BillingPlan = PlanTier;
 
 export interface BillingSubscription {
   plan: BillingPlan;

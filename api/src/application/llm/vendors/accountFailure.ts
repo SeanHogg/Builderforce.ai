@@ -56,7 +56,7 @@ function isUpstreamFault(attempt: Pick<DispatchAttempt, 'status' | 'kind'>): boo
   return attempt.kind === 'timeout' || attempt.kind === 'server_error' || attempt.status >= 500;
 }
 
-export interface AccountFailureTracker {
+interface AccountFailureTracker {
   /** Record a failed attempt; true when its vendor's account is now failed for this turn. */
   record(attempt: Pick<DispatchAttempt, 'vendor' | 'status' | 'kind'>): boolean;
   /** Has this vendor's account failed earlier in this turn? */
@@ -87,7 +87,7 @@ export function createAccountFailureTracker(sharesAccountQuota: (vendor: VendorI
 }
 
 /** One cascade's account bookkeeping, as the dispatch loop uses it. */
-export interface CascadeAccounts {
+interface CascadeAccounts {
   /** Push a failed attempt onto the cascade's `attempts` and record it against its account. */
   recordFailed(attempt: DispatchAttempt): void;
   /** True — and the candidate is noted in {@link skipped} — when its account already

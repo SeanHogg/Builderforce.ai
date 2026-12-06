@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { AgentHostRelayDO } from './AgentHostRelayDO';
+import { fakeRoomState } from '../rooms/roomTestDoubles';
 
 /**
  * Egress correlation.
@@ -13,25 +14,24 @@ import { AgentHostRelayDO } from './AgentHostRelayDO';
  * provider's body and must never reach browser clients).
  */
 
-/** Minimal WebSocket double: records sends, lets a test push frames back. */
+/**
+ * Minimal WebSocket double: records sends, lets a test push frames back. The room is
+ * hibernatable, so a frame reaches it through its `webSocketMessage` / `webSocketClose`
+ * handlers (not a socket listener): `bind` wires `emit` to them once the room exists.
+ */
 function fakeSocket() {
   const sent: string[] = [];
-  const listeners: Record<string, Array<(ev: { data?: string }) => void>> = {};
+  let deliver: (type: string, ev: { data?: string }) => void = () => {};
   const ws = {
     readyState: 1, // WebSocket.OPEN
-    accept: () => {},
     send: (data: string) => { sent.push(data); },
     close: () => {},
-    addEventListener: (type: string, fn: (ev: { data?: string }) => void) => {
-      (listeners[type] ??= []).push(fn);
-    },
   };
   return {
     ws: ws as unknown as WebSocket,
     sent,
-    emit: (type: string, ev: { data?: string } = {}) => {
-      for (const fn of listeners[type] ?? []) fn(ev);
-    },
+    bind: (fn: (type: string, ev: { data?: string }) => void) => { deliver = fn; },
+    emit: (type: string, ev: { data?: string } = {}) => deliver(type, ev),
   };
 }
 
@@ -39,10 +39,15 @@ function fakeSocket() {
  *  broadcasts. `attachUpstream`/`attachClient` are private, so drive them the way the
  *  Worker does — through `fetch` with a websocket upgrade. */
 function relayWithHost() {
-  const state = { waitUntil: () => {} } as unknown as DurableObjectState;
-  const relay = new AgentHostRelayDO(state, {});
+  const relay = new AgentHostRelayDO(fakeRoomState().state, {});
   const upstream = fakeSocket();
   const client = fakeSocket();
+  for (const sock of [upstream, client]) {
+    sock.bind((type, ev) => {
+      if (type === 'message') void relay.webSocketMessage(sock.ws, ev.data ?? '');
+      if (type === 'close') void relay.webSocketClose(sock.ws, 1000, '', true);
+    });
+  }
   // Bypass the WebSocketPair the real upgrade path constructs (unavailable outside
   // workerd) and attach the doubles directly.
   (relay as unknown as { attachUpstream(ws: WebSocket): void }).attachUpstream(upstream.ws);
@@ -122,8 +127,7 @@ describe('AgentHostRelayDO — host egress', () => {
   it('answers 409 immediately when no host is connected', async () => {
     // The caller must fall back to direct egress now, not sit on a request nothing
     // will ever answer.
-    const state = { waitUntil: () => {} } as unknown as DurableObjectState;
-    const relay = new AgentHostRelayDO(state, {});
+    const relay = new AgentHostRelayDO(fakeRoomState().state, {});
     const res = await relay.fetch(egressRequest({ requestId: 'req-3', url: 'https://api.kimi.com/x' }));
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: 'agent_host_offline' });

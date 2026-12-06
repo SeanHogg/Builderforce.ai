@@ -250,7 +250,7 @@ export function functionCallArguments(value: unknown): string | undefined {
   return undefined;
 }
 
-export interface FunctionCallItem {
+interface FunctionCallItem {
   type: 'function_call';
   call_id?: string;
   id?: string;

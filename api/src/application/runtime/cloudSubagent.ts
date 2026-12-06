@@ -21,7 +21,7 @@ import {
 export type PersonaBriefPort = (agent: string) => Promise<{ name: string; brief: string; roleKeys?: readonly string[] } | null>;
 
 /** WHO a delegation runs as — see {@link resolveDelegatePersona}. */
-export type DelegatePersona =
+type DelegatePersona =
   | { ok: false; error: string }
   | {
     ok: true;

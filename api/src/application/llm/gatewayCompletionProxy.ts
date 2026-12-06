@@ -59,7 +59,7 @@ export function tenantCanSelfFund(creds: {
 }
 
 /** The per-request credentials + routing options {@link proxyForCompletion} layers on. */
-export interface CompletionProxyOptions {
+interface CompletionProxyOptions {
   disablePaidOverflow: boolean;
   anthropicOAuthToken?: string | null;
   openaiCodexAuth?: { accessToken: string; accountId: string } | null;

@@ -47,7 +47,7 @@ import type { TickDispatchBudget } from './tickDispatchBudget';
  * `scheduled()` never dispatches a `manual` sweep - it runs only when an operator forces it
  * (`POST /api/admin/cron/:target`, by key, by the `manual` group or with `all`).
  */
-export type CronCadence = 'frequent' | 'daily' | 'weekly-mon' | 'weekly-fri' | 'manual';
+type CronCadence = 'frequent' | 'daily' | 'weekly-mon' | 'weekly-fri' | 'manual';
 
 export const CRON_CADENCES: readonly CronCadence[] = ['frequent', 'daily', 'weekly-mon', 'weekly-fri', 'manual'];
 
@@ -117,7 +117,7 @@ export interface CronSweepDef {
   run: (ctx: CronSweepContext) => Promise<string | null>;
 }
 
-export interface CronSweepOutcome {
+interface CronSweepOutcome {
   key: string;
   cadence: CronCadence;
   /** False only when the sweep threw. A `timedOut` sweep is still in flight. */
@@ -146,7 +146,7 @@ export function clampForceTimeout(raw: unknown): number {
 }
 
 /** `all` runs every registered sweep regardless of cadence. */
-export const ALL_SWEEPS_TARGET = 'all';
+const ALL_SWEEPS_TARGET = 'all';
 
 /**
  * Resolve an operator-supplied `:target` — a sweep key, a cadence group, or
@@ -327,7 +327,7 @@ export function dispatchCronSweeps(
   for (const outcomes of chains.values()) waitUntil(Promise.all(outcomes));
 }
 
-export interface RunCronSweepsOptions {
+interface RunCronSweepsOptions {
   /** Per-sweep deadline for the RESPONSE. Work continues past it. */
   timeoutMs?: number;
   /**

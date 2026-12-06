@@ -201,7 +201,7 @@ export async function sumTenantTextTokensDayAndMonth(
 // ~60 s (KV also allows just one write per second per key, so per-row KV writes were
 // both lossy and rejected).
 
-export interface TenantUsageTotals {
+interface TenantUsageTotals {
   dayTokens: number;
   monthTokens: number;
   paidOverflowMillicents: number;

@@ -22,7 +22,7 @@ import type { TeardownRefusal } from './branchTeardownDecision';
 import { emitRollbackEvent, type RollbackEventBase, type RunRollbackUndoPayload } from './runRollback';
 import { gatherTeardownFacts } from './runBranchTeardown';
 
-export type RevertOutcome =
+type RevertOutcome =
   /** The work was still on a branch: PR closed (if open) and branch deleted. */
   | { reverted: true; mode: 'branch_delete'; branch: string; branchDeleted: boolean; prClosed: boolean; commits: number }
   /** The work had MERGED: a revert pull request now reverses it on the base. This

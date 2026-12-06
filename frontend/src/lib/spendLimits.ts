@@ -6,11 +6,12 @@
  * DOLLARS; the server stores millicents. See api/application/consumption/memberSpend.ts.
  */
 
+import type { PlanTier } from '@builderforce/spend-contract';
 import { apiRequest } from './apiClient';
 
-/** Millicents per USD — mirrors the server unit so the UI can format $ amounts. */
-export const MILLICENTS_PER_USD = 100_000;
-export function millicentsToUsd(mc: number): number { return mc / MILLICENTS_PER_USD; }
+/** The millicent↔USD unit is declared once in `@builderforce/spend-contract`; re-exported
+ *  for this module's importers so the UI and the server share one definition. */
+export { MILLICENTS_PER_USD, millicentsToUsd } from '@builderforce/spend-contract';
 
 export interface SeatSpend {
   userId: string;
@@ -28,7 +29,7 @@ export interface SeatSpend {
 
 export interface TeamSpendOverview {
   seatControlsEnabled: boolean;
-  effectivePlan: 'free' | 'pro' | 'teams';
+  effectivePlan: PlanTier;
   /** Team-wide default per-seat cap (millicents); null = no default. */
   defaultCapMillicents: number | null;
   periodStart: string;

@@ -63,7 +63,7 @@ export const CEREMONY_TARGET_TYPE = 'ceremony_session';
 /** How a session ended. Mirrors `ceremony_sessions.close_reason`. */
 export type CeremonyCloseReason = 'facilitator' | 'unattended' | 'no_humans' | 'expired';
 
-export interface ConcludeResult {
+interface ConcludeResult {
   sessionId: string;
   status: 'completed' | 'abandoned';
   closeReason: CeremonyCloseReason;
@@ -213,7 +213,7 @@ async function loadReassignableTasks(db: Db, tenantId: number, projectId: number
     .limit(500);
 }
 
-export interface ConcludeOptions {
+interface ConcludeOptions {
   /** Who is ending it. 'human' when a facilitator clicked Complete. */
   concludedBy: 'human' | 'manager' | 'system';
   /** 'expired' when the reaper timed a session out; otherwise derived from attendance. */

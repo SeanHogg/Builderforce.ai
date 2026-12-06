@@ -20,7 +20,7 @@ import { parityRatio } from './admission';
 import { loadActiveAdmissions, SPECIALIST_ADMISSIONS_CACHE_KEY, type SpecialistAdmission } from './admissionStore';
 import type { SpecialistJobId } from './registry';
 
-export interface SpecialistChoice {
+interface SpecialistChoice {
   jobId: SpecialistJobId;
   model: string;
   /** Candidate score ÷ frontier score on the job's eval set at the latest evaluation. */
@@ -29,7 +29,7 @@ export interface SpecialistChoice {
   evaluatedAt: string;
 }
 
-export interface ResolveSpecialistDeps {
+interface ResolveSpecialistDeps {
   load?: () => Promise<SpecialistAdmission[]>;
 }
 

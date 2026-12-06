@@ -23,6 +23,7 @@
  */
 
 import { useTranslations } from 'next-intl';
+import { millicentsToUsd } from '@builderforce/spend-contract';
 import {
   chatModeApi, rowFor, executionRate, costShare, MODE_ORDER,
   type ChatModeUsage, type ChatModeUsageRow,
@@ -59,7 +60,7 @@ function useModeLabels() {
 }
 
 /** USD from the millicents the ledger stamps at write time. */
-const usdFromMillicents = (f: InsightFormatters, v: number): string => f.usd(v / 100_000);
+const usdFromMillicents = (f: InsightFormatters, v: number): string => f.usd(millicentsToUsd(v));
 
 /** The share of started conversations that were handed over as work. */
 function WorkShareCard({ days }: ComponentSurfaceProps) {

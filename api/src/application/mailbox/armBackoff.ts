@@ -1,5 +1,6 @@
 import type { Env } from '../../env';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
 
 /**
  * Exponential retry backoff for mailboxes whose watch could not be ARMED.
@@ -18,7 +19,7 @@ const STATE_TTL_SECONDS = 24 * 60 * 60;
 
 /** Delay after the Nth consecutive failure: 5m, 10m, 20m … capped at 6h. */
 export function armBackoffMs(attempts: number): number {
-  return Math.min(BASE_MS * 2 ** Math.max(0, Math.min(attempts, 12) - 1), CAP_MS);
+  return exponentialBackoffMs(attempts - 1, { baseMs: BASE_MS, capMs: CAP_MS, maxExponent: 11 });
 }
 
 interface BackoffState { attempts: number; nextAtMs: number }

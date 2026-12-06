@@ -100,7 +100,7 @@ export function parseExecutionIdFromRunName(displayTitle: string | null | undefi
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-export interface AgentWorkflowOptions {
+interface AgentWorkflowOptions {
   /** API origin the runner pulls its script from and posts every op to. */
   apiOrigin: string;
   /** Node version for the runner. Needs global fetch, so 20+. */

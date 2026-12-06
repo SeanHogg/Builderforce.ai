@@ -1,4 +1,4 @@
-import { runBudgetBreach, runBudgetUsedShare as sharedUsedShare } from '@builderforce/spend-contract';
+import { runBudgetBreach, runBudgetUsedShare as sharedUsedShare, type PlanTier } from '@builderforce/spend-contract';
 
 export interface RunLimits {
   maxFiles: number | null;
@@ -63,7 +63,7 @@ export function checkRunLimits(limits: RunLimits, usage: RunUsage): string | nul
 }
 
 /** Default per-run token ceiling by plan (cost lever A2). An unknown plan gets the free cap. */
-export const RUN_TOKEN_CAP_BY_PLAN: Readonly<Record<'free' | 'pro' | 'teams', number>> = {
+export const RUN_TOKEN_CAP_BY_PLAN: Readonly<Record<PlanTier, number>> = {
   free: 200_000,
   pro: 2_000_000,
   teams: 5_000_000,

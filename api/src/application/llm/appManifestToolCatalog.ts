@@ -85,7 +85,7 @@ export function isRecord(value: unknown): value is Json {
 }
 
 /** The project's manifest file as stored: the path it was read from, and its text. */
-export interface StoredManifest {
+interface StoredManifest {
   path: string;
   text: string;
 }
@@ -125,7 +125,7 @@ export const PROJECT_MANIFEST_FILES: ManifestFileStore = {
   },
 };
 
-export interface AppManifestToolDeps {
+interface AppManifestToolDeps {
   files: ManifestFileStore;
 }
 

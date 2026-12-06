@@ -62,26 +62,26 @@ describe('PlanLimits — monthly AI-token allowance (consumption meter)', () => 
 
 describe('resolveTokenLimits — one resolver shared by the gate and the meter', () => {
   it('free, no override → plan daily + monthly defaults', () => {
-    expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: null }))
+    expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: null }))
       .toEqual({ dailyLimit: 10_000, monthlyLimit: 50_000 });
   });
 
   it('teams, no override → monthly unlimited (-1)', () => {
-    expect(resolveTokenLimits({ effectivePlan: TenantPlan.TEAMS, tokenDailyLimitOverride: null }).monthlyLimit).toBe(-1);
+    expect(resolveTokenLimits({ effectivePlan: TenantPlan.TEAMS, tenantUsageOverride: null }).monthlyLimit).toBe(-1);
   });
 
   it('override -1 → both unlimited', () => {
-    expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: -1 }))
+    expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: -1 }))
       .toEqual({ dailyLimit: -1, monthlyLimit: -1 });
   });
 
   it('superadmin → both unlimited regardless of plan', () => {
-    expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: null, isSuperadmin: true }))
+    expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: null, isSuperadmin: true }))
       .toEqual({ dailyLimit: -1, monthlyLimit: -1 });
   });
 
   it('explicit positive daily override → that daily value, monthly uncapped (grant not undercut)', () => {
-    expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: 200_000 }))
+    expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: 200_000 }))
       .toEqual({ dailyLimit: 200_000, monthlyLimit: -1 });
   });
 });
@@ -103,21 +103,21 @@ describe('PlanLimits — monthly data-ingestion allowance (consumption meter)', 
 
 describe('resolveIngestionMonthlyBytes', () => {
   it('free, no override → plan default', () => {
-    expect(resolveIngestionMonthlyBytes({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: null }))
+    expect(resolveIngestionMonthlyBytes({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: null }))
       .toBe(PLAN_LIMITS[TenantPlan.FREE].ingestionMonthlyBytes);
   });
 
   it('teams → unlimited (-1)', () => {
-    expect(resolveIngestionMonthlyBytes({ effectivePlan: TenantPlan.TEAMS, tokenDailyLimitOverride: null })).toBe(-1);
+    expect(resolveIngestionMonthlyBytes({ effectivePlan: TenantPlan.TEAMS, tenantUsageOverride: null })).toBe(-1);
   });
 
   it('override -1 / superadmin → unlimited across meters', () => {
-    expect(resolveIngestionMonthlyBytes({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: -1 })).toBe(-1);
-    expect(resolveIngestionMonthlyBytes({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: null, isSuperadmin: true })).toBe(-1);
+    expect(resolveIngestionMonthlyBytes({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: -1 })).toBe(-1);
+    expect(resolveIngestionMonthlyBytes({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: null, isSuperadmin: true })).toBe(-1);
   });
 
   it('a positive TOKEN override does NOT lift the ingestion cap (different axis)', () => {
-    expect(resolveIngestionMonthlyBytes({ effectivePlan: TenantPlan.FREE, tokenDailyLimitOverride: 200_000 }))
+    expect(resolveIngestionMonthlyBytes({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: 200_000 }))
       .toBe(PLAN_LIMITS[TenantPlan.FREE].ingestionMonthlyBytes);
   });
 });

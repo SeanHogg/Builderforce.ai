@@ -22,7 +22,7 @@
  * deadline drains the list and reports `notReached: 0`.
  */
 
-export interface BoundedPoolOptions {
+interface BoundedPoolOptions {
   /** Max units in flight. Clamped to at least 1. */
   limit: number;
   /**
@@ -32,7 +32,7 @@ export interface BoundedPoolOptions {
   deadlineAt?: number;
 }
 
-export interface BoundedPoolResult {
+interface BoundedPoolResult {
   /** Units the pool actually started (all of which ran to completion). */
   started: number;
   /** Units never started because the deadline passed. 0 without a deadline. */

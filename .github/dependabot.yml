@@ -106,6 +106,7 @@ updates:
       - /packages/run-guards
       - /packages/run-policy
       - /packages/sarif
+      - /packages/operations-contract
       - /packages/score-math
       - /packages/secret-redaction
       - /packages/session-introspection

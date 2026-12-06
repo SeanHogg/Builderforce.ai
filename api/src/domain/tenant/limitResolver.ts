@@ -1,0 +1,75 @@
+import type { TenantPlan } from '../shared/types';
+import { PLAN_LIMITS, type PlanLimits } from './planLimitTable';
+
+/**
+ * ONE table-driven resolver for "what is this tenant's limit right now".
+ *
+ * Before this, nine `resolveXMonthly` functions each repeated
+ * `if (override === -1 || isSuperadmin) return -1; return getLimits(plan).x` and three
+ * more spelled the override/explicit/default rule out by hand. A new meter is now a
+ * {@link PlanLimits} key, not a new function.
+ */
+
+/** The {@link PlanLimits} keys whose value is a number (a count, bytes, tokens or seconds). */
+export type NumericLimitKey = {
+  [K in keyof PlanLimits]: PlanLimits[K] extends number ? K : never;
+}[keyof PlanLimits];
+
+/** What a resolver needs to know about the tenant. */
+export interface TenantLimitInput {
+  effectivePlan: TenantPlan;
+  /**
+   * The superadmin's per-tenant usage grant (`tenants.token_daily_limit_override`).
+   * `-1` lifts EVERY plan limit; null leaves the plan defaults in force. A non-negative
+   * value only governs the daily token budget (see `resolveTokenLimits`), so it never
+   * lifts another meter (different axis).
+   */
+  tenantUsageOverride: number | null;
+  isSuperadmin?: boolean;
+}
+
+export interface ResolveLimitOptions {
+  /**
+   * Whether a superadmin principal lifts this limit. True for every metered allowance.
+   * False where the superadmin is lifted by a shared policy elsewhere (the concurrent
+   * run ceiling, via `application/shared/monthlyTenantCap`).
+   */
+  superadminUnlimited?: boolean;
+}
+
+/** `-1` is the unlimited sentinel everywhere a limit is stored. */
+export const UNLIMITED = -1;
+
+/**
+ * True when the tenant's usage override grants unlimited use (`-1`). The ONE place the
+ * sentinel is compared, for the resolvers here and for gates that exempt such a tenant.
+ */
+export function hasUnlimitedUsageOverride(input: Pick<TenantLimitInput, 'tenantUsageOverride'>): boolean {
+  return input.tenantUsageOverride === UNLIMITED;
+}
+
+/**
+ * Resolve one numeric plan limit for a tenant: unlimited when the tenant's usage
+ * override is `-1` (or the caller is a superadmin), otherwise the plan's value.
+ */
+export function resolveLimit(
+  key: NumericLimitKey,
+  input: TenantLimitInput,
+  options: ResolveLimitOptions = {},
+): number {
+  const { superadminUnlimited = true } = options;
+  if (hasUnlimitedUsageOverride(input) || (superadminUnlimited && input.isSuperadmin)) return UNLIMITED;
+  return PLAN_LIMITS[input.effectivePlan][key];
+}
+
+/**
+ * The three-state override convention shared by every per-tenant cap column:
+ *   • override === -1  → -1 (unlimited; the caller skips the gate)
+ *   • override >= 0    → that explicit value
+ *   • otherwise        → the fallback (the plan or global default)
+ */
+export function resolveOverriddenLimit(override: number | null | undefined, fallback: number): number {
+  if (override === UNLIMITED) return UNLIMITED;
+  if (override != null && override >= 0) return override;
+  return fallback;
+}

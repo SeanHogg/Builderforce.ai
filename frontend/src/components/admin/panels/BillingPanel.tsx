@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { isPaidPlan } from '@builderforce/spend-contract';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { adminApi, type AdminTenant, type AdminDiscountCode, type AdminError as AdminErrorRow } from '@/lib/adminApi';
-import { AdminError, AdminLoading, composeMailto, errText } from '@/components/admin/adminShared';
+import { AdminError, AdminLoading, composeMailto, errText, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
 
 export default function BillingPanel() {
@@ -10,32 +11,18 @@ export default function BillingPanel() {
   const t = useTranslations('admin');
   const router = useRouter();
 
-  const [tenants, setTenants] = useState<AdminTenant[]>([]);
-  const [errors, setErrors] = useState<AdminErrorRow[]>([]);
-  const [discounts, setDiscounts] = useState<AdminDiscountCode[]>([]);
   const [newCode, setNewCode] = useState('');
   const [percentOff, setPercentOff] = useState(50);
   const [durationYears, setDurationYears] = useState(1);
   const [savingDiscount, setSavingDiscount] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError('');
-    Promise.all([adminApi.tenants(), adminApi.errors({ limit: 20 }), adminApi.discountCodes()])
-      .then(([t, e, d]) => {
-        setTenants(t);
-        setErrors(e.errors);
-        setDiscounts(d);
-      })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  const { data, loading, error, reload, setError } = useAdminData(async () => {
+    const [t, e, d] = await Promise.all([adminApi.tenants(), adminApi.errors({ limit: 20 }), adminApi.discountCodes()]);
+    return { tenants: t as AdminTenant[], errors: e.errors as AdminErrorRow[], discounts: d as AdminDiscountCode[] };
+  });
+  const tenants = data?.tenants ?? [];
+  const errors = data?.errors ?? [];
+  const discounts = data?.discounts ?? [];
 
   const createDiscount = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -97,7 +84,7 @@ export default function BillingPanel() {
           </div>
           <div className="health-card">
             <div className="health-label">{t('billing.upgradeLeads')}</div>
-            <div className="health-value">{tenants.filter((t) => t.effectivePlan === 'free').length}</div>
+            <div className="health-value">{tenants.filter((t) => !isPaidPlan(t.effectivePlan)).length}</div>
           </div>
         </div>
         <div>
@@ -186,7 +173,7 @@ export default function BillingPanel() {
               </thead>
               <tbody>
                 {tenants
-                  .filter((tn) => tn.effectivePlan === 'free')
+                  .filter((tn) => !isPaidPlan(tn.effectivePlan))
                   .map((tn) => (
                     <tr key={tn.id}>
                       <td>{tn.name}</td>

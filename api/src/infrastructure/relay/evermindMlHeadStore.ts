@@ -42,7 +42,7 @@ export interface MlHeadStorage {
   setAlarm(scheduledTime: number): Promise<void>;
 }
 
-export interface MlHeadStoreDeps {
+interface MlHeadStoreDeps {
   /** The debounce before a queued batch merges (the coordinator's LM debounce). */
   debounceMs: number;
   /** The project's Evermind learning mode (`offline-frozen` refuses every learn). */
@@ -52,13 +52,13 @@ export interface MlHeadStoreDeps {
   now?: () => number;
 }
 
-export interface MlHeadOwner {
+interface MlHeadOwner {
   tenantId: number;
   projectId: number;
 }
 
 /** The last merge round, as the read reports it. */
-export interface MlHeadLastRound {
+interface MlHeadLastRound {
   at: number;
   accepted: boolean;
   merged: number;
@@ -76,7 +76,7 @@ interface MlHeadState {
 }
 
 /** An answer for the DO to send verbatim. */
-export interface MlHeadAnswer {
+interface MlHeadAnswer {
   status: number;
   body: Record<string, unknown>;
 }

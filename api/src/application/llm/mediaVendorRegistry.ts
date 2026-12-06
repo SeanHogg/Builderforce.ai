@@ -26,7 +26,7 @@ export interface MediaVendorModuleBase<Id extends string, Env> {
   tierFor(modelId: string): ModelTier;
 }
 
-export interface MediaVendorRegistry<Id extends string, Env, M extends MediaVendorModuleBase<Id, Env>> {
+interface MediaVendorRegistry<Id extends string, Env, M extends MediaVendorModuleBase<Id, Env>> {
   /** Every vendor id, in priority order. */
   ids(): Id[];
   module(id: Id): M;

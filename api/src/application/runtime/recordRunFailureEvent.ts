@@ -5,7 +5,7 @@ import { insertToolAudit } from '../audit/toolAuditWrite';
 import { parseCloudAgentRef } from './cloudDispatch';
 
 /** The failed run as the trace event reads it (an `Execution`, or a set-based UPDATE's RETURNING row). */
-export interface FailedRunEventSource {
+interface FailedRunEventSource {
   tenantId: number;
   agentHostId: number | null;
   payload: string | null;

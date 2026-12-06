@@ -642,7 +642,7 @@ function anthropicCacheCounts(u: Record<string, unknown> | undefined): { cacheRe
   };
 }
 
-export interface AnthropicStreamState {
+interface AnthropicStreamState {
   id: string;
   model: string;
   sentRole: boolean;

@@ -79,7 +79,7 @@ export function ceremonyActionResourceId(ceremonyId: string, index: number): str
   return `${ceremonyId}:${index + 1}`;
 }
 
-export interface CeremonyMinutesWriteBack {
+interface CeremonyMinutesWriteBack {
   ceremonyId: string;
   minutes: MeetingMinutes;
   /** `meetings.summary_generated_at`, ISO — stamped on the card so a reader can tell

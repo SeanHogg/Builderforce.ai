@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   adminApi,
@@ -6,7 +6,7 @@ import {
   type AdminNewsletterTemplate,
   type AdminNewsletterEvent,
 } from '@/lib/adminApi';
-import { errText, AdminError, AdminLoading } from '@/components/admin/adminShared';
+import { errText, AdminError, AdminLoading, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
 import { Select } from '@/components/Select';
 
@@ -16,13 +16,18 @@ export default function NewsletterPanel() {
   const [newsletterStatusFilter, setNewsletterStatusFilter] = useState<'all' | 'subscribed' | 'unsubscribed' | 'suppressed'>('subscribed');
   const [newsletterSearch, setNewsletterSearch] = useState('');
 
-  const [newsletterSubscribers, setNewsletterSubscribers] = useState<AdminNewsletterSubscriber[]>([]);
-  const [newsletterTemplates, setNewsletterTemplates] = useState<AdminNewsletterTemplate[]>([]);
-  const [newsletterEvents, setNewsletterEvents] = useState<AdminNewsletterEvent[]>([]);
-
-  const [loading, setLoading] = useState(true);
-  const [initialLoaded, setInitialLoaded] = useState(false);
-  const [error, setError] = useState('');
+  const { data, loading, error, reload, setError } = useAdminData(async () => {
+    const status = newsletterStatusFilter === 'all' ? undefined : newsletterStatusFilter;
+    const [subs, templates, events] = await Promise.all([
+      adminApi.newsletterSubscribers({ status, q: newsletterSearch || undefined, limit: 400 }),
+      adminApi.newsletterTemplates(),
+      adminApi.newsletterEvents(300),
+    ]);
+    return { subs: subs as AdminNewsletterSubscriber[], templates: templates as AdminNewsletterTemplate[], events: events as AdminNewsletterEvent[] };
+  }, [newsletterStatusFilter, newsletterSearch]);
+  const newsletterSubscribers = data?.subs ?? [];
+  const newsletterTemplates = data?.templates ?? [];
+  const newsletterEvents = data?.events ?? [];
 
   const [newsletterTemplateName, setNewsletterTemplateName] = useState('');
   const [newsletterTemplateSubject, setNewsletterTemplateSubject] = useState('');
@@ -34,33 +39,7 @@ export default function NewsletterPanel() {
   const [newsletterTrackEmail, setNewsletterTrackEmail] = useState('');
   const [newsletterTrackBusy, setNewsletterTrackBusy] = useState(false);
 
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const status = newsletterStatusFilter === 'all' ? undefined : newsletterStatusFilter;
-      const [subs, templates, events] = await Promise.all([
-        adminApi.newsletterSubscribers({ status, q: newsletterSearch || undefined, limit: 400 }),
-        adminApi.newsletterTemplates(),
-        adminApi.newsletterEvents(300),
-      ]);
-      setNewsletterSubscribers(subs);
-      setNewsletterTemplates(templates);
-      setNewsletterEvents(events);
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setLoading(false);
-      setInitialLoaded(true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newsletterStatusFilter, newsletterSearch]);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  if (loading && !initialLoaded) return <AdminLoading />;
+  if (loading && !data) return <AdminLoading />;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>

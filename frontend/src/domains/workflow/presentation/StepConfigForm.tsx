@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { Select } from '@/components/Select';
 import { Icon } from '@/components/ui/Icon';
+import { ManualScheduleNote } from '@/components/ui/ManualScheduleNote';
 import { useFormat } from '@/i18n/useFormat';
 import type { WorkflowNodeKind, WorkflowTriggerInfo } from '@/lib/builderforceApi';
 import { NODE_KIND_MAP, isFieldVisible, nodeKindBlurb, nodeKindLabel, type ConfigField } from '../domain/stepCatalog';
@@ -219,6 +220,7 @@ export function StepConfigForm({ kind, config, label, onLabelChange, onConfigCha
               <input readOnly className={styles.input} value={triggerInfo.emailAddress} onFocus={(e) => e.currentTarget.select()} />
             </label>
           )}
+          {config.triggerType === 'schedule' && <ManualScheduleNote className={styles.activationNote} />}
           {triggerInfo.nextRunAt && <div className={styles.activationNote}>{t('activation.nextRun', { when: fmt.dateTime(triggerInfo.nextRunAt) })}</div>}
           {triggerInfo.lastStatus && (
             <div className={styles.activationNote}>

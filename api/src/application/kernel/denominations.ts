@@ -77,9 +77,25 @@ export const EXTENSION_UNITS = 'extension_units';
  */
 export const SPAWN_TOKENS = 'spawn_tokens';
 
+/**
+ * SESSION-REPLAY RECORDINGS — one unit per kept recording (Insights). Bought in
+ * packs that expire (`expires_at`), plus a free monthly allowance tracked as spend
+ * against a `free:yyyy-mm` account. Its own denomination for the same reason as
+ * `spawn_tokens`: a recording is not a model token or cash.
+ */
+export const REPLAY_RECORDINGS = 'replay_recordings';
+
+/**
+ * CONTAINER MINUTES — wall-clock minutes a Cloudflare Container was running, one spend
+ * row per start/stop span (`recordContainerMinutes`), against the workspace that owns
+ * the run. Not `ai_credits`: a minute is a unit of compute, priced into credits only
+ * when it passes the plan's allowance.
+ */
+export const CONTAINER_MINUTES = 'container_minutes';
+
 /** Every denomination the platform recognises. A writer using a string outside
  *  this set is a bug, and {@link isDenomination} is how a boundary says so. */
-export const DENOMINATIONS = [USD_CENTS, POINTS, AI_CREDITS, CAMPAIGN_CREDITS, COMM_CREDITS, EXTENSION_UNITS, SPAWN_TOKENS] as const;
+export const DENOMINATIONS = [USD_CENTS, POINTS, AI_CREDITS, CAMPAIGN_CREDITS, COMM_CREDITS, EXTENSION_UNITS, SPAWN_TOKENS, REPLAY_RECORDINGS, CONTAINER_MINUTES] as const;
 
 export type Denomination = (typeof DENOMINATIONS)[number];
 

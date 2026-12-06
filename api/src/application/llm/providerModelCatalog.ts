@@ -87,7 +87,7 @@ export interface ProviderModelChoice {
   inCatalog: boolean;
 }
 
-export interface ProviderModelChoices {
+interface ProviderModelChoices {
   models: ProviderModelChoice[];
   /** The key's own `/models` was read, so `onAccount` is a real answer rather than `null`. */
   accountChecked: boolean;

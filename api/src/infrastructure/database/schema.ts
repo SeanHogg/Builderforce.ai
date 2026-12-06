@@ -38,5 +38,7 @@ export * from './schema/discovery';
 export * from './schema/sync';
 // Run outcomes — PRD 41 §D1 training data on the operational endpoint (1342 / 0032).
 export * from './schema/runOutcomes';
+// Operations page last-run record — operational endpoint (1383 / 0036).
+export * from './schema/operationRuns';
 // Run deltas — PRD 41 §C14 what a run changed, per repository, with finding vectors (1344).
 export * from './schema/runDeltas';

@@ -40,6 +40,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { memberships, tenantMembers, users } from '../../infrastructure/database/schema';
 import { broadcastRoom } from '../../infrastructure/relay/broadcastRoom';
 import { notify } from '../notifications/notify';
+import { listSuperadmins } from '../admin/superadminDirectory';
 import {
   appendKernelMessage, getKernelThread, isThreadParticipant, listKernelMessages, listKernelThreads,
   markKernelThreadRead, memberThreadIds, openKernelThread, threadMemberRefs,
@@ -111,8 +112,7 @@ export class DirectMessageService {
     const rows = me.isSuperadmin
       ? await this.db.select({ id: users.id, email: users.email, name: users.displayName, isSuperadmin: users.isSuperadmin })
         .from(users).where(and(eq(users.accountType, 'sales'), ne(users.id, userId))).orderBy(desc(users.createdAt))
-      : await this.db.select({ id: users.id, email: users.email, name: users.displayName, isSuperadmin: users.isSuperadmin })
-        .from(users).where(eq(users.isSuperadmin, true));
+      : await listSuperadmins(this.db);
     return rows.map((row) => ({ userId: row.id, name: row.name, email: row.email, isSuperadmin: row.isSuperadmin }));
   }
 

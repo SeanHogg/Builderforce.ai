@@ -30,7 +30,7 @@ import type { RunSandbox } from './runSandbox';
 import { SANDBOX_COMMAND_HEARTBEAT_MS } from '../cloudAgent/runContext';
 import { reportedFallback } from '../../observability/caughtErrorReporter';
 
-export interface SandboxProviderOptions {
+interface SandboxProviderOptions {
   /** The run's cancel signal — aborting it kills the running command. */
   signal?: AbortSignal;
   /** Prove the run alive while a long command runs. Throttled by the caller. */

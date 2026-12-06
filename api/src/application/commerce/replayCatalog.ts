@@ -22,6 +22,8 @@ import type { Env } from '../../env';
 import { catalogItems } from '../../infrastructure/database/schema';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { REPLAY_RECORDINGS } from '../kernel/denominations';
+import { addUtcMonths } from '../kernel/ledgerExpiry';
 import { billableUnits, REPLAY_UNIT_BYTES } from '../../domain/replay/billing';
 import { CAPABILITY_LISTING_KIND, CAPABILITY_PUBLISHER_REF } from '../../domain/tenant/capabilityFeatures';
 
@@ -40,14 +42,8 @@ export const REPLAY_CREDIT_TTL_MONTHS = 12;
 /** Auto-recharge fires when remaining paid credits drop below this fraction of the chosen pack. */
 export const REPLAY_AUTORECHARGE_THRESHOLD = 0.1;
 
-/**
- * Ledger denomination for recording units. Intentionally a string, not a
- * `Denomination` from `kernel/denominations.ts` — that union is owned by
- * another workstream, and `prepaidBalance()` cannot name a unit the union
- * does not contain. The column itself is a varchar; writers here stamp this
- * value directly.
- */
-export const REPLAY_RECORDINGS_DENOMINATION = 'replay_recordings';
+/** Ledger denomination for recording units — named once, in `kernel/denominations.ts`. */
+export const REPLAY_RECORDINGS_DENOMINATION = REPLAY_RECORDINGS;
 
 /** One pack on the ladder — the wire shape (`ReplayPackDto`): `amountCents` is USD cents. */
 export type ReplayPack = ReplayPackDto;
@@ -65,7 +61,7 @@ export const REPLAY_PACKS: readonly ReplayPack[] = [
 ];
 
 /** Body shape the `session-replay` catalog item is expected to carry. */
-export interface ReplayCatalogBody {
+interface ReplayCatalogBody {
   addon: typeof SESSION_REPLAY_ADDON;
   freeMonthlyUnits: number;
   unitBytes: number;
@@ -99,9 +95,7 @@ export function replayPeriod(at: Date = new Date()): string {
 }
 
 export function replayCreditExpiresAt(grantedAt: Date, months: number = REPLAY_CREDIT_TTL_MONTHS): Date {
-  const expires = new Date(grantedAt.getTime());
-  expires.setUTCMonth(expires.getUTCMonth() + months);
-  return expires;
+  return addUtcMonths(grantedAt, months);
 }
 
 /**
@@ -155,7 +149,7 @@ export function freeMonthlyFromCatalogBody(body: unknown): number {
 }
 
 /** What the published listing says, with the D4 fallbacks applied. */
-export interface ReplayCatalog {
+interface ReplayCatalog {
   /** `catalog_items.id` of the listing, or null when the row does not exist. */
   listingId: string | null;
   packs: readonly ReplayPack[];

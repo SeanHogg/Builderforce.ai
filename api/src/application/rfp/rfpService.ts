@@ -31,6 +31,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { ToolService } from '../tools/ToolService';
 import type { AuditRunner } from '../tools/AuditRunner';
 import { listSystemAudits } from '../tools/systemAudits';
+import { millicentsToUsd } from '../../domain/shared/money';
 import {
   rfpRequests, rfpResponses, projects, tenants, llmUsageLog, memberProfiles,
   repoAnalysisArtifacts, repoAnalysisRuns,
@@ -54,7 +55,6 @@ import { loadProjectInTenant } from '../project/projectOwnership';
 import { DAY_MS } from '../../domain/shared/time';
 
 const FIVE_DAYS_MS = 5 * DAY_MS;
-const MILLICENTS_PER_USD = 100_000;
 
 const PORTFOLIO_MATCHES_SCHEMA = jsonSchemaFormat('portfolio_matches', {
   type: 'object', additionalProperties: false, required: ['matches'],
@@ -410,7 +410,7 @@ async function estimateAgenticCostUsd(db: Db, tenantId: number, projectId: numbe
         .select({ total: dsql<number>`coalesce(sum(${llmUsageLog.costUsdMillicents}),0)` })
         .from(llmUsageLog)
         .where(and(eq(llmUsageLog.tenantId, tenantId), eq(llmUsageLog.projectId, projectId)));
-      historicalUsd = (Number(row?.total) || 0) / MILLICENTS_PER_USD;
+      historicalUsd = millicentsToUsd(Number(row?.total) || 0);
     } catch (error) { /* default below */ 
       reportCaughtError(error, { source: "application/rfp/rfpService.ts", operation: "estimateAgenticCostUsd" });
     }

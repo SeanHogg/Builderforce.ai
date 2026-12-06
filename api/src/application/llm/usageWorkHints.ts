@@ -38,7 +38,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 const OWNERSHIP_TTL_SECONDS = 300;
 
 /** The ids a caller may hint, before validation. */
-export interface UsageWorkHintInput {
+interface UsageWorkHintInput {
   /** `x-builderforce-task-id` header, or `metadata.taskId` on the request body. */
   taskId?: unknown;
   /** `x-builderforce-project-id` header, or `metadata.projectId`. */

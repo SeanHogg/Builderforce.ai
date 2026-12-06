@@ -40,6 +40,8 @@
  * makes on the authoring side and `truncated` makes on the query side.
  */
 
+import { millicentsToCents } from '@builderforce/spend-contract';
+
 /**
  * ISO-4217 codes we accept, plus the symbols that map onto them.
  *
@@ -429,9 +431,6 @@ export function formatCents(
   }
 }
 
-/** 1 cent = 1000 millicents (the voice marketplace's stored unit). */
-export const MILLICENTS_PER_CENT = 1000;
-
 /**
  * Millicents → display string, rounding UP to a whole cent. The server charges
  * `ceil(millicents / 1000)` cents, so a price shown with any other rounding can
@@ -442,7 +441,7 @@ export function formatMillicents(
   options?: Parameters<typeof formatCents>[1],
 ): string {
   if (millicents == null || !Number.isFinite(millicents)) return formatCents(null, options);
-  return formatCents(Math.ceil(millicents / MILLICENTS_PER_CENT), options);
+  return formatCents(millicentsToCents(millicents, 'ceil'), options);
 }
 
 /** Format straight from whatever is stored, which is what card bodies actually hold. */

@@ -12,6 +12,7 @@
  * size of three modules) — it borrows only that file's auth resolution.
  */
 
+import { isPaidPlan } from '@builderforce/spend-contract';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { HonoEnv } from '../../env';
@@ -21,7 +22,7 @@ import { enforceMediaCreditCap, freePlanUpgradeHint, type MediaCreditPolicy } fr
 import { featureGateBody, resolveFeatureEntitlement } from '../middleware/featureGate';
 import { VIDEO_PRODUCT_NAMES, VIDEO_SECOND_TOKEN_COST, mediaProductForPlan } from '../../application/llm/mediaProducts';
 import { resolveVideoSecondsDailyLimit } from '../../domain/tenant/PlanLimits';
-import { toTenantPlan } from '../../application/tenant/featureEntitlements';
+import { parsePlan } from '../../domain/tenant/effectivePlan';
 import { maxVideoSecondsFor, videoChainConfigured, videoModelChainForPlan } from '../../application/llm/videoVendors/registry';
 import { mediaJobView, newClipJob, newRenderJob, type MediaJobState } from '../../application/llm/video/mediaJob';
 import { buildMovieRenderRequest } from '../../application/llm/video/movieRenderRequest';
@@ -47,13 +48,13 @@ const VIDEO_CREDIT_POLICY: MediaCreditPolicy = {
   products: VIDEO_PRODUCT_NAMES,
   unitTokens: VIDEO_SECOND_TOKEN_COST,
   code: 'video_credit_limit_exceeded',
-  dailyLimit: (access) => resolveVideoSecondsDailyLimit(toTenantPlan(access.effectivePlan)),
+  dailyLimit: (access) => resolveVideoSecondsDailyLimit(parsePlan(access.effectivePlan)),
   message: (limit, access) => `Daily video generation limit reached (${limit} second${limit === 1 ? '' : 's'} of video / day).${freePlanUpgradeHint(access, 'video')}`,
 };
 
 /** Paid plans (or a premium override) get the quality model chain. */
 function isPaidAccess(access: TenantAccess): boolean {
-  return access.premiumOverride || access.effectivePlan !== 'free';
+  return access.premiumOverride || isPaidPlan(access.effectivePlan);
 }
 
 async function startJob(c: Context<HonoEnv>, job: MediaJobState): Promise<Response> {

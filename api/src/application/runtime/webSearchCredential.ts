@@ -47,7 +47,7 @@ import {
   wikipediaSearchVendor, type WebSearchAuth, type WebSearchVendor,
 } from './webSearchVendors';
 
-export interface ResolvedWebSearchBacking {
+interface ResolvedWebSearchBacking {
   vendor: WebSearchVendor;
   /** How the chosen vendor is addressed/authenticated. Both fields are absent-or-null
    *  for the keyless floor — see {@link WebSearchAuth}. */

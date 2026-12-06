@@ -40,7 +40,7 @@ import {
 } from '../shared/providerOAuthConnect';
 
 /** A pasted authorization code, split from whatever wrapper it arrived in. */
-export interface PastedAuthorizationCode {
+interface PastedAuthorizationCode {
   /** The authorization code, or `''` when the paste carried none. */
   code: string;
   /** The CSRF `state` when the paste carried one — the KV lookup key. */

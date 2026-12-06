@@ -32,7 +32,7 @@ export const DESTROY_TIMEOUT_MS = 10_000;
 export interface OpenBody { executionId?: number; preview?: { port?: number } }
 
 /** Reports a swallowed error (the DO's durable error reporter); optional so the free functions stay callable bare. */
-export type ReportFn = (error: unknown, where: string) => void;
+type ReportFn = (error: unknown, where: string) => void;
 
 type Kv = { get(key: string): unknown; put?(key: string, value: unknown): void; delete?(key: string): unknown };
 type PersistedConfig = { outboundHandlerOverride?: { method?: string; params?: unknown } };

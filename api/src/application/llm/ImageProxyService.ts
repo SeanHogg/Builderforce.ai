@@ -15,6 +15,7 @@
  *     image gen yet (chat-side `modelStrict` is the precedent).
  */
 
+import { isPaidPlan } from '@builderforce/spend-contract';
 import {
   ImageCascadeExhaustedError,
   anyImageVendorBound,
@@ -148,7 +149,7 @@ const imageRequestCursor: { value: number } = { value: 0 };
  *  deterministic regardless of how many generate() calls preceded it. */
 export function _resetImageCursor(): void { imageRequestCursor.value = 0; }
 
-export interface ImageProxyOptions {
+interface ImageProxyOptions {
   modelPool?: readonly string[];
   productName?: ImageProductName;
   /** When true, drop the always-on premium fallback so a tenant that has hit
@@ -288,11 +289,11 @@ export type { EffectivePlan } from '../../domain/tenant/effectivePlan';
 import type { EffectivePlan } from '../../domain/tenant/effectivePlan';
 
 export function imageProductNameForPlan(effectivePlan: EffectivePlan, premiumOverride = false): ImageProductName {
-  return mediaProductForPlan(IMAGE_PRODUCT_NAMES, premiumOverride || effectivePlan !== 'free');
+  return mediaProductForPlan(IMAGE_PRODUCT_NAMES, premiumOverride || isPaidPlan(effectivePlan));
 }
 
 export function imageModelPoolForPlan(effectivePlan: EffectivePlan, premiumOverride = false): readonly string[] {
-  return premiumOverride || effectivePlan !== 'free' ? PRO_IMAGE_MODEL_POOL : FREE_IMAGE_MODEL_POOL;
+  return premiumOverride || isPaidPlan(effectivePlan) ? PRO_IMAGE_MODEL_POOL : FREE_IMAGE_MODEL_POOL;
 }
 
 export function imageProxyForPlan(

@@ -89,6 +89,7 @@ import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
 import { loadProjectInTenant } from '../../application/project/projectOwnership';
 import { isTerminalExecutionStatus } from '../../domain/shared/terminalStatus';
 import { sha256Hex } from '../../domain/shared/hash';
+import { INVALID_JSON_ERROR } from '../../domain/shared/json';
 import { verifyHmacHex } from '../../infrastructure/crypto/webhookHmac';
 import { excluded } from '../../infrastructure/database/upsert';
 import { parseBody, parseOptionalBody } from './requestBody';
@@ -1478,7 +1479,7 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
     try {
       payload = JSON.parse(rawBody) as Record<string, unknown>;
     } catch {
-      return c.json({ error: 'invalid_json' }, 400);
+      return c.json({ error: INVALID_JSON_ERROR }, 400);
     }
 
     // Preserve correlationId from the request body for result tracking (P0-1)
@@ -1527,8 +1528,8 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
       payload = await parseBody(c, RelayResultPayload);
     } catch (error) {
       // The frame is relayed verbatim, so the one failure is an unparseable body —
-      // answered in this endpoint's own `invalid_json` envelope, as before.
-      if (isRootBodyIssue(error)) return c.json({ error: 'invalid_json' }, 400);
+      // answered in this endpoint's own invalid-JSON envelope, as before.
+      if (isRootBodyIssue(error)) return c.json({ error: INVALID_JSON_ERROR }, 400);
       throw error;
     }
 

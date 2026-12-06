@@ -33,7 +33,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * happens later, on session completion, through the existing token-gated
  * `maybeAutoRunOnLaneEntry` path (see application/ceremony/dispatchCeremonyCompletion),
  * which is additionally bounded per session. The cron branches share no budget, so this
- * sweep is also bounded by SWEEP_LIMIT rows per tick. The reaper below adds no LLM work
+ * sweep is also bounded by the schedule kind's `limit` per tick. The reaper below adds no LLM work
  * either: "the manager conducts the standup" is attendance resolution + the existing
  * gated dispatch, not a generated summary.
  *
@@ -49,7 +49,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  *     future standup on that board while the schedule recorded 'already_active' daily.
  */
 
-import { and, asc, eq, isNotNull, lt, lte } from 'drizzle-orm';
+import { and, asc, eq, lt } from 'drizzle-orm';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import {
   ceremonySchedules,
@@ -59,17 +59,15 @@ import {
   projects,
 } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { safeNextCronTime } from '../workflow/safeNextCronTime';
+import { armNextRun, rearmSchedule, selectDue } from '../schedule/dueSchedules';
+import { CEREMONY_SCHEDULES } from '../schedule/dueScheduleKinds';
 import { readMemberMetrics, type MemberScorecard } from '../metrics/workforceMetrics';
 import { getEffectiveManagerPolicy } from '../manager/ManagerService';
 import { concludeCeremonySession } from './concludeCeremony';
 import { notifyCeremonyOpened } from './ceremonyNotifier';
 import { ensureCeremonyMeeting } from './ceremonyMeeting';
 import type { Env } from '../../env';
-import { DAY_MS, HOUR_MS } from '../../domain/shared/time';
-
-/** Max schedules processed per sweep — bounds work per cron tick. */
-const SWEEP_LIMIT = 25;
+import { HOUR_MS } from '../../domain/shared/time';
 
 /** Window (days) used when deriving a roster from member metrics. */
 const ROSTER_METRICS_DAYS = 30;
@@ -82,13 +80,13 @@ const ROSTER_METRICS_DAYS = 30;
  * overnight has to be closed before it blocks tomorrow's — and four hours is comfortably
  * past any real ceremony while still clearing the way well before the next daily cadence.
  */
-export const MAX_SESSION_HOURS = 4;
+const MAX_SESSION_HOURS = 4;
 
-/** Max sessions the reaper concludes per tick — bounds work like SWEEP_LIMIT does. */
+/** Max sessions the reaper concludes per tick — bounds work like the schedule kind's `limit` does. */
 const REAP_LIMIT = 25;
 
 /** A seat at the round table. Shape matches ceremony_participants. */
-export interface CeremonyRosterEntry {
+interface CeremonyRosterEntry {
   kind: string;
   ref: string;
   name: string;
@@ -155,9 +153,7 @@ export function parseParticipants(raw: string | null | undefined): CeremonyRoste
  * via another writer, so the sweep never trusts the stored value.
  */
 export function computeNextCeremonyRun(cron: string, timezone: string, now: Date): Date {
-  const fallback = new Date(now.getTime() + DAY_MS);
-  const armed = safeNextCronTime(cron, now, timezone, 'application/ceremony/runDueCeremonies.ts');
-  return 'invalid' in armed ? fallback : armed.next ?? fallback;
+  return armNextRun(CEREMONY_SCHEDULES, cron, timezone, now, 'application/ceremony/runDueCeremonies.ts').nextRunAt as Date;
 }
 
 type ScheduleRow = typeof ceremonySchedules.$inferSelect;
@@ -283,7 +279,7 @@ async function openScheduledCeremony(
   return { sessionId: session.id, status: 'opened' };
 }
 
-export interface CeremonySweepResult {
+interface CeremonySweepResult {
   due: number;
   opened: number;
   skipped: number;
@@ -294,19 +290,8 @@ export interface CeremonySweepResult {
 export async function runDueCeremonies(env: Env, db: Db = buildDatabase(env)): Promise<CeremonySweepResult> {
   const now = new Date();
 
-  const due = await db
-    .select()
-    .from(ceremonySchedules)
-    .where(
-      and(
-        eq(ceremonySchedules.enabled, true),
-        // First-poll guard: an unarmed row is NOT due (armed at create/enable).
-        isNotNull(ceremonySchedules.nextRunAt),
-        lte(ceremonySchedules.nextRunAt, now),
-      ),
-    )
-    .orderBy(asc(ceremonySchedules.nextRunAt))
-    .limit(SWEEP_LIMIT);
+  // First-poll guard (in the kind): an unarmed row is NOT due (armed at create/enable).
+  const due = await selectDue(db, CEREMONY_SCHEDULES, now);
 
   const result: CeremonySweepResult = { due: due.length, opened: 0, skipped: 0, errors: 0 };
 
@@ -328,16 +313,11 @@ export async function runDueCeremonies(env: Env, db: Db = buildDatabase(env)): P
     // Advance the watermark regardless of outcome so a failing schedule paces out
     // to its own cadence instead of retrying on every tick.
     try {
-      await db
-        .update(ceremonySchedules)
-        .set({
-          lastRunAt: now,
-          lastStatus: status.slice(0, 24),
-          ...(sessionId ? { lastSessionId: sessionId } : {}),
-          nextRunAt: computeNextCeremonyRun(s.cron, s.timezone, now),
-          updatedAt: now,
-        })
-        .where(scopedToTenant(ceremonySchedules, s.tenantId, eq(ceremonySchedules.id, s.id)));
+      await rearmSchedule(db, CEREMONY_SCHEDULES, s, {
+        now,
+        armed: armNextRun(CEREMONY_SCHEDULES, s.cron, s.timezone, now, 'application/ceremony/runDueCeremonies.ts'),
+        set: { lastStatus: status.slice(0, 24), ...(sessionId ? { lastSessionId: sessionId } : {}) },
+      });
     } catch (err) {
       reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "runDueCeremonies", context: { logMessage: `[cron:ceremonies] watermark update failed ${s.id}`, details: err } });
     }
@@ -346,7 +326,7 @@ export async function runDueCeremonies(env: Env, db: Db = buildDatabase(env)): P
   return result;
 }
 
-export interface CeremonyReapResult {
+interface CeremonyReapResult {
   /** Sessions found past MAX_SESSION_HOURS. */
   due: number;
   /** Conducted and closed — the manager ran the ceremony. */

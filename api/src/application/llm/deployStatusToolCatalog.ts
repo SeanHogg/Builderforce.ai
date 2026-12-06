@@ -67,15 +67,15 @@ export interface ReleaseRun {
   createdAt: string | null;
 }
 
-export interface FrontendDeploy {
+interface FrontendDeploy {
   commit: string | null;
   url: string;
 }
 
 /** How a Worker was judged to serve the asked commit: its own sha, or a later sha that contains it. */
-export type DeployedVia = 'exact' | 'superseded';
+type DeployedVia = 'exact' | 'superseded';
 
-export interface DeployedVerdict {
+interface DeployedVerdict {
   commit: string;
   /** true = live, false = not live, null = cannot tell (unstamped Worker or an unreadable compare). */
   api: boolean | null;
@@ -83,7 +83,7 @@ export interface DeployedVerdict {
   via: { api: DeployedVia | null; frontend: DeployedVia | null };
 }
 
-export interface DeployStatus {
+interface DeployStatus {
   api: { version: string; commit: string | null };
   frontend: FrontendDeploy | Failure;
   release: ReleaseRun | Failure;

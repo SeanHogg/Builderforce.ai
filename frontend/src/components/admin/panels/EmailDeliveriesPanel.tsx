@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminApi, type AdminEmailDeliveryFailurePage } from '@/lib/adminApi';
-import { AdminError, AdminLoading, errText, useAdminFormat } from '@/components/admin/adminShared';
+import { AdminError, AdminLoading, useAdminData, useAdminFormat } from '@/components/admin/adminShared';
 import { StatTile } from '@/components/ui/StatTile';
 import { useFormat } from "@/i18n/useFormat";
 
@@ -11,24 +11,15 @@ export default function EmailDeliveriesPanel() {
   const t = useTranslations('admin.emailDeliveries');
   const { fmtDateTime } = useAdminFormat();
   const fmt = useFormat();
-  const [page, setPage] = useState<AdminEmailDeliveryFailurePage | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [applied, setApplied] = useState('');
   const [deliveryType, setDeliveryType] = useState('');
   const [offset, setOffset] = useState(0);
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError('');
-    adminApi.emailDeliveryFailures({ q: applied || undefined, deliveryType: deliveryType || undefined, limit: PAGE_SIZE, offset })
-      .then(setPage)
-      .catch((e) => setError(errText(e)))
-      .finally(() => setLoading(false));
-  }, [applied, deliveryType, offset]);
-
-  useEffect(() => { reload(); }, [reload]);
+  const { data: page, loading, error, reload } = useAdminData<AdminEmailDeliveryFailurePage>(
+    () => adminApi.emailDeliveryFailures({ q: applied || undefined, deliveryType: deliveryType || undefined, limit: PAGE_SIZE, offset }),
+    [applied, deliveryType, offset],
+  );
   if (loading && !page) return <AdminLoading />;
 
   const summary = page?.summary;

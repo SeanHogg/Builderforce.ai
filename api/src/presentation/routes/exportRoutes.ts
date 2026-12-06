@@ -42,7 +42,7 @@ import { getClientIp } from '../middleware/requestClaims';
 import type { Env, HonoEnv } from '../../env';
 import { consumeGuestAllowance } from '../../application/guest/guestDailyCounter';
 import { guestIdentityFromRequest } from '../../application/guest/guestToken';
-import { GUEST_EXPORT_LIMITS } from '../../domain/tenant/PlanLimits';
+import { GUEST_EXPORT_LIMITS } from '../../domain/tenant/guestLimits';
 import {
   MAX_DOCX_SOURCE_BYTES,
   MAX_MARKDOWN_CHARS,

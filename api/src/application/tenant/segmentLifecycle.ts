@@ -17,7 +17,7 @@ import { invalidateSegment } from '../../infrastructure/auth/segmentResolver';
 import { cascadeSegmentDelete, collectSegmentTelemetryKeys } from '../shared/siblingCascade';
 
 export const SEGMENT_STATUSES = ['active', 'suspended', 'archived'] as const;
-export type SegmentStatus = (typeof SEGMENT_STATUSES)[number];
+type SegmentStatus = (typeof SEGMENT_STATUSES)[number];
 
 export function isSegmentStatus(value: string): value is SegmentStatus {
   return (SEGMENT_STATUSES as readonly string[]).includes(value);
@@ -25,7 +25,7 @@ export function isSegmentStatus(value: string): value is SegmentStatus {
 
 export type SegmentRow = typeof segments.$inferSelect;
 
-export interface NewSegment {
+interface NewSegment {
   externalAccountId: string | null;
   externalCompanyId: string | null;
   displayName: string;
@@ -41,12 +41,12 @@ export type SegmentPatch = Partial<{ status: SegmentStatus; plan: string; displa
  * segment-bound principal (a host OIDC end-user token) may act ONLY on the one
  * segment its verified claims resolved to.
  */
-export interface SegmentPrincipal {
+interface SegmentPrincipal {
   segmentId: string;
   boundToSegment: boolean;
 }
 
-export type SegmentTargetDecision = { ok: true } | { ok: false; status: 403; error: string };
+type SegmentTargetDecision = { ok: true } | { ok: false; status: 403; error: string };
 
 /**
  * May `principal` act on segment `targetId`? `null` means "a segment that does not

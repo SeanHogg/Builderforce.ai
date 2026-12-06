@@ -54,7 +54,7 @@ export const LATE_STEER_REASONS: readonly LateSteerReason[] = ['run_finishing', 
 export const STEER_FOLLOWED_UP_EVENT = 'steer.followed_up';
 export const STEER_DROPPED_EVENT = 'steer.dropped';
 
-export interface LateSteerExecution extends FollowUpPriorRun {
+interface LateSteerExecution extends FollowUpPriorRun {
   tenantId: number;
   status: string;
   taskId: number;
@@ -63,7 +63,7 @@ export interface LateSteerExecution extends FollowUpPriorRun {
   parentExecutionId?: number | null;
 }
 
-export type LateSteerOutcome =
+type LateSteerOutcome =
   | { kind: 'none' }
   | { kind: 'deferred' }
   | { kind: 'released'; count: number }

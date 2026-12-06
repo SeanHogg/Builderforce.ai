@@ -53,12 +53,12 @@ export const MERGE_GRANT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export type MergeGrantHoldCode = 'ci_pending' | 'ci_failed' | 'security' | 'merge_refused';
 
 /** Why a grant can no longer apply — a code the UI words. */
-export type MergeGrantVoidCode =
+type MergeGrantVoidCode =
   | 'cancelled' | 'run_failed' | 'no_pull_request' | 'head_moved' | 'no_head'
   | 'pr_closed' | 'expired' | 'granter_revoked' | 'foreign_commits';
 
 /** Who is asking — read off the request's authenticated identity. */
-export interface MergeGrantCaller {
+interface MergeGrantCaller {
   role: string | null | undefined;
   /** Set for a machine token (an agent host, a run principal). */
   machineActor?: unknown;
@@ -87,7 +87,7 @@ export function mergeGrantRefusal(caller: MergeGrantCaller): string | null {
   return null;
 }
 
-export type MergeGrantDispatchRefusal = { code: 'merge_grant_not_cloud' | 'merge_grant_multi_repo'; error: string };
+type MergeGrantDispatchRefusal = { code: 'merge_grant_not_cloud' | 'merge_grant_multi_repo'; error: string };
 
 /**
  * Why THIS dispatch may not carry a grant, or null. Asked before anything is dispatched:

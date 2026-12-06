@@ -12,7 +12,7 @@
  */
 
 import type { Env } from '../../env';
-import { GUEST_CHAT_LIMITS } from '../../domain/tenant/PlanLimits';
+import { GUEST_CHAT_LIMITS } from '../../domain/tenant/guestLimits';
 import { consumeGuestAllowance, type GuestAllowance } from './guestDailyCounter';
 
 /** The counter scope — independent of the submit counter (`guestchat:ip`). */

@@ -1,5 +1,6 @@
 import { and, eq, getTableColumns, isNull } from 'drizzle-orm';
 import type { Env } from '../../env';
+import { centsToDecimalString } from '../../domain/shared/money';
 import type { Db } from '../../infrastructure/database/connection';
 import { salesAssociateSettings, salesCommissionRules, salesReferrals, tenantMembers, tenants } from '../../infrastructure/database/schema';
 import type { WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
@@ -35,5 +36,5 @@ export async function recordReferralConversion(db: Db, env: Env, event: WebhookE
   // The commission just became a fact: orphan the associate's cached figures.
   await invalidateSalesReferrals(env, converted.associateUserId);
   const [settings] = await db.select({ enabled: salesAssociateSettings.notifyOnConversion }).from(salesAssociateSettings).where(eq(salesAssociateSettings.ownerUserId, converted.associateUserId)).limit(1);
-  if (settings?.enabled !== false) await notify(db, env, { userId: converted.associateUserId, tenantId: tenant.id, kind: 'sales.referral_conversion', title: 'A referred user converted', body: `${plan.toUpperCase()} ${billingCycle} converted — $${(revenue / 100).toFixed(2)} attributed list-price revenue and $${((converted.commissionCents ?? 0) / 100).toFixed(2)} commission.`, ref: '/sales' });
+  if (settings?.enabled !== false) await notify(db, env, { userId: converted.associateUserId, tenantId: tenant.id, kind: 'sales.referral_conversion', title: 'A referred user converted', body: `${plan.toUpperCase()} ${billingCycle} converted — $${centsToDecimalString(revenue)} attributed list-price revenue and $${centsToDecimalString(converted.commissionCents)} commission.`, ref: '/sales' });
 }

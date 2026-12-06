@@ -1,5 +1,5 @@
 import { TenantPlan } from '../shared/types';
-import { PlanLimits, PLAN_LIMITS, getLimits } from './PlanLimits';
+import { PLAN_LIMITS, getLimits, type PlanLimits } from './planLimitTable';
 import { capabilityForFeature } from './capabilityFeatures';
 
 /**
@@ -87,7 +87,7 @@ export function requiredPlanForFeature(feature: PlanFeature): TenantPlan {
   return TenantPlan.TEAMS;
 }
 
-export interface FeatureEntitlementInput {
+interface FeatureEntitlementInput {
   feature: PlanFeature;
   /** The tenant's effective (trial/billing-resolved) plan. */
   effectivePlan: TenantPlan;
@@ -102,7 +102,7 @@ export interface FeatureEntitlementInput {
   heldFeatures?: readonly PlanFeature[];
 }
 
-export type EntitlementReason = 'superadmin' | 'premium_override' | 'plan' | 'capability' | 'not_entitled';
+type EntitlementReason = 'superadmin' | 'premium_override' | 'plan' | 'capability' | 'not_entitled';
 
 export interface FeatureEntitlement {
   entitled: boolean;
@@ -128,9 +128,9 @@ export interface FeatureEntitlement {
 // "run on a top model") answers this identically.
 // ---------------------------------------------------------------------------
 
-export type FrontierAccessReason = 'superadmin' | 'premium_override' | 'byo_connected' | 'paid_plan' | 'not_entitled';
+type FrontierAccessReason = 'superadmin' | 'premium_override' | 'byo_connected' | 'paid_plan' | 'not_entitled';
 
-export interface FrontierAccessInput {
+interface FrontierAccessInput {
   /** The tenant's effective (trial/billing-resolved) plan. */
   effectivePlan: TenantPlan;
   /** Comped / beta premium override on the tenant. */
@@ -177,13 +177,13 @@ export function evaluateFrontierAccess(input: FrontierAccessInput): FrontierAcce
 // the gateway gate, and the /v1/models flag can never drift.
 // ---------------------------------------------------------------------------
 
-export type PremiumModelReason =
+type PremiumModelReason =
   | 'superadmin'
   | 'premium_override'
   | 'paid_card'
   | 'card_required';
 
-export interface PremiumModelAccessInput {
+interface PremiumModelAccessInput {
   /** The tenant's effective (trial/billing-resolved) plan. */
   effectivePlan: TenantPlan;
   /** Comped / beta premium override on the tenant. */

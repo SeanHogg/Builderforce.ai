@@ -32,7 +32,7 @@ const ctx = (headers: Record<string, string> = {}) => ({
   json: (b: unknown, s?: number) => json(b, s),
 }) as unknown as Context<HonoEnv>;
 const access = (over: Partial<TenantAccess> = {}) => ({
-  tenantId: 1, effectivePlan: 'free', premiumOverride: false, isSuperadmin: false, tokenDailyLimitOverride: null, ...over,
+  tenantId: 1, effectivePlan: 'free', premiumOverride: false, isSuperadmin: false, tenantUsageOverride: null, ...over,
 }) as unknown as TenantAccess;
 const FREE_CEILING = getLimits(toTenantPlan('free')).maxTokensPerRequest;
 const run = (c: Context<HonoEnv>, a: TenantAccess, body: ChatCompletionRequest, idempotencyKey: string | null = null) =>
@@ -113,7 +113,7 @@ describe('clampMaxTokens', () => {
     clampMaxTokens(access({ isSuperadmin: true }), a);
     expect(a.max_tokens).toBe(FREE_CEILING * 2);
     const b = { max_tokens: FREE_CEILING * 2 };
-    clampMaxTokens(access({ tokenDailyLimitOverride: -1 }), b);
+    clampMaxTokens(access({ tenantUsageOverride: -1 }), b);
     expect(b.max_tokens).toBe(FREE_CEILING * 2);
   });
 });

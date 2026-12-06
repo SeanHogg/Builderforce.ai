@@ -19,7 +19,7 @@ import { BATCH_USE_CASES, resolveBatchTarget } from './batchTarget';
 import type { BatchCallbackKind, DeferredLlmRequest } from './batchTypes';
 import { markBatchWork } from './batchWorkMarker';
 
-export interface DeferLlmCallInput {
+interface DeferLlmCallInput {
   tenantId: number;
   kind: BatchCallbackKind;
   request: DeferredLlmRequest;
@@ -32,7 +32,7 @@ export interface DeferLlmCallInput {
   pinnedModel?: string | null;
 }
 
-export type DeferOutcome = { deferred: true; jobId: number } | { deferred: false; reason: string };
+type DeferOutcome = { deferred: true; jobId: number } | { deferred: false; reason: string };
 
 export async function deferLlmCall(
   env: Env,

@@ -9,7 +9,7 @@ vi.mock('../../infrastructure/database/connection', () => ({
   buildDatabase: () => ({
     select: () => {
       const c: Record<string, unknown> = {};
-      for (const m of ['from', 'where']) c[m] = () => c;
+      for (const m of ['from', 'where', 'orderBy', 'limit']) c[m] = () => c;
       const rows = selects++ === 0 ? dueRows : []; // first = due rows, later = definition lookup (missing)
       c.then = (resolve: (v: unknown) => unknown) => resolve(rows);
       return c;
@@ -36,5 +36,18 @@ describe('runDueTriggers', () => {
     expect(updates[0]?.nextRunAt).toBeNull(); // null next_run_at is never selected as due
     expect(updates[0]?.lastStatus).toBe('error: invalid cron');
     expect(updates[1]?.nextRunAt).toBeInstanceOf(Date); // the valid row is still re-armed
+  });
+
+  it('regression: malformed trigger cron is not due on every pass', async () => {
+    updates.length = 0;
+    selects = 0;
+    dueRows = [trigger('bad', 'definitely not cron')];
+    const res = await runDueTriggers({ NEON_DATABASE_URL: 'x' });
+    // The sweep finishes, and the row is written back with a NULL next run: the due query
+    // requires a non-null next_run_at, so the row is not selected on the next pass.
+    expect(res.errors).toBe(1);
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ nextRunAt: null, lastStatus: 'error: invalid cron' });
+    expect(updates[0]?.lastRunAt).toBeInstanceOf(Date);
   });
 });

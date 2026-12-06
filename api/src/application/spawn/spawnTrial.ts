@@ -23,7 +23,7 @@
  */
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
-import type { Env } from '../../env';
+import { resolveAppBaseUrl, type Env } from '../../env';
 import { settings, users } from '../../infrastructure/database/schema';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
@@ -111,7 +111,7 @@ async function readPlayer(db: Db, userId: string): Promise<Player & { email: str
 }
 
 function appUrlOf(env: Env): string {
-  return env.APP_URL ?? 'https://builderforce.ai';
+  return resolveAppBaseUrl(env);
 }
 
 /** Email the grown-up one notice. True when it is settled (sent or opted out), false to retry. */
@@ -192,7 +192,7 @@ export async function startSpawnTrial(
   return spawnTrialView(await getSpawnMembership(db, env, input.tenantId, now), true, now);
 }
 
-export interface TrialReminderResult { checked: number; sent: number; ended: number }
+interface TrialReminderResult { checked: number; sent: number; ended: number }
 
 /** The daily sweep: each live trial's due grown-up email, and `trial_ended` once the week is over. */
 export async function runSpawnTrialReminderSweep(db: Db, env: Env, now: Date = new Date()): Promise<TrialReminderResult> {

@@ -23,7 +23,7 @@ export const BRIEF_EMAIL_ITEM_LIMIT = 5;
 /** The product name in the subject is not translated. */
 export const BRIEF_SUBJECT_PREFIX = 'Daily AI Brief';
 
-export interface DailyBriefEmailItem {
+interface DailyBriefEmailItem {
   title: string;
   url: string;
   category: RadarCategory;
@@ -31,7 +31,7 @@ export interface DailyBriefEmailItem {
   summary: string;
 }
 
-export interface DailyBriefEmailRecommendation {
+interface DailyBriefEmailRecommendation {
   title: string;
   rationale: string;
 }

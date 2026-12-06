@@ -32,7 +32,9 @@ import {
   type OpenBody,
   type RestrictionTarget,
 } from './sandboxEgressLifecycle';
+import { readJsonBody } from '../../domain/shared/json';
 import type { Env } from '../../env';
+import { ManagedContainerDO } from './ManagedContainerDO';
 
 export { DESTROY_TIMEOUT_MS } from './sandboxEgressLifecycle';
 
@@ -46,7 +48,7 @@ const KEEPALIVE_SINCE_KEY = 'jobKeepAliveSince';
  * control request it forwards). `api/container/server.mjs` removes it from its own env after reading it.
  */
 const CONTROL_SECRET_KEY = 'containerControlSecret';
-export const CONTROL_SECRET_ENV = 'BUILDERFORCE_CONTROL_SECRET';
+const CONTROL_SECRET_ENV = 'BUILDERFORCE_CONTROL_SECRET';
 export const CONTROL_SECRET_HEADER = 'x-bf-control-secret';
 const isControlPath = (pathname: string): boolean => pathname.startsWith('/sandbox/') || pathname === '/web-scan';
 
@@ -58,12 +60,11 @@ const durableReporter = (env: Env, ctx: DoCtx): DurableErrorReporter =>
  *  must read as "no job", not hold the idle handler open (and renew the timer) forever. */
 export const JOB_PROBE_TIMEOUT_MS = 10_000;
 
-export class AgentContainerDO extends Container<Env> {
+export class AgentContainerDO extends ManagedContainerDO {
   /** Bound once here so no call site can forget the runtime override. */
   private readonly reportError: DurableErrorReporter = durableReporter(this.env, this.ctx);
 
-  /** The container's HTTP server listens here (see api/container/server.mjs). */
-  defaultPort = 8080;
+  protected readonly containerKind = 'agent';
 
   /**
    * Keep the container warm briefly after the last request so a follow-up run on the
@@ -79,13 +80,12 @@ export class AgentContainerDO extends Container<Env> {
    */
   sleepAfter = '20m';
 
-  /**
-   * Default for instances that are NOT run sandboxes (web scans must reach arbitrary
-   * targets), and for every instance while enforcement is off. An enforced run sandbox
-   * has this turned off (by the lifecycle's gate, and at construction when it is rebuilt) and has all
-   * its outbound HTTP(S) routed through the allowlist handler.
+  /*
+   * `enableInternet` (ManagedContainerDO) stays true for instances that are NOT run sandboxes
+   * (web scans must reach arbitrary targets), and for every instance while enforcement is off.
+   * An enforced run sandbox has it turned off (by the lifecycle's gate, and at construction when
+   * it is rebuilt) and has all its outbound HTTP(S) routed through the allowlist handler.
    */
-  enableInternet = true;
 
   /**
    * Intercept HTTPS too, so the allowlist sees TLS traffic (the image trusts the platform CA,
@@ -159,9 +159,9 @@ export class AgentContainerDO extends Container<Env> {
     }
   }
 
-  override async onStart(): Promise<void> { await this.egress.onStart(this.enableInternet !== false); }
+  protected override async afterStart(): Promise<void> { await this.egress.onStart(this.enableInternet !== false); }
 
-  override async onStop(): Promise<void> { await this.egress.onStop(); }
+  protected override async afterStop(): Promise<void> { await this.egress.onStop(); }
 
   /**
    * Capture the executionId off `/sandbox/open` so {@link onError} can attribute a hard
@@ -191,7 +191,7 @@ export class AgentContainerDO extends Container<Env> {
         return new Response(null, { status: 204 });
       }
       if (request.method === 'POST' && url.pathname === '/sandbox/open') {
-        const body = (await request.clone().json().catch(() => null)) as OpenBody | null;
+        const body = await readJsonBody<OpenBody>(request.clone());
         if (body && typeof body.executionId === 'number') {
           // An `exec:<id>` sandbox only ever serves run <id>; refuse an open for another run.
           const rollout = this.egress.rollout;

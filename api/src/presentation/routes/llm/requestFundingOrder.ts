@@ -16,7 +16,7 @@ import { resolveFundingOrder, type FundingOrder, type RequestedRoutingMode } fro
 import type { UserId } from '../../../domain/shared/types';
 import type { TenantAccess } from './access';
 
-export interface RequestFundingOrderInput {
+interface RequestFundingOrderInput {
   /** The turn's explicit `routingMode`, when the client sent a valid one. */
   requested?: RequestedRoutingMode;
   /** At least one BYO provider is configured for the tenant. */

@@ -29,7 +29,7 @@ export interface ScoredCandidate<T> {
   score: number;
 }
 
-export interface CutRecallInput<T> {
+interface CutRecallInput<T> {
   env: unknown;
   tenantId: number;
   query: string;

@@ -117,7 +117,7 @@ export async function shouldSkipWeakAttempt(
 }
 
 /** One weak attempt the cascade's verifier judged. */
-export interface CascadeOutcome {
+interface CascadeOutcome {
   tenantId: number;
   executionId: string;
   actionType: string;

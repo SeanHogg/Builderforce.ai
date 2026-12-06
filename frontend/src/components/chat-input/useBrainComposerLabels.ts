@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { brainComposerLabelsFrom, type BrainComposerLabels } from '@seanhogg/builderforce-brain-ui';
+import { meterDefinition } from '@builderforce/consumption-contract';
 import { useChatModeCopy, type ChatModeVocabulary } from '@/lib/brain/useChatModeCopy';
 import { useLabelLookup } from '@/i18n/useLabelLookup';
 import { spendCatalogPath } from './useSpendLabels';
@@ -65,7 +66,7 @@ function composerCatalogPath(scoped: string): string | undefined {
       if (OPTIONS_NOT_FROM_CATALOG.has(key)) return undefined;
       return OPTIONS_PATH[key] ?? `chatInput.${key}`;
     case 'status':
-      if (key.startsWith('meters.')) return `usageMeter.meter.${key.slice('meters.'.length)}`;
+      if (key.startsWith('meters.')) return meterDefinition(key.slice('meters.'.length))?.labelKey;
       return STATUS_PATH[key] ?? `workStatus.${key}`;
     case 'spend':
       return spendCatalogPath(key);

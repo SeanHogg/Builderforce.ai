@@ -79,7 +79,7 @@ const SUPPORT_HINT = /\b(support|incident|outage|hotfix|on[- ]?call|escalation|c
 const INNOVATION_HINT = /\b(new feature|prototype|spike|experiment|innovation|greenfield|mvp|r&d)\b/i;
 const TECH_DEBT_HINT = /\b(tech debt|refactor|cleanup|clean up|deprecat|migrate off|re-?architect|debt)\b/i;
 
-export interface AllocationSignal {
+interface AllocationSignal {
   actionType?: string | null;
   title?: string | null;
   description?: string | null;

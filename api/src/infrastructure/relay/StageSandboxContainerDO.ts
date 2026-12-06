@@ -12,13 +12,14 @@
  *
  * Bound in wrangler.toml as `STAGE_SANDBOX_CONTAINER` (a `[[containers]]`
  * block). One instance per run (`idFromName('stage-sandbox:<runId>')`).
+ *
+ * The runner reaches the public API from the container to claim its run and report
+ * back, so internet stays on (the {@link ManagedContainerDO} default).
  */
-import { Container } from '@cloudflare/containers';
-import type { Env } from '../../env';
+import { ManagedContainerDO } from './ManagedContainerDO';
 
-export class StageSandboxContainerDO extends Container<Env> {
-  /** The container's HTTP server listens here (see stage-sandbox/server.mjs). */
-  defaultPort = 8080;
+export class StageSandboxContainerDO extends ManagedContainerDO {
+  protected readonly containerKind = 'stage-sandbox';
 
   /**
    * Shorter than QaRunnerContainerDO's 10m: a Stage Sandbox run is one-shot per
@@ -28,13 +29,4 @@ export class StageSandboxContainerDO extends Container<Env> {
    * bursty workload.
    */
   sleepAfter = '2m';
-
-  /** The runner reaches the public API from the container to claim its run and
-   *  report back. */
-  enableInternet = true;
-
-  override async onError(error: unknown): Promise<unknown> {
-    console.error('[StageSandboxContainerDO] container error', error);
-    return error;
-  }
 }

@@ -25,7 +25,7 @@ const MODEL_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$/;
 /** provider → its selected bare model ids, in routing order. */
 export type ProviderModelSelections = Partial<Record<LlmProvider, string[]>>;
 
-export type ModelSelectionError = 'invalid_models' | 'too_many_models';
+type ModelSelectionError = 'invalid_models' | 'too_many_models';
 
 /**
  * Validate + de-duplicate a submitted selection, keeping first-seen order. Pure.

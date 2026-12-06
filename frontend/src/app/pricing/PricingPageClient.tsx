@@ -1,5 +1,6 @@
 'use client';
 
+import { isPaidPlan } from '@builderforce/spend-contract';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
@@ -279,7 +280,7 @@ export default function PricingPageClient() {
                   <span style={{ fontSize: 'var(--font-size-eyebrow)', color: 'var(--text-muted)' }}>({sub.billingStatus})</span>
                 )}
               </div>
-              {effectivePlan !== 'free' && sub && (
+              {isPaidPlan(effectivePlan) && sub && (
                 <div className={styles.accountDetails}>
                   {sub.billingCycle && (
                     <div className={styles.accountDetail}>
@@ -314,7 +315,7 @@ export default function PricingPageClient() {
                 </div>
               )}
             </div>
-            {effectivePlan === 'free' || sub?.billingStatus !== 'active' ? (
+            {!isPaidPlan(effectivePlan) || sub?.billingStatus !== 'active' ? (
               <button type="button" onClick={() => addPlanToCart('pro')} className={styles.primaryButton}>
                 {t('upgradePlan')}
               </button>

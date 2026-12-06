@@ -16,6 +16,7 @@
  * It runs ONLY for a question the keyword rules did not match, which on a tenant
  * asking ordinary questions is rare — the keyword path stays free.
  */
+import type { PlanTier } from '@builderforce/spend-contract';
 import { llmProxyForPlan, readProxyChoice } from '../llm/LlmProxyService';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import type { IntentRefiner } from './nlQuery';
@@ -26,7 +27,7 @@ const MAX_TOKENS = 24;
 
 export function gatewayIntentRefiner(
   env: Env,
-  effectivePlan: 'free' | 'pro' | 'teams',
+  effectivePlan: PlanTier,
   premiumOverride = false,
 ): IntentRefiner {
   return async (question: string, allowedKeys: string[]): Promise<string | null> => {

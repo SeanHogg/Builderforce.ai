@@ -34,6 +34,7 @@ import { NETWORK_GLYPHS } from '@/lib/networkGlyph';
 import { PanelTabs } from './PanelTabs';
 import { faultMessage } from '@/lib/apiClient';
 import { usePanelTask } from '@/hooks/usePanelTask';
+import { ManualScheduleNote } from '@/components/ui/ManualScheduleNote';
 export interface CanvasSocialPanelProps {
   /** Put a live feed tile on the board. Same helper the canvas tools use. */
   onAddFeed: (filter: SocialFeedFilter) => Promise<void> | void;
@@ -346,6 +347,7 @@ export function CanvasSocialPanel({ onAddFeed, onAddCampaign, boardMedia, onClos
         <label>
           <span>{t('schedule')}</span>
           <input type="datetime-local" value={scheduledAt} onChange={(event) => setScheduledAt(event.target.value)} />
+          <ManualScheduleNote />
         </label>
         <fieldset className={styles.socialTargetPicker}>
           <legend>{t('targets')}</legend>

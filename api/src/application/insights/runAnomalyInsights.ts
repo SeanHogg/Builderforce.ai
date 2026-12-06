@@ -18,6 +18,7 @@ import { getCacheVersion, getOrSetCached, outcomesVersionKey } from '../../infra
 import type { Db } from '../../infrastructure/database/connection';
 import { executions, runModelOutcomes } from '../../infrastructure/database/schema';
 import { DAY_MS } from '../../domain/shared/time';
+import { millicentsToUsd } from '../../domain/shared/money';
 import { liveExecution } from '../rehearsal/executionMode';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
 import { summarizeRunAnomalies, type RunAnomalyRun, type RunAnomalySummary } from './runAnomalyIssues';
@@ -79,7 +80,7 @@ async function readRuns(db: Db, tenantId: number, days: number, projectId: numbe
       taskId: o.taskId,
       model: o.model,
       at: t.completedAt.getTime(),
-      costUsd: o.costUsdMillicents / 100_000,
+      costUsd: millicentsToUsd(o.costUsdMillicents),
       durationMs: Math.max(0, t.completedAt.getTime() - t.startedAt.getTime()),
       toolFailures: o.toolErrors ?? 0,
     });

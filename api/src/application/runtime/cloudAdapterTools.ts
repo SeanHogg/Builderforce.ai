@@ -22,7 +22,7 @@ import { ANALYZE_CODEBASE_TOOL, withSavedAnalysis } from './cloudAgent/auditAnal
 import { CLOUD_RUN_TENANT_ROLE } from './cloudAgentTools';
 import { recordCloudToolEvent } from './cloudToolEvents';
 
-export interface PlatformToolsArgs {
+interface PlatformToolsArgs {
   env: Env;
   db: Db;
   tenantId: number;
@@ -87,7 +87,7 @@ export function platformTools(a: PlatformToolsArgs): ToolExtension {
   };
 }
 
-export interface ContainArgs {
+interface ContainArgs {
   db: Db;
   tenantId: number;
   executionId: number;

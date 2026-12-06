@@ -19,7 +19,8 @@ import { TenantRole } from '../../domain/shared/types';
 import { NotFoundError } from '../../domain/shared/errors';
 import { PERMISSIONS } from '../../domain/permissions/permissionRegistry';
 import { capabilityState } from '../../application/tenant/capabilityState';
-import { loadReplayPacks, startReplayPackCheckout } from '../../application/commerce/replayPacks';
+import { listPrepaidPacks, startPrepaidPack } from '../../application/billing/prepaidPacks';
+import { replayPackProduct } from '../../application/commerce/replayPackProduct';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { requirePermission } from '../middleware/requirePermission';
 import { parseBody, z } from './requestBody';
@@ -32,7 +33,7 @@ export function createCapabilityRoutes(db: DbHandle): Hono<HonoEnv> {
   // The pack ladder is public pricing (D4): the signed-out listing landing's
   // calculator reads it, so it is registered BEFORE the auth middleware.
   router.get('/session-replay/packs', async (c) => {
-    const packs = await loadReplayPacks(c.env, db);
+    const packs = await listPrepaidPacks(replayPackProduct, c.env, db);
     return c.json(packs.map((pack) => ({ id: pack.id, units: pack.units, amountCents: pack.amountCents })));
   });
 
@@ -55,13 +56,12 @@ export function createCapabilityRoutes(db: DbHandle): Hono<HonoEnv> {
     requirePermission(PERMISSIONS.BILLING_MANAGE),
     async (c) => {
       const body = await parseBody(c, CheckoutBody);
-      const userId = c.get('userId') as string;
-      const started = await startReplayPackCheckout(db, c.env, {
+      const started = await startPrepaidPack(db, c.env, replayPackProduct, {
         tenantId: c.get('tenantId') as number,
-        buyerRef: userId,
-        actorId: userId,
+        userId: c.get('userId') as string,
         packId: c.req.param('packId'),
-        returnUrl: body.returnUrl,
+        appUrl: body.returnUrl,
+        returnTo: body.returnUrl,
       });
       return c.json({ checkoutUrl: started.checkoutUrl });
     },

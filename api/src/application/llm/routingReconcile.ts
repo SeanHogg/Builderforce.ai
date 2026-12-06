@@ -26,6 +26,7 @@ import {
 import { isModelRole, type ModelRole } from '@builderforce/agent-tools';
 import { isCostLeverOn } from '@builderforce/cost-levers';
 import { sortStats, type ActionModelStat, type RoutingTable } from './routingFold';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 
 /** How far back the reconcile aggregates outcomes — keeps the fact scan bounded as
  *  the table grows and lets stale model preferences age out. */
@@ -189,7 +190,7 @@ export async function reconcileRoutingTable(env: Env, db: Db, scope: RoutingScop
         )
         .groupBy(llmActionRatings.actionType, llmActionRatings.resolvedModel)
         // A dead rating table must not cost the router its outcome ranking.
-        .catch(() => [] as Array<{ actionType: string; model: string; up: number; down: number }>),
+        .catch(reportedFallback([] as Array<{ actionType: string; model: string; up: number; down: number }>, { source: 'application/llm/routingReconcile.ts', operation: 'reconcileRoutingTable.ratings' })),
       // The same outcomes by the ROLE their model played — a third grain, and only the
       // rows that recorded one (1169); an unknown role is not evidence about any role.
       outcomesDb
@@ -227,7 +228,8 @@ export async function reconcileRoutingTable(env: Env, db: Db, scope: RoutingScop
       byRole[role] = sortStats(byRole[role]!);
     }
     table = { updatedAt: new Date().toISOString(), byAction, byRole };
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/routingReconcile.ts', operation: 'reconcileRoutingTable' });
     table = emptyTable();
   }
   await setCached(env, routingCacheKey(scope), table, { kvTtlSeconds: 86_400, l1TtlMs: 60_000 });

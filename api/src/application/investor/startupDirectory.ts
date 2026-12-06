@@ -49,7 +49,8 @@ import {
 } from '@builderforce/creation-canvas-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { companies, investmentOpportunities, tenantMembers } from '../../infrastructure/database/schema';
+import { companies, investmentOpportunities } from '../../infrastructure/database/schema';
+import { listTenantRecipients, MANAGER_NOTIFICATION_ROLES } from '../tenant/tenantRecipients';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { fnv1a32 } from '../../domain/shared/strings';
@@ -518,15 +519,7 @@ export async function submitInvestorInquiry(db: Db, env: Env, slug: string, inpu
 
   // Every owner and manager hears about it in-app (and by email where the
   // webhook is configured). Best-effort, exactly as `notify` documents.
-  const recipients = await db
-    .select({ userId: tenantMembers.userId })
-    .from(tenantMembers)
-    .where(and(
-      eq(tenantMembers.tenantId, company.tenantId),
-      eq(tenantMembers.isActive, true),
-      inArray(tenantMembers.role, ['owner', 'manager']),
-    ))
-    .limit(20);
+  const recipients = await listTenantRecipients(db, company.tenantId, MANAGER_NOTIFICATION_ROLES, 20);
   await Promise.all(recipients.map((r) => notify(db, env, {
     userId: r.userId,
     tenantId: company.tenantId,

@@ -52,7 +52,7 @@ const TENANT_CONCURRENCY = 4;
  *  A truncated sweep is LOGGED (never silently capped) so the ceiling is visible. */
 const MAX_TENANTS_PER_SWEEP = 2000;
 
-export interface ByoHealthSweepSummary {
+interface ByoHealthSweepSummary {
   tenantsProbed: number;
   providersProbed: number;
   /** Providers that transitioned healthy → broken this run (what got emailed). */

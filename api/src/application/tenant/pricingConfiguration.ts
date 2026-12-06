@@ -1,11 +1,12 @@
+import type { PlanTier } from '@builderforce/spend-contract';
 import { eq, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { platformPricingConfiguration } from '../../infrastructure/database/schema';
 import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
 
-export type PricingPlanCode = 'free' | 'pro' | 'teams';
-export interface PricingPlanContent {
+type PricingPlanCode = PlanTier;
+interface PricingPlanContent {
   id: PricingPlanCode;
   name: string;
   description: string;
@@ -19,7 +20,7 @@ export interface PricingPlanContent {
   ctaHref: string;
   highlighted: boolean;
 }
-export interface PricingDocument {
+interface PricingDocument {
   currency: string;
   plans: PricingPlanContent[];
   managedAgentHostMonthly: number;
@@ -35,7 +36,7 @@ export interface PricingDocument {
     eligiblePlans: Array<'pro' | 'teams'>;
   };
 }
-export interface PublishedPricingContract extends PricingDocument {
+interface PublishedPricingContract extends PricingDocument {
   publishedAt: string;
   pricing: {
     currency: string;

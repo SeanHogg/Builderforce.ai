@@ -23,7 +23,7 @@ import { usageDatabaseOf } from './usageLedger';
 import type { FactOriginCost } from './projectFactsStore';
 
 /** A chat a memory-first request may act for. */
-export interface AnswerChat {
+interface AnswerChat {
   chatId: number;
   memoryEnabled: boolean;
 }

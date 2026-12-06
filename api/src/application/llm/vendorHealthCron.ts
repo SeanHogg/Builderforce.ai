@@ -15,8 +15,7 @@ import {
   type EmailEnv,
   type LlmHealthChangeRow,
 } from '../../infrastructure/email/EmailService';
-import { users } from '../../infrastructure/database/schema';
-import { eq } from 'drizzle-orm';
+import { listSuperadmins } from '../admin/superadminDirectory';
 import { sendTransactionalEmail } from '../email/sendEmail';
 import type { Env } from '../../env';
 import { persistProbe } from './vendorProbeStore';
@@ -31,7 +30,7 @@ import {
 } from './imageVendors/imageVendorHealthProbe';
 import type { ImageVendorEnv } from './imageVendors';
 
-export interface CronEnv extends VendorEnv, ImageVendorEnv, EmailEnv {
+interface CronEnv extends VendorEnv, ImageVendorEnv, EmailEnv {
   NEON_DATABASE_URL: string;
   NEON_TRANSACTIONAL_DATABASE_URL?: string;
 }
@@ -56,11 +55,8 @@ async function resolveAlertRecipients(
   if (overrideCsv && overrideCsv.trim().length > 0) {
     return overrideCsv.split(',').map((s) => s.trim()).filter(Boolean);
   }
-  const rows = await db
-    .select({ email: users.email })
-    .from(users)
-    .where(eq(users.isSuperadmin, true));
-  return rows.map((r) => r.email).filter((e): e is string => !!e);
+  const admins = await listSuperadmins(db);
+  return admins.map((a) => a.email).filter((e): e is string => !!e);
 }
 
 /**

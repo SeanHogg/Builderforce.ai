@@ -38,7 +38,7 @@ import type { VendorId } from './vendors/types';
 
 /** Minimal shape of the relay binding this module needs — narrower than the DO class so
  *  the LLM layer doesn't take a dependency on the whole relay implementation. */
-export interface HostRelayNamespace {
+interface HostRelayNamespace {
   idFromName(name: string): unknown;
   get(id: unknown): { fetch(input: string, init?: RequestInit): Promise<Response> };
 }

@@ -12,7 +12,7 @@ export interface BaselineFact {
   content: string;
 }
 
-export interface LearningCandidate {
+interface LearningCandidate {
   statement: string;
   factKey: string;
   baselineContent: string | null;
@@ -88,12 +88,12 @@ export function extractCandidate(text: string, baseline: readonly BaselineFact[]
   };
 }
 
-export interface PipelineRunRow {
+interface PipelineRunRow {
   kind: 'run';
   produced: boolean;
 }
 
-export interface PipelineCandidateRow {
+interface PipelineCandidateRow {
   kind: 'candidate';
   contradicts: boolean;
   createdAt: string;

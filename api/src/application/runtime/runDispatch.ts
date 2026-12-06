@@ -3,7 +3,7 @@
  * unlocked it, the approval's id. Read into the contract's `RunTask.dispatch`; written by the approval replay.
  */
 /** Where the board's dispatch of a run came from — the contract's `RunTask.dispatch.source` (PRD 35 §3.2). */
-export type RunDispatchSource = 'board-sweep' | 'lane-entry' | 'chat' | 'manual' | 'ceremony' | 'subagent';
+type RunDispatchSource = 'board-sweep' | 'lane-entry' | 'chat' | 'manual' | 'ceremony' | 'subagent';
 const RUN_DISPATCH_SOURCES: readonly string[] = ['board-sweep', 'lane-entry', 'chat', 'manual', 'ceremony', 'subagent'];
 
 /**

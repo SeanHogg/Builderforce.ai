@@ -28,6 +28,7 @@
  */
 
 import { loadCooledVendors, type CooldownEnv } from '../../infrastructure/auth/cooldownStore';
+import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { CODING_MODEL_POOL } from './modelPool';
 import { vendorForModel, type VendorId } from './vendors';
 
@@ -44,7 +45,7 @@ import { vendorForModel, type VendorId } from './vendors';
  */
 export const POOL_RATE_LIMITED_RATIO = 0.75;
 
-export interface PoolHealth {
+interface PoolHealth {
   /** True when the coding pool has no meaningful headroom left right now. */
   rateLimited: boolean;
   /** Vendors currently benched by {@link loadCooledVendors}. */
@@ -92,7 +93,8 @@ export async function readCodingPoolHealth(env: CooldownEnv): Promise<PoolHealth
   try {
     const cooled = await loadCooledVendors(env, vendors);
     return judgePoolHealth(vendors, cooled);
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/poolHealth.ts', operation: 'readCodingPoolHealth' });
     return { rateLimited: false, cooledVendors: [], totalVendors: vendors.length };
   }
 }

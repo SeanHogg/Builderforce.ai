@@ -1,10 +1,10 @@
 /**
  * SETTLING AND REFUNDING SESSION-REPLAY PACKS (PRD 33 §8 S6 / D4).
  *
- * {@link completeReplayPack} / {@link settleReplayPack} read the checkout BACK from
- * the processor (`verifyPaidCheckout`) and only then write the order and credit
- * `replay_recordings`. The credit is keyed on `replay-pack:${checkoutSessionId}`,
- * so the redirect and the webhook (`ONE_OFF_SETTLERS['replay_pack']`) land on one
+ * Settling is the shared pack flow (`billing/prepaidPacks.ts`, entry
+ * `replayPackProduct.ts`): it reads the checkout BACK from the processor, then
+ * {@link insertPaidOrder} writes the order and the wallet is credited under
+ * {@link replayPackCreditReference}, so the redirect and the webhook land on one
  * ledger row. The money agreement is the `orders` row (`total_cents`); no
  * `usd_cents` entry is written on the tenant account (that denomination is
  * payout-shaped and would look like cash to send).
@@ -21,26 +21,17 @@ import type { Env } from '../../env';
 import { orderLineItems, orders } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { registerObject } from '../kernel/ObjectRegistry';
-import { verifyPaidCheckout, assertCovers } from '../finance/verifiedCheckout';
 import { recordReplayTrace, REPLAY_TRACE_VERBS } from '../replay/replayTrace';
-import { loadReplayCatalog, replayPack, type ReplayPack } from './replayCatalog';
-import {
-  creditReplayPack,
-  loadGrantRows,
-  refundReplayCredits,
-  remainingOfGrant,
-  replayWalletSnapshot,
-} from './replayWallet';
-import { REPLAY_PACK_KIND, ReplayCommerceError } from './replayPacks';
+import type { ReplayPack } from './replayCatalog';
+import { refundReplayCredits, replayWallet, replayWalletSnapshot } from './replayWallet';
+import { ReplayCommerceError } from './replayPacks';
 
 /** Order numbers this module writes start with this — the refund registry's key. */
 export const REPLAY_PACK_ORDER_PREFIX = 'RP-';
 
-const refuse = (message: string, status: 400 | 403 | 404 = 400) => new ReplayCommerceError(message, status);
-
 export const replayPackCreditReference = (checkoutSessionId: string) => `replay-pack:${checkoutSessionId}`;
 
-async function insertPaidOrder(
+export async function insertPaidOrder(
   db: Db,
   env: Env,
   input: {
@@ -108,90 +99,6 @@ async function insertPaidOrder(
   return { id: inserted.id, created: true };
 }
 
-export async function completeReplayPack(
-  db: Db,
-  env: Env,
-  input: { tenantId: number; checkoutSessionId: string; now?: Date },
-): Promise<{ applied: boolean; creditedUnits: number; credits: number; orderId: number | null }> {
-  const verified = await verifyPaidCheckout(env, {
-    checkoutSessionId: input.checkoutSessionId,
-    purchaseKind: REPLAY_PACK_KIND,
-    owner: { tenantId: input.tenantId },
-    messages: {
-      notConfigured: 'Payments are not configured',
-      notFound: 'That payment could not be found',
-      notPaid: 'That payment has not completed',
-      wrongKind: 'That payment was not for a session-replay pack',
-      notYours: 'That payment belongs to a different workspace',
-    },
-    refuse,
-  });
-
-  const catalog = await loadReplayCatalog(env, db);
-  const pack = replayPack(verified.metadata.packId ?? '', catalog.packs);
-  if (!pack) throw refuse('That recording pack no longer exists', 404);
-  assertCovers(verified, pack.amountCents, 'That payment did not cover the recording pack', refuse);
-
-  const order = await insertPaidOrder(db, env, {
-    tenantId: input.tenantId,
-    buyerRef: verified.metadata.buyerRef ?? null,
-    pack,
-    checkoutSessionId: input.checkoutSessionId,
-    catalogItemId: catalog.listingId,
-  });
-
-  const applied = await creditReplayPack(db, env, {
-    tenantId: input.tenantId,
-    units: pack.units,
-    reference: replayPackCreditReference(input.checkoutSessionId),
-    packId: pack.id,
-    paymentRef: verified.paymentRef,
-    now: input.now,
-  });
-
-  if (applied) {
-    await recordReplayTrace(env, db, {
-      tenantId: input.tenantId,
-      verb: REPLAY_TRACE_VERBS.paymentCompleted,
-      summary: `Paid ${pack.id} (${pack.units} recordings)`,
-      metadata: {
-        packId: pack.id,
-        checkoutSessionId: input.checkoutSessionId,
-        paymentRef: verified.paymentRef,
-        orderId: order.id,
-        amountCents: pack.amountCents,
-        units: pack.units,
-      },
-    });
-    await recordReplayTrace(env, db, {
-      tenantId: input.tenantId,
-      verb: REPLAY_TRACE_VERBS.creditsAdded,
-      summary: `Credited ${pack.units} recordings`,
-      metadata: { packId: pack.id, checkoutSessionId: input.checkoutSessionId, units: pack.units },
-    });
-  }
-
-  const snapshot = await replayWalletSnapshot(db, env, input.tenantId, { now: input.now });
-  return { applied, creditedUnits: pack.units, credits: snapshot.credits, orderId: order.id };
-}
-
-/**
- * Webhook settler — the `ONE_OFF_SETTLERS[REPLAY_PACK_KIND]` row. Returns null when
- * the signed metadata names no tenant (unretryable — acknowledged).
- */
-export async function settleReplayPack(
-  db: Db,
-  env: Env,
-  settlement: { checkoutSessionId: string; tenantId?: number; metadata: Record<string, string> },
-): Promise<boolean | null> {
-  const tenantId = settlement.tenantId ?? Number(settlement.metadata.tenantId);
-  if (!Number.isInteger(tenantId) || tenantId <= 0) return null;
-  return (await completeReplayPack(db, env, {
-    tenantId,
-    checkoutSessionId: settlement.checkoutSessionId,
-  })).applied;
-}
-
 export async function refundReplayPack(
   db: Db,
   env: Env,
@@ -205,8 +112,7 @@ export async function refundReplayPack(
   if (!order) throw new ReplayCommerceError('That recording pack purchase was not found', 404);
 
   const now = input.now ?? new Date();
-  const rows = await loadGrantRows(db, input.tenantId);
-  const remainder = remainingOfGrant(rows, replayPackCreditReference(input.checkoutSessionId), now);
+  const remainder = await replayWallet.remainingOfGrant(db, input.tenantId, replayPackCreditReference(input.checkoutSessionId), now);
 
   let unitsReturned = 0;
   let wrote = false;

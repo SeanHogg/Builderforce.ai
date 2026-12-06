@@ -39,7 +39,7 @@
 import type { RuntimeService } from './RuntimeService';
 
 /** The plain execution shape both the evaluator and the breaker read. */
-export type PlainExecution = ReturnType<Awaited<ReturnType<RuntimeService['listByTask']>>[number]['toPlain']>;
+type PlainExecution = ReturnType<Awaited<ReturnType<RuntimeService['listByTask']>>[number]['toPlain']>;
 
 export interface ExecutionReadMemo {
   /**

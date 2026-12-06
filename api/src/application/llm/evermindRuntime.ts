@@ -295,7 +295,7 @@ export function buildEvermindCompletion(
 /** Upper bound on frames returned per request (keeps the response payload bounded). */
 const MAX_MEDIA_FRAMES = 64;
 
-export interface EvermindMediaGenerateOptions {
+interface EvermindMediaGenerateOptions {
   /** Text conditioning (only used when the model has a text region + tokenizer). */
   prompt?: string;
   /** Cap on frames to return. Default 1 (image) / 16 (video), hard-capped at 64. */
@@ -306,7 +306,7 @@ export interface EvermindMediaGenerateOptions {
   seed?: number;
 }
 
-export interface EvermindMediaGeneration {
+interface EvermindMediaGeneration {
   modality: 'video' | 'image';
   width: number;
   height: number;

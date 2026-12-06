@@ -24,7 +24,7 @@ export const HOST_CLAIM_WINDOW_MS = 10_000;
 /** Milliseconds the dispatch will wait for the withdraw when it has no `waitUntil` to hand it to. */
 export const WITHDRAW_TIMEOUT_MS = 2_000;
 
-export interface ClaimWindowOptions {
+interface ClaimWindowOptions {
   windowMs?: number;
   /** Called once when the window expires without an ack - withdraw the run from the host. */
   onTimeout?: () => Promise<unknown>;

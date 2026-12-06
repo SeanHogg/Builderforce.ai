@@ -44,7 +44,7 @@ export async function invalidateMcpToolsCache(env: Env, tenantId: number): Promi
 }
 
 /** A registered extension as returned to the portal — never includes the secret. */
-export interface McpExtensionView {
+interface McpExtensionView {
   id: string;
   name: string;
   serverUrl: string;

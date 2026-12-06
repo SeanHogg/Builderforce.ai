@@ -32,7 +32,7 @@ import { vendorForModel } from './vendors';
 import { loadDemotedVendors, type VendorHealthEnv } from './vendors/vendorHealth';
 
 /** What the tenant connected and how they ranked it — read off their credentials. */
-export interface ByoSeedAccounts {
+interface ByoSeedAccounts {
   /** Gateway vendor ids the tenant serves from their own account this call. */
   connectedByo: ReadonlySet<string>;
   /** The tenant's precedence as ordered vendor ids (`byoVendorPriorityOrder`). */
@@ -45,7 +45,7 @@ export interface ByoSeedAccounts {
 }
 
 /** What this call is, and what is known about the vendors right now. */
-export interface ByoSeedCall {
+interface ByoSeedCall {
   /** An agentic tool-loop turn — which flagship heads a vendor's group. */
   agentic: boolean;
   role?: ModelRole;
@@ -59,7 +59,7 @@ export interface ByoSeedCall {
   latency?: LatencyGuardInput;
 }
 
-export interface ByoSeedOrder {
+interface ByoSeedOrder {
   /** Before the role order: the tenant's precedence merged with the connections. */
   merged: string[];
   /** THE order the gateway seeds with. */

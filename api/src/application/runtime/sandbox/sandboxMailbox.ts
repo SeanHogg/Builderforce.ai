@@ -16,7 +16,7 @@
 import { sandboxGitOver, sandboxJobsOver, toCheckVerdict, toShellResult, type RunSandbox, type SandboxJobPath, type SandboxFsRequest, type SandboxFsResult, type SandboxRunReply } from './runSandbox';
 
 /** One request the runner serves: the same paths the container's HTTP transport answers. */
-export interface SandboxMailRequest {
+interface SandboxMailRequest {
   id: string;
   path: '/sandbox/fs' | '/sandbox/run' | '/sandbox/checks' | '/sandbox/git' | SandboxJobPath;
   body: Record<string, unknown>;

@@ -76,7 +76,7 @@ export function candidateFingerprint(c: CandidateInputs): string {
 
 interface Entry { f: string; u: number }
 
-export interface BlockMemo {
+interface BlockMemo {
   /** True when this candidate was blocked with the same inputs and the ceiling has not passed. */
   isFresh(taskId: number, fingerprint: string, nowMs: number): boolean;
   /** Remember a block (or forget the task when the verdict must not be memoised). */

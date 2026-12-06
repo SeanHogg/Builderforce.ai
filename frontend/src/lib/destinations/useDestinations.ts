@@ -1,3 +1,4 @@
+import type { PlanTier } from '@builderforce/spend-contract';
 import { useMemo } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { getStoredTenant } from '@/lib/auth';
@@ -39,7 +40,7 @@ export interface GatedDestination extends Destination {
   /** True when the route's own API gate would refuse this tenant today. */
   locked: boolean;
   /** The lowest plan that unlocks it — only set when `locked`. */
-  requiredPlan?: 'free' | 'pro' | 'teams';
+  requiredPlan?: PlanTier;
 }
 
 /**

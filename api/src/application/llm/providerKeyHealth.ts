@@ -32,7 +32,7 @@ import type { VendorId } from './vendors/types';
 
 /** Every status the read may answer. `local_egress_required` is the one that is NOT a
  *  verdict on the credential — nothing was presented to judge. */
-export type ProviderKeyHealthStatus =
+type ProviderKeyHealthStatus =
   | 'not_connected'
   | 'capacity'
   | 'needs_attention'
@@ -51,7 +51,7 @@ export function providerRequiresLocalEgress(provider: LlmProvider, authType: Pro
   return vendorRequiresLocalEgress(byoVendorIdFor(provider, authType) as VendorId);
 }
 
-export interface ProviderKeyHealthFacts {
+interface ProviderKeyHealthFacts {
   /** A credential row exists for this provider. */
   configured: boolean;
   /** The stored credential resolved into something the gateway could present. */
@@ -103,7 +103,7 @@ export function withOtherWorkspaceVerdict(
   return status === 'not_connected' && connectedElsewhere ? 'other-workspace' : status;
 }
 
-export interface ProviderKeyHealthInputs {
+interface ProviderKeyHealthInputs {
   details: ProviderKeySummary[];
   creds: TenantLlmCredentials;
   authAlert: ProviderAuthAlert | null;

@@ -26,7 +26,7 @@ import { recordWrittenHash, type WrittenFileHashes } from './writtenFileHashes';
 
 const NO_CREDENTIAL = 'repository credential delegation is absent, expired, or revoked';
 
-export interface CloudRepoArgs {
+interface CloudRepoArgs {
   env: Env;
   db: Db;
   tenantId: number;

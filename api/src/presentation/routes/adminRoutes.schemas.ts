@@ -111,7 +111,7 @@ export const DiscountCodePatchBody = z.object({
 // ── Tenant limits ────────────────────────────────────────────────────────────
 // null clears the override, -1 is unlimited; the handlers enforce the integer rule.
 
-export const TokenLimitOverrideBody = z.object({ tokenDailyLimitOverride: z.number().nullish() });
+export const TokenLimitOverrideBody = z.object({ tenantUsageOverride: z.number().nullish() });
 export const PaidOverflowCapBody = z.object({ paidOverflowDailyCap: z.number().nullish() });
 export const PremiumCapBody = z.object({ premiumDailyCap: z.number().nullish() });
 export const ImageCreditsLimitBody = z.object({ imageCreditsDailyLimit: z.number().nullish() });

@@ -54,7 +54,7 @@ describe('tenantIngestionBytesByProvider', () => {
 describe('enforceIngestionCap', () => {
   it('free tenant under the monthly cap → allowed', async () => {
     const db = mockDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [{ used: 1_000 }],
     ]);
     expect(await enforceIngestionCap(db, 1)).toEqual({ allowed: true });
@@ -62,7 +62,7 @@ describe('enforceIngestionCap', () => {
 
   it('free tenant over the 50MB cap → blocked with plan + numbers', async () => {
     const db = mockDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: null }],
       [{ used: 60_000_000 }],
     ]);
     const r = await enforceIngestionCap(db, 1);
@@ -76,14 +76,14 @@ describe('enforceIngestionCap', () => {
 
   it('teams tenant → unlimited, allowed without a usage scan', async () => {
     const db = mockDb([
-      [{ plan: 'teams', billingStatus: 'active', trialEndsAt: null, tokenDailyLimitOverride: null }],
+      [{ plan: 'teams', billingStatus: 'active', trialEndsAt: null, tenantUsageOverride: null }],
     ]);
     expect(await enforceIngestionCap(db, 1)).toEqual({ allowed: true });
   });
 
   it('superadmin-unlimited tenant (override -1) → allowed regardless of usage', async () => {
     const db = mockDb([
-      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tokenDailyLimitOverride: -1 }],
+      [{ plan: 'free', billingStatus: 'none', trialEndsAt: null, tenantUsageOverride: -1 }],
     ]);
     expect(await enforceIngestionCap(db, 1)).toEqual({ allowed: true });
   });

@@ -143,7 +143,7 @@ export async function beginMcpOAuthConnect(
   return { ok: true, authorizeUrl: buildAuthorizeUrl(registration, { redirectUri: args.redirectUri, state, codeChallenge }) };
 }
 
-export type McpCallbackResult =
+type McpCallbackResult =
   | { ok: true; returnTo: string }
   | { ok: false; reason: 'invalid_state' | 'no_pending_consent' | 'exchange_failed'; returnTo: string | null; message: string };
 

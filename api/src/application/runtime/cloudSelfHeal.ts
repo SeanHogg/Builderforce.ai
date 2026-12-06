@@ -44,10 +44,10 @@ import { markReaperRequeued, wasReaperRequeued, parseCloudAgentRef } from './clo
 import { recordCloudToolEvent } from './cloudToolEvents';
 import { cloudRunnerStub } from './cloudRunnerStub';
 
-export type SelfHealOutcome = 'requeued' | 'ineligible';
+type SelfHealOutcome = 'requeued' | 'ineligible';
 
 /** Everything the durable executor needs to resume a run, + the eligibility inputs. */
-export interface SelfHealInput {
+interface SelfHealInput {
   executionId: number;
   tenantId: number;
   projectId: number;
@@ -61,7 +61,7 @@ export interface SelfHealInput {
 
 /** The body the durable runner's `/start` expects — the dispatch contract, kept in
  *  ONE place so the cron reaper and the drizzle self-heal agree on its shape. */
-export interface DurableStartBody {
+interface DurableStartBody {
   executionId: number;
   tenantId: number;
   projectId: number;

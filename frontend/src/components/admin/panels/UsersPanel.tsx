@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminApi, type AdminUser, type AdminTenant } from '@/lib/adminApi';
 import { ViewToggle, type ViewMode } from '@/components/ViewToggle';
 import UserDetailDrawer from '@/components/UserDetailDrawer';
 import { useEmulationLauncher } from '@/components/admin/EmulationLauncher';
-import { AdminError, AdminLoading, errText } from '@/components/admin/adminShared';
+import { AdminError, AdminLoading, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
 
 /**
@@ -42,29 +42,15 @@ export default function UsersPanel() {
   const t = useTranslations('admin');
   const { startEmulation } = useEmulationLauncher();
 
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [tenants, setTenants] = useState<AdminTenant[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { data, loading, error, reload } = useAdminData(async () => {
+    const [u, t] = await Promise.all([adminApi.users(), adminApi.tenants()]);
+    return { users: u as AdminUser[], tenants: t as AdminTenant[] };
+  });
+  const users = data?.users ?? [];
+  const tenants = data?.tenants ?? [];
 
   const [usersViewMode, setUsersViewMode] = useState<ViewMode>('table');
   const [drawerUser, setDrawerUser] = useState<AdminUser | null>(null);
-
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError('');
-    Promise.all([adminApi.users(), adminApi.tenants()])
-      .then(([u, t]) => {
-        setUsers(u);
-        setTenants(t);
-      })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
 
   if (loading && users.length === 0) return <AdminLoading />;
 

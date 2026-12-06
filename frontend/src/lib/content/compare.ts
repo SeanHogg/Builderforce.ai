@@ -8,7 +8,6 @@
  * (`compare.competitors.<key>`). Vendor names are proper nouns and stay here.
  */
 
-import vendorFactSources from './compareVendorFactSources.json';
 
 export interface CompetitorCol {
   /** Stable column key — the key a comparison row's `values` map is written under. */
@@ -187,37 +186,11 @@ export function compareLeafGaps(): string[] {
   ];
 }
 
-/* ════════════════════ VENDOR-FACT SOURCES ════════════════════ */
-
-/**
- * A sourced record for ONE catalog key under `compare.` whose copy states a
- * vendor-specific fact (a price, percentage, user count or version number).
- * Comparison copy is criteria-first; a vendor fact is the exception and needs a
- * primary source, the date it was observed, who reviewed it, and a review
- * deadline no more than 30 days after the observation.
- *
- * `scripts/check-compare-vendor-facts.mjs` fails any such sentence without a
- * record here, and fails a record whose `reviewBy` has passed. The list is empty
- * on purpose: today's comparison copy states no vendor fact.
+/*
+ * Vendor-fact sources are DATA only: `compareVendorFactSources.json` (records of key, source,
+ * observed, reviewer, reviewBy) is read by `scripts/check-compare-vendor-facts.mjs`; the app never
+ * reads it at runtime.
  */
-export interface CompareVendorFactSource {
-  /** Catalog key, e.g. `compare.competitors.devin.summary`. Applies to every locale. */
-  key: string;
-  /** Primary source URL (the vendor's own pricing/docs page). */
-  source: string;
-  /** ISO date (YYYY-MM-DD) the fact was observed at `source`. */
-  observed: string;
-  reviewer: string;
-  /** ISO date; must be at most 30 days after `observed`. */
-  reviewBy: string;
-}
-
-/**
- * The records live in `compareVendorFactSources.json` so the CI guard reads
- * them as data. Expiry deliberately fails CI on the `reviewBy` date (consistent
- * with MARKETING_CLAIMS): a stale vendor fact must be re-observed or rewritten.
- */
-export const COMPARE_VENDOR_FACT_SOURCES: readonly CompareVendorFactSource[] = vendorFactSources;
 
 /** Slug -> competitor column key, for `/compare/{slug}` route resolution. */
 export const COMPETITOR_SLUG_TO_KEY: Record<string, string> = Object.fromEntries(

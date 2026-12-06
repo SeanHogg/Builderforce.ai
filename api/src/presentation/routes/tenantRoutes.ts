@@ -377,7 +377,7 @@ export function createTenantRoutes(tenantService: TenantService, db: Db): Hono<H
     if (baseSubscription.billingStatus !== TenantBillingStatus.ACTIVE || baseSubscription.effectivePlan === TenantPlan.FREE) {
       return c.json({ error: 'Business Phone requires an active Pro or Teams plan' }, 403);
     }
-    const appUrl = c.env.APP_URL ?? 'https://builderforce.ai';
+    const appUrl = resolveAppBaseUrl(c.env);
     const activationCents = Math.round(pricing.businessPhone.activation * 100);
     const monthlyCents = Math.round(pricing.businessPhone.monthly * 100);
     const [cart] = await db.insert(carts).values({ tenantId, buyerRef: c.get('userId') as string, currency: pricing.currency, subtotalCents: activationCents + monthlyCents, totalCents: activationCents + monthlyCents }).returning({ id: carts.id });
@@ -418,7 +418,7 @@ export function createTenantRoutes(tenantService: TenantService, db: Db): Hono<H
       quantity,
     );
     if (blocked) return c.json({ error: blocked.error }, blocked.status);
-    const appUrl = c.env.APP_URL ?? 'https://builderforce.ai';
+    const appUrl = resolveAppBaseUrl(c.env);
     const monthlyCents = Math.round(pricing.pricing.managedAgentHost.perAgentHostMonthly * 100);
     const [cart] = await db.insert(carts).values({
       tenantId,
@@ -488,7 +488,7 @@ export function createTenantRoutes(tenantService: TenantService, db: Db): Hono<H
       return c.json({ error: 'seats (≥1) is required for the Teams plan' }, 400);
     }
 
-    const appUrl = c.env.APP_URL ?? 'https://builderforce.ai';
+    const appUrl = resolveAppBaseUrl(c.env);
     const discount = body.discountCode
       ? await reserveDiscount(db, {
           tenantId,
@@ -613,7 +613,7 @@ export function createTenantRoutes(tenantService: TenantService, db: Db): Hono<H
     }
     if (!billingEmail) return c.json({ error: 'billingEmail is required' }, 400);
 
-    const appUrl = c.env.APP_URL ?? 'https://builderforce.ai';
+    const appUrl = resolveAppBaseUrl(c.env);
     const payment = buildPaymentProvider(c.env);
     const result = await payment.createCardValidationSession({
       tenantId,

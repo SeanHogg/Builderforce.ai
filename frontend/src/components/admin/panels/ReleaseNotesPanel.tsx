@@ -7,7 +7,7 @@
  * notes the digest has already sent, so an edit after a send is a conscious choice.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   adminApi,
@@ -15,7 +15,7 @@ import {
   type AdminReleaseNoteCategory,
   type ReleaseDigestResult,
 } from '@/lib/adminApi';
-import { errText, AdminError, AdminLoading } from '@/components/admin/adminShared';
+import { errText, AdminError, AdminLoading, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
 import { Select } from '@/components/Select';
 import { useConfirm } from '@/components/ConfirmProvider';
@@ -47,33 +47,14 @@ export default function ReleaseNotesPanel() {
   const tCat = useTranslations('whatsNew');
   const confirm = useConfirm();
 
-  const [notes, setNotes] = useState<AdminReleaseNote[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [initialLoaded, setInitialLoaded] = useState(false);
-  const [error, setError] = useState('');
+  const { data, loading, error, reload, setError } = useAdminData<AdminReleaseNote[]>(() => adminApi.releaseNotes());
+  const notes = data ?? [];
   const [busy, setBusy] = useState(false);
   const [digestResult, setDigestResult] = useState<ReleaseDigestResult | null>(null);
 
   // The editor: an id (existing) or null (new), plus the working fields.
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
-
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      setNotes(await adminApi.releaseNotes());
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setLoading(false);
-      setInitialLoaded(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
 
   const resetEditor = () => {
     setEditingId(null);
@@ -194,7 +175,7 @@ export default function ReleaseNotesPanel() {
     }
   };
 
-  if (loading && !initialLoaded) return <AdminLoading />;
+  if (loading && !data) return <AdminLoading />;
 
   const canSave = draft.version.trim() !== '' && draft.title.trim() !== '';
   const unsentCount = notes.filter((n) => n.publishedAt && !n.emailedAt).length;

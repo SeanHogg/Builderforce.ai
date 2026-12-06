@@ -15,9 +15,9 @@ const CONTAINER_ORIGIN = 'https://agent-container';
 /** Total time `run_verify` may spend in the container, across its commands. */
 export const VERIFY_BUDGET_MS = 90_000;
 
-export type PreviewControlPath = '/sandbox/preview/logs' | '/sandbox/preview/restart';
+type PreviewControlPath = '/sandbox/preview/logs' | '/sandbox/preview/restart';
 
-export type PreviewControlReply = { ok: boolean; error?: string; [key: string]: unknown };
+type PreviewControlReply = { ok: boolean; error?: string; [key: string]: unknown };
 
 /** One call to the preview's control surface; a container without the preview answers `no_preview`. */
 export async function postPreviewControl(

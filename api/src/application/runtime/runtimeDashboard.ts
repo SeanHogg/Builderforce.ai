@@ -40,7 +40,7 @@ interface AgentHostStats {
   lastExecutionAt: string | null;
 }
 
-export interface RuntimeDashboard {
+interface RuntimeDashboard {
   tenantId: number;
   window: { sampledExecutions: number; limit: number };
   totals: {

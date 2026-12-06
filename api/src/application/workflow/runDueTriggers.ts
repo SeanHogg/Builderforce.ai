@@ -14,12 +14,12 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * "due rows" query that returns nothing).
  */
 
-import { and, eq, inArray, isNotNull, lte } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import { workflowDefinitions, workflowTriggers } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { parseDefinition } from '../../domain/workflowGraph';
-import { safeNextCronTime } from './safeNextCronTime';
+import { armNextRun, rearmSchedule, selectDue } from '../schedule/dueSchedules';
+import { WORKFLOW_TRIGGER_SCHEDULES } from '../schedule/dueScheduleKinds';
 import { configString, configPositiveInt } from '../../domain/workflowTriggers';
 import { instantiateWorkflowRun, type RunTarget } from './instantiateRun';
 import { fetchFeedItems, type FeedItem } from './rssFeed';
@@ -72,14 +72,10 @@ async function runScheduleTrigger(db: Db, row: typeof workflowTriggers.$inferSel
     status = result.ok ? `ok: ${result.workflowId}` : `error: ${result.error}`;
   }
 
-  const armed = cron ? safeNextCronTime(cron, now, tz, 'application/workflow/runDueTriggers.ts') : { next: null };
+  const armed = armNextRun(WORKFLOW_TRIGGER_SCHEDULES, cron, tz, now, 'application/workflow/runDueTriggers.ts');
   // A malformed cron disarms the row (null next_run_at is never selected as due).
-  if ('invalid' in armed) status = 'error: invalid cron';
-  const nextRunAt = 'invalid' in armed ? null : armed.next;
-  await db
-    .update(workflowTriggers)
-    .set({ lastRunAt: now, lastStatus: status.slice(0, 32), nextRunAt, updatedAt: now })
-    .where(eq(workflowTriggers.id, row.id));
+  if (armed.invalid) status = 'error: invalid cron';
+  await rearmSchedule(db, WORKFLOW_TRIGGER_SCHEDULES, row, { now, armed, set: { lastStatus: status.slice(0, 32) } });
   return status;
 }
 
@@ -88,15 +84,12 @@ async function runRssTrigger(db: Db, row: typeof workflowTriggers.$inferSelect, 
   const config = JSON.parse(row.config || '{}') as Record<string, unknown>;
   const feedUrl = configString(config, 'feedUrl');
   const pollMinutes = configPositiveInt(config, 'pollMinutes') ?? DEFAULT_RSS_POLL_MINUTES;
-  const nextRunAt = new Date(now.getTime() + pollMinutes * 60_000);
+  const armed = { nextRunAt: new Date(now.getTime() + pollMinutes * 60_000), invalid: false };
 
   let status = 'ok: no new items';
   if (!feedUrl) {
     status = 'error: no feedUrl';
-    await db
-      .update(workflowTriggers)
-      .set({ lastRunAt: now, lastStatus: status.slice(0, 32), nextRunAt, updatedAt: now })
-      .where(eq(workflowTriggers.id, row.id));
+    await rearmSchedule(db, WORKFLOW_TRIGGER_SCHEDULES, row, { now, armed, set: { lastStatus: status.slice(0, 32) } });
     return status;
   }
 
@@ -105,10 +98,7 @@ async function runRssTrigger(db: Db, row: typeof workflowTriggers.$inferSelect, 
     items = await fetchFeedItems(feedUrl);
   } catch (e) {
     status = `error: ${e instanceof Error ? e.message : 'fetch failed'}`;
-    await db
-      .update(workflowTriggers)
-      .set({ lastRunAt: now, lastStatus: status.slice(0, 32), nextRunAt, updatedAt: now })
-      .where(eq(workflowTriggers.id, row.id));
+    await rearmSchedule(db, WORKFLOW_TRIGGER_SCHEDULES, row, { now, armed, set: { lastStatus: status.slice(0, 32) } });
     return status;
   }
 
@@ -144,10 +134,7 @@ async function runRssTrigger(db: Db, row: typeof workflowTriggers.$inferSelect, 
     }
   }
 
-  await db
-    .update(workflowTriggers)
-    .set({ lastRunAt: now, lastStatus: status.slice(0, 32), nextRunAt, cursor: newCursor, updatedAt: now })
-    .where(eq(workflowTriggers.id, row.id));
+  await rearmSchedule(db, WORKFLOW_TRIGGER_SCHEDULES, row, { now, armed, set: { lastStatus: status.slice(0, 32), cursor: newCursor } });
   return status;
 }
 
@@ -162,17 +149,7 @@ export async function runDueTriggers(env: SchedulerEnv): Promise<SweepResult> {
   const db = buildDatabase(env as unknown as Parameters<typeof buildDatabase>[0]);
   const now = new Date();
 
-  const due = await db
-    .select()
-    .from(workflowTriggers)
-    .where(
-      and(
-        eq(workflowTriggers.enabled, true),
-        inArray(workflowTriggers.triggerType, ['schedule', 'rss']),
-        isNotNull(workflowTriggers.nextRunAt),
-        lte(workflowTriggers.nextRunAt, now),
-      ),
-    );
+  const due = await selectDue(db, WORKFLOW_TRIGGER_SCHEDULES, now);
 
   let fired = 0;
   let errors = 0;

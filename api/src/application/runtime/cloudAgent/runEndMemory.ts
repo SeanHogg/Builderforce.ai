@@ -29,7 +29,7 @@ import { recordCloudToolEvent } from '../cloudToolEvents';
 import { recordVerifyEvents, type InRunVerifyOutcome } from '@builderforce/agent-run';
 
 /** Where a run's verify verdict is recorded. */
-export interface RunVerifyAudit {
+interface RunVerifyAudit {
   db: Db;
   tenantId: number;
   executionId: number | null;
@@ -86,7 +86,7 @@ export async function recordRunVerifyEvents(
   return { started };
 }
 
-export interface RunMemoryCommitInput {
+interface RunMemoryCommitInput {
   db: Db;
   env: Env;
   tenantId: number;

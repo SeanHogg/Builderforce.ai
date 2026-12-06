@@ -29,7 +29,7 @@ import type { ProxyRuntime } from './proxyConfig';
  */
 const ALL_COOLED_PROBE_LIMIT = 3;
 
-export interface EmptyChainContext {
+interface EmptyChainContext {
   body: ChatCompletionRequest;
   requestHeaders?: Record<string, string>;
   signal?: AbortSignal;

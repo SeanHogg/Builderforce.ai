@@ -20,6 +20,9 @@ export const PUSH_CHUNK_EVENTS = 25;
 /** Retries after the first attempt of a chunk that hit a deadlock / serialization failure. */
 export const CHUNK_CONFLICT_RETRIES = 2;
 
+/** Base of the shared retry backoff between those attempts — small: a deadlock victim clears in milliseconds. */
+export const CHUNK_CONFLICT_BASE_DELAY_MS = 10;
+
 /** What the apply step needs of a chunk's transaction. */
 export type SyncChunkUnit = Pick<SyncBatchUnit, 'savepoint' | 'references'>;
 
@@ -82,10 +85,4 @@ export function isTransactionConflict(error: unknown): boolean {
   const pg = pgErrorOf(error);
   if (pg?.code === '40P01' || pg?.code === '40001') return true;
   return /deadlock detected|could not serialize access/i.test(chainText(error));
-}
-
-/** Small jittered pause before retry `attempt` (1-based). */
-export function conflictBackoff(attempt: number): Promise<void> {
-  const ms = 10 * attempt + Math.random() * 20;
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

@@ -52,7 +52,7 @@ const MODEL_FAMILY_PREFIX = /^(gpt|claude|gemini|llama|mistral|mixtral|grok|deep
 const MODEL_ID_ISSUE = 'agent-model-id';
 
 /** The typed codes a refusal carries. */
-export type RuntimeAgentsCode =
+type RuntimeAgentsCode =
   | 'invalid-argument'
   | 'invalid-agent-id'
   | 'manifest-missing'
@@ -63,7 +63,7 @@ export type RuntimeAgentsCode =
   | 'runtime-unavailable';
 
 /** What `start` hands the host: the declaration reduced to what a run needs, by role. */
-export interface RuntimeAgentStartInput {
+interface RuntimeAgentStartInput {
   projectId: number;
   agentId: string;
   task: string;
@@ -75,7 +75,7 @@ export interface RuntimeAgentStartInput {
 }
 
 /** Which project a run call is on behalf of, so the host can refuse a run from another project. */
-export interface RuntimeAgentsScope {
+interface RuntimeAgentsScope {
   projectId: number;
 }
 
@@ -87,7 +87,7 @@ export interface RuntimeAgentsPort {
   status(runId: string, scope: RuntimeAgentsScope): Promise<unknown>;
 }
 
-export interface RuntimeAgentsToolDeps {
+interface RuntimeAgentsToolDeps {
   /** The CATALOG's tool keys, read at call time (the catalog contains these very tools). */
   catalogKeys: () => ReadonlySet<string>;
   port?: RuntimeAgentsPort;

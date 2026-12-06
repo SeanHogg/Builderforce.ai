@@ -1,41 +1,28 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminApi, type AdminPrivacyRequest } from '@/lib/adminApi';
 import { Select } from '@/components/Select';
-import { AdminError, AdminLoading, errText } from '@/components/admin/adminShared';
+import { AdminError, AdminLoading, errText, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
 
 export default function PrivacyPanel() {
   const { fmtDateTime } = useAdminFormat();
   const t = useTranslations('admin');
-  const [privacyRequests, setPrivacyRequests] = useState<AdminPrivacyRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
   const [privacyStatusFilter, setPrivacyStatusFilter] = useState('');
   const [privacyTypeFilter, setPrivacyTypeFilter] = useState('');
   const [privacySearch, setPrivacySearch] = useState('');
   const [privacyUpdateBusy, setPrivacyUpdateBusy] = useState(false);
 
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError('');
-    adminApi
-      .privacyRequests({
-        status: privacyStatusFilter || undefined,
-        type: privacyTypeFilter || undefined,
-        q: privacySearch || undefined,
-        limit: 400,
-      })
-      .then((r) => setPrivacyRequests(r))
-      .catch((e) => setError(errText(e)))
-      .finally(() => setLoading(false));
-  }, [privacyStatusFilter, privacyTypeFilter, privacySearch]);
-
-  useEffect(() => {
-    reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Filters are applied on mount and via reload() (filter change / Search), not on every keystroke.
+  const { data, loading, error, reload, setError } = useAdminData<AdminPrivacyRequest[]>(
+    () => adminApi.privacyRequests({
+      status: privacyStatusFilter || undefined,
+      type: privacyTypeFilter || undefined,
+      q: privacySearch || undefined,
+      limit: 400,
+    }),
+  );
+  const privacyRequests = data ?? [];
 
   if (loading && privacyRequests.length === 0) return <AdminLoading />;
 

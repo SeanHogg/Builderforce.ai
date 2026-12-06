@@ -1,10 +1,10 @@
 import { Icon } from '@/components/ui/Icon';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminApi, type AdminTenant, type AdminUser, type TenantMember } from '@/lib/adminApi';
 import { ViewToggle, type ViewMode } from '@/components/ViewToggle';
 import { useEmulationLauncher } from '@/components/admin/EmulationLauncher';
-import { AdminError, AdminLoading, errText } from '@/components/admin/adminShared';
+import { AdminError, AdminLoading, errText, useAdminData } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
 import { TenantTokenLimitOverrideEditor } from '@/components/admin/TenantTokenLimitOverrideEditor';
 import { TenantPaidOverflowCapEditor } from '@/components/admin/TenantPaidOverflowCapEditor';
@@ -37,26 +37,14 @@ export default function TenantsPanel() {
   const t = useTranslations('admin');
   const { startEmulation } = useEmulationLauncher();
 
-  const [tenants, setTenants] = useState<AdminTenant[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { data, loading, error, reload, setData, setError } = useAdminData<AdminTenant[]>(() => adminApi.tenants());
+  const tenants = data ?? [];
+  // Optimistic patch of the loaded roster (the per-tenant cap editors call this).
+  const setTenants = (update: (prev: AdminTenant[]) => AdminTenant[]) => setData((prev) => update(prev ?? []));
 
   const [tenantsViewMode, setTenantsViewMode] = useState<ViewMode>('table');
   const [expandedTenantId, setExpandedTenantId] = useState<number | null>(null);
   const [tenantMembersMap, setTenantMembersMap] = useState<Record<number, TenantMember[]>>({});
-
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError('');
-    adminApi.tenants()
-      .then((t) => setTenants(t))
-      .catch((e) => setError(errText(e)))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
 
   if (loading && tenants.length === 0) return <AdminLoading />;
 
@@ -140,8 +128,8 @@ export default function TenantsPanel() {
                       <div style={{ padding: '8px 16px 12px 40px' }} onClick={(e) => e.stopPropagation()}>
                         <TenantTokenLimitOverrideEditor
                           tenantId={tenant.id}
-                          value={tenant.tokenDailyLimitOverride ?? null}
-                          onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, tokenDailyLimitOverride: next } : x))}
+                          value={tenant.tenantUsageOverride ?? null}
+                          onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, tenantUsageOverride: next } : x))}
                         />
                         <TenantPaidOverflowCapEditor
                           tenantId={tenant.id}
@@ -280,8 +268,8 @@ export default function TenantsPanel() {
                   <div onClick={(e) => e.stopPropagation()} style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 10 }}>
                     <TenantTokenLimitOverrideEditor
                       tenantId={tenant.id}
-                      value={tenant.tokenDailyLimitOverride ?? null}
-                      onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, tokenDailyLimitOverride: next } : x))}
+                      value={tenant.tenantUsageOverride ?? null}
+                      onChange={(next) => setTenants((prev) => prev.map((x) => x.id === tenant.id ? { ...x, tenantUsageOverride: next } : x))}
                     />
                     <TenantPaidOverflowCapEditor
                       tenantId={tenant.id}

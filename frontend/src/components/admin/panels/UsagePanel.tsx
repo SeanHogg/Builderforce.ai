@@ -9,7 +9,7 @@
  * Code prompt to tune the LLM endpoint.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   adminApi,
@@ -23,7 +23,7 @@ import {
 import { statusColor, type StatusToneMap } from '@/lib/statusTone';
 import { Select } from '@/components/Select';
 import { llmChat } from '@/lib/builderforceApi';
-import { errText, AdminError, AdminLoading } from '../adminShared';
+import { AdminError, AdminLoading, useAdminData } from '../adminShared';
 import { useAdminFormat } from '../adminShared';
 import { useCopyToClipboard } from '@/lib/useCopyToClipboard';
 import { useFormat } from "@/i18n/useFormat";
@@ -42,14 +42,24 @@ export default function UsagePanel() {
   const fmt = useFormat();
   const t = useTranslations('admin');
   const [usageDays, setUsageDays] = useState(30);
-  const [llmUsage, setLlmUsage] = useState<LlmUsageStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  // Load LLM usage for the current window plus the latest per-vendor health
+  // rows. Runs on mount and whenever `usageDays` changes.
+  const { data: usageData, loading, error } = useAdminData(async () => {
+    const [usage, healthRows] = await Promise.all([
+      adminApi.llmUsage(usageDays),
+      adminApi.llmHealthLatest().catch(() => [] as VendorHealthRow[]),
+    ]);
+    return {
+      usage: usage as LlmUsageStats,
+      healthLatest: Object.fromEntries(healthRows.map((r) => [r.vendor, r])) as Record<string, VendorHealthRow>,
+    };
+  }, [usageDays]);
+  const llmUsage = usageData?.usage ?? null;
 
   // Vendor health probes — keyed by vendor id. `latest` is fetched on tab load,
   // `running` toggles per vendor while a manual probe is in flight, and `result`
   // is the snapshot returned from the last manual probe (overrides `latest`).
-  const [vendorHealthLatest, setVendorHealthLatest] = useState<Record<string, VendorHealthRow>>({});
+  const vendorHealthLatest: Record<string, VendorHealthRow> = usageData?.healthLatest ?? {};
   const [vendorHealthResult, setVendorHealthResult] = useState<Record<string, VendorHealthSnapshot>>({});
   const [vendorHealthRunning, setVendorHealthRunning] = useState<Record<string, boolean>>({});
   const [vendorHealthError, setVendorHealthError] = useState<Record<string, string>>({});
@@ -58,8 +68,6 @@ export default function UsagePanel() {
   const [usageAiError, setUsageAiError] = useState('');
   // 2000ms confirmation (the hook's default), owned by the shared hook.
   const usageAiCopy = useCopyToClipboard();
-
-  const setErrorMsg = setError;
 
   // Per-vendor aggregates for the Usage tab — one source of truth used by
   // both the vendor-summary cards and the vendor-grouped model table below.
@@ -112,29 +120,6 @@ export default function UsagePanel() {
       return b.count - a.count;
     });
   }, [llmUsage]);
-
-  // Load LLM usage for the current window plus the latest per-vendor health
-  // rows. Runs on mount and whenever `usageDays` changes.
-  const reload = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [usage, healthRows] = await Promise.all([
-        adminApi.llmUsage(usageDays),
-        adminApi.llmHealthLatest().catch(() => [] as VendorHealthRow[]),
-      ]);
-      setLlmUsage(usage);
-      setVendorHealthLatest(Object.fromEntries(healthRows.map((r) => [r.vendor, r])));
-    } catch (err) {
-      setError(errText(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [usageDays]);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
 
   const runVendorHealthCheck = useCallback(async (vendor: VendorId) => {
     setVendorHealthRunning((prev) => ({ ...prev, [vendor]: true }));
@@ -589,19 +574,8 @@ export default function UsagePanel() {
               <span className="text-muted" style={{ fontSize: 14 }}>{t('usage.byModelLast')}</span>
               <Select
                 value={usageDays}
-                onChange={async (e) => {
-                  const days = Number(e.target.value);
-                  setUsageDays(days);
-                  setLoading(true);
-                  setErrorMsg('');
-                  try {
-                    setLlmUsage(await adminApi.llmUsage(days));
-                  } catch (err) {
-                    setErrorMsg(errorText(err));
-                  } finally {
-                    setLoading(false);
-                  }
-                }}
+                // Changing the window re-runs the useAdminData load (deps: usageDays).
+                onChange={(e) => setUsageDays(Number(e.target.value))}
                 className="admin-select"
               >
                 {[7, 14, 30, 60, 90].map((d) => (

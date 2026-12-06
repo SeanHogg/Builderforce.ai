@@ -42,7 +42,7 @@ export interface TenantModelInput {
 }
 
 /** The expanded form a run applies. `baseModel: null` = run on the plan default. */
-export interface ResolvedTenantModel {
+interface ResolvedTenantModel {
   id: string;
   slug: string;
   name: string;

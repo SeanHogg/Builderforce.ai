@@ -24,7 +24,7 @@ export function isFeedbackStatus(value: unknown): value is FeedbackStatus {
   return typeof value === 'string' && KNOWN_STATUSES.has(value);
 }
 
-export interface CustomerFeedbackEvent {
+interface CustomerFeedbackEvent {
   tenantId: number;
   segmentId: string;
   /** The host's event id — unique per segment, so a re-delivery is idempotent. */
@@ -93,7 +93,7 @@ export function listCustomerFeedback(db: Db, tenantId: number, segmentId: string
     .limit(200);
 }
 
-export type TriageResult =
+type TriageResult =
   | { ok: true; row: { id: string; status: string; triagedTaskId: number | null } }
   | { ok: false; status: 400 | 404; error: string };
 

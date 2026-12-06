@@ -33,7 +33,7 @@ import {
 import { completeForTenant, type CompleteForTenantOptions } from './tenantProxy';
 
 /** The strict `response_format` literal the gateway enforces. */
-export interface JsonResponseSchema {
+interface JsonResponseSchema {
   type: 'json_schema';
   json_schema: { name: string; strict: boolean; schema: Record<string, unknown> };
 }
@@ -77,7 +77,7 @@ export type JsonDispatch =
   | { kind: 'text'; llm: (system: string, user: string) => Promise<string> };
 
 /** A multimodal user turn (text + file/image parts), passed through to the vendor as-is. */
-export type UserContent = string | ReadonlyArray<Record<string, unknown>>;
+type UserContent = string | ReadonlyArray<Record<string, unknown>>;
 
 export interface CompleteJsonRequest {
   /** System prompt. An empty string sends no system message (a bare multimodal turn). */
@@ -100,7 +100,7 @@ export interface CompleteJsonRequest {
 
 export type CompleteJsonFailureReason = 'gateway' | 'empty' | 'unparseable' | 'invalid';
 
-export type CompleteJsonResult<T> =
+type CompleteJsonResult<T> =
   | {
       ok: true;
       value: T;

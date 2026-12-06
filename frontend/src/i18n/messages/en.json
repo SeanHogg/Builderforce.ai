@@ -2027,7 +2027,24 @@
     "message": "The page you’re looking for doesn’t exist or has moved.",
     "home": "Back to home"
   },
+  "modelRoutingAnalytics": {
+    "title": "Learned model routing",
+    "subtitle": "Models ranked by how they’ve actually performed per kind of task — the order the router seeds new runs from.",
+    "scopeTenant": "This workspace",
+    "scopeGlobal": "Global",
+    "loading": "Loading…",
+    "empty": "No routing data yet. As cloud runs finish, each is scored and the best model per task type is learned here. Until then, runs use the curated default order.",
+    "colModel": "Model",
+    "colScore": "Avg score",
+    "colMerge": "Merge rate",
+    "colRuns": "Runs",
+    "colCost": "Avg cost",
+    "updated": "Updated {when} · scope {scope}"
+  },
   "common": {
+    "schedule": {
+      "manualProcessing": "Runs when an operator processes due work. It does not fire on a clock."
+    },
     "unfiled": "Unfiled",
     "deleteRoadmapItemConfirm": "Delete this roadmap item?",
     "removeAgentFromProjectConfirm": "Remove \"{name}\" from this project? Its per-agent capabilities will be cleared.",
@@ -16606,7 +16623,7 @@
       "releaseNotes": "Release notes",
       "salesLeads": "Sales leads",
       "salesCommissions": "Sales commissions",
-      "cron": "Scheduled sweeps",
+      "operations": "Operations",
       "broadcasts": "Broadcasts",
       "llmRatings": "Ratings",
       "visitorFlow": "Visitor flow",
@@ -17423,93 +17440,116 @@
         "governance": "Security, Architecture & Governance"
       }
     },
-    "cron": {
-      "title": "Scheduled sweeps",
-      "subtitle": "Cloudflare delivers cron triggers to the Worker, never to a URL. Force a run here instead of waiting out the work-gate.",
-      "forceNote": "Running a sweep here bypasses the KV work-gate and does not move the floor timer, so a forced run never delays the next real tick. Use \"Signal pending work\" to test the gate itself.",
-      "gate": {
-        "heading": "KV work-gate",
-        "checkedAt": "Checked {at}",
-        "wouldRun": "The next tick would run the database fan-out",
-        "wouldSkip": "The next tick would skip — Postgres stays asleep",
-        "reason": {
-          "signal": "a write signalled pending work",
-          "floor": "the floor interval has elapsed",
-          "idle": "nothing signalled and the floor is not due",
-          "kv-unavailable": "KV is unreachable, so the gate fails open",
-          "due": "a schedule came due before the floor did"
-        },
-        "floorInterval": "Floor interval",
-        "overridden": "overridden",
-        "lastFloor": "Last floor sweep",
-        "nextFloor": "Next floor sweep",
-        "never": "Never",
-        "asap": "Next tick",
-        "explainIdle": "An idle gate does not mean nothing is pending. The signal only fires when a ticket actually passes its gates, so a board of stalled tickets signals nothing and waits for the floor sweep.",
-        "kvUnbound": "AUTH_CACHE_KV is not bound, so the gate fails open and every tick runs the fan-out.",
-        "signalled": "Pending work signalled — the next scheduled tick will run the fan-out.",
-        "nextDue": "Next schedule due",
-        "noSchedules": "Nothing armed",
-        "dueState": {
-          "none": "no schedule armed",
-          "future": "waiting",
-          "due": "due now",
-          "stuck": "jammed"
-        }
+    "operations": {
+      "title": "Operations",
+      "subtitle": "Nothing here runs on a clock. Process due work and run maintenance by hand; the database wakes only for real traffic or when you act.",
+      "run": "Run",
+      "running": "Running…",
+      "runGroup": "▶ Run group",
+      "runDueNow": "▶ Run due now",
+      "toggle": "Turn {key} on or off",
+      "status": { "on": "On", "off": "Off" },
+      "mode": {
+        "event": "event",
+        "lazy": "on read",
+        "manual": "manual"
       },
-      "actions": {
-        "runFrequent": "▶ Run the 5-minute tick",
-        "signal": "⚑ Signal pending work",
-        "run": "Run",
-        "runGroup": "▶ Run group",
-        "running": "Running…",
-        "toggle": "Turn {sweep} on or off"
+      "group": {
+        "due": "Due work",
+        "maintenance": "Maintenance",
+        "insights": "Insights",
+        "billing": "Billing",
+        "integrations": "Integrations",
+        "comms": "Communications",
+        "agents": "Agents"
       },
-      "cadence": {
-        "frequent": "Frequent tick",
-        "daily": "Daily",
-        "weekly-mon": "Weekly (Monday)",
-        "weekly-fri": "Weekly (Friday)",
-        "manual": "Manual (run on demand)",
-        "manualNoCron": "no schedule, runs from reads or Run now",
-        "everyFiveMinutes": "every 5 minutes (work-gated)"
-      },
-      "table": {
-        "sweep": "Sweep",
-        "description": "What it does",
-        "lastRun": "Last forced run",
-        "enabled": "Running"
+      "groupHint": {
+        "due": "Customer-facing schedules that wait until you process them.",
+        "maintenance": "Retention, vacuum, storage measurement and cleanup.",
+        "insights": "Roll-ups, labels, alerts and digests.",
+        "billing": "Idempotent per month, so a late run catches up.",
+        "integrations": "Syncs and health checks against connected services.",
+        "comms": "Reminders, alerts and release digests.",
+        "agents": "Starts real agent runs and spends tokens."
       },
       "badge": {
         "dispatches": "starts agent runs",
         "unavailable": "disabled in this environment",
-        "paused": "paused by operator"
+        "paused": "paused by operator",
+        "stale": "overdue for a run"
       },
-      "status": {
-        "on": "On",
-        "off": "Off"
-      },
-      "outcome": {
-        "ok": "OK in {ms} ms",
-        "noop": "nothing to do",
+      "lastRun": {
+        "never": "Never run",
+        "ok": "OK",
         "failed": "Failed",
-        "timedOut": "Still running after {ms} ms — check the logs for the result",
-        "skipped": "Skipped (disabled)"
+        "unfinished": "Not finished",
+        "byOperator": "by {actor}",
+        "trigger": {
+          "manual": "by an operator",
+          "event": "by an event",
+          "lazy": "on read",
+          "group": "in a group run"
+        }
       },
-      "result": {
-        "heading": "Forced {target}:",
-        "summary": "{ok} of {total} sweeps completed in {ms} ms · {dispatched} agent runs started"
+      "progress": {
+        "pending": "Waiting",
+        "running": "Running…",
+        "ok": "Done",
+        "failed": "Failed",
+        "skipped": "Skipped"
+      },
+      "skipped": {
+        "disabled": "disabled",
+        "unavailable": "unavailable in this environment",
+        "afterFailed": "{after} failed"
       },
       "confirm": {
-        "title": "Force a scheduled sweep?",
-        "dispatch": "Running \"{target}\" starts real agent runs across every tenant ({count} of the selected sweeps dispatch work). This spends tokens and is not a dry run.",
+        "title": "Run operations that start agents?",
+        "dispatch": "Running \"{target}\" starts real agent runs across every tenant ({count} of the selected operations dispatch work). This spends tokens and is not a dry run.",
         "confirmLabel": "Run now"
       },
-      "stall": {
-        "heading": "{count, plural, one {Scheduled work is jammed — # schedule table} other {Scheduled work is jammed — # schedule tables}}",
-        "since": "Jammed since {since}, seen on {observations, plural, one {# tick} other {# ticks}}.",
-        "explain": "These rows have been due for longer than a whole floor interval, so every sweep that could clear them has already run at least once and did not. The gate stops treating them as due — otherwise it would wake the database on every tick — so they now run only on the floor sweep. Check whether the owning sweep is paused below, or failing.",
-        "overdue": "due {due}, {overdue} overdue"
+      "indicators": {
+        "workWaiting": "Work waiting",
+        "since": "since {when}",
+        "nothingWaiting": "Nothing waiting",
+        "due": "Due schedules",
+        "dueSince": "{count, plural, one {# due since {time}} other {# due since {time}}}",
+        "nothingDue": "Nothing due",
+        "nextDue": "Next schedule due",
+        "noneArmed": "Nothing armed"
+      },
+      "stalled": {
+        "heading": "{count, plural, one {# stalled schedule} other {# stalled schedules}}",
+        "explain": "These schedules have been overdue for a long time. Run the due group, or check that its operation is enabled and not failing.",
+        "since": "stalled since {when}"
+      },
+      "margin": {
+        "heading": "Margin this month",
+        "month": "{month}",
+        "target": "target {pct}",
+        "plan": "Plan",
+        "revenue": "Revenue",
+        "cost": "Cost",
+        "marginPct": "Margin",
+        "belowTarget": "below target",
+        "belowTargetHeading": "Tenants below target",
+        "noneBelow": "No tenant is below target.",
+        "databasesHeading": "Database size",
+        "dbUsage": "{used} of {cap} ({pct})",
+        "cloudflareLink": "Cloudflare dashboard",
+        "neonLink": "Neon dashboard",
+        "planName": {
+          "free": "Free",
+          "pro": "Pro",
+          "teams": "Teams",
+          "agenthost": "Managed AgentHost",
+          "api": "API"
+        },
+        "project": {
+          "core": "Core",
+          "operational": "Operational",
+          "apps": "Apps"
+        }
       }
     },
     "broadcasts": {

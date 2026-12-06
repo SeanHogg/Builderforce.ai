@@ -101,12 +101,12 @@ export interface CloudEngineContext {
  *  - `rehearsal`: the real run with every effect shadowed by `decorateProvider`,
  *    nothing finalized, reads optionally pinned to `frozenReadRef`.
  */
-export type CloudEngineSurface =
+type CloudEngineSurface =
   | { kind: 'durable'; maxSteps: number; limbicState?: LimbicState; sandbox?: RunSandbox }
   | { kind: 'rehearsal'; maxSteps: number; decorateProvider: (provider: CapabilityProvider) => CapabilityProvider; frozenReadRef?: string };
 
 /** The engine's result: the generic one, plus the run's final tally on a TERMINAL result (`RunState.telemetry`) for the outcome-row writer. */
-export type CloudEngineResult = AgentRunResult & { readonly telemetry?: RunTally; readonly noChanges?: boolean; readonly blocker?: RunBlocker };
+type CloudEngineResult = AgentRunResult & { readonly telemetry?: RunTally; readonly noChanges?: boolean; readonly blocker?: RunBlocker };
 
 /**
  * The cloud agent engine behind the shared {@link AgentEngine} seam — THE current engine (V3).

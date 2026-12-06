@@ -14,14 +14,14 @@ import type { Db } from '../../infrastructure/database/connection';
 import { resolveEditorKeySession } from './gatewayAccess';
 import { deserializeScopes, keyMayActAsMember } from './tenantApiKeyService';
 
-export type EditorKeyRefusal = {
+type EditorKeyRefusal = {
   ok: false;
   status: 401 | 403;
   code: 'invalid_api_key' | 'session_stale' | 'editor_key_required';
   message: string;
 };
 
-export type LiveEditorKey = { ok: true; mayRescope: boolean };
+type LiveEditorKey = { ok: true; mayRescope: boolean };
 
 export const INVALID_API_KEY_MESSAGE = 'Invalid or revoked API key';
 

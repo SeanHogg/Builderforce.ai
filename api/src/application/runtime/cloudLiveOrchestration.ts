@@ -67,7 +67,7 @@ const treeOf = (parent: LiveParentRun): { depth: number; rootExecutionId: number
   return { depth: own?.depth ?? 0, rootExecutionId: own?.rootExecutionId ?? parent.executionId };
 };
 
-export interface LiveOrchestrationDeps {
+interface LiveOrchestrationDeps {
   env: Env;
   db: Db;
   runtime: RuntimeService;

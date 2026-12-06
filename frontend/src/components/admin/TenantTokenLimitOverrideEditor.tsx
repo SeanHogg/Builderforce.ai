@@ -37,7 +37,7 @@ export function TenantTokenLimitOverrideEditor({ tenantId, value, onChange }: Pr
         customSuffix: t('tenants.tokenOverride.suffix'),
         placeholder: t('tenants.tokenOverride.placeholder'),
         step: 1000,
-        save: async (id, next) => (await adminApi.setTenantTokenLimitOverride(id, next)).tokenDailyLimitOverride,
+        save: async (id, next) => (await adminApi.setTenantTokenLimitOverride(id, next)).tenantUsageOverride,
       }}
     />
   );

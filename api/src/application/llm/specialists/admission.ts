@@ -36,7 +36,7 @@ export interface EvalSummary {
 }
 
 /** The comparison's verdict. `problem` names why no ratio could be taken. */
-export interface ParityVerdict {
+interface ParityVerdict {
   admitted: boolean;
   /** candidate ÷ frontier (null when the two are not comparable). */
   ratio: number | null;

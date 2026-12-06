@@ -14,6 +14,7 @@
  * modules are still evaluating. `schema.tables.test.ts` renders SQL for every
  * exported table to keep that guarantee honest.
  */
+import type { PlanTier } from '@builderforce/spend-contract';
 import {
   bigint,
   boolean,
@@ -341,7 +342,7 @@ export const tenants = pgTable('tenants', {
   // unions here, not pgEnum, so the schema matches reality — declaring them as
   // pgEnum previously implied a `tenant_*` enum type that was never created,
   // which broke migration 0204 (ALTER TYPE on a non-existent type).
-  plan:                   varchar('plan', { length: 16 }).notNull().default('free').$type<'free' | 'pro' | 'teams'>(),
+  plan:                   varchar('plan', { length: 16 }).notNull().default('free').$type<PlanTier>(),
   billingCycle:           varchar('billing_cycle', { length: 16 }).$type<'monthly' | 'yearly'>(),
   billingStatus:          varchar('billing_status', { length: 16 }).notNull().default('none').$type<'none' | 'pending' | 'active' | 'trialing' | 'past_due' | 'cancelled'>(),
   billingEmail:           varchar('billing_email', { length: 255 }),
@@ -395,11 +396,11 @@ export const tenants = pgTable('tenants', {
    *   -1    → unlimited; the plan-level gate is skipped.
    *   >= 0  → use this value instead of the plan default.
    */
-  tokenDailyLimitOverride: integer('token_daily_limit_override'),
+  tenantUsageOverride: integer('token_daily_limit_override'),
   /**
    * Superadmin grant of premium routing — when TRUE the LLM proxy uses the
    * premium model pool (top PREMIUM-tier models) and the extended per-vendor
-   * timeout regardless of plan/billingStatus. Mirrors tokenDailyLimitOverride:
+   * timeout regardless of plan/billingStatus. Mirrors tenantUsageOverride:
    * for comped / beta access without flipping the billing plan.
    */
   premiumOverride:        boolean('premium_override').notNull().default(false),

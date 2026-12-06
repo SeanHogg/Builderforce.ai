@@ -37,7 +37,7 @@ import { taskCreatedHook } from '../task/taskCreationHook';
 
 /** The cloud surfaces a pause can happen on. `durable` resumes from its DO cursor;
  *  the other two are exit-and-redispatch and resume from {@link PausedLoopState}. */
-export type PausedSurface = 'durable' | 'container' | 'github_actions';
+type PausedSurface = 'durable' | 'container' | 'github_actions';
 
 /**
  * The in-process loop state an exit-and-redispatch surface hands back so its
@@ -47,7 +47,7 @@ export type PausedSurface = 'durable' | 'container' | 'github_actions';
  * `writtenPaths`, the step index) — no surface-specific shape, so one resume path
  * serves both.
  */
-export interface PausedLoopState {
+interface PausedLoopState {
   messages: Array<Record<string, unknown>>;
   writtenPaths: string[];
   /** Steps already spent, so the resumed run gets the REMAINING budget and a

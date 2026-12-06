@@ -22,13 +22,13 @@ import { projectInCallerScope } from '../security/runtimeShieldIncidents';
 import { declaredExternalApiOrigins } from './workerEgressDeclarations';
 import { mintWorkerEgressPolicyId, WorkerEgressPolicyError, type MintedWorkerEgressPolicy } from './workerEgressPolicy';
 
-export interface WorkerPolicyRequest {
+interface WorkerPolicyRequest {
   projectId: number;
   /** `app:<projectId>:<16 hex>` — validated against `projectId` by the route. */
   applicationId: string;
 }
 
-export type WorkerPolicyGrant =
+type WorkerPolicyGrant =
   | ({ outcome: 'minted' } & MintedWorkerEgressPolicy)
   | { outcome: 'unknown_project' }
   /** The project's declaration cannot be signed (a disallowed origin, or too many). */

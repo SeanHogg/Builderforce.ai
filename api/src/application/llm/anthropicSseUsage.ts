@@ -3,7 +3,7 @@ import { AnthropicStreamUsage, parseSseDataFrames } from '@seanhogg/builderforce
 import { anthropicPromptTokens } from './vendors/anthropic';
 
 /** Anthropic-native token counts (input EXCLUDES both cache counts, as the API reports). */
-export interface AnthropicTokenCounts {
+interface AnthropicTokenCounts {
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;

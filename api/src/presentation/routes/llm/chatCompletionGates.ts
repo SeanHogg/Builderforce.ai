@@ -4,13 +4,14 @@
  * guard. Each returns the refusal `Response` to send, or what the handler needs to
  * carry on; none of them dispatches anything.
  */
+import { isPaidPlan } from '@builderforce/spend-contract';
 import type { Context } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { resolveStrictPin, isPremiumModelSelection, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
 import { resolvePremiumDailyCapMillicents, isPremiumCapExhausted } from '../../../application/llm/usageLedger';
 import { vendorForModel } from '../../../application/llm/vendors';
-import { toTenantPlan } from '../../../application/tenant/featureEntitlements';
+import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import { secondsUntilNextUtcMidnight } from '../../../application/llm/tokenUsage';
 import { findRecentIdempotentUsage } from '../../../application/llm/gatewayUsageLog';
 import { decideReplay, IDEMPOTENT_REPLAY_HEADER, type IdempotencyStore } from '../../../application/shared/idempotentReplay';
@@ -50,8 +51,8 @@ export function gateStrictPin(
   const pinnedVendor = typeof bodyAny.model === 'string' ? vendorForModel(bodyAny.model) : null;
   const pinnedIsByo = pinnedVendor != null && byoVendors.has(pinnedVendor);
   const strictAllowed = access.isSuperadmin
-                     || access.effectivePlan !== 'free'
-                     || access.tokenDailyLimitOverride !== null
+                     || isPaidPlan(access.effectivePlan)
+                     || access.tenantUsageOverride !== null
                      || pinnedIsByo;
   if (!strictAllowed) {
     // 402 Payment Required — uniform with the portal feature-gate standard
@@ -90,7 +91,7 @@ export async function gatePremiumSelection(
     && isPremiumModelSelection(pinnedModel, access.effectivePlan, access.premiumOverride);
   if (premiumSelected) {
     const premium = evaluatePremiumModelAccess({
-      effectivePlan: toTenantPlan(access.effectivePlan),
+      effectivePlan: parsePlan(access.effectivePlan),
       premiumOverride: access.premiumOverride,
       isSuperadmin: access.isSuperadmin,
       cardValidated: access.cardValidated,

@@ -4,6 +4,8 @@
  * Uses tenant JWT from auth.
  */
 
+import type { PlanTier } from '@builderforce/spend-contract';
+import type { MeterSnapshot } from '@builderforce/consumption-contract';
 import { CHANNEL_PLATFORMS, type ChannelPlatform, type WorkflowNodeKind as ServerWorkflowNodeKind } from '@builderforce/creation-canvas-contract';
 import type { EMBEDDED_CAPABILITY_KEYS } from './embeddedCapabilities';
 import type { AutoRunDiagnostic, RunNowResult, TicketLifecycle } from './ticketLifecycleTypes';
@@ -2084,7 +2086,7 @@ export interface ManagerSweepRecord {
 export interface ManagerAutonomy {
   tokenBlocked: boolean;
   reason: 'daily_exhausted' | 'monthly_exhausted' | null;
-  effectivePlan: 'free' | 'pro' | 'teams' | null;
+  effectivePlan: PlanTier | null;
 }
 
 /** The full manager overview returned by GET /api/manager/:projectId. */
@@ -2814,29 +2816,10 @@ export const dashboardApi = {
 // powers the sidebar UsageMeter widget.
 // ---------------------------------------------------------------------------
 
-// Mirrors `api/src/application/consumption/meters.ts` exactly. A key the server
-// emits and this union omits used to reach the UI as `undefined` everywhere the
-// meter was looked up by key — see `UsageMeter.tsx`, which no longer trusts it.
-export type MeterKey = 'ai_tokens' | 'cloud_runs' | 'stage_sandbox_runs' | 'ingestion' | 'error_events' | 'outbound_fetches' | 'feedback_submissions' | 'replay_recordings';
-export type MeterUnit = 'tokens' | 'runs' | 'sandbox_runs' | 'bytes' | 'events' | 'fetches' | 'submissions' | 'recordings';
-
-export interface MeterSnapshot {
-  key: MeterKey;
-  unit: MeterUnit;
-  used: number;
-  /** Monthly allowance; -1 = unlimited. */
-  limit: number;
-  unlimited: boolean;
-  /** Amount left this month; -1 when unlimited. */
-  remaining: number;
-  /** 0–100, clamped; 0 when unlimited. */
-  percentUsed: number;
-  /** Month-to-date daily series (one entry per elapsed UTC day) for a sparkline;
-   *  omitted for meters without a daily trend. */
-  trend?: number[];
-  /** Optional month-to-date totals scoped beneath this meter. */
-  breakdown?: Array<{ key: string; used: number }>;
-}
+// The meter keys, units and snapshot shape live in the shared consumption
+// registry (`@builderforce/consumption-contract`); `MeterSnapshot` is re-exported
+// here because the API client's consumers read it beside `ConsumptionSnapshot`.
+export type { MeterSnapshot };
 
 /** A boolean plan-feature flag, named exactly as the server's `PlanFeature`. */
 export type PlanFeatureKey =
@@ -2847,7 +2830,7 @@ export type PlanFeatureKey =
 
 export interface ConsumptionSnapshot {
   period: { start: string; resetsAt: string };
-  plan: { effective: 'free' | 'pro' | 'teams'; billingStatus: string };
+  plan: { effective: PlanTier; billingStatus: string };
   meters: MeterSnapshot[];
   /**
    * Plan features resolved BY THE SERVER, from the same evaluator the routes
@@ -2858,7 +2841,7 @@ export interface ConsumptionSnapshot {
    */
   features?: {
     entitled: Partial<Record<PlanFeatureKey, boolean>>;
-    requiredPlan: Partial<Record<PlanFeatureKey, 'free' | 'pro' | 'teams'>>;
+    requiredPlan: Partial<Record<PlanFeatureKey, PlanTier>>;
   };
   /** `tenants.settings.replayExcluded` (PRD 33 D9): never record this workspace's members. */
   replayExcluded?: boolean;
@@ -4271,7 +4254,7 @@ export interface LlmHealthResponse {
   timestamp: string;
 }
 
-type EffectivePlanLabel = 'free' | 'pro' | 'teams';
+type EffectivePlanLabel = PlanTier;
 
 /** Union response for `/llm/v1/models` — see `api/src/presentation/routes/llmRoutes.ts`.
  *  `codingModels` is the curated tool-calling + coding subset the plan can reach —

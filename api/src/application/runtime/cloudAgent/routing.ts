@@ -19,7 +19,7 @@
  * ranking a tenant's own graded outcomes have produced.
  */
 import { and, eq } from 'drizzle-orm';
-import { TenantPlan } from '../../../domain/shared/types';
+import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import { evaluatePremiumModelAccess } from '../../../domain/tenant/planFeatures';
 import { resolveIsSuperadmin } from '../../../infrastructure/auth/superadminFlag';
 import { executions, tasks } from '../../../infrastructure/database/schema';
@@ -298,14 +298,6 @@ export function hasVendorKeys(keys: TenantVendorKeys): boolean {
   return Object.values(keys).some((v) => !!v);
 }
 
-/** Map the gateway's string effectivePlan onto the plan enum the pure entitlement
- *  evaluators take. */
-function toTenantPlanEnum(ep: EffectivePlan): TenantPlan {
-  if (ep === 'pro') return TenantPlan.PRO;
-  if (ep === 'teams') return TenantPlan.TEAMS;
-  return TenantPlan.FREE;
-}
-
 /** A cloud run's LLM routing — which model pool / vendor key its tenant's plan
  *  unlocks. Resolved once per run and reused, never recomputed per turn. */
 export type CloudRouting = {
@@ -347,7 +339,7 @@ export async function resolveCloudRouting(
     // can name one: the flag reaches `pickCloudModel`, which is the only place a cloud
     // run's pin is gated, and a superadmin is by definition not who the paywall is for.
     const premium = evaluatePremiumModelAccess({
-      effectivePlan: toTenantPlanEnum(r.effectivePlan),
+      effectivePlan: parsePlan(r.effectivePlan),
       premiumOverride: r.premiumOverride,
       isSuperadmin,
       cardValidated: r.cardValidated,

@@ -1,4 +1,5 @@
 import type { PublishedAgent } from '@/lib/types';
+import { formatCents } from '@/lib/canvasMoney';
 
 /**
  * Canonical price label for a published/cloud agent. Single source of truth for
@@ -9,8 +10,8 @@ export function formatAgentPrice(
   a: Pick<PublishedAgent, 'price_cents' | 'pricing_model' | 'price_unit'>
 ): string {
   if (!a.price_cents) return 'Free';
-  const dollars = (a.price_cents / 100).toFixed(2);
+  const price = formatCents(a.price_cents);
   return a.pricing_model === 'consumption'
-    ? `$${dollars}${a.price_unit ? ` / ${a.price_unit}` : ' / unit'}`
-    : `$${dollars}`;
+    ? `${price}${a.price_unit ? ` / ${a.price_unit}` : ' / unit'}`
+    : price;
 }

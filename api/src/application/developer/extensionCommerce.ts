@@ -36,6 +36,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { extensionPackages, tenantExtensionInstalls, tenants, users } from '../../infrastructure/database/schema';
 import { buildPaymentProvider } from '../../infrastructure/payment';
+import { startCheckout } from '../finance/startCheckout';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { assertCovers, verifyPaidCheckout } from '../finance/verifiedCheckout';
 import { PublisherError } from './publishers';
@@ -197,10 +198,6 @@ export async function startPlanCheckout(
     return { checkoutUrl: null, installId: install };
   }
 
-  if (!env.STRIPE_SECRET_KEY) {
-    throw new PublisherError('payments are not configured on this deployment', 400);
-  }
-
   // The billing email is READ, not taken from the request. It is the address the
   // processor's receipt goes to, and an endpoint that accepted one would send a
   // paid receipt for this workspace to whatever address the caller typed.
@@ -211,29 +208,33 @@ export async function startPlanCheckout(
     .limit(1);
 
   const base = new URL(input.returnUrl);
-  const session = await buildPaymentProvider(env).createSubscriptionCheckoutSession({
-    amountCents: resolved.plan.priceCents,
-    currency: resolved.currency,
-    // The EXTENSION's name and its publisher's, not ours: this line appears on
-    // the customer's statement and "Builderforce" would not tell them what it was.
-    productName: `${resolved.pkg.name} — ${resolved.plan.name}`,
-    billingEmail: buyerUser?.email ?? null,
-    interval: resolved.plan.interval,
-    successUrl: `${base.origin}${base.pathname}?extension={CHECKOUT_SESSION_ID}`,
-    cancelUrl: `${base.origin}${base.pathname}?extension=cancelled`,
-    metadata: {
-      purchaseKind: PURCHASE_KIND,
-      packageId: resolved.pkg.id,
-      packageSlug: resolved.pkg.slug,
-      planCode: resolved.plan.code,
-      buyerTenantId: String(input.tenantId),
-      buyerRef: input.userId,
-      // The consent, carried through the round trip. It is re-INTERSECTED with the
-      // version's request on completion rather than trusted, so a tampered value
-      // can only ever narrow what is granted — never widen it.
-      scopes: resolved.grantedScopes.join(','),
-    },
-    idempotencyKey: `ext-plan:${resolved.pkg.id}:${input.tenantId}:${resolved.plan.code}`,
+  const session = await startCheckout(env, {
+    notConfigured: () => new PublisherError('payments are not configured on this deployment', 400),
+    key: `ext-plan:${resolved.pkg.id}:${input.tenantId}:${resolved.plan.code}`,
+    open: (provider, idempotencyKey) => provider.createSubscriptionCheckoutSession({
+      amountCents: resolved.plan.priceCents,
+      currency: resolved.currency,
+      // The EXTENSION's name and its publisher's, not ours: this line appears on
+      // the customer's statement and "Builderforce" would not tell them what it was.
+      productName: `${resolved.pkg.name} — ${resolved.plan.name}`,
+      billingEmail: buyerUser?.email ?? null,
+      interval: resolved.plan.interval,
+      successUrl: `${base.origin}${base.pathname}?extension={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${base.origin}${base.pathname}?extension=cancelled`,
+      metadata: {
+        purchaseKind: PURCHASE_KIND,
+        packageId: resolved.pkg.id,
+        packageSlug: resolved.pkg.slug,
+        planCode: resolved.plan.code,
+        buyerTenantId: String(input.tenantId),
+        buyerRef: input.userId,
+        // The consent, carried through the round trip. It is re-INTERSECTED with the
+        // version's request on completion rather than trusted, so a tampered value
+        // can only ever narrow what is granted — never widen it.
+        scopes: resolved.grantedScopes.join(','),
+      },
+      idempotencyKey,
+    }),
   });
   return { checkoutUrl: session.checkoutUrl, installId: null };
 }

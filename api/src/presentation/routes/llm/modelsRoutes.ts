@@ -5,6 +5,7 @@
  * GET /v1/models  — the caller's pool status, pickers and frontier/premium access
  * GET /v1/health  — per-model availability for the free/pro pools
  */
+import { isPaidPlan } from '@builderforce/spend-contract';
 import type { Hono } from 'hono';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import type { Env, HonoEnv } from '../../../env';
@@ -18,7 +19,7 @@ import { PREMIUM_REQUEST_SURCHARGE_MILLICENTS } from '../../../application/llm/u
 import { allVendorFlagships } from '../../../application/llm/vendors';
 import { getCatalogCached } from '../../../application/llm/modelCatalog';
 import { llmHealthReport } from '../../../application/health/platformHealth';
-import { toTenantPlan } from '../../../application/tenant/featureEntitlements';
+import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import {
   listTenantProviderKeys,
   byoVendorIdFor,
@@ -61,7 +62,7 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
     const premiumOverride = access?.premiumOverride === true;
     const productName = productNameForPlan(effectivePlan, premiumOverride);
     // Premium override implies the Pro key path (same as in /v1/chat/completions).
-    const isPro = premiumOverride || effectivePlan !== 'free';
+    const isPro = premiumOverride || isPaidPlan(effectivePlan);
 
     // Curated coding/tool-calling models the tenant's plan can actually reach —
     // the list a cloud-agent run should pick from (free tenants see only the free
@@ -134,7 +135,7 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
     // `access.isSuperadmin` is the DB-resolved flag (requireTenantAccess), so a superadmin
     // unlocks frontier even without a premium override or a connected account.
     const canUseFrontierModels = evaluateFrontierAccess({
-      effectivePlan: toTenantPlan(effectivePlan),
+      effectivePlan: parsePlan(effectivePlan),
       premiumOverride,
       isSuperadmin: access?.isSuperadmin === true,
       hasConnectedByoFrontier: byoProviders.length > 0,
@@ -149,7 +150,7 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
     // `GET /v1/catalog`. The picker loads it from there and filters, so this payload
     // stays bounded and there is one catalog source.
     const premiumAccess = evaluatePremiumModelAccess({
-      effectivePlan: toTenantPlan(effectivePlan),
+      effectivePlan: parsePlan(effectivePlan),
       premiumOverride,
       isSuperadmin: access?.isSuperadmin === true,
       cardValidated: access?.cardValidated === true,
@@ -175,11 +176,11 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
     // their BYO models lead. The platform's premium coders are added ONLY when the PLATFORM
     // funds frontier (paid / override / superadmin) — a free BYO tenant must not teach on
     // our premium pool for free. Empty when the tenant has no frontier access at all.
-    const platformFundsFrontier = premiumOverride || effectivePlan !== 'free' || access?.isSuperadmin === true;
+    const platformFundsFrontier = premiumOverride || isPaidPlan(effectivePlan) || access?.isSuperadmin === true;
     const teacherModels = canUseFrontierModels
       ? Array.from(new Set([
           ...byoModels.map((m) => m.id),
-          ...(platformFundsFrontier ? codingModelsForPlan(effectivePlan === 'free' ? 'pro' : effectivePlan, true) : []),
+          ...(platformFundsFrontier ? codingModelsForPlan(isPaidPlan(effectivePlan) ? effectivePlan : 'pro', true) : []),
         ]))
       : [];
 

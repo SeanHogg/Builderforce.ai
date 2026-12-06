@@ -141,7 +141,6 @@
     "components/admin/panels/BroadcastComposer.tsx": 5,
     "components/admin/panels/BroadcastsPanel.tsx": 7,
     "components/admin/panels/CreationSessionsPanel.tsx": 6,
-    "components/admin/panels/CronPanel.tsx": 15,
     "components/admin/panels/EmailDeliveriesPanel.tsx": 5,
     "components/admin/panels/ErrorsPanel.tsx": 18,
     "components/admin/panels/FeedbackPanel.tsx": 2,

@@ -16,6 +16,9 @@
  * buckets outside the sliding window on each check call.
  */
 
+import { readJsonBody } from '../../domain/shared/json';
+import { invalidJsonResponse, jsonResponse } from '../http/jsonResponse';
+
 export class TenantRateLimiterDO {
   /** Map<second_bucket (unix seconds), request_count> */
   private counts: Map<number, number> = new Map();
@@ -46,13 +49,9 @@ export class TenantRateLimiterDO {
       return new Response('Not found', { status: 404 });
     }
 
-    let body: { limit: number; windowMs?: number; cost?: number };
-    try {
-      body = await request.json<typeof body>();
-    } catch {
-      return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
-    }
-    if (!body || typeof body.limit !== 'number') {
+    const body = await readJsonBody<{ limit: number; windowMs?: number; cost?: number }>(request);
+    if (body === null) return invalidJsonResponse();
+    if (typeof body.limit !== 'number') {
       return Response.json({ error: 'limit is required' }, { status: 400 });
     }
 
@@ -89,6 +88,6 @@ export class TenantRateLimiterDO {
 
     const resetAt = new Date((windowStart + windowSec) * 1000).toISOString();
 
-    return Response.json({ allowed, current: allowed ? current + cost : current, limit, resetAt });
+    return jsonResponse({ allowed, current: allowed ? current + cost : current, limit, resetAt });
   }
 }

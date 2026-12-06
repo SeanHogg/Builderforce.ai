@@ -34,7 +34,7 @@ export const ADMIN_GROUP_META: AdminGroupMeta[] = [
   { id: '', labelKey: 'tab.adminOverview', icon: '🩺', subs: [
     { id: '', subKey: 'outcomes', icon: '↗' },
     { id: 'health', subKey: 'health', icon: '🩺' },
-    { id: 'cron', subKey: 'cron', icon: '⏱' },
+    { id: 'operations', subKey: 'operations', icon: '⚙' },
   ] },
   { id: 'users', labelKey: 'tab.adminUsers', icon: '👤', subs: [
     { id: '', subKey: 'directory', icon: '👤' },
@@ -139,6 +139,8 @@ export interface AdminRoute {
 export const LEGACY_ADMIN_SUB: ReadonlyArray<{ fromGroup: string; fromSub: string; toGroup: string; toSub: string; panel?: string }> = [
   { fromGroup: 'users', fromSub: 'sessions', toGroup: 'growth', toSub: 'visitors', panel: 'issues' },
   { fromGroup: 'growth', fromSub: 'visitorFlow', toGroup: 'growth', toSub: 'visitors' },
+  // The scheduled-sweeps page became Operations; keep its bookmarks working.
+  { fromGroup: '', fromSub: 'cron', toGroup: '', toSub: 'operations' },
 ];
 
 /** Resolve `?tab=`/`?sub=` (or a legacy tab id) to a concrete group + sub. */

@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { marketingSessions } from '../../infrastructure/database/schema';
-import { GUEST_CHAT_LIMITS } from '../../domain/tenant/PlanLimits';
+import { GUEST_CHAT_LIMITS } from '../../domain/tenant/guestLimits';
 import { bumpDailyCounter, dailyCounterKey, readDailyCounter } from './guestDailyCounter';
 import type { MarketingTouch } from '../marketing/MarketingService';
 

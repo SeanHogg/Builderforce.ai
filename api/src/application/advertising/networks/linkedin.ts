@@ -28,6 +28,7 @@
  */
 
 import { asJsonRecord } from '../../../domain/shared/json';
+import { centsToDecimalString } from '../../../domain/shared/money';
 import {
   AdsProviderError, ask, count, list, mapObjective, requireField, text, toCents, toDay, toISO, unmapObjective,
 } from '../adsNormalize';
@@ -94,7 +95,7 @@ const amountCents = (value: unknown): number | null => toCents(asJsonRecord(valu
 /** cents → the money object LinkedIn takes on a write. */
 function moneyFrom(cents: number | null | undefined, currency: string): Record<string, string> | undefined {
   if (cents == null || !Number.isFinite(cents)) return undefined;
-  return { amount: (cents / 100).toFixed(2), currencyCode: currency };
+  return { amount: centsToDecimalString(cents), currencyCode: currency };
 }
 
 const accountUrn = (id: string) => `urn:li:sponsoredAccount:${id}`;

@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { adminApi, type AdminHealth, type ImpersonationSession } from '@/lib/adminApi';
-import { AdminError, AdminLoading, ModelPoolBadges, errText } from '../adminShared';
+import { AdminError, AdminLoading, ModelPoolBadges, errText, useAdminData } from '../adminShared';
 import { useAdminFormat } from '../adminShared';
 import { PlatformTrends } from './PlatformTrends';
 import { SystemHealthSection } from './SystemHealthSection';
@@ -11,28 +10,15 @@ export default function HealthPanel() {
   const { fmtDateTime, fmtNum } = useAdminFormat();
   const t = useTranslations('admin');
   const router = useRouter();
-  const [health, setHealth] = useState<AdminHealth | null>(null);
-  const [activeSessions, setActiveSessions] = useState<ImpersonationSession[]>([]);
-  const [activeSessionsLoaded, setActiveSessionsLoaded] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const reload = useCallback(() => {
-    setLoading(true);
-    setError('');
-    Promise.all([adminApi.health(), adminApi.impersonationList({ limit: 20 })])
-      .then(([h, sessions]) => {
-        setHealth(h);
-        setActiveSessions(sessions.sessions.filter((s) => !s.endedAt));
-        setActiveSessionsLoaded(true);
-      })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setLoading(false));
-  }, []);
-
-  useEffect(() => {
-    reload();
-  }, [reload]);
+  const { data, loading, error, reload, setData, setError } = useAdminData(async () => {
+    const [h, sessions] = await Promise.all([adminApi.health(), adminApi.impersonationList({ limit: 20 })]);
+    return { health: h as AdminHealth, activeSessions: sessions.sessions.filter((s) => !s.endedAt) as ImpersonationSession[] };
+  });
+  const health = data?.health ?? null;
+  const activeSessions = data?.activeSessions ?? [];
+  const activeSessionsLoaded = data !== null;
+  const setActiveSessions = (next: ImpersonationSession[] | ((prev: ImpersonationSession[]) => ImpersonationSession[])) =>
+    setData((d) => (d ? { ...d, activeSessions: typeof next === 'function' ? next(d.activeSessions) : next } : d));
 
   if (loading && !health) return <AdminLoading />;
   if (!health) {

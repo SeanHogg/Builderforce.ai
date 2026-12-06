@@ -28,7 +28,7 @@ import type { UsageSurface } from './usageLedger';
 export const ESTIMATED_SAVING_MAX_PROMPT_TOKENS = 4_000;
 export const ESTIMATED_SAVING_MAX_COMPLETION_TOKENS = 2_000;
 
-export interface MemoryAnswerSavingsInput {
+interface MemoryAnswerSavingsInput {
   tenantId: number;
   userId: string | null;
   projectId: number;

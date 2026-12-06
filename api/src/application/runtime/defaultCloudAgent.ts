@@ -43,7 +43,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * by a human asking "who worked this ticket?" — "no agent" and "the lookup broke" are
  * different answers with different fixes.
  */
-export type UnattributedRunReason =
+type UnattributedRunReason =
   /** The workspace has no active cloud agent capable of this work. Fix: hire/enable one. */
   | 'no_capable_cloud_agent'
   /** The resolution itself failed (DB/cache error). Fix: retry; investigate the error. */
@@ -57,7 +57,7 @@ export const UNATTRIBUTED_RUN_MESSAGE: Record<UnattributedRunReason, string> = {
     'This run started with no cloud-agent identity because the default-agent lookup failed. The work still ran; re-run once to attribute it, and check the workspace roster if it recurs.',
 };
 
-export type DefaultCloudAgentResolution =
+type DefaultCloudAgentResolution =
   | { ref: string; via: 'recommender' | 'role-oracle'; roleKey: string | null }
   | { ref: null; reason: UnattributedRunReason; roleKey: string | null };
 

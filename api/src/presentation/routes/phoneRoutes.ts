@@ -19,7 +19,8 @@ import { Hono } from 'hono';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { TenantRole } from '../../domain/shared/types';
 import { commsBalance, commsStatement } from '../../application/phone/commsBalance';
-import { COMMS_TOPUP_PACKS, completeCommsTopUp, startCommsTopUp } from '../../application/phone/commsTopUp';
+import { commsPackProduct } from '../../application/phone/commsPacks';
+import { completePrepaidPack, listPrepaidPacks, startPrepaidPack } from '../../application/billing/prepaidPacks';
 import { DEFAULT_COMMS_RATES } from '../../application/phone/commsRates';
 import { applyCallStatus, callLog, placeCall } from '../../application/phone/phoneCalls';
 import { applySmsStatus, recordInboundSms, sendSms, smsLog } from '../../application/phone/phoneMessaging';
@@ -174,14 +175,14 @@ export function createPhoneRoutes(db: Db): Hono<HonoEnv> {
   // Manager+ rather than owner-only: it is a purchase against the workspace, the
   // same commitment level as provisioning a number, and an owner-only gate makes
   // a phone product that stops working the moment the owner is on holiday.
-  router.get('/topup/packs', async (c) => c.json({ packs: COMMS_TOPUP_PACKS }));
+  router.get('/topup/packs', async (c) => c.json({ packs: await listPrepaidPacks(commsPackProduct, c.env as Env, db) }));
 
   //
-  // A `CommsTopUpError` carries its own 4xx `status`, which is exactly the rule
+  // A `PrepaidPackError` carries its own 4xx `status`, which is exactly the rule
   // `statusOf` applies in the global handler — so neither handler catches it.
   router.post('/topup', requireRole(TenantRole.MANAGER), async (c) => {
     const body = await parseBody(c, StartTopUpBody);
-    return c.json(await startCommsTopUp(c.env as Env, {
+    return c.json(await startPrepaidPack(db, c.env as Env, commsPackProduct, {
       tenantId: c.get('tenantId') as number,
       userId: c.get('userId') as string,
       packId: body.packId,
@@ -192,7 +193,7 @@ export function createPhoneRoutes(db: Db): Hono<HonoEnv> {
 
   router.post('/topup/complete', requireRole(TenantRole.MANAGER), async (c) => {
     const body = await parseBody(c, CompleteTopUpBody);
-    return c.json(await completeCommsTopUp(db, c.env as Env, {
+    return c.json(await completePrepaidPack(db, c.env as Env, commsPackProduct, {
       tenantId: c.get('tenantId') as number,
       checkoutSessionId: body.sessionId,
     }));

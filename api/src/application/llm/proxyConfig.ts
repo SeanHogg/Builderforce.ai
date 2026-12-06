@@ -83,7 +83,7 @@ export function resolveProxyConfig(env: ProxyEnv, options?: LlmProxyOptions): Pr
 }
 
 /** Stamp request-level diagnostics onto a result — see `finalizeProxyResult`. */
-export type ProxyFinalize = (
+type ProxyFinalize = (
   result: ProxyResult,
   traceId: string,
   startedAt: number,

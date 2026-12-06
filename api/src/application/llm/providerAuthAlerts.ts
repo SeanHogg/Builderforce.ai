@@ -54,7 +54,7 @@ import {
 
 /** Just the slice of `Env` this module needs — mirrors `CooldownEnv`'s narrowing so
  *  the proxy's `ProxyEnv` and route `Env` are both callable without a cast. */
-export interface ProviderAuthAlertEnv {
+interface ProviderAuthAlertEnv {
   AUTH_CACHE_KV?: KVNamespace;
   /** Optional — the HISTORY fallback below reads `llm_failover_log` through
    *  `buildTransactionalDatabase`, which needs one of these bound. Absent (as in most
@@ -90,7 +90,7 @@ export type ProviderAuthAlertReason = 'not_entitled' | 'rejected' | 'capacity' |
  * nothing and its card showed nothing. The tenant only found out when the cascade quietly
  * failed over onto the operator key.
  */
-export type AuthAlertSubject =
+type AuthAlertSubject =
   | { kind: 'provider'; provider: LlmProvider }
   | { kind: 'connection'; connectionId: number };
 
@@ -305,7 +305,7 @@ function alertKey(tenantId: number, subject: AuthAlertSubject): string {
 const memoryAlerts = new Map<string, { alert: AuthAlert; until: number }>();
 
 /** Either flavour of stored alert. */
-export type AuthAlert = ProviderAuthAlert | ConnectionAuthAlert;
+type AuthAlert = ProviderAuthAlert | ConnectionAuthAlert;
 
 /** Test seam — drop in-memory alerts between cases. */
 export function _resetMemoryProviderAuthAlerts(): void {

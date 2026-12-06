@@ -23,9 +23,9 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { landPendingInvitations, type MembershipSeating } from './pendingInvitationLanding';
 import type { TenantService } from './TenantService';
 
-export type MyWorkspaceRow = Awaited<ReturnType<TenantService['listTenantsForUser']>>[number];
+type MyWorkspaceRow = Awaited<ReturnType<TenantService['listTenantsForUser']>>[number];
 
-export interface MyWorkspaces {
+interface MyWorkspaces {
   /** The workspace this account opens automatically — only while it still belongs to it. */
   defaultTenantId: number | null;
   tenants: MyWorkspaceRow[];
@@ -77,7 +77,7 @@ export function reviveWorkspaceRow(row: MyWorkspaceRow): MyWorkspaceRow {
   return { ...row, trialEndsAt: Number.isNaN(parsed.getTime()) ? null : parsed };
 }
 
-export type CreateWorkspaceResult =
+type CreateWorkspaceResult =
   | { ok: true; tenant: Tenant }
   | { ok: false; error: 'name_required' };
 

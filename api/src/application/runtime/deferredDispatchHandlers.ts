@@ -35,7 +35,7 @@ export interface DeferredRow {
   claimedAt: Date | null;
 }
 
-export interface DeferredDispatchOutcome {
+interface DeferredDispatchOutcome {
   executionId: number | null;
   refusal?: { reason: string; message: string };
   deferred?: true;
@@ -46,7 +46,7 @@ export type RunDeferredDispatch = (params: {
   taskId: number; tenantId: number; submittedBy: string; payload?: string; agentHostId?: number | null;
 }) => Promise<DeferredDispatchOutcome>;
 
-export interface DeferredDispatchHandler {
+interface DeferredDispatchHandler {
   /** Re-dispatch the parked run. */
   dispatch(row: DeferredRow, run: RunDeferredDispatch): Promise<DeferredDispatchOutcome>;
   /** The run started: the dispatcher's own after-start bookkeeping. */

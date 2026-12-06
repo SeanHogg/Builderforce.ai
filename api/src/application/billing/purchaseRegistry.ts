@@ -23,7 +23,9 @@
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import type { WebhookEvent } from '../../infrastructure/payment/PaymentProvider';
-import { completeCommsTopUp, COMMS_TOPUP_KIND } from '../phone/commsTopUp';
+import { signedTenantId } from '../../infrastructure/payment/signedTenantId';
+import { PREPAID_PACK_PRODUCTS } from './prepaidPackProducts';
+import { prepaidPackSettler } from './prepaidPacks';
 import { AGENT_PURCHASE_KIND, completeAgentCheckout } from '../marketplace/agentCommerce';
 import { VOICE_PURCHASE_KIND, completeVoiceCheckout, reverseVoicePurchase } from '../studio/voiceCommerce';
 import { SKILL_PURCHASE_KIND, completeSkillCheckout } from '../marketplace/skillCommerce';
@@ -36,14 +38,12 @@ import { recordBusinessPhoneEvent } from '../tenant/businessPhoneSubscription';
 import { recordManagedAgentHostEvent, MANAGED_AGENT_HOST_KIND } from '../tenant/managedAgentHostSubscription';
 import { deprovisionOccupyingManagedAgentHosts } from '../tenant/managedAgentHostProvision';
 import { managedAgentHostContainerRuntime } from '../tenant/managedAgentHostRuntime';
-import { completeSpawnTopUp, SPAWN_TOKENS_KIND } from '../spawn/spawnTopUp';
 import { recordSpawnPlanEvent, SPAWN_PLAN_KIND } from '../spawn/spawnMembership';
-import { REPLAY_PACK_KIND } from '../commerce/replayPacks';
 import { KNOWLEDGE_PURCHASE_KIND, completeKnowledgeCheckout } from '../knowledge/knowledgeCommerce';
 import { TENANT_INVOICE_KIND, settleInvoiceCheckout } from '../finance/receivables';
-import { REPLAY_PACK_ORDER_PREFIX, refundReplayPackOrder, settleReplayPack } from '../commerce/replayPackSettlement';
+import { REPLAY_PACK_ORDER_PREFIX, refundReplayPackOrder } from '../commerce/replayPackSettlement';
 
-export interface OneOffSettlement {
+interface OneOffSettlement {
   checkoutSessionId: string;
   tenantId?: number;
   metadata: Record<string, string>;
@@ -51,33 +51,29 @@ export interface OneOffSettlement {
 
 type OneOffSettler = (db: Db, env: Env, settlement: OneOffSettlement) => Promise<boolean | null>;
 type AddonRecorder = (db: Db, env: Env, event: WebhookEvent) => Promise<boolean>;
-export type OrderRefunder = (
+type OrderRefunder = (
   db: Db,
   env: Env,
   input: { tenantId: number; orderId: number; actorRef: string },
 ) => Promise<{ refundedCents: number }>;
 
 const ONE_OFF_SETTLERS: Readonly<Record<string, OneOffSettler>> = {
-  [COMMS_TOPUP_KIND]: async (db, env, { checkoutSessionId, tenantId }) => {
-    if (!tenantId) return null;
-    return (await completeCommsTopUp(db, env, { tenantId, checkoutSessionId })).applied;
-  },
-  [SPAWN_TOKENS_KIND]: async (db, env, { checkoutSessionId, tenantId }) => {
-    if (!tenantId) return null;
-    return (await completeSpawnTopUp(db, env, { tenantId, checkoutSessionId })).applied;
-  },
+  // Wallet packs (comms credit, Spawn tokens, recording packs): one settler per
+  // product, all the one `completePrepaidPack` flow. Credits are keyed on the payment,
+  // so the redirect and the webhook — and a webhook delivered twice — credit once.
+  ...Object.fromEntries(PREPAID_PACK_PRODUCTS.map((product) => [product.kind, prepaidPackSettler(product)])),
   [AGENT_PURCHASE_KIND]: async (db, env, { checkoutSessionId, metadata }) => {
-    const tenantId = Number(metadata.buyerTenantId);
+    const tenantId = signedTenantId(metadata, 'buyerTenantId');
     const buyerUserId = metadata.buyerUserId;
-    if (!Number.isInteger(tenantId) || tenantId <= 0 || !buyerUserId) return null;
+    if (tenantId === null || !buyerUserId) return null;
     await completeAgentCheckout(db, env, { tenantId, buyerUserId, checkoutSessionId });
     return true;
   },
   // A marketplace voice: bought by a user for a workspace; grants a voice license.
   [VOICE_PURCHASE_KIND]: async (db, env, { checkoutSessionId, metadata }) => {
-    const tenantId = Number(metadata.buyerTenantId);
+    const tenantId = signedTenantId(metadata, 'buyerTenantId');
     const buyerUserId = metadata.buyerUserId;
-    if (!Number.isInteger(tenantId) || tenantId <= 0 || !buyerUserId) return null;
+    if (tenantId === null || !buyerUserId) return null;
     return (await completeVoiceCheckout(db, env, { tenantId, buyerUserId, checkoutSessionId })).applied;
   },
   // USER-scoped: a skill/persona is bought by a person from the marketing
@@ -90,18 +86,18 @@ const ONE_OFF_SETTLERS: Readonly<Record<string, OneOffSettler>> = {
     return true;
   },
   [MARKETPLACE_LISTING_KIND]: async (db, env, { checkoutSessionId, metadata }) => {
-    const tenantId = Number(metadata.buyerTenantId ?? metadata.tenantId);
+    const tenantId = signedTenantId(metadata, 'buyerTenantId', 'tenantId');
     const buyerRef = metadata.buyerRef;
-    if (!Number.isInteger(tenantId) || tenantId <= 0 || !buyerRef) return null;
+    if (tenantId === null || !buyerRef) return null;
     await completeListingCheckout(db, env, { tenantId, buyerRef, checkoutSessionId });
     return true;
   },
   // A knowledge listing is bought by a USER on behalf of a workspace; both are
   // in the signed metadata, and both must match on the redirect leg too.
   [KNOWLEDGE_PURCHASE_KIND]: async (db, env, { checkoutSessionId, metadata }) => {
-    const tenantId = Number(metadata.buyerTenantId);
+    const tenantId = signedTenantId(metadata, 'buyerTenantId');
     const buyerUserId = metadata.buyerUserId;
-    if (!Number.isInteger(tenantId) || tenantId <= 0 || !buyerUserId) return null;
+    if (tenantId === null || !buyerUserId) return null;
     await completeKnowledgeCheckout(db, env, { tenantId, buyerUserId, checkoutSessionId });
     return true;
   },
@@ -109,14 +105,11 @@ const ONE_OFF_SETTLERS: Readonly<Record<string, OneOffSettler>> = {
   // SELLER (`invoiceTenantId`), never a buyer workspace; reports whether it applied
   // because a second arrival of a settled receivable applies nothing.
   [TENANT_INVOICE_KIND]: async (db, env, { checkoutSessionId, metadata }) => {
-    const tenantId = Number(metadata.invoiceTenantId);
+    const tenantId = signedTenantId(metadata, 'invoiceTenantId');
     const invoiceRef = metadata.invoiceRef;
-    if (!Number.isInteger(tenantId) || tenantId <= 0 || !invoiceRef) return null;
+    if (tenantId === null || !invoiceRef) return null;
     return (await settleInvoiceCheckout(db, env, { tenantId, invoiceRef, checkoutSessionId })).applied;
   },
-  // Insights recording packs (PRD 33 D4): credits on the tenant's
-  // `replay_recordings` ledger, keyed on the checkout so redirect + webhook = one row.
-  [REPLAY_PACK_KIND]: (db, env, settlement) => settleReplayPack(db, env, settlement),
 };
 
 /** Order-number prefix → the flow that refunds such an order. */
@@ -136,9 +129,9 @@ type PurchaseReverser = (db: Db, env: Env, input: { metadata: Record<string, str
 
 const PURCHASE_REVERSERS: Readonly<Record<string, PurchaseReverser>> = {
   [VOICE_PURCHASE_KIND]: async (db, env, { metadata }) => {
-    const tenantId = Number(metadata.buyerTenantId);
+    const tenantId = signedTenantId(metadata, 'buyerTenantId');
     const cloneId = Number(metadata.cloneId);
-    if (!Number.isInteger(tenantId) || tenantId <= 0 || !Number.isInteger(cloneId) || cloneId <= 0) return null;
+    if (tenantId === null || !Number.isInteger(cloneId) || cloneId <= 0) return null;
     return (await reverseVoicePurchase(db, env, { tenantId, cloneId })).reversed;
   },
 };

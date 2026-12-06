@@ -42,6 +42,7 @@
  */
 import { and, asc, eq, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { exponentialBackoffMs } from '../../infrastructure/shared/retryTransient';
 import { ensureAgentWorkflow, githubActionsAvailable } from './githubActionsDispatch';
 import { AGENT_WORKFLOW_REVISION } from './githubActionsWorkflow';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
@@ -63,10 +64,10 @@ export const AGENT_WORKFLOW_REFRESH_MAX_ATTEMPTS = 3;
 
 /** Backoff before the next attempt, by attempts already made: 5min, 20min, (dropped). */
 export function agentWorkflowRefreshBackoffMs(attemptsMade: number): number {
-  return 5 * 60_000 * Math.pow(4, Math.max(0, attemptsMade - 1));
+  return exponentialBackoffMs(attemptsMade - 1, { baseMs: 5 * 60_000, factor: 4 });
 }
 
-export interface AgentWorkflowRefreshResult {
+interface AgentWorkflowRefreshResult {
   /** Queued repos examined this tick. */
   checked: number;
   /** Re-committed with the current workflow. */

@@ -11,7 +11,7 @@
  * the call (`ProxyFunding`), and how failures are worded (`proxyEnvelopes`).
  */
 
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
 import {
   CascadeExhaustedError,
   dispatchVendor,
@@ -42,7 +42,7 @@ import { createHeadroomObserver } from './providerHeadroom';
 
 /** Per-dispatch overrides — the backstop's credited env + budget, a caller's abort
  *  signal, and the last-chance probe's cooldown bypass. */
-export interface DispatchOverrides {
+interface DispatchOverrides {
   vendorEnv?: VendorEnv;
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -469,7 +469,7 @@ export class ProxyDispatcher {
       if (!cooled) {
         // The whole vendor's cooled set in one read — the composite key scheme makes
         // "everything cooled on this vendor" exactly as cheap as "is this one model".
-        cooled = loadCooledModelsForVendor(this.cfg.env, vendor).catch(() => new Set<string>());
+        cooled = loadCooledModelsForVendor(this.cfg.env, vendor).catch(reportedFallback(new Set<string>(), { source: 'application/llm/proxyDispatcher.ts', operation: 'loadCooledModelsForVendor', context: { vendor } }));
         seen.set(vendor, cooled);
       }
       return (await cooled).has(model);

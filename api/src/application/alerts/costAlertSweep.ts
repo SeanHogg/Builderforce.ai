@@ -37,7 +37,7 @@ const OUTLIER_COOLDOWN_HOURS = 24 * 7;
 const OUTLIER_LOOKBACK_HOURS = 2;
 const OUTLIER_ROW_LIMIT = 200;
 
-export interface CostAlertSweepResult {
+interface CostAlertSweepResult {
   ran: boolean;
   tenants: number;
   spikes: number;

@@ -44,6 +44,8 @@ import {
 } from '@seanhogg/builderforce-memory-engine';
 import { cosineSimilarity } from '@seanhogg/builderforce-memory/retrieval';
 import { buildDatabase, type Db } from '../database/connection';
+import { readJsonBody } from '../../domain/shared/json';
+import { jsonResponse } from '../http/jsonResponse';
 import {
   getProjectEvermindHead,
   putProjectEvermindVersion,
@@ -578,7 +580,7 @@ export class ProjectEvermindCoordinatorDO implements DurableObject {
   }
 
   private json(body: unknown, status = 200): Response {
-    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    return jsonResponse(body, status);
   }
 
   private async answer(pending: Promise<{ status: number; body: Record<string, unknown> }>): Promise<Response> {
@@ -689,7 +691,7 @@ export class ProjectEvermindCoordinatorDO implements DurableObject {
   private async handleRecall(request: Request): Promise<Response> {
     const meta = await this.state.storage.get<CoordMeta>(META_KEY);
     if (!meta) return this.json({ matches: [], method: 'unavailable' });
-    const body = (await request.json().catch(() => null)) as { query?: unknown } | null;
+    const body = await readJsonBody<{ query?: unknown }>(request);
     const query = typeof body?.query === 'string' ? body.query.trim() : '';
     if (!query) return this.json({ matches: [], method: 'unavailable' });
 
@@ -823,7 +825,7 @@ export class ProjectEvermindCoordinatorDO implements DurableObject {
    * is exactly how the knowledge analyzer repairs a bad memory — forget + re-teach.
    */
   private async handleForget(request: Request): Promise<Response> {
-    const body = (await request.json().catch(() => null)) as { ids?: unknown } | null;
+    const body = await readJsonBody<{ ids?: unknown }>(request);
     const ids = Array.isArray(body?.ids) ? body.ids.filter((n): n is number => typeof n === 'number') : [];
     if (ids.length === 0) return this.json({ ok: false, error: 'ids[] is required' }, 400);
     const forgotten = await this.deleteMemories(ids);
@@ -877,7 +879,7 @@ export class ProjectEvermindCoordinatorDO implements DurableObject {
    * another version can't be element-merged safely, and the producer rebases on it.
    */
   private async handleLearn(request: Request): Promise<Response> {
-    const raw = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const raw = await readJsonBody<Record<string, unknown>>(request);
     if (!raw || typeof raw.tenantId !== 'number' || typeof raw.projectId !== 'number') {
       return this.json({ ok: false, error: 'tenantId, projectId, diff, baseVersion required' }, 400);
     }
@@ -911,7 +913,7 @@ export class ProjectEvermindCoordinatorDO implements DurableObject {
    * alarm time, so it can never be rebased against the wrong version.
    */
   private async handleLearnText(request: Request): Promise<Response> {
-    const body = (await request.json().catch(() => null)) as LearnTextBody | null;
+    const body = await readJsonBody<LearnTextBody>(request);
     if (!body || typeof body.tenantId !== 'number' || typeof body.projectId !== 'number' || typeof body.text !== 'string') {
       return this.json({ ok: false, error: 'tenantId, projectId, text required' }, 400);
     }

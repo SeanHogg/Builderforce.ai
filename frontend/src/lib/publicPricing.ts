@@ -1,6 +1,7 @@
+import type { PlanTier } from '@builderforce/spend-contract';
 import { apiRequest } from './apiClient';
 
-export type PricingPlanId = 'free' | 'pro' | 'teams';
+export type PricingPlanId = PlanTier;
 export interface PublicPricingPlan {
   id: PricingPlanId;
   name: string;

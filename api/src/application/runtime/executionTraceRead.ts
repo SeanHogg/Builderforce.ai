@@ -22,12 +22,12 @@ import { executionUsageCost } from '../llm/usageQuery';
 import type { Env } from '../../env';
 
 /** The newest telemetry rows the caller already holds. Absent ⇒ a full read. */
-export interface ExecutionTraceCursor {
+interface ExecutionTraceCursor {
   afterEventId?: number;
   afterUsageId?: number;
 }
 
-export interface ExecutionTraceRun {
+interface ExecutionTraceRun {
   executionId: number;
   tenantId: number;
   agentHostId: number | null;

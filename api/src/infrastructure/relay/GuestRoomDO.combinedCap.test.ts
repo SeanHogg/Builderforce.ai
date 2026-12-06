@@ -2,6 +2,13 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { GuestRoomDO } from './GuestRoomDO';
 import { GUEST_CHAT_LIMITS, GUEST_ROOM_LIMITS } from '../../domain/tenant/PlanLimits';
 import { newRoomCode } from '../../application/guest/guestToken';
+import { fakeRoomState } from '../rooms/roomTestDoubles';
+
+/** Only the hibernation members of a room-state double (the fake below owns the rest). */
+function hibernationSurface() {
+  const { acceptWebSocket, getWebSockets, setWebSocketAutoResponse } = fakeRoomState().state;
+  return { acceptWebSocket, getWebSockets, setWebSocketAutoResponse };
+}
 
 /**
  * The load-bearing promise of a shared guest session: inviting people in does NOT
@@ -29,6 +36,8 @@ function fakeState(store = new Map<string, unknown>()) {
     },
     blockConcurrencyWhile: (fn: () => Promise<void>) => { fake.hydration = fn(); return fake.hydration; },
     waitUntil: () => {},
+    // The hibernation surface every room constructor now touches (no sockets in these tests).
+    ...hibernationSurface(),
     hydration: Promise.resolve() as Promise<void>,
     store,
   };
