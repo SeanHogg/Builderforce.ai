@@ -12,7 +12,7 @@ export const reversePurchase: WebhookHandler = async ({ event, env }) => {
   const reverse = purchaseReverserFor(event.purchaseKind);
   if (!reverse) return ack(false);
   try {
-    const processed = await reverse(buildDatabase(env), env, { metadata: event.metadata ?? {} });
+    const processed = await reverse(buildDatabase(env), env, { metadata: event.metadata ?? {}, paymentRef: event.paymentRef });
     return ack(processed ?? false);
   } catch (err) {
     return {

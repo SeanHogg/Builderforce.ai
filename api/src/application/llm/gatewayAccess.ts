@@ -18,7 +18,7 @@ import type { HonoEnv } from '../../env';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { requestDb } from '../shared/dbHandle';
 import { resolveTenantPlan, type TenantPlanSnapshot } from '../tenant/tenantPlanSnapshot';
-import { originAllowed, deserializeScopes, touchTenantApiKey, keyMayActInOtherWorkspace } from './tenantApiKeyService';
+import { originAllowed, scopesOfKeyRow, touchTenantApiKey, keyMayActInOtherWorkspace } from './tenantApiKeyService';
 import { coerceStringArrayOrNull } from '../../domain/shared/jsonColumn';
 import { TenantRole } from '../../domain/shared/types';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
@@ -29,6 +29,7 @@ import { resolveTenantMembership, type ResolvedMembership } from '../auth/tenant
 import { verifyJwt, signJwt } from '../../infrastructure/auth/JwtService';
 import { parseMachineSubject } from '../../infrastructure/auth/machineSubject';
 import { hashSecret } from '../../infrastructure/auth/HashService';
+import { apiKeyPolicyOf, type ApiKeyPolicy } from '../apiWallet/apiKeyPolicy';
 
 /**
  * Typed error thrown by `requireTenantAccess` so callers can return the right
@@ -55,6 +56,9 @@ export type TenantAccess = TenantPlanSnapshot & {
   /** Endpoint scopes of the authenticating `bfk_*` key. null = unrestricted
    *  (full-tenant key) or a non-key auth path (agentHost / JWT). See migration 0070. */
   tenantApiKeyScopes: string[] | null;
+  /** The policy of the authenticating key when it is an API key billed to the `api_usd` wallet
+   *  (a hand-made `bfk_*` key); null/absent for every other credential. */
+  apiKey?: ApiKeyPolicy | null;
   /** The caller's role in the tenant. A `bfk_*` key carries its CREATOR's membership
    *  role (it is that member's editor credential), and `userId` names the creator;
    *  `clk_*`/`bfa_*` agent-host keys are anonymous DEVELOPERs. */
@@ -84,6 +88,7 @@ async function loadTenantApiKey(db: Db, lookup: { keyHash: string } | { id: stri
       revokedAt:       tenantApiKeys.revokedAt,
       allowedOrigins:  tenantApiKeys.allowedOrigins,
       scopes:          tenantApiKeys.scopes,
+      scopesJson:      tenantApiKeys.scopesJson,
       // A key minted by a superadmin (e.g. the IDE editor key) inherits the
       // superadmin's unlimited budget — mirrors the JWT path's users.isSuperadmin.
       creatorIsSuperadmin: users.isSuperadmin,
@@ -103,12 +108,18 @@ async function loadTenantApiKey(db: Db, lookup: { keyHash: string } | { id: stri
       // Which device-flow app the key was issued to — only an editor key may re-scope to
       // another workspace (see `resolveKeyActingTenant`).
       client: tenantApiKeys.client,
+      // The API-key policy (default router baseline, monthly budget, per-key rpm) and expiry.
+      defaultBaseline: tenantApiKeys.defaultBaseline,
+      monthlyBudgetCents: tenantApiKeys.monthlyBudgetCents,
+      rpm: tenantApiKeys.rpm,
+      expiresAt: tenantApiKeys.expiresAt,
     })
     .from(tenantApiKeys)
     .leftJoin(users, eq(users.id, tenantApiKeys.createdByUserId))
     .where('keyHash' in lookup ? eq(tenantApiKeys.keyHash, lookup.keyHash) : eq(tenantApiKeys.id, lookup.id))
     .limit(1);
   if (!r || r.revokedAt) return { ok: false, reason: 'Invalid or revoked tenant API key' };
+  if (keyIsExpired(r.expiresAt)) return { ok: false, reason: 'Expired tenant API key' };
   // Pre-resolve allowedOrigins + scopes so a cache hit doesn't have to. `allowed_origins`
   // is a jsonb column typed `string[]`, so it arrives parsed — routed through the ONE
   // shared coercer (which tolerates both the parsed array and a legacy stringified row)
@@ -117,12 +128,24 @@ async function loadTenantApiKey(db: Db, lookup: { keyHash: string } | { id: stri
   return {
     ok: true,
     payload: {
-      id: r.id, tenantId: r.tenantId, allowedOrigins: allowlist, scopes: deserializeScopes(r.scopes),
+      id: r.id, tenantId: r.tenantId, allowedOrigins: allowlist, scopes: scopesOfKeyRow(r),
       isSuperadmin: r.creatorIsSuperadmin === true,
       createdByUserId: r.createdByUserId ?? null,
       client: r.client ?? null,
+      defaultBaseline: r.defaultBaseline ?? null,
+      monthlyBudgetCents: r.monthlyBudgetCents ?? null,
+      rpm: r.rpm ?? null,
+      // ISO so the cached envelope stays JSON; re-checked on every hit (a cached key still expires).
+      expiresAt: r.expiresAt ? new Date(r.expiresAt).toISOString() : null,
     },
   };
+}
+
+/** Is a key's expiry in the past? A key with no expiry never lapses. */
+export function keyIsExpired(expiresAt: Date | string | null | undefined, now: number = Date.now()): boolean {
+  if (!expiresAt) return false;
+  const at = new Date(expiresAt).getTime();
+  return Number.isFinite(at) && at <= now;
 }
 
 /**
@@ -258,6 +281,27 @@ export async function resolveBearerTenantId(c: Context<HonoEnv>): Promise<number
   }
 }
 
+/**
+ * The per-key request limit of a `bfk_*` bearer, for the rate limiter that runs before auth:
+ * the key's id and its own `rpm`, or null (not a key, an unresolvable key, or one with no
+ * `rpm`). Same cached resolver as the full auth path — no extra round-trip. Never throws.
+ */
+export async function resolveBearerKeyLimit(c: Context<HonoEnv>): Promise<{ keyId: string; rpm: number } | null> {
+  try {
+    const authHeader = c.req.header('Authorization') ?? '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+    if (!token.startsWith('bfk_')) return null;
+    const keyHash = await hashSecret(token);
+    const resolved = await resolveKeyCached(c.env, 'bfk', keyHash, () => loadTenantApiKeyByHash(c.env, keyHash));
+    if (!resolved.ok) return null;
+    const key = resolved.payload as { id: string; client?: string | null; rpm?: number | null };
+    const policy = apiKeyPolicyOf({ id: key.id, client: key.client ?? null, rpm: key.rpm ?? null });
+    return policy?.rpm ? { keyId: key.id, rpm: policy.rpm } : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAccess> {
   const authHeader = c.req.header('Authorization') ?? '';
   if (!authHeader.startsWith('Bearer ')) {
@@ -301,8 +345,16 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
     const resolved = await resolveKeyCached(c.env, 'bfk', keyHash, () => loadTenantApiKeyByHash(c.env, keyHash));
 
     if (!resolved.ok) throw new Error(resolved.reason);
-    const { id: keyId, tenantId: keyTenantId, allowedOrigins: allowlist, scopes: keyScopes, isSuperadmin: keyIsSuperadmin, createdByUserId, client: keyClient } =
-      resolved.payload as { id: string; tenantId: number; allowedOrigins: string[] | null; scopes?: string[] | null; isSuperadmin?: boolean; createdByUserId?: string | null; client?: string | null };
+    const {
+      id: keyId, tenantId: keyTenantId, allowedOrigins: allowlist, scopes: keyScopes, isSuperadmin: keyIsSuperadmin,
+      createdByUserId, client: keyClient, defaultBaseline, monthlyBudgetCents, rpm: keyRpm, expiresAt: keyExpiresAt,
+    } = resolved.payload as {
+      id: string; tenantId: number; allowedOrigins: string[] | null; scopes?: string[] | null; isSuperadmin?: boolean;
+      createdByUserId?: string | null; client?: string | null;
+      defaultBaseline?: string | null; monthlyBudgetCents?: number | null; rpm?: number | null; expiresAt?: string | null;
+    };
+    // A cached envelope outlives the key's expiry: re-check on every hit.
+    if (keyIsExpired(keyExpiresAt)) throw new Error('Expired tenant API key');
 
     // Origin allowlist enforcement (single source: tenantApiKeyService.originAllowed).
     const origin = c.req.header('Origin') ?? null;
@@ -340,6 +392,7 @@ export async function requireTenantAccess(c: Context<HonoEnv>): Promise<TenantAc
       agentHostTokenDailyLimit: null,
       tenantApiKeyId: keyId,
       tenantApiKeyScopes: keyScopes ?? null,
+      apiKey: apiKeyPolicyOf({ id: keyId, client: keyClient ?? null, defaultBaseline, monthlyBudgetCents, rpm: keyRpm }),
       role: creator?.role ?? TenantRole.DEVELOPER,
       // The creator's LIVE flag wins when their membership is known; the key's cached flag
       // (stale for up to a year) only backs the no-creator floor, in the key's OWN tenant.

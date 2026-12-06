@@ -112,9 +112,14 @@ function buildBody(params: VendorCallParams): Record<string, unknown> {
   // strict validator rejects draft-07 JSON-Schema keywords Zod's `toJSONSchema()`
   // emits — strip them so the call doesn't bounce with `[cerebras] 400`. See
   // jsonSchemaSanitize.ts.
-  return buildOpenAIChatBody(params, {
-    transformExtra: (extra) => sanitizeExtraBodyForVendor('openrouter', extra),
-  });
+  return {
+    ...buildOpenAIChatBody(params, {
+      transformExtra: (extra) => sanitizeExtraBodyForVendor('openrouter', extra),
+    }),
+    // Ask for the BILLED cost: OpenRouter then returns `usage.cost` (USD) on the response and on the
+    // final stream frame, which `pickUsage` reads and the usage row records as `cost_source = 'billed'`.
+    usage: { include: true },
+  };
 }
 
 const HEADERS = { 'HTTP-Referer': 'https://builderforce.ai' };

@@ -17,7 +17,8 @@ import { coerceStringArrayOrNull } from '../../domain/shared/jsonColumn';
 import {
   deserializeScopes as sharedDeserializeScopes,
   hasScope as sharedHasScope,
-  serializeScopes as sharedSerializeScopes,
+  scopeColumns as sharedScopeColumns,
+  storedScopes,
 } from '../shared/scopeList';
 import { isDeviceClient, type DeviceClient } from '@builderforce/creation-canvas-contract';
 
@@ -74,12 +75,18 @@ export function isTenantApiScope(v: unknown): v is TenantApiScope {
 // `application/shared/scopeList.ts` — one implementation shared with publisher
 // API keys and extension install grants, which store the answer the same way.
 // Only the VOCABULARY is this module's, so only the vocabulary is bound here.
-function serializeScopes(scopes: string[] | null | undefined): string | null {
-  return sharedSerializeScopes(scopes, TENANT_API_SCOPES);
+/** Both scope columns (legacy text + jsonb twin) of a list for a write. */
+function scopeColumns(scopes: string[] | null | undefined): { scopes: string | null; scopesJson: string[] | null } {
+  return sharedScopeColumns(scopes, TENANT_API_SCOPES);
 }
 
 export function deserializeScopes(value: string | null | undefined): string[] | null {
   return sharedDeserializeScopes(value);
+}
+
+/** The scopes of a selected key row: the jsonb twin when present, else the legacy text (expand step, migration 1399). */
+export function scopesOfKeyRow(row: { scopes: string | null; scopesJson?: unknown }): string[] | null {
+  return storedScopes(row.scopes, row.scopesJson);
 }
 
 /**
@@ -139,7 +146,40 @@ export interface TenantApiKeyRow {
   lastUsedAt:       Date | null;
   revokedAt:        Date | null;
   createdAt:        Date;
+  /** The router baseline for `builderforce/auto` calls on this key; null = platform default. */
+  defaultBaseline:  string | null;
+  /** Monthly spend ceiling in `api_usd` cents; null = none. */
+  monthlyBudgetCents: number | null;
+  /** Requests per minute for this key; null = the tenant limit only. */
+  rpm:              number | null;
+  expiresAt:        Date | null;
+  keyPrefix:        string | null;
 }
+
+/** The API-key policy fields, as the routes accept and return them (camelCase; columns are snake_case). */
+export interface ApiKeyPolicyInput {
+  defaultBaseline?: string | null;
+  monthlyBudgetCents?: number | null;
+  rpm?: number | null;
+}
+
+/** Columns every key read selects, so a list, an update and a mint return the same row shape. */
+const KEY_ROW_COLUMNS = {
+  id:                 tenantApiKeys.id,
+  name:               tenantApiKeys.name,
+  createdByUserId:    tenantApiKeys.createdByUserId,
+  allowedOrigins:     tenantApiKeys.allowedOrigins,
+  scopes:             tenantApiKeys.scopes,
+  scopesJson:         tenantApiKeys.scopesJson,
+  lastUsedAt:        tenantApiKeys.lastUsedAt,
+  revokedAt:          tenantApiKeys.revokedAt,
+  createdAt:          tenantApiKeys.createdAt,
+  defaultBaseline:    tenantApiKeys.defaultBaseline,
+  monthlyBudgetCents: tenantApiKeys.monthlyBudgetCents,
+  rpm:                tenantApiKeys.rpm,
+  expiresAt:          tenantApiKeys.expiresAt,
+  keyPrefix:          tenantApiKeys.keyPrefix,
+} as const;
 
 interface MintedTenantApiKey {
   /** Raw `bfk_*` key — only available at mint time. */
@@ -149,9 +189,13 @@ interface MintedTenantApiKey {
   allowedOrigins: string[] | null;
   scopes:     string[] | null;
   createdAt:  Date;
+  defaultBaseline: string | null;
+  monthlyBudgetCents: number | null;
+  rpm: number | null;
+  keyPrefix: string | null;
 }
 
-export interface MintTenantApiKeyInput {
+export interface MintTenantApiKeyInput extends ApiKeyPolicyInput {
   tenantId:        number;
   name:            string;
   /** User minting the key. Null for system / admin-on-behalf calls. */
@@ -218,14 +262,23 @@ export async function mintTenantApiKey(
       createdByUserId: input.createdByUserId,
       client:          input.client ?? null,
       allowedOrigins:  serializeOrigins(input.allowedOrigins),
-      scopes:          serializeScopes(input.scopes),
+      ...scopeColumns(input.scopes), // text + jsonb twin: the expand step writes both
+      keyPrefix:       rawKey.slice(0, KEY_PREFIX_LENGTH),
+      defaultBaseline:    input.defaultBaseline ?? null,
+      monthlyBudgetCents: input.monthlyBudgetCents ?? null,
+      rpm:                input.rpm ?? null,
     })
     .returning({
       id:             tenantApiKeys.id,
       name:           tenantApiKeys.name,
       allowedOrigins: tenantApiKeys.allowedOrigins,
       scopes:         tenantApiKeys.scopes,
+      scopesJson:     tenantApiKeys.scopesJson,
       createdAt:      tenantApiKeys.createdAt,
+      defaultBaseline:    tenantApiKeys.defaultBaseline,
+      monthlyBudgetCents: tenantApiKeys.monthlyBudgetCents,
+      rpm:                tenantApiKeys.rpm,
+      keyPrefix:          tenantApiKeys.keyPrefix,
     });
 
   if (!row) throw new Error('Failed to mint tenant API key');
@@ -234,10 +287,17 @@ export async function mintTenantApiKey(
     id: row.id,
     name: row.name,
     allowedOrigins: deserializeOrigins(row.allowedOrigins),
-    scopes: deserializeScopes(row.scopes),
+    scopes: scopesOfKeyRow(row),
     createdAt: row.createdAt,
+    defaultBaseline: row.defaultBaseline ?? null,
+    monthlyBudgetCents: row.monthlyBudgetCents ?? null,
+    rpm: row.rpm ?? null,
+    keyPrefix: row.keyPrefix ?? null,
   };
 }
+
+/** Characters of the raw key kept for recognising it in a list (`bfk_` plus a few). */
+const KEY_PREFIX_LENGTH = 8;
 
 export interface ResolvedTenantApiKey {
   keyId:    string;
@@ -282,6 +342,7 @@ export async function resolveTenantApiKey(
       id:             tenantApiKeys.id,
       tenantId:       tenantApiKeys.tenantId,
       scopes:         tenantApiKeys.scopes,
+      scopesJson:     tenantApiKeys.scopesJson,
       allowedOrigins: tenantApiKeys.allowedOrigins,
     })
     .from(tenantApiKeys)
@@ -297,7 +358,7 @@ export async function resolveTenantApiKey(
     .limit(1);
   if (!row) return null;
 
-  const scopes = deserializeScopes(row.scopes);
+  const scopes = scopesOfKeyRow(row);
   if (required && !keyHasScope(scopes, required)) return null;
 
   return {
@@ -359,28 +420,39 @@ export async function touchTenantApiKey(db: Db, keyId: string): Promise<void> {
 /** List every key for a tenant, newest first. Raw key is never returned. */
 export async function listTenantApiKeys(db: Db, tenantId: number): Promise<TenantApiKeyRow[]> {
   const rows = await db
-    .select({
-      id:               tenantApiKeys.id,
-      name:             tenantApiKeys.name,
-      createdByUserId:  tenantApiKeys.createdByUserId,
-      allowedOrigins:   tenantApiKeys.allowedOrigins,
-      scopes:           tenantApiKeys.scopes,
-      lastUsedAt:       tenantApiKeys.lastUsedAt,
-      revokedAt:        tenantApiKeys.revokedAt,
-      createdAt:        tenantApiKeys.createdAt,
-    })
+    .select(KEY_ROW_COLUMNS)
     .from(tenantApiKeys)
     .where(eq(tenantApiKeys.tenantId, tenantId))
     .orderBy(desc(tenantApiKeys.createdAt));
 
-  return rows.map((r) => ({
-    ...r,
-    allowedOrigins: deserializeOrigins(r.allowedOrigins),
-    scopes: deserializeScopes(r.scopes),
-  }));
+  return rows.map((r) => toKeyRow(r));
 }
 
-export interface UpdateTenantApiKeyInput {
+/** A selected key row as the service returns it: origins and scopes parsed, nullable policy normalised. */
+function toKeyRow(r: {
+  id: string; name: string; createdByUserId: string | null; allowedOrigins: unknown; scopes: string | null; scopesJson?: unknown;
+  lastUsedAt: Date | null; revokedAt: Date | null; createdAt: Date;
+  defaultBaseline: string | null; monthlyBudgetCents: number | null; rpm: number | null;
+  expiresAt: Date | null; keyPrefix: string | null;
+}): TenantApiKeyRow {
+  return {
+    id: r.id,
+    name: r.name,
+    createdByUserId: r.createdByUserId,
+    allowedOrigins: deserializeOrigins(r.allowedOrigins as string[] | null),
+    scopes: scopesOfKeyRow(r),
+    lastUsedAt: r.lastUsedAt,
+    revokedAt: r.revokedAt,
+    createdAt: r.createdAt,
+    defaultBaseline: r.defaultBaseline ?? null,
+    monthlyBudgetCents: r.monthlyBudgetCents ?? null,
+    rpm: r.rpm ?? null,
+    expiresAt: r.expiresAt ?? null,
+    keyPrefix: r.keyPrefix ?? null,
+  };
+}
+
+export interface UpdateTenantApiKeyInput extends ApiKeyPolicyInput {
   tenantId: number;
   keyId:    string;
   /** When provided, replaces the existing name. Empty string is rejected. */
@@ -419,6 +491,10 @@ export async function updateTenantApiKey(
   if (args.allowedOrigins !== undefined) {
     patch.allowedOrigins = serializeOrigins(args.allowedOrigins);
   }
+  // The policy fields: `null` clears one, `undefined` leaves it. The caller has already validated them.
+  if (args.defaultBaseline !== undefined) patch.defaultBaseline = args.defaultBaseline;
+  if (args.monthlyBudgetCents !== undefined) patch.monthlyBudgetCents = args.monthlyBudgetCents;
+  if (args.rpm !== undefined) patch.rpm = args.rpm;
   if (Object.keys(patch).length === 0) return null;
 
   const [row] = await db
@@ -429,33 +505,15 @@ export async function updateTenantApiKey(
       eq(tenantApiKeys.tenantId, args.tenantId),
       isNull(tenantApiKeys.revokedAt),
     ))
-    .returning({
-      id:               tenantApiKeys.id,
-      name:             tenantApiKeys.name,
-      keyHash:          tenantApiKeys.keyHash,
-      createdByUserId:  tenantApiKeys.createdByUserId,
-      allowedOrigins:   tenantApiKeys.allowedOrigins,
-      scopes:           tenantApiKeys.scopes,
-      lastUsedAt:       tenantApiKeys.lastUsedAt,
-      revokedAt:        tenantApiKeys.revokedAt,
-      createdAt:        tenantApiKeys.createdAt,
-    });
+    .returning({ ...KEY_ROW_COLUMNS, keyHash: tenantApiKeys.keyHash });
   if (!row) return null;
 
+  // The policy rides the cached auth envelope, so a changed budget/rpm/baseline must drop it.
   if (args.env) {
     await invalidateKeyCache(args.env, 'bfk', row.keyHash);
   }
 
-  return {
-    id:              row.id,
-    name:            row.name,
-    createdByUserId: row.createdByUserId,
-    allowedOrigins:  deserializeOrigins(row.allowedOrigins),
-    scopes:          deserializeScopes(row.scopes),
-    lastUsedAt:      row.lastUsedAt,
-    revokedAt:       row.revokedAt,
-    createdAt:       row.createdAt,
-  };
+  return toKeyRow(row);
 }
 
 /**

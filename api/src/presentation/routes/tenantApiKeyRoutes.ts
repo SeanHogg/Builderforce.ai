@@ -31,21 +31,51 @@ import {
   revokeTenantApiKey,
   updateTenantApiKey,
   isTenantApiScope,
+  type ApiKeyPolicyInput,
 } from '../../application/llm/tenantApiKeyService';
+import { readBaselineField } from '../../application/llm/routerProduct';
 import { limitParam } from './queryParams';
 import { parseBody, parseOptionalBody, z } from './requestBody';
 
+/** Largest monthly budget a key may be given, in cents (a sanity bound, not a plan limit). */
+const MAX_BUDGET_CENTS = 100_000_000;
+/** Largest per-key requests-per-minute a key may be given. */
+const MAX_KEY_RPM = 1_000_000;
+
 /** Origins arrive as a list of strings (or null = server-only); `normalizeOrigins` shapes them. */
 const OriginsField = z.array(z.string()).nullable().optional();
+/**
+ * The API-key policy fields (camelCase on the wire, snake_case columns): the router baseline, the
+ * monthly budget in `api_usd` cents and the per-key requests per minute. `null` clears one.
+ */
+export const ApiKeyPolicyFields = {
+  defaultBaseline: z.string().trim().refine((v) => readBaselineField({ baseline: v }) !== 'invalid', 'a vendor/model id')
+    .nullable().optional(),
+  monthlyBudgetCents: z.number().int().min(1).max(MAX_BUDGET_CENTS).nullable().optional(),
+  rpm: z.number().int().min(1).max(MAX_KEY_RPM).nullable().optional(),
+};
 const MintKeyBody = z.object({
   name: z.string().nullish(),
   allowedOrigins: OriginsField,
   scopes: z.array(z.string()).optional(),
+  ...ApiKeyPolicyFields,
 });
 const PatchKeyBody = z.object({
   name: z.string().nullish(),
   allowedOrigins: OriginsField,
+  ...ApiKeyPolicyFields,
 });
+
+/** The policy fields the body actually carried, with an empty baseline read as "clear it". */
+export function policyOf(body: {
+  defaultBaseline?: string | null | undefined; monthlyBudgetCents?: number | null | undefined; rpm?: number | null | undefined;
+}): ApiKeyPolicyInput {
+  return {
+    ...(body.defaultBaseline !== undefined ? { defaultBaseline: body.defaultBaseline === '' ? null : body.defaultBaseline } : {}),
+    ...(body.monthlyBudgetCents !== undefined ? { monthlyBudgetCents: body.monthlyBudgetCents } : {}),
+    ...(body.rpm !== undefined ? { rpm: body.rpm } : {}),
+  };
+}
 
 /**
  * Normalize a caller-supplied origins array — trim, drop empties, enforce
@@ -103,6 +133,7 @@ function buildTenantApiKeyRouter(scope: TenantApiKeyScope, dbOf: (c: Context<Hon
       createdByUserId: (c.get('userId') as string | undefined) ?? null,
       allowedOrigins: normalizeOrigins(body.allowedOrigins),
       ...(admin ? {} : { scopes: body.scopes ? body.scopes.filter(isTenantApiScope) : null }),
+      ...policyOf(body),
     });
     return c.json(minted, 201);
   });
@@ -131,6 +162,7 @@ function buildTenantApiKeyRouter(scope: TenantApiKeyScope, dbOf: (c: Context<Hon
       keyId: c.req.param('keyId'),
       ...(typeof body.name === 'string' ? { name: body.name } : {}),
       ...(body.allowedOrigins !== undefined ? { allowedOrigins: normalizeOrigins(body.allowedOrigins) } : {}),
+      ...policyOf(body),
       env: c.env,
     });
     if (!updated) return c.json({ error: 'Key not found, revoked, or no fields to update' }, 404);

@@ -75,6 +75,8 @@ export interface Env {
   /** OpenRouter API key for builderforceLLMPro / builderforceLLMTeams (paid models).
    *  Set via `wrangler secret put OPENROUTER_API_KEY_PRO`. Falls back to OPENROUTER_API_KEY when unset. */
   OPENROUTER_API_KEY_PRO?: string;
+  /** OpenRouter MANAGEMENT key — reads the vendor's activity export for `billing-reconcile`. Optional: without it the report says "vendor export unavailable". */
+  OPENROUTER_MANAGEMENT_KEY?: string;
   /** Cerebras API key — enables sub-200ms TTFT models in the vendor cascade.
    *  Set via `wrangler secret put CEREBRAS_API_KEY`. */
   CEREBRAS_API_KEY?: string;
@@ -592,11 +594,11 @@ export interface Env {
    *  the shape monday.com / Square / Atlassian all use. */
   MARKETPLACE_TAKE_RATE_THRESHOLD_CENTS?: string;
   /** Pro plan flat-rate prices */
-  STRIPE_PRICE_PRO_MONTHLY?: string;    // price_... for $29/mo
-  STRIPE_PRICE_PRO_YEARLY?: string;     // price_... for $290/yr
+  STRIPE_PRICE_PRO_MONTHLY?: string;    // price_... (Pro, monthly)
+  STRIPE_PRICE_PRO_YEARLY?: string;     // price_... (Pro, yearly)
   /** Teams plan per-seat prices */
-  STRIPE_PRICE_TEAMS_MONTHLY?: string;  // price_... for $20/seat/mo
-  STRIPE_PRICE_TEAMS_YEARLY?: string;   // price_... for $192/seat/yr
+  STRIPE_PRICE_TEAMS_MONTHLY?: string;  // price_... (Teams, per seat, monthly)
+  STRIPE_PRICE_TEAMS_YEARLY?: string;   // price_... (Teams, per seat, yearly)
   /** Legacy aliases (still accepted for backwards compatibility) */
   STRIPE_PRICE_MONTHLY?: string;
   STRIPE_PRICE_YEARLY?: string;

@@ -45,13 +45,19 @@ export async function listPrepaidPacks(product: PrepaidPackProduct, env: Env | u
   return product.packs(env, db);
 }
 
+/** The pack a product sells under `packId`: a listed one, else one the product resolves itself. */
+export async function findPrepaidPack(product: PrepaidPackProduct, env: Env | undefined, db: Db, packId: string): Promise<PrepaidPack | null> {
+  const listed = (await product.packs(env, db)).find((candidate) => candidate.id === packId);
+  return listed ?? product.resolvePack?.(packId) ?? null;
+}
+
 export interface PackCheckout {
   checkoutUrl: string;
   sessionId: string;
 }
 
 export async function startPrepaidPack(db: Db, env: Env, product: PrepaidPackProduct, ctx: PackStartContext): Promise<PackCheckout> {
-  const pack = (await product.packs(env, db)).find((candidate) => candidate.id === ctx.packId);
+  const pack = await findPrepaidPack(product, env, db, ctx.packId);
   if (!pack) throw new PrepaidPackError(product.wording.packMissing, 404, 'pack_not_found');
   const urls = product.returnUrls(env, ctx);
   await product.hooks?.starting?.(db, env, ctx, pack);
@@ -76,6 +82,7 @@ export async function startPrepaidPack(db: Db, env: Env, product: PrepaidPackPro
         ...product.metadata?.(ctx, pack),
       },
       idempotencyKey,
+      ...(product.savesCardForOffSession ? { saveCardForOffSession: true } : {}),
     }),
   });
 
@@ -125,7 +132,7 @@ export async function completePrepaidPack(
     refuse,
   });
 
-  const pack = (await product.packs(env, db)).find((candidate) => candidate.id === (verified.metadata.packId ?? ''));
+  const pack = await findPrepaidPack(product, env, db, verified.metadata.packId ?? '');
   if (!pack) throw new PrepaidPackError(product.wording.packGone, 404, 'pack_not_found');
   // What the processor captured has to cover the pack — otherwise a buyer can open
   // checkout at one price and complete it after the price changed.

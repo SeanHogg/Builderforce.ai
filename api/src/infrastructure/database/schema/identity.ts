@@ -278,14 +278,27 @@ export const tenantApiKeys = pgTable('tenant_api_keys', {
    *  unrestricted full-tenant key (legacy LLM-gateway keys); non-empty = the key
    *  is limited to exactly these scopes. See migration 0070. */
   scopes:           text('scopes'),
+  /** jsonb twin of `scopes` (migration 1399, expand step): readers prefer it, writers write both. */
+  scopesJson:       jsonb('scopes_json'),
   lastUsedAt:       timestamp('last_used_at', { withTimezone: true }),
   revokedAt:        timestamp('revoked_at', { withTimezone: true }),
   /** The device-flow app the key was minted for (`DEVICE_CLIENTS`: vscode, synapse,
    *  spawn) — stamped onto the sessions the key is exchanged for. NULL = a key made
    *  by hand in Settings, or minted before 1199. */
   client:           varchar('client', { length: 32 }),
+  /** API-key policy (migration 1392). The model a `builderforce/auto` call's savings are measured
+   *  against; NULL = the platform default for the call's role. */
+  defaultBaseline:  varchar('default_baseline', { length: 200 }),
+  /** Most the key may be charged per calendar month, in `api_usd` cents; NULL = no budget beyond the wallet. */
+  monthlyBudgetCents: integer('monthly_budget_cents'),
+  /** Requests per minute for this key on top of the tenant limit; NULL = the tenant limit only. */
+  rpm:              integer('rpm'),
+  /** The key stops working at this instant (migration 1394); NULL = never. */
+  expiresAt:        timestamp('expires_at', { withTimezone: true }),
+  /** First characters of the raw key, for recognising it in a list (migration 1394). */
+  keyPrefix:        varchar('key_prefix', { length: 16 }),
   createdAt:        timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [index('tenant_api_keys_tenant_id_idx').on(t.tenantId)]);
 
 
 /**
@@ -397,6 +410,17 @@ export const tenants = pgTable('tenants', {
    *   >= 0  → use this value instead of the plan default.
    */
   tenantUsageOverride: integer('token_daily_limit_override'),
+  /**
+   * When the CURRENT plan-limit table starts applying to this tenant (migration 1389).
+   * A paid subscriber stamped with a future instant keeps the frozen legacy limits until
+   * then (`domain/tenant/tenantLimits.ts`); NULL = the current limits apply now. Stamped
+   * by the `plan-change-notice` operation from the subscription's `current_period_end`.
+   */
+  limitsEffectiveFrom: timestamp('limits_effective_from', { withTimezone: true }),
+  /** When the owners were mailed the plan-change notice (migration 1389); one notice per tenant. */
+  planChangeNotifiedAt: timestamp('plan_change_notified_at', { withTimezone: true }),
+  /** When the subscription item was moved to the new price (migration 1389); the migration runs once per tenant. */
+  planPriceMigratedAt: timestamp('plan_price_migrated_at', { withTimezone: true }),
   /**
    * Superadmin grant of premium routing — when TRUE the LLM proxy uses the
    * premium model pool (top PREMIUM-tier models) and the extended per-vendor

@@ -4620,6 +4620,12 @@ export interface TenantApiKey {
   lastUsedAt: string | null;
   revokedAt: string | null;
   createdAt: string;
+  /** Router baseline applied when a call names none (a `<vendor>/<model>` ref); null = platform default. */
+  defaultBaseline?: string | null;
+  /** Monthly spend cap in cents; null = no cap. */
+  monthlyBudgetCents?: number | null;
+  /** Requests per minute for this key; null = the plan's limit. */
+  rpm?: number | null;
 }
 
 export interface MintTenantApiKeyResult {
@@ -4628,15 +4634,25 @@ export interface MintTenantApiKeyResult {
   name: string;
   allowedOrigins: string[] | null;
   createdAt: string;
+  defaultBaseline?: string | null;
+  monthlyBudgetCents?: number | null;
+  rpm?: number | null;
 }
 
-export interface MintTenantApiKeyInput {
+/** The per-key router settings a key is created or edited with. */
+export interface TenantApiKeyRouterSettings {
+  defaultBaseline?: string | null;
+  monthlyBudgetCents?: number | null;
+  rpm?: number | null;
+}
+
+export interface MintTenantApiKeyInput extends TenantApiKeyRouterSettings {
   name: string;
   /** null/empty = server-only; ['*'] = any origin; ['https://x', ...] = exact-match allowlist. */
   allowedOrigins?: string[] | null;
 }
 
-export interface UpdateTenantApiKeyInput {
+export interface UpdateTenantApiKeyInput extends TenantApiKeyRouterSettings {
   /** Replace the display name. Empty string is rejected by the server. */
   name?: string;
   /** Replace the origin allowlist. `null` = server-only; `['*']` = any origin. Omit to leave unchanged. */

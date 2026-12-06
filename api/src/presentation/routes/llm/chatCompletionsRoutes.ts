@@ -40,6 +40,9 @@ import { readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from
 import { proxyCompletionOptions } from './proxyCompletionOptions';
 import { buildCompletionEnvelope, buildCompletionHeaders, creditsChargedOfResult, CREDITS_CHARGED_HEADER, stampTraceIdOnError } from './chatCompletionResponse';
 import { releaseHoldInBackground } from './creditGate';
+import { releaseApiHoldInBackground } from './apiWalletGate';
+import { apiOutcomeOfStatus } from '../../../application/apiWallet/apiCallPricing';
+import { apiAnswerHeaders, apiRouterHeaders } from './apiCallHeaders';
 import { handleGuestChat } from './guestChat';
 import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
 
@@ -119,15 +122,20 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // the ONE sequence `/v1/messages` runs too (`preDispatchGates`).
     const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey });
     if ('blocked' in gates) return gates.blocked;
-    const { premiumSelected, pinnedModel, caps: capResult, creditHoldId, creditPolicy } = gates;
+    const { premiumSelected, pinnedModel, caps: capResult, creditHoldId, creditPolicy, apiCall } = gates;
+    // A call the `api_usd` wallet funds is served from the funded (Pro) pool whatever the account's plan.
+    const poolAccess = apiCall ? { ...access, premiumOverride: true } : access;
     // How the gateway routed + metered this call — what the usage row alone cannot say.
     const creditRoute = { freeRoute: creditPolicy.autoOnly, unmetered: creditPolicy.unmetered };
     // A hold the call placed is given back whenever no usage row will settle it.
-    const releaseHold = (): void => releaseHoldInBackground(c, access.tenantId, creditHoldId);
+    const releaseHold = (): void => {
+      releaseHoldInBackground(c, access.tenantId, creditHoldId);
+      releaseApiHoldInBackground(c, access.tenantId, apiCall?.holdId);
+    };
 
     const llmProduct = productNameForPlan(access.effectivePlan, access.premiumOverride);
     // Premium override forces the Pro OpenRouter key path; otherwise plan-driven.
-    const isPro = access.premiumOverride || isPaidPlan(access.effectivePlan);
+    const isPro = poolAccess.premiumOverride || isPaidPlan(access.effectivePlan);
 
     // Validate required key for the active plan up-front so callers get a clear 503.
     const requiredKey = isPro ? c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY : c.env.OPENROUTER_API_KEY;
@@ -178,7 +186,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // a plain chat keeps the general pool. Reuses the credentials resolved above so
     // any direct-Claude resolution rides the tenant subscription and BYO vendors
     // serve from the tenant's own account.
-    const service = proxyForCompletion(c.env, access, body, proxyOptions);
+    const service = proxyForCompletion(c.env, poolAccess, body, proxyOptions);
     // Context-fit seeding: estimate the turn's tokens so the proxy drops
     // small-window models from the first-pass seed. This is the preventive half
     // of the Brain "dies after several executions" fix — the reactive 413
@@ -218,7 +226,10 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     const cacheHit = isUndispatchedOutcome(result.outcome);
     // No usage row settles an undispatched answer, and a failed dispatch charges nothing:
     // either way the call's hold goes back to the wallet.
-    if (cacheHit || !result.response.ok) releaseHold();
+    if (cacheHit || !result.response.ok) releaseHoldInBackground(c, access.tenantId, creditHoldId);
+    // An API hold is settled by the usage row even for a failed call (the row's `outcome` decides:
+    // nothing charged, or the request fee for the caller's own 4xx); only a call with no row releases it.
+    if (cacheHit) releaseApiHoldInBackground(c, access.tenantId, apiCall?.holdId);
 
     // Did the PREMIUM model the tenant selected actually serve this turn? (usage-row stamp)
     const premiumServed = premiumSelected && result.resolvedModel === pinnedModel;
@@ -251,6 +262,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       byoProvider: byoProviderStamp(result),
       premium: premiumServed,
       creditHoldId, creditRoute,
+      apiCall: apiCall ? { ...apiCall, outcome: apiOutcomeOfStatus(result.response.status) } : null,
       ...readUsageRunTelemetry((name) => c.req.header(name), bodyAny),
     };
     const traceBase = {
@@ -271,6 +283,8 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // ── Streaming ────────────────────────────────────────────────────────────
     if (body.stream && result.response.body) {
       upstreamHeaders.set('cache-control', 'no-cache');
+      // A stream has no total until it closes: only what is known up front (the routed model).
+      if (apiCall) for (const [name, value] of Object.entries(apiRouterHeaders(apiCall, result.resolvedModel))) upstreamHeaders.set(name, value);
       upstreamHeaders.set('connection', 'keep-alive');
 
       // Log any failovers that happened before this successful model
@@ -333,10 +347,15 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
 
     // What this answer settles for, in credits — the usage-row debit's own rule. A STREAM
     // has no total until it ends, so only this non-streaming path reports it.
-    const creditsCharged = await creditsChargedOfResult(c.env, {
+    // An API call is charged in `api_usd`, not credits: its lines ride the `x-builderforce-charge-*` headers.
+    const creditsCharged = apiCall ? 0 : await creditsChargedOfResult(c.env, {
       plan: access.effectivePlan, result, surface: resolveUsageSurface(c, access), route: creditRoute, dispatched: !cacheHit,
     });
     c.header(CREDITS_CHARGED_HEADER, String(creditsCharged));
+    if (apiCall && !cacheHit) {
+      const headers = await apiAnswerHeaders(c.env, { plan: access.effectivePlan, result, apiCall });
+      for (const [name, value] of Object.entries(headers)) c.header(name, value);
+    }
     const responseEnvelope = buildCompletionEnvelope(c, {
       upstream, access, result, traceId, llmProduct,
       callerUseCase, callerMetadata, caps: capResult, creditsCharged,

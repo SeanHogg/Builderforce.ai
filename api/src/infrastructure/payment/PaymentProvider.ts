@@ -251,6 +251,8 @@ export interface WebhookEvent {
   purchaseKind?: string;
   /** `checkout.completed` / `invoice.paid` — the session's signed metadata, for the settler to read. */
   metadata?: Record<string, string>;
+  /** `purchase.reversed` — the payment intent that was refunded or disputed: the key the original credit was written under. */
+  paymentRef?: string;
   activationCents?: number;
   monthlyCents?: number;
   cartId?: string;
@@ -280,6 +282,8 @@ export interface OneTimeCheckoutOpts {
   idempotencyKey: string;
   /** Stripe line quantity. Defaults to 1. */
   quantity?: number;
+  /** Keep the card on a customer for later off-session charges (API auto-reload). */
+  saveCardForOffSession?: boolean;
 }
 
 /**

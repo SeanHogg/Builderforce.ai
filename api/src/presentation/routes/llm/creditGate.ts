@@ -21,8 +21,7 @@ import type { HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { hasUnlimitedUsageOverride } from '../../../domain/tenant/limitResolver';
-import { getLimits } from '../../../domain/tenant/PlanLimits';
-import { parsePlan } from '../../../domain/tenant/effectivePlan';
+import { resolveTenantLimits } from '../../../domain/tenant/tenantLimits';
 import { creditBalance, placeCreditHold, releaseCreditHold, type CreditHoldResult } from '../../../application/credits/creditLedger';
 import { creditPolicy, gateAiCredits, holdCreditsFor, type CreditPolicy } from '../../../application/credits/creditPolicy';
 import { autoWindow, type AutoWindowVerdict } from '../../../application/credits/autoWindowPort';
@@ -143,7 +142,7 @@ export async function holdCreditsForCall(
   if (policy.unmetered || !policy.paidModelsAllowed || gate.pinnedByoModel) return { creditHoldId: null };
 
   const promptTokens = estimateRequestTokens(body.messages, (body as { tools?: unknown }).tools);
-  const ceiling = getLimits(parsePlan(access.effectivePlan)).maxTokensPerRequest;
+  const ceiling = resolveTenantLimits(access).maxTokensPerRequest;
   const statedMax = (body as { max_tokens?: unknown }).max_tokens;
   const maxTokens = typeof statedMax === 'number' && statedMax > 0 ? statedMax : ceiling > 0 ? ceiling : DEFAULT_HOLD_MAX_TOKENS;
   const pricing = gate.pinnedPaidModel ? await deps.pricing(gate.pinnedModel, { promptTokens }) : undefined;

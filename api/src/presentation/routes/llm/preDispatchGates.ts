@@ -11,9 +11,8 @@
 import type { Context } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
-import { getLimits } from '../../../domain/tenant/PlanLimits';
+import { resolveTenantLimits } from '../../../domain/tenant/tenantLimits';
 import { hasUnlimitedUsageOverride } from '../../../domain/tenant/limitResolver';
-import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import type { ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
 import type { CreditPolicy } from '../../../application/credits/creditPolicy';
 import {
@@ -27,6 +26,8 @@ import {
 import { enforceTokenCaps, type TokenCapUsage } from './gatewayGuards';
 import { gatePremiumSelection, gateStrictPin, replayIdempotentRequest } from './chatCompletionGates';
 import { creditGateDeps, gateCredits, holdCreditsForCall } from './creditGate';
+import type { ApiCallRecord } from '../../../application/apiWallet/apiCallPricing';
+import { apiGateDeps, gateApiWallet, isApiBilled } from './apiWalletGate';
 import type { TenantAccess } from './access';
 
 /** The request's Idempotency-Key — null when absent — or the 400 for a malformed one. */
@@ -40,7 +41,7 @@ export function readIdempotencyKey(c: Context<HonoEnv>): { blocked: Response } |
 
 /** Clamp `max_tokens` down to the plan ceiling (never reject). Superadmins and unlimited daily-limit overrides bypass. */
 export function clampMaxTokens(access: TenantAccess, body: { max_tokens?: unknown }): void {
-  const ceiling = getLimits(parsePlan(access.effectivePlan)).maxTokensPerRequest;
+  const ceiling = resolveTenantLimits(access).maxTokensPerRequest;
   const exempt = access.isSuperadmin || hasUnlimitedUsageOverride(access);
   if (!exempt && ceiling > 0 && typeof body.max_tokens === 'number' && body.max_tokens > ceiling) body.max_tokens = ceiling;
 }
@@ -79,6 +80,42 @@ export interface PreDispatchPassed {
   creditPolicy: CreditPolicy;
   /** The hold placed for this paid call, settled by the usage-row debit; null when none. */
   creditHoldId: string | null;
+  /** Set on a call funded by the `api_usd` wallet (a hand-made `bfk_*` key): its hold, volume tier
+   *  and router baseline, carried to the usage row. Null for every in-app call. */
+  apiCall: ApiCallRecord | null;
+}
+
+/**
+ * The gate sequence of an API-key call (the `api_usd` wallet funds it): the wallet gate replaces
+ * strict-pin entitlement, premium selection and the credit gate; the per-request idempotency
+ * guard still runs. No plan token cap applies — the prepaid balance is the bound.
+ */
+async function runApiPreDispatchGates(
+  c: Context<HonoEnv>,
+  access: TenantAccess,
+  body: ChatCompletionRequest,
+  opts: { byoVendors: ReadonlySet<string>; idempotencyKey: string | null },
+): Promise<{ blocked: Response } | PreDispatchPassed> {
+  const idempotencyStore = createCacheIdempotencyStore(c.env);
+  const idempotencyFingerprint = requestFingerprint(c.req.method, c.req.path);
+  // Replay BEFORE the hold: a replayed answer must not set aside the wallet for a call it never makes.
+  if (opts.idempotencyKey) {
+    const replayed = await replayIdempotentRequest(c, access.tenantId, opts.idempotencyKey, idempotencyStore, idempotencyFingerprint);
+    if (replayed) return { blocked: replayed };
+  }
+  const deps = apiGateDeps(c);
+  const api = await gateApiWallet(c, access, body, { byoVendors: opts.byoVendors }, deps);
+  if ('blocked' in api) return api;
+  return {
+    premiumSelected: false,
+    pinnedModel: api.pinnedModel,
+    caps: { usageToday: 0, planDailyLimit: 0 },
+    idempotencyStore,
+    idempotencyFingerprint,
+    creditPolicy: api.policy,
+    creditHoldId: null,
+    apiCall: api.apiCall,
+  };
 }
 
 /**
@@ -92,6 +129,9 @@ export async function runPreDispatchGates(
   body: ChatCompletionRequest,
   opts: { byoVendors: ReadonlySet<string>; idempotencyKey: string | null },
 ): Promise<{ blocked: Response } | PreDispatchPassed> {
+  // An API key is a different wallet with a different price card: one door, two ledgers.
+  if (isApiBilled(access)) return runApiPreDispatchGates(c, access, body, opts);
+
   const strictRefusal = gateStrictPin(c, access, body, opts.byoVendors);
   if (strictRefusal) return { blocked: strictRefusal };
   const premiumGate = await gatePremiumSelection(c, access, body, opts.byoVendors);
@@ -123,5 +163,5 @@ export async function runPreDispatchGates(
   clampMaxTokens(access, body);
   const hold = await holdCreditsForCall(access, body, { ...credit, pinnedModel: premiumGate.pinnedModel }, deps);
   if ('blocked' in hold) return hold;
-  return { ...premiumGate, caps, idempotencyStore, idempotencyFingerprint, creditPolicy: credit.policy, creditHoldId: hold.creditHoldId };
+  return { ...premiumGate, caps, idempotencyStore, idempotencyFingerprint, creditPolicy: credit.policy, creditHoldId: hold.creditHoldId, apiCall: null };
 }

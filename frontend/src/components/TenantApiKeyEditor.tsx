@@ -1,6 +1,10 @@
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { AllowedOriginsField } from '@/components/AllowedOriginsField';
+import { ApiKeyRouterFields } from '@/components/ApiKeyRouterFields';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
+import type { TenantApiKeyRouterSettings } from '@/lib/builderforceApi';
+import { routerInputErrors, routerInputsFrom, routerPatch, type RouterInputs } from '@/lib/apiKeyRouterSettings';
 /**
  * Inline editor for an existing tenant API key. Shared between the owner
  * self-service flow (`/settings/api-keys`) and the superadmin mint-on-behalf
@@ -20,27 +24,36 @@ const cardStyle: React.CSSProperties = {
   border: '1px solid var(--border-subtle)',
 };
 
+type KeyPatch = { name?: string; allowedOrigins?: string[] | null } & TenantApiKeyRouterSettings;
+
 interface Props {
   initialName: string;
   initialAllowedOrigins: string[] | null;
+  /** Router settings (baseline, monthly budget, rpm). Omit to hide those fields (e.g. the superadmin tab). */
+  initialRouter?: TenantApiKeyRouterSettings;
   /** Called with the patch the parent should send. Resolves with the updated values to display. */
-  onSave: (patch: { name?: string; allowedOrigins?: string[] | null }) => Promise<void>;
+  onSave: (patch: KeyPatch) => Promise<void>;
   onCancel: () => void;
   saving?: boolean;
 }
 
-export function TenantApiKeyEditor({ initialName, initialAllowedOrigins, onSave, onCancel, saving }: Props) {
+export function TenantApiKeyEditor({ initialName, initialAllowedOrigins, initialRouter, onSave, onCancel, saving }: Props) {
+  const t = useTranslations('apiKeys');
   const errorMessage = useErrorMessage();
   const [name, setName] = useState(initialName);
   const [allowedOrigins, setAllowedOrigins] = useState<string[] | null>(initialAllowedOrigins);
+  const initialRouterInputs = routerInputsFrom(initialRouter);
+  const [router, setRouter] = useState<RouterInputs>(initialRouterInputs);
   const [error, setError] = useState<string | null>(null);
+  const routerErrors = routerInputErrors(router);
 
   // Decide what to send: only fields the user actually changed. Avoids
   // overwriting one column when the user just wanted to edit another.
-  const buildPatch = (): { name?: string; allowedOrigins?: string[] | null } => {
-    const patch: { name?: string; allowedOrigins?: string[] | null } = {};
+  const buildPatch = (): KeyPatch => {
+    const patch: KeyPatch = {};
     if (name.trim() !== initialName) patch.name = name.trim();
     if (!sameAllowlist(allowedOrigins, initialAllowedOrigins)) patch.allowedOrigins = allowedOrigins;
+    if (initialRouter) Object.assign(patch, routerPatch(initialRouterInputs, router));
     return patch;
   };
 
@@ -85,6 +98,15 @@ export function TenantApiKeyEditor({ initialName, initialAllowedOrigins, onSave,
         disabled={saving}
       />
 
+      {initialRouter && (
+        <>
+          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', margin: '14px 0 6px' }}>
+            {t('routerSection')}
+          </div>
+          <ApiKeyRouterFields value={router} onChange={setRouter} disabled={saving} />
+        </>
+      )}
+
       {error && (
         <div style={{ fontSize: 12, color: 'var(--coral-bright)', marginTop: 8 }}>{error}</div>
       )}
@@ -93,12 +115,12 @@ export function TenantApiKeyEditor({ initialName, initialAllowedOrigins, onSave,
         <button
           type="button"
           onClick={() => void handleSave()}
-          disabled={saving || name.trim().length === 0}
+          disabled={saving || name.trim().length === 0 || routerErrors.budget || routerErrors.rpm}
           style={{
             padding: '6px 12px', fontSize: 12, fontWeight: 600,
             background: 'var(--surface-interactive)', color: 'var(--text-primary)',
             border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', cursor: 'pointer',
-            opacity: saving || name.trim().length === 0 ? 0.5 : 1,
+            opacity: saving || name.trim().length === 0 || routerErrors.budget || routerErrors.rpm ? 0.5 : 1,
           }}
         >
           {saving ? 'Saving…' : 'Save changes'}

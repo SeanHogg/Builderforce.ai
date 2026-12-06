@@ -4,7 +4,9 @@ import { Fragment, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useConfirm } from '@/components/ConfirmProvider';
-import { tenantApiKeysApi, type TenantApiKey } from '@/lib/builderforceApi';
+import { tenantApiKeysApi, type TenantApiKey, type UpdateTenantApiKeyInput } from '@/lib/builderforceApi';
+import { ApiKeyRouterFields } from '@/components/ApiKeyRouterFields';
+import { EMPTY_ROUTER_INPUTS, routerInputErrors, routerSettingsFrom, type RouterInputs } from '@/lib/apiKeyRouterSettings';
 import { getStoredTenant } from '@/lib/auth';
 import { MintedTenantApiKeyDisplay } from '@/components/MintedTenantApiKeyDisplay';
 import { AllowedOriginsField } from '@/components/AllowedOriginsField';
@@ -79,6 +81,7 @@ export function ApiKeysContent({ embedded = false, showProviderKeys = true, sear
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newAllowedOrigins, setNewAllowedOrigins] = useState<string[] | null>(null);
+  const [newRouter, setNewRouter] = useState<RouterInputs>(EMPTY_ROUTER_INPUTS);
   const [revealedKey, setRevealedKey] = useState<{ id: string; key: string; name: string } | null>(null);
 
   const [revoking, setRevoking] = useState<string | null>(null);
@@ -87,6 +90,8 @@ export function ApiKeysContent({ embedded = false, showProviderKeys = true, sear
   const [expandedKeyId, setExpandedKeyId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('card');
   const effectiveViewMode = externalViewMode ?? viewMode;
+  const newRouterErrors = routerInputErrors(newRouter);
+  const newRouterInvalid = newRouterErrors.budget || newRouterErrors.rpm;
   const visibleKeys = keys.filter((key) => !search.trim() || key.name.toLowerCase().includes(search.trim().toLowerCase()));
 
   useEffect(() => {
@@ -131,14 +136,18 @@ export function ApiKeysContent({ embedded = false, showProviderKeys = true, sear
     setCreating(true);
     setError(null);
     try {
-      const result = await tenantApiKeysApi.mint(tenantId, { name, allowedOrigins: newAllowedOrigins });
+      const result = await tenantApiKeysApi.mint(tenantId, { name, allowedOrigins: newAllowedOrigins, ...routerSettingsFrom(newRouter) });
       setRevealedKey({ id: result.id, key: result.key, name: result.name });
       setKeys((prev) => [
-        { id: result.id, name: result.name, createdByUserId: null, allowedOrigins: result.allowedOrigins, lastUsedAt: null, revokedAt: null, createdAt: result.createdAt },
+        {
+          id: result.id, name: result.name, createdByUserId: null, allowedOrigins: result.allowedOrigins, lastUsedAt: null, revokedAt: null, createdAt: result.createdAt,
+          defaultBaseline: result.defaultBaseline ?? null, monthlyBudgetCents: result.monthlyBudgetCents ?? null, rpm: result.rpm ?? null,
+        },
         ...prev,
       ]);
       setNewName('');
       setNewAllowedOrigins(null);
+      setNewRouter(EMPTY_ROUTER_INPUTS);
     } catch (e) {
       setError(faultMessage(e, t('errCreate')));
     } finally {
@@ -146,7 +155,7 @@ export function ApiKeysContent({ embedded = false, showProviderKeys = true, sear
     }
   };
 
-  const handleEdit = async (keyId: string, patch: { name?: string; allowedOrigins?: string[] | null }) => {
+  const handleEdit = async (keyId: string, patch: UpdateTenantApiKeyInput) => {
     setSavingEdit(true);
     try {
       const updated = await tenantApiKeysApi.update(tenantId, keyId, patch);
@@ -220,11 +229,16 @@ export function ApiKeysContent({ embedded = false, showProviderKeys = true, sear
           disabled={creating}
         />
 
+        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-muted)', margin: '14px 0 8px' }}>
+          {t('routerSection')}
+        </div>
+        <ApiKeyRouterFields value={newRouter} onChange={setNewRouter} disabled={creating} />
+
         <button
           type="button"
           onClick={() => void handleCreate()}
-          disabled={creating || !newName.trim()}
-          style={{ ...buttonPrimary, opacity: creating || !newName.trim() ? 0.5 : 1, marginTop: 8 }}
+          disabled={creating || !newName.trim() || newRouterInvalid}
+          style={{ ...buttonPrimary, opacity: creating || !newName.trim() || newRouterInvalid ? 0.5 : 1, marginTop: 8 }}
         >
           {creating ? t('creating') : t('createKey')}
         </button>
@@ -315,6 +329,7 @@ export function ApiKeysContent({ embedded = false, showProviderKeys = true, sear
                     <TenantApiKeyEditor
                       initialName={k.name}
                       initialAllowedOrigins={k.allowedOrigins}
+                      initialRouter={k}
                       onSave={(patch) => handleEdit(k.id, patch)}
                       onCancel={() => setEditingKeyId(null)}
                       saving={savingEdit}
@@ -405,6 +420,7 @@ export function ApiKeysContent({ embedded = false, showProviderKeys = true, sear
                               <TenantApiKeyEditor
                                 initialName={k.name}
                                 initialAllowedOrigins={k.allowedOrigins}
+                                initialRouter={k}
                                 onSave={(patch) => handleEdit(k.id, patch)}
                                 onCancel={() => setEditingKeyId(null)}
                                 saving={savingEdit}

@@ -10,10 +10,10 @@
  *   STRIPE_SECRET_KEY           — sk_live_… / sk_test_…
  *   STRIPE_WEBHOOK_SECRET       — whsec_… (from the Stripe dashboard webhook config)
  * Optional reusable Price IDs (published inline pricing is the fallback):
- *   STRIPE_PRICE_PRO_MONTHLY    — price_…  ($29/mo)
- *   STRIPE_PRICE_PRO_YEARLY     — price_…  ($290/yr)
- *   STRIPE_PRICE_TEAMS_MONTHLY  — price_…  ($20/seat/mo)
- *   STRIPE_PRICE_TEAMS_YEARLY   — price_…  ($192/seat/yr)
+ *   STRIPE_PRICE_PRO_MONTHLY    — price_…  (Pro, monthly)
+ *   STRIPE_PRICE_PRO_YEARLY     — price_…  (Pro, yearly)
+ *   STRIPE_PRICE_TEAMS_MONTHLY  — price_…  (Teams, per seat, monthly)
+ *   STRIPE_PRICE_TEAMS_YEARLY   — price_…  (Teams, per seat, yearly)
  *
  * Config is validated LAZILY, not here. This factory runs during Worker boot on every
  * request, so throwing on a missing secret would take the whole API down rather than
@@ -38,13 +38,20 @@ export type {
   WebhookEvent,
 } from './PaymentProvider';
 
-export function buildPaymentProvider(env: Env): PaymentProvider {
-  return new StripeProvider({
-    secretKey: env.STRIPE_SECRET_KEY ?? '',
-    webhookSecret: env.STRIPE_WEBHOOK_SECRET ?? '',
+/** The Stripe price ids this deployment sells, from the environment (the ONE reader of `STRIPE_PRICE_*`). */
+export function stripePriceIds(env: Env) {
+  return {
     priceProMonthly: env.STRIPE_PRICE_PRO_MONTHLY ?? env.STRIPE_PRICE_MONTHLY ?? '',
     priceProYearly: env.STRIPE_PRICE_PRO_YEARLY ?? env.STRIPE_PRICE_YEARLY ?? '',
     priceTeamsMonthly: env.STRIPE_PRICE_TEAMS_MONTHLY ?? '',
     priceTeamsYearly: env.STRIPE_PRICE_TEAMS_YEARLY ?? '',
+  };
+}
+
+export function buildPaymentProvider(env: Env): PaymentProvider {
+  return new StripeProvider({
+    secretKey: env.STRIPE_SECRET_KEY ?? '',
+    webhookSecret: env.STRIPE_WEBHOOK_SECRET ?? '',
+    ...stripePriceIds(env),
   });
 }

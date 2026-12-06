@@ -18,6 +18,9 @@ import { effectivePlanOf, loadTenantPlanRow } from '../tenant/tenantPlanSnapshot
 import { pricingOfCall } from '../llm/callPricing';
 import { chargeFor, creditsOf } from '../pricing/chargeFor';
 import { debitForUsage, releaseCreditHold } from './creditLedger';
+import type { LlmUsage } from '../llm/proxyTypes';
+import type { ApiCallRecord } from '../apiWallet/apiCallPricing';
+import { debitApiUsageRow } from '../apiWallet/apiUsageDebit';
 
 /** How the gateway routed and metered a call — what the row alone cannot say. */
 export interface UsageCreditRoute {
@@ -35,6 +38,11 @@ export interface UsageDebitRow {
   /** The hold the gateway placed before the call, when it was a paid one. */
   creditHoldId?: string | null;
   creditRoute?: UsageCreditRoute | null;
+  /** Set on a `bfk_*` API-key call: the row is charged to the `api_usd` wallet, not to credits. */
+  apiCall?: ApiCallRecord | null;
+  /** The row's model and usage, which the API debit prices (a router call's baseline needs the tokens). */
+  model?: string;
+  usage?: LlmUsage;
 }
 
 /** The id of the row an insert wrote: the first `{ id }` of its result, or null when it gave none. */
@@ -68,6 +76,14 @@ export async function debitUsageRow(
   row: UsageDebitRow,
   costUsdMillicents: number,
 ): Promise<void> {
+  // An API-key call is a different wallet with a different price card: one door, two ledgers.
+  if (row.apiCall && row.model !== undefined && row.usage) {
+    await debitApiUsageRow(db, env, usageRowId, {
+      tenantId: row.tenantId, model: row.model, usage: row.usage, byo: row.byo ?? false,
+      apiCall: row.apiCall, creditRoute: row.creditRoute ?? null,
+    }, costUsdMillicents);
+    return;
+  }
   const byo = row.byo === true;
   const holdId = row.creditHoldId ?? null;
   if (costUsdMillicents <= 0 && !byo && !holdId) return;

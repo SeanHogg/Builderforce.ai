@@ -158,6 +158,7 @@ export const RELATED_ARTICLES: Record<string, string[]> = {
     'how-to-build-a-3d-world-resume-in-hired-video-studio',
   ],
   product: [
+    'builderforce-router-api',
     'point-it-at-a-folder-and-see-what-it-knows',
     'bring-your-skills-with-you',
     'no-account-no-gpu-you-choose-where-it-runs',

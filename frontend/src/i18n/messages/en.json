@@ -319,7 +319,7 @@
     "poolDetail": "Tries your connected accounts in the order configured in Account settings.",
     "freeDetail": "Free · included with BuilderForce",
     "planDetail": "Included with your BuilderForce plan",
-    "paidDetail": "Premium — metered at cost + 1¢ per request",
+    "paidDetail": "Premium — uses your AI credits",
     "byoDetail": "Billed to your own {vendor} account — no plan credit used.",
     "configuredDetail": "Saved workspace LLM configuration",
     "evermindLabel": "Project Evermind",
@@ -333,7 +333,7 @@
     "thinkingOffDesc": "Off — the model answers directly. Turn on for a reasoning pass before the answer.",
     "contextMeterHint": "Context: {used} of {limit} tokens on the last turn ({percent}). Older history is auto-compacted as it fills.",
     "contextMeterHintTokens": "Context: {used} tokens on the last turn. Older history is auto-compacted as it fills.",
-    "paidCostDetail": "{input} input / {output} output per 1M tokens + $0.01 per request",
+    "paidCostDetail": "{input} input / {output} output per 1M tokens, paid with AI credits",
     "memory": "Memory",
     "memoryOnHint": "Recall and learning are on for this conversation.",
     "memoryOffHint": "This conversation is not recalled or learned from.",
@@ -7530,11 +7530,11 @@
         "pricing": [
           {
             "question": "Is Builderforce really free?",
-            "answer": "A Free plan is available. Use the pricing page for the current API-derived price, quotas, and feature availability."
+            "answer": "Yes. The Free plan costs nothing and includes Auto, the default model route, so you can build without a card. Premium models, images and video draw AI credits, which paid plans include monthly and anyone can top up with a credit pack."
           },
           {
             "question": "What is included in the Pro plan?",
-            "answer": "The pricing page retrieves current Pro pricing and derives plan availability from the same enforced entitlement configuration used by the API."
+            "answer": "Pro adds monthly AI credits, container minutes, more data storage and longer history. The pricing page reads its numbers from the same plan limits the API enforces, so what you see is what applies."
           },
           {
             "question": "Can I change plans at any time?",
@@ -11009,39 +11009,6 @@
     "currentPricing": "See current pricing",
     "pricePerMonth": "/month",
     "customPricing": "Custom",
-    "pricingTeaser": [
-      {
-        "id": "free",
-        "name": "Free",
-        "perks": [
-          "Private creation workspace",
-          "1 AgentHost",
-          "5 projects"
-        ],
-        "cta": "Start creating free"
-      },
-      {
-        "id": "pro",
-        "name": "Pro",
-        "perks": [
-          "Up to 3 AgentHosts",
-          "Unlimited projects",
-          "Configured approval workflows",
-          "The full C-suite of agent teammates"
-        ],
-        "cta": "See current pricing"
-      },
-      {
-        "id": "teams",
-        "name": "Teams",
-        "perks": [
-          "Per-seat spend limits",
-          "Roles, approvals and audit",
-          "Bring your own model"
-        ],
-        "cta": "Talk to us"
-      }
-    ],
     "blogHeading": "Latest from the blog",
     "blogLead": "Ideas and practical guides for creating with AI—from visual workflows and connected artifacts to models, agents, governance, and delivery.",
     "blogReadAll": "Read all articles",
@@ -11075,7 +11042,7 @@
       },
       {
         "question": "Can I use my own model?",
-        "answer": "Yes. Connect your own provider account and your work runs on it. When a workspace has no connection, the platform’s routing picks a model and the cost lands against your workspace meter."
+        "answer": "Yes. Connect your own provider account and your work runs on it. When a workspace has no connection, the platform’s routing picks a model: Auto is included, and premium models draw your workspace’s AI credits."
       },
       {
         "question": "How is this different from an AI chat tool?",
@@ -11133,7 +11100,7 @@
       },
       {
         "question": "Is Builderforce free?",
-        "answer": "Yes — the Free tier is $0/month forever with no credit card required. It includes WebGPU training, dataset generation, AI evaluation, and public Workforce browsing. The Pro plan unlocks private agents, higher limits, and priority support."
+        "answer": "Yes — the Free plan costs nothing and needs no credit card. It includes Auto models, WebGPU training, dataset generation, AI evaluation, and public Workforce browsing. Paid plans add monthly AI credits for premium models, images and video, plus container minutes, more storage and longer history; the pricing page lists the current numbers."
       },
       {
         "question": "How do I train a model in my browser?",
@@ -11313,7 +11280,7 @@
     "errorPricingContract": "Current pricing could not be verified ({reason}). Please try again before purchasing.",
     "pricingUnavailable": "Current pricing is unavailable. Retry before purchasing.",
     "anonBannerTitle": "Get started with the Free plan",
-    "anonBannerDesc": "$0/month forever — 1 AgentHost, 5 projects, WebGPU LoRA training. Upgrade any time.",
+    "anonBannerDesc": "Free to start, with Auto models, a private workspace and WebGPU LoRA training. Add AI credits or upgrade any time.",
     "anonBannerCta": "Create free account",
     "currentPlan": "Current Plan",
     "billingFrequency": "Billing frequency",
@@ -11411,22 +11378,47 @@
       "eligibility": "Requires an active Pro or Teams subscription."
     },
     "relatedHeading": "Before you decide",
-    "planFeatures": [
-      "1 AgentHost",
-      "Up to 3 AgentHosts",
-      "Unlimited AgentHosts",
-      "5 projects",
-      "Unlimited projects",
-      "10K tokens / day",
-      "1M tokens / day",
-      "5M tokens / day",
-      "Approval workflows",
-      "Fleet mesh + remote dispatch",
-      "Full telemetry + audit trail",
-      "Custom agent roles",
-      "Shared team approval inbox",
-      "Per-seat cost controls"
-    ],
+    "tabsLabel": "Pricing sections",
+    "tabPlans": "Plans",
+    "tabApi": "API",
+    "creditsNote": "Auto is included. Credits are for premium models, images and video.",
+    "limitHighlight": "{label}: {value}",
+    "limit": {
+      "aiCreditsMonthlyPerSeat": "AI credits",
+      "aiTokens": "Chat and code (tokens)",
+      "aiImages": "Images",
+      "aiVideo": "Video",
+      "containerMinutesMonthlyPerSeat": "Container minutes",
+      "dataStorageBytesPerSeat": "Data storage",
+      "historyRetentionDays": "History retention",
+      "cloudRunsMonthly": "Cloud agent runs",
+      "autoRequestsPer5Hours": "Auto requests",
+      "maxAgentHosts": "AgentHosts",
+      "maxProjects": "Projects",
+      "approvalWorkflows": "Approval workflows",
+      "fleetMesh": "Fleet mesh and remote dispatch",
+      "fullTelemetry": "Full telemetry and audit trail",
+      "customAgentRoles": "Custom agent roles",
+      "teamApprovalInbox": "Shared team approval inbox",
+      "seatCostControls": "Per-seat cost controls"
+    },
+    "limitFormat": {
+      "unlimited": "Unlimited",
+      "autoOnly": "Auto only",
+      "notIncluded": "Not included",
+      "drawsCredits": "Draws AI credits",
+      "packOnly": "Needs a credit pack",
+      "perSeat": "{value} per seat",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "credits": "{count} credits / month",
+      "minutes": "{count} min / month",
+      "perFiveHours": "{count} per 5 hours",
+      "equiv": {
+        "chatTurns": "{count, plural, one {≈ # chat turn} other {≈ # chat turns}}",
+        "images": "{count, plural, one {≈ # image} other {≈ # images}}",
+        "videoSeconds": "{count, plural, one {≈ # second of video} other {≈ # seconds of video}}"
+      }
+    },
     "methodNote": "Reading an idea and choosing a proof are free on every plan. Only building spends run budget — which is the point: the two acts that decide whether the expensive one is worth doing cost nothing."
   },
   "phonePage": {
@@ -13369,6 +13361,10 @@
         "title": "One folder, many systems — each on its own map, with stray copies called out",
         "description": "A big folder used to read as one tangled system, and stray copies polluted the map. Now every system in a monorepo or a workspace of many repos is its own system, and duplicated trees are found and offered as a one-click Exclude."
       },
+      "builderforce-router-api": {
+        "title": "Stop paying frontier prices for every call: the Builderforce Router API",
+        "description": "Most API calls do not need the most expensive model. Call builderforce/auto and the router picks one per request, then bills you the vendor's cost plus a small fee and a share of what it saved, never more than your baseline."
+      },
       "scan-your-codebase-before-the-next-pull-request": {
         "title": "Scan your codebase before the next pull request",
         "description": "Two upcoming VS Code commands bring Visualizer findings and ESLint into the composer. See what needs review, apply available lint fixes, and check what cleared."
@@ -14227,7 +14223,7 @@
         "human_gate": "Waiting for approval",
         "capability_mismatch": "Agent missing required skills",
         "run_cap_exhausted": "Too many runs with nothing to show — paused for review",
-        "cloud_run_limit": "Monthly cloud-run allowance used — upgrade to run more",
+        "cloud_run_limit": "Container-minute allowance and credits used — buy credits or upgrade to run more",
         "cooldown_active": "Cooling down after an unproductive run — retrying shortly",
         "no_agent": "No agent assigned",
         "managed_no_role": "No role can execute this stage",
@@ -14239,7 +14235,7 @@
         "pending_approval": "External request — awaiting human approval",
         "lane_requirement_gate": "Waiting on role sign-off",
         "same_lane_reentry": "Just finished this stage",
-        "tenant_token_limit": "Workspace out of tokens — upgrade or wait for the reset",
+        "tenant_token_limit": "Workspace out of AI credits — buy credits, upgrade or wait for renewal",
         "execution_disabled": "Agent execution is off for this workspace"
       }
     },
@@ -14727,7 +14723,7 @@
     },
     "autonomyPaused": {
       "title": "Autonomous management paused",
-      "daily": "This workspace has reached its daily AI limit, so the automatic manager and agents are paused until it resets. Until then the backlog won’t be re-ranked, unowned work won’t be assigned or dispatched, and the Evermind won’t learn from new runs. You can still run the manager manually below. Buy AI credits or upgrade your plan to continue."
+      "daily": "This workspace has run out of AI credits, so the automatic manager and agents are paused until they renew. Until then the backlog won’t be re-ranked, unowned work won’t be assigned or dispatched, and the Evermind won’t learn from new runs. You can still run the manager manually below. Buy AI credits or upgrade your plan to continue."
     },
     "runNow": "Run manager now",
     "running": "Managing…",
@@ -17513,6 +17509,101 @@
         "comms": "Communications",
         "agents": "Agents"
       },
+      "op": {
+        "ad-insights": { "label": "Ad network insights", "description": "Pull campaigns and daily spend and results from every connected ad network." },
+        "agent-benchmark": { "label": "Agent benchmark", "description": "Run each workspace's fixed benchmark set so agent quality is tracked as a series." },
+        "ai-brief": { "label": "Daily AI Brief", "description": "Advance today's AI Brief issue: collect sources, assess, publish and email one batch." },
+        "alerts": { "label": "Threshold alerts", "description": "Evaluate every enabled alert rule and fire the ones that trip." },
+        "approval-expiry": { "label": "Approval expiry", "description": "Expire pending approvals past their deadline and escalate them." },
+        "audit-remediation": { "label": "Audit remediation retry", "description": "Retry saved audit findings until their remediation tickets and report are stored." },
+        "auto-exec": { "label": "Auto-start tickets", "description": "Start every agent-owned open ticket that has no live run, when the token budget allows." },
+        "backlog-disposition": { "label": "Backlog disposition", "description": "Refresh each workspace's keep, close, consolidate and quarantine proposals (dry run only)." },
+        "billing-reconcile": { "label": "Billing reconcile", "description": "Compare this month's API ledger debits with vendor bills, flag providers drifting over 2% and list usage with no debit." },
+        "board-sync": { "label": "Board sync", "description": "Poll due external board connections and drain their reverse-sync outbox." },
+        "byo-health": { "label": "Own-provider health", "description": "Probe each tenant's connected model providers with their own credential and email admins on breakage." },
+        "campaign-send": { "label": "Campaign sending", "description": "Advance every in-flight marketing campaign by one batch of recipients." },
+        "canvas-triggers": { "label": "Canvas triggers", "description": "Evaluate every saved canvas trigger against its live metric and fire the ones that trip." },
+        "ceremonies": { "label": "Ceremony schedules", "description": "Open a session for every due ceremony schedule and re-arm its schedule." },
+        "ceremonies-reap": { "label": "Ceremony session cleanup", "description": "Close ceremony sessions nobody closed so the next one can open." },
+        "collections": { "label": "Collections reminders", "description": "Climb one rung of the collections ladder on every overdue invoice." },
+        "cost-alerts": { "label": "Cost alerts", "description": "Alert on a daily-spend spike or a run costing far more than its action type usually does." },
+        "custom-domains": { "label": "Custom domain checks", "description": "Re-check custom domains waiting on DNS proof or a certificate and activate the ready ones." },
+        "db-pressure": { "label": "Database pressure", "description": "Measure each database against its plan ceiling and re-purge and reclaim when past 80%." },
+        "db-reclaim": { "label": "Database reclaim", "description": "Rewrite the worst-bloated log table when it is past both size and bloat thresholds." },
+        "db-vacuum": { "label": "Database vacuum", "description": "Vacuum every retention-swept log table so freed pages are reused." },
+        "deferred-dispatch": { "label": "Deferred dispatch", "description": "Re-dispatch parked one-shot runs that admission deferred, with backoff, and abandon refused ones." },
+        "demo-reseed": { "label": "Demo reseed", "description": "Reseed the demo tenants so a visitor-edited demo never stays dirty." },
+        "difficulty-router-training": { "label": "Difficulty router training", "description": "Fit the difficulty heads per tenant and globally from cascade outcomes and cache them." },
+        "escalation": { "label": "Incident escalation", "description": "Page the next on-call tier for every unacknowledged incident whose timer elapsed." },
+        "eval-drift": { "label": "Eval drift", "description": "Flag per-action, per-model quality regressions over stored eval scores." },
+        "exec-reaper": { "label": "Stranded run cleanup", "description": "Fail executions stranded in running or pending by a crashed host or dropped dispatch." },
+        "execution-lifecycle-outbox": { "label": "Execution lifecycle log", "description": "Project durable execution lifecycle events into the tenant activity log." },
+        "extension-billing": { "label": "Extension billing", "description": "Close each paid extension install's metered period: price usage, invoice the tenant, credit the publisher." },
+        "form-reminders": { "label": "Form reminders", "description": "Chase every recipient of an open form who has not answered, on the form's own cadence." },
+        "gh-actions-reconcile": { "label": "GitHub Actions reconcile", "description": "Ask GitHub whether dispatched runs exist and fail the ones it never scheduled." },
+        "gh-agent-workflow-refresh": { "label": "Agent workflow refresh", "description": "Re-commit the current agent workflow to enabled repos still carrying an older revision." },
+        "governance-auditor": { "label": "Governance audit", "description": "Flag merged PRs without a completed scan or review, and SOC 2 controls with no recent evidence." },
+        "hit-counters": { "label": "Hit counters", "description": "Apply buffered download, enrichment and landing counters to the database in one statement per kind." },
+        "hosted-listings": { "label": "Hosted listing checks", "description": "Ask every published hosted listing whether it is still serving, so its grace clock starts when it goes dark." },
+        "job-alerts": { "label": "Job alerts", "description": "Evaluate every enabled job alert against new postings and notify the seeker." },
+        "job-board-applicant-import": { "label": "Job board applicant import", "description": "Import the applicants each job board holds for open postings into the ATS." },
+        "job-sourcing-sync": { "label": "Job sourcing sync", "description": "Fetch every connected job board feed and upsert the listings it returned." },
+        "knowledge-storage": { "label": "Knowledge storage sweep", "description": "Remove orphaned extracted bundles and expired staged parts from pack sync storage." },
+        "ledger-sync": { "label": "Ledger sync", "description": "Pull transactions and balances from every connected set of books, bank feed and payment processor." },
+        "lens-snapshots": { "label": "Lens snapshots", "description": "Capture the rolling month, quarter and year lens snapshots per tenant, most-owed first." },
+        "llm-batch": { "label": "LLM batch jobs", "description": "Run deferred model jobs past their SLA, settle finished provider batches and submit queued jobs." },
+        "llm-health": { "label": "LLM vendor health", "description": "Probe every LLM vendor and email operators when a status changes." },
+        "mailbox-automation": { "label": "Mailbox automation", "description": "Evaluate unread connected-mailbox messages against AI response rules." },
+        "mailbox-push": { "label": "Mailbox push", "description": "Arm, renew and drain mailbox push subscriptions so inbound mail keeps arriving." },
+        "manager": { "label": "AI Manager pass", "description": "Rank the backlog, assign unowned work and triage stalls." },
+        "memory-embedding-backfill": { "label": "Memory embedding backfill", "description": "Vectorise memories that were never embedded, failed to embed or carry a stale fingerprint." },
+        "metric-rollups": { "label": "Metric roll-ups", "description": "Compute the domain-specific series every seat charts, such as growth leads and conversions." },
+        "monitors": { "label": "Monitors", "description": "Evaluate heartbeat, HTTP and metric monitors; a breach opens an incident and pages on-call." },
+        "object-registry": { "label": "Object registry", "description": "Register the principal entities and write each seat's daily item and event counts as metric facts." },
+        "orphaned-draft-prs": { "label": "Orphaned draft PRs", "description": "Settle the draft PR of a run that never finished: mark it ready or close it." },
+        "otel-audit-export": { "label": "Audit log export", "description": "Send each workspace's security and audit events to its audit-enabled OpenTelemetry collectors." },
+        "passkey-challenges": { "label": "Passkey challenge cleanup", "description": "Drop expired sign-in challenges so the sign-in path reads a small table." },
+        "phone-allowance-grant": { "label": "Phone allowance grant", "description": "Grant the monthly communications allowance included in every active Business Phone subscription." },
+        "phone-number-rent": { "label": "Phone number rent", "description": "Charge monthly rent on every phone number, suspending numbers with no credit and reactivating on top-up." },
+        "plan-change-notice": { "label": "Plan change notice", "description": "Email the owner of every paid workspace once about the plan change and keep each subscriber on current limits until renewal." },
+        "plan-price-migrate": { "label": "Plan price migration", "description": "At or after renewal, move each noticed subscription to the new price without proration." },
+        "points-redemption-retry": { "label": "Points redemption retry", "description": "Retry point redemptions stuck pending so a debited reward always lands." },
+        "pr-conduct": { "label": "PR conduct", "description": "Conduct review tickets: return unfinished work, ask for sign-offs, or complete and open the PR." },
+        "pr-merge": { "label": "PR merge queue", "description": "Work each project's merge queue: update from base, poll CI, merge, or hand to a human." },
+        "pr-ticket-reconciler": { "label": "PR and ticket reconcile", "description": "Reconcile open GitHub PRs against tickets and close only high-confidence stale ones." },
+        "preview-eviction": { "label": "Preview eviction", "description": "Stop container instances held open by a live preview nobody is watching." },
+        "project-fact-decay": { "label": "Project fact decay", "description": "Expire project facts that recall has not returned, so unread beliefs stop being served." },
+        "proof-verdicts": { "label": "Proof verdicts", "description": "Grade every measured proof whose window has closed by what its visitors did." },
+        "publisher-domains": { "label": "Publisher domain checks", "description": "Resolve publisher domain claims over DNS and promote the ones whose record is live." },
+        "qa-sweep": { "label": "QA sweep", "description": "Enqueue a heatmap-derived exploration for every due QA schedule." },
+        "release-digest": { "label": "Release digest", "description": "Email every published release note not yet sent to consenting users." },
+        "replay-page-captures": { "label": "Replay page captures", "description": "Queue the weekly capture of the key pages of every active site, desktop and phone." },
+        "replay-prescriptions": { "label": "Replay prescriptions", "description": "Run the prescription rules per site, draft the top fixes and measure the fixes people applied." },
+        "replay-rollup": { "label": "Replay roll-up", "description": "Pick representative recordings per open issue and flag issues that regressed after a release." },
+        "repo-activity": { "label": "Repo activity", "description": "Poll each connected repo's commits, PRs and reviews into the activity log." },
+        "repo-delivery": { "label": "Repo delivery status", "description": "Probe every connected repo for its build verdict and open pulls." },
+        "reports": { "label": "Scheduled reports", "description": "Generate and email every due report schedule and advance its next run." },
+        "retention": { "label": "Log retention", "description": "Purge the diagnostic and telemetry log tables past their retention window." },
+        "run-anomaly-alerts": { "label": "Run anomaly alerts", "description": "Notify each tenant of agent runs newly flagged as anomalous." },
+        "run-outcome-labels": { "label": "Run outcome labels", "description": "Finalize run-outcome labels whose window ended and label runs from their pull requests." },
+        "security": { "label": "Security audit", "description": "Dispatch a SOC 2 audit per tenant that has a Security agent; findings become restricted tasks." },
+        "sequence-cadence": { "label": "Sequence cadence", "description": "Advance every running sales sequence by the step each enrolled person is due; stops on reply." },
+        "signature-reminders": { "label": "Signature reminders", "description": "Expire signature requests past their date and nudge every party who still owes an answer." },
+        "social-publish": { "label": "Social publishing", "description": "Publish due scheduled social campaigns and advance any still mid-publish." },
+        "spawn-trial-reminders": { "label": "Spawn trial reminders", "description": "Email each Spawn trial's grown-up at the halfway point, on the last day and at the end." },
+        "specialist-evals": { "label": "Specialist evals", "description": "Score small models per narrow job against frontier references; admit at parity and revoke on drift." },
+        "sso-domains": { "label": "SSO domain checks", "description": "Re-check unverified SSO domain claims and verify the ones that published their proof." },
+        "stage-sandbox-reap": { "label": "Sandbox run cleanup", "description": "Retire stage-sandbox runs left running past their heartbeat so capacity is released." },
+        "stakeholder-digest": { "label": "Stakeholder digest", "description": "Generate the alignment digest for required approvers and informed parties." },
+        "stakeholder-escalations": { "label": "Stakeholder escalations", "description": "Send 24-hour and 4-hour escalation reminders and record SLA breaches." },
+        "tenant-storage-usage": { "label": "Workspace storage usage", "description": "Measure each workspace's stored data against its plan allowance and mail owners who cross 80% and 100%." },
+        "validator": { "label": "Done-item validator", "description": "Re-review each tenant's Done items against the codebase; gaps become tasks." },
+        "webhook-retry": { "label": "Webhook retry", "description": "Redeliver failed outbound webhooks with capped exponential backoff." },
+        "webscan": { "label": "Website scan", "description": "Re-scan every project with a website target so posture drift is caught." },
+        "wf-gate": { "label": "Workflow gate", "description": "Resume tickets parked on a workflow step once that workflow has settled." },
+        "wf-triggers": { "label": "Workflow triggers", "description": "Fire due schedule and feed workflow triggers, then advance pending cloud workflows." },
+        "youtube-upload": { "label": "YouTube uploads", "description": "Advance resumable YouTube uploads from the offset Google confirmed and settle the posts that queued them." }
+      },
       "groupHint": {
         "due": "Customer-facing schedules that wait until you process them.",
         "maintenance": "Retention, vacuum, storage measurement and cleanup.",
@@ -17711,8 +17802,6 @@
       "yearly": "Yearly",
       "suffix": "Price suffix",
       "minimumSeats": "Minimum seats",
-      "features": "Features, one per line",
-      "excluded": "Not included, one per line",
       "ctaLabel": "Button label",
       "ctaHref": "Button link",
       "saveDraft": "Save draft",
@@ -18169,7 +18258,7 @@
     "connectedProviders": "Connected providers",
     "models": "Models",
     "current": "{model} (current)",
-    "premiumModels": "Premium — any OpenRouter model (cost + 1¢/request)",
+    "premiumModels": "Premium — any OpenRouter model (AI credits)",
     "premiumOption": "{name} · {price}/M in",
     "premiumUnlockTitle": "Unlock premium models",
     "premiumUnlockCardBody": "Add billing details and validate a card to select any paid OpenRouter model; it uses your AI credits. Card setup places no charge and does not upgrade your plan.",
@@ -18287,7 +18376,101 @@
     "repoUnbound": "No repository is bound to this task, so the agent can't commit or ship code — it will only return a text summary.",
     "openProjectSourceControl": "Open project → Integrations → Source Control →"
   },
+  "apiPricing": {
+    "loading": "Loading the price card…",
+    "loadFailed": "The price card could not be loaded.",
+    "intro": "Pay as you go for the Builderforce API. Prepay a balance and every call debits it the moment it is recorded. No plan is required.",
+    "passThroughTitle": "Pass-through",
+    "passThroughBody": "Call any model by name with strict mode on. You pay what the vendor bills us, plus {feePct}, which is the gateway fee we pass on at cost, plus {requestFee} per request.",
+    "routerTitle": "Builderforce Router",
+    "routerBody": "Call builderforce/auto and the router picks the model for each request. You pay the routed model's billed cost, the same fees, and {sharePct} of what routing saved against your baseline.",
+    "routerCap": "The total never exceeds what your baseline model would have cost, plus the request fee. Routing can only save you money.",
+    "byokTitle": "Bring your own keys",
+    "byokFree": "Connect your own provider keys and tokens cost nothing here. On the Free plan the request fee is {fee} per request.",
+    "byokPaid": "On a paid plan the request fee is {fee}. The router's savings share still applies when you call builderforce/auto.",
+    "freeTitle": "Free models",
+    "freeBody": "Free models cost nothing in tokens. The request fee of {requestFee} applies, and they are rate limited per key.",
+    "volumeTitle": "Volume pricing",
+    "volumeIntro": "The request fee drops on its own as your monthly volume grows.",
+    "volumeBaseRow": "Starting rate: {fee} per request",
+    "volumeRow": "From {requests, number} requests in a month: {fee} per request",
+    "volumeFloor": "Each tier's fee is never below {pct} of the call's vendor cost, so an expensive call never runs at a loss.",
+    "topUpTitle": "Top-ups",
+    "topUpBody": "Prepay from {minimum}. Usage draws the balance down, and a call is refused at zero. Auto-reload is opt-in, with a monthly ceiling you set. There is no free credit.",
+    "topUpCta": "Top up in Billing",
+    "docsCta": "Read the API docs"
+  },
+  "apiBalance": {
+    "noCardHint": "A card is saved with your next top-up. Auto-reload can be turned on once one exists.",
+    "blockedHint": "The balance is at or below zero, so paid API calls are refused until you top up.",
+    "statementRefunds": "Refunds",
+    "disabledReason": {
+      "card_declined": "Auto-reload was turned off because your card was declined. Update your card with a top-up, then turn it back on.",
+      "other": "Auto-reload was turned off."
+    },
+    "title": "API balance",
+    "intro": "Prepaid balance for the Builderforce API. In-app AI credits are a separate wallet.",
+    "balance": "Balance",
+    "holds": "Held for in-flight calls",
+    "expiry": "Next to expire",
+    "expiryValue": "{amount} on {date}",
+    "amountLabel": "Top-up amount (USD)",
+    "topUp": "Top up",
+    "minimumHint": "Minimum top-up: {minimum}.",
+    "autoReload": "Auto-reload",
+    "statement": "Statement",
+    "autoReloadTitle": "Auto-reload",
+    "autoReloadIntro": "When the balance falls below the threshold, your saved card is charged the reload amount, up to the monthly ceiling. A declined charge turns auto-reload off.",
+    "autoReloadEnable": "Reload automatically",
+    "threshold": "When the balance falls below (USD)",
+    "reloadAmount": "Reload amount (USD)",
+    "monthlyCeiling": "Monthly ceiling (USD)",
+    "autoReloadInvalid": "The reload amount must meet the minimum top-up, and the ceiling must cover at least one reload.",
+    "save": "Save",
+    "saved": "Saved.",
+    "loadFailed": "Could not load your API balance.",
+    "topUpFailed": "Could not start the top-up.",
+    "saveFailed": "Could not save auto-reload.",
+    "statementTitle": "Monthly statement",
+    "statementMonth": "Month",
+    "statementOpening": "Opening balance",
+    "statementTopUps": "Top-ups",
+    "statementClosing": "Closing balance",
+    "reason": {
+      "tokens": "Tokens",
+      "request_fee": "Request fee",
+      "byo_service_fee": "Bring-your-own-key service fee",
+      "savings_share": "Router savings share",
+      "container_minutes": "Container minutes",
+      "other": "Other"
+    }
+  },
+  "apiChargeLines": {
+    "title": "Charged calls",
+    "intro": "Each charged call with what the vendor billed and the fee lines debited from your wallet.",
+    "colWhen": "When",
+    "colModel": "Model",
+    "colTokens": "Tokens",
+    "colBilled": "Vendor billed",
+    "colLines": "Charges",
+    "tokens": "{input, number} in / {output, number} out",
+    "estimated": "Estimated",
+    "line": "{reason}: {amount} ({wallet})",
+    "wallet": { "credits": "AI credits", "api_usd": "API balance" },
+    "loadMore": "Load more",
+    "loadFailed": "Could not load charged calls."
+  },
   "apiKeys": {
+    "routerSection": "Router and limits",
+    "baselineLabel": "Default baseline",
+    "baselineDefault": "Platform default",
+    "baselineHint": "The model the router measures savings against when a call names no baseline.",
+    "budgetLabel": "Monthly budget (USD)",
+    "budgetHint": "Calls are refused once this key spends this much in a month. Leave empty for no cap.",
+    "budgetInvalid": "Enter an amount such as 25.00, or leave empty.",
+    "rpmLabel": "Requests per minute",
+    "rpmHint": "Caps this key's request rate. Leave empty to use your plan's limit.",
+    "rpmInvalid": "Enter a whole number above zero, or leave empty.",
     "title": "API Keys",
     "selectWorkspace": "Select a workspace to manage API keys.",
     "ownerOnly": "Only the workspace <strong>owner</strong> can mint or revoke tenant API keys (these credentials can spend the workspace's daily token budget).",
@@ -21056,6 +21239,11 @@
     "noCard": "No card on file yet.",
     "addCard": "Add a card",
     "cardFailed": "We could not start card verification. Please try again.",
+    "apiTopUpReturn": {
+      "added": "{amount} was added to your API balance.",
+      "cancelled": "Checkout cancelled. No charge was made.",
+      "failed": "We could not confirm your API top-up. If you were charged, contact support."
+    },
     "creditPackReturn": {
       "added": "{credits} credits were added to your balance.",
       "cancelled": "Checkout cancelled. No charge was made.",

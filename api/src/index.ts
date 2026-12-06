@@ -70,6 +70,8 @@ import { createAiImpactRoutes }    from './presentation/routes/aiImpactRoutes';
 import { createAutonomyRoutes }    from './presentation/routes/autonomyRoutes';
 import { createRunAnomalyRoutes }  from './presentation/routes/runAnomalyRoutes';
 import { createCostMetricsRoutes } from './presentation/routes/costMetricsRoutes';
+import { createApiPricingRoutes } from './presentation/routes/apiPricingRoutes';
+import { createPricingRoutes } from './presentation/routes/pricingRoutes';
 import { createBenchmarkingRoutes } from './presentation/routes/benchmarkingRoutes';
 import { createRecommendationsRoutes } from './presentation/routes/recommendationsRoutes';
 import { createDevexRoutes }       from './presentation/routes/devexRoutes';
@@ -270,6 +272,7 @@ import { createConsumptionRoutes }     from './presentation/routes/consumptionRo
 import { createPointsRoutes }          from './presentation/routes/pointsRoutes';
 import { createPhoneRoutes }           from './presentation/routes/phoneRoutes';
 import { createCreditPackRoutes }      from './presentation/routes/creditPackRoutes';
+import { createApiBalanceRoutes }      from './presentation/routes/apiBalanceRoutes';
 import { createSpawnRoutes }           from './presentation/routes/spawnRoutes';
 import { createSourcingRoutes }        from './presentation/routes/sourcingRoutes';
 import { createReviewRoutes }          from './presentation/routes/reviewRoutes';
@@ -1031,6 +1034,10 @@ export function buildApp(env: Env): Hono<HonoEnv> {
   app.route('/api/insights',   createAutonomyRoutes(db));
   app.route('/api/insights',   createRunAnomalyRoutes(db));
   app.route('/api/cost',       createCostMetricsRoutes(db));
+  // Public API price card (no auth): the pricing page's API tab and the docs read it.
+  app.route('/api/pricing/api', createApiPricingRoutes());
+  // Public plan pricing contract (no auth): prices + structured limits + credit examples.
+  app.route('/api/pricing', createPricingRoutes(db));
   app.route('/api/insights',   createBenchmarkingRoutes(db));
   app.route('/api/insights',   createRecommendationsRoutes(db));
   app.route('/api/devex',      createDevexRoutes(db));
@@ -1216,6 +1223,7 @@ export function buildApp(env: Env): Hono<HonoEnv> {
   app.route('/api/points',          createPointsRoutes(db));
   app.route('/api/phone',           createPhoneRoutes(db));
   app.route('/api/credits',         createCreditPackRoutes(db));       // AI-credit packs + balance
+  app.route('/api/api-balance',     createApiBalanceRoutes(db));       // API wallet: balance, top-up, auto-reload, statement
   app.route('/api/spawn',           createSpawnRoutes(db));            // Spawn — the Roblox game builder
   app.route('/api/sourcing',        createSourcingRoutes(db));
   app.route('/api/employers',       createReviewRoutes(db));

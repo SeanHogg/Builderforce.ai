@@ -139,7 +139,7 @@ export async function enforceTokenCaps(
       actingIsSuperadmin: access.isSuperadmin,
       // The gateway already resolved the plan snapshot on `access` — reuse it so the
       // shared resolver skips a redundant tenant-row read on this hot path.
-      planSnapshot: { effectivePlan: access.effectivePlan, tenantUsageOverride: access.tenantUsageOverride },
+      planSnapshot: { effectivePlan: access.effectivePlan, limitsEffectiveFrom: access.limitsEffectiveFrom, tenantUsageOverride: access.tenantUsageOverride },
     },
     c.env,
   );

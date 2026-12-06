@@ -333,7 +333,7 @@
     "poolDetail": "Probiert deine verbundenen Konten in der in den Kontoeinstellungen festgelegten Reihenfolge.",
     "freeDetail": "Kostenlos · in BuilderForce enthalten",
     "planDetail": "In deinem BuilderForce-Tarif enthalten",
-    "paidDetail": "Premium — abgerechnet zu Kosten + 1 ¢ pro Anfrage",
+    "paidDetail": "Premium — verbraucht Ihre KI-Credits",
     "byoDetail": "Wird deinem eigenen {vendor}-Konto berechnet — kein Tarifguthaben verbraucht.",
     "configuredDetail": "Gespeicherte LLM-Konfiguration des Workspace",
     "evermindLabel": "Projekt-Evermind",
@@ -347,7 +347,7 @@
     "thinkingOffDesc": "Aus — das Modell antwortet direkt. Einschalten für einen Denkdurchgang vor der Antwort.",
     "contextMeterHint": "Kontext: {used} von {limit} Tokens im letzten Durchgang ({percent}). Ältere Verläufe werden automatisch komprimiert, sobald er sich füllt.",
     "contextMeterHintTokens": "Kontext: {used} Tokens im letzten Durchgang. Ältere Verläufe werden automatisch komprimiert, sobald er sich füllt.",
-    "paidCostDetail": "{input} Eingabe / {output} Ausgabe pro 1 Mio. Tokens + $0,01 pro Anfrage",
+    "paidCostDetail": "{input} Eingabe / {output} Ausgabe pro 1 Mio. Tokens, bezahlt mit KI-Credits",
     "memory": "Gedächtnis",
     "memoryOnHint": "Erinnern und Lernen sind für diese Unterhaltung aktiv.",
     "memoryOffHint": "Diese Unterhaltung wird weder erinnert noch gelernt.",
@@ -7559,11 +7559,11 @@
         "pricing": [
           {
             "question": "Ist Builderforce wirklich kostenlos?",
-            "answer": "Es gibt einen kostenlosen Tarif. Den aktuellen, aus der API abgeleiteten Preis, die Kontingente und die Verfügbarkeit von Funktionen finden Sie auf der Preisseite."
+            "answer": "Ja. Der kostenlose Tarif kostet nichts und enthält Auto, die Standard-Modellroute, sodass Sie ohne Karte loslegen können. Premium-Modelle, Bilder und Video verbrauchen KI-Credits, die bezahlte Tarife monatlich enthalten und die jeder mit einem Credit-Paket aufstocken kann."
           },
           {
             "question": "Was ist im Pro-Tarif enthalten?",
-            "answer": "Die Preisseite ruft den aktuellen Pro-Preis ab und leitet die Verfügbarkeit je Tarif aus derselben durchgesetzten Berechtigungskonfiguration ab, die auch die API verwendet."
+            "answer": "Pro bietet monatliche KI-Credits, Container-Minuten, mehr Datenspeicher und einen längeren Verlauf. Die Preisseite liest ihre Zahlen aus denselben Tarifgrenzen, die auch die API durchsetzt – was Sie sehen, gilt auch."
           },
           {
             "question": "Kann ich den Tarif jederzeit wechseln?",
@@ -11038,39 +11038,6 @@
     "currentPricing": "Aktuelle Preise ansehen",
     "pricePerMonth": "/Monat",
     "customPricing": "Individuell",
-    "pricingTeaser": [
-      {
-        "id": "free",
-        "name": "Free",
-        "perks": [
-          "Privater Creation-Arbeitsbereich",
-          "1 AgentHost",
-          "5 Projekte"
-        ],
-        "cta": "Kostenlos loslegen"
-      },
-      {
-        "id": "pro",
-        "name": "Pro",
-        "perks": [
-          "Bis zu 3 AgentHosts",
-          "Unbegrenzte Projekte",
-          "Konfigurierte Freigabe-Workflows",
-          "Das vollständige C-Suite-Agententeam"
-        ],
-        "cta": "Aktuelle Preise ansehen"
-      },
-      {
-        "id": "teams",
-        "name": "Teams",
-        "perks": [
-          "Ausgabenlimits pro Nutzer",
-          "Rollen, Freigaben und Audit",
-          "Eigenes Modell verwenden"
-        ],
-        "cta": "Kontakt aufnehmen"
-      }
-    ],
     "blogHeading": "Neuestes aus dem Blog",
     "blogLead": "Ideen und praktische Leitfäden für kreatives Arbeiten mit KI—von visuellen Workflows und verbundenen Artefakten bis zu Modellen, Agenten, Governance und Lieferung.",
     "blogReadAll": "Alle Artikel lesen",
@@ -11104,7 +11071,7 @@
       },
       {
         "question": "Kann ich mein eigenes Modell verwenden?",
-        "answer": "Ja. Verbinden Sie Ihr eigenes Anbieterkonto, und Ihre Arbeit wird darüber ausgeführt. Hat ein Arbeitsbereich keine Verbindung, wählt das Plattform-Routing ein Modell und die Kosten werden dem Arbeitsbereich zugeordnet."
+        "answer": "Ja. Verbinden Sie Ihr eigenes Anbieterkonto, und Ihre Arbeit wird darüber ausgeführt. Hat ein Arbeitsbereich keine Verbindung, wählt das Plattform-Routing ein Modell: Auto ist inklusive, Premium-Modelle verbrauchen die KI-Credits des Arbeitsbereichs."
       },
       {
         "question": "Wie unterscheidet sich das von einem KI-Chattool?",
@@ -11162,7 +11129,7 @@
       },
       {
         "question": "Ist Builderforce kostenlos?",
-        "answer": "Ja – die Free-Stufe kostet dauerhaft 0 $/Monat und erfordert keine Kreditkarte. Sie umfasst WebGPU-Training, Datensatz-Generierung, KI-Bewertung und das öffentliche Durchsuchen der Workforce. Der Pro-Tarif schaltet private Agenten, höhere Limits und bevorzugten Support frei."
+        "answer": "Ja – der Free-Tarif kostet nichts und erfordert keine Kreditkarte. Er umfasst Auto-Modelle, WebGPU-Training, Datensatz-Generierung, KI-Bewertung und das öffentliche Durchsuchen der Workforce. Bezahlte Tarife ergänzen monatliche KI-Credits für Premium-Modelle, Bilder und Video sowie Container-Minuten, mehr Speicher und einen längeren Verlauf; die Preisseite nennt die aktuellen Zahlen."
       },
       {
         "question": "Wie trainiere ich ein Modell in meinem Browser?",
@@ -11342,7 +11309,7 @@
     "errorPricingContract": "Die aktuellen Preise konnten nicht verifiziert werden ({reason}). Bitte versuchen Sie es vor dem Kauf erneut.",
     "pricingUnavailable": "Aktuelle Preise sind nicht verfügbar. Versuchen Sie es vor dem Kauf erneut.",
     "anonBannerTitle": "Legen Sie mit dem Free-Tarif los",
-    "anonBannerDesc": "$0/Monat für immer — 1 AgentHost, 5 Projekte, WebGPU-LoRA-Training. Jederzeit aufrüstbar.",
+    "anonBannerDesc": "Kostenlos starten, mit Auto-Modellen, einem privaten Arbeitsbereich und WebGPU-LoRA-Training. KI-Credits hinzufügen oder jederzeit aufrüsten.",
     "anonBannerCta": "Kostenloses Konto erstellen",
     "currentPlan": "Aktueller Tarif",
     "billingFrequency": "Abrechnungsintervall",
@@ -11440,22 +11407,47 @@
       "eligibility": "Erfordert ein aktives Pro- oder Teams-Abo."
     },
     "relatedHeading": "Bevor Sie sich entscheiden",
-    "planFeatures": [
-      "1 AgentHost",
-      "Bis zu 3 AgentHosts",
-      "Unbegrenzte AgentHosts",
-      "5 Projekte",
-      "Unbegrenzte Projekte",
-      "10K Tokens / Tag",
-      "1M Tokens / Tag",
-      "5M Tokens / Tag",
-      "Freigabe-Workflows",
-      "Fleet-Mesh + Remote-Dispatch",
-      "Vollständige Telemetrie + Audit-Trail",
-      "Benutzerdefinierte Agentenrollen",
-      "Gemeinsamer Team-Freigabe-Posteingang",
-      "Kostenkontrolle pro Platz"
-    ],
+    "tabsLabel": "Preisbereiche",
+    "tabPlans": "Tarife",
+    "tabApi": "API",
+    "creditsNote": "Auto ist inklusive. Credits sind für Premium-Modelle, Bilder und Video.",
+    "limitHighlight": "{label}: {value}",
+    "limit": {
+      "aiCreditsMonthlyPerSeat": "KI-Credits",
+      "aiTokens": "Chat und Code (Tokens)",
+      "aiImages": "Bilder",
+      "aiVideo": "Video",
+      "containerMinutesMonthlyPerSeat": "Container-Minuten",
+      "dataStorageBytesPerSeat": "Datenspeicher",
+      "historyRetentionDays": "Verlaufsaufbewahrung",
+      "cloudRunsMonthly": "Cloud-Agentenläufe",
+      "autoRequestsPer5Hours": "Auto-Anfragen",
+      "maxAgentHosts": "AgentHosts",
+      "maxProjects": "Projekte",
+      "approvalWorkflows": "Freigabe-Workflows",
+      "fleetMesh": "Fleet-Mesh und Remote-Dispatch",
+      "fullTelemetry": "Vollständige Telemetrie und Audit-Trail",
+      "customAgentRoles": "Benutzerdefinierte Agentenrollen",
+      "teamApprovalInbox": "Gemeinsamer Team-Freigabe-Posteingang",
+      "seatCostControls": "Kostenkontrolle pro Platz"
+    },
+    "limitFormat": {
+      "unlimited": "Unbegrenzt",
+      "autoOnly": "Nur Auto",
+      "notIncluded": "Nicht enthalten",
+      "drawsCredits": "Verbraucht KI-Credits",
+      "packOnly": "Credit-Paket erforderlich",
+      "perSeat": "{value} pro Platz",
+      "days": "{count, plural, one {# Tag} other {# Tage}}",
+      "credits": "{count} Credits / Monat",
+      "minutes": "{count} Min. / Monat",
+      "perFiveHours": "{count} pro 5 Stunden",
+      "equiv": {
+        "chatTurns": "{count, plural, one {≈ # Chat-Runde} other {≈ # Chat-Runden}}",
+        "images": "{count, plural, one {≈ # Bild} other {≈ # Bilder}}",
+        "videoSeconds": "{count, plural, one {≈ # Sekunde Video} other {≈ # Sekunden Video}}"
+      }
+    },
     "methodNote": "Eine Idee zu lesen und einen Nachweis zu wählen ist in jedem Tarif kostenlos. Nur das Bauen verbraucht Ausführungsbudget — und genau das ist der Punkt: Die beiden Schritte, die entscheiden, ob der teure sich lohnt, kosten nichts."
   },
   "phonePage": {
@@ -13398,6 +13390,10 @@
         "title": "Ein Ordner, viele Systeme – jedes auf seiner eigenen Karte, mit markierten Streukopien",
         "description": "Ein großer Ordner las sich früher als ein verworrenes System, und Streukopien verschmutzten die Karte. Jetzt ist jedes System in einem Monorepo oder einem Workspace aus vielen Repositories ein eigenes System, und duplizierte Verzeichnisbäume werden gefunden und mit einem Klick zum Ausschließen angeboten."
       },
+      "builderforce-router-api": {
+        "title": "Schluss mit Spitzenpreisen für jeden Aufruf: die Builderforce-Router-API",
+        "description": "Die meisten API-Aufrufe brauchen nicht das teuerste Modell. Rufen Sie builderforce/auto auf, und der Router wählt pro Anfrage eines aus. Sie zahlen die Kosten des Anbieters plus eine kleine Gebühr und einen Anteil der Ersparnis, nie mehr als Ihre Baseline."
+      },
       "scan-your-codebase-before-the-next-pull-request": {
         "title": "Die Codebasis vor dem nächsten Pull Request prüfen",
         "description": "Zwei kommende VS-Code-Befehle bringen Visualizer-Befunde und ESLint in den Composer. Prüfen Sie offene Fragen, übernehmen Sie verfügbare Lint-Korrekturen und kontrollieren Sie das Ergebnis."
@@ -14256,7 +14252,7 @@
         "human_gate": "Warte auf Freigabe",
         "capability_mismatch": "Agent fehlen erforderliche Fähigkeiten",
         "run_cap_exhausted": "Zu viele Läufe ohne Ergebnis — zur Prüfung pausiert",
-        "cloud_run_limit": "Monatliches Cloud-Lauf-Kontingent aufgebraucht — Upgrade für weitere Läufe",
+        "cloud_run_limit": "Container-Minuten und Credits aufgebraucht — Credits kaufen oder Upgrade für weitere Läufe",
         "cooldown_active": "Abkühlphase nach einem Lauf ohne Ergebnis — erneuter Versuch in Kürze",
         "no_agent": "Kein Agent zugewiesen",
         "managed_no_role": "Keine Rolle kann diese Phase ausführen",
@@ -14268,7 +14264,7 @@
         "pending_approval": "Externe Anfrage – wartet auf Genehmigung",
         "lane_requirement_gate": "Wartet auf Rollen-Freigabe",
         "same_lane_reentry": "Hat diese Phase gerade beendet",
-        "tenant_token_limit": "Workspace ohne Token — Upgrade oder auf Zurücksetzung warten",
+        "tenant_token_limit": "Workspace ohne KI-Credits — Credits kaufen, Upgrade oder auf Erneuerung warten",
         "execution_disabled": "Agentenausführung für diesen Workspace ausgeschaltet"
       }
     },
@@ -14756,7 +14752,7 @@
     },
     "autonomyPaused": {
       "title": "Autonome Verwaltung pausiert",
-      "daily": "Dieser Arbeitsbereich hat sein tägliches KI-Limit erreicht, daher sind der automatische Manager und die Agenten pausiert, bis es zurückgesetzt wird. Bis dahin wird das Backlog nicht neu priorisiert, nicht zugewiesene Arbeit nicht verteilt oder gestartet, und der Evermind lernt nicht aus neuen Ausführungen. Du kannst den Manager unten weiterhin manuell ausführen. Kaufe KI-Credits oder upgrade deinen Tarif, um weiterzumachen."
+      "daily": "Dieser Arbeitsbereich hat keine KI-Credits mehr, daher sind der automatische Manager und die Agenten pausiert, bis sie sich erneuern. Bis dahin wird das Backlog nicht neu priorisiert, nicht zugewiesene Arbeit nicht verteilt oder gestartet, und der Evermind lernt nicht aus neuen Ausführungen. Du kannst den Manager unten weiterhin manuell ausführen. Kaufe KI-Credits oder upgrade deinen Tarif, um weiterzumachen."
     },
     "runNow": "Manager jetzt ausführen",
     "running": "Wird verwaltet…",
@@ -17528,6 +17524,101 @@
         "comms": "Kommunikation",
         "agents": "Agenten"
       },
+      "op": {
+        "ad-insights": { "label": "Werbenetzwerk-Einblicke", "description": "Kampagnen sowie tägliche Ausgaben und Ergebnisse aus jedem verbundenen Werbenetzwerk abrufen." },
+        "agent-benchmark": { "label": "Agent-Benchmark", "description": "Den festen Benchmark-Satz jedes Workspace ausführen, damit die Agentenqualität als Verlauf erfasst wird." },
+        "ai-brief": { "label": "Täglicher KI-Brief", "description": "Die heutige Ausgabe des KI-Briefs voranbringen: Quellen sammeln, bewerten, veröffentlichen und einen Stapel per E-Mail senden." },
+        "alerts": { "label": "Schwellenwert-Warnungen", "description": "Jede aktivierte Warnregel auswerten und die ausgelösten auslösen." },
+        "approval-expiry": { "label": "Ablauf von Freigaben", "description": "Ausstehende Freigaben nach Ablauf der Frist verfallen lassen und eskalieren." },
+        "audit-remediation": { "label": "Audit-Behebung wiederholen", "description": "Gespeicherte Audit-Befunde erneut verarbeiten, bis ihre Behebungstickets und der Bericht gespeichert sind." },
+        "auto-exec": { "label": "Tickets automatisch starten", "description": "Jedes offene Ticket eines Agenten ohne laufenden Run starten, sofern das Token-Budget es erlaubt." },
+        "backlog-disposition": { "label": "Backlog-Bereinigung", "description": "Die Vorschläge zum Behalten, Schließen, Zusammenführen und Isolieren je Workspace aktualisieren (nur Probelauf)." },
+        "billing-reconcile": { "label": "Abrechnungsabgleich", "description": "Die API-Ledger-Abbuchungen dieses Monats mit den Anbieterrechnungen vergleichen, Anbieter mit über 2 % Abweichung markieren und Nutzung ohne Abbuchung auflisten." },
+        "board-sync": { "label": "Board-Synchronisierung", "description": "Fällige externe Board-Verbindungen abfragen und deren Rücksynchronisierungs-Ausgang leeren." },
+        "byo-health": { "label": "Zustand eigener Anbieter", "description": "Die verbundenen Modellanbieter jedes Mandanten mit dessen eigener Zugangsberechtigung prüfen und Admins bei Störungen per E-Mail informieren." },
+        "campaign-send": { "label": "Kampagnenversand", "description": "Jede laufende Marketingkampagne um einen Empfängerstapel voranbringen." },
+        "canvas-triggers": { "label": "Canvas-Trigger", "description": "Jeden gespeicherten Canvas-Trigger anhand seiner Live-Metrik auswerten und die ausgelösten auslösen." },
+        "ceremonies": { "label": "Zeremonien-Zeitpläne", "description": "Für jeden fälligen Zeremonien-Zeitplan eine Sitzung öffnen und den Zeitplan neu setzen." },
+        "ceremonies-reap": { "label": "Zeremonien-Sitzungen bereinigen", "description": "Von niemandem geschlossene Zeremonien-Sitzungen schließen, damit die nächste starten kann." },
+        "collections": { "label": "Mahnwesen", "description": "Bei jeder überfälligen Rechnung eine Stufe der Mahnleiter weitergehen." },
+        "cost-alerts": { "label": "Kostenwarnungen", "description": "Bei einem Anstieg der Tagesausgaben oder einem Run warnen, der weit mehr kostet als sein Aktionstyp üblicherweise." },
+        "custom-domains": { "label": "Prüfung eigener Domains", "description": "Eigene Domains prüfen, die auf DNS-Nachweis oder Zertifikat warten, und die bereiten aktivieren." },
+        "db-pressure": { "label": "Datenbankauslastung", "description": "Jede Datenbank an der Obergrenze ihres Tarifs messen und ab 80 % erneut bereinigen und Speicher freigeben." },
+        "db-reclaim": { "label": "Datenbankspeicher freigeben", "description": "Die am stärksten aufgeblähte Log-Tabelle neu schreiben, wenn sie Größen- und Aufblähungsschwelle überschreitet." },
+        "db-vacuum": { "label": "Datenbank-Vacuum", "description": "Jede durch die Aufbewahrung bereinigte Log-Tabelle vacuumen, damit freigewordene Seiten wiederverwendet werden." },
+        "deferred-dispatch": { "label": "Zurückgestellte Starts", "description": "Geparkte Einmal-Runs, die die Zulassung zurückgestellt hat, mit Backoff erneut starten und abgelehnte verwerfen." },
+        "demo-reseed": { "label": "Demo zurücksetzen", "description": "Die Demo-Mandanten neu befüllen, damit eine von Besuchern veränderte Demo nie verschmutzt bleibt." },
+        "difficulty-router-training": { "label": "Training des Schwierigkeits-Routers", "description": "Die Schwierigkeitsköpfe je Mandant und global aus Kaskaden-Ergebnissen anpassen und zwischenspeichern." },
+        "escalation": { "label": "Vorfall-Eskalation", "description": "Die nächste Bereitschaftsstufe für jeden unbestätigten Vorfall alarmieren, dessen Timer abgelaufen ist." },
+        "eval-drift": { "label": "Eval-Drift", "description": "Qualitätsrückgänge je Aktion und Modell anhand gespeicherter Eval-Werte markieren." },
+        "exec-reaper": { "label": "Hängende Runs bereinigen", "description": "Ausführungen als fehlgeschlagen markieren, die durch einen abgestürzten Host oder verlorenen Start in running oder pending hängen." },
+        "execution-lifecycle-outbox": { "label": "Ausführungs-Lebenszyklus-Log", "description": "Dauerhafte Lebenszyklus-Ereignisse von Ausführungen in das Aktivitätsprotokoll des Mandanten übertragen." },
+        "extension-billing": { "label": "Erweiterungsabrechnung", "description": "Den gemessenen Zeitraum jeder bezahlten Erweiterungsinstallation abschließen: Nutzung bepreisen, Mandanten fakturieren, Herausgeber gutschreiben." },
+        "form-reminders": { "label": "Formular-Erinnerungen", "description": "Jeden Empfänger eines offenen Formulars, der nicht geantwortet hat, im Rhythmus des Formulars erinnern." },
+        "gh-actions-reconcile": { "label": "GitHub-Actions-Abgleich", "description": "GitHub fragen, ob gestartete Runs existieren, und die nie eingeplanten als fehlgeschlagen markieren." },
+        "gh-agent-workflow-refresh": { "label": "Agent-Workflow aktualisieren", "description": "Den aktuellen Agent-Workflow in aktivierte Repos committen, die noch eine ältere Revision tragen." },
+        "governance-auditor": { "label": "Governance-Prüfung", "description": "Gemergte PRs ohne abgeschlossenen Scan oder Review und SOC-2-Kontrollen ohne aktuellen Nachweis markieren." },
+        "hit-counters": { "label": "Zugriffszähler", "description": "Gepufferte Download-, Anreicherungs- und Landingpage-Zähler pro Art in einer Anweisung in die Datenbank schreiben." },
+        "hosted-listings": { "label": "Prüfung gehosteter Angebote", "description": "Jedes veröffentlichte gehostete Angebot fragen, ob es noch ausliefert, damit seine Karenzfrist beim Ausfall beginnt." },
+        "job-alerts": { "label": "Job-Benachrichtigungen", "description": "Jede aktivierte Job-Benachrichtigung anhand neuer Stellen auswerten und den Suchenden benachrichtigen." },
+        "job-board-applicant-import": { "label": "Bewerberimport von Jobbörsen", "description": "Die Bewerber, die jede Jobbörse für offene Stellen hält, in das ATS importieren." },
+        "job-sourcing-sync": { "label": "Job-Sourcing-Synchronisierung", "description": "Den Feed jeder verbundenen Jobbörse abrufen und die gelieferten Angebote einpflegen." },
+        "knowledge-storage": { "label": "Wissensspeicher bereinigen", "description": "Verwaiste extrahierte Bündel und abgelaufene zwischengespeicherte Teile aus dem Pack-Sync-Speicher entfernen." },
+        "ledger-sync": { "label": "Hauptbuch-Synchronisierung", "description": "Transaktionen und Salden aus jeder verbundenen Buchhaltung, jedem Bankfeed und Zahlungsdienstleister abrufen." },
+        "lens-snapshots": { "label": "Lens-Snapshots", "description": "Die fortlaufenden Monats-, Quartals- und Jahres-Snapshots je Mandant erfassen, den am längsten ausstehenden zuerst." },
+        "llm-batch": { "label": "LLM-Batch-Aufträge", "description": "Zurückgestellte Modellaufträge nach Ablauf ihrer SLA ausführen, fertige Anbieter-Batches abschließen und wartende Aufträge einreichen." },
+        "llm-health": { "label": "LLM-Anbieterzustand", "description": "Jeden LLM-Anbieter prüfen und Betreiber bei Statusänderung per E-Mail informieren." },
+        "mailbox-automation": { "label": "Postfach-Automatisierung", "description": "Ungelesene Nachrichten verbundener Postfächer anhand von KI-Antwortregeln auswerten." },
+        "mailbox-push": { "label": "Postfach-Push", "description": "Push-Abonnements der Postfächer aktivieren, erneuern und abarbeiten, damit eingehende Post weiter eintrifft." },
+        "manager": { "label": "KI-Manager-Durchlauf", "description": "Das Backlog bewerten, nicht zugewiesene Arbeit zuweisen und Stillstände sichten." },
+        "memory-embedding-backfill": { "label": "Gedächtnis-Embeddings nachholen", "description": "Erinnerungen vektorisieren, die nie eingebettet wurden, deren Einbettung fehlschlug oder die einen veralteten Fingerabdruck tragen." },
+        "metric-rollups": { "label": "Metrik-Aggregation", "description": "Die fachspezifischen Reihen berechnen, die jeder Platz darstellt, etwa Wachstums-Leads und Conversions." },
+        "monitors": { "label": "Monitore", "description": "Heartbeat-, HTTP- und Metrik-Monitore auswerten; eine Verletzung öffnet einen Vorfall und alarmiert die Bereitschaft." },
+        "object-registry": { "label": "Objektregister", "description": "Die zentralen Entitäten registrieren und die täglichen Element- und Ereigniszahlen jedes Platzes als Metrikfakten schreiben." },
+        "orphaned-draft-prs": { "label": "Verwaiste Entwurfs-PRs", "description": "Den Entwurfs-PR eines nie beendeten Runs klären: als bereit markieren oder schließen." },
+        "otel-audit-export": { "label": "Audit-Log-Export", "description": "Sicherheits- und Audit-Ereignisse jedes Workspace an dessen Audit-fähige OpenTelemetry-Collector senden." },
+        "passkey-challenges": { "label": "Passkey-Challenges bereinigen", "description": "Abgelaufene Anmelde-Challenges löschen, damit der Anmeldepfad eine kleine Tabelle liest." },
+        "phone-allowance-grant": { "label": "Telefon-Kontingent gutschreiben", "description": "Das monatliche Kommunikationskontingent gutschreiben, das jedes aktive Business-Phone-Abonnement enthält." },
+        "phone-number-rent": { "label": "Rufnummernmiete", "description": "Monatsmiete für jede Rufnummer abbuchen, Nummern ohne Guthaben sperren und nach Aufladung reaktivieren." },
+        "plan-change-notice": { "label": "Hinweis zur Tarifänderung", "description": "Die Inhaber jedes bezahlten Workspace einmal per E-Mail über die Tarifänderung informieren und jeden Abonnenten bis zur Verlängerung bei den aktuellen Limits belassen." },
+        "plan-price-migrate": { "label": "Tarifpreis-Migration", "description": "Bei oder nach der Verlängerung jedes benachrichtigte Abonnement ohne anteilige Berechnung auf den neuen Preis umstellen." },
+        "points-redemption-retry": { "label": "Punkteeinlösung wiederholen", "description": "Hängende Punkteeinlösungen im Status pending wiederholen, damit eine abgebuchte Prämie immer ankommt." },
+        "pr-conduct": { "label": "PR-Steuerung", "description": "Review-Tickets steuern: unfertige Arbeit zurückgeben, Freigaben anfordern oder abschließen und den PR öffnen." },
+        "pr-merge": { "label": "PR-Merge-Warteschlange", "description": "Die Merge-Warteschlange jedes Projekts abarbeiten: von der Basis aktualisieren, CI abfragen, mergen oder an einen Menschen übergeben." },
+        "pr-ticket-reconciler": { "label": "PR-Ticket-Abgleich", "description": "Offene GitHub-PRs mit Tickets abgleichen und nur veraltete mit hoher Sicherheit schließen." },
+        "preview-eviction": { "label": "Vorschau-Bereinigung", "description": "Container-Instanzen stoppen, die eine Live-Vorschau offen hält, die niemand ansieht." },
+        "project-fact-decay": { "label": "Verfall von Projektfakten", "description": "Projektfakten verfallen lassen, die der Abruf nicht mehr liefert, damit ungelesene Annahmen nicht mehr ausgespielt werden." },
+        "proof-verdicts": { "label": "Beweis-Urteile", "description": "Jeden gemessenen Beweis, dessen Zeitfenster geschlossen ist, nach dem Verhalten seiner Besucher bewerten." },
+        "publisher-domains": { "label": "Prüfung von Herausgeber-Domains", "description": "Domain-Ansprüche von Herausgebern über DNS auflösen und die mit aktivem Eintrag befördern." },
+        "qa-sweep": { "label": "QA-Durchlauf", "description": "Für jeden fälligen QA-Zeitplan eine aus Heatmaps abgeleitete Erkundung einreihen." },
+        "release-digest": { "label": "Release-Zusammenfassung", "description": "Jede veröffentlichte Release-Notiz, die noch nicht gesendet wurde, per E-Mail an einwilligende Nutzer senden." },
+        "replay-page-captures": { "label": "Replay-Seitenaufnahmen", "description": "Die wöchentliche Aufnahme der wichtigsten Seiten jeder aktiven Website einreihen, Desktop und Smartphone." },
+        "replay-prescriptions": { "label": "Replay-Empfehlungen", "description": "Die Empfehlungsregeln je Website ausführen, die wichtigsten Korrekturen entwerfen und die umgesetzten Korrekturen messen." },
+        "replay-rollup": { "label": "Replay-Aggregation", "description": "Repräsentative Aufzeichnungen je offenem Problem auswählen und Probleme markieren, die nach einem Release zurückgefallen sind." },
+        "repo-activity": { "label": "Repo-Aktivität", "description": "Commits, PRs und Reviews jedes verbundenen Repos in das Aktivitätsprotokoll abrufen." },
+        "repo-delivery": { "label": "Repo-Lieferstatus", "description": "Jedes verbundene Repo auf sein Build-Urteil und offene Pull Requests prüfen." },
+        "reports": { "label": "Geplante Berichte", "description": "Jeden fälligen Berichtszeitplan erzeugen und per E-Mail senden und seinen nächsten Lauf setzen." },
+        "retention": { "label": "Log-Aufbewahrung", "description": "Die Diagnose- und Telemetrie-Log-Tabellen jenseits ihrer Aufbewahrungsfrist leeren." },
+        "run-anomaly-alerts": { "label": "Run-Anomalie-Warnungen", "description": "Jeden Mandanten über Agent-Runs informieren, die neu als auffällig markiert wurden." },
+        "run-outcome-labels": { "label": "Run-Ergebnis-Labels", "description": "Run-Ergebnis-Labels abschließen, deren Zeitfenster endete, und Runs anhand ihrer Pull Requests kennzeichnen." },
+        "security": { "label": "Sicherheitsaudit", "description": "Pro Mandant mit Security-Agent ein SOC-2-Audit starten; Befunde werden zu eingeschränkten Aufgaben." },
+        "sequence-cadence": { "label": "Sequenz-Takt", "description": "Jede laufende Vertriebssequenz um den Schritt voranbringen, der für jede eingeschriebene Person fällig ist; endet bei Antwort." },
+        "signature-reminders": { "label": "Signatur-Erinnerungen", "description": "Signaturanfragen nach Ablauf des Datums verfallen lassen und jede Partei erinnern, die noch eine Antwort schuldet." },
+        "social-publish": { "label": "Social-Veröffentlichung", "description": "Fällige geplante Social-Kampagnen veröffentlichen und noch laufende Veröffentlichungen voranbringen." },
+        "spawn-trial-reminders": { "label": "Spawn-Testphasen-Erinnerungen", "description": "Die Erziehungsberechtigten jeder Spawn-Testphase zur Halbzeit, am letzten Tag und am Ende per E-Mail informieren." },
+        "specialist-evals": { "label": "Spezialisten-Evals", "description": "Kleine Modelle pro enger Aufgabe gegen Referenzmodelle bewerten; bei Gleichstand zulassen und bei Drift entziehen." },
+        "sso-domains": { "label": "Prüfung von SSO-Domains", "description": "Unbestätigte SSO-Domain-Ansprüche erneut prüfen und die bestätigen, die ihren Nachweis veröffentlicht haben." },
+        "stage-sandbox-reap": { "label": "Sandbox-Runs bereinigen", "description": "Stage-Sandbox-Runs beenden, die über ihren Heartbeat hinaus auf running stehen, damit Kapazität frei wird." },
+        "stakeholder-digest": { "label": "Stakeholder-Zusammenfassung", "description": "Die Abstimmungs-Zusammenfassung für erforderliche Genehmiger und informierte Parteien erzeugen." },
+        "stakeholder-escalations": { "label": "Stakeholder-Eskalationen", "description": "Eskalationserinnerungen nach 24 und 4 Stunden senden und SLA-Verletzungen erfassen." },
+        "tenant-storage-usage": { "label": "Workspace-Speichernutzung", "description": "Die gespeicherten Daten jedes Workspace mit dem Kontingent des Tarifs vergleichen und Inhaber per E-Mail informieren, die 80 % und 100 % überschreiten." },
+        "validator": { "label": "Prüfung erledigter Elemente", "description": "Die erledigten Elemente jedes Mandanten erneut gegen die Codebasis prüfen; Lücken werden zu Aufgaben." },
+        "webhook-retry": { "label": "Webhook-Wiederholung", "description": "Fehlgeschlagene ausgehende Webhooks mit begrenztem exponentiellem Backoff erneut zustellen." },
+        "webscan": { "label": "Website-Scan", "description": "Jedes Projekt mit Website-Ziel erneut scannen, damit Abweichungen der Sicherheitslage auffallen." },
+        "wf-gate": { "label": "Workflow-Schranke", "description": "Tickets fortsetzen, die an einem Workflow-Schritt geparkt sind, sobald dieser Workflow abgeschlossen ist." },
+        "wf-triggers": { "label": "Workflow-Trigger", "description": "Fällige Zeitplan- und Feed-Trigger von Workflows auslösen und ausstehende Cloud-Workflows voranbringen." },
+        "youtube-upload": { "label": "YouTube-Uploads", "description": "Fortsetzbare YouTube-Uploads ab dem von Google bestätigten Offset voranbringen und die Beiträge abschließen, die sie eingereiht haben." }
+      },
       "groupHint": {
         "due": "Kundenseitige Zeitpläne, die warten, bis du sie verarbeitest.",
         "maintenance": "Aufbewahrung, Vacuum, Speichermessung und Aufräumen.",
@@ -17726,8 +17817,6 @@
       "yearly": "Jährlich",
       "suffix": "Preis-Suffix",
       "minimumSeats": "Mindest-Sitzplätze",
-      "features": "Funktionen, eine pro Zeile",
-      "excluded": "Nicht enthalten, eines pro Zeile",
       "ctaLabel": "Button-Text",
       "ctaHref": "Button-Link",
       "saveDraft": "Entwurf speichern",
@@ -18184,7 +18273,7 @@
     "connectedProviders": "Verbundene Anbieter",
     "models": "Modelle",
     "current": "{model} (aktuell)",
-    "premiumModels": "Premium – jedes OpenRouter-Modell (Kosten + 1 ¢/Anfrage)",
+    "premiumModels": "Premium – jedes OpenRouter-Modell (KI-Credits)",
     "premiumOption": "{name} · {price}/M Eingabe",
     "premiumUnlockTitle": "Premium-Modelle freischalten",
     "premiumUnlockCardBody": "Fügen Sie Rechnungsdaten hinzu und validieren Sie eine Karte, um jedes kostenpflichtige OpenRouter-Modell auszuwählen; es verbraucht Ihre KI-Credits. Dabei erfolgt keine Abbuchung und kein Tarifupgrade.",
@@ -18312,7 +18401,101 @@
     "repoUnbound": "Dieser Aufgabe ist kein Repository zugeordnet, daher kann der Agent keinen Code committen oder ausliefern – er gibt nur eine Textzusammenfassung zurück.",
     "openProjectSourceControl": "Projekt öffnen → Integrationen → Versionsverwaltung →"
   },
+  "apiPricing": {
+    "loading": "Preiskarte wird geladen…",
+    "loadFailed": "Die Preiskarte konnte nicht geladen werden.",
+    "intro": "Bezahlen Sie die Builderforce-API nach Verbrauch. Sie laden ein Guthaben im Voraus auf, und jeder Aufruf wird in dem Moment davon abgebucht, in dem er erfasst wird. Ein Tarif ist nicht erforderlich.",
+    "passThroughTitle": "Durchreichen",
+    "passThroughBody": "Rufen Sie ein beliebiges Modell mit aktiviertem Strict-Modus beim Namen auf. Sie zahlen, was der Anbieter uns berechnet, plus {feePct} (die Gateway-Gebühr, die wir zum Selbstkostenpreis weitergeben), plus {requestFee} pro Anfrage.",
+    "routerTitle": "Builderforce Router",
+    "routerBody": "Rufen Sie builderforce/auto auf, und der Router wählt für jede Anfrage das Modell aus. Sie zahlen die abgerechneten Kosten des gewählten Modells, dieselben Gebühren und {sharePct} dessen, was das Routing gegenüber Ihrer Baseline eingespart hat.",
+    "routerCap": "Die Summe übersteigt nie, was Ihr Baseline-Modell gekostet hätte, zuzüglich der Anfragegebühr. Routing kann Ihnen nur Geld sparen.",
+    "byokTitle": "Eigene Schlüssel mitbringen",
+    "byokFree": "Verbinden Sie Ihre eigenen Anbieter-Schlüssel, und Tokens kosten hier nichts. Im Free-Tarif beträgt die Anfragegebühr {fee} pro Anfrage.",
+    "byokPaid": "In einem kostenpflichtigen Tarif beträgt die Anfragegebühr {fee}. Der Einsparanteil des Routers gilt weiterhin, wenn Sie builderforce/auto aufrufen.",
+    "freeTitle": "Kostenlose Modelle",
+    "freeBody": "Kostenlose Modelle kosten keine Tokens. Es gilt die Anfragegebühr von {requestFee}, und sie sind pro Schlüssel ratenbegrenzt.",
+    "volumeTitle": "Mengenpreise",
+    "volumeIntro": "Die Anfragegebühr sinkt von selbst, wenn Ihr monatliches Volumen wächst.",
+    "volumeBaseRow": "Einstiegspreis: {fee} pro Anfrage",
+    "volumeRow": "Ab {requests, number} Anfragen im Monat: {fee} pro Anfrage",
+    "volumeFloor": "Die Gebühr jeder Stufe liegt nie unter {pct} der Anbieterkosten des Aufrufs, sodass ein teurer Aufruf nie mit Verlust läuft.",
+    "topUpTitle": "Aufladungen",
+    "topUpBody": "Laden Sie ab {minimum} im Voraus auf. Die Nutzung verringert das Guthaben, und bei null wird ein Aufruf abgelehnt. Die automatische Aufladung ist optional, mit einer monatlichen Obergrenze, die Sie festlegen. Es gibt kein Gratisguthaben.",
+    "topUpCta": "In der Abrechnung aufladen",
+    "docsCta": "API-Dokumentation lesen"
+  },
+  "apiBalance": {
+    "noCardHint": "Mit Ihrer nächsten Aufladung wird eine Karte gespeichert. Die automatische Aufladung lässt sich einschalten, sobald eine vorhanden ist.",
+    "blockedHint": "Das Guthaben liegt bei oder unter null, daher werden kostenpflichtige API-Aufrufe abgelehnt, bis Sie aufladen.",
+    "statementRefunds": "Erstattungen",
+    "disabledReason": {
+      "card_declined": "Die automatische Aufladung wurde ausgeschaltet, weil Ihre Karte abgelehnt wurde. Aktualisieren Sie Ihre Karte mit einer Aufladung und schalten Sie sie dann wieder ein.",
+      "other": "Die automatische Aufladung wurde ausgeschaltet."
+    },
+    "title": "API-Guthaben",
+    "intro": "Vorausbezahltes Guthaben für die Builderforce-API. KI-Credits in der App sind ein separates Konto.",
+    "balance": "Guthaben",
+    "holds": "Für laufende Aufrufe reserviert",
+    "expiry": "Verfällt als Nächstes",
+    "expiryValue": "{amount} am {date}",
+    "amountLabel": "Aufladebetrag (USD)",
+    "topUp": "Aufladen",
+    "minimumHint": "Mindestaufladung: {minimum}.",
+    "autoReload": "Automatische Aufladung",
+    "statement": "Kontoauszug",
+    "autoReloadTitle": "Automatische Aufladung",
+    "autoReloadIntro": "Fällt das Guthaben unter den Schwellenwert, wird Ihrer gespeicherten Karte der Aufladebetrag belastet, bis zur monatlichen Obergrenze. Eine abgelehnte Belastung schaltet die automatische Aufladung aus.",
+    "autoReloadEnable": "Automatisch aufladen",
+    "threshold": "Wenn das Guthaben unter diesen Wert fällt (USD)",
+    "reloadAmount": "Aufladebetrag (USD)",
+    "monthlyCeiling": "Monatliche Obergrenze (USD)",
+    "autoReloadInvalid": "Der Aufladebetrag muss die Mindestaufladung erreichen, und die Obergrenze muss mindestens eine Aufladung abdecken.",
+    "save": "Speichern",
+    "saved": "Gespeichert.",
+    "loadFailed": "Ihr API-Guthaben konnte nicht geladen werden.",
+    "topUpFailed": "Die Aufladung konnte nicht gestartet werden.",
+    "saveFailed": "Die automatische Aufladung konnte nicht gespeichert werden.",
+    "statementTitle": "Monatlicher Kontoauszug",
+    "statementMonth": "Monat",
+    "statementOpening": "Anfangsguthaben",
+    "statementTopUps": "Aufladungen",
+    "statementClosing": "Endguthaben",
+    "reason": {
+      "tokens": "Tokens",
+      "request_fee": "Anfragegebühr",
+      "byo_service_fee": "Servicegebühr für eigene Schlüssel",
+      "savings_share": "Einsparanteil des Routers",
+      "container_minutes": "Container-Minuten",
+      "other": "Sonstiges"
+    }
+  },
+  "apiChargeLines": {
+    "title": "Berechnete Aufrufe",
+    "intro": "Jeder berechnete Aufruf mit dem, was der Anbieter berechnet hat, und den Gebührenzeilen, die Ihrem Guthaben belastet wurden.",
+    "colWhen": "Wann",
+    "colModel": "Modell",
+    "colTokens": "Tokens",
+    "colBilled": "Vom Anbieter berechnet",
+    "colLines": "Belastungen",
+    "tokens": "{input, number} ein / {output, number} aus",
+    "estimated": "Geschätzt",
+    "line": "{reason}: {amount} ({wallet})",
+    "wallet": { "credits": "KI-Credits", "api_usd": "API-Guthaben" },
+    "loadMore": "Mehr laden",
+    "loadFailed": "Berechnete Aufrufe konnten nicht geladen werden."
+  },
   "apiKeys": {
+    "routerSection": "Router und Limits",
+    "baselineLabel": "Standard-Baseline",
+    "baselineDefault": "Plattform-Standard",
+    "baselineHint": "Das Modell, an dem der Router Einsparungen misst, wenn ein Aufruf keine Baseline nennt.",
+    "budgetLabel": "Monatsbudget (USD)",
+    "budgetHint": "Aufrufe werden abgelehnt, sobald dieser Schlüssel so viel im Monat ausgegeben hat. Leer lassen für keine Obergrenze.",
+    "budgetInvalid": "Geben Sie einen Betrag wie 25,00 ein oder lassen Sie das Feld leer.",
+    "rpmLabel": "Anfragen pro Minute",
+    "rpmHint": "Begrenzt die Anfragerate dieses Schlüssels. Leer lassen, um das Limit Ihres Tarifs zu nutzen.",
+    "rpmInvalid": "Geben Sie eine ganze Zahl über null ein oder lassen Sie das Feld leer.",
     "title": "API-Schlüssel",
     "selectWorkspace": "Wählen Sie einen Arbeitsbereich aus, um API-Schlüssel zu verwalten.",
     "ownerOnly": "Nur der <strong>Eigentümer</strong> des Arbeitsbereichs kann Mandanten-API-Schlüssel erstellen oder widerrufen (diese Zugangsdaten können das tägliche Token-Budget des Arbeitsbereichs verbrauchen).",
@@ -21081,6 +21264,11 @@
     "noCard": "Noch keine Karte hinterlegt.",
     "addCard": "Karte hinzufügen",
     "cardFailed": "Die Kartenprüfung konnte nicht gestartet werden. Bitte erneut versuchen.",
+    "apiTopUpReturn": {
+      "added": "{amount} wurden Ihrem API-Guthaben gutgeschrieben.",
+      "cancelled": "Bezahlvorgang abgebrochen. Es wurde nichts abgebucht.",
+      "failed": "Wir konnten Ihre API-Aufladung nicht bestätigen. Falls Ihnen etwas berechnet wurde, wenden Sie sich an den Support."
+    },
     "creditPackReturn": {
       "added": "{credits} Credits wurden deinem Guthaben gutgeschrieben.",
       "cancelled": "Checkout abgebrochen. Es wurde nichts abgebucht.",

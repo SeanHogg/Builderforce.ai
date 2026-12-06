@@ -72,6 +72,7 @@ import { parseTicketStatus, TICKET_STATUS_VALUES } from '@builderforce/agent-loo
 import { addManagerDirective } from '../manager/managerDirectives';
 import { createManagerCoachingTask, getEffectiveManagerPolicy } from '../manager/ManagerService';
 import { salesRevenueForecast } from '../sales/salesPolicy';
+import { getPublishedPricing } from '../tenant/pricingConfiguration';
 import { resolveDefaultCreateTaskAssignee } from '../task/resolveCreateTaskAssignee';
 import { TicketParticipantsService } from '../kanban/ticketParticipants';
 import { isLifecycleManagedTask } from '../kanban/managedExecutionGuard';
@@ -624,7 +625,7 @@ const CATALOG: BuiltinTool[] = [
         salesSettings(ctx, ownerId),
         ctx.db.select().from(salesCommissionRules).orderBy(salesCommissionRules.plan, salesCommissionRules.billingCycle),
       ]);
-      return { ownerUserId: ownerId, contacts, campaigns, goals: goals[0] ?? { outreachTarget: 50, contactsTarget: 20, meetingsTarget: 3 }, coachingNotes: notes, referrals, settings, commissionRules, revenueForecast: salesRevenueForecast(settings?.revenueGoalCents ?? 0, commissionRules), referralLinks: settings ? { referral: `https://builderforce.ai/register?ref=${settings.referralCode}`, sales: `https://builderforce.ai/register?ref=${settings.salesCode}` } : null };
+      return { ownerUserId: ownerId, contacts, campaigns, goals: goals[0] ?? { outreachTarget: 50, contactsTarget: 20, meetingsTarget: 3 }, coachingNotes: notes, referrals, settings, commissionRules, revenueForecast: salesRevenueForecast(settings?.revenueGoalCents ?? 0, commissionRules, (await getPublishedPricing(ctx.db, ctx.env)).pricing), referralLinks: settings ? { referral: `https://builderforce.ai/register?ref=${settings.referralCode}`, sales: `https://builderforce.ai/register?ref=${settings.salesCode}` } : null };
     },
   },
   {
@@ -700,7 +701,7 @@ const CATALOG: BuiltinTool[] = [
       const [settings] = await ctx.db.update(salesAssociateSettings).set({ revenueGoalCents: Math.round(goalDollars * 100), notifyOnSignup: a.notifyOnSignup == null ? current.notifyOnSignup : Boolean(a.notifyOnSignup), notifyOnConversion: a.notifyOnConversion == null ? current.notifyOnConversion : Boolean(a.notifyOnConversion), updatedAt: new Date() }).where(eq(salesAssociateSettings.ownerUserId, ownerUserId)).returning();
       if (!settings) throw new Error('Sales settings could not be updated.');
       const commissionRules = await ctx.db.select().from(salesCommissionRules).orderBy(salesCommissionRules.plan, salesCommissionRules.billingCycle);
-      return { settings, commissionRules, revenueForecast: salesRevenueForecast(settings.revenueGoalCents, commissionRules) };
+      return { settings, commissionRules, revenueForecast: salesRevenueForecast(settings.revenueGoalCents, commissionRules, (await getPublishedPricing(ctx.db, ctx.env)).pricing) };
     },
   },
   {

@@ -1,5 +1,18 @@
 [
   {
+    "slug": "builderforce-router-api",
+    "title": "Stop paying frontier prices for every call: the Builderforce Router API",
+    "date": "2026-12-06",
+    "description": "Most API calls do not need the most expensive model. Call builderforce/auto and the router picks one per request, then bills you the vendor's cost plus a small fee and a share of what it saved, never more than your baseline.",
+    "tags": [
+      "api",
+      "llm-routing",
+      "pricing",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "scan-your-codebase-before-the-next-pull-request",
     "title": "Scan your codebase before the next pull request",
     "date": "2026-12-06",

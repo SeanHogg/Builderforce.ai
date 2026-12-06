@@ -7,9 +7,10 @@
  *   computeMargin       pure: the inputs in, the plan lines and the tenants under target out
  *   loadMarginOverview  the cached reader that gathers the inputs and calls it
  *
- * Revenue is monthly-equivalent (a yearly price counts as one twelfth). The `agenthost` and `api`
- * lines carry usage cost only: neither has a revenue source in our own data yet, so they read as
- * costs against zero revenue rather than as an invented margin.
+ * Revenue is monthly-equivalent (a yearly price counts as one twelfth). The `api` line's revenue is
+ * the month's API wallet top-ups (the ledger, cash in). The `agenthost` line carries usage cost only:
+ * it has no revenue source in our own data yet, so it reads as cost against zero revenue rather than
+ * as an invented margin.
  */
 import { and, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { MarginOverview, MarginPlanLine } from '@builderforce/operations-contract';
@@ -22,7 +23,7 @@ import { queryDatabaseSize } from '../maintenance/databaseSize';
 import { storageCeilingBytes } from '../maintenance/storagePressure';
 import { resolveUsageDatabase } from '../llm/usageLedger';
 import { utcMonthStart } from '../llm/tokenUsage';
-import { CONTAINER_MINUTES } from '../kernel/denominations';
+import { API_USD, CONTAINER_MINUTES } from '../kernel/denominations';
 import { workspaceAccount } from '../kernel/ledgerAccount';
 import { latestUsageForTenants } from '../storage/tenantStorageUsageRepository';
 import { getPublishedPricing } from '../tenant/pricingConfiguration';
@@ -68,6 +69,8 @@ export interface MarginInputs {
   aiCosts: readonly AiCostRow[];
   databases: MarginOverview['databases'];
   now: Date;
+  /** API wallet top-ups this month (cash in): the `api` line's revenue. Absent = none recorded. */
+  apiTopUps?: { cents: number; count: number };
 }
 
 /** The card fee on one month's revenue: a percentage plus the fixed fee, which a yearly charge spreads over 12 months. */
@@ -133,6 +136,14 @@ export function computeMargin(inputs: MarginInputs): MarginOverview {
     }
   }
   below.sort((a, b) => a.marginPct - b.marginPct);
+
+  // The API line's revenue is what customers paid into the wallet this month; each top-up is its own card charge.
+  const topUps = inputs.apiTopUps;
+  if (topUps && topUps.cents > 0) {
+    const api = lines.get('api')!;
+    api.revenueCents += topUps.cents;
+    api.paymentFeeCents += Math.round(topUps.cents * PAYMENT_FEE_RATE + topUps.count * PAYMENT_FEE_FIXED_CENTS);
+  }
 
   return {
     month: inputs.month,
@@ -223,6 +234,20 @@ async function loadAiCosts(env: Env, db: Db, since: Date): Promise<AiCostRow[]> 
   return rows.map((row) => ({ tenantId: row.tenantId as number, channel: row.channel, millicents: Number(row.millicents) }));
 }
 
+/** Money paid into API wallets this month: top-ups (grants of kind `topup`, auto-reloads included), in ONE statement. */
+async function loadApiTopUps(db: Db, since: Date): Promise<{ cents: number; count: number }> {
+  const [row] = await db
+    .select({ cents: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)`, count: sql<string>`count(*)` })
+    .from(ledgerEntries)
+    .where(and(
+      eq(ledgerEntries.denomination, API_USD),
+      eq(ledgerEntries.entryKind, 'grant'),
+      sql`${ledgerEntries.metadata}->>'kind' = 'topup'`,
+      gte(ledgerEntries.occurredAt, since),
+    ));
+  return { cents: Math.round(Number(row?.cents ?? 0)), count: Number(row?.count ?? 0) };
+}
+
 /** Each distinct Neon project's size against the ceiling; a project that cannot be read is reported and left out. */
 async function loadDatabases(env: Env, db: Db): Promise<MarginOverview['databases']> {
   const handles: Array<[MarginOverview['databases'][number]['project'], Db]> = [
@@ -246,11 +271,12 @@ async function loadDatabases(env: Env, db: Db): Promise<MarginOverview['database
 export async function loadMarginOverview(env: Env, db: Db, now: Date = new Date()): Promise<MarginOverview> {
   return getOrSetCached(env, MARGIN_CACHE_KEY, async () => {
     const since = utcMonthStart(now);
-    const [payingTenants, aiCosts, databases] = await Promise.all([
+    const [payingTenants, aiCosts, databases, apiTopUps] = await Promise.all([
       loadPayingTenants(env, db, now),
       loadAiCosts(env, db, since),
       loadDatabases(env, db),
+      loadApiTopUps(db, since),
     ]);
-    return computeMargin({ month: monthLabel(now), tenants: payingTenants, aiCosts, databases, now });
+    return computeMargin({ month: monthLabel(now), tenants: payingTenants, aiCosts, databases, now, apiTopUps });
   }, { kvTtlSeconds: CACHE_TTL_SECONDS, l1TtlMs: 60_000 });
 }

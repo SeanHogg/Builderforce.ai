@@ -183,6 +183,10 @@ export interface BrainMessage {
    * loaded/historical messages and on non-assistant turns.
    */
   evermindLearn?: EvermindLearnOutcome;
+  /** AI credits this turn cost (the API's figure, read back from its settled usage rows); absent or 0 for a free turn. */
+  creditsCharged?: number;
+  /** The turn was served by Auto, which is included and spends no credits. */
+  auto?: boolean;
 }
 
 /**

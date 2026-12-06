@@ -45,6 +45,7 @@ export async function stripePurchaseReversal(
     type: 'purchase.reversed',
     purchaseKind: kind,
     metadata: meta,
+    paymentRef: intentId,
     ...signedTenantField(meta, 'buyerTenantId', 'tenantId'),
     externalCustomerId: typeof obj['customer'] === 'string' ? obj['customer'] : '',
     externalSubscriptionId: '',

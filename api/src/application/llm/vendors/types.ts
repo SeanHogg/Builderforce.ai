@@ -328,6 +328,8 @@ export interface VendorUsage {
   /** Hidden reasoning tokens — a SUBSET of `completion_tokens`, not additive. Absent
    *  when the vendor reports no split (Anthropic counts thinking inside output). */
   reasoning_tokens?: number;
+  /** The vendor's own billed cost of the call, in USD (OpenRouter's `usage.cost`). */
+  billed_cost_usd?: number;
 }
 
 export interface VendorCallResult {
@@ -596,6 +598,9 @@ export function pickUsage(u: unknown): VendorUsage {
   // compiling against either side of that dependency bump (absent ⇒ not reported).
   const reasoning = (f as { reasoningTokens?: number }).reasoningTokens;
   if (reasoning !== undefined) out.reasoning_tokens = reasoning;
+  // OpenRouter bills in USD and reports it as `usage.cost` when asked (`usage: { include: true }`).
+  const billed = u && typeof u === 'object' ? (u as { cost?: unknown }).cost : undefined;
+  if (typeof billed === 'number' && Number.isFinite(billed) && billed >= 0) out.billed_cost_usd = billed;
   return out;
 }
 

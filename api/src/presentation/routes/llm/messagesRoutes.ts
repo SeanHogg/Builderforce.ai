@@ -54,6 +54,8 @@ import { enforceTokenCaps, resolveUsageSurface, resolveWorkHints } from './gatew
 import { readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from './preDispatchGates';
 import { proxyCompletionOptions } from './proxyCompletionOptions';
 import { releaseHoldInBackground } from './creditGate';
+import { isApiBilled, releaseApiHoldInBackground } from './apiWalletGate';
+import { apiOutcomeOfStatus, type ApiCallRecord } from '../../../application/apiWallet/apiCallPricing';
 import { creditsChargedOfResult, CREDITS_CHARGED_HEADER } from './chatCompletionResponse';
 import { anthropicErrorBody, toAnthropicErrorResponse } from './anthropicErrors';
 import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
@@ -64,6 +66,29 @@ const SOURCE = 'presentation/routes/llm/messagesRoutes.ts';
 async function readJsonBody<T>(res: Response, operation: string): Promise<T | null> {
   try { return (await res.json()) as T; }
   catch (error) { reportCaughtError(error, { source: SOURCE, operation }); return null; }
+}
+
+/** The model a Responses body names, or `unknown`. */
+export function responsesModelOf(body: unknown): string {
+  const model = (body as { model?: unknown }).model;
+  return typeof model === 'string' && model.trim() !== '' ? model : 'unknown';
+}
+
+/**
+ * The OpenAI-shaped view of a Responses body that the shared pre-dispatch gates read
+ * (`model`, `messages`, `max_tokens`) — the same trick `/v1/messages` uses for its bridge.
+ */
+export function responsesGateBody(body: unknown): ChatCompletionRequest {
+  const { input, max_output_tokens: maxOutput, tools } = body as { input?: unknown; max_output_tokens?: unknown; tools?: unknown };
+  const messages = typeof input === 'string'
+    ? [{ role: 'user', content: input }]
+    : Array.isArray(input) ? input : [];
+  return {
+    model: responsesModelOf(body),
+    messages,
+    ...(typeof maxOutput === 'number' ? { max_tokens: maxOutput } : {}),
+    ...(Array.isArray(tools) ? { tools } : {}),
+  } as unknown as ChatCompletionRequest;
 }
 
 type UpstreamUsage = { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
@@ -95,19 +120,38 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     }
     // The same daily burst + seat spend caps as chat completions: a subscription-funded
     // call is BYO (no platform cost) but still counts against the caller's allowance.
-    const caps = await enforceTokenCaps(c, access);
-    if ('blocked' in caps) return caps.blocked;
+    // An API key's call is funded by the `api_usd` wallet instead: the SAME shared gate pipeline
+    // (hold, monthly budget, volume tier) that chat completions and messages run — no copy.
+    let apiCall: ApiCallRecord | null = null;
+    if (isApiBilled(access)) {
+      const gates = await runPreDispatchGates(c, access, responsesGateBody(body), {
+        byoVendors: new Set([vendorForModel(responsesModelOf(body))]), // the subscription serves the call: BYO
+        idempotencyKey: null,
+      });
+      if ('blocked' in gates) return gates.blocked;
+      apiCall = gates.apiCall;
+    } else {
+      const caps = await enforceTokenCaps(c, access);
+      if ('blocked' in caps) return caps.blocked;
+    }
+    const releaseHold = (): void => releaseApiHoldInBackground(c, access.tenantId, apiCall?.holdId);
 
-    const upstream = await fetch('https://chatgpt.com/backend-api/codex/responses', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${resolution.auth.accessToken}`,
-        'ChatGPT-Account-Id': resolution.auth.accountId,
-        accept: c.req.header('accept') ?? 'application/json',
-      },
-      body: JSON.stringify({ ...body, store: false }),
-    });
+    let upstream: Response;
+    try {
+      upstream = await fetch('https://chatgpt.com/backend-api/codex/responses', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${resolution.auth.accessToken}`,
+          'ChatGPT-Account-Id': resolution.auth.accountId,
+          accept: c.req.header('accept') ?? 'application/json',
+        },
+        body: JSON.stringify({ ...body, store: false }),
+      });
+    } catch (error) { /* a thrown dispatch writes no usage row: give the hold back, then fail as before */
+      releaseHold();
+      throw error;
+    }
     const headers = new Headers(upstream.headers);
     headers.delete('set-cookie');
     headers.delete('content-encoding');
@@ -115,13 +159,18 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     // One usage row per answered call, on the same ledger chat completions writes.
     const usageRow = {
       tenantId: access.tenantId, userId: access.userId, llmProduct: productNameForPlan(access.effectivePlan, access.premiumOverride),
-      model: typeof (body as { model?: unknown }).model === 'string' ? (body as { model: string }).model : 'unknown',
+      model: responsesModelOf(body),
       retries: 0, metadata: { engine: 'responses' }, idempotencyKey: null, useCase: 'agent' as const,
       ...readUsageRunTelemetry((name) => c.req.header(name), body as { tools?: unknown }),
       tenantApiKeyId: access.tenantApiKeyId, attribution: { agentHostId: access.agentHostId },
       byo: true, byoProvider: normalizeByoProvider('openai-codex'), surface: resolveUsageSurface(c, access),
+      // A row is written only for an answered call, so the passthrough's outcome is `ok`.
+      apiCall: apiCall ? { ...apiCall, outcome: 'ok' as const } : null,
     };
-    if (!upstream.ok) return new Response(upstream.body, { status: upstream.status, headers });
+    if (!upstream.ok) {
+      releaseHold(); // no usage row will settle the hold
+      return new Response(upstream.body, { status: upstream.status, headers });
+    }
     if (upstream.body && (upstream.headers.get('content-type') ?? '').includes('text/event-stream')) {
       const metered = meterResponsesStream(upstream.body, (usage) => logUsage(c.env, c.executionCtx, { ...usageRow, streamed: true, usage }));
       return new Response(metered, { status: upstream.status, headers });
@@ -133,6 +182,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       catch (error) { reportCaughtError(error, { source: SOURCE, operation: 'responsesUsageParse' }); return null; }
     })();
     if (json?.usage) logUsage(c.env, c.executionCtx, { ...usageRow, streamed: false, usage: responsesUsageToLlmUsage(json.usage) });
+    else releaseHold(); // no usage row will settle the hold
     return new Response(text, { status: upstream.status, headers });
   });
 
@@ -205,11 +255,16 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     if (typeof parsed.model === 'string' && byoVendors.has(vendorForModel(parsed.model))) body.modelStrict = true;
     const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey });
     if ('blocked' in gates) return toAnthropicErrorResponse(gates.blocked);
-    const { premiumSelected, pinnedModel, creditHoldId, creditPolicy } = gates;
+    const { premiumSelected, pinnedModel, creditHoldId, creditPolicy, apiCall } = gates;
+    // A call the `api_usd` wallet funds is served from the funded (Pro) pool whatever the account's plan.
+    const poolAccess = apiCall ? { ...access, premiumOverride: true } : access;
     // How the gateway routed + metered a pool call; a BYO passthrough is never an Auto route.
     const creditRoute = { freeRoute: creditPolicy.autoOnly, unmetered: creditPolicy.unmetered };
     // A hold the call placed is given back whenever no usage row will settle it.
-    const releaseHold = (): void => releaseHoldInBackground(c, access.tenantId, creditHoldId);
+    const releaseHold = (): void => {
+      releaseHoldInBackground(c, access.tenantId, creditHoldId);
+      releaseApiHoldInBackground(c, access.tenantId, apiCall?.holdId);
+    };
     // A clamped ceiling must reach the passthrough body too, not only the translated one.
     if (typeof parsed.max_tokens === 'number' && body.max_tokens !== undefined && body.max_tokens < parsed.max_tokens) {
       parsed.max_tokens = body.max_tokens;
@@ -224,6 +279,8 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       tenantApiKeyId: access.tenantApiKeyId, attribution: { agentHostId: access.agentHostId, ...workHints },
       byo: true, byoProvider: 'anthropic', surface: resolveUsageSurface(c, access),
       creditHoldId, creditRoute: { freeRoute: false, unmetered: creditPolicy.unmetered },
+      // A row is written only for an answered call, so the passthrough's outcome is `ok`.
+      apiCall: apiCall ? { ...apiCall, outcome: 'ok' as const } : null,
     };
 
     // ── BYO Anthropic credential → pass through to real Anthropic ───────────
@@ -301,7 +358,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     // The tenant may still bring a non-Anthropic account (Kimi, OpenAI, Meta, …), so the
     // pool-key check comes after their credentials are known: refusing them for a missing
     // OPENROUTER key would blame our pool for a turn that never needed it.
-    const isPro = access.premiumOverride || isPaidPlan(access.effectivePlan);
+    const isPro = poolAccess.premiumOverride || isPaidPlan(access.effectivePlan);
     const requiredKey = isPro ? c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY : c.env.OPENROUTER_API_KEY;
     if (!requiredKey && !tenantCanSelfFund({ vendorKeys: tenantVendorKeys })) {
       releaseHold();
@@ -312,7 +369,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     // The SAME proxy options chat completions builds (`proxyCompletionOptions`): credit
     // policy (Auto-only / no paid overflow), host egress, funding order and every connected credential.
     const requestedRouting = (parsed as { routingMode?: unknown }).routingMode;
-    const service = proxyForCompletion(c.env, access, body, await proxyCompletionOptions(c, access, tenantCreds, byoVendors, {
+    const service = proxyForCompletion(c.env, poolAccess, body, await proxyCompletionOptions(c, access, tenantCreds, byoVendors, {
       source: SOURCE,
       creditPolicy,
       ...(requestedRouting === 'auto' || requestedRouting === 'byo_pool' ? { routingMode: requestedRouting } : {}),
@@ -344,6 +401,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       premium: premiumServed,
       surface: resolveUsageSurface(c, access),
       creditHoldId, creditRoute,
+      apiCall: apiCall ? { ...apiCall, outcome: apiOutcomeOfStatus(result.response.status) } : null,
     };
     const traceBase = {
       traceId, surface: 'agent', tenantId: access.tenantId, userId: access.userId, agentHostId: access.agentHostId,

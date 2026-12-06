@@ -7,8 +7,8 @@ import { useStartCardValidation } from '@/lib/useCardValidation';
  * OpenRouter model, paid for with the workspace AI credits.
  *
  * Premium is gated on billing details and a card that passed an explicit validation
- * (a $0 SetupIntent — no charge; it only proves the card is usable, since premium is
- * metered per request rather than sold as a plan). The server decides that in ONE
+ * (a $0 SetupIntent — no charge; it only proves the card is usable, since premium use
+ * draws down the workspace's AI credits rather than being sold as a plan). The server decides that in ONE
  * place (`evaluatePremiumModelAccess`) and reports both the verdict and the exact
  * unlock step; this component just renders it.
  *

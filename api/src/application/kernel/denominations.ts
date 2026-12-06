@@ -84,9 +84,17 @@ export const REPLAY_RECORDINGS = 'replay_recordings';
  */
 export const CONTAINER_MINUTES = 'container_minutes';
 
+/**
+ * THE PREPAID API WALLET — whole US cents a tenant pre-pays for `bfk_*` API-key calls
+ * (zero-cost-platform §8.2). Not `ai_credits`: in-app credits price a 70% margin in, while an
+ * API customer pays billed vendor cost plus the price card's fees. Not `usd_cents` either: that
+ * is the marketplace's cash. Same ledger machine (`prepaidBalance`), its own account.
+ */
+export const API_USD = 'api_usd';
+
 /** Every denomination the platform recognises. A writer using a string outside
  *  this set is a bug, and {@link isDenomination} is how a boundary says so. */
-export const DENOMINATIONS = [USD_CENTS, POINTS, AI_CREDITS, CAMPAIGN_CREDITS, COMM_CREDITS, EXTENSION_UNITS, REPLAY_RECORDINGS, CONTAINER_MINUTES] as const;
+export const DENOMINATIONS = [USD_CENTS, POINTS, AI_CREDITS, CAMPAIGN_CREDITS, COMM_CREDITS, EXTENSION_UNITS, REPLAY_RECORDINGS, CONTAINER_MINUTES, API_USD] as const;
 
 export type Denomination = (typeof DENOMINATIONS)[number];
 

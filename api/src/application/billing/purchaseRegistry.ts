@@ -26,6 +26,7 @@ import type { WebhookEvent } from '../../infrastructure/payment/PaymentProvider'
 import { signedTenantId } from '../../infrastructure/payment/signedTenantId';
 import { PREPAID_PACK_PRODUCTS } from './prepaidPackProducts';
 import { prepaidPackSettler } from './prepaidPacks';
+import { prepaidPackReverser } from './prepaidPackReversal';
 import { AGENT_PURCHASE_KIND, completeAgentCheckout } from '../marketplace/agentCommerce';
 import { VOICE_PURCHASE_KIND, completeVoiceCheckout, reverseVoicePurchase } from '../studio/voiceCommerce';
 import { SKILL_PURCHASE_KIND, completeSkillCheckout } from '../marketplace/skillCommerce';
@@ -125,9 +126,14 @@ const ORDER_REFUNDERS: Readonly<Record<string, OrderRefunder>> = {
  * Reversers are idempotent, so a redelivered event is a no-op. Resolves to whether
  * this call reversed anything, or null when the metadata names nothing to reverse.
  */
-type PurchaseReverser = (db: Db, env: Env, input: { metadata: Record<string, string> }) => Promise<boolean | null>;
+type PurchaseReverser = (db: Db, env: Env, input: { metadata: Record<string, string>; paymentRef?: string }) => Promise<boolean | null>;
 
 const PURCHASE_REVERSERS: Readonly<Record<string, PurchaseReverser>> = {
+  // Wallet packs that claw back on a refund (AI credits, API top-ups): a refund entry on the wallet
+  // the pack credited, which may take it below zero and so block paid usage until it is topped up.
+  ...Object.fromEntries(
+    PREPAID_PACK_PRODUCTS.filter((product) => product.reversesOnRefund).map((product) => [product.kind, prepaidPackReverser(product)]),
+  ),
   [VOICE_PURCHASE_KIND]: async (db, env, { metadata }) => {
     const tenantId = signedTenantId(metadata, 'buyerTenantId');
     const cloneId = Number(metadata.cloneId);

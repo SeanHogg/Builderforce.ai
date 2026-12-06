@@ -46,6 +46,10 @@ export const tenantBucketKey = (tenantId: number): string => String(tenantId);
 export const boardBucketKey = (tenantId: number): string => `${tenantId}:board`;
 export const dispatchBucketKey = (tenantId: number): string => `${tenantId}:dispatch`;
 export const shieldIngestBucketKey = (tenantId: number): string => `${tenantId}:shield`;
+/** One API key's own bucket (its `rpm`), counted in addition to the tenant's. */
+export const apiKeyBucketKey = (keyId: string): string => `apikey:${keyId}`;
+/** One API key's free-model bucket (the published default rpm, for a key with no `rpm` of its own). */
+export const freeModelBucketKey = (keyId: string): string => `apikey:${keyId}:free`;
 
 /** Runtime-shield incident reports per tenant per minute. Flat: the runtime batches and dedupes
  *  before it reports, and every accepted report is at most one incident write. */

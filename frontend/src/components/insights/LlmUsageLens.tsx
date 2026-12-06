@@ -1,5 +1,6 @@
 import { LlmUsageContent } from '@/components/LlmUsageContent';
 import { ModelRoutingAnalytics } from '@/components/ModelRoutingAnalytics';
+import { ApiChargeLines } from '@/components/ApiChargeLines';
 
 /**
  * LENS — "LLM Usage": the full LLM report that used to be its own /workforce tab,
@@ -15,6 +16,7 @@ export function LlmUsageLens() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <LlmUsageContent />
+      <ApiChargeLines />
       <ModelRoutingAnalytics />
     </div>
   );

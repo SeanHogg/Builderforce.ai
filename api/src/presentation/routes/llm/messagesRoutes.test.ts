@@ -19,6 +19,11 @@ const mocks = vi.hoisted(() => ({
   proxyOptions: vi.fn(),
   idemPut: vi.fn(),
   releaseHold: vi.fn(),
+  releaseApi: vi.fn(),
+}));
+vi.mock('./apiWalletGate', async (orig) => ({
+  ...(await orig<typeof import('./apiWalletGate')>()),
+  releaseApiHoldInBackground: (...a: unknown[]) => mocks.releaseApi(...a),
 }));
 
 vi.mock('./access', () => ({
@@ -123,6 +128,50 @@ describe('POST /v1/responses', () => {
     const res = await post('/v1/responses', { model: 'gpt-5-codex', input: 'hi', stream: true });
     await res.text();
     expect(mocks.logUsage.mock.calls[0]![2]).toMatchObject({ streamed: true, usage: { promptTokens: 5, completionTokens: 2 } });
+  });
+});
+
+describe('POST /v1/responses — an API key (the api_usd wallet funds the call)', () => {
+  const apiCall = { keyId: 'k1', requestNumber: 4, holdId: 'api-hold', baselineModel: null };
+  const apiKey = { keyId: 'k1', defaultBaseline: null, monthlyBudgetCents: null, rpm: null };
+  beforeEach(() => { mocks.access.apiKey = apiKey; mocks.gates.mockResolvedValue({ ...passedGates, apiCall }); });
+  afterEach(() => { delete mocks.access.apiKey; });
+
+  it('regression: runs the SAME shared gate pipeline (not the token caps) on the OpenAI-shaped body, as BYO', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ usage: { input_tokens: 12, output_tokens: 3 } }), { status: 200 }));
+    await post('/v1/responses', { model: 'gpt-5-codex', input: 'hi', max_output_tokens: 50 });
+    expect(mocks.caps).not.toHaveBeenCalled();
+    const [, , gateBody, opts] = mocks.gates.mock.calls[0]!;
+    expect(gateBody).toMatchObject({ model: 'gpt-5-codex', max_tokens: 50, messages: [{ role: 'user', content: 'hi' }] });
+    expect((opts as { byoVendors: Set<string> }).byoVendors.size).toBe(1);
+  });
+
+  it('regression: the usage row carries the API call so the debit settles the hold', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ usage: { input_tokens: 12, output_tokens: 3 } }), { status: 200 }));
+    await post('/v1/responses', { model: 'gpt-5-codex', input: 'hi' });
+    expect(mocks.logUsage.mock.calls[0]![2]).toMatchObject({ byo: true, apiCall: { ...apiCall, outcome: 'ok' } });
+    expect(mocks.releaseApi).not.toHaveBeenCalled();
+  });
+
+  it('regression: a refusal from the wallet gate is returned before anything is sent upstream', async () => {
+    mocks.gates.mockResolvedValue({ blocked: new Response(JSON.stringify({ code: 'api_balance_exhausted' }), { status: 402 }) });
+    const res = await post('/v1/responses', { model: 'gpt-5-codex', input: 'hi' });
+    expect(res.status).toBe(402);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('regression: an upstream failure gives the hold back (no usage row will settle it)', async () => {
+    fetchMock.mockResolvedValue(new Response('boom', { status: 500 }));
+    await post('/v1/responses', { model: 'gpt-5-codex', input: 'hi' });
+    expect(mocks.releaseApi).toHaveBeenCalledWith(expect.anything(), 7, 'api-hold');
+    expect(mocks.logUsage).not.toHaveBeenCalled();
+  });
+
+  it('regression: a thrown dispatch gives the hold back and rethrows', async () => {
+    fetchMock.mockRejectedValue(new Error('network'));
+    const res = await post('/v1/responses', { model: 'gpt-5-codex', input: 'hi' });
+    expect(res.status).toBe(500);
+    expect(mocks.releaseApi).toHaveBeenCalledWith(expect.anything(), 7, 'api-hold');
   });
 });
 

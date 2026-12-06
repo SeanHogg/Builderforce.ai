@@ -19,7 +19,8 @@ import { llmUsageLog } from '../../infrastructure/database/schema';
 import type { LlmUsage } from './LlmProxyService';
 import { pricingOfCall } from './callPricing';
 import { debitUsageRow, insertedRowId, type UsageCreditRoute } from '../credits/usageCreditDebit';
-import { costSourceOf } from './usageCostSource';
+import { billedCostMillicents, costSourceOf } from './usageCostSource';
+import type { ApiCallRecord } from '../apiWallet/apiCallPricing';
 import { buildTransactionalDatabase, hasSiblingDatabase, siblingDatabaseOf } from '../../infrastructure/database/connection';
 import { clearProviderAuthAlertAfterByoSuccess } from './providerAuthAlerts';
 import { providerForVendor } from './llmProviderCatalog';
@@ -77,6 +78,9 @@ export function sanitizeUsage(usage: LlmUsage): LlmUsage {
     ...(usage.cacheReadTokens     != null ? { cacheReadTokens:     clampTokenCount(usage.cacheReadTokens) }     : {}),
     ...(usage.cacheCreationTokens != null ? { cacheCreationTokens: clampTokenCount(usage.cacheCreationTokens) } : {}),
     ...(usage.reasoningTokens     != null ? { reasoningTokens:     clampTokenCount(usage.reasoningTokens) }     : {}),
+    // A vendor's billed USD is a money figure, not a count: kept as given when finite and non-negative.
+    ...(typeof usage.billedCostUsd === 'number' && Number.isFinite(usage.billedCostUsd) && usage.billedCostUsd >= 0
+      ? { billedCostUsd: usage.billedCostUsd } : {}),
   };
 }
 
@@ -269,6 +273,9 @@ export interface RecordUsageRow {
   /** How the gateway routed/metered the call (Auto route, unmetered caller) — what
    *  the row alone cannot say; read by the credit debit. */
   creditRoute?: UsageCreditRoute | null;
+  /** Set on a `bfk_*` API-key call: the gate's facts (hold, volume tier, baseline, outcome). The row is
+   *  then charged to the `api_usd` wallet instead of the credits wallet (`apiWallet/apiUsageDebit.ts`). */
+  apiCall?: ApiCallRecord | null;
   /** True when the tenant's OWN provider credential (BYO key / connected
    *  subscription) served the call. Forces `cost_usd_millicents = 0` (the
    *  platform paid nothing) and, combined with an on-prem/VSIX `surface`, exempts
@@ -527,13 +534,18 @@ export async function writeUsageRow(
   }
   // A batch-API call is billed at the batch rate; savings below stay valued at list.
   const hasCostOverride = row.costUsdMillicentsOverride != null && Number.isFinite(row.costUsdMillicentsOverride);
+  // The vendor's own BILLED figure (OpenRouter `usage.cost`), when it reported one for a call we paid
+  // for, beats the catalog estimate: it is what the vendor actually invoiced us.
+  const billedMillicents = billedCostMillicents(usage, row.byo === true);
   const costUsdMillicents = hasCostOverride
     ? Math.max(0, Math.round(row.costUsdMillicentsOverride as number))
-    : computeRecordedCostMillicents(
-      pricingForTier(pricing, row.pricingTier),
-      usage,
-      row.byo === true,
-    );
+    : billedMillicents !== null
+      ? billedMillicents
+      : computeRecordedCostMillicents(
+        pricingForTier(pricing, row.pricingTier),
+        usage,
+        row.byo === true,
+      );
   const savedCostUsdMillicents = row.savedCostMillicents != null && Number.isFinite(row.savedCostMillicents)
     ? Math.round(row.savedCostMillicents)
     : computeSavedCostMillicents(pricing, savings);
@@ -604,9 +616,11 @@ export async function writeUsageRow(
     projectId:           row.attribution?.projectId ?? null,
     role:                row.attribution?.role ?? null,
     costUsdMillicents,
-    costSource:          costSourceOf(row, pricing !== undefined || hasCostOverride),
+    costSource:          costSourceOf(row, pricing !== undefined || hasCostOverride, !hasCostOverride && billedMillicents !== null),
+    // Auto's free route, as the gateway chose it — read back by the per-message credits (`auto`).
+    autoRouted:          row.creditRoute?.freeRoute ?? null,
     traceId:             row.traceId ?? null,
-    paidOverflow:        row.paidOverflow ?? false,
+    paidOverflow:       row.paidOverflow ?? false,
     premium:             row.premium ?? false,
     byo:                 row.byo ?? false,
     byoProvider:         row.byo ? (row.byoProvider ?? null) : null,
@@ -639,7 +653,7 @@ export async function writeUsageRow(
   // The row is written. What follows is derived from it, so a failure here is reported,
   // never thrown: a caller that retries a "failed" write would find the row already there
   // and skip these steps for good. A device-synced row was funded on the device: no debit.
-  if (usageRowId !== null) await debitUsageRow(db, env, usageRowId, row, costUsdMillicents);
+  if (usageRowId !== null) await debitUsageRow(db, env, usageRowId, { ...row, usage }, costUsdMillicents);
   try {
     // Keep the cached cap totals exact between loads (see tokenUsage).
     await addUsageToTenantTotals(env, row.tenantId, {

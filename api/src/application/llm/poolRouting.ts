@@ -298,6 +298,7 @@ const STANDARD_BODY_FIELDS: ReadonlySet<string> = new Set([
   'metadata',    // free-form trace-back kv; persisted to llm_usage_log.metadata, echoed back
   'modelStrict', // strict-pin flag — gateway-only; controls failover behaviour
   'strict',      // public SDK alias for modelStrict — gateway-only; stripped here
+  'baseline',    // router baseline model (`builderforce/auto`) — read by the API wallet gate; gateway-only
   'routingMode', // interactive auto vs ordered-BYO-pool choice — gateway-only
   'excludeModels', // caller-proved-unusable models to route around — gateway-only (see ChatCompletionRequest)
   'role',        // call-purpose role (plan/code/…) — orders the BYO seed; gateway-only (see ChatCompletionRequest)

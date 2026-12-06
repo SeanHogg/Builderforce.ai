@@ -115,4 +115,15 @@ export interface PrepaidPackProduct {
   /** Extra signed metadata beside purchaseKind, tenantId, packId and amountCents. */
   metadata?(ctx: PackStartContext, pack: PrepaidPack): Record<string, string>;
   hooks?: PrepaidPackHooks;
+  /**
+   * A product whose buyer chooses the amount (an API top-up) resolves ANY pack id it accepts
+   * here instead of listing it: null when the id names no pack. {@link packs} stays the
+   * suggested sizes. The amount is still validated server-side, and `assertCovers` still
+   * checks the capture against the resolved pack.
+   */
+  resolvePack?(packId: string): PrepaidPack | null;
+  /** Ask the processor to keep the buyer's card for later off-session charges (API auto-reload). */
+  savesCardForOffSession?: boolean;
+  /** A full refund / lost dispute claws the pack back as a refund entry (the wallet may go negative). */
+  reversesOnRefund?: boolean;
 }

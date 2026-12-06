@@ -33,10 +33,12 @@ export function provenanceMetadata(result: StreamChatResult, requested?: string,
   // heading itself — not only in the aggregate diagnostics. Does not fix Grok tool
   // calling; production API must still include the Responses adapter deploy.
   const asked = requested && requested !== 'default' && requested !== model ? requested : undefined;
+  const traceId = result.gateway?.traceId;
   return withProvenanceMetadata({
     model,
     ...(account ? { account } : {}),
     ...(asked ? { requestedModel: asked } : {}),
+    ...(traceId ? { traceId } : {}),
   }, base);
 }
 

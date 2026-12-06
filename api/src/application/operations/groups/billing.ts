@@ -11,6 +11,8 @@ import { describeAllowanceGrant, runPhoneAllowanceSweep } from '../../phone/gran
 import { runExtensionBillingSweep } from '../../developer/extensionBilling';
 import { runPendingRedemptionSweep } from '../../points/redeemPoints';
 import { MINUTE_MS } from '../../../domain/shared/time';
+import { describeReconciliation, reconcileApiBilling } from '../../billing/apiWallet/reconcileApiBilling';
+import { utcMonthStart } from '../../llm/tokenUsage';
 
 export const BILLING_OPERATIONS: readonly OperationDef[] = [
   {
@@ -35,6 +37,15 @@ export const BILLING_OPERATIONS: readonly OperationDef[] = [
     // `uninvoiced` is reported even when it is the only thing that happened: a period that priced and
     // credited but could not reach an invoice is money somebody owes with no line asking for it.
     run: async ({ env, db }) => tally(await runExtensionBillingSweep(env, Date.now(), { db }), ['considered', 'closed', 'billedCents', 'uninvoiced']),
+  },
+  {
+    key: 'billing-reconcile', group: 'billing', mode: 'manual',
+    // Read-only: compares what the ledger took against what the vendors billed, for the calendar month so far.
+    description: "Compare this month's API ledger debits with what the vendors billed, flag any provider drifting more than 2%, and list API usage rows that have no debit.",
+    run: async ({ env, db }) => {
+      const now = new Date();
+      return described(describeReconciliation(await reconcileApiBilling(env, db, { from: utcMonthStart(now), to: now })));
+    },
   },
   {
     key: 'points-redemption-retry', group: 'billing', mode: 'lazy', triggeredBy: 'api/src/application/points/redeemPoints.ts', minIntervalMs: 10 * MINUTE_MS,

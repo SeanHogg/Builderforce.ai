@@ -35,6 +35,25 @@ export function deserializeScopes(value: string | null | undefined): string[] | 
 }
 
 /**
+ * A stored scope list from its jsonb twin (preferred) or its legacy text column (the fallback for
+ * a row the 1399 backfill could not parse). The one read of the expand step; the text column goes
+ * in the Phase 6 contract push, and then this collapses to the jsonb arm.
+ */
+export function storedScopes(text: string | null | undefined, json: unknown): string[] | null {
+  if (Array.isArray(json)) return json.filter((s): s is string => typeof s === 'string');
+  return deserializeScopes(text);
+}
+
+/** Both columns of a scope list for a write: the legacy text and its jsonb twin (null when unrestricted). */
+export function scopeColumns(
+  scopes: readonly string[] | null | undefined,
+  vocabulary: readonly string[],
+): { scopes: string | null; scopesJson: string[] | null } {
+  const text = serializeScopes(scopes, vocabulary);
+  return { scopes: text, scopesJson: deserializeScopes(text) };
+}
+
+/**
  * Serialise a scope list for storage, keeping only members of `vocabulary`.
  *
  * Filtering here rather than at each call site is what stops an unknown scope

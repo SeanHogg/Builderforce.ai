@@ -12,7 +12,7 @@
  */
 import type { Db } from '../../infrastructure/database/connection';
 import { resolveEditorKeySession } from './gatewayAccess';
-import { deserializeScopes, keyMayActAsMember } from './tenantApiKeyService';
+import { scopesOfKeyRow, keyMayActAsMember } from './tenantApiKeyService';
 
 type EditorKeyRefusal = {
   ok: false;
@@ -79,10 +79,10 @@ export async function assertLiveEditorKey(
  * scoped key (a public `bfr_` site key above all, which is a least-privilege service token and
  * never becomes a member session), gets the one answer an unknown key gets.
  */
-export function assertExchangeableKeyRow<T extends { revokedAt: Date | null; scopes: string | null }>(
+export function assertExchangeableKeyRow<T extends { revokedAt: Date | null; scopes: string | null; scopesJson?: unknown }>(
   row: T | undefined,
 ): { ok: true; row: T } | EditorKeyRefusal {
   if (!row || row.revokedAt) return INVALID_API_KEY;
-  if (!keyMayActAsMember(deserializeScopes(row.scopes))) return INVALID_API_KEY;
+  if (!keyMayActAsMember(scopesOfKeyRow(row))) return INVALID_API_KEY;
   return { ok: true, row };
 }

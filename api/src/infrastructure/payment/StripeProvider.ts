@@ -17,11 +17,11 @@
  *
  * OPTIONAL PRICE IDs — reusable Stripe Prices are preferred when set:
  *   Pro plan (flat rate):
- *        STRIPE_PRICE_PRO_MONTHLY    — price_...  ($29/mo)
- *        STRIPE_PRICE_PRO_YEARLY     — price_...  ($290/yr)
+ *        STRIPE_PRICE_PRO_MONTHLY    — price_...  (Pro, monthly)
+ *        STRIPE_PRICE_PRO_YEARLY     — price_...  (Pro, yearly)
  *   Teams plan (per-seat):
- *        STRIPE_PRICE_TEAMS_MONTHLY  — price_...  ($20/seat/mo)
- *        STRIPE_PRICE_TEAMS_YEARLY   — price_...  ($192/seat/yr)
+ *        STRIPE_PRICE_TEAMS_MONTHLY  — price_...  (Teams, per seat, monthly)
+ *        STRIPE_PRICE_TEAMS_YEARLY   — price_...  (Teams, per seat, yearly)
  * When an ID is absent, checkout uses inline recurring `price_data` resolved from
  * Builderforce's server-side published pricing contract.
  *
@@ -249,6 +249,9 @@ export class StripeProvider implements PaymentProvider {
       lineItems: [{ quantity: billingQuantity(opts.quantity), currency: opts.currency, unitAmountCents: opts.amountCents, name: opts.productName }],
       metadata: opts.metadata,
       idempotencyKey: opts.idempotencyKey,
+      ...(opts.saveCardForOffSession
+        ? { extraParams: { 'payment_intent_data[setup_future_usage]': 'off_session', customer_creation: 'always' } }
+        : {}),
     }, 'Stripe checkout error').then(checkoutLink);
   }
 

@@ -23,6 +23,7 @@ import { ChatTicketService } from '../../application/brain/ChatTicketService';
 import { attachChatSummaries } from '../../application/brain/chatSummaries';
 import { readChatRunHistoryCached } from '../../application/brain/chatRunHistory';
 import { listAgentsCached, listMembersCached, readMessagesCached, resolveTeamChatCached } from '../../application/brain/chatPolledReads';
+import { withTurnCredits } from '../../application/brain/messageTurnCredits';
 import { bumpCacheVersion, getCacheVersion, getOrSetCached, ticketSearchVersionKey } from '../../infrastructure/cache/readThroughCache';
 import { notify } from '../../application/notifications/notify';
 import { sendChatInviteEmail } from '../../infrastructure/email/EmailService';
@@ -334,7 +335,9 @@ export function createBrainRoutes(brainService: BrainService, db: Db): Hono<Hono
       resolveActor: () => resolveActorFromContext(c.env as Env, db, c),
     }, result);
 
-    return c.json({ messages: result.messages, evermindLearn, ...(dispatchThrottled ? { dispatchThrottled } : {}) }, 201);
+    // The reply just persisted already names its settled trace: hand its credits back with it, so the live message shows them.
+    const messages = await withTurnCredits(c.env as Env, db, tenantId, id, result.messages);
+    return c.json({ messages, evermindLearn, ...(dispatchThrottled ? { dispatchThrottled } : {}) }, 201);
   });
 
   // ── Captured diagnostics ────────────────────────────────────────────────────

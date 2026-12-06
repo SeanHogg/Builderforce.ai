@@ -333,7 +333,7 @@
     "poolDetail": "Essaie vos comptes connectés dans l’ordre défini dans les Paramètres du compte.",
     "freeDetail": "Gratuit · inclus avec BuilderForce",
     "planDetail": "Inclus dans votre forfait BuilderForce",
-    "paidDetail": "Premium — facturé au coût + 1 ¢ par requête",
+    "paidDetail": "Premium — utilise vos crédits IA",
     "byoDetail": "Facturé sur votre propre compte {vendor} — aucun crédit du forfait utilisé.",
     "configuredDetail": "Configuration LLM enregistrée dans l’espace de travail",
     "evermindLabel": "Evermind du projet",
@@ -347,7 +347,7 @@
     "thinkingOffDesc": "Désactivé — le modèle répond directement. Activez-le pour une passe de raisonnement avant la réponse.",
     "contextMeterHint": "Contexte : {used} sur {limit} jetons au dernier tour ({percent}). L’historique plus ancien est compacté automatiquement à mesure qu’il se remplit.",
     "contextMeterHintTokens": "Contexte : {used} jetons au dernier tour. L’historique plus ancien est compacté automatiquement à mesure qu’il se remplit.",
-    "paidCostDetail": "{input} en entrée / {output} en sortie par million de tokens + $0,01 par requête",
+    "paidCostDetail": "{input} en entrée / {output} en sortie par million de tokens, payé avec des crédits IA",
     "memory": "Mémoire",
     "memoryOnHint": "Le rappel et l’apprentissage sont actifs pour cette conversation.",
     "memoryOffHint": "Cette conversation n’est ni mémorisée ni apprise.",
@@ -7559,11 +7559,11 @@
         "pricing": [
           {
             "question": "Builderforce est-il vraiment gratuit ?",
-            "answer": "Une offre gratuite est disponible. Consultez la page des tarifs pour connaître le prix en vigueur issu de l’API, les quotas et la disponibilité des fonctionnalités."
+            "answer": "Oui. L’offre gratuite ne coûte rien et inclut Auto, la route de modèles par défaut : vous pouvez créer sans carte bancaire. Les modèles premium, les images et la vidéo consomment des crédits IA, que les offres payantes incluent chaque mois et que chacun peut compléter avec un pack de crédits."
           },
           {
             "question": "Que comprend l’offre Pro ?",
-            "answer": "La page des tarifs récupère le prix actuel de l’offre Pro et détermine la disponibilité de chaque offre à partir de la même configuration de droits appliquée que celle utilisée par l’API."
+            "answer": "Pro ajoute des crédits IA mensuels, des minutes de conteneur, plus de stockage de données et un historique plus long. La page des tarifs lit ses chiffres dans les mêmes limites d’offre que celles appliquées par l’API : ce que vous voyez est ce qui s’applique."
           },
           {
             "question": "Puis-je changer d’offre à tout moment ?",
@@ -11038,39 +11038,6 @@
     "currentPricing": "Voir les tarifs actuels",
     "pricePerMonth": "/mois",
     "customPricing": "Sur mesure",
-    "pricingTeaser": [
-      {
-        "id": "free",
-        "name": "Gratuit",
-        "perks": [
-          "Espace de création privé",
-          "1 AgentHost",
-          "5 projets"
-        ],
-        "cta": "Commencer gratuitement"
-      },
-      {
-        "id": "pro",
-        "name": "Pro",
-        "perks": [
-          "Jusqu’à 3 AgentHosts",
-          "Projets illimités",
-          "Workflows d’approbation configurés",
-          "Toute l’équipe d’agents de direction"
-        ],
-        "cta": "Voir les tarifs actuels"
-      },
-      {
-        "id": "teams",
-        "name": "Équipes",
-        "perks": [
-          "Plafonds de dépenses par utilisateur",
-          "Rôles, approbations et audit",
-          "Utilisez votre propre modèle"
-        ],
-        "cta": "Nous contacter"
-      }
-    ],
     "blogHeading": "Les dernières publications du blog",
     "blogLead": "Idées et guides pratiques pour créer avec l’IA—des workflows visuels et livrables connectés aux modèles, agents, contrôles et à la livraison.",
     "blogReadAll": "Lire tous les articles",
@@ -11104,7 +11071,7 @@
       },
       {
         "question": "Puis-je utiliser mon propre modèle ?",
-        "answer": "Oui. Connectez votre propre compte fournisseur et votre travail s’y exécutera. Si un espace n’a aucune connexion, le routage de la plateforme choisit un modèle et le coût est imputé au compteur de l’espace de travail."
+        "answer": "Oui. Connectez votre propre compte fournisseur et votre travail s’y exécutera. Si un espace n’a aucune connexion, le routage de la plateforme choisit un modèle : Auto est inclus et les modèles premium consomment les crédits IA de l’espace de travail."
       },
       {
         "question": "En quoi est-ce différent d’un outil de chat IA ?",
@@ -11162,7 +11129,7 @@
       },
       {
         "question": "Builderforce est-il gratuit ?",
-        "answer": "Oui : l’offre Free coûte 0 $/mois pour toujours, sans carte bancaire. Elle comprend l’entraînement WebGPU, la génération de jeux de données, l’évaluation par IA et la navigation publique dans le Workforce. Le forfait Pro débloque les agents privés, des limites plus élevées et un support prioritaire."
+        "answer": "Oui : l’offre Free ne coûte rien et ne demande aucune carte bancaire. Elle comprend les modèles Auto, l’entraînement WebGPU, la génération de jeux de données, l’évaluation par IA et la navigation publique dans le Workforce. Les offres payantes ajoutent des crédits IA mensuels pour les modèles premium, les images et la vidéo, ainsi que des minutes de conteneur, plus de stockage et un historique plus long ; la page des tarifs indique les chiffres en vigueur."
       },
       {
         "question": "Comment entraîner un modèle dans mon navigateur ?",
@@ -11342,7 +11309,7 @@
     "errorPricingContract": "Les tarifs actuels n’ont pas pu être vérifiés ({reason}). Réessayez avant tout achat.",
     "pricingUnavailable": "Les tarifs actuels sont indisponibles. Réessayez avant tout achat.",
     "anonBannerTitle": "Démarrez avec le forfait Free",
-    "anonBannerDesc": "0 $/mois à vie — 1 AgentHost, 5 projets, entraînement LoRA WebGPU. Évoluez à tout moment.",
+    "anonBannerDesc": "Démarrez gratuitement, avec les modèles Auto, un espace privé et l’entraînement LoRA WebGPU. Ajoutez des crédits IA ou évoluez à tout moment.",
     "anonBannerCta": "Créer un compte gratuit",
     "currentPlan": "Forfait actuel",
     "billingFrequency": "Fréquence de facturation",
@@ -11440,22 +11407,47 @@
       "eligibility": "Nécessite un abonnement Pro ou Teams actif."
     },
     "relatedHeading": "Avant de vous décider",
-    "planFeatures": [
-      "1 AgentHost",
-      "Jusqu'à 3 AgentHosts",
-      "AgentHosts illimités",
-      "5 projets",
-      "Projets illimités",
-      "10 K tokens / jour",
-      "1 M tokens / jour",
-      "5 M tokens / jour",
-      "Workflows d'approbation",
-      "Maillage de flotte + répartition à distance",
-      "Télémétrie complète + piste d'audit",
-      "Rôles d'agent personnalisés",
-      "Boîte de réception d'approbation partagée pour l'équipe",
-      "Contrôles de coûts par poste"
-    ],
+    "tabsLabel": "Sections des tarifs",
+    "tabPlans": "Offres",
+    "tabApi": "API",
+    "creditsNote": "Auto est inclus. Les crédits servent aux modèles premium, aux images et à la vidéo.",
+    "limitHighlight": "{label} : {value}",
+    "limit": {
+      "aiCreditsMonthlyPerSeat": "Crédits IA",
+      "aiTokens": "Chat et code (tokens)",
+      "aiImages": "Images",
+      "aiVideo": "Vidéo",
+      "containerMinutesMonthlyPerSeat": "Minutes de conteneur",
+      "dataStorageBytesPerSeat": "Stockage des données",
+      "historyRetentionDays": "Conservation de l’historique",
+      "cloudRunsMonthly": "Exécutions d’agents cloud",
+      "autoRequestsPer5Hours": "Requêtes Auto",
+      "maxAgentHosts": "AgentHosts",
+      "maxProjects": "Projets",
+      "approvalWorkflows": "Workflows d’approbation",
+      "fleetMesh": "Maillage de flotte et répartition à distance",
+      "fullTelemetry": "Télémétrie complète et piste d’audit",
+      "customAgentRoles": "Rôles d’agent personnalisés",
+      "teamApprovalInbox": "Boîte de réception d’approbation partagée pour l’équipe",
+      "seatCostControls": "Contrôles de coûts par poste"
+    },
+    "limitFormat": {
+      "unlimited": "Illimité",
+      "autoOnly": "Auto uniquement",
+      "notIncluded": "Non inclus",
+      "drawsCredits": "Consomme des crédits IA",
+      "packOnly": "Nécessite un pack de crédits",
+      "perSeat": "{value} par poste",
+      "days": "{count, plural, one {# jour} other {# jours}}",
+      "credits": "{count} crédits / mois",
+      "minutes": "{count} min / mois",
+      "perFiveHours": "{count} par tranche de 5 heures",
+      "equiv": {
+        "chatTurns": "{count, plural, one {≈ # échange de chat} other {≈ # échanges de chat}}",
+        "images": "{count, plural, one {≈ # image} other {≈ # images}}",
+        "videoSeconds": "{count, plural, one {≈ # seconde de vidéo} other {≈ # secondes de vidéo}}"
+      }
+    },
     "methodNote": "Lire une idée et choisir une preuve est gratuit sur tous les forfaits. Seule la construction consomme du budget d’exécution — et c’est bien le principe : les deux actes qui décident si le coûteux en vaut la peine ne coûtent rien."
   },
   "phonePage": {
@@ -13398,6 +13390,10 @@
         "title": "Un dossier, plusieurs systèmes : chacun sur sa propre carte, avec les copies parasites signalées",
         "description": "Un gros dossier se lisait comme un seul système enchevêtré, et les copies parasites polluaient la carte. Désormais, chaque système d'un monorepo ou d'un espace de travail de plusieurs dépôts est son propre système, et les arborescences dupliquées sont repérées et proposées à l'exclusion en un clic."
       },
+      "builderforce-router-api": {
+        "title": "Ne payez plus le prix fort à chaque appel : l’API Builderforce Router",
+        "description": "La plupart des appels d’API n’ont pas besoin du modèle le plus cher. Appelez builderforce/auto et le routeur en choisit un par requête ; vous payez le coût du fournisseur plus de petits frais et une part de ce qui a été économisé, jamais plus que votre référence."
+      },
       "scan-your-codebase-before-the-next-pull-request": {
         "title": "Examiner le code avant la prochaine demande de fusion",
         "description": "Deux commandes à venir dans VS Code réunissent les résultats du visualiseur et d’ESLint dans le composeur. Examinez les constats, appliquez les corrections proposées et vérifiez le résultat."
@@ -14256,7 +14252,7 @@
         "human_gate": "En attente d'approbation",
         "capability_mismatch": "Compétences requises manquantes",
         "run_cap_exhausted": "Trop d'exécutions sans résultat — en pause pour révision",
-        "cloud_run_limit": "Quota mensuel d’exécutions cloud atteint — passez à un forfait supérieur",
+        "cloud_run_limit": "Minutes de conteneur et crédits épuisés — achetez des crédits ou passez à un forfait supérieur",
         "cooldown_active": "Pause après une exécution sans résultat — nouvelle tentative sous peu",
         "no_agent": "Aucun agent assigné",
         "managed_no_role": "Aucun rôle ne peut exécuter cette étape",
@@ -14268,7 +14264,7 @@
         "pending_approval": "Demande externe — en attente d’approbation",
         "lane_requirement_gate": "En attente de validation du rôle",
         "same_lane_reentry": "Vient de terminer cette étape",
-        "tenant_token_limit": "Espace à court de jetons — passez à un forfait supérieur ou attendez la réinitialisation",
+        "tenant_token_limit": "Espace à court de crédits IA — achetez des crédits, passez à un forfait supérieur ou attendez le renouvellement",
         "execution_disabled": "Exécution des agents désactivée pour cet espace"
       }
     },
@@ -14756,7 +14752,7 @@
     },
     "autonomyPaused": {
       "title": "Gestion autonome en pause",
-      "daily": "Cet espace de travail a atteint sa limite quotidienne d’IA ; le gestionnaire automatique et les agents sont donc en pause jusqu’à sa réinitialisation. D’ici là, le backlog ne sera pas re-priorisé, le travail sans responsable ne sera pas attribué ni lancé, et l’Evermind n’apprendra pas des nouvelles exécutions. Vous pouvez toujours lancer le gestionnaire manuellement ci-dessous. Achetez des crédits IA ou passez à un forfait supérieur pour continuer."
+      "daily": "Cet espace de travail n’a plus de crédits IA ; le gestionnaire automatique et les agents sont donc en pause jusqu’à leur renouvellement. D’ici là, le backlog ne sera pas re-priorisé, le travail sans responsable ne sera pas attribué ni lancé, et l’Evermind n’apprendra pas des nouvelles exécutions. Vous pouvez toujours lancer le gestionnaire manuellement ci-dessous. Achetez des crédits IA ou passez à un forfait supérieur pour continuer."
     },
     "runNow": "Lancer le manager",
     "running": "Gestion en cours…",
@@ -17528,6 +17524,101 @@
         "comms": "Communications",
         "agents": "Agents"
       },
+      "op": {
+        "ad-insights": { "label": "Données des réseaux publicitaires", "description": "Récupérer les campagnes ainsi que les dépenses et résultats quotidiens de chaque réseau publicitaire connecté." },
+        "agent-benchmark": { "label": "Benchmark des agents", "description": "Exécuter l'ensemble de tests fixe de chaque espace de travail pour suivre la qualité des agents comme une série." },
+        "ai-brief": { "label": "AI Brief quotidien", "description": "Faire avancer l'édition du jour de l'AI Brief : collecter les sources, évaluer, publier et envoyer un lot par e-mail." },
+        "alerts": { "label": "Alertes de seuil", "description": "Évaluer chaque règle d'alerte activée et déclencher celles qui sont atteintes." },
+        "approval-expiry": { "label": "Expiration des approbations", "description": "Faire expirer les approbations en attente après leur échéance et les escalader." },
+        "audit-remediation": { "label": "Nouvelle tentative de correction d'audit", "description": "Réessayer les constats d'audit enregistrés jusqu'à ce que leurs tickets de correction et le rapport soient stockés." },
+        "auto-exec": { "label": "Démarrage automatique des tickets", "description": "Démarrer chaque ticket ouvert d'un agent sans exécution active, lorsque le budget de jetons le permet." },
+        "backlog-disposition": { "label": "Tri du backlog", "description": "Actualiser les propositions de conserver, fermer, regrouper et mettre en quarantaine de chaque espace de travail (simulation uniquement)." },
+        "billing-reconcile": { "label": "Rapprochement de facturation", "description": "Comparer les débits du registre API de ce mois aux factures des fournisseurs, signaler ceux qui dérivent de plus de 2 % et lister l'usage sans débit." },
+        "board-sync": { "label": "Synchronisation des tableaux", "description": "Interroger les connexions de tableaux externes échues et vider leur file de synchronisation inverse." },
+        "byo-health": { "label": "Santé des fournisseurs personnels", "description": "Tester les fournisseurs de modèles connectés de chaque locataire avec ses propres identifiants et prévenir les administrateurs par e-mail en cas de panne." },
+        "campaign-send": { "label": "Envoi des campagnes", "description": "Faire avancer chaque campagne marketing en cours d'un lot de destinataires." },
+        "canvas-triggers": { "label": "Déclencheurs de canevas", "description": "Évaluer chaque déclencheur de canevas enregistré par rapport à sa métrique en direct et déclencher ceux qui sont atteints." },
+        "ceremonies": { "label": "Calendriers de cérémonies", "description": "Ouvrir une session pour chaque calendrier de cérémonie échu et réarmer son calendrier." },
+        "ceremonies-reap": { "label": "Nettoyage des sessions de cérémonie", "description": "Fermer les sessions de cérémonie que personne n'a fermées pour que la suivante puisse s'ouvrir." },
+        "collections": { "label": "Relances de recouvrement", "description": "Monter d'un échelon de l'échelle de recouvrement sur chaque facture en retard." },
+        "cost-alerts": { "label": "Alertes de coût", "description": "Alerter en cas de pic de dépenses quotidiennes ou d'exécution coûtant bien plus que ce qui est habituel pour son type d'action." },
+        "custom-domains": { "label": "Vérification des domaines personnalisés", "description": "Revérifier les domaines personnalisés en attente de preuve DNS ou de certificat et activer ceux qui sont prêts." },
+        "db-pressure": { "label": "Pression sur la base de données", "description": "Mesurer chaque base de données par rapport au plafond de son offre et, au-delà de 80 %, purger de nouveau et récupérer l'espace." },
+        "db-reclaim": { "label": "Récupération d'espace de la base", "description": "Réécrire la table de journaux la plus gonflée lorsqu'elle dépasse les seuils de taille et de gonflement." },
+        "db-vacuum": { "label": "Vacuum de la base de données", "description": "Exécuter un vacuum sur chaque table de journaux purgée par la rétention pour réutiliser les pages libérées." },
+        "deferred-dispatch": { "label": "Envois différés", "description": "Renvoyer avec attente croissante les exécutions uniques en attente que l'admission a différées et abandonner celles qui sont refusées." },
+        "demo-reseed": { "label": "Réinitialisation de la démo", "description": "Réalimenter les locataires de démo pour qu'une démo modifiée par des visiteurs ne reste jamais sale." },
+        "difficulty-router-training": { "label": "Entraînement du routeur de difficulté", "description": "Ajuster les modèles de difficulté par locataire et globalement à partir des résultats en cascade et les mettre en cache." },
+        "escalation": { "label": "Escalade des incidents", "description": "Alerter le niveau d'astreinte suivant pour chaque incident non acquitté dont le minuteur est écoulé." },
+        "eval-drift": { "label": "Dérive des évaluations", "description": "Signaler les régressions de qualité par action et par modèle sur les scores d'évaluation enregistrés." },
+        "exec-reaper": { "label": "Nettoyage des exécutions bloquées", "description": "Marquer en échec les exécutions bloquées en running ou pending par un hôte planté ou un envoi perdu." },
+        "execution-lifecycle-outbox": { "label": "Journal du cycle de vie des exécutions", "description": "Projeter les événements durables du cycle de vie des exécutions dans le journal d'activité du locataire." },
+        "extension-billing": { "label": "Facturation des extensions", "description": "Clore la période mesurée de chaque installation d'extension payante : valoriser l'usage, facturer le locataire, créditer l'éditeur." },
+        "form-reminders": { "label": "Relances de formulaires", "description": "Relancer chaque destinataire d'un formulaire ouvert qui n'a pas répondu, selon le rythme du formulaire." },
+        "gh-actions-reconcile": { "label": "Rapprochement GitHub Actions", "description": "Demander à GitHub si les exécutions envoyées existent et marquer en échec celles qu'il n'a jamais planifiées." },
+        "gh-agent-workflow-refresh": { "label": "Actualisation du workflow d'agent", "description": "Valider le workflow d'agent actuel dans les dépôts activés qui portent encore une révision plus ancienne." },
+        "governance-auditor": { "label": "Audit de gouvernance", "description": "Signaler les PR fusionnées sans analyse ou revue terminée et les contrôles SOC 2 sans preuve récente." },
+        "hit-counters": { "label": "Compteurs de visites", "description": "Appliquer les compteurs en mémoire tampon de téléchargements, d'enrichissement et de pages d'atterrissage à la base en une instruction par type." },
+        "hosted-listings": { "label": "Vérification des annonces hébergées", "description": "Demander à chaque annonce hébergée publiée si elle répond encore, pour que son délai de grâce démarre dès qu'elle s'arrête." },
+        "job-alerts": { "label": "Alertes emploi", "description": "Évaluer chaque alerte emploi activée sur les nouvelles offres et prévenir le candidat." },
+        "job-board-applicant-import": { "label": "Import des candidats des sites d'emploi", "description": "Importer dans l'ATS les candidats que chaque site d'emploi détient pour les offres ouvertes." },
+        "job-sourcing-sync": { "label": "Synchronisation du sourcing emploi", "description": "Récupérer le flux de chaque site d'emploi connecté et mettre à jour les offres retournées." },
+        "knowledge-storage": { "label": "Nettoyage du stockage de connaissances", "description": "Supprimer les lots extraits orphelins et les parties en attente expirées du stockage de synchronisation des packs." },
+        "ledger-sync": { "label": "Synchronisation comptable", "description": "Récupérer les transactions et soldes de chaque comptabilité, flux bancaire et processeur de paiement connecté." },
+        "lens-snapshots": { "label": "Instantanés de lentille", "description": "Capturer les instantanés glissants mois, trimestre et année par locataire, le plus en retard en premier." },
+        "llm-batch": { "label": "Travaux par lots LLM", "description": "Exécuter les travaux de modèle différés ayant dépassé leur SLA, finaliser les lots fournisseur terminés et soumettre les travaux en file." },
+        "llm-health": { "label": "Santé des fournisseurs LLM", "description": "Tester chaque fournisseur LLM et prévenir les opérateurs par e-mail lorsque son statut change." },
+        "mailbox-automation": { "label": "Automatisation des boîtes mail", "description": "Évaluer les messages non lus des boîtes connectées selon les règles de réponse IA." },
+        "mailbox-push": { "label": "Notifications push des boîtes mail", "description": "Armer, renouveler et vider les abonnements push des boîtes mail pour que le courrier entrant continue d'arriver." },
+        "manager": { "label": "Passage du Gestionnaire IA", "description": "Classer le backlog, attribuer le travail sans propriétaire et trier les blocages." },
+        "memory-embedding-backfill": { "label": "Rattrapage des embeddings de mémoire", "description": "Vectoriser les souvenirs jamais intégrés, dont l'intégration a échoué ou qui portent une empreinte obsolète." },
+        "metric-rollups": { "label": "Agrégation des métriques", "description": "Calculer les séries propres à chaque domaine que chaque poste affiche, comme les leads de croissance et les conversions." },
+        "monitors": { "label": "Moniteurs", "description": "Évaluer les moniteurs de battement, HTTP et de métriques ; un dépassement ouvre un incident et alerte l'astreinte." },
+        "object-registry": { "label": "Registre d'objets", "description": "Enregistrer les entités principales et écrire les comptes quotidiens d'éléments et d'événements de chaque poste comme faits de métriques." },
+        "orphaned-draft-prs": { "label": "PR brouillon orphelines", "description": "Régler la PR brouillon d'une exécution jamais terminée : la marquer prête ou la fermer." },
+        "otel-audit-export": { "label": "Export du journal d'audit", "description": "Envoyer les événements de sécurité et d'audit de chaque espace de travail à ses collecteurs OpenTelemetry avec audit activé." },
+        "passkey-challenges": { "label": "Nettoyage des défis de passkeys", "description": "Supprimer les défis de connexion expirés pour que la connexion lise une petite table." },
+        "phone-allowance-grant": { "label": "Attribution du forfait téléphonique", "description": "Attribuer le forfait mensuel de communications inclus dans chaque abonnement Business Phone actif." },
+        "phone-number-rent": { "label": "Location des numéros de téléphone", "description": "Facturer la location mensuelle de chaque numéro, en suspendant ceux sans crédit et en les réactivant après recharge." },
+        "plan-change-notice": { "label": "Avis de changement d'offre", "description": "Prévenir une fois par e-mail les propriétaires de chaque espace payant du changement d'offre et laisser chaque abonné à ses limites actuelles jusqu'au renouvellement." },
+        "plan-price-migrate": { "label": "Migration des prix d'offre", "description": "Au renouvellement ou après, passer chaque abonnement notifié au nouveau prix sans prorata." },
+        "points-redemption-retry": { "label": "Nouvelle tentative d'échange de points", "description": "Réessayer les échanges de points bloqués en pending pour qu'une récompense débitée arrive toujours." },
+        "pr-conduct": { "label": "Pilotage des PR", "description": "Piloter les tickets de revue : renvoyer le travail inachevé, demander les validations manquantes ou terminer et ouvrir la PR." },
+        "pr-merge": { "label": "File de fusion des PR", "description": "Traiter la file de fusion de chaque projet : mettre à jour depuis la base, interroger la CI, fusionner ou passer à un humain." },
+        "pr-ticket-reconciler": { "label": "Rapprochement PR et tickets", "description": "Rapprocher les PR GitHub ouvertes des tickets et ne fermer que celles périmées avec une forte confiance." },
+        "preview-eviction": { "label": "Éviction des aperçus", "description": "Arrêter les instances de conteneur maintenues ouvertes par un aperçu en direct que personne ne regarde." },
+        "project-fact-decay": { "label": "Péremption des faits de projet", "description": "Faire expirer les faits de projet que le rappel ne renvoie plus, pour que les croyances que personne ne lit ne soient plus servies." },
+        "proof-verdicts": { "label": "Verdicts des preuves", "description": "Noter chaque preuve mesurée dont la fenêtre est close selon ce que ses visiteurs ont fait." },
+        "publisher-domains": { "label": "Vérification des domaines d'éditeurs", "description": "Résoudre par DNS les revendications de domaine d'éditeurs et promouvoir celles dont l'enregistrement est actif." },
+        "qa-sweep": { "label": "Balayage QA", "description": "Mettre en file une exploration dérivée des cartes de chaleur pour chaque calendrier QA échu." },
+        "release-digest": { "label": "Récapitulatif des versions", "description": "Envoyer par e-mail chaque note de version publiée pas encore envoyée aux utilisateurs consentants." },
+        "replay-page-captures": { "label": "Captures de pages Replay", "description": "Mettre en file la capture hebdomadaire des pages clés de chaque site actif, sur ordinateur et téléphone." },
+        "replay-prescriptions": { "label": "Recommandations Replay", "description": "Exécuter les règles de recommandation par site, rédiger les principales corrections et mesurer celles que les gens ont appliquées." },
+        "replay-rollup": { "label": "Agrégation Replay", "description": "Choisir des enregistrements représentatifs par problème ouvert et signaler les problèmes qui ont régressé après une version." },
+        "repo-activity": { "label": "Activité des dépôts", "description": "Récupérer les commits, PR et revues de chaque dépôt connecté dans le journal d'activité." },
+        "repo-delivery": { "label": "État de livraison des dépôts", "description": "Interroger chaque dépôt connecté sur le verdict de son build et ses pull requests ouvertes." },
+        "reports": { "label": "Rapports planifiés", "description": "Générer et envoyer par e-mail chaque rapport planifié échu et avancer sa prochaine exécution." },
+        "retention": { "label": "Rétention des journaux", "description": "Purger les tables de journaux de diagnostic et de télémétrie au-delà de leur fenêtre de rétention." },
+        "run-anomaly-alerts": { "label": "Alertes d'anomalies d'exécution", "description": "Prévenir chaque locataire des exécutions d'agents nouvellement signalées comme anormales." },
+        "run-outcome-labels": { "label": "Étiquettes de résultat d'exécution", "description": "Finaliser les étiquettes de résultat dont la fenêtre est terminée et étiqueter les exécutions à partir de leurs pull requests." },
+        "security": { "label": "Audit de sécurité", "description": "Lancer un audit SOC 2 par locataire disposant d'un agent de sécurité ; les constats deviennent des tâches restreintes." },
+        "sequence-cadence": { "label": "Cadence des séquences", "description": "Faire avancer chaque séquence commerciale en cours de l'étape due pour chaque personne inscrite ; s'arrête à la réponse." },
+        "signature-reminders": { "label": "Relances de signature", "description": "Faire expirer les demandes de signature passé leur délai et relancer chaque partie qui doit encore une réponse." },
+        "social-publish": { "label": "Publication sur les réseaux sociaux", "description": "Publier les campagnes sociales planifiées échues et faire avancer celles encore en cours de publication." },
+        "spawn-trial-reminders": { "label": "Relances d'essai Spawn", "description": "Prévenir par e-mail l'adulte responsable de chaque essai Spawn à mi-parcours, le dernier jour et à la fin." },
+        "specialist-evals": { "label": "Évaluations de spécialistes", "description": "Noter de petits modèles par tâche précise face à des références de pointe ; admettre à parité et révoquer en cas de dérive." },
+        "sso-domains": { "label": "Vérification des domaines SSO", "description": "Revérifier les revendications de domaine SSO non vérifiées et valider celles qui ont publié leur preuve." },
+        "stage-sandbox-reap": { "label": "Nettoyage des exécutions sandbox", "description": "Retirer les exécutions stage-sandbox restées en running au-delà de leur battement pour libérer la capacité." },
+        "stakeholder-digest": { "label": "Synthèse pour les parties prenantes", "description": "Générer la synthèse d'alignement pour les approbateurs requis et les parties informées." },
+        "stakeholder-escalations": { "label": "Escalades aux parties prenantes", "description": "Envoyer les rappels d'escalade à 24 h et 4 h et enregistrer les dépassements de SLA." },
+        "tenant-storage-usage": { "label": "Utilisation du stockage de l'espace", "description": "Mesurer les données stockées de chaque espace de travail par rapport au quota de son offre et prévenir par e-mail les propriétaires qui dépassent 80 % et 100 %." },
+        "validator": { "label": "Validateur des éléments terminés", "description": "Réexaminer les éléments terminés de chaque locataire par rapport au code ; les lacunes deviennent des tâches." },
+        "webhook-retry": { "label": "Nouvelle tentative de webhooks", "description": "Renvoyer les webhooks sortants en échec avec une attente exponentielle plafonnée." },
+        "webscan": { "label": "Analyse des sites web", "description": "Réanalyser chaque projet ayant un site web pour détecter toute dérive de sécurité." },
+        "wf-gate": { "label": "Barrière de workflow", "description": "Reprendre les tickets en attente sur une étape de workflow une fois ce workflow terminé." },
+        "wf-triggers": { "label": "Déclencheurs de workflow", "description": "Déclencher les déclencheurs de workflow planifiés et de flux échus, puis faire avancer les workflows cloud en attente." },
+        "youtube-upload": { "label": "Envois YouTube", "description": "Faire avancer les envois YouTube reprenables depuis le décalage confirmé par Google et clore les publications qui les ont mis en file." }
+      },
       "groupHint": {
         "due": "Planifications visibles des clients, qui attendent que vous les traitiez.",
         "maintenance": "Rétention, vacuum, mesure du stockage et nettoyage.",
@@ -17726,8 +17817,6 @@
       "yearly": "Annuel",
       "suffix": "Suffixe de prix",
       "minimumSeats": "Sièges minimum",
-      "features": "Fonctionnalités, une par ligne",
-      "excluded": "Non inclus, un par ligne",
       "ctaLabel": "Libellé du bouton",
       "ctaHref": "Lien du bouton",
       "saveDraft": "Enregistrer le brouillon",
@@ -18184,7 +18273,7 @@
     "connectedProviders": "Fournisseurs connectés",
     "models": "Modèles",
     "current": "{model} (actuel)",
-    "premiumModels": "Premium — tout modèle OpenRouter (coût + 1 ¢/requête)",
+    "premiumModels": "Premium — tout modèle OpenRouter (crédits IA)",
     "premiumOption": "{name} · {price}/M en entrée",
     "premiumUnlockTitle": "Débloquer les modèles premium",
     "premiumUnlockCardBody": "Ajoutez vos informations de facturation et validez une carte pour sélectionner n’importe quel modèle payant d’OpenRouter ; il utilise vos crédits IA. Aucun débit ni changement d’offre n’est effectué.",
@@ -18312,7 +18401,101 @@
     "repoUnbound": "Aucun dépôt n'est lié à cette tâche, donc l'agent ne peut pas valider ni livrer du code — il ne renverra qu'un résumé textuel.",
     "openProjectSourceControl": "Ouvrir le projet → Intégrations → Gestion de code source →"
   },
+  "apiPricing": {
+    "loading": "Chargement de la grille tarifaire…",
+    "loadFailed": "La grille tarifaire n’a pas pu être chargée.",
+    "intro": "Payez l’API Builderforce à l’usage. Vous prépayez un solde et chaque appel le débite au moment où il est enregistré. Aucune offre n’est requise.",
+    "passThroughTitle": "Transmission directe",
+    "passThroughBody": "Appelez n’importe quel modèle par son nom avec le mode strict activé. Vous payez ce que le fournisseur nous facture, plus {feePct} (les frais de passerelle, répercutés au prix coûtant), plus {requestFee} par requête.",
+    "routerTitle": "Builderforce Router",
+    "routerBody": "Appelez builderforce/auto et le routeur choisit le modèle pour chaque requête. Vous payez le coût facturé du modèle choisi, les mêmes frais, et {sharePct} de ce que le routage a économisé par rapport à votre référence.",
+    "routerCap": "Le total ne dépasse jamais ce que votre modèle de référence aurait coûté, plus les frais par requête. Le routage ne peut que vous faire économiser.",
+    "byokTitle": "Apportez vos propres clés",
+    "byokFree": "Connectez vos propres clés de fournisseur et les tokens ne coûtent rien ici. Avec l’offre Free, les frais par requête sont de {fee} par requête.",
+    "byokPaid": "Avec une offre payante, les frais par requête sont de {fee}. La part d’économies du routeur s’applique toujours quand vous appelez builderforce/auto.",
+    "freeTitle": "Modèles gratuits",
+    "freeBody": "Les modèles gratuits ne coûtent aucun token. Les frais par requête de {requestFee} s’appliquent, et leur débit est limité par clé.",
+    "volumeTitle": "Tarifs dégressifs",
+    "volumeIntro": "Les frais par requête baissent d’eux-mêmes à mesure que votre volume mensuel augmente.",
+    "volumeBaseRow": "Tarif de départ : {fee} par requête",
+    "volumeRow": "À partir de {requests, number} requêtes par mois : {fee} par requête",
+    "volumeFloor": "Les frais de chaque palier ne descendent jamais sous {pct} du coût fournisseur de l’appel, si bien qu’un appel coûteux n’est jamais à perte.",
+    "topUpTitle": "Recharges",
+    "topUpBody": "Prépayez à partir de {minimum}. L’usage diminue le solde, et un appel est refusé à zéro. Le rechargement automatique est optionnel, avec un plafond mensuel que vous fixez. Il n’y a aucun crédit gratuit.",
+    "topUpCta": "Recharger dans Facturation",
+    "docsCta": "Lire la documentation de l’API"
+  },
+  "apiBalance": {
+    "noCardHint": "Une carte est enregistrée avec votre prochaine recharge. Le rechargement automatique pourra être activé dès qu’une carte existe.",
+    "blockedHint": "Le solde est à zéro ou en dessous : les appels d’API payants sont refusés jusqu’à ce que vous rechargiez.",
+    "statementRefunds": "Remboursements",
+    "disabledReason": {
+      "card_declined": "Le rechargement automatique a été désactivé car votre carte a été refusée. Mettez votre carte à jour avec une recharge, puis réactivez-le.",
+      "other": "Le rechargement automatique a été désactivé."
+    },
+    "title": "Solde API",
+    "intro": "Solde prépayé pour l’API Builderforce. Les crédits IA de l’application sont un portefeuille distinct.",
+    "balance": "Solde",
+    "holds": "Réservé pour les appels en cours",
+    "expiry": "Prochaine expiration",
+    "expiryValue": "{amount} le {date}",
+    "amountLabel": "Montant de la recharge (USD)",
+    "topUp": "Recharger",
+    "minimumHint": "Recharge minimale : {minimum}.",
+    "autoReload": "Rechargement automatique",
+    "statement": "Relevé",
+    "autoReloadTitle": "Rechargement automatique",
+    "autoReloadIntro": "Quand le solde passe sous le seuil, votre carte enregistrée est débitée du montant de rechargement, dans la limite du plafond mensuel. Un débit refusé désactive le rechargement automatique.",
+    "autoReloadEnable": "Recharger automatiquement",
+    "threshold": "Quand le solde passe sous (USD)",
+    "reloadAmount": "Montant du rechargement (USD)",
+    "monthlyCeiling": "Plafond mensuel (USD)",
+    "autoReloadInvalid": "Le montant du rechargement doit atteindre la recharge minimale, et le plafond doit couvrir au moins un rechargement.",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "loadFailed": "Impossible de charger votre solde API.",
+    "topUpFailed": "Impossible de démarrer la recharge.",
+    "saveFailed": "Impossible d’enregistrer le rechargement automatique.",
+    "statementTitle": "Relevé mensuel",
+    "statementMonth": "Mois",
+    "statementOpening": "Solde d’ouverture",
+    "statementTopUps": "Recharges",
+    "statementClosing": "Solde de clôture",
+    "reason": {
+      "tokens": "Tokens",
+      "request_fee": "Frais par requête",
+      "byo_service_fee": "Frais de service pour clé personnelle",
+      "savings_share": "Part d’économies du routeur",
+      "container_minutes": "Minutes de conteneur",
+      "other": "Autre"
+    }
+  },
+  "apiChargeLines": {
+    "title": "Appels facturés",
+    "intro": "Chaque appel facturé, avec ce que le fournisseur a facturé et les lignes de frais débitées de votre portefeuille.",
+    "colWhen": "Quand",
+    "colModel": "Modèle",
+    "colTokens": "Tokens",
+    "colBilled": "Facturé par le fournisseur",
+    "colLines": "Débits",
+    "tokens": "{input, number} en entrée / {output, number} en sortie",
+    "estimated": "Estimé",
+    "line": "{reason} : {amount} ({wallet})",
+    "wallet": { "credits": "Crédits IA", "api_usd": "Solde API" },
+    "loadMore": "Charger plus",
+    "loadFailed": "Impossible de charger les appels facturés."
+  },
   "apiKeys": {
+    "routerSection": "Routeur et limites",
+    "baselineLabel": "Référence par défaut",
+    "baselineDefault": "Valeur par défaut de la plateforme",
+    "baselineHint": "Le modèle par rapport auquel le routeur mesure les économies quand un appel n’indique aucune référence.",
+    "budgetLabel": "Budget mensuel (USD)",
+    "budgetHint": "Les appels sont refusés dès que cette clé dépense ce montant sur un mois. Laissez vide pour ne fixer aucun plafond.",
+    "budgetInvalid": "Saisissez un montant comme 25.00, ou laissez vide.",
+    "rpmLabel": "Requêtes par minute",
+    "rpmHint": "Limite le débit de requêtes de cette clé. Laissez vide pour utiliser la limite de votre offre.",
+    "rpmInvalid": "Saisissez un entier supérieur à zéro, ou laissez vide.",
     "title": "Clés d'API",
     "selectWorkspace": "Sélectionnez un espace de travail pour gérer les clés d'API.",
     "ownerOnly": "Seul le <strong>propriétaire</strong> de l'espace de travail peut créer ou révoquer des clés d'API de locataire (ces identifiants peuvent consommer le budget quotidien de tokens de l'espace de travail).",
@@ -21081,6 +21264,11 @@
     "noCard": "Aucune carte enregistrée pour le moment.",
     "addCard": "Ajouter une carte",
     "cardFailed": "Impossible de lancer la vérification de la carte. Réessayez.",
+    "apiTopUpReturn": {
+      "added": "{amount} ont été ajoutés à votre solde API.",
+      "cancelled": "Paiement annulé. Aucun débit n’a été effectué.",
+      "failed": "Nous n’avons pas pu confirmer votre recharge API. Si vous avez été débité, contactez le support."
+    },
     "creditPackReturn": {
       "added": "{credits} crédits ont été ajoutés à votre solde.",
       "cancelled": "Paiement annulé. Aucun débit n’a été effectué.",

@@ -26,6 +26,7 @@ import {
 } from '../../../application/llm/tenantProviderKeyService';
 import { connectionModelRefs, connectionModelWindows, listOpenRouterConnections } from '../../../application/llm/openRouterConnectionService';
 import { byoModelsFor } from '../../../application/llm/byoModelRouting';
+import { ROUTER_CATALOG_ENTRY, ROUTER_MODEL_ID, ROUTER_STATUS_ENTRY } from '../../../application/llm/routerProduct';
 import { listProviderModelSelections } from '../../../application/llm/providerModelSelection';
 import { evaluateFrontierAccess, evaluatePremiumModelAccess } from '../../../domain/tenant/planFeatures';
 import { requireTenantAccess, respondToAccessError, TenantAccessError, type TenantAccess } from './access';
@@ -43,7 +44,8 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
     const data = await getCatalogCached(c.env);
     // Cache at the edge too — the payload is identical for every visitor.
     c.header('Cache-Control', 'public, max-age=300, s-maxage=3600');
-    return c.json({ object: 'list', data });
+    // The router is a model of the public API: listed first, priced per call rather than per token.
+    return c.json({ object: 'list', data: [ROUTER_CATALOG_ENTRY, ...data] });
   });
 
   router.get('/v1/models', async (c) => {
@@ -195,7 +197,7 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
         product: productName,
         effectivePlan,
         ...(premiumOverride ? { premium: true } : {}),
-        models: modelPoolForPlan(effectivePlan, premiumOverride),
+        models: [ROUTER_MODEL_ID, ...modelPoolForPlan(effectivePlan, premiumOverride)],
         freeModels,
         codingModels,
         teacherModels,
@@ -214,7 +216,7 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
       product: productName,
       effectivePlan,
       ...(premiumOverride ? { premium: true } : {}),
-      data: await service.status(),
+      data: [ROUTER_STATUS_ENTRY, ...(await service.status())],
       freeModels,
       codingModels,
       teacherModels,

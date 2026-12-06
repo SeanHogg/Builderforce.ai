@@ -24,12 +24,15 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { AI_CREDITS } from '../kernel/denominations';
 import { prepaidBalance } from '../kernel/prepaidBalance';
+import {
+  placeWalletHold, releaseWalletHold, settleWalletUsage, WALLET_HOLD_TTL_SECONDS, type WalletHoldResult,
+} from '../kernel/walletSettlement';
 import { chargeFor, creditsOf, type ChargeLine } from '../pricing/chargeFor';
 
 export const aiCreditsWallet = prepaidBalance(AI_CREDITS, 'ai-credits');
 
 /** How long a hold lasts before it lapses by itself. */
-export const CREDIT_HOLD_TTL_SECONDS = 600;
+export const CREDIT_HOLD_TTL_SECONDS = WALLET_HOLD_TTL_SECONDS;
 
 /** Months a bought pack lasts. */
 export const CREDIT_PACK_EXPIRY_MONTHS = 12;
@@ -69,23 +72,21 @@ export const grantCredits = (db: Db, env: Env, grant: CreditGrant): Promise<bool
     ...(grant.metadata ? { metadata: grant.metadata } : {}),
   });
 
-export type CreditHoldResult =
-  | { ok: true; holdId: string; held: number }
-  | { ok: false; balance: number; required: number };
+export type CreditHoldResult = WalletHoldResult;
 
 /** Set `credits` aside for a call. Refused (never throws) when the balance cannot cover it. */
-export async function placeCreditHold(
+export const placeCreditHold = (
   db: Db, env: Env, input: { tenantId: number; credits: number; holdId?: string },
-): Promise<CreditHoldResult> {
-  const placed = await aiCreditsWallet.hold(db, env, input.tenantId, input.credits, CREDIT_HOLD_TTL_SECONDS, input.holdId);
-  return placed.ok
-    ? { ok: true, holdId: placed.holdId, held: placed.held }
-    : { ok: false, balance: placed.balance, required: placed.required };
-}
+): Promise<CreditHoldResult> =>
+  placeWalletHold(aiCreditsWallet, db, env, {
+    tenantId: input.tenantId,
+    amount: input.credits,
+    ...(input.holdId !== undefined ? { holdId: input.holdId } : {}),
+  });
 
 /** Give a hold back without charging (a failed call). */
 export const releaseCreditHold = (db: Db, env: Env, tenantId: number, holdId: string): Promise<boolean> =>
-  aiCreditsWallet.release(db, env, tenantId, holdId);
+  releaseWalletHold(aiCreditsWallet, db, env, tenantId, holdId);
 
 /** What the usage row asks the ledger to charge. */
 export interface UsageDebitInput {
@@ -127,33 +128,17 @@ export async function debitForUsage(db: Db, env: Env, usage: UsageDebitInput): P
     ownMachine: usage.ownMachine === true,
   }, { plan: usage.plan });
   const credits = creditsOf(lines);
-  const key = usageDebitKey(usage.usageRowId);
-
-  if (credits === 0) {
-    if (usage.holdId) await releaseCreditHold(db, env, usage.tenantId, usage.holdId);
-    return { lines, credits: 0, replayed: false };
-  }
-
   const holdLines = lines
     .filter((line) => line.wallet === 'credits')
     .map((line) => ({ amount: line.amountMinor, memo: `AI credits: ${line.reason}`, reason: line.reason }));
 
-  if (usage.holdId) {
-    const settled = await aiCreditsWallet.settle(db, env, usage.tenantId, usage.holdId, holdLines, key);
-    if (settled.ok) return { lines, credits, replayed: settled.replayed };
-    // The hold lapsed before the row was written: the vendor's bill is still owed.
-  }
-
-  let wrote = false;
-  for (const [index, line] of holdLines.entries()) {
-    const applied = await aiCreditsWallet.debit(db, env, {
-      tenantId: usage.tenantId,
-      amount: line.amount,
-      reference: `${key}:${index}`,
-      memo: line.memo,
-      metadata: { reason: line.reason, usageRowId: usage.usageRowId },
-    });
-    wrote = wrote || applied;
-  }
-  return { lines, credits, replayed: !wrote };
+  // The settle-or-debit sequence is shared with the API wallet (`kernel/walletSettlement.ts`).
+  const { replayed } = await settleWalletUsage(aiCreditsWallet, db, env, {
+    tenantId: usage.tenantId,
+    key: usageDebitKey(usage.usageRowId),
+    usageRowId: usage.usageRowId,
+    holdId: usage.holdId ?? null,
+    lines: holdLines,
+  });
+  return { lines, credits, replayed };
 }

@@ -14,16 +14,19 @@ import { listMembers } from './brainChatMembers';
 import { getOrCreateTeamChat } from './brainScopedChats';
 import type { TeamChatScope } from './brainChatShapes';
 import { cachedChatRead, cachedTeamChat, isNotError } from './chatCacheVersions';
+import { withTurnCredits } from './messageTurnCredits';
 
-export function readMessagesCached(
+export async function readMessagesCached(
   env: Env | undefined, db: Db, chatId: number, tenantId: number, userId: string, limit: number, afterSeq?: number,
 ) {
-  return cachedChatRead(
+  const result = await cachedChatRead(
     env, 'messages',
     { tenantId, chatId, userId, messages: true, variant: `${limit}:${afterSeq ?? '-'}` },
     () => getMessages(db, chatId, tenantId, userId, limit, afterSeq),
     isNotError,
   );
+  // Per-turn credits ride on each settled reply (read per page, never part of the cached transcript).
+  return 'error' in result ? result : withTurnCredits(env, db, tenantId, chatId, result);
 }
 
 export function listMembersCached(env: Env | undefined, db: Db, chatId: number, tenantId: number, userId: string) {

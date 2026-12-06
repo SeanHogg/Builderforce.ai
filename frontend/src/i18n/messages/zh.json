@@ -319,7 +319,7 @@
     "poolDetail": "按“账户设置”中配置的顺序依次尝试你已连接的账号。",
     "freeDetail": "免费 · BuilderForce 已包含",
     "planDetail": "你的 BuilderForce 套餐已包含",
-    "paidDetail": "高级——按成本 + 每次请求 1 美分计费",
+    "paidDetail": "高级——使用你的 AI 积分",
     "byoDetail": "计入你自己的 {vendor} 账号——不消耗套餐额度。",
     "configuredDetail": "已保存的工作区 LLM 配置",
     "evermindLabel": "项目 Evermind",
@@ -333,7 +333,7 @@
     "thinkingOffDesc": "关闭——模型直接作答。开启后会在作答前先推理一轮。",
     "contextMeterHint": "上下文：上一轮使用了 {used} / {limit} 个 token（{percent}）。上下文将满时，较早的历史会自动压缩。",
     "contextMeterHintTokens": "上下文：上一轮使用了 {used} 个 token。上下文将满时，较早的历史会自动压缩。",
-    "paidCostDetail": "每 100 万 token {input} 输入 / {output} 输出，另加每次请求 $0.01",
+    "paidCostDetail": "每 100 万 token {input} 输入 / {output} 输出，使用 AI 积分支付",
     "memory": "记忆",
     "memoryOnHint": "本对话已开启回忆与学习。",
     "memoryOffHint": "本对话不会被回忆或学习。",
@@ -7545,11 +7545,11 @@
         "pricing": [
           {
             "question": "Builderforce 真的免费吗？",
-            "answer": "提供免费套餐。当前由 API 得出的价格、配额和功能可用性，请以定价页面为准。"
+            "answer": "是的。免费套餐不收费，并包含默认模型路线 Auto，无需绑定银行卡即可开始构建。高级模型、图像和视频会消耗 AI 积分；付费套餐每月包含一定积分，任何人也可以购买积分包补充。"
           },
           {
             "question": "Pro 套餐包含什么？",
-            "answer": "定价页面会获取当前的 Pro 价格，并依据 API 所使用的同一套强制执行的权益配置得出各套餐的可用功能。"
+            "answer": "Pro 增加每月 AI 积分、容器分钟数、更多数据存储和更长的历史记录。定价页面中的数字来自 API 实际执行的同一套套餐限额，所见即所得。"
           },
           {
             "question": "我可以随时更换套餐吗？",
@@ -11024,39 +11024,6 @@
     "currentPricing": "查看当前价格",
     "pricePerMonth": "/月",
     "customPricing": "定制",
-    "pricingTeaser": [
-      {
-        "id": "free",
-        "name": "免费版",
-        "perks": [
-          "私密创作工作区",
-          "1 个 AgentHost",
-          "5 个项目"
-        ],
-        "cta": "免费开始创作"
-      },
-      {
-        "id": "pro",
-        "name": "Pro",
-        "perks": [
-          "最多 3 个 AgentHost",
-          "无限项目",
-          "已配置的审批工作流",
-          "完整的高管智能体团队"
-        ],
-        "cta": "查看当前价格"
-      },
-      {
-        "id": "teams",
-        "name": "团队版",
-        "perks": [
-          "按席位设置支出限额",
-          "角色、审批与审计",
-          "接入你自己的模型"
-        ],
-        "cta": "联系我们"
-      }
-    ],
     "blogHeading": "博客最新文章",
     "blogLead": "用 AI 创作的观点与实用指南——涵盖可视化工作流、互联成果物、模型、智能体、治理与交付。",
     "blogReadAll": "阅读全部文章",
@@ -11090,7 +11057,7 @@
       },
       {
         "question": "我可以使用自己的模型吗？",
-        "answer": "可以。连接你自己的模型提供商账户，工作就会通过该账户运行。如果工作区没有连接提供商，平台路由会选择合适的模型，费用计入工作区用量。"
+        "answer": "可以。连接你自己的模型提供商账户，工作就会通过该账户运行。如果工作区没有连接提供商，平台路由会选择合适的模型：Auto 已包含在内，高级模型会消耗工作区的 AI 积分。"
       },
       {
         "question": "这与 AI 聊天工具有什么不同？",
@@ -11148,7 +11115,7 @@
       },
       {
         "question": "Builderforce 是免费的吗？",
-        "answer": "可以——免费版永久 0 美元/月，无需信用卡。它包含 WebGPU 训练、数据集生成、AI 评估和公开的 Workforce 浏览。Pro 套餐可解锁私有智能体、更高的额度和优先支持。"
+        "answer": "可以——免费版不收费，也无需信用卡。它包含 Auto 模型、WebGPU 训练、数据集生成、AI 评估和公开的 Workforce 浏览。付费套餐每月增加用于高级模型、图像和视频的 AI 积分，以及容器分钟数、更多存储和更长的历史记录；当前数字请见定价页面。"
       },
       {
         "question": "我如何在我的浏览器中训练一个模型？",
@@ -11328,7 +11295,7 @@
     "errorPricingContract": "无法验证当前价格（{reason}）。购买前请重试。",
     "pricingUnavailable": "当前价格不可用。购买前请重试。",
     "anonBannerTitle": "从免费版开始",
-    "anonBannerDesc": "永久 $0/月 — 1 个 AgentHost、5 个项目、WebGPU LoRA 训练。随时可升级。",
+    "anonBannerDesc": "免费开始，包含 Auto 模型、私密工作区和 WebGPU LoRA 训练。随时可购买 AI 积分或升级。",
     "anonBannerCta": "创建免费账户",
     "currentPlan": "当前套餐",
     "billingFrequency": "计费周期",
@@ -11426,22 +11393,47 @@
       "eligibility": "需要有效的 Pro 或 Teams 订阅。"
     },
     "relatedHeading": "在您决定之前",
-    "planFeatures": [
-      "1 个 AgentHost",
-      "最多 3 个 AgentHosts",
-      "无限 AgentHosts",
-      "5 个项目",
-      "无限项目",
-      "1 万令牌 / 天",
-      "100 万令牌 / 天",
-      "500 万令牌 / 天",
-      "审批工作流",
-      "舰队网格 + 远程调度",
-      "完整遥测 + 审计追踪",
-      "自定义智能体角色",
-      "共享团队审批收件箱",
-      "按席位成本控制"
-    ],
+    "tabsLabel": "定价板块",
+    "tabPlans": "套餐",
+    "tabApi": "API",
+    "creditsNote": "Auto 已包含在内。积分用于高级模型、图像和视频。",
+    "limitHighlight": "{label}：{value}",
+    "limit": {
+      "aiCreditsMonthlyPerSeat": "AI 积分",
+      "aiTokens": "聊天与代码（token）",
+      "aiImages": "图像",
+      "aiVideo": "视频",
+      "containerMinutesMonthlyPerSeat": "容器分钟数",
+      "dataStorageBytesPerSeat": "数据存储",
+      "historyRetentionDays": "历史记录保留",
+      "cloudRunsMonthly": "云端智能体运行",
+      "autoRequestsPer5Hours": "Auto 请求",
+      "maxAgentHosts": "AgentHost",
+      "maxProjects": "项目",
+      "approvalWorkflows": "审批工作流",
+      "fleetMesh": "舰队网格与远程调度",
+      "fullTelemetry": "完整遥测与审计追踪",
+      "customAgentRoles": "自定义智能体角色",
+      "teamApprovalInbox": "共享团队审批收件箱",
+      "seatCostControls": "按席位成本控制"
+    },
+    "limitFormat": {
+      "unlimited": "无限",
+      "autoOnly": "仅 Auto",
+      "notIncluded": "不包含",
+      "drawsCredits": "消耗 AI 积分",
+      "packOnly": "需购买积分包",
+      "perSeat": "每席位 {value}",
+      "days": "{count, plural, other {# 天}}",
+      "credits": "每月 {count} 积分",
+      "minutes": "每月 {count} 分钟",
+      "perFiveHours": "每 5 小时 {count} 次",
+      "equiv": {
+        "chatTurns": "{count, plural, other {约 # 轮对话}}",
+        "images": "{count, plural, other {约 # 张图像}}",
+        "videoSeconds": "{count, plural, other {约 # 秒视频}}"
+      }
+    },
     "methodNote": "在所有套餐中，读取想法与选择验证方式都是免费的。只有构建才会消耗运行预算——这正是重点：决定那件昂贵的事是否值得做的两个动作，本身不花钱。"
   },
   "phonePage": {
@@ -13384,6 +13376,10 @@
         "title": "一个文件夹，多个系统——各有各的地图，并标出多余的副本",
         "description": "过去，一个大文件夹会被当成一个纠缠不清的系统，多余的副本还会污染地图。现在，单体仓库或多仓库工作区中的每个系统都是独立的系统，重复的目录树会被找出来，并提供一键排除。"
       },
+      "builderforce-router-api": {
+        "title": "别再为每次调用支付顶级模型的价格：Builderforce Router API",
+        "description": "大多数 API 调用并不需要最贵的模型。调用 builderforce/auto，路由器会为每个请求选一个模型；你只需支付供应商的成本，加上少量费用和所节省金额的一部分，绝不会超过你的基准。"
+      },
       "scan-your-codebase-before-the-next-pull-request": {
         "title": "在下一次提交合并请求前扫描代码库",
         "description": "即将推出的两个 VS Code 命令把可视化工具和 ESLint 的检查结果汇集到输入框中。你可以查看待审查的问题、应用可用的修复，再核实哪些问题已经解决。"
@@ -14242,7 +14238,7 @@
         "human_gate": "等待人工批准",
         "capability_mismatch": "智能体缺少所需技能",
         "run_cap_exhausted": "多次运行毫无产出——已暂停以待人工检查",
-        "cloud_run_limit": "本月云端运行额度已用完 — 升级后可继续运行",
+        "cloud_run_limit": "容器分钟额度和积分已用完 — 购买积分或升级后可继续运行",
         "cooldown_active": "上次运行没有产出，正在冷却——稍后自动重试",
         "no_agent": "未分配智能体",
         "managed_no_role": "没有角色可执行此阶段",
@@ -14254,7 +14250,7 @@
         "pending_approval": "外部请求——等待人工批准",
         "lane_requirement_gate": "等待角色签核",
         "same_lane_reentry": "刚完成此阶段",
-        "tenant_token_limit": "工作区令牌已用尽 — 请升级或等待重置",
+        "tenant_token_limit": "工作区 AI 积分已用完 — 请购买积分、升级或等待续期",
         "execution_disabled": "此工作区已关闭智能体执行"
       }
     },
@@ -14742,7 +14738,7 @@
     },
     "autonomyPaused": {
       "title": "自主管理已暂停",
-      "daily": "此工作区已达到每日 AI 限额，因此自动管理器和智能体已暂停，直至限额重置。在此期间，待办列表不会重新排序，无人认领的工作不会被分配或派发，Evermind 也不会从新的运行中学习。你仍可在下方手动运行管理器。购买 AI 积分或升级套餐即可继续。"
+      "daily": "此工作区的 AI 积分已用完，因此自动管理器和智能体已暂停，直至积分刷新。在此期间，待办列表不会重新排序，无人认领的工作不会被分配或派发，Evermind 也不会从新的运行中学习。你仍可在下方手动运行管理器。购买 AI 积分或升级套餐即可继续。"
     },
     "runNow": "立即运行经理",
     "running": "管理中…",
@@ -17528,6 +17524,101 @@
         "comms": "通信",
         "agents": "智能体"
       },
+      "op": {
+        "ad-insights": { "label": "广告网络数据", "description": "从每个已连接的广告网络拉取广告系列以及每日花费与效果数据。" },
+        "agent-benchmark": { "label": "智能体基准测试", "description": "运行每个工作区的固定基准测试集，使智能体质量成为可追踪的序列。" },
+        "ai-brief": { "label": "每日 AI 简报", "description": "推进今日 AI 简报：收集来源、评估、发布并通过邮件发送一批。" },
+        "alerts": { "label": "阈值告警", "description": "评估每条已启用的告警规则并触发已命中的规则。" },
+        "approval-expiry": { "label": "审批过期", "description": "使超过截止时间的待处理审批过期并升级。" },
+        "audit-remediation": { "label": "审计整改重试", "description": "重试已保存的审计发现，直到整改工单和报告保存完成。" },
+        "auto-exec": { "label": "自动启动工单", "description": "在令牌预算允许时，为每个没有运行中任务的智能体持有的未完成工单启动运行。" },
+        "backlog-disposition": { "label": "待办事项处置", "description": "刷新每个工作区的保留、关闭、合并和隔离建议（仅模拟运行）。" },
+        "billing-reconcile": { "label": "账单对账", "description": "将本月 API 账本扣款与供应商账单比对，标记偏差超过 2% 的供应商，并列出没有扣款的用量。" },
+        "board-sync": { "label": "看板同步", "description": "轮询到期的外部看板连接并清空其反向同步队列。" },
+        "byo-health": { "label": "自有提供商健康检查", "description": "使用各租户自己的凭据探测其已连接的模型提供商，出现故障时邮件通知管理员。" },
+        "campaign-send": { "label": "营销活动发送", "description": "将每个进行中的营销活动推进一批收件人。" },
+        "canvas-triggers": { "label": "画布触发器", "description": "根据实时指标评估每个已保存的画布触发器，并触发已命中的触发器。" },
+        "ceremonies": { "label": "仪式日程", "description": "为每个到期的仪式日程开启会话并重新设定其日程。" },
+        "ceremonies-reap": { "label": "仪式会话清理", "description": "关闭无人关闭的仪式会话，以便下一个会话可以开启。" },
+        "collections": { "label": "催收提醒", "description": "对每张逾期发票在催收阶梯上前进一级。" },
+        "cost-alerts": { "label": "成本告警", "description": "当每日花费激增，或某次运行的成本远高于其操作类型的通常水平时发出告警。" },
+        "custom-domains": { "label": "自定义域名检查", "description": "重新检查等待 DNS 验证或证书的自定义域名，并激活已就绪的域名。" },
+        "db-pressure": { "label": "数据库压力", "description": "按套餐上限测量每个数据库，超过 80% 时重新清理并回收空间。" },
+        "db-reclaim": { "label": "数据库空间回收", "description": "当膨胀最严重的日志表同时超过大小和膨胀阈值时重写该表。" },
+        "db-vacuum": { "label": "数据库 Vacuum", "description": "对每个经保留期清理的日志表执行 vacuum，使释放的页面得以复用。" },
+        "deferred-dispatch": { "label": "延迟派发", "description": "以退避方式重新派发被准入延迟的挂起一次性运行，并放弃被拒绝的运行。" },
+        "demo-reseed": { "label": "演示重置", "description": "重新填充演示租户，使访客改动过的演示不会一直处于脏状态。" },
+        "difficulty-router-training": { "label": "难度路由训练", "description": "根据级联结果按租户和全局拟合难度模型并缓存。" },
+        "escalation": { "label": "事件升级", "description": "对计时已到的每个未确认事件，呼叫下一级值班人员。" },
+        "eval-drift": { "label": "评估漂移", "description": "根据已保存的评估分数标记每个操作与模型的质量退化。" },
+        "exec-reaper": { "label": "卡住运行清理", "description": "将因主机崩溃或派发丢失而卡在 running 或 pending 的执行标记为失败。" },
+        "execution-lifecycle-outbox": { "label": "执行生命周期日志", "description": "将持久的执行生命周期事件写入租户活动日志。" },
+        "extension-billing": { "label": "扩展计费", "description": "结束每个付费扩展安装的计量周期：为用量定价、向租户开具发票并向发布者记账。" },
+        "form-reminders": { "label": "表单提醒", "description": "按表单自身设定的节奏，催促每位尚未回复开放表单的收件人。" },
+        "gh-actions-reconcile": { "label": "GitHub Actions 对账", "description": "向 GitHub 查询已派发的运行是否存在，并将其从未调度的运行标记为失败。" },
+        "gh-agent-workflow-refresh": { "label": "智能体工作流刷新", "description": "将当前的智能体工作流提交到仍带有旧版本的已启用仓库。" },
+        "governance-auditor": { "label": "治理审计", "description": "标记缺少已完成扫描或评审的已合并 PR，以及近期没有证据的 SOC 2 控制项。" },
+        "hit-counters": { "label": "访问计数器", "description": "将缓冲的下载、增强和落地页计数器按类型各用一条语句写入数据库。" },
+        "hosted-listings": { "label": "托管应用检查", "description": "询问每个已发布的托管应用是否仍在提供服务，使其宽限期在应用下线时开始计时。" },
+        "job-alerts": { "label": "职位提醒", "description": "根据新发布的职位评估每个已启用的职位提醒，并通知求职者。" },
+        "job-board-applicant-import": { "label": "招聘网站申请人导入", "description": "将各招聘网站为开放职位保存的申请人导入 ATS。" },
+        "job-sourcing-sync": { "label": "职位寻源同步", "description": "获取每个已连接招聘网站的信息流，并更新其返回的职位。" },
+        "knowledge-storage": { "label": "知识存储清理", "description": "从资料包同步存储中移除孤立的已解压包和过期的暂存分片。" },
+        "ledger-sync": { "label": "账本同步", "description": "从每个已连接的账簿、银行流水和支付处理商拉取交易与余额。" },
+        "lens-snapshots": { "label": "视角快照", "description": "按租户捕获滚动的月度、季度和年度视角快照，最久未更新者优先。" },
+        "llm-batch": { "label": "LLM 批处理任务", "description": "运行超过 SLA 的延迟模型任务，结算已完成的提供商批次，并提交排队中的任务。" },
+        "llm-health": { "label": "LLM 供应商健康", "description": "探测每个 LLM 供应商，状态变化时邮件通知运维人员。" },
+        "mailbox-automation": { "label": "邮箱自动化", "description": "根据 AI 回复规则评估已连接邮箱中的未读邮件。" },
+        "mailbox-push": { "label": "邮箱推送", "description": "启用、续订并处理邮箱推送订阅，使收件邮件持续送达。" },
+        "manager": { "label": "AI 经理巡检", "description": "为待办事项排序、分配无人负责的工作并分流停滞项。" },
+        "memory-embedding-backfill": { "label": "记忆向量回填", "description": "为从未嵌入、嵌入失败或指纹已过期的记忆生成向量。" },
+        "metric-rollups": { "label": "指标汇总", "description": "计算每个席位绘制图表所需的各领域序列，例如增长线索和转化。" },
+        "monitors": { "label": "监控器", "description": "评估心跳、HTTP 和指标监控器；一旦触发会创建事件并呼叫值班人员。" },
+        "object-registry": { "label": "对象注册表", "description": "登记主要实体，并将每个席位的每日条目和事件计数写为指标事实。" },
+        "orphaned-draft-prs": { "label": "孤立草稿 PR", "description": "处理从未完成的运行所留下的草稿 PR：标记为就绪或关闭。" },
+        "otel-audit-export": { "label": "审计日志导出", "description": "将每个工作区的安全与审计事件发送到其已启用审计的 OpenTelemetry 收集器。" },
+        "passkey-challenges": { "label": "通行密钥质询清理", "description": "删除已过期的登录质询，使登录路径读取的表保持精简。" },
+        "phone-allowance-grant": { "label": "电话额度发放", "description": "发放每个有效商务电话订阅所含的每月通信额度。" },
+        "phone-number-rent": { "label": "号码租金", "description": "对每个号码收取月租，无余额的号码予以停用，充值后恢复。" },
+        "plan-change-notice": { "label": "套餐变更通知", "description": "就套餐变更向每个付费工作区的所有者发送一次邮件，并让每位订阅者在续订前保持当前限额。" },
+        "plan-price-migrate": { "label": "套餐价格迁移", "description": "在续订时或之后，将每个已通知的订阅按不按比例计费的方式迁移到新价格。" },
+        "points-redemption-retry": { "label": "积分兑换重试", "description": "重试卡在 pending 的积分兑换，确保已扣除的奖励一定送达。" },
+        "pr-conduct": { "label": "PR 推进", "description": "推进评审工单：退回未完成的工作、索取待办签核，或完成并开启 PR。" },
+        "pr-merge": { "label": "PR 合并队列", "description": "处理每个项目的合并队列：从基线更新、轮询 CI、合并，或移交给人工。" },
+        "pr-ticket-reconciler": { "label": "PR 与工单对账", "description": "将未关闭的 GitHub PR 与工单对账，只关闭高置信度的过期 PR。" },
+        "preview-eviction": { "label": "预览清理", "description": "停止被无人查看的实时预览占用的容器实例。" },
+        "project-fact-decay": { "label": "项目事实衰减", "description": "使召回不再返回的项目事实过期，让无人读取的信念不再被提供。" },
+        "proof-verdicts": { "label": "验证结论", "description": "根据访客的行为，为每个窗口已结束的已测量验证评分。" },
+        "publisher-domains": { "label": "发布者域名检查", "description": "通过 DNS 解析发布者的域名声明，并提升记录已生效的声明。" },
+        "qa-sweep": { "label": "QA 巡检", "description": "为每个到期的 QA 日程排入基于热力图的探索任务。" },
+        "release-digest": { "label": "发布摘要", "description": "向已同意的用户发送每条尚未发送的已发布版本说明邮件。" },
+        "replay-page-captures": { "label": "回放页面截图", "description": "为每个活跃站点的关键页面排入每周截图，包括桌面端和手机端。" },
+        "replay-prescriptions": { "label": "回放改进建议", "description": "按站点运行建议规则，起草最重要的修复，并衡量用户已应用的修复。" },
+        "replay-rollup": { "label": "回放汇总", "description": "为每个未解决问题挑选有代表性的录像，并标记在发布后出现退化的问题。" },
+        "repo-activity": { "label": "仓库活动", "description": "将每个已连接仓库的提交、PR 和评审拉取到活动日志。" },
+        "repo-delivery": { "label": "仓库交付状态", "description": "探测每个已连接仓库的构建结论和未关闭的拉取请求。" },
+        "reports": { "label": "定时报告", "description": "生成并通过邮件发送每个到期的报告日程，并推进其下次运行。" },
+        "retention": { "label": "日志保留", "description": "清理超过保留期的诊断和遥测日志表。" },
+        "run-anomaly-alerts": { "label": "运行异常告警", "description": "通知每个租户其智能体运行中新近被标记为异常的运行。" },
+        "run-outcome-labels": { "label": "运行结果标签", "description": "完成窗口已结束的运行结果标签，并根据拉取请求为运行打标签。" },
+        "security": { "label": "安全审计", "description": "为每个配有安全智能体的租户发起 SOC 2 审计；发现项会成为受限任务。" },
+        "sequence-cadence": { "label": "序列节奏", "description": "将每个进行中的销售序列推进到每位已加入人员应执行的步骤；对方回复后停止。" },
+        "signature-reminders": { "label": "签署提醒", "description": "使超过日期的签署请求过期，并提醒仍欠回复的每一方。" },
+        "social-publish": { "label": "社交发布", "description": "发布到期的定时社交活动，并推进仍在发布中的活动。" },
+        "spawn-trial-reminders": { "label": "Spawn 试用提醒", "description": "在每个 Spawn 试用过半、最后一天和结束时，通过邮件通知其监护人。" },
+        "specialist-evals": { "label": "专才评估", "description": "按狭窄任务将小模型与前沿参考模型对比评分；达到同等水平即准入，出现漂移即撤销。" },
+        "sso-domains": { "label": "SSO 域名检查", "description": "重新检查尚未验证的 SSO 域名声明，并验证已发布证明的声明。" },
+        "stage-sandbox-reap": { "label": "沙盒运行清理", "description": "回收心跳超时仍处于 running 的 stage-sandbox 运行，以释放容量。" },
+        "stakeholder-digest": { "label": "干系人摘要", "description": "为必需的审批人和知情方生成对齐摘要。" },
+        "stakeholder-escalations": { "label": "干系人升级", "description": "发送 24 小时和 4 小时升级提醒，并记录 SLA 违约。" },
+        "tenant-storage-usage": { "label": "工作区存储用量", "description": "按套餐额度测量每个工作区已存储的数据，并向超过 80% 和 100% 的所有者发送邮件。" },
+        "validator": { "label": "已完成项复核", "description": "对照代码库重新评审每个租户的已完成项；发现的缺口会成为任务。" },
+        "webhook-retry": { "label": "Webhook 重试", "description": "以有上限的指数退避重新投递失败的出站 Webhook。" },
+        "webscan": { "label": "网站扫描", "description": "重新扫描每个带有网站目标的项目，以发现安全状况的变化。" },
+        "wf-gate": { "label": "工作流关卡", "description": "在某工作流完成后，恢复停放在该工作流步骤上的工单。" },
+        "wf-triggers": { "label": "工作流触发器", "description": "触发到期的定时和订阅源工作流触发器，然后推进待处理的云工作流。" },
+        "youtube-upload": { "label": "YouTube 上传", "description": "从 Google 确认的偏移量继续推进可续传的 YouTube 上传，并结算排队上传的帖子。" }
+      },
       "groupHint": {
         "due": "面向客户的计划任务，等你处理后才会执行。",
         "maintenance": "数据保留、清理、存储统计和收尾。",
@@ -17726,8 +17817,6 @@
       "yearly": "每年",
       "suffix": "价格后缀",
       "minimumSeats": "最少席位数",
-      "features": "功能，每行一项",
-      "excluded": "不包含的内容，每行一项",
       "ctaLabel": "按钮文字",
       "ctaHref": "按钮链接",
       "saveDraft": "保存草稿",
@@ -18184,7 +18273,7 @@
     "connectedProviders": "已连接的提供商",
     "models": "模型",
     "current": "{model}（当前）",
-    "premiumModels": "高级 — 任意 OpenRouter 模型（成本 + 每次请求 1 美分）",
+    "premiumModels": "高级 — 任意 OpenRouter 模型（AI 积分）",
     "premiumOption": "{name} · 输入 {price}/M",
     "premiumUnlockTitle": "解锁高级模型",
     "premiumUnlockCardBody": "添加账单信息并验证银行卡后，即可选择任意付费 OpenRouter 模型，使用时消耗你的 AI 积分。此操作不会扣款，也不会升级套餐。",
@@ -18312,7 +18401,101 @@
     "repoUnbound": "此任务未绑定任何代码库，因此智能体无法提交或发布代码——只会返回文本摘要。",
     "openProjectSourceControl": "打开项目 → 集成 → 源代码管理 →"
   },
+  "apiPricing": {
+    "loading": "正在加载价格表…",
+    "loadFailed": "无法加载价格表。",
+    "intro": "按用量付费使用 Builderforce API。先预付余额，每次调用在记录的那一刻从中扣费。无需任何套餐。",
+    "passThroughTitle": "直通",
+    "passThroughBody": "开启严格模式，按名称调用任意模型。你支付供应商向我们收取的费用，加上 {feePct}（我们按成本转嫁的网关费），再加每次请求 {requestFee}。",
+    "routerTitle": "Builderforce Router",
+    "routerBody": "调用 builderforce/auto，路由器会为每个请求选择模型。你支付所选模型的实际计费成本、相同的费用，以及路由相对你的基准节省金额的 {sharePct}。",
+    "routerCap": "总费用不会超过你的基准模型本应花费的金额加上请求费。路由只会帮你省钱。",
+    "byokTitle": "使用你自己的密钥",
+    "byokFree": "连接你自己的供应商密钥，这里的 token 不收费。在 Free 套餐上，请求费为每次请求 {fee}。",
+    "byokPaid": "在付费套餐上，请求费为 {fee}。调用 builderforce/auto 时，路由器的节省分成仍然适用。",
+    "freeTitle": "免费模型",
+    "freeBody": "免费模型不产生 token 费用。仍收取 {requestFee} 的请求费，并按密钥限速。",
+    "volumeTitle": "用量阶梯价",
+    "volumeIntro": "随着你每月用量增长，请求费会自动下降。",
+    "volumeBaseRow": "起步价：每次请求 {fee}",
+    "volumeRow": "每月达到 {requests, number} 次请求起：每次请求 {fee}",
+    "volumeFloor": "每个阶梯的费用都不会低于该次调用供应商成本的 {pct}，因此高价调用不会亏损。",
+    "topUpTitle": "充值",
+    "topUpBody": "最低 {minimum} 起预付。使用会消耗余额，余额为零时调用会被拒绝。自动充值为可选项，月度上限由你设定。没有免费额度。",
+    "topUpCta": "前往账单充值",
+    "docsCta": "阅读 API 文档"
+  },
+  "apiBalance": {
+    "noCardHint": "下次充值时会保存一张银行卡。有了银行卡之后才能开启自动充值。",
+    "blockedHint": "余额为零或为负，因此在你充值之前，付费 API 调用会被拒绝。",
+    "statementRefunds": "退款",
+    "disabledReason": {
+      "card_declined": "由于你的银行卡被拒绝，自动充值已关闭。请通过一次充值更新银行卡，然后重新开启。",
+      "other": "自动充值已关闭。"
+    },
+    "title": "API 余额",
+    "intro": "Builderforce API 的预付余额。应用内的 AI 积分是另一个独立钱包。",
+    "balance": "余额",
+    "holds": "为进行中的调用冻结",
+    "expiry": "最近到期",
+    "expiryValue": "{amount}，{date} 到期",
+    "amountLabel": "充值金额（USD）",
+    "topUp": "充值",
+    "minimumHint": "最低充值金额：{minimum}。",
+    "autoReload": "自动充值",
+    "statement": "对账单",
+    "autoReloadTitle": "自动充值",
+    "autoReloadIntro": "当余额低于阈值时，会从你已保存的银行卡扣取充值金额，直至月度上限。扣款被拒绝会关闭自动充值。",
+    "autoReloadEnable": "自动充值",
+    "threshold": "余额低于以下金额时（USD）",
+    "reloadAmount": "每次充值金额（USD）",
+    "monthlyCeiling": "月度上限（USD）",
+    "autoReloadInvalid": "充值金额必须达到最低充值额，且上限至少要能覆盖一次充值。",
+    "save": "保存",
+    "saved": "已保存。",
+    "loadFailed": "无法加载你的 API 余额。",
+    "topUpFailed": "无法发起充值。",
+    "saveFailed": "无法保存自动充值设置。",
+    "statementTitle": "月度对账单",
+    "statementMonth": "月份",
+    "statementOpening": "期初余额",
+    "statementTopUps": "充值",
+    "statementClosing": "期末余额",
+    "reason": {
+      "tokens": "Token",
+      "request_fee": "请求费",
+      "byo_service_fee": "自带密钥服务费",
+      "savings_share": "路由器节省分成",
+      "container_minutes": "容器分钟数",
+      "other": "其他"
+    }
+  },
+  "apiChargeLines": {
+    "title": "已计费的调用",
+    "intro": "每次已计费的调用，包括供应商的计费金额，以及从你的钱包扣除的各项费用。",
+    "colWhen": "时间",
+    "colModel": "模型",
+    "colTokens": "Token",
+    "colBilled": "供应商计费",
+    "colLines": "扣费明细",
+    "tokens": "输入 {input, number} / 输出 {output, number}",
+    "estimated": "估算",
+    "line": "{reason}：{amount}（{wallet}）",
+    "wallet": { "credits": "AI 积分", "api_usd": "API 余额" },
+    "loadMore": "加载更多",
+    "loadFailed": "无法加载已计费的调用。"
+  },
   "apiKeys": {
+    "routerSection": "路由器与限制",
+    "baselineLabel": "默认基准",
+    "baselineDefault": "平台默认",
+    "baselineHint": "当调用未指定基准时，路由器用来衡量节省金额的模型。",
+    "budgetLabel": "月度预算（USD）",
+    "budgetHint": "该密钥当月花费达到此金额后，调用将被拒绝。留空表示不设上限。",
+    "budgetInvalid": "请输入类似 25.00 的金额，或留空。",
+    "rpmLabel": "每分钟请求数",
+    "rpmHint": "限制此密钥的请求速率。留空则使用你套餐的限制。",
+    "rpmInvalid": "请输入大于零的整数，或留空。",
     "title": "API 密钥",
     "selectWorkspace": "请选择一个工作区来管理 API 密钥。",
     "ownerOnly": "只有工作区<strong>所有者</strong>才能创建或吊销租户 API 密钥（这些凭据会消耗工作区的每日令牌预算）。",
@@ -21081,6 +21264,11 @@
     "noCard": "尚未保存卡片。",
     "addCard": "添加卡片",
     "cardFailed": "无法开始卡片验证，请重试。",
+    "apiTopUpReturn": {
+      "added": "已向你的 API 余额充入 {amount}。",
+      "cancelled": "已取消结账，未产生任何扣款。",
+      "failed": "我们无法确认你的 API 充值。如果你已被扣款，请联系支持。"
+    },
     "creditPackReturn": {
       "added": "已向你的余额添加 {credits} 积分。",
       "cancelled": "结账已取消，未产生任何扣费。",

@@ -88,6 +88,9 @@ export interface LlmUsage {
    *  Absent — recorded as NULL, never 0 — when the vendor gives no split: Anthropic
    *  bills extended thinking inside `output_tokens` and reports no separate count. */
   reasoningTokens?: number;
+  /** The vendor's own BILLED cost of the call in USD (OpenRouter `usage.cost`), when it reported
+   *  one. Recorded as the row's cost with `cost_source = 'billed'`; absent = priced from the catalog. */
+  billedCostUsd?: number;
 }
 
 /** The usage of a call that consumed nothing (a deterministic or avoided answer, an absent
@@ -110,6 +113,7 @@ export function toLlmUsage(u: VendorUsage): LlmUsage {
     ...(u.cache_read_tokens     != null ? { cacheReadTokens:     u.cache_read_tokens     } : {}),
     ...(u.cache_creation_tokens != null ? { cacheCreationTokens: u.cache_creation_tokens } : {}),
     ...(u.reasoning_tokens      != null ? { reasoningTokens:     u.reasoning_tokens      } : {}),
+    ...(u.billed_cost_usd       != null ? { billedCostUsd:       u.billed_cost_usd       } : {}),
   };
 }
 

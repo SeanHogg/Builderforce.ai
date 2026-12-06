@@ -35,8 +35,9 @@ import { TenantPlan } from '../../domain/shared/types';
 import { checkSlidingWindow } from '../../application/ratelimit/slidingWindow';
 import { rateLimitedResponse } from './rateLimitResponse';
 import {
-  BOARD_RPM_MULTIPLIER, RPM_LIMITS, boardBucketKey, resolvePlanRpm, tenantBucketKey,
+  BOARD_RPM_MULTIPLIER, RPM_LIMITS, apiKeyBucketKey, boardBucketKey, resolvePlanRpm, tenantBucketKey,
 } from '../../application/ratelimit/tenantBuckets';
+import { resolveBearerKeyLimit } from '../../application/llm/gatewayAccess';
 import { BUILTIN_EXTENSION_ID, advertisedName } from '../../application/llm/toolNaming';
 import { resolveBearerTenantId } from '../routes/llmRoutes';
 import { parseBody, z } from '../routes/requestBody';
@@ -245,8 +246,20 @@ export const rateLimitMiddleware: MiddlewareHandler<RateLimitHonoEnv> = async (c
     if (!data.allowed) return rateLimitedResponse(c, data);
   } catch (error) {
     // DO unavailable — allow request through
-  
+
     reportCaughtError(error, { source: "presentation/middleware/rateLimitMiddleware.ts", operation: "rateLimitMiddleware" });
+  }
+
+  // An API key with its own `rpm` is also held to it, in a bucket of its own: one runaway key
+  // cannot spend the whole tenant window, and the tenant window still bounds every key together.
+  const keyLimit = await resolveBearerKeyLimit(c);
+  if (keyLimit) {
+    try {
+      const keyData = await checkSlidingWindow(env, apiKeyBucketKey(keyLimit.keyId), keyLimit.rpm);
+      if (keyData && !keyData.allowed) return rateLimitedResponse(c, keyData);
+    } catch (error) { /* DO unavailable — the tenant limit above already applied */
+      reportCaughtError(error, { source: 'presentation/middleware/rateLimitMiddleware.ts', operation: 'apiKeyRateLimit' });
+    }
   }
 
   return next();

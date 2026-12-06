@@ -73,6 +73,7 @@ export default defineConfig({
         { label: 'Gateway', items: [{ autogenerate: { directory: 'gateway' } }] },
         { label: 'CLI', items: [{ autogenerate: { directory: 'cli' } }] },
         { label: 'Orchestration (Builderforce.ai)', items: [{ autogenerate: { directory: 'link' } }] },
+        { label: 'Builderforce API', items: [{ autogenerate: { directory: 'llm-api' } }] },
         { label: 'Developer Portal', items: [{ autogenerate: { directory: 'developers' } }] },
         { label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },
         { label: 'Help', items: [{ autogenerate: { directory: 'help' } }] },

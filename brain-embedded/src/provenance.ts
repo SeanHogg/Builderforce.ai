@@ -59,6 +59,12 @@ export interface MessageProvenance {
    * disagree. Optional: older turns never carried it.
    */
   requestedModel?: string;
+  /**
+   * The gateway trace of the completion that produced this turn (`_builderforce.traceId`). The
+   * server reads the turn's settled usage rows back by it to fill `creditsCharged` / `auto`
+   * on the message. Absent on turns an older gateway streamed.
+   */
+  traceId?: string;
 }
 
 /** The wire's account literal, or undefined for anything else — the one reading of it,
@@ -95,6 +101,7 @@ export function parseMessageProvenance(msg: { metadata?: string | null }): Messa
         ...(typeof p.vendor === 'string' ? { vendor: p.vendor } : {}),
         ...(evermind ? { evermind } : {}),
         ...(requestedModel ? { requestedModel } : {}),
+        ...(typeof p.traceId === 'string' && p.traceId ? { traceId: p.traceId } : {}),
       };
     }
   } catch {
