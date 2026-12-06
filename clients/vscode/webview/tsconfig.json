@@ -85,7 +85,6 @@
       "@builderforce/code-shield": ["../../../packages/code-shield/src/index.ts"],
       "@builderforce/sarif": ["../../../packages/sarif/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../../../packages/document-contract/src/mediaTypes.ts"],
-      "@builderforce/document-contract/mediaTypes": ["../../../packages/document-contract/src/mediaTypes.ts"],
       "@builderforce/run-delta/contract": ["../../../packages/run-delta/src/contract.ts"],
       "@builderforce/run-delta/predict": ["../../../packages/run-delta/src/predict/index.ts"],
       "@builderforce/knowledge-graph-view/delta": ["../../../packages/knowledge-graph-view/src/delta/index.ts"],

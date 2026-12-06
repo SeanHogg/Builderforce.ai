@@ -37,7 +37,6 @@
       "@builderforce/secret-redaction": ["../packages/secret-redaction/src/index.ts"],
       "@builderforce/sarif": ["../packages/sarif/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../packages/document-contract/src/mediaTypes.ts"],
-      "@builderforce/document-contract/mediaTypes": ["../packages/document-contract/src/mediaTypes.ts"],
       "@builderforce/agent-loop": ["../packages/agent-loop/src/index.ts"],
       "@builderforce/agent-run": ["../packages/agent-run/src/index.ts"],
 

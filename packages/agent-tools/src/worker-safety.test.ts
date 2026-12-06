@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -86,6 +86,46 @@ describe("worker safety: @builderforce/code", () => {
       if (subpath in CODE_NODE_ONLY) continue;
       for (const sub of Object.keys(CODE_NODE_ONLY)) expect(target.startsWith(`./src${sub.slice(1)}/`), subpath).toBe(false);
     }
+  });
+});
+
+const DOCUMENT_CONTRACT_SRC = join(SRC, "..", "..", "document-contract", "src");
+
+/** Every file reachable from `entry` by relative import, plus the zod-free `document-contract/mediaTypes` subpath. */
+function reachableFiles(entry: string): Set<string> {
+  const seen = new Set<string>();
+  const queue = [entry];
+  while (queue.length > 0) {
+    const file = queue.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const specifier of codeImports(file)) {
+      if (specifier === "@builderforce/document-contract/mediaTypes") {
+        queue.push(join(DOCUMENT_CONTRACT_SRC, "mediaTypes.ts"));
+        continue;
+      }
+      if (!specifier.startsWith(".")) continue;
+      const base = resolve(dirname(file), specifier.replace(/\.js$/, ""));
+      const target = [`${base}.ts`, join(base, "index.ts")].find((candidate) => existsSync(candidate));
+      if (target) queue.push(target);
+    }
+  }
+  return seen;
+}
+
+describe("worker safety: document-contract stays zod-free", () => {
+  // regression: documentMediaTypes imported the document-contract ROOT for two string constants, so every bundle
+  // containing agent-tools (brain-embedded, the VS Code extension, the frontend) needed `zod`, which those hosts do not install.
+  it.each([["index.ts"], ["documents.ts"]])("regression: %s reaches no module that imports zod through document-contract", (entry) => {
+    const offenders: string[] = [];
+    for (const file of reachableFiles(join(SRC, entry))) {
+      for (const specifier of codeImports(file)) {
+        if (specifier === "zod" || specifier.startsWith("zod/") || specifier === "@builderforce/document-contract") {
+          offenders.push(`${relative(SRC, file)}: ${specifier}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });
 

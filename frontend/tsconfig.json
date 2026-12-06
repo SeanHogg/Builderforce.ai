@@ -43,7 +43,6 @@
       "@builderforce/sarif": ["../packages/sarif/src/index.ts"],
       "@builderforce/asset-limits": ["../packages/asset-limits/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../packages/document-contract/src/mediaTypes.ts"],
-      "@builderforce/document-contract/mediaTypes": ["../packages/document-contract/src/mediaTypes.ts"],
       "@builderforce/canvas-widget-protocol": ["../packages/canvas-widget-protocol/src/index.ts"],
       "@builderforce/ide-templates": ["../packages/ide-templates/src/index.ts"],
       "@builderforce/ide-templates/kits": ["../packages/ide-templates/src/kits/index.ts"],

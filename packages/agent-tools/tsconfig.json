@@ -26,7 +26,6 @@
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/sarif": ["../sarif/src/index.ts"],
       "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
-      "@builderforce/document-contract": ["../document-contract/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../document-contract/src/mediaTypes.ts"],
       "@builderforce/tool-output-policy": ["../tool-output-policy/src/index.ts"]
     }

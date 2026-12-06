@@ -26,7 +26,6 @@
       "@builderforce/code-shield": ["../code-shield/src/index.ts"],
       "@builderforce/sarif": ["../sarif/src/index.ts"],
       "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
-      "@builderforce/document-contract": ["../document-contract/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../document-contract/src/mediaTypes.ts"],
       "@builderforce/agent-loop": ["../agent-loop/src/index.ts"],
       "@builderforce/agent-stall": ["../agent-stall/src/index.ts"],
