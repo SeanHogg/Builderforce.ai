@@ -30,7 +30,7 @@ import type { Env } from '../../env';
 import { webhookSubscriptions, webhookDeliveries } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { hmacHex } from '../../infrastructure/crypto/hmac';
-import { cronGateIsBound, signalPendingWork, signalPendingWorkIfDueWithin, type CronSignalEnv } from '../runtime/cronWorkSignal';
+import { indicatorsBound, signalPendingWork, signalPendingWorkIfDueWithin, type WorkIndicatorEnv } from '../operations/workIndicators';
 
 /**
  * Events an integrator may subscribe to.
@@ -202,7 +202,7 @@ export interface EmitDeps {
    * that first retry is picked up on time instead of waiting for the floor sweep. Optional:
    * without it the floor sweep still retries, just later.
    */
-  env?: CronSignalEnv;
+  env?: WorkIndicatorEnv;
 }
 
 /**
@@ -453,7 +453,7 @@ export async function nextWebhookRetryAtMs(db: Db, maxAttempts: number = WEBHOOK
 
 /** Best-effort: a failing probe must never fail the sweep it follows — the floor still retries. */
 async function signalWhileRetriesPending(env: Env, db: Db, nowMs: number): Promise<void> {
-  if (!cronGateIsBound(env)) return;
+  if (!indicatorsBound(env)) return;
   try {
     await signalPendingWorkIfDueWithin(env, await nextWebhookRetryAtMs(db, WEBHOOK_SIGNALLED_ATTEMPTS), nowMs);
   } catch (error) {

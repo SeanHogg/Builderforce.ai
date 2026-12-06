@@ -57,9 +57,18 @@ import {
   listBetaProgramsForUser,
   setBetaEnrollment,
 } from '../../application/product/releaseNoteBetas';
-import { runReleaseDigest } from '../../application/email/releaseDigest';
+import type { ReleaseDigestRunResult } from '../../application/email/releaseDigest';
+import { runOperation } from '../../application/operations/runOperation';
 import { limitParam } from './queryParams';
 import { parseOptionalBody, z, zNumberLike } from './requestBody';
+
+/** The digest, run through the Operations seam so it is recorded and switchable like every other run. */
+async function sendDigest(env: Env, db: Db, actorUserId: string, noteIds?: string[]): Promise<ReleaseDigestRunResult> {
+  const outcome = await runOperation('release-digest', { env, db, actorUserId, trigger: 'manual', params: noteIds ? { noteIds } : undefined });
+  if (!outcome.ok) throw new Error(outcome.summary ?? 'release digest failed');
+  if (outcome.skipped) throw new Error(`release digest skipped: ${outcome.skipped}`);
+  return outcome.detail as ReleaseDigestRunResult;
+}
 
 /** `action` is type-guarded with its own "action must be one of" answer. */
 const BetaActionBody = z.object({
@@ -257,7 +266,7 @@ export function createReleaseNoteRoutes(db: Db) {
   // POST /send-digest — email ALL unsent published notes now (cron code path).
   // -------------------------------------------------------------------------
   router.post('/send-digest', superAdminMiddleware, async (c) => {
-    const result = await runReleaseDigest(c.env as Env, db);
+    const result = await sendDigest(c.env as Env, db, c.get('userId'));
     return c.json({ result });
   });
 
@@ -266,7 +275,7 @@ export function createReleaseNoteRoutes(db: Db) {
   // excluded from the weekly digest. The manual per-note trigger.
   // -------------------------------------------------------------------------
   router.post('/:id/send', superAdminMiddleware, async (c) => {
-    const result = await runReleaseDigest(c.env as Env, db, { noteIds: [c.req.param('id')] });
+    const result = await sendDigest(c.env as Env, db, c.get('userId'), [c.req.param('id')]);
     // 0 notes → the id was not a published note (draft or missing). Surface it
     // rather than reporting a successful send of nothing.
     if (result.notes === 0) return c.json({ error: 'Release note not found or not published' }, 404);

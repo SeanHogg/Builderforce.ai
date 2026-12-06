@@ -10,6 +10,7 @@
 
 import { sql } from 'drizzle-orm';
 import { buildDatabase, buildTransactionalDatabase } from '../../infrastructure/database/connection';
+import { workerEnv } from '../shared/workerEnv';
 import {
   sendLlmHealthAlertEmail,
   type EmailEnv,
@@ -69,7 +70,7 @@ export async function runVendorHealthCron(env: CronEnv & { LLM_HEALTH_ALERT_RECI
   changes: LlmHealthChangeRow[];
   emailed: number;
 }> {
-  const db = buildDatabase(env as unknown as Parameters<typeof buildDatabase>[0]);
+  const db = buildDatabase(workerEnv(env));
   const healthDb = buildTransactionalDatabase(env as unknown as Parameters<typeof buildTransactionalDatabase>[0]);
 
   const [previousByVendor, chatResults, imageResults] = await Promise.all([

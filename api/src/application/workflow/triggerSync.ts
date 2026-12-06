@@ -27,7 +27,7 @@ import {
 import { isValidCron } from '../../domain/workflowSchedule';
 import { safeNextCronTime } from './safeNextCronTime';
 import { bumpEventTriggerListeners } from './eventTriggerListeners';
-import { signalPendingWork } from '../runtime/cronWorkSignal';
+import { signalPendingWork } from '../operations/workIndicators';
 import type { WorkflowDefinition } from '../../domain/workflowGraph';
 import type { RunTarget } from './instantiateRun';
 import type { Env } from '../../env';

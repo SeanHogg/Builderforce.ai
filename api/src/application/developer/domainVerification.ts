@@ -152,7 +152,7 @@ const MAX_CLAIMS_PER_TICK = 50;
  * unreachable zone cannot stop the next publisher being verified.
  */
 export async function runPublisherDomainSweep(env: Env): Promise<PublisherDomainSweepResult> {
-  const db = buildDatabase(env as unknown as Parameters<typeof buildDatabase>[0]);
+  const db = buildDatabase(env);
   const pending = await db
     .select({ id: tenants.id, domain: tenants.publisherDomain })
     .from(tenants)

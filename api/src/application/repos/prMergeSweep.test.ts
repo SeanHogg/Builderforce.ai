@@ -8,7 +8,7 @@ import {
 import { MERGE_QUEUE_DEPTH } from '../manager/prMergeQueue';
 import { createPassBudget } from '../manager/passBudget';
 import { ROTATABLE_STAGES } from '../manager/passRotation';
-import { CRON_SWEEPS } from '../../cronSweeps';
+import { findOperation } from '../operations/operationRegistry';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import type { RuntimeService } from '../runtime/RuntimeService';
@@ -69,12 +69,12 @@ describe('the PR merge loop moved OUT of the manager pass', () => {
 });
 
 describe('the sweep is registered like every other scheduled sweep', () => {
-  const def = CRON_SWEEPS.find((s) => s.key === 'pr-merge');
+  const def = findOperation('pr-merge');
 
-  it('is on the frequent tick, beside board-sync', () => {
+  it('is an event operation, beside board-sync', () => {
     expect(def).toBeDefined();
-    expect(def?.cadence).toBe('frequent');
-    expect(CRON_SWEEPS.find((s) => s.key === 'board-sync')?.cadence).toBe('frequent');
+    expect(def?.mode).toBe('event');
+    expect(findOperation('board-sync')?.mode).toBe('event');
   });
 
   it('declares that it can start billable runs (conflict recovery dispatches an agent)', () => {

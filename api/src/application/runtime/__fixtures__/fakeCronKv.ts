@@ -5,9 +5,7 @@
  * remains" test so the key name lives in one place.
  */
 import type { Env } from '../../../env';
-
-/** The key `signalPendingWork` writes (see cronWorkSignal.ts). */
-const WORK_SIGNAL_KEY = 'cron:work-pending';
+import { WORK_SIGNAL_KEY } from '../../operations/workIndicators';
 
 export function fakeCronKv(extraEnv: Partial<Env> = {}) {
   const store = new Map<string, string>();

@@ -15,7 +15,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * drift). Only tenant-wide lenses are cadence-captured (delivery/portfolio are
  * scope-specific and captured on demand elsewhere).
  *
- * Registered as the `lens-snapshots` entry in `src/cronSweeps.ts` on the frequent
+ * Registered as the `lens-snapshots` entry in the Operations registry (application/operations/groups) on the frequent
  * cron tick, beside `reports`. Pure period math is unit-testable without a DB.
  */
 

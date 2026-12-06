@@ -43,7 +43,7 @@ export function buildUpgradeCopy(args: Pick<PendingAgentsUpgradeArgs, 'pendingAg
 } {
   const n = args.pendingAgents;
   const agents = n === 1 ? '1 agent is' : `${n} agents are`;
-  const window = args.reason === 'monthly_exhausted' ? 'monthly' : 'daily';
+  const window = 'daily'; // the daily burst guard is the only token window left
   const subject = `${n} ${n === 1 ? 'agent is' : 'agents are'} waiting — you're out of ${window} tokens`;
   const intro = `${agents} queued and ready to run on your boards, but execution is paused because your ${window} token budget is used up.`;
   const upgradeHint = !isPaidPlan(args.effectivePlan)

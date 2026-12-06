@@ -1,7 +1,7 @@
 /**
  * The nightly Insights issue rollup (PRD 33 D15, §3.2 `replay_issue_representatives`,
  * `replay_issues.status = regressed`). Registered as the `replay-rollup` daily sweep
- * in `cronSweeps.ts`.
+ * in the Operations registry (application/operations/groups).
  *
  * Per site that kept recordings in the last two days, once per UTC day (a KV gate
  * makes a re-run a no-op; the writes themselves are replace-not-append, so a run

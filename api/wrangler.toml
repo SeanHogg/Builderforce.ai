@@ -80,7 +80,7 @@ NOTIFICATION_EMAIL_FROM = "Builderforce <notifications@builderforce.ai>"
 # the L2 semantic cache is pinned off to stop spending that quota on cache writes. L1
 # (in-memory, per-isolate) still works; `cacheL2Kv()` in
 # src/infrastructure/cache/readThroughCache.ts treats false/0/off as "skip L2".
-# Do NOT "fix" this by unbinding AUTH_CACHE_KV — the cron work-gate
+# Do NOT "fix" this by unbinding AUTH_CACHE_KV — the work indicators
 # (`cron:work-pending`, `cron:last-floor-sweep`, …) and cron controls live there.
 # Revert when Workers Paid returns.
 CACHE_L2_KV = "false"
@@ -263,7 +263,7 @@ bucket_name = "builderforce-cdn"
 # chat-completion call doesn't pay a Neon round-trip just to validate the key.
 # See api/src/infrastructure/auth/keyResolutionCache.ts.
 #
-# Do NOT unbind this namespace to cut KV writes: the cron work-gate
+# Do NOT unbind this namespace to cut KV writes: the work indicators
 # (`cron:work-pending`, `cron:last-floor-sweep`, …) and cron controls live here
 # too. To stop cache L2 writes (Workers KV Free = 1,000 writes/day) set
 # CACHE_L2_KV = "false" in [vars] instead — L1 still works; cron KV is untouched.
@@ -380,34 +380,9 @@ tag = "v14"
 # which SQLite-backed Durable Objects support; free-plan DOs must be SQLite-backed.
 new_sqlite_classes = ["TenantRateLimiterDO"]
 
-# Cron triggers — see scheduled() in src/index.ts
-#   "0 9 * * *"   09:00 UTC daily: probe every LLM vendor; email superadmins on status change.
-#   "*/5 * * * *" every 5 min: fire due schedule + rss workflow triggers, then advance
-#                 pending cloud-runtime workflows; reap stale runs; AND run the always-on
-#                 autonomous executor (start every agent-owned pending ticket across all
-#                 tenants, token-gated). Schedules finer than 5 min coalesce to it.
-#   "0 8 * * 1" weekly (Mon 08:00 UTC): Security-agent SOC 2 audit sweep — one audit
-#                 per tenant that has a Security agent (heavier than the daily passes,
-#                 so weekly). No-op for tenants without a Security agent.
-#   "0 16 * * 5" weekly (Fri 16:00 UTC): release-notes marketing digest — email every
-#                 published-and-not-yet-emailed release note to consenting users
-#                 (product_updates lifecycle category), then flag the notes sent.
-#                 No-op on weeks with nothing new. See application/email/releaseDigest.ts.
-#
-# WHICH sweeps each expression runs is NOT decided here — every sweep is declared once
-# in src/cronSweeps.ts with a cadence, and scheduled() maps the expression above to a
-# cadence group (see CADENCE_BY_CRON in application/runtime/cronSweepRunner.ts). Adding
-# a cron expression that no cadence claims fires a tick that does nothing, so keep the
-# two in step; a test fails if a cadence has no sweeps.
-#
-# The frequent tick is KV work-gated so idle Neon compute can autosuspend: on an idle
-# platform it touches ZERO Postgres and returns. Optional `CRON_FLOOR_INTERVAL_MS`
-# (clamped [5 min, 6 h], default 30 min) tunes how long an idle platform may go without
-# an unconditional fan-out — a cost dial, see application/runtime/cronWorkSignal.ts.
-# To observe or force a tick without waiting: POST /api/admin/cron/:target (superadmin)
-# or the Admin → Overview → Scheduled sweeps panel.
-[triggers]
-crons = ["0 9 * * *", "0 8 * * 1", "0 16 * * 5", "*/5 * * * *"]
+# No scheduled triggers: nothing runs on a clock. Work is an Operation — run by the write
+# that creates it (event), the read that finds it (lazy), or an operator from the Operations
+# page (manual). See docs/specs/zero-cost-platform.md and src/application/operations/.
 
 # Inbound-email workflow trigger (the `inbound-email` trigger type) is delivered to
 # the email() handler in src/index.ts. It requires Cloudflare Email Routing to be

@@ -4,7 +4,7 @@
  * never imports an adapter; the two callers get their wiring here:
  *
  *   - `lazyBriefTriggerFor(db)`   the public read routes' trigger (mode 'lazy', `index.ts`);
- *   - `runBriefManually(env, db)` the operator's "Run now" (`cronSweeps.aiBrief.ts`, cadence 'manual').
+ *   - `runBriefManually(env, db)` the operator's "Run now" (the Operations registry (application/operations/groups), cadence 'manual').
  *
  * Both run the SAME budgeted runner (`runLeasedBriefStages`) behind the SAME Postgres day lease, so they can never
  * run a stage at once and spend the same Free-tier subrequest budget.

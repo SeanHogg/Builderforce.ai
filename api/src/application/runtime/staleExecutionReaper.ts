@@ -41,7 +41,7 @@ import { markReaperRequeued, wasReaperRequeued, parseCloudAgentRef, parseExecuto
 import { isSelfHealEligible, buildDurableStartBody, dispatchDurableStart } from './cloudSelfHeal';
 import { resolveParkAgeTimeoutMs, runParkAgeTimeoutSweep, type ParkAgeTimeoutResult } from '../maintenance/parkAgeTimeout';
 import { anyStale, LIVE_RUN_MAX_AGE_MS, probeStaleWork, REAP_BATCH_LIMIT, stalePredicates } from './staleExecutionProbe';
-import { signalPendingWork } from './cronWorkSignal';
+import { signalPendingWork } from '../operations/workIndicators';
 import { revokeRunPrincipalsForExecutions } from '../agentIdentity/agentRunIdentity';
 import { executionsWithPendingSteers, terminalExecutionsWithSteerRetries } from './lateSteerStore';
 import { settleLateSteersSafely } from './lateSteerFollowUp';

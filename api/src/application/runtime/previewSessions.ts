@@ -26,7 +26,7 @@ import { acrossTenants, scopedToTenant } from '../../infrastructure/database/ten
 import { isTerminalExecutionStatus } from './cloudDispatch';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { cronGateIsBound, signalPendingWork } from './cronWorkSignal';
+import { indicatorsBound, signalPendingWork } from '../operations/workIndicators';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
@@ -44,8 +44,8 @@ import type { Env } from '../../env';
  * Chosen: `max_instances = 25`, split 15 preview / ≥10 run.
  *
  *   • 25 is the ceiling we are willing to be billed for on a Containers-Paid account at
- *     this stage; container-seconds are the dearest unit on the platform (the same
- *     reasoning that puts `stageSandboxRunsMonthly` below `cloudRunsMonthly`).
+ *     this stage; container-seconds are the dearest unit on the platform (which is why
+ *     container time is its own metered allowance, `containerMinutesMonthlyPerSeat`).
  *   • 15 for preview because a preview instance is IDLE-heavy (it serves a phone
  *     refreshing a page), where a run instance is CPU-heavy; previews are the cheaper
  *     half of the same cap and are what a person watches in real time.
@@ -364,7 +364,7 @@ export function leaseNeedsSweep(lease: { lastSeenAt: Date | string; runStatus: s
 
 /** Best-effort: a failing probe must never fail the sweep — the floor still evicts. */
 async function signalWhileLeasesNeedSweep(env: Env, db: Db): Promise<void> {
-  if (!cronGateIsBound(env)) return;
+  if (!indicatorsBound(env)) return;
   try {
     // Joined to the run exactly as the sweep's own select is, so a lease the sweep can never see
     // (its execution is gone) is not counted and cannot hold the gate open. A deployment holds at

@@ -14,7 +14,7 @@ import { completeForTenant } from '../llm/tenantProxy';
 import { readProxyChoice } from '../llm/LlmProxyService';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { bareAddress } from '../shared/contactAddress';
-import { signalPendingWork } from '../runtime/cronWorkSignal';
+import { signalPendingWork } from '../operations/workIndicators';
 import { isDoNotContact } from '../marketing/suppression';
 import { createTickDispatchBudget, type TickDispatchBudget } from '../runtime/tickDispatchBudget';
 import { getMailboxConnection, readMailbox, sendFromMailbox, setMailboxMessageRead } from './mailboxService';

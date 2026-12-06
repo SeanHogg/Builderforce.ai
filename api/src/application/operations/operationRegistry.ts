@@ -46,7 +46,7 @@ export interface OperationContext {
   /** The ONE per-tenant dispatch ceiling for this run, shared by every operation that can start a billable run. */
   budget: TickDispatchBudget;
   /** Run-time parameters from a caller that is itself an operation (storage pressure re-runs `retention` at compressed windows). */
-  params?: { pressure?: number };
+  params?: { pressure?: number; noteIds?: string[] };
 }
 
 export interface OperationDef {

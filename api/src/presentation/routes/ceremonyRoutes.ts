@@ -43,7 +43,7 @@ import {
   concludeCeremonySession, recordCeremonyPresence, CEREMONY_TARGET_TYPE,
 } from '../../application/ceremony/concludeCeremony';
 import { ensureCeremonyMeeting } from '../../application/ceremony/ceremonyMeeting';
-import { signalPendingWork } from '../../application/runtime/cronWorkSignal';
+import { signalPendingWork } from '../../application/operations/workIndicators';
 import { syncCeremonyMinutesToCanvas } from '../../application/ceremony/ceremonyMinutesToCanvas';
 import { getActivityLog, recordActivity, resolveActorFromContext } from '../../application/activity/activityLog';
 import { isValidCron } from '../../domain/workflowSchedule';

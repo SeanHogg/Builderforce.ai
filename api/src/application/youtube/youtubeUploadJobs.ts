@@ -31,7 +31,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { credentials, youtubeUploads } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { signalPendingWork } from '../runtime/cronWorkSignal';
+import { signalPendingWork } from '../operations/workIndicators';
 import { isTerminalRefreshFailure } from '../integrations/oauthTokenVault';
 import {
   runYouTubeUploadTick,

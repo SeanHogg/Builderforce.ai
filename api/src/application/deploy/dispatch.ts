@@ -21,7 +21,7 @@ import type { AgentSpec, AgentSurface } from '@builderforce/agent-tools';
 import type { CompiledStep } from '../../domain/workflowGraph';
 import type { Db } from '../../infrastructure/database/connection';
 import { persistCompiledRun } from '../workflow/instantiateRun';
-import type { CronSignalEnv } from '../runtime/cronWorkSignal';
+import type { WorkIndicatorEnv } from '../operations/workIndicators';
 import { deploy, type DeployOptions, type DeployPlan } from './index';
 
 /**
@@ -50,7 +50,7 @@ export interface DispatchContext {
   dispatchCloudRun?: CloudRunDispatcher;
   deployOptions?: DeployOptions;
   /** Arms the next cron tick for the cloud workflow run a `workflow-node` deploy creates. */
-  env?: CronSignalEnv;
+  env?: WorkIndicatorEnv;
 }
 
 export type DispatchResult =

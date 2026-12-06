@@ -3,8 +3,9 @@
  * own.
  *
  * WHY NOT REGISTRY ENTRIES. Membership in `sweptTables.ts` grants a row-age DELETE and a
- * weekly `VACUUM FULL`. `creation_session_events` is user-visible canvas history: no row may
- * be aged out wholesale and none may be exclusively locked for a rewrite. What is safe is
+ * weekly `VACUUM FULL`. `creation_session_events` is user-visible canvas history: it is not a registry
+ * entry (no platform-wide age window, no exclusive-lock rewrite). Its rows age out only on the
+ * tenant's PLAN window, in `planHistoryRetention.ts`. What is safe is
  * shedding the FAT, unreachable part of a row, which
  * is what each entry below does — same idea as `tool_audit_events`' payload `redact`.
  *
@@ -12,7 +13,7 @@
  * no-op rather than a rewrite of every old page) and BOUNDED to {@link REDACT_BATCH_ROWS}
  * rows per run; a backlog drains over successive nightly ticks.
  *
- * Measured 2026-10-17 on core (504/512 MB): canvas command bodies 46 MB. (Run-step
+ * Measured 2026-10-17 on core, at its Neon storage ceiling: canvas command bodies 46 MB. (Run-step
  * payloads, 75 MB then, left core with the steps: `brain_chat_steps` on the operational
  * endpoint is row-aged by the swept-tables registry.) (Surplus snapshots are NOT capped here: the per-plan maxCreationSessionHistory cap is enforced by pruneHistory in creationSessionRoutes.)
  */

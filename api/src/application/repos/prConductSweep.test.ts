@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
-import { CRON_SWEEPS } from '../../cronSweeps';
+import { findOperation } from '../operations/operationRegistry';
 import { isConductedBySweep } from '../manager/triageStage';
 
 const source = (rel: string): string =>
   readFileSync(fileURLToPath(new URL(rel, import.meta.url).href), 'utf8');
 
 describe('PR conduct is its own registry sweep', () => {
-  it('registers pr-conduct as a frequent, dispatching sweep beside pr-merge', () => {
-    const sweep = CRON_SWEEPS.find((s) => s.key === 'pr-conduct');
-    expect(sweep?.cadence).toBe('frequent');
+  it('registers pr-conduct as an event, dispatching operation beside pr-merge', () => {
+    const sweep = findOperation('pr-conduct');
+    expect(sweep?.mode).toBe('event');
     expect(sweep?.dispatches).toBe(true);
   });
 

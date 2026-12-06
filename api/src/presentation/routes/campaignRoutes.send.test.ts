@@ -24,8 +24,8 @@ vi.mock('../../application/marketing/campaignEngine', async (importOriginal) => 
   startCampaign: vi.fn(),
   runCampaignBatch: vi.fn(),
 }));
-vi.mock('../../application/runtime/cronWorkSignal', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../application/runtime/cronWorkSignal')>()),
+vi.mock('../../application/operations/workIndicators', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../application/operations/workIndicators')>()),
   signalPendingWork: vi.fn(async () => undefined),
 }));
 vi.mock('../../application/observability/caughtErrorReporter', async (importOriginal) => ({
@@ -35,7 +35,7 @@ vi.mock('../../application/observability/caughtErrorReporter', async (importOrig
 
 import { errorHandler } from '../middleware/errorHandler';
 import { runCampaignBatch, startCampaign } from '../../application/marketing/campaignEngine';
-import { signalPendingWork } from '../../application/runtime/cronWorkSignal';
+import { signalPendingWork } from '../../application/operations/workIndicators';
 import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
 import { createGrowthRoutes } from './campaignRoutes';
 

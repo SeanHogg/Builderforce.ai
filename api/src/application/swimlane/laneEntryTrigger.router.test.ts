@@ -25,7 +25,7 @@ vi.mock('./evaluateAutoRun', async (importOriginal) => ({
 }));
 vi.mock('./laneCoordinatorEntry', () => ({ tryCoordinatorLaneEntry: vi.fn() }));
 vi.mock('./canonicalBoard', () => ({ findCanonicalBoard: vi.fn() }));
-vi.mock('../runtime/cronWorkSignal', () => ({ signalPendingWork: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../operations/workIndicators', () => ({ signalPendingWork: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../audit/ticketAuditService', () => ({ TicketAuditService: class {} }));
 vi.mock('../runtime/cloudAgentEngine', () => ({ recordCloudToolEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../runtime/dispatchCloudRun', () => ({ dispatchCloudRunForTask: vi.fn() }));

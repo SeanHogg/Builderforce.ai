@@ -376,7 +376,7 @@ describe('evaluateTaskAutoRun — the lane comes from the ROW, not the caller', 
     // Supplied so the token gate needs no lookup; the point under test is the lane.
     tenantTokens: {
       hasTokens: true, reason: null, usageToday: 0, dailyLimit: -1,
-      usageMonth: 0, monthlyLimit: -1, effectivePlan: 'pro' as const,
+      effectivePlan: 'pro' as const,
     },
   };
 
@@ -400,15 +400,15 @@ describe('evaluateTaskAutoRun — the lane comes from the ROW, not the caller', 
     const e = await evaluateTaskAutoRun(stubDb(rows(TaskStatus.IN_PROGRESS, 'auto')), noRuns, {
       ...args,
       tenantTokens: {
-        hasTokens: false, reason: 'monthly_exhausted', usageToday: 5, dailyLimit: 100,
-        usageMonth: 1_200_000, monthlyLimit: 1_000_000, effectivePlan: 'free',
+        hasTokens: false, reason: 'daily_exhausted', usageToday: 150, dailyLimit: 100,
+        effectivePlan: 'free',
       },
     });
     expect(e.reason).toBe('tenant_token_limit');
     expect(e.canRunNow).toBe(false);
     // The numbers travel with the verdict: "the plan ran out" is a different action
     // from every other gate, and the report has to be able to show why.
-    expect(e.tenantTokens).toMatchObject({ hasTokens: false, usageMonth: 1_200_000 });
+    expect(e.tenantTokens).toMatchObject({ hasTokens: false, usageToday: 150 });
     // A human "Run now" dispatches off `candidate`, which the token gate never clears.
     expect(e.candidate?.agentRef).toBe('lane-agent');
   });
@@ -475,7 +475,7 @@ describe('evaluateTaskAutoRun — a lifecycle-managed board', () => {
     tenantId: 1, projectId: 11, taskId: 1032, status: TaskStatus.TODO,
     tenantTokens: {
       hasTokens: true, reason: null, usageToday: 0, dailyLimit: -1,
-      usageMonth: 0, monthlyLimit: -1, effectivePlan: 'free' as const,
+      effectivePlan: 'free' as const,
     },
   };
 

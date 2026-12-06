@@ -6,7 +6,7 @@ import { requestRoleRun } from '../kanban/requestRoleRun';
 import { dispatchCloudRunForTask } from '../runtime/dispatchCloudRun';
 import { parseActAsRole } from '../runtime/cloudDispatch';
 import { evaluateExecutionApprovalGate } from '../runtime/executionApprovalGate';
-import { signalPendingWork } from '../runtime/cronWorkSignal';
+import { signalPendingWork } from '../operations/workIndicators';
 import { runInRequestScope } from '../shared/requestScope';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
@@ -41,7 +41,7 @@ vi.mock('../runtime/autoRunSkipLedger', () => ({
   emitAutoRunSkip: vi.fn().mockResolvedValue(undefined),
   recordAutoRunSkip: vi.fn().mockResolvedValue(true),
 }));
-vi.mock('../runtime/cronWorkSignal', () => ({ signalPendingWork: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../operations/workIndicators', () => ({ signalPendingWork: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../runtime/executionApprovalGate', () => ({ evaluateExecutionApprovalGate: vi.fn() }));
 vi.mock('../runtime/dispatchCloudRun', () => ({ dispatchCloudRunForTask: vi.fn() }));
 

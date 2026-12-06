@@ -29,7 +29,7 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { socialCampaignPosts, socialCampaigns } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { signalPendingWork } from '../runtime/cronWorkSignal';
+import { signalPendingWork } from '../operations/workIndicators';
 import { CAMPAIGN_DELIVERY_MAX_ATTEMPTS, failedDeliveryStatus } from '../shared/campaignDelivery';
 import { isArmed, isDone, isInFlight, mayEdit, mayStart, restingStatus } from '../shared/campaignLifecycle';
 import { uploadPercent } from '../youtube/youtubeResumableUpload';

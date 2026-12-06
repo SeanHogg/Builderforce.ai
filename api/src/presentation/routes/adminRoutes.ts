@@ -10,12 +10,9 @@ import { reportCaughtError } from '../../application/observability/caughtErrorRe
 import { parseBody, parseOptionalBody } from './requestBody';
 import {
   BroadcastBody,
-  CronControlBody,
-  CronForceRunBody,
   DiscountCodeCreateBody,
   DiscountCodePatchBody,
   FeedbackReviewBody,
-  ImageCreditsLimitBody,
   ImpersonationStartBody,
   LegalDocBody,
   LegalEnhanceBody,
@@ -66,10 +63,6 @@ import {
  * GET  /api/admin/errors               — recent API error log (last 200 entries)
  * GET  /api/admin/feedback             — cross-tenant product feedback roll-up
  * POST /api/admin/impersonate          — DEPRECATED alias of /impersonation/start (same use case)
- * GET  /api/admin/cron                 — scheduled sweeps + live KV work-gate state
- * POST /api/admin/cron/signal          — set the pending-work flag for the next tick
- * PATCH /api/admin/cron/:target        — enable/disable one scheduled sweep
- * POST /api/admin/cron/:target         — force-run a sweep / cadence group / all
  */
 import { Hono } from 'hono';
 import { and, desc, eq, gt, ilike, isNull, or, sql } from 'drizzle-orm';
@@ -166,12 +159,6 @@ import { createPlatformTenantApiKeyRoutes } from './tenantApiKeyRoutes';
 import { registerMemberCredentialRevocation } from './memberCredentialRevocationRoutes';
 import { changeMemberRole } from '../../application/tenant/memberRoleChange';
 import {
-  applyCronControls,
-  cronSweepEnabled,
-  readCronControls,
-  writeCronControl,
-} from '../../application/runtime/cronControls';
-import {
   amendActiveLegalDoc,
   enhanceLegalContent,
   getLegalCurrent,
@@ -190,17 +177,8 @@ import { magicLinkTokens } from '../../infrastructure/database/schema';
 import { sendAdminPasswordResetEmail } from '../../infrastructure/email/EmailService';
 import { sendTransactionalEmail } from '../../application/email/sendEmail';
 import { background } from '../middleware/background';
-import { runRetentionPurge } from '../../application/maintenance/retentionPurge';
+import { runOperation } from '../../application/operations/runOperation';
 import { isSafeRelationName, vacuumRelation } from '../../application/maintenance/tableMaintenance';
-import { CRON_SWEEPS } from '../../cronSweeps';
-import {
-  CADENCE_BY_CRON,
-  CRON_CADENCES,
-  resolveCronTarget,
-  runCronSweeps,
-} from '../../application/runtime/cronSweepRunner';
-import { evaluateCronGate, readScheduleStall, signalPendingWork } from '../../application/runtime/cronWorkSignal';
-import { createTickDispatchBudget } from '../../application/runtime/tickDispatchBudget';
 import { getPricingDraft, publishPricing, savePricingDraft } from '../../application/tenant/pricingConfiguration';
 import {
   listManagedAgentHostRequests,
@@ -1255,7 +1233,6 @@ export function createAdminRoutes(): Hono<HonoEnv> {
         t.token_daily_limit_override AS "tenantUsageOverride",
         t.paid_overflow_daily_cap AS "paidOverflowDailyCap",
         t.premium_daily_cap AS "premiumDailyCap",
-        t.image_credits_daily_limit AS "imageCreditsDailyLimit",
         t.premium_override AS "premiumOverride",
         d.code AS "discountCode",
         d.percent_off AS "discountPercentOff",
@@ -1428,51 +1405,6 @@ export function createAdminRoutes(): Hono<HonoEnv> {
   });
 
   // -------------------------------------------------------------------------
-  // PATCH /api/admin/tenants/:id/image-credits-limit
-  // Body: { imageCreditsDailyLimit: number | null }  (credits = returned images)
-  //   null → clear override (plan default: free 10 / pro 1000 / teams 5000)
-  //   -1   → unlimited (gate skipped)
-  //   >= 0 → explicit images/day ceiling
-  // Metered independently of the text token cap (migration 0131).
-  // -------------------------------------------------------------------------
-  router.patch('/tenants/:id/image-credits-limit', async (c) => {
-    const tenantId = Number(c.req.param('id'));
-    if (!tenantId) return c.json({ error: 'Invalid tenant id' }, 400);
-
-    const body = await parseBody(c, ImageCreditsLimitBody);
-    const value = body.imageCreditsDailyLimit;
-    if (value !== null && value !== undefined) {
-      if (!Number.isInteger(value) || value < -1) {
-        return c.json({
-          error: 'imageCreditsDailyLimit must be null, -1 (unlimited), or a non-negative integer',
-        }, 400);
-      }
-    }
-    const next = value === undefined ? null : value;
-
-    const db = requestDb(c);
-    const [before] = await db.select({ prev: tenants.imageCreditsDailyLimit }).from(tenants).where(eq(tenants.id, tenantId));
-    const [updated] = await db
-      .update(tenants)
-      .set({ imageCreditsDailyLimit: next, updatedAt: new Date() })
-      .where(eq(tenants.id, tenantId))
-      .returning({ id: tenants.id, imageCreditsDailyLimit: tenants.imageCreditsDailyLimit });
-
-    if (!updated) return c.json({ error: 'Tenant not found' }, 404);
-    await invalidateTenantPlan(c.env, tenantId);
-
-    await writeAudit(db, 'IMAGE_CREDITS_LIMIT_CHANGED', c.get('userId') as string, {
-      tenantId,
-      metadata: { from: before?.prev ?? null, to: updated.imageCreditsDailyLimit },
-      ipAddress: getClientIp(c),
-    }).catch((error) => {
-      reportCaughtError(error, { source: "presentation/routes/adminRoutes.ts", operation: "createAdminRoutes" });
-    });
-
-    return c.json({ id: updated.id, imageCreditsDailyLimit: updated.imageCreditsDailyLimit });
-  });
-
-  // -------------------------------------------------------------------------
   // PATCH /api/admin/tenants/:id/premium-override
   // Body: { premiumOverride: boolean }
   //   true  → premium routing (top PREMIUM-tier models + extended vendor timeout)
@@ -1573,7 +1505,8 @@ export function createAdminRoutes(): Hono<HonoEnv> {
     const body = await parseOptionalBody(c, MaintenanceBody);
     const actorId = c.get('userId') as string | undefined;
     if (body.action === 'purge_expired') {
-      await runRetentionPurge(c.env as Env);
+      const purge = await runOperation('retention', { env: c.env as Env, db: requestDb(c), actorUserId: actorId ?? null, trigger: 'manual' });
+      if (!purge.ok) return failResponse(c, new InternalError('Retention purge failed', { cause: new Error(purge.summary ?? 'unknown') }), { source: 'presentation/routes/adminRoutes.ts', operation: 'purgeExpired' });
       await writeAdminAudit(requestDb(c), 'SYSTEM_HEALTH_PURGE_EXPIRED', actorId ?? null, {
         metadata: { target: 'both', retentionPolicy: true }, ipAddress: getClientIp(c),
       });
@@ -1597,184 +1530,6 @@ export function createAdminRoutes(): Hono<HonoEnv> {
       metadata: { target: body.target, table: body.table ?? null }, ipAddress: getClientIp(c),
     });
     return c.json({ ok: true, action: body.action, target: body.target, table: body.table ?? null });
-  });
-
-  // -------------------------------------------------------------------------
-  // GET /api/admin/cron — what the platform has scheduled, plus the LIVE state of
-  // the KV work-gate that decides whether the every-5-minute tick runs at all.
-  //
-  // Deliberately NOT cached (contra the default for read endpoints): it reads KV
-  // only — no Neon round-trip, so there is no cost to serve — and its entire
-  // purpose is to show the CURRENT gate decision. A cache would hide exactly the
-  // state it exists to reveal.
-  // -------------------------------------------------------------------------
-  router.get('/cron', async (c) => {
-    const env = c.env as Env;
-    const nowMs = Date.now();
-    // Read-only: evaluateCronGate never writes, so inspecting the gate cannot
-    // consume a pending-work signal or move the floor timestamp.
-    // Both reads are KV-only, so the "no Neon round-trip" property above still holds
-    // with the stall report added.
-    const [gate, controls, stall] = await Promise.all([
-      evaluateCronGate(env, nowMs),
-      readCronControls(env),
-      readScheduleStall(env),
-    ]);
-    return c.json({
-      now: new Date(nowMs).toISOString(),
-      gate: {
-        /** What the next frequent tick would do if it fired right now. */
-        wouldRun: gate.run,
-        reason: gate.reason,
-        floorDue: gate.floorDue,
-        floorIntervalMs: gate.floorIntervalMs,
-        floorIntervalOverridden: Boolean(env.CRON_FLOOR_INTERVAL_MS),
-        lastFloorSweepAt: gate.lastFloorMs ? new Date(gate.lastFloorMs).toISOString() : null,
-        nextFloorDueAt: gate.lastFloorMs
-          ? new Date(gate.lastFloorMs + gate.floorIntervalMs).toISOString()
-          : null,
-        /** Earliest armed schedule, and how it reads against the clock. `stuck` means
-         *  the gate is correctly declining to re-open on an ancient due time — the row
-         *  is not being cleared by any sweep and only the floor still runs it. */
-        nextDueAt: gate.nextDueMs ? new Date(gate.nextDueMs).toISOString() : null,
-        dueState: gate.dueState,
-        /** Unbound KV = the gate fails open and every tick runs the fan-out. */
-        kvBound: Boolean(env.AUTH_CACHE_KV),
-      },
-      /** Non-null = scheduled work is JAMMED, not idle: armed rows overdue by more than
-       *  a floor interval that every sweep has already had its chance at. */
-      scheduleStall: stall && {
-        jammedSince: new Date(stall.firstDetectedMs).toISOString(),
-        observedAt: new Date(stall.observedMs).toISOString(),
-        observations: stall.observations,
-        tables: stall.tables.map((entry) => ({
-          table: entry.table,
-          dueAt: new Date(entry.dueAtMs).toISOString(),
-          overdueMs: entry.overdueMs,
-        })),
-      },
-      cadences: CRON_CADENCES.map((cadence) => ({
-        cadence,
-        cron: Object.entries(CADENCE_BY_CRON).find(([, v]) => v === cadence)?.[0] ?? null,
-        sweeps: CRON_SWEEPS.filter((s) => s.cadence === cadence).length,
-      })),
-      sweeps: CRON_SWEEPS.map((s) => ({
-        key: s.key,
-        cadence: s.cadence,
-        description: s.description,
-        dispatches: Boolean(s.dispatches),
-        available: s.available ? s.available(env) : true,
-        enabled: cronSweepEnabled(controls, s.key),
-      })),
-      controlsPersisted: Boolean(env.AUTH_CACHE_KV),
-    });
-  });
-
-  // One switch per registry entry. Disabled sweeps are skipped by both real cron
-  // ticks and force-runs; no restart/deploy is required to resume them.
-  router.patch('/cron/:target', async (c) => {
-    const env = c.env as Env;
-    const target = c.req.param('target');
-    const sweep = CRON_SWEEPS.find((candidate) => candidate.key === target);
-    if (!sweep) return c.json({ error: `Unknown cron sweep '${target}'.` }, 404);
-    const body = await parseOptionalBody(c, CronControlBody);
-    if (typeof body.enabled !== 'boolean') return c.json({ error: 'enabled must be a boolean.' }, 400);
-    try {
-      await writeCronControl(env, target, body.enabled);
-    } catch (error) {
-      return c.json({ error: error instanceof Error ? error.message : 'Could not persist cron control.' }, 503);
-    }
-    await writeAdminAudit(requestDb(c), 'CRON_CONTROL_CHANGED', (c.get('userId') as string | undefined) ?? null, {
-      metadata: { sweep: target, enabled: body.enabled },
-      ipAddress: getClientIp(c),
-    });
-    return c.json({ key: target, enabled: body.enabled });
-  });
-
-  // -------------------------------------------------------------------------
-  // POST /api/admin/cron/signal — set the KV pending-work flag so the NEXT real
-  // cron tick runs the Postgres fan-out instead of skipping. This exercises the
-  // gate itself (the force-run below deliberately bypasses it), which is the only
-  // way to confirm end-to-end that a signalled tick actually wakes and dispatches.
-  //
-  // MUST stay registered before `/cron/:target` so the static path wins the match.
-  // -------------------------------------------------------------------------
-  router.post('/cron/signal', async (c) => {
-    const env = c.env as Env;
-    if (!env.AUTH_CACHE_KV) {
-      return c.json({ error: 'AUTH_CACHE_KV is not bound — the work-gate fails open and every tick already runs.' }, 409);
-    }
-    await signalPendingWork(env);
-    const gate = await evaluateCronGate(env, Date.now());
-    await writeAdminAudit(requestDb(c), 'CRON_SIGNAL_WORK', (c.get('userId') as string | undefined) ?? null, {
-      ipAddress: getClientIp(c),
-    });
-    return c.json({ ok: true, gate: { wouldRun: gate.run, reason: gate.reason } });
-  });
-
-  // -------------------------------------------------------------------------
-  // POST /api/admin/cron/:target — force-run scheduled work NOW. `:target` is a
-  // sweep key, a cadence group (frequent | daily | weekly-mon | weekly-fri | manual), or
-  // `all`. Body: { timeoutMs? }. `manual` sweeps are never dispatched by a cron tick.
-  //
-  // WHY: Cloudflare delivers crons to scheduled(), never to a URL, so before this
-  // route a change to any cron-path sweep could only be observed by waiting out
-  // the work-gate — and the wait is worse than the 5-minute trigger suggests,
-  // because signalPendingWork only fires when a ticket actually passes its gates,
-  // so a board of stalled tickets signals nothing and falls through to the
-  // 30-minute floor. The manual "Run manager now" button is not a substitute: it
-  // takes the shouldDispatch = true branch, a different path from the cron one.
-  //
-  // The sweeps invoked are the SAME registry entries scheduled() dispatches, with
-  // one shared per-tenant dispatch budget, exactly as a real tick has. It does NOT
-  // touch the gate's KV state: stamping the floor here would push the next real
-  // floor sweep out by a full interval, i.e. the diagnostic would delay the work
-  // it was run to observe. Audited.
-  // -------------------------------------------------------------------------
-  router.post('/cron/:target', async (c) => {
-    const env = c.env as Env;
-    const target = c.req.param('target');
-    const resolved = resolveCronTarget(CRON_SWEEPS, target);
-    if (!resolved) {
-      return c.json({
-        error: `Unknown cron target '${target}'. Use a sweep key, a cadence (${CRON_CADENCES.join(' | ')}), or 'all'.`,
-        sweeps: CRON_SWEEPS.map((s) => s.key),
-      }, 404);
-    }
-    if (resolved.sweeps.length === 0) {
-      return c.json({ error: `No sweeps are registered for '${target}'.` }, 404);
-    }
-    const body = await parseOptionalBody(c, CronForceRunBody);
-    const budget = createTickDispatchBudget();
-    const started = Date.now();
-    const controls = await readCronControls(env);
-    const controlledSweeps = applyCronControls(resolved.sweeps, controls);
-    const results = await runCronSweeps(controlledSweeps, { env, db: requestDb(c), budget, controls }, {
-      timeoutMs: body.timeoutMs,
-      // A sweep past its deadline keeps running after we answer; without this the
-      // isolate would cancel it when the request ends and the force-run would
-      // silently truncate real work.
-      keepAlive: (p) => c.executionCtx.waitUntil(p),
-    });
-    await writeAdminAudit(requestDb(c), 'CRON_FORCE_RUN', (c.get('userId') as string | undefined) ?? null, {
-      metadata: {
-        target,
-        kind: resolved.kind,
-        sweeps: resolved.sweeps.map((s) => s.key),
-        failed: results.filter((r) => !r.ok).map((r) => r.key),
-        timedOut: results.filter((r) => r.timedOut).map((r) => r.key),
-      },
-      ipAddress: getClientIp(c),
-    });
-    return c.json({
-      target,
-      kind: resolved.kind,
-      ranAt: new Date(started).toISOString(),
-      totalMs: Date.now() - started,
-      /** Billable runs this forced pass actually started, across all tenants. */
-      dispatchesReserved: budget.total(),
-      results,
-    });
   });
 
   // -------------------------------------------------------------------------

@@ -23,7 +23,7 @@
  * while a submission is pending. None of them can reach a run 30 days old.
  *
  * `result` and `error_message` are NOT blanked, only capped at ~1 KB on a terminal run past
- * 30 days (they were 8 + 7 MB of a database at its 512 MB ceiling). A person opening a month-old
+ * 30 days (they were 8 + 7 MB of a database at its storage ceiling). A person opening a month-old
  * run still sees how it ended; the full body is what no reader of a run that old reaches.
  *
  * The run itself is never deleted, so DORA, the ticket lifecycle ledger and usage

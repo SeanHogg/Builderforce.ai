@@ -76,6 +76,7 @@ import type { Execution } from '../../domain/execution/Execution';
 import type { Env, HonoEnv } from '../../env';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { requireFeature } from '../middleware/featureGate';
+import { planLimitRefusal } from '../middleware/planLimitRefusal';
 import type { Db } from '../../infrastructure/database/connection';
 import { executions, projectRepositories, projects, specs, tasks, tenants, toolAuditEvents, usageSnapshots } from '../../infrastructure/database/schema';
 import { runTelemetryDatabase } from '../../application/shared/runTelemetryDatabase';
@@ -1176,6 +1177,7 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
     }
     // Admission (a live run / the concurrent cap) -> 409 / 429; a billing entitlement a person cannot click past -> 402, as Run now answers it.
     if (followUp.kind === 'refused' && followUp.admission) return admissionRefusalToResponse(c, followUp.admission);
+    if (followUp.kind === 'refused' && followUp.refusal) return planLimitRefusal(c, followUp.refusal);
     if (followUp.kind === 'refused') return c.json({ error: followUp.message, reason: followUp.reason },
       followUp.reason === 'ticket_branch_unavailable' ? 409 : 402);
     return c.json({ ok: true, rerun: { executionId: followUp.executionId, dispatch: followUp.dispatch } });

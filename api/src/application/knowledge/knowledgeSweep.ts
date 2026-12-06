@@ -1,6 +1,6 @@
 /**
  * knowledgeSweep — the age sweep of pack sync's storage (PRD 41 A11 rules 4a-4b), run daily by the cron sweep
- * `knowledge-storage` (cronSweeps.ts):
+ * `knowledge-storage` (the Operations registry (application/operations/groups)):
  *
  *   orphan bundles   a bundle object older than `minAgeMs` that no `knowledge_extracted_index` row names. A pack
  *                    writes its bundle BEFORE its transaction commits, so a failed or rolled-back pack leaves one;

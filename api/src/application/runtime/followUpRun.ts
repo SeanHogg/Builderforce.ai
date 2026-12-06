@@ -24,6 +24,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { RuntimeService } from './RuntimeService';
 import { buildFollowUpPayload } from './cloudDispatch';
 import { evaluateExecutionApprovalGate } from './executionApprovalGate';
+import type { PlanLimitRefusalInput } from '@builderforce/spend-contract';
 import { checkTenantTokenGate } from '../llm/tenantTokenAvailability';
 import { enforceCloudRunCap, type CloudRunCapResult } from './cloudRunLedger';
 import { startDispatchedExecution, type ExecutionTaskRow, type SubmittedExecution } from './dispatchCloudRun';
@@ -79,7 +80,14 @@ export type FollowUpRunOutcome =
   | { kind: 'awaiting_approval'; approvalId: string; reason: string }
   /** `admission` is set when the refusal is run admission (a live run on the ticket, the
    *  concurrent cap) rather than a billing entitlement - the route answers 409 / 429, not 402. */
-  | { kind: 'refused'; reason: FollowUpEntitlementRefusal | AdmissionRefusal['code'] | CloudStartRefusal['reason']; message: string; admission?: AdmissionRefusal };
+  | {
+    kind: 'refused';
+    reason: FollowUpEntitlementRefusal | AdmissionRefusal['code'] | CloudStartRefusal['reason'];
+    message: string;
+    admission?: AdmissionRefusal;
+    /** Set for a token / spend allowance refusal: the route answers it with `planLimitRefusal` (402). */
+    refusal?: PlanLimitRefusalInput;
+  };
 
 const refusedByAdmission = (admission: AdmissionRefusal): FollowUpRunOutcome =>
   ({ kind: 'refused', reason: admission.code, message: admission.message, admission });
@@ -107,7 +115,7 @@ export async function startFollowUpRun(
 
   // (1) Entitlements — before any row exists.
   const tokenBlock = await checkTenantTokenGate(db, tenantId, { actingUserId: actingUserIdFor(submittedBy) }, env);
-  if (tokenBlock) return { kind: 'refused', reason: 'tenant_token_limit', message: tokenBlock.error };
+  if (tokenBlock) return { kind: 'refused', reason: 'tenant_token_limit', message: tokenBlock.code, refusal: tokenBlock };
 
   // On-prem runs execute on the user's own machine and are unlimited by policy, so only
   // a cloud-bound follow-up is held to the cloud-run cap (same rule as the dispatcher).

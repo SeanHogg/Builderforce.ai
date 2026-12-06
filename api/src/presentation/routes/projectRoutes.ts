@@ -22,6 +22,7 @@ import { agentHostProjects, agentHosts, objectiveLinks, objectives, projectInsig
 import { nullableDateParam } from './queryParams';
 import { relayToRoom } from './realtimeRelay';
 import { buildPlanLimitsGuard } from '../middleware/planLimitsGuard';
+import { planLimitRefusal } from '../middleware/planLimitRefusal';
 import { AGENT_HOST_BASE_PATH, legacyAliasNotice } from '../middleware/legacyAlias';
 import { agentHostInTenant, invalidateAgentHostDirectory, listAgentHostDirectory } from '../../application/agentHost/agentHostDirectory';
 import { companyInTenant } from '../../application/companies/companyDirectory';
@@ -681,7 +682,7 @@ export function createProjectRoutes(projectService: ProjectService, db: Db): Hon
 
     const guard = buildPlanLimitsGuard(db, c.env as Env);
     const limitErr = await guard.checkProjectLimit(tenantId);
-    if (limitErr) return c.json(limitErr, 402);
+    if (limitErr) return planLimitRefusal(c, limitErr);
 
     const assignment = await resolveSourceControlAssignment(tenantId, {
       sourceControlIntegrationId: body.sourceControlIntegrationId,

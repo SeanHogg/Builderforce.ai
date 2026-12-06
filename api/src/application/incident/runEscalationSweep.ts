@@ -16,7 +16,7 @@ import { eq } from 'drizzle-orm';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { prodIncidents } from '../../infrastructure/database/schema';
 import { EscalationService } from './EscalationService';
-import { signalPendingWorkIfDueWithin } from '../runtime/cronWorkSignal';
+import { signalPendingWorkIfDueWithin } from '../operations/workIndicators';
 import type { Env } from '../../env';
 
 export interface EscalationSweepResult {

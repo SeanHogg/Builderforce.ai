@@ -51,7 +51,7 @@ import { broadcastRoom, creationSessionRoomName } from '../../infrastructure/rel
 import { fireEventTriggers } from '../workflow/eventTriggers';
 import { generateTriggerToken } from '../../domain/workflowTriggers';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { signalPendingWork } from '../runtime/cronWorkSignal';
+import { signalPendingWork } from '../operations/workIndicators';
 import { freshMailboxToken, toTriageMessages } from './mailboxService';
 import { watchDrainNeedsWrite } from './mailboxSweepWrites';
 import { backedOffConnections, clearArmBackoff, recordArmFailure } from './armBackoff';

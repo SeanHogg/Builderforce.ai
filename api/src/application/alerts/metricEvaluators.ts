@@ -89,13 +89,13 @@ export async function evaluateMetric(
       return { value: await tokenSpendUsd(db, tenantId, since, projectId) };
 
     case 'token_spend_pct_of_cap': {
-      // Month-to-date token usage as a % of the plan's monthly token cap. Tenant
-      // grain only (the cap is a tenant allowance); unlimited plan → null (skip).
+      // Month-to-date AI credits spent as a % of the plan's monthly credit allowance. Tenant
+      // grain only (the allowance is a tenant one); unlimited plan → null (skip).
       const now = new Date();
       const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
       const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
       const snap = await buildConsumptionSnapshot(db, tenantId, monthStart, monthEnd, env);
-      const meter = snap.meters.find((m) => m.key === 'ai_tokens');
+      const meter = snap.meters.find((m) => m.key === 'ai_credits');
       if (!meter || meter.unlimited) return { value: null };
       return { value: meter.percentUsed };
     }

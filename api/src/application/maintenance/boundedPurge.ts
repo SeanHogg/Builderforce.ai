@@ -28,7 +28,7 @@ export const PURGE_BATCH_ROWS = 25_000;
 
 /**
  * Max rows one UPDATE-based redaction rewrites. An UPDATE leaves a dead tuple per row until
- * autovacuum reclaims it, so on a database at its storage cap (core 504/512 MB) a 25k-row
+ * autovacuum reclaims it, so on a database at its storage cap (core was at 504 MB of its ceiling) a 25k-row
  * rewrite bloats before it shrinks; 5k keeps the transient overshoot small and a backlog
  * still drains over successive nightly ticks.
  */

@@ -22,13 +22,13 @@ import { projectManagerConfigs, pullRequests } from '../../infrastructure/databa
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { mergeQueueOptInOn } from '../repos/mergeQueueOptIn';
-import { cronGateIsBound, signalPendingWork, type CronSignalEnv } from '../runtime/cronWorkSignal';
+import { indicatorsBound, signalPendingWork, type WorkIndicatorEnv } from '../operations/workIndicators';
 import type { IngestResult } from './ingestRepoCiEvent';
 import { taskHasBoundMergeGrant } from '../runtime/mergeGrants';
 
 /** Does this ingest result describe a verdict on a ticket's open PR? Returns whether it signalled. */
 export async function signalMergeQueueOnCiResult(
-  env: CronSignalEnv,
+  env: WorkIndicatorEnv,
   db: Db,
   res: Pick<IngestResult, 'taskId' | 'tenantId' | 'buildStatus'>,
 ): Promise<boolean> {
@@ -36,7 +36,7 @@ export async function signalMergeQueueOnCiResult(
   // merges — PRD 48 §4.3 — so every verdict on a queued PR is the sweep's to act on.)
   if (res.taskId == null || res.tenantId == null) return false;
   if (res.buildStatus == null || res.buildStatus === 'pending') return false;
-  if (!cronGateIsBound(env)) return false;
+  if (!indicatorsBound(env)) return false;
   try {
     const [open] = await db
       .select({ id: pullRequests.id })

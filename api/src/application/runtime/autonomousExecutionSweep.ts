@@ -441,8 +441,6 @@ export async function runAutonomousExecutionSweep(
                 reason: availability.reason,
                 usageToday: availability.usageToday,
                 dailyLimit: availability.dailyLimit,
-                usageMonth: availability.usageMonth,
-                monthlyLimit: availability.monthlyLimit,
                 effectivePlan: availability.effectivePlan,
               },
             } : {}),

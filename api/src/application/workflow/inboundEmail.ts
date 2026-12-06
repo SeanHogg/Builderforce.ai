@@ -13,11 +13,12 @@
 
 import { eq } from 'drizzle-orm';
 import { buildDatabase } from '../../infrastructure/database/connection';
+import { workerEnv } from '../shared/workerEnv';
 import { workflowTriggers } from '../../infrastructure/database/schema';
 import { fireAddressedTrigger } from './fireAddressedTrigger';
-import type { CronSignalEnv } from '../runtime/cronWorkSignal';
+import type { WorkIndicatorEnv } from '../operations/workIndicators';
 
-export interface InboundEmailEnv extends CronSignalEnv {
+export interface InboundEmailEnv extends WorkIndicatorEnv {
   NEON_DATABASE_URL: string;
 }
 
@@ -54,7 +55,7 @@ export async function handleInboundEmail(
   const token = tokenFromAddress(message.to);
   if (!token) return { ok: false, error: 'no trigger token in recipient address' };
 
-  const db = buildDatabase(env as unknown as Parameters<typeof buildDatabase>[0]);
+  const db = buildDatabase(workerEnv(env));
   const [row] = await db.select().from(workflowTriggers).where(eq(workflowTriggers.token, token));
   if (!row || !row.enabled || row.triggerType !== 'inbound-email') {
     return { ok: false, error: 'unknown or disabled inbound-email trigger' };

@@ -92,7 +92,7 @@ import { CONTROL_NODE_HANDLERS } from './nodes/control';
 import { AI_NODE_HANDLERS } from './nodes/ai';
 import { IO_NODE_HANDLERS } from './nodes/io';
 import { bulkUpdateById, type BulkUpdateRow } from '../../infrastructure/database/bulkUpdate';
-import { signalPendingWork, signalPendingWorkIfDueWithin } from '../runtime/cronWorkSignal';
+import { signalPendingWork, signalPendingWorkIfDueWithin } from '../operations/workIndicators';
 
 /** Default per-cron-tick budget of tasks to execute across all cloud workflows. */
 const DEFAULT_TASK_BUDGET = 50;

@@ -5,6 +5,8 @@ import type { Env } from '../../env';
 import { accountLedger } from '../kernel/accountLedger';
 import { CONTAINER_MINUTES } from '../kernel/denominations';
 import { workspaceAccount } from '../kernel/ledgerAccount';
+import { containerMinutesGate } from '../credits/containerMinutesGate';
+import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 /**
  * Container time, as a ledger spend.
@@ -76,11 +78,29 @@ const containerLedger = accountLedger(CONTAINER_MINUTES, 'container-minutes');
 export async function recordContainerMinutes(db: Db, env: Env, span: ContainerSpan): Promise<boolean> {
   const tenantId = await tenantOfContainerInstance(db, span.instance);
   if (tenantId === null) return false;
-  return containerLedger.debit(db, env, workspaceAccount(tenantId), {
+  const spanReference = `container:${span.instance}:${span.startedAtMs}`;
+  const recorded = await containerLedger.debit(db, env, workspaceAccount(tenantId), {
     tenantId,
     amount: span.minutes,
-    reference: `container:${span.instance}:${span.startedAtMs}`,
+    reference: spanReference,
     memo: `${span.kind} container, ${span.minutes} min`,
     metadata: { kind: span.kind, instance: span.instance, startedAtMs: span.startedAtMs, stoppedAtMs: span.stoppedAtMs },
   });
+  if (recorded) await settleOverage(db, env, tenantId, span.minutes, spanReference);
+  return recorded;
+}
+
+/**
+ * Minutes past the plan allowance cost credits: charge the recorded span's overage under
+ * the span's own reference (so a redelivery cannot charge twice). A failure is reported, not
+ * thrown: the span is already recorded, and the overage is recoverable from the ledger.
+ */
+async function settleOverage(db: Db, env: Env, tenantId: number, minutes: number, spanReference: string): Promise<void> {
+  try {
+    await containerMinutesGate.settleSpan(db, env, { tenantId, minutes, spanReference });
+  } catch (error) {
+    reportCaughtError(error, {
+      source: 'application/runtime/containerMinutes.ts', operation: 'settleOverage', context: { tenantId, spanReference },
+    });
+  }
 }

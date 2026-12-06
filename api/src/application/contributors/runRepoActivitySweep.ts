@@ -90,7 +90,7 @@ async function syncRepoActivity(
  * watermark moves only when the poll actually SAW activity. A cold/unbound KV falls back
  * to the watermark, so the cadence degrades to the old one rather than to every tick.
  */
-export async function runRepoActivitySweep(env: Env, db: Db = buildDatabase(env as unknown as Parameters<typeof buildDatabase>[0])): Promise<RepoActivitySweepResult> {
+export async function runRepoActivitySweep(env: Env, db: Db = buildDatabase(env)): Promise<RepoActivitySweepResult> {
   const secret = integrationCredentialSecret(env);
   const now = new Date();
 
@@ -146,7 +146,7 @@ export async function runRepoActivitySweep(env: Env, db: Db = buildDatabase(env 
   await stamps.save();
 
   // NOT logged here: the cron runner owns the `[cron:<key>]` line and only emits it
-  // when there was something to say (see cronSweeps.ts). This used to print on every
+  // when there was something to say (see the Operations registry (application/operations/groups)). This used to print on every
   // tick, 288 times a day, whether or not a repo was due.
   return { due: due.length, synced, inserted, errors };
 }

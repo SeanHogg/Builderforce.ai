@@ -1,13 +1,12 @@
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
- * Hourly cost-alert sweep (A5): daily-spend spikes and per-run cost outliers, raised as
+ * Cost-alert sweep (A5): daily-spend spikes and per-run cost outliers, raised as
  * system alerts over the shared Slack + email path with a cooldown (`raiseSystemAlert`).
  * Rules and thresholds: `costAlertRules.ts`.
  *
- * CADENCE. Registered on the `frequent` tick (every 5 min when work is pending, at least
- * every 30 min otherwise) and gated to once per UTC hour by a KV claim, because the cron
- * triggers carry no hourly expression. Without KV the gate is open and the cooldowns
- * alone keep a repeat from re-notifying.
+ * CADENCE. An `event` operation: the usage write that can cross a threshold runs it. There is
+ * no hour marker (O10) — the per-alert cooldowns alone keep a repeat from re-notifying, and
+ * a non-atomic claim could neither prevent nor detect a double run.
  *
  * COST OF THE READS. The 14-day spend baseline changes once a day, so it is computed
  * once per UTC day and cached; the hourly statement scans TODAY's usage rows only. The
@@ -23,7 +22,7 @@ import { usageDatabaseOf } from '../llm/usageLedger';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
 import { resultRows } from '../kernel/metricRollup';
 import {
-  costAlertHourKey, isRunCostOutlier, runCostOutlierMessage, spendSpikeMessage, spendSpikeVerdict,
+  isRunCostOutlier, runCostOutlierMessage, spendSpikeMessage, spendSpikeVerdict,
   RUN_OUTLIER_MULTIPLIER, SPEND_BASELINE_DAYS,
 } from './costAlertRules';
 import { runOutlierStatement } from './runOutlierStatement';
@@ -38,20 +37,9 @@ const OUTLIER_LOOKBACK_HOURS = 2;
 const OUTLIER_ROW_LIMIT = 200;
 
 interface CostAlertSweepResult {
-  ran: boolean;
   tenants: number;
   spikes: number;
   outliers: number;
-}
-
-/** Claim this UTC hour. False when another tick already ran it. */
-async function claimHour(env: Env, nowMs: number): Promise<boolean> {
-  const kv = env.AUTH_CACHE_KV;
-  if (!kv) return true;
-  const key = costAlertHourKey(nowMs);
-  if (await kv.get(key)) return false;
-  await kv.put(key, '1', { expirationTtl: 2 * 3_600 });
-  return true;
 }
 
 /** tenant → its previous {@link SPEND_BASELINE_DAYS} daily totals (USD), days with spend only. */
@@ -126,8 +114,7 @@ async function sweepRunOutliers(env: Env, db: Db, nowMs: number): Promise<number
 }
 
 export async function runCostAlertSweep(env: Env, db: Db, nowMs: number = Date.now()): Promise<CostAlertSweepResult> {
-  if (!(await claimHour(env, nowMs))) return { ran: false, tenants: 0, spikes: 0, outliers: 0 };
-  const result: CostAlertSweepResult = { ran: true, tenants: 0, spikes: 0, outliers: 0 };
+  const result: CostAlertSweepResult = { tenants: 0, spikes: 0, outliers: 0 };
   // Each half isolated: a failed spend read must not hide a run outlier, or vice versa.
   try {
     Object.assign(result, await sweepSpendSpikes(env, db, nowMs));

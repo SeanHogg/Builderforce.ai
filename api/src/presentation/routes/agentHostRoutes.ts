@@ -76,6 +76,7 @@ import type { AgentHostService } from '../../application/agentHost/AgentHostServ
 import { classifyContextFiles, normalizeMachineProfile } from './agentHostAssignmentContext';
 import { ExecutionStatus, TenantRole } from '../../domain/shared/types';
 import { buildPlanLimitsGuard } from '../middleware/planLimitsGuard';
+import { planLimitRefusal } from '../middleware/planLimitRefusal';
 import { bumpTenantAgentHostCount } from '../../application/tenant/tenantResourceCounts';
 import { resolveScheduledAgentBinding } from '../../application/agentHost/scheduledAgentBinding';
 import {
@@ -392,7 +393,7 @@ export function createAgentHostRoutes(db: Db, agentHostService: AgentHostService
 
     const guard = buildPlanLimitsGuard(db, c.env as Env);
     const limitErr = await guard.checkAgentHostLimit(tenantId);
-    if (limitErr) return c.json(limitErr, 402);
+    if (limitErr) return planLimitRefusal(c, limitErr);
 
     const slug    = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     // BuilderForce Agent key. Legacy already-issued `clk_*` keys still authenticate

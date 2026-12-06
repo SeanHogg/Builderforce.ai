@@ -52,7 +52,7 @@ import { TicketParticipantsService } from '../kanban/ticketParticipants';
 import { buildRoleRunPayload, requestRoleRun, type RoleRunRequest } from '../kanban/requestRoleRun';
 import { composeDispatcherLabel } from '../runtime/dispatcherLabel';
 import { roleDisplayName } from '../kanban/roleCatalog';
-import { signalPendingWork } from '../runtime/cronWorkSignal';
+import { signalPendingWork } from '../operations/workIndicators';
 import { createExecutionReadMemo } from '../runtime/executionReadMemo';
 import { currentRequestScope } from '../shared/requestScope';
 import { mutationCanTriggerLaneEntry, type LaneEntryInputs } from './laneEntryChange';
@@ -325,7 +325,7 @@ export async function maybeAutoRunOnLaneEntry(
     // the live kickoff below is dropped by an evicted isolate — the exact
     // stranded-run case autonomousExecutionSweep exists to rescue. Never from the
     // fan-out itself (see shouldSignalCronGate). Best-effort KV put; the 30-min floor
-    // sweep backstops a lost signal. See cronWorkSignal.ts.
+    // sweep backstops a lost signal. See operations/workIndicators.ts.
     if (shouldSignalCronGate(args.signalCronGate)) await signalPendingWork(env);
 
     // Hand the lane's agent + model to the single surface-aware dispatcher (the

@@ -65,7 +65,7 @@ describe('corsMiddleware', () => {
       'x-builderforce-account',
       'x-builderforce-byo-unresolved',
       'x-builderforce-provider-cap',
-      'x-builderforce-premium-surcharge',
+      'x-builderforce-credits-charged',
     ]) {
       expect(EXPOSED_HEADERS, h).toContain(h);
     }

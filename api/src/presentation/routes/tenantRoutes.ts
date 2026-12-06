@@ -29,6 +29,7 @@ import { requirePermission } from '../middleware/requirePermission';
 import { PERMISSIONS } from '../../domain/permissions/permissionRegistry';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { buildPlanLimitsGuard } from '../middleware/planLimitsGuard';
+import { planLimitRefusal } from '../middleware/planLimitRefusal';
 import { resolveCanvasCapabilities } from '../middleware/featureGate';
 import { trialDaysRemaining } from '../../domain/tenant/effectivePlan';
 import { buildPaymentProvider } from '../../infrastructure/payment';
@@ -915,7 +916,7 @@ export function createTenantRoutes(tenantService: TenantService, db: Db): Hono<H
 
     const guard = buildPlanLimitsGuard(db, c.env as Env);
     const limitErr = await guard.checkSeatLimit(id);
-    if (limitErr) return c.json(limitErr, 402);
+    if (limitErr) return planLimitRefusal(c, limitErr);
 
     const tenant = await tenantService.addMember(id, actorUserId, body.newUserId, body.role);
     await invalidateTaskAssignees(c.env as Env, id);
@@ -944,7 +945,7 @@ export function createTenantRoutes(tenantService: TenantService, db: Db): Hono<H
     // filled seat — see the Consolidated Gap Register.)
     const guard = buildPlanLimitsGuard(db, c.env as Env);
     const limitErr = await guard.checkSeatLimit(id);
-    if (limitErr) return c.json(limitErr, 402);
+    if (limitErr) return planLimitRefusal(c, limitErr);
 
     const [found] = await db
       .select({ id: users.id, email: users.email })

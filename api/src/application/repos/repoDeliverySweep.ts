@@ -82,7 +82,7 @@ export function repoDeliveryVerdictChanged(prev: StoredVerdictColumns | null, ne
 /** Probe every due connected repo and persist its verdict. Safe on every tick. */
 export async function runRepoDeliverySweep(
   env: Env,
-  db: Db = buildDatabase(env as unknown as Parameters<typeof buildDatabase>[0]),
+  db: Db = buildDatabase(env),
 ): Promise<RepoDeliverySweepResult> {
   const secret = integrationCredentialSecret(env);
   const now = Date.now();

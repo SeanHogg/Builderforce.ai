@@ -17,7 +17,7 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { socialCampaignPosts, socialCampaigns } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { signalPendingWork } from '../runtime/cronWorkSignal';
+import { signalPendingWork } from '../operations/workIndicators';
 import { isInFlight, type SocialCampaignStatus } from '../shared/campaignLifecycle';
 
 export type { SocialCampaignStatus };

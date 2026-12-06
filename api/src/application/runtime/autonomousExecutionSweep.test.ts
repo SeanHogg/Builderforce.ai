@@ -46,9 +46,9 @@ describe('buildUpgradeCopy', () => {
     expect(one.subject).toContain('daily');
     expect(one.intro).toContain('1 agent is');
 
-    const many = buildUpgradeCopy({ pendingAgents: 5, reason: 'monthly_exhausted', effectivePlan: 'pro' });
+    const many = buildUpgradeCopy({ pendingAgents: 5, reason: 'daily_exhausted', effectivePlan: 'pro' });
     expect(many.subject).toContain('5 agents are');
-    expect(many.subject).toContain('monthly');
+    expect(many.subject).toContain('daily');
     expect(many.intro).toContain('5 agents are');
   });
 
@@ -58,7 +58,7 @@ describe('buildUpgradeCopy', () => {
     expect(buildUpgradeCopy({ pendingAgents: 2, reason: 'daily_exhausted', effectivePlan: 'pro' }).upgradeHint)
       .toContain('Teams');
     // Teams is already the top plan — no "upgrade to X" pitch.
-    expect(buildUpgradeCopy({ pendingAgents: 2, reason: 'monthly_exhausted', effectivePlan: 'teams' }).upgradeHint)
+    expect(buildUpgradeCopy({ pendingAgents: 2, reason: 'daily_exhausted', effectivePlan: 'teams' }).upgradeHint)
       .not.toContain('Upgrade to');
   });
 });

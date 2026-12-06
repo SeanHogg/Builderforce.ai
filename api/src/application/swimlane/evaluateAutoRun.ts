@@ -545,11 +545,9 @@ export interface AutoRunEvaluation {
  *  which window blew, and the usage/limit pair that proves it. */
 export interface TenantTokenVerdict {
   hasTokens: boolean;
-  reason: 'daily_exhausted' | 'monthly_exhausted' | null;
+  reason: 'daily_exhausted' | null;
   usageToday: number;
   dailyLimit: number;
-  usageMonth: number;
-  monthlyLimit: number;
   effectivePlan: PlanTier;
 }
 
@@ -1120,8 +1118,6 @@ export async function resolveTenantTokenGate(
       reason: a.reason,
       usageToday: a.usageToday,
       dailyLimit: a.dailyLimit,
-      usageMonth: a.usageMonth,
-      monthlyLimit: a.monthlyLimit,
       effectivePlan: a.effectivePlan,
     };
   } catch {

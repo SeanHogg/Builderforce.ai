@@ -24,7 +24,7 @@ import { campaignMemberKeys, isMemberBlocked, suppressedEmails } from '../suppre
 import { loadTransportBinding } from './start';
 import { CAMPAIGN_DELIVERY_MAX_ATTEMPTS, failedDeliveryStatus } from '../../shared/campaignDelivery';
 import { isInFlight } from '../../shared/campaignLifecycle';
-import { signalPendingWork } from '../../runtime/cronWorkSignal';
+import { signalPendingWork } from '../../operations/workIndicators';
 
 /** How many recipients one batch attempts. Bounded by the Worker's subrequest
  *  budget, not by taste — each send is one outbound HTTP call. */

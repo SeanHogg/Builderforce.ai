@@ -17,7 +17,7 @@ import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { drizzleBatchJobStore, type BatchJobStore } from './batchJobStore';
 import { BATCH_USE_CASES, resolveBatchTarget } from './batchTarget';
 import type { BatchCallbackKind, DeferredLlmRequest } from './batchTypes';
-import { markBatchWork } from './batchWorkMarker';
+import { markBatchWork } from '../../operations/workIndicators';
 
 interface DeferLlmCallInput {
   tenantId: number;

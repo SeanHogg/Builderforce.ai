@@ -153,6 +153,7 @@ import { createTenantModelRoutes }  from './presentation/routes/tenantModelRoute
 import { createLlmRatingRoutes }   from './presentation/routes/llmRatingRoutes';
 import { createSemanticCacheRoutes } from './presentation/routes/semanticCacheRoutes';
 import { createAdminRoutes }        from './presentation/routes/adminRoutes';
+import { createOperationsRoutes } from './presentation/routes/admin/operationsRoutes';
 import { createBacklogDispositionRoutes } from './presentation/routes/backlogDispositionRoutes';
 import { createCollectionBulkRoutes } from './presentation/routes/collectionBulkRoutes';
 import { createChatRoutes }         from './presentation/routes/chatRoutes';
@@ -268,6 +269,7 @@ import { createDashboardRoutes }       from './presentation/routes/dashboardRout
 import { createConsumptionRoutes }     from './presentation/routes/consumptionRoutes';
 import { createPointsRoutes }          from './presentation/routes/pointsRoutes';
 import { createPhoneRoutes }           from './presentation/routes/phoneRoutes';
+import { createCreditPackRoutes }      from './presentation/routes/creditPackRoutes';
 import { createSpawnRoutes }           from './presentation/routes/spawnRoutes';
 import { createSourcingRoutes }        from './presentation/routes/sourcingRoutes';
 import { createReviewRoutes }          from './presentation/routes/reviewRoutes';
@@ -333,18 +335,6 @@ import {
   OPENAPI_TITLE,
   OPENAPI_DESCRIPTION,
 } from './openapi/schema';
-import { evaluateCronGate, openCronTick, publishNextDue } from './application/runtime/cronWorkSignal';
-import { createTickDispatchBudget } from './application/runtime/tickDispatchBudget';
-import { applyCronControls, readCronControls } from './application/runtime/cronControls';
-// Every scheduled sweep is declared ONCE in cronSweeps.ts and invoked through the
-// shared runner, so the cron handler below and the superadmin force-run route
-// (POST /api/admin/cron/:target) can never drift. See cronSweepRunner.ts.
-import { CRON_SWEEPS } from './cronSweeps';
-import {
-  cadenceForCron,
-  dispatchCronSweeps,
-  sweepsForCadence,
-} from './application/runtime/cronSweepRunner';
 import { createIncidentRoutes } from './presentation/routes/incidentRoutes';
 import { createMonitoringRoutes } from './presentation/routes/monitoringRoutes';
 import { createMonitorWebhookRoutes } from './presentation/routes/monitorWebhookRoutes';
@@ -1059,6 +1049,7 @@ export function buildApp(env: Env): Hono<HonoEnv> {
   app.route('/api/skills',   createSkillRoutes(db));
   app.route('/api/runtime',  createRuntimeRoutes(runtimeService, db));
   app.route('/api/audit',    createAuditRoutes(auditService));
+  app.route('/api/admin/operations', createOperationsRoutes());
   app.route('/api/admin',    createAdminRoutes());
   app.route('/api/specs',    createSpecRoutes(db));
   // Spec subresources (versions / freeze / generate / audit). `/api/specs` is the
@@ -1213,6 +1204,7 @@ export function buildApp(env: Env): Hono<HonoEnv> {
   app.route('/api/consumption',     createConsumptionRoutes(db));
   app.route('/api/points',          createPointsRoutes(db));
   app.route('/api/phone',           createPhoneRoutes(db));
+  app.route('/api/credits',         createCreditPackRoutes(db));       // AI-credit packs + balance
   app.route('/api/spawn',           createSpawnRoutes(db));            // Spawn — the Roblox game builder
   app.route('/api/sourcing',        createSourcingRoutes(db));
   app.route('/api/employers',       createReviewRoutes(db));
@@ -1393,67 +1385,6 @@ interface ForwardableEmailLike {
 export { GATEWAY_PATH_PREFIX, stripGatewayPrefix } from './presentation/gatewayPrefix';
 
 export default {
-  /**
-   * Cloudflare scheduled() handler — fires on the cron triggers declared in
-   * api/wrangler.toml `[triggers] crons`. It owns exactly two decisions:
-   *
-   *   1. WHICH sweeps this tick runs — `event.cron` maps to a cadence group over
-   *      the shared CRON_SWEEPS registry, so the expensive daily/weekly work never
-   *      runs on the every-5-minute tick.
-   *   2. WHETHER the frequent tick runs at all — the KV work-gate that lets Neon
-   *      compute autosuspend.
-   *
-   * Everything else — per-sweep isolation, log lines, the shared dispatch budget —
-   * belongs to the runner, so the superadmin force-run route
-   * (POST /api/admin/cron/:target) executes the identical set of sweeps BY
-   * CONSTRUCTION instead of keeping a second copy of this fan-out in step.
-  */
-  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    return runInRequestScope({
-      env,
-      method: 'CRON',
-      path: `cron:${event.cron}`,
-      waitUntil: (task) => ctx.waitUntil(task),
-    }, async () => {
-      const cadence = cadenceForCron(event.cron);
-
-      if (cadence === 'frequent') {
-        // KV work-gate — the single change that lets Neon compute autosuspend.
-        // Reads KV ONLY (no Postgres): SKIP the whole DB fan-out below on an idle
-        // platform so the endpoint scales to zero, RUN it when a write signalled
-        // pending work (dispatch within 5 min) or the floor interval elapsed
-        // (safety net for a missed signal). Fails open. See cronWorkSignal.ts.
-        const tickNowMs = Date.now();
-        const gate = await evaluateCronGate(env, tickNowMs);
-        if (!gate.run) {
-          // Nothing pending and the floor is not due — leave Postgres asleep.
-          return;
-        }
-        // Consume the signal + stamp the floor BEFORE firing sweeps, so a paced
-        // backlog re-signalled mid-tick survives the consume and keeps the next
-        // tick hot.
-        await openCronTick(env, tickNowMs, gate.floorDue);
-      }
-
-      const controls = await readCronControls(env);
-      const sweeps = sweepsForCadence(applyCronControls(CRON_SWEEPS, controls), cadence);
-      if (sweeps.length === 0) return;
-
-      // This tick is already talking to Postgres, so re-publishing the earliest armed
-      // `next_run_at` to KV costs one extra statement and buys the NEXT idle tick the
-      // ability to wake exactly when a schedule comes due instead of waiting out the
-      // floor. Deliberately after the sweeps have been selected but scheduled via
-      // waitUntil so it never delays dispatch, and best-effort so it cannot fail a tick.
-      ctx.waitUntil(publishNextDue(env, Date.now()).then(() => undefined));
-
-      // ONE per-tenant dispatch ceiling for this whole tick, shared by every sweep
-      // that can start a billable run. Each sweep used to enforce its own private
-      // 25/tenant, so the ceilings never composed and a tenant could take 25 from
-      // the executor plus more from the manager in the same five minutes.
-      dispatchCronSweeps(sweeps, { env, db: buildDatabase(env), budget: createTickDispatchBudget(), controls }, (p) => ctx.waitUntil(p));
-    });
-  },
-
   /**
    * Cloudflare Email Routing handler — receives inbound mail for addressed
    * `inbound-email` workflow triggers (local-part = trigger token). Requires the

@@ -77,7 +77,7 @@ describe('a RECIPIENT-level terminal failure', () => {
     const [, firstWriteBack] = updates(db);
     expect(payload(firstWriteBack!)).toMatchObject({ status: 'failed' });
     expect(String(payload(firstWriteBack!).error)).toContain('21211');
-    expect(puts).toEqual(['cron:work-pending']);
+    expect(puts).toEqual(['ops:work-since']);
   });
 
   it('SIGNALS when the very first row failed and nothing was sent: that row is settled for good', async () => {
@@ -88,7 +88,7 @@ describe('a RECIPIENT-level terminal failure', () => {
     const db = fakeDb([[sendingCampaign], [], [recipient(1)], [], [{ id: 1 }], [{ id: 1 }], [{ remaining: 5, queuedLeft: 5 }], []]);
     const result = await run(env, db);
     expect(result).toMatchObject({ sent: 0, failed: 1, status: 'sending' });
-    expect(puts).toEqual(['cron:work-pending']);
+    expect(puts).toEqual(['ops:work-since']);
   });
 
   it('does not count a failure whose row was reaped meanwhile (the reaper already counted it)', async () => {
@@ -210,7 +210,7 @@ describe('a batch that only REQUEUED', () => {
     expect(result).toMatchObject({ sent: 0, failed: 1 });
     expect(payload(updates(db)[1]!)).toMatchObject({ status: 'failed' });
     // The write-off is a row settled for good, so it signals: bounded, because it cannot happen twice.
-    expect(puts).toEqual(['cron:work-pending']);
+    expect(puts).toEqual(['ops:work-since']);
   });
 });
 
@@ -699,7 +699,7 @@ describe('an outage that delivered nothing does not hold the cron gate open', ()
     ]);
     const result = await run(env, db);
     expect(result).toMatchObject({ sent: 1, stopped: 'provider_unavailable' });
-    expect(puts).toEqual(['cron:work-pending']);
+    expect(puts).toEqual(['ops:work-since']);
   });
 });
 

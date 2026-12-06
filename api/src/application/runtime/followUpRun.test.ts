@@ -9,7 +9,7 @@ import type { Env } from '../../env';
 import type { RuntimeService } from './RuntimeService';
 
 const h = vi.hoisted(() => ({
-  tokenBlock: null as null | { error: string },
+  tokenBlock: null as null | { code: string; plan: string },
   cap: { allowed: true, used: 3, limit: 50, effectivePlan: 'pro' } as { allowed: boolean; used: number; limit: number; effectivePlan: string },
   gate: { allowed: true } as { allowed: true } | { allowed: false; approvalId: string; status: 'pending'; reason: string },
 }));
@@ -73,11 +73,12 @@ describe('startFollowUpRun', () => {
   });
 
   it('a token-allowance refusal starts nothing — no approval opened, no row created', async () => {
-    h.tokenBlock = { error: 'Monthly AI spend cap reached for this seat ($5.00).' };
+    h.tokenBlock = { code: 'seat_spend_cap_reached', plan: 'teams' };
 
     const out = await startFollowUpRun(env, db, runtimeService, () => undefined, args());
 
-    expect(out).toEqual({ kind: 'refused', reason: 'tenant_token_limit', message: 'Monthly AI spend cap reached for this seat ($5.00).' });
+    // The refusal travels as DATA: the route answers it with the one 402 (`planLimitRefusal`).
+    expect(out).toEqual({ kind: 'refused', reason: 'tenant_token_limit', message: 'seat_spend_cap_reached', refusal: h.tokenBlock });
     expect(evaluateExecutionApprovalGate).not.toHaveBeenCalled();
     expect(submit).not.toHaveBeenCalled();
   });

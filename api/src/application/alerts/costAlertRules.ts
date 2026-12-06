@@ -46,11 +46,6 @@ export function isRunCostOutlier(costUsd: number, p90Usd: number): boolean {
   return costUsd >= RUN_OUTLIER_MIN_USD && p90Usd > 0 && costUsd > RUN_OUTLIER_MULTIPLIER * p90Usd;
 }
 
-/** The hourly gate's KV key — one sweep per UTC hour however often the tick fires. */
-export function costAlertHourKey(nowMs: number): string {
-  return `cron:cost-alerts:${new Date(nowMs).toISOString().slice(0, 13)}`;
-}
-
 const usd = (n: number): string => `$${n.toFixed(2)}`;
 
 export function spendSpikeMessage(todayUsd: number, v: SpendSpikeVerdict): string {

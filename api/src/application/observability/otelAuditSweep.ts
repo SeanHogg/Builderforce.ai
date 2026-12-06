@@ -6,7 +6,7 @@
  * momentary gap. Audit events are different: a security trail that is dropped
  * silently is a compliance failure. But the delivery constraint is the same as
  * traces — a collector outage must never slow or fail a request — so the sweep
- * runs on the `frequent` cron tick (registered in `src/cronSweeps.ts`), never
+ * is an event operation (registered in the Operations registry (application/operations/groups)), never
  * on the request path. Every outcome lands on the exporter row's health columns
  * (`last_export_at` / `last_error` / `consecutive_failures`), which the settings
  * panel already renders.

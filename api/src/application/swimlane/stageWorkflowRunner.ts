@@ -9,12 +9,12 @@ import { workflowDefinitions } from '../../infrastructure/database/schema';
 import { parseDefinition } from '../../domain/workflowGraph';
 import { instantiateWorkflowRun, runTargetFromDefinition } from '../workflow/instantiateRun';
 import type { Db } from '../../infrastructure/database/connection';
-import type { CronSignalEnv } from '../runtime/cronWorkSignal';
+import type { WorkIndicatorEnv } from '../operations/workIndicators';
 import type { StageWorkflowRunner, StageWorkflowRunResult } from './SwimlaneCoordinator';
 
 export class DrizzleStageWorkflowRunner implements StageWorkflowRunner {
   /** `env` arms the next cron tick for the cloud run a lane action starts (see `InstantiateRunParams.env`). */
-  constructor(private readonly db: Db, private readonly env?: CronSignalEnv) {}
+  constructor(private readonly db: Db, private readonly env?: WorkIndicatorEnv) {}
 
   async run(
     workflowDefId: string,

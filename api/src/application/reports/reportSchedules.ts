@@ -10,7 +10,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { reportSchedules } from '../../infrastructure/database/schema';
 import { boardPackSubjectRef, listSchedulableFrames } from '../finance/boardPackReport';
-import { signalPendingWork, type CronSignalEnv } from '../runtime/cronWorkSignal';
+import { signalPendingWork, type WorkIndicatorEnv } from '../operations/workIndicators';
 import {
   FRAME_NOT_READABLE_ERROR,
   boardPackSubjectToVerify,
@@ -61,7 +61,7 @@ export async function listBoardPackFrameSubjects(db: Db, tenantId: number, sessi
  * filters NULL rows out, so on an idle platform the row would wait for the floor sweep. One signal
  * buys the tick that picks it up.
  */
-export async function createReportSchedule(db: Db, tenantId: number, body: ScheduleCreateBody, env?: CronSignalEnv): Promise<ScheduleWriteResult> {
+export async function createReportSchedule(db: Db, tenantId: number, body: ScheduleCreateBody, env?: WorkIndicatorEnv): Promise<ScheduleWriteResult> {
   const decided = reportScheduleCreateValues(body);
   if ('error' in decided) return refused(decided.error);
   if (!(await frameIsReadable(db, tenantId, decided.values))) return refused(FRAME_NOT_READABLE_ERROR);

@@ -19,6 +19,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 import { and, eq } from 'drizzle-orm';
 import { buildDatabase } from '../../infrastructure/database/connection';
+import { workerEnv } from '../shared/workerEnv';
 import { boardConnections } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { SyncEngine, type StoredConnection } from './SyncEngine';
@@ -80,7 +81,7 @@ async function engineForConnection(
  * Safe to call on every cron tick.
  */
 export async function runBoardSyncSweep(env: BoardSyncSweepEnv): Promise<BoardSyncSweepResult> {
-  const db = buildDatabase(env as unknown as Parameters<typeof buildDatabase>[0]);
+  const db = buildDatabase(workerEnv(env));
   const secret = integrationCredentialSecret(env);
   const now = new Date();
 

@@ -62,7 +62,7 @@ import {
   stopMailboxWatch,
 } from '../../application/mailbox/mailboxWatch';
 import { isDoNotContact } from '../../application/marketing/suppression';
-import { signalPendingWork } from '../../application/runtime/cronWorkSignal';
+import { signalPendingWork } from '../../application/operations/workIndicators';
 import { parseOptionalBody, z } from './requestBody';
 
 /**

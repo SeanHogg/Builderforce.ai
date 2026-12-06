@@ -114,22 +114,12 @@ export const DiscountCodePatchBody = z.object({
 export const TokenLimitOverrideBody = z.object({ tenantUsageOverride: z.number().nullish() });
 export const PaidOverflowCapBody = z.object({ paidOverflowDailyCap: z.number().nullish() });
 export const PremiumCapBody = z.object({ premiumDailyCap: z.number().nullish() });
-export const ImageCreditsLimitBody = z.object({ imageCreditsDailyLimit: z.number().nullish() });
 export const PremiumOverrideBody = z.object({ premiumOverride: z.boolean().nullish() });
 
-// ── System health / cron ─────────────────────────────────────────────────────
+// ── System health ─────────────────────────────────────────────────────
 
 /** `action` / `target` / `table` are each checked by the handler with its own message. */
 export const MaintenanceBody = z.object({ action: text, target: text, table: text });
-
-/** `enabled` keeps the handler's "enabled must be a boolean." answer. */
-export const CronControlBody = z.object({ enabled: z.unknown() });
-
-/** `clampForceTimeout` reads `Number(raw)`; junk falls back to its default, as before. */
-export const CronForceRunBody = z.object({
-  timeoutMs: z.union([z.number(), z.string()]).nullish()
-    .transform((value) => (value == null ? undefined : Number(value))),
-});
 
 // ── Impersonation / personas / governance ────────────────────────────────────
 

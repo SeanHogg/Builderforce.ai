@@ -20,7 +20,7 @@ import { instantiateWorkflowRun, runTargetFromDefinition } from './instantiateRu
 import { workflowDefinitions } from '../../infrastructure/database/schema';
 import { parseDefinition } from '../../domain/workflowGraph';
 import type { Db } from '../../infrastructure/database/connection';
-import type { CronSignalEnv } from '../runtime/cronWorkSignal';
+import type { WorkIndicatorEnv } from '../operations/workIndicators';
 import { DAY_MS } from '../../domain/shared/time';
 
 /** `approvals.action_type` for a gated workflow run. */
@@ -101,7 +101,7 @@ export async function startApprovedWorkflowRun(
   segmentId: string | null,
   definitionId: string,
   /** Arms the next cron tick for the cloud run the approval starts (see `InstantiateRunParams.env`). */
-  env?: CronSignalEnv,
+  env?: WorkIndicatorEnv,
 ): Promise<string | null> {
   const [row] = await db
     .select()

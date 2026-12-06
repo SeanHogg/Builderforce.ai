@@ -16,6 +16,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 import { and, eq } from 'drizzle-orm';
 import { buildDatabase } from '../../infrastructure/database/connection';
+import { workerEnv } from '../shared/workerEnv';
 import { workflowDefinitions, workflowTriggers } from '../../infrastructure/database/schema';
 import { parseDefinition } from '../../domain/workflowGraph';
 import { armNextRun, rearmSchedule, selectDue } from '../schedule/dueSchedules';
@@ -146,7 +147,7 @@ export interface SweepResult {
 
 /** Process all due schedule + rss triggers. Safe to call on every cron tick. */
 export async function runDueTriggers(env: SchedulerEnv): Promise<SweepResult> {
-  const db = buildDatabase(env as unknown as Parameters<typeof buildDatabase>[0]);
+  const db = buildDatabase(workerEnv(env));
   const now = new Date();
 
   const due = await selectDue(db, WORKFLOW_TRIGGER_SCHEDULES, now);

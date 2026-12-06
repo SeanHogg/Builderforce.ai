@@ -60,7 +60,7 @@ import {
   maxAssetBytes,
 } from '../../application/marketing/templateLibrary';
 import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
-import { signalPendingWork } from '../../application/runtime/cronWorkSignal';
+import { signalPendingWork } from '../../application/operations/workIndicators';
 import { parseOptionalBody, z, zJsonObject, zNumberLike } from './requestBody';
 
 // ── Bodies ───────────────────────────────────────────────────────────────────

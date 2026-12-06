@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  costAlertHourKey, isRunCostOutlier, runCostOutlierMessage, spendSpikeMessage, spendSpikeVerdict,
+  isRunCostOutlier, runCostOutlierMessage, spendSpikeMessage, spendSpikeVerdict,
   SPEND_BASELINE_FLOOR_USD,
 } from './costAlertRules';
 
@@ -30,11 +30,6 @@ describe('isRunCostOutlier', () => {
 });
 
 describe('cost alert copy + gate', () => {
-  it('keys the hourly gate on the UTC hour', () => {
-    expect(costAlertHourKey(Date.UTC(2026, 9, 22, 13, 59))).toBe('cron:cost-alerts:2026-10-22T13');
-    expect(costAlertHourKey(Date.UTC(2026, 9, 22, 14, 0))).toBe('cron:cost-alerts:2026-10-22T14');
-  });
-
   it('names the figures in the messages', () => {
     expect(spendSpikeMessage(42, spendSpikeVerdict(42, Array<number>(14).fill(10)))).toContain('$42.00');
     expect(runCostOutlierMessage(7, 'feature', 9, 2)).toBe('Run #7 (feature) cost $9.00 — more than 3x the 30-day p90 for feature runs ($2.00).');

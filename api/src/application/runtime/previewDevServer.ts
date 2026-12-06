@@ -27,7 +27,7 @@ import { executionContainer } from './sandbox/executionContainer';
 import { PREVIEW_CONTAINER_PATH_PREFIX, previewEnabled, previewIngressConfigured } from './previewIngress';
 import { PREVIEW_HOST } from '../../domain/shared/previewHosts';
 import { mintPreviewToken, PREVIEW_TOKEN_TTL_SECONDS } from './previewToken';
-import { signalPendingWork } from './cronWorkSignal';
+import { signalPendingWork } from '../operations/workIndicators';
 import {
   checkPreviewCapacity,
   loadPreviewSession,

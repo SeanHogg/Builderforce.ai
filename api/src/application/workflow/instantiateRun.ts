@@ -19,7 +19,7 @@ import {
 } from '../../domain/workflowGraph';
 import { expandSubflows } from './expandSubflows';
 import { subflowDefinitionLoader } from './subflowDefinitionGateway';
-import { signalPendingWork, type CronSignalEnv } from '../runtime/cronWorkSignal';
+import { signalPendingWork, type WorkIndicatorEnv } from '../operations/workIndicators';
 import type { Db } from '../../infrastructure/database/connection';
 
 export type WorkflowRuntime = 'host' | 'cloud';
@@ -62,7 +62,7 @@ export interface InstantiateRunParams {
    * run is persisted. Omit it from the scheduler's own call — it creates the run mid-tick, and the
    * cloud executor runs in that same tick.
    */
-  env?: CronSignalEnv;
+  env?: WorkIndicatorEnv;
 }
 
 export type InstantiateRunResult =

@@ -66,7 +66,7 @@ import { nextRunOrNull } from '../../application/workflow/safeNextCronTime';
 import { projectInTenant, loadProjectInTenant } from '../../application/project/projectOwnership';
 import { deriveTargetZones } from '../../application/qa/deriveTargetRoutes';
 import { fireEventTriggers } from '../../application/workflow/eventTriggers';
-import { signalPendingWork } from '../../application/runtime/cronWorkSignal';
+import { signalPendingWork } from '../../application/operations/workIndicators';
 import { getFindingScreenshot, putFindingScreenshot } from '../../application/qa/findingScreenshots';
 import { wildcardPath } from '@builderforce/hono-wildcard-path';
 import { QaFlowService } from '../../application/qa/QaFlowService';

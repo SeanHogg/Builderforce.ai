@@ -410,13 +410,12 @@ describe('toGateSnapshot', () => {
       canRunNow: false,
       reason: 'tenant_token_limit',
       tenantTokens: {
-        hasTokens: false, reason: 'monthly_exhausted',
-        usageToday: 40_000, dailyLimit: 200_000,
-        usageMonth: 1_050_000, monthlyLimit: 1_000_000,
+        hasTokens: false, reason: 'daily_exhausted',
+        usageToday: 250_000, dailyLimit: 200_000,
         effectivePlan: 'free',
       },
     });
-    expect(g.tenantTokens).toMatchObject({ hasTokens: false, reason: 'monthly_exhausted', usageMonth: 1_050_000 });
+    expect(g.tenantTokens).toMatchObject({ hasTokens: false, reason: 'daily_exhausted', usageToday: 250_000 });
     expect(g.reasonText).toContain('EVERY ticket');
   });
 });

@@ -7,7 +7,7 @@
  * catches up with the churn, so the relation keeps its high-water mark forever. That
  * is exactly how `manager_actions` came to hold 46k live rows (~24 MB of real data,
  * zero dead tuples) inside a 593 MB relation and put the whole database over the Neon
- * Free 512 MB ceiling — retention was already in force and reclaimed none of it.
+ * Free storage ceiling: retention was already in force and reclaimed none of it.
  *
  * TWO OPERATIONS, DELIBERATELY SEPARATE.
  *

@@ -73,7 +73,10 @@ async function recordSafely(operation: string, key: string, write: () => Promise
   }
 }
 
-export async function runOperation(target: string | OperationDef, input: RunOperationInput): Promise<OperationRunResult> {
+/** The wire result plus the sweep's own full result, for an in-process caller (never serialised by the Operations routes). */
+export type OperationOutcome = OperationRunResult & { detail?: unknown };
+
+export async function runOperation(target: string | OperationDef, input: RunOperationInput): Promise<OperationOutcome> {
   const def = typeof target === 'string' ? findOperation(target, input.defs ?? OPERATIONS) : target;
   if (!def) throw new Error(`Unknown operation '${String(target)}'.`);
   const { env, db } = input;
@@ -92,17 +95,19 @@ export async function runOperation(target: string | OperationDef, input: RunOper
 
   let ok = true;
   let summary: string | null = null;
+  let detail: unknown;
   try {
     const result = await def.run({ env, db, controls, budget: input.budget ?? createTickDispatchBudget(), params: input.params });
     summary = summarize(result);
+    detail = result.detail;
   } catch (error) {
     ok = false;
     summary = error instanceof Error ? error.message : String(error);
   }
 
   const finishedMs = Date.now();
-  const outcome: OperationRunResult = {
-    key: def.key, ok, summary, startedAt: isoNow(startedMs), finishedAt: isoNow(finishedMs), durationMs: finishedMs - startedMs,
+  const outcome: OperationOutcome = {
+    key: def.key, ok, summary, startedAt: isoNow(startedMs), finishedAt: isoNow(finishedMs), durationMs: finishedMs - startedMs, detail,
   };
   if (runId) {
     const id = runId;

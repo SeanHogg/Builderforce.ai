@@ -7,7 +7,7 @@
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fakeCronKv } from '../runtime/__fixtures__/fakeCronKv';
-import { FLOOR_INTERVAL_MS } from '../runtime/cronWorkSignal';
+const FLOOR_INTERVAL_MS = 30 * 60_000;
 import type { EscalationEvaluation } from './EscalationService';
 
 const evaluate = vi.fn<(...a: unknown[]) => Promise<EscalationEvaluation>>();

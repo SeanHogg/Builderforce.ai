@@ -16,6 +16,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 import { and, eq, isNotNull, inArray } from 'drizzle-orm';
 import { buildDatabase } from '../../infrastructure/database/connection';
+import { workerEnv } from '../shared/workerEnv';
 import { ticketRuns, workflows } from '../../infrastructure/database/schema';
 import { makeSwimlaneCoordinator } from './makeCoordinator';
 import type { AgentHostRelayNamespace } from './agentHostStageDispatcher';
@@ -38,7 +39,7 @@ const TERMINAL = [...EXECUTION_TERMINAL_STATUSES] as string[] as WorkflowStatus[
 
 /** Resume every ticket parked on a now-settled run_workflow. Safe per cron tick. */
 export async function runParkedWorkflowSweep(env: ResumeParkedEnv): Promise<ResumeParkedResult> {
-  const db = buildDatabase(env as unknown as Parameters<typeof buildDatabase>[0]);
+  const db = buildDatabase(workerEnv(env));
 
   // Parked tickets joined to their awaited workflow's status, terminal only.
   const rows = await db

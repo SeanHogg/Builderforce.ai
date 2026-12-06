@@ -17,7 +17,7 @@ import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { OnCallService } from './OnCallService';
 import { notifyIncident, type IncidentSummary } from './incidentNotifier';
 import { resolveStakeholderVoice } from '../kanban/stakeholderVoice';
-import { signalPendingWorkIfDueWithin } from '../runtime/cronWorkSignal';
+import { signalPendingWorkIfDueWithin } from '../operations/workIndicators';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 

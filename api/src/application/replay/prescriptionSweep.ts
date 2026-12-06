@@ -12,7 +12,7 @@
  * Then the do-first rows still without a prescription are drafted
  * (`prescriptionDraft.ts`, ≤5 per site per day, THE shared AI budget).
  *
- * Registered as the `replay-prescriptions` daily sweep in `cronSweeps.ts` (which
+ * Registered as the `replay-prescriptions` daily sweep in the Operations registry (application/operations/groups) (which
  * also runs the verifier), and as "Find fixes now" — once an hour per site.
  */
 

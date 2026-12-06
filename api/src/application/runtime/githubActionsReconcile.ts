@@ -69,7 +69,7 @@ import { executions } from '../../infrastructure/database/schema';
 import { ExecutionStatus } from '../../domain/shared/types';
 import type { IExecutionRepository } from '../../domain/execution/IExecutionRepository';
 import { failStrandedDispatch, type StrandedRow } from './failStrandedDispatch';
-import { signalPendingWork } from './cronWorkSignal';
+import { signalPendingWork } from '../operations/workIndicators';
 import type { Env } from '../../env';
 
 /** Just the workflow file's basename — the runs endpoint keys on it, exactly as

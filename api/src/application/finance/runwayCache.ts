@@ -11,7 +11,7 @@
 
 export const runwayVersionKey = (tenantId: number): string => `runway:${tenantId}`;
 
-/** Bumped once per finance rollup pass, in `cronSweeps.ts`. */
+/** Bumped once per finance rollup pass, in the Operations registry (application/operations/groups). */
 export const FINANCE_ROLLUP_VERSION_KEY = 'finance-rollup';
 
 export const runwayReportCacheKey = (tenantVersion: string, rollupVersion: string, tenantId: number, companyId: number | null): string =>

@@ -8,6 +8,8 @@ export interface OperationResult {
   summary: string | null;
   /** What the pass did, by name. Zero entries are omitted from the derived summary. */
   counts?: Record<string, number>;
+  /** The sweep's own full result, for an in-process caller that needs more than the summary (never sent over the wire). */
+  detail?: unknown;
 }
 
 /** A result for a pass that did nothing worth reporting. */

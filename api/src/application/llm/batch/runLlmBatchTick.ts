@@ -38,7 +38,7 @@ import {
   type BatchVendor,
 } from './batchTypes';
 import type { BatchVendorAdapter } from './batchVendorPort';
-import { hasBatchWork } from './batchWorkMarker';
+import { hasBatchWork } from '../../operations/workIndicators';
 
 export const BATCH_TICK_LIMITS = {
   /** Queued jobs claimed for submission per tick. */

@@ -26,6 +26,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 import { and, eq, isNotNull, lt } from 'drizzle-orm';
 import { buildDatabase } from '../../infrastructure/database/connection';
+import { workerEnv } from '../shared/workerEnv';
 import { ticketRuns } from '../../infrastructure/database/schema';
 import { makeSwimlaneCoordinator } from '../swimlane/makeCoordinator';
 
@@ -62,7 +63,7 @@ export async function runParkAgeTimeoutSweep(
   env: ParkAgeEnv,
   now: number = Date.now(),
 ): Promise<ParkAgeTimeoutResult> {
-  const db = buildDatabase(env as unknown as Parameters<typeof buildDatabase>[0]);
+  const db = buildDatabase(workerEnv(env));
   const timeoutMs = resolveParkAgeTimeoutMs(env);
   const cutoff = new Date(now - timeoutMs);
 

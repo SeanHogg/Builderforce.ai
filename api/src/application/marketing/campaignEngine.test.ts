@@ -547,7 +547,7 @@ describe('runCampaignBatch', () => {
       const db = fakeDb([[sending], noLogo, [oneRecipient], [], [{ id: 1 }], [{ id: 1 }], [{ remaining: 4, queuedLeft: 4 }], []]);
       const result = await runCampaignBatch(gated, db as unknown as Db, 7, 1, { trackingOrigin: ORIGIN });
       expect(result).toMatchObject({ sent: 1, remaining: 4, status: 'sending' });
-      expect(puts).toEqual(['cron:work-pending']);
+      expect(puts).toEqual(['ops:work-since']);
     });
 
     /**
@@ -590,7 +590,7 @@ describe('runCampaignBatch', () => {
       const db = fakeDb([[sending], noLogo, [{ ...oneRecipient, attempts: 2 }], [], [{ id: 1 }], [{ id: 1 }], [{ remaining: 9, queuedLeft: 9 }], []]);
       const result = await runCampaignBatch(gated, db as unknown as Db, 7, 1, { trackingOrigin: ORIGIN });
       expect(result).toMatchObject({ sent: 0, failed: 1, status: 'sending' });
-      expect(puts).toEqual(['cron:work-pending']);
+      expect(puts).toEqual(['ops:work-since']);
     });
 
     it('does not signal once the queue has drained', async () => {

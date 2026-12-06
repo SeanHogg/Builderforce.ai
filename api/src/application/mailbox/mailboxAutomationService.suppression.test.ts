@@ -26,7 +26,7 @@ vi.mock('../agent/agentPrompt', () => ({
 vi.mock('../llm/tenantProxy', () => ({ completeForTenant: vi.fn(async () => ({ response: { status: 200 } })) }));
 vi.mock('../llm/LlmProxyService', () => ({ readProxyChoice: vi.fn(async () => ({ content: 'Thanks for writing.' })) }));
 vi.mock('../approval/approvalNotifier', () => ({ notifyApprovalRequested: vi.fn(async () => undefined) }));
-vi.mock('../runtime/cronWorkSignal', () => ({ signalPendingWork: vi.fn(async () => undefined) }));
+vi.mock('../operations/workIndicators', () => ({ signalPendingWork: vi.fn(async () => undefined) }));
 vi.mock('../observability/caughtErrorReporter', () => ({ reportCaughtError: vi.fn() }));
 vi.mock('../../infrastructure/cache/readThroughCache', () => ({
   peekCached: vi.fn(async () => undefined),
