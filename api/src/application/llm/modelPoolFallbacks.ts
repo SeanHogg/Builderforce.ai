@@ -94,7 +94,7 @@ export const CHEAPEST_PAID_CODER = 'deepseek/deepseek-v4-flash'; // $0.10/$0.20
  * `leadPoolWithVendor(…, PAID_LEAD_VENDOR)` floats the Cloudflare coder to the
  * head: its first ~10K neurons/day are free, so an exhausted coding cascade spends
  * that allowance before any metered coder. The remaining entries stay cheapest-
- * reliable-first (DeepSeek → Xiaomi → OpenRouter-routed Claude), then the
+ * reliable-first (DeepSeek → Xiaomi → Qwen4 → OpenRouter-routed Claude), then the
  * DIRECT-ANTHROPIC last-resort floor: the OpenRouter-routed coders all share
  * OpenRouter's availability, so an OpenRouter-wide outage sinks them together —
  * the Anthropic flagships (Sonnet, then Opus) call Claude DIRECTLY on CLAUDE_API_KEY
@@ -105,6 +105,7 @@ export const CHEAPEST_PAID_CODER = 'deepseek/deepseek-v4-flash'; // $0.10/$0.20
 export const CODING_PREMIUM_FALLBACK_MODELS: readonly string[] = leadPoolWithVendor([
   CHEAPEST_PAID_CODER,           // $0.10/$0.20 — cheapest reliable paid coder (OpenRouter)
   'xiaomi/mimo-v2.6-flash',            // $0.14/$0.28 — OpenRouter Programming #1
+  'qwen/qwen4-35b-a3b',                // $0.06/$0.36, 1M ctx — catches huge contexts the cheaper coders 413 on
   // Cloudflare Workers AI coders — FREE up to the daily neuron allowance; `leadPoolWithVendor`
   // floats all of these to the head so the free neurons are spent before any metered coder.
   // Ordered FAST-FIRST behind a big-window lead: glm-4.7-flash (128K) leads — it fits the

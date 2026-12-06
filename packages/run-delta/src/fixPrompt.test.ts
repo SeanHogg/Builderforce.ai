@@ -3,7 +3,7 @@ import { actionableFindings, FIX_PROMPT_MAX_LINES, fixTurnPrompt } from './fixPr
 import type { SessionDeltaReport, SessionFinding } from './session.js';
 
 const finding = (over: Partial<SessionFinding> = {}): SessionFinding => ({
-    ruleId: 'import-cycle', dimension: 'architecture', severity: 'warn', lineage: 'introduced', files: ['src/a.ts'], line: 3,
+    ruleId: 'import-cycle', dimension: 'quality', severity: 'warn', lineage: 'introduced', files: ['src/a.ts'], line: 3,
     params: { size: 2 }, blocking: false, confidence: 'measured', ...over,
 });
 const report = (findings: SessionFinding[], persisting = 0): SessionDeltaReport => ({

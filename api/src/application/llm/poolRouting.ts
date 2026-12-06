@@ -251,6 +251,7 @@ export const WEAK_FLASH_CODERS: ReadonlySet<string> = new Set<string>([
   'minimax/minimax-m2.5:free',                 // prior-gen MiniMax free failover
   '@cf/qwen/qwen3-30b-a3b-fp8',                // self-labelled "small/fast; first pass for SMALL tasks"
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast',  // self-labelled "small/fast; first pass for SMALL tasks"
+  'qwen/qwen4-35b-a3b',                        // ~3B active MoE — cheap/fast, not a long-agentic-loop driver
 ]);
 
 /** Coding-lead rank for {@link reorderPoolForCoding}: strong coding driver (0) leads a

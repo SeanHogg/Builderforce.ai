@@ -1154,6 +1154,11 @@ var OUTPUT_DIRS = /* @__PURE__ */ new Set([
   ".vscode-test"
 ]);
 var WORKSPACE_SKIP_DIRS = /* @__PURE__ */ new Set([...OUTPUT_DIRS, "vendor", "target", ".idea"]);
+function isInSkippedDir(path, isSkipped = (name) => WORKSPACE_SKIP_DIRS.has(name)) {
+  const segments = path.split(/[\\/]+/);
+  for (let i = 0; i < segments.length - 1; i++) if (isSkipped((segments[i] ?? "").toLowerCase())) return true;
+  return false;
+}
 var VCS_METADATA_NAMES = new Set(VCS_DIRS);
 
 // ../packages/agent-tools/src/writeScope.ts
@@ -1408,9 +1413,14 @@ var TOOL_SIDE_EFFECT = {
   // Its answer cache under .builderforce/ is a cache, like the symbol index
   // find_symbol keeps there — no change the person would review.
   local_research: "read",
+  code_dossier: "read",
+  // Opens a panel; nothing in the working tree changes.
+  visualizer_show: "read",
   // Shells out to the analyzers and writes their artifacts under
   // .builderforce/code-analysis/, so it is a working-tree write, not a read.
   analyze_codebase: "mutate",
+  // Deterministic line counts over the tracked files; reads only.
+  measure_code_size: "read",
   write_file: "mutate",
   edit_file: "mutate",
   delete_file: "mutate",
@@ -1562,7 +1572,204 @@ var SYMBOL_KINDS = [
 var MAX_SYMBOLS_PER_FILE = 400;
 
 // ../packages/code/src/parse/codeMask.ts
+var SHELL_EXTENSIONS = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "ps1"]);
+function extensionOf2(path) {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  const dot = base.lastIndexOf(".");
+  return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+}
+var isShellPath = (path) => SHELL_EXTENSIONS.has(extensionOf2(path));
+function codeLanguageOf(path) {
+  const known = symbolLanguageOf(path);
+  if (known) return known;
+  if (!isShellPath(path)) return void 0;
+  return extensionOf2(path) === "ps1" ? "powershell" : "shell";
+}
+var PROSE_LANGUAGES = /* @__PURE__ */ new Set(["markdown"]);
+function isCodeLanguage(language) {
+  return language !== void 0 && !PROSE_LANGUAGES.has(language);
+}
+function commentFamilyOf(language) {
+  return language === "python" || language === "ruby" || language === "shell" || language === "powershell" ? "hash" : "c";
+}
+var IDENT_START = /[A-Za-z_]/;
+var IDENT_PART = /[A-Za-z0-9_]/;
+var REGEX_AFTER_WORD = /* @__PURE__ */ new Set([
+  "return",
+  "typeof",
+  "case",
+  "delete",
+  "void",
+  "throw",
+  "in",
+  "of",
+  "instanceof",
+  "new",
+  "else",
+  "do",
+  "yield",
+  "await"
+]);
+var MAX_REGEX_WORD = 10;
+function startsRegex(out) {
+  let word = "";
+  for (let c = out.length - 1; c >= 0; c--) {
+    const chunk = out[c];
+    for (let k = chunk.length - 1; k >= 0; k--) {
+      const ch = chunk[k];
+      if (word === "" && (ch === " " || ch === "	" || ch === "\n" || ch === "\r")) continue;
+      if (/[\w$]/.test(ch)) {
+        word = ch + word;
+        if (word.length > MAX_REGEX_WORD) return false;
+        continue;
+      }
+      return word !== "" ? REGEX_AFTER_WORD.has(word) : !(ch === ")" || ch === "]" || ch === "}");
+    }
+  }
+  return word === "" || REGEX_AFTER_WORD.has(word);
+}
 var SPACES = " ".repeat(256);
+var spaces = (len) => len <= SPACES.length ? SPACES.slice(0, len) : " ".repeat(len);
+var blankRun = (s) => s.indexOf("\n") < 0 && s.indexOf("\r") < 0 ? spaces(s.length) : s.replace(/[^\n\r]/g, " ");
+function regexEnd(text, at) {
+  let inClass = false;
+  for (let i = at + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\n") return -1;
+    if (ch === "\\") {
+      i++;
+      continue;
+    }
+    if (ch === "[") inClass = true;
+    else if (ch === "]") inClass = false;
+    else if (ch === "/" && !inClass) {
+      let end = i + 1;
+      while (end < text.length && /[a-z]/i.test(text[end])) end++;
+      return end;
+    }
+  }
+  return -1;
+}
+function lineStringEnd(text, at) {
+  const quote = text[at];
+  for (let i = at + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\n") return -1;
+    if (ch === "\\") {
+      i++;
+      continue;
+    }
+    if (ch === quote) return i + 1;
+  }
+  return -1;
+}
+function maskSource(text, language) {
+  const family = commentFamilyOf(language);
+  const jsLike = language === "js";
+  const rust = language === "rust";
+  const code = [];
+  const bare = [];
+  const n = text.length;
+  const keep = (from, to) => {
+    if (to <= from) return;
+    const s = text.slice(from, to);
+    code.push(s);
+    bare.push(s);
+  };
+  const blankBoth = (from, to) => {
+    if (to <= from) return;
+    const s = blankRun(text.slice(from, to));
+    code.push(s);
+    bare.push(s);
+  };
+  const string = (from, to, quoteLen) => {
+    if (to <= from) return;
+    const a = Math.min(to, from + quoteLen), b = Math.max(a, to - quoteLen);
+    code.push(text.slice(from, to));
+    bare.push(text.slice(from, a) + blankRun(text.slice(a, b)) + text.slice(b, to));
+  };
+  const special = family === "c" ? /[/'"`]/g : /[#'"`]/g;
+  let i = 0;
+  while (i < n) {
+    special.lastIndex = i;
+    const hit = special.exec(text);
+    const runEnd = hit ? hit.index : n;
+    if (runEnd > i) {
+      keep(i, runEnd);
+      i = runEnd;
+      continue;
+    }
+    const ch = text[i];
+    const next = text[i + 1];
+    if (family === "c" && ch === "/" && next === "/") {
+      const nl = text.indexOf("\n", i);
+      const e = nl < 0 ? n : nl;
+      blankBoth(i, e);
+      i = e;
+      continue;
+    }
+    if (family === "c" && ch === "/" && next === "*") {
+      const end = text.indexOf("*/", i + 2);
+      const stop = end < 0 ? n : end + 2;
+      blankBoth(i, stop);
+      i = stop;
+      continue;
+    }
+    if (family === "hash" && ch === "#") {
+      const nl = text.indexOf("\n", i);
+      const e = nl < 0 ? n : nl;
+      blankBoth(i, e);
+      i = e;
+      continue;
+    }
+    if (jsLike && ch === "/" && startsRegex(code)) {
+      const end = regexEnd(text, i);
+      if (end > 0) {
+        keep(i, end);
+        i = end;
+        continue;
+      }
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      if (rust && ch === "'" && next !== void 0 && IDENT_START.test(next)) {
+        let k = i + 1;
+        while (k < n && IDENT_PART.test(text[k])) k++;
+        if (text[k] !== "'") {
+          keep(i, i + 1);
+          i++;
+          continue;
+        }
+      }
+      if (family === "hash" && text.startsWith(ch.repeat(3), i)) {
+        const close = text.indexOf(ch.repeat(3), i + 3);
+        const stop = close < 0 ? n : close + 3;
+        string(i, stop, 3);
+        i = stop;
+        continue;
+      }
+      if (ch === "`") {
+        let k = i + 1;
+        while (k < n && text[k] !== "`") k += text[k] === "\\" ? 2 : 1;
+        const stop = Math.min(n, k + 1);
+        string(i, stop, 1);
+        i = stop;
+        continue;
+      }
+      const end = lineStringEnd(text, i);
+      if (end < 0) {
+        keep(i, i + 1);
+        i++;
+        continue;
+      }
+      string(i, end, 1);
+      i = end;
+      continue;
+    }
+    keep(i, i + 1);
+    i++;
+  }
+  return { code: code.join(""), bare: bare.join("") };
+}
 
 // ../packages/code/src/parse/callScan.ts
 var ID = "[A-Za-z_$][\\w$]*";
@@ -1713,13 +1920,16 @@ var LANGUAGE_BY_EXT = {
   md: "markdown",
   mdx: "markdown"
 };
-function extensionOf2(path) {
+function extensionOf3(path) {
   const base = path.slice(path.lastIndexOf("/") + 1);
   const dot = base.lastIndexOf(".");
   return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
 }
 function languageOf(path) {
-  return LANGUAGE_BY_EXT[extensionOf2(path.replace(/\\/g, "/"))];
+  return LANGUAGE_BY_EXT[extensionOf3(path.replace(/\\/g, "/"))];
+}
+function symbolLanguageOf(path) {
+  return languageOf(path);
 }
 function group(m, n) {
   return m[n] ?? "";
@@ -4104,10 +4314,10 @@ var localResearchTool = defineTool({
         deadline.signal.addEventListener("abort", () => reject(deadline.signal.reason ?? new Error("aborted")), { once: true });
       });
       stopped.catch(() => void 0);
-      const answer = (await Promise.race([research.complete(researchMessages(question, excerpts), deadline.signal), stopped])).trim();
-      if (!answer) return partial("the local model returned an empty answer");
-      await research.cache?.set(key, answer).catch(() => void 0);
-      return { data: { ok: true, question, files, answer } };
+      const answer2 = (await Promise.race([research.complete(researchMessages(question, excerpts), deadline.signal), stopped])).trim();
+      if (!answer2) return partial("the local model returned an empty answer");
+      await research.cache?.set(key, answer2).catch(() => void 0);
+      return { data: { ok: true, question, files, answer: answer2 } };
     } catch (e) {
       if (ctx.signal?.aborted) throw e;
       return partial(deadline.timedOut() ? "the local model ran out of time" : `the local model failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -4117,29 +4327,270 @@ var localResearchTool = defineTool({
   }
 });
 
-// ../packages/agent-tools/src/codeAnalysis.ts
-var import_knowledge3 = require("@seanhogg/builderforce-memory/knowledge");
+// ../packages/agent-tools/src/knowledge/viewSpec.ts
+var VIEW_IDS = ["transit", "system", "graph", "3d", "map", "heat", "style", "features", "sequence", "flow", "list"];
+var VIEW_HEIGHTS = ["loc", "parts", "changes"];
+var HEIGHTS = VIEW_HEIGHTS;
+var VIEW_SPEC_LIMITS = { text: 512, refs: 200, pieces: 50 };
+var OPTIONAL_TEXTS = ["say", "scope", "select", "lens", "colourBy"];
+var isText = (v) => typeof v === "string" && v.length <= VIEW_SPEC_LIMITS.text;
+var isTexts = (v, cap) => Array.isArray(v) && v.length <= cap && v.every(isText);
+var isOneOf = (v, values) => typeof v === "string" && values.includes(v);
+function parseViewSpec(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return void 0;
+  const v = value;
+  if (!isText(v.title) || !v.title.trim() || !isOneOf(v.view, VIEW_IDS)) return void 0;
+  const spec2 = { title: v.title, view: v.view, pieces: [] };
+  for (const key of OPTIONAL_TEXTS) {
+    const text = v[key];
+    if (text === void 0) continue;
+    if (!isText(text)) return void 0;
+    spec2[key] = text;
+  }
+  if (v.line !== void 0) {
+    if (!Number.isInteger(v.line) || v.line < 1) return void 0;
+    spec2.line = v.line;
+  }
+  if (v.highlight !== void 0) {
+    if (!isTexts(v.highlight, VIEW_SPEC_LIMITS.refs)) return void 0;
+    spec2.highlight = [...v.highlight];
+  }
+  if (v.pieces !== void 0) {
+    if (!isTexts(v.pieces, VIEW_SPEC_LIMITS.pieces)) return void 0;
+    spec2.pieces = [...v.pieces];
+  }
+  if (v.height !== void 0) {
+    if (!isOneOf(v.height, HEIGHTS)) return void 0;
+    spec2.height = v.height;
+  }
+  if (v.dimOthers !== void 0) {
+    if (typeof v.dimOthers !== "boolean") return void 0;
+    spec2.dimOthers = v.dimOthers;
+  }
+  return spec2;
+}
 
-// ../packages/agent-tools/src/knowledge/dependencyCruiserRules.ts
+// ../packages/agent-tools/src/knowledge/visualizerTool.ts
+var failed = (error) => ({ data: { ok: false, error } });
+var visualizerShowTool = defineTool({
+  name: "visualizer_show",
+  description: "Show something in the code visualizer: pick a view, optionally drill to, select or highlight node refs. Returns how much was drawn and which refs are not on the map.",
+  parameters: {
+    type: "object",
+    properties: {
+      title: { type: "string", description: "What this view shows." },
+      say: { type: "string", description: "One sentence shown with the view." },
+      view: { type: "string", enum: [...VIEW_IDS] },
+      scope: { type: "string", description: "Node ref to drill to." },
+      select: { type: "string", description: "Node ref to select." },
+      line: { type: "integer", minimum: 1 },
+      highlight: { type: "array", items: { type: "string" }, description: "Node refs to highlight." },
+      dimOthers: { type: "boolean" },
+      lens: { type: "string" },
+      colourBy: { type: "string", description: "A metric id such as owner or churn." },
+      height: { type: "string", enum: [...VIEW_HEIGHTS] },
+      pieces: { type: "array", items: { type: "string" } }
+    },
+    required: ["title", "view"]
+  },
+  requires: ["visualizer.view"],
+  async execute(args, ctx) {
+    const visualizer = ctx.caps.visualizer;
+    if (!visualizer) return failed("No visualizer is available on this surface.");
+    const spec2 = parseViewSpec(args);
+    if (!spec2) return failed(`Invalid view: give a title, a view (one of ${VIEW_IDS.join(", ")}) and well-formed optional fields.`);
+    try {
+      const { drawn, missing } = await visualizer.show(spec2);
+      return { data: { ok: true, drawn, missing } };
+    } catch (error) {
+      return failed(error instanceof Error ? error.message : String(error));
+    }
+  }
+});
+
+// ../packages/agent-tools/src/knowledge/dossier/build.ts
+var import_knowledge8 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/knowledge/codeNodes.ts
+var import_knowledge3 = require("@seanhogg/builderforce-memory/knowledge");
+var import_working2 = require("@seanhogg/builderforce-memory/working");
+var import_ingest = require("@seanhogg/builderforce-memory/ingest");
+var CODE_PACK_ID = "code";
+var CODE_BADGES = {
+  /** The symbol extractor's language family (`js`, `python`, …). */
+  language: "language",
+  /** Definitions in the file. */
+  symbols: "symbols",
+  /** Exported definitions in the file. */
+  exports: "exports",
+  /** knip: `'file'` when the whole file is unused. */
+  unused: "unused",
+  /** knip: unused exports in the file. */
+  unusedExports: "unusedExports",
+  /** knip: unused dependencies declared by the file (a package manifest). */
+  unusedDependencies: "unusedDependencies",
+  /** knip: the names of the file's unused exports, sorted and comma-joined: one `unused-export` finding each (PRD 41 §C3). */
+  unusedExportNames: "unusedExportNames",
+  /** knip: the names of the manifest's unused dependencies, sorted and comma-joined: one `unused-dependency` finding each. */
+  unusedDependencyNames: "unusedDependencyNames",
+  /** Lines in the file (deterministic): the god-module finding's size measure. */
+  lines: "lines",
+  /** Sum of cyclomatic complexity over the file's functions (deterministic). */
+  complexity: "complexity",
+  /** The worst function's cyclomatic complexity (deterministic). */
+  maxComplexity: "maxComplexity",
+  /** 0..1 line coverage from `coverage-final.json` / `lcov.info` under the root (runtime). */
+  coverage: "coverage",
+  /** Commits touching the file in the last 90 days, from the host's `HistoryPort` (deterministic). */
+  churn: "churn",
+  /** The file's co-change partners over the last year of history (memory's `encodeCoChange`, PRD 38 P4); absent with none. */
+  coChange: import_knowledge3.COCHANGE_BADGE,
+  /** First CODEOWNERS owner of the file (deterministic). */
+  owner: "owner",
+  /** Comma-separated design-pattern ids (heuristic). */
+  patterns: "patterns",
+  /** `METHOD path` route registrations joined by `;`, capped at 50 (deterministic). */
+  routes: "routes",
+  /** The rule that placed the file's layer: `folder`, `name` or `imports`. */
+  layerRule: "layerRule",
+  /** `1` on a package entry point a manifest names (`main` / `bin` / `exports`): layer resolution reads it, never the filesystem. */
+  entry: "entry",
+  /** Comma-joined ids of the known external services the file imports (`postgres,llm`), from `externalServices.ts` (deterministic). */
+  externals: "externals",
+  /** Comma-joined concurrency the file starts (`durable-object:ChatRoom,poller`), from `codeConcurrency.ts` (deterministic). */
+  concurrency: "concurrency",
+  /** `@builderforce/code-shield`'s 0..100 risk score for the file (deterministic); present only above 0. */
+  securityRisk: "securityRisk",
+  /** The rule ids behind `securityRisk`, sorted and comma-joined, capped: ids only, never matched text. */
+  securityRules: "securityRules"
+};
+
+// ../packages/agent-tools/src/knowledge/dossier/extractors/support.ts
+var import_knowledge5 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/knowledge/deploy/deployNodes.ts
 var import_knowledge4 = require("@seanhogg/builderforce-memory/knowledge");
+var DEPLOY_TYPES = { unit: "deployable-unit", binding: "deploy-binding" };
+var DEPLOY_BADGES = {
+  type: "type",
+  unitKind: "unitKind",
+  runtime: "runtime",
+  /** Comma-joined port numbers. */
+  ports: "ports",
+  /** Comma-joined env var NAMES (capped at 40). */
+  env: "env",
+  /** `;`-joined schedules. */
+  cron: "cron",
+  /** Comma-joined root-relative folders / files it builds from ('.' = the root). */
+  source: "source",
+  /** Comma-joined `kind:name` of its bindings. */
+  bindings: "bindings",
+  /** Comma-joined queue names it sends to / consumes. */
+  produces: "produces",
+  consumes: "consumes",
+  externals: CODE_BADGES.externals,
+  /** Binding nodes: what kind of resource it is. */
+  bindingKind: "bindingKind",
+  /** The descriptor's file node: its family (`wrangler`, `compose`, …) and how many units it declares. */
+  deploy: "deploy",
+  units: "units",
+  /** A package.json's `workspaces` globs, comma-joined. */
+  workspaces: "workspaces"
+};
+var UNIT_PREFIX = `ent:${CODE_PACK_ID}:unit:`;
+var BINDING_PREFIX = `ent:${CODE_PACK_ID}:binding:`;
+
+// ../packages/agent-tools/src/knowledge/dossier/extractors/what/data.ts
+var DEPLOY_NODE_TYPES = new Set(Object.values(DEPLOY_TYPES));
+
+// ../packages/agent-tools/src/knowledge/dossier/extractors/where/area.ts
+var import_knowledge6 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/knowledge/dossier/algorithms/testIntent.ts
+var QUOTED = String.raw`(['"\x60])((?:\\.|(?!\1)[^\\\n])+)\1`;
+var BLOCK = String.raw`(?<![.\w])(?:describe|it|test|context)`;
+var PLAIN = new RegExp(String.raw`${BLOCK}(?:\.(?:only|skip|concurrent|todo))*\s*\(\s*${QUOTED}`, "g");
+var EACH = new RegExp(String.raw`${BLOCK}(?:\.\w+)*\.each\b[\s\S]{0,600}?[)\x60]\s*\(\s*${QUOTED}`, "g");
+
+// ../packages/agent-tools/src/knowledge/dossier/extractors/how/flow.ts
+var import_knowledge7 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/knowledge/dossier/model.ts
+var DOSSIER_FACETS = ["who", "what", "where", "when", "why", "how"];
+
+// ../packages/agent-tools/src/knowledge/dossier/build.ts
+var MAX_SCOPE_QUERY_CHARS = 512;
+
+// ../packages/agent-tools/src/knowledge/dossier/dossierTool.ts
+var MAX_ROOT_ID_CHARS = 256;
+var failed2 = (error) => ({ data: { ok: false, error } });
+var textArg = (value) => typeof value === "string" ? value.trim() : "";
+var codeDossierTool = defineTool({
+  name: "code_dossier",
+  description: "Who, what, where, when, why and how for a part of this codebase, derived deterministically from the knowledge graph, git history and file text. Every answer cites its evidence; a facet with no answer is listed as a gap with the reason. Interpret the result; do not guess beyond it.",
+  parameters: {
+    type: "object",
+    properties: {
+      scope: { type: "string", description: "A node ref, repo-relative path, path suffix or symbol name. Omit for the whole root." },
+      facets: { type: "array", items: { type: "string", enum: [...DOSSIER_FACETS] }, description: "Only these facets." },
+      rootId: { type: "string", description: "Another open root, by id. Omit for the current one." }
+    }
+  },
+  requires: ["knowledge.dossier"],
+  async execute(args, ctx) {
+    const capability = ctx.caps.dossier;
+    if (!capability) return failed2("No code dossier is available on this surface.");
+    const scope = textArg(args.scope);
+    const rootId = textArg(args.rootId);
+    if (scope.length > MAX_SCOPE_QUERY_CHARS) return failed2(`scope is longer than ${MAX_SCOPE_QUERY_CHARS} characters.`);
+    if (rootId.length > MAX_ROOT_ID_CHARS) return failed2(`rootId is longer than ${MAX_ROOT_ID_CHARS} characters.`);
+    const asked = Array.isArray(args.facets) ? args.facets : [];
+    const facets = DOSSIER_FACETS.filter((f) => asked.includes(f));
+    try {
+      const dossier = await capability.dossier({
+        ...scope ? { scope } : {},
+        ...rootId ? { rootId } : {},
+        ...facets.length > 0 ? { facets } : {}
+      });
+      return { data: { ok: true, dossier } };
+    } catch (error) {
+      return failed2(error instanceof Error ? error.message : String(error));
+    }
+  }
+});
+
+// ../packages/agent-tools/src/knowledge/dossier/tools.ts
+var DOSSIER_TOOLS = [codeDossierTool, visualizerShowTool];
+
+// ../packages/agent-tools/src/scopeArg.ts
+var SAFE_SCOPE = /^[a-zA-Z0-9_.][a-zA-Z0-9_./-]*$/;
+function scopeArgError(scope) {
+  return !SAFE_SCOPE.test(scope) || scope.split("/").includes("..") ? "path must be a relative project directory without traversal or shell syntax" : null;
+}
+
+// ../packages/agent-tools/src/codeAnalysis.ts
+var import_knowledge9 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/knowledge/layerRules.ts
+var import_knowledge10 = require("@seanhogg/builderforce-memory/knowledge");
 var LAYER_RULE_PREFIX = "kg-layer";
 function alternation(globs) {
   if (globs.length === 0) return void 0;
-  return globs.map((g) => `(?:${(0, import_knowledge4.globToRegExp)(g).source})`).join("|");
+  return globs.map((g) => `(?:${(0, import_knowledge10.globToRegExp)(g).source})`).join("|");
 }
 function matchOf(rule, earlier) {
   const not = alternation(earlier.flatMap((r) => r.match));
   return { path: alternation(rule.match), ...not ? { pathNot: not } : {} };
 }
-function toDependencyCruiserRules(reg) {
+function toLayerRules(reg) {
   if (!reg.allow) return [];
   const ordered = reg.partitions;
-  const named = ordered.filter((r) => r.id !== import_knowledge4.TOP_LEVEL_FOLDER && r.match.length > 0);
+  const named = ordered.filter((r) => r.id !== import_knowledge10.TOP_LEVEL_FOLDER && r.match.length > 0);
   const matchById = new Map(named.map((r) => [r.id, matchOf(r, ordered.slice(0, ordered.indexOf(r)))]));
   const rules = [];
   for (const from of named) {
     for (const to of named) {
-      const verdict = (0, import_knowledge4.verdictOf)(from.id, to.id, reg);
+      const verdict = (0, import_knowledge10.verdictOf)(from.id, to.id, reg);
       if (verdict !== "upward" && verdict !== "skips") continue;
       rules.push({
         name: `${LAYER_RULE_PREFIX}-${from.id}-to-${to.id}`,
@@ -4155,17 +4606,99 @@ function toDependencyCruiserRules(reg) {
 
 // ../packages/agent-tools/src/analyzerPins.ts
 var TYPESCRIPT_PIN = "typescript@6.0.2";
+var OXC_PINS = {
+  "oxc-parser": "0.161.0",
+  "oxc-resolver": "11.24.2"
+};
+var IMPORT_GRAPH_VERSION = `1.0.0+oxc-${OXC_PINS["oxc-parser"]}`;
 var ANALYZER_VERSIONS = {
-  "dependency-cruiser": "16.10.4",
+  "import-graph": IMPORT_GRAPH_VERSION,
   jscpd: "4.0.5",
-  knip: "5.30.0"
+  knip: "6.52.0"
+};
+var BUNDLED_NPM_PINS = {
+  jscpd: ANALYZER_VERSIONS.jscpd,
+  knip: ANALYZER_VERSIONS.knip,
+  ...OXC_PINS,
+  typescript: TYPESCRIPT_PIN.slice(TYPESCRIPT_PIN.lastIndexOf("@") + 1)
 };
 
+// ../packages/agent-tools/src/delta/adapters/analyzer.ts
+var ANALYZER_TIMEOUT_MS = 5 * 6e4;
+var skipped = (tool, reason, version = "") => ({ tool, version, status: "skipped", reason, findings: [] });
+var failed3 = (tool, reason, version = "") => ({ tool, version, status: "failed", reason, findings: [] });
+var runFailure = (r) => r.overflow ? "output-too-large" : r.timedOut ? "timeout" : "exit-failed";
+var cutShort = (r) => !!r.timedOut || !!r.overflow;
+var ignoredGlobs = (ignored) => (ignored ?? []).map((d) => `${d.replace(/\/+$/, "")}/**`);
+function ignoredRegex(ignored) {
+  const dirs = (ignored ?? []).map((d) => d.replace(/\/+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return dirs.length > 0 ? `^(?:${dirs.join("|")})(?:/|$)` : void 0;
+}
+function bundledArgv(side, tool, args) {
+  const entry = side.entries[tool];
+  return entry ? ["node", entry, ...args] : void 0;
+}
+var missingReason = (side) => side.bundled ? "analyzer-unavailable" : "tool-absent";
+
+// ../packages/agent-tools/src/analyzerSpecs.ts
+function spec(name, version, bin, args) {
+  const packages = [`${name}@${version}`];
+  return { name, version, packages, bin, args, command: analyzerCommand({ packages, bin, args }, ".") };
+}
+function inHouse(name, version, bin, args) {
+  return { name, version, packages: [], bin, args, command: void 0 };
+}
+var ANALYZERS = [
+  // The import graph (oxc parser + resolver, no TypeScript compiler API): `@builderforce/code/importGraph/node`'s CLI.
+  inHouse("import-graph", ANALYZER_VERSIONS["import-graph"], "import-graph", "--config=.builderforce/code-analysis/dependencies.json {scope}"),
+  spec("jscpd", ANALYZER_VERSIONS.jscpd, "jscpd", "--silent --reporters=json --min-lines=5 --min-tokens=50 --ignore=**/node_modules/**,**/.git/**,**/dist/**,**/out/**,**/build/**,**/.builderforce/** --output=.builderforce/code-analysis {scope}"),
+  spec("knip", ANALYZER_VERSIONS.knip, "knip", "--reporter=json --no-progress")
+];
+var bundled;
+function bundledAnalyzers() {
+  return bundled;
+}
+function analyzerCommand(a, scope, entry) {
+  const args = a.args.replace("{scope}", () => scope);
+  return entry ? `node "${entry}" ${args}` : `npm exec --yes ${a.packages.map((p) => `--package=${p}`).join(" ")} --call="${a.bin} ${args}"`;
+}
+function parseAnalyzerJson(text) {
+  const start = text.indexOf("{");
+  if (start < 0) throw new Error("No JSON report in analyzer output");
+  let depth = 0, quoted = false, escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const char = text[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') quoted = false;
+    } else if (char === '"') quoted = true;
+    else if (char === "{") depth++;
+    else if (char === "}" && --depth === 0) return JSON.parse(text.slice(start, i + 1));
+  }
+  throw new Error("Truncated analyzer JSON report");
+}
+function importGraphConfig(partitions) {
+  const forbidden = partitions ? toLayerRules(partitions) : [];
+  return {
+    ...forbidden.length ? { forbidden } : {},
+    options: { exclude: { path: "(^|/)(node_modules|[.]git|[.]builderforce|dist|out|build)(/|$)" } }
+  };
+}
+function importGraphConfigWith(partitions, ignored) {
+  const config = importGraphConfig(partitions);
+  const extra = ignoredRegex(ignored);
+  if (!extra) return config;
+  const options = config.options ?? {};
+  const base = options.exclude?.path;
+  return { ...config, options: { ...options, exclude: { ...options.exclude ?? {}, path: base ? `${base}|${extra}` : extra } } };
+}
+
 // ../packages/agent-tools/src/knowledge/workspaceFingerprint.ts
-var import_ingest = require("@seanhogg/builderforce-memory/ingest");
+var import_ingest2 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/agent-tools/src/knowledge/fsDirectorySource.ts
-var import_knowledge8 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge12 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/knowledgeWalk.ts
 var BUILDERFORCE_INPUTS = /* @__PURE__ */ new Set([".builderforce/ignore", ".builderforce/partitions.json"]);
@@ -4175,32 +4708,7 @@ function isBuilderforceState(rel2) {
 }
 
 // ../packages/agent-tools/src/knowledge/statWalk.ts
-var import_knowledge5 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/knowledge/documents/withDocumentText.ts
-var import_knowledge7 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/knowledge/documents/documentText.ts
-var import_knowledge6 = require("@seanhogg/builderforce-memory/knowledge");
-var PDF_MEDIA_TYPE = "application/pdf";
-var DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-var XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-var PPTX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-var ODT_MEDIA_TYPE = "application/vnd.oasis.opendocument.text";
-var ODS_MEDIA_TYPE = "application/vnd.oasis.opendocument.spreadsheet";
-var ODP_MEDIA_TYPE = "application/vnd.oasis.opendocument.presentation";
-var EXTRACTABLE_DOCUMENT_MEDIA_TYPES = [
-  PDF_MEDIA_TYPE,
-  DOCX_MEDIA_TYPE,
-  XLSX_MEDIA_TYPE,
-  PPTX_MEDIA_TYPE,
-  ODT_MEDIA_TYPE,
-  ODS_MEDIA_TYPE,
-  ODP_MEDIA_TYPE
-];
-var isExtractableDocumentType = (mediaType) => EXTRACTABLE_DOCUMENT_MEDIA_TYPES.includes(mediaType.trim().toLowerCase());
-var MAX_ENTRY_BYTES = 8 * 1024 * 1024;
-var MAX_TOTAL_BYTES = 16 * 1024 * 1024;
+var import_knowledge11 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/shaCache.ts
 function createShaCache(opts = {}) {
@@ -4305,7 +4813,7 @@ async function readFingerprint(ctx) {
   const changes = status.split("\n").filter((line) => line.trim() && !isBuilderforceState(pathOfStatusLine(line)));
   if (changes.length === 0) return { commit, branch, dirty: false, prefix };
   const tree = await workingTreeId(ctx);
-  return { commit, branch, dirty: true, prefix, ...tree ? { dirtyHash: (0, import_ingest.hashText)(tree).slice(0, 16) } : {} };
+  return { commit, branch, dirty: true, prefix, ...tree ? { dirtyHash: (0, import_ingest2.hashText)(tree).slice(0, 16) } : {} };
 }
 var memos = /* @__PURE__ */ new WeakMap();
 async function workspaceFingerprint(ctx) {
@@ -4316,13 +4824,103 @@ async function workspaceFingerprint(ctx) {
   return memo.getOrRun("fingerprint", (shared) => readFingerprint({ caps: ctx.caps, ...shared ? { signal: shared } : {} }), ctx.signal);
 }
 
-// ../packages/agent-tools/src/delta/adapters/analyzer.ts
-var ANALYZER_TIMEOUT_MS = 5 * 6e4;
-var ignoredGlobs = (ignored) => (ignored ?? []).map((d) => `${d.replace(/\/+$/, "")}/**`);
-function ignoredRegex(ignored) {
-  const dirs = (ignored ?? []).map((d) => d.replace(/\/+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return dirs.length > 0 ? `^(?:${dirs.join("|")})(?:/|$)` : void 0;
+// ../packages/agent-tools/src/delta/adapters/importGraph.ts
+var import_ingest3 = require("@seanhogg/builderforce-memory/ingest");
+var import_knowledge13 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/delta/adapters/bundledTool.ts
+var ARTIFACTS = ".builderforce/code-analysis";
+var npmExecArgv = (spec2, args) => ["npm", "exec", "--yes", ...spec2.packages.map((p) => `--package=${p}`), `--call=${spec2.bin} ${args.join(" ")}`];
+async function runBundled(name, side, exec, signal, opts = {}) {
+  const spec2 = ANALYZERS.find((a) => a.name === name);
+  const entry = side.entries[name];
+  const viaNpm = !entry && !side.bundled && opts.npmExec === true && spec2.packages.length > 0;
+  if (!entry && !viaNpm) return skipped(name, missingReason(side), spec2.version);
+  const scope = opts.scope ?? ".";
+  let launched = false;
+  let scratch;
+  try {
+    scratch = await exec.tempDir();
+    const dir = scratch.path;
+    const base = spec2.args.split(" ").map((a) => a.replace("{scope}", () => scope).replace(ARTIFACTS, () => dir));
+    const args = opts.args ? opts.args(base) : base;
+    const argv = viaNpm ? npmExecArgv(spec2, args) : bundledArgv(side, name, args);
+    await opts.prepare?.(dir);
+    const r = await exec.run(argv, { cwd: opts.cwd ? opts.cwd(side.dir, scope) : side.dir, timeoutMs: ANALYZER_TIMEOUT_MS, ...signal ? { signal } : {} });
+    launched = true;
+    if (!r.started) return skipped(name, "analyzer-unavailable", spec2.version);
+    if (cutShort(r)) return failed3(name, runFailure(r), spec2.version);
+    const text = opts.reportFile ? await exec.readText(`${dir}/${opts.reportFile}`) : r.stdout;
+    if (!text) return entry && opts.silentIsUnavailable ? skipped(name, "analyzer-unavailable", spec2.version) : failed3(name, "exit-failed", spec2.version);
+    try {
+      const report2 = parseAnalyzerJson(text);
+      if (!report2 || typeof report2 !== "object") return failed3(name, "invalid-report", spec2.version);
+      const normalized = opts.normalize ? opts.normalize(report2) : report2;
+      if (opts.validate && !opts.validate(normalized)) return failed3(name, "invalid-report", spec2.version);
+      return { version: spec2.version, report: normalized };
+    } catch {
+      return failed3(name, "invalid-report", spec2.version);
+    }
+  } catch (error) {
+    if (entry && !launched) return skipped(name, "analyzer-unavailable", spec2.version);
+    return failed3(name, String(error).slice(0, 1e3), spec2.version);
+  } finally {
+    if (scratch) void scratch.dispose().catch(() => void 0);
+  }
 }
+var isRunResult = (v) => "status" in v;
+
+// ../packages/agent-tools/src/delta/adapters/importGraph.ts
+var unresolvedImports = (report2) => report2.modules.flatMap((m) => m.dependencies ?? []).filter((d) => d.couldNotResolve).length;
+var importGraphLaunch = {
+  reportLabel: "dependency",
+  unresolved: unresolvedImports,
+  // The analysis's own configuration with the layer registry's rules (read from the BEFORE side by the host), plus the
+  // folders git ignores in the after tree, so both sides measure one file universe.
+  options: (side, exec) => ({
+    prepare: (scratch) => exec.writeText(`${scratch}/dependencies.json`, JSON.stringify(importGraphConfigWith(side.partitions, side.ignored))),
+    validate: (report2) => Array.isArray(report2.modules)
+  })
+};
+
+// ../packages/agent-tools/src/delta/adapters/jscpd.ts
+var import_knowledge14 = require("@seanhogg/builderforce-memory/knowledge");
+var jscpdLaunch = {
+  reportLabel: "duplication",
+  options: (side) => {
+    const extra = ignoredGlobs(side.ignored);
+    const scopes = side.scopes && side.scopes.length > 0 ? [...side.scopes] : ["."];
+    return {
+      reportFile: "jscpd-report.json",
+      args: (args) => args.map((a) => a.startsWith("--ignore=") && extra.length > 0 ? `${a},${extra.join(",")}` : a).flatMap((a, i, all) => i === all.length - 1 && a === "." ? scopes : [a]),
+      validate: (report2) => Array.isArray(report2.duplicates)
+    };
+  }
+};
+
+// ../packages/agent-tools/src/delta/adapters/knip.ts
+var import_knowledge15 = require("@seanhogg/builderforce-memory/knowledge");
+function knipReportCompat(report2) {
+  if (Array.isArray(report2.files) || !Array.isArray(report2.issues)) return report2;
+  const files = report2.issues.filter((row) => row && typeof row.file === "string" && Array.isArray(row.files) && row.files.length > 0).map((row) => row.file);
+  return { ...report2, files };
+}
+var knipLaunch = {
+  reportLabel: "unused-code",
+  options: () => ({
+    // Knip analyses the directory it RUNS in, so the scope is its working directory rather than a `cd` written into the command.
+    cwd: (dir, scope) => scope === "." ? dir : dir === "." ? scope : `${dir}/${scope}`,
+    normalize: knipReportCompat,
+    validate: (report2) => Array.isArray(report2.issues)
+  })
+};
+
+// ../packages/agent-tools/src/delta/adapters/bundledLaunches.ts
+var BUNDLED_LAUNCHES = {
+  "import-graph": importGraphLaunch,
+  jscpd: jscpdLaunch,
+  knip: knipLaunch
+};
 
 // ../packages/agent-tools/src/knowledge/analysisRetention.ts
 var FAILED_RETAIN_MS = 2 * 6e4;
@@ -4332,171 +4930,109 @@ function isTransientToolFailure(tool) {
   return tool.status === "failed" && TRANSIENT_FAILURE.test(tool.error ?? "");
 }
 
-// ../packages/agent-tools/src/codeAnalysisTool.ts
-function spec(name, version, extraPackages, bin, args) {
-  const packages = [`${name}@${version}`, ...extraPackages];
-  return { name, version, packages, bin, args, command: analyzerCommand({ packages, bin, args }, ".") };
+// ../packages/agent-tools/src/settleAnalyzer.ts
+function failureText(reason, reportLabel) {
+  if (reason === "invalid-report") return `Invalid ${reportLabel} report`;
+  if (reason === "exit-failed") return "Analyzer output is empty or truncated; scan a smaller project";
+  return reason ?? "Analyzer failed";
 }
-var ANALYZERS = [
-  spec("dependency-cruiser", ANALYZER_VERSIONS["dependency-cruiser"], [TYPESCRIPT_PIN], "depcruise", "--config=.builderforce/code-analysis/dependencies.json --output-type=json {scope}"),
-  spec("jscpd", ANALYZER_VERSIONS.jscpd, [], "jscpd", "--silent --reporters=json --min-lines=5 --min-tokens=50 --ignore=**/node_modules/**,**/.git/**,**/dist/**,**/out/**,**/build/**,**/.builderforce/** --output=.builderforce/code-analysis {scope}"),
-  spec("knip", ANALYZER_VERSIONS.knip, [TYPESCRIPT_PIN], "knip", "--reporter=json --no-progress")
-];
-var bundled;
-function bundledAnalyzers() {
-  return bundled;
-}
-function analyzerCommand(a, scope, entry) {
-  const args = a.args.replace("{scope}", () => scope);
-  return entry ? `node "${entry}" ${args}` : `npm exec --yes ${a.packages.map((p) => `--package=${p}`).join(" ")} --call="${a.bin} ${args}"`;
-}
-function parseAnalyzerJson(text) {
-  const start = text.indexOf("{");
-  if (start < 0) throw new Error("No JSON report in analyzer output");
-  let depth = 0, quoted = false, escaped = false;
-  for (let i = start; i < text.length; i++) {
-    const char = text[i];
-    if (quoted) {
-      if (escaped) escaped = false;
-      else if (char === "\\") escaped = true;
-      else if (char === '"') quoted = false;
-    } else if (char === '"') quoted = true;
-    else if (char === "{") depth++;
-    else if (char === "}" && --depth === 0) return JSON.parse(text.slice(start, i + 1));
-  }
-  throw new Error("Truncated analyzer JSON report");
-}
-function dependencyCruiserConfig(partitions) {
-  const forbidden = partitions ? toDependencyCruiserRules(partitions) : [];
-  return {
-    ...forbidden.length ? { forbidden } : {},
-    options: { exclude: { path: "(^|/)(node_modules|[.]git|[.]builderforce|dist|out|build)(/|$)" } }
+async function settleAnalyzer(analyzer, env) {
+  const { name, version } = analyzer;
+  const { l3 } = env;
+  const done = (tool, raw = null) => ({ tool: { name, version, ...tool }, raw });
+  const l3Key = l3 ? await l3.keyOf(name).catch(() => void 0) : void 0;
+  const hit = l3 && l3Key ? await l3.cache.get(l3Key, name).catch(() => void 0) : void 0;
+  if (hit?.raw !== void 0) return done({ status: "complete" }, hit.raw);
+  const verdicts = l3 && l3Key ? l3.cache.verdicts : void 0;
+  const known = verdicts ? await verdicts.get(l3Key).catch(() => void 0) : void 0;
+  if (known) return done({ status: "failed", error: known.error });
+  const fail = async (error, raw = null) => {
+    if (verdicts && !isTransientToolFailure({ status: "failed", error })) await verdicts.put(l3Key, { status: "failed", error }).catch(() => void 0);
+    return done({ status: "failed", error }, raw);
   };
+  const launch = BUNDLED_LAUNCHES[name];
+  const run = await runBundled(name, env.side, env.exec, void 0, { ...launch.options(env.side, env.exec), scope: env.scope, npmExec: true, silentIsUnavailable: true });
+  if (isRunResult(run)) {
+    return run.status === "skipped" ? done({ status: "not_measured", reason: "analyzer-unavailable" }) : fail(failureText(run.reason, launch.reportLabel));
+  }
+  const unresolved = launch.unresolved?.(run.report) ?? 0;
+  if (unresolved) return fail(`${unresolved} imports could not be resolved; graph coverage is incomplete.`, run.report);
+  try {
+    if (l3 && l3Key) await l3.cache.put(l3Key, { result: l3.toResult(name, version, run.report), raw: run.report }).catch(() => void 0);
+  } catch (error) {
+    return fail(String(error).slice(0, 1e3));
+  }
+  return done({ status: "complete" }, run.report);
 }
+
+// ../packages/agent-tools/src/shellAnalyzerExec.ts
 function base64Utf8(text) {
   let binary = "";
   for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
   return btoa(binary);
 }
-function dependencyCruiserConfigWith(partitions, ignored) {
-  const config = dependencyCruiserConfig(partitions);
-  const extra = ignoredRegex(ignored);
-  if (!extra) return config;
-  const options = config.options ?? {};
-  const base = options.exclude?.path;
-  return { ...config, options: { ...options, exclude: { ...options.exclude ?? {}, path: base ? `${base}|${extra}` : extra } } };
+var shellWord = (arg) => /\s/.test(arg) ? `"${arg}"` : arg;
+var commandOf = (argv) => argv[0] === "node" && argv.length > 1 ? ["node", `"${argv[1]}"`, ...argv.slice(2).map(shellWord)].join(" ") : argv.map(shellWord).join(" ");
+var nodeScript = (script) => `node -e "${script}"`;
+function shellAnalyzerExec(ctx) {
+  return {
+    async run(argv, opts) {
+      const cwd = opts.cwd !== "." ? opts.cwd : void 0;
+      const r = await shellRunWithStop(ctx, commandOf(argv), cwd);
+      return { started: true, exitCode: r.exitCode ?? null, stdout: r.stdout ?? "", stderr: "" };
+    },
+    async readText(path) {
+      const file = await ctx.caps.repoRead.readFile(path);
+      return file.truncated ? void 0 : file.content;
+    },
+    async writeText(path, text) {
+      const dir = path.slice(0, path.lastIndexOf("/"));
+      const r = await shellRunWithStop(ctx, nodeScript(`const f=require('fs');f.mkdirSync('${dir}',{recursive:true});f.writeFileSync('${path}',Buffer.from('${base64Utf8(text)}','base64'))`));
+      if (!r.ok) throw new Error(`Could not write ${path}`);
+    },
+    async tempDir() {
+      const path = `.builderforce/code-analysis/${crypto.randomUUID()}`;
+      const r = await shellRunWithStop(ctx, nodeScript(`require('fs').mkdirSync('${path}',{recursive:true})`));
+      if (!r.ok) throw new Error("Could not create the analysis output directory");
+      return { path, dispose: async () => void 0 };
+    }
+  };
 }
-var jscpdArgsWith = (args, ignored) => {
-  const extra = ignoredGlobs(ignored);
-  return extra.length > 0 ? args.replace(/--ignore=(\S+)/, (_m, list2) => `--ignore=${list2},${extra.join(",")}`) : args;
-};
+
+// ../packages/agent-tools/src/codeAnalysisTool.ts
 function createAnalyzeCodebaseTool(options = {}) {
   const l3 = options.l3;
-  const configOf = (ignored) => base64Utf8(JSON.stringify(dependencyCruiserConfigWith(options.partitions, ignored)));
   return defineTool({
     name: "analyze_codebase",
-    description: "Measure JS/TS dependency edges and cycles with dependency-cruiser, duplicate code with jscpd, and unused-file/export/dependency candidates with Knip. Runs the analyzers bundled with the host when it ships them, else downloads the pinned packages through npm cache on first use; an analyzer that cannot start is reported not_measured, never as zero findings. Writes per-scan artifacts under .builderforce/code-analysis. The audit host saves the full snapshot for the visualizer; cloud images return a bounded summary after upload. Report findings normally after this tool. Preserve failed-tool coverage; do not claim missing results are clean.",
+    description: "Measure JS/TS import edges and cycles (runtime and type-only, apart) and layer-rule violations with the built-in import graph, duplicate code with jscpd, and unused-file/export/dependency candidates with Knip. Runs the analyzers bundled with the host when it ships them; jscpd and Knip otherwise download their pinned packages through npm cache on first use, and the import graph (built in, no npm form) is not_measured where the host does not bundle it. An analyzer that cannot start is reported not_measured, never as zero findings. Writes per-scan artifacts under .builderforce/code-analysis. The audit host saves the full snapshot for the visualizer; cloud images return a bounded summary after upload. Report findings normally after this tool. Preserve failed-tool coverage; do not claim missing results are clean.",
     parameters: { type: "object", properties: { path: { type: "string", description: "Relative project/package directory; use a smaller package for large monorepos. Defaults to repository root." } } },
     requires: ["shell", "repo.read"],
     async execute(args, ctx) {
       const scope = typeof args.path === "string" ? args.path : ".";
-      if (!/^[a-zA-Z0-9_.][a-zA-Z0-9_./-]*$/.test(scope) || scope.split("/").includes("..")) return { data: { error: "path must be a relative project directory without traversal or shell syntax" } };
+      const scopeError = scopeArgError(scope);
+      if (scopeError) return { data: { error: scopeError } };
       const tools = [];
       const id = crypto.randomUUID();
-      const outputDir = `.builderforce/code-analysis/${id}`;
       const outputs = [];
       const ignored = l3 ? await l3.ignored().catch(() => []) : void 0;
       const entries = bundledAnalyzers();
-      let settledTold = 0;
-      let began = Date.now();
-      const tellSettled = () => {
-        while (settledTold < tools.length) {
-          tools[settledTold].ms = Date.now() - began;
-          settledTold++;
-          options.onToolSettled?.();
-        }
+      const side = {
+        side: "after",
+        dir: ".",
+        changed: [],
+        entries: entries ?? {},
+        bundled: entries !== void 0,
+        ...ignored ? { ignored } : {},
+        ...options.partitions ? { partitions: options.partitions } : {}
       };
+      const exec = shellAnalyzerExec(ctx);
       for (const analyzer of ANALYZERS) {
-        tellSettled();
-        began = Date.now();
-        const l3Key = l3 ? await l3.keyOf(analyzer.name).catch(() => void 0) : void 0;
-        const l3Hit = l3 && l3Key ? await l3.cache.get(l3Key, analyzer.name).catch(() => void 0) : void 0;
-        if (l3Hit?.raw !== void 0) {
-          outputs.push(l3Hit.raw);
-          tools.push({ name: analyzer.name, version: analyzer.version, status: "complete" });
-          continue;
-        }
-        const verdicts = l3 && l3Key ? l3.cache.verdicts : void 0;
-        const known = verdicts ? await verdicts.get(l3Key).catch(() => void 0) : void 0;
-        if (known) {
-          outputs.push(null);
-          tools.push({ name: analyzer.name, version: analyzer.version, status: "failed", error: known.error });
-          continue;
-        }
-        const rememberFailure = async (error) => {
-          if (verdicts && !isTransientToolFailure({ status: "failed", error })) await verdicts.put(l3Key, { status: "failed", error }).catch(() => void 0);
-        };
-        const entry = entries?.[analyzer.name];
-        if (entries && !entry) {
-          outputs.push(null);
-          tools.push({ name: analyzer.name, version: analyzer.version, status: "not_measured", reason: "analyzer-unavailable" });
-          continue;
-        }
-        let launched = false;
-        try {
-          const setupFailed = (message) => {
-            if (entry) return "unavailable";
-            throw new Error(message);
-          };
-          let unavailable2;
-          if (analyzer.name === "dependency-cruiser") {
-            const config = await shellRunWithStop(ctx, `node -e "const f=require('fs');f.mkdirSync('${outputDir}',{recursive:true});f.writeFileSync('${outputDir}/dependencies.json',Buffer.from('${configOf(ignored)}','base64'))"`);
-            if (!config.ok) unavailable2 = setupFailed("Could not create dependency analysis configuration");
-          }
-          if (analyzer.name === "jscpd") {
-            const cleanup = await shellRunWithStop(ctx, `node -e "require('fs').mkdirSync('${outputDir}',{recursive:true})"`);
-            if (!cleanup.ok) unavailable2 = setupFailed("Could not clear the previous duplication artifact");
-          }
-          if (unavailable2) {
-            outputs.push(null);
-            tools.push({ name: analyzer.name, version: analyzer.version, status: "not_measured", reason: "analyzer-unavailable" });
-            continue;
-          }
-          const pinned = analyzerCommand(analyzer, scope, entry);
-          const command = analyzer.name === "jscpd" ? jscpdArgsWith(pinned, ignored) : pinned;
-          const result = await shellRunWithStop(ctx, command.replaceAll(".builderforce/code-analysis", outputDir), analyzer.name === "knip" && scope !== "." ? scope : void 0);
-          launched = true;
-          const artifact = analyzer.name === "jscpd" ? await ctx.caps.repoRead.readFile(`${outputDir}/jscpd-report.json`) : void 0;
-          const text = artifact ? artifact.content : result.stdout;
-          if (entry && !text) {
-            outputs.push(null);
-            tools.push({ name: analyzer.name, version: analyzer.version, status: "not_measured", reason: "analyzer-unavailable" });
-            continue;
-          }
-          if (!text || artifact?.truncated) throw new Error("Analyzer output is empty or truncated; scan a smaller project");
-          const value = parseAnalyzerJson(text);
-          if (analyzer.name === "dependency-cruiser" && !Array.isArray(value.modules)) throw new Error("Invalid dependency report");
-          if (analyzer.name === "jscpd" && !Array.isArray(value.duplicates)) throw new Error("Invalid duplication report");
-          if (analyzer.name === "knip" && (!Array.isArray(value.files) || !Array.isArray(value.issues))) throw new Error("Invalid unused-code report");
-          const unresolved = analyzer.name === "dependency-cruiser" ? value.modules.flatMap((m) => m.dependencies ?? []).filter((d) => d.couldNotResolve).length : 0;
-          const unresolvedError = `${unresolved} imports could not be resolved; graph coverage is incomplete.`;
-          outputs.push(value);
-          tools.push({ name: analyzer.name, version: analyzer.version, status: unresolved ? "failed" : "complete", ...unresolved ? { error: unresolvedError } : {} });
-          if (unresolved) await rememberFailure(unresolvedError);
-          if (l3 && l3Key && !unresolved) await l3.cache.put(l3Key, { result: l3.toResult(analyzer.name, analyzer.version, value), raw: value }).catch(() => void 0);
-        } catch (error) {
-          if (entry && !launched) {
-            outputs.push(null);
-            tools.push({ name: analyzer.name, version: analyzer.version, status: "not_measured", reason: "analyzer-unavailable" });
-            continue;
-          }
-          const message = String(error).slice(0, 1e3);
-          outputs.push(null);
-          tools.push({ name: analyzer.name, version: analyzer.version, status: "failed", error: message });
-          await rememberFailure(message);
-        }
+        const began = Date.now();
+        const settled = await settleAnalyzer(analyzer, { exec, side, scope, ...l3 ? { l3 } : {} });
+        outputs.push(settled.raw);
+        tools.push({ ...settled.tool, ms: Date.now() - began });
+        options.onToolSettled?.();
       }
-      tellSettled();
       const { commit, branch, dirty, dirtyHash } = await workspaceFingerprint(ctx);
       const remote = (await gitText(ctx, `${GIT} remote get-url origin`))?.trim().replace(/^git@github.com:/, "https://github.com/").replace(/\.git$/, "");
       const repository = remote && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(remote) ? remote : void 0;
@@ -4506,13 +5042,143 @@ function createAnalyzeCodebaseTool(options = {}) {
         capturedAt: (/* @__PURE__ */ new Date()).toISOString(),
         source: { commit, branch, scope, dirty, ...dirtyHash ? { dirtyHash } : {}, ...repository ? { repository } : {} },
         tools,
-        ...(0, import_knowledge3.normalizeAnalysis)(outputs[0], outputs[1], outputs[2], scope)
+        ...(0, import_knowledge9.normalizeAnalysis)(outputs[0], outputs[1], outputs[2], scope)
       };
       return { data: { snapshot } };
     }
   });
 }
 var analyzeCodebaseTool = createAnalyzeCodebaseTool();
+
+// ../packages/code/src/measure/lineCounts.ts
+function physicalLineCount(text) {
+  if (text.length === 0) return 0;
+  let n = 1;
+  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) n++;
+  return text.endsWith("\n") ? n - 1 : n;
+}
+function codeLineCount(text, path) {
+  const masked = maskSource(text, codeLanguageOf(path)).code;
+  let n = 0;
+  for (const line of masked.split("\n")) if (line.trim() !== "") n++;
+  return n;
+}
+
+// ../packages/code/src/measure/codeSize.ts
+var GOD_FILE_LINES = 400;
+var DEFAULT_TOP_N = 25;
+var isMeasuredCodePath = (path) => isCodeLanguage(codeLanguageOf(path));
+function topDirOf(path) {
+  const p = path.replace(/\\/g, "/").replace(/^\.?\//, "");
+  const i = p.indexOf("/");
+  return i < 0 ? "." : p.slice(0, i);
+}
+function summarizeCodeSize(files, opts = {}) {
+  const topN = opts.topN ?? DEFAULT_TOP_N;
+  const out = { files: 0, physicalLines: 0, codeLines: 0, testCodeLines: 0, godFiles: 0, largest: [], byTopDir: {} };
+  const sizes = [];
+  for (const f of files) {
+    if (!isMeasuredCodePath(f.path)) continue;
+    const physical = physicalLineCount(f.text), code = codeLineCount(f.text, f.path);
+    const test = isTestSourcePath(f.path);
+    const dir = out.byTopDir[topDirOf(f.path)] ??= { code: 0, test: 0 };
+    out.files++;
+    out.physicalLines += physical;
+    if (test) {
+      out.testCodeLines += code;
+      dir.test += code;
+      continue;
+    }
+    out.codeLines += code;
+    dir.code += code;
+    if (physical > GOD_FILE_LINES) out.godFiles++;
+    sizes.push({ path: f.path, physicalLines: physical });
+  }
+  out.largest = sizes.sort((a, b) => b.physicalLines - a.physicalLines || (a.path < b.path ? -1 : 1)).slice(0, Math.max(0, topN));
+  return out;
+}
+
+// ../packages/agent-tools/src/measureCodeSize.ts
+var DEFAULT_MEASURE_MAX_FILES = 5e3;
+var HARD_MEASURE_MAX_FILES = 5e4;
+var READ_CONCURRENCY = 8;
+var MAX_REPORTED_SKIPS = 20;
+var measuredPathsOf = (listed) => listed.filter((p) => p !== "" && isMeasuredCodePath(p) && !isInSkippedDir(p)).sort();
+async function readAll(port, paths) {
+  const files = [];
+  const skipped2 = [];
+  const skip = (path, reason) => {
+    if (skipped2.length < MAX_REPORTED_SKIPS) skipped2.push({ path, reason });
+  };
+  let next = 0;
+  const worker = async () => {
+    for (let i = next++; i < paths.length; i = next++) {
+      if (port.signal?.aborted) return;
+      const path = paths[i];
+      try {
+        const text = await port.read(path);
+        if (typeof text === "string") files.push({ path, text });
+        else skip(path, "unreadable");
+      } catch (error) {
+        skip(path, String(error));
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, paths.length) }, worker));
+  return { files, skipped: skipped2 };
+}
+async function measureCodeSize(port, opts = {}) {
+  const scope = opts.scope ?? ".";
+  const bad = scopeArgError(scope);
+  if (bad) return { error: bad };
+  const listed = await port.listTracked(scope);
+  if (listed === null) return { error: "could not list tracked files (not a git repository?)" };
+  const paths = measuredPathsOf(listed);
+  const maxFiles = Math.min(HARD_MEASURE_MAX_FILES, Math.max(1, opts.maxFiles ?? DEFAULT_MEASURE_MAX_FILES));
+  const { files, skipped: skipped2 } = await readAll(port, paths.slice(0, maxFiles));
+  return {
+    summary: summarizeCodeSize(files, opts.topN === void 0 ? {} : { topN: opts.topN }),
+    commit: await port.head(),
+    scope,
+    truncated: paths.length > maxFiles,
+    skipped: skipped2
+  };
+}
+
+// ../packages/agent-tools/src/measureCodeSizeTool.ts
+function codeSizePortOf(ctx) {
+  const read = ctx.caps.repoRead;
+  return {
+    listTracked: async (scope) => {
+      const out = await gitText(ctx, `${GIT} ls-files -z -- ${scope}`);
+      return out === null ? null : out.split("\0");
+    },
+    read: async (path) => {
+      const r = await read.readFile(path);
+      return r.ok && typeof r.content === "string" ? r.content : void 0;
+    },
+    head: async () => await gitText(ctx, `${GIT} rev-parse HEAD`) || null,
+    ...ctx.signal ? { signal: ctx.signal } : {}
+  };
+}
+var measureCodeSizeTool = defineTool({
+  name: "measure_code_size",
+  description: "Measure the size of the code deterministically (no model call): production code lines (non-blank, non-comment), test code lines, files over 400 lines (god files), the largest files and a per top-folder breakdown, over the git-tracked files in a scope. Use it to show a before/after reduction. Returns { summary, commit, scope, truncated, skipped }.",
+  parameters: {
+    type: "object",
+    properties: {
+      path: { type: "string", description: "Relative directory to measure; defaults to the repository root." },
+      maxFiles: { type: "number", description: `Most measured files to read (default ${DEFAULT_MEASURE_MAX_FILES}, at most ${HARD_MEASURE_MAX_FILES}).` }
+    }
+  },
+  requires: ["shell", "repo.read"],
+  async execute(args, ctx) {
+    const scope = typeof args.path === "string" ? args.path : ".";
+    const maxFiles = typeof args.maxFiles === "number" && Number.isFinite(args.maxFiles) ? Math.floor(args.maxFiles) : void 0;
+    const measured2 = await measureCodeSize(codeSizePortOf(ctx), { scope, ...maxFiles === void 0 ? {} : { maxFiles } });
+    return { data: { ...measured2 } };
+  }
+});
 
 // ../packages/agent-tools/src/writeOverwriteGuard.ts
 var WRITE_OVERWRITE_LARGE_BYTES = 2048;
@@ -4766,8 +5432,8 @@ var editFileTool = defineTool({
         }
       });
       if (!batch.ok) {
-        const failed2 = batch.files[batch.files.length - 1];
-        return { data: { ok: false, error: failed2.error ?? "batch failed", files: batch.files.map(({ content: _c, ...rest }) => rest) } };
+        const failed4 = batch.files[batch.files.length - 1];
+        return { data: { ok: false, error: failed4.error ?? "batch failed", files: batch.files.map(({ content: _c, ...rest }) => rest) } };
       }
       return {
         data: {
@@ -5117,6 +5783,7 @@ var CORE_TOOLS = [
   ...SYMBOL_TOOLS,
   ...SEMANTIC_TOOLS,
   localResearchTool,
+  ...DOSSIER_TOOLS,
   writeFileTool,
   editFileTool,
   deleteFileTool,
@@ -5124,6 +5791,7 @@ var CORE_TOOLS = [
   runCommandTool,
   ...SHELL_JOB_TOOLS,
   analyzeCodebaseTool,
+  measureCodeSizeTool,
   ...GIT_TOOLS,
   webFetchTool,
   webSearchTool,
@@ -5145,7 +5813,7 @@ function buildCoreToolRegistry() {
 }
 
 // ../packages/agent-tools/src/knowledge-notes.ts
-var import_working2 = require("@seanhogg/builderforce-memory/working");
+var import_working3 = require("@seanhogg/builderforce-memory/working");
 var import_workspace = require("@seanhogg/builderforce-memory/workspace");
 
 // ../packages/agent-tools/src/toolFailure.ts
@@ -5164,10 +5832,10 @@ function isFailedToolResult(result) {
 }
 
 // ../packages/agent-tools/src/memoryFactKeys.ts
-var import_working3 = require("@seanhogg/builderforce-memory/working");
+var import_working4 = require("@seanhogg/builderforce-memory/working");
 
 // ../packages/agent-tools/src/run-knowledge.ts
-var import_working4 = require("@seanhogg/builderforce-memory/working");
+var import_working5 = require("@seanhogg/builderforce-memory/working");
 
 // ../packages/agent-tools/src/skill-tools.ts
 var skillProposeTool = defineTool({
@@ -5501,8 +6169,8 @@ var NON_DELEGABLE_CAPABILITIES = ["human", "skill.author"];
 var CHILD_WITHHELD_CAPABILITIES = /* @__PURE__ */ new Set([...NON_DELEGABLE_CAPABILITIES, ...DELEGATION_CAPABILITIES]);
 
 // ../packages/agent-tools/src/knowledge/codePack.ts
-var import_knowledge24 = require("@seanhogg/builderforce-memory/knowledge");
-var import_ingest4 = require("@seanhogg/builderforce-memory/ingest");
+var import_knowledge29 = require("@seanhogg/builderforce-memory/knowledge");
+var import_ingest5 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/secret-redaction/src/index.ts
 var shape = (id, label, re, hint) => hint ? { id, label, re, hint } : { id, label, re };
@@ -5656,7 +6324,7 @@ var EICAR_RULE = {
 };
 
 // ../packages/code-shield/src/engine.ts
-var DEFAULT_MAX_FILE_BYTES2 = 1024 * 1024;
+var DEFAULT_MAX_FILE_BYTES = 1024 * 1024;
 
 // ../packages/sarif/src/emit.ts
 var SARIF_BASELINE_STATES = ["new", "unchanged", "updated", "absent"];
@@ -5670,64 +6338,10 @@ var JS_DECISIONS = new RegExp(String.raw`\b(?:if|for|while|case|catch)\b|&&|\|\|
 var OO_DECISIONS = new RegExp(String.raw`\b(?:if|for|foreach|while|case|catch)\b|&&|\|\||\?\?|${TERNARY}`, "g");
 
 // ../packages/agent-tools/src/knowledge/codeConcurrency.ts
-var import_knowledge9 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/knowledge/codeNodes.ts
-var import_knowledge10 = require("@seanhogg/builderforce-memory/knowledge");
-var import_working5 = require("@seanhogg/builderforce-memory/working");
-var import_ingest2 = require("@seanhogg/builderforce-memory/ingest");
-var CODE_PACK_ID = "code";
-var CODE_BADGES = {
-  /** The symbol extractor's language family (`js`, `python`, …). */
-  language: "language",
-  /** Definitions in the file. */
-  symbols: "symbols",
-  /** Exported definitions in the file. */
-  exports: "exports",
-  /** knip: `'file'` when the whole file is unused. */
-  unused: "unused",
-  /** knip: unused exports in the file. */
-  unusedExports: "unusedExports",
-  /** knip: unused dependencies declared by the file (a package manifest). */
-  unusedDependencies: "unusedDependencies",
-  /** knip: the names of the file's unused exports, sorted and comma-joined: one `unused-export` finding each (PRD 41 §C3). */
-  unusedExportNames: "unusedExportNames",
-  /** knip: the names of the manifest's unused dependencies, sorted and comma-joined: one `unused-dependency` finding each. */
-  unusedDependencyNames: "unusedDependencyNames",
-  /** Lines in the file (deterministic): the god-module finding's size measure. */
-  lines: "lines",
-  /** Sum of cyclomatic complexity over the file's functions (deterministic). */
-  complexity: "complexity",
-  /** The worst function's cyclomatic complexity (deterministic). */
-  maxComplexity: "maxComplexity",
-  /** 0..1 line coverage from `coverage-final.json` / `lcov.info` under the root (runtime). */
-  coverage: "coverage",
-  /** Commits touching the file in the last 90 days, from the host's `HistoryPort` (deterministic). */
-  churn: "churn",
-  /** The file's co-change partners over the last year of history (memory's `encodeCoChange`, PRD 38 P4); absent with none. */
-  coChange: import_knowledge10.COCHANGE_BADGE,
-  /** First CODEOWNERS owner of the file (deterministic). */
-  owner: "owner",
-  /** Comma-separated design-pattern ids (heuristic). */
-  patterns: "patterns",
-  /** `METHOD path` route registrations joined by `;`, capped at 50 (deterministic). */
-  routes: "routes",
-  /** The rule that placed the file's layer: `folder`, `name` or `imports`. */
-  layerRule: "layerRule",
-  /** `1` on a package entry point a manifest names (`main` / `bin` / `exports`): layer resolution reads it, never the filesystem. */
-  entry: "entry",
-  /** Comma-joined ids of the known external services the file imports (`postgres,llm`), from `externalServices.ts` (deterministic). */
-  externals: "externals",
-  /** Comma-joined concurrency the file starts (`durable-object:ChatRoom,poller`), from `codeConcurrency.ts` (deterministic). */
-  concurrency: "concurrency",
-  /** `@builderforce/code-shield`'s 0..100 risk score for the file (deterministic); present only above 0. */
-  securityRisk: "securityRisk",
-  /** The rule ids behind `securityRisk`, sorted and comma-joined, capped: ids only, never matched text. */
-  securityRules: "securityRules"
-};
+var import_knowledge16 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/codePatterns.ts
-var import_knowledge11 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge17 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/codeRoutes.ts
 var METHODS = "get|post|put|patch|delete|options|head|all";
@@ -5739,31 +6353,31 @@ var NEXT_WITH_PATH = new RegExp(String.raw`\s*\.\s*(${METHODS})\s*\(\s*(['"` + "
 var NEXT_ANY = new RegExp(String.raw`\s*\.\s*(${METHODS})\s*\(`, "y");
 
 // ../packages/agent-tools/src/knowledge/codeFindings.ts
-var import_knowledge17 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge23 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/rules/unusedDependency.ts
-var import_knowledge13 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge19 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/rules/unusedItems.ts
-var import_knowledge12 = require("@seanhogg/builderforce-memory/knowledge");
-var codeFiles = (g) => g.nodes.filter((n) => n.pack === CODE_PACK_ID && n.kind === "file").sort((a, b) => (0, import_knowledge12.compareStr)(a.ref, b.ref));
-var namesOf = (n, badge) => [...new Set(String(n.badges?.[badge] ?? "").split(",").filter(Boolean))].sort(import_knowledge12.compareStr);
+var import_knowledge18 = require("@seanhogg/builderforce-memory/knowledge");
+var codeFiles = (g) => g.nodes.filter((n) => n.pack === CODE_PACK_ID && n.kind === "file").sort((a, b) => (0, import_knowledge18.compareStr)(a.ref, b.ref));
+var namesOf = (n, badge) => [...new Set(String(n.badges?.[badge] ?? "").split(",").filter(Boolean))].sort(import_knowledge18.compareStr);
 function itemFindings(n, item) {
   const ref = n.ref;
   const names = namesOf(n, item.names);
   if (names.length === 0) {
     const count = Number(n.badges?.[item.count] ?? 0) || 0;
-    return count > 0 ? [(0, import_knowledge12.finding)(item.kind, CODE_PACK_ID, [ref], "info", { count, files: 1 }, void 0, (0, import_knowledge12.refAnchor)(ref))] : [];
+    return count > 0 ? [(0, import_knowledge18.finding)(item.kind, CODE_PACK_ID, [ref], "info", { count, files: 1 }, void 0, (0, import_knowledge18.refAnchor)(ref))] : [];
   }
   return names.map((name) => {
     const anchor = `${ref}#${name}`;
-    return (0, import_knowledge12.finding)(item.kind, CODE_PACK_ID, [ref], "info", { count: 1, files: 1, name }, [anchor], { anchor, anchorKind: item.anchorKind });
+    return (0, import_knowledge18.finding)(item.kind, CODE_PACK_ID, [ref], "info", { count: 1, files: 1, name }, [anchor], { anchor, anchorKind: item.anchorKind });
   });
 }
 
 // ../packages/agent-tools/src/knowledge/rules/unusedDependency.ts
 var ITEM = { kind: "unused-dependency", names: CODE_BADGES.unusedDependencyNames, count: CODE_BADGES.unusedDependencies, anchorKind: "package" };
-var unusedDependencyRule = (0, import_knowledge13.defineRule)({
+var unusedDependencyRule = (0, import_knowledge19.defineRule)({
   id: "code.unused-dependency",
   version: 1,
   reads: [],
@@ -5774,9 +6388,9 @@ var unusedDependencyRule = (0, import_knowledge13.defineRule)({
 });
 
 // ../packages/agent-tools/src/knowledge/rules/unusedExport.ts
-var import_knowledge14 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge20 = require("@seanhogg/builderforce-memory/knowledge");
 var ITEM2 = { kind: "unused-export", names: CODE_BADGES.unusedExportNames, count: CODE_BADGES.unusedExports, anchorKind: "symbol" };
-var unusedExportRule = (0, import_knowledge14.defineRule)({
+var unusedExportRule = (0, import_knowledge20.defineRule)({
   id: "code.unused-export",
   version: 1,
   reads: [],
@@ -5787,10 +6401,10 @@ var unusedExportRule = (0, import_knowledge14.defineRule)({
 });
 
 // ../packages/agent-tools/src/knowledge/rules/securityRisk.ts
-var import_knowledge15 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge21 = require("@seanhogg/builderforce-memory/knowledge");
 var MIN_RISK = 40;
 var BLOCK_RISK = 80;
-var securityRiskRule = (0, import_knowledge15.defineRule)({
+var securityRiskRule = (0, import_knowledge21.defineRule)({
   id: "code.security-risk",
   version: 1,
   reads: [],
@@ -5801,74 +6415,43 @@ var securityRiskRule = (0, import_knowledge15.defineRule)({
     const risk = Number(n.badges?.[CODE_BADGES.securityRisk] ?? 0) || 0;
     if (risk < MIN_RISK) return [];
     const rules = String(n.badges?.[CODE_BADGES.securityRules] ?? "");
-    return [(0, import_knowledge15.finding)("security-risk", CODE_PACK_ID, [n.ref], risk >= BLOCK_RISK ? "error" : "warn", { count: 1, files: 1, risk, rules }, void 0, (0, import_knowledge15.refAnchor)(n.ref))];
+    return [(0, import_knowledge21.finding)("security-risk", CODE_PACK_ID, [n.ref], risk >= BLOCK_RISK ? "error" : "warn", { count: 1, files: 1, risk, rules }, void 0, (0, import_knowledge21.refAnchor)(n.ref))];
   })
 });
 
 // ../packages/agent-tools/src/knowledge/rules/unusedFile.ts
-var import_knowledge16 = require("@seanhogg/builderforce-memory/knowledge");
-var unusedFileRule = (0, import_knowledge16.defineRule)({
+var import_knowledge22 = require("@seanhogg/builderforce-memory/knowledge");
+var unusedFileRule = (0, import_knowledge22.defineRule)({
   id: "code.unused-file",
   version: 1,
   reads: [],
   // the knowledge graph only
   scope: "global",
   extraInputs: ["knowledge"],
-  derive: ({ extra: { knowledge: k } }) => codeFiles(k.graph).filter((n) => n.badges?.[CODE_BADGES.unused] === "file").map((n) => (0, import_knowledge16.finding)("unused-file", CODE_PACK_ID, [n.ref], "info", { count: 1, files: 1 }, void 0, (0, import_knowledge16.refAnchor)(n.ref)))
+  derive: ({ extra: { knowledge: k } }) => codeFiles(k.graph).filter((n) => n.badges?.[CODE_BADGES.unused] === "file").map((n) => (0, import_knowledge22.finding)("unused-file", CODE_PACK_ID, [n.ref], "info", { count: 1, files: 1 }, void 0, (0, import_knowledge22.refAnchor)(n.ref)))
 });
 
 // ../packages/agent-tools/src/knowledge/codeFindings.ts
 var CODE_FACT_RULES = Object.freeze([unusedFileRule, unusedExportRule, unusedDependencyRule, securityRiskRule]);
 
 // ../packages/agent-tools/src/knowledge/codeRollup.ts
-var import_knowledge20 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge26 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/moduleAliases.ts
-var import_knowledge18 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge24 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/rootId.ts
-var import_knowledge19 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge25 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/deploy/deployParser.ts
-var import_knowledge22 = require("@seanhogg/builderforce-memory/knowledge");
-var import_ingest3 = require("@seanhogg/builderforce-memory/ingest");
-
-// ../packages/agent-tools/src/knowledge/deploy/deployNodes.ts
-var import_knowledge21 = require("@seanhogg/builderforce-memory/knowledge");
-var DEPLOY_BADGES = {
-  type: "type",
-  unitKind: "unitKind",
-  runtime: "runtime",
-  /** Comma-joined port numbers. */
-  ports: "ports",
-  /** Comma-joined env var NAMES (capped at 40). */
-  env: "env",
-  /** `;`-joined schedules. */
-  cron: "cron",
-  /** Comma-joined root-relative folders / files it builds from ('.' = the root). */
-  source: "source",
-  /** Comma-joined `kind:name` of its bindings. */
-  bindings: "bindings",
-  /** Comma-joined queue names it sends to / consumes. */
-  produces: "produces",
-  consumes: "consumes",
-  externals: CODE_BADGES.externals,
-  /** Binding nodes: what kind of resource it is. */
-  bindingKind: "bindingKind",
-  /** The descriptor's file node: its family (`wrangler`, `compose`, …) and how many units it declares. */
-  deploy: "deploy",
-  units: "units",
-  /** A package.json's `workspaces` globs, comma-joined. */
-  workspaces: "workspaces"
-};
-var UNIT_PREFIX = `ent:${CODE_PACK_ID}:unit:`;
-var BINDING_PREFIX = `ent:${CODE_PACK_ID}:binding:`;
+var import_knowledge27 = require("@seanhogg/builderforce-memory/knowledge");
+var import_ingest4 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/agent-tools/src/knowledge/deploy/parseDescriptor.ts
 var MAX_DESCRIPTOR_CHARS = 256 * 1024;
 
 // ../packages/agent-tools/src/knowledge/codeLayers.ts
-var import_knowledge23 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge28 = require("@seanhogg/builderforce-memory/knowledge");
 var FOLDER_LAYERS = {
   presentation: ["routes", "components", "app", "pages", "webview", "views", "hooks", "handlers", "controllers", "ui"],
   application: ["application", "use-cases", "usecases", "services", "lib", "clients", "commands", "queries"],
@@ -5908,34 +6491,57 @@ function defaultLayerRegistry() {
 var CODE_LAYERS = defaultLayerRegistry();
 
 // ../packages/agent-tools/src/knowledge/knowledgePacks.ts
-var import_knowledge26 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge31 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/documents/documentsPack.ts
-var import_knowledge25 = require("@seanhogg/builderforce-memory/knowledge");
-var import_ingest5 = require("@seanhogg/builderforce-memory/ingest");
+var import_knowledge30 = require("@seanhogg/builderforce-memory/knowledge");
+var import_ingest6 = require("@seanhogg/builderforce-memory/ingest");
+
+// ../packages/document-contract/src/mediaTypes.ts
+var PDF_MEDIA_TYPE = "application/pdf";
+var DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+// ../packages/agent-tools/src/knowledge/documents/documentMediaTypes.ts
+var XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+var PPTX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+var ODT_MEDIA_TYPE = "application/vnd.oasis.opendocument.text";
+var ODS_MEDIA_TYPE = "application/vnd.oasis.opendocument.spreadsheet";
+var ODP_MEDIA_TYPE = "application/vnd.oasis.opendocument.presentation";
+var EXTRACTABLE_DOCUMENT_MEDIA_TYPES = [
+  PDF_MEDIA_TYPE,
+  DOCX_MEDIA_TYPE,
+  XLSX_MEDIA_TYPE,
+  PPTX_MEDIA_TYPE,
+  ODT_MEDIA_TYPE,
+  ODS_MEDIA_TYPE,
+  ODP_MEDIA_TYPE
+];
+var isExtractableDocumentType = (mediaType) => EXTRACTABLE_DOCUMENT_MEDIA_TYPES.includes(mediaType.trim().toLowerCase());
+
+// ../packages/agent-tools/src/knowledge/documents/documentsPack.ts
 var DOCUMENTS_PACK_ID = "documents";
 var documentsParser = {
-  ...import_ingest5.plainTextParser,
+  ...import_ingest6.plainTextParser,
   id: "documents",
   accepts: (source) => source.content.kind === "text" && isExtractableDocumentType(source.content.mediaType ?? "")
 };
 var DOCUMENTS_PACK = {
   id: DOCUMENTS_PACK_ID,
   parsers: [documentsParser],
-  ...import_knowledge25.DOCS_PACK.judgement ? { judgement: import_knowledge25.DOCS_PACK.judgement } : {}
+  ...import_knowledge30.DOCS_PACK.judgement ? { judgement: import_knowledge30.DOCS_PACK.judgement } : {}
 };
 
 // ../packages/agent-tools/src/knowledge/codeExtracted.ts
-var import_knowledge27 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge32 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/facts/fileFactsOf.ts
-var import_knowledge29 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge34 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/facts/factsAst.ts
-var import_knowledge28 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge33 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/reviewRunner.ts
-var import_knowledge40 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge45 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/codeEntryPoints.ts
 var LITERAL = String.raw`(?:"[^"\n]*"|'[^'\n]*'|\x60[^\x60\n$]*\x60)`;
@@ -5947,32 +6553,32 @@ var INPUT_FORMS = [
 ];
 
 // ../packages/agent-tools/src/knowledge/codeGraph.ts
-var import_knowledge31 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge36 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/deploy/deployGraph.ts
-var import_knowledge30 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge35 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/codeRootSignals.ts
-var import_knowledge34 = require("@seanhogg/builderforce-memory/knowledge");
-var import_ingest6 = require("@seanhogg/builderforce-memory/ingest");
+var import_knowledge39 = require("@seanhogg/builderforce-memory/knowledge");
+var import_ingest7 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/agent-tools/src/knowledge/codeCoverage.ts
 var MAX_FILE_BYTES = 40 * 1024 * 1024;
 
 // ../packages/agent-tools/src/knowledge/codeOwners.ts
-var import_knowledge32 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge37 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/historyPort.ts
-var import_knowledge33 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge38 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/fileEdits.ts
-var import_knowledge35 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge40 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/workspaceAnalysis.ts
-var import_ingest7 = require("@seanhogg/builderforce-memory/ingest");
+var import_ingest8 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/agent-tools/src/knowledge/graphIgnore.ts
-var import_knowledge36 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge41 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/workspaceAnalysis.ts
 var MAX_GRAPH_FILE_BYTES = 256 * 1024;
@@ -5981,10 +6587,10 @@ var cache = createShaCache({
 });
 
 // ../packages/agent-tools/src/knowledge/reviewJudgePass.ts
-var import_knowledge37 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge42 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/judgement.ts
-var import_knowledge38 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge43 = require("@seanhogg/builderforce-memory/knowledge");
 var KNOWLEDGE_EXTRACT_SYSTEM = [
   "You read one section of a document and list what it asserts.",
   'Reply with JSON only: {"extract":[{"ref":<the ref given>,"claims":[{"subject","predicate","object","quote"}],"entities":[{"name","type"}]}]}.',
@@ -5998,20 +6604,17 @@ var KNOWLEDGE_COMPARE_SYSTEM = [
 ].join("\n");
 
 // ../packages/agent-tools/src/knowledge/measuredWith.ts
-var import_knowledge39 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge44 = require("@seanhogg/builderforce-memory/knowledge");
 var TYPESCRIPT_VERSION = TYPESCRIPT_PIN.slice(TYPESCRIPT_PIN.lastIndexOf("@") + 1);
 
 // ../packages/agent-tools/src/knowledge/humanFact.ts
-var import_knowledge41 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/knowledge/documents/documentDoc.ts
-var import_knowledge42 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge46 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/index/persistence.ts
-var import_knowledge43 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge47 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/replicaQueue.ts
-var import_knowledge44 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge48 = require("@seanhogg/builderforce-memory/knowledge");
 var import_pack = require("@seanhogg/builderforce-memory/knowledge/pack");
 
 // ../packages/agent-tools/src/knowledge/replicatedStore.ts
@@ -6021,7 +6624,7 @@ var import_pack2 = require("@seanhogg/builderforce-memory/knowledge/pack");
 var import_pack5 = require("@seanhogg/builderforce-memory/knowledge/pack");
 
 // ../packages/agent-tools/src/knowledge/replicaPack.ts
-var import_knowledge45 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge49 = require("@seanhogg/builderforce-memory/knowledge");
 var import_pack3 = require("@seanhogg/builderforce-memory/knowledge/pack");
 var DEFAULT_MAX_DECODED = 16 * 1024 * 1024;
 var EMPTY_PACK = { rootId: "", baseGeneration: 0, targetDigest: import_pack3.ZERO_DIGEST };
@@ -6039,26 +6642,26 @@ var MAX_ANALYSIS_BYTES = 2 * 1024 * 1024;
 var MAX_SYNC_PACK_BYTES = 24 * 1024 * 1024;
 
 // ../packages/agent-tools/src/knowledge/replicaFirstSync.ts
-var import_knowledge46 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge50 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/claimSimilarity.ts
-var import_knowledge47 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge51 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/portablePack.ts
-var import_knowledge48 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge52 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/packGraph.ts
-var import_knowledge49 = require("@seanhogg/builderforce-memory/knowledge");
-var import_ingest8 = require("@seanhogg/builderforce-memory/ingest");
+var import_knowledge53 = require("@seanhogg/builderforce-memory/knowledge");
+var import_ingest9 = require("@seanhogg/builderforce-memory/ingest");
 
 // ../packages/agent-tools/src/knowledge/codeGraphFindings.ts
-var import_knowledge50 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge54 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/agent-tools/src/knowledge/runTraces.ts
 var MAX_TRACE_FILE_BYTES = 2 * 1024 * 1024;
 
 // ../packages/agent-tools/src/knowledge/pinpointMatch.ts
-var import_knowledge51 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge55 = require("@seanhogg/builderforce-memory/knowledge");
 var MAX_PINPOINT_IMAGE_BYTES = 8 * 1024 * 1024;
 var MAX_DATA_URL_CHARS = Math.ceil(MAX_PINPOINT_IMAGE_BYTES * 4 / 3) + 64;
 var PINPOINT_VISION_SYSTEM = [
@@ -6075,24 +6678,14 @@ var LOCK_FRESH_MS = LOCK_STALE_MS - LOCK_REFRESH_MS;
 // ../packages/agent-tools/src/toolSearch.ts
 var LEXICAL_WEIGHTS = { name: 10, description: 1, body: 0.25 };
 
-// ../packages/agent-tools/src/delta/adapters/dependencyCruiser.ts
-var import_ingest9 = require("@seanhogg/builderforce-memory/ingest");
-var import_knowledge52 = require("@seanhogg/builderforce-memory/knowledge");
-
 // ../packages/agent-tools/src/delta/adapters/gitleaks.ts
-var import_knowledge53 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/delta/adapters/jscpd.ts
-var import_knowledge54 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/delta/adapters/knip.ts
-var import_knowledge55 = require("@seanhogg/builderforce-memory/knowledge");
-
-// ../packages/agent-tools/src/delta/adapters/osv.ts
 var import_knowledge56 = require("@seanhogg/builderforce-memory/knowledge");
 
-// ../packages/agent-tools/src/delta/adapters/sarifTools.ts
+// ../packages/agent-tools/src/delta/adapters/osv.ts
 var import_knowledge57 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/agent-tools/src/delta/adapters/sarifTools.ts
+var import_knowledge58 = require("@seanhogg/builderforce-memory/knowledge");
 var SEMGREP_TOOL = "semgrep";
 var CODEQL_TOOL = "codeql";
 var SARIF_KINDS = { [SEMGREP_TOOL]: "semgrep-finding", [CODEQL_TOOL]: "codeql-finding" };
@@ -6101,7 +6694,7 @@ var SARIF_KINDS = { [SEMGREP_TOOL]: "semgrep-finding", [CODEQL_TOOL]: "codeql-fi
 var import_retrieval = require("@seanhogg/builderforce-memory/retrieval");
 
 // ../packages/agent-tools/src/delta/adapters/typescript.ts
-var import_knowledge58 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge59 = require("@seanhogg/builderforce-memory/knowledge");
 var TYPESCRIPT_VERSION2 = TYPESCRIPT_PIN.slice(TYPESCRIPT_PIN.lastIndexOf("@") + 1);
 
 // ../packages/agent-tools/src/delta/dynamic/host.ts
@@ -8525,7 +9118,7 @@ function phaseDefaultModel(state) {
 // ../packages/run-policy/src/policy.ts
 var PIN_RELEASE_STATUSES = [429, 413, 503];
 var DECLINE_STATUS = 400;
-var NONE = { kind: "none" };
+var NONE2 = { kind: "none" };
 function nextTurn(state, turn) {
   const verifying = state.phase === "verify";
   const review = reviewing(state);
@@ -8557,13 +9150,13 @@ function changeDue(state, progressed, budget = PLAN_TURN_BUDGET) {
 }
 var QUICK_CHANGE_TURN_BUDGET = 8;
 function reduceRunPolicy(state, event) {
-  const s = { ...state, outcome: NONE };
+  const s = { ...state, outcome: NONE2 };
   switch (event.type) {
     case "turn_succeeded":
       return succeeded3(s, event.model, event.acted === true, event.durationMs);
     case "code_change_attempted":
       if (s.phase !== "plan") return s;
-      return { ...s, phase: "code", outcome: s.model ? NONE : { kind: "reask_as_coder" } };
+      return { ...s, phase: "code", outcome: s.model ? NONE2 : { kind: "reask_as_coder" } };
     case "plan_budget_spent":
       return s.phase === "plan" ? { ...s, phase: "code" } : s;
     case "hand_off_forced":
@@ -9847,8 +10440,8 @@ function runVerifyPhase(input) {
 function describeVerifyOutcome(outcome) {
   if (outcome.kind === "skipped") return `verify skipped (${outcome.reason})`;
   if (outcome.commands.length === 0) return `verify ${outcome.kind}, no commands`;
-  const failed2 = outcome.failedCommands.length;
-  return `verify ${outcome.kind}: ${outcome.commands.join("; ")}${failed2 > 0 ? ` \u2014 ${failed2} failed` : ""}`;
+  const failed4 = outcome.failedCommands.length;
+  return `verify ${outcome.kind}: ${outcome.commands.join("; ")}${failed4 > 0 ? ` \u2014 ${failed4} failed` : ""}`;
 }
 function applyVerifyPhase(state) {
   return reduceRunPolicy(state, { type: "verify_started" });
@@ -11320,7 +11913,7 @@ function traceWithPersistedSteps(messages, trace) {
 // src/shipVerification.ts
 var GIT_PUSH = gitCommandPattern("push");
 var GIT_STATUS_CMD = gitCommandPattern("status");
-function commandOf(ev) {
+function commandOf2(ev) {
   const a = ev.args;
   if (typeof a?.command === "string") return a.command;
   if (typeof a?.cmd === "string") return a.cmd;
@@ -11425,7 +12018,7 @@ function jsonBytes2(v) {
 }
 function isCheck(ev) {
   if (CHECK_TOOL.test(ev.label)) return true;
-  return SHELL_TOOLS.has(ev.label) && CHECK_COMMAND.test(commandOf(ev));
+  return SHELL_TOOLS.has(ev.label) && CHECK_COMMAND.test(commandOf2(ev));
 }
 function callOf(ev, step, turn) {
   const ok = !ev.isError && !isFailedToolResult(ev.result);
@@ -11445,8 +12038,8 @@ function callOf(ev, step, turn) {
     ...!ok && typeof err === "string" ? { error: err } : {}
   };
 }
-function kindOf(t, failed2) {
-  if (failed2) return "failed";
+function kindOf(t, failed4) {
+  if (failed4) return "failed";
   if (t.forced) return "forced";
   if (t.calls.some((c) => c.write)) return "write";
   return t.toolCalls > 0 || t.calls.length > 0 ? "read" : "text";
@@ -11472,23 +12065,23 @@ function buildRunView(events, messages = []) {
     if (ev.label === "llm.complete") {
       const logged = modelTurnLog([ev])[0];
       if (!logged) continue;
-      const failed2 = logged.failed === true;
+      const failed4 = logged.failed === true;
       turns.push({
         index: turns.length + 1,
         step,
         role: logged.role ?? "",
         model: logged.model,
-        kind: failed2 ? "failed" : "text",
+        kind: failed4 ? "failed" : "text",
         toolCalls: logged.toolCalls,
         promptTokens: ev.usage?.prompt ?? 0,
         completionTokens: logged.completionTokens ?? 0,
         durationMs: logged.durationMs ?? 0,
         argBytes: logged.argBytes ?? 0,
-        forced: forcedNext && !failed2,
+        forced: forcedNext && !failed4,
         text: "",
         calls: []
       });
-      if (!failed2) forcedNext = false;
+      if (!failed4) forcedNext = false;
       stopped = null;
       continue;
     }

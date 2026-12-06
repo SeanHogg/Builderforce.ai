@@ -3,7 +3,9 @@ import { analyzeCodebaseTool, type CapabilityProvider } from "@builderforce/agen
 import { advertiseName } from "@seanhogg/builderforce-mcp";
 import { createWorkspaceMcpTools, SESSION_DELTA_DESCRIPTION, validateSessionDeltaArgs } from "@builderforce/workspace-mcp";
 
-const caps = { capabilities: new Set() } as unknown as CapabilityProvider;
+// `scopedTool` wraps the host's `repoRead` (it throws without one): a minimal stub, none of these tools read files.
+const repoRead = { listFiles: async () => [], readFile: async () => "", searchCode: async () => [] };
+const caps = { capabilities: new Set(), repoRead } as unknown as CapabilityProvider;
 const resolve = () => ({ root: "/work/repo", caps });
 const SESSION = advertiseName("workspace", "session_delta");
 const ANALYZE = advertiseName("workspace", "analyze");
@@ -77,7 +79,7 @@ describe("analyze tool", () => {
     const snapshot = { id: "s1", tools: [{ tool: "knip" }], nodes: [1, 2, 3], edges: [1], issues: [1, 2] };
     const execute = vi.spyOn(analyzeCodebaseTool, "execute").mockResolvedValue({ data: { snapshot } } as never);
     try {
-      const shellCaps = { capabilities: new Set(["shell", "repo.read"]) } as unknown as CapabilityProvider;
+      const shellCaps = { capabilities: new Set(["shell", "repo.read"]), repoRead } as unknown as CapabilityProvider;
       const out = await named(createWorkspaceMcpTools(() => ({ root: "/work/repo", caps: shellCaps }), { analyzeCodebase: true }), ANALYZE)!.run({});
       expect(out).toEqual({ ok: true, artifactSaved: true, snapshotId: "s1", tools: [{ tool: "knip" }], files: 3, dependencies: 1, findings: 2 });
     } finally {

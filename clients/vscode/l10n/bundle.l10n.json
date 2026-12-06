@@ -1737,5 +1737,20 @@
   "By folder (code lines, test lines):": "By folder (code lines, test lines):",
   "Since the baseline of {0} (commit {1}):": "Since the baseline of {0} (commit {1}):",
   "Code {0} lines ({1}) · Tests {2} lines · Files over 400 lines {3}": "Code {0} lines ({1}) · Tests {2} lines · Files over 400 lines {3}",
-  "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.": "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder."
+  "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.": "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.",
+  "Scan this folder with the Visualizer and configured ESLint rules.": "Scan this folder with the Visualizer and configured ESLint rules.",
+  "Apply available ESLint fixes and scan the folder again.": "Apply available ESLint fixes and scan the folder again.",
+  "{0} · covered branches {1}/{2}": "{0} · covered branches {1}/{2}",
+  "Unavailable: {0}": "Unavailable: {0}",
+  "Branch coverage unavailable (no coverage-summary.json).": "Branch coverage unavailable (no coverage-summary.json).",
+  "Visualizer findings: {0}. Skipped paths: {1}. Read or extraction errors: {2}.": "Visualizer findings: {0}. Skipped paths: {1}. Read or extraction errors: {2}.",
+  "Files with measured line coverage: {0}. Files with measured zero coverage: {1}.": "Files with measured line coverage: {0}. Files with measured zero coverage: {1}.",
+  "Partial listing. Open the Visualizer for details.": "Partial listing. Open the Visualizer for details.",
+  "Scanning requires a trusted folder with no other composer scan in progress.": "Scanning requires a trusted folder with no other composer scan in progress.",
+  "Save open changes before applying fixes.": "Save open changes before applying fixes.",
+  "ESLint findings cleared on recheck: {0}": "ESLint findings cleared on recheck: {0}",
+  "ESLint findings: {0}. Showing {1}.": "ESLint findings: {0}. Showing {1}.",
+  "Line coverage unavailable. Import an LCOV or Istanbul coverage report.": "Line coverage unavailable. Import an LCOV or Istanbul coverage report.",
+  "Test-case review candidates: {0}. Test files without extracted cases: {1}.": "Test-case review candidates: {0}. Test files without extracted cases: {1}.",
+  "Fix available · {0}": "Fix available · {0}"
 }

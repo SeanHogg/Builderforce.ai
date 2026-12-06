@@ -5,7 +5,7 @@ import {
 } from "./codeHealthStop";
 
 const finding: SessionFinding = {
-  ruleId: "import-cycle", dimension: "architecture", severity: "warn", lineage: "introduced", files: ["src/a.ts"],
+  ruleId: "import-cycle", dimension: "quality", severity: "warn", lineage: "introduced", files: ["src/a.ts"],
   params: {}, blocking: false, confidence: "measured",
 };
 const report = (findings: SessionFinding[]): SessionDeltaReport => ({

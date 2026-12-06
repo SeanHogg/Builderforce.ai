@@ -9,7 +9,7 @@ vi.mock("vscode", () => ({ workspace: { workspaceFolders: [] }, l10n: { t: (m: s
 vi.mock("../git/gitChanges", () => ({ refreshPendingChanges: () => undefined, detectPendingChanges: async () => ({ total: 0, repos: [] }) }));
 
 const dirs: string[] = [];
-afterEach(async () => { for (const d of dirs.splice(0)) await fs.rm(d, { recursive: true, force: true }); });
+afterEach(async () => { for (const d of dirs.splice(0)) await fs.rm(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
 
 const sh = (cwd: string, cmd: string): string => execSync(cmd, { cwd, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
 const write = async (root: string, rel: string, body: string): Promise<void> => {
@@ -43,7 +43,8 @@ describe("checkedBase", () => {
   });
 });
 
-describe("resolveBaseline", () => {
+// Real `git init` and commits: slow on Windows (as in `runDelta.test.ts`).
+describe("resolveBaseline", { timeout: 60_000 }, () => {
   it("regression: a folder that is not in a git repository is reported, not measured", async () => {
     await expect(resolveBaseline(await tempDir(), {})).rejects.toThrow("not inside a git repository");
   });
@@ -69,7 +70,7 @@ describe("resolveBaseline", () => {
   });
 });
 
-describe("computeSessionDelta", () => {
+describe("computeSessionDelta", { timeout: 60_000 }, () => {
   it("regression: from a subfolder of a repository and without paths, only that subtree is the session's", async () => {
     const root = await repo();
     await write(root, "app/a.ts", "export const a = 2;\n");

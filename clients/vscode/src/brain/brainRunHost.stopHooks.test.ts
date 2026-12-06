@@ -56,6 +56,8 @@ describe("run host stop-hook composition", () => {
     });
     await host.start(spec(7200), "run-1");
     expect(codeHealthStop).toHaveBeenCalledWith("/workspace", "run-1");
+    // The run itself already asked the composed hook while it ran: look at this one explicit ask only.
+    order.length = 0;
     expect(await onStopOf()!(stopInput)).toBe("fix these");
     expect(order).toEqual(["workspace", "health"]);
   });

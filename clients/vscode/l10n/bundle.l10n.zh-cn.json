@@ -1737,5 +1737,20 @@
   "By folder (code lines, test lines):": "按文件夹（代码行数、测试行数）：",
   "Since the baseline of {0} (commit {1}):": "自 {0} 的基线（提交 {1}）以来：",
   "Code {0} lines ({1}) · Tests {2} lines · Files over 400 lines {3}": "代码 {0} 行（{1}）· 测试 {2} 行 · 超过 400 行的文件 {3}",
-  "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.": "无需模型即可测量代码：代码行数、测试行数、超过 400 行的文件、最大的文件以及按文件夹的表格。/loc <路径> 测量一个文件夹。"
+  "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.": "无需模型即可测量代码：代码行数、测试行数、超过 400 行的文件、最大的文件以及按文件夹的表格。/loc <路径> 测量一个文件夹。",
+  "Scan this folder with the Visualizer and configured ESLint rules.": "使用可视化工具和已配置的 ESLint 规则扫描此文件夹。",
+  "Apply available ESLint fixes and scan the folder again.": "应用可用的 ESLint 修复并重新扫描文件夹。",
+  "{0} · covered branches {1}/{2}": "{0} · 已覆盖分支 {1}/{2}",
+  "Unavailable: {0}": "不可用：{0}",
+  "Branch coverage unavailable (no coverage-summary.json).": "没有 coverage-summary.json，无法确定分支覆盖率。",
+  "Visualizer findings: {0}. Skipped paths: {1}. Read or extraction errors: {2}.": "可视化工具发现 {0} 项问题。跳过 {1} 个路径。读取或提取错误 {2} 项。",
+  "Files with measured line coverage: {0}. Files with measured zero coverage: {1}.": "有行覆盖率数据的文件：{0}。实测覆盖率为零的文件：{1}。",
+  "Partial listing. Open the Visualizer for details.": "仅显示部分结果。请打开可视化工具查看详情。",
+  "Scanning requires a trusted folder with no other composer scan in progress.": "扫描需要受信任的文件夹，且该文件夹没有其他正在进行的编辑器扫描。",
+  "Save open changes before applying fixes.": "请先保存已打开文件的更改，再应用修复。",
+  "ESLint findings cleared on recheck: {0}": "复查确认已消除的 ESLint 问题：{0}",
+  "ESLint findings: {0}. Showing {1}.": "ESLint 问题共 {0} 项。显示 {1} 项。",
+  "Line coverage unavailable. Import an LCOV or Istanbul coverage report.": "行覆盖率不可用。请导入 LCOV 或 Istanbul 覆盖率报告。",
+  "Test-case review candidates: {0}. Test files without extracted cases: {1}.": "待检查的测试用例：{0}。未提取到用例的测试文件：{1}。",
+  "Fix available · {0}": "可修复 · {0}"
 }

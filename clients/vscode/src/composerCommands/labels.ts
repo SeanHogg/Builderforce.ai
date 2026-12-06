@@ -161,6 +161,8 @@ export function composerCommandText(): ComposerCommandText {
     help: t("List every command, or one command in full."),
     "starter-kit": t("Write a starter app (frontend, backend and extras) and its manifest, {0}, into this workspace folder.", MANIFEST_PATH),
     manifest: t("Detect this app and write its manifest, {0}, after showing you the diff. /manifest move moves a root builderforce.json there.", MANIFEST_PATH),
+    scan: t("Scan this folder with the Visualizer and configured ESLint rules."),
+    "scan-fix": t("Apply available ESLint fixes and scan the folder again."),
     loc: locLabels().locDescription,
     launch: t("Run this workspace's app with the local launcher in VS Code's built-in browser. /launch external opens it in your browser; /launch stop stops it."),
   };

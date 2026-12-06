@@ -16,6 +16,8 @@ import {
   explicitModelPreemptsByo,
   canonicalModelId,
   SUPERSEDED_MODEL_IDS,
+  reorderPoolForCoding,
+  WEAK_FLASH_CODERS,
 } from './LlmProxyService';
 import { rankModelsForAction, type ActionModelRankStat } from '@builderforce/learned-routing';
 import { CODING_BACKSTOP_MODELS } from './modelPool';
@@ -668,5 +670,23 @@ describe('Cloudflare paid coders', () => {
     // glm stays the Cloudflare lead (fits the cloud loop's compacted contexts).
     expect(glm).toBeLessThan(qwen);
     expect(glm).toBeLessThan(llama);
+  });
+
+  it('regression: qwen4-35b-a3b is a premium-fallback coder after mimo and before the OpenRouter agentic flagship', () => {
+    const mimo = CODING_PREMIUM_FALLBACK_MODELS.indexOf('xiaomi/mimo-v2.6-flash');
+    const qwen4 = CODING_PREMIUM_FALLBACK_MODELS.indexOf('qwen/qwen4-35b-a3b');
+    const orFlagship = CODING_PREMIUM_FALLBACK_MODELS.indexOf(OPENROUTER_CODER);
+    expect(mimo).toBeGreaterThanOrEqual(0);
+    expect(qwen4).toBeGreaterThan(mimo);
+    expect(orFlagship).toBeGreaterThanOrEqual(0);
+    expect(qwen4).toBeLessThan(orFlagship);
+  });
+
+  it('regression: qwen4-35b-a3b is a weak-flash coder — a strong coder leads it under reorderPoolForCoding', () => {
+    expect(WEAK_FLASH_CODERS.has('qwen/qwen4-35b-a3b')).toBe(true);
+    const strong = CODING_MODEL_POOL.find((m) => !WEAK_FLASH_CODERS.has(m))!;
+    const out = reorderPoolForCoding(['qwen/qwen4-35b-a3b', strong]);
+    expect(out[0]).toBe(strong);
+    expect(out.indexOf(strong)).toBeLessThan(out.indexOf('qwen/qwen4-35b-a3b'));
   });
 });

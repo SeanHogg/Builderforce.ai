@@ -325,7 +325,6 @@ import {
   linkedTicketsToAdvance,
   linkedTicketsToAdvanceFor,
   linkedTicketsToComplete,
-  listPriceOf,
   liveChatBindHolder,
   localToolsIn,
   measureWorkflow,
@@ -365,6 +364,7 @@ import {
   placeholderLines,
   planModelWarning,
   planScopeClash,
+  priceForUsage,
   priceTierBoundary,
   profileWorkload,
   progressDuration,
@@ -452,7 +452,7 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-EY46OI54.mjs";
+} from "./chunk-LYSMJCDJ.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -3886,11 +3886,10 @@ function callCostOrUnknown(model, tokens, book = snapshotPriceBook(), route) {
   if (!model) return void 0;
   const via = route ?? routeOfModel(model);
   if (via === "local") return 0;
-  const priced = pricedId(model);
-  const price = isOwnKeySpend(via) ? listPriceOf(book, priced) : book.priceOf(priced);
-  if (!price) return void 0;
   const prompt = n(tokens.prompt);
   const completion = n(tokens.completion);
+  const price = priceForUsage(book, pricedId(model), { promptTokens: prompt });
+  if (!price) return void 0;
   return computeCostMillicents({ prompt: price.input, completion: price.output }, {
     promptTokens: prompt,
     completionTokens: completion,
@@ -3903,14 +3902,14 @@ function callCostOrUnknown(model, tokens, book = snapshotPriceBook(), route) {
 // src/localChat/paidRoute.ts
 var DEFAULT_PAID_ROUTE = `anthropic/claude-sonnet-${ANTHROPIC_RELEASES.sonnet[0]}`;
 var ledgerCount = (n2) => typeof n2 === "number" && Number.isFinite(n2) && n2 > 0 ? Math.round(n2) : 0;
-function paidRouteOf(rows, book) {
+function paidRouteOf(rows, book, promptTokens) {
   for (let i = rows.length - 1; i >= 0; i -= 1) {
     const row = rows[i];
     if (row.route === "local") continue;
-    const price = listPriceOf(book, row.model);
+    const price = priceForUsage(book, row.model, { promptTokens });
     if (price) return { prompt: price.input, completion: price.output };
   }
-  const fallback = listPriceOf(book, DEFAULT_PAID_ROUTE);
+  const fallback = priceForUsage(book, DEFAULT_PAID_ROUTE, { promptTokens });
   return fallback ? { prompt: fallback.input, completion: fallback.output } : void 0;
 }
 async function usageRowsOf(tx, deviceId, clientChatId) {
@@ -3934,8 +3933,8 @@ async function recordAvoidedCall(ctx, input) {
     if (!chat) return;
     const id = ctx.newId();
     const at = ctx.now().toISOString();
-    const named = input.model ? listPriceOf(ctx.book(), input.model) : void 0;
-    const pricing = named ? { prompt: named.input, completion: named.output } : paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
+    const named = input.model ? priceForUsage(ctx.book(), input.model, { promptTokens: savedPrompt }) : void 0;
+    const pricing = named ? { prompt: named.input, completion: named.output } : paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book(), savedPrompt);
     await tx.put(newLocalRecord({
       id,
       entityType: "usage",
@@ -4038,7 +4037,7 @@ function createRunUsageLedger(options) {
           at
         };
         if (input.route === "local") {
-          const pricing = paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
+          const pricing = paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book(), promptTokens);
           value = {
             ...value,
             savingsSource: "local_model",
@@ -13702,8 +13701,8 @@ function brainDeliveryLedger(run, last) {
     const full = asWritten(content).trim();
     return (canAskUser ? liftProseAskUser(full) : full) || "No response.";
   };
-  const askStop = () => askStopHook(req.onStop, { codeChanged: c.codeChanged, touchedFiles: c.touchedFiles, requestText: userRequest, round: run.stopHookRounds });
-  const skippedByFinish = (content) => noteFinishSkipsGates(run, last.step, content, { id: STOP_HOOK_RUNG, applies: async () => await askStop() !== null });
+  const askStop = (probe = false) => askStopHook(req.onStop, { codeChanged: c.codeChanged, touchedFiles: c.touchedFiles, requestText: userRequest, round: run.stopHookRounds, ...probe ? { probe: true } : {} });
+  const skippedByFinish = (content) => noteFinishSkipsGates(run, last.step, content, { id: STOP_HOOK_RUNG, applies: async () => await askStop(true) !== null });
   return {
     providerFailure: {
       rerouted({ step, outcome, message }) {

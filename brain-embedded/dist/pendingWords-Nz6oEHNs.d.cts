@@ -1,5 +1,5 @@
-import { a as BrainTraceEvent, U as UsageSurface, B as BrainMessage, P as PackageDirProbe } from './brainTriage-CpMG35_T.js';
-import { L as LocalRuntimeId, b as LocalEndpoint, a as LocalRuntimeProbe, c as LocalModel, O as OnDeviceRuntimeId } from './probe-qyswQE8J.js';
+import { a as BrainTraceEvent, U as UsageSurface, B as BrainMessage, P as PackageDirProbe } from './brainTriage-CpMG35_T.cjs';
+import { L as LocalRuntimeId, b as LocalEndpoint, a as LocalRuntimeProbe, c as LocalModel, O as OnDeviceRuntimeId } from './probe-qyswQE8J.cjs';
 import { EvermindRecallResult } from '@seanhogg/builderforce-memory/evermind';
 import { ConsolidateOptions, ConsolidatedMemory } from '@seanhogg/builderforce-memory/working';
 
@@ -1298,6 +1298,12 @@ interface RunStopInput {
     requestText: string;
     /** How many stop-hook re-prompts this run has already had. */
     round: number;
+    /**
+     * Asked only to record whether a hook WOULD apply (a finishing run's skipped gates, `finishSkipsGates.ts`): the answer is
+     * never acted on. A hook must not run expensive work, run commands or spend state on a probe; a non-empty answer means
+     * "would apply".
+     */
+    probe?: boolean;
 }
 /**
  * A host's stop hook: a non-empty string holds the run and becomes its next user turn;

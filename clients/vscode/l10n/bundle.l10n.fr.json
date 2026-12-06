@@ -1737,5 +1737,20 @@
   "By folder (code lines, test lines):": "Par dossier (lignes de code, lignes de test) :",
   "Since the baseline of {0} (commit {1}):": "Depuis la référence du {0} (commit {1}) :",
   "Code {0} lines ({1}) · Tests {2} lines · Files over 400 lines {3}": "Code {0} lignes ({1}) · Tests {2} lignes · Fichiers de plus de 400 lignes {3}",
-  "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.": "Mesure le code sans modèle : lignes de code, lignes de test, fichiers de plus de 400 lignes, les plus gros fichiers et un tableau par dossier. /loc <chemin> mesure un dossier."
+  "Measure the code without a model: code lines, test lines, files over 400 lines, the largest files and a table by folder. /loc <path> measures one folder.": "Mesure le code sans modèle : lignes de code, lignes de test, fichiers de plus de 400 lignes, les plus gros fichiers et un tableau par dossier. /loc <chemin> mesure un dossier.",
+  "Scan this folder with the Visualizer and configured ESLint rules.": "Analyser ce dossier avec le visualiseur et les règles ESLint configurées.",
+  "Apply available ESLint fixes and scan the folder again.": "Appliquer les corrections ESLint disponibles et analyser à nouveau le dossier.",
+  "{0} · covered branches {1}/{2}": "{0} · branches couvertes {1}/{2}",
+  "Unavailable: {0}": "Indisponible : {0}",
+  "Branch coverage unavailable (no coverage-summary.json).": "Couverture des branches indisponible (coverage-summary.json absent).",
+  "Visualizer findings: {0}. Skipped paths: {1}. Read or extraction errors: {2}.": "Constats du visualiseur : {0}. Chemins ignorés : {1}. Erreurs de lecture ou d’extraction : {2}.",
+  "Files with measured line coverage: {0}. Files with measured zero coverage: {1}.": "Fichiers avec couverture de lignes mesurée : {0}. Dont couverture nulle : {1}.",
+  "Partial listing. Open the Visualizer for details.": "Liste partielle. Consultez le visualiseur pour les détails.",
+  "Scanning requires a trusted folder with no other composer scan in progress.": "L’analyse nécessite un dossier approuvé sans autre analyse de l’éditeur en cours.",
+  "Save open changes before applying fixes.": "Enregistrez les modifications ouvertes avant d’appliquer les corrections.",
+  "ESLint findings cleared on recheck: {0}": "Constats ESLint résolus à la vérification : {0}",
+  "ESLint findings: {0}. Showing {1}.": "Constats ESLint : {0}. Affichés : {1}.",
+  "Line coverage unavailable. Import an LCOV or Istanbul coverage report.": "Couverture de lignes indisponible. Importez un rapport LCOV ou Istanbul.",
+  "Test-case review candidates: {0}. Test files without extracted cases: {1}.": "Cas de test à examiner : {0}. Fichiers de test sans cas extraits : {1}.",
+  "Fix available · {0}": "Correction disponible · {0}"
 }

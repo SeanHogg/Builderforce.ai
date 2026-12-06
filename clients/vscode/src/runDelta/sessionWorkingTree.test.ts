@@ -10,7 +10,7 @@ vi.mock("vscode", () => ({ workspace: { workspaceFolders: [] }, l10n: { t: (m: s
 vi.mock("../git/gitChanges", () => ({ refreshPendingChanges: () => undefined, detectPendingChanges: async () => ({ total: 0, repos: [] }) }));
 
 const dirs: string[] = [];
-afterEach(async () => { for (const d of dirs.splice(0)) await fs.rm(d, { recursive: true, force: true }); });
+afterEach(async () => { for (const d of dirs.splice(0)) await fs.rm(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
 
 const sh = (cwd: string, cmd: string): string => execSync(cmd, { cwd, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
 const write = async (root: string, rel: string, body: string): Promise<void> => {
@@ -31,7 +31,8 @@ async function repo(): Promise<{ root: string; commit: string }> {
   return { root, commit: sh(root, "git rev-parse HEAD") };
 }
 
-describe("rowsAgainstCommit", () => {
+// Real `git init` and commits: slow on Windows (as in `runDelta.test.ts`).
+describe("rowsAgainstCommit", { timeout: 60_000 }, () => {
   it("lists tracked changes and in-scope untracked files, attributed by presence at the base", async () => {
     const { root, commit } = await repo();
     await write(root, "a.ts", "export const a = 2;\n");
@@ -73,7 +74,7 @@ describe("rowsAgainstCommit", () => {
   });
 });
 
-describe("rowsAgainstBaseline", () => {
+describe("rowsAgainstBaseline", { timeout: 60_000 }, () => {
   it("regression: a file dirty at the run's start and untouched since is not a change; one the run changed further is", async () => {
     const { root } = await repo();
     await write(root, "a.ts", "export const a = 2;\n");

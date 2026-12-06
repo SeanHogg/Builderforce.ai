@@ -20,7 +20,7 @@ import { ensureLauncherTrust, trustCommandRunner, type CaTrustDecision, type Lau
 import { logLine } from "../diagnostics/errorReporter";
 import { detectWorkspaceManifest } from "./detectManifest";
 import { actionExecutor, classifyComposerLine, replyToComposerLine, type ComposerCommandExecutor } from "./dispatch";
-import { LAUNCH_COMMAND_ID, LOC_COMMAND_ID, MANIFEST_COMMAND_ID, MANIFEST_INIT_ACTION, MANIFEST_MOVE_ACTION, STARTER_KIT_COMMAND_ID } from "./entries";
+import { LAUNCH_COMMAND_ID, LOC_COMMAND_ID, SCAN_COMMAND_ID, SCAN_FIX_COMMAND_ID, MANIFEST_COMMAND_ID, MANIFEST_INIT_ACTION, MANIFEST_MOVE_ACTION, STARTER_KIT_COMMAND_ID } from "./entries";
 import { FolderLaunchers } from "./folderLaunchers";
 import { composerCommandText, type ComposerCommandText } from "./labels";
 import { launchExecutor } from "./launch";
@@ -159,8 +159,16 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
   ctx.subscriptions.push(helpChanged);
   watchHelp(ctx, init, (help) => helpChanged.fire(help));
 
+  // Load the knowledge graph and test extractors only when a scan is actually invoked.
+  const scan = (text: ComposerCommandText, fix: boolean): ComposerCommandExecutor => async args => {
+    const { scanExecutor } = await import("./scan");
+    return scanExecutor(ctx.secrets, port, text, fix)(args);
+  };
+
   /** One executor per command, worded for the editor's language at the time of the call. */
   const executorsFor = (text: ComposerCommandText): Record<string, ComposerCommandExecutor> => ({
+    [SCAN_COMMAND_ID]: scan(text, false),
+    [SCAN_FIX_COMMAND_ID]: scan(text, true),
     [LOC_COMMAND_ID]: locExecutor({ port, text, measure: (root, scope) => measureCodeSize(nodeCodeSizePort(root), { scope }), report: logLine }),
     [STARTER_KIT_COMMAND_ID]: starterKitExecutor({ port, text }),
     [MANIFEST_COMMAND_ID]: actionExecutor({

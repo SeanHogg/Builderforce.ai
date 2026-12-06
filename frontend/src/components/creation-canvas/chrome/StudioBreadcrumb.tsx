@@ -16,9 +16,9 @@ export function StudioBreadcrumb({ title, onExit, switcher }: StudioBreadcrumbPr
   const t = useTranslations('creationCanvas.studioHeader');
   return (
     <nav className={styles.breadcrumb} aria-label={t('breadcrumb')}>
-      {onExit && <button type="button" className={styles.pill} onClick={onExit} aria-label={t('back')} title={t('back')}>
-        <span aria-hidden>←</span>
-      </button>}
+      {onExit && <><button type="button" className={styles.pill} onClick={onExit} aria-label={t('back')} title={t('back')}>
+        {t('yourApps')}
+      </button><span aria-hidden="true" className={styles.separator}>/</span></>}
       {switcher ?? <strong className={styles.title} aria-current="page">{title}</strong>}
     </nav>
   );

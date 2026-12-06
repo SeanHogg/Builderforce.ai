@@ -16,6 +16,8 @@ import { listKitOptions, listStarterKits } from "@builderforce/ide-templates/kit
 export const STARTER_KIT_COMMAND_ID = "starter-kit";
 export const MANIFEST_COMMAND_ID = "manifest";
 export const LAUNCH_COMMAND_ID = "launch";
+export const SCAN_COMMAND_ID = "scan";
+export const SCAN_FIX_COMMAND_ID = "scan-fix";
 /** `/loc [path]`: measure the code deterministically (`loc.ts`). */
 export const LOC_COMMAND_ID = "loc";
 export const MANIFEST_INIT_ACTION = "init";
@@ -121,6 +123,9 @@ export function buildComposerCommands(context: ComposerCommandContext): Composer
       example: environments[0] ? `/launch ${environments[0].value}` : "/launch",
       availability: launchAvailability,
     },
+    ...[SCAN_COMMAND_ID, SCAN_FIX_COMMAND_ID].map((id) => ({
+      id, syntax: `/${id}`, args: [], example: `/${id}`, availability,
+    })),
     {
       id: LOC_COMMAND_ID,
       syntax: "/loc [path]",

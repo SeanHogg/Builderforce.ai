@@ -90,7 +90,7 @@ export async function computeSessionDelta(root: string, opts: SessionDeltaOption
   const files = opts.baseline
     ? await rowsAgainstBaseline(repoRoot, base, scope, signal)
     : await rowsAgainstCommit(repoRoot, base.baseCommit!, scope, signal);
-  const offered = (await opts.sources?.(repoRoot).catch((error: unknown) => (reportError("sources")(error), {}))) ?? {};
+  const offered: Partial<RepoHostSources> = (await opts.sources?.(repoRoot).catch((error: unknown): Partial<RepoHostSources> => (reportError("sources")(error), {}))) ?? {};
   const sources: RepoHostSources = {
     ...offered,
     git: offered.git ?? repoGit(repoRoot),

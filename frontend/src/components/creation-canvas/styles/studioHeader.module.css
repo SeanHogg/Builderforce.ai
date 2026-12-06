@@ -14,11 +14,17 @@
 .shareAnchor { position:relative; display:inline-flex; gap:4px; }
 .breadcrumb .pill { min-width:0; border-color:transparent; border-radius:4px; background:transparent; }
 .breadcrumb .pill:last-child { max-width: min(26vw, 280px); }
-.header .phase button { border-radius:4px; }
+.header .phase [role='tab'] { height:26px; padding:2px 7px; border-radius:4px; }
+.header .phase [role='tab']:not(:last-child)::after {
+  content:''; width:4px; height:4px; margin-left:3px;
+  border-top:1px solid currentColor; border-right:1px solid currentColor;
+  transform:rotate(45deg); opacity:.55;
+}
 .header .status:empty { display:none; }
 .actions { min-width:0; }
 .region:has([role='dialog'], [role='menu']) { z-index:22; }
 .breadcrumb { display:flex; flex:0 1 auto; align-items:center; gap:6px; min-width:0; }
+.separator { color:var(--canvas-muted); opacity:.65; }
 .title { overflow:hidden; font-size:13px; white-space:nowrap; text-overflow:ellipsis; }
 .phase { display:flex; align-items:center; gap:6px; }
 .phase > [role='tablist'] { padding:0; }
