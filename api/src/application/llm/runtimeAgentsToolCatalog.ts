@@ -44,7 +44,7 @@ export const RUNTIME_RUN_ID_MAX_LENGTH = 128;
 
 /** Declaration / argument keys that pick a model; the host's router does that from the role. */
 const MODEL_KEYS = ['model', 'models', 'modelId', 'provider'] as const;
-/** Characters of a model id (`anthropic/claude`, `gpt-4o:latest`, `claude-3.5`), never of a role. */
+/** Characters of a model id (`<vendor>/claude`, `gpt-4o:latest`, `claude-3.5`), never of a role. */
 const MODEL_ID_CHARS = /[/:.]/;
 /** Well-known model-family prefixes: `gpt-4o` and `claude-sonnet` pass the role pattern but are not roles. */
 const MODEL_FAMILY_PREFIX = /^(gpt|claude|gemini|llama|mistral|mixtral|grok|deepseek|qwen|o\d)(-|\d|$)/;

@@ -74,7 +74,6 @@ export async function readResponseCacheHit(env: ProxyEnv, cacheKey: string): Pro
     outcome: 'response_cache_hit',
     attempts: [],
     byoFunded: false,
-    platformSurcharge: false,
     ...(cachedUsage ? { cachedUsage } : {}),
   };
 }

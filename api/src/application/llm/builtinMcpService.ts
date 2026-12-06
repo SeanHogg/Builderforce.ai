@@ -155,7 +155,6 @@ import {
   productNameForPlan,
   isPremiumModelSelection,
 } from './LlmProxyService';
-import { PREMIUM_REQUEST_SURCHARGE_MILLICENTS } from './usageLedger';
 import { catalogEntry, tierForModel, vendorForModel } from './vendors';
 import { evaluatePremiumModelAccess } from '../../domain/tenant/planFeatures';
 import { parsePlan } from '../../domain/tenant/effectivePlan';
@@ -605,7 +604,6 @@ const CATALOG: BuiltinTool[] = [
         product: productNameForPlan(access.effectivePlan, access.premiumOverride),
         inPlanPool: planPool.includes(model),
         premiumSelection,
-        ...(premiumSelection ? { premiumSurchargeMillicents: PREMIUM_REQUEST_SURCHARGE_MILLICENTS } : {}),
         premiumAccess: { entitled: premiumAccess.entitled, reason: premiumAccess.reason, ...(premiumAccess.unlock ? { unlock: premiumAccess.unlock } : {}) },
       };
     },

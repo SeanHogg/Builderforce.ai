@@ -32,7 +32,11 @@ import { classifyTaskAction } from '../../llm/classifyTask';
 import { assertCloudRunByo, type CloudByoFailure } from '../../llm/cloudByoPolicy';
 import { MIN_SAMPLES, finestScopeStats, scopeLadder } from '../../llm/routingTable';
 import type { TenantVendorKeys } from '../../llm/tenantProviderKeyService';
-import { isPremiumCapExhausted, recordUsageRow } from '../../llm/usageLedger';
+import { recordUsageRow } from '../../llm/usageLedger';
+import { creditBalance } from '../../credits/creditLedger';
+import { creditPolicy } from '../../credits/creditPolicy';
+import { hasUnlimitedUsageOverride } from '../../../domain/tenant/limitResolver';
+import { buildDatabase } from '../../../infrastructure/database/connection';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { resolveTenantPlan } from '../../tenant/tenantPlanSnapshot';
 import { recordCloudToolEvent } from '../cloudToolEvents';
@@ -347,12 +351,17 @@ export async function resolveCloudRouting(
     // ENTITLEMENT AND BUDGET ARE TWO QUESTIONS. A cloud run is exactly where an
     // unbounded premium pin does the most damage — an autonomous loop can burn a
     // frontier model for hours with nobody watching — and it never passes the gateway
-    // route's gate, so the daily cap is enforced here or nowhere. Exhausted → the pin
-    // is simply not honoured and the run falls back to the plan's coding default,
+    // route's gate, so the credit balance is checked here or nowhere. No credits → the
+    // pin is simply not honoured and the run falls back to the plan's coding default,
     // matching how an un-entitled pin already degrades: a background run should lose
     // its preferred model, not die.
-    const premiumEntitled = premium.entitled
-      && !(await isPremiumCapExhausted(env, tenantId, r.premiumDailyCap, { isSuperadmin }));
+    const unmetered = isSuperadmin || hasUnlimitedUsageOverride(r);
+    const funded = unmetered || creditPolicy({
+      plan: r.effectivePlan,
+      balance: await creditBalance(buildDatabase(env), env, tenantId),
+      unmetered,
+    }).paidModelsAllowed;
+    const premiumEntitled = premium.entitled && funded;
     return { effectivePlan: r.effectivePlan, premiumOverride: r.premiumOverride, premiumEntitled, isSuperadmin };
   } catch (error) {
     reportCaughtError(error, { source: "application/runtime/cloudAgentEngine.ts", operation: "resolveCloudRouting", context: { logMessage: '[cloud-routing] tenant plan resolution failed; using free routing', details: { tenantId, error } } });

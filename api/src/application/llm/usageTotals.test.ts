@@ -20,32 +20,30 @@ function countingDb(row: Record<string, number>) {
 const env = {} as never;
 const contribution = (over: Partial<UsageRowContribution> = {}): UsageRowContribution => ({
   llmProduct: 'builderforceLLM', totalTokens: 100, cacheReadTokens: 0, cacheCreationTokens: 0,
-  byo: false, surface: 'web', paidOverflow: false, premium: false, costUsdMillicents: 0, ...over,
+  byo: false, surface: 'web', ...over,
 });
 
 describe('cached cap totals', () => {
-  it('loads day/month/overflow/premium in ONE statement and serves the rest from cache', async () => {
-    const { db, counter } = countingDb({ day: 10, month: 50, overflow: 7, premium: 3 });
+  it('loads day/month in ONE statement and serves the rest from cache', async () => {
+    const { db, counter } = countingDb({ day: 10, month: 50 });
     const first = await getTenantUsageTotals(env, db, 1);
     await getTenantUsageTotals(env, db, 1);
     await getTenantDayMonthTokens(env, db, 1);
     expect(counter.selects).toBe(1);
-    expect(first).toEqual({ dayTokens: 10, monthTokens: 50, paidOverflowMillicents: 7, premiumMillicents: 3 });
+    expect(first).toEqual({ dayTokens: 10, monthTokens: 50 });
   });
 
   it('folds a logged row into a warm entry so the caps stay exact', async () => {
-    const { db } = countingDb({ day: 10, month: 50, overflow: 7, premium: 3 });
+    const { db } = countingDb({ day: 10, month: 50 });
     await getTenantUsageTotals(env, db, 2);
-    await addUsageToTenantTotals(env, 2, contribution({ totalTokens: 100, cacheReadTokens: 100, paidOverflow: true, premium: true, costUsdMillicents: 5 }));
+    await addUsageToTenantTotals(env, 2, contribution({ totalTokens: 100, cacheReadTokens: 100 }));
     const t = await getTenantUsageTotals(env, db, 2);
     expect(t.dayTokens).toBeCloseTo(20); // 100 cache-read tokens weigh 0.1x
     expect(t.monthTokens).toBeCloseTo(60);
-    expect(t.paidOverflowMillicents).toBe(12);
-    expect(t.premiumMillicents).toBe(8);
   });
 
   it('leaves a cold entry alone (the next load already counts the row)', async () => {
-    const { db, counter } = countingDb({ day: 1, month: 1, overflow: 0, premium: 0 });
+    const { db, counter } = countingDb({ day: 1, month: 1 });
     await addUsageToTenantTotals(env, 3, contribution());
     const t = await getTenantUsageTotals(env, db, 3);
     expect(counter.selects).toBe(1);
@@ -88,7 +86,7 @@ describe('totals lifetime', () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date('2026-06-15T12:00:00Z'));
-      const { db, counter } = countingDb({ day: 10, month: 50, overflow: 0, premium: 0 });
+      const { db, counter } = countingDb({ day: 10, month: 50 });
       await getTenantUsageTotals(env, db, 9);
       vi.advanceTimersByTime(10_000);
       await addUsageToTenantTotals(env, 9, contribution({ totalTokens: 100 }));

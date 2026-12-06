@@ -22,8 +22,8 @@ export interface Env {
   NEON_FETCH_ENDPOINT?: string;
   /** Bytes of storage one Neon branch may hold before the plan's cap bites, as a
    * decimal string. The storage-pressure sweep measures each endpoint against this
-   * and escalates its cleanup as the ratio climbs. Unbound = the Free-plan 512 MB
-   * branch ceiling — bind it after a plan change so the sweep stops acting on a
+   * and escalates its cleanup as the ratio climbs. Unbound = the Free-plan 1 GB
+   * (1_073_741_824 byte) branch ceiling — bind it after a plan change so the sweep stops acting on a
    * limit that no longer applies. See `application/maintenance/storagePressure.ts`. */
   NEON_STORAGE_CEILING_BYTES?: string;
   /** Comma-separated allowed CORS origins, e.g. "https://builderforce.ai" */
@@ -520,18 +520,6 @@ export interface Env {
    * Set via `[vars] CACHE_L2_KV = "false"` or `wrangler secret put CACHE_L2_KV`.
    */
   CACHE_L2_KV?: string;
-
-  /**
-   * Optional override (milliseconds) for the KV cron work-gate's floor interval —
-   * how long an idle platform may go without an unconditional Postgres fan-out.
-   * Unset → 30 min (see `application/runtime/cronWorkSignal.ts`). Clamped to
-   * [5 min, 90 min]; a non-numeric value falls back to the default.
-   *
-   * This is a COST dial, not a correctness one: shorter = more idle Neon wake-ups
-   * (~48/day at 30 min) and tighter worst-case staleness; longer = cheaper compute.
-   * Set via `wrangler secret put CRON_FLOOR_INTERVAL_MS` or a `[vars]` entry.
-   */
-  CRON_FLOOR_INTERVAL_MS?: string;
 
   /**
    * Daily Daily-AI-Brief email ceiling (sends per UTC day), keeping the brief inside Resend Free's 100/day

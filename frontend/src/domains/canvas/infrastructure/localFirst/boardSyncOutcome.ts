@@ -8,7 +8,7 @@
  *     (`rememberLastCanvas`) — not when the bind was merely enqueued.
  *   - REFUSED FOR THE PLAN: the board's creating event came back `rejected` with the workspace's
  *     session-quota code. The board stays on the device, unbound-pending, and the existing upgrade UI
- *     (`UpgradeModal`) is shown from this fact. An upgrade lets the same held event through.
+ *     (the one `PlanLimitWall`) is shown from this fact. An upgrade lets the same held event through.
  */
 
 import type { EntityDestination, LocalFirstStore } from '@builderforce/local-first';

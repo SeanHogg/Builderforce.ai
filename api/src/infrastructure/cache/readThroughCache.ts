@@ -13,7 +13,7 @@ import { deferPastResponse } from '../../application/shared/requestScope';
  * The KV binding (`AUTH_CACHE_KV`) is optional — when unbound, every call falls
  * straight through to the loader, so caching is opt-in via wrangler.toml without
  * touching call sites. Do NOT unbind it to cut L2 writes: the cron work-gate
- * (`cron:work-pending` and friends) lives on the same namespace and would
+ * (`ops:work-since` and friends) lives on the same namespace and would
  * fail-open every frequent tick. Set `CACHE_L2_KV=false` instead — {@link cacheL2Kv}
  * then passes `undefined` here so L1 still works and L2 is skipped.
  *

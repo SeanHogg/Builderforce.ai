@@ -214,9 +214,12 @@ export function llmProxyForPlan(
   env: ProxyEnv,
   effectivePlan: EffectivePlan,
   premiumOverride = false,
-  opts?: { tenantId?: number | null; backstopModels?: readonly string[]; disablePaidOverflow?: boolean; codingOnly?: boolean; anthropicOAuthToken?: string | null; openaiCodexAuth?: { accessToken: string; accountId: string } | null; xaiOAuthToken?: string | null; tenantVendorKeys?: TenantVendorKeys | null; hostEgress?: VendorEgress | null; vendorCallTimeoutMs?: number; byoVendorPriority?: readonly string[]; byoAlertedVendors?: readonly string[]; byoProviderPriorities?: readonly { vendor: string; priority: number | null }[]; openRouterConnections?: readonly OpenRouterConnection[]; openRouterModelKeys?: Readonly<Record<string, string>>; byoSelectedModels?: Readonly<Record<string, readonly string[]>>; byoRequired?: boolean; allowGatewayAuto?: boolean; freeFirst?: boolean; byoDiagnostics?: ByoDiagnostics },
+  opts?: { tenantId?: number | null; backstopModels?: readonly string[]; disablePaidOverflow?: boolean; autoOnly?: boolean; codingOnly?: boolean; anthropicOAuthToken?: string | null; openaiCodexAuth?: { accessToken: string; accountId: string } | null; xaiOAuthToken?: string | null; tenantVendorKeys?: TenantVendorKeys | null; hostEgress?: VendorEgress | null; vendorCallTimeoutMs?: number; byoVendorPriority?: readonly string[]; byoAlertedVendors?: readonly string[]; byoProviderPriorities?: readonly { vendor: string; priority: number | null }[]; openRouterConnections?: readonly OpenRouterConnection[]; openRouterModelKeys?: Readonly<Record<string, string>>; byoSelectedModels?: Readonly<Record<string, readonly string[]>>; byoRequired?: boolean; allowGatewayAuto?: boolean; freeFirst?: boolean; byoDiagnostics?: ByoDiagnostics },
 ): LlmProxyService {
-  const routing = resolveRouting(effectivePlan, premiumOverride);
+  // `autoOnly` (the credit policy's Auto route) restricts the pool to the free vendor
+  // tiers even for a paid plan; the pool, the coding pool and the timeout all follow it.
+  const autoOnly = opts?.autoOnly === true ? { autoOnly: true } : undefined;
+  const routing = resolveRouting(effectivePlan, premiumOverride, autoOnly);
   const { productName, modelPool } = routing;
   // A caller may override the per-vendor timeout — used to lift the free plan's 15s
   // fast-fail budget for a tenant's CONNECTED BYO account, whose (non-streaming) call
@@ -227,7 +230,7 @@ export function llmProxyForPlan(
   // exhausted/failed primary escalates to the paid CODING backstop (deepseek-v4-flash)
   // — NOT to a random free non-coder (gemini-flash-lite) or a tool-unreliable vendor.
   // Without this the cascade walks the whole plan pool and "degrades" off the coders.
-  const pool = opts?.codingOnly ? codingModelsForPlan(effectivePlan, premiumOverride) : modelPool;
+  const pool = opts?.codingOnly ? codingModelsForPlan(effectivePlan, premiumOverride, autoOnly) : modelPool;
   return new LlmProxyService(env, {
     // The tenant the call is billed to — buckets per-tenant cost-lever rollouts.
     ...(opts?.tenantId != null ? { tenantId: opts.tenantId } : {}),

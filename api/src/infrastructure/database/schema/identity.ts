@@ -414,37 +414,16 @@ export const tenants = pgTable('tenants', {
    * accent set. NULL keeps that default; a stored palette replaces it.
    */
   brandPalette:           jsonb('brand_palette'),
-  /**
-   * Per-tenant daily ceiling on PAID-OVERFLOW spend (premium-fallback / backstop
-   * calls Builderforce funds on its own keys), in millicents (1/100000 USD) —
-   * migration 0130.
-   *   NULL  → use the plan default (free = $0.50/day; pro/teams effectively
-   *           unlimited — see DEFAULT_PAID_OVERFLOW_CAP_MILLICENTS).
-   *   -1    → unlimited; the overflow gate is skipped.
-   *   >= 0  → use this value instead of the plan default.
-   * Once exceeded the gateway closes the funded overflow path for the rest of the
-   * UTC day (the tenant's primary pool still runs); resets at UTC midnight.
-   */
+  /** RETIRED: the per-tenant daily paid-overflow $ cap (migration 0130). The gateway no longer
+   *  reads it — paid overflow is decided by the AI-credit policy (`application/credits`). The
+   *  column stays until a contract migration drops it (expand/contract). */
   paidOverflowDailyCap:   integer('paid_overflow_daily_cap'),
-  /**
-   * Per-tenant daily ceiling on PREMIUM spend — the any-paid-OpenRouter tier a paid
-   * tenant pins explicitly, billed at vendor cost plus a flat per-request surcharge —
-   * in millicents (1/100000 USD), migration 0952.
-   *
-   * Its sibling above caps the overflow Builderforce funds on its OWN keys; this caps
-   * what the tenant runs up on the metered long tail. They are separate ceilings
-   * because they answer to different budgets, but they share one convention:
-   *   NULL  → plan default (see `resolvePremiumDailyCapMillicents`)
-   *   -1    → unlimited; the premium gate is skipped
-   *   >= 0  → use this value instead of the plan default
-   * Once exceeded the gateway refuses premium pins for the rest of the UTC day; the
-   * tenant's plan pool still runs. Resets at UTC midnight.
-   */
+  /** RETIRED: the per-tenant daily premium $ cap (migration 0952). The gateway no longer
+   *  reads it — a paid pin is bounded by the AI-credit wallet. Same contract-migration note. */
   premiumDailyCap:        integer('premium_daily_cap'),
-  /** Per-tenant daily image-generation credit override (1 credit = 1 returned
-   *  image). NULL → plan default; -1 → unlimited; >= 0 → explicit. Metered
-   *  independently of `tokenDailyLimit` so image and text budgets don't starve
-   *  each other (migration 0131). See `resolveImageCreditsDailyLimit`. */
+  /** RETIRED: the per-tenant daily image-credit override (migration 0131). Nothing reads
+   *  or writes it any more (media is priced in AI credits); the column is dropped by
+   *  the contract push. */
   imageCreditsDailyLimit: integer('image_credits_daily_limit'),
   /** Team-wide DEFAULT per-seat monthly AI spend cap in millicents (1/100000 USD)
    *  — migration 0359. Owner-configured (Teams plan). NULL → no default (seats

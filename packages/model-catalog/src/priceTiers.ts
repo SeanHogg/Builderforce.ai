@@ -16,6 +16,7 @@
  * suffixes and dated snapshots are stripped, and `.` reads as `-`.
  */
 
+import { nativeModelId } from './modelId.js';
 import { perMillionToPerToken, type ModelPrice, type PriceTier } from './price.js';
 
 const tier = (aboveInputTokens: number, inputPerMillion: number, outputPerMillion: number): PriceTier => ({
@@ -42,7 +43,7 @@ export const PRICE_TIERS: Readonly<Record<string, readonly PriceTier[]>> = Objec
 /** Normalise a routed model id to its family key. PURE. */
 export function priceTierFamily(modelId: string | null | undefined): string {
   let id = (modelId ?? '').trim().toLowerCase();
-  id = id.slice(id.lastIndexOf('/') + 1); // vendor / OpenRouter org prefixes
+  id = nativeModelId(id); // vendor / OpenRouter org prefixes
   id = id.replace(/^(?:[a-z]{2,3}\.)?anthropic\./, ''); // Bedrock (`us.anthropic.…`)
   id = id.replace(/:.*$/, ''); // `:free`, `:beta`, Bedrock `:0` version suffix
   id = id.replace(/\./g, '-');

@@ -59,7 +59,7 @@ export async function turnSpend(env: Env, result: Pick<ProxyResult, 'usage' | 'r
   try {
     const price = priceForUsage(await loadPriceBook(env), result.resolvedModel, usage);
     const pricing = price ? { prompt: price.input, completion: price.output } : undefined;
-    return { spentMillicents: computeRecordedCostMillicents(pricing, usage, false, false), tokensUsed };
+    return { spentMillicents: computeRecordedCostMillicents(pricing, usage, false), tokensUsed };
   } catch (error) {
     reportCaughtError(error, { source: 'application/runtime/costLoop/runBudget.ts', operation: 'turnSpend' });
     return { spentMillicents: 0, tokensUsed };

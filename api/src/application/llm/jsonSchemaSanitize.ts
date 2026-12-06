@@ -16,7 +16,7 @@
  *   on strings, and a handful of other draft-07 keywords.
  *
  * Why we strip for OpenRouter too:
- *   OpenRouter is a meta-vendor — it routes `qwen/qwen3-coder:free` and many
+ *   OpenRouter is a meta-vendor — it routes `<org>/<slug>:free` ids and many
  *   other free-tier models to Cerebras as the upstream provider. From the
  *   gateway's perspective the call goes to OpenRouter; from Cerebras's
  *   validator's perspective the same 400 fires and OpenRouter wraps it as an

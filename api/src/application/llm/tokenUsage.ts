@@ -14,10 +14,10 @@
 
 import { and, eq, gte, lt, notInArray, sql, type SQL } from 'drizzle-orm';
 import { llmUsageLog } from '../../infrastructure/database/schema';
-import { buildDatabase, type Db } from '../../infrastructure/database/connection';
+import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { getOrSetCached, peekCached, setCached } from '../../infrastructure/cache/readThroughCache';
-import { CACHE_READ_MULTIPLIER, CACHE_CREATION_MULTIPLIER, clampTokenCount, resolveUsageDatabase, usageDatabaseOf } from './usageLedger';
+import { CACHE_READ_MULTIPLIER, CACHE_CREATION_MULTIPLIER, clampTokenCount, usageDatabaseOf } from './usageLedger';
 import { MEDIA_PRODUCT_NAMES } from './mediaProducts';
 
 /**
@@ -71,8 +71,12 @@ export function utcDayStart(now: Date = new Date()): Date {
   return d;
 }
 
-/** Seconds remaining until the next UTC midnight — when every daily cap resets.
- *  Surfaced on cap-exhausted 429s as both `Retry-After` and `retryAfter`. */
+/** Start of the next UTC day — when every daily cap resets (a refusal's `resetsAt`). */
+export function utcNextDayStart(now: Date = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+}
+
+/** Seconds remaining until the next UTC midnight — when every daily cap resets. */
 export function secondsUntilNextUtcMidnight(now: Date = new Date()): number {
   const next = new Date(now);
   next.setUTCHours(24, 0, 0, 0);
@@ -129,10 +133,8 @@ export async function dailyTenantTextTokens(
 }
 
 /**
- * The ONE day+month(+spend) statement. Month is the outer window; every figure is a
- * FILTER over the same rows, reusing {@link rowWeight} and {@link billableRow} for
- * tokens. The request-path gate also wants today's overflow/premium spend
- * (`withSpend`), which is NOT subject to the billable-row predicate (spend is spend).
+ * The ONE day+month statement. Month is the outer window; every figure is a FILTER over
+ * the same rows, reusing {@link rowWeight} and {@link billableRow}.
  */
 async function sumTenantWindowTotals(
   db: Db,
@@ -140,19 +142,12 @@ async function sumTenantWindowTotals(
   dayStart: Date,
   monthStart: Date,
   monthEnd: Date | undefined,
-  withSpend: boolean,
-): Promise<{ day: number; month: number; overflow: number; premium: number }> {
+): Promise<{ day: number; month: number }> {
   const today = sql`${llmUsageLog.createdAt} >= ${dayStart}`;
   const [row] = await usageDatabaseOf(db)
     .select({
       month: sql<number>`COALESCE(SUM(${rowWeight}) FILTER (WHERE ${billableRow}), 0)`,
       day: sql<number>`COALESCE(SUM(${rowWeight}) FILTER (WHERE ${billableRow} AND ${today}), 0)`,
-      ...(withSpend
-        ? {
-            overflow: sql<number>`COALESCE(SUM(${llmUsageLog.costUsdMillicents}) FILTER (WHERE ${llmUsageLog.paidOverflow} AND ${today}), 0)`,
-            premium: sql<number>`COALESCE(SUM(${llmUsageLog.costUsdMillicents}) FILTER (WHERE ${llmUsageLog.premium} AND ${today}), 0)`,
-          }
-        : {}),
     })
     .from(llmUsageLog)
     .where(and(
@@ -161,7 +156,7 @@ async function sumTenantWindowTotals(
       ...(monthEnd ? [lt(llmUsageLog.createdAt, monthEnd)] : []),
     ));
   const r = row as Record<string, unknown> | undefined;
-  return { day: Number(r?.day ?? 0), month: Number(r?.month ?? 0), overflow: Number(r?.overflow ?? 0), premium: Number(r?.premium ?? 0) };
+  return { day: Number(r?.day ?? 0), month: Number(r?.month ?? 0) };
 }
 
 /**
@@ -183,15 +178,14 @@ export async function sumTenantTextTokensDayAndMonth(
    */
   monthEnd?: Date,
 ): Promise<{ day: number; month: number }> {
-  const t = await sumTenantWindowTotals(db, tenantId, dayStart, monthStart, monthEnd, false);
+  const t = await sumTenantWindowTotals(db, tenantId, dayStart, monthStart, monthEnd);
   return { day: toInt(t.day), month: toInt(t.month) };
 }
 
 // ── Per-request cap totals (cached) ─────────────────────────────────────────────────
 //
-// The gateway gates every request on FOUR usage figures — today's and this month's
-// text tokens, today's paid-overflow spend and today's premium spend. They are ONE
-// statement (see {@link sumTenantWindowTotals}), cached per tenant per UTC day, and each
+// The gateway gates every request on today's text tokens (the daily burst guard). The
+// figures are ONE statement (see {@link sumTenantWindowTotals}), cached per tenant per UTC day, and each
 // logged row adds its own contribution to the ISOLATE-LOCAL copy so a cap trips on the
 // request after the one that crossed it rather than a cache-TTL later.
 //
@@ -204,8 +198,6 @@ export async function sumTenantTextTokensDayAndMonth(
 interface TenantUsageTotals {
   dayTokens: number;
   monthTokens: number;
-  paidOverflowMillicents: number;
-  premiumMillicents: number;
 }
 
 /** The cached shape: the totals plus when the DB SUM that seeded them ran. */
@@ -222,7 +214,7 @@ const isFresh = (c: CachedUsageTotals | null | undefined, now: number): c is Cac
 
 const stripLoadedAt = ({ loadedAt: _loadedAt, ...totals }: CachedUsageTotals): TenantUsageTotals => totals;
 
-/** Day/month text tokens + today's overflow and premium spend, from one cached statement. */
+/** Day/month text tokens, from one cached statement. */
 export async function getTenantUsageTotals(
   env: Env | undefined,
   db: Db,
@@ -230,14 +222,8 @@ export async function getTenantUsageTotals(
 ): Promise<TenantUsageTotals> {
   const key = tenantUsageTotalsCacheKey(tenantId);
   const load = async (): Promise<CachedUsageTotals> => {
-    const t = await sumTenantWindowTotals(db, tenantId, utcDayStart(), utcMonthStart(), undefined, true);
-    return {
-      dayTokens: t.day,
-      monthTokens: t.month,
-      paidOverflowMillicents: t.overflow,
-      premiumMillicents: t.premium,
-      loadedAt: Date.now(),
-    };
+    const t = await sumTenantWindowTotals(db, tenantId, utcDayStart(), utcMonthStart(), undefined);
+    return { dayTokens: t.day, monthTokens: t.month, loadedAt: Date.now() };
   };
   const cached = await getOrSetCached<CachedUsageTotals>(env, key, load, TOTALS_CACHE);
   if (isFresh(cached, Date.now())) return stripLoadedAt(cached);
@@ -256,9 +242,6 @@ export interface UsageRowContribution {
   cacheCreationTokens: number;
   byo: boolean;
   surface: string;
-  paidOverflow: boolean;
-  premium: boolean;
-  costUsdMillicents: number;
 }
 
 /** Mirror of {@link rowWeight} + {@link billableRow} for ONE row, so an increment lands
@@ -285,8 +268,6 @@ export async function addUsageToTenantTotals(env: Env, tenantId: number, r: Usag
   await setCached<CachedUsageTotals>(undefined, key, {
     dayTokens: cached.dayTokens + weight,
     monthTokens: cached.monthTokens + weight,
-    paidOverflowMillicents: cached.paidOverflowMillicents + (r.paidOverflow ? r.costUsdMillicents : 0),
-    premiumMillicents: cached.premiumMillicents + (r.premium ? r.costUsdMillicents : 0),
     loadedAt: cached.loadedAt,
   }, { l1TtlMs: Math.max(1, cached.loadedAt + TOTALS_MAX_AGE_MS - now) });
 }
@@ -297,7 +278,3 @@ export async function getTenantDayMonthTokens(env: Env | undefined, db: Db, tena
   return { day: toInt(t.dayTokens), month: toInt(t.monthTokens) };
 }
 
-/** Totals for a caller holding only `env` (the cap checks shared with the cloud agent loop). */
-export async function getTenantUsageTotalsForEnv(env: Env, tenantId: number): Promise<TenantUsageTotals> {
-  return getTenantUsageTotals(env, resolveUsageDatabase(env, buildDatabase(env)), tenantId);
-}

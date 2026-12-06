@@ -38,9 +38,6 @@ export function finalizeProxyResult(
   // Stamp the tenant-funding signal once, on the single path every result
   // leaves complete() through, so the route can mark the usage row `byo`.
   if (result.byoFunded === undefined) result.byoFunded = funding.isTenantFunded(result);
-  if (result.platformSurcharge === undefined) {
-    result.platformSurcharge = cfg.openRouterConnectionModels.has(result.resolvedModel);
-  }
   return instrumentStreamingResult(cfg, funding, result, traceId);
 }
 

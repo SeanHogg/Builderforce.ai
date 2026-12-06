@@ -1,5 +1,5 @@
 /**
- * The BYO usage backfill reads the provider mapping and the premium surcharge from
+ * The BYO usage backfill reads the provider mapping from
  * TypeScript SOURCE, because `scripts/*.mjs` runs unbuilt and cannot import the app.
  * This is the guard that makes that reading trustworthy: it asserts the derived
  * values equal what the modules actually export.
@@ -11,14 +11,10 @@
  * rows were stamped with a provider matching no credential and vanished from the
  * tenant's own breakdown.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadByoModelInference } from '../../../scripts/lib/byoProviderMap.mjs';
-import { numericConstant } from '../../../scripts/lib/tsSource.mjs';
 import { SUPPORTED_PROVIDERS, byoVendorIdFor, providerForVendor } from './llmProviderCatalog';
 import type { ProviderAuthType } from './llmProviderCatalog';
-import { PREMIUM_REQUEST_SURCHARGE_MILLICENTS } from './usageLedger';
 import { getCatalog, vendorForModel } from './vendors/registry';
 
 const inference = loadByoModelInference();
@@ -99,16 +95,5 @@ describe('BYO backfill — derived provider inference', () => {
     }
     expect(inference.providerForModel(null)).toBeNull();
     expect(inference.providerForModel(undefined)).toBeNull();
-  });
-});
-
-describe('BYO backfill — derived premium surcharge', () => {
-  it('reads the same surcharge the ledger applies', () => {
-    // The backfill re-derives `cost_usd_millicents` the way
-    // `computeRecordedCostMillicents` would: zero token cost, surcharge PRESERVED on a
-    // premium row. A drift here would silently refund a fee the tenant genuinely owes.
-    const source = readFileSync(resolve(__dirname, 'usageLedger.ts'), 'utf8');
-    expect(numericConstant(source, 'PREMIUM_REQUEST_SURCHARGE_MILLICENTS', 'usageLedger.ts'))
-      .toBe(PREMIUM_REQUEST_SURCHARGE_MILLICENTS);
   });
 });

@@ -169,7 +169,7 @@ export function pickCloudModel(
   // An explicit pin is honored (strict) ONLY when it PREEMPTS the connected-BYO seed
   // (shared rule — see explicitModelPreemptsByo): nothing connected, or the pin is on
   // the tenant's OWN account. A non-BYO pin while an account is connected (e.g. a
-  // default agent base model of `@cf/qwen`) does NOT shadow it — the connected flagship
+  // default agent base model of a Cloudflare Qwen id) does NOT shadow it — the connected flagship
   // leads instead. Within the honored branch the free-plan gate still applies: a free
   // tenant may pin ONLY a model their own connected provider serves; paid / premium /
   // override may pin anything.

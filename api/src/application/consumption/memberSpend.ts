@@ -45,7 +45,7 @@ const NOTIFY_LEVELS = [50, 80, 100] as const;
 /**
  * Resolve a seat's EFFECTIVE monthly spend cap (millicents) from its per-seat
  * override + the tenant's team-wide default. Mirrors the override convention used
- * everywhere else (e.g. resolveImageCreditsDailyLimit):
+ * everywhere else (e.g. resolveOverriddenLimit):
  *   • member === -1          → unlimited (null)  — a seat explicitly exempted from a team default
  *   • member >= 0            → that explicit cap (0 = no paid spend allowed)
  *   • member null            → fall through to the tenant default:

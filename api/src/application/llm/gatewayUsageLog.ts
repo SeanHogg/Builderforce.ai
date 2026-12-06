@@ -1,8 +1,7 @@
 /**
  * Gateway ledger writes and reads — the failover log, provider auth alerts, the
  * usage-row write, and the small per-tenant `llm_usage_log` reads the gateway
- * routes gate on (overflow spend today, an Idempotency-Key's prior row, BYO usage
- * per provider).
+ * routes gate on (an Idempotency-Key's prior row, BYO usage per provider).
  *
  * Carved out of `presentation/routes/llmRoutes.ts`, which built databases and ran
  * these statements inline in the presentation layer.
@@ -10,12 +9,10 @@
 import { and, eq, gte, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
-import { isDailyCapExhausted } from './dailyCapGate';
-import { recordUsageRow, resolvePaidOverflowCapMillicents, usageRequestCountSql, type RecordUsageRow } from './usageLedger';
+import { recordUsageRow, usageRequestCountSql, type RecordUsageRow } from './usageLedger';
 import { raiseProviderAuthAlertsFromFailovers } from './byoCredentialAlerting';
 import { USAGE_WINDOW_DAYS } from './openRouterConnectionService';
 import type { FailoverEvent } from './LlmProxyService';
-import type { TenantAccess } from './gatewayAccess';
 import { buildDatabase, buildTransactionalDatabase } from '../../infrastructure/database/connection';
 import { llmUsageLog, llmFailoverLog } from '../../infrastructure/database/schema';
 
@@ -108,30 +105,6 @@ export function logUsage(
   row: RecordUsageRow,
 ): void {
   ctx.waitUntil(recordUsageRow(buildDatabase(env), env, row));
-}
-
-/**
- * Decide whether to close the funded paid-overflow path for this tenant — true
- * once today's overflow spend (premium-fallback / backstop calls on our keys)
- * has reached the tenant's daily cap. When true the proxy keeps serving the
- * tenant's PRIMARY pool but won't fall through to a model we fund, putting a
- * hard ceiling on overflow cost (migration 0130). Superadmins and unlimited
- * caps (-1) are never disabled. Best-effort: a query error fails OPEN (the
- * reliability backstop matters more than a perfectly precise cap).
- */
-export async function isPaidOverflowExhausted(
-  env: Env,
-  access: Pick<TenantAccess, 'isSuperadmin' | 'paidOverflowDailyCap' | 'effectivePlan' | 'tenantId'>,
-): Promise<boolean> {
-  if (access.isSuperadmin) return false;
-  return isDailyCapExhausted({
-    env,
-    tenantId: access.tenantId,
-    cap: resolvePaidOverflowCapMillicents(access.paidOverflowDailyCap, access.effectivePlan),
-    bucket: 'paidOverflowMillicents',
-    source: 'application/llm/gatewayUsageLog.ts',
-    operation: 'isPaidOverflowExhausted',
-  });
 }
 
 /**

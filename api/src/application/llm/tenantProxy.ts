@@ -9,7 +9,7 @@
  * a BYO api-key for anthropic/openai/google) is USED before the free/paid tiers — and
  * BYO-served resolutions are $0. Hand-rolling `resolveTenantLlmCredentials` +
  * `llmProxyForPlan` option-spreading per call site is exactly how BYO drift crept in
- * (an agent's default `@cf/qwen` base model shadowing a live Claude subscription); this
+ * (an agent's default a Cloudflare Qwen id base model shadowing a live Claude subscription); this
  * makes the correct wiring the ONLY wiring.
  *
  * INTERNAL system utilities (chat/session summarisation, task classification, transcript
@@ -336,7 +336,7 @@ export function recordUndispatchedAnswer(
  * Base class for a tenant-facing AI service. Subclass this instead of hand-rolling
  * `ideProxy` + credential resolution + option spreading + usage metering per feature —
  * the connected-account logic lives ONCE (in {@link completeForTenant}), so no service
- * can drift (the class of bug where an agent's default `@cf/qwen` base model shadowed a
+ * can drift (the class of bug where an agent's default a Cloudflare Qwen id base model shadowed a
  * connected Claude subscription). INTERNAL system utilities (chat/session summarisation,
  * task classification, transcript compaction, LLM-as-judge routing) deliberately do NOT
  * extend this — they call `ideProxy(env)` directly so they never spend the owner's quota.

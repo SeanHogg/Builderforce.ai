@@ -77,7 +77,6 @@ export function deterministicResult(answer: DeterministicAnswer, body: ChatCompl
     outcome: DETERMINISTIC_OUTCOME,
     attempts: [],
     byoFunded: false,
-    platformSurcharge: false,
   };
 }
 

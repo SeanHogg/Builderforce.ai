@@ -5,10 +5,6 @@ import {
   pickCloudModel,
   FREE_MODEL_POOL,
 } from './LlmProxyService';
-import {
-  computeCostMillicents,
-  PREMIUM_REQUEST_SURCHARGE_MILLICENTS,
-} from './usageLedger';
 
 /**
  * PREMIUM selection = an explicit pin on a PAID OpenRouter model the plan's own pool
@@ -95,35 +91,5 @@ describe('pickCloudModel — premium gate', () => {
     // premiumOverride comps premium access, so the caller resolves premiumEntitled=true.
     const pick = pickCloudModel(PREMIUM, 'free', true, { premiumEntitled: true });
     expect(pick).toEqual({ model: PREMIUM, strict: true });
-  });
-});
-
-describe('premium surcharge', () => {
-  const usage = { promptTokens: 1000, completionTokens: 1000, totalTokens: 2000 };
-
-  it('is exactly 1 cent', () => {
-    // millicents are 1/100000 USD → 1¢ = $0.01 = 1000 millicents.
-    expect(PREMIUM_REQUEST_SURCHARGE_MILLICENTS).toBe(1_000);
-    expect(PREMIUM_REQUEST_SURCHARGE_MILLICENTS / 100_000).toBeCloseTo(0.01);
-  });
-
-  it('is a FLAT per-request add-on over the metered OpenRouter cost', () => {
-    // $1/M in, $2/M out over 1K+1K tokens = $0.001 + $0.002 = $0.003 → 300 millicents.
-    const pricing = { prompt: 0.000001, completion: 0.000002 };
-    const metered = computeCostMillicents(pricing, usage);
-    expect(metered).toBe(300);
-    // The route adds the surcharge on top — "OpenRouter cost + a penny", not a multiplier.
-    expect(metered + PREMIUM_REQUEST_SURCHARGE_MILLICENTS).toBe(1_300);
-  });
-
-  it('does not scale with token volume', () => {
-    const pricing = { prompt: 0.000001, completion: 0.000002 };
-    const small = computeCostMillicents(pricing, usage);
-    const large = computeCostMillicents(pricing, {
-      promptTokens: 100_000, completionTokens: 100_000, totalTokens: 200_000,
-    });
-    // Same flat cent regardless of how big the call was.
-    expect((small + PREMIUM_REQUEST_SURCHARGE_MILLICENTS) - small).toBe(PREMIUM_REQUEST_SURCHARGE_MILLICENTS);
-    expect((large + PREMIUM_REQUEST_SURCHARGE_MILLICENTS) - large).toBe(PREMIUM_REQUEST_SURCHARGE_MILLICENTS);
   });
 });

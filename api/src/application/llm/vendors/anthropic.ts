@@ -1,5 +1,6 @@
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { toAnthropic } from '@seanhogg/builderforce-mcp';
+import { createSseJsonReader } from '../sseJsonFrames';
 /**
  * Direct Anthropic (Claude) vendor module — the last-resort reliability FLOOR for
  * cloud CODING runs. Calls Anthropic's native Messages API
@@ -746,7 +747,7 @@ function streamAnthropicToOpenAi(body: ReadableStream<Uint8Array>, model: string
   const decoder = new TextDecoder();
   const reader = body.getReader();
   const state = newAnthropicStreamState(model);
-  let buffer = '';
+  const sse = createSseJsonReader();
   const frame = (obj: Record<string, unknown>) => encoder.encode(`data: ${JSON.stringify(obj)}\n\n`);
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -757,16 +758,10 @@ function streamAnthropicToOpenAi(body: ReadableStream<Uint8Array>, model: string
           controller.close();
           return;
         }
-        buffer += decoder.decode(value, { stream: true });
         let emitted = false;
-        let sep: number;
-        while ((sep = buffer.indexOf('\n\n')) !== -1) {
-          const rawEvent = buffer.slice(0, sep);
-          buffer = buffer.slice(sep + 2);
-          const dataLine = rawEvent.split('\n').find((l) => l.startsWith('data:'));
-          if (!dataLine) continue;
-          let ev: Record<string, unknown>;
-          try { ev = JSON.parse(dataLine.slice(5).trim()) as Record<string, unknown>; } catch { continue; }
+        for (const { json } of sse.push(decoder.decode(value, { stream: true }))) {
+          if (json === null || typeof json !== 'object') continue;
+          const ev = json as Record<string, unknown>;
           if ((ev.type as string) === 'error') {
             controller.enqueue(encoder.encode('data: [DONE]\n\n'));
             controller.close();

@@ -18,6 +18,8 @@
  * here. One table, read by every host through the `CatalogView` port. Pure.
  */
 
+import { nativeModelId } from './modelId.js';
+
 /** A model family: a stable name and how its bare id is recognised. */
 interface ModelFamily {
   readonly name: string;
@@ -80,7 +82,7 @@ const ROLE_LADDERS: Readonly<Record<string, readonly FamilyName[]>> = {
  * Not a dispatchable id (an OpenRouter connection's own bare id keeps its `<org>/`). Pure.
  */
 export function ladderModelId(model: string): string {
-  return model.slice(model.lastIndexOf('/') + 1).toLowerCase();
+  return nativeModelId(model).toLowerCase();
 }
 
 /**

@@ -11,6 +11,7 @@
  */
 
 import { parseAnthropicModelId } from './anthropic.js';
+import { nativeModelId } from './modelId.js';
 import { tieredPriceOf, type PriceBook } from './priceBook.js';
 import { snapshotPriceBook } from './snapshotPriceBook.js';
 import { resolveModelTier, tierRank, type ModelTier } from './tier.js';
@@ -23,7 +24,7 @@ import { resolveModelTier, tierRank, type ModelTier } from './tier.js';
  */
 export function catalogIdCandidates(model: string): string[] {
   const ids = [model];
-  const claude = parseAnthropicModelId(model.slice(model.lastIndexOf('/') + 1));
+  const claude = parseAnthropicModelId(nativeModelId(model));
   if (claude) {
     const [major, minor] = claude.version;
     ids.push(`anthropic/claude-${claude.family}-${major}.${minor}`);

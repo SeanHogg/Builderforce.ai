@@ -25,7 +25,7 @@ import type { ProviderModelSelections } from './providerModelSelection';
 
 /** Convert a catalog entry into the canonical route that uses the tenant's key.
  *  Prefixing every model as `<vendor>/<id>` is incorrect:
- *   - `anthropic/...` is OpenRouter's namespace, while direct Anthropic catalog
+ *   - `<org>/...` (for Anthropic, `anthropic/`) is OpenRouter's namespace, while direct Anthropic catalog
  *     ids are bare (`claude-sonnet-5`);
  *   - factory-built OpenAI-compatible vendors require `direct/<vendor>/...`;
  *   - Google AI owns the bespoke `googleai/...` prefix.

@@ -181,10 +181,6 @@ export interface ProxyResult {
    *  VSIX surfaces) exempts the row from the plan token allowance. Stamped by
    *  finalize() via {@link isTenantFunded}. */
   byoFunded?: boolean;
-  /** True when the final model came from a tenant-registered OpenRouter
-   * connection. These calls carry the flat platform routing surcharge whether
-   * they used Builderforce's key or the tenant's own OpenRouter key. */
-  platformSurcharge?: boolean;
   /** Number of times the gateway re-dispatched on non-conforming JSON output
    *  (only applies when `body.response_format.type` is `json_object`/`json_schema`). */
   schemaRetries?: number;

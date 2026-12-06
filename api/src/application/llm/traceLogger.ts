@@ -81,7 +81,7 @@ function enqueueTrace(ctx: TraceCtx | undefined | null, promise: Promise<unknown
  * the Brain, the cloud agent engine and the IDE routes all reach {@link logTrace}.
  * At the old cap an agentic coding turn, whose request body IS the whole context
  * window, wrote a ~200 KB row per call, which made `llm_traces` the largest object on
- * the operational endpoint and put it over 80% of the Neon 512 MB branch ceiling.
+ * the operational endpoint and put it over 80% of the Neon branch storage ceiling.
  *
  * 20k is the width at which a body is still READABLE as diagnostics: the system
  * prompt, the tools header and the first few messages of the turn, which is what a

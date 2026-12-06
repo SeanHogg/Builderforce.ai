@@ -49,13 +49,10 @@ export async function recordCloudUsage(
     role?: string | null;
     /** Run phase this turn was billed under — a verify pass is its own ledger line. */
     phase?: string | null;
-    /** The run's effective plan + premium override — used ONLY to price a PREMIUM
-     *  (any-paid-OpenRouter) turn, which adds the flat per-request surcharge on top of
-     *  the metered token cost. Omit and a premium cloud turn would be billed at plain
-     *  OpenRouter cost, i.e. the surcharge silently lost on this surface. */
+    /** The run's effective plan + premium override — used ONLY to stamp the row's
+     *  `premium` flag (a PREMIUM, any-paid-OpenRouter, turn). */
     effectivePlan?: PlanTier;
     premiumOverride?: boolean;
-    platformSurcharge?: boolean;
   },
 ): Promise<void> {
   // Clamp at the boundary so a bad-usage turn (NaN/negative tokens) can't poison the
@@ -91,13 +88,9 @@ export async function recordCloudUsage(
     // counts against the tenant's token allowance (free tenants are charged for
     // cloud-agent usage), so surface is 'cloud' — never exempt. See tokenUsage.ts.
     byo: args.byo ?? false, byoProvider: args.byoProvider ?? null, surface: 'cloud',
-    // Premium (any-paid-OpenRouter) turns carry the flat per-request surcharge on the
-    // cloud surface too — the same rule the gateway route applies, so a premium model
-    // costs the same whether a chat or an autonomous run drove it. BYO rows are $0 to
-    // us, so recordUsageRow skips the surcharge for them.
-    premiumSurcharge: args.platformSurcharge === true || (args.effectivePlan
+    premium: args.effectivePlan
       ? isPremiumModelSelection(args.model, args.effectivePlan, args.premiumOverride ?? false)
-      : false),
+      : false,
   });
 }
 
@@ -206,7 +199,6 @@ export async function recordCloudLlmTurn(
       ...turnTelemetry(rc),
       byo: result.byoFunded ?? false,
       byoProvider: byoProviderStamp(result),
-      platformSurcharge: result.platformSurcharge,
     });
   }
   const durationMs = Date.now() - opts.tGen0;

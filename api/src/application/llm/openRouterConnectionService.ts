@@ -21,8 +21,7 @@
  *     `VendorEnv.OPENROUTER_MODEL_KEYS`), so the usage row is `byo` and carries no token cost.
  *   • no key   → the request rides Builderforce's metered OpenRouter key and is priced from
  *     the catalog like any other pool model.
- * In BOTH cases WE route, fail over and meter the turn, so it carries the flat per-request
- * platform surcharge (`usageLedger.PREMIUM_REQUEST_SURCHARGE_MILLICENTS`). "Who pays for the
+ * In BOTH cases WE route, fail over and meter the turn; the AI-credit debit (`chargeFor`) decides what that costs. "Who pays for the
  * tokens" and "who charges for the routing" are separate questions.
  *
  * SECRETS. Model ids, labels and ordering are public-ish metadata and are read-through cached
@@ -70,7 +69,7 @@ const cacheKey = (tenantId: number): string => `openrouter-connections:${tenantI
 /**
  * The `openrouter/<id>` route for a bare OpenRouter model id.
  *
- * The prefix is NOT cosmetic. A bare `openai/gpt-4.1` is OpenRouter's `<org>/<slug>`
+ * The prefix is NOT cosmetic. A bare `<org>/<slug>` id such as GPT-4.1 is OpenRouter's `<org>/<slug>`
  * namespace, but `direct/openai/gpt-4.1` is the tenant-keyed direct OpenAI vendor — and the
  * registry's DEFAULT_VENDOR fallback means an unrecognised bare id silently resolves to
  * OpenRouter anyway. Prefixing at the boundary makes the routing explicit for every id,

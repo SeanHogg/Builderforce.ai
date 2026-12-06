@@ -72,7 +72,6 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadByoModelInference } from './lib/byoProviderMap.mjs';
-import { numericConstant } from './lib/tsSource.mjs';
 
 const here = resolve(fileURLToPath(import.meta.url), '..');
 
@@ -136,12 +135,9 @@ if (flag('tenant') !== undefined && !Number.isSafeInteger(tenantFilter)) {
   process.exit(1);
 }
 
-/** The flat premium routing surcharge, read from the ledger that applies it. */
-const PREMIUM_SURCHARGE_MILLICENTS = numericConstant(
-  readFileSync(resolve(here, '..', 'src', 'application', 'llm', 'usageLedger.ts'), 'utf8'),
-  'PREMIUM_REQUEST_SURCHARGE_MILLICENTS',
-  'usageLedger.ts',
-);
+/** The flat premium surcharge (1 cent) the rows this backfill rewrites were RECORDED with. The
+ *  ledger no longer applies one (credits replaced it), so the historical figure lives here. */
+const PREMIUM_SURCHARGE_MILLICENTS = 1_000;
 
 const { providerForModel } = loadByoModelInference();
 

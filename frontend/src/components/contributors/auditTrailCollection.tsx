@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { nativeModelId } from '@builderforce/model-catalog';
 import { Icon } from '@/components/ui/Icon';
 import type { CollectionDescriptor } from '@/components/collection/descriptor';
 import type { ActivityActorType, ActivityLogEvent } from '@/lib/builderforceApi';
@@ -69,7 +70,7 @@ function readModelProvenance(metadata: unknown): ModelProvenance | null {
 /** Strip the vendor/namespace prefix so the chip shows `claude-opus-4-8`, not
  *  `direct/anthropic/claude-opus-4-8`, while the title keeps the full ref. */
 function shortModel(model: string): string {
-  const tail = model.split('/').pop() ?? model;
+  const tail = nativeModelId(model);
   return tail.length > 34 ? `${tail.slice(0, 33)}…` : tail;
 }
 

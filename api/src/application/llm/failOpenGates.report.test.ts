@@ -15,12 +15,6 @@ vi.mock('../observability/caughtErrorReporter', () => ({
   },
 }));
 
-const getTenantUsageTotalsForEnv = vi.fn();
-vi.mock('./tokenUsage', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./tokenUsage')>()),
-  getTenantUsageTotalsForEnv: (...args: unknown[]) => getTenantUsageTotalsForEnv(...args),
-}));
-
 const getOrSetCached = vi.fn();
 vi.mock('../../infrastructure/cache/readThroughCache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../infrastructure/cache/readThroughCache')>()),
@@ -33,8 +27,6 @@ vi.mock('../../infrastructure/auth/cooldownStore', async (importOriginal) => ({
   loadCooledVendors: (...args: unknown[]) => loadCooledVendors(...args),
 }));
 
-import { isPremiumCapExhausted } from './usageLedger';
-import { isPaidOverflowExhausted } from './gatewayUsageLog';
 import { tenantFundsOwnLlmRuns, tenantMayRunAutonomously } from './tenantTokenAvailability';
 import { readCodingPoolHealth } from './poolHealth';
 
@@ -43,25 +35,11 @@ const boom = new Error('store down');
 
 beforeEach(() => {
   reportCaughtError.mockReset();
-  getTenantUsageTotalsForEnv.mockReset();
   getOrSetCached.mockReset();
   loadCooledVendors.mockReset();
 });
 
 describe('regression: fail-open gates report the error and still fail open', () => {
-  it('isPremiumCapExhausted allows (false) and reports when the totals read throws', async () => {
-    getTenantUsageTotalsForEnv.mockRejectedValue(boom);
-    await expect(isPremiumCapExhausted(env, 7, 1_000)).resolves.toBe(false);
-    expect(reportCaughtError).toHaveBeenCalledWith(boom, expect.objectContaining({ operation: 'isPremiumCapExhausted' }));
-  });
-
-  it('isPaidOverflowExhausted allows (false) and reports when the totals read throws', async () => {
-    getTenantUsageTotalsForEnv.mockRejectedValue(boom);
-    const access = { isSuperadmin: false, paidOverflowDailyCap: 1_000, effectivePlan: 'pro', tenantId: 7 } as never;
-    await expect(isPaidOverflowExhausted(env, access)).resolves.toBe(false);
-    expect(reportCaughtError).toHaveBeenCalledWith(boom, expect.objectContaining({ operation: 'isPaidOverflowExhausted' }));
-  });
-
   it('tenantFundsOwnLlmRuns keeps the budget gate (false) and reports when the lookup throws', async () => {
     getOrSetCached.mockRejectedValue(boom);
     await expect(tenantFundsOwnLlmRuns(env, 7)).resolves.toBe(false);

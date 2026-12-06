@@ -15,7 +15,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * unit-testable without a live model.
  */
 
-import { parseSseDataLine } from '@seanhogg/builderforce-memory/wire';
+import { createSseJsonReader, type SseJsonFrame } from './sseJsonFrames';
 import { pickUsage } from './vendors';
 import { toLlmUsage, type LlmUsage } from './proxyTypes';
 
@@ -326,35 +326,34 @@ export function pipeOpenAiSseToAnthropic(
   const textEnc = new TextEncoder();
   const textDec = new TextDecoder();
   const reader = openaiStream.getReader();
-  let buffer = '';
+  const sse = createSseJsonReader();
   // The last usage-bearing frame, through THE wire → ledger mapping so cache and
   // reasoning tiers reach the usage row.
   let usage: LlmUsage = toLlmUsage({});
+
+  const feedFrames = (frames: SseJsonFrame[], controller: ReadableStreamDefaultController<Uint8Array>): void => {
+    for (const { json: chunk } of frames) {
+      const raw = (chunk as { usage?: unknown }).usage;
+      if (raw) {
+        usage = toLlmUsage(pickUsage(raw));
+        if (!usage.totalTokens) usage = { ...usage, totalTokens: usage.promptTokens + usage.completionTokens };
+      }
+      const outSse = encoder.feed(chunk as Parameters<typeof encoder.feed>[0]);
+      if (outSse) controller.enqueue(textEnc.encode(outSse));
+    }
+  };
 
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       const { value, done } = await reader.read();
       if (done) {
+        feedFrames([...sse.push(textDec.decode()), ...sse.end()], controller);
         controller.enqueue(textEnc.encode(encoder.finish()));
         onUsage(usage);
         controller.close();
         return;
       }
-      buffer += textDec.decode(value, { stream: true });
-      let nl: number;
-      while ((nl = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, nl).trim();
-        buffer = buffer.slice(nl + 1);
-        const chunk = parseSseDataLine(line);
-        if (chunk === undefined) continue;
-        const raw = (chunk as { usage?: unknown }).usage;
-        if (raw) {
-          usage = toLlmUsage(pickUsage(raw));
-          if (!usage.totalTokens) usage = { ...usage, totalTokens: usage.promptTokens + usage.completionTokens };
-        }
-        const outSse = encoder.feed(chunk as Parameters<typeof encoder.feed>[0]);
-        if (outSse) controller.enqueue(textEnc.encode(outSse));
-      }
+      feedFrames(sse.push(textDec.decode(value, { stream: true })), controller);
     },
     cancel() { void reader.cancel().catch((error) => { /* already closed */ 
       reportCaughtError(error, { source: "application/llm/anthropicMessagesBridge.ts", operation: "cancel" });

@@ -1887,7 +1887,7 @@ export const agentDispatches = pgTable('agent_dispatches', {
   role:         varchar('role', { length: 120 }).notNull(),
   runtime:      varchar('runtime', { length: 16 }).notNull().default('cloud'),  // local|cloud|remote|browser
   target:       varchar('target', { length: 120 }),
-  /** The LLM the agent runs (the user's own model), e.g. 'anthropic/claude-3-haiku'. */
+  /** The LLM the agent runs (the user's own model), as a gateway id (`<vendor>/<model>`). */
   model:        varchar('model', { length: 160 }),
   input:        text('input'),
   // pending|claimed|running|completed|failed|cancelled

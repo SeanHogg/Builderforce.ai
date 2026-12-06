@@ -14,7 +14,9 @@ import { reportCaughtError } from '../../observability/caughtErrorReporter';
 
 import { applyPromptCaching } from '../promptCaching';
 import type { ReasoningParamOpts } from '../reasoningCapability';
-import { parseSseDataLine, readUsageFields } from '@seanhogg/builderforce-memory/wire';
+import { readUsageFields } from '@seanhogg/builderforce-memory/wire';
+import { createSseFrameParser } from '@builderforce/agent-tools/a2a/sse';
+import { parseSseFrameJson } from '../sseJsonFrames';
 
 import type { AgentExecParams } from '@builderforce/agent-tools';
 import type { ModelTier } from '@builderforce/model-catalog';
@@ -1495,14 +1497,15 @@ export async function executeChatCompletionStream(args: {
 }
 
 /** Detect a provider error embedded in the first SSE chunk. Uses the shared
- *  `parseSseDataLine` (canonical `slice(5).trim()`) so a spaceless `data:{…}`
- *  frame parses too — the old hand-rolled `slice(6)` here silently chopped a
- *  character off such a frame and mis-fired the fallback. */
+ *  SSE frame parser, so a spaceless `data:{…}` frame parses too — the old
+ *  hand-rolled `slice(6)` here silently chopped a character off such a frame and
+ *  mis-fired the fallback. */
 function isChunkError(text: string): boolean {
   if (!text.includes('"error"')) return false;
-  const dataLine = text.split('\n').find((l) => l.trim().startsWith('data:'));
-  if (!dataLine) return true; // mentions "error" without a data line — be safe
-  const parsed = parseSseDataLine(dataLine);
+  const parser = createSseFrameParser();
+  const [frame] = [...parser.push(text), ...parser.end()];
+  if (!frame) return true; // mentions "error" without a data line — be safe
+  const parsed = parseSseFrameJson(frame);
   if (parsed === undefined || typeof parsed !== 'object' || parsed === null) {
     return true; // unparseable / [DONE] but mentions "error" — treat as error
   }

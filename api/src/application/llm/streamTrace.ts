@@ -20,7 +20,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * stream. Every callback is invoked inside a try/catch that reports and swallows,
  * chunks are enqueued before any parsing, and a malformed frame is skipped.
  */
-import { parseSseDataLine } from '@seanhogg/builderforce-memory/wire';
+import { createSseJsonReader } from './sseJsonFrames';
 import { pickUsage } from './vendors';
 import { toLlmUsage, type LlmUsage } from './proxyTypes';
 
@@ -64,17 +64,16 @@ function normalizeUsage(raw: unknown): LlmUsage {
 /**
  * Wrap an SSE `ReadableStream` so it can be traced as it is delivered.
  *
- * Returns a stream that emits byte-for-byte what `source` emitted. Lines are
+ * Returns a stream that emits byte-for-byte what `source` emitted. Frames are
  * reassembled across chunk boundaries (an SSE frame is not guaranteed to arrive
- * whole), which the previous per-chunk `split('\n')` scrape could silently get
- * wrong on a large frame.
+ * whole) by the shared SSE frame parser.
  */
 export function wrapStreamForTrace(
   source: ReadableStream<Uint8Array>,
   handlers: StreamTraceHandlers,
 ): ReadableStream<Uint8Array> {
   const decoder = new TextDecoder();
-  let pending = '';
+  const sse = createSseJsonReader();
   let usage: LlmUsage | null = null;
   let content = '';
   let finishReason: string | null = null;
@@ -82,8 +81,7 @@ export function wrapStreamForTrace(
   const toolCalls = new Map<number, { id: string | null; name: string; arguments: string }>();
   let finished = false;
 
-  const readFrame = (line: string): void => {
-    const frame = parseSseDataLine(line);
+  const readFrame = (frame: unknown): void => {
     if (frame == null || typeof frame !== 'object') return;
     const f = frame as Record<string, unknown>;
     if (typeof f.model === 'string' && f.model) model = f.model;
@@ -130,17 +128,12 @@ export function wrapStreamForTrace(
       // Deliver FIRST — parsing must never sit between the vendor and the client.
       controller.enqueue(chunk);
       safely('wrapStreamForTrace.transform', () => {
-        pending += decoder.decode(chunk, { stream: true });
-        const lines = pending.split('\n');
-        pending = lines.pop() ?? '';
-        for (const line of lines) readFrame(line);
+        for (const { json } of sse.push(decoder.decode(chunk, { stream: true }))) readFrame(json);
       });
     },
     flush() {
       safely('wrapStreamForTrace.flush', () => {
-        const tail = pending + decoder.decode();
-        if (tail) readFrame(tail);
-        pending = '';
+        for (const { json } of [...sse.push(decoder.decode()), ...sse.end()]) readFrame(json);
       });
       finish();
     },

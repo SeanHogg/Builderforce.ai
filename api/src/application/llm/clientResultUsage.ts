@@ -14,6 +14,7 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import type { ClientResultProvenance } from './clientResult';
 import { recordUsageRow } from './usageLedger';
+import { EMPTY_USAGE } from './proxyTypes';
 
 export const CLIENT_RESULT_USAGE_SOURCE = 'client-result';
 export const CLIENT_RESULT_USAGE_ROLE = 'utility';
@@ -40,7 +41,7 @@ export async function recordClientResultUsage(
     userId: args.userId ?? null,
     llmProduct: 'builderforceLLM',
     model: clientResultModelRef(args.provenance),
-    usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    usage: EMPTY_USAGE,
     metadata: { source: CLIENT_RESULT_USAGE_SOURCE, engine: currentEngine(args.provenance), clientModel: clientResultModelRef(args.provenance) },
     useCase: args.useCase,
     byo: false,

@@ -23,6 +23,7 @@ import { llmUsageLog, runModelOutcomes } from '../../infrastructure/database/sch
 import { codingEvidence } from '../shared/codingEvidence';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
 import { MILLICENTS_PER_USD } from '../../domain/shared/money';
+import { nativeModelId } from '@builderforce/model-catalog';
 import { usageDatabaseOf } from '../llm/usageLedger';
 import {
   summarizeModelConsumption,
@@ -220,12 +221,11 @@ export function summarizeModelShareTrend(usage: UsageRow[], windowStart: number,
  * the run resolved onto. Sorted by run count (most-evidenced first).
  */
 /** Canonical model key for joining `run_model_outcomes.resolved_model` against
- *  `llm_usage_log.model`: drop any vendor prefix (`anthropic/claude-sonnet-4-5` →
+ *  `llm_usage_log.model`: drop any vendor prefix (`<org>/claude-sonnet-4-5` →
  *  `claude-sonnet-4-5`) and lowercase, so slug drift between the two tables doesn't
  *  silently yield tokens = 0. Both the map build and the lookup use it, symmetrically. */
 export function canonModelKey(m: string): string {
-  const base = m.includes('/') ? m.slice(m.lastIndexOf('/') + 1) : m;
-  return base.toLowerCase();
+  return nativeModelId(m).toLowerCase();
 }
 
 export function summarizeComparison(outcomes: ImpactOutcomeRow[], tokensByModel: Map<string, number>): ComparisonRow[] {

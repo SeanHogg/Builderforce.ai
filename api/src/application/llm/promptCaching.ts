@@ -65,7 +65,7 @@ function isVolatileTailMessage(msg: Msg): boolean {
 /**
  * Anthropic family reached through the gateway — the only upstreams that require
  * an explicit `cache_control` marker to cache. OpenRouter catalog ids are
- * `anthropic/...`; the `claude` substring also covers a caller-pinned id that
+ * the Anthropic `<org>/` prefix; the `claude` substring also covers a caller-pinned id that
  * isn't in the catalog (e.g. `openrouter/anthropic/claude-...`).
  */
 export function modelSupportsExplicitCaching(model: string): boolean {

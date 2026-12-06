@@ -15,16 +15,16 @@
  * Never branches on `RunPolicy.entryPoint`. No `node:*` imports, no DOM.
  */
 
-import { MILLICENTS_PER_USD, runBudgetWarnDue, type RunBudgetCaps } from "@builderforce/spend-contract";
+import { millicentsToUsdString, runBudgetWarnDue, usdToMillicents, type RunBudgetCaps } from "@builderforce/spend-contract";
 import { evaluateRunBudget, type RunBlocker } from "@builderforce/run-guards";
 import type { ModelUsage, SpendMeter } from "../../contract.js";
 
-const usd = (millicents: number): string => `$${(millicents / MILLICENTS_PER_USD).toFixed(2)}`;
+const usd = (millicents: number): string => `$${millicentsToUsdString(millicents)}`;
 
 /** The cap in millicents, or null when the run is uncapped. */
 export function runBudgetCapMillicents(maxRunBudgetUsd: number | undefined): number | null {
   return typeof maxRunBudgetUsd === "number" && Number.isFinite(maxRunBudgetUsd) && maxRunBudgetUsd > 0
-    ? Math.round(maxRunBudgetUsd * MILLICENTS_PER_USD)
+    ? usdToMillicents(maxRunBudgetUsd)
     : null;
 }
 

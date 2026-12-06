@@ -34,9 +34,6 @@ interface TenantPlanRow {
   billingStatus: string | null;
   trialEndsAt: string | null;
   tenantUsageOverride: number | null;
-  paidOverflowDailyCap: number | null;
-  premiumDailyCap: number | null;
-  imageCreditsDailyLimit: number | null;
   premiumOverride: boolean | null;
   cardValidatedAt: string | null;
   cardValidationStatus: string | null;
@@ -54,21 +51,6 @@ export interface TenantPlanSnapshot {
    *   >= 0 → use this value
    */
   tenantUsageOverride: number | null;
-  /**
-   * Per-tenant daily ceiling on paid-overflow spend (millicents), or null to use
-   * the plan default. -1 = unlimited (gate skipped). See migration 0130 and
-   * DEFAULT_PAID_OVERFLOW_CAP_MILLICENTS.
-   */
-  paidOverflowDailyCap: number | null;
-  /** Per-tenant daily ceiling on PREMIUM spend, millicents (0952). null → plan
-   *  default; -1 → unlimited. See `isPremiumSpendExhausted`. */
-  premiumDailyCap: number | null;
-  /**
-   * Per-tenant daily image-generation credit override (1 credit = 1 returned
-   * image), or null to use the plan default. -1 = unlimited. Metered separately
-   * from the text token budget (migration 0131). See resolveImageCreditsDailyLimit.
-   */
-  imageCreditsDailyLimit: number | null;
   /** Superadmin grant of premium routing — when true the LLM proxy uses the
    *  premium model pool (top PREMIUM-tier models) and the extended per-vendor
    *  timeout regardless of plan/billingStatus. Comped / beta access. */
@@ -106,9 +88,6 @@ export async function loadTenantPlanRow(env: Env | undefined, tenantId: number, 
         billingStatus: tenants.billingStatus,
         trialEndsAt: tenants.trialEndsAt,
         tenantUsageOverride: tenants.tenantUsageOverride,
-        paidOverflowDailyCap: tenants.paidOverflowDailyCap,
-        premiumDailyCap: tenants.premiumDailyCap,
-        imageCreditsDailyLimit: tenants.imageCreditsDailyLimit,
         premiumOverride: tenants.premiumOverride,
         cardValidatedAt: tenants.cardValidatedAt,
         cardValidationStatus: tenants.cardValidationStatus,
@@ -154,9 +133,6 @@ export function toTenantPlanSnapshot(row: TenantPlanRow, now = new Date()): Tena
     billingStatus: (row.billingStatus ?? 'none') as TenantPlanSnapshot['billingStatus'],
     effectivePlan: effectivePlanOf(row, now) as EffectivePlan,
     tenantUsageOverride: row.tenantUsageOverride ?? null,
-    paidOverflowDailyCap: row.paidOverflowDailyCap ?? null,
-    premiumDailyCap: row.premiumDailyCap ?? null,
-    imageCreditsDailyLimit: row.imageCreditsDailyLimit ?? null,
     premiumOverride: row.premiumOverride === true,
     // A card counts as validated only when the flow COMPLETED (status + stamp) —
     // the same rule `isCardValidated` applies, kept in lockstep via one predicate.

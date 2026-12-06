@@ -31,7 +31,6 @@ export function coalescedFollowerResult(leader: ProxyResult): ProxyResult | null
     outcome: 'response_cache_hit',
     attempts: [],
     byoFunded: false,
-    platformSurcharge: false,
     ...(leader.usage ? { cachedUsage: leader.usage } : {}),
   };
 }

@@ -221,7 +221,7 @@ type ProbeClassifier<A> = (vendor: string, status: number, detail: string) => A 
  * A strict pin makes a single attempt by design — that is what keeps the verdict about the
  * credential under test rather than about whatever the cascade fell back to. The cost is that
  * one flaky upstream response becomes a red card for a connection that works: observed live,
- * where a `moonshotai/kimi-k3` probe rode the tenant's own key, reached OpenRouter, was
+ * where a `<org>/kimi-k3` probe rode the tenant's own key, reached OpenRouter, was
  * billed, and came back 502 from the model provider.
  *
  * Exactly one retry, and never on a rejected credential: re-sending a 401/403 cannot change

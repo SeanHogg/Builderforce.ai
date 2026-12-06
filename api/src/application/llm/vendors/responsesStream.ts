@@ -43,7 +43,8 @@
  * first-chunk sniff, so an upstream failure still raises a retryable vendor error
  * the cascade can act on instead of surfacing as an empty answer.
  */
-import { parseSseDataFrames, parseSseDataLine } from '@seanhogg/builderforce-memory/wire';
+import { parseSseDataFrames } from '@seanhogg/builderforce-memory/wire';
+import { createSseJsonReader } from '../sseJsonFrames';
 import { pickUsage, VendorRetryableError, type VendorId } from './types';
 import {
   UPSTREAM_EVIDENCE_FIELD, asFunctionCallItem, functionCallArguments, upstreamTurnEvidence,
@@ -174,9 +175,8 @@ export function responsesSseToChatSse(
 ): ReadableStream<Uint8Array> {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
-  let pending = '';
-  /** Last SSE `event:` name — xAI may put the type only there, not in the JSON. */
-  let pendingEventType = '';
+  /** Frames carry their SSE `event:` name — xAI may put the type only there, not in the JSON. */
+  const sse = createSseJsonReader();
   let responseId = `chatcmpl_${crypto.randomUUID()}`;
   let sawFirstDelta = false;
   let sawToolCall = false;
@@ -477,25 +477,13 @@ export function responsesSseToChatSse(
           controller.close();
           return;
         }
-        pending += decoder.decode(value, { stream: true });
-        const lines = pending.split('\n');
-        // The trailing element is whatever arrived after the last newline — an
-        // incomplete frame that must wait for the next read.
-        pending = lines.pop() ?? '';
+        // The shared frame parser holds an incomplete trailing frame until the next read.
         let emitted = false;
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (trimmed.startsWith('event:')) {
-            pendingEventType = trimmed.slice(6).trim();
-            continue;
-          }
-          const parsed = parseSseDataLine(line);
-          if (parsed === undefined) continue;
+        for (const { event: eventName, json: parsed } of sse.push(decoder.decode(value, { stream: true }))) {
           const event = (parsed && typeof parsed === 'object'
             ? { ...(parsed as object) }
             : parsed) as ResponsesStreamEvent;
-          if (!event.type && pendingEventType) event.type = pendingEventType;
-          pendingEventType = '';
+          if (!event.type && eventName) event.type = eventName;
           for (const frame of translate(event)) {
             controller.enqueue(encoder.encode(frame));
             emitted = true;
