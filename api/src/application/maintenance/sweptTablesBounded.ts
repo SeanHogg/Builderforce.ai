@@ -7,7 +7,7 @@
  * entries use exactly the same `SweptTable` shape, so retention, the daily vacuum and the
  * storage-pressure sweep pick them up with no further wiring.
  *
- * Measured 2026-10-17: core at 504/512 MB on Neon Free, `auth_tokens` 6,717 of 6,726 rows
+ * Measured 2026-10-17: core at 504 MB against its Neon Free ceiling, `auth_tokens` 6,717 of 6,726 rows
  * expired and never purged, every `agent_run_principals` row expired.
  *
  * `reclaimable` is FALSE wherever the table is more than a best-effort diagnostic log
@@ -75,6 +75,7 @@ import {
   runModelOutcomes,
   runOutcomeLabels,
   telemetrySpans,
+  tenantStorageUsage,
   usageSnapshots,
   webhookDeliveries,
 } from '../../infrastructure/database/schema';
@@ -179,6 +180,8 @@ export const BOUNDED_TELEMETRY_TABLES: readonly SweptTable[] = [
     rationale: 'Monitor check events; uptime history beyond a quarter is not charted.' }),
   entry({ relation: 'operation_runs', connections: OPERATIONAL, table: operationRuns, column: operationRuns.startedAt, days: 90, reclaimable: false,
     rationale: 'Operations page last-run record (zero-cost-platform §4); the page shows the newest run per operation, and 90 days covers the staleness warnings.' }),
+  entry({ relation: 'tenant_storage_usage', connections: OPERATIONAL, table: tenantStorageUsage, tenanted: tenantStorageUsage, column: tenantStorageUsage.measuredAt, days: 90, reclaimable: false,
+    rationale: 'Per-tenant storage measurements (zero-cost-platform §3.3); only the newest row per tenant is read, so 90 days keeps the history without letting the append-only table grow.' }),
   entry({ relation: 'alert_events', connections: CORE, table: alertEvents, tenanted: alertEvents, column: alertEvents.createdAt, days: 180, reclaimable: false,
     rationale: 'Fired-alert history; six months covers the incident review window.' }),
   entry({ relation: 'ide_training_logs', connections: CORE, table: ideTrainingLogs, column: ideTrainingLogs.createdAt, days: 90, floor: 14,

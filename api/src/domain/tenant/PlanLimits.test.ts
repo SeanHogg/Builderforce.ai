@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   getLimits,
-  resolveImageCreditsDailyLimit,
   resolveTokenLimits,
   resolveIngestionMonthlyBytes,
   PLAN_LIMITS,
@@ -16,8 +15,8 @@ describe('PlanLimits — anonymous guest requests', () => {
   });
 });
 
-describe('PlanLimits — image credits are a distinct budget from tokens', () => {
-  it('every plan declares an imageCreditsDailyLimit independent of tokenDailyLimit', () => {
+describe('PlanLimits — creation-session limits', () => {
+  it('every plan declares the creation-session limits as numbers', () => {
     for (const plan of [TenantPlan.FREE, TenantPlan.PRO, TenantPlan.TEAMS]) {
       const l = getLimits(plan);
       expect(typeof l.maxCreationSessions).toBe('number');
@@ -27,62 +26,33 @@ describe('PlanLimits — image credits are a distinct budget from tokens', () =>
       expect(typeof l.maxCreationDatasetRows).toBe('number');
       expect(typeof l.maxCreationRealtimeEditors).toBe('number');
       expect(typeof l.maxCreationArtifactBytes).toBe('number');
-      expect(typeof l.imageCreditsDailyLimit).toBe('number');
-      expect(l.imageCreditsDailyLimit).toBeGreaterThan(0);
-      // The two budgets are tracked separately — not derived from one another.
-      expect(l.imageCreditsDailyLimit).not.toBe(l.tokenDailyLimit);
     }
-  });
-
-  it('paid plans get a larger image budget than free', () => {
-    expect(PLAN_LIMITS[TenantPlan.PRO].imageCreditsDailyLimit)
-      .toBeGreaterThan(PLAN_LIMITS[TenantPlan.FREE].imageCreditsDailyLimit);
-    expect(PLAN_LIMITS[TenantPlan.TEAMS].imageCreditsDailyLimit)
-      .toBeGreaterThanOrEqual(PLAN_LIMITS[TenantPlan.PRO].imageCreditsDailyLimit);
-  });
-});
-
-describe('PlanLimits — monthly AI-token allowance (consumption meter)', () => {
-  it('every plan declares a tokenMonthlyLimit', () => {
-    for (const plan of [TenantPlan.FREE, TenantPlan.PRO, TenantPlan.TEAMS]) {
-      expect(typeof getLimits(plan).tokenMonthlyLimit).toBe('number');
-    }
-  });
-
-  it('free tier is the headline 50K/mo meter allowance', () => {
-    expect(PLAN_LIMITS[TenantPlan.FREE].tokenMonthlyLimit).toBe(50_000);
-  });
-
-  it('paid plans get more monthly tokens than free; teams is unlimited (-1)', () => {
-    expect(PLAN_LIMITS[TenantPlan.PRO].tokenMonthlyLimit)
-      .toBeGreaterThan(PLAN_LIMITS[TenantPlan.FREE].tokenMonthlyLimit);
-    expect(PLAN_LIMITS[TenantPlan.TEAMS].tokenMonthlyLimit).toBe(-1);
   });
 });
 
 describe('resolveTokenLimits — one resolver shared by the gate and the meter', () => {
-  it('free, no override → plan daily + monthly defaults', () => {
+  it('free, no override → the plan daily burst default', () => {
     expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: null }))
-      .toEqual({ dailyLimit: 10_000, monthlyLimit: 50_000 });
+      .toEqual({ dailyLimit: 10_000 });
   });
 
-  it('teams, no override → monthly unlimited (-1)', () => {
-    expect(resolveTokenLimits({ effectivePlan: TenantPlan.TEAMS, tenantUsageOverride: null }).monthlyLimit).toBe(-1);
+  it('regression: the monthly token cap is gone — only the daily burst limit is resolved', () => {
+    expect(resolveTokenLimits({ effectivePlan: TenantPlan.TEAMS, tenantUsageOverride: null })).not.toHaveProperty('monthlyLimit');
   });
 
-  it('override -1 → both unlimited', () => {
+  it('override -1 → unlimited', () => {
     expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: -1 }))
-      .toEqual({ dailyLimit: -1, monthlyLimit: -1 });
+      .toEqual({ dailyLimit: -1 });
   });
 
-  it('superadmin → both unlimited regardless of plan', () => {
+  it('superadmin → unlimited regardless of plan', () => {
     expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: null, isSuperadmin: true }))
-      .toEqual({ dailyLimit: -1, monthlyLimit: -1 });
+      .toEqual({ dailyLimit: -1 });
   });
 
-  it('explicit positive daily override → that daily value, monthly uncapped (grant not undercut)', () => {
+  it('explicit positive daily override → that daily value', () => {
     expect(resolveTokenLimits({ effectivePlan: TenantPlan.FREE, tenantUsageOverride: 200_000 }))
-      .toEqual({ dailyLimit: 200_000, monthlyLimit: -1 });
+      .toEqual({ dailyLimit: 200_000 });
   });
 });
 
@@ -122,18 +92,15 @@ describe('resolveIngestionMonthlyBytes', () => {
   });
 });
 
-describe('resolveImageCreditsDailyLimit', () => {
-  it('null override → plan default', () => {
-    expect(resolveImageCreditsDailyLimit(null, TenantPlan.FREE)).toBe(PLAN_LIMITS[TenantPlan.FREE].imageCreditsDailyLimit);
-    expect(resolveImageCreditsDailyLimit(undefined, TenantPlan.PRO)).toBe(PLAN_LIMITS[TenantPlan.PRO].imageCreditsDailyLimit);
-  });
-
-  it('-1 override → unlimited (gate skipped)', () => {
-    expect(resolveImageCreditsDailyLimit(-1, TenantPlan.FREE)).toBe(-1);
-  });
-
-  it('>= 0 override → that explicit value', () => {
-    expect(resolveImageCreditsDailyLimit(0, TenantPlan.PRO)).toBe(0);
-    expect(resolveImageCreditsDailyLimit(250, TenantPlan.FREE)).toBe(250);
+describe('regression: media and sandbox are priced in credits and minutes, not their own per-plan counts', () => {
+  it('no plan row carries the retired token-monthly, image, video or sandbox-run allowances', () => {
+    for (const plan of [TenantPlan.FREE, TenantPlan.PRO, TenantPlan.TEAMS]) {
+      const keys = Object.keys(getLimits(plan));
+      for (const retired of ['tokenMonthlyLimit', 'imageCreditsDailyLimit', 'videoSecondsDailyLimit', 'stageSandboxRunsMonthly']) {
+        expect(keys).not.toContain(retired);
+      }
+      // The daily token limit stays: it is the burst guard.
+      expect(typeof getLimits(plan).tokenDailyLimit).toBe('number');
+    }
   });
 });

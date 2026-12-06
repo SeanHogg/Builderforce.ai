@@ -13,10 +13,8 @@ import {
   resolveConcurrentCloudRuns,
   resolveErrorEventsMonthly,
   resolveFeedbackSubmissionsMonthly,
-  resolveImageCreditsDailyLimit,
   resolveIngestionMonthlyBytes,
   resolveOutboundFetchesMonthly,
-  resolveStageSandboxRunsMonthly,
   resolveTokenLimits,
 } from './PlanLimits';
 
@@ -38,10 +36,8 @@ describe('resolveLimit', () => {
     'feedbackSubmissionsMonthly',
     'outboundFetchesMonthly',
     'cloudRunsMonthly',
-    'stageSandboxRunsMonthly',
     'maxConcurrentCloudRuns',
     'tokenDailyLimit',
-    'tokenMonthlyLimit',
   ];
 
   it('returns the plan value for every key and plan when there is no override', () => {
@@ -108,7 +104,6 @@ describe('regression: the named per-meter resolvers still return what each hand-
     expect(resolveFeedbackSubmissionsMonthly(free)).toBe(p.feedbackSubmissionsMonthly);
     expect(resolveOutboundFetchesMonthly(free)).toBe(p.outboundFetchesMonthly);
     expect(resolveCloudRunsMonthly(free)).toBe(p.cloudRunsMonthly);
-    expect(resolveStageSandboxRunsMonthly(free)).toBe(p.stageSandboxRunsMonthly);
     expect(resolveConcurrentCloudRuns(free)).toBe(p.maxConcurrentCloudRuns);
   });
 
@@ -119,7 +114,6 @@ describe('regression: the named per-meter resolvers still return what each hand-
       resolveFeedbackSubmissionsMonthly,
       resolveOutboundFetchesMonthly,
       resolveCloudRunsMonthly,
-      resolveStageSandboxRunsMonthly,
     ]) {
       expect(resolve(unlimited)).toBe(-1);
       expect(resolve({ ...free, isSuperadmin: true })).toBe(-1);
@@ -130,17 +124,8 @@ describe('regression: the named per-meter resolvers still return what each hand-
     expect(resolveConcurrentCloudRuns(unlimited)).toBe(-1);
   });
 
-  it('the token resolver lifts both caps by credits and still honours -1', () => {
-    expect(resolveTokenLimits({ ...free, bonusTokens: 100 })).toEqual({
-      dailyLimit: PLAN_LIMITS[TenantPlan.FREE].tokenDailyLimit + 100,
-      monthlyLimit: PLAN_LIMITS[TenantPlan.FREE].tokenMonthlyLimit + 100,
-    });
-    expect(resolveTokenLimits({ ...unlimited, bonusTokens: 100 })).toEqual({ dailyLimit: -1, monthlyLimit: -1 });
-  });
-
-  it('the image-credit resolver is the three-state override rule over the plan default', () => {
-    expect(resolveImageCreditsDailyLimit(null, TenantPlan.PRO)).toBe(PLAN_LIMITS[TenantPlan.PRO].imageCreditsDailyLimit);
-    expect(resolveImageCreditsDailyLimit(-1, TenantPlan.PRO)).toBe(-1);
-    expect(resolveImageCreditsDailyLimit(0, TenantPlan.PRO)).toBe(0);
+  it('regression: the token resolver resolves only the daily burst limit and honours -1', () => {
+    expect(resolveTokenLimits(free)).toEqual({ dailyLimit: PLAN_LIMITS[TenantPlan.FREE].tokenDailyLimit });
+    expect(resolveTokenLimits(unlimited)).toEqual({ dailyLimit: -1 });
   });
 });

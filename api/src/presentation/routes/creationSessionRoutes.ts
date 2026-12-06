@@ -161,7 +161,9 @@ import { restrictedResourceContent, validateResourceAccess as validateCreationRe
 import { sanitizeTimelineMetadata, timelineRole } from '../../application/creation/timelineMetadata';
 import { appendTimelineMessage } from '../../application/creation/timelineWriter';
 import {
+  appendCreationEvent,
   buildPreview,
+  creationEventStatement,
   creationGraphStatements,
   creationObjectSearchText,
   isCreationEventWriteConflict,
@@ -1724,14 +1726,15 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       eq(creationSessions.id, access.session.id),
       eq(creationSessions.tenantId, access.session.tenantId),
     )).returning({ id: creationSessions.id, status: creationSessions.status });
-    await db.insert(creationSessionEvents).values({
+    // A delete must stay open at the storage cap: its bookkeeping event is exempt (`cleanup`).
+    await appendCreationEvent(db, access.session.tenantId, {
       sessionId: access.session.id,
       revision: nextRevision,
       actorType: 'user',
       actorRef: c.get('userId') as string,
       eventType: 'session.deleted',
       payload: { retention: true },
-    });
+    }, { exempt: 'cleanup' });
     c.executionCtx.waitUntil(bumpPublicCanvasVersion(c.env, access.session.tenantId));
     return c.json({ session: deleted, recoverable: true });
   });
@@ -1936,7 +1939,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const statements: unknown[] = [
       db.update(creationSessions).set({ canvasRevision: revision, preview: buildPreview(graphObjects), updatedBy: userId, updatedAt: now, lastActivityAt: now }).where(scopedToTenant(creationSessions, targetAccess.session.tenantId, eq(creationSessions.id, targetAccess.session.id))),
       db.update(creationSessions).set({ status: 'archived', archivedAt: now, updatedBy: userId, updatedAt: now, lastActivityAt: now }).where(scopedToTenant(creationSessions, targetAccess.session.tenantId, eq(creationSessions.id, sourceId))),
-      db.insert(creationSessionEvents).values({ sessionId: targetAccess.session.id, revision, actorType: 'user', actorRef: userId, eventType: 'session.merged', payload: { sourceSessionId: sourceId, importedObjects: copiedObjects.length } }),
+      creationEventStatement(db, { sessionId: targetAccess.session.id, revision, actorType: 'user', actorRef: userId, eventType: 'session.merged', payload: { sourceSessionId: sourceId, importedObjects: copiedObjects.length } }),
       db.insert(creationSessionSnapshots).values({ sessionId: targetAccess.session.id, revision, graph, viewport: targetAccess.session.viewport, createdBy: userId }),
     ];
     if (copiedObjects.length) statements.push(db.insert(creationSessionObjects).values(copiedObjects));
@@ -2053,7 +2056,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
           ? isNull(creationSessions.segmentId)
           : eq(creationSessions.segmentId, access.session.segmentId),
       )),
-      db.insert(creationSessionEvents).values({ sessionId: access.session.id, revision: nextRevision, actorType: 'user', actorRef: userId, eventType: 'template.applied', payload: { templateId, objectCount: addedObjects.length } }),
+      creationEventStatement(db, { sessionId: access.session.id, revision: nextRevision, actorType: 'user', actorRef: userId, eventType: 'template.applied', payload: { templateId, objectCount: addedObjects.length } }),
       db.insert(creationSessionSnapshots).values({ sessionId: access.session.id, revision: nextRevision, graph: { objects, connections }, viewport: access.session.viewport, createdBy: userId }),
     );
     await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);

@@ -34,6 +34,8 @@ import { purgeStaleLive } from './replayRetention';
 import { resolveSiteForIngest, type ReplaySiteRecord } from './replaySites';
 import { recordReplayTrace, REPLAY_TRACE_VERBS } from './replayTrace';
 import { recordVariantConversion } from './replayAbConversion';
+import { assertTenantStorageAvailable } from '../storage/tenantStorageCap';
+import { PlanLimitError } from '../../domain/tenant/planLimitError';
 
 const SOURCE = 'application/replay/ReplayIngestService.ts';
 const FIRST_EVENT_TTL_SECONDS = 365 * 24 * 60 * 60;
@@ -117,7 +119,9 @@ export class ReplayIngestService {
     let recordingId: string | null = null;
     let prev: RecordingRow | null = null;
 
-    if (chunk.keep !== null) {
+    // A workspace at its stored-data cap keeps no NEW recordings. Ingest never says why it dropped
+    // anything (§6), so the answer stays the same 202: the chunk still counts into the rollups.
+    if (chunk.keep !== null && !(await this.storageFull(site.tenantId))) {
       const kept = await this.keep(site, chunk, decoded.gzipped ?? (await gzip(decoded.plain)), request.country, now);
       if (kept?.kind === 'duplicate') return 'duplicate'; // already stored AND already rolled up
       if (kept?.kind === 'stored') {
@@ -141,6 +145,17 @@ export class ReplayIngestService {
 
     await afterResponse(this.settle(site, now));
     return outcome;
+  }
+
+  /** True when the tenant is at its stored-data allowance (`assertTenantStorageAvailable` refused). */
+  private async storageFull(tenantId: number): Promise<boolean> {
+    try {
+      await assertTenantStorageAvailable(this.db, tenantId, { env: this.env });
+      return false;
+    } catch (error) {
+      if (error instanceof PlanLimitError) return true;
+      throw error;
+    }
   }
 
   /** The kept path, isolated so a storage failure still lets the chunk count. */

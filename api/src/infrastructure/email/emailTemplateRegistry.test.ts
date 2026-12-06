@@ -26,6 +26,7 @@ const SAMPLE_INPUTS: { [K in EmailTemplateId]: EmailTemplateInputs[K] } = {
     rows: [{ provider: 'OpenAI', reason: 'capacity', status: 429, vendor: 'openai', detail: 'quota' }],
     timestampIso: '2026-12-06T00:00:00Z',
   },
+  storageCapNotice: { threshold: 80, usedBytes: 40_000_000, capBytes: 50_000_000, appBaseUrl: 'https://builderforce.ai' },
   report: { subject: 'Weekly status', report: { reportType: 'project_status', summary: { deployments: 4 } } },
   releaseDigest: {
     name: 'Ada',

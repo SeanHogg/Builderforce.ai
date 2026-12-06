@@ -14,10 +14,12 @@ import type {
   ComposedEmail, EmailTemplateId, EmailTemplateInputs, EmailTemplateRegistry,
 } from './emailTemplateTypes';
 import { OPS_EMAIL_TEMPLATES } from './opsEmailTemplates';
+import { STORAGE_CAP_EMAIL_TEMPLATES } from './storageCapEmailTemplates';
 
 export const EMAIL_TEMPLATES: EmailTemplateRegistry = {
   ...ACCOUNT_EMAIL_TEMPLATES,
   ...OPS_EMAIL_TEMPLATES,
+  ...STORAGE_CAP_EMAIL_TEMPLATES,
 };
 
 /** Compose a registered template for a locale. Returns the catalog copy too, because `deliver` renders the footer from it. */

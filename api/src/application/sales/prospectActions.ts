@@ -32,8 +32,9 @@ import {
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import {
-  creationSessionEvents, creationSessionObjects, creationSessions, objects,
+  creationSessionObjects, creationSessions, objects,
 } from '../../infrastructure/database/schema';
+import { appendCreationEvent } from '../creation/creationGraphWriter';
 import { resolveShareToken } from '../kernel/ObjectRegistry';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { recordActivity } from '../activity/activityLog';
@@ -102,7 +103,7 @@ async function patchCard(
     .from(creationSessions)
     .where(scopedToTenant(creationSessions, target.tenantId, eq(creationSessions.id, target.sessionId)))
     .limit(1);
-  await db.insert(creationSessionEvents).values({
+  await appendCreationEvent(db, target.tenantId, {
     sessionId: target.sessionId,
     revision: session?.revision ?? 0,
     // Not 'user'. The actor is somebody with no account, and recording them as a user
@@ -112,7 +113,8 @@ async function patchCard(
     eventType: event.type,
     objectId: target.id,
     payload: event.payload,
-  });
+    // A visitor's event is not the workspace's own write; the cap governs what the workspace adds.
+  }, { exempt: 'external_actor' });
 }
 
 // ---------------------------------------------------------------------------
@@ -283,14 +285,14 @@ export async function requestControl(
   if (!session) return false;
 
   const requestedBy = text(input.requestedByName, 160);
-  await db.insert(creationSessionEvents).values({
+  await appendCreationEvent(db, grant.tenantId, {
     sessionId: session.id,
     revision: session.revision,
     actorType: 'prospect',
     actorRef: null,
     eventType: 'prospect.control-requested',
     payload: { requestedBy, note: text(input.note, 400) },
-  });
+  }, { exempt: 'external_actor' });
   await recordProspectEvent(db, env, { token: input.token, event: 'requestedControl' });
   return true;
 }

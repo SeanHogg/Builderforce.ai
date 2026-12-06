@@ -55,7 +55,6 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import {
-  creationSessionEvents,
   creationSessionObjects,
   creationSessionSnapshots,
   creationSessions,
@@ -77,6 +76,7 @@ import type { LtiRegistration } from './LtiService';
 import type { Env } from '../../env';
 import { membershipChanged } from '../tenant/membershipChanged';
 import { addSessionMember, newBoardOwnerBatch } from '../creation/sessionMembers';
+import { creationEventStatement } from '../creation/creationGraphWriter';
 import { deleteSessionObject } from '../creation/sessionObjectRef';
 
 /** The provider value on `oauth_accounts`. Fixed and short: the column is
@@ -283,7 +283,7 @@ async function insertBoard(
       graph: { objects: rows.map((object) => ({ id: object.id, kind: object.kind, canvasData: object.canvasData, content: object.content })), connections: [] },
       createdBy: userId,
     }),
-    db.insert(creationSessionEvents).values({
+    creationEventStatement(db, {
       sessionId, revision: 1, actorType: 'user', actorRef: userId, eventType: 'session.launched',
       payload: input.eventPayload,
     }),

@@ -242,6 +242,20 @@ export function sendByoCredentialAlertEmail(
   return sendTemplate(env, 'byoCredentialAlert', to, locale, { rows, timestampIso });
 }
 
+/**
+ * TRANSACTIONAL — a workspace's owners are told their stored data crossed 80% or 100% of the
+ * plan allowance. Sent at most once a month per threshold; there is no opt-out because at 100%
+ * the workspace's writers are paused and the owner is the only person who can act.
+ */
+export function sendStorageCapNoticeEmail(
+  env: EmailEnv,
+  to: string,
+  input: EmailTemplateInputs['storageCapNotice'],
+  locale: EmailLocale = DEFAULT_EMAIL_LOCALE,
+): Promise<void> {
+  return sendTemplate(env, 'storageCapNotice', to, locale, input);
+}
+
 /** TRANSACTIONAL — scheduled report digest; it stops by deleting the schedule, not by unsubscribing. */
 export function sendReportEmail(
   env: EmailEnv,

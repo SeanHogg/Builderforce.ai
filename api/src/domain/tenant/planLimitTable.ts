@@ -32,17 +32,10 @@ export interface PlanLimits {
   maxProjects: number;
   /** Maximum number of active seats (team members); -1 = unlimited */
   maxSeats: number;
-  /** Token budget per calendar day (input + output combined). CHAT/text only —
-   *  image generation is metered separately against {@link imageCreditsDailyLimit}
-   *  so heavy image use can't starve the text budget (and vice-versa). */
+  /** Token budget per calendar day (input + output combined): the BURST GUARD on chat
+   *  traffic, not the allowance. What a tenant may spend is its AI credits
+   *  (`aiCreditsMonthlyPerSeat`); media is priced in credits and never counts here. */
   tokenDailyLimit: number;
-  /**
-   * Monthly AI-token allowance surfaced by the sidebar consumption meter
-   * (`GET /api/consumption`). This is the "50K free / mo"-style number every
-   * member sees; -1 = unlimited. The daily limit ({@link tokenDailyLimit}) is the
-   * burst guard; this is the headline monthly quota the meter fills against.
-   */
-  tokenMonthlyLimit: number;
   /**
    * Monthly data-ingestion allowance in BYTES, surfaced by the consumption meter
    * as its second meter ("Data ingestion"); -1 = unlimited. Meters data PROCESSED
@@ -97,26 +90,6 @@ export interface PlanLimits {
    * client from fanning out dozens of simultaneous billable runs.
    */
   maxConcurrentCloudRuns: number;
-  /**
-   * Monthly Stage Sandbox allowance (COUNT of dispatched disposable-container
-   * runs), surfaced by the consumption meter as "Sandbox runs"; -1 = unlimited.
-   * A run is dispatched at most once per Stage press per unique build (the
-   * payload hash dedupes re-stages of an unchanged board), and only for
-   * `runtime`/`media` listings — the two harnesses a container can drive.
-   * Below `cloudRunsMonthly` on purpose: a container-second is dearer than an
-   * LLM turn, and a Stage press is a check, not a product. Filled by counting
-   * dispatched rows in `stage_sandbox_runs`
-   * (application/marketplace/stageSandboxLedger.ts).
-   */
-  stageSandboxRunsMonthly: number;
-  /** Image-generation credits per calendar day (1 credit = 1 returned image);
-   *  -1 = unlimited. Independent of the text token budget. */
-  imageCreditsDailyLimit: number;
-  /** Seconds of generated video per UTC day; -1 = unlimited. Its own budget,
-   *  like images: a cloud clip is paid per second at the vendor, so the unit the
-   *  tenant spends is the unit we pay for. Free gets a taste (a few 5s clips on
-   *  the cheapest model), paid plans get real headroom on better models. */
-  videoSecondsDailyLimit: number;
   /**
    * Upper bound on a single request's `max_tokens` (output cap). Guards against
    * a misconfigured client requesting a huge generation that bills a full
@@ -225,16 +198,12 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     maxProjects: 5,
     maxSeats: 1,
     tokenDailyLimit: 10_000,
-    tokenMonthlyLimit: 50_000,
     ingestionMonthlyBytes: 50_000_000, // 50 MB/mo — a handful of repo imports
     errorEventsMonthly: 10_000, // 10K error events/mo
     feedbackSubmissionsMonthly: 200, // 200 requests/mo — a real pilot, not a firehose
     outboundFetchesMonthly: 500, // 500 Brain URL fetches/mo
     cloudRunsMonthly: 25, // 25 cloud-agent runs/mo — enough to try it, then upgrade
     maxConcurrentCloudRuns: 2,
-    stageSandboxRunsMonthly: 15, // 15 sandbox runs/mo
-    imageCreditsDailyLimit: 10,
-    videoSecondsDailyLimit: 15,
     maxTokensPerRequest: 4_096,
     dataStorageBytesPerSeat: 50_000_000,
     historyRetentionDays: 90,
@@ -267,16 +236,12 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     maxProjects: -1,
     maxSeats: 1,
     tokenDailyLimit: 1_000_000,
-    tokenMonthlyLimit: 5_000_000,
     ingestionMonthlyBytes: 5_000_000_000, // 5 GB/mo
     errorEventsMonthly: 1_000_000, // 1M error events/mo
     feedbackSubmissionsMonthly: 20_000, // 20K requests/mo
     outboundFetchesMonthly: 50_000, // 50K Brain URL fetches/mo
     cloudRunsMonthly: 2_000, // 2K cloud-agent runs/mo
     maxConcurrentCloudRuns: 5,
-    stageSandboxRunsMonthly: 500, // 500 sandbox runs/mo
-    imageCreditsDailyLimit: 1_000,
-    videoSecondsDailyLimit: 120,
     maxTokensPerRequest: 16_384,
     dataStorageBytesPerSeat: 1_000_000_000,
     historyRetentionDays: 365,
@@ -309,16 +274,12 @@ export const PLAN_LIMITS: Record<TenantPlan, PlanLimits> = {
     maxProjects: -1,
     maxSeats: -1,
     tokenDailyLimit: 5_000_000,
-    tokenMonthlyLimit: -1,
     ingestionMonthlyBytes: -1, // unlimited
     errorEventsMonthly: -1, // unlimited
     feedbackSubmissionsMonthly: -1, // unlimited
     outboundFetchesMonthly: -1, // unlimited
     cloudRunsMonthly: -1, // unlimited
     maxConcurrentCloudRuns: 20,
-    stageSandboxRunsMonthly: -1, // unlimited
-    imageCreditsDailyLimit: 5_000,
-    videoSecondsDailyLimit: 600,
     maxTokensPerRequest: 64_000,
     dataStorageBytesPerSeat: 1_000_000_000,
     historyRetentionDays: 730,

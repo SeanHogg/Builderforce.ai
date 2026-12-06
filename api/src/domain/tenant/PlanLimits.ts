@@ -3,7 +3,7 @@ import { getLimits } from './planLimitTable';
 import {
   hasUnlimitedUsageOverride,
   resolveLimit,
-  resolveOverriddenLimit,
+  resolvePerSeatLimit,
   UNLIMITED,
   type NumericLimitKey,
   type TenantLimitInput,
@@ -42,58 +42,30 @@ export function canAddProject(plan: TenantPlan, currentProjectCount: number): bo
 }
 
 /**
- * Resolve a tenant's effective text-token limits (daily + monthly) from its
- * superadmin override + plan defaults. THE single resolver — the gateway gate
- * (llmRoutes) and the consumption meter (consumptionRoutes) both call this, so
- * the cap shown equals the cap enforced. `-1` = unlimited (gate skipped).
+ * Resolve a tenant's effective DAILY text-token burst limit from its superadmin
+ * override + plan defaults. THE single resolver — the gateway gate and the
+ * consumption meter both call this, so the cap shown equals the cap enforced.
+ * `-1` = unlimited (gate skipped).
  *
- * The override is a *daily* grant (`tenantUsageOverride`); we deliberately
- * let it govern monthly too so the two never contradict:
- *   • override === -1 (or superadmin) → both unlimited.
- *   • override >= 0  → that explicit daily value, and monthly unlimited (an
- *     explicit per-tenant grant must not be undercut by the plan's monthly cap).
- *   • override null  → plan defaults for both (free monthly = the 50K meter cap;
- *     teams monthly = -1 unlimited).
+ * The monthly token allowance and the AI-token credit lift are gone: monthly
+ * spend is bounded by the AI-credit wallet (`application/credits`), and the daily
+ * limit is only an abuse/burst guard.
+ *   • override === -1 (or superadmin) → unlimited.
+ *   • override >= 0  → that explicit daily value.
+ *   • override null  → the plan's default daily burst limit.
  */
 export interface ResolvedTokenLimits {
   /** Daily cap; -1 = unlimited. */
   dailyLimit: number;
-  /** Monthly cap; -1 = unlimited. */
-  monthlyLimit: number;
 }
 
-export function resolveTokenLimits(input: TenantLimitInput & {
-  /**
-   * Unspent AI-token credits the tenant holds — earned points redeemed through
-   * `application/points/redeemPoints.ts`, held as `ai_credits` ledger rows.
-   *
-   * Added to BOTH caps, and that pair is the whole correctness argument. Lifting
-   * only the monthly cap would leave a FREE tenant blocked by the 10K daily burst
-   * guard with credits they cannot reach; lifting only the daily cap would let the
-   * same credit be spent again every day. Lifting both bounds the total at
-   * `monthly + credits`, so the credits a month actually consumed is
-   * `max(0, monthUsage - monthly)` — which is exactly what the month-end reconcile
-   * debits, and why the balance depletes instead of renewing.
-   *
-   * An UNLIMITED cap (-1) is left alone: adding to it would turn "no ceiling" into
-   * a finite number, which is the one way this input could take capacity AWAY.
-   */
-  bonusTokens?: number;
-}): ResolvedTokenLimits {
+export function resolveTokenLimits(input: TenantLimitInput): ResolvedTokenLimits {
   if (hasUnlimitedUsageOverride(input) || input.isSuperadmin) {
-    return { dailyLimit: UNLIMITED, monthlyLimit: UNLIMITED };
+    return { dailyLimit: UNLIMITED };
   }
-  const bonus = Math.max(0, Math.floor(input.bonusTokens ?? 0));
-  const lift = (limit: number) => (limit > 0 ? limit + bonus : limit);
-
   const override = input.tenantUsageOverride;
-  if (override !== null && override >= 0) {
-    return { dailyLimit: lift(override), monthlyLimit: UNLIMITED };
-  }
-  return {
-    dailyLimit: lift(resolveLimit('tokenDailyLimit', input)),
-    monthlyLimit: lift(resolveLimit('tokenMonthlyLimit', input)),
-  };
+  if (override !== null && override >= 0) return { dailyLimit: override };
+  return { dailyLimit: resolveLimit('tokenDailyLimit', input) };
 }
 
 /** Everything below is {@link resolveLimit} for one {@link NumericLimitKey}. A positive
@@ -110,8 +82,18 @@ export const resolveFeedbackSubmissionsMonthly = monthlyResolver('feedbackSubmis
 export const resolveOutboundFetchesMonthly = monthlyResolver('outboundFetchesMonthly');
 /** Monthly cloud-agent-run allowance (count); -1 = unlimited. */
 export const resolveCloudRunsMonthly = monthlyResolver('cloudRunsMonthly');
-/** Monthly Stage Sandbox run allowance (count); -1 = unlimited. */
-export const resolveStageSandboxRunsMonthly = monthlyResolver('stageSandboxRunsMonthly');
+
+/** Tenant-data storage allowance in bytes: per-seat bytes x seats; -1 = unlimited. */
+export const resolveDataStorageBytes = (input: TenantLimitInput & { seats: number }): number =>
+  resolvePerSeatLimit('dataStorageBytesPerSeat', input);
+/** Container minutes per month: per-seat minutes x seats; -1 = unlimited. */
+export const resolveContainerMinutesMonthly = (input: TenantLimitInput & { seats: number }): number =>
+  resolvePerSeatLimit('containerMinutesMonthlyPerSeat', input);
+/** AI credits per month: per-seat credits x seats; -1 = unlimited. */
+export const resolveAiCreditsMonthly = (input: TenantLimitInput & { seats: number }): number =>
+  resolvePerSeatLimit('aiCreditsMonthlyPerSeat', input);
+/** How many days of tenant history (chat, canvas events, recordings) the plan keeps. */
+export const resolveHistoryRetentionDays = (plan: TenantPlan): number => getLimits(plan).historyRetentionDays;
 
 /**
  * Concurrent cloud-run ceiling (count); -1 = unlimited. A `-1` override lifts it; a
@@ -120,23 +102,4 @@ export const resolveStageSandboxRunsMonthly = monthlyResolver('stageSandboxRunsM
  */
 export function resolveConcurrentCloudRuns(input: Omit<TenantLimitInput, 'isSuperadmin'>): number {
   return resolveLimit('maxConcurrentCloudRuns', input, { superadminUnlimited: false });
-}
-
-/**
- * A tenant's daily image-credit limit from its per-tenant override + plan default
- * (-1 unlimited, >= 0 explicit, null the plan default). Single source of truth so the
- * gateway gate and any display agree.
- */
-export function resolveImageCreditsDailyLimit(
-  override: number | null | undefined,
-  plan: TenantPlan,
-): number {
-  return resolveOverriddenLimit(override, getLimits(plan).imageCreditsDailyLimit);
-}
-
-/** A tenant's daily video-seconds allowance; -1 = unlimited. Plan default only —
- *  there is no per-tenant override column (yet), so the superadmin bypass in the
- *  media gate is the only lift. */
-export function resolveVideoSecondsDailyLimit(plan: TenantPlan): number {
-  return getLimits(plan).videoSecondsDailyLimit;
 }

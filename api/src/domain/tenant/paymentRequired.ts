@@ -24,10 +24,9 @@ import type { PlanFeature } from './planFeatures';
 
 type UpgradeRequiredCode =
   | 'upgrade_required'
-  | 'plan_limit_reached'
   | 'CREATION_SESSION_QUOTA'
   | 'ingestion_limit_exceeded'
-  | 'strict_pin_not_allowed';
+  | 'storage_cap_reached';
 
 export interface UpgradeRequiredBody {
   error: string;

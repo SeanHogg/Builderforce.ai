@@ -25,6 +25,7 @@ import { resolveEventProjectId, type CollectorRef, type MappingRule } from './er
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { excluded } from '../../infrastructure/database/upsert';
 import { bumpGroupUserCountsSql } from './groupUserCounts';
+import { assertTenantStorageAvailable } from '../storage/tenantStorageCap';
 
 /** Groups per upsert statement. Neon HTTP carries one statement per request, and
  *  a few hundred rows of sample payloads is the size that stays comfortably
@@ -94,6 +95,10 @@ export async function ingestErrorEvents(
   // system — ran an extra uncached membership query per batch on every capped tenant.
   const cap = await enforceErrorEventsCap(db, collector.tenantId, env);
   if (!cap.allowed) return { accepted: 0, dropped: events.length, unmapped: 0, capExceeded: true, ignored: ignoredCount };
+
+  // Stored-data cap (402 at the allowance). Ingest is keyed, so the tenant is only known here, after
+  // the collector resolved: this is the in-writer half of the guard (see `tenantStorageCap`).
+  await assertTenantStorageAvailable(db, collector.tenantId, { env });
 
   const now = new Date();
   const eventRows: Array<typeof errorEvents.$inferInsert> = [];

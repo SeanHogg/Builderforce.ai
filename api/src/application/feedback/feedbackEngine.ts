@@ -32,6 +32,7 @@ import { bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import { TaskPriority, TaskStatus } from '../../domain/shared/types';
 import { withDirectTaskKey } from '../task/taskKeys';
 import { enforceFeedbackSubmissionsCap } from './feedbackLedger';
+import { assertTenantStorageAvailable } from '../storage/tenantStorageCap';
 import {
   FEEDBACK_APPROVED_TASK_SOURCE, FEEDBACK_TASK_SOURCE,
   buildFeedbackTaskDraft, computeFeedbackFingerprint,
@@ -118,6 +119,9 @@ export async function submitFeedback(
   if (!cap.allowed) {
     return { quotaExceeded: true, effectivePlan: cap.effectivePlan, used: cap.used, limit: cap.limit };
   }
+
+  // Stored-data cap (402 at the allowance): feedback is keyed ingest, so the tenant is only known here.
+  await assertTenantStorageAvailable(db, target.tenantId, { env });
 
   const fingerprint = await computeFeedbackFingerprint(feedback);
 

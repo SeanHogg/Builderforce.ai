@@ -62,6 +62,8 @@ export interface EmailTemplateInputs {
   };
   llmHealthAlert: { changes: LlmHealthChangeRow[]; timestampIso: string };
   byoCredentialAlert: { rows: ByoCredentialAlertRow[]; timestampIso: string };
+  /** The 80% / 100% storage-allowance notice to a workspace's owners. */
+  storageCapNotice: { threshold: 80 | 100; usedBytes: number; capBytes: number; appBaseUrl: string };
   report: { subject: string; report: Record<string, unknown> };
   releaseDigest: {
     name: string | null;

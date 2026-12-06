@@ -30,6 +30,7 @@ import { EXECUTION_PAYLOAD_RETENTION_DAYS, redactStaleExecutionPayloads } from '
 import { COLUMN_RETENTION, runColumnRetention } from './columnRetention';
 import { DAY_MS } from '../../domain/shared/time';
 import { runReplayRetention } from '../replay/replayRetention';
+import { runPlanHistoryRetention } from './planHistoryRetention';
 
 const cutoff = (now: number, days: number) => new Date(now - days * DAY_MS);
 
@@ -150,6 +151,12 @@ export async function runRetentionPurge(
     // R2 day-prefixes that hold their bytes, then stale live presence. The registry's
     // `replay_recordings` entry is only the 90-day backstop and the vacuum.
     { name: 'replay_recordings', run: () => runReplayRetention(env, db, new Date(now)) },
+    // Tenant HISTORY on the tenant's PLAN window (`historyRetentionDays`): chat messages and
+    // canvas events joined to their parent's tenant, plus recordings. Not a registry entry for
+    // the same reason the replay pass is not: the window is per tenant, not per table. Steps
+    // stay telemetry (30 d, registry). Runs on the declared policy only, never compressed:
+    // a plan window is something the tenant was promised, so storage pressure may not shorten it.
+    { name: 'plan_history', run: () => runPlanHistoryRetention(env, new Date(now), report, db) },
     // Domain-table column/surplus retention (canvas command bodies,
     // surplus snapshots). Core only: none of these relations has a transactional copy.
     ...COLUMN_RETENTION.map((entry) => ({

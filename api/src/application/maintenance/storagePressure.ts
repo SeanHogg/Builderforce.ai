@@ -47,22 +47,18 @@ import { runOperation } from '../operations/runOperation';
 import { runBloatReclaim, runTableVacuum } from './tableMaintenance';
 
 /**
- * The storage a single Neon project may hold on the Free plan: 0.5 GB, DECIMAL.
+ * The storage a single Neon project may hold on the Free plan: 1 GB, BINARY (1 GiB).
  *
- * Not 512 MiB, which is what this first said. Neon states the limit as "0.5 GB" and its
- * meter counts more than `pg_database_size` can see — on 2026-09-16 the console showed
- * 478 MB for an endpoint whose database reported 433 MiB. Measuring the smaller number
- * against the larger ceiling put the sweep a full tier behind the vendor: it read "warn"
- * while the console read nearly full. Both corrections point the same way, so the
- * ceiling is the smaller, stated one.
+ * This is the real per-project ceiling the platform is deployed under (the Free plan allows a
+ * project 1 GB of storage), so `db-pressure` measures each endpoint against it. When paid tenant data
+ * pushes a project past 80% of it, the Operations page tells the operator to move that project to
+ * the Launch plan, which the paid margin funds (zero-cost-platform §3.3).
  *
- * The default rather than a required binding because it is the limit the platform is
- * actually deployed under, and a sweep that silently did nothing when a var was unset
- * would be worse than one tuned for the wrong plan — the failure it exists to catch is
- * exactly the one nobody is watching for. Override with `NEON_STORAGE_CEILING_BYTES`
- * after a plan change.
+ * The default rather than a required binding because it is the limit the platform is actually
+ * deployed under, and a sweep that silently did nothing when a var was unset would be worse than
+ * one tuned for the wrong plan. Override with `NEON_STORAGE_CEILING_BYTES` after a plan change.
  */
-export const DEFAULT_STORAGE_CEILING_BYTES = 500 * 1000 * 1000;
+export const DEFAULT_STORAGE_CEILING_BYTES = 1_073_741_824;
 
 /** Ratio at which compression begins, and the pressure applied from there. */
 const PRESSURE_WARN_RATIO = 0.8;

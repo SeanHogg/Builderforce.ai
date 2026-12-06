@@ -21,14 +21,14 @@ describe('tierFor', () => {
 });
 
 describe('storageCeilingBytes', () => {
-  /** Neon states the Free limit as 0.5 GB and meters more than pg_database_size sees, so
-   *  the ceiling is the smaller, decimal figure — not 512 MiB. */
-  it('defaults to the stated 0.5 GB and honours a valid override only', () => {
-    expect(DEFAULT_STORAGE_CEILING_BYTES).toBe(500_000_000);
-    expect(storageCeilingBytes({} as Env)).toBe(500_000_000);
+  /** The platform ceiling is the Free plan's per-project 1 GB (zero-cost-platform §3.3):
+   *  the default is 1_073_741_824 bytes, not the old 500 MB. */
+  it('regression: defaults to the 1 GB per-project ceiling and honours a valid override only', () => {
+    expect(DEFAULT_STORAGE_CEILING_BYTES).toBe(1_073_741_824);
+    expect(storageCeilingBytes({} as Env)).toBe(1_073_741_824);
     expect(storageCeilingBytes({ NEON_STORAGE_CEILING_BYTES: '10737418240' } as Env)).toBe(10_737_418_240);
-    expect(storageCeilingBytes({ NEON_STORAGE_CEILING_BYTES: 'nope' } as Env)).toBe(500_000_000);
-    expect(storageCeilingBytes({ NEON_STORAGE_CEILING_BYTES: '0' } as Env)).toBe(500_000_000);
+    expect(storageCeilingBytes({ NEON_STORAGE_CEILING_BYTES: 'nope' } as Env)).toBe(1_073_741_824);
+    expect(storageCeilingBytes({ NEON_STORAGE_CEILING_BYTES: '0' } as Env)).toBe(1_073_741_824);
   });
 });
 

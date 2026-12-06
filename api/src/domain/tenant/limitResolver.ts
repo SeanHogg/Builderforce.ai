@@ -63,6 +63,21 @@ export function resolveLimit(
 }
 
 /**
+ * Resolve a PER-SEAT numeric plan limit for a tenant: the plan's per-seat value times the
+ * tenant's seats (at least one), unlimited under the same rules as {@link resolveLimit}.
+ * A plan whose per-seat value is itself `-1` stays unlimited.
+ */
+export function resolvePerSeatLimit(
+  key: NumericLimitKey,
+  input: TenantLimitInput & { seats: number },
+  options: ResolveLimitOptions = {},
+): number {
+  const perSeat = resolveLimit(key, input, options);
+  if (perSeat === UNLIMITED) return UNLIMITED;
+  return perSeat * Math.max(1, Math.floor(input.seats));
+}
+
+/**
  * The three-state override convention shared by every per-tenant cap column:
  *   • override === -1  → -1 (unlimited; the caller skips the gate)
  *   • override >= 0    → that explicit value

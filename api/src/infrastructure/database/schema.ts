@@ -40,5 +40,6 @@ export * from './schema/sync';
 export * from './schema/runOutcomes';
 // Operations page last-run record — operational endpoint (1383 / 0036).
 export * from './schema/operationRuns';
+export * from './schema/tenantStorageUsage';
 // Run deltas — PRD 41 §C14 what a run changed, per repository, with finding vectors (1344).
 export * from './schema/runDeltas';

@@ -144,6 +144,18 @@ export interface EmailCopy {
     cta: string;
     quietNote: string;
   };
+  /** The 80% / 100% storage-allowance notice to a workspace's owners. `{{Used}}`, `{{Cap}}`
+   *  and `{{Percent}}` are substituted by fill(). */
+  storageCap: {
+    subject80: string;
+    subject100: string;
+    intro80: string;
+    intro100: string;
+    usage: string;
+    impact100: string;
+    cta: string;
+    note: string;
+  };
   report: {
     /** `{{ReportType}}` is substituted by render(). */
     intro: string;
@@ -377,6 +389,16 @@ const en: EmailCopy = {
     cta: 'Fix it in Settings → Integrations',
     quietNote: 'We only email the first time a provider breaks — you will not get this again until it recovers and breaks anew.',
   },
+  storageCap: {
+    subject80: 'Your Builderforce workspace is {{Percent}}% full',
+    subject100: 'Your Builderforce workspace has reached its storage limit',
+    intro80: 'Your workspace has used <strong>{{Percent}}%</strong> of its stored-data allowance.',
+    intro100: 'Your workspace has reached its stored-data allowance, so new chats, canvas edits, uploads and other additions are paused.',
+    usage: 'Used {{Used}} of {{Cap}}.',
+    impact100: 'You can still read, export and delete anything. Deleting old chats or canvases frees space immediately, or you can upgrade your plan for more room.',
+    cta: 'Manage storage and plan',
+    note: 'You receive this because you own this workspace. We send it once a month at each threshold.',
+  },
   report: {
     intro: 'Your scheduled <strong>{{ReportType}}</strong> report is ready.',
     noData: 'No data for this period.',
@@ -559,6 +581,16 @@ const zh: EmailCopy = {
     remedyUnresolved: '存储的凭据完全无法使用（已吊销、已过期，或保存在其他工作区）。请在此重新连接。',
     cta: '前往「设置 → 集成」修复',
     quietNote: '我们仅在服务商首次出现故障时发送邮件——在其恢复并再次出现故障之前，您不会重复收到此提醒。',
+  },
+  storageCap: {
+    subject80: '您的 Builderforce 工作区已使用 {{Percent}}% 的存储空间',
+    subject100: '您的 Builderforce 工作区已达到存储上限',
+    intro80: '您的工作区已使用其数据存储额度的 <strong>{{Percent}}%</strong>。',
+    intro100: '您的工作区已达到数据存储额度，因此新的聊天、画布编辑、上传及其他新增内容已暂停。',
+    usage: '已使用 {{Used}}，总额度 {{Cap}}。',
+    impact100: '您仍然可以查看、导出和删除任何内容。删除旧的聊天或画布会立即释放空间，您也可以升级套餐以获得更多空间。',
+    cta: '管理存储与套餐',
+    note: '您收到此邮件是因为您是该工作区的所有者。每个阈值我们每月最多发送一次。',
   },
   report: {
     intro: '您的定期<strong>{{ReportType}}</strong>报告已生成。',
@@ -753,6 +785,16 @@ const es: EmailCopy = {
     remedyUnresolved: 'La credencial guardada no se pudo usar en absoluto (revocada, caducada o guardada en otro espacio de trabajo). Vuelve a conectarla aquí.',
     cta: 'Solucionarlo en Ajustes → Integraciones',
     quietNote: 'Solo enviamos un correo la primera vez que un proveedor falla: no volverás a recibir este aviso hasta que se recupere y vuelva a fallar.',
+  },
+  storageCap: {
+    subject80: 'Tu espacio de trabajo de Builderforce está al {{Percent}}% de su capacidad',
+    subject100: 'Tu espacio de trabajo de Builderforce ha alcanzado su límite de almacenamiento',
+    intro80: 'Tu espacio de trabajo ha usado el <strong>{{Percent}}%</strong> de su cuota de almacenamiento de datos.',
+    intro100: 'Tu espacio de trabajo ha alcanzado su cuota de almacenamiento de datos, por lo que los nuevos chats, ediciones de lienzo, subidas y otras incorporaciones están en pausa.',
+    usage: 'Usado {{Used}} de {{Cap}}.',
+    impact100: 'Aún puedes leer, exportar y eliminar cualquier contenido. Eliminar chats o lienzos antiguos libera espacio al instante, o puedes mejorar tu plan para tener más espacio.',
+    cta: 'Gestionar almacenamiento y plan',
+    note: 'Recibes este correo porque eres el propietario de este espacio de trabajo. Lo enviamos una vez al mes por cada umbral.',
   },
   report: {
     intro: 'Tu informe programado de <strong>{{ReportType}}</strong> está listo.',
@@ -950,6 +992,16 @@ const fr: EmailCopy = {
     remedyUnresolved: 'L’identifiant enregistré n’a pas pu être utilisé du tout (révoqué, expiré ou enregistré dans un autre espace de travail). Reconnectez-le ici.',
     cta: 'Corriger dans Paramètres → Intégrations',
     quietNote: 'Nous n’envoyons un e-mail qu’à la première défaillance d’un fournisseur : vous ne le recevrez plus tant qu’il n’aura pas été rétabli puis de nouveau défaillant.',
+  },
+  storageCap: {
+    subject80: 'Votre espace de travail Builderforce est plein à {{Percent}} %',
+    subject100: 'Votre espace de travail Builderforce a atteint sa limite de stockage',
+    intro80: 'Votre espace de travail a utilisé <strong>{{Percent}} %</strong> de son quota de stockage de données.',
+    intro100: 'Votre espace de travail a atteint son quota de stockage de données : les nouvelles conversations, modifications de canevas, imports et autres ajouts sont suspendus.',
+    usage: '{{Used}} utilisés sur {{Cap}}.',
+    impact100: 'Vous pouvez toujours tout consulter, exporter et supprimer. Supprimer d\'anciennes conversations ou d\'anciens canevas libère de l\'espace immédiatement, ou vous pouvez passer à une offre supérieure pour plus de place.',
+    cta: 'Gérer le stockage et l\'offre',
+    note: 'Vous recevez cet e-mail car vous êtes propriétaire de cet espace de travail. Nous l\'envoyons une fois par mois pour chaque seuil.',
   },
   report: {
     intro: 'Votre rapport programmé <strong>{{ReportType}}</strong> est prêt.',
@@ -1149,6 +1201,16 @@ const de: EmailCopy = {
     remedyUnresolved: 'Die gespeicherten Zugangsdaten waren überhaupt nicht nutzbar (widerrufen, abgelaufen oder in einem anderen Workspace gespeichert). Bitte hier neu verbinden.',
     cta: 'In Einstellungen → Integrationen beheben',
     quietNote: 'Wir senden nur beim ersten Ausfall eines Anbieters eine E-Mail – Sie erhalten diese erst wieder, wenn er sich erholt hat und erneut ausfällt.',
+  },
+  storageCap: {
+    subject80: 'Ihr Builderforce-Arbeitsbereich ist zu {{Percent}} % voll',
+    subject100: 'Ihr Builderforce-Arbeitsbereich hat sein Speicherlimit erreicht',
+    intro80: 'Ihr Arbeitsbereich hat <strong>{{Percent}} %</strong> seines Datenspeicher-Kontingents verbraucht.',
+    intro100: 'Ihr Arbeitsbereich hat sein Datenspeicher-Kontingent erreicht, daher sind neue Chats, Canvas-Änderungen, Uploads und andere Ergänzungen pausiert.',
+    usage: '{{Used}} von {{Cap}} belegt.',
+    impact100: 'Sie können weiterhin alles lesen, exportieren und löschen. Das Löschen alter Chats oder Canvas gibt sofort Speicher frei, oder Sie wechseln zu einem größeren Tarif.',
+    cta: 'Speicher und Tarif verwalten',
+    note: 'Sie erhalten diese E-Mail, weil Sie Eigentümer dieses Arbeitsbereichs sind. Wir senden sie pro Schwellenwert einmal im Monat.',
   },
   report: {
     intro: 'Ihr geplanter <strong>{{ReportType}}</strong>-Bericht ist fertig.',

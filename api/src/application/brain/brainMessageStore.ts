@@ -12,6 +12,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import { bumpChatMessages, bumpUnreadForChatAudience } from './chatCacheVersions';
 import { isStepRow } from '@builderforce/agent-loop';
 import { anchorStepSeqs, appendSteps } from './chatStepStore';
+import { assertTenantStorageAvailable, type StorageGuardOptions } from '../storage/tenantStorageCap';
 
 type AppendInput = { role: string; content: string; metadata?: string | null; eventKey?: string | null; authorUserId?: string | null };
 
@@ -33,8 +34,11 @@ export interface AppendOutcome<M extends AppendInput> {
   writtenRows: BrainChatMessageRow[];
 }
 
-/** {@link appendRaw}, reporting what was written. */
-export async function appendRawOutcome<M extends AppendInput>(db: Db, chatId: number, messages: M[]): Promise<AppendOutcome<M>> {
+/**
+ * {@link appendRaw}, reporting what was written. Every append runs the tenant storage cap (`assertTenantStorageAvailable`, 402 at the cap). A SYSTEM write
+ * (consolidation, advisory, demo seed) passes `guard.exempt` to name why it may skip it.
+ */
+export async function appendRawOutcome<M extends AppendInput>(db: Db, chatId: number, messages: M[], guard?: StorageGuardOptions): Promise<AppendOutcome<M>> {
   const valid = messages.filter((m) => m.role && typeof m.content === 'string');
   if (valid.length === 0) return { rows: [], written: [], writtenRows: [] };
 
@@ -58,6 +62,9 @@ export async function appendRawOutcome<M extends AppendInput>(db: Db, chatId: nu
       // The seq a trailing step anchors to (see anchorStepSeqs), read in the same trip.
       lastSeq: sql<number>`(SELECT COALESCE(MAX(${brainChatMessages.seq}), 0) FROM ${brainChatMessages} WHERE ${brainChatMessages.chatId} = ${chatId})`,
     });
+  // The cap is checked once the chat has named its tenant and BEFORE anything is written; a touch
+  // without a write is harmless, a write past the cap is not.
+  if (touched) await assertTenantStorageAvailable(db, touched.tenantId, guard);
   const [turn, stepRows] = await Promise.all([
     insertTurns(db, chatId, turns),
     touched

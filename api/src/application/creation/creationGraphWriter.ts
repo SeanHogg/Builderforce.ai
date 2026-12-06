@@ -36,12 +36,16 @@ import type { Db } from '../../infrastructure/database/connection';
 import {
   annotations,
   creationSessionConnections,
-  creationSessionEvents,
   creationSessionObjects,
   creationSessionSnapshots,
   creationSessions,
 } from '../../infrastructure/database/schema';
 import { newBoardOwnerStatements } from './sessionMembers';
+import { creationEventStatement } from './creationEventWriter';
+
+// ONE event insert for every writer: the planners below build it through `creationEventStatement`, and
+// the standalone appenders (cap-guarded) are re-exported so callers import event writes from here.
+export { appendCreationEvent, creationEventStatement, type CreationEventInput } from './creationEventWriter';
 /**
  * Only user-visible labels are searchable. Never serialize arbitrary content.
  *
@@ -260,13 +264,13 @@ export function revisionBookkeepingStatements(db: Db, write: RevisionBookkeeping
       lastActivityAt: now,
       ...(write.sessionSet ?? {}),
     }).where(and(eq(creationSessions.id, sessionId), eq(creationSessions.tenantId, tenantId))),
-    db.insert(creationSessionEvents).values({
+    creationEventStatement(db, {
       sessionId,
       revision,
       actorType: write.actorType,
       actorRef: write.actorRef,
       eventType: write.eventType,
-      ...(write.eventObjectId ? { objectId: write.eventObjectId } : {}),
+      objectId: write.eventObjectId,
       payload: write.eventPayload,
       idempotencyKey: write.idempotencyKey,
     }),
@@ -492,13 +496,13 @@ export function newCreationSessionStatements(db: Db, input: NewCreationSession):
     {
       table: 'creation_session_events',
       rows: 1,
-      statement: db.insert(creationSessionEvents).values({
+      statement: creationEventStatement(db, {
         sessionId,
         revision: 1,
         actorType: 'user',
         actorRef: authorUserId,
         eventType: input.eventType,
-        ...(input.eventObjectId ? { objectId: input.eventObjectId } : {}),
+        objectId: input.eventObjectId,
         payload: input.eventPayload ?? {},
         idempotencyKey: input.idempotencyKey ?? null,
       }),

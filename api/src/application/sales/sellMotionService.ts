@@ -33,9 +33,10 @@ import type { Env } from '../../env';
 import { resolveAppBaseUrl } from '../../env';
 import { asJsonRecord, extractJsonObject } from '../../domain/shared/json';
 import {
-  connections, creationSessionConnections, creationSessionEvents, creationSessionObjects, creationSessions,
+  connections, creationSessionConnections, creationSessionObjects, creationSessions,
   legalDocumentFiles,
 } from '../../infrastructure/database/schema';
+import { appendCreationEvent } from '../creation/creationGraphWriter';
 import { requireSessionRole, type SessionAccess } from '../creation/sessionAccess';
 import { newBoardOwnerBatch } from '../creation/sessionMembers';
 import { computeControlCoverage } from '../finops/socControls';
@@ -127,7 +128,7 @@ export async function applySellMotionResult(
     .from(creationSessions)
     .where(scopedToTenant(creationSessions, input.access.session.tenantId, eq(creationSessions.id, input.access.session.id)))
     .limit(1);
-  await db.insert(creationSessionEvents).values({
+  await appendCreationEvent(db, input.access.session.tenantId, {
     sessionId: input.access.session.id,
     revision: session?.revision ?? 0,
     actorType: 'user',
