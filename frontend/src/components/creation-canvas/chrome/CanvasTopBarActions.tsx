@@ -36,7 +36,8 @@ export function CanvasTopBarActions() {
   );
 }
 
-export function BoardActionButtons({ share, publish }: {
+export function BoardActionButtons({ share, run, publish }: {
+  run?: React.ReactNode;
   share: BoardTopBarAction | null;
   publish: BoardTopBarAction | null;
 }) {
@@ -47,6 +48,7 @@ export function BoardActionButtons({ share, publish }: {
           {t('share')}
         </button>
       )}
+      {run}
       {publish && publish.available !== false && (
         <button type="button" className={`ui-text-small ${styles.publish}`} disabled={publish.disabled} aria-pressed={publish.active ?? false} title={t('publishTitle')} onClick={publish.run}>
           {t('publish')}

@@ -84,7 +84,7 @@ export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, s
           {...(onExitToLibrary ? { onBack: onExitToLibrary } : {})}
         />
         <CanvasSurfaceStrip surface={surface} onChange={setSurface} />
-        {phoneViewport && <WorkspaceViewBar surface={surface} setSurface={setSurface} collapsed={collapsed} />}
+        {phoneViewport && <WorkspaceViewBar includeRunControl surface={surface} setSurface={setSurface} collapsed={collapsed} />}
         {phoneViewport && health}
         {phoneViewport && pathInChrome && <CanvasPhasePath />}
       </div>

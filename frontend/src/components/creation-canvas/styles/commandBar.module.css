@@ -34,10 +34,8 @@
    impression a collapse is supposed to remove. WHAT survives is decided in
    `canvasChrome.ts`, never here; this only sizes what does. */
 .headerCommands[data-collapsed='true'] { gap:5px; padding:4px 5px; align-items:center; }
-/* A folded bar keeps only STATUS (`canvasChrome.ts`), so what is left is the roster and
-   whatever the runtime is reporting — one row of faces that names itself. A caption over
-   it would be the fold spending the height it was pressed to reclaim. */
-.headerCommands[data-collapsed='true'] .barGroupCaption { display:none; }
+/* The desktop phase stepper names the stages. Phone action sheets keep their captions. */
+.headerCommands .barGroupCaption { display:none; }
 /* In the header (`data-menus="down"`) the same sheets drop DOWN from their trigger. */
 :global([data-menus='down']) .shareMenu,
 :global([data-menus='down']) .moreMenu,
@@ -267,8 +265,8 @@
 .moreMenu label i { background:color-mix(in srgb, var(--canvas-accent) 15%, var(--canvas-panel)); color:var(--canvas-accent-ink); }
 .templateMenu { box-shadow:0 14px 42px var(--canvas-shadow); }
 /* THE BAR'S CURRENT GROUP — the phase this canvas is in, tinted in its own hue. */
-.barGroup[data-current='true'] .barGroupRow { background:color-mix(in srgb, var(--bar-stage-hue) 14%, var(--canvas-panel)); border-color:var(--bar-stage-hue); }
-.barGroup[data-current='true'] .barGroupCaption { font-weight:700; }
+.actionsSheetBody .barGroup[data-current='true'] .barGroupRow { background:color-mix(in srgb, var(--bar-stage-hue) 14%, var(--canvas-panel)); border-color:var(--bar-stage-hue); }
+.actionsSheetBody .barGroup[data-current='true'] .barGroupCaption { font-weight:700; }
 
 /* PHONE LAYOUT (<=767px) for this module's classes. Moved from CreationCanvas.module.css: the classes live
    here now, so a rule written there matched nothing (CSS-Module hashing). The shell is found by

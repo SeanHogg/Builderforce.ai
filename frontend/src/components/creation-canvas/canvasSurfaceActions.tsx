@@ -45,6 +45,8 @@ import type { WorkspaceReading } from '@/lib/workspaceViews';
 export interface CanvasSurfaceContribution {
   /** Pressable things — hidden when the bar is folded away. */
   controls?: ReactNode;
+  /** The active runtime action displayed beside Publish in the desktop header. */
+  runControl?: ReactNode;
   /** What the runtime is doing — survives a collapse, because that is the point. */
   status?: ReactNode;
   /**

@@ -25101,7 +25101,7 @@
       "workspaceDeleted": "工作区已删除 — 该构建器再次没有任何文件。",
       "deleteWorkspaceFailed": "无法删除工作区",
       "tileLocal": "保存在此浏览器中",
-      "tileLocalHint": "在你的浏览器中运行。保存你的工作即可存入账户。"
+      "tileLocalHint": "在你的浏览器中运行。"
     },
     "resumeShareSaveFirst": "分享简历前请先保存此画布。",
     "resumeLinkCopied": "已复制公开简历链接",

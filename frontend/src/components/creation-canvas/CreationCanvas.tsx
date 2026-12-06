@@ -770,7 +770,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
     <CanvasTemplateMenu open={templateOpen} onClose={() => setTemplateOpen(false)} browser={templateBrowser} onPrompt={setPrompt} onPack={applyTemplate} serverTemplates={serverTemplates} onServerTemplate={applyServerTemplate} framePresets={framePresets} onFramePreset={addFramePreset} />
   </CanvasBoardMenu>;
 
-  const canvasSecondaryActions = <StudioHeaderActions surface={surface} runnableApp={runnableApp} openApp={showApp} hosted={!!hostSurfaces} makeItReal={makeItRealChrome} terminal={{ appId: sessionApp.app?.store.id ?? null, enabled: stageActive && !presentMode }} people={{ members: rosterMembers, followingUserId, currentUserId, setFollowingUserId, seatedAgents, collapsed: barCollapsed }} />;
+  const canvasSecondaryActions = <StudioHeaderActions surface={surface} openApp={showApp} hosted={!!hostSurfaces} terminal={{ appId: sessionApp.app?.store.id ?? null, enabled: stageActive && !presentMode }} people={{ members: rosterMembers, followingUserId, currentUserId, setFollowingUserId, seatedAgents, collapsed: barCollapsed }} />;
 
   return (
     // Published to the whole shell, not just the board: the Brain surface's controls
@@ -785,7 +785,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
       {lensDef.chrome.topChrome && <CanvasTopChrome
         phoneViewport={phoneViewport} topChromeRef={topChromeSpaceRef} title={title} surface={surface} setSurface={setSurface}
         collapsed={barCollapsed} roster={rosterMembers} share={sessionActionHandlers.share} inviteMenu={inviteMenu} boardMenu={boardMenuChrome} onExitToLibrary={onExitToLibrary} notice={notice} sessionId={hostSurfaces ? null : sessionId}
-        actions={<StudioPrimaryActions collapsed={barCollapsed} handlers={sessionActionHandlers} hosted={!!hostSurfaces} inviteMenu={inviteMenu} />}
+        actions={<StudioPrimaryActions openApp={surface === 'graph' && runnableApp ? showApp : undefined} makeItReal={makeItRealChrome} collapsed={barCollapsed} handlers={sessionActionHandlers} hosted={!!hostSurfaces} inviteMenu={inviteMenu} />}
         compact={lens === 'studio'}
         commands={lensDef.chrome.commandBar && <CanvasDesktopCommandBar
           surface={surface} collapsed={barCollapsed} setCollapsed={setBarCollapsed} handlers={sessionActionHandlers} boardMenu={boardMenuChrome}

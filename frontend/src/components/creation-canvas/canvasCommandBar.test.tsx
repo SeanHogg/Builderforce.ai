@@ -17,9 +17,13 @@ describe('the floating command bar', () => {
     expect(commands).not.toBeVisible();
     expect(within(header).getByRole('button', { name: 'Share' })).toBeVisible();
     expect(within(header).getByRole('button', { name: 'Publish' })).toBeVisible();
+    expect(within(header).getByTestId('canvas-make-it-real')).toBeVisible();
+    expect(within(header).queryByRole('button', { name: 'Keep your work' })).toBeNull();
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(commands).toBeVisible();
+    expect(within(header).getByRole('tab', { name: 'Board' })).toBeVisible();
+    expect(within(header).queryByRole('button', { name: 'Board' })).toBeNull();
     expect(within(header).getByRole('tablist', { name: 'Workspace view' })).toBeVisible();
     fireEvent.click(toggle);
     expect(commands).not.toBeVisible();

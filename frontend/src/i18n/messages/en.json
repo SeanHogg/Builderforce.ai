@@ -25076,7 +25076,7 @@
       "workspaceDeleted": "Workspace deleted — this Builder has no files again.",
       "deleteWorkspaceFailed": "Could not delete the workspace",
       "tileLocal": "In this browser",
-      "tileLocalHint": "Runs here in your browser. Keep your work to save it to an account."
+      "tileLocalHint": "Runs here in your browser."
     },
     "resumeShareSaveFirst": "Save this Canvas before sharing a résumé.",
     "resumeLinkCopied": "Public résumé link copied",

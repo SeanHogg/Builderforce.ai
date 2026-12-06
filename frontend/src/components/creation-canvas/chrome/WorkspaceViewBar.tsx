@@ -16,6 +16,7 @@ export interface WorkspaceViewBarProps {
   setSurface: (surface: CanvasSurfaceId) => void;
   /** The chrome is folded away: the view's status survives, its controls do not (`canvasChromeShows`). */
   collapsed: boolean;
+  includeRunControl?: boolean;
 }
 
 /**
@@ -36,11 +37,11 @@ export interface WorkspaceViewBarProps {
  * A tab whose reading this app cannot show (a browser-held app has no Data) is disabled rather
  * than hidden, so the six tabs are always the same six.
  */
-export function WorkspaceViewBar({ surface, setSurface, collapsed }: WorkspaceViewBarProps) {
+export function WorkspaceViewBar({ surface, setSurface, collapsed, includeRunControl = false }: WorkspaceViewBarProps) {
   const t = useTranslations('creationCanvas.workspaceViews');
   const active = useActiveWorkspaceView(surface);
   const select = useSelectWorkspaceView(setSurface);
-  const { controls, status, readings } = useContributedSurfaceActions();
+  const { controls, status, readings, runControl } = useContributedSurfaceActions();
 
   const unavailable = (id: WorkspaceViewId): boolean => {
     const reading = WORKSPACE_VIEWS.find((def) => def.id === id)?.reading;
@@ -84,9 +85,10 @@ export function WorkspaceViewBar({ surface, setSurface, collapsed }: WorkspaceVi
           );
         })}
       </div>
-      {(controls || status) && (
+      {(controls || status || (includeRunControl && runControl)) && (
         <div className={styles.tools} aria-label={t('toolsLabel')} role="group">
           {canvasChromeShows('surfaceStatus', collapsed) && status}
+          {includeRunControl && canvasChromeShows('surfaceControls', collapsed) && runControl}
           {canvasChromeShows('surfaceControls', collapsed) && controls}
         </div>
       )}

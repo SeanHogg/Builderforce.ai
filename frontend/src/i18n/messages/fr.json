@@ -25101,7 +25101,7 @@
       "workspaceDeleted": "Espace de travail supprimé — ce Constructeur n'a de nouveau aucun fichier.",
       "deleteWorkspaceFailed": "Impossible de supprimer l'espace de travail",
       "tileLocal": "Dans ce navigateur",
-      "tileLocalHint": "Tourne ici, dans votre navigateur. Conservez votre travail pour l’enregistrer dans un compte."
+      "tileLocalHint": "Tourne ici, dans votre navigateur."
     },
     "resumeShareSaveFirst": "Enregistrez ce Canvas avant de partager un CV.",
     "resumeLinkCopied": "Lien public du CV copié",

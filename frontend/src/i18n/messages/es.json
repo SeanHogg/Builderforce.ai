@@ -25101,7 +25101,7 @@
       "workspaceDeleted": "Espacio de trabajo eliminado: este Constructor vuelve a no tener archivos.",
       "deleteWorkspaceFailed": "No se pudo eliminar el espacio de trabajo",
       "tileLocal": "En este navegador",
-      "tileLocalHint": "Se ejecuta aquí, en tu navegador. Guarda tu trabajo para conservarlo en una cuenta."
+      "tileLocalHint": "Se ejecuta aquí, en tu navegador."
     },
     "resumeShareSaveFirst": "Guarda este Canvas antes de compartir un currículum.",
     "resumeLinkCopied": "Enlace público del currículum copiado",

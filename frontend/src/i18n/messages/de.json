@@ -25101,7 +25101,7 @@
       "workspaceDeleted": "Arbeitsbereich gelöscht – dieser Builder hat wieder keine Dateien.",
       "deleteWorkspaceFailed": "Arbeitsbereich konnte nicht gelöscht werden",
       "tileLocal": "In diesem Browser",
-      "tileLocalHint": "Läuft hier in Ihrem Browser. Sichern Sie Ihre Arbeit, um sie in einem Konto zu speichern."
+      "tileLocalHint": "Läuft hier in Ihrem Browser."
     },
     "resumeShareSaveFirst": "Speichere diesen Canvas, bevor du einen Lebenslauf teilst.",
     "resumeLinkCopied": "Öffentlicher Lebenslauf-Link kopiert",

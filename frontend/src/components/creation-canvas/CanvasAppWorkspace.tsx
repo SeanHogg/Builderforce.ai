@@ -90,21 +90,21 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
         {t(`phase.${runner.phase}` as 'phase.idle')}
       </span>
     ),
+    runControl: livePreview && (
+      <button
+        type="button"
+        className={styles.appRunButton}
+        data-running={runner.phase === 'live'}
+        disabled={runner.phase === 'starting'}
+        onClick={() => { void runner.run(); }}
+      >
+        <span className={styles.appRunDot} aria-hidden />
+        {t(runLabel)}
+      </button>
+    ),
     controls: (
       <CanvasBarGroup caption={t('label')} label={t('regionLabel')}>
         <div className={styles.appBarControls}>
-          {livePreview && (
-            <button
-              type="button"
-              className={styles.appRunButton}
-              data-running={runner.phase === 'live'}
-              disabled={runner.phase === 'starting'}
-              onClick={() => { void runner.run(); }}
-            >
-              <span className={styles.appRunDot} aria-hidden />
-              {t(runLabel)}
-            </button>
-          )}
           {/* A type with no live preview (Voice) keeps an explicit button for its one action. */}
           {modalityDef.showRunButton && !livePreview && <VoiceGenerateButton voice={ws.voice} label={modalityCopy.runLabel} />}
 
