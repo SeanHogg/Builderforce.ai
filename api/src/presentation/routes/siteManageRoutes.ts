@@ -29,7 +29,8 @@
 import { Hono } from 'hono';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { TenantRole } from '../../domain/shared/types';
-import type { HonoEnv } from '../../env';
+import type { Env, HonoEnv } from '../../env';
+import { triggerOperation } from '../../application/operations/triggerOperation';
 import type { DbHandle as Db } from '../../application/shared/dbHandle';
 import {
   claimCustomDomain,
@@ -81,6 +82,8 @@ export function createSiteManageRoutes(db: Db): Hono<HonoEnv> {
   router.get('/:projectId/site/domain', async (c) => {
     const projectId = positiveId(c.req.param('projectId'));
     if (!projectId) return c.json({ error: 'Invalid project id.' }, 400);
+    // The settings page polls this while a domain waits on DNS or a certificate: the lazy half of `custom-domains` (throttled by the operation).
+    void triggerOperation(c.env as Env, undefined, 'custom-domains', 'lazy');
     const result = await getCustomDomain(db, c.get('tenantId') as number, projectId);
     if (!result.ok) return c.json({ error: result.error }, result.status);
 

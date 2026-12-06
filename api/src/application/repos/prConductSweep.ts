@@ -41,14 +41,18 @@ import {
 } from '../runtime/tickDispatchBudget';
 import type { RuntimeService } from '../runtime/RuntimeService';
 import type { Env } from '../../env';
-import { MAX_CONCURRENT_PROJECT_QUEUES, MAX_PROJECTS_PER_TICK } from './prMergeSweep';
+import { MAX_CONCURRENT_PROJECT_QUEUES } from './prMergeSweep';
+import { BATCH_SIZES } from '../operations/batchSizes';
 import {
   CONDUCT_PROJECT_CURSOR_KEY, conductTicketCursorKey, loadRotationCursor, saveRotationCursor, takeRotatingWindow,
 } from './conductRotation';
 import { conductReviewTicket, loadConductCohort, type ConductTally, type ReviewTicket } from './prConductTicket';
 
-/** Review tickets one project may conduct per tick; the rest are reached on later ticks. */
-export const MAX_PR_ACTIONS_PER_RUN = 20;
+/**
+ * Projects one tick selects: the same opted-in fleet the merge sweep walks, so it takes the merge
+ * sweep's window. The per-project ticket limit is this operation's own `batchSize`.
+ */
+const CONDUCT_PROJECTS_PER_TICK = BATCH_SIZES['pr-merge'];
 
 /** Wall-clock ONE project's conduct batch may spend before the rest waits for the next tick. */
 export const PR_CONDUCT_PROJECT_BUDGET_MS = 10_000;
@@ -102,12 +106,12 @@ export async function loadConductProjects(db: Db, limit: number, cursor = 0): Pr
   return rows.flatMap((r) => (r.projectId == null || r.tenantId == null ? [] : [{ projectId: r.projectId, tenantId: r.tenantId }]));
 }
 
-/** The project's review tickets in id rotation after `cursor`, bounded to one tick's share. */
+/** The project's review tickets in id rotation after `cursor`, bounded to one tick's share (`limit`, default the operation's `batchSize`). */
 export async function loadReviewTickets(
-  db: Db, tenantId: number, projectId: number, cursor = 0,
+  db: Db, tenantId: number, projectId: number, cursor = 0, limit: number = BATCH_SIZES['pr-conduct'],
 ): Promise<ReviewTicket[]> {
   return takeRotatingWindow({
-    cursor, limit: MAX_PR_ACTIONS_PER_RUN,
+    cursor, limit,
     fetch: (range, n) => db
       .select({
         id: tasks.id, title: tasks.title, status: tasks.status, gitBranch: tasks.gitBranch,
@@ -136,6 +140,8 @@ export async function runPrConductForProject(
     /** The tenant's shared per-tick RUN ceiling. Every billable start reserves first. */
     runs: DispatchReserver;
     budget?: PassBudget;
+    /** Review tickets this project may conduct per tick; defaults to the operation's `batchSize`. */
+    batchSize?: number;
   },
 ): Promise<PrConductProjectResult> {
   const { tenantId, projectId, policy, runs } = ctx;
@@ -144,7 +150,7 @@ export async function runPrConductForProject(
   if (policy.prMergePolicy === 'queue') return result;
 
   const cursorKey = conductTicketCursorKey(tenantId, projectId);
-  const tickets = await loadReviewTickets(db, tenantId, projectId, await loadRotationCursor(env, cursorKey));
+  const tickets = await loadReviewTickets(db, tenantId, projectId, await loadRotationCursor(env, cursorKey), ctx.batchSize);
   result.considered = tickets.length;
   if (!tickets.length) return result;
   const cohort = await loadConductCohort(env, db, runtimeService, { tenantId, projectId, policy, tickets });
@@ -169,10 +175,12 @@ export async function runPrConductSweep(
   env: Env,
   /** Shared per-tick dispatch ceiling — sign-off asks and restarts are billable runs. */
   budget: TickDispatchBudget = createTickDispatchBudget(),
+  /** `batchSize`: review tickets conducted per project per tick. */
+  opts: { batchSize?: number } = {},
 ): Promise<PrConductSweepResult> {
   const db = buildDatabase(env);
   const runtimeService = buildRuntimeService(env, db);
-  const projects = await loadConductProjects(db, MAX_PROJECTS_PER_TICK, await loadRotationCursor(env, CONDUCT_PROJECT_CURSOR_KEY));
+  const projects = await loadConductProjects(db, CONDUCT_PROJECTS_PER_TICK, await loadRotationCursor(env, CONDUCT_PROJECT_CURSOR_KEY));
   const result: PrConductSweepResult = { projects: projects.length, worked: 0, considered: 0, conducted: 0, dispatched: 0, notReached: 0 };
 
   const startedAt = Date.now();
@@ -187,6 +195,7 @@ export async function runPrConductSweep(
         const one = await runPrConductForProject(env, db, runtimeService, {
           tenantId: p.tenantId, projectId: p.projectId, policy,
           runs: tenantDispatchReserver(budget, p.tenantId),
+          batchSize: opts.batchSize,
         });
         result.worked += 1;
         result.considered += one.considered;
@@ -195,7 +204,7 @@ export async function runPrConductSweep(
       } catch (err) {
         reportCaughtError(err, {
           source: 'application/repos/prConductSweep.ts', operation: 'runPrConductSweep',
-          context: { logMessage: `[cron:pr-conduct] project=${p.projectId} tenant=${p.tenantId} failed`, details: err },
+          context: { logMessage: `project=${p.projectId} tenant=${p.tenantId} failed`, details: err },
         });
       }
     },

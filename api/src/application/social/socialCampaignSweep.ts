@@ -9,7 +9,7 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { socialCampaignPosts, socialCampaigns, youtubeUploads } from '../../infrastructure/database/schema';
 import { dueStatuses, statusesIn } from '../shared/campaignLifecycle';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 import { runSocialCampaignBatch } from './socialCampaignService';
 
 /**
@@ -51,19 +51,15 @@ export async function runSocialCampaignSweep(
   const due = await socialCampaignsDue(db, opts.maxCampaigns ?? 5);
   let published = 0;
   let failed = 0;
-  for (const campaign of due) {
-    try {
-      const batch = await runSocialCampaignBatch(db, env, campaign.tenantId, campaign.id, 'agent');
-      published += batch.published;
-      failed += batch.failed;
-    } catch (error) {
-      // One tenant's broken campaign must not stop the tick for everyone else.
-      reportCaughtError(error, {
-        source: 'application/social/socialCampaignSweep.ts',
-        operation: 'runSocialCampaignSweep',
-        context: { campaignId: campaign.id },
-      });
-    }
-  }
+  // One tenant's broken campaign must not stop the tick for everyone else.
+  await eachRow(due, {
+    source: 'application/social/socialCampaignSweep.ts',
+    operation: 'runSocialCampaignSweep',
+    describe: (campaign) => ({ campaignId: campaign.id }),
+  }, async (campaign) => {
+    const batch = await runSocialCampaignBatch(db, env, campaign.tenantId, campaign.id, 'agent');
+    published += batch.published;
+    failed += batch.failed;
+  });
   return { campaigns: due.length, published, failed };
 }

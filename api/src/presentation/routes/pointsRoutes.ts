@@ -19,6 +19,7 @@ import { Hono } from 'hono';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { pointsLeaderboard, pointsSummary } from '../../application/points/pointsSummary';
 import { cancelRedemption, redeemPoints } from '../../application/points/redeemPoints';
+import { triggerOperation } from '../../application/operations/triggerOperation';
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { limitParam } from './queryParams';
@@ -44,6 +45,8 @@ export function createPointsRoutes(db: Db): Hono<HonoEnv> {
   router.get('/', async (c) => {
     const tenantId = c.get('tenantId') as number;
     const userId = c.get('userId') as string;
+    // The rewards view also finishes redemptions whose reward never landed (lazy `points-redemption-retry`, throttled by the operation).
+    void triggerOperation(c.env as Env, undefined, 'points-redemption-retry', 'lazy');
     return c.json(await pointsSummary(db, c.env as Env, tenantId, userId));
   });
 

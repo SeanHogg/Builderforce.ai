@@ -30,7 +30,7 @@ import { detectFindings, PRESCRIPTION_RULE_BY_ID } from '../../domain/replay/pre
 import { estimateImpact } from '../../domain/replay/prescriptions/impact';
 import { TERMINAL_STATUSES } from '../../domain/replay/prescriptions/prescriptionState';
 import type { Finding } from '../../domain/replay/prescriptions/types';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 import { buildSiteAggregates, PRESCRIPTION_WINDOW_DAYS } from './prescriptionAggregates';
 import { draftPrescriptions } from './prescriptionDraft';
 import { rankRows, type PrescriptionRow } from './prescriptionReads';
@@ -194,36 +194,44 @@ export interface PrescriptionSweepRunResult {
   refreshed: number;
   prescribed: number;
   verified: number;
+  /** Active sites beyond {@link MAX_ACTIVE_SITES_PER_RUN}, left for a later run. */
+  notReached: number;
 }
+
+/** Active sites one daily run reads; a larger fleet is reported as `notReached`. */
+export const MAX_ACTIVE_SITES_PER_RUN = 2_000;
 
 /** The daily run: every site with recent traffic, once per UTC day — sweep, then verify. */
 export async function runPrescriptionSweep(env: Env, db: Db, now: Date = new Date()): Promise<PrescriptionSweepRunResult> {
   const sinceDay = new Date(now.getTime() - ACTIVE_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
-  const active = await replayTelemetryDb(env, db)
+  const found = await replayTelemetryDb(env, db)
     .select({ siteId: replayRouteDaily.siteId, tenantId: replayRouteDaily.tenantId })
     .from(replayRouteDaily)
     // A platform sweep over every workspace's sites; each site is then processed in its own scope.
     .where(acrossTenants(replayRouteDaily, 'scheduled_sweep', gte(replayRouteDaily.day, sinceDay)))
-    .groupBy(replayRouteDaily.siteId, replayRouteDaily.tenantId);
+    .groupBy(replayRouteDaily.siteId, replayRouteDaily.tenantId)
+    .orderBy(replayRouteDaily.siteId)
+    .limit(MAX_ACTIVE_SITES_PER_RUN + 1);
+  const active = found.slice(0, MAX_ACTIVE_SITES_PER_RUN);
 
-  const out: PrescriptionSweepRunResult = { sites: 0, created: 0, refreshed: 0, prescribed: 0, verified: 0 };
+  const out: PrescriptionSweepRunResult = { sites: 0, created: 0, refreshed: 0, prescribed: 0, verified: 0, notReached: found.length - active.length };
   const day = now.toISOString().slice(0, 10);
-  for (const row of active) {
+  await eachRow(active, {
+    source: SOURCE,
+    operation: 'runPrescriptionSweep',
+    describe: (row) => ({ details: { siteId: row.siteId } }),
+  }, async (row) => {
     const gate = prescriptionSweepGateKey(row.siteId, day);
-    try {
-      if (await peekCached<boolean>(env, gate)) continue;
-      const site = await getSite(env, db, row.siteId);
-      if (!site || site.status !== 'active' || site.tenantId !== row.tenantId) continue;
-      const swept = await sweepSite(env, db, site, { now });
-      out.sites += 1;
-      out.created += swept.created;
-      out.refreshed += swept.refreshed;
-      out.prescribed += swept.prescribed;
-      out.verified += await verifySite(env, db, site, { now });
-      await setCached(env, gate, true, { kvTtlSeconds: 2 * 86_400 });
-    } catch (error) {
-      reportCaughtError(error, { source: SOURCE, operation: 'runPrescriptionSweep', context: { details: { siteId: row.siteId } } });
-    }
-  }
+    if (await peekCached<boolean>(env, gate)) return;
+    const site = await getSite(env, db, row.siteId);
+    if (!site || site.status !== 'active' || site.tenantId !== row.tenantId) return;
+    const swept = await sweepSite(env, db, site, { now });
+    out.sites += 1;
+    out.created += swept.created;
+    out.refreshed += swept.refreshed;
+    out.prescribed += swept.prescribed;
+    out.verified += await verifySite(env, db, site, { now });
+    await setCached(env, gate, true, { kvTtlSeconds: 2 * 86_400 });
+  });
   return out;
 }

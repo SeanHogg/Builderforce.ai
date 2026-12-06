@@ -1,5 +1,6 @@
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
+import { BATCH_SIZES } from '../operations/batchSizes';
 /**
  * Repo activity sweep — the cron-driven producer that makes "connect a repo →
  * its activity is ingested" true with ZERO setup (no webhook required) and that
@@ -38,8 +39,6 @@ export interface RepoActivitySweepResult {
 
 /** Re-poll a repo at most this often. */
 const SYNC_INTERVAL_SEC = 15 * 60;
-/** Max repos per tick — bounds the sweep's subrequest budget. */
-const MAX_REPOS_PER_TICK = 25;
 /** First-sync backfill window. */
 const BACKFILL_DAYS = 90;
 /** KV key of this sweep's "last checked" ledger (see sweepStampLedger). */
@@ -90,7 +89,12 @@ async function syncRepoActivity(
  * watermark moves only when the poll actually SAW activity. A cold/unbound KV falls back
  * to the watermark, so the cadence degrades to the old one rather than to every tick.
  */
-export async function runRepoActivitySweep(env: Env, db: Db = buildDatabase(env)): Promise<RepoActivitySweepResult> {
+export async function runRepoActivitySweep(
+  env: Env,
+  db: Db = buildDatabase(env),
+  /** `batchSize`: max repos per tick — bounds the sweep's subrequest budget. */
+  opts: { batchSize?: number } = {},
+): Promise<RepoActivitySweepResult> {
   const secret = integrationCredentialSecret(env);
   const now = new Date();
 
@@ -110,30 +114,35 @@ export async function runRepoActivitySweep(env: Env, db: Db = buildDatabase(env)
     id: (r) => r.id,
     fallback: (r) => r.lastActivitySyncedAt,
     intervalMs: SYNC_INTERVAL_SEC * 1000,
-    limit: MAX_REPOS_PER_TICK,
+    limit: opts.batchSize ?? BATCH_SIZES['repo-activity'],
     now: now.getTime(),
   });
 
   let inserted = 0;
-  let errors = 0;
   let synced = 0;
+  let unsyncable = 0;
   const advancedIds: string[] = [];
 
-  for (const repo of due) {
-    // Stamped on attempt, success or failure: an unsyncable repo (bad credential, API
-    // down) retries on the interval rather than every tick.
-    stamps.stamp(repo.id, now.getTime());
-    try {
+  const tally = await eachRow(
+    due,
+    {
+      source: 'application/contributors/runRepoActivitySweep.ts',
+      operation: 'runRepoActivitySweep',
+      describe: (repo) => ({ repoId: repo.id, repo: `${repo.owner}/${repo.repo}`, tenantId: repo.tenantId }),
+    },
+    async (repo) => {
+      // Stamped on attempt, success or failure: an unsyncable repo (bad credential, API
+      // down) retries on the interval rather than every tick.
+      stamps.stamp(repo.id, now.getTime());
       const poll = await syncRepoActivity(db, env, secret, repo, now);
-      if (poll == null) { errors++; continue; }
+      if (poll == null) { unsyncable++; return; }
       synced++;
       if (poll.seen > 0) advancedIds.push(repo.id);
       inserted += poll.inserted;
-    } catch (e) {
-      errors++;
-      reportCaughtError(e, { source: "application/contributors/runRepoActivitySweep.ts", operation: "runRepoActivitySweep", context: { logMessage: `[cron:repo-activity] repo ${repo.id} (${repo.owner}/${repo.repo}) failed`, details: e } });
-    }
-  }
+    },
+  );
+  // A repo that threw (reported by eachRow) and one that could not be synced both count as errors.
+  const errors = tally.failed + unsyncable;
 
   // Advance the watermark ONLY of repos whose poll saw activity — ONE statement for all
   // of them, and no statement at all on a quiet tick. A quiet repo keeps its watermark
@@ -145,7 +154,7 @@ export async function runRepoActivitySweep(env: Env, db: Db = buildDatabase(env)
   }
   await stamps.save();
 
-  // NOT logged here: the cron runner owns the `[cron:<key>]` line and only emits it
+  // NOT logged here: `runOperation` owns the one log line and only emits it
   // when there was something to say (see the Operations registry (application/operations/groups)). This used to print on every
   // tick, 288 times a day, whether or not a repo was due.
   return { due: due.length, synced, inserted, errors };

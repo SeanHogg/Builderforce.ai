@@ -30,6 +30,7 @@ import {
   unsealOAuthTokens,
 } from '../integrations/oauthTokenVault';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { triggerOperation } from '../operations/triggerOperation';
 import { isRetryableProviderStatus } from '../shared/campaignDelivery';
 import { hasControlCharacter } from '../shared/contactAddress';
 import {
@@ -227,6 +228,8 @@ export async function freshMailboxToken(
   tenantId: number,
   connectionId: number,
 ): Promise<TokenResult> {
+  // Mailbox use is when a push subscription is renewed or re-armed: the lazy half of `mailbox-push` (throttled by the operation).
+  void triggerOperation(env, undefined, 'mailbox-push', 'lazy');
   const [row] = await db
     .select()
     .from(mailboxConnections)

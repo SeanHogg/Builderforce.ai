@@ -74,6 +74,7 @@ import { mergeGrantView } from '../../application/runtime/mergeGrants';
 import { parseJsonArray } from '../../domain/shared/json';
 import type { Execution } from '../../domain/execution/Execution';
 import type { Env, HonoEnv } from '../../env';
+import { triggerOperation } from '../../application/operations/triggerOperation';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { requireFeature } from '../middleware/featureGate';
 import { planLimitRefusal } from '../middleware/planLimitRefusal';
@@ -554,6 +555,8 @@ export function createRuntimeRoutes(runtimeService: RuntimeService, db: Db): Hon
 
   // List executions for the caller's tenant
   router.get('/executions', async (c) => {
+    // An execution read also fails runs a crashed host left stranded: the lazy half of `exec-reaper` (throttled by the operation).
+    void triggerOperation(c.env as Env, undefined, 'exec-reaper', 'lazy');
     const limit = limitParam(c.req.query('limit'), 50, 500);
     const sessionId = (c.req.query('sessionId') ?? '').trim();
     const tenantId = c.get('tenantId');

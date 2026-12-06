@@ -9,6 +9,8 @@ import type { Db } from '../../infrastructure/database/connection';
 import { approvals, executions, tasks } from '../../infrastructure/database/schema';
 import { isApprovalVisibleTo } from '../../domain/approval/selfOwned';
 import { LIST_ROW_CAP } from '../../domain/shared/boundedInt';
+import { withEffectiveStatus } from '../../domain/approval/approvalExpiry';
+import { triggerOperationFromScope } from '../operations/triggerOperation';
 
 export interface ApprovalListFilter {
   status?: string | null;
@@ -32,6 +34,9 @@ export async function listApprovals(db: Db, tenantId: number, viewerUserId: stri
 
   // Someone else's self-owned approvals (their desktop's steps) are not the tenant's queue.
   rows = rows.filter((r) => isApprovalVisibleTo(r, viewerUserId));
+  // A pending request past its deadline reads as expired now; the operation persists it and tells the team.
+  rows = rows.map((r) => withEffectiveStatus(r));
+  void triggerOperationFromScope('approval-expiry');
   if (filter.status) rows = rows.filter((r) => r.status === filter.status);
   if (filter.agentHostId != null) rows = rows.filter((r) => r.agentHostId === filter.agentHostId);
   if (filter.projectId != null) rows = rows.filter((r) => r.projectId === filter.projectId);
@@ -41,5 +46,5 @@ export async function listApprovals(db: Db, tenantId: number, viewerUserId: stri
 /** One approval the viewer may see, or null (a self-owned one is invisible to others). */
 export async function getApproval(db: Db, tenantId: number, viewerUserId: string | undefined, id: string) {
   const [row] = await db.select().from(approvals).where(and(eq(approvals.id, id), eq(approvals.tenantId, tenantId)));
-  return row && isApprovalVisibleTo(row, viewerUserId) ? row : null;
+  return row && isApprovalVisibleTo(row, viewerUserId) ? withEffectiveStatus(row) : null;
 }

@@ -11,7 +11,7 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { realizations } from '../../infrastructure/database/schema';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 import { syncRealizationVerdict } from './realizationVerdict';
 
 /** Most proofs one run syncs; the oldest first, so a backlog drains in order. */
@@ -37,14 +37,14 @@ export async function runProofVerdictSweep(env: Env, db: Db, now: Date = new Dat
     .limit(PROOF_SWEEP_LIMIT);
 
   const result: ProofVerdictSweepResult = { checked: rows.length, graded: 0, failed: 0 };
-  for (const row of rows) {
-    try {
-      const synced = await syncRealizationVerdict(env, db, row.tenantId, row, { now });
-      if (synced.verdict === 'met' || synced.verdict === 'missed') result.graded += 1;
-    } catch (error) {
-      result.failed += 1;
-      reportCaughtError(error, { source: 'application/realization/proofVerdictSweep.ts', operation: 'sync', context: { realizationId: row.id } });
-    }
-  }
+  const tally = await eachRow(rows, {
+    source: 'application/realization/proofVerdictSweep.ts',
+    operation: 'sync',
+    describe: (row) => ({ realizationId: row.id }),
+  }, async (row) => {
+    const synced = await syncRealizationVerdict(env, db, row.tenantId, row, { now });
+    if (synced.verdict === 'met' || synced.verdict === 'missed') result.graded += 1;
+  });
+  result.failed = tally.failed;
   return result;
 }

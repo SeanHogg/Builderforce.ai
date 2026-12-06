@@ -78,6 +78,8 @@ export interface ReleaseDigestOptions {
   /** Restrict the send to these published notes (manual per-note trigger). Omit
    *  for the full "every unsent published note" digest (cron + send-all). */
   noteIds?: string[];
+  /** Per-invocation recipient ceiling (the operation's `batchSize`); default `BATCH_SIZES['release-digest']`. */
+  maxSends?: number;
 }
 
 export async function runReleaseDigest(
@@ -108,6 +110,7 @@ export async function runReleaseDigest(
     db,
     runKey: digestNoteKey(noteIds),
     contentIds: noteIds,
+    maxSends: opts.maxSends,
     sendToRecipient: (recipient) =>
       sendLifecycleEmail(
         env,

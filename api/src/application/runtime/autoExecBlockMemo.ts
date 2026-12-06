@@ -108,7 +108,7 @@ export async function loadBlockMemo(env: Env): Promise<BlockMemo> {
     try {
       entries = parse(await store.get(MEMO_KEY));
     } catch (error) {
-      reportCaughtError(error, { source: 'application/runtime/autoExecBlockMemo.ts', operation: 'loadBlockMemo', context: { logMessage: '[cron:auto-exec] block memo read failed; evaluating every candidate', details: { error } } });
+      reportCaughtError(error, { source: 'application/runtime/autoExecBlockMemo.ts', operation: 'loadBlockMemo', context: { logMessage: 'block memo read failed; evaluating every candidate', details: { error } } });
     }
   }
   let dirty = false;
@@ -139,7 +139,7 @@ export async function loadBlockMemo(env: Env): Promise<BlockMemo> {
         await store.put(MEMO_KEY, JSON.stringify(Object.fromEntries(entries)), { expirationTtl: MEMO_TTL_SECONDS });
         dirty = false;
       } catch (error) {
-        reportCaughtError(error, { source: 'application/runtime/autoExecBlockMemo.ts', operation: 'saveBlockMemo', context: { logMessage: '[cron:auto-exec] block memo write failed', details: { error } } });
+        reportCaughtError(error, { source: 'application/runtime/autoExecBlockMemo.ts', operation: 'saveBlockMemo', context: { logMessage: 'block memo write failed', details: { error } } });
       }
     },
   };

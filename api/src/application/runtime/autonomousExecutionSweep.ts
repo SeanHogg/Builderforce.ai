@@ -45,6 +45,8 @@ import { enforceCloudRunCap } from './cloudRunLedger';
 import { recordTenantAutoRunSkip, clearTenantAutoRunSkip } from './autoRunSkipLedger';
 import type { AutoRunReason } from '../swimlane/evaluateAutoRun';
 import { candidateFingerprint, loadBlockMemo, type BlockVerdict, type CandidateInputs } from './autoExecBlockMemo';
+import { BATCH_SIZES } from '../operations/batchSizes';
+import { eachRow } from '../operations/eachRow';
 
 /** The non-terminal statuses whose lane an agent could work — the candidate scan
  *  is bounded to these (Done/Blocked are excluded up front; the lane evaluator
@@ -75,7 +77,7 @@ const RUNNABLE_STATUSES: string[] = [
  * paragraph above always claimed: a dispatched ticket leaves the window for as long as it
  * is running, and the next-priority ticket takes the slot.
  */
-export const MAX_CANDIDATES_PER_TICK = 400;
+export const MAX_CANDIDATES_PER_TICK = BATCH_SIZES['auto-exec'];
 
 interface AutonomousSweepResult {
   candidates: number;
@@ -270,6 +272,8 @@ export async function runAutonomousExecutionSweep(
   /** Shared per-tick ceiling. Omitted by a direct/manual call, which then gets its
    *  own private budget and behaves exactly as this sweep did standalone. */
   budget: TickDispatchBudget = createTickDispatchBudget(),
+  /** `batchSize`: candidates read per pass (the operation's `ctx.batchSize`); defaults to the table entry. */
+  opts: { batchSize?: number } = {},
 ): Promise<AutonomousSweepResult> {
   const db = buildDatabase(env);
   const runtimeService = buildRuntimeService(env, db);
@@ -285,7 +289,7 @@ export async function runAutonomousExecutionSweep(
     };
   }
 
-  const candidates = await loadAutonomousCandidates(db, MAX_CANDIDATES_PER_TICK);
+  const candidates = await loadAutonomousCandidates(db, opts.batchSize ?? MAX_CANDIDATES_PER_TICK);
   const byTenant = groupByTenant(candidates);
   const memo = await loadBlockMemo(env);
 
@@ -300,14 +304,18 @@ export async function runAutonomousExecutionSweep(
     memoSkipped: 0,
   };
 
-  for (const [tenantId, tenantCandidates] of byTenant) {
-    try {
+  await eachRow([...byTenant], {
+    source: 'application/runtime/autonomousExecutionSweep.ts',
+    operation: 'runAutonomousExecutionSweep',
+    describe: ([tenantId]) => ({ logMessage: `tenant=${tenantId} failed`, tenantId }),
+  }, async ([tenantId, tenantCandidates]) => {
+    {
       // Memo first: a tenant whose every candidate is still inside its blocked-on-
       // unchanged-inputs window needs neither the token-gate nor the cloud-cap lookup
       // (each a statement or more) — nothing would be dispatched either way.
       if (tenantCandidates.every((c) => memo.isFresh(c.taskId, candidateFingerprint(c), nowMs))) {
         result.memoSkipped += tenantCandidates.length;
-        continue;
+        return;
       }
 
       // Token gate — the ONLY reason to withhold autonomous execution. Fail OPEN on
@@ -344,9 +352,9 @@ export async function runAutonomousExecutionSweep(
           });
           if (sent) result.upgradeEmailsSent += 1;
         } catch (err) {
-          reportCaughtError(err, { source: "application/runtime/autonomousExecutionSweep.ts", operation: "runAutonomousExecutionSweep", context: { logMessage: `[cron:auto-exec] upgrade-email failed tenant=${tenantId}`, details: err } });
+          reportCaughtError(err, { source: "application/runtime/autonomousExecutionSweep.ts", operation: "runAutonomousExecutionSweep", context: { logMessage: `upgrade-email failed tenant=${tenantId}`, details: err } });
         }
-        continue;
+        return;
       }
 
       // CLOUD-RUN ALLOWANCE — checked ONCE for the tenant, before fanning out
@@ -383,9 +391,9 @@ export async function runAutonomousExecutionSweep(
           });
         }
       } catch (err) {
-        reportCaughtError(err, { source: "application/runtime/autonomousExecutionSweep.ts", operation: "runAutonomousExecutionSweep", context: { logMessage: `[cron:auto-exec] cloud-run cap check failed tenant=${tenantId}; falling through to per-dispatch enforcement`, details: err } });
+        reportCaughtError(err, { source: "application/runtime/autonomousExecutionSweep.ts", operation: "runAutonomousExecutionSweep", context: { logMessage: `cloud-run cap check failed tenant=${tenantId}; falling through to per-dispatch enforcement`, details: err } });
       }
-      if (capBlocked) continue;
+      if (capBlocked) return;
 
       // Dispatch the tenant's oldest-waiting tickets, bounded per tick. Each fires the
       // canonical lane trigger, which re-evaluates gate/capability/live-run and starts
@@ -403,16 +411,23 @@ export async function runAutonomousExecutionSweep(
       // and hands it straight back when nothing started.
       const runs = tenantDispatchReserver(budget, tenantId);
       let dispatchedForTenant = 0;
-      for (const c of tenantCandidates) {
+      let tenantExhausted = false;
+      await eachRow(tenantCandidates, {
+        source: 'application/runtime/autonomousExecutionSweep.ts',
+        operation: 'runAutonomousExecutionSweep',
+        describe: (c) => ({ logMessage: `dispatch failed tenant=${tenantId} task=${c.taskId}`, tenantId, taskId: c.taskId }),
+      }, async (c) => {
+        // Out of tenant budget for the whole tick — no later candidate fares better.
+        if (tenantExhausted) return;
         // Blocked last time on unchanged inputs and still inside that reason's ceiling:
         // re-evaluating would cost ~10 round trips to reach the same refusal.
         const fingerprint = candidateFingerprint(c);
         if (memo.isFresh(c.taskId, fingerprint, nowMs)) {
           result.memoSkipped += 1;
-          continue;
+          return;
         }
         const seen: { verdict?: BlockVerdict } = {};
-        try {
+        {
           const spend = await runs.spend(() => routeLaneEntry(env, db, runtimeService, {
             tenantId: c.tenantId,
             projectId: c.projectId,
@@ -446,23 +461,19 @@ export async function runAutonomousExecutionSweep(
             } : {}),
           }), (v) => v === true);
           // Out of tenant budget for the whole tick — no later candidate fares better.
-          if (spend.refused) break;
+          if (spend.refused) { tenantExhausted = true; return; }
           if (spend.result) dispatchedForTenant += 1;
           if (seen.verdict) memo.record(c.taskId, fingerprint, seen.verdict, nowMs);
           else memo.forget(c.taskId);
-        } catch (err) {
-          reportCaughtError(err, { source: "application/runtime/autonomousExecutionSweep.ts", operation: "runAutonomousExecutionSweep", context: { logMessage: `[cron:auto-exec] dispatch failed tenant=${tenantId} task=${c.taskId}`, details: err } });
         }
-      }
+      });
       result.dispatched += dispatchedForTenant;
       // A dispatch got through, so the workspace is under allowance again — drop the
       // tenant marker so the NEXT time it fills up is recorded in full rather than
       // suppressed as a repeat of a condition that has since lifted.
       if (dispatchedForTenant > 0) await clearTenantAutoRunSkip(env, tenantId);
-    } catch (err) {
-      reportCaughtError(err, { source: "application/runtime/autonomousExecutionSweep.ts", operation: "runAutonomousExecutionSweep", context: { logMessage: `[cron:auto-exec] tenant=${tenantId} failed`, details: err } });
     }
-  }
+  });
 
   await memo.save(new Set(candidates.map((c) => c.taskId)), nowMs);
   return result;

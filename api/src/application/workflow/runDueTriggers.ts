@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 /**
  * Scheduler sweep — the cron-driven half of trigger activation. Fires every
  * `schedule` and `rss` trigger whose `next_run_at` is due, instantiates a run on
@@ -154,20 +154,23 @@ export async function runDueTriggers(env: SchedulerEnv): Promise<SweepResult> {
 
   let fired = 0;
   let errors = 0;
-  for (const row of due) {
-    try {
+  const tally = await eachRow(
+    due,
+    {
+      source: 'application/workflow/runDueTriggers.ts',
+      operation: 'runDueTriggers',
+      describe: (row) => ({ logMessage: `trigger ${row.id} failed` }),
+    },
+    async (row) => {
       const status =
         row.triggerType === 'rss'
           ? await runRssTrigger(db, row, now)
           : await runScheduleTrigger(db, row, now);
       if (status.startsWith('error')) errors++;
       else fired++;
-    } catch (e) {
-      errors++;
-      reportCaughtError(e, { source: "application/workflow/runDueTriggers.ts", operation: "runDueTriggers", context: { logMessage: `[cron:wf-triggers] trigger ${row.id} failed`, details: e } });
-    }
-  }
+    },
+  );
+  errors += tally.failed;
 
-  console.log(`[cron:wf-triggers] due=${due.length} fired=${fired} errors=${errors}`);
   return { due: due.length, fired, errors };
 }

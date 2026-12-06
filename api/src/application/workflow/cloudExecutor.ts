@@ -93,6 +93,7 @@ import { AI_NODE_HANDLERS } from './nodes/ai';
 import { IO_NODE_HANDLERS } from './nodes/io';
 import { bulkUpdateById, type BulkUpdateRow } from '../../infrastructure/database/bulkUpdate';
 import { signalPendingWork, signalPendingWorkIfDueWithin } from '../operations/workIndicators';
+import { triggerOperation } from '../operations/triggerOperation';
 
 /** Default per-cron-tick budget of tasks to execute across all cloud workflows. */
 const DEFAULT_TASK_BUDGET = 50;
@@ -657,6 +658,8 @@ async function advanceCloudWorkflow(env: Env, db: Db, workflowId: string, budget
       .update(workflows)
       .set({ status: next, ...(next === 'completed' || next === 'failed' ? { completedAt: new Date() } : {}), updatedAt: new Date() })
       .where(eq(workflows.id, workflowId));
+    // The workflow settled: a ticket parked on its `run_workflow` lane action resumes now.
+    if (next !== 'running') void triggerOperation(env, undefined, 'wf-gate');
   }
 
   return { processed, wakeAtMs: earliestSleepWakeMs(tasks) };
@@ -678,12 +681,10 @@ export async function processPendingCloudWorkflows(env: Env, budget = DEFAULT_TA
     .limit(100);
 
   let remaining = budget;
-  let touched = 0;
   let earliestWakeMs: number | null = null;
   for (const wf of cloud) {
     if (remaining <= 0) break;
     const did = await advanceCloudWorkflow(env, db, wf.id, remaining);
-    if (did.processed > 0) touched++;
     remaining -= did.processed;
     if (did.wakeAtMs != null) earliestWakeMs = earliestWakeMs == null ? did.wakeAtMs : Math.min(earliestWakeMs, did.wakeAtMs);
   }
@@ -699,6 +700,5 @@ export async function processPendingCloudWorkflows(env: Env, budget = DEFAULT_TA
   if (remaining <= 0) await signalPendingWork(env);
   else await signalPendingWorkIfDueWithin(env, earliestWakeMs);
 
-  console.log(`[cron:cloud-exec] workflows=${cloud.length} advanced=${touched} tasks=${budget - remaining}`);
   return { workflows: cloud.length, tasks: budget - remaining };
 }

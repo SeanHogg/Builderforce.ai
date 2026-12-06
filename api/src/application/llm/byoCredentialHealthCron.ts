@@ -38,6 +38,7 @@ import { sql } from 'drizzle-orm';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { notifyBrokenProviders } from './byoCredentialAlerting';
+import { BATCH_SIZES } from '../operations/batchSizes';
 import type { ByoCredentialAlertRow } from '../../infrastructure/email/EmailService';
 import { mapWithConcurrency } from '../runtime/boundedPool';
 import { probeTenantByoProviders, probeTenantOpenRouterConnections } from './byoCredentialHealth';
@@ -47,10 +48,6 @@ import { probeTenantByoProviders, probeTenantOpenRouterConnections } from './byo
  *  sweep has a full day to finish and every call spends someone else's quota. */
 const TENANT_CONCURRENCY = 4;
 
-/** Safety valve on one sweep. Far above any plausible connected-tenant count today; it
- *  exists so an unbounded table can never turn one cron tick into an unbounded fan-out.
- *  A truncated sweep is LOGGED (never silently capped) so the ceiling is visible. */
-const MAX_TENANTS_PER_SWEEP = 2000;
 
 interface ByoHealthSweepSummary {
   tenantsProbed: number;
@@ -70,13 +67,13 @@ interface ByoHealthSweepSummary {
  * exactly the tenants that needed it least and skipped the ones with nothing but
  * connections. One indexed scan of each small table; no per-tenant round-trip.
  */
-async function tenantsWithConnectedAccounts(db: ReturnType<typeof buildDatabase>): Promise<number[]> {
+async function tenantsWithConnectedAccounts(db: ReturnType<typeof buildDatabase>, batchSize: number): Promise<number[]> {
   const rows = (await db.execute(sql`
     SELECT tenant_id FROM tenant_llm_provider_keys
     UNION
     SELECT tenant_id FROM tenant_openrouter_connections
     ORDER BY tenant_id
-    LIMIT ${MAX_TENANTS_PER_SWEEP + 1}
+    LIMIT ${batchSize + 1}
   `)).rows as Array<{ tenant_id: number }>;
   return rows.map((r) => Number(r.tenant_id));
 }
@@ -146,18 +143,23 @@ export async function runByoCredentialHealthForTenant(
 /**
  * Run one full sweep across every tenant with connected providers. Never throws: a single
  * tenant's failure is logged and skipped so the rest of the platform still gets checked.
+ * `opts.batchSize` caps the tenants probed per run (the operation's `ctx.batchSize`); a truncated
+ * sweep is LOGGED (never silently capped) so the ceiling is visible.
  */
-export async function runByoCredentialHealthCron(env: Env, db: Db = buildDatabase(env)): Promise<ByoHealthSweepSummary> {
-  const all = await tenantsWithConnectedAccounts(db);
-  const truncated = all.length > MAX_TENANTS_PER_SWEEP;
-  const tenantIds = truncated ? all.slice(0, MAX_TENANTS_PER_SWEEP) : all;
+export async function runByoCredentialHealthCron(
+  env: Env, db: Db = buildDatabase(env), opts: { batchSize?: number } = {},
+): Promise<ByoHealthSweepSummary> {
+  const limit = opts.batchSize ?? BATCH_SIZES['byo-health'];
+  const all = await tenantsWithConnectedAccounts(db, limit);
+  const truncated = all.length > limit;
+  const tenantIds = truncated ? all.slice(0, limit) : all;
   if (truncated) {
-    console.warn(`[cron:byo-health] tenant list truncated at ${MAX_TENANTS_PER_SWEEP} — ${all.length - MAX_TENANTS_PER_SWEEP}+ tenants NOT probed this run`);
+    console.warn(`tenant list truncated at ${limit} — ${all.length - limit}+ tenants NOT probed this run`);
   }
 
   const results = await mapWithConcurrency(tenantIds, TENANT_CONCURRENCY, (tenantId) =>
     runByoCredentialHealthForTenant(env, tenantId).catch((err) => {
-      reportCaughtError(err, { source: "application/llm/byoCredentialHealthCron.ts", operation: "results", context: { logMessage: `[cron:byo-health] tenant=${tenantId} failed`, details: err } });
+      reportCaughtError(err, { source: "application/llm/byoCredentialHealthCron.ts", operation: "results", context: { logMessage: `tenant=${tenantId} failed`, details: err } });
       return { providersProbed: 0, newlyBroken: 0, recovered: 0, emailed: 0 };
     }));
 
@@ -169,9 +171,5 @@ export async function runByoCredentialHealthCron(env: Env, db: Db = buildDatabas
     emailed: results.reduce((n, r) => n + r.emailed, 0),
     truncated,
   };
-  console.log(
-    `[cron:byo-health] tenants=${summary.tenantsProbed} providers=${summary.providersProbed} ` +
-    `newlyBroken=${summary.newlyBroken} recovered=${summary.recovered} emailed=${summary.emailed}`,
-  );
   return summary;
 }

@@ -1,5 +1,6 @@
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { escapeHtml } from '@builderforce/creation-canvas-contract';
+import { eachRow } from '../operations/eachRow';
 /**
  * Alert sweep — the scheduled evaluator for user-defined threshold alert rules.
  *
@@ -124,8 +125,14 @@ export async function runAlertSweep(env: Env, db: Db = buildDatabase(env)): Prom
   const evaluatedIds: string[] = [];
   const events: Array<typeof alertEvents.$inferInsert> = [];
 
-  for (const rule of rules) {
-    try {
+  await eachRow(
+    rules,
+    {
+      source: 'application/alerts/runAlertSweep.ts',
+      operation: 'runAlertSweep',
+      describe: (rule) => ({ logMessage: `alert=${rule.id} tenant=${rule.tenantId} failed` }),
+    },
+    async (rule) => {
       const { value } = await evaluateMetric(db, env, {
         tenantId: rule.tenantId,
         metric: rule.metric as AlertMetric,
@@ -138,9 +145,9 @@ export async function runAlertSweep(env: Env, db: Db = buildDatabase(env)): Prom
       // Always record that we looked.
       evaluatedIds.push(rule.id);
 
-      if (value == null) continue; // uncomputable scope → skip (never fire on a gap)
-      if (!comparatorMatches(value, rule.comparator, rule.threshold)) continue;
-      if (!cooldownElapsed(rule.lastTriggeredAt, rule.cooldownHours, now)) continue;
+      if (value == null) return; // uncomputable scope → skip (never fire on a gap)
+      if (!comparatorMatches(value, rule.comparator, rule.threshold)) return;
+      if (!cooldownElapsed(rule.lastTriggeredAt, rule.cooldownHours, now)) return;
 
       const message = buildAlertMessage(rule.name, rule.metric as AlertMetric, rule.comparator, value, rule.threshold);
 
@@ -159,7 +166,7 @@ export async function runAlertSweep(env: Env, db: Db = buildDatabase(env)): Prom
           notifyEmail: rule.notifyEmail,
         });
       } catch (err) {
-        reportCaughtError(err, { source: "application/alerts/runAlertSweep.ts", operation: "runAlertSweep", context: { logMessage: `[cron:alerts] notify failed alert=${rule.id}`, details: err } });
+        reportCaughtError(err, { source: "application/alerts/runAlertSweep.ts", operation: "runAlertSweep", context: { logMessage: `notify failed alert=${rule.id}`, details: err } });
       }
 
       events.push({
@@ -173,23 +180,21 @@ export async function runAlertSweep(env: Env, db: Db = buildDatabase(env)): Prom
         notifiedSlack: notified.slack,
         notifiedEmail: notified.email,
       });
-    } catch (err) {
-      reportCaughtError(err, { source: "application/alerts/runAlertSweep.ts", operation: "runAlertSweep", context: { logMessage: `[cron:alerts] alert=${rule.id} tenant=${rule.tenantId} failed`, details: err } });
-    }
-  }
+    },
+  );
   // Each batched write in its own try, so a failed stamp does not drop the event rows.
   if (evaluatedIds.length > 0) {
     try {
       await db.update(alerts).set({ lastEvaluatedAt: new Date(now) }).where(acrossTenants(alerts, 'scheduled_sweep', inArray(alerts.id, evaluatedIds)));
     } catch (err) {
-      reportCaughtError(err, { source: "application/alerts/runAlertSweep.ts", operation: "runAlertSweep", context: { logMessage: '[cron:alerts] lastEvaluatedAt stamp failed', details: err } });
+      reportCaughtError(err, { source: "application/alerts/runAlertSweep.ts", operation: "runAlertSweep", context: { logMessage: 'lastEvaluatedAt stamp failed', details: err } });
     }
   }
   if (events.length > 0) {
     try {
       await db.insert(alertEvents).values(events);
     } catch (err) {
-      reportCaughtError(err, { source: "application/alerts/runAlertSweep.ts", operation: "runAlertSweep", context: { logMessage: '[cron:alerts] alert_events insert failed', details: err } });
+      reportCaughtError(err, { source: "application/alerts/runAlertSweep.ts", operation: "runAlertSweep", context: { logMessage: 'alert_events insert failed', details: err } });
     }
   }
 }

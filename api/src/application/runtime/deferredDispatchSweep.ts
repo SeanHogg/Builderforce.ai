@@ -26,11 +26,11 @@ import { DEFERRED_DISPATCH_HANDLERS, type DeferredRow, type RunDeferredDispatch 
 import type { dispatchCloudRunForTask as DispatchCloudRunForTask } from './dispatchCloudRun';
 import type { Env } from '../../env';
 import type { TickDispatchBudget } from './tickDispatchBudget';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 /** A parked dispatch older than this is abandoned: the event that wanted it is stale. */
 export const DEFERRED_DISPATCH_WINDOW_MS = 6 * 60 * 60_000;
 export { DEFERRED_DISPATCH_LEASE_SECONDS };
-export const MAX_DEFERRED_PER_TICK = 25;
 /** Settled (`done` / `abandoned`) rows are kept this long for diagnosis, then deleted by the sweep. */
 export const DEFERRED_DISPATCH_RETENTION_DAYS = 14;
 /** Settled rows deleted per tick: the delete is bounded so a backlog drains over ticks instead of in one statement. */
@@ -113,11 +113,12 @@ async function settle(db: Db, row: DeferredRow, state: 'done' | 'abandoned', las
  */
 export async function runDeferredDispatchSweep(
   env: Env, budget: TickDispatchBudget, dispatch: typeof DispatchCloudRunForTask,
+  opts: { batchSize?: number } = {},
 ): Promise<DeferredDispatchSweepResult> {
   const db = buildDatabase(env);
   const result: DeferredDispatchSweepResult = { claimed: 0, started: 0, stillDeferred: 0, abandoned: 0 };
   await pruneSettledDispatches(db);
-  const claimed = await claimDueDeferredDispatches(db, MAX_DEFERRED_PER_TICK);
+  const claimed = await claimDueDeferredDispatches(db, opts.batchSize ?? BATCH_SIZES['deferred-dispatch']);
   result.claimed = claimed.length;
   if (claimed.length === 0) return result;
   const runtimeService = buildRuntimeService(env, db);

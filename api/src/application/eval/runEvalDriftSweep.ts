@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 /**
  * Eval drift sweep (Layer 6) — the scheduled half of quality monitoring.
  *
@@ -47,13 +47,19 @@ export async function runEvalDriftSweep(env: Env, db: Db = buildDatabase(env)): 
     )
     .groupBy(runModelOutcomes.tenantId);
 
-  for (const { tenantId } of tenants) {
-    if (tenantId == null) continue;
-    try {
+  await eachRow(
+    tenants.filter((t) => t.tenantId != null),
+    {
+      source: 'application/eval/runEvalDriftSweep.ts',
+      operation: 'runEvalDriftSweep',
+      describe: ({ tenantId }) => ({ logMessage: `tenant=${tenantId} failed` }),
+    },
+    async ({ tenantId: rawTenantId }) => {
+      const tenantId = rawTenantId as number;
       const report = await buildTenantDriftReport(db, tenantId);
       for (const g of report.drifting) {
         console.warn(
-          `[cron:eval-drift] tenant=${tenantId} group=${g.group} severity=${g.result.severity} ` +
+          `tenant=${tenantId} group=${g.group} severity=${g.result.severity} ` +
             `delta=${g.result.delta.toFixed(3)} z=${g.result.zScore.toFixed(2)} psi=${g.result.psi.toFixed(3)} (n=${g.samples})`,
         );
       }
@@ -72,8 +78,6 @@ export async function runEvalDriftSweep(env: Env, db: Db = buildDatabase(env)): 
           cooldownHours: EVAL_DRIFT_ALERT_COOLDOWN_HOURS,
         });
       }
-    } catch (err) {
-      reportCaughtError(err, { source: "application/eval/runEvalDriftSweep.ts", operation: "runEvalDriftSweep", context: { logMessage: `[cron:eval-drift] tenant=${tenantId} failed`, details: err } });
-    }
-  }
+    },
+  );
 }

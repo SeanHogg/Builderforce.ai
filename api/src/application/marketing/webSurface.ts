@@ -72,6 +72,7 @@ import {
 import { scopedToNullableTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { recordActivity, type ActorIdentity } from '../activity/activityLog';
 import { registerObject } from '../kernel/ObjectRegistry';
+import { flushPendingHitCounters } from '../counters/hitCounters';
 import { bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import { WebSurfaceError, requirePath, requireSlug, requireTitle } from './webSurfaceValidation';
 
@@ -137,6 +138,7 @@ export { WebSurfaceError };
  *  query: a per-page block fan-out is the N+1 that only appears once a tenant
  *  runs more than a handful of campaigns. */
 export async function listLandingPages(db: Db, tenantId: number) {
+  void flushPendingHitCounters();
   return db
     .select({
       id: landingPages.id,
@@ -745,6 +747,7 @@ export async function deleteWebsitePage(
  *  marketer actually operates on — "/salary/:jobSlug is 400 pages" — rather than
  *  a flat list nobody can act on. */
 export async function seoPatternSummary(db: Db, tenantId: number | null) {
+  void flushPendingHitCounters();
   return db
     .select({
       pattern: marketingSeoPages.pattern,

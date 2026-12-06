@@ -24,6 +24,7 @@ import { privacyContentSignals, selectPrivacyProbeFiles, type AuditScanContext, 
 import { isControlImplemented } from '../governance/controlStatus';
 import { advertisedName } from '../llm/toolNaming';
 import { loadProjectInTenant } from '../project/projectOwnership';
+import { triggerOperation } from '../operations/triggerOperation';
 
 export interface RunAuditArgs {
   tenantId: number;
@@ -332,6 +333,8 @@ export class AuditRunner {
       .where(and(eq(systemAuditRuns.tenantId, tenantId), eq(systemAuditRuns.id, runId)));
   }
   async reportFindings(env: Env, args: { tenantId: number; projectId: number; auditId: string; runId: string; findings: AuditFinding[]; analysis?: CodeAnalysisSnapshot; userId: string }) {
+    // An audit save is also the moment earlier saves left half-persisted (past the 3-minute grace) are retried: the event half of `audit-remediation`.
+    void triggerOperation(env, undefined, 'audit-remediation');
     const session = await this.getRun(args.tenantId, args.projectId, args.runId);
     if (!session || session.auditId !== args.auditId) return null;
     // Immutable findings on retries, and the original baseline prevents repeated score penalties.

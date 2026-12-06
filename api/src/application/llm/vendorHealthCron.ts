@@ -120,9 +120,6 @@ export async function runVendorHealthCron(env: CronEnv & { LLM_HEALTH_ALERT_RECI
     emailed = recipients.length;
   }
 
-  console.log(
-    `[cron:llm-health] probed=${results.length} changes=${changes.length} emailed=${emailed}`,
-  );
 
   return { results, changes, emailed };
 }

@@ -17,7 +17,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * due-filter (connection counts are small, per-tenant).
  */
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import { workerEnv } from '../shared/workerEnv';
 import { boardConnections } from '../../infrastructure/database/schema';
@@ -43,7 +43,12 @@ export interface BoardSyncSweepResult {
   synced: number;
   drained: number;
   errors: number;
+  /** Set (1) when more active connections exist beyond this pass's bound; the stalest-polled go first, so they are reached next pass. */
+  notReached?: number;
 }
+
+/** Most active connections one pass reads; never-polled first, then the stalest `last_polled_at`. */
+const MAX_CONNECTIONS_PER_PASS = 500;
 
 /** A connection is due when it has never polled or its interval has elapsed. Pure; exported for tests. */
 export function isDue(
@@ -85,10 +90,13 @@ export async function runBoardSyncSweep(env: BoardSyncSweepEnv): Promise<BoardSy
   const secret = integrationCredentialSecret(env);
   const now = new Date();
 
-  const active = await db
+  const fetched = await db
     .select()
     .from(boardConnections)
-    .where(eq(boardConnections.status, 'active'));
+    .where(eq(boardConnections.status, 'active'))
+    .orderBy(sql`${boardConnections.lastPolledAt} asc nulls first`)
+    .limit(MAX_CONNECTIONS_PER_PASS + 1);
+  const active = fetched.slice(0, MAX_CONNECTIONS_PER_PASS);
 
   const due = active.filter((conn) => isDue(conn, now));
 
@@ -139,7 +147,7 @@ export async function runBoardSyncSweep(env: BoardSyncSweepEnv): Promise<BoardSy
         source: 'application/boardsync/runBoardSyncSweep.ts',
         operation: 'runBoardSyncSweep',
         context: {
-          logMessage: `[cron:board-sync] connection ${conn.id} failed`,
+          logMessage: `connection ${conn.id} failed`,
           tenantId: conn.tenantId,
           connectionId: conn.id,
           provider: conn.provider,
@@ -149,6 +157,5 @@ export async function runBoardSyncSweep(env: BoardSyncSweepEnv): Promise<BoardSy
     }
   }
 
-  console.log(`[cron:board-sync] due=${due.length} synced=${synced} drained=${drained} errors=${errors}`);
-  return { due: due.length, synced, drained, errors };
+  return { due: due.length, synced, drained, errors, ...(fetched.length > active.length ? { notReached: 1 } : {}) };
 }

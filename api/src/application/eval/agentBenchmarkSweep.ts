@@ -18,6 +18,7 @@ import { agentBenchmarkCases } from '../../infrastructure/database/schema';
 import { llmProxyForPlan, readProxyChoice } from '../llm/LlmProxyService';
 import { resolveTenantPlan } from '../tenant/tenantPlanSnapshot';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 import { gatewayJudge } from './gatewayJudge';
 import { listCases, recordAttempt, scoreAnswer, type BenchmarkCase } from './agentBenchmark';
 import type { Env } from '../../env';
@@ -57,31 +58,25 @@ export async function runTenantBenchmark(env: Env, db: Db, tenantId: number): Pr
     if (!plan) return 0;
     const judge = gatewayJudge(env, plan.effectivePlan, plan.premiumOverride);
 
-    let attempts = 0;
-    for (const benchmarkCase of cases) {
-      try {
-        const { answer, durationMs, model } = await answerCase(env, plan, benchmarkCase);
-        const scored = await scoreAnswer(benchmarkCase, answer, { judge });
-        await recordAttempt(db, tenantId, {
-          caseId: benchmarkCase.id,
-          answer,
-          durationMs,
-          model,
-          ...scored,
-        });
-        attempts += 1;
-      } catch (error) {
-        // One failed case must not abandon the set — a partial pass is still a
-        // comparable series for the cases that did run.
-        reportCaughtError(error, {
-          source: 'application/eval/agentBenchmarkSweep.ts',
-          operation: 'runTenantBenchmark',
-          level: 'warning',
-          context: { details: { tenantId, caseSlug: benchmarkCase.slug } },
-        });
-      }
-    }
-    return attempts;
+    // One failed case must not abandon the set — a partial pass is still a
+    // comparable series for the cases that did run.
+    const { processed } = await eachRow(cases, {
+      source: 'application/eval/agentBenchmarkSweep.ts',
+      operation: 'runTenantBenchmark',
+      level: 'warning',
+      describe: (benchmarkCase) => ({ details: { tenantId, caseSlug: benchmarkCase.slug } }),
+    }, async (benchmarkCase) => {
+      const { answer, durationMs, model } = await answerCase(env, plan, benchmarkCase);
+      const scored = await scoreAnswer(benchmarkCase, answer, { judge });
+      await recordAttempt(db, tenantId, {
+        caseId: benchmarkCase.id,
+        answer,
+        durationMs,
+        model,
+        ...scored,
+      });
+    });
+    return processed;
   } catch (error) {
     reportCaughtError(error, {
       source: 'application/eval/agentBenchmarkSweep.ts',

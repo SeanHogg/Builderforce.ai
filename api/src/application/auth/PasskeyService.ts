@@ -32,6 +32,7 @@
 
 import { and, eq, isNull, gt, lt } from 'drizzle-orm';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
+import { triggerOperationFromScope } from '../operations/triggerOperation';
 import { users, webauthnCredentials } from '../../infrastructure/database/schema';
 import { webauthnChallenges } from '../../infrastructure/database/schema/governance';
 import {
@@ -115,6 +116,8 @@ async function mintChallenge(
     ipAddress: opts.ipAddress ?? null,
     expiresAt: new Date(Date.now() + CHALLENGE_TTL_SECONDS * 1000),
   });
+  // The insert of the next challenge also drops the expired ones: the lazy half of `passkey-challenges` (these helpers carry no env).
+  void triggerOperationFromScope('passkey-challenges');
   return challenge;
 }
 

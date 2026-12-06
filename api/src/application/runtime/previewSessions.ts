@@ -27,6 +27,7 @@ import { isTerminalExecutionStatus } from './cloudDispatch';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { indicatorsBound, signalPendingWork } from '../operations/workIndicators';
+import { triggerOperation, triggerOperationFromScope } from '../operations/triggerOperation';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
@@ -68,14 +69,12 @@ export const PREVIEW_GLOBAL_INSTANCE_BUDGET = 15;
 export const PREVIEW_TENANT_CONCURRENCY_CAP = 2;
 
 /**
- * THE IDLE-EVICTION POLICY. 3 minutes, against the DO's 20-minute `sleepAfter`.
+ * THE IDLE-EVICTION POLICY. 3 minutes, matching the DO's own `sleepAfter`.
  *
- * `sleepAfter = '20m'` is right for a RUN: a container can legitimately sit quiet for
- * minutes inside one `run_command` (an install, a build, a test suite) and killing it
- * would destroy work in progress. A preview has the opposite shape — it is watched or
- * it is abandoned, and it abandons the instant the editor tab closes, with no in-flight
- * state to lose (the dev server is reproducible from the repo). Holding an instance for
- * 20 minutes after the last request therefore bills ~17 minutes of nothing, per tab.
+ * A preview is watched or abandoned, and it abandons the instant the editor tab closes,
+ * with no in-flight state to lose (the dev server is reproducible from the repo). The
+ * sweep stops the instance on its own clock instead of waiting for the request-counting
+ * `sleepAfter`, which a preview's own asset traffic would keep renewing.
  *
  * 3 minutes is comfortably longer than any believable human pause between preview
  * requests (a phone screen locking, a person reading the page, an HMR reconnect) and
@@ -149,6 +148,8 @@ export async function countGlobalPreviews(db: Db): Promise<number> {
 export async function checkPreviewCapacity(
   db: Db, tenantId: number, executionId: number,
 ): Promise<PreviewCapacityVerdict> {
+  // The next dispatch evicts idle previews first so their capacity is free to count (lazy `preview-eviction`, throttled by the operation).
+  await triggerOperationFromScope('preview-eviction');
   const existing = await loadPreviewSession(db, tenantId, executionId);
   if (existing && HOLDING_STATUSES.includes(existing.status)) return { ok: true };
 
@@ -257,6 +258,8 @@ export async function setPreviewSessionStatus(
  * the shared read-through cache, and never allowed to fail a preview request.
  */
 export async function touchPreviewSession(env: Env, executionId: number): Promise<void> {
+  // A preview read also evicts previews nobody is watching: the lazy half of `preview-eviction`.
+  void triggerOperation(env, undefined, 'preview-eviction', 'lazy');
   try {
     await getOrSetCached(
       env,

@@ -384,7 +384,7 @@ export async function reapStaleExecutions(
   try {
     if (probe.parkAge) parkAge = await runParkAgeTimeoutSweep(env, nowMs);
   } catch (err) {
-    reportCaughtError(err, { source: "application/runtime/staleExecutionReaper.ts", operation: "reapStaleExecutions", context: { logMessage: '[cron:park-age] sweep failed', details: err } });
+    reportCaughtError(err, { source: "application/runtime/staleExecutionReaper.ts", operation: "reapStaleExecutions", context: { logMessage: 'sweep failed', details: err } });
   }
 
   return {

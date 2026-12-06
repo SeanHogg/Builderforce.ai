@@ -22,6 +22,8 @@ import { runDifficultyTraining } from '../../llm/difficultyTraining';
 import { runStakeholderDigestSweep } from '../../stakeholderAlignment/StakeholderMapService';
 import { runBacklogDispositionSweep } from '../../manager/backlogDispositionSweep';
 import { runBriefManually } from '../../../buildDailyBrief';
+import { HOUR_MS } from '../../../domain/shared/time';
+import { BATCH_SIZES } from '../batchSizes';
 
 export const INSIGHTS_OPERATIONS: readonly OperationDef[] = [
   {
@@ -67,15 +69,17 @@ export const INSIGHTS_OPERATIONS: readonly OperationDef[] = [
       'Evaluate every saved canvas `trigger` — numeric thresholds against a liveMetric, and '
       + 'deadlines (contract renewals, invoice/bill due dates, statutory obligations, policy '
       + 'reviews, offer expiries) — and log the state TRANSITIONS.',
-    run: async ({ env, db }) => {
-      const r = await runTriggerSweep(env, db);
+    batchSize: BATCH_SIZES['canvas-triggers'],
+    run: async ({ env, db, batchSize }) => {
+      const r = await runTriggerSweep(env, db, { batchSize });
       return counted({ boards: r.boards, evaluated: r.evaluated, changed: r.changed, breached: r.breached, rearmed: r.resolved, unbound: r.unbound, skipped: r.skipped });
     },
   },
   {
     key: 'run-outcome-labels', group: 'insights', mode: 'manual',
     description: 'PRD 41 §D1: finalize censored run-outcome labels whose window ended, and label recent runs ci-red-after-merge / review-rejected from their pull requests.',
-    run: async ({ db }) => tally(await runRunOutcomeLabelSweep(db), ['finalized', 'tenants', 'runs', 'labelled']),
+    batchSize: BATCH_SIZES['run-outcome-labels'],
+    run: async ({ db, batchSize }) => tally(await runRunOutcomeLabelSweep(db, new Date(), { batchSize }), ['finalized', 'tenants', 'runs', 'labelled']),
   },
   {
     key: 'eval-drift', group: 'insights', mode: 'manual',
@@ -113,13 +117,14 @@ export const INSIGHTS_OPERATIONS: readonly OperationDef[] = [
   },
   {
     key: 'backlog-disposition', group: 'insights', mode: 'manual',
+    batchSize: BATCH_SIZES['backlog-disposition'],
     description: "PRD 23 backlog pass, DRY-RUN only: refresh each workspace's keep/close/consolidate/quarantine proposals. Applying them is a superadmin action.",
-    run: async ({ db }) => tally(await runBacklogDispositionSweep(db), ['tenants', 'considered', 'written']),
+    run: async ({ db, batchSize }) => tally(await runBacklogDispositionSweep(db, { batchSize }), ['tenants', 'considered', 'written', 'pending']),
   },
 
   // ── event / lazy ──────────────────────────────────────────────────────────────────────────
   {
-    key: 'cost-alerts', group: 'insights', mode: 'event', triggeredBy: 'api/src/application/llm/usageLedger.ts',
+    key: 'cost-alerts', group: 'insights', mode: 'event', triggeredBy: 'api/src/application/llm/usageLedger.ts', minIntervalMs: HOUR_MS,
     // The run's cost settle runs it. Cooldowns in `raiseSystemAlert` keep a repeat from re-notifying.
     description: 'Alert on a tenant daily-spend spike (>2x its 14-day median) or a run costing >3x its action-type p90.',
     run: async ({ env, db }) => tally(await runCostAlertSweep(env, db), ['tenants', 'spikes', 'outliers']),

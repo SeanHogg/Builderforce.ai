@@ -34,11 +34,11 @@ import { runManagerForProject } from './ManagerService';
 import { createTickDispatchBudget, type TickDispatchBudget } from '../runtime/tickDispatchBudget';
 import { runBoundedPool } from '../runtime/boundedPool';
 import { MIN_PROJECT_PASS_INTERVAL_MS, sweepDecisionNeedsWrite, type StoredSweepDecision } from './managerSweepCadence';
+import { BATCH_SIZES } from '../operations/batchSizes';
 import type { Env } from '../../env';
 
-
-/** Bound one tick's work; a large fleet of projects paces across ticks. */
-export const MAX_PROJECTS_PER_TICK = 200;
+/** Bound one tick's work; a large fleet of projects paces across ticks. The ONE number lives in `BATCH_SIZES`. */
+export const MAX_PROJECTS_PER_TICK = BATCH_SIZES['manager'];
 
 /**
  * How many project passes run AT ONCE.
@@ -265,11 +265,13 @@ export async function runManagerSweep(
    *  the autonomous executor both start billable runs in the SAME cron tick, so they
    *  must draw from one tenant budget rather than each granting a private 25. */
   budget: TickDispatchBudget = createTickDispatchBudget(),
+  /** `batchSize`: projects one tick selects; defaults to {@link MAX_PROJECTS_PER_TICK}. */
+  opts: { batchSize?: number } = {},
 ): Promise<ManagerSweepResult> {
   const db = buildDatabase(env);
   const runtimeService = buildRuntimeService(env, db);
 
-  const managed = await loadManagedProjects(db, MAX_PROJECTS_PER_TICK);
+  const managed = await loadManagedProjects(db, opts.batchSize ?? MAX_PROJECTS_PER_TICK);
 
   const result: ManagerSweepResult = {
     projects: managed.length, managed: 0, scored: 0, ranked: 0, scheduled: 0, assigned: 0,
@@ -366,7 +368,7 @@ export async function runManagerSweep(
       // A pass that THREW is its own decision — the fourth cause a stale `last_run_at`
       // used to hide, and the only one that is a defect rather than a policy.
       await recordSweepDecision(db, p, 'skipped', 'pass_error').catch(() => undefined);
-      reportCaughtError(err, { source: "application/manager/runManagerSweep.ts", operation: "runManagerSweep", context: { logMessage: `[cron:manager] project=${p.projectId} tenant=${p.tenantId} failed`, details: err } });
+      reportCaughtError(err, { source: "application/manager/runManagerSweep.ts", operation: "runManagerSweep", context: { logMessage: `project=${p.projectId} tenant=${p.tenantId} failed`, details: err } });
     }
   };
 

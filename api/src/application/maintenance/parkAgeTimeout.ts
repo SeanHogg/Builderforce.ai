@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 /**
  * Park-age timeout sweep — the fallback edge for tickets parked on a spawned
  * `run_workflow` lane action (lifecycle 'awaiting_workflow', migration 0171).
@@ -98,16 +98,19 @@ export async function runParkAgeTimeoutSweep(
   const detail = `Park-age timeout: parked on run_workflow > ${Math.round(timeoutMs / 60000)}m without the workflow settling; surfaced for review.`;
 
   const coordinator = makeSwimlaneCoordinator(db, env);
-  for (const row of stale) {
-    try {
+  await eachRow(
+    stale,
+    {
+      source: 'application/maintenance/parkAgeTimeout.ts',
+      operation: 'runParkAgeTimeoutSweep',
+      describe: (row) => ({ logMessage: `unpark of ticket_run ${row.id} failed` }),
+    },
+    async (row) => {
       // Null = raced: settled or unparked elsewhere; nothing written.
       const unparked = await coordinator.expireParkedRun(row, detail);
       if (unparked) result.unparked++;
-    } catch (e) {
-      reportCaughtError(e, { source: "application/maintenance/parkAgeTimeout.ts", operation: "runParkAgeTimeoutSweep", context: { logMessage: `[cron:park-age] unpark of ticket_run ${row.id} failed`, details: e } });
-    }
-  }
+    },
+  );
 
-  console.log(`[cron:park-age] stale=${result.stale} unparked=${result.unparked} timeoutMs=${timeoutMs}`);
   return result;
 }

@@ -40,6 +40,7 @@ import {
   type ImportDeps,
 } from './importDistribution';
 import { listImportWorklist } from './importWorklist';
+import { BATCH_SIZES } from '../operations/batchSizes';
 import { resolveDistributionUrl, runUrlResolutionPass } from './resolveBoardUrls';
 
 export type { ImportBudget };
@@ -50,8 +51,6 @@ export const MAX_APPLICANTS_PER_BOARD = 500;
 export const SWEEP_APPLICANT_BUDGET = 500;
 /** Applicants ALL boards together may import in one press of the button — a person is waiting. */
 export const MANUAL_APPLICANT_BUDGET = 100;
-/** Distributions one scheduled sweep considers. */
-export const MAX_DISTRIBUTIONS_PER_SWEEP = 60;
 /** Rows a press of the button will try to find a link for; the sweep's pass does the rest. */
 export const MAX_MANUAL_URL_RESOLUTIONS = 3;
 
@@ -134,10 +133,14 @@ export interface ImportSweepResult {
 
 /** The scheduled import: one bounded, rotating batch across workspaces, under ONE global
  *  applicant and query budget, then the lightweight pass that finds links for confirmed rows without one. */
-export async function runApplicantImportSweep(db: Db, env: Env, deps: ImportDeps = DEFAULT_IMPORT_DEPS): Promise<ImportSweepResult> {
+export async function runApplicantImportSweep(
+  db: Db, env: Env, deps: ImportDeps = DEFAULT_IMPORT_DEPS,
+  /** `batchSize`: distributions considered per sweep (the operation's `ctx.batchSize`). */
+  opts: { batchSize?: number } = {},
+): Promise<ImportSweepResult> {
   const result: ImportSweepResult = { checked: 0, imported: 0, failed: 0, linked: 0, more: false };
   const budget: ImportBudget = { remaining: SWEEP_APPLICANT_BUDGET, queries: SWEEP_QUERY_BUDGET };
-  const rows = await listImportWorklist(db, env, MAX_DISTRIBUTIONS_PER_SWEEP);
+  const rows = await listImportWorklist(db, env, opts.batchSize ?? BATCH_SIZES['job-board-applicant-import']);
   for (const row of rows) {
     // Out of budget: stop cleanly. The untouched rows are still at the front of the queue.
     if (budget.remaining <= 0 || cannotAfford(budget, QUERIES_PER_ROW)) { result.more = true; break; }

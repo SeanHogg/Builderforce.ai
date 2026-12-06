@@ -1,4 +1,4 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 /**
  * runEscalationSweep — the frequent-tick cron that drives time-based escalation.
  *
@@ -32,17 +32,21 @@ export async function runEscalationSweep(env: Env, db: Db = buildDatabase(env)):
   const open = await db.select().from(prodIncidents).where(eq(prodIncidents.status, 'open')).limit(500);
   let escalated = 0;
   let nextLevelDueAtMs: number | null = null;
-  for (const inc of open) {
-    try {
+  await eachRow(
+    open,
+    {
+      source: 'application/incident/runEscalationSweep.ts',
+      operation: 'runEscalationSweep',
+      describe: (inc) => ({ logMessage: 'incident', details: inc.id }),
+    },
+    async (inc) => {
       const outcome = await svc.evaluateIncident(env, inc.tenantId, inc);
       if (outcome.escalated) escalated += 1;
       if (outcome.nextLevelDueAtMs != null) {
         nextLevelDueAtMs = nextLevelDueAtMs == null ? outcome.nextLevelDueAtMs : Math.min(nextLevelDueAtMs, outcome.nextLevelDueAtMs);
       }
-    } catch (err) {
-      reportCaughtError(err, { source: "application/incident/runEscalationSweep.ts", operation: "runEscalationSweep", context: { logMessage: '[cron:escalation] incident', details: inc.id } });
-    }
-  }
+    },
+  );
   // A level further out than the floor interval (the signal's default horizon) is left to the floor
   // sweep, which re-evaluates it.
   await signalPendingWorkIfDueWithin(env, nextLevelDueAtMs);

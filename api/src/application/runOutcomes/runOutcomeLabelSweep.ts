@@ -25,7 +25,8 @@ import { and, desc, eq, gte, isNotNull, lt, or, sql, type SQL } from 'drizzle-or
 import { finalizeCensored, labelCiRedAfterMerge, labelReviewRejected, type RunOutcomeLabel } from '@builderforce/run-delta/predict';
 import type { Db } from '../../infrastructure/database/connection';
 import { DAY_MS } from '../../domain/shared/time';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
+import { BATCH_SIZES } from '../operations/batchSizes';
 import { runCommitAttributions, runOutcomeLabels } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { ciLabelInput, pickRunPullRequest, reviewLabelInput, type RunReviewSignoff } from '../../domain/runOutcomes/labelInputs';
@@ -34,7 +35,6 @@ import { pullRequestsOfRun, pullRequestsOnBranches, reviewSignoffsByTask } from 
 
 /** Runs committed longer ago than this are no longer re-labelled (a PR open that long is abandoned). */
 export const LABEL_LOOKBACK_DAYS = 120;
-const MAX_TENANTS_PER_PASS = 200;
 export const MAX_RUNS_PER_TENANT = 200;
 /** Days after its last chance a run that can never get a final CI/review label leaves the candidates. */
 export const NO_PR_GRACE_DAYS = 14;
@@ -110,7 +110,7 @@ export function candidateWindow<K extends { lastLabelledAt: string | Date | null
 export const sweepPassOf = (now: Date): number => Math.floor(now.getTime() / DAY_MS);
 
 /** Tenants with runs committed since `since`, ordered by id, rotated by {@link rotatingWindow} per pass. */
-export async function tenantsWithRecentRuns(ops: Db, since: Date, now: Date, cap = MAX_TENANTS_PER_PASS): Promise<number[]> {
+export async function tenantsWithRecentRuns(ops: Db, since: Date, now: Date, cap = BATCH_SIZES['run-outcome-labels']): Promise<number[]> {
   const rows = await ops.select({ tenantId: runCommitAttributions.tenantId }).from(runCommitAttributions)
     .where(acrossTenants(runCommitAttributions, 'scheduled_sweep', gte(runCommitAttributions.committedAt, since)))
     .groupBy(runCommitAttributions.tenantId);
@@ -213,23 +213,27 @@ async function labelTenant(core: Db, tenantId: number, candidates: readonly Labe
 }
 
 /** The whole daily pass. `core` is the request's core handle; the ops handle is derived. */
-export async function runRunOutcomeLabelSweep(core: Db, now = new Date()): Promise<LabelSweepResult> {
+export async function runRunOutcomeLabelSweep(core: Db, now = new Date(), opts: { batchSize?: number } = {}): Promise<LabelSweepResult> {
   const ops = runOutcomesDatabase(core);
   const finalized = await finalizeDueCensoredLabels(ops, now);
   const since = new Date(now.getTime() - LABEL_LOOKBACK_DAYS * DAY_MS);
-  const tenants = await tenantsWithRecentRuns(ops, since, now);
+  const tenants = await tenantsWithRecentRuns(ops, since, now, opts.batchSize);
   let runs = 0;
   let labelled = 0;
-  for (const tenantId of tenants) {
-    // One tenant's bad row never stops the others' labels.
-    try {
+  // One tenant's bad row never stops the others' labels.
+  await eachRow(
+    tenants,
+    {
+      source: 'application/runOutcomes/runOutcomeLabelSweep.ts',
+      operation: 'runRunOutcomeLabelSweep',
+      describe: (tenantId) => ({ logMessage: '[run-outcome-labels] tenant pass failed', details: { tenantId } }),
+    },
+    async (tenantId) => {
       const candidates = await labelCandidates(ops, tenantId, since, now);
-      if (candidates.length === 0) continue;
+      if (candidates.length === 0) return;
       runs += candidates.length;
       labelled += await upsertLabelRows(ops, tenantId, await labelTenant(core, tenantId, candidates, since, now));
-    } catch (error) {
-      reportCaughtError(error, { source: 'application/runOutcomes/runOutcomeLabelSweep.ts', operation: 'runRunOutcomeLabelSweep', context: { logMessage: '[run-outcome-labels] tenant pass failed', details: { tenantId } } });
-    }
-  }
+    },
+  );
   return { finalized, tenants: tenants.length, runs, labelled };
 }

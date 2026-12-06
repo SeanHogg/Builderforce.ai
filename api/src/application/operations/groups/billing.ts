@@ -6,11 +6,11 @@
  */
 import type { OperationDef } from '../operationRegistry';
 import { counted, described, tally } from '../operationResult';
-import { describeCreditReconcile, runAiCreditReconcileSweep } from '../../points/reconcileAiCredits';
 import { describeNumberRent, runPhoneNumberRentSweep } from '../../phone/chargeNumberRent';
 import { describeAllowanceGrant, runPhoneAllowanceSweep } from '../../phone/grantPhoneAllowance';
 import { runExtensionBillingSweep } from '../../developer/extensionBilling';
 import { runPendingRedemptionSweep } from '../../points/redeemPoints';
+import { MINUTE_MS } from '../../../domain/shared/time';
 
 export const BILLING_OPERATIONS: readonly OperationDef[] = [
   {
@@ -28,13 +28,6 @@ export const BILLING_OPERATIONS: readonly OperationDef[] = [
     run: async ({ env, db }) => described(describeNumberRent(await runPhoneNumberRentSweep(db, env))),
   },
   {
-    key: 'ai-credit-reconcile', group: 'billing', mode: 'manual',
-    // The half of the points economy that takes credits AWAY. It settles EVERY unsettled month, so a gap
-    // is caught up rather than forgiven.
-    description: 'Settle redeemed AI-token credits against the months they were actually spent in, so a granted credit depletes instead of lifting the token cap forever.',
-    run: async ({ env, db }) => described(describeCreditReconcile(await runAiCreditReconcileSweep(db, env))),
-  },
-  {
     key: 'extension-billing', group: 'billing', mode: 'manual',
     // A metered window is thirty days long and the watermark IS the schedule (see `extensionBilling`), so
     // a run that closes nothing is a bounded indexed read and nothing else.
@@ -44,7 +37,7 @@ export const BILLING_OPERATIONS: readonly OperationDef[] = [
     run: async ({ env, db }) => tally(await runExtensionBillingSweep(env, Date.now(), { db }), ['considered', 'closed', 'billedCents', 'uninvoiced']),
   },
   {
-    key: 'points-redemption-retry', group: 'billing', mode: 'lazy', triggeredBy: 'api/src/application/points/redeemPoints.ts',
+    key: 'points-redemption-retry', group: 'billing', mode: 'lazy', triggeredBy: 'api/src/application/points/redeemPoints.ts', minIntervalMs: 10 * MINUTE_MS,
     // Finishes redemptions whose points were debited but whose reward never landed: the rewards view and
     // the next redemption retry them.
     description: 'Retry point redemptions stuck `pending` past ten minutes so a debited reward always lands.',

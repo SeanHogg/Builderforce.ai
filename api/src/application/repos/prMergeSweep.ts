@@ -74,6 +74,7 @@ import { sweepSecurityGate } from './sweepSecurityGate';
 import { runGrantedMerges } from './grantedMergeCohort';
 import { prsBoundToLiveGrants } from '../runtime/mergeGrants';
 import { taskHasLiveRun } from '../runtime/liveExecutionStatus';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 /**
  * Wall-clock ONE project's merge queue may spend.
@@ -97,9 +98,6 @@ export const PR_MERGE_PROJECT_BUDGET_MS = 8_000;
  * is half-applied because the deadline is checked before a project is claimed.
  */
 export const PR_MERGE_SWEEP_BUDGET_MS = 45_000;
-
-/** Projects one tick may work; a larger fleet paces across ticks. */
-export const MAX_PROJECTS_PER_TICK = 200;
 
 /**
  * Project merge queues worked AT ONCE.
@@ -762,6 +760,8 @@ export async function runPrMergeSweep(
    *  sweep draws from the SAME tenant budget as the manager pass and the autonomous
    *  executor rather than granting itself a private one. */
   budget: TickDispatchBudget = createTickDispatchBudget(),
+  /** `batchSize`: projects one tick may work; a larger fleet paces across ticks. */
+  opts: { batchSize?: number } = {},
 ): Promise<PrMergeSweepResult> {
   const db = buildDatabase(env);
   const runtimeService = buildRuntimeService(env, db);
@@ -773,7 +773,7 @@ export async function runPrMergeSweep(
   // regardless of the manager opt-in, merge authority and canary, ahead of the managed queue.
   const granted = await runGrantedMerges(env, db, createPassBudget(startedAt, PR_MERGE_SWEEP_BUDGET_MS, 0));
 
-  const projects = await loadPrQueueProjects(db, MAX_PROJECTS_PER_TICK);
+  const projects = await loadPrQueueProjects(db, opts.batchSize ?? BATCH_SIZES['pr-merge']);
 
   const result: PrMergeSweepResult = {
     projects: projects.length, worked: 0, merged: granted.merged, dispatched: 0,
@@ -802,7 +802,7 @@ export async function runPrMergeSweep(
       } catch (err) {
         reportCaughtError(err, {
           source: 'application/repos/prMergeSweep.ts', operation: 'runPrMergeSweep',
-          context: { logMessage: `[cron:pr-merge] project=${p.projectId} tenant=${p.tenantId} failed`, details: err },
+          context: { logMessage: `project=${p.projectId} tenant=${p.tenantId} failed`, details: err },
         });
       }
     },

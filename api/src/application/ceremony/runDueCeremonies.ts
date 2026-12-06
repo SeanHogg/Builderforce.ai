@@ -68,6 +68,7 @@ import { notifyCeremonyOpened } from './ceremonyNotifier';
 import { ensureCeremonyMeeting } from './ceremonyMeeting';
 import type { Env } from '../../env';
 import { HOUR_MS } from '../../domain/shared/time';
+import { eachRow } from '../operations/eachRow';
 
 /** Window (days) used when deriving a roster from member metrics. */
 const ROSTER_METRICS_DAYS = 30;
@@ -255,7 +256,7 @@ async function openScheduledCeremony(
       meetingId: null,
     });
   } catch (err) {
-    reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "openScheduledCeremony", context: { logMessage: `[cron:ceremonies] companion meeting failed session=${session.id}`, details: err } });
+    reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "openScheduledCeremony", context: { logMessage: `companion meeting failed session=${session.id}`, details: err } });
   }
 
   // Invite the humans. Best-effort, and likewise after the roster insert.
@@ -273,7 +274,7 @@ async function openScheduledCeremony(
       kind: s.kind,
     });
   } catch (err) {
-    reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "openScheduledCeremony", context: { logMessage: `[cron:ceremonies] invite fan-out failed session=${session.id}`, details: err } });
+    reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "openScheduledCeremony", context: { logMessage: `invite fan-out failed session=${session.id}`, details: err } });
   }
 
   return { sessionId: session.id, status: 'opened' };
@@ -295,33 +296,41 @@ export async function runDueCeremonies(env: Env, db: Db = buildDatabase(env)): P
 
   const result: CeremonySweepResult = { due: due.length, opened: 0, skipped: 0, errors: 0 };
 
-  for (const s of due) {
-    let status = 'opened';
-    let sessionId: string | null = null;
-    try {
-      const r = await openScheduledCeremony(env, db, s, now);
-      status = r.status;
-      sessionId = r.sessionId;
-      if (r.sessionId) result.opened += 1;
-      else result.skipped += 1;
-    } catch (err) {
-      status = 'error';
-      result.errors += 1;
-      reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "runDueCeremonies", context: { logMessage: `[cron:ceremonies] schedule ${s.id} failed`, details: err } });
-    }
-
-    // Advance the watermark regardless of outcome so a failing schedule paces out
-    // to its own cadence instead of retrying on every tick.
-    try {
-      await rearmSchedule(db, CEREMONY_SCHEDULES, s, {
-        now,
-        armed: armNextRun(CEREMONY_SCHEDULES, s.cron, s.timezone, now, 'application/ceremony/runDueCeremonies.ts'),
-        set: { lastStatus: status.slice(0, 24), ...(sessionId ? { lastSessionId: sessionId } : {}) },
-      });
-    } catch (err) {
-      reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "runDueCeremonies", context: { logMessage: `[cron:ceremonies] watermark update failed ${s.id}`, details: err } });
-    }
-  }
+  const tally = await eachRow(
+    due,
+    {
+      source: 'application/ceremony/runDueCeremonies.ts',
+      operation: 'runDueCeremonies',
+      describe: (s) => ({ logMessage: `schedule ${s.id} failed` }),
+    },
+    async (s) => {
+      let status = 'opened';
+      let sessionId: string | null = null;
+      try {
+        const r = await openScheduledCeremony(env, db, s, now);
+        status = r.status;
+        sessionId = r.sessionId;
+        if (r.sessionId) result.opened += 1;
+        else result.skipped += 1;
+      } catch (err) {
+        status = 'error';
+        throw err; // reported by eachRow, after the watermark below has advanced
+      } finally {
+        // Advance the watermark regardless of outcome so a failing schedule paces out
+        // to its own cadence instead of retrying on every tick.
+        try {
+          await rearmSchedule(db, CEREMONY_SCHEDULES, s, {
+            now,
+            armed: armNextRun(CEREMONY_SCHEDULES, s.cron, s.timezone, now, 'application/ceremony/runDueCeremonies.ts'),
+            set: { lastStatus: status.slice(0, 24), ...(sessionId ? { lastSessionId: sessionId } : {}) },
+          });
+        } catch (err) {
+          reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "runDueCeremonies", context: { logMessage: `watermark update failed ${s.id}`, details: err } });
+        }
+      }
+    },
+  );
+  result.errors += tally.failed;
 
   return result;
 }
@@ -365,8 +374,14 @@ export async function runCeremonyReaper(env: Env, db: Db, now = new Date()): Pro
   // several boards at once would otherwise re-read the same workspace defaults each time.
   const policyCache = new Map<string, Awaited<ReturnType<typeof getEffectiveManagerPolicy>>>();
 
-  for (const session of stale) {
-    try {
+  const tally = await eachRow(
+    stale,
+    {
+      source: 'application/ceremony/runDueCeremonies.ts',
+      operation: 'runCeremonyReaper',
+      describe: (session) => ({ logMessage: `reap failed session=${session.id}` }),
+    },
+    async (session) => {
       const key = `${session.tenantId}:${session.projectId}`;
       let policy = policyCache.get(key);
       if (!policy) {
@@ -381,14 +396,12 @@ export async function runCeremonyReaper(env: Env, db: Db, now = new Date()): Pro
         reasonHint: 'expired',
         policy,
       });
-      if (!outcome) continue;
+      if (!outcome) return;
       if (outcome.status === 'completed') result.completed += 1;
       else result.abandoned += 1;
-    } catch (err) {
-      result.errors += 1;
-      reportCaughtError(err, { source: "application/ceremony/runDueCeremonies.ts", operation: "runCeremonyReaper", context: { logMessage: `[cron:ceremonies] reap failed session=${session.id}`, details: err } });
-    }
-  }
+    },
+  );
+  result.errors += tally.failed;
 
   return result;
 }

@@ -24,6 +24,7 @@ import { Hono, type Context } from 'hono';
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { TenantRole } from '../../domain/shared/types';
 import { resolveApiOrigin, resolveAppBaseUrl, type Env, type HonoEnv } from '../../env';
+import { triggerOperation } from '../../application/operations/triggerOperation';
 import { trustedReturnOrigin } from '../middleware/cors';
 import type { Db } from '../../infrastructure/database/connection';
 import { readSsoLoginState, signSsoLoginState } from '../../application/auth/ssoLoginState';
@@ -213,10 +214,14 @@ export function createSsoAdminRoutes(db: Db): Hono<HonoEnv> {
   /** The connections, plus the redirect URI an administrator has to register on
    *  the identity provider's side — the single most common cause of a connection
    *  that fails with `redirect_uri_mismatch` is that value typed from memory. */
-  router.get('/', (c) => handle(async () => Response.json({
-    connections: await listConnections(db, tenant(c)),
-    redirectUri: `${resolveApiOrigin(c.env)}/api/auth/sso/callback`,
-  })));
+  router.get('/', (c) => handle(async () => {
+    // The settings page polls this while a domain claim waits on its TXT record: the lazy half of `sso-domains` (throttled by the operation).
+    void triggerOperation(c.env as Env, undefined, 'sso-domains', 'lazy');
+    return Response.json({
+      connections: await listConnections(db, tenant(c)),
+      redirectUri: `${resolveApiOrigin(c.env)}/api/auth/sso/callback`,
+    });
+  }));
 
   router.post('/', (c) => handle(async () => {
     const body = await parseOptionalBody(c, ConnectionBody);

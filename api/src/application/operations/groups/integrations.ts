@@ -30,8 +30,12 @@ import { runCustomDomainSweep } from '../../ide/customDomain';
 import { runSsoDomainSweep } from '../../auth/enterpriseSso';
 import { runPublisherDomainSweep } from '../../developer/domainVerification';
 import { runMailboxPushSweep } from '../../mailbox/mailboxWatch';
+import { MINUTE_MS } from '../../../domain/shared/time';
+import { BATCH_SIZES } from '../batchSizes';
 
 const GITHUB_WEBHOOK = 'api/src/presentation/routes/githubWebhookRoutes.ts';
+/** A burst of webhooks or audit writes runs an event operation once per window. */
+const EVENT_MIN_INTERVAL_MS = 5 * MINUTE_MS;
 
 export const INTEGRATIONS_OPERATIONS: readonly OperationDef[] = [
   {
@@ -62,7 +66,8 @@ export const INTEGRATIONS_OPERATIONS: readonly OperationDef[] = [
   {
     key: 'job-board-applicant-import', group: 'integrations', mode: 'manual',
     description: 'Import the applicants each job board holds for open postings into the ATS — bounded, rotating, idempotent.',
-    run: async ({ env, db }) => described(describeApplicantImportSweep(await runApplicantImportSweep(db, env))),
+    batchSize: BATCH_SIZES['job-board-applicant-import'],
+    run: async ({ env, db, batchSize }) => described(describeApplicantImportSweep(await runApplicantImportSweep(db, env, undefined, { batchSize }))),
   },
   {
     key: 'hosted-listings', group: 'integrations', mode: 'manual',
@@ -87,7 +92,8 @@ export const INTEGRATIONS_OPERATIONS: readonly OperationDef[] = [
   {
     key: 'byo-health', group: 'integrations', mode: 'manual',
     description: "Probe each tenant's connected model providers on their own credential; email admins on breakage.",
-    run: async ({ env, db }) => tally(await runByoCredentialHealthCron(env, db), ['newlyBroken', 'recovered', 'emailed']),
+    batchSize: BATCH_SIZES['byo-health'],
+    run: async ({ env, db, batchSize }) => tally(await runByoCredentialHealthCron(env, db, { batchSize }), ['newlyBroken', 'recovered', 'emailed']),
   },
   {
     key: 'replay-page-captures', group: 'integrations', mode: 'manual',
@@ -99,41 +105,44 @@ export const INTEGRATIONS_OPERATIONS: readonly OperationDef[] = [
 
   // ── event: the GitHub / provider webhook runs them ────────────────────────────────────────
   {
-    key: 'otel-audit-export', group: 'integrations', mode: 'event', triggeredBy: 'api/src/application/activity/activityLog.ts',
+    key: 'otel-audit-export', group: 'integrations', mode: 'event', triggeredBy: 'api/src/application/activity/activityLog.ts', minIntervalMs: EVENT_MIN_INTERVAL_MS,
     description:
       "Send each workspace's security and audit events (sign-ins, role and membership changes, API keys, exports, integrations, approvals, agent tool calls) to its audit-enabled OTel collectors as OTLP logs (PRD 39 §4a); batched at audit write.",
     run: async ({ env, db }) => tally(await runOtelAuditSweep(env, db), ['tenants', 'sent', 'failed']),
   },
   {
-    key: 'pr-ticket-reconciler', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK,
+    key: 'pr-ticket-reconciler', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK, minIntervalMs: EVENT_MIN_INTERVAL_MS,
+    batchSize: BATCH_SIZES['pr-ticket-reconciler'],
     description: 'Continuously reconcile open GitHub PRs against BuilderForce tickets; route active work and close only high-confidence stale PRs.',
-    run: async ({ env, db }) => tally(await runPrReconciliationSweep(env, db), ['due', 'completed', 'failed', 'prs', 'findings']),
+    run: async ({ env, db, batchSize }) => tally(await runPrReconciliationSweep(env, db, { batchSize }), ['due', 'completed', 'failed', 'prs', 'findings', 'pending']),
   },
   {
-    key: 'repo-delivery', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK,
+    key: 'repo-delivery', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK, minIntervalMs: EVENT_MIN_INTERVAL_MS,
+    batchSize: BATCH_SIZES['repo-delivery'],
     description: 'Probe every connected repo (GitHub / GitLab / Bitbucket) for its build verdict + open pulls, so the dashboard reads them without calling a provider.',
-    run: async ({ env }) => tally(await runRepoDeliverySweep(env), ['due', 'probed', 'errors']),
+    run: async ({ env, db, batchSize }) => tally(await runRepoDeliverySweep(env, db, { batchSize }), ['due', 'probed', 'errors']),
   },
   {
-    key: 'gh-actions-reconcile', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK,
+    key: 'gh-actions-reconcile', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK, minIntervalMs: EVENT_MIN_INTERVAL_MS,
     description: 'Ask GitHub whether dispatched runs exist; fail the ones it never scheduled with the real cause.',
     run: async ({ env, db }) => tally(await runGithubActionsReconcile(env, Date.now(), db), ['checked', 'failed', 'stillQueued']),
   },
   {
-    key: 'orphaned-draft-prs', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK,
+    key: 'orphaned-draft-prs', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK, minIntervalMs: EVENT_MIN_INTERVAL_MS,
     description: 'Settle the early draft PR of a run that never reached its finalize, judged by the run that opened it: mark it ready when that run succeeded and left commits, close it when the run failed or was cancelled or left nothing. A draft with a live run on the ticket is never touched.',
     run: async ({ env, db }) => tally(await sweepOrphanedDraftPullRequests(env, db), ['checked', 'readied', 'closed', 'skipped']),
   },
   {
-    key: 'pr-merge', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK, dispatches: true,
+    key: 'pr-merge', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK, minIntervalMs: EVENT_MIN_INTERVAL_MS, dispatches: true,
+    batchSize: BATCH_SIZES['pr-merge'],
     // Not part of the manager pass: merging is mechanical, high-volume, provider-bound work. Conflict
     // recovery hands a branch back to its ticket's agent, which starts a billable cloud run, so this
     // draws from the shared per-run tenant ceiling and the operator confirms before running it.
     description: "Work each opted-in project's PR merge queue: update the head from its base, poll CI, merge, or retire it to a human.",
-    run: async ({ env, budget, controls }) => {
+    run: async ({ env, budget, controls, batchSize }) => {
       // The SAME switch that pauses the manager's PR work and the reconciler owns this operation too.
       if (!cronSweepEnabled(controls ?? {}, 'pr-ticket-reconciler')) return NOTHING_TO_REPORT;
-      const r = await runPrMergeSweep(env, budget);
+      const r = await runPrMergeSweep(env, budget, { batchSize });
       return counted({
         projects: r.projects, worked: r.worked, merged: r.merged, dispatched: r.dispatched, queued: r.queued,
         retired: r.retired, notReached: r.notReached, grantedMerged: r.grantedMerged ?? 0, grantedHeld: r.grantedHeld ?? 0,
@@ -141,47 +150,47 @@ export const INTEGRATIONS_OPERATIONS: readonly OperationDef[] = [
     },
   },
   {
-    key: 'pr-conduct', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK, dispatches: true,
+    key: 'pr-conduct', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK, minIntervalMs: EVENT_MIN_INTERVAL_MS, dispatches: true,
+    batchSize: BATCH_SIZES['pr-conduct'],
     // Returning a ticket restarts its agent and a sign-off ask starts a reviewer run, both billable.
     description: "Conduct each opted-in project's review tickets: return unfinished work, ask for outstanding sign-offs, or complete and open the PR.",
-    run: async ({ env, budget, controls }) => {
+    run: async ({ env, budget, controls, batchSize }) => {
       if (!cronSweepEnabled(controls ?? {}, 'pr-ticket-reconciler')) return NOTHING_TO_REPORT;
-      return tally(await runPrConductSweep(env, budget), ['projects', 'worked', 'considered', 'conducted', 'dispatched', 'notReached']);
+      return tally(await runPrConductSweep(env, budget, { batchSize }), ['projects', 'worked', 'considered', 'conducted', 'dispatched', 'notReached']);
     },
   },
   {
-    key: 'repo-activity', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK,
+    key: 'repo-activity', group: 'integrations', mode: 'event', triggeredBy: GITHUB_WEBHOOK, minIntervalMs: EVENT_MIN_INTERVAL_MS,
+    batchSize: BATCH_SIZES['repo-activity'],
     description: "Poll each connected repo's commits / PRs / reviews into activity_events.",
-    run: async ({ env }) => tally(await runRepoActivitySweep(env), ['due', 'synced', 'inserted', 'errors']),
+    run: async ({ env, db, batchSize }) => tally(await runRepoActivitySweep(env, db, { batchSize }), ['due', 'synced', 'inserted', 'errors']),
   },
   {
-    key: 'board-sync', group: 'integrations', mode: 'event', triggeredBy: 'api/src/presentation/routes/boardWebhookRoutes.ts',
+    key: 'board-sync', group: 'integrations', mode: 'event', triggeredBy: 'api/src/presentation/routes/boardWebhookRoutes.ts', minIntervalMs: EVENT_MIN_INTERVAL_MS,
     description: 'Poll due external board connections and drain their reverse-sync outbox (provider webhook and "Sync now").',
-    run: async ({ env }) => {
-      await runBoardSyncSweep(env);
-      return NOTHING_TO_REPORT;
-    },
+    run: async ({ env }) => tally(await runBoardSyncSweep(env), ['due', 'synced', 'drained', 'errors']),
   },
 
   // ── lazy: a "Check now", a client poll while the settings page is open, or the next use ───
   {
-    key: 'custom-domains', group: 'integrations', mode: 'lazy', triggeredBy: 'api/src/application/ide/customDomain.ts',
+    key: 'custom-domains', group: 'integrations', mode: 'lazy', triggeredBy: 'api/src/presentation/routes/siteManageRoutes.ts', minIntervalMs: 2 * MINUTE_MS,
     description: 'Re-check custom domains waiting on their DNS proof or certificate; activate the ready ones.',
     run: async ({ env, db }) => tally(await runCustomDomainSweep(env, db), ['checked', 'activated']),
   },
   {
-    key: 'sso-domains', group: 'integrations', mode: 'lazy', triggeredBy: 'api/src/application/auth/enterpriseSso.ts',
+    key: 'sso-domains', group: 'integrations', mode: 'lazy', triggeredBy: 'api/src/presentation/routes/ssoRoutes.ts', minIntervalMs: 2 * MINUTE_MS,
     // A TXT record is published by somebody else's administrator at a moment we cannot predict.
     description: 'Re-check unverified SSO domain claims for their DNS proof; verify the ones that published it.',
     run: async ({ db }) => tally(await runSsoDomainSweep(db), ['checked', 'verified']),
   },
   {
-    key: 'publisher-domains', group: 'integrations', mode: 'lazy', triggeredBy: 'api/src/application/developer/domainVerification.ts',
+    key: 'publisher-domains', group: 'integrations', mode: 'lazy', triggeredBy: 'api/src/presentation/routes/developerRoutes.ts', minIntervalMs: 2 * MINUTE_MS,
+    batchSize: BATCH_SIZES['publisher-domains'],
     description: 'Resolve outstanding publisher domain claims over DNS and promote the ones whose TXT record is live.',
-    run: async ({ env }) => tally(await runPublisherDomainSweep(env), ['pending', 'verified', 'errors']),
+    run: async ({ env, batchSize }) => tally(await runPublisherDomainSweep(env, { batchSize }), ['pending', 'verified', 'errors', 'notReached']),
   },
   {
-    key: 'mailbox-push', group: 'integrations', mode: 'lazy', triggeredBy: 'api/src/application/mailbox/mailboxService.ts',
+    key: 'mailbox-push', group: 'integrations', mode: 'lazy', triggeredBy: 'api/src/application/mailbox/mailboxService.ts', minIntervalMs: 10 * MINUTE_MS,
     // The push-subscription machine for connected mailboxes: arm what is unarmed, renew what is expiring,
     // drain what nobody can notify. Renewed on mailbox use inside the renewal window.
     description: 'Arm, renew and drain connected-mailbox push subscriptions so inbound mail keeps arriving by push rather than expiring silently.',

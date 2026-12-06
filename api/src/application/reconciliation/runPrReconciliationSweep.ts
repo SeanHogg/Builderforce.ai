@@ -9,6 +9,7 @@ import type { CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { PR_RECONCILIATION_POLICY_VERSION, runPrTicketReconciliation } from './prReconciliationService';
 import { activeGithubCooldown, githubCooldownFor, recordGithubCooldown } from './githubCredentialCooldown';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 export interface PrReconciliationSweepResult {
   due: number;
@@ -18,9 +19,9 @@ export interface PrReconciliationSweepResult {
   findings: number;
   /** Repos skipped because GitHub is refusing/throttling their credential (see githubCredentialCooldown). */
   cooledDown: number;
+  /** Due repos left for the next tick because the batch limit was reached. */
+  pending: number;
 }
-
-const MAX_REPOS_PER_DAILY_SWEEP = 10;
 
 /**
  * Minimum gap between two scheduled apply runs on one repository.
@@ -66,7 +67,13 @@ export async function prReconciliationLastCheckedAt(
   return stamps.lastChecked(repoId, fallback);
 }
 
-export async function runPrReconciliationSweep(env: Env, db: Db = buildDatabase(env)): Promise<PrReconciliationSweepResult> {
+export async function runPrReconciliationSweep(
+  env: Env,
+  db: Db = buildDatabase(env),
+  /** `batchSize`: repos reconciled per tick; the rest are reported as `pending`. */
+  opts: { batchSize?: number } = {},
+): Promise<PrReconciliationSweepResult> {
+  const batchSize = opts.batchSize ?? BATCH_SIZES['pr-ticket-reconciler'];
   // Authentication/authorization failures do not heal five minutes later. Back
   // off long enough for credentials to be repaired instead of flooding both the
   // system error table and GitHub (project 11 produced 2,000+ identical 403s).
@@ -122,9 +129,10 @@ export async function runPrReconciliationSweep(env: Env, db: Db = buildDatabase(
   let findings = 0;
   let cooledDown = 0;
   let attempted = 0;
+  let pending = 0;
   try {
-    for (const repo of repos) {
-      if (attempted >= MAX_REPOS_PER_DAILY_SWEEP) break;
+    for (const [index, repo] of repos.entries()) {
+      if (attempted >= batchSize) { pending = repos.length - index; break; }
       // A credential GitHub refused or throttled is skipped until its cooldown
       // lapses — silently: the refusal was reported once, when the cooldown began.
       // Not stamped, so it is first in line once the cooldown lapses.
@@ -185,5 +193,5 @@ export async function runPrReconciliationSweep(env: Env, db: Db = buildDatabase(
   } finally {
     await stamps.save();
   }
-  return { due: attempted + cooledDown, completed, failed, prs, findings, cooledDown };
+  return { due: attempted + cooledDown, completed, failed, prs, findings, cooledDown, pending };
 }

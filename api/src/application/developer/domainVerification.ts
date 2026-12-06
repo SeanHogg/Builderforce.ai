@@ -1,4 +1,5 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
+import { BATCH_SIZES } from '../operations/batchSizes';
 /**
  * Publisher domain verification — the half of the claim that was never performed.
  *
@@ -26,7 +27,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * The state transition itself stays in `publishers.setPublisherState`, which is
  * why this module ends by calling it rather than writing the column.
  */
-import { and, eq, isNotNull, ne } from 'drizzle-orm';
+import { and, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { tenants } from '../../infrastructure/database/schema';
 import { setPublisherState } from './publishers';
@@ -138,10 +139,17 @@ export interface PublisherDomainSweepResult {
   pending: number;
   verified: number;
   errors: number;
+  /** Outstanding claims beyond the batch, left for the next run. */
+  notReached: number;
 }
 
-/** Max claims checked per tick — one DoH request each, so this bounds the sweep. */
-const MAX_CLAIMS_PER_TICK = 50;
+/** The candidate set: unverified, with a claimed domain and an issued token. */
+const outstandingClaim = () => and(
+  eq(tenants.publisherState, 'unverified'),
+  isNotNull(tenants.publisherDomain),
+  isNotNull(tenants.publisherVerificationToken),
+  ne(tenants.publisherDomain, ''),
+);
 
 /**
  * Check every outstanding domain claim and promote the ones whose record is live.
@@ -151,33 +159,38 @@ const MAX_CLAIMS_PER_TICK = 50;
  * no pending claims does one indexed query and stops. Each claim is isolated: an
  * unreachable zone cannot stop the next publisher being verified.
  */
-export async function runPublisherDomainSweep(env: Env): Promise<PublisherDomainSweepResult> {
+export async function runPublisherDomainSweep(
+  env: Env,
+  /** `batchSize`: max claims checked per tick — one DoH request each, so this bounds the sweep. */
+  opts: { batchSize?: number } = {},
+): Promise<PublisherDomainSweepResult> {
+  const batchSize = opts.batchSize ?? BATCH_SIZES['publisher-domains'];
   const db = buildDatabase(env);
-  const pending = await db
+  // One row past the batch tells us whether the bound truncated.
+  const found = await db
     .select({ id: tenants.id, domain: tenants.publisherDomain })
     .from(tenants)
-    .where(and(
-      eq(tenants.publisherState, 'unverified'),
-      isNotNull(tenants.publisherDomain),
-      isNotNull(tenants.publisherVerificationToken),
-      ne(tenants.publisherDomain, ''),
-    ))
-    .limit(MAX_CLAIMS_PER_TICK);
+    .where(outstandingClaim())
+    .limit(batchSize + 1);
+  const pending = found.slice(0, batchSize);
+  let notReached = 0;
+  if (found.length > batchSize) {
+    const [total] = await db.select({ n: sql<number>`count(*)::int` }).from(tenants).where(outstandingClaim());
+    notReached = Math.max(0, (total?.n ?? found.length) - batchSize);
+  }
 
   let verified = 0;
-  let errors = 0;
-  for (const claim of pending) {
-    try {
+  const tally = await eachRow(
+    pending,
+    {
+      source: 'application/developer/domainVerification.ts',
+      operation: 'runPublisherDomainSweep',
+      describe: (claim) => ({ tenantId: claim.id, domain: claim.domain }),
+    },
+    async (claim) => {
       const result = await verifyPublisherDomain(db, env, claim.id);
       if (result.outcome === 'verified') verified++;
-    } catch (e) {
-      errors++;
-      reportCaughtError(e, {
-        source: 'application/developer/domainVerification.ts',
-        operation: 'runPublisherDomainSweep',
-        context: { logMessage: `[cron:publisher-domains] claim for tenant ${claim.id} (${claim.domain}) failed`, details: e },
-      });
-    }
-  }
-  return { pending: pending.length, verified, errors };
+    },
+  );
+  return { pending: pending.length, verified, errors: tally.failed, notReached };
 }

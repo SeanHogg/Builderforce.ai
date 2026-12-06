@@ -17,6 +17,7 @@ import { sql } from 'drizzle-orm';
 import { inTransaction, type Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { reportCaughtError, reportedFallback } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 import { bundlePrefix } from './knowledgeBundles';
 import { drizzleLedger, rowsOf } from './knowledgeLedger';
 import { r2KnowledgeSync } from './sync/knowledgeSyncBlobs';
@@ -100,15 +101,16 @@ async function sweepRemovedSources(db: Db, sync: ReturnType<typeof r2KnowledgeSy
   const byRoot = new Map<string, string[]>();
   for (const m of markers) byRoot.set(m.rootId, [...(byRoot.get(m.rootId) ?? []), m.sourceId]);
   const done: Array<{ rootId: string; sourceId: string }> = [];
-  for (const [rootId, ids] of byRoot) {
-    try {
-      await sync.deleteLegacySources(rootId, ids);
-      done.push(...ids.map((sourceId) => ({ rootId, sourceId })));
-    } catch (error) {
-      // kept: the marker stays and the next run retries
-      reportCaughtError(error, { source: 'application/knowledge/knowledgeSweep.ts', operation: 'deleteLegacySources', level: 'warning', context: { rootId } });
-    }
-  }
+  // A root whose delete throws is reported and kept: its marker stays and the next run retries.
+  await eachRow([...byRoot], {
+    source: 'application/knowledge/knowledgeSweep.ts',
+    operation: 'deleteLegacySources',
+    level: 'warning',
+    describe: ([rootId]) => ({ rootId }),
+  }, async ([rootId, ids]) => {
+    await sync.deleteLegacySources(rootId, ids);
+    done.push(...ids.map((sourceId) => ({ rootId, sourceId })));
+  });
   await ledger.sources.dropMarkers(done);
 }
 

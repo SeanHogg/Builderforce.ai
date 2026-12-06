@@ -53,6 +53,7 @@ import { buildRoleRunPayload, requestRoleRun, type RoleRunRequest } from '../kan
 import { composeDispatcherLabel } from '../runtime/dispatcherLabel';
 import { roleDisplayName } from '../kanban/roleCatalog';
 import { signalPendingWork } from '../operations/workIndicators';
+import { runningOperationKeys, triggerOperation } from '../operations/triggerOperation';
 import { createExecutionReadMemo } from '../runtime/executionReadMemo';
 import { currentRequestScope } from '../shared/requestScope';
 import { mutationCanTriggerLaneEntry, type LaneEntryInputs } from './laneEntryChange';
@@ -79,7 +80,7 @@ export { mutationCanTriggerLaneEntry, type LaneEntryInputs } from './laneEntryCh
  */
 function shouldSignalCronGate(requested: boolean | undefined): boolean {
   if (requested === false) return false;
-  return currentRequestScope()?.method !== 'CRON';
+  return currentRequestScope()?.method !== 'CRON' && runningOperationKeys().length === 0;
 }
 
 /**
@@ -326,7 +327,11 @@ export async function maybeAutoRunOnLaneEntry(
     // stranded-run case autonomousExecutionSweep exists to rescue. Never from the
     // fan-out itself (see shouldSignalCronGate). Best-effort KV put; the 30-min floor
     // sweep backstops a lost signal. See operations/workIndicators.ts.
-    if (shouldSignalCronGate(args.signalCronGate)) await signalPendingWork(env);
+    if (shouldSignalCronGate(args.signalCronGate)) {
+      await signalPendingWork(env);
+      // The event half: the same lane entry runs the backstop fan-out (a no-op inside an operation's own run).
+      void triggerOperation(env, undefined, 'auto-exec');
+    }
 
     // Hand the lane's agent + model to the single surface-aware dispatcher (the
     // `cloudAgentRef` payload key is the existing dispatch contract — the V2 agent
@@ -603,6 +608,8 @@ export async function routeLaneEntry(
       await args.onManagedBoard().catch((error) => {
         reportCaughtError(error, { source: 'application/swimlane/laneEntryTrigger.ts', operation: 'routeLaneEntry:managed' });
       });
+      // The manager pass re-ranks and assigns the backlog the lane entry just changed.
+      void triggerOperation(env, undefined, 'manager');
       return true;
     }
   }

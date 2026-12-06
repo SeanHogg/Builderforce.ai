@@ -87,7 +87,7 @@ export async function runTableVacuum(env: Env): Promise<TableVacuumResult> {
           source: 'application/maintenance/tableMaintenance.ts',
           operation: 'runTableVacuum',
           level: 'warning',
-          context: { logMessage: `[cron:db-vacuum] VACUUM (ANALYZE) ${entry.relation} failed on ${connection}`, details: { relation: entry.relation, connection } },
+          context: { logMessage: `VACUUM (ANALYZE) ${entry.relation} failed on ${connection}`, details: { relation: entry.relation, connection } },
         });
       }
     }
@@ -252,7 +252,7 @@ export async function runBloatReclaim(env: Env): Promise<BloatReclaimResult> {
         source: 'application/maintenance/tableMaintenance.ts',
         operation: 'runBloatReclaim',
         level: 'warning',
-        context: { logMessage: `[cron:db-reclaim] bloat measurement failed on ${connection}`, details: { connection } },
+        context: { logMessage: `bloat measurement failed on ${connection}`, details: { connection } },
       });
     }
   }
@@ -277,7 +277,7 @@ export async function runBloatReclaim(env: Env): Promise<BloatReclaimResult> {
         operation: 'runBloatReclaim',
         level: 'warning',
         context: {
-          logMessage: `[cron:db-reclaim] VACUUM (FULL, ANALYZE) ${target.relation} failed`,
+          logMessage: `VACUUM (FULL, ANALYZE) ${target.relation} failed`,
           details: { relation: target.relation, tableBytes: target.tableBytes, bloatBytes: target.bloatBytes },
         },
       });

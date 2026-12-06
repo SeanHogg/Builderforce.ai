@@ -28,6 +28,7 @@ import { verifyProviderWebhookSignature, normalizeWebhookPayload } from '../../a
 import { WEBHOOK_BOARD_PROVIDER_IDS, getBoardProviderMeta } from '../../application/boardsync/providerCatalog';
 import { ingestIncidentWebhook } from '../../application/boardsync/opsIngest';
 import { fireEventTriggers } from '../../application/workflow/eventTriggers';
+import { triggerOperation } from '../../application/operations/triggerOperation';
 
 export function createBoardWebhookRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
@@ -146,6 +147,8 @@ export function createBoardWebhookRoutes(db: Db): Hono<HonoEnv> {
     };
 
     const decision = await engine.applyInboundTicket(storedConn, ticket, normalized.originatedLocally);
+    // The inbound ticket landed: drain the reverse-sync outbox and poll what else is due (the event half of `board-sync`).
+    void triggerOperation(c.env as Env, undefined, 'board-sync');
     return c.json({ received: true, processed: true, decision: decision.decision, reason: decision.reason }, 200);
   });
 

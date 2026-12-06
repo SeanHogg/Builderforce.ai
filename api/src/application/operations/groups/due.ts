@@ -5,7 +5,8 @@
  * Every operation here is `manual`, and warns when it has not run for an hour.
  */
 import type { OperationDef } from '../operationRegistry';
-import { counted, described, NOTHING_TO_REPORT, tally } from '../operationResult';
+import { BATCH_SIZES } from '../batchSizes';
+import { counted, described, tally } from '../operationResult';
 import { HOUR_MS } from '../../../domain/shared/time';
 import { runMonitorSweep } from '../../monitoring/runMonitorSweep';
 import { runEscalationSweep } from '../../incident/runEscalationSweep';
@@ -79,7 +80,8 @@ export const DUE_OPERATIONS: readonly OperationDef[] = [
     description:
       'Advance every running sales `sequence` by whatever step each enrolled person is due — '
       + 'email, social post, or a task card for the manual channels. Stops on reply.',
-    run: async ({ env, db }) => tally(await runSequenceSweep(env, new Date(), db), ['sequences', 'sent', 'stopped', 'failed']),
+    batchSize: BATCH_SIZES['sequence-cadence'],
+    run: async ({ env, db, batchSize }) => tally(await runSequenceSweep(env, new Date(), db, { batchSize }), ['sequences', 'sent', 'stopped', 'failed']),
   },
   {
     key: 'social-publish', group: 'due', mode: 'manual', staleAfterMs: STALE_AFTER_MS,
@@ -101,9 +103,9 @@ export const DUE_OPERATIONS: readonly OperationDef[] = [
     key: 'wf-triggers', group: 'due', mode: 'manual', staleAfterMs: STALE_AFTER_MS,
     description: 'Fire due schedule/rss workflow triggers, then advance pending cloud workflows.',
     run: async ({ env }) => {
-      await runDueTriggers(env);
-      await processPendingCloudWorkflows(env);
-      return NOTHING_TO_REPORT;
+      const triggers = await runDueTriggers(env);
+      const workflows = await processPendingCloudWorkflows(env);
+      return counted({ due: triggers.due, fired: triggers.fired, errors: triggers.errors, workflows: workflows.workflows, tasks: workflows.tasks });
     },
   },
   {
@@ -114,8 +116,9 @@ export const DUE_OPERATIONS: readonly OperationDef[] = [
   {
     key: 'lens-snapshots', group: 'due', mode: 'manual', staleAfterMs: STALE_AFTER_MS,
     description: 'Capture the rolling month/quarter/year lens snapshots per tenant, most-owed tenants first; a failed capture backs its tenant off for one refresh interval.',
-    run: async ({ env, db }) => {
-      const r = await dueSnapshots(env, new Date(), db);
+    batchSize: BATCH_SIZES['lens-snapshots'],
+    run: async ({ env, db, batchSize }) => {
+      const r = await dueSnapshots(env, new Date(), db, { batchSize });
       return counted({ captured: r.captured, failedTenants: r.failedTenants });
     },
   },

@@ -52,7 +52,8 @@ import { ciOutcomeDeps } from './ciOutcomeDeps';
 import type { RuntimeService } from '../../application/runtime/RuntimeService';
 import { ingestForRepo, type IngestEvent } from '../../application/contributors/activityIngest';
 import { ALERT_EVENTS, ingestAlertWebhook } from '../../application/security/githubAlerts';
-import { signalPendingWork } from '../../application/operations/workIndicators';
+import { triggerOperation } from '../../application/operations/triggerOperation';
+import { githubEventOperations } from '../../application/operations/githubEventOperations';
 import { publishProjectStaffingChanged } from '../../application/swimlane/boardChangePublisher';
 import {
   completeDeltaTicketsOnMerge,
@@ -375,6 +376,7 @@ export function createGitHubWebhookRoutes(db: Db, runtimeService: RuntimeService
       // Post-ingest handling (dispatch, loop-guard telemetry, exhaustion, the merge-sweep wake-up)
       // is provider-independent — GitHub/GitLab/Bitbucket all go through this one helper.
       const res = await handleCiEventOutcome(ciOutcomeDeps(c, db, runtimeService), norm, 'github');
+      void triggerOperation(c.env as Env, undefined, githubEventOperations(event));
       return c.json({ received: true, ...res, autoFix: res.autoFix ? { dispatched: res.autoFixDispatched, attempt: res.autoFix.attempt } : undefined });
     }
 
@@ -479,11 +481,9 @@ export function createGitHubWebhookRoutes(db: Db, runtimeService: RuntimeService
         }
       }
 
-      // A PR entering or leaving the merge queue is work for `pr-merge`: signal the
-      // shared cron gate so it cannot wait for the 30-minute floor. Only those actions —
-      // labels, edits and pushes would otherwise wake every frequent sweep for nothing
-      // (see pullRequestActionSignalsSweep).
-      if (event === 'pull_request' && pullRequestActionSignalsSweep(p)) c.executionCtx.waitUntil(signalPendingWork(c.env as Env));
+      // The event half of the repo and pull-request operations: this webhook is what runs them. A PR entering or leaving the
+      // merge queue also runs the merge and conduct passes; labels and edits do not (see pullRequestActionSignalsSweep).
+      void triggerOperation(c.env as Env, undefined, githubEventOperations(event, { mergeQueueAction: event === 'pull_request' && pullRequestActionSignalsSweep(p) }));
       // A MERGE is also the moment a delta ticket's change actually shipped. The run
       // that recorded the delta left the change on a branch and never saw this merge,
       // so without it the ticket stays in review forever — the second half of

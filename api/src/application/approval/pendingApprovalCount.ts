@@ -23,6 +23,7 @@ import { approvals } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { isApprovalVisibleTo } from '../../domain/approval/selfOwned';
+import { effectiveApprovalStatus } from '../../domain/approval/approvalExpiry';
 import { DAY_MS } from '../../domain/shared/time';
 
 export interface PendingApprovalCount {
@@ -37,12 +38,14 @@ const PENDING_SCAN_CAP = 5000;
 
 export async function computePendingApprovalCount(db: Db, tenantId: number, viewerUserId: string | undefined): Promise<PendingApprovalCount> {
   const rows = await db
-    .select({ actionType: approvals.actionType, requestedBy: approvals.requestedBy, createdAt: approvals.createdAt })
+    .select({ actionType: approvals.actionType, requestedBy: approvals.requestedBy, createdAt: approvals.createdAt, expiresAt: approvals.expiresAt })
     .from(approvals)
     .where(scopedToTenant(approvals, tenantId, eq(approvals.status, 'pending')))
     .orderBy(desc(approvals.createdAt))
     .limit(PENDING_SCAN_CAP);
-  const visible = rows.filter((r) => isApprovalVisibleTo(r, viewerUserId));
+  // A request past its deadline is expired on read, so it is not part of the pending queue.
+  const now = new Date();
+  const visible = rows.filter((r) => isApprovalVisibleTo(r, viewerUserId) && effectiveApprovalStatus({ status: 'pending', expiresAt: r.expiresAt }, now) === 'pending');
   const since = Date.now() - RECENT_WINDOW_MS;
   const recentCreatedAt: string[] = [];
   for (const r of visible) {

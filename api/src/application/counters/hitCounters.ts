@@ -2,7 +2,9 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { ackCounters, bufferCounter, drainCounters, type CounterDelta, type CounterFallback, type CounterKv, type DrainedCounter } from '../../infrastructure/cache/counterBuffer';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import type { Env } from '../../env';
 import { deferPastResponse } from '../shared/requestScope';
+import { triggerOperation, triggerOperationFromScope } from '../operations/triggerOperation';
 
 /**
  * The approximate hit counters that used to be written inline on public reads:
@@ -162,4 +164,13 @@ export async function flushHitCounters(env: CounterKv, db: Db): Promise<number> 
   });
   await ackCounters(env, toDelete);
   return applied;
+}
+
+/**
+ * A read of a dashboard that shows these counters flushes the buffered ones first: the lazy half of
+ * `hit-counters` (throttled by the operation). Reads that carry no `env` take it from the request scope.
+ * Never throws; ignore the promise on a read path.
+ */
+export function flushPendingHitCounters(env?: Env): Promise<void> {
+  return env ? triggerOperation(env, undefined, 'hit-counters', 'lazy') : triggerOperationFromScope('hit-counters');
 }

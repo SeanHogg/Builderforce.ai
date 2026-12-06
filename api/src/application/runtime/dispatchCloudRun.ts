@@ -50,9 +50,11 @@ import type { Db } from '../../infrastructure/database/connection';
 import { executions, projectRepositories, projects, tasks } from '../../infrastructure/database/schema';
 import { deliverToPinnedHosts, getDispatchTargets, type DispatchMessage } from './hostDelivery';
 import { admissionOutcome, admissionRefusalOf, cloudStartRefusalOf, type CloudStartRefusal, admitCloudRun, preAdmitRun } from './dispatchAdmission';
+import { admitDispatchWindow } from './dispatchWindow';
 import type { DeferredParkRequest } from './deferredDispatch';
 import { submittingUserId } from './dispatcherLabel';
 import { isHostBoundRun } from './runHostBinding';
+import { triggerOperation } from '../operations/triggerOperation';
 
 export type ExecutionTaskRow = {
   id: number;
@@ -132,7 +134,7 @@ export function storedPayloadOf(execution: SubmittedExecution, fallback: string 
  * bare `null` has to invent a reason, and the one it invented (`no_agent`) sent a person
  * to staff a lane that was staffed. See {@link dispatchError}.
  */
-export type CloudDispatchRefusalReason = AutoRunReason | 'task_not_found' | 'dispatch_error' | 'concurrent_run_limit' | 'model_not_entitled' | 'agent_budget_exhausted' | 'ticket_branch_unavailable';
+export type CloudDispatchRefusalReason = AutoRunReason | 'task_not_found' | 'dispatch_error' | 'concurrent_run_limit' | 'dispatch_window_full' | 'model_not_entitled' | 'agent_budget_exhausted' | 'ticket_branch_unavailable';
 
 /** The refusals a person directing a run may NOT override: billing entitlements, and the
  *  workspace's own execution switch — none of them is backpressure, so a human click
@@ -169,6 +171,8 @@ function refuse(reason: CloudDispatchRefusalReason, detail?: string | null): Clo
       ? 'No run: the dispatcher failed before a run could be created. The error above is the reason; it is not a configuration or entitlement problem.'
       : reason === 'concurrent_run_limit'
         ? 'No run yet: the workspace is at its plan\'s concurrent cloud-run limit.' // built by `admissionOutcome`
+        : reason === 'dispatch_window_full'
+        ? 'No run yet: the workspace has started its limit of runs in the dispatch window.' // built by `admissionOutcome`
         : reason === 'model_not_entitled'
           ? 'No run: the pinned model is not entitled for this workspace.'
           : reason === 'agent_budget_exhausted'
@@ -227,6 +231,8 @@ export async function dispatchCloudRunForTask(
     onSubmitted?: (executionId: number) => Promise<void>;
   },
 ): Promise<CloudDispatchOutcome> {
+  // A dispatch is when stranded executions are failed so they stop holding capacity: the lazy half of `exec-reaper` (throttled by the operation).
+  void triggerOperation(env, undefined, 'exec-reaper', 'lazy');
   const [taskRow] = await db
     .select({
       id: tasks.id, title: tasks.title, description: tasks.description,
@@ -402,6 +408,13 @@ export async function dispatchCloudRunForTask(
       });
       return refuse(backoff.blockedBy, `${backoff.consecutiveFailures} consecutive failed run(s).`);
     }
+
+    // (2b) DISPATCH WINDOW — the tenant's ceiling on event-triggered dispatch, held across
+    // triggers (no tick owns a budget any more). Taken LAST among the pre-row refusals, so a
+    // dispatch that was going to be refused anyway never spends a slot. A person's Run now
+    // (`force`) skips it; the refusal is admission, so the ticket is retried when it reopens.
+    const windowFull = await admitDispatchWindow(env, params.tenantId);
+    if (windowFull) return admissionOutcome(env, db, windowFull, admissionCtx);
   }
 
   // A per-run pinned host (e.g. an approved high-priority on-prem run) overrides

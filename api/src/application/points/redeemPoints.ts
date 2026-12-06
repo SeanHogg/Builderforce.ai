@@ -34,6 +34,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { signalPendingWork } from '../operations/workIndicators';
 import { grantAiCredits } from './aiCredits';
 import { pointsBalance, writePointsEntry } from './pointsLedger';
+import { triggerOperation } from '../operations/triggerOperation';
 import { readPointsProfile } from './pointsProfile';
 import {
   getRedemptionSku,
@@ -85,6 +86,8 @@ export async function redeemPoints(
   db: Db, env: Env,
   input: { tenantId: number; userId: string; skuId: string },
 ): Promise<RedeemResult> {
+  // The next redemption also finishes earlier ones whose reward never landed: the lazy half of `points-redemption-retry`.
+  void triggerOperation(env, undefined, 'points-redemption-retry', 'lazy');
   const sku = getRedemptionSku(input.skuId);
   if (!sku) return { ok: false, reason: 'unknown_sku' };
   if (!isRedemptionAvailable(sku.kind)) return { ok: false, reason: 'unavailable' };

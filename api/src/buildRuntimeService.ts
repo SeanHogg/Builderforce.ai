@@ -28,6 +28,7 @@ import { routeLaneEntry } from './application/swimlane/laneEntryTrigger';
 import { resolveNextTaskStatus, resolveRunningTaskStatus } from './application/swimlane/nextLane';
 import { ChatTicketService } from './application/brain/ChatTicketService';
 import { attributeRunToManifest } from './application/kanban/attributeRunToManifest';
+import { triggerOperation } from './application/operations/triggerOperation';
 import { coordinateCompletedStage } from './application/manager/coordinateTicket';
 import { findCanonicalBoard } from './application/swimlane/canonicalBoard';
 import { resolvePolicyGates } from './application/governance/policyPackService';
@@ -94,7 +95,11 @@ export function buildRuntimeService(env: Env, db: Db): RuntimeService {
     // it ran AS participated on the ticket's manifest (linked to the execution), then
     // attests what that finished run MEANS — producer credit written to the sign-off
     // ledger, or a reviewer's non-answer counted toward escalation. Best-effort.
-    onRunFinalized: (info) => attributeRunToManifest(env, db, info),
+    // A run settling frees dispatch capacity and may leave work behind: the event half of `auto-exec` and `deferred-dispatch`.
+    onRunFinalized: async (info) => {
+      await attributeRunToManifest(env, db, info);
+      void triggerOperation(env, undefined, ['auto-exec', 'deferred-dispatch']);
+    },
     onManagedRunStatus: async (info) => {
       const board = await findCanonicalBoard(db, info.projectId, info.tenantId);
       if (!board?.lifecycleManaged) return { managed: false, toStatus: info.fromStatus };

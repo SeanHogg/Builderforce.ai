@@ -12,9 +12,10 @@
 import type { Env } from '../../../env';
 import type { OperationDef } from '../operationRegistry';
 import { counted, described, NOTHING_TO_REPORT, tally } from '../operationResult';
-import { DAY_MS } from '../../../domain/shared/time';
+import { DAY_MS, HOUR_MS, MINUTE_MS } from '../../../domain/shared/time';
 import { runRetentionPurge } from '../../maintenance/retentionPurge';
 import { runBloatReclaim, runTableVacuum } from '../../maintenance/tableMaintenance';
+import { runTenantStorageUsage } from '../../storage/tenantStorageUsageOperation';
 import { describeStoragePressure, runStoragePressureSweep } from '../../maintenance/storagePressure';
 import { sweepKnowledgeStorage } from '../../knowledge/knowledgeSweep';
 import { sweepAllUnrecalledFactDecay } from '../../llm/projectFactsDecay';
@@ -83,6 +84,14 @@ export const MAINTENANCE_OPERATIONS: readonly OperationDef[] = [
     },
   },
   {
+    key: 'tenant-storage-usage', group: 'maintenance', mode: 'manual',
+    // Measures every tenant's stored data and appends it; the cap guard enforces against the newest
+    // measurement and the owners who crossed 80% / 100% are mailed. Resumable: a run that stops at its
+    // budget reports `pending` and an operator runs it again.
+    description: "Measure each workspace's stored data against its plan allowance, record it, and mail owners who cross 80% and 100%.",
+    run: async ({ env, db }) => runTenantStorageUsage({ env, db }),
+  },
+  {
     key: 'knowledge-storage', group: 'maintenance', mode: 'manual',
     description: 'Sweep pack sync storage: orphan extracted bundles past a day with no index row, and expired staged parts.',
     run: async ({ env, db }) => {
@@ -136,19 +145,19 @@ export const MAINTENANCE_OPERATIONS: readonly OperationDef[] = [
     key: 'replay-prescriptions', group: 'maintenance', mode: 'manual', after: 'proof-verdicts',
     // The rules read the representatives, the regressions and the proof grades the two above just wrote.
     description: 'Insights: run the prescription rules per site, draft the top fixes (shared AI budget), and measure the fixes people applied.',
-    run: async ({ env, db }) => tally(await runPrescriptionSweep(env, db), ['sites', 'created', 'refreshed', 'prescribed', 'verified']),
+    run: async ({ env, db }) => tally(await runPrescriptionSweep(env, db), ['sites', 'created', 'refreshed', 'prescribed', 'verified', 'notReached']),
   },
 
   // ── lazy: the read or next write does it ──────────────────────────────────────────────────
   {
-    key: 'passkey-challenges', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/auth/PasskeyService.ts',
+    key: 'passkey-challenges', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/auth/PasskeyService.ts', minIntervalMs: HOUR_MS,
     // The insert of the next challenge deletes the expired rows. Consumed rows are deliberately not
     // swept: a burst of consumed-then-failed challenges is evidence.
     description: 'Drop expired WebAuthn challenges so the sign-in path reads a small table.',
     run: async ({ db }) => counted({ removed: await purgeExpiredPasskeyChallenges(db) }),
   },
   {
-    key: 'exec-reaper', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/runtime/dispatchCloudRun.ts',
+    key: 'exec-reaper', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/runtime/dispatchCloudRun.ts', minIntervalMs: 5 * MINUTE_MS,
     description: 'Fail executions stranded in running/pending by a crashed host or dropped dispatch (on execution read and before dispatch).',
     run: async ({ env, db }) => {
       await reapStaleExecutions(env, Date.now(), db);
@@ -156,18 +165,18 @@ export const MAINTENANCE_OPERATIONS: readonly OperationDef[] = [
     },
   },
   {
-    key: 'ceremonies-reap', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/presentation/routes/ceremonyRoutes.ts',
+    key: 'ceremonies-reap', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/presentation/routes/ceremonyRoutes.ts', minIntervalMs: 5 * MINUTE_MS,
     description: 'Close ceremony sessions nobody closed — one live session per board+kind blocks the next (when the next session opens).',
     run: async ({ env, db }) => tally(await runCeremonyReaper(env, db), ['due', 'completed', 'abandoned', 'errors']),
   },
   {
-    key: 'execution-lifecycle-outbox', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/infrastructure/repositories/AuditRepository.ts',
+    key: 'execution-lifecycle-outbox', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/activity/activityLog.ts', minIntervalMs: MINUTE_MS,
     // The outbox drains on save, and on activity-log read for rows a direct SQL writer left behind.
     description: 'Project durable execution lifecycle events (submitted/running/completed/failed) into the tenant activity log.',
     run: async ({ env, db }) => tally(await drainExecutionLifecycleOutbox(env, db, { limit: 500 }), ['claimed', 'projected', 'retried', 'dead']),
   },
   {
-    key: 'approval-expiry', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/approval/approvalQueue.ts',
+    key: 'approval-expiry', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/approval/approvalQueue.ts', minIntervalMs: 10 * MINUTE_MS,
     description: 'Expire pending approvals past their deadline and escalate (status is computed on read).',
     run: async ({ env, db }) => {
       const r = await runApprovalExpirySweep(env, db);
@@ -175,17 +184,17 @@ export const MAINTENANCE_OPERATIONS: readonly OperationDef[] = [
     },
   },
   {
-    key: 'hit-counters', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/counters/hitCounters.ts',
+    key: 'hit-counters', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/counters/hitCounters.ts', minIntervalMs: 5 * MINUTE_MS,
     description: 'Apply buffered skill-download, agent-package, enrichment-hit and landing view/conversion counters to Postgres in one statement per kind (flushed when the dashboards that show them are read).',
     run: async ({ env, db }) => counted({ applied: await flushHitCounters(env, db) }),
   },
   {
-    key: 'stage-sandbox-reap', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/marketplace/stageSandboxRuns.ts',
+    key: 'stage-sandbox-reap', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/marketplace/stageSandboxRuns.ts', minIntervalMs: 5 * MINUTE_MS,
     description: 'Retire stage-sandbox runs left `running` past their heartbeat so their capacity is released (on the next dispatch; the container sleepAfter is the backstop).',
     run: async ({ db }) => counted({ reaped: await reapStaleStageSandboxRuns(db) }),
   },
   {
-    key: 'preview-eviction', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/runtime/previewSessions.ts',
+    key: 'preview-eviction', group: 'maintenance', mode: 'lazy', triggeredBy: 'api/src/application/runtime/previewSessions.ts', minIntervalMs: 5 * MINUTE_MS,
     description: 'Stop container instances held open by a live preview nobody is watching (on the next dispatch and preview read).',
     run: async ({ env, db }) => counted({ evicted: (await sweepIdlePreviews(env, db)).evicted }),
   },

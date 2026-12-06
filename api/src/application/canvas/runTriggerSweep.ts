@@ -49,9 +49,10 @@ import type { Db } from '../../infrastructure/database/connection';
 import { creationSessionObjects, creationSessions } from '../../infrastructure/database/schema';
 import type { Env } from '../../env';
 import { recordActivity } from '../activity/activityLog';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
-/**
- * How many boards one pass will evaluate.
+/*
+ * How many boards one pass evaluates is `batchSize` (default `BATCH_SIZES['canvas-triggers']`).
  *
  * A ceiling rather than a page cursor because the sweep is idempotent and daily: a
  * workspace beyond this is evaluated on the next tick, which is a delay, while an
@@ -59,7 +60,6 @@ import { recordActivity } from '../activity/activityLog';
  * shows up in the sweep's log line instead of looking like full coverage — the "no silent
  * caps" rule.
  */
-const MAX_SESSIONS_PER_PASS = 500;
 
 /** Beyond this a board is not a board, and loading all of it to find six triggers is
  *  waste. Matches the canvas's own practical ceiling. */
@@ -78,7 +78,7 @@ export interface TriggerSweepResult {
   resolved: number;
   /** Triggers that could not be evaluated (no watched object, no deadline, no value). */
   unbound: number;
-  /** Boards left for the next tick because of {@link MAX_SESSIONS_PER_PASS}. */
+  /** Boards left for the next tick because of the batch size. */
   skipped: number;
 }
 
@@ -138,7 +138,8 @@ export function describeTransition(resolved: ResolvedTrigger, breached: boolean)
  * day produces no rows and no activity — which is what lets the operator force-run it
  * from `POST /api/admin/cron/:target` to check a fix without polluting the ledger.
  */
-export async function runTriggerSweep(env: Env, db: Db): Promise<TriggerSweepResult> {
+export async function runTriggerSweep(env: Env, db: Db, opts: { batchSize?: number } = {}): Promise<TriggerSweepResult> {
+  const batchSize = opts.batchSize ?? BATCH_SIZES['canvas-triggers'];
   const empty: TriggerSweepResult = { boards: 0, evaluated: 0, changed: 0, breached: 0, resolved: 0, unbound: 0, skipped: 0 };
 
   // 1 — the sessions that actually hold a trigger. Everything else costs nothing.
@@ -147,12 +148,12 @@ export async function runTriggerSweep(env: Env, db: Db): Promise<TriggerSweepRes
     .from(creationSessions)
     .innerJoin(creationSessionObjects, eq(creationSessionObjects.sessionId, creationSessions.id))
     .where(and(eq(creationSessions.status, 'active'), eq(creationSessionObjects.kind, 'trigger')))
-    .limit(MAX_SESSIONS_PER_PASS + 1);
+    .limit(batchSize + 1);
 
   if (!sessionRows.length) return empty;
 
-  const skipped = Math.max(0, sessionRows.length - MAX_SESSIONS_PER_PASS);
-  const sessions = sessionRows.slice(0, MAX_SESSIONS_PER_PASS);
+  const skipped = Math.max(0, sessionRows.length - batchSize);
+  const sessions = sessionRows.slice(0, batchSize);
   const sessionIds = sessions.map((row) => row.id);
 
   // 2 — every object on those boards, in ONE statement. A per-session query here would be

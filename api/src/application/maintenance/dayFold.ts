@@ -98,7 +98,7 @@ export async function foldDaysBefore(
         source: spec.source,
         operation: spec.operation,
         level: 'warning',
-        context: { logMessage: `[cron:retention] ${spec.relation} fold left ${day} raw`, details: { relation: spec.relation, day } },
+        context: { logMessage: `${spec.relation} fold left ${day} raw`, details: { relation: spec.relation, day } },
       });
     }
   }

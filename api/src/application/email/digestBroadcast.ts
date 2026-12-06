@@ -11,7 +11,7 @@
  *   - memory and query cost are bounded by the page size, not the user base;
  *   - a Worker eviction mid-send RESUMES: the next invocation carrying the same `runKey` finds
  *     the open run, reads its cursor and continues (no re-mailing of those already sent);
- *   - a run stops at its per-invocation ceiling (`maxSends`, default `MAX_SENDS_PER_RUN`) and stays
+ *   - a run stops at its per-invocation ceiling (`maxSends`, default `BATCH_SIZES['release-digest']`) and stays
  *     `running`, so a large audience is drained across invocations instead of blowing the Resend
  *     rate window or the Worker CPU / subrequest budget.
  *
@@ -34,6 +34,7 @@
 import { and, asc, desc, eq, gt, isNotNull, like, lte, ne, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { releaseDigestRuns, users } from '../../infrastructure/database/schema';
+import { BATCH_SIZES } from '../operations/batchSizes';
 
 const SEND_BATCH_SIZE = 10;
 
@@ -43,11 +44,10 @@ const AUDIENCE_PAGE_SIZE = 100;
 /**
  * The Resend ceiling, expressed where it is spent. Every recipient is one request, so a run
  * paces itself (no more than `SENDS_PER_SECOND` leave per second) and stops after
- * `MAX_SENDS_PER_RUN`. The stop is the important half: pacing alone would make one invocation
+ * `BATCH_SIZES['release-digest']`. The stop is the important half: pacing alone would make one invocation
  * run for hours and hit the Worker wall clock instead of Resend's rate window.
  */
 const SENDS_PER_SECOND = 8;
-const MAX_SENDS_PER_RUN = 2_000;
 
 /** Milliseconds one batch of `SEND_BATCH_SIZE` must not finish faster than. */
 const MIN_BATCH_INTERVAL_MS = Math.ceil((SEND_BATCH_SIZE / SENDS_PER_SECOND) * 1_000);
@@ -75,7 +75,7 @@ export interface DigestBroadcastParams {
   sendToRecipient: (recipient: DigestRecipient) => Promise<DigestSendOutcome>;
   /** Called once, only when the audience was fully drained, before the run is closed. */
   onComplete?: () => Promise<void>;
-  /** Per-invocation ceiling in recipients (clamped to `MAX_SENDS_PER_RUN`). */
+  /** Per-invocation ceiling in recipients (clamped to `BATCH_SIZES['release-digest']`). */
   maxSends?: number;
   /** Ceiling on the run's cumulative sent + failed; reaching it closes the run (see header). */
   totalSendCap?: number;
@@ -108,7 +108,7 @@ export interface DigestBroadcastResult {
 
 export async function runDigestBroadcast(params: DigestBroadcastParams): Promise<DigestBroadcastResult> {
   const { db, runKey, contentIds, sendToRecipient, onComplete, onCapReached, totalSendCap } = params;
-  const perRun = Math.min(Math.max(params.maxSends ?? MAX_SENDS_PER_RUN, 0), MAX_SENDS_PER_RUN);
+  const perRun = Math.min(Math.max(params.maxSends ?? BATCH_SIZES['release-digest'], 0), BATCH_SIZES['release-digest']);
   const startAfter = params.startAfterUserId ?? null;
   const run = await openOrResumeRun(db, runKey, contentIds, startAfter, params.abandonStaleKeyPrefix);
 

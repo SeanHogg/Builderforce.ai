@@ -27,6 +27,7 @@ import { recordActivity, resolveHumanActor } from '../activity/activityLog';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { recordApprovalDecisionEvidence } from '../activity/executionEvidence';
 import { sendSlackNotification } from './approvalNotifier';
+import { effectiveApprovalStatus } from '../../domain/approval/approvalExpiry';
 import { relayApprovalEvent, type ApprovalEnv } from './requestApproval';
 import { approvalDecisionHandlerFor, type ApprovalDecisionStatus, type ApprovalRow } from './approvalDecisionHandlers';
 
@@ -154,7 +155,7 @@ export async function decideApproval(db: Db, env: ApprovalEnv, input: DecideAppr
     }
   }
 
-  if (existing.status !== 'pending') return { ok: false, httpStatus: 409, error: 'Request is not pending' };
+  if (effectiveApprovalStatus(existing) !== 'pending') return { ok: false, httpStatus: 409, error: 'Request is not pending' };
 
   const kind = normalizeRequestKind(existing.kind);
   if (status === 'answered' && !isAnswerableKind(kind)) {

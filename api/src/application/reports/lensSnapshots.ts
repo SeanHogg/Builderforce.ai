@@ -1,4 +1,5 @@
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
+import { BATCH_SIZES } from '../operations/batchSizes';
 /**
  * Annual-calendar cadence — periodic LENS snapshots (monthly / quarterly / annual
  * reviews) captured on the same cron sweep pattern as {@link runDueReports}.
@@ -202,8 +203,6 @@ export async function captureLensSnapshot(
 
 // ── the cron sweep (mirrors runDueReports) ──────────────────────────────────────
 
-/** Bound the per-tick fan-out so a big install can't run away. */
-const MAX_TENANTS_PER_TICK = 100;
 /** Don't recompute a rolling snapshot more often than this (bounds compute cost;
  *  a closed period is already frozen and never re-swept). */
 const REFRESH_MS = 6 * HOUR_MS;
@@ -245,7 +244,7 @@ export function activeBackoff(raw: BackoffMap | null, nowMs: number): BackoffMap
  * owe a (lens, period) snapshot fresher than REFRESH_MS, ordered by how few fresh ones
  * they hold (never-captured first) and then by id. A tenant that is captured stops
  * qualifying, so the window moves on and every tenant is reached within
- * ceil(owing tenants / MAX_TENANTS_PER_TICK) active ticks. Backed-off tenants are
+ * ceil(owing tenants / BATCH_SIZES['lens-snapshots']) active ticks. Backed-off tenants are
  * excluded so a persistently failing tenant cannot occupy a slot either.
  *
  * Split out and synchronous so the rendered SQL can be asserted without a connection.
@@ -255,7 +254,7 @@ export function owingTenantsQuery(
   periods: readonly string[],
   freshCutoff: Date,
   excludeTenantIds: readonly number[],
-  limit: number = MAX_TENANTS_PER_TICK,
+  limit: number = BATCH_SIZES['lens-snapshots'],
 ) {
   const expected = periods.length * SNAPSHOTABLE_LENSES.length;
   // Served by the (tenant_id, lens, period) unique index.
@@ -287,6 +286,7 @@ export async function dueSnapshots(
   env: Env,
   now: Date = new Date(),
   db: Db = buildDatabase(env),
+  opts: { batchSize?: number } = {},
 ): Promise<{ captured: number; failedTenants: number }> {
   const periods = rollingPeriods(now).map((p) => p.period);
   const nowMs = now.getTime();
@@ -296,7 +296,7 @@ export async function dueSnapshots(
   const backoff = activeBackoff(storedBackoff, nowMs);
   let backoffChanged = Object.keys(backoff).length !== Object.keys(storedBackoff ?? {}).length;
 
-  const tenantRows = await owingTenantsQuery(db, periods, freshCutoff, Object.keys(backoff).map(Number));
+  const tenantRows = await owingTenantsQuery(db, periods, freshCutoff, Object.keys(backoff).map(Number), opts.batchSize);
   let captured = 0;
   let failedTenants = 0;
 
@@ -315,22 +315,24 @@ export async function dueSnapshots(
     const fresh = new Set(existing.map((r) => `${r.tenantId}:${r.lens}:${r.period}`));
 
     for (const tenantId of tenantIds) {
-      let failed = false;
-      for (const period of periods) {
-        for (const lens of SNAPSHOTABLE_LENSES) {
-          if (fresh.has(`${tenantId}:${lens}:${period}`)) continue;
-          try {
-            await captureLensSnapshot(db, tenantId, lens, period, now);
-            captured += 1;
-          } catch (err) {
-            failed = true;
-            reportCaughtError(err, { source: "application/reports/lensSnapshots.ts", operation: "dueSnapshots", context: { logMessage: '[cron:lens-snapshots] capture failed; tenant backed off for one refresh interval', details: { tenantId, lens, period } } });
-          }
-        }
-      }
+      const owed = periods.flatMap((period) =>
+        SNAPSHOTABLE_LENSES.filter((lens) => !fresh.has(`${tenantId}:${lens}:${period}`)).map((lens) => ({ lens, period })),
+      );
+      const tally = await eachRow(
+        owed,
+        {
+          source: 'application/reports/lensSnapshots.ts',
+          operation: 'dueSnapshots',
+          describe: ({ lens, period }) => ({ logMessage: 'capture failed; tenant backed off for one refresh interval', details: { tenantId, lens, period } }),
+        },
+        async ({ lens, period }) => {
+          await captureLensSnapshot(db, tenantId, lens, period, now);
+        },
+      );
+      captured += tally.processed;
       // The lenses that DID capture are fresh on their own; the backoff only stops the
       // failed ones being retried — and re-logged — on every tick until REFRESH_MS.
-      if (failed) {
+      if (tally.failed > 0) {
         failedTenants += 1;
         backoff[String(tenantId)] = nowMs + REFRESH_MS;
         backoffChanged = true;

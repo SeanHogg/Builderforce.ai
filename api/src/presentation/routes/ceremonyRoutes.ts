@@ -31,6 +31,7 @@ import { reportCaughtError } from '../../application/observability/caughtErrorRe
 import { Hono, type Context } from 'hono';
 import { and, desc, eq, lt, ne } from 'drizzle-orm';
 import type { Env, HonoEnv } from '../../env';
+import { triggerOperation } from '../../application/operations/triggerOperation';
 import type { Db } from '../../infrastructure/database/connection';
 import { requireRole } from '../middleware/authMiddleware';
 import { TenantRole } from '../../domain/shared/types';
@@ -254,6 +255,9 @@ export function createCeremonyRoutes(db: Db): Hono<HonoEnv> {
     const body = await parseBody(c, StartSessionBody);
     const kind = body.kind ?? 'standup';
     if (!body.projectId) return c.json({ error: 'projectId is required' }, 400);
+
+    // One live session per board+kind blocks the next: close the ones nobody closed first (lazy `ceremonies-reap`, throttled by the operation).
+    await triggerOperation(c.env as Env, undefined, 'ceremonies-reap', 'lazy');
 
     // Idempotent start: return the existing live session for this board+kind.
     const [existing] = await db.select().from(ceremonySessions).where(and(

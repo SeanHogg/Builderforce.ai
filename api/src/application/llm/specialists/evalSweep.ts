@@ -23,6 +23,7 @@ import type { Env } from '../../../env';
 import type { Db } from '../../../infrastructure/database/connection';
 import { invalidateCached } from '../../../infrastructure/cache/readThroughCache';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
+import { eachRow } from '../../operations/eachRow';
 import type { EvalJudge } from '../../eval/semanticEval';
 import { llmProxyForPlan, readProxyChoice } from '../LlmProxyService';
 import type { ChatCompletionRequest } from '../proxyTypes';
@@ -89,16 +90,16 @@ export async function runSpecialistEvalSweep(
   const deadline = Date.now() + budgetMs;
   const jobs: SpecialistJobOutcome[] = [];
   let changed = false;
-  for (const job of SPECIALIST_JOBS) {
-    try {
-      const outcome = await evaluateJob(db, job, ports, deadline);
-      // A renewal re-scores an active row, which can change which model routing picks.
-      if (outcome.verdicts.some((v) => v.change === 'admitted' || v.change === 'revoked' || v.change === 'renewed')) changed = true;
-      jobs.push(outcome);
-    } catch (error) {
-      reportCaughtError(error, { source: 'application/llm/specialists/evalSweep.ts', operation: 'evaluateJob', context: { jobId: job.id } });
-    }
-  }
+  await eachRow(SPECIALIST_JOBS, {
+    source: 'application/llm/specialists/evalSweep.ts',
+    operation: 'evaluateJob',
+    describe: (job) => ({ jobId: job.id }),
+  }, async (job) => {
+    const outcome = await evaluateJob(db, job, ports, deadline);
+    // A renewal re-scores an active row, which can change which model routing picks.
+    if (outcome.verdicts.some((v) => v.change === 'admitted' || v.change === 'revoked' || v.change === 'renewed')) changed = true;
+    jobs.push(outcome);
+  });
   if (changed) await invalidateCached(env, SPECIALIST_ADMISSIONS_CACHE_KEY);
   return { skipped: false, jobs };
 }

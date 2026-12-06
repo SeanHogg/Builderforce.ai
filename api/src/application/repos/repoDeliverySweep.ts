@@ -1,5 +1,6 @@
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
+import { BATCH_SIZES } from '../operations/batchSizes';
 /**
  * The repo-delivery sweep — probes every due connected repo and persists its verdict
  * (the per-provider readers and the store live in `repoDelivery.ts`).
@@ -38,9 +39,6 @@ export interface RepoDeliverySweepResult {
   errors: number;
 }
 
-/** Max repos probed per tick — bounds the sweep's subrequest budget. A repo past the
- *  cap is not degraded: it is simply next in the rotation. */
-const MAX_REPOS_PER_TICK = 25;
 /**
  * Re-probe a repo at most this often.
  *
@@ -79,10 +77,15 @@ export function repoDeliveryVerdictChanged(prev: StoredVerdictColumns | null, ne
     || prevBuildAt !== nextBuildAt;
 }
 
-/** Probe every due connected repo and persist its verdict. Safe on every tick. */
+/**
+ * Probe every due connected repo and persist its verdict. Safe on every tick.
+ * `opts.batchSize` bounds the repos probed per tick (the sweep's subrequest budget); a repo past it
+ * is not degraded, it is simply next in the rotation.
+ */
 export async function runRepoDeliverySweep(
   env: Env,
   db: Db = buildDatabase(env),
+  opts: { batchSize?: number } = {},
 ): Promise<RepoDeliverySweepResult> {
   const secret = integrationCredentialSecret(env);
   const now = Date.now();
@@ -118,29 +121,25 @@ export async function runRepoDeliverySweep(
     id: (r) => r.id,
     fallback: (r) => r.probedAt,
     intervalMs: REPO_DELIVERY_PROBE_INTERVAL_MS,
-    limit: MAX_REPOS_PER_TICK,
+    limit: opts.batchSize ?? BATCH_SIZES['repo-delivery'],
     now,
   });
 
-  let probed = 0;
-  let errors = 0;
-  for (const repo of due) {
-    try {
+  const tally = await eachRow(
+    due,
+    {
+      source: 'application/repos/repoDeliverySweep.ts',
+      operation: 'runRepoDeliverySweep',
+      describe: (repo) => ({ repoId: repo.id, repo: `${repo.owner}/${repo.repo}`, tenantId: repo.tenantId }),
+    },
+    async (repo) => {
       const verdict = await probeRepoDelivery(env, db, secret, repo.tenantId, repo.id);
       // The column write rides ONLY a real verdict change; an unchanged probe is a
       // KV stamp and nothing else.
       if (repoDeliveryVerdictChanged(repo, verdict)) await storeRepoDelivery(db, repo.tenantId, repo.id, verdict);
       stamps.stamp(repo.id);
-      probed++;
-    } catch (e) {
-      errors++;
-      reportCaughtError(e, {
-        source: 'application/repos/repoDeliverySweep.ts',
-        operation: 'runRepoDeliverySweep',
-        context: { logMessage: `[cron:repo-delivery] repo ${repo.id} (${repo.owner}/${repo.repo}) failed`, details: e },
-      });
-    }
-  }
+    },
+  );
   await stamps.save();
-  return { due: due.length, probed, errors };
+  return { due: due.length, probed: tally.processed, errors: tally.failed };
 }

@@ -1,4 +1,5 @@
 import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
 /**
  * Scheduled report dispatcher — the cron consumer that makes report_schedules
  * actually fire. For each due schedule it generates the report via an injected
@@ -77,7 +78,14 @@ export async function runDueReports(env: Env, generate: ScheduledReportGenerator
 
   const due = await selectDue(db, REPORT_SCHEDULES, now);
 
-  for (const s of due) {
+  await eachRow(
+    due,
+    {
+      source: 'application/reports/runDueReports.ts',
+      operation: 'runDueReports',
+      describe: (s) => ({ logMessage: 'generate/send failed', details: s.id }),
+    },
+    async (s) => {
     try {
       const recipients = parseRecipients(s.recipients);
       if (recipients.length > 0) {
@@ -102,20 +110,21 @@ export async function runDueReports(env: Env, generate: ScheduledReportGenerator
           }
         }
       }
-    } catch (err) {
-      reportCaughtError(err, { source: "application/reports/runDueReports.ts", operation: "runDueReports", context: { logMessage: '[cron:reports] generate/send failed', details: s.id } });
+    } finally {
+      // Advance the watermark regardless of success so a failing schedule paces out
+      // (it retries on its next cadence, not every tick). A generate/send failure
+      // propagates to `eachRow` (reported) once this has run.
+      try {
+        await rearmSchedule(db, REPORT_SCHEDULES, s, {
+          now,
+          armed: { nextRunAt: computeNextRun(s.schedule, s.deliveryHour, now), invalid: false },
+        });
+      } catch (err) {
+        reportCaughtError(err, { source: "application/reports/runDueReports.ts", operation: "runDueReports", context: { logMessage: 'watermark update failed', details: s.id } });
+      }
     }
-    // Advance the watermark regardless of success so a failing schedule paces out
-    // (it retries on its next cadence, not every tick).
-    try {
-      await rearmSchedule(db, REPORT_SCHEDULES, s, {
-        now,
-        armed: { nextRunAt: computeNextRun(s.schedule, s.deliveryHour, now), invalid: false },
-      });
-    } catch (err) {
-      reportCaughtError(err, { source: "application/reports/runDueReports.ts", operation: "runDueReports", context: { logMessage: '[cron:reports] watermark update failed', details: s.id } });
-    }
-  }
+    },
+  );
 
   return { processed: due.length };
 }

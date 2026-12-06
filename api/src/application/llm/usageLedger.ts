@@ -31,6 +31,7 @@ import { IDEMPOTENCY_KEY_MAX_LENGTH } from '../shared/idempotentReplay';
 import { loadTenantProviderRows } from './tenantProviderRows';
 import { computeCostMillicents, type UsageSurface } from '@builderforce/spend-contract';
 import { COST_LEVER_ARMS_KEY, costLeverArmsStamp } from '../costMetrics/leverArms';
+import { triggerOperation } from '../operations/triggerOperation';
 
 /** The cache-tier multipliers and the per-call cost rule (millicents, cache tiers
  *  discounted, 0 for an unpriced model) are the shared cost rule in
@@ -482,6 +483,8 @@ export function storedIdempotencyKey(key: string | null | undefined, syncImport:
 export async function recordUsageRow(db: Db, env: Env, row: RecordUsageRow): Promise<void> {
   try {
     await writeUsageRow(db, env, row);
+    // The usage write is the only thing that can cross a spend threshold; the operation throttles itself (`minIntervalMs`).
+    void triggerOperation(env, undefined, 'cost-alerts');
   } catch (error) { /* never let usage logging fail the request */
     reportCaughtError(error, { source: "application/llm/usageLedger.ts", operation: "recordUsageRow" });
   }

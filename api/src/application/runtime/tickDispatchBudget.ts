@@ -25,9 +25,15 @@
  * Reserve-then-dispatch, never dispatch-then-count: a sweep must take the slot
  * BEFORE starting work, or two sweeps racing on the same tenant both see room.
  */
+import { TENANT_DISPATCHES_PER_WINDOW } from '../ratelimit/tenantWindows';
 
-/** Per-tenant ceiling across ALL dispatching sweeps in a single cron tick. */
-export const MAX_TENANT_DISPATCHES_PER_TICK = 25;
+/**
+ * Per-tenant ceiling across ALL dispatching sweeps in ONE operation run. It is the same number as
+ * the cross-trigger dispatch window (`tenantWindows.ts`, enforced in `dispatchCloudRunForTask`):
+ * that window is what bounds event-triggered dispatch, whose runs share no budget object; this is
+ * only the in-run fair share, so the two can never disagree.
+ */
+export const MAX_TENANT_DISPATCHES_PER_TICK = TENANT_DISPATCHES_PER_WINDOW;
 
 export interface TickDispatchBudget {
   /** Take one slot for `tenantId`. Returns false when the tenant is out of budget. */

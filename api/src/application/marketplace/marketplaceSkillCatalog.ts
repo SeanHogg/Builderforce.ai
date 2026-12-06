@@ -8,6 +8,7 @@
  * token every skill write bumps live here now, so both surfaces answer the same
  * question the same way and a publish refreshes both at once.
  */
+import { flushPendingHitCounters } from '../counters/hitCounters';
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { marketplaceSkills, users } from '../../infrastructure/database/schema';
@@ -89,6 +90,7 @@ async function loadSkillsPage(
   db: Db,
   args: { category?: string; q?: string; pageNum: number; limitNum: number; offset: number },
 ): Promise<SkillListPage> {
+  void flushPendingHitCounters();
   const conditions: SQL[] = [eq(marketplaceSkills.published, true)];
   if (args.category) conditions.push(eq(marketplaceSkills.category, args.category));
   const where = and(...conditions);

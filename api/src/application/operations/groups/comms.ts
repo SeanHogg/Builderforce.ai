@@ -3,6 +3,7 @@
  * Every operation is `manual`: the operator decides when a batch goes out.
  */
 import type { OperationDef } from '../operationRegistry';
+import { BATCH_SIZES } from '../batchSizes';
 import { described, tally } from '../operationResult';
 import { runReleaseDigest } from '../../email/releaseDigest';
 import { runSignatureReminderSweep } from '../../signature/runSignatureReminderSweep';
@@ -18,8 +19,9 @@ export const COMMS_OPERATIONS: readonly OperationDef[] = [
     // That is a normal outcome for a large base (the next run resumes at the persisted cursor), but it
     // must be visible, because the notes stay unstamped until it drains.
     description: 'Mail every published release note not yet sent to consenting users.',
-    run: async ({ env, db, params }) => {
-      const r = await runReleaseDigest(env, db, params?.noteIds ? { noteIds: params.noteIds } : undefined);
+    batchSize: BATCH_SIZES['release-digest'],
+    run: async ({ env, db, params, batchSize }) => {
+      const r = await runReleaseDigest(env, db, { maxSends: batchSize, ...(params?.noteIds ? { noteIds: params.noteIds } : {}) });
       return {
         summary: null,
         counts: { notes: r.notes, sent: r.sent, suppressed: r.suppressed, failed: r.failed, incomplete: r.complete ? 0 : 1 },
@@ -51,7 +53,8 @@ export const COMMS_OPERATIONS: readonly OperationDef[] = [
     description:
       'Climb one rung of the collections ladder on every overdue invoice, and rewrite '
       + '`ageingDays` on every canvas invoice card from its own due date.',
-    run: async ({ env, db }) => tally(await runCollectionsSweep(env, db), ['sent', 'queued', 'aged', 'failed', 'skipped']),
+    batchSize: BATCH_SIZES['collections'],
+    run: async ({ env, db, batchSize }) => tally(await runCollectionsSweep(env, db, new Date(), { batchSize }), ['sent', 'queued', 'aged', 'failed', 'skipped']),
   },
   {
     key: 'job-alerts', group: 'comms', mode: 'manual',

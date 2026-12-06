@@ -6,7 +6,7 @@
  * (a ticket entering a runnable lane, a workflow settling, an audit finding saving).
  */
 import type { OperationDef } from '../operationRegistry';
-import { counted, described, NOTHING_TO_REPORT, tally } from '../operationResult';
+import { counted, described, tally } from '../operationResult';
 import { AuditRunner } from '../../tools/AuditRunner';
 import { ToolService } from '../../tools/ToolService';
 import { TaskService } from '../../task/TaskService';
@@ -22,8 +22,11 @@ import { runDeferredDispatchSweep } from '../../runtime/deferredDispatchSweep';
 import { dispatchCloudRunForTask } from '../../runtime/dispatchCloudRun';
 import { runManagerSweep } from '../../manager/runManagerSweep';
 import { runParkedWorkflowSweep } from '../../swimlane/resumeParkedWorkflows';
+import { MINUTE_MS } from '../../../domain/shared/time';
+import { BATCH_SIZES } from '../batchSizes';
 
 const LANE_ENTRY = 'api/src/application/swimlane/laneEntryTrigger.ts';
+const RUN_SETTLE = 'api/src/buildRuntimeService.ts';
 
 export const AGENTS_OPERATIONS: readonly OperationDef[] = [
   {
@@ -57,10 +60,11 @@ export const AGENTS_OPERATIONS: readonly OperationDef[] = [
 
   // ── event: the write that creates the work runs it ────────────────────────────────────────
   {
-    key: 'auto-exec', group: 'agents', mode: 'event', triggeredBy: LANE_ENTRY, dispatches: true,
+    key: 'auto-exec', group: 'agents', mode: 'event', triggeredBy: LANE_ENTRY, dispatches: true, minIntervalMs: MINUTE_MS,
     description: 'Start every agent-owned non-terminal ticket that has no live run (token-gated); run at lane entry and at run settle.',
-    run: async ({ env, budget }) => {
-      const r = await runAutonomousExecutionSweep(env, budget);
+    batchSize: BATCH_SIZES['auto-exec'],
+    run: async ({ env, budget, batchSize }) => {
+      const r = await runAutonomousExecutionSweep(env, budget, { batchSize });
       return counted({
         dispatched: r.dispatched, candidates: r.candidates, tokenBlockedTenants: r.tokenBlockedTenants,
         pendingUnderBlocked: r.pendingUnderBlockedTenants, upgradeEmails: r.upgradeEmailsSent,
@@ -68,15 +72,17 @@ export const AGENTS_OPERATIONS: readonly OperationDef[] = [
     },
   },
   {
-    key: 'deferred-dispatch', group: 'agents', mode: 'event', triggeredBy: LANE_ENTRY, dispatches: true,
+    key: 'deferred-dispatch', group: 'agents', mode: 'event', triggeredBy: RUN_SETTLE, dispatches: true, minIntervalMs: MINUTE_MS,
     description: "Claim the parked one-shot dispatches (CI auto-fix, incident, security, validation) that admission deferred, re-dispatch each with exponential backoff while it stays deferred, and abandon one that is refused for good or older than six hours (running its dispatcher's own cleanup).",
-    run: async ({ env, budget }) => tally(await runDeferredDispatchSweep(env, budget, dispatchCloudRunForTask), ['claimed', 'started', 'stillDeferred', 'abandoned']),
+    batchSize: BATCH_SIZES['deferred-dispatch'],
+    run: async ({ env, budget, batchSize }) => tally(await runDeferredDispatchSweep(env, budget, dispatchCloudRunForTask, { batchSize }), ['claimed', 'started', 'stillDeferred', 'abandoned']),
   },
   {
-    key: 'manager', group: 'agents', mode: 'event', triggeredBy: LANE_ENTRY, dispatches: true,
+    key: 'manager', group: 'agents', mode: 'event', triggeredBy: LANE_ENTRY, dispatches: true, minIntervalMs: 5 * MINUTE_MS,
+    batchSize: BATCH_SIZES['manager'],
     description: 'AI Manager pass: score + rank the backlog, assign unowned work, triage stalls (PR conduct and merge are their own operations).',
-    run: async ({ env, budget }) => {
-      const r = await runManagerSweep(env, budget);
+    run: async ({ env, budget, batchSize }) => {
+      const r = await runManagerSweep(env, budget, { batchSize });
       return counted({
         projects: r.projects, managed: r.managed, notReached: r.notReached, scored: r.scored, ranked: r.ranked,
         assigned: r.assigned, prsMerged: r.prsMerged, dispatched: r.dispatched, remediated: r.remediated,
@@ -87,10 +93,7 @@ export const AGENTS_OPERATIONS: readonly OperationDef[] = [
   {
     key: 'wf-gate', group: 'agents', mode: 'event', triggeredBy: 'api/src/application/workflow/cloudExecutor.ts',
     description: 'Resume tickets parked on a run_workflow lane action whose workflow has settled (run at workflow settle).',
-    run: async ({ env }) => {
-      await runParkedWorkflowSweep(env);
-      return NOTHING_TO_REPORT;
-    },
+    run: async ({ env }) => tally(await runParkedWorkflowSweep(env), ['parked', 'resumed', 'errors']),
   },
   {
     key: 'audit-remediation', group: 'agents', mode: 'event', triggeredBy: 'api/src/application/tools/AuditRunner.ts',

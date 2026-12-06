@@ -10,6 +10,7 @@
  * rather than trusting a tenant id in the request body.
  */
 
+import { triggerOperation } from '../operations/triggerOperation';
 import { and, desc, eq, lt } from 'drizzle-orm';
 import { snapshots, stageSandboxRuns } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -112,6 +113,8 @@ export async function ensureStageSandboxRun(
     payloadHash: string;
   },
 ): Promise<void> {
+  // The next dispatch also retires runs left `running` past their heartbeat so their capacity is free: the lazy half of `stage-sandbox-reap`.
+  void triggerOperation(env, undefined, 'stage-sandbox-reap', 'lazy');
   const [existing] = await db
     .select({ id: stageSandboxRuns.id, status: stageSandboxRuns.status })
     .from(stageSandboxRuns)

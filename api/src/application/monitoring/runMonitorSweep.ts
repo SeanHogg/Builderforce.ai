@@ -51,7 +51,7 @@ export async function runMonitorSweep(env: Env, db: Db = buildDatabase(env)): Pr
       if (result === 'ok' && m.status === 'breached') out.recovered += 1;
       await svc.applyResult(m.tenantId, m, result, env);
     } catch (err) {
-      reportCaughtError(err, { source: "application/monitoring/runMonitorSweep.ts", operation: "evaluateOne", context: { logMessage: '[cron:monitors] monitor', details: m.id } });
+      reportCaughtError(err, { source: "application/monitoring/runMonitorSweep.ts", operation: "evaluateOne", context: { logMessage: 'monitor', details: m.id } });
     }
   };
 

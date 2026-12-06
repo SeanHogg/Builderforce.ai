@@ -84,6 +84,7 @@ import {
   setPayoutDestination,
 } from '../../application/developer/publishers';
 import { verifyPublisherDomain } from '../../application/developer/domainVerification';
+import { triggerOperation } from '../../application/operations/triggerOperation';
 import {
   EXTENSION_SCOPES,
   LISTING_STATES,
@@ -212,6 +213,8 @@ export function createDeveloperRoutes(db: Db): Hono<HonoEnv> {
   router.get('/publisher', async (c) => {
     const { tenantId, env } = ctx(c);
     if (!tenantId) return c.json({ error: 'Authentication required' }, 401);
+    // The portal polls this while a domain claim waits on its TXT record: the lazy half of `publisher-domains` (throttled by the operation).
+    void triggerOperation(env, undefined, 'publisher-domains', 'lazy');
     return c.json({ publisher: await publisherFor(db, env, tenantId) });
   });
 
@@ -253,6 +256,8 @@ export function createDeveloperRoutes(db: Db): Hono<HonoEnv> {
     if (!userId || !tenantId) return c.json({ error: 'Authentication required' }, 401);
     await requirePublisher(db, tenantId, userId, 'manager');
     const result = await verifyPublisherDomain(db, env, tenantId);
+    // "Check now" also settles every other outstanding claim.
+    void triggerOperation(env, undefined, 'publisher-domains', 'lazy');
     return c.json(result);
   });
 

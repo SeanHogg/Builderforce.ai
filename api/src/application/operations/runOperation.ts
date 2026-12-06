@@ -19,6 +19,7 @@ import { summarize } from './operationResult';
 import type { OperationRunResult } from '@builderforce/operations-contract';
 import { finishRun, invalidateLastRuns, lastRunFor, startRun } from './operationRunsRepository';
 import { clearPendingWork, publishNextDue } from './workIndicators';
+import { runInsideOperation } from './triggerOperation';
 
 const SOURCE = 'application/operations/runOperation.ts';
 
@@ -97,7 +98,9 @@ export async function runOperation(target: string | OperationDef, input: RunOper
   let summary: string | null = null;
   let detail: unknown;
   try {
-    const result = await def.run({ env, db, controls, budget: input.budget ?? createTickDispatchBudget(), params: input.params });
+    const result = await runInsideOperation(def.key, () => def.run({
+      env, db, controls, budget: input.budget ?? createTickDispatchBudget(), params: input.params, batchSize: def.batchSize,
+    }));
     summary = summarize(result);
     detail = result.detail;
   } catch (error) {

@@ -13,6 +13,7 @@
  * list the legacy `agents` registry across EVERY tenant, which is not what
  * "published agents" means and exposed each workspace's agent names to any key.
  */
+import { flushPendingHitCounters } from '../counters/hitCounters';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { agentPurchases, ideAgents } from '../../infrastructure/database/schema';
@@ -143,6 +144,7 @@ export type AgentRow = Record<string, unknown>;
 /** List agents for a scope, newest/most-hired first, capped at 200. Raw rows —
  *  each surface applies its own projection (public / owner / runtime role). */
 export async function listWorkforceAgents(env: Env, db: Db, filter: AgentDirectoryScope): Promise<AgentRow[]> {
+  void flushPendingHitCounters(env);
   switch (filter.scope) {
     case 'public':
       // `publicAgentScope` IS the access control — the one definition of "public",

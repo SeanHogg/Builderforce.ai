@@ -47,6 +47,8 @@ export interface OperationContext {
   budget: TickDispatchBudget;
   /** Run-time parameters from a caller that is itself an operation (storage pressure re-runs `retention` at compressed windows). */
   params?: { pressure?: number; noteIds?: string[] };
+  /** The operation's own `batchSize` (rows per pass), from its definition; undefined when it declares none. */
+  batchSize?: number;
 }
 
 export interface OperationDef {
@@ -58,6 +60,10 @@ export interface OperationDef {
   triggeredBy?: string;
   /** How stale before the Operations page warns (retention: 2 d; `due` group: 1 h). */
   staleAfterMs?: number;
+  /** event/lazy only: a trigger inside this window of the last start is dropped (a burst of writes runs the operation once). */
+  minIntervalMs?: number;
+  /** Rows one pass handles before it stops and reports the rest as pending (was a `MAX_*_PER_TICK` constant); handed to `run` as `ctx.batchSize`. */
+  batchSize?: number;
   /** English one-liner; the admin panel localizes by key and falls back to this. */
   description: string;
   /** Key of a SAME-group operation that must settle before this one starts. */

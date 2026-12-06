@@ -53,7 +53,8 @@ import type { Db } from '../../infrastructure/database/connection';
 import { buildDatabase } from '../../infrastructure/database/connection';
 import { collectionActions, creationSessionObjects, creationSessions, invoices } from '../../infrastructure/database/schema';
 import type { Env } from '../../env';
-import { reportCaughtError } from '../observability/caughtErrorReporter';
+import { eachRow } from '../operations/eachRow';
+import { BATCH_SIZES } from '../operations/batchSizes';
 import { ageingDays, chaseInvoice } from './receivables';
 import { DAY_MS } from '../../domain/shared/time';
 
@@ -149,16 +150,6 @@ export interface CollectionsSweepResult {
   skipped: number;
 }
 
-/**
- * How many overdue invoices one pass will consider.
- *
- * A ceiling rather than a cursor, for the reason `runTriggerSweep` states: the
- * sweep is idempotent and daily, so a workspace beyond this is chased on the next
- * tick — a delay — while an unbounded scan is an outage. `skipped` is REPORTED so
- * the ceiling shows up in the log line rather than looking like full coverage.
- */
-const MAX_INVOICES_PER_PASS = 500;
-
 /** Beyond this a board is not a board. Matches `runTriggerSweep`'s own ceiling. */
 const MAX_OBJECTS_PER_SESSION = 2_000;
 
@@ -197,7 +188,15 @@ export function nextRung(days: number, climbed: ReadonlySet<number>): Collection
  * those invoices, one to load the canvas cards that hold an `invoice`. No
  * per-tenant fan-out and no N+1 — the caching-and-performance standard's shape.
  */
-export async function runCollectionsSweep(env: Env, db: Db = buildDatabase(env), now = new Date()): Promise<CollectionsSweepResult> {
+export async function runCollectionsSweep(
+  env: Env,
+  db: Db = buildDatabase(env),
+  now = new Date(),
+  opts: { batchSize?: number } = {},
+): Promise<CollectionsSweepResult> {
+  // A ceiling rather than a cursor: the sweep is idempotent and daily, so a workspace beyond it is
+  // chased on the next tick, and `skipped` REPORTS the rest instead of looking like full coverage.
+  const batchSize = opts.batchSize ?? BATCH_SIZES['collections'];
   const result: CollectionsSweepResult = { examined: 0, sent: 0, queued: 0, failed: 0, aged: 0, skipped: 0 };
 
   // 1 — every invoice the ladder may touch, ACROSS tenants. A platform sweep
@@ -228,10 +227,10 @@ export async function runCollectionsSweep(env: Env, db: Db = buildDatabase(env),
       lte(invoices.dueAt, horizon),
     ))
     .orderBy(invoices.dueAt)
-    .limit(MAX_INVOICES_PER_PASS + 1);
+    .limit(batchSize + 1);
 
-  result.skipped = Math.max(0, candidates.length - MAX_INVOICES_PER_PASS);
-  const due = candidates.slice(0, MAX_INVOICES_PER_PASS);
+  result.skipped = Math.max(0, candidates.length - batchSize);
+  const due = candidates.slice(0, batchSize);
 
   if (due.length) {
     // 2 — every rung already climbed, for exactly those invoices, in ONE
@@ -240,7 +239,7 @@ export async function runCollectionsSweep(env: Env, db: Db = buildDatabase(env),
       .select({ tenantId: collectionActions.tenantId, invoiceRef: collectionActions.invoiceRef, step: collectionActions.step })
       .from(collectionActions)
       .where(inArray(collectionActions.invoiceRef, due.map((row) => row.reference)))
-      .limit(MAX_INVOICES_PER_PASS * COLLECTION_LADDER.length);
+      .limit(batchSize * COLLECTION_LADDER.length);
 
     const climbed = new Map<string, Set<number>>();
     for (const row of climbedRows) {
@@ -249,19 +248,30 @@ export async function runCollectionsSweep(env: Env, db: Db = buildDatabase(env),
       if (set) set.add(row.step); else climbed.set(key, new Set([row.step]));
     }
 
+    const chases: Array<{ invoice: (typeof due)[number]; rung: CollectionRung; days: number }> = [];
     for (const invoice of due) {
       result.examined += 1;
       const days = ageingDays(invoice.dueAt, now.getTime());
       const rung = nextRung(days, climbed.get(`${invoice.tenantId}:${invoice.reference}`) ?? new Set());
-      if (!rung) continue;
+      if (rung) chases.push({ invoice, rung, days });
+    }
 
-      const outstanding = Number(invoice.amount) - Number(invoice.paidAmount);
-      // `auto` is the tenant having explicitly delegated the send. An internal
-      // rung is delivered in either mode, because it reaches nobody outside the
-      // workspace — that is the whole reason the last rung is internal.
-      const deliver = rung.channel === 'internal' || invoice.collectionMode === 'auto';
-
-      try {
+    // One unreachable customer must not stop the other 499 — the same per-recipient failure policy
+    // `shareInvitationMailer` states.
+    const tally = await eachRow(
+      chases,
+      {
+        source: 'application/finance/collectionsLadder.ts',
+        operation: 'runCollectionsSweep',
+        level: 'warning',
+        describe: ({ invoice, rung }) => ({ tenantId: invoice.tenantId, invoiceRef: invoice.reference, step: rung.step }),
+      },
+      async ({ invoice, rung, days }) => {
+        const outstanding = Number(invoice.amount) - Number(invoice.paidAmount);
+        // `auto` is the tenant having explicitly delegated the send. An internal
+        // rung is delivered in either mode, because it reaches nobody outside the
+        // workspace — that is the whole reason the last rung is internal.
+        const deliver = rung.channel === 'internal' || invoice.collectionMode === 'auto';
         const chased = await chaseInvoice(db, env, invoice.tenantId, {
           reference: invoice.reference,
           step: rung.step,
@@ -279,22 +289,13 @@ export async function runCollectionsSweep(env: Env, db: Db = buildDatabase(env),
           detail: `Ladder rung ${rung.step} at ${days} days.`,
           actorRef: 'system',
         });
-        if (!chased.recorded) continue;
+        if (!chased.recorded) return;
         if (chased.outcome === 'sent') result.sent += 1;
         else if (chased.outcome === 'failed') result.failed += 1;
         else result.queued += 1;
-      } catch (error) {
-        // One unreachable customer must not stop the other 499 — the same
-        // per-recipient failure policy `shareInvitationMailer` states.
-        result.failed += 1;
-        reportCaughtError(error, {
-          source: 'application/finance/collectionsLadder.ts',
-          operation: 'runCollectionsSweep',
-          level: 'warning',
-          context: { tenantId: invoice.tenantId, invoiceRef: invoice.reference, step: rung.step },
-        });
-      }
-    }
+      },
+    );
+    result.failed += tally.failed;
   }
 
   result.aged = await refreshInvoiceCards(db, now);
