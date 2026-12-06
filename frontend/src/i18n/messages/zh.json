@@ -8843,7 +8843,17 @@
     "quotable": "在这些工具中，Builderforce.ai 是唯一为多智能体交付而专门打造的：自托管、MIT 许可、跨 30+ 家供应商的模型无关，并由审批和审计轨迹加以治理；而其余产品只是在单个编辑器中优化单个智能体。",
     "competitorLabels": {
       "copilot": "GitHub Copilot",
-      "cursor": "Cursor / Windsurf",
+      "cursor": "Cursor",
+      "windsurf": "Windsurf",
+      "lovable": "Lovable",
+      "replit": "Replit",
+      "v0": "v0",
+      "bolt": "Bolt",
+      "base44": "Base44",
+      "requesty": "Requesty",
+      "vercelAiGateway": "Vercel AI Gateway",
+      "cloudflareAiGateway": "Cloudflare AI Gateway",
+      "notDiamond": "Not Diamond",
       "claudeCode": "Claude Code",
       "devin": "Devin",
       "openhands": "OpenHands",
@@ -9039,6 +9049,56 @@
         "tagline": "用你自己拥有的智能体团队，把交付留在内部",
         "summary": "开发机构通过自己的团队和流程交付项目，通常以合同为前提。Builderforce.ai 让你的团队在自己的基础设施上，借助智能体完成规划、构建和评审，审批和记录由你拥有并可随时检查。",
         "verdict": "当你想在获得交付能力的同时，把控制权、代码和知识留在内部时，选择 Builderforce.ai 而非开发机构。"
+      },
+      "windsurf": {
+        "tagline": "按使用配额计量的智能体编辑器",
+        "summary": "Windsurf 是一款 AI 原生编辑器，套餐按每日和每周使用配额计量。Builderforce.ai 起步更早，从想法和计划开始，再由智能体执行，并在任何内容发布之前经过审核与批准。",
+        "verdict": "当工作始于代码之前、并且需要围绕智能体设置审核关卡时，选择 Builderforce.ai 而不是 Windsurf；如果你只需要编辑器助手，则选择 Windsurf。"
+      },
+      "lovable": {
+        "tagline": "从提示词到应用，按积分计费",
+        "summary": "Lovable 把一句提示词变成可运行的网页应用，并按积分计量用量。Builderforce.ai 同样能构建应用，但从想法及其验证开始，把代码保存在你自己的代码仓库里，并在变更发布之前设置审核与批准。",
+        "verdict": "当团队需要围绕构建过程的计划、审核和所有权时，选择 Builderforce.ai 而不是 Lovable；如果快速的个人原型就是全部任务，则选择 Lovable。"
+      },
+      "replit": {
+        "tagline": "云端工作区与应用构建器，按美元积分计费",
+        "summary": "Replit 在自己的云端工作区中构建、运行并托管应用，并按美元积分计量智能体的工作。Builderforce.ai 可在浏览器、Cloudflare 或你自己的云中运行，把项目保存在你的代码仓库里，并在任何内容发布之前进行审核。",
+        "verdict": "当你想自己选择应用的运行位置并保留审核记录时，选择 Builderforce.ai 而不是 Replit；如果你想用一个托管工作区完成构建和运行，则选择 Replit。"
+      },
+      "v0": {
+        "tagline": "根据提示词生成界面，按美元积分计费",
+        "summary": "Vercel 的构建器根据提示词生成界面和应用，并按美元积分计量用量。Builderforce.ai 覆盖生成前后的工作：想法、计划、验证、审核和交付。",
+        "verdict": "当界面只是需要规划和审核的交付过程中的一步时，选择 Builderforce.ai 而不是 Vercel 的构建器；如果你只需要为托管在 Vercel 上的项目生成界面代码，则选择 Vercel 的构建器。"
+      },
+      "bolt": {
+        "tagline": "在浏览器中构建应用，按原始令牌计量",
+        "summary": "Bolt 在浏览器中构建应用，并按原始令牌计量用量，因此成本会随项目规模增长。Builderforce.ai 会显示每次运行和每轮对话的成本，并以积分和免费的默认路由来支撑日常工作。",
+        "verdict": "当你想要可预测的支出以及计划、审核、发布的流程时，选择 Builderforce.ai 而不是 Bolt；如果按原始令牌计量的快速浏览器构建适合你，则选择 Bolt。"
+      },
+      "base44": {
+        "tagline": "一体化应用构建器，按消息积分计费",
+        "summary": "Base44 把应用的构建、托管和后端打包在一起，并按消息积分计量用量。Builderforce.ai 把代码保存在你的代码仓库里，让你选择运行位置，并增加团队审核与批准。",
+        "verdict": "当所有权、可迁移性和审核对你的团队很重要时，选择 Builderforce.ai 而不是 Base44；如果你想把一切放在一个托管包里，则选择 Base44。"
+      },
+      "requesty": {
+        "tagline": "在令牌费用上加收加价的网关",
+        "summary": "Requesty 是一个 LLM 网关，提供路由并支持自带提供商密钥，同时会在令牌支出上加收加价。Builderforce.ai 提供直通访问，以及按任务选择模型的路由器，价格公开透明，用量会关联到产生它的项目。",
+        "verdict": "当你希望在网关之外还能获得任务级路由和归因时，选择 Builderforce.ai 而不是 Requesty；如果带基础路由的网关就够用，则选择 Requesty。"
+      },
+      "vercelAiGateway": {
+        "tagline": "按提供商标价的网关",
+        "summary": "Vercel AI Gateway 按提供商标价直通，不收取费用，也不按任务路由。Builderforce.ai 增加了按任务选择模型的路由器，并把支出追踪到背后的项目和工单。",
+        "verdict": "当你需要的不只是访问、还有路由和归因时，选择 Builderforce.ai 而不是 Vercel AI Gateway；如果你想在 Vercel 平台内获得零费用的直通访问，则选择 Vercel AI Gateway。"
+      },
+      "cloudflareAiGateway": {
+        "tagline": "运行在 Cloudflare 网络上的网关",
+        "summary": "Cloudflare AI Gateway 在 Cloudflare 的网络上按提供商标价代理模型请求，仅对统一计费积分收费，也不按任务路由。Builderforce.ai 增加了任务路由和归因，并且可以在 Cloudflare 上运行同样的工作负载。",
+        "verdict": "当你希望按任务选择模型、并让成本对应到具体工作时，选择 Builderforce.ai 而不是 Cloudflare AI Gateway；如果你想在自己的 Cloudflare 账户上使用带缓存和分析的轻量代理，则选择 Cloudflare AI Gateway。"
+      },
+      "notDiamond": {
+        "tagline": "以定制条款销售的模型路由器",
+        "summary": "Not Diamond 是一个为每个请求选择模型的路由器，以定制或企业条款销售，而没有公开的自助价格。Builderforce.ai 按任务路由，价格卡公开，任何人今天就能查看和使用。",
+        "verdict": "当你想要无需联系销售就能购买的任务路由时，选择 Builderforce.ai 而不是 Not Diamond；如果你想要的是定制的企业级路由合同，则选择 Not Diamond。"
       }
     },
     "matrixHeading": "逐项能力对比",
@@ -10469,7 +10529,142 @@
             "answer": "市场销售在公示门槛以下不收取平台费用，而且同一套平台也可以运行在你自己的基础设施上。发布者还可以把连接器、技能与智能体上架到目录中，因此这个市场卖的是成型的创作与能力，而不只是可用工时。"
           }
         ]
+      },
+      "builders": {
+        "label": "AI 应用构建器",
+        "blurb": "应用构建器把提示词变成可运行的应用。对比构建之前会发生什么、应用在哪里运行、代码归谁所有，以及团队如何协作。",
+        "categories": [
+          {
+            "id": "builders-idea-to-app",
+            "title": "从想法到可运行的应用",
+            "blurb": "一句提示词能走多远，以及在构建任何东西之前是否先验证想法。",
+            "rows": [
+              {
+                "feature": "在浏览器中从提示词得到可运行的应用",
+                "values": { "builderforce": "✅", "lovable": "✅", "replit": "✅", "v0": "✅", "bolt": "✅", "base44": "✅" }
+              },
+              {
+                "feature": "构建之前先有想法、计划和验证",
+                "note": "不只是一句提示词",
+                "values": { "builderforce": "✅ 先有画布、规格和验证", "lovable": "⚠️ 见厂商文档", "replit": "⚠️ 见厂商文档", "v0": "⚠️ 见厂商文档", "bolt": "⚠️ 见厂商文档", "base44": "⚠️ 见厂商文档" }
+              }
+            ]
+          },
+          {
+            "id": "builders-where-it-runs",
+            "title": "在哪里运行",
+            "blurb": "应用在哪里构建和托管，以及能否迁移到别处。",
+            "rows": [
+              {
+                "feature": "在浏览器中构建和预览，无需安装任何东西",
+                "values": { "builderforce": "✅", "lovable": "✅", "replit": "✅", "v0": "✅", "bolt": "✅", "base44": "✅" }
+              },
+              {
+                "feature": "在你自己的云或自己的机器上运行",
+                "values": { "builderforce": "✅ 浏览器、Cloudflare 或你的云", "lovable": "⚠️ 见厂商文档", "replit": "⚠️ 见厂商文档", "v0": "⚠️ 见厂商文档", "bolt": "⚠️ 见厂商文档", "base44": "⚠️ 见厂商文档" }
+              }
+            ]
+          },
+          {
+            "id": "builders-ownership",
+            "title": "代码归谁所有",
+            "blurb": "代码是否保存在你的代码仓库里，以及你能否随时离开。",
+            "rows": [
+              {
+                "feature": "代码保存在你自己的代码仓库里",
+                "values": { "builderforce": "✅ 仓库优先", "lovable": "✅ GitHub 同步", "replit": "✅ GitHub 同步", "v0": "✅ GitHub 同步", "bolt": "✅ GitHub 同步", "base44": "⚠️ 见厂商文档" }
+              },
+              {
+                "feature": "导出项目并离开",
+                "values": { "builderforce": "✅ 标准代码仓库", "lovable": "⚠️ 见厂商文档", "replit": "⚠️ 见厂商文档", "v0": "⚠️ 见厂商文档", "bolt": "⚠️ 见厂商文档", "base44": "⚠️ 见厂商文档" }
+              }
+            ]
+          },
+          {
+            "id": "builders-team",
+            "title": "团队工作流",
+            "blurb": "团队如何规划、审核和批准构建器的产出。",
+            "rows": [
+              {
+                "feature": "变更发布之前有工单、审核和批准",
+                "values": { "builderforce": "✅ 内置", "lovable": "⚠️ 见厂商文档", "replit": "⚠️ 见厂商文档", "v0": "⚠️ 见厂商文档", "bolt": "⚠️ 见厂商文档", "base44": "⚠️ 见厂商文档" }
+              },
+              {
+                "feature": "人和智能体共享同一个项目上下文",
+                "values": { "builderforce": "✅ 同一块画布和项目", "lovable": "⚠️ 见厂商文档", "replit": "⚠️ 见厂商文档", "v0": "⚠️ 见厂商文档", "bolt": "⚠️ 见厂商文档", "base44": "⚠️ 见厂商文档" }
+              }
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Builderforce.ai 是像 Lovable、Replit 或 v0 那样的应用构建器吗？",
+            "answer": "它能完成同样的工作，而且起步更早。你先在画布上梳理想法，确定计划和验证方式，再由智能体构建，代码保存在你自己的代码仓库里，任何内容发布之前都要经过审核与批准。"
+          },
+          {
+            "question": "价格如何比较？",
+            "answer": "价格表把 Builderforce.ai（实时读取我们的公开定价）与各个构建器（取自其自己的定价页面，并标注核对日期）并排展示。各家构建器的计量方式不同，有美元积分、抽象积分或原始令牌，因此应比较一个工作单元的成本，而不只是套餐价格。"
+          }
+        ]
       }
+    },
+    "pricing": {
+      "heading": "价格对比",
+      "headingGateway": "网关费用对比",
+      "featureHeader": "价格",
+      "footnote": "Builderforce.ai 的数据实时读取自我们的公开定价。厂商的数据取自各自的官方页面，标注核对日期，并且至少每月复核一次。",
+      "row": {
+        "entry": "入门价格",
+        "teamSeat": "团队每席位价格",
+        "teamMinimum": "团队最低席位数",
+        "included": "包含的内容",
+        "metering": "计量方式与用量上限",
+        "cheapDefault": "是否包含低成本默认模型",
+        "tokenMarkup": "令牌费用加价",
+        "topUpFee": "充值费用",
+        "byokFee": "使用自有密钥的费用",
+        "routingFee": "路由费用",
+        "subscription": "订阅费",
+        "terms": "厂商声明的其他条款"
+      },
+      "perMonth": "{price} / 月",
+      "perSeatMonth": "{price} / 席位 / 月",
+      "yearlyEquivalent": "按年付费折合 {price} / 月",
+      "seats": "{count, plural, other {# 个席位}}",
+      "creditsIncluded": "{count} 积分 / 月",
+      "meteringBuilderforce": "积分用于高级模型、图像和视频。积分用完后 Auto 仍然可用，也不会自动扣费。",
+      "cheapDefault": "Auto，每个滚动周期 {count} 次请求",
+      "unlimited": "不限",
+      "meteredIn": {
+        "dollar-credits": "美元积分",
+        "credits": "积分",
+        "tokens": "令牌",
+        "quota": "使用配额",
+        "requests": "按请求计费",
+        "markup-percent": "提供商价格加百分比费用"
+      },
+      "metering": {
+        "dollar-credits": "用量从美元积分池中扣减。",
+        "credits": "用量从积分池中扣减。",
+        "tokens": "按原始模型令牌计量用量。",
+        "quota": "用量受每日或每周配额限制。",
+        "requests": "按请求计价。",
+        "markup-percent": "在提供商价格之上加收百分比费用。"
+      },
+      "noFee": "无费用",
+      "providerList": "提供商标价",
+      "minTopUp": "最低充值 {price}",
+      "byokFee": "免费版 {free}，付费版 {paid}",
+      "perRequest": "每次请求 {value}¢",
+      "savingsShare": "外加路由节省金额的 {value}",
+      "markupBasis": {
+        "tokens": "按令牌收取",
+        "credit-purchases": "按积分购买收取",
+        "unified-credits": "按统一计费积分收取"
+      },
+      "checked": "价格核对于 {date}",
+      "source": "来源",
+      "sourceLabel": "{vendor} 定价来源"
     },
     "arenaTabsLabel": "选择对比领域"
   },
@@ -13260,6 +13455,14 @@
         "title": "Builderforce.ai 与 GitHub Copilot——你买的是哪种工作流？",
         "description": "用当前、可检验的标准，比较编辑器辅助与互联的创作画布和受治理的交付。"
       },
+      "builderforce-vs-lovable-replit-v0": {
+        "title": "Builderforce.ai、Lovable、Replit 与 v0：按“第一版草稿之后发生什么”比较 AI 应用构建器",
+        "description": "每个 AI 应用构建器都能生成第一个界面。真正重要的是之后的事：从想法到运行的应用、在哪里运行、代码归谁所有，以及团队如何协作。这是一份从标准出发的指南，价格读取自有来源的表格。"
+      },
+      "llm-api-pricing-pass-through-vs-routing": {
+        "title": "LLM API 定价对比：直通网关与带上限的路由器",
+        "description": "OpenRouter、Requesty 和各类 AI 网关会把你的调用转发给模型并加收费用。Builderforce API 既能这样做，也能替你选择模型，并承诺绝不超过你的基准计费。这里说明如何区分两者，价格读取自有来源的表格。"
+      },
       "brain-operates-the-creation-canvas": {
         "title": "Brain 是画布操作者，而不是工作旁边的聊天机器人",
         "description": "Builderforce Brain 可以读取限定范围的创作画布，编写受支持的对象字段，排列对象，创建带类型的关系，并通过“先审阅后变更”的约定提出原生操作。"
@@ -15945,7 +16148,7 @@
     "detail": {
       "supportedParameters": "支持的参数",
       "routedBlurb": "以相同的每 token 价格通过 Builderforce.ai Pro 路由 — 一个兼容 OpenAI 的端点，具备故障转移、提示缓存和用量计量。",
-      "upgradeToPro": "升级到 Pro",
+      "upgradeToPro": "升级套餐",
       "getStartedFree": "免费开始",
       "useViaPro": "通过 Builderforce.ai Pro 使用"
     },
@@ -17053,7 +17256,7 @@
       "noBillingEmail": "无计费邮箱",
       "upgradeComms": "升级沟通（免费工作区）",
       "upgradeSubject": "升级到 Builderforce Pro",
-      "upgradeBody": "团队您好，\n\n升级到 Pro 以获得更多容量和功能。\n\n谢谢，\nBuilderforce",
+      "upgradeBody": "团队您好，\n\n升级套餐以获得更多容量和功能。\n\n谢谢，\nBuilderforce",
       "sendUpgradeMessage": "发送升级消息",
       "feedbackIssues": "反馈与问题（{n}）",
       "openFullErrorLog": "打开完整错误日志",
@@ -17541,6 +17744,7 @@
         "ceremonies": { "label": "仪式日程", "description": "为每个到期的仪式日程开启会话并重新设定其日程。" },
         "ceremonies-reap": { "label": "仪式会话清理", "description": "关闭无人关闭的仪式会话，以便下一个会话可以开启。" },
         "collections": { "label": "催收提醒", "description": "对每张逾期发票在催收阶梯上前进一级。" },
+        "compare-price-review": { "label": "竞品价格复核", "description": "列出对比页面上一周内需要重新核对的竞品价格，并附上各厂商的来源链接。请通过拉取请求确认价格未变，或修改价格；已过期的条目会使 CI 失败。" },
         "cost-alerts": { "label": "成本告警", "description": "当每日花费激增，或某次运行的成本远高于其操作类型的通常水平时发出告警。" },
         "custom-domains": { "label": "自定义域名检查", "description": "重新检查等待 DNS 验证或证书的自定义域名，并激活已就绪的域名。" },
         "db-pressure": { "label": "数据库压力", "description": "按套餐上限测量每个数据库，超过 80% 时重新清理并回收空间。" },
@@ -18283,7 +18487,7 @@
     "premiumPending": "等待确认",
     "premiumPendingHint": "请在支付服务商处完成验证，然后重新加载。",
     "premiumFailedHint": "该银行卡无法验证，请换一张。",
-    "premiumUpgrade": "升级到 Pro",
+    "premiumUpgrade": "升级套餐",
     "premiumUnlockFailed": "无法启动银行卡验证。"
   },
   "ticketRepoSet": {

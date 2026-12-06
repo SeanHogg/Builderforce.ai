@@ -30,4 +30,10 @@ Builderforce.ai belongs primarily in the last category. Its creative canvas conn
 
 Run the same representative workflow in every shortlisted product. Record the date, plan, model, configuration, completion quality, human interventions, elapsed time, and cost. That evidence is more useful than a universal score.
 
+## Price
+
+```bf-price-table
+{"arena":"agentic"}
+```
+
 [Use the comparison criteria →](/compare) · [See Builderforce capability status →](/product) · [View current pricing →](/pricing)

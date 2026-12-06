@@ -13,4 +13,10 @@ Builderforce admite múltiples opciones de modelos en la nube y locales, pero la
 
 Elige un agente de terminal cuando el trabajo sea la ejecución de ingeniería enfocada. Considera Builderforce cuando esa ejecución deba seguir conectada con las decisiones creativas previas, la colaboración humana, los pasos de flujo de trabajo gobernados y la entrega posterior.
 
+## Precio
+
+```bf-price-table
+{"competitor":"claude-code"}
+```
+
 [Abrir la página de criterios →](/compare/claude-code) · [Revisar los límites de capacidades →](/product)

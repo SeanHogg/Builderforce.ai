@@ -8857,7 +8857,17 @@
     "quotable": "Builderforce.ai es la única de estas herramientas diseñada a propósito para la entrega multiagente: autoalojada, con licencia MIT, agnóstica de modelo entre más de 30 proveedores y gobernada por aprobaciones y un registro de auditoría, mientras que las demás optimizan un único agente dentro de un único editor.",
     "competitorLabels": {
       "copilot": "GitHub Copilot",
-      "cursor": "Cursor / Windsurf",
+      "cursor": "Cursor",
+      "windsurf": "Windsurf",
+      "lovable": "Lovable",
+      "replit": "Replit",
+      "v0": "v0",
+      "bolt": "Bolt",
+      "base44": "Base44",
+      "requesty": "Requesty",
+      "vercelAiGateway": "Vercel AI Gateway",
+      "cloudflareAiGateway": "Cloudflare AI Gateway",
+      "notDiamond": "Not Diamond",
       "claudeCode": "Claude Code",
       "devin": "Devin",
       "openhands": "OpenHands",
@@ -9053,6 +9063,56 @@
         "tagline": "Mantén la entrega en casa con un equipo de agentes que te pertenece",
         "summary": "Una agencia de desarrollo entrega proyectos con su propio equipo y proceso, normalmente bajo contrato. Builderforce.ai permite que tu equipo ejecute planificación, construcción y revisión con agentes en tu propia infraestructura, con aprobaciones y registros que te pertenecen y puedes inspeccionar.",
         "verdict": "Elige Builderforce.ai en lugar de una agencia de desarrollo cuando quieras conservar el control, el código y el conocimiento en casa y aun así contar con capacidad de entrega."
+      },
+      "windsurf": {
+        "tagline": "Un editor con agentes medido por cuotas de uso",
+        "summary": "Windsurf es un editor nativo de IA cuyos planes se miden por cuotas de uso diarias y semanales. Builderforce.ai empieza antes, con la idea y el plan, y luego ejecuta agentes con revisión y aprobación antes de que nada se publique.",
+        "verdict": "Elige Builderforce.ai en lugar de Windsurf cuando el trabajo empieza antes del código y necesita puertas de revisión alrededor de los agentes. Elige Windsurf cuando te basta un asistente de editor."
+      },
+      "lovable": {
+        "tagline": "De la instrucción a la app, facturado en créditos",
+        "summary": "Lovable convierte una instrucción en una app web en funcionamiento y mide el uso en créditos. Builderforce.ai también crea apps, pero parte de la idea y su prueba, mantiene el código en tu propio repositorio y pone revisión y aprobación entre un cambio y su publicación.",
+        "verdict": "Elige Builderforce.ai en lugar de Lovable cuando un equipo necesita el plan, la revisión y la propiedad alrededor de la construcción. Elige Lovable cuando un prototipo rápido en solitario es todo el trabajo."
+      },
+      "replit": {
+        "tagline": "Un espacio de trabajo en la nube y creador de apps con créditos en dólares",
+        "summary": "Replit crea, ejecuta y aloja apps en su propio espacio de trabajo en la nube y mide el trabajo de los agentes en créditos en dólares. Builderforce.ai se ejecuta en el navegador, en Cloudflare o en tu propia nube, y mantiene el proyecto en tu repositorio con revisión antes de publicar nada.",
+        "verdict": "Elige Builderforce.ai en lugar de Replit cuando quieres decidir dónde se ejecuta la app y conservar un rastro de revisión. Elige Replit cuando quieres un único espacio alojado para construir y ejecutar."
+      },
+      "v0": {
+        "tagline": "Interfaces generadas a partir de una instrucción, facturadas en créditos en dólares",
+        "summary": "El creador de Vercel genera interfaces y apps a partir de una instrucción y mide el uso en créditos en dólares. Builderforce.ai cubre el trabajo antes y después de la generación: la idea, el plan, la prueba, la revisión y la entrega.",
+        "verdict": "Elige Builderforce.ai en lugar del creador de Vercel cuando la interfaz es un paso de una entrega que debes planificar y revisar. Elige el creador de Vercel cuando solo necesitas código de interfaz generado para un proyecto que vive en Vercel."
+      },
+      "bolt": {
+        "tagline": "Creación de apps en el navegador medida en tokens",
+        "summary": "Bolt crea apps en el navegador y mide el uso en tokens en bruto, de modo que el coste crece con el tamaño del proyecto. Builderforce.ai muestra el coste de cada ejecución y de cada turno de chat, y respalda el trabajo diario con créditos y una ruta por defecto gratuita.",
+        "verdict": "Elige Builderforce.ai en lugar de Bolt cuando quieres un gasto predecible y un flujo de planificar, revisar y publicar. Elige Bolt cuando te conviene una construcción rápida en el navegador con medición en tokens en bruto."
+      },
+      "base44": {
+        "tagline": "Un creador de apps todo en uno facturado en créditos por mensaje",
+        "summary": "Base44 agrupa la construcción, el alojamiento y un backend para una app, y mide el uso en créditos por mensaje. Builderforce.ai mantiene el código en tu repositorio, te deja elegir dónde se ejecuta y añade revisión y aprobación del equipo.",
+        "verdict": "Elige Builderforce.ai en lugar de Base44 cuando la propiedad, la portabilidad y la revisión importan a tu equipo. Elige Base44 cuando quieres todo en un único paquete alojado."
+      },
+      "requesty": {
+        "tagline": "Una pasarela que añade un recargo sobre los tokens",
+        "summary": "Requesty es una pasarela de LLM con enrutamiento y soporte para tus propias claves de proveedor, y añade un recargo sobre el gasto en tokens. Builderforce.ai ofrece acceso directo y un enrutador que elige el modelo por tarea, con una tarifa pública y el uso vinculado al proyecto que lo causó.",
+        "verdict": "Elige Builderforce.ai en lugar de Requesty cuando quieres enrutamiento por tarea y atribución junto con la pasarela. Elige Requesty cuando te basta una pasarela con enrutamiento básico."
+      },
+      "vercelAiGateway": {
+        "tagline": "Una pasarela al precio de lista del proveedor",
+        "summary": "Vercel AI Gateway traslada los precios de lista del proveedor sin comisión y no enruta por tarea. Builderforce.ai añade un enrutador que elige el modelo para cada tarea y sigue el gasto hasta el proyecto y el ticket que lo originan.",
+        "verdict": "Elige Builderforce.ai en lugar de Vercel AI Gateway cuando quieres enrutamiento y atribución, no solo acceso. Elige Vercel AI Gateway cuando quieres acceso directo sin comisión dentro de la plataforma de Vercel."
+      },
+      "cloudflareAiGateway": {
+        "tagline": "Una pasarela en la red de Cloudflare",
+        "summary": "Cloudflare AI Gateway hace de proxy de las solicitudes a modelos en la red de Cloudflare al precio de lista del proveedor, con una comisión solo sobre los créditos de facturación unificada y sin enrutamiento por tarea. Builderforce.ai añade enrutamiento por tarea y atribución, y puede ejecutar las mismas cargas en Cloudflare.",
+        "verdict": "Elige Builderforce.ai en lugar de Cloudflare AI Gateway cuando quieres que el modelo se elija por tarea y que el coste se vincule al trabajo. Elige Cloudflare AI Gateway cuando quieres un proxy ligero con caché y analítica en tu propia cuenta de Cloudflare."
+      },
+      "notDiamond": {
+        "tagline": "Un enrutador de modelos vendido con condiciones a medida",
+        "summary": "Not Diamond es un enrutador que elige un modelo por solicitud y se vende con condiciones a medida o empresariales, sin un precio de autoservicio publicado. Builderforce.ai enruta por tarea con una tarifa pública que cualquiera puede leer y usar hoy.",
+        "verdict": "Elige Builderforce.ai en lugar de Not Diamond cuando quieres enrutamiento por tarea que se pueda comprar sin llamar a ventas. Elige Not Diamond cuando lo que buscas es un contrato de enrutamiento a medida de nivel empresarial."
       }
     },
     "matrixHeading": "Capacidad por capacidad",
@@ -10483,7 +10543,142 @@
             "answer": "No hay comisión de plataforma en las ventas del marketplace por debajo del umbral publicado, y la misma plataforma puede ejecutarse en tu propia infraestructura. Los editores también pueden publicar conectores, habilidades y agentes en el catálogo, así que el marketplace vende creaciones y capacidades terminadas, no solo disponibilidad."
           }
         ]
+      },
+      "builders": {
+        "label": "Creadores de apps con IA",
+        "blurb": "Los creadores de apps convierten una instrucción en una app en funcionamiento. Compara qué ocurre antes de construir, dónde se ejecuta la app, quién es dueño del código y cómo trabaja un equipo.",
+        "categories": [
+          {
+            "id": "builders-idea-to-app",
+            "title": "De la idea a una app en funcionamiento",
+            "blurb": "Hasta dónde llega una instrucción y si la idea se comprueba antes de construir nada.",
+            "rows": [
+              {
+                "feature": "De la instrucción a una app en funcionamiento en el navegador",
+                "values": { "builderforce": "✅", "lovable": "✅", "replit": "✅", "v0": "✅", "bolt": "✅", "base44": "✅" }
+              },
+              {
+                "feature": "Idea, plan y prueba antes de construir",
+                "note": "No solo una instrucción",
+                "values": { "builderforce": "✅ Primero el lienzo, la especificación y la prueba", "lovable": "⚠️ Consulta la documentación del proveedor", "replit": "⚠️ Consulta la documentación del proveedor", "v0": "⚠️ Consulta la documentación del proveedor", "bolt": "⚠️ Consulta la documentación del proveedor", "base44": "⚠️ Consulta la documentación del proveedor" }
+              }
+            ]
+          },
+          {
+            "id": "builders-where-it-runs",
+            "title": "Dónde se ejecuta",
+            "blurb": "Dónde se crea y aloja la app, y si puedes llevártela a otro sitio.",
+            "rows": [
+              {
+                "feature": "Se crea y previsualiza en el navegador, sin instalar nada",
+                "values": { "builderforce": "✅", "lovable": "✅", "replit": "✅", "v0": "✅", "bolt": "✅", "base44": "✅" }
+              },
+              {
+                "feature": "Se ejecuta en tu propia nube o en tu propia máquina",
+                "values": { "builderforce": "✅ Navegador, Cloudflare o tu nube", "lovable": "⚠️ Consulta la documentación del proveedor", "replit": "⚠️ Consulta la documentación del proveedor", "v0": "⚠️ Consulta la documentación del proveedor", "bolt": "⚠️ Consulta la documentación del proveedor", "base44": "⚠️ Consulta la documentación del proveedor" }
+              }
+            ]
+          },
+          {
+            "id": "builders-ownership",
+            "title": "Quién es dueño del código",
+            "blurb": "Si el código vive en tu repositorio y si puedes irte.",
+            "rows": [
+              {
+                "feature": "El código vive en tu propio repositorio",
+                "values": { "builderforce": "✅ El repositorio primero", "lovable": "✅ Sincronización con GitHub", "replit": "✅ Sincronización con GitHub", "v0": "✅ Sincronización con GitHub", "bolt": "✅ Sincronización con GitHub", "base44": "⚠️ Consulta la documentación del proveedor" }
+              },
+              {
+                "feature": "Exportar el proyecto e irte",
+                "values": { "builderforce": "✅ Un repositorio estándar", "lovable": "⚠️ Consulta la documentación del proveedor", "replit": "⚠️ Consulta la documentación del proveedor", "v0": "⚠️ Consulta la documentación del proveedor", "bolt": "⚠️ Consulta la documentación del proveedor", "base44": "⚠️ Consulta la documentación del proveedor" }
+              }
+            ]
+          },
+          {
+            "id": "builders-team",
+            "title": "Flujo de trabajo del equipo",
+            "blurb": "Cómo un equipo planifica, revisa y aprueba lo que produce el creador.",
+            "rows": [
+              {
+                "feature": "Tickets, revisión y aprobación antes de publicar un cambio",
+                "values": { "builderforce": "✅ Integrado", "lovable": "⚠️ Consulta la documentación del proveedor", "replit": "⚠️ Consulta la documentación del proveedor", "v0": "⚠️ Consulta la documentación del proveedor", "bolt": "⚠️ Consulta la documentación del proveedor", "base44": "⚠️ Consulta la documentación del proveedor" }
+              },
+              {
+                "feature": "Personas y agentes comparten un mismo contexto de proyecto",
+                "values": { "builderforce": "✅ Un lienzo y un proyecto", "lovable": "⚠️ Consulta la documentación del proveedor", "replit": "⚠️ Consulta la documentación del proveedor", "v0": "⚠️ Consulta la documentación del proveedor", "bolt": "⚠️ Consulta la documentación del proveedor", "base44": "⚠️ Consulta la documentación del proveedor" }
+              }
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "¿Es Builderforce.ai un creador de apps como Lovable, Replit o v0?",
+            "answer": "Hace ese trabajo y empieza antes. Das forma a la idea en un lienzo, acuerdas el plan y la prueba, y luego los agentes lo construyen, con el código en tu propio repositorio y revisión y aprobación antes de que nada se publique."
+          },
+          {
+            "question": "¿Cómo se comparan los precios?",
+            "answer": "La tabla de precios muestra Builderforce.ai, leído en vivo de nuestros precios públicos, junto a cada creador, copiado de su propia página de precios con la fecha de comprobación. Cada creador mide el uso de forma distinta, en créditos en dólares, créditos abstractos o tokens en bruto, así que compara lo que cuesta una unidad de trabajo y no solo el precio del plan."
+          }
+        ]
       }
+    },
+    "pricing": {
+      "heading": "Cómo nos comparamos en precio",
+      "headingGateway": "Cómo nos comparamos en comisiones de pasarela",
+      "featureHeader": "Precio",
+      "footnote": "Las cifras de Builderforce.ai se leen en vivo de nuestros precios públicos. Las cifras de los proveedores se copian de su propia página en la fecha indicada y se revisan al menos una vez al mes.",
+      "row": {
+        "entry": "Precio de entrada",
+        "teamSeat": "Precio de equipo por puesto",
+        "teamMinimum": "Mínimo de equipo",
+        "included": "Qué incluye",
+        "metering": "Medición y límite",
+        "cheapDefault": "Incluye un modelo económico por defecto",
+        "tokenMarkup": "Comisión sobre tokens",
+        "topUpFee": "Comisión por recarga",
+        "byokFee": "Comisión con tus propias claves",
+        "routingFee": "Comisión de enrutamiento",
+        "subscription": "Suscripción",
+        "terms": "Otras condiciones que indica el proveedor"
+      },
+      "perMonth": "{price} / mes",
+      "perSeatMonth": "{price} / puesto / mes",
+      "yearlyEquivalent": "{price} / mes con pago anual",
+      "seats": "{count, plural, one {# puesto} other {# puestos}}",
+      "creditsIncluded": "{count} créditos / mes",
+      "meteringBuilderforce": "Los créditos cubren modelos premium, imágenes y vídeo. Auto sigue disponible cuando se acaban los créditos y no se cobra nada automáticamente.",
+      "cheapDefault": "Auto, {count} solicitudes en cada ventana móvil",
+      "unlimited": "ilimitado",
+      "meteredIn": {
+        "dollar-credits": "Créditos en dólares",
+        "credits": "Créditos",
+        "tokens": "Tokens",
+        "quota": "Cuota de uso",
+        "requests": "Por solicitud",
+        "markup-percent": "Precio del proveedor más una comisión porcentual"
+      },
+      "metering": {
+        "dollar-credits": "El uso consume un fondo de créditos en dólares.",
+        "credits": "El uso consume un fondo de créditos.",
+        "tokens": "El uso se mide en tokens de modelo en bruto.",
+        "quota": "El uso está limitado por cuotas diarias o semanales.",
+        "requests": "El uso se cobra por solicitud.",
+        "markup-percent": "Se añade una comisión porcentual a los precios del proveedor."
+      },
+      "noFee": "Sin comisión",
+      "providerList": "Precio de lista del proveedor",
+      "minTopUp": "Recarga mínima de {price}",
+      "byokFee": "{free} en Free, {paid} en planes de pago",
+      "perRequest": "{value}¢ por solicitud",
+      "savingsShare": "Más {value} de lo que ahorra el enrutamiento",
+      "markupBasis": {
+        "tokens": "Sobre tokens",
+        "credit-purchases": "Sobre compras de créditos",
+        "unified-credits": "Sobre créditos de facturación unificada"
+      },
+      "checked": "Precios comprobados el {date}",
+      "source": "fuente",
+      "sourceLabel": "Fuente de precios de {vendor}"
     },
     "arenaTabsLabel": "Elige una comparación"
   },
@@ -13274,6 +13469,14 @@
         "title": "Builderforce.ai y GitHub Copilot: ¿qué flujo de trabajo estás comprando?",
         "description": "Compara la asistencia en el editor con un lienzo creativo conectado y una entrega gobernada, usando criterios actuales y comprobables."
       },
+      "builderforce-vs-lovable-replit-v0": {
+        "title": "Builderforce.ai, Lovable, Replit y v0: compara los creadores de apps con IA por lo que pasa después del primer borrador",
+        "description": "Cualquier creador de apps con IA puede producir una primera pantalla. Lo que importa es lo que viene después: de la idea a la app en marcha, dónde se ejecuta, de quién es el código y cómo trabaja un equipo con él. Una guía basada en criterios, con precios leídos de una tabla con fuentes."
+      },
+      "llm-api-pricing-pass-through-vs-routing": {
+        "title": "Precios de las API de LLM comparados: pasarelas de paso directo frente a un enrutador con techo",
+        "description": "OpenRouter, Requesty y las pasarelas de IA reenvían tu llamada a un modelo y añaden una tarifa. La API de Builderforce puede hacer lo mismo, o elegir el modelo por ti y prometer no facturar nunca más que tu referencia. Así se distinguen, con precios leídos de una tabla con fuentes."
+      },
       "brain-operates-the-creation-canvas": {
         "title": "Brain es un operador del lienzo, no un chatbot junto al trabajo",
         "description": "Builderforce Brain puede leer un lienzo de creación acotado, redactar campos de objeto compatibles, organizar objetos, crear relaciones tipadas y proponer acciones nativas mediante un contrato de revisión antes de modificar."
@@ -15945,7 +16148,7 @@
     "detail": {
       "supportedParameters": "Parámetros admitidos",
       "routedBlurb": "Enrutado a través de Builderforce.ai Pro al mismo precio por token — un único endpoint compatible con OpenAI, con conmutación por error, caché de prompts y medición de uso.",
-      "upgradeToPro": "Mejorar a Pro",
+      "upgradeToPro": "Mejorar tu plan",
       "getStartedFree": "Empezar gratis",
       "useViaPro": "Usar vía Builderforce.ai Pro"
     },
@@ -17053,7 +17256,7 @@
       "noBillingEmail": "Sin email de facturación",
       "upgradeComms": "Comunicaciones de mejora (espacios de trabajo gratuitos)",
       "upgradeSubject": "Mejora a Builderforce Pro",
-      "upgradeBody": "Hola equipo,\n\nMejora a Pro para obtener más capacidad y funciones.\n\nGracias,\nBuilderforce",
+      "upgradeBody": "Hola equipo,\n\nMejora tu plan para obtener más capacidad y funciones.\n\nGracias,\nBuilderforce",
       "sendUpgradeMessage": "Enviar mensaje de mejora",
       "feedbackIssues": "Comentarios y problemas ({n})",
       "openFullErrorLog": "Abrir registro de errores completo",
@@ -17541,6 +17744,7 @@
         "ceremonies": { "label": "Calendarios de ceremonias", "description": "Abrir una sesión por cada calendario de ceremonia pendiente y rearmar su calendario." },
         "ceremonies-reap": { "label": "Limpieza de sesiones de ceremonias", "description": "Cerrar las sesiones de ceremonias que nadie cerró para que pueda abrirse la siguiente." },
         "collections": { "label": "Recordatorios de cobro", "description": "Subir un escalón de la escalera de cobros en cada factura vencida." },
+        "compare-price-review": { "label": "Revisión de precios de la competencia", "description": "Lista los precios de la competencia de las páginas de comparación que deben revisarse en la próxima semana, con el enlace a la fuente de cada proveedor. Confirma que una fila no cambió, o cambia su precio, en una pull request; una fila vencida hace fallar la CI." },
         "cost-alerts": { "label": "Alertas de coste", "description": "Avisar ante un pico de gasto diario o una ejecución que cuesta mucho más de lo habitual para su tipo de acción." },
         "custom-domains": { "label": "Comprobación de dominios propios", "description": "Revisar los dominios propios que esperan la prueba DNS o el certificado y activar los que están listos." },
         "db-pressure": { "label": "Presión de la base de datos", "description": "Medir cada base de datos frente al límite de su plan y, pasado el 80 %, volver a purgar y recuperar espacio." },
@@ -18283,7 +18487,7 @@
     "premiumPending": "Esperando confirmación",
     "premiumPendingHint": "Completa la validación con tu proveedor de pagos y luego recarga.",
     "premiumFailedHint": "No se pudo validar esa tarjeta. Prueba con otra.",
-    "premiumUpgrade": "Cambiar a Pro",
+    "premiumUpgrade": "Mejorar tu plan",
     "premiumUnlockFailed": "No se pudo iniciar la validación de la tarjeta."
   },
   "ticketRepoSet": {

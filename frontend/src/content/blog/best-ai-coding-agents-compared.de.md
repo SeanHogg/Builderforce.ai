@@ -20,4 +20,10 @@ Builderforce.ai gehört vorrangig in die letzte Kategorie. Seine kreative Canvas
 
 Führen Sie denselben repräsentativen Workflow in jedem Produkt Ihrer engeren Auswahl aus. Halten Sie Datum, Tarif, Modell, Konfiguration, Ergebnisqualität, menschliche Eingriffe, verstrichene Zeit und Kosten fest. Diese Belege sind nützlicher als ein universeller Score.
 
+## Preis
+
+```bf-price-table
+{"arena":"agentic"}
+```
+
 [Die Vergleichskriterien nutzen →](/compare) · [Den Funktionsstatus von Builderforce ansehen →](/product) · [Aktuelle Preise ansehen →](/pricing)

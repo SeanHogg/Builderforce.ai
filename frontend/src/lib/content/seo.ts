@@ -208,6 +208,8 @@ export const RELATED_ARTICLES: Record<string, string[]> = {
     'best-ai-coding-agents-compared',
     'builderforce-vs-github-copilot',
     'builderforce-vs-cursor-windsurf',
+    'builderforce-vs-lovable-replit-v0',
+    'llm-api-pricing-pass-through-vs-routing',
   ],
   pricing: [
     // The method leads, because the pricing question a visitor actually has is

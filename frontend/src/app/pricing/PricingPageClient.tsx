@@ -26,6 +26,7 @@ import { useFormat } from "@/i18n/useFormat";
 import { faultMessage } from '@/lib/apiClient';
 import { PlanComparisonTable, PlanLimitHighlights, type PlanComparisonColumn } from '@/components/pricing/PlanComparisonTable';
 import { ApiPricingTab } from '@/components/pricing/ApiPricingTab';
+import ComparePricing from '@/components/comparePricing/ComparePricing';
 import { usePricingContract } from '@/lib/usePricingContract';
 import { planOf } from '@/lib/pricingContract';
 import { offerInputFromContract } from '@/lib/pricingOffers';
@@ -502,6 +503,9 @@ export default function PricingPageClient() {
               )}
             />
           )}
+
+          {/* "How we compare": the SAME price table the /compare pages and blog posts mount. */}
+          <ComparePricing arena="agentic" />
           </>
           )}
 

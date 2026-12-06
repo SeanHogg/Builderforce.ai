@@ -107,6 +107,7 @@ updates:
       - /packages/run-policy
       - /packages/sarif
       - /packages/operations-contract
+      - /packages/compare-pricing
       - /packages/score-math
       - /packages/secret-redaction
       - /packages/session-introspection

@@ -2,12 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import JsonLd from '@/components/JsonLd';
 import RelatedArticles from '@/components/blog/RelatedArticles';
+import CompetitorCompareJsonLd from '@/components/marketing/CompetitorCompareJsonLd';
 import CompetitorMatrix, { type CompareCategory } from '@/components/marketing/CompetitorMatrix';
 import MarketingFaq, { type MarketingFaqItem } from '@/components/marketing/MarketingFaq';
 import { pageMetadata } from '@/lib/seo';
-import { competitorCompareSchema } from '@/lib/structured-data';
 import {
   arenaForCompetitor,
   COMPETITOR_SEO,
@@ -76,7 +75,7 @@ export default async function CompetitorComparePage({
 
   return (
     <>
-      <JsonLd data={competitorCompareSchema(t, seo)} />
+      <CompetitorCompareJsonLd seo={seo} />
 
       <style>{`
         .vs { position: relative; z-index: 1; min-height: 100vh; display: flex; flex-direction: column; }

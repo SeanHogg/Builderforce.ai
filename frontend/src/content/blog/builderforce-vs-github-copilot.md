@@ -22,4 +22,10 @@ Builderforce.ai’s approval claim is deliberately scoped: configured runtime pa
 
 These products can also be complementary. An engineering team may use editor assistance while Builderforce preserves the wider creation and delivery context. Verify current capabilities and pricing with both vendors before deciding.
 
+## Price
+
+```bf-price-table
+{"competitor":"github-copilot"}
+```
+
 [Open the criteria page →](/compare/github-copilot) · [Review Builderforce capabilities →](/product)

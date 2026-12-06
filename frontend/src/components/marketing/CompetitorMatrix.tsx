@@ -1,6 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import { BRAND } from '@/lib/content/brand';
-import { COMPARE_ARENAS, DEFAULT_COMPARE_ARENA } from '@/lib/content/compare';
+import { COMPARE_ARENAS, DEFAULT_COMPARE_ARENA, matrixColumns } from '@/lib/content/compare';
+import { withSharedCells } from '@/lib/content/compareMatrixCells';
+import ComparePricing from '@/components/comparePricing/ComparePricing';
 
 /**
  * THE comparison matrix — `compare.arenas.<arena>.categories` as a table.
@@ -151,21 +153,30 @@ export default async function CompetitorMatrix({
   const categories = (t.raw(`compare.arenas.${arena}.categories`) as CompareCategory[] | undefined) ?? [];
   // Self-gating: an unknown arena, a leaf page for a vendor with no column, or a
   // catalog without the block renders nothing rather than an empty table shell.
-  const columns = (spec?.competitors ?? []).filter((column) => !only || column.key === only);
-  if (!categories.length || !columns.length) return null;
+  // A vendor that is only priced (no capability cells) has no matrix column, and
+  // its leaf page shows the Pricing section alone.
+  const columns = (spec ? matrixColumns(spec) : []).filter((column) => !only || column.key === only);
 
   return (
-    // The id carries the arena because `/compare` renders one matrix per arena
-    // tab in a single document — a fixed id would repeat six times.
-    <ComparisonMatrix
-      headingId={`cm-heading-${arena}`}
-      heading={t('compare.matrixHeading')}
-      note={t('compare.matrixNote')}
-      hint={t('compare.matrixScrollHint')}
-      featureHeader={t('compare.capabilityHeader')}
-      us={{ key: 'builderforce', label: BRAND.name }}
-      columns={columns.map((column) => ({ key: column.key, label: t(`compare.competitorLabels.${column.key}`) }))}
-      categories={categories}
-    />
+    <>
+      {categories.length > 0 && columns.length > 0 && (
+        // The id carries the arena because `/compare` renders one matrix per arena
+        // tab in a single document — a fixed id would repeat six times.
+        <ComparisonMatrix
+          headingId={`cm-heading-${arena}`}
+          heading={t('compare.matrixHeading')}
+          note={t('compare.matrixNote')}
+          hint={t('compare.matrixScrollHint')}
+          featureHeader={t('compare.capabilityHeader')}
+          us={{ key: 'builderforce', label: BRAND.name }}
+          columns={columns.map((column) => ({ key: column.key, label: t(`compare.competitorLabels.${column.key}`) }))}
+          categories={withSharedCells(categories, columns)}
+        />
+      )}
+      {/* The Pricing category of every arena that has researched prices: ONE
+          component, the same one the `/pricing` strip and a blog post mount. It
+          renders nothing for an arena or vendor with no price data. */}
+      <ComparePricing arena={arena} competitor={only} />
+    </>
   );
 }

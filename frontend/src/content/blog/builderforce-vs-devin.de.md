@@ -14,4 +14,10 @@ Builderforce.ai stellt den gehosteten Workspace für Kreation und Zusammenarbeit
 
 Testen Sie beide Produkte mit demselben Repository, derselben Aufgabe, denselben Abnahmekriterien und derselben Review-Richtlinie. Halten Sie die Konfiguration und das Beobachtungsdatum fest. Wählen Sie das Betriebsmodell, das das erforderliche Ergebnis mit akzeptabler Aufsicht und akzeptablen Grenzen liefert.
 
+## Preis
+
+```bf-price-table
+{"competitor":"devin"}
+```
+
 [Kriterienseite öffnen →](/compare/devin) · [Aktuelle Preise ansehen →](/pricing)

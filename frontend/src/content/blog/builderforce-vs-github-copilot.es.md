@@ -12,4 +12,10 @@ La afirmación de Builderforce.ai sobre las aprobaciones tiene un alcance delibe
 
 Estos productos también pueden complementarse. Un equipo de ingeniería puede usar la asistencia en el editor mientras Builderforce conserva el contexto más amplio de creación y entrega. Verifica las capacidades y los precios actuales con ambos proveedores antes de decidir.
 
+## Precio
+
+```bf-price-table
+{"competitor":"github-copilot"}
+```
+
 [Abre la página de criterios →](/compare/github-copilot) · [Revisa las capacidades de Builderforce →](/product)

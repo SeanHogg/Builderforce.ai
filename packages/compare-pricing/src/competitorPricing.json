@@ -1,0 +1,173 @@
+[
+  {
+    "key": "copilot",
+    "entryMonthlyUsd": 10,
+    "teamSeatMonthlyUsd": 19,
+    "unit": "dollar-credits",
+    "includedNote": "Pro+ is $39. Business includes $19 of AI credits.",
+    "source": "https://github.blog/news-insights/company-news/github-copilot-is-moving-to-usage-based-billing/",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "cursor",
+    "entryMonthlyUsd": 20,
+    "teamSeatMonthlyUsd": 40,
+    "unit": "dollar-credits",
+    "includedNote": "Teams is $32 per seat billed yearly. Premium seat is $120. A dollar pool plus Auto.",
+    "source": "https://allaboutcookies.org/cursor-pricing",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "windsurf",
+    "entryMonthlyUsd": 20,
+    "teamSeatMonthlyUsd": 40,
+    "unit": "quota",
+    "includedNote": "Max is $200. Daily and weekly quotas.",
+    "source": "https://devin.ai/blog/windsurf-pricing-plans",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "claudeCode",
+    "entryMonthlyUsd": 20,
+    "unit": "quota",
+    "includedNote": "Claude Pro. Rate-limited usage.",
+    "source": "https://thenextweb.com/news/openais-new-100-chatgpt-pro-plan-targets-claude-max-with-five-times-the-codex-access",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "devin",
+    "entryMonthlyUsd": 20,
+    "unit": "credits",
+    "source": "https://cognition.ai/blog/new-self-serve-plans-for-devin",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "lovable",
+    "entryMonthlyUsd": 25,
+    "entryYearlyMonthlyUsd": 21,
+    "teamSeatMonthlyUsd": 50,
+    "unit": "credits",
+    "includedNote": "Pro includes 100 credits. Team price is the Business plan.",
+    "source": "https://docs.lovable.dev/introduction/plans-and-credits",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "replit",
+    "entryMonthlyUsd": 20,
+    "entryYearlyMonthlyUsd": 17,
+    "unit": "dollar-credits",
+    "includedNote": "Core plan. Pro is $100 flat for up to 15 builders.",
+    "source": "https://replit.com/blog/pro-plan",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "v0",
+    "entryMonthlyUsd": 20,
+    "teamSeatMonthlyUsd": 30,
+    "unit": "dollar-credits",
+    "includedNote": "Includes $20 of credits. Team includes $30 of credits. Business is $100.",
+    "source": "https://v0.app/docs/pricing",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "bolt",
+    "entryMonthlyUsd": 25,
+    "teamSeatMonthlyUsd": 30,
+    "unit": "tokens",
+    "includedNote": "Pro includes 10M tokens.",
+    "source": "https://www.bolt.new/pricing",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "base44",
+    "entryMonthlyUsd": 25,
+    "entryYearlyMonthlyUsd": 20,
+    "unit": "credits",
+    "includedNote": "Starts at this price and goes up. Message credits.",
+    "source": "https://allaboutcookies.org/base44-pricing",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "openrouter",
+    "unit": "markup-percent",
+    "markupPercent": 5.5,
+    "markupBasis": "credit-purchases",
+    "includedNote": "Fee on credit purchases, $0.80 minimum. No fee on your own keys up to a monthly list-price allowance. Token price is the provider list price.",
+    "source": "https://openrouter.ai/pricing",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "requesty",
+    "unit": "markup-percent",
+    "markupPercent": 5,
+    "markupBasis": "tokens",
+    "includedNote": "Markup on tokens. Your own keys are supported.",
+    "source": "https://requesty.ai/pricing",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "vercelAiGateway",
+    "unit": "markup-percent",
+    "markupPercent": 0,
+    "markupBasis": "tokens",
+    "includedNote": "Provider list price, no fee. No fee on your own keys.",
+    "source": "https://vercel.com/docs/ai-gateway/pricing",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "cloudflareAiGateway",
+    "unit": "markup-percent",
+    "markupPercent": 5,
+    "markupBasis": "unified-credits",
+    "includedNote": "Provider list price, no fee. Fee applies to unified-billing credits. Your own keys are free.",
+    "source": "https://developers.cloudflare.com/ai-gateway/reference/pricing/",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "portkey",
+    "entryMonthlyUsd": 49,
+    "unit": "requests",
+    "includedNote": "About this much per month, with request overages. Your own keys are supported.",
+    "source": "https://portkey.ai/pricing",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  },
+  {
+    "key": "notDiamond",
+    "unit": "requests",
+    "includedNote": "Custom or enterprise pricing only.",
+    "source": "https://www.notdiamond.ai/pricing",
+    "observed": "2026-12-05",
+    "reviewer": "operator",
+    "reviewBy": "2027-01-04"
+  }
+]

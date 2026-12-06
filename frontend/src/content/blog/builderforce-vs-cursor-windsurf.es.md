@@ -15,4 +15,10 @@ BuilderForce Agents puede desplegarse por separado en infraestructura privada, m
 
 Elige un editor nativo de IA cuando la ergonomía del editor sea el trabajo principal. Elige un lienzo conectado cuando el problema de fondo sea mantener juntos ideas, evidencias, personas, agentes y trabajo de entrega. Algunos equipos usarán ambos.
 
+## Precio
+
+```bf-price-table
+{"competitor":"cursor"}
+```
+
 [Abrir la página de criterios →](/compare/cursor) · [Ver la evidencia del flujo de trabajo →](/product#workflow-proof)

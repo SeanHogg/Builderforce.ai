@@ -14,4 +14,10 @@ Builderforce.ai ofrece el espacio de trabajo alojado para la creación y la cola
 
 Prueba ambos productos con el mismo repositorio, la misma tarea, los mismos criterios de aceptación y la misma política de revisión. Registra la configuración y la fecha de la observación. Elige el modelo operativo que produzca el resultado necesario con una supervisión y unos límites aceptables.
 
+## Precio
+
+```bf-price-table
+{"competitor":"devin"}
+```
+
 [Abrir la página de criterios →](/compare/devin) · [Ver precios actuales →](/pricing)

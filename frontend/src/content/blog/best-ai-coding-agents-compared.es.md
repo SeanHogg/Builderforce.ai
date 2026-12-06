@@ -20,4 +20,10 @@ Builderforce.ai pertenece principalmente a la última categoría. Su lienzo crea
 
 Ejecuta el mismo flujo de trabajo representativo en cada producto preseleccionado. Anota la fecha, el plan, el modelo, la configuración, la calidad de lo completado, las intervenciones humanas, el tiempo transcurrido y el coste. Esa evidencia es más útil que una puntuación universal.
 
+## Precio
+
+```bf-price-table
+{"arena":"agentic"}
+```
+
 [Usa los criterios de comparación →](/compare) · [Consulta el estado de las capacidades de Builderforce →](/product) · [Consulta los precios actuales →](/pricing)

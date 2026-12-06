@@ -11,42 +11,11 @@ import { blogTagLabel, localizePost, type BlogText } from '@/lib/blogLocale';
 import JsonLd from '@/components/JsonLd';
 import RelatedArticles from '@/components/blog/RelatedArticles';
 import BlogCover from '@/components/blog/BlogCover';
-import BlogFigure, { parseFigure } from '@/components/blog/BlogFigure';
+import { FENCED_BLOCK_COMPONENTS } from '@/components/blog/fencedBlocks';
 import { blogPostSchema } from '@/lib/structured-data';
 
-/**
- * The fence language a post uses to place a figure. Data, never markup — the
- * shared markdown pipeline has no `rehype-raw` on purpose (it also renders chat
- * and canvas content), so a post cannot embed HTML and does not need to.
- */
-const FIGURE_LANG = 'language-bf-figure';
-
-/**
- * `<pre>` override: a ```bf-figure block becomes a <BlogFigure>, anything else
- * stays a code block.
- *
- * `pre` rather than `code` because a figure is a `<figure>` and a `<figure>`
- * inside a `<pre>` is invalid HTML — the browser reflows it out of the block
- * and the styling goes with it. The raw JSON is read off the hast node: by the
- * time react-markdown hands over `children`, the source is already React
- * elements.
- */
-type HastNode = { children?: Array<{ tagName?: string; properties?: { className?: unknown }; children?: Array<{ value?: string }> }> };
-
-function MarkdownPre({ node, children, ...rest }: { node?: unknown; children?: React.ReactNode } & React.HTMLAttributes<HTMLPreElement>) {
-  const code = (node as HastNode | undefined)?.children?.find((child) => child.tagName === 'code');
-  const classNames = Array.isArray(code?.properties?.className) ? (code.properties.className as string[]) : [];
-  if (code && classNames.includes(FIGURE_LANG)) {
-    const source = code.children?.map((child) => child.value ?? '').join('') ?? '';
-    const spec = parseFigure(source);
-    // A malformed figure falls through to the code block rather than vanishing:
-    // a typo in a post should show its source, not a hole in the article.
-    if (spec) return <BlogFigure spec={spec} />;
-  }
-  return <pre {...rest}>{children}</pre>;
-}
-
-const MARKDOWN_COMPONENTS = { pre: MarkdownPre };
+// A post's fenced blocks (`bf-figure`, `bf-price-table`) become components; see `fencedBlocks`.
+const MARKDOWN_COMPONENTS = FENCED_BLOCK_COMPONENTS;
 
 /**
  * @param content The body in the reader's language, resolved on the server by

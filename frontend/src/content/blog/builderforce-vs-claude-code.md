@@ -23,4 +23,10 @@ Builderforce supports multiple cloud and local model options, but availability c
 
 Choose a terminal agent when focused engineering execution is the job. Consider Builderforce when that execution must remain connected to upstream creative decisions, human collaboration, governed workflow steps, and downstream delivery.
 
+## Price
+
+```bf-price-table
+{"competitor":"claude-code"}
+```
+
 [Open the criteria page →](/compare/claude-code) · [Review capability boundaries →](/product)

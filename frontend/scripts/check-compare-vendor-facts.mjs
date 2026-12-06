@@ -16,6 +16,11 @@
  *     product, not a vendor.
  * All five locale catalogs are scanned; a record's `key` covers every locale.
  *
+ * Vendor PRICES are data, not copy: `competitorPricing.json` rows (docs/specs/zero-cost-platform.md §9.1)
+ * carry the same stamp and the same expiry rule, and no number appears in catalog text. Re-checking a
+ * price is a PR editing a row's `observed` and `reviewBy`; the `compare-price-review` operation lists the
+ * rows due within 7 days. The JSON is the only input, so CI is the whole enforcement.
+ *
  * Counts that describe Builderforce itself ("seven roles") are spelled-out words
  * or sit in the Builderforce column, and none of the patterns below match words.
  *
@@ -29,12 +34,15 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MESSAGES = path.join(ROOT, 'src', 'i18n', 'messages');
 const SOURCES_JSON = path.join(ROOT, 'src', 'lib', 'content', 'compareVendorFactSources.json');
+// The competitor price data is owned by `packages/compare-pricing`; the env override lets the guard's own tests point at a fixture.
+const PRICING_JSON = process.env.COMPETITOR_PRICING_JSON ?? path.join(ROOT, '..', 'packages', 'compare-pricing', 'src', 'competitorPricing.json');
 const LOCALES = ['en', 'zh', 'es', 'fr', 'de'];
 const MAX_REVIEW_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 const failures = [];
 const fail = (message) => failures.push(message);
+let priceRowCount = 0;
 
 /** A vendor fact: price/currency, percentage, per-unit rate, version, or audience count. */
 const FACT_PATTERNS = [
@@ -72,16 +80,25 @@ function utcDay(value) {
 // ── the sourced records, read directly from the JSON data file ─────────────
 // Expiry deliberately fails CI on the `reviewBy` date (consistent with
 // MARKETING_CLAIMS): a stale vendor fact must be re-observed or rewritten.
-let sourceRecords = [];
-try {
-  sourceRecords = JSON.parse(fs.readFileSync(SOURCES_JSON, 'utf8'));
-  if (!Array.isArray(sourceRecords)) throw new Error('top level must be an array');
-} catch (err) {
-  fail(`[sources] compareVendorFactSources.json could not be read: ${err.message}`);
-  sourceRecords = [];
+/** Read a JSON array file. A missing file is `[]` only when `optional`; a malformed one always fails. */
+function readRecords(file, tag, { optional = false } = {}) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!Array.isArray(parsed)) throw new Error('top level must be an array');
+    return parsed;
+  } catch (err) {
+    if (optional && err.code === 'ENOENT') return [];
+    fail(`[${tag}] ${path.basename(file)} could not be read: ${err.message}`);
+    return [];
+  }
 }
-const records = new Map();
-for (const raw of sourceRecords) {
+
+/**
+ * The source stamp every record carries — key, https source, observed, reviewer,
+ * reviewBy (at most 30 days after observed, and not yet passed). ONE rule for the
+ * vendor-fact records and the price rows.
+ */
+function checkStamp(raw, tag) {
   const field = (name) => (typeof raw?.[name] === 'string' ? raw[name] : undefined);
   const rec = {
     key: field('key'), source: field('source'), observed: field('observed'),
@@ -89,27 +106,68 @@ for (const raw of sourceRecords) {
   };
   const label = rec.key ?? '(record without key)';
   for (const f of ['key', 'source', 'observed', 'reviewer', 'reviewBy']) {
-    if (!rec[f]) fail(`[sources] ${label}: \`${f}\` is missing.`);
+    if (!rec[f]) fail(`[${tag}] ${label}: \`${f}\` is missing.`);
   }
-  if (rec.source && !isSourceUrl(rec.source)) fail(`[sources] ${label}: source must be an https:// primary-source URL.`);
+  if (rec.source && !isSourceUrl(rec.source)) fail(`[${tag}] ${label}: source must be an https:// primary-source URL.`);
   const observed = utcDay(rec.observed);
   const reviewBy = utcDay(rec.reviewBy);
-  if (rec.observed && Number.isNaN(observed)) fail(`[sources] ${label}: observed is not an ISO date.`);
-  if (rec.reviewBy && Number.isNaN(reviewBy)) fail(`[sources] ${label}: reviewBy is not an ISO date.`);
+  if (rec.observed && Number.isNaN(observed)) fail(`[${tag}] ${label}: observed is not an ISO date.`);
+  if (rec.reviewBy && Number.isNaN(reviewBy)) fail(`[${tag}] ${label}: reviewBy is not an ISO date.`);
   if (!Number.isNaN(observed) && !Number.isNaN(reviewBy)) {
     if (reviewBy - observed > MAX_REVIEW_DAYS * DAY_MS) {
-      fail(`[sources] ${label}: reviewBy is more than ${MAX_REVIEW_DAYS} days after observed.`);
+      fail(`[${tag}] ${label}: reviewBy is more than ${MAX_REVIEW_DAYS} days after observed.`);
     }
-    if (reviewBy < observed) fail(`[sources] ${label}: reviewBy is before observed.`);
+    if (reviewBy < observed) fail(`[${tag}] ${label}: reviewBy is before observed.`);
     if (reviewBy < Date.now()) {
-      fail(`[expired] ${label}: reviewBy ${rec.reviewBy} has passed — re-observe the source or rewrite the copy criteria-first.`);
+      fail(`[expired] ${label}: reviewBy ${rec.reviewBy} has passed — re-observe the source${tag === 'pricing' ? ' and confirm or change the price in competitorPricing.json' : ' or rewrite the copy criteria-first'}.`);
     }
   }
+  return { rec, label };
+}
+
+const records = new Map();
+for (const raw of readRecords(SOURCES_JSON, 'sources')) {
+  const { rec, label } = checkStamp(raw, 'sources');
   if (rec.key) {
     if (records.has(rec.key)) fail(`[sources] ${label}: duplicate source record.`);
     records.set(rec.key, rec);
   }
 }
+
+// ── the vendor PRICES (competitorPricing.json) ─────────────────────────────
+// Same stamp and same expiry rule. The file lives in `packages/compare-pricing` and is the
+// ONLY source: re-checking a price is a PR that edits a row's `observed` and `reviewBy`
+// (the `compare-price-review` operation lists what is due and links each source), so an
+// expired row fails CI and a stale price cannot ship. Optional so a checkout without the
+// file (the fixture the vendor-fact tests build) is still checked.
+const PRICE_UNITS = ['dollar-credits', 'credits', 'tokens', 'quota', 'requests', 'markup-percent'];
+const MARKUP_BASES = ['tokens', 'credit-purchases', 'unified-credits'];
+const PRICE_NUMBERS = ['entryMonthlyUsd', 'entryYearlyMonthlyUsd', 'teamSeatMonthlyUsd', 'teamMinimum', 'markupPercent'];
+const priceKeys = new Set();
+for (const raw of readRecords(PRICING_JSON, 'pricing', { optional: true })) {
+  const { rec, label } = checkStamp(raw, 'pricing');
+  if (rec.key) {
+    if (priceKeys.has(rec.key)) fail(`[pricing] ${label}: duplicate price row.`);
+    priceKeys.add(rec.key);
+  }
+  if (!PRICE_UNITS.includes(raw?.unit)) fail(`[pricing] ${label}: unit must be one of ${PRICE_UNITS.join(', ')}.`);
+  for (const name of PRICE_NUMBERS) {
+    const value = raw?.[name];
+    if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value) && value >= 0)) {
+      fail(`[pricing] ${label}: ${name} must be a non-negative number (omit it when the source states none).`);
+    }
+  }
+  if (raw?.markupBasis !== undefined && !MARKUP_BASES.includes(raw.markupBasis)) {
+    fail(`[pricing] ${label}: markupBasis must be one of ${MARKUP_BASES.join(', ')}.`);
+  }
+  if (raw?.markupPercent !== undefined && raw?.markupBasis === undefined) {
+    fail(`[pricing] ${label}: markupPercent needs a markupBasis (what the percentage is charged on).`);
+  }
+  if (raw?.entryMonthlyUsd === undefined && raw?.markupPercent === undefined && typeof raw?.includedNote !== 'string') {
+    fail(`[pricing] ${label}: states no price, markup or terms.`);
+  }
+}
+priceRowCount = priceKeys.size;
 
 // ── the copy ───────────────────────────────────────────────────────────────
 const catalogs = LOCALES.map((locale) => {
@@ -144,4 +202,4 @@ if (failures.length > 0) {
   for (const message of failures) console.error(`  ${message}\n`);
   process.exit(1);
 }
-console.log(`✅ check-compare-vendor-facts OK — ${scanned} vendor strings across ${LOCALES.length} locales state no unsourced vendor fact.`);
+console.log(`✅ check-compare-vendor-facts OK — ${scanned} vendor strings across ${LOCALES.length} locales state no unsourced vendor fact; ${priceRowCount} price rows current.`);

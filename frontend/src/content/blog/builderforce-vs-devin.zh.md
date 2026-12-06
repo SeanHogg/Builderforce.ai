@@ -14,4 +14,10 @@ Builderforce.ai 提供托管的创作与协作工作区。BuilderForce Agents �
 
 请使用相同的代码仓库、任务、验收标准和评审策略来测试两款产品。记录配置和观察日期。选择那个能在可接受的监督和边界下产出所需结果的运营模式。
 
+## 价格
+
+```bf-price-table
+{"competitor":"devin"}
+```
+
 [打开评估标准页面 →](/compare/devin) · [查看当前定价 →](/pricing)

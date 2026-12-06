@@ -14,4 +14,10 @@ Builderforce.ai fournit l'espace de travail hébergé de création et de collabo
 
 Testez les deux produits avec le même dépôt, la même tâche, les mêmes critères d'acceptation et la même politique de revue. Consignez la configuration et la date d'observation. Choisissez le modèle opérationnel qui produit le résultat attendu avec un niveau de supervision et des limites acceptables.
 
+## Prix
+
+```bf-price-table
+{"competitor":"devin"}
+```
+
 [Ouvrir la page des critères →](/compare/devin) · [Voir les tarifs actuels →](/pricing)

@@ -15,4 +15,10 @@ BuilderForce Agents 可以单独部署在私有基础设施上，而 Builderforc
 
 如果编辑器的使用体验是首要任务，就选择 AI 原生编辑器。如果更大的问题在于让想法、证据、人员、智能体和交付工作始终连在一起，就选择互联画布。有些团队会两者并用。
 
+## 价格
+
+```bf-price-table
+{"competitor":"cursor"}
+```
+
 [打开评估标准页面 →](/compare/cursor) · [查看工作流实证 →](/product#workflow-proof)

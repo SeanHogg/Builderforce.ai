@@ -12,4 +12,10 @@ Die Aussage von Builderforce.ai zu Freigaben ist bewusst eng gefasst: Konfigurie
 
 Die beiden Produkte können sich auch ergänzen. Ein Engineering-Team nutzt vielleicht Unterstützung im Editor, während Builderforce den übergreifenden Kontext von Entstehung und Auslieferung bewahrt. Prüfen Sie die aktuellen Funktionen und Preise bei beiden Anbietern, bevor Sie sich entscheiden.
 
+## Preis
+
+```bf-price-table
+{"competitor":"github-copilot"}
+```
+
 [Zur Seite mit den Kriterien →](/compare/github-copilot) · [Builderforce-Funktionen ansehen →](/product)

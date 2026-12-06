@@ -22,4 +22,10 @@ Builderforce.ai relève principalement de la dernière catégorie. Son canevas c
 
 Exécutez le même flux de travail représentatif dans chaque produit présélectionné. Consignez la date, le forfait, le modèle, la configuration, la qualité du résultat, les interventions humaines, la durée écoulée et le coût. Ces éléments sont plus utiles qu’un score universel.
 
+## Prix
+
+```bf-price-table
+{"arena":"agentic"}
+```
+
 [Utilisez les critères de comparaison →](/compare) · [Consultez l’état des capacités de Builderforce →](/product) · [Voyez les tarifs actuels →](/pricing)

@@ -15,4 +15,10 @@ BuilderForce Agents lässt sich separat auf privater Infrastruktur betreiben, w�
 
 Wählen Sie einen KI-nativen Editor, wenn die Ergonomie im Editor die Hauptaufgabe ist. Wählen Sie ein verbundenes Canvas, wenn das größere Problem darin besteht, Ideen, Belege, Menschen, Agents und Lieferarbeit zusammenzuhalten. Manche Teams werden beides nutzen.
 
+## Preis
+
+```bf-price-table
+{"competitor":"cursor"}
+```
+
 [Zur Kriterienseite →](/compare/cursor) · [Die Workflow-Belege ansehen →](/product#workflow-proof)

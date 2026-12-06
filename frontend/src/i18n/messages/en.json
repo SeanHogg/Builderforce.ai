@@ -8828,7 +8828,17 @@
     "quotable": "Builderforce.ai begins before the code: it connects ideas, artifacts, people, and AI agents on a creative canvas, then carries approved work into workflows, projects, and engineering delivery.",
     "competitorLabels": {
       "copilot": "GitHub Copilot",
-      "cursor": "Cursor / Windsurf",
+      "cursor": "Cursor",
+      "windsurf": "Windsurf",
+      "lovable": "Lovable",
+      "replit": "Replit",
+      "v0": "v0",
+      "bolt": "Bolt",
+      "base44": "Base44",
+      "requesty": "Requesty",
+      "vercelAiGateway": "Vercel AI Gateway",
+      "cloudflareAiGateway": "Cloudflare AI Gateway",
+      "notDiamond": "Not Diamond",
       "claudeCode": "Claude Code",
       "devin": "Devin",
       "openhands": "OpenHands",
@@ -9024,6 +9034,56 @@
         "tagline": "Keep delivery in-house with an agent workforce you own",
         "summary": "A development agency delivers projects through its own team and process, usually behind a contract. Builderforce.ai lets your team run planning, build and review with agents on your infrastructure, with approvals and records you own and can inspect.",
         "verdict": "Choose Builderforce.ai over a development agency when you want to keep control, code and knowledge in house while still getting delivery capacity."
+      },
+      "windsurf": {
+        "tagline": "An agentic editor metered by usage quotas",
+        "summary": "Windsurf is an AI-native editor whose plans are metered by daily and weekly usage quotas. Builderforce.ai starts earlier, on the idea and the plan, then runs agents with review and approval before anything ships.",
+        "verdict": "Choose Builderforce.ai over Windsurf when the work begins before the code and needs review gates around the agents. Choose Windsurf when an editor assistant is all you need."
+      },
+      "lovable": {
+        "tagline": "Prompt to app, billed in credits",
+        "summary": "Lovable turns a prompt into a running web app and meters usage in credits. Builderforce.ai also builds apps, but starts from the idea and its proof, keeps the code in your own repository and puts review and approval between a change and shipping.",
+        "verdict": "Choose Builderforce.ai over Lovable when a team needs the plan, the review and the ownership around the build. Choose Lovable when a fast solo prototype is the whole job."
+      },
+      "replit": {
+        "tagline": "A cloud workspace and app builder with dollar credits",
+        "summary": "Replit builds, runs and hosts apps in its own cloud workspace and meters agent work in dollar credits. Builderforce.ai runs in the browser, on Cloudflare or in your own cloud, and keeps the project in your repository with review before anything ships.",
+        "verdict": "Choose Builderforce.ai over Replit when you want to choose where the app runs and keep a review trail. Choose Replit when you want one hosted workspace for building and running."
+      },
+      "v0": {
+        "tagline": "Interfaces generated from a prompt, billed in dollar credits",
+        "summary": "Vercel's builder generates interfaces and apps from a prompt and meters usage in dollar credits. Builderforce.ai covers the work before and after the generation: the idea, the plan, the proof, the review and the delivery.",
+        "verdict": "Choose Builderforce.ai over Vercel's builder when the interface is one step in a delivery you need to plan and review. Choose Vercel's builder when you only need generated interface code for a project that lives on Vercel."
+      },
+      "bolt": {
+        "tagline": "In-browser app building metered in tokens",
+        "summary": "Bolt builds apps in the browser and meters usage in raw tokens, so cost grows with the size of the project. Builderforce.ai shows the cost of each run and chat turn, and puts credits and a free default route behind everyday work.",
+        "verdict": "Choose Builderforce.ai over Bolt when you want predictable spend and a plan-review-ship flow. Choose Bolt when a quick in-browser build with raw token metering suits you."
+      },
+      "base44": {
+        "tagline": "An all-in-one app builder billed in message credits",
+        "summary": "Base44 bundles building, hosting and a backend for an app and meters usage in message credits. Builderforce.ai keeps the code in your repository, lets you choose where it runs and adds team review and approval.",
+        "verdict": "Choose Builderforce.ai over Base44 when ownership, portability and review matter to your team. Choose Base44 when you want everything in one hosted package."
+      },
+      "requesty": {
+        "tagline": "A gateway that adds a markup on tokens",
+        "summary": "Requesty is an LLM gateway with routing and support for your own provider keys, and it adds a markup on token spend. Builderforce.ai offers pass-through access and a router that picks the model per task, on a public price card, with usage tied to the project that caused it.",
+        "verdict": "Choose Builderforce.ai over Requesty when you want task-level routing and attribution along with the gateway. Choose Requesty when a gateway with basic routing is enough."
+      },
+      "vercelAiGateway": {
+        "tagline": "A gateway at provider list price",
+        "summary": "Vercel AI Gateway passes provider list prices through without a fee and does not route by task. Builderforce.ai adds a router that picks the model for each task and tracks the spend against the project and ticket behind it.",
+        "verdict": "Choose Builderforce.ai over Vercel AI Gateway when you want routing and attribution, not only access. Choose Vercel AI Gateway when you want pass-through access with no fee inside the Vercel platform."
+      },
+      "cloudflareAiGateway": {
+        "tagline": "A gateway on Cloudflare's network",
+        "summary": "Cloudflare AI Gateway proxies model requests on Cloudflare's network at provider list price, with a fee only on unified-billing credits and no routing by task. Builderforce.ai adds task routing and attribution, and can run the same workloads on Cloudflare.",
+        "verdict": "Choose Builderforce.ai over Cloudflare AI Gateway when you want the model chosen per task and the cost tied to the work. Choose Cloudflare AI Gateway when you want a thin proxy with caching and analytics on your own Cloudflare account."
+      },
+      "notDiamond": {
+        "tagline": "A model router sold on custom terms",
+        "summary": "Not Diamond is a router that picks a model per request and is sold on custom or enterprise terms rather than a published self-serve price. Builderforce.ai routes by task on a public price card that anyone can read and use today.",
+        "verdict": "Choose Builderforce.ai over Not Diamond when you want task routing you can buy without a sales call. Choose Not Diamond when a custom, enterprise-grade routing contract is what you are after."
       }
     },
     "matrixHeading": "Capability by capability",
@@ -10454,7 +10514,142 @@
             "answer": "There is no platform fee on marketplace sales below the published threshold, and the same platform can be run on your own infrastructure. Publishers can also ship connectors, skills and agents into the catalog, so the marketplace sells finished creations and capabilities, not only availability."
           }
         ]
+      },
+      "builders": {
+        "label": "AI app builders",
+        "blurb": "App builders turn a prompt into a running app. Compare what happens before the build, where the app runs, who owns the code and how a team works together.",
+        "categories": [
+          {
+            "id": "builders-idea-to-app",
+            "title": "Idea to running app",
+            "blurb": "How far a prompt gets you, and whether the idea is checked before anything is built.",
+            "rows": [
+              {
+                "feature": "Prompt to a running app in the browser",
+                "values": { "builderforce": "✅", "lovable": "✅", "replit": "✅", "v0": "✅", "bolt": "✅", "base44": "✅" }
+              },
+              {
+                "feature": "Idea, plan and proof before the build",
+                "note": "Not only a prompt",
+                "values": { "builderforce": "✅ The canvas, spec and proof come first", "lovable": "⚠️ See vendor docs", "replit": "⚠️ See vendor docs", "v0": "⚠️ See vendor docs", "bolt": "⚠️ See vendor docs", "base44": "⚠️ See vendor docs" }
+              }
+            ]
+          },
+          {
+            "id": "builders-where-it-runs",
+            "title": "Where it runs",
+            "blurb": "Where the app is built and hosted, and whether you can take it somewhere else.",
+            "rows": [
+              {
+                "feature": "Built and previewed in the browser, nothing to install",
+                "values": { "builderforce": "✅", "lovable": "✅", "replit": "✅", "v0": "✅", "bolt": "✅", "base44": "✅" }
+              },
+              {
+                "feature": "Runs in your own cloud or on your own machine",
+                "values": { "builderforce": "✅ Browser, Cloudflare or your cloud", "lovable": "⚠️ See vendor docs", "replit": "⚠️ See vendor docs", "v0": "⚠️ See vendor docs", "bolt": "⚠️ See vendor docs", "base44": "⚠️ See vendor docs" }
+              }
+            ]
+          },
+          {
+            "id": "builders-ownership",
+            "title": "Who owns the code",
+            "blurb": "Whether the code lives in your repository and whether you can leave.",
+            "rows": [
+              {
+                "feature": "Code lives in your own repository",
+                "values": { "builderforce": "✅ Repository first", "lovable": "✅ GitHub sync", "replit": "✅ GitHub sync", "v0": "✅ GitHub sync", "bolt": "✅ GitHub sync", "base44": "⚠️ See vendor docs" }
+              },
+              {
+                "feature": "Export the project and leave",
+                "values": { "builderforce": "✅ A standard repository", "lovable": "⚠️ See vendor docs", "replit": "⚠️ See vendor docs", "v0": "⚠️ See vendor docs", "bolt": "⚠️ See vendor docs", "base44": "⚠️ See vendor docs" }
+              }
+            ]
+          },
+          {
+            "id": "builders-team",
+            "title": "Team workflow",
+            "blurb": "How a team plans, reviews and approves what the builder produces.",
+            "rows": [
+              {
+                "feature": "Tickets, review and approval before a change ships",
+                "values": { "builderforce": "✅ Built in", "lovable": "⚠️ See vendor docs", "replit": "⚠️ See vendor docs", "v0": "⚠️ See vendor docs", "bolt": "⚠️ See vendor docs", "base44": "⚠️ See vendor docs" }
+              },
+              {
+                "feature": "People and agents share one project context",
+                "values": { "builderforce": "✅ One canvas and project", "lovable": "⚠️ See vendor docs", "replit": "⚠️ See vendor docs", "v0": "⚠️ See vendor docs", "bolt": "⚠️ See vendor docs", "base44": "⚠️ See vendor docs" }
+              }
+            ]
+          }
+        ],
+        "faq": [
+          {
+            "question": "Is Builderforce.ai an app builder like Lovable, Replit or v0?",
+            "answer": "It does that job and starts earlier. You shape the idea on a canvas, agree the plan and the proof, then agents build it, with the code in your own repository and review and approval before anything ships."
+          },
+          {
+            "question": "How do the prices compare?",
+            "answer": "The price table shows Builderforce.ai, read live from our public pricing, beside each builder, copied from its own pricing page with the date it was checked. Builders meter usage differently, in dollar credits, abstract credits or raw tokens, so compare what a unit of work costs and not only the plan price."
+          }
+        ]
       }
+    },
+    "pricing": {
+      "heading": "How we compare on price",
+      "headingGateway": "How we compare on gateway fees",
+      "featureHeader": "Price",
+      "footnote": "Builderforce.ai figures are read live from our public pricing. Vendor figures are copied from each vendor's own page on the date shown and re-checked at least monthly.",
+      "row": {
+        "entry": "Entry price",
+        "teamSeat": "Team price per seat",
+        "teamMinimum": "Team minimum",
+        "included": "What is included",
+        "metering": "Metering and the limit",
+        "cheapDefault": "Cheap default model included",
+        "tokenMarkup": "Fee on tokens",
+        "topUpFee": "Top-up fee",
+        "byokFee": "Fee on your own keys",
+        "routingFee": "Routing fee",
+        "subscription": "Subscription",
+        "terms": "Other terms the vendor states"
+      },
+      "perMonth": "{price} / month",
+      "perSeatMonth": "{price} / seat / month",
+      "yearlyEquivalent": "{price} / month billed yearly",
+      "seats": "{count, plural, one {# seat} other {# seats}}",
+      "creditsIncluded": "{count} credits / month",
+      "meteringBuilderforce": "Credits cover premium models, images and video. Auto stays available when credits run out, and nothing is charged automatically.",
+      "cheapDefault": "Auto, {count} requests in each rolling window",
+      "unlimited": "unlimited",
+      "meteredIn": {
+        "dollar-credits": "Dollar credits",
+        "credits": "Credits",
+        "tokens": "Tokens",
+        "quota": "Usage quota",
+        "requests": "Per request",
+        "markup-percent": "Provider price plus a percentage fee"
+      },
+      "metering": {
+        "dollar-credits": "Usage draws down a pool of dollar credits.",
+        "credits": "Usage draws down a pool of credits.",
+        "tokens": "Usage is metered in raw model tokens.",
+        "quota": "Usage is capped by daily or weekly quotas.",
+        "requests": "Usage is priced per request.",
+        "markup-percent": "A percentage fee is added to provider prices."
+      },
+      "noFee": "No fee",
+      "providerList": "Provider list price",
+      "minTopUp": "{price} minimum top-up",
+      "byokFee": "{free} on Free, {paid} on paid plans",
+      "perRequest": "{value}¢ per request",
+      "savingsShare": "Plus {value} of what routing saves",
+      "markupBasis": {
+        "tokens": "On tokens",
+        "credit-purchases": "On credit purchases",
+        "unified-credits": "On unified-billing credits"
+      },
+      "checked": "Prices checked {date}",
+      "source": "source",
+      "sourceLabel": "{vendor} pricing source"
     },
     "arenaTabsLabel": "Choose a comparison"
   },
@@ -13245,6 +13440,14 @@
         "title": "Builderforce.ai and GitHub Copilot — Which Workflow Are You Buying?",
         "description": "Compare editor assistance with a connected creative canvas and governed delivery using current, testable criteria."
       },
+      "builderforce-vs-lovable-replit-v0": {
+        "title": "Builderforce.ai, Lovable, Replit and v0 — Compare AI App Builders by What Happens After the First Draft",
+        "description": "Every AI app builder can produce a first screen. The comparison that matters is what comes next, from idea to running app, where it runs, who owns the code and how a team works on it. A criteria-first guide, with prices read live from a sourced table."
+      },
+      "llm-api-pricing-pass-through-vs-routing": {
+        "title": "LLM API Pricing Compared — Pass-Through Gateways Versus a Router With a Ceiling",
+        "description": "OpenRouter, Requesty and the AI gateways forward your call to a model and add a fee. The Builderforce API can do that too, or it can choose the model for you and promise never to bill more than your baseline. Here is how to tell the two apart, with prices read from a sourced table."
+      },
       "brain-operates-the-creation-canvas": {
         "title": "Brain Is a Canvas Operator, Not a Chatbot Beside the Work",
         "description": "Builderforce Brain can read a scoped Creation Canvas, author supported object fields, arrange objects, create typed relationships, and propose native actions through a review-before-mutation contract."
@@ -15930,7 +16133,7 @@
     "detail": {
       "supportedParameters": "Supported parameters",
       "routedBlurb": "Routed through Builderforce.ai Pro at the same per-token price — one OpenAI-compatible endpoint, with failover, prompt caching and usage metering.",
-      "upgradeToPro": "Upgrade to Pro",
+      "upgradeToPro": "Upgrade your plan",
       "getStartedFree": "Get started free",
       "useViaPro": "Use via Builderforce.ai Pro"
     },
@@ -17038,7 +17241,7 @@
       "noBillingEmail": "No billing email",
       "upgradeComms": "Upgrade communications (free workspaces)",
       "upgradeSubject": "Upgrade to Builderforce Pro",
-      "upgradeBody": "Hi team,\n\nUpgrade to Pro for more capacity and features.\n\nThanks,\nBuilderforce",
+      "upgradeBody": "Hi team,\n\nUpgrade your plan for more capacity and features.\n\nThanks,\nBuilderforce",
       "sendUpgradeMessage": "Send upgrade message",
       "feedbackIssues": "Feedback & issues ({n})",
       "openFullErrorLog": "Open full error log",
@@ -17526,6 +17729,7 @@
         "ceremonies": { "label": "Ceremony schedules", "description": "Open a session for every due ceremony schedule and re-arm its schedule." },
         "ceremonies-reap": { "label": "Ceremony session cleanup", "description": "Close ceremony sessions nobody closed so the next one can open." },
         "collections": { "label": "Collections reminders", "description": "Climb one rung of the collections ladder on every overdue invoice." },
+        "compare-price-review": { "label": "Competitor price review", "description": "List the competitor prices on the comparison pages that are due for a re-check within a week, with each vendor's source link. Confirm a row unchanged, or change its price, in a pull request; an expired row fails CI." },
         "cost-alerts": { "label": "Cost alerts", "description": "Alert on a daily-spend spike or a run costing far more than its action type usually does." },
         "custom-domains": { "label": "Custom domain checks", "description": "Re-check custom domains waiting on DNS proof or a certificate and activate the ready ones." },
         "db-pressure": { "label": "Database pressure", "description": "Measure each database against its plan ceiling and re-purge and reclaim when past 80%." },
@@ -18268,7 +18472,7 @@
     "premiumPending": "Awaiting confirmation",
     "premiumPendingHint": "Finish validation with your payment provider, then reload.",
     "premiumFailedHint": "That card could not be validated. Try another.",
-    "premiumUpgrade": "Upgrade to Pro",
+    "premiumUpgrade": "Upgrade your plan",
     "premiumUnlockFailed": "Could not start card validation."
   },
   "ticketRepoSet": {

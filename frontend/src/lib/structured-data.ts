@@ -18,6 +18,7 @@ import { contentKey, rawList, type CopyReader } from './content/copy';
 import { faqAt, faqItems, type FaqItem } from './content/faq';
 import { featuresCopy, productSectionsCopy } from './content/product';
 import { definedTerms, integrationCopy, type IntegrationSeo } from './content/seo';
+import type { PricingOfferInput } from './pricingOffers';
 import { absoluteUrl, authorPerson, breadcrumbs, faqSchema, homeCrumb, organization, schemaCopy } from './structuredDataParts';
 
 /* ════════ Page-level schema graphs ════════ */
@@ -535,8 +536,21 @@ export function registerSchema(t: CopyReader) {
  * `compareSchema()` but narrowed to a single rival so each leaf page carries its
  * own structured data.
  */
-export function competitorCompareSchema(t: CopyReader, seo: CompetitorSeo) {
+export function competitorCompareSchema(t: CopyReader, seo: CompetitorSeo, pricing?: PricingOfferInput) {
   const url = `${BRAND.url}/compare/${seo.slug}`;
+  // Builderforce's own Offer rows come from the pricing contract (the same input
+  // `pricingSchema` takes). The competitor's prices are deliberately NOT emitted
+  // as structured data: they are third-party facts on a 30-day review.
+  const offers = pricing?.plans.length
+    ? pricing.plans.map((plan) => ({
+      '@type': 'Offer',
+      name: plan.name,
+      price: String(plan.monthly),
+      priceCurrency: pricing.currency,
+      url: `${BRAND.url}${plan.ctaHref}`,
+      ...(plan.minimumSeats > 1 ? { eligibleQuantity: { '@type': 'QuantitativeValue', minValue: plan.minimumSeats } } : {}),
+    }))
+    : { '@type': 'Offer', price: '0', priceCurrency: 'USD' };
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -554,7 +568,7 @@ export function competitorCompareSchema(t: CopyReader, seo: CompetitorSeo) {
         applicationCategory: 'DesignApplication',
         operatingSystem: 'Web',
         description: t(contentKey('quotable.creativeCanvas')),
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        offers,
       },
       breadcrumbs(
         homeCrumb(t),

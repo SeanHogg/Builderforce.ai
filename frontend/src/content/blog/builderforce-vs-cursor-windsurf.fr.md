@@ -15,4 +15,10 @@ BuilderForce Agents peut être déployé séparément sur une infrastructure pri
 
 Choisissez un éditeur nativement IA quand l'ergonomie de l'éditeur est l'enjeu principal. Choisissez un canevas connecté quand le vrai problème consiste à garder réunis les idées, les éléments de preuve, les personnes, les agents et le travail de livraison. Certaines équipes utiliseront les deux.
 
+## Prix
+
+```bf-price-table
+{"competitor":"cursor"}
+```
+
 [Ouvrir la page des critères →](/compare/cursor) · [Voir les preuves du workflow →](/product#workflow-proof)

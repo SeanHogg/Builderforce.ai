@@ -1,0 +1,46 @@
+/* The price comparison table. Scrolls sideways inside its card; the row-label
+   column stays pinned so a value is never read without its row. Tokens only, so
+   both themes work. */
+.card {
+  margin: 28px 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  background: var(--surface-card);
+}
+.title { margin: 0; padding: 20px 22px 14px; font-family: var(--font-display); font-size: var(--font-size-card-title); font-weight: 700; color: var(--text-primary); }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--font-size-small); }
+.table th, .table td { padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); text-align: left; vertical-align: top; }
+.table thead th { color: var(--text-muted); font-weight: 700; white-space: nowrap; }
+.table td { min-width: 150px; color: var(--text-secondary); }
+.table tbody tr:last-child > th, .table tbody tr:last-child > td { border-bottom: 0; }
+
+/* Pinned first column; the opaque background hides cells scrolling beneath it. */
+.table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 120px;
+  max-width: 190px;
+  background: var(--surface-card);
+  box-shadow: 1px 0 0 var(--border-subtle);
+}
+.rowLabel { color: var(--text-primary); font-weight: 600; }
+
+.us { background: var(--surface-coral-soft); }
+.table thead th.us { color: var(--coral-bright); }
+.muted { color: var(--text-muted); }
+.note { display: block; margin-top: 4px; color: var(--text-muted); font-size: var(--font-size-field-label); line-height: 1.4; }
+.source { display: block; margin-top: 6px; color: var(--text-muted); font-size: var(--font-size-field-label); line-height: 1.4; }
+.source a { color: var(--coral-bright); }
+.footnote { margin: 0; padding: 14px 22px 18px; color: var(--text-muted); font-size: var(--font-size-small); line-height: 1.5; }
+
+@media (max-width: 560px) {
+  .card { border-radius: var(--radius-lg); }
+  .title { padding: 16px 14px 10px; }
+  .table th, .table td { padding: 10px 12px; }
+  .table td { min-width: 132px; }
+  .table th:first-child { min-width: 104px; max-width: 124px; }
+  .footnote { padding: 12px 14px 16px; }
+}

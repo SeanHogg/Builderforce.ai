@@ -14,6 +14,13 @@ export interface CompetitorCol {
   key: string;
   /** Vendor name — a proper noun, shown untranslated. */
   label: string;
+  /**
+   * Priced columns only: the matrix column whose catalog cells this vendor shares.
+   * Cursor and Windsurf were one "Cursor / Windsurf" column until their prices
+   * diverged; their capability cells still describe both, so the split column
+   * reads them rather than carrying a second copy.
+   */
+  cellsFrom?: string;
 }
 
 /**
@@ -33,8 +40,24 @@ export interface CompetitorCol {
 export interface CompareArena {
   /** Stable key — resolves `compare.arenas.<key>.{label,blurb,categories,faq}`. */
   key: string;
-  /** Rival columns for this arena, in display order. */
+  /** Rival columns for this arena, in display order. Every one has capability cells in every category row. */
   competitors: CompetitorCol[];
+  /**
+   * Vendors compared on PRICE and given a leaf page, with no capability cells of
+   * their own (a column that shares another's cells names it in `cellsFrom`).
+   * A vendor moves into `competitors` when its capability rows are authored.
+   */
+  priced?: CompetitorCol[];
+}
+
+/** Every vendor column of an arena: the capability columns, then the priced-only ones. */
+export function arenaColumns(arena: CompareArena): CompetitorCol[] {
+  return [...arena.competitors, ...(arena.priced ?? [])];
+}
+
+/** The columns the capability matrix shows: `competitors` plus priced columns that share another column's cells. */
+export function matrixColumns(arena: CompareArena): CompetitorCol[] {
+  return [...arena.competitors, ...(arena.priced ?? []).filter((c) => c.cellsFrom)];
 }
 
 /** Every arena in tab order. The first is the default tab. */
@@ -43,12 +66,23 @@ export const COMPARE_ARENAS: CompareArena[] = [
     key: 'agentic',
     competitors: [
       { key: 'copilot', label: 'GitHub Copilot' },
-      { key: 'cursor', label: 'Cursor / Windsurf' },
+      { key: 'cursor', label: 'Cursor' },
       { key: 'claudeCode', label: 'Claude Code' },
       { key: 'devin', label: 'Devin' },
       { key: 'openhands', label: 'OpenHands' },
       { key: 'aider', label: 'Aider' },
       { key: 'continueDev', label: 'Continue.dev' },
+    ],
+    priced: [{ key: 'windsurf', label: 'Windsurf', cellsFrom: 'cursor' }],
+  },
+  {
+    key: 'builders',
+    competitors: [
+      { key: 'lovable', label: 'Lovable' },
+      { key: 'replit', label: 'Replit' },
+      { key: 'v0', label: 'v0' },
+      { key: 'bolt', label: 'Bolt' },
+      { key: 'base44', label: 'Base44' },
     ],
   },
   {
@@ -89,6 +123,12 @@ export const COMPARE_ARENAS: CompareArena[] = [
       { key: 'bedrock', label: 'Amazon Bedrock' },
       { key: 'helicone', label: 'Helicone' },
     ],
+    priced: [
+      { key: 'requesty', label: 'Requesty' },
+      { key: 'vercelAiGateway', label: 'Vercel AI Gateway' },
+      { key: 'cloudflareAiGateway', label: 'Cloudflare AI Gateway' },
+      { key: 'notDiamond', label: 'Not Diamond' },
+    ],
   },
   {
     key: 'talent',
@@ -110,7 +150,7 @@ export const DEFAULT_COMPARE_ARENA = COMPARE_ARENAS[0].key;
  * against that one vendor, so a leaf never has to know which tab it came from.
  */
 export function arenaForCompetitor(key: string): CompareArena | undefined {
-  return COMPARE_ARENAS.find((arena) => arena.competitors.some((c) => c.key === key));
+  return COMPARE_ARENAS.find((arena) => arenaColumns(arena).some((c) => c.key === key));
 }
 
 /**
@@ -127,7 +167,7 @@ export const COMPARE_PILLAR_ICONS = ['🛡️', '🔀', '🎛️', '✅'] as con
  * column key. The page's narrative (tagline, summary, verdict) is the localized
  * `compare.competitors.<key>` block; this record owns only the URL and the
  * vendor's marketing name, which is a proper noun and may differ from the short
- * matrix label ("Cursor & Windsurf" vs "Cursor / Windsurf").
+ * matrix label ("LangGraph & CrewAI" vs "LangGraph / CrewAI").
  */
 export interface CompetitorSeo {
   /** URL segment, e.g. 'github-copilot'. */
@@ -138,7 +178,17 @@ export interface CompetitorSeo {
 
 export const COMPETITOR_SEO: Record<string, CompetitorSeo> = {
   copilot: { slug: 'github-copilot', name: 'GitHub Copilot' },
-  cursor: { slug: 'cursor', name: 'Cursor & Windsurf' },
+  cursor: { slug: 'cursor', name: 'Cursor' },
+  windsurf: { slug: 'windsurf', name: 'Windsurf' },
+  lovable: { slug: 'lovable', name: 'Lovable' },
+  replit: { slug: 'replit', name: 'Replit' },
+  v0: { slug: 'v0', name: 'v0' },
+  bolt: { slug: 'bolt', name: 'Bolt' },
+  base44: { slug: 'base44', name: 'Base44' },
+  requesty: { slug: 'requesty', name: 'Requesty' },
+  vercelAiGateway: { slug: 'vercel-ai-gateway', name: 'Vercel AI Gateway' },
+  cloudflareAiGateway: { slug: 'cloudflare-ai-gateway', name: 'Cloudflare AI Gateway' },
+  notDiamond: { slug: 'not-diamond', name: 'Not Diamond' },
   claudeCode: { slug: 'claude-code', name: 'Claude Code' },
   devin: { slug: 'devin', name: 'Devin' },
   openhands: { slug: 'openhands', name: 'OpenHands' },
@@ -177,7 +227,7 @@ export const COMPETITOR_SEO: Record<string, CompetitorSeo> = {
  * import this module.)
  */
 export function compareLeafGaps(): string[] {
-  const columns = COMPARE_ARENAS.flatMap((arena) => arena.competitors.map((c) => c.key));
+  const columns = COMPARE_ARENAS.flatMap((arena) => arenaColumns(arena).map((c) => c.key));
   const slugs = Object.values(COMPETITOR_SEO).map((v) => v.slug);
   return [
     ...columns.filter((key) => !COMPETITOR_SEO[key]).map((key) => `column without leaf: ${key}`),
@@ -190,6 +240,9 @@ export function compareLeafGaps(): string[] {
  * Vendor-fact sources are DATA only: `compareVendorFactSources.json` (records of key, source,
  * observed, reviewer, reviewBy) is read by `scripts/check-compare-vendor-facts.mjs`; the app never
  * reads it at runtime.
+ *
+ * Vendor PRICES are different data: `competitorPricing.json` ships in the bundle and is rendered by
+ * `ComparePriceTable` (lib/comparePricing); the same script enforces its `reviewBy`.
  */
 
 /** Slug -> competitor column key, for `/compare/{slug}` route resolution. */

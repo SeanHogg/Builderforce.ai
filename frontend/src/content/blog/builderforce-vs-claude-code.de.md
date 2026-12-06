@@ -13,4 +13,10 @@ Builderforce unterstützt mehrere Cloud- und lokale Modelloptionen, doch die Ver
 
 Wählen Sie einen Terminal-Agent, wenn fokussierte Engineering-Ausführung die Aufgabe ist. Ziehen Sie Builderforce in Betracht, wenn diese Ausführung mit vorgelagerten kreativen Entscheidungen, menschlicher Zusammenarbeit, gesteuerten Workflow-Schritten und nachgelagerter Auslieferung verbunden bleiben muss.
 
+## Preis
+
+```bf-price-table
+{"competitor":"claude-code"}
+```
+
 [Kriterienseite öffnen →](/compare/claude-code) · [Leistungsgrenzen prüfen →](/product)

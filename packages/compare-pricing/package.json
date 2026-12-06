@@ -1,0 +1,17 @@
+{
+  "name": "@builderforce/compare-pricing",
+  "version": "2026.12.1",
+  "private": true,
+  "type": "module",
+  "description": "The competitor price data (competitorPricing.json: one source-stamped row per vendor), its row type and the row lookup. Declared once: the frontend compare pages and price tables render it, the api's compare-price-review operation reads its review dates, and check-compare-vendor-facts.mjs guards it.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.18"
+  }
+}

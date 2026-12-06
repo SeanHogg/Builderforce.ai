@@ -8,7 +8,7 @@ import CompetitorMatrix, { type CompareCategory } from '@/components/marketing/C
 import MarketingFaq, { type MarketingFaqItem } from '@/components/marketing/MarketingFaq';
 import { compareSchema } from '@/lib/structured-data';
 import { pageMetadata } from '@/lib/seo';
-import { COMPARE_ARENAS, COMPARE_PILLAR_ICONS, COMPETITOR_SEO } from '@/lib/content/compare';
+import { arenaColumns, COMPARE_ARENAS, COMPARE_PILLAR_ICONS, COMPETITOR_SEO } from '@/lib/content/compare';
 import { Icon } from '@/components/ui/Icon';
 
 export const runtime = 'edge';
@@ -45,7 +45,7 @@ export default async function ComparePage() {
     categories: (t.raw(`compare.arenas.${arena.key}.categories`) as CompareCategory[] | undefined) ?? [],
     faq: (t.raw(`compare.arenas.${arena.key}.faq`) as MarketingFaqItem[] | undefined) ?? [],
     // One "see the full comparison" link per vendor leaf in this arena.
-    leaves: arena.competitors.map((c) => COMPETITOR_SEO[c.key]).filter(Boolean),
+    leaves: arenaColumns(arena).map((c) => COMPETITOR_SEO[c.key]).filter(Boolean),
   }));
 
   return (

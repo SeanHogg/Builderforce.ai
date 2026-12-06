@@ -24,4 +24,10 @@ Builderforce.ai provides the hosted creative and collaboration workspace. Builde
 
 Test both products using the same repository, task, acceptance criteria, and review policy. Record the configuration and observation date. Choose the operating model that produces the required outcome with acceptable oversight and boundaries.
 
+## Price
+
+```bf-price-table
+{"competitor":"devin"}
+```
+
 [Open the criteria page →](/compare/devin) · [View current pricing →](/pricing)

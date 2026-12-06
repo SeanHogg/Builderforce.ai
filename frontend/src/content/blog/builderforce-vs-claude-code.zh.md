@@ -13,4 +13,10 @@ Builderforce 支持多种云端和本地模型选项，但这些选项的可用�
 
 当专注的工程执行就是任务本身时，请选择终端智能体。当这种执行必须与上游的创意决策、人与人之间的协作、受治理的工作流步骤以及下游的交付始终保持连接时，再来考虑 Builderforce。
 
+## 价格
+
+```bf-price-table
+{"competitor":"claude-code"}
+```
+
 [打开评估标准页面 →](/compare/claude-code) · [查看能力边界 →](/product)

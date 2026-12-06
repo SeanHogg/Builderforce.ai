@@ -24,6 +24,7 @@ import { runBacklogDispositionSweep } from '../../manager/backlogDispositionSwee
 import { runBriefManually } from '../../../buildDailyBrief';
 import { HOUR_MS } from '../../../domain/shared/time';
 import { BATCH_SIZES } from '../batchSizes';
+import { competitorPriceReviewSummary } from '../comparePriceReview';
 
 export const INSIGHTS_OPERATIONS: readonly OperationDef[] = [
   {
@@ -109,6 +110,16 @@ export const INSIGHTS_OPERATIONS: readonly OperationDef[] = [
       const r = await runDifficultyTraining(env, db);
       return counted({ rows: r.rows, tenantHeads: r.tenantHeads, globalHead: r.globalHead ? 1 : 0, skipped: r.skipped });
     },
+  },
+  {
+    key: 'compare-price-review', group: 'insights', mode: 'manual',
+    // A read, not a sweep: `competitorPricing.json` ships in the frontend bundle, so the confirmation
+    // is a PR that edits the row, and CI (`check-compare-vendor-facts`) fails an expired row. The
+    // summary is the work list: each due row with its source link.
+    description:
+      'List the competitor price rows (competitorPricing.json) whose review date is within 7 days, with each '
+      + "vendor's source link. Confirm a row unchanged by editing its observed and reviewBy in a PR; an expired row fails CI.",
+    run: async () => described(competitorPriceReviewSummary(new Date())),
   },
   {
     key: 'stakeholder-digest', group: 'insights', mode: 'manual',

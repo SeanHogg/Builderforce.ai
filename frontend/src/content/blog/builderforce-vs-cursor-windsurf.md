@@ -25,4 +25,10 @@ BuilderForce Agents can be deployed separately on private infrastructure, while 
 
 Choose an AI-native editor when editor ergonomics are the main job. Choose a connected canvas when the larger problem is keeping ideas, evidence, people, agents, and delivery work together. Some teams will use both.
 
+## Price
+
+```bf-price-table
+{"competitor":"cursor"}
+```
+
 [Open the criteria page →](/compare/cursor) · [See the workflow evidence →](/product#workflow-proof)

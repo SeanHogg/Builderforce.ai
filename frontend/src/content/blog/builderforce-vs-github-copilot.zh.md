@@ -12,4 +12,10 @@ Builderforce.ai 关于审批的声明是有意限定范围的：已配置的运�
 
 这两款产品也可以互为补充。工程团队可以使用编辑器辅助，同时由 Builderforce 保存更广泛的创作与交付上下文。做出决定之前，请向两家供应商核实当前的功能和定价。
 
+## 价格
+
+```bf-price-table
+{"competitor":"github-copilot"}
+```
+
 [打开评估标准页 →](/compare/github-copilot) · [查看 Builderforce 功能 →](/product)
