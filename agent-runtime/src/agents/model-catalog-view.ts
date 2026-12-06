@@ -31,6 +31,7 @@
 import { LEGACY_RUNTIME_IDS, LOCAL_RUNTIMES, localCatalogView } from "@seanhogg/builderforce-local-inference";
 import {
   LLM_PROVIDER_INFO,
+  isFreeModelId,
   perMillionToPerToken,
   resolveModelTier,
   type CatalogView,
@@ -102,11 +103,11 @@ const FREE_POOL_PROVIDERS: ReadonlySet<string> = new Set(["builderforcellm"]);
 
 /** Upstream catalogs mark a free variant in the id itself (`…:free` on OpenRouter-style
  *  catalogs, `…-free` on OpenCode Zen). */
-const FREE_ID_MARKER = /[:-]free$/i;
+const OPENCODE_FREE_SUFFIX = /-free$/i;
 
 /** Does the catalog SAY this model is free (rather than merely carry a zero cost)? Pure. */
 export function isExplicitlyFree(provider: string, id: string): boolean {
-  return FREE_POOL_PROVIDERS.has(normalizeProviderId(provider)) || FREE_ID_MARKER.test(id.trim());
+  return FREE_POOL_PROVIDERS.has(normalizeProviderId(provider)) || isFreeModelId(id.trim()) || OPENCODE_FREE_SUFFIX.test(id.trim());
 }
 
 const isZeroCost = (cost: PerMillionCost | undefined): boolean =>

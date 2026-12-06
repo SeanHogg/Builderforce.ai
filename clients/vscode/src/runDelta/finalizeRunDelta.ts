@@ -27,44 +27,30 @@
  * pins expire after the retention (`sweepPreimages`).
  */
 
-import { DEFAULT_REGISTRIES, DELTA_CONFIG_PATH, withOverrides, type DeltaRegistries, type RunDelta } from "@builderforce/run-delta";
+import type { RunDelta } from "@builderforce/run-delta";
 import type { EntityDestination, LocalFirstStore } from "@builderforce/local-first";
 import { normalizePath } from "../git/gitChangeModel";
-import { fingerprintHash, type ChangeSetRepoBaseline } from "../run/runChangeBaseline";
+import { prepareRepoDelta, type PreparedBaseline } from "./prepareRepoDelta";
 import type { FinalizedRunChangeSets, LocalChangeSetValue } from "../run/runChangeSets";
 import { deltaAttribution, overlappingRun, writesInRepo } from "./attribution";
 import { computeInWorker } from "./deltaWorkerHost";
 import type { DynamicTierRun } from "./dynamicTier";
 import type { PreparedDelta } from "./preparedPorts";
 import { blockingNow, L3_HOLD_WAIT_MS, runL3Phase, waitsForL3 } from "./analyzers/l3Phase";
-import type { PreparedAnalyzers } from "./analyzers/repoAnalyzers";
-import { headSwitched, type RepoGit } from "./gitSide";
-import { plannedPathsFor, type PathKinds } from "./plannedPaths";
-import { prepareDelta } from "./runDeltaPorts";
+import type { L3Scheduler, RepoHostSources } from "./deltaHostSources";
+import type { PathKinds } from "./plannedPaths";
 import { DEFAULT_EXTENSION_CAPS, runExtender, type RunHoldPort } from "./runHoldGate";
 import {
   cardOf, pastBlastScores, redactDropped, reviseRunDelta, storeRunDelta, syncedRepository, type RunDeltaCard, type StoredRunDelta,
 } from "./runDeltaRecords";
-import type { KnowledgeContext } from "./sideFacts";
-import { SideTexts, type PreimageReader } from "./sideTexts";
 
-/** Phase 2's seams (PRD 41 §6 step 4): the analyzers of one repository, and the L3 gate's queue (`knowledge/l3Tasks.ts`). */
-export interface L3Scheduler {
-  analyze(root: string, prepared: PreparedDelta, signal: AbortSignal): Promise<PreparedAnalyzers>;
-  queue(root: string, run: (signal: AbortSignal) => Promise<void>): void;
-}
+// The host seams live in `deltaHostSources.ts`; re-exported so existing importers keep one door.
+export type { L3Scheduler, RepoHostSources };
 
 /** The budget a run's deltas get before they are abandoned (the static tier's p95 target is 10 s for ≤ 50 files). */
 export const RUN_DELTA_BUDGET_MS = 30_000;
 /** The most ONE run's deltas may be extended in total (the dynamic tier of all its repositories together). */
 export const MAX_RUN_EXTENSION_MS = DEFAULT_EXTENSION_CAPS.dynamic;
-
-/** What one repository root offers the delta. Every member is optional: a missing one degrades that part, never the run. */
-export interface RepoHostSources {
-  git?: RepoGit;
-  preimages?: { read: PreimageReader };
-  knowledge?: KnowledgeContext;
-}
 
 /** `delta.computed` (PRD 41 §4 telemetry): counts and the headline, never content. */
 export interface DeltaComputedEvent {
@@ -170,42 +156,6 @@ function eventOf({ value }: StoredRunDelta): DeltaComputedEvent {
   };
 }
 
-/**
- * The repository's `.builderforce/delta.json` as it was at the run's BASELINE — its pre-image when it was dirty then, else
- * `git show <baseCommit>` — never the working tree after the run: a run must not be able to weaken its own gate.
- * Undefined when there was none (or its before side cannot be read: the built-in registry applies).
- */
-async function beforeOverrides(base: Pick<ChangeSetRepoBaseline, "files" | "baseCommit" | "kind">, sources: RepoHostSources): Promise<unknown> {
-  let text: string | undefined;
-  if (DELTA_CONFIG_PATH in base.files) {
-    const hash = fingerprintHash(base.files[DELTA_CONFIG_PATH]);
-    if (!hash) return undefined; // it did not exist at baseline
-    const bytes = sources.preimages ? (await sources.preimages.read([hash])).get(hash) : undefined;
-    if (!bytes) throw new Error("unreadable:preimage-missing"); // it existed, but its before bytes are gone
-    text = new TextDecoder("utf-8").decode(bytes);
-  } else if (base.baseCommit && base.kind !== "folder" && sources.git) {
-    const blobs = await sources.git.blobs(base.baseCommit, [DELTA_CONFIG_PATH]);
-    if (blobs === undefined) throw new Error("unreadable:git-unavailable");
-    const bytes = blobs.get(DELTA_CONFIG_PATH);
-    text = bytes ? new TextDecoder("utf-8").decode(bytes) : undefined;
-  }
-  return text === undefined ? undefined : (JSON.parse(text) as unknown);
-}
-
-async function registriesOf(
-  base: Pick<ChangeSetRepoBaseline, "files" | "baseCommit" | "kind">, sources: RepoHostSources,
-): Promise<{ registries: DeltaRegistries; dropped: string[]; raw?: unknown }> {
-  let raw: unknown;
-  try {
-    raw = await beforeOverrides(base, sources);
-  } catch (error) {
-    const unreadable = error instanceof Error && error.message.startsWith("unreadable:");
-    return { registries: DEFAULT_REGISTRIES, dropped: [unreadable ? error.message : "invalid:json"] };
-  }
-  // `raw` (the baseline's file) also carries the dynamic tier's policy (`benchmarks`, `dynamic`).
-  return { ...withOverrides(DEFAULT_REGISTRIES, raw), raw };
-}
-
 /** The delta of ONE committed change set. Undefined when the record is gone. */
 async function repoDelta(
   deps: RunDeltaDeps, run: RunDeltaRun, set: { id: string; root: string }, sources: RepoHostSources, signal: AbortSignal,
@@ -216,7 +166,7 @@ async function repoDelta(
   if (!record) return undefined;
   const cs = record.payload;
   const runId = run.closed.runId;
-  const base: Pick<ChangeSetRepoBaseline, "root" | "baseCommit" | "branch" | "files" | "preimageTooLarge" | "kind"> =
+  const base: PreparedBaseline =
     run.closed.baseline.repos.find((r) => normalizePath(r.root) === normalizePath(set.root))
     ?? { root: set.root, files: {}, ...(cs.baseCommit ? { baseCommit: cs.baseCommit } : {}) };
   const repository = syncedRepository(cs.repository);
@@ -224,23 +174,12 @@ async function repoDelta(
     runId, repository: cs.repository, since: run.closed.baseline.capturedAt, until: nowOf(deps).toISOString(),
   });
   const writes = run.writes ? writesInRepo(run.writes, set.root, run.workspaceRoot) : undefined;
-  const texts = new SideTexts(base, sources.git, sources.preimages?.read);
-  const files = await texts.inputs(cs.files.map((f) => ({ ...f, attribution: deltaAttribution(f, { overlap, ...(writes ? { writes } : {}) }) })));
-  const switched = sources.git && base.kind !== "folder" ? await headSwitched(sources.git, base) : false;
-  const { registries, dropped, raw: overrides } = await registriesOf(base, sources);
   // C8.3: the paths the run's task and tickets name, kept only when they resolve in this repository.
   const plan = await planTextsOf(deps, run);
-  const plannedPaths = plan.length === 0 ? undefined : await plannedPathsFor({
-    texts: plan, root: set.root, changed: files.filter((f) => f.afterHash !== undefined).map((f) => f.path),
-    ...(deps.pathKinds ? { pathKinds: deps.pathKinds } : {}),
-  });
-  const prepared = await prepareDelta({
-    root: set.root, texts, registries,
-    input: {
-      runId, mode: run.mode, ...(base.baseCommit ? { baseCommit: base.baseCommit } : {}), ...(switched ? { headSwitched: true } : {}),
-      ...(plannedPaths ? { plannedPaths } : {}), files,
-    },
-    ...(sources.knowledge ? { knowledge: sources.knowledge } : {}), ...(sources.git ? { git: sources.git } : {}),
+  const { prepared, dropped, overrides } = await prepareRepoDelta({
+    root: set.root, base, sources, runId, mode: run.mode,
+    files: cs.files.map((f) => ({ ...f, attribution: deltaAttribution(f, { overlap, ...(writes ? { writes } : {}) }) })),
+    plan: { texts: plan, ...(deps.pathKinds ? { pathKinds: deps.pathKinds } : {}) },
     pastScores: () => pastBlastScores(deps.store, repository),
     onError: deps.onError,
   });

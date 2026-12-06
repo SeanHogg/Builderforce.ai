@@ -20,6 +20,7 @@
     "./knowledge-index": "./src/knowledge-index.ts",
     "./prefetch": "./src/prefetch/index.ts",
     "./a2a": "./src/a2a.ts",
+    "./a2a/sse": "./src/a2a/sse.ts",
     "./node-path": "./src/node-path.ts",
     "./node-posix-shell": "./src/node-posix-shell.ts",
     "./node-process": "./src/node-process.ts",

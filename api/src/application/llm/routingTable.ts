@@ -97,7 +97,10 @@ export async function finestScopeStats(
   // Every scope's read starts at once; they are still CONSUMED finest-first, so the
   // answer is the same and a coarser scope's failure only surfaces if it is reached.
   const tables = scopes.map((scope) => getRoutingTable(env, db, scope));
-  for (const table of tables) table.catch(() => undefined);
+  // The reject is also observed here so an unreached coarser scope isn't an unhandled rejection; report it.
+  for (const table of tables) table.catch((error) => {
+    reportCaughtError(error, { source: 'application/llm/routingTable.ts', operation: 'getRoutingTable' });
+  });
   for (const table of tables) {
     const stats = pick(await table);
     if (scopeHasSignal(stats, MIN_SAMPLES)) return stats;

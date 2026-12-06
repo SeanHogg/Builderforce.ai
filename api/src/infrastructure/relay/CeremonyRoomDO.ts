@@ -106,7 +106,7 @@ export class CeremonyRoomDO implements DurableObject {
     server.addEventListener('close', () => this.onClose(peer));
     server.addEventListener('error', () => this.onClose(peer));
 
-    try { server.send(JSON.stringify({ type: 'hello', id: peer.id })); } catch (error) { /* ignore */
+    try { server.send(JSON.stringify({ type: 'hello', id: peer.id })); } catch (error) {
       this.reportError(error, { operation: "fetch" });
     }
 

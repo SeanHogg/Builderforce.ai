@@ -6,7 +6,8 @@
  * same ids the same way. A reader of the book never knows which one it holds.
  */
 
-import type { ModelPrice } from './price.js';
+import { rateForInput, type ModelPrice } from './price.js';
+import { withPriceTiers } from './priceTiers.js';
 
 export interface PriceBook {
   priceOf(model: string): ModelPrice | undefined;
@@ -38,6 +39,31 @@ export function catalogPriceId(model: string): string {
 /** A book's list price for `model` (see `PriceBook.listPriceOf`). */
 export function listPriceOf(book: PriceBook, model: string): ModelPrice | undefined {
   return book.listPriceOf ? book.listPriceOf(model) : book.priceOf(model);
+}
+
+/**
+ * THE price lookup for a routed model, whoever funds the call: the book's `priceOf`, then
+ * a direct-vendor id (`direct/qwen/qwen4-35b-a3b` → `qwen/qwen4-35b-a3b`), carrying the
+ * model's long-context tiers. Router, ledger and run budget all read prices through here,
+ * so what a call was expected to cost and what it is recorded as costing cannot drift.
+ */
+export function tieredPriceOf(book: PriceBook, model: string): ModelPrice | undefined {
+  const flat = listPriceOf(book, model);
+  return flat ? withPriceTiers(model, flat) : undefined;
+}
+
+/**
+ * The per-token rates ONE call bills at: {@link tieredPriceOf} resolved at the call's
+ * prompt size (a request past a long-context boundary bills wholly at the higher tier).
+ * `undefined` when the book prices no such model — unknown, never zero.
+ */
+export function priceForUsage(
+  book: PriceBook,
+  model: string,
+  usage: { promptTokens: number },
+): { input: number; output: number } | undefined {
+  const price = tieredPriceOf(book, model);
+  return price ? rateForInput(price, usage.promptTokens) : undefined;
 }
 
 /** A book that knows no prices — routing degrades to tier order. */

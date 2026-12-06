@@ -56,7 +56,7 @@ function clearArea(state: FlowState): LensViewport {
   const left = band(style, '--brain-dock-left');
   const right = band(style, '--brain-dock-right');
   const top = band(style, '--canvas-top-chrome-space');
-  const bottom = Math.max(band(style, '--composer-space'), band(style, '--canvas-command-bar-space'));
+  const bottom = band(style, '--composer-space');
   const width = Math.max(0, (state.width ?? 0) - left - right);
   const height = Math.max(0, (state.height ?? 0) - top - bottom);
   return { x: (left - tx) / zoom, y: (top - ty) / zoom, width: width / zoom, height: height / zoom };

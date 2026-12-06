@@ -6,6 +6,10 @@
  * POST /v1/messages  — Anthropic Messages for the BuilderForce-V2 (Claude Agent SDK)
  *                      runner: BYO Anthropic passthrough, else our pool via the
  *                      Messages ⇄ OpenAI bridge.
+ *
+ * Both run the SAME gates as `/v1/chat/completions` (`preDispatchGates`, the token caps)
+ * and write the SAME usage rows (`logUsage`); `/v1/messages` differs only in its
+ * Anthropic-shaped errors (`anthropicErrors`) and wire format.
  */
 import type { Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
@@ -24,12 +28,13 @@ import {
 import {
   resolveAnthropicResolution,
   resolveOpenAICodexResolution,
-  resolveTenantVendorKeys,
+  resolveTenantLlmCredentials,
   byoVendorIdsFromCredentials,
 } from '../../../application/llm/tenantProviderKeyService';
-import { buildHostEgressForVendors } from '../../../application/llm/hostEgress';
+import { byoPassthroughTraceResult } from '../../../application/llm/byoPassthroughTrace';
 import { withClaudeCodeSystemPrompt, ANTHROPIC_OAUTH_BETA } from '../../../application/llm/anthropicOAuth';
-import { anthropicUsageToLlmUsage, parseAnthropicSseUsage } from '../../../application/llm/anthropicSseUsage';
+import { anthropicUsageToLlmUsage } from '../../../application/llm/anthropicSseUsage';
+import { meterAnthropicStream, meterResponsesStream, responsesUsageToLlmUsage } from '../../../application/llm/sseUsageMeter';
 import {
   anthropicToOpenAiRequest,
   openAiToAnthropicMessage,
@@ -38,11 +43,26 @@ import {
   type AnthropicMessagesRequest,
 } from '../../../application/llm/anthropicMessagesBridge';
 import { proxyForCompletion, tenantCanSelfFund } from '../../../application/llm/gatewayCompletionProxy';
-import { isPaidOverflowExhausted, logFailovers, logProviderAuthAlerts, logUsage } from '../../../application/llm/gatewayUsageLog';
+import { logFailovers, logProviderAuthAlerts, logUsage } from '../../../application/llm/gatewayUsageLog';
 import { readUsageRunTelemetry } from '../../../application/llm/usageRunTelemetry';
+import { logTrace, logStreamedTrace } from '../../../application/llm/traceLogger';
+import { recordUndispatchedAnswer } from '../../../application/llm/tenantProxy';
+import { isUndispatchedOutcome } from '../../../application/llm/deterministic/deterministicCompletion';
 import { enforceTokenCaps, resolveUsageSurface, resolveWorkHints } from './gatewayGuards';
+import { readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from './preDispatchGates';
+import { proxyCompletionOptions } from './proxyCompletionOptions';
+import { anthropicErrorBody, toAnthropicErrorResponse } from './anthropicErrors';
 import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
-import { requestFundingOrder } from './requestFundingOrder';
+
+const SOURCE = 'presentation/routes/llm/messagesRoutes.ts';
+
+/** The JSON body of an upstream response, or null — reported, since a null here means no usage row. */
+async function readJsonBody<T>(res: Response, operation: string): Promise<T | null> {
+  try { return (await res.json()) as T; }
+  catch (error) { reportCaughtError(error, { source: SOURCE, operation }); return null; }
+}
+
+type UpstreamUsage = { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
 
 export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
   // OpenAI Responses-compatible surface backed by the tenant's own ChatGPT/Codex
@@ -69,6 +89,11 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     if (body instanceof RequestValidationError) {
       return c.json({ error: { message: gatewayRefusalBody(body, 'Invalid JSON body').error, type: 'invalid_request_error' } }, 400);
     }
+    // The same daily + monthly token caps as chat completions: a subscription-funded
+    // call is BYO (no platform cost) but still counts against the caller's allowance.
+    const caps = await enforceTokenCaps(c, access);
+    if ('blocked' in caps) return caps.blocked;
+
     const upstream = await fetch('https://chatgpt.com/backend-api/codex/responses', {
       method: 'POST',
       headers: {
@@ -82,7 +107,27 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     const headers = new Headers(upstream.headers);
     headers.delete('set-cookie');
     headers.delete('content-encoding');
-    return new Response(upstream.body, { status: upstream.status, headers });
+
+    // One usage row per answered call, on the same ledger chat completions writes.
+    const usageRow = {
+      tenantId: access.tenantId, userId: access.userId, llmProduct: productNameForPlan(access.effectivePlan, access.premiumOverride),
+      model: typeof (body as { model?: unknown }).model === 'string' ? (body as { model: string }).model : 'unknown',
+      retries: 0, metadata: { engine: 'responses' }, idempotencyKey: null, useCase: 'agent' as const,
+      ...readUsageRunTelemetry((name) => c.req.header(name), body as { tools?: unknown }),
+      tenantApiKeyId: access.tenantApiKeyId, attribution: { agentHostId: access.agentHostId },
+      byo: true, byoProvider: normalizeByoProvider('openai-codex'), surface: resolveUsageSurface(c, access),
+    };
+    if (!upstream.ok) return new Response(upstream.body, { status: upstream.status, headers });
+    if (upstream.body && (upstream.headers.get('content-type') ?? '').includes('text/event-stream')) {
+      const metered = meterResponsesStream(upstream.body, (usage) => logUsage(c.env, c.executionCtx, { ...usageRow, streamed: true, usage }));
+      return new Response(metered, { status: upstream.status, headers });
+    }
+    const text = await upstream.text();
+    let json: { usage?: Parameters<typeof responsesUsageToLlmUsage>[0] } | null = null;
+    try { json = JSON.parse(text) as typeof json; }
+    catch (error) { reportCaughtError(error, { source: SOURCE, operation: 'responsesUsageParse' }); }
+    if (json?.usage) logUsage(c.env, c.executionCtx, { ...usageRow, streamed: false, usage: responsesUsageToLlmUsage(json.usage) });
+    return new Response(text, { status: upstream.status, headers });
   });
 
   // -----------------------------------------------------------------------
@@ -99,14 +144,19 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     let access: TenantAccess;
     try { access = await requireTenantAccess(c); } catch (err) { return respondToAccessError(c, err); }
 
-    const bodyText = await c.req.text();
+    let bodyText = await c.req.text();
     let parsed: AnthropicMessagesRequest & { stream?: boolean; model?: unknown };
     try { parsed = JSON.parse(bodyText) as AnthropicMessagesRequest & { stream?: boolean; model?: unknown }; }
-    catch { return c.json({ error: 'invalid JSON body' }, 400); }
+    catch (error) {
+      reportCaughtError(error, { source: SOURCE, operation: 'messagesParseBody' });
+      return c.json(anthropicErrorBody(400, 'invalid JSON body'), 400);
+    }
     const streamed = parsed.stream === true;
     const model = typeof parsed.model === 'string' ? parsed.model : 'unknown';
     const product = productNameForPlan(access.effectivePlan, access.premiumOverride);
-    const idempotencyKey = c.req.header('idempotency-key') ?? null;
+    const keyRead = readIdempotencyKey(c);
+    if ('blocked' in keyRead) return toAnthropicErrorResponse(keyRead.blocked);
+    const { idempotencyKey } = keyRead;
     // Which ticket/project this spend belongs to — validated against THIS tenant, so a
     // caller cannot bill another workspace's ticket. Resolved once for both branches.
     const workHints = await resolveWorkHints(c, access, (parsed as { metadata?: unknown }).metadata);
@@ -114,26 +164,56 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     // measured off this request's own `tools` (PRD 35 §8.2) — the same on every branch.
     const runTelemetry = readUsageRunTelemetry((name) => c.req.header(name), parsed as { tools?: unknown });
 
-    // Resolve the tenant's Anthropic credential — an API key OR a connected
-    // Claude Pro/Max subscription (OAuth, auto-refreshed). Both pass through to
-    // real Anthropic; they differ only in the auth header and (for OAuth) the
-    // required Claude Code system-prompt injection + oauth beta header. The full
-    // resolution (not just the auth) is taken so a CONNECTED-but-unusable credential
-    // can be reported with its reason rather than looking like "nothing connected".
-    const anthropicResolution = await resolveAnthropicResolution(c.env, access.tenantId);
+    // The tenant's Anthropic credential — an API key OR a connected Claude Pro/Max
+    // subscription (OAuth, auto-refreshed) — plus every other connected account, so the
+    // gates see the same BYO vendors chat completions does. The full Anthropic
+    // resolution is kept so a CONNECTED-but-unusable credential can be reported with
+    // its reason rather than looking like "nothing connected".
+    const [anthropicResolution, tenantCreds] = await Promise.all([
+      resolveAnthropicResolution(c.env, access.tenantId),
+      resolveTenantLlmCredentials(c.env, access.tenantId),
+    ]);
 
     // ── Cloud-agent execution: fail closed, never bill the platform key ─────
     // A cloud agent run executes on the WORKSPACE's own credential by contract
-    // (GAP-B2/B4). Without this gate a missing/undecryptable key fell through to the
-    // Messages⇄OpenAI translation below and served the turn from the platform pool —
-    // correct for ordinary gateway traffic, a billing leak for a cloud run. Scoped to
-    // requests that DECLARE themselves a cloud execution, so web/VSIX/on-prem chat
-    // keeps its platform-pool floor unchanged.
+    // (GAP-B2/B4). Scoped to requests that DECLARE themselves a cloud execution, so
+    // web/VSIX/on-prem chat keeps its platform-pool floor unchanged.
     if (isCloudAgentExecutionRequest((name) => c.req.header(name))) {
       const gate = classifyCloudByoAnthropic(anthropicResolution);
       if (!gate.ok) return c.json(cloudByoFailureBody(gate), CLOUD_BYO_FAILURE_STATUS);
     }
     const anthropicAuth = anthropicResolution.auth;
+
+    // ── The SAME gates as /v1/chat/completions ──────────────────────────────
+    // Run on the OpenAI-shaped view of the request (the gates read `model`, `strict`,
+    // `max_tokens`) — which is also what the pool dispatches, so one body for both.
+    // Determinism for non-Anthropic on-prem BYO: a model of a vendor the tenant has
+    // connected is HARD-PINNED (modelStrict) so the run rides their own account instead
+    // of the gateway silently cascading onto our free pool.
+    const { vendorKeys: tenantVendorKeys } = tenantCreds;
+    const byoVendors = byoVendorIdsFromCredentials(tenantCreds);
+    const body = anthropicToOpenAiRequest(parsed) as unknown as ChatCompletionRequest;
+    for (const flag of ['strict', 'modelStrict'] as const) {
+      if ((parsed as Record<string, unknown>)[flag] !== undefined) (body as Record<string, unknown>)[flag] = (parsed as Record<string, unknown>)[flag];
+    }
+    if (typeof parsed.model === 'string' && byoVendors.has(vendorForModel(parsed.model))) body.modelStrict = true;
+    const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey });
+    if ('blocked' in gates) return toAnthropicErrorResponse(gates.blocked);
+    const { premiumSelected, pinnedModel } = gates;
+    // A clamped ceiling must reach the passthrough body too, not only the translated one.
+    if (typeof parsed.max_tokens === 'number' && body.max_tokens !== undefined && body.max_tokens < parsed.max_tokens) {
+      parsed.max_tokens = body.max_tokens;
+      bodyText = JSON.stringify(parsed);
+    }
+
+    // The fields every usage row of the BYO passthrough shares (the connected Anthropic
+    // credential serves the call, so name it — an unstamped byo row can't attribute).
+    const byoRow = {
+      tenantId: access.tenantId, userId: access.userId, llmProduct: product, model,
+      retries: 0, metadata: { engine: 'agent' }, idempotencyKey, useCase: 'agent' as const, ...runTelemetry,
+      tenantApiKeyId: access.tenantApiKeyId, attribution: { agentHostId: access.agentHostId, ...workHints },
+      byo: true, byoProvider: 'anthropic', surface: resolveUsageSurface(c, access),
+    };
 
     // ── BYO Anthropic credential → pass through to real Anthropic ───────────
     if (anthropicAuth) {
@@ -148,6 +228,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       const betaHeader = isOAuth
         ? (callerBeta && !callerBeta.includes(ANTHROPIC_OAUTH_BETA) ? `${callerBeta},${ANTHROPIC_OAUTH_BETA}` : ANTHROPIC_OAUTH_BETA)
         : callerBeta;
+      const startedAt = Date.now();
       const upstream = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -161,122 +242,114 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
         body: outboundBody,
       });
 
-      if (!streamed) {
-        const json = (await upstream.json().catch(() => null)) as
-          | { usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } }
-          | null;
-        if (upstream.ok && json?.usage) {
-          const u = json.usage;
-          logUsage(c.env, c.executionCtx, {
-            tenantId: access.tenantId, userId: access.userId, llmProduct: product, model,
-            retries: 0, streamed: false,
-            usage: anthropicUsageToLlmUsage({
-              inputTokens: u.input_tokens ?? 0,
-              outputTokens: u.output_tokens ?? 0,
-              cacheReadTokens: u.cache_read_input_tokens ?? 0,
-              cacheCreationTokens: u.cache_creation_input_tokens ?? 0,
-            }),
-            metadata: { engine: 'agent' }, idempotencyKey, useCase: 'agent', ...runTelemetry,
-            tenantApiKeyId: access.tenantApiKeyId, attribution: { agentHostId: access.agentHostId, ...workHints },
-            // This branch IS the tenant's connected Anthropic credential serving the
-            // call, so name it — an unstamped byo row can't attribute to an integration.
-            byo: true, byoProvider: 'anthropic', surface: resolveUsageSurface(c, access),
-          });
-        }
-        return new Response(JSON.stringify(json ?? { error: 'upstream_error' }), {
-          status: upstream.status,
-          headers: { 'content-type': 'application/json' },
-        });
+      // No cascade ran, so the trace adapts the single passthrough dispatch (`byoPassthroughTraceResult`).
+      const byoTrace = {
+        traceId: newTraceId(), surface: 'agent', tenantId: access.tenantId, userId: access.userId, agentHostId: access.agentHostId,
+        tenantApiKeyId: access.tenantApiKeyId, llmProduct: product, effectivePlan: access.effectivePlan,
+        premiumOverride: access.premiumOverride, useCase: 'agent', idempotencyKey,
+        requestBody: body as unknown as Record<string, unknown>,
+        result: byoPassthroughTraceResult({ model, vendor: 'anthropic', status: upstream.status, startedAt }),
+      };
+
+      if (!streamed || !upstream.ok) {
+        const json = await readJsonBody<{ usage?: UpstreamUsage }>(upstream, 'messagesByoReadBody');
+        const usage = upstream.ok && json?.usage
+          ? anthropicUsageToLlmUsage({
+              inputTokens: json.usage.input_tokens ?? 0,
+              outputTokens: json.usage.output_tokens ?? 0,
+              cacheReadTokens: json.usage.cache_read_input_tokens ?? 0,
+              cacheCreationTokens: json.usage.cache_creation_input_tokens ?? 0,
+            })
+          : null;
+        if (usage) logUsage(c.env, c.executionCtx, { ...byoRow, traceId: byoTrace.traceId, streamed: false, usage });
+        logTrace(c.env, c.executionCtx, { ...byoTrace, streamed: false, usage, responseBody: json, errorMessage: upstream.ok ? null : `upstream ${upstream.status}` });
+        const status = json ? upstream.status : 502;
+        const payload = JSON.stringify(json ?? anthropicErrorBody(502, 'upstream returned an unreadable response'));
+        storeIdempotentResponse(c, access, gates, idempotencyKey, status, payload);
+        return new Response(payload, { status, headers: { 'content-type': 'application/json' } });
       }
 
-      if (!upstream.body) return c.json({ error: 'no upstream body' }, 502);
-      const [toClient, toMeter] = upstream.body.tee();
-      c.executionCtx.waitUntil((async () => {
-        try {
-          const text = await new Response(toMeter).text();
-          logUsage(c.env, c.executionCtx, {
-            tenantId: access.tenantId, userId: access.userId, llmProduct: product, model,
-            retries: 0, streamed: true, usage: parseAnthropicSseUsage(text),
-            metadata: { engine: 'agent' }, idempotencyKey, useCase: 'agent', ...runTelemetry,
-            tenantApiKeyId: access.tenantApiKeyId, attribution: { agentHostId: access.agentHostId, ...workHints },
-            byo: true, byoProvider: 'anthropic', surface: resolveUsageSurface(c, access),
-          });
-        } catch (error) { /* metering is best-effort */
-          reportCaughtError(error, { source: 'presentation/routes/llm/messagesRoutes.ts', operation: 'messagesByoStreamMeter' });
-        }
-      })());
-      return new Response(toClient, {
+      if (!upstream.body) return c.json(anthropicErrorBody(502, 'no upstream body'), 502);
+      // Metered AS it streams — the frames are parsed incrementally, the body never held —
+      // and traced from the same metered usage when the stream ends.
+      const metered = meterAnthropicStream(upstream.body, (usage) => {
+        logUsage(c.env, c.executionCtx, { ...byoRow, traceId: byoTrace.traceId, streamed: true, usage });
+        logTrace(c.env, c.executionCtx, { ...byoTrace, streamed: true, usage, responseBody: null, errorMessage: null });
+      });
+      return new Response(metered, {
         status: upstream.status,
         headers: { 'content-type': upstream.headers.get('content-type') ?? 'text/event-stream', 'cache-control': 'no-cache' },
       });
     }
 
     // ── No BYO ANTHROPIC key → serve via Messages ⇄ OpenAI translation ──────
-    // Resolved BEFORE the pool-key check, not after: the tenant may still bring a
-    // non-Anthropic account (Kimi, OpenAI, Meta, …), and refusing them for a missing
+    // The tenant may still bring a non-Anthropic account (Kimi, OpenAI, Meta, …), so the
+    // pool-key check comes after their credentials are known: refusing them for a missing
     // OPENROUTER key would blame our pool for a turn that never needed it.
-    const tenantVendorKeys = await resolveTenantVendorKeys(c.env, access.tenantId);
     const isPro = access.premiumOverride || access.effectivePlan !== 'free';
     const requiredKey = isPro ? c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY : c.env.OPENROUTER_API_KEY;
     if (!requiredKey && !tenantCanSelfFund({ vendorKeys: tenantVendorKeys })) {
-      return c.json({ error: 'LLM proxy not configured', code: 'proxy_unconfigured' }, 503);
+      return c.json(anthropicErrorBody(503, 'LLM proxy not configured', 'proxy_unconfigured'), 503);
     }
-
-    // Our-models path bills US (not the tenant's Anthropic key), so apply the
-    // SAME daily + monthly token caps as /v1/chat/completions — and close the
-    // funded overflow path once the tenant's overflow $ cap is hit.
-    const capResult = await enforceTokenCaps(c, access);
-    if ('blocked' in capResult) return capResult.blocked;
-    const disablePaidOverflow = await isPaidOverflowExhausted(c.env, access);
-
-    const openaiBody = anthropicToOpenAiRequest(parsed);
     const traceId = newTraceId();
     const messageId = `msg_${traceId}`;
-    // `tenantVendorKeys` was resolved above (before the pool-key check) — the tenant
-    // has no BYO Anthropic credential here (handled earlier) but may still bring
-    // OpenAI/Google/Kimi/…, overlaid so a translated turn landing on their vendor
-    // rides the tenant's own account ($0 to us, metered byo).
-    // Determinism for non-Anthropic on-prem BYO: if the requested model belongs to
-    // a vendor the tenant has connected, HARD-PIN it (modelStrict) so the run rides
-    // their own account instead of the gateway silently cascading onto our free
-    // pool. Mirrors the Anthropic passthrough's "runs on the tenant's account, period"
-    // guarantee for OpenAI/Google. A bare/mismatched model just stays a soft hint.
-    const byoVendors = byoVendorIdsFromCredentials({ vendorKeys: tenantVendorKeys });
-    if (typeof parsed.model === 'string' && byoVendors.has(vendorForModel(parsed.model))) {
-      (openaiBody as { modelStrict?: boolean }).modelStrict = true;
-    }
-    // Same routing path as /v1/chat/completions: a translated Anthropic request that
-    // carried `tools` is an agentic turn and floors onto the paid coder backstop
-    // rather than the lite general backstop. (BYO-Claude turns were served above.)
-    // Free tier first, connected accounts first, or inferred — the SAME funding order the
-    // chat endpoint resolves (`requestFundingOrder`). Without it this surface ignored the
-    // person's `cloudOrder` and ran every connected tenant BYO-strict.
+    // The SAME proxy options chat completions builds (`proxyCompletionOptions`): overflow
+    // cap, host egress, funding order and every connected credential.
     const requestedRouting = (parsed as { routingMode?: unknown }).routingMode;
-    const fundingOrder = await requestFundingOrder(c, access, {
-      ...(requestedRouting === 'auto' || requestedRouting === 'byo_pool' ? { requested: requestedRouting } : {}),
-      byoConfigured: byoVendors.size > 0,
-      source: 'presentation/routes/llm/messagesRoutes.ts',
-    });
-    const service = proxyForCompletion(c.env, access, openaiBody as unknown as ChatCompletionRequest, { disablePaidOverflow, tenantVendorKeys, hostEgress: await buildHostEgressForVendors(c.env, access.tenantId, byoVendors), ...fundingOrder });
-    const result = await service.complete(openaiBody as unknown as ChatCompletionRequest, undefined, traceId);
+    const service = proxyForCompletion(c.env, access, body, await proxyCompletionOptions(c, access, tenantCreds, byoVendors, {
+      source: SOURCE,
+      ...(requestedRouting === 'auto' || requestedRouting === 'byo_pool' ? { routingMode: requestedRouting } : {}),
+    }));
+    const result = await service.complete(body, undefined, traceId);
     logFailovers(c.env, c.executionCtx, result.failovers, { tenantId: access.tenantId, requestId: traceId });
     logProviderAuthAlerts(c.env, c.executionCtx, access.tenantId, result.failovers);
 
+    // An UNDISPATCHED answer (response-cache hit, deterministic step) is never metered as
+    // spend; the surcharge applies only if the PREMIUM model the tenant pinned served it.
+    const undispatched = isUndispatchedOutcome(result.outcome);
+    const premiumServed = premiumSelected && result.resolvedModel === pinnedModel;
     const usageRow = {
       tenantId: access.tenantId, userId: access.userId, llmProduct: product, model: result.resolvedModel,
       retries: result.retries,
       metadata: { engine: 'agent', resolvedModel: result.resolvedModel }, idempotencyKey,
-      useCase: 'agent', tenantApiKeyId: access.tenantApiKeyId, ...runTelemetry,
+      useCase: 'agent' as const, tenantApiKeyId: access.tenantApiKeyId, ...runTelemetry,
       attribution: { agentHostId: access.agentHostId, ...workHints }, traceId,
       paidOverflow: result.paidOverflow,
       byo: result.byoFunded ?? false,
       byoProvider: result.byoFunded ? normalizeByoProvider(result.resolvedVendor) : null,
+      premium: premiumServed,
+      premiumSurcharge: premiumServed || result.platformSurcharge === true,
+      surface: resolveUsageSurface(c, access),
     };
+    const traceBase = {
+      traceId, surface: 'agent', tenantId: access.tenantId, userId: access.userId, agentHostId: access.agentHostId,
+      tenantApiKeyId: access.tenantApiKeyId, llmProduct: product, effectivePlan: access.effectivePlan,
+      premiumOverride: access.premiumOverride, result, useCase: 'agent', idempotencyKey,
+      requestBody: body as unknown as Record<string, unknown>,
+    };
+    if (undispatched) {
+      const served = recordUndispatchedAnswer(c.env, { tenantId: access.tenantId, userId: access.userId, projectId: workHints.projectId ?? null }, result);
+      if (served) c.executionCtx.waitUntil(served);
+    }
+
+    // A refused/failed dispatch answers in Anthropic's error shape, never as a translated message.
+    if (!result.response.ok) {
+      const refusal = await toAnthropicErrorResponse(result.response);
+      logTrace(c.env, c.executionCtx, { ...traceBase, streamed: false, usage: null, responseBody: null, errorMessage: `upstream ${result.response.status}` });
+      return refusal;
+    }
 
     if (streamed && result.response.body) {
       const encoder = createAnthropicStreamEncoder({ messageId, model: result.resolvedModel });
-      const stream = pipeOpenAiSseToAnthropic(result.response.body, encoder, (usage) => {
-        logUsage(c.env, c.executionCtx, { ...usageRow, streamed: true, usage, surface: resolveUsageSurface(c, access) });
+      // The trace tee writes the diagnostic trace when the stream ends; the translator is
+      // the ONE meter — its wire → ledger mapping carries the cache and reasoning tiers.
+      const traced = logStreamedTrace(
+        c.env, c.executionCtx,
+        { ...traceBase, streamed: true, responseBody: null, errorMessage: null },
+        result.response.body,
+      );
+      const stream = pipeOpenAiSseToAnthropic(traced ?? result.response.body, encoder, (usage) => {
+        if (!undispatched) logUsage(c.env, c.executionCtx, { ...usageRow, streamed: true, usage });
       });
       return new Response(stream, {
         status: 200,
@@ -284,14 +357,17 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       });
     }
 
-    const openaiJson = await result.response.json().catch(() => null) as Record<string, unknown> | null;
-    logUsage(c.env, c.executionCtx, {
-      ...usageRow,
-      streamed: false,
-      usage: result.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-      surface: resolveUsageSurface(c, access),
-    });
-    return new Response(JSON.stringify(openAiToAnthropicMessage(openaiJson, result.resolvedModel, messageId)), {
+    const openaiJson = await readJsonBody<Record<string, unknown>>(result.response, 'messagesReadPoolBody');
+    if (!undispatched) {
+      logUsage(c.env, c.executionCtx, {
+        ...usageRow, streamed: false,
+        usage: result.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      });
+    }
+    logTrace(c.env, c.executionCtx, { ...traceBase, streamed: false, usage: result.usage ?? null, responseBody: openaiJson, errorMessage: null });
+    const message = JSON.stringify(openAiToAnthropicMessage(openaiJson, result.resolvedModel, messageId));
+    storeIdempotentResponse(c, access, gates, idempotencyKey, result.response.status, message);
+    return new Response(message, {
       status: result.response.status,
       headers: { 'content-type': 'application/json', 'x-builderforce-model': result.resolvedModel },
     });

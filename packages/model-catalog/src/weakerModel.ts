@@ -11,7 +11,7 @@
  */
 
 import { parseAnthropicModelId } from './anthropic.js';
-import { listPriceOf, type PriceBook } from './priceBook.js';
+import { tieredPriceOf, type PriceBook } from './priceBook.js';
 import { snapshotPriceBook } from './snapshotPriceBook.js';
 import { resolveModelTier, tierRank, type ModelTier } from './tier.js';
 
@@ -36,7 +36,7 @@ export function catalogIdCandidates(model: string): string[] {
 export function tierOfModel(model: string | undefined, book: PriceBook = snapshotPriceBook()): ModelTier | undefined {
   if (!model || model === 'default') return undefined;
   for (const id of catalogIdCandidates(model)) {
-    const price = listPriceOf(book, id);
+    const price = tieredPriceOf(book, id);
     if (price) return resolveModelTier({ price });
   }
   return undefined;

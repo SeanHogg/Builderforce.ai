@@ -2279,6 +2279,11 @@ export const llmUsageLog = pgTable('llm_usage_log', {
   // NULLABLE: rows written before the migration have no label; today's cloud rows stamp
   // 'cloud', the adapters stamp their own at WS3/4/5.
   entryPoint:     varchar('entry_point', { length: 16 }),
+  /** How `cost_usd_millicents` was arrived at (1380 / transactional 0035): 'estimated' =
+   *  priced from the catalog at write time; 'unpriced' = no price resolved for a
+   *  platform-funded, non-free model, so a 0 here is "unknown", not "free". Section 8.4 of
+   *  the zero-cost-platform spec adds 'billed' to this same column. NULL on older rows. */
+  costSource:     varchar('cost_source', { length: 12 }),
   createdAt:        timestamp('created_at').notNull().defaultNow(),
 });
 

@@ -13,7 +13,7 @@ import type { Db } from '../../../infrastructure/database/connection';
 import { executions, llmUsageLog } from '../../../infrastructure/database/schema';
 import type { Env } from '../../../env';
 import { computeRecordedCostMillicents, usageDatabaseOf } from '../../llm/usageLedger';
-import { loadPriceBook } from '../../llm/catalogView';
+import { loadPriceBook, priceForUsage } from '../../llm/catalogView';
 import type { ProxyResult } from '../../llm/proxyTypes';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { RUN_BUDGET_WARN_AT } from '@builderforce/spend-contract';
@@ -54,7 +54,7 @@ export async function turnSpend(env: Env, result: Pick<ProxyResult, 'usage' | 'r
   const tokensUsed = Math.max(0, (usage.promptTokens || 0) + (usage.completionTokens || 0));
   if (result.byoFunded) return { spentMillicents: 0, tokensUsed };
   try {
-    const price = (await loadPriceBook(env)).priceOf(result.resolvedModel);
+    const price = priceForUsage(await loadPriceBook(env), result.resolvedModel, usage);
     const pricing = price ? { prompt: price.input, completion: price.output } : undefined;
     return { spentMillicents: computeRecordedCostMillicents(pricing, usage, false, false), tokensUsed };
   } catch (error) {

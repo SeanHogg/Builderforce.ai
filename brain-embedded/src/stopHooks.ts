@@ -27,6 +27,12 @@ export interface RunStopInput {
   requestText: string;
   /** How many stop-hook re-prompts this run has already had. */
   round: number;
+  /**
+   * Asked only to record whether a hook WOULD apply (a finishing run's skipped gates, `finishSkipsGates.ts`): the answer is
+   * never acted on. A hook must not run expensive work, run commands or spend state on a probe; a non-empty answer means
+   * "would apply".
+   */
+  probe?: boolean;
 }
 
 /**

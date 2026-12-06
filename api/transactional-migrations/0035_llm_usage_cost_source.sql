@@ -1,0 +1,11 @@
+-- 0035 · llm_usage_log.cost_source — how a row's cost was arrived at (COM-G032).
+-- The operational-track home of the column; migrations/1380 is the core-track mirror.
+--
+-- 'estimated' — priced from the catalog at write time (the ordinary case).
+-- 'unpriced'  — no price resolved for a platform-funded, non-free model (a catalog
+--               outage or an unknown id), so cost_usd_millicents = 0 is "unknown",
+--               not "free". A later reconcile can re-price these rows.
+-- (§8.4 of docs/specs/zero-cost-platform.md adds 'billed' to this same column.)
+--
+-- Expand only: nullable, no default, no backfill — rows written before this stay NULL.
+ALTER TABLE llm_usage_log ADD COLUMN IF NOT EXISTS cost_source VARCHAR(12);

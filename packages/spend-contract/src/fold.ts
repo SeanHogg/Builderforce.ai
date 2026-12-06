@@ -18,7 +18,7 @@
  *               added) and a local model's counterfactual (`local_model`).
  */
 
-import { listPriceOf, type PriceBook } from '@builderforce/model-catalog';
+import { priceForUsage, type PriceBook } from '@builderforce/model-catalog';
 import { CACHE_CREATION_MULTIPLIER, CACHE_READ_MULTIPLIER, computeCostMillicents, millicentsToUsd } from './cost.js';
 import type { SavingsBreakdown, SavingsBySource, SavingsSourceKey, SpendBreakdown, SpendSavingsSummary } from './index.js';
 
@@ -66,9 +66,19 @@ export interface SliceValue {
   cacheNetMc: number;
 }
 
+/**
+ * The per-token rates a slice's calls bill at: the book's tiered price resolved at the slice's AVERAGE prompt size per call
+ * (a slice groups calls; a request past a long-context boundary bills wholly at the higher tier). `undefined` when the book
+ * does not price the model.
+ */
+function sliceRates(g: UsageSlice, book: PriceBook): { input: number; output: number } | undefined {
+  const promptTokens = g.calls > 0 ? g.prompt / g.calls : g.prompt;
+  return priceForUsage(book, g.model, { promptTokens });
+}
+
 /** {@link SliceValue} of one slice at `book`'s list price (all zero when the model has no list price). */
 export function valueOfSlice(g: UsageSlice, book: PriceBook): SliceValue {
-  const price = listPriceOf(book, g.model);
+  const price = sliceRates(g, book);
   if (!price) return { yourKeyMc: 0, trimMc: 0, recallMc: 0, cacheNetMc: 0 };
   const net = (g.cacheRead * (1 - CACHE_READ_MULTIPLIER) - g.cacheCreation * (CACHE_CREATION_MULTIPLIER - 1)) * price.input;
   return {
@@ -156,7 +166,7 @@ export function foldSpendSavings(slices: readonly UsageSlice[], book: PriceBook)
     platformMc += g.costMc;
     // List price: a BYO direct-vendor call (`direct/minimax/…`) is valued at the catalog's
     // price for that model, not left unpriced at $0.
-    const price = listPriceOf(book, g.model);
+    const price = sliceRates(g, book);
     const pricing = price ? { prompt: price.input, completion: price.output } : undefined;
     const value = g.value ?? valueOfSlice(g, book);
     if (g.unpriced) spend.unpricedTokens += g.total;

@@ -126,7 +126,7 @@ import { canvasLensDefinition, type CanvasLens } from '@/lib/canvasLens';
 import { AppHealthPill } from './chrome/AppHealthPill';
 import { BoardViewControls } from './chrome/BoardViewControls';
 import { PromptPlacementControl } from './chrome/PromptPlacementControl';
-import { StudioHeaderActions } from './chrome/StudioHeaderActions';
+import { StudioHeaderActions, StudioPrimaryActions } from './chrome/StudioHeaderActions';
 import { useCanvasLens } from './hooks/useCanvasLens';
 import { useCanvasEntryApp } from './hooks/useCanvasEntryApp'; import { useCanvasEntryObject } from './hooks/useCanvasEntryObject';
 import type { CanvasScopeMode } from './chrome/CanvasScopeChip';
@@ -455,7 +455,7 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
   const placeAppendedRef = useLatestRef<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>(
     (current, additions) => placeAppendedCanvasNodes(current, additions, layoutViewport()),
   );
-  const { composerDockRef, commandBarSpaceRef, topChromeSpaceRef } = useCanvasChromeBands({ boardRef: flowWrapRef, shellRef });
+  const { composerDockRef, topChromeSpaceRef } = useCanvasChromeBands({ boardRef: flowWrapRef, shellRef });
   const { inFlightUseCaseIdRef, turnToolCallsRef, turnUnansweredRef } = useCanvasTurnRefs();
   const undoStackRef = useRef<string[]>([]);
   const redoStackRef = useRef<string[]>([]);
@@ -781,6 +781,8 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
     <CanvasTemplateMenu open={templateOpen} onClose={() => setTemplateOpen(false)} browser={templateBrowser} onPrompt={setPrompt} onPack={applyTemplate} serverTemplates={serverTemplates} onServerTemplate={applyServerTemplate} framePresets={framePresets} onFramePreset={addFramePreset} />
   </CanvasBoardMenu>;
 
+  const canvasSecondaryActions = <StudioHeaderActions surface={surface} runnableApp={runnableApp} openApp={showApp} hosted={!!hostSurfaces} makeItReal={makeItRealChrome} terminal={{ appId: sessionApp.app?.store.id ?? null, enabled: stageActive && !presentMode }} people={{ members: rosterMembers, followingUserId, currentUserId, setFollowingUserId, seatedAgents, collapsed: barCollapsed }} />;
+
   return (
     // Published to the whole shell, not just the board: the Brain surface's controls
     // render in three places and each needs the same answer to "is there a board to move
@@ -794,18 +796,19 @@ function CanvasInner({ sessionId, persistence, lens = 'canvas', initialFocusId, 
       {lensDef.chrome.topChrome && <CanvasTopChrome
         phoneViewport={phoneViewport} topChromeRef={topChromeSpaceRef} title={title} surface={surface} setSurface={setSurface}
         collapsed={barCollapsed} roster={rosterMembers} share={sessionActionHandlers.share} inviteMenu={inviteMenu} boardMenu={boardMenuChrome} onExitToLibrary={onExitToLibrary} notice={notice} sessionId={hostSurfaces ? null : sessionId}
-        actions={<StudioHeaderActions runnableApp={runnableApp} openApp={showApp} hosted={!!hostSurfaces} makeItReal={makeItRealChrome} terminal={{ appId: sessionApp.app?.store.id ?? null, enabled: stageActive && !presentMode }} people={{ members: rosterMembers, followingUserId, currentUserId, setFollowingUserId, seatedAgents, surface, handlers: sessionActionHandlers, collapsed: barCollapsed, inviteMenu: phoneViewport ? null : inviteMenu }} />}
+        actions={<StudioPrimaryActions collapsed={barCollapsed} handlers={sessionActionHandlers} hosted={!!hostSurfaces} inviteMenu={inviteMenu} />}
+        compact={lens === 'studio'}
+        commands={lensDef.chrome.commandBar && <CanvasDesktopCommandBar
+          surface={surface} collapsed={barCollapsed} setCollapsed={setBarCollapsed} handlers={sessionActionHandlers} boardMenu={boardMenuChrome}
+          canvasUsesTwilio={twilioPromptSelected || boardUsesTwilio(nodes)} selectedNode={selectedNode} captureDisabled={!canEdit || lockBlocked} onCapture={addHostCapture}
+        />}
+        secondaryActions={canvasSecondaryActions}
         promptControl={promptControlProps && <PromptPlacementControl {...promptControlProps} />}
         health={!hostSurfaces && !presentMode && surface !== 'app' && <AppHealthPill appId={sessionApp.app?.store.id ?? null} openApp={showApp} />}
       />}
       <CanvasNodePanelHost nodePanel={nodePanel} setNodePanel={setNodePanel} anchorFrom={anchorFrom} presentMode={presentMode} nodes={nodes} editable={canEdit && !lockBlocked} updateNodeData={updateNodeData} setInspectorFocus={setInspectorFocus} setSurface={setSurface} inspectorValue={inspectorValue} />
 
       <CanvasObjectPickerHost objectPicker={objectPicker} setObjectPicker={setObjectPicker} onPick={pickObject} />
-
-      {lensDef.chrome.commandBar && <CanvasDesktopCommandBar
-        phoneViewport={phoneViewport} hostRef={commandBarSpaceRef} surface={surface} collapsed={barCollapsed} setCollapsed={setBarCollapsed} handlers={sessionActionHandlers} boardMenu={boardMenuChrome}
-        canvasUsesTwilio={twilioPromptSelected || boardUsesTwilio(nodes)} selectedNode={selectedNode} captureDisabled={!canEdit || lockBlocked} onCapture={addHostCapture}
-      />}
 
       {agentDeclaration.panel}
 

@@ -17,7 +17,8 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { llmUsageLog } from '../../infrastructure/database/schema';
 import type { LlmUsage } from './LlmProxyService';
-import { listPriceOf, loadPriceBook } from './catalogView';
+import { loadPriceBook, priceForUsage } from './catalogView';
+import { costSourceOf } from './usageCostSource';
 import { buildTransactionalDatabase, hasSiblingDatabase, siblingDatabaseOf } from '../../infrastructure/database/connection';
 import { clearProviderAuthAlertAfterByoSuccess } from './providerAuthAlerts';
 import { providerForVendor } from './llmProviderCatalog';
@@ -126,7 +127,8 @@ export async function isPremiumCapExhausted(
     // (`resolveUsageDatabase`), so a split deployment never sums an empty primary copy.
     const totals = await getTenantUsageTotalsForEnv(env, tenantId);
     return Math.max(0, totals.premiumMillicents) >= cap;
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/usageLedger.ts', operation: 'isPremiumCapExhausted' });
     return false; // fail open
   }
 }
@@ -541,7 +543,8 @@ async function resolveByoCredentialId(
     // The tenant's cached provider rows (one read shared with credential resolution) —
     // invalidated on every key write, so a rotation's new id is seen immediately.
     return (await loadTenantProviderRows(env, tenantId)).find((r) => r.provider === provider)?.id ?? null;
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/usageLedger.ts', operation: 'resolveByoCredentialId' });
     return null;
   }
 }
@@ -601,13 +604,9 @@ export async function writeUsageRow(
   // upstream turn — every usage producer (gateway + cloud) funnels through here.
   const usage = sanitizeUsage(row.usage);
 
-  // Price the call at write time so the dashboard/billing sums a recorded
-  // column instead of re-pricing tokens against a moving catalog. Catalog read
-  // is L1+KV cached, so this is a cheap lookup on the hot logging path.
-  // BYO rows are served by the tenant's OWN provider account, so token cost is
-  // zero. A registered OpenRouter connection still uses our routing/metering
-  // product, however, and its flat platform surcharge is independent of who
-  // paid OpenRouter for the tokens.
+  // Price the call at write time so billing sums a recorded column instead of re-pricing
+  // against a moving catalog (an L1+KV cached read). BYO rows cost zero in tokens; a
+  // registered OpenRouter connection's flat platform surcharge is independent of that.
   // What memory did on this row — an avoided call's figures, or the loop's per-call
   // compaction / recall numbers carried in the metadata it already sends.
   const savings = row.savings ?? readMemoryEffect(row.metadata);
@@ -616,15 +615,11 @@ export async function writeUsageRow(
   // the person's own key would have paid for the tokens memory kept off the call.
   if (!row.byo || savings) {
     try {
-      // The SAME price book the router orders cost-first calls by (`catalogView.ts`),
-      // so what a call was expected to cost and what it is recorded as costing come
-      // from one lookup — including its `openrouter/` prefix normalization.
-      // A BYO row is valued at LIST (`listPriceOf`, which also resolves a direct-vendor
-      // id); a platform row bills on `priceOf` alone, unchanged.
-      const book = await loadPriceBook(env);
-      const price = row.byo ? listPriceOf(book, row.model) : book.priceOf(row.model);
+      // The router's own lookup (`priceForUsage`): tiered at this call's size, `openrouter/`
+      // and `direct/` ids resolved, for a platform row as for a BYO one.
+      const price = priceForUsage(await loadPriceBook(env), row.model, usage);
       pricing = price ? { prompt: price.input, completion: price.output } : undefined;
-    } catch (error) { /* pricing unavailable — record tokens with cost 0 */ 
+    } catch (error) { /* pricing unavailable — cost 0, flagged `unpriced` below */
       reportCaughtError(error, { source: "application/llm/usageLedger.ts", operation: "writeUsageRow.pricing" });
     }
   }
@@ -709,6 +704,7 @@ export async function writeUsageRow(
     projectId:           row.attribution?.projectId ?? null,
     role:                row.attribution?.role ?? null,
     costUsdMillicents,
+    costSource:          costSourceOf(row, pricing !== undefined),
     traceId:             row.traceId ?? null,
     paidOverflow:        row.paidOverflow ?? false,
     // Premium-ness rides its own column so the daily cap can SUM it (0952). It is

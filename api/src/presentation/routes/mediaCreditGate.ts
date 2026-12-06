@@ -7,6 +7,7 @@
  */
 
 import type { Context } from 'hono';
+import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
 import type { HonoEnv } from '../../env';
 import { mediaCreditExceeded, mediaUnitsUsedTodayIn, type MediaCreditKind } from '../../application/llm/mediaCredits';
 import { secondsUntilNextUtcMidnight } from '../../application/llm/tokenUsage';
@@ -43,7 +44,8 @@ export async function enforceMediaCreditCap(
       terminal: true,
       retryAfter,
     }, 429, { 'Retry-After': String(retryAfter) });
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'presentation/routes/mediaCreditGate.ts', operation: 'enforceMediaCreditCap', context: { tenantId: access.tenantId } });
     return null; // fail open
   }
 }

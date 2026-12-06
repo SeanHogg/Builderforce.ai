@@ -379,6 +379,21 @@ Reported gross margins for this category are low: Lovable about 35% in 2025, Rep
 - **At zero:** the paid model is blocked with the same upgrade-or-pack wall as the data cap, and Auto keeps working. There is no automatic overage charge, which caused Replit and Cursor's backlash. Owners get an email at 80% and 100%.
 - **One wallet:** Spawn's token wallet (`application/spawn/spawnCatalog.ts`) counts raw model tokens one for one at $10 per 1M, regardless of model. That is the same unit-count leak, and it moves to this credit unit in the same pass.
 
+### 2.2 BYO service fee (operator decision 2026-12-06)
+
+BYO means a tenant's **own** provider access: an API key, or a subscription connected by OAuth (Claude, ChatGPT/Codex, Kimi Code, Grok). The vendor bills the tenant for those tokens. What we charge for is the platform: routing, agents, the canvas, the run delta and the runtime.
+
+| Plan | BYO tokens | BYO service fee |
+|---|---|---|
+| **Free** | $0 from us | **1 credit ($0.01) per model call** served through a BYO account, in the app and on the API |
+| **Pro, Teams, Managed AgentHost** | $0 from us | **none.** The plan fee already pays for the platform. |
+
+- **Why the fee applies only on Free.** Free costs us $0 in tokens, because Auto runs on free vendor tiers. A Free tenant running a frontier model on their own key still uses our containers, storage and egress. The fee covers that, and it makes upgrading the cheaper option for anyone using BYO heavily. Paid plans already include that platform use, so charging again would double-bill them.
+- **Paying the fee.** Free includes no credits (§2.1), so a Free tenant buys a pack ($10 = 1,000 credits = 1,000 BYO calls). At zero, BYO calls hit the same upgrade-or-pack wall. Auto keeps working without a pack. On the API, the fee comes out of the `api_usd` balance instead (§8.2).
+- **Not a BYO fee.** The router's savings share (§8.2) is the price of routing. It still applies when a key on a paid plan calls `builderforce/auto` with BYO models.
+- **One owner for the rule:** `byoServiceFee(plan)` in the shared price module (`apiPriceCard`, §8.4). Both the in-app credit debit and the API debit read it. So do the pricing page and the at-zero wall. No other code may branch on "free and BYO".
+- **What it is never used for:** an account's subscription serves only that account's own tenant. We never route one tenant's traffic through another tenant's connected subscription, or through our own. Provider terms forbid reselling subscription access, and a ban would take down every customer at once.
+
 ## 3. Infrastructure end state
 
 ### 3.1 Scheduled work becomes manual Operations
@@ -692,7 +707,7 @@ An API account is any tenant, Free included. It carries a **prepaid USD API bala
 |---|---|---|
 | **Pass-through** | `model: "<vendor>/<model>"` with `strict: true` (the public name for `modelStrict`) | the vendor's **billed** cost + **5.5%** (OpenRouter's fee, passed on at cost) + **1¢ per request** |
 | **Builderforce Router** | `model: "builderforce/auto"`, optionally with `baseline: "<vendor>/<model>"` | the routed model's billed cost + 5.5% + 1¢ per request + **25% of what routing saved against the baseline**. **The total never exceeds what the baseline model would have cost** (plus the 1¢), so routing can only save money. |
-| **BYOK** (the tenant's own provider keys) | either of the above | tokens $0 from us; the 1¢ request fee and the router's savings share still apply |
+| **BYOK** (the tenant's own provider keys or connected subscription) | either of the above | tokens $0 from us. **Free plan:** the 1¢ request fee applies (the BYO service fee, §2.2). **Paid plan:** no request fee. The router's savings share applies on any plan when `builderforce/auto` is called. |
 | **Free models** (`:free`, Workers AI) | either | $0 tokens + 1¢ per request; rate-limited per key |
 | **Volume** | automatic | requests past 100k in a calendar month: **0.5¢**; past 1M: **0.2¢**. Each tier's fee is at least 0.5% of the call's vendor cost, so a frontier call never runs at a loss. |
 
@@ -731,8 +746,59 @@ The router adds 25% of the savings on top, at almost no cost to us: the classifi
   - The docs-site gets an API section: quickstart, authentication, models, `builderforce/auto` and baselines, pricing, limits and headers.
   - `/compare` gateway arena: see §9.
 - **Release note and launch post:** a release note (category `new`, since the public router is a new capability) and the launch blog post (§9.4 #2).
-- **Tests:** debit equals billed cost × 1.055 + fee tier. The routed total never exceeds baseline + fee. A zero balance returns 402. A key over budget returns 402. BYOK debits only the fee. Volume tiers switch at 100k and 1M.
+- **Tests:**
+  - The debit equals the billed cost × 1.055 plus the fee tier.
+  - The routed total never exceeds the baseline plus the fee.
+  - A zero balance returns 402, and so does a key over its budget.
+  - BYOK on a Free account debits only the fee. BYOK on a paid account debits nothing, except the savings share on `builderforce/auto`.
+  - The volume tiers switch at 100k and 1M requests.
 - **Review:** Opus (billing, ledger, auth on keys).
+- **Collection:** see §8.5. Without it, every number above is recorded and never paid.
+
+### 8.5 Collecting the money (Phase 7; the plan that closes defect 1)
+
+**Today nothing is collected.** `llm_usage_log` records a cost and a 1¢ surcharge per premium request, but no code turns either into a ledger debit or a Stripe charge. Plan subscriptions are the only revenue that is actually collected. The end state is **prepaid everywhere**: money arrives before usage, every chargeable call debits a wallet at the moment it is recorded, and nothing is billed after the fact. That gives us no invoices to chase, no dunning, and no bad debt beyond chargebacks.
+
+**1. One charge rule, computed once per call.**
+- A pure `chargeFor(call, account)` lives in the `apiPriceCard` module. It returns a list of charge lines: `{ wallet: 'credits' | 'api_usd', amountMinor, reason: 'tokens' | 'request_fee' | 'byo_service_fee' | 'savings_share' | 'container_minutes' }`.
+- It reads the plan, the surface (in-app or API), whether the call was BYO-funded (`byoFunded` / `byo_provider`, already stamped on the usage row), the billed cost, and the volume tier.
+- The in-app credit debit (§2.1), the BYO service fee (§2.2) and the API price card (§8.2) are all lines of this one function. No route computes a price itself.
+
+**2. Reserve, then settle, in the ledger.**
+- **Before the vendor call:** place a hold on the wallet for the call's maximum: the price of `max_tokens` output plus the prompt at list price, plus the fees. When the hold cannot be covered, return 402 `api_balance_exhausted` on the API, or show the upgrade-or-pack wall in the app. Auto calls skip the hold.
+- **After the call:** settle in the **same transaction** as the `llm_usage_log` row. Write the debit lines from `chargeFor` using the billed cost (`cost_source: 'billed'`, or `'estimated'` for a vendor that reports none), and release the rest of the hold.
+- **Idempotency:** the debit's key is the usage row id, so a retried write never debits twice.
+- **Streams:** settled when the stream closes. A client that disconnects is charged for the tokens the vendor billed.
+- **Failed calls:** a vendor 5xx, our own error, or a timeout before the first token releases the hold and charges nothing. A 4xx caused by the caller's request is charged the request fee only, and only on the API. That stops retry floods from being free.
+- **Holds** expire after 10 minutes, so a crashed worker cannot lock a balance. Holds are released lazily on the next wallet read, because there are no crons (§3.1).
+
+**3. Funding the wallets (Stripe, through `purchaseRegistry`).**
+- **Credit packs (in-app) and API top-ups** use Stripe Checkout one-off payments, registered in `ONE_OFF_SETTLERS`. The `checkout.session.completed` webhook credits the wallet, using the Stripe event id as the idempotency key. Packs expire after 12 months (`prepaidBalance` expiry, Phase 0). Stripe Tax applies at checkout.
+- **Plan allowances** are granted on `invoice.paid` for the subscription period, as a grant entry that expires at the end of the period (no rollover, §2.1). A failed renewal grants nothing, so the plan's paid models stop at zero, and Stripe's own subscription retries handle the dunning.
+- **API auto-reload** is opt-in. It uses an off-session PaymentIntent on the saved card when the balance falls below the owner's threshold, capped by a monthly ceiling. A declined charge turns auto-reload off and emails the owner. Usage then stops at zero like any prepaid balance.
+- **Refunds and chargebacks:** the `charge.refunded` and `charge.dispute.created` webhooks write a negative entry. A wallet driven below zero blocks paid usage until it is topped up again. Auto keeps working.
+
+**4. What the customer sees.**
+- The usage page lists every charged call: model, tokens, billed cost, fee lines, and wallet. The API returns the same lines in the `x-builderforce-*` headers.
+- A monthly statement email shows opening balance, top-ups, debits by reason, and closing balance. It is sent when the owner opens Billing or at the first debit of a new month, not by a cron.
+- Stripe receipts cover every top-up and pack purchase.
+
+**5. Reconciliation (a manual Operations task, §4).**
+- `billing-reconcile` compares one period's ledger debits with what the vendors actually billed us (OpenRouter's credit spend, and the direct vendors' usage exports).
+- It flags any provider whose drift exceeds 2%, and lists usage rows that have no debit. Those are the "recorded but never billed" class this section closes.
+- The Operations margin strip (§4) reads the same ledger, so the margin and the revenue come from one source.
+
+**6. Retired in the same pass:** the premium surcharge accrual that was recorded and never billed (`PREMIUM_REQUEST_SURCHARGE_MILLICENTS`, `usageLedger.ts:66`), and any per-route price arithmetic `chargeFor` replaces. Rows from before the cutover keep their recorded cost as history and are never charged retroactively.
+
+**Tests:**
+- `chargeFor` gives the right lines for each plan × surface × BYO combination. On Free with BYO it gives the fee only; on a paid plan with BYO it gives nothing, except the savings share on `builderforce/auto`.
+- A hold above the balance returns 402.
+- Settlement and the usage row commit together or not at all, and a replayed settlement debits once.
+- A failed vendor call charges nothing.
+- A Stripe webhook replayed twice credits once. A refund drives the wallet negative and blocks paid usage.
+- An expired hold is released on the next read.
+- Reconciliation flags a usage row that has no debit.
+- **Review:** Opus (billing, ledger, webhooks).
 
 ## 9. Competitor comparison pages with prices
 

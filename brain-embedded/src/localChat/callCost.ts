@@ -10,9 +10,9 @@
  * chat spend panel's slices (`ledgerSpend.ts` `sliceOf`) all price through it.
  *
  *   - `local` — served on this machine: costs nothing.
- *   - `gateway` — what the platform bills: the catalog price (`priceOf`).
+ *   - `gateway` — what the platform bills: the catalog price at the call's prompt size (`priceForUsage`).
  *   - `byo-direct` — a provider the person keys directly, valued at LIST
- *     (`listPriceOf`, which also resolves `direct/<vendor>/<model>` ids): it is their own
+ *     (the same lookup, which resolves `direct/<vendor>/<model>` ids): it is their own
  *     money, so it counts toward a budget and the spend total. The spend panel still
  *     shows it as "your key", never as platform spend (`isOwnKeySpend`).
  *
@@ -20,7 +20,7 @@
  */
 
 import { hostedDirectRef, pricedId, runsOnDevice } from '@seanhogg/builderforce-local-inference';
-import { directCatalogId, listPriceOf, snapshotPriceBook, type PriceBook } from '@builderforce/model-catalog';
+import { directCatalogId, priceForUsage, snapshotPriceBook, type PriceBook } from '@builderforce/model-catalog';
 import { computeCostMillicents } from '@builderforce/spend-contract';
 import type { UsageRoute } from './usageLedger';
 
@@ -71,11 +71,12 @@ export function callCostOrUnknown(
   const via = route ?? routeOfModel(model);
   // The route already says whether the device answered; the model id is not consulted again.
   if (via === 'local') return 0;
-  const priced = pricedId(model);
-  const price = isOwnKeySpend(via) ? listPriceOf(book, priced) : book.priceOf(priced);
-  if (!price) return undefined;
   const prompt = n(tokens.prompt);
   const completion = n(tokens.completion);
+  // ONE lookup for every route: the call's prompt size picks the long-context tier, and a `direct/…` id
+  // resolves to its catalog price whoever funds the call (the ledger prices it the same way).
+  const price = priceForUsage(book, pricedId(model), { promptTokens: prompt });
+  if (!price) return undefined;
   return computeCostMillicents({ prompt: price.input, completion: price.output }, {
     promptTokens: prompt,
     completionTokens: completion,

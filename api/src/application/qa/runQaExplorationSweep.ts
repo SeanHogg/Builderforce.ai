@@ -20,7 +20,7 @@ import { QaHeatmapService } from './QaHeatmapService';
 import { buildExplorationPlan } from './qaTypes';
 import { deriveTargetZones } from './deriveTargetRoutes';
 import { dispatchQaRunner } from './dispatchQaRunner';
-import { nextCronTime } from '../../domain/workflowSchedule';
+import { safeNextCronTime } from '../workflow/safeNextCronTime';
 import type { Env } from '../../env';
 import { DAY_MS } from '../../domain/shared/time';
 
@@ -65,6 +65,15 @@ export async function runQaExplorationSweep(env: Env, db: Db = buildDatabase(env
   const heatmap = new QaHeatmapService(db, env);
 
   for (const s of due) {
+    // A malformed cron can't be re-armed: disable just this row (null next_run_at
+    // counts as due, so leaving it enabled would retry it every pass) and move on.
+    const armed = safeNextCronTime(s.cron, now, s.timezone, 'application/qa/runQaExplorationSweep.ts');
+    if ('invalid' in armed) {
+      await db.update(qaSchedules)
+        .set({ enabled: false, lastRunAt: now, lastStatus: 'invalid_cron', nextRunAt: null, updatedAt: now })
+        .where(eq(qaSchedules.id, s.id));
+      continue;
+    }
     let lastStatus = 'enqueued';
     try {
       const target = await resolveTargetUrl(db, s.tenantId, s.projectId, s.targetId);
@@ -116,7 +125,7 @@ export async function runQaExplorationSweep(env: Env, db: Db = buildDatabase(env
     }
 
     // Re-arm from the cron expression so a malformed cron can't wedge the row.
-    const next = nextCronTime(s.cron, now, s.timezone) ?? new Date(now.getTime() + DAY_MS);
+    const next = armed.next ?? new Date(now.getTime() + DAY_MS);
     await db
       .update(qaSchedules)
       .set({ lastRunAt: now, lastStatus, nextRunAt: next, updatedAt: now })

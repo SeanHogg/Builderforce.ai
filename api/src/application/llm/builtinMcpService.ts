@@ -1426,7 +1426,7 @@ const CATALOG: BuiltinTool[] = [
       const allowed = ['sop', 'process', 'doc', 'known_error'];
       const docType = a.docType != null && allowed.includes(str(a.docType)) ? str(a.docType) : 'doc';
       if (a.projectId != null) await ctx.projects.getProject(idArg(a.projectId, 'projectId'), ctx.tenantId); // tenant-ownership guard
-      const segmentId = await resolveSegment(ctx.db, ctx.tenantId).catch(() => null);
+      const segmentId = await resolveSegment(ctx.db, ctx.tenantId).catch(reportedFallback(null, { source: 'application/llm/builtinMcpService.ts', operation: 'resolveSegment' }));
       const tags = Array.isArray(a.tags) ? (a.tags as unknown[]).map((t) => str(t)).filter(Boolean) : undefined;
       const { id } = await publishKnowledgeDoc(ctx.db, ctx.env, {
         tenantId: ctx.tenantId, segmentId, projectId: a.projectId != null ? idArg(a.projectId, 'projectId') : null,
@@ -2087,7 +2087,7 @@ const CATALOG: BuiltinTool[] = [
       // authorized role decides that) and it is not harmless: the task assignment is
       // authoritative for the manifest's `owner` slot, so overwriting it discards the
       // evidence recorded against the previous owner. Dispatch, do not reassign.
-      const managed = await isLifecycleManagedTask(ctx.db, ctx.tenantId, taskId).catch(() => false);
+      const managed = await isLifecycleManagedTask(ctx.db, ctx.tenantId, taskId).catch(reportedFallback(false, { source: 'application/llm/builtinMcpService.ts', operation: 'isLifecycleManagedTask' }));
       if (!managed) await replayRoute(ctx, 'PATCH', `/api/tasks/${taskId}`, { assignedAgentRef: str(a.agentRef) });
       const started = await replayRoute(ctx, 'POST', `/api/tasks/${taskId}/run-now`, { chatId: idArg(a.chatId, 'chatId') });
       // `agentRef` in the result is whoever ACTUALLY runs, which on a managed board is the
@@ -2158,6 +2158,7 @@ const CATALOG: BuiltinTool[] = [
       // health read so progress is derived exactly as it is for the linked chips.
       const scopeProjectId = a.projectId != null ? idArg(a.projectId, 'projectId') : null;
       const lookups = await Promise.all(
+        // expected: an id outside this tenant throws NotFound/Forbidden, which means "no such ticket here"
         ids.filter((id) => !byRef.has(String(id))).map((id) => getTenantTask(ctx, id).catch(() => null)),
       );
       const found = await maskSecurityTasks(ctx, lookups
@@ -2471,7 +2472,7 @@ const CATALOG: BuiltinTool[] = [
         ...(roleKeys?.length ? { roleKeys } : {}),
         ...(typeof a.published === 'boolean' ? { published: a.published } : {}),
       }).returning();
-      if (ctx.env) await bumpAgentRosterVersion(ctx.env, ctx.tenantId).catch(() => undefined);
+      if (ctx.env) await bumpAgentRosterVersion(ctx.env, ctx.tenantId).catch(reportedFallback(undefined, { source: 'application/llm/builtinMcpService.ts', operation: 'bumpAgentRosterVersion' }));
       return row;
     },
   },
@@ -2490,7 +2491,7 @@ const CATALOG: BuiltinTool[] = [
       if (a.status != null) patch.status = str(a.status);
       const [row] = await ctx.db.update(ideAgents).set(patch).where(and(eq(ideAgents.id, str(a.agentId)), eq(ideAgents.tenantId, ctx.tenantId))).returning();
       if (!row) throw new Error('agent not found');
-      if (ctx.env) await bumpAgentRosterVersion(ctx.env, ctx.tenantId).catch(() => undefined);
+      if (ctx.env) await bumpAgentRosterVersion(ctx.env, ctx.tenantId).catch(reportedFallback(undefined, { source: 'application/llm/builtinMcpService.ts', operation: 'bumpAgentRosterVersion' }));
       return row;
     },
   },
@@ -3903,7 +3904,7 @@ const CATALOG: BuiltinTool[] = [
       await assertProjectInTenant(ctx, projectId);
       const { getDailyDigest } = await import('../manager/dailyDigest');
       const { getManagerConfigRow } = await import('../manager/ManagerService');
-      const config = await getManagerConfigRow(ctx.db, ctx.tenantId, projectId).catch(() => null);
+      const config = await getManagerConfigRow(ctx.db, ctx.tenantId, projectId).catch(reportedFallback(null, { source: 'application/llm/builtinMcpService.ts', operation: 'dailyDigestManagerConfig' }));
       return getDailyDigest(ctx.env, ctx.db, {
         tenantId: ctx.tenantId, projectId,
         tzOffsetMinutes: a.tzOffsetMinutes != null ? num(a.tzOffsetMinutes) : 0,
@@ -3954,9 +3955,9 @@ const CATALOG: BuiltinTool[] = [
       const { shipPoliciesOf } = await import('../manager/shipPolicyOf');
       const [{ policy, managed }, config, directives, tokens] = await Promise.all([
         getProjectManagerState(ctx.db, ctx.tenantId, projectId, ctx.env),
-        getManagerConfigRow(ctx.db, ctx.tenantId, projectId).catch(() => null),
-        listManagerDirectives(ctx.db, ctx.tenantId, projectId, 50).catch(() => []),
-        getTenantTokenAvailability(ctx.db, ctx.tenantId, undefined, ctx.env).catch(() => null),
+        getManagerConfigRow(ctx.db, ctx.tenantId, projectId).catch(reportedFallback(null, { source: 'application/llm/builtinMcpService.ts', operation: 'managerStateConfig' })),
+        listManagerDirectives(ctx.db, ctx.tenantId, projectId, 50).catch(reportedFallback([], { source: 'application/llm/builtinMcpService.ts', operation: 'managerStateDirectives' })),
+        getTenantTokenAvailability(ctx.db, ctx.tenantId, undefined, ctx.env).catch(reportedFallback(null, { source: 'application/llm/builtinMcpService.ts', operation: 'managerStateTokenAvailability' })),
       ]);
       return {
         policy,

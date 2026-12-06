@@ -269,10 +269,13 @@ export async function resolveTenantApiKey(
   db: Db,
   rawKey: string,
   required?: TenantApiScope,
+  /** `hashSecret(rawKey.trim())` when the caller already computed it (the cached door
+   *  hashes for its cache key) — so one request hashes ONCE, not twice. */
+  knownKeyHash?: string,
 ): Promise<ResolvedTenantApiKey | null> {
   const raw = rawKey?.trim();
   if (!raw) return null;
-  const keyHash = await hashSecret(raw);
+  const keyHash = knownKeyHash ?? await hashSecret(raw);
 
   const [row] = await db
     .select({

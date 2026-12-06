@@ -50,7 +50,7 @@
    was painted through by it. It no longer OVERLAPS the command bar (that band is measured
    now), but "we calculated that they cannot touch" is not a reason to leave the more
    important of the two underneath. */
-.composerDock { position:absolute; z-index:21; right:calc(300px + var(--brain-dock-right, 0px)); bottom:var(--canvas-command-bar-space, 66px); left:calc(300px + var(--brain-dock-left, 0px)); box-sizing:border-box; width:auto; max-width:700px; margin-inline:auto; display:flex; flex-direction:column; align-items:center; --prompt-panel-bg:var(--bf-surface); --prompt-panel-border:var(--bf-border); }
+.composerDock { position:absolute; z-index:21; right:calc(300px + var(--brain-dock-right, 0px)); bottom:10px; left:calc(300px + var(--brain-dock-left, 0px)); box-sizing:border-box; width:auto; max-width:700px; margin-inline:auto; display:flex; flex-direction:column; align-items:center; --prompt-panel-bg:var(--bf-surface); --prompt-panel-border:var(--bf-border); }
 /* The height grip: a full-width strip straddling the card's top edge, with a short
    bar that shows only on hover or focus. It used to be a knob sitting ON the border,
    over the first line of whatever was being typed. */
@@ -224,15 +224,7 @@
    here now, so a rule written there matched nothing (CSS-Module hashing). The shell is found by
    `data-canvas-shell` instead of a class. The editor host (`data-host="editor"`) keeps desktop chrome. */
 @media (max-width:767px) {
-  /* THE COMPOSER OWNS THE BOTTOM EDGE. There is no command bar under it at this width,
-       so `--canvas-command-bar-space` is 0 (the bar is unmounted, and `useChromeSpace`
-       publishes `0px` for a host it is not given a node for — which is precisely why the
-       bar is not merely `display:none`: a hidden box measures zero from the TOP of the
-       viewport, and the prompt would be pushed most of a screen up).
-
-       Edge to edge and squared off, like a phone's own keyboard accessory row: an inset
-       card with a radius floating above the bottom nav reads as something that might
-       scroll away, and this is the one control that never does. */
+  /* The phone composer docks against the bottom edge. */
   :global([data-canvas-shell]:not([data-host='editor'])) .composerDock {
   left:0; right:0; bottom:0; width:auto; min-width:0; max-width:none; margin-inline:0;
       padding:8px 10px 10px;

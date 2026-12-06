@@ -1059,6 +1059,10 @@ export class BuilderforceRelayService implements IRelayService {
       if (this.ws === ws) {
         this.ws = null;
         this.heartbeat.clear();
+        // Subscriptions die with the socket; the browser re-subscribes on reconnect.
+        // Leaving the pollers running kept hitting the gateway with nowhere to send.
+        this.logPoller.clear();
+        this.presencePoller.clear();
         logWarn("[builderforce-relay] upstream disconnected — reconnecting…");
         this.scheduleReconnect();
       }

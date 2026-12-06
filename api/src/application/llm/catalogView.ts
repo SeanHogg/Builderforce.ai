@@ -26,9 +26,8 @@ import {
   ladderRankOf,
   priceBookFromPrices,
   resolveModelTier,
-  withPriceTiers,
+  tieredPriceOf,
   type CatalogView,
-  type ModelPrice,
   type PriceBook,
 } from '@builderforce/model-catalog';
 import { poolOrderIsCostFirst } from '@builderforce/model-router';
@@ -45,6 +44,8 @@ export {
   catalogPriceId,
   directCatalogId,
   listPriceOf,
+  priceForUsage,
+  tieredPriceOf,
   type PriceBook,
 } from '@builderforce/model-catalog';
 
@@ -87,14 +88,10 @@ export async function pricesForCall(env: Env, role: unknown, arcStage: unknown):
  * at the rate it will actually be billed at, not the flat catalog rate below the step.
  */
 export function registryCatalogView(prices: PriceBook = EMPTY_PRICE_BOOK): CatalogView {
-  const tieredPriceOf = (model: string): ModelPrice | undefined => {
-    const flat = prices.priceOf(model);
-    return flat ? withPriceTiers(model, flat) : undefined;
-  };
   return {
     vendorOf: vendorForModel,
-    tierOf: (model) => resolveModelTier({ catalogTier: tierForModel(model), price: prices.priceOf(model) }),
-    priceOf: tieredPriceOf,
+    tierOf: (model) => resolveModelTier({ catalogTier: tierForModel(model), price: tieredPriceOf(prices, model) }),
+    priceOf: (model) => tieredPriceOf(prices, model),
     residencyOf: (model) => (vendorRunsOnDevice(vendorForModel(model)) ? 'local' : 'cloud'),
     // The catalog's role ladders — plan/review/code order by model family, not tier.
     ladderRankOf,

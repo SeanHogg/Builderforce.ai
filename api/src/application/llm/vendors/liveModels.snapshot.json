@@ -1095,6 +1095,9 @@
         "qwen/qwen3.8-omni-flash": {
           "tools": true
         },
+        "qwen/qwen4-35b-a3b": {
+          "tools": true
+        },
         "qwen/qwen4-max": {
           "tools": true
         },

@@ -11,7 +11,7 @@
  * cooldowns and the price book move without any of those, so the entry also expires after
  * {@link JUDGE_COST_TTL_SECONDS}.
  */
-import { listPriceOf } from '@builderforce/model-catalog';
+import { tieredPriceOf } from '@builderforce/model-catalog';
 import type { Env } from '../../env';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { loadPriceBook } from '../llm/catalogView';
@@ -29,7 +29,7 @@ export async function judgeCostPortsFor(env: Env, tenantId: number): Promise<Jud
   const [{ proxy }, book] = await Promise.all([tenantProxyForPlan(env, tenantId), loadPriceBook(env)]);
   return {
     route: (body) => proxy.previewRoute(body),
-    price: (model) => listPriceOf(book, model),
+    price: (model) => tieredPriceOf(book, model),
     // On the tenant's own hardware (`runsOnDevice`), NOT merely local-egress: Kimi is cloud and priced.
     isLocal: (model) => vendorRunsOnDevice(vendorForModel(model)),
   };

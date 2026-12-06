@@ -110,7 +110,7 @@ export class SessionRoomDO implements DurableObject {
     // a second answer from the relay is a second thing that can disagree with it.
     try {
       server.send('{"type":"connected"}');
-    } catch (error) { /* ignore */
+    } catch (error) {
       this.reportError(error, { operation: "fetch" });
     }
     if (peer) this.relay.announceJoin(peer);

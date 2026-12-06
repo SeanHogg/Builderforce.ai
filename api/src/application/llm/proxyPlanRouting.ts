@@ -4,6 +4,7 @@
  * `LlmProxyService.ts`, which re-exports every symbol here.
  */
 
+import { isPremiumModelSelection as isPremiumByFacts } from '@builderforce/model-catalog';
 import type { EffectivePlan } from '../../domain/tenant/effectivePlan';
 import { vendorForModel } from './vendors';
 import {
@@ -97,17 +98,19 @@ export function codingDefaultForPlan(effectivePlan: EffectivePlan, premiumOverri
  *     `anthropic/claude-sonnet-5` a paid plan already reaches for free).
  * Everything else that resolves to the OpenRouter vendor is the premium long tail.
  *
- * Pure so the gateway gate, the surcharge decision, and any picker filter share ONE
- * definition of "premium selection".
+ * The RULE is `@builderforce/model-catalog`'s `isPremiumModelSelection` (the browser picker
+ * reads the same one); this binds it to the Worker's facts — the vendor the id dispatches
+ * to and the plan's pool — and is not a second definition.
  */
-export function isPremiumModelSelection(
+export const isPremiumModelSelection = (
   model: string | undefined | null,
   effectivePlan: EffectivePlan,
   premiumOverride = false,
-): boolean {
+): boolean => {
   const id = typeof model === 'string' ? model.trim() : '';
-  if (!id) return false;
-  if (vendorForModel(id) !== 'openrouter') return false;
-  if (id.endsWith(':free')) return false;
-  return !modelPoolForPlan(effectivePlan, premiumOverride).includes(id);
-}
+  return isPremiumByFacts({
+    id,
+    routedByOpenRouter: id !== '' && vendorForModel(id) === 'openrouter',
+    inPlanPool: modelPoolForPlan(effectivePlan, premiumOverride).includes(id),
+  });
+};

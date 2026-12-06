@@ -46,6 +46,7 @@
       "@builderforce/run-guards": ["../packages/run-guards/src/index.ts"],
       "@builderforce/learned-routing": ["../packages/learned-routing/src/index.ts"],
       "@builderforce/model-catalog": ["../packages/model-catalog/src/index.ts"],
+      "@builderforce/model-catalog/premium-cases": ["../packages/model-catalog/src/premium.cases.ts"],
       "@builderforce/model-router": ["../packages/model-router/src/index.ts"],
       "@builderforce/workload": ["../packages/workload/src/index.ts"],
       "@builderforce/pipeline-route": ["../packages/pipeline-route/src/index.ts"],

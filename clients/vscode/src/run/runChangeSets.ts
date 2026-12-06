@@ -55,6 +55,7 @@ import {
   recordChangeSetBaseline,
   recordChangeSetFinalization,
 } from "../git/changeSetLifecycle";
+import { forgetRunBaseline, rememberRunBaseline } from "./runBaselines";
 import { runChangeSetRepoKey, syncedChangeSetPayload, type LocalChangeSetValue } from "./changeSetRecords";
 
 // The record model lives in `changeSetRecords.ts` (host-free); re-exported so existing importers keep one door.
@@ -277,6 +278,7 @@ export async function recordChangeSetAroundRun<T>(
   let baseline: RunChangeBaseline | undefined;
   try {
     baseline = await captureRunChangeBaseline(args.now?.() ?? new Date(), args.capture);
+    rememberRunBaseline(args.runId, baseline); // read DURING the run by the fix turn (`runBaselines.ts`)
   } catch (error) {
     onError(error);
     baseline = undefined;
@@ -304,6 +306,7 @@ export async function recordChangeSetAroundRun<T>(
   try {
     return await run();
   } finally {
+    forgetRunBaseline(args.runId);
     let deviceId = "";
     let ownsRun = true;
     try {

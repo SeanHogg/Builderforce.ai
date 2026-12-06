@@ -46,7 +46,8 @@ import { ensureCeremonyMeeting } from '../../application/ceremony/ceremonyMeetin
 import { signalPendingWork } from '../../application/runtime/cronWorkSignal';
 import { syncCeremonyMinutesToCanvas } from '../../application/ceremony/ceremonyMinutesToCanvas';
 import { getActivityLog, recordActivity, resolveActorFromContext } from '../../application/activity/activityLog';
-import { isValidCron, nextCronTime } from '../../domain/workflowSchedule';
+import { isValidCron } from '../../domain/workflowSchedule';
+import { nextRunOrNull } from '../../application/workflow/safeNextCronTime';
 import { relayToRoom } from './realtimeRelay';
 import { broadcastCeremonyChanged, ceremonyRoomName } from '../../infrastructure/relay/broadcastRoom';
 import { daysParam, limitParam } from './queryParams';
@@ -655,7 +656,7 @@ export function createCeremonyRoutes(db: Db): Hono<HonoEnv> {
       autoDispatch: body.autoDispatch ?? false,
       // Arm at create time — the sweep treats an unarmed row as NOT due, so this is
       // the first-poll guard: a new schedule fires at its first real cadence instant.
-      nextRunAt: enabled ? nextCronTime(body.cron, new Date(), timezone) : null,
+      nextRunAt: enabled ? nextRunOrNull(body.cron, timezone) : null,
       createdBy: c.get('userId') ?? null,
       updatedAt: new Date(),
     }).returning();
@@ -695,7 +696,7 @@ export function createCeremonyRoutes(db: Db): Hono<HonoEnv> {
     if (!enabled) {
       patch.nextRunAt = null;
     } else if (body.cron !== undefined || body.timezone !== undefined || body.enabled === true) {
-      patch.nextRunAt = nextCronTime(body.cron ?? existing.cron, new Date(), body.timezone ?? existing.timezone);
+      patch.nextRunAt = nextRunOrNull(body.cron ?? existing.cron, body.timezone ?? existing.timezone);
     }
 
     const [schedule] = await db.update(ceremonySchedules).set(patch)

@@ -9,11 +9,12 @@
  * these models at the same per-token price OpenRouter charges.
  */
 
-import type { ListingTier } from '@builderforce/model-catalog';
+import { isFreeModelId, type ListingTier } from '@builderforce/model-catalog';
 import type { Env } from '../../env';
 import { getOrSetCached, peekCached, type CacheEnv } from '../../infrastructure/cache/readThroughCache';
 import { finiteNumber } from '@seanhogg/builderforce-memory/wire';
 import { catalogEntry } from './vendors';
+import { reportCaughtError } from '../observability/caughtErrorReporter';
 
 const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
 const CACHE_KEY = 'openrouter-catalog:v1';
@@ -87,7 +88,7 @@ const num = (value: string | undefined): number => finiteNumber(value) ?? 0;
 function normalize(model: OpenRouterModel): CatalogModel {
   const prompt = num(model.pricing?.prompt);
   const completion = num(model.pricing?.completion);
-  const isFree = model.id.endsWith(':free') || (prompt === 0 && completion === 0);
+  const isFree = isFreeModelId(model.id) || (prompt === 0 && completion === 0);
   // Cross-reference against our curated vendor catalog: an entry exists iff the
   // Free/Pro cascade can route this id (the pools are autoRoutableModelsByTier over exactly
   // these entries). entry.tier === 'FREE' → free pool, else the paid pool [1305].
@@ -138,7 +139,10 @@ export async function getCatalogCached(env: Env): Promise<CatalogModel[]> {
     return await getOrSetCached(env, CACHE_KEY, () => loadFromOpenRouter(env), {
       kvTtlSeconds: CACHE_TTL_SECONDS,
     });
-  } catch {
+  } catch (error) {
+    // An outage is visible: every row written while the catalog is down is flagged
+    // `cost_source = 'unpriced'` (usageCostSource.ts), and this is where it is reported.
+    reportCaughtError(error, { source: 'application/llm/modelCatalog.ts', operation: 'getCatalogCached' });
     return [];
   }
 }
@@ -171,7 +175,8 @@ export async function peekOpenRouterReasoningSlugs(env: CacheEnv): Promise<Reado
       reasoningSlugMemo.set(catalog, slugs);
     }
     return slugs;
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/modelCatalog.ts', operation: 'peekOpenRouterReasoningSlugs' });
     return undefined;
   }
 }

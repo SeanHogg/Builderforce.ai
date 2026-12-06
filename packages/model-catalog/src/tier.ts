@@ -27,6 +27,15 @@ const STRONGEST_FIRST: Readonly<Record<ModelTier, number>> = {
   FREE: 3,
 };
 
+/**
+ * THE `:free` model test. OpenRouter marks a free variant in the id itself: `<org>/<model>:free`, the `:free`
+ * variant suffix LAST (any `openrouter/` routing prefix is irrelevant to it). Case-insensitive; `foo:free-preview`
+ * and a bare `free` are NOT free ids. Every host asks this and nothing else. Pure.
+ */
+export function isFreeModelId(id: string): boolean {
+  return id.toLowerCase().endsWith(':free');
+}
+
 /** Best-first rank (ULTRA 0 … FREE 3); unknown → {@link UNKNOWN_TIER_RANK}. Pure. */
 export function tierRank(tier: string | undefined): number {
   return tier && tier in STRONGEST_FIRST ? STRONGEST_FIRST[tier as ModelTier] : UNKNOWN_TIER_RANK;

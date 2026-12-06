@@ -10,8 +10,6 @@ import type { Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { getClientIp, getUserAgent } from '../../middleware/requestClaims';
 import { RequestValidationError } from '../../../domain/shared/errors';
-import { getLimits } from '../../../domain/tenant/PlanLimits';
-import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { ChatCompletionBody, gatewayRefusalBody, parseGatewayBody } from '../llmRoutes.schemas';
 import {
   newTraceId,
@@ -22,34 +20,25 @@ import {
 import { parseClientReasoningIntent } from '../../../application/llm/reasoningCapability';
 import { normalizeByoProvider } from '../../../application/llm/usageLedger';
 import { logTrace, logStreamedTrace } from '../../../application/llm/traceLogger';
-import { toTenantPlan } from '../../../application/tenant/featureEntitlements';
 import { requestDb } from '../../../application/shared/dbHandle';
 import { roleRoutingStats } from '../../../application/llm/routingTable';
-import {
-  createCacheIdempotencyStore,
-  IDEMPOTENCY_KEY_HEADER,
-  isStorableStatus,
-  parseIdempotencyKey,
-  requestFingerprint,
-} from '../../../application/shared/idempotentReplay';
 import { resolveTenantLlmCredentials, byoVendorIdsFromCredentials } from '../../../application/llm/tenantProviderKeyService';
-import { buildHostEgressForVendors } from '../../../application/llm/hostEgress';
-import { byoRoutingOptions, recordUndispatchedAnswer } from '../../../application/llm/tenantProxy';
+import { recordUndispatchedAnswer } from '../../../application/llm/tenantProxy';
 import { isUndispatchedOutcome } from '../../../application/llm/deterministic/deterministicCompletion';
 import { pricesForCall } from '../../../application/llm/catalogView';
 import { GUEST_TOKEN_PREFIX } from '../../../application/guest/guestToken';
 import { proxyForCompletion, tenantCanSelfFund } from '../../../application/llm/gatewayCompletionProxy';
 import { expandGatewayModelRefs, recordGatewayChatModelActivity } from '../../../application/llm/gatewayChatSupport';
-import { isPaidOverflowExhausted, logFailovers, logProviderAuthAlerts, logUsage } from '../../../application/llm/gatewayUsageLog';
+import { logFailovers, logProviderAuthAlerts, logUsage } from '../../../application/llm/gatewayUsageLog';
 import { readUsageRunTelemetry } from '../../../application/llm/usageRunTelemetry';
 import { isModelRole } from '@builderforce/agent-tools';
 import { isArcStage } from '@builderforce/workload';
-import { enforceTokenCaps, resolveCallerAttribution, resolveUsageSurface } from './gatewayGuards';
-import { gatePremiumSelection, gateStrictPin, replayIdempotentRequest } from './chatCompletionGates';
+import { resolveCallerAttribution, resolveUsageSurface } from './gatewayGuards';
+import { readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from './preDispatchGates';
+import { proxyCompletionOptions } from './proxyCompletionOptions';
 import { buildCompletionEnvelope, buildCompletionHeaders, stampTraceIdOnError } from './chatCompletionResponse';
 import { handleGuestChat } from './guestChat';
 import { requireTenantAccess, respondToAccessError, type TenantAccess } from './access';
-import { requestFundingOrder } from './requestFundingOrder';
 
 export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
   router.post('/v1/chat/completions', async (c) => {
@@ -110,16 +99,9 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     const { workHints, callerMetadata } = await resolveCallerAttribution(c, access, bodyAny);
     // The ONE key grammar (`application/shared/idempotentReplay.ts`) — the same the
     // `idempotentReplay` middleware enforces on the outbox-replayed writes.
-    const parsedIdempotencyKey = parseIdempotencyKey(c.req.header(IDEMPOTENCY_KEY_HEADER));
-    if (parsedIdempotencyKey === 'invalid') {
-      return c.json({ error: `${IDEMPOTENCY_KEY_HEADER} must be 1-128 visible ASCII characters`, code: 'idempotency_key_invalid' }, 400);
-    }
-    const idempotencyKey = parsedIdempotencyKey;
-    // This handler cannot sit behind the middleware (a streamed answer is not storable,
-    // and an un-replayable retry must still meet the usage-log 409 guard below), so it
-    // uses the middleware's store PORT and policy directly — one implementation.
-    const idempotencyStore = createCacheIdempotencyStore(c.env);
-    const idempotencyFingerprint = requestFingerprint(c.req.method, c.req.path);
+    const keyRead = readIdempotencyKey(c);
+    if ('blocked' in keyRead) return keyRead.blocked;
+    const { idempotencyKey } = keyRead;
 
     // Resolve the tenant's Claude subscription token AND BYO api-keys up front (one
     // round-trip) — needed both for the strict-pin gate below and for the proxy.
@@ -127,43 +109,18 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // keys for their vendors so the tenant's own account serves the call ($0 to us,
     // metered byo). The connected vendors also unlock free-plan model choice.
     const tenantCreds = await resolveTenantLlmCredentials(c.env, access.tenantId);
-    const { anthropicOAuthToken, openaiCodexAuth, xaiOAuthToken, vendorKeys: tenantVendorKeys } = tenantCreds;
     // DISPATCH vendor ids — a connected subscription rides `openai-codex` / `xai-oauth`.
     const byoVendors = byoVendorIdsFromCredentials(tenantCreds);
 
-    const strictRefusal = gateStrictPin(c, access, body, byoVendors);
-    if (strictRefusal) return strictRefusal;
-    const premiumGate = await gatePremiumSelection(c, access, body, byoVendors);
-    if ('blocked' in premiumGate) return premiumGate.blocked;
-    const { premiumSelected, pinnedModel } = premiumGate;
-
-    // ── Token usage + limit checks (daily + monthly) ────────────────────────
-    // Shared cache-discounted gate (per tenant) — also enforced on /v1/messages'
-    // our-models branch. Returns the 429 to send, or the usage numbers reused
-    // below for the X-Builderforce-*-Tokens-* headers.
-    const capResult = await enforceTokenCaps(c, access);
-    if ('blocked' in capResult) return capResult.blocked;
-
-    if (idempotencyKey) {
-      const replayed = await replayIdempotentRequest(c, access.tenantId, idempotencyKey, idempotencyStore, idempotencyFingerprint);
-      if (replayed) return replayed;
-    }
+    // Strict-pin, premium, token caps, idempotent replay and the `max_tokens` clamp —
+    // the ONE sequence `/v1/messages` runs too (`preDispatchGates`).
+    const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey });
+    if ('blocked' in gates) return gates.blocked;
+    const { premiumSelected, pinnedModel, caps: capResult } = gates;
 
     const llmProduct = productNameForPlan(access.effectivePlan, access.premiumOverride);
     // Premium override forces the Pro OpenRouter key path; otherwise plan-driven.
     const isPro = access.premiumOverride || access.effectivePlan !== 'free';
-
-    // ── Output cap ───────────────────────────────────────────────────────────
-    // Clamp max_tokens to the plan ceiling so a misconfigured client can't ask
-    // for a giant generation and bill a full 128K-token output in one shot.
-    // Clamp down rather than reject (the request still succeeds, just bounded).
-    // Superadmins and unlimited daily-limit overrides (-1) bypass.
-    const maxTokensCeiling = getLimits(toTenantPlan(access.effectivePlan)).maxTokensPerRequest;
-    const maxTokensExempt = access.isSuperadmin || access.tokenDailyLimitOverride === -1;
-    if (!maxTokensExempt && maxTokensCeiling > 0
-        && typeof body.max_tokens === 'number' && body.max_tokens > maxTokensCeiling) {
-      body.max_tokens = maxTokensCeiling;
-    }
 
     // Validate required key for the active plan up-front so callers get a clear 503.
     const requiredKey = isPro ? c.env.OPENROUTER_API_KEY_PRO ?? c.env.OPENROUTER_API_KEY : c.env.OPENROUTER_API_KEY;
@@ -181,26 +138,15 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     const reqOrigin = c.req.header('Origin') ?? null;
     const reqUserAgent = getUserAgent(c);
 
-    // Close the funded overflow path once the tenant has hit its daily overflow
-    // $ cap — the primary pool still runs, only the paid fallback/backstop is
-    // disabled. Hard ceiling on what a tight retry loop can spend on our keys.
-    const disablePaidOverflow = await isPaidOverflowExhausted(c.env, access);
-    // Local egress for a vendor whose upstream refuses OUR machine rather than our
-    // key (Kimi Code). Resolved once per request; null when this tenant has no
-    // runtime connected, in which case those vendors call out directly as before.
-    const hostEgress = await buildHostEgressForVendors(c.env, access.tenantId, byoVendors);
     const routingMode = bodyAny.routingMode === 'auto' || bodyAny.routingMode === 'byo_pool'
       ? bodyAny.routingMode
       : undefined;
     if (bodyAny.routingMode != null && routingMode == null) delete bodyAny.routingMode;
-    // Free tier first, connected accounts first, or inferred from them — the ONE rule
-    // (`fundingOrder.ts`), read the ONE way every completion surface reads it
-    // (`requestFundingOrder`: the account preference only when the turn did not choose,
-    // a failed read falls back to the inference).
-    const fundingOrder = await requestFundingOrder(c, access, {
-      ...(routingMode ? { requested: routingMode } : {}),
-      byoConfigured: tenantCreds.configuredProviders.length > 0,
+    // Overflow cap, host egress, funding order, credentials — built ONE way for every
+    // completion surface (`proxyCompletionOptions`).
+    const proxyOptions = await proxyCompletionOptions(c, access, tenantCreds, byoVendors, {
       source: 'presentation/routes/llm/chatCompletionsRoutes.ts',
+      ...(routingMode ? { routingMode } : {}),
     });
     // What kind of call this is, for the usage row — validated so a client can never write
     // an arbitrary string into the ledger. The proxy reads the same field to order the seed.
@@ -223,7 +169,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // a plain chat keeps the general pool. Reuses the credentials resolved above so
     // any direct-Claude resolution rides the tenant subscription and BYO vendors
     // serve from the tenant's own account.
-    const service = proxyForCompletion(c.env, access, body, { disablePaidOverflow, anthropicOAuthToken, openaiCodexAuth, xaiOAuthToken, tenantVendorKeys, hostEgress, byoRouting: byoRoutingOptions(tenantCreds), ...fundingOrder, byoDiagnostics: { configuredProviders: tenantCreds.configuredProviders, unresolvedReasons: tenantCreds.unresolvedReasons as Record<string, string> } });
+    const service = proxyForCompletion(c.env, access, body, proxyOptions);
     // Context-fit seeding: estimate the turn's tokens so the proxy drops
     // small-window models from the first-pass seed. This is the preventive half
     // of the Brain "dies after several executions" fix — the reactive 413
@@ -380,18 +326,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     // Non-streaming 2xx only, through the shared idempotency store (TTL
     // `IDEMPOTENCY_TTL_SECONDS`). Fire-and-forget — never delays the response;
     // store-absent → the 409 guard.
-    if (idempotencyKey && isStorableStatus(responseStatus)) {
-      c.executionCtx.waitUntil(
-        idempotencyStore.put(access.tenantId, idempotencyKey, {
-          fingerprint: idempotencyFingerprint,
-          status: responseStatus,
-          body: JSON.stringify(responseEnvelope),
-          contentType: 'application/json',
-        }).catch((error) => { /* cache write is best-effort */
-          reportCaughtError(error, { source: 'presentation/routes/llm/chatCompletionsRoutes.ts', operation: 'idempotencyStorePut' });
-        }),
-      );
-    }
+    storeIdempotentResponse(c, access, gates, idempotencyKey, responseStatus, JSON.stringify(responseEnvelope));
     return c.json(responseEnvelope, responseStatus);
   });
 }

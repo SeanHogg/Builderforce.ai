@@ -13,7 +13,13 @@
  */
 
 import { BUILDERFORCE_PRODUCT_NAME } from '@seanhogg/builderforce-brain-ui';
-import { perTokenToPerMillion, type ListingTier, type ModelTier } from '@builderforce/model-catalog';
+import {
+  isPremiumModelSelection,
+  perTokenToPerMillion,
+  type ListingTier,
+  type ModelTier,
+  type PremiumSelectionFacts,
+} from '@builderforce/model-catalog';
 import { BRAND } from './content/brand';
 import { apiRequest } from './apiClient';
 import { getOrSetClientCached } from '@/infrastructure/http/readThrough';
@@ -171,20 +177,15 @@ export async function getModelCatalog(): Promise<ModelRecord[]> {
 }
 
 /**
- * Is `record` a PREMIUM model — one of the paid OpenRouter models a tenant unlocks
- * with billing details + a validated card, billed at OpenRouter cost + a flat 1¢/request?
- *
- * Mirrors the server's `isPremiumModelSelection`: a PAID model that the plan's own
- * pool does NOT already route. The gateway marks pool membership on every catalog
- * record (`pool: 'free' | 'pro'`), so "no pool + costs money" is exactly the premium
- * long tail — the curated in-plan coders (`pool: 'pro'`) are already free to pick on
- * a paid plan and must not be surcharged. One definition, so the picker can never
- * offer something the gateway would reject (or vice versa).
+ * What the browser knows about `record`, in the facts the ONE premium rule
+ * (`@builderforce/model-catalog`'s `isPremiumModelSelection`, the gateway's own gate)
+ * reads. Every catalog record is an OpenRouter id except our own product cards. Pool
+ * membership is the VIEWER's: `planPool` is the model list the gateway returns for THIS
+ * viewer's plan (`/llm/v1/models`) — not the catalog's global `pool` mark, which would
+ * show a free viewer a pro-pool model as free when the gateway gates it as premium.
  */
-export function isPremiumModel(record: ModelRecord): boolean {
-  if (record.isBuilderforce) return false;
-  if (record.pool) return false; // already routed by the free/pro plan pool
-  return record.pricing.prompt > 0 || record.pricing.completion > 0;
+export function premiumFactsOf(record: ModelRecord, planPool: ReadonlySet<string>): PremiumSelectionFacts {
+  return { id: record.id, routedByOpenRouter: !record.isBuilderforce, inPlanPool: planPool.has(record.id) };
 }
 
 /**
@@ -192,10 +193,11 @@ export function isPremiumModel(record: ModelRecord): boolean {
  * group. Reuses the cached `/llm/v1/catalog` fetch — the premium list is deliberately
  * NOT a second endpoint, so there is one catalog source and one dedupe.
  */
-export async function getPremiumModelCatalog(): Promise<ModelRecord[]> {
+export async function getPremiumModelCatalog(viewerPlanModels: readonly string[]): Promise<ModelRecord[]> {
   const all = await getModelCatalog();
+  const planPool = new Set(viewerPlanModels);
   return all
-    .filter(isPremiumModel)
+    .filter((record) => isPremiumModelSelection(premiumFactsOf(record, planPool)))
     .sort((a, b) => (a.pricing.prompt + a.pricing.completion) - (b.pricing.prompt + b.pricing.completion));
 }
 

@@ -18,7 +18,7 @@ import { llmUsageLog } from '../../infrastructure/database/schema';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { EMPTY_PRICE_BOOK, loadPriceBook, type PriceBook } from './catalogView';
 import { usageDatabaseOf, usageRequestCount } from './usageLedger';
-import { listPriceOf } from '@builderforce/model-catalog';
+import { tieredPriceOf } from '@builderforce/model-catalog';
 import { foldSpendSavings, type SpendSavingsSummary, type UsageSlice } from '@builderforce/spend-contract';
 
 // The wire contract AND its fold are declared once, in `@builderforce/spend-contract`:
@@ -65,7 +65,7 @@ function toSlice(r: SliceRow, book: PriceBook): UsageSlice {
   const n = (v: unknown) => Number(v ?? 0);
   return {
     model: String(r.model),
-    unpriced: !listPriceOf(book, String(r.model)),
+    unpriced: !tieredPriceOf(book, String(r.model)),
     byo: r.byo === true,
     savingsSource: (r.savingsSource as string | null) ?? null,
     savingsEstimated: r.savingsEstimated === true,

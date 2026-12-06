@@ -234,7 +234,7 @@ export class AgentHostRelayDO implements DurableObject {
   private attachUpstream(ws: WebSocket) {
     // Close any existing upstream connection
     if (this.upstreamSocket) {
-      try { this.upstreamSocket.close(1001, "replaced"); } catch (error) { /* ignore */ 
+      try { this.upstreamSocket.close(1001, "replaced"); } catch (error) {
         this.reportError(error, { operation: "attachUpstream" });
       }
     }

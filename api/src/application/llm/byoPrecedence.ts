@@ -20,6 +20,7 @@
  */
 
 import type { HonoEnv } from '../../env';
+import { reportCaughtError } from '../observability/caughtErrorReporter';
 import {
   isSupportedProvider,
   listTenantProviderKeys,
@@ -33,6 +34,14 @@ import {
 } from './openRouterConnectionService';
 
 type Env = HonoEnv['Bindings'];
+
+/** A failed account read degrades to an empty list (fail open) — but is reported. */
+function readOrEmpty<T>(read: Promise<T[]>, operation: string): Promise<T[]> {
+  return read.catch((error) => {
+    reportCaughtError(error, { source: 'application/llm/byoPrecedence.ts', operation });
+    return [];
+  });
+}
 
 /** Prefix that distinguishes a connection ref from a bare provider id on the wire. */
 const CONNECTION_PREFIX = 'openrouter:';
@@ -90,8 +99,8 @@ export interface PrecedenceEntry {
  */
 export async function listByoPrecedence(env: Env, tenantId: number): Promise<PrecedenceEntry[]> {
   const [providers, connections] = await Promise.all([
-    listTenantProviderKeys(env, tenantId).catch(() => []),
-    listOpenRouterConnections(env, tenantId).catch(() => []),
+    readOrEmpty(listTenantProviderKeys(env, tenantId), 'listTenantProviderKeys'),
+    readOrEmpty(listOpenRouterConnections(env, tenantId), 'listOpenRouterConnections'),
   ]);
   const entries: PrecedenceEntry[] = [
     ...providers.map((p) => ({
@@ -136,8 +145,8 @@ export async function setByoPrecedence(
   order: readonly PrecedenceRef[],
 ): Promise<void> {
   const [providers, connections] = await Promise.all([
-    listTenantProviderKeys(env, tenantId).catch(() => []),
-    listOpenRouterConnections(env, tenantId).catch(() => []),
+    readOrEmpty(listTenantProviderKeys(env, tenantId), 'listTenantProviderKeys'),
+    readOrEmpty(listOpenRouterConnections(env, tenantId), 'listOpenRouterConnections'),
   ]);
   const ownedProviders = new Set(providers.map((p) => p.provider));
   const ownedConnections = new Set(connections.map((c) => c.id));

@@ -118,7 +118,7 @@ function load(): Promise<LlmModelLists> {
         // Only fetch the premium catalog for an entitled tenant. It's the cached public
         // catalog, so this is one shared request — and skipped entirely for everyone else.
         const premiumModels = canUsePremiumModels
-          ? await getPremiumModelCatalog().catch(() => [] as ModelRecord[])
+          ? await getPremiumModelCatalog(models).catch(() => [] as ModelRecord[])
           : [];
         const value: LlmModelLists = {
           models, freeModels: res.freeModels ?? (res.effectivePlan === 'free' ? models : []), codingModels: res.codingModels ?? [], teacherModels, tenantModels,

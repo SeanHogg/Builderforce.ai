@@ -190,7 +190,6 @@
    reserved, it drew its own header underneath the floating session pill, the
    session's name painted over by the same session's name.
 
-   ONE band answers it, the way `--canvas-command-bar-space` answers the bottom.
    `--canvas-top-chrome-space` is the fused phase/surface widget's real bottom edge
    plus its clearance, MEASURED by `useChromeSpace` and written onto the shell as an
    inline style (see `CreationCanvas.tsx`) — its height is not a number this file can
@@ -287,7 +286,7 @@
 .remoteCursor { position:absolute; top:0; left:0; z-index:12; transform-origin:0 0; display:grid; grid-template-columns:13px auto; align-items:start; pointer-events:none; filter:drop-shadow(0 2px 3px var(--canvas-shadow)); }
 .remoteCursor i { font-size:17px; line-height:1; font-style:normal; }
 .remoteCursor b { margin:12px 0 0 2px; padding:3px 6px; border-radius:var(--radius-sm); background:currentColor; color:var(--text-on-accent); font-size:8px; white-space:nowrap; }
-.appSurface { position:absolute; z-index:7; top:0; right:var(--brain-dock-right,0px); bottom:0; left:var(--brain-dock-left,0px); box-sizing:border-box; display:flex; flex-direction:column; min-width:0; padding-block:var(--canvas-top-chrome-space) max(var(--composer-space, 0px), calc(var(--canvas-command-bar-space, 66px) + 14px)); background:var(--canvas-board-background); color:var(--canvas-ink); }
+.appSurface { position:absolute; z-index:7; top:0; right:var(--brain-dock-right,0px); bottom:0; left:var(--brain-dock-left,0px); box-sizing:border-box; display:flex; flex-direction:column; min-width:0; padding-block:var(--canvas-top-chrome-space) max(var(--composer-space, 0px), 14px); background:var(--canvas-board-background); color:var(--canvas-ink); }
 
 /* The embedded workspace. Its regions are drawn in the app shell's tokens (they are also
    Studio's); here those tokens are re-pointed at the canvas palette, so the workspace is
@@ -301,20 +300,6 @@
   background:var(--canvas-panel); color:var(--canvas-ink); box-shadow:0 10px 34px var(--canvas-shadow);
 }
 @media (max-width:720px) { .appWorkspace { margin:0; border-radius:0; border-inline:0; } }
-
-/* How much room the floating command bar takes at the bottom of the canvas. The prompt
-   dock, the minimap and anything else that used to sit at `bottom:16px` reads THIS rather
-   than each carrying its own guess — the bar's height changes when it folds, and three
-   independent guesses is how a composer ends up printed through a toolbar.
-
-   This value is now MEASURED and written onto the shell as an inline style by
-   `useChromeSpace` (see `CreationCanvas.tsx`), because folding is not the only thing
-   that changes the bar's height: a surface contributes its own controls into it — the App
-   surface's Run, its three readings and its width switcher — and this literal was ~40px
-   short of that, which drew the bar straight over the prompt. What stays here is the value
-   used before the first measurement lands (server render, and any browser without
-   `ResizeObserver`); the inline property wins the moment it does. */
-.canvasShell { --canvas-command-bar-space:66px; }
 
 .brainDock { position:absolute; z-index:17; top:0; bottom:0; box-sizing:border-box; display:flex; flex-direction:column; width:var(--brain-dock-size,330px); border:1px solid var(--bf-border); background:var(--bf-surface); color:var(--canvas-ink); box-shadow:0 0 44px var(--canvas-shadow); }
 .brainDock[data-side='left'] { left:0; border-left:0; border-radius:0 var(--radius-lg) var(--radius-lg) 0; }

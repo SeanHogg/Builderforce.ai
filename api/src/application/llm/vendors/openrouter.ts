@@ -18,6 +18,7 @@ import {
   type VendorModule,
   type VendorStreamResult,
 } from './types';
+import { isFreeModelId } from '@builderforce/model-catalog';
 import { CEREBRAS_STRICT_KEYWORDS, sanitizeExtraBodyForVendor } from '../jsonSchemaSanitize';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
@@ -57,6 +58,10 @@ const CATALOG: ReadonlyArray<VendorModelEntry> = [
   // Cheap, top-ranked agentic coders (verified live; cost ~$0.1-0.3/M).
   { id: 'xiaomi/mimo-v2.6-flash', tier: 'STANDARD', label: 'MiMo V2.6 Flash', brand: 'Xiaomi', supersedes: ['xiaomi/mimo-v2.5'] },
   { id: 'deepseek/deepseek-v4-flash',                tier: 'STANDARD', weights: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash',        brand: 'DeepSeek'  },
+  // Qwen4 35B-A3B (Apache 2.0, ~3B active, 1M ctx, tools). No `:free` variant. `weights` is
+  // omitted: the only other vendor serving it is local Ollama (`qwen4:35b`), which is not an
+  // auto-routed twin, so there is nothing for `preferFreeTwins` to pair it with.
+  { id: 'qwen/qwen4-35b-a3b',                        tier: 'STANDARD', label: 'Qwen4 35B-A3B (1M ctx)',   brand: 'Qwen'      },
 
   // ── STANDARD tier (cont.) — cheap current-gen frontier for routing/short tasks
   { id: 'anthropic/claude-haiku-4.5',                tier: 'STANDARD', label: 'Claude Haiku 4.5',     brand: 'Anthropic' },
@@ -94,7 +99,7 @@ function tierForOpenRouterModel(modelId: string): AiModelTier {
   if (known) return known.tier;
   // Unknown id — heuristic so tier remains classifiable for non-catalog overrides.
   const m = modelId.toLowerCase();
-  if (m.includes(':free')) return 'FREE';
+  if (isFreeModelId(m)) return 'FREE';
   if (m.includes('opus') || m.includes('gpt-o3')) return 'ULTRA';
   if (m.includes('claude') || m.includes('gpt-4') || m.includes('gemini-2.5-pro')) return 'PREMIUM';
   return 'STANDARD';

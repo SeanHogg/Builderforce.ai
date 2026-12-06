@@ -1,3 +1,4 @@
+import { isFreeModelId } from "@builderforce/model-catalog";
 import { Type } from "@sinclair/typebox";
 import { nativeComplete } from "../builderforce/model/native-llm.js";
 import type { Context, Model, Tool } from "../builderforce/model/types.js";
@@ -146,7 +147,7 @@ function parseOpenRouterPricing(value: unknown): OpenRouterModelPricing | null {
 }
 
 function isFreeOpenRouterModel(entry: OpenRouterModelMeta): boolean {
-  if (entry.id.endsWith(":free")) {
+  if (isFreeModelId(entry.id)) {
     return true;
   }
   if (!entry.pricing) {

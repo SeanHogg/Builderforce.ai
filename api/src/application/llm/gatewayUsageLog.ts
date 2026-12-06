@@ -130,7 +130,8 @@ export async function isPaidOverflowExhausted(
     // Shared per-tenant cached totals (see tokenUsage) — not a SUM per request.
     const totals = await getTenantUsageTotalsForEnv(env, access.tenantId);
     return Math.max(0, totals.paidOverflowMillicents) >= cap;
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/gatewayUsageLog.ts', operation: 'isPaidOverflowExhausted' });
     return false; // fail open — never let the cap query break a request
   }
 }

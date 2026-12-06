@@ -22,9 +22,6 @@ export function boardUsesTwilio(nodes: readonly CreationFlowNode[]): boolean {
 }
 
 export interface CanvasDesktopCommandBarProps {
-  /** A phone draws no command bar at all — see below. */
-  phoneViewport: boolean;
-  hostRef: (node: HTMLElement | null) => void;
   surface: CanvasSurfaceId;
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
@@ -37,28 +34,11 @@ export interface CanvasDesktopCommandBarProps {
   onCapture: (capture: CanvasHostCapture) => void;
 }
 
-/**
- * THE bar. Everything you can do to what you are looking at, in one floating card
- * — including whatever the SURFACE contributed, so an app's Run, its readings and
- * the address it is running at land here rather than in a second toolbar of their
- * own. See `CanvasCommandBar` for why one bar and why the bottom.
- *
- * NOT DRAWN ON A PHONE AT ALL, and the distinction from `display:none` is
- * load-bearing: a hidden box measures zero from the TOP of the viewport rather
- * than zero height, so `--canvas-command-bar-space` would push the composer most
- * of a screen up — and its ••• sheet and invite panel would each exist twice in
- * one document. The composer's "+" opens the same registry instead.
- */
 export function CanvasDesktopCommandBar({
-  phoneViewport, hostRef, surface, collapsed, setCollapsed, handlers, boardMenu, canvasUsesTwilio, selectedNode, captureDisabled, onCapture,
+  surface, collapsed, setCollapsed, handlers, boardMenu, canvasUsesTwilio, selectedNode, captureDisabled, onCapture,
 }: CanvasDesktopCommandBarProps) {
   const { notify } = useCanvasSessionFacts();
-  if (phoneViewport) return null;
   return <CanvasCommandBar
-        // Its measured height becomes the band the prompt floats above. See the ref's
-        // declaration: this used to be a literal that the App surface's own controls
-        // overran, which is how the bar came to be drawn on top of the prompt.
-        hostRef={hostRef}
         surface={surface}
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed(!collapsed)}

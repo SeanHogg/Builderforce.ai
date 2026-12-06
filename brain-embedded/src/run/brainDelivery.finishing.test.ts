@@ -83,6 +83,14 @@ describe('regression: chat #128305 — a finishing run is never sent back by a d
     expect(skipSteps(run)[0]!.args).toMatchObject({ gates: ['brain.stop_hook', 'brain.ship'] });
   });
 
+  it('regression: the finish path asks the stop hook as a PROBE (it only records the skipped gate, never acts on it)', async () => {
+    const run = changedRun();
+    const seen: Array<boolean | undefined> = [];
+    (run.req as { onStop?: unknown }).onStop = async (input: { probe?: boolean }) => { seen.push(input.probe); return 'Update the README.'; };
+    await brainDeliveryLedger(run, { step: 21 }).finalAccepted?.({ step: 21, content: REPORT });
+    expect(seen).toEqual([true]);
+  });
+
   it('a finishing run whose answer no gate would hold leaves no step', async () => {
     const run = changedRun();
     run.shipPolicy = shipPolicyOf('leave_uncommitted', 'project_settings');

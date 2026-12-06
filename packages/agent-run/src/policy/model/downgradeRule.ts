@@ -17,7 +17,7 @@
  * No `node:*` imports, no DOM: this file is compiled into the Worker, the browser and Node.
  */
 
-import { isAgenticTier, listPriceOf, resolveModelTier, snapshotPriceBook, type ModelTier, type PriceBook } from "@builderforce/model-catalog";
+import { isAgenticTier, resolveModelTier, snapshotPriceBook, tieredPriceOf, type ModelTier, type PriceBook } from "@builderforce/model-catalog";
 
 /** A model whose catalog tier is Flash-class (not an agentic tier). */
 export interface PlanModelWarning {
@@ -31,7 +31,7 @@ export interface PlanModelWarning {
  */
 export function planModelWarning(model: string | undefined, book: PriceBook = snapshotPriceBook()): PlanModelWarning | null {
   if (!model || model === "default") return null;
-  const price = listPriceOf(book, model);
+  const price = tieredPriceOf(book, model);
   const tier = price ? resolveModelTier({ price }) : undefined;
   return tier && isAgenticTier(tier) === false ? { model, tier } : null;
 }

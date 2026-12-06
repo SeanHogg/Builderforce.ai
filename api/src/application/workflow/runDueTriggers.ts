@@ -4,7 +4,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * `schedule` and `rss` trigger whose `next_run_at` is due, instantiates a run on
  * the trigger's stored target, and re-arms the trigger:
  *
- *   schedule → run now; next_run_at = nextCronTime(cron, now, tz)
+ *   schedule → run now; next_run_at = safeNextCronTime(cron, now, tz)
  *   rss      → fetch the feed; if there are items newer than the cursor, run with
  *              them as payload and advance the cursor; next_run_at = now + poll
  *
@@ -19,7 +19,7 @@ import { buildDatabase } from '../../infrastructure/database/connection';
 import { workflowDefinitions, workflowTriggers } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { parseDefinition } from '../../domain/workflowGraph';
-import { nextCronTime } from '../../domain/workflowSchedule';
+import { safeNextCronTime } from './safeNextCronTime';
 import { configString, configPositiveInt } from '../../domain/workflowTriggers';
 import { instantiateWorkflowRun, type RunTarget } from './instantiateRun';
 import { fetchFeedItems, type FeedItem } from './rssFeed';
@@ -72,7 +72,10 @@ async function runScheduleTrigger(db: Db, row: typeof workflowTriggers.$inferSel
     status = result.ok ? `ok: ${result.workflowId}` : `error: ${result.error}`;
   }
 
-  const nextRunAt = cron ? nextCronTime(cron, now, tz) : null;
+  const armed = cron ? safeNextCronTime(cron, now, tz, 'application/workflow/runDueTriggers.ts') : { next: null };
+  // A malformed cron disarms the row (null next_run_at is never selected as due).
+  if ('invalid' in armed) status = 'error: invalid cron';
+  const nextRunAt = 'invalid' in armed ? null : armed.next;
   await db
     .update(workflowTriggers)
     .set({ lastRunAt: now, lastStatus: status.slice(0, 32), nextRunAt, updatedAt: now })

@@ -94,6 +94,11 @@ export function contains(repoRoot: string, folder: string): boolean {
   return b === a || b.startsWith(`${a}/`);
 }
 
+/** The absolute path of a repo-relative file: `repoRoot`, minus any trailing separator, then `/<rel>`. */
+export function repoFilePath(repoRoot: string, rel: string): string {
+  return `${repoRoot.replace(/[\\/]+$/, "")}/${rel}`;
+}
+
 /** Repo-relative POSIX path for an absolute file path under `root`. */
 export function relativeTo(root: string, filePath: string): string {
   const posix = toPosixPath(filePath);
@@ -216,7 +221,7 @@ export function parsePorcelain(output: string, repoRoot: string): PendingChange[
         : letterStatus(worktree !== " " && worktree !== "?" ? worktree : index);
 
     changes.push({
-      path: `${repoRoot.replace(/[\\/]+$/, "")}/${file}`,
+      path: repoFilePath(repoRoot, file),
       relativePath: file,
       repoRoot,
       status,

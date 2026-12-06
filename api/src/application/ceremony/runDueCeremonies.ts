@@ -59,7 +59,7 @@ import {
   projects,
 } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { nextCronTime } from '../../domain/workflowSchedule';
+import { safeNextCronTime } from '../workflow/safeNextCronTime';
 import { readMemberMetrics, type MemberScorecard } from '../metrics/workforceMetrics';
 import { getEffectiveManagerPolicy } from '../manager/ManagerService';
 import { concludeCeremonySession } from './concludeCeremony';
@@ -156,11 +156,8 @@ export function parseParticipants(raw: string | null | undefined): CeremonyRoste
  */
 export function computeNextCeremonyRun(cron: string, timezone: string, now: Date): Date {
   const fallback = new Date(now.getTime() + DAY_MS);
-  try {
-    return nextCronTime(cron, now, timezone) ?? fallback;
-  } catch {
-    return fallback;
-  }
+  const armed = safeNextCronTime(cron, now, timezone, 'application/ceremony/runDueCeremonies.ts');
+  return 'invalid' in armed ? fallback : armed.next ?? fallback;
 }
 
 type ScheduleRow = typeof ceremonySchedules.$inferSelect;

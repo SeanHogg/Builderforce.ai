@@ -7,7 +7,7 @@
 /* A phone keeps Saved as a dot (the status text folds away, its title and aria-label stay) and
    leaves Share and Publish to the phone app bar, so the row fits 360px beside the account menu. */
 @media (max-width: 640px) {
-  .share, .publish { display:none; }
+  .actions .share, .actions .publish { display:none; }
   .actions [role='status'] { padding:4px; max-width:none; }
   .actions [role='status'] > span:last-child { display:none; }
 }

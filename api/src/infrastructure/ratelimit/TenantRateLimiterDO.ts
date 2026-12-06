@@ -21,6 +21,8 @@ export class TenantRateLimiterDO {
   /** Map<second_bucket (unix seconds), request_count> */
   private counts: Map<number, number> = new Map();
   private loaded = false;
+  /** Unix second of the last storage write (0 = never). */
+  private lastSavedSec = 0;
 
   constructor(state: DurableObjectState) {
     this.state = state;
@@ -51,11 +53,15 @@ export class TenantRateLimiterDO {
       return new Response('Not found', { status: 404 });
     }
 
-    const body = await request.json<{
-      limit:    number;
-      windowMs?: number;
-      cost?: number;
-    }>();
+    let body: { limit: number; windowMs?: number; cost?: number };
+    try {
+      body = await request.json<typeof body>();
+    } catch {
+      return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+    if (!body || typeof body.limit !== 'number') {
+      return Response.json({ error: 'limit is required' }, { status: 400 });
+    }
 
     const windowMs = body.windowMs ?? 60_000; // default: 1 minute
     const limit    = body.limit;
@@ -84,7 +90,12 @@ export class TenantRateLimiterDO {
     if (allowed) {
       // Increment current second
       this.counts.set(nowSec, (this.counts.get(nowSec) ?? 0) + cost);
-      await this.saveCounts();
+      // Counts live in memory; persist at most once per window so a restart loses
+      // at most one window of history instead of writing storage on every request.
+      if (nowSec - this.lastSavedSec >= windowSec) {
+        this.lastSavedSec = nowSec;
+        await this.saveCounts();
+      }
     }
 
     const resetAt = new Date((windowStart + windowSec) * 1000).toISOString();

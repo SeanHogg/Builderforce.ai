@@ -1,8 +1,10 @@
 import {
+  analyzeCodebaseTool,
   codeDossierTool,
   fileOutlineTool,
   findSymbolTool,
   repoMapTool,
+  savedCodeAnalysisSummary,
   searchCodeTool,
   semanticSearchTool,
   type CapabilityProvider,
@@ -16,10 +18,15 @@ import {
 } from "@builderforce/agent-tools/node-desktop";
 import { extractCodeRefs } from "@builderforce/code/graph";
 import { searchWorkspaceCodeIndex, type EmbedderPort } from "@builderforce/agent-tools/node-code-index";
-import { advertiseName, normalizeInputSchema, type McpToolEntry } from "@seanhogg/builderforce-mcp";
+import { advertiseName, normalizeInputSchema, type McpToolEntry, type ToolEffect } from "@seanhogg/builderforce-mcp";
 import { createMcpServer } from "@seanhogg/builderforce-mcp/server";
 import { workspaceRepoMap } from "./repoMap.js";
+import {
+  SESSION_DELTA_DESCRIPTION, SESSION_DELTA_SCHEMA, validateSessionDeltaArgs, type SessionDeltaHost,
+} from "./sessionDelta.js";
 import { workspacePath, workspaceRepoRead, workspaceGitHistory } from "./workspaceFiles.js";
+
+export { SESSION_DELTA_DESCRIPTION, validateSessionDeltaArgs, type SessionDeltaArgs, type SessionDeltaHost } from "./sessionDelta.js";
 
 export const WORKSPACE_MCP_INFO = { name: "builderforce-workspace", version: "1.0.0" };
 const INDEX_WAIT_MS = 5_000;
@@ -50,6 +57,8 @@ function scopedTool(
   parameters: Record<string, unknown>,
   resolve: ResolveWorkspace,
   run: WorkspaceHandler,
+  /** A tool that is not a read (it spawns processes or writes files) says so: clients show it as such and gate it. */
+  access: { effect: ToolEffect; approveWrite?: WorkspaceMcpTool["approveWrite"] } = { effect: "read" },
 ): WorkspaceMcpTool {
   const schema = normalizeInputSchema(parameters);
   return {
@@ -62,7 +71,8 @@ function scopedTool(
         projectRoot: { type: "string", description: "Absolute path to the workspace root" },
       },
     }),
-    effect: "read",
+    effect: access.effect,
+    ...(access.approveWrite ? { approveWrite: access.approveWrite } : {}),
     surfaces: ["workspace"],
     async run({ projectRoot, ...args }) {
       if (projectRoot !== undefined && (typeof projectRoot !== "string" || !projectRoot.trim())) {
@@ -82,6 +92,16 @@ interface WorkspaceMcpOptions {
   watch?: WatchPort;
   /** The host's knowledge root id of a workspace root; names the code index file beside the knowledge index. */
   rootId?: (root: string) => string;
+  /**
+   * The host's session delta ("what did my session make worse?"). Absent: the `session_delta` tool is not registered, so a
+   * host without a delta host never advertises it.
+   */
+  sessionDelta?: SessionDeltaHost;
+  /**
+   * Registers `analyze` (`analyze_codebase`: spawns the analyzers, writes `.builderforce/code-analysis`). Opt-in: only a host
+   * whose workspaces have a `shell` passes it, so a host without one (the on-prem gateway) never advertises it.
+   */
+  analyzeCodebase?: true;
 }
 
 /** Default index policy for the Workspace catalog and its saved search calls. */
@@ -192,6 +212,26 @@ async function checkWorkspaceReferences({ root, caps }: Workspace, args: Record<
   return { results };
 }
 
+/**
+ * `analyze_codebase` as a workspace handler: the shared tool, behind the capability check the registry makes for it (a direct
+ * `execute` makes none). A workspace without a `shell` answers a clear error instead of failing inside the tool. The model
+ * gets the bounded summary (`savedCodeAnalysisSummary`), never the whole snapshot — what the editor's own agent gets.
+ */
+function analyzeWorkspace(tool: ToolDefinition): WorkspaceHandler {
+  const run = fromDefinition(tool);
+  return async (workspace, args) => {
+    const missing = tool.requires.filter((capability) => !workspace.caps.capabilities.has(capability));
+    if (missing.length > 0) {
+      return { ok: false, error: `analyze is not available in this workspace (missing capability: ${missing.join(", ")})` };
+    }
+    const data = await run(workspace, args) as { snapshot?: Parameters<typeof savedCodeAnalysisSummary>[0] };
+    return data.snapshot ? savedCodeAnalysisSummary(data.snapshot) : data;
+  };
+}
+
+/** `analyze` spawns processes and writes `.builderforce/code-analysis`: it is a write, approved by the host's opt-in. */
+const ANALYZE_ACCESS = { effect: "write", approveWrite: () => true } as const;
+
 export function createWorkspaceMcpTools(resolve: ResolveWorkspace, options: WorkspaceMcpOptions = {}): readonly WorkspaceMcpTool[] {
   const fromTool = (name: string, tool: ToolDefinition, run = fromDefinition(tool)) => {
     const { description, parameters } = tool.schema.function;
@@ -204,6 +244,14 @@ export function createWorkspaceMcpTools(resolve: ResolveWorkspace, options: Work
     // Who/what/where/when/why/how of a scope: the shared `code_dossier` tool over the host's `knowledge.dossier` capability.
     fromTool("dossier", codeDossierTool),
     fromTool("map", repoMapTool, workspaceRepoMap),
+    ...(options.analyzeCodebase
+      ? [scopedTool("analyze", analyzeCodebaseTool.schema.function.description, analyzeCodebaseTool.schema.function.parameters,
+        resolve, analyzeWorkspace(analyzeCodebaseTool), ANALYZE_ACCESS)]
+      : []),
+    ...(options.sessionDelta
+      ? [scopedTool("session_delta", SESSION_DELTA_DESCRIPTION, SESSION_DELTA_SCHEMA, resolve,
+        (workspace, args) => options.sessionDelta!(workspace.root, validateSessionDeltaArgs(args)))]
+      : []),
     scopedTool("references", "Verify paths and definitions named in prose against the workspace.", {
       type: "object",
       properties: { texts: { type: "array", maxItems: 50, items: { type: "string", maxLength: 10_000 } } },

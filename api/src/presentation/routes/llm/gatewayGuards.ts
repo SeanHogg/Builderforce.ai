@@ -226,7 +226,10 @@ export async function enforceTokenCaps(
         actingUserId: access.userId,
         actingIsSuperadmin: access.isSuperadmin,
       });
-    } catch { spend = null; }
+    } catch (error) {
+      reportCaughtError(error, { source: 'presentation/routes/llm/gatewayGuards.ts', operation: 'enforceTokenCaps.memberSpend', context: { tenantId: access.tenantId } });
+      spend = null; // fail open
+    }
     if (spend && spend.seatControlsEnabled && spend.capMillicents != null) {
       // Ping the seat + owners as they cross 50/80/100% — off the hot path.
       const notifyPromise = maybeEmitSpendNotification(db, c.env as Env, access.tenantId, access.userId, spend);

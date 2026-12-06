@@ -9,21 +9,17 @@ import { cacheEligibilityOf, isCacheableRequest, responseCacheKey, readCachedRes
 import { principalScope } from './cacheScope';
 import type { ResponseCacheGrant } from './semanticChatCache';
 import type { VendorId } from './vendors';
-import type { ChatCompletionRequest, LlmUsage, ProxyEnv, ProxyResult } from './proxyTypes';
+import { pickUsage } from './vendors';
+import { toLlmUsage, type ChatCompletionRequest, type LlmUsage, type ProxyEnv, type ProxyResult } from './proxyTypes';
 
 /** The usage block a stored chat-completion body carries, in ledger shape — or
  *  undefined when the upstream reported none. */
-function cachedUsageOf(body: unknown): LlmUsage | undefined {
-  const u = (body as { usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; total_tokens?: unknown } } | null)?.usage;
-  if (!u) return undefined;
-  const prompt = typeof u.prompt_tokens === 'number' ? u.prompt_tokens : 0;
-  const completion = typeof u.completion_tokens === 'number' ? u.completion_tokens : 0;
-  if (prompt + completion <= 0) return undefined;
-  return {
-    promptTokens: prompt,
-    completionTokens: completion,
-    totalTokens: typeof u.total_tokens === 'number' ? u.total_tokens : prompt + completion,
-  };
+export function cachedUsageOf(body: unknown): LlmUsage | undefined {
+  const raw = (body as { usage?: unknown } | null)?.usage;
+  if (!raw) return undefined;
+  const usage = toLlmUsage(pickUsage(raw));
+  if (usage.promptTokens + usage.completionTokens <= 0) return undefined;
+  return usage.totalTokens ? usage : { ...usage, totalTokens: usage.promptTokens + usage.completionTokens };
 }
 
 /**

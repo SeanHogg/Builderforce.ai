@@ -17,6 +17,7 @@ export {
   MODEL_TIERS,
   UNKNOWN_TIER_RANK,
   isAgenticTier,
+  isFreeModelId,
   isModelTier,
   resolveModelTier,
   tierForPrice,
@@ -43,10 +44,13 @@ export {
   directCatalogId,
   listPriceOf,
   priceBookFromPrices,
+  priceForUsage,
+  tieredPriceOf,
   type PriceBook,
 } from './priceBook.js';
 export { snapshotPriceBook } from './snapshotPriceBook.js';
 export { isWeakerModel } from './weakerModel.js';
+export { isPremiumModelSelection, type PremiumSelectionFacts } from './premium.js';
 export { residencyOf, type CatalogView, type ModelResidency } from './view.js';
 export { bestLadderRank, ladderModelId, ladderRankOf } from './roleLadders.js';
 export {

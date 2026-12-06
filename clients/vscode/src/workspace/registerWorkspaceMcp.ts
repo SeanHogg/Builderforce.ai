@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { createWorkspaceMcpTools, WORKSPACE_MCP_INFO } from "@builderforce/workspace-mcp";
 import type { EntityDestination } from "@builderforce/local-first";
 import { hostLog } from "../host/hostLog";
+import { editorSessionDelta } from "../runDelta/editorSessionDelta";
 import { chatAccountDestination } from "../auth/chatAccount";
 import { canManageActiveWorkspace } from "../bfApi";
 import { localBrainApplication } from "../localFirst/localFirstStore";
@@ -27,6 +28,7 @@ function trustedWorkspaceRoots(): string[] {
 export function registerWorkspaceMcp(context: vscode.ExtensionContext, synchronizeMemory?: (destination: EntityDestination) => Promise<boolean>): void {
   if (typeof vscode.lm?.registerMcpServerDefinitionProvider !== "function") return;
   const changed = new vscode.EventEmitter<void>();
+  const sessionDeltaOf = editorSessionDelta(context.secrets);
   const workspaceTools = createWorkspaceMcpTools((requestedRoot) => {
     const roots = trustedWorkspaceRoots();
     const root = requestedRoot && isAbsolute(requestedRoot)
@@ -34,7 +36,12 @@ export function registerWorkspaceMcp(context: vscode.ExtensionContext, synchroni
       : requestedRoot === undefined && roots.length === 1 ? roots[0] : undefined;
     if (!root) throw new Error("Choose an open, trusted workspace folder as projectRoot");
     return { root, caps: buildLocalCapabilityProvider(root, { ripgrep: findRipgrep, dossier: dossierCapabilityFor(root) }) };
-  }, { grammar: symbolGrammarOptions, watch: vscodeWatchPort(), rootId: knowledgeRootId, embedder: hostEmbedder });
+  }, { grammar: symbolGrammarOptions, watch: vscodeWatchPort(), rootId: knowledgeRootId, embedder: hostEmbedder,
+    // The editor's ONE session delta (lazy: the delta host loads on the first call, not at registration).
+    sessionDelta: (root, args) => sessionDeltaOf(root, args),
+    // The editor's workspaces have a shell: `analyze` is offered here and nowhere a shell is absent (the on-prem gateway).
+    analyzeCodebase: true,
+  });
   // The local store opens on the first memory call, not at registration: the listener and the
   // workspace tools never need it, and `localBrainApplication` memoizes per context.
   const local = {

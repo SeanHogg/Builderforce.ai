@@ -4,19 +4,31 @@
 .region {
   position:absolute; z-index:20; top:0;
   left:var(--brain-dock-left, 0px); right:var(--brain-dock-right, 0px);
-  display:flex; flex-direction:column;
+  container-type:inline-size; display:flex; flex-direction:column;
   border-bottom:1px solid var(--canvas-line); background:var(--canvas-panel); color:var(--canvas-ink);
 }
 .header, .toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:6px 12px; min-width:0; }
-.header { border-bottom:1px solid var(--canvas-line); }
-.breadcrumb { display:flex; flex:1 1 160px; align-items:center; gap:6px; min-width:0; }
+.header { min-height:40px; box-sizing:border-box; padding:4px 10px; gap:4px 8px; }
+.tools:not([hidden]) { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:6px 10px; border-top:1px solid var(--canvas-line); background:var(--canvas-panel-muted); }
+.toolbar { padding:0; }
+.shareAnchor { position:relative; display:inline-flex; gap:4px; }
+.breadcrumb .pill { min-width:0; border-color:transparent; border-radius:4px; background:transparent; }
+.breadcrumb .pill:last-child { max-width: min(26vw, 280px); }
+.header .phase button { border-radius:4px; }
+.header .status:empty { display:none; }
+.actions { min-width:0; }
+.region:has([role='dialog'], [role='menu']) { z-index:22; }
+.breadcrumb { display:flex; flex:0 1 auto; align-items:center; gap:6px; min-width:0; }
 .title { overflow:hidden; font-size:13px; white-space:nowrap; text-overflow:ellipsis; }
 .phase { display:flex; align-items:center; gap:6px; }
 .phase > [role='tablist'] { padding:0; }
-.status { display:flex; flex:1 1 160px; align-items:center; justify-content:flex-end; gap:8px; min-width:0; }
-.actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; margin-left:auto; }
-/* Above the composer only while one of the header's sheets is open. */
-.region:has(.actions [role='dialog'], .actions [role='menu']) { z-index:22; }
+.status { display:flex; flex:0 1 auto; align-items:center; justify-content:flex-end; gap:8px; min-width:0; }
+.actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:4px; margin-left:auto; }
+@container (max-width:980px) {
+  .header .breadcrumb .pill:last-child { max-width:150px; }
+  .header .phase [role='tab']:not([aria-selected='true']) span:nth-child(2),
+  .header .saveChip > .pillText { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+}
 .saveChip { display:inline-flex; align-items:center; gap:6px; color:var(--canvas-muted); font-size:12px; }
 .segmented { display:inline-flex; flex:none; gap:2px; }
 .segmented > [aria-checked='true'] { border-color:var(--canvas-accent); background:var(--canvas-hover); }

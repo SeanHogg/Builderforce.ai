@@ -61,7 +61,8 @@ import {
   qaTests,
 } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
-import { isValidCron, nextCronTime } from '../../domain/workflowSchedule';
+import { isValidCron } from '../../domain/workflowSchedule';
+import { nextRunOrNull } from '../../application/workflow/safeNextCronTime';
 import { projectInTenant, loadProjectInTenant } from '../../application/project/projectOwnership';
 import { deriveTargetZones } from '../../application/qa/deriveTargetRoutes';
 import { fireEventTriggers } from '../../application/workflow/eventTriggers';
@@ -1344,7 +1345,7 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
         enabled: body.enabled ?? true,
         heatBudget: Math.min(Math.max(1, body.heatBudget ?? 20), 100),
         sinceDays: Math.min(Math.max(1, body.sinceDays ?? 30), 180),
-        nextRunAt: nextCronTime(body.cron, new Date(), timezone),
+        nextRunAt: nextRunOrNull(body.cron, timezone),
         createdBy: userId ?? null, updatedAt: new Date(),
       })
       .returning();
@@ -1365,7 +1366,7 @@ export function createQaRoutes(db: Db, taskService: TaskService, runtimeService:
     if (body.cron !== undefined || body.enabled === true) {
       const [existing] = await db.select().from(qaSchedules)
         .where(and(eq(qaSchedules.id, c.req.param('id')), eq(qaSchedules.tenantId, tenantId))).limit(1);
-      if (existing) patch.nextRunAt = nextCronTime(body.cron ?? existing.cron, new Date(), body.timezone ?? existing.timezone);
+      if (existing) patch.nextRunAt = nextRunOrNull(body.cron ?? existing.cron, body.timezone ?? existing.timezone);
     }
     const [schedule] = await db
       .update(qaSchedules).set(patch)

@@ -227,7 +227,7 @@ export function createRunUsageLedger(options: RunUsageLedgerOptions): RunUsageLe
           at,
         };
         if (input.route === 'local') {
-          const pricing = paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
+          const pricing = paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book(), promptTokens);
           value = {
             ...value,
             savingsSource: 'local_model',

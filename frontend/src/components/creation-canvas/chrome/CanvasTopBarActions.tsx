@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { StudioSyncIndicator } from '@/components/studio/StudioSyncStatus';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { useBoardTopBarActions } from '@/lib/canvas/boardTopBarActions';
+import type { BoardTopBarAction } from '@/lib/canvas/boardTopBarActions';
 import styles from './CanvasTopBarActions.module.css';
 
 /**
@@ -30,8 +31,19 @@ export function CanvasTopBarActions() {
   return (
     <div role="group" aria-label={t('label')} data-testid="canvas-top-bar-actions" className={styles.actions}>
       <StudioSyncIndicator />
+      <BoardActionButtons share={share} publish={publish} />
+    </div>
+  );
+}
+
+export function BoardActionButtons({ share, publish }: {
+  share: BoardTopBarAction | null;
+  publish: BoardTopBarAction | null;
+}) {
+  const t = useTranslations('creationCanvas.workspaceViews.topBar');
+  return <>
       {share && share.available !== false && (
-        <button type="button" className={`ui-text-small ${styles.share}`} disabled={share.disabled} aria-pressed={share.active ?? false} title={t('shareTitle')} onClick={share.run}>
+        <button type="button" className={`ui-text-small ${styles.share}`} disabled={share.disabled} aria-haspopup="dialog" aria-expanded={share.active ?? false} data-tour="creation-share" title={t('shareTitle')} onClick={share.run}>
           {t('share')}
         </button>
       )}
@@ -40,6 +52,5 @@ export function CanvasTopBarActions() {
           {t('publish')}
         </button>
       )}
-    </div>
-  );
+  </>;
 }

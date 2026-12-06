@@ -7,19 +7,24 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 import { canvasAppEntry, canvasAppFiles } from '@/lib/canvasApp';
 import { CreationCanvas } from './CreationCanvas';
 
-/**
- * THE ONE BAR.
- *
- * The canvas used to spend a 54px chrome band, a floating rail and a phone action column
- * on controls, and split "what can I do" across all three. Everything now floats over a
- * full-bleed board, and everything you DO lives in one card at the bottom.
- *
- * These assert the two properties that make that a consolidation rather than a
- * relocation: the bar's contents follow the SURFACE, and "add to the board" is ONE door
- * into the object registry rather than a shortlist that could drift from it.
- */
-
 describe('the floating command bar', () => {
+  it('opens Studio with one compact header and reveals its workspace and board commands together', () => {
+    render(<CreationCanvas sessionId="studio-header-tools" lens="studio" persistence="local" />);
+    const header = screen.getByTestId('studio-header');
+    const toggle = within(header).getByRole('button', { name: 'View tools' });
+    const commands = screen.getByTestId('canvas-command-bar');
+    expect(header).toContainElement(commands);
+    expect(commands).not.toBeVisible();
+    expect(within(header).getByRole('button', { name: 'Share' })).toBeVisible();
+    expect(within(header).getByRole('button', { name: 'Publish' })).toBeVisible();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(commands).toBeVisible();
+    expect(within(header).getByRole('tablist', { name: 'Workspace view' })).toBeVisible();
+    fireEvent.click(toggle);
+    expect(commands).not.toBeVisible();
+  });
+
   it('is one bar, and the chrome band it replaced is gone', () => {
     render(<CreationCanvas sessionId="command-bar-one" persistence="local" />);
 
@@ -30,7 +35,7 @@ describe('the floating command bar', () => {
     // no ambient "Saved on this device" — so there is nothing to assert on here.)
     // Invite draws as the roster's own trailing chip now, not inside `canvas-handoff`
     // beside Publish — see `canvasChrome.test.tsx` for the dedicated coverage of that.
-    expect(within(screen.getByTestId('canvas-roster-invite')).getByRole('button', { name: 'Invite collaborators' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('canvas-roster-invite')).getByRole('button', { name: 'Share' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Canvas view' })).toBeInTheDocument();
   });
 

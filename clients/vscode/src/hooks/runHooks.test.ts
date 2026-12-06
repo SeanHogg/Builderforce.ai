@@ -26,6 +26,27 @@ describe("createRunHooks", () => {
     expect(createRunHooks({ hooks: [], scope: "run", commandsAllowed: true, shell })).toBe(NO_RUN_HOOKS);
   });
 
+  it("regression: a probe runs no command, hands no prompt and records nothing, yet says the stop would apply", async () => {
+    const { calls, shell } = scriptedShell();
+    const hooks = createRunHooks({
+      hooks: hooksOf([{ on: "stop", prompt: "Update README.md" }, { on: "stop", command: "npm run lint", blockOnFailure: true }]),
+      scope: "run",
+      commandsAllowed: true,
+      shell,
+    });
+    expect(await hooks.onStop({ ...stop(), probe: true })).toBeTruthy();
+    expect(calls).toEqual([]);
+    // The prompt was not marked handed: the real ask still delivers it.
+    expect(await hooks.onStop(stop())).toContain("- Update README.md");
+  });
+
+  it("regression: a probe with nothing that could apply answers null", async () => {
+    const { shell } = scriptedShell();
+    const hooks = createRunHooks({ hooks: hooksOf([{ on: "stop", prompt: "Update README.md" }]), scope: "run", commandsAllowed: true, shell });
+    await hooks.onStop(stop());
+    expect(await hooks.onStop({ ...stop(true, 1), probe: true })).toBeNull();
+  });
+
   it("hands each stop prompt over once, then lets the run settle", async () => {
     const { shell } = scriptedShell();
     const hooks = createRunHooks({

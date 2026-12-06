@@ -14,6 +14,7 @@
  */
 import type { WebhookEvent } from './PaymentProvider';
 import { WebhookUpstreamError } from './PaymentProvider';
+import { stripeRequest } from './stripeHttp';
 
 /** The parsed webhook envelope, as StripeProvider.parseWebhook reads it. */
 export interface StripeWebhookEnvelope {
@@ -55,9 +56,7 @@ export async function stripePurchaseReversal(
 async function fetchPaymentIntentMetadata(secretKey: string, intentId: string): Promise<Record<string, string> | null> {
   let res: Response;
   try {
-    res = await fetch(`https://api.stripe.com/v1/payment_intents/${encodeURIComponent(intentId)}`, {
-      headers: { Authorization: `Bearer ${secretKey}` },
-    });
+    res = await stripeRequest(secretKey, `https://api.stripe.com/v1/payment_intents/${encodeURIComponent(intentId)}`);
   } catch (cause) {
     throw new WebhookUpstreamError('Stripe payment_intent lookup failed (network)', { cause });
   }

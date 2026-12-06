@@ -39,11 +39,11 @@ export function brainDeliveryLedger(run: BrainRunContext, last: LastTurn): Deliv
     return (canAskUser ? liftProseAskUser(full) : full) || 'No response.';
   };
   /** The workspace stop hook's directive for this turn, or null. */
-  const askStop = (): Promise<string | null> =>
-    askStopHook(req.onStop, { codeChanged: c.codeChanged, touchedFiles: c.touchedFiles, requestText: userRequest, round: run.stopHookRounds });
+  const askStop = (probe = false): Promise<string | null> =>
+    askStopHook(req.onStop, { codeChanged: c.codeChanged, touchedFiles: c.touchedFiles, requestText: userRequest, round: run.stopHookRounds, ...(probe ? { probe: true } : {}) });
   /** A finishing run's answer was taken without asking the stop hook or any gate: say so, once (`finishSkipsGates.ts`). */
   const skippedByFinish = (content: string): Promise<void> =>
-    noteFinishSkipsGates(run, last.step, content, { id: STOP_HOOK_RUNG, applies: async () => (await askStop()) !== null });
+    noteFinishSkipsGates(run, last.step, content, { id: STOP_HOOK_RUNG, applies: async () => (await askStop(true)) !== null });
   return {
     providerFailure: {
       rerouted({ step, outcome, message }) {

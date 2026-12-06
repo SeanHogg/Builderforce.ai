@@ -65,6 +65,7 @@ import type { PlatformChatIdentity } from "../platform/platformTools";
 import { runContextFields, startRunRepo } from "../run/runSetup";
 import { runRequestFields } from "../models/stageModels";
 import { createRunSteer } from "../run/runSteer";
+import { composeStopHooks } from "../runDelta/codeHealthStop";
 import { createTurnQueue } from "../run/runTurnQueue";
 import { askedText } from "../run/runAsked";
 import { fallbackDetail } from "../models/modelFallbackDetail";
@@ -297,6 +298,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     const surface = p.modelSurface ?? null;
     const settings = await ports.runSettings?.(projectId);
     const runSettings = runRequestFields(settings);
+    const onStop = composeStopHooks(directives?.hooks.onStop, p.child ? undefined : ports.codeHealthStop?.(root || undefined, runId));
     try {
       // Stopped during the setup above: the loop never starts (`settled` drops what waits).
       if (steering.stopped(key)) return void (await stopBeforeStart(key, chatId, ports.persistence, undefined, runId));
@@ -375,7 +377,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
         ...(p.childWorkRefs?.length ? { childWorkRefs: p.childWorkRefs } : {}),
         ...runSettings,
         ...chatLedgerRequest(ports, chatId),
-        ...(directives ? { onStop: directives.hooks.onStop } : {}),
+        // The workspace's stop hooks first, then (top-level runs only) the FIX TURN: what the run's own changes made worse.
+        ...(onStop ? { onStop } : {}),
       });
     } finally {
       // The loop has ended: a steer from here on is sent on once the run has settled.

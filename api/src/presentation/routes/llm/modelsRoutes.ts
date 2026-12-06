@@ -6,6 +6,7 @@
  * GET /v1/health  — per-model availability for the free/pro pools
  */
 import type { Hono } from 'hono';
+import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import type { Env, HonoEnv } from '../../../env';
 import {
   llmProxyForPlan,
@@ -84,7 +85,10 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
           listOpenRouterConnections(c.env, access.tenantId),
           // A provider's selected models (1165) replace its static defaults in the picker,
           // so the list offers exactly what routing will try. Advisory: unreadable → defaults.
-          listProviderModelSelections(c.env, access.tenantId).catch(() => ({})),
+          listProviderModelSelections(c.env, access.tenantId).catch((error) => {
+            reportCaughtError(error, { source: 'presentation/routes/llm/modelsRoutes.ts', operation: 'listProviderModelSelections', context: { tenantId: access.tenantId } });
+            return {};
+          }),
         ])
       : [[] as ProviderKeySummary[], [], {}];
     // Preserve the ONE mixed provider/connection precedence in the picker payload.

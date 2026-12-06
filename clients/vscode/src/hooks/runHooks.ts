@@ -127,8 +127,13 @@ export function createRunHooks(opts: RunHooksOptions): RunHooks {
 
     async onStop(input) {
       if (!runLevel) return null;
-      last = { codeChanged: input.codeChanged, touchedFiles: input.touchedFiles };
       const hooks = of("stop").filter((h) => appliesToRun(h, input.codeChanged));
+      // A probe only asks whether a stop would hold the run: nothing runs, nothing is handed or remembered.
+      if (input.probe) {
+        const would = hooks.some((h) => (h.prompt && !handed.has(h.id)) || (h.command && h.blockOnFailure && !settled.has(h.id)));
+        return would ? "stop hooks would apply" : null;
+      }
+      last = { codeChanged: input.codeChanged, touchedFiles: input.touchedFiles };
 
       // Instructions first, each handed over once: what they ask for (docs, a changelog
       // line) is work the checks below should then see.

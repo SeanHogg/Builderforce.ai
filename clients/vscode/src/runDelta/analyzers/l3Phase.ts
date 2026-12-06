@@ -34,16 +34,20 @@ export interface L3Job {
   hold?: RunHoldPort;
 }
 
-export interface L3PhaseDeps {
+/** What measuring a delta's L3 tier needs: the analyzers, the engine, and where a failure is reported. */
+export interface L3MeasureDeps {
   analyze(root: string, prepared: PreparedDelta, signal: AbortSignal): Promise<PreparedAnalyzers>;
   compute(prepared: PreparedDelta, signal: AbortSignal): Promise<RunDelta>;
+  onError(error: unknown): void;
+  /** Today, ISO date (osv data age). */
+  today?(): string;
+}
+
+export interface L3PhaseDeps extends L3MeasureDeps {
   /** Stores the final delta as a revision; false when it was not written (the record is gone). */
   revise(stored: StoredRunDelta): Promise<boolean>;
   /** Re-posts the card of a revised delta. */
   repost(stored: StoredRunDelta): void;
-  onError(error: unknown): void;
-  /** Today, ISO date (osv data age). */
-  today?(): string;
 }
 
 /** Every analyzer row failed with one reason: the final delta of a job that could not run. */
@@ -57,22 +61,37 @@ export const blockingNow = (codes: readonly string[]): string[] => codes.filter(
 /** Whether a phase-1 delta waits on an analyzer to certify an autonomous run. */
 export const waitsForL3 = (delta: RunDelta): boolean => delta.blocking.some((c) => c.startsWith(PENDING_BLOCKING));
 
+/**
+ * THE L3 measurement (shared by phase 2 of a run and a session delta, `sessionMeasure.ts`): the analyzers on both sides, merged
+ * into `prepared`, and the delta recomputed from them. An analyzer pass that throws is reported through `onError` and every
+ * tool is `failed` (`timeout` when `signal` aborted, else `analyzer-threw`): `analyzed` is then false, and a delta still lands.
+ * A failing `compute` rejects.
+ */
+export async function measureL3(
+  root: string, prepared: PreparedDelta, deps: L3MeasureDeps, signal: AbortSignal,
+): Promise<{ delta: RunDelta; analyzed: boolean }> {
+  const today = deps.today?.() ?? new Date().toISOString().slice(0, 10);
+  let analyzers: PreparedAnalyzers;
+  let analyzed = true;
+  try {
+    analyzers = await deps.analyze(root, prepared, signal);
+  } catch (error) {
+    deps.onError(error);
+    analyzed = false;
+    analyzers = failedTier(signal.aborted ? "timeout" : "analyzer-threw");
+  }
+  return { delta: await deps.compute({ ...prepared, analyzers, options: { analyzers: "run", asOf: today } }, signal), analyzed };
+}
+
 /** Runs one job to its final revision. Never rejects. */
 export async function runL3Phase(job: L3Job, deps: L3PhaseDeps, signal: AbortSignal): Promise<void> {
   const started = Date.now();
-  const today = deps.today?.() ?? new Date().toISOString().slice(0, 10);
   let final: RunDelta | undefined;
   let ok = true;
   try {
-    let analyzers: PreparedAnalyzers;
-    try {
-      analyzers = await deps.analyze(job.root, job.prepared, signal);
-    } catch (error) {
-      deps.onError(error);
-      ok = false;
-      analyzers = failedTier(signal.aborted ? "timeout" : "analyzer-threw");
-    }
-    final = await deps.compute({ ...job.prepared, analyzers, options: { analyzers: "run", asOf: today } }, signal);
+    const measured = await measureL3(job.root, job.prepared, deps, signal);
+    final = measured.delta;
+    ok = measured.analyzed;
     const stored: StoredRunDelta = { ...job.stored, value: { ...job.stored.value, delta: final, computedMs: job.stored.value.computedMs + (Date.now() - started) } };
     if (await deps.revise(stored)) deps.repost(stored);
   } catch (error) {

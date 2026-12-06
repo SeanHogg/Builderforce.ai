@@ -121,12 +121,12 @@ describe('the collapsed session bar', () => {
 
     // Expanded: the switcher and Share are both reachable.
     expect(screen.getByRole('group', { name: 'Canvas view' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Invite collaborators' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('canvas-bar-collapse'));
 
     expect(screen.queryByRole('group', { name: 'Canvas view' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Invite collaborators' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
 
     // …and the status survives. The roster is the reason the rule exists — the pill
     // itself has nothing to say at rest any more (no ambient "Saved on this device"),
@@ -165,10 +165,10 @@ describe('the collapsed session bar', () => {
 
     const rosterInvite = screen.getByTestId('canvas-roster-invite');
     expect(within(screen.getByTestId('studio-header')).getByTestId('canvas-roster-invite')).toBe(rosterInvite);
-    expect(within(rosterInvite).getByRole('button', { name: 'Invite collaborators' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('canvas-handoff')).queryByRole('button', { name: 'Invite collaborators' })).toBeNull();
+    expect(within(rosterInvite).getByRole('button', { name: 'Share' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('canvas-handoff')).queryByRole('button', { name: 'Share' })).toBeNull();
 
-    fireEvent.click(within(rosterInvite).getByRole('button', { name: 'Invite collaborators' }));
+    fireEvent.click(within(rosterInvite).getByRole('button', { name: 'Share' }));
     expect(within(rosterInvite).getByRole('dialog', { name: 'Invite collaborators' })).toBeInTheDocument();
   });
 
@@ -186,6 +186,6 @@ describe('the collapsed session bar', () => {
     expect(toggle()).toHaveAccessibleName('Show the toolbar');
 
     fireEvent.click(toggle());
-    expect(screen.getByRole('button', { name: 'Invite collaborators' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
   });
 });

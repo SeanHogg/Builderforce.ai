@@ -55,7 +55,7 @@
    every other low-sitting panel clears, so the transcript can never scroll underneath
    the prompt. Colours are the Brain surface tokens the board declares for BOTH themes
    (see `canvasOwnsItsPalette`), so nothing here is theme-specific. */
-.chatSurface { position:absolute; z-index:7; inset:0; box-sizing:border-box; padding-block:var(--canvas-top-chrome-space) max(var(--composer-space, 0px), calc(var(--canvas-command-bar-space, 66px) + 14px)); background:var(--canvas-board-background); color:var(--canvas-ink); }
+.chatSurface { position:absolute; z-index:7; inset:0; box-sizing:border-box; padding-block:var(--canvas-top-chrome-space) max(var(--composer-space, 0px), 14px); background:var(--canvas-board-background); color:var(--canvas-ink); }
 /* One measure for the reading column, so the header, the transcript and the footer (the
    prompt included — it is docked in here, see `CanvasChatSurface`) are the same width and
    the eye has one left edge to return to. */

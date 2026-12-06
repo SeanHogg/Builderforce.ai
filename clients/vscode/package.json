@@ -1211,6 +1211,14 @@
           "default": false,
           "markdownDescription": "%config.runDeltaAnalyzersCodeql.desc%"
         },
+        "builderforce.runDelta.fixRounds": {
+          "type": "integer",
+          "scope": "resource",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 2,
+          "markdownDescription": "%config.runDeltaFixRounds.desc%"
+        },
         "builderforce.runDelta.predict.naturalness": {
           "type": "boolean",
           "scope": "resource",

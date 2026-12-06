@@ -56,6 +56,8 @@ import { changeTouches, type LocalFirstStore } from "@builderforce/local-first";
 import type { LocalModelsConfig } from "../models/localModels";
 import { resolveRunPolicyGates } from "../platform/policyGates";
 import { editorRunDirectives } from "../hooks/editorDirectives";
+import { codeHealthStopFor } from "../runDelta/codeHealthStopFor";
+import { editorSessionDelta } from "../runDelta/editorSessionDelta";
 import { withWorkspaceStaleness } from "../memory/memoryStaleness";
 import { evermindWithinBudget } from "../memory/evermindBudget";
 import { routeStreamForRun } from "./runStream";
@@ -243,6 +245,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     // The workspace's committed `.builderforce/` rules + hooks — the same assembly the
     // native participant uses.
     directives: (scope) => editorRunDirectives(ctx.workspaceState, workspaceRoot(), scope),
+    codeHealthStop: (root, runId) => codeHealthStopFor(root, runId, editorSessionDelta(secrets)),
     labels: {
       blockedByPolicy: (reason: string) => vscode.l10n.t("Blocked by a governance gate: {0}", reason),
     },

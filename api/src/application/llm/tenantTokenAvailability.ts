@@ -340,7 +340,8 @@ export async function checkTenantTokenGate(
   let availability: TenantTokenAvailability;
   try {
     availability = await getTenantTokenAvailability(db, tenantId, opts, env);
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/tenantTokenAvailability.ts', operation: 'checkTenantTokenGate.availability', context: { tenantId } });
     return null; // fail open
   }
 
@@ -444,7 +445,8 @@ export async function tenantMayRunAutonomously(
   let availability: TenantTokenAvailability | null;
   try {
     availability = await getTenantTokenAvailability(db, tenantId, undefined, env);
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/tenantTokenAvailability.ts', operation: 'tenantMayRunAutonomously', context: { tenantId } });
     return { allowed: true, availability: null, byoFunded: false }; // fail open
   }
   if (availability.hasTokens) return { allowed: true, availability, byoFunded: false };

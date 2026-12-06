@@ -201,7 +201,8 @@ export async function notifyBrokenProviders(
       reportCaughtError(error, { source: "application/llm/byoCredentialAlerting.ts", operation: "notifyBrokenProviders" });
     })));
     return recipients;
-  } catch {
+  } catch (error) {
+    reportCaughtError(error, { source: 'application/llm/byoCredentialAlerting.ts', operation: 'notifyBrokenProviders.recipients' });
     return []; // never let notification failure propagate into a request or a sweep
   }
 }

@@ -18,6 +18,7 @@ import type {
   ModelFallbackEvent,
   ModelPreflightResult,
   OnDeviceTasks,
+  RunStopHook,
   ServedRead,
 } from "@seanhogg/builderforce-brain-embedded";
 import type { LocalModel, LocalRuntimeProbe } from "@seanhogg/builderforce-local-inference";
@@ -151,6 +152,8 @@ export interface BrainRunHostPorts {
    * `subagent` and gets the tool hooks only. Omitted ⇒ none.
    */
   directives?(scope: "run" | "subagent"): Promise<RunDirectives | undefined>;
+  /** The FIX TURN's stop hook for ONE top-level run `runId` over `root` (`runDelta/codeHealthStop.ts`). Omitted ⇒ none. */
+  codeHealthStop?(root: string | undefined, runId: string | undefined): RunStopHook;
   labels: Pick<NativeRunLabels, "blockedByPolicy">;
   /** A chat gained a turn — refresh the Sessions tree. */
   onChatsChanged?(): void;

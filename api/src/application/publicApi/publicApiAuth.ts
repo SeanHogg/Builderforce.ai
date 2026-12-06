@@ -122,7 +122,7 @@ export async function requirePublicApiKeyCached(
     env,
     publicApiKeyCacheKey(required, keyHash),
     async (): Promise<{ key: Pick<ResolvedTenantApiKey, 'keyId' | 'tenantId' | 'allowedOrigins'> | null }> => {
-      const key = await resolveTenantApiKey(db, raw, required);
+      const key = await resolveTenantApiKey(db, raw, required, keyHash);
       return { key: key ? { keyId: key.keyId, tenantId: key.tenantId, allowedOrigins: key.allowedOrigins } : null };
     },
     { kvTtlSeconds: JWT_TTL_SECONDS, l1TtlMs: 15_000 },

@@ -16,6 +16,8 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  */
 
 import { parseSseDataLine } from '@seanhogg/builderforce-memory/wire';
+import { pickUsage } from './vendors';
+import { toLlmUsage, type LlmUsage } from './proxyTypes';
 
 // ---------------------------------------------------------------------------
 // Request: Anthropic Messages → OpenAI Chat Completions
@@ -258,8 +260,9 @@ export function createAnthropicStreamEncoder(opts: { messageId: string; model: s
       const delta = choice?.delta;
 
       if (chunk.usage) {
-        if (typeof chunk.usage.prompt_tokens === 'number') inputTokens = chunk.usage.prompt_tokens;
-        if (typeof chunk.usage.completion_tokens === 'number') outputTokens = chunk.usage.completion_tokens;
+        const u = pickUsage(chunk.usage);
+        inputTokens = u.prompt_tokens ?? inputTokens;
+        outputTokens = u.completion_tokens ?? outputTokens;
       }
 
       if (typeof delta?.content === 'string' && delta.content.length > 0) {
@@ -318,21 +321,22 @@ export function createAnthropicStreamEncoder(opts: { messageId: string; model: s
 export function pipeOpenAiSseToAnthropic(
   openaiStream: ReadableStream<Uint8Array>,
   encoder: ReturnType<typeof createAnthropicStreamEncoder>,
-  onUsage: (u: { promptTokens: number; completionTokens: number; totalTokens: number }) => void,
+  onUsage: (u: LlmUsage) => void,
 ): ReadableStream<Uint8Array> {
   const textEnc = new TextEncoder();
   const textDec = new TextDecoder();
   const reader = openaiStream.getReader();
   let buffer = '';
-  let prompt = 0;
-  let completion = 0;
+  // The last usage-bearing frame, through THE wire → ledger mapping so cache and
+  // reasoning tiers reach the usage row.
+  let usage: LlmUsage = toLlmUsage({});
 
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       const { value, done } = await reader.read();
       if (done) {
         controller.enqueue(textEnc.encode(encoder.finish()));
-        onUsage({ promptTokens: prompt, completionTokens: completion, totalTokens: prompt + completion });
+        onUsage(usage);
         controller.close();
         return;
       }
@@ -343,10 +347,10 @@ export function pipeOpenAiSseToAnthropic(
         buffer = buffer.slice(nl + 1);
         const chunk = parseSseDataLine(line);
         if (chunk === undefined) continue;
-        const u = (chunk as { usage?: { prompt_tokens?: number; completion_tokens?: number } }).usage;
-        if (u) {
-          if (typeof u.prompt_tokens === 'number') prompt = u.prompt_tokens;
-          if (typeof u.completion_tokens === 'number') completion = u.completion_tokens;
+        const raw = (chunk as { usage?: unknown }).usage;
+        if (raw) {
+          usage = toLlmUsage(pickUsage(raw));
+          if (!usage.totalTokens) usage = { ...usage, totalTokens: usage.promptTokens + usage.completionTokens };
         }
         const outSse = encoder.feed(chunk as Parameters<typeof encoder.feed>[0]);
         if (outSse) controller.enqueue(textEnc.encode(outSse));

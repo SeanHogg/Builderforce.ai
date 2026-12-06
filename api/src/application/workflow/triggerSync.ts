@@ -24,7 +24,8 @@ import {
   configString,
   type TriggerSpec,
 } from '../../domain/workflowTriggers';
-import { nextCronTime, isValidCron } from '../../domain/workflowSchedule';
+import { isValidCron } from '../../domain/workflowSchedule';
+import { safeNextCronTime } from './safeNextCronTime';
 import { bumpEventTriggerListeners } from './eventTriggerListeners';
 import { signalPendingWork } from '../runtime/cronWorkSignal';
 import type { WorkflowDefinition } from '../../domain/workflowGraph';
@@ -57,7 +58,8 @@ function activationFor(
   if (spec.triggerType === 'schedule') {
     const cron = configString(spec.config, 'cron');
     const tz = configString(spec.config, 'timezone') ?? 'UTC';
-    const nextRunAt = cron && isValidCron(cron) ? nextCronTime(cron, now, tz) : null;
+    const armed = cron && isValidCron(cron) ? safeNextCronTime(cron, now, tz, 'application/workflow/triggerSync.ts') : null;
+    const nextRunAt = armed && 'next' in armed ? armed.next : null;
     return { token: null, secret: null, nextRunAt, cursor: null };
   }
   if (spec.triggerType === 'rss') {

@@ -1423,7 +1423,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // as the price of sharing it. This assertion used to expect an account gate
     // here; guest rooms superseded that, and the gate would now break the very
     // flow the share panel exists for.
-    fireEvent.click(screen.getByRole('button', { name: 'Invite collaborators' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
     expect(screen.getByRole('dialog', { name: 'Invite collaborators' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: /Create an account/ })).not.toBeInTheDocument();
   });

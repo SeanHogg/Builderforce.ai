@@ -28,6 +28,7 @@
  */
 
 import { isProviderOAuthConfigured, type OAuthProviderConfig } from '../shared/providerOAuthConnect';
+import { stripeRequest } from '../../infrastructure/payment/stripeHttp';
 
 export const PAYOUT_PROVIDER_NAMES = ['stripe', 'paypal', 'bank', 'wise'] as const;
 export type PayoutProviderName = (typeof PAYOUT_PROVIDER_NAMES)[number];
@@ -149,16 +150,12 @@ const stripePayout: PayoutProvider = {
       destination,
       description: request.memo.slice(0, 200),
     });
-    const res = await fetch('https://api.stripe.com/v1/transfers', {
+    const res = await stripeRequest(platformKey, 'https://api.stripe.com/v1/transfers', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${platformKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        // Stripe's own idempotency, keyed by our reference — a retried sweep
-        // returns the ORIGINAL transfer instead of creating a second one.
-        'Idempotency-Key': request.reference,
-      },
-      body,
+      params: body,
+      // Stripe's own idempotency, keyed by our reference — a retried sweep
+      // returns the ORIGINAL transfer instead of creating a second one.
+      idempotencyKey: request.reference,
     });
     if (!res.ok) return vendorError('Stripe transfer', res);
     const json = await res.json().catch(() => ({})) as { id?: string };

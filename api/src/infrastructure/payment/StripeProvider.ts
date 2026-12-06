@@ -46,6 +46,8 @@ import { PaymentNotConfiguredError } from './PaymentProvider';
 import { checkoutSessionParams, type CheckoutLineItem, type HostedCheckoutDescriptor } from './stripeCheckoutSession';
 import { stripePurchaseReversal } from './stripePurchaseReversal';
 import { verifyStripeSignature } from './stripeWebhookSignature';
+import { derivedIdempotencyKey, stripePost as stripePostWith, stripeRequest } from './stripeHttp';
+import { reportCaughtError } from '../../application/observability/caughtErrorReporter';
 import { TenantBillingCycle, TenantPlan } from '../../domain/shared/types';
 
 /** Stripe line quantity. Integer 1–99; anything else is 1. */
@@ -92,11 +94,13 @@ export class StripeProvider implements PaymentProvider {
     failure: string,
   ): Promise<{ id: string; url: string; customer?: string | null }> {
     this.requireConfigured();
+    const params = checkoutSessionParams(descriptor);
     return this.stripePost<{ id: string; url: string; customer?: string | null }>(
       'https://api.stripe.com/v1/checkout/sessions',
-      checkoutSessionParams(descriptor),
+      params,
       failure,
-      descriptor.idempotencyKey,
+      // A flow with no business id of its own still never goes out unkeyed.
+      descriptor.idempotencyKey ?? await derivedIdempotencyKey('checkout', params.toString(), { hourly: true }),
     );
   }
 
@@ -306,7 +310,12 @@ export class StripeProvider implements PaymentProvider {
     if (opts.country) params.set('country', opts.country.toUpperCase().slice(0, 2));
     for (const [key, value] of Object.entries(opts.metadata)) params.set(`metadata[${key}]`, value);
 
-    const account = await this.stripePost<{ id: string }>('https://api.stripe.com/v1/accounts', params, 'Stripe connect account error');
+    // Keyed by the tenant (it is in `metadata`) + the account's own shape: a retried
+    // onboarding start returns the account already created instead of a second one.
+    const account = await this.stripePost<{ id: string }>(
+      'https://api.stripe.com/v1/accounts', params, 'Stripe connect account error',
+      await derivedIdempotencyKey('connect-account', params.toString()),
+    );
     return { accountId: account.id };
   }
 
@@ -320,16 +329,17 @@ export class StripeProvider implements PaymentProvider {
       refresh_url: opts.refreshUrl,
       type: 'account_onboarding',
     });
-    const link = await this.stripePost<{ url: string }>('https://api.stripe.com/v1/account_links', params, 'Stripe account link error');
+    const link = await this.stripePost<{ url: string }>(
+      'https://api.stripe.com/v1/account_links', params, 'Stripe account link error',
+      await derivedIdempotencyKey(`account-link-${opts.accountId}`, params.toString(), { hourly: true }),
+    );
     return { url: link.url };
   }
 
   /** What Stripe says about the account — the only thing that may authorise a link. */
   async connectedAccountStatus(accountId: string): Promise<ConnectedAccountStatus> {
     this.requireConfigured();
-    const res = await fetch(`https://api.stripe.com/v1/accounts/${encodeURIComponent(accountId)}`, {
-      headers: { Authorization: `Bearer ${this.config.secretKey}` },
-    });
+    const res = await stripeRequest(this.config.secretKey, `https://api.stripe.com/v1/accounts/${encodeURIComponent(accountId)}`);
     if (!res.ok) {
       const err = await res.json() as { error?: { message?: string } };
       throw new Error(`Stripe connect account read error: ${err.error?.message ?? res.status}`);
@@ -388,29 +398,9 @@ export class StripeProvider implements PaymentProvider {
     return { sessionId: session.id, checkoutUrl: session.url };
   }
 
-  /**
-   * ONE form-encoded POST to Stripe.
-   *
-   * The call sites above each hand-wrote the same fetch, the same two headers, the
-   * same `res.ok` check and the same error unwrap. The four Connect calls would have
-   * made it eight copies, which is well past the point at which "did we remember to
-   * read `error.message`" is a defect waiting rather than a style preference.
-   */
-  private async stripePost<T>(url: string, params: URLSearchParams, failure: string, idempotencyKey?: string): Promise<T> {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.config.secretKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
-      },
-      body: params.toString(),
-    });
-    if (!res.ok) {
-      const err = await res.json() as { error?: { message?: string } };
-      throw new Error(`${failure}: ${err.error?.message ?? res.status}`);
-    }
-    return await res.json() as T;
+  /** ONE form-encoded POST to Stripe — the helper lives in `./stripeHttp`. */
+  private stripePost<T>(url: string, params: URLSearchParams, failure: string, idempotencyKey?: string): Promise<T> {
+    return stripePostWith<T>(this.config.secretKey, url, params, failure, idempotencyKey);
   }
 
   /**
@@ -431,10 +421,7 @@ export class StripeProvider implements PaymentProvider {
     metadata: Record<string, string>;
   } | null> {
     this.requireConfigured();
-    const res = await fetch(
-      `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`,
-      { headers: { Authorization: `Bearer ${this.config.secretKey}` } },
-    );
+    const res = await stripeRequest(this.config.secretKey, `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`);
     if (!res.ok) return null;
     const session = await res.json() as {
       id: string;
@@ -473,14 +460,10 @@ export class StripeProvider implements PaymentProvider {
       duration_in_months: String(discount.durationYears * 12),
       'metadata[discountCodeId]': discount.id,
     });
-    const res = await fetch('https://api.stripe.com/v1/coupons', {
+    const res = await stripeRequest(this.config.secretKey, 'https://api.stripe.com/v1/coupons', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.config.secretKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Idempotency-Key': `builderforce-discount-${couponId}`,
-      },
-      body: params.toString(),
+      params,
+      idempotencyKey: `builderforce-discount-${couponId}`,
     });
     if (!res.ok) {
       const err = await res.json() as { error?: { code?: string; message?: string } };
@@ -520,14 +503,10 @@ export class StripeProvider implements PaymentProvider {
       params.set(`metadata[${key}]`, value);
     }
 
-    const res = await fetch('https://api.stripe.com/v1/invoiceitems', {
+    const res = await stripeRequest(this.config.secretKey, 'https://api.stripe.com/v1/invoiceitems', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.config.secretKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Idempotency-Key': opts.idempotencyKey,
-      },
-      body: params.toString(),
+      params,
+      idempotencyKey: opts.idempotencyKey,
     });
     if (!res.ok) {
       const err = await res.json() as { error?: { message?: string } };
@@ -564,19 +543,15 @@ export class StripeProvider implements PaymentProvider {
       params.set('customer_creation', 'always');
     }
 
-    const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.config.secretKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: params.toString(),
-    });
-    if (!res.ok) {
-      const err = await res.json() as { error?: { message?: string } };
-      throw new Error(`Stripe card-validation error: ${err?.error?.message ?? res.status}`);
-    }
-    const session = await res.json() as { id: string; url: string; customer: string | null };
+    // Business id = tenant (+ customer, in the params); the hour bucket keeps a returning
+    // user from being handed a session Stripe minted a day ago. A retry/double-click
+    // inside the hour is refused at the processor and returns the SAME session.
+    const session = await this.stripePost<{ id: string; url: string; customer: string | null }>(
+      'https://api.stripe.com/v1/checkout/sessions',
+      params,
+      'Stripe card-validation error',
+      await derivedIdempotencyKey(`card-validation-${opts.tenantId}`, params.toString(), { hourly: true }),
+    );
     return {
       sessionId: session.id,
       checkoutUrl: session.url,
@@ -602,9 +577,9 @@ export class StripeProvider implements PaymentProvider {
     if (opts.paymentMethodId) return this.detachOne(opts.paymentMethodId);
     if (!opts.externalCustomerId) return 0;
 
-    const listRes = await fetch(
+    const listRes = await stripeRequest(
+      this.config.secretKey,
       `https://api.stripe.com/v1/payment_methods?customer=${encodeURIComponent(opts.externalCustomerId)}&type=card&limit=100`,
-      { headers: { Authorization: `Bearer ${this.config.secretKey}` } },
     );
     // A deleted/unknown customer has nothing attached — treat as already-clean
     // rather than failing a removal the user asked for.
@@ -623,9 +598,10 @@ export class StripeProvider implements PaymentProvider {
   /** Detach one payment method. Returns 1 if WE detached it, 0 if it was already
    *  gone (Stripe 400s on a re-detach — the desired end state either way). */
   private async detachOne(paymentMethodId: string): Promise<number> {
-    const res = await fetch(
+    const res = await stripeRequest(
+      this.config.secretKey,
       `https://api.stripe.com/v1/payment_methods/${encodeURIComponent(paymentMethodId)}/detach`,
-      { method: 'POST', headers: { Authorization: `Bearer ${this.config.secretKey}` } },
+      { method: 'POST', idempotencyKey: `builderforce-detach-${paymentMethodId}` },
     );
     if (res.ok) return 1;
     if (res.status === 400 || res.status === 404) return 0;
@@ -635,12 +611,12 @@ export class StripeProvider implements PaymentProvider {
 
   async cancelSubscription(externalSubscriptionId: string): Promise<void> {
     this.requireConfigured();
-    const res = await fetch(
+    // DELETE is naturally idempotent at Stripe (a re-cancel is a no-op), which ignores
+    // `Idempotency-Key` on DELETE — so none is sent.
+    const res = await stripeRequest(
+      this.config.secretKey,
       `https://api.stripe.com/v1/subscriptions/${externalSubscriptionId}`,
-      {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${this.config.secretKey}` },
-      },
+      { method: 'DELETE' },
     );
 
     if (!res.ok) {
@@ -949,7 +925,7 @@ export class StripeProvider implements PaymentProvider {
    */
   private async fetchCard(url: string): Promise<{ brand?: string; last4?: string; id?: string } | undefined> {
     try {
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${this.config.secretKey}` } });
+      const res = await stripeRequest(this.config.secretKey, url);
       if (!res.ok) return undefined;
       const body = await res.json() as StripeCardCarrier;
       // Keep the payment METHOD alongside its card details — the method's id is
@@ -965,7 +941,8 @@ export class StripeProvider implements PaymentProvider {
         ...(card.last4 ? { last4: card.last4 } : {}),
         ...(pm?.id ? { id: pm.id } : {}),
       };
-    } catch {
+    } catch (error) {
+      reportCaughtError(error, { source: 'StripeProvider', operation: 'fetchCard' });
       return undefined;
     }
   }

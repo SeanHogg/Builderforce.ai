@@ -16,6 +16,7 @@ import { MessageHubPanel } from './messages/MessageHub';
 import { NotificationsPanel } from './account/NotificationsPanel';
 import { ManagerStatusIndicator } from './ManagerStatusIndicator';
 import { TenantProjectSwitcher } from './TenantProjectSwitcher';
+import { isStageRoute } from '@/lib/workbenchPolicy';
 import dynamic from 'next/dynamic';
 import { TopBarArc } from './navigation/TopBarArc';
 import { OnboardingProgressPill } from './OnboardingProgressPill';
@@ -98,7 +99,7 @@ export default function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
         )}
 
         {/* Saved + Share + Publish — self-gating: nothing renders without an active board. */}
-        <CanvasTopBarActions />
+        {!isStageRoute(pathname ?? '') && <CanvasTopBarActions />}
 
         {/* New-account setup progress — self-gates to nothing once onboarding is
             complete/dismissed or for non-owner members. */}

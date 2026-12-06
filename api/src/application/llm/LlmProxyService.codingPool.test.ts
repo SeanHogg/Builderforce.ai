@@ -67,6 +67,15 @@ describe('CODING_MODEL_POOL', () => {
     expect(CODING_DEFAULT_MODEL).toBe('nvidia/nemotron-3-ultra-550b-a55b:free');
   });
 
+  it('regression: Qwen4 35B-A3B is a STANDARD paid coder placed after deepseek-v4-flash, never FREE', () => {
+    const qwen4 = 'qwen/qwen4-35b-a3b';
+    expect(catalogEntry(qwen4)?.tier).toBe('STANDARD');
+    expect(CODING_MODEL_POOL).toContain(qwen4);
+    expect(CODING_MODEL_POOL.indexOf(qwen4)).toBe(CODING_MODEL_POOL.indexOf('deepseek/deepseek-v4-flash') + 1);
+    expect(FREE_MODEL_POOL).not.toContain(qwen4);
+    expect(PRO_PAID_MODEL_POOL).toContain(qwen4);
+  });
+
   it('isKnownModel accepts catalog ids and rejects garbage', () => {
     expect(isKnownModel(CODING_DEFAULT_MODEL)).toBe(true);
     expect(isKnownModel('totally/made-up-model')).toBe(false);

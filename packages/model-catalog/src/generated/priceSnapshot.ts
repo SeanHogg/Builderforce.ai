@@ -402,6 +402,7 @@ export const PRICE_SNAPSHOT: Readonly<Record<string, readonly [number, number]>>
   "qwen/qwen3.8-max-0902:batch": [0.00000115, 0.00000345],
   "qwen/qwen3.8-max-prime": [0.000004, 0.000012],
   "qwen/qwen3.8-omni-flash": [1.5e-7, 4.7e-7],
+  "qwen/qwen4-35b-a3b": [6e-8, 3.6e-7],
   "qwen/qwen4-max": [0.000001425, 0.000004275],
   "radixark/daisyrose-27b": [1.5e-7, 0.000001875],
   "recursive/flint-v1.1:free": [0, 0],

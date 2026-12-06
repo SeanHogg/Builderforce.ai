@@ -6,7 +6,7 @@
  */
 
 import { newLocalRecord, type LocalFirstStore } from '@builderforce/local-first';
-import { listPriceOf, type PriceBook } from '@builderforce/model-catalog';
+import { priceForUsage, type PriceBook } from '@builderforce/model-catalog';
 import { computeCostMillicents } from '@builderforce/spend-contract';
 import type { RunEndOutcome } from '../runStore/runTypes';
 import { chatRecordById } from './records';
@@ -77,10 +77,10 @@ export async function recordAvoidedCall(ctx: GateLedgerContext, input: RecordAvo
     if (!chat) return;
     const id = ctx.newId();
     const at = ctx.now().toISOString();
-    const named = input.model ? listPriceOf(ctx.book(), input.model) : undefined;
+    const named = input.model ? priceForUsage(ctx.book(), input.model, { promptTokens: savedPrompt }) : undefined;
     const pricing = named
       ? { prompt: named.input, completion: named.output }
-      : paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book());
+      : paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book(), savedPrompt);
     await tx.put(newLocalRecord<RunUsageValue>({
       id,
       entityType: 'usage',

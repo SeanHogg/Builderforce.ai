@@ -7,7 +7,7 @@
  * never raised it).
  */
 
-import { isWeakerModel, listPriceOf, snapshotPriceBook, type PriceBook } from '@builderforce/model-catalog';
+import { isWeakerModel, snapshotPriceBook, tieredPriceOf, type PriceBook } from '@builderforce/model-catalog';
 import { loadPriceBook } from '../../llm/catalogView';
 import type { Env } from '../../../env';
 
@@ -19,8 +19,7 @@ export const WEAKER_SERVED_MARKER = JSON.stringify({ [WEAKER_SERVED_KEY]: true }
 function liveOverSnapshot(live: PriceBook): PriceBook {
   const snapshot = snapshotPriceBook();
   return {
-    priceOf: (model) => live.priceOf(model) ?? snapshot.priceOf(model),
-    listPriceOf: (model) => listPriceOf(live, model) ?? listPriceOf(snapshot, model),
+    priceOf: (model) => tieredPriceOf(live, model) ?? tieredPriceOf(snapshot, model),
   };
 }
 

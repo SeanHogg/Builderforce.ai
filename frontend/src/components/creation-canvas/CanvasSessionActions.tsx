@@ -134,7 +134,7 @@ export type CanvasBarGroupSlots = Partial<Record<CanvasBarGroupId, {
 
 export interface CanvasSessionActionsProps {
   handlers: Record<CanvasSessionActionId, CanvasSessionActionHandler>;
-  variant: 'bar' | 'tiles' | 'doors' | 'roster';
+  variant: 'bar' | 'tiles' | 'doors';
   /**
    * The surface being read. The registry decides which actions mean anything on it —
    * an outcome scorecard over a conversation with no objects is a button whose only
@@ -216,30 +216,6 @@ export function CanvasSessionActions({
     // later. The collapse rule still gates the group they hang under, not these rows —
     // the host asks `canvasChromeShows('handoff', …)` before it draws the trigger at all.
     return <>{offered(canvasSessionActionsFor(surface).filter((def) => def.chrome === 'door')).map(wordedRow)}</>;
-  }
-
-  if (variant === 'roster') {
-    // Share, drawn the same size as the avatars it trails and with no word beside it —
-    // the roster already says "who is part of this"; this glyph is how you add to it, so
-    // it belongs at the group's own end rather than in a labelled button that reads as a
-    // second, unrelated place to go.
-    return <>
-      {offered(canvasSessionActionsFor(surface).filter((def) => def.chrome === 'roster')).map((def) => {
-        const { handler, active, label: _label, title, ...aria } = describe(def);
-        const Glyph = (active && ACTIVE_ACTION_ICON[def.id]) || ACTION_ICON[def.id];
-        return <button
-          key={def.id}
-          type="button"
-          className={styles.rosterInvite}
-          data-tour="creation-share"
-          disabled={handler?.disabled}
-          aria-label={title}
-          title={title}
-          onClick={() => handler?.run()}
-          {...aria}
-        ><Glyph /></button>;
-      })}
-    </>;
   }
 
   // The bar, and the phone sheet that IS the bar at 767px and under. ONE pass over the

@@ -2,104 +2,17 @@
    Split out of CreationCanvas.module.css, which keeps the board shell and the
    canvas palette (`--canvas-*`, light and dark) that every rule here reads. */
 
-/* ══════════════════════════════════════════════════════════════════════════════════
-   THE FLOATING CHROME
-   ══════════════════════════════════════════════════════════════════════════════════
-   There is no chrome band. The canvas takes the whole shell and every control floats
-   over it in one of three regions, declared in `lib/canvasChrome.ts`:
-
-     StudioHeader    top           where you are, the arc, what the session reports
-     .commandBar     bottom centre what you DO to it — including how work LEAVES it
-
-   `handoff` (Publish, the overflow) used to be a fourth region, `topRight`, and used
-   to carry Invite too. It is `bar`-placed now, drawn inside `.commandBar` behind its
-   own divider rather than in a card of its own — see `.handoffGroup` and
-   `CreationCanvas.tsx`'s `handoffChrome`. Invite itself sits with the roster now,
-   as `.rosterInvite` — see that rule.
-
-   Every one of them is the same card — one surface, one border, one shadow — so the
-   three read as one system floating at one height rather than three visitors. The
-   shared look is `.floatCard`; only placement differs below it.
-
-   They are all `position:absolute` against `.canvasShell`, which is why the shell is a
-   containing block and the board no longer subtracts a band from its own height. */
-.floatCard {
-  position:absolute;
-  z-index:20;
-  display:flex;
-  align-items:center;
-  box-sizing:border-box;
-  max-width:calc(100% - 28px);
-  border:1px solid var(--canvas-line);
-  border-radius:var(--radius-lg);
-  background:color-mix(in srgb, var(--canvas-panel) 92%, transparent);
-  backdrop-filter:blur(10px);
-  box-shadow:0 1px 2px var(--canvas-shadow), 0 14px 34px -14px var(--canvas-shadow);
-}
-/* ── THE DOORS OUT, INSIDE THE BAR ─────────────────────────────────────────────────
-   `.handoffGroup` is a plain row, not a card — it has no border, no plate and no
-   shadow of its own, because `.commandBar` already draws one and a bordered card
-   inside a bar is the doubled chrome the floating-chrome redesign removed everywhere
-   else. What it keeps is `position:relative`, because the menus that hang off these
-   buttons anchor with `right:0` and that offset has to resolve against THIS group
-   rather than against the whole bar, which is wider than the buttons that open them. */
 .handoffGroup { position:relative; display:flex; align-items:center; gap:6px; }
 /* The menus keep their own plate, and it must sit ABOVE the bar's own stacking
    context rather than inside it — a sheet that opens behind the row that spawned it
    is worse than one that does not open. The invite sheet gets the same rule from
    `.rosterInviteAnchor` now that Share opens beside the roster instead of here. */
 .handoffGroup > .moreMenu,
-.handoffGroup > .templateMenu,
-.rosterInviteAnchor > .shareMenu { z-index:60; }
-/* …and the CARD those sheets open out of has to rise WITH them, which the rule above
-   cannot do on its own. `.floatCard` gives the bar `position:absolute; z-index:20`, so
-   the bar is its own stacking context: a sheet inside it at 60 is 60 *within the bar*,
-   and the bar entire still paints under `.composerDock` (21). That is exactly what the
-   invite sheet hit on the conversation surface — the prompt is the tallest thing on
-   that board, so "Invite collaborators" opened behind it, which is the same "a sheet
-   that opens behind the row that spawned it" failure the rule above was written for.
-   Raised only WHILE a sheet is open, so a resting bar keeps the prompt on top of it,
-   which is what the composer's 21 was for. One rule for all three sheets rather than a
-   flag threaded down to the bar: whether a sheet is open is already stated by the sheet
-   being in the DOM. */
-.commandBar:has(.shareMenu, .moreMenu, .templateMenu) { z-index:22; }  /* 14px corner + a two-row widget + 6px clearance */
-
-/* ── THE ONE COMMAND BAR ──────────────────────────────────────────────────────────
-   Bottom centre, over the board rather than under it. It holds Run, whatever the
-   surface contributed, the glyph clusters, the team and the add-object circles — and
-   `data-surface` is published so a surface-specific rule has somewhere to hang without
-   this file needing to know which surfaces exist. */
-.commandBar {
-  bottom:14px; gap:7px; padding:6px 7px; flex-wrap:nowrap;
-  /* -- ONE HEIGHT FOR EVERY CONTROL ON THIS BAR ---------------------------------
-     The bar draws controls from six different places - the session-action registry,
-     the host's own contributions (Add, the prompt toggle, the green Run, the •••
-     trigger), the live roster, `TeamBar`, `CanvasHostActions` and whatever a vendor
-     panel puts in `extras` - and every one of them used to state its own size. The
-     census was 24, 26, 28, 30, 32, 33, 34 and 36 pixels IN ONE ROW: seven heights
-     across a strip 36px tall, which reads as a row that has not been laid out.
-
-     So it is declared here, once, and everything the bar draws takes it from here:
-
-       --canvas-bar-control  the height of any single control - a glyph button, an
-                             avatar, the green Run, a worded segment.
-       --canvas-bar-row      the height of a GROUP's row: the control plus the
-                             trough's own 3px padding and 1px border on each side.
-
-     They are custom properties rather than a shared class because the contributors
-     are in other modules (`TeamBar.module.css`, `TwilioCanvasSetup.module.css`) that
-     cannot compose from this one; a property inherits into them, and each states a
-     fallback for the surfaces where it renders outside this bar. */
+.handoffGroup > .templateMenu { z-index:60; }
+.headerCommands {
+  display:flex; flex-wrap:wrap; align-items:flex-end; gap:6px;
   --canvas-bar-control:28px;
   --canvas-bar-row:calc(var(--canvas-bar-control) + 8px);
-  /* BOTTOM, not centre. Every group now carries a caption above it and the loose pieces
-     between them (the grip, the dividers, the green Run, the collapse chevron) do not, so
-     centring would leave the captioned groups' buttons sitting lower than their
-     uncaptioned neighbours' — one row of controls drawn on two baselines. */
-  align-items:flex-end;
-  left:calc(50% + (var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px)) / 2);
-  transform:translateX(-50%);
-  max-width:calc(100% - 28px - var(--brain-dock-left, 0px) - var(--brain-dock-right, 0px));
 }
 
 /* The grip a floating chrome card (the command bar, the prompt) exposes so it can be
@@ -113,12 +26,6 @@
 }
 .dragHandle:hover, .dragHandle:focus-visible { background:var(--canvas-hover); color:var(--canvas-ink); outline:none; }
 .dragHandle:active { cursor:grabbing; }
-/* ON THE BAR the grip is the one thing with no caption over it and no trough around it,
-   so at its own 24px it hung below the centre line every button on the bar shares - the
-   bar is `align-items:flex-end`, and a short ungrouped child bottoms out against the
-   trough's padding rather than against its buttons. Given the ROW's height it centres
-   with them. Scoped, because the prompt composer's grip has no row to match. */
-.commandBar > .dragHandle { width:var(--canvas-bar-control); height:var(--canvas-bar-row); }
 .dragHandle > svg { display:block; width:14px; height:14px; }
 
 /* Folded, the bar reports and does not act: who is here, and what the runtime is doing.
@@ -126,15 +33,11 @@
    three small status marks reads as a bar that has lost its buttons, which is the exact
    impression a collapse is supposed to remove. WHAT survives is decided in
    `canvasChrome.ts`, never here; this only sizes what does. */
-.commandBar[data-collapsed='true'] { gap:5px; padding:4px 5px; align-items:center; }
+.headerCommands[data-collapsed='true'] { gap:5px; padding:4px 5px; align-items:center; }
 /* A folded bar keeps only STATUS (`canvasChrome.ts`), so what is left is the roster and
    whatever the runtime is reporting — one row of faces that names itself. A caption over
    it would be the fold spending the height it was pressed to reclaim. */
-.commandBar[data-collapsed='true'] .barGroupCaption { display:none; }
-/* Anchors the invite sheet to THIS button rather than to the bar as a whole — the
-   sheet is `position:absolute; right:0`, and its containing block has to be the
-   control that opened it or it opens off the button that spawned it. */
-.rosterInviteAnchor { position:relative; display:flex; align-items:center; }
+.headerCommands[data-collapsed='true'] .barGroupCaption { display:none; }
 /* In the header (`data-menus="down"`) the same sheets drop DOWN from their trigger. */
 :global([data-menus='down']) .shareMenu,
 :global([data-menus='down']) .moreMenu,
@@ -363,14 +266,6 @@
 .moreMenu button > span,
 .moreMenu label i { background:color-mix(in srgb, var(--canvas-accent) 15%, var(--canvas-panel)); color:var(--canvas-accent-ink); }
 .templateMenu { box-shadow:0 14px 42px var(--canvas-shadow); }
-/* On the slate board a translucent card needs MORE fill, not less: at 92% over a
-   near-black canvas the border was the only thing separating a floating control from the
-   board behind it, and a blurred edge is not an edge. */
-:global(html:not([data-theme='light'])) .floatCard {
-  background:color-mix(in srgb,var(--canvas-panel) 96%,#172b48);
-  box-shadow:0 1px 2px rgba(0,0,0,.4), 0 18px 40px -16px rgba(0,0,0,.6);
-}
-
 /* THE BAR'S CURRENT GROUP — the phase this canvas is in, tinted in its own hue. */
 .barGroup[data-current='true'] .barGroupRow { background:color-mix(in srgb, var(--bar-stage-hue) 14%, var(--canvas-panel)); border-color:var(--bar-stage-hue); }
 .barGroup[data-current='true'] .barGroupCaption { font-weight:700; }
@@ -396,33 +291,6 @@
        phone the trough gives that padding back, so the bare row has to give back the
        same or it becomes the one group inset from the rest. */
   :global([data-canvas-shell]:not([data-host='editor'])) .barGroupRow[data-shell='bare'] { padding:0; border:0; }
-  /* NOTE THE SCOPE. This used to be a bare `.barGroupCaption { display:none }`, which
-       was correct while the command bar was the only thing drawing a captioned group. The
-       actions sheet draws the SAME groups with the SAME captions now, and that sheet is a
-       phone-only chrome — an unscoped rule would have hidden the one set of captions this
-       redesign exists to put in front of a phone user. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .commandBar .barGroupCaption { display:none; }
-  /* NOTHING STANDS DOWN INSIDE THE BAR ANY MORE, because the BAR stands down. Six
-       rules used to live here — a 40px control token, a `[data-phone='menu']` hide, a
-       `:has()` rule that removed a group once every member had gone, and a phone-only
-       section inside the ••• sheet to catch what the hide had taken. They were all the
-       same idea: fit the desktop bar onto a 360px screen by removing most of it. The bar
-       is not rendered at this width at all (`CreationCanvas.tsx`), and the composer's "+"
-       opens one sheet with every action in it, captioned by the same arc groups. The rule
-       below is belt-and-braces for the one frame before `usePhoneViewport` has an
-       answer — `false` until mount, by design. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .commandBar { display:none; }
-  /* PHONE CHROME. Everything floats, so a narrow screen tightens the cards rather than
-       dropping what is in them. The roster in particular STAYS — it is the slot the whole
-       collapse rule exists to protect, and a 360px screen is exactly where "who else is
-       editing this" is hardest to work out from the board itself. The bar scrolls
-       sideways instead, which loses placement and never loses a control. */
-  :global([data-canvas-shell]:not([data-host='editor'])) .commandBar { left:8px; right:8px; bottom:8px; transform:none; max-width:none; gap:4px; padding:5px; overflow-x:auto; scrollbar-width:none; }
-  :global([data-canvas-shell]:not([data-host='editor'])) .commandBar::-webkit-scrollbar { display:none; }
-  :global([data-canvas-shell]:not([data-host='editor'])) .commandBar > * { flex:none; }
-  /* The sheet is now the phone's ONLY route to five session actions, so it stops being
-       a two-column grid of 28px rows. One column, one 40px target per row, and it may
-       scroll — a menu that runs off the bottom of a phone is a menu with a hidden half. */
   /* A SHEET, not a popover. `placement='sheet'` is what the actions sheet and the app
        bar's own menus declare: they are not opened from a bar (there is no bar at this
        width), so "above the button that opened me" has no anchor to mean anything against.

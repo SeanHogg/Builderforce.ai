@@ -32,3 +32,5 @@ export * from './dynamic/index.js';
 export { summarizeRunDelta, type RunDeltaSummary, type RunDeltaSurface, type StoredRunDelta } from './summary.js';
 export { CLOUD_RUN_ID_PREFIX, cloudRunId } from './runIds.js';
 export { baselineStateOf, runDeltaToSarif, RUN_DELTA_TOOL } from './sarifExport.js';
+export { sessionReport, SESSION_FINDINGS_LIMIT, type SessionDeltaReport, type SessionFinding, type SessionReportOptions } from './session.js';
+export { fixTurnPrompt } from './fixPrompt.js';

@@ -5,7 +5,7 @@
  */
 
 import type { LocalFirstTransaction } from '@builderforce/local-first';
-import { ANTHROPIC_RELEASES, listPriceOf, type PriceBook } from '@builderforce/model-catalog';
+import { ANTHROPIC_RELEASES, priceForUsage, type PriceBook } from '@builderforce/model-catalog';
 import { scanChatUsage } from './records';
 import type { RunUsageValue } from './usageLedger';
 
@@ -16,15 +16,18 @@ const DEFAULT_PAID_ROUTE = `anthropic/claude-sonnet-${ANTHROPIC_RELEASES.sonnet[
 /** A token count as the ledger stores it: a finite, positive integer, else 0. */
 export const ledgerCount = (n: number | undefined): number => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.round(n) : 0);
 
-/** What the chat's paid route charges per token: its latest priced gateway call's model, else the default. */
-export function paidRouteOf(rows: readonly RunUsageValue[], book: PriceBook): { prompt: number; completion: number } | undefined {
+/**
+ * What the chat's paid route charges per token for a call of `promptTokens`: its latest priced gateway call's model,
+ * else the default. The prompt size picks the long-context tier, as the ledger bills the same call.
+ */
+export function paidRouteOf(rows: readonly RunUsageValue[], book: PriceBook, promptTokens: number): { prompt: number; completion: number } | undefined {
   for (let i = rows.length - 1; i >= 0; i -= 1) {
     const row = rows[i]!;
     if (row.route === 'local') continue;
-    const price = listPriceOf(book, row.model);
+    const price = priceForUsage(book, row.model, { promptTokens });
     if (price) return { prompt: price.input, completion: price.output };
   }
-  const fallback = listPriceOf(book, DEFAULT_PAID_ROUTE);
+  const fallback = priceForUsage(book, DEFAULT_PAID_ROUTE, { promptTokens });
   return fallback ? { prompt: fallback.input, completion: fallback.output } : undefined;
 }
 
