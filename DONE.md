@@ -1,3 +1,31 @@
+## ✅ RESOLVED 2026-12-06 — The agent fixes the code it changed: `session_delta` MCP tool and the fix turn
+
+- **Gap.** The run delta (PRD 41) measured a run's changes only after the run settled. It could hold an autonomous run, but it never handed the findings back to the agent. An outside agent (Claude Code over MCP) had no way at all to ask "what did my session make worse?".
+- **One computation.** The preparation half of `repoDelta` moved out of `finalizeRunDelta.ts`, which is 61 lines shorter, into `prepareRepoDelta.ts`. The run's delta and the new `computeSessionDelta` (`clients/vscode/src/runDelta/sessionDelta.ts`) both call it.
+  - `computeSessionDelta` compares the working tree with a base ref, or with a run's own captured baseline and pre-images (`run/runBaselines.ts`).
+  - It is scoped to the session's files, or to the `projectRoot` subtree. Paths are `realpath`ed, and untracked files are read only inside the scope.
+  - The L3 analyzers run through the same L3 queue as finalization (`queuedAnalyze.ts`), and `runL3Phase` shares the one `measureL3`.
+  - Everything is bounded by a budget, and every step honours the abort signal.
+  - The delta is computed as `autonomous` so it reports what would block a run. It is never stored or posted.
+  - `@builderforce/run-delta` gains `sessionReport`: fresh findings that touch the scope, blocking first.
+- **`session_delta` MCP tool** (`packages/workspace-mcp`): served by the VS Code workspace MCP through `editorSessionDelta`, with the knowledge facts.
+  - Its arguments are validated. A `base` starting with `-` is refused, and only the resolved SHA reaches `git diff`.
+  - `analyze` is also exposed, as an opt-in for VS Code only. It is advertised as a write and returns `savedCodeAnalysisSummary`, never the whole graph.
+- **The fix turn** (`runDelta/codeHealthStop.ts`): a stop hook chained after the workspace `hooks.json` hook, on top-level runs only.
+  - When a run that changed code is about to end, it measures the run's touched files against the run's own baseline. When the run introduced blocking findings, or fresh errors or warnings, it hands the run `fixTurnPrompt` (`run-delta/fixPrompt.ts`) as one more turn.
+  - It does this at most `builderforce.runDelta.fixRounds` times: default 2, and 0 turns it off. A setting is added in 5 languages.
+  - It does not measure again when the touched files are unchanged since a clean measurement.
+  - The finish path's probe (`RunStopInput.probe`, `brain-embedded/stopHooks.ts`) runs nothing and spends nothing. `hooks.json` command hooks also no longer run on that probe.
+  - The finalize hold (`runHoldGate.ts`) is unchanged and stays the backstop.
+- **Review.** An Opus review found 12 issues, and all were fixed. Among them: HEAD-based blame of the user's pre-run edits, a 2-minute stall when a run finishes, equal budgets that hid the static fallback, `analyze` advertised as read-only, analyzers bypassing the L3 queue, and a duplicated L3 merge.
+- **Verified 2026-12-06.**
+  - `vitest`, 16 VS Code client files: 122 tests. The first run had 18 failures, all test fixtures; those are fixed and the 4 files pass 31/31.
+  - `run-delta`: 18/18. `brain-embedded`: 11/11.
+  - `tsc --noEmit`: clean on `run-delta`, `agent-tools`, `brain-embedded` and `clients/vscode`.
+  - VSIX 2026.11.252.
+- **Still open:** HOST-G042 (no session delta on the on-prem runtime or cloud runs).
+
+
 ## ✅ RESOLVED 2026-12-06 — HOST-G039 + HOST-G040: the code analyzers measure TypeScript again (knip 6, in-house import graph)
 
 - **HOST-G039 (knip crashed on every run).** knip 6.52.0, which uses oxc and has no zod or TypeScript dependency, replaced 5.30.0. Its v6 report is read through `knipReportCompat`, and the VSIX ships every target's native oxc binding (`scripts/analyzer-bindings.mjs`). On `packages/agent-tools` it measures 0 unused files, 3 unused dependencies and 102 unused exports.
