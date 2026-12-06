@@ -19,10 +19,22 @@ const ORIGIN = 'https://documents.internal';
 const unavailable = (cause?: unknown): ServiceUnavailableError =>
   new ServiceUnavailableError('The documents service is unavailable.', { code: 'documents_unavailable', ...(cause === undefined ? {} : { cause }) });
 
+/** A response body as JSON, or the reason it could not be read (kept as the error's `cause`, never discarded). */
+async function readJson(res: Response): Promise<{ ok: true; value: unknown } | { ok: false; error: unknown }> {
+  try {
+    return { ok: true, value: await res.json() };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
 /** `{ code, message }` + status → the domain error class that name has always meant. */
 async function errorFrom(res: Response): Promise<Error> {
-  const body = DocumentErrorBodySchema.safeParse(await res.json().catch(() => null));
-  if (!body.success) return unavailable(new Error(`documents answered ${res.status} with an unreadable body`));
+  const json = await readJson(res);
+  const body = DocumentErrorBodySchema.safeParse(json.ok ? json.value : null);
+  if (!body.success) {
+    return unavailable(new Error(`documents answered ${res.status} with an unreadable body`, { cause: json.ok ? body.error : json.error }));
+  }
   const { code, message } = body.data;
   if (code === 'DOCX_SOURCE_UNUSABLE') return new DocxSourceUnusableError(message);
   if (code.startsWith('WATERMARK_')) return new WatermarkError(message, res.status);
@@ -55,8 +67,11 @@ export function createServiceBindingDocumentsClient(binding: Pick<Fetcher, 'fetc
     },
 
     async extract(bytes: Uint8Array, request: ExtractRequest): Promise<ExtractResult> {
-      const parsed = ExtractResultSchema.safeParse(await (await call('/extract', request, bytes)).json().catch(() => null));
-      if (!parsed.success) throw unavailable(new Error('documents answered /extract with an unreadable body'));
+      const json = await readJson(await call('/extract', request, bytes));
+      const parsed = ExtractResultSchema.safeParse(json.ok ? json.value : null);
+      if (!parsed.success) {
+        throw unavailable(new Error('documents answered /extract with an unreadable body', { cause: json.ok ? parsed.error : json.error }));
+      }
       return parsed.data;
     },
   };

@@ -117,4 +117,14 @@ describe('serviceBindingDocumentsClient — the service cannot be reached', () =
     const badBody = fakeBinding(() => Response.json({ nope: true }));
     expect(await rejection(createServiceBindingDocumentsClient(badBody.binding).extract(new Uint8Array([1]), { mediaType: 'application/pdf' }))).toBeInstanceOf(ServiceUnavailableError);
   });
+
+  it('regression: an unreadable body keeps WHY it was unreadable as the cause instead of discarding it', async () => {
+    const notJson = fakeBinding(() => new Response('<html>Worker exceeded resource limits</html>', { status: 503 }));
+    const failed = await rejection(createServiceBindingDocumentsClient(notJson.binding).render(DOCX));
+    expect(((failed as Error).cause as Error).cause).toBeInstanceOf(SyntaxError);
+
+    const wrongShape = fakeBinding(() => Response.json({ nope: true }));
+    const unreadable = await rejection(createServiceBindingDocumentsClient(wrongShape.binding).extract(new Uint8Array([1]), { mediaType: 'application/pdf' }));
+    expect(((unreadable as Error).cause as Error).cause).toBeDefined();
+  });
 });

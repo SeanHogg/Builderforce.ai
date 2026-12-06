@@ -22,8 +22,13 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260305.0",
-    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript": "^7.0.2",
     "vitest": "^4.1.12",
     "wrangler": "^4.157.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "sharp": "0.35.5"
+    }
   }
 }

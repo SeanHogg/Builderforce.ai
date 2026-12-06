@@ -78,7 +78,7 @@ import { createDashboardPinsRoutes } from './presentation/routes/dashboardPinsRo
 import { createFinopsRoutes }      from './presentation/routes/finopsRoutes';
 import { createDeckRoutes }        from './presentation/routes/deckRoutes';
 import { createExportRoutes }      from './presentation/routes/exportRoutes';
-import { buildDocumentsPort }      from './buildDocumentsPort';
+import { documentsPortMiddleware } from './buildDocumentsPort';
 import { createAlertRoutes }       from './presentation/routes/alertRoutes';
 import { createInnovationRoutes }  from './presentation/routes/innovationRoutes';
 import { createSeamRoutes }        from './presentation/routes/seamRoutes';
@@ -114,7 +114,6 @@ import { MarketingService } from './application/marketing/MarketingService';
 import { createAgentHostRoutes }        from './presentation/routes/agentHostRoutes';
 import { AGENT_ASSIGNMENT_BASE_PATH, AGENT_HOST_BASE_PATH, LEGACY_AGENT_ASSIGNMENT_PATHS, LEGACY_AGENT_HOST_PATHS, LEGACY_MANAGED_AGENT_HOST_PATHS, MANAGED_AGENT_HOST_BASE_PATH, forwardToCanonical, mountWithLegacyAliases } from './presentation/middleware/legacyAlias';
 import { AgentHostRepository }          from './infrastructure/repositories/AgentHostRepository';
-import { IAgentHostRepository }         from './domain/agentHost/IAgentHostRepository';
 import { createSkillAssignmentRoutes } from './presentation/routes/skillAssignmentRoutes';
 import { createArtifactAssignmentRoutes } from './presentation/routes/artifactAssignmentRoutes';
 import { createMarketplaceStatsRoutes } from './presentation/routes/marketplaceStatsRoutes';
@@ -142,7 +141,6 @@ import { createAccountBrainPreferenceRoutes } from './presentation/routes/accoun
 import { createReleaseNoteRoutes } from './presentation/routes/releaseNoteRoutes';
 import { createAiBriefRoutes } from './presentation/routes/aiBriefRoutes';
 import { lazyBriefTriggerFor } from './buildDailyBrief';
-import { runReleaseDigest } from './application/email/releaseDigest';
 import { createFreelancerMessagingRoutes } from './presentation/routes/freelancerMessagingRoutes';
 import { createGigMarketplaceRoutes, createEngagementBoardRoutes, createDeliverableRoutes } from './presentation/routes/gigMarketplaceRoutes';
 import { createLimbicRoutes }           from './presentation/routes/limbicRoutes';
@@ -211,7 +209,6 @@ import { createDataSourceRoutes }  from './presentation/routes/dataSourceRoutes'
 import { createConnectorRoutes }    from './presentation/routes/connectorRoutes';
 import { createTemplateRoutes }     from './presentation/routes/templateRoutes';
 import { createContributorRoutes }  from './presentation/routes/contributorRoutes';
-import { runRepoActivitySweep }      from './application/contributors/runRepoActivitySweep';
 import { createDevTeamRoutes }      from './presentation/routes/devTeamRoutes';
 import { createTeamRoutes }         from './presentation/routes/teamRoutes';
 import { createPersonScoreRoutes }  from './presentation/routes/personScoreRoutes';
@@ -522,12 +519,8 @@ export function buildApp(env: Env): Hono<HonoEnv> {
 
   app.use('*', corsMiddleware);
 
-  // The documents port (render / watermark / extract over `env.DOCUMENTS`), published once per request so a route reads
-  // it through `requestDocuments(c)` and never names the service-binding client.
-  app.use('*', (c, next) => {
-    c.set('documents', buildDocumentsPort(c.env));
-    return next();
-  });
+  // The documents port, published once per request; routes read it through `requestDocuments(c)`.
+  app.use('*', documentsPortMiddleware);
 
   // Live container-preview ingress (Replit-parity phase 2, flag-gated). A request on
   // `preview.builderforce.ai` is proxied (HTTP + WebSocket) through the run's container
