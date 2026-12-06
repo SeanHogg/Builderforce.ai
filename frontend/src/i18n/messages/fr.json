@@ -19971,7 +19971,10 @@
     "recovering": "Mise à jour vers la dernière version…",
     "title": "Impossible de charger une partie de l'application",
     "body": "Un problème de cache ou de réseau a empêché le chargement d’une partie de la page. Recharger résout généralement le problème.",
-    "reload": "Recharger"
+    "reload": "Recharger",
+    "genericTitle": "Une erreur s’est produite",
+    "genericBody": "Une erreur inattendue a empêché l’affichage de cette page. Réessayer résout généralement le problème.",
+    "tryAgain": "Réessayer"
   },
   "idePage": {
     "loading": "Chargement du projet…",

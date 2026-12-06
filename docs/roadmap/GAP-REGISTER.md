@@ -243,6 +243,12 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - `voiceEmbeddingStore.test.ts` has a `vi.hoisted` fix that hasn't been rerun.
   - The VS Code webview build and VSIX package are blocked by another session's `packages/brain-ui` `ChatTicketsPanel.tsx` type errors, and by the missing `AnalyzerProgress` export from builderforce-memory.
   - The release notes and marketing for the six editors, the drawing block, Room voice and video, and the voice marketplace and provenance are not written yet.
+- `DEFER-G012` **Canvas/Studio crash ~5 min in: `ChunkLoadError (timeout)` (found 2026-12-06).**
+  - Chunks answered in <0.3s from production, but the browser waited webpack's full 120s. The stall is client-side. The suspect is unbounded Cache Storage ops in `public/sw.js`, which also hung `recoverFromChunkError`'s purge, so the page never reloaded.
+  - Mitigated in the 2026-12-06 pass: bounded cache lookups in `sw.js`, `Response.error()` on a miss, recovery that always reloads, and `app/global-error.tsx`.
+  - Still open:
+    - Confirm what stalls Cache Storage. *Blocker: a browser trace of a live occurrence (Network panel "(ServiceWorker)" pending + `chrome://serviceworker-internals`).*
+    - A missing `/_next/static/*` file returns **200 text/plain "Not Found"** instead of 404, from the next-on-pages asset fall-through, not our code. `sw.js` no longer caches it. *Blocker: there is no seam in our code: it needs a `not_found_handling` / next-on-pages change.*
 
 ### Mobile `[canvas]`
 

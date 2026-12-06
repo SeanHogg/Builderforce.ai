@@ -7,7 +7,13 @@
  *   - Offline-capable routes (OFFLINE_CAPABLE_ROUTES, e.g. /studio/*): HTML and RSC
  *     payloads network-first with a runtime copy of the last good response, so a
  *     previously visited route loads with no network
- *   - Static assets (JS/CSS/images, incl. hashed /_next/static): cache-first
+ *   - Static assets (JS/CSS/images, incl. hashed /_next/static): cache-first, but
+ *     every Cache Storage lookup is bounded (CACHE_LOOKUP_TIMEOUT_MS) and a lookup
+ *     that stalls counts as a miss, so a hung Cache Storage can never hold a chunk
+ *     past the network. Only a real asset is stored (see isCacheableStatic: a
+ *     text/plain or text/html 200 for a /_next/static URL is the host's "Not Found"
+ *     body, not a script). A network failure with no copy is a network error, so
+ *     the loader fails fast and chunk recovery runs.
  *
  * Update flow:
  *   1. On deploy, scripts/stamp-sw-version.js rewrites BUILD_VERSION below with a
@@ -77,21 +83,76 @@ function isRscRequest(request, url) {
 // when there is one (platform outage), else `onServerError(res)` (default: the 5xx
 // itself). `cacheKey` is the entry the response is stored and matched under.
 function networkFirstWithCache(request, cacheName, fallback, cacheKey = request, onServerError = (res) => res) {
-  return caches.open(cacheName).then((cache) =>
-    fetch(request).then(
-      (res) => {
-        if (res.ok && !res.redirected) {
-          cache.put(cacheKey, res.clone());
-          return res;
-        }
-        if (res.status >= 500) {
-          return cache.match(cacheKey).then((hit) => hit ?? onServerError(res));
-        }
+  // Opening the cache never gates the network fetch: the fetch starts first and the
+  // cache is only consulted for a copy afterwards (bounded, a stall is a miss).
+  const opened = caches.open(cacheName);
+  // `opened` is only consumed on some paths; a failed open is a cache miss, never an unhandled rejection.
+  opened.catch(() => {});
+  const lookup = () => withinMs(opened.then((cache) => cache.match(cacheKey)), CACHE_LOOKUP_TIMEOUT_MS, undefined);
+  return fetch(request).then(
+    (res) => {
+      if (res.ok && !res.redirected) {
+        const copy = res.clone();
+        // Fire-and-forget; a failed write (quota, stalled storage) must not fail the response.
+        opened.then((cache) => cache.put(cacheKey, copy)).catch(() => {});
         return res;
-      },
-      () => cache.match(cacheKey).then((hit) => hit ?? fallback())
-    )
+      }
+      if (res.status >= 500) {
+        return lookup().then((hit) => hit ?? onServerError(res));
+      }
+      return res;
+    },
+    () => lookup().then((hit) => hit ?? fallback())
   );
+}
+
+// A Cache Storage lookup that has not settled within this long counts as a miss.
+// This origin also writes 32 MB wasm and page/RSC copies into Cache Storage, which
+// can stall reads; without a bound a stalled lookup holds every /_next/static chunk
+// until webpack's own 120s load timeout.
+const CACHE_LOOKUP_TIMEOUT_MS = 2000;
+
+// Resolve with `promise`'s value, or `fallback` when it rejects or has not settled in `ms`.
+function withinMs(promise, ms, fallback) {
+  // Always present in a real service worker; absent only in minimal test globals, where the lookup is unbounded.
+  if (typeof setTimeout !== 'function') return Promise.resolve(promise).catch(() => fallback);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    Promise.resolve(promise).then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      () => { clearTimeout(timer); resolve(fallback); },
+    );
+  });
+}
+
+// What may be stored in STATIC_CACHE. A MISSING /_next/static file is answered by
+// the host with HTTP 200, text/plain "Not Found"; caching that would pin a junk
+// "script" under a removed chunk's URL for the life of the cache.
+function isCacheableStatic(url, res) {
+  if (!res.ok) return false;
+  if (!url.pathname.startsWith('/_next/static/')) return true;
+  return !/^\s*(text\/plain|text\/html)/i.test(res.headers.get('content-type') || '');
+}
+
+// Static assets: cache-first, refreshed in the background. Every cache step is
+// bounded; the network fetch starts as soon as the precache lookup misses.
+async function staticAsset(request, url) {
+  const precached = await withinMs(caches.match(request, { cacheName: SHELL_CACHE }), CACHE_LOOKUP_TIMEOUT_MS, undefined);
+  if (precached) return precached;
+
+  const staticCache = withinMs(caches.open(STATIC_CACHE), CACHE_LOOKUP_TIMEOUT_MS, null);
+  const networkFetch = fetch(request).then((res) => {
+    if (isCacheableStatic(url, res)) {
+      const copy = res.clone();
+      // Fire-and-forget; a failed write must not fail the response.
+      staticCache.then((cache) => cache && cache.put(request, copy)).catch(() => {});
+    }
+    return res;
+  }).catch(() => null);
+
+  const cached = await staticCache.then((cache) => (cache ? withinMs(cache.match(request), CACHE_LOOKUP_TIMEOUT_MS, undefined) : undefined));
+  // No copy and no network: a network error (not a synthesized 404) so the loader fails fast.
+  return cached ?? (await networkFetch) ?? Response.error();
 }
 
 function offlinePage() {
@@ -192,21 +253,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Static assets: cache-first, update cache in background
-  event.respondWith(
-    caches.match(request, { cacheName: SHELL_CACHE }).then((precached) => {
-      if (precached) return precached;
-
-      return caches.open(STATIC_CACHE).then(async (cache) => {
-        const cached = await cache.match(request);
-        const networkFetch = fetch(request).then((res) => {
-          if (res.ok) cache.put(request, res.clone());
-          return res;
-        }).catch(() => null);
-
-        return cached ?? (await networkFetch) ?? new Response('Not found', { status: 404 });
-      });
-    })
-  );
+  event.respondWith(staticAsset(request, url));
 });
 
 // ---------------------------------------------------------------------------

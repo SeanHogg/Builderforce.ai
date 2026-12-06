@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   isChunkLoadError,
   chunkRecoveryAlreadyAttempted,
@@ -88,5 +88,49 @@ describe('chunk reload loop guard', () => {
     sessionStorage.setItem('bf-chunk-reload-at', String(Date.now()));
     await recoverFromChunkError(); // not forced
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe('chunk recovery with a stalled browser', () => {
+  const never = () => new Promise<never>(() => {});
+  let reload: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.useFakeTimers();
+    reload = vi.fn();
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, reload } });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+  });
+
+  it('regression: still reloads when caches.keys() never resolves', async () => {
+    vi.stubGlobal('caches', { keys: never, delete: vi.fn() });
+    const recovery = recoverFromChunkError();
+    await vi.advanceTimersByTimeAsync(3000);
+    await recovery;
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: still reloads when the service worker unregister hangs', async () => {
+    vi.stubGlobal('caches', { keys: async () => [], delete: vi.fn() });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistrations: async () => [{ unregister: never }] },
+    });
+    const recovery = recoverFromChunkError();
+    await vi.advanceTimersByTimeAsync(3000);
+    await recovery;
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not wait out the bound when the purge finishes promptly', async () => {
+    vi.stubGlobal('caches', { keys: async () => [], delete: vi.fn() });
+    await recoverFromChunkError();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

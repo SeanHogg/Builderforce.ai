@@ -19971,7 +19971,10 @@
     "recovering": "Actualizando a la última versión…",
     "title": "No se pudo cargar parte de la aplicación",
     "body": "Un problema de caché o de red impidió que se cargara parte de la página. Recargar suele solucionarlo.",
-    "reload": "Recargar"
+    "reload": "Recargar",
+    "genericTitle": "Algo salió mal",
+    "genericBody": "Un error inesperado impidió que se mostrara esta página. Volver a intentarlo suele solucionarlo.",
+    "tryAgain": "Reintentar"
   },
   "idePage": {
     "loading": "Cargando proyecto…",

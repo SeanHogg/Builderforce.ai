@@ -32,6 +32,8 @@ import { recordedFailure } from './reportError';
 const RELOAD_AT_KEY = 'bf-chunk-reload-at';
 /** How long a just-happened auto-reload suppresses another one (loop guard). */
 const RELOAD_WINDOW_MS = 30_000;
+/** How long the cache/SW purge may run before the reload happens regardless. */
+const PURGE_TIMEOUT_MS = 3000;
 
 /** True when `err` is a webpack/Turbopack chunk-load / stale-asset failure. */
 export function isChunkLoadError(err: unknown): boolean {
@@ -94,8 +96,21 @@ export async function recoverFromChunkError(force = false): Promise<void> {
   if (typeof window === 'undefined') return;
   if (!force && chunkRecoveryAlreadyAttempted()) return;
   writeSession(RELOAD_AT_KEY, String(Date.now()));
-  await purgeStaleAssets();
+  // The purge is best effort: a stalled Cache Storage (the very thing that can cause
+  // the chunk failure) must never keep the page from reloading.
+  await withinBound(purgeStaleAssets(), PURGE_TIMEOUT_MS);
   window.location.reload();
+}
+
+/** Resolves when `work` settles or after `ms`, whichever comes first. */
+function withinBound(work: Promise<void>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    void work.finally(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }
 
 /**

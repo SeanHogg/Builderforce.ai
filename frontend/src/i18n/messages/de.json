@@ -19971,7 +19971,10 @@
     "recovering": "Aktualisierung auf die neueste Version…",
     "title": "Ein Teil der App konnte nicht geladen werden",
     "body": "Ein Cache- oder Netzwerkproblem hat das Laden eines Teils der Seite verhindert. Ein Neuladen behebt dies meist.",
-    "reload": "Neu laden"
+    "reload": "Neu laden",
+    "genericTitle": "Etwas ist schiefgelaufen",
+    "genericBody": "Ein unerwarteter Fehler hat die Anzeige dieser Seite verhindert. Ein erneuter Versuch behebt dies meist.",
+    "tryAgain": "Erneut versuchen"
   },
   "idePage": {
     "loading": "Projekt wird geladen…",

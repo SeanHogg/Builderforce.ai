@@ -19946,7 +19946,10 @@
     "recovering": "Updating to the latest version…",
     "title": "Couldn't load part of the app",
     "body": "A caching or network issue stopped part of the page from loading. Reloading usually fixes it.",
-    "reload": "Reload"
+    "reload": "Reload",
+    "genericTitle": "Something went wrong",
+    "genericBody": "An unexpected error stopped this page from displaying. Trying again usually fixes it.",
+    "tryAgain": "Try again"
   },
   "idePage": {
     "loading": "Loading project…",
