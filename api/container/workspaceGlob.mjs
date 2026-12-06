@@ -7,7 +7,7 @@
  * Regenerate with `node scripts/gen-container-shared.mjs` (from `api/`).
  * `--check` fails the build when the source no longer matches the hash below.
  *
- * @source-sha256 1c307fcd543a2f77c5ae8453dea5de4fbce6abbfccfae70d5322745ef5f45ecc
+ * @source-sha256 51733353e5f052a4e87535931d0989d40e1a401d6de426e7cba9d7b42f713cef
  */
 import { LIST_MAX_FILES, LIST_RETURN_MAX } from './toolOutputPolicy.mjs';
 // ── code/src/walk/glob.ts ──
@@ -86,12 +86,17 @@ function collapseWildcards(re) {
  * is tested against the basename so a bare filename finds it at any depth.
  */
 function matchGlob(pathPosix, pattern) {
+    return globMatcher(pattern)(pathPosix);
+}
+/**
+ * {@link matchGlob} compiled once: the predicate to run over many paths (a scan of every tracked file), where
+ * recompiling the pattern per path would dominate the cost. Same semantics, including the basename rule.
+ */
+function globMatcher(pattern) {
     const re = globToRegExp(pattern);
-    if (!pattern.includes("/")) {
-        const base = pathPosix.slice(pathPosix.lastIndexOf("/") + 1);
-        return re.test(base);
-    }
-    return re.test(pathPosix);
+    if (!pattern.includes("/"))
+        return (pathPosix) => re.test(pathPosix.slice(pathPosix.lastIndexOf("/") + 1));
+    return (pathPosix) => re.test(pathPosix);
 }
 /** Filter a list of repo-relative paths to those matching the pattern. */
 function filterByGlob(paths, pattern) {

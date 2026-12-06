@@ -621,9 +621,6 @@ export default {
   tenant_openrouter_connections:
     'a named MODEL SET, not an account: a label plus an ordered `models` list plus a `priority`, of which a tenant may hold several. `key_enc` is optional — an unbound row routes through the platform\'s own OpenRouter key — so the row can exist with no credential at all, which a `connections` row cannot. What it expresses is routing order, and `connections` has no ordering column; the credential-per-provider table beside it (`tenant_llm_provider_keys`) is the one that models an account.',
 
-  creation_session_comments:
-    'the closest call of the sixty-five, and it turns on one column. `annotations` could hold the body, the anchor, the thread (`parent_id`) and the resolve state — its parent IS registered in `objects`, unlike most tables here. What it cannot hold is `object_id` pointing at a creation-session OBJECT rather than the session: a comment is anchored to one shape on the board, the shapes are `creation_session_objects` rows, and they are not registered individually. Registering every canvas shape as an object to make the comment fit would put millions of rows in the registry to move thousands of comments.',
-
   marketing_campaign_sends:
     'one row per (campaign, recipient), and the unique index on that pair is the entire point — it is what makes a resumed or retried campaign send idempotent, so a second pass cannot email the same person twice. `deliveries` has no idempotency key and identifies its owner through `object_id`, which `marketing_campaigns` is not registered for. Folding it in would move the no-double-send guarantee out of the database and into the sweep that retries.',
 
@@ -652,5 +649,13 @@ export default {
       'which rules governed the run) — are first-class because the gate and the evidence trail filter on them. ' +
       '`runs` has a bigserial id, no project and no segment, so folding it in would drop the findings FK and both ' +
       'cascades and bury the gate verdict in an `output` blob.',
+
+  ai_brief_source_runs:
+    'a per-(date, source) progress ledger for the Daily AI Brief\'s collect stage, not a run. Its primary key IS ' +
+      '(`run_date`, `source_key`): "which sources were read on this date" is the only lookup, and the composite key is ' +
+      'what makes a re-read of the same source the same row (`attempts` + 1) instead of a second one. It has no ' +
+      'running → complete lifecycle and no output — only the outcome of the latest read (`ok`/`failed`), the items it ' +
+      'produced and the retry count the 30-minute backoff reads. `runs` has a bigserial id and no (date, source) key, so ' +
+      'folding it in would lose the idempotent upsert and turn the backoff into a scan of an `output` blob.',
 
 };
