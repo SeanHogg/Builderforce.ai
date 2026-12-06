@@ -127,6 +127,34 @@ describe('collectCandidates', () => {
   });
 });
 
+describe('collectCandidates: default fetch', () => {
+  it('regression: the default fetchFn calls the global fetch unbound, so `ctx.fetchFn(...)` cannot raise Workers\' "Illegal invocation"', async () => {
+    // Workers' fetch throws when `this` is anything but the global object; this stand-in does the same.
+    const workersFetch = vi.fn(function (this: unknown, _input: RequestInfo | URL, _init?: RequestInit) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return Promise.resolve(new Response('ok'));
+    });
+    vi.stubGlobal('fetch', workersFetch);
+    try {
+      const fetcher: SourceFetcher = async (_src, ctx) => {
+        await ctx.fetchFn('https://a.test/feed');
+        return [raw('https://a.test/1')];
+      };
+      const result = await collectCandidates({
+        repo,
+        sources: [source('a')],
+        fetchers: { rss: fetcher, arxiv: fetcher, 'hf-daily-papers': fetcher, 'github-search': fetcher, 'openrouter-models': fetcher },
+        now: NOW,
+      });
+      expect(result.failures).toEqual([]);
+      expect(workersFetch).toHaveBeenCalledTimes(1);
+      expect(result.candidates.map((c) => c.sourceKey)).toEqual(['a']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('collectCandidates: control characters', () => {
   it('regression: a NUL (and other C0 control characters) in a title, summary or URL is stripped, so no insert can fail on it', async () => {
     const poisoned = { ...raw('https://a.test/p\u0000ost'), title: 'Agents\u0000 and\u0007 tools\u0000', summary: 'line one\nline\u0001 two\t.' };

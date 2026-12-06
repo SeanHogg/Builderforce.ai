@@ -64,7 +64,9 @@ function byNewest(a: RawCandidate, b: RawCandidate): number {
 async function fetchSource(source: BriefSource, deps: CollectDeps): Promise<SourceBatch> {
   const fetcher = deps.fetchers[source.kind];
   const raw = await fetcher(source, {
-    fetchFn: deps.fetchFn ?? fetch,
+    // Bound, as `createBoardProvider` does: stored on this object and called as `ctx.fetchFn(...)`, the global fetch
+    // runs with `this` set to the object and Workers throws "Illegal invocation" — which failed every source in production.
+    fetchFn: (deps.fetchFn ?? fetch).bind(globalThis),
     signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS),
     now: deps.now,
   });
