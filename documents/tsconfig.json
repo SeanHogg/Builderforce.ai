@@ -13,6 +13,7 @@
     "paths": {
       "@builderforce/documents": ["../packages/documents/src/index.ts"],
       "@builderforce/document-contract": ["../packages/document-contract/src/index.ts"],
+      "@builderforce/document-contract/mediaTypes": ["../packages/document-contract/src/mediaTypes.ts"],
       "@builderforce/asset-limits": ["../packages/asset-limits/src/index.ts"],
       "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"],
       "@builderforce/agent-tools/documents": ["../packages/agent-tools/src/documents.ts"],

@@ -110,6 +110,12 @@ export default defineConfig({
         replacement: path.join(monorepoRoot, "packages", "agent-tools", "src", "knowledge-index.ts"),
       },
       {
+        // Document text extraction over the local filesystem (`withFsDocumentText`, used by
+        // `agents/knowledge/onPremKnowledge.ts`), same NodeNext `.js` form.
+        find: "@builderforce/agent-tools/documents.js",
+        replacement: path.join(monorepoRoot, "packages", "agent-tools", "src", "documents.ts"),
+      },
+      {
         // The A2A transport (`extensions/a2a`: inbound server + a2a_send client), same NodeNext `.js` form.
         find: "@builderforce/agent-tools/a2a.js",
         replacement: path.join(monorepoRoot, "packages", "agent-tools", "src", "a2a.ts"),

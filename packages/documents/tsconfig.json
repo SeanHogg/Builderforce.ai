@@ -12,6 +12,7 @@
     "types": ["node"],
     "paths": {
       "@builderforce/document-contract": ["../document-contract/src/index.ts"],
+      "@builderforce/document-contract/mediaTypes": ["../document-contract/src/mediaTypes.ts"],
       "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
       "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
       "@builderforce/agent-tools/documents": ["../agent-tools/src/documents.ts"],

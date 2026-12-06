@@ -91,6 +91,7 @@
       "@builderforce/code-shield": ["../packages/code-shield/src/index.ts"],
       "@builderforce/sarif": ["../packages/sarif/src/index.ts"],
       "@builderforce/document-contract": ["../packages/document-contract/src/index.ts"],
+      "@builderforce/document-contract/mediaTypes": ["../packages/document-contract/src/mediaTypes.ts"],
       "zod": ["./node_modules/zod"]
     }
   },

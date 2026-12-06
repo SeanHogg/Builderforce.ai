@@ -7,7 +7,7 @@
  * them too); the rest are extraction-only and defined here.
  */
 
-import { DOCX_MEDIA_TYPE, PDF_MEDIA_TYPE } from '@builderforce/document-contract';
+import { DOCX_MEDIA_TYPE, PDF_MEDIA_TYPE } from '@builderforce/document-contract/mediaTypes';
 
 export { DOCX_MEDIA_TYPE, PDF_MEDIA_TYPE };
 export const XLSX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

@@ -32,6 +32,7 @@
       "@builderforce/sarif": ["../sarif/src/index.ts"],
       "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
       "@builderforce/document-contract": ["../document-contract/src/index.ts"],
+      "@builderforce/document-contract/mediaTypes": ["../document-contract/src/mediaTypes.ts"],
       "@builderforce/agent-tools/documents": ["../agent-tools/src/documents.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/code/parse": ["../code/src/parse/index.ts"],

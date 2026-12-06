@@ -5,7 +5,8 @@
   "type": "module",
   "description": "The wire contract of the documents service (docs/specs/documents-service.md): the /render, /watermark and /extract request and response schemas, the error codes, the limits, and the binary-body + `x-document-request` header transport both sides encode and decode with. Source-only: the api and the documents Worker alias the bare specifier straight at src/index.ts.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./mediaTypes": "./src/mediaTypes.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

@@ -33,6 +33,7 @@
       "@builderforce/sarif": ["../sarif/src/index.ts"],
       "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
       "@builderforce/document-contract": ["../document-contract/src/index.ts"],
+      "@builderforce/document-contract/mediaTypes": ["../document-contract/src/mediaTypes.ts"],
       "@builderforce/run-delta/contract": ["../run-delta/src/contract.ts"],
       "@builderforce/run-delta/predict": ["../run-delta/src/predict/index.ts"],
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
